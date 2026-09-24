@@ -1,289 +1,514 @@
-# TODO — 核心设计整改清单
+# TODO — SolidJS 风格 API 对齐改造
 
-> 来源：核心设计审查（布局 / 分层 / 生命周期 / 响应式 / 上帝对象）
+> 来源：SolidJS 对齐改造规划（2026-09-24 讨论定稿）
+> 前置结论：响应式核心（`core/reactive.py`）已是 SolidJS 风格（`create_signal` 返回
+> `(getter, setter)`、`create_effect`、`on`、`batch`、`untrack` 均已对齐），
+> 本清单**不推倒重来**，只补齐「使用体验层」的缺口：
+> createStore / createResource+Suspense+ErrorBoundary / 函数组件+惰性 Props / 控制流 API 对齐 / 声明式属性。
+> **不留兼容性设计**：旧 API 直接改名/替换（`create_computed`→`create_memo`、`ForEach`→`For`、
+> `Match(cases=...)`→`Switch`+`Match`），测试/demo/文档/AGENTS.md 同批次全库更新，无 deprecated 别名。
+> 上一轮「核心设计整改清单」（P0–P2）已全部完成，详见 git history。
 > 状态：`[ ]` 未开始 · `[~]` 进行中 · `[x]` 已完成
 > 每项完成后必须通过质量门禁：
 > `uv run ruff check src tests examples` → `uv run mypy src` → `uv run pytest`
 
 ---
 
-## P0 — 正确性（优先修复）
+## 设计决策记录（已定稿，执行时不再讨论）
 
-### [x] P0-1 Flex 改为 Flutter 单次布局，删除二次布局补丁
+| # | 决策 | 说明 |
+|:---|:---|:---|
+| D1 | 核心函数**直接改名**，不留别名 | `create_computed` → `create_memo`（内部 `ComputedNode` → `MemoNode` 同步改名）；全库引用同一里程碑内更新完毕，`grep` 旧名清零 |
+| D2 | `set_count.update(fn)` 保留 | 不改为 Solid 的 `setCount(fn)`；Python setter 必须允许存可调用值本身，显式 `.update()` 消除歧义（合理偏差，文档说明） |
+| D3 | `Component.on()`（DOM 事件注册）与模块级 `on()`（响应式依赖包装）**共存** | 一个是方法一个是模块函数，无实际冲突；新文档必须写清区别（Solid 用 `onClick={}` 属性传事件，tiny_gui 用 `on_click=` 参数 + `Component.on()` 方法） |
+| D4 | widget **保持类实现**（= Solid 的内建 HTML 元素），函数组件只做**组合与复用** | 60+ widget 资产零重写；类体系不为"用户继承扩展"过度设计 |
+| D5 | store 与 property 的绑定模式：`Text(text=create_memo(lambda: store.x.y))` | 不引入 `store.ref()` 之类的新概念；memo 内读取 proxy 自动建立路径订阅 |
+| D6 | Suspense 用 **pending 注册表**方案 | Python 无 throw-promise 机制；resource 在 Suspense 边界内被读取 → 注册 pending → 边界切 fallback |
+| D7 | 控制流旧形态**直接替换** | `ForEach` 类改名 `For`；旧 `Match(cases=[...])` 单组件删除，替换为 `Switch`+`Match` 描述符形态；使用方（tests/examples/docs/AGENTS.md）同批次更新 |
+| D8 | M5 widget **全量迁移**（分批提交） | 结束态 = 所有 widget 用声明式属性；按目录分批提交、每批跑全量测试；AGENTS.md 旧样板规则在 M5-3 删除 |
+| D9 | 明确不做 | JSX 编译器（Python 构造树 = 模板克隆等价物）、SSR/hydration、重写 reactive 核心、重写平台层 |
 
-> 完成：`_FlexContainer.layout` 单次布局（STRETCH 第一遍 tight 交叉轴），删除 Phase 2 re-layout 与 Phase 3 bounds 覆盖；Divider 自行处理约束；新增 `TestRowSinglePassLayout` 计数测试；AGENTS.md §5 / docs/GUIDE_layout.md 同步为单次布局语义。
+## 待实现期敲定的设计点（均有默认方案，执行时如需偏离须在 PR 说明）
 
-- **问题**：非 flex 子组件被 `layout()` 两遍（约束不同），深层嵌套成本 O(2^depth)，
-  且击穿 Text/Button 的全部测量缓存；STRETCH 在布局后篡改子组件 bounds，
-  容器尺寸与内容不一致（Row 500×20 装 100 高子组件）。
-- **位置**：
-  - `src/tiny_gui/ui/layouts/_flex_container.py:284-308`（Phase 2 无条件二次布局）
-  - `src/tiny_gui/ui/layouts/_flex_container.py:282`（`final_cross` 不含拉伸量）
-  - `src/tiny_gui/ui/layouts/_flex_container.py:365-367`（STRETCH 事后改 bounds）
-  - `src/tiny_gui/ui/display/divider.py:185-192`（依赖二次布局填满交叉轴的实现）
-- **修复方向**：
-  1. 非 flex 子组件第一遍即按 `constraints.maxWidth/maxHeight` 决定交叉轴约束
-     （Flutter `RenderFlex.performLayout` 做法）；STRETCH 时交叉轴直接 tight。
-  2. 删除 Phase 2 re-layout 与 Phase 4 的 bounds 覆盖，子组件尺寸 = `layout()` 返回值。
-  3. Divider 改为自行处理 `constraints`，不再依赖"父容器会 re-layout 我"。
+| 设计点 | 默认方案 |
+|:---|:---|
+| For + store 行更新粒度 | 字段级更新靠 memo 模式文档化（builder 内 `create_memo(lambda: item["text"])`）；行级重建 opt-in（`row_reactive=True`） |
+| For builder 参数个数 | 框架按 `inspect.signature` 探测 arity：builder 可写 `(item)` 或 `(item, index)`（设计化的人机工学，非兼容垫片；Solid For 同样传 `(item, index)`） |
+| FunctionComponent 的构建时机 | `on_mount` 中执行 fn（owner 树已建立，fn 内 `create_effect` 自动归属组件生命周期） |
+| Index 的 item 形态 | 每索引一个 `create_memo` getter，可直接传给组件 property 自动绑定 |
+| reconcile 的 diff 深度 | 对齐 Solid reconcile：浅层 diff + 引用保留（key 相等且内容相等则不替换子代理） |
+| ErrorBoundary 的捕获范围 | 子树内 effect 异常（owner 链 error handler 路由）+ 控制流 builder 异常；不捕获用户事件回调异常 |
+
+---
+
+## M0 — API 改名与控制流形态对齐（先行统一命名，后续里程碑全部使用最终名）
+
+> 机械性最强的里程碑，先行完成避免 M1-M4 期间新旧名混用。
+
+### [ ] M0-1 `create_computed` → `create_memo` 全库改名
+
+- **目标**：核心函数与内部类直接改名对齐 Solid `createMemo`，全库引用同步更新。
+- **位置**：`src/tiny_gui/core/reactive.py`（`create_computed` → `create_memo`、
+  `ComputedNode` → `MemoNode`、docstring 同步）；`core/__init__.py` 导出；
+  全库引用更新：`tests/`、`examples/`、`docs/GUIDE_reactive.md`、
+  `docs/CHEATSHEET_reactive.md`、`AGENTS.md`（§4 等章节多处）。
+- **设计要点**：
+  1. 纯改名，行为零变化（懒加载 + 缓存 + 链式依赖追踪语义不动）。
+  2. `_collect_effects` 等内部引用同步更新。
 - **验收标准**：
-  - `Row(cross_axis_align=STRETCH)` 在 500×100 约束下容器高度 = 100，子组件 100。
-  - 记录 `child.layout` 调用次数：每个子组件每帧 ≤ 1 次（新增计数测试）。
-  - 现有 `tests/ui/layouts/` 全绿，且补充"容器尺寸与子组件尺寸一致"断言。
+  - `grep -r "create_computed\|ComputedNode" src tests examples docs AGENTS.md` 清零。
+  - 全量测试绿（行为断言不变，仅 API 名替换）。
 
-### [x] P0-2 布局约束闭合（layout 返回值必须落在约束内）
+### [ ] M0-2 `ForEach` → `For` 改名 + builder 标准签名
 
-> 完成：Text 高度 clamp、SizedBox 子约束 `enforce(parent)`（BoxConstraints.enforce 改为 Flutter clamp 语义）、
-> Stack 尺寸 = `constrain(max(children))` 并写入自身尺寸、Divider 出口统一 constrain、
-> Scrollbar 出口 constrain、Container `is not None` 判断；新增 `tests/ui/layouts/test_constraint_closure.py`。
+- **目标**：类名对齐 Solid `For`；builder 支持 `(item)` 或 `(item, index)` 两种签名
+  （arity 探测，见设计点表）。
+- **位置**：`src/tiny_gui/ui/control_flow/for_each.py`（类改名 + builder arity 探测）；
+  `ui/__init__.py` / `ui/control_flow/__init__.py` 导出更新；全库引用更新：
+  `tests/ui/control_flow/`、`examples/`（含 `demo_foreach.py` 及所有用到 ForEach 的 demo）、
+  `docs/GUIDE_control_flow.md`、AGENTS.md。
+- **设计要点**：
+  1. 复用策略（keyed 复用/重复 key 处理/`_DuplicateKey`）行为不动。
+  2. arity 探测：`inspect.signature(builder)` 参数个数 ≥2 时传 `(item, index)`，
+     否则传 `(item)`；探测失败按单参处理并 warning。
+- **验收标准**：
+  - `grep -r "ForEach" src tests examples docs AGENTS.md` 清零（demo 文件名 `demo_foreach.py`
+    重命名为 `demo_for.py` 一并处理）。
+  - 新增双签名测试：单参/双参/带 index 的序号渲染正确性。
 
-- **问题**：多个组件 layout 返回值超出父约束，破坏"父组件按 layout 返回值分配空间"的基石。
-- **位置**：
-  - `src/tiny_gui/ui/display/text.py:390`（高度不 clamp `max_height/min_height`）
-  - `src/tiny_gui/ui/layouts/sized_box.py:64-79`（tight 约束不与父约束 `enforce` 取交集）
-  - `src/tiny_gui/ui/layouts/stack.py:244-247`（无条件膨胀到 `constraints.max`）、`:277`（不写自身尺寸）
-  - `src/tiny_gui/ui/display/divider.py:185-192`（垂直高度可超 `max_height`）
-  - `src/tiny_gui/ui/layouts/scrollbar.py:236-255`（返回前不 `constrain`、忽略 min）
-  - `src/tiny_gui/ui/layouts/container.py:292-293`（`if self.preferred_width` 真值判断，0 视为未设置）
-- **修复方向**：所有 layout 出口统一 `self.width, self.height = constraints.constrain(w, h)`；
-  SizedBox 子约束用 `additional.enforce(constraints)`；Stack 尺寸 = `constraints.constrain(max(children))`。
-- **验收标准**：新增参数化测试：任意组件在 `max=200×150` 约束下返回值 ≤ 200×150；
-  SizedBox 超父约束时子组件约束与父约束一致。
+### [ ] M0-3 `Match(cases=...)` → `Switch` + `Match` 重构（删除旧形态）
 
-### [x] P0-3 平台坐标解码统一（修负坐标 / 右键菜单真实 bug）
+- **目标**：形态对齐 Solid：
+  ```python
+  Switch(
+      fallback=lambda: Text("其他"),
+      cases=[
+          Match(when=is_loading, builder=lambda: Text("加载中")),
+          Match(when=is_error,   builder=lambda: Text("出错")),
+      ],
+  )
+  ```
+  `Match` 降级为轻量描述符（dataclass：`when` / `builder`），`Switch` 是控制组件
+  （吸收现有 cases 实现：分支重建语义、untrack builder、None=else 逻辑保留）。
+- **位置**：重构 `src/tiny_gui/ui/control_flow/match.py`（新文件 `switch.py` 亦可，
+  由执行者按目录结构判断，倾向 `switch.py` + `match.py` 拆分）；`ui/control_flow/__init__.py`
+  导出更新；使用方全库更新：`tests/ui/control_flow/`、`examples/control_flow/demo_match.py`
+  （重写为 Switch 用法）、`docs/GUIDE_control_flow.md`、AGENTS.md 引用。
+- **设计要点**：
+  1. 旧 `Match` 单组件类**删除**，不保留 deprecated 形态（D7）。
+  2. `Switch.cases` 收 `List[Match]`；`fallback` 收 builder thunk（默认 None = 不显示）。
+  3. 分支重建语义对齐现状："命中分支"变化才销毁重建；同分支内条件值变化不重建。
+- **验收标准**：
+  - `grep -r "Match(cases" src tests examples docs` 清零；旧 Match 类不再存在。
+  - 新增 `tests/ui/control_flow/test_switch.py`：响应式切换/fallback/untrack 语义/
+    嵌套 Switch。
 
-> 完成：新增 `platform/windows/coordinates.py`（GET_X/Y_LPARAM 有符号语义）；
-> 所有鼠标/滚轮/WM_MOVE/WM_NCHITTEST 分支统一走 `_client_point_from_lparam` /
-> `_screen_point_from_lparam`；WM_CONTEXTMENU `(-1,-1)` 键盘唤出改取当前光标位置；
-> 新增 `tests/platform/test_message_coordinates.py`（负坐标 / 多屏 / 拖拽出窗口）。
+### [ ] M0-4 `Show` 补 `fallback` / `keyed`
 
-- **问题**：`lparam & 0xFFFF` 无符号扩展导致负 client 坐标变 6 万+；键盘唤出右键菜单的
-  `(-1,-1)` 判断恒假；同一文件两种符号扩展做法；15+ 分支复制粘贴。
-- **位置**：
-  - `src/tiny_gui/platform/windows/window.py:2004-2098`（鼠标 client 坐标）
-  - `src/tiny_gui/platform/windows/window.py:2203-2222`（WM_MOVE / 滚轮屏幕坐标）
-  - `src/tiny_gui/platform/windows/window.py:2080-2083`（`x_screen == -1` 恒假）
-  - `src/tiny_gui/platform/windows/window.py:1885-1891`（对照组：已做符号扩展）
-- **修复方向**：新增 helper（GET_X_LPARAM 语义的 16 位有符号扩展 + 屏幕/客户区转换 + total scale 换算），
-  所有消息分支只调 helper；WM_CONTEXTMENU 的 `(-1,-1)` 用扩展后值判断。
-- **验收标准**：新增测试覆盖 `0xFFFF`（-1）、多屏负坐标、拖拽出窗口的坐标换算；
-  平台文件中不再出现裸 `& 0xFFFF` 坐标解码。
+- **目标**：对齐 Solid Show 标配：
+  ```python
+  Show(when=user_signal, keyed=True, builder=lambda u: Text(u["name"]),
+       fallback=lambda: Text("未登录"))
+  ```
+- **位置**：`src/tiny_gui/ui/control_flow/show.py`；使用方更新（`demo_show.py` 补示例）。
+- **设计要点**：
+  1. `fallback`：条件为假时调用 builder 构建占位子组件（与主 child 同一套
+     `_create_child/_destroy_child` 机制，互斥切换）。
+  2. `keyed=True` 时 builder 收到 `when` 的当前值（Solid keyed Show 语义）；
+     默认 `keyed=False` 保持现有 builder 无参调用。
+- **验收标准**：
+  - 新增 `tests/ui/control_flow/test_show_fallback_keyed.py`：fallback 切换/销毁清理、
+    keyed 传值、非 keyed 回归。
+  - 质量门禁全绿。
 
-### [x] P0-4 销毁路径收敛为单一 owner + 修复 close handler
+### [ ] M0-5 M0 全库引用清理与回归
 
-> 完成：`close()` 成为唯一销毁入口（`_closed` 幂等），只做窗口级 `renderer.cleanup(hwnd)`；
-> 进程级 `renderer.shutdown()` / `shutdown_system()` 移到 `run()` 退出路径各调用一次；
-> `_on_destroy` 幂等且只做平台侧清理；`on_close` handler 由 `handle_event` 的
-> WINDOW_CLOSE 分支同步调用（False 阻止关闭，真实/headless 路径一致）；
-> 新增 `tests/ui/test_window_close_lifecycle.py`。
-
-- **问题**：
-  1. `close()` / `_on_destroy()` / `run()` 三重清理，`renderer.shutdown()` 调两次；
-     `D2DRenderer.shutdown()` 释放的是**模块级** D2D/DWrite 工厂，而 renderer 是每窗口实例。
-  2. `set_close_handler` 只存不调，对外承诺的"返回 False 阻止关闭"完全无效（死 API）。
-  3. `_on_destroy` 直接 `shutdown_system()` 销毁全局单例。
-- **位置**：
-  - `src/tiny_gui/ui/window.py:2033-2111`（close）、`:2113-2152`（_on_destroy）、`:470-472`（run 后 unmount）
-  - `src/tiny_gui/platform/windows/window.py:1074-1095`（`_close_handler` 只写不读）
-  - `src/tiny_gui/ui/window.py:766-779`（`on_close` API）
-  - `src/tiny_gui/platform/windows/d2d_renderer.py`（`shutdown()` → 全局 `shutdown_direct2d()`）
-- **修复方向**：
-  1. 定义销毁 owner（建议：`close()` 是唯一入口，`_on_destroy` 只做平台侧清理），
-     `shutdown()` 拆分窗口级 `cleanup(hwnd)` 与进程级 `shutdown()`，进程级只在应用退出调用一次。
-  2. WM_CLOSE 分支调用 `_close_handler()`，返回 False 则忽略关闭（headless 同步实现）。
-  3. `shutdown_system()` 移出 `_on_destroy`，由应用退出路径统一负责。
-- **验收标准**：重复 `close()` 幂等；`on_close` 返回 False 时窗口不关闭（补测试）；
-  `renderer.shutdown` 在单次窗口生命周期内只调用一次。
-
----
-
-## P1 — 性能与分层
-
-### [x] P1-1 ListView / GridView 虚拟化
-
-> 完成（opt-in 固定主轴尺寸模式，未开启时保持全量布局，向后兼容）：
-> - `_virtual_scroll_container.py` 新增共享虚拟视口计算 `fixed_extent_content_size` /
->   `fixed_extent_visible_range`（含 overscan）
-> - `ListView(item_extent=...)`：只布局视口可见项 + `overscan_count` 缓冲；
->   滚动改为平移已布局项 offset + 懒布局进入项，不触发 request_layout；
->   垂直/水平两个方向均修复 `bbox` 与 hit/render 一致
-> - `GridView(item_extent=...)`：新增垂直滚动（滚轮/滚动条/CLAMPING/clamp）、
->   行虚拟化、`clip_rect` 裁剪渲染与裁剪范围命中测试
-> - 新增 `tests/ui/layouts/test_list_view_virtual.py`（14）与
->   `test_grid_view_virtual.py`（10）：1000 项布局调用数断言、滚动不置 layout、
->   平移定位、裁剪/命中/渲染一致性
-
-- **问题**：`ListView` 自述全量创建布局（`list_view.py:3`），滚动一像素触发全树重布局
-  （`list_view.py:61` → `Window._needs_layout`）；`GridView` 无滚动、不裁剪、命中与渲染不一致。
-- **位置**：
-  - `src/tiny_gui/ui/layouts/list_view.py:3,61,246-287,418-431`
-  - `src/tiny_gui/ui/layouts/grid_view.py:170-172,199,237-239`
-  - `src/tiny_gui/ui/layouts/_virtual_scroll_container.py:150`（裁剪硬编码纵向）
-- **修复方向**：基于 `_VirtualScrollContainer` 提取通用虚拟滚动容器，ListView/GridView 接入；
-  滚动改为平移（烤进 offset）+ 视口内子项重建，不触发整树 layout。
-- **验收标准**：1000 项列表滚动一帧布局的子项数 ≤ 视口可见数 + 缓冲；
-  滚动不置 `_needs_layout`；裁剪/命中/渲染三者在水平与垂直方向均一致。
-
-### [x] P1-2 平台层与 UI 根组件解耦（IRootHost 接口）
-
-> 完成：`platform/window.py` 定义 `IRootHost`（on_paint_requested / on_animation_timer /
-> on_timer / on_pointer_leave / on_capture_lost），`Window` 实现该接口；platform/windows/
-> 与 headless 只走公开接口（源码扫描测试保证无 `_on_paint`/`_frame_scheduled`/`_on_timer` 引用）；
-> `Window.attach_platform()/detach_platform()` 公开接入点替代 HeadlessRunner 私有注入；
-> 删除 EventType.PAINT 死分支。新增 `tests/ui/test_root_host_interface.py`（13）。
-
-- **问题**：平台层直接调用 UI 私有协议（`_on_paint`、写 `_frame_scheduled`、`_on_timer`、
-  `handle_mouse_leave`、`handle_capture_lost`），换后端需复制私有协议，headless 只能猴子补丁接入。
-- **位置**：
-  - `src/tiny_gui/platform/windows/window.py:1689,1727-1728,1748-1755,1759-1765,1770-1776`
-  - `src/tiny_gui/ui/window.py:1351-1356`（PAINT 事件分支为死代码）、`:1975-1983`
-  - `src/tiny_gui/platform/headless/runner.py:92-135`
-- **修复方向**：定义窄接口（如 `IRootHost.on_paint_requested() / on_frame_timer() / on_pointer_leave()`），
-  Window 实现；平台层只依赖接口，不触碰 `_frame_scheduled` 等状态；PAINT 统一走事件或接口一条路径。
-- **验收标准**：`platform/windows/` 不再出现 `_on_paint`/`_frame_scheduled`/`_on_timer` 等私有名；
-  headless 通过公开接口接入，无私有属性注入。
-
-### [x] P1-3 唤醒窗口实例化 + 资源泄漏清理
-
-> 完成：唤醒窗口每实例唯一类名（`TinyGUIWakeWindow_{id}`）+ 注册/建窗失败记录 error +
-> 窗口销毁时 DestroyWindow/UnregisterClass；`_release_window_resources` 释放 IME caret
-> （DestroyCaret，CreateCaret 失败时删除位图）与自有 HICON（替换/set_icon 时释放）；
-> `WindowsWindowManager.cleanup()` Release 任务栏 COM + CoUninitialize，由
-> `shutdown_system()` 与 atexit 调用。新增 `tests/platform/test_windows_resource_lifecycle.py`（9）。
-
-- **问题**：唤醒窗口类名进程级固定（`"TinyGUIWakeWindow"`），第二次 run/多窗口时
-  `RegisterClassExW` 失败被静默忽略 → `wake_func` 永久 no-op，定时器回调停摆；
-  IME caret、HICON、COM（CoInitializeEx / ITaskbarList3）均有泄漏。
-- **位置**：
-  - `src/tiny_gui/platform/windows/window.py:1536-1564,1566-1574`
-  - `src/tiny_gui/platform/windows/window.py:623-636`（CreateCaret 无 DestroyCaret）、`:1195-1213`（HICON）
-  - `src/tiny_gui/platform/windows/window_manager.py`（CoInitializeEx、`_taskbar_list`）
-- **修复方向**：唤醒窗口每实例创建 + 窗口销毁时 `DestroyWindow`；注册失败记录 error 不静默；
-  caret/HICON 在销毁与替换时释放；补 `CoUninitialize` / COM Release（或明确进程级生命周期）。
-- **验收标准**：连续创建→关闭→再 `run()` 两个窗口，定时器回调不依赖鼠标移动；
-  句柄计数在反复 set_icon / 输入法切换后不持续增长（可用 perf 统计或手动验证）。
-
-### [x] P1-4 渲染阶段测量移出 + 文本缓存失效策略
-
-> 完成：Text 行高/选择高亮几何、Button 文本尺寸、Divider 文字度量均在 layout 阶段缓存，
-> render 只读缓存（新增测试断言 render 的 `measure_text` 调用为 0）；选择变更时重建几何缓存；
-> `_force_remeasure` 接入 `Window._clear_measure_caches()`（DPI/主题/scale 路径），
-> 在 `_on_paint` 中消费并清理。新增 `tests/ui/display/test_render_measure_cache.py`（10）。
-
-- **问题**：Text/Button/Divider 在 `render()` 中做文本测量（每帧平台调用）；
-  `_force_remeasure` 是死标记（无读取点）；DPI/主题切换不清理测量缓存；
-  `get_preferred_size` 返回上次约束下的测量值（混淆固有尺寸与实测尺寸）。
-- **位置**：
-  - `src/tiny_gui/ui/display/text.py:1035,1071`、`src/tiny_gui/ui/display/button.py:528-532`、`divider.py:238,320`
-  - `src/tiny_gui/ui/window.py:203,393,1309,1826`（`_force_remeasure`）
-  - `src/tiny_gui/ui/display/text.py:532-555`（get_preferred_size 返回实测缓存）
-- **修复方向**：测量结果在 layout 阶段缓存（行宽/行高），render 只读缓存；
-  `_force_remeasure` 要么接入缓存清理（含 DPI/主题/scale 路径），要么删除；
-  preferred size 与实测缓存分离（新增固有尺寸计算或明确文档化）。
-- **验收标准**：render 调用 `context.measure_text` 次数为 0（Text/Button）；
-  DPI 变化后文本尺寸正确重算（补测试）；`_force_remeasure` 无死引用。
-
-### [x] P1-5 帧调度旁路收敛
-
-> 完成：`schedule_repaint` 增加 `_frame_timer_active` 防重复（避免同 ID SetTimer 重置倒计时）；
-> `show` / `invalidate_rect` / `enter_fullscreen` / `exit_fullscreen` / `D2DRenderer.invalidate`
-> 全部改为异步（不调用 UpdateWindow）；`update()` 明确标记为内部调试用同步接口。
-> 新增 `tests/platform/test_frame_scheduling.py`（7）。
-
-- **问题**：除 SetTimer→WM_TIMER→WM_PAINT 主链路外，`Window.update()`、`show()`、
-  `exit_fullscreen`、`IRenderer.invalidate` 都带同步 `UpdateWindow`，帧率不可控；
-  `schedule_repaint` 无重复调度守卫（同 ID SetTimer 重置倒计时）。
-- **位置**：
-  - `src/tiny_gui/ui/window.py:1002-1005`、`src/tiny_gui/platform/windows/window.py:222-225,390-395,878-879`
-  - `src/tiny_gui/platform/windows/d2d_renderer.py`（`IRenderer.invalidate`）
-- **修复方向**：明确 `update()` 语义（改名为 `paint_now()` 或标记内部调试用）；
-  统一帧请求走 `schedule_repaint` + `_frame_scheduled` 守卫；`IRenderer.invalidate` 只做异步。
-- **验收标准**：动画期间不存在 WM_PAINT 重入；帧间隔稳定（perf_stats 验证）；
-  `schedule_repaint` 连续调用不产生多个定时器。
+- **目标**：确认 M0-1~M0-4 的改名/重构无遗漏引用；文档与 AGENTS.md 中所有旧名清零。
+- **验收标准**：
+  - 旧名 grep 清零（M0-1/M0-2/M0-3 各自的验收 grep 汇总）；
+  - `uv run ruff check src tests examples` → `uv run mypy src` → `uv run pytest` 全绿；
+  - 全部现有 demo 在 headless 后端可冒烟运行。
 
 ---
 
-## P2 — 架构与清理
+## M1 — createStore：细粒度 Proxy store
 
-### [x] P2-1 生命周期模型定调（绑定可重建 vs 终态）
+> 对齐 SolidJS `createStore`。消除不可变更新的样板代码（现状：
+> `set_todos([{**t, "done": True} for t in todos()])` → 目标：`todos[0].done = True`）。
 
-> 定调：**方案 A 绑定可重建**。unmount 只清理订阅、getter 保留到 `_detached_bindings`；
-> mount 时按 getter 重建订阅并同步最新值；卸载期间切静态值丢弃 getter，切新响应式值用新 getter。
-> 更新 AGENTS.md §3/§13 与 Component docstring；行为锁定测试 `test_remount_restores_bindings`
-> 改为重建语义，新增 `tests/ui/test_lifecycle_rebind.py`（5）。
+### [ ] M1-1 `core/store.py`：StoreNode 代理与路径级通知
 
-- **问题**：`unmount()` 永久清空响应式绑定，组件再次 mount 变成"可见但永不更新"的僵尸；
-  但 `add_child`/`mount` 幂等语义暗示可复用，是明确 footgun。
-- **位置**：`src/tiny_gui/ui/core.py:885-965`（mount/unmount）、`src/tiny_gui/core/binding.py`
-- **修复方向**（二选一，需先定调）：
-  - A. 绑定随挂载态重建：保存 getter，mount 时重新 `bind()`（接近 Flutter element 复用）；
-  - B. 保持终态语义：`mount()` 对已卸载过的实例抛错/断言，文档与 API 明确禁止复用。
-- **验收标准**：选定方案后更新 AGENTS.md 与 docstring；补"移除→重新加入"的行为测试。
+- **目标**：`create_store(initial)` 返回 `(store, set_store)`；`store` 为响应式代理，
+  在 tracking scope（`create_memo` / `create_effect`）内读取自动建立**路径级订阅**，
+  写入只通知订阅了该路径（及其结构版本）的订阅者。
+- **位置**：新增 `src/tiny_gui/core/store.py`；`core/__init__.py` 导出
+  `create_store / produce / reconcile / unwrap`。
+- **设计要点**：
+  1. `StoreNode` 包装 dict / list：`__getattr__`/`__getitem__`（dict）、`__getitem__`/`__setitem__`、
+     `__setattr__`、`append`/`insert`/`remove`/`pop`/`__delitem__`（list）走 trap。
+     嵌套 dict/list 在首次访问时懒包装为子 StoreNode，**每节点缓存 wrapper** 保证
+     `store["todos"][0] is store["todos"][0]`（keyed 复用与用户态身份判定的前提）。
+  2. 每节点维护：子路径订阅表（`(node, key) → subs`）+ 自身结构版本号（`append/remove` 等
+     结构变化 bump，`len()` / 迭代读取订阅结构版本）。
+  3. 读取语义对齐 `core/reactive.py`：读取时若处于追踪上下文则注册当前订阅者；
+     主线程断言与 reactive.py 一致。
+  4. `is_reactive(store)` 返回 False（store 不是 getter）——绑定模式见 D5，文档明确
+     `Text(text=store.x)` 是构造时快照（非响应式）。
+  5. 与 batch 集成：`with batch():` 内多次突变退出时统一通知。
+- **验收标准**：
+  - 新增 `tests/core/test_store.py`：路径通知精确性（改 `a.b.c` 不触发只订阅 `a.b.d` 的 effect）、
+    嵌套懒包装身份稳定、list 结构变化通知 `len` 订阅者、dict/list 混合、快照读语义、
+    batch 合并通知、主线程断言。
+  - 质量门禁全绿。
 
-### [x] P2-2 死代码/死状态清理
+### [ ] M1-2 `set_store` 路径 setter + `produce` / `reconcile` / `unwrap`
 
-> 完成：删除只写不读的 `_reactive_props`（含 `__init_subclass__` 计算与 Window 声明）、
-> `children_list` getattr 兜底（2 处）、无调用方的 `handle_timer_event` 死方法；
-> `Key`/`Component.key` 保留为**用户侧标识元数据**（公开 API，测试依赖）并更新 docstring
-> 明确其不参与 diff（ForEach 复用由自身 `key=` 驱动）。新增守卫测试
-> `tests/ui/test_dead_code_cleanup.py`。双 switch（`_handle_special_message` /
-> `_convert_message_to_event`）为"同步系统处理 + 事件转换"两阶段管道，职责不同，
-> 评估后保留。
+- **目标**：对齐 Solid `setState` 家族：
+  ```python
+  todos, set_todos = create_store([...])
+  set_todos(0, "done", True)                    # 路径 set
+  set_todos(0, {"done": True, "text": "..."})   # 合并写
+  set_todos(produce(lambda draft: draft.append(item)))   # draft 风格批量突变
+  set_todos(reconcile(new_list))                # 引用保留式整体替换
+  raw = unwrap(todos)                           # 裸访问（无订阅、无通知）
+  ```
+- **位置**：`src/tiny_gui/core/store.py`。
+- **设计要点**：
+  1. `produce(fn)` 返回特殊标记对象，`set_store` 识别后在 draft（可写快照）上执行 fn，
+     结束后与原树做浅 diff 并落盘通知（Solid produce ≈ immer）。
+  2. `reconcile(data)` 返回标记对象，替换整体数据时按 key/索引做浅层 diff，
+     内容未变的子代理保留原 wrapper（引用保留，避免下游订阅全部失效重建）。
+  3. `unwrap(store)` 返回原始数据引用（脱离代理），文档标注仅用于序列化/调试。
+- **验收标准**：
+  - `tests/core/test_store.py` 追加：路径 setter 各形态、produce 批量突变后精确通知、
+    reconcile 引用保留断言（未变项 `is` 同一代理）、unwrap 不产生通知。
+  - 质量门禁全绿。
 
-- **问题**：
-  - `Component.key` / `Key` 类框架从不消费（ForEach 自带 key 机制）
-  - `_reactive_props` 只写不读
-  - `children_list` 仅存在于 `getattr` 兜底（无任何组件定义）
-  - `_handle_special_message` 与 `_convert_message_to_event` 双 switch（IME 等重复处理）
-- **位置**：
-  - `src/tiny_gui/ui/core.py:181-214,271-292`
-  - `src/tiny_gui/ui/window.py:369,1514,2026`
-  - `src/tiny_gui/platform/windows/window.py:1707-1949,1987-2384`
-- **修复方向**：删除或落地（key 若保留则接入 ForEach/diff）；消息处理合并为单一路由表。
-- **验收标准**：全库 grep 无死引用；删除后质量门禁全绿。
+### [ ] M1-3 `For` 集成 store 列表
 
-### [x] P2-3 单窗口定位明确化
+- **目标**：`For(each=todos, key=..., builder=...)` 直接接 store 列表代理——
+  结构变化（增删移动）自动增删子组件；行内字段突变**不重建整列表**；
+  item 引用稳定（keyed 复用天然成立）。
+- **位置**：`src/tiny_gui/ui/control_flow/for_each.py`；
+  参考 `src/tiny_gui/core/binding.py`、`ui/core.py` `_wrap_property_setter`。
+- **设计要点**：
+  1. `each` setter 识别 StoreNode 列表（`isinstance` 检测，store proxy 模块导出类型守卫），
+     内部 `create_effect` 订阅列表结构（长度 + 逐项 key 读取），结构变化走现有 keyed diff 通道。
+  2. 行内字段突变：默认不重建行（item 代理身份未变 → 现有复用规则天然跳过重建）；
+    精细更新由 builder 内 memo 模式承担（D5，demo 展示该写法）。
+  3. `each` 传普通 signal getter 的现有行为不变（回归保护）。
+- **验收标准**：
+  - 新增 `tests/ui/control_flow/test_for_store.py`：append/remove/移动只增删对应子组件
+    （计数断言）、字段突变不触发行重建但触发行内 memo 更新、unmount 清理订阅。
+  - 现有 `tests/ui/control_flow/` 全绿（非 store 数据源零回归）。
 
-> 定调：**方案 A 明确单窗口**。README「平台支持现状」新增单窗口限制说明；
-> AGENTS.md §13 单窗口章节标注定调与多窗口前提（WindowContext，未实现）；
-> `core/current_window.py` docstring 明确进程级全局状态与 conftest 清理约定；
-> `platform/__init__.py` 单窗口设计说明；GUIDE_overlay「多窗口」措辞修正。
-> 新增 `tests/core/test_current_window.py`（4）。
+### [ ] M1-4 store 演示 demo
 
-- **问题**：全局 `set_current_window` + 进程级 manager/唤醒窗口 + 全局 D2D 工厂，
-  多窗口架构不可行；但 IWindow 每窗口实例、renderer 每窗口新建等设计又暗示多窗口。
-- **位置**：`src/tiny_gui/core/current_window.py`、`src/tiny_gui/platform/windows/window.py:111-119`
-- **修复方向**：二选一：
-  - A. 明确单窗口：文档化限制，删除伪多窗口入口（`run_in_background` 的显式 event_loop 保留）；
-  - B. 支持多窗口：引入 `WindowContext` 隔离全局状态，平台单例按窗口实例化。
-- **验收标准**：选定方向后更新 README/AGENTS.md；测试不再依赖 conftest 手工清理全局状态（或明确标注）。
+- **目标**：`examples/core/demo_store.py`：Todo 列表（增删/勾选/过滤）全部用 store 重写，
+  与 `demo_for.py` 的不可变更新版对照展示代码量差异；包含 produce/reconcile/unwrap 示例。
+- **验收标准**：demo 可运行；ruff/mypy 对 examples 通过。
 
-### [x] P2-4 上帝对象拆分（渐进）
+---
 
-> 完成（渐进第一批，优先点击合成与事件分发）：
-> - 新增 `ui/event_dispatcher.py`：`EventDispatcher`（三阶段事件流 + 悬停追踪），
->   Window 保留 `_dispatch_event` / `handle_mouse_tracking` 兼容委托入口
-> - 新增 `ui/click_synthesizer.py`：`ClickSynthesizer`（CLICK/DOUBLE/TRIPLE 合成），
->   Window 删除点击状态字段与 `_synthesize_click_event` 实现体
-> - `ui/window.py` 2316 → 2028 行（−288，约 12%）；公开 API 无破坏
-> - 独立单测：`tests/ui/test_event_dispatcher.py`（13）、`tests/ui/test_click_synthesizer.py`（7）
-> - 其余候选（FrameScheduler / WindowPlatformProxy）留待后续迭代（渐进拆分）
+## M2 — createResource + Suspense + ErrorBoundary
 
-- **问题**：`ui/window.py` 2259 行、`ui/core.py` 1387 行、`_FlexContainer.layout` 135 行；
-  Window 混合根组件/平台代理/焦点/浮层/动画/主题/托盘/IME/点击合成/帧调度。
-- **修复方向**：按职责抽取（EventDispatcher、ClickSynthesizer、WindowPlatformProxy、
-  FrameScheduler 委托类），保持公开 API 兼容；优先抽取点击合成与事件分发。
-- **验收标准**：`ui/window.py` 行数显著下降；新模块有独立单测；公开 API 无破坏。
+> 对齐 SolidJS 异步数据层。「对接数据后端」的框架支持：fetcher 由应用编写
+> （网络/数据库/文件均可），框架负责后台执行、主线程回填、加载/错误状态、Suspense 切换。
+
+### [ ] M2-1 `core/resource.py`：create_resource 状态机
+
+- **目标**：
+  ```python
+  data, controls = create_resource(fetch_todos)              # 或 source=selected_id_signal
+  data()          # 当前值；首次 pending 中为 None
+  data.loading / data.error / data.latest    # 附加信号 getter
+  controls.refetch() / controls.mutate(v)    # 重拉 / 本地覆盖（乐观更新）
+  ```
+- **位置**：新增 `src/tiny_gui/core/resource.py`；复用
+  `core/event_loop.py`、`core/background.py`（后台线程 + 主线程 marshal）。
+- **设计要点**：
+  1. 状态机 `IDLE → PENDING → (COMPLETED | FAILED)`；`fetcher(source_value)` 在后台线程执行，
+     完成后经现有调度器回主线程写值（写路径断言主线程，见 reactive.py 约定）。
+  2. `resource` 为可调用对象：在 tracking scope 内读取订阅 value 节点；
+     pending 期间读取时沿 `_current_owner` 链查找最近 Suspense 边界并注册 pending（D6）。
+  3. `source` 参数：signal getter；用 `create_effect(on(source, ...))` 监听变化触发重拉，
+     fetcher 收到最新 source 值。
+  4. `mutate(v)` 本地写值不触发 fetch；`refetch()` 强制重拉；并发保护：后发请求完成时
+     先发请求未返回 → 采用后发结果（Solid 语义）。
+  5. 异常路由：fetcher 抛出的异常写入 error 节点（不静默吞），同时通知 owner 链上的
+     ErrorBoundary（M2-3）。
+- **验收标准**：
+  - 新增 `tests/core/test_resource.py`：状态流转、source 变化重拉、mutate/refetch、
+    后发先至竞态、error 写入、主线程回填断言、unmount/owner dispose 后不再写值（防泄漏）。
+  - 质量门禁全绿。
+
+### [ ] M2-2 `ui/control_flow/suspense.py`：Suspense 组件
+
+- **目标**：子树内存在 pending resource → 销毁子组件、显示 `fallback`；全部完成 → 重建子组件。
+  ```python
+  Suspense(fallback=lambda: Spinner(), child=lambda: TodoList(data))
+  ```
+- **位置**：新增 `src/tiny_gui/ui/control_flow/suspense.py`。
+- **设计要点**：
+  1. pending 集合挂在组件自身（owner 标记），resource 读取时沿 owner 链注册/注销；
+    集合空 ⇄ 非空 翻转时切换 fallback/child（builder 模式，与 Show 一致）。
+  2. 嵌套 Suspense：注册到**最近**边界（owner 链最近优先）；外层边界统计时聚合内层
+    是否仍有 pending（实现期用最简单正确的语义，测试锁定）。
+  3. child/fallback 均为 builder thunk（默认插槽约定），layout 约束透传（控制流不承担布局）。
+- **验收标准**：
+  - 新增 `tests/ui/control_flow/test_suspense.py`：pending 进入切 fallback、完成切回、
+    嵌套边界归属、fallback 期间子组件已卸载（无僵尸订阅）。
+  - 质量门禁全绿。
+
+### [ ] M2-3 `ui/control_flow/error_boundary.py`：ErrorBoundary 组件
+
+- **目标**：
+  ```python
+  ErrorBoundary(fallback=lambda e: Text(f"出错: {e}"), child=lambda: TodoList(data))
+  ```
+  子树内 effect / 控制流 builder 抛异常 → 销毁子组件、显示 fallback(e)。
+- **位置**：新增 `src/tiny_gui/ui/control_flow/error_boundary.py`；
+  改造 `core/reactive.py` 的 `_safe_execute`（错误处理器沿 owner 链路由）。
+- **设计要点**：
+  1. `Owner` 增加可选 `error_handler` 挂载点；`_safe_execute` 捕获异常时先查 owner 链上的
+    handler，命中则交给边界处理（不再仅记日志）；未命中行为保持现状（日志 + 继续其他 effect）。
+  2. 边界恢复语义：异常状态自身也是信号，允许通过重置接口恢复重建（`reset()`）。
+  3. 不捕获用户事件回调内异常（与 Solid ErrorBoundary 范围一致，文档写明）。
+- **验收标准**：
+  - 新增 `tests/ui/control_flow/test_error_boundary.py`：effect 异常切换 fallback、
+    reset 恢复、嵌套边界最近优先、无边界时行为回归（日志吞异常不中断其他 effect）。
+  - `tests/core/` 现有 reactive 测试零回归。
+
+### [ ] M2-4 resource + suspense 演示 demo
+
+- **目标**：`examples/core/demo_resource.py`：模拟慢速 fetcher（线程 sleep）+
+  Suspense fallback + ErrorBoundary（可注入失败的 fetcher）+ refetch/mutate 乐观更新。
+- **验收标准**：demo 可运行；headless 后端下自动测试路径可复用（供 CI 冒烟）。
+
+---
+
+## M3 — 函数组件 + Index / Dynamic / Portal
+
+> Solid 使用方式的核心：**组件函数 = setup，只执行一次**；props 惰性求值实现
+> 父→子响应式透传（父组件不重跑）。
+
+### [ ] M3-1 `core/reactive.py`：补 `create_root` / `on_cleanup`
+
+- **目标**：
+  - `dispose = create_root(fn)`（fn 在独立 owner 下执行，返回 disposer；脱离组件树的生命周期入口）
+  - `on_cleanup(fn)`：注册清理函数到**当前 owner**（effect 重跑前 / owner dispose 时执行）；
+    在 `create_effect`、`create_memo`、组件 mount 上下文内可用。
+- **位置**：`src/tiny_gui/core/reactive.py`；`core/__init__.py` 导出。
+- **设计要点**：复用现有 Owner 树清理机制（`_owned` / dispose 级联）；`on_cleanup` 在无
+  current owner 时 raise（显式失败优于静默泄漏）。**本项是 M2-2 / M2-3 / M3-2 的公共
+  前置（owner 链机制），可提前至 M2 之前实现。**
+- **验收标准**：新增测试：create_root 作用域隔离与 dispose 级联清理、on_cleanup 在
+  effect 重跑/组件卸载时触发、无 owner 时报错。
+
+### [ ] M3-2 `ui/function_component.py`：`@component` + Props + FunctionComponent
+
+- **目标**：
+  ```python
+  @component
+  def LabeledCounter(props):
+      # fn 只执行一次（setup）；props.label 每次读取重新求值 → 父→子响应式透传
+      count, set_count = create_signal(props.initial or 0)
+      return Row(children=[
+          Text(text=create_memo(lambda: f"{props.label}: {count()}")),
+          Button(text="+", on_click=lambda: set_count.update(lambda c: c + 1)),
+      ])
+
+  root = LabeledCounter(label="计数", initial=5)   # 工厂调用，返回 Component
+  ```
+- **位置**：新增 `src/tiny_gui/ui/function_component.py`；`ui/__init__.py` 导出 `component`。
+- **设计要点**：
+  1. `@component` 包装 `fn(props) -> Component` 为工厂 `(*args, **kwargs) -> FunctionComponent`；
+     kwargs 进 Props（静态值或响应式 getter）。
+  2. `Props.__getattr__`：值是 `is_reactive` getter → 调用求值（每次读取重新求值）；
+     普通 callable → warning 后原样返回（对齐 `Show.when` 的告警先例）；静态值直接返回。
+  3. `FunctionComponent(Component)`：`on_mount` 中执行 fn（默认方案见设计点表），
+     结果作为唯一 child（`set_bounds_internal` 定位，layout 约束透传，不承担布局）；
+     fn 内 `create_effect` 归属组件 owner → unmount 自动清理。
+  4. `props.children` 约定：子插槽传 `children=lambda: ...` thunk，fn 内调用构建；
+     不做 Solid `children()` 辅助器的柯里化魔法，文档直接展示 thunk 调用。
+  5. 重挂载（P2-1 绑定可重建语义）：保留 fn + Props 引用，再次 mount 重建子树。
+  6. fn 返回非 Component → 构造期 `ValueError`（防拼写错误静默失败）。
+- **验收标准**：
+  - 新增 `tests/ui/test_function_component.py`：fn 恰好执行一次（含信号更新后计数不变）、
+    props 惰性透传（父信号变 → 子 memo 更新，父 fn 不重跑）、普通 callable 告警、
+    children thunk、unmount 清理 effect、重挂载重建、layout 透传约束。
+  - 质量门禁全绿。
+
+### [ ] M3-3 `Index` / `Dynamic` / `Portal`
+
+- **目标**：
+  ```python
+  Index(each=count_signal, builder=lambda item, i: Text(text=item))  # item 为响应式 getter
+  Dynamic(component=selected_tab_component, props={...})              # 类型响应式切换
+  Portal(child=..., layer="modal")                                    # 子树渲染进浮层栈
+  ```
+- **位置**：新增 `src/tiny_gui/ui/control_flow/index.py`、`dynamic.py`、`portal.py`。
+- **设计要点**：
+  1. `Index`（Solid 非 keyed For）：按**索引**复用行；`item` 为每索引 `create_memo`
+     getter（可直接传给组件 property 自动绑定）；列表移动时行不重建、索引语义不变
+     （与 `For` keyed 的行为差异写进 docstring）。
+  2. `Dynamic`：`component` 收 Component 类/工厂或其响应式 getter；变化时卸载旧子树、
+     构建新子树（builder 模式）；`props` dict 透传构造参数。
+  3. `Portal`：适配现有 `OverlayStack`（§13 浮层契约：入栈即挂载、出栈不卸载）；
+     `mount` 时入栈指定语义层、`unmount` 时出栈，销毁权随组件树。
+- **验收标准**：
+  - 新增 `tests/ui/control_flow/test_index.py`、`test_dynamic.py`、`test_portal.py`
+    （Index 索引复用与 item 响应式绑定、Dynamic 切换卸载旧树、Portal 入栈/出栈/销毁）。
+  - 质量门禁全绿。
+
+### [ ] M3-4 函数组件 + 新控制流演示 demo
+
+- **目标**：`examples/core/demo_function_component.py`（函数组件组合 + Props 透传 +
+  `Dynamic` 切换 + `Switch/Match`）；`examples/control_flow/demo_index.py`。
+- **验收标准**：demo 可运行；ruff/mypy 对 examples 通过。
+
+---
+
+## M4 — solid 门面 + 文档 + demo 迁移
+
+> 新 API 层为主推范式：一站式导入入口、完整教程、AGENTS.md 规范收编。
+
+### [ ] M4-1 `src/tiny_gui/solid.py`：Solid 风格门面 + `render()` 辅助
+
+- **目标**：
+  ```python
+  from tiny_gui.solid import (
+      create_signal, create_memo, create_effect, create_root, on_cleanup,
+      on, batch, untrack, create_store, produce, reconcile, unwrap,
+      create_resource, component, For, Index, Show, Switch, Match,
+      Dynamic, Portal, Suspense, ErrorBoundary,
+      Button, Text, Row, Column, Window, ...,   # widget 与 Window 全量 re-export
+  )
+  render(lambda: LabeledCounter(label="计数"))   # Window 创建 + 主循环一行启动
+  ```
+- **位置**：新增 `src/tiny_gui/solid.py`（从 `.core` / `.ui` re-export，遵循 §20 导入方向）。
+- **设计要点**：
+  1. 门面 `__all__` 分区注释：响应式原语 / 异步数据 / 组件范式 / 控制流 / widget。
+  2. `render(root, **window_kwargs)`：root 为 Component 或无参工厂；内部 `Window(content=...)`
+     + `run()`；返回退出码。仅为便利层，不引入新机制。
+  3. M0 已完成改名，门面纯 re-export 最终名，无别名层。
+- **验收标准**：`tests/test_solid_facade.py`：门面导出完整性（对照清单）、
+  门面导入不产生循环依赖（`python -c "import tiny_gui.solid"` 冒烟）。
+
+### [ ] M4-2 文档：GUIDE_solid_style.md + CHEATSHEET_solid.md
+
+- **目标**：
+  1. `docs/GUIDE_solid_style.md`：完整教程——函数组件（run-once）、Props 惰性透传、store
+     （路径订阅 + For 集成 + 绑定模式 D5）、resource+Suspense+ErrorBoundary、
+     控制流对照（For/Index/Show/Switch/Dynamic/Portal）、「与 SolidJS 的差异」专节
+     （`.update()`、`on` 双语义 D3、无 JSX、无 SSR）。
+  2. `docs/CHEATSHEET_solid.md`：一页映射表 SolidJS 概念 ↔ tiny_gui 实现（含坑位提示）。
+  3. README.md「怎么用」改为 Solid 风格示例入口。
+- **验收标准**：文档中代码示例与实际 API 逐一核对（导出名、签名、行为）；
+  遵循 AGENTS.md 文档分工原则（README=怎么用 / AGENTS=怎么写 / docs=深入学）。
+
+### [ ] M4-3 `examples/solid/` showcase + AGENTS.md 规范收编
+
+- **目标**：
+  1. `examples/solid/demo_todo_app.py`：store 版 Todo（M1 全特性）。
+  2. `examples/solid/demo_fetch_app.py`：resource + Suspense + ErrorBoundary（M2 全特性）。
+  3. `examples/solid/demo_composition.py`：函数组件嵌套组合 + Props 透传 + Dynamic + Switch（M3 全特性）。
+  4. AGENTS.md 新增章节：「函数组件范式」（fn run-once、Props 惰性解析只允许在框架层
+     Props 内、widget 保持类实现 D4）、「store 与 resource 使用规范」、「`on` 双语义说明」；
+     §4 增补函数组件层与 `_wrap_property_setter` 管道的边界说明。
+- **验收标准**：三个 demo 在 Windows 后端可运行、headless 后端可冒烟；
+  AGENTS.md 更新后与现有章节无冲突（引用关系核对）。
+
+---
+
+## M5 — reactive_attr 声明式属性系统（全量迁移）
+
+> 函数式范式落地后的 widget 实现简化：把 AGENTS.md §11/§12 的"文档约定正确性"
+> 移进框架机制。证据：`tag.py` 417 行中 15 个前置字段初始化 + ~10 组 getter/setter
+> 样板 ≈ 30-40% 行数。不留旧机制共存，结束态 = 所有 widget 用声明式属性（D8）。
+
+### [ ] M5-1 `ui/attributes.py`：`reactive_attr` descriptor
+
+- **目标**：
+  ```python
+  class Tag(Widget):
+      text     = reactive_attr(default="", invalidates="layout")
+      type     = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint",
+                               enum=ComponentType)
+      closable = reactive_attr(default=False, invalidates="layout")
+      # ... 构造器只需 super().__init__(**kwargs) 后 self.text = text 赋值，
+      # 不再需要 super 前置字段初始化（descriptor 存储惰性化）
+  ```
+- **位置**：新增 `src/tiny_gui/ui/attributes.py`；改造
+  `ui/core.py` `__init_subclass__` / `_wrap_property_setter`（声明式属性跳过 setter 包装，
+  响应式检测改由 descriptor `__set__` 内部承担，复用 `core/binding.py` 机制）。
+- **设计要点**：
+  1. `ReactiveAttr(Generic[T])`：`__set_name__` 记录属性名；`__set__` 顺序 =
+     相等守卫（读 `instance.__dict__`，`_UNSET` 哨兵 → **消除前置初始化陷阱**）→
+     `convert_enum`（enum 参数）→ 存储 → `is_reactive` 检测（响应式 getter 走 bind 管道，
+     静态值直存）→ 按 `invalidates` 调 `request_layout()`/`request_repaint()`。
+  2. mypy：`__get__` 返回 `T`（类型化 descriptor），`reactive_attr(default=..., ...)`
+     返回值标注为 `T` 使类属性注解成立；**0 错误基线不得破**。
+  3. `_wrap_property_setter` 对 descriptor 属性天然跳过（非 property 对象）——
+     需测试锁定，防止未来回归。
+- **验收标准**：
+  - 新增 `tests/ui/test_attributes.py`：相等守卫、enum 转换、invalidates 类型路由、
+    响应式 getter 绑定/解绑/重挂载（P2-1 语义）、惰性存储无前置字段、
+    `is not None` 语义的 `Optional` 属性（`_UNSET` 哨兵 vs None 值）。
+  - 质量门禁全绿（mypy 0 错误）。
+
+### [ ] M5-2 全量 widget 迁移（分批提交）
+
+- **目标**：`tag.py` 作为参考迁移（样板最典型，迁移后行数下降 ≥ 30%，行为零变化）；
+  试点固化 checklist 后按目录分批全量推进（`ui/display/` → `ui/form/` →
+  `ui/navigation/` → `ui/feedback/` → `ui/layouts/` → 其余），每批独立提交 + 全量测试。
+- **位置**：`src/tiny_gui/ui/display/tag.py`（试点）；后续按目录批次。
+- **设计要点**：
+  1. 只迁移机械样板属性；setter 内含特殊逻辑的（如 `Tag.closable` 的条件构造关闭图标）
+     保留手写 property——`reactive_attr` 不追求 100% 覆盖。
+  2. `effective_xxx` / `_SIZE_CONFIG` 层不动（职责正确，见 §6/§17）。
+  3. 迁移前后公开 API（property 名、类型、默认值）完全一致——现有测试即回归基线。
+- **验收标准**：每批迁移前后 `uv run pytest tests/` 全绿；行数对比记录在提交说明；
+  迁移 checklist 追加进 AGENTS.md；结束态 grep 无「super 前置字段初始化」模式的存量 widget。
+
+### [ ] M5-3 AGENTS.md §11/§12 重写（旧样板规则删除）
+
+- **目标**：声明式属性落地后，§11「属性赋值规范」/§12「Property 定义规范」重写：
+  - 三阶段模板 → 声明式属性 + 少量手写 property 的混合规范
+  - "前置字段初始化"陷阱条款删除（机制已消除）
+  - 保留合法例外清单（内建同名 / 条件 setter / 基类冲突）与控制流组件例外
+- **验收标准**：AGENTS.md 新旧规范无矛盾引用；`docs/CHEATSHEET_component_properties.md` 同步。
+
+---
+
+## 依赖关系与建议顺序
+
+```
+M0 (改名+控制流形态) → M1 (store) → M2 (resource) → M3 (函数组件) → M4 (门面+文档)
+                                              └─ M3-1 (create_root/on_cleanup) 可提前至 M2 前
+M5 (reactive_attr 全量迁移) 与 M1-M4 无强依赖，建议 M3 完成后启动（避免与函数组件范式并行改 AGENTS.md）
+```
+
+- 严格顺序：**M0 → M1 → M2 → M3 → M4**（M0 先行统一命名；M4 的文档必须覆盖 M1-M3 全部 API）；
+  M5 可与 M4 并行。
+- M3-1 是 M2-2/M2-3/M3-2 的公共前置（owner 链机制），可提前实现。
+- 每完成一项：更新本文件状态标记 `[ ]` → `[x]`，并在标题下追加一行 `> 完成：...` 摘要（沿用旧清单格式）。
 
 ---
 
 ## 验收与回归
 
-- 每个 P0 项附带至少一个"能复现原 bug"的测试，修复后转绿。
+- 每项附带的测试是完成定义的一部分；修复/实现后转绿。
+- **改名即改全（无兼容层）**：任何改名/替换项必须在同一里程碑内完成全库更新
+  （src / tests / examples / docs / AGENTS.md），不留 deprecated 别名与 shim；
+  旧名 grep 清零是该里程碑的验收条件之一。测试套件随 API 改名同步更新，
+  **行为断言**是回归基线（4200 个测试的行为语义不得变化）。
 - 全部改动以质量门禁为准：
   ```bash
   uv run ruff check src tests examples
   uv run mypy src
   uv run pytest
   ```
-- 涉及行为/架构调整（P2）时同步更新 `AGENTS.md` 对应章节。
+- 涉及行为/架构调整时同步更新 `AGENTS.md` 对应章节（M3-2 / M4-3 / M5-3 有明确文档任务）。
+- 新增模块的导入方向必须遵循 AGENTS.md §20（值类型从 core 导入、平台接口从 platform.rendering 导入），
+  日志统一走 `core.logger` 的 `logger`（禁 print / 自建 logger）。
