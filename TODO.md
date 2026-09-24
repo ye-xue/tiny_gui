@@ -141,7 +141,8 @@
 > 对齐 SolidJS `createStore`。消除不可变更新的样板代码（现状：
 > `set_todos([{**t, "done": True} for t in todos()])` → 目标：`todos[0].done = True`）。
 
-### [ ] M1-1 `core/store.py`：StoreNode 代理与路径级通知
+### [x] M1-1 `core/store.py`：StoreNode 代理与路径级通知
+> 完成：新增 `core/store.py`（`StoreNode` 代理 + 每节点 key 值信号 + 结构版本信号，复用 reactive 的 SignalNode 通知/批量/主线程机制）；嵌套容器懒包装且按 key 缓存（身份稳定）；整体替换丢弃旧 wrapper 并递归通知后代订阅者；`is_reactive(store)` 为 False；`is_store`/`StoreNode` 类型守卫。核心测试 30 项（路径精确性/身份/结构信号/batch/主线程断言）全绿。
 
 - **目标**：`create_store(initial)` 返回 `(store, set_store)`；`store` 为响应式代理，
   在 tracking scope（`create_memo` / `create_effect`）内读取自动建立**路径级订阅**，
@@ -166,7 +167,8 @@
     batch 合并通知、主线程断言。
   - 质量门禁全绿。
 
-### [ ] M1-2 `set_store` 路径 setter + `produce` / `reconcile` / `unwrap`
+### [x] M1-2 `set_store` 路径 setter + `produce` / `reconcile` / `unwrap`
+> 完成：`set_store(*path, value)` 路径 set / dict 浅合并写；`produce(fn)` draft 快照 + 浅 diff 落盘（内部 batch 统一通知）；`reconcile(data)` 引用保留式替换（list 支持按 `id`/`key` 字段对齐重排，未变项保留代理）；`unwrap` 返回原始引用。`core/__init__.py` 导出 `create_store / produce / reconcile / unwrap / is_store / StoreNode`。追加测试（路径 setter 各形态、produce 精确通知、reconcile 引用保留、unwrap 不通知）全绿。
 
 - **目标**：对齐 Solid `setState` 家族：
   ```python
@@ -189,7 +191,8 @@
     reconcile 引用保留断言（未变项 `is` 同一代理）、unwrap 不产生通知。
   - 质量门禁全绿。
 
-### [ ] M1-3 `For` 集成 store 列表
+### [x] M1-3 `For` 集成 store 列表
+> 完成：`For.each` 识别 StoreNode（`is_store` 守卫）；内部 `create_effect(detached=True)` 订阅结构（len + index 信号 + 逐项 key），builder 在 untrack 中执行（字段突变不触发重建，draft 行内 memo 承担细粒度更新）；行身份按 `unwrap` 后的原始对象判定（整体替换重建行、key 对齐移动复用行）；`unmount`/数据源切换清理订阅。新增 `tests/ui/control_flow/test_for_store.py`（11 项）全绿。
 
 - **目标**：`For(each=todos, key=..., builder=...)` 直接接 store 列表代理——
   结构变化（增删移动）自动增删子组件；行内字段突变**不重建整列表**；
@@ -207,7 +210,8 @@
     （计数断言）、字段突变不触发行重建但触发行内 memo 更新、unmount 清理订阅。
   - 现有 `tests/ui/control_flow/` 全绿（非 store 数据源零回归）。
 
-### [ ] M1-4 store 演示 demo
+### [x] M1-4 store 演示 demo
+> 完成：`examples/core/demo_store.py`（Todo 增删勾选/路径 set/合并写/produce/reconcile/unwrap/过滤），与 `demo_for.py` 不可变更新版对照；headless 冒烟通过；README 示例索引已更新。
 
 - **目标**：`examples/core/demo_store.py`：Todo 列表（增删/勾选/过滤）全部用 store 重写，
   与 `demo_for.py` 的不可变更新版对照展示代码量差异；包含 produce/reconcile/unwrap 示例。

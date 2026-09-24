@@ -69,6 +69,14 @@ from .reactive import (
 )
 from .router import RouteConfig, Router, RouteRecord
 from .scheduler import SchedulerBinding, SchedulerPhase
+from .store import (
+    StoreNode,
+    create_store,
+    is_store,
+    produce,
+    reconcile,
+    unwrap,
+)
 from .timer_manager import TimerManager
 
 __all__ = [
@@ -88,6 +96,13 @@ __all__ = [
     "is_reactive",  # 判断是否是响应式 getter
     "get_reactive_type",  # 获取响应式类型 ('signal' 或 'memo')
     "on",  # 指定依赖的监听包装器（配合 create_effect / create_memo 使用）
+    # ✅ 细粒度 store（SolidJS createStore）
+    "create_store",  # 创建响应式 store，返回 (store, set_store)
+    "produce",  # draft 突变包装（set_store(produce(fn))）
+    "reconcile",  # 引用保留式整体替换包装（set_store(reconcile(data))）
+    "unwrap",  # 返回 store 原始数据引用
+    "is_store",  # store 类型守卫
+    "StoreNode",  # store 代理类型（高级用法）
     # ✅ 数据绑定（桥接响应式数据与组件属性）
     "bind",  # 将 Signal/Memo 绑定到任意对象的属性
     # 路由系统

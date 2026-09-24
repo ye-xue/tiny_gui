@@ -7,6 +7,8 @@ import inspect
 from typing import Any, Callable, Dict, List, Optional
 
 from ...core.logger import logger
+from ...core.reactive import create_effect, untrack
+from ...core.store import is_store, unwrap
 from ..core import BoxConstraints, Component
 
 
@@ -55,11 +57,16 @@ class For(Component):
     因此 builder 函数可直接读取 item 字段渲染（无需手动 create_memo），
     只要修改 item 时返回新对象即可触发该项重渲染（不可变更新模式）。
 
-    支持三种数据源：
+    支持四种数据源：
     1. 普通列表：For(each=["A", "B"], builder=lambda item: Text(text=item))
     2. 响应式信号：For(each=items_signal, builder=lambda item: Text(text=item))
     3. 响应式列表：For(each=todos_signal, builder=lambda item: Text(text=item["text"]))
        （create_signal 返回的 getter，setter 更新自动触发 UI 更新）
+    4. Store 列表代理：For(each=store_todos, builder=...)
+       结构变化（append/insert/remove/整体替换）自动增删子组件；
+       行内字段突变**不重建整行**（item 代理身份未变），细粒度更新由
+       builder 内的 memo 模式承担：
+           builder=lambda item: Text(text=create_memo(lambda: item["text"]))
 
     each 是 property，传入响应式数据源时基类自动绑定。
 
@@ -83,11 +90,21 @@ class For(Component):
             builder=lambda item, index: Text(text=f"{index + 1}. {item['text']}"),
             key=lambda item: item["id"],  # 可选，用于复用优化
         )
+
+        # Store 列表
+        todos, set_todos = create_store([{"id": 1, "text": "学习", "done": False}])
+        For(
+            each=todos,
+            key=lambda item: item["id"],
+            builder=lambda item: Text(text=item["text"]),  # 行内快照
+            # 或：Text(text=create_memo(lambda: item["text"]))  # 字段级响应
+        )
     """
 
     # 类级类型声明（property 定义先于 __init__ 赋值，mypy 需显式注解）
     _each: List[Any]
     _accepts_index_cache: Optional[bool]
+    _store_cleanup: Optional[Callable[[], None]]
 
     @property
     def each(self):
@@ -108,7 +125,7 @@ class For(Component):
             return
         self._each = items
         if self._is_mounted:
-            self._rebuild_children(items)
+            self._refresh_children()
 
     @property
     def builder(self):
@@ -121,7 +138,7 @@ class For(Component):
         if self._is_mounted:
             # 渲染函数已变化：销毁全部子组件后重建（复用逻辑会误判为"引用未变"）
             self._destroy_all_children()
-            self._rebuild_children(self._each)
+            self._refresh_children()
         else:
             self.request_layout()
 
@@ -133,7 +150,7 @@ class For(Component):
     ):
         """
         Args:
-            each: 要渲染的列表数据（列表、Signal/Memo getter）
+            each: 要渲染的列表数据（列表、Signal/Memo getter、Store 列表代理）
             builder: 列表项渲染函数，接收单个项（以及可选的 index）并返回 Component
             key: key 生成函数，用于复用已存在的子组件
         """
@@ -144,6 +161,7 @@ class For(Component):
         self._builder = builder
         self._key_fn = key
         self._accepts_index_cache = None
+        self._store_cleanup: Optional[Callable[[], None]] = None
         self._item_map: Dict[Any, Component] = {}
         self._item_source_map: Dict[Any, Any] = {}
         self._item_index_map: Dict[Any, int] = {}
@@ -153,6 +171,37 @@ class For(Component):
         # property 参数走 setter，触发响应式绑定
         if each is not None:
             self.each = each
+
+    def _teardown_store_subscription(self) -> None:
+        """取消 store 结构订阅（数据源切换/卸载时调用）"""
+        if self._store_cleanup is not None:
+            self._store_cleanup()
+            self._store_cleanup = None
+
+    def _setup_store_subscription(self) -> None:
+        """订阅 store 列表结构：长度 + 逐项 key（index 值信号捕捉项替换/移动）
+
+        builder 在 untrack 中执行：行内字段读取不成为结构订阅依赖，
+        字段突变不会重建整行（精细更新由 builder 内 memo 承担）。
+        """
+        items = self._each
+
+        def sync():
+            _ = len(items)  # 结构信号：增删项触发
+            for item in items:  # 迭代同时订阅各 index 值信号
+                self._make_key(item)
+            untrack(lambda: self._rebuild_children(items))
+
+        # detached=True：订阅生命周期归组件自身（unmount 统一清理）
+        self._store_cleanup = create_effect(sync, detached=True)
+
+    def _refresh_children(self) -> None:
+        """按数据源类型刷新子组件（store → 重建结构订阅；其他 → 直接重建）"""
+        self._teardown_store_subscription()
+        if is_store(self._each):
+            self._setup_store_subscription()
+        else:
+            self._rebuild_children(self._each)
 
     def _builder_accepts_index(self) -> bool:
         """检测 builder 是否接收第二个参数 index（结果缓存，builder 变化时失效）
@@ -201,6 +250,10 @@ class For(Component):
         - key 移除 → 卸载子组件
         - 同一轮出现重复 key → 第 2 次起改用 _DuplicateKey 命名空间键：
           每项独立槽位，不复用、不误卸载旧子组件，移除时正常清理（记录 warning）
+
+        对 store 列表项，引用相等性按 **底层原始数据**（unwrap）判定：store 就地
+        字段突变不改变原始对象身份 → 不重建行；整体替换产生新原始对象 → 重建行；
+        key 对齐的移动保持原始对象身份 → 复用行（index 变化时按 index 语义重建）。
         """
         accepts_index = self._builder_accepts_index()
 
@@ -210,6 +263,7 @@ class For(Component):
         new_children = []
 
         for index, item in enumerate(items):
+            item_source = unwrap(item)
             item_key = self._make_key(item)
 
             # 重复 key 检测：本轮已消费同 key → 分配命名空间键，避免
@@ -232,7 +286,7 @@ class For(Component):
 
             if (
                 existing_child is not None
-                and existing_source is item
+                and existing_source is item_source
                 and (not accepts_index or existing_index == index)
             ):
                 # 引用与位置均未变：复用子组件，保留状态（复用同一 VNODE）
@@ -248,7 +302,7 @@ class For(Component):
                     child.mount()
 
             new_item_map[item_key] = child
-            new_source_map[item_key] = item
+            new_source_map[item_key] = item_source
             new_index_map[item_key] = index
             new_children.append(child)
 
@@ -282,10 +336,11 @@ class For(Component):
 
     def mount(self):
         super().mount()
-        # mount 时首次构建（此时 _is_mounted 已为 True）
-        self._rebuild_children(self._each)
+        # mount 时首次构建（此时 _is_mounted 已为 True；store 数据源建立结构订阅）
+        self._refresh_children()
 
     def unmount(self):
+        self._teardown_store_subscription()
         for child in self._item_map.values():
             if hasattr(child, "unmount"):
                 child.unmount()
