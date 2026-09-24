@@ -18,6 +18,12 @@ def _get_original_setter(component: Any, prop_name: str) -> Optional[Callable]:
         if isinstance(attr, property) and attr.fset is not None:
             original = getattr(attr.fset, "_original_fset", None)
             return original if original else attr.fset
+        # 声明式属性（ui/attributes.py 的 ReactiveAttr）：绑定 effect 经
+        # ``_raw_setter`` 协议写入解析后的值（不重复响应式判断/绑定清理）。
+        # 通过方法名鸭子类型识别，避免 core → ui 反向依赖。
+        raw_setter: Optional[Callable[..., Any]] = getattr(attr, "_raw_setter", None)
+        if raw_setter is not None:
+            return raw_setter
     return None
 
 

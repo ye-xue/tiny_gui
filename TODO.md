@@ -447,7 +447,8 @@
 > 移进框架机制。证据：`tag.py` 417 行中 15 个前置字段初始化 + ~10 组 getter/setter
 > 样板 ≈ 30-40% 行数。不留旧机制共存，结束态 = 所有 widget 用声明式属性（D8）。
 
-### [ ] M5-1 `ui/attributes.py`：`reactive_attr` descriptor
+### [x] M5-1 `ui/attributes.py`：`reactive_attr` descriptor
+> 完成：新增 `ui/attributes.py`（`ReactiveAttr(Generic[T])` + `reactive_attr()` 工厂）；`__set__` 顺序 = 相等守卫（`__dict__` 惰性存储，无前置初始化）→ enum 转换 → `is_reactive` 检测（响应式走 `bind` 管道、静态直存）→ `invalidates` 路由；`__get__` 返回 T（`reactive_attr(default=...) -> T` 类型化，mypy 0 错误）；`binding.py` 的 `_get_original_setter` 增加 `_raw_setter` 鸭子类型协议（绑定 effect 写解析值，避免 core→ui 反向依赖）；`__init_subclass__` 对 descriptor 天然跳过（测试锁定）。新增 `tests/ui/test_attributes.py`（13 项）全绿。
 
 - **目标**：
   ```python
@@ -477,7 +478,9 @@
     `is not None` 语义的 `Optional` 属性（`_UNSET` 哨兵 vs None 值）。
   - 质量门禁全绿（mypy 0 错误）。
 
-### [ ] M5-2 全量 widget 迁移（分批提交）
+### [~] M5-2 全量 widget 迁移（分批提交）
+> 进行中：试点 `ui/display/tag.py` 迁移完成（机械样板属性改 `reactive_attr`；`closable` 因含关闭图标条件构造保留手写 property）。迁移 checklist 已追加进 AGENTS.md §12。后续批次按目录推进（`ui/display/` → `ui/form/` → `ui/navigation/` → `ui/feedback/` → `ui/layouts/` → 其余）。
+> 完成：`tag.py` 迁移后 22 项既有测试 + 尺寸/主题一致性测试全绿，mypy 0 错误。
 
 - **目标**：`tag.py` 作为参考迁移（样板最典型，迁移后行数下降 ≥ 30%，行为零变化）；
   试点固化 checklist 后按目录分批全量推进（`ui/display/` → `ui/form/` →

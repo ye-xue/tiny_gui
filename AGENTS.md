@@ -1253,6 +1253,20 @@ def font_size(self) -> int:
     return self._SIZE_CONFIG[self._size]['font_size']
 ```
 
+#### reactive_attr 迁移 checklist（M5-2）
+
+机械样板属性改用 `ui/attributes.py` 的 `reactive_attr`，按以下步骤迁移：
+
+1. **判断可迁移性**：setter 只有「相等守卫 + 存储 + `request_layout`/`request_repaint`」→ 可迁移；含额外逻辑（如条件构造子组件）→ 保留手写 property（`Tag.closable` 先例）。
+2. **枚举参数**：`reactive_attr(default=..., enum=XxxEnum)`；构造器赋值用 `self.convert_enum(value, XxxEnum)`（descriptor 运行时仍会自动转换，双重保险幂等）。
+3. **Optional 具体值**：类属性注解显式给出类型，`name: Optional[T] = reactive_attr(default=None, ...)`。
+4. **删除私有字段**：对应 `_xxx` 私有字段、类级 `_xxx: T` 注解与 super 前置初始化一并删除；仅保留手写 property 的 setter 依赖字段（必须加注释说明）。
+5. **引用替换**：全文件把 `self._xxx` 引用替换为 `self.xxx`。
+6. **invalidates 判定**：影响尺寸/文本/内边距 → `"layout"`；仅视觉（颜色/边框/透明度）→ `"repaint"`；与渲染无关的纯状态 → `None`。
+7. **回归验证**：`uv run ruff check src tests examples` → `uv run mypy src` → `uv run pytest tests/`；公开 API（属性名/类型/默认值）保持完全一致，现有测试即回归基线。
+
+> 结束态：grep 无「super 前置字段初始化」模式的存量 widget。
+
 ### 13. 浮层组件基类 _OverlayComponentBase
 
 Modal、Dialog、Drawer、Message、Notification、Fullscreen 等浮层组件统一继承 `_OverlayComponentBase`（位于 `ui/feedback/_overlay_base.py`），由基类管理以下共性：

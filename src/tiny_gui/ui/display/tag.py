@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ComponentType
 from .icon import Icon
@@ -46,17 +47,19 @@ class Tag(Component):
         ComponentType.INFO: "info",
     }
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
-    _text: str
-    _type: ComponentType
-    _size: ComponentSize
+    # ── 声明式属性（reactive_attr）：相等守卫/枚举转换/失效通知由 descriptor 承担 ──
+    text = reactive_attr(default="", invalidates="layout")
+    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    light = reactive_attr(default=False, invalidates="repaint")
+    dark = reactive_attr(default=False, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    close_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+
+    # closable 保留手写 property：setter 含关闭图标条件构造的特殊逻辑
     _closable: bool
-    _light: bool
-    _dark: bool
-    _font_size: Optional[int]
-    _padding_x: Optional[int]
-    _color: Optional[Color]
-    _close_size: Optional[int]
     _close_icon: Optional[Icon]
 
     @property
@@ -84,66 +87,31 @@ class Tag(Component):
             },
         }
 
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value: Union[ComponentSize, str]):
-        converted = self.convert_enum(value, ComponentSize)
-        if self._size == converted:
-            return
-        self._size = converted
-        self.request_layout()
-
     def _get_colors(self) -> dict:
         """按效果（默认=light / light=True=plain / dark=True=dark）从当前主题动态解析配色。
 
         语义：bg / border / text 三色；主题切换安全（render 时实时解析）。
         """
         theme = theme_manager.current_theme
-        if self._color is not None:
-            c = self._color
-            if self._dark:
+        if self.color is not None:
+            c = self.color
+            if self.dark:
                 return {"bg": c, "border": c, "text": theme.white}
-            if self._light:
+            if self.light:
                 return {"bg": theme.bg_container, "border": c.mix(theme.white, 0.5), "text": c}
             return {"bg": c.mix(theme.white, 0.9), "border": c.mix(theme.white, 0.8), "text": c}
 
-        prefix = self._TYPE_PREFIX[self._type]
+        prefix = self._TYPE_PREFIX[self.type]
         base = getattr(theme, prefix)
-        if self._dark:
+        if self.dark:
             return {"bg": base, "border": base, "text": theme.white}
-        if self._light:
+        if self.light:
             return {"bg": theme.bg_container, "border": getattr(theme, f"{prefix}_light5"), "text": base}
         return {
             "bg": getattr(theme, f"{prefix}_light9"),
             "border": getattr(theme, f"{prefix}_light8"),
             "text": base,
         }
-
-    @property
-    def text(self) -> str:
-        return self._text
-
-    @text.setter
-    def text(self, value: str):
-        if self._text == value:
-            return
-        self._text = value
-        self.request_layout()
-
-    @property
-    def type(self) -> ComponentType:
-        return self._type
-
-    @type.setter
-    def type(self, value):
-        converted = self.convert_enum(value, ComponentType)
-        if self._type == converted:
-            return
-        self._type = converted
-        self.request_repaint()
 
     @property
     def closable(self) -> bool:
@@ -199,19 +167,9 @@ class Tag(Component):
             close_size: 关闭按钮大小
             color: 自定义文字颜色（None 使用 type 派生颜色）
         """
-        # closable setter 访问 self._close_icon，必须前置初始化
-        self._close_icon = None
-        self._close_size = None
-        # 各 setter 有相等性守卫（守卫会先读字段），必须前置初始化
+        # closable setter 访问 _closable / _close_icon，需前置初始化（±setter 有守卫/图标逻辑）
         self._closable = False
-        self._text = ""
-        self._type = ComponentType.DEFAULT
-        self._size = ComponentSize.DEFAULT
-        self._light = False
-        self._dark = False
-        self._font_size = None
-        self._padding_x = None
-        self._color = None
+        self._close_icon = None
 
         super().__init__(**kwargs)
 
@@ -221,7 +179,7 @@ class Tag(Component):
         self._close_pressed = False
         self._close_hovered = False
 
-        # property 参数走 setter（close_size 必须先于 closable：closable setter 依赖 _close_size）
+        # property 参数走 descriptor setter（close_size 先于 closable：closable setter 依赖它）
         self.close_size = close_size
         self.text = text
         self.type = self.convert_enum(type, ComponentType)
@@ -240,82 +198,16 @@ class Tag(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
 
     @property
-    def light(self) -> bool:
-        return self._light
-
-    @light.setter
-    def light(self, value: bool):
-        if self._light == value:
-            return
-        self._light = value
-        self.request_repaint()
-
-    @property
-    def dark(self) -> bool:
-        return self._dark
-
-    @dark.setter
-    def dark(self, value: bool):
-        if self._dark == value:
-            return
-        self._dark = value
-        self.request_repaint()
-
-    @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, val: Optional[Color]):
-        if self._color == val:
-            return
-        self._color = val
-        self.request_repaint()
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, val: Optional[int]):
-        if self._font_size == val:
-            return
-        self._font_size = val
-        self.request_repaint()
-
-    @property
-    def padding_x(self) -> Optional[int]:
-        return self._padding_x
-
-    @padding_x.setter
-    def padding_x(self, value: Optional[int]):
-        if self._padding_x == value:
-            return
-        self._padding_x = value
-        self.request_layout()
-
-    @property
-    def close_size(self) -> Optional[int]:
-        return self._close_size
-
-    @close_size.setter
-    def close_size(self, value: Optional[int]):
-        if self._close_size == value:
-            return
-        self._close_size = value
-        self.request_layout()
-
-    @property
     def effective_close_size(self) -> int:
         """最终生效的关闭按钮大小（用户值优先于主题 tag_close_size）。"""
-        if self._close_size is not None:
-            return int(self._close_size)
+        if self.close_size is not None:
+            return int(self.close_size)
         return theme_manager.current_theme.tag_close_size
 
     @property
     def effective_color(self) -> Color:
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         colors = self._get_colors()
         return cast(Color, colors["text"])
 
@@ -324,21 +216,21 @@ class Tag(Component):
         """最终生效的标签高度（用户值优先于 size 档位默认值）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return self._SIZE_CONFIG[self._size]["height"]
+        return self._SIZE_CONFIG[self.size]["height"]
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
-        if self._font_size is not None:
-            return int(self._font_size)
-        return self._SIZE_CONFIG[self._size]["font_size"]
+        if self.font_size is not None:
+            return int(self.font_size)
+        return self._SIZE_CONFIG[self.size]["font_size"]
 
     @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
-        if self._padding_x is not None:
-            return int(self._padding_x)
-        return self._SIZE_CONFIG[self._size]["padding_x"]
+        if self.padding_x is not None:
+            return int(self.padding_x)
+        return self._SIZE_CONFIG[self.size]["padding_x"]
 
     def _handle_close(self):
         if self._on_close is not None:
@@ -355,7 +247,7 @@ class Tag(Component):
         return cx <= local_x <= cx + cw and cy <= local_y <= cy + ch
 
     def _handle_mouse_down(self, event):
-        if not self._closable:
+        if not self.closable:
             return
         local_x, local_y = self._get_local_pos(event)
         if self._is_in_close_area(local_x, local_y):
@@ -363,7 +255,7 @@ class Tag(Component):
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
-        if not self._closable or not self._close_pressed:
+        if not self.closable or not self._close_pressed:
             return
         self._close_pressed = False
         local_x, local_y = self._get_local_pos(event)
@@ -372,7 +264,7 @@ class Tag(Component):
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
-        if not self._closable:
+        if not self.closable:
             return
         local_x, local_y = self._get_local_pos(event)
         was_hovered = self._close_hovered
@@ -383,9 +275,9 @@ class Tag(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
-        text_width = estimate_text_width(self._text, font_size)
+        text_width = estimate_text_width(self.text, font_size)
         w = text_width + padding_x * 2
-        if self._closable:
+        if self.closable:
             w += self.effective_close_size + 4
         return (w, self.effective_height)
 
@@ -394,7 +286,7 @@ class Tag(Component):
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
-        if self._closable:
+        if self.closable:
             close_s = self.effective_close_size
             close_x = self.width - self.effective_padding_x - close_s
             close_y = (self.height - close_s) // 2
@@ -408,10 +300,10 @@ class Tag(Component):
     def _get_close_hover_bg(self) -> Color:
         """EP 关闭钮悬停圆底：light/plain 效果 = 类型色，dark 效果 = X_light3。"""
         theme = theme_manager.current_theme
-        if self._dark:
-            if self._color is not None:
-                return self._color.mix(theme.white, 0.3)
-            return cast(Color, getattr(theme, f"{self._TYPE_PREFIX[self._type]}_light3"))
+        if self.dark:
+            if self.color is not None:
+                return self.color.mix(theme.white, 0.3)
+            return cast(Color, getattr(theme, f"{self._TYPE_PREFIX[self.type]}_light3"))
         return self.effective_color
 
     def render(self, context: IGraphicsContext):
@@ -433,21 +325,21 @@ class Tag(Component):
         )
 
         font = Font(size=font_size, weight=400)
-        text_str = str(self._text)
+        text_str = str(self.text)
         text_width, text_height = (
             context.measure_text(text_str, font)
             if hasattr(context, "measure_text")
             else (font_size * len(text_str), font_size)
         )
 
-        close_space = self.effective_close_size + 4 if self._closable else 0
+        close_space = self.effective_close_size + 4 if self.closable else 0
         available_width = self.width - padding_x * 2 - close_space
         text_x = padding_x + (available_width - text_width) // 2
         text_y = (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
         context.draw_text(text_str, text_rect, font, text_color)
 
-        if self._closable:
+        if self.closable:
             if self._close_icon:
                 theme = theme_manager.current_theme
                 if self._close_pressed:
