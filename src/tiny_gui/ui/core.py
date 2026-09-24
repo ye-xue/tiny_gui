@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence,
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
 from ..core.logger import logger
+from ..core.reactive import Owner, create_owner, owner_scope
 from ..platform.rendering import IGraphicsContext
 from ..platform.window import CursorType
 
@@ -335,6 +336,8 @@ class Component:
         self._detached_bindings: Dict[str, Callable] = {}
         # 生命周期副作用清理函数列表（由 create_effect 创建，非属性绑定）
         self._effect_cleanups: list = []
+        # 组件生命周期 owner：on_mount 内 on_cleanup 的注册目标（unmount 时 dispose）
+        self._lifecycle_owner: Optional[Owner] = None
 
         self.parent = None
 
@@ -975,8 +978,10 @@ class Component:
                     cleanup = bind(self, **{prop_name: getter})
                     self._reactive_bindings[prop_name] = ReactiveBinding(cleanup=cleanup, getter=getter)
 
-            # 4. 调用挂载后钩子
-            self.on_mount()
+            # 4. 调用挂载后钩子（组件生命周期 owner：on_cleanup 注册到这里）
+            self._lifecycle_owner = create_owner()
+            with owner_scope(self._lifecycle_owner):
+                self.on_mount()
 
             # 5. 递归挂载子组件
             for child in self.all_children:
@@ -1026,6 +1031,10 @@ class Component:
                 logger.warning("Error cleaning up reactive binding: %s", e)
             self._detached_bindings[prop_name] = binding.getter
         self._reactive_bindings.clear()
+        # 组件生命周期 owner：执行 on_cleanup 注册的清理（销毁语义）
+        if self._lifecycle_owner is not None:
+            self._lifecycle_owner.dispose()
+            self._lifecycle_owner = None
         # 生命周期副作用清理
         for cleanup in self._effect_cleanups:
             try:

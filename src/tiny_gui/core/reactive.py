@@ -214,6 +214,27 @@ class Owner:
         self._children: List["Owner"] = []  # 在自身上下文中创建的子 owners
         self._parent: Optional["Owner"] = None
         self._disposed = False
+        # on_cleanup 注册的清理函数（effect 重跑前 / dispose 时执行）
+        self._cleanups: List[Callable[[], None]] = []
+
+    def on_cleanup(self, fn: Callable[[], None]) -> None:
+        """注册清理函数到当前 owner（effect 重跑前 / owner dispose 时执行）
+
+        用户 API 为模块级 :func:`on_cleanup`，此方法供 owner 实现内部调用。
+        """
+        if not callable(fn):
+            raise TypeError(f"on_cleanup 需要可调用对象，收到 {type(fn).__name__}")
+        self._cleanups.append(fn)
+
+    def _run_cleanups(self) -> None:
+        """执行并清空已注册的清理函数（单次失败不中断其余清理）"""
+        cleanups = self._cleanups
+        self._cleanups = []
+        for fn in cleanups:
+            try:
+                fn()
+            except Exception as e:
+                logger.error("Error in cleanup: %s", e)
 
     def add_source(self, source: "Union[SignalNode, MemoNode]"):
         """添加依赖源"""
@@ -259,6 +280,8 @@ class Owner:
         self._disposed = True
         # 级联清理子 owners（先于自身依赖解除，确保子级 cleanup 能访问到父级状态）
         self._dispose_children()
+        # on_cleanup 注册的清理函数
+        self._run_cleanups()
         # 子类清理钩子（如 EffectNode 执行 cleanup_fn）
         self._on_dispose()
         # 解除自身依赖
@@ -486,6 +509,8 @@ class MemoNode(Owner, Generic[T]):
 
         # 重新计算前，清理上一轮创建的子 owners（SolidJS 行为：子级在父重算时销毁重建）
         self._dispose_children()
+        # 执行上一轮 on_cleanup 注册的清理函数
+        self._run_cleanups()
 
         # 清除旧的依赖
         old_sources = self._sources.copy()
@@ -625,6 +650,9 @@ class EffectNode(Owner):
                 logger.error("Error in effect cleanup: %s", e)
             self._cleanup_fn = None
 
+        # 执行上一轮 on_cleanup 注册的清理函数
+        self._run_cleanups()
+
         # 设置当前 owner，让 signal 可以追踪
         prev_owner = _current_owner
         _current_owner = self
@@ -728,6 +756,81 @@ def untrack(fn: Callable[[], T]) -> T:
         return fn()
     finally:
         _current_owner = saved_owner
+
+
+def create_root(fn: Callable[[], T]) -> Callable[[], None]:
+    """
+    在独立 owner 下执行 fn，返回 disposer - SolidJS 风格
+
+    用于脱离组件树的生命周期入口（全局订阅、后台数据监听等）：
+    fn 内部创建的 effect / memo / on_cleanup 全部归属新建的 root owner，
+    调用返回的 disposer 时级联清理。
+
+    使用示例：
+        dispose = create_root(lambda: create_effect(lambda: print(count())))
+        dispose()  # 停止监听并清理 root 内创建的所有子级
+
+    Args:
+        fn: 无参函数，在独立 owner 上下文中执行
+
+    Returns:
+        disposer：调用后级联清理 root 内创建的所有子 owners 与 on_cleanup
+    """
+    owner = Owner()
+    global _current_owner
+    prev_owner = _current_owner
+    _current_owner = owner
+    try:
+        fn()
+    finally:
+        _current_owner = prev_owner
+    return owner.dispose
+
+
+def on_cleanup(fn: Callable[[], None]) -> None:
+    """
+    注册清理函数到当前 owner - SolidJS 风格
+
+    在 create_effect / create_memo / create_root / 组件 on_mount 上下文中可用：
+    - effect：重跑前与 dispose 时执行
+    - memo：重算前与 dispose 时执行
+    - create_root：dispose 时执行
+    - 组件 on_mount：组件卸载时执行
+
+    无 current owner 时 raise RuntimeError（显式失败优于静默泄漏）。
+
+    使用示例：
+        create_effect(lambda: on_cleanup(lambda: print("cleanup")))
+
+    Args:
+        fn: 无参清理函数
+    """
+    if _current_owner is None:
+        raise RuntimeError(
+            "on_cleanup 必须在 owner 上下文内调用（create_effect / create_memo / "
+            "create_root / 组件 on_mount）"
+        )
+    _current_owner.on_cleanup(fn)
+
+
+@contextmanager
+def owner_scope(owner: "Owner"):
+    """在指定 Owner 上下文中执行代码（框架内部用：组件 on_mount 生命周期等）
+
+    on_cleanup 注册到该 owner；owner 内创建的 effect/memo 归属语义与外层一致。
+    """
+    global _current_owner
+    prev_owner = _current_owner
+    _current_owner = owner
+    try:
+        yield
+    finally:
+        _current_owner = prev_owner
+
+
+def create_owner() -> "Owner":
+    """创建一个独立 Owner（供组件等宿主绑定生命周期清理，配合 owner_scope 使用）"""
+    return Owner()
 
 
 # on() 包装器的哨兵：区分"尚未运行过"（prev 值未知）与"上次值恰为 None"
@@ -882,6 +985,8 @@ __all__ = [
     "create_signal",
     "create_memo",
     "create_effect",
+    "create_root",
+    "on_cleanup",
     "on",
     "batch",
     "is_reactive",

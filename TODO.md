@@ -301,7 +301,8 @@
 > Solid 使用方式的核心：**组件函数 = setup，只执行一次**；props 惰性求值实现
 > 父→子响应式透传（父组件不重跑）。
 
-### [ ] M3-1 `core/reactive.py`：补 `create_root` / `on_cleanup`
+### [x] M3-1 `core/reactive.py`：补 `create_root` / `on_cleanup`
+> 完成：`Owner` 新增 `on_cleanup` 注册表 + `_run_cleanups`；effect 重跑/memo 重算前执行、dispose 级联执行；`create_root(fn)` 返回 disposer（独立 owner 作用域）；`on_cleanup(fn)` 无 owner 时 RuntimeError；组件 `on_mount` 经组件生命周期 owner（`create_owner` + `owner_scope`）支持 on_cleanup，卸载时 dispose 且重新挂载重新注册。核心导出 `create_root`/`on_cleanup`。新增 `tests/core/test_create_root_on_cleanup.py`（9 项）全绿。本项按依赖说明提前至 M2 之前实现。
 
 - **目标**：
   - `dispose = create_root(fn)`（fn 在独立 owner 下执行，返回 disposer；脱离组件树的生命周期入口）

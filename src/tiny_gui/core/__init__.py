@@ -61,10 +61,12 @@ from .reactive import (
     batch,
     create_effect,
     create_memo,
+    create_root,
     create_signal,
     get_reactive_type,
     is_reactive,
     on,
+    on_cleanup,
     untrack,
 )
 from .router import RouteConfig, Router, RouteRecord
@@ -89,6 +91,8 @@ __all__ = [
     "create_signal",  # 创建信号，返回 (getter, setter)
     "create_memo",  # 创建计算属性，返回 getter
     "create_effect",  # 创建副作用，返回 cleanup 函数
+    "create_root",  # 在独立 owner 下执行，返回 disposer
+    "on_cleanup",  # 注册清理函数到当前 owner（effect 重跑/owner dispose 时执行）
     # 批量更新
     "batch",  # 批量更新上下文管理器
     "untrack",  # 读取时不建立依赖追踪
