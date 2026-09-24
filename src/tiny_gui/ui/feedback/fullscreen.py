@@ -9,6 +9,7 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ._overlay_base import _OverlayComponentBase
 
@@ -41,6 +42,12 @@ class Fullscreen(_OverlayComponentBase):
 
     _overlay_layer_name = "fullscreen"
 
+    # ── 声明式属性（reactive_attr）──
+    background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # active 保留手写 property：setter 含进入/退出全屏副作用与回调；
+    # visible 为 active 的代理
+
     def __init__(
         self,
         child: Optional[Component] = None,
@@ -60,15 +67,14 @@ class Fullscreen(_OverlayComponentBase):
             on_enter: 进入全屏时的回调
             on_exit: 退出全屏时的回调
         """
-        # 必须在 super().__init__() 前设置，确保 **kwargs 中的 visible 赋值安全
+        # 唯一例外（§11）：基类 Component.__init__ 的 kwargs 循环会在 super() 期间
+        # 触发 visible setter（代理到 active，读取 self._active），故必须前置初始化
         self._active = False
 
         super().__init__(**kwargs)
 
         self._child = child
         self._close_on_esc = close_on_esc
-        # None 表示未指定，render 时从当前主题解析（主题切换安全）
-        self._background_color = background_color
         self._on_enter = on_enter
         self._on_exit = on_exit
 
@@ -78,7 +84,8 @@ class Fullscreen(_OverlayComponentBase):
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down, capture=True)
 
-        # active 参数 — _wrap_property_setter 自动处理响应式绑定
+        # property 参数 — descriptor / 包装 setter 自动处理响应式绑定
+        self.background_color = background_color
         self.active = active
 
     @property
@@ -101,21 +108,10 @@ class Fullscreen(_OverlayComponentBase):
         self.request_layout()
 
     @property
-    def background_color(self) -> Optional[Color]:
-        return self._background_color
-
-    @background_color.setter
-    def background_color(self, value: Optional[Color]):
-        if self._background_color == value:
-            return
-        self._background_color = value
-        self.request_repaint()
-
-    @property
     def effective_background_color(self) -> Color:
         """最终生效的背景色（未指定时使用主题 bg_layout）。"""
-        if self._background_color is not None:
-            return self._background_color
+        if self.background_color is not None:
+            return self.background_color
         return theme_manager.current_theme.bg_layout
 
     @property

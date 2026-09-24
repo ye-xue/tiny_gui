@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode
@@ -436,7 +437,7 @@ class _MenuPopupOverlay(Component):
 
             for i, item in enumerate(panel.items):
                 row_y = panel.y + i * item_h
-                is_active = item.key == menu._active_key
+                is_active = item.key == menu.active_key
                 is_hovered = i == panel.hovered_index and not item.disabled
 
                 # 分割线（divided 项顶部，首行不画）
@@ -556,48 +557,18 @@ class Menu(Component):
 
     """
 
-    @property
-    def mode(self) -> MenuMode:
-        return self._mode
+    # ── 声明式属性（reactive_attr）──
+    mode = reactive_attr(default=MenuMode.VERTICAL, invalidates="layout", enum=MenuMode)
+    active_key = reactive_attr(default="", invalidates="repaint")
+    collapsed = reactive_attr(default=False, invalidates="layout")
+    label = reactive_attr(default="", invalidates=None)
+    icon = reactive_attr(default="", invalidates=None)
+    disabled = reactive_attr(default=False, invalidates=None)
+    divided = reactive_attr(default=False, invalidates=None)
+    collapsed_width: float = reactive_attr(default=64, invalidates="layout")
 
-    @mode.setter
-    def mode(self, value):
-        self._mode = self.convert_enum(value, MenuMode)
-        self.request_layout()
-
-    @property
-    def active_key(self) -> str:
-        return self._active_key
-
-    @active_key.setter
-    def active_key(self, value: str):
-        self._active_key = value
-        self.request_repaint()
-
-    @property
-    def collapsed(self) -> bool:
-        return self._collapsed
-
-    @collapsed.setter
-    def collapsed(self, value: bool):
-        self._collapsed = value
-        self.request_layout()
-
-    @property
-    def label(self) -> str:
-        return self._label
-
-    @label.setter
-    def label(self, value: str):
-        self._label = value
-
-    @property
-    def icon(self) -> str:
-        return self._icon
-
-    @icon.setter
-    def icon(self, value: str):
-        self._icon = value
+    # items/data/show_icon 保留手写 property：
+    # setter 含列表归一化（value or []）/ bool() 归一化
 
     @property
     def items(self):
@@ -615,31 +586,6 @@ class Menu(Component):
     @data.setter
     def data(self, value):
         self._items = MenuItem.from_list(value) if value else []
-        self.request_layout()
-
-    @property
-    def disabled(self) -> bool:
-        return self._disabled
-
-    @disabled.setter
-    def disabled(self, value: bool):
-        self._disabled = value
-
-    @property
-    def divided(self) -> bool:
-        return self._divided
-
-    @divided.setter
-    def divided(self, value: bool):
-        self._divided = value
-
-    @property
-    def collapsed_width(self) -> float:
-        return self._collapsed_width
-
-    @collapsed_width.setter
-    def collapsed_width(self, value: float):
-        self._collapsed_width = value
         self.request_layout()
 
     @property
@@ -738,18 +684,18 @@ class Menu(Component):
             child_items = [c._to_menu_item() for c in self._children if isinstance(c, Menu)]
         return MenuItem(
             key=self._menu_key,
-            label=self._label,
-            icon=self._icon,
+            label=self.label,
+            icon=self.icon,
             children=child_items,
-            disabled=self._disabled,
-            divided=self._divided,
+            disabled=self.disabled,
+            divided=self.divided,
         )
 
     def _flatten_visible_items(self, items: Optional[List[MenuItem]] = None, depth: int = 0) -> List[Tuple[MenuItem, int]]:
         result = []
         for item in items or self._items:
             result.append((item, depth))
-            if self._mode == MenuMode.INLINE and item.expanded and item.children:
+            if self.mode == MenuMode.INLINE and item.expanded and item.children:
                 result.extend(self._flatten_visible_items(item.children, depth + 1))
         return result
 
@@ -760,7 +706,7 @@ class Menu(Component):
         return theme_manager.current_theme.menu_item_height
 
     def _get_total_height(self) -> float:
-        if self._mode == MenuMode.HORIZONTAL:
+        if self.mode == MenuMode.HORIZONTAL:
             return self._get_item_height()
         visible = self._flatten_visible_items()
         total = 0.0
@@ -779,9 +725,9 @@ class Menu(Component):
         return None
 
     def _is_ancestor_of_active(self, item: MenuItem) -> bool:
-        if not self._active_key or not item.children:
+        if not self.active_key or not item.children:
             return False
-        return self._find_item_by_key(item.children, self._active_key) is not None
+        return self._find_item_by_key(item.children, self.active_key) is not None
 
     @staticmethod
     def _get_icon_display(icon) -> str:
@@ -849,7 +795,7 @@ class Menu(Component):
             return
         local_y = event.local_y
 
-        if self._mode == MenuMode.HORIZONTAL:
+        if self.mode == MenuMode.HORIZONTAL:
             found = None
             item = self._bar_item_at_local(event.local_x)
             if item is not None and not item.disabled:
@@ -883,7 +829,7 @@ class Menu(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
-        if self._mode == MenuMode.HORIZONTAL:
+        if self.mode == MenuMode.HORIZONTAL:
             item = self._bar_item_at_local(event.local_x)
             if item is None or item.disabled:
                 return
@@ -899,14 +845,14 @@ class Menu(Component):
         if not item or item.disabled:
             return
 
-        if item.children and self._mode == MenuMode.INLINE:
+        if item.children and self.mode == MenuMode.INLINE:
             item.expanded = not item.expanded
             if self._on_open_change:
                 self._on_open_change(item.key, item.expanded)
             self.request_layout()
             self.request_repaint()
         else:
-            self._active_key = item.key
+            self.active_key = item.key
             if self._on_select:
                 self._on_select(item.key)
             self.request_repaint()
@@ -917,15 +863,15 @@ class Menu(Component):
         super().on_unmount()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self._mode == MenuMode.HORIZONTAL:
+        if self.mode == MenuMode.HORIZONTAL:
             layout = self._get_bar_layout()
             if layout:
                 total_w = layout[-1][1] + layout[-1][2] + _BAR_PAD_X
             else:
                 total_w = _BAR_PAD_X * 2
             return (total_w, self._get_item_height())
-        if self._collapsed:
-            return (self._collapsed_width, self._get_total_height())
+        if self.collapsed:
+            return (self.collapsed_width, self._get_total_height())
         else:
             return (240, self._get_total_height())
 
@@ -936,7 +882,7 @@ class Menu(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self._mode == MenuMode.HORIZONTAL:
+        if self.mode == MenuMode.HORIZONTAL:
             self._render_horizontal(context)
         else:
             self._render_vertical(context)
@@ -1049,7 +995,7 @@ class Menu(Component):
 
     def _select_leaf(self, key: str):
         """选中叶子项（水平菜单栏与弹层面板通用）"""
-        self._active_key = key
+        self.active_key = key
         self._close_popup()
         if self._on_select:
             self._on_select(key)
@@ -1074,7 +1020,7 @@ class Menu(Component):
         active_font = Font(size=font_size, weight=500)
 
         for item, bx, bw in self._get_bar_layout():
-            is_active = item.key == self._active_key or self._is_ancestor_of_active(item)
+            is_active = item.key == self.active_key or self._is_ancestor_of_active(item)
             is_open = (
                 self._popup_open
                 and self._overlay is not None
@@ -1155,7 +1101,7 @@ class Menu(Component):
         for i, (item, depth) in enumerate(visible):
             item_h = self._get_sub_item_height() if depth > 0 else self._get_item_height()
             iy = y_offset
-            is_active = item.key == self._active_key
+            is_active = item.key == self.active_key
             is_ancestor_active = not is_active and self._is_ancestor_of_active(item)
             is_hovered = item.key == self._hovered_key
 
@@ -1183,15 +1129,15 @@ class Menu(Component):
 
             # 缩进：base-level-padding=20, level-padding=20
             indent: float = depth * 20 + 20
-            if self._collapsed:
-                indent = (self._collapsed_width - 16) / 2
+            if self.collapsed:
+                indent = (self.collapsed_width - 16) / 2
 
             if is_active:
                 use_font = active_font
             else:
                 use_font = font
 
-            if self._collapsed and item.icon and self._show_icon:
+            if self.collapsed and item.icon and self._show_icon:
                 self._render_menu_icon(
                     context,
                     item.icon,
@@ -1202,7 +1148,7 @@ class Menu(Component):
                     use_font,
                     color_obj,
                 )
-            elif self._collapsed:
+            elif self.collapsed:
                 label_rect = Rect(
                     indent - 4,
                     iy + (item_h - theme_manager.current_theme.font_size_base) / 2,
@@ -1236,7 +1182,7 @@ class Menu(Component):
                 )
                 context.draw_text(item.label, label_rect, use_font, color_obj)
 
-                if item.children and self._mode == MenuMode.INLINE:
+                if item.children and self.mode == MenuMode.INLINE:
                     arrow_s = 12
                     arrow_x = self.width - 20
                     arrow_y = y_offset + (item_h - arrow_s) / 2

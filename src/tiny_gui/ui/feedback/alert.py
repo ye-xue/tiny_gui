@@ -7,6 +7,7 @@ from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
@@ -42,14 +43,16 @@ class Alert(Component):
 
     """
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    # ── 声明式属性（reactive_attr）──
+    center = reactive_attr(default=False, invalidates="layout")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # type/title/message/closable/show_icon 保留手写 property：setter 触发 _rebuild() 子组件重建
     _type: ComponentType
     _title: str
     _message: str
     _closable: bool
     _show_icon: bool
-    _center: bool
-    _color: Optional[Color]
 
     def _get_type_colors(self) -> dict:
         """按类型从当前主题动态解析配色（主题切换安全，对齐 EP：bg=X_light9 / border=X_light8 / title=X）。"""
@@ -152,28 +155,6 @@ class Alert(Component):
         self._show_icon = value
         self._rebuild()
 
-    @property
-    def center(self) -> bool:
-        return self._center
-
-    @center.setter
-    def center(self, value: bool):
-        if self._center == value:
-            return
-        self._center = value
-        self.request_layout()
-
-    @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        if self._color == value:
-            return
-        self._color = value
-        self.request_repaint()
-
     def __init__(
         self,
         title: str = "",
@@ -203,28 +184,30 @@ class Alert(Component):
         # init 阶段直接赋私有字段，末尾统一调用一次 _rebuild()。
         self._root: Optional[Container] = None
         self._type = self.convert_enum(type, ComponentType)
-        self._color = color
         self._on_close = on_close
         self._title = title
         self._message = message
         self._closable = closable
         self._show_icon = show_icon
-        self._center = center
+
+        # property 参数走 setter（descriptor 无重建副作用，可安全在 _rebuild 前赋值）
+        self.color = color
+        self.center = center
 
         self._rebuild()
 
     def _get_colors(self) -> dict:
         colors = self._get_type_colors()
-        if self._color is not None:
+        if self.color is not None:
             colors = dict(colors)
-            colors["title"] = self._color
+            colors["title"] = self.color
             colors["icon"] = self._get_type_colors()["icon"]
         return colors
 
     @property
     def effective_color(self) -> Color:
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         colors = self._get_type_colors()
         return cast(Color, colors["title"])
 

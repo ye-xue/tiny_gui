@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import TooltipPosition
 
@@ -23,7 +24,7 @@ class _TooltipOverlay(Component):
         self._tooltip = tooltip
 
     def render(self, context: IGraphicsContext):
-        if self._tooltip._visible_tooltip and self._tooltip._content:
+        if self._tooltip._visible_tooltip and self._tooltip.content:
             self._tooltip._render_tooltip(context)
 
 
@@ -61,31 +62,17 @@ class Tooltip(Component):
 
     _visible_tooltip: bool
 
-    @property
-    def content(self) -> str:
-        return self._content
+    # ── 声明式属性（reactive_attr）──
+    content = reactive_attr(default="", invalidates="repaint")
+    position = reactive_attr(default=TooltipPosition.TOP, invalidates="repaint", enum=TooltipPosition)
+    delay = reactive_attr(default=0.3, invalidates=None)
+    bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    text_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    padding_h: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    padding_v: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
-    @content.setter
-    def content(self, value: str):
-        self._content = value
-        self.request_repaint()
-
-    @property
-    def position(self) -> TooltipPosition:
-        return self._position
-
-    @position.setter
-    def position(self, value):
-        self._position = self.convert_enum(value, TooltipPosition)
-        self.request_repaint()
-
-    @property
-    def delay(self) -> float:
-        return self._delay
-
-    @delay.setter
-    def delay(self, value: float):
-        self._delay = value
+    # padding 保留手写 property：兼容旧 API，同时联动 padding_h/padding_v 两个字段
 
     def __init__(
         self,
@@ -143,97 +130,50 @@ class Tooltip(Component):
             self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
 
     @property
-    def bg_color(self) -> Optional[Color]:
-        return self._bg_color
-
-    @bg_color.setter
-    def bg_color(self, val: Optional[Color]):
-        self._bg_color = val
-        self.request_repaint()
-
-    @property
-    def text_color(self) -> Optional[Color]:
-        return self._text_color
-
-    @text_color.setter
-    def text_color(self, val: Optional[Color]):
-        self._text_color = val
-        self.request_repaint()
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, val: Optional[int]):
-        self._font_size = val
-        self.request_repaint()
-
-    @property
     def padding(self):
         """水平 padding（兼容旧 API）"""
-        return self._tooltip_padding_h
+        return self.padding_h
 
     @padding.setter
     def padding(self, value):
         # 兼容旧 API：padding 同时设置水平和垂直（若调用方传入单值）
         # 新行为：仅设置水平 padding，垂直 padding 回退主题 tooltip_padding_v
-        self._tooltip_padding_h = value
-        self._tooltip_padding_v = None
-        self.request_layout()
-
-    @property
-    def padding_h(self):
-        """水平内边距"""
-        return self._tooltip_padding_h
-
-    @padding_h.setter
-    def padding_h(self, value):
-        self._tooltip_padding_h = value
-        self.request_layout()
-
-    @property
-    def padding_v(self):
-        """垂直内边距"""
-        return self._tooltip_padding_v
-
-    @padding_v.setter
-    def padding_v(self, value):
-        self._tooltip_padding_v = value
+        self.padding_h = value
+        self.padding_v = None
         self.request_layout()
 
     @property
     def effective_color(self) -> Color:
-        if self._bg_color is not None:
-            return self._bg_color
+        if self.bg_color is not None:
+            return self.bg_color
         # antd 语义：Tooltip 背景 = colorBgSpotlight
         return theme_manager.current_theme.bg_spotlight
 
     @property
     def effective_text_color(self) -> Color:
-        if self._text_color is not None:
-            return self._text_color
+        if self.text_color is not None:
+            return self.text_color
         return theme_manager.current_theme.white
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
-        if self._font_size is not None:
-            return self._font_size
+        if self.font_size is not None:
+            return self.font_size
         return theme_manager.current_theme.font_size_sm
 
     @property
     def effective_padding_h(self) -> int:
         """最终生效的水平内边距（用户值优先于主题 tooltip_padding_h）。"""
-        if self._tooltip_padding_h is not None:
-            return int(self._tooltip_padding_h)
+        if self.padding_h is not None:
+            return int(self.padding_h)
         return int(theme_manager.current_theme.tooltip_padding_h)
 
     @property
     def effective_padding_v(self) -> int:
         """最终生效的垂直内边距（用户值优先于主题 tooltip_padding_v）。"""
-        if self._tooltip_padding_v is not None:
-            return int(self._tooltip_padding_v)
+        if self.padding_v is not None:
+            return int(self.padding_v)
         return int(theme_manager.current_theme.tooltip_padding_v)
 
     def show(self, x: Optional[float] = None, y: Optional[float] = None):
@@ -288,20 +228,20 @@ class Tooltip(Component):
         self._hover_start_time = time.time()
         self._schedule_show()
     def _schedule_show(self):
-        if self._visible_tooltip or not self._content:
+        if self._visible_tooltip or not self.content:
             return
 
         window = self.get_root_window()
         timer_manager = getattr(window, "timer_manager", None)
         if window is not None and timer_manager is not None:
-            delay_ms = int(self._delay * 1000)
+            delay_ms = int(self.delay * 1000)
             self._show_timer_id = timer_manager.set_timer(self._on_show_timer, delay_ms)
 
     def _on_show_timer(self):
         if self._hover_start_time == 0:
             return
         elapsed = time.time() - self._hover_start_time
-        if elapsed >= self._delay and not self._visible_tooltip:
+        if elapsed >= self.delay and not self._visible_tooltip:
             self._visible_tooltip = True
             self._measure_tooltip()
             # 局部坐标模型：气泡以窗口绝对坐标绘制，必须经由 overlay
@@ -389,7 +329,7 @@ class Tooltip(Component):
         if max_content_width < 10:
             max_content_width = 10
 
-        raw_segments = self._content.replace("\r\n", "\n").split("\n")
+        raw_segments = self.content.replace("\r\n", "\n").split("\n")
         all_lines = []
         max_line_width = 0.0
 
@@ -440,7 +380,7 @@ class Tooltip(Component):
         if self._child:
             self._child.paint(context)
 
-        if self._overlay is None and self._visible_tooltip and self._content:
+        if self._overlay is None and self._visible_tooltip and self.content:
             self._render_tooltip(context)
 
     def _get_arrow_target(self):
@@ -452,11 +392,11 @@ class Tooltip(Component):
             abs_x, abs_y = self.get_absolute_position()
             child_cx = abs_x + self.width / 2
             child_cy = abs_y + self.height / 2
-            if self._position == TooltipPosition.TOP:
+            if self.position == TooltipPosition.TOP:
                 return (child_cx, abs_y)
-            elif self._position == TooltipPosition.BOTTOM:
+            elif self.position == TooltipPosition.BOTTOM:
                 return (child_cx, abs_y + self.height)
-            elif self._position == TooltipPosition.LEFT:
+            elif self.position == TooltipPosition.LEFT:
                 return (abs_x, child_cy)
             else:
                 return (abs_x + self.width, child_cy)
@@ -470,13 +410,13 @@ class Tooltip(Component):
 
         arrow_tip_x, arrow_tip_y = self._get_arrow_target()
 
-        if self._position == TooltipPosition.TOP:
+        if self.position == TooltipPosition.TOP:
             tx = arrow_tip_x - tw / 2
             ty = arrow_tip_y - th - gap
-        elif self._position == TooltipPosition.BOTTOM:
+        elif self.position == TooltipPosition.BOTTOM:
             tx = arrow_tip_x - tw / 2
             ty = arrow_tip_y + gap
-        elif self._position == TooltipPosition.LEFT:
+        elif self.position == TooltipPosition.LEFT:
             tx = arrow_tip_x - tw - gap
             ty = arrow_tip_y - th / 2
         else:
@@ -500,7 +440,7 @@ class Tooltip(Component):
 
         path = context.create_path()
 
-        if self._position == TooltipPosition.TOP:
+        if self.position == TooltipPosition.TOP:
             tip_x = arrow_tip_x
             tip_x = max(tx + arrow_size, min(tip_x, tx + tw - arrow_size))
             path.move_to(tip_x - arrow_size, ty + th)
@@ -514,7 +454,7 @@ class Tooltip(Component):
             path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 270, -90)
             path.line_to(tx, ty + th)
             path.line_to(tip_x - arrow_size, ty + th)
-        elif self._position == TooltipPosition.BOTTOM:
+        elif self.position == TooltipPosition.BOTTOM:
             tip_x = arrow_tip_x
             tip_x = max(tx + arrow_size, min(tip_x, tx + tw - arrow_size))
             path.move_to(tip_x - arrow_size, ty)
@@ -529,7 +469,7 @@ class Tooltip(Component):
             path.line_to(tx, ty + radius)
             path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 180, 90)
             path.line_to(tip_x - arrow_size, ty)
-        elif self._position == TooltipPosition.LEFT:
+        elif self.position == TooltipPosition.LEFT:
             tip_y = arrow_tip_y
             tip_y = max(ty + arrow_size, min(tip_y, ty + th - arrow_size))
             path.move_to(tx + tw, tip_y - arrow_size)
@@ -565,7 +505,7 @@ class Tooltip(Component):
         path.dispose()
 
         font = Font(size=self.effective_font_size, weight=400)
-        lines = self._tooltip_lines if self._tooltip_lines else [self._content]
+        lines = self._tooltip_lines if self._tooltip_lines else [self.content]
         # 行高与 _measure_tooltip 保持一致
         font_size = self.effective_font_size
         line_height = max(font_size * 1.5, font_size + 6)

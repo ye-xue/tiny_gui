@@ -23,7 +23,7 @@ class TestTabs:
     def test_default(self):
         t = Tabs()
         assert t.active_index == 0
-        assert t._tab_height is None
+        assert t.tab_height is None
         assert t.effective_tab_height == 40
 
     def test_with_items(self):
@@ -44,7 +44,7 @@ class TestTabs:
 
     def test_custom_tab_height(self):
         t = Tabs(tab_height=50)
-        assert t._tab_height == 50
+        assert t.tab_height == 50
 
     def test_layout(self):
         items = [

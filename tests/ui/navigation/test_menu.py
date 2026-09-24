@@ -224,8 +224,8 @@ class TestMenu:
             mode=MenuMode.VERTICAL,
             on_select=on_select,
         )
-        m._active_key = "home"
-        m._on_select(m._active_key)
+        m.active_key = "home"
+        m._on_select(m.active_key)
         assert selected_keys == ["home"]
 
     def test_on_open_change_callback(self):

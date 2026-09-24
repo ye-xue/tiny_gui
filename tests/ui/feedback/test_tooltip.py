@@ -13,7 +13,7 @@ class TestTooltip:
 
     def test_position(self):
         t = Tooltip(content="提示", position="top")
-        assert t._position is not None
+        assert t.position is not None
 
     def test_layout(self):
         target = Button(text="悬停")
@@ -58,9 +58,9 @@ class TestTooltip:
 
     def test_manual_line_breaks(self):
         t = Tooltip(content="第一行\n第二行\n第三行")
-        t._font_size = 14
-        t._tooltip_padding_h = 11
-        t._tooltip_padding_v = 5
+        t.font_size = 14
+        t.padding_h = 11
+        t.padding_v = 5
         t._measure_tooltip()
         assert len(t._tooltip_lines) == 3
         assert t._tooltip_lines[0] == "第一行"
@@ -69,9 +69,9 @@ class TestTooltip:
 
     def test_manual_line_breaks_blank_line(self):
         t = Tooltip(content="第一行\n\n第三行")
-        t._font_size = 14
-        t._tooltip_padding_h = 11
-        t._tooltip_padding_v = 5
+        t.font_size = 14
+        t.padding_h = 11
+        t.padding_v = 5
         t._measure_tooltip()
         assert len(t._tooltip_lines) == 3
         assert t._tooltip_lines[0] == "第一行"
@@ -80,9 +80,9 @@ class TestTooltip:
 
     def test_manual_line_breaks_crlf(self):
         t = Tooltip(content="第一行\r\n第二行")
-        t._font_size = 14
-        t._tooltip_padding_h = 11
-        t._tooltip_padding_v = 5
+        t.font_size = 14
+        t.padding_h = 11
+        t.padding_v = 5
         t._measure_tooltip()
         assert len(t._tooltip_lines) == 2
         assert t._tooltip_lines[0] == "第一行"
@@ -131,7 +131,7 @@ class TestTooltipHoverOverlay:
         t.get_root_window = lambda: root
 
         t._hover_start_time = 1.0
-        t._delay = 0.0
+        t.delay = 0.0
         t._on_show_timer()
 
         assert t._visible_tooltip is True
@@ -151,7 +151,7 @@ class TestTooltipHoverOverlay:
         t.get_root_window = lambda: root
 
         t._hover_start_time = 1.0
-        t._delay = 0.0
+        t.delay = 0.0
         t._on_show_timer()
         t._handle_mouse_leave(MagicMock())
 

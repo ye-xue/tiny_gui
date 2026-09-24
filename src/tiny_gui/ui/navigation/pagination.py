@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
 from ..enums import ComponentSize
@@ -35,9 +36,15 @@ class Pagination(Component):
 
     DEFAULT_GAP = 4
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
-    _size: ComponentSize
-    _btn_size: Optional[int]
+    # ── 声明式属性（reactive_attr）──
+    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    show_total = reactive_attr(default=True, invalidates="repaint")
+    pager_count = reactive_attr(default=7, invalidates="layout")
+    btn_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    gap = reactive_attr(default=DEFAULT_GAP, invalidates="layout")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+
+    # current/total/page_size 保留手写 property：setter 含值钳制
 
     @property
     def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
@@ -53,23 +60,11 @@ class Pagination(Component):
         }
 
     @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value: Union[ComponentSize, str]):
-        converted = self.convert_enum(value, ComponentSize)
-        if self._size == converted:
-            return
-        self._size = converted
-        self.request_layout()
-
-    @property
     def effective_btn_size(self) -> int:
         """页码按钮尺寸（用户值优先于 size 档位默认值）。"""
-        if self._btn_size is not None:
-            return int(self._btn_size)
-        return self._SIZE_CONFIG[self._size]["btn_size"]
+        if self.btn_size is not None:
+            return int(self.btn_size)
+        return self._SIZE_CONFIG[self.size]["btn_size"]
 
     @property
     def current(self) -> int:
@@ -99,60 +94,11 @@ class Pagination(Component):
         self.request_layout()
 
     @property
-    def show_total(self) -> bool:
-        return self._show_total
-
-    @show_total.setter
-    def show_total(self, value: bool):
-        self._show_total = value
-        self.request_repaint()
-
-    @property
-    def pager_count(self) -> int:
-        return self._pager_count
-
-    @pager_count.setter
-    def pager_count(self, value: int):
-        self._pager_count = value
-        self.request_layout()
-
-    @property
-    def btn_size(self) -> Optional[int]:
-        return self._btn_size
-
-    @btn_size.setter
-    def btn_size(self, value: Optional[int]):
-        self._btn_size = value
-        self.request_layout()
-
-    @property
-    def gap(self) -> int:
-        return self._gap
-
-    @gap.setter
-    def gap(self, value: int):
-        self._gap = value
-        self.request_layout()
-
-    _font_size: Optional[int]
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, value: Optional[int]):
-        if self._font_size == value:
-            return
-        self._font_size = value
-        self.request_repaint()
-
-    @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
-        if self._font_size is not None:
-            return int(self._font_size)
-        return self._SIZE_CONFIG[self._size]["font_size"]
+        if self.font_size is not None:
+            return int(self.font_size)
+        return self._SIZE_CONFIG[self.size]["font_size"]
 
     @property
     def _total_pages(self) -> int:
@@ -188,13 +134,11 @@ class Pagination(Component):
             font_size: 字体大小
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered_pager = -1
         self._on_change = on_change
-        # font_size/size setter 有相等性守卫，需前置初始化
-        self._font_size = None
-        self._size = ComponentSize.DEFAULT
-
-        super().__init__(**kwargs)
 
         self.total = total
         self.page_size = page_size
@@ -212,7 +156,7 @@ class Pagination(Component):
 
     def _get_pagers(self) -> List:
         total_pages = self._total_pages
-        pager_count = self._pager_count
+        pager_count = self.pager_count
         current = self._current
 
         if total_pages <= pager_count:
@@ -237,7 +181,7 @@ class Pagination(Component):
         """返回按钮的本地坐标矩形列表（相对于组件左上角）"""
         pagers = self._get_pagers()
         btn_size = self.effective_btn_size
-        gap = self._gap
+        gap = self.gap
         x = 0.0
         y = 0.0
 
@@ -262,7 +206,7 @@ class Pagination(Component):
 
     def _get_total_width(self) -> float:
         btn_size = self.effective_btn_size
-        gap = self._gap
+        gap = self.gap
         pagers = self._get_pagers()
         total_text_w = self._get_offset_x()
 
@@ -328,7 +272,7 @@ class Pagination(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self._show_total:
+        if self.show_total:
             self._render_total(context)
         self._render_pagers(context)
 
@@ -361,7 +305,7 @@ class Pagination(Component):
 
     def _get_offset_x(self) -> float:
         """获取总条数文本区域的宽度偏移"""
-        if not self._show_total:
+        if not self.show_total:
             return 0.0
         return self._measure_text_width(f"共 {self._total} 条", self.effective_font_size) + 16
 

@@ -10,6 +10,7 @@ from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import DrawerDirection
 from ._overlay_base import _OverlayComponentBase
@@ -41,6 +42,14 @@ class Drawer(_OverlayComponentBase):
 
     # Drawer 作为普通子组件渲染（不注册到 OverlayStack）
     _overlay_layer_name = None
+
+    # ── 声明式属性（reactive_attr）──
+    direction = reactive_attr(default=DrawerDirection.RIGHT, invalidates="layout", enum=DrawerDirection)
+    title = reactive_attr(default="", invalidates="repaint")
+    show_mask = reactive_attr(default=True, invalidates=None)
+    close_on_mask = reactive_attr(default=True, invalidates=None)
+
+    # visible 保留手写 property：代理动画状态
 
 
     @property
@@ -105,49 +114,15 @@ class Drawer(_OverlayComponentBase):
 
     @property
     def _panel_width(self) -> float:
-        if self._direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
+        if self.direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
             return min(self.width, theme_manager.current_theme.drawer_width)
         return self.width
 
     @property
     def _panel_height(self) -> float:
-        if self._direction in (DrawerDirection.TOP, DrawerDirection.BOTTOM):
+        if self.direction in (DrawerDirection.TOP, DrawerDirection.BOTTOM):
             return min(self.height, theme_manager.current_theme.drawer_width)
         return self.height
-
-    @property
-    def direction(self) -> DrawerDirection:
-        return self._direction
-
-    @direction.setter
-    def direction(self, value):
-        self._direction = self.convert_enum(value, DrawerDirection)
-        self.request_layout()
-
-    @property
-    def show_mask(self) -> bool:
-        return self._show_mask
-
-    @show_mask.setter
-    def show_mask(self, value: bool):
-        self._show_mask = value
-
-    @property
-    def close_on_mask(self) -> bool:
-        return self._close_on_mask
-
-    @close_on_mask.setter
-    def close_on_mask(self, value: bool):
-        self._close_on_mask = value
-
-    @property
-    def title(self) -> str:
-        return self._title
-
-    @title.setter
-    def title(self, value: str):
-        self._title = value
-        self.request_repaint()
 
     def __init__(
         self,
@@ -212,19 +187,19 @@ class Drawer(_OverlayComponentBase):
             return
         local_x, local_y = event.local_x, event.local_y
 
-        if self._direction == DrawerDirection.RIGHT:
+        if self.direction == DrawerDirection.RIGHT:
             drawer_x = self.width - self._panel_width
-            if local_x < drawer_x and self._close_on_mask:
+            if local_x < drawer_x and self.close_on_mask:
                 self.hide()
-        elif self._direction == DrawerDirection.LEFT:
-            if local_x > self._panel_width and self._close_on_mask:
+        elif self.direction == DrawerDirection.LEFT:
+            if local_x > self._panel_width and self.close_on_mask:
                 self.hide()
-        elif self._direction == DrawerDirection.BOTTOM:
+        elif self.direction == DrawerDirection.BOTTOM:
             drawer_y = self.height - self._panel_height
-            if local_y < drawer_y and self._close_on_mask:
+            if local_y < drawer_y and self.close_on_mask:
                 self.hide()
-        elif self._direction == DrawerDirection.TOP:
-            if local_y > self._panel_height and self._close_on_mask:
+        elif self.direction == DrawerDirection.TOP:
+            if local_y > self._panel_height and self.close_on_mask:
                 self.hide()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -235,7 +210,7 @@ class Drawer(_OverlayComponentBase):
             content_pad_h = 12
             title_area_h = 48
 
-            if self._direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
+            if self.direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
                 panel_w = self._panel_width
                 panel_h = self.height
                 child_constraints = BoxConstraints(
@@ -245,7 +220,7 @@ class Drawer(_OverlayComponentBase):
                     max_height=panel_h - title_area_h - content_pad_h,
                 )
                 child_w, child_h = self._child.layout(child_constraints)
-                panel_x = 0 if self._direction == DrawerDirection.LEFT else self.width - panel_w
+                panel_x = 0 if self.direction == DrawerDirection.LEFT else self.width - panel_w
                 self._child.set_bounds_internal(panel_x + content_pad_h, title_area_h, child_w, child_h)
             else:
                 panel_w = self.width
@@ -257,7 +232,7 @@ class Drawer(_OverlayComponentBase):
                     max_height=panel_h - title_area_h - content_pad_h,
                 )
                 child_w, child_h = self._child.layout(child_constraints)
-                panel_y = 0 if self._direction == DrawerDirection.TOP else self.height - panel_h
+                panel_y = 0 if self.direction == DrawerDirection.TOP else self.height - panel_h
                 self._child.set_bounds_internal(content_pad_h, panel_y + title_area_h, child_w, child_h)
 
         return (self.width, self.height)
@@ -271,36 +246,36 @@ class Drawer(_OverlayComponentBase):
             return
 
         # 动画偏移：面板从屏幕外滑入/滑出
-        if self._direction == DrawerDirection.RIGHT:
+        if self.direction == DrawerDirection.RIGHT:
             anim_dx = self._panel_width * (1 - progress)
             anim_dy = 0.0
-        elif self._direction == DrawerDirection.LEFT:
+        elif self.direction == DrawerDirection.LEFT:
             anim_dx = -self._panel_width * (1 - progress)
             anim_dy = 0.0
-        elif self._direction == DrawerDirection.BOTTOM:
+        elif self.direction == DrawerDirection.BOTTOM:
             anim_dx = 0.0
             anim_dy = self._panel_height * (1 - progress)
         else:
             anim_dx = 0.0
             anim_dy = -self._panel_height * (1 - progress)
 
-        if self._show_mask:
+        if self.show_mask:
             mask_rect = Rect(0, 0, self.width, self.height)
             # ✅ antd 语义：遮罩用 colorBgMask（自带 0.45 alpha）
             mask_color = theme_manager.current_theme.bg_mask
             context.draw_rectangle(mask_rect, fill_color=mask_color.with_alpha(int(mask_color.a * progress)))
 
-        if self._direction == DrawerDirection.RIGHT:
+        if self.direction == DrawerDirection.RIGHT:
             dx: float = self.width - self._panel_width
             dy: float = 0
             dw = self._panel_width
             dh = self.height
-        elif self._direction == DrawerDirection.LEFT:
+        elif self.direction == DrawerDirection.LEFT:
             dx = 0
             dy = 0
             dw = self._panel_width
             dh = self.height
-        elif self._direction == DrawerDirection.BOTTOM:
+        elif self.direction == DrawerDirection.BOTTOM:
             dx = 0
             dy = self.height - self._panel_height
             dw = self.width
@@ -322,10 +297,10 @@ class Drawer(_OverlayComponentBase):
             radius=0,
         )
 
-        if self._title:
+        if self.title:
             font = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
             title_rect = Rect(dx + 16, dy + 14, dw - 32, theme_manager.current_theme.font_size_lg)
-            context.draw_text(self._title, title_rect, font, theme_manager.current_theme.text)
+            context.draw_text(self.title, title_rect, font, theme_manager.current_theme.text)
 
             context.draw_line(dx, dy + 44, dx + dw, dy + 44, theme_manager.current_theme.border_secondary, 1)
 

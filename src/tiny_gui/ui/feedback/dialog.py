@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Callable, List, Optional, Tuple, Union
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
@@ -47,6 +48,13 @@ class Dialog(_OverlayComponentBase):
 
     # Dialog 通过内部 Modal 间接注册到 OverlayStack，自身不注册
     _overlay_layer_name = None
+
+    # ── 声明式属性（reactive_attr）──
+    close_on_esc = reactive_attr(default=True, invalidates=None)
+
+    # type/title/content/show_close_button/dialog_width/confirm_text/cancel_text 保留手写 property：
+    # setter 触发 _build_dialog_content() 子组件重建；
+    # visible/close_on_click_mask/dialog_type 为代理 / 多字段联动
 
     _TYPE_ICON_MAP = {
         DialogType.INFO: InfoCircle,
@@ -99,7 +107,8 @@ class Dialog(_OverlayComponentBase):
             confirm_text: 确认按钮文字
             cancel_text: 取消按钮文字
         """
-        # visible getter/setter 访问 self._modal，必须前置初始化
+        # 唯一例外（§11）：基类 Component.__init__ 的 kwargs 循环会在 super() 期间
+        # 触发 visible setter（读取 self._modal），故必须前置初始化
         self._modal: Optional[Modal] = None
 
         super().__init__(**kwargs)
@@ -113,7 +122,6 @@ class Dialog(_OverlayComponentBase):
         self._content = content
         self._show_close_button = show_close_button
         self._close_on_click_mask = close_on_click_mask
-        self._close_on_esc = close_on_esc
         self._dialog_width = width
         self._confirm_text = confirm_text
         self._cancel_text = cancel_text
@@ -127,6 +135,7 @@ class Dialog(_OverlayComponentBase):
 
         # property 参数走 setter（visible setter 依赖 _modal，已前置）
         self.visible = False
+        self.close_on_esc = close_on_esc
 
         self._build_dialog_content()
 
@@ -205,14 +214,6 @@ class Dialog(_OverlayComponentBase):
         if self._modal:
             self._modal.close_on_click = value
         self.request_layout()
-
-    @property
-    def close_on_esc(self) -> bool:
-        return self._close_on_esc
-
-    @close_on_esc.setter
-    def close_on_esc(self, value: bool):
-        self._close_on_esc = value
 
     @property
     def show_close_button(self) -> bool:
@@ -436,7 +437,7 @@ class Dialog(_OverlayComponentBase):
         self.hide()
 
     def _handle_key_down(self, event):
-        if self._close_on_esc and hasattr(event, "key") and event.key:
+        if self.close_on_esc and hasattr(event, "key") and event.key:
             if event.key.key_name == "Escape":
                 self._handle_cancel()
                 event.stop_propagation()

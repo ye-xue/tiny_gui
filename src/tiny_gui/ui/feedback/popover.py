@@ -10,6 +10,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
 
@@ -20,7 +21,7 @@ class _PopoverOverlay(Component):
         self._popover = popover
 
     def render(self, context: IGraphicsContext):
-        if self._popover._popover_visible and self._popover._content:
+        if self._popover.popover_visible and self._popover.content:
             self._popover._render_popover(context)
 
 
@@ -44,52 +45,12 @@ class Popover(Component):
 
     """
 
-    @property
-    def title(self) -> str:
-        return self._title
-
-    @title.setter
-    def title(self, value: str):
-        self._title = value
-        self.request_repaint()
-
-    @property
-    def content(self) -> str:
-        return self._content
-
-    @content.setter
-    def content(self, value: str):
-        self._content = value
-        self.request_repaint()
-
-    @property
-    def position(self) -> PopoverPosition:
-        return self._position
-
-    @position.setter
-    def position(self, value):
-        self._position = self.convert_enum(value, PopoverPosition)
-        self.request_repaint()
-
-    @property
-    def trigger(self) -> TriggerMode:
-        return self._trigger
-
-    @trigger.setter
-    def trigger(self, value):
-        self._trigger = self.convert_enum(value, TriggerMode)
-
-    @property
-    def popover_visible(self) -> bool:
-        return self._popover_visible
-
-    @popover_visible.setter
-    def popover_visible(self, value: bool):
-        if self._popover_visible != value:
-            self._popover_visible = value
-            self.request_repaint()
-
-    _popover_visible: bool
+    # ── 声明式属性（reactive_attr）──
+    title = reactive_attr(default="", invalidates="repaint")
+    content = reactive_attr(default="", invalidates="repaint")
+    position = reactive_attr(default=PopoverPosition.BOTTOM, invalidates="repaint", enum=PopoverPosition)
+    trigger = reactive_attr(default=TriggerMode.CLICK, invalidates=None, enum=TriggerMode)
+    popover_visible = reactive_attr(default=False, invalidates="repaint")
 
     def __init__(
         self,
@@ -117,7 +78,6 @@ class Popover(Component):
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
-        self._popover_visible = False
         self._hovered = False
         self._hover_start_time: float = 0
         self._child = child
@@ -141,24 +101,24 @@ class Popover(Component):
 
     def _handle_mouse_enter(self, event):
         self._hovered = True
-        if self._trigger == TriggerMode.HOVER:
+        if self.trigger == TriggerMode.HOVER:
             self._hover_start_time = time.time()
             self._show_popover()
     def _handle_mouse_leave(self, event):
         self._hovered = False
-        if self._trigger == TriggerMode.HOVER:
+        if self.trigger == TriggerMode.HOVER:
             self._hide_popover()
 
     def _handle_mouse_down(self, event):
-        if self._trigger == TriggerMode.CLICK:
-            if self._popover_visible:
+        if self.trigger == TriggerMode.CLICK:
+            if self.popover_visible:
                 self._hide_popover()
             else:
                 self._show_popover()
 
     def _show_popover(self):
-        if not self._popover_visible:
-            self._popover_visible = True
+        if not self.popover_visible:
+            self.popover_visible = True
             root = self.get_root_window()
             if root:
                 if not hasattr(self, "_overlay"):
@@ -169,8 +129,8 @@ class Popover(Component):
             self.request_repaint()
 
     def _hide_popover(self):
-        if self._popover_visible:
-            self._popover_visible = False
+        if self.popover_visible:
+            self.popover_visible = False
             root = self.get_root_window()
             if root and hasattr(self, "_overlay"):
                 root.overlay_stack.pop(self._overlay)
@@ -184,12 +144,12 @@ class Popover(Component):
         padding_h = theme_manager.current_theme.popover_padding_h
         padding_v = theme_manager.current_theme.popover_padding_v
 
-        title_h = title_font + 8 if self._title else 0
-        lines = self._wrap_text(self._content, self._popover_width - padding_h * 2, content_font)
+        title_h = title_font + 8 if self.title else 0
+        lines = self._wrap_text(self.content, self._popover_width - padding_h * 2, content_font)
         content_h = len(lines) * (content_font + 4)
 
         total_h = title_h + content_h + padding_v * 2
-        if self._title:
+        if self.title:
             total_h += 4
         return (self._popover_width, total_h)
 
@@ -248,13 +208,13 @@ class Popover(Component):
 
         abs_x, abs_y = self.get_absolute_position()
 
-        if self._position == PopoverPosition.TOP:
+        if self.position == PopoverPosition.TOP:
             px = abs_x + (self.width - pw) / 2
             py = abs_y - ph - gap
-        elif self._position == PopoverPosition.BOTTOM:
+        elif self.position == PopoverPosition.BOTTOM:
             px = abs_x + (self.width - pw) / 2
             py = abs_y + self.height + gap
-        elif self._position == PopoverPosition.LEFT:
+        elif self.position == PopoverPosition.LEFT:
             px = abs_x - pw - gap
             py = abs_y + (self.height - ph) / 2
         else:
@@ -284,7 +244,7 @@ class Popover(Component):
 
         path = context.create_path()
 
-        if self._position == PopoverPosition.TOP:
+        if self.position == PopoverPosition.TOP:
             tip_x = child_cx
             tip_x = max(px + arrow_size, min(tip_x, px + pw - arrow_size))
             path.move_to(tip_x - arrow_size, py + ph)
@@ -298,7 +258,7 @@ class Popover(Component):
             path.arc_to(Rect(px, py, radius * 2, radius * 2), 270, -90)
             path.line_to(px, py + ph)
             path.line_to(tip_x - arrow_size, py + ph)
-        elif self._position == PopoverPosition.BOTTOM:
+        elif self.position == PopoverPosition.BOTTOM:
             tip_x = child_cx
             tip_x = max(px + arrow_size, min(tip_x, px + pw - arrow_size))
             path.move_to(tip_x - arrow_size, py)
@@ -313,7 +273,7 @@ class Popover(Component):
             path.line_to(px, py + radius)
             path.arc_to(Rect(px, py, radius * 2, radius * 2), 180, 90)
             path.line_to(tip_x - arrow_size, py)
-        elif self._position == PopoverPosition.LEFT:
+        elif self.position == PopoverPosition.LEFT:
             tip_y = child_cy
             tip_y = max(py + arrow_size, min(tip_y, py + ph - arrow_size))
             path.move_to(px + pw, tip_y - arrow_size)
@@ -361,12 +321,12 @@ class Popover(Component):
         content_font_size = theme_manager.current_theme.font_size_base
         y_cursor = py + padding_v
 
-        if self._title:
+        if self.title:
             title_font = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
             title_rect = Rect(
                 px + padding_h, y_cursor, pw - padding_h * 2, theme_manager.current_theme.font_size_lg
             )
-            context.draw_text(self._title, title_rect, title_font, title_color_tok)
+            context.draw_text(self.title, title_rect, title_font, title_color_tok)
             y_cursor += theme_manager.current_theme.font_size_lg + 8
 
             context.draw_line(
@@ -374,7 +334,7 @@ class Popover(Component):
             )
 
         content_font = Font(size=content_font_size, weight=400)
-        lines = self._wrap_text(self._content, pw - padding_h * 2, content_font_size)
+        lines = self._wrap_text(self.content, pw - padding_h * 2, content_font_size)
         line_height = content_font_size + 4
         for line in lines:
             line_rect = Rect(px + padding_h, y_cursor, pw - padding_h * 2, line_height)

@@ -9,6 +9,7 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ._loading_base import _LoadingHitTestMixin
 
@@ -34,6 +35,12 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
     """
 
+    # ── 声明式属性（reactive_attr）──
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+
+    # loading/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
+
     def __init__(
         self,
         color: Optional[Color] = None,
@@ -52,10 +59,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             overlay_opacity: 加载遮罩透明度
         """
         super().__init__(key=key)
-        # color setter 有相等性守卫，需前置初始化
-        self._color = None
         self.color = color
-        self._size = size
+        self.size = size
 
         self._child = child
         if child:
@@ -76,30 +81,17 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         self.loading = loading
 
     @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        if getattr(self, "_color", None) == value:
-            return
-        self._color = value
-        self.request_repaint()
-
-    _color: Optional[Color]
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的颜色（用户值优先于主题 primary）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return theme_manager.current_theme.primary
 
     @property
     def effective_size(self) -> int:
         """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
-        if self._size is not None:
-            return int(self._size)
+        if self.size is not None:
+            return int(self.size)
         return int(theme_manager.current_theme.height_small)
 
     @property
@@ -133,15 +125,6 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
     @overlay_opacity.setter
     def overlay_opacity(self, value: float):
         self._overlay_opacity = max(0, min(1.0, value))
-        self.request_repaint()
-
-    @property
-    def size(self) -> Optional[int]:
-        return self._size
-
-    @size.setter
-    def size(self, value: Optional[int]):
-        self._size = value
         self.request_repaint()
 
     def mount(self):
@@ -255,6 +238,13 @@ class DotLoading(_LoadingHitTestMixin, Component):
 
     """
 
+    # ── 声明式属性（reactive_attr）──
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    dot_count = reactive_attr(default=3, invalidates="repaint")
+
+    # loading/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
+
     def __init__(
         self,
         color: Optional[Color] = None,
@@ -275,11 +265,9 @@ class DotLoading(_LoadingHitTestMixin, Component):
             overlay_opacity: 加载遮罩透明度
         """
         super().__init__(key=key)
-        # color setter 有相等性守卫，需前置初始化
-        self._color = None
         self.color = color
         self.dot_count = dot_count
-        self._size = size
+        self.size = size
 
         self._child = child
         if child:
@@ -300,31 +288,18 @@ class DotLoading(_LoadingHitTestMixin, Component):
         self.loading = loading
 
     @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        if getattr(self, "_color", None) == value:
-            return
-        self._color = value
-        self.request_repaint()
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的颜色（用户值优先于主题 primary）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return theme_manager.current_theme.primary
 
     @property
     def effective_size(self) -> int:
         """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
-        if self._size is not None:
-            return int(self._size)
+        if self.size is not None:
+            return int(self.size)
         return int(theme_manager.current_theme.height_small)
-
-    _color: Optional[Color]
 
     @property
     def child(self) -> Optional[Component]:
@@ -360,27 +335,9 @@ class DotLoading(_LoadingHitTestMixin, Component):
         self.request_repaint()
 
     @property
-    def size(self) -> Optional[int]:
-        return self._size
-
-    @size.setter
-    def size(self, value: Optional[int]):
-        self._size = value
-        self.request_repaint()
-
-    @property
     def dot_size(self) -> int:
         """圆点尺寸（由 effective_size 与 dot_count 派生）。"""
-        return int(self.effective_size // (self._dot_count * 2))
-
-    @property
-    def dot_count(self):
-        return self._dot_count
-
-    @dot_count.setter
-    def dot_count(self, value):
-        self._dot_count = value
-        self.request_repaint()
+        return int(self.effective_size // (self.dot_count * 2))
 
     def mount(self):
         super().mount()

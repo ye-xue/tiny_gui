@@ -11,6 +11,7 @@ from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ._overlay_base import _OverlayComponentBase, resolve_command_window, schedule_overlay_destroy
 
@@ -48,6 +49,12 @@ class Modal(_OverlayComponentBase):
 
     _overlay_layer_name = "modal"
 
+    # ── 声明式属性（reactive_attr）──
+    close_on_click = reactive_attr(default=False, invalidates=None)
+    mask_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # visible/mask_opacity 保留手写 property：visible 代理动画状态，mask_opacity 含值钳制
+
     def __init__(
         self,
         child: Optional[Component] = None,
@@ -76,8 +83,6 @@ class Modal(_OverlayComponentBase):
         self._on_close = on_close
         self._on_open = on_open
         self._on_click_mask = on_click_mask
-        # mask_color setter 有相等性守卫，需前置初始化
-        self._mask_color = None
 
         # 淡入淡出动画（单 controller，进度 0→1）
         self._anim_ctrl = AnimationController(duration=0.25)
@@ -169,14 +174,6 @@ class Modal(_OverlayComponentBase):
             self._on_close()
 
     @property
-    def close_on_click(self) -> bool:
-        return self._close_on_click
-
-    @close_on_click.setter
-    def close_on_click(self, value: bool):
-        self._close_on_click = value
-
-    @property
     def mask_opacity(self) -> float:
         return self._mask_opacity
 
@@ -186,27 +183,14 @@ class Modal(_OverlayComponentBase):
         self.request_repaint()
 
     @property
-    def mask_color(self) -> Optional[Color]:
-        return self._mask_color
-
-    @mask_color.setter
-    def mask_color(self, value: Optional[Color]):
-        if getattr(self, "_mask_color", None) == value:
-            return
-        self._mask_color = value
-        self.request_repaint()
-
-    _mask_color: Optional[Color]
-
-    @property
     def effective_mask_color(self) -> Color:
         """最终生效的遮罩颜色（未指定时使用主题 bg_mask）。"""
-        if self._mask_color is not None:
-            return self._mask_color
+        if self.mask_color is not None:
+            return self.mask_color
         return theme_manager.current_theme.bg_mask
 
     def _handle_mouse_down(self, event):
-        if not self._close_on_click:
+        if not self.close_on_click:
             event.stop_propagation()
             return
 
@@ -255,7 +239,7 @@ class Modal(_OverlayComponentBase):
 
         # ✅ effective_mask_color 已是 Color；未指定时使用 bg_mask 自带 alpha（0.45）
         mask_color = self.effective_mask_color
-        if self._mask_color is not None:
+        if self.mask_color is not None:
             mask_alpha = int(self._mask_opacity * 255 * progress)
         else:
             mask_alpha = int(mask_color.a * progress)

@@ -13,7 +13,7 @@ class TestPopover:
 
     def test_position(self):
         p = Popover(content="弹出", position="bottom")
-        assert p._position is not None
+        assert p.position is not None
 
     def test_layout(self):
         target = Button(text="点击")
