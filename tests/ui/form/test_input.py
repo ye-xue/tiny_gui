@@ -253,19 +253,19 @@ class TestInputPasswordMask:
     def test_textarea_password_mask_preserves_newlines(self):
         inp = Input(text="ab\ncd", input_type=InputType.TEXTAREA)
         inp.password = True
-        inp._show_password = False
+        inp.show_password = False
         assert inp._get_display_text() == "••\n••"
 
     def test_textarea_password_mask_keeps_length(self):
         inp = Input(text="hello\nworld", input_type=InputType.TEXTAREA)
         inp.password = True
-        inp._show_password = False
+        inp.show_password = False
         assert len(inp._get_display_text()) == len(inp.text)
 
     def test_show_password_unmasks_textarea(self):
         inp = Input(text="ab\ncd", input_type=InputType.TEXTAREA)
         inp.password = True
-        inp._show_password = True
+        inp.show_password = True
         assert inp._get_display_text() == "ab\ncd"
 
 

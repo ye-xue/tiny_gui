@@ -60,21 +60,20 @@ class DatePicker(_BasePicker):
             height: 触发器高度（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
         """
-        # 阶段 1：setter 依赖的前置字段（_build_trigger → _get_display_text / _has_value）
+        # 例外：_selected_date/_view_year/_view_month 在 super() 期间由基类 _build_trigger → _state_value
+        # 与 value setter → _set_parsed 读写（虚拟钩子在基类初始化中被调用），必须前置初始化
         today = dt_date.today()
         self._selected_date = None
-        self._calendar_panel = None
         self._view_year = today.year
         self._view_month = today.month
-        self._format = "YYYY-MM-DD"
-        self._strftime = "%Y-%m-%d"
-        self._placeholder = ""
-        self._on_change = None
 
-        # 阶段 2：基类初始化（触发器在此时构建）
         super().__init__(size=size, height=height, font_size=font_size, enabled=enabled, **kwargs)
 
-        # 阶段 3：property 参数走 setter
+        # 面板引用（纯内部状态）
+        self._calendar_panel = None
+        # format setter 依赖字段（相等性守卫读取 _format），super 后、setter 前初始化
+        self._format = "YYYY-MM-DD"
+        self._strftime = "%Y-%m-%d"
         self._on_change = on_change
         self.placeholder = placeholder
         self.format = format

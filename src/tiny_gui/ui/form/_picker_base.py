@@ -154,7 +154,7 @@ class _BasePicker(Component):
     GAP = 4
     PANEL_MARGIN = 4
 
-    # 以下字段由子类在 super().__init__ 前初始化，property / 方法依赖它们
+    # 手写 property / 方法依赖的字段（类级注解供 mypy 推断）
     _size: ComponentSize
     _font_size: Optional[int]
     _format: str
@@ -283,9 +283,15 @@ class _BasePicker(Component):
         enabled: bool = True,
         **kwargs,
     ):
-        # 阶段 1：setter 依赖的前置字段（_sync_trigger / size 比较依赖）
+        super().__init__(**kwargs)
+
+        # 手写 property 依赖字段（super 后、第一次 setter 赋值前初始化）：
+        # size/font_size setter 有相等性守卫，且 _build_trigger → effective_* 会读取
         self._size = ComponentSize.DEFAULT
         self._font_size = None
+        # placeholder setter 有相等性守卫，_build_trigger → _get_display_text 会读取
+        self._placeholder = ""
+        # 面板/触发器内部状态（无 property）
         self._panel_visible = False
         self._panel = None
         self._overlay = None
@@ -293,10 +299,7 @@ class _BasePicker(Component):
         self._trigger_text = None
         self._hovered = False
 
-        # 阶段 2：基类初始化
-        super().__init__(**kwargs)
-
-        # 阶段 3：property 参数走 setter
+        # property 参数走 setter
         self._build_trigger()
         self.size = self.convert_enum(size, ComponentSize)
         self.font_size = font_size

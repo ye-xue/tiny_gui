@@ -22,7 +22,7 @@ _TIME_ANCHOR = dt_date(2000, 1, 1)
 class _TimePickerBase(_BasePicker):
     """时间部分共享基类：格式列标志 / 步长 / 面板列构建与取值。"""
 
-    # 在 _TimePickerBase.__init__ 阶段 1 初始化
+    # 在 _TimePickerBase.__init__ 中、super() 之后初始化（setter 赋值前）
     _show_seconds: bool
     _use_12h: bool
     _show_period: bool
@@ -46,7 +46,10 @@ class _TimePickerBase(_BasePicker):
         second_step: int = 1,
         **kwargs,
     ):
-        # 阶段 1：setter 依赖的前置字段（format setter 计算这些标志）
+        super().__init__(size=size, height=height, font_size=font_size, enabled=enabled, **kwargs)
+
+        # 手写 property 依赖字段（super 后、第一次 setter 赋值前初始化）：
+        # format setter 有相等性守卫，并据 _strftime 计算时间列标志；步长 setter 有相等性守卫
         self._format = "HH:mm:ss"
         self._strftime = "%H:%M:%S"
         self._show_seconds = True
@@ -55,14 +58,9 @@ class _TimePickerBase(_BasePicker):
         self._hour_step = 1
         self._minute_step = 1
         self._second_step = 1
-        self._placeholder = ""
-        self._on_change = None
-
-        # 阶段 2：基类初始化（触发器在此时构建）
-        super().__init__(size=size, height=height, font_size=font_size, enabled=enabled, **kwargs)
-
-        # 阶段 3：property 参数走 setter
         self._on_change = on_change
+
+        # property 参数走 setter
         self.placeholder = placeholder
         self.format = format
         self.hour_step = hour_step
@@ -224,10 +222,10 @@ class TimePicker(_TimePickerBase):
             minute_step: 分钟列步长（默认 1）
             second_step: 秒列步长（默认 1）
         """
-        # setter 依赖的前置字段（_build_trigger → _get_display_text / _has_value）
+        # 例外：_selected_time/_draft_time 在 super() 期间由基类 _build_trigger → _state_value
+        # 与 value setter → _set_parsed/_clear_state 读写（虚拟钩子在基类初始化中被调用），必须前置初始化
         self._selected_time = None
         self._draft_time = None
-        self._time_panel = None
 
         super().__init__(
             value=value,
@@ -243,6 +241,9 @@ class TimePicker(_TimePickerBase):
             second_step=second_step,
             **kwargs,
         )
+
+        # 面板引用（纯内部状态）
+        self._time_panel = None
 
     # ==================== 值处理钩子 ====================
 

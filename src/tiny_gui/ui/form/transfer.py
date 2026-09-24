@@ -86,19 +86,20 @@ class Transfer(Component):
             on_change: 选中值变化回调，参数为当前选中键列表
             enabled: 是否启用
         """
+        super().__init__(**kwargs)
+
+        # 内部状态（无 property，super 后初始化）
         self._left_checked: Set[str] = set()
         self._right_checked: Set[str] = set()
         self._hovered_item: Optional[Tuple[str, int]] = None
         self._titles = titles
         self._on_change = on_change
-
         self._scroll_offset_left: float = 0
         self._scroll_offset_right: float = 0
         self._scrollbar_dragging: Optional[str] = None
         self._scrollbar_drag_start: float = 0
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
         self.enabled = enabled
         self.data = data or []
         self.value = value or []
