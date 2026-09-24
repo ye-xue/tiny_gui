@@ -36,7 +36,7 @@ class TestCheckbox:
 
     def test_custom_box_size(self):
         c = Checkbox(box_size=20)
-        assert c._box_size == 20
+        assert c.box_size == 20
 
     def test_custom_font_size(self):
         c = Checkbox(font_size=14)

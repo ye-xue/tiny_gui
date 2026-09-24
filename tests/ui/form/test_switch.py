@@ -30,7 +30,7 @@ class TestSwitch:
 
     def test_custom_thumb_size(self):
         s = Switch(thumb_size=16)
-        assert s._thumb_size == 16
+        assert s.thumb_size == 16
 
     def test_custom_font_size(self):
         s = Switch(font_size=14)

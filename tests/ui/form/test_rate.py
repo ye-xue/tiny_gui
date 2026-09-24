@@ -28,7 +28,7 @@ class TestRate:
     def test_default_star_size(self):
         r = Rate()
         # None = 使用 size 档位默认值（DEFAULT 档 = 主题 rate_star_size）
-        assert r._star_size is None
+        assert r.star_size is None
         assert r.effective_star_size == 20
 
     def test_size_tiers(self):
@@ -42,7 +42,7 @@ class TestRate:
 
     def test_custom_star_size(self):
         r = Rate(star_size=24)
-        assert r._star_size == 24
+        assert r.star_size == 24
 
     def test_layout(self):
         r = Rate()

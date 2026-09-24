@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
 
@@ -31,10 +32,16 @@ class Switch(Component):
         switch = Switch(label="启用通知", active_text="开", inactive_text="关")
     """
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
-    _size: ComponentSize
-    _thumb_size: Optional[int]
-    _font_size: Optional[int]
+    # ── 声明式属性（reactive_attr）──
+    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    value = reactive_attr(default=False, invalidates="repaint")
+    label = reactive_attr(default="", invalidates="layout")
+    active_text = reactive_attr(default="", invalidates="repaint")
+    inactive_text = reactive_attr(default="", invalidates="repaint")
+    active_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    inactive_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    thumb_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
 
     @property
     def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
@@ -62,51 +69,21 @@ class Switch(Component):
         }
 
     @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value: Union[ComponentSize, str]):
-        converted = self.convert_enum(value, ComponentSize)
-        if self._size == converted:
-            return
-        self._size = converted
-        self.request_layout()
-
-    @property
     def effective_width(self) -> int:
         """轨道宽度（size 档位；带内部文字时按内容加宽）。"""
-        return self._SIZE_CONFIG[self._size]["width"]
+        return self._SIZE_CONFIG[self.size]["width"]
 
     @property
     def effective_height(self) -> int:
         """轨道高度（size 档位）。"""
-        return self._SIZE_CONFIG[self._size]["height"]
+        return self._SIZE_CONFIG[self.size]["height"]
 
     @property
     def effective_thumb_size(self) -> int:
         """滑块尺寸（用户值优先于 size 档位默认值）。"""
-        if self._thumb_size is not None:
-            return int(self._thumb_size)
-        return self._SIZE_CONFIG[self._size]["thumb_size"]
-
-    @property
-    def value(self) -> bool:
-        return self._value
-
-    @value.setter
-    def value(self, val: bool):
-        self._value = val
-        self.request_repaint()
-
-    @property
-    def label(self) -> str:
-        return self._label
-
-    @label.setter
-    def label(self, val: str):
-        self._label = val
-        self.request_layout()
+        if self.thumb_size is not None:
+            return int(self.thumb_size)
+        return self._SIZE_CONFIG[self.size]["thumb_size"]
 
     def __init__(
         self,
@@ -138,20 +115,14 @@ class Switch(Component):
             thumb_size: 滑块尺寸（None 使用 size 档位默认值）
             font_size: 标签字体大小（None 使用 size 档位默认值）
         """
-        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
-        self._size = ComponentSize.DEFAULT
-
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
-        # active/inactive_color setter 有相等性守卫，需前置初始化
-        self._active_color = None
-        self._inactive_color = None
 
-        # property 参数走 setter
+        # property/descriptor 参数走 setter
         self.enabled = enabled
         self.value = value
         self.label = label
@@ -169,86 +140,25 @@ class Switch(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
     @property
-    def active_text(self) -> str:
-        return self._active_text
-
-    @active_text.setter
-    def active_text(self, value: str):
-        self._active_text = value
-        self.request_repaint()
-
-    @property
-    def inactive_text(self) -> str:
-        return self._inactive_text
-
-    @inactive_text.setter
-    def inactive_text(self, value: str):
-        self._inactive_text = value
-        self.request_repaint()
-
-    @property
-    def active_color(self) -> Optional[Color]:
-        return self._active_color
-
-    @active_color.setter
-    def active_color(self, val: Optional[Color]):
-        if getattr(self, "_active_color", None) == val:
-            return
-        self._active_color = val
-        self.request_repaint()
-
-    _active_color: Optional[Color]
-    _inactive_color: Optional[Color]
-
-    @property
     def effective_active_color(self) -> Color:
         """最终生效的开启色（用户值优先于主题 primary）。"""
-        if self._active_color is not None:
-            return self._active_color
+        if self.active_color is not None:
+            return self.active_color
         return theme_manager.current_theme.primary
-
-    @property
-    def inactive_color(self) -> Optional[Color]:
-        return self._inactive_color
-
-    @inactive_color.setter
-    def inactive_color(self, val: Optional[Color]):
-        if getattr(self, "_inactive_color", None) == val:
-            return
-        self._inactive_color = val
-        self.request_repaint()
 
     @property
     def effective_inactive_color(self) -> Color:
         """最终生效的关闭色（用户值优先于主题 fill_quaternary）。"""
-        if self._inactive_color is not None:
-            return self._inactive_color
+        if self.inactive_color is not None:
+            return self.inactive_color
         return theme_manager.current_theme.fill_quaternary
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
-        if self._font_size is not None:
-            return int(self._font_size)
-        return self._SIZE_CONFIG[self._size]["font_size"]
-
-    @property
-    def thumb_size(self) -> Optional[int]:
-        return self._thumb_size
-
-    @thumb_size.setter
-    def thumb_size(self, val: Optional[int]):
-        self._thumb_size = val
-        self.request_layout()
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, val: Optional[int]):
-        self._font_size = val
-        self.request_repaint()
+        if self.font_size is not None:
+            return int(self.font_size)
+        return self._SIZE_CONFIG[self.size]["font_size"]
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -272,20 +182,20 @@ class Switch(Component):
     def _handle_mouse_up(self, event):
         if self.enabled and self._pressed:
             self._pressed = False
-            self._value = not self._value
+            self.value = not self.value
             if self._on_change is not None:
-                self._on_change(self._value)
+                self._on_change(self.value)
             self.request_repaint()
 
     def _estimate_text_width(self, text: str, font_size: int) -> float:
         return estimate_text_width(text, font_size)
 
     def _calculate_inner_text_switch_width(self) -> float:
-        if not self._active_text and not self._inactive_text:
+        if not self.active_text and not self.inactive_text:
             return 0
 
         inner_font_size = max(9, (self.effective_font_size) - 4)
-        max_text = max(self._active_text, self._inactive_text, key=len)
+        max_text = max(self.active_text, self.inactive_text, key=len)
         text_w = self._estimate_text_width(max_text, inner_font_size)
 
         thumb = self.effective_thumb_size
@@ -307,8 +217,8 @@ class Switch(Component):
         h = max(sh, (self.effective_font_size) + 4)
 
         w = sw
-        if self._label:
-            label_width = self._estimate_text_width(self._label, self.effective_font_size) + 8
+        if self.label:
+            label_width = self._estimate_text_width(self.label, self.effective_font_size) + 8
             w += 8 + label_width
 
         return (w, float(h))
@@ -331,13 +241,13 @@ class Switch(Component):
         white = theme.white
         active_color = self.effective_active_color
         if not self.enabled:
-            if self._value:
+            if self.value:
                 # antd 禁用开启态：主色降透明度
                 track_color = theme.primary.with_alpha(128)
             else:
                 track_color = theme.fill_quaternary
             thumb_fill = white
-        elif self._value:
+        elif self.value:
             # EP 语义：悬停不改变开启态颜色
             track_color = active_color
             thumb_fill = white
@@ -356,7 +266,7 @@ class Switch(Component):
         )
 
         padding = (sh - thumb) / 2
-        if self._value:
+        if self.value:
             thumb_x = sw - thumb - padding
         else:
             thumb_x = padding
@@ -370,7 +280,7 @@ class Switch(Component):
             radius=thumb / 2,
         )
 
-        inner_text = self._active_text if self._value else self._inactive_text
+        inner_text = self.active_text if self.value else self.inactive_text
         if inner_text:
             inner_font_size = max(9, self.effective_font_size - 4)
             font = Font(size=inner_font_size, weight=400)
@@ -383,7 +293,7 @@ class Switch(Component):
             )
 
             available_width = sw - thumb - padding * 2
-            if self._value:
+            if self.value:
                 text_x = padding + (available_width - tw) / 2
             else:
                 text_x = padding + thumb + (available_width - tw) / 2
@@ -391,7 +301,7 @@ class Switch(Component):
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(inner_text, text_rect, font, white)
 
-        if self._label:
+        if self.label:
             # 局部坐标：label 起始 x = sw + spacing
             label_x = sw + 8
             font = Font(size=self.effective_font_size, weight=400)
@@ -403,16 +313,16 @@ class Switch(Component):
                 text_color = theme_manager.current_theme.text
 
             tw, th = (
-                context.measure_text(self._label, font)
+                context.measure_text(self.label, font)
                 if hasattr(context, "measure_text")
                 else (
-                    len(self._label) * self.effective_font_size * 0.6,
+                    len(self.label) * self.effective_font_size * 0.6,
                     float(self.effective_font_size),
                 )
             )
             label_y = (self.height - th) / 2
             label_rect = Rect(label_x, label_y, self.width - sw - 8, th)
-            context.draw_text(self._label, label_rect, font, text_color)
+            context.draw_text(self.label, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:
