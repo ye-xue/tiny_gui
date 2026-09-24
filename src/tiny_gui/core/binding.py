@@ -21,22 +21,22 @@ def _get_original_setter(component: Any, prop_name: str) -> Optional[Callable]:
     return None
 
 
-def bind(component: Any, **kwargs) -> Callable[[], None]:
+def bind(target: Any, **kwargs) -> Callable[[], None]:
     cleanups: list = []
 
     for prop_name, getter in kwargs.items():
         if not is_reactive(getter):
-            setattr(component, prop_name, getter)
+            setattr(target, prop_name, getter)
             continue
 
-        original_fset = _get_original_setter(component, prop_name)
+        original_fset = _get_original_setter(target, prop_name)
 
         def make_update(name: str, g: Callable[[], Any], fset):
             def update():
                 if fset:
-                    fset(component, g())
+                    fset(target, g())
                 else:
-                    setattr(component, name, g())
+                    setattr(target, name, g())
 
             return update
 

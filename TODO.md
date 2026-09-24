@@ -319,7 +319,8 @@
 - **验收标准**：新增测试：create_root 作用域隔离与 dispose 级联清理、on_cleanup 在
   effect 重跑/组件卸载时触发、无 owner 时报错。
 
-### [ ] M3-2 `ui/function_component.py`：`@component` + Props + FunctionComponent
+### [x] M3-2 `ui/function_component.py`：`@component` + Props + FunctionComponent
+> 完成：新增 `ui/function_component.py`（`@component` 工厂 / `Props` 惰性求值 + children 插槽 / `FunctionComponent` 在 on_mount 执行 fn）；fn 恰好执行一次，props 响应式 getter 每次读取重新求值（父 fn 不重跑），普通 callable warning 原样返回，返回值非 Component 抛 ValueError；fn 内 `create_effect`/`on_cleanup` 经组件生命周期 owner 自动清理；重挂载重建；layout 约束透传。顺带修复框架缺陷：`bind()` 首参数名与属性名 `component` 冲突（改名 `target`）。新增 `tests/ui/test_function_component.py`（15 项）全绿。
 
 - **目标**：
   ```python
@@ -353,7 +354,8 @@
     children thunk、unmount 清理 effect、重挂载重建、layout 透传约束。
   - 质量门禁全绿。
 
-### [ ] M3-3 `Index` / `Dynamic` / `Portal`
+### [x] M3-3 `Index` / `Dynamic` / `Portal`
+> 完成：新增 `ui/control_flow/index.py`（按索引复用行；每索引一个 signal getter 供行内绑定；移动不重建、内容原地更新；支持 (item)/(item, index) 两种 builder 签名）、`dynamic.py`（Component 类/工厂响应式切换，旧子树卸载重建，props 透传）、`portal.py`（mount 入 OverlayStack 指定语义层、unmount 出栈并销毁、child/layer 运行期切换、Window 卸载统一清理）；`ui/control_flow` 与 `tiny_gui.ui` 导出补齐。新增 `test_index.py`（10 项）/`test_dynamic.py`（10 项）/`test_portal.py`（8 项）全绿。
 
 - **目标**：
   ```python
@@ -375,7 +377,8 @@
     （Index 索引复用与 item 响应式绑定、Dynamic 切换卸载旧树、Portal 入栈/出栈/销毁）。
   - 质量门禁全绿。
 
-### [ ] M3-4 函数组件 + 新控制流演示 demo
+### [x] M3-4 函数组件 + 新控制流演示 demo
+> 完成：`examples/core/demo_function_component.py`（函数组件组合 + 子插槽 + Props 惰性透传 + Dynamic + Switch/Match）、`examples/control_flow/demo_index.py`（Index 与 For 对照）；headless 冒烟通过；README 示例索引已更新。
 
 - **目标**：`examples/core/demo_function_component.py`（函数组件组合 + Props 透传 +
   `Dynamic` 切换 + `Switch/Match`）；`examples/control_flow/demo_index.py`。

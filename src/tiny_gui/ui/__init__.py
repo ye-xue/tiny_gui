@@ -31,7 +31,7 @@ from .chart import (
 
 # 控制流 Switch/Match 不在此 re-export：Switch 与表单开关（form.Switch）重名；
 # 控制流版本从 tiny_gui.ui.control_flow 导入（或使用 tiny_gui.solid 门面）
-from .control_flow import ErrorBoundary, For, Show, Suspense
+from .control_flow import Dynamic, ErrorBoundary, For, Index, Portal, Show, Suspense
 from .core import BoxConstraints, Component, Key
 from .display import (
     AnimatedBuilder,
@@ -136,6 +136,7 @@ from .form import (
     Transfer,
     TransferItem,
 )
+from .function_component import FunctionComponent, Props, component
 from .layouts import (
     Align,
     Alignment,
@@ -313,8 +314,15 @@ __all__ = [
     # 控制流组件（Switch/Match 见 tiny_gui.ui.control_flow：与表单开关重名）
     "Show",
     "For",
+    "Index",
+    "Dynamic",
+    "Portal",
     "Suspense",
     "ErrorBoundary",
+    # 函数组件
+    "component",
+    "FunctionComponent",
+    "Props",
     # 效果组件（包装器：不改变子组件树，仅修改渲染/行为）
     "Opacity",
     "Transform",
