@@ -94,7 +94,7 @@ class ImplicitAnimDemo(Column):
         self._anim_container = AnimatedProps(
             preferred_width=100,
             preferred_height=40,
-            color=Color(64, 158, 255),
+            bg_color=Color(64, 158, 255),
             duration=0.5,
             child=Container(
                 width=100,
@@ -158,13 +158,13 @@ class ImplicitAnimDemo(Column):
             self._anim_container.update(
                 preferred_width=200,
                 preferred_height=60,
-                color=Color(230, 162, 60),
+                bg_color=Color(230, 162, 60),
             )
         else:
             self._anim_container.update(
                 preferred_width=100,
                 preferred_height=40,
-                color=Color(64, 158, 255),
+                bg_color=Color(64, 158, 255),
             )
 
         align_target = self._anim_align.targets["alignment"]
