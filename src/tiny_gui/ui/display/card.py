@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple
 from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..layouts import Column, Container
 from .divider import Divider
@@ -46,6 +47,11 @@ class Card(Component):
         )
     """
 
+    # ── 声明式属性（reactive_attr）──
+    shadow = reactive_attr(default=True, invalidates="repaint")
+
+    # header/sub_header/padding/header_padding/border_radius 保留手写 property：setter 触发 _rebuild()
+
     @property
     def header(self) -> str:
         return self._header
@@ -63,15 +69,6 @@ class Card(Component):
     def sub_header(self, value: str):
         self._sub_header = value
         self._rebuild()
-
-    @property
-    def shadow(self) -> bool:
-        return self._shadow
-
-    @shadow.setter
-    def shadow(self, value: bool):
-        self._shadow = value
-        self.request_repaint()
 
     @property
     def padding(self) -> int:
@@ -140,7 +137,7 @@ class Card(Component):
         self._root: Optional[Container] = None
         self._header = header
         self._sub_header = sub_header
-        self._shadow = shadow
+        self.shadow = shadow
         self._padding = padding
         self._header_padding = header_padding
         self._border_radius = border_radius
@@ -231,7 +228,7 @@ class Card(Component):
         if not self._root:
             return
 
-        if self._shadow:
+        if self.shadow:
             # ✅ 阴影使用主题 shadow_light_color token（antd boxShadowTertiary 语义）
             shadow_color = theme_manager.current_theme.shadow_light_color
             # 局部坐标：阴影偏移 (2, 2)
