@@ -10,6 +10,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ChartType
 from ..feedback.tooltip import Tooltip
@@ -35,15 +36,26 @@ class Chart(Component):
 
     # ==================== 属性 ====================
 
-    @property
-    def type(self) -> ChartType:
-        return self._type
+    # ── 声明式属性（reactive_attr）──
+    type = reactive_attr(default=ChartType.LINE, invalidates="layout", enum=ChartType)
+    fill = reactive_attr(default=False, invalidates="repaint")
+    smooth = reactive_attr(default=False, invalidates="repaint")
+    show_dots = reactive_attr(default=True, invalidates="repaint")
+    show_values = reactive_attr(default=False, invalidates="repaint")
+    show_grid = reactive_attr(default=True, invalidates="repaint")
+    show_labels = reactive_attr(default=True, invalidates="repaint")
+    show_percent = reactive_attr(default=True, invalidates="repaint")
+    line_width: float = reactive_attr(default=2.0, invalidates="repaint")
+    bar_radius: float = reactive_attr(default=2.0, invalidates="repaint")
+    inner_radius_ratio: float = reactive_attr(default=0.5, invalidates="repaint")
+    grid_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    tooltip = reactive_attr(default=True, invalidates="repaint")
+    legend = reactive_attr(default=True, invalidates="repaint")
+    background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    stacked = reactive_attr(default=False, invalidates="repaint")
+    index_axis = reactive_attr(default="x", invalidates="repaint")
 
-    @type.setter
-    def type(self, val: Union[ChartType, str]):
-        self._type = self.convert_enum(val, ChartType)
-        self.request_layout()
-
+    # data/datasets/colors/title 等保留手写 property：含数据集重建 / 默认配色 / 空值归一化逻辑
     @property
     def data(self) -> Optional[List]:
         return self._data
@@ -83,113 +95,10 @@ class Chart(Component):
         self.request_repaint()
 
     @property
-    def fill(self) -> bool:
-        return self._fill
-
-    @fill.setter
-    def fill(self, val: bool):
-        self._fill = val
-        self.request_repaint()
-
-    @property
-    def smooth(self) -> bool:
-        return self._smooth
-
-    @smooth.setter
-    def smooth(self, val: bool):
-        self._smooth = val
-        self.request_repaint()
-
-    @property
-    def show_dots(self) -> bool:
-        return self._show_dots
-
-    @show_dots.setter
-    def show_dots(self, val: bool):
-        self._show_dots = val
-        self.request_repaint()
-
-    @property
-    def show_values(self) -> bool:
-        return self._show_values
-
-    @show_values.setter
-    def show_values(self, val: bool):
-        self._show_values = val
-        self.request_repaint()
-
-    @property
-    def show_grid(self) -> bool:
-        return self._show_grid
-
-    @show_grid.setter
-    def show_grid(self, val: bool):
-        self._show_grid = val
-        self.request_repaint()
-
-    @property
-    def show_labels(self) -> bool:
-        return self._show_labels
-
-    @show_labels.setter
-    def show_labels(self, val: bool):
-        self._show_labels = val
-        self.request_repaint()
-
-    @property
-    def show_percent(self) -> bool:
-        return self._show_percent
-
-    @show_percent.setter
-    def show_percent(self, val: bool):
-        self._show_percent = val
-        self.request_repaint()
-
-    @property
-    def line_width(self) -> float:
-        return self._line_width
-
-    @line_width.setter
-    def line_width(self, val: float):
-        self._line_width = val
-        self.request_repaint()
-
-    @property
-    def bar_radius(self) -> float:
-        return self._bar_radius
-
-    @bar_radius.setter
-    def bar_radius(self, val: float):
-        self._bar_radius = val
-        self.request_repaint()
-
-    @property
-    def inner_radius_ratio(self) -> float:
-        return self._inner_radius_ratio
-
-    @inner_radius_ratio.setter
-    def inner_radius_ratio(self, val: float):
-        self._inner_radius_ratio = val
-        self.request_repaint()
-
-    _grid_color: Optional[Color]
-
-    @property
-    def grid_color(self) -> Optional[Color]:
-        return self._grid_color
-
-    @grid_color.setter
-    def grid_color(self, val: Optional[Color]):
-        if getattr(self, "_grid_color", None) == val:
-            return
-        self._grid_color = val
-        self.request_repaint()
-
-    @property
     def effective_grid_color(self) -> Color:
         """最终生效的网格色（用户值优先于主题 border_secondary）。"""
-        if self._grid_color is not None:
-            return self._grid_color
+        if self.grid_color is not None:
+            return self.grid_color
         return theme_manager.current_theme.border_secondary
 
     @property
@@ -199,24 +108,6 @@ class Chart(Component):
     @reference_lines.setter
     def reference_lines(self, val: List[Dict[str, Any]]):
         self._reference_lines = val or []
-        self.request_repaint()
-
-    @property
-    def tooltip(self) -> bool:
-        return self._tooltip
-
-    @tooltip.setter
-    def tooltip(self, val: bool):
-        self._tooltip = val
-        self.request_repaint()
-
-    @property
-    def legend(self) -> bool:
-        return self._legend
-
-    @legend.setter
-    def legend(self, val: bool):
-        self._legend = val
         self.request_repaint()
 
     @property
@@ -236,34 +127,6 @@ class Chart(Component):
     def title(self, val: str):
         self._title = val or ""
         self.request_layout()
-
-    @property
-    def background_color(self) -> Optional[Color]:
-        return self._background_color
-
-    @background_color.setter
-    def background_color(self, val: Optional[Color]):
-        # 仅接受 Color 实例；None 表示无背景
-        self._background_color = val
-        self.request_repaint()
-
-    @property
-    def stacked(self) -> bool:
-        return self._stacked
-
-    @stacked.setter
-    def stacked(self, val: bool):
-        self._stacked = val
-        self.request_repaint()
-
-    @property
-    def index_axis(self) -> str:
-        return self._index_axis
-
-    @index_axis.setter
-    def index_axis(self, val: str):
-        self._index_axis = val
-        self.request_repaint()
 
     @property
     def scales(self) -> Dict[str, Any]:
@@ -349,7 +212,7 @@ class Chart(Component):
         self.line_width = line_width
         self.bar_radius = bar_radius
         self.inner_radius_ratio = inner_radius_ratio
-        self._grid_color = grid_color
+        self.grid_color = grid_color
         self.reference_lines = reference_lines or []
         self.tooltip = tooltip
         self.legend = legend
@@ -449,23 +312,23 @@ class Chart(Component):
     # ==================== 鼠标事件 ====================
 
     def _on_mouse_move(self, event):
-        if not self._tooltip:
+        if not self.tooltip:
             return
         # 鼠标事件坐标为窗口绝对坐标；命中测试与 _cached_* 均为局部坐标
         abs_x, abs_y = self.get_absolute_position()
         mx, my = event.local_x, event.local_y
 
-        if self._type in (ChartType.PIE, ChartType.DOUGHNUT):
+        if self.type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._hit_test_pie(mx, my)
-        elif self._type == ChartType.BAR:
+        elif self.type == ChartType.BAR:
             self._hit_test_bar(mx, my)
-        elif self._type == ChartType.RADAR:
+        elif self.type == ChartType.RADAR:
             self._hit_test_radar(mx, my)
-        elif self._type == ChartType.POLAR_AREA:
+        elif self.type == ChartType.POLAR_AREA:
             self._hit_test_polar(mx, my)
-        elif self._type == ChartType.SCATTER:
+        elif self.type == ChartType.SCATTER:
             self._hit_test_scatter(mx, my)
-        elif self._type == ChartType.BUBBLE:
+        elif self.type == ChartType.BUBBLE:
             self._hit_test_bubble(mx, my)
         else:
             self._hit_test_line(mx, my)
@@ -557,8 +420,8 @@ class Chart(Component):
             self._hover_slice = None
             self._tooltip_visible = False
             return
-        if self._type == ChartType.DOUGHNUT:
-            inner_r = radius * self._inner_radius_ratio
+        if self.type == ChartType.DOUGHNUT:
+            inner_r = radius * self.inner_radius_ratio
             if dist < inner_r:
                 self._hover_slice = None
                 self._tooltip_visible = False
@@ -686,7 +549,7 @@ class Chart(Component):
     # ==================== 布局 ====================
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self._type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA):
+        if self.type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA):
             return (280, 280)
         return (self.DEFAULT_WIDTH, self.DEFAULT_HEIGHT)
 
@@ -707,26 +570,26 @@ class Chart(Component):
         self._cached_bubble_points.clear()
 
         # 绘制背景色
-        if self._background_color is not None:
-            # ✅ self._background_color 已是 Color 实例
-            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=self._background_color, radius=4)
+        if self.background_color is not None:
+            # ✅ self.background_color 已是 Color 实例
+            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=self.background_color, radius=4)
 
-        if self._type in (ChartType.PIE, ChartType.DOUGHNUT):
+        if self.type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._render_pie(context)
-        elif self._type == ChartType.BAR:
+        elif self.type == ChartType.BAR:
             self._render_bar(context)
-        elif self._type == ChartType.RADAR:
+        elif self.type == ChartType.RADAR:
             self._render_radar(context)
-        elif self._type == ChartType.POLAR_AREA:
+        elif self.type == ChartType.POLAR_AREA:
             self._render_polar_area(context)
-        elif self._type == ChartType.SCATTER:
+        elif self.type == ChartType.SCATTER:
             self._render_scatter(context)
-        elif self._type == ChartType.BUBBLE:
+        elif self.type == ChartType.BUBBLE:
             self._render_bubble(context)
         else:
             self._render_line(context)
 
-        if self._legend and self._datasets:
+        if self.legend and self._datasets:
             self._render_legend(context)
         if self._title:
             self._render_title(context)
@@ -742,7 +605,7 @@ class Chart(Component):
     def _render_legend(self, context):
         if not self._datasets:
             return
-        if self._type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.POLAR_AREA):
+        if self.type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.POLAR_AREA):
             data = self._datasets[0].get("data", []) if self._datasets else []
             items = [
                 (self._labels[i] if i < len(self._labels) else f"#{i + 1}", self._get_slice_color(i))
@@ -835,11 +698,11 @@ class Chart(Component):
             points = self._calc_points(series, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_points)
             for pi, (px, py) in enumerate(points):
                 self._cached_points[(si, pi)] = (px, py)
-            if self._fill and len(points) >= 2:
+            if self.fill and len(points) >= 2:
                 fill_color = line_color.with_alpha(50)
                 path = context.create_path()
                 path.move_to(points[0][0], plot_y + plot_h)
-                if self._smooth and len(points) >= 3:
+                if self.smooth and len(points) >= 3:
                     path.line_to(points[0][0], points[0][1])
                     for i in range(1, len(points)):
                         prev = points[i - 1]
@@ -853,7 +716,7 @@ class Chart(Component):
                 path.close()
                 context.draw_path(path, fill_color=fill_color)
             if len(points) >= 2:
-                if self._smooth and len(points) >= 3:
+                if self.smooth and len(points) >= 3:
                     path = context.create_path()
                     path.move_to(points[0][0], points[0][1])
                     for i in range(1, len(points)):
@@ -861,13 +724,13 @@ class Chart(Component):
                         curr = points[i]
                         cpx = (prev[0] + curr[0]) / 2
                         path.bezier_to(cpx, prev[1], cpx, curr[1], curr[0], curr[1])
-                    context.draw_path(path, border_color=line_color, border_width=self._line_width)
+                    context.draw_path(path, border_color=line_color, border_width=self.line_width)
                 else:
                     for i in range(len(points) - 1):
                         context.draw_line(
-                            points[i][0], points[i][1], points[i + 1][0], points[i + 1][1], line_color, self._line_width
+                            points[i][0], points[i][1], points[i + 1][0], points[i + 1][1], line_color, self.line_width
                         )
-            if self._show_values:
+            if self.show_values:
                 val_font = Font(size=9, weight=400)
                 # ✅ theme_manager.current_theme.X 已是 Color 实例
                 axis_text_color = theme_manager.current_theme.text_secondary
@@ -882,8 +745,8 @@ class Chart(Component):
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
                     )
-            if self._show_dots:
-                dot_r = max(2, self._line_width + 1)
+            if self.show_dots:
+                dot_r = max(2, self.line_width + 1)
                 bg_color = theme_manager.current_theme.bg_container
                 for pi, (px, py) in enumerate(points):
                     pt_color = self._get_point_color(si, pi) or line_color
@@ -932,7 +795,7 @@ class Chart(Component):
         series_list = self._get_series_data()
         if not series_list or not series_list[0]:
             return
-        horizontal = self._index_axis == "y"
+        horizontal = self.index_axis == "y"
         min_val, max_val = self._get_value_range(series_list, include_zero=True)
         for ref in self._reference_lines:
             ref_val = ref.get("value", 0)
@@ -960,7 +823,7 @@ class Chart(Component):
         for ref in self._reference_lines:
             self._render_reference_line(context, ref, plot_x, plot_y, plot_w, plot_h, min_val, val_range)
         num_series = len(series_list)
-        if self._stacked:
+        if self.stacked:
             self._render_bar_stacked(
                 context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list
             )
@@ -1044,11 +907,11 @@ class Chart(Component):
                         min(255, bar_color.g + 30),
                         min(255, bar_color.b + 30),
                     )
-                    context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self._bar_radius)
+                    context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self.bar_radius)
                 else:
-                    context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self._bar_radius)
+                    context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.bar_radius)
                 self._cached_bars[(si, gi)] = (bar_rect.x, bar_rect.y, bar_rect.width, bar_rect.height)
-                if self._show_values:
+                if self.show_values:
                     self._render_bar_value(context, val, bar_rect, horizontal)
 
     def _render_bar_stacked(
@@ -1106,11 +969,11 @@ class Chart(Component):
                         min(255, bar_color.g + 30),
                         min(255, bar_color.b + 30),
                     )
-                    context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self._bar_radius)
+                    context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self.bar_radius)
                 else:
-                    context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self._bar_radius)
+                    context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.bar_radius)
                 self._cached_bars[(si, gi)] = (bar_rect.x, bar_rect.y, bar_rect.width, bar_rect.height)
-                if self._show_values and val != 0:
+                if self.show_values and val != 0:
                     self._render_bar_value(context, val, bar_rect, False)
 
     def _render_bar_value(self, context, val, bar_rect, horizontal):
@@ -1146,7 +1009,7 @@ class Chart(Component):
         radius = min(plot_w, plot_h) / 2 - 20
         if radius <= 0:
             return
-        is_doughnut = self._type == ChartType.DOUGHNUT
+        is_doughnut = self.type == ChartType.DOUGHNUT
         start_angle = -90
         self._cached_pie_slices.clear()
         for i, val in enumerate(data):
@@ -1166,15 +1029,15 @@ class Chart(Component):
             path.arc_to(Rect(draw_cx - radius, draw_cy - radius, radius * 2, radius * 2), start_angle, sweep)
             path.close()
             context.draw_path(path, fill_color=slice_color)
-            if self._show_labels or self._show_percent:
+            if self.show_labels or self.show_percent:
                 mid_rad = math.radians(start_angle + sweep / 2)
-                label_r = radius * 0.65 if not is_doughnut else radius * (1 + self._inner_radius_ratio) / 2 * 0.85
+                label_r = radius * 0.65 if not is_doughnut else radius * (1 + self.inner_radius_ratio) / 2 * 0.85
                 lx = draw_cx + label_r * math.cos(mid_rad)
                 ly = draw_cy + label_r * math.sin(mid_rad)
                 label_parts = []
-                if self._show_labels and i < len(self._labels):
+                if self.show_labels and i < len(self._labels):
                     label_parts.append(self._labels[i])
-                if self._show_percent:
+                if self.show_percent:
                     label_parts.append(f"{(val / total) * 100:.0f}%")
                 if label_parts:
                     label_text = " ".join(label_parts)
@@ -1187,7 +1050,7 @@ class Chart(Component):
                     brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
                     text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
-            if self._show_values:
+            if self.show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
                 val_font = Font(size=9, weight=400)
                 tw, th = (
@@ -1203,7 +1066,7 @@ class Chart(Component):
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
         if is_doughnut:
-            inner_r = radius * self._inner_radius_ratio
+            inner_r = radius * self.inner_radius_ratio
             # ✅ theme_manager.current_theme.bg_container 已是 Color 实例
             context.draw_ellipse(Rect(cx - inner_r, cy - inner_r, inner_r * 2, inner_r * 2), theme_manager.current_theme.bg_container)
 
@@ -1229,7 +1092,7 @@ class Chart(Component):
         radius = min(plot_w, plot_h) / 2 - 30
         if radius <= 0:
             return
-        # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
+        # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         # 同心多边形网格
@@ -1281,9 +1144,9 @@ class Chart(Component):
                 for px, py in points[1:]:
                     path.line_to(px, py)
                 path.close()
-                context.draw_path(path, fill_color=fill_color, border_color=line_color, border_width=self._line_width)
-            if self._show_dots:
-                dot_r = max(2, self._line_width + 1)
+                context.draw_path(path, fill_color=fill_color, border_color=line_color, border_width=self.line_width)
+            if self.show_dots:
+                dot_r = max(2, self.line_width + 1)
                 bg_color = theme_manager.current_theme.bg_container
                 for pi, (px, py) in enumerate(points):
                     pt_color = self._get_point_color(si, pi) or line_color
@@ -1294,7 +1157,7 @@ class Chart(Component):
                     context.draw_ellipse(
                         Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), bg_color
                     )
-            if self._show_values:
+            if self.show_values:
                 val_font = Font(size=9, weight=400)
                 # ✅ theme_manager.current_theme.X 已是 Color 实例
                 axis_text_color = theme_manager.current_theme.text_secondary
@@ -1329,7 +1192,7 @@ class Chart(Component):
         radius = min(plot_w, plot_h) / 2 - 20
         if radius <= 0:
             return
-        # ✅ self._grid_color 已是 Color 实例
+        # ✅ self.grid_color 已是 Color 实例
         grid_color = self.effective_grid_color
         # 同心圆网格
         for ring in range(1, 6):
@@ -1358,7 +1221,7 @@ class Chart(Component):
             path.arc_to(Rect(draw_cx - r, draw_cy - r, r * 2, r * 2), start_angle, sweep)
             path.close()
             context.draw_path(path, fill_color=slice_color, border_color=slice_base_color, border_width=1.0)
-            if self._show_labels and i < len(self._labels):
+            if self.show_labels and i < len(self._labels):
                 mid_rad = math.radians(start_angle + sweep / 2)
                 lx = draw_cx + r * 0.6 * math.cos(mid_rad)
                 ly = draw_cy + r * 0.6 * math.sin(mid_rad)
@@ -1371,7 +1234,7 @@ class Chart(Component):
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
                 text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
-            if self._show_values:
+            if self.show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
                 val_font = Font(size=9, weight=400)
                 tw, th = (
@@ -1442,7 +1305,7 @@ class Chart(Component):
                 is_hovered = self._hover_point == (si, pi)
                 dot_r = 6 if is_hovered else 4
                 context.draw_ellipse(Rect(px - dot_r, py - dot_r, dot_r * 2, dot_r * 2), pt_color)
-                if self._show_values:
+                if self.show_values:
                     val_font = Font(size=9, weight=400)
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
                     axis_text_color = theme_manager.current_theme.text_secondary
@@ -1525,7 +1388,7 @@ class Chart(Component):
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), hover_color)
                 else:
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), pt_color)
-                if self._show_values:
+                if self.show_values:
                     val_font = Font(size=9, weight=400)
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
                     axis_text_color = theme_manager.current_theme.text_secondary
@@ -1555,7 +1418,7 @@ class Chart(Component):
     CHAR_WIDTH = 7  # 10px 字体每字符估算宽度
 
     def _has_axes(self) -> bool:
-        return self._type not in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA)
+        return self.type not in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA)
 
     def _title_offset(self) -> float:
         return self.TITLE_HEIGHT if self._title else 0
@@ -1564,7 +1427,7 @@ class Chart(Component):
         return self.SUBTITLE_HEIGHT if self._subtitle else 0
 
     def _legend_offset(self) -> float:
-        return self.LEGEND_HEIGHT if (self._legend and self._datasets) else 0
+        return self.LEGEND_HEIGHT if (self.legend and self._datasets) else 0
 
     @staticmethod
     def _format_tick(tick: float) -> str:
@@ -1643,7 +1506,7 @@ class Chart(Component):
         return points
 
     def _draw_axes(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_points):
-        # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
+        # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
@@ -1651,7 +1514,7 @@ class Chart(Component):
         for tick in ticks:
             ratio = (tick - min_val) / val_range
             y_pos = plot_y + plot_h - ratio * plot_h
-            if self._show_grid:
+            if self.show_grid:
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = (
@@ -1668,7 +1531,7 @@ class Chart(Component):
             context.draw_text(label, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
 
     def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups):
-        # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
+        # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
@@ -1677,7 +1540,7 @@ class Chart(Component):
         for tick in ticks:
             ratio = (tick - min_val) / val_range
             x_pos = plot_x + ratio * plot_w
-            if self._show_grid:
+            if self.show_grid:
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = (
@@ -1696,7 +1559,7 @@ class Chart(Component):
             context.draw_text(label, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
 
     def _draw_xy_axes(self, context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks):
-        # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
+        # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
@@ -1706,7 +1569,7 @@ class Chart(Component):
         for tick in x_ticks:
             ratio = (tick - x_min) / x_range
             x_pos = plot_x + ratio * plot_w
-            if self._show_grid:
+            if self.show_grid:
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = (
@@ -1719,7 +1582,7 @@ class Chart(Component):
         for tick in y_ticks:
             ratio = (tick - y_min) / y_range
             y_pos = plot_y + plot_h - ratio * plot_h
-            if self._show_grid:
+            if self.show_grid:
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = (

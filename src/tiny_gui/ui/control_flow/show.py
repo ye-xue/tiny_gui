@@ -156,12 +156,12 @@ class Show(Component):
                    仍为真值）也会重建子组件（Solid keyed Show 语义）。
             key: 组件标识键
         """
-        # setter 依赖的前置字段：when setter 依赖 _when / _when_initialized
-        # （哨兵区分"尚未赋值"与"上次值恰为 True/1"），需前置初始化
+        super().__init__(key=key)
+
+        # when setter 依赖 _when / _when_initialized（哨兵区分"尚未赋值"与"上次值恰为
+        # True/1"），setter 调用前初始化
         self._when = True
         self._when_initialized = False
-
-        super().__init__(key=key)
 
         # 纯内部状态（无 property）
         # _current_children 最多只持有一个元素（builder 返回单个 Component），

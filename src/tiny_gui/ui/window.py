@@ -139,6 +139,8 @@ class Window(Component, IRootHost):
             托盘功能请通过 ``bind_tray()`` 方法绑定：绑定后关闭窗口将隐藏到托盘
             而非退出程序。``bind_tray()`` 应在 ``run()`` 之前调用。
         """
+        # 例外（合法）：super().__init__() 的 kwargs 循环会通过 title/width/height/icon_path
+        # setter 写属性，而这些 setter 读取 _platform_window / _width / _height，必须前置初始化。
         self.hwnd = None
         self._platform_window: Optional[Any] = None  # 由 run() 创建，对应 self.hwnd 的每窗口抽象
         self._platform_binding: Optional[tuple] = None  # attach_platform 前的绑定备份（headless 接入）
