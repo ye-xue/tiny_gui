@@ -23,6 +23,9 @@
   - [§18 坐标计算与渲染分离原则](#18-坐标计算与渲染分离原则)
   - [§19 子组件布局完整性原则](#19-子组件布局完整性原则)
   - [§20 模块依赖与导入源原则](#20-模块依赖与导入源原则)
+  - [§21 函数组件范式（@component / Props / FunctionComponent）](#21-函数组件范式component--props--functioncomponent)
+  - [§22 store 与 resource 使用规范](#22-store-与-resource-使用规范)
+  - [§23 `on` 双语义与事件注册](#23-on-双语义与事件注册)
 - [开发规范检查清单](#开发规范检查清单)
 - [常见陷阱速查](#常见陷阱速查)
 - [Enum 使用规范](#enum-使用规范)
@@ -216,6 +219,15 @@ class CounterComponent(Column):
 **例外：控制流组件（Switch / Match / Show / For）**
 
 控制流组件的直接子组件列表随响应式条件变化而**增删重建**，这是框架级的行为，不属于普通组件的属性绑定范畴。这些组件的响应式子组件重建使用 `create_effect` 是正确的。它们也使用 `self._is_reactive` 标记自身状态，这是合理的框架内部实现。
+
+**函数组件层与 `_wrap_property_setter` 管道的边界**
+
+`@component` 函数组件（`ui/function_component.py`）是**组合层**，不改变属性绑定管道：
+
+- `Props` 的惰性求值只允许发生在框架层 `Props.__getattr__` 内（读取响应式 getter 时调用求值）；用户代码（组件实现 / demo）不得自行判断 `is_reactive` 并调用 getter。
+- 函数组件 `fn` 返回的组件树仍走标准类组件的 `_wrap_property_setter` → `bind` 管道；`props.label`（getter）传给子组件属性时，订阅建立在子组件实例上。
+- `fn` 只执行一次（run-once）；动态结构由控制流组件（Show/Switch/For/Index/Dynamic/…）承担，不得依赖 `fn` 重跑来更新界面。
+- widget 保持类实现（D4）；函数组件只做组合与复用，不重写内建组件。
 
 ### 5. Flutter 风格单次约束驱动布局
 
@@ -1757,6 +1769,111 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 2. **在 `core/__init__.py` 的 `__all__` 中导出**。
 3. **在 `platform/rendering.py` 的 `TYPE_CHECKING` 块中添加导入**（仅供该模块类型注解使用）。
 4. **更新本章节的导入规范速查表**。
+
+---
+
+### 21. 函数组件范式（`@component` / `Props` / `FunctionComponent`）
+
+Solid 风格使用层：**组件函数 = setup，只执行一次**。widget 保持类实现（D4），
+函数组件只做组合与复用。
+
+#### 使用方式
+
+```python
+from tiny_gui.solid import component, create_memo, create_signal
+
+@component
+def LabeledCounter(props):
+    count, set_count = create_signal(props.initial or 0)   # setup：仅执行一次
+    return Row(children=[
+        Text(text=create_memo(lambda: f"{props.label}: {count()}")),  # 响应式透传
+        Button(text="+", on_click=lambda: set_count.update(lambda c: c + 1)),
+    ])
+
+root = LabeledCounter(label="计数", initial=5)   # 工厂调用 → FunctionComponent
+```
+
+#### 规则
+
+1. **run-once**：`fn(props)` 在组件 `on_mount` 中执行**一次**；数据变化经属性绑定传播，`fn` 不重跑。
+2. **Props 惰性求值**：响应式 getter 每次读取重新求值；普通 callable warning 后原样返回；静态值原样返回。惰性解析只允许在框架层 `Props.__getattr__` 内实现，用户代码不得自行判断 `is_reactive`。
+3. **children 插槽**：`props.children` 是 builder thunk（`props.children()` 在 setup 内调用）；也支持直接传 Component（内部包装）。
+4. **生命周期**：`fn` 内 `create_effect` / `on_cleanup` 归属组件生命周期 owner（`on_mount` 在组件 owner 上下文中执行），unmount 自动清理；重挂载重建子树。
+5. **返回值校验**：`fn` 必须返回 `Component` 实例，否则抛 `ValueError`。
+6. **dynamic 结构**：条件/列表/类型切换交给 `Show` / `Switch` / `For` / `Index` / `Dynamic`，不得依赖 `fn` 重跑。
+7. **工厂参数**：只接受关键字参数（props）；`key` 为保留参数传给宿主组件。
+
+#### 与属性绑定管道的关系
+
+`props.label` 传给子组件属性时走标准 `_wrap_property_setter` → `bind()` 管道；
+`Props` 不创建订阅、不持有信号引用，只负责"读取求值"。
+
+---
+
+### 22. store 与 resource 使用规范
+
+#### createStore（`core/store.py`）
+
+```python
+todos, set_todos = create_store([{"id": 1, "text": "学习", "done": False}])
+
+todos[0]["done"] = True                     # ✅ 就地更新（路径级通知）
+set_todos(0, "done", False)                 # ✅ 路径 setter
+set_todos(produce(lambda d: d.append(item)))  # ✅ draft 批量突变
+set_todos(reconcile(new_list))              # ✅ 引用保留式整体替换
+raw = unwrap(todos)                         # ⚠️ 仅序列化/调试（写它不通知）
+```
+
+规则：
+
+1. **store 不是 getter**（`is_reactive(store)` 为 False）。`Text(text=store.x)` 是构造时快照；响应式展示一律用 memo 绑定模式（D5）：
+   `Text(text=create_memo(lambda: store.x.y))`。
+2. **禁止用不可变更新 + `set_store` 混写**同一份数据；store 的错误用法是"替换整表"而丢失细粒度（除 reconcile 场景外优先就地更新）。
+3. **`For` 集成**：`For(each=store_list, key=..., builder=...)` 直接支持 store 列表；行内字段突变不重建行，细粒度更新由 builder 内 memo 承担：
+   `builder=lambda item: Text(text=create_memo(lambda: item["text"]))`。
+4. **整体替换产生新代理身份**：`todos[0] = {...}` 会重建该行；字段突变保持身份。
+5. **`unwrap` 不产生订阅/通知**，禁止把 `unwrap` 结果传回组件属性充当响应式数据。
+6. **主线程独占**：store 读写含主线程断言；后台线程写值须经 `run_in_background` 回主线程。
+
+#### createResource（`core/resource.py`）
+
+```python
+data, controls = create_resource(fetch_fn, source=selected, initial=[])
+data()            # 当前值（信号 getter 读取；pending 期间注册 Suspense 边界）
+data.loading()    # 信号 getter
+controls.refetch() / controls.mutate(v)
+```
+
+规则：
+
+1. **fetcher 在后台线程执行**，结果经事件循环回主线程写入；不要在 fetcher 内触碰 UI/响应式写路径。
+2. **创建时机**：需要事件循环可用（Window 已创建）。在 `render()` 的 root 工厂内创建，或测试中注入 `scheduler=` / `event_loop=`。
+3. **并发语义**：后发请求胜出，过期结果丢弃；`mutate` 作废在途结果。
+4. **异常不吞**：fetcher 异常写入 `error` 信号并沿 owner 链路由到 `ErrorBoundary`。
+5. **dispose 防泄漏**：resource 随创建时 owner 自动 dispose（`on_cleanup`）；dispose 后后台完成结果不再写值。
+
+#### 异步 UI 边界
+
+- `Suspense`：子树内 pending resource → fallback；child/fallback 均为 builder thunk。
+- `ErrorBoundary`：捕获子树 effect 异常（owner 链 error_handler）与 builder 构造异常；`reset()` 恢复；**不捕获用户事件回调异常**。
+
+---
+
+### 23. `on` 双语义与事件注册
+
+框架存在两个同名 `on`，用途完全不同（D3）：
+
+| 名称 | 位置 | 签名 | 用途 |
+|:---|:---|:---|:---|
+| 模块函数 `on` | `core/reactive.py` | `on(deps, fn, *, defer=False)` | 响应式依赖包装：收窄 effect 依赖 + 新旧值回调（配合 `create_effect`/`create_memo`） |
+| 组件方法 `Component.on` | `ui/core.py` | `on(event_type, callback, *, capture=False)` | DOM 事件注册（三阶段事件流，与 `addEventListener` 一致） |
+
+规则：
+
+1. **事件注册**优先使用构造参数（`on_click=`、`on_change=` 等）或 `component.on(EventType.X, cb)`；捕获阶段拦截用 `capture=True`。
+2. **响应式监听**使用模块函数 `on()`：`self.create_effect(on(count, self._on_count_changed, defer=True))`。
+3. 两者互不影响（一个是模块函数、一个是实例方法），文档/注释中必须写清指代哪一个。
+4. 事件回调中的异常**不**被 `ErrorBoundary` 捕获（与 Solid 一致），需业务自行处理。
 
 ---
 

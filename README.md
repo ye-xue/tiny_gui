@@ -104,6 +104,11 @@ python examples/core/demo_animation_explicit.py     # 显式：AnimationControll
 
 # 综合示例（多组件集成）
 python examples/demo_complete.py
+
+# Solid 风格 showcase（推荐）⭐ store / resource / 组件组合
+python examples/solid/demo_todo_app.py
+python examples/solid/demo_fetch_app.py
+python examples/solid/demo_composition.py
 ```
 
 #### 示例目录索引
@@ -117,6 +122,7 @@ python examples/demo_complete.py
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py` |
 | `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
 | `examples/control_flow/` | Show、Switch+Match、For、Index、Visible、Disabled | `demo_show.py`, `demo_for.py`, `demo_index.py` |
+| `examples/solid/` | Solid 风格 showcase（store / resource / 函数组件组合） | `demo_todo_app.py`, `demo_fetch_app.py`, `demo_composition.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled、Visible | `demo_effects.py`, `demo_visible.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
 | `examples/platform/` | 渲染、光标、DPI、刷新率、系统托盘、窗口特性 | `demo_cursor.py`, `demo_system_tray.py` |
@@ -146,6 +152,33 @@ window = Window(
 window.run()
 ```
 
+### Solid 风格入口（推荐）
+
+`tiny_gui.solid` 是一站式门面：响应式原语 / store / resource / 函数组件 / 控制流 /
+widget 全量 re-export，`render()` 一行启动。
+
+```python
+from tiny_gui.solid import Button, Row, Text, component, create_memo, create_signal, render
+
+
+@component
+def Counter(props):
+    # 组件函数只执行一次（setup）；props.label 每次读取重新求值
+    count, set_count = create_signal(props.initial or 0)
+    return Row(children=[
+        Text(text=create_memo(lambda: f"{props.label}: {count()}")),
+        Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
+    ])
+
+
+if __name__ == "__main__":
+    render(lambda: Counter(label="计数", initial=5), title="Counter", width=480, height=200)
+```
+
+- 教程：[docs/GUIDE_solid_style.md](docs/GUIDE_solid_style.md)
+- 速查：[docs/CHEATSHEET_solid.md](docs/CHEATSHEET_solid.md)
+- Showcase：[examples/solid/](examples/solid/)
+
 ### 导入约定
 
 顶层 `tiny_gui` **只导出精选 API**（响应式 / 后台任务 / 路由 + 常用组件），其余功能请从对应子模块导入：
@@ -153,6 +186,7 @@ window.run()
 | 入口 | 内容 | 示例 |
 |------|------|------|
 | `from tiny_gui import ...` | 精选 API：`create_signal` / `create_memo` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `For` / `RouterView`） | `from tiny_gui import create_signal, theme_manager` |
+| `from tiny_gui.solid import ...` | **Solid 风格一站式门面**（原语 + store + resource + 函数组件 + 控制流 + widget 全量 + `render()`） | `from tiny_gui.solid import create_store, component, render` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |

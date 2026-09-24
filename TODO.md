@@ -390,7 +390,8 @@
 
 > 新 API 层为主推范式：一站式导入入口、完整教程、AGENTS.md 规范收编。
 
-### [ ] M4-1 `src/tiny_gui/solid.py`：Solid 风格门面 + `render()` 辅助
+### [x] M4-1 `src/tiny_gui/solid.py`：Solid 风格门面 + `render()` 辅助
+> 完成：新增 `tiny_gui.solid`（响应式原语/store/resource/组件范式/控制流显式 re-export + widget 全量经 PEP 562 `__getattr__` 惰性转发，避免与 ui 重名冲突）；`render(root, **window_kwargs)` 便利层（Window 先创建 → 调用 root 工厂 → 子组件挂载 → run，返回退出码 0）。新增 `tests/test_solid_facade.py`（导出清单/全量覆盖/ui Switch 区分/子进程导入冒烟/render 校验/组合用法，6 项）全绿。
 
 - **目标**：
   ```python
@@ -412,7 +413,8 @@
 - **验收标准**：`tests/test_solid_facade.py`：门面导出完整性（对照清单）、
   门面导入不产生循环依赖（`python -c "import tiny_gui.solid"` 冒烟）。
 
-### [ ] M4-2 文档：GUIDE_solid_style.md + CHEATSHEET_solid.md
+### [x] M4-2 文档：GUIDE_solid_style.md + CHEATSHEET_solid.md
+> 完成：新增 `docs/GUIDE_solid_style.md`（函数组件 run-once/Props 惰性透传/store 路径订阅 + D5 绑定/resource+Suspense+ErrorBoundary/控制流对照/「与 SolidJS 的差异」专节：`.update()`、`on` 双语义、无 JSX、无 SSR）；新增 `docs/CHEATSHEET_solid.md`（概念映射表 + 坑位速查）；README 新增「Solid 风格入口」快速开始示例 + `tiny_gui.solid` 导入约定行 + `examples/solid/` 索引。文档中代码示例与实际 API 逐一核对。
 
 - **目标**：
   1. `docs/GUIDE_solid_style.md`：完整教程——函数组件（run-once）、Props 惰性透传、store
@@ -424,7 +426,8 @@
 - **验收标准**：文档中代码示例与实际 API 逐一核对（导出名、签名、行为）；
   遵循 AGENTS.md 文档分工原则（README=怎么用 / AGENTS=怎么写 / docs=深入学）。
 
-### [ ] M4-3 `examples/solid/` showcase + AGENTS.md 规范收编
+### [x] M4-3 `examples/solid/` showcase + AGENTS.md 规范收编
+> 完成：新增 `examples/solid/demo_todo_app.py`（store 全特性：就地增删/路径 set/produce/reconcile/unwrap + For 集成）、`demo_fetch_app.py`（resource+Suspense+ErrorBoundary + source 重拉 + 乐观 mutate）、`demo_composition.py`（函数组件嵌套/子插槽/Props 透传/Dynamic/Switch）；AGENTS.md 新增 §21 函数组件范式 / §22 store 与 resource 使用规范 / §23 `on` 双语义与事件注册，§4 增补函数组件层与 `_wrap_property_setter` 管道边界；目录同步。三个 demo headless 冒烟通过。
 
 - **目标**：
   1. `examples/solid/demo_todo_app.py`：store 版 Todo（M1 全特性）。
