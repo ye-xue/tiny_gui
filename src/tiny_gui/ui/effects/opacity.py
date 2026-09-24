@@ -43,10 +43,9 @@ class Opacity(Component):
             opacity: 透明度值（0.0 ~ 1.0）
             child: 子组件
         """
-        # property setter 依赖的前置字段
-        self._opacity = 1.0
-
         super().__init__(**kwargs)
+        # opacity setter 有钳制与相等性守卫（守卫会先读字段），super 后、setter 前初始化
+        self._opacity = 1.0
         self.opacity = opacity
         self._child = child
         if self._child:

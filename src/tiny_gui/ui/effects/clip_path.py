@@ -14,6 +14,7 @@ ClipPath 任意形状裁剪包装器
 from typing import Callable, Optional
 
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import Component
 from ._base import _SingleChildEffectBase
 
@@ -33,28 +34,17 @@ class ClipPath(_SingleChildEffectBase):
         child: 子组件
     """
 
+    # ── 声明式属性（reactive_attr）──
+    builder: Optional[Callable] = reactive_attr(default=None, invalidates="repaint")
+
     def __init__(self, builder: Optional[Callable] = None, child: Optional[Component] = None, **kwargs):
         """
         Args:
             builder: 路径构建回调，签名 (ctx, path)，在渲染时构建裁剪路径
             child: 子组件
         """
-        # property setter 依赖的前置字段
-        self._builder = None
-
         super().__init__(child=child, **kwargs)
         self.builder = builder
-
-    @property
-    def builder(self) -> Optional[Callable]:
-        return self._builder
-
-    @builder.setter
-    def builder(self, value: Optional[Callable]):
-        if self._builder == value:
-            return
-        self._builder = value
-        self.request_repaint()
 
     def render(self, ctx: IGraphicsContext):
         if not self._child:

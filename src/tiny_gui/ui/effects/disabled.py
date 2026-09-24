@@ -22,6 +22,7 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 
 
@@ -44,6 +45,14 @@ class Disabled(Component):
 
     """
 
+    # ── 声明式属性（reactive_attr）──
+    mask_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # disabled 保留手写 property：setter 需同步子组件 enabled 状态
+    _disabled: bool
+    # mask_opacity 保留手写 property：setter 含 0.0~1.0 钳制
+    _mask_opacity: float
+
     def __init__(
         self,
         disabled: bool = True,
@@ -62,12 +71,11 @@ class Disabled(Component):
             mask_opacity: 遮罩透明度（0.0 ~ 1.0）
             key: 组件标识键
         """
-        # setter 依赖的前置字段：disabled/mask_color/mask_opacity setter 有 `if self._xxx == value` 判断，需前置初始化默认值
-        self._disabled = True
-        self._mask_color = None
-        self._mask_opacity = 0.05
-
         super().__init__(key=key)
+
+        # disabled/mask_opacity setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
+        self._disabled = True
+        self._mask_opacity = 0.05
 
         # 纯内部状态（无 property）
         self._hovered = False
@@ -118,23 +126,10 @@ class Disabled(Component):
         self.request_repaint()
 
     @property
-    def mask_color(self) -> Optional[Color]:
-        return self._mask_color
-
-    @mask_color.setter
-    def mask_color(self, value: Optional[Color]):
-        if self._mask_color == value:
-            return
-        self._mask_color = value
-        self.request_repaint()
-
-    _mask_color: Optional[Color]
-
-    @property
     def effective_mask_color(self) -> Color:
         """最终生效的遮罩颜色（未指定时使用主题 fill_quaternary）。"""
-        if self._mask_color is not None:
-            return self._mask_color
+        if self.mask_color is not None:
+            return self.mask_color
         return theme_manager.current_theme.fill_quaternary
 
     @property

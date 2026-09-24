@@ -55,11 +55,11 @@ class TestSpacerBasic:
 
     def test_default_min_size(self):
         s = Spacer()
-        assert s._min_size == 0
+        assert s.min_size == 0
 
     def test_custom_min_size(self):
         s = Spacer(min_size=10)
-        assert s._min_size == 10
+        assert s.min_size == 10
 
     def test_is_expanded_subclass(self):
         s = Spacer()

@@ -8,6 +8,7 @@ Wrap 自动换行布局组件（Flutter Wrap）
 from typing import List, Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import RunAlignment, WrapAlignment, WrapCrossAlignment, WrapDirection
 from .flexible import Flexible
@@ -29,6 +30,16 @@ class Wrap(Component):
         spacing: 主轴方向子组件间距
         run_spacing: 行/列间距
     """
+
+    # ── 声明式属性（reactive_attr）──
+    direction = reactive_attr(default=WrapDirection.HORIZONTAL, invalidates="layout", enum=WrapDirection)
+    alignment = reactive_attr(default=WrapAlignment.START, invalidates="layout", enum=WrapAlignment)
+    run_alignment = reactive_attr(default=RunAlignment.START, invalidates="layout", enum=RunAlignment)
+    cross_axis_align = reactive_attr(
+        default=WrapCrossAlignment.START, invalidates="layout", enum=WrapCrossAlignment
+    )
+    spacing = reactive_attr(default=0, invalidates="layout")
+    run_spacing = reactive_attr(default=0, invalidates="layout")
 
     def __init__(
         self,
@@ -56,60 +67,6 @@ class Wrap(Component):
         if child is not None:
             self.add_child(child)
 
-    @property
-    def direction(self) -> WrapDirection:
-        return self._direction
-
-    @direction.setter
-    def direction(self, value: Union[WrapDirection, str]):
-        self._direction = self.convert_enum(value, WrapDirection)
-        self.request_layout()
-
-    @property
-    def alignment(self) -> WrapAlignment:
-        return self._alignment
-
-    @alignment.setter
-    def alignment(self, value: Union[WrapAlignment, str]):
-        self._alignment = self.convert_enum(value, WrapAlignment)
-        self.request_layout()
-
-    @property
-    def run_alignment(self) -> RunAlignment:
-        return self._run_alignment
-
-    @run_alignment.setter
-    def run_alignment(self, value: Union[RunAlignment, str]):
-        self._run_alignment = self.convert_enum(value, RunAlignment)
-        self.request_layout()
-
-    @property
-    def cross_axis_align(self) -> WrapCrossAlignment:
-        return self._cross_axis_align
-
-    @cross_axis_align.setter
-    def cross_axis_align(self, value: Union[WrapCrossAlignment, str]):
-        self._cross_axis_align = self.convert_enum(value, WrapCrossAlignment)
-        self.request_layout()
-
-    @property
-    def spacing(self) -> int:
-        return self._spacing
-
-    @spacing.setter
-    def spacing(self, value: int):
-        self._spacing = value
-        self.request_layout()
-
-    @property
-    def run_spacing(self) -> int:
-        return self._run_spacing
-
-    @run_spacing.setter
-    def run_spacing(self, value: int):
-        self._run_spacing = value
-        self.request_layout()
-
     @staticmethod
     def _is_flexible(child: Component) -> bool:
         return isinstance(child, Flexible)
@@ -119,7 +76,7 @@ class Wrap(Component):
         if not children:
             return (0.0, 0.0)
 
-        is_horizontal = self._direction == WrapDirection.HORIZONTAL
+        is_horizontal = self.direction == WrapDirection.HORIZONTAL
         total_main = 0.0
         max_cross = 0.0
         for child in children:
@@ -140,7 +97,7 @@ class Wrap(Component):
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
 
-        is_horizontal = self._direction == WrapDirection.HORIZONTAL
+        is_horizontal = self.direction == WrapDirection.HORIZONTAL
 
         if is_horizontal:
             return self._layout_horizontal(constraints, children)
@@ -326,7 +283,7 @@ class Wrap(Component):
 
     def _position_horizontal(self, rows, child_sizes, final_width, final_height, children):
         """水平方向定位子组件"""
-        cross_align = self._cross_axis_align
+        cross_align = self.cross_axis_align
 
         # 计算所有行的总交叉轴尺寸
         total_rows_height = 0
@@ -336,7 +293,7 @@ class Wrap(Component):
                 total_rows_height += self.run_spacing
 
         # 根据 run_alignment 计算起始偏移
-        run_offset = self._calc_run_offset(self._run_alignment, final_height, total_rows_height, len(rows))
+        run_offset = self._calc_run_offset(self.run_alignment, final_height, total_rows_height, len(rows))
 
         current_y = run_offset
         for row_idx, (row_indices, row_h) in enumerate(rows):
@@ -347,7 +304,7 @@ class Wrap(Component):
             available_space = max(0, final_width - row_total_w)
 
             # 根据 alignment 计算行内偏移
-            offset, gap = self._calc_alignment_offset(self._alignment, available_space, len(row_items))
+            offset, gap = self._calc_alignment_offset(self.alignment, available_space, len(row_items))
 
             current_x = offset
             for j, (child, child_w, child_h) in enumerate(row_items):
@@ -575,7 +532,7 @@ class Wrap(Component):
 
     def _position_vertical(self, cols, child_sizes, final_width, final_height, children):
         """垂直方向定位子组件"""
-        cross_align = self._cross_axis_align
+        cross_align = self.cross_axis_align
 
         # 计算所有列的总主轴尺寸
         total_cols_width = 0
@@ -585,7 +542,7 @@ class Wrap(Component):
                 total_cols_width += self.run_spacing
 
         # 根据 run_alignment 计算起始偏移
-        run_offset = self._calc_run_offset(self._run_alignment, final_width, total_cols_width, len(cols))
+        run_offset = self._calc_run_offset(self.run_alignment, final_width, total_cols_width, len(cols))
 
         current_x = run_offset
         for col_idx, (col_indices, col_w) in enumerate(cols):
@@ -596,7 +553,7 @@ class Wrap(Component):
             available_space = max(0, final_height - col_total_h)
 
             # 根据 alignment 计算列内偏移
-            offset, gap = self._calc_alignment_offset(self._alignment, available_space, len(col_items))
+            offset, gap = self._calc_alignment_offset(self.alignment, available_space, len(col_items))
 
             current_y = offset
             for j, (child, child_w, child_h) in enumerate(col_items):

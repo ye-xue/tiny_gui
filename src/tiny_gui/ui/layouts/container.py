@@ -6,6 +6,7 @@ from typing import List, Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ContainerAlignment
 
@@ -61,6 +62,14 @@ class Container(Component):
     支持 constraints 额外约束和 gradient 渐变背景。
     """
 
+    # ── 声明式属性（reactive_attr）──
+    bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_width = reactive_attr(default=0, invalidates="repaint")
+    border_radius = reactive_attr(default=0, invalidates="repaint")
+    constraints: Optional[BoxConstraints] = reactive_attr(default=None, invalidates="layout")
+    gradient: Optional[Union[LinearGradient, RadialGradient]] = reactive_attr(default=None, invalidates="repaint")
+
     def __init__(
         self,
         child: Optional[Component] = None,
@@ -106,8 +115,8 @@ class Container(Component):
         self.border_width = border_width
         self.border_radius = border_radius
         self.alignment = self.convert_enum(alignment, ContainerAlignment) if alignment is not None else None
-        self._extra_constraints = constraints
-        self._gradient = gradient
+        self.constraints = constraints
+        self.gradient = gradient
 
         if child:
             self.add_child(child)
@@ -143,42 +152,6 @@ class Container(Component):
         self.request_layout()
 
     @property
-    def bg_color(self):
-        return self._bg_color
-
-    @bg_color.setter
-    def bg_color(self, value):
-        self._bg_color = value
-        self.request_repaint()
-
-    @property
-    def border_color(self):
-        return self._border_color
-
-    @border_color.setter
-    def border_color(self, value):
-        self._border_color = value
-        self.request_repaint()
-
-    @property
-    def border_width(self):
-        return self._border_width
-
-    @border_width.setter
-    def border_width(self, value):
-        self._border_width = value
-        self.request_repaint()
-
-    @property
-    def border_radius(self):
-        return self._border_radius
-
-    @border_radius.setter
-    def border_radius(self, value):
-        self._border_radius = value
-        self.request_repaint()
-
-    @property
     def alignment(self) -> Optional[ContainerAlignment]:
         return self._alignment
 
@@ -190,29 +163,11 @@ class Container(Component):
             self._alignment = self.convert_enum(value, ContainerAlignment)
         self.request_layout()
 
-    @property
-    def constraints(self) -> Optional[BoxConstraints]:
-        return self._extra_constraints
-
-    @constraints.setter
-    def constraints(self, value: Optional[BoxConstraints]):
-        self._extra_constraints = value
-        self.request_layout()
-
-    @property
-    def gradient(self) -> Union[LinearGradient, RadialGradient, None]:
-        return self._gradient
-
-    @gradient.setter
-    def gradient(self, value: Union[LinearGradient, RadialGradient, None]):
-        self._gradient = value
-        self.request_repaint()
-
     def _apply_extra_constraints(self, constraints: BoxConstraints) -> BoxConstraints:
         """应用额外约束到传入约束"""
-        if self._extra_constraints is None:
+        if self.constraints is None:
             return constraints
-        return constraints.enforce(self._extra_constraints)
+        return constraints.enforce(self.constraints)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if not self._children or not self._children[0].visible:
@@ -361,27 +316,27 @@ class Container(Component):
         rect = Rect(render_x, render_y, render_width, render_height)
 
         # 渐变背景
-        if self._gradient is not None:
-            if isinstance(self._gradient, LinearGradient):
-                colors = self._gradient.colors
+        if self.gradient is not None:
+            if isinstance(self.gradient, LinearGradient):
+                colors = self.gradient.colors
                 if len(colors) >= 2:
                     context.draw_gradient_rect(
                         rect,
                         start_color=colors[0],
                         end_color=colors[-1],
-                        horizontal=self._gradient.horizontal,
+                        horizontal=self.gradient.horizontal,
                         radius=self.border_radius,
                         colors=colors,
-                        angle=self._gradient.angle,
+                        angle=self.gradient.angle,
                     )
-            elif isinstance(self._gradient, RadialGradient):
-                if self._gradient.center_color and self._gradient.outer_color:
+            elif isinstance(self.gradient, RadialGradient):
+                if self.gradient.center_color and self.gradient.outer_color:
                     context.draw_radial_gradient(
                         rect,
-                        center_color=self._gradient.center_color,
-                        outer_color=self._gradient.outer_color,
-                        center_x_ratio=self._gradient.center_x_ratio,
-                        center_y_ratio=self._gradient.center_y_ratio,
+                        center_color=self.gradient.center_color,
+                        outer_color=self.gradient.outer_color,
+                        center_x_ratio=self.gradient.center_x_ratio,
+                        center_y_ratio=self.gradient.center_y_ratio,
                     )
         elif self.bg_color:
             context.draw_rectangle(rect, fill_color=self.bg_color, border_color=None, radius=self.border_radius)

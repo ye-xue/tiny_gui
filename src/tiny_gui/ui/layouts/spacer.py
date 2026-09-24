@@ -7,6 +7,7 @@ Spacer 弹性间距组件（Flutter Spacer）
 from typing import Tuple
 
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import BoxConstraints
 from .flexible import Expanded
 
@@ -18,21 +19,9 @@ class Spacer(Expanded):
     继承自 Expanded（fit='fill'），相当于 Expanded(SizedBox()) 的便捷封装。
     """
 
-    @property
-    def flex(self) -> int:
-        return self._flex
-
-    @flex.setter
-    def flex(self, value: int):
-        self._flex = value
-
-    @property
-    def min_size(self) -> int:
-        return self._min_size
-
-    @min_size.setter
-    def min_size(self, value: int):
-        self._min_size = value
+    # ── 声明式属性（reactive_attr）──
+    flex = reactive_attr(default=1, invalidates="layout")
+    min_size = reactive_attr(default=0, invalidates="layout")
 
     def __init__(self, flex: int = 1, min_size: int = 0, key=None):
         """初始化 Spacer。

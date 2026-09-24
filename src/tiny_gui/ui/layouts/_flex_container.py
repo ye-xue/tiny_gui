@@ -8,6 +8,7 @@ Column 和 Row 只需指定方向即可复用全部布局逻辑。
 from typing import List, Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CrossAxisAlignment, FlexFit, MainAxisAlignment, MainAxisSize
 from .flexible import Flexible
@@ -39,6 +40,13 @@ class _FlexContainer(Component):
     _is_horizontal: bool = True
     _default_main_axis_size: MainAxisSize = MainAxisSize.MAX
     _default_cross_axis_align: CrossAxisAlignment = CrossAxisAlignment.CENTER
+
+    # ── 声明式属性（reactive_attr）──
+    spacing = reactive_attr(default=0, invalidates="layout")
+    padding = reactive_attr(default=0, invalidates="layout")
+    main_axis_align = reactive_attr(default=MainAxisAlignment.START, invalidates="layout", enum=MainAxisAlignment)
+    cross_axis_align = reactive_attr(default=CrossAxisAlignment.CENTER, invalidates="layout", enum=CrossAxisAlignment)
+    main_axis_size = reactive_attr(default=MainAxisSize.MAX, invalidates="layout", enum=MainAxisSize)
 
     def __init__(
         self,
@@ -81,55 +89,6 @@ class _FlexContainer(Component):
                 self.add_child(c)
         if child is not None:
             self.add_child(child)
-
-    # ---- value properties ----
-
-    @property
-    def spacing(self) -> int:
-        return self._spacing
-
-    @spacing.setter
-    def spacing(self, value: int):
-        self._spacing = value
-        self.request_layout()
-
-    @property
-    def padding(self) -> int:
-        return self._padding
-
-    @padding.setter
-    def padding(self, value: int):
-        self._padding = value
-        self.request_layout()
-
-    # ---- enum properties ----
-
-    @property
-    def main_axis_align(self) -> MainAxisAlignment:
-        return self._main_axis_align
-
-    @main_axis_align.setter
-    def main_axis_align(self, value: Union[MainAxisAlignment, str]):
-        self._main_axis_align = self.convert_enum(value, MainAxisAlignment)
-        self.request_layout()
-
-    @property
-    def cross_axis_align(self) -> CrossAxisAlignment:
-        return self._cross_axis_align
-
-    @cross_axis_align.setter
-    def cross_axis_align(self, value: Union[CrossAxisAlignment, str]):
-        self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment)
-        self.request_layout()
-
-    @property
-    def main_axis_size(self) -> MainAxisSize:
-        return self._main_axis_size
-
-    @main_axis_size.setter
-    def main_axis_size(self, value: Union[MainAxisSize, str]):
-        self._main_axis_size = self.convert_enum(value, MainAxisSize)
-        self.request_layout()
 
     # ---- helpers ----
 
@@ -191,7 +150,7 @@ class _FlexContainer(Component):
         # - STRETCH：交叉轴直接 tight 到可用空间，子组件第一遍即按最终尺寸布局
         # - 其他对齐：交叉轴 loose，子组件保持自然尺寸
         # 每个子组件每帧只 layout 一次，无二次 re-layout
-        if self._cross_axis_align == CrossAxisAlignment.STRETCH and available_cross != INF:
+        if self.cross_axis_align == CrossAxisAlignment.STRETCH and available_cross != INF:
             child_cross_min = available_cross
             child_cross_max = available_cross
         else:
@@ -277,7 +236,7 @@ class _FlexContainer(Component):
         if has_flex and main_max != INF:
             # flex 子组件填满有界父容器，已在 Phase 2 中设为 main_max
             pass
-        elif self._main_axis_size == MainAxisSize.MIN:
+        elif self.main_axis_size == MainAxisSize.MIN:
             final_main = total_main_with_spacing
         else:
             final_main = main_max if main_max != INF else total_main_with_spacing
@@ -288,7 +247,7 @@ class _FlexContainer(Component):
         all_mains = [s[0] for s in child_sizes if s is not None]
         total_all_main = sum(all_mains)
 
-        main_align = self._main_axis_align
+        main_align = self.main_axis_align
         is_space_align = main_align in (
             MainAxisAlignment.SPACE_BETWEEN,
             MainAxisAlignment.SPACE_AROUND,
@@ -327,7 +286,7 @@ class _FlexContainer(Component):
             constrained_cross = max(constraints.min_width, min(final_cross, constraints.max_width))
         avail_cross = constrained_cross - 2 * self.padding
 
-        cross_align = self._cross_axis_align
+        cross_align = self.cross_axis_align
         for i, child in enumerate(children):
             child_size = child_sizes[i]
             if child_size is None:

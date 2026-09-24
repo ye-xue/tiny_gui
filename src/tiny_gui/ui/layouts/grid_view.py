@@ -6,6 +6,7 @@ from typing import List, Optional, Tuple, Union
 
 from ...core.events import EventType, MouseInputEvent
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CrossAxisAlignment, MainAxisAlignment, ScrollbarMode, ScrollPhysics
 from ._virtual_scroll_container import fixed_extent_content_size, fixed_extent_visible_range
@@ -29,6 +30,21 @@ class GridView(Component):
     main_axis_align 仅支持 START / CENTER / END（单元格内水平对齐），
     不支持 SPACE_BETWEEN / SPACE_AROUND / SPACE_EVENLY（仅用于 Flex 容器）。
     """
+
+    # ── 声明式属性（reactive_attr）──
+    max_cross_axis_extent: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    cross_axis_align = reactive_attr(default=CrossAxisAlignment.START, invalidates="layout", enum=CrossAxisAlignment)
+    spacing = reactive_attr(default=10, invalidates="layout")
+    run_spacing = reactive_attr(default=10, invalidates="layout")
+    physics = reactive_attr(default=ScrollPhysics.CLAMPING, invalidates="layout", enum=ScrollPhysics)
+    shrink_wrap = reactive_attr(default=False, invalidates="layout")
+
+    # columns 保留手写 property：setter 含 max(1, value) 钳制
+    _columns: int
+    # main_axis_align 保留手写 property：setter 含 GridView 专属枚举白名单校验
+    _main_axis_align: MainAxisAlignment
+    # scrollbar_mode 保留手写 property：setter 需同步子组件 scrollbar.mode
+    _scrollbar_mode: ScrollbarMode
 
     def __init__(
         self,
@@ -65,10 +81,11 @@ class GridView(Component):
             child: 单个子组件
             key: 组件的可选标识 key
         """
-        # scrollbar_mode setter 访问 self.scrollbar，必须前置初始化
+        super().__init__(key=key)
+
+        # scrollbar_mode setter 访问 self.scrollbar（子组件），super 后、setter 前初始化
         self.scrollbar = None
 
-        super().__init__(key=key)
         self.columns = columns
         self.max_cross_axis_extent = max_cross_axis_extent
         self.spacing = spacing
@@ -115,15 +132,6 @@ class GridView(Component):
         self.request_layout()
 
     @property
-    def max_cross_axis_extent(self) -> Optional[int]:
-        return self._max_cross_axis_extent
-
-    @max_cross_axis_extent.setter
-    def max_cross_axis_extent(self, value: Optional[int]):
-        self._max_cross_axis_extent = value
-        self.request_layout()
-
-    @property
     def main_axis_align(self) -> MainAxisAlignment:
         return self._main_axis_align
 
@@ -136,33 +144,6 @@ class GridView(Component):
                 f"Only {', '.join(m.name for m in sorted(_GRID_MAIN_ALIGNMENTS, key=lambda m: m.value))} are supported."
             )
         self._main_axis_align = val
-        self.request_layout()
-
-    @property
-    def cross_axis_align(self) -> CrossAxisAlignment:
-        return self._cross_axis_align
-
-    @cross_axis_align.setter
-    def cross_axis_align(self, value: Union[CrossAxisAlignment, str]):
-        self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment)
-        self.request_layout()
-
-    @property
-    def spacing(self) -> int:
-        return self._spacing
-
-    @spacing.setter
-    def spacing(self, value: int):
-        self._spacing = value
-        self.request_layout()
-
-    @property
-    def run_spacing(self) -> int:
-        return self._run_spacing
-
-    @run_spacing.setter
-    def run_spacing(self, value: int):
-        self._run_spacing = value
         self.request_layout()
 
     @property
@@ -190,14 +171,6 @@ class GridView(Component):
             self.scrollbar.mode = self._scrollbar_mode
 
     @property
-    def physics(self) -> ScrollPhysics:
-        return self._physics
-
-    @physics.setter
-    def physics(self, value: Union[ScrollPhysics, str]):
-        self._physics = self.convert_enum(value, ScrollPhysics)
-
-    @property
     def overscan_count(self) -> int:
         return self._overscan_count
 
@@ -206,15 +179,6 @@ class GridView(Component):
         self._overscan_count = max(0, int(value))
         self._virtual_laid_out.clear()
         self._virtual_ready = False
-        self.request_layout()
-
-    @property
-    def shrink_wrap(self) -> bool:
-        return self._shrink_wrap
-
-    @shrink_wrap.setter
-    def shrink_wrap(self, value: bool):
-        self._shrink_wrap = value
         self.request_layout()
 
     def _items(self) -> List[Component]:
@@ -227,9 +191,9 @@ class GridView(Component):
         如果设置了 max_cross_axis_extent，则自适应计算列数；
         否则使用固定的 columns 值。
         """
-        if self._max_cross_axis_extent is not None and self._max_cross_axis_extent > 0:
+        if self.max_cross_axis_extent is not None and self.max_cross_axis_extent > 0:
             # Flutter: columns = (width + spacing) / (max_extent + spacing)
-            cols = int((available_width + self.spacing) / (self._max_cross_axis_extent + self.spacing))
+            cols = int((available_width + self.spacing) / (self.max_cross_axis_extent + self.spacing))
             return max(1, cols)
         return self._columns
 
@@ -308,11 +272,11 @@ class GridView(Component):
 
                     actual_child_w, actual_child_h = child.width, child.height
 
-                    if self._cross_axis_align == CrossAxisAlignment.CENTER:
+                    if self.cross_axis_align == CrossAxisAlignment.CENTER:
                         child_y = y_offset + (child_h - actual_child_h) // 2
-                    elif self._cross_axis_align == CrossAxisAlignment.END:
+                    elif self.cross_axis_align == CrossAxisAlignment.END:
                         child_y = y_offset + child_h - actual_child_h
-                    elif self._cross_axis_align == CrossAxisAlignment.STRETCH:
+                    elif self.cross_axis_align == CrossAxisAlignment.STRETCH:
                         child_y = y_offset
                         actual_child_h = child_h
                     else:
@@ -384,10 +348,10 @@ class GridView(Component):
         columns, cell_width, rows, content_height = self._virtual_row_metrics(available_width, n)
         self._content_size = content_height
 
-        if constraints.max_height != float("inf") and not self._shrink_wrap:
+        if constraints.max_height != float("inf") and not self.shrink_wrap:
             viewport_height = int(constraints.max_height)
             self.max_scroll = max(0.0, content_height - viewport_height)
-            if self._physics == ScrollPhysics.CLAMPING:
+            if self.physics == ScrollPhysics.CLAMPING:
                 self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
         else:
             viewport_height = int(content_height)
@@ -430,7 +394,7 @@ class GridView(Component):
 
     def _sync_virtual_viewport(self) -> bool:
         """滚动后同步虚拟视口：平移行 offset + 懒布局进入视口的行（不触发整树 layout）"""
-        if self._item_extent is None or not self._virtual_ready or self._shrink_wrap:
+        if self._item_extent is None or not self._virtual_ready or self.shrink_wrap:
             return False
 
         extent = self._item_extent
@@ -477,7 +441,7 @@ class GridView(Component):
             return False
 
         self.scroll_offset -= int(delta / 120 * 40)
-        if self._physics == ScrollPhysics.CLAMPING:
+        if self.physics == ScrollPhysics.CLAMPING:
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
         self._sync_virtual_viewport()
