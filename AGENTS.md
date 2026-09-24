@@ -1096,7 +1096,7 @@ class Tag(Component):
     def __init__(self, text="", type=ComponentType.DEFAULT, color=None, **kwargs):
         super().__init__(**kwargs)
         self.text = text
-        self.type = self.convert_enum(type, ComponentType)  # mypy 友好；descriptor 内部幂等转换
+        self.type = self.convert_enum(type, ComponentType)  # 静态值转枚举；响应式 getter 原样透传由 descriptor 绑定
         self.color = color
 ```
 
@@ -1204,7 +1204,7 @@ color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")  # O
 radius: float = reactive_attr(default=0, invalidates="repaint")             # int 默认值赋 float 需注解
 ```
 
-**枚举参数**：构造器赋值保留 `self.convert_enum(value, XxxEnum)`（descriptor 运行时幂等转换；显式转换让 mypy 与字符串传参都成立）。
+**枚举参数**：构造器赋值保留 `self.convert_enum(value, XxxEnum)`（静态值转枚举、mypy 友好；响应式 getter 由 `convert_enum` 原样透传，descriptor 完成绑定后以解析值再转换）。
 
 #### 手写 property 规范
 

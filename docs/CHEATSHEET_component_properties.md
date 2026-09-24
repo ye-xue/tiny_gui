@@ -45,7 +45,7 @@ class Button(Component):
     def __init__(self, text="Button", type=ComponentType.DEFAULT, color=None, radius=0, **kwargs):
         super().__init__(**kwargs)          # 必须先 super
         self.text = text                    # 直接赋值；无需前置初始化
-        self.type = self.convert_enum(type, ComponentType)  # mypy 友好；descriptor 内部幂等转换
+        self.type = self.convert_enum(type, ComponentType)  # 静态值转枚举；响应式 getter 原样透传（descriptor 绑定）
         self.color = color
         self.radius = radius
 ```

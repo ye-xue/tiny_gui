@@ -24,15 +24,15 @@
 | M3（函数组件 + Index/Dynamic/Portal） | ✅ 完成 | M3-1 按依赖说明提前至 M2 前实现；M3-2 ~ M3-4 |
 | M4（门面 + 文档 + showcase） | ✅ 完成 | M4-1 ~ M4-3 |
 | M5-1（reactive_attr descriptor） | ✅ 完成 | descriptor + binding 协议 + 13 项测试 |
-| M5-2（全量 widget 迁移） | ⏳ 部分完成 | 试点 `Tag` + display 首批 `Avatar`/`Divider`/`Icon`；剩余批次见该项说明 |
-| M5-3（AGENTS §11/§12 重写） | ⬜ 未开始 | 依赖 M5-2 结束态 |
+| M5-2（全量 widget 迁移） | ✅ 完成 | display / form / navigation / feedback / layouts / effects / chart 全量批次；净减 ~2000 行 |
+| M5-3（AGENTS §11/§12 重写） | ✅ 完成 | §11/§12 重写（声明式属性 + 手写例外）+ CHEATSHEET_component_properties 同步 |
 
 **质量门禁当前基线（全部通过）：**
 
 - `uv run ruff check src tests examples` → 0 错误
 - `uv run mypy src` → 0 错误（168 个源文件）
-- `uv run pytest` → 4852 passed, 2 skipped
-- 全部 90 个 demo 在 headless 后端冒烟通过（超时=进入事件循环视为成功）
+- `uv run pytest` → 4855 passed, 2 skipped
+- 全部 101 个 demo 在 headless 后端冒烟通过（超时=进入事件循环视为成功）
 
 **旧名/旧形态 grep 清零项：** `create_computed|ComputedNode`、`ForEach`、`Match(cases`、`demo_foreach` 均为 0。
 
@@ -52,8 +52,28 @@ a3f8429 M3: 函数组件范式（@component/Props）+ Index/Dynamic/Portal + dem
 
 **剩余工作：**
 
-1. **M5-2 剩余批次**（按目录顺序 + 每批全量回归）：`ui/display/` 其余 → `ui/form/` → `ui/navigation/` → `ui/feedback/` → `ui/layouts/` → 其余；迁移依据 AGENTS.md §12 的 `reactive_attr` 迁移 checklist（含计算默认值 `effective_xxx` 的手写保留规则）。
-2. **M5-3**：M5-2 结束后重写 AGENTS.md §11/§12 并同步 `docs/CHEATSHEET_component_properties.md`。
+1. ~~M5-2 剩余批次~~ → ✅ 本轮完成（display/form/navigation/feedback/layouts/effects/chart）。
+2. ~~M5-3~~ → ✅ 本轮完成（AGENTS §11/§12 重写 + CHEATSHEET 同步）。
+
+**本轮提交（M5-2 剩余 + M5-3）：**
+
+```
+2c1befd M5-2 display 批次：button/text/progress/badge/image/carousel/collapse/timeline/tree/transition/animated_props/svg/icon/tag 迁移 reactive_attr + 清除 super 前置初始化
+817055a M5-2 其余批次：chart/show 迁移 reactive_attr + Window 前置初始化合法例外注释
+8e041c4 M5-2 display：Card.shadow 迁移 reactive_attr
+1afaebf M5-2 兼容修复 + M5-3 文档：Component kwargs 接受 descriptor；AGENTS §11/§12 重写；CHEATSHEET_component_properties 同步；demo bg_color→color
+3edf616 M5-2 回归修复：convert_enum 透传响应式 getter（枚举属性响应式绑定）+ 测试锁定
+55b589b Merge m52/form-a（Checkbox/Radio/Switch/Rate/Slider + _time_panel）
+5439c7e Merge m52/form-b（Input/Select/Transfer/Pickers + super 前置清理）
+37370ff Merge m52/nav-feedback（navigation/feedback 63 个属性）
+a50fe77 Merge m52/layouts-effects（layouts/effects 66 个属性）
+3b5af1a 修复 demo_animation_declarative：AnimatedProps 目标属性保持 bg_color
+```
+
+**明确的收尾留项（非 M5-2 范围）：**
+
+- `ui/display/virtual_table/*` mixins 的机械属性（`stripe`/`border`/`row_height`/`header_height`/`tooltip_enabled`/`empty_tip`）未迁移：该包为 Mixin 宿主结构且 mypy 有专项 override 基线，留待「Mixin 宿主属性专项重构」一并处理（见「本地质量门禁」表说明）。
+- `Component.visible` / `Component.enabled`（基类基础设施）与数据节点类（`TimelineItem.type`/`TableColumn.*`/`NotificationItem.type`）保持手写，不属于 widget 迁移范围。
 
 ---
 
@@ -521,13 +541,25 @@ a3f8429 M3: 函数组件范式（@component/Props）+ Index/Dynamic/Portal + dem
     `is not None` 语义的 `Optional` 属性（`_UNSET` 哨兵 vs None 值）。
   - 质量门禁全绿（mypy 0 错误）。
 
-### [~] M5-2 全量 widget 迁移（分批提交）
-> 进行中（部分完成）：迁移 checklist 已追加进 AGENTS.md §12（试点结论固化）。
-> 已完成批次：
-> - 试点 `ui/display/tag.py`：7 组手写 property → `reactive_attr`（`closable` 因含关闭图标条件构造保留手写 property）；行数 478 → 370（-22.6%），22 项既有测试全绿。
-> - `ui/display/` 首批：`avatar.py`（7 property → 6 descriptor + size 三态手写；-47 行）、`divider.py`（2 组）、`icon.py`（icon_size）。
-> 每批迁移前后全量测试 + mypy + ruff 全绿；提交：`M5-2 display 批次（部分）`。
-> 剩余批次（未完成）：`ui/display/` 其余（button/text/progress/image/badge/card/carousel/timeline/tree/transition/animated_props 等含计算默认值 getter 的属性按 checklist 保留手写 `effective_xxx` 层）、`ui/form/`、`ui/navigation/`、`ui/feedback/`、`ui/layouts/`。结束态目标：grep 无「super 前置字段初始化」模式的存量 widget。
+### [x] M5-2 全量 widget 迁移（分批提交）
+> 完成：全部批次迁移完毕（display / form / navigation / feedback / layouts / effects / chart），
+> 整体 `src/tiny_gui/ui` 70 files changed, +1290 / −3277（净减 ~2000 行）；每批迁移前后
+> `ruff` + `mypy`（0 错误）+ 全量 `pytest` 全绿。
+>
+> 批次与提交：
+> - 试点 `ui/display/tag.py`：7 组手写 property → `reactive_attr`（`closable` 保留手写）；-22.6% 行数。
+> - `ui/display/` 首批：`avatar.py` / `divider.py` / `icon.py`。
+> - `ui/display/` 其余（本批）：button/text/progress/badge/image/carousel/collapse/timeline/tree/transition/animated_props/svg/icon/tag/card + `virtual_table/__init__.py` super 前置块外移；提交 `2c1befd`/`8e041c4`。
+> - `ui/form/`（两批）：Checkbox/Radio/Switch/Rate/Slider + Input/Select/Transfer/DatePicker/TimePicker/DateTimePicker/_picker_base；提交 `55b589b`/`5439c7e`。
+> - `ui/navigation/` + `ui/feedback/`：63 个 descriptor；提交 `37370ff`。
+> - `ui/layouts/` + `ui/effects/`：66 个 descriptor；提交 `a50fe77`。
+> - 其余：`ui/chart/chart.py`（17 个 descriptor）、`ui/control_flow/show.py`（前置字段后移）；提交 `817055a`。
+> - 兼容修复：`Component.__init__` kwargs 循环接受 descriptor（`Container(bg_color=...)` 等旧用法）；`convert_enum` 透传响应式 getter（枚举属性响应式绑定回归）；提交 `1afaebf`/`3edf616`。
+>
+> 结束态验证：AST 扫描确认全部 widget 无「super 前置字段初始化」模式（仅保留 §11 唯一例外：
+> `Window` 基类 kwargs 触发 setter、`Dialog`/`Fullscreen` 的 visible 代理、`CheckboxGroup`/`RadioGroup`
+> 的 add_child 虚拟钩子、三个 picker 的 `_build_trigger` 虚拟钩子——均已注释说明）。
+> 留项：`virtual_table` mixins 机械属性待「Mixin 宿主属性专项重构」（该包有 mypy override 基线）。
 
 - **目标**：`tag.py` 作为参考迁移（样板最典型，迁移后行数下降 ≥ 30%，行为零变化）；
   试点固化 checklist 后按目录分批全量推进（`ui/display/` → `ui/form/` →
@@ -541,8 +573,16 @@ a3f8429 M3: 函数组件范式（@component/Props）+ Index/Dynamic/Portal + dem
 - **验收标准**：每批迁移前后 `uv run pytest tests/` 全绿；行数对比记录在提交说明；
   迁移 checklist 追加进 AGENTS.md；结束态 grep 无「super 前置字段初始化」模式的存量 widget。
 
-### [ ] M5-3 AGENTS.md §11/§12 重写（旧样板规则删除）
-> 依赖：M5-2 全部批次迁移完成后启动（结束态 = 存量 widget 无「super 前置字段初始化」模式）。迁移 checklist 已先行落地在 §12（见「reactive_attr 迁移 checklist」）。
+### [x] M5-3 AGENTS.md §11/§12 重写（旧样板规则删除）
+> 完成：§11「属性赋值规范」重写为「声明式属性（reactive_attr 首选）+ 手写 property（含额外逻辑保留）」
+> 混合规范：删除构造器三阶段模板与「super 前只允许赋 setter 依赖字段」条款，改为「禁止 super 前置、
+> 统一 super 后 setter 前初始化 + 唯一例外（基类 kwargs 循环触发 setter，必须注释）」；保留合法例外
+> 清单（内建同名 / 条件 setter / 基类冲突 / 纯内部状态）与控制流组件例外。§12 重写为「reactive_attr
+> 声明规范（invalidates 判定 / 类型注解 / enum）+ 手写 property 规范 + effective_xxx 出口 + 新增属性决策树」，
+> 删除 M5-2 迁移 checklist（已完成）。
+> 同步：`docs/CHEATSHEET_component_properties.md` 全量重写（原文档描述的基类属性已不存在），
+> 对齐 §11/§12/§17；检查清单与陷阱速查更新（新增「super 前置字段初始化」陷阱、修正 §13 visible 矛盾条目）。
+> 提交：`1afaebf`。
 
 - **目标**：声明式属性落地后，§11「属性赋值规范」/§12「Property 定义规范」重写：
   - 三阶段模板 → 声明式属性 + 少量手写 property 的混合规范
