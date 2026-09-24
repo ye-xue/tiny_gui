@@ -479,8 +479,12 @@
   - 质量门禁全绿（mypy 0 错误）。
 
 ### [~] M5-2 全量 widget 迁移（分批提交）
-> 进行中：试点 `ui/display/tag.py` 迁移完成（机械样板属性改 `reactive_attr`；`closable` 因含关闭图标条件构造保留手写 property）。迁移 checklist 已追加进 AGENTS.md §12。后续批次按目录推进（`ui/display/` → `ui/form/` → `ui/navigation/` → `ui/feedback/` → `ui/layouts/` → 其余）。
-> 完成：`tag.py` 迁移后 22 项既有测试 + 尺寸/主题一致性测试全绿，mypy 0 错误。
+> 进行中（部分完成）：迁移 checklist 已追加进 AGENTS.md §12（试点结论固化）。
+> 已完成批次：
+> - 试点 `ui/display/tag.py`：7 组手写 property → `reactive_attr`（`closable` 因含关闭图标条件构造保留手写 property）；行数 478 → 370（-22.6%），22 项既有测试全绿。
+> - `ui/display/` 首批：`avatar.py`（7 property → 6 descriptor + size 三态手写；-47 行）、`divider.py`（2 组）、`icon.py`（icon_size）。
+> 每批迁移前后全量测试 + mypy + ruff 全绿；提交：`M5-2 display 批次（部分）`。
+> 剩余批次（未完成）：`ui/display/` 其余（button/text/progress/image/badge/card/carousel/timeline/tree/transition/animated_props 等含计算默认值 getter 的属性按 checklist 保留手写 `effective_xxx` 层）、`ui/form/`、`ui/navigation/`、`ui/feedback/`、`ui/layouts/`。结束态目标：grep 无「super 前置字段初始化」模式的存量 widget。
 
 - **目标**：`tag.py` 作为参考迁移（样板最典型，迁移后行数下降 ≥ 30%，行为零变化）；
   试点固化 checklist 后按目录分批全量推进（`ui/display/` → `ui/form/` →
