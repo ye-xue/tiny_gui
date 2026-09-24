@@ -67,6 +67,9 @@ python examples/core/demo_reactive.py
 # createStore 细粒度 store 示例（推荐）⭐ Todo 应用 + produce/reconcile/unwrap
 python examples/core/demo_store.py
 
+# createResource 异步数据示例（推荐）⭐ Suspense + ErrorBoundary
+python examples/core/demo_resource.py
+
 # 生命周期示例（推荐）
 python examples/core/demo_lifecycle.py
 
@@ -103,7 +106,7 @@ python examples/demo_complete.py
 
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
-| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键、store | `demo_reactive.py`, `demo_store.py`, `demo_router.py` |
+| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键、store、resource | `demo_reactive.py`, `demo_store.py`, `demo_resource.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |

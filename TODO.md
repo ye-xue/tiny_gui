@@ -224,7 +224,8 @@
 > 对齐 SolidJS 异步数据层。「对接数据后端」的框架支持：fetcher 由应用编写
 > （网络/数据库/文件均可），框架负责后台执行、主线程回填、加载/错误状态、Suspense 切换。
 
-### [ ] M2-1 `core/resource.py`：create_resource 状态机
+### [x] M2-1 `core/resource.py`：create_resource 状态机
+> 完成：新增 `core/resource.py`（Resource 可调用对象 + loading/error/latest 信号 getter + ResourceControls refetch/mutate/dispose）；IDLE→PENDING→COMPLETED|FAILED；后台线程 + 主线程回填（默认 `run_in_background`，可注入 scheduler/event_loop）；source 变化自动重拉；后发请求胜出（token 作废过期结果）；异常写 error 节点并沿创建时捕获的 owner 链 error_handler 上报；owner 归属 dispose 防泄漏。新增 `tests/core/test_resource.py`（12 项，含真实 EventLoop 后台线程回主线程集成测试）全绿。
 
 - **目标**：
   ```python
@@ -251,7 +252,8 @@
     后发先至竞态、error 写入、主线程回填断言、unmount/owner dispose 后不再写值（防泄漏）。
   - 质量门禁全绿。
 
-### [ ] M2-2 `ui/control_flow/suspense.py`：Suspense 组件
+### [x] M2-2 `ui/control_flow/suspense.py`：Suspense 组件
+> 完成：新增 `Suspense`（child/fallback builder thunk，layout 透传）；pending 注册表机制：`suspense_scope`（child builder 执行期间压栈，最近边界优先）+ resource 读取/pending 变化时注册与通知；边界维护 pending 集合，空 ⇄ 非空翻转切 fallback/child；嵌套边界各自处理（内层 pending 不影响外层）；fallback 期间旧 child 已卸载（无僵尸订阅）。新增 `tests/ui/control_flow/test_suspense.py`（7 项）全绿。
 
 - **目标**：子树内存在 pending resource → 销毁子组件、显示 `fallback`；全部完成 → 重建子组件。
   ```python
@@ -269,7 +271,8 @@
     嵌套边界归属、fallback 期间子组件已卸载（无僵尸订阅）。
   - 质量门禁全绿。
 
-### [ ] M2-3 `ui/control_flow/error_boundary.py`：ErrorBoundary 组件
+### [x] M2-3 `ui/control_flow/error_boundary.py`：ErrorBoundary 组件
+> 完成：`Owner` 新增 `error_handler` 挂载点，`_safe_execute` 异常沿 owner 链路由（命中边界不再仅记日志，未命中行为保持现状）；新增 `ErrorBoundary`（child/fallback(e) builder、边界 owner + owner_scope 挂 handler、builder 构造异常捕获、`error()` 信号 + `reset()` 恢复、嵌套最近优先、不捕获用户事件回调异常并文档说明）。新增 `tests/ui/control_flow/test_error_boundary.py`（9 项，含 resource 抓取失败路由、无边界回归）全绿。
 
 - **目标**：
   ```python
@@ -288,7 +291,8 @@
     reset 恢复、嵌套边界最近优先、无边界时行为回归（日志吞异常不中断其他 effect）。
   - `tests/core/` 现有 reactive 测试零回归。
 
-### [ ] M2-4 resource + suspense 演示 demo
+### [x] M2-4 resource + suspense 演示 demo
+> 完成：`examples/core/demo_resource.py`（慢速 fetcher + Suspense fallback + mutate 乐观更新/refetch + source 驱动重拉 + ErrorBoundary 注入故障与重试）；headless 冒烟通过；README 示例索引已更新。
 
 - **目标**：`examples/core/demo_resource.py`：模拟慢速 fetcher（线程 sleep）+
   Suspense fallback + ErrorBoundary（可注入失败的 fetcher）+ refetch/mutate 乐观更新。

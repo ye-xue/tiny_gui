@@ -128,15 +128,38 @@ def _collect_effects(owners: Iterable["Owner"], visited: Optional[Set["Owner"]] 
     return effects
 
 
+def _route_error(owner: "Owner", exc: BaseException) -> bool:
+    """沿 owner 链把异常路由到最近的 error_handler；命中返回 True
+
+    ErrorBoundary 场景：子树 effect 抛错 → 边界切换 fallback。
+    未命中时调用方回退到日志（绝不静默吞异常）。
+    """
+    node: Optional["Owner"] = owner
+    while node is not None:
+        handler = getattr(node, "error_handler", None)
+        if handler is not None:
+            try:
+                handler(exc)
+            except Exception as e:
+                logger.error("Error in error handler: %s", e)
+                return False
+            return True
+        node = node._parent
+    return False
+
+
 def _safe_execute(effect: "EffectNode") -> None:
     """执行单个 effect，捕获异常并记录日志，避免单个 effect 失败中断整批通知。
 
+    异常优先沿 owner 链路由到 error_handler（ErrorBoundary）；未命中时记录日志。
     注意：effect 内部的依赖回滚逻辑（EffectNode.execute 的 except 分支）仍会执行，
     此处的捕获仅用于阻止异常向上传播中断同一批次的其他 effect。
     """
     try:
         effect.execute()
     except Exception as e:
+        if _route_error(effect, e):
+            return
         logger.error("Error executing effect: %s", e)
 
 
@@ -216,6 +239,8 @@ class Owner:
         self._disposed = False
         # on_cleanup 注册的清理函数（effect 重跑前 / dispose 时执行）
         self._cleanups: List[Callable[[], None]] = []
+        # 错误路由：子树内 effect 异常时沿 owner 链查找最近 handler（ErrorBoundary）
+        self.error_handler: Optional[Callable[[BaseException], Any]] = None
 
     def on_cleanup(self, fn: Callable[[], None]) -> None:
         """注册清理函数到当前 owner（effect 重跑前 / owner dispose 时执行）

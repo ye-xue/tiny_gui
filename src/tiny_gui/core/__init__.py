@@ -69,6 +69,7 @@ from .reactive import (
     on_cleanup,
     untrack,
 )
+from .resource import Resource, ResourceControls, create_resource
 from .router import RouteConfig, Router, RouteRecord
 from .scheduler import SchedulerBinding, SchedulerPhase
 from .store import (
@@ -107,6 +108,10 @@ __all__ = [
     "unwrap",  # 返回 store 原始数据引用
     "is_store",  # store 类型守卫
     "StoreNode",  # store 代理类型（高级用法）
+    # ✅ 异步资源（SolidJS createResource）
+    "create_resource",  # 创建异步资源，返回 (resource, controls)
+    "Resource",  # 资源句柄类型（可调用 + loading/error/latest）
+    "ResourceControls",  # refetch / mutate / dispose 控制句柄
     # ✅ 数据绑定（桥接响应式数据与组件属性）
     "bind",  # 将 Signal/Memo 绑定到任意对象的属性
     # 路由系统
