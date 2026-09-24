@@ -14,6 +14,49 @@
 
 ---
 
+## 执行状态总览（本轮执行记录）
+
+| 里程碑 | 状态 | 说明 |
+|:---|:---|:---|
+| M0（改名与控制流形态） | ✅ 完成 | M0-1 ~ M0-5；旧名 grep 清零 |
+| M1（createStore） | ✅ 完成 | M1-1 ~ M1-4 |
+| M2（resource + Suspense + ErrorBoundary） | ✅ 完成 | M2-1 ~ M2-4 |
+| M3（函数组件 + Index/Dynamic/Portal） | ✅ 完成 | M3-1 按依赖说明提前至 M2 前实现；M3-2 ~ M3-4 |
+| M4（门面 + 文档 + showcase） | ✅ 完成 | M4-1 ~ M4-3 |
+| M5-1（reactive_attr descriptor） | ✅ 完成 | descriptor + binding 协议 + 13 项测试 |
+| M5-2（全量 widget 迁移） | ⏳ 部分完成 | 试点 `Tag` + display 首批 `Avatar`/`Divider`/`Icon`；剩余批次见该项说明 |
+| M5-3（AGENTS §11/§12 重写） | ⬜ 未开始 | 依赖 M5-2 结束态 |
+
+**质量门禁当前基线（全部通过）：**
+
+- `uv run ruff check src tests examples` → 0 错误
+- `uv run mypy src` → 0 错误（168 个源文件）
+- `uv run pytest` → 4852 passed, 2 skipped
+- 全部 90 个 demo 在 headless 后端冒烟通过（超时=进入事件循环视为成功）
+
+**旧名/旧形态 grep 清零项：** `create_computed|ComputedNode`、`ForEach`、`Match(cases`、`demo_foreach` 均为 0。
+
+**本轮提交（由旧到新）：**
+
+```
+622e9d5 M0: API 改名与控制流形态对齐（create_memo / For / Switch+Match / Show fallback+keyed）
+af110f4 M1: createStore 细粒度 Proxy store（StoreNode/produce/reconcile/unwrap）+ For store 集成 + demo
+f4fdad4 M3-1: create_root / on_cleanup（owner 清理机制 + 组件生命周期 owner）
+08b7d29 M2: createResource + Suspense + ErrorBoundary（异步数据层 + 边界组件 + demo）
+a3f8429 M3: 函数组件范式（@component/Props）+ Index/Dynamic/Portal + demos
+75e9b81 M4: solid 门面 + GUIDE/CHEATSHEET 文档 + examples/solid showcase + AGENTS §21-23
+22b8e22 M5-1 + M5-2 试点：reactive_attr descriptor + Tag 迁移 + 迁移 checklist
+9b5d7a4 M5-2 display 批次（部分）：Avatar/Divider/Icon 迁移 reactive_attr
+0ae0972 M5-2 状态更新：display 批次部分完成与剩余批次清单
+```
+
+**剩余工作：**
+
+1. **M5-2 剩余批次**（按目录顺序 + 每批全量回归）：`ui/display/` 其余 → `ui/form/` → `ui/navigation/` → `ui/feedback/` → `ui/layouts/` → 其余；迁移依据 AGENTS.md §12 的 `reactive_attr` 迁移 checklist（含计算默认值 `effective_xxx` 的手写保留规则）。
+2. **M5-3**：M5-2 结束后重写 AGENTS.md §11/§12 并同步 `docs/CHEATSHEET_component_properties.md`。
+
+---
+
 ## 设计决策记录（已定稿，执行时不再讨论）
 
 | # | 决策 | 说明 |
@@ -499,6 +542,7 @@
   迁移 checklist 追加进 AGENTS.md；结束态 grep 无「super 前置字段初始化」模式的存量 widget。
 
 ### [ ] M5-3 AGENTS.md §11/§12 重写（旧样板规则删除）
+> 依赖：M5-2 全部批次迁移完成后启动（结束态 = 存量 widget 无「super 前置字段初始化」模式）。迁移 checklist 已先行落地在 §12（见「reactive_attr 迁移 checklist」）。
 
 - **目标**：声明式属性落地后，§11「属性赋值规范」/§12「Property 定义规范」重写：
   - 三阶段模板 → 声明式属性 + 少量手写 property 的混合规范
