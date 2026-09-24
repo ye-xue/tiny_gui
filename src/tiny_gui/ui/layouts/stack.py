@@ -5,6 +5,7 @@ Stack 堆叠布局组件 + Positioned 定位组件
 from typing import List, Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import StackAlignment, StackFit
 
@@ -14,6 +15,12 @@ class Positioned(Component):
 
     用于 Stack 的子组件，通过 top/left/right/bottom 精确定位子组件位置。
     """
+
+    # ── 声明式属性（reactive_attr）──
+    top: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    left: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    right: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    bottom: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     def __init__(
         self,
@@ -47,42 +54,6 @@ class Positioned(Component):
         self.preferred_height = height
         if child:
             self.add_child(child)
-
-    @property
-    def top(self) -> Optional[int]:
-        return self._top
-
-    @top.setter
-    def top(self, value: Optional[int]):
-        self._top = value
-        self.request_layout()
-
-    @property
-    def left(self) -> Optional[int]:
-        return self._left
-
-    @left.setter
-    def left(self, value: Optional[int]):
-        self._left = value
-        self.request_layout()
-
-    @property
-    def right(self) -> Optional[int]:
-        return self._right
-
-    @right.setter
-    def right(self, value: Optional[int]):
-        self._right = value
-        self.request_layout()
-
-    @property
-    def bottom(self) -> Optional[int]:
-        return self._bottom
-
-    @bottom.setter
-    def bottom(self, value: Optional[int]):
-        self._bottom = value
-        self.request_layout()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._children:
@@ -134,6 +105,11 @@ class Stack(Component):
     支持 Positioned 子组件进行精确定位，非 Positioned 子组件按 alignment 对齐。
     """
 
+    # ── 声明式属性（reactive_attr）──
+    alignment = reactive_attr(default=StackAlignment.TOP_LEFT, invalidates="layout", enum=StackAlignment)
+    fit = reactive_attr(default=StackFit.LOOSE, invalidates="layout", enum=StackFit)
+    clip_behavior = reactive_attr(default=False, invalidates="repaint")
+
     def __init__(
         self,
         children: Optional[List[Component]] = None,
@@ -164,30 +140,6 @@ class Stack(Component):
         if child is not None:
             self.add_child(child)
 
-    @property
-    def alignment(self) -> StackAlignment:
-        return self._alignment
-
-    @alignment.setter
-    def alignment(self, value: Union[StackAlignment, str]):
-        self._alignment = self.convert_enum(value, StackAlignment)
-
-    @property
-    def fit(self) -> StackFit:
-        return self._fit
-
-    @fit.setter
-    def fit(self, value: Union[StackFit, str]):
-        self._fit = self.convert_enum(value, StackFit)
-
-    @property
-    def clip_behavior(self):
-        return self._clip_behavior
-
-    @clip_behavior.setter
-    def clip_behavior(self, value):
-        self._clip_behavior = value
-
     def get_preferred_size(self) -> Tuple[float, float]:
         if not self._children:
             return (0.0, 0.0)
@@ -216,7 +168,7 @@ class Stack(Component):
         # LOOSE: 0..max (默认，子组件可保持自身尺寸)
         # EXPAND: tight 约束，子组件必须填满 Stack 尺寸
         if (
-            self._fit == StackFit.EXPAND
+            self.fit == StackFit.EXPAND
             and constraints.max_width != float("inf")
             and constraints.max_height != float("inf")
         ):
@@ -282,23 +234,23 @@ class Stack(Component):
         return (self.width, self.height)
 
     def _resolve_alignment(self, child_w: float, child_h: float, stack_w: float, stack_h: float) -> Tuple[float, float]:
-        if self._alignment == StackAlignment.TOP_LEFT:
+        if self.alignment == StackAlignment.TOP_LEFT:
             ax, ay = 0.0, 0.0
-        elif self._alignment == StackAlignment.TOP_CENTER:
+        elif self.alignment == StackAlignment.TOP_CENTER:
             ax, ay = 0.5, 0.0
-        elif self._alignment == StackAlignment.TOP_RIGHT:
+        elif self.alignment == StackAlignment.TOP_RIGHT:
             ax, ay = 1.0, 0.0
-        elif self._alignment == StackAlignment.CENTER_LEFT:
+        elif self.alignment == StackAlignment.CENTER_LEFT:
             ax, ay = 0.0, 0.5
-        elif self._alignment == StackAlignment.CENTER:
+        elif self.alignment == StackAlignment.CENTER:
             ax, ay = 0.5, 0.5
-        elif self._alignment == StackAlignment.CENTER_RIGHT:
+        elif self.alignment == StackAlignment.CENTER_RIGHT:
             ax, ay = 1.0, 0.5
-        elif self._alignment == StackAlignment.BOTTOM_LEFT:
+        elif self.alignment == StackAlignment.BOTTOM_LEFT:
             ax, ay = 0.0, 1.0
-        elif self._alignment == StackAlignment.BOTTOM_CENTER:
+        elif self.alignment == StackAlignment.BOTTOM_CENTER:
             ax, ay = 0.5, 1.0
-        elif self._alignment == StackAlignment.BOTTOM_RIGHT:
+        elif self.alignment == StackAlignment.BOTTOM_RIGHT:
             ax, ay = 1.0, 1.0
         x = int((stack_w - child_w) * ax)
         y = int((stack_h - child_h) * ay)

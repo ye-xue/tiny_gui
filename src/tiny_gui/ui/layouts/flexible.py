@@ -11,6 +11,7 @@ Expanded: 子组件必须填满分配的空间（Flexible + fit='fill'）
 from typing import Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import FlexFit
 
@@ -21,6 +22,10 @@ class Flexible(Component):
     按 flex 比例占据 Row/Column 主轴方向的剩余空间。
     fit='loose' 时，子组件可以在分配的空间内保持自身尺寸（不强制填满）。
     """
+
+    # ── 声明式属性（reactive_attr）──
+    flex = reactive_attr(default=1, invalidates="layout")
+    fit = reactive_attr(default=FlexFit.LOOSE, invalidates="layout", enum=FlexFit)
 
     def __init__(self, child: Optional[Component] = None, flex: int = 1, fit: Union[FlexFit, str] = FlexFit.LOOSE, key=None):
         """初始化 Flexible。
@@ -36,22 +41,6 @@ class Flexible(Component):
         self.fit = self.convert_enum(fit, FlexFit)
         if child:
             self.add_child(child)
-
-    @property
-    def flex(self) -> int:
-        return self._flex
-
-    @flex.setter
-    def flex(self, value: int):
-        self._flex = value
-
-    @property
-    def fit(self) -> FlexFit:
-        return self._fit
-
-    @fit.setter
-    def fit(self, value: Union[FlexFit, str]):
-        self._fit = self.convert_enum(value, FlexFit)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._children and self._children[0].visible:

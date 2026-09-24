@@ -25,6 +25,9 @@ class Visible(Component):
     when 是 property，传入 Signal getter 时基类自动绑定响应式。
     """
 
+    # when 保留手写 property：setter 需同步所有子组件 visible 状态
+    _when: bool
+
     def __init__(
         self,
         when: bool = True,
@@ -39,10 +42,10 @@ class Visible(Component):
             children: 多个子组件列表
             key: 组件标识键
         """
-        # setter 依赖的前置字段：when setter 有 `if self._when == value` 判断，需前置初始化
-        self._when = True
-
         super().__init__(key=key)
+
+        # when setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
+        self._when = True
 
         # 纯内部状态（无 property）
         self.padding = 0

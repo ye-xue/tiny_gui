@@ -12,6 +12,7 @@ from typing import Optional
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import Component
 from ._base import _SingleChildEffectBase
 
@@ -34,6 +35,12 @@ class Background(_SingleChildEffectBase):
         border_width: 描边宽度（默认 0 不描边）
     """
 
+    # ── 声明式属性（reactive_attr）──
+    background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    radius = reactive_attr(default=0.0, invalidates="repaint")
+    border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_width = reactive_attr(default=0.0, invalidates="repaint")
+
     def __init__(
         self,
         child: Optional[Component] = None,
@@ -51,61 +58,11 @@ class Background(_SingleChildEffectBase):
             border_color: 可选描边颜色（支持 Signal/Memo getter）
             border_width: 描边宽度（默认 0 不描边；支持 Signal/Memo getter）
         """
-        # property setter 依赖的前置字段
-        self._background_color = None
-        self._radius = 0.0
-        self._border_color = None
-        self._border_width = 0.0
-
         super().__init__(child=child, **kwargs)
         self.background_color = color
         self.radius = radius
         self.border_color = border_color
         self.border_width = border_width
-
-    @property
-    def background_color(self) -> Optional[Color]:
-        return self._background_color
-
-    @background_color.setter
-    def background_color(self, value: Optional[Color]):
-        if self._background_color == value:
-            return
-        self._background_color = value
-        self.request_repaint()
-
-    @property
-    def radius(self) -> float:
-        return self._radius
-
-    @radius.setter
-    def radius(self, value: float):
-        if self._radius == value:
-            return
-        self._radius = value
-        self.request_repaint()
-
-    @property
-    def border_color(self) -> Optional[Color]:
-        return self._border_color
-
-    @border_color.setter
-    def border_color(self, value: Optional[Color]):
-        if self._border_color == value:
-            return
-        self._border_color = value
-        self.request_repaint()
-
-    @property
-    def border_width(self) -> float:
-        return self._border_width
-
-    @border_width.setter
-    def border_width(self, value: float):
-        if self._border_width == value:
-            return
-        self._border_width = value
-        self.request_repaint()
 
     def render(self, ctx: IGraphicsContext):
         if self.width > 0 and self.height > 0 and self.background_color is not None:

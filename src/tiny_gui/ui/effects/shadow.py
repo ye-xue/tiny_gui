@@ -13,6 +13,7 @@ from typing import Optional, Tuple
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import Component
 from ._base import _SingleChildEffectBase
 
@@ -35,6 +36,12 @@ class Shadow(_SingleChildEffectBase):
         blur_radius: 阴影模糊半径（默认 4.0）
     """
 
+    # ── 声明式属性（reactive_attr）──
+    shadow_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    shadow_offset_x = reactive_attr(default=0.0, invalidates="repaint")
+    shadow_offset_y = reactive_attr(default=0.0, invalidates="repaint")
+    blur_radius = reactive_attr(default=4.0, invalidates="repaint")
+
     def __init__(
         self,
         child: Optional[Component] = None,
@@ -52,12 +59,6 @@ class Shadow(_SingleChildEffectBase):
             offset_y: 阴影垂直偏移（支持 Signal/Memo getter）
             blur_radius: 阴影模糊半径（支持 Signal/Memo getter）
         """
-        # property setter 依赖的前置字段
-        self._shadow_color = None
-        self._shadow_offset_x = 0.0
-        self._shadow_offset_y = 0.0
-        self._blur_radius = 4.0
-
         super().__init__(child=child, **kwargs)
         self.shadow_color = color
         self.shadow_offset_x = offset_x
@@ -65,57 +66,11 @@ class Shadow(_SingleChildEffectBase):
         self.blur_radius = blur_radius
 
     @property
-    def shadow_color(self) -> Optional[Color]:
-        return self._shadow_color
-
-    @shadow_color.setter
-    def shadow_color(self, value: Optional[Color]):
-        if self._shadow_color == value:
-            return
-        self._shadow_color = value
-        self.request_repaint()
-
-    _shadow_color: Optional[Color]
-
-    @property
     def effective_shadow_color(self) -> Color:
         """最终生效的阴影颜色（未指定时使用主题 shadow_medium_color）。"""
-        if self._shadow_color is not None:
-            return self._shadow_color
+        if self.shadow_color is not None:
+            return self.shadow_color
         return theme_manager.current_theme.shadow_medium_color
-
-    @property
-    def shadow_offset_x(self) -> float:
-        return self._shadow_offset_x
-
-    @shadow_offset_x.setter
-    def shadow_offset_x(self, value: float):
-        if self._shadow_offset_x == value:
-            return
-        self._shadow_offset_x = value
-        self.request_repaint()
-
-    @property
-    def shadow_offset_y(self) -> float:
-        return self._shadow_offset_y
-
-    @shadow_offset_y.setter
-    def shadow_offset_y(self, value: float):
-        if self._shadow_offset_y == value:
-            return
-        self._shadow_offset_y = value
-        self.request_repaint()
-
-    @property
-    def blur_radius(self) -> float:
-        return self._blur_radius
-
-    @blur_radius.setter
-    def blur_radius(self, value: float):
-        if self._blur_radius == value:
-            return
-        self._blur_radius = value
-        self.request_repaint()
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：布局矩形 ∪ 阴影矩形（offset ± blur），供视口剔除使用。"""

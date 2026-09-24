@@ -15,6 +15,7 @@ from typing import Tuple, Union
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import Component
 from ..enums import ScrollbarMode, ScrollPhysics
 from .scrollbar import Scrollbar
@@ -60,6 +61,12 @@ def fixed_extent_visible_range(
 class _VirtualScrollContainer(Component):
     """虚拟滚动容器基类，提供滚动状态管理和交互基础设施。"""
 
+    # ── 声明式属性（reactive_attr）──
+    physics = reactive_attr(default=ScrollPhysics.CLAMPING, invalidates="layout", enum=ScrollPhysics)
+
+    # scrollbar_mode 保留手写 property：setter 需同步子组件 scrollbar.mode
+    _scrollbar_mode: ScrollbarMode
+
     def __init__(
         self,
         physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
@@ -68,10 +75,10 @@ class _VirtualScrollContainer(Component):
         overscan_count: int = 5,
         key=None,
     ):
-        # scrollbar_mode setter 访问 self.scrollbar，必须前置初始化
-        self.scrollbar = None
-
         super().__init__(key=key)
+
+        # scrollbar_mode setter 访问 self.scrollbar（子组件），super 后、setter 前初始化
+        self.scrollbar = None
 
         # 纯内部状态（scroll_direction 为 str，无 property）
         self.scroll_offset = 0
@@ -95,14 +102,6 @@ class _VirtualScrollContainer(Component):
     # ===== 公开属性 =====
 
     @property
-    def physics(self) -> ScrollPhysics:
-        return self._physics
-
-    @physics.setter
-    def physics(self, value: Union[ScrollPhysics, str]):
-        self._physics = self.convert_enum(value, ScrollPhysics)
-
-    @property
     def scrollbar_mode(self) -> ScrollbarMode:
         return self._scrollbar_mode
 
@@ -124,7 +123,7 @@ class _VirtualScrollContainer(Component):
     # ===== 滚动处理 =====
 
     def _clamp_scroll_offset(self):
-        if self._physics == ScrollPhysics.CLAMPING:
+        if self.physics == ScrollPhysics.CLAMPING:
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
     def _handle_mouse_wheel(self, event):

@@ -7,6 +7,7 @@ Align 对齐布局组件（Flutter Align）
 from typing import Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ContainerAlignment
 
@@ -97,6 +98,10 @@ class Align(Component):
         height_factor: 高度因子，Align 自身高度 = 子组件高度 * height_factor，None 表示填满父约束
     """
 
+    # ── 声明式属性（reactive_attr）──
+    width_factor: Optional[float] = reactive_attr(default=None, invalidates="layout")
+    height_factor: Optional[float] = reactive_attr(default=None, invalidates="layout")
+
     def __init__(
         self,
         child: Optional[Component] = None,
@@ -136,32 +141,14 @@ class Align(Component):
         self._alignment_obj = self._resolve_alignment(value)
         self.request_layout()
 
-    @property
-    def width_factor(self) -> Optional[float]:
-        return self._width_factor
-
-    @width_factor.setter
-    def width_factor(self, value: Optional[float]):
-        self._width_factor = value
-        self.request_layout()
-
-    @property
-    def height_factor(self) -> Optional[float]:
-        return self._height_factor
-
-    @height_factor.setter
-    def height_factor(self, value: Optional[float]):
-        self._height_factor = value
-        self.request_layout()
-
     def get_preferred_size(self) -> Tuple[float, float]:
         if not self._children or not self._children[0].visible:
             return (0.0, 0.0)
 
         child_w, child_h = self._children[0].get_preferred_size()
 
-        w = child_w * self._width_factor if self._width_factor is not None else child_w
-        h = child_h * self._height_factor if self._height_factor is not None else child_h
+        w = child_w * self.width_factor if self.width_factor is not None else child_w
+        h = child_h * self.height_factor if self.height_factor is not None else child_h
 
         return (w, h)
 
@@ -189,13 +176,13 @@ class Align(Component):
             child_h = constraints.max_height if constraints.max_height != float("inf") else 50
 
         # 计算可用空间
-        if self._width_factor is not None:
-            available_w = child_w * self._width_factor
+        if self.width_factor is not None:
+            available_w = child_w * self.width_factor
         else:
             available_w = constraints.max_width if constraints.max_width != float("inf") else child_w
 
-        if self._height_factor is not None:
-            available_h = child_h * self._height_factor
+        if self.height_factor is not None:
+            available_h = child_h * self.height_factor
         else:
             available_h = constraints.max_height if constraints.max_height != float("inf") else child_h
 

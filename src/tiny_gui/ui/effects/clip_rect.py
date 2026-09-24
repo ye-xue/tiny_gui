@@ -27,16 +27,18 @@ class ClipRect(Component):
         ClipRect(reveal=0.5, child=content)
     """
 
+    # reveal 保留手写 property：setter 含 0.0~1.0 钳制
+    _reveal: float
+
     def __init__(self, child: Optional[Component] = None, reveal: float = 1.0, **kwargs):
         """
         Args:
             child: 子组件
             reveal: 水平揭示比例（0.0 ~ 1.0，默认 1.0 完全显示）
         """
-        # property setter 依赖的前置字段
-        self._reveal = 1.0
-
         super().__init__(**kwargs)
+        # reveal setter 有钳制与相等性守卫（守卫会先读字段），super 后、setter 前初始化
+        self._reveal = 1.0
         self.reveal = reveal
         self._child = child
         if self._child:

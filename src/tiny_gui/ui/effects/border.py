@@ -12,6 +12,7 @@ from typing import Optional
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
+from ..attributes import reactive_attr
 from ..core import Component
 from ._base import _SingleChildEffectBase
 
@@ -32,6 +33,11 @@ class Border(_SingleChildEffectBase):
         radius: 圆角半径（默认 0）
     """
 
+    # ── 声明式属性（reactive_attr）──
+    border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_width = reactive_attr(default=1.0, invalidates="repaint")
+    radius = reactive_attr(default=0.0, invalidates="repaint")
+
     def __init__(
         self,
         child: Optional[Component] = None,
@@ -47,48 +53,10 @@ class Border(_SingleChildEffectBase):
             border_width: 描边宽度（默认 1.0；支持 Signal/Memo getter）
             radius: 圆角半径（默认 0；支持 Signal/Memo getter）
         """
-        # property setter 依赖的前置字段
-        self._border_color = None
-        self._border_width = 1.0
-        self._radius = 0.0
-
         super().__init__(child=child, **kwargs)
         self.border_color = color
         self.border_width = border_width
         self.radius = radius
-
-    @property
-    def border_color(self) -> Optional[Color]:
-        return self._border_color
-
-    @border_color.setter
-    def border_color(self, value: Optional[Color]):
-        if self._border_color == value:
-            return
-        self._border_color = value
-        self.request_repaint()
-
-    @property
-    def border_width(self) -> float:
-        return self._border_width
-
-    @border_width.setter
-    def border_width(self, value: float):
-        if self._border_width == value:
-            return
-        self._border_width = value
-        self.request_repaint()
-
-    @property
-    def radius(self) -> float:
-        return self._radius
-
-    @radius.setter
-    def radius(self, value: float):
-        if self._radius == value:
-            return
-        self._radius = value
-        self.request_repaint()
 
     def render(self, ctx: IGraphicsContext):
         if not self._child:
