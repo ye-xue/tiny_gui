@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import (
     CheckState,
@@ -47,11 +48,18 @@ class CheckboxGroup(Column):
         # 也可手动控制：group.check_all = True / group.indeterminate
     """
 
+    # ── 声明式属性（reactive_attr）──
+    box_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # value 保留手写 property：setter 含子项同步 + on_change 回调
     _group_value: List[str]
+    # size 保留手写 property：Optional 枚举（None = 子项各自使用 DEFAULT 档），
+    # descriptor 的 enum 转换不支持 None
     _group_size: Optional[ComponentSize]
-    _group_box_size: Optional[int]
-    _group_font_size: Optional[int]
-    _group_color: Optional[Color]
+    # 例外：super().__init__() 内 _FlexContainer 会调用重写的 self.add_child()，
+    # 其读取 _select_all 过滤托管全选复选框，必须前置初始化
     _select_all: Optional["Checkbox"]
 
     def __init__(
@@ -83,12 +91,9 @@ class CheckboxGroup(Column):
             show_select_all: 是否在首位插入托管的"全选"复选框
             select_all_label: 全选复选框标签
         """
+        # 例外：super().__init__() 内 _FlexContainer 会调用重写的 self.add_child()，
+        # 其读取 _group_value / _select_all（过滤托管全选复选框并同步选中态），必须前置初始化
         self._group_value = list(value) if value is not None else []
-        self._on_change = on_change
-        self._group_size = self.convert_enum(size, ComponentSize) if size is not None else None
-        self._group_box_size = box_size
-        self._group_font_size = font_size
-        self._group_color = color
         self._select_all = None
 
         all_children: List[Component] = list(children) if children else []
@@ -105,6 +110,16 @@ class CheckboxGroup(Column):
             padding=padding,
             key=key,
         )
+
+        # 纯内部状态（无 property）
+        self._on_change = on_change
+        # size 保留手写 property：setter 有相等性守卫（守卫会先读字段），
+        # super 后、首次 setter 赋值前初始化
+        self._group_size = None
+        self.size = self.convert_enum(size, ComponentSize) if size is not None else None
+        self.box_size = box_size
+        self.font_size = font_size
+        self.color = color
 
         self._sync_children()
 
@@ -136,42 +151,6 @@ class CheckboxGroup(Column):
         self._group_size = converted
         # 子 Checkbox 的首选尺寸随档位变化，整组重新布局
         self.request_layout()
-
-    @property
-    def box_size(self) -> Optional[int]:
-        """组级复选框方框尺寸（None 表示按 size 档位取主题值）。"""
-        return self._group_box_size
-
-    @box_size.setter
-    def box_size(self, val: Optional[int]):
-        if self._group_box_size == val:
-            return
-        self._group_box_size = val
-        self.request_layout()
-
-    @property
-    def font_size(self) -> Optional[int]:
-        """组级标签字体大小（None 表示按 size 档位取主题值）。"""
-        return self._group_font_size
-
-    @font_size.setter
-    def font_size(self, val: Optional[int]):
-        if self._group_font_size == val:
-            return
-        self._group_font_size = val
-        self.request_repaint()
-
-    @property
-    def color(self) -> Optional[Color]:
-        """组级主色（None 表示子 Checkbox 使用主题 primary）。"""
-        return self._group_color
-
-    @color.setter
-    def color(self, val: Optional[Color]):
-        if self._group_color == val:
-            return
-        self._group_color = val
-        self.request_repaint()
 
     @property
     def select_all_checkbox(self) -> Optional["Checkbox"]:
@@ -277,52 +256,36 @@ class Checkbox(Component):
         ])
     """
 
+    # ── 声明式属性（reactive_attr）──
+    check_state = reactive_attr(default=CheckState.UNCHECKED, invalidates="repaint", enum=CheckState)
+    label = reactive_attr(default="", invalidates="layout")
+    value = reactive_attr(default="", invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    box_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+
+    # checked / indeterminate 保留手写 property：check_state 的布尔视图
+    # size 保留手写 property：Optional 枚举（None = 从 CheckboxGroup 继承）
+    _size: Optional[ComponentSize]
+
     @property
     def checked(self) -> bool:
-        return self._check_state == CheckState.CHECKED
+        return self.check_state == CheckState.CHECKED
 
     @checked.setter
     def checked(self, value: bool):
-        self._check_state = CheckState.CHECKED if value else CheckState.UNCHECKED
-        self.request_repaint()
-
-    @property
-    def check_state(self) -> CheckState:
-        return self._check_state
-
-    @check_state.setter
-    def check_state(self, value: Union[CheckState, str]):
-        self._check_state = self.convert_enum(value, CheckState)
-        self.request_repaint()
+        self.check_state = CheckState.CHECKED if value else CheckState.UNCHECKED
 
     @property
     def indeterminate(self) -> bool:
-        return self._check_state == CheckState.INDETERMINATE
+        return self.check_state == CheckState.INDETERMINATE
 
     @indeterminate.setter
     def indeterminate(self, value: bool):
         if value:
-            self._check_state = CheckState.INDETERMINATE
-        elif self._check_state == CheckState.INDETERMINATE:
-            self._check_state = CheckState.UNCHECKED
-        self.request_repaint()
-
-    @property
-    def label(self) -> str:
-        return self._label
-
-    @label.setter
-    def label(self, value: str):
-        self._label = value
-        self.request_layout()
-
-    @property
-    def value(self) -> str:
-        return self._value
-
-    @value.setter
-    def value(self, val: str):
-        self._value = val
+            self.check_state = CheckState.INDETERMINATE
+        elif self.check_state == CheckState.INDETERMINATE:
+            self.check_state = CheckState.UNCHECKED
         self.request_repaint()
 
     def __init__(
@@ -352,19 +315,17 @@ class Checkbox(Component):
             box_size: 复选框方框尺寸（None 时按 size 档位取主题值；组级 box_size 优先于档位）
             font_size: 标签字体大小（None 时按 size 档位取主题值；组级 font_size 优先于档位）
         """
-        # size setter 有相等性守卫（守卫会先读字段），需前置初始化（None = 从 CheckboxGroup 继承）
-        self._size = None
-
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
-        # color setter 有相等性守卫，需前置初始化
-        self._color = None
+        # size 保留手写 property：setter 有相等性守卫（守卫会先读字段），
+        # super 后、首次 setter 赋值前初始化（None = 从 CheckboxGroup 继承）
+        self._size = None
 
-        # property 参数走 setter
+        # property/descriptor 参数走 setter
         if indeterminate:
             self.check_state = self.convert_enum("indeterminate", CheckState)
         else:
@@ -414,63 +375,30 @@ class Checkbox(Component):
         return ComponentSize.DEFAULT
 
     @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, value: Optional[int]):
-        self._font_size = value
-        self.request_repaint()
-
-    @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值 > 组值 > size 档位主题值）。"""
-        if self._font_size is not None:
-            return int(self._font_size)
-        if isinstance(self.parent, CheckboxGroup) and self.parent._group_font_size is not None:
-            return int(self.parent._group_font_size)
+        if self.font_size is not None:
+            return int(self.font_size)
+        if isinstance(self.parent, CheckboxGroup) and self.parent.font_size is not None:
+            return int(self.parent.font_size)
         return self._SIZE_CONFIG[self._resolve_size()]["font_size"]
-
-    @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        if getattr(self, "_color", None) == value:
-            return
-        self._color = value
-        self.request_repaint()
-
-    _color: Optional[Color]
-    _size: Optional[ComponentSize]
-    _value: str
 
     @property
     def effective_color(self) -> Color:
         """最终生效的主色（用户值 > 组值 > 主题 primary）。"""
-        if self._color is not None:
-            return self._color
-        if isinstance(self.parent, CheckboxGroup) and self.parent._group_color is not None:
-            return self.parent._group_color
+        if self.color is not None:
+            return self.color
+        if isinstance(self.parent, CheckboxGroup) and self.parent.color is not None:
+            return self.parent.color
         return theme_manager.current_theme.primary
-
-    @property
-    def box_size(self) -> Optional[int]:
-        return self._box_size
-
-    @box_size.setter
-    def box_size(self, value: Optional[int]):
-        self._box_size = value
-        self.request_layout()
 
     @property
     def effective_box_size(self) -> int:
         """最终生效的方框尺寸（用户值 > 组值 > size 档位主题值）。"""
-        if self._box_size is not None:
-            return int(self._box_size)
-        if isinstance(self.parent, CheckboxGroup) and self.parent._group_box_size is not None:
-            return int(self.parent._group_box_size)
+        if self.box_size is not None:
+            return int(self.box_size)
+        if isinstance(self.parent, CheckboxGroup) and self.parent.box_size is not None:
+            return int(self.parent.box_size)
         return self._SIZE_CONFIG[self._resolve_size()]["box_size"]
 
     def _handle_mouse_enter(self, event):
@@ -499,12 +427,12 @@ class Checkbox(Component):
             self.request_repaint()
 
     def _toggle(self):
-        if self._check_state == CheckState.UNCHECKED:
-            self._check_state = CheckState.CHECKED
-        elif self._check_state == CheckState.CHECKED:
-            self._check_state = CheckState.UNCHECKED
-        elif self._check_state == CheckState.INDETERMINATE:
-            self._check_state = CheckState.CHECKED
+        if self.check_state == CheckState.UNCHECKED:
+            self.check_state = CheckState.CHECKED
+        elif self.check_state == CheckState.CHECKED:
+            self.check_state = CheckState.UNCHECKED
+        elif self.check_state == CheckState.INDETERMINATE:
+            self.check_state = CheckState.CHECKED
 
         parent = self.parent
         if isinstance(parent, CheckboxGroup):
@@ -518,9 +446,9 @@ class Checkbox(Component):
         h: float = max(box, self.effective_font_size + 4)
 
         w: float = box
-        if self._label:
-            char_count = len(self._label)
-            chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
+        if self.label:
+            char_count = len(self.label)
+            chinese_chars = sum(1 for c in self.label if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
             label_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + 8
             w += 8 + label_width
@@ -550,20 +478,20 @@ class Checkbox(Component):
             bg_color = theme.fill_quaternary
             border_color = theme.border_disabled
             check_color = theme.text_disabled
-        elif self._check_state == CheckState.CHECKED:
+        elif self.check_state == CheckState.CHECKED:
             bg_color = theme_color
             border_color = theme_color
             check_color = white
-        elif self._check_state == CheckState.INDETERMINATE:
+        elif self.check_state == CheckState.INDETERMINATE:
             bg_color = theme_color
             border_color = theme_color
             check_color = white
         else:
             # 悬停边框：未指定 color（含组级 color）时用 primary（EP input-border-color-hover = 主色）
             group_has_color = (
-                isinstance(self.parent, CheckboxGroup) and self.parent._group_color is not None
+                isinstance(self.parent, CheckboxGroup) and self.parent.color is not None
             )
-            hover_border = theme.primary if self._color is None and not group_has_color else theme_color
+            hover_border = theme.primary if self.color is None and not group_has_color else theme_color
             border_color = hover_border if self._hovered else theme.border
             bg_color = theme.bg_container
             check_color = theme_color
@@ -576,14 +504,14 @@ class Checkbox(Component):
             radius=border_radius,
         )
 
-        if self._check_state == CheckState.CHECKED:
+        if self.check_state == CheckState.CHECKED:
             self._draw_checkmark(context, box_rect, check_color)
-        elif self._check_state == CheckState.INDETERMINATE:
+        elif self.check_state == CheckState.INDETERMINATE:
             self._draw_indeterminate(context, box_rect, check_color)
 
-        if self._label:
+        if self.label:
             font = Font(size=self.effective_font_size, weight=400)
-            _, text_height = context.measure_text(self._label, font)
+            _, text_height = context.measure_text(self.label, font)
 
             # 局部坐标：label 起始 x = box + spacing，y 居中
             label_x = box + 8
@@ -596,7 +524,7 @@ class Checkbox(Component):
                 text_color = theme.text
 
             label_rect = Rect(label_x, label_y, self.width - box - 8, text_height)
-            context.draw_text(self._label, label_rect, font, text_color)
+            context.draw_text(self.label, label_rect, font, text_color)
 
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color):
         """绘制勾选标记"""

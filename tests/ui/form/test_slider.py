@@ -40,7 +40,7 @@ class TestSlider:
     def test_default_height(self):
         s = Slider()
         # None = 使用 size 档位默认值（DEFAULT 档 = 主题 slider_rail_size）
-        assert s._track_height is None
+        assert s.track_height is None
         assert s.effective_track_height == 4
         assert s.effective_thumb_size == 14
 

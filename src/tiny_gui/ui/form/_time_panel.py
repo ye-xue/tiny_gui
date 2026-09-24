@@ -58,7 +58,9 @@ class _TimeColumn(Container):
         font_size: int,
         labels: Optional[Dict[int, str]] = None,
     ):
-        # super().__init__ 前：行构建依赖这些字段
+        super().__init__(width=column_width, height=int(viewport_height))
+
+        # 纯内部状态（行构建依赖这些字段，super 后、构建行之前初始化）
         self._unit = unit
         self._values = list(values)
         self._labels = labels or {}
@@ -80,8 +82,7 @@ class _TimeColumn(Container):
             padding=0,
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
-
-        super().__init__(child=self._list, width=column_width, height=int(viewport_height))
+        self.add_child(self._list)
 
         self._list.on(EventType.SCROLL, self._on_list_scroll)
         for value in self._values:

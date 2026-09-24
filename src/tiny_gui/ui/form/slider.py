@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, SliderStyle
 
@@ -31,11 +32,20 @@ class Slider(Component):
         slider = Slider(min_val=0, max_val=1, step=0.1, value=0.5)
     """
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
-    _size: ComponentSize
-    _thumb_size: Optional[int]
-    _track_height: Optional[int]
-    _font_size: Optional[int]
+    # ── 声明式属性（reactive_attr）──
+    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    show_value = reactive_attr(default=False, invalidates="repaint")
+    style = reactive_attr(default=SliderStyle.DEFAULT, invalidates="layout", enum=SliderStyle)
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    thumb_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    track_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
+
+    # value/min_val/max_val/step 保留手写 property：setter 含 _clamp_value 钳制与联动
+    _value: float
+    _min_val: float
+    _max_val: float
+    _step: float
 
     @property
     def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
@@ -57,30 +67,18 @@ class Slider(Component):
         }
 
     @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value: Union[ComponentSize, str]):
-        converted = self.convert_enum(value, ComponentSize)
-        if self._size == converted:
-            return
-        self._size = converted
-        self.request_layout()
-
-    @property
     def effective_thumb_size(self) -> int:
         """滑块尺寸（用户值优先于 size 档位默认值）。"""
-        if self._thumb_size is not None:
-            return int(self._thumb_size)
-        return self._SIZE_CONFIG[self._size]["thumb_size"]
+        if self.thumb_size is not None:
+            return int(self.thumb_size)
+        return self._SIZE_CONFIG[self.size]["thumb_size"]
 
     @property
     def effective_track_height(self) -> int:
         """轨道高度（用户值优先于 size 档位默认值）。"""
-        if self._track_height is not None:
-            return int(self._track_height)
-        return self._SIZE_CONFIG[self._size]["track_height"]
+        if self.track_height is not None:
+            return int(self.track_height)
+        return self._SIZE_CONFIG[self.size]["track_height"]
 
     @property
     def value(self) -> float:
@@ -154,24 +152,20 @@ class Slider(Component):
             thumb_size: 滑块尺寸（None 使用 size 档位默认值）
             font_size: 值显示字体大小（None 使用 size 档位默认值）
         """
-        # setter 依赖的前置字段：min_val/max_val/step/value setter 调用 _clamp_value，依赖这四个字段
-        self._value = 0
-        self._min_val = 0
-        self._max_val = 100
-        self._step = 1
-        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
-        self._size = ComponentSize.DEFAULT
-
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._dragging = False
         self._hovered = False
         self._on_change = on_change
-        # color setter 有相等性守卫，需前置初始化
-        self._color = None
+        # value/min_val/max_val/step 保留手写 property：_clamp_value 依赖这四个字段，
+        # 必须在首次 setter 赋值前初始化
+        self._value = 0
+        self._min_val = 0
+        self._max_val = 100
+        self._step = 1
 
-        # property 参数走 setter
+        # property/descriptor 参数走 setter
         self.enabled = enabled
         self.min_val = min_val
         self.max_val = max_val
@@ -198,76 +192,18 @@ class Slider(Component):
         return val
 
     @property
-    def show_value(self) -> bool:
-        return self._show_value
-
-    @show_value.setter
-    def show_value(self, value: bool):
-        self._show_value = value
-        self.request_repaint()
-
-    @property
-    def style(self) -> SliderStyle:
-        return self._style
-
-    @style.setter
-    def style(self, value):
-        self._style = self.convert_enum(value, SliderStyle)
-        self.request_layout()
-
-    @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        if getattr(self, "_color", None) == value:
-            return
-        self._color = value
-        self.request_repaint()
-
-    _color: Optional[Color]
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的主色（用户值优先于主题 primary）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return theme_manager.current_theme.primary
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
-        if self._font_size is not None:
-            return int(self._font_size)
+        if self.font_size is not None:
+            return int(self.font_size)
         return theme_manager.current_theme.font_size_base
-
-    @property
-    def thumb_size(self) -> Optional[int]:
-        return self._thumb_size
-
-    @thumb_size.setter
-    def thumb_size(self, val: Optional[int]):
-        self._thumb_size = val
-        self.request_layout()
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, val: Optional[int]):
-        self._font_size = val
-        self.request_repaint()
-
-    @property
-    def track_height(self) -> Optional[int]:
-        return self._track_height
-
-    @track_height.setter
-    def track_height(self, value: Optional[int]):
-        self._track_height = value
-        self.request_layout()
 
     def _get_track_rect(self) -> Rect:
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
@@ -359,7 +295,7 @@ class Slider(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         h = self.effective_thumb_size + 10
         w = 200
-        if self._show_value:
+        if self.show_value:
             w += 40
         return (w, h)
 
@@ -446,7 +382,7 @@ class Slider(Component):
                 radius=thumb_radius,
             )
 
-        if self._show_value:
+        if self.show_value:
             val_text = f"{self._value:.0f}" if self._step >= 1 else f"{self._value:.1f}"
             font = Font(size=font_size, weight=400)
             text_color = theme_manager.current_theme.text

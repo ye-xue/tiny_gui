@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisAlignment, MainAxisSize
 from ..layouts.column import Column
@@ -36,6 +37,19 @@ class RadioGroup(Column):
         RadioGroup(size="small", dot_size=16, font_size=14, color="primary", children=[...])
     """
 
+    # ── 声明式属性（reactive_attr）──
+    dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # value 保留手写 property：setter 含子项同步 + on_change 回调
+    # 例外：super().__init__() 内 _FlexContainer 会调用重写的 self.add_child()，
+    # 其读取 _group_value 同步子项选中态，必须前置初始化
+    _group_value: Optional[str]
+    # size 保留手写 property：Optional 枚举（None = 子项各自使用 DEFAULT 档），
+    # descriptor 的 enum 转换不支持 None
+    _group_size: Optional[ComponentSize]
+
     def __init__(
         self,
         value=None,
@@ -52,12 +66,9 @@ class RadioGroup(Column):
         padding: int = 0,
         key=None,
     ):
+        # 例外：super().__init__() 内 _FlexContainer 会调用重写的 self.add_child()，
+        # 其读取 _group_value 同步子项选中态，必须前置初始化
         self._group_value = value
-        self._on_change = on_change
-        self._group_size = self.convert_enum(size, ComponentSize) if size is not None else None
-        self._group_dot_size = dot_size
-        self._group_font_size = font_size
-        self._group_color = color
 
         super().__init__(
             children=children,
@@ -68,6 +79,16 @@ class RadioGroup(Column):
             padding=padding,
             key=key,
         )
+
+        # 纯内部状态（无 property）
+        self._on_change = on_change
+        # size 保留手写 property：setter 有相等性守卫（守卫会先读字段），
+        # super 后、首次 setter 赋值前初始化
+        self._group_size = None
+        self.size = self.convert_enum(size, ComponentSize) if size is not None else None
+        self.dot_size = dot_size
+        self.font_size = font_size
+        self.color = color
 
     @property
     def size(self) -> Optional[ComponentSize]:
@@ -98,7 +119,7 @@ class RadioGroup(Column):
     def _sync_children(self):
         for child in self._children:
             if isinstance(child, Radio):
-                child.checked = child._value == self._group_value
+                child.checked = child.value == self._group_value
 
     def _on_radio_select(self, radio_value):
         """由子 Radio 点击时调用"""
@@ -108,13 +129,13 @@ class RadioGroup(Column):
         super().add_child(child)
         if isinstance(child, Radio):
             if self._group_value is not None:
-                child.checked = child._value == self._group_value
+                child.checked = child.value == self._group_value
 
     def insert_child(self, index: int, child):
         super().insert_child(index, child)
         if isinstance(child, Radio):
             if self._group_value is not None:
-                child.checked = child._value == self._group_value
+                child.checked = child.value == self._group_value
 
 
 class Radio(Component):
@@ -141,38 +162,17 @@ class Radio(Component):
     """
 
 
-    @property
-    def value(self) -> str:
-        return self._value
+    # ── 声明式属性（reactive_attr）──
+    value = reactive_attr(default="", invalidates="repaint")
+    checked = reactive_attr(default=False, invalidates="repaint")
+    label = reactive_attr(default="", invalidates="layout")
+    dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
-    @value.setter
-    def value(self, val: str):
-        self._value = val
-        self.request_repaint()
-
-    @property
-    def checked(self) -> bool:
-        return self._checked
-
-    @checked.setter
-    def checked(self, value: bool):
-        self._checked = value
-        self.request_repaint()
-
-    @property
-    def label(self) -> str:
-        return self._label
-
-    @label.setter
-    def label(self, value: str):
-        self._label = value
-        self.request_layout()
-
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    # size 保留手写 property：Optional 枚举（None = 从 RadioGroup 继承），
+    # descriptor 的 enum 转换不支持 None
     _size: Optional[ComponentSize]
-    _dot_size: Optional[int]
-    _font_size: Optional[int]
-    _color: Optional[Color]
 
     def __init__(
         self,
@@ -199,17 +199,17 @@ class Radio(Component):
             dot_size: 圆形指示器尺寸（None 时按 size 档位取主题值；组级 dot_size 优先于档位）
             font_size: 标签字体大小（None 时按 size 档位取主题值；组级 font_size 优先于档位）
         """
-        # size setter 有相等性守卫（守卫会先读字段），需前置初始化（None = 从组继承）
-        self._size = None
-
         super().__init__(enabled=enabled, **kwargs)
 
         # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
+        # size 保留手写 property：setter 有相等性守卫（守卫会先读字段），
+        # super 后、首次 setter 赋值前初始化（None = 从组继承）
+        self._size = None
 
-        # property 参数走 setter
+        # property/descriptor 参数走 setter
         self.color = color
         self.size = self.convert_enum(size, ComponentSize) if size is not None else None
         self.dot_size = dot_size
@@ -257,55 +257,28 @@ class Radio(Component):
     @property
     def effective_dot_size(self) -> int:
         """最终生效的圆点尺寸（用户值 > 组值 > size 档位主题值）。"""
-        if self._dot_size is not None:
-            return int(self._dot_size)
-        if isinstance(self.parent, RadioGroup) and self.parent._group_dot_size is not None:
-            return int(self.parent._group_dot_size)
+        if self.dot_size is not None:
+            return int(self.dot_size)
+        if isinstance(self.parent, RadioGroup) and self.parent.dot_size is not None:
+            return int(self.parent.dot_size)
         return self._SIZE_CONFIG[self._resolve_size()]["dot_size"]
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值 > 组值 > size 档位主题值）。"""
-        if self._font_size is not None:
-            return int(self._font_size)
-        if isinstance(self.parent, RadioGroup) and self.parent._group_font_size is not None:
-            return int(self.parent._group_font_size)
+        if self.font_size is not None:
+            return int(self.font_size)
+        if isinstance(self.parent, RadioGroup) and self.parent.font_size is not None:
+            return int(self.parent.font_size)
         return self._SIZE_CONFIG[self._resolve_size()]["font_size"]
 
     @property
     def effective_color(self) -> Color:
-        if self._color is not None:
-            return self._color
-        if isinstance(self.parent, RadioGroup) and self.parent._group_color is not None:
-            return self.parent._group_color
+        if self.color is not None:
+            return self.color
+        if isinstance(self.parent, RadioGroup) and self.parent.color is not None:
+            return self.parent.color
         return theme_manager.current_theme.primary
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, value: Optional[int]):
-        self._font_size = value
-        self.request_repaint()
-
-    @property
-    def dot_size(self) -> Optional[int]:
-        return self._dot_size
-
-    @dot_size.setter
-    def dot_size(self, value: Optional[int]):
-        self._dot_size = value
-        self.request_layout()
-
-    @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        self._color = value
-        self.request_repaint()
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -329,11 +302,11 @@ class Radio(Component):
     def _handle_mouse_up(self, event):
         if self.enabled and self._pressed:
             self._pressed = False
-            if not self._checked:
-                self._checked = True
+            if not self.checked:
+                self.checked = True
                 parent = self.parent
                 if isinstance(parent, RadioGroup):
-                    parent._on_radio_select(self._value)
+                    parent._on_radio_select(self.value)
                 if self._on_change is not None:
                     self._on_change(True)
             self.request_repaint()
@@ -344,9 +317,9 @@ class Radio(Component):
         h: float = max(dot, fs + 4)
 
         w: float = dot
-        if self._label:
-            char_count = len(self._label)
-            chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
+        if self.label:
+            char_count = len(self.label)
+            chinese_chars = sum(1 for c in self.label if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
             label_width = chinese_chars * fs + other_chars * (fs * 0.6) + 8
             w += 8 + label_width
@@ -375,14 +348,14 @@ class Radio(Component):
             border_color = theme.border_disabled
             fill_color = theme.fill_quaternary
             inner_color = theme.text_disabled
-        elif self._checked:
+        elif self.checked:
             border_color = color
             fill_color = theme.bg_container
             inner_color = color
         else:
             # 悬停边框：未指定 color 时用 primary（EP input-border-color-hover = 主色）
-            hover_border = theme.primary if self._color is None and not (
-                isinstance(self.parent, RadioGroup) and self.parent._group_color is not None
+            hover_border = theme.primary if self.color is None and not (
+                isinstance(self.parent, RadioGroup) and self.parent.color is not None
             ) else color
             border_color = hover_border if self._hovered else theme.border
             fill_color = theme.bg_container
@@ -398,7 +371,7 @@ class Radio(Component):
             radius=dot / 2,
         )
 
-        if self._checked:
+        if self.checked:
             inner_size = dot * 0.45
             inner_rect = Rect(cx - inner_size / 2, cy - inner_size / 2, inner_size, inner_size)
             context.draw_rectangle(
@@ -408,7 +381,7 @@ class Radio(Component):
                 radius=inner_size / 2,
             )
 
-        if self._label:
+        if self.label:
             # 局部坐标：label 起始 x = dot + spacing
             label_x = dot + 8
             font = Font(size=fs, weight=400)
@@ -416,7 +389,7 @@ class Radio(Component):
             text_width: float
             text_height: float
             if hasattr(context, "measure_text"):
-                text_width, text_height = context.measure_text(self._label, font)
+                text_width, text_height = context.measure_text(self.label, font)
             else:
                 text_width = self.width - dot - 8
                 text_height = float(fs)
@@ -430,7 +403,7 @@ class Radio(Component):
                 text_color = theme_manager.current_theme.text
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
-            context.draw_text(self._label, label_rect, font, text_color)
+            context.draw_text(self.label, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:
