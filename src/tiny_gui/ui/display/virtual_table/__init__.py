@@ -151,6 +151,16 @@ class VirtualTable(
             header_groups: 列分组表头配置
             ellipsis: 内容超出宽度时显示省略号，鼠标悬停显示 tooltip
         """
+        # 从 kwargs 中提取（必须在 super 前 pop，避免透传给父类）
+        cell_edit_cb = kwargs.pop("on_cell_edit", None)
+        user_overscan = kwargs.pop("overscan_count", None)
+        super().__init__(scrollbar_mode=scrollbar_mode, scroll_direction="vertical", **kwargs)
+        if user_overscan is not None:
+            self._overscan_count = user_overscan
+        else:
+            self._overscan_count = 2
+
+        # 纯内部状态（统一在 super 之后初始化）
         self._hovered_row = -1
         self._hovered_col = -1
         self._sort_states = []  # [(key, 'asc'|'desc'), ...]
@@ -222,7 +232,7 @@ class VirtualTable(
         self._editor_component = None  # 编辑器组件实例（Input/Select）
         self._edit_history: List[Dict] = []  # 撤销栈 [{'row_key', 'col_key', 'old_value', 'new_value'}]
         self._redo_history: List[Dict] = []  # 重做栈
-        self._on_cell_edit: Callable = kwargs.pop("on_cell_edit", None)
+        self._on_cell_edit: Callable = cell_edit_cb
         self._edit_error: Optional[str] = None  # 当前编辑校验错误信息
 
         # 键盘导航状态
@@ -253,14 +263,6 @@ class VirtualTable(
 
         # 复制粘贴状态
         self._clipboard: Optional[str] = None
-
-        # 从 kwargs 中提取 overscan_count，父类使用默认值 5，我们优先使用自己的默认值
-        user_overscan = kwargs.pop("overscan_count", None)
-        super().__init__(scrollbar_mode=scrollbar_mode, scroll_direction="vertical", **kwargs)
-        if user_overscan is not None:
-            self._overscan_count = user_overscan
-        else:
-            self._overscan_count = 2
 
         # 创建水平滚动条
         if self._enable_h_scroll and self._scrollbar_mode != ScrollbarMode.NEVER:

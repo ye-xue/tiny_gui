@@ -8,6 +8,7 @@ from typing import Optional, Tuple, Union
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ImageFit
 
@@ -36,6 +37,15 @@ class Image(Component):
         img = Image(src="photo.png", fit=ImageFit.COVER, radius=8)
     """
 
+    # ── 声明式属性（reactive_attr）──
+    fit = reactive_attr(default=ImageFit.CONTAIN, invalidates="repaint", enum=ImageFit)
+    radius: float = reactive_attr(default=0, invalidates="repaint")
+    placeholder_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # src/opacity 保留手写 property：src 含自然尺寸缓存清理，opacity 含 0~1 钳制
+    _src: Optional[Union[str, bytes]]
+    _opacity: float
+
     @property
     def src(self):
         return self._src
@@ -49,15 +59,6 @@ class Image(Component):
         self.request_layout()
 
     @property
-    def fit(self) -> ImageFit:
-        return self._fit
-
-    @fit.setter
-    def fit(self, value):
-        self._fit = self.convert_enum(value, ImageFit)
-        self.request_repaint()
-
-    @property
     def opacity(self) -> float:
         return self._opacity
 
@@ -67,30 +68,10 @@ class Image(Component):
         self.request_repaint()
 
     @property
-    def radius(self) -> float:
-        return self._radius
-
-    @radius.setter
-    def radius(self, value: float):
-        self._radius = value
-        self.request_repaint()
-
-    @property
-    def placeholder_color(self) -> Optional[Color]:
-        return self._placeholder_color
-
-    @placeholder_color.setter
-    def placeholder_color(self, value: Optional[Color]):
-        if getattr(self, "_placeholder_color", None) == value:
-            return
-        self._placeholder_color = value
-        self.request_repaint()
-
-    @property
     def effective_placeholder_color(self) -> Color:
         """最终生效的占位颜色（未指定时使用主题 bg_layout）。"""
-        if self._placeholder_color is not None:
-            return self._placeholder_color
+        if self.placeholder_color is not None:
+            return self.placeholder_color
         return theme_manager.current_theme.bg_layout
 
     def __init__(
@@ -173,7 +154,7 @@ class Image(Component):
     def render(self, context: IGraphicsContext):
         if not self._src:
             self._render_placeholder(context)
-        elif self._radius > 0:
+        elif self.radius > 0:
             self._render_with_radius(context)
         else:
             self._render_image(context)
@@ -185,17 +166,17 @@ class Image(Component):
             fill_color=self.effective_placeholder_color,
             border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
-            radius=self._radius,
+            radius=self.radius,
         )
 
     def _render_image(self, context: IGraphicsContext):
         rect = Rect(0, 0, self.width, self.height)
-        context.draw_image(self._src, rect, opacity=self._opacity)
+        context.draw_image(self._src, rect, opacity=self.opacity)
 
     def _render_with_radius(self, context: IGraphicsContext):
         context.save_clip()
         path = context.create_path()
-        r = self._radius
+        r = self.radius
         x, y, w, h = 0, 0, self.width, self.height
 
         path.move_to(x + r, y)
@@ -211,7 +192,7 @@ class Image(Component):
 
         context.clip_path(path)
         rect = Rect(0, 0, self.width, self.height)
-        context.draw_image(self._src, rect, opacity=self._opacity)
+        context.draw_image(self._src, rect, opacity=self.opacity)
         context.restore_clip()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

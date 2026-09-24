@@ -115,7 +115,10 @@ class AnimatedProps(Component):
         base_kwargs = {k: v for k, v in kwargs.items() if k in ("id", "key") or k.startswith("on_")}
         targets = {k: v for k, v in kwargs.items() if k not in base_kwargs}
 
-        # ── 阶段 1：前置字段（update/setter 依赖）
+        # ── 阶段 1：基类初始化
+        super().__init__(**base_kwargs)
+
+        # ── 阶段 2：内部状态与动画目标（update/setter 依赖）
         self._child = child
         self._targets: Dict[str, Any] = {}
         self._anim_map: Dict[str, Animation] = {}
@@ -141,10 +144,7 @@ class AnimatedProps(Component):
         elif targets:
             raise ValueError("AnimatedProps 的动画目标属性需要非 None 的 child")
 
-        # ── 阶段 2：基类初始化
-        super().__init__(**base_kwargs)
-
-        # ── 阶段 3：内部状态
+        # ── 阶段 3：动画控制器
         self._duration = duration
         self._curve = curve if curve is not None else EaseOutCurve()
         self._controller = AnimationController(duration=duration)

@@ -61,12 +61,12 @@ class Icon(Component):
             size: 图标大小
             color: 图标颜色（None 时使用主题 text，对齐 antd colorText）
         """
-        # color/text setter 通过 _get_svg_widget 访问 self._svg_widget，必须前置初始化
-        self._svg_widget: Optional[Svg] = None
-        # color setter 有相等性守卫，需前置初始化默认值
-        self._color = None
-
         super().__init__(**kwargs)
+
+        # text/color setter 通过 _get_svg_widget 访问 self._svg_widget；color setter 有相等性守卫，
+        # 二者均需在 setter 调用前初始化
+        self._svg_widget: Optional[Svg] = None
+        self._color = None
 
         # 纯内部状态（无 property）
         self._pressed = False

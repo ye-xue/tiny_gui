@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode
 from .icons import Down, Right
@@ -49,20 +50,14 @@ class Tree(Component):
         self.scroll_offset: float = 0
         self.request_layout()
 
-    @property
-    def indent(self) -> Optional[float]:
-        return self._indent
-
-    @indent.setter
-    def indent(self, value: Optional[float]):
-        self._indent = value
-        self.request_layout()
+    # ── 声明式属性（reactive_attr）──
+    indent: Optional[float] = reactive_attr(default=None, invalidates="layout")
 
     @property
     def effective_indent(self) -> float:
         """最终生效的缩进（用户值优先于主题 tree_indent=24）。"""
-        if self._indent is not None:
-            return self._indent
+        if self.indent is not None:
+            return self.indent
         return theme_manager.current_theme.tree_indent
 
     @property
@@ -89,10 +84,10 @@ class Tree(Component):
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs,
     ):
-        # scrollbar_mode setter 访问 self.scrollbar，必须前置初始化
-        self.scrollbar = None
-
         super().__init__(**kwargs)
+
+        # scrollbar_mode setter 访问 self.scrollbar，setter 调用前初始化
+        self.scrollbar = None
 
         # 纯内部状态（无 property）
         self._hovered_node: Optional[TreeNode] = None

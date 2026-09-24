@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from .icons import Left, Right
 
@@ -36,6 +37,10 @@ class Carousel(Component):
             interval=3000,
         )
     """
+
+    # ── 声明式属性（reactive_attr）──
+    show_arrows = reactive_attr(default=True, invalidates="repaint")
+    show_indicators = reactive_attr(default=True, invalidates="repaint")
 
     _current_index: int
     _autoplay: bool
@@ -77,24 +82,6 @@ class Carousel(Component):
             # 间隔变化时重启定时器
             self._stop_autoplay()
             self._start_autoplay()
-
-    @property
-    def show_arrows(self) -> bool:
-        return self._show_arrows
-
-    @show_arrows.setter
-    def show_arrows(self, value: bool):
-        self._show_arrows = value
-        self.request_repaint()
-
-    @property
-    def show_indicators(self) -> bool:
-        return self._show_indicators
-
-    @show_indicators.setter
-    def show_indicators(self, value: bool):
-        self._show_indicators = value
-        self.request_repaint()
 
     @property
     def items(self):
@@ -197,7 +184,7 @@ class Carousel(Component):
         old_arrow = self._hovered_arrow
         self._hovered_arrow = None
 
-        if self._show_arrows and self._items:
+        if self.show_arrows and self._items:
             arrow_size = 30
             if local_x < arrow_size and abs(local_y - self.height / 2) < arrow_size:
                 self._hovered_arrow = "left"
@@ -207,7 +194,7 @@ class Carousel(Component):
         old_ind = self._hovered_indicator
         self._hovered_indicator = -1
 
-        if self._show_indicators and self._items:
+        if self.show_indicators and self._items:
             indicator_y = self.height - 16
             n = len(self._items)
             dot_size_active = 10
@@ -280,7 +267,7 @@ class Carousel(Component):
             current.layout(child_constraints)
             current.set_bounds_internal(0, 0, self.width, self.height)
 
-        if self._show_arrows:
+        if self.show_arrows:
             arrow_s = 24
             arrow_y = (self.height - arrow_s) / 2
             self._arrow_left.layout(BoxConstraints.tight(arrow_s, arrow_s))
@@ -298,10 +285,10 @@ class Carousel(Component):
         # current 已通过 set_bounds_internal(0,0,...) 定位
         current.paint(context)
 
-        if self._show_arrows and self._items:
+        if self.show_arrows and self._items:
             self._render_arrows(context)
 
-        if self._show_indicators and self._items:
+        if self.show_indicators and self._items:
             self._render_indicators(context)
 
     def _render_arrows(self, context: IGraphicsContext):

@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import Component
 from ..enums import ComponentSize, ComponentType
 
@@ -27,17 +28,19 @@ class Button(Component):
         ComponentType.INFO: "info",
     }
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    # ── 声明式属性（reactive_attr）──
+    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+    padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_radius: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    only_text = reactive_attr(default=False, invalidates="repaint")
+    round = reactive_attr(default=False, invalidates="repaint")
+    plain = reactive_attr(default=False, invalidates="repaint")
+
+    # text/size/font_size 保留手写 property：setter 含文本测量缓存清理逻辑
     _text: str
-    _type: ComponentType
     _size: ComponentSize
-    _padding_x: Optional[int]
     _font_size: Optional[int]
-    _color: Optional[Color]
-    _border_radius: Optional[int]
-    _only_text: bool
-    _round: bool
-    _plain: bool
     _text_size: Optional[Tuple[int, int]]
 
     @property
@@ -65,9 +68,9 @@ class Button(Component):
     @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
-        if self._padding_x is not None:
-            return int(self._padding_x)
-        return self._SIZE_CONFIG[self._size]["padding_x"]
+        if self.padding_x is not None:
+            return int(self.padding_x)
+        return self._SIZE_CONFIG[self.size]["padding_x"]
 
     @property
     def text(self) -> str:
@@ -82,18 +85,6 @@ class Button(Component):
         self.request_layout()  # 文本变化需要重新布局（已包含重绘）
 
     @property
-    def type(self) -> ComponentType:
-        return self._type
-
-    @type.setter
-    def type(self, value: ComponentType):
-        converted = self.convert_enum(value, ComponentType)
-        if self._type == converted:
-            return
-        self._type = converted
-        self.request_repaint()
-
-    @property
     def size(self) -> ComponentSize:
         return self._size
 
@@ -104,17 +95,6 @@ class Button(Component):
             return
         self._size = converted
         self._text_size = None
-        self.request_layout()
-
-    @property
-    def padding_x(self) -> Optional[int]:
-        return self._padding_x
-
-    @padding_x.setter
-    def padding_x(self, value: Optional[int]):
-        if self._padding_x == value:
-            return
-        self._padding_x = value
         self.request_layout()
 
     @property
@@ -144,22 +124,10 @@ class Button(Component):
         return self._SIZE_CONFIG[self._size]["height"]
 
     @property
-    def color(self) -> Optional[Color]:
-        """用户显式指定的主色；None 表示按 type 派生。"""
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        if self._color == value:
-            return
-        self._color = value
-        self.request_repaint()
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的主题色（用户值优先于 type 派生值，动态解析当前主题）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         color_map = {
             ComponentType.DEFAULT: theme_manager.current_theme.bg_container,
             ComponentType.PRIMARY: theme_manager.current_theme.primary,
@@ -168,61 +136,16 @@ class Button(Component):
             ComponentType.ERROR: theme_manager.current_theme.error,
             ComponentType.INFO: theme_manager.current_theme.info,
         }
-        return color_map.get(self._type, theme_manager.current_theme.primary)
-
-    @property
-    def border_radius(self) -> Optional[int]:
-        """用户设置的边框圆角半径（纯 getter，无副作用）。"""
-        return self._border_radius
-
-    @border_radius.setter
-    def border_radius(self, value: Optional[int]):
-        if self._border_radius == value:
-            return
-        self._border_radius = value
-        self.request_repaint()
+        return color_map.get(self.type, theme_manager.current_theme.primary)
 
     @property
     def effective_border_radius(self) -> int:
         """最终生效的边框圆角（round 优先于用户设置的 border_radius，遵循 §17）。"""
         if self.round:
             return self.effective_height // 2
-        if self._border_radius is not None:
-            return self._border_radius
+        if self.border_radius is not None:
+            return self.border_radius
         return theme_manager.current_theme.border_radius
-
-    @property
-    def only_text(self) -> bool:
-        return self._only_text
-
-    @only_text.setter
-    def only_text(self, value: bool):
-        if self._only_text == value:
-            return
-        self._only_text = value
-        self.request_repaint()
-
-    @property
-    def round(self) -> bool:
-        return self._round
-
-    @round.setter
-    def round(self, value: bool):
-        if self._round == value:
-            return
-        self._round = value
-        self.request_repaint()
-
-    @property
-    def plain(self) -> bool:
-        return self._plain
-
-    @plain.setter
-    def plain(self, value: bool):
-        if self._plain == value:
-            return
-        self._plain = value
-        self.request_repaint()
 
     def __init__(
         self,
@@ -264,19 +187,12 @@ class Button(Component):
         self._pressed = False
         self._hovered = False
         self._text_size = None  # 布局阶段缓存的文本尺寸（render 只读）
-        # 以下 setter 均有相等性守卫，需前置初始化（守卫会先读字段）
-        self._border_radius = None
+        # text/size/font_size setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._text = ""
-        self._type = ComponentType.DEFAULT
         self._size = ComponentSize.DEFAULT
-        self._padding_x = None
         self._font_size = None
-        self._color = None
-        self._only_text = False
-        self._round = False
-        self._plain = False
 
-        # property 参数走 setter（init 阶段 request_repaint/request_layout 有 _is_mounted 守卫，是 no-op）
+        # property 参数走 setter/descriptor（init 阶段 request_repaint/request_layout 有 _is_mounted 守卫，是 no-op）
         self.text = text
         self.type = self.convert_enum(type, ComponentType)
         self.size = self.convert_enum(size, ComponentSize)
@@ -417,8 +333,8 @@ class Button(Component):
         比例现算（light-N 向白混 N/10，dark2 向黑混 20%）；DEFAULT 返回 None。
         """
         theme = theme_manager.current_theme
-        if self._color is not None:
-            base = self._color
+        if self.color is not None:
+            base = self.color
             return (
                 base,
                 base.mix(theme.white, 0.3),
@@ -427,7 +343,7 @@ class Button(Component):
                 base.mix(theme.white, 0.9),
                 base.mix(theme.black, 0.2),
             )
-        prefix = self._TYPE_PREFIX.get(self._type)
+        prefix = self._TYPE_PREFIX.get(self.type)
         if prefix is None:
             return None
         return (
@@ -455,7 +371,7 @@ class Button(Component):
         else:
             state = "normal"
 
-        is_default = self._type == ComponentType.DEFAULT
+        is_default = self.type == ComponentType.DEFAULT
         variant = self._get_variant_colors()
 
         if self.only_text:

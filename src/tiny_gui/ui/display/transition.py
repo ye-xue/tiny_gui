@@ -63,6 +63,8 @@ class FadeTransition(Component):
             duration: 动画持续时间（秒）
             child: 子组件
         """
+        super().__init__(**kwargs)
+
         self._visible = visible
         self._duration = duration
         self._child = child
@@ -72,9 +74,6 @@ class FadeTransition(Component):
         self._curved = CurvedAnimation(self._controller, EaseOutCurve())
         self._opacity = Tween(0.0, 1.0).animate(self._curved)
 
-        super().__init__(**kwargs)
-
-        self._visible = visible
         if visible:
             self._controller._elapsed = self._controller._duration
         self._controller._active = False
@@ -185,6 +184,8 @@ class ScaleTransition(Component):
             duration: 动画持续时间（秒）
             child: 子组件
         """
+        super().__init__(**kwargs)
+
         self._visible = visible
         self._duration = duration
         self._child = child
@@ -194,9 +195,6 @@ class ScaleTransition(Component):
         self._curved = CurvedAnimation(self._controller, EaseOutCurve())
         self._scale = Tween(0.0, 1.0).animate(self._curved)
 
-        super().__init__(**kwargs)
-
-        self._visible = visible
         if visible:
             self._controller._elapsed = self._controller._duration
         self._controller._active = False
@@ -317,6 +315,8 @@ class SlideTransition(Component):
             duration: 动画持续时间（秒）
             child: 子组件
         """
+        super().__init__(**kwargs)
+
         self._visible = visible
         self._direction = direction
         self._duration = duration
@@ -327,9 +327,6 @@ class SlideTransition(Component):
         self._curved = CurvedAnimation(self._controller, EaseOutCurve())
         self._progress = Tween(0.0, 1.0).animate(self._curved)
 
-        super().__init__(**kwargs)
-
-        self._visible = visible
         if visible:
             self._controller._elapsed = self._controller._duration
         self._controller._active = False

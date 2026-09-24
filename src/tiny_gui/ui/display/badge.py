@@ -8,6 +8,7 @@ from typing import Optional, Tuple
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 
 
@@ -28,41 +29,13 @@ class Badge(Component):
         Badge(value=100, max=99, child=Text(text="邮件"))
     """
 
-    @property
-    def value(self) -> int:
-        return self._value
-
-    @value.setter
-    def value(self, val: int):
-        self._value = val
-        self.request_repaint()
-
-    @property
-    def max(self) -> int:
-        return self._max
-
-    @max.setter
-    def max(self, val: int):
-        self._max = val
-        self.request_repaint()
-
-    @property
-    def dot(self) -> bool:
-        return self._dot
-
-    @dot.setter
-    def dot(self, val: bool):
-        self._dot = val
-        self.request_repaint()
-
-    @property
-    def hidden(self) -> bool:
-        return self._hidden
-
-    @hidden.setter
-    def hidden(self, val: bool):
-        self._hidden = val
-        self.request_repaint()
+    # ── 声明式属性（reactive_attr）──
+    value = reactive_attr(default=0, invalidates="repaint")
+    max = reactive_attr(default=99, invalidates="repaint")
+    dot = reactive_attr(default=False, invalidates="repaint")
+    hidden = reactive_attr(default=False, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
 
     def __init__(
         self,
@@ -87,8 +60,6 @@ class Badge(Component):
         """
         super().__init__(**kwargs)
 
-        # color setter 有相等性守卫，需前置初始化默认值
-        self._color = None
         self.max = max
         self.color = color
         self.font_size = font_size
@@ -102,42 +73,22 @@ class Badge(Component):
             self._children.append(self._child)
 
     @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, val: Optional[Color]):
-        if self._color == val:
-            return
-        self._color = val
-        self.request_repaint()
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, val: Optional[int]):
-        self._font_size = val
-        self.request_repaint()
-
-    @property
     def effective_color(self) -> Color:
-        return self._color if self._color is not None else theme_manager.current_theme.error
+        return self.color if self.color is not None else theme_manager.current_theme.error
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
-        if self._font_size is not None:
-            return self._font_size
+        if self.font_size is not None:
+            return self.font_size
         return theme_manager.current_theme.font_size_sm
 
     def _get_display_text(self) -> str:
-        if self._dot:
+        if self.dot:
             return ""
-        if self._value > self._max:
-            return f"{self._max}+"
-        return str(self._value)
+        if self.value > self.max:
+            return f"{self.max}+"
+        return str(self.value)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
@@ -169,7 +120,7 @@ class Badge(Component):
         角标宽高由文本测量决定；此处用 `字符数 × 字号` 作为保守上界，避免
         在 render 之外调用 context.measure_text（视口剔除必须零渲染上下文依赖）。
         """
-        if self._hidden or self._dot or self._value <= 0:
+        if self.hidden or self.dot or self.value <= 0:
             return super().paint_bounds()
         text = self._get_display_text()
         font_size = self.effective_font_size
@@ -187,13 +138,13 @@ class Badge(Component):
         if self._child:
             self._child.paint(context)
 
-        if not self._hidden and (self._dot or self._value > 0):
+        if not self.hidden and (self.dot or self.value > 0):
             self._render_badge(context)
 
     def _render_badge(self, context: IGraphicsContext):
         badge_color = self.effective_color
 
-        if self._dot:
+        if self.dot:
             dot_size = theme_manager.current_theme.badge_dot_size
             cx = self.width - dot_size / 2
             cy = dot_size / 2

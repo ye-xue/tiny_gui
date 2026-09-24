@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple, Union
 from ...core import Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType
 
@@ -72,6 +73,9 @@ class Timeline(Component):
         }
         return color_map.get(item_type, theme_manager.current_theme.primary)
 
+    # ── 声明式属性（reactive_attr）──
+    show_timestamp = reactive_attr(default=True, invalidates="layout")
+
     def __init__(self, items: Optional[List[TimelineItem]] = None, show_timestamp: bool = True, **kwargs):
         """
         Args:
@@ -82,15 +86,6 @@ class Timeline(Component):
 
         self.items = items or []
         self.show_timestamp = show_timestamp
-
-    @property
-    def show_timestamp(self) -> bool:
-        return self._show_timestamp
-
-    @show_timestamp.setter
-    def show_timestamp(self, value: bool):
-        self._show_timestamp = value
-        self.request_layout()
 
     @property
     def items(self) -> List[TimelineItem]:
@@ -105,7 +100,7 @@ class Timeline(Component):
         h = theme_manager.current_theme.font_size_base + 8
         if item.content:
             h += theme_manager.current_theme.font_size_sm + 4
-        if self._show_timestamp and item.timestamp:
+        if self.show_timestamp and item.timestamp:
             h += theme_manager.current_theme.font_size_xs + 4
         return max(h, 50)
 
@@ -164,7 +159,7 @@ class Timeline(Component):
                 context.draw_text(item.content, content_rect, font_content, content_color)
                 y += theme_manager.current_theme.font_size_sm + 4
 
-            if self._show_timestamp and item.timestamp:
+            if self.show_timestamp and item.timestamp:
                 time_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_xs)
                 context.draw_text(item.timestamp, time_rect, font_time, time_color)
                 y += theme_manager.current_theme.font_size_xs + 4

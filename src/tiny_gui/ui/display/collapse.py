@@ -12,6 +12,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from .icons import Down, Right
 
@@ -51,13 +52,8 @@ class Collapse(Component):
         Collapse(items=[...], accordion=True)
     """
 
-    @property
-    def accordion(self) -> bool:
-        return self._accordion
-
-    @accordion.setter
-    def accordion(self, value: bool):
-        self._accordion = value
+    # ── 声明式属性（reactive_attr）──
+    accordion = reactive_attr(default=False, invalidates=None)
 
     def __init__(
         self,
@@ -178,9 +174,9 @@ class Collapse(Component):
         for i, item in enumerate(self._items):
             if y_offset <= local_y < y_offset + header_h:
                 if not item.disabled:
-                    if self._accordion and item.expanded:
+                    if self.accordion and item.expanded:
                         item.expanded = False
-                    elif self._accordion:
+                    elif self.accordion:
                         for other in self._items:
                             other.expanded = False
                         item.expanded = True

@@ -8,6 +8,7 @@ from typing import Dict, Optional, Tuple, Union
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
 
@@ -29,8 +30,21 @@ class Progress(Component):
         progress = Progress(indeterminate=True)
     """
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
-    _size: ComponentSize
+    # ── 声明式属性（reactive_attr）──
+    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    max_value: float = reactive_attr(default=100, invalidates="repaint")
+    indeterminate = reactive_attr(default=False, invalidates="repaint")
+    circle = reactive_attr(default=False, invalidates="layout")
+    show_text = reactive_attr(default=False, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    track_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    stroke_width: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    bar_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    circle_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+
+    # value 保留手写 property：setter 含范围钳制（0~100）逻辑
+    _value: float
 
     @property
     def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
@@ -50,18 +64,6 @@ class Progress(Component):
                 "circle_size": t.progress_circle_size_large,
             },
         }
-
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value: Union[ComponentSize, str]):
-        converted = self.convert_enum(value, ComponentSize)
-        if self._size == converted:
-            return
-        self._size = converted
-        self.request_layout()
 
     @property
     def value(self) -> float:
@@ -103,9 +105,6 @@ class Progress(Component):
             circle_size: 环形进度条尺寸（None 使用 size 档位默认值）
             font_size: 百分比文字字体大小（None 使用 size 档位默认值）
         """
-        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
-        self._size = ComponentSize.DEFAULT
-
         super().__init__(**kwargs)
 
         self.value = value
@@ -124,139 +123,49 @@ class Progress(Component):
         self._animation_active = False
 
     @property
-    def max_value(self) -> float:
-        return self._max_value
-
-    @max_value.setter
-    def max_value(self, val: float):
-        self._max_value = val
-        self.request_repaint()
-
-    @property
-    def indeterminate(self) -> bool:
-        return self._indeterminate
-
-    @indeterminate.setter
-    def indeterminate(self, val: bool):
-        self._indeterminate = val
-        self.request_repaint()
-
-    @property
-    def circle(self) -> bool:
-        return self._circle
-
-    @circle.setter
-    def circle(self, val: bool):
-        self._circle = val
-        self.request_layout()
-
-    @property
-    def show_text(self) -> bool:
-        return self._show_text
-
-    @show_text.setter
-    def show_text(self, val: bool):
-        self._show_text = val
-        self.request_repaint()
-
-    @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, val: Optional[Color]):
-        self._color = val
-        self.request_repaint()
-
-    @property
-    def track_color(self) -> Optional[Color]:
-        return self._track_color
-
-    @track_color.setter
-    def track_color(self, val: Optional[Color]):
-        self._track_color = val
-        self.request_repaint()
-
-    @property
-    def stroke_width(self) -> Optional[int]:
-        return self._stroke_width
-
-    @stroke_width.setter
-    def stroke_width(self, val: Optional[int]):
-        self._stroke_width = val
-        self.request_repaint()
-
-    @property
-    def bar_height(self) -> Optional[int]:
-        return self._bar_height
-
-    @bar_height.setter
-    def bar_height(self, val: Optional[int]):
-        self._bar_height = val
-        self.request_layout()
-
-    @property
-    def circle_size(self) -> Optional[int]:
-        return self._circle_size
-
-    @circle_size.setter
-    def circle_size(self, val: Optional[int]):
-        self._circle_size = val
-        self.request_layout()
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, val: Optional[int]):
-        self._font_size = val
-        self.request_repaint()
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的进度条颜色（用户值优先于默认主色）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return theme_manager.current_theme.primary
 
     @property
     def effective_track_color(self) -> Color:
         """最终生效的轨道颜色（用户值优先于默认值，antd 语义为 fill 系列）。"""
-        if self._track_color is not None:
-            return self._track_color
+        if self.track_color is not None:
+            return self.track_color
         return theme_manager.current_theme.fill_secondary
 
     @property
     def effective_bar_height(self) -> int:
         """最终生效的线性进度条高度（用户值优先于 size 档位默认值）。"""
-        if self._bar_height is not None:
-            return int(self._bar_height)
-        return self._SIZE_CONFIG[self._size]["bar_height"]
+        if self.bar_height is not None:
+            return int(self.bar_height)
+        return self._SIZE_CONFIG[self.size]["bar_height"]
 
     @property
     def effective_circle_size(self) -> int:
         """最终生效的环形进度条尺寸（用户值优先于 size 档位默认值）。"""
-        if self._circle_size is not None:
-            return int(self._circle_size)
-        return self._SIZE_CONFIG[self._size]["circle_size"]
+        if self.circle_size is not None:
+            return int(self.circle_size)
+        return self._SIZE_CONFIG[self.size]["circle_size"]
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于默认值）。"""
-        if self._font_size is not None:
-            return self._font_size
+        if self.font_size is not None:
+            return self.font_size
         return theme_manager.current_theme.font_size_base
 
     @property
     def percentage(self) -> float:
-        if self._max_value <= 0:
+        if self.max_value <= 0:
             return 0
-        return (self._value / self._max_value) * 100
+        return (self._value / self.max_value) * 100
 
     def mount(self):
         super().mount()
-        if self._indeterminate:
+        if self.indeterminate:
             self._start_animation()
 
     def _start_animation(self):
@@ -286,13 +195,13 @@ class Progress(Component):
         return self._animation_active and self.visible
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self._circle:
+        if self.circle:
             s = self.effective_circle_size
             return (s, s)
         else:
             w = 200
             h = self.effective_bar_height
-            if self._show_text:
+            if self.show_text:
                 h = max(h, self.effective_font_size + 4)
             return (w, h)
 
@@ -303,7 +212,7 @@ class Progress(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self._circle:
+        if self.circle:
             self._render_circle(context)
         else:
             self._render_bar(context)
@@ -322,7 +231,7 @@ class Progress(Component):
             radius=r,
         )
 
-        if self._indeterminate:
+        if self.indeterminate:
             bar_width = self.width * 0.3
             offset = self._anim_offset % (self.width + bar_width) - bar_width
             fill_rect = Rect(offset, bar_y, bar_width, bar_h)
@@ -344,7 +253,7 @@ class Progress(Component):
                     radius=r,
                 )
 
-        if self._show_text and not self._indeterminate:
+        if self.show_text and not self.indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=self.effective_font_size, weight=400)
             text_color = theme_manager.current_theme.text
@@ -361,7 +270,7 @@ class Progress(Component):
 
     def _render_circle(self, context: IGraphicsContext):
         size = self.effective_circle_size
-        stroke = self._stroke_width or max(4, size // 10)
+        stroke = self.stroke_width or max(4, size // 10)
         # 局部坐标：圆心即 (size/2, size/2)
         cx = size / 2
         cy = size / 2
@@ -373,7 +282,7 @@ class Progress(Component):
             fill_color=self.effective_track_color,
         )
 
-        if not self._indeterminate:
+        if not self.indeterminate:
             pct = self.percentage / 100
             start_angle = -90
             sweep_angle = 360 * pct
@@ -387,7 +296,7 @@ class Progress(Component):
                 stroke,
             )
 
-        if self._show_text and not self._indeterminate:
+        if self.show_text and not self.indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=max(10, size // 5), weight=700)
             text_color = theme_manager.current_theme.text

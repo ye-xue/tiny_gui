@@ -10,6 +10,7 @@ from ...core.logger import logger
 from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap_to_cluster_boundary
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ComponentType
 
@@ -58,23 +59,25 @@ def _get_color_map() -> Dict[ComponentType, Color]:
 class Text(Component):
     """文本组件 - 支持选择复制"""
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    # ── 声明式属性（reactive_attr）──
+    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+    bold = reactive_attr(default=False, invalidates="repaint")
+    max_width: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    wrap = reactive_attr(default=False, invalidates="layout")
+    selectable = reactive_attr(default=True, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # text/size/font_size/ellipsis 保留手写 property：setter 含测量缓存/分行缓存清理逻辑
     _text: str
-    _type: ComponentType
     _size: ComponentSize
+    _font_size: Optional[int]
+    _ellipsis: bool
     _measured_size: Optional[Tuple[float, float]]
     _lines: List[str]
     _line_prefix_sums: List[int]
     _line_heights: List[float]
     _selection_rects: Optional[List[Tuple[float, float, float, float]]]
-    _bold: bool
-    _max_width: Optional[int]
-    _wrap: bool
-    _ellipsis: bool
     _is_truncated: bool
-    _color: Optional[Color]
-    _font_size: Optional[int]
-    _selectable: bool
 
     @property
     def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
@@ -116,18 +119,6 @@ class Text(Component):
         self.request_layout()  # ← 已包含 request_repaint()
 
     @property
-    def type(self):
-        return self._type
-
-    @type.setter
-    def type(self, value):
-        converted = self.convert_enum(value, ComponentType)
-        if self._type == converted:
-            return
-        self._type = converted
-        self.request_repaint()
-
-    @property
     def font_size(self):
         return self._font_size
 
@@ -147,39 +138,6 @@ class Text(Component):
         if self._font_size is not None:
             return int(self._font_size)
         return self._SIZE_CONFIG[self._size]["font_size"]
-
-    @property
-    def bold(self):
-        return self._bold
-
-    @bold.setter
-    def bold(self, value):
-        if self._bold == value:
-            return
-        self._bold = value
-        self.request_repaint()  # ← 只重绘，不需要重新布局
-
-    @property
-    def max_width(self):
-        return self._max_width
-
-    @max_width.setter
-    def max_width(self, value):
-        if self._max_width == value:
-            return
-        self._max_width = value
-        self.request_layout()  # ← 已包含 request_repaint()
-
-    @property
-    def wrap(self):
-        return self._wrap
-
-    @wrap.setter
-    def wrap(self, value):
-        if self._wrap == value:
-            return
-        self._wrap = value
-        self.request_layout()  # ← 已包含 request_repaint()
 
     @property
     def ellipsis(self) -> bool:
@@ -204,16 +162,6 @@ class Text(Component):
     def is_truncated(self) -> bool:
         """最近一次布局是否发生了省略号截断（供 tooltip 提示判断）。"""
         return self._is_truncated
-
-    @property
-    def selectable(self):
-        return self._selectable
-
-    @selectable.setter
-    def selectable(self, value):
-        if self._selectable != value:
-            self._selectable = value
-            self.request_repaint()
 
     def _invalidate_selection_geometry(self):
         """选择变更：失效几何缓存并在条件允许时立即重建（render 只读缓存）"""
@@ -240,25 +188,14 @@ class Text(Component):
         self._invalidate_selection_geometry()
 
     @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        if self._color == value:
-            return
-        self._color = value
-        self.request_repaint()
-
-    @property
     def effective_color(self) -> Color:
         """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取。
 
         DEFAULT 对齐 EP el-text 默认色（text-color-regular）。
         颜色映射按主题实例缓存（见 `_get_color_map`），热路径零重复构建。
         """
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return _get_color_map().get(self.type, theme_manager.current_theme.default_color)
 
     def __init__(
@@ -289,19 +226,13 @@ class Text(Component):
             color: 自定义文本颜色（None 表示根据 type 从主题获取）
             key: 组件标识
         """
-        # 各 setter 有相等性守卫（守卫会先读字段），必须前置初始化
-        self._selectable = True
-        self._color = None
+        super().__init__(key=key)
+
+        # text/size/font_size/ellipsis setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._text = ""
-        self._type = ComponentType.DEFAULT
         self._size = ComponentSize.DEFAULT
         self._font_size = None
-        self._bold = False
-        self._max_width = None
-        self._wrap = False
         self._ellipsis = False
-
-        super().__init__(key=key)
 
         # 纯内部状态（无 property）
         self._measured_size = None
@@ -315,7 +246,7 @@ class Text(Component):
         self.selectable = selectable
         self.color = color
         self.text = text
-        self.type = type
+        self.type = self.convert_enum(type, ComponentType)
         self.size = self.convert_enum(size, ComponentSize)
         self.font_size = font_size
         self.bold = bold
@@ -359,10 +290,10 @@ class Text(Component):
         cache_key = (
             self._text,
             self.effective_font_size,
-            self._bold,
-            self._wrap,
+            self.bold,
+            self.wrap,
             self._ellipsis,
-            self._max_width,
+            self.max_width,
             constraints.min_width,
             constraints.max_width,
             constraints.min_height,
@@ -478,7 +409,7 @@ class Text(Component):
         if self._selection_rects is not None:
             return self._selection_rects
 
-        if not self._selectable or not self.has_selection() or not self._lines:
+        if not self.selectable or not self.has_selection() or not self._lines:
             self._selection_rects = []
             return self._selection_rects
 

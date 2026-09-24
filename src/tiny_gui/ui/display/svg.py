@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple, cast
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 
 
@@ -42,6 +43,9 @@ class Svg(Component):
     _EPSILON = 1e-10
     DEFAULT_VIEW_BOX = 24.0
 
+    # ── 声明式属性（reactive_attr）──
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
     _preparsed_cache: Optional[List[List[Tuple[Any, ...]]]]
 
     def __init__(self, svg: str = "", color: Optional[Color] = None, **kwargs):
@@ -52,8 +56,6 @@ class Svg(Component):
         """
         super().__init__(**kwargs)
 
-        # color setter 有相等性守卫，需前置初始化默认值
-        self._color = None
         self.svg = svg
         self.color = color
 
@@ -89,23 +91,10 @@ class Svg(Component):
         self.request_repaint()
 
     @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        new_color = value
-        if getattr(self, "_color", None) != new_color:
-            self._color = new_color
-            self.request_repaint()
-
-    _color: Optional[Color]
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的颜色（未指定时使用主题 text，对齐 antd colorText）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return theme_manager.current_theme.text
 
     @property
