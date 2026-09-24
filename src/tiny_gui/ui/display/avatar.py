@@ -8,6 +8,7 @@ from typing import Dict, Optional, Tuple, Union
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
 
@@ -30,7 +31,15 @@ class Avatar(Component):
         Avatar(src="avatar.png")
     """
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    # ── 声明式属性（reactive_attr）──
+    text = reactive_attr(default="", invalidates="repaint")
+    src: Optional[Union[str, bytes]] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    text_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    circle = reactive_attr(default=True, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+
+    # size 保留手写 property：接受「数值像素 / 枚举档位 / 字符串」三态特殊转换
     _size: Optional[Union[int, ComponentSize]]
 
     @property
@@ -87,78 +96,24 @@ class Avatar(Component):
         self.font_size = font_size
 
     @property
-    def circle(self) -> bool:
-        return self._circle
-
-    @circle.setter
-    def circle(self, value: bool):
-        self._circle = value
-        self.request_repaint()
-
-    @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        self._color = value
-        self.request_repaint()
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的背景色（用户值优先于默认主色）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return theme_manager.current_theme.primary
-
-    @property
-    def text_color(self) -> Optional[Color]:
-        return self._text_color
-
-    @text_color.setter
-    def text_color(self, value: Optional[Color]):
-        self._text_color = value
-        self.request_repaint()
 
     @property
     def effective_text_color(self) -> Color:
         """最终生效的文字色（用户值优先于默认白色）。"""
-        if self._text_color is not None:
-            return self._text_color
+        if self.text_color is not None:
+            return self.text_color
         return theme_manager.current_theme.white
-
-    @property
-    def src(self) -> Optional[Union[str, bytes]]:
-        return self._src
-
-    @src.setter
-    def src(self, value: Optional[Union[str, bytes]]):
-        self._src = value
-        self.request_repaint()
-
-    @property
-    def text(self) -> str:
-        return self._text
-
-    @text.setter
-    def text(self, value: str):
-        self._text = value
-        self.request_repaint()
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, value: Optional[int]):
-        self._font_size = value
-        self.request_repaint()
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于默认值）。"""
-        if self._font_size is not None:
-            return self._font_size
+        if self.font_size is not None:
+            return self.font_size
         return theme_manager.current_theme.font_size_base
 
     @property
@@ -191,10 +146,10 @@ class Avatar(Component):
 
     def render(self, context: IGraphicsContext):
         s = min(self.width, self.height)
-        radius = s / 2 if self._circle else theme_manager.current_theme.border_radius_sm
+        radius = s / 2 if self.circle else theme_manager.current_theme.border_radius_sm
 
         if self.src:
-            if self._circle:
+            if self.circle:
                 context.save_clip()
                 path = context.create_path()
                 # 局部坐标：圆心即 (s/2, s/2)
@@ -222,7 +177,7 @@ class Avatar(Component):
             )
 
             if self.text:
-                display_char = self._text[0] if self._text else ""
+                display_char = self.text[0] if self.text else ""
                 font_size = self.effective_font_size
                 font = Font(size=font_size, weight=700)
                 text_color = self.effective_text_color

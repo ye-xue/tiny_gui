@@ -20,12 +20,17 @@ from ...core.logger import logger
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import DividerDirection
 
 
 class Divider(Component):
     """分割线组件 - Ant Design风格"""
+
+    # ── 声明式属性（reactive_attr）──
+    dashed = reactive_attr(default=False, invalidates="repaint")
+    custom_line_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
     def __init__(
         self,
@@ -53,13 +58,13 @@ class Divider(Component):
         super().__init__(**kwargs)
 
         self.text = text
-        self.dashed = dashed
         self.direction = self.convert_enum(direction, DividerDirection)
+        self.dashed = dashed
         self._line_width = line_width
         self._margin_vertical = margin_vertical
         self._margin_horizontal = margin_horizontal
         self._text_padding = text_padding
-        self._custom_line_color = line_color
+        self.custom_line_color = line_color
         # 布局阶段缓存的文字测量结果（render 只读缓存，不逐帧测量平台）
         self._text_metrics: Optional[Tuple[float, float]] = None
 
@@ -72,15 +77,6 @@ class Divider(Component):
         self._text = value
         self._text_metrics = None
         self.request_layout()
-
-    @property
-    def dashed(self) -> bool:
-        return self._dashed
-
-    @dashed.setter
-    def dashed(self, value: bool):
-        self._dashed = value
-        self.request_repaint()
 
     @property
     def direction(self) -> DividerDirection:
@@ -142,15 +138,6 @@ class Divider(Component):
     def text_padding(self, value: int):
         self._text_padding = value
         self.request_layout()
-
-    @property
-    def custom_line_color(self) -> Optional[Color]:
-        return self._custom_line_color
-
-    @custom_line_color.setter
-    def custom_line_color(self, value: Optional[Color]):
-        self._custom_line_color = value
-        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         """分割线首选大小 - 将 margin 和内容尺寸纳入计算"""

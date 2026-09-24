@@ -11,6 +11,7 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from .svg import Svg
 
@@ -41,6 +42,9 @@ class Icon(Component):
         from tiny_gui.ui.display.icons import Home
         icon = Home(size=24)
     """
+
+    # ── 声明式属性（reactive_attr）──
+    icon_size: float = reactive_attr(default=16.0, invalidates="layout")
 
     def __init__(
         self,
@@ -153,16 +157,6 @@ class Icon(Component):
         self.request_repaint()
 
     @property
-    def icon_size(self) -> float:
-        return self._icon_size
-
-    @icon_size.setter
-    def icon_size(self, value: float):
-        if getattr(self, "_icon_size", None) != value:
-            self._icon_size = value
-            self.request_layout()
-
-    @property
     def color(self) -> Optional[Color]:
         return self._color
 
@@ -228,11 +222,11 @@ class Icon(Component):
     # ==================== 布局与渲染 ====================
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (self._icon_size, self._icon_size)
+        return (self.icon_size, self.icon_size)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self.width = max(constraints.min_width, min(self._icon_size, constraints.max_width))
-        self.height = max(constraints.min_height, min(self._icon_size, constraints.max_height))
+        self.width = max(constraints.min_width, min(self.icon_size, constraints.max_width))
+        self.height = max(constraints.min_height, min(self.icon_size, constraints.max_height))
 
         # 布局 Svg 子组件
         for child in self._children:
@@ -262,7 +256,7 @@ class Icon(Component):
                     child.paint(context)
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
-        font_size = int(self._icon_size)
+        font_size = int(self.icon_size)
         font = Font(size=font_size, weight=400)
 
         # 测量文本宽度，自动缩小字体以适配图标边界
@@ -286,8 +280,8 @@ class Icon(Component):
     def _cache_id(self) -> tuple:
         w = self._get_svg_widget()
         if w:
-            return ("bmp", hash(w.svg), self._icon_size, self.effective_color)
-        return ("bmp", 0, self._icon_size, self.effective_color)
+            return ("bmp", hash(w.svg), self.icon_size, self.effective_color)
+        return ("bmp", 0, self.icon_size, self.effective_color)
 
     @staticmethod
     def _tokenize(data: str) -> List[str]:
