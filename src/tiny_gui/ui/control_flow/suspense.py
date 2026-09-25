@@ -129,7 +129,7 @@ class Suspense(Component):
             return
 
         with suspense_scope(self):
-            child = self._child_builder()
+            child = self._run_builder(self._child_builder)
 
         if not isinstance(child, Component):
             raise TypeError(
@@ -138,22 +138,30 @@ class Suspense(Component):
         self._attach_child(child, "child")
 
     def _show_fallback(self) -> None:
-        self._destroy_child()
-        if self._fallback is None:
-            self._showing = None
-            self.visible = False
-            return
-        child = self._fallback()
-        if not isinstance(child, Component):
-            raise TypeError(
-                f"Suspense 的 fallback 必须返回 Component 实例，实际返回: {type(child).__name__}"
-            )
-        self._attach_child(child, "fallback")
+        # _building 守卫：fallback 子树挂载期间读取的 resource 注册到 pending
+        # 集合后直接返回（避免 _sync 重入 _show_fallback 造成半构建状态）
+        self._building = True
+        try:
+            self._destroy_child()
+            if self._fallback is None:
+                self._showing = None
+                self.visible = False
+                return
+            child = self._run_builder(self._fallback)
+            if not isinstance(child, Component):
+                raise TypeError(
+                    f"Suspense 的 fallback 必须返回 Component 实例，实际返回: {type(child).__name__}"
+                )
+            self._attach_child(child, "fallback")
+        finally:
+            self._building = False
 
     def _attach_child(self, child: Component, showing: str) -> None:
         child.parent = self
-        if self._is_mounted and hasattr(child, "mount"):
-            child.mount()
+        # 在 suspense 边界作用域内挂载：函数组件 setup / 子树首次构建期间
+        # 读取的 resource 也注册到本边界（不限于 builder 直接构造期）
+        with suspense_scope(self):
+            self._mount_child(child)
         self._current_children.append(child)
         self._children.append(child)
         self._showing = showing

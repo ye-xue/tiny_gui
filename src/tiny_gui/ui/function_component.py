@@ -92,15 +92,14 @@ class FunctionComponent(Component):
         self._build()
 
     def _build(self):
-        result = self._fn(self._props)
+        result = self._run_builder(self._fn, self._props)
         if not isinstance(result, Component):
             raise ValueError(
                 f"函数组件 {getattr(self._fn, '__name__', self._fn)!r} 必须返回 Component 实例，"
                 f"实际返回: {type(result).__name__}"
             )
         result.parent = self
-        if self._is_mounted and hasattr(result, "mount"):
-            result.mount()
+        self._mount_child(result)
         self._current_children.append(result)
         self._children.append(result)
         self.request_layout()

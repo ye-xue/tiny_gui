@@ -1,7 +1,8 @@
 """Suspense 组件测试
 
 覆盖：pending 进入切 fallback、完成切回、嵌套边界归属（最近优先）、
-fallback 期间子组件已卸载（无僵尸订阅）、source 重拉再次进入 fallback。
+fallback 期间子组件已卸载（无僵尸订阅）、source 重拉再次进入 fallback、
+函数组件子树（mount 期读取）注册到边界。
 """
 
 from tiny_gui import create_memo, create_signal
@@ -9,6 +10,7 @@ from tiny_gui.core import create_resource
 from tiny_gui.ui import Column
 from tiny_gui.ui.control_flow import Suspense
 from tiny_gui.ui.display.text import Text
+from tiny_gui.ui.function_component import component
 
 
 class FakeScheduler:
@@ -184,3 +186,53 @@ def test_unmount_clears_pending_and_children():
     # 完成后台请求不应触发已卸载边界的重建
     sched.complete("late")
     assert s._current_children == []
+
+
+def test_function_component_subtree_registers_with_boundary():
+    """函数组件子树：mount 期读取的 resource 也注册到边界（挂载作用域）"""
+    sched = FakeScheduler()
+    data, _ = create_resource(lambda _: "x", scheduler=sched.submit)
+
+    @component
+    def Content(props):
+        # fn 在 child mount 期间执行（而非 builder 直接构造期）：
+        # memo 绑定在 Text 构造时立即求值 → 读取 resource
+        return Text(text=create_memo(lambda: f"value={data()}"))
+
+    s = Suspense(fallback=lambda: Text(text="loading"), child=lambda: Content())
+    s.mount()
+
+    assert s._showing == "fallback", "fn 子树 pending 应注册到边界"
+
+    sched.complete("done")
+    assert s._showing == "child"
+    # FunctionComponent 宿主 → fn 返回的 Text
+    assert s._current_children[0]._current_children[0].text == "value=done"
+
+
+def test_fallback_subtree_registers_with_boundary():
+    """fallback 子树：mount 期读取的 resource 也注册（不重入、状态一致）"""
+    child_sched = FakeScheduler()
+    fallback_sched = FakeScheduler()
+    data, _ = create_resource(lambda _: "x", scheduler=child_sched.submit)
+    extra, _ = create_resource(lambda _: "y", scheduler=fallback_sched.submit)
+
+    @component
+    def Loading(props):
+        return Text(text=create_memo(lambda: f"pending={extra()}"))
+
+    s = Suspense(
+        fallback=lambda: Loading(),
+        child=lambda: Text(text=create_memo(lambda: f"value={data()}")),
+    )
+    s.mount()
+
+    assert s._showing == "fallback"
+    assert len(s._pending_resources) == 2, "child pending + fallback pending 均注册"
+
+    child_sched.complete("done")
+    assert s._showing == "fallback", "fallback 自身读取的资源仍 pending"
+
+    fallback_sched.complete("done2")
+    assert s._showing == "child"
+    assert _child_text(s) == "value=done"

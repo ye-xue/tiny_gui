@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple, Type, TypeVar, Union, cast
 
+from ..core.context import ContextNode, context_scope, current_context_node
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
 from ..core.logger import logger
@@ -338,6 +339,8 @@ class Component:
         self._effect_cleanups: list = []
         # 组件生命周期 owner：on_mount 内 on_cleanup 的注册目标（unmount 时 dispose）
         self._lifecycle_owner: Optional[Owner] = None
+        # context 作用域节点：mount 时捕获（子树继承 / 晚到 builder 重建恢复用）
+        self._context_node: Optional[ContextNode] = None
 
         self.parent = None
 
@@ -974,31 +977,70 @@ class Component:
         实例可以安全地"移除→重新加入"组件树并继续响应数据变化。
         """
         if not self._is_mounted:
-            # 1. 调用挂载前钩子
-            self.before_mount()
+            # 0. 捕获挂载时的 context 作用域节点（供晚到的 builder 重建恢复），
+            #    整个挂载遍历在该作用域内执行（子树沿组件树继承 context）
+            self._context_node = current_context_node()
+            with context_scope(self._context_node):
+                # 1. 调用挂载前钩子
+                self.before_mount()
 
-            # 2. 标记为已挂载
-            self._is_mounted = True
+                # 2. 标记为已挂载
+                self._is_mounted = True
 
-            # 3. 重建卸载时保留的属性绑定（绑定可重建语义）
-            if self._detached_bindings:
-                from ..core.binding import bind
+                # 3. 重建卸载时保留的属性绑定（绑定可重建语义）
+                if self._detached_bindings:
+                    from ..core.binding import bind
 
-                detached = self._detached_bindings
-                self._detached_bindings = {}
-                for prop_name, getter in detached.items():
-                    cleanup = bind(self, **{prop_name: getter})
-                    self._reactive_bindings[prop_name] = ReactiveBinding(cleanup=cleanup, getter=getter)
+                    detached = self._detached_bindings
+                    self._detached_bindings = {}
+                    for prop_name, getter in detached.items():
+                        cleanup = bind(self, **{prop_name: getter})
+                        self._reactive_bindings[prop_name] = ReactiveBinding(cleanup=cleanup, getter=getter)
 
-            # 4. 调用挂载后钩子（组件生命周期 owner：on_cleanup 注册到这里）
-            self._lifecycle_owner = create_owner()
-            with owner_scope(self._lifecycle_owner):
-                self.on_mount()
+                # 4. 调用挂载后钩子（组件生命周期 owner：on_cleanup 注册到这里）
+                self._lifecycle_owner = create_owner()
+                with owner_scope(self._lifecycle_owner):
+                    self.on_mount()
 
-            # 5. 递归挂载子组件
-            for child in self.all_children:
-                if hasattr(child, "mount"):
-                    child.mount()
+                # 5. 递归挂载子组件
+                for child in self.all_children:
+                    if hasattr(child, "mount"):
+                        child.mount()
+
+    def _run_builder(self, builder: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        """在组件捕获的 context 作用域内执行 builder（控制流 / 函数组件内部用）
+
+        mount 遍历期间由 mount() 的 context_scope 自然覆盖；此方法保证
+        「mount 之后由信号触发的晚到重建」（Show 的 when 翻转、Switch 分支
+        切换、For 数据刷新、Dynamic 类型切换等）仍能读到正确的 context。
+        """
+        with context_scope(self._effective_context_node()):
+            return builder(*args, **kwargs)
+
+    def _effective_context_node(self) -> Optional[ContextNode]:
+        """本组件生效的 context 作用域节点
+
+        优先返回挂载时捕获的节点；未捕获（绕过基类 mount 的效果包装组件等）
+        时沿组件父链向上取最近祖先节点的节点——动态 add_child 到这类组件
+        仍能继承正确的 context。
+        """
+        node: Optional[Component] = self
+        while node is not None:
+            if node._context_node is not None:
+                return node._context_node
+            node = node.parent
+        return None
+
+    def _mount_child(self, child: "Component") -> None:
+        """在组件生效的 context 作用域内挂载子组件（晚到重建 / 动态新增用）
+
+        挂载遍历期间由 mount() 的 context_scope 覆盖；控制流组件在 mount
+        之后重建、运行时动态 add_child 等路径经此恢复作用域，保证子树
+        挂载时捕获到正确的 context 节点。
+        """
+        if self._is_mounted and hasattr(child, "mount"):
+            with context_scope(self._effective_context_node()):
+                child.mount()
 
     def unmount(self):
         """
@@ -1395,8 +1437,7 @@ class Component:
         """
         child.parent = self
         self._children.append(child)
-        if self._is_mounted and hasattr(child, "mount"):
-            child.mount()
+        self._mount_child(child)
 
     def remove_child(self, child: "Component"):
         if child in self._children:
@@ -1427,8 +1468,7 @@ class Component:
         """
         child.parent = self
         self._children.insert(index, child)
-        if self._is_mounted and hasattr(child, "mount"):
-            child.mount()
+        self._mount_child(child)
 
     def remove_child_at(self, index: int) -> "Component":
         """
@@ -1461,8 +1501,7 @@ class Component:
 
         new_child.parent = self
         self._children[index] = new_child
-        if self._is_mounted and hasattr(new_child, "mount"):
-            new_child.mount()
+        self._mount_child(new_child)
 
     def swap_children(self, i: int, j: int):
         """

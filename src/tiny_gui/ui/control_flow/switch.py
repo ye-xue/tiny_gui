@@ -168,7 +168,7 @@ class Switch(Component):
             if not case.builder:
                 continue
 
-            component = untrack(case.builder)
+            component = untrack(lambda: self._run_builder(case.builder))
             if component is None:
                 continue
             if not isinstance(component, Component):
@@ -179,7 +179,8 @@ class Switch(Component):
             return index, component
 
         if self._fallback is not None:
-            component = untrack(self._fallback)
+            fallback = self._fallback
+            component = untrack(lambda: self._run_builder(fallback))
             if component is not None:
                 if not isinstance(component, Component):
                     raise TypeError(
@@ -233,8 +234,7 @@ class Switch(Component):
     def _create_child(self, child):
         child.parent = self
 
-        if self._is_mounted and hasattr(child, "mount"):
-            child.mount()
+        self._mount_child(child)
 
         self._current_children.append(child)
         self._children.append(child)

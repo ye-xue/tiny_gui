@@ -90,15 +90,14 @@ class Dynamic(Component):
                 f"Dynamic 的 component 必须是 Component 类或工厂函数，收到 {type(factory).__name__}"
             )
 
-        child = factory(**self.props)
+        child = self._run_builder(factory, **self.props)
         if not isinstance(child, Component):
             raise ValueError(
                 f"Dynamic 的 component 构造结果必须是 Component 实例，实际返回: {type(child).__name__}"
             )
 
         child.parent = self
-        if self._is_mounted and hasattr(child, "mount"):
-            child.mount()
+        self._mount_child(child)
         self._current_children.append(child)
         self._children.append(child)
         self.visible = True

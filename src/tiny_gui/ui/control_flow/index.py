@@ -126,14 +126,13 @@ class Index(Component):
             if self._builder is None:
                 break
             item = self._item_getter(index)
-            child = self._builder(item, index) if accepts_index else self._builder(item)
+            child = self._run_builder(self._builder, item, index) if accepts_index else self._run_builder(self._builder, item)
             if not isinstance(child, Component):
                 raise TypeError(
                     f"Index 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
                 )
             child.parent = self
-            if self._is_mounted and hasattr(child, "mount"):
-                child.mount()
+            self._mount_child(child)
             self._current_children.append(child)
             self._children.append(child)
 

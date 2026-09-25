@@ -31,12 +31,14 @@ from .core import (
     Color,
     Router,
     TaskPriority,
+    create_context,
     create_effect,
     create_memo,
     create_selector,
     create_signal,
     on,
     run_in_background,
+    use_context,
 )
 from .theme import SeedTokens, Theme, theme_manager
 from .ui import (
@@ -68,6 +70,8 @@ __all__ = [
     "create_memo",
     "create_effect",
     "create_selector",
+    "create_context",
+    "use_context",
     "on",
     # 后台任务
     "run_in_background",

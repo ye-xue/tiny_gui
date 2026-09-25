@@ -127,7 +127,7 @@ class ErrorBoundary(Component):
             owner.error_handler = self._handle_error
             self._boundary_owner = owner
             with owner_scope(owner):
-                child = self._child_builder()
+                child = self._run_builder(self._child_builder)
         except Exception as exc:
             # builder 构造期间异常（控制流 builder 等）
             self._set_error(exc)
@@ -159,7 +159,7 @@ class ErrorBoundary(Component):
             self._showing = None
             self.visible = False
             return
-        child = self._fallback(exc)
+        child = self._run_builder(self._fallback, exc)
         if not isinstance(child, Component):
             raise TypeError(
                 f"ErrorBoundary 的 fallback 必须返回 Component 实例，实际返回: {type(child).__name__}"
@@ -168,8 +168,7 @@ class ErrorBoundary(Component):
 
     def _attach_child(self, child: Component, showing: str) -> None:
         child.parent = self
-        if self._is_mounted and hasattr(child, "mount"):
-            child.mount()
+        self._mount_child(child)
         self._current_children.append(child)
         self._children.append(child)
         self._showing = showing

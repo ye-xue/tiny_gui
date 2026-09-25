@@ -228,7 +228,7 @@ class Show(Component):
             return
 
         use_value = self._keyed and builder is self._builder and self._builder_accepts_value()
-        child = builder(self._when) if use_value else builder()
+        child = self._run_builder(builder, self._when) if use_value else self._run_builder(builder)
         if not isinstance(child, Component):
             raise TypeError(
                 f"Show 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
@@ -236,8 +236,7 @@ class Show(Component):
 
         child.parent = self
 
-        if self._is_mounted and hasattr(child, "mount"):
-            child.mount()
+        self._mount_child(child)
 
         self._current_children.append(child)
         self._children.append(child)

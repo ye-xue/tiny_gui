@@ -27,6 +27,7 @@ from .animation import (
 )
 from .background import BackgroundTask, run_in_background
 from .binding import bind
+from .context import Context, create_context, use_context
 from .current_window import get_current_window, set_current_window
 from .event_loop import EventLoop, PriorityTask, TaskPriority
 from .events import (
@@ -116,6 +117,10 @@ __all__ = [
     # ✅ key 化选择（SolidJS createSelector）
     "create_selector",  # 创建 key 化选择器谓词（列表选中态 O(1) 更新）
     "Selector",  # 选择器类型（可调用谓词 + dispose）
+    # ✅ 上下文注入（SolidJS createContext / useContext）
+    "create_context",  # 创建上下文令牌（跨层级依赖注入）
+    "use_context",  # 读取最近 Provider 注入值（setup 阶段调用）
+    "Context",  # 上下文令牌类型
     # ✅ 数据绑定（桥接响应式数据与组件属性）
     "bind",  # 将 Signal/Memo 绑定到任意对象的属性
     # 路由系统

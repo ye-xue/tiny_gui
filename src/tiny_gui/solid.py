@@ -28,6 +28,7 @@ from typing import Any, Callable, List, Union
 from .core import (
     BackgroundTask,
     batch,
+    create_context,
     create_effect,
     create_memo,
     create_resource,
@@ -43,6 +44,7 @@ from .core import (
     run_in_background,
     untrack,
     unwrap,
+    use_context,
 )
 from .ui import Component, Window
 from .ui import __all__ as _ui_all
@@ -92,6 +94,9 @@ _CORE_EXPORTS: List[Any] = [
     is_reactive,
     # key 化选择（列表选中态 O(1) 更新）
     create_selector,
+    # 上下文注入（跨层级依赖传递）
+    create_context,
+    use_context,
     # store
     create_store,
     produce,

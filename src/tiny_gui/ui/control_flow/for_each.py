@@ -296,10 +296,13 @@ class For(Component):
                 if existing_child is not None and hasattr(existing_child, "unmount"):
                     existing_child.unmount()
 
-                child = self._builder(item, index) if accepts_index else self._builder(item)
+                child = (
+                    self._run_builder(self._builder, item, index)
+                    if accepts_index
+                    else self._run_builder(self._builder, item)
+                )
                 child.parent = self
-                if self._is_mounted and hasattr(child, "mount"):
-                    child.mount()
+                self._mount_child(child)
 
             new_item_map[item_key] = child
             new_source_map[item_key] = item_source

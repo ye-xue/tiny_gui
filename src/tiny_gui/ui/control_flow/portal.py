@@ -96,8 +96,9 @@ class Portal(Component):
             raise RuntimeError("Portal 必须挂载在 Window 组件树中（找不到 overlay_stack）")
 
         self._child.parent = self
-        # 入栈即挂载（OverlayStack 契约）
-        window.overlay_stack.push(self._child, layer_name=self._layer)
+        # 入栈即挂载（OverlayStack 契约）：在 Portal 捕获的 context 作用域内
+        # 挂载，保证 child 晚到重建/首次 push（如 child setter）也能读到 context
+        self._run_builder(lambda: window.overlay_stack.push(self._child, layer_name=self._layer))
         self._pushed = True
 
     def _pop(self, destroy: bool) -> None:

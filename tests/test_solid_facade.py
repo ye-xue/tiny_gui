@@ -30,6 +30,9 @@ def test_facade_imports_all_expected_names():
         "reconcile",
         "unwrap",
         "create_resource",
+        "create_selector",
+        "create_context",
+        "use_context",
         "run_in_background",
         "BackgroundTask",
     ]
@@ -43,6 +46,7 @@ def test_facade_imports_all_expected_names():
         "Portal",
         "Suspense",
         "ErrorBoundary",
+        "Provider",
     ]
     expected_component = ["component", "FunctionComponent", "Props", "render"]
 

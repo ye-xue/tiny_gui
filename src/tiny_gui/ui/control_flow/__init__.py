@@ -17,6 +17,7 @@
 - Portal: 浮层挂载组件（渲染进 OverlayStack）
 - Suspense: 异步数据边界（pending resource → fallback）
 - ErrorBoundary: 错误边界（子树异常 → fallback，支持 reset 恢复）
+- Provider: 上下文提供组件（create_context / use_context 的注入点）
 
 注意：Visible / Disabled 已迁移至 tiny_gui.ui.effects 模块，
 它们是"效果包装组件"（始终持有子组件，仅修改渲染/行为），
@@ -29,6 +30,7 @@ from .for_each import For
 from .index import Index
 from .match import Match
 from .portal import Portal
+from .provider import Provider
 from .show import Show
 from .suspense import Suspense
 from .switch import Switch
@@ -43,4 +45,5 @@ __all__ = [
     "Portal",
     "Suspense",
     "ErrorBoundary",
+    "Provider",
 ]
