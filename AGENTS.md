@@ -1875,6 +1875,39 @@ controls.refetch() / controls.mutate(v)
 
 ---
 
+### 24. Context 注入与 create_selector 规范
+
+#### Context（`core/context.py` + `ui/control_flow/provider.py`）
+
+```python
+ThemeContext = create_context("light", name="Theme")
+
+Provider(context=ThemeContext, value=theme_store, child=lambda: Page())  # 提供
+theme = use_context(ThemeContext)                                       # 读取（setup 阶段）
+```
+
+规则：
+
+1. **调用契约**：`use_context` 只在 setup 阶段调用——函数组件 `fn` 内 / 类组件 `on_mount` 内 / 控制流 builder 内。返回值一次性捕获；render / 事件回调等作用域外调用返回 `default`（显式契约，不做 owner 链回退猜测）。
+2. **响应式 value**：`value` 传 Signal getter 会被属性绑定解析为当时纯值，已捕获的消费方不自动更新；需要细粒度响应时把 store 代理 / 含 getter 的容器放进值里（`value=store` / `value={"sig": getter}`），消费侧在 memo 中读取。
+3. **作用域机制**：基于「挂载遍历 + builder 执行期的作用域链」（`Component._context_node` / `_run_builder` / `_mount_child`），不依赖 owner 链（owner 树不镜像组件树）。新增控制流 / 动态挂载组件时，builder 调用与子组件挂载必须走 `_run_builder` / `_mount_child`，保证晚到重建仍读到正确 context。
+4. **嵌套**：沿链查找最近 Provider，内层覆盖外层；`Provider` 是控制流组件（单 child builder、布局透传）。
+
+#### create_selector（`core/selector.py`）
+
+```python
+is_selected = create_selector(selected_id, key_of=lambda item: item["id"])
+Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
+```
+
+规则：
+
+1. 列表选中态（Menu 高亮、Tabs 激活、表格行选中）优先用 `create_selector`，禁止把选中项做成「全表 memo / 全表重跑」。
+2. `source` 直接产出 key；`key_of(item)` 是 **key 提取器**（返回可哈希 key，对齐 dict 语义），不是比较器。key 不可哈希抛 `TypeError`。
+3. `None` = 未选中任何 key。返回的谓词在 tracking scope 内只订阅该 key 的布尔节点（O(1) 更新）；无 owner 场景用 `selector.dispose()` 清理。
+
+---
+
 ## 开发规范检查清单
 
 > 以下每项的详细规则和 ✅/❌ 示例见对应章节，此处仅列关键词供快速核对。
@@ -1898,6 +1931,8 @@ controls.refetch() / controls.mutate(v)
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入；从 `platform.rendering` 导入值类型会 `ImportError` | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
+| Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §24 |
+| 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §24 |
 
 ---
 

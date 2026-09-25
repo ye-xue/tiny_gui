@@ -11,7 +11,9 @@
 - [设计理念](#设计理念)
 - [快速开始](#快速开始)
 - [响应式原语](#响应式原语)
+- [createSelector 选择器](#createselector-选择器)
 - [函数组件（@component + Props）](#函数组件component--props)
+- [Context 跨层级注入](#context-跨层级注入)
 - [createStore 细粒度状态](#createstore-细粒度状态)
 - [createResource + Suspense + ErrorBoundary](#createresource--suspense--errorboundary)
 - [控制流对照](#控制流对照)
@@ -29,6 +31,8 @@
 | `createEffect` / `createRoot` / `onCleanup` | `create_effect` / `create_root` / `on_cleanup` |
 | `createStore` | `create_store` → `(store, set_store)`（路径级订阅 Proxy） |
 | `createResource` | `create_resource` → `(resource, controls)` |
+| `createSelector` | `create_selector`（key 化选择，列表选中态 O(1) 更新） |
+| `createContext` / `useContext` / `<Ctx.Provider>` | `create_context` / `use_context` / `Provider` |
 | 组件函数（run-once） | `@component` 装饰的 `fn(props) -> Component` |
 | JSX props 透传 | `Props` 惰性求值（响应式 getter 每次读取重新求值） |
 | `<For>` / `<Index>` / `<Show>` / `<Switch>` | `For` / `Index` / `Show` / `Switch`+`Match` |
@@ -113,6 +117,35 @@ with batch():
 
 ---
 
+## createSelector 选择器
+
+列表选中态的 O(1) 更新原语：N 个条目各自订阅自己的选中态，切换选中项时
+只有「旧选中」与「新选中」两处重跑，与列表长度无关。
+
+```python
+from tiny_gui.solid import create_selector, create_signal
+
+selected_id, set_selected_id = create_signal(1)
+is_selected = create_selector(selected_id)          # 条目本身即 key
+
+# 或从条目提取 key（必须可哈希）
+is_selected = create_selector(selected_id, key_of=lambda item: item["id"])
+
+# 行内读取：只有选中态翻转的行重跑
+Text(text=create_memo(lambda: "✓" if is_selected(item_id) else ""))
+```
+
+要点：
+
+- `source` 直接产出 key；值为 `None` 表示「未选中任何 key」（此时所有读取为 False）。
+- 与 Solid 的差异（有意偏差）：`key_of` 是 **key 提取器**（`item -> hashable key`），
+  而非 `(key, item) -> boolean` 比较器；与 Python dict 语义一致。
+- 首次读取某 key 时惰性创建该 key 的布尔节点；未读取过的 key 零开销。
+- 在组件 setup / `create_root` 内创建时随 owner 自动清理；否则用 `selector.dispose()`。
+- key 必须可哈希，否则抛 `TypeError`。
+
+---
+
 ## 函数组件（@component + Props）
 
 ### run-once 语义
@@ -177,6 +210,54 @@ Card(title="标题", children=Text(text="内容"))
 
 widget（Button/Text/Row 等 60+ 内建组件）保持**类实现**，等价于 Solid 的内建 HTML
 元素；`@component` 函数组件只做**组合与复用**。类组件与函数组件可互相嵌套。
+
+---
+
+## Context 跨层级注入
+
+`create_context` / `use_context` / `Provider` 提供 Solid 风格的依赖注入，
+避免主题、i18n、服务句柄等逐层透传构造参数。
+
+```python
+from tiny_gui.solid import (
+    Provider, Text, component, create_context, create_memo, create_store, use_context,
+)
+
+ThemeContext = create_context("light", name="Theme")
+LangContext = create_context("zh", name="Lang")
+
+
+@component
+def Header(props):
+    theme = use_context(ThemeContext)   # store 代理：字段级响应
+    lang = use_context(LangContext)     # 普通值：setup 快照
+    return Text(text=create_memo(lambda: f"{theme['name']} / {lang}"))
+
+
+# 提供：value 可为普通值、store、或含 getter 的容器
+theme_store, set_theme_store = create_store({"name": "light"})
+
+root = Provider(
+    context=ThemeContext,
+    value=theme_store,
+    child=lambda: Column(children=[Header(), ...]),
+)
+```
+
+要点：
+
+- **调用契约**：`use_context` 只在 setup 阶段调用——函数组件 `fn` 内、类组件
+  `on_mount` 内、控制流 builder 内。返回值一次性捕获；在 render / 事件回调等
+  作用域之外调用返回 `default`（显式契约，不做隐式回退）。
+- **响应式值**：`value` 传 getter 会被属性绑定解析为当时的纯值，已捕获的消费方
+  不会自动更新。需要细粒度响应时把 store / 含 getter 的容器放进值里
+  （对齐 Solid 习惯用法）：`value=theme_store` 或 `value={"sig": getter}`，
+  消费侧在 memo 中读取。
+- **嵌套**：沿作用域链查找**最近** Provider，内层覆盖外层。
+- `Provider` 是控制流组件（单 child builder、布局透传）；`value` 变化会同步到
+  作用域节点，对**后续**读取（晚到重建等）生效。
+- 晚到重建（Show 的 when 翻转、Switch 分支切换、Suspense 重建、Dynamic 切换、
+  For 数据刷新）仍在正确的 context 作用域内构建与挂载。
 
 ---
 
@@ -358,6 +439,8 @@ Portal(child=Modal(title="浮层"), layer="modal")
 | **Store 代理** | 基于 Python `__getattr__` / `__getitem__` 实现；`store.keys` 等方法名会优先解析为方法（避免用同名 key） |
 | **Switch 重名** | 表单开关 `Switch` 在 `tiny_gui.ui`；控制流 `Switch` 在 `tiny_gui.solid` / `tiny_gui.ui.control_flow` |
 | **effect 上下文** | `create_effect`/`create_memo`/`create_root`/`on_cleanup` 与组件生命周期 owner 集成；`detached=True` 供框架内部使用 |
+| **Context 查找机制** | 基于「挂载遍历 + builder 执行期的作用域链」，而非 Solid 的 owner 链（本框架 owner 树不镜像组件树）；`use_context` 只在 setup 阶段有效 |
+| **Selector key 提取** | `create_selector(source, key_of=item -> key)`：key 提取器 + 可哈希要求（Solid 为比较器 + `===` 语义） |
 
 ---
 
@@ -391,6 +474,14 @@ Portal(child=Modal(title="浮层"), layer="modal")
    在 `create_effect` / `create_memo` / `create_root` / 组件 `on_mount` 之外调用
    会抛 `RuntimeError`（显式失败优于静默泄漏）。
 
+8. **use_context 在 setup 之外调用**
+   在 render / 事件回调里调用 `use_context` 会拿到 `default`——作用域只在
+   挂载遍历与 builder 执行期间存在。请在 `fn` / `on_mount` / builder 内读取并保存。
+
+9. **Provider 传纯值后期望实时刷新**
+   `use_context` 返回的是读取瞬间的值；值变化只对后续读取生效。需要实时更新时
+   把 store / signal getter 放进 value，消费侧在 memo 中读取。
+
 ---
 
 ## 参考示例
@@ -400,6 +491,7 @@ Portal(child=Modal(title="浮层"), layer="modal")
 | Solid 全特性 Todo（store） | `examples/solid/demo_todo_app.py` |
 | 异步应用（resource/Suspense/ErrorBoundary） | `examples/solid/demo_fetch_app.py` |
 | 组件组合（@component/Dynamic/Switch） | `examples/solid/demo_composition.py` |
+| Context 注入 + createSelector | `examples/solid/demo_context.py` |
 | store 基础 | `examples/core/demo_store.py` |
 | resource 基础 | `examples/core/demo_resource.py` |
 | 函数组件基础 | `examples/core/demo_function_component.py` |

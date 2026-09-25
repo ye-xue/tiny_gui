@@ -592,6 +592,63 @@ a50fe77 Merge m52/layouts-effects（layouts/effects 66 个属性）
 
 ---
 
+## M6 — Solid 缺口补齐：createSelector + Context（后续增量）
+
+> 来源：Solid 对齐情况复核（2026-09-25）。M0-M5 后剩余缺口中的高频两项，
+> 优先补齐列表选中态与跨层级注入；其余缺口（createComputed/equals/createMutable/
+> createDeferred/createReaction）暂缓，按需再排。
+
+### [x] M6-0 清理 `src/tiny_gui/solid/` 残留目录
+
+> 完成：`solid/` 仅剩前包布局的 cpython-38 `__pycache__`（component/props/flow/dynamic），
+> 源码早已迁移（`ui/function_component.py` + `ui/control_flow/`，门面为 `solid.py`）。
+> 该目录未被 git 跟踪且 `.gitignore` 覆盖 `__pycache__/`，直接删除即可；
+> 冒烟确认 `import tiny_gui.solid` 仍解析到 `solid.py`。
+
+### [x] M6-1 `core/selector.py`：create_selector（key 化选择）
+
+> 完成：`create_selector(source, key_of=None)` → `Selector`（可调用谓词 + dispose）：
+> 内部驱动 effect diff 新旧 key，只写旧/新两个 key 的惰性 `SignalNode[bool]`；
+> N 个订阅者切换选中时只有旧/新两处重跑（O(1)，已加 50 订阅者回归测试）。
+> **有意偏差**：`key_of` 用 `item -> hashable key` 提取器（Solid 为比较器），
+> 对齐 Python dict 语义；`None` = 未选中；key 不可哈希抛 TypeError。
+> 导出：`core/__init__` → 根 `tiny_gui` → `solid` 门面；测试
+> `tests/core/test_reactive_selector.py`（13 项）。
+
+### [x] M6-2 `core/context.py` + `ui/control_flow/provider.py`：createContext / useContext
+
+> 完成：`create_context` / `use_context` / `Provider`。作用域机制为
+> 「挂载遍历 + builder 执行期的作用域链」（`ContextNode` 不变链表 + `context_scope`）：
+> - `Component.mount` 捕获 `_context_node` 并以 `context_scope` 覆盖整个挂载遍历；
+> - 新增基类辅助 `_run_builder`（builder 晚到重建恢复作用域）与 `_mount_child`
+>   （子组件晚到挂载 / 动态 add_child / insert / replace 恢复作用域），带
+>   `_effective_context_node` 父链回退（兼容绕过基类 mount 的效果包装组件）；
+> - 接入全部控制流组件（Show/Switch/For/Index/Dynamic/Suspense/ErrorBoundary/
+>   Portal/FunctionComponent）与 `Component.add_child/insert_child/replace_child`。
+> **不采用** owner 链回退（`_suspense_host` 死代码前车之鉴），`use_context`
+> 契约限定 setup 阶段。响应式 value 推荐 store / 含 getter 容器（Solid 习惯用法）。
+> 测试：`tests/core/test_context.py`（10 项）+ `tests/ui/control_flow/test_provider.py`（16 项，
+> 覆盖 Show/Switch/Dynamic/For/Suspense 晚到重建、嵌套覆盖、动态 add_child、Portal）。
+
+### [x] M6-3 Suspense 边界注册补强（函数组件子树）
+
+> 完成：原实现只在 builder 直接构造期（`suspense_scope`）注册 pending，
+> 函数组件 setup / 子树 mount 期读取的 resource 不注册（owner 链回退是死代码）。
+> `Suspense._attach_child` 挂载包入 `suspense_scope(self)`；`_show_fallback`
+> 增加 `_building` 守卫（fallback 子树挂载期注册不重入）。测试：
+> `tests/ui/control_flow/test_suspense.py` 新增 2 项（fn 子树 / fallback 子树注册）。
+
+### [x] M6-4 文档 + demo + AGENTS 收编
+
+> 完成：`examples/solid/demo_context.py`（双 context 根级 Provider + 嵌套覆盖 +
+> store/容器两种响应式 value + createSelector 选中，HeadlessRunner 帧驱动冒烟含
+> 3 组交互）；`GUIDE_solid_style.md` 新增「createSelector 选择器」「Context 跨层级注入」
+> 两节 + 目录/理念表/差异表/陷阱/示例索引同步；`CHEATSHEET_solid.md` 新增
+> Context/选择器映射两表 + 4 条坑位；`AGENTS.md` 新增 §24「Context 注入与
+> create_selector 规范」+ 检查清单 2 行；`tests/test_solid_facade.py` 清单同步。
+
+---
+
 ## 依赖关系与建议顺序
 
 ```

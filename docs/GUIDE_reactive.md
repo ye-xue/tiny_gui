@@ -7,6 +7,7 @@
 - [create_memo - 自动计算派生状态](#create_memo---自动计算派生状态)
 - [create_effect - 副作用管理](#create_effect---副作用管理)
 - [on - 指定依赖的监听包装器](#on---指定依赖的监听包装器)
+- [create_selector - key 化选择](#create_selector---key-化选择列表选中态-o1-更新)
 - [最佳实践](#最佳实践)
 - [迁移指南](#迁移指南)
 
@@ -257,6 +258,53 @@ class CounterComponent(Component):
 - `on` 不做等值过滤：每次触发都执行 `fn`（信号层 `set_value` 已做 `is`/`==` 短路，等值写入本身不会通知）
 - `fn` 返回可调用值时，按 `create_effect` 的约定成为 effect 清理函数（重跑前与停止时执行）
 - 命名区分：响应式 `on()` 是模块级函数（配合 effect 使用）；`Component.on()` 是事件注册方法，二者无关
+
+---
+
+## create_selector - key 化选择（列表选中态 O(1) 更新）
+
+`create_selector(source, key_of=None)` 返回谓词 `selected(item) -> bool`：
+在 tracking scope 内读取时只订阅**该 item 对应 key** 的布尔节点；`source`
+变化时只通知「旧 key」与「新 key」的订阅者（与列表长度无关，对齐 SolidJS `createSelector`）。
+
+### 基本用法
+
+```python
+from tiny_gui.core import create_selector, create_signal
+
+selected_id, set_selected_id = create_signal(1)
+
+# 条目本身即 key（source 直接产出 key）
+is_selected = create_selector(selected_id)
+
+# 或从条目提取 key（必须可哈希）
+is_selected = create_selector(selected_id, key_of=lambda item: item["id"])
+
+is_selected(1)          # True
+set_selected_id(2)
+is_selected(1)          # False（旧 key 订阅者被通知）
+is_selected(2)          # True（新 key 订阅者被通知）
+set_selected_id(None)   # 取消选中：所有 key 均为 False
+```
+
+### 为什么需要它（对比"选中项塞进 signal"）
+
+```python
+# ❌ 全表 memo：任何选中变化都会让所有行重算
+Text(text=create_memo(lambda: "✓" if selected_id() == item["id"] else ""))
+
+# ✅ selector：只有选中态翻转的行重跑（旧/新两个 key）
+is_selected = create_selector(selected_id, key_of=lambda item: item["id"])
+Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
+```
+
+### 要点
+
+- **同一机制不重复造**：让 `item` 本身当 key 时（默认 `key_of`）直接 `is_selected(item_id)`；传完整条目时用 `key_of` 提取。
+- **惰性节点**：首次读取某 key 时才创建该 key 的布尔节点，未读取的 key 零开销。
+- **生命周期**：在组件 setup / `create_root` / effect 上下文中创建时随 owner 自动清理；无 owner 场景用 `selected.dispose()`。
+- **key 可哈希**：`key_of`/`source` 产生不可哈希值抛 `TypeError`（显式失败）。
+- 与 Solid 的差异：`key_of` 是 key 提取器而非 `(key, item) -> boolean` 比较器（对齐 Python dict 语义）。
 
 ---
 
