@@ -33,6 +33,7 @@ from .core import (
     TaskPriority,
     create_effect,
     create_memo,
+    create_selector,
     create_signal,
     on,
     run_in_background,
@@ -66,6 +67,7 @@ __all__ = [
     "create_signal",
     "create_memo",
     "create_effect",
+    "create_selector",
     "on",
     # 后台任务
     "run_in_background",

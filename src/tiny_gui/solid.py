@@ -32,6 +32,7 @@ from .core import (
     create_memo,
     create_resource,
     create_root,
+    create_selector,
     create_signal,
     create_store,
     is_reactive,
@@ -52,6 +53,7 @@ from .ui.control_flow import (
     Index,
     Match,
     Portal,
+    Provider,
     Show,
     Suspense,
     Switch,
@@ -88,6 +90,8 @@ _CORE_EXPORTS: List[Any] = [
     batch,
     untrack,
     is_reactive,
+    # key 化选择（列表选中态 O(1) 更新）
+    create_selector,
     # store
     create_store,
     produce,
@@ -109,6 +113,7 @@ _CONTROL_FLOW_EXPORTS: List[Any] = [
     Index,
     Dynamic,
     Portal,
+    Provider,
     Suspense,
     ErrorBoundary,
 ]

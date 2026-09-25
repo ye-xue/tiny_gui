@@ -72,6 +72,7 @@ from .reactive import (
 from .resource import Resource, ResourceControls, create_resource
 from .router import RouteConfig, Router, RouteRecord
 from .scheduler import SchedulerBinding, SchedulerPhase
+from .selector import Selector, create_selector
 from .store import (
     StoreNode,
     create_store,
@@ -112,6 +113,9 @@ __all__ = [
     "create_resource",  # 创建异步资源，返回 (resource, controls)
     "Resource",  # 资源句柄类型（可调用 + loading/error/latest）
     "ResourceControls",  # refetch / mutate / dispose 控制句柄
+    # ✅ key 化选择（SolidJS createSelector）
+    "create_selector",  # 创建 key 化选择器谓词（列表选中态 O(1) 更新）
+    "Selector",  # 选择器类型（可调用谓词 + dispose）
     # ✅ 数据绑定（桥接响应式数据与组件属性）
     "bind",  # 将 Signal/Memo 绑定到任意对象的属性
     # 路由系统
