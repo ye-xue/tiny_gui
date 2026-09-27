@@ -4,6 +4,8 @@
 
 - **顶层 API 收敛为「常用且核心」**：`tiny_gui` 顶层新增 Solid 风格原语（`create_root` / `on_cleanup` / `batch` / `untrack` / `is_reactive` / `create_store` / `produce` / `reconcile` / `unwrap` / `create_resource`）、函数组件（`@component` / `Props` / `FunctionComponent`）、控制流组件（`Switch` / `Match` / `Index` / `Dynamic` / `Portal` / `Provider` / `Suspense` / `ErrorBoundary`）与 `render()` 一行启动；具体组件保持按层级从 `tiny_gui.ui` 导入（不做 widget 全量 re-export）。此前规划的 `tiny_gui.solid` 门面取消（未发布），顶层即唯一入口；控制流 `Switch` 在顶层，表单开关用 `tiny_gui.ui.Switch`
 
+- **仓库清理：移除 `TODO.md`，`examples/solid/` 拆散并入 `examples/core/`**：TODO.md 的 M0–M6 里程碑已全部完成（无未勾选项），遗留项（virtual_table mixin 专项重构、质量门禁基线）由 AGENTS.md 承接；原 `examples/solid/` 的 4 个 Solid 风格 showcase（`demo_todo_app` / `demo_fetch_app` / `demo_composition` / `demo_context`）移入 `examples/core/`，README / `docs/GUIDE_solid_style.md` / 源码注释中的引用同步更新
+
 - **渲染性能优化（视口剔除 + 字体分段缓存 + COM 变换镜像 + 主题派生值缓存）**：
   - **视口剔除（`paint_bounds` 契约）**：`Component.paint()` 跳过完全位于窗口可见区外的**叶子组件**（`Window._paint_clip_size` 声明可见区，64px 保守余量）；容器始终递归，子组件溢出场景由子节点各自判断；`Shadow`（阴影矩形）/ `Transform`（旋转缩放取外接圆）/ `Badge`（角标矩形）重写 `paint_bounds()`，绘制期变换组件（`Transform` / `SlideTransition` / `ScaleTransition`）置 `_allows_subtree_culling = False`；命中测试语义不变。新增 12 个测试（`tests/ui/test_paint_culling.py`）
   - **修复字体回退分段缓存 LRU 抖动**：`_split_text_by_font` 缓存容量 512 → 8192——单帧文本数超过容量时每帧轮转导致 100% 未命中（重复字形簇分割 + GDI 字形探测）

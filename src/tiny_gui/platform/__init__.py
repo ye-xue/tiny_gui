@@ -25,7 +25,7 @@ Windows 后端（单窗口设计，P2-3 定调方案 A）：
   进程级窗口无关方法。
 - **当前仅支持单窗口**：全局当前窗口引用（``core.current_window``）、进程级
   WindowsWindowManager/隐藏唤醒窗口、模块级 Direct2D 共享工厂均按单窗口设计；
-  多窗口需要引入 ``WindowContext`` 隔离这些全局状态（未实现，见 TODO.md P2-3 方案 B）。
+  多窗口需要引入 ``WindowContext`` 隔离这些全局状态（当前未实现）。
 
 UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名。
 渲染后端使用 Direct2D（硬件加速，高性能）。

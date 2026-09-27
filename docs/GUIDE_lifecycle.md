@@ -192,8 +192,8 @@ tiny_gui采用简化的设计，提供三个核心生命周期钩子，覆盖90%
 
 ## 📖 完整示例
 
-查看 `examples/demo_lifecycle.py` 了解完整的使用示例。
+查看 `examples/core/demo_lifecycle.py` 了解完整的使用示例。
 
 ```bash
-python examples/demo_lifecycle.py
+python examples/core/demo_lifecycle.py
 ```

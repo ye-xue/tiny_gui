@@ -161,15 +161,20 @@ class CustomComponent(Component):
         self.set_cursor(CursorType.ARROW)  # 恢复默认
 ```
 
-## 测试
+## 测试与验证
 
-运行测试文件验证功能：
+自动化测试：
+
+- `tests/platform/conformance/test_system_contract.py` — `get_cursor_position()` 契约（双后端一致性）
+- 组件层光标切换（悬停/禁用）无独立单测，统一通过下方交互验证覆盖
+
+交互验证（手动运行 `examples/platform/demo_window.py`，内含 `set_cursor` / `get_cursor_position` / 鼠标捕获 / 刷新率演示）：
 
 ```bash
-python tests/test_cursor.py
+python examples/platform/demo_window.py
 ```
 
-测试内容包括：
+验证内容包括：
 1. ✅ 悬停在启用按钮上 → 手型光标
 2. ✅ 悬停在禁用按钮上 → 禁止光标
 3. ✅ 悬停在输入框上 → I型光标

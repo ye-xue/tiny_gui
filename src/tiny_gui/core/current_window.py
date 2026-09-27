@@ -6,7 +6,7 @@
 （如 ``run_in_background`` 需要获取默认 event_loop）O(1) 访问；
 进程级的 ``WindowsWindowManager``、隐藏唤醒窗口、Direct2D 共享工厂均按
 单窗口设计。若要支持多窗口，需要引入 ``WindowContext`` 隔离这些全局状态
-（当前未实现，见 TODO.md P2-3 方案 B）。
+（当前未实现）。
 
 为保持 "core < theme < platform < ui" 的依赖方向，注册表放在核心层，
 由 ``Window.__init__`` 通过 ``set_current_window()`` 注册自身。

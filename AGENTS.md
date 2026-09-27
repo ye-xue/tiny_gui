@@ -899,7 +899,7 @@ rel_x = event.mouse.x - self.offset_x
 - `src/tiny_gui/ui/event_dispatcher.py` — 三阶段事件流与悬停追踪（`EventDispatcher`，P2-4 抽取）
 - `src/tiny_gui/ui/click_synthesizer.py` — CLICK/DOUBLE_CLICK/TRIPLE_CLICK 合成（`ClickSynthesizer`，P2-4 抽取）
 - `src/tiny_gui/ui/window.py` — Window 持有分发器/合成器并提供兼容委托入口
-- `src/tiny_gui/platform/events.py` — Event 基类，`stop_propagation` / `prevent_default` 定义
+- `src/tiny_gui/core/events.py` — Event 基类，`stop_propagation` / `prevent_default` 定义
 - `docs/GUIDE_event.md` — 事件处理完整教程
 
 ### 10. 参数三层分类原则
@@ -1307,7 +1307,7 @@ class Modal(_OverlayComponentBase):
 
 #### 单窗口架构：get_root_window O(1) 查找（P2-3 定调方案 A）
 
-**框架当前只支持单窗口**：`Window.__init__` 通过 `set_current_window(self)` 注册进程级全局引用（实现于 `core/current_window.py`，为保持 "core < ui" 依赖方向放在核心层）。`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历（测试/嵌入式场景）。进程级 `WindowsWindowManager`、隐藏唤醒窗口、模块级 Direct2D 共享工厂均按单窗口设计；多窗口需引入 `WindowContext` 隔离全局状态（未实现，见 TODO.md P2-3 方案 B）。
+**框架当前只支持单窗口**：`Window.__init__` 通过 `set_current_window(self)` 注册进程级全局引用（实现于 `core/current_window.py`，为保持 "core < ui" 依赖方向放在核心层）。`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历（测试/嵌入式场景）。进程级 `WindowsWindowManager`、隐藏唤醒窗口、模块级 Direct2D 共享工厂均按单窗口设计；多窗口需引入 `WindowContext` 隔离全局状态（当前未实现）。
 
 ```python
 # core/current_window.py
@@ -2406,12 +2406,12 @@ def render(self, context):
 ```bash
 # ✅ 正确：通过 uv run 在项目虚拟环境中运行
 uv run pytest
-uv run pytest tests/test_button.py
+uv run pytest tests/ui/display/test_button.py
 uv run pytest tests/ -v
 
 # ❌ 错误：使用全局 pytest
 pytest
-pytest tests/test_button.py
+pytest tests/ui/display/test_button.py
 
 # ❌ 错误：使用非项目虚拟环境的 Python
 python -m pytest
@@ -2446,7 +2446,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 所有历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误 | core/theme 与全部 ui 模块已收敛；`tiny_gui.ui.display.virtual_table.*` 暂以 override 基线化（Mixin 宿主属性专项重构后再摘除），其余模块禁止新增错误 |
-| `pytest` | 全部通过 | 4200 个测试 |
+| `pytest` | 全部通过 | 4881 collected / 4879 passed, 2 skipped（2026-09-27 实测） |
 
 **修复建议顺序**（当门禁失败时）：
 

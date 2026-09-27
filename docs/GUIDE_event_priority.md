@@ -352,6 +352,6 @@ print(f"优先级分布: {stats['priority_distribution']}")
 
 完整示例请参考：
 - `examples/feedback/demo_loading.py` - 动画帧调度演示（Spinner 加载动画）
-- `examples/demo_event_priority.py` - 优先级功能演示
-- `tests/test_event_loop_priority.py` - 优先级测试用例
-- `tests/test_timer_priority.py` - 定时器优先级测试
+- `examples/core/demo_event_priority.py` - 优先级功能演示
+- `tests/core/test_event_loop_priority.py` - 优先级测试用例
+- `tests/core/test_timer_priority.py` - 定时器优先级测试

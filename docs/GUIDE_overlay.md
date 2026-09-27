@@ -217,7 +217,7 @@ overlay_stack.push(loading, layer_name='loading')
 
 ## 示例代码
 
-完整示例请参考 `tests/test_feedback_components.py`
+完整示例与测试请参考 `tests/core/test_overlay.py`（OverlayStack push/pop、opaque 拦截、生命周期）与 `tests/core/test_overlay_multi_panel.py`（多面板并发/状态隔离）；各反馈组件示例见 `examples/feedback/`。
 
 ```python
 from tiny_gui.ui import Window, Column, Button, Text

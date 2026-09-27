@@ -194,4 +194,4 @@ window.on(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e), capture=True)
 
 - `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
 - `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_event` / `_dispatch_capturing` / `_dispatch_bubbling` 实现
-- `src/tiny_gui/platform/events.py` — Event 基类，`event_phase` / `stop_propagation` / `prevent_default` 定义
+- `src/tiny_gui/core/events.py` — Event 基类，`event_phase` / `stop_propagation` / `prevent_default` 定义

@@ -2,7 +2,7 @@
 Solid 风格 Context + createSelector showcase
 
 用法：
-    python examples/solid/demo_context.py
+    python examples/core/demo_context.py
 
 演示：
 1. create_context / use_context：跨层级注入（无需逐层透传构造参数）

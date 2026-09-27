@@ -2,7 +2,7 @@
 Solid 风格组件组合 showcase（函数组件 + Props 惰性透传 + Dynamic + Switch/Match）
 
 用法：
-    python examples/solid/demo_composition.py
+    python examples/core/demo_composition.py
 
 演示：@component 只执行一次（setup）/ Props 惰性透传（父 setup 不重跑）/
 children 插槽 / Dynamic 页面切换 / Switch + Match 多分支

@@ -252,7 +252,12 @@ print(f"[MEASURE] text='{text_str[:30]}...', text_only=({measured_width:.2f}, {m
 
 ## 测试用例
 
-创建专门的测试文件 `test_text_rendering.py`，包含：
+仓库中的自动化测试已覆盖 Emoji / 代理对场景：
+
+- `tests/core/test_text_utils.py` — UTF-16 计数、文本簇边界与光标导航（含 Emoji / 组合字符）
+- `tests/ui/display/test_text.py`（`TestCursorPosWithEmoji`）— 含 Emoji 文本的光标位置换算
+
+如需可视化对比，可在本地临时创建调试脚本（无需入库），覆盖：
 
 1. **不同长度的中文文本**
 2. **混合中英文文本**
@@ -260,12 +265,6 @@ print(f"[MEASURE] text='{text_str[:30]}...', text_only=({measured_width:.2f}, {m
 4. **特殊字符和数字**
 5. **包含 Emoji 的文本**（重点测试）
 6. **不同字号的文本**
-
-运行测试：
-
-```bash
-python examples/test_text_rendering.py
-```
 
 ## 参考资源
 

@@ -89,7 +89,7 @@ python examples/display/demo_text.py
 # 输入框组件演示（支持验证、错误提示）
 python examples/form/demo_input.py
 
-# 控制流组件演示（Show/Switch+Match/For/Visible/Disabled）
+# 控制流组件演示（Show/Switch+Match/For/Index；Visible/Disabled 见 examples/effects/）
 python examples/control_flow/demo_show.py
 python examples/control_flow/demo_for.py
 python examples/control_flow/demo_index.py
@@ -105,27 +105,27 @@ python examples/core/demo_animation_explicit.py     # 显式：AnimationControll
 # 综合示例（多组件集成）
 python examples/demo_complete.py
 
-# Solid 风格 showcase（推荐）⭐ store / resource / 组件组合
-python examples/solid/demo_todo_app.py
-python examples/solid/demo_fetch_app.py
-python examples/solid/demo_composition.py
+# Solid 风格 showcase（推荐）⭐ store / resource / 组件组合 / Context
+python examples/core/demo_todo_app.py
+python examples/core/demo_fetch_app.py
+python examples/core/demo_composition.py
+python examples/core/demo_context.py
 ```
 
 #### 示例目录索引
 
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
-| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键、store、resource、函数组件 | `demo_reactive.py`, `demo_store.py`, `demo_resource.py` |
+| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键、store、resource、函数组件、Solid 风格 showcase 应用（Todo/Fetch/组合/Context） | `demo_reactive.py`, `demo_store.py`, `demo_todo_app.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py` |
 | `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
-| `examples/control_flow/` | Show、Switch+Match、For、Index、Visible、Disabled | `demo_show.py`, `demo_for.py`, `demo_index.py` |
-| `examples/solid/` | Solid 风格 showcase（store / resource / 函数组件组合） | `demo_todo_app.py`, `demo_fetch_app.py`, `demo_composition.py` |
+| `examples/control_flow/` | Show、Switch+Match、For、Index | `demo_show.py`, `demo_for.py`, `demo_index.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled、Visible | `demo_effects.py`, `demo_visible.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
-| `examples/platform/` | 渲染、光标、DPI、刷新率、系统托盘、窗口特性 | `demo_cursor.py`, `demo_system_tray.py` |
+| `examples/platform/` | 渲染、系统托盘/自启动、窗口特性（光标/DPI/刷新率） | `demo_rendering.py`, `demo_system.py`, `demo_window.py` |
 
 ### Hello World
 
@@ -177,7 +177,7 @@ if __name__ == "__main__":
 
 - 教程：[docs/GUIDE_solid_style.md](docs/GUIDE_solid_style.md)
 - 速查：[docs/CHEATSHEET_solid.md](docs/CHEATSHEET_solid.md)
-- Showcase：[examples/solid/](examples/solid/)
+- Showcase：[examples/core/demo_todo_app.py](examples/core/demo_todo_app.py) / [demo_fetch_app.py](examples/core/demo_fetch_app.py) / [demo_composition.py](examples/core/demo_composition.py) / [demo_context.py](examples/core/demo_context.py)
 
 ### 导入约定
 
@@ -1008,10 +1008,10 @@ tiny_gui/
 │   ├── layouts/          # Column、Row、Stack、Container、GridView、ListView 等
 │   ├── feedback/         # Dialog、Message、Notification、Tooltip、Drawer 等
 │   ├── navigation/       # Menu、Tabs、Breadcrumb、Steps、Pagination
-│   ├── control_flow/     # Show、Match、For、Visible、Disabled
-│   ├── effects/          # Opacity、Transform、ClipRect、Shadow 等效果包装器
+│   ├── control_flow/     # Show、Switch+Match、For、Index
+│   ├── effects/          # Opacity、Transform、ClipRect、Shadow、Visible、Disabled 等
 │   ├── chart/            # Chart（折线/柱状/饼图等）
-│   ├── platform/         # 渲染、光标、DPI、系统托盘、窗口特性
+│   ├── platform/         # 渲染、系统托盘/自启动、窗口特性（光标/DPI/刷新率）
 │   └── demo_complete.py  # 综合示例（多组件集成）
 ├── docs/                  # 文档
 │   ├── GUIDE_*.md         # 完整指南（详细教程）
@@ -1094,7 +1094,7 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 
 ### 单窗口限制（P2-3 定调方案 A）
 
-框架**当前只支持单窗口应用**：进程级当前窗口引用、`WindowsWindowManager`、隐藏唤醒窗口、Direct2D 共享工厂均按单窗口设计。一个进程同时创建多个 `Window` 实例不受支持；需要多窗口时需引入 `WindowContext` 隔离全局状态（未实现，见 [TODO.md](TODO.md) P2-3 方案 B）。
+框架**当前只支持单窗口应用**：进程级当前窗口引用、`WindowsWindowManager`、隐藏唤醒窗口、Direct2D 共享工厂均按单窗口设计。一个进程同时创建多个 `Window` 实例不受支持；需要多窗口时需引入 `WindowContext` 隔离全局状态（当前未实现）。
 
 ### 抽象层设计
 

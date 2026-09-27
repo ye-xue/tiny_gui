@@ -2,7 +2,7 @@
 Solid 风格异步应用（createResource + Suspense + ErrorBoundary showcase）
 
 用法：
-    python examples/solid/demo_fetch_app.py
+    python examples/core/demo_fetch_app.py
 
 演示：后台 fetcher + 主线程回填 / Suspense pending 切换 / 乐观 mutate /
 source 驱动重拉 / ErrorBoundary 注入故障与恢复

@@ -2,7 +2,7 @@
 Solid 风格 Todo 应用（createStore 全特性 showcase）
 
 用法：
-    python examples/solid/demo_todo_app.py
+    python examples/core/demo_todo_app.py
 
 演示：store 就地增删改 / 路径 setter / produce / reconcile / unwrap /
 For 集成 store（行内 memo 细粒度更新）

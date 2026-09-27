@@ -493,10 +493,10 @@ Portal(child=Modal(title="浮层"), layer="modal")
 
 | 主题 | 示例 |
 |:---|:---|
-| Solid 全特性 Todo（store） | `examples/solid/demo_todo_app.py` |
-| 异步应用（resource/Suspense/ErrorBoundary） | `examples/solid/demo_fetch_app.py` |
-| 组件组合（@component/Dynamic/Switch） | `examples/solid/demo_composition.py` |
-| Context 注入 + createSelector | `examples/solid/demo_context.py` |
+| Solid 全特性 Todo（store） | `examples/core/demo_todo_app.py` |
+| 异步应用（resource/Suspense/ErrorBoundary） | `examples/core/demo_fetch_app.py` |
+| 组件组合（@component/Dynamic/Switch） | `examples/core/demo_composition.py` |
+| Context 注入 + createSelector | `examples/core/demo_context.py` |
 | store 基础 | `examples/core/demo_store.py` |
 | resource 基础 | `examples/core/demo_resource.py` |
 | 函数组件基础 | `examples/core/demo_function_component.py` |
