@@ -1,7 +1,8 @@
 # Tiny GUI Solid 风格使用指南
 
 > 对齐 SolidJS 的响应式与组件范式：细粒度响应式、函数组件（run-once）、
-> store、异步资源、控制流组件。一站式入口：`from tiny_gui.solid import ...`。
+> store、异步资源、控制流组件。常用且核心 API 入口：`from tiny_gui import ...`
+> （具体组件按层级从 `tiny_gui.ui` 导入）。
 >
 > 快速映射表见 [CHEATSHEET_solid.md](CHEATSHEET_solid.md)；
 > 响应式原语深入教程见 [GUIDE_reactive.md](GUIDE_reactive.md)。
@@ -53,7 +54,7 @@
 ## 快速开始
 
 ```python
-from tiny_gui.solid import Button, Row, Text, component, create_memo, create_signal, render
+from tiny_gui import Button, Row, Text, component, create_memo, create_signal, render
 
 
 @component
@@ -72,15 +73,17 @@ if __name__ == "__main__":
 `render(root, **window_kwargs)` 是便利层：创建 `Window` → 调用 root 工厂（或使用传入的
 组件实例）→ `window.run()` → 返回退出码。
 
-> 门面 `tiny_gui.solid` 全量 re-export widget 与响应式原语；表单开关 Switch 与
-> 控制流 Switch 重名，门面导出**控制流 Switch**，表单开关从 `tiny_gui.ui` 导入。
+> 顶层 `tiny_gui` 导出常用且核心的 API（响应式原语 / store / resource / 函数组件 /
+> 控制流 + 常用组件 + `render()`）；完整组件库从 `tiny_gui.ui` 按层级导入。
+> 表单开关 Switch 与控制流 Switch 重名：顶层导出**控制流 Switch**，表单开关从
+> `tiny_gui.ui` 导入。
 
 ---
 
 ## 响应式原语
 
 ```python
-from tiny_gui.solid import (
+from tiny_gui import (
     create_signal, create_memo, create_effect, create_root, on_cleanup,
     on, batch, untrack,
 )
@@ -123,7 +126,7 @@ with batch():
 只有「旧选中」与「新选中」两处重跑，与列表长度无关。
 
 ```python
-from tiny_gui.solid import create_selector, create_signal
+from tiny_gui import create_selector, create_signal
 
 selected_id, set_selected_id = create_signal(1)
 is_selected = create_selector(selected_id)          # 条目本身即 key
@@ -219,7 +222,7 @@ widget（Button/Text/Row 等 60+ 内建组件）保持**类实现**，等价于 
 避免主题、i18n、服务句柄等逐层透传构造参数。
 
 ```python
-from tiny_gui.solid import (
+from tiny_gui import (
     Provider, Text, component, create_context, create_memo, create_store, use_context,
 )
 
@@ -266,7 +269,7 @@ root = Provider(
 ### 基本用法
 
 ```python
-from tiny_gui.solid import create_store, produce, reconcile, unwrap
+from tiny_gui import create_store, produce, reconcile, unwrap
 
 todos, set_todos = create_store([
     {"id": 1, "text": "学习", "done": False},
@@ -324,7 +327,7 @@ Column(children=[
 ### create_resource
 
 ```python
-from tiny_gui.solid import create_resource, create_signal
+from tiny_gui import create_resource, create_signal
 
 def fetch_todos(_source):
     return requests.get("/todos").json()   # 在后台线程执行
@@ -351,7 +354,8 @@ detail, detail_controls = create_resource(lambda id: fetch_detail(id), source=se
 ### Suspense
 
 ```python
-from tiny_gui.solid import Suspense, Spinner
+from tiny_gui import Suspense
+from tiny_gui.ui import Spinner  # 具体组件按层级导入
 
 Suspense(
     fallback=lambda: Spinner(),          # 也可任何组件 builder
@@ -365,7 +369,7 @@ Suspense(
 ### ErrorBoundary
 
 ```python
-from tiny_gui.solid import ErrorBoundary
+from tiny_gui import ErrorBoundary
 
 boundary = ErrorBoundary(
     fallback=lambda e: Text(text=f"出错：{e}", type="error"),
@@ -395,7 +399,8 @@ boundary.reset()   # 清除错误并重建 child
 | `<ErrorBoundary fallback={}>` | `ErrorBoundary(child=..., fallback=lambda e: ...)` | 错误边界，`reset()` 恢复 |
 
 ```python
-from tiny_gui.solid import Dynamic, For, Index, Match, Portal, Show, Suspense, Switch
+from tiny_gui import Dynamic, For, Index, Match, Portal, Show, Suspense, Switch
+from tiny_gui.ui import Modal  # 具体组件按层级导入
 
 # For：keyed 复用
 For(each=todos, key=lambda t: t["id"], builder=lambda t: Text(text=t["text"]))
@@ -437,7 +442,7 @@ Portal(child=Modal(title="浮层"), layer="modal")
 | **无 SSR / hydration** | 桌面原生渲染，不做服务端渲染 |
 | **组件函数签名** | `fn(props)` 显式接收 Props（不是编译期注入）；子插槽为 `props.children` thunk |
 | **Store 代理** | 基于 Python `__getattr__` / `__getitem__` 实现；`store.keys` 等方法名会优先解析为方法（避免用同名 key） |
-| **Switch 重名** | 表单开关 `Switch` 在 `tiny_gui.ui`；控制流 `Switch` 在 `tiny_gui.solid` / `tiny_gui.ui.control_flow` |
+| **Switch 重名** | 表单开关 `Switch` 在 `tiny_gui.ui`；控制流 `Switch` 在 `tiny_gui` 顶层 / `tiny_gui.ui.control_flow` |
 | **effect 上下文** | `create_effect`/`create_memo`/`create_root`/`on_cleanup` 与组件生命周期 owner 集成；`detached=True` 供框架内部使用 |
 | **Context 查找机制** | 基于「挂载遍历 + builder 执行期的作用域链」，而非 Solid 的 owner 链（本框架 owner 树不镜像组件树）；`use_context` 只在 setup 阶段有效 |
 | **Selector key 提取** | `create_selector(source, key_of=item -> key)`：key 提取器 + 可哈希要求（Solid 为比较器 + `===` 语义） |

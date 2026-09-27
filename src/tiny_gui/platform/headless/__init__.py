@@ -58,7 +58,7 @@ def shutdown_platform_resources() -> None:
     """Headless 后端进程级资源清理钩子（与 Windows 后端同形，no-op）。
 
     Headless 不持有原生资源，保留该钩子是为了让 ``tiny_gui.platform`` 的
-    后端描述表（``BackendSpec.shutdown_platform_resources``）对两套后端统一。
+    进程级清理路径（``shutdown_system`` → 后端清理钩子）对两套后端统一。
     """
 
 

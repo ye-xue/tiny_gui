@@ -1,7 +1,7 @@
-"""tiny_gui.solid 门面测试
+"""顶层 tiny_gui API 测试
 
-覆盖：门面导出完整性（对照清单）/ 导入不产生循环依赖（子进程冒烟）/
-render() 参数校验。
+覆盖：常用且核心导出完整性（对照清单）/ 具体组件不进入顶层（按层级导入）/
+导入不产生循环依赖（子进程 star-import 冒烟）/ render() 参数校验。
 """
 
 import os
@@ -11,9 +11,9 @@ import sys
 import pytest
 
 
-def test_facade_imports_all_expected_names():
-    """门面导出对照清单：响应式原语 / store / resource / 组件范式 / 控制流 / widget"""
-    import tiny_gui.solid as solid
+def test_top_level_exports_core_names():
+    """顶层导出对照清单：响应式原语 / store / resource / 组件范式 / 控制流"""
+    import tiny_gui
 
     expected_core = [
         "create_signal",
@@ -53,41 +53,44 @@ def test_facade_imports_all_expected_names():
     missing = [
         name
         for name in expected_core + expected_control_flow + expected_component
-        if not hasattr(solid, name)
+        if not hasattr(tiny_gui, name)
     ]
-    assert missing == [], f"门面缺少导出: {missing}"
+    assert missing == [], f"顶层缺少导出: {missing}"
 
     for name in expected_core + expected_control_flow + expected_component:
-        assert name in solid.__all__, f"{name} 不在 __all__ 中"
+        assert name in tiny_gui.__all__, f"{name} 不在 __all__ 中"
 
 
-def test_facade_covers_all_ui_widgets():
-    """widget 与 Window 全量 re-export（ui.__all__ 是子集）"""
-    import tiny_gui.solid as solid
+def test_specific_widgets_not_reexported():
+    """具体组件不进入顶层（按层级从 tiny_gui.ui 导入）"""
+    import tiny_gui
     import tiny_gui.ui as ui
 
-    missing = sorted(set(ui.__all__) - set(solid.__all__))
-    assert missing == [], f"门面未覆盖 ui 导出: {missing}"
+    for name in ("Tag", "Select", "Tabs", "Tree", "VirtualTable", "Slider", "Spinner", "Progress"):
+        assert name not in tiny_gui.__all__, f"具体组件 {name} 不应在顶层 __all__"
+        assert not hasattr(tiny_gui, name), f"具体组件 {name} 不应在顶层可访问"
+        assert hasattr(ui, name), f"{name} 应在 tiny_gui.ui 中提供"
 
-    for name in ("Window", "Component", "Text", "Button", "Row", "Column", "Input", "ListView"):
-        assert hasattr(solid, name), f"缺少常用组件 {name}"
 
-
-def test_facade_switch_is_control_flow():
-    """门面 Switch 是控制流组件（表单开关需从 tiny_gui.ui 导入）"""
-    import tiny_gui.solid as solid
+def test_top_level_switch_is_control_flow():
+    """顶层 Switch 是控制流组件（表单开关需从 tiny_gui.ui 导入）"""
+    import tiny_gui
     import tiny_gui.ui as ui
 
-    assert solid.Switch is not ui.Switch
-    assert solid.Switch.__module__.endswith("control_flow.switch")
+    assert tiny_gui.Switch is not ui.Switch
+    assert tiny_gui.Switch.__module__.endswith("control_flow.switch")
     assert ui.Switch.__module__.endswith("form.switch")
 
 
-def test_facade_import_in_subprocess_has_no_cycle():
-    """子进程 import 冒烟：门面导入不产生循环依赖"""
+def test_top_level_import_in_subprocess_has_no_cycle():
+    """子进程 star-import 冒烟：顶层导入不产生循环依赖，具体组件按层级可用"""
     env = dict(os.environ)
     result = subprocess.run(
-        [sys.executable, "-c", "import tiny_gui.solid; print('ok')"],
+        [
+            sys.executable,
+            "-c",
+            "from tiny_gui import *; from tiny_gui.ui import Tag; print('ok')",
+        ],
         capture_output=True,
         text=True,
         env=env,
@@ -99,29 +102,21 @@ def test_facade_import_in_subprocess_has_no_cycle():
 
 def test_render_validates_root():
     """render 的 root 必须是 Component 或无参工厂（校验先于 Window 创建）"""
-    import tiny_gui.solid as solid
+    import tiny_gui
 
     with pytest.raises(TypeError, match="render"):
-        solid.render("not a component")  # type: ignore[arg-type]
+        tiny_gui.render("not a component")  # type: ignore[arg-type]
 
     def bad_factory():
         return "not a component"
 
     with pytest.raises(TypeError, match="render"):
-        solid.render(bad_factory)
+        tiny_gui.render(bad_factory)
 
 
-def test_facade_demo_style_usage():
-    """门面 API 组合冒烟（函数组件 + memo + For + Show 构造，不启动窗口）"""
-    from tiny_gui.solid import (
-        For,
-        Row,
-        Show,
-        Text,
-        component,
-        create_memo,
-        create_signal,
-    )
+def test_top_level_demo_style_usage():
+    """顶层 API 组合冒烟（函数组件 + memo + For + Show 构造，不启动窗口）"""
+    from tiny_gui import For, Row, Show, Text, component, create_memo, create_signal
 
     @component
     def Item(props):

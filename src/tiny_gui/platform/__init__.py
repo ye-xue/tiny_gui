@@ -30,27 +30,21 @@ Windows 后端（单窗口设计，P2-3 定调方案 A）：
 UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名。
 渲染后端使用 Direct2D（硬件加速，高性能）。
 
-后端选择（P2 可插拔，注册表实现见 ``tiny_gui/backends.py``）：
+后端选择（启动时按系统直接选择）：
 - 默认：win32 使用 Windows 后端；非 win32 抛出 NotImplementedError。
 - 显式选择：设置环境变量 ``TINY_GUI_BACKEND=headless``（须在 import tiny_gui 前设置），
   三个别名指向 Headless 桩实现，可在无图形环境下驱动完整框架生命周期
-  （测试/CI 用；搭配 ``HeadlessRunner`` 手动驱动帧与事件）。
-- 外部插件后端：``TINY_GUI_BACKEND_PLUGIN=<模块路径>`` 先加载插件（其导入时调用
-  ``register_backend()``），再由 ``TINY_GUI_BACKEND=<后端名>`` 选择。
+  （测试/CI 用；搭配 ``HeadlessRunner`` 手动驱动帧与事件）；
+  ``TINY_GUI_BACKEND=windows`` 仅 win32 可用。
 - 可通过 ``get_platform_backend()`` 查询当前后端名。
 
 事件处理通过组件的 handle_event() 方法直接实现冒泡机制，无需全局事件管理器。
 Windows 消息由 WindowsWindow 转换为事件对象并投递到窗口事件循环。
 """
 
-from ..backends import (
-    BackendSpec,
-    get_backend_spec,
-    get_registered_backends,
-    load_backend_plugin,
-    register_backend,
-    select_backend,
-)
+import os
+import sys
+
 from ..core.events import (
     CustomEvent,
     DpiChangedEvent,
@@ -89,23 +83,45 @@ from .system import (
 )
 from .window import CursorType, IRootHost, IWindow, MonitorInfo, TaskbarProgressState, WindowState
 
-# 外部后端插件（可选）：TINY_GUI_BACKEND_PLUGIN 指定的模块在选后端前导入，
-# 其模块级 register_backend() 调用随导入生效。
-_plugin_module = load_backend_plugin()
-if _plugin_module:
-    logger.info("Backend plugin loaded: %s", _plugin_module)
+# ==================== 后端选择（启动时按系统直接选择） ====================
+# TINY_GUI_BACKEND 须在 import tiny_gui 前设置：
+# - headless：任意平台可用（测试/CI 桩实现）
+# - windows：仅 win32 可用（默认选择）
+# 三个平台别名（UI 层仅依赖这三个别名）与进程清理钩子在导入时按后端确定。
+_requested_backend = os.environ.get("TINY_GUI_BACKEND", "").strip().lower()
 
-_platform_backend = select_backend()
-_backend_spec = get_backend_spec(_platform_backend)
+if _requested_backend and _requested_backend not in ("windows", "headless"):
+    raise ValueError(
+        f"Unknown TINY_GUI_BACKEND: {_requested_backend!r} (expected 'windows' or 'headless')"
+    )
 
-# 三个平台别名由后端描述表统一提供（UI 层仅依赖这三个别名）。
-PlatformWindow = _backend_spec.window
-PlatformSystem = _backend_spec.system
-PlatformRenderer = _backend_spec.renderer
+if _requested_backend == "headless":
+    from .headless import HeadlessRenderer as PlatformRenderer
+    from .headless import HeadlessSystem as PlatformSystem
+    from .headless import HeadlessWindow as PlatformWindow
+    from .headless import shutdown_platform_resources as _shutdown_platform_resources
+
+    _platform_backend = "headless"
+elif sys.platform == "win32":
+    from .windows import WindowsRendererFactory as PlatformRenderer
+    from .windows import WindowsSystem as PlatformSystem
+    from .windows import WindowsWindow as PlatformWindow
+    from .windows import shutdown_window_manager as _shutdown_platform_resources
+
+    _platform_backend = "windows"
+elif _requested_backend == "windows":
+    raise NotImplementedError(
+        f"TINY_GUI_BACKEND='windows' is only available on win32 (current platform: {sys.platform})"
+    )
+else:
+    raise NotImplementedError(
+        f"Platform {sys.platform} is not supported yet. "
+        "Set TINY_GUI_BACKEND=headless for the headless test backend."
+    )
 
 
 def get_platform_backend() -> str:
-    """返回当前平台后端名（'windows' 或 'headless'，外部插件为注册名）。"""
+    """返回当前平台后端名（'windows' 或 'headless'）。"""
     return _platform_backend
 
 
@@ -146,8 +162,8 @@ def shutdown_system():
         logger.info("Global system instance shutdown")
 
     # 后端进程级共享资源（如 Windows 任务栏 COM / 隐藏唤醒窗口）在应用退出时释放一次。
-    # 通过后端描述表钩子分发，平台包不再感知具体后端实现。
-    _backend_spec.shutdown_platform_resources()
+    # 由后端选择时确定的清理钩子直接调用，平台包不感知具体后端实现。
+    _shutdown_platform_resources()
 
 
 # ==================== 向后兼容别名 ====================
@@ -207,13 +223,10 @@ __all__ = [
     "DpiChangedInputEvent",
     "MonitorChangedEvent",
     "MonitorChangedInputEvent",
-    "BackendSpec",
     "PlatformWindow",
     "PlatformSystem",
     "PlatformRenderer",
     "get_platform_backend",
-    "get_registered_backends",
-    "register_backend",
     "get_system",
     "shutdown_system",
     "get_platform",

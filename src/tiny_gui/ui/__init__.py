@@ -30,7 +30,7 @@ from .chart import (
 )
 
 # 控制流 Switch/Match 不在此 re-export：Switch 与表单开关（form.Switch）重名；
-# 控制流版本从 tiny_gui.ui.control_flow 导入（或使用 tiny_gui.solid 门面）
+# 控制流版本从 tiny_gui.ui.control_flow 导入（或 tiny_gui 顶层导出）
 from .control_flow import Dynamic, ErrorBoundary, For, Index, Portal, Provider, Show, Suspense
 from .core import BoxConstraints, Component, Key
 from .display import (

@@ -8,7 +8,7 @@ Solid 风格 Todo 应用（createStore 全特性 showcase）
 For 集成 store（行内 memo 细粒度更新）
 """
 
-from tiny_gui.solid import (
+from tiny_gui import (
     Button,
     Column,
     For,

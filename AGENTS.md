@@ -458,7 +458,7 @@ def layout(self, constraints):
 - **抽象接口**：平台功能必须通过 `ISystem`（系统服务）/`IWindow`（每窗口）/`IRenderer`（渲染）/`IGraphicsContext`（绘制上下文）等接口定义。`WindowManager` 不是公开抽象接口，而是各后端内部的助手（如 `WindowsWindowManager`：窗口类注册/WndProc 路由/共享 COM/进程级显示器方法）。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
-> **现状说明**：生产后端当前仅 Windows（Direct2D）可用。非 Windows 平台默认在 `platform/__init__.py` 导入时抛出 `NotImplementedError`；设置 `TINY_GUI_BACKEND=headless` 可显式选择 Headless 后端（纯 Python 桩，测试/CI 用，三个别名指向 `platform/headless/` 实现），`get_platform_backend()` 可查询当前后端。后端通过 `tiny_gui.backends.register_backend()` 注册（`BackendSpec` 描述 window/system/renderer/进程清理钩子），内置 `windows`/`headless`；外部插件后端用 `TINY_GUI_BACKEND_PLUGIN=<模块路径>` 先加载插件再以 `TINY_GUI_BACKEND=<名>` 选择。新增后端需实现 `ISystem`/`IWindow`/`IRenderer` 并在注册表登记，同时接入 `tests/platform/conformance/` 双后端一致性矩阵（同一组接口契约断言参数化跑 headless 与新后端；矩阵已覆盖 `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`）。
+> **现状说明**：生产后端当前仅 Windows（Direct2D）可用。后端在 `platform/__init__.py` 导入时按系统直接选择：win32 默认 Windows 后端，非 Windows 平台抛出 `NotImplementedError`；设置 `TINY_GUI_BACKEND=headless` 可显式选择 Headless 后端（纯 Python 桩，测试/CI 用，三个别名指向 `platform/headless/` 实现），`TINY_GUI_BACKEND=windows` 仅 win32 可用，`get_platform_backend()` 可查询当前后端。新增后端需实现 `ISystem`/`IWindow`/`IRenderer` 并在 `platform/__init__.py` 的选择逻辑中接入（别名延迟导入 + 进程清理钩子），同时接入 `tests/platform/conformance/` 双后端一致性矩阵（同一组接口契约断言参数化跑 headless 与新后端；矩阵已覆盖 `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`）。
 
 ### 8. 帧调度与动画系统
 
@@ -1778,7 +1778,7 @@ Solid 风格使用层：**组件函数 = setup，只执行一次**。widget 保�
 #### 使用方式
 
 ```python
-from tiny_gui.solid import component, create_memo, create_signal
+from tiny_gui import component, create_memo, create_signal
 
 @component
 def LabeledCounter(props):

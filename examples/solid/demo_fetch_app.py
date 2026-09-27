@@ -10,7 +10,7 @@ source 驱动重拉 / ErrorBoundary 注入故障与恢复
 
 import time
 
-from tiny_gui.solid import (
+from tiny_gui import (
     Button,
     Column,
     ErrorBoundary,

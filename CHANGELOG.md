@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **顶层 API 收敛为「常用且核心」**：`tiny_gui` 顶层新增 Solid 风格原语（`create_root` / `on_cleanup` / `batch` / `untrack` / `is_reactive` / `create_store` / `produce` / `reconcile` / `unwrap` / `create_resource`）、函数组件（`@component` / `Props` / `FunctionComponent`）、控制流组件（`Switch` / `Match` / `Index` / `Dynamic` / `Portal` / `Provider` / `Suspense` / `ErrorBoundary`）与 `render()` 一行启动；具体组件保持按层级从 `tiny_gui.ui` 导入（不做 widget 全量 re-export）。此前规划的 `tiny_gui.solid` 门面取消（未发布），顶层即唯一入口；控制流 `Switch` 在顶层，表单开关用 `tiny_gui.ui.Switch`
+
 - **渲染性能优化（视口剔除 + 字体分段缓存 + COM 变换镜像 + 主题派生值缓存）**：
   - **视口剔除（`paint_bounds` 契约）**：`Component.paint()` 跳过完全位于窗口可见区外的**叶子组件**（`Window._paint_clip_size` 声明可见区，64px 保守余量）；容器始终递归，子组件溢出场景由子节点各自判断；`Shadow`（阴影矩形）/ `Transform`（旋转缩放取外接圆）/ `Badge`（角标矩形）重写 `paint_bounds()`，绘制期变换组件（`Transform` / `SlideTransition` / `ScaleTransition`）置 `_allows_subtree_culling = False`；命中测试语义不变。新增 12 个测试（`tests/ui/test_paint_culling.py`）
   - **修复字体回退分段缓存 LRU 抖动**：`_split_text_by_font` 缓存容量 512 → 8192——单帧文本数超过容量时每帧轮转导致 100% 未命中（重复字形簇分割 + GDI 字形探测）
@@ -12,14 +14,14 @@
   - **实测效果**（本机基线，Windows / CPython 3.8 32-bit）：无头 `S1_flat_1000` wall P95 19.79ms → 2.99ms（绘制调用 4004 → 252/帧）、`S10_text_cold_500` 5.61ms → 1.46ms；真实 Direct2D `e2e_flat_1000` avg 85.34ms → 7.53ms、`e2e_anim_100` 12.73ms → 6.24ms、`e2e_mixed` 54.72ms → 17.19ms
   - **文档**：AGENTS §18 补充「视口剔除与 paint_bounds 契约」；`benchmarks/README.md` 记录指标定义、基线与 C 下沉触发条件
 
-- **System 抽象能力补齐（后端注册表 + 抽象泄漏修复 + 一致性矩阵扩展）**：
-  - **BREAKING：新增公开后端注册表 `tiny_gui.backends`**（`BackendSpec` + `register_backend()`）：后端不再硬编码在 `platform/__init__.py`，内置 `windows` / `headless` 经注册表登记（builder 延迟导入实现）；外部插件后端用 `TINY_GUI_BACKEND_PLUGIN=<模块路径>` 先加载注册、再以 `TINY_GUI_BACKEND=<名>` 选择
+- **System 抽象能力补齐（后端直接选择 + 抽象泄漏修复 + 一致性矩阵扩展）**：
+  - **后端选择内联 `platform/__init__.py`**：导入时按系统直接选择（win32 默认 `windows`；`TINY_GUI_BACKEND=headless` 任意平台显式选择；`TINY_GUI_BACKEND=windows` 仅 win32 可用；非法值 `ValueError`），三个平台别名与进程清理钩子在选择分支内延迟导入，不再引入注册表/插件层
   - **BREAKING：`ISystemTheme` 新增抽象方法 `refresh_from_system()`**：平台层收到原生主题变化信号后经公共接口通知主题子系统重读（WindowsWindow 不再调用私有 `_on_setting_change`，`ImmersiveColorSet` 区域过滤留在平台实现），Headless 同步实现
   - **BREAKING：移除 `PlatformWindowManager` 死别名**（零消费者；`WindowManager` 是各后端内部助手，非公开抽象接口）
-  - **修复 `shutdown_system()` 硬导入 `windows.window`**：进程级资源清理改由 `BackendSpec.shutdown_platform_resources` 钩子分发（headless 为 no-op），平台包不再感知具体后端
+  - **修复 `shutdown_system()` 硬导入 `windows.window`**：进程级资源清理改由后端选择时确定的 `shutdown_platform_resources` 钩子直接调用（headless 为 no-op），平台包不再感知具体后端
   - **修复 `_LazyRenderer` 通用模块持有 Windows 专属实现**：迁移为 `platform/windows/renderer_factory.WindowsRendererFactory`
   - **修复 `HeadlessHotkeys.unregister` 未注册 ID 返回 True**（违反 `IHotkeys` 契约"未注册返回 False"，与 Windows 实现对齐）
-  - **测试**：一致性矩阵扩展 `ISystem` / `IWindow` 双后端契约（`tests/platform/conformance/test_system_contract.py` / `test_window_contract.py`，Windows 真窗口行为测试经 `TINY_GUI_REAL_WINDOW_TESTS=1` opt-in）、新增后端注册表 / 插件子进程探针 / `refresh_from_system` 测试
+  - **测试**：一致性矩阵扩展 `ISystem` / `IWindow` 双后端契约（`tests/platform/conformance/test_system_contract.py` / `test_window_contract.py`，Windows 真窗口行为测试经 `TINY_GUI_REAL_WINDOW_TESTS=1` opt-in）、新增后端选择子进程探针 / `refresh_from_system` 测试
   - **文档**：AGENTS §7、README「平台支持现状」、`docs/RENDERING_QUICK_REFERENCE.md`、`docs/GUIDE_rendering.md`（失效的 `PlatformWindowManager` 示例改为 `Window.get_refresh_rate()` / `ISystem.get_monitors()`）同步修正
 
 - **渲染抽象能力补齐（契约修复 + 图像能力 + 后端可插拔）**：

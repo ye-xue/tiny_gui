@@ -154,11 +154,11 @@ window.run()
 
 ### Solid 风格入口（推荐）
 
-`tiny_gui.solid` 是一站式门面：响应式原语 / store / resource / 函数组件 / 控制流 /
-widget 全量 re-export，`render()` 一行启动。
+顶层 `tiny_gui` 导出常用且核心的 API：响应式原语 / store / resource / 函数组件 /
+控制流组件 + 常用组件，以及 `render()` 一行启动；具体组件按层级从 `tiny_gui.ui` 导入。
 
 ```python
-from tiny_gui.solid import Button, Row, Text, component, create_memo, create_signal, render
+from tiny_gui import Button, Row, Text, component, create_memo, create_signal, render
 
 
 @component
@@ -181,12 +181,11 @@ if __name__ == "__main__":
 
 ### 导入约定
 
-顶层 `tiny_gui` **只导出精选 API**（响应式 / 后台任务 / 路由 + 常用组件），其余功能请从对应子模块导入：
+顶层 `tiny_gui` 导出**常用且核心的 API**（Solid 风格原语 / store / resource / 函数组件 / 控制流 + 常用组件 + `render()`），完整组件库与其余功能请从对应子模块按层级导入：
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 精选 API：`create_signal` / `create_memo` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `For` / `RouterView`） | `from tiny_gui import create_signal, theme_manager` |
-| `from tiny_gui.solid import ...` | **Solid 风格一站式门面**（原语 + store + resource + 函数组件 + 控制流 + widget 全量 + `render()`） | `from tiny_gui.solid import create_store, component, render` |
+| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_resource` / `create_selector` / `create_context`、`component` / `Props`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Dynamic` / `Portal` / `Provider` / `Suspense` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `RouterView`）+ `render()` | `from tiny_gui import create_store, component, render` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
@@ -1089,7 +1088,7 @@ from tiny_gui.platform import get_platform_backend
 print(get_platform_backend())  # "windows" 或 "headless"
 ```
 
-后端注册表位于 `tiny_gui.backends`（`BackendSpec` + `register_backend()`，公开 API）。外部插件后端在独立模块中调用 `register_backend()` 注册，应用入口用 `TINY_GUI_BACKEND_PLUGIN=<模块路径>` 先加载插件、再以 `TINY_GUI_BACKEND=<后端名>` 选择（环境变量须在 `import tiny_gui` 前设置）。
+后端在 `tiny_gui.platform` 导入时按系统直接选择：win32 默认 Windows；`TINY_GUI_BACKEND=headless` 显式切换 Headless（环境变量须在 `import tiny_gui` 前设置）；`TINY_GUI_BACKEND=windows` 仅 win32 可用。
 
 Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动驱动帧与事件（见 `tests/conftest.py` 的 fixtures）。
 
@@ -1105,7 +1104,7 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 - [`ISystem`](src/tiny_gui/platform/system.py) - 进程级系统服务抽象（托盘/剪贴板/对话框/自启动/热键/主题）
 - [`IWindow`](src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
 
-新增平台后端只需实现这三个接口并注册（`tiny_gui.backends.register_backend()`），无需改动 `ui/` 层组件代码。非 Windows 平台默认在导入时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端）。
+新增平台后端只需实现这三个接口并在 `platform/__init__.py` 的后端选择逻辑中接入（别名延迟导入 + 进程清理钩子），无需改动 `ui/` 层组件代码。非 Windows 平台默认在导入时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端）。
 
 ### 扩展路线
 
@@ -1114,7 +1113,7 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 1. 实现 `IRenderer` 子类（对应平台的 2D 绘图 API）
 2. 实现 `ISystem` 子类（对应平台的系统服务：托盘/剪贴板/对话框/自启动/热键/主题）
 3. 实现 `IWindow` 子类（对应平台的每窗口方法）
-4. 构造 `BackendSpec` 并调用 `tiny_gui.backends.register_backend()` 注册（内置后端见 `tiny_gui/backends.py`；外部插件可用 `TINY_GUI_BACKEND_PLUGIN` 加载）
+4. 在 `platform/__init__.py` 的后端选择逻辑中接入新后端（别名延迟导入 + 进程清理钩子；内置后端见同文件的 windows / headless 分支）
 5. 接入 `tests/platform/conformance/` 一致性矩阵（`IGraphicsContext` / `IRenderer` / `ISystem` / `IWindow` 双后端契约断言）
 
 ---

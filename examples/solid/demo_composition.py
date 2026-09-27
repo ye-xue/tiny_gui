@@ -8,7 +8,7 @@ Solid 风格组件组合 showcase（函数组件 + Props 惰性透传 + Dynamic 
 children 插槽 / Dynamic 页面切换 / Switch + Match 多分支
 """
 
-from tiny_gui.solid import (
+from tiny_gui import (
     Button,
     Column,
     Dynamic,
