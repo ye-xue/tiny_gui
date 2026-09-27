@@ -1307,17 +1307,17 @@ class Modal(_OverlayComponentBase):
 
 #### 单窗口架构：get_root_window O(1) 查找（P2-3 定调方案 A）
 
-**框架当前只支持单窗口**：`Window.__init__` 通过 `set_current_window(self)` 注册进程级全局引用。`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历（测试/嵌入式场景）。进程级 `WindowsWindowManager`、隐藏唤醒窗口、模块级 Direct2D 共享工厂均按单窗口设计；多窗口需引入 `WindowContext` 隔离全局状态（未实现，见 TODO.md P2-3 方案 B）。
+**框架当前只支持单窗口**：`Window.__init__` 通过 `set_current_window(self)` 注册进程级全局引用（实现于 `core/current_window.py`，为保持 "core < ui" 依赖方向放在核心层）。`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历（测试/嵌入式场景）。进程级 `WindowsWindowManager`、隐藏唤醒窗口、模块级 Direct2D 共享工厂均按单窗口设计；多窗口需引入 `WindowContext` 隔离全局状态（未实现，见 TODO.md P2-3 方案 B）。
 
 ```python
-# ui/core.py
+# core/current_window.py
 _current_window = None
 
 def set_current_window(window):
     global _current_window
     _current_window = window
 
-# Component.get_root_window() 优先使用 _current_window
+# ui/core.py 的 Component.get_root_window() 优先使用 _current_window
 ```
 
 测试中通过 `conftest.py` 的 autouse fixture 在每个测试前后清理 `_current_window`，避免测试间泄漏。
