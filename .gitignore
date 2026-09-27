@@ -30,6 +30,9 @@ ENV/
 # IDE
 .idea/
 .vscode/
+.trae/
+.workbuddy/
+.zcode/
 *.swp
 *.swo
 *~
@@ -54,4 +57,3 @@ Thumbs.db
 *.spec
 Pipfile
 Pipfile.lock
-/.trae
