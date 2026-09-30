@@ -70,9 +70,6 @@ python examples/core/demo_store.py
 # createResource 异步数据示例（推荐）⭐ Suspense + ErrorBoundary
 python examples/core/demo_resource.py
 
-# 函数组件范式示例（推荐）⭐ @component + Props 惰性透传 + Dynamic
-python examples/core/demo_function_component.py
-
 # 生命周期示例（推荐）
 python examples/core/demo_lifecycle.py
 
@@ -105,10 +102,9 @@ python examples/core/demo_animation_explicit.py     # 显式：AnimationControll
 # 综合示例（多组件集成）
 python examples/demo_complete.py
 
-# Solid 风格 showcase（推荐）⭐ store / resource / 组件组合 / Context
+# Solid 风格 showcase（推荐）⭐ store / resource / Context
 python examples/core/demo_todo_app.py
 python examples/core/demo_fetch_app.py
-python examples/core/demo_composition.py
 python examples/core/demo_context.py
 ```
 
@@ -116,7 +112,7 @@ python examples/core/demo_context.py
 
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
-| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键、store、resource、函数组件、Solid 风格 showcase 应用（Todo/Fetch/组合/Context） | `demo_reactive.py`, `demo_store.py`, `demo_todo_app.py` |
+| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键、store、resource、Solid 风格 showcase 应用（Todo/Fetch/Context） | `demo_reactive.py`, `demo_store.py`, `demo_todo_app.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
@@ -154,21 +150,25 @@ window.run()
 
 ### Solid 风格入口（推荐）
 
-顶层 `tiny_gui` 导出常用且核心的 API：响应式原语 / store / resource / 函数组件 /
+顶层 `tiny_gui` 导出常用且核心的 API：响应式原语 / store / resource /
 控制流组件 + 常用组件，以及 `render()` 一行启动；具体组件按层级从 `tiny_gui.ui` 导入。
 
 ```python
-from tiny_gui import Button, Row, Text, component, create_memo, create_signal, render
+from tiny_gui import Button, Row, Text, create_memo, create_signal, render
 
 
-@component
-def Counter(props):
-    # 组件函数只执行一次（setup）；props.label 每次读取重新求值
-    count, set_count = create_signal(props.initial or 0)
-    return Row(children=[
-        Text(text=create_memo(lambda: f"{props.label}: {count()}")),
-        Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
-    ])
+class Counter(Row):
+    """组合组件：子类化现有 widget（标准复用方式），构造器只执行一次"""
+
+    def __init__(self, label="计数", initial=0, **kwargs):
+        count, set_count = create_signal(initial)
+        super().__init__(
+            children=[
+                Text(text=create_memo(lambda: f"{label}: {count()}")),
+                Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
+            ],
+            **kwargs,
+        )
 
 
 if __name__ == "__main__":
@@ -177,15 +177,15 @@ if __name__ == "__main__":
 
 - 教程：[docs/GUIDE_solid_style.md](docs/GUIDE_solid_style.md)
 - 速查：[docs/CHEATSHEET_solid.md](docs/CHEATSHEET_solid.md)
-- Showcase：[examples/core/demo_todo_app.py](examples/core/demo_todo_app.py) / [demo_fetch_app.py](examples/core/demo_fetch_app.py) / [demo_composition.py](examples/core/demo_composition.py) / [demo_context.py](examples/core/demo_context.py)
+- Showcase：[examples/core/demo_todo_app.py](examples/core/demo_todo_app.py) / [demo_fetch_app.py](examples/core/demo_fetch_app.py) / [demo_context.py](examples/core/demo_context.py)
 
 ### 导入约定
 
-顶层 `tiny_gui` 导出**常用且核心的 API**（Solid 风格原语 / store / resource / 函数组件 / 控制流 + 常用组件 + `render()`），完整组件库与其余功能请从对应子模块按层级导入：
+顶层 `tiny_gui` 导出**常用且核心的 API**（Solid 风格原语 / store / resource / 控制流 + 常用组件 + `render()`），完整组件库与其余功能请从对应子模块按层级导入：
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_resource` / `create_selector` / `create_context`、`component` / `Props`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Dynamic` / `Portal` / `Provider` / `Suspense` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `RouterView`）+ `render()` | `from tiny_gui import create_store, component, render` |
+| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_resource` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Dynamic` / `Portal` / `Provider` / `Suspense` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |

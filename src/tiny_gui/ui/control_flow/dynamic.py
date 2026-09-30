@@ -14,7 +14,7 @@ class Dynamic(Component):
     """
     类型响应式切换组件
 
-    - component：Component 类或工厂函数（``@component`` 工厂）；可为响应式 getter
+    - component：Component 类或工厂函数；可为响应式 getter
     - props：传给 component 的构造参数 dict（浅拷贝存储）
     - component / props 变化时重建子树；component 为 None 时整体隐藏
 

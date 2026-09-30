@@ -158,7 +158,7 @@ class Suspense(Component):
 
     def _attach_child(self, child: Component, showing: str) -> None:
         child.parent = self
-        # 在 suspense 边界作用域内挂载：函数组件 setup / 子树首次构建期间
+        # 在 suspense 边界作用域内挂载：子树组件 on_mount / 首次构建期间
         # 读取的 resource 也注册到本边界（不限于 builder 直接构造期）
         with suspense_scope(self):
             self._mount_child(child)

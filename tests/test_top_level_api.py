@@ -12,7 +12,7 @@ import pytest
 
 
 def test_top_level_exports_core_names():
-    """顶层导出对照清单：响应式原语 / store / resource / 组件范式 / 控制流"""
+    """顶层导出对照清单：响应式原语 / store / resource / 控制流 / render"""
     import tiny_gui
 
     expected_core = [
@@ -48,7 +48,7 @@ def test_top_level_exports_core_names():
         "ErrorBoundary",
         "Provider",
     ]
-    expected_component = ["component", "FunctionComponent", "Props", "render"]
+    expected_component = ["render"]
 
     missing = [
         name
@@ -115,19 +115,15 @@ def test_render_validates_root():
 
 
 def test_top_level_demo_style_usage():
-    """顶层 API 组合冒烟（函数组件 + memo + For + Show 构造，不启动窗口）"""
-    from tiny_gui import For, Row, Show, Text, component, create_memo, create_signal
-
-    @component
-    def Item(props):
-        return Text(text=props.text)
+    """顶层 API 组合冒烟（memo + For + Show 构造，不启动窗口）"""
+    from tiny_gui import For, Row, Show, Text, create_memo, create_signal
 
     items, set_items = create_signal(["A", "B"])
     is_empty = create_memo(lambda: len(items()) == 0)
 
     root = Row(
         children=[
-            For(each=items, builder=lambda item: Item(text=item)),
+            For(each=items, builder=lambda item: Text(text=item)),
             Show(when=is_empty, builder=lambda: Text(text="空")),
         ]
     )

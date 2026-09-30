@@ -16,7 +16,6 @@ from tiny_gui import (
     Show,
     SizedBox,
     Text,
-    component,
     create_memo,
     create_signal,
     create_store,
@@ -33,26 +32,33 @@ _SEED = [
 ]
 
 
-@component
-def TodoRow(props):
-    item = props.item  # store item 代理
+class TodoRow(Row):
+    """行组件：item 捕获到 self._item，字段级更新用 D5 memo 模式（不重建行）"""
 
-    def toggle():
-        item["done"] = not item["done"]
+    def __init__(self, item, on_remove, **kwargs):
+        super().__init__(**kwargs)
+        self._item = item
+        self._on_remove = on_remove
 
-    def remove():
-        props.on_remove(item)
+        def toggle():
+            self._item["done"] = not self._item["done"]
 
-    return Row(
-        children=[
-            # 行内 memo：字段突变只更新文本，不重建行
-            Text(text=create_memo(lambda: f"{'✓' if item['done'] else '○'} {item['text']}"), font_size=16),
-            SizedBox(width=10),
-            Button(text="切换", on_click=toggle),
-            SizedBox(width=5),
-            Button(text="删除", type="error", on_click=remove),
-        ]
-    )
+        def remove():
+            self._on_remove(self._item)
+
+        # 行内 memo：字段突变只更新文本，不重建行
+        self.add_child(
+            Text(
+                text=create_memo(
+                    lambda: f"{'✓' if self._item['done'] else '○'} {self._item['text']}"
+                ),
+                font_size=16,
+            )
+        )
+        self.add_child(SizedBox(width=10))
+        self.add_child(Button(text="切换", on_click=toggle))
+        self.add_child(SizedBox(width=5))
+        self.add_child(Button(text="删除", type="error", on_click=remove))
 
 
 def app():

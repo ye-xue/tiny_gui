@@ -136,7 +136,6 @@ from .form import (
     Transfer,
     TransferItem,
 )
-from .function_component import FunctionComponent, Props, component
 from .layouts import (
     Align,
     Alignment,
@@ -320,10 +319,6 @@ __all__ = [
     "Suspense",
     "ErrorBoundary",
     "Provider",
-    # 函数组件
-    "component",
-    "FunctionComponent",
-    "Props",
     # 效果组件（包装器：不改变子组件树，仅修改渲染/行为）
     "Opacity",
     "Transform",

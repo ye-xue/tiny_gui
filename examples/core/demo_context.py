@@ -19,7 +19,6 @@ from tiny_gui import (
     Row,
     SizedBox,
     Text,
-    component,
     create_context,
     create_memo,
     create_selector,
@@ -52,55 +51,64 @@ def app():
     # key 提取器：条目 dict → 可哈希 id
     is_selected = create_selector(selected_id, key_of=lambda item: item["id"])
 
-    @component
-    def Header(props):
-        theme = use_context(ThemeContext)  # store 代理：memo 内字段级订阅
-        lang_ctx = use_context(LangContext)  # 容器：getter 持续响应
-        return Column(
-            children=[
-                Text(text=create_memo(lambda: f"主题：{theme['name']}"), font_size=18, bold=True),
-                Text(
-                    text=create_memo(lambda: "中文界面" if lang_ctx["current"]() == "zh" else "English UI"),
-                    font_size=14,
-                ),
-            ],
-            spacing=4,
-        )
+    class Header(Column):
+        """on_mount（setup 阶段）捕获注入值，memo 绑定到子 Text"""
 
-    @component
-    def LocalSection(props):
+        def __init__(self, **kwargs):
+            super().__init__(children=[], spacing=4, **kwargs)
+
+        def on_mount(self):
+            theme = use_context(ThemeContext)  # store 代理：memo 内字段级订阅
+            lang_ctx = use_context(LangContext)  # 容器：getter 持续响应
+            self.add_child(
+                Text(text=create_memo(lambda: f"主题：{theme['name']}"), font_size=18, bold=True)
+            )
+            self.add_child(
+                Text(
+                    text=create_memo(
+                        lambda: "中文界面" if lang_ctx["current"]() == "zh" else "English UI"
+                    ),
+                    font_size=14,
+                )
+            )
+
+    class LocalSection(Provider):
         """嵌套 Provider：仅覆盖 ThemeContext（LangContext 沿链继承外层）"""
-        return Provider(
-            context=ThemeContext,
-            value=local_store,
-            child=lambda: Column(
+
+        def __init__(self, **kwargs):
+            super().__init__(
+                context=ThemeContext,
+                value=local_store,
+                child=lambda: Column(
+                    children=[
+                        Header(),
+                        Text(text="↑ 该 Header 读到内层主题（外层切换不影响）", font_size=12),
+                    ],
+                    spacing=4,
+                ),
+                **kwargs,
+            )
+
+    class ItemList(Column):
+        def __init__(self, **kwargs):
+            super().__init__(
                 children=[
-                    Header(),
-                    Text(text="↑ 该 Header 读到内层主题（外层切换不影响）", font_size=12),
+                    For(
+                        each=items,
+                        key=lambda item: item["id"],
+                        builder=lambda item: Text(
+                            # selector 谓词在 memo 内读取：只有选中态翻转的行重跑
+                            text=create_memo(
+                                lambda: ("◉ " if is_selected(item) else "○ ") + item["text"]
+                            ),
+                            font_size=16,
+                        ),
+                    ),
+                    Text(text=create_memo(lambda: f"当前选中：第 {selected_id()} 项"), font_size=12),
                 ],
                 spacing=4,
-            ),
-        )
-
-    @component
-    def ItemList(props):
-        return Column(
-            children=[
-                For(
-                    each=items,
-                    key=lambda item: item["id"],
-                    builder=lambda item: Text(
-                        # selector 谓词在 memo 内读取：只有选中态翻转的行重跑
-                        text=create_memo(
-                            lambda: ("◉ " if is_selected(item) else "○ ") + item["text"]
-                        ),
-                        font_size=16,
-                    ),
-                ),
-                Text(text=create_memo(lambda: f"当前选中：第 {selected_id()} 项"), font_size=12),
-            ],
-            spacing=4,
-        )
+                **kwargs,
+            )
 
     content = Column(
         children=[

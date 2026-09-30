@@ -14,7 +14,7 @@ SolidJS 风格 Context：跨层级依赖注入
    （resource.py 的 `_suspense_host` owner 链回退从未被赋值，是死代码路线，
    不重复）。
 4. 调用契约（对齐 Solid 习惯用法）：use_context 在 **setup 阶段**调用
-   （函数组件 fn 内 / 类组件 on_mount 内 / 控制流 builder 内），返回值
+   （类组件 on_mount 内 / 控制流 builder 内），返回值
    一次性捕获。细粒度响应由值内的 Signal/store 承担：
    推荐 Provider(value=store_proxy) 或 value 为含 getter 的容器，
    消费侧把读取放进 create_memo / 组件属性绑定。
@@ -32,7 +32,7 @@ SolidJS 风格 Context：跨层级依赖注入
         child=lambda: Layout(),
     )
 
-    # 消费（函数组件 setup / on_mount / builder 内）
+    # 消费（on_mount / builder 内）
     theme = use_context(ThemeContext)   # -> "dark"
 
 注意：
@@ -148,7 +148,6 @@ def use_context(context: Context) -> Any:
     沿当前作用域链查找最近的 Provider 注入值；未命中返回 context.default。
 
     使用时机（setup 阶段）：
-    - 函数组件 fn 内（setup 只执行一次，返回值一次性捕获）
     - 类组件 on_mount 内
     - 控制流 builder 内（Show / For / Switch / Suspense / Provider 等）
     - 其他组件挂载期间调用的 builder

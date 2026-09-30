@@ -1,6 +1,6 @@
 """Provider 上下文提供组件测试
 
-覆盖：fn / on_mount / 各类 builder 读取 context、嵌套 Provider 内层优先、
+覆盖：on_mount / 各类 builder 读取 context、嵌套 Provider 内层优先、
 晚到重建（Show/Switch/Dynamic/For/Suspense）、响应式 value、动态 add_child 继承、
 Portal 子树继承、无 Provider 回落 default、参数校验。
 """
@@ -20,7 +20,6 @@ from tiny_gui.ui.control_flow import (
     Suspense,
     Switch,
 )
-from tiny_gui.ui.function_component import component
 
 
 class FakeScheduler:
@@ -37,17 +36,29 @@ class FakeScheduler:
         on_success(value)
 
 
-def test_provider_value_to_function_component():
-    """函数组件 fn（setup）内读取 Provider 注入值"""
+class ContextProbe(Text):
+    """context 探针：on_mount（setup 阶段）捕获注入值到 capture 回调"""
+
+    def __init__(self, ctx, capture, text="probe", **kwargs):
+        super().__init__(text=text, **kwargs)
+        self._ctx = ctx
+        self._capture = capture
+
+    def on_mount(self):
+        super().on_mount()
+        self._capture(use_context(self._ctx))
+
+
+def test_provider_value_to_class_component_on_mount():
+    """类组件 on_mount 内读取 Provider 注入值（builder 构建探针）"""
     Theme = create_context("light")
     seen = {}
 
-    @component
-    def Probe(props):
-        seen["v"] = use_context(Theme)
-        return Text(text="probe")
-
-    Provider(context=Theme, value="dark", child=lambda: Probe()).mount()
+    Provider(
+        context=Theme,
+        value="dark",
+        child=lambda: ContextProbe(Theme, lambda v: seen.__setitem__("v", v)),
+    ).mount()
     assert seen["v"] == "dark"
 
 
@@ -56,17 +67,12 @@ def test_use_context_default_without_provider():
     Theme = create_context("light")
     seen = {}
 
-    @component
-    def Probe(props):
-        seen["v"] = use_context(Theme)
-        return Text(text="probe")
-
-    Probe().mount()
+    ContextProbe(Theme, lambda v: seen.__setitem__("v", v)).mount()
     assert seen["v"] == "light"
 
 
-def test_provider_value_to_class_component_on_mount():
-    """类组件 on_mount 内读取 Provider 注入值"""
+def test_provider_value_to_prebuilt_class_component():
+    """预先构造的类组件实例挂载到 Provider：on_mount 内读取注入值"""
     Theme = create_context("light")
 
     class Probe(Text):
@@ -90,17 +96,24 @@ def test_nested_provider_inner_wins():
     middle_seen = {}
     leaf_seen = {}
 
-    @component
-    def Leaf(props):
-        leaf_seen["v"] = use_context(Theme)
-        return Text(text="leaf")
+    class Middle(Provider):
+        """中间层：先读取外层注入值，再向子树提供内层值"""
 
-    @component
-    def Middle(props):
-        middle_seen["v"] = use_context(Theme)
-        return Provider(context=Theme, value="inner", child=lambda: Leaf())
+        def on_mount(self):
+            middle_seen["v"] = use_context(Theme)
+            super().on_mount()
 
-    Provider(context=Theme, value="outer", child=lambda: Middle()).mount()
+    Provider(
+        context=Theme,
+        value="outer",
+        child=lambda: Middle(
+            context=Theme,
+            value="inner",
+            child=lambda: ContextProbe(
+                Theme, lambda v: leaf_seen.__setitem__("v", v), text="leaf"
+            ),
+        ),
+    ).mount()
     assert middle_seen["v"] == "outer"
     assert leaf_seen["v"] == "inner"
 
@@ -111,12 +124,7 @@ def test_show_late_rebuild_reads_context():
     show, set_show = create_signal(False)
     seen = []
 
-    @component
-    def Probe(props):
-        seen.append(use_context(Theme))
-        return Text(text="probe")
-
-    show_comp = Show(when=show, builder=lambda: Probe())
+    show_comp = Show(when=show, builder=lambda: ContextProbe(Theme, seen.append))
     Provider(context=Theme, value="dark", child=lambda: show_comp).mount()
     assert seen == [], "初始 when=False 不应构建"
 
@@ -130,12 +138,12 @@ def test_for_builder_reads_context():
     items, set_items = create_signal([1, 2, 3])
     seen = []
 
-    @component
-    def ItemRow(props):
-        seen.append((props.item, use_context(Theme)))
-        return Text(text=str(props.item))
-
-    for_comp = For(each=items, builder=lambda item: ItemRow(item=item))
+    for_comp = For(
+        each=items,
+        builder=lambda item: ContextProbe(
+            Theme, lambda v: seen.append((item, v)), text=str(item)
+        ),
+    )
     Provider(context=Theme, value="dark", child=lambda: for_comp).mount()
     assert seen == [(1, "dark"), (2, "dark"), (3, "dark")]
 
@@ -150,20 +158,16 @@ def test_switch_late_branch_reads_context():
     mode, set_mode = create_signal("a")
     seen = []
 
-    @component
-    def PageA(props):
-        seen.append(("a", use_context(Theme)))
-        return Text(text="a")
-
-    @component
-    def PageB(props):
-        seen.append(("b", use_context(Theme)))
-        return Text(text="b")
-
     switch_comp = Switch(
         cases=[
-            Match(when=create_memo(lambda: mode() == "a"), builder=lambda: PageA()),
-            Match(when=create_memo(lambda: mode() == "b"), builder=lambda: PageB()),
+            Match(
+                when=create_memo(lambda: mode() == "a"),
+                builder=lambda: ContextProbe(Theme, lambda v: seen.append(("a", v)), text="a"),
+            ),
+            Match(
+                when=create_memo(lambda: mode() == "b"),
+                builder=lambda: ContextProbe(Theme, lambda v: seen.append(("b", v)), text="b"),
+            ),
         ],
     )
     Provider(context=Theme, value="dark", child=lambda: switch_comp).mount()
@@ -180,17 +184,13 @@ def test_dynamic_late_rebuild_reads_context():
     kind, set_kind = create_signal("a")
     seen = []
 
-    @component
-    def PageA(props):
-        seen.append(("a", use_context(Theme)))
-        return Text(text="a")
+    def page_a():
+        return ContextProbe(Theme, lambda v: seen.append(("a", v)), text="a")
 
-    @component
-    def PageB(props):
-        seen.append(("b", use_context(Theme)))
-        return Text(text="b")
+    def page_b():
+        return ContextProbe(Theme, lambda v: seen.append(("b", v)), text="b")
 
-    components = {"a": PageA, "b": PageB}
+    components = {"a": page_a, "b": page_b}
     dynamic = Dynamic(component=create_memo(lambda: components[kind()]))
     Provider(context=Theme, value="dark", child=lambda: dynamic).mount()
     assert seen == [("a", "dark")]
@@ -207,10 +207,12 @@ def test_suspense_rebuild_reads_context():
     data, _ = create_resource(lambda _: "x", scheduler=sched.submit)
     seen = []
 
-    @component
-    def Content(props):
-        seen.append(use_context(Theme))
-        return Text(text=create_memo(lambda: str(data())))
+    class Content(Text):
+        def __init__(self, **kwargs):
+            super().__init__(text=create_memo(lambda: str(data())), **kwargs)
+
+        def on_mount(self):
+            seen.append(use_context(Theme))
 
     suspense = Suspense(fallback=lambda: Text(text="loading"), child=lambda: Content())
     Provider(context=Theme, value="dark", child=lambda: suspense).mount()
@@ -226,15 +228,10 @@ def test_provider_value_update_visible_to_new_reads():
     show, set_show = create_signal(False)
     reads = []
 
-    @component
-    def Probe(props):
-        reads.append(use_context(Theme))
-        return Text(text="probe")
-
     provider = Provider(
         context=Theme,
         value="dark",
-        child=lambda: Show(when=show, builder=lambda: Probe()),
+        child=lambda: Show(when=show, builder=lambda: ContextProbe(Theme, reads.append)),
     )
     provider.mount()
     assert reads == []
@@ -255,15 +252,10 @@ def test_provider_reactive_value_via_binding():
     show, set_show = create_signal(False)
     reads = []
 
-    @component
-    def Probe(props):
-        reads.append(use_context(Theme))
-        return Text(text="probe")
-
     Provider(
         context=Theme,
         value=theme,  # 响应式 getter：由包装 setter 自动绑定
-        child=lambda: Show(when=show, builder=lambda: Probe()),
+        child=lambda: Show(when=show, builder=lambda: ContextProbe(Theme, reads.append)),
     ).mount()
 
     set_show(True)
@@ -280,15 +272,10 @@ def test_add_child_inherits_context():
     Theme = create_context("light")
     seen = {}
 
-    @component
-    def Probe(props):
-        seen["v"] = use_context(Theme)
-        return Text(text="probe")
-
     column = Column(children=[])
     Provider(context=Theme, value="dark", child=lambda: column).mount()
 
-    column.add_child(Probe())  # 挂载传播：子组件立即挂载
+    column.add_child(ContextProbe(Theme, lambda v: seen.__setitem__("v", v)))  # 挂载传播：子组件立即挂载
     assert seen["v"] == "dark"
 
 
@@ -298,12 +285,7 @@ def test_portal_child_reads_context():
     Theme = create_context("light")
     seen = {}
 
-    @component
-    def Probe(props):
-        seen["v"] = use_context(Theme)
-        return Text(text="probe")
-
-    portal = Portal(child=Probe())
+    portal = Portal(child=ContextProbe(Theme, lambda v: seen.__setitem__("v", v)))
     provider = Provider(context=Theme, value="dark", child=lambda: portal)
     window.add_child(provider)
     provider.mount()
@@ -332,20 +314,14 @@ def test_provider_child_setter_rebuilds_with_context():
     Theme = create_context("light")
     seen = []
 
-    @component
-    def ProbeA(props):
-        seen.append(("a", use_context(Theme)))
-        return Text(text="a")
-
-    @component
-    def ProbeB(props):
-        seen.append(("b", use_context(Theme)))
-        return Text(text="b")
-
-    provider = Provider(context=Theme, value="dark", child=lambda: ProbeA())
+    provider = Provider(
+        context=Theme,
+        value="dark",
+        child=lambda: ContextProbe(Theme, lambda v: seen.append(("a", v)), text="a"),
+    )
     provider.mount()
     assert seen == [("a", "dark")]
 
     seen.clear()
-    provider.child = lambda: ProbeB()
+    provider.child = lambda: ContextProbe(Theme, lambda v: seen.append(("b", v)), text="b")
     assert seen == [("b", "dark")]

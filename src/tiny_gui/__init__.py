@@ -20,7 +20,7 @@
 
 导入约定:
 - 顶层 tiny_gui 导出常用且核心的 API（Solid 风格：响应式原语 / store / resource /
-  函数组件 / 控制流组件 + 常用组件 + render() 一行启动）
+  控制流组件 + 常用组件 + render() 一行启动）
 - 完整组件与枚举: from tiny_gui.ui import ...（具体组件按层级导入）
 - 主题令牌: from tiny_gui.theme import ...
 - 功能/内部 API: from tiny_gui.core import ...
@@ -87,7 +87,6 @@ from .ui.control_flow import (
     Suspense,
     Switch,
 )
-from .ui.function_component import FunctionComponent, Props, component
 
 
 def render(
@@ -164,10 +163,6 @@ __all__ = [
     "SeedTokens",
     # 图形基础类型
     "Color",
-    # 组件范式
-    "component",
-    "FunctionComponent",
-    "Props",
     # 控制流组件
     "Show",
     "Switch",

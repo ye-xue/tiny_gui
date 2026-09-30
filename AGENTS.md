@@ -23,9 +23,9 @@
   - [§18 坐标计算与渲染分离原则](#18-坐标计算与渲染分离原则)
   - [§19 子组件布局完整性原则](#19-子组件布局完整性原则)
   - [§20 模块依赖与导入源原则](#20-模块依赖与导入源原则)
-  - [§21 函数组件范式（@component / Props / FunctionComponent）](#21-函数组件范式component--props--functioncomponent)
-  - [§22 store 与 resource 使用规范](#22-store-与-resource-使用规范)
-  - [§23 `on` 双语义与事件注册](#23-on-双语义与事件注册)
+  - [§21 store 与 resource 使用规范](#21-store-与-resource-使用规范)
+  - [§22 `on` 双语义与事件注册](#22-on-双语义与事件注册)
+  - [§23 Context 注入与 create_selector 规范](#23-context-注入与-create_selector-规范)
 - [开发规范检查清单](#开发规范检查清单)
 - [常见陷阱速查](#常见陷阱速查)
 - [Enum 使用规范](#enum-使用规范)
@@ -219,15 +219,6 @@ class CounterComponent(Column):
 **例外：控制流组件（Switch / Match / Show / For）**
 
 控制流组件的直接子组件列表随响应式条件变化而**增删重建**，这是框架级的行为，不属于普通组件的属性绑定范畴。这些组件的响应式子组件重建使用 `create_effect` 是正确的。它们也使用 `self._is_reactive` 标记自身状态，这是合理的框架内部实现。
-
-**函数组件层与 `_wrap_property_setter` 管道的边界**
-
-`@component` 函数组件（`ui/function_component.py`）是**组合层**，不改变属性绑定管道：
-
-- `Props` 的惰性求值只允许发生在框架层 `Props.__getattr__` 内（读取响应式 getter 时调用求值）；用户代码（组件实现 / demo）不得自行判断 `is_reactive` 并调用 getter。
-- 函数组件 `fn` 返回的组件树仍走标准类组件的 `_wrap_property_setter` → `bind` 管道；`props.label`（getter）传给子组件属性时，订阅建立在子组件实例上。
-- `fn` 只执行一次（run-once）；动态结构由控制流组件（Show/Switch/For/Index/Dynamic/…）承担，不得依赖 `fn` 重跑来更新界面。
-- widget 保持类实现（D4）；函数组件只做组合与复用，不重写内建组件。
 
 ### 5. Flutter 风格单次约束驱动布局
 
@@ -1770,45 +1761,7 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 
 ---
 
-### 21. 函数组件范式（`@component` / `Props` / `FunctionComponent`）
-
-Solid 风格使用层：**组件函数 = setup，只执行一次**。widget 保持类实现（D4），
-函数组件只做组合与复用。
-
-#### 使用方式
-
-```python
-from tiny_gui import component, create_memo, create_signal
-
-@component
-def LabeledCounter(props):
-    count, set_count = create_signal(props.initial or 0)   # setup：仅执行一次
-    return Row(children=[
-        Text(text=create_memo(lambda: f"{props.label}: {count()}")),  # 响应式透传
-        Button(text="+", on_click=lambda: set_count.update(lambda c: c + 1)),
-    ])
-
-root = LabeledCounter(label="计数", initial=5)   # 工厂调用 → FunctionComponent
-```
-
-#### 规则
-
-1. **run-once**：`fn(props)` 在组件 `on_mount` 中执行**一次**；数据变化经属性绑定传播，`fn` 不重跑。
-2. **Props 惰性求值**：响应式 getter 每次读取重新求值；普通 callable warning 后原样返回；静态值原样返回。惰性解析只允许在框架层 `Props.__getattr__` 内实现，用户代码不得自行判断 `is_reactive`。
-3. **children 插槽**：`props.children` 是 builder thunk（`props.children()` 在 setup 内调用）；也支持直接传 Component（内部包装）。
-4. **生命周期**：`fn` 内 `create_effect` / `on_cleanup` 归属组件生命周期 owner（`on_mount` 在组件 owner 上下文中执行），unmount 自动清理；重挂载重建子树。
-5. **返回值校验**：`fn` 必须返回 `Component` 实例，否则抛 `ValueError`。
-6. **dynamic 结构**：条件/列表/类型切换交给 `Show` / `Switch` / `For` / `Index` / `Dynamic`，不得依赖 `fn` 重跑。
-7. **工厂参数**：只接受关键字参数（props）；`key` 为保留参数传给宿主组件。
-
-#### 与属性绑定管道的关系
-
-`props.label` 传给子组件属性时走标准 `_wrap_property_setter` → `bind()` 管道；
-`Props` 不创建订阅、不持有信号引用，只负责"读取求值"。
-
----
-
-### 22. store 与 resource 使用规范
+### 21. store 与 resource 使用规范
 
 #### createStore（`core/store.py`）
 
@@ -1857,7 +1810,7 @@ controls.refetch() / controls.mutate(v)
 
 ---
 
-### 23. `on` 双语义与事件注册
+### 22. `on` 双语义与事件注册
 
 框架存在两个同名 `on`，用途完全不同（D3）：
 
@@ -1875,7 +1828,7 @@ controls.refetch() / controls.mutate(v)
 
 ---
 
-### 24. Context 注入与 create_selector 规范
+### 23. Context 注入与 create_selector 规范
 
 #### Context（`core/context.py` + `ui/control_flow/provider.py`）
 
@@ -1888,7 +1841,7 @@ theme = use_context(ThemeContext)                                       # 读取
 
 规则：
 
-1. **调用契约**：`use_context` 只在 setup 阶段调用——函数组件 `fn` 内 / 类组件 `on_mount` 内 / 控制流 builder 内。返回值一次性捕获；render / 事件回调等作用域外调用返回 `default`（显式契约，不做 owner 链回退猜测）。
+1. **调用契约**：`use_context` 只在 setup 阶段调用——类组件 `on_mount` 内 / 控制流 builder 内。返回值一次性捕获；render / 事件回调等作用域外调用返回 `default`（显式契约，不做 owner 链回退猜测）。
 2. **响应式 value**：`value` 传 Signal getter 会被属性绑定解析为当时纯值，已捕获的消费方不自动更新；需要细粒度响应时把 store 代理 / 含 getter 的容器放进值里（`value=store` / `value={"sig": getter}`），消费侧在 memo 中读取。
 3. **作用域机制**：基于「挂载遍历 + builder 执行期的作用域链」（`Component._context_node` / `_run_builder` / `_mount_child`），不依赖 owner 链（owner 树不镜像组件树）。新增控制流 / 动态挂载组件时，builder 调用与子组件挂载必须走 `_run_builder` / `_mount_child`，保证晚到重建仍读到正确 context。
 4. **嵌套**：沿链查找最近 Provider，内层覆盖外层；`Provider` 是控制流组件（单 child builder、布局透传）。
@@ -1931,8 +1884,8 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入；从 `platform.rendering` 导入值类型会 `ImportError` | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
-| Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §24 |
-| 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §24 |
+| Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §23 |
+| 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §23 |
 
 ---
 

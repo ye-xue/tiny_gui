@@ -20,7 +20,6 @@ from tiny_gui import (
     SizedBox,
     Suspense,
     Text,
-    component,
     create_memo,
     create_resource,
     create_signal,
@@ -44,24 +43,25 @@ def fetch_detail(todo_id):
     return f"任务 #{todo_id} 详情：来自后端的详细内容"
 
 
-@component
-def TodoListView(props):
-    data = props.data  # resource 句柄（可调用）
-    items = create_memo(lambda: list(data() or []))
-    count = create_memo(lambda: f"共 {len(items())} 项")
+class TodoListView(Column):
+    """任务列表：data 为 resource 句柄（可调用），memo 派生渲染数据"""
 
-    return Column(
-        children=[
-            For(
-                each=items,
-                key=lambda item: item["id"],
-                builder=lambda item: Text(text=f"• {'✓' if item['done'] else '○'} {item['text']}", font_size=16),
-            ),
-            SizedBox(height=6),
-            Text(text=count, font_size=12, type="info"),
-        ],
-        spacing=4,
-    )
+    def __init__(self, data, **kwargs):
+        items = create_memo(lambda: list(data() or []))
+        count = create_memo(lambda: f"共 {len(items())} 项")
+        super().__init__(
+            children=[
+                For(
+                    each=items,
+                    key=lambda item: item["id"],
+                    builder=lambda item: Text(text=f"• {'✓' if item['done'] else '○'} {item['text']}", font_size=16),
+                ),
+                SizedBox(height=6),
+                Text(text=count, font_size=12, type="info"),
+            ],
+            spacing=4,
+            **kwargs,
+        )
 
 
 def app():

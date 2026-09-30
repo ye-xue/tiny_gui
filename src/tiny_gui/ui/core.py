@@ -1008,7 +1008,7 @@ class Component:
                         child.mount()
 
     def _run_builder(self, builder: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-        """在组件捕获的 context 作用域内执行 builder（控制流 / 函数组件内部用）
+        """在组件捕获的 context 作用域内执行 builder（控制流组件内部用）
 
         mount 遍历期间由 mount() 的 context_scope 自然覆盖；此方法保证
         「mount 之后由信号触发的晚到重建」（Show 的 when 翻转、Switch 分支

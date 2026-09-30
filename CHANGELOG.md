@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **BREAKING：移除函数组件范式（`@component` / `Props` / `FunctionComponent`），收敛为纯类组件**：
+  项目定位调整为极简单一范式框架；删除 `tiny_gui.ui.function_component` 模块与顶层
+  `component` / `FunctionComponent` / `Props` 导出（`render()` / `Dynamic` 的工厂语义不变，
+  接受任意返回 Component 的 callable）；组合与复用的标准方式收敛为子类化现有 widget；
+  `use_context` 调用契约收敛为「类组件 `on_mount` 内 / 控制流 builder 内」；
+  Provider/Suspense 探针测试改写为类组件 `on_mount` 形态（断言语义不变）；
+  删除 `examples/core/demo_function_component.py` / `demo_composition.py`，
+  `demo_context.py` / `demo_todo_app.py` / `demo_fetch_app.py` 改写为类组件；
+  README / `docs/GUIDE_solid_style.md` / `docs/CHEATSHEET_solid.md` 同步更新；
+  AGENTS.md 删除 §21（函数组件范式）与 §4「函数组件层边界」小节，§22–§24 重排为 §21–§23；
+  TODO.md 已随任务完成移除
+
 - **顶层 API 收敛为「常用且核心」**：`tiny_gui` 顶层新增 Solid 风格原语（`create_root` / `on_cleanup` / `batch` / `untrack` / `is_reactive` / `create_store` / `produce` / `reconcile` / `unwrap` / `create_resource`）、函数组件（`@component` / `Props` / `FunctionComponent`）、控制流组件（`Switch` / `Match` / `Index` / `Dynamic` / `Portal` / `Provider` / `Suspense` / `ErrorBoundary`）与 `render()` 一行启动；具体组件保持按层级从 `tiny_gui.ui` 导入（不做 widget 全量 re-export）。此前规划的 `tiny_gui.solid` 门面取消（未发布），顶层即唯一入口；控制流 `Switch` 在顶层，表单开关用 `tiny_gui.ui.Switch`
 
 - **仓库清理：移除 `TODO.md`，`examples/solid/` 拆散并入 `examples/core/`**：TODO.md 的 M0–M6 里程碑已全部完成（无未勾选项），遗留项（virtual_table mixin 专项重构、质量门禁基线）由 AGENTS.md 承接；原 `examples/solid/` 的 4 个 Solid 风格 showcase（`demo_todo_app` / `demo_fetch_app` / `demo_composition` / `demo_context`）移入 `examples/core/`，README / `docs/GUIDE_solid_style.md` / 源码注释中的引用同步更新

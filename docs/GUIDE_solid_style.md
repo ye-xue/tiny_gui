@@ -1,7 +1,7 @@
 # Tiny GUI Solid 风格使用指南
 
-> 对齐 SolidJS 的响应式与组件范式：细粒度响应式、函数组件（run-once）、
-> store、异步资源、控制流组件。常用且核心 API 入口：`from tiny_gui import ...`
+> 对齐 SolidJS 的响应式与组件范式：细粒度响应式、store、
+> 异步资源、控制流组件。常用且核心 API 入口：`from tiny_gui import ...`
 > （具体组件按层级从 `tiny_gui.ui` 导入）。
 >
 > 快速映射表见 [CHEATSHEET_solid.md](CHEATSHEET_solid.md)；
@@ -13,7 +13,6 @@
 - [快速开始](#快速开始)
 - [响应式原语](#响应式原语)
 - [createSelector 选择器](#createselector-选择器)
-- [函数组件（@component + Props）](#函数组件component--props)
 - [Context 跨层级注入](#context-跨层级注入)
 - [createStore 细粒度状态](#createstore-细粒度状态)
 - [createResource + Suspense + ErrorBoundary](#createresource--suspense--errorboundary)
@@ -34,8 +33,6 @@
 | `createResource` | `create_resource` → `(resource, controls)` |
 | `createSelector` | `create_selector`（key 化选择，列表选中态 O(1) 更新） |
 | `createContext` / `useContext` / `<Ctx.Provider>` | `create_context` / `use_context` / `Provider` |
-| 组件函数（run-once） | `@component` 装饰的 `fn(props) -> Component` |
-| JSX props 透传 | `Props` 惰性求值（响应式 getter 每次读取重新求值） |
 | `<For>` / `<Index>` / `<Show>` / `<Switch>` | `For` / `Index` / `Show` / `Switch`+`Match` |
 | `<Dynamic>` / `<Portal>` / `<Suspense>` / `<ErrorBoundary>` | `Dynamic` / `Portal` / `Suspense` / `ErrorBoundary` |
 | JSX 声明树 | Python 构造树（组件实例即模板） |
@@ -44,8 +41,8 @@
 **核心原则**
 
 1. **细粒度更新**：状态变化只通知读到该路径的订阅者，不重建整棵树。
-2. **函数组件只执行一次（run-once）**：`fn(props)` 是 setup，返回的组件树由框架管理；
-   数据变化通过响应式属性绑定传播，`fn` 不重跑。
+2. **组件树只构造一次**：构造器 / `on_mount` 只执行一次，数据变化经响应式属性绑定传播，
+   不重建树。
 3. **不留兼容层**：旧 API 已直接改名（`create_computed` → `create_memo`、
    `ForEach` → `For`、旧 `Match(cases=[...])` → `Switch` + `Match`）。
 
@@ -54,16 +51,21 @@
 ## 快速开始
 
 ```python
-from tiny_gui import Button, Row, Text, component, create_memo, create_signal, render
+from tiny_gui import Button, Row, Text, create_memo, create_signal, render
 
 
-@component
-def Counter(props):
-    count, set_count = create_signal(props.initial or 0)
-    return Row(children=[
-        Text(text=create_memo(lambda: f"{props.label}: {count()}")),
-        Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
-    ])
+class Counter(Row):
+    """组合组件：子类化现有 widget（标准复用方式），构造器只执行一次"""
+
+    def __init__(self, label="计数", initial=0, **kwargs):
+        count, set_count = create_signal(initial)
+        super().__init__(
+            children=[
+                Text(text=create_memo(lambda: f"{label}: {count()}")),
+                Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
+            ],
+            **kwargs,
+        )
 
 
 if __name__ == "__main__":
@@ -73,7 +75,7 @@ if __name__ == "__main__":
 `render(root, **window_kwargs)` 是便利层：创建 `Window` → 调用 root 工厂（或使用传入的
 组件实例）→ `window.run()` → 返回退出码。
 
-> 顶层 `tiny_gui` 导出常用且核心的 API（响应式原语 / store / resource / 函数组件 /
+> 顶层 `tiny_gui` 导出常用且核心的 API（响应式原语 / store / resource /
 > 控制流 + 常用组件 + `render()`）；完整组件库从 `tiny_gui.ui` 按层级导入。
 > 表单开关 Switch 与控制流 Switch 重名：顶层导出**控制流 Switch**，表单开关从
 > `tiny_gui.ui` 导入。
@@ -149,70 +151,43 @@ Text(text=create_memo(lambda: "✓" if is_selected(item_id) else ""))
 
 ---
 
-## 函数组件（@component + Props）
-
-### run-once 语义
-
-```python
-@component
-def LabeledCounter(props):
-    # setup 只执行一次；不要在这里做"每次渲染"的工作
-    count, set_count = create_signal(props.initial or 0)
-    return Row(children=[
-        Text(text=create_memo(lambda: f"{props.label}: {count()}")),
-        Button(text="+", on_click=lambda: set_count.update(lambda c: c + 1)),
-    ])
-
-root = LabeledCounter(label="计数", initial=5)   # 工厂调用 → FunctionComponent
-```
-
-- `fn(props)` 在组件 `on_mount` 中执行（owner 树已建立），返回值作为唯一子树。
-- `fn` 内 `create_effect` / `on_cleanup` 自动归属组件生命周期，unmount 时清理。
-- `fn` 必须返回 **Component 实例**，否则抛 `ValueError`。
-- 重挂载（移除后重新加入组件树）：保留 `fn` + `Props`，重建子树。
-
-### Props 惰性求值
-
-```python
-name, set_name = create_signal("A")
-
-@component
-def Label(props):
-    return Text(text=create_memo(lambda: f"name={props.name}"))  # props.name 每次读取重新求值
-
-label = Label(name=name)
-# set_name("B") → memo 更新；Label 的 setup 不会重跑
-```
-
-读取规则：
-
-| Props 值 | 读取行为 |
-|:---|:---|
-| Signal/Memo getter | 每次读取重新求值（返回当前值，自动订阅） |
-| 普通 callable | warning 后原样返回（响应式值请传 getter） |
-| 静态值 | 原样返回 |
-| `children` | 子插槽（builder thunk），`props.children()` 在 setup 内调用构建 |
-
-### 子插槽
-
-```python
-@component
-def Card(props):
-    return Column(children=[
-        Text(text=props.title, bold=True),
-        props.children(),          # thunk：setup 内调用
-    ])
-
-Card(title="标题", children=lambda: Text(text="内容"))
-
-# 也可直接传 Component（内部包装为 thunk）
-Card(title="标题", children=Text(text="内容"))
-```
-
-### 与类组件的关系
+## 组合与复用（类组件）
 
 widget（Button/Text/Row 等 60+ 内建组件）保持**类实现**，等价于 Solid 的内建 HTML
-元素；`@component` 函数组件只做**组合与复用**。类组件与函数组件可互相嵌套。
+元素；组合与复用的标准答案是**子类化现有 widget**——构造器只执行一次（setup），
+数据变化经响应式属性绑定传播，子树不重建。
+
+```python
+from tiny_gui import Column, Text
+
+
+class Card(Column):
+    """组合组件：子类化现有 widget，构造器只执行一次"""
+
+    def __init__(self, title, **kwargs):
+        super().__init__(
+            children=[
+                Text(text=title, bold=True),
+                Text(text="内容", type="info"),
+            ],
+            spacing=8,
+            padding=12,
+            **kwargs,
+        )
+
+
+Card(title="标题")
+```
+
+要点：
+
+- 响应式值（Signal/Memo getter）直接传给子组件属性，自动订阅：
+  `Text(text=create_memo(lambda: ...))`；普通 `lambda` 不是响应式值。
+- 需要 context 时在 `on_mount`（setup 阶段）内用 `use_context` 捕获，再把结果
+  memo 绑定到属性或据此构造子树（见 [Context 跨层级注入](#context-跨层级注入)）。
+- 条件分支交给 `Show` / `Switch`，列表交给 `For`——不要依赖构造器 / `on_mount`
+  重跑（见 [常见陷阱](#常见陷阱)）。
+- 继承的效果组件（`Opacity` / `Transform` / `ClipRect` 等）与布局组件同样可包装子树。
 
 ---
 
@@ -223,18 +198,25 @@ widget（Button/Text/Row 等 60+ 内建组件）保持**类实现**，等价于 
 
 ```python
 from tiny_gui import (
-    Provider, Text, component, create_context, create_memo, create_store, use_context,
+    Column, Provider, Text, create_context, create_memo, create_store, use_context,
 )
 
 ThemeContext = create_context("light", name="Theme")
 LangContext = create_context("zh", name="Lang")
 
 
-@component
-def Header(props):
-    theme = use_context(ThemeContext)   # store 代理：字段级响应
-    lang = use_context(LangContext)     # 普通值：setup 快照
-    return Text(text=create_memo(lambda: f"{theme['name']} / {lang}"))
+class Header(Text):
+    """on_mount（setup 阶段）捕获注入值，memo 绑定到自身 text 属性"""
+
+    def __init__(self, **kwargs):
+        super().__init__(text="", **kwargs)
+        self._theme = None
+        self._lang = None
+
+    def on_mount(self):
+        self._theme = use_context(ThemeContext)   # store 代理：字段级响应
+        self._lang = use_context(LangContext)     # 普通值：setup 快照
+        self.text = create_memo(lambda: f"{self._theme['name']} / {self._lang}")
 
 
 # 提供：value 可为普通值、store、或含 getter 的容器
@@ -249,8 +231,8 @@ root = Provider(
 
 要点：
 
-- **调用契约**：`use_context` 只在 setup 阶段调用——函数组件 `fn` 内、类组件
-  `on_mount` 内、控制流 builder 内。返回值一次性捕获；在 render / 事件回调等
+- **调用契约**：`use_context` 只在 setup 阶段调用——类组件 `on_mount` 内、
+  控制流 builder 内。返回值一次性捕获；在 render / 事件回调等
   作用域之外调用返回 `default`（显式契约，不做隐式回退）。
 - **响应式值**：`value` 传 getter 会被属性绑定解析为当时的纯值，已捕获的消费方
   不会自动更新。需要细粒度响应时把 store / 含 getter 的容器放进值里
@@ -440,7 +422,6 @@ Portal(child=Modal(title="浮层"), layer="modal")
 | **`on` 双语义** | 模块级 `on(deps, fn)`（响应式依赖包装，收窄依赖 + 新旧值）与 `Component.on(event_type, cb)`（DOM 事件注册）**共存**：一个是模块函数、一个是组件方法。事件注册请用构造参数 `on_click=` 或 `Component.on()`；响应式监听用 `on()` |
 | **无 JSX** | Python 构造树即模板（`Row(children=[...])`）；无需编译器 |
 | **无 SSR / hydration** | 桌面原生渲染，不做服务端渲染 |
-| **组件函数签名** | `fn(props)` 显式接收 Props（不是编译期注入）；子插槽为 `props.children` thunk |
 | **Store 代理** | 基于 Python `__getattr__` / `__getitem__` 实现；`store.keys` 等方法名会优先解析为方法（避免用同名 key） |
 | **Switch 重名** | 表单开关 `Switch` 在 `tiny_gui.ui`；控制流 `Switch` 在 `tiny_gui` 顶层 / `tiny_gui.ui.control_flow` |
 | **effect 上下文** | `create_effect`/`create_memo`/`create_root`/`on_cleanup` 与组件生命周期 owner 集成；`detached=True` 供框架内部使用 |
@@ -457,11 +438,11 @@ Portal(child=Modal(title="浮层"), layer="modal")
 
 2. **忘记调用 getter**
    `Text(text=create_memo(...))` 传 getter 本身（自动订阅）；
-   `props.label` 每次读取重新求值（不要缓存到局部变量再比较）。
+   在 memo 内读取信号要调用 getter（`count()`），不要缓存到局部变量再比较。
 
-3. **函数组件里做"每次渲染"的工作**
-   `fn` 只执行一次；条件分支应交给 `Show` / `Switch`，列表交给 `For`，
-   不要依赖 `fn` 重跑。
+3. **构造器 / `on_mount` 里做"每次渲染"的工作**
+   构造器与 `on_mount` 只执行一次；条件分支应交给 `Show` / `Switch`，列表交给
+   `For`，不要依赖它们重跑。
 
 4. **store 快照读**
    `Text(text=store.count)` 是构造时快照；响应式展示用
@@ -481,7 +462,7 @@ Portal(child=Modal(title="浮层"), layer="modal")
 
 8. **use_context 在 setup 之外调用**
    在 render / 事件回调里调用 `use_context` 会拿到 `default`——作用域只在
-   挂载遍历与 builder 执行期间存在。请在 `fn` / `on_mount` / builder 内读取并保存。
+   挂载遍历与 builder 执行期间存在。请在 `on_mount` / builder 内读取并保存。
 
 9. **Provider 传纯值后期望实时刷新**
    `use_context` 返回的是读取瞬间的值；值变化只对后续读取生效。需要实时更新时
@@ -495,10 +476,8 @@ Portal(child=Modal(title="浮层"), layer="modal")
 |:---|:---|
 | Solid 全特性 Todo（store） | `examples/core/demo_todo_app.py` |
 | 异步应用（resource/Suspense/ErrorBoundary） | `examples/core/demo_fetch_app.py` |
-| 组件组合（@component/Dynamic/Switch） | `examples/core/demo_composition.py` |
 | Context 注入 + createSelector | `examples/core/demo_context.py` |
 | store 基础 | `examples/core/demo_store.py` |
 | resource 基础 | `examples/core/demo_resource.py` |
-| 函数组件基础 | `examples/core/demo_function_component.py` |
 | 控制流（Show/Switch+Match/For/Index） | `examples/control_flow/` |
 | 响应式原语深入 | `docs/GUIDE_reactive.md` |

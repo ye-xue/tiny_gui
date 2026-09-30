@@ -7,7 +7,7 @@ props 内响应式 getter 透传 / component=None 隐藏 / 类型校验。
 import pytest
 
 from tiny_gui import create_memo, create_signal
-from tiny_gui.ui import Button, Text, component
+from tiny_gui.ui import Button, Text
 from tiny_gui.ui.control_flow import Dynamic
 
 
@@ -75,17 +75,15 @@ def test_dynamic_runtime_switch_to_none():
     assert old._is_mounted is False
 
 
-def test_dynamic_with_function_component_factory():
-    """component 可为 @component 工厂"""
+def test_dynamic_with_factory_function():
+    """component 可为普通工厂函数（返回 Component）"""
 
-    @component
-    def Label(props):
-        return Text(text=f"label:{props.label}")
+    def make_label(**props):
+        return Text(text=f"label:{props['label']}")
 
-    d = Dynamic(component=Label, props={"label": "x"})
+    d = Dynamic(component=make_label, props={"label": "x"})
     d.mount()
-    fc = d._current_children[0]
-    assert fc._current_children[0].text == "label:x"
+    assert d._current_children[0].text == "label:x"
 
 
 def test_dynamic_invalid_component_type():

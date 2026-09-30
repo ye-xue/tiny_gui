@@ -18,8 +18,6 @@ from tiny_gui import (
     create_store, produce, reconcile, unwrap,
     # 异步数据
     create_resource,
-    # 组件范式
-    component, FunctionComponent, Props,
     # 控制流
     Show, Switch, Match, For, Index, Dynamic, Portal, Suspense, ErrorBoundary,
     Provider,
@@ -54,7 +52,7 @@ render(lambda: App(), title="App", width=800, height=600)   # 一行启动
 |:---|:---|:---|
 | `createContext(default)` | `create_context(default, name=)` | 返回 Context 令牌（按身份查找） |
 | `<Ctx.Provider value={...}>` | `Provider(context=, value=, child=lambda: ...)` | 控制流组件：单 child builder，布局透传 |
-| `useContext(Ctx)` | `use_context(Ctx)` | ⚠️ 只在 **setup 阶段**调用：函数组件 fn 内 / `on_mount` 内 / 控制流 builder 内；返回值一次性捕获，其他时机返回 `default` |
+| `useContext(Ctx)` | `use_context(Ctx)` | ⚠️ 只在 **setup 阶段**调用：`on_mount` 内 / 控制流 builder 内；返回值一次性捕获，其他时机返回 `default` |
 | context 值内放 signal/store | `Provider(value=store)` / `value={"sig": getter}` | 细粒度响应由值内 Signal/store 承担；纯值切换只对**后续**读取生效 |
 | 嵌套 Provider 内层优先 | 同左 | 沿作用域链查找最近 Provider |
 | Provider value 变化 | property 绑定更新节点 | 已捕获旧值的消费方不自动更新（值内放 getter/store） |
@@ -97,10 +95,8 @@ Text(text=create_memo(lambda: "✓" if is_selected(item_id) else ""))
 
 | SolidJS | tiny_gui | 备注 / 坑位 |
 |:---|:---|:---|
-| `function Comp(props) {...}` | `@component` + `def Comp(props): ...` | fn 只执行一次（setup），在 on_mount 中执行 |
-| JSX `<Comp label={sig()}/>` | `Comp(label=sig)` | 传 getter 而非值；`props.label` 每次读取重新求值 |
-| JSX `<Comp>{child}</Comp>` | `Comp(children=lambda: child)` | thunk；也支持直接传 Component |
-| `props.children` | `props.children` | 在 setup 内调用构建 |
+| JSX `<Comp label={sig()}/>` | `Comp(label=sig)` | 传 getter 而非值；响应式 getter 由包装 setter 自动订阅 |
+| JSX `<Comp>{child}</Comp>` | `Comp(children=[child])` / `Comp(child=child)` | 类组件子组件用实例列表 / 单个实例 |
 | `{sig()}` 静态化 | `create_memo(lambda: ...)` | 普通 lambda 不是响应式值，按静态存储 |
 | 组件 `onClick` prop | 构造参数 `on_click=` / `Component.on()` | ⚠️ 事件不走 `on()` 模块函数 |
 | `Show` | `Show(builder=..., fallback=..., keyed=)` | 无 `child` 属性，是 builder thunk |
