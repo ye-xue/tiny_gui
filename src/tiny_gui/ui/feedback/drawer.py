@@ -6,17 +6,16 @@ Drawer 抽屉面板组件
 from typing import Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
-from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import DrawerDirection
-from ._overlay_base import _OverlayComponentBase
+from ._overlay_base import _AnimatedOverlayBase
 
 
-class Drawer(_OverlayComponentBase):
+class Drawer(_AnimatedOverlayBase):
     """
     抽屉面板组件
 
@@ -43,74 +42,14 @@ class Drawer(_OverlayComponentBase):
     # Drawer 作为普通子组件渲染（不注册到 OverlayStack）
     _overlay_layer_name = None
 
+    # 滑入/滑出动画时长（秒），由 _AnimatedOverlayBase 使用
+    _anim_duration = 0.3
+
     # ── 声明式属性（reactive_attr）──
     direction = reactive_attr(default=DrawerDirection.RIGHT, invalidates="layout", enum=DrawerDirection)
     title = reactive_attr(default="", invalidates="repaint")
     show_mask = reactive_attr(default=True, invalidates=None)
     close_on_mask = reactive_attr(default=True, invalidates=None)
-
-    # visible 保留手写 property：代理动画状态
-
-
-    @property
-    def visible(self) -> bool:
-        """动画滑出期间仍视为可见（保证动画帧渲染与事件拦截）。"""
-        if self._visible:
-            return True
-        return self._anim_ctrl.is_animation_active()
-
-    @visible.setter
-    def visible(self, value: bool):
-        if self._visible == value:
-            return
-        self._visible = value
-        self.request_layout()
-
-    def show(self):
-        """显示抽屉（滑入动画；无动画环境时直接显示）。"""
-        if self._visible:
-            return
-        self._visible = True
-        self.request_layout()
-        self._on_show()
-        self._start_anim(forward=True)
-
-    def hide(self):
-        """隐藏抽屉（滑出动画；无动画环境时直接隐藏）。"""
-        if not self._visible:
-            return
-        self._visible = False
-        self.request_layout()
-        self._on_hide()
-        self._start_anim(forward=False)
-
-    def _start_anim(self, forward: bool):
-        window = self.get_root_window()
-        am = getattr(window, "animation_manager", None) if window else None
-        if am is None:
-            # 无动画环境（测试/未挂载）：直接跳变到目标进度
-            self._anim_ctrl._active = False
-            self._anim_ctrl._completed = True
-            self._anim_ctrl._elapsed = self._anim_ctrl._duration if forward else 0.0
-            return
-        if forward:
-            self._anim_ctrl.reset()
-            self._anim_ctrl.forward()
-        else:
-            self._anim_ctrl.reverse()
-        am.register(self._anim_ctrl)
-
-    def _on_anim_changed(self):
-        # 帧循环已驱动持续重绘，无需 request_repaint
-        pass
-
-    def on_unmount(self):
-        self._anim_ctrl.stop()
-        window = self.get_root_window()
-        am = getattr(window, "animation_manager", None) if window else None
-        if am is not None:
-            am.unregister(self._anim_ctrl)
-        super().on_unmount()
 
     @property
     def _panel_width(self) -> float:
@@ -152,13 +91,7 @@ class Drawer(_OverlayComponentBase):
         self._on_close = on_close
         self._on_open = on_open
 
-        # 滑入/滑出动画（单 controller，进度 0→1）
-        self._anim_ctrl = AnimationController(duration=0.3)
-        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
-        self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
-        # 初始置为已完成（进度 1），避免首帧误触发动画
-        self._anim_ctrl._elapsed = self._anim_ctrl._duration
-        self._anim_ctrl.add_listener(self._on_anim_changed)
+        # 滑入/滑出动画（_anim_ctrl / _anim_tween）由 _AnimatedOverlayBase 创建
 
         # property 参数走 setter
         # Drawer 默认不可见（覆盖基类 _visible = True）

@@ -8,9 +8,10 @@ props dict 透传构造参数（值可为响应式 getter，由目标组件自�
 from typing import Any, Callable, Dict, List, Optional
 
 from ..core import Component
+from ._base import _SingleChildControlFlow
 
 
-class Dynamic(Component):
+class Dynamic(_SingleChildControlFlow):
     """
     类型响应式切换组件
 
@@ -119,34 +120,5 @@ class Dynamic(Component):
     def unmount(self):
         self._destroy_child()
         super().unmount()
-
-    @property
-    def virtual_children(self):
-        return self._current_children
-
-    def layout(self, constraints):
-        # 控制流组件：直接透传父约束（最多一个子组件）
-        if not self._current_children:
-            return constraints.constrain(0, 0)
-
-        child = self._current_children[0]
-        if not child.visible:
-            return constraints.constrain(0, 0)
-
-        child_w, child_h = child.layout(constraints)
-
-        if child_w == float("inf"):
-            child_w = int(constraints.max_width) if constraints.max_width != float("inf") else 100
-        if child_h == float("inf"):
-            child_h = 100
-
-        child.set_bounds_internal(0, 0, child_w, child_h)
-
-        return constraints.constrain(child_w, child_h)
-
-    def render(self, context):
-        for child in self._current_children:
-            child.paint(context)
-
 
 __all__ = ["Dynamic"]

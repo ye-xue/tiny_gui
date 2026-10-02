@@ -67,12 +67,6 @@ class ConsoleLine:
         }
         return color_map.get(t, theme_manager.current_theme.text)
 
-    # 向后兼容：保留 effective_color_hex 别名
-    @property
-    def effective_color_hex(self) -> Color:
-        """已废弃别名，返回 Color 实例（不再是 hex 字符串）"""
-        return self.effective_color
-
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""

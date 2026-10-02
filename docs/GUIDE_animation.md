@@ -116,6 +116,31 @@ breath = AnimatedProps(
 breath.stop()  # 停止呼吸，保留当前值
 ```
 
+### 2.1 已废弃：FadeTransition / ScaleTransition / SlideTransition
+
+`FadeTransition`、`ScaleTransition`、`SlideTransition`（`ui/display/transition.py`）是旧式过渡组件，**已废弃**（构造时发出 `DeprecationWarning`）。它们只是 `AnimatedProps` 组合的固定封装，新代码按下表迁移：
+
+| 旧组件（已废弃） | 推荐写法（AnimatedProps 组合） |
+|:---|:---|
+| `FadeTransition(visible=v, duration=d, child=box)` | `AnimatedProps(opacity=1.0 if v else 0.0, duration=d, child=Opacity(opacity=1.0 if v else 0.0, child=box))` |
+| `ScaleTransition(visible=v, duration=d, child=box)` | `AnimatedProps(scale_x=..., scale_y=..., duration=d, child=Transform(scale_x=..., scale_y=..., child=box))` |
+| `SlideTransition(visible=v, direction="left", duration=d, child=box)` | `AnimatedProps(dx=..., duration=d, child=Transform(dx=..., child=box))` |
+
+```python
+from tiny_gui.core import create_effect
+
+# 旧（已废弃）：visible 布尔门控自动 forward/reverse
+fade = FadeTransition(visible=False, duration=0.3, child=box)
+fade.visible = True   # 淡入
+
+# 新：AnimatedProps 组合，切换时手动 update()
+fade = AnimatedProps(opacity=0.0, duration=0.3, child=Opacity(opacity=0.0, child=box))
+fade.update(opacity=1.0)   # 淡入；fade.update(opacity=0.0) 淡出
+
+# 响应式信号驱动：在 effect 中把信号映射为 update()
+create_effect(lambda: fade.update(opacity=1.0 if visible_signal() else 0.0))
+```
+
 ---
 
 ## 3. 隐式动画内部工作原理

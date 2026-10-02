@@ -11,10 +11,10 @@ Part 1 — AnimatedProps 属性驱动隐式动画
   - Padding.padding：内边距动画
   - Transform.rotation：旋转动画
 
-Part 2 — Transition 过渡动画
-  - FadeTransition：淡入淡出
-  - ScaleTransition：缩放出现/消失
-  - SlideTransition：滑动出现/消失（left/right/top/bottom）
+Part 2 — 过渡动画（AnimatedProps 组合，替代已废弃的 *Transition 组件）
+  - 淡入淡出：AnimatedProps(opacity) + Opacity
+  - 缩放出现/消失：AnimatedProps(scale_x/scale_y) + Transform
+  - 滑动出现/消失：AnimatedProps(dx/dy) + Transform
 
 Part 3 — 合成层动画
   统一使用 AnimatedProps 包裹效果组件：
@@ -27,7 +27,6 @@ from tiny_gui import Button, Column, Container, ListView, Padding, Row, SizedBox
 from tiny_gui.core import Color, Font, Rect
 from tiny_gui.ui.core import BoxConstraints
 from tiny_gui.ui.display.animated_props import AnimatedProps
-from tiny_gui.ui.display.transition import FadeTransition, ScaleTransition, SlideTransition
 from tiny_gui.ui.effects import ClipRect, Opacity, Transform
 from tiny_gui.ui.layouts.align import Align, Alignment
 
@@ -204,68 +203,67 @@ class ImplicitAnimDemo(Column):
 
 
 # ═══════════════════════════════════════════════════════════
-#  Part 2: Transition 过渡动画
+#  Part 2: 过渡动画 — AnimatedProps 组合
 # ═══════════════════════════════════════════════════════════
 
 
 class TransitionDemo(Column):
+    """出现/消失过渡：AnimatedProps 组合驱动 Opacity / Transform（替代已废弃的 *Transition）。"""
+
     def __init__(self):
         super().__init__()
         self._shown = False
-        self._fade = FadeTransition(
-            visible=False,
+        self._fade = AnimatedProps(
+            opacity=0.0,
             duration=0.5,
-            child=_ColorBox("#409eff", "Fade", width=120, height=50, font_size=12),
+            child=Opacity(opacity=0.0, child=_ColorBox("#409eff", "Fade", width=120, height=50, font_size=12)),
         )
-        self._scale = ScaleTransition(
-            visible=False,
+        self._scale = AnimatedProps(
+            scale_x=0.0,
+            scale_y=0.0,
             duration=0.5,
-            child=_ColorBox("#67c23a", "Scale", width=120, height=50, font_size=12),
+            child=Transform(
+                scale_x=0.0,
+                scale_y=0.0,
+                child=_ColorBox("#67c23a", "Scale", width=120, height=50, font_size=12),
+            ),
         )
-        self._slide_left = SlideTransition(
-            visible=False,
-            direction="left",
+        self._slide_left = AnimatedProps(
+            dx=-120.0,
             duration=0.5,
-            child=_ColorBox("#e6a23c", "Slide Left", width=120, height=50, font_size=12),
+            child=Transform(dx=-120.0, child=_ColorBox("#e6a23c", "Slide Left", width=120, height=50, font_size=12)),
         )
-        self._slide_right = SlideTransition(
-            visible=False,
-            direction="right",
+        self._slide_right = AnimatedProps(
+            dx=120.0,
             duration=0.5,
-            child=_ColorBox("#f56c6c", "Slide Right", width=120, height=50, font_size=12),
+            child=Transform(dx=120.0, child=_ColorBox("#f56c6c", "Slide Right", width=120, height=50, font_size=12)),
         )
-        self._slide_top = SlideTransition(
-            visible=False,
-            direction="top",
+        self._slide_top = AnimatedProps(
+            dy=-50.0,
             duration=0.5,
-            child=_ColorBox("#909399", "Slide Top", width=120, height=50, font_size=12),
+            child=Transform(dy=-50.0, child=_ColorBox("#909399", "Slide Top", width=120, height=50, font_size=12)),
         )
         self._children = [self._fade, self._scale, self._slide_left, self._slide_right, self._slide_top]
         for c in self._children:
             c.parent = self
 
     def on_mount(self):
+        # 挂载后播放一次进场动画（等价原 Transition 的 visible=True）
         self._shown = True
-        self._fade.visible = True
-        self._scale.visible = True
-        self._slide_left.visible = True
-        self._slide_right.visible = True
-        self._slide_top.visible = True
+        self._apply_targets()
 
     def toggle(self):
         self._shown = not self._shown
-        self._fade.visible = self._shown
-        self._scale.visible = self._shown
-        self._slide_left.visible = self._shown
-        self._slide_right.visible = self._shown
-        self._slide_top.visible = self._shown
-        self._ensure_running()
+        self._apply_targets()
 
-    def _ensure_running(self):
-        window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            if not window.animation_manager._is_running:
-                window.animation_manager.start()
+    def _apply_targets(self):
+        """切换目标值 → AnimatedProps 自动从当前插值过渡到新目标。"""
+        opacity = 1.0 if self._shown else 0.0
+        self._fade.update(opacity=opacity)
+        self._scale.update(scale_x=opacity, scale_y=opacity)
+        self._slide_left.update(dx=0.0 if self._shown else -120.0)
+        self._slide_right.update(dx=0.0 if self._shown else 120.0)
+        self._slide_top.update(dy=0.0 if self._shown else -50.0)
 
     def get_preferred_size(self):
         return (450, 300)
@@ -372,7 +370,7 @@ def main():
     print("  透明度 / 位移 / 缩放 / 尺寸颜色 / 对齐 / 内边距 / 旋转")
     print("  点击「切换属性」触发属性变化")
     print()
-    print("Part 2: Transition — 过渡动画（淡入淡出/缩放/滑动）")
+    print("Part 2: 过渡动画 — AnimatedProps 组合（淡入淡出/缩放/滑动）")
     print("  点击「显示 / 隐藏」切换")
     print()
     print("Part 3: 合成层动画 — AnimatedProps 包裹效果组件")

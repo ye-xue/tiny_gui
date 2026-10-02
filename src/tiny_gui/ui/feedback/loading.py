@@ -3,19 +3,18 @@ Loading - 加载动画组件
 提供可复用的旋转加载指示器（Spinner）
 """
 
-from typing import Optional, Tuple
+from typing import Optional
 
 from ...core import Color, Rect
-from ...core.animation import Animatable, AnimationFrame
-from ...core.events import EventType
+from ...core.animation import AnimationFrame
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
-from ..core import BoxConstraints, Component
-from ._loading_base import _LoadingHitTestMixin
+from ..core import Component
+from ._loading_base import _LoadingBase
 
 
-class Spinner(_LoadingHitTestMixin, Component, Animatable):
+class Spinner(_LoadingBase):
     """
     旋转加载指示器（Spinner）
 
@@ -46,18 +45,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
     """
 
     # ── 声明式属性（reactive_attr）──
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     line_width = reactive_attr(default=2, invalidates="repaint")
-    size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
-
-    # loading/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
-
-    @property
-    def effective_size(self) -> int:
-        """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
-        if self.size is not None:
-            return self.size
-        return theme_manager.current_theme.height_small
 
     def __init__(
         self,
@@ -78,139 +66,29 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
             loading: 是否处于加载状态
             overlay_opacity: 加载遮罩透明度
         """
-        super().__init__(key=key)
+        super().__init__(
+            color=color,
+            size=size,
+            child=child,
+            loading=loading,
+            overlay_opacity=overlay_opacity,
+            key=key,
+        )
 
-        self.color = color  # setter 自动处理 None → 主题 primary
         self.line_width = line_width
-        self.size = size  # setter 不处理 None，渲染时经 effective_size 解析
-
-        self._child = child
-        if child:
-            child.parent = self
-
-        self.overlay_opacity = overlay_opacity
-
-        self._loading = False
 
         self._animation_frame: float = 0
-        self._animation_active = False
         self._rotation_speed = 360.0
-
-        self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE], lambda e: self._handle_cursor(e))
-
-        self.loading = loading
-
-    @property
-    def effective_color(self) -> Color:
-        """最终生效的颜色（None 时回退当前主题 primary，主题切换安全）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.primary
 
     @property
     def animation_frame(self) -> float:
         return self._animation_frame
-
-    # ✅ 新增：loading 属性
-    @property
-    def loading(self) -> bool:
-        return self._loading
-
-    @loading.setter
-    def loading(self, value: bool):
-        if self._loading != value:
-            self._loading = value
-            if value and self._child:
-                self._start_animation()
-            elif not value:
-                self._stop_animation()
-            self.request_repaint()
-
-    @property
-    def overlay_opacity(self) -> float:
-        return self._overlay_opacity
-
-    @overlay_opacity.setter
-    def overlay_opacity(self, value: float):
-        self._overlay_opacity = max(0, min(1.0, value))
-        self.request_repaint()
-
-    @property
-    def child(self) -> Optional[Component]:
-        return self._child
-
-    @property
-    def virtual_children(self):
-        if self._child:
-            return [self._child]
-        return []
-
-    def on_mount(self):
-        """组件挂载时自动启动动画"""
-        should_animate = self._loading if self._child else True
-        if should_animate and not self._animation_active:
-            self._start_animation()
-
-    def on_unmount(self):
-        """组件卸载时自动停止动画"""
-        self._stop_animation()
-        super().on_unmount()
-
-    def _start_animation(self):
-        """启动动画"""
-        if self._animation_active:
-            return
-
-        window = self.get_root_window()
-        animation_manager = getattr(window, "animation_manager", None)
-        if window is not None and animation_manager is not None:
-            self._animation_active = True
-            animation_manager.register(self)
-
-    def _stop_animation(self):
-        """停止动画"""
-        if not self._animation_active:
-            return
-
-        self._animation_active = False
-        window = self.get_root_window()
-        animation_manager = getattr(window, "animation_manager", None)
-        if window is not None and animation_manager is not None:
-            animation_manager.unregister(self)
-
-    def is_animation_active(self) -> bool:
-        """实现 Animatable 接口"""
-        return self._animation_active and self.visible
 
     def on_animation_frame(self, frame: AnimationFrame):
         if not self._animation_active:
             return
         delta_degrees = self._rotation_speed * frame.delta_time
         self._animation_frame = (self._animation_frame - delta_degrees) % 360
-
-    def get_preferred_size(self) -> Tuple[float, float]:
-        if self._child:
-            child_w, child_h = self._child.get_preferred_size()
-            return (float(child_w), float(child_h))
-        return (float(self.effective_size), float(self.effective_size))
-
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if self._child:
-            size = self._child.layout(constraints)
-            self._child.set_bounds_internal(0, 0, size[0], size[1])
-            self.width = size[0]
-            self.height = size[1]
-
-            self.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
-
-            return size
-        else:
-            final_width = max(constraints.min_width, min(self.effective_size, constraints.max_width))
-            final_height = max(constraints.min_height, min(self.effective_size, constraints.max_height))
-
-            self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
-
-            return (final_width, final_height)
 
     def _render_spinner(self, context, center_x, center_y, display_size):
         """绘制旋转弧线（几何体由 D2D 层缓存，start_angle 由平台旋转处理）"""

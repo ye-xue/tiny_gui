@@ -16,6 +16,10 @@ from tiny_gui.ui.display.transition import (
     SlideTransition,
 )
 
+# 已废弃组件的既有行为测试：忽略构造时的 DeprecationWarning，
+# 弃用契约由 test_transition_deprecated_warning 显式断言（pytest.warns 会覆盖此过滤器）
+pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
+
 
 class _MockRoot:
     _is_window = True
@@ -363,3 +367,11 @@ class TestSlideTransition:
     def test_unmount_without_window(self):
         slt = SlideTransition(visible=True)
         slt.unmount()
+
+
+@pytest.mark.parametrize("factory", [FadeTransition, ScaleTransition, SlideTransition])
+def test_transition_deprecated_warning(factory):
+    """三个过渡组件已废弃：构造时发出 DeprecationWarning 并指引 AnimatedProps 替代。"""
+    with pytest.warns(DeprecationWarning, match="已废弃.*AnimatedProps"):
+        factory()
+

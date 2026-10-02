@@ -593,6 +593,8 @@ window.timer_manager.set_interval(self._on_autoplay_tick, self._interval)
 
 与显式动画（需手动管理 `AnimationController`、实现 `Animatable` 接口）不同，隐式动画只需修改组件属性（或调用 `update()`），动画自动触发。
 
+> **已废弃组件**：`FadeTransition` / `ScaleTransition` / `SlideTransition`（`ui/display/transition.py`）为旧式过渡组件，已废弃（构造时发出 `DeprecationWarning`）。统一用 `AnimatedProps` 组合替代：fade = `AnimatedProps(opacity=...) + Opacity`，scale = `AnimatedProps(scale_x/scale_y=...) + Transform`，slide = `AnimatedProps(dx/dy=...) + Transform`（迁移表见 `docs/GUIDE_animation.md` §2.1）。
+
 ##### 8.6.1 统一范式：`AnimatedProps` 属性驱动
 
 **`AnimatedProps` 是唯一的属性驱动隐式动画组件**（`ui/display/animated_props.py`）。它包裹任意组件（效果组件或其他组件），把目标属性 kwargs 逐帧写入子组件，子组件对动画零感知：
@@ -2399,7 +2401,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 所有历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误 | core/theme 与全部 ui 模块已收敛；`tiny_gui.ui.display.virtual_table.*` 暂以 override 基线化（Mixin 宿主属性专项重构后再摘除），其余模块禁止新增错误 |
-| `pytest` | 全部通过 | 4881 collected / 4879 passed, 2 skipped（2026-09-27 实测） |
+| `pytest` | 全部通过 | 4869 collected / 4867 passed, 2 skipped（2026-10-02 实测） |
 
 **修复建议顺序**（当门禁失败时）：
 

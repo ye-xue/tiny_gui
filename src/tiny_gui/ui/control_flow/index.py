@@ -16,7 +16,8 @@ from typing import Any, Callable, List, Optional, Tuple, cast
 
 from ...core.logger import logger
 from ...core.reactive import create_signal
-from ..core import BoxConstraints, Component
+from ..core import Component
+from ._base import layout_vertical_stack
 
 
 class Index(Component):
@@ -166,36 +167,8 @@ class Index(Component):
         return self._current_children
 
     def layout(self, constraints):
-        # 与 For 一致：垂直堆叠（控制流不承担布局的简化版）
-        visible_children = [child for child in self._current_children if child.visible]
-        if not visible_children:
-            return constraints.constrain(0, 0)
-
-        total_height = 0.0
-        max_child_width = 0.0
-        child_sizes = []
-        for child in visible_children:
-            child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=constraints.max_width,
-                min_height=0,
-                max_height=float("inf"),
-            )
-            child_w, child_h = child.layout(child_constraints)
-            if child_w == float("inf"):
-                child_w = int(constraints.max_width) if constraints.max_width != float("inf") else 100
-            if child_h == float("inf"):
-                child_h = 100
-            child_sizes.append((child_w, child_h))
-            total_height += child_h
-            max_child_width = max(max_child_width, child_w)
-
-        current_y = 0.0
-        for child, (child_w, child_h) in zip(visible_children, child_sizes):
-            child.set_bounds_internal(0, current_y, child_w, child_h)
-            current_y += child_h
-
-        return constraints.constrain(max_child_width, total_height)
+        # 与 For 一致：垂直堆叠（控制流不承担布局的简化版，无 padding/spacing）
+        return layout_vertical_stack(self._current_children, constraints)
 
     def render(self, context):
         for child in self._current_children:

@@ -7,19 +7,18 @@ Modal 模态遮罩组件（组合式架构）
 from typing import TYPE_CHECKING, Callable, Optional, Tuple
 
 from ...core import Color, Rect
-from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ._overlay_base import _OverlayComponentBase, resolve_command_window, schedule_overlay_destroy
+from ._overlay_base import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
 
 if TYPE_CHECKING:
     from ..window import Window
 
 
-class Modal(_OverlayComponentBase):
+class Modal(_AnimatedOverlayBase):
     """
     模态遮罩组件
 
@@ -84,13 +83,7 @@ class Modal(_OverlayComponentBase):
         self._on_open = on_open
         self._on_click_mask = on_click_mask
 
-        # 淡入淡出动画（单 controller，进度 0→1）
-        self._anim_ctrl = AnimationController(duration=0.25)
-        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
-        self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
-        # 初始置为已完成（进度 1），避免首帧误触发动画
-        self._anim_ctrl._elapsed = self._anim_ctrl._duration
-        self._anim_ctrl.add_listener(self._on_anim_changed)
+        # 淡入淡出动画（_anim_ctrl / _anim_tween）由 _AnimatedOverlayBase 创建
 
         # property 参数走 setter
         # Modal 默认不可见（覆盖基类 _visible = True）
@@ -104,66 +97,6 @@ class Modal(_OverlayComponentBase):
             self.add_child(child)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-
-    @property
-    def visible(self) -> bool:
-        """动画淡出期间仍视为可见（保证淡出帧渲染与事件拦截）。"""
-        if self._visible:
-            return True
-        return self._anim_ctrl.is_animation_active()
-
-    @visible.setter
-    def visible(self, value: bool):
-        if self._visible == value:
-            return
-        self._visible = value
-        self.request_layout()
-
-    def show(self):
-        """显示浮层（淡入动画；无动画环境时直接显示）。"""
-        if self._visible:
-            return
-        self._visible = True
-        self.request_layout()
-        self._on_show()
-        self._start_anim(forward=True)
-
-    def hide(self):
-        """隐藏浮层（淡出动画；无动画环境时直接隐藏）。"""
-        if not self._visible:
-            return
-        self._visible = False
-        self.request_layout()
-        self._on_hide()
-        self._start_anim(forward=False)
-
-    def _start_anim(self, forward: bool):
-        window = self.get_root_window()
-        am = getattr(window, "animation_manager", None) if window else None
-        if am is None:
-            # 无动画环境（测试/未挂载）：直接跳变到目标进度
-            self._anim_ctrl._active = False
-            self._anim_ctrl._completed = True
-            self._anim_ctrl._elapsed = self._anim_ctrl._duration if forward else 0.0
-            return
-        if forward:
-            self._anim_ctrl.reset()
-            self._anim_ctrl.forward()
-        else:
-            self._anim_ctrl.reverse()
-        am.register(self._anim_ctrl)
-
-    def _on_anim_changed(self):
-        # 帧循环已驱动持续重绘，无需 request_repaint
-        pass
-
-    def on_unmount(self):
-        self._anim_ctrl.stop()
-        window = self.get_root_window()
-        am = getattr(window, "animation_manager", None) if window else None
-        if am is not None:
-            am.unregister(self._anim_ctrl)
-        super().on_unmount()
 
     def _on_show(self):
         if self._on_open is not None:

@@ -10,9 +10,10 @@ from typing import Callable, List, Optional, cast
 from ...core.logger import logger
 from ...core.reactive import Owner, create_owner, create_signal, owner_scope
 from ..core import Component
+from ._base import _SingleChildControlFlow
 
 
-class ErrorBoundary(Component):
+class ErrorBoundary(_SingleChildControlFlow):
     """
     错误边界组件
 
@@ -203,30 +204,3 @@ class ErrorBoundary(Component):
         self._showing = None
         super().unmount()
 
-    @property
-    def virtual_children(self):
-        return self._current_children
-
-    def layout(self, constraints):
-        # 控制流组件：不承担布局职责，直接透传父约束
-        if not self._current_children:
-            return constraints.constrain(0, 0)
-
-        child = self._current_children[0]
-        if not child.visible:
-            return constraints.constrain(0, 0)
-
-        child_w, child_h = child.layout(constraints)
-
-        if child_w == float("inf"):
-            child_w = int(constraints.max_width) if constraints.max_width != float("inf") else 100
-        if child_h == float("inf"):
-            child_h = 100
-
-        child.set_bounds_internal(0, 0, child_w, child_h)
-
-        return constraints.constrain(child_w, child_h)
-
-    def render(self, context):
-        for child in self._current_children:
-            child.paint(context)

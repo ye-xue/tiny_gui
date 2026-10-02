@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **代码清理：兼容垫片移除 + 旧式 Transition 废弃 + 共享样板上提基类（净减 ~390 行）**：
+  - **兼容垫片移除**（均全仓库零引用）：删除 `get_platform()` / `shutdown_platform()` 别名（统一 `get_system()` / `shutdown_system()`）、`ConsoleLine.effective_color_hex` 废弃别名、虚拟表格 `column.py` 的 `Color/Font/Rect` 兼容导入；修正 `ui/window.py` 头注释（原声称的 `form_components` / `display_components` re-export 层早已不存在）
+  - **`FadeTransition` / `ScaleTransition` / `SlideTransition` 废弃**：构造时发出 `DeprecationWarning`，新代码统一用 `AnimatedProps` 组合（fade = `AnimatedProps(opacity) + Opacity`，scale/slide = `AnimatedProps(scale_x/y | dx/dy) + Transform`）；`docs/GUIDE_animation.md` 新增 §2.1 迁移表；`demo_animation_declarative.py` Part 2 改写为组合式等价实现
+  - **样板上提基类**：Loading 家族 `_LoadingBase`（Spinner/SimpleLoading/DotLoading 包装器协议、动画注册、命中拦截与布局合一；顺带修复 SimpleLoading/DotLoading 卸载时未注销动画）、Modal/Drawer `_AnimatedOverlayBase`（显示/隐藏动画与 visible 代理合一，`_anim_duration` 区分时长）、控制流 `_SingleChildControlFlow`（Show/Switch/Dynamic/Provider/Suspense/ErrorBoundary 单子组件透传布局）与 `layout_vertical_stack()`（Index/For 垂直堆叠布局）
+  - **测试**：新增 Transition 弃用 `pytest.warns` 契约断言；质量门禁 ruff 0 错误 / mypy 0 错误（169 文件）/ pytest 4867 passed, 2 skipped
+
 - **BREAKING：移除函数组件范式（`@component` / `Props` / `FunctionComponent`），收敛为纯类组件**：
   项目定位调整为极简单一范式框架；删除 `tiny_gui.ui.function_component` 模块与顶层
   `component` / `FunctionComponent` / `Props` 导出（`render()` / `Dynamic` 的工厂语义不变，

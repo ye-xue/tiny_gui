@@ -7,7 +7,6 @@
 
 from typing import Any, Callable, Dict, List, Union
 
-from ....core import Color, Font, Rect  # noqa: F401  保持向后兼容的导入可用性
 from ...core import Component
 from ...enums import (
     TableCellType,

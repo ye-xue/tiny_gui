@@ -1,11 +1,9 @@
-"""
-UI组件系统（已重构）
+"""Window 窗口组件
 
-注意：此文件已被重构为模块化结构
-- 表单组件已移至 form_components.py
-- 展示组件已移至 display_components.py
-
-为了保持向后兼容性，本文件现在从新模块中重新导出所有组件
+窗口层是 UI 逻辑的入口：作为组件树根组件，管理生命周期、渲染循环、
+焦点状态（FocusManager）与浮层栈（OverlayStack），并持帧调度/动画管理。
+其余 UI 组件按职能拆分在 form/、display/、layouts/、navigation/、
+feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 """
 
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关

@@ -31,6 +31,7 @@
 
 from typing import TYPE_CHECKING, Optional
 
+from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ..core import Component
 
 if TYPE_CHECKING:
@@ -167,3 +168,93 @@ class _OverlayComponentBase(Component):
     def _on_hide(self):
         """子类扩展钩子：隐藏时调用（默认空实现）。"""
         pass
+
+
+class _AnimatedOverlayBase(_OverlayComponentBase):
+    """带显示/隐藏过渡动画的浮层基类（Modal / Drawer 共享）。
+
+    消除 Modal/Drawer 中逐字重复的"显示/隐藏驱动动画"样板：
+
+    - ``visible`` 代理动画状态：退出动画期间仍视为可见（保证退出帧渲染与事件拦截），
+      且 ``show()`` 在淡出期间可立即反向
+    - ``show()`` / ``hide()`` 切换 ``_visible`` 的同时驱动 ``_anim_ctrl`` 前进/后退
+    - 无动画环境（测试/未挂载）直接跳变到目标进度
+    - ``on_unmount`` 自动停止动画并注销
+
+    子类约定：
+    - 类属性 ``_anim_duration`` 配置动画时长（秒）
+    - ``render()`` 读取 ``self._anim_tween.value`` 作为进度（0→1）
+    """
+
+    _anim_duration: float = 0.25
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        # 过渡动画（单 controller，进度 0→1）
+        self._anim_ctrl = AnimationController(duration=self._anim_duration)
+        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
+        self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
+        # 初始置为已完成（进度 1），避免首帧误触发动画
+        self._anim_ctrl._elapsed = self._anim_ctrl._duration
+        self._anim_ctrl.add_listener(self._on_anim_changed)
+
+    @property
+    def visible(self) -> bool:
+        """动画退出期间仍视为可见（保证退出帧渲染与事件拦截）。"""
+        if self._visible:
+            return True
+        return self._anim_ctrl.is_animation_active()
+
+    @visible.setter
+    def visible(self, value: bool):
+        if self._visible == value:
+            return
+        self._visible = value
+        self.request_layout()
+
+    def show(self):
+        """显示浮层（显示动画；无动画环境时直接显示）。"""
+        if self._visible:
+            return
+        self._visible = True
+        self.request_layout()
+        self._on_show()
+        self._start_anim(forward=True)
+
+    def hide(self):
+        """隐藏浮层（隐藏动画；无动画环境时直接隐藏）。"""
+        if not self._visible:
+            return
+        self._visible = False
+        self.request_layout()
+        self._on_hide()
+        self._start_anim(forward=False)
+
+    def _start_anim(self, forward: bool):
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is None:
+            # 无动画环境（测试/未挂载）：直接跳变到目标进度
+            self._anim_ctrl._active = False
+            self._anim_ctrl._completed = True
+            self._anim_ctrl._elapsed = self._anim_ctrl._duration if forward else 0.0
+            return
+        if forward:
+            self._anim_ctrl.reset()
+            self._anim_ctrl.forward()
+        else:
+            self._anim_ctrl.reverse()
+        am.register(self._anim_ctrl)
+
+    def _on_anim_changed(self):
+        # 帧循环已驱动持续重绘，无需 request_repaint
+        pass
+
+    def on_unmount(self):
+        self._anim_ctrl.stop()
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is not None:
+            am.unregister(self._anim_ctrl)
+        super().on_unmount()

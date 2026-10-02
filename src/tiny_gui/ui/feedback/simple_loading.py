@@ -6,15 +6,14 @@ import math
 from typing import Optional, Tuple
 
 from ...core import Color, Rect
-from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
-from ..core import BoxConstraints, Component
-from ._loading_base import _LoadingHitTestMixin
+from ..core import Component
+from ._loading_base import _LoadingBase
 
 
-class SimpleLoading(_LoadingHitTestMixin, Component):
+class SimpleLoading(_LoadingBase):
     """
     简单加载指示器 - 呼吸效果
 
@@ -35,12 +34,6 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
     """
 
-    # ── 声明式属性（reactive_attr）──
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
-
-    # loading/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
-
     def __init__(
         self,
         color: Optional[Color] = None,
@@ -58,118 +51,19 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             loading: 是否处于加载状态
             overlay_opacity: 加载遮罩透明度
         """
-        super().__init__(key=key)
-        self.color = color
-        self.size = size
-
-        self._child = child
-        if child:
-            child.parent = self
-
-        self.overlay_opacity = overlay_opacity
-
-        self._loading = False
+        super().__init__(
+            color=color,
+            size=size,
+            child=child,
+            loading=loading,
+            overlay_opacity=overlay_opacity,
+            key=key,
+        )
 
         self._opacity = 1.0
         self._scale = 1.0
         self._animation_phase = 0.0
         self._animation_speed = 1.5
-        self._animation_active = False
-
-        self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE], lambda e: self._handle_cursor(e))
-
-        self.loading = loading
-
-    @property
-    def effective_color(self) -> Color:
-        """最终生效的颜色（用户值优先于主题 primary）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.primary
-
-    @property
-    def effective_size(self) -> int:
-        """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
-        if self.size is not None:
-            return int(self.size)
-        return int(theme_manager.current_theme.height_small)
-
-    @property
-    def child(self) -> Optional[Component]:
-        return self._child
-
-    @property
-    def virtual_children(self):
-        if self._child:
-            return [self._child]
-        return []
-
-    @property
-    def loading(self) -> bool:
-        return self._loading
-
-    @loading.setter
-    def loading(self, value: bool):
-        if self._loading != value:
-            self._loading = value
-            if value and self._child:
-                self._start_animation()
-            elif not value:
-                self._stop_animation()
-            self.request_repaint()
-
-    @property
-    def overlay_opacity(self) -> float:
-        return self._overlay_opacity
-
-    @overlay_opacity.setter
-    def overlay_opacity(self, value: float):
-        self._overlay_opacity = max(0, min(1.0, value))
-        self.request_repaint()
-
-    def mount(self):
-        super().mount()
-        should_animate = self._loading if self._child else True
-        if should_animate:
-            self._start_animation()
-
-    def _start_animation(self):
-        if self._animation_active:
-            return
-        window = self.get_root_window()
-        animation_manager = getattr(window, "animation_manager", None)
-        if window is not None and animation_manager is not None:
-            self._animation_active = True
-            animation_manager.register(self)
-
-    def _stop_animation(self):
-        if not self._animation_active:
-            return
-        self._animation_active = False
-        window = self.get_root_window()
-        animation_manager = getattr(window, "animation_manager", None)
-        if window is not None and animation_manager is not None:
-            animation_manager.unregister(self)
-
-    def get_preferred_size(self) -> Tuple[float, float]:
-        if self._child:
-            child_w, child_h = self._child.get_preferred_size()
-            return (float(child_w), float(child_h))
-        return (float(self.effective_size), float(self.effective_size))
-
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if self._child:
-            size = self._child.layout(constraints)
-            self._child.set_bounds_internal(0, 0, size[0], size[1])
-            self.width = size[0]
-            self.height = size[1]
-            self.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
-            return size
-        else:
-            final_width = max(constraints.min_width, min(self.effective_size, constraints.max_width))
-            final_height = max(constraints.min_height, min(self.effective_size, constraints.max_height))
-            self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
-            return (final_width, final_height)
 
     def on_animation_frame(self, frame):
         if not self._animation_active:
@@ -181,9 +75,6 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         self._scale = 0.4 + 0.6 * breath
 
         # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-
-    def is_animation_active(self) -> bool:
-        return self._animation_active and self.visible
 
     def render(self, context: IGraphicsContext):
         if not self.visible:
@@ -221,7 +112,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=size / 2)
 
 
-class DotLoading(_LoadingHitTestMixin, Component):
+class DotLoading(_LoadingBase):
     """
     点阵加载指示器 - 呼吸效果
 
@@ -239,11 +130,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
     dot_count = reactive_attr(default=3, invalidates="repaint")
-
-    # loading/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
 
     def __init__(
         self,
@@ -264,124 +151,29 @@ class DotLoading(_LoadingHitTestMixin, Component):
             loading: 是否处于加载状态
             overlay_opacity: 加载遮罩透明度
         """
-        super().__init__(key=key)
-        self.color = color
+        super().__init__(
+            color=color,
+            size=size,
+            child=child,
+            loading=loading,
+            overlay_opacity=overlay_opacity,
+            key=key,
+        )
+
         self.dot_count = dot_count
-        self.size = size
-
-        self._child = child
-        if child:
-            child.parent = self
-
-        self.overlay_opacity = overlay_opacity
-
-        self._loading = False
-
         self._base_phases = [i * (1.0 / dot_count) for i in range(dot_count)]
         self._phases = [i * (1.0 / dot_count) for i in range(dot_count)]
         self._scales = [1.0] * dot_count
         self._animation_speed = 1.0
-        self._animation_active = False
-
-        self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE], lambda e: self._handle_cursor(e))
-
-        self.loading = loading
-
-    @property
-    def effective_color(self) -> Color:
-        """最终生效的颜色（用户值优先于主题 primary）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.primary
-
-    @property
-    def effective_size(self) -> int:
-        """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
-        if self.size is not None:
-            return int(self.size)
-        return int(theme_manager.current_theme.height_small)
-
-    @property
-    def child(self) -> Optional[Component]:
-        return self._child
-
-    @property
-    def virtual_children(self):
-        if self._child:
-            return [self._child]
-        return []
-
-    @property
-    def loading(self) -> bool:
-        return self._loading
-
-    @loading.setter
-    def loading(self, value: bool):
-        if self._loading != value:
-            self._loading = value
-            if value and self._child:
-                self._start_animation()
-            elif not value:
-                self._stop_animation()
-            self.request_repaint()
-
-    @property
-    def overlay_opacity(self) -> float:
-        return self._overlay_opacity
-
-    @overlay_opacity.setter
-    def overlay_opacity(self, value: float):
-        self._overlay_opacity = max(0, min(1.0, value))
-        self.request_repaint()
 
     @property
     def dot_size(self) -> int:
         """圆点尺寸（由 effective_size 与 dot_count 派生）。"""
         return int(self.effective_size // (self.dot_count * 2))
 
-    def mount(self):
-        super().mount()
-        should_animate = self._loading if self._child else True
-        if should_animate:
-            self._start_animation()
-
-    def _start_animation(self):
-        if self._animation_active:
-            return
-        window = self.get_root_window()
-        animation_manager = getattr(window, "animation_manager", None)
-        if window is not None and animation_manager is not None:
-            self._animation_active = True
-            animation_manager.register(self)
-
-    def _stop_animation(self):
-        if not self._animation_active:
-            return
-        self._animation_active = False
-        window = self.get_root_window()
-        animation_manager = getattr(window, "animation_manager", None)
-        if window is not None and animation_manager is not None:
-            animation_manager.unregister(self)
-
-    def get_preferred_size(self) -> Tuple[float, float]:
-        if self._child:
-            child_w, child_h = self._child.get_preferred_size()
-            return (float(child_w), float(child_h))
+    def _indicator_extent(self) -> Tuple[float, float]:
+        """无 child 时指示器占位：宽=effective_size，高=圆点直径。"""
         return (float(self.effective_size), float(self.dot_size * 2))
-
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if self._child:
-            size = self._child.layout(constraints)
-            self._child.set_bounds_internal(0, 0, size[0], size[1])
-            self.width = size[0]
-            self.height = size[1]
-            self.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
-            return size
-        else:
-            final_width = max(constraints.min_width, min(self.effective_size, constraints.max_width))
-            final_height = max(constraints.min_height, min(self.dot_size * 2, constraints.max_height))
-            self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
-            return (final_width, final_height)
 
     def on_animation_frame(self, frame):
         if not self._animation_active:
@@ -393,9 +185,6 @@ class DotLoading(_LoadingHitTestMixin, Component):
             self._scales[i] = 0.4 + 0.6 * breath
 
         # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-
-    def is_animation_active(self) -> bool:
-        return self._animation_active and self.visible
 
     def _draw_dots(self, context, abs_x, abs_y, area_w, area_h, color: Color):
         spacing = area_w / self.dot_count

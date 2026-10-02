@@ -30,18 +30,18 @@ def test_console_line_custom():
 
 def test_console_line_effective_color_default():
     line = ConsoleLine(text="test")
-    color = line.effective_color_hex
+    color = line.effective_color
     assert color is not None
 
 
 def test_console_line_effective_color_custom():
     line = ConsoleLine(text="test", color=Color.from_hex("#FF0000"))
-    assert line.effective_color_hex == Color.from_hex("#FF0000")
+    assert line.effective_color == Color.from_hex("#FF0000")
 
 
 def test_console_line_effective_color_from_type():
     line = ConsoleLine(text="test", type=ComponentType.PRIMARY)
-    color = line.effective_color_hex
+    color = line.effective_color
     assert color is not None
     assert color != "#FF0000"
 

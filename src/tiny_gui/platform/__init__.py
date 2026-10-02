@@ -166,25 +166,6 @@ def shutdown_system():
     _shutdown_platform_resources()
 
 
-# ==================== 向后兼容别名 ====================
-# get_platform / shutdown_platform 保留为 get_system / shutdown_system 的别名，
-# 行为完全一致（返回同一个单例）。新代码请使用 get_system / shutdown_system。
-
-
-def get_platform() -> "ISystem":
-    """[别名] 获取全局 system 单例，等价于 get_system()
-
-    Returns:
-        全局 system 单例
-    """
-    return get_system()
-
-
-def shutdown_platform():
-    """[别名] 清理全局 system 单例，等价于 shutdown_system()"""
-    shutdown_system()
-
-
 __all__ = [
     "IWindow",
     "IRootHost",
@@ -229,6 +210,4 @@ __all__ = [
     "get_platform_backend",
     "get_system",
     "shutdown_system",
-    "get_platform",
-    "shutdown_platform",
 ]

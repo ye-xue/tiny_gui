@@ -1,16 +1,22 @@
 """
-Transition 过渡动画组件
-为子组件的出现/消失提供动画效果
+Transition 过渡动画组件（已废弃）
 
-使用 Flutter 风格三层架构：
-  AnimationController → CurvedAnimation → Animation<T> → render()
+.. deprecated::
+    ``FadeTransition`` / ``ScaleTransition`` / ``SlideTransition`` 已废弃，
+    新代码统一使用 ``AnimatedProps`` 组合实现（见 docs/GUIDE_animation.md §2.1）：
 
-用法：
-    FadeTransition(visible=True, duration=0.3, child=Text(text="Hello"))
-    ScaleTransition(visible=True, duration=0.3, child=Text(text="Hello"))
-    SlideTransition(visible=True, direction='left', duration=0.3, child=Text(text="Hello"))
+    - FadeTransition  → ``AnimatedProps(opacity=...) + Opacity``
+    - ScaleTransition → ``AnimatedProps(scale_x/scale_y=...) + Transform``
+    - SlideTransition → ``AnimatedProps(dx/dy=...) + Transform``
+
+    示例：
+        fade = AnimatedProps(opacity=0.0, duration=0.3, child=Opacity(opacity=0.0, child=box))
+        fade.update(opacity=1.0)   # 淡入；fade.update(opacity=0.0) 淡出
+
+    保留仅为兼容旧代码：构造时发出 DeprecationWarning。
 """
 
+import warnings
 from typing import Optional
 
 from ...core.animation import (
@@ -25,7 +31,11 @@ from ..core import BoxConstraints, Component
 
 class FadeTransition(Component):
     """
-    淡入淡出过渡组件
+    淡入淡出过渡组件（已废弃）
+
+    .. deprecated::
+        请使用 ``AnimatedProps(opacity=...) + Opacity`` 组合替代：
+        ``fade.update(opacity=1.0)`` 淡入，``fade.update(opacity=0.0)`` 淡出。
 
     子组件出现时从透明渐变到不透明，消失时反向。
     """
@@ -63,6 +73,11 @@ class FadeTransition(Component):
             duration: 动画持续时间（秒）
             child: 子组件
         """
+        warnings.warn(
+            "FadeTransition 已废弃，请使用 AnimatedProps(opacity=...) + Opacity 组合替代",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         super().__init__(**kwargs)
 
         self._visible = visible
@@ -143,7 +158,10 @@ class FadeTransition(Component):
 
 class ScaleTransition(Component):
     """
-    缩放过渡组件
+    缩放过渡组件（已废弃）
+
+    .. deprecated::
+        请使用 ``AnimatedProps(scale_x=..., scale_y=...) + Transform`` 组合替代。
 
     子组件出现时从 0 缩放到 1，消失时反向。
     """
@@ -184,6 +202,11 @@ class ScaleTransition(Component):
             duration: 动画持续时间（秒）
             child: 子组件
         """
+        warnings.warn(
+            "ScaleTransition 已废弃，请使用 AnimatedProps(scale_x/scale_y=...) + Transform 组合替代",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         super().__init__(**kwargs)
 
         self._visible = visible
@@ -271,7 +294,10 @@ class ScaleTransition(Component):
 
 class SlideTransition(Component):
     """
-    滑动过渡组件
+    滑动过渡组件（已废弃）
+
+    .. deprecated::
+        请使用 ``AnimatedProps(dx=..., dy=...) + Transform`` 组合替代。
 
     子组件从指定方向滑入/滑出。
     """
@@ -315,6 +341,11 @@ class SlideTransition(Component):
             duration: 动画持续时间（秒）
             child: 子组件
         """
+        warnings.warn(
+            "SlideTransition 已废弃，请使用 AnimatedProps(dx/dy=...) + Transform 组合替代",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         super().__init__(**kwargs)
 
         self._visible = visible

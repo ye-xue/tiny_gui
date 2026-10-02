@@ -9,7 +9,8 @@ from typing import Any, Callable, Dict, List, Optional
 from ...core.logger import logger
 from ...core.reactive import create_effect, untrack
 from ...core.store import is_store, unwrap
-from ..core import BoxConstraints, Component
+from ..core import Component
+from ._base import layout_vertical_stack
 
 
 class _DuplicateKey:
@@ -359,44 +360,12 @@ class For(Component):
         return self._children
 
     def layout(self, constraints):
-        children = self.virtual_children
-        visible_children = [child for child in children if child.visible]
-
-        if not visible_children:
-            return constraints.constrain(0, 0)
-
-        child_sizes = []
-        total_children_height = 0
-        max_child_width = 0
-
-        for child in visible_children:
-            child_constraints = BoxConstraints(
-                min_width=0, max_width=constraints.max_width - 2 * self.padding, min_height=0, max_height=float("inf")
-            )
-            child_width, child_height = child.layout(child_constraints)
-
-            if child_width == float("inf"):
-                child_width = (
-                    int(constraints.max_width - 2 * self.padding) if constraints.max_width != float("inf") else 100
-                )
-            if child_height == float("inf"):
-                child_height = 100
-
-            child_sizes.append((child_width, child_height))
-            total_children_height += child_height
-            max_child_width = max(max_child_width, child_width)
-
-        total_height = total_children_height + self.spacing * (len(visible_children) - 1) + 2 * self.padding
-
-        current_y = self.padding
-        for i, child in enumerate(visible_children):
-            child_width, child_height = child_sizes[i]
-            child_x = self.padding
-
-            child.set_bounds_internal(child_x, current_y, child_width, child_height)
-            current_y += child_height + self.spacing
-
-        return constraints.constrain(max_child_width + 2 * self.padding, total_height)
+        return layout_vertical_stack(
+            self.virtual_children,
+            constraints,
+            padding=self.padding,
+            spacing=self.spacing,
+        )
 
     def render(self, context):
         for child in self.virtual_children:
