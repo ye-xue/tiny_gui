@@ -9,7 +9,6 @@ Ant Design 5.x 风格：
 - 圆角卡片 + 轻阴影
 """
 
-import time
 from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
@@ -40,7 +39,6 @@ class NotificationItem:
         self._type = Component.convert_enum(type, MessageType)
         self.duration = duration
         self.on_close = on_close
-        self.create_time = time.time()
         self.visible = True
         # 自动关闭定时器 id（duration > 0 时由 add_item 调度）
         self.timer_id: Optional[int] = None

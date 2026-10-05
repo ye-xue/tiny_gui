@@ -3,7 +3,6 @@ Popover 气泡卡片组件
 鼠标点击/悬停时弹出气泡式卡片
 """
 
-import time
 from typing import Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
@@ -79,7 +78,6 @@ class Popover(Component):
 
         # 纯内部状态（无 property）
         self._hovered = False
-        self._hover_start_time: float = 0
         self._child = child
         self._on_show = on_show
         self._on_hide = on_hide
@@ -102,7 +100,6 @@ class Popover(Component):
     def _handle_mouse_enter(self, event):
         self._hovered = True
         if self.trigger == TriggerMode.HOVER:
-            self._hover_start_time = time.time()
             self._show_popover()
     def _handle_mouse_leave(self, event):
         self._hovered = False

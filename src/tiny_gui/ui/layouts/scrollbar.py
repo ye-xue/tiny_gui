@@ -3,10 +3,10 @@
 提供可视化的滚动条UI，支持多种显示模式
 """
 
-import time
 from typing import Callable, Optional, Union
 
 from ...core import Color, Rect
+from ...core.animation import AnimationController, CurvedAnimation, LinearCurve, Tween
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
@@ -22,6 +22,9 @@ class Scrollbar(Component):
     """
 
     AUTO_HIDE_DELAY = 1.5
+    # 停留时长占 AUTO_HIDE_DELAY 的 60%，其余 40% 为淡出动画时长（0.6s）
+    _HOLD_RATIO = 0.6
+    _FADE_DURATION = AUTO_HIDE_DELAY * (1 - _HOLD_RATIO)
 
     # ── 声明式属性（reactive_attr）──
     orientation = reactive_attr(default=ScrollDirection.VERTICAL, invalidates="layout", enum=ScrollDirection)
@@ -78,10 +81,12 @@ class Scrollbar(Component):
         self.track_hovered = False
 
         self._auto_visible = False
-        self._last_scroll_time = 0.0
         self._opacity = 1.0
         self._auto_hide_timer_id: Optional[int] = None
-        self._fade_timer_id: Optional[int] = None
+        # 淡出动画：延迟 timer 到点后启动（帧循环驱动，其余时间零渲染）
+        self._fade_ctrl = AnimationController(duration=self._FADE_DURATION)
+        self._fade_tween = Tween(1.0, 0.0).animate(CurvedAnimation(self._fade_ctrl, LinearCurve()))
+        self._fade_ctrl.add_listener(self._on_fade_changed)
 
         from ...core.events import EventType
 
@@ -113,12 +118,12 @@ class Scrollbar(Component):
         return False
 
     def _start_auto_hide_timer(self):
-        if self._auto_hide_timer_id is not None or self._fade_timer_id is not None:
+        if self._auto_hide_timer_id is not None or self._fade_ctrl.is_animation_active():
             return
         window = self.get_root_window()
         timer_manager = getattr(window, "timer_manager", None)
         if window is not None and timer_manager is not None:
-            # 一次性 timer：延迟 AUTO_HIDE_DELAY*60% 后进入淡出（空闲零渲染）
+            # 一次性 timer：停留 AUTO_HIDE_DELAY*60% 后启动淡出动画（停留期零渲染）
             self._auto_hide_timer_id = timer_manager.set_timer(
                 self._on_auto_hide_delay, int(self.AUTO_HIDE_DELAY * 600)
             )
@@ -130,51 +135,60 @@ class Scrollbar(Component):
             if window is not None and timer_manager is not None:
                 timer_manager.kill_timer(self._auto_hide_timer_id)
             self._auto_hide_timer_id = None
-        self._stop_fade_timer()
+        self._stop_fade()
 
-    def _stop_fade_timer(self):
-        if self._fade_timer_id is not None:
-            window = self.get_root_window()
-            timer_manager = getattr(window, "timer_manager", None)
-            if window is not None and timer_manager is not None:
-                timer_manager.kill_timer(self._fade_timer_id)
-            self._fade_timer_id = None
+    def _stop_fade(self):
+        """停止淡出动画并恢复完全不透明（滚动即恢复 / 卸载清理）。"""
+        self._fade_ctrl.stop()
+        self._opacity = 1.0
 
     def _on_auto_hide_delay(self):
-        """延迟结束：启动淡出 interval（仅淡出期间 ~0.4s 运行）。"""
+        """停留结束：启动淡出动画（仅淡出期间帧循环驱动；无动画环境直接隐藏）。"""
         self._auto_hide_timer_id = None
-        window = self.get_root_window()
-        timer_manager = getattr(window, "timer_manager", None)
-        if window is not None and timer_manager is not None:
-            self._fade_timer_id = timer_manager.set_interval(self._on_fade_tick, 16)
-
-    def _on_fade_tick(self):
-        elapsed = time.time() - self._last_scroll_time
         if self.mode != ScrollbarMode.AUTO or not self._auto_visible:
-            self._stop_fade_timer()
             return
-        if elapsed > self.AUTO_HIDE_DELAY:
+        window = self.get_root_window()
+        animation_manager = getattr(window, "animation_manager", None) if window else None
+        if animation_manager is None:
+            # 无动画环境（测试/未挂载）：直接跳变隐藏
             self._auto_visible = False
             self._opacity = 0.0
-            self._stop_fade_timer()
             self.request_repaint()
-        else:
-            self._opacity = max(
-                0.0, 1.0 - (elapsed - self.AUTO_HIDE_DELAY * 0.6) / (self.AUTO_HIDE_DELAY * 0.4)
-            )
-            self.request_repaint()
+            return
+        self._fade_ctrl.reset()
+        self._fade_ctrl.forward()
+        animation_manager.register(self._fade_ctrl)
+
+    def _on_fade_changed(self):
+        """淡出动画每帧回调：更新不透明度，完成时收起滚动条。
+
+        帧循环（AnimationManager）已驱动持续重绘，无需 request_repaint。
+        """
+        if self.mode != ScrollbarMode.AUTO:
+            # 淡出期间模式切换：停止动画并恢复完全显示，避免半透明卡死
+            self._fade_ctrl.stop()
+            self._opacity = 1.0
+            return
+        self._opacity = self._fade_tween.value
+        if not self._fade_ctrl.is_animation_active():
+            self._auto_visible = False
 
     def notify_scroll_active(self):
         if self.mode == ScrollbarMode.AUTO:
             self._auto_visible = True
-            self._last_scroll_time = time.time()
             self._opacity = 1.0
             # 重置倒计时：取消进行中的延迟/淡出，重新开始（滚动即恢复显示）
             self._stop_auto_hide_timer()
             self._start_auto_hide_timer()
 
-    def _check_auto_hide(self):
-        pass
+    def on_unmount(self):
+        """卸载：清理延迟 timer 并注销淡出动画。"""
+        self._stop_auto_hide_timer()
+        window = self.get_root_window()
+        animation_manager = getattr(window, "animation_manager", None) if window else None
+        if animation_manager is not None:
+            animation_manager.unregister(self._fade_ctrl)
+        super().on_unmount()
 
     def get_preferred_size(self) -> tuple:
         if self.orientation == ScrollDirection.VERTICAL:
@@ -246,8 +260,6 @@ class Scrollbar(Component):
         return theme_manager.current_theme.fill_tertiary
 
     def render(self, context: IGraphicsContext):
-        self._check_auto_hide()
-
         if self.thumb_rect.width <= 0 or self.thumb_rect.height <= 0:
             return
 

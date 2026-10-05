@@ -585,7 +585,7 @@ window.timer_manager.set_interval(self._on_autoplay_tick, self._interval)
 # → 帧循环持续 60fps 渲染，只为定时点变化，空闲也烧 CPU
 ```
 
-> 已统一改造的先例：Carousel 自动轮播、Input 光标闪烁、Notification 自动关闭（原借用帧循环 → timer_manager）；Scrollbar 自动隐藏（50ms 轮询 → 延迟 timer + 淡出 interval）。
+> 已统一改造的先例：Carousel 自动轮播、Input 光标闪烁、Notification 自动关闭（原借用帧循环 → timer_manager）；Scrollbar 自动隐藏（50ms 轮询 → 延迟 timer + 淡出动画（AnimationController））。
 
 #### 8.6 隐式动画组件（Implicit Animations）
 
@@ -748,6 +748,54 @@ breath.update(opacity=0.5)   # 默认保留循环配置 → 继续呼吸（幅�
 - **循环机制**：透传 `AnimationController.repeat(times, auto_reverse)`；`reset()`/`forward()` 不清循环标志，`update()` 重启后循环配置天然持久
 - **`keep_repeat_on_update=False`**：`update()` 时清除循环标志（`AnimationController` 无公开"取消循环"API，内部直接操作私有标志）
 - **循环停止**：`stop()` → `controller.stop()` → `is_animation_active()=False` → AnimationManager 自动清理帧循环
+
+#### 8.7 核心能力优先原则（禁止自造轮子）
+
+**核心原则：组件实现机制性能力（动画、定时、焦点、浮层、主线程调度等）时，必须使用核心层提供的设施，禁止手写等价机制。**
+
+| 能力 | 核心模块 | 组件标准接入方式 |
+|:---|:---|:---|
+| 逐帧连续变化（透明度/位移/旋转/尺寸等） | `core/animation.py` | `AnimationController` + `Tween`/`CurvedAnimation` 自驱动（参考 `Collapse`/`_overlay_base`），或 `AnimatedProps` 包裹子组件隐式动画 |
+| 定时点触发（N 秒后隐藏/切换/闪烁） | `core/timer_manager.py`（经 `window.timer_manager`） | `set_timer` / `set_interval`，用毕 `kill_timer` 清理，组件 `on_unmount` 兜底 |
+| 焦点与鼠标捕获 | `core/focus_manager.py` | `window.focus_manager.request_focus` / `request_mouse_capture` / `release_mouse_capture` |
+| 浮层展示 | `core/overlay.py`（OverlayStack） | 继承 `_OverlayComponentBase` 或 push 到 `window.overlay_stack`（遵循浮层生命周期契约） |
+| 主线程调度 / 后台任务 | `core/event_loop.py`、`core/scheduler.py`、`core/background.py` | `event_loop.post_event` / `run_in_background` 回主线程写值 |
+| 属性响应式绑定 | `core/reactive.py` + `core/binding.py` | 直接赋值，由 `_wrap_property_setter` 自动处理（见 §4），组件不得自行订阅 |
+
+**禁止清单：**
+
+| 禁止行为 | 说明 |
+|:---|:---|
+| `time.time()` / `time.monotonic()` 手工计算进度并线性插值 | 连续值变化一律 `AnimationController` + `Tween`；手工计时无帧同步、无 delta 钳制 |
+| 用 `set_interval(cb, 16)` 充当帧循环驱动连续变化 | 定时器只用于定时点触发；连续变化由 AnimationManager 帧循环驱动（空闲自动停帧） |
+| `threading.Timer` / 自建线程做 UI 定时 | UI 更新必须回主线程；统一走 `timer_manager`（已接 scheduler） |
+| 后台任务自建线程 | 用 `run_in_background`（结果自动回主线程） |
+| 自建 easing/lerp 函数 | 使用 `Curves` / `Tween` / `ColorTween`（`core/animation.py`） |
+
+```python
+# ✅ 正确：定时点用 timer_manager，连续淡出用动画系统（停留期零渲染，淡出期帧循环驱动）
+def notify_scroll_active(self):
+    self._auto_visible = True
+    self._auto_hide_timer_id = window.timer_manager.set_timer(self._on_hold_end, 900)
+
+def _on_hold_end(self):
+    window = self.get_root_window()
+    am = getattr(window, "animation_manager", None)
+    self._fade_ctrl.reset()
+    self._fade_ctrl.forward()          # 连续值变化由动画系统推进
+    am.register(self._fade_ctrl)
+
+# ❌ 错误：16ms interval 手工计时 + 手工插值（绕开动画系统自造帧循环）
+self._fade_timer_id = timer_manager.set_interval(self._on_fade_tick, 16)
+
+def _on_fade_tick(self):
+    elapsed = time.time() - self._last_scroll_time
+    self._opacity = max(0.0, 1.0 - (elapsed - 0.9) / 0.6)
+```
+
+> 判定标准见 §8.5 选择表：**"值随时间连续变化"用动画系统；"某个时间点发生一次"用 timer_manager**。`time.*` 仅允许用于性能统计（`perf_stats`）和平台输入时序守卫（如 IME），不得用于动画进度计算。
+
+> **"能力未用 ≠ 违规"**：组件缺失过渡动画（如 Carousel 切换、Tabs 指示条当前为硬切）属于功能缺口而非违规；补齐时必须按本原则用核心能力实现，不得手写插值。
 
 ### 9. 事件处理
 
@@ -1874,6 +1922,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 | 逻辑像素 | 所有坐标/尺寸使用浮点数，不在组件中做 DPI 转换 | §2 |
 | 设计令牌 | 颜色/字体/间距通过 `theme_manager.current_theme` 获取，无硬编码值 | §6 |
 | 组件自治 | 组件自管理定时器和事件，Window 不依赖组件具体实现 | §3 |
+| 核心能力优先 | 动画用 AnimationController/AnimatedProps（连续值），定时用 timer_manager（定时点）；禁止 `time.time()` 手工插值 / 16ms interval 充当帧循环 / `threading.Timer` | §8.5、§8.7 |
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 + Enum 规范章 |
 | 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |
@@ -1900,6 +1949,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 | 坐标系不匹配 | `self.offset_x/offset_y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
 | 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `theme_manager.current_theme` | §6、§16 |
 | 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
+| 手写动画/定时 | “连续值变化”用动画系统（AnimationController/Tween/AnimatedProps），“定时点”用 timer_manager；禁止 `time.time()` 手工插值、16ms interval 当帧循环、`threading.Timer` | §8.5、§8.7 |
 | 对无 property/descriptor 属性赋值 | 直接赋值创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
 | 内建同名参数赋值 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
 | super 前置字段初始化 | 手写 property 的依赖字段应在 super 后、setter 前初始化；唯一例外是基类 kwargs 循环触发 setter（必须注释说明） | §11 |

@@ -1,8 +1,25 @@
 """测试 Scrollbar 滚动条组件"""
 
+from unittest.mock import MagicMock
+
+from tiny_gui.core.animation import AnimationFrame
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.enums import ScrollbarMode, ScrollDirection
 from tiny_gui.ui.layouts.scrollbar import Scrollbar
+
+
+class _MockRoot:
+    """模拟根窗口：仅提供动画/定时管理器桩。"""
+
+    _is_window = True
+
+    def __init__(self):
+        self.animation_manager = MagicMock()
+        self.timer_manager = MagicMock()
+        self.focus_manager = MagicMock()
+
+    def __bool__(self):
+        return True
 
 
 class TestScrollbar:
@@ -185,3 +202,98 @@ class TestScrollbar:
         sb.height = 300
         sb._update_thumb_rect()
         assert sb.thumb_rect.height == 0
+
+
+class TestScrollbarAutoHide:
+    """AUTO 模式自动隐藏：延迟 timer 触发 + 动画系统驱动淡出。"""
+
+    def test_notify_scroll_active_starts_hold_timer(self):
+        root = _MockRoot()
+        sb = Scrollbar(mode=ScrollbarMode.AUTO)
+        sb.parent = root
+        sb.notify_scroll_active()
+        root.timer_manager.set_timer.assert_called_once()
+        assert sb._auto_visible is True
+        assert sb._opacity == 1.0
+
+    def test_auto_hide_delay_starts_fade_animation(self):
+        root = _MockRoot()
+        sb = Scrollbar(mode=ScrollbarMode.AUTO)
+        sb.parent = root
+        sb.notify_scroll_active()
+        sb._on_auto_hide_delay()
+        assert sb._fade_ctrl.is_running is True
+        root.animation_manager.register.assert_called_once_with(sb._fade_ctrl)
+
+    def test_fade_progressively_ramps_opacity_down(self):
+        root = _MockRoot()
+        sb = Scrollbar(mode=ScrollbarMode.AUTO)
+        sb.parent = root
+        sb.notify_scroll_active()
+        sb._on_auto_hide_delay()
+        # 动画起点仍完全显示
+        assert sb._opacity == 1.0
+
+        sb._fade_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=sb._FADE_DURATION / 2))
+        assert 0.0 < sb._opacity < 1.0
+
+        sb._fade_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=sb._FADE_DURATION))
+        assert sb._opacity == 0.0
+        assert sb._auto_visible is False
+        assert sb._fade_ctrl.is_animation_active() is False
+
+    def test_scroll_during_fade_restores_opacity(self):
+        root = _MockRoot()
+        sb = Scrollbar(mode=ScrollbarMode.AUTO)
+        sb.parent = root
+        sb.notify_scroll_active()
+        sb._on_auto_hide_delay()
+        sb._fade_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=sb._FADE_DURATION / 2))
+        assert sb._opacity < 1.0
+
+        sb.notify_scroll_active()
+        assert sb._opacity == 1.0
+        assert sb._fade_ctrl.is_animation_active() is False
+        # 第一次 notify + 本次 notify 各调度一次停留 timer
+        assert root.timer_manager.set_timer.call_count == 2
+
+    def test_auto_hide_delay_without_animation_env_hides_directly(self):
+        sb = Scrollbar(mode=ScrollbarMode.AUTO)
+        sb._auto_visible = True
+        sb._opacity = 1.0
+        sb._on_auto_hide_delay()
+        assert sb._auto_visible is False
+        assert sb._opacity == 0.0
+
+    def test_auto_hide_delay_ignores_non_auto_mode(self):
+        sb = Scrollbar(mode=ScrollbarMode.ALWAYS)
+        sb._auto_visible = True
+        sb._on_auto_hide_delay()
+        assert sb._auto_visible is True
+        assert sb._opacity == 1.0
+        assert sb._fade_ctrl.is_animation_active() is False
+
+    def test_mode_switch_during_fade_restores_opacity(self):
+        root = _MockRoot()
+        sb = Scrollbar(mode=ScrollbarMode.AUTO)
+        sb.parent = root
+        sb.notify_scroll_active()
+        sb._on_auto_hide_delay()
+        sb._fade_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=sb._FADE_DURATION / 2))
+        assert sb._opacity < 1.0
+
+        # 淡出期间切到 ALWAYS：下一动画帧停止动画并恢复完全显示，避免半透明卡死
+        sb.mode = ScrollbarMode.ALWAYS
+        sb._fade_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.01))
+        assert sb._fade_ctrl.is_animation_active() is False
+        assert sb._opacity == 1.0
+
+    def test_on_unmount_stops_fade_and_unregisters(self):
+        root = _MockRoot()
+        sb = Scrollbar(mode=ScrollbarMode.AUTO)
+        sb.parent = root
+        sb.notify_scroll_active()
+        sb._on_auto_hide_delay()
+        sb.on_unmount()
+        assert sb._fade_ctrl.is_animation_active() is False
+        root.animation_manager.unregister.assert_called_once_with(sb._fade_ctrl)
