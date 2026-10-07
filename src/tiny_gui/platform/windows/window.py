@@ -132,11 +132,20 @@ def shutdown_window_manager():
     """进程退出时清理 WindowsWindowManager 单例（COM Release / CoUninitialize）
 
     由 ``platform.shutdown_system()`` 调用；重复调用安全。
+    同时释放进程级共享的 DirectComposition 设备链（若存在）。
     """
     global _window_manager_instance
     if _window_manager_instance is not None:
         _window_manager_instance.cleanup()
         _window_manager_instance = None
+
+    # 进程级共享 DComp 设备链（懒加载；未使用 DComp 后端时为零开销）
+    try:
+        from .dcomp_renderer import shutdown_dcomp_shared
+
+        shutdown_dcomp_shared()
+    except Exception:
+        pass
 
 
 class WindowsWindow(IWindow):

@@ -2,7 +2,7 @@
 
 from tests._image_data import make_bmp, make_png
 from tiny_gui.core import Font, Rect
-from tiny_gui.platform.rendering import IRenderer
+from tiny_gui.platform.rendering import BASE_LAYER, IRenderer
 
 
 class TestRendererContract:
@@ -46,3 +46,22 @@ class TestRendererContract:
         width, height = context.measure_text("abc", Font(size=14))
         assert width > 0 and height > 0
         renderer.release_measure_context(0, context)
+
+    def test_layered_protocol_defaults_to_single_layer(self, renderer):
+        """分层协议默认回退：能力探测 False，各方法安全 no-op / 委托单层路径。"""
+        assert renderer.supports_layers is False
+        # mark_* / begin_layered_frame / end_layered_frame 默认 no-op（幂等）
+        renderer.mark_layer_dirty(0, BASE_LAYER)
+        renderer.mark_layer_dirty(0, BASE_LAYER, Rect(0, 0, 10, 10))  # 脏区提示被忽略
+        renderer.mark_all_layers_dirty(0)
+        renderer.begin_layered_frame(0, [BASE_LAYER])
+        # 默认单层语义：任何组都"需要绘制"
+        assert renderer.should_paint_layer(0, BASE_LAYER) is True
+        # begin/end_paint_layer 默认委托单层路径（无窗口句柄也应安全返回上下文）
+        context = renderer.begin_paint_layer(0, BASE_LAYER)
+        assert context is not None
+        renderer.end_paint_layer(0, BASE_LAYER, context)
+        renderer.end_layered_frame(0)
+
+    def test_base_layer_token(self):
+        assert repr(BASE_LAYER) == "BASE_LAYER"

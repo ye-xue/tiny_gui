@@ -8,8 +8,11 @@ Windows 平台实现层（内部，不对外暴露；UI 层通过 platform 包�
   持有全部每窗口状态；含 create_message_pump/post_quit_message）
 - window_manager.py：WindowsWindowManager（内部助手：窗口类注册、WndProc 路由、
   共享 COM 资源、进程级显示器/光标方法）
-- d2d_renderer.py：D2DRenderer（Direct2D 渲染器）
-- renderer_factory.py：WindowsRendererFactory（PlatformRenderer 延迟加载工厂）
+- d2d_renderer.py：D2DRenderer（Direct2D DC 渲染器，单层，Win7 兼容）
+- dcomp_renderer.py：DCompRenderer（DirectComposition 分层合成渲染器，Win8.1+，
+  IRenderer 分层协议实现；按脏层局部重绘，浮层隔离收益见该模块 docstring）
+- renderer_factory.py：WindowsRendererFactory（PlatformRenderer 延迟加载工厂；
+  按 TINY_GUI_RENDERER 选择 dcomp/d2d，默认自动探测 + 失败回退）
 - font_fallback.py：Windows 字体回退（DirectWrite 系统字体集）
 
 抽象接口定义在父包 tiny_gui.platform 中（ISystem / IWindow / IRenderer）。

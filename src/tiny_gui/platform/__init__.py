@@ -28,7 +28,10 @@ Windows 后端（单窗口设计，P2-3 定调方案 A）：
   多窗口需要引入 ``WindowContext`` 隔离这些全局状态（当前未实现）。
 
 UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名。
-渲染后端使用 Direct2D（硬件加速，高性能）。
+Windows 渲染后端基于 Direct2D 硬件加速，含两个渲染器实现（由渲染器工厂选择）：
+- DCompRenderer：DirectComposition 分层合成（Win8.1+），支持 ``IRenderer`` 分层
+  协议，按脏层局部重绘（浮层隔离）；
+- D2DRenderer：DC Render Target 单层渲染（Win7 兼容回退）。
 
 后端选择（启动时按系统直接选择）：
 - 默认：win32 使用 Windows 后端；非 win32 抛出 NotImplementedError。
@@ -37,6 +40,10 @@ UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名�
   （测试/CI 用；搭配 ``HeadlessRunner`` 手动驱动帧与事件）；
   ``TINY_GUI_BACKEND=windows`` 仅 win32 可用。
 - 可通过 ``get_platform_backend()`` 查询当前后端名。
+
+Windows 渲染器选择（``TINY_GUI_RENDERER``，须在创建 Window 前设置）：
+- 默认 auto：Win8.1+ 且 DComp 设备探测成功 → DCompRenderer，否则回退 D2DRenderer；
+- ``dcomp``：强制分层渲染（不可用时显式报错）；``d2d``：强制 DC 渲染器。
 
 事件处理通过组件的 handle_event() 方法直接实现冒泡机制，无需全局事件管理器。
 Windows 消息由 WindowsWindow 转换为事件对象并投递到窗口事件循环。
@@ -64,7 +71,7 @@ from ..core.events import (
     WindowInputEvent,
 )
 from ..core.logger import logger
-from .rendering import IGraphicsContext, IRenderer
+from .rendering import BASE_LAYER, IGraphicsContext, IRenderer
 from .system import (
     ActivationReason,
     ClipboardData,
@@ -186,6 +193,7 @@ __all__ = [
     "CursorType",
     "IRenderer",
     "IGraphicsContext",
+    "BASE_LAYER",
     "MonitorInfo",
     "WindowState",
     "Event",

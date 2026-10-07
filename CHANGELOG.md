@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **新增 DirectComposition 分层合成渲染器（脏层/脏区局部重绘，平台层统一管理层机制）**：
+  - **`DCompRenderer`**（`platform/windows/dcomp_renderer.py`，新）：每个视觉组独立 `IDCompositionSurface` + `IDCompositionVisual`，由 DWM 合成；干净组不参与 Python 绘制遍历与表面更新（浮层内动画/光标闪烁不再触发 base 层重绘）；设备链（D3D11 → IDXGIDevice → ID2D1Device → IDCompositionDesktopDevice）进程级共享并随 `shutdown_system()` 清理；Win8.1+，Win7/8.0 与探测失败由渲染器工厂回退 `D2DRenderer`（DC Render Target，行为不变）
+  - **渲染器选择**：`TINY_GUI_RENDERER=auto|dcomp|d2d`（默认 auto 探测 + 失败回退；`dcomp` 强制且不可用时显式报错）
+  - **分层协议**（`IRenderer` 可选扩展，默认单层回退，headless/D2D 零改动）：`mark_layer_dirty`（可附脏区提示）/ `mark_all_layers_dirty` / `begin_layered_frame` / `should_paint_layer` / `begin_paint_layer` / `end_paint_layer` / `end_layered_frame`；token 为不透明句柄（`BASE_LAYER` + 浮层组件对象）
+  - **平台层统一管理**：层的表面生命周期、脏状态（帧首 bind 语义快照）、脏区并集合并、部分更新（`BeginDraw(updateRect)` + 抗锯齿外扩 + 钳制 + 覆盖阈值退化整组）、重绘调度、尺寸重建全部在渲染器内部；窗口层只做组件→视觉组归因与保守脏区提示（`Window._layer_dirty_reports`，绘制期变换祖先回退整组），组件层零感知
+  - **关键实测**（已写入代码注释）：DComp 表面 RT 调用 `SetDpi` 会导致该表面后续更新静默失效（系统 DPI 改为并入上下文缩放，RT 保持 DIP==像素）；`updateRect` 版 RT 使用完整表面坐标系——绝对坐标正常绘制即可，updateRect 仅限定提交区域
+  - **测试**：分层归因/脏区上报/协议回退单元测试 + `TINY_GUI_REAL_WINDOW_TESTS=1` opt-in 真实窗口分层与局部更新断言（含 `updateRect` 非空 spy）+ 渲染器选择子进程测试；质量门禁 ruff 0 错误 / mypy 0 错误（170 文件）/ pytest 4900 passed, 3 skipped
+
 - **代码清理：兼容垫片移除 + 旧式 Transition 废弃 + 共享样板上提基类（净减 ~390 行）**：
   - **兼容垫片移除**（均全仓库零引用）：删除 `get_platform()` / `shutdown_platform()` 别名（统一 `get_system()` / `shutdown_system()`）、`ConsoleLine.effective_color_hex` 废弃别名、虚拟表格 `column.py` 的 `Color/Font/Rect` 兼容导入；修正 `ui/window.py` 头注释（原声称的 `form_components` / `display_components` re-export 层早已不存在）
   - **`FadeTransition` / `ScaleTransition` / `SlideTransition` 废弃**：构造时发出 `DeprecationWarning`，新代码统一用 `AnimatedProps` 组合（fade = `AnimatedProps(opacity) + Opacity`，scale/slide = `AnimatedProps(scale_x/y | dx/dy) + Transform`）；`docs/GUIDE_animation.md` 新增 §2.1 迁移表；`demo_animation_declarative.py` Part 2 改写为组合式等价实现

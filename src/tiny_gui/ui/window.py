@@ -14,7 +14,15 @@ from ..core import Color, EventLoop, FocusManager, OverlayStack, Rect, TimerMana
 from ..core.events import EventType, ImePurpose
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
-from ..platform import CursorType, IRootHost, PlatformRenderer, PlatformWindow, TaskbarProgressState, get_system
+from ..platform import (
+    BASE_LAYER,
+    CursorType,
+    IRootHost,
+    PlatformRenderer,
+    PlatformWindow,
+    TaskbarProgressState,
+    get_system,
+)
 from ..platform.system import ActivationReason, TrayMenuItem
 from ..theme import theme_manager
 from .click_synthesizer import ClickSynthesizer
@@ -168,6 +176,9 @@ class Window(Component, IRootHost):
         self._overlay_set_cache: set = set()
         self._overlay_has_opaque: bool = False
 
+        # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
+        # 层的表面生命周期 / 脏状态 / 重绘调度由渲染器（平台层）统一管理。
+
         # ✅ 初始化焦点管理器
         # capture_hook：逻辑鼠标捕获与平台层 SetCapture/ReleaseCapture 打通，
         # 保证拖拽出窗口后仍能收到 MOUSE_MOVE / MOUSE_UP（并在窗口外释放时清理捕获）
@@ -220,6 +231,7 @@ class Window(Component, IRootHost):
         # ✅ 绘制期间挂起的 repaint/layout 请求标记
         # _painting=True 时触发的 request_repaint/request_layout 会设此标记
         # _on_paint finally 中检查并补一帧 InvalidateRect
+        self._painting = False
         self._pending_repaint = False
         self._pending_needs_layout = False
 
@@ -624,13 +636,7 @@ class Window(Component, IRootHost):
             return overlay_result  # type: ignore[no-any-return]
 
         # 按 overlay_stack.version 缓存派生数据，避免每次 mousemove 重建
-        if self._overlay_cache_version != self.overlay_stack.version:
-            self._overlay_cache_version = self.overlay_stack.version
-            self._overlay_set_cache = set(self.overlay_stack.get_render_list())
-            self._overlay_has_opaque = any(
-                entry.opaque and getattr(entry.component, "visible", True)
-                for entry in self.overlay_stack._entries
-            )
+        self._refresh_overlay_caches()
 
         # 检查是否有 opaque entry 拦截
         if self._overlay_has_opaque:
@@ -1013,6 +1019,116 @@ class Window(Component, IRootHost):
         """
         if self._platform_window is not None:
             self._platform_window.invalidate_rect(rect)
+
+    # ==================== 分层渲染（可选能力；层机制由渲染器统一管理） ====================
+    def _renderer_supports_layers(self) -> bool:
+        """渲染器是否支持分层合成（可选能力，默认 False）"""
+        return bool(getattr(self.renderer, "supports_layers", False))
+
+    def _refresh_overlay_caches(self) -> None:
+        """按 overlay_stack.version 刷新浮层派生缓存（渲染列表集合 / opaque 拦截）"""
+        version = self.overlay_stack.version
+        if version == self._overlay_cache_version:
+            return
+        self._overlay_cache_version = version
+        self._overlay_set_cache = set(self.overlay_stack.get_render_list())
+        self._overlay_has_opaque = any(
+            entry.opaque and getattr(entry.component, "visible", True)
+            for entry in self.overlay_stack._entries
+        )
+
+    def _layer_dirty_reports(self, component: Component) -> List[tuple]:
+        """归因组件所属视觉组并给出保守脏区提示
+
+        返回 [(token, rect_or_None), ...]：组件可能被绘制的所有视觉组
+        （嵌套注册浮层的极端场景会命中多个，保守全标脏）+ 脏区提示。
+
+        脏区 = 组件在所属层表面内的绘制范围（组件到层根的 offset 链 +
+        ``paint_bounds()``，逻辑像素）。**仅为提示**：合并、裁剪、部分更新
+        （表面 updateRect）与整组退化判定全部由渲染器统一处理。以下情况
+        无法可靠计算，提示为 None（整组）：
+        - 路径上存在绘制期变换（``_allows_subtree_culling=False``，如 Transform）
+        - 绘制范围为空（尚未布局等）
+        - 命中多个视觉组（外层组的位置基准不同于内层）
+
+        契约：提示范围必须是**保守**的——重绘方（发起请求的组件或其应重绘
+        的祖先）的绘制必须覆盖本次变化影响的全部区域。手动重定位子组件后
+        仅重绘自身（不含容器）的场景，应改由覆盖新旧区域的容器发起重绘
+        （ListView 滚动即如此，重绘视口容器）；无法保证时由容器层回退整组。
+        """
+        self._refresh_overlay_caches()
+        tokens: List[Any] = []
+        rect: Optional[Rect] = None
+        reliable = True
+        origin_x = 0.0
+        origin_y = 0.0
+        first_token: Optional[Component] = None
+        node: Optional[Component] = component
+        while node is not None and node is not self:
+            if not getattr(node, "_allows_subtree_culling", True):
+                reliable = False
+            if first_token is None:
+                # 层绘制链：token.paint 平移 token.offset，其后逐级累加子组件 offset
+                origin_x += node.offset_x
+                origin_y += node.offset_y
+            if node in self._overlay_set_cache and node not in tokens:
+                tokens.append(node)
+                if first_token is None:
+                    first_token = node
+            node = node.parent
+        if not tokens:
+            tokens.append(BASE_LAYER)
+        if reliable:
+            try:
+                bx, by, bw, bh = component.paint_bounds()
+            except Exception:
+                bw = bh = 0.0
+            if bw > 0 and bh > 0:
+                rect = Rect(origin_x + bx, origin_y + by, bw, bh)
+        if len(tokens) > 1:
+            # 多组命中：脏区只对最内层可靠，其余回退整组
+            return [(tokens[0], rect)] + [(token, None) for token in tokens[1:]]
+        return [(tokens[0], rect)]
+
+    def request_repaint_from(self, component: Component) -> None:
+        """组件级重绘请求入口（Component.request_repaint 的统一落点）
+
+        分层渲染器启用时，先把脏标记归因到组件所属视觉组并上报渲染器，
+        再触发窗口异步重绘；单层渲染器仅做后者（与原行为完全一致）。
+
+        绘制周期内调用（_painting=True）时挂起到 _pending_repaint，
+        避免重复 invalidate 导致紧循环（WM_PAINT 不断产生）；
+        脏标记已上报渲染器，由 finally 补帧机制接力绘制。
+        """
+        if self._renderer_supports_layers():
+            renderer = self.renderer
+            hwnd = self.hwnd
+            for token, rect in self._layer_dirty_reports(component):
+                renderer.mark_layer_dirty(hwnd, token, rect)
+        if self._painting:
+            self._pending_repaint = True
+            return
+        # 仅请求重绘，不设置 _needs_layout，避免不必要的布局计算
+        self.invalidate()
+
+    def request_layout_from(self, component: Component) -> None:
+        """组件级重布局请求入口（Component.request_layout 的统一落点）
+
+        语义与 request_repaint_from 相同，额外标记整窗布局脏（_needs_layout），
+        布局帧由帧首全量重绘所有视觉组承载（布局可能移动任意组的内容），
+        因此脏区提示为整组（None）。
+        """
+        if self._renderer_supports_layers():
+            renderer = self.renderer
+            hwnd = self.hwnd
+            for token, _rect in self._layer_dirty_reports(component):
+                renderer.mark_layer_dirty(hwnd, token, None)
+        if self._painting:
+            self._pending_repaint = True
+            self._pending_needs_layout = True
+            return
+        self._needs_layout = True
+        self.invalidate()
 
     def update(self):
         """立即更新窗口（同步发送 WM_PAINT，绕过帧调度）
@@ -1693,80 +1809,12 @@ class Window(Component, IRootHost):
             if enable_perf:
                 timings["get_window_size"] = (time.perf_counter() - t0) * 1000
                 t0 = time.perf_counter()
-            context = self.renderer.begin_paint(hwnd)
-            if enable_perf:
-                timings["begin_paint"] = (time.perf_counter() - t0) * 1000
-
-            try:
-                if enable_perf:
-                    t0 = time.perf_counter()
-                # 背景色：使用缓存的 Color 对象，避免每帧 from_hex + from_rgb 构造
-                context.clear(self._get_bg_color())
-                if enable_perf:
-                    timings["clear_background"] = (time.perf_counter() - t0) * 1000
-
-                # ✅ 仅在布局脏标记为 True 时执行布局计算
-                # request_layout() 会设置 _needs_layout=True
-                # request_repaint() 仅触发重绘，不设置此标记
-                if self._needs_layout:
-                    if enable_perf:
-                        t0 = time.perf_counter()
-                    window_constraints = BoxConstraints.tight(self.width, self.height)
-                    self.layout(window_constraints)
-                    self._needs_layout = False
-                    if enable_perf:
-                        timings["layout"] = (time.perf_counter() - t0) * 1000
-
-                    # 布局后强制遍历整棵树，确保深层子组件的绝对坐标同步更新。
-                    # 布局过程中 set_bounds_internal 的 dirty 标记无法覆盖所有情况
-                    # （例如子组件 offset 未变但父组件位置变化），必须强制遍历。
-                    self.update_absolute_position(force=True)
-                elif enable_perf:
-                    timings["layout"] = 0.0
-
-                if enable_perf:
-                    t0 = time.perf_counter()
-                # 视口剔除：声明窗口可见区（逻辑像素），paint 中跳过完全在区外的组件
-                self._paint_clip_size = (self.width, self.height)
-                # Flutter Overlay 风格：渲染顺序 = 普通子组件 + OverlayStack 栈顺序
-                overlay_components = set(self.overlay_stack.get_render_list())
-                unregistered_children = [
-                    child for child in self._children if child.visible and child not in overlay_components
-                ]
-                overlay_render_list = self.overlay_stack.get_render_list()
-                render_list = unregistered_children + overlay_render_list
-
-                for child in render_list:
-                    if child.visible:
-                        if enable_perf:
-                            comp_type = type(child).__name__
-                            comp_start = time.perf_counter()
-                        child.paint(context)
-                        if enable_perf:
-                            comp_time = (time.perf_counter() - comp_start) * 1000
-                            if comp_type not in render_times:
-                                render_times[comp_type] = {"count": 0, "total": 0.0}
-                            render_times[comp_type]["count"] += 1
-                            render_times[comp_type]["total"] += comp_time
-
-                        render_count += 1
-
-                if enable_perf:
-                    total_render_time = (time.perf_counter() - t0) * 1000
-                    timings["render_components"] = total_render_time
-                    timings["render_count"] = render_count
-            except Exception as e:
-                logger.error("Render exception: %s", e, exc_info=True)
-                try:
-                    context.clear(self._get_bg_color())
-                except Exception:
-                    logger.error("[Window] 渲染异常后恢复背景失败", exc_info=True)
-            finally:
-                if enable_perf:
-                    t0 = time.perf_counter()
-                self.renderer.end_paint(hwnd, context)
-                if enable_perf:
-                    timings["end_paint"] = (time.perf_counter() - t0) * 1000
+            if self._renderer_supports_layers():
+                # ✅ 分层渲染：仅重绘脏层，干净层保留表面内容由合成器复用
+                render_count = self._paint_layers(hwnd, enable_perf, timings, render_times)
+            else:
+                # 单层渲染：整窗绘制到单一渲染目标（原行为）
+                render_count = self._paint_single_layer(hwnd, enable_perf, timings, render_times)
 
             if has_active_animations:
                 if not self._frame_scheduled:
@@ -1807,6 +1855,205 @@ class Window(Component, IRootHost):
                 # 非动画场景照常 invalidate，保证终值/交互变更能渲染。
                 if not self._frame_scheduled and self._platform_window is not None:
                     self._platform_window.invalidate_rect()
+
+    def _paint_single_layer(self, hwnd, enable_perf: bool, timings, render_times) -> int:
+        """单层渲染路径（原 _on_paint 绘制主体，行为保持不变）
+
+        所有内容（普通子树 + 浮层栈）绘制到单一渲染目标，整窗重绘。
+        返回绘制的一级组件数量（perf 统计用）。
+        """
+        render_count = 0
+        if enable_perf:
+            t0 = time.perf_counter()
+        context = self.renderer.begin_paint(hwnd)
+        if enable_perf:
+            timings["begin_paint"] = (time.perf_counter() - t0) * 1000
+
+        try:
+            if enable_perf:
+                t0 = time.perf_counter()
+            # 背景色：使用缓存的 Color 对象，避免每帧 from_hex + from_rgb 构造
+            context.clear(self._get_bg_color())
+            if enable_perf:
+                timings["clear_background"] = (time.perf_counter() - t0) * 1000
+
+            # ✅ 仅在布局脏标记为 True 时执行布局计算
+            # request_layout() 会设置 _needs_layout=True
+            # request_repaint() 仅触发重绘，不设置此标记
+            if self._needs_layout:
+                if enable_perf:
+                    t0 = time.perf_counter()
+                window_constraints = BoxConstraints.tight(self.width, self.height)
+                self.layout(window_constraints)
+                self._needs_layout = False
+                if enable_perf:
+                    timings["layout"] = (time.perf_counter() - t0) * 1000
+
+                # 布局后强制遍历整棵树，确保深层子组件的绝对坐标同步更新。
+                # 布局过程中 set_bounds_internal 的 dirty 标记无法覆盖所有情况
+                # （例如子组件 offset 未变但父组件位置变化），必须强制遍历。
+                self.update_absolute_position(force=True)
+            elif enable_perf:
+                timings["layout"] = 0.0
+
+            if enable_perf:
+                t0 = time.perf_counter()
+            # 视口剔除：声明窗口可见区（逻辑像素），paint 中跳过完全在区外的组件
+            self._paint_clip_size = (self.width, self.height)
+            # Flutter Overlay 风格：渲染顺序 = 普通子组件 + OverlayStack 栈顺序
+            overlay_components = set(self.overlay_stack.get_render_list())
+            unregistered_children = [
+                child for child in self._children if child.visible and child not in overlay_components
+            ]
+            overlay_render_list = self.overlay_stack.get_render_list()
+            render_list = unregistered_children + overlay_render_list
+
+            for child in render_list:
+                if child.visible:
+                    if enable_perf:
+                        comp_type = type(child).__name__
+                        comp_start = time.perf_counter()
+                    child.paint(context)
+                    if enable_perf:
+                        comp_time = (time.perf_counter() - comp_start) * 1000
+                        if comp_type not in render_times:
+                            render_times[comp_type] = {"count": 0, "total": 0.0}
+                        render_times[comp_type]["count"] += 1
+                        render_times[comp_type]["total"] += comp_time
+
+                    render_count += 1
+
+            if enable_perf:
+                timings["render_components"] = (time.perf_counter() - t0) * 1000
+                timings["render_count"] = render_count
+        except Exception as e:
+            logger.error("Render exception: %s", e, exc_info=True)
+            try:
+                context.clear(self._get_bg_color())
+            except Exception:
+                logger.error("[Window] 渲染异常后恢复背景失败", exc_info=True)
+        finally:
+            if enable_perf:
+                t0 = time.perf_counter()
+            self.renderer.end_paint(hwnd, context)
+            if enable_perf:
+                timings["end_paint"] = (time.perf_counter() - t0) * 1000
+        return render_count
+
+    def _paint_layers(self, hwnd, enable_perf: bool, timings, render_times) -> int:
+        """分层渲染路径（renderer.supports_layers=True 时启用）
+
+        窗口层职责：布局（整窗语义）、视觉组列表声明（自底向上）、逐组绘制
+        循环、清屏色选择。视觉组的表面生命周期 / 脏状态 / 重绘调度全部由
+        渲染器（平台层）内部管理——本方法只按渲染器的 should_paint 判定
+        跳过干净组。返回实际绘制的组件数量（perf 统计用）。
+        """
+        renderer = self.renderer
+
+        # ✅ 布局与单层路径同语义：request_layout() 设置 _needs_layout
+        layout_ran = False
+        if self._needs_layout:
+            if enable_perf:
+                t0 = time.perf_counter()
+            window_constraints = BoxConstraints.tight(self.width, self.height)
+            self.layout(window_constraints)
+            self._needs_layout = False
+            self.update_absolute_position(force=True)
+            layout_ran = True
+            if enable_perf:
+                timings["layout"] = (time.perf_counter() - t0) * 1000
+        elif enable_perf:
+            timings["layout"] = 0.0
+
+        # 布局可能移动任意视觉组的内容 → 全量重绘（由渲染器统一标记）
+        if layout_ran:
+            renderer.mark_all_layers_dirty(hwnd)
+
+        overlay_list = self.overlay_stack.get_render_list()
+        overlay_components = set(overlay_list)
+        base_children = [
+            child for child in self._children if child.visible and child not in overlay_components
+        ]
+
+        # 声明本帧视觉组（自底向上）：base 在底 + OverlayStack 栈序；
+        # 渲染器内部 diff 组集合/顺序并快照脏状态
+        renderer.begin_layered_frame(hwnd, [BASE_LAYER] + list(overlay_list))
+
+        # 视口剔除：声明窗口可见区（逻辑像素），paint 中跳过完全在区外的组件
+        self._paint_clip_size = (self.width, self.height)
+        bg_color = self._get_bg_color()
+        painted = 0
+        if enable_perf:
+            t0 = time.perf_counter()
+            timings["begin_paint"] = 0.0
+            timings["clear_background"] = 0.0
+
+        # base 组：窗口背景色；不可见浮层保留其视觉组但跳过绘制（表面复用）
+        painted += self._paint_one_layer(
+            hwnd, BASE_LAYER, base_children, bg_color, enable_perf, render_times
+        )
+        for comp in overlay_list:
+            if not comp.visible:
+                continue
+            # 浮层表面：透明底（alpha 合成依赖预乘透明，渲染器负责格式匹配）
+            painted += self._paint_one_layer(
+                hwnd, comp, [comp], Color(0, 0, 0, 0), enable_perf, render_times
+            )
+
+        if enable_perf:
+            timings["render_components"] = (time.perf_counter() - t0) * 1000
+            timings["render_count"] = painted
+            t0 = time.perf_counter()
+        try:
+            renderer.end_layered_frame(hwnd)
+        finally:
+            if enable_perf:
+                timings["end_paint"] = (time.perf_counter() - t0) * 1000
+        return painted
+
+    def _paint_one_layer(self, hwnd, layer_token, children, clear_color, enable_perf, render_times) -> int:
+        """绘制单个视觉组（渲染器判定为干净时跳过）。
+
+        异常隔离在本组内：单组失败不影响其他组；end_paint_layer 兜底回收。
+        返回该组绘制的组件数量。
+        """
+        renderer = self.renderer
+        if not renderer.should_paint_layer(hwnd, layer_token):
+            return 0
+
+        painted = 0
+        context = None
+        try:
+            context = renderer.begin_paint_layer(hwnd, layer_token)
+            context.clear(clear_color)
+            for child in children:
+                if enable_perf:
+                    comp_type = type(child).__name__
+                    comp_start = time.perf_counter()
+                child.paint(context)
+                if enable_perf:
+                    comp_time = (time.perf_counter() - comp_start) * 1000
+                    if comp_type not in render_times:
+                        render_times[comp_type] = {"count": 0, "total": 0.0}
+                    render_times[comp_type]["count"] += 1
+                    render_times[comp_type]["total"] += comp_time
+                painted += 1
+        except Exception as e:
+            logger.error("Render exception (layer %s): %s", layer_token, e, exc_info=True)
+            if context is not None:
+                try:
+                    context.clear(clear_color)
+                except Exception:
+                    logger.error("[Window] 渲染异常后恢复层背景失败", exc_info=True)
+        finally:
+            if context is not None:
+                try:
+                    renderer.end_paint_layer(hwnd, layer_token, context)
+                except Exception as e:
+                    logger.error(
+                        "[Window] end_paint_layer failed (layer %s): %s", layer_token, e, exc_info=True
+                    )
+        return painted
 
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""

@@ -21,6 +21,20 @@ from typing import TYPE_CHECKING, Literal, Optional, Tuple, final
 if TYPE_CHECKING:
     from ..core.graphics import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
 
+class _BaseLayerToken:
+    """``BASE_LAYER`` 单例类型（repr 可读，便于调试/日志）"""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "BASE_LAYER"
+
+
+#: 分层合成的基层视觉组 token（所有内容的基础层）。
+#: 对渲染器而言所有 token 均为不透明句柄：base 使用本单例，
+#: 浮层使用浮层注册组件对象本身（由 UI 层 Window 提供）。
+BASE_LAYER = _BaseLayerToken()
+
 
 class IGraphicsContext(ABC):
     """图形上下文抽象接口
@@ -669,6 +683,93 @@ class IRenderer(ABC):
 
         Note:
             Windows实现会将内存DC内容复制到屏幕DC
+        """
+        pass
+
+    # ==================== 分层合成（可选能力，默认单层回退） ====================
+    # 分层机制（视觉组的表面生命周期、脏状态记录、脏区合并、部分更新、
+    # 重绘调度、合成提呈）由渲染器（平台层）统一管理；UI 层只负责两件事：
+    # 1. 帧首经 begin_layered_frame 声明本帧视觉组列表（自底向上，token 不透明）；
+    # 2. 内容/布局变化时经 mark_layer_dirty / mark_all_layers_dirty 上报脏 token
+    #    与可选脏区提示（组件→视觉组的归因与脏区提示计算属于 UI 语义，
+    #    在窗口层完成；合并/裁剪/部分更新/退化判定全部在渲染器内部）。
+    # 默认实现（supports_layers=False）保持单层渲染语义；Window 仅在
+    # supports_layers=True 时走分层绘制路径（headless 桩与 D2D DC 渲染器零改动）。
+
+    @property
+    def supports_layers(self) -> bool:
+        """是否支持分层合成渲染
+
+        默认 False = 单层渲染目标（全部内容绘制到一个表面，整窗重绘）。
+        支持分层的渲染器应重写为 True，并按本组方法协议工作。
+        """
+        return False
+
+    def mark_layer_dirty(self, window_handle, layer_token, rect=None):
+        """标记某视觉组内容变脏（下次帧仅重绘该组）
+
+        对尚未建立的组调用是安全的 no-op（新建组天然需要首绘）。
+
+        Args:
+            window_handle: 窗口句柄
+            layer_token: 视觉组 token
+            rect: 脏区提示（逻辑像素，窗口客户区坐标；``Rect`` 或 None）。
+                None 表示整组失效（须全量重绘）；提供时仅表示"该矩形区域内
+                的内容可能变化"——渲染器统一负责脏区合并、部分更新
+                （表面 updateRect）与退化整组的判定，调用方无需关心细节。
+
+        渲染器负责把脏标记与脏区累加到下一帧的绘制调度中。
+        """
+        pass
+
+    def mark_all_layers_dirty(self, window_handle):
+        """标记全部视觉组变脏（布局变化/主题切换等全局失效场景）"""
+        pass
+
+    def begin_layered_frame(self, window_handle, layer_tokens: list):
+        """开始分层帧：声明本帧视觉组列表（自底向上）
+
+        渲染器内部 diff 视觉组集合（新建/销毁/重排表面与视觉节点）、检查
+        窗口尺寸变化，并快照脏状态——新建组与脏组的 ``should_paint_layer``
+        返回 True。重复传入相同列表应为幂等操作（内部早退）。
+
+        Args:
+            layer_tokens: 有序 token 列表（自底向上），``BASE_LAYER`` 恒为第一个
+        """
+        pass
+
+    def should_paint_layer(self, window_handle, layer_token) -> bool:
+        """该视觉组本帧是否需要重绘（渲染器依据内部脏状态/新建状态决定）"""
+        return True
+
+    def begin_paint_layer(self, window_handle, layer_token) -> IGraphicsContext:
+        """开始绘制指定视觉组，返回该组的图形上下文
+
+        默认实现委托 ``begin_paint``（单层回退，所有组共享同一上下文）。
+        分层渲染器应返回绑定到该组表面的上下文。
+
+        Args:
+            window_handle: 窗口句柄
+            layer_token: 视觉组 token（``BASE_LAYER`` 或浮层组件对象）
+
+        Returns:
+            该视觉组的图形上下文对象
+        """
+        return self.begin_paint(window_handle)
+
+    def end_paint_layer(self, window_handle, layer_token, context: IGraphicsContext):
+        """结束指定视觉组的绘制
+
+        默认实现委托 ``end_paint``（单层回退）。分层渲染器应结束该组表面的
+        绘制并清除其待重绘状态；帧级提呈由 ``end_layered_frame`` 统一完成。
+        """
+        self.end_paint(window_handle, context)
+
+    def end_layered_frame(self, window_handle):
+        """结束分层帧：提呈本帧全部变更（分层渲染器在此提交合成）
+
+        默认 no-op：单层渲染器已在 ``end_paint`` 中完成呈现。
+        分层渲染器应在此统一 Commit（如 DirectComposition 的 Commit）。
         """
         pass
 

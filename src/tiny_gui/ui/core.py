@@ -718,17 +718,15 @@ class Component:
         在Flutter中，这通过markNeedsLayout()实现。
 
         布局变化必然触发重绘，因此同时标记 _needs_layout 和请求重绘。
+
+        请求经 Window.request_layout_from() 统一处理：分层渲染时会把脏标记
+        归因到组件所属层（浮层层 / base 层），单层渲染器行为不变。
         """
         # ✅ 未挂载的组件（如 __init__ 阶段）不应触发重绘，避免无限循环
         if not getattr(self, "_is_mounted", False):
             return
         if (window := self.get_root_window()) and getattr(window, "hwnd", None):
-            if getattr(window, "_painting", False):
-                window._pending_repaint = True
-                window._pending_needs_layout = True
-                return
-            window._needs_layout = True
-            window.invalidate()
+            window.request_layout_from(self)
 
     def request_repaint(self):
         """
@@ -740,6 +738,9 @@ class Component:
         与 request_layout 的区别：仅触发重绘，不触发布局计算。
         适用于颜色变化、hover 状态等不影响尺寸的场景。
 
+        请求经 Window.request_repaint_from() 统一处理：分层渲染时会把脏标记
+        归因到组件所属层（浮层层 / base 层），单层渲染器行为不变。
+
         Windows 会自动合并多次调用，在消息队列空闲时处理。
 
         重要：如果在绘制周期内调用（_painting=True），跳过 invalidate_rect，
@@ -749,11 +750,7 @@ class Component:
         if not getattr(self, "_is_mounted", False):
             return
         if (window := self.get_root_window()) and getattr(window, "hwnd", None):
-            if getattr(window, "_painting", False):
-                window._pending_repaint = True
-                return
-            # 仅请求重绘，不设置 _needs_layout，避免不必要的布局计算
-            window.invalidate()
+            window.request_repaint_from(self)
 
     def on_timer(self, timer_id: int):
         """
