@@ -26,6 +26,7 @@ from tiny_gui.ui import (
     Column,
     Container,
     ListView,
+    Modal,
     Opacity,
     Row,
     Text,
@@ -165,12 +166,47 @@ class E2EMixed(E2EScenario):
         timer_manager.set_interval(lambda: _dispatch_wheel(window), 16)
 
 
+class E2EOverlayAnim(E2EScenario):
+    """浮层隔离：重型静态 base（1000 Text）+ 常驻动画浮层（Modal 内无限呼吸）。
+
+    帧循环由浮层内 ``AnimatedProps`` 驱动，base 无任何变化：
+    - 单层渲染（D2D）：每帧整窗重绘（base 可见组件 + 遮罩 + 浮层内容）；
+    - 分层渲染（DComp）：base 层保持干净，仅浮层表面按脏区局部更新。
+
+    这是 DComp 分层合成的目标场景（浮层动画不触发 base 层重绘）。
+    """
+
+    def __init__(self, base_count: int = 1000):
+        self.base_count = base_count
+        self.name = f"e2e_overlay_anim_{base_count}"
+        self.description = f"端到端：{base_count} 静态 Text + 常驻动画浮层（分层隔离收益）"
+        self._modal: Optional[Modal] = None
+
+    def build(self) -> Component:
+        texts = [Text(text=f"row {i}: 浮层隔离基准") for i in range(self.base_count)]
+        pulse = AnimatedProps(
+            opacity=0.2,
+            duration=1.0,
+            repeat=0,
+            auto_reverse=True,
+            child=Opacity(opacity=1.0, child=Container(width=120, height=80, child=Text(text="overlay"))),
+        )
+        self._modal = Modal(child=pulse, close_on_click=False)
+        return Column(children=texts)
+
+    def start(self, window: Window, timer_manager: TimerManager) -> None:
+        assert self._modal is not None
+        window.add_child(self._modal)
+        self._modal.show()
+
+
 def _registry() -> Dict[str, Callable[[], E2EScenario]]:
     return {
         "e2e_flat_1000": lambda: E2EFlatChurn(1000),
         "e2e_list_10k_scroll": lambda: E2EListScroll(10000),
         "e2e_anim_100": lambda: E2EAnim(100),
         "e2e_mixed": lambda: E2EMixed(),
+        "e2e_overlay_anim": lambda: E2EOverlayAnim(1000),
     }
 
 
@@ -204,11 +240,13 @@ def run_scenario(
         win.timer_manager.set_timer(lambda: _finish(win), int((warmup + duration) * 1000))
 
     win = Window(title=f"bench {scenario.name}", width=width, height=height, child=root, on_ready=_on_ready)
+    renderer_name = type(win.renderer).__name__  # 实际生效渲染器（auto 可能回退，记录用于可比性核对）
     win.run(enable_perf_stats=True)
 
     return {
         "name": scenario.name,
         "description": scenario.description,
+        "renderer": renderer_name,
         "warmup_s": warmup,
         "duration_s": duration,
         "perf_render": holder.get("perf_render", {}),
@@ -253,7 +291,7 @@ def _spawn_scenario(name: str, args: argparse.Namespace) -> Dict[str, Any]:
 def _print_scenario_result(result: Dict[str, Any]) -> None:
     render = result.get("perf_render", {})
     print(
-        f"[e2e] {result['name']}: frames={render.get('frames', 0)}, "
+        f"[e2e] {result['name']} ({result.get('renderer', '?')}): frames={render.get('frames', 0)}, "
         f"avg={render.get('avg_frame_time', 0):.2f}ms, "
         f"p95={render.get('p95_frame_time', 0):.2f}ms, "
         f"fps={render.get('fps', 0):.1f}"

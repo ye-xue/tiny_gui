@@ -59,7 +59,9 @@ uv run python -m benchmarks.compare --current benchmarks/results/e2e_XXXX.json -
 | `S9_event_deep` | 深树鼠标事件（三阶段分发 + 命中测试） |
 | `S10_text_cold_500` | 文本测量冷启动（首帧布局，预热 0） |
 
-Tier 2 场景：`e2e_flat_1000`、`e2e_list_10k_scroll`、`e2e_anim_100`、`e2e_mixed`。
+Tier 2 场景：`e2e_flat_1000`、`e2e_list_10k_scroll`、`e2e_anim_100`、`e2e_mixed`、
+`e2e_overlay_anim`（浮层隔离：动画浮层不触发 base 重绘，用于对比 DComp 分层渲染与
+D2D 单层渲染，`TINY_GUI_RENDERER=dcomp|d2d` 切换）。
 
 ## 指标定义
 

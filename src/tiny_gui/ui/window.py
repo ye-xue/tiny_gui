@@ -1958,10 +1958,14 @@ class Window(Component, IRootHost):
             window_constraints = BoxConstraints.tight(self.width, self.height)
             self.layout(window_constraints)
             self._needs_layout = False
-            self.update_absolute_position(force=True)
-            layout_ran = True
             if enable_perf:
                 timings["layout"] = (time.perf_counter() - t0) * 1000
+
+            # 布局后强制遍历整棵树，确保深层子组件的绝对坐标同步更新。
+            # 计时口径与单层路径一致：遍历不计入 layout stage（否则
+            # 全量绝对坐标遍历会污染布局统计，树越大偏差越大）。
+            self.update_absolute_position(force=True)
+            layout_ran = True
         elif enable_perf:
             timings["layout"] = 0.0
 
