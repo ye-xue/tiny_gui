@@ -8,7 +8,7 @@ Switch 负责评估与构建，Match 只是轻量分支描述符（见 match.py�
 from typing import Callable, List, Optional
 
 from ...core.logger import logger
-from ...core.reactive import create_effect, is_reactive, untrack
+from ...core.reactive import create_effect, is_reactive
 from ..core import Component
 from ._base import _SingleChildControlFlow
 from .match import Match
@@ -36,8 +36,9 @@ class Switch(_SingleChildControlFlow):
     响应式模式下仅当"命中分支"变化时才销毁并重建子组件；同一分支内条件值
     变化（如两个 truthy 值之间切换）不会重建，现有子组件原样保留。分支内
     内容随数据变化应由子组件的响应式属性承担（把 Signal/Memo getter 传给
-    子组件 property）。builder 在 untrack 中执行：builder 内直接读取信号
-    既不会建立依赖也不会触发更新，构造结果视为该次分支的静态快照。
+    子组件 property）。builder 在 untrack 中执行（由 ``Component._run_builder``
+    统一保证）：builder 内直接读取信号既不会建立依赖也不会触发更新，
+    构造结果视为该次分支的静态快照。
 
     使用示例：
         # 静态条件
@@ -150,9 +151,9 @@ class Switch(_SingleChildControlFlow):
 
         - 无匹配时返回 (None, None)
         - 条件读取在 effect 追踪上下文中进行（条件信号是唯一应触发重评估的依赖）
-        - builder 在 untrack 中执行：分支内读取的信号不会成为 update_branch
-          effect 的依赖，避免无关信号写入触发子组件重建（数据响应由子组件
-          自身的属性绑定承担）
+        - builder 在 untrack 中执行（由 ``Component._run_builder`` 统一保证）：
+          分支内读取的信号不会成为 update_branch effect 的依赖，避免无关信号
+          写入触发子组件重建（数据响应由子组件自身的属性绑定承担）
         - builder 返回 None 视为该分支放弃，继续尝试后续分支
         - builder 返回非 Component 且非 None 的值视为错误，立即抛 TypeError
         """
@@ -169,7 +170,7 @@ class Switch(_SingleChildControlFlow):
             if not case.builder:
                 continue
 
-            component = untrack(lambda: self._run_builder(case.builder))
+            component = self._run_builder(case.builder)
             if component is None:
                 continue
             if not isinstance(component, Component):
@@ -181,7 +182,7 @@ class Switch(_SingleChildControlFlow):
 
         if self._fallback is not None:
             fallback = self._fallback
-            component = untrack(lambda: self._run_builder(fallback))
+            component = self._run_builder(fallback)
             if component is not None:
                 if not isinstance(component, Component):
                     raise TypeError(

@@ -12,7 +12,7 @@ from ..core.context import ContextNode, context_scope, current_context_node
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
 from ..core.logger import logger
-from ..core.reactive import Owner, create_owner, is_reactive, owner_scope
+from ..core.reactive import Owner, create_owner, is_reactive, owner_scope, untrack
 from ..platform.rendering import IGraphicsContext
 from ..platform.window import CursorType
 
@@ -1004,15 +1004,35 @@ class Component:
                     if hasattr(child, "mount"):
                         child.mount()
 
-    def _run_builder(self, builder: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    def _run_builder(
+        self,
+        builder: Callable[..., Any],
+        *args: Any,
+        _keep_owner: bool = False,
+        **kwargs: Any,
+    ) -> Any:
         """在组件捕获的 context 作用域内执行 builder（控制流组件内部用）
 
         mount 遍历期间由 mount() 的 context_scope 自然覆盖；此方法保证
         「mount 之后由信号触发的晚到重建」（Show 的 when 翻转、Switch 分支
         切换、For 数据刷新、Dynamic 类型切换等）仍能读到正确的 context。
+
+        默认在 untrack 中执行：晚到重建发生在控制流内部 effect（when/each
+        的属性绑定 effect、For 的结构订阅 effect）的执行上下文中，builder 内
+        创建的 memo/effect 若注册为该 effect 的子 owner，会在其下次重跑时被
+        ``_dispose_children()`` 级联销毁——被复用的行/子组件（For keyed 复用、
+        Index 按索引复用、Show 非 keyed 保留）随即变成"可见但永不更新"的僵尸。
+        untrack 从根源杜绝这种误归属；组件自身的响应式订阅由属性绑定
+        （detached effect）与子组件生命周期承担，行销毁时经 unmount 正常清理。
+
+        _keep_owner=True 时保留调用方的 owner 上下文（不 untrack）：ErrorBoundary
+        在 ``owner_scope(边界 owner)`` 内构建子树，依赖 builder 内创建的
+        effect 注册到该边界 owner 做错误路由（owner 链 error_handler）。
         """
         with context_scope(self._effective_context_node()):
-            return builder(*args, **kwargs)
+            if _keep_owner:
+                return builder(*args, **kwargs)
+            return untrack(lambda: builder(*args, **kwargs))
 
     def _effective_context_node(self) -> Optional[ContextNode]:
         """本组件生效的 context 作用域节点

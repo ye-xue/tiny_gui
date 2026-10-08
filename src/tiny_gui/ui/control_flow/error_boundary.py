@@ -128,7 +128,8 @@ class ErrorBoundary(_SingleChildControlFlow):
             owner.error_handler = self._handle_error
             self._boundary_owner = owner
             with owner_scope(owner):
-                child = self._run_builder(self._child_builder)
+                # _keep_owner=True：子树内 effect 需注册到边界 owner 做错误路由
+                child = self._run_builder(self._child_builder, _keep_owner=True)
         except Exception as exc:
             # builder 构造期间异常（控制流 builder 等）
             self._set_error(exc)

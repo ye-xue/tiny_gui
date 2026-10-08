@@ -108,6 +108,66 @@ def test_store_field_mutation_does_not_rebuild_rows():
     assert row_a.text == "A2", "行内 memo 应更新文本"
 
 
+def test_store_row_memos_survive_structural_rebuilds():
+    """each 为派生 memo（每次返回新列表）时，既有行的行内 memo 保持订阅
+
+    回归（demo_todo_app）：晚到重建在 each 绑定 effect 中执行，builder 内的
+    create_memo 曾被注册为该 effect 的子 owner，effect 下次重跑时被级联销毁
+    ——新增行之后既有行"可见但永不更新"。
+    """
+    todos, _ = create_store([{"id": 1, "text": "A", "done": False}])
+    visible = create_memo(lambda: list(todos))
+
+    def render(item):
+        return Text(text=create_memo(lambda: f"{'✓' if item['done'] else '○'} {item['text']}"))
+
+    f = For(each=visible, key=lambda item: item["id"], builder=render)
+    f.mount()
+
+    todos.append({"id": 2, "text": "B", "done": False})
+    todos.append({"id": 3, "text": "C", "done": False})
+
+    row_a = f.children[0]
+    row_b = f.children[1]
+    todos[0]["done"] = True
+    todos[1]["done"] = True
+
+    assert f.children[0] is row_a and f.children[1] is row_b, "字段突变不应重建行"
+    assert row_a.text == "✓ A", "append 重建后行内 memo 应仍在订阅"
+    assert row_b.text == "✓ B", "append 重建后行内 memo 应仍在订阅"
+
+
+def test_store_row_memo_updates_after_clear_then_append():
+    """清空后追加的行，行内 memo 立即可用（demo 报告场景）"""
+    todos, _ = create_store([{"id": 1, "text": "A", "done": True}])
+    visible = create_memo(lambda: list(todos))
+    f = For(
+        each=visible,
+        key=lambda item: item["id"],
+        builder=lambda item: Text(
+            text=create_memo(lambda: f"{'✓' if item['done'] else '○'} {item['text']}")
+        ),
+    )
+    f.mount()
+
+    todos.clear()
+    assert f.children == []
+
+    for _ in range(3):
+        new_id = max((t["id"] for t in todos), default=0) + 1
+        todos.append({"id": new_id, "text": f"新任务 {new_id}", "done": False})
+
+    assert [c.text for c in f.children] == ["○ 新任务 1", "○ 新任务 2", "○ 新任务 3"]
+
+    rows = list(f.children)
+    todos[0]["done"] = True
+    todos[1]["done"] = True
+    todos[2]["done"] = True
+
+    assert [c.text for c in f.children] == ["✓ 新任务 1", "✓ 新任务 2", "✓ 新任务 3"]
+    assert f.children == rows, "字段突变不应重建行"
+
+
 def test_store_wholesale_replacement_rebuilds_single_row():
     """整体替换 item：只重建该行（其他行复用）"""
     todos, _ = _make_todos()
