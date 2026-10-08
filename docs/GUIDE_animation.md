@@ -168,8 +168,8 @@ AnimatedProps.update(opacity=0.3)
 │    Opacity/Transform  → request_repaint()    │
 │    Container/Align/Padding → request_layout()│
 │                                              │
-│  动画期间持续重绘由 AnimationManager          │
-│  帧循环驱动，无需手动 request_repaint         │
+│  帧循环只驱动 WM_PAINT；分层渲染的脏标记     │
+│  由子组件 setter 上报（直接 Animatable §5）   │
 └──────────────────────────────────────────────┘
 ```
 
@@ -177,6 +177,7 @@ AnimatedProps.update(opacity=0.3)
 - listener 挂在 **controller** 上（每帧无条件通知），而非各 Animation——Animation 仅值变化时通知，完成帧可能因缓存值相同而静默，导致终值不写入子组件
 - 子组件属性就是当前动画值（单状态语义），`find_component_at` 命中测试天然一致，无需读取插值
 - 动画作用于"配置型"属性（`preferred_width` 等），布局引擎在下一帧按新配置重新布局，无需 `_layout_flag` 保护
+- **分层渲染（DComp）下帧循环只驱动 WM_PAINT，不驱动脏标记**：AnimatedProps 路径的失效由子组件 setter 上报；直接实现 `Animatable` 的组件必须在 `on_animation_frame` 中调用 `request_repaint()`（见 §5）
 
 ---
 
@@ -204,3 +205,38 @@ AnimatedProps.update(opacity=0.3)
 | 子组件感知 | 零感知 | 零感知 |
 | 布局期间防触发 | Widget 不可变，重建时自然区分 | 动画作用于配置属性（`preferred_width`），天然无冲突 |
 | 容器尺寸动画 | `Container` 用新约束 rebuild | `request_layout()` 重新布局子组件 |
+
+---
+
+## 5. 直接 Animatable 的逐帧失效义务（分层渲染）
+
+`AnimationManager` 帧循环（`schedule_repaint` → WM_TIMER → `invalidate_rect`）只驱动 WM_PAINT。**DComp 分层渲染下绘制完全由脏标记驱动**：渲染器经 `should_paint_layer` 跳过干净视觉组，脏标记只能由组件调用 `request_repaint()` / `request_layout()` 上报（`mark_layer_dirty`）。因此：
+
+- **直接实现 `Animatable` 的组件**（`Spinner` / `SimpleLoading` / `DotLoading` / `Progress(indeterminate)` 等）：必须在 `on_animation_frame` 中对变化的可视区域调用 `self.request_repaint()`。
+- **controller + listener 模式**（`AnimatedBuilder` / `Message` 入场动画 / `Collapse` 等）：在 listener 中调用 `request_repaint()`（或经子组件 setter 间接失效）。
+- **`AnimatedProps` 路径**：无需额外处理——逐帧 `setattr` 子组件属性，子组件 setter 已自动失效。
+
+```python
+# ✅ 直接 Animatable：推进 + 逐帧失效
+def on_animation_frame(self, frame: AnimationFrame):
+    self._angle = (self._angle - 360 * frame.delta_time) % 360
+    self.request_repaint()
+
+# ✅ controller listener：入场/过渡动画
+ctrl.add_listener(self._on_anim_frame)   # def _on_anim_frame(self): self.request_repaint()
+
+# ❌ 依赖"帧循环会自动重绘"的假设：分层渲染下所在层永远干净 → 视觉冻结
+#    （历史症状：demo_loading 的指示器仅在滚动 ListView 时转动）
+def on_animation_frame(self, frame: AnimationFrame):
+    self._angle = (self._angle - 360 * frame.delta_time) % 360
+```
+
+为什么不会造成双通道自激循环：
+
+1. `on_animation_frame` 在 `_on_paint` 的 TRANSIENT 阶段执行，此时 `_painting=True`：`request_repaint_from` 只上报 `mark_layer_dirty` + 挂起 `_pending_repaint`，**不**立即 `invalidate`；
+2. 同帧 `begin_layered_frame` 快照脏状态 → 按脏区重绘（DComp 享受部分更新，只重绘动画组件所在脏区）；
+3. 帧末 `_frame_scheduled=True` 时跳过补 invalidate，下一帧仍由 WM_TIMER 单通道驱动。
+
+单层渲染（D2D）/headless 后端零额外开销：整窗重绘语义下 `request_repaint` 只挂起补帧标记。
+
+> 回归测试：`tests/ui/test_window_layers.py::TestAnimationFrameInvalidation`（`LayeredHeadlessRenderer` 断言动画帧标脏并重绘所在视觉组，覆盖 Loading 三件套 / Progress / AnimatedBuilder / Message 入场）。

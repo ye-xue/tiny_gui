@@ -21,6 +21,7 @@ class _MockRoot:
         self.focus_manager = MagicMock()
         self.wm = MagicMock()
         self.hwnd = 12345
+        self.request_repaint_from = MagicMock()
 
     def __bool__(self):
         return True
@@ -152,17 +153,19 @@ class TestAnimatedBuilder:
         assert child.height == 40
 
     def test_on_animation_changed_updates_state(self):
-        """on_animation_changed 不再调用 request_repaint，由 AnimationManager 统一驱动重绘"""
+        """动画帧推进时 on_animation_changed 逐帧请求重绘（分层渲染下驱动脏标记）"""
         ctrl = AnimationController(duration=1.0)
         builder = MagicMock()
         ab = AnimatedBuilder(animation=ctrl, builder=builder)
-        ab.parent = _MockRoot()
+        root = _MockRoot()
+        ab.parent = root
         ab.mount()
         ctrl.forward()
         frame = AnimationFrame(timestamp=0, delta_time=0.1)
         ctrl.on_animation_frame(frame)
-        # 验证动画控制器状态已更新（不再验证 invalidate_rect 被调用）
+        # 验证动画控制器状态已更新 + 组件逐帧请求重绘
         assert ctrl.value > 0
+        root.request_repaint_from.assert_called_with(ab)
 
     def test_with_curved_animation(self):
         ctrl = AnimationController(duration=1.0)

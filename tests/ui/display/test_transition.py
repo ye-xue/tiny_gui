@@ -29,6 +29,7 @@ class _MockRoot:
         self.focus_manager = MagicMock()
         self.wm = MagicMock()
         self.hwnd = 12345
+        self.request_repaint_from = MagicMock()
 
     def __bool__(self):
         return True

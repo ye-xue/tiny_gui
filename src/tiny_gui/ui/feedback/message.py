@@ -251,17 +251,25 @@ class Message(_OverlayComponentBase):
         msg["_anim_curved"] = curved
         ctrl.reset()
         ctrl.forward()
+        # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记，
+        # 入场动画期间由 listener 把消息浮层标脏（绘制周期内调用被 _painting 守卫挂起）
+        ctrl.add_listener(self._on_msg_anim_frame)
         am.register(ctrl)
 
     def _stop_msg_anim(self, msg: dict):
         ctrl = msg.get("_anim_ctrl")
         if ctrl is None:
             return
+        ctrl.remove_listener(self._on_msg_anim_frame)
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window else None
         if am is not None:
             am.unregister(ctrl)
         msg["_anim_ctrl"] = None
+
+    def _on_msg_anim_frame(self):
+        """入场动画逐帧失效：标记消息浮层为脏（分层渲染下驱动入场动画可见）。"""
+        self.request_repaint()
 
     def _msg_anim_progress(self, msg: dict) -> float:
         """当前消息的入场动画进度（无动画环境时为 1.0 完成态）。"""

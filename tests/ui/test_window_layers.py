@@ -8,11 +8,28 @@
   * 布局帧由渲染器全量标记（mark_all_layers_dirty）
   * 结构变化（浮层增/删）由声明列表驱动渲染器收敛
   * 绘制期间（_painting）的请求挂起且脏标记仍上报渲染器
+- 动画帧逐帧失效：直接 Animatable 组件（Spinner/Progress/AnimatedBuilder/Message）
+  必须在 on_animation_frame / 动画 listener 中调用 request_repaint() 标脏所在视觉组，
+  否则帧循环空转、视觉冻结（回归：demo_loading 仅在滚动时动画）
 """
 
+import pytest
+
+from tiny_gui.core.animation import AnimationController
 from tiny_gui.platform.headless import HeadlessGraphicsContext, HeadlessRenderer
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import Container, Text, Transform, Window
+from tiny_gui.ui import (
+    AnimatedBuilder,
+    Container,
+    DotLoading,
+    Message,
+    Progress,
+    SimpleLoading,
+    Spinner,
+    Text,
+    Transform,
+    Window,
+)
 
 
 class LayeredHeadlessRenderer(HeadlessRenderer):
@@ -256,3 +273,84 @@ class TestSingleLayerZeroOverhead:
         assert win.renderer.supports_layers is False
         assert not hasattr(win, "_dirty_layers")
         assert not hasattr(win.renderer, "dirty_marks")
+
+
+class TestAnimationFrameInvalidation:
+    """动画帧逐帧失效（回归：分层渲染下动画组件的 on_animation_frame 必须标脏所在视觉组）
+
+    帧循环（schedule_repaint → WM_TIMER → invalidate）只驱动 WM_PAINT；
+    分层渲染下干净组由 should_paint_layer 跳过——若动画组件不在每帧调用
+    request_repaint() 上报脏标记，则视觉冻结，只有其他操作弄脏该组时才跳变
+    （历史症状：demo_loading 的指示器仅在滚动 ListView 时转动）。
+    """
+
+    @pytest.mark.parametrize(
+        "factory",
+        [
+            pytest.param(lambda: Spinner(size=30), id="spinner"),
+            pytest.param(lambda: SimpleLoading(size=30), id="simple-loading"),
+            pytest.param(lambda: DotLoading(size=30), id="dot-loading"),
+        ],
+    )
+    def test_loading_indicator_animation_marks_base_layer(self, headless_runner, factory):
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        indicator = factory()
+        win = Window(title="anim", width=320, height=240, child=indicator, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()  # 挂载 + 首帧
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        runner.pump_frame()  # 动画帧：TRANSIENT 推进指示器并逐帧失效
+
+        assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
+        assert renderer.frames[-1] == [BASE_LAYER]
+
+    def test_indeterminate_progress_animation_marks_base_layer(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        progress = Progress(indeterminate=True)
+        win = Window(title="anim", width=320, height=240, child=progress, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        runner.pump_frame()
+
+        assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
+        assert renderer.frames[-1] == [BASE_LAYER]
+
+    def test_animated_builder_animation_marks_base_layer(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        ctrl = AnimationController(duration=1.0)
+        builder = AnimatedBuilder(animation=ctrl, builder=lambda ctx, child: None)
+        win = Window(title="anim", width=320, height=240, child=builder, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        win.animation_manager.register(ctrl)
+        ctrl.forward()
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        runner.pump_frame()  # 动画帧：controller 推进 → listener 逐帧失效
+
+        assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
+        assert renderer.frames[-1] == [BASE_LAYER]
+
+    def test_message_entrance_animation_marks_overlay_layer(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        message = Message()
+        win = Window(title="anim", width=320, height=240, child=message, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        message.show("hello", duration=100000)
+        runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        runner.pump_frame()  # 动画帧：入场 listener 标脏消息浮层
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert message in marks
+        assert renderer.frames[-1] == [message]

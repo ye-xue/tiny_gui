@@ -89,6 +89,9 @@ class Spinner(_LoadingBase):
             return
         delta_degrees = self._rotation_speed * frame.delta_time
         self._animation_frame = (self._animation_frame - delta_degrees) % 360
+        # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
+        # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
+        self.request_repaint()
 
     def _render_spinner(self, context, center_x, center_y, display_size):
         """绘制旋转弧线（几何体由 D2D 层缓存，start_angle 由平台旋转处理）"""

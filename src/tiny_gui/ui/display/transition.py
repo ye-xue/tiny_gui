@@ -108,8 +108,9 @@ class FadeTransition(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-        pass
+        # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
+        # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
+        self.request_repaint()
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()
@@ -237,8 +238,9 @@ class ScaleTransition(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-        pass
+        # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
+        # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
+        self.request_repaint()
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()
@@ -377,8 +379,9 @@ class SlideTransition(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-        pass
+        # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
+        # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
+        self.request_repaint()
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()

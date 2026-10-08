@@ -189,7 +189,9 @@ class Progress(Component):
         self._anim_offset += frame.delta_time * 100
         if self._anim_offset > 200:
             self._anim_offset = -50
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
+        # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
+        self.request_repaint()
 
     def is_animation_active(self) -> bool:
         return self._animation_active and self.visible

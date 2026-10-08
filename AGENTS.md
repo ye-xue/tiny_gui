@@ -797,6 +797,29 @@ def _on_fade_tick(self):
 
 > **"能力未用 ≠ 违规"**：组件缺失过渡动画（如 Carousel 切换、Tabs 指示条当前为硬切）属于功能缺口而非违规；补齐时必须按本原则用核心能力实现，不得手写插值。
 
+#### 8.8 直接 Animatable 的逐帧失效义务（分层渲染）
+
+**核心原则：直接实现 `Animatable` 接口（注册到 `AnimationManager`）的组件，必须在 `on_animation_frame`（或 controller listener）中对本帧变化的可视区域调用 `request_repaint()`。**
+
+帧循环（`schedule_repaint` → WM_TIMER → `invalidate_rect`）只驱动 WM_PAINT；**分层渲染（DComp）下绘制完全由脏标记驱动**：`_paint_layers` 经 `should_paint_layer` 跳过干净视觉组，脏标记只能由组件主动调用 `request_repaint()` / `request_layout()` 上报（`mark_layer_dirty`）。若动画组件只改内部状态而不逐帧失效，则帧循环空转（CPU 白烧）、所在层永不重绘，视觉冻结——只有其他操作（滚动/悬停等）恰好弄脏该层时才跳变（历史症状：`demo_loading` 的指示器仅在滚动 ListView 时转动）。
+
+```python
+# ✅ 正确：动画推进后逐帧声明失效（绘制周期内被 _painting 守卫挂起，仅上报渲染器脏标记）
+def on_animation_frame(self, frame: AnimationFrame):
+    self._angle = (self._angle + frame.delta_time * 360) % 360
+    self.request_repaint()
+
+# ❌ 错误：只改内部状态，依赖"帧循环会重绘"的假设
+def on_animation_frame(self, frame: AnimationFrame):
+    self._angle = (self._angle + frame.delta_time * 360) % 360
+    # 分层渲染下所在层永远干净 → 视觉冻结
+```
+
+- 单层渲染（D2D）/headless 后端不受影响：整窗重绘语义下该调用被 `_painting` 守卫吞掉（只挂起补帧标记），零额外开销。
+- 属性 setter 驱动的动画（`AnimatedProps` / `Collapse` 等经 `setattr` 逐帧写子组件属性）不受此约束：子组件 setter 已自动 `request_repaint()` / `request_layout()`。
+- 时序保证（无自激循环）：TRANSIENT 阶段 `_painting=True` → `request_repaint_from` 只 `mark_layer_dirty` + `_pending_repaint=True`，不立即 invalidate；同帧 `begin_layered_frame` 快照脏状态后按脏区重绘，下一帧仍由 WM_TIMER 单通道驱动。
+- 已按本规范接入：`Spinner` / `SimpleLoading` / `DotLoading`（`_LoadingBase` 子类）、`Progress`（indeterminate）、`AnimatedBuilder`、已废弃的 `FadeTransition` / `ScaleTransition` / `SlideTransition`、`Message` 入场动画（controller listener）。
+
 ### 9. 事件处理
 
 #### 9.1 Windows 消息到事件的转换
@@ -1923,6 +1946,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 | 设计令牌 | 颜色/字体/间距通过 `theme_manager.current_theme` 获取，无硬编码值 | §6 |
 | 组件自治 | 组件自管理定时器和事件，Window 不依赖组件具体实现 | §3 |
 | 核心能力优先 | 动画用 AnimationController/AnimatedProps（连续值），定时用 timer_manager（定时点）；禁止 `time.time()` 手工插值 / 16ms interval 充当帧循环 / `threading.Timer` | §8.5、§8.7 |
+| 动画逐帧失效 | 直接 `Animatable` 的 `on_animation_frame`（或动画 listener）必须调用 `request_repaint()` 标脏所在视觉组；帧循环只驱动 WM_PAINT，分层渲染下不驱动脏标记 | §8.8 |
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 + Enum 规范章 |
 | 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |
@@ -1950,6 +1974,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 | 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `theme_manager.current_theme` | §6、§16 |
 | 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
 | 手写动画/定时 | “连续值变化”用动画系统（AnimationController/Tween/AnimatedProps），“定时点”用 timer_manager；禁止 `time.time()` 手工插值、16ms interval 当帧循环、`threading.Timer` | §8.5、§8.7 |
+| 动画帧不标脏 | 直接 `Animatable` 只改内部状态不调 `request_repaint()`：分层渲染下所在层永远干净 → 视觉冻结（仅其他操作弄脏该层时跳变） | §8.8 |
 | 对无 property/descriptor 属性赋值 | 直接赋值创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
 | 内建同名参数赋值 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
 | super 前置字段初始化 | 手写 property 的依赖字段应在 super 后、setter 前初始化；唯一例外是基类 kwargs 循环触发 setter（必须注释说明） | §11 |

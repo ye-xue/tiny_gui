@@ -74,7 +74,9 @@ class SimpleLoading(_LoadingBase):
         self._opacity = 0.1 + 0.9 * breath
         self._scale = 0.4 + 0.6 * breath
 
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
+        # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
+        self.request_repaint()
 
     def render(self, context: IGraphicsContext):
         if not self.visible:
@@ -184,7 +186,9 @@ class DotLoading(_LoadingBase):
             breath = 0.5 + 0.5 * math.sin((self._phases[i] + self._base_phases[i]) * math.pi * 2)
             self._scales[i] = 0.4 + 0.6 * breath
 
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
+        # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
+        self.request_repaint()
 
     def _draw_dots(self, context, abs_x, abs_y, area_w, area_h, color: Color):
         spacing = area_w / self.dot_count
