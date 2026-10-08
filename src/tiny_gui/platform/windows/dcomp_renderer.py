@@ -14,8 +14,11 @@
 - **脏区（damage region）同样由渲染器统一处理**：UI 可随脏标记附带一个
   保守脏区提示（逻辑像素）；脏区并集合并、``BeginDraw(updateRect)`` 部分
   更新（抗锯齿外扩 + 钳制 + 体积阈值退化整组）全部在渲染器内部完成。
-  实测（Windows 10 19045）：updateRect 版 RT 使用**完整表面坐标系**——
-  以绝对坐标正常绘制即可，updateRect 仅限定提交区域；无需对 RT 平移
+  ``BeginDraw`` 返回的 updateOffset 指向本次更新的参考原点，与请求矩形
+  原点无关（可能落在表面可视区之外，实测同一请求在 (108,326) 与
+  (108,817) 间变化）：渲染器在 BeginDraw 成功后立即把 RT 变换预置为
+  ``translate(updateOffset − 请求矩形原点)``，此后一律以**表面绝对坐标**
+  绘制（含 clear），部分更新与整表面更新语义一致
 - 每层表面尺寸 = 窗口客户区物理像素；RT 保持 DIP==像素（96 DPI），
   **不调用 SetDpi**——实测（Windows 10 19045）对 DComp 表面 RT 调用 SetDpi
   会导致该表面的后续更新不生效；系统 DPI 与自定义缩放统一并入
@@ -51,6 +54,7 @@ from . import d2d_renderer as _d2d_module
 from .d2d_renderer import (
     _WIN81_PLUS,
     D2D1_ALPHA_MODE_PREMULTIPLIED,
+    D2D1_MATRIX_3X2_F,
     DXGI_FORMAT_B8G8R8A8_UNORM,
     GUID,
     PAINTSTRUCT_D2D,
@@ -58,6 +62,7 @@ from .d2d_renderer import (
     D2DRenderer,
     _call_com,
     com_release,
+    d2d_rt_set_transform,
     user32,
 )
 
@@ -595,9 +600,9 @@ class DCompRenderer(D2DRenderer):
         if not layer.pending_full and layer.content_set and layer.pending_rect is not None:
             update_rect = self._to_surface_update_rect(layer.pending_rect, final_scale, width, height)
 
-        # 实测（Windows 10 19045）：updateRect 版 RT 使用**完整表面坐标系**——
-        # 以绝对坐标正常绘制即可，updateRect 仅限定提交区域（区域外绘制不落盘）；
-        # 无需对 RT 做任何平移变换。部分更新区域内先 clear 再全树重绘（被区域裁剪），
+        # BeginDraw 的 updateRect 仅限定本次提交区域；`_begin_surface_draw`
+        # 返回后 RT 变换已按 updateOffset 预置，此处一律以表面绝对坐标绘制。
+        # 部分更新区域内先 clear 再全树重绘（绘制被 updateRect 裁剪），
         # 区域外表面内容保持不变。
         rt = c_void_p()
         offset = wintypes.POINT(0, 0)
@@ -623,7 +628,11 @@ class DCompRenderer(D2DRenderer):
         )
 
     def _begin_surface_draw(self, surface, update_rect, rt: c_void_p, offset: wintypes.POINT):
-        """开启表面绘制并返回 HRESULT（DeviceContext 优先，回退 RenderTarget）"""
+        """开启表面绘制并返回 HRESULT（DeviceContext 优先，回退 RenderTarget）
+
+        成功后立即按 BeginDraw 返回的 ``updateOffset`` 预置 RT 变换，调用方
+        此后以**表面绝对坐标**绘制即可（见 ``_apply_update_offset``）。
+        """
         update_ptr = None if update_rect is None else ctypes.cast(byref(update_rect), c_void_p)
         hr = _call_com(
             surface,
@@ -645,7 +654,33 @@ class DCompRenderer(D2DRenderer):
                 byref(rt),
                 byref(offset),
             )
+        if hr == 0 and rt:
+            self._apply_update_offset(rt, update_rect, offset)
         return hr
+
+    @staticmethod
+    def _apply_update_offset(rt, update_rect, offset: wintypes.POINT) -> None:
+        """按 ``updateOffset`` 预置 RT 变换（表面绝对坐标绘制的前提）
+
+        ``IDCompositionSurface::BeginDraw`` 文档约定：应用必须把渲染图元
+        变换为在返回的 ``updateOffset`` 处绘制 update 矩形；该偏移不一定
+        等于请求矩形的左上角（DComp 可能把更新纹理放到表面可视区之外的
+        临时区域），因此绝不能忽略。渲染器全程使用表面绝对坐标，故预置
+        变换为 ``translate(updateOffset − 请求矩形原点)``（updateRect=NULL
+        的整表面更新请求原点取 (0,0)）。
+
+        变换在 ``D2DGraphicsContext`` 构造前设置：构造器会读取 RT 实际
+        变换作为镜像初值，保证 save/restore 栈与 RT 状态一致。
+        """
+        if update_rect is None:
+            tx = float(offset.x)
+            ty = float(offset.y)
+        else:
+            tx = float(offset.x - update_rect.left)
+            ty = float(offset.y - update_rect.top)
+        if tx == 0.0 and ty == 0.0:
+            return
+        d2d_rt_set_transform(rt, D2D1_MATRIX_3X2_F(1.0, 0.0, 0.0, 1.0, tx, ty))
 
     def _to_surface_update_rect(self, rect: Rect, scale: float, width: int, height: int):
         """逻辑脏区 → 表面 updateRect（物理像素，保守外扩 + 钳制）

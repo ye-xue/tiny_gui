@@ -4,6 +4,8 @@
 - ``is_dcomp_available`` 能力探测（不强制 True——老系统/无 dcomp.dll 时为 False）
 - ``DCompRenderer`` 分层协议表面：supports_layers=True、无有效窗口句柄时安全降级、
   cleanup/shutdown 不抛异常
+- ``BeginDraw`` updateOffset → RT 变换映射（部分/整表面更新；回归：忽略偏移
+  导致更新区内容消失）
 - 真实窗口 opt-in 冒烟（``TINY_GUI_REAL_WINDOW_TESTS=1``）：分层归因、层同步、
   脏层独立重绘、浮层移除与清理（CI/服务会话默认跳过）
 """
@@ -104,6 +106,56 @@ class TestDCompRendererProtocol:
         # 由 fixture teardown 再做一次 shutdown：此处仅验证不抛异常
         dcomp_renderer.shutdown()
         dcomp_renderer.shutdown()
+
+
+class TestUpdateOffsetHandling:
+    """``BeginDraw`` 的 updateOffset 必须映射为 RT 变换。
+
+    回归背景：曾以"绝对坐标直接绘制"忽略该偏移，由于 DComp 可能把更新
+    参考原点放到与请求矩形无关的位置（同一请求实测在 (108,326) 与
+    (108,817) 间变化，甚至落在表面可视区之外），部分更新会擦除更新区
+    且内容画到错误位置，表现为计数窗口点击后整窗/按钮内容消失。
+    """
+
+    @staticmethod
+    def _capture(monkeypatch):
+        from tiny_gui.platform.windows import dcomp_renderer as dcm
+
+        calls = []
+        monkeypatch.setattr(dcm, "d2d_rt_set_transform", lambda rt, m: calls.append((rt, m)))
+        return dcm, calls
+
+    def test_partial_update_uses_relative_translation(self, monkeypatch):
+        from ctypes import wintypes
+
+        dcm, calls = self._capture(monkeypatch)
+        rect = wintypes.RECT(107, 325, 209, 395)
+        offset = wintypes.POINT(108, 817)
+        dcm.DCompRenderer._apply_update_offset("rt", rect, offset)
+        assert len(calls) == 1
+        rt, m = calls[0]
+        assert rt == "rt"
+        # translate(updateOffset − 请求矩形原点) = (108-107, 817-325)
+        assert (m._11, m._12, m._21, m._22, m._31, m._32) == (1.0, 0.0, 0.0, 1.0, 1.0, 492.0)
+
+    def test_full_update_translates_by_offset(self, monkeypatch):
+        from ctypes import wintypes
+
+        dcm, calls = self._capture(monkeypatch)
+        dcm.DCompRenderer._apply_update_offset("rt", None, wintypes.POINT(1, 492))
+        assert len(calls) == 1
+        _, m = calls[0]
+        assert (m._31, m._32) == (1.0, 492.0)
+
+    def test_zero_translation_skips_set_transform(self, monkeypatch):
+        from ctypes import wintypes
+
+        dcm, calls = self._capture(monkeypatch)
+        # 部分更新：offset 恰好等于请求矩形原点 → 无需平移
+        dcm.DCompRenderer._apply_update_offset("rt", wintypes.RECT(107, 325, 209, 395), wintypes.POINT(107, 325))
+        # 整表面更新：offset 为 (0,0) → 无需平移
+        dcm.DCompRenderer._apply_update_offset("rt", None, wintypes.POINT(0, 0))
+        assert calls == []
 
 
 @pytest.mark.skipif(
