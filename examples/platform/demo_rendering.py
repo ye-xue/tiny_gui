@@ -24,8 +24,8 @@ class CompleteRenderingDemo(Component):
 
     def render(self, context):
         """渲染所有功能演示"""
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
+        # 局部坐标模型（§18）：paint() 已统一 translate(offset_x, offset_y)，
+        # 渲染直接以组件局部坐标 (0,0) 为原点，不得再次平移（否则滚动会双重位移）
 
         # ==================== 标题 ====================
         context.draw_text(
@@ -1357,7 +1357,13 @@ class CompleteRenderingDemo(Component):
             radius=8.0,
         )
 
-        renderer_name = "D2D"
+        renderer = self.renderer
+        if renderer is None:
+            renderer_name = "Unknown"
+        else:
+            renderer_name = type(renderer).__name__
+            if renderer_name.endswith("Renderer"):
+                renderer_name = renderer_name[: -len("Renderer")]
         os_name = _platform.system()
         summary_text = f"Total Features: 50+ | Coverage: 100% | Platform: {os_name} {renderer_name}"
 
@@ -1367,8 +1373,6 @@ class CompleteRenderingDemo(Component):
             font=Font(size=14, weight=700),
             color=Color.from_rgb(0, 120, 215),
         )
-
-        context.restore()
 
     def _draw_section_title(self, context, title, y):
         """绘制章节标题"""

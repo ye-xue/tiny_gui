@@ -149,16 +149,14 @@ class EffectCounterComponent(Column):
     def render(self, context):
         from tiny_gui.core import Rect
 
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
+        # 局部坐标模型（§18）：paint() 已统一 translate(offset_x, offset_y)，
+        # 此处直接以组件局部坐标 (0,0) 为原点绘制，不得再次平移
         bg_color = theme_manager.current_theme.bg_layout
         border_color = theme_manager.current_theme.border
         rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(rect, fill_color=bg_color, border_color=border_color, border_width=1)
 
         super().render(context)
-        context.restore()
 
 
 def main():
