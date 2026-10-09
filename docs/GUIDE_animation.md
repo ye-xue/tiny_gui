@@ -116,31 +116,6 @@ breath = AnimatedProps(
 breath.stop()  # 停止呼吸，保留当前值
 ```
 
-### 2.1 已废弃：FadeTransition / ScaleTransition / SlideTransition
-
-`FadeTransition`、`ScaleTransition`、`SlideTransition`（`ui/display/transition.py`）是旧式过渡组件，**已废弃**（构造时发出 `DeprecationWarning`）。它们只是 `AnimatedProps` 组合的固定封装，新代码按下表迁移：
-
-| 旧组件（已废弃） | 推荐写法（AnimatedProps 组合） |
-|:---|:---|
-| `FadeTransition(visible=v, duration=d, child=box)` | `AnimatedProps(opacity=1.0 if v else 0.0, duration=d, child=Opacity(opacity=1.0 if v else 0.0, child=box))` |
-| `ScaleTransition(visible=v, duration=d, child=box)` | `AnimatedProps(scale_x=..., scale_y=..., duration=d, child=Transform(scale_x=..., scale_y=..., child=box))` |
-| `SlideTransition(visible=v, direction="left", duration=d, child=box)` | `AnimatedProps(dx=..., duration=d, child=Transform(dx=..., child=box))` |
-
-```python
-from tiny_gui.core import create_effect
-
-# 旧（已废弃）：visible 布尔门控自动 forward/reverse
-fade = FadeTransition(visible=False, duration=0.3, child=box)
-fade.visible = True   # 淡入
-
-# 新：AnimatedProps 组合，切换时手动 update()
-fade = AnimatedProps(opacity=0.0, duration=0.3, child=Opacity(opacity=0.0, child=box))
-fade.update(opacity=1.0)   # 淡入；fade.update(opacity=0.0) 淡出
-
-# 响应式信号驱动：在 effect 中把信号映射为 update()
-create_effect(lambda: fade.update(opacity=1.0 if visible_signal() else 0.0))
-```
-
 ---
 
 ## 3. 隐式动画内部工作原理
@@ -213,7 +188,7 @@ AnimatedProps.update(opacity=0.3)
 `AnimationManager` 帧循环（`schedule_repaint` → WM_TIMER → `invalidate_rect`）只驱动 WM_PAINT。**DComp 分层渲染下绘制完全由脏标记驱动**：渲染器经 `should_paint_layer` 跳过干净视觉组，脏标记只能由组件调用 `request_repaint()` / `request_layout()` 上报（`mark_layer_dirty`）。因此：
 
 - **直接实现 `Animatable` 的组件**（`Spinner` / `SimpleLoading` / `DotLoading` / `Progress(indeterminate)` 等）：必须在 `on_animation_frame` 中对变化的可视区域调用 `self.request_repaint()`。
-- **controller + listener 模式**（`AnimatedBuilder` / `Message` 入场动画 / `Collapse` 等）：在 listener 中调用 `request_repaint()`（或经子组件 setter 间接失效）。
+- **controller + listener 模式**（`Message` 入场动画 / `Collapse` 等）：在 listener 中调用 `request_repaint()`（或经子组件 setter 间接失效）。
 - **`AnimatedProps` 路径**：无需额外处理——逐帧 `setattr` 子组件属性，子组件 setter 已自动失效。
 
 ```python
@@ -239,4 +214,4 @@ def on_animation_frame(self, frame: AnimationFrame):
 
 单层渲染（D2D）/headless 后端零额外开销：整窗重绘语义下 `request_repaint` 只挂起补帧标记。
 
-> 回归测试：`tests/ui/test_window_layers.py::TestAnimationFrameInvalidation`（`LayeredHeadlessRenderer` 断言动画帧标脏并重绘所在视觉组，覆盖 Loading 三件套 / Progress / AnimatedBuilder / Message 入场）。
+> 回归测试：`tests/ui/test_window_layers.py::TestAnimationFrameInvalidation`（`LayeredHeadlessRenderer` 断言动画帧标脏并重绘所在视觉组，覆盖 Loading 三件套 / Progress / Message 入场）。

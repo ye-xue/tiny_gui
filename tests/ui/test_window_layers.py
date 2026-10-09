@@ -8,18 +8,16 @@
   * 布局帧由渲染器全量标记（mark_all_layers_dirty）
   * 结构变化（浮层增/删）由声明列表驱动渲染器收敛
   * 绘制期间（_painting）的请求挂起且脏标记仍上报渲染器
-- 动画帧逐帧失效：直接 Animatable 组件（Spinner/Progress/AnimatedBuilder/Message）
+- 动画帧逐帧失效：直接 Animatable 组件（Spinner/Progress/Message）
   必须在 on_animation_frame / 动画 listener 中调用 request_repaint() 标脏所在视觉组，
   否则帧循环空转、视觉冻结（回归：demo_loading 仅在滚动时动画）
 """
 
 import pytest
 
-from tiny_gui.core.animation import AnimationController
 from tiny_gui.platform.headless import HeadlessGraphicsContext, HeadlessRenderer
 from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import (
-    AnimatedBuilder,
     Container,
     DotLoading,
     Message,
@@ -316,23 +314,6 @@ class TestAnimationFrameInvalidation:
         renderer.dirty_marks.clear()
         renderer.frames.clear()
         runner.pump_frame()
-
-        assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
-        assert renderer.frames[-1] == [BASE_LAYER]
-
-    def test_animated_builder_animation_marks_base_layer(self, headless_runner):
-        renderer = LayeredHeadlessRenderer(width=320, height=240)
-        ctrl = AnimationController(duration=1.0)
-        builder = AnimatedBuilder(animation=ctrl, builder=lambda ctx, child: None)
-        win = Window(title="anim", width=320, height=240, child=builder, renderer=renderer)
-        runner = headless_runner(win)
-        runner.pump_frame()
-
-        win.animation_manager.register(ctrl)
-        ctrl.forward()
-        renderer.dirty_marks.clear()
-        renderer.frames.clear()
-        runner.pump_frame()  # 动画帧：controller 推进 → listener 逐帧失效
 
         assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
         assert renderer.frames[-1] == [BASE_LAYER]

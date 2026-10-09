@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **BREAKING：移除明确多余内容（调试 API + 废弃过渡组件 + AnimatedBuilder 桥）**：
+  - 删除 `get_reactive_type()` 与 getter 的 `_reactive_type` 标记（框架内部只用 `is_reactive`；消费者仅 demo/测试），`core/__init__.py` 导出同步移除
+  - 删除已废弃的 `FadeTransition` / `ScaleTransition` / `SlideTransition`（`ui/display/transition.py`），统一用 `AnimatedProps` + `Opacity`/`Transform` 组合；`ui/__init__.py` / `ui/display/__init__.py` 导出、测试与 `GUIDE_animation.md` §2.1 迁移节同步移除
+  - 删除 `AnimatedBuilder`（`ui/display/animated_builder.py`，examples 零使用）：渲染回调读取动画值可直接实现 `Animatable` + controller listener（AGENTS §8.8 逐帧失效义务）
+  - 文档同步：`AGENTS.md` §8.6/§8.8/§19/§18 与 `docs/GUIDE_animation.md` 的能力清单
+
 - **新增 DirectComposition 分层合成渲染器（脏层/脏区局部重绘，平台层统一管理层机制）**：
   - **`DCompRenderer`**（`platform/windows/dcomp_renderer.py`，新）：每个视觉组独立 `IDCompositionSurface` + `IDCompositionVisual`，由 DWM 合成；干净组不参与 Python 绘制遍历与表面更新（浮层内动画/光标闪烁不再触发 base 层重绘）；设备链（D3D11 → IDXGIDevice → ID2D1Device → IDCompositionDesktopDevice）进程级共享并随 `shutdown_system()` 清理；Win8.1+，Win7/8.0 与探测失败由渲染器工厂回退 `D2DRenderer`（DC Render Target，行为不变）
   - **渲染器选择**：`TINY_GUI_RENDERER=auto|dcomp|d2d`（默认 auto 探测 + 失败回退；`dcomp` 强制且不可用时显式报错）

@@ -459,7 +459,6 @@ def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[T], None
 
     # ✅ 添加标识，方便识别这是 Signal getter
     getter._is_reactive_getter = True  # type: ignore
-    getter._reactive_type = "signal"  # type: ignore
 
     def setter(new_value: T):
         node.set_value(new_value)
@@ -605,7 +604,6 @@ def create_memo(compute_fn: Callable[[], T]) -> Callable[[], T]:
 
     # ✅ 添加标识，方便识别这是 Memo getter
     getter._is_reactive_getter = True  # type: ignore
-    getter._reactive_type = "memo"  # type: ignore
 
     return getter
 
@@ -982,30 +980,6 @@ def is_reactive(value: Any) -> bool:
     return getattr(value, "_is_reactive_getter", False)
 
 
-def get_reactive_type(value: Any) -> Optional[str]:
-    """
-    获取响应式值的类型
-
-    Args:
-        value: 要检查的值
-
-    Returns:
-        'signal' 或 'memo'，如果不是响应式则返回 None
-
-    使用示例：
-        count, _ = create_signal(0)
-        double = create_memo(lambda: count() * 2)
-
-        get_reactive_type(count)   # 'signal'
-        get_reactive_type(double)  # 'memo'
-        get_reactive_type("hello") # None
-    """
-    if not is_reactive(value):
-        return None
-
-    return getattr(value, "_reactive_type", None)
-
-
 __all__ = [
     "create_signal",
     "create_memo",
@@ -1015,7 +989,6 @@ __all__ = [
     "on",
     "batch",
     "is_reactive",
-    "get_reactive_type",
     # 工具函数
     "untrack",
 ]

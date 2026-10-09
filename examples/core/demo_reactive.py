@@ -4,7 +4,7 @@
 Part 1  基础原语   create_signal / create_memo / create_effect
 Part 2  组件绑定   getter 传入组件自动订阅 / bind() 显式绑定 / unmount 自动清理
 Part 3  on() 监听  收窄依赖 + 新旧值 + defer 惰性（≈ Vue watch）
-Part 4  工具函数   batch / untrack / is_reactive / get_reactive_type
+Part 4  工具函数   batch / untrack / is_reactive
 Part 5  窗口实战   计数器：signal → memo → UI 一条链
 
 运行：
@@ -20,7 +20,6 @@ from tiny_gui.core import (
     create_effect,
     create_memo,
     create_signal,
-    get_reactive_type,
     is_reactive,
     on,
     untrack,
@@ -355,14 +354,14 @@ def example_12_batch_untrack():
 
 def example_13_is_reactive():
     print("=" * 60)
-    print("示例 13: is_reactive / get_reactive_type 识别响应式值")
+    print("示例 13: is_reactive 识别响应式值")
     print("=" * 60)
 
     count, set_count = create_signal(0)
     double = create_memo(lambda: count() * 2)
 
-    print(f"  count (Signal):       is_reactive={is_reactive(count)}, type={get_reactive_type(count)}")
-    print(f"  double (Memo):    is_reactive={is_reactive(double)}, type={get_reactive_type(double)}")
+    print(f"  count (Signal):       is_reactive={is_reactive(count)}")
+    print(f"  double (Memo):        is_reactive={is_reactive(double)}")
     print(f"  'Hello' (字符串):     is_reactive={is_reactive('Hello')}")
     print(f"  lambda: 1 (普通函数): is_reactive={is_reactive(lambda: 1)}")
     print()

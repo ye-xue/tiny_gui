@@ -64,7 +64,6 @@ from .reactive import (
     create_memo,
     create_root,
     create_signal,
-    get_reactive_type,
     is_reactive,
     on,
     on_cleanup,
@@ -101,7 +100,6 @@ __all__ = [
     "untrack",  # 读取时不建立依赖追踪
     # ✅ 响应式判断工具
     "is_reactive",  # 判断是否是响应式 getter
-    "get_reactive_type",  # 获取响应式类型 ('signal' 或 'memo')
     "on",  # 指定依赖的监听包装器（配合 create_effect / create_memo 使用）
     # ✅ 细粒度 store（SolidJS createStore）
     "create_store",  # 创建响应式 store，返回 (store, set_store)

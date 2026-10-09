@@ -3,7 +3,6 @@
 包含所有用于数据展示的UI组件（不包括表单组件和导航组件）
 """
 
-from .animated_builder import AnimatedBuilder
 from .animated_props import AnimatedProps
 from .avatar import Avatar
 from .badge import Badge
@@ -21,7 +20,6 @@ from .svg import Svg
 from .tag import Tag  # type: ignore[assignment]  # 组件 Tag 覆盖 icons 中的 Tag 图标（同名冲突，按组件语义导出）
 from .text import Text
 from .timeline import Timeline, TimelineItem
-from .transition import FadeTransition, ScaleTransition, SlideTransition
 from .tree import Tree, TreeNode
 from .virtual_table import TableColumn, VirtualTable
 
@@ -45,10 +43,6 @@ __all__ = [
     "Tree",
     "TreeNode",
     "Carousel",
-    "FadeTransition",
-    "ScaleTransition",
-    "SlideTransition",
-    "AnimatedBuilder",
     "AnimatedProps",
     "VirtualTable",
 ] + list(_icon_names)

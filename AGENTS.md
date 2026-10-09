@@ -593,8 +593,6 @@ window.timer_manager.set_interval(self._on_autoplay_tick, self._interval)
 
 与显式动画（需手动管理 `AnimationController`、实现 `Animatable` 接口）不同，隐式动画只需修改组件属性（或调用 `update()`），动画自动触发。
 
-> **已废弃组件**：`FadeTransition` / `ScaleTransition` / `SlideTransition`（`ui/display/transition.py`）为旧式过渡组件，已废弃（构造时发出 `DeprecationWarning`）。统一用 `AnimatedProps` 组合替代：fade = `AnimatedProps(opacity=...) + Opacity`，scale = `AnimatedProps(scale_x/scale_y=...) + Transform`，slide = `AnimatedProps(dx/dy=...) + Transform`（迁移表见 `docs/GUIDE_animation.md` §2.1）。
-
 ##### 8.6.1 统一范式：`AnimatedProps` 属性驱动
 
 **`AnimatedProps` 是唯一的属性驱动隐式动画组件**（`ui/display/animated_props.py`）。它包裹任意组件（效果组件或其他组件），把目标属性 kwargs 逐帧写入子组件，子组件对动画零感知：
@@ -818,7 +816,7 @@ def on_animation_frame(self, frame: AnimationFrame):
 - 单层渲染（D2D）/headless 后端不受影响：整窗重绘语义下该调用被 `_painting` 守卫吞掉（只挂起补帧标记），零额外开销。
 - 属性 setter 驱动的动画（`AnimatedProps` / `Collapse` 等经 `setattr` 逐帧写子组件属性）不受此约束：子组件 setter 已自动 `request_repaint()` / `request_layout()`。
 - 时序保证（无自激循环）：TRANSIENT 阶段 `_painting=True` → `request_repaint_from` 只 `mark_layer_dirty` + `_pending_repaint=True`，不立即 invalidate；同帧 `begin_layered_frame` 快照脏状态后按脏区重绘，下一帧仍由 WM_TIMER 单通道驱动。
-- 已按本规范接入：`Spinner` / `SimpleLoading` / `DotLoading`（`_LoadingBase` 子类）、`Progress`（indeterminate）、`AnimatedBuilder`、已废弃的 `FadeTransition` / `ScaleTransition` / `SlideTransition`、`Message` 入场动画（controller listener）。
+- 已按本规范接入：`Spinner` / `SimpleLoading` / `DotLoading`（`_LoadingBase` 子类）、`Progress`（indeterminate）、`Message` 入场动画（controller listener）。
 
 ### 9. 事件处理
 
@@ -1735,8 +1733,7 @@ def layout(self, constraints: BoxConstraints):
 | `ui/feedback/loading.py` | `Spinner` |
 | `ui/feedback/simple_loading.py` | `SimpleLoading`, `DotLoading` |
 | `ui/effects/opacity.py`, `ui/effects/transform.py`, `ui/effects/clip_rect.py` | `Opacity`, `Transform`, `ClipRect` |
-| `ui/display/transition.py` | `FadeTransition`, `ScaleTransition`, `SlideTransition` |
-| `ui/display/animated_props.py`, `ui/display/animated_builder.py` | `AnimatedProps`, `AnimatedBuilder` |
+| `ui/display/animated_props.py` | `AnimatedProps` |
 
 #### 检查方法
 
@@ -2234,7 +2231,7 @@ Window 每帧绘制前把可见区（逻辑像素）写入 `_paint_clip_size`，
 |:---|:---|
 | **只有叶子被剔除** | 容器始终递归（`_children` / `virtual_children` 非空不剔除），子组件可能在父容器边界之外绘制（Badge 角标、Stack 定位等），由子节点各自判断 |
 | **`paint_bounds()` 声明溢出** | 默认返回布局矩形 `(0, 0, width, height)`；在布局矩形外绘制的组件必须重写并返回保守边界（`Shadow` = 布局矩形 ∪ 阴影矩形；`Transform` = 平移精确 / 旋转缩放取外接圆；`Badge` = 布局矩形 ∪ 角标矩形） |
-| **绘制期变换禁用子树剔除** | 对子树施加绘制期变换的组件（`Transform` / `SlideTransition` / `ScaleTransition`）置 `_allows_subtree_culling = False`：子组件布局坐标不再代表实际绘制位置 |
+| **绘制期变换禁用子树剔除** | 对子树施加绘制期变换的组件（`Transform`）置 `_allows_subtree_culling = False`：子组件布局坐标不再代表实际绘制位置 |
 | **不影响命中测试** | 剔除只跳过绘制；`find_component_at` / `contains_point` 语义不变 |
 
 ```python
@@ -2417,7 +2414,7 @@ def render(self, context):
 - 反馈组件：Tooltip, Popover, Alert, Loading, Notification, Drawer, Console
 - 控制流组件：Switch, Match, Show, For
 - 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
-- 动画组件：AnimatedProps, AnimatedBuilder, FadeTransition, ScaleTransition, SlideTransition
+- 动画组件：AnimatedProps
 - 效果组件（包装器）：Opacity, Transform, ClipRect, ClipPath, Shadow, Border, Background, Visible, Disabled
 - 其他组件：Shortcuts, Actions, MediaQuery, RouterView
 

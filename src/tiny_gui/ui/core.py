@@ -284,8 +284,8 @@ class Component:
     _VIEWPORT_CULL_MARGIN = 64.0
 
     #: 是否允许其子树参与视口剔除。对子树施加绘制期变换的效果组件
-    #: （如 Transform / SlideTransition / ScaleTransition）置为 False：
-    #: 子组件的布局坐标不再代表实际绘制位置，剔除会误伤。
+    #: （如 Transform）置为 False：子组件的布局坐标不再代表实际绘制
+    #: 位置，剔除会误伤。
     _allows_subtree_culling = True
 
     # 显式标记：Window 子类重写为 True，用于替代 hasattr(x, 'focus_manager') 判别

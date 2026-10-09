@@ -16,7 +16,7 @@
   animated_x = Tween(0, 100).animate(curved)
   animated_color = ColorTween("#409eff", "#e6a23c").animate(curved)
 
-  # 在 AnimatedBuilder 中读取
+  # 在渲染或动画回调中读取
   x = animated_x.value
   color = animated_color.value
 

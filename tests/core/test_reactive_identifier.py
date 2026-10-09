@@ -1,10 +1,10 @@
 """测试响应式标识功能
 
-验证 Signal 和 Memo getter 是否有正确的标识
+验证 Signal 和 Memo getter 是否被正确识别为响应式（is_reactive）
 """
 
 from tiny_gui import create_memo, create_signal
-from tiny_gui.core import get_reactive_type, is_reactive
+from tiny_gui.core import is_reactive
 
 
 def test_signal_identifier():
@@ -12,7 +12,6 @@ def test_signal_identifier():
     count, set_count = create_signal(0)
 
     assert is_reactive(count), "Signal getter 应该被识别为响应式"
-    assert get_reactive_type(count) == "signal", "类型应该是 'signal'"
 
 
 def test_memo_identifier():
@@ -21,7 +20,6 @@ def test_memo_identifier():
     double = create_memo(lambda: count() * 2)
 
     assert is_reactive(double), "Memo getter 应该被识别为响应式"
-    assert get_reactive_type(double) == "memo", "类型应该是 'memo'"
 
 
 def test_non_reactive_values():
@@ -38,7 +36,6 @@ def test_non_reactive_values():
 
     for name, value in test_values:
         assert not is_reactive(value), f"{name} 不应该被识别为响应式"
-        assert get_reactive_type(value) is None, f"{name} 的类型应该是 None"
 
 
 def test_component_with_reactive_props():
@@ -48,9 +45,7 @@ def test_component_with_reactive_props():
     message = create_memo(lambda: f"Count is {count()}")
 
     assert is_reactive(count)
-    assert get_reactive_type(count) == "signal"
     assert is_reactive(message)
-    assert get_reactive_type(message) == "memo"
 
     static_text = "Hello"
     assert not is_reactive(static_text)
