@@ -176,6 +176,67 @@ class TestDCompRealWindow:
         win.attach_platform(pw)
         return win, pw
 
+    def test_resize_rebuilds_with_single_frame_commit(self, dcomp_renderer, monkeypatch):
+        """回归：resize 重建层表面期间不得提交空树/无内容树（整窗闪烁根因）。
+
+        结构变更（``RemoveAllVisuals`` / ``AddVisual``）与表面重建必须与
+        内容更新合并为帧末单次 Commit。回归背景：曾由 ``_check_size_change``
+        与 ``_reconcile_layers`` 先行提交中间态，拖动窗口每个 WM_SIZE 步骤
+        都会把空视觉树提呈给合成器 → 整窗闪白后内容才回来。
+        """
+        import ctypes
+        from ctypes import byref, c_void_p, wintypes
+
+        from tiny_gui.core import Color
+        from tiny_gui.platform.windows import dcomp_renderer as dcm
+        from tiny_gui.ui import Container
+
+        device_ptr = (
+            ctypes.cast(dcomp_renderer._device_bundle.dcomp_device, c_void_p).value
+            if dcomp_renderer._device_bundle.dcomp_device
+            else None
+        )
+        commits = []
+        original_call = dcm._call_com
+
+        def spy(com_obj, slot, argtypes, *args):
+            if slot == dcm._DC2_COMMIT:
+                ptr = ctypes.cast(com_obj, c_void_p).value if com_obj else None
+                if ptr == device_ptr:
+                    commits.append(1)
+            return original_call(com_obj, slot, argtypes, *args)
+
+        monkeypatch.setattr(dcm, "_call_com", spy)
+
+        win, pw = self._build(dcomp_renderer)
+        try:
+            win.on_paint_requested(win.hwnd)
+            commits.clear()
+
+            # 尺寸变化：丢弃全部组表面并按新尺寸重建（整个帧只允许帧末一次提交）
+            pw.set_size(480, 360)
+            win.on_paint_requested(win.hwnd)
+
+            comp = dcomp_renderer._compositions[win.hwnd]
+            client = wintypes.RECT()
+            dcm.user32.GetClientRect(win.hwnd, byref(client))
+            assert comp.surface_size == (client.right - client.left, client.bottom - client.top)
+            assert len(commits) == 1, "resize 帧出现中间态提交（空树 → 闪白）"
+            assert all(layer.content_set for layer in comp.layers.values())
+            assert all(not layer.pending for layer in comp.layers.values())
+
+            # 浮层开关（视觉树结构增删）同样合并为帧末单次提交
+            overlay = Container(width=100, height=60, color=Color(255, 0, 0))
+            win.add_child(overlay)
+            win.overlay_stack.push(overlay, layer_name="modal")
+            win._needs_layout = True
+            commits.clear()
+            win.on_paint_requested(win.hwnd)
+            assert len(commits) == 1, "浮层结构变化帧出现中间态提交"
+        finally:
+            if not win._closed:
+                win.close()
+
     def test_layered_frames_attribution_and_cleanup(self, dcomp_renderer):
         from tiny_gui.core import Color
         from tiny_gui.platform.rendering import BASE_LAYER

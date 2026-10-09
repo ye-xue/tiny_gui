@@ -11,6 +11,12 @@
   ``begin_layered_frame(tokens)`` 声明视觉组列表（自底向上），内容/布局
   变化时经 ``mark_layer_dirty`` / ``mark_all_layers_dirty`` 上报脏 token。
   绘制循环按 ``should_paint_layer`` 跳过干净组（干净组表面由合成器直接复用）
+- **单帧单次提交不变量**：视觉树结构变更（``RemoveAllVisuals`` /
+  ``AddVisual``）与表面重建（尺寸变化丢弃全部组后重建）都只入队，统一由
+  ``end_layered_frame`` 的 Commit 一次性生效；帧中间绝不提交"空树/无内容
+  树"。DComp 的改动在 Commit 前不影响显示，因此重建期间合成器持续展示
+  上一帧内容，帧末原子切换——违反该不变量会在 resize/最大化时因
+  ``RemoveAllVisuals`` 先行提交导致整窗闪白（每个 WM_SIZE 闪一下）
 - **脏区（damage region）同样由渲染器统一处理**：UI 可随脏标记附带一个
   保守脏区提示（逻辑像素）；脏区并集合并、``BeginDraw(updateRect)`` 部分
   更新（抗锯齿外扩 + 钳制 + 体积阈值退化整组）全部在渲染器内部完成。
@@ -477,16 +483,20 @@ class DCompRenderer(D2DRenderer):
         return bool(layer is not None and layer.pending)
 
     def _reconcile_layers(self, window_handle, comp: _WindowComposition, desired: list):
-        """视觉组集合 diff：新建/销毁/重排表面与视觉节点（幂等，未变化时早退）"""
+        """视觉组集合 diff：新建/销毁/重排表面与视觉节点（幂等，未变化时早退）
+
+        结构变更（``RemoveAllVisuals`` / 销毁 / 新建 / ``AddVisual``）只入队，
+        由 ``end_layered_frame`` 的 Commit 与表面内容一并生效——绝不在此提交
+        "空树/无内容树"（见模块 docstring「单帧单次提交不变量」）。
+        """
         if desired == comp.layer_order and all(token in comp.layers for token in desired):
             return
 
         # 重建视觉树（对顺序变化幂等：RemoveAllVisuals 后按序重挂）。
-        # 结构清理单独提呈：结构操作与表面内容更新分批提交，避免依赖同一批次
-        # 内的操作顺序语义（改动少、成本可忽略；仅在结构变化时发生）
+        # 入队不提交：本帧绘制完成后由 end_layered_frame 统一 Commit，
+        # 显示保持上一帧内容直至新树就绪（避免 resize 中间态闪白）
         if comp.layers:
             _call_com(comp.root_visual, _VISUAL_REMOVE_ALL_VISUALS, [c_long])
-            _call_com(self._device_bundle.dcomp_device, _DC2_COMMIT, [c_long])
 
         # 移除不再声明的组
         for token in list(comp.layers.keys()):
@@ -517,8 +527,6 @@ class DCompRenderer(D2DRenderer):
         comp.layer_order = [
             token for token in desired if token in comp.layers and comp.layers[token].visual is not None
         ]
-        # 视觉树结构变更立即提呈（与表面内容更新分离提交）
-        _call_com(self._device_bundle.dcomp_device, _DC2_COMMIT, [c_long])
 
     def _destroy_layer(self, window_handle, comp: _WindowComposition, layer_token):
         """销毁单个视觉组资源（表面/视觉节点/brush 缓存）"""
@@ -738,7 +746,11 @@ class DCompRenderer(D2DRenderer):
         layer.pending_rect = None
 
     def end_layered_frame(self, window_handle):
-        """结束分层帧：Commit 合成 + EndPaint 验证重绘区域 + 帧统计"""
+        """结束分层帧：Commit 合成 + EndPaint 验证重绘区域 + 帧统计
+
+        本帧唯一一次 Commit：入队的视觉树结构变更与表面内容更新在此原子
+        生效（「单帧单次提交不变量」，见模块 docstring）。
+        """
         hwnd = window_handle
 
         current_time = time.perf_counter()
@@ -815,6 +827,9 @@ class DCompRenderer(D2DRenderer):
         """检查客户区尺寸变化；变化时丢弃全部组表面（下一帧声明按新尺寸重建）
 
         重建后的表面天然 pending（首绘），因此不会出现未重绘的空白组。
+        丢弃只入队（``RemoveAllVisuals``），由 ``end_layered_frame`` 与新建
+        表面内容一并单次提交——旧帧内容保持显示直至新表面就绪，避免 resize
+        期间提交空树闪白（见模块 docstring「单帧单次提交不变量」）。
         """
         client_rect = wintypes.RECT()
         user32.GetClientRect(window_handle, byref(client_rect))
@@ -824,7 +839,6 @@ class DCompRenderer(D2DRenderer):
         comp.surface_size = size
         if comp.layers:
             self._drop_all_layers(window_handle, comp)
-            _call_com(self._device_bundle.dcomp_device, _DC2_COMMIT, [c_long])
         return True
 
     def _create_layer(self, comp: _WindowComposition, layer_token) -> Optional[_LayerState]:
