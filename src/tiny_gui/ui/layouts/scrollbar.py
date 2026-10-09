@@ -162,16 +162,19 @@ class Scrollbar(Component):
     def _on_fade_changed(self):
         """淡出动画每帧回调：更新不透明度，完成时收起滚动条。
 
-        帧循环（AnimationManager）已驱动持续重绘，无需 request_repaint。
+        逐帧声明失效（AGENTS §8.8）：帧循环只驱动 WM_PAINT，分层渲染下
+        干净视觉组由 should_paint_layer 跳过——不逐帧标脏则淡出冻结。
         """
         if self.mode != ScrollbarMode.AUTO:
             # 淡出期间模式切换：停止动画并恢复完全显示，避免半透明卡死
             self._fade_ctrl.stop()
             self._opacity = 1.0
+            self.request_repaint()
             return
         self._opacity = self._fade_tween.value
         if not self._fade_ctrl.is_animation_active():
             self._auto_visible = False
+        self.request_repaint()
 
     def notify_scroll_active(self):
         if self.mode == ScrollbarMode.AUTO:

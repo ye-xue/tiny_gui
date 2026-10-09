@@ -1997,7 +1997,10 @@ class Window(Component, IRootHost):
             hwnd, BASE_LAYER, base_children, bg_color, enable_perf, render_times
         )
         for comp in overlay_list:
-            if not comp.visible:
+            # 不可见浮层默认跳过（表面保留复用）；但渲染器判定该组仍有待重绘时
+            # 必须绘制一次——淡出完成帧的 listener 标脏时 visible 已转为 False，
+            # 该帧正是清空表面的收尾帧，跳过会在合成结果中残留半透明的"幽灵"。
+            if not comp.visible and not renderer.should_paint_layer(hwnd, comp):
                 continue
             # 浮层表面：透明底（alpha 合成依赖预乘透明，渲染器负责格式匹配）
             painted += self._paint_one_layer(

@@ -248,8 +248,12 @@ class _AnimatedOverlayBase(_OverlayComponentBase):
         am.register(self._anim_ctrl)
 
     def _on_anim_changed(self):
-        # 帧循环已驱动持续重绘，无需 request_repaint
-        pass
+        # 逐帧声明失效（AGENTS §8.8）：帧循环只驱动 WM_PAINT，分层渲染下
+        # 干净视觉组由 should_paint_layer 跳过——不逐帧标脏则淡入/淡出冻结，
+        # 表面停留在动画起点的内容（dialog/drawer 显示不全或不可见）。
+        # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器脏标记），
+        # 单层后端零额外开销。
+        self.request_repaint()
 
     def on_unmount(self):
         self._anim_ctrl.stop()

@@ -466,6 +466,14 @@ class Dialog(_OverlayComponentBase):
         if self._modal is None or not self._modal.is_open():
             return
 
+        # 已挂载时 Modal 注册在 OverlayStack 中，由窗口的浮层渲染路径统一绘制
+        # （base 子组件 + 浮层栈：浮层在 base 之后绘制，层级更高）。此处再绘制会
+        # 导致同一 Modal 双绘：遮罩 alpha 双重合成（本层副本压暗遮罩）、文本
+        # 抗锯齿叠加、绘制开销翻倍。未注册（未挂载）时回退直接绘制。
+        window = self.get_root_window()
+        if window is not None and window.overlay_stack.contains(self._modal):
+            return
+
         self._modal.paint(context)
 
     def find_component_at(self, x: float, y: float):

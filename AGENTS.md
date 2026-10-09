@@ -816,7 +816,8 @@ def on_animation_frame(self, frame: AnimationFrame):
 - 单层渲染（D2D）/headless 后端不受影响：整窗重绘语义下该调用被 `_painting` 守卫吞掉（只挂起补帧标记），零额外开销。
 - 属性 setter 驱动的动画（`AnimatedProps` / `Collapse` 等经 `setattr` 逐帧写子组件属性）不受此约束：子组件 setter 已自动 `request_repaint()` / `request_layout()`。
 - 时序保证（无自激循环）：TRANSIENT 阶段 `_painting=True` → `request_repaint_from` 只 `mark_layer_dirty` + `_pending_repaint=True`，不立即 invalidate；同帧 `begin_layered_frame` 快照脏状态后按脏区重绘，下一帧仍由 WM_TIMER 单通道驱动。
-- 已按本规范接入：`Spinner` / `SimpleLoading` / `DotLoading`（`_LoadingBase` 子类）、`Progress`（indeterminate）、`Message` 入场动画（controller listener）。
+- 淡出收尾清屏：动画最后一帧 `visible` 已转为 False，但其脏标记驱动的那次绘制**不能跳过**（`_paint_layers` 对「隐藏但 `should_paint_layer` 为真」的浮层组仍绘制一次）——这正是清空表面、避免残影的收尾帧。
+- 已按本规范接入：`Spinner` / `SimpleLoading` / `DotLoading`（`_LoadingBase` 子类）、`Progress`（indeterminate）、`Message` 入场动画（controller listener）、`_AnimatedOverlayBase`（Modal/Dialog/Drawer 淡入淡出 listener）、`Scrollbar` 自动隐藏淡出（listener）。
 
 ### 9. 事件处理
 

@@ -8,9 +8,10 @@
   * 布局帧由渲染器全量标记（mark_all_layers_dirty）
   * 结构变化（浮层增/删）由声明列表驱动渲染器收敛
   * 绘制期间（_painting）的请求挂起且脏标记仍上报渲染器
-- 动画帧逐帧失效：直接 Animatable 组件（Spinner/Progress/Message）
-  必须在 on_animation_frame / 动画 listener 中调用 request_repaint() 标脏所在视觉组，
-  否则帧循环空转、视觉冻结（回归：demo_loading 仅在滚动时动画）
+- 动画帧逐帧失效：直接 Animatable 组件（Spinner/Progress/Message/Modal 淡入淡出/
+  Scrollbar 淡出）必须在 on_animation_frame / 动画 listener 中调用 request_repaint()
+  标脏所在视觉组，否则帧循环空转、视觉冻结（回归：demo_loading 仅在滚动时动画、
+  dialog 只在悬浮划过的位置显示碎片）
 """
 
 import pytest
@@ -21,13 +22,16 @@ from tiny_gui.ui import (
     Container,
     DotLoading,
     Message,
+    Modal,
     Progress,
+    Scrollbar,
     SimpleLoading,
     Spinner,
     Text,
     Transform,
     Window,
 )
+from tiny_gui.ui.enums import ScrollbarMode
 
 
 class LayeredHeadlessRenderer(HeadlessRenderer):
@@ -262,6 +266,22 @@ class TestLayeredWindowRendering:
         assert token == BASE_LAYER
         assert rect is None
 
+    def test_hidden_overlay_pending_dirty_paints_final_clear(self, headless_runner):
+        """淡出收尾：隐藏浮层仍有待重绘时必须绘制一次清空表面（避免残影）。"""
+        win, runner, renderer, _text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        overlay = _add_overlay(win, runner, "popup")
+
+        overlay.visible = False
+        runner.pump_frame()  # 隐藏帧：表面保留、不绘制
+
+        renderer.frames.clear()
+        overlay.request_repaint()  # 模拟淡出完成帧：visible 已 False 但仍标脏
+        runner.pump_frame()
+
+        assert renderer.frames[-1] == [overlay]
+
+
 
 class TestSingleLayerZeroOverhead:
     def test_default_headless_renderer_has_no_layer_bookkeeping(self, headless_window):
@@ -335,3 +355,75 @@ class TestAnimationFrameInvalidation:
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
         assert message in marks
         assert renderer.frames[-1] == [message]
+
+    def test_modal_show_animation_marks_overlay_layer(self, headless_runner):
+        """回归：dialog/modal 淡入必须是逐帧标脏，否则表面停留在进度 0
+        （开始帧只画一次近乎透明的空对话框，视觉上对话框不显示/显示不全）。"""
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        modal = Modal(child=Text("content"))
+        win = Window(title="anim", width=320, height=240, child=Text("base"), renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        win.add_child(modal)
+        modal.show()
+        runner.pump_frame()  # 布局帧：对话框上屏 + 启动淡入动画
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        runner.pump_frame()  # 动画帧：淡入 listener 标脏浮层视觉组
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert modal in marks
+        assert renderer.frames[-1] == [modal]
+
+    def test_modal_hide_animation_marks_overlay_layer(self, headless_runner):
+        """回归：dialog/modal 淡出同样必须逐帧标脏，否则关闭时浮层冻结残留。"""
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        modal = Modal(child=Text("content"))
+        win = Window(title="anim", width=320, height=240, child=Text("base"), renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        win.add_child(modal)
+        modal.show()
+        runner.pump_frame()
+        # 跳过淡入动画（直接置完成态），聚焦淡出逐帧标脏
+        modal._anim_ctrl.stop()
+        modal._anim_ctrl._elapsed = modal._anim_ctrl._duration
+
+        modal.hide()
+        runner.pump_frame()  # 布局帧：启动淡出动画
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        runner.pump_frame()  # 动画帧：淡出 listener 标脏浮层视觉组
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert modal in marks
+        assert renderer.frames[-1] == [modal]
+
+    def test_scrollbar_fade_animation_marks_base_layer(self, headless_runner):
+        """回归：Scrollbar 自动隐藏淡出必须逐帧标脏（AUTO 模式延迟后启动淡出）。"""
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        bar = Scrollbar(
+            mode=ScrollbarMode.AUTO,
+            scroll_offset=0,
+            max_scroll=100,
+            viewport_size=80,
+            content_size=200,
+        )
+        win = Window(title="anim", width=320, height=240, child=bar, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        bar.notify_scroll_active()
+        bar._on_auto_hide_delay()  # 直接触发延迟到点（跳过 timer），启动淡出动画
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        runner.pump_frame()  # 动画帧：淡出 listener 标脏所在视觉组
+
+        assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
+        assert renderer.frames[-1] == [BASE_LAYER]
+
