@@ -48,6 +48,12 @@ class Message(_OverlayComponentBase):
     # 注册到 OverlayStack 的 message 层级（由 _OverlayComponentBase 自动管理）
     _overlay_layer_name = "message"
 
+    # 入场/退场动画时长（秒）
+    _ANIM_DURATION = 0.3
+
+    # 入场动画向上滑入的最大距离（px）：render 的 slide_y = -_SLIDE_DISTANCE * (1 - progress)
+    _SLIDE_DISTANCE = 24.0
+
     def __init__(
         self,
         duration: int = 3000,
@@ -144,6 +150,8 @@ class Message(_OverlayComponentBase):
             "timer_id": None,
             "hwnd": None,
             "_anim_ctrl": None,
+            "_anim_curved": None,
+            "_closing": False,
         }
 
         # max_count=0 表示无限制，直接显示
@@ -220,22 +228,38 @@ class Message(_OverlayComponentBase):
             msg["timer_id"] = None
 
     def _close_message(self, msg: dict):
+        """关闭指定消息：先播放退出动画，动画结束后再真正移除。
+
+        无动画环境（未挂载/无 AnimationManager，如纯逻辑测试）直接移除，
+        保证 `close()` 语义在测试与嵌入式场景下仍是同步的。
+        """
+        if msg.get("_closing"):
+            return
         self._stop_auto_close_timer(msg)
 
-        if msg in self.active_messages:
-            self.active_messages.remove(msg)
-            self._stop_msg_anim(msg)
-            for comp in msg.get("_parts", {}).values():
-                if comp in self._cached_message_components:
-                    self._cached_message_components.remove(comp)
-            self.request_layout()
+        if msg not in self.active_messages:
+            return
 
-            if self.pending_messages and (self.max_count == 0 or len(self.active_messages) < self.max_count):
-                next_msg = self.pending_messages.pop(0)
-                self.active_messages.append(next_msg)
-                self._cached_message_components.extend(self._create_message_component(next_msg))
-                self._start_msg_anim(next_msg)
-                self.request_layout()
+        if not self._start_msg_exit_anim(msg):
+            self._finish_close_message(msg)
+
+    def _finish_close_message(self, msg: dict):
+        """退出动画完成后的真正移除：清理动画/子组件，腾出名额并提升等待消息。"""
+        if msg not in self.active_messages:
+            return
+        self.active_messages.remove(msg)
+        self._stop_msg_anim(msg)
+        for comp in msg.get("_parts", {}).values():
+            if comp in self._cached_message_components:
+                self._cached_message_components.remove(comp)
+        self.request_layout()
+
+        if self.pending_messages and (self.max_count == 0 or len(self.active_messages) < self.max_count):
+            next_msg = self.pending_messages.pop(0)
+            self.active_messages.append(next_msg)
+            self._cached_message_components.extend(self._create_message_component(next_msg))
+            self._start_msg_anim(next_msg)
+            self.request_layout()
 
     def _start_msg_anim(self, msg: dict):
         """消息入场动画：淡入 + 从上方滑入（无动画环境时直接显示）。"""
@@ -245,7 +269,7 @@ class Message(_OverlayComponentBase):
         am = getattr(window, "animation_manager", None) if window else None
         if am is None:
             return
-        ctrl = AnimationController(duration=0.3)
+        ctrl = AnimationController(duration=self._ANIM_DURATION)
         curved = CurvedAnimation(ctrl, EaseOutCurve())
         msg["_anim_ctrl"] = ctrl
         msg["_anim_curved"] = curved
@@ -255,6 +279,36 @@ class Message(_OverlayComponentBase):
         # 入场动画期间由 listener 把消息浮层标脏（绘制周期内调用被 _painting 守卫挂起）
         ctrl.add_listener(self._on_msg_anim_frame)
         am.register(ctrl)
+
+    def _start_msg_exit_anim(self, msg: dict) -> bool:
+        """消息退出动画：从当前进度反向播放（淡出 + 向上滑出）。
+
+        Returns:
+            True = 已启动退出动画（消息在动画完成前保留在 active_messages）；
+            False = 无动画环境，调用方应立即真正移除。
+        """
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is None:
+            return False
+
+        ctrl = msg.get("_anim_ctrl")
+        if ctrl is None:
+            # 消息创建时尚未挂载（入场未经动画）：补建控制器并置为完成态，
+            # 使退出从"全不透明"开始（与 _AnimatedOverlayBase 的初值写法一致）
+            ctrl = AnimationController(duration=self._ANIM_DURATION)
+            curved = CurvedAnimation(ctrl, EaseOutCurve())
+            msg["_anim_ctrl"] = ctrl
+            msg["_anim_curved"] = curved
+            ctrl._elapsed = ctrl._duration
+            ctrl.add_listener(self._on_msg_anim_frame)
+
+        msg["_closing"] = True
+        # 退出动画自然完成时真正移除（stop() 不触发 on_end，不会误移除）
+        ctrl.on_end = lambda m=msg: self._finish_close_message(m)
+        ctrl.reverse()
+        am.register(ctrl)
+        return True
 
     def _stop_msg_anim(self, msg: dict):
         ctrl = msg.get("_anim_ctrl")
@@ -268,11 +322,11 @@ class Message(_OverlayComponentBase):
         msg["_anim_ctrl"] = None
 
     def _on_msg_anim_frame(self):
-        """入场动画逐帧失效：标记消息浮层为脏（分层渲染下驱动入场动画可见）。"""
+        """入场/退场动画逐帧失效：标记消息浮层为脏（分层渲染下驱动动画可见）。"""
         self.request_repaint()
 
     def _msg_anim_progress(self, msg: dict) -> float:
-        """当前消息的入场动画进度（无动画环境时为 1.0 完成态）。"""
+        """当前消息的入场/退场动画进度（无动画环境时为 1.0 完成态）。"""
         curved = msg.get("_anim_curved")
         if curved is None:
             return 1.0
@@ -463,9 +517,11 @@ class Message(_OverlayComponentBase):
             progress = self._msg_anim_progress(msg)
             if progress <= 0:
                 continue
-            slide_y = -24 * (1 - progress)
+            slide_y = -self._SLIDE_DISTANCE * (1 - progress)
 
-            bg_rect = Rect(msg["_msg_offset_x"], msg["_msg_offset_y"] + slide_y, msg["_msg_width"], msg["_msg_height"])
+            # 背景/阴影使用布局位置，滑入偏移统一由下方 translate(0, slide_y) 施加
+            # （原实现两者都加 slide_y，导致背景以两倍幅度上移、与图标/文字分离）
+            bg_rect = Rect(msg["_msg_offset_x"], msg["_msg_offset_y"], msg["_msg_width"], msg["_msg_height"])
 
             if progress < 1.0:
                 context.save()
@@ -481,6 +537,33 @@ class Message(_OverlayComponentBase):
                 comp.paint(context)
             if progress < 1.0:
                 context.restore()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界（局部坐标）：消息在窗口内水平居中绘制，超出组件布局框。
+
+        §18 溢出声明：render 在布局框之外绘制（居中 + 入场向上滑入 + 阴影下移），
+        重写本方法给出保守的绘制边界，供视口剔除与分层渲染脏区归因使用。
+        脏区必须覆盖入场动画的全部扫过区域（固定按最大滑入距离扩展），否则
+        分层渲染的部分更新会漏掉消息实际绘制区域，消息在下次布局前不可见。
+        """
+        boxes = [
+            (msg["_msg_offset_x"], msg["_msg_offset_y"], msg["_msg_width"], msg["_msg_height"])
+            for msg in self.active_messages
+            if "_msg_width" in msg and "_msg_height" in msg
+        ]
+        if not boxes:
+            return (0.0, 0.0, 0.0, 0.0)
+
+        left = min(box[0] for box in boxes)
+        top = min(box[1] for box in boxes)
+        right = max(box[0] + box[2] for box in boxes)
+        bottom = max(box[1] + box[3] for box in boxes)
+
+        # 上：入场动画从上方 _SLIDE_DISTANCE 处滑入；下：阴影向下偏移（+抗锯齿余量）
+        top -= self._SLIDE_DISTANCE + 2
+        shadow_pad = max(float(theme_manager.current_theme.shadow_medium_offset_y), 0.0)
+        bottom += shadow_pad + 2
+        return (left, top, right - left, bottom - top)
 
     def find_component_at(self, x: float, y: float) -> Optional["Component"]:
         """

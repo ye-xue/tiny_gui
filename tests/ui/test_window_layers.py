@@ -356,6 +356,66 @@ class TestAnimationFrameInvalidation:
         assert message in marks
         assert renderer.frames[-1] == [message]
 
+    def test_message_animation_dirty_rect_covers_centered_box(self, headless_runner):
+        """回归：消息在窗口内水平居中绘制（超出自身布局框），分层脏区必须覆盖
+        实际绘制区域，否则部分更新落在错误位置 → 消息不可见，直到下次布局帧
+        整层重绘才出现（历史症状：点击按钮只显示一个图标/消息要再点一次才出现）。
+        """
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        message = Message()
+        win = Window(title="anim", width=320, height=240, child=message, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        message.show("hello", duration=100000)
+        runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
+
+        renderer.dirty_marks.clear()
+        runner.pump_frame()  # 动画帧：入场 listener 上报消息浮层脏区
+
+        marks = [(token, rect) for _hwnd, token, rect in renderer.dirty_marks if token is message]
+        assert marks
+        _token, rect = marks[-1]
+        msg = message.active_messages[0]
+        assert msg["_msg_offset_x"] > 0  # 居中绘制，不是从 0 开始
+        assert rect is not None
+        assert rect.x <= msg["_msg_offset_x"]
+        assert rect.y <= msg["_msg_offset_y"]
+        assert rect.x + rect.width >= msg["_msg_offset_x"] + msg["_msg_width"]
+        assert rect.y + rect.height >= msg["_msg_offset_y"] + msg["_msg_height"]
+
+    def test_message_close_plays_exit_animation(self, headless_runner):
+        """关闭消息播放退出动画：动画期间消息保留并逐帧标脏，完成后才真正移除。"""
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        message = Message()
+        win = Window(title="anim", width=320, height=240, child=message, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        message.show("hello", duration=100000)
+        runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
+        msg = message.active_messages[0]
+        # 入场动画直接置为完成态（聚焦退出动画本身，reverse 从当前进度反向）
+        msg["_anim_ctrl"]._elapsed = msg["_anim_ctrl"]._duration
+
+        message.close(msg["id"])
+        assert msg in message.active_messages  # 退出动画期间保留，不立即消失
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        runner.pump_frame()  # 退出动画帧：仍逐帧标脏消息浮层
+        assert msg in message.active_messages
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert message in marks
+        assert renderer.frames[-1] == [message]
+
+        # 推进到退场动画自然完成（on_end）→ 真正移除
+        ctrl = msg["_anim_ctrl"]
+        assert ctrl is not None
+        ctrl._elapsed = ctrl._duration
+        runner.pump_frame()
+        assert msg not in message.active_messages
+
     def test_modal_show_animation_marks_overlay_layer(self, headless_runner):
         """回归：dialog/modal 淡入必须是逐帧标脏，否则表面停留在进度 0
         （开始帧只画一次近乎透明的空对话框，视觉上对话框不显示/显示不全）。"""

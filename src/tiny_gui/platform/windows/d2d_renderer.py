@@ -2923,7 +2923,12 @@ class D2DGraphicsContext(IGraphicsContext):
         try:
             dst = self._to_d2d_rect(rect)
             src = D2D1_RECT_F(0, 0, c_float(1e9), c_float(1e9))
-            d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
+            # 全局透明度（set_opacity，如入场/淡出）与调用方透明度相乘，
+            # 否则位图缓存路径（Svg 图标等）不受 set_opacity 影响、不随容器淡入淡出
+            effective_opacity = opacity * self._global_opacity
+            d2d_rt_draw_bitmap(
+                self.render_target, bitmap, dst, effective_opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src
+            )
             return True
         except Exception:
             return False

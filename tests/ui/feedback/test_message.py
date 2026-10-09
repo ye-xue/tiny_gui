@@ -194,6 +194,26 @@ class TestMessage:
         assert w > 0
         assert h > 0
 
+    def test_paint_bounds_empty(self):
+        msg = Message()
+        assert msg.paint_bounds() == (0.0, 0.0, 0.0, 0.0)
+
+    def test_paint_bounds_covers_centered_message(self):
+        """§18 溢出声明：消息在窗口内居中绘制（超出自身布局框），
+        paint_bounds 必须覆盖实际绘制区域，供脏区归因/视口剔除使用。"""
+        msg = Message()
+        msg.show("Test message")
+        constraints = BoxConstraints(min_width=0, max_width=800, min_height=0, max_height=600)
+        msg.layout(constraints)
+        m = msg.active_messages[0]
+
+        x, y, w, h = msg.paint_bounds()
+        assert x > 0  # 居中绘制，不是从布局框原点开始
+        assert x <= m["_msg_offset_x"]
+        assert y <= m["_msg_offset_y"]
+        assert x + w >= m["_msg_offset_x"] + m["_msg_width"]
+        assert y + h >= m["_msg_offset_y"] + m["_msg_height"]
+
     def test_hit_test_returns_none(self):
         msg = Message()
         assert msg.hit_test(100, 100) is None
