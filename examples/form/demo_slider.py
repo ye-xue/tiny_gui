@@ -5,10 +5,29 @@ Slider 滑块组件完整功能演示
 展示基础滑块、范围、步长、禁用、自定义颜色等效果
 """
 
+from tiny_gui.core import create_memo, create_signal
 from tiny_gui.ui import Column, ComponentSize, ListView, SizedBox, Slider, Text, Window
 
 
 def create_demo_window():
+    # 1 基础滑块：信号 + 派生文本，拖动时实时刷新界面上的值
+    basic1, set_basic1 = create_signal(50)
+    basic2, set_basic2 = create_signal(30)
+    basic1_text = create_memo(lambda: f"值: {basic1():.0f} (0-100)")
+    basic2_text = create_memo(lambda: f"值: {basic2():.0f} (0-100)")
+
+    # 2 自定义范围
+    ranged1, set_ranged1 = create_signal(120)
+    ranged2, set_ranged2 = create_signal(3)
+    ranged1_text = create_memo(lambda: f"范围 0-200，值: {ranged1():.0f}")
+    ranged2_text = create_memo(lambda: f"范围 0-10，值: {ranged2():.0f}")
+
+    # 3 带步长
+    stepped1, set_stepped1 = create_signal(50)
+    stepped2, set_stepped2 = create_signal(0.5)
+    stepped1_text = create_memo(lambda: f"步长 10 (0-100)，值: {stepped1():.0f}")
+    stepped2_text = create_memo(lambda: f"步长 0.1 (0-1)，值: {stepped2():.1f}")
+
     content = Column(
         children=[
             Text(text="Slider 滑块组件完整演示", font_size=24, bold=True),
@@ -17,15 +36,15 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="1  基础滑块", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="拖拽或点击调整数值", type="info", font_size=12),
+            Text(text="拖拽或点击调整数值，下方文本实时显示当前值", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="值: 50 (0-100)"),
-                    Slider(min_val=0, max_val=100, value=50),
+                    Text(text=basic1_text),
+                    Slider(min_val=0, max_val=100, value=basic1, on_change=set_basic1),
                     SizedBox(height=15),
-                    Text(text="值: 30 (0-100)"),
-                    Slider(min_val=0, max_val=100, value=30),
+                    Text(text=basic2_text),
+                    Slider(min_val=0, max_val=100, value=basic2, on_change=set_basic2),
                 ],
                 spacing=5,
             ),
@@ -36,11 +55,11 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="范围 0-200，值 120"),
-                    Slider(min_val=0, max_val=200, value=120),
+                    Text(text=ranged1_text),
+                    Slider(min_val=0, max_val=200, value=ranged1, on_change=set_ranged1),
                     SizedBox(height=15),
-                    Text(text="范围 0-10，值 3"),
-                    Slider(min_val=0, max_val=10, value=3),
+                    Text(text=ranged2_text),
+                    Slider(min_val=0, max_val=10, value=ranged2, on_change=set_ranged2),
                 ],
                 spacing=5,
             ),
@@ -51,18 +70,18 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="步长 10 (0-100)"),
-                    Slider(min_val=0, max_val=100, value=50, step=10),
+                    Text(text=stepped1_text),
+                    Slider(min_val=0, max_val=100, value=stepped1, step=10, on_change=set_stepped1),
                     SizedBox(height=15),
-                    Text(text="步长 0.1 (0-1)"),
-                    Slider(min_val=0, max_val=1, value=0.5, step=0.1),
+                    Text(text=stepped2_text),
+                    Slider(min_val=0, max_val=1, value=stepped2, step=0.1, on_change=set_stepped2),
                 ],
                 spacing=5,
             ),
             SizedBox(height=30),
             Text(text="4  禁用状态", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="enabled=False 禁用滑块", type="info", font_size=12),
+            Text(text="enabled=False 禁用滑块（拖动无响应）", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -121,7 +140,7 @@ if __name__ == "__main__":
     print("=" * 70)
     print()
     print("演示内容：")
-    print("  1. 基础滑块 - 拖拽调整数值")
+    print("  1. 基础滑块 - 拖拽调整数值，文本实时更新")
     print("  2. 自定义范围")
     print("  3. 带步长的滑块")
     print("  4. 禁用状态")
