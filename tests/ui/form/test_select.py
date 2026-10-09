@@ -400,6 +400,29 @@ class TestSelectLongText:
         )
         assert tooltip._visible_tooltip is False
 
+    def test_tooltip_switches_between_truncated_options(self, headless_runner):
+        """长选项 → 长选项：提示内容随悬停行切换（回归：提示冻结在首个选项）。"""
+        long2 = "另一条同样很长的选项文本用于验证悬停提示文本会随选项切换更新"
+        select, runner = self._open_select(headless_runner, [SelectOption(self.LONG_LABEL, "long"), long2])
+        overlay = select._overlay
+        list_view = overlay._options_list
+        panel = overlay._dropdown_panel
+        item_height = select.effective_item_height
+
+        mx = int(panel.x + 10)
+        my0 = int(panel.y + list_view.offset_y + item_height // 2)
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my0)
+        tooltip = select._option_tooltip
+        assert tooltip._visible_tooltip is True
+        assert tooltip.content == self.LONG_LABEL
+
+        # 移到第二个（同样截断的）选项 → 提示应切换为新选项文本
+        my1 = int(panel.y + list_view.offset_y + item_height + item_height // 2)
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my1)
+        assert select._hovered_index == 1
+        assert tooltip._visible_tooltip is True
+        assert tooltip.content == long2
+
     def test_tooltip_hidden_on_leave_and_close(self, headless_runner):
         select, runner = self._open_select(
             headless_runner, [SelectOption(self.LONG_LABEL, "long"), "短选项"]

@@ -196,7 +196,7 @@ class Tooltip(Component):
 
                 root.overlay_stack.push(self._overlay, layer_name="tooltip")
 
-        self.request_repaint()
+        self._request_bubble_repaint()
 
     def hide(self):
         """手动隐藏 Tooltip"""
@@ -211,7 +211,23 @@ class Tooltip(Component):
         if root and self._overlay is not None:
             root.overlay_stack.pop(self._overlay)
 
-        self.request_repaint()
+        self._request_bubble_repaint()
+
+    def _request_bubble_repaint(self):
+        """标脏 tooltip 气泡实际所在视觉组。
+
+        气泡由 OverlayStack 中的 ``_TooltipOverlay`` 绘制（独立浮层视觉组），
+        而 Tooltip 组件本身在宿主组件树内（如 Select / Chart）——直接对 self
+        调用 ``request_repaint()`` 会把脏标记归因到宿主所在组（base 层），
+        分层渲染下气泡所在组永远干净、内容冻结（症状：长选项间移动时提示
+        不切换；首次上屏由浮层结构变化驱动，故只有更新不生效）。
+        未挂载/无浮层（内联渲染）时回退自身。
+        """
+        overlay = self._overlay
+        if overlay is not None and getattr(overlay, "_is_mounted", False):
+            overlay.request_repaint()
+        else:
+            self.request_repaint()
 
     def close(self):
         self.hide()
@@ -251,7 +267,7 @@ class Tooltip(Component):
                 if self._overlay is None:
                     self._overlay = _TooltipOverlay(self)
                 root.overlay_stack.push(self._overlay, layer_name="tooltip")
-            self.request_repaint()
+            self._request_bubble_repaint()
         self._show_timer_id = None
 
     def _cancel_show_timer(self):
@@ -270,7 +286,7 @@ class Tooltip(Component):
             root = self.get_root_window()
             if root and self._overlay is not None:
                 root.overlay_stack.pop(self._overlay)
-            self.request_repaint()
+            self._request_bubble_repaint()
 
     @staticmethod
     def _measure_text_width(text: str, font_size: float) -> float:

@@ -16,6 +16,7 @@
 
 import pytest
 
+from tiny_gui.core.events import EventType
 from tiny_gui.platform.headless import HeadlessGraphicsContext, HeadlessRenderer
 from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import (
@@ -25,9 +26,11 @@ from tiny_gui.ui import (
     Modal,
     Progress,
     Scrollbar,
+    Select,
     SimpleLoading,
     Spinner,
     Text,
+    Tooltip,
     Transform,
     Window,
 )
@@ -486,4 +489,108 @@ class TestAnimationFrameInvalidation:
 
         assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
         assert renderer.frames[-1] == [BASE_LAYER]
+
+
+class TestTooltipBubbleLayerInvalidation:
+    """回归：可见 Tooltip 的内容/位置更新必须标脏气泡所在浮层组
+
+    Tooltip 气泡由 OverlayStack 中的 ``_TooltipOverlay`` 绘制（独立视觉组），
+    而 Tooltip 组件本身在宿主组件树内（base 层）。若更新只标脏 base 组，
+    分层渲染下气泡表面永远干净 → 内容/位置冻结（历史症状：demo_select
+    长选项之间移动鼠标时悬停提示不消失也不切换；首次上屏由浮层结构变化
+    驱动，故只有"可见期间更新"不生效）。
+    """
+
+    def test_show_update_marks_and_paints_bubble_layer(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        tooltip = Tooltip(content="第一条提示文字")
+        win = Window(title="tip", width=320, height=240, child=tooltip, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        tooltip.show(100, 100)
+        runner.pump_frame()  # 新浮层组上屏
+        bubble = tooltip._overlay
+        assert bubble is not None
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        tooltip.content = "第二条提示文字"
+        tooltip.show(140, 160)  # 可见期间更新：必须标脏气泡浮层
+        runner.pump_frame()
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert bubble in marks
+        assert bubble in renderer.frames[-1]
+
+    def test_hide_removes_bubble_layer(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        tooltip = Tooltip(content="提示文字")
+        win = Window(title="tip", width=320, height=240, child=tooltip, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        tooltip.show(100, 100)
+        runner.pump_frame()
+        bubble = tooltip._overlay
+        assert bubble in renderer.declared_tokens
+
+        tooltip.hide()
+        runner.pump_frame()
+        assert bubble not in renderer.declared_tokens
+
+    def test_select_option_tooltip_switch_repaints_bubble_layer(self, headless_runner):
+        """demo_select 场景：两条截断长选项间移动时 tooltip 浮层必须重绘。"""
+        long1 = "中华人民共和国北京市海淀区中关村大街一号院"
+        long2 = "上海市浦东新区世纪大道某某某某号大厦"
+        renderer = LayeredHeadlessRenderer(width=400, height=300)
+        select = Select(options=[long1, long2, "短选项"])
+        win = Window(title="select", width=400, height=300, children=[select], renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        select._open_dropdown()
+        runner.pump_frame()
+
+        overlay = select._overlay
+        list_view = overlay._options_list
+        panel = overlay._dropdown_panel
+        item_height = select.effective_item_height
+        mx = int(panel.x + 10)
+
+        runner.dispatch_mouse(
+            EventType.MOUSE_MOVE, mx, int(panel.y + list_view.offset_y + item_height // 2)
+        )
+        tooltip = select._option_tooltip
+        assert tooltip._visible_tooltip is True
+        assert tooltip.content == long1
+        runner.pump_frame()
+        bubble = tooltip._overlay
+        assert bubble is not None
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        # 移到第二个长选项：tooltip 内容切换 → 气泡浮层必须重绘
+        runner.dispatch_mouse(
+            EventType.MOUSE_MOVE,
+            mx,
+            int(panel.y + list_view.offset_y + item_height + item_height // 2),
+        )
+        assert select._hovered_index == 1
+        assert tooltip.content == long2
+        runner.pump_frame()
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert bubble in marks
+        assert bubble in renderer.frames[-1]
+
+        # 移到未截断选项：tooltip 隐藏，气泡浮层随声明列表收敛移除
+        renderer.dirty_marks.clear()
+        runner.dispatch_mouse(
+            EventType.MOUSE_MOVE,
+            mx,
+            int(panel.y + list_view.offset_y + item_height * 2 + item_height // 2),
+        )
+        assert tooltip._visible_tooltip is False
+        runner.pump_frame()
+        assert bubble not in renderer.declared_tokens
 
