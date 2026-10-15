@@ -228,7 +228,7 @@ class TestDCompRealWindow:
             # 浮层开关（视觉树结构增删）同样合并为帧末单次提交
             overlay = Container(width=100, height=60, color=Color(255, 0, 0))
             win.add_child(overlay)
-            win.overlay_stack.push(overlay, layer_name="modal")
+            win.content_stack.push(overlay, layer_name="modal")
             win._needs_layout = True
             commits.clear()
             win.on_paint_requested(win.hwnd)
@@ -252,7 +252,7 @@ class TestDCompRealWindow:
             # 新增浮层：声明新组，由渲染器建组并首绘
             overlay = Container(width=100, height=60, color=Color(255, 0, 0))
             win.add_child(overlay)
-            win.overlay_stack.push(overlay, layer_name="modal")
+            win.content_stack.push(overlay, layer_name="modal")
             win._needs_layout = True
             win.on_paint_requested(win.hwnd)
             comp = dcomp_renderer._compositions[win.hwnd]
@@ -286,7 +286,7 @@ class TestDCompRealWindow:
             assert overlay_layer.pending_rect is None
 
             # 浮层移除：声明列表收敛，渲染器销毁对应组
-            win.overlay_stack.pop(overlay)
+            win.content_stack.pop(overlay)
             win.on_paint_requested(win.hwnd)
             assert dcomp_renderer._compositions[win.hwnd].layer_order == [BASE_LAYER]
         finally:

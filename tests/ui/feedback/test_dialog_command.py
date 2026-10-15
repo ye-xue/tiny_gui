@@ -47,8 +47,8 @@ class TestDialogCommands:
         assert d._is_mounted
         assert d.is_open() is True
         # 内部 Modal 已注册到 Overlay 栈（modal 层，opaque）
-        assert d._modal in win.overlay_stack.get_render_list()
-        entry = win.overlay_stack.get_entry(d._modal)
+        assert d._modal in win.content_stack.get_render_list()
+        entry = win.content_stack.get_entry(d._modal)
         assert entry is not None
         assert entry.opaque is True
         assert entry.layer_name == "modal"
@@ -94,7 +94,7 @@ class TestDialogCommands:
         capture_timer["callback"]()
         assert d.parent is None
         assert d not in win._children
-        assert d._modal not in win.overlay_stack.get_render_list()
+        assert d._modal not in win.content_stack.get_render_list()
 
     def test_destroy_idempotent(self, win):
         d = Dialog.info("t", "c")
@@ -145,8 +145,8 @@ class TestShowModal:
         assert m.parent is win
         assert m._is_mounted
         assert m.is_open() is True
-        assert m in win.overlay_stack.get_render_list()
-        entry = win.overlay_stack.get_entry(m)
+        assert m in win.content_stack.get_render_list()
+        entry = win.content_stack.get_entry(m)
         assert entry is not None
         assert entry.opaque is True
 
@@ -157,7 +157,7 @@ class TestShowModal:
         assert closed == [1]
         capture_timer["callback"]()
         assert m.parent is None
-        assert m not in win.overlay_stack.get_render_list()
+        assert m not in win.content_stack.get_render_list()
 
     def test_requires_window(self):
         with pytest.raises(RuntimeError, match="目标窗口"):

@@ -27,6 +27,7 @@ from .animation import (
 )
 from .background import BackgroundTask, run_in_background
 from .binding import bind
+from .content_stack import ContentEntry, ContentStack
 from .context import Context, create_context, use_context
 from .current_window import get_current_window, set_current_window
 from .event_loop import EventLoop, PriorityTask, TaskPriority
@@ -56,7 +57,6 @@ from .events import (
 from .focus_manager import FocusManager
 from .graphics import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
 from .logger import logger
-from .overlay import OverlayEntry, OverlayStack
 from .perf_stats import PerfStats
 from .reactive import (
     batch,
@@ -127,9 +127,9 @@ __all__ = [
     "RouteRecord",
     # 焦点管理
     "FocusManager",
-    # Overlay 浮层栈
-    "OverlayEntry",
-    "OverlayStack",
+    # 窗口内容栈（Z 轴管理器：内容区 + 浮层区）
+    "ContentEntry",
+    "ContentStack",
     # 定时器管理
     "TimerManager",
     # ✅ 事件循环（统一消息处理）

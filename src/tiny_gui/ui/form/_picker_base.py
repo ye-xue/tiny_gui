@@ -3,7 +3,7 @@
 
 为 TimePicker / DateTimePicker 提供：
 - 触发器（Container + Text + 图标）构建与同步
-- 全窗口浮层面板的生命周期管理（OverlayStack 注册 / 外点关闭 / Esc 关闭）
+- 全窗口浮层面板的生命周期管理（内容栈浮层区注册 / 外点关闭 / Esc 关闭）
 - size 三档 → 主题 token 映射（动态构建，遵循 §6）
 - antd/Java 风格格式 token 与 Python strftime 的双向转换工具
 """
@@ -433,7 +433,7 @@ class _BasePicker(Component):
         self._rebuild_panel()
         root = self.get_root_window()
         if root is not None:
-            root.overlay_stack.push(overlay, layer_name="dropdown")
+            root.content_stack.push(overlay, layer_name="dropdown")
             root.focus_manager.request_focus(self)
         self.request_repaint()
 
@@ -444,7 +444,7 @@ class _BasePicker(Component):
         self.set_cursor(CursorType.ARROW)
         root = self.get_root_window()
         if root is not None and self._overlay is not None:
-            root.overlay_stack.pop(self._overlay)
+            root.content_stack.pop(self._overlay)
         self._on_panel_closed()
         self.request_repaint()
 

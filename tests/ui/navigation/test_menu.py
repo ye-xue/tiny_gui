@@ -283,7 +283,7 @@ class TestMenu:
 
 
 class TestMenuHorizontal:
-    """水平模式：顶级项横排，子菜单以浮层（OverlayStack）弹出"""
+    """水平模式：顶级项横排，子菜单以浮层（窗口内容栈）弹出"""
 
     def _make_menu(self, **kwargs) -> Menu:
         items = [

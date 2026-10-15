@@ -57,6 +57,6 @@ class TestDialog:
         dialog._modal.request_repaint()
 
         ctx = runner.pump_frame()
-        assert dialog._modal in win.overlay_stack.get_render_list()
+        assert dialog._modal in win.content_stack.get_render_list()
         assert ctx.texts().count("提示") == 1
 

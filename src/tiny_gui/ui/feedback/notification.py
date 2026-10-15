@@ -70,7 +70,7 @@ class Notification(_OverlayComponentBase):
 
     """
 
-    # 注册到 OverlayStack 的 notification 层级（由 _OverlayComponentBase 自动管理）
+    # 注册到内容栈浮层区的 notification 层级（由 _OverlayComponentBase 自动管理）
     _overlay_layer_name = "notification"
 
     # ── 声明式属性（reactive_attr）──

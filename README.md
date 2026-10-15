@@ -17,7 +17,7 @@
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - WindowManager 自动转换鼠标坐标
-- 📊 **Z 轴分层管理** - 统一的组件堆叠层级，渲染与事件一致
+- 📊 **Z 轴管理器（窗口内容栈）** - 窗口全部内容（基础内容 + 浮层）统一栈式管理，渲染与事件一致
 - 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 - 🔄 **后台任务** - Web Worker 风格，后台执行耗时操作，结果安全回主线程
 - 🪟 **平台抽象层** - `ISystem` / `IWindow` / `IRenderer` 接口解耦，便于扩展其他平台
@@ -31,7 +31,7 @@
 - [🎨 主题系统](#-主题系统)
   - [设计令牌系统](#设计令牌系统)
   - [主题切换](#主题切换)
-  - [Z 轴管理器](#z-轴管理器)
+  - [Z 轴管理器：窗口内容栈](#z-轴管理器窗口内容栈)
   - [组件类型枚举 (ComponentType)](#组件类型枚举-componenttype-)
   - [组件尺寸枚举 (ComponentSize)](#组件尺寸枚举-componentsize-)
 - [⚡ 响应式系统](#-响应式系统)
@@ -187,7 +187,7 @@ if __name__ == "__main__":
 |------|------|------|
 | `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_resource` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Dynamic` / `Portal` / `Provider` / `Suspense` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
-| `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
+| `from tiny_gui.core import ...` | 核心功能（事件、动画、内容栈、定时器、焦点管理等） | `from tiny_gui.core import Router, ContentStack` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
 | `from tiny_gui.platform import ...` | 平台抽象接口（`ISystem` / `IWindow` / `IRenderer`） | `from tiny_gui.platform import ISystem` |
 
@@ -369,27 +369,35 @@ theme_manager.register(Theme(SeedTokens(
 theme_manager.set_theme('my_theme')
 ```
 
-### Overlay 浮层管理
+### Z 轴管理器：窗口内容栈
 
-提供 Flutter 风格的浮层栈管理，通过 `OverlayStack` 和 `OverlayEntry` 控制浮层的渲染顺序和事件穿透：
+窗口的**全部内容**都注册在窗口内容栈（`ContentStack`）中，栈顺序即渲染顺序、命中顺序与视觉组归因的唯一权威，分为两个分区：
+
+- **内容区（base）**：窗口基础内容（应用根组件、Drawer 等），由 `window.add_child()` / `insert_child()` / `replace_child()` 自动注册，恒位于浮层区之下、恒为非 opaque
+- **浮层区（overlay）**：Modal、Tooltip、Popover、Dropdown 等浮层，浮层组件挂载时自动注册（`_overlay_layer_name` 声明），也可用 `push()` 手动推入
+
+`layer_name` 声明语义层级并自动推断 `opaque`（事件穿透）默认值：
 
 ```python
-from tiny_gui.core import OverlayStack, OverlayEntry
+from tiny_gui.core import ContentStack, ContentEntry
 
-# 获取窗口的 Overlay 栈
-overlay_stack = window.overlay_stack
+# 获取窗口内容栈
+content_stack = window.content_stack
 
-# 推入浮层（使用语义层级名称，自动推断 opaque）
-overlay_stack.push(component, layer_name='modal')     # opaque=True，阻止事件穿透
-overlay_stack.push(component, layer_name='tooltip')    # opaque=False，不阻止事件穿透
-overlay_stack.push(component, layer_name='loading')    # opaque=True，阻止事件穿透
+# 基础内容：add_child 自动注册到内容区（无需手动操作）
+window.add_child(Column(children=[...]))               # → 内容区条目（layer_name="base"）
+
+# 浮层：使用语义层级名称，自动推断 opaque
+content_stack.push(component, layer_name='modal')      # opaque=True，阻止事件穿透
+content_stack.push(component, layer_name='tooltip')    # opaque=False，不阻止事件穿透
+content_stack.push(component, layer_name='loading')    # opaque=True，阻止事件穿透
 ```
 
 **语义层级列表：**
 
 | layer_name | opaque | 说明 |
 |:---|:---|:---|
-| `base` | False | 基础层级 |
+| `base` | False | 内容区（窗口基础内容，恒在浮层区之下） |
 | `dropdown` | False | 下拉菜单 |
 | `sticky` | False | 吸顶元素 |
 | `fixed` | False | 固定定位 |
@@ -980,7 +988,7 @@ tiny_gui/
 │   │   ├── background.py          # 后台任务管理 ⭐
 │   │   ├── router.py             # 路由系统
 │   │   ├── timer_manager.py      # 定时器管理
-│   │   └── overlay.py            # 浮层栈管理
+│   │   └── content_stack.py      # 窗口内容栈（Z 轴管理器：内容区 + 浮层区）
 │   ├── platform/          # 平台适配层
 │   │   ├── rendering.py        # IGraphicsContext / IRenderer / Path 接口
 │   │   ├── system.py          # ISystem / IWindow 接口
@@ -1048,7 +1056,7 @@ docs/
 ├── GUIDE_lifecycle.md         # 生命周期管理完整指南
 ├── GUIDE_router.md            # 路由系统完整指南 ⭐
 ├── CHEATSHEET_router.md       # 路由系统速查表 ⭐
-└── GUIDE_overlay.md           # Overlay 浮层管理完整指南
+└── GUIDE_content_stack.md     # 窗口内容栈（Z 轴管理器）完整指南
 ```
 
 **优势：**

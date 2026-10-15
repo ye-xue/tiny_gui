@@ -51,7 +51,7 @@ class FocusManager:
         """
         请求焦点 - 自动清除其他组件的焦点，并发射 FOCUS_IN/OUT 事件
 
-        如果组件被 opaque OverlayEntry 遮挡，则拒绝焦点请求。
+        如果组件被 opaque 内容栈条目（浮层）遮挡，则拒绝焦点请求。
 
         Args:
             component: 请求焦点的组件
@@ -61,8 +61,8 @@ class FocusManager:
 
         # Flutter Overlay 风格：检查组件是否被 opaque entry 遮挡
         if component is not None and self._window is not None:
-            if hasattr(self._window, "overlay_stack"):
-                if self._window.overlay_stack.is_blocked_by_opaque(component):
+            if hasattr(self._window, "content_stack"):
+                if self._window.content_stack.is_blocked_by_opaque(component):
                     return
 
         old_component = self._focused_component

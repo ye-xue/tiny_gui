@@ -49,7 +49,7 @@ class _SelectOverlay(Component):
 
     所有鼠标事件（hover、click）在 overlay 层直接处理，
     通过坐标计算确定鼠标位于哪个选项上，避免子组件事件传播问题。
-    浮层未走 Window 布局（overlay_stack 不在 Window._children 中），
+    浮层未走 Window 布局（浮层条目组件不在 Window._children 中），
     滚动后由 _layout_panel() 手动重布局并回读滚动偏移。
 
     结构：
@@ -995,7 +995,7 @@ class Select(Component):
         self._rebuild_overlay()
 
         if root:
-            root.overlay_stack.push(self._overlay, layer_name="dropdown")
+            root.content_stack.push(self._overlay, layer_name="dropdown")
 
         if root is not None:
             # filterable：打开即可输入过滤（antd 行为）；否则焦点留在 Select 以支持键盘导航
@@ -1014,7 +1014,7 @@ class Select(Component):
 
         root = self.get_root_window()
         if root and hasattr(self, "_overlay"):
-            root.overlay_stack.pop(self._overlay)
+            root.content_stack.pop(self._overlay)
 
         if self._filter_input:
             self._filter_input.set_focus(False)

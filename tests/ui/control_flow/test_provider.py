@@ -290,7 +290,7 @@ def test_portal_child_reads_context():
     window.add_child(provider)
     provider.mount()
 
-    assert window.overlay_stack.contains(portal.child)
+    assert window.content_stack.contains(portal.child)
     assert seen["v"] == "dark"
 
 

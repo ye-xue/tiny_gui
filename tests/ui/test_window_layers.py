@@ -120,7 +120,7 @@ def _add_overlay(win, runner, content_text):
     """向窗口添加一个 Modal 风格浮层（窗口子组件 + 栈注册），并驱动一帧布局。"""
     overlay = Container(child=Text(content_text), width=100, height=50)
     win.add_child(overlay)
-    win.overlay_stack.push(overlay, layer_name="modal")
+    win.content_stack.push(overlay, layer_name="modal")
     win._needs_layout = True  # 真实场景由 show()/request_layout 触发
     runner.pump_frame()
     return overlay
@@ -204,7 +204,7 @@ class TestLayeredWindowRendering:
         overlay = _add_overlay(win, runner, "popup")
         overlay.request_repaint()
 
-        win.overlay_stack.pop(overlay)
+        win.content_stack.pop(overlay)
         renderer.frames.clear()
         runner.pump_frame()
 
@@ -494,7 +494,7 @@ class TestAnimationFrameInvalidation:
 class TestTooltipBubbleLayerInvalidation:
     """回归：可见 Tooltip 的内容/位置更新必须标脏气泡所在浮层组
 
-    Tooltip 气泡由 OverlayStack 中的 ``_TooltipOverlay`` 绘制（独立视觉组），
+    Tooltip 气泡由内容栈浮层区中的 ``_TooltipOverlay`` 绘制（独立视觉组），
     而 Tooltip 组件本身在宿主组件树内（base 层）。若更新只标脏 base 组，
     分层渲染下气泡表面永远干净 → 内容/位置冻结（历史症状：demo_select
     长选项之间移动鼠标时悬停提示不消失也不切换；首次上屏由浮层结构变化

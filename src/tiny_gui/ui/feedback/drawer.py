@@ -39,7 +39,7 @@ class Drawer(_AnimatedOverlayBase):
 
     """
 
-    # Drawer 作为普通子组件渲染（不注册到 OverlayStack）
+    # Drawer 作为普通子组件渲染（不注册到浮层区，走内容区 / BASE_LAYER）
     _overlay_layer_name = None
 
     # 滑入/滑出动画时长（秒），由 _AnimatedOverlayBase 使用

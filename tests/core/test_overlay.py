@@ -1,8 +1,8 @@
-"""测试 OverlayStack / OverlayEntry - Flutter 风格的浮层管理系统"""
+"""测试 ContentStack / ContentEntry - 窗口内容栈（内容区 + 浮层区）"""
 
 import pytest
 
-from tiny_gui.core.overlay import OverlayEntry, OverlayStack
+from tiny_gui.core.content_stack import ContentEntry, ContentStack
 
 
 class _FakeComponent:
@@ -45,141 +45,141 @@ class _MountableFake(_FakeComponent):
             self._is_mounted = False
 
 
-# ==================== OverlayEntry ====================
+# ==================== ContentEntry ====================
 
 
-class TestOverlayEntry:
+class TestContentEntry:
     def test_default_opaque_false(self):
-        entry = OverlayEntry(component=_FakeComponent("a"))
+        entry = ContentEntry(component=_FakeComponent("a"))
         assert entry.opaque is False
 
     def test_opaque_explicit(self):
-        entry = OverlayEntry(component=_FakeComponent("a"), opaque=True)
+        entry = ContentEntry(component=_FakeComponent("a"), opaque=True)
         assert entry.opaque is True
 
     def test_layer_name_infers_opaque_modal(self):
-        entry = OverlayEntry(component=_FakeComponent("modal"), layer_name="modal")
+        entry = ContentEntry(component=_FakeComponent("modal"), layer_name="modal")
         assert entry.opaque is True
 
     def test_layer_name_infers_opaque_tooltip(self):
-        entry = OverlayEntry(component=_FakeComponent("tooltip"), layer_name="tooltip")
+        entry = ContentEntry(component=_FakeComponent("tooltip"), layer_name="tooltip")
         assert entry.opaque is False
 
     def test_layer_name_infers_opaque_loading(self):
-        entry = OverlayEntry(component=_FakeComponent("loading"), layer_name="loading")
+        entry = ContentEntry(component=_FakeComponent("loading"), layer_name="loading")
         assert entry.opaque is True
 
     def test_layer_name_infers_opaque_fullscreen(self):
-        entry = OverlayEntry(component=_FakeComponent("fullscreen"), layer_name="fullscreen")
+        entry = ContentEntry(component=_FakeComponent("fullscreen"), layer_name="fullscreen")
         assert entry.opaque is True
 
     def test_opaque_overrides_layer_name(self):
-        entry = OverlayEntry(component=_FakeComponent("a"), layer_name="modal", opaque=False)
+        entry = ContentEntry(component=_FakeComponent("a"), layer_name="modal", opaque=False)
         assert entry.opaque is False
 
     def test_unknown_layer_name_raises(self):
         with pytest.raises(ValueError, match="Unknown layer_name 'unknown'"):
-            OverlayEntry(component=_FakeComponent("a"), layer_name="unknown")
+            ContentEntry(component=_FakeComponent("a"), layer_name="unknown")
 
     def test_not_mounted_by_default(self):
-        entry = OverlayEntry(component=_FakeComponent("a"))
+        entry = ContentEntry(component=_FakeComponent("a"))
         assert entry.mounted is False
 
     def test_remove_unmounted_raises(self):
-        entry = OverlayEntry(component=_FakeComponent("a"))
+        entry = ContentEntry(component=_FakeComponent("a"))
         with pytest.raises(RuntimeError):
             entry.remove()
 
 
-# ==================== OverlayStack ====================
+# ==================== ContentStack ====================
 
 
-class TestOverlayStack:
+class TestContentStack:
     def test_empty_stack(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         assert stack.entry_count == 0
         assert stack.get_render_list() == []
 
     def test_insert_appends(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
-        b = OverlayEntry(component=_FakeComponent("b"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
+        b = ContentEntry(component=_FakeComponent("b"))
         stack.insert(a)
         stack.insert(b)
         assert stack.get_render_list() == [a.component, b.component]
 
     def test_insert_at_index(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
-        b = OverlayEntry(component=_FakeComponent("b"))
-        c = OverlayEntry(component=_FakeComponent("c"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
+        b = ContentEntry(component=_FakeComponent("b"))
+        c = ContentEntry(component=_FakeComponent("c"))
         stack.insert(a)
         stack.insert(c)
         stack.insert(b, index=1)
         assert stack.get_render_list() == [a.component, b.component, c.component]
 
     def test_remove(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
         stack.insert(a)
         stack.remove(a)
         assert stack.entry_count == 0
         assert a.mounted is False
 
     def test_remove_not_found_raises(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
         with pytest.raises(RuntimeError):
             stack.remove(a)
 
     def test_remove_component(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _FakeComponent("a")
-        entry = OverlayEntry(component=comp)
+        entry = ContentEntry(component=comp)
         stack.insert(entry)
         stack.remove_component(comp)
         assert stack.entry_count == 0
 
     def test_get_entry(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _FakeComponent("a")
-        entry = OverlayEntry(component=comp)
+        entry = ContentEntry(component=comp)
         stack.insert(entry)
         assert stack.get_entry(comp) is entry
 
     def test_get_entry_not_found(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         assert stack.get_entry(_FakeComponent("a")) is None
 
     def test_move_to_front(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
-        b = OverlayEntry(component=_FakeComponent("b"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
+        b = ContentEntry(component=_FakeComponent("b"))
         stack.insert(a)
         stack.insert(b)
         stack.move_to_front(a.component)
         assert stack.get_render_list() == [b.component, a.component]
 
     def test_move_to_back(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
-        b = OverlayEntry(component=_FakeComponent("b"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
+        b = ContentEntry(component=_FakeComponent("b"))
         stack.insert(a)
         stack.insert(b)
         stack.move_to_back(b.component)
         assert stack.get_render_list() == [b.component, a.component]
 
     def test_clear(self):
-        stack = OverlayStack()
-        stack.insert(OverlayEntry(component=_FakeComponent("a")))
-        stack.insert(OverlayEntry(component=_FakeComponent("b")))
+        stack = ContentStack()
+        stack.insert(ContentEntry(component=_FakeComponent("a")))
+        stack.insert(ContentEntry(component=_FakeComponent("b")))
         stack.clear()
         assert stack.entry_count == 0
 
     def test_re_insert_same_entry(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
-        b = OverlayEntry(component=_FakeComponent("b"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
+        b = ContentEntry(component=_FakeComponent("b"))
         stack.insert(a)
         stack.insert(b)
         stack.insert(a)
@@ -187,20 +187,20 @@ class TestOverlayStack:
         assert stack.get_render_list() == [b.component, a.component]
 
     def test_insert_above(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
-        b = OverlayEntry(component=_FakeComponent("b"))
-        c = OverlayEntry(component=_FakeComponent("c"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
+        b = ContentEntry(component=_FakeComponent("b"))
+        c = ContentEntry(component=_FakeComponent("c"))
         stack.insert(a)
         stack.insert(c)
         stack.insert_above(b, below_entry=a)
         assert stack.get_render_list() == [a.component, b.component, c.component]
 
     def test_insert_below(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_FakeComponent("a"))
-        b = OverlayEntry(component=_FakeComponent("b"))
-        c = OverlayEntry(component=_FakeComponent("c"))
+        stack = ContentStack()
+        a = ContentEntry(component=_FakeComponent("a"))
+        b = ContentEntry(component=_FakeComponent("b"))
+        c = ContentEntry(component=_FakeComponent("c"))
         stack.insert(a)
         stack.insert(c)
         stack.insert_below(b, above_entry=c)
@@ -211,34 +211,34 @@ class TestOverlayLifecycle:
     """入栈即挂载 / 出栈不卸载：浮层实例跨开关复用安全，窗口销毁时统一卸载"""
 
     def test_insert_mounts_component(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _MountableFake("a")
-        stack.insert(OverlayEntry(component=comp))
+        stack.insert(ContentEntry(component=comp))
         assert comp._is_mounted is True
         assert comp.mount_calls == 1
 
     def test_push_mounts_component(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _MountableFake("a")
         stack.push(comp, layer_name="dropdown")
         assert comp._is_mounted is True
 
     def test_insert_above_below_mount_component(self):
-        stack = OverlayStack()
-        a = OverlayEntry(component=_MountableFake("a"))
-        c = OverlayEntry(component=_MountableFake("c"))
+        stack = ContentStack()
+        a = ContentEntry(component=_MountableFake("a"))
+        c = ContentEntry(component=_MountableFake("c"))
         b = _MountableFake("b")
         stack.insert(a)
         stack.insert(c)
-        stack.insert_above(OverlayEntry(component=b), below_entry=a)
+        stack.insert_above(ContentEntry(component=b), below_entry=a)
         assert b._is_mounted is True
 
         d = _MountableFake("d")
-        stack.insert_below(OverlayEntry(component=d), above_entry=c)
+        stack.insert_below(ContentEntry(component=d), above_entry=c)
         assert d._is_mounted is True
 
     def test_pop_does_not_unmount(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _MountableFake("a")
         stack.push(comp, layer_name="dropdown")
         stack.pop(comp)
@@ -246,23 +246,23 @@ class TestOverlayLifecycle:
         assert comp.unmount_calls == 0
 
     def test_remove_does_not_unmount(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _MountableFake("a")
-        entry = OverlayEntry(component=comp)
+        entry = ContentEntry(component=comp)
         stack.insert(entry)
         stack.remove(entry)
         assert comp._is_mounted is True
         assert comp.unmount_calls == 0
 
     def test_clear_does_not_unmount(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _MountableFake("a")
         stack.push(comp)
         stack.clear()
         assert comp._is_mounted is True
 
     def test_repush_after_pop_reuses_instance(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _MountableFake("a")
         stack.push(comp)
         stack.pop(comp)
@@ -276,58 +276,58 @@ class TestOverlayLifecycle:
 
 class TestOpaqueBlocking:
     def test_find_component_at_top_layer_hit(self):
-        stack = OverlayStack()
-        top = OverlayEntry(component=_FakeComponent("top"), opaque=False)
+        stack = ContentStack()
+        top = ContentEntry(component=_FakeComponent("top"), opaque=False)
         stack.insert(top)
         result = stack.find_component_at(50, 50, lambda c, x, y: c.find_component_at(x, y))
         assert result is top.component
 
     def test_find_component_at_penetrates_non_opaque(self):
-        stack = OverlayStack()
-        bottom = OverlayEntry(component=_FakeComponent("bottom"), opaque=False)
-        top = OverlayEntry(component=_FakeComponent("top"), opaque=False)
+        stack = ContentStack()
+        bottom = ContentEntry(component=_FakeComponent("bottom"), opaque=False)
+        top = ContentEntry(component=_FakeComponent("top"), opaque=False)
         stack.insert(bottom)
         stack.insert(top)
         result = stack.find_component_at(50, 50, lambda c, x, y: None if c.name == "top" else c.find_component_at(x, y))
         assert result is bottom.component
 
     def test_find_component_at_blocked_by_opaque(self):
-        stack = OverlayStack()
-        bottom = OverlayEntry(component=_FakeComponent("bottom"), opaque=False)
-        top = OverlayEntry(component=_FakeComponent("top"), opaque=True)
+        stack = ContentStack()
+        bottom = ContentEntry(component=_FakeComponent("bottom"), opaque=False)
+        top = ContentEntry(component=_FakeComponent("top"), opaque=True)
         stack.insert(bottom)
         stack.insert(top)
         result = stack.find_component_at(50, 50, lambda c, x, y: None if c.name == "top" else c.find_component_at(x, y))
         assert result is None
 
     def test_find_component_at_opaque_hit(self):
-        stack = OverlayStack()
-        top = OverlayEntry(component=_FakeComponent("top"), opaque=True)
+        stack = ContentStack()
+        top = ContentEntry(component=_FakeComponent("top"), opaque=True)
         stack.insert(top)
         result = stack.find_component_at(50, 50, lambda c, x, y: c.find_component_at(x, y))
         assert result is top.component
 
     def test_is_blocked_by_opaque(self):
-        stack = OverlayStack()
-        bottom = OverlayEntry(component=_FakeComponent("bottom"), opaque=False)
-        modal = OverlayEntry(component=_FakeComponent("modal"), opaque=True, layer_name="modal")
+        stack = ContentStack()
+        bottom = ContentEntry(component=_FakeComponent("bottom"), opaque=False)
+        modal = ContentEntry(component=_FakeComponent("modal"), opaque=True, layer_name="modal")
         stack.insert(bottom)
         stack.insert(modal)
         assert stack.is_blocked_by_opaque(bottom.component) is True
         assert stack.is_blocked_by_opaque(modal.component) is False
 
     def test_is_not_blocked_by_non_opaque(self):
-        stack = OverlayStack()
-        bottom = OverlayEntry(component=_FakeComponent("bottom"), opaque=False)
-        tooltip = OverlayEntry(component=_FakeComponent("tooltip"), opaque=False, layer_name="tooltip")
+        stack = ContentStack()
+        bottom = ContentEntry(component=_FakeComponent("bottom"), opaque=False)
+        tooltip = ContentEntry(component=_FakeComponent("tooltip"), opaque=False, layer_name="tooltip")
         stack.insert(bottom)
         stack.insert(tooltip)
         assert stack.is_blocked_by_opaque(bottom.component) is False
 
     def test_modal_blocks_background(self):
-        stack = OverlayStack()
-        bg = OverlayEntry(component=_FakeComponent("bg"), opaque=False)
-        modal = OverlayEntry(component=_FakeComponent("modal"), opaque=True, layer_name="modal")
+        stack = ContentStack()
+        bg = ContentEntry(component=_FakeComponent("bg"), opaque=False)
+        modal = ContentEntry(component=_FakeComponent("modal"), opaque=True, layer_name="modal")
         stack.insert(bg)
         stack.insert(modal)
         result = stack.find_component_at(50, 50, lambda c, x, y: c.find_component_at(x, y))
@@ -336,9 +336,9 @@ class TestOpaqueBlocking:
         assert result is None
 
     def test_tooltip_does_not_block_background(self):
-        stack = OverlayStack()
-        bg = OverlayEntry(component=_FakeComponent("bg"), opaque=False)
-        tooltip = OverlayEntry(component=_FakeComponent("tooltip"), opaque=False, layer_name="tooltip")
+        stack = ContentStack()
+        bg = ContentEntry(component=_FakeComponent("bg"), opaque=False)
+        tooltip = ContentEntry(component=_FakeComponent("tooltip"), opaque=False, layer_name="tooltip")
         stack.insert(bg)
         stack.insert(tooltip)
         result = stack.find_component_at(
@@ -347,20 +347,20 @@ class TestOpaqueBlocking:
         assert result is bg.component
 
     def test_invisible_entry_skipped(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         invisible_comp = _FakeComponent("invisible", visible=False)
-        bottom = OverlayEntry(component=_FakeComponent("bottom"), opaque=False)
-        top = OverlayEntry(component=invisible_comp, opaque=True)
+        bottom = ContentEntry(component=_FakeComponent("bottom"), opaque=False)
+        top = ContentEntry(component=invisible_comp, opaque=True)
         stack.insert(bottom)
         stack.insert(top)
         result = stack.find_component_at(50, 50, lambda c, x, y: c.find_component_at(x, y))
         assert result is bottom.component
 
     def test_multiple_opaque_layers(self):
-        stack = OverlayStack()
-        bg = OverlayEntry(component=_FakeComponent("bg"), opaque=False)
-        modal1 = OverlayEntry(component=_FakeComponent("modal1"), opaque=True)
-        modal2 = OverlayEntry(component=_FakeComponent("modal2"), opaque=True)
+        stack = ContentStack()
+        bg = ContentEntry(component=_FakeComponent("bg"), opaque=False)
+        modal1 = ContentEntry(component=_FakeComponent("modal1"), opaque=True)
+        modal2 = ContentEntry(component=_FakeComponent("modal2"), opaque=True)
         stack.insert(bg)
         stack.insert(modal1)
         stack.insert(modal2)
@@ -370,12 +370,12 @@ class TestOpaqueBlocking:
         assert result is None
 
 
-# ==================== OverlayStack push/pop 便捷方法 ====================
+# ==================== ContentStack push/pop 便捷方法 ====================
 
 
-class TestOverlayStackPushPop:
+class TestContentStackPushPop:
     def test_push_creates_entry(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _FakeComponent("modal")
         stack.push(comp, layer_name="modal")
         entry = stack.get_entry(comp)
@@ -384,7 +384,7 @@ class TestOverlayStackPushPop:
         assert entry.layer_name == "modal"
 
     def test_pop_removes_entry(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _FakeComponent("a")
         stack.push(comp, layer_name="tooltip")
         stack.pop(comp)
@@ -392,7 +392,7 @@ class TestOverlayStackPushPop:
         assert stack.entry_count == 0
 
     def test_push_get_render_list(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         a = _FakeComponent("a")
         b = _FakeComponent("b")
         stack.push(a, layer_name="dropdown")
@@ -402,7 +402,7 @@ class TestOverlayStackPushPop:
         assert b in render_list
 
     def test_contains(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _FakeComponent("a")
         stack.push(comp, layer_name="tooltip")
         assert stack.contains(comp) is True
@@ -410,7 +410,7 @@ class TestOverlayStackPushPop:
         assert stack.contains(comp) is False
 
     def test_is_blocked_by_opaque(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         bg = _FakeComponent("bg")
         modal = _FakeComponent("modal")
         stack.push(bg, layer_name="base")
@@ -419,7 +419,7 @@ class TestOverlayStackPushPop:
         assert stack.is_blocked_by_opaque(modal) is False
 
     def test_move_to_front(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         a = _FakeComponent("a")
         b = _FakeComponent("b")
         stack.push(a, layer_name="tooltip")
@@ -429,7 +429,7 @@ class TestOverlayStackPushPop:
         assert stack.get_render_list()[-1] is a
 
     def test_move_to_back(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         a = _FakeComponent("a")
         b = _FakeComponent("b")
         stack.push(a, layer_name="tooltip")
@@ -438,7 +438,7 @@ class TestOverlayStackPushPop:
         assert stack.get_render_list()[0] is b
 
     def test_clear(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         stack.push(_FakeComponent("a"), layer_name="modal")
         stack.push(_FakeComponent("b"), layer_name="tooltip")
         stack.clear()
@@ -446,7 +446,7 @@ class TestOverlayStackPushPop:
         assert stack.get_render_list() == []
 
     def test_entry_count(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         assert stack.entry_count == 0
         stack.push(_FakeComponent("a"), layer_name="modal")
         assert stack.entry_count == 1
@@ -454,27 +454,207 @@ class TestOverlayStackPushPop:
         assert stack.entry_count == 2
 
     def test_entries_property(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         stack.push(_FakeComponent("a"), layer_name="modal")
         stack.push(_FakeComponent("b"), layer_name="tooltip")
         assert len(stack.entries) == 2
 
     def test_push_with_explicit_opaque(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _FakeComponent("custom")
         stack.push(comp, layer_name="tooltip", opaque=True)
         entry = stack.get_entry(comp)
         assert entry.opaque is True
 
     def test_pop_nonexistent_no_error(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         stack.pop(_FakeComponent("nonexistent"))
 
     def test_push_same_component_replaces(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         comp = _FakeComponent("a")
         stack.push(comp, layer_name="tooltip")
         stack.push(comp, layer_name="modal")
         entry = stack.get_entry(comp)
         assert entry.layer_name == "modal"
         assert stack.entry_count == 1
+
+
+# ==================== 内容区（base 分区） ====================
+
+
+class TestContentRegion:
+    """窗口内容区：base 条目恒在浮层区之下，插入/重排按分区归一化"""
+
+    def test_add_content_creates_base_entry(self):
+        stack = ContentStack()
+        comp = _FakeComponent("root")
+        stack.add_content(comp)
+        entry = stack.get_entry(comp)
+        assert entry is not None
+        assert entry.is_content is True
+        assert entry.layer_name == "base"
+        assert entry.opaque is False
+
+    def test_entry_is_content_property(self):
+        assert ContentEntry(component=_FakeComponent("a"), layer_name="base").is_content is True
+        assert ContentEntry(component=_FakeComponent("a"), layer_name="modal").is_content is False
+        assert ContentEntry(component=_FakeComponent("a")).is_content is False
+
+    def test_base_entry_opaque_forced_false(self):
+        """内容区条目恒为非 opaque（即使显式传 True）"""
+        entry = ContentEntry(component=_FakeComponent("a"), layer_name="base", opaque=True)
+        assert entry.opaque is False
+
+    def test_content_stays_below_overlays(self):
+        stack = ContentStack()
+        overlay = _FakeComponent("modal")
+        stack.push(overlay, layer_name="modal")
+        root = _FakeComponent("root")
+        stack.add_content(root)
+        assert stack.get_render_list() == [root, overlay]
+
+    def test_add_content_inserts_at_content_tail(self):
+        stack = ContentStack()
+        a, b, c = _FakeComponent("a"), _FakeComponent("b"), _FakeComponent("c")
+        modal = _FakeComponent("modal")
+        stack.add_content(a)
+        stack.add_content(c)
+        stack.push(modal, layer_name="modal")
+        stack.add_content(b, index=1)
+        assert [e.component for e in stack.content_entries] == [a, b, c]
+        assert stack.get_render_list() == [a, b, c, modal]
+
+    def test_add_content_index_clamped_to_content_region(self):
+        stack = ContentStack()
+        a = _FakeComponent("a")
+        modal = _FakeComponent("modal")
+        stack.add_content(a)
+        stack.push(modal, layer_name="modal")
+        b = _FakeComponent("b")
+        stack.add_content(b, index=99)  # 越界 → 内容区尾部
+        assert [e.component for e in stack.content_entries] == [a, b]
+        assert stack.get_render_list() == [a, b, modal]
+
+    def test_push_base_layer_goes_to_content_region(self):
+        stack = ContentStack()
+        modal = _FakeComponent("modal")
+        stack.push(modal, layer_name="modal")
+        root = _FakeComponent("root")
+        stack.push(root, layer_name="base")
+        assert stack.get_entry(root).is_content is True
+        assert stack.get_render_list() == [root, modal]
+
+    def test_insert_overlay_clamped_above_content(self):
+        stack = ContentStack()
+        root = _FakeComponent("root")
+        stack.add_content(root)
+        other = _FakeComponent("other")
+        stack.insert(ContentEntry(component=other, layer_name="tooltip"), index=0)
+        assert stack.get_render_list() == [root, other]
+
+    def test_insert_below_overlay_clamps_to_content_tail(self):
+        stack = ContentStack()
+        root = _FakeComponent("root")
+        stack.add_content(root)
+        overlay = _FakeComponent("overlay")
+        stack.push(overlay, layer_name="tooltip")
+        below = _FakeComponent("below")
+        stack.insert_below(
+            ContentEntry(component=below, layer_name="base"),
+            above_entry=stack.get_entry(overlay),
+        )
+        assert [e.component for e in stack.content_entries] == [root, below]
+        assert stack.get_render_list()[0] is root
+
+    def test_move_to_back_clamps_to_region(self):
+        """浮层移到"最后"= 浮层区底部，不会沉到内容区之下"""
+        stack = ContentStack()
+        root = _FakeComponent("root")
+        stack.add_content(root)
+        a, b = _FakeComponent("a"), _FakeComponent("b")
+        stack.push(a, layer_name="tooltip")
+        stack.push(b, layer_name="tooltip")
+        stack.move_to_back(b)
+        assert stack.get_render_list() == [root, b, a]
+
+    def test_move_to_front_content_stays_in_content_region(self):
+        stack = ContentStack()
+        a, b = _FakeComponent("a"), _FakeComponent("b")
+        modal = _FakeComponent("modal")
+        stack.add_content(a)
+        stack.add_content(b)
+        stack.push(modal, layer_name="modal")
+        stack.move_to_front(a)
+        assert [e.component for e in stack.content_entries] == [b, a]
+        assert stack.get_render_list() == [b, a, modal]
+
+    def test_reorder_content_clamped(self):
+        stack = ContentStack()
+        a = _FakeComponent("a")
+        modal = _FakeComponent("modal")
+        stack.add_content(a)
+        stack.push(modal, layer_name="modal")
+        stack.reorder(a, new_index=5)
+        assert [e.component for e in stack.content_entries] == [a]
+        assert stack.get_render_list() == [a, modal]
+
+    def test_content_and_overlay_entries_properties(self):
+        stack = ContentStack()
+        root = _FakeComponent("root")
+        modal = _FakeComponent("modal")
+        stack.add_content(root)
+        stack.push(modal, layer_name="modal")
+        assert [e.component for e in stack.content_entries] == [root]
+        assert [e.component for e in stack.overlay_entries] == [modal]
+
+    def test_pop_and_contains_cover_content(self):
+        stack = ContentStack()
+        root = _FakeComponent("root")
+        stack.add_content(root)
+        assert stack.contains(root) is True
+        stack.pop(root)
+        assert stack.contains(root) is False
+        assert stack.entry_count == 0
+
+    def test_add_content_replaces_existing_entry(self):
+        """push 后再 add_content：条目从浮层区移入内容区（同组件单条目）"""
+        stack = ContentStack()
+        comp = _FakeComponent("comp")
+        stack.push(comp, layer_name="modal")
+        stack.add_content(comp)
+        assert stack.entry_count == 1
+        assert stack.get_entry(comp).is_content is True
+
+    def test_is_blocked_by_opaque_for_content_component(self):
+        stack = ContentStack()
+        root = _FakeComponent("root")
+        stack.add_content(root)
+        assert stack.is_blocked_by_opaque(root) is False
+        stack.push(_FakeComponent("modal"), layer_name="modal")
+        assert stack.is_blocked_by_opaque(root) is True
+
+    def test_hit_test_prioritizes_overlay_and_opaque_blocks_content(self):
+        stack = ContentStack()
+        root = _FakeComponent("root", visible=True)
+        stack.add_content(root)
+
+        def find_fn(comp, x, y):
+            return comp.find_component_at(x, y)
+
+        # 无浮层：命中内容区
+        assert stack.find_component_at(50, 50, find_fn) is root
+
+        # 非 opaque 浮层：命中优先；未命中 → 穿透到内容区
+        tip = _FakeComponent("tip", visible=True)
+        tip.width = tip.height = 10
+        stack.push(tip, layer_name="tooltip")
+        assert stack.find_component_at(5, 5, find_fn) is tip
+        assert stack.find_component_at(50, 50, find_fn) is root
+
+        # opaque 浮层未命中 → 阻止穿透（内容区不可命中）
+        modal = _FakeComponent("modal", visible=True)
+        modal.width = modal.height = 10
+        stack.push(modal, layer_name="modal")
+        assert stack.find_component_at(5, 5, find_fn) is modal
+        assert stack.find_component_at(50, 50, find_fn) is None

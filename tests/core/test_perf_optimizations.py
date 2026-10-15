@@ -4,14 +4,14 @@
 - Color.from_hex 字符串→Color LRU 缓存（_parse_color_string，maxsize=512）
 - Color 实例 _rgb slot 缓存（to_tuple / to_rgb）
 - clear_color_cache 清空字符串解析缓存
-- OverlayStack 版本号缓存（version 属性 + _bump_version）
+- ContentStack 版本号缓存（version 属性 + _bump_version）
 - 响应式 effect 快速路径（signal → effect 直接订阅跳过递归收集）
 """
 
 import pytest
 
+from tiny_gui.core.content_stack import ContentEntry, ContentStack
 from tiny_gui.core.graphics import Color, _parse_color_string, clear_color_cache
-from tiny_gui.core.overlay import OverlayEntry, OverlayStack
 from tiny_gui.core.reactive import create_effect, create_memo, create_signal
 
 # ==================== Color 全局 hex 缓存 ====================
@@ -123,31 +123,31 @@ class TestColorRgbSlotCache:
         assert len(c._rgb) == 3
 
 
-# ==================== OverlayStack 版本号缓存 ====================
+# ==================== ContentStack 版本号缓存 ====================
 
 
 class TestOverlayVersionCache:
-    """OverlayStack.version 在结构变更时自增，供外部缓存失效检测"""
+    """ContentStack.version 在结构变更时自增，供外部缓存失效检测"""
 
     def _make_entry(self, name="e"):
-        return OverlayEntry(component=type("C", (), {
+        return ContentEntry(component=type("C", (), {
             "visible": True, "offset_x": 0, "offset_y": 0,
             "width": 100, "height": 100,
             "find_component_at": lambda self, x, y: self if 0 <= x <= 100 and 0 <= y <= 100 else None,
         })())
 
     def test_initial_version_is_zero(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         assert stack.version == 0
 
     def test_insert_bumps_version(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         v0 = stack.version
         stack.insert(self._make_entry())
         assert stack.version == v0 + 1
 
     def test_remove_bumps_version(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         e = self._make_entry()
         stack.insert(e)
         v = stack.version
@@ -155,7 +155,7 @@ class TestOverlayVersionCache:
         assert stack.version == v + 1
 
     def test_insert_above_bumps_version(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         e1 = self._make_entry()
         e2 = self._make_entry()
         stack.insert(e1)
@@ -164,7 +164,7 @@ class TestOverlayVersionCache:
         assert stack.version == v + 1
 
     def test_insert_below_bumps_version(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         e1 = self._make_entry()
         e2 = self._make_entry()
         stack.insert(e1)
@@ -173,19 +173,19 @@ class TestOverlayVersionCache:
         assert stack.version == v + 1
 
     def test_multiple_inserts_bump_each_time(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         for i in range(5):
             stack.insert(self._make_entry())
         assert stack.version == 5
 
     def test_remove_nonexistent_raises(self):
-        stack = OverlayStack()
+        stack = ContentStack()
         with pytest.raises(RuntimeError):
             stack.remove(self._make_entry())
 
     def test_version_stable_without_structural_change(self):
         """无结构变更时 version 保持稳定"""
-        stack = OverlayStack()
+        stack = ContentStack()
         e = self._make_entry()
         stack.insert(e)
         v = stack.version

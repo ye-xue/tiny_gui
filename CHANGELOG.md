@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **BREAKING：窗口内容栈（Z 轴管理器）接管窗口全部内容（OverlayStack → ContentStack 全面改名）**：
+  - **概念统一**：窗口全部内容注册为窗口内容栈（`core/content_stack.py`，`window.content_stack`）的条目，分两个分区——**内容区（base）**：基础内容经 `Window.add_child()` / `insert_child()` / `replace_child()` 自动注册（`layer_name="base"`，恒在浮层区之下、恒非 opaque；挂载时序由组件树管理）；**浮层区（overlay）**：浮层组件经 `_overlay_layer_name` 挂载自注册或 `push()` 直推（入栈即挂载）
+  - **全面改名（BREAKING）**：`OverlayStack` → `ContentStack`、`OverlayEntry` → `ContentEntry`、`core/overlay.py` → `core/content_stack.py`、`window.overlay_stack` → `window.content_stack`、`docs/GUIDE_overlay.md` → `docs/GUIDE_content_stack.md`（浮层组件侧命名 `_overlay_layer_name` / `_OverlayComponentBase` 保持不变）
+  - **分区不变量**：每个窗口子组件恰有一条条目（Window 的 add/insert/replace/remove/clear/swap 自动维护同步）；`insert` / `insert_above` / `insert_below` / `push` / `move_to_front` / `move_to_back` / `reorder` 按条目所属分区归一化位置（内容区恒在浮层区之下）；新增 `add_content` / `content_entries` / `overlay_entries` / `entry.is_content` API
+  - **渲染不动**：视觉组集合不变（`[BASE_LAYER] + 浮层条目`），内容区条目全部绘制到 BASE_LAYER；`_paint_single_layer` / `_paint_layers` 按条目分区派生；`find_component_at` 收敛为内容栈单一路径（opaque 拦截语义不变，未注册子组件保留防御兜底）
+  - **归因修正**：`Window._layer_dirty_reports` 改为「最内层条目 + 嵌套浮层保守全标」——内容区条目不因浮层子树被误标（Dialog→Modal 场景保住分层隔离收益）
+  - **生命周期**：窗口卸载仅处理栈内非树（stack-only）浮层条目，树内组件（含 Modal 双注册）走组件树卸载路径；`close()` 清理整个内容栈
+  - **测试**：新增 `tests/ui/test_window_content_stack.py`（23 用例：注册同步不变量 / 浮层路由 / 命中 / 归因 / 渲染分区 / 生命周期）+ `tests/core/test_overlay.py` 内容区用例（分区归一化 / 命中）；全仓库（src/tests/examples/docs）引用同步改名；质量门禁 ruff 0 错误 / mypy 0 错误 / pytest 4892 passed, 4 skipped
+
 - **BREAKING：移除明确多余内容（调试 API + 废弃过渡组件 + AnimatedBuilder 桥）**：
   - 删除 `get_reactive_type()` 与 getter 的 `_reactive_type` 标记（框架内部只用 `is_reactive`；消费者仅 demo/测试），`core/__init__.py` 导出同步移除
   - 删除已废弃的 `FadeTransition` / `ScaleTransition` / `SlideTransition`（`ui/display/transition.py`），统一用 `AnimatedProps` + `Opacity`/`Transform` 组合；`ui/__init__.py` / `ui/display/__init__.py` 导出、测试与 `GUIDE_animation.md` §2.1 迁移节同步移除
@@ -92,10 +101,10 @@
   - `Component.add_child()` / `insert_child()` / `replace_child()` 在父组件已挂载时自动挂载新子组件（与 `remove_child` 自动卸载对称），覆盖浮层内重建子树与运行期懒加载子组件（Select 选项面板/惰性 tooltip、Tabs 切页、SVG 懒加载等）
   - `Window.unmount()` / `Window._on_destroy()` 统一卸载栈内仍挂载的浮层组件，闭合生命周期
   - 清理 workaround：删除 `_SelectOverlay._rebuild()` 的显式 `panel.mount()`，改用 `add_child` 挂载传播；`Menu` / `Select` 的"宿主 request_repaint 桥接"保留（届时冗余但无害）
-  - 新增 14 个测试（OverlayStack 生命周期契约、挂载传播、窗口卸载清理、Select 惰性 tooltip/浮层重绘回归），文档见 `docs/GUIDE_overlay.md` 浮层生命周期章节
+  - 新增 14 个测试（OverlayStack 生命周期契约、挂载传播、窗口卸载清理、Select 惰性 tooltip/浮层重绘回归），文档见 `docs/GUIDE_content_stack.md` 浮层生命周期章节
 - **新增 `CheckboxGroup` 复选框组（对齐 `RadioGroup`）**：`value` 为选中值列表、`on_change` 返回列表、直接子 Checkbox 通过 `value` 标识选项并自动双向同步；支持组级样式级联（`size`/`box_size`/`font_size`/`color`，优先级：子自身 > 组 > size 档位）；`show_select_all=True` 时自动在首位插入托管"全选"复选框，自动同步选中/半选/未选三态并支持点击全选或清空，另暴露 `check_all`/`indeterminate`/`select_all_checkbox` 供手动控制；`Checkbox` 新增 `value` 参数（默认取 label），`size` 改为可空（None = 从组继承）；`examples/form/demo_checkbox.py` 新增组管理与全选联动演示，`examples/demo_complete.py` 表单页改用 CheckboxGroup；新增 44 个测试
 - **修复 Menu mypy 基线错误**：`_auto_close_timer_id` 补 `Optional[int]` 注解（消除 unreachable）、`_ensure_popup_overlay()` 返回实例（消除 Optional 属性访问）
-- **Dialog/Modal 新增命令式 API（Naive UI useDialog 风格）**：`Dialog.info/success/warning/error/confirm/create(...)` 类方法与 `show_modal(child=...)` 模块函数（`tiny_gui.ui.feedback` 及 `tiny_gui.ui` 导出），调用即自动完成"解析窗口（单窗口 O(1)）→ 创建实例 → `add_child` + `mount()`（内部 Modal 注册 Overlay 栈 modal 层）→ `show()`"，无需预先创建/挂载/持有组件；关闭后延迟 350ms（覆盖 Modal 0.25s 淡出动画）经 `timer_manager` → `event_loop` 投递主线程自动从窗口卸载销毁，销毁前重新 `show()` 会取消销毁；支持 `window=` 显式指定目标窗口、无窗口时抛 `RuntimeError`；新增 19 个测试（挂载注册/类型/回调/自动销毁/复用保护），`examples/feedback/demo_dialog.py` 扩展为声明式与命令式对照演示，文档见 `docs/GUIDE_overlay.md` 命令式浮层章节
+- **Dialog/Modal 新增命令式 API（Naive UI useDialog 风格）**：`Dialog.info/success/warning/error/confirm/create(...)` 类方法与 `show_modal(child=...)` 模块函数（`tiny_gui.ui.feedback` 及 `tiny_gui.ui` 导出），调用即自动完成"解析窗口（单窗口 O(1)）→ 创建实例 → `add_child` + `mount()`（内部 Modal 注册 Overlay 栈 modal 层）→ `show()`"，无需预先创建/挂载/持有组件；关闭后延迟 350ms（覆盖 Modal 0.25s 淡出动画）经 `timer_manager` → `event_loop` 投递主线程自动从窗口卸载销毁，销毁前重新 `show()` 会取消销毁；支持 `window=` 显式指定目标窗口、无窗口时抛 `RuntimeError`；新增 19 个测试（挂载注册/类型/回调/自动销毁/复用保护），`examples/feedback/demo_dialog.py` 扩展为声明式与命令式对照演示，文档见 `docs/GUIDE_content_stack.md` 命令式浮层章节
 - **修复 Menu 悬停父项时级联子面板不显示**：浮层 overlay 组件未走 `mount()` 流程（`_is_mounted=False`），浮层内 hover 变化调用的 `self.request_repaint()` 被挂载守卫吞掉——级联面板数据已构建但窗口不重绘，视觉上"不出现"；现改为通过宿主 Menu 请求重绘（对齐 `_SelectOverlay` 先例），并补充走 `window.handle_event` 真实分发链路的端到端验证
 - **Menu 水平模式重构：子菜单改为悬停浮层弹出（行为变更）**：`MenuMode.HORIZONTAL` 按主流 GUI 菜单栏交互重做——顶级项按内容宽度横排（CJK 全角文字估算），悬停含子菜单的项通过 OverlayStack（`dropdown` 层）弹出下拉面板；交互模型：悬停父项展开/切换面板，浮层内悬停级联展开子面板，移出所有面板与菜单栏区域延迟收起（250ms 防间隙闪烁），悬停叶子顶级项/鼠标离开窗口/滚轮滚动立即收起，点击面板内叶子项选中并收起
 - **修复 Menu 浮层子菜单无法点击**：浮层组件此前未设置窗口尺寸（width/height=0），`contains_point` 恒 False 导致 `find_component_at` 返回 None，所有鼠标事件穿透到下层组件；现打开浮层时同步窗口尺寸

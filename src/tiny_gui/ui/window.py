@@ -1,16 +1,17 @@
 """Window 窗口组件
 
 窗口层是 UI 逻辑的入口：作为组件树根组件，管理生命周期、渲染循环、
-焦点状态（FocusManager）与浮层栈（OverlayStack），并持帧调度/动画管理。
+焦点状态（FocusManager）与窗口内容栈（ContentStack，Z 轴管理器：
+内容区 base + 浮层区 overlay），并持帧调度/动画管理。
 其余 UI 组件按职能拆分在 form/、display/、layouts/、navigation/、
 feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 """
 
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关
 import time
-from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
-from ..core import Color, EventLoop, FocusManager, OverlayStack, Rect, TimerManager, set_current_window
+from ..core import Color, ContentStack, EventLoop, FocusManager, Rect, TimerManager, set_current_window
 from ..core.events import EventType, ImePurpose
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
@@ -79,7 +80,7 @@ class Window(Component, IRootHost):
         return bytes(data)
 
     # Manager type annotations (for IDE autocomplete when using get_root_window())
-    overlay_stack: "OverlayStack"
+    content_stack: "ContentStack"
     focus_manager: "FocusManager"
     animation_manager: "AnimationManager"
     perf_stats: "Optional[PerfStats]"
@@ -169,11 +170,12 @@ class Window(Component, IRootHost):
             icon_path=icon_path,
         )
 
-        # 初始化浮层栈
-        self.overlay_stack = OverlayStack()
-        # find_component_at 缓存：按 overlay_stack.version 失效，避免每次 mousemove 重建集合
-        self._overlay_cache_version: int = -1
-        self._overlay_set_cache: set = set()
+        # 初始化窗口内容栈（Z 轴管理器：内容区 base + 浮层区 overlay）
+        # 内容区 = 窗口基础内容（add_child 注册）；浮层区 = Modal/Tooltip 等
+        self.content_stack = ContentStack()
+        # 内容栈派生缓存：按 content_stack.version 失效
+        self._content_cache_version: int = -1
+        self._entry_token_cache: Dict[Component, Tuple[Any, bool]] = {}
         self._overlay_has_opaque: bool = False
 
         # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
@@ -565,58 +567,112 @@ class Window(Component, IRootHost):
             return (0, 0)
         return get_system().get_cursor_position()
 
-    def add_child(self, child: Component):
-        """添加子组件"""
-        super().add_child(child)
+    # ==================== 子组件管理（内容栈条目同步） ====================
+    # 窗口全部内容都注册为内容栈条目：基础内容 → 内容区（base，add_child 注册）；
+    # 浮层组件（``_overlay_layer_name`` 声明）挂载时自注册到浮层区。
+    # ``_children``（组件树）负责挂载/布局/生命周期；内容栈负责渲染与命中的
+    # 顺序权威；本章节的方法保持两者同步。
 
-    def remove_child(self, child: Component):
-        """移除子组件（同时从浮层栈中清理）"""
-        self.overlay_stack.pop(child)
-        super().remove_child(child)
+    def _register_content_entry(self, child: Component):
+        """为窗口子组件补内容区条目（浮层组件自注册时跳过）。
+
+        浮层组件（Modal/Message 等）在 on_mount 中自注册到浮层区；先查
+        contains 再补条目，保证同一组件只有一条条目（push 对同组件先移除旧条目）。
+        """
+        stack = getattr(self, "content_stack", None)
+        if stack is None or child.parent is not self:
+            return
+        if stack.contains(child):
+            return
+        stack.add_content(child)
+
+    def add_child(self, child: Component):
+        """添加子组件（注册为内容区条目；浮层组件挂载时自注册到浮层区）"""
+        super().add_child(child)
+        self._register_content_entry(child)
 
     def insert_child(self, index: int, child: Component):
-        """在指定位置插入子组件"""
+        """在指定位置插入子组件（内容区条目按树内相对顺序插入）"""
         super().insert_child(index, child)
+        stack = getattr(self, "content_stack", None)
+        if stack is None or child.parent is not self or stack.contains(child):
+            return
+        pos = self._children.index(child)
+        content_comps = [e.component for e in stack.content_entries]
+        content_pos = sum(1 for c in self._children[:pos] if c in content_comps)
+        stack.add_content(child, index=content_pos)
+
+    def remove_child(self, child: Component):
+        """移除子组件（同时移除其内容栈条目）"""
+        self.content_stack.pop(child)
+        super().remove_child(child)
 
     def remove_child_at(self, index: int) -> Component:
-        """按索引移除子组件"""
+        """按索引移除子组件（同时移除其内容栈条目）"""
         child = self._children[index]
-        self.overlay_stack.pop(child)
+        self.content_stack.pop(child)
         return super().remove_child_at(index)
 
     def replace_child(self, old_child: Component, new_child: Component):
-        """替换子组件"""
-        self.overlay_stack.pop(old_child)
+        """替换子组件（内容区条目按原位置替换；浮层走自注册）"""
+        content_comps = [e.component for e in self.content_stack.content_entries]
+        old_pos = content_comps.index(old_child) if old_child in content_comps else None
+        self.content_stack.pop(old_child)
         super().replace_child(old_child, new_child)
+        if new_child.parent is self and not self.content_stack.contains(new_child):
+            self.content_stack.add_content(new_child, index=old_pos)
 
-    def _unmount_overlay_entries(self):
-        """卸载浮层栈内仍挂载的组件（浮层不在 _children 树中，需单独清理）。
+    def clear_children(self):
+        """清空所有子组件（同步清空其内容栈条目）"""
+        for child in list(self._children):
+            self.content_stack.pop(child)
+        super().clear_children()
 
-        幂等：已卸载的组件由 _is_mounted 守卫跳过。pop 只出栈不卸载，
-        因此窗口销毁/卸载时必须在此统一闭合浮层生命周期。
+    def swap_children(self, i: int, j: int):
+        """交换两个子组件的位置（同步交换内容区条目顺序）"""
+        content_comps = [e.component for e in self.content_stack.content_entries]
+        a = self._children[i]
+        b = self._children[j]
+        super().swap_children(i, j)
+        if a in content_comps and b in content_comps:
+            ia, ib = content_comps.index(a), content_comps.index(b)
+            self.content_stack.reorder(a, ib)
+            self.content_stack.reorder(b, ia)
+
+    def _unmount_detached_stack_entries(self):
+        """卸载不在窗口组件树中的内容栈条目组件（stack-only 浮层）。
+
+        幂等：已卸载的组件由 _is_mounted 守卫跳过。树内组件（含 Modal 等
+        同时注册在栈与组件树中的浮层）由组件树卸载路径统一处理；
+        栈内非树浮层（Select 下拉、Tooltip 等）必须在此闭合生命周期。
         """
-        if not hasattr(self, "overlay_stack"):
+        stack = getattr(self, "content_stack", None)
+        if stack is None:
             return
-        for entry in self.overlay_stack.entries:
+        children = self._children
+        for entry in stack.entries:
             component = entry.component
+            if any(c is component for c in children):
+                continue
             if getattr(component, "_is_mounted", False) and hasattr(component, "unmount"):
                 component.unmount()
 
     def unmount(self):
-        """窗口卸载：先卸载浮层栈组件，再走标准组件树卸载。"""
-        self._unmount_overlay_entries()
+        """窗口卸载：先卸载栈内非树组件（stack-only 浮层），再走标准组件树卸载。"""
+        self._unmount_detached_stack_entries()
         super().unmount()
 
     def find_component_at(self, x: float, y: float) -> Optional["Component"]:
         """
         查找包含指定坐标的子组件（Flutter Overlay 风格，顶层优先 + opaque 拦截）
 
-        核心逻辑：
-        1. 先从 OverlayStack 顶层往下查找，遇到 opaque entry 停止穿透
-        2. 如果 OverlayStack 未命中且无 opaque 拦截，再查找未注册的普通子组件
+        窗口内容全部注册在内容栈（内容区 + 浮层区）：
+        1. 从内容栈顶层往下查找（含内容区条目），遇 opaque entry 停止穿透
+        2. 未命中且存在可见 opaque 浮层 → 返回 None（浮层独占交互）
+        3. 兜底：未注册子组件（异常路径，按内容区参与命中）
 
-        性能优化：OverlayStack 的 render_list 集合和 opaque 拦截标志按 version 缓存，
-        避免每次鼠标移动都重建 set / 复制 entries 列表。
+        性能优化：条目 token 映射与 opaque 拦截标志按 content_stack.version
+        缓存，避免每次鼠标移动都重建集合。
 
         Args:
             x: X坐标（相对于窗口）
@@ -628,24 +684,23 @@ class Window(Component, IRootHost):
         if not self.visible or not self.contains_point(x, y):
             return None
 
-        # Flutter Overlay 风格：先从 OverlayStack 顶层查找
-        overlay_result = self.overlay_stack.find_component_at(
+        # Flutter Overlay 风格：内容栈顶层优先（内容区条目恒在最底）
+        stack_result = self.content_stack.find_component_at(
             x, y, lambda comp, cx, cy: comp.find_component_at(cx - comp.offset_x, cy - comp.offset_y)
         )
-        if overlay_result is not None:
-            return overlay_result  # type: ignore[no-any-return]
+        if stack_result is not None:
+            return stack_result  # type: ignore[no-any-return]
 
-        # 按 overlay_stack.version 缓存派生数据，避免每次 mousemove 重建
-        self._refresh_overlay_caches()
+        # 按 content_stack.version 缓存派生数据，避免每次 mousemove 重建
+        self._refresh_content_caches()
 
         # 检查是否有 opaque entry 拦截
         if self._overlay_has_opaque:
             return None
 
-        # 查找未注册到 OverlayStack 的普通子组件
-        overlay_components = self._overlay_set_cache
+        # 兜底：未注册到内容栈的普通子组件（正常路径下应不存在）
         for child in reversed(self._children):
-            if not child.visible or child in overlay_components:
+            if not child.visible or child in self._entry_token_cache:
                 continue
             child_x = x - child.offset_x
             child_y = y - child.offset_y
@@ -1025,39 +1080,53 @@ class Window(Component, IRootHost):
         """渲染器是否支持分层合成（可选能力，默认 False）"""
         return bool(getattr(self.renderer, "supports_layers", False))
 
-    def _refresh_overlay_caches(self) -> None:
-        """按 overlay_stack.version 刷新浮层派生缓存（渲染列表集合 / opaque 拦截）"""
-        version = self.overlay_stack.version
-        if version == self._overlay_cache_version:
+    def _refresh_content_caches(self) -> None:
+        """按 content_stack.version 刷新内容栈派生缓存
+
+        - ``_entry_token_cache``：组件 → (视觉组 token, is_content)；
+          内容区条目 → BASE_LAYER，浮层条目 → 组件自身（独立视觉组）
+        - ``_overlay_has_opaque``：是否存在可见 opaque 浮层条目（命中拦截用）
+        """
+        version = self.content_stack.version
+        if version == self._content_cache_version:
             return
-        self._overlay_cache_version = version
-        self._overlay_set_cache = set(self.overlay_stack.get_render_list())
-        self._overlay_has_opaque = any(
-            entry.opaque and getattr(entry.component, "visible", True)
-            for entry in self.overlay_stack._entries
-        )
+        self._content_cache_version = version
+        tokens: Dict[Component, Tuple[Any, bool]] = {}
+        has_opaque = False
+        for entry in self.content_stack.entries:
+            comp = entry.component
+            tokens[comp] = (BASE_LAYER if entry.is_content else comp, entry.is_content)
+            if entry.opaque and getattr(comp, "visible", True):
+                has_opaque = True
+        self._entry_token_cache = tokens
+        self._overlay_has_opaque = has_opaque
 
     def _layer_dirty_reports(self, component: Component) -> List[tuple]:
         """归因组件所属视觉组并给出保守脏区提示
 
-        返回 [(token, rect_or_None), ...]：组件可能被绘制的所有视觉组
-        （嵌套注册浮层的极端场景会命中多个，保守全标脏）+ 脏区提示。
+        归因规则（最内层条目 + 嵌套浮层保守全标）：
+        - 组件归属内容栈中距其最近的祖先条目：内容区条目 → BASE_LAYER，
+          浮层条目 → 组件自身（独立视觉组）；未注册（异常路径）→ BASE_LAYER
+        - 祖先链上存在多个浮层条目时（嵌套浮层极端场景）保守全部标脏；
+          内容区条目不再追加——内容区表面不含浮层子树内容（如 Dialog 的
+          Modal 双绘守卫），追加会破坏浮层隔离收益
 
-        脏区 = 组件在所属层表面内的绘制范围（组件到层根的 offset 链 +
+        脏区 = 组件在所属层表面内的绘制范围（组件到条目根的 offset 链 +
         ``paint_bounds()``，逻辑像素）。**仅为提示**：合并、裁剪、部分更新
         （表面 updateRect）与整组退化判定全部由渲染器统一处理。以下情况
         无法可靠计算，提示为 None（整组）：
         - 路径上存在绘制期变换（``_allows_subtree_culling=False``，如 Transform）
         - 绘制范围为空（尚未布局等）
-        - 命中多个视觉组（外层组的位置基准不同于内层）
+        - 命中多个浮层视觉组（外层组的位置基准不同于内层）
 
         契约：提示范围必须是**保守**的——重绘方（发起请求的组件或其应重绘
         的祖先）的绘制必须覆盖本次变化影响的全部区域。手动重定位子组件后
         仅重绘自身（不含容器）的场景，应改由覆盖新旧区域的容器发起重绘
         （ListView 滚动即如此，重绘视口容器）；无法保证时由容器层回退整组。
         """
-        self._refresh_overlay_caches()
-        tokens: List[Any] = []
+        self._refresh_content_caches()
+        overlay_tokens: List[Any] = []
+        content_token: Optional[Any] = None
         rect: Optional[Rect] = None
         reliable = True
         origin_x = 0.0
@@ -1071,13 +1140,17 @@ class Window(Component, IRootHost):
                 # 层绘制链：token.paint 平移 token.offset，其后逐级累加子组件 offset
                 origin_x += node.offset_x
                 origin_y += node.offset_y
-            if node in self._overlay_set_cache and node not in tokens:
-                tokens.append(node)
+            token_info = self._entry_token_cache.get(node)
+            if token_info is not None:
+                token, is_content = token_info
+                if is_content:
+                    if content_token is None:
+                        content_token = token
+                elif token not in overlay_tokens:
+                    overlay_tokens.append(token)
                 if first_token is None:
                     first_token = node
             node = node.parent
-        if not tokens:
-            tokens.append(BASE_LAYER)
         if reliable:
             try:
                 bx, by, bw, bh = component.paint_bounds()
@@ -1085,10 +1158,11 @@ class Window(Component, IRootHost):
                 bw = bh = 0.0
             if bw > 0 and bh > 0:
                 rect = Rect(origin_x + bx, origin_y + by, bw, bh)
-        if len(tokens) > 1:
-            # 多组命中：脏区只对最内层可靠，其余回退整组
-            return [(tokens[0], rect)] + [(token, None) for token in tokens[1:]]
-        return [(tokens[0], rect)]
+        if overlay_tokens:
+            # 多组命中：脏区只对最内层可靠，其余回退整组；
+            # 内容区条目不再追加（内容区表面不含浮层子树内容）
+            return [(overlay_tokens[0], rect)] + [(token, None) for token in overlay_tokens[1:]]
+        return [(content_token if content_token is not None else BASE_LAYER, rect)]
 
     def request_repaint_from(self, component: Component) -> None:
         """组件级重绘请求入口（Component.request_repaint 的统一落点）
@@ -1856,10 +1930,33 @@ class Window(Component, IRootHost):
                 if not self._frame_scheduled and self._platform_window is not None:
                     self._platform_window.invalidate_rect()
 
+    def _content_components(self) -> List[Component]:
+        """内容区组件列表（内容栈条目序 + 未注册子组件兜底）
+
+        内容区条目全部绘制到 BASE_LAYER（不新增视觉组）；未注册子组件
+        （异常路径，正常应不存在）按内容区兜底，保证不漏绘。
+        """
+        self._refresh_content_caches()
+        comps = [
+            entry.component
+            for entry in self.content_stack.content_entries
+            if entry.component.visible
+        ]
+        comps += [
+            child
+            for child in self._children
+            if child.visible and child not in self._entry_token_cache
+        ]
+        return comps
+
+    def _overlay_components(self) -> List[Component]:
+        """浮层区组件列表（按栈序；含不可见条目——隐藏条目保留视觉组表面复用）"""
+        return [entry.component for entry in self.content_stack.overlay_entries]
+
     def _paint_single_layer(self, hwnd, enable_perf: bool, timings, render_times) -> int:
         """单层渲染路径（原 _on_paint 绘制主体，行为保持不变）
 
-        所有内容（普通子树 + 浮层栈）绘制到单一渲染目标，整窗重绘。
+        所有内容（内容区子树 + 浮层区）绘制到单一渲染目标，整窗重绘。
         返回绘制的一级组件数量（perf 统计用）。
         """
         render_count = 0
@@ -1900,13 +1997,8 @@ class Window(Component, IRootHost):
                 t0 = time.perf_counter()
             # 视口剔除：声明窗口可见区（逻辑像素），paint 中跳过完全在区外的组件
             self._paint_clip_size = (self.width, self.height)
-            # Flutter Overlay 风格：渲染顺序 = 普通子组件 + OverlayStack 栈顺序
-            overlay_components = set(self.overlay_stack.get_render_list())
-            unregistered_children = [
-                child for child in self._children if child.visible and child not in overlay_components
-            ]
-            overlay_render_list = self.overlay_stack.get_render_list()
-            render_list = unregistered_children + overlay_render_list
+            # 渲染顺序 = 内容栈顺序（内容区在底，浮层区在上）
+            render_list = self._content_components() + self._overlay_components()
 
             for child in render_list:
                 if child.visible:
@@ -1973,13 +2065,10 @@ class Window(Component, IRootHost):
         if layout_ran:
             renderer.mark_all_layers_dirty(hwnd)
 
-        overlay_list = self.overlay_stack.get_render_list()
-        overlay_components = set(overlay_list)
-        base_children = [
-            child for child in self._children if child.visible and child not in overlay_components
-        ]
+        overlay_list = self._overlay_components()
+        base_children = self._content_components()
 
-        # 声明本帧视觉组（自底向上）：base 在底 + OverlayStack 栈序；
+        # 声明本帧视觉组（自底向上）：base 在底 + 浮层条目栈序；
         # 渲染器内部 diff 组集合/顺序并快照脏状态
         renderer.begin_layered_frame(hwnd, [BASE_LAYER] + list(overlay_list))
 
@@ -2128,9 +2217,9 @@ class Window(Component, IRootHost):
         # ✅ 移除主题切换监听
         theme_manager.remove_listener(self._on_theme_changed)
 
-        # 清理浮层栈
-        if hasattr(self, "overlay_stack"):
-            self.overlay_stack.clear()
+        # 清理窗口内容栈
+        if hasattr(self, "content_stack"):
+            self.content_stack.clear()
 
         # ✅ 释放窗口级渲染资源（渲染器实例与进程级工厂由 run() 退出时释放）
         if self._renderer is not None and self.hwnd:

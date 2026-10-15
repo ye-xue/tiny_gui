@@ -194,7 +194,7 @@ class Tooltip(Component):
                 if self._overlay is None:
                     self._overlay = _TooltipOverlay(self)
 
-                root.overlay_stack.push(self._overlay, layer_name="tooltip")
+                root.content_stack.push(self._overlay, layer_name="tooltip")
 
         self._request_bubble_repaint()
 
@@ -209,14 +209,14 @@ class Tooltip(Component):
 
         root = self.get_root_window()
         if root and self._overlay is not None:
-            root.overlay_stack.pop(self._overlay)
+            root.content_stack.pop(self._overlay)
 
         self._request_bubble_repaint()
 
     def _request_bubble_repaint(self):
         """标脏 tooltip 气泡实际所在视觉组。
 
-        气泡由 OverlayStack 中的 ``_TooltipOverlay`` 绘制（独立浮层视觉组），
+        气泡由内容栈浮层区的 ``_TooltipOverlay`` 绘制（独立浮层视觉组），
         而 Tooltip 组件本身在宿主组件树内（如 Select / Chart）——直接对 self
         调用 ``request_repaint()`` 会把脏标记归因到宿主所在组（base 层），
         分层渲染下气泡所在组永远干净、内容冻结（症状：长选项间移动时提示
@@ -236,7 +236,7 @@ class Tooltip(Component):
         if self._overlay is not None:
             root = self.get_root_window()
             if root:
-                root.overlay_stack.pop(self._overlay)
+                root.content_stack.pop(self._overlay)
             self._overlay = None
         super().unmount()
 
@@ -266,7 +266,7 @@ class Tooltip(Component):
             if root:
                 if self._overlay is None:
                     self._overlay = _TooltipOverlay(self)
-                root.overlay_stack.push(self._overlay, layer_name="tooltip")
+                root.content_stack.push(self._overlay, layer_name="tooltip")
             self._request_bubble_repaint()
         self._show_timer_id = None
 
@@ -285,7 +285,7 @@ class Tooltip(Component):
             self._visible_tooltip = False
             root = self.get_root_window()
             if root and self._overlay is not None:
-                root.overlay_stack.pop(self._overlay)
+                root.content_stack.pop(self._overlay)
             self._request_bubble_repaint()
 
     @staticmethod
