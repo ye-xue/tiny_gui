@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **窗口功能评审修复：KEY_UP 派发恢复 + 窗口事件语义收尾 + 断头链路补全 + 几何口径统一 + 清理收敛**：
+  - **KEY_UP 事件修复**：`Window.handle_event` 补 `KEY_UP` 分支（与 `KEY_DOWN` 共用 `_dispatch_key_event`：聚焦组件优先，无焦点时树遍历）——此前 `KEY_UP` 被整体丢弃，`on_key_up` / `on(KEY_UP)` 永不触发；`EventDispatcher.dispatch_key_to_tree` 改按 `event.type` 查回调（原硬编码 `KEY_DOWN`）；`handle_keyboard_event` 收敛为共享实现（消除双轨语义）
+  - **窗口事件语义收尾**：`WINDOW_RESIZE` 落地（标记重布局 + 重绘；逻辑尺寸与 `on_resize` 仍由 `_on_paint` 尺寸检测统一通知，不重复）；`WINDOW_MINIMIZE` 挂起帧循环（`_suspend_frame_loop`，停动画定时器）、`WINDOW_MAXIMIZE` / `WINDOW_RESTORE` 恢复（`_resume_frame_loop`，有活跃动画时重新调度）；删除永不存在的 `_on_window_state_change` 死钩子
+  - **断头链路补全（IWindow → UI）**：新增包装 `get_monitor` / `move_to_monitor` / `save_state` / `restore_state` / `enable_file_drop` / `start_drag` / `set_drag_region` / `clear_drag_region`；`run()` 的附加后配置抽为 `_finalize_platform_setup()`（默认图标 / 标题栏 / 文件拖放自动启用 / 托盘宿主；嵌入式宿主可复用）——构造时提供 `on_drop_files` 即自动 `DragAcceptFiles`，拖放链路不再断头；新增无边框拖拽 + 文件拖放示例 `examples/platform/demo_frameless.py`
+  - **几何口径统一（自定义缩放）**：`WindowsWindow.set_size` / `set_bounds` / `get_client_rect` 与 `Window.get_size` 统一按总缩放（系统 DPI × 自定义缩放）换算——修复 `scale_factor≠1` 时 `resize(w)` 被下一帧缩水为 `w/scale`、`get_size()` 与 `win.width` 互相矛盾
+  - **清理收敛**：`close()` / `_on_destroy()` 共用 `_teardown_window_runtime()`（移除双份清理）；删除死字段 `Window.class_name`；`perf_stats` 事件计时改为 `try/finally` 包裹全部分支（此前只有「未处理落空」的事件被统计，正常处理的鼠标/键盘事件全部漏计）
+  - **文档**：`GUIDE_event.md` 传播规则补充「Window 是传播边界」说明与 `KEY_DOWN` / `KEY_UP` 派发规则；示例 3 从失效的 `window.on(KEY_DOWN, capture=True)` 改为 `Shortcuts` 组件；修正过时导入路径；`demo_window.py` 的 `win.on(MOUSE_MOVE)` 死监听移到内容容器（真正生效）
+  - **测试**：新增窗口事件语义测试（`tests/ui/test_window_events.py`）、KEY_UP 组件可达性、perf_stats 事件口径、几何换算单测、IWindow→UI 能力可达性守卫（反射 + 别名/白名单，防止再现断头链路）；质量门禁 ruff 0 错误 / mypy 0 错误（168 文件）/ pytest 4919 passed, 4 skipped（2026-10-16 实测）
+
 - **BREAKING：窗口内容栈（Z 轴管理器）接管窗口全部内容（OverlayStack → ContentStack 全面改名）**：
   - **概念统一**：窗口全部内容注册为窗口内容栈（`core/content_stack.py`，`window.content_stack`）的条目，分两个分区——**内容区（base）**：基础内容经 `Window.add_child()` / `insert_child()` / `replace_child()` 自动注册（`layer_name="base"`，恒在浮层区之下、恒非 opaque；挂载时序由组件树管理）；**浮层区（overlay）**：浮层组件经 `_overlay_layer_name` 挂载自注册或 `push()` 直推（入栈即挂载）
   - **全面改名（BREAKING）**：`OverlayStack` → `ContentStack`、`OverlayEntry` → `ContentEntry`、`core/overlay.py` → `core/content_stack.py`、`window.overlay_stack` → `window.content_stack`、`docs/GUIDE_overlay.md` → `docs/GUIDE_content_stack.md`（浮层组件侧命名 `_overlay_layer_name` / `_OverlayComponentBase` 保持不变）

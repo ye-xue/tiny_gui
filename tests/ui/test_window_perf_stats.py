@@ -7,6 +7,7 @@
 - 未启用时无任何统计实例（零开销路径）
 """
 
+from tiny_gui.core.events import EventType
 from tiny_gui.ui import Column, Text, Window
 
 
@@ -74,3 +75,19 @@ class TestHeadlessPerfCollection:
         runner.pump_frame()
 
         assert getattr(win, "perf_stats", None) is None
+
+    def test_handled_events_are_recorded(self, headless_runner):
+        """被正常处理的鼠标/键盘事件也计入统计（回归：提前返回路径曾漏计）"""
+        win = Window(title="T", width=300, height=200, child=Text(text="hello"))
+        win.enable_perf_stats(True)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        runner.click(50, 15)  # 命中 Text：MOUSE_DOWN / MOUSE_UP 均在鼠标分支提前返回
+        runner.dispatch_key(EventType.KEY_DOWN, key_code=65)
+
+        summary = win.perf_stats.get_event_summary()
+        assert summary["event_count"] >= 3
+        assert summary["by_type"]["EventType.MOUSE_DOWN"]["count"] == 1
+        assert summary["by_type"]["EventType.MOUSE_UP"]["count"] == 1
+        assert summary["by_type"]["EventType.KEY_DOWN"]["count"] == 1

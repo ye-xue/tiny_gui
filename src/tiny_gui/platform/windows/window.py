@@ -338,13 +338,15 @@ class WindowsWindow(IWindow):
         设置窗口大小
 
         Args:
-            width: 新的宽度（逻辑像素）
-            height: 新的高度（逻辑像素）
+            width: 新的宽度（逻辑像素，含系统 DPI 与自定义缩放）
+            height: 新的高度（逻辑像素，含系统 DPI 与自定义缩放）
         """
-        # ✅ 将逻辑像素转换为物理像素
-        dpi_scale = self.get_dpi_scale()
-        physical_width = int(width * dpi_scale)
-        physical_height = int(height * dpi_scale)
+        # ✅ 逻辑像素 → 物理像素（get_total_scale = 系统 DPI × 自定义缩放）。
+        # 与窗口层逻辑尺寸的换算口径一致：缩放≠1 时 resize(w) 得到的窗口
+        # 逻辑宽度仍为 w（否则会被下一帧缩水为 w/scale）。
+        total_scale = self.get_total_scale()
+        physical_width = int(width * total_scale)
+        physical_height = int(height * total_scale)
 
         flags = 0x0010  # SWP_NOACTIVATE - 不激活窗口
         flags |= 0x0002  # SWP_NOMOVE - 不移动位置
@@ -362,13 +364,13 @@ class WindowsWindow(IWindow):
         Args:
             x: 新的 x 坐标（屏幕坐标）
             y: 新的 y 坐标（屏幕坐标）
-            width: 新的宽度（逻辑像素）
-            height: 新的高度（逻辑像素）
+            width: 新的宽度（逻辑像素，含系统 DPI 与自定义缩放）
+            height: 新的高度（逻辑像素，含系统 DPI 与自定义缩放）
         """
-        # ✅ 将逻辑像素转换为物理像素
-        dpi_scale = self.get_dpi_scale()
-        physical_width = int(width * dpi_scale)
-        physical_height = int(height * dpi_scale)
+        # ✅ 逻辑像素 → 物理像素（口径与 set_size 一致：系统 DPI × 自定义缩放）
+        total_scale = self.get_total_scale()
+        physical_width = int(width * total_scale)
+        physical_height = int(height * total_scale)
 
         flags = 0x0010  # SWP_NOACTIVATE - 不激活窗口
         flags |= 0x0004  # SWP_NOZORDER - 不改变 Z 顺序
@@ -421,16 +423,16 @@ class WindowsWindow(IWindow):
             return (0, 0)
 
     def get_client_rect(self) -> Rect:
-        """获取客户区矩形 - 返回逻辑像素"""
+        """获取客户区矩形 - 返回逻辑像素（含系统 DPI × 自定义缩放换算）"""
         rect = wintypes.RECT()
         user32.GetClientRect(self._hwnd, byref(rect))
 
-        # ✅ 将物理像素转换为逻辑像素
+        # ✅ 物理像素 → 逻辑像素（口径与窗口层逻辑尺寸换算一致）
         physical_width = rect.right - rect.left
         physical_height = rect.bottom - rect.top
-        dpi_scale = self.get_dpi_scale()
-        logical_width = int(physical_width / dpi_scale)
-        logical_height = int(physical_height / dpi_scale)
+        total_scale = self.get_total_scale()
+        logical_width = int(physical_width / total_scale)
+        logical_height = int(physical_height / total_scale)
 
         return Rect(rect.left, rect.top, logical_width, logical_height)
 

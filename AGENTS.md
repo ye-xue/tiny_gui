@@ -524,6 +524,7 @@ AnimationManager._ensure_running() → Window.request_repaint()
 - **先处理输入，再渲染**：`WM_TIMER` 是 Windows 最低优先级消息，用户输入事件（鼠标/键盘）总是先于动画帧处理
 - **One-shot 定时器**：`WM_TIMER` 触发后立即 `KillTimer`，在 `_on_paint` 中按需重新 `SetTimer`，避免定时器堆积
 - **`_frame_scheduled` 防重复**：当前帧未完成时不会重复调度，类似 Flutter 的 `_hasScheduledFrame`
+- **最小化挂起帧循环**：窗口最小化（`WINDOW_MINIMIZE`）时停止动画帧定时器（`_suspend_frame_loop`），恢复/最大化时若有活跃动画则重新调度（`_resume_frame_loop`）；不可见窗口不再持续渲染
 - **动态帧间隔**：通过 `GetDeviceCaps(VREFRESH)` 查询显示器实际刷新率，自动适配 60Hz/120Hz/144Hz 等不同显示器
 - **Delta 钳制**：`AnimationManager._MAX_DELTA = 1/15`（~67ms），防止窗口拖拽/挂起恢复后的动画大跳跃
 

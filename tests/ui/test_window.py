@@ -85,6 +85,172 @@ class TestWindowStateForwarding:
         assert win.is_maximized() is False
 
 
+class TestPlatformCapabilityForwarding:
+    """窗口能力包装必须转发到平台窗口（IWindow → UI 的断头链路补全）"""
+
+    @staticmethod
+    def _make_window():
+        from unittest.mock import MagicMock
+
+        win = Window(title="Test", width=400, height=300)
+        win._platform_window = MagicMock()
+        return win
+
+    def test_get_monitor_forwards(self):
+        win = self._make_window()
+        win._platform_window.get_monitor.return_value = "MON"
+        assert win.get_monitor() == "MON"
+
+    def test_move_to_monitor_forwards(self):
+        win = self._make_window()
+        win._platform_window.move_to_monitor.return_value = True
+        assert win.move_to_monitor("MON") is True
+        win._platform_window.move_to_monitor.assert_called_once_with("MON")
+
+    def test_save_and_restore_state_forward(self):
+        win = self._make_window()
+        win._platform_window.save_state.return_value = "STATE"
+        assert win.save_state() == "STATE"
+        win._platform_window.restore_state.return_value = True
+        assert win.restore_state("STATE") is True
+
+    def test_enable_file_drop_forwards(self):
+        win = self._make_window()
+        win.enable_file_drop()
+        win._platform_window.enable_file_drop.assert_called_once_with(True)
+        win.enable_file_drop(False)
+        win._platform_window.enable_file_drop.assert_called_with(False)
+
+    def test_drag_entrypoints_forward(self):
+        from tiny_gui.core import Rect
+
+        win = self._make_window()
+        win.start_drag()
+        win._platform_window.start_drag.assert_called_once()
+
+        rects = [Rect(0, 0, 100, 40)]
+        win.set_drag_region(rects)
+        win._platform_window.set_drag_region.assert_called_once_with(rects)
+
+        win.clear_drag_region()
+        win._platform_window.clear_drag_region.assert_called_once()
+
+    def test_get_size_divides_by_total_scale(self):
+        """get_size 的逻辑换算与 _on_paint 一致：除系统 DPI × 自定义缩放"""
+        win = self._make_window()
+        win._platform_window.get_size.return_value = (600, 300)
+        win._platform_window.get_dpi_scale.return_value = 2.0
+        win._scale_factor = 1.5
+        assert win.get_size() == (200, 100)
+
+    def test_no_platform_window_no_crash(self):
+        win = Window(title="Test", width=400, height=300)
+        assert win.get_monitor() is None
+        assert win.move_to_monitor(1) is False
+        assert win.save_state() is None
+        assert win.restore_state(None) is False
+        win.enable_file_drop()
+        win.start_drag()
+        win.set_drag_region([])
+        win.clear_drag_region()
+
+
+class TestFinalizePlatformSetup:
+    """附加平台窗口后的通用配置（run() 与嵌入式宿主复用）"""
+
+    @staticmethod
+    def _make_window(**kwargs):
+        from unittest.mock import MagicMock
+
+        win = Window(title="T", width=200, height=150, **kwargs)
+        win._platform_window = MagicMock()
+        return win
+
+    def test_enables_file_drop_when_callback_provided(self):
+        win = self._make_window(on_drop_files=lambda *a: None)
+        win._finalize_platform_setup()
+        win._platform_window.enable_file_drop.assert_called_once_with(True)
+
+    def test_does_not_enable_file_drop_without_callback(self):
+        win = self._make_window()
+        win._finalize_platform_setup()
+        win._platform_window.enable_file_drop.assert_not_called()
+
+    def test_applies_default_icon_and_title_bar(self):
+        win = self._make_window(title_bar=False)
+        win._finalize_platform_setup()
+        win._platform_window.set_icon.assert_called_once()
+        win._platform_window.set_title_bar_visible.assert_called_once_with(False)
+
+    def test_noop_without_platform_window(self):
+        win = Window(title="T", width=200, height=150)
+        win._finalize_platform_setup()  # 不应抛异常
+
+    def test_file_drop_enabled_on_headless(self, headless_runner):
+        win = Window(title="T", width=200, height=150, on_drop_files=lambda *a: None)
+        runner = headless_runner(win)
+        win._finalize_platform_setup()
+        methods = [c["method"] for c in runner.headless_window.calls]
+        assert "enable_file_drop" in methods
+
+
+class TestIWindowUiCoverage:
+    """IWindow 公开能力在 UI 层的可达性守卫（防止再现「平台有、UI 无入口」的断头链路）
+
+    每个 IWindow 公开成员必须满足其一：
+    1. Window 上存在同名成员（或类注解，如 hwnd）；
+    2. 在 ``_UI_ALIASES`` 中声明的等价入口存在；
+    3. 在 ``_INTERNAL_ONLY`` 白名单（平台/渲染管线内部驱动，不提供 UI 直呼入口）。
+    """
+
+    # 名称不同但语义等价的 UI 入口
+    _UI_ALIASES = {
+        "handle": "hwnd",
+        "set_title": "title",
+        "get_title": "title",
+        "set_position": "move_to",
+        "set_size": "resize",
+        "invalidate_rect": "invalidate",
+        "set_close_handler": "on_close",
+        "set_scale_factor": "scale_factor",
+        "get_scale_factor": "scale_factor",
+        "set_title_bar_visible": "show_title_bar",
+    }
+
+    # 平台/管线内部驱动（由 run()/close()/FocusManager/帧循环负责）
+    _INTERNAL_ONLY = {
+        "destroy",
+        "register_root_component",
+        "schedule_repaint",
+        "stop_animation_timer",
+        "get_dpi_scale",
+        "get_monitor_refresh_rate",
+        "capture_mouse",
+        "release_mouse_capture",
+        "create_message_pump",
+        "post_quit_message",
+    }
+
+    def test_every_iwindow_member_has_ui_entry_or_whitelist(self):
+        from tiny_gui.platform.window import IWindow
+
+        reachable = set(dir(Window)) | set(getattr(Window, "__annotations__", {}))
+        missing = []
+        for name, member in vars(IWindow).items():
+            if name.startswith("_"):
+                continue
+            if not callable(member) and not isinstance(member, property):
+                continue
+            if name in reachable or name in self._INTERNAL_ONLY:
+                continue
+            alias = self._UI_ALIASES.get(name)
+            if alias and alias in reachable:
+                continue
+            missing.append(name)
+
+        assert missing == [], f"IWindow 公开成员缺少 UI 入口（补包装或加入白名单）: {missing}"
+
+
 class _OverlayTracker(Component):
     """记录生命周期钩子（浮层栈清理测试用）"""
 

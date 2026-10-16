@@ -30,10 +30,12 @@ find_component_at()  →  确定目标组件
 
 ### 传播规则
 
-- **捕获阶段**：事件从 Window 沿组件树向下传播到目标组件，触发 `capture=True` 注册的回调
+- **捕获阶段**：事件沿目标组件的最外层祖先向目标组件向下传播，触发 `capture=True` 注册的回调
 - **目标阶段**：事件到达目标组件，触发 `on()` 注册的回调
-- **冒泡阶段**：事件从目标组件沿组件树向上传播回 Window，**再次触发** `on()` 注册的回调
+- **冒泡阶段**：事件从目标组件沿祖先链向上传播，**再次触发** `on()` 注册的回调
 - 任何阶段调用 `event.stop_propagation()` 都会停止后续传播
+- **Window 是传播边界**：`window.on(...)` 注册的监听器不被派发；窗口级事件使用构造回调
+  （`on_resize` / `on_window_focus` / `on_drop_files` 等），或注册在覆盖全窗的根内容容器上
 
 ### event_phase 属性
 
@@ -62,7 +64,7 @@ def handler(event):
 与 Web `addEventListener` 行为一致。默认注册的回调在**目标阶段和冒泡阶段**都会被调用；设置 `capture=True` 时，回调只在**捕获阶段**被调用。
 
 ```python
-from tiny_gui.platform.events import EventType
+from tiny_gui.core.events import EventType
 
 button = Button(text="点击我")
 
@@ -102,7 +104,7 @@ Spinner 组件在 loading 时通过重写 `find_component_at`（hit-testing 层�
 
 ```python
 from tiny_gui.ui import Spinner, Button
-from tiny_gui.platform.events import EventType
+from tiny_gui.core.events import EventType
 from tiny_gui.platform.window import CursorType
 
 class Spinner(Component):
@@ -138,7 +140,7 @@ class Spinner(Component):
 
 ```python
 from tiny_gui.ui import Column, Button
-from tiny_gui.platform.events import EventType
+from tiny_gui.core.events import EventType
 
 toolbar = Column(children=[
     Button(text="新建", on_click=lambda: None),
@@ -152,10 +154,16 @@ toolbar.on(EventType.MOUSE_CLICK, lambda e: print(f"工具栏按钮被点击: {e
 
 ### 示例3：全局快捷键拦截
 
-```python
-from tiny_gui.platform.events import EventType
+Window 是传播边界，`window.on(...)` 不会被派发；全局快捷键使用 `Shortcuts` 组件
+（注册 `KEY_DOWN` 拦截，聚焦组件存在时沿冒泡链命中，无聚焦组件时由树遍历命中）：
 
-window.on(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e), capture=True)
+```python
+from tiny_gui.ui import Actions, Shortcut, Shortcuts
+
+Shortcuts(
+    shortcuts={Shortcut(key="ctrl+s"): "save"},
+    child=Actions(actions={"save": do_save}, child=MyPage()),
+)
 ```
 
 ## 与 Web DOM 事件模型对比
@@ -189,9 +197,13 @@ window.on(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e), capture=True)
 8. **鼠标捕获与平台层联动**：`focus_manager.request_mouse_capture()` 自动同步
    SetCapture，拖拽出窗口仍能收到 MOUSE_MOVE / MOUSE_UP；系统夺走捕获
    （如 Alt+Tab，WM_CAPTURECHANGED）时自动清理逻辑捕获状态
+9. **键盘事件派发**：`KEY_DOWN` / `KEY_UP` 优先派发给聚焦组件（走捕获/目标/冒泡
+   三阶段）；无聚焦组件时对整棵组件树做一次深度优先派发（命中即停）
 
 ## 相关文件
 
 - `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
-- `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_event` / `_dispatch_capturing` / `_dispatch_bubbling` 实现
+- `src/tiny_gui/ui/event_dispatcher.py` — 三阶段事件流与悬停追踪（`EventDispatcher`）
+- `src/tiny_gui/ui/click_synthesizer.py` — CLICK / DOUBLE_CLICK / TRIPLE_CLICK 合成（`ClickSynthesizer`）
+- `src/tiny_gui/ui/window.py` — Window 事件分发入口（`handle_event` / `_route_event`，分发委托给 EventDispatcher）
 - `src/tiny_gui/core/events.py` — Event 基类，`event_phase` / `stop_propagation` / `prevent_default` 定义

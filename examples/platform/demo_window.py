@@ -158,7 +158,7 @@ def demo_window_features():
     follow_btn.on(EventType.MOUSE_MOVE, on_btn_mouse_move)
     follow_btn.on(EventType.MOUSE_UP, on_btn_mouse_up)
 
-    # -- 实时刷新光标/鼠标按键（利用 MOUSE_MOVE 在窗口层面更新）--
+    # -- 实时刷新光标/鼠标按键（内容容器监听 MOUSE_MOVE，注册见文件末尾）--
     def on_win_mouse_move(event):
         # 仅更新光标与按键信号，不阻止事件传播
         cx, cy = win.get_cursor_position()
@@ -175,8 +175,6 @@ def demo_window_features():
         if middle:
             parts.append("中")
         set_mouse_btn_text(f"鼠标按键: {'+'.join(parts) if parts else '无'}")
-
-    win.on(EventType.MOUSE_MOVE, on_win_mouse_move)
 
     # ==================== 1. 窗口信息 ====================
     info_section = Column(
@@ -769,6 +767,9 @@ def demo_window_features():
         padding=20,
     )
 
+    # 窗口是三阶段事件流的传播边界（win.on() 注册的监听器不被派发），
+    # 因此 MOUSE_MOVE 监听注册在覆盖全窗的内容容器上，随事件冒泡实时刷新。
+    content.on(EventType.MOUSE_MOVE, on_win_mouse_move)
     win.add_child(content)
     update_info()
     win.run()

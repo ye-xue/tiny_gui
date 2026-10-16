@@ -19,9 +19,11 @@ from ..platform import (
     BASE_LAYER,
     CursorType,
     IRootHost,
+    MonitorInfo,
     PlatformRenderer,
     PlatformWindow,
     TaskbarProgressState,
+    WindowState,
     get_system,
 )
 from ..platform.system import ActivationReason, TrayMenuItem
@@ -152,7 +154,6 @@ class Window(Component, IRootHost):
         self._platform_window: Optional[Any] = None  # 由 run() 创建，对应 self.hwnd 的每窗口抽象
         self._platform_binding: Optional[tuple] = None  # attach_platform 前的绑定备份（headless 接入）
         self._children = []
-        self.class_name = f"CustomGUI_Window_{id(self)}"
         self._width = 0
         self._height = 0
         self._router = router
@@ -224,6 +225,9 @@ class Window(Component, IRootHost):
         # ✅ 帧调度标志（类似Flutter的_hasScheduledFrame）
         # 防止在当前帧未完成时重复调度下一帧
         self._frame_scheduled = False
+
+        # ✅ 动画帧循环挂起标志（窗口最小化时暂停；恢复/最大化时重新调度）
+        self._animations_paused = False
 
         # ✅ 布局脏标记（类似Flutter的_markNeedsLayout）
         # True = 需要重新布局，False = 仅重绘（跳过layout计算）
@@ -451,19 +455,8 @@ class Window(Component, IRootHost):
         # ✅ 注意：不需要在这里调用_ensure_running()
         # register 会在窗口准备好后自动启动动画
 
-        # ✅ 设置默认图标（如果没有指定 icon_path）
-        if not self.icon_path:
-            if Window._default_icon_data is None:
-                Window._default_icon_data = Window._generate_default_icon(Window._default_icon_size)
-            platform_window.set_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
-
-        # ✅ 标题栏控制：如果构造时指定 title_bar=False，隐藏标题栏
-        if not self._title_bar:
-            platform_window.set_title_bar_visible(False)
-
-        # ✅ 托盘模式：若已 bind_tray，同步对话框宿主窗口（tray 本身已在 bind_tray 中配置并 show）
-        if self._tray_bound and self._system and self.hwnd:
-            self._system.dialogs.set_owner_window(self.hwnd)
+        # ✅ 平台窗口附加后的通用配置（默认图标 / 标题栏 / 文件拖放 / 托盘宿主）
+        self._finalize_platform_setup()
 
         # ✅ 调用 on_ready 回调（窗口和托盘已创建，可设置图标等）
         if self._on_ready:
@@ -740,10 +733,11 @@ class Window(Component, IRootHost):
 
         physical_width, physical_height = self._platform_window.get_size()
 
-        # 转换为逻辑尺寸（考虑 DPI 缩放）
+        # 转换为逻辑尺寸（系统 DPI × 自定义缩放；与 _on_paint 的换算口径一致）
         dpi_scale = self._platform_window.get_dpi_scale()
-        logical_width = int(physical_width / dpi_scale)
-        logical_height = int(physical_height / dpi_scale)
+        total_scale = dpi_scale * getattr(self, "_scale_factor", 1.0)
+        logical_width = int(physical_width / total_scale)
+        logical_height = int(physical_height / total_scale)
 
         return (logical_width, logical_height)
 
@@ -1245,6 +1239,97 @@ class Window(Component, IRootHost):
             return self._platform_window.get_refresh_rate()  # type: ignore[no-any-return]
         return 0
 
+    # ==================== 显示器 ====================
+    def get_monitor(self) -> Optional[MonitorInfo]:
+        """获取窗口所在显示器信息
+
+        Returns:
+            MonitorInfo（物理像素坐标 + dpi_scale + refresh_rate）；未就绪返回 None
+        """
+        if self._platform_window is None:
+            return None
+        return self._platform_window.get_monitor()  # type: ignore[no-any-return]
+
+    def move_to_monitor(self, monitor_handle) -> bool:
+        """将窗口移动到指定显示器
+
+        保持窗口在源工作区的相对位置比例，迁移到目标工作区的对应位置。
+        monitor_handle 可来自 ``get_monitor().handle`` 或
+        ``get_system().get_monitors()``。
+
+        Args:
+            monitor_handle: 目标显示器句柄（平台特定类型）
+
+        Returns:
+            移动成功返回 True
+        """
+        if self._platform_window is None:
+            return False
+        return bool(self._platform_window.move_to_monitor(monitor_handle))
+
+    # ==================== 状态持久化 ====================
+    def save_state(self) -> Optional[WindowState]:
+        """保存窗口状态快照（位置/尺寸/最大化/最小化状态，用于持久化）
+
+        Returns:
+            WindowState 快照；未就绪或失败返回 None
+        """
+        if self._platform_window is None:
+            return None
+        return self._platform_window.save_state()  # type: ignore[no-any-return]
+
+    def restore_state(self, state: WindowState) -> bool:
+        """恢复 ``save_state()`` 保存的窗口状态
+
+        Args:
+            state: 由 ``save_state()`` 返回的状态快照
+
+        Returns:
+            恢复成功返回 True
+        """
+        if self._platform_window is None or state is None:
+            return False
+        return bool(self._platform_window.restore_state(state))
+
+    # ==================== 文件拖放 ====================
+    def enable_file_drop(self, enabled: bool = True):
+        """启用/禁用文件拖放（从资源管理器拖入文件触发 ``on_drop_files`` 回调）
+
+        构造时已提供 ``on_drop_files`` 的窗口由 ``run()`` 自动启用；
+        运行期后赋值回调时需显式调用本方法。
+
+        Args:
+            enabled: True 启用，False 禁用
+        """
+        if self._platform_window is not None:
+            self._platform_window.enable_file_drop(enabled)
+
+    # ==================== 无边框拖拽 ====================
+    def start_drag(self):
+        """启动无边框窗口拖拽（由系统接管，窗口跟随鼠标移动）
+
+        应在自定义标题栏组件的 MOUSE_DOWN 事件回调中调用。
+        也可以改用 ``set_drag_region()`` 声明静态可拖拽区域（无需事件回调）。
+        """
+        if self._platform_window is not None:
+            self._platform_window.start_drag()
+
+    def set_drag_region(self, rects: List[Rect]):
+        """设置可拖拽区域（区域内 ``WM_NCHITTEST`` 返回 HTCAPTION，窗口可被拖动）
+
+        通常用于无边框窗口的自定义标题栏；区域为逻辑像素、客户区坐标。
+
+        Args:
+            rects: 可拖拽矩形列表（``Rect``，逻辑像素）
+        """
+        if self._platform_window is not None:
+            self._platform_window.set_drag_region(list(rects) if rects else [])
+
+    def clear_drag_region(self):
+        """清除可拖拽区域（恢复默认命中测试）"""
+        if self._platform_window is not None:
+            self._platform_window.clear_drag_region()
+
     # ==================== IME 输入法控制 ====================
     def set_ime_allowed(self, allowed: bool):
         """
@@ -1296,12 +1381,25 @@ class Window(Component, IRootHost):
         2. 目标阶段（Target）：触发目标组件的事件
         3. 冒泡阶段（Bubbling）：从目标向上传播回 Window
 
+        注：Window 是三阶段传播的边界节点，其自身 ``on()`` 回调不被派发
+        （窗口级事件使用构造回调，如 ``on_resize`` / ``on_window_focus``）。
+
+        性能统计：计时包裹全部分支（含提前返回路径），启用 perf_stats 时记录；
+        实际分派逻辑见 ``_route_event``。
+
         Args:
             event: 事件对象
         """
-        # ✅ 性能统计：记录事件处理开始时间
-        event_start = time.perf_counter()
+        perf_stats = getattr(self, "perf_stats", None)
+        event_start = time.perf_counter() if perf_stats is not None else 0.0
+        try:
+            self._route_event(event)
+        finally:
+            if perf_stats is not None:
+                perf_stats.record_event(str(event.type), (time.perf_counter() - event_start) * 1000)
 
+    def _route_event(self, event):
+        """事件路由主体（由 ``handle_event`` 调用，耗时统计由外层负责）"""
         from ..core.events import MouseInputEvent
 
         # ✅ 对于鼠标事件，先查找目标组件
@@ -1380,9 +1478,26 @@ class Window(Component, IRootHost):
             event.stop_propagation()
             return
 
-        elif event.type in (EventType.WINDOW_MINIMIZE, EventType.WINDOW_MAXIMIZE, EventType.WINDOW_RESTORE):
-            if hasattr(self, "_on_window_state_change"):
-                self._on_window_state_change(event.type)
+        elif event.type == EventType.WINDOW_MINIMIZE:
+            # 最小化：挂起帧循环（不可见窗口不再持续渲染）
+            self._suspend_frame_loop()
+            event.stop_propagation()
+            return
+
+        elif event.type in (EventType.WINDOW_MAXIMIZE, EventType.WINDOW_RESTORE):
+            # 恢复/最大化：标记重布局 + 重绘，并恢复帧循环（有活跃动画时重新调度）
+            self._needs_layout = True
+            self.request_repaint()
+            self._resume_frame_loop()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_RESIZE:
+            # 尺寸变化：标记重布局 + 请求重绘。
+            # 逻辑尺寸更新与 on_resize 通知由 _on_paint 的尺寸检测统一负责
+            # （避免同一尺寸变化被事件与绘制两条路径重复通知）。
+            self._needs_layout = True
+            self.request_repaint()
             event.stop_propagation()
             return
 
@@ -1449,13 +1564,8 @@ class Window(Component, IRootHost):
             event.stop_propagation()
             return
 
-        elif event.type == EventType.KEY_DOWN:
-            focused = self.focus_manager.get_focused()
-            if focused:
-                event.target = focused
-                self._dispatch_event(event, focused)
-            else:
-                self._dispatcher.dispatch_key_to_tree(event)
+        elif event.type in (EventType.KEY_DOWN, EventType.KEY_UP):
+            self._dispatch_key_event(event)
             event.stop_propagation()
             return
 
@@ -1496,21 +1606,10 @@ class Window(Component, IRootHost):
                 event.stop_propagation()
                 return
 
-        # ✅ 性能统计：记录事件处理耗时
-        event_time = (time.perf_counter() - event_start) * 1000
-        perf_stats = getattr(self, "perf_stats", None)
-        if perf_stats is not None:
-            perf_stats.record_event(str(event.type), event_time)
+    def _dispatch_key_event(self, event):
+        """键盘事件统一派发（KEY_DOWN / KEY_UP 共用）
 
-    def handle_keyboard_event(self, event):
-        """
-        处理键盘事件（由平台层调用）
-
-        Args:
-            event: 键盘事件对象
-
-        Returns:
-            bool: 如果事件被处理返回 True，否则返回 False
+        聚焦组件优先；无聚焦组件时按树遍历（深度优先，命中即停）。
         """
         focused = self.focus_manager.get_focused()
         if focused:
@@ -1518,6 +1617,18 @@ class Window(Component, IRootHost):
             self._dispatch_event(event, focused)
         else:
             self._dispatcher.dispatch_key_to_tree(event)
+
+    def handle_keyboard_event(self, event):
+        """
+        处理键盘事件（KEY_DOWN / KEY_UP 直呼入口，与 ``handle_event`` 键盘分支同一实现）
+
+        Args:
+            event: 键盘事件对象
+
+        Returns:
+            bool: 如果事件被处理返回 True，否则返回 False
+        """
+        self._dispatch_key_event(event)
         return getattr(event, "is_stopped", False)
 
     def handle_char_input(self, char_code: int) -> bool:
@@ -1665,6 +1776,10 @@ class Window(Component, IRootHost):
         供 headless 测试与嵌入式宿主使用的公开接入点，避免私有属性注入。
         ``run()`` 内部也通过此方法绑定平台窗口。
 
+        注意：attach 本身只做绑定与挂载；默认图标 / 标题栏 / 文件拖放等
+        「附加后配置」由 ``_finalize_platform_setup()`` 统一应用（``run()``
+        自动调用，嵌入式宿主如需同等行为请自行调用一次）。
+
         Args:
             platform_window: IWindow 实现实例
             renderer: 可选渲染器；None 表示保留当前渲染器
@@ -1693,6 +1808,39 @@ class Window(Component, IRootHost):
         else:
             self._platform_window = None
             self.hwnd = None
+
+    def _finalize_platform_setup(self):
+        """附加平台窗口后的通用配置（``run()`` 自动调用；嵌入式宿主可复用）
+
+        - 默认图标（未指定 ``icon_path`` 时使用内置图标）
+        - 标题栏可见性（构造 ``title_bar=False`` 时隐藏系统标题栏）
+        - 文件拖放自动启用（构造时已提供 ``on_drop_files`` 回调；运行期后赋值
+          请显式调用 ``enable_file_drop()``）
+        - 托盘模式对话框宿主窗口同步
+        """
+        platform_window = self._platform_window
+        if platform_window is None:
+            return
+
+        # 默认图标（类级缓存，进程内只生成一次）
+        if not self.icon_path:
+            if Window._default_icon_data is None:
+                Window._default_icon_data = Window._generate_default_icon(Window._default_icon_size)
+            platform_window.set_icon(
+                Window._default_icon_data, Window._default_icon_size, Window._default_icon_size
+            )
+
+        # 标题栏控制：如果构造时指定 title_bar=False，隐藏标题栏
+        if not self._title_bar:
+            platform_window.set_title_bar_visible(False)
+
+        # 文件拖放：构造时提供回调则自动启用（平台层 DragAcceptFiles）
+        if self.on_drop_files is not None:
+            platform_window.enable_file_drop(True)
+
+        # 托盘模式：若已 bind_tray，同步对话框宿主窗口（tray 本身已在 bind_tray 中配置并 show）
+        if self._tray_bound and self._system and self.hwnd:
+            self._system.dialogs.set_owner_window(self.hwnd)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
@@ -1805,6 +1953,33 @@ class Window(Component, IRootHost):
 
         clear(self)
 
+    # ==================== 帧循环挂起/恢复（最小化暂停渲染） ====================
+
+    def _suspend_frame_loop(self):
+        """挂起帧循环（最小化时调用）：停止动画帧定时器，不再调度新帧
+
+        动画状态保留在 AnimationManager 中；恢复（``_resume_frame_loop``）时
+        若仍有活跃动画，帧循环重新调度。
+        """
+        self._animations_paused = True
+        self._frame_scheduled = False
+        if self._platform_window is not None:
+            self._platform_window.stop_animation_timer()
+
+    def _resume_frame_loop(self):
+        """恢复帧循环（最小化恢复/最大化时调用）：有活跃动画且无在途帧时重新调度"""
+        was_paused = self._animations_paused
+        self._animations_paused = False
+        if not was_paused:
+            return
+        if (
+            self._platform_window is not None
+            and self.animation_manager.has_active_animations()
+            and not self._frame_scheduled
+        ):
+            self._frame_scheduled = True
+            self._platform_window.schedule_repaint()
+
     def _on_paint(self, hwnd):
         """
         绘制事件 - Flutter 风格帧调度 + 布局系统
@@ -1890,7 +2065,7 @@ class Window(Component, IRootHost):
                 # 单层渲染：整窗绘制到单一渲染目标（原行为）
                 render_count = self._paint_single_layer(hwnd, enable_perf, timings, render_times)
 
-            if has_active_animations:
+            if has_active_animations and not self._animations_paused:
                 if not self._frame_scheduled:
                     self._frame_scheduled = True
                     if self._platform_window is not None:
@@ -2194,15 +2369,8 @@ class Window(Component, IRootHost):
             self._tray_bound = False
             self._system = None
 
-        # ✅ 触发组件卸载生命周期（递归卸载子组件 + 浮层，幂等）
-        self.unmount()
-
-        # ✅ 清理动画管理器
-        if hasattr(self, "animation_manager"):
-            self.animation_manager.cleanup()
-
-        # ✅ 清理焦点管理器
-        self.focus_manager.cleanup()
+        # ✅ 释放窗口级运行时资源（组件树 / 动画 / 焦点 / 渲染器窗口资源，幂等）
+        self._teardown_window_runtime()
 
         # ✅ 清理定时器管理器
         timer_manager = getattr(self, "timer_manager", None)
@@ -2220,10 +2388,6 @@ class Window(Component, IRootHost):
         # 清理窗口内容栈
         if hasattr(self, "content_stack"):
             self.content_stack.clear()
-
-        # ✅ 释放窗口级渲染资源（渲染器实例与进程级工厂由 run() 退出时释放）
-        if self._renderer is not None and self.hwnd:
-            self._renderer.cleanup(self.hwnd)
 
         # ✅ 销毁窗口
         if platform_window is not None:
@@ -2248,6 +2412,20 @@ class Window(Component, IRootHost):
         self._platform_window = None
         self._platform_binding = None
 
+    def _teardown_window_runtime(self):
+        """释放窗口级运行时资源（``close()`` 与平台销毁路径共用，幂等）
+
+        - 卸载组件树与浮层（订阅 / 生命周期钩子）
+        - 清理动画管理器 / 焦点管理器
+        - 释放窗口级渲染资源（``renderer.cleanup(hwnd)``，内部 pop，重复调用为 no-op）
+        """
+        self.unmount()
+        if hasattr(self, "animation_manager"):
+            self.animation_manager.cleanup()
+        self.focus_manager.cleanup()
+        if self._renderer is not None and self.hwnd:
+            self._renderer.cleanup(self.hwnd)
+
     def _on_destroy(self):
         """平台销毁事件处理（幂等）
 
@@ -2264,19 +2442,8 @@ class Window(Component, IRootHost):
         if perf_stats is not None:
             perf_stats.print_full_report()
 
-        # ✅ 清理动画管理器
-        if hasattr(self, "animation_manager"):
-            self.animation_manager.cleanup()
-
-        # ✅ 清理焦点管理器
-        self.focus_manager.cleanup()
-
-        # ✅ 释放窗口级渲染资源（cleanup 内部 pop，重复调用为 no-op）
-        if self._renderer is not None and self.hwnd:
-            self._renderer.cleanup(self.hwnd)
-
-        # ✅ 卸载组件树与浮层（幂等；close() 已卸载时为空操作）
-        self.unmount()
+        # ✅ 释放窗口级运行时资源（幂等；close() 已释放时为空操作）
+        self._teardown_window_runtime()
 
         # ✅ 非 close() 路径（平台直接销毁）：通知事件循环退出
         if not self._closed and self._platform_window is not None:

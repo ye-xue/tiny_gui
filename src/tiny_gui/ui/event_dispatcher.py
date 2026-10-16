@@ -99,10 +99,10 @@ class EventDispatcher:
             current = current.parent
 
     def dispatch_key_to_tree(self, event) -> None:
-        """无焦点组件时的 KEY_DOWN 树遍历（深度优先，命中即停）"""
+        """无焦点组件时的键盘事件树遍历（深度优先，命中即停；KEY_DOWN / KEY_UP 共用）"""
 
         def _dispatch_recursive(component) -> bool:
-            callbacks = getattr(component, "_event_callbacks", {}).get(EventType.KEY_DOWN)
+            callbacks = getattr(component, "_event_callbacks", {}).get(event.type)
             if callbacks:
                 for cb in list(callbacks):
                     try:

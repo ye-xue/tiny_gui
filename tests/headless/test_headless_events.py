@@ -235,6 +235,29 @@ class TestKeyEvents:
         downs = [e for e in captured if e.type == EventType.KEY_DOWN]
         assert downs[0].key.char == "a"
 
+    def test_key_up_reaches_focused_component(self, headless_runner):
+        """KEY_UP 应派发到聚焦组件（与 KEY_DOWN 同一路径；回归：曾整体丢失）"""
+        inp = Input()
+        win = Window(title="T", width=400, height=300, child=inp)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        runner.click(50, 15)
+        received = []
+        inp.on(EventType.KEY_UP, lambda e: received.append(e.key.key_code))
+        runner.dispatch_key(EventType.KEY_UP, key_code=65)
+        assert received == [65]
+
+    def test_key_up_without_focus_falls_back_to_tree(self, headless_runner):
+        """无聚焦组件时 KEY_UP 与 KEY_DOWN 一致：树遍历命中即停"""
+        received = []
+        target = Text("hi")
+        target.on(EventType.KEY_UP, lambda e: received.append(1))
+        win = Window(title="T", width=400, height=300, child=target)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        runner.dispatch_key(EventType.KEY_UP, key_code=27)
+        assert received == [1]
+
 
 # ==================== dispatch_char / type_text ====================
 

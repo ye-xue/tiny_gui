@@ -168,3 +168,77 @@ class TestWindowCoordinateHelpers:
         from tiny_gui.platform.windows.coordinates import decode_point, is_negative_one_point
 
         assert is_negative_one_point(decode_point(0xFFFFFFFF)) is True
+
+
+class TestWindowGeometryScale:
+    """WindowsWindow 几何换算：逻辑像素 ↔ 物理像素统一用总缩放（系统 DPI × 自定义缩放）
+
+    回归：set_size/set_bounds/get_client_rect 曾只除/乘系统 DPI，忽略自定义
+    scale_factor —— 缩放≠1 时 resize 后的逻辑尺寸会被 _on_paint 缩水。
+    """
+
+    def _make_window(self, monkeypatch, dpi_scale=1.0, scale_factor=1.0):
+        from tiny_gui.platform.windows import window as win_mod
+
+        win = object.__new__(win_mod.WindowsWindow)
+        win._hwnd = 123
+        win._scale_factor = scale_factor
+        monkeypatch.setattr(win, "get_dpi_scale", lambda: dpi_scale)
+        return win, win_mod
+
+    def test_set_size_uses_total_scale(self, monkeypatch):
+        win, win_mod = self._make_window(monkeypatch, dpi_scale=2.0, scale_factor=1.5)
+        captured = {}
+
+        def fake_set_window_pos(hwnd, insert_after, x, y, w, h, flags):
+            captured["size"] = (w, h)
+            return 1
+
+        monkeypatch.setattr(win_mod.user32, "SetWindowPos", fake_set_window_pos)
+        win.set_size(200, 100)
+        assert captured["size"] == (600, 300)  # 200×(2.0×1.5), 100×(2.0×1.5)
+
+    def test_set_bounds_uses_total_scale(self, monkeypatch):
+        win, win_mod = self._make_window(monkeypatch, dpi_scale=1.0, scale_factor=2.0)
+        captured = {}
+
+        def fake_set_window_pos(hwnd, insert_after, x, y, w, h, flags):
+            captured["bounds"] = (x, y, w, h)
+            return 1
+
+        monkeypatch.setattr(win_mod.user32, "SetWindowPos", fake_set_window_pos)
+        win.set_bounds(10, 20, 300, 150)
+        assert captured["bounds"] == (10, 20, 600, 300)
+
+    def test_get_client_rect_divides_by_total_scale(self, monkeypatch):
+        from tiny_gui.core import Rect
+
+        win, win_mod = self._make_window(monkeypatch, dpi_scale=2.0, scale_factor=1.5)
+
+        def fake_get_client_rect(hwnd, ref):
+            ref._obj.left = 0
+            ref._obj.top = 0
+            ref._obj.right = 600
+            ref._obj.bottom = 300
+            return 1
+
+        monkeypatch.setattr(win_mod.user32, "GetClientRect", fake_get_client_rect)
+        assert win.get_client_rect() == Rect(0, 0, 200, 100)
+
+    def test_resize_round_trip_consistency(self, monkeypatch):
+        """set_size(w) 后按总缩放反算逻辑宽度应仍为 w（回归：曾被缩水）"""
+        win, win_mod = self._make_window(monkeypatch, dpi_scale=1.25, scale_factor=1.5)
+        captured = {}
+
+        def fake_set_window_pos(hwnd, insert_after, x, y, w, h, flags):
+            captured["physical"] = (w, h)
+            return 1
+
+        monkeypatch.setattr(win_mod.user32, "SetWindowPos", fake_set_window_pos)
+        # 取总缩放（1.875）下物理像素为整数的组合：750/1.875=400、600/1.875=320
+        win.set_size(400, 320)
+
+        pw, ph = captured["physical"]
+        total = win.get_total_scale()
+        assert int(pw / total) == 400
+        assert int(ph / total) == 320
