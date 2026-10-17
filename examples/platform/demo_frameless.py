@@ -49,7 +49,7 @@ def demo_frameless_window():
         color=theme_manager.current_theme.fill_tertiary,
         child=Row(
             children=[
-                Text("无边框窗口 · 拖动此区域移动窗口", font_size=13),
+                Text("无边框窗口 · 拖动此区域移动窗口", font_size=14),
                 Button("✕", only_text=True, on_click=lambda: win.close()),
             ],
             main_axis_align="space_between",
@@ -63,8 +63,8 @@ def demo_frameless_window():
         child=Column(
             children=[
                 Text("自定义标题栏（title_bar=False）", font_size=18, bold=True),
-                Text("标题栏由组件自绘；MOUSE_DOWN 中调用 win.start_drag() 完成拖拽。", font_size=13),
-                Text(drop_text, font_size=13),
+                Text("标题栏由组件自绘；MOUSE_DOWN 中调用 win.start_drag() 完成拖拽。", font_size=14),
+                Text(drop_text, font_size=14),
                 Button("关闭窗口", type="primary", on_click=lambda: win.close()),
             ],
             spacing=12,

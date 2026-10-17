@@ -78,7 +78,14 @@ def app():
     summary = create_memo(
         lambda: f"共 {len(todos)} 项，已完成 {sum(1 for t in todos if t['done'])} 项"
     )
-    raw_debug = create_memo(lambda: f"unwrap(todos): {[t['text'] for t in unwrap(todos)]}")
+    def _raw_debug() -> str:
+        # unwrap 不产生订阅（§21）：先遍历代理读全字段建立订阅，
+        # 保证任意变更后调试快照同步刷新
+        for _item in todos:
+            _ = (_item["text"], _item["done"])
+        return f"unwrap(todos): {[t['text'] for t in unwrap(todos)]}"
+
+    raw_debug = create_memo(_raw_debug)
 
     def add_todo():
         new_id = max((t["id"] for t in todos), default=0) + 1
@@ -111,7 +118,7 @@ def app():
             Text(
                 text="就地更新：todos.append / todos.remove / item['done'] = ...（无不可变样板）",
                 type="info",
-                font_size=13,
+                font_size=12,
             ),
             SizedBox(height=15),
             Row(
@@ -145,9 +152,9 @@ def app():
             ),
             Show(when=is_empty, builder=lambda: Text(text="（没有匹配的任务）", type="info", font_size=14)),
             SizedBox(height=10),
-            Text(text=summary, font_size=13, type="info"),
+            Text(text=summary, font_size=12, type="info"),
             SizedBox(height=6),
-            Text(text=raw_debug, font_size=11, type="info"),
+            Text(text=raw_debug, font_size=12, type="info"),
         ],
         spacing=8,
     )

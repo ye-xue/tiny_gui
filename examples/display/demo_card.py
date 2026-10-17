@@ -91,7 +91,7 @@ def create_demo_window():
                             children=[
                                 Text(text="今日访问", type="info", font_size=12),
                                 SizedBox(height=5),
-                                Text(text="1,234", font_size=28, bold=True, type="primary"),
+                                Text(text="1,234", font_size=24, bold=True, type="primary"),
                                 SizedBox(height=5),
                                 Text(text="较昨日增长 12%", type="success", font_size=12),
                             ],

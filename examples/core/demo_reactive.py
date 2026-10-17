@@ -391,8 +391,8 @@ def demo_window():
                 padding=24,
                 spacing=16,
                 children=[
-                    Text(text="计数器示例", font_size=22, bold=True),
-                    Text(text=count, font_size=32),  # signal 绑定：点击自动更新
+                    Text(text="计数器示例", font_size=24, bold=True),
+                    Text(text=count, font_size=24),  # signal 绑定：点击自动更新
                     Text(text=double, type="info", font_size=16),  # memo 派生
                     Button(
                         text="+1",

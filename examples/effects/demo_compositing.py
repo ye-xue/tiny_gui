@@ -23,7 +23,7 @@ def _hex_color(hex_str: str) -> Color:
 class _ColorBox(Column):
     """带颜色背景和文字标签的色块，用作效果组件的子组件。"""
 
-    def __init__(self, color, text, width=110, height=44, font_size=11):
+    def __init__(self, color, text, width=110, height=44, font_size=12):
         super().__init__()
         self._box_color = _hex_color(color)
         self._box_text = text

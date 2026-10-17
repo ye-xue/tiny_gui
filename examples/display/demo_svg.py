@@ -166,7 +166,7 @@ def create_demo_window():
                             SizedBox(height=8),
                             Icon(svg=tiger_svg, size=48, color=Color.from_hex("#ff7d00")),
                             SizedBox(height=8),
-                            Text(text="Icon(svg=tiger_svg, size=48)", font_size=11, color=Color.from_hex("#999")),
+                            Text(text="Icon(svg=tiger_svg, size=48)", font_size=12, color=Color.from_hex("#999")),
                         ],
                         spacing=4,
                     ),

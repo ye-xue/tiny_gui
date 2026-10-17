@@ -196,7 +196,7 @@ def create_demo_window():
                                     child=Text(text="Ctrl+S", font_size=12, type="primary"),
                                 ),
                                 SizedBox(width=8),
-                                Text(text="保存", font_size=13),
+                                Text(text="保存", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -209,7 +209,7 @@ def create_demo_window():
                                     child=Text(text="Ctrl+Z", font_size=12, type="primary"),
                                 ),
                                 SizedBox(width=8),
-                                Text(text="撤销", font_size=13),
+                                Text(text="撤销", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -222,7 +222,7 @@ def create_demo_window():
                                     child=Text(text="Ctrl+Y", font_size=12, type="primary"),
                                 ),
                                 SizedBox(width=8),
-                                Text(text="重做", font_size=13),
+                                Text(text="重做", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -235,7 +235,7 @@ def create_demo_window():
                                     child=Text(text="Escape", font_size=12, type="primary"),
                                 ),
                                 SizedBox(width=8),
-                                Text(text="取消", font_size=13),
+                                Text(text="取消", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -248,7 +248,7 @@ def create_demo_window():
                                     child=Text(text="Delete", font_size=12, type="primary"),
                                 ),
                                 SizedBox(width=8),
-                                Text(text="删除", font_size=13),
+                                Text(text="删除", font_size=14),
                             ]
                         ),
                     ],
@@ -269,17 +269,17 @@ def create_demo_window():
                 border_width=1,
                 child=Column(
                     children=[
-                        Text(text="结构化写法：", font_size=13, bold=True),
+                        Text(text="结构化写法：", font_size=14, bold=True),
                         SizedBox(height=5),
                         Text(text='Shortcut(ctrl=True, shift=False, key="S")', font_size=12, type="info"),
                         SizedBox(height=10),
-                        Text(text="字符串写法：", font_size=13, bold=True),
+                        Text(text="字符串写法：", font_size=14, bold=True),
                         SizedBox(height=5),
                         Text(text='Shortcut(key="ctrl+s")', font_size=12, type="info"),
                         SizedBox(height=10),
                         Divider(),
                         SizedBox(height=10),
-                        Text(text="支持的修饰键：ctrl, shift, alt", font_size=13),
+                        Text(text="支持的修饰键：ctrl, shift, alt", font_size=14),
                         SizedBox(height=5),
                         Text(
                             text="支持的按键：A-Z, 0-9, F1-F12, Enter, Escape, Tab, Space 等", font_size=12, type="info"
@@ -316,7 +316,7 @@ def create_demo_window():
                                     padding=6,
                                     color=Color.from_hex("#409EFF"),
                                     border_radius=4,
-                                    child=Text(text="Ctrl+C", font_size=11, type="primary"),
+                                    child=Text(text="Ctrl+C", font_size=12, type="primary"),
                                 ),
                                 SizedBox(width=5),
                                 Text(text="复制", font_size=12),
@@ -325,7 +325,7 @@ def create_demo_window():
                                     padding=6,
                                     color=Color.from_hex("#67C23A"),
                                     border_radius=4,
-                                    child=Text(text="Ctrl+V", font_size=11, type="primary"),
+                                    child=Text(text="Ctrl+V", font_size=12, type="primary"),
                                 ),
                                 SizedBox(width=5),
                                 Text(text="粘贴", font_size=12),
@@ -334,7 +334,7 @@ def create_demo_window():
                                     padding=6,
                                     color=Color.from_hex("#E6A23C"),
                                     border_radius=4,
-                                    child=Text(text="Ctrl+S", font_size=11, type="primary"),
+                                    child=Text(text="Ctrl+S", font_size=12, type="primary"),
                                 ),
                                 SizedBox(width=5),
                                 Text(text="保存", font_size=12),
@@ -399,7 +399,7 @@ def create_demo_window():
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="Shortcut(ctrl, shift, alt, key)  → 快捷键定义", font_size=13),
+                                Text(text="Shortcut(ctrl, shift, alt, key)  → 快捷键定义", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -407,7 +407,7 @@ def create_demo_window():
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="Shortcuts(shortcuts, child)         → 快捷键绑定", font_size=13),
+                                Text(text="Shortcuts(shortcuts, child)         → 快捷键绑定", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -415,7 +415,7 @@ def create_demo_window():
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="Actions(actions, child)              → Action 回调映射", font_size=13),
+                                Text(text="Actions(actions, child)              → Action 回调映射", font_size=14),
                             ]
                         ),
                     ],

@@ -349,7 +349,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="h=40", font_size=11, type="primary"),
+                            child=Text(text="h=40", font_size=12, type="primary"),
                         ),
                         Container(
                             height=60,
@@ -357,7 +357,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
-                            child=Text(text="h=60", font_size=11, type="success"),
+                            child=Text(text="h=60", font_size=12, type="success"),
                         ),
                         Container(
                             height=30,
@@ -365,7 +365,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
-                            child=Text(text="h=30", font_size=11, type="warning"),
+                            child=Text(text="h=30", font_size=12, type="warning"),
                         ),
                     ],
                 ),
@@ -390,7 +390,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="h=40", font_size=11, type="primary"),
+                            child=Text(text="h=40", font_size=12, type="primary"),
                         ),
                         Container(
                             height=60,
@@ -398,7 +398,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
-                            child=Text(text="h=60", font_size=11, type="success"),
+                            child=Text(text="h=60", font_size=12, type="success"),
                         ),
                         Container(
                             height=30,
@@ -406,7 +406,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
-                            child=Text(text="h=30", font_size=11, type="warning"),
+                            child=Text(text="h=30", font_size=12, type="warning"),
                         ),
                         Container(
                             height=50,
@@ -414,7 +414,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#FDE2E2"),
                             border_width=1,
-                            child=Text(text="h=50", font_size=11, type="error"),
+                            child=Text(text="h=50", font_size=12, type="error"),
                         ),
                         Container(
                             height=35,
@@ -422,7 +422,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#D3D4D6"),
                             border_width=1,
-                            child=Text(text="h=35", font_size=11),
+                            child=Text(text="h=35", font_size=12),
                         ),
                         Container(
                             height=55,
@@ -430,7 +430,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="h=55", font_size=11, type="primary"),
+                            child=Text(text="h=55", font_size=12, type="primary"),
                         ),
                     ],
                 ),
@@ -455,7 +455,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="h=40", font_size=11, type="primary"),
+                            child=Text(text="h=40", font_size=12, type="primary"),
                         ),
                         Container(
                             height=60,
@@ -463,7 +463,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
-                            child=Text(text="h=60", font_size=11, type="success"),
+                            child=Text(text="h=60", font_size=12, type="success"),
                         ),
                         Container(
                             height=30,
@@ -471,7 +471,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
-                            child=Text(text="h=30", font_size=11, type="warning"),
+                            child=Text(text="h=30", font_size=12, type="warning"),
                         ),
                     ],
                 ),
@@ -495,21 +495,21 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="stretch 1", font_size=11, type="primary"),
+                            child=Text(text="stretch 1", font_size=12, type="primary"),
                         ),
                         Container(
                             color=Color.from_hex("#F0F9EB"),
                             border_radius=4,
                             border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
-                            child=Text(text="stretch 2", font_size=11, type="success"),
+                            child=Text(text="stretch 2", font_size=12, type="success"),
                         ),
                         Container(
                             color=Color.from_hex("#FDF6EC"),
                             border_radius=4,
                             border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
-                            child=Text(text="stretch 3", font_size=11, type="warning"),
+                            child=Text(text="stretch 3", font_size=12, type="warning"),
                         ),
                     ],
                 ),
@@ -588,7 +588,7 @@ def create_demo_window():
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="columns=N                    → 固定 N 列", font_size=13),
+                                Text(text="columns=N                    → 固定 N 列", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -596,7 +596,7 @@ def create_demo_window():
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="max_cross_axis_extent  → 自适应列数", font_size=13),
+                                Text(text="max_cross_axis_extent  → 自适应列数", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -604,7 +604,7 @@ def create_demo_window():
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="spacing / run_spacing   → 水平/垂直间距", font_size=13),
+                                Text(text="spacing / run_spacing   → 水平/垂直间距", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -612,7 +612,7 @@ def create_demo_window():
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#F56C6C"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="cross_axis_align           → 垂直对齐 (start/center/end)", font_size=13),
+                                Text(text="cross_axis_align           → 垂直对齐 (start/center/end)", font_size=14),
                             ]
                         ),
                     ],

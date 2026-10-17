@@ -49,9 +49,15 @@ def create_demo_window():
     filtered_count = create_memo(
         lambda: f"显示 {len(filtered_items())} / {len(todos)} 项 (过滤: {filter_type()})"
     )
-    raw_summary = create_memo(
-        lambda: f"unwrap(todos) 原始数据: {[t['text'] for t in unwrap(todos)]}"
-    )
+
+    def _raw_snapshot() -> str:
+        # unwrap 不产生订阅（§21）：先遍历代理读全字段建立订阅，
+        # 保证任意变更（增删/字段写/produce/reconcile）后调试快照同步刷新
+        for _item in todos:
+            _ = (_item["text"], _item["done"])
+        return f"unwrap(todos) 原始数据: {[t['text'] for t in unwrap(todos)]}"
+
+    raw_summary = create_memo(_raw_snapshot)
 
     def add_todo():
         new_id = max([t["id"] for t in todos], default=0) + 1

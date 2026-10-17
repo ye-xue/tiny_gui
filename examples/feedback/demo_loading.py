@@ -204,9 +204,9 @@ def create_demo_window():
                 children=[
                     Column(
                         children=[
-                            Text(text="Spinner", font_size=13, bold=True),
+                            Text(text="Spinner", font_size=14, bold=True),
                             SizedBox(height=4),
-                            Text(text="旋转圆弧", font_size=11, type="info"),
+                            Text(text="旋转圆弧", font_size=12, type="info"),
                             SizedBox(height=8),
                             Spinner(size=30, color=Color.from_hex("#409EFF")),
                         ],
@@ -216,9 +216,9 @@ def create_demo_window():
                     SizedBox(width=40),
                     Column(
                         children=[
-                            Text(text="SimpleLoading", font_size=13, bold=True),
+                            Text(text="SimpleLoading", font_size=14, bold=True),
                             SizedBox(height=4),
-                            Text(text="闪烁方块", font_size=11, type="info"),
+                            Text(text="闪烁方块", font_size=12, type="info"),
                             SizedBox(height=8),
                             SimpleLoading(size=30, color=Color.from_hex("#67C23A")),
                         ],
@@ -228,9 +228,9 @@ def create_demo_window():
                     SizedBox(width=40),
                     Column(
                         children=[
-                            Text(text="DotLoading", font_size=13, bold=True),
+                            Text(text="DotLoading", font_size=14, bold=True),
                             SizedBox(height=4),
-                            Text(text="点阵闪烁", font_size=11, type="info"),
+                            Text(text="点阵闪烁", font_size=12, type="info"),
                             SizedBox(height=8),
                             DotLoading(size=48, color=Color.from_hex("#E6A23C")),
                         ],
@@ -246,7 +246,7 @@ def create_demo_window():
                 children=[
                     Column(
                         children=[
-                            Text(text="Spinner", font_size=11),
+                            Text(text="Spinner", font_size=12),
                             SizedBox(height=5),
                             Row(
                                 children=[
@@ -264,7 +264,7 @@ def create_demo_window():
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text="SimpleLoading", font_size=11),
+                            Text(text="SimpleLoading", font_size=12),
                             SizedBox(height=5),
                             Row(
                                 children=[
@@ -282,7 +282,7 @@ def create_demo_window():
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text="DotLoading", font_size=11),
+                            Text(text="DotLoading", font_size=12),
                             SizedBox(height=5),
                             Row(
                                 children=[

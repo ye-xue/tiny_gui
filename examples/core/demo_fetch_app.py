@@ -106,7 +106,7 @@ def app():
         children=[
             Text(text="Solid 风格异步应用", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="createResource 后台抓取 → Suspense pending → 主线程回填", type="info", font_size=13),
+            Text(text="createResource 后台抓取 → Suspense pending → 主线程回填", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[

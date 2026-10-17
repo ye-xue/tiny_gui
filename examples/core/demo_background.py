@@ -265,7 +265,7 @@ def create_demo_window():
                         children=[
                             Text(text=status1, font_size=14, bold=True),
                             SizedBox(height=4),
-                            Text(text=result1, font_size=13),
+                            Text(text=result1, font_size=14),
                         ],
                         spacing=0,
                     ),
@@ -284,8 +284,8 @@ def create_demo_window():
                 children=[
                     Row(
                         children=[
-                            Text(text="任务状态：", font_size=13),
-                            Text(text=status2, font_size=13, bold=True),
+                            Text(text="任务状态：", font_size=14),
+                            Text(text=status2, font_size=14, bold=True),
                         ],
                         spacing=4,
                         cross_axis_align="center",
@@ -293,8 +293,8 @@ def create_demo_window():
                     SizedBox(height=8),
                     Row(
                         children=[
-                            Text(text="进度：", font_size=13),
-                            Text(text=create_memo(lambda: f"{progress2():.0f}%"), font_size=13, bold=True),
+                            Text(text="进度：", font_size=14),
+                            Text(text=create_memo(lambda: f"{progress2():.0f}%"), font_size=14, bold=True),
                         ],
                         spacing=4,
                         cross_axis_align="center",
@@ -337,7 +337,7 @@ def create_demo_window():
                 children=[
                     Column(
                         children=[
-                            Text(text="当前状态：", font_size=13),
+                            Text(text="当前状态：", font_size=14),
                             SizedBox(height=4),
                             Text(text=status3, font_size=14, bold=True),
                             SizedBox(height=4),
@@ -408,7 +408,7 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=8),
-            Text(text=status4, font_size=13),
+            Text(text=status4, font_size=14),
             SizedBox(height=30),
             Divider(),
             SizedBox(height=30),
@@ -424,8 +424,8 @@ def create_demo_window():
                         children=[
                             Row(
                                 children=[
-                                    Text(text="状态：", font_size=13),
-                                    Text(text=status5, font_size=13, bold=True),
+                                    Text(text="状态：", font_size=14),
+                                    Text(text=status5, font_size=14, bold=True),
                                 ],
                                 spacing=4,
                                 cross_axis_align="center",
@@ -433,9 +433,9 @@ def create_demo_window():
                             SizedBox(height=6),
                             Row(
                                 children=[
-                                    Text(text="进度：", font_size=13),
+                                    Text(text="进度：", font_size=14),
                                     Text(
-                                        text=create_memo(lambda: f"{cpu_progress():.0f}%"), font_size=13, bold=True
+                                        text=create_memo(lambda: f"{cpu_progress():.0f}%"), font_size=14, bold=True
                                     ),
                                 ],
                                 spacing=4,
@@ -468,8 +468,8 @@ def create_demo_window():
                         children=[
                             Text(text="UI 响应性", font_size=12, bold=True),
                             SizedBox(height=4),
-                            Text(text="这些加载指示器用于", font_size=11, type="info"),
-                            Text(text="验证 UI 不卡顿：", font_size=11, type="info"),
+                            Text(text="这些加载指示器用于", font_size=12, type="info"),
+                            Text(text="验证 UI 不卡顿：", font_size=12, type="info"),
                             SizedBox(height=6),
                             Row(
                                 spacing=12,
@@ -505,9 +505,9 @@ def create_demo_window():
                                 ],
                             ),
                             SizedBox(height=8),
-                            Text(text="点击上方按钮后", font_size=11, type="info"),
-                            Text(text="观察加载动画是否", font_size=11, type="info"),
-                            Text(text="仍在流畅运行", font_size=11, type="info"),
+                            Text(text="点击上方按钮后", font_size=12, type="info"),
+                            Text(text="观察加载动画是否", font_size=12, type="info"),
+                            Text(text="仍在流畅运行", font_size=12, type="info"),
                         ],
                         spacing=1,
                         cross_axis_align="center",

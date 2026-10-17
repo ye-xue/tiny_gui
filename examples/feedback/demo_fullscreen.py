@@ -15,7 +15,7 @@ def create_demo_window():
     basic_fs = Fullscreen(
         child=Column(
             children=[
-                Text(text="全屏模式", font_size=32, bold=True),
+                Text(text="全屏模式", font_size=24, bold=True),
                 SizedBox(height=20),
                 Text(text="按 ESC 或点击下方按钮退出全屏", font_size=16),
                 SizedBox(height=30),
@@ -31,7 +31,7 @@ def create_demo_window():
     reactive_fs = Fullscreen(
         child=Column(
             children=[
-                Text(text="响应式全屏", font_size=32, bold=True),
+                Text(text="响应式全屏", font_size=24, bold=True),
                 SizedBox(height=20),
                 Text(text=active_text),
                 SizedBox(height=30),
@@ -46,7 +46,7 @@ def create_demo_window():
     callback_fs = Fullscreen(
         child=Column(
             children=[
-                Text(text="回调全屏", font_size=32, bold=True),
+                Text(text="回调全屏", font_size=24, bold=True),
                 SizedBox(height=20),
                 Text(text="查看控制台输出", font_size=16),
                 SizedBox(height=30),

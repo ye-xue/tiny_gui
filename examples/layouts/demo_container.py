@@ -197,7 +197,7 @@ def create_demo_window():
                         height=60,
                         color=Color.from_hex("#409EFF"),
                         border_radius=4,
-                        child=Text(text="100x60", font_size=11, type="primary"),
+                        child=Text(text="100x60", font_size=12, type="primary"),
                     ),
                     SizedBox(width=10),
                     Container(
@@ -205,7 +205,7 @@ def create_demo_window():
                         height=80,
                         color=Color.from_hex("#67C23A"),
                         border_radius=4,
-                        child=Text(text="150x80", font_size=11, type="primary"),
+                        child=Text(text="150x80", font_size=12, type="primary"),
                     ),
                     SizedBox(width=10),
                     Container(
@@ -213,7 +213,7 @@ def create_demo_window():
                         height=120,
                         color=Color.from_hex("#E6A23C"),
                         border_radius=4,
-                        child=Text(text="80x120", font_size=11, type="primary"),
+                        child=Text(text="80x120", font_size=12, type="primary"),
                     ),
                 ],
             ),

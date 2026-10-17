@@ -28,7 +28,7 @@ def _make_align_demo(alignment: str, label: str):
     """创建一个对齐演示块"""
     return Column(
         children=[
-            Text(text=label, font_size=11),
+            Text(text=label, font_size=12),
             SizedBox(height=5),
             Container(
                 width=130,
@@ -201,7 +201,7 @@ def create_demo_window():
                         color=Color.from_hex("#409EFF"),
                         border_radius=4,
                         alignment=ContainerAlignment.TOP_LEFT,
-                        child=Text(text="下一步", font_size=13, type="primary"),
+                        child=Text(text="下一步", font_size=14, type="primary"),
                     ),
                 ),
             ),
@@ -255,7 +255,7 @@ def create_demo_window():
                 children=[
                     Column(
                         children=[
-                            Text(text="width_factor=1.5，height_factor=1.5", font_size=11),
+                            Text(text="width_factor=1.5，height_factor=1.5", font_size=12),
                             SizedBox(height=5),
                             Container(
                                 color=Color.from_hex("#F0F0F0"),
@@ -270,7 +270,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="Align 尺寸 = 120×60", type="info", font_size=11),
+                            Text(text="Align 尺寸 = 120×60", type="info", font_size=12),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -278,7 +278,7 @@ def create_demo_window():
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text="width_factor=2，height_factor=1", font_size=11),
+                            Text(text="width_factor=2，height_factor=1", font_size=12),
                             SizedBox(height=5),
                             Container(
                                 color=Color.from_hex("#F0F0F0"),
@@ -292,7 +292,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="Align 尺寸 = 160×40", type="info", font_size=11),
+                            Text(text="Align 尺寸 = 160×40", type="info", font_size=12),
                         ],
                         spacing=0,
                         cross_axis_align="center",

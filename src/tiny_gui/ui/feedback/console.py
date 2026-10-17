@@ -378,10 +378,6 @@ class Console(Component):
             return False
         return self.hit_test(event.mouse.x, event.mouse.y)
 
-    def _point_global_to_local(self, gx: float, gy: float) -> Tuple[float, float]:
-        abs_x, abs_y = self.get_absolute_position()
-        return (gx - abs_x - self.padding_x, gy - abs_y - self.padding_y)
-
     def _get_flat_text(self) -> str:
         return "\n".join(line.display_text for line in self._lines)
 
@@ -431,7 +427,7 @@ class Console(Component):
                     window.focus_manager.release_mouse_capture(self)
             return
 
-        lx, ly = self._point_global_to_local(event.mouse.x, event.mouse.y)
+        lx, ly = event.local_x - self.padding_x, event.local_y - self.padding_y
         button = event.mouse.button if hasattr(event.mouse, "button") else "left"
 
         self._auto_scroll = False
@@ -457,7 +453,7 @@ class Console(Component):
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        lx, ly = self._point_global_to_local(event.mouse.x, event.mouse.y)
+        lx, ly = event.local_x - self.padding_x, event.local_y - self.padding_y
         pos = self._get_char_index_from_xy(lx, ly)
         if pos != self.selection_end:
             self.selection_end = pos
@@ -475,7 +471,7 @@ class Console(Component):
             return
         self._auto_scroll = False
         self._user_scrolled = True
-        lx, ly = self._point_global_to_local(event.mouse.x, event.mouse.y)
+        lx, ly = event.local_x - self.padding_x, event.local_y - self.padding_y
         pos = self._get_char_index_from_xy(lx, ly)
         flat_text = self._get_flat_text()
         start = pos
@@ -494,7 +490,7 @@ class Console(Component):
             return
         self._auto_scroll = False
         self._user_scrolled = True
-        lx, ly = self._point_global_to_local(event.mouse.x, event.mouse.y)
+        lx, ly = event.local_x - self.padding_x, event.local_y - self.padding_y
         pos = self._get_char_index_from_xy(lx, ly)
         flat_text = self._get_flat_text()
         start = pos

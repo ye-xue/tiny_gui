@@ -183,7 +183,7 @@ def main():
         children=[
             Column(
                 children=[
-                    Text(text="组件生命周期管理", font_size=22, bold=True),
+                    Text(text="组件生命周期管理", font_size=24, bold=True),
                     SizedBox(height=30),
                     Row(
                         children=[

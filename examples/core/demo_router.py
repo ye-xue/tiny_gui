@@ -26,7 +26,7 @@ class HomePage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="🏠 首页", font_size=28, bold=True),
+                Text(text="🏠 首页", font_size=24, bold=True),
                 SizedBox(height=20),
                 Text(text="欢迎使用 Tiny GUI 路由系统！", font_size=16),
                 SizedBox(height=30),
@@ -93,7 +93,7 @@ class AboutPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="ℹ️ 关于页面", font_size=28, bold=True),
+                Text(text="ℹ️ 关于页面", font_size=24, bold=True),
                 SizedBox(height=20),
                 Text(text="Tiny GUI v0.2.0", font_size=18),
                 SizedBox(height=10),
@@ -144,7 +144,7 @@ class UsersPage(Column):
 
         super().__init__(
             children=[
-                Text(text="👥 用户列表", font_size=28, bold=True),
+                Text(text="👥 用户列表", font_size=24, bold=True),
                 SizedBox(height=20),
                 Text(text="点击用户查看详情：", font_size=16),
                 SizedBox(height=20),
@@ -310,7 +310,7 @@ class UserProfilePage(Column):
 
         super().__init__(
             children=[
-                Text(text="👤 用户详情", font_size=28, bold=True),
+                Text(text="👤 用户详情", font_size=24, bold=True),
                 SizedBox(height=20),
                 Container(
                     child=Column(
@@ -354,7 +354,7 @@ class SearchPage(Column):
 
         super().__init__(
             children=[
-                Text(text="🔍 搜索结果", font_size=28, bold=True),
+                Text(text="🔍 搜索结果", font_size=24, bold=True),
                 SizedBox(height=20),
                 Text(text=f"搜索关键词: {search_query}", font_size=18, bold=True),
                 SizedBox(height=10),
@@ -423,7 +423,7 @@ class ProtectedPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="🔐 受保护页面", font_size=28, bold=True, type="success"),
+                Text(text="🔐 受保护页面", font_size=24, bold=True, type="success"),
                 SizedBox(height=20),
                 Text(text="✅ 您已成功通过身份验证！", font_size=18),
                 SizedBox(height=20),
@@ -443,7 +443,7 @@ class LoginPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="🔑 登录页面", font_size=28, bold=True),
+                Text(text="🔑 登录页面", font_size=24, bold=True),
                 SizedBox(height=20),
                 Text(text="模拟登录界面"),
                 SizedBox(height=30),
@@ -471,7 +471,7 @@ class NotFoundPage(Column):
 
         super().__init__(
             children=[
-                Text(text="❌ 404 - 页面未找到", font_size=28, bold=True, type="error"),
+                Text(text="❌ 404 - 页面未找到", font_size=24, bold=True, type="error"),
                 SizedBox(height=20),
                 Text(text=f"请求的路径: {path}", font_size=16),
                 SizedBox(height=30),

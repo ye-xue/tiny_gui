@@ -130,7 +130,7 @@ def app():
                 ]
             ),
             SizedBox(height=16),
-            Text(text="createSelector：选中切换只更新旧/新两行", font_size=15, bold=True),
+            Text(text="createSelector：选中切换只更新旧/新两行", font_size=16, bold=True),
             SizedBox(height=6),
             ItemList(),
             SizedBox(height=8),
@@ -143,7 +143,7 @@ def app():
                 ]
             ),
             SizedBox(height=16),
-            Text(text="嵌套 Provider（内层覆盖外层）", font_size=15, bold=True),
+            Text(text="嵌套 Provider（内层覆盖外层）", font_size=16, bold=True),
             SizedBox(height=6),
             LocalSection(),
         ],

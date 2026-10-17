@@ -51,7 +51,7 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="仅调整 font_size：", font_size=13, bold=True),
+                    Text(text="仅调整 font_size：", font_size=14, bold=True),
                     SizedBox(height=5),
                     RadioGroup(
                         value="s",
@@ -64,7 +64,7 @@ def create_demo_window():
                         ],
                     ),
                     SizedBox(height=15),
-                    Text(text="仅调整 dot_size：", font_size=13, bold=True),
+                    Text(text="仅调整 dot_size：", font_size=14, bold=True),
                     SizedBox(height=5),
                     RadioGroup(
                         value="dd",
@@ -77,12 +77,12 @@ def create_demo_window():
                         ],
                     ),
                     SizedBox(height=15),
-                    Text(text="同时调整 font_size + dot_size：", font_size=13, bold=True),
+                    Text(text="同时调整 font_size + dot_size：", font_size=14, bold=True),
                     SizedBox(height=5),
                     RadioGroup(
                         value="def",
                         children=[
-                            Radio(label="迷你组合 (Mini)", value="mini", font_size=11, dot_size=10),
+                            Radio(label="迷你组合 (Mini)", value="mini", font_size=12, dot_size=10),
                             SizedBox(height=5),
                             Radio(label="默认组合 (Default)", value="def"),
                             SizedBox(height=5),
@@ -90,7 +90,7 @@ def create_demo_window():
                         ],
                     ),
                     SizedBox(height=15),
-                    Text(text="从 RadioGroup 级联默认值：", font_size=13, bold=True),
+                    Text(text="从 RadioGroup 级联默认值：", font_size=14, bold=True),
                     SizedBox(height=5),
                     RadioGroup(
                         value="md",
@@ -105,7 +105,7 @@ def create_demo_window():
                         ],
                     ),
                     SizedBox(height=15),
-                    Text(text="size 三档（Radio 自身 size）：", font_size=13, bold=True),
+                    Text(text="size 三档（Radio 自身 size）：", font_size=14, bold=True),
                     SizedBox(height=5),
                     Column(
                         children=[
@@ -117,7 +117,7 @@ def create_demo_window():
                         ],
                     ),
                     SizedBox(height=15),
-                    Text(text="RadioGroup 组级 size 级联（子组件可覆盖）：", font_size=13, bold=True),
+                    Text(text="RadioGroup 组级 size 级联（子组件可覆盖）：", font_size=14, bold=True),
                     SizedBox(height=5),
                     RadioGroup(
                         value="gs1",

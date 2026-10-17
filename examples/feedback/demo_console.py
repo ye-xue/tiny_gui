@@ -74,7 +74,7 @@ def create_demo_window():
         console.write(text="[PRIMARY] 正在加载配置...", type=ComponentType.PRIMARY, bold=True)
 
     def write_custom_color_log():
-        console.write(text="[CUSTOM] 自定义紫色文字", color=Color.from_hex("#9B59B6"), bold=True, font_size=15)
+        console.write(text="[CUSTOM] 自定义紫色文字", color=Color.from_hex("#9B59B6"), bold=True, font_size=16)
 
     def write_mixed_batch():
         console.write(text="─── 批量写入开始 ───", type=ComponentType.INFO, bold=True)
@@ -97,7 +97,7 @@ def create_demo_window():
         children=[
             Text(text="Console 控制台组件演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="模拟控制台风格的文字输出 | 支持不同格式混排 | 选择复制 | 自动滚动", type="info", font_size=13),
+            Text(text="模拟控制台风格的文字输出 | 支持不同格式混排 | 选择复制 | 自动滚动", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[

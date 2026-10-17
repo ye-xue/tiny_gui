@@ -89,7 +89,7 @@ def create_horizontal_modes_demo():
                         children=[
                             Text(text="ALWAYS", font_size=14, bold=True),
                             SizedBox(height=5),
-                            Text(text="始终显示", type="info", font_size=11),
+                            Text(text="始终显示", type="info", font_size=12),
                             SizedBox(height=10),
                             Container(
                                 child=ListView(
@@ -108,7 +108,7 @@ def create_horizontal_modes_demo():
                         children=[
                             Text(text="AUTO", font_size=14, bold=True),
                             SizedBox(height=5),
-                            Text(text="滚动时显示", type="info", font_size=11),
+                            Text(text="滚动时显示", type="info", font_size=12),
                             SizedBox(height=10),
                             Container(
                                 child=ListView(
@@ -127,7 +127,7 @@ def create_horizontal_modes_demo():
                         children=[
                             Text(text="THUMB_ONLY", font_size=14, bold=True),
                             SizedBox(height=5),
-                            Text(text="只显示滑块", type="info", font_size=11),
+                            Text(text="只显示滑块", type="info", font_size=12),
                             SizedBox(height=10),
                             Container(
                                 child=ListView(

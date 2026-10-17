@@ -230,7 +230,7 @@ def create_demo_window():
                     Text(
                         text="蓝色区域为 Row 实际大小：MAX 填满父容器宽度，MIN 仅包裹子组件",
                         type="info",
-                        font_size=11,
+                        font_size=12,
                     ),
                 ],
             ),

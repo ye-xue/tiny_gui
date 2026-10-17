@@ -653,7 +653,7 @@ def create_demo_window():
         children=[
             Text(text="VirtualTable VTable 风格演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="参考: https://visactor.com/vtable", type="info", font_size=13),
+            Text(text="参考: https://visactor.com/vtable", type="info", font_size=12),
             SizedBox(height=5),
             Text(
                 text="列类型 | 列宽模式 | 手动调整列宽 | 排序 | 行键 | 选择 | Tooltip | 空提示 | 自定义渲染",

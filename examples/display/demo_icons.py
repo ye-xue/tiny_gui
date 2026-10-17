@@ -436,7 +436,7 @@ def _make_icon_grid(class_names, icon_size=18, spacing=4):
                     children=[
                         fn(size=icon_size, color=Color.from_hex("#333333")),
                         SizedBox(height=2),
-                        Text(text=name, font_size=8, type="info"),
+                        Text(text=name, font_size=10, type="info"),
                     ],
                     spacing=0,
                 )

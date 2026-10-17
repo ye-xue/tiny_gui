@@ -180,7 +180,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="子组件保持自身尺寸", type="info", font_size=11),
+                            Text(text="子组件保持自身尺寸", type="info", font_size=12),
                         ],
                         spacing=0,
                     ),
@@ -205,7 +205,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="子组件强制填满 Stack", type="info", font_size=11),
+                            Text(text="子组件强制填满 Stack", type="info", font_size=12),
                         ],
                         spacing=0,
                     ),
@@ -242,7 +242,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="超出部分可见", type="info", font_size=11),
+                            Text(text="超出部分可见", type="info", font_size=12),
                         ],
                         spacing=0,
                     ),
@@ -270,7 +270,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="超出部分被裁剪", type="info", font_size=11),
+                            Text(text="超出部分被裁剪", type="info", font_size=12),
                         ],
                         spacing=0,
                     ),
@@ -291,7 +291,7 @@ def create_demo_window():
                         child=Container(
                             color=Color.from_hex("#409EFF"),
                             border_radius=4,
-                            child=Text(text="w=100 h=40", font_size=11, type="primary"),
+                            child=Text(text="w=100 h=40", font_size=12, type="primary"),
                         ),
                         top=10,
                         left=10,
@@ -302,7 +302,7 @@ def create_demo_window():
                         child=Container(
                             color=Color.from_hex("#67C23A"),
                             border_radius=4,
-                            child=Text(text="w=150 h=50", font_size=11, type="primary"),
+                            child=Text(text="w=150 h=50", font_size=12, type="primary"),
                         ),
                         top=60,
                         left=80,
@@ -311,7 +311,7 @@ def create_demo_window():
                     ),
                     Positioned(
                         child=Container(
-                            color=Color.from_hex("#E6A23C"), border_radius=4, child=Text(text="w=80 h=30", font_size=11, type="primary")
+                            color=Color.from_hex("#E6A23C"), border_radius=4, child=Text(text="w=80 h=30", font_size=12, type="primary")
                         ),
                         bottom=10,
                         right=10,

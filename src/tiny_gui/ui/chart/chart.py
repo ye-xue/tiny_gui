@@ -617,14 +617,14 @@ class Chart(Component):
             ]
         if not items:
             return
-        font = Font(size=11, weight=400)
+        font = self._theme_font("sm")
         box_size = 10
         gap = 6
         item_gap = 16
         total_w = 0
         item_widths = []
         for label, _ in items:
-            tw, _ = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 11)
+            tw, _ = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 12)
             w = box_size + gap + tw + item_gap
             item_widths.append(w)
             total_w += w
@@ -636,20 +636,20 @@ class Chart(Component):
         for i, (label, color) in enumerate(items):
             # ✅ color 已是 Color 实例（来自 _get_series_color / _get_slice_color）
             context.draw_rectangle(Rect(x, y, box_size, box_size), fill_color=color, radius=2)
-            tw, th = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 11)
+            tw, th = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 12)
             context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
             x += item_widths[i]
 
     # ==================== 副标题 ====================
 
     def _render_subtitle(self, context):
-        font = Font(size=11, weight=400)
+        font = self._theme_font("sm")
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text_secondary
         tw, th = (
             context.measure_text(self._subtitle, font)
             if hasattr(context, "measure_text")
-            else (len(self._subtitle) * 7, 11)
+            else (len(self._subtitle) * 7, 12)
         )
         y = self._title_offset() + 4
         context.draw_text(self._subtitle, Rect((self.width - tw) / 2, y, tw, th), font, text_color)
@@ -657,7 +657,7 @@ class Chart(Component):
     # ==================== 标题 ====================
 
     def _render_title(self, context):
-        font = Font(size=14, weight=700)
+        font = self._theme_font("base", weight=700)
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text
         tw, th = (
@@ -731,7 +731,7 @@ class Chart(Component):
                             points[i][0], points[i][1], points[i + 1][0], points[i + 1][1], line_color, self.line_width
                         )
             if self.show_values:
-                val_font = Font(size=9, weight=400)
+                val_font = self._theme_font("xs")
                 # ✅ theme_manager.current_theme.X 已是 Color 实例
                 axis_text_color = theme_manager.current_theme.text_secondary
                 for pi, (px, py) in enumerate(points):
@@ -740,7 +740,7 @@ class Chart(Component):
                     tw, th = (
                         context.measure_text(val_text, val_font)
                         if hasattr(context, "measure_text")
-                        else (len(val_text) * 6, 9)
+                        else (len(val_text) * 6, 10)
                     )
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
@@ -779,7 +779,7 @@ class Chart(Component):
         else:
             context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, ref_line_color, ref_width)
         if ref_label:
-            label_font = Font(size=10, weight=400)
+            label_font = self._theme_font("xs")
             tw, th = (
                 context.measure_text(ref_label, label_font)
                 if hasattr(context, "measure_text")
@@ -980,9 +980,9 @@ class Chart(Component):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         axis_text_color = theme_manager.current_theme.text_secondary
         val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
-        val_font = Font(size=9, weight=400)
+        val_font = self._theme_font("xs")
         tw, th = (
-            context.measure_text(val_text, val_font) if hasattr(context, "measure_text") else (len(val_text) * 6, 9)
+            context.measure_text(val_text, val_font) if hasattr(context, "measure_text") else (len(val_text) * 6, 10)
         )
         if horizontal:
             val_x = bar_rect.x + bar_rect.width + 4 if val >= 0 else bar_rect.x - tw - 4
@@ -1041,7 +1041,7 @@ class Chart(Component):
                     label_parts.append(f"{(val / total) * 100:.0f}%")
                 if label_parts:
                     label_text = " ".join(label_parts)
-                    label_font = Font(size=10, weight=700)
+                    label_font = self._theme_font("xs", weight=700)
                     tw, th = (
                         context.measure_text(label_text, label_font)
                         if hasattr(context, "measure_text")
@@ -1052,11 +1052,11 @@ class Chart(Component):
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self.show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
-                val_font = Font(size=9, weight=400)
+                val_font = self._theme_font("xs")
                 tw, th = (
                     context.measure_text(val_text, val_font)
                     if hasattr(context, "measure_text")
-                    else (len(val_text) * 6, 9)
+                    else (len(val_text) * 6, 10)
                 )
                 val_mid_rad = math.radians(start_angle + sweep / 2)
                 vx = draw_cx + radius * 0.85 * math.cos(val_mid_rad)
@@ -1115,7 +1115,7 @@ class Chart(Component):
             angle = math.radians(-90 + j * 360 / num_axes)
             context.draw_line(cx, cy, cx + radius * math.cos(angle), cy + radius * math.sin(angle), grid_color, 0.5)
         # 轴标签
-        label_font = Font(size=10, weight=400)
+        label_font = self._theme_font("xs")
         for j in range(num_axes):
             angle = math.radians(-90 + j * 360 / num_axes)
             lx = cx + (radius + 12) * math.cos(angle)
@@ -1158,7 +1158,7 @@ class Chart(Component):
                         Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), bg_color
                     )
             if self.show_values:
-                val_font = Font(size=9, weight=400)
+                val_font = self._theme_font("xs")
                 # ✅ theme_manager.current_theme.X 已是 Color 实例
                 axis_text_color = theme_manager.current_theme.text_secondary
                 for j in range(min(num_axes, len(series))):
@@ -1168,7 +1168,7 @@ class Chart(Component):
                     tw, th = (
                         context.measure_text(val_text, val_font)
                         if hasattr(context, "measure_text")
-                        else (len(val_text) * 6, 9)
+                        else (len(val_text) * 6, 10)
                     )
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
@@ -1225,7 +1225,7 @@ class Chart(Component):
                 mid_rad = math.radians(start_angle + sweep / 2)
                 lx = draw_cx + r * 0.6 * math.cos(mid_rad)
                 ly = draw_cy + r * 0.6 * math.sin(mid_rad)
-                label_font = Font(size=10, weight=700)
+                label_font = self._theme_font("xs", weight=700)
                 tw, th = (
                     context.measure_text(self._labels[i], label_font)
                     if hasattr(context, "measure_text")
@@ -1236,11 +1236,11 @@ class Chart(Component):
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self.show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
-                val_font = Font(size=9, weight=400)
+                val_font = self._theme_font("xs")
                 tw, th = (
                     context.measure_text(val_text, val_font)
                     if hasattr(context, "measure_text")
-                    else (len(val_text) * 6, 9)
+                    else (len(val_text) * 6, 10)
                 )
                 mid_rad = math.radians(start_angle + sweep / 2)
                 vx = draw_cx + r * 0.8 * math.cos(mid_rad)
@@ -1306,14 +1306,14 @@ class Chart(Component):
                 dot_r = 6 if is_hovered else 4
                 context.draw_ellipse(Rect(px - dot_r, py - dot_r, dot_r * 2, dot_r * 2), pt_color)
                 if self.show_values:
-                    val_font = Font(size=9, weight=400)
+                    val_font = self._theme_font("xs")
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
                     axis_text_color = theme_manager.current_theme.text_secondary
                     val_text = f"({x_val}, {y_val})"
                     tw, th = (
                         context.measure_text(val_text, val_font)
                         if hasattr(context, "measure_text")
-                        else (len(val_text) * 6, 9)
+                        else (len(val_text) * 6, 10)
                     )
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
@@ -1389,14 +1389,14 @@ class Chart(Component):
                 else:
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), pt_color)
                 if self.show_values:
-                    val_font = Font(size=9, weight=400)
+                    val_font = self._theme_font("xs")
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
                     axis_text_color = theme_manager.current_theme.text_secondary
                     val_text = f"({x_val}, {y_val})"
                     tw, th = (
                         context.measure_text(val_text, val_font)
                         if hasattr(context, "measure_text")
-                        else (len(val_text) * 6, 9)
+                        else (len(val_text) * 6, 10)
                     )
                     context.draw_text(
                         val_text,
@@ -1407,6 +1407,15 @@ class Chart(Component):
 
     # ==================== 工具方法 ====================
 
+    @staticmethod
+    def _theme_font(tier: str = "xs", weight: int = 400) -> Font:
+        """按主题字号档位构建绘制字体（§6 排版令牌：xs/sm/base/lg/xl）。
+
+        每次调用从 ``theme_manager.current_theme`` 动态读取，切主题后字号
+        随种子派生值更新（禁止在类属性中缓存）。
+        """
+        return Font(size=getattr(theme_manager.current_theme, f"font_size_{tier}"), weight=weight)
+
     # ==================== 布局计算 ====================
 
     TITLE_HEIGHT = 22
@@ -1415,7 +1424,7 @@ class Chart(Component):
     X_AXIS_HEIGHT = 20  # X轴标签区域高度
     Y_LABEL_GAP = 5  # Y轴标签与绘图区域的间距
     AXIS_TOP_MARGIN = 5  # 顶部边距，防止Y轴最上方标签溢出
-    CHAR_WIDTH = 7  # 10px 字体每字符估算宽度
+    CHAR_WIDTH = 7  # 10px 字体（font_size_xs）每字符估算宽度
 
     def _has_axes(self) -> bool:
         return self.type not in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA)
@@ -1509,7 +1518,7 @@ class Chart(Component):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
-        axis_font = Font(size=10, weight=400)
+        axis_font = self._theme_font("xs")
         val_range = max_val - min_val if max_val != min_val else 1
         for tick in ticks:
             ratio = (tick - min_val) / val_range
@@ -1534,7 +1543,7 @@ class Chart(Component):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
-        axis_font = Font(size=10, weight=400)
+        axis_font = self._theme_font("xs")
         val_range = max_val - min_val if max_val != min_val else 1
         # X轴刻度（值轴）
         for tick in ticks:
@@ -1562,7 +1571,7 @@ class Chart(Component):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
-        axis_font = Font(size=10, weight=400)
+        axis_font = self._theme_font("xs")
         x_range = x_max - x_min if x_max != x_min else 1
         y_range = y_max - y_min if y_max != y_min else 1
         # X轴刻度

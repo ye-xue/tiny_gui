@@ -518,7 +518,7 @@ def create_demo_window():
                     Text(
                         text="蓝色区域为 Column 实际大小：MAX 填满（280px），MIN 仅包裹子组件（70px）",
                         type="info",
-                        font_size=11,
+                        font_size=12,
                     ),
                 ],
                 spacing=5,

@@ -292,8 +292,8 @@ def create_demo_window():
                         border_width=1,
                         child=Row(
                             children=[
-                                Text(text="设备类型：", font_size=13),
-                                Text(text=device_label, font_size=13, bold=True, type="warning"),
+                                Text(text="设备类型：", font_size=14),
+                                Text(text=device_label, font_size=14, bold=True, type="warning"),
                             ],
                         ),
                     ),
@@ -304,7 +304,7 @@ def create_demo_window():
                         border_radius=4,
                         border_color=Color.from_hex("#FDE2E2"),
                         border_width=1,
-                        child=Text(text="拖拽窗口 → 自动更新", font_size=13, type="error"),
+                        child=Text(text="拖拽窗口 → 自动更新", font_size=14, type="error"),
                     ),
                 ],
             ),
@@ -350,7 +350,7 @@ def create_demo_window():
                             children=[
                                 Container(width=16, height=16, color=Color.from_hex("#F56C6C"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="xs  < 768px   Mobile", font_size=13),
+                                Text(text="xs  < 768px   Mobile", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -358,7 +358,7 @@ def create_demo_window():
                             children=[
                                 Container(width=16, height=16, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="sm  768~992px  Tablet Portrait", font_size=13),
+                                Text(text="sm  768~992px  Tablet Portrait", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -366,7 +366,7 @@ def create_demo_window():
                             children=[
                                 Container(width=16, height=16, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="md  992~1200px Desktop", font_size=13),
+                                Text(text="md  992~1200px Desktop", font_size=14),
                             ]
                         ),
                         SizedBox(height=6),
@@ -374,7 +374,7 @@ def create_demo_window():
                             children=[
                                 Container(width=16, height=16, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),
-                                Text(text="lg/xl  >= 1200px  Large Desktop", font_size=13),
+                                Text(text="lg/xl  >= 1200px  Large Desktop", font_size=14),
                             ]
                         ),
                     ],

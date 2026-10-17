@@ -237,8 +237,6 @@ def create_demo_window():
                     Text(text="18px 中等字体", font_size=18),
                     SizedBox(height=5),
                     Text(text="24px 大字体", font_size=24, bold=True),
-                    SizedBox(height=5),
-                    Text(text="32px 超大字体", font_size=32, bold=True, type=ComponentType.PRIMARY),
                 ],
                 spacing=5,
             ),

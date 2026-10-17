@@ -27,8 +27,8 @@ def open_custom_modal():
             children=[
                 Text(text="show_modal 打开的裸模态", font_size=16, bold=True),
                 SizedBox(height=8),
-                Text(text="无对话框外壳，内容完全由 child 决定。", font_size=13),
-                Text(text="点击遮罩或下方按钮关闭。", font_size=13),
+                Text(text="无对话框外壳，内容完全由 child 决定。", font_size=14),
+                Text(text="点击遮罩或下方按钮关闭。", font_size=14),
                 SizedBox(height=16),
                 Button(text="关闭", on_click=close_modal),
             ],
