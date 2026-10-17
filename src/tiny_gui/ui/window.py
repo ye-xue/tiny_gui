@@ -20,8 +20,6 @@ from ..platform import (
     CursorType,
     IRootHost,
     MonitorInfo,
-    PlatformRenderer,
-    PlatformWindow,
     TaskbarProgressState,
     WindowState,
     get_system,
@@ -37,6 +35,25 @@ if TYPE_CHECKING:
     from ..core.perf_stats import PerfStats
     from ..platform.system import ISystem
     from .media_query import MediaQueryData
+
+
+def PlatformWindow(*args: Any, **kwargs: Any) -> Any:
+    """平台窗口类的惰性入口。
+
+    模块导入不得触发平台后端选择（见 ``platform/__init__.py`` 的惰性解析），
+    因此不在模块顶部导入别名，首次构造窗口时才解析。保留模块级名字，
+    便于测试通过 monkeypatch 替换。
+    """
+    from ..platform import PlatformWindow as window_cls
+
+    return window_cls(*args, **kwargs)
+
+
+def PlatformRenderer(*args: Any, **kwargs: Any) -> Any:
+    """平台渲染器工厂的惰性入口（同上）。"""
+    from ..platform import PlatformRenderer as renderer_factory
+
+    return renderer_factory(*args, **kwargs)
 
 
 class Window(Component, IRootHost):
@@ -130,9 +147,9 @@ class Window(Component, IRootHost):
                 x/y 为客户区逻辑像素坐标
             on_dpi_changed: DPI 变化回调，签名 (old_dpi: int, new_dpi: int, scale: float)
                 scale = new_dpi / 96.0；触发后会自动标记重布局
-            on_monitor_changed: 显示器变化回调，签名 (monitor_handle, reason: str)
+            on_monitor_changed: 显示器变化回调，签名 (monitor_id, reason: str)
                 reason ∈ {"window_moved", "display_change"}；
-                handle 可通过 get_system().get_monitor_info(handle) 查询详情
+                monitor_id（MonitorInfo.id）可通过 get_system().get_monitor_info(id) 查询详情
             on_app_foreground: 应用进入前台回调（无参）
             on_app_background: 应用进入后台回调（无参）
             on_window_focus: 窗口获得焦点回调（无参）
@@ -1250,22 +1267,22 @@ class Window(Component, IRootHost):
             return None
         return self._platform_window.get_monitor()  # type: ignore[no-any-return]
 
-    def move_to_monitor(self, monitor_handle) -> bool:
+    def move_to_monitor(self, monitor_id: int) -> bool:
         """将窗口移动到指定显示器
 
         保持窗口在源工作区的相对位置比例，迁移到目标工作区的对应位置。
-        monitor_handle 可来自 ``get_monitor().handle`` 或
-        ``get_system().get_monitors()``。
+        monitor_id 来自 ``get_monitor().id`` 或
+        ``get_system().get_monitors()[i].id``。
 
         Args:
-            monitor_handle: 目标显示器句柄（平台特定类型）
+            monitor_id: 目标显示器 ID（``MonitorInfo.id``）
 
         Returns:
             移动成功返回 True
         """
         if self._platform_window is None:
             return False
-        return bool(self._platform_window.move_to_monitor(monitor_handle))
+        return bool(self._platform_window.move_to_monitor(monitor_id))
 
     # ==================== 状态持久化 ====================
     def save_state(self) -> Optional[WindowState]:
@@ -1534,7 +1551,7 @@ class Window(Component, IRootHost):
         elif event.type == EventType.MONITOR_CHANGED:
             data = event.get_data()
             if data and self.on_monitor_changed:
-                # 回调签名：(monitor_handle, reason: str)
+                # 回调签名：(monitor_id, reason: str)；monitor_id 为 MonitorInfo.id
                 # reason ∈ {"window_moved", "display_change"}
                 self.on_monitor_changed(data.monitor_handle, data.reason)
             event.stop_propagation()
@@ -2482,8 +2499,16 @@ class Window(Component, IRootHost):
             on_activate: 激活回调（参数为 ActivationReason）
             menu_items: 右键菜单项列表（None 使用默认菜单：显示主窗口/退出）
             start_minimized: 启动时是否最小化到托盘（窗口不显示，仅托盘可见）
+
+        Returns:
+            绑定成功返回 True；当前后端不支持托盘
+            （``BackendCapabilities.tray`` 为 False）时返回 False（no-op + 日志）
         """
-        from ..platform import get_system
+        from ..platform import get_capabilities, get_system
+
+        if not get_capabilities().tray:
+            logger.warning("bind_tray: system tray is not supported by the current backend, binding ignored")
+            return False
 
         system = get_system()
         self._system = system
@@ -2527,6 +2552,8 @@ class Window(Component, IRootHost):
         # 若窗口已创建（如 on_ready 中调用 bind_tray），同步对话框宿主
         if self.hwnd:
             system.dialogs.set_owner_window(self.hwnd)
+
+        return True
 
     def hide_to_tray(self):
         """隐藏窗口到系统托盘"""

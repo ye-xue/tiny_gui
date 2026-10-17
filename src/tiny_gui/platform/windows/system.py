@@ -1745,24 +1745,25 @@ class WindowsHotkeys(IHotkeys):
         # 首次 register 时才创建
         self._window_created = False
 
-    def register(self, hotkey_id, modifiers, vk, callback) -> bool:
+    def register(self, hotkey_id, modifiers, key, callback) -> bool:
         """注册全局快捷键
 
         Args:
             hotkey_id: 应用层分配的唯一 ID
-            modifiers: MOD_ALT/MOD_CONTROL/MOD_SHIFT/MOD_WIN 的位掩码
-            vk: 虚拟键码
+            modifiers: 修饰键位掩码（HotkeyModifiers；数值与 Win32 MOD_* 一致）
+            key: 可移植逻辑键（Key；接受 int 即枚举数值）
             callback: 触发回调
 
         Returns:
             注册成功返回 True，已被占用或失败返回 False
         """
+        vk = int(key)
         self._ensure_window()
-        if not user32.RegisterHotKey(self._hwnd, hotkey_id, modifiers, vk):
+        if not user32.RegisterHotKey(self._hwnd, hotkey_id, int(modifiers), vk):
             logger.warning("RegisterHotKey failed for id=%s (vk=%s, mod=%s)", hotkey_id, vk, modifiers)
             return False
         self._hotkeys[hotkey_id] = HotkeySpec(
-            id=hotkey_id, modifiers=modifiers, vk=vk, callback=callback
+            id=hotkey_id, modifiers=int(modifiers), key=key, callback=callback
         )
         logger.debug("Hotkey registered: id=%s vk=%s mod=%s", hotkey_id, vk, modifiers)
         return True
@@ -2089,9 +2090,9 @@ class WindowsSystem(ISystem):
         """枚举所有显示器"""
         return self._wm.get_monitors()
 
-    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
-        """查询指定显示器信息"""
-        return self._wm.get_monitor_info(monitor_handle)
+    def get_monitor_info(self, monitor_id: int) -> Optional[MonitorInfo]:
+        """查询指定显示器信息（monitor_id 为 MonitorInfo.id）"""
+        return self._wm.get_monitor_info(monitor_id)
 
     def cleanup(self):
         self._tray.cleanup()

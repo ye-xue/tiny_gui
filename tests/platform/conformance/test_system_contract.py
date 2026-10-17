@@ -49,6 +49,7 @@ class TestSystemContract:
         assert monitors, "至少应枚举出一个显示器"
         for monitor in monitors:
             assert isinstance(monitor, MonitorInfo)
+            assert isinstance(monitor.id, int) and monitor.id != 0
             assert monitor.name
             assert monitor.dpi_scale > 0
             assert monitor.refresh_rate > 0
@@ -57,8 +58,9 @@ class TestSystemContract:
 
     def test_monitor_info_lookup_round_trip(self, system):
         monitor = system.get_monitors()[0]
-        info = system.get_monitor_info(monitor.handle)
+        info = system.get_monitor_info(monitor.id)
         assert info is not None
+        assert info.id == monitor.id
         assert info.handle == monitor.handle
         assert info.name == monitor.name
 

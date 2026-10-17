@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **平台层跨平台能力升级：惰性后端解析 + hints 集中化 + 候选链 + 能力声明 + 数据模型净化**：
+  - **惰性后端解析（语义变更）**：`platform/__init__.py` 改为注册表（`_BACKEND_SPECS`）+ PEP 562 模块级 `__getattr__`，`import tiny_gui` 不再触发后端选择（非法 `TINY_GUI_BACKEND` 也不在导入期报错）；首次平台使用（别名访问 / `get_platform_backend()` / `get_system()` / 创建 Window）才解析。`ui/window.py` 的 `PlatformWindow` / `PlatformRenderer` 改为模块级惰性入口函数（测试 monkeypatch 契约不变）
+  - **候选链与枚举**：`TINY_GUI_BACKEND` 支持逗号分隔候选链（从左到右尝试，平台不匹配/加载失败继续下一个；单候选强制模式保留原始异常）与 `auto`；新增 `list_platform_backends()`；非 Windows 默认无候选，首次解析报 `NotImplementedError`（提示 headless）
+  - **hints 集中化**：新增 `platform/hints.py`（`TINY_GUI_BACKEND` / `TINY_GUI_RENDERER` 集中定义 + `set_hint` / `get_hint` / `get_choice` / `reset_hints`，程序化覆盖 > 环境变量）；`renderer_factory` 改用 hints 读取
+  - **能力声明（对齐 SDL device_caps）**：新增 `platform/capabilities.py::BackendCapabilities`（冻结 dataclass，后端显式声明全部字段）+ windows/headless 的 `get_backend_capabilities()` + `platform.get_capabilities()`；`Window.bind_tray()` 接入托盘能力门（不可用返回 False + warning）；headless 任务栏能力如实声明为 False，一致性矩阵验证降级契约（操作返回 False）
+  - **数据模型净化**：`MonitorInfo` 新增不透明 `id: int`（跨平台契约；`handle` 降级为平台逃逸口），`ISystem.get_monitor_info` / `IWindow.move_to_monitor` 参数改为 `monitor_id`；新增 `platform/keys.py`（`Key` 可移植逻辑键枚举 + `HotkeyModifiers` 修饰位掩码，数值与 Win32 对齐零转换），`HotkeySpec.vk` → `key`（保留只读 `vk` 兼容别名），`IHotkeys.register` 接受 `Key` / int
+  - **测试**：后端选择子进程测试重写（惰性导入 / 候选链 / auto / 非法链）；新增 `test_hints.py` / `test_keys.py` / `conformance/test_capabilities_contract.py`（形状 / 冻结 / tray·taskbar 一致性 / 降级契约）；`tests/conftest.py` 非 Windows 平台默认 `TINY_GUI_BACKEND=headless`（Linux/macOS 可直接跑全量测试）；质量门禁 ruff 0 错误 / mypy 0 错误（171 文件）/ pytest 4960 passed, 6 skipped（2026-10-17 实测）
+  - **文档**：README「平台支持现状」与 AGENTS.md §7 同步惰性解析 / 候选链 / 能力声明契约
+
 - **窗口功能评审修复：KEY_UP 派发恢复 + 窗口事件语义收尾 + 断头链路补全 + 几何口径统一 + 清理收敛**：
   - **KEY_UP 事件修复**：`Window.handle_event` 补 `KEY_UP` 分支（与 `KEY_DOWN` 共用 `_dispatch_key_event`：聚焦组件优先，无焦点时树遍历）——此前 `KEY_UP` 被整体丢弃，`on_key_up` / `on(KEY_UP)` 永不触发；`EventDispatcher.dispatch_key_to_tree` 改按 `event.type` 查回调（原硬编码 `KEY_DOWN`）；`handle_keyboard_event` 收敛为共享实现（消除双轨语义）
   - **窗口事件语义收尾**：`WINDOW_RESIZE` 落地（标记重布局 + 重绘；逻辑尺寸与 `on_resize` 仍由 `_on_paint` 尺寸检测统一通知，不重复）；`WINDOW_MINIMIZE` 挂起帧循环（`_suspend_frame_loop`，停动画定时器）、`WINDOW_MAXIMIZE` / `WINDOW_RESTORE` 恢复（`_resume_frame_loop`，有活跃动画时重新调度）；删除永不存在的 `_on_window_state_change` 死钩子

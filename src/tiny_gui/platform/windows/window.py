@@ -1476,15 +1476,15 @@ class WindowsWindow(IWindow):
             return None
         return self._wm._build_monitor_info(hmon)
 
-    def move_to_monitor(self, monitor_handle: Any) -> bool:
-        """将窗口移动到指定显示器
+    def move_to_monitor(self, monitor_id: int) -> bool:
+        """将窗口移动到指定显示器（monitor_id 为 MonitorInfo.id）
 
         保持窗口在源工作区的相对位置比例，迁移到目标工作区的对应位置。
         若目标显示器 DPI 不同，由系统发送 WM_DPICHANGED 触发重布局。
         """
-        if not self._hwnd or not monitor_handle:
+        if not self._hwnd or not monitor_id:
             return False
-        target = self._wm._build_monitor_info(monitor_handle)
+        target = self._wm._build_monitor_info(monitor_id)
         if target is None:
             return False
 
@@ -1517,7 +1517,7 @@ class WindowsWindow(IWindow):
             cur_h,
             SWP_NOZORDER | SWP_NOACTIVATE,
         )
-        self._last_monitor = monitor_handle
+        self._last_monitor = monitor_id
         return True
 
     # === 拖拽 ===

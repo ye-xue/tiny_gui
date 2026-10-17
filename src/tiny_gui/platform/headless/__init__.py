@@ -39,6 +39,7 @@
 默认 win32 后端下这些别名保持 Windows 行为不变。
 """
 
+from ..capabilities import BackendCapabilities
 from .context import HeadlessGraphicsContext, HeadlessPath
 from .renderer import HeadlessRenderer
 from .runner import HeadlessRunner
@@ -54,6 +55,36 @@ from .system import (
 from .window import HeadlessWindow
 
 
+def get_backend_capabilities() -> BackendCapabilities:
+    """Headless 后端能力声明。
+
+    桩实现覆盖 API 面并记录调用（``calls``）供测试断言：可模拟的能力全部
+    为 True（语义是"支持对应 API 的行为契约（模拟）"，而非"原生集成"）；
+    任务栏进度/闪烁在无任务栏环境中无意义，且 ``HeadlessWindow`` 明确返回
+    不支持（False），因此声明为 False。
+    """
+    return BackendCapabilities(
+        tray=True,
+        tray_notifications=True,
+        clipboard_text=True,
+        clipboard_image=True,
+        clipboard_html=True,
+        clipboard_files=True,
+        system_dialogs=True,
+        autostart=True,
+        global_hotkeys=True,
+        system_theme=True,
+        taskbar_progress=False,
+        taskbar_flash=False,
+        ime=True,
+        drag_drop_files=True,
+        title_bar_control=True,
+        window_opacity=True,
+        multi_monitor=True,
+        dpi_change_events=True,
+    )
+
+
 def shutdown_platform_resources() -> None:
     """Headless 后端进程级资源清理钩子（与 Windows 后端同形，no-op）。
 
@@ -64,6 +95,7 @@ def shutdown_platform_resources() -> None:
 
 __all__ = [
     "shutdown_platform_resources",
+    "get_backend_capabilities",
     "HeadlessGraphicsContext",
     "HeadlessPath",
     "HeadlessRenderer",

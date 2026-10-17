@@ -262,8 +262,8 @@ class HeadlessHotkeys(IHotkeys):
         self.calls: List[dict] = []
         self._hotkeys: dict = {}
 
-    def register(self, hotkey_id: int, modifiers: int, vk: int, callback: Callable) -> bool:
-        self._hotkeys[hotkey_id] = HotkeySpec(id=hotkey_id, modifiers=modifiers, vk=vk, callback=callback)
+    def register(self, hotkey_id: int, modifiers: int, key, callback: Callable) -> bool:
+        self._hotkeys[hotkey_id] = HotkeySpec(id=hotkey_id, modifiers=int(modifiers), key=key, callback=callback)
         self.calls.append({"method": "register", "id": hotkey_id})
         return True
 
@@ -361,6 +361,7 @@ class HeadlessSystem(ISystem):
         self._monitors: List[MonitorInfo] = [
             MonitorInfo(
                 handle=1,
+                id=1,
                 name="\\\\.\\HEADLESS1",
                 is_primary=True,
                 work_rect=Rect(0, 0, 1920, 1080),
@@ -408,9 +409,9 @@ class HeadlessSystem(ISystem):
     def get_monitors(self) -> List[MonitorInfo]:
         return list(self._monitors)
 
-    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
+    def get_monitor_info(self, monitor_id: int) -> Optional[MonitorInfo]:
         for m in self._monitors:
-            if m.handle == monitor_handle:
+            if m.id == monitor_id:
                 return m
         return None
 

@@ -449,7 +449,7 @@ def layout(self, constraints):
 - **抽象接口**：平台功能必须通过 `ISystem`（系统服务）/`IWindow`（每窗口）/`IRenderer`（渲染）/`IGraphicsContext`（绘制上下文）等接口定义。`WindowManager` 不是公开抽象接口，而是各后端内部的助手（如 `WindowsWindowManager`：窗口类注册/WndProc 路由/共享 COM/进程级显示器方法）。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
-> **现状说明**：生产后端当前仅 Windows（Direct2D）可用，含两个渲染器实现：`DCompRenderer`（DirectComposition 分层合成，Win8.1+，`IRenderer.supports_layers=True`，按脏层局部重绘）与 `D2DRenderer`（DC Render Target 单层渲染，Win7 兼容）。两者由 `windows/renderer_factory.py` 按 `TINY_GUI_RENDERER`（auto/dcomp/d2d，默认 auto 探测 + 失败回退）选择，共享同一套文本测量/图像解码基础设施与进程级 DComp 设备链；分层协议（`mark_layer_dirty` / `begin_layered_frame` / `should_paint_layer` / `begin_paint_layer` / `end_paint_layer` / `end_layered_frame`）默认单层回退，headless/D2D 零感知。**分层机制与脏区处理由平台层（渲染器）统一管理**：层的表面生命周期、脏状态、脏区并集合并、部分更新（`BeginDraw(updateRect)`，经实测 updateRect 版 RT 使用完整表面坐标系、绝对坐标绘制即可）、重绘调度、尺寸重建均在渲染器内部；UI 层只做组件→视觉组归因与保守脏区提示（`Window._layer_dirty_reports`，脏区为可选提示）并声明/上报，组件层完全无感知。后端在 `platform/__init__.py` 导入时按系统直接选择：win32 默认 Windows 后端，非 Windows 平台抛出 `NotImplementedError`；设置 `TINY_GUI_BACKEND=headless` 可显式选择 Headless 后端（纯 Python 桩，测试/CI 用，三个别名指向 `platform/headless/` 实现），`TINY_GUI_BACKEND=windows` 仅 win32 可用，`get_platform_backend()` 可查询当前后端。新增后端需实现 `ISystem`/`IWindow`/`IRenderer` 并在 `platform/__init__.py` 的选择逻辑中接入（别名延迟导入 + 进程清理钩子），同时接入 `tests/platform/conformance/` 双后端一致性矩阵（同一组接口契约断言参数化跑 headless 与新后端；矩阵已覆盖 `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`）。
+> **现状说明**：生产后端当前仅 Windows（Direct2D）可用，含两个渲染器实现：`DCompRenderer`（DirectComposition 分层合成，Win8.1+，`IRenderer.supports_layers=True`，按脏层局部重绘）与 `D2DRenderer`（DC Render Target 单层渲染，Win7 兼容）。两者由 `windows/renderer_factory.py` 按 `TINY_GUI_RENDERER`（auto/dcomp/d2d，默认 auto 探测 + 失败回退）选择，共享同一套文本测量/图像解码基础设施与进程级 DComp 设备链；分层协议（`mark_layer_dirty` / `begin_layered_frame` / `should_paint_layer` / `begin_paint_layer` / `end_paint_layer` / `end_layered_frame`）默认单层回退，headless/D2D 零感知。**分层机制与脏区处理由平台层（渲染器）统一管理**：层的表面生命周期、脏状态、脏区并集合并、部分更新（`BeginDraw(updateRect)`，经实测 updateRect 版 RT 使用完整表面坐标系、绝对坐标绘制即可）、重绘调度、尺寸重建均在渲染器内部；UI 层只做组件→视觉组归因与保守脏区提示（`Window._layer_dirty_reports`，脏区为可选提示）并声明/上报，组件层完全无感知。后端选择为**惰性解析**（PEP 562 模块级 `__getattr__` + 注册表 `_BACKEND_SPECS`）：`import tiny_gui` 不触发解析，首次平台使用（别名访问 / `get_platform_backend()` / `get_system()` / 创建 Window）才按候选链解析——`TINY_GUI_BACKEND` 支持逗号分隔候选链（如 `windows,headless`，从左到右尝试；`auto`/未设置为平台默认候选，非 Windows 无默认候选则报 `NotImplementedError` 并提示 headless），未知名字立即 `ValueError`；`list_platform_backends()` 枚举可用后端；配置读取统一走 `platform/hints.py`（程序化覆盖 > 环境变量，`set_hint` 可在首次使用前程序化设置）。新增后端需实现 `ISystem`/`IWindow`/`IRenderer`、提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py`：显式声明全部字段；能力为 False 的 API 遵循降级契约——查询返回安全默认值、操作返回 False/no-op + 日志；`tray` 需与 `ISystemTray.is_available()` 一致，`taskbar_*` 需与 IWindow 查询一致），并在注册表中登记、接入 `tests/platform/conformance/` 一致性矩阵（已覆盖 `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`/能力声明契约）。
 
 ### 8. 帧调度与动画系统
 
@@ -2486,7 +2486,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 所有历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误 | core/theme 与全部 ui 模块已收敛；`tiny_gui.ui.display.virtual_table.*` 暂以 override 基线化（Mixin 宿主属性专项重构后再摘除），其余模块禁止新增错误 |
-| `pytest` | 全部通过 | 4869 collected / 4867 passed, 2 skipped（2026-10-02 实测） |
+| `pytest` | 全部通过 | 4966 collected / 4960 passed, 6 skipped（2026-10-17 实测） |
 
 **修复建议顺序**（当门禁失败时）：
 

@@ -443,6 +443,18 @@ MONITORENUMPROC = CFUNCTYPE(
 )
 
 
+def _monitor_opaque_id(hmon: Any) -> int:
+    """HMONITOR → 不透明显示器 ID（int / c_void_p 兼容）。
+
+    Windows 实现以 HMONITOR 整数值作为 ID（进程内稳定）；这是实现细节，
+    调用方不得依赖具体数值。
+    """
+    if hmon is None:
+        return 0
+    value = getattr(hmon, "value", hmon)
+    return int(value) if value is not None else 0
+
+
 class WindowsWindowManager:
     """Windows 窗口管理器（内部助手）
 
@@ -709,11 +721,11 @@ class WindowsWindowManager:
         user32.EnumDisplayMonitors(None, None, cb, 0)
         return monitors
 
-    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
-        """获取指定显示器信息"""
-        if not monitor_handle:
+    def get_monitor_info(self, monitor_id: int) -> Optional[MonitorInfo]:
+        """获取指定显示器信息（monitor_id 为 MonitorInfo.id）"""
+        if not monitor_id:
             return None
-        return self._build_monitor_info(monitor_handle)
+        return self._build_monitor_info(monitor_id)
 
     def _build_monitor_info(self, hmon) -> Optional[MonitorInfo]:
         """从 HMONITOR 构造 MonitorInfo（含 DPI / 主屏标志 / 设备名 / 刷新率）"""
@@ -757,6 +769,7 @@ class WindowsWindowManager:
 
         return MonitorInfo(
             handle=hmon,
+            id=_monitor_opaque_id(hmon),
             name=mi.szDevice,
             is_primary=is_primary,
             work_rect=work_rect,

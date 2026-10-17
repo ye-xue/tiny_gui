@@ -16,9 +16,8 @@
 分层合成的收益集中在浮层隔离场景（浮层内动画/光标闪烁不触发 base 层重绘）。
 """
 
-import os
-
 from ...core.logger import logger
+from ..hints import RENDERER, get_choice
 
 
 class WindowsRendererFactory:
@@ -37,11 +36,7 @@ class WindowsRendererFactory:
                 "tiny_gui requires Direct2D (Windows 7+ with Platform Update)."
             )
 
-        mode = os.environ.get("TINY_GUI_RENDERER", "auto").strip().lower() or "auto"
-        if mode not in ("auto", "dcomp", "d2d"):
-            raise ValueError(
-                f"Unknown TINY_GUI_RENDERER: {mode!r} (expected 'auto', 'dcomp' or 'd2d')"
-            )
+        mode = get_choice(RENDERER, ("auto", "dcomp", "d2d"), "auto")
 
         if mode in ("auto", "dcomp"):
             unavailable_reason = ""

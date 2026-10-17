@@ -128,3 +128,15 @@ class TestWindowsWindowRealWindow:
             assert window.is_minimized() is False
         finally:
             window.destroy()
+
+    def test_capabilities_match_window(self):
+        """声明 ``taskbar_progress`` / ``taskbar_flash`` 与真实窗口查询一致。"""
+        from tiny_gui.platform.windows import get_backend_capabilities
+
+        capabilities = get_backend_capabilities()
+        window = self._window()
+        try:
+            assert capabilities.taskbar_progress is window.supports_taskbar_progress()
+            assert capabilities.taskbar_flash is window.supports_taskbar_flash()
+        finally:
+            window.destroy()

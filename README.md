@@ -1080,10 +1080,10 @@ Tiny GUI 的平台层通过抽象接口解耦。生产后端当前仅有 Windows
 
 ### 后端选择
 
-后端别名（`PlatformWindow` / `PlatformSystem` / `PlatformRenderer`）在 `tiny_gui.platform` 导入时确定：
+后端解析是**惰性**的：`import tiny_gui` 不触发后端选择（纯逻辑模块始终可用），首次平台使用（访问三个别名 / `get_platform_backend()` / `get_system()` / 创建 `Window`）才按候选链解析：
 
 ```bash
-# 默认：Windows 用 Direct2D；非 Windows 平台导入即抛 NotImplementedError
+# 默认：Windows 用 Direct2D；非 Windows 平台首次平台使用抛 NotImplementedError（提示 headless）
 python app.py
 
 # Headless：测试/CI 环境驱动完整框架生命周期（无窗口、无像素输出）
@@ -1091,12 +1091,20 @@ TINY_GUI_BACKEND=headless python -m pytest
 ```
 
 ```python
-from tiny_gui.platform import get_platform_backend
+from tiny_gui.platform import get_platform_backend, list_platform_backends
 
-print(get_platform_backend())  # "windows" 或 "headless"
+print(get_platform_backend())      # "windows" 或 "headless"
+print(list_platform_backends())    # 当前平台可用后端，如 ["windows", "headless"]
 ```
 
-后端在 `tiny_gui.platform` 导入时按系统直接选择：win32 默认 Windows；`TINY_GUI_BACKEND=headless` 显式切换 Headless（环境变量须在 `import tiny_gui` 前设置）；`TINY_GUI_BACKEND=windows` 仅 win32 可用。
+选择规则：
+
+- `TINY_GUI_BACKEND` 未设置或 `auto`：win32 默认候选 `windows`；其他平台无默认候选（首次解析报错并提示 headless）
+- 显式值支持**逗号分隔候选链**（如 `windows,headless`），从左到右尝试直到成功（平台不匹配的候选跳过）
+- 未知后端名立即 `ValueError`；环境变量应在首次平台使用前设置
+- 也可在代码中程序化设置（优先于环境变量）：`tiny_gui.platform.hints.set_hint(hints.BACKEND, "headless")`
+
+`get_capabilities()` 返回当前后端的能力声明（`BackendCapabilities`，见 `platform/capabilities.py`）：查询类/操作类 API 在能力为 `False` 时遵循降级契约（安全默认值 / 返回 False / no-op + 日志）。
 
 Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动驱动帧与事件（见 `tests/conftest.py` 的 fixtures）。
 
@@ -1112,7 +1120,7 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 - [`ISystem`](src/tiny_gui/platform/system.py) - 进程级系统服务抽象（托盘/剪贴板/对话框/自启动/热键/主题）
 - [`IWindow`](src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
 
-新增平台后端只需实现这三个接口并在 `platform/__init__.py` 的后端选择逻辑中接入（别名延迟导入 + 进程清理钩子），无需改动 `ui/` 层组件代码。非 Windows 平台默认在导入时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端）。
+新增平台后端只需实现这三个接口、提供能力声明（`get_backend_capabilities()`）并在 `platform/__init__.py` 的后端注册表（`_BACKEND_SPECS`）中登记（按需声明支持平台），无需改动 `ui/` 层组件代码。非 Windows 平台在**首次平台使用**时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端；`import tiny_gui` 本身不受平台限制）。
 
 ### 扩展路线
 
@@ -1121,8 +1129,9 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 1. 实现 `IRenderer` 子类（对应平台的 2D 绘图 API）
 2. 实现 `ISystem` 子类（对应平台的系统服务：托盘/剪贴板/对话框/自启动/热键/主题）
 3. 实现 `IWindow` 子类（对应平台的每窗口方法）
-4. 在 `platform/__init__.py` 的后端选择逻辑中接入新后端（别名延迟导入 + 进程清理钩子；内置后端见同文件的 windows / headless 分支）
-5. 接入 `tests/platform/conformance/` 一致性矩阵（`IGraphicsContext` / `IRenderer` / `ISystem` / `IWindow` 双后端契约断言）
+4. 提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py`；未支持的能力按降级契约返回安全默认值）
+5. 在 `platform/__init__.py` 的后端注册表（`_BACKEND_SPECS`）中登记新后端（惰性导入 + 候选链自动接入；内置后端见同文件的 windows / headless 载入分支）
+6. 接入 `tests/platform/conformance/` 一致性矩阵（`IGraphicsContext` / `IRenderer` / `ISystem` / `IWindow` / 能力声明 双后端契约断言）
 
 ---
 

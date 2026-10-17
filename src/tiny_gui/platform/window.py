@@ -73,9 +73,15 @@ class MonitorInfo:
     """显示器信息（值类型）
 
     所有坐标和尺寸均为物理像素。调用方需要时自行除以 dpi_scale 转换为逻辑像素。
+
+    显示器标识（跨平台契约）：
+    - ``id``：不透明显示器 ID（跨平台传递/比较用；0 表示无效）。
+    - ``handle``：平台逃逸口（Windows: HMONITOR；headless: 合成整数），
+      跨平台代码不得依赖其类型与数值。
     """
 
-    handle: Any                # HMONITOR（平台特定句柄）
+    handle: Any                # 平台句柄（逃逸口：HMONITOR / 合成整数）
+    id: int                    # 不透明显示器 ID（跨平台契约；0 无效）
     name: str                  # 设备名，如 \\.\DISPLAY1
     is_primary: bool           # 是否主显示器
     work_rect: Rect            # 工作区（不含任务栏），物理像素
@@ -696,17 +702,17 @@ class IWindow(ABC):
         pass
 
     @abstractmethod
-    def move_to_monitor(self, monitor_handle: Any) -> bool:
+    def move_to_monitor(self, monitor_id: int) -> bool:
         """将窗口移动到指定显示器
 
         保持窗口在源工作区的相对位置比例，迁移到目标工作区的对应位置。
         若目标显示器 DPI 不同，由系统发送 WM_DPICHANGED 触发重布局。
 
         Args:
-            monitor_handle: 目标显示器句柄
+            monitor_id: 目标显示器 ID（``MonitorInfo.id``）
 
         Returns:
-            移动成功返回 True，handle 无效返回 False
+            移动成功返回 True，ID 无效返回 False
         """
         pass
 

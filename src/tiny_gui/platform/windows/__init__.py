@@ -18,10 +18,41 @@ Windows 平台实现层（内部，不对外暴露；UI 层通过 platform 包�
 抽象接口定义在父包 tiny_gui.platform 中（ISystem / IWindow / IRenderer）。
 """
 
+from ..capabilities import BackendCapabilities
 from .renderer_factory import WindowsRendererFactory
 from .system import WindowsSystem
 from .window import WindowsWindow, shutdown_window_manager
 from .window_manager import WindowsWindowManager
+
+
+def get_backend_capabilities() -> BackendCapabilities:
+    """Windows 后端能力声明（全部为原生实现）。
+
+    一致性约束：``tray`` 与 ``ISystemTray.is_available()`` 一致；
+    ``taskbar_progress`` / ``taskbar_flash`` 与 IWindow 的
+    ``supports_taskbar_*()`` 一致（见 tests/platform/conformance）。
+    """
+    return BackendCapabilities(
+        tray=True,
+        tray_notifications=True,
+        clipboard_text=True,
+        clipboard_image=True,
+        clipboard_html=True,
+        clipboard_files=True,
+        system_dialogs=True,
+        autostart=True,
+        global_hotkeys=True,
+        system_theme=True,
+        taskbar_progress=True,
+        taskbar_flash=True,
+        ime=True,
+        drag_drop_files=True,
+        title_bar_control=True,
+        window_opacity=True,
+        multi_monitor=True,
+        dpi_change_events=True,
+    )
+
 
 __all__ = [
     "WindowsSystem",
@@ -29,4 +60,5 @@ __all__ = [
     "WindowsWindowManager",
     "WindowsRendererFactory",
     "shutdown_window_manager",
+    "get_backend_capabilities",
 ]

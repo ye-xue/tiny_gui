@@ -302,18 +302,21 @@ def test_get_monitors_has_primary_monitor():
     assert len(primaries) >= 1
 
 
-def test_get_monitor_info_with_valid_handle():
+def test_get_monitor_info_with_valid_id():
     from tiny_gui.platform.windows.window_manager import WindowsWindowManager
 
     w = WindowsWindowManager()
     monitors = w.get_monitors()
-    handle = monitors[0].handle
-    info = w.get_monitor_info(handle)
+    monitor = monitors[0]
+    info = w.get_monitor_info(monitor.id)
     assert info is not None
-    assert info.handle == handle
+    assert info.id == monitor.id
+    assert info.handle == monitor.handle
+    # Windows 实现细节：id 等于 HMONITOR 整数值（调用方不得依赖）
+    assert info.id == int(monitor.handle)
 
 
-def test_get_monitor_info_with_invalid_handle_returns_none():
+def test_get_monitor_info_with_invalid_id_returns_none():
     from tiny_gui.platform.windows.window_manager import WindowsWindowManager
 
     w = WindowsWindowManager()

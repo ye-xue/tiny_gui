@@ -414,6 +414,9 @@ class MonitorChangedEvent:
     reason 取值：
     - "window_moved": 窗口被移动到不同的显示器
     - "display_change": 系统显示器配置发生变化（WM_DISPLAYCHANGE）
+
+    ``monitor_handle`` 承载显示器 ID（与 ``MonitorInfo.id`` 一致，可传给
+    ``get_system().get_monitor_info(id)``）；字段名保留历史命名以兼容既有调用。
     """
 
     __slots__ = ("monitor_handle", "reason")

@@ -6,7 +6,7 @@
    自启动/热键/主题）与进程级窗口无关方法（显示器枚举/全局光标/全局鼠标）
 2. 每窗口抽象 (IWindow)：绑定具体窗口句柄，方法无需传 hwnd；含窗口相关
    进程级方法（消息循环 create_message_pump / post_quit_message）
-3. 渲染系统 (IRenderer/IGraphicsContext)：Direct2D 硬件加速
+3. 渲染系统 (IRenderer/IGraphicsContext)：Windows Direct2D 硬件加速 / headless 桩
 
 目录结构：
 - 本目录（platform/）：平台无关的抽象接口与数据类型
@@ -33,15 +33,20 @@ Windows 渲染后端基于 Direct2D 硬件加速，含两个渲染器实现（�
   协议，按脏层局部重绘（浮层隔离）；
 - D2DRenderer：DC Render Target 单层渲染（Win7 兼容回退）。
 
-后端选择（启动时按系统直接选择）：
-- 默认：win32 使用 Windows 后端；非 win32 抛出 NotImplementedError。
-- 显式选择：设置环境变量 ``TINY_GUI_BACKEND=headless``（须在 import tiny_gui 前设置），
-  三个别名指向 Headless 桩实现，可在无图形环境下驱动完整框架生命周期
-  （测试/CI 用；搭配 ``HeadlessRunner`` 手动驱动帧与事件）；
-  ``TINY_GUI_BACKEND=windows`` 仅 win32 可用。
-- 可通过 ``get_platform_backend()`` 查询当前后端名。
+后端选择（**首次解析**时按候选链选择，导入期不再解析）：
+- 默认：win32 候选链为 ``["windows"]``；非 win32 无默认候选，首次解析抛
+  NotImplementedError（提示设置 ``TINY_GUI_BACKEND=headless``）。
+- 显式选择：``TINY_GUI_BACKEND`` 支持单个后端名或逗号分隔候选链
+  （如 ``windows,headless``），从左到右尝试直到成功；未知名字立即 ValueError。
+  ``auto`` 或未设置等价于按平台默认候选。
+- ``PlatformWindow`` / ``PlatformSystem`` / ``PlatformRenderer`` 通过模块级
+  ``__getattr__`` 惰性解析（PEP 562）：``import tiny_gui`` 不触发后端选择，
+  首次实际使用（构造 Window / get_system / 访问别名）才解析。
+- ``get_platform_backend()`` 查询当前后端名（触发解析）；
+  ``list_platform_backends()`` 列出当前平台可用后端。
+- 配置读取统一走 ``platform/hints.py``（程序化覆盖 > 环境变量）。
 
-Windows 渲染器选择（``TINY_GUI_RENDERER``，须在创建 Window 前设置）：
+Windows 渲染器选择（``TINY_GUI_RENDERER``，创建首个渲染器时读取）：
 - 默认 auto：Win8.1+ 且 DComp 设备探测成功 → DCompRenderer，否则回退 D2DRenderer；
 - ``dcomp``：强制分层渲染（不可用时显式报错）；``d2d``：强制 DC 渲染器。
 
@@ -49,8 +54,8 @@ Windows 渲染器选择（``TINY_GUI_RENDERER``，须在创建 Window 前设置�
 Windows 消息由 WindowsWindow 转换为事件对象并投递到窗口事件循环。
 """
 
-import os
 import sys
+from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.events import (
     CustomEvent,
@@ -71,6 +76,10 @@ from ..core.events import (
     WindowInputEvent,
 )
 from ..core.logger import logger
+from .capabilities import BackendCapabilities
+from .hints import BACKEND as BACKEND_HINT
+from .hints import get_normalized_hint
+from .keys import HotkeyModifiers, Key
 from .rendering import BASE_LAYER, IGraphicsContext, IRenderer
 from .system import (
     ActivationReason,
@@ -90,51 +99,228 @@ from .system import (
 )
 from .window import CursorType, IRootHost, IWindow, MonitorInfo, TaskbarProgressState, WindowState
 
-# ==================== 后端选择（启动时按系统直接选择） ====================
-# TINY_GUI_BACKEND 须在 import tiny_gui 前设置：
-# - headless：任意平台可用（测试/CI 桩实现）
-# - windows：仅 win32 可用（默认选择）
-# 三个平台别名（UI 层仅依赖这三个别名）与进程清理钩子在导入时按后端确定。
-_requested_backend = os.environ.get("TINY_GUI_BACKEND", "").strip().lower()
+# ==================== 后端注册与惰性解析 ====================
+# 后端选择在**首次解析**时进行（get_platform_backend / 别名访问 / get_system），
+# 而不是 import 时：
+# - import tiny_gui 在所有平台都成功，纯逻辑模块（core/theme/组件定义）始终可用；
+# - 首个真正的平台使用才要求后端可用，失败信息列出候选与可用后端。
+#
+# 选择规则（对齐 SDL 的候选链 + 强制覆盖思路）：
+# - TINY_GUI_BACKEND 未设置或 auto：按平台默认候选（win32 → windows）
+# - 显式值：逗号分隔候选链，从左到右尝试；平台不匹配/加载失败则尝试下一个
+# - 未知名字：ValueError（快速暴露拼写错误）
+# - 全部候选失败：NotImplementedError，错误信息包含各候选失败原因
 
-if _requested_backend and _requested_backend not in ("windows", "headless"):
-    raise ValueError(
-        f"Unknown TINY_GUI_BACKEND: {_requested_backend!r} (expected 'windows' or 'headless')"
-    )
 
-if _requested_backend == "headless":
-    from .headless import HeadlessRenderer as PlatformRenderer
-    from .headless import HeadlessSystem as PlatformSystem
-    from .headless import HeadlessWindow as PlatformWindow
-    from .headless import shutdown_platform_resources as _shutdown_platform_resources
+class _BackendSpec:
+    """后端注册信息（名字 / 支持平台 / 说明）。
 
-    _platform_backend = "headless"
-elif sys.platform == "win32":
-    from .windows import WindowsRendererFactory as PlatformRenderer
-    from .windows import WindowsSystem as PlatformSystem
-    from .windows import WindowsWindow as PlatformWindow
-    from .windows import shutdown_window_manager as _shutdown_platform_resources
+    platforms 为 None 表示任意平台可用（如 headless）。
+    """
 
-    _platform_backend = "windows"
-elif _requested_backend == "windows":
+    __slots__ = ("name", "platforms", "description")
+
+    def __init__(self, name: str, platforms: Optional[Tuple[str, ...]], description: str):
+        self.name = name
+        self.platforms = platforms
+        self.description = description
+
+
+class _BackendBundle:
+    """一个已解析后端的实现集合（三个别名 + 能力声明 + 进程清理钩子）。"""
+
+    __slots__ = ("window", "system", "renderer", "capabilities", "shutdown")
+
+    def __init__(
+        self,
+        window: type,
+        system: type,
+        renderer: type,
+        capabilities: Any,
+        shutdown: Any,
+    ):
+        self.window = window
+        self.system = system
+        self.renderer = renderer
+        self.capabilities = capabilities
+        self.shutdown = shutdown
+
+
+_BACKEND_SPECS: Dict[str, _BackendSpec] = {
+    "windows": _BackendSpec("windows", ("win32",), "Win32 + Direct2D/DComp"),
+    "headless": _BackendSpec("headless", None, "纯 Python 桩（测试/CI）"),
+}
+
+_ALIAS_NAMES = ("PlatformWindow", "PlatformSystem", "PlatformRenderer")
+
+_system_instance = None
+_resolved_backend: Optional[str] = None
+_bundle: Optional[_BackendBundle] = None
+
+
+def _default_backend_candidates() -> List[str]:
+    """当前平台的默认后端候选链（无默认候选时返回空列表）。"""
+    if sys.platform == "win32":
+        return ["windows"]
+    return []
+
+
+def _requested_backend_candidates() -> List[str]:
+    """解析 TINY_GUI_BACKEND 为候选链（含未知名字校验）。"""
+    raw = get_normalized_hint(BACKEND_HINT)
+    if not raw or raw == "auto":
+        return _default_backend_candidates()
+
+    names = [part.strip() for part in raw.split(",") if part.strip()]
+    if not names:
+        raise ValueError(
+            f"Unknown TINY_GUI_BACKEND: {raw!r} (expected 'auto' or comma-separated backends: "
+            f"{', '.join(sorted(_BACKEND_SPECS))})"
+        )
+    for name in names:
+        if name not in _BACKEND_SPECS:
+            available = ", ".join(sorted(_BACKEND_SPECS))
+            raise ValueError(
+                f"Unknown TINY_GUI_BACKEND: {name!r} "
+                f"(expected 'auto' or comma-separated backends: {available})"
+            )
+    return names
+
+
+def _load_backend(name: str) -> _BackendBundle:
+    """按名字导入后端实现集合（延迟导入，避免导入期副作用）。"""
+    if name == "headless":
+        from .headless import (
+            HeadlessRenderer,
+            HeadlessSystem,
+            HeadlessWindow,
+            get_backend_capabilities,
+            shutdown_platform_resources,
+        )
+
+        return _BackendBundle(
+            HeadlessWindow,
+            HeadlessSystem,
+            HeadlessRenderer,
+            get_backend_capabilities,
+            shutdown_platform_resources,
+        )
+    if name == "windows":
+        from .windows import (
+            WindowsRendererFactory,
+            WindowsSystem,
+            WindowsWindow,
+            get_backend_capabilities,
+            shutdown_window_manager,
+        )
+
+        return _BackendBundle(
+            WindowsWindow,
+            WindowsSystem,
+            WindowsRendererFactory,
+            get_backend_capabilities,
+            shutdown_window_manager,
+        )
+    # _requested_backend_candidates() 已校验名字，此处仅防御性兜底
+    raise ValueError(f"Unknown platform backend: {name!r}")
+
+
+def _resolve_backend() -> _BackendBundle:
+    """解析并缓存当前后端（候选链从左到右尝试，首次成功后固定）。"""
+    global _resolved_backend, _bundle
+    if _bundle is not None:
+        return _bundle
+
+    candidates = _requested_backend_candidates()
+    if not candidates:
+        raise NotImplementedError(
+            f"Platform {sys.platform} is not supported yet. "
+            "Set TINY_GUI_BACKEND=headless for the headless test backend."
+        )
+
+    reasons: List[str] = []
+    last_error: Optional[BaseException] = None
+    for name in candidates:
+        spec = _BACKEND_SPECS[name]
+        if spec.platforms is not None and sys.platform not in spec.platforms:
+            reasons.append(
+                f"{name}: only available on {', '.join(spec.platforms)} (current: {sys.platform})"
+            )
+            continue
+        try:
+            bundle = _load_backend(name)
+        except Exception as exc:  # 候选链容错：当前候选加载失败则继续尝试下一个
+            last_error = exc
+            reasons.append(f"{name}: {exc}")
+            logger.warning("Platform backend %r failed to load: %s", name, exc)
+            continue
+
+        _resolved_backend = name
+        _bundle = bundle
+        logger.info("Platform backend resolved: %s", name)
+        return bundle
+
+    # 单候选强制模式：保留原始异常（便于定位真实加载错误）
+    if last_error is not None and len(candidates) == 1:
+        raise last_error
+
+    detail = "; ".join(reasons) if reasons else "no candidates"
+    available = ", ".join(list_platform_backends()) or "none"
     raise NotImplementedError(
-        f"TINY_GUI_BACKEND='windows' is only available on win32 (current platform: {sys.platform})"
-    )
-else:
-    raise NotImplementedError(
-        f"Platform {sys.platform} is not supported yet. "
-        "Set TINY_GUI_BACKEND=headless for the headless test backend."
+        f"Failed to resolve platform backend from candidates {candidates!r}: {detail}. "
+        f"Available backends on {sys.platform}: {available}."
     )
 
 
 def get_platform_backend() -> str:
-    """返回当前平台后端名（'windows' 或 'headless'）。"""
-    return _platform_backend
+    """返回当前平台后端名（'windows' 或 'headless'）。
+
+    首次调用触发后端解析（此后保持不变）。
+    """
+    _resolve_backend()
+    assert _resolved_backend is not None
+    return _resolved_backend
+
+
+def list_platform_backends() -> List[str]:
+    """列出当前平台可用（已接入）的后端名。
+
+    含显式可选后端（如 headless 在任意平台可用）。
+    """
+    return [
+        name
+        for name, spec in _BACKEND_SPECS.items()
+        if spec.platforms is None or sys.platform in spec.platforms
+    ]
+
+
+def get_capabilities() -> BackendCapabilities:
+    """返回当前后端的能力声明（首次调用触发后端解析）。
+
+    能力声明表达"哪些能力完整可用"；False 表示对应 API 的降级契约
+    （查询返回安全默认值 / 操作返回 False / no-op，不抛异常）。
+    见 ``platform/capabilities.py``。
+    """
+    return _resolve_backend().capabilities()
+
+
+def __getattr__(name: str) -> Any:
+    """PEP 562：三个平台别名惰性解析，导入 tiny_gui 不触发后端选择。"""
+    if name in _ALIAS_NAMES:
+        bundle = _resolve_backend()
+        return {
+            "PlatformWindow": bundle.window,
+            "PlatformSystem": bundle.system,
+            "PlatformRenderer": bundle.renderer,
+        }[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> List[str]:
+    return sorted(set(globals()) | set(_ALIAS_NAMES))
 
 
 # ==================== System 全局单例工厂 ====================
-
-_system_instance = None
 
 
 def get_system() -> "ISystem":
@@ -143,7 +329,7 @@ def get_system() -> "ISystem":
     合并 ISystem 的全部子模块（托盘/剪贴板/对话框/自启动/热键/主题）
     与进程级窗口方法（消息循环/显示器枚举/全局光标/全局鼠标）。
 
-    首次调用时以默认参数自动创建。托盘为按需配置的可视化资源，
+    首次调用时触发后端解析并以默认参数自动创建。托盘为按需配置的可视化资源，
     调用方在需要时通过 system.tray.init(...) 配置参数后再 show()。
 
     Returns:
@@ -151,7 +337,7 @@ def get_system() -> "ISystem":
     """
     global _system_instance
     if _system_instance is None:
-        _system_instance = PlatformSystem()
+        _system_instance = _resolve_backend().system()
         logger.info("Global system instance auto-initialized")
     return _system_instance
 
@@ -169,8 +355,9 @@ def shutdown_system():
         logger.info("Global system instance shutdown")
 
     # 后端进程级共享资源（如 Windows 任务栏 COM / 隐藏唤醒窗口）在应用退出时释放一次。
-    # 由后端选择时确定的清理钩子直接调用，平台包不感知具体后端实现。
-    _shutdown_platform_resources()
+    # 仅当后端已解析时调用（惰性解析：未使用平台能力的进程无需触发后端加载）。
+    if _bundle is not None:
+        _bundle.shutdown()
 
 
 __all__ = [
@@ -188,6 +375,8 @@ __all__ = [
     "ActivationReason",
     "ClipboardData",
     "HotkeySpec",
+    "Key",
+    "HotkeyModifiers",
     "SystemThemeEvent",
     "SystemThemeInfo",
     "CursorType",
@@ -215,7 +404,10 @@ __all__ = [
     "PlatformWindow",
     "PlatformSystem",
     "PlatformRenderer",
+    "BackendCapabilities",
     "get_platform_backend",
+    "list_platform_backends",
+    "get_capabilities",
     "get_system",
     "shutdown_system",
 ]

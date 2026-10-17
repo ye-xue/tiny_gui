@@ -27,6 +27,7 @@ def test_monitor_info_required_fields():
     field_names = {f.name for f in dataclass_fields(MonitorInfo)}
     required = {
         "handle",
+        "id",
         "name",
         "is_primary",
         "work_rect",
@@ -48,12 +49,14 @@ def test_monitor_info_construction():
     rect = Rect(0, 0, 1920, 1080)
     info = MonitorInfo(
         handle=0xDEADBEEF,
+        id=0xDEADBEEF,
         name=r"\\.\DISPLAY1",
         is_primary=True,
         work_rect=rect,
         monitor_rect=rect,
     )
     assert info.handle == 0xDEADBEEF
+    assert info.id == 0xDEADBEEF
     assert info.name == r"\\.\DISPLAY1"
     assert info.is_primary is True
     assert info.work_rect is rect
@@ -67,8 +70,8 @@ def test_monitor_info_equality():
     """dataclass 自动生成 __eq__"""
     r1 = Rect(0, 0, 1920, 1080)
     r2 = Rect(0, 0, 1920, 1080)
-    a = MonitorInfo(1, "X", True, r1, r1)
-    b = MonitorInfo(1, "X", True, r2, r2)
+    a = MonitorInfo(1, 1, "X", True, r1, r1)
+    b = MonitorInfo(1, 1, "X", True, r2, r2)
     assert a == b
 
 

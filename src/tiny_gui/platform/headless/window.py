@@ -380,6 +380,7 @@ class HeadlessWindow(IWindow):
         rect = Rect(0, 0, self._width * self._dpi_scale, self._height * self._dpi_scale)
         return MonitorInfo(
             handle=1,
+            id=1,
             name="\\\\.\\HEADLESS1",
             is_primary=True,
             work_rect=rect,
@@ -388,9 +389,10 @@ class HeadlessWindow(IWindow):
             refresh_rate=self._refresh_rate,
         )
 
-    def move_to_monitor(self, monitor_handle: Any) -> bool:
-        self._last_monitor = monitor_handle
-        self._record("move_to_monitor", monitor_handle=monitor_handle)
+    def move_to_monitor(self, monitor_id: int) -> bool:
+        """将窗口移动到指定显示器（monitor_id 为 MonitorInfo.id）"""
+        self._last_monitor = monitor_id
+        self._record("move_to_monitor", monitor_id=monitor_id)
         return True
 
     # ==================== 拖拽 ====================

@@ -28,8 +28,9 @@ Win32 API 实现；WindowsSystem 的进程级窗口无关方法委托 WindowsWin
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import TYPE_CHECKING, Any, Callable, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Union
 
+from .keys import HotkeyModifiers, Key
 from .window import MonitorInfo
 
 if TYPE_CHECKING:
@@ -395,13 +396,20 @@ class IAutostart(ABC):
 class HotkeySpec:
     """快捷键规格（值类型）
 
-    modifiers 为 MOD_ALT/MOD_CONTROL/MOD_SHIFT/MOD_WIN 的位掩码或。
+    modifiers 为 ``HotkeyModifiers`` 位掩码（接受 int；数值与 Win32 MOD_* 一致）；
+    key 为 ``Key`` 可移植逻辑键（接受 int，即枚举数值）。
+    兼容只读别名 ``vk`` 返回键码整数。
     """
 
     id: int                                              # 应用层分配的唯一 ID
-    modifiers: int                                       # 修饰键位掩码
-    vk: int                                              # 虚拟键码（平台特定）
+    modifiers: int                                       # 修饰键位掩码（HotkeyModifiers）
+    key: Union[Key, int]                                 # 可移植逻辑键（Key）
     callback: Optional[Callable[[], None]] = None       # 触发回调
+
+    @property
+    def vk(self) -> int:
+        """兼容别名：键码整数（等同于 ``int(self.key)``）。"""
+        return int(self.key)
 
 
 class IHotkeys(ABC):
@@ -416,14 +424,18 @@ class IHotkeys(ABC):
 
     @abstractmethod
     def register(
-        self, hotkey_id: int, modifiers: int, vk: int, callback: Callable[[], None]
+        self,
+        hotkey_id: int,
+        modifiers: Union[HotkeyModifiers, int],
+        key: Union[Key, int],
+        callback: Callable[[], None],
     ) -> bool:
         """注册全局快捷键
 
         Args:
             hotkey_id: 应用层分配的唯一 ID（用于后续 unregister）
-            modifiers: 修饰键位掩码（MOD_ALT/MOD_CONTROL/MOD_SHIFT/MOD_WIN 的或）
-            vk: 虚拟键码
+            modifiers: 修饰键位掩码（``HotkeyModifiers`` 的或；接受 int）
+            key: 可移植逻辑键（``Key``；接受 int 即枚举数值）
             callback: 触发时的回调函数
 
         Returns:
@@ -637,14 +649,14 @@ class ISystem(ABC):
         pass
 
     @abstractmethod
-    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
+    def get_monitor_info(self, monitor_id: int) -> Optional[MonitorInfo]:
         """查询指定显示器信息
 
         Args:
-            monitor_handle: 显示器句柄（平台特定类型）
+            monitor_id: 显示器 ID（``MonitorInfo.id``）
 
         Returns:
-            显示器信息，handle 无效返回 None
+            显示器信息，ID 无效返回 None
         """
         pass
 

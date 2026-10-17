@@ -8,6 +8,11 @@ _src_path = os.path.normpath(_src_path)
 if _src_path not in sys.path:
     sys.path.insert(0, _src_path)
 
+# 非 Windows 平台默认使用 headless 后端：后端解析虽是惰性的，但测试会构造
+# Window（默认创建平台渲染器），需要可用的后端；headless 在任意平台可用。
+if sys.platform != "win32":
+    os.environ.setdefault("TINY_GUI_BACKEND", "headless")
+
 
 @pytest.fixture(autouse=True)
 def _reset_current_window():

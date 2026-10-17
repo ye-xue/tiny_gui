@@ -18,6 +18,7 @@ import tiny_gui.platform as platform_mod
 from tiny_gui.platform import (
     ActivationReason,
     ClipboardData,
+    HotkeyModifiers,
     HotkeySpec,
     IAutostart,
     IClipboard,
@@ -26,6 +27,7 @@ from tiny_gui.platform import (
     ISystemDialogs,
     ISystemTheme,
     ISystemTray,
+    Key,
     NotificationIcon,
     SystemThemeEvent,
     SystemThemeInfo,
@@ -423,11 +425,19 @@ class TestValueTypes:
         def cb():
             return None
 
-        hk = HotkeySpec(id=1, modifiers=2, vk=0x78, callback=cb)
+        modifiers = int(HotkeyModifiers.CONTROL) | int(HotkeyModifiers.SHIFT)
+        hk = HotkeySpec(id=1, modifiers=modifiers, key=Key.F9, callback=cb)
         assert hk.id == 1
-        assert hk.modifiers == 2
-        assert hk.vk == 0x78
+        assert hk.modifiers == 0x6
+        assert hk.key == Key.F9
+        assert hk.vk == 0x78  # 兼容别名：整数键码
         assert hk.callback is cb
+
+    def test_hotkey_spec_accepts_int_key(self):
+        """key 接受 int（枚举数值）构造。"""
+        hk = HotkeySpec(id=1, modifiers=0, key=0x78)
+        assert hk.vk == 0x78
+        assert int(hk.key) == 0x78
 
     def test_system_theme_info_construction(self):
         info = SystemThemeInfo(is_dark_mode=True)
