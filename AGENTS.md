@@ -4,7 +4,8 @@
 
 - [文档分工原则](#文档分工原则)
 - [架构原则](#架构原则)
-  - [§1 分层架构与职责分离](#1-分层架构与职责分离)  - [§2 逻辑像素与 DPI 缩放](#2-逻辑像素与-dpi-缩放)
+  - [§1 分层架构与职责分离](#1-分层架构与职责分离)
+  - [§2 逻辑像素与 DPI 缩放](#2-逻辑像素与-dpi-缩放)
   - [§3 组件自治与生命周期](#3-组件自治与生命周期)
   - [§4 响应式数据驱动](#4-响应式数据驱动)
   - [§5 Flutter 风格单次约束驱动布局](#5-flutter-风格单次约束驱动布局)
@@ -15,7 +16,7 @@
   - [§10 参数三层分类原则](#10-参数三层分类原则)
   - [§11 属性赋值规范](#11-属性赋值规范)
   - [§12 Property 定义规范](#12-property-定义规范)
-  - [§13 反馈组件的 visible 代理模式](#13-反馈组件的-visible-代理模式)
+  - [§13 浮层组件基类 _OverlayComponentBase](#13-浮层组件基类-_overlaycomponentbase)
   - [§14 数据节点类的 children 默认值规范](#14-数据节点类的-children-默认值规范)
   - [§15 convert_enum 字符串转换规则](#15-convert_enum-字符串转换规则)
   - [§16 颜色转换工具方法](#16-颜色转换工具方法)
@@ -467,7 +468,7 @@ def layout(self, constraints):
 - **抽象接口**：平台功能必须通过 `ISystem`（系统服务）/`IWindow`（每窗口）/`IRenderer`（渲染）/`IGraphicsContext`（绘制上下文）等接口定义。`WindowManager` 不是公开抽象接口，而是各后端内部的助手（如 `WindowsWindowManager`：窗口类注册/WndProc 路由/共享 COM/进程级显示器方法）。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
-> **现状说明**：生产后端当前仅 Windows（Direct2D）可用，含两个渲染器实现：`DCompRenderer`（DirectComposition 分层合成，Win8.1+，`IRenderer.supports_layers=True`，按脏层局部重绘）与 `D2DRenderer`（DC Render Target 单层渲染，Win7 兼容）。两者由 `windows/renderer_factory.py` 按 `TINY_GUI_RENDERER`（auto/dcomp/d2d，默认 auto 探测 + 失败回退）选择，共享同一套文本测量/图像解码基础设施与进程级 DComp 设备链；分层协议（`mark_layer_dirty` / `begin_layered_frame` / `should_paint_layer` / `begin_paint_layer` / `end_paint_layer` / `end_layered_frame`）默认单层回退，headless/D2D 零感知。**分层机制与脏区处理由平台层（渲染器）统一管理**：层的表面生命周期、脏状态、脏区并集合并、部分更新（`BeginDraw(updateRect)`，经实测 updateRect 版 RT 使用完整表面坐标系、绝对坐标绘制即可）、重绘调度、尺寸重建均在渲染器内部；UI 层只做组件→视觉组归因与保守脏区提示（`Window._layer_dirty_reports`，脏区为可选提示）并声明/上报，组件层完全无感知。后端选择为**惰性解析**（PEP 562 模块级 `__getattr__` + 注册表 `_BACKEND_SPECS`）：`import tiny_gui` 不触发解析，首次平台使用（别名访问 / `get_platform_backend()` / `get_system()` / 创建 Window）才按候选链解析——`TINY_GUI_BACKEND` 支持逗号分隔候选链（如 `windows,headless`，从左到右尝试；`auto`/未设置为平台默认候选，非 Windows 无默认候选则报 `NotImplementedError` 并提示 headless），未知名字立即 `ValueError`；`list_platform_backends()` 枚举可用后端；配置读取统一走 `platform/hints.py`（程序化覆盖 > 环境变量，`set_hint` 可在首次使用前程序化设置）。新增后端需实现 `ISystem`/`IWindow`/`IRenderer`、提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py`：显式声明全部字段；能力为 False 的 API 遵循降级契约——查询返回安全默认值、操作返回 False/no-op + 日志；`tray` 需与 `ISystemTray.is_available()` 一致，`taskbar_*` 需与 IWindow 查询一致），并在注册表中登记、接入 `tests/platform/conformance/` 一致性矩阵（已覆盖 `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`/能力声明契约）。
+> **现状说明**：生产后端当前仅 Windows 平台可用，含两个渲染器实现：`DCompRenderer`（DirectComposition 分层合成，Win8.1+，`IRenderer.supports_layers=True`，按脏层局部重绘）与 `D2DRenderer`（DC Render Target 单层渲染，Win7 兼容）。两者由 `windows/renderer_factory.py` 按 `TINY_GUI_RENDERER`（auto/dcomp/d2d，默认 auto 探测 + 失败回退）选择，共享同一套文本测量/图像解码基础设施与进程级 DComp 设备链；分层协议（`mark_layer_dirty` / `begin_layered_frame` / `should_paint_layer` / `begin_paint_layer` / `end_paint_layer` / `end_layered_frame`）默认单层回退，headless/D2D 零感知。**分层机制与脏区处理由平台层（渲染器）统一管理**：层的表面生命周期、脏状态、脏区并集合并、部分更新（`BeginDraw(updateRect)`，经实测 updateRect 版 RT 使用完整表面坐标系、绝对坐标绘制即可）、重绘调度、尺寸重建均在渲染器内部；UI 层只做组件→视觉组归因与保守脏区提示（`Window._layer_dirty_reports`，脏区为可选提示）并声明/上报，组件层完全无感知。后端选择为**惰性解析**（PEP 562 模块级 `__getattr__` + 注册表 `_BACKEND_SPECS`）：`import tiny_gui` 不触发解析，首次平台使用（别名访问 / `get_platform_backend()` / `get_system()` / 创建 Window）才按候选链解析——`TINY_GUI_BACKEND` 支持逗号分隔候选链（如 `windows,headless`，从左到右尝试；`auto`/未设置为平台默认候选，非 Windows 无默认候选则报 `NotImplementedError` 并提示 headless），未知名字立即 `ValueError`；`list_platform_backends()` 枚举可用后端；配置读取统一走 `platform/hints.py`（程序化覆盖 > 环境变量，`set_hint` 可在首次使用前程序化设置）。新增后端需实现 `ISystem`/`IWindow`/`IRenderer`、提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py`：显式声明全部字段；能力为 False 的 API 遵循降级契约——查询返回安全默认值、操作返回 False/no-op + 日志；`tray` 需与 `ISystemTray.is_available()` 一致，`taskbar_*` 需与 IWindow 查询一致），并在注册表中登记、接入 `tests/platform/conformance/` 一致性矩阵（已覆盖 `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`/能力声明契约）。
 
 ### 8. 帧调度与动画系统
 
@@ -1331,7 +1332,7 @@ setter 需要做什么？
      → 手写 property（守卫 + 存储 + 失效；依赖字段 super 后初始化并注释）
 ```
 
-> 存量 widget 已按本规范全量迁移（M5-2 结束态：无「super 前置字段初始化」模式；`virtual_table` mixins 待专项重构）。
+> 存量 widget 已按本规范全量迁移（M5-2 结束态：无**违规**的「super 前置字段初始化」——仅存 §11 明确允许的例外（Window / Dialog / Fullscreen / CheckboxGroup / RadioGroup / picker 等，因基类初始化期触发同名 setter 或虚拟钩子所需，代码均带注释说明）；`virtual_table` mixins 待专项重构）。
 
 ### 13. 浮层组件基类 _OverlayComponentBase
 
@@ -1691,6 +1692,247 @@ def render(self, context):
 | 内边距 | `size` | `padding_x` | `effective_padding_x` | Button, Tag, Input |
 | 头像尺寸 | `size` | `avatar_size` | `effective_avatar_size` | Avatar |
 | 进度条高度 | `size` | `bar_height` | `effective_bar_height` | Progress |
+
+---
+
+### 18. 坐标计算与渲染分离原则
+
+**核心原则：坐标计算在 layout 阶段完成；组件在局部 (0,0) 坐标系渲染，定位平移由框架 `paint()` 统一处理。**
+
+组件的坐标系统分为两层：
+- `offset_x, offset_y`：相对于父组件的**局部坐标**，由 `set_bounds_internal()` 在 layout 阶段设置
+- `x, y`：相对于窗口的**绝对坐标惰性缓存**，由 `update_absolute_position()` 按需递归计算（仅在 hit-test、弹层定位、事件坐标换算等场景消费）
+
+#### 坐标命名规范
+
+| 属性 | 含义 | 设置时机 |
+|------|------|----------|
+| `offset_x, offset_y` | 相对父组件的偏移量 | `set_bounds_internal()` 在 layout 中设置 |
+| `x, y` | 窗口绝对坐标（惰性缓存） | `update_absolute_position()` 按需递归计算 |
+| `_position_dirty` | 绝对坐标缓存脏标记 | 父组件位置变化时置 True |
+
+#### 渲染生命周期
+
+```
+layout(constraints)                        ← 计算尺寸和局部坐标
+  → child.set_bounds_internal(offset_x, offset_y, w, h)  ← 设置子组件相对位置
+paint(context)                             ← 框架级绘制入口（由 Window / 父组件调用）
+  → save → translate(offset_x, offset_y) → render → restore
+  → 递归调用 child.paint()
+update_absolute_position()                 ← 按需递归计算绝对坐标（hit-test / 弹层 / 事件消费）
+```
+
+#### paint() 框架入口
+
+基类 `Component.paint()` 是框架统一的绘制入口：负责可见性检查、视口剔除、定位平移与状态保存。组件**不覆写 paint()**，而是覆写 `render()` 实现局部坐标下的绘制内容：
+
+```python
+def paint(self, context: IGraphicsContext):
+    """框架级绘制入口：负责组件定位，render 只绘制局部坐标。"""
+    if not self.visible:
+        return
+    if self._is_outside_viewport():   # 视口剔除（见下节）
+        return
+    context.save()
+    context.translate(self.offset_x, self.offset_y)
+    self.render(context)
+    context.restore()
+```
+
+#### 视口剔除与 paint_bounds 契约
+
+Window 每帧绘制前把可见区（逻辑像素）写入 `_paint_clip_size`，`paint()` 据此跳过**完全在窗口外**的**叶子组件**（渲染目标本就裁剪不可见内容，跳过的是纯开销；64px 保守余量兼容小幅溢出）。规则：
+
+| 规则 | 说明 |
+|:---|:---|
+| **只有叶子被剔除** | 容器始终递归（`_children` / `virtual_children` 非空不剔除），子组件可能在父容器边界之外绘制（Badge 角标、Stack 定位等），由子节点各自判断 |
+| **`paint_bounds()` 声明溢出** | 默认返回布局矩形 `(0, 0, width, height)`；在布局矩形外绘制的组件必须重写并返回保守边界（`Shadow` = 布局矩形 ∪ 阴影矩形；`Transform` = 平移精确 / 旋转缩放取外接圆；`Badge` = 布局矩形 ∪ 角标矩形） |
+| **绘制期变换禁用子树剔除** | 对子树施加绘制期变换的组件（`Transform`）置 `_allows_subtree_culling = False`：子组件布局坐标不再代表实际绘制位置 |
+| **不影响命中测试** | 剔除只跳过绘制；`find_component_at` / `contains_point` 语义不变 |
+
+```python
+# ✅ 正确：组件在布局矩形外绘制（如角标、阴影、光晕）时重写 paint_bounds
+def paint_bounds(self) -> Tuple[float, float, float, float]:
+    """布局矩形 ∪ 溢出区域（局部坐标 x, y, w, h）。"""
+    return (0.0, -4.0, self.width + 8.0, self.height + 4.0)
+
+# ❌ 错误：在布局矩形外绘制但不重写 paint_bounds → 贴近窗口边缘时被误剔除
+def render(self, context):
+    context.draw_ellipse(Rect(self.width, -6, 12, 12), fill_color=red)
+```
+
+#### 叶子组件 render 规范
+
+叶子组件（无子组件）在 `render()` 中**全部以局部坐标 (0,0) 为原点**绘制，不得使用 x/y 或自行 translate：
+
+```python
+def render(self, context: IGraphicsContext):
+    rect = Rect(0, 0, self.width, self.height)
+    context.draw_rectangle(rect, fill_color=bg_color)
+    text_x = (self.width - text_width) // 2
+    text_y = (self.height - text_height) // 2
+    context.draw_text(self.label, Rect(text_x, text_y, ...), font, color)
+```
+
+#### 容器组件 render 规范
+
+容器组件在 `render()` 中**直接调用 `child.paint(context)`**，不做任何坐标操作：
+
+```python
+def render(self, context: IGraphicsContext):
+    # 渲染自身装饰（背景、边框等）使用局部坐标
+    bg_rect = Rect(0, 0, self.width, self.height)
+    context.draw_rectangle(bg_rect, fill_color=bg_color)
+
+    # 子组件定位由各层 paint() 的 translate(offset) 完成
+    for child in self._children:
+        if child.visible:
+            child.paint(context)
+```
+
+#### 效果组件 render 规范
+
+Opacity / Transform / ClipRect 等包装器覆写 render() 叠加效果，再调用 `child.paint()`：
+- 自身**不再** save/translate(offset)/restore（外层 paint() 的 restore 会兜底清除 opacity/transform 状态）
+- ClipRect 仍使用 `save_clip() / clip_rect(0, 0, w, h) / restore_clip()`
+
+```python
+class Opacity(Component):
+    def render(self, ctx: IGraphicsContext):
+        if not self._child or self.opacity <= 0:
+            return
+        if self.opacity < 1.0:
+            ctx.set_opacity(self.opacity)
+        self._child.paint(ctx)
+
+class Transform(Component):
+    def render(self, ctx: IGraphicsContext):
+        if not self._child:
+            return
+        w, h = self.width, self.height  # 变换枢轴为局部中心
+        if self.dx or self.dy:
+            ctx.translate(self.dx, self.dy)
+        if self.rotation:
+            ctx.rotate(self.rotation, w / 2, h / 2)
+        self._child.paint(ctx)
+```
+
+#### 效果组件命中测试规范
+
+效果组件覆写 render() 叠加渲染变换，**必须同步覆写 find_component_at()**，
+保证视觉位置与可点击区域一致（渲染变换与命中测试同源）：
+
+```python
+class Transform(Component):
+    def find_component_at(self, x, y):
+        # 命中点逆变换到子组件局部坐标再递归（render 变换序列 p' = S(R(T(p))) 的镜像）
+        # 1. 逆缩放（围绕局部中心缩放 1/sx, 1/sy；sx/sy 为 0 时仅命中自身）
+        # 2. 逆旋转（围绕局部中心取反角度，y 向下顺时针约定与渲染层一致）
+        # 3. 逆平移（减去 dx/dy）
+        # 命中边界 = Transform 自身尺寸（contains_point），子组件溢出部分不可命中
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        ...
+        return child.find_component_at(px - child.offset_x, py - child.offset_y) or self
+
+class Opacity(Component):
+    def find_component_at(self, x, y):
+        if not self.visible or self.opacity <= 0:
+            return None  # 透明不可见也不可命中（与 render 跳过子树一致）
+        return super().find_component_at(x, y)
+
+class ClipRect(Component):
+    def find_component_at(self, x, y):
+        if not self.visible or not self.contains_point(x, y):
+            return None  # 命中限制在裁剪矩形内，裁剪区外不可命中
+        ...
+```
+
+要点：
+- 只覆写 `find_component_at`（局部坐标接口）；`hit_test`（窗口坐标矩形判定）保持基类
+- 命中边界 = 效果组件自身尺寸（与 Flutter 的 Transform 一致），不做子组件溢出扩展
+- 旋转/缩放约定与渲染层 `d2d_renderer` 一致：正角为 y 向下顺时针、围绕局部中心
+
+#### 滚动容器的偏移处理
+
+可滚动容器（如 ListView）在 layout 时把滚动偏移**直接烤进子组件的 offset**
+（`set_bounds_internal(current_y - self.scroll_offset, ...)`），渲染（paint 的
+translate(offset)）与命中测试（find_component_at 的 `x - child.offset_x`）天然一致。
+**不要**新增独立的 `get_child_offset()` 钩子，也**不要**在 find_component_at 中重复
+减去滚动偏移。
+
+#### 事件坐标与命中测试契约
+
+事件系统的坐标约定：
+
+- `MouseEvent.x / y`：**窗口客户区坐标**。仅用于 window 的 find_component_at 首调
+  与弹层绝对定位（如 tooltip.show(abs_x, abs_y)）
+- `event.local_x / event.local_y`：**相对 current_target 的局部坐标**，handler 内直接使用。
+  底层经 `current_target.get_absolute_position()` 按需刷新绝对坐标，不依赖惰性缓存 x/y。
+  三阶段分发（capture / target / bubble）都会设置 current_target，因此 handler 中
+  `event.local_x` 恒等于相对当前处理组件的坐标
+- 组件内**禁止**手写 `event.mouse.x - self.x`（会读到惰性缓存脏值），也**禁止**在
+  handler 中调用 `get_absolute_position()` 换算局部坐标（`Component.to_local_position()`
+  已废弃删除）；一律读 `event.local_x / event.local_y`
+- 测试直接调用 handler 时必须手动设置 `evt.current_target = comp`，模拟分发系统行为
+
+命中测试接口的坐标系契约：
+
+| 接口 | 参数坐标系 | 说明 |
+|------|-----------|------|
+| `find_component_at(x, y)` | 相对当前组件的局部坐标 | 命中的主干；递归时 `child_x = x - child.offset_x` |
+| `contains_point(x, y)` | 相对当前组件的局部坐标 | 矩形区域判定 |
+| `hit_test(wx, wy)` | 窗口坐标 | 自身窗口矩形判定（opaque 拦截、光标重置等） |
+
+效果组件（Transform / Opacity / ClipRect）已覆写 `find_component_at` 使渲染变换
+参与命中，新增效果包装器时须遵循上方「效果组件命中测试规范」。
+
+#### 错误模式
+
+```python
+# ❌ 错误1：在 render 中自行 save/translate(offset)/restore —— paint() 已处理定位，会造成双重平移
+def render(self, context):
+    context.save()
+    context.translate(self.offset_x, self.offset_y)
+    # ... 绘制
+    context.restore()
+
+# ❌ 错误2：用 x/y（绝对坐标）渲染 —— render 只接受局部坐标
+def render(self, context):
+    rect = Rect(self.x, self.y, self.width, self.height)
+    context.draw_rectangle(rect, fill_color=bg_color)
+
+# ❌ 错误3：在 render 中直接调用 child.render(context) —— 会跳过子组件的 paint() 定位平移
+def render(self, context):
+    for child in self._children:
+        if child.visible:
+            child.render(context)
+```
+
+#### 关键要点
+
+1. **render 不计算坐标、不平移**：定位统一由 `paint()` 的 `translate(offset_x, offset_y)` 完成
+2. **叶子组件用局部坐标 (0,0)**：所有绘制操作（Rect、draw_text、draw_line 等）以 (0,0) 为原点
+3. **容器组件调 `child.paint()`**：不要直接调 `child.render()`，否则子组件丢失定位平移
+4. **滚动偏移烤进 offset**：可滚动容器在 `set_bounds_internal` 中直接减 `scroll_offset`，无独立 `get_child_offset()` 钩子
+5. **clip_rect 用局部坐标**：如 `context.clip_rect(0, 0, self.width, self.height)`
+6. **`offset_x/offset_y` 只在 layout 中设置**：render 中不应修改 `offset_x/offset_y`
+7. **x/y 是惰性绝对坐标缓存**：仅在 hit-test、弹层定位时经 `get_absolute_position()` / `update_absolute_position()` 消费
+8. **事件坐标统一走 `event.local_x/local_y`**：handler 读事件对象局部坐标，禁止手写 `event.mouse.x - self.x` 换算
+9. **效果组件命中与渲染同步**：Transform 逆变换递归、Opacity(opacity<=0) 不命中、ClipRect 限裁剪区
+
+#### 适用范围
+
+此规范适用于所有组件，包括但不限于：
+- 叶子组件：Button, Text, Icon, Image, Avatar, Tag, Progress, Divider, Switch, Slider, Rate, Radio, Checkbox, Select, Transfer, Input
+- 布局组件：Column, Row, ListView, Wrap, Stack, GridView, Align, Padding, Center, SizedBox, Flexible, Scrollbar
+- 显示组件：Card, Badge, Collapse, Carousel, Tree, Table, Timeline
+- 反馈组件：Tooltip, Popover, Alert, Loading, Notification, Drawer, Console
+- 控制流组件：Switch, Match, Show, For
+- 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
+- 动画组件：AnimatedProps
+- 效果组件（包装器）：Opacity, Transform, ClipRect, ClipPath, Shadow, Border, Background, Visible, Disabled
+- 其他组件：Shortcuts, Actions, MediaQuery, RouterView
 
 ---
 
@@ -2212,245 +2454,6 @@ class Text(Component):
 - setter 中必须调用 `request_repaint()` 或 `request_layout()`，确保视觉更新
 - 缓存清理（如 `_measured_size = None`）应在 setter 中完成，而非单独的钩子方法
 
-### 18. 坐标计算与渲染分离原则
-
-**核心原则：坐标计算在 layout 阶段完成；组件在局部 (0,0) 坐标系渲染，定位平移由框架 `paint()` 统一处理。**
-
-组件的坐标系统分为两层：
-- `offset_x, offset_y`：相对于父组件的**局部坐标**，由 `set_bounds_internal()` 在 layout 阶段设置
-- `x, y`：相对于窗口的**绝对坐标惰性缓存**，由 `update_absolute_position()` 按需递归计算（仅在 hit-test、弹层定位、事件坐标换算等场景消费）
-
-#### 坐标命名规范
-
-| 属性 | 含义 | 设置时机 |
-|------|------|----------|
-| `offset_x, offset_y` | 相对父组件的偏移量 | `set_bounds_internal()` 在 layout 中设置 |
-| `x, y` | 窗口绝对坐标（惰性缓存） | `update_absolute_position()` 按需递归计算 |
-| `_position_dirty` | 绝对坐标缓存脏标记 | 父组件位置变化时置 True |
-
-#### 渲染生命周期
-
-```
-layout(constraints)                        ← 计算尺寸和局部坐标
-  → child.set_bounds_internal(offset_x, offset_y, w, h)  ← 设置子组件相对位置
-paint(context)                             ← 框架级绘制入口（由 Window / 父组件调用）
-  → save → translate(offset_x, offset_y) → render → restore
-  → 递归调用 child.paint()
-update_absolute_position()                 ← 按需递归计算绝对坐标（hit-test / 弹层 / 事件消费）
-```
-
-#### paint() 框架入口
-
-基类 `Component.paint()` 是框架统一的绘制入口：负责可见性检查、视口剔除、定位平移与状态保存。组件**不覆写 paint()**，而是覆写 `render()` 实现局部坐标下的绘制内容：
-
-```python
-def paint(self, context: IGraphicsContext):
-    """框架级绘制入口：负责组件定位，render 只绘制局部坐标。"""
-    if not self.visible:
-        return
-    if self._is_outside_viewport():   # 视口剔除（见下节）
-        return
-    context.save()
-    context.translate(self.offset_x, self.offset_y)
-    self.render(context)
-    context.restore()
-```
-
-#### 视口剔除与 paint_bounds 契约
-
-Window 每帧绘制前把可见区（逻辑像素）写入 `_paint_clip_size`，`paint()` 据此跳过**完全在窗口外**的**叶子组件**（渲染目标本就裁剪不可见内容，跳过的是纯开销；64px 保守余量兼容小幅溢出）。规则：
-
-| 规则 | 说明 |
-|:---|:---|
-| **只有叶子被剔除** | 容器始终递归（`_children` / `virtual_children` 非空不剔除），子组件可能在父容器边界之外绘制（Badge 角标、Stack 定位等），由子节点各自判断 |
-| **`paint_bounds()` 声明溢出** | 默认返回布局矩形 `(0, 0, width, height)`；在布局矩形外绘制的组件必须重写并返回保守边界（`Shadow` = 布局矩形 ∪ 阴影矩形；`Transform` = 平移精确 / 旋转缩放取外接圆；`Badge` = 布局矩形 ∪ 角标矩形） |
-| **绘制期变换禁用子树剔除** | 对子树施加绘制期变换的组件（`Transform`）置 `_allows_subtree_culling = False`：子组件布局坐标不再代表实际绘制位置 |
-| **不影响命中测试** | 剔除只跳过绘制；`find_component_at` / `contains_point` 语义不变 |
-
-```python
-# ✅ 正确：组件在布局矩形外绘制（如角标、阴影、光晕）时重写 paint_bounds
-def paint_bounds(self) -> Tuple[float, float, float, float]:
-    """布局矩形 ∪ 溢出区域（局部坐标 x, y, w, h）。"""
-    return (0.0, -4.0, self.width + 8.0, self.height + 4.0)
-
-# ❌ 错误：在布局矩形外绘制但不重写 paint_bounds → 贴近窗口边缘时被误剔除
-def render(self, context):
-    context.draw_ellipse(Rect(self.width, -6, 12, 12), fill_color=red)
-```
-
-#### 叶子组件 render 规范
-
-叶子组件（无子组件）在 `render()` 中**全部以局部坐标 (0,0) 为原点**绘制，不得使用 x/y 或自行 translate：
-
-```python
-def render(self, context: IGraphicsContext):
-    rect = Rect(0, 0, self.width, self.height)
-    context.draw_rectangle(rect, fill_color=bg_color)
-    text_x = (self.width - text_width) // 2
-    text_y = (self.height - text_height) // 2
-    context.draw_text(self.label, Rect(text_x, text_y, ...), font, color)
-```
-
-#### 容器组件 render 规范
-
-容器组件在 `render()` 中**直接调用 `child.paint(context)`**，不做任何坐标操作：
-
-```python
-def render(self, context: IGraphicsContext):
-    # 渲染自身装饰（背景、边框等）使用局部坐标
-    bg_rect = Rect(0, 0, self.width, self.height)
-    context.draw_rectangle(bg_rect, fill_color=bg_color)
-
-    # 子组件定位由各层 paint() 的 translate(offset) 完成
-    for child in self._children:
-        if child.visible:
-            child.paint(context)
-```
-
-#### 效果组件 render 规范
-
-Opacity / Transform / ClipRect 等包装器覆写 render() 叠加效果，再调用 `child.paint()`：
-- 自身**不再** save/translate(offset)/restore（外层 paint() 的 restore 会兜底清除 opacity/transform 状态）
-- ClipRect 仍使用 `save_clip() / clip_rect(0, 0, w, h) / restore_clip()`
-
-```python
-class Opacity(Component):
-    def render(self, ctx: IGraphicsContext):
-        if not self._child or self.opacity <= 0:
-            return
-        if self.opacity < 1.0:
-            ctx.set_opacity(self.opacity)
-        self._child.paint(ctx)
-
-class Transform(Component):
-    def render(self, ctx: IGraphicsContext):
-        if not self._child:
-            return
-        w, h = self.width, self.height  # 变换枢轴为局部中心
-        if self.dx or self.dy:
-            ctx.translate(self.dx, self.dy)
-        if self.rotation:
-            ctx.rotate(self.rotation, w / 2, h / 2)
-        self._child.paint(ctx)
-```
-
-#### 效果组件命中测试规范
-
-效果组件覆写 render() 叠加渲染变换，**必须同步覆写 find_component_at()**，
-保证视觉位置与可点击区域一致（渲染变换与命中测试同源）：
-
-```python
-class Transform(Component):
-    def find_component_at(self, x, y):
-        # 命中点逆变换到子组件局部坐标再递归（render 变换序列 p' = S(R(T(p))) 的镜像）
-        # 1. 逆缩放（围绕局部中心缩放 1/sx, 1/sy；sx/sy 为 0 时仅命中自身）
-        # 2. 逆旋转（围绕局部中心取反角度，y 向下顺时针约定与渲染层一致）
-        # 3. 逆平移（减去 dx/dy）
-        # 命中边界 = Transform 自身尺寸（contains_point），子组件溢出部分不可命中
-        if not self.visible or not self.contains_point(x, y):
-            return None
-        ...
-        return child.find_component_at(px - child.offset_x, py - child.offset_y) or self
-
-class Opacity(Component):
-    def find_component_at(self, x, y):
-        if not self.visible or self.opacity <= 0:
-            return None  # 透明不可见也不可命中（与 render 跳过子树一致）
-        return super().find_component_at(x, y)
-
-class ClipRect(Component):
-    def find_component_at(self, x, y):
-        if not self.visible or not self.contains_point(x, y):
-            return None  # 命中限制在裁剪矩形内，裁剪区外不可命中
-        ...
-```
-
-要点：
-- 只覆写 `find_component_at`（局部坐标接口）；`hit_test`（窗口坐标矩形判定）保持基类
-- 命中边界 = 效果组件自身尺寸（与 Flutter 的 Transform 一致），不做子组件溢出扩展
-- 旋转/缩放约定与渲染层 `d2d_renderer` 一致：正角为 y 向下顺时针、围绕局部中心
-
-#### 滚动容器的偏移处理
-
-可滚动容器（如 ListView）在 layout 时把滚动偏移**直接烤进子组件的 offset**
-（`set_bounds_internal(current_y - self.scroll_offset, ...)`），渲染（paint 的
-translate(offset)）与命中测试（find_component_at 的 `x - child.offset_x`）天然一致。
-**不要**新增独立的 `get_child_offset()` 钩子，也**不要**在 find_component_at 中重复
-减去滚动偏移。
-
-#### 事件坐标与命中测试契约
-
-事件系统的坐标约定：
-
-- `MouseEvent.x / y`：**窗口客户区坐标**。仅用于 window 的 find_component_at 首调
-  与弹层绝对定位（如 tooltip.show(abs_x, abs_y)）
-- `event.local_x / event.local_y`：**相对 current_target 的局部坐标**，handler 内直接使用。
-  底层经 `current_target.get_absolute_position()` 按需刷新绝对坐标，不依赖惰性缓存 x/y。
-  三阶段分发（capture / target / bubble）都会设置 current_target，因此 handler 中
-  `event.local_x` 恒等于相对当前处理组件的坐标
-- 组件内**禁止**手写 `event.mouse.x - self.x`（会读到惰性缓存脏值），也**禁止**在
-  handler 中调用 `get_absolute_position()` 换算局部坐标（`Component.to_local_position()`
-  已废弃删除）；一律读 `event.local_x / event.local_y`
-- 测试直接调用 handler 时必须手动设置 `evt.current_target = comp`，模拟分发系统行为
-
-命中测试接口的坐标系契约：
-
-| 接口 | 参数坐标系 | 说明 |
-|------|-----------|------|
-| `find_component_at(x, y)` | 相对当前组件的局部坐标 | 命中的主干；递归时 `child_x = x - child.offset_x` |
-| `contains_point(x, y)` | 相对当前组件的局部坐标 | 矩形区域判定 |
-| `hit_test(wx, wy)` | 窗口坐标 | 自身窗口矩形判定（opaque 拦截、光标重置等） |
-
-效果组件（Transform / Opacity / ClipRect）已覆写 `find_component_at` 使渲染变换
-参与命中，新增效果包装器时须遵循上方「效果组件命中测试规范」。
-
-#### 错误模式
-
-```python
-# ❌ 错误1：在 render 中自行 save/translate(offset)/restore —— paint() 已处理定位，会造成双重平移
-def render(self, context):
-    context.save()
-    context.translate(self.offset_x, self.offset_y)
-    # ... 绘制
-    context.restore()
-
-# ❌ 错误2：用 x/y（绝对坐标）渲染 —— render 只接受局部坐标
-def render(self, context):
-    rect = Rect(self.x, self.y, self.width, self.height)
-    context.draw_rectangle(rect, fill_color=bg_color)
-
-# ❌ 错误3：在 render 中直接调用 child.render(context) —— 会跳过子组件的 paint() 定位平移
-def render(self, context):
-    for child in self._children:
-        if child.visible:
-            child.render(context)
-```
-
-#### 关键要点
-
-1. **render 不计算坐标、不平移**：定位统一由 `paint()` 的 `translate(offset_x, offset_y)` 完成
-2. **叶子组件用局部坐标 (0,0)**：所有绘制操作（Rect、draw_text、draw_line 等）以 (0,0) 为原点
-3. **容器组件调 `child.paint()`**：不要直接调 `child.render()`，否则子组件丢失定位平移
-4. **滚动偏移烤进 offset**：可滚动容器在 `set_bounds_internal` 中直接减 `scroll_offset`，无独立 `get_child_offset()` 钩子
-5. **clip_rect 用局部坐标**：如 `context.clip_rect(0, 0, self.width, self.height)`
-6. **`offset_x/offset_y` 只在 layout 中设置**：render 中不应修改 `offset_x/offset_y`
-7. **x/y 是惰性绝对坐标缓存**：仅在 hit-test、弹层定位时经 `get_absolute_position()` / `update_absolute_position()` 消费
-8. **事件坐标统一走 `event.local_x/local_y`**：handler 读事件对象局部坐标，禁止手写 `event.mouse.x - self.x` 换算
-9. **效果组件命中与渲染同步**：Transform 逆变换递归、Opacity(opacity<=0) 不命中、ClipRect 限裁剪区
-
-#### 适用范围
-
-此规范适用于所有组件，包括但不限于：
-- 叶子组件：Button, Text, Icon, Image, Avatar, Tag, Progress, Divider, Switch, Slider, Rate, Radio, Checkbox, Select, Transfer, Input
-- 布局组件：Column, Row, ListView, Wrap, Stack, GridView, Align, Padding, Center, SizedBox, Flexible, Scrollbar
-- 显示组件：Card, Badge, Collapse, Carousel, Tree, Table, Timeline
-- 反馈组件：Tooltip, Popover, Alert, Loading, Notification, Drawer, Console
-- 控制流组件：Switch, Match, Show, For
-- 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
-- 动画组件：AnimatedProps
-- 效果组件（包装器）：Opacity, Transform, ClipRect, ClipPath, Shadow, Border, Background, Visible, Disabled
-- 其他组件：Shortcuts, Actions, MediaQuery, RouterView
-
 ---
 
 ## 测试原则
@@ -2506,7 +2509,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 所有历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误 | core/theme 与全部 ui 模块已收敛；`tiny_gui.ui.display.virtual_table.*` 暂以 override 基线化（Mixin 宿主属性专项重构后再摘除），其余模块禁止新增错误 |
-| `pytest` | 全部通过 | 4966 collected / 4960 passed, 6 skipped（2026-10-17 实测） |
+| `pytest` | 全部通过 | 4977 collected / 4971 passed, 6 skipped（2026-10-17 实测） |
 
 **修复建议顺序**（当门禁失败时）：
 
