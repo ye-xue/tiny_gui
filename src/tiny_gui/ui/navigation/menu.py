@@ -624,7 +624,9 @@ class Menu(Component):
         """
         Args:
             label: 菜单项标签文字
-            icon: 菜单项图标（字符串或 SVG 图标对象）
+            icon: 菜单项图标（字符串 emoji/unicode，或 Icon / Svg 组件实例——
+                组件图标按槽位正方形布局绘制，颜色随菜单项状态：选中/悬停 primary、
+                正常 text、禁用 text_disabled）
             key: 菜单项唯一标识
             children: 子菜单列表（Menu 嵌套）
             items: MenuItem 对象列表
@@ -748,36 +750,18 @@ class Menu(Component):
         elif hasattr(icon, "_text") and icon._text:
             icon_rect = Rect(x, y, w, h)
             context.draw_text(icon._text, icon_rect, font, color)
-        elif hasattr(icon, "_parsed_paths") and icon._parsed_paths:
-            scale = w / getattr(icon, "view_box_size", 24.0)
-            stroke_w = getattr(icon, "_stroke_width", None)
-            if stroke_w is not None:
-                stroke = stroke_w * scale
-            else:
-                stroke = max(1.0, w * 0.052)
-            for commands in icon._parsed_paths:
-                if not commands:
-                    continue
-                path_obj = context.create_path()
-                icon._replay_commands(path_obj, commands)
-                context.save()
-                context.translate(x, y)
-                if scale != 1.0:
-                    context.scale(scale, scale)
-                vb_x = getattr(icon, "_view_box_x", 0.0)
-                vb_y = getattr(icon, "_view_box_y", 0.0)
-                if vb_x != 0 or vb_y != 0:
-                    context.translate(-vb_x, -vb_y)
-                context.draw_path(
-                    path_obj,
-                    fill_color=color,
-                    border_color=color,
-                    border_width=stroke,
-                    linecap=getattr(icon, "_stroke_linecap", "round"),
-                    linejoin=getattr(icon, "_stroke_linejoin", "round"),
-                )
-                context.restore()
-                path_obj.dispose()
+        elif hasattr(icon, "paint") and hasattr(icon, "layout"):
+            # 组件形态图标（Icon / Svg 组件实例，如 ui.display.icons 库）：
+            # 取槽位内最大正方形居中布局后绘制；颜色跟随菜单项状态
+            # （选中/悬停 primary、正常 text、禁用 text_disabled；color setter 自带相等守卫）。
+            icon_size = min(w, h)
+            if hasattr(icon, "color"):
+                icon.color = color
+            icon.parent = self
+            icon.layout(BoxConstraints.tight(icon_size, icon_size))
+            icon.set_bounds_internal(x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, icon_size)
+            icon.update_absolute_position()
+            icon.paint(context)
 
     def _find_item_at_y(self, local_y: float):
         """根据 y 坐标查找对应的菜单项（考虑子项不同高度）"""

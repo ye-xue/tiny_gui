@@ -133,6 +133,40 @@ class TestText:
         assert pref[0] >= 0
         assert pref[1] >= 0
 
+    def test_line_height_default_none(self):
+        t = Text(text="A")
+        assert t.line_height is None
+
+    def test_line_height_overrides_multiline_height(self):
+        """显式 line_height：多行高度 = line_height × 行数（覆盖实测/估算行高）。"""
+        t = Text(text="第一行\n第二行\n第三行", line_height=30)
+        constraints = BoxConstraints(0, 500, 0, 500)
+        w, h = t.layout(constraints)
+        assert h == 90
+
+    def test_line_height_change_invalidates_layout_cache(self):
+        t = Text(text="A\nB", line_height=20)
+        constraints = BoxConstraints(0, 500, 0, 500)
+        _, h1 = t.layout(constraints)
+        assert h1 == 40
+        t.line_height = 26
+        _, h2 = t.layout(constraints)
+        assert h2 == 52
+
+    def test_line_height_none_keeps_previous_behavior(self):
+        """未指定 line_height 时不改变原有高度路径（估算行高）。"""
+        t = Text(text="A\nB")
+        constraints = BoxConstraints(0, 500, 0, 500)
+        _, h = t.layout(constraints)
+        assert h > 0
+        assert h != 2 * 22  # 非显式行高时不做统一覆盖
+
+    def test_line_height_single_line(self):
+        t = Text(text="一行", line_height=24)
+        constraints = BoxConstraints(0, 500, 0, 500)
+        _, h = t.layout(constraints)
+        assert h == 24
+
     def test_custom_font_size(self):
         t = Text(text="小", font_size=12)
         constraints = BoxConstraints(0, 500, 0, 500)

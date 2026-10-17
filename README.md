@@ -338,6 +338,7 @@ theme.bg_container      # 容器背景
 # 字体系统
 theme.font_size_base    # 14px
 theme.font_size_lg      # 16px
+theme.line_height_base  # 22px（行高令牌：sm/base/lg/xl 与字号配对）
 
 # 间距系统（4px 网格）
 theme.padding_xs        # 8px
@@ -349,6 +350,9 @@ theme.border_radius     # 默认圆角
 
 # 尺寸系统（控件高度三档）
 theme.height_large      # 40px
+
+# 代码/终端表面（Console 等消费，两个主题下均为深色）
+theme.bg_code
 ```
 
 ### 主题切换

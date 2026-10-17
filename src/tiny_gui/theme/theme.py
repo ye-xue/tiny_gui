@@ -228,6 +228,13 @@ class Theme:
         self.bg_elevated = neutral["bg_elevated"]
         self.bg_spotlight = alpha(seeds.color_text_base, 0.85)
         self.bg_mask = alpha("#000000", 0.45)
+        # 代码/终端表面（Console、代码块等消费）：两个主题下均为深色表面
+        # 亮色主题 = 背景基色混入 88% 文字色（≈ #1F1F1F）；
+        # 暗色主题 = 背景基色再压暗（比页面底色更深一档）
+        if seeds.is_dark:
+            self.bg_code = mix(seeds.color_bg_base, "#000000", 0.4)
+        else:
+            self.bg_code = mix(seeds.color_bg_base, seeds.color_text_base, 0.88)
 
         self.border = neutral["border"]
         self.border_secondary = neutral["border_secondary"]
@@ -287,6 +294,13 @@ class Theme:
         self.font_size_xs = seeds.font_size_base - 4
         self.font_size_lg = seeds.font_size_base + 2
         self.font_size_xl = seeds.font_size_base + 4
+
+        # 行高令牌（与 font_size_* 配对；比例对齐 antd lineHeight / lineHeightSM / lineHeightLG）
+        # 默认值（base=14）：sm 20 / base 22 / lg 24 / xl 26
+        self.line_height_sm = round(self.font_size_sm * 1.67)
+        self.line_height_base = round(self.font_size_base * 1.57)
+        self.line_height_lg = round(self.font_size_lg * 1.5)
+        self.line_height_xl = round(self.font_size_xl * 1.44)
 
         self.height_small = seeds.height_small
         self.height_default = seeds.height_default

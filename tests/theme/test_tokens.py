@@ -67,6 +67,29 @@ class TestTheme:
         assert theme.font_size_lg == 16
         assert theme.font_size_xl == 18
 
+    def test_theme_line_heights(self):
+        """行高令牌与字号配对（比例对齐 antd lineHeight/SM/LG）。"""
+        theme = Theme(SeedTokens())
+        assert theme.line_height_sm == 20
+        assert theme.line_height_base == 22
+        assert theme.line_height_lg == 24
+        assert theme.line_height_xl == 26
+
+    def test_theme_line_heights_follow_font_size_seed(self):
+        theme = Theme(SeedTokens(font_size_base=16))
+        assert theme.line_height_base == round(16 * 1.57)
+        assert theme.line_height_sm == round(14 * 1.67)
+
+    def test_theme_bg_code_is_dark_surface(self):
+        """bg_code：两个主题下均为深色表面（Console / 代码块）。"""
+        light = Theme(SeedTokens(name="light", is_dark=False))
+        dark = Theme(SeedTokens(name="dark", is_dark=True, color_bg_base="#141414", color_text_base="#FFFFFF"))
+        # 亮色主题：接近 #1F1F1F（背景基色混入 88% 文字色）
+        assert light.bg_code.r < 64 and light.bg_code.g < 64 and light.bg_code.b < 64
+        # 暗色主题：比页面底色更深，仍是深色表面
+        assert dark.bg_code.r < 32 and dark.bg_code.g < 32 and dark.bg_code.b < 32
+        assert dark.bg_code.r <= dark.bg_layout.r
+
     def test_theme_heights(self):
         theme = Theme(SeedTokens())
         assert theme.height_small == 24

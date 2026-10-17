@@ -443,6 +443,24 @@ def layout(self, constraints):
 
 按钮的状态色解析统一走 `Button._get_state_colors()`（返回 `(bg, border, text)`，bg/border 可为 None）；自定义 `color` 时按同一比例用 `Color.mix` 现算。
 
+#### 语义色使用纪律（Demo / 业务页面同样适用）
+
+语义色**只表达状态与意图**，不做装饰性着色：
+
+| 规则 | ✅ 正确 | ❌ 错误 |
+|:---|:---|:---|
+| 主操作唯一：一屏主操作至多一个 `primary`，其余操作 `default`（或 `plain`） | 快速导航卡第一项 `primary` + 其余 `default` | 五个导航按钮用满 primary/success/warning/error/info 五种色 |
+| 红色（error）仅表达危险/破坏性操作 | "删除最后一个" 用 `type="error"` | "表单组件"（普通导航）用 `type="error"` |
+| 同级指标统一字号与颜色，用尺寸/字重拉层级 | 三张统计卡指标值同为 24px bold `primary` | 三张卡分别 28/20/20px 蓝/绿/橙 |
+| 多色仅用于「类型展示」场景（Tags/状态示例），或由数据状态决定 | 标签展示卡遍历全部类型色 | 进度条三条分别绿/蓝/橙装饰 |
+| 中性文本用默认 `Text`（`default_color`），`type="info"` 留给「信息提示」语义 | 页面副标题用默认色 | 所有灰色小字都写 `type="info"` |
+
+#### 排版令牌：字号与行高
+
+- 字号家族：`font_size_xs/sm/base/lg/xl`（10/12/14/16/18，由 `font_size_base` 派生）。界面只用 5-6 档，**不要为单个页面发明一次性字号**（如 11px 低于最小档，禁止使用）。
+- 行高家族：`line_height_sm/base/lg/xl`（20/22/24/26，与字号配对，比例对齐 antd）。多行文本用 `Text(line_height=...)` 显式控制节奏；未指定时使用渲染器实测行高。
+- 代码/终端表面：`bg_code`（两个主题下均为深色表面，Console / 代码块消费）。
+
 ### 7. 平台无关性目标
 
 虽然目前主要实现为 Windows 平台，但架构设计需为跨平台预留空间：
@@ -1969,6 +1987,8 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 | 窗口内容 | 基础内容走 `add_child`/`insert_child`/`replace_child`（自动注册内容区 `base` 条目）；浮层声明 `_overlay_layer_name` 自注册浮层区；不绕过 Window API 直改 `_children` | §13 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入；从 `platform.rendering` 导入值类型会 `ImportError` | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
+| 语义色纪律 | 语义色只表达状态与意图：主操作唯一（其余 default）、红色仅破坏性操作、同级指标统一字号颜色、禁止装饰性多色 | §6 |
+| 排版令牌 | 字号只用 5-6 档（禁 11px 等一次性字号）；多行文本行高用 `Text(line_height=...)` / `line_height_*` 令牌；深色表面用 `bg_code` | §6 |
 | Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §23 |
 | 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §23 |
 

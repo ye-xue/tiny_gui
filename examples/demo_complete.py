@@ -16,7 +16,8 @@
 Switch / Slider / Rate / DatePicker / TimePicker / DateTimePicker / Transfer）。
 """
 
-from tiny_gui.core import Color, Router
+from tiny_gui.core import Router
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
     Button,
     Card,
@@ -55,13 +56,18 @@ from tiny_gui.ui import (
     VirtualTable,
     Window,
 )
-from tiny_gui.ui.enums import ComponentType, MenuMode, ScrollbarMode
-
-_SUCCESS_COLOR = Color.from_hex("#67C23A")
-_PRIMARY_COLOR = Color.from_hex("#409EFF")
-_WARNING_COLOR = Color.from_hex("#E6A23C")
-_ERROR_COLOR = "#F56C6C"
-_INFO_COLOR = "#909399"
+from tiny_gui.ui.display.icons import (
+    Appstore,
+    BgColors,
+    Dashboard,
+    Form,
+    Home,
+    InfoCircle,
+    Setting,
+    Team,
+    Thunderbolt,
+)
+from tiny_gui.ui.enums import ComponentType, CrossAxisAlignment, MenuMode, ScrollbarMode
 
 
 def _timestamp():
@@ -75,8 +81,20 @@ def create_console():
         max_lines=500,
         selectable=True,
         scrollbar_mode=ScrollbarMode.THUMB_ONLY,
-        bg_color=Color.from_hex("#1E1E1E"),
+        # 代码/终端表面令牌：两个主题下均为深色（终端语义，不随主题变亮）
+        bg_color=theme_manager.current_theme.bg_code,
         border_radius=4,
+    )
+
+
+def _page_title(icon, title: str) -> Row:
+    """页面标题行：SVG 图标 + 标题文字（图标默认色随主题，行内垂直居中）。"""
+    return Row(
+        children=[
+            icon,
+            SizedBox(width=8),
+            Text(text=title, font_size=20, bold=True),
+        ],
     )
 
 
@@ -88,124 +106,85 @@ class HomePage(Column):
                 Padding(
                     padding=24,
                     child=Column(
+                        cross_axis_align=CrossAxisAlignment.START,
                         children=[
-                            Text(text="🏠 首页", font_size=26, bold=True),
+                            _page_title(Home(size=22), "首页"),
                             SizedBox(height=8),
-                            Text(text="欢迎使用 Tiny GUI 框架综合演示", type="info", font_size=14),
+                            Text(text="欢迎使用 Tiny GUI 框架综合演示", font_size=14),
                             SizedBox(height=24),
                             Row(
                                 children=[
+                                    Expanded(child=self._feature_card(Appstore(size=15), "组件数量", "50+", "布局、表单、展示、导航、反馈")),
+                                    SizedBox(width=12),
                                     Expanded(
-                                        child=Card(
-                                            child=Column(
-                                                children=[
-                                                    Text(text="📦 组件数量", font_size=13, type="info"),
-                                                    SizedBox(height=6),
-                                                    Text(text="50+", font_size=28, bold=True, type="primary"),
-                                                    SizedBox(height=4),
-                                                    Text(
-                                                        text="涵盖布局、表单、展示、导航、反馈",
-                                                        font_size=11,
-                                                        type="info",
-                                                    ),
-                                                ],
-                                                spacing=4,
-                                                padding=16,
-                                            ),
-                                        ),
+                                        child=self._feature_card(
+                                            BgColors(size=15), "主题系统", "亮色/暗色", "设计令牌 + Element Plus 风格"
+                                        )
                                     ),
                                     SizedBox(width=12),
                                     Expanded(
-                                        child=Card(
-                                            child=Column(
-                                                children=[
-                                                    Text(text="🎨 主题系统", font_size=13, type="info"),
-                                                    SizedBox(height=6),
-                                                    Text(text="亮色/暗色", font_size=20, bold=True, type="success"),
-                                                    SizedBox(height=4),
-                                                    Text(
-                                                        text="设计令牌 + Element Plus 风格", font_size=11, type="info"
-                                                    ),
-                                                ],
-                                                spacing=4,
-                                                padding=16,
-                                            ),
-                                        ),
-                                    ),
-                                    SizedBox(width=12),
-                                    Expanded(
-                                        child=Card(
-                                            child=Column(
-                                                children=[
-                                                    Text(text="⚡ 响应式", font_size=13, type="info"),
-                                                    SizedBox(height=6),
-                                                    Text(text="Signal", font_size=20, bold=True, type="warning"),
-                                                    SizedBox(height=4),
-                                                    Text(text="类似 SolidJS 的细粒度响应式", font_size=11, type="info"),
-                                                ],
-                                                spacing=4,
-                                                padding=16,
-                                            ),
-                                        ),
+                                        child=self._feature_card(
+                                            Thunderbolt(size=15), "响应式", "Signal", "类似 SolidJS 的细粒度响应式"
+                                        )
                                     ),
                                 ],
                             ),
                             SizedBox(height=20),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="🚀 快速导航", font_size=16, bold=True),
+                                        Text(text="快速导航", font_size=16, bold=True),
                                         SizedBox(height=12),
                                         Row(
                                             children=[
                                                 Button(
-                                                    text="📊 仪表盘",
+                                                    text="仪表盘",
                                                     type="primary",
                                                     on_click=lambda: self._nav("/dashboard"),
                                                 ),
                                                 SizedBox(width=10),
-                                                Button(
-                                                    text="👥 用户管理",
-                                                    type="success",
-                                                    on_click=lambda: self._nav("/users"),
-                                                ),
+                                                Button(text="用户管理", on_click=lambda: self._nav("/users")),
                                                 SizedBox(width=10),
-                                                Button(
-                                                    text="⚙ 系统设置",
-                                                    type="warning",
-                                                    on_click=lambda: self._nav("/settings"),
-                                                ),
+                                                Button(text="系统设置", on_click=lambda: self._nav("/settings")),
                                                 SizedBox(width=10),
-                                                Button(
-                                                    text="📝 表单组件",
-                                                    type="error",
-                                                    on_click=lambda: self._nav("/form"),
-                                                ),
+                                                Button(text="表单组件", on_click=lambda: self._nav("/form")),
                                                 SizedBox(width=10),
-                                                Button(
-                                                    text="ℹ 关于",
-                                                    type="info",
-                                                    on_click=lambda: self._nav("/about"),
-                                                ),
+                                                Button(text="关于", on_click=lambda: self._nav("/about")),
                                             ],
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
                         ],
-                        spacing=0,
                     ),
                 ),
             ],
             spacing=0,
         )
 
+    @staticmethod
+    def _feature_card(icon, label: str, value: str, caption: str) -> Card:
+        """框架特性卡片：图标 + 标签（次级）+ 指标值（主色）+ 说明（12px 辅助）。"""
+        return Card(
+            child=Column(
+                cross_axis_align=CrossAxisAlignment.START,
+                children=[
+                    Row(children=[icon, SizedBox(width=6), Text(text=label, font_size=14)]),
+                    SizedBox(height=8),
+                    Text(text=value, font_size=24, bold=True, type="primary"),
+                    SizedBox(height=4),
+                    Text(text=caption, font_size=12),
+                ],
+                padding=16,
+            ),
+        )
+
     def _nav(self, path):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🧭 从首页导航到 {path}",
+                text=f"[{_timestamp()}] [导航] 从首页前往 {path}",
                 type=ComponentType.INFO,
             )
         router = self.get_router()
@@ -223,18 +202,20 @@ class DashboardPage(Column):
                 Padding(
                     padding=24,
                     child=Column(
+                        cross_axis_align=CrossAxisAlignment.START,
                         children=[
-                            Text(text="📊 仪表盘", font_size=26, bold=True),
+                            _page_title(Dashboard(size=22), "仪表盘"),
                             SizedBox(height=8),
-                            Text(text="数据概览与统计信息", type="info", font_size=14),
+                            Text(text="数据概览与统计信息", font_size=14),
                             SizedBox(height=20),
                             Row(
                                 children=[
                                     Expanded(
                                         child=Card(
                                             child=Column(
+                                                cross_axis_align=CrossAxisAlignment.START,
                                                 children=[
-                                                    Text(text="总用户数", font_size=12, type="info"),
+                                                    Text(text="总用户数", font_size=14),
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
@@ -255,14 +236,15 @@ class DashboardPage(Column):
                                     Expanded(
                                         child=Card(
                                             child=Column(
+                                                cross_axis_align=CrossAxisAlignment.START,
                                                 children=[
-                                                    Text(text="今日活跃", font_size=12, type="info"),
+                                                    Text(text="今日活跃", font_size=14),
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(text="3,421", font_size=24, bold=True, type="success"),
+                                                            Text(text="3,421", font_size=24, bold=True, type="primary"),
                                                             SizedBox(width=8),
-                                                            Tag(text="+5%", type="warning"),
+                                                            Tag(text="+5%", type="success"),
                                                         ],
                                                     ),
                                                 ],
@@ -275,12 +257,13 @@ class DashboardPage(Column):
                                     Expanded(
                                         child=Card(
                                             child=Column(
+                                                cross_axis_align=CrossAxisAlignment.START,
                                                 children=[
-                                                    Text(text="系统负载", font_size=12, type="info"),
+                                                    Text(text="系统负载", font_size=14),
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(text="42%", font_size=24, bold=True, type="warning"),
+                                                            Text(text="42%", font_size=24, bold=True, type="primary"),
                                                             SizedBox(width=8),
                                                             Tag(text="正常", type="success"),
                                                         ],
@@ -296,66 +279,64 @@ class DashboardPage(Column):
                             SizedBox(height=20),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="📈 项目进度", font_size=16, bold=True),
+                                        Text(text="项目进度", font_size=16, bold=True),
                                         SizedBox(height=14),
                                         Row(
                                             children=[
-                                                Text(text="核心模块", font_size=13),
+                                                Text(text="核心模块", font_size=14),
                                                 SizedBox(width=8),
                                                 Expanded(
                                                     child=Progress(
                                                         value=92,
-                                                        color=_SUCCESS_COLOR,
                                                         stroke_width=16,
                                                     ),
                                                 ),
                                                 SizedBox(width=8),
-                                                Text(text="92%", font_size=13, bold=True),
+                                                Text(text="92%", font_size=14, bold=True),
                                             ],
                                         ),
                                         SizedBox(height=10),
                                         Row(
                                             children=[
-                                                Text(text="路由系统", font_size=13),
+                                                Text(text="路由系统", font_size=14),
                                                 SizedBox(width=8),
                                                 Expanded(
                                                     child=Progress(
                                                         value=85,
-                                                        color=_PRIMARY_COLOR,
                                                         stroke_width=16,
                                                     ),
                                                 ),
                                                 SizedBox(width=8),
-                                                Text(text="85%", font_size=13, bold=True),
+                                                Text(text="85%", font_size=14, bold=True),
                                             ],
                                         ),
                                         SizedBox(height=10),
                                         Row(
                                             children=[
-                                                Text(text="UI 组件库", font_size=13),
+                                                Text(text="UI 组件库", font_size=14),
                                                 SizedBox(width=8),
                                                 Expanded(
                                                     child=Progress(
                                                         value=self._progress_val,
-                                                        color=_WARNING_COLOR,
                                                         stroke_width=16,
                                                     ),
                                                 ),
                                                 SizedBox(width=8),
-                                                Text(text=f"{self._progress_val}%", font_size=13, bold=True),
+                                                Text(text=f"{self._progress_val}%", font_size=14, bold=True),
                                             ],
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
                             SizedBox(height=20),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="🏷 系统标签", font_size=16, bold=True),
+                                        Text(text="系统标签", font_size=16, bold=True),
                                         SizedBox(height=12),
                                         Row(
                                             children=[
@@ -371,7 +352,6 @@ class DashboardPage(Column):
                                             ],
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
@@ -385,7 +365,7 @@ class DashboardPage(Column):
                                     ),
                                     SizedBox(width=10),
                                     Button(
-                                        text="🔄 刷新数据",
+                                        text="刷新数据",
                                         type="primary",
                                         on_click=self._refresh,
                                     ),
@@ -402,7 +382,7 @@ class DashboardPage(Column):
     def _nav(self, path):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🧭 从仪表盘导航到 {path}",
+                text=f"[{_timestamp()}] [导航] 从仪表盘前往 {path}",
                 type=ComponentType.INFO,
             )
         router = self.get_router()
@@ -413,7 +393,7 @@ class DashboardPage(Column):
         self._progress_val = (self._progress_val + 3) % 101
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🔄 仪表盘数据已刷新，UI 组件库进度: {self._progress_val}%",
+                text=f"[{_timestamp()}] [仪表盘] 数据已刷新，UI 组件库进度: {self._progress_val}%",
                 type=ComponentType.SUCCESS,
                 bold=True,
             )
@@ -439,28 +419,29 @@ class UsersPage(Column):
             Padding(
                 padding=24,
                 child=Column(
+                    cross_axis_align=CrossAxisAlignment.START,
                     children=[
-                        Text(text="👥 用户管理", font_size=26, bold=True),
+                        _page_title(Team(size=22), "用户管理"),
                         SizedBox(height=8),
-                        Text(text="用户列表与操作管理", type="info", font_size=14),
+                        Text(text="用户列表与操作管理", font_size=14),
                         SizedBox(height=20),
                         Row(
                             children=[
                                 Button(
-                                    text="➕ 添加用户",
+                                    text="添加用户",
                                     type="primary",
                                     on_click=self._add_user,
                                 ),
                                 SizedBox(width=8),
                                 Button(
-                                    text="🗑 删除最后一个",
+                                    text="删除最后一个",
                                     type="error",
                                     on_click=self._remove_last,
                                 ),
                                 SizedBox(width=8),
                                 Button(
-                                    text="🔄 重置列表",
-                                    type="warning",
+                                    text="重置列表",
+                                    type="default",
                                     on_click=self._reset_list,
                                 ),
                                 SizedBox(width=8),
@@ -504,7 +485,7 @@ class UsersPage(Column):
     def _nav(self, path):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🧭 从用户管理导航到 {path}",
+                text=f"[{_timestamp()}] [导航] 从用户管理前往 {path}",
                 type=ComponentType.INFO,
             )
         router = self.get_router()
@@ -526,7 +507,7 @@ class UsersPage(Column):
         self._build_content()
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] ➕ 添加用户: {new_user['name']} (ID: {new_user['id']})",
+                text=f"[{_timestamp()}] [用户] 添加 {new_user['name']} (ID: {new_user['id']})",
                 type=ComponentType.SUCCESS,
                 bold=True,
             )
@@ -535,7 +516,7 @@ class UsersPage(Column):
         if not self._users:
             if self.console:
                 self.console.write(
-                    text=f"[{_timestamp()}] ⚠ 用户列表为空，无法删除",
+                    text=f"[{_timestamp()}] [警告] 用户列表为空，无法删除",
                     type=ComponentType.WARNING,
                 )
             return
@@ -543,7 +524,7 @@ class UsersPage(Column):
         self._build_content()
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🗑 删除用户: {removed['name']} (ID: {removed['id']})",
+                text=f"[{_timestamp()}] [用户] 删除 {removed['name']} (ID: {removed['id']})",
                 type=ComponentType.ERROR,
                 bold=True,
             )
@@ -560,7 +541,7 @@ class UsersPage(Column):
         self._build_content()
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🔄 用户列表已重置为默认数据",
+                text=f"[{_timestamp()}] [用户] 列表已重置为默认数据",
                 type=ComponentType.WARNING,
                 bold=True,
             )
@@ -572,21 +553,45 @@ class SettingsPage(Column):
         self._notify_on = True
         self._sound_on = False
         self._lang = "zh-CN"
+        self._dark_mode = theme_manager.current_theme.is_dark
 
         super().__init__(
             children=[
                 Padding(
                     padding=24,
                     child=Column(
+                        cross_axis_align=CrossAxisAlignment.START,
                         children=[
-                            Text(text="⚙ 系统设置", font_size=26, bold=True),
+                            _page_title(Setting(size=22), "系统设置"),
                             SizedBox(height=8),
-                            Text(text="修改系统偏好和配置", type="info", font_size=14),
+                            Text(text="修改系统偏好和配置", font_size=14),
                             SizedBox(height=20),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="🔔 通知设置", font_size=16, bold=True),
+                                        Text(text="外观", font_size=16, bold=True),
+                                        SizedBox(height=14),
+                                        Row(
+                                            children=[
+                                                Text(text="暗色主题", font_size=14),
+                                                SizedBox(width=16),
+                                                Switch(
+                                                    value=self._dark_mode,
+                                                    on_change=self._on_theme_change,
+                                                ),
+                                            ],
+                                        ),
+                                    ],
+                                    padding=16,
+                                ),
+                            ),
+                            SizedBox(height=16),
+                            Card(
+                                child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
+                                    children=[
+                                        Text(text="通知设置", font_size=16, bold=True),
                                         SizedBox(height=14),
                                         Row(
                                             children=[
@@ -610,15 +615,15 @@ class SettingsPage(Column):
                                             ],
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
                             SizedBox(height=16),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="🌐 语言与区域", font_size=16, bold=True),
+                                        Text(text="语言与区域", font_size=16, bold=True),
                                         SizedBox(height=14),
                                         Row(
                                             children=[
@@ -646,10 +651,11 @@ class SettingsPage(Column):
                             SizedBox(height=16),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="🎚 偏好设置", font_size=16, bold=True),
+                                        Text(text="偏好设置", font_size=16, bold=True),
                                         SizedBox(height=14),
-                                        Text(text="字体大小", font_size=13),
+                                        Text(text="字体大小", font_size=14),
                                         SizedBox(height=6),
                                         Slider(
                                             value=14,
@@ -659,7 +665,7 @@ class SettingsPage(Column):
                                             on_change=self._on_font_size_change,
                                         ),
                                         SizedBox(height=10),
-                                        Text(text="透明度", font_size=13),
+                                        Text(text="透明度", font_size=14),
                                         SizedBox(height=6),
                                         Slider(
                                             value=90,
@@ -669,15 +675,15 @@ class SettingsPage(Column):
                                             on_change=self._on_opacity_change,
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
                             SizedBox(height=16),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="📝 用户信息", font_size=16, bold=True),
+                                        Text(text="用户信息", font_size=16, bold=True),
                                         SizedBox(height=14),
                                         SizedBox(
                                             width=260,
@@ -695,7 +701,6 @@ class SettingsPage(Column):
                                             ),
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
@@ -709,7 +714,7 @@ class SettingsPage(Column):
                                     ),
                                     SizedBox(width=10),
                                     Button(
-                                        text="💾 保存设置",
+                                        text="保存设置",
                                         type="primary",
                                         on_click=self._save_settings,
                                     ),
@@ -726,18 +731,29 @@ class SettingsPage(Column):
     def _nav(self, path):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🧭 从设置导航到 {path}",
+                text=f"[{_timestamp()}] [导航] 从设置前往 {path}",
                 type=ComponentType.INFO,
             )
         router = self.get_router()
         if router:
             router.push(path)
 
+    def _on_theme_change(self, value):
+        """主题切换演示：按注册名切换（Window 已注册监听，自动整窗重布局 + 重绘）。"""
+        theme_manager.set_theme("dark" if value else "light")
+        self._dark_mode = bool(value)
+        if self.console:
+            self.console.write(
+                text=f"[{_timestamp()}] [主题] 已切换为{'暗色' if value else '亮色'}主题",
+                type=ComponentType.PRIMARY,
+                bold=True,
+            )
+
     def _on_notify_change(self, value):
         self._notify_on = value
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🔔 通知设置已{'开启' if value else '关闭'}",
+                text=f"[{_timestamp()}] [设置] 通知已{'开启' if value else '关闭'}",
                 type=ComponentType.SUCCESS if value else ComponentType.WARNING,
             )
 
@@ -745,7 +761,7 @@ class SettingsPage(Column):
         self._sound_on = value
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🔊 声音提醒已{'开启' if value else '关闭'}",
+                text=f"[{_timestamp()}] [设置] 声音提醒已{'开启' if value else '关闭'}",
                 type=ComponentType.SUCCESS if value else ComponentType.WARNING,
             )
 
@@ -754,7 +770,7 @@ class SettingsPage(Column):
         lang_map = {"zh-CN": "简体中文", "en-US": "English (US)", "ja-JP": "日本語"}
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🌐 界面语言切换为: {lang_map.get(value, value)}",
+                text=f"[{_timestamp()}] [设置] 界面语言切换为: {lang_map.get(value, value)}",
                 type=ComponentType.PRIMARY,
                 bold=True,
             )
@@ -762,35 +778,35 @@ class SettingsPage(Column):
     def _on_font_size_change(self, value):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🔤 字体大小调整为: {value}px",
+                text=f"[{_timestamp()}] [设置] 字体大小调整为: {value}px",
                 type=ComponentType.INFO,
             )
 
     def _on_opacity_change(self, value):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 💧 透明度调整为: {value}%",
+                text=f"[{_timestamp()}] [设置] 透明度调整为: {value}%",
                 type=ComponentType.INFO,
             )
 
     def _on_name_input(self, value):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 📝 用户名输入: {value}",
+                text=f"[{_timestamp()}] [输入] 用户名: {value}",
                 type=ComponentType.INFO,
             )
 
     def _log(self, label, value):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 📝 {label}: {value}",
+                text=f"[{_timestamp()}] [输入] {label}: {value}",
                 type=ComponentType.INFO,
             )
 
     def _save_settings(self):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] ✅ 设置保存成功！通知:{'开' if self._notify_on else '关'} "
+                text=f"[{_timestamp()}] [设置] 保存成功！通知:{'开' if self._notify_on else '关'} "
                 f"声音:{'开' if self._sound_on else '关'} 语言:{self._lang}",
                 type=ComponentType.SUCCESS,
                 bold=True,
@@ -881,25 +897,26 @@ class FormPage(Column):
                     child=ListView(
                         padding=24,
                         child=Column(
+                            cross_axis_align=CrossAxisAlignment.START,
                             children=[
-                                Text(text="📝 表单组件", font_size=26, bold=True),
+                                _page_title(Form(size=22), "表单组件"),
                                 SizedBox(height=8),
                                 Text(
                                     text="涵盖输入框、下拉选择、复选框、单选框、开关、滑块、评分、日期选择、穿梭框等全部表单功能",
-                                    type="info",
                                     font_size=14,
                                 ),
                                 SizedBox(height=20),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="1️⃣ 文本输入 Input", font_size=16, bold=True),
+                                            Text(text="文本输入 Input", font_size=16, bold=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="用户名", font_size=13, type="info"),
+                                                        child=Text(text="用户名", font_size=14),
                                                     ),
                                                     SizedBox(width=280, child=self._username_input),
                                                 ],
@@ -909,7 +926,7 @@ class FormPage(Column):
                                                 children=[
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="密码", font_size=13, type="info"),
+                                                        child=Text(text="密码", font_size=14),
                                                     ),
                                                     SizedBox(
                                                         width=280,
@@ -927,7 +944,7 @@ class FormPage(Column):
                                                 children=[
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="备注", font_size=13, type="info"),
+                                                        child=Text(text="备注", font_size=14),
                                                     ),
                                                     SizedBox(
                                                         width=280,
@@ -948,7 +965,7 @@ class FormPage(Column):
                                                 children=[
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="回车提交", font_size=13, type="info"),
+                                                        child=Text(text="回车提交", font_size=14),
                                                     ),
                                                     SizedBox(
                                                         width=280,
@@ -967,14 +984,15 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="2️⃣ 下拉选择 Select", font_size=16, bold=True),
+                                            Text(text="下拉选择 Select", font_size=16, bold=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="城市", font_size=13, type="info"),
+                                                        child=Text(text="城市", font_size=14),
                                                     ),
                                                     SizedBox(width=280, child=self._city_select),
                                                 ],
@@ -984,7 +1002,7 @@ class FormPage(Column):
                                                 children=[
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="可搜索", font_size=13, type="info"),
+                                                        child=Text(text="可搜索", font_size=14),
                                                     ),
                                                     SizedBox(
                                                         width=280,
@@ -1014,10 +1032,11 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="3️⃣ 复选框 Checkbox / CheckboxGroup", font_size=16, bold=True),
+                                            Text(text="复选框 Checkbox / CheckboxGroup", font_size=16, bold=True),
                                             SizedBox(height=14),
-                                            Text(text="兴趣爱好（可多选，组自动管理全选/半选联动）", font_size=13, type="info"),
+                                            Text(text="兴趣爱好（可多选，组自动管理全选/半选联动）", font_size=14),
                                             SizedBox(height=8),
                                             self._hobby_group,
                                             SizedBox(height=12),
@@ -1034,14 +1053,15 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="4️⃣ 单选框 Radio", font_size=16, bold=True),
+                                            Text(text="单选框 Radio", font_size=16, bold=True),
                                             SizedBox(height=14),
-                                            Text(text="性别", font_size=13, type="info"),
+                                            Text(text="性别", font_size=14),
                                             SizedBox(height=8),
                                             self._gender_group,
                                             SizedBox(height=12),
-                                            Text(text="支付方式", font_size=13, type="info"),
+                                            Text(text="支付方式", font_size=14),
                                             SizedBox(height=8),
                                             RadioGroup(
                                                 value="wxpay",
@@ -1062,8 +1082,9 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="5️⃣ 开关 Switch", font_size=16, bold=True),
+                                            Text(text="开关 Switch", font_size=16, bold=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -1090,14 +1111,15 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="6️⃣ 滑块 Slider", font_size=16, bold=True),
+                                            Text(text="滑块 Slider", font_size=16, bold=True),
                                             SizedBox(height=14),
-                                            Text(text="音量（0-100，步长 5）", font_size=13, type="info"),
+                                            Text(text="音量（0-100，步长 5）", font_size=14),
                                             SizedBox(height=6),
                                             self._volume_slider,
                                             SizedBox(height=12),
-                                            Text(text="评分系数（0-5，步长 0.5）", font_size=13, type="info"),
+                                            Text(text="评分系数（0-5，步长 0.5）", font_size=14),
                                             SizedBox(height=6),
                                             Slider(
                                                 value=3,
@@ -1115,12 +1137,13 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="7️⃣ 评分 Rate", font_size=16, bold=True),
+                                            Text(text="评分 Rate", font_size=16, bold=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
-                                                    Text(text="服务评分", font_size=13, type="info"),
+                                                    Text(text="服务评分", font_size=14),
                                                     SizedBox(width=12),
                                                     self._score_rate,
                                                 ],
@@ -1128,7 +1151,7 @@ class FormPage(Column):
                                             SizedBox(height=10),
                                             Row(
                                                 children=[
-                                                    Text(text="半星评分", font_size=13, type="info"),
+                                                    Text(text="半星评分", font_size=14),
                                                     SizedBox(width=12),
                                                     Rate(
                                                         value=2.5,
@@ -1140,11 +1163,11 @@ class FormPage(Column):
                                             SizedBox(height=10),
                                             Row(
                                                 children=[
-                                                    Text(text="只读评分", font_size=13, type="info"),
+                                                    Text(text="只读评分", font_size=14),
                                                     SizedBox(width=12),
                                                     Rate(value=4, readonly=True),
                                                     SizedBox(width=24),
-                                                    Text(text="满分 10 星", font_size=13, type="info"),
+                                                    Text(text="满分 10 星", font_size=14),
                                                     SizedBox(width=12),
                                                     Rate(value=7, max_count=10, on_change=lambda v: self._log("十分制", v)),
                                                 ],
@@ -1157,14 +1180,15 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="8️⃣ 日期选择 DatePicker", font_size=16, bold=True),
+                                            Text(text="日期选择 DatePicker", font_size=16, bold=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="出生日期", font_size=13, type="info"),
+                                                        child=Text(text="出生日期", font_size=14),
                                                     ),
                                                     SizedBox(width=200, child=self._birthday_picker),
                                                     SizedBox(width=24),
@@ -1179,14 +1203,15 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="9️⃣ 时间选择 TimePicker / DateTimePicker", font_size=16, bold=True),
+                                            Text(text="时间选择 TimePicker / DateTimePicker", font_size=16, bold=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="上班时间", font_size=13, type="info"),
+                                                        child=Text(text="上班时间", font_size=14),
                                                     ),
                                                     TimePicker(
                                                         value="09:00:00",
@@ -1195,7 +1220,7 @@ class FormPage(Column):
                                                     SizedBox(width=24),
                                                     SizedBox(
                                                         width=80,
-                                                        child=Text(text="会议时间", font_size=13, type="info"),
+                                                        child=Text(text="会议时间", font_size=14),
                                                     ),
                                                     DateTimePicker(
                                                         value="2024-06-15 14:30:00",
@@ -1211,8 +1236,9 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Card(
                                     child=Column(
+                                        cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="🔟 穿梭框 Transfer", font_size=16, bold=True),
+                                            Text(text="穿梭框 Transfer", font_size=16, bold=True),
                                             SizedBox(height=14),
                                             self._permission_transfer,
                                         ],
@@ -1223,9 +1249,9 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Row(
                                     children=[
-                                        Button(text="💾 保存表单", type="primary", on_click=self._save_form),
+                                        Button(text="保存表单", type="primary", on_click=self._save_form),
                                         SizedBox(width=10),
-                                        Button(text="🔄 重置表单", type="warning", on_click=self._reset_form),
+                                        Button(text="重置表单", type="default", on_click=self._reset_form),
                                         SizedBox(width=10),
                                         Button(text="← 返回首页", type="default", on_click=lambda: self._nav("/")),
                                     ],
@@ -1242,7 +1268,7 @@ class FormPage(Column):
     def _nav(self, path):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🧭 从表单页面导航到 {path}",
+                text=f"[{_timestamp()}] [导航] 从表单页面前往 {path}",
                 type=ComponentType.INFO,
             )
         router = self.get_router()
@@ -1252,7 +1278,7 @@ class FormPage(Column):
     def _log(self, label, value):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 📝 {label}: {value}",
+                text=f"[{_timestamp()}] [表单] {label}: {value}",
                 type=ComponentType.INFO,
             )
 
@@ -1296,7 +1322,7 @@ class FormPage(Column):
         if self.console:
             data = self._form_data
             self.console.write(
-                text=f"[{_timestamp()}] ✅ 表单保存成功",
+                text=f"[{_timestamp()}] [表单] 保存成功",
                 type=ComponentType.SUCCESS,
                 bold=True,
             )
@@ -1336,7 +1362,7 @@ class FormPage(Column):
         self.request_layout()
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🔄 表单已重置为默认值",
+                text=f"[{_timestamp()}] [表单] 已重置为默认值",
                 type=ComponentType.WARNING,
                 bold=True,
             )
@@ -1351,34 +1377,36 @@ class AboutPage(Column):
                 Padding(
                     padding=24,
                     child=Column(
+                        cross_axis_align=CrossAxisAlignment.START,
                         children=[
-                            Text(text="ℹ 关于", font_size=26, bold=True),
+                            _page_title(InfoCircle(size=22), "关于"),
                             SizedBox(height=8),
-                            Text(text="Tiny GUI 框架信息", type="info", font_size=14),
+                            Text(text="Tiny GUI 框架信息", font_size=14),
                             SizedBox(height=20),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="Tiny GUI", font_size=22, bold=True, type="primary"),
+                                        Text(text="Tiny GUI", font_size=20, bold=True, type="primary"),
                                         SizedBox(height=6),
                                         Text(text="版本 v0.2.0", font_size=14),
                                         SizedBox(height=6),
                                         Text(
                                             text="基于 ctypes 的 Windows 原生 GUI 框架，"
                                             "提供 Element Plus 风格 + Flutter 风格的现代化组件系统。",
-                                            font_size=13,
+                                            font_size=14,
                                             type="info",
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
                             SizedBox(height=20),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="📅 开发历程", font_size=16, bold=True),
+                                        Text(text="开发历程", font_size=16, bold=True),
                                         SizedBox(height=12),
                                         Timeline(
                                             items=[
@@ -1409,15 +1437,15 @@ class AboutPage(Column):
                                             ],
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
                             SizedBox(height=20),
                             Card(
                                 child=Column(
+                                    cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="✨ 技术特性", font_size=16, bold=True),
+                                        Text(text="技术特性", font_size=16, bold=True),
                                         SizedBox(height=12),
                                         Row(
                                             children=[
@@ -1443,7 +1471,6 @@ class AboutPage(Column):
                                             ],
                                         ),
                                     ],
-                                    spacing=0,
                                     padding=16,
                                 ),
                             ),
@@ -1457,7 +1484,7 @@ class AboutPage(Column):
                                     ),
                                     SizedBox(width=10),
                                     Button(
-                                        text="🌐 GitHub",
+                                        text="GitHub",
                                         type="primary",
                                         on_click=self._open_github,
                                     ),
@@ -1474,7 +1501,7 @@ class AboutPage(Column):
     def _nav(self, path):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🧭 从关于页面导航到 {path}",
+                text=f"[{_timestamp()}] [导航] 从关于页面前往 {path}",
                 type=ComponentType.INFO,
             )
         router = self.get_router()
@@ -1484,7 +1511,7 @@ class AboutPage(Column):
     def _open_github(self):
         if self.console:
             self.console.write(
-                text=f"[{_timestamp()}] 🌐 打开 GitHub 仓库链接",
+                text=f"[{_timestamp()}] [关于] 打开 GitHub 仓库链接",
                 type=ComponentType.PRIMARY,
                 bold=True,
             )
@@ -1506,7 +1533,7 @@ def create_app():
     def on_navigate(route_record):
         route_path = route_record.path
         console.write(
-            text=f"[{_timestamp()}] 🧭 路由切换: {route_path}",
+            text=f"[{_timestamp()}] [路由] 切换: {route_path}",
             type=ComponentType.PRIMARY,
             bold=True,
         )
@@ -1516,12 +1543,12 @@ def create_app():
 
     menu = Menu(
         children=[
-            Menu(label="🏠  首页", key="/"),
-            Menu(label="📊  仪表盘", key="/dashboard"),
-            Menu(label="👥  用户管理", key="/users"),
-            Menu(label="⚙  系统设置", key="/settings"),
-            Menu(label="📝  表单组件", key="/form"),
-            Menu(label="ℹ  关于", key="/about"),
+            Menu(label="首页", icon=Home(size=16), key="/"),
+            Menu(label="仪表盘", icon=Dashboard(size=16), key="/dashboard"),
+            Menu(label="用户管理", icon=Team(size=16), key="/users"),
+            Menu(label="系统设置", icon=Setting(size=16), key="/settings"),
+            Menu(label="表单组件", icon=Form(size=16), key="/form"),
+            Menu(label="关于", icon=InfoCircle(size=16), key="/about"),
         ],
         mode=MenuMode.VERTICAL,
         active_key="/",
@@ -1588,11 +1615,7 @@ def create_app():
     )
 
     console.write(
-        text="━" * 50,
-        type=ComponentType.INFO,
-    )
-    console.write(
-        text="🚀 Tiny GUI 综合演示已启动",
+        text="Tiny GUI 综合演示已启动",
         type=ComponentType.PRIMARY,
         bold=True,
     )
@@ -1602,10 +1625,6 @@ def create_app():
     )
     console.write(
         text="  表单页面演示 Input / Select / Checkbox / Radio / Switch / Slider / Rate / DatePicker / TimePicker / DateTimePicker / Transfer",
-        type=ComponentType.INFO,
-    )
-    console.write(
-        text="━" * 50,
         type=ComponentType.INFO,
     )
 

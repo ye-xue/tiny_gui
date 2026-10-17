@@ -66,6 +66,7 @@ class Text(Component):
     wrap = reactive_attr(default=False, invalidates="layout")
     selectable = reactive_attr(default=True, invalidates="repaint")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    line_height: Optional[float] = reactive_attr(default=None, invalidates="layout")
 
     # text/size/font_size/ellipsis 保留手写 property：setter 含测量缓存/分行缓存清理逻辑
     _text: str
@@ -210,6 +211,7 @@ class Text(Component):
         ellipsis: bool = False,
         selectable: bool = True,
         color: Optional[Color] = None,
+        line_height: Optional[float] = None,
         key=None,
     ):
         """
@@ -224,6 +226,8 @@ class Text(Component):
             ellipsis: 是否单行省略号截断（约束宽度有限时超出部分显示 "…"，wrap=True 时不生效）
             selectable: 是否可选择复制
             color: 自定义文本颜色（None 表示根据 type 从主题获取）
+            line_height: 行高（None 使用实测行高；显式指定时统一各行高度，多行节奏可控。
+                字号配对取值见主题令牌 line_height_sm/base/lg/xl）
             key: 组件标识
         """
         super().__init__(key=key)
@@ -253,6 +257,7 @@ class Text(Component):
         self.max_width = max_width
         self.wrap = wrap
         self.ellipsis = ellipsis
+        self.line_height = line_height
 
         # 选择相关
         self.selection_start = -1
@@ -294,6 +299,7 @@ class Text(Component):
             self.wrap,
             self._ellipsis,
             self.max_width,
+            self.line_height,
             constraints.min_width,
             constraints.max_width,
             constraints.min_height,
@@ -377,6 +383,12 @@ class Text(Component):
                 self._lines = text_str.split("\n")
                 self._update_line_prefix_sums()
                 self._line_heights = [float(self.effective_font_size + 8)] * len(self._lines)
+
+        # 显式 line_height：统一各行高度并覆盖测量总高（多行节奏可控，主题配对令牌见 line_height_base 等）
+        if self.line_height is not None and self._line_heights:
+            lh = float(self.line_height)
+            self._line_heights = [lh] * len(self._line_heights)
+            measured_height = lh * len(self._line_heights) + padding_y * 2
 
         # 根据约束调整尺寸（layout 返回值必须落在父约束内）
         final_width, final_height = constraints.constrain(measured_width, measured_height)

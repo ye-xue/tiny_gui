@@ -282,6 +282,57 @@ class TestMenu:
         assert visible[2][1] == 2
 
 
+class TestMenuIconComponent:
+    """组件形态图标（Icon / Svg 组件实例）：布局到菜单槽位并绘制，颜色跟随项状态。"""
+
+    def _make_window(self, headless_runner, icon, active_key):
+        from tiny_gui.ui import Window
+
+        menu = Menu(
+            children=[Menu(label="首页", icon=icon, key="/")],
+            mode=MenuMode.VERTICAL,
+            active_key=active_key,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        assert runner.pump_frame() is not None
+        return icon
+
+    def test_active_item_icon_laid_out_and_tinted_primary(self, headless_runner):
+        from tiny_gui.theme import theme_manager
+        from tiny_gui.ui.display.icons import Home
+
+        icon = self._make_window(headless_runner, Home(size=16), active_key="/")
+        # 图标按菜单槽位内最大正方形布局（槽位高 = font_size_base）
+        assert icon.width == icon.height > 0
+        # 选中项：图标颜色由菜单状态接管（primary）
+        assert icon.color == theme_manager.current_theme.primary
+
+    def test_inactive_item_icon_color_is_text(self, headless_runner):
+        from tiny_gui.theme import theme_manager
+        from tiny_gui.ui.display.icons import Home
+
+        icon = self._make_window(headless_runner, Home(size=16), active_key="")
+        assert icon.color == theme_manager.current_theme.text
+
+    def test_disabled_item_icon_color_is_text_disabled(self, headless_runner):
+        from tiny_gui.theme import theme_manager
+        from tiny_gui.ui.display.icons import Home
+
+        icon = Home(size=16)
+        menu = Menu(
+            children=[Menu(label="禁用项", icon=icon, key="/disabled", disabled=True)],
+            mode=MenuMode.VERTICAL,
+            active_key="",
+        )
+        from tiny_gui.ui import Window
+
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        assert runner.pump_frame() is not None
+        assert icon.color == theme_manager.current_theme.text_disabled
+
+
 class TestMenuHorizontal:
     """水平模式：顶级项横排，子菜单以浮层（窗口内容栈）弹出"""
 
