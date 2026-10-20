@@ -2,9 +2,9 @@
 
 统一 Modal/Dialog/Drawer/Message/Notification/Fullscreen 等浮层组件的共性：
 
-1. **内容栈浮层区自动注册/注销**：通过 ``_overlay_layer_name`` 类属性声明语义层级，
-   ``on_mount``/``on_unmount`` 自动注册/注销到所属 Window 的窗口内容栈
-   （``content_stack`` 的浮层区）。
+1. **浮层栈自动注册/注销**：通过 ``_overlay_layer_name`` 类属性声明语义层级，
+   ``on_mount``/``on_unmount`` 自动注册/注销到所属 Window 的浮层栈
+   （``content_stack``；浮层组件本身是窗口树子组件）。
 2. **show/hide/close/toggle/is_open 语义**：基于基类 ``visible`` 属性，
    提供 show/hide/close/toggle/is_open 标准方法 + ``_on_show``/``_on_hide`` 扩展钩子。
 3. **visible 代理**：直接复用 ``Component.visible``（``_visible`` + ``request_layout``）。
@@ -14,10 +14,10 @@
 - 消除各浮层组件中重复的 on_mount/on_unmount 注册逻辑
 - 统一 visible 代理模式，避免 §13 文档中 ``hasattr``/``_root_window`` 防御式检查
   （``request_layout``/``request_repaint`` 已有 ``_is_mounted`` 守卫）
-- 为 Message/Notification 等列表式浮层提供内容栈浮层区注册能力
+- 为 Message/Notification 等列表式浮层提供浮层栈注册能力
 
 子类配置：
-- ``_overlay_layer_name``: 语义层级名称（None 表示不注册到浮层区，
+- ``_overlay_layer_name``: 语义层级名称（None 表示不注册到浮层栈，
   如 Dialog 通过内部 Modal 间接注册、Drawer 作为普通子组件渲染）
 
 子类扩展：
@@ -63,7 +63,7 @@ def destroy_component_from_window(component: Component) -> None:
     """从所属窗口卸载并销毁命令式浮层组件（幂等）。
 
     通过 ``Window.remove_child`` 走标准卸载流程：unmount 递归触发内部
-    Modal 的 on_unmount（自动从浮层区注销 + 注销动画）。
+    Modal 的 on_unmount（自动从浮层栈注销 + 注销动画）。
 
     安全性：仅在组件处于"用户主动隐藏"状态（``_visible=False``，不含
     淡出动画期间的 visible 代理 True）且 parent 为 Window 时执行；
@@ -110,7 +110,7 @@ class _OverlayComponentBase(Component):
         super().on_unmount()
 
     def _register_overlay(self):
-        """注册到所属 Window 内容栈的浮层区。"""
+        """注册到所属 Window 的浮层栈。"""
         if self._overlay_layer_name is None:
             return
         root = self.get_root_window()
@@ -118,7 +118,7 @@ class _OverlayComponentBase(Component):
             root.content_stack.push(self, layer_name=self._overlay_layer_name)
 
     def _unregister_overlay(self):
-        """从所属 Window 内容栈的浮层区注销。"""
+        """从所属 Window 的浮层栈注销。"""
         if self._overlay_layer_name is None:
             return
         root = self.get_root_window()

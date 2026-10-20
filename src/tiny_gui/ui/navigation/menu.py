@@ -163,7 +163,7 @@ class _MenuPopupOverlay(Component):
     水平菜单弹出子菜单浮层
 
     参考 ``_SelectOverlay`` 的 dropdown overlay 模式：
-    - 打开时由 Menu 注册到 Window 内容栈浮层区（layer_name="dropdown"），覆盖整个窗口
+    - 打开时由 Menu 注册到 Window 浮层栈（layer_name="dropdown"），覆盖整个窗口
     - 每层子菜单对应一个 _PopupPanel（支持多级级联），面板使用窗口绝对坐标绘制
     - 鼠标事件在浮层上以窗口坐标直接处理
     - 弹出期间接管全窗口鼠标事件（hit_test 恒 True），保证"点击外部先关闭浮层"
@@ -508,7 +508,7 @@ class Menu(Component):
 
     特性：
     - 支持垂直/水平/内联三种模式
-    - 水平模式：顶级项横向排列，子菜单以浮层（内容栈 dropdown 层）弹出，
+    - 水平模式：顶级项横向排列，子菜单以浮层（浮层栈 dropdown 层）弹出，
       支持多级级联、点击外部关闭、弹出期间悬停切换顶级面板（对齐主流 GUI 菜单栏行为）
     - 支持 Menu 嵌套 Menu 的层级结构
     - 支持展开/折叠（内联模式）
@@ -842,8 +842,14 @@ class Menu(Component):
             self.request_repaint()
 
     def on_unmount(self):
-        """卸载时关闭子菜单浮层，避免内容栈残留"""
+        """卸载时关闭子菜单浮层并从窗口树移除（避免隐藏浮层残留）。"""
         self._close_popup()
+        overlay = self._overlay
+        if overlay is not None:
+            root = self.get_root_window()
+            if root is not None:
+                root.content_stack.dispose(overlay)
+            self._overlay = None
         super().on_unmount()
 
     def get_preferred_size(self) -> Tuple[float, float]:

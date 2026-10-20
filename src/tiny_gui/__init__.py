@@ -67,6 +67,8 @@ from .ui import (
     Input,
     ListView,
     Message,
+    OverlayHandle,
+    OverlayHost,
     Padding,
     RouterView,
     Row,
@@ -176,6 +178,8 @@ __all__ = [
     "ErrorBoundary",
     # 核心组件
     "Window",
+    "OverlayHandle",
+    "OverlayHost",
     "Component",
     # 常用布局组件
     "Column",

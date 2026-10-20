@@ -1,11 +1,12 @@
 """
 Portal 浮层挂载组件
 
-把 child 渲染进所属 Window 内容栈的浮层区（语义层级 layer），
-对齐 Flutter Portal / SolidJS Portal：子树脱离正常布局树绘制在浮层之上。
+把 child 提升为所属 Window 的浮层（语义层级 layer），
+对齐 Flutter Portal / SolidJS Portal：子树脱离原父容器的布局/裁剪，
+由窗口浮层宿主按栈序绘制在内容之上。
 
 生命周期（对齐 ContentStack 契约，§13）：
-- mount 时入栈（入栈即挂载），unmount 时出栈并销毁 child（销毁权随组件树）
+- mount 时入栈（入栈即入窗口树并挂载），unmount 时出栈并销毁 child（销毁权随组件树）
 - child 变化 / layer 变化时重新入栈
 """
 
@@ -18,7 +19,7 @@ class Portal(Component):
     """
     浮层挂载组件
 
-    child 渲染进 Window 内容栈（content_stack）的指定语义浮层，Portal 自身
+    child 渲染进 Window 浮层宿主（content_stack 记录的顺序），Portal 自身
     不参与布局（尺寸 0×0，不绘制）。适用于把子树提升到全局浮层（不受父容器
     裁剪/滚动影响）。
 
@@ -71,7 +72,7 @@ class Portal(Component):
         """
         Args:
             child: 要挂载到浮层的组件（None = 不入栈）
-            layer: 内容栈语义浮层（"modal" / "tooltip" / "notification" 等，
+            layer: 浮层语义层级（"modal" / "tooltip" / "notification" 等，
                    决定默认 opaque 事件穿透行为）
             key: 组件标识键
         """
@@ -96,9 +97,8 @@ class Portal(Component):
         if window is None or not hasattr(window, "content_stack"):
             raise RuntimeError("Portal 必须挂载在 Window 组件树中（找不到 content_stack）")
 
-        self._child.parent = self
-        # 入栈即挂载（ContentStack 契约）：在 Portal 捕获的 context 作用域内
-        # 挂载，保证 child 晚到重建/首次 push（如 child setter）也能读到 context
+        # 入栈即挂载（ContentStack 契约）：浮层组件成为窗口根下的真实子组件，
+        # 布局/命中/卸载由组件树统一负责；Portal 只负责转交与 context 作用域。
         self._run_builder(lambda: window.content_stack.push(self._child, layer_name=self._layer))
         self._pushed = True
 
@@ -107,12 +107,15 @@ class Portal(Component):
             return
         window = self.get_root_window()
         if window is not None and hasattr(window, "content_stack"):
-            window.content_stack.pop(self._child)
+            if destroy:
+                window.content_stack.dispose(self._child)
+            else:
+                window.content_stack.pop(self._child)
         self._pushed = False
         if destroy and self._child is not None:
-            if hasattr(self._child, "unmount"):
+            if self._child.parent is not None and getattr(self._child, "_is_mounted", False):
+                # 非 stack-only（组件树其他位置拥有）时由所有者卸载；这里兜底
                 self._child.unmount()
-            self._child.parent = None
 
     def _rebuild(self) -> None:
         self._pop(destroy=True)

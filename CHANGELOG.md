@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **BREAKING：浮层宿主（OverlayHost / B 方案）——浮层回归窗口组件树，ContentStack 只记录顺序/barrier**：
+  - **模型变更**：内容与浮层都是 `Window._children` 中的真实组件。`Window` 承担 OverlayHost 职责：`ContentStack` 不再保存内容条目、不做内容区镜像；浮层参与 `Window.layout()`、resize 通知、挂载/卸载与事件注册。`ContentEntry.is_content` / `add_content()` 已移除；`content_entries` 保留为恒空兼容属性；`layer_name="base"` 抛 `ValueError`
+  - **新增公开 API**：新增 `ui/overlay_host.py`（`OverlayHost` 运行时协议 + `OverlayHandle`，`Window` 结构化实现）；`Window.show_overlay(component, layer="modal", barrier=None)` 返回句柄（`close()` 隐藏复用 / `dispose()` 销毁卸载）；`Window.hide_overlay()` / `Window.dispose_overlay()` / `Window.overlays`；`barrier` 为 `opaque` 的新名称（`opaque` 保留兼容别名）
+  - **入栈即入树**：`ContentStack.push()` 通过宿主 `_attach_overlay_component()` 把尚无父组件的浮层 `add_child` 到 Window 并挂载；已由树拥有的浮层（Dialog 的 Modal）只记录层级（`ContentEntry.added=False`），不改父链。`pop()` 隐藏保留实例，`dispose()` 移除并卸载（组件所有者负责在 `on_unmount` 中 dispose）
+  - **布局/resize 统一**：`Window.layout()` 遍历全部子组件，浮层自动参与布局；`_notify_resize()` 同样覆盖浮层；Select/Menu/Picker 等不再依赖“浮层不走 Window 布局”的手工布局兜底
+  - **命中/归因**：`Window.find_component_at` 先逆序浮层栈（barrier 未命中即返回 None），再逆序内容区；`_layer_dirty_reports` 归因“最近浮层祖先”，无浮层祖先 → `BASE_LAYER`；树内后代浮层（Dialog→Modal）按绝对坐标绘制/命中
+  - **生命周期修复**：删除“扫描栈内非树组件”的兜底路径；`Window.unmount()` 通过组件树统一卸载（含隐藏浮层）；Select/Popover/Tooltip/Menu/Picker 在 `on_unmount` 中 dispose 自建浮层，修复“先隐藏再关窗口”导致的浮层生命周期不闭合
+  - **测试**：重写 `tests/core/test_overlay.py`（浮层栈元数据/顺序/命中/barrier）与 `tests/ui/test_window_content_stack.py`（29 用例：协议一致性 / 内容树 / 入栈即入树 / 布局 / 命中 / 归因 / 生命周期）；`tests/core/test_overlay_multi_panel.py` 去除 base 用法；全量 pytest 4978 passed, 6 skipped；ruff 0 错误 / mypy 0 错误（174 文件）
+  - **文档**：重写 `docs/GUIDE_content_stack.md`（OverlayHost 模型/API/迁移表）；README、AGENTS §1/§7/§13/检查清单同步；浮层示例统一 `show_overlay`/`Portal`；新增可运行示例 `examples/feedback/demo_overlay_host.py`（自定义浮层 + `OverlayHandle` + barrier 差异 + Select 下拉共存）
+
 - **平台层跨平台能力升级：惰性后端解析 + hints 集中化 + 候选链 + 能力声明 + 数据模型净化**：
   - **惰性后端解析（语义变更）**：`platform/__init__.py` 改为注册表（`_BACKEND_SPECS`）+ PEP 562 模块级 `__getattr__`，`import tiny_gui` 不再触发后端选择（非法 `TINY_GUI_BACKEND` 也不在导入期报错）；首次平台使用（别名访问 / `get_platform_backend()` / `get_system()` / 创建 Window）才解析。`ui/window.py` 的 `PlatformWindow` / `PlatformRenderer` 改为模块级惰性入口函数（测试 monkeypatch 契约不变）
   - **候选链与枚举**：`TINY_GUI_BACKEND` 支持逗号分隔候选链（从左到右尝试，平台不匹配/加载失败继续下一个；单候选强制模式保留原始异常）与 `auto`；新增 `list_platform_backends()`；非 Windows 默认无候选，首次解析报 `NotImplementedError`（提示 headless）

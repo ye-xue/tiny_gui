@@ -378,7 +378,7 @@ class TestMultiPanelLifecycleSimulation:
         popover = _Panel("popover")
         modal = _Panel("modal")
         tooltip = _Panel("tooltip")
-        stack.push(bg, layer_name="base")
+        stack.push(bg, layer_name="fixed")
         stack.push(popover, layer_name="popover")
         stack.push(modal, layer_name="modal")  # opaque=True
         stack.push(tooltip, layer_name="tooltip")  # opaque=False

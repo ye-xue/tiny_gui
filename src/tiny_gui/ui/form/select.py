@@ -640,6 +640,7 @@ class Select(Component):
         self._selected_label = ""
         self._filter_text = ""
         self._filter_input = None
+        self._overlay: Optional[_SelectOverlay] = None
         self._trigger = None
         self._dropdown = None
         self._option_tooltip = None
@@ -756,13 +757,15 @@ class Select(Component):
             return -dropdown_h - self.GAP
         return self.effective_height + self.GAP
 
-    def _ensure_overlay(self):
-        if not hasattr(self, "_overlay"):
-            self._overlay = _SelectOverlay(self)
+    def _ensure_overlay(self) -> "_SelectOverlay":
+        overlay = self._overlay
+        if overlay is None:
+            overlay = _SelectOverlay(self)
+            self._overlay = overlay
+        return overlay
 
     def _rebuild_overlay(self):
-        self._ensure_overlay()
-        self._overlay._rebuild()
+        self._ensure_overlay()._rebuild()
 
     def _ensure_tooltip(self) -> "Tooltip":
         """懒创建完整文本提示（手动模式，作为子组件挂载以随 Select 生命周期清理）。"""
@@ -838,8 +841,7 @@ class Select(Component):
         self._filter_text = text
         self._hovered_index = -1
         if self._dropdown_open:
-            self._ensure_overlay()
-            self._overlay._scroll_offset = 0.0
+            self._ensure_overlay()._scroll_offset = 0.0
             self._rebuild_overlay()
             if self.filterable and self._filter_input:
                 self._filter_input.set_focus(True)
@@ -933,11 +935,12 @@ class Select(Component):
 
     def _refresh_dropdown_hover(self, old_index: int, new_index: int):
         """原地刷新下拉 hover 高亮并确保目标行可见（避免整体重建丢失滚动）。"""
-        if not hasattr(self, "_overlay"):
+        overlay = self._overlay
+        if overlay is None:
             return
-        self._overlay.refresh_hover(old_index, new_index)
+        overlay.refresh_hover(old_index, new_index)
         if new_index >= 0:
-            self._overlay.ensure_index_visible(new_index)
+            overlay.ensure_index_visible(new_index)
         self.request_repaint()
 
     def _select_option(self, opt: SelectOption):
@@ -953,8 +956,7 @@ class Select(Component):
         self._hovered_index = -1
         self._filter_text = ""
         # 每次打开从顶部开始（不自动定位到选中项）
-        self._ensure_overlay()
-        self._overlay._scroll_offset = 0.0
+        self._ensure_overlay()._scroll_offset = 0.0
 
         root = self.get_root_window()
         if self.filterable and self._filter_input:
@@ -999,6 +1001,17 @@ class Select(Component):
             self._filter_input._visible = False
 
         self._rebuild_trigger()
+
+    def on_unmount(self):
+        """卸载时销毁下拉浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        overlay = getattr(self, "_overlay", None)
+        if overlay is not None:
+            root = self.get_root_window()
+            if root is not None:
+                root.content_stack.dispose(overlay)
+            self._overlay = None
+        self._dropdown_open = False
+        super().on_unmount()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (160, self.effective_height)

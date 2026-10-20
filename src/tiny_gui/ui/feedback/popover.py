@@ -23,6 +23,13 @@ class _PopoverOverlay(Component):
         if self._popover.popover_visible and self._popover.content:
             self._popover._render_popover(context)
 
+    def find_component_at(self, x: float, y: float):
+        # 纯绘制代理：气泡命中由宿主 Popover 负责，浮层本身不可命中
+        return None
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        return False
+
 
 class Popover(Component):
     """
@@ -81,6 +88,7 @@ class Popover(Component):
         self._child = child
         self._on_show = on_show
         self._on_hide = on_hide
+        self._overlay: Optional[_PopoverOverlay] = None
 
         # property 参数走 setter
         self.title = title
@@ -118,7 +126,7 @@ class Popover(Component):
             self.popover_visible = True
             root = self.get_root_window()
             if root:
-                if not hasattr(self, "_overlay"):
+                if getattr(self, "_overlay", None) is None:
                     self._overlay = _PopoverOverlay(self)
                 root.content_stack.push(self._overlay, layer_name="popover")
             if self._on_show is not None:
@@ -134,6 +142,16 @@ class Popover(Component):
             if self._on_hide is not None:
                 self._on_hide()
             self.request_repaint()
+
+    def on_unmount(self):
+        """卸载时销毁浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        overlay = getattr(self, "_overlay", None)
+        if overlay is not None:
+            root = self.get_root_window()
+            if root is not None:
+                root.content_stack.dispose(overlay)
+            self._overlay = None
+        super().on_unmount()
 
     def _get_popover_size(self) -> Tuple[float, float]:
         content_font = theme_manager.current_theme.font_size_base

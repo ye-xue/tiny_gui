@@ -27,6 +27,13 @@ class _TooltipOverlay(Component):
         if self._tooltip._visible_tooltip and self._tooltip.content:
             self._tooltip._render_tooltip(context)
 
+    def find_component_at(self, x: float, y: float):
+        # 纯绘制代理：气泡的命中由宿主 Tooltip 所在组件负责，浮层本身不可命中
+        return None
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        return False
+
 
 class Tooltip(Component):
     """
@@ -216,7 +223,7 @@ class Tooltip(Component):
     def _request_bubble_repaint(self):
         """标脏 tooltip 气泡实际所在视觉组。
 
-        气泡由内容栈浮层区的 ``_TooltipOverlay`` 绘制（独立浮层视觉组），
+        气泡由浮层栈的 ``_TooltipOverlay`` 绘制（独立浮层视觉组），
         而 Tooltip 组件本身在宿主组件树内（如 Select / Chart）——直接对 self
         调用 ``request_repaint()`` 会把脏标记归因到宿主所在组（base 层），
         分层渲染下气泡所在组永远干净、内容冻结（症状：长选项间移动时提示
@@ -235,8 +242,9 @@ class Tooltip(Component):
     def unmount(self):
         if self._overlay is not None:
             root = self.get_root_window()
-            if root:
-                root.content_stack.pop(self._overlay)
+            if root is not None:
+                # 销毁而非仅出栈：浮层是窗口树中的组件，必须从树移除
+                root.content_stack.dispose(self._overlay)
             self._overlay = None
         super().unmount()
 

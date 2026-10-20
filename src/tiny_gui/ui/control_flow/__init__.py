@@ -14,7 +14,7 @@
 - For: 列表渲染组件（类似 v-for，keyed 复用），builder 模式
 - Index: 按索引复用的列表渲染组件（Solid Index 语义）
 - Dynamic: 类型响应式切换组件（Component 类/工厂切换重建）
-- Portal: 浮层挂载组件（渲染进窗口内容栈 ContentStack 的浮层区）
+- Portal: 浮层挂载组件（把子树提升为窗口浮层宿主中的浮层）
 - Suspense: 异步数据边界（pending resource → fallback）
 - ErrorBoundary: 错误边界（子树异常 → fallback，支持 reset 恢复）
 - Provider: 上下文提供组件（create_context / use_context 的注入点）

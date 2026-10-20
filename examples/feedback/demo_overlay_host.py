@@ -1,0 +1,224 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+OverlayHost / show_overlay 完整演示
+
+展示 B 方案（OverlayHost）的核心用法：
+
+1. 自定义浮层就是普通 Component：参与 Window.layout / 命中 / 卸载
+2. window.show_overlay(...) 返回 OverlayHandle：close() 隐藏复用，dispose() 销毁
+3. barrier=True / False 的交互差异（非模态提示点击外部会穿透）
+4. 内置 Select 的下拉浮层与新模型共存
+
+运行：
+    python examples/feedback/demo_overlay_host.py
+"""
+
+from tiny_gui.core import Color, Rect, create_signal
+from tiny_gui.theme import theme_manager
+from tiny_gui.ui import (
+    BoxConstraints,
+    Button,
+    Column,
+    Component,
+    Container,
+    ListView,
+    Select,
+    SizedBox,
+    Text,
+    Window,
+)
+
+
+class DemoOverlay(Component):
+    """自定义浮层：全窗口绘制遮罩 + 居中卡片。
+
+    它没有继承任何浮层基类，只是一个普通 Component：
+    - `layout()` 接收窗口约束，自行决定遮罩与卡片位置
+    - `find_component_at()` 只命中卡片内部；卡片外返回 None（是否拦截由 barrier 决定）
+    - `render()` 画遮罩与卡片
+    """
+
+    def __init__(
+        self,
+        title: str,
+        message: str,
+        *,
+        on_close=None,
+        width: int = 420,
+        height: int = 230,
+        mask_alpha: int = 130,
+    ):
+        super().__init__()
+        self._mask_alpha = mask_alpha
+        self._card = Container(
+            width=width,
+            height=height,
+            color=theme_manager.current_theme.bg_elevated,
+            border_color=theme_manager.current_theme.border_secondary,
+            border_width=1,
+            border_radius=theme_manager.current_theme.border_radius,
+            padding=24,
+            child=Column(
+                children=[
+                    Text(text=title, font_size=18, bold=True),
+                    SizedBox(height=10),
+                    Text(text=message, type="info", font_size=14),
+                    SizedBox(height=20),
+                    Button(text="关闭", type="primary", on_click=on_close),
+                ],
+                spacing=0,
+                cross_axis_align="center",
+            ),
+        )
+        self.add_child(self._card)
+
+    def layout(self, constraints: BoxConstraints):
+        self.width = constraints.max_width
+        self.height = constraints.max_height
+        card_w, card_h = self._card.layout(BoxConstraints.loose(self.width, self.height))
+        self._card.set_bounds_internal(
+            (self.width - card_w) / 2,
+            (self.height - card_h) / 2,
+            card_w,
+            card_h,
+        )
+        return (self.width, self.height)
+
+    def render(self, context):
+        # 遮罩（非模态提示可用 mask_alpha=0）
+        if self._mask_alpha > 0:
+            context.draw_rectangle(
+                Rect(0, 0, self.width, self.height),
+                fill_color=Color(0, 0, 0, self._mask_alpha),
+            )
+        self._card.paint(context)
+
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        local_x = x - self._card.offset_x
+        local_y = y - self._card.offset_y
+        if self._card.contains_point(local_x, local_y):
+            return self._card.find_component_at(local_x, local_y) or self._card
+        # 卡片外不命中：barrier=True 时由浮层栈拦截下层；False 时穿透到页面
+        return None
+
+
+def create_demo_window():
+    status, set_status = create_signal("尚未显示浮层")
+    holder = {}
+
+    def close_overlay():
+        handle = holder.get("handle")
+        if handle is not None and handle.is_open:
+            handle.close()
+            set_status("浮层已隐藏（实例保留，可再次 show）")
+
+    def _hide_current():
+        handle = holder.get("handle")
+        if handle is not None and handle.is_open:
+            handle.close()
+
+    def dispose_overlay():
+        handle = holder.get("handle")
+        if handle is not None:
+            handle.dispose()
+            holder.pop("handle", None)
+            set_status("浮层已销毁（从窗口组件树移除并 unmount）")
+
+    notice = DemoOverlay(
+        "命令式浮层（modal / barrier=True）",
+        "这是通过 window.show_overlay() 打开的自定义浮层。\n"
+        "它和普通组件一样参与布局、命中和卸载；点击卡片外不会穿透。",
+        on_close=close_overlay,
+    )
+    tip = DemoOverlay(
+        "非模态提示（tooltip / barrier=False）",
+        "点击卡片外部会穿透到页面，不会阻断下层交互。\n"
+        "同一实例关闭后可再次 show，dispose 后才真正卸载。",
+        on_close=close_overlay,
+        width=360,
+        height=190,
+        mask_alpha=0,
+    )
+
+    def show_modal():
+        # 入栈即入窗口树；再次调用会复用同一实例并移到栈顶
+        _hide_current()
+        holder["handle"] = window.show_overlay(notice, layer="modal", barrier=True)
+        set_status("已显示 modal：barrier=True，阻止下层交互")
+
+    def show_tip():
+        _hide_current()
+        holder["handle"] = window.show_overlay(tip, layer="tooltip", barrier=False)
+        set_status("已显示 tooltip：barrier=False，卡片外可穿透")
+
+    content = Column(
+        children=[
+            Text(text="OverlayHost 浮层宿主演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(
+                text="浮层是窗口组件树中的真实子组件；show_overlay 返回 OverlayHandle",
+                type="info",
+                font_size=14,
+            ),
+            SizedBox(height=24),
+            Text(text="1  命令式浮层", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="close() 隐藏复用；dispose() 销毁并卸载", type="info", font_size=12),
+            SizedBox(height=12),
+            Button(text="显示模态浮层（barrier=True）", type="primary", on_click=show_modal),
+            SizedBox(height=10),
+            Button(text="显示非模态提示（barrier=False）", type="primary", plain=True, on_click=show_tip),
+            SizedBox(height=10),
+            Button(text="关闭当前浮层（close）", on_click=close_overlay),
+            SizedBox(height=10),
+            Button(text="销毁当前浮层（dispose）", type="error", plain=True, on_click=dispose_overlay),
+            SizedBox(height=16),
+            Text(text=status, type="info"),
+            SizedBox(height=28),
+            Text(text="2  内置浮层共存", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="Select 下拉、Dialog、Tooltip 等仍走同一浮层栈", type="info", font_size=12),
+            SizedBox(height=12),
+            Select(
+                options=["选项 A", "选项 B", "选项 C"],
+                placeholder="展开 Select 下拉（dropdown 浮层）",
+            ),
+            SizedBox(height=28),
+            Text(text="3  生命周期", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(
+                text="show → close（隐藏保留）→ show（复用）→ dispose（卸载）",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=20),
+        ],
+        spacing=0,
+        cross_axis_align="start",
+    )
+
+    window = Window(
+        title="OverlayHost 浮层宿主演示",
+        width=860,
+        height=620,
+        children=[ListView(padding=20, child=content)],
+    )
+    # 内置 Select 的 dropdown 浮层会在点击时由 content_stack 自动入树
+    return window
+
+
+if __name__ == "__main__":
+    print("=" * 72)
+    print("OverlayHost / show_overlay 演示")
+    print("=" * 72)
+    print("演示内容：")
+    print("  1. 自定义浮层 + OverlayHandle.close()/dispose()")
+    print("  2. barrier=True / False 的交互差异")
+    print("  3. Select 下拉浮层与新模型共存")
+    print("=" * 72)
+
+    window = create_demo_window()
+    window.run()

@@ -46,7 +46,7 @@ class Dialog(_OverlayComponentBase):
 
     """
 
-    # Dialog 通过内部 Modal 间接注册到浮层区（content_stack 的 overlay 分区），自身不注册
+    # Dialog 通过内部 Modal 间接注册到浮层栈（content_stack），自身不注册
     _overlay_layer_name = None
 
     # ── 声明式属性（reactive_attr）──
@@ -379,6 +379,10 @@ class Dialog(_OverlayComponentBase):
             on_close=self._handle_close,
             on_click_mask=self._handle_mask_click,
         )
+        # 虚拟子组件也建立父链：Modal 是 Dialog 逻辑子树的一部分（布局/事件由
+        # Dialog 转发），只是不作为 _children 绘制。父链让浮层宿主能识别它
+        # “已由组件树拥有”，避免再次 add_child 到 Window 或强制显示。
+        self._modal.parent = self
 
     def on_mount(self):
         """挂载时注册主题监听：主题切换时重建内容（构建期烘焙的主题色/字号需要刷新）。"""
@@ -466,7 +470,7 @@ class Dialog(_OverlayComponentBase):
         if self._modal is None or not self._modal.is_open():
             return
 
-        # 已挂载时 Modal 注册在内容栈浮层区，由窗口的浮层渲染路径统一绘制
+        # 已挂载时 Modal 注册在浮层栈，由窗口的浮层渲染路径统一绘制
         # （base 子组件 + 浮层栈：浮层在 base 之后绘制，层级更高）。此处再绘制会
         # 导致同一 Modal 双绘：遮罩 alpha 双重合成（本层副本压暗遮罩）、文本
         # 抗锯齿叠加、绘制开销翻倍。未注册（未挂载）时回退直接绘制。

@@ -45,7 +45,7 @@ class Message(_OverlayComponentBase):
 
     """
 
-    # 注册到内容栈浮层区的 message 层级（由 _OverlayComponentBase 自动管理）
+    # 注册到浮层栈的 message 层级（由 _OverlayComponentBase 自动管理）
     _overlay_layer_name = "message"
 
     # 入场/退场动画时长（秒）

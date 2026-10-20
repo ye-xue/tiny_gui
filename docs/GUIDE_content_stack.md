@@ -1,355 +1,207 @@
-# 窗口内容栈（Z 轴管理器）使用指南
+# 窗口浮层宿主（OverlayHost / B 方案）使用指南
 
 ## 概述
 
-窗口内容栈（`ContentStack`，`window.content_stack`）是窗口**全部内容**的 Z 轴管理器：基础内容与浮层统一注册为栈内条目（`ContentEntry`），栈顺序即渲染顺序、命中顺序与视觉组归因的唯一权威。
+窗口的**全部内容**都是 `Window` 组件树中的真实子组件：
 
-> 命名说明：原 `OverlayStack` / `OverlayEntry` / `overlay_stack` 已全面更名为 `ContentStack` / `ContentEntry` / `content_stack`——它管理的是窗口全部内容，浮层只是其中的浮层区。
+- **内容区**：普通页面/组件，通过 `window.add_child()` 添加，归组件树管理；
+- **浮层**：Modal、Tooltip、Popover、Dropdown 等，通过 `window.show_overlay()`
+  （或 `window.content_stack.push()`）加入窗口树，同样参与布局、挂载/卸载、
+  resize 通知与事件注册。
 
-## 核心概念
+`ContentStack`（`window.content_stack`）只做一件事：**记录浮层的顺序与
+barrier（是否拦截下层交互）**。内容区不再注册为栈条目，也不存在“栈外组件”。
 
-### 窗口内容模型（内容区 + 浮层区）
+`Window` 结构化实现 `ui/overlay_host.py` 中的 `OverlayHost` 协议（`show_overlay`
+/ `hide_overlay` / `dispose_overlay` / `overlays`），因此可以直接把窗口当作
+浮层宿主使用；没有额外的 host 组件包裹层，避免多一层布局转发。
 
-```
-ContentStack（窗口内容栈）
-├── 浮层区（overlay，在上；按 push/insert 顺序）
-│     modal / popover / tooltip / notification / loading / message / fullscreen …
-└── 内容区（base，恒在最底；按注册顺序）
-      应用根组件 / Drawer / 其他 window.add_child 的内容
-```
+> 与旧模型的区别：旧版把窗口全部内容镜像进 `ContentStack`（内容区 + 浮层区），
+> 浮层是栈外对象、需要宿主手工布局。B 方案把浮层还给组件树：`Window` 就是
+> OverlayHost，浮层是窗口根下的有序子组件。
 
-- **内容区（base）**：窗口基础内容；由 `window.add_child()` / `insert_child()` / `replace_child()` 自动注册（`layer_name="base"`）；恒位于浮层区之下、恒为非 opaque；挂载时序由组件树统一管理
-- **浮层区（overlay）**：Modal、Tooltip、Popover、Dropdown 等浮层；浮层组件挂载时自动注册（`_overlay_layer_name` 声明），也可 `push()` / `insert()` 手动推入；入栈即挂载
-
-**不变量：**
-
-1. 每个窗口子组件有且仅有一条条目（`Window` 的 add/insert/replace/remove/clear/swap 自动维护同步）
-2. 内容区条目恒在浮层区之下：`insert` / `push` / `move_to_front` / `move_to_back` / `reorder` 均按条目所属分区归一化位置
-3. 渲染分区由 Window 派生：内容区 → `BASE_LAYER`；每个浮层条目 → 独立视觉组（行为与视觉组机制见 `docs/GUIDE_rendering.md` / AGENTS §7）
-
-### 栈模型规则
-
-与传统的 Z-Index 数值管理不同，内容栈采用**栈顺序**决定层级：
-
-- **栈顺序 = 渲染顺序**：后入栈的内容渲染在上面
-- **opaque 标志控制事件穿透**：`opaque=True` 的浮层阻止事件到达下层
-- **语义层级名称**：`layer_name` 自动推断 `opaque` 默认值（`base` = 内容区）
-
-### 语义层级
+## 内容模型
 
 ```
-layer_name       opaque 默认值    说明
-────────────────────────────────────────────
-base             False           内容区（窗口基础内容，恒在浮层区之下）
-dropdown         False           下拉菜单
-sticky           False           吸顶元素
-fixed            False           固定定位
-modal            True            模态框（阻止事件穿透）
-popover          False           气泡卡片
-tooltip          False           文字提示
-notification     False           通知
-loading          True            加载遮罩（阻止事件穿透）
-message          False           消息提示
-fullscreen       True            全屏覆盖（阻止事件穿透）
+Window（OverlayHost）
+├── 内容区：window.add_child(page) 等普通子组件（树序）
+└── 浮层：window.show_overlay(player, layer="modal") 等（栈序）
+       ↑ 也是 Window._children 的成员，参与 layout / mount / unmount
 ```
 
-**原则：** `opaque=True` 的浮层会阻止事件穿透到下层，适用于模态框、加载遮罩等需要独占交互的场景。
+- **绘制/命中顺序**：内容区（树序）→ 浮层（栈序，从底到顶）
+- **布局**：`Window.layout()` 遍历全部子组件；浮层拿到窗口约束（通常
+  `0..窗口尺寸`），自行决定尺寸/位置
+- **生命周期**：挂载/卸载由组件树负责；`pop` 只隐藏，`dispose` 才销毁
+- **barrier**：`True` 的浮层会拦截未命中的下层交互（模态遮罩语义）
 
-## 使用方法
+## 快速开始
 
-### 1. 基础内容（内容区，自动注册）
+### 1. 普通内容
 
 ```python
 from tiny_gui.ui import Window, Column, Text
 
 window = Window(title="示例", width=800, height=600)
-
-# add_child 自动注册内容区条目（layer_name="base"），无需任何额外操作
 window.add_child(Column(children=[Text(text="应用内容")]))
 ```
 
-### 2. 浮层自动注册（推荐）
-
-反馈组件（Modal、Tooltip、Popover、Message、Notification 等）挂载时自动注册到浮层区：
+### 2. 命令式浮层（推荐）
 
 ```python
-from tiny_gui.ui import Window
-from tiny_gui.ui.feedback import Message, Notification
+from tiny_gui.ui import Window, Button, Text
 
-# 创建窗口
 window = Window(title="示例", width=800, height=600)
 
-# 创建反馈组件（挂载时自动注册到浮层区）
-message = Message()
-notification = Notification()
+panel = Text(text="浮层内容")
+handle = window.show_overlay(panel, layer="modal", barrier=True)
 
-# 添加到窗口
-window.add_child(message)
-window.add_child(notification)
-
-# 渲染时按栈顺序排列，后添加的在上面
+handle.close()     # 隐藏，实例保留，可再次 show
+handle.dispose()   # 销毁：从窗口树移除并触发 unmount
 ```
 
-### 3. 手动推入浮层区
+`show_overlay` 返回 `OverlayHandle`：
 
-对于自定义浮层组件，可以直接操作内容栈：
+| 成员 | 说明 |
+|:---|:---|
+| `handle.component` | 浮层组件 |
+| `handle.is_open` | 当前是否在栈中（参与绘制/命中） |
+| `handle.close()` | 出栈并隐藏（实例保留） |
+| `handle.dispose()` | 出栈、从组件树移除并卸载 |
+
+### 3. 声明式浮层（Portal）
+
+`Portal` 把 child 交给窗口浮层宿主，并跟随 Portal 自身的组件树生命周期：
 
 ```python
-from tiny_gui.core import ContentEntry, ContentStack
+from tiny_gui.ui.control_flow import Portal
 
-# 获取窗口内容栈
-content_stack = window.content_stack
-
-# 方式一：使用 push 便捷方法
-custom_component = MyComponent()
-content_stack.push(custom_component, layer_name='modal')
-
-# 方式二：创建 ContentEntry 再插入
-entry = ContentEntry(component=custom_component, layer_name='modal')
-content_stack.insert(entry)
+Portal(child=MyPanel(), layer="popover")
 ```
 
-> 内容区一般不直接操作：`window.add_child()` 已自动注册（需要精确位置时可用 `window.insert_child(index, child)`）。
+- Portal 挂载 → child 入栈并挂到窗口树
+- Portal 卸载 → child 出栈、从窗口树移除并卸载
+- Portal 自身尺寸 0×0，不参与布局/绘制
 
-### 4. 浮层生命周期
-
-浮层组件通常不在 Window 的 `_children` 组件树中（Modal 等双注册组件除外），内容栈采用以下生命周期契约：
-
-- **入栈即挂载**：`push()` / `insert()` 会对浮层组件做幂等 `mount()`。
-  未挂载组件的 `request_repaint()` / `request_layout()` 会被挂载守卫吞掉，
-  浮层内容不会刷新（典型症状：浮层内 Input 光标不闪烁、输入不实时显示），
-  入栈挂载保证浮层内部组件的重绘请求正常生效。
-  内容区条目例外：其组件在组件树中，挂载时序由组件树统一管理
-  （`add_content` 不触发提前挂载）。
-- **出栈不卸载**：`pop()` / `remove()` 只出栈，不调用 `unmount()`。
-  浮层实例通常跨开关复用（Select 下拉、Menu 子菜单、Tooltip 等），
-  而 `unmount()` 会终止响应式绑定（不可恢复，见 `Component.unmount` 文档）。
-  浮层内组件的定时器应由组件自身在隐藏时停止（如 Input 失焦停光标闪烁）。
-- **动态子组件自动挂载**：给已挂载组件 `add_child()` 的新子组件会自动挂载，
-  因此浮层内重建子树（如 Select 过滤后的选项面板）无需手动 `mount()`。
-- **窗口销毁统一卸载**：`Window.unmount()` 会卸载栈内**非树**浮层组件
-  （stack-only 条目，如 Select 下拉、Tooltip 气泡）；树内组件（含 Modal 等
-  双注册浮层）由组件树卸载路径统一处理，闭合生命周期。
-
-**销毁权归属（出栈 ≠ 销毁）：** `pop()` / `remove()` 只管理层叠与命中，
-不拥有组件销毁权。需要销毁时的标准路径：
-
-- **Window 树中的浮层**（Modal/Dialog/Message 等）：`window.remove_child(comp)`
-  自动触发 `unmount()`；命令式浮层由 `schedule_overlay_destroy()` 延迟销毁
-  （见 `ui/feedback/_overlay_base.py`）
-- **直推浮层区的浮层**：宿主显式 `pop()` 后调用 `component.unmount()`，
-  且仅当组件实例确认不再复用时才可执行（`unmount` 为终态，绑定不可恢复）
-
-因此内容栈**不提供** `pop(..., unmount=True)` 之类的隐式卸载参数：
-
-- `mount()` 幂等无害，`unmount()` 是终态破坏操作，二者不对称，布尔开关会
-  掩盖误用风险（复用实例被卸载后静默失效）
-- Modal 等组件同时注册在栈与 Window 组件树中，卸载必须走树
-  （`Window.remove_child`），否则会留下"树中仍存在但已卸载"的不一致状态
-
-> 约定：隐藏浮层应使用 `pop()` + 组件自身的显示状态，不要对同一实例反复
-> `mount()` / `unmount()`；只有组件真正销毁时才调用 `unmount()`。
-
-### 5. 动态调整层级
+### 4. 底层 API（高级）
 
 ```python
-# 将组件移到所属分区的顶部（浮层 → 栈顶；内容 → 内容区最上）
-content_stack.move_to_front(component)
-
-# 将组件移到所属分区的底部（浮层 → 浮层区最底；内容 → 内容区最下）
-content_stack.move_to_back(component)
-
-# 将组件移到指定位置（按分区归一化，内容区恒在浮层区之下）
-content_stack.reorder(component, new_index=0)
-
-# 从栈中移除组件
-content_stack.pop(component)
+window.content_stack.push(component, layer_name="tooltip", barrier=False)
+window.content_stack.pop(component)       # 隐藏（不销毁）
+window.content_stack.dispose(component)   # 销毁
 ```
 
-### 6. 事件命中测试
+一般不直接使用；优先 `show_overlay` / 组件自带 API（`Dialog.info`、
+`Message.success`、`Tooltip`、`Select` 等）。
 
-内容栈提供从顶层到底层的事件命中测试（含内容区条目），遇到 `opaque=True` 的浮层停止穿透：
+## 语义层级与 barrier
 
-```python
-# 命中测试：返回命中的组件，或 None
-hit_component = content_stack.hit_test(x, y, component_hit_test_fn)
+`layer_name` 决定默认 barrier：
 
-# 检查组件是否被 opaque 浮层遮挡
-is_blocked = content_stack.is_blocked_by_opaque(component)
+| layer_name | barrier | 典型用途 |
+|:---|:---|:---|
+| `dropdown` | False | 下拉菜单 |
+| `sticky` / `fixed` | False | 吸顶/固定元素 |
+| `modal` | True | 模态框 |
+| `popover` | False | 气泡卡片 |
+| `tooltip` | False | 文字提示 |
+| `notification` | False | 通知 |
+| `loading` | True | 加载遮罩 |
+| `message` | False | 消息提示 |
+| `fullscreen` | True | 全屏覆盖 |
+
+- `barrier=True` 的浮层未命中时，下层内容不接收事件/焦点；
+- 需要“局部拦截”时，应把浮层自身做成覆盖相应区域的组件；barrier 是
+  **整层**语义（后续可由 `AbsorbPointer`/`ModalBarrier` 替代）；
+- `opaque` 是 `barrier` 的兼容别名，新代码统一用 `barrier`。
+
+## 布局与窗口 resize
+
+浮层是窗口子组件，因此：
+
+- 每帧布局由 `Window.layout()` 统一驱动，**不再需要宿主手工 `layout()`**；
+- 窗口 resize 时浮层收到 `on_window_resize`，下一帧重新布局；
+- 需要全窗尺寸的浮层（Modal/Fullscreen）在 `layout()` 中使用
+  `constraints.max_width/max_height`；
+- 纯绘制代理（如 Tooltip/Popover 的气泡绘制层）应重写
+  `find_component_at()` 返回 `None`，避免抢占命中。
+
+## 生命周期
+
+| 操作 | 组件树 | 挂载状态 | 可再次显示 |
+|:---|:---|:---|:---|
+| `push` / `show_overlay` | 加入窗口树（若不在） | 挂载 | — |
+| `pop` / `handle.close()` | 保留，`visible=False` | 保持挂载 | ✅ |
+| `dispose` / `handle.dispose()` | 移除 | `unmount()` | ❌ |
+| 窗口 `unmount()` / `close()` | 全树卸载 | `unmount()` | — |
+
+- **入栈即入树**：浮层组件若尚无父组件，会被 `add_child` 到 Window 并挂载；
+  若已由组件树拥有（如 Dialog 的 Modal），只记录层级，不改父链。
+- **出栈不销毁**：`pop` 隐藏保留实例，适合 Select/Tooltip 等频繁开关的浮层。
+- **销毁权归调用方/树**：`dispose` 只移除栈拥有的组件；树内组件由所有者
+  （如 Dialog）负责卸载。
+- **窗口销毁**：`Window.unmount()` 遍历整棵组件树，浮层（含隐藏的）一并卸载，
+  不再需要“扫描栈内非树组件”的兜底路径。
+
+## 命中与焦点
+
+```
+find_component_at(x, y)
+  1. 浮层栈顶层 → 底层；barrier 未命中 → 返回 None
+  2. 内容区子组件逆序
+  3. 都未命中 → 返回 Window
 ```
 
-## Message 组件的多消息支持
+- `FocusManager.request_focus()` 复用 `content_stack.is_blocked_by_opaque()`：
+  内容组件在存在可见 barrier 浮层时拒绝获得焦点；
+- 浮层自身之间的焦点不受下层 barrier 影响（按栈序判断）。
 
-Message 组件支持同时显示多条消息，新消息排列在旧消息下面：
+## 视觉组归因（分层渲染）
 
-```python
-from tiny_gui.ui.feedback import Message
+- 内容区组件 → `BASE_LAYER`；
+- 浮层子树 → 距其最近的浮层祖先（浮层组件自身即 token）；
+- 嵌套浮层：最内层给可靠脏区，其余整组标脏；
+- 树内后代浮层（Dialog→Modal）绘制时按**绝对坐标**修正，避免相对父组件
+  偏移被误用。
 
-# 创建消息组件（最多同时显示5条）
-message = Message(max_count=5, spacing=10)
+## 从旧内容栈迁移
 
-# 快速显示多条消息
-message.success("第一条消息")
-message.warning("第二条消息")
-message.error("第三条消息")
-message.info("第四条消息")
+| 旧 API | 新行为 |
+|:---|:---|
+| `window.add_child()` 自动注册 base 条目 | 只加组件树，不产生栈条目 |
+| `content_stack.add_content()` | 已移除；内容直接 `add_child` |
+| `content_stack.content_entries` | 恒为空（兼容属性，已废弃） |
+| `push(..., layer_name="base")` | 抛 `ValueError`（base 属于组件树） |
+| `ContentEntry.is_content` | 已移除 |
+| 浮层 `pop` 后留在栈外、需手工布局 | 浮层是窗口子组件，自动布局/resize |
+| 栈内非树浮层窗口销毁兜底 | 组件树统一卸载，无栈外组件 |
 
-# 效果：
-# ✅ 第一条消息 (y=20)
-# ⚠️ 第二条消息 (y=104)
-# ❌ 第三条消息 (y=188)
-# ℹ️ 第四条消息 (y=272)
+## 示例
 
-# 当第一条消息消失后，后面的消息会自动上移
-```
-
-### 消息队列机制
-
-- **active_messages**: 当前显示的消息列表（最多 max_count 条）
-- **pending_messages**: 等待显示的消息队列
-- 当 active_messages 满时，新消息加入 pending 队列
-- 当某条消息关闭时，从 pending 队列取出一条显示
-
-## 最佳实践
-
-### 1. 使用语义层级名称
-
-始终使用语义层级名称，让系统自动推断 opaque 值：
-
-```python
-# ✅ 正确：使用 layer_name，自动推断 opaque
-content_stack.push(component, layer_name='modal')     # opaque=True
-content_stack.push(component, layer_name='tooltip')    # opaque=False
-
-# ❌ 避免：硬编码 opaque 值
-content_stack.push(component, opaque=True)  # 除非有特殊需求
-```
-
-### 2. 合理的层级分配
-
-根据组件的功能选择合适的层级名称：
-
-```python
-# 对话框 - 模态层级（opaque=True，阻止交互穿透）
-content_stack.push(dialog, layer_name='modal')
-
-# 工具提示 - 提示层级（opaque=False，不阻止交互）
-content_stack.push(tooltip, layer_name='tooltip')
-
-# 加载遮罩 - 加载层级（opaque=True，阻止交互穿透）
-content_stack.push(loading, layer_name='loading')
-```
-
-### 3. 避免层级冲突
-
-同一层级的组件按添加顺序渲染，后添加的在上层。如果需要精确控制，使用 `move_to_front()` 或 `move_to_back()`。
-
-### 4. 基础内容走 Window API
-
-基础内容不要直推内容栈：`window.add_child()` / `insert_child()` / `replace_child()` / `remove_child()` 会同步维护条目与组件树（不变量：每个子组件恰有一条条目）。
-
-## 架构优势
-
-1. **统一内容模型**: 窗口全部内容（基础内容 + 浮层）通过内容栈统一管理，渲染顺序即栈顺序
-2. **事件穿透控制**: opaque 标志精确控制事件是否穿透到下层
-3. **语义层级**: 使用 layer_name 自动推断行为，减少手动配置
-4. **分层渲染友好**: 内容区条目归入 base 视觉组、浮层条目天然独立成组（DirectComposition 浮层隔离）
-5. **多消息支持**: Message 等组件可以优雅地处理多个实例
-
-## 示例代码
-
-完整示例与测试请参考：
-
-- `tests/core/test_overlay.py`（内容栈分区 / opaque 拦截 / 生命周期）
-- `tests/core/test_overlay_multi_panel.py`（多浮层并发/状态隔离）
-- `tests/ui/test_window_content_stack.py`（窗口内容栈集成：注册同步不变量 / 命中 / 归因）
-
-各反馈组件示例见 `examples/feedback/`。
+完整可运行示例：[examples/feedback/demo_overlay_host.py](../examples/feedback/demo_overlay_host.py)
+（自定义浮层 + `OverlayHandle` + barrier 差异 + Select 下拉共存）。
 
 ```python
 from tiny_gui.ui import Window, Column, Button, Text
-from tiny_gui.ui.feedback import Message, Notification, Dialog
+from tiny_gui.ui.feedback import Message, Dialog, Tooltip
 
-# 创建窗口和反馈组件
-window = Window(title="内容栈示例", width=800, height=600)
-message = Message(max_count=3)
-notification = Notification(max_count=3)
-dialog = Dialog(title="提示", content="这是一个对话框")
+window = Window(title="OverlayHost 示例", width=800, height=600)
+window.add_child(Column(children=[
+    Text(text="内容区"),
+    Button(text="显示消息", on_click=lambda: Message.success("操作成功")),
+    Button(text="显示对话框", on_click=lambda: Dialog.info("提示", "内容")),
+    Tooltip(content="提示文字", child=Button(text="悬停")),
+]))
 
-# 构建UI
-content = Column(children=[
-    Text(text="窗口内容栈示例"),
-    Button(text="显示消息", on_click=lambda: message.success("操作成功")),
-    Button(text="显示通知", on_click=lambda: notification.info("通知", "这是一条通知")),
-    Button(text="显示对话框", on_click=dialog.show),
-])
-
-# 添加所有组件到窗口（基础内容 → 内容区；浮层 → 挂载自动注册浮层区）
-window.add_child(content)
-window.add_child(message)
-window.add_child(notification)
-window.add_child(dialog)
-
-# 运行
-window.run()
+# 自定义浮层
+panel = Text(text="自定义浮层")
+handle = window.show_overlay(panel, layer="modal", barrier=True)
+handle.close()
 ```
 
-渲染顺序（从底到顶，按内容栈顺序）：
-1. content（内容区 base）
-2. dialog（modal 层级，opaque=True）
-3. notification（notification 层级）
-4. message（message 层级）- 最顶层
+## 相关测试
 
-## 命令式浮层（Naive UI useDialog 风格）
-
-除了"预先创建 + add_child + show()"的声明式用法，Dialog 和 Modal 还支持**命令式 API**：
-一行命令直接弹出，无需预先创建/挂载/持有组件，关闭后延迟自动销毁。
-
-### Dialog 命令类方法
-
-```python
-from tiny_gui.ui.feedback import Dialog
-
-# 一行命令弹出（自动解析当前窗口 → 创建 → 挂载 → 注册浮层区 → 显示）
-Dialog.info("提示", "这是一条信息")
-Dialog.success("成功", "操作已完成！")
-Dialog.warning("警告", "请注意风险！")
-Dialog.error("错误", "操作失败，请重试！")
-
-# 确认框（带确认/取消回调）
-Dialog.confirm(
-    "确认删除",
-    "确定要删除这条记录吗？",
-    on_confirm=lambda: print("已确认"),
-    on_cancel=lambda: print("已取消"),
-)
-
-# 自定义内容（等同 Naive UI 的 dialog.create）
-Dialog.create(child=MyFormPanel(), title="自定义对话框")
-
-# 测试/嵌入式场景可显式指定目标窗口（框架当前为单窗口架构）
-Dialog.info("提示", "内容", window=win)
-```
-
-### show_modal 裸模态
-
-无对话框外壳（标题栏/按钮）的纯模态遮罩，内容完全由 child 决定：
-
-```python
-from tiny_gui.ui.feedback import show_modal
-
-modal = show_modal(child=my_panel, close_on_click=True)
-# 关闭：点击遮罩（close_on_click=True）或 modal.hide()
-```
-
-### 生命周期与自动销毁
-
-1. 调用命令时自动完成：解析窗口（单窗口架构 O(1)）→ 创建实例 →
-   `add_child` + `mount()`（内部 Modal 注册到浮层区 modal 层，opaque）→ `show()`
-2. 所有关闭路径（确认/取消/ESC/遮罩点击/手动 hide）都会触发用户 `on_close` 回调
-3. 关闭后延迟 350ms（覆盖 Modal 0.25s 淡出动画）自动从窗口卸载销毁，
-   回调经 `timer_manager` → `event_loop` 投递主线程执行
-4. 延迟期间重新 `show()` 会取消销毁——实例在销毁前可复用；
-   销毁后响应式绑定不可恢复（见 `Component.unmount` 文档），请勿复用已销毁实例
-
-命令式 API 与声明式用法完全兼容，可按场景自由选择。
+- `tests/core/test_overlay.py`（浮层栈元数据/顺序/命中/barrier）
+- `tests/core/test_overlay_multi_panel.py`（多浮层并发）
+- `tests/ui/test_window_content_stack.py`（窗口 OverlayHost 集成：内容树 /
+  入栈即入树 / 布局 / 命中 / 归因 / 生命周期）

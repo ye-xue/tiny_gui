@@ -1469,7 +1469,8 @@ class Component:
 
         ✅ 会正确清理每个子组件的生命周期和 parent 引用
         """
-        for child in self._children:
+        # 迭代快照：unmount 可能通过浮层宿主移除其他子组件（如 Select 清理下拉浮层）
+        for child in list(self._children):
             # ✅ 如果子组件已挂载，先调用unmount生命周期
             if hasattr(child, "unmount") and getattr(child, "_is_mounted", False):
                 child.unmount()

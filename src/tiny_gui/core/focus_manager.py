@@ -51,7 +51,7 @@ class FocusManager:
         """
         请求焦点 - 自动清除其他组件的焦点，并发射 FOCUS_IN/OUT 事件
 
-        如果组件被 opaque 内容栈条目（浮层）遮挡，则拒绝焦点请求。
+        如果组件被 barrier 浮层遮挡，则拒绝焦点请求。
 
         Args:
             component: 请求焦点的组件

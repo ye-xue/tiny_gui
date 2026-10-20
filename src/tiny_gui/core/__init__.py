@@ -127,7 +127,7 @@ __all__ = [
     "RouteRecord",
     # 焦点管理
     "FocusManager",
-    # 窗口内容栈（Z 轴管理器：内容区 + 浮层区）
+    # 窗口浮层栈（Z 轴管理器：浮层顺序 + barrier）
     "ContentEntry",
     "ContentStack",
     # 定时器管理

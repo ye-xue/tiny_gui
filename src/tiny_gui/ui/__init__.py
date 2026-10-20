@@ -166,6 +166,7 @@ from .navigation import (
     TabItem,
     Tabs,
 )
+from .overlay_host import OverlayHandle, OverlayHost
 from .router_view import RouterView
 from .shortcuts import Actions, Shortcut, Shortcuts
 from .window import Window
@@ -338,4 +339,6 @@ __all__ = [
     "LayoutBuilder",
     # 窗口组件
     "Window",
+    "OverlayHandle",
+    "OverlayHost",
 ]

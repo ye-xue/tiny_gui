@@ -104,7 +104,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item_id) else ""))
 | `<For>` | `For(each=, key=, builder=)` | builder 支持 `(item)` 或 `(item, index)`（arity 自动探测） |
 | `<Index>` | `Index(each=, builder=)` | `item` 是每索引 signal getter；移动不重建行 |
 | `<Dynamic component={}>` | `Dynamic(component=..., props={...})` | component 支持响应式 getter |
-| `<Portal>` | `Portal(child=..., layer="modal")` | 渲染进窗口内容栈浮层区；卸载销毁 |
+| `<Portal>` | `Portal(child=..., layer="modal")` | 渲染进窗口浮层宿主（浮层是窗口树组件）；卸载销毁 |
 | `<Suspense fallback={}>` | `Suspense(child=, fallback=)` | resource pending 时切 fallback |
 | `<ErrorBoundary fallback={(e)=>}>` | `ErrorBoundary(child=, fallback=lambda e: ...)` | `reset()` 恢复；不捕获事件回调异常 |
 

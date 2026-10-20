@@ -25,7 +25,7 @@ class Fullscreen(_OverlayComponentBase):
     - 子组件填充整个屏幕（无遮罩层）
     - 自动管理窗口全屏状态
     - 支持 ESC 键退出
-    - 注册到最高 Z 轴层级（由 _OverlayComponentBase 自动管理内容栈浮层区注册）
+    - 注册到最高 Z 轴层级（由 _OverlayComponentBase 自动管理浮层栈注册）
     - 支持响应式绑定（active / visible 均可接收 Signal getter）
 
     用法：

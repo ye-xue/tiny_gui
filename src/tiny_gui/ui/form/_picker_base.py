@@ -3,7 +3,7 @@
 
 为 TimePicker / DateTimePicker 提供：
 - 触发器（Container + Text + 图标）构建与同步
-- 全窗口浮层面板的生命周期管理（内容栈浮层区注册 / 外点关闭 / Esc 关闭）
+- 全窗口浮层面板的生命周期管理（浮层栈注册 / 外点关闭 / Esc 关闭）
 - size 三档 → 主题 token 映射（动态构建，遵循 §6）
 - antd/Java 风格格式 token 与 Python strftime 的双向转换工具
 """
@@ -419,6 +419,17 @@ class _BasePicker(Component):
             root.content_stack.pop(self._overlay)
         self._on_panel_closed()
         self.request_repaint()
+
+    def on_unmount(self):
+        """卸载时销毁浮层面板（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        overlay = self._overlay
+        if overlay is not None:
+            root = self.get_root_window()
+            if root is not None:
+                root.content_stack.dispose(overlay)
+            self._overlay = None
+        self._panel_visible = False
+        super().on_unmount()
 
     def _rebuild_panel(self):
         overlay = self._ensure_overlay()
