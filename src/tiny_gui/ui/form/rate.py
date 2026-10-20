@@ -4,13 +4,15 @@ Rate 评分组件
 """
 
 import builtins
-from typing import Callable, Dict, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import rate_metrics
+from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
@@ -46,28 +48,18 @@ class Rate(Component):
     _value: float
 
     @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {"star_size": t.rate_star_size_small, "gap": t.rate_gap_small},
-            ComponentSize.DEFAULT: {"star_size": t.rate_star_size, "gap": t.rate_gap},
-            ComponentSize.LARGE: {"star_size": t.rate_star_size_large, "gap": t.rate_gap_large},
-        }
-
-    @property
     def effective_star_size(self) -> int:
         """星星尺寸（用户值优先于 size 档位默认值）。"""
         if self.star_size is not None:
             return int(self.star_size)
-        return self._SIZE_CONFIG[self.size]["star_size"]
+        return rate_metrics(self.size)["star_size"]
 
     @property
     def effective_gap(self) -> int:
         """星星间距（用户值优先于 size 档位默认值）。"""
         if self.gap is not None:
             return int(self.gap)
-        return self._SIZE_CONFIG[self.size]["gap"]
+        return rate_metrics(self.size)["gap"]
 
     @property
     def value(self) -> float:
@@ -155,16 +147,12 @@ class Rate(Component):
     @property
     def effective_color(self) -> Color:
         """最终生效的星星颜色（用户值优先于主题 warning）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.warning
+        return resolve_color(self.color, default_token="warning")
 
     @property
     def effective_void_color(self) -> Color:
         """最终生效的未选中星星颜色（用户值优先于主题 fill）。"""
-        if self.void_color is not None:
-            return self.void_color
-        return theme_manager.current_theme.fill
+        return resolve_color(self.void_color, default_token="fill")
 
     def _value_from_x(self, local_x: float) -> float:
         step_w = self.effective_star_size + self.effective_gap

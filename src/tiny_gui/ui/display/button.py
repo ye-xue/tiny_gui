@@ -2,7 +2,7 @@
 Button 组件 - 基于设计令牌系统
 """
 
-from typing import Callable, Dict, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -11,6 +11,8 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import control_metrics
+from .._semantic_colors import make_variants, resolve_color, type_token
 from ..attributes import reactive_attr
 from ..core import Component
 from ..enums import ComponentSize, ComponentType
@@ -18,15 +20,6 @@ from ..enums import ComponentSize, ComponentType
 
 class Button(Component):
     """按钮组件 - Element Plus 风格状态色（类型 × 常规/悬停/点击/禁用）"""
-
-    # ComponentType → 主题 token 前缀（DEFAULT 走 default_* 系列，不在此表）
-    _TYPE_PREFIX = {
-        ComponentType.PRIMARY: "primary",
-        ComponentType.SUCCESS: "success",
-        ComponentType.WARNING: "warning",
-        ComponentType.ERROR: "error",
-        ComponentType.INFO: "info",
-    }
 
     # ── 声明式属性（reactive_attr）──
     type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
@@ -44,33 +37,11 @@ class Button(Component):
     _text_size: Optional[Tuple[int, int]]
 
     @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {
-                "height": t.height_small,
-                "font_size": t.font_size_sm,
-                "padding_x": t.control_padding_horizontal_sm,
-            },
-            ComponentSize.DEFAULT: {
-                "height": t.height_default,
-                "font_size": t.font_size_base,
-                "padding_x": t.control_padding_horizontal,
-            },
-            ComponentSize.LARGE: {
-                "height": t.height_large,
-                "font_size": t.font_size_lg,
-                "padding_x": t.control_padding_horizontal_lg,
-            },
-        }
-
-    @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
         if self.padding_x is not None:
             return int(self.padding_x)
-        return self._SIZE_CONFIG[self.size]["padding_x"]
+        return control_metrics(self.size)["padding_x"]
 
     @property
     def text(self) -> str:
@@ -114,29 +85,19 @@ class Button(Component):
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return self._SIZE_CONFIG[self._size]["font_size"]
+        return control_metrics(self._size)["font_size"]
 
     @property
     def effective_height(self) -> int:
         """最终生效的按钮高度（用户值优先于 size 档位默认值，遵循 §17）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return self._SIZE_CONFIG[self._size]["height"]
+        return control_metrics(self._size)["height"]
 
     @property
     def effective_color(self) -> Color:
         """最终生效的主题色（用户值优先于 type 派生值，动态解析当前主题）。"""
-        if self.color is not None:
-            return self.color
-        color_map = {
-            ComponentType.DEFAULT: theme_manager.current_theme.bg_container,
-            ComponentType.PRIMARY: theme_manager.current_theme.primary,
-            ComponentType.SUCCESS: theme_manager.current_theme.success,
-            ComponentType.WARNING: theme_manager.current_theme.warning,
-            ComponentType.ERROR: theme_manager.current_theme.error,
-            ComponentType.INFO: theme_manager.current_theme.info,
-        }
-        return color_map.get(self.type, theme_manager.current_theme.primary)
+        return resolve_color(self.color, self.type, default_token="bg_container")
 
     @property
     def effective_border_radius(self) -> int:
@@ -329,23 +290,16 @@ class Button(Component):
     def _get_variant_colors(self):
         """返回类型色变体 (base, light3, light5, light8, light9, dark2)。
 
-        语义色类型读取主题 EP 状态 token（X_light3 等）；自定义 color 按 EP
-        比例现算（light-N 向白混 N/10，dark2 向黑混 20%）；DEFAULT 返回 None。
+        语义色类型读取主题 EP 状态 token（X_light3 等）；自定义 color 按
+        ``make_variants`` 的统一 EP 规则现算；DEFAULT 返回 None。
         """
         theme = theme_manager.current_theme
         if self.color is not None:
-            base = self.color
-            return (
-                base,
-                base.mix(theme.white, 0.3),
-                base.mix(theme.white, 0.5),
-                base.mix(theme.white, 0.8),
-                base.mix(theme.white, 0.9),
-                base.mix(theme.black, 0.2),
-            )
-        prefix = self._TYPE_PREFIX.get(self.type)
-        if prefix is None:
+            v = make_variants(self.color)
+            return (v.base, v.light3, v.light5, v.light8, v.light9, v.dark2)
+        if self.type is ComponentType.DEFAULT:
             return None
+        prefix = type_token(self.type)
         return (
             getattr(theme, prefix),
             getattr(theme, f"{prefix}_light3"),

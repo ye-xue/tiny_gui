@@ -335,7 +335,7 @@ class Theme:
 
         # === 组件尺寸 token（对齐 Ant Design 5.x 默认值）===
         # 裸名 = DEFAULT 档；*_small / *_large 为 ComponentSize 三档变体，
-        # 组件经 _SIZE_CONFIG（动态构建）消费，具体值参数仍可最终覆盖。
+        # 组件经 ui/_metrics.py（按主题实例缓存）消费，具体值参数仍可最终覆盖。
         self.checkbox_size = 16
         self.checkbox_size_small = 14
         self.checkbox_size_large = 20

@@ -3,13 +3,14 @@ Radio 单选按钮组件
 支持单选组，同一组内只能选中一个
 """
 
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import radio_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisAlignment, MainAxisSize
@@ -223,16 +224,6 @@ class Radio(Component):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
-    @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {"dot_size": t.radio_size_small, "font_size": t.font_size_sm},
-            ComponentSize.DEFAULT: {"dot_size": t.radio_size, "font_size": t.font_size_base},
-            ComponentSize.LARGE: {"dot_size": t.radio_size_large, "font_size": t.font_size_lg},
-        }
-
     def _resolve_size(self) -> ComponentSize:
         """解析生效的 size 档位：自身 size > RadioGroup 组级 size > DEFAULT。"""
         if self._size is not None:
@@ -261,7 +252,7 @@ class Radio(Component):
             return int(self.dot_size)
         if isinstance(self.parent, RadioGroup) and self.parent.dot_size is not None:
             return int(self.parent.dot_size)
-        return self._SIZE_CONFIG[self._resolve_size()]["dot_size"]
+        return radio_metrics(self._resolve_size())["dot_size"]
 
     @property
     def effective_font_size(self) -> int:
@@ -270,7 +261,7 @@ class Radio(Component):
             return int(self.font_size)
         if isinstance(self.parent, RadioGroup) and self.parent.font_size is not None:
             return int(self.parent.font_size)
-        return self._SIZE_CONFIG[self._resolve_size()]["font_size"]
+        return radio_metrics(self._resolve_size())["font_size"]
 
     @property
     def effective_color(self) -> Color:

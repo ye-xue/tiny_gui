@@ -3,13 +3,15 @@ Tag 标签组件
 用于标记和分类，支持关闭、自定义颜色
 """
 
-from typing import Callable, Dict, Optional, Tuple, Union, cast
+from typing import Callable, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import tag_metrics
+from .._semantic_colors import make_variants, type_token
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ComponentType
@@ -37,16 +39,6 @@ class Tag(Component):
         Tag(text="可关闭", closable=True, on_close=lambda: print("closed"))
     """
 
-    # ComponentType → 主题 token 前缀（DEFAULT 跟随 EP：未指定类型的 tag 即主色调）
-    _TYPE_PREFIX = {
-        ComponentType.DEFAULT: "primary",
-        ComponentType.PRIMARY: "primary",
-        ComponentType.SUCCESS: "success",
-        ComponentType.WARNING: "warning",
-        ComponentType.ERROR: "error",
-        ComponentType.INFO: "info",
-    }
-
     # ── 声明式属性（reactive_attr）：相等守卫/枚举转换/失效通知由 descriptor 承担 ──
     text = reactive_attr(default="", invalidates="layout")
     type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
@@ -62,46 +54,22 @@ class Tag(Component):
     _closable: bool
     _close_icon: Optional[Icon]
 
-    @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。
-
-        DEFAULT 档字号 = font_size_base（与历史默认视觉一致）。
-        """
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {
-                "height": t.tag_height_small,
-                "font_size": t.font_size_sm,
-                "padding_x": t.control_padding_horizontal_sm,
-            },
-            ComponentSize.DEFAULT: {
-                "height": t.tag_height,
-                "font_size": t.font_size_base,
-                "padding_x": t.control_padding_horizontal,
-            },
-            ComponentSize.LARGE: {
-                "height": t.tag_height_large,
-                "font_size": t.font_size_lg,
-                "padding_x": t.control_padding_horizontal_lg,
-            },
-        }
-
     def _get_colors(self) -> dict:
         """按效果（默认=light / light=True=plain / dark=True=dark）从当前主题动态解析配色。
 
         语义：bg / border / text 三色；主题切换安全（render 时实时解析）。
+        自定义 color 与主题 token 使用同一套 EP 派生规则（``make_variants``）。
         """
         theme = theme_manager.current_theme
         if self.color is not None:
-            c = self.color
             if self.dark:
-                return {"bg": c, "border": c, "text": theme.white}
+                return {"bg": self.color, "border": self.color, "text": theme.white}
+            variants = make_variants(self.color)
             if self.light:
-                return {"bg": theme.bg_container, "border": c.mix(theme.white, 0.5), "text": c}
-            return {"bg": c.mix(theme.white, 0.9), "border": c.mix(theme.white, 0.8), "text": c}
+                return {"bg": theme.bg_container, "border": variants.light5, "text": self.color}
+            return {"bg": variants.light9, "border": variants.light8, "text": self.color}
 
-        prefix = self._TYPE_PREFIX[self.type]
+        prefix = type_token(self.type, default_token="primary")
         base = getattr(theme, prefix)
         if self.dark:
             return {"bg": base, "border": base, "text": theme.white}
@@ -216,21 +184,21 @@ class Tag(Component):
         """最终生效的标签高度（用户值优先于 size 档位默认值）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return self._SIZE_CONFIG[self.size]["height"]
+        return tag_metrics(self.size)["height"]
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self.font_size is not None:
             return int(self.font_size)
-        return self._SIZE_CONFIG[self.size]["font_size"]
+        return tag_metrics(self.size)["font_size"]
 
     @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
         if self.padding_x is not None:
             return int(self.padding_x)
-        return self._SIZE_CONFIG[self.size]["padding_x"]
+        return tag_metrics(self.size)["padding_x"]
 
     def _handle_close(self):
         if self._on_close is not None:
@@ -302,8 +270,9 @@ class Tag(Component):
         theme = theme_manager.current_theme
         if self.dark:
             if self.color is not None:
-                return self.color.mix(theme.white, 0.3)
-            return cast(Color, getattr(theme, f"{self._TYPE_PREFIX[self.type]}_light3"))
+                return make_variants(self.color).light3
+            prefix = type_token(self.type, default_token="primary")
+            return cast(Color, getattr(theme, f"{prefix}_light3"))
         return self.effective_color
 
     def render(self, context: IGraphicsContext):

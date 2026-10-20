@@ -4,12 +4,14 @@ Tabs 选项卡组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import tabs_metrics
+from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
@@ -175,16 +177,14 @@ class Tabs(Component):
     @property
     def effective_color(self) -> Color:
         """最终生效的主色（用户值优先于主题 primary）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.primary
+        return resolve_color(self.color, default_token="primary")
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return self._SIZE_CONFIG[self._size]["font_size"]
+        return tabs_metrics(self._size)["font_size"]
 
     @property
     def font_size(self) -> Optional[int]:
@@ -197,16 +197,6 @@ class Tabs(Component):
         self.request_layout()
 
     _size: ComponentSize
-
-    @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {"tab_height": t.tabs_tab_height_small, "font_size": t.font_size_sm},
-            ComponentSize.DEFAULT: {"tab_height": t.tabs_tab_height, "font_size": t.font_size_base},
-            ComponentSize.LARGE: {"tab_height": t.tabs_tab_height_large, "font_size": t.font_size_lg},
-        }
 
     @property
     def size(self) -> ComponentSize:
@@ -227,7 +217,7 @@ class Tabs(Component):
         """最终生效的选项卡高度（用户值优先于 size 档位默认值）。"""
         if self.tab_height is not None:
             return int(self.tab_height)
-        return self._SIZE_CONFIG[self._size]["tab_height"]
+        return tabs_metrics(self._size)["tab_height"]
 
     @property
     def effective_indicator_height(self) -> int:

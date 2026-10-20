@@ -3,11 +3,13 @@ Avatar 头像组件
 用图标、图片或文字展示用户信息
 """
 
-from typing import Dict, Optional, Tuple, Union
+from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import avatar_metrics
+from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
@@ -43,22 +45,12 @@ class Avatar(Component):
     _size: Optional[Union[int, ComponentSize]]
 
     @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, int]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: t.avatar_size_small,
-            ComponentSize.DEFAULT: t.avatar_size,
-            ComponentSize.LARGE: t.avatar_size_large,
-        }
-
-    @property
     def effective_avatar_size(self) -> int:
         """最终生效的头像尺寸（数值优先；枚举/字符串按 size 档位取主题值）。"""
         if isinstance(self._size, (int, float)):
             return int(self._size)
         tier = self._size if isinstance(self._size, ComponentSize) else ComponentSize.DEFAULT
-        return self._SIZE_CONFIG[tier]
+        return avatar_metrics(tier)["size"]
 
     def __init__(
         self,
@@ -98,16 +90,12 @@ class Avatar(Component):
     @property
     def effective_color(self) -> Color:
         """最终生效的背景色（用户值优先于默认主色）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.primary
+        return resolve_color(self.color, default_token="primary")
 
     @property
     def effective_text_color(self) -> Color:
         """最终生效的文字色（用户值优先于默认白色）。"""
-        if self.text_color is not None:
-            return self.text_color
-        return theme_manager.current_theme.white
+        return resolve_color(self.text_color, default_token="white")
 
     @property
     def effective_font_size(self) -> int:

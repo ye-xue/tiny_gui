@@ -130,14 +130,22 @@ def __init__(self, bar="", **kwargs):
 ### 计算默认值（effective_xxx 出口）
 
 ```python
+from .._metrics import control_metrics
+from .._semantic_colors import resolve_color
+
 @property
 def effective_font_size(self) -> int:
     if self.font_size is not None:      # 具体值优先
         return int(self.font_size)
-    return self._SIZE_CONFIG[self.size]["font_size"]   # 枚举档位 → 主题 token
+    return control_metrics(self.size)["font_size"]   # 共享三档映射（ui/_metrics.py）
+
+@property
+def effective_color(self) -> Color:
+    return resolve_color(self.color, self.type, default_token="default_color")
 ```
 
-render / layout 只读 `effective_xxx`，不直接访问私有字段或枚举映射表。
+render / layout 只读 `effective_xxx`，不直接访问私有字段或枚举映射表。尺寸映射统一走
+`ui/_metrics.py`，语义色统一走 `ui/_semantic_colors.py`（组件不再维护 `_SIZE_CONFIG`）。
 
 ---
 
@@ -185,6 +193,8 @@ self.size = size
 
 - 规范：`AGENTS.md` §11 / §12 / §17
 - 实现：`src/tiny_gui/ui/attributes.py`（`ReactiveAttr` / `reactive_attr`）
+- 尺寸映射：`src/tiny_gui/ui/_metrics.py`（`control_metrics` / `tag_metrics` 等）
+- 语义色：`src/tiny_gui/ui/_semantic_colors.py`（`resolve_color` / `make_variants`）
 - 绑定管道：`src/tiny_gui/core/binding.py`、`ui/core.py` 的 `_wrap_property_setter`
-- 测试：`tests/ui/test_attributes.py`（descriptor 行为基线）
+- 测试：`tests/ui/test_attributes.py`（descriptor 行为基线）、`tests/ui/test_metrics.py`、`tests/ui/test_semantic_colors.py`
 - 迁移参考样例：`ui/display/tag.py`、`ui/display/progress.py`、`ui/display/avatar.py`、`ui/display/divider.py`

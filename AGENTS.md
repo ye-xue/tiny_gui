@@ -366,7 +366,7 @@ def set_bounds_internal(self, offset_x, offset_y, width, height):
 def effective_height(self) -> int:
     if self._height is not None:
         return self._height  # 用户设定值
-    return self._SIZE_CONFIG[self._size]['height']  # 默认值
+    return control_metrics(self._size)['height']  # 共享三档映射（§10）
 
 # get_preferred_size 使用 effective_height
 def get_preferred_size(self):
@@ -409,7 +409,8 @@ def layout(self, constraints):
 - **统一调色板**：所有颜色、间距、圆角必须通过 `theme_manager.current_theme` 获取，禁止在组件中硬编码十六进制颜色值。
 - **动态切换**：框架支持运行时切换主题（`theme_manager.set_theme(主题名)`，按注册名切换），`Window` 已注册主题监听（切换时自动整窗重布局 + 重绘）。**组件规范**：
   - 颜色/尺寸**在 render/layout 时从 `theme_manager.current_theme` 动态读取**（如 `effective_xxx` 属性），禁止在类属性、模块级常量或 `__init__` 默认参数中缓存主题值（导入时冻结，切主题不更新）
-  - 类级 `_TYPE_COLOR_MAP`/`_SIZE_CONFIG` 类映射须改为每次访问动态构建（参照 `text.py` 的 `effective_color` 模式）
+  - 尺寸映射统一走 `ui/_metrics.py`，语义色解析统一走 `ui/_semantic_colors.py`；两者都按当前 `Theme` 实例缓存，**禁止在类属性、模块级常量或 `__init__` 默认参数中缓存主题值**
+  - 组件只声明「我消费哪个 metric / DEFAULT 的 token 角色」，不得再各自维护 `_SIZE_CONFIG` / `_TYPE_PREFIX` 映射表
   - 需要 `effective_xxx` 的默认参数一律 `Optional = None`，由 `effective_xxx` 在访问时解析
 
 #### EP 状态变体 token 与组件状态色（对齐 Element Plus）
@@ -1028,11 +1029,11 @@ rel_x = event.mouse.x - self.offset_x
 | 参数 | 适用组件 | 统一规范 |
 | :--- | :--- | :--- |
 | `type` | Button, Text, Tag, Steps | `Union[ComponentType, str]`，`self._type = self.convert_enum(type, ComponentType)` |
-| `size` | Button, Text, Tag, Avatar, Checkbox, Radio, Switch, Select, Slider, Rate, Progress, Tabs | `Union[ComponentSize, str]`，`self._size = self.convert_enum(size, ComponentSize)` |
-| `color` | Badge, Avatar, Checkbox, Radio, Select, Slider, Progress | 主色，`None` 时从 `type` 或主题 token 推导 |
-| `font_size` | Button, Text, Input, Tag, Avatar, Checkbox, Radio | `None` 时从 `_SIZE_CONFIG` 取 |
+| `size` | Button, Text, Tag, Avatar, Checkbox, Radio, Switch, Select, Slider, Rate, Progress, Tabs, Input, Pagination, DatePicker/TimePicker/DateTimePicker | `Union[ComponentSize, str]`，`self._size = self.convert_enum(size, ComponentSize)` |
+| `color` | Badge, Avatar, Button, Checkbox, Radio, Select, Slider, Progress, Tag, Text, Alert, Tabs | 主色，`None` 时从 `type` 或主题 token 推导（统一走 `ui/_semantic_colors.resolve_color`） |
+| `font_size` | Button, Text, Input, Tag, Avatar, Checkbox, Radio | `None` 时从共享 metrics（`ui/_metrics.py`）取 |
 | `border_radius` | Button, Input, Card, Tag | `None` 时从主题 token 取 |
-| `height` | Button, Input, Select | `None` 时从 `_SIZE_CONFIG` 取 |
+| `height` | Button, Input, Select | `None` 时从共享 metrics（`ui/_metrics.py`）取 |
 
 **2B. 行为参数**（有明确的默认值）
 
@@ -1107,15 +1108,17 @@ class Button(Component):
 
 #### 样式参数默认值策略
 
-**`None` 表示"使用主题 token（`theme_manager.current_theme`）/ `_SIZE_CONFIG` 默认值"**，禁止硬编码默认值：
+**`None` 表示"使用主题 token / 共享 metrics 默认值"**，禁止硬编码默认值：
 
 ```python
-# ✅ 正确：None 时从配置取默认值
+from .._metrics import control_metrics
+
+# ✅ 正确：None 时从共享三档映射取默认值
 @property
 def font_size(self):
     if self._font_size is not None:
         return self._font_size
-    return self._SIZE_CONFIG[self._size]['font_size']
+    return control_metrics(self._size)['font_size']
 
 # ❌ 错误：硬编码默认值
 def __init__(self, font_size: int = 14):
@@ -1148,14 +1151,14 @@ self._enabled = enabled
 ✅ **推荐做法**：
 - 基类参数精简，只放框架需要读取的属性
 - 子类业务参数绝不传给基类
-- 样式参数默认值为 `None`，由 property 从主题 token / `_SIZE_CONFIG` 取
+- 样式参数默认值为 `None`，由 property 从主题 token / 共享 metrics 取
 - 构造器参数按约定顺序排列
 - `padding` / `spacing` 由需要的组件自己管理，不放基类
 
 ❌ **避免做法**：
 - 不要把子类业务参数传给 `super().__init__()`
 - 不要在基类中添加只有部分组件使用的属性（如 `padding`、`spacing`）
-- 不要在 `_SIZE_CONFIG` 中硬编码数值，应使用主题 token（`theme_manager.current_theme`）
+- 不要在组件内硬编码尺寸/颜色映射；统一走 `ui/_metrics.py` / `ui/_semantic_colors.py`（值仍来自主题 token）
 - 不要在子类中重复定义 `enabled` / `visible`
 
 ---
@@ -1313,14 +1316,16 @@ def text(self, value: str):
 用户显式值与 `type`/`size` 枚举派生值并存时，getter 实现为 `effective_xxx` 只读 property，render/layout 只读 `effective_xxx`（优先级链见 §17）：
 
 ```python
+from .._metrics import control_metrics
+
 @property
 def effective_font_size(self) -> int:
     if self._font_size is not None:
         return int(self._font_size)
-    return self._SIZE_CONFIG[self._size]["font_size"]
+    return control_metrics(self._size)["font_size"]
 ```
 
-> `_SIZE_CONFIG` 必须实现为动态 property（每次访问从 `theme_manager.current_theme` 取值，见 §6）。
+> 尺寸映射由 `ui/_metrics.py` 按当前 `Theme` 实例缓存；组件不再维护私有映射表（见 §6 / §10）。
 
 #### 新增属性决策树
 
@@ -1501,7 +1506,7 @@ def _hex_to_rgb(hex_color: str) -> tuple:
 ```
 用户显式传入的具体值（_xxx is not None）
         ↓ 有则使用
-从 type/size 枚举派生的值（_SIZE_CONFIG / _TYPE_COLOR_MAP）
+从 type/size 枚举派生的值（共享 metrics / 语义色 helper）
         ↓ 有则使用
 主题 token 默认值
 ```
@@ -1535,31 +1540,24 @@ self._font_size = font_size  # None 表示"未指定，使用枚举派生"
 **3. effective_xxx 只读 property：封装优先级解析逻辑**
 
 ```python
+from .._metrics import control_metrics
+from .._semantic_colors import resolve_color
+
 @property
 def effective_height(self) -> int:
     if self._height is not None:
         return self._height
-    return self._SIZE_CONFIG[self._size]['height']
+    return control_metrics(self._size)['height']
 
 @property
 def effective_font_size(self) -> int:
     if self._font_size is not None:
         return self._font_size
-    return self._SIZE_CONFIG[self._size]['font_size']
+    return control_metrics(self._size)['font_size']
 
 @property
-def effective_color(self) -> str:
-    if self._color is not None:
-        return self._color
-    color_map = {
-        ComponentType.DEFAULT: theme_manager.current_theme.text_secondary,
-        ComponentType.PRIMARY: theme_manager.current_theme.primary,
-        ComponentType.SUCCESS: theme_manager.current_theme.success,
-        ComponentType.WARNING: theme_manager.current_theme.warning,
-        ComponentType.ERROR: theme_manager.current_theme.error,
-        ComponentType.INFO: theme_manager.current_theme.info,
-    }
-    return color_map.get(self._type, theme_manager.current_theme.text_secondary)
+def effective_color(self) -> Color:
+    return resolve_color(self._color, self._type, default_token="text_secondary")
 ```
 
 **4. 渲染和布局代码只使用 effective_xxx**
@@ -1576,7 +1574,7 @@ def render(self, context):
 def render(self, context):
     color_map = {ComponentType.PRIMARY: theme_manager.current_theme.primary, ...}
     color_hex = color_map.get(self.type, ...)  # 忽略了 self._color
-    h = self._SIZE_CONFIG[self.size]['height']  # 忽略了 self._height
+    h = control_metrics(self.size)['height']  # 忽略了 self._height
 ```
 
 #### 具体值 setter 规范
@@ -1617,14 +1615,14 @@ def height(self, value: Optional[int]):
 def effective_height(self) -> int:
     if self._height is not None:
         return self._height
-    return self._SIZE_CONFIG[self._size]['height']
+    return control_metrics(self._size)['height']
 
 # ❌ 错误：与基类 Component.height 冲突，setter 会覆盖布局后的实际高度
 @property
 def height(self) -> int:
     if self._height is not None:
         return self._height
-    return self._SIZE_CONFIG[self._size]['height']
+    return control_metrics(self._size)['height']
 ```
 
 #### 完整示例
@@ -1634,13 +1632,15 @@ def height(self) -> int:
 **改造前**（只读 property 直接返回枚举派生值，无法覆盖）：
 
 ```python
+from .._metrics import tag_metrics
+
 @property
 def tag_height(self) -> int:
-    return self._SIZE_CONFIG[self._size]['height']
+    return tag_metrics(self._size)['height']
 
 @property
 def font_size(self) -> int:
-    return self._SIZE_CONFIG[self._size]['font_size']
+    return tag_metrics(self._size)['font_size']
 ```
 
 **改造后**（具体值优先 + effective_xxx）：
@@ -1660,13 +1660,13 @@ def __init__(self, text="", type=ComponentType.DEFAULT, size=ComponentSize.DEFAU
 def effective_height(self) -> int:
     if self._height is not None:
         return self._height
-    return self._SIZE_CONFIG[self._size]['height']
+    return tag_metrics(self._size)['height']
 
 @property
 def effective_font_size(self) -> int:
     if self._font_size is not None:
         return self._font_size
-    return self._SIZE_CONFIG[self._size]['font_size']
+    return tag_metrics(self._size)['font_size']
 
 @property
 def effective_color(self) -> str:
@@ -2357,34 +2357,58 @@ if type == 'primary':  # 容易拼写错误
 5. **代码可读性**：`ComponentType.ERROR` 比 `'error'` 更有语义
 6. **内部存储一致**：组件内部也存储 Enum，方便比较和判断
 
-### _SIZE_CONFIG 映射规范
+### 组件尺寸与语义色解析规范（`ui/_metrics.py` / `ui/_semantic_colors.py`）
 
-组件内部通过 `_SIZE_CONFIG` 将 `ComponentSize` 三档映射到主题 token，**必须基于主题 token**，禁止硬编码。
-`_SIZE_CONFIG` 必须实现为**动态 property**（每次访问从 `theme_manager.current_theme` 取值，遵循 §6 禁止导入时冻结）：
+**尺寸映射**统一在 `src/tiny_gui/ui/_metrics.py`，组件不再维护私有的 `_SIZE_CONFIG`。
+该模块按当前 `Theme` 实例 identity 缓存，切主题自动重建（§6 禁止导入时冻结）：
 
 ```python
+from .._metrics import control_metrics
+
 @property
-def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-    """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-    t = theme_manager.current_theme
-    return {
-        ComponentSize.SMALL: {
-            "height": t.height_small,
-            "font_size": t.font_size_sm,
-            "padding_x": t.control_padding_horizontal_sm,
-        },
-        ComponentSize.DEFAULT: {
-            "height": t.height_default,
-            "font_size": t.font_size_base,
-            "padding_x": t.control_padding_horizontal,
-        },
-        ComponentSize.LARGE: {
-            "height": t.height_large,
-            "font_size": t.font_size_lg,
-            "padding_x": t.control_padding_horizontal_lg,
-        },
-    }
+def effective_height(self) -> int:
+    if self.preferred_height is not None:
+        return int(self.preferred_height)
+    return control_metrics(self.size)["height"]
 ```
+
+可用入口（每个都返回 `Dict[str, int]`）：
+
+| 函数 | 适用组件 | 键 |
+|:---|:---|:---|
+| `control_metrics` | Button / Input | `height` / `font_size` / `padding_x` |
+| `text_metrics` | Text | `font_size` |
+| `tag_metrics` | Tag | `height` / `font_size` / `padding_x` |
+| `select_metrics` | Select | `height` / `font_size` / `item_height` |
+| `picker_metrics` | DatePicker / TimePicker / DateTimePicker | `height` / `font_size` / `option_height` / `column_width` |
+| `checkbox_metrics` / `radio_metrics` | Checkbox / Radio（含 Group 继承） | `box_size` 或 `dot_size` + `font_size` |
+| `switch_metrics` | Switch | `width` / `height` / `thumb_size` / `font_size` |
+| `slider_metrics` | Slider | `thumb_size` / `track_height` |
+| `rate_metrics` | Rate | `star_size` / `gap` |
+| `progress_metrics` | Progress | `bar_height` / `circle_size` |
+| `avatar_metrics` | Avatar | `size` |
+| `pagination_metrics` / `tabs_metrics` | Pagination / Tabs | 按钮/字号 或 选项卡高度/字号 |
+
+**语义色**统一在 `src/tiny_gui/ui/_semantic_colors.py`，组件不再维护 `_TYPE_PREFIX` 或
+`ComponentType → 颜色` 映射表：
+
+```python
+from .._semantic_colors import make_variants, resolve_color
+
+@property
+def effective_color(self) -> Color:
+    # 实例具体值 > type 语义色 > default_token（DEFAULT 的组件语义）
+    return resolve_color(self.color, self.type, default_token="bg_container")
+```
+
+- `type_token(type, default_token=...)`：类型 → 主题 token 前缀；`DEFAULT` 的语义由组件声明
+  （Button → `bg_container`、Tag → `primary`、Alert → `info`、Text → `default_color`）。
+- `resolve_type_color`：类型 → 当前主题基色。
+- `resolve_color`：实例 `color` 优先，其次类型语义色，最后默认 token。
+- `make_variants(base)`：按 EP 规则派生 `light3/5/7/8/9` + `dark2`，亮色向白、暗色向
+  `bg_container` 混合，与 `Theme._derive()` 完全一致；自定义 `color` 也走同一规则。
+- 组件专有语义色（Switch 的 on/off、Rate 的空星、Progress 的轨道）保留为明确的语义角色，
+  但仍通过 `resolve_color` / `make_variants` 解析，不新开任意色板参数。
 
 **控件三档映射值（height / font_size / padding_x，以 theme.py 源码为准）：**
 
@@ -2418,7 +2442,7 @@ def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
 ```
 具体值参数（默认 None，如 Button.height / Checkbox.box_size / Avatar.size=int）
         ↓ 为 None 时
-size 档位（_SIZE_CONFIG[self._size]）
+size 档位（ui/_metrics.py 的 control_metrics(self.size) 等）
         ↓ 档位映射
 主题 token（DEFAULT 档 = 裸名 token，与历史默认视觉一致）
 ```
@@ -2428,7 +2452,7 @@ size 档位（_SIZE_CONFIG[self._size]）
 - **具体值参数与基类冲突时**用 `preferred_height` 通道（如 Select 的 `height` 构造参数 → `self.preferred_height`），**禁止**定义 `height` property（与 `Component.height` 布局结果冲突，见 §17）
 - **Radio 继承链**：自身 size > RadioGroup 组级 size（`RadioGroup(size=...)`）> DEFAULT 档；具体值（dot_size/font_size）仍优先于档位
 - **Checkbox 继承链**：自身 size > CheckboxGroup 组级 size（`CheckboxGroup(size=...)`）> DEFAULT 档；具体值（box_size/font_size）仍优先于档位
-- 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox/CheckboxGroup、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination
+- 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox/CheckboxGroup、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination、DatePicker/TimePicker/DateTimePicker
 
 ---
 

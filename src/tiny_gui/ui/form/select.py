@@ -3,13 +3,15 @@ Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, Union
 
 from ...core import Color
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import select_metrics
+from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
@@ -503,28 +505,6 @@ class Select(Component):
     _hovered_index: int
 
     @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {
-                "height": t.height_small,
-                "font_size": t.font_size_sm,
-                "item_height": t.option_height_small,
-            },
-            ComponentSize.DEFAULT: {
-                "height": t.height_default,
-                "font_size": t.font_size_base,
-                "item_height": t.option_height,
-            },
-            ComponentSize.LARGE: {
-                "height": t.height_large,
-                "font_size": t.font_size_lg,
-                "item_height": t.option_height_large,
-            },
-        }
-
-    @property
     def size(self) -> ComponentSize:
         return self._size
 
@@ -542,21 +522,21 @@ class Select(Component):
         """最终生效的选项高度（用户值优先于 size 档位默认值）。"""
         if self.item_height is not None:
             return int(self.item_height)
-        return self._SIZE_CONFIG[self._size]["item_height"]
+        return select_metrics(self._size)["item_height"]
 
     @property
     def effective_height(self) -> int:
         """最终生效的触发框高度（用户值优先于 size 档位默认值，对齐 antd controlHeight）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return self._SIZE_CONFIG[self._size]["height"]
+        return select_metrics(self._size)["height"]
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self.font_size is not None:
             return int(self.font_size)
-        return self._SIZE_CONFIG[self._size]["font_size"]
+        return select_metrics(self._size)["font_size"]
 
     @property
     def value(self) -> Any:
@@ -730,9 +710,7 @@ class Select(Component):
     @property
     def effective_color(self) -> Color:
         """最终生效的主色（用户值优先于主题 primary）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.primary
+        return resolve_color(self.color, default_token="primary")
 
     @property
     def max_visible_items(self) -> int:

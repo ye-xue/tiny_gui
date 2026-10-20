@@ -17,6 +17,7 @@ from ...core.text_utils import (
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import control_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputType
@@ -68,28 +69,6 @@ class Input(Component):
     selection_end: int
 
     @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {
-                "height": t.height_small,
-                "font_size": t.font_size_sm,
-                "padding_x": t.control_padding_horizontal_sm,
-            },
-            ComponentSize.DEFAULT: {
-                "height": t.height_default,
-                "font_size": t.font_size_base,
-                "padding_x": t.control_padding_horizontal,
-            },
-            ComponentSize.LARGE: {
-                "height": t.height_large,
-                "font_size": t.font_size_lg,
-                "padding_x": t.control_padding_horizontal_lg,
-            },
-        }
-
-    @property
     def text(self) -> str:
         return self._text
 
@@ -130,7 +109,7 @@ class Input(Component):
             return self._resize_height
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return self._SIZE_CONFIG[self.size]["height"]
+        return control_metrics(self.size)["height"]
 
     @property
     def border_radius(self) -> int:
@@ -183,14 +162,14 @@ class Input(Component):
         """最终字号（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return self._SIZE_CONFIG[self.size]["font_size"]
+        return control_metrics(self.size)["font_size"]
 
     @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
         if self._padding_x is not None:
             return int(self._padding_x)
-        return self._SIZE_CONFIG[self.size]["padding_x"]
+        return control_metrics(self.size)["padding_x"]
 
     @property
     def effective_padding_y(self) -> int:

@@ -3,11 +3,13 @@ Progress 进度条组件
 操作进度反馈，支持线性和环形两种模式
 """
 
-from typing import Dict, Optional, Tuple, Union
+from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import progress_metrics
+from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
@@ -45,25 +47,6 @@ class Progress(Component):
 
     # value 保留手写 property：setter 含范围钳制（0~100）逻辑
     _value: float
-
-    @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {
-                "bar_height": t.progress_bar_height_small,
-                "circle_size": t.progress_circle_size_small,
-            },
-            ComponentSize.DEFAULT: {
-                "bar_height": t.progress_bar_height,
-                "circle_size": t.progress_circle_size,
-            },
-            ComponentSize.LARGE: {
-                "bar_height": t.progress_bar_height_large,
-                "circle_size": t.progress_circle_size_large,
-            },
-        }
 
     @property
     def value(self) -> float:
@@ -125,30 +108,26 @@ class Progress(Component):
     @property
     def effective_color(self) -> Color:
         """最终生效的进度条颜色（用户值优先于默认主色）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.primary
+        return resolve_color(self.color, default_token="primary")
 
     @property
     def effective_track_color(self) -> Color:
         """最终生效的轨道颜色（用户值优先于默认值，antd 语义为 fill 系列）。"""
-        if self.track_color is not None:
-            return self.track_color
-        return theme_manager.current_theme.fill_secondary
+        return resolve_color(self.track_color, default_token="fill_secondary")
 
     @property
     def effective_bar_height(self) -> int:
         """最终生效的线性进度条高度（用户值优先于 size 档位默认值）。"""
         if self.bar_height is not None:
             return int(self.bar_height)
-        return self._SIZE_CONFIG[self.size]["bar_height"]
+        return progress_metrics(self.size)["bar_height"]
 
     @property
     def effective_circle_size(self) -> int:
         """最终生效的环形进度条尺寸（用户值优先于 size 档位默认值）。"""
         if self.circle_size is not None:
             return int(self.circle_size)
-        return self._SIZE_CONFIG[self.size]["circle_size"]
+        return progress_metrics(self.size)["circle_size"]
 
     @property
     def effective_font_size(self) -> int:

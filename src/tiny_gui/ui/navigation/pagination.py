@@ -4,7 +4,7 @@ Pagination 分页器组件
 """
 
 import math
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import pagination_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
@@ -47,24 +48,11 @@ class Pagination(Component):
     # current/total/page_size 保留手写 property：setter 含值钳制
 
     @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。
-
-        DEFAULT 档字号 = font_size_sm（与历史默认视觉一致）。
-        """
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {"btn_size": t.pagination_item_size_small, "font_size": t.font_size_xs},
-            ComponentSize.DEFAULT: {"btn_size": t.pagination_item_size, "font_size": t.font_size_sm},
-            ComponentSize.LARGE: {"btn_size": t.pagination_item_size_large, "font_size": t.font_size_base},
-        }
-
-    @property
     def effective_btn_size(self) -> int:
         """页码按钮尺寸（用户值优先于 size 档位默认值）。"""
         if self.btn_size is not None:
             return int(self.btn_size)
-        return self._SIZE_CONFIG[self.size]["btn_size"]
+        return pagination_metrics(self.size)["btn_size"]
 
     @property
     def current(self) -> int:
@@ -98,7 +86,7 @@ class Pagination(Component):
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self.font_size is not None:
             return int(self.font_size)
-        return self._SIZE_CONFIG[self.size]["font_size"]
+        return pagination_metrics(self.size)["font_size"]
 
     @property
     def _total_pages(self) -> int:

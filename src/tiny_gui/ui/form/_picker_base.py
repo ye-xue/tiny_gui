@@ -18,6 +18,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import ClockCircle
@@ -71,31 +72,6 @@ def parse_with_format(text: str, fmt: str, fallbacks: Sequence[str] = ()) -> Opt
         except ValueError:
             continue
     return None
-
-
-def get_picker_size_config() -> Dict[ComponentSize, Dict[str, int]]:
-    """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-    t = theme_manager.current_theme
-    return {
-        ComponentSize.SMALL: {
-            "height": t.height_small,
-            "font_size": t.font_size_sm,
-            "option_height": t.option_height_small,
-            "column_width": t.time_column_width_small,
-        },
-        ComponentSize.DEFAULT: {
-            "height": t.height_default,
-            "font_size": t.font_size_base,
-            "option_height": t.option_height,
-            "column_width": t.time_column_width,
-        },
-        ComponentSize.LARGE: {
-            "height": t.height_large,
-            "font_size": t.font_size_lg,
-            "option_height": t.option_height_large,
-            "column_width": t.time_column_width_large,
-        },
-    }
 
 
 class _PickerOverlay(Component):
@@ -168,10 +144,6 @@ class _BasePicker(Component):
     _hovered: bool
 
     @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        return get_picker_size_config()
-
-    @property
     def size(self) -> ComponentSize:
         return self._size
 
@@ -210,24 +182,24 @@ class _BasePicker(Component):
         """最终生效的触发器高度（用户值优先于 size 档位默认值，§17）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return self._SIZE_CONFIG[self._size]["height"]
+        return picker_metrics(self._size)["height"]
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return self._SIZE_CONFIG[self._size]["font_size"]
+        return picker_metrics(self._size)["font_size"]
 
     @property
     def effective_item_height(self) -> int:
         """最终生效的面板行高（size 档位默认值）。"""
-        return self._SIZE_CONFIG[self._size]["option_height"]
+        return picker_metrics(self._size)["option_height"]
 
     @property
     def effective_column_width(self) -> int:
         """最终生效的时间列宽（size 档位默认值）。"""
-        return self._SIZE_CONFIG[self._size]["column_width"]
+        return picker_metrics(self._size)["column_width"]
 
     @property
     def panel_visible(self) -> bool:

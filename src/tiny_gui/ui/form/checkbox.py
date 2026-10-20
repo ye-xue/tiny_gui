@@ -4,13 +4,14 @@ Checkbox 复选框组件
 支持 CheckboxGroup 组管理（值列表、样式级联、全选联动）
 """
 
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import checkbox_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import (
@@ -356,16 +357,6 @@ class Checkbox(Component):
         self._size = converted
         self.request_layout()
 
-    @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {"box_size": t.checkbox_size_small, "font_size": t.font_size_sm},
-            ComponentSize.DEFAULT: {"box_size": t.checkbox_size, "font_size": t.font_size_base},
-            ComponentSize.LARGE: {"box_size": t.checkbox_size_large, "font_size": t.font_size_lg},
-        }
-
     def _resolve_size(self) -> ComponentSize:
         """解析生效的 size 档位：自身 size > CheckboxGroup 组级 size > DEFAULT。"""
         if self._size is not None:
@@ -381,7 +372,7 @@ class Checkbox(Component):
             return int(self.font_size)
         if isinstance(self.parent, CheckboxGroup) and self.parent.font_size is not None:
             return int(self.parent.font_size)
-        return self._SIZE_CONFIG[self._resolve_size()]["font_size"]
+        return checkbox_metrics(self._resolve_size())["font_size"]
 
     @property
     def effective_color(self) -> Color:
@@ -399,7 +390,7 @@ class Checkbox(Component):
             return int(self.box_size)
         if isinstance(self.parent, CheckboxGroup) and self.parent.box_size is not None:
             return int(self.parent.box_size)
-        return self._SIZE_CONFIG[self._resolve_size()]["box_size"]
+        return checkbox_metrics(self._resolve_size())["box_size"]
 
     def _handle_mouse_enter(self, event):
         if self.enabled:

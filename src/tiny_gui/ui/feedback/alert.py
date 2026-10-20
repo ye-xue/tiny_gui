@@ -7,12 +7,22 @@ from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color
 from ...theme import theme_manager
+from .._semantic_colors import type_token
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import ComponentType
 from ..layouts import Column, Container, Expanded, Row, SizedBox
+
+# Alert 只支持 success / warning / error / info 四种语义；
+# PRIMARY 与 DEFAULT 一样回退 info（保持历史行为）。
+_TYPE_ICON = {
+    ComponentType.SUCCESS: CheckCircle,
+    ComponentType.WARNING: ExclamationCircle,
+    ComponentType.ERROR: CloseCircle,
+    ComponentType.INFO: InfoCircle,
+}
 
 
 class Alert(Component):
@@ -54,42 +64,22 @@ class Alert(Component):
     _closable: bool
     _show_icon: bool
 
+    def _type_prefix(self) -> str:
+        """Alert 的语义 token 前缀：PRIMARY 不是 Alert 类型，回退 info。"""
+        if self._type is ComponentType.PRIMARY:
+            return "info"
+        return type_token(self._type, default_token="info")
+
     def _get_type_colors(self) -> dict:
         """按类型从当前主题动态解析配色（主题切换安全，对齐 EP：bg=X_light9 / border=X_light8 / title=X）。"""
         theme = theme_manager.current_theme
-        color_map = {
-            ComponentType.SUCCESS: {
-                "bg": theme.success_light9,
-                "border": theme.success_light8,
-                "title": theme.success,
-                "icon": CheckCircle,
-            },
-            ComponentType.WARNING: {
-                "bg": theme.warning_light9,
-                "border": theme.warning_light8,
-                "title": theme.warning,
-                "icon": ExclamationCircle,
-            },
-            ComponentType.ERROR: {
-                "bg": theme.error_light9,
-                "border": theme.error_light8,
-                "title": theme.error,
-                "icon": CloseCircle,
-            },
-            ComponentType.INFO: {
-                "bg": theme.info_light9,
-                "border": theme.info_light8,
-                "title": theme.info,
-                "icon": InfoCircle,
-            },
-            ComponentType.DEFAULT: {
-                "bg": theme.info_light9,
-                "border": theme.info_light8,
-                "title": theme.info,
-                "icon": InfoCircle,
-            },
+        prefix = self._type_prefix()
+        return {
+            "bg": getattr(theme, f"{prefix}_light9"),
+            "border": getattr(theme, f"{prefix}_light8"),
+            "title": getattr(theme, prefix),
+            "icon": _TYPE_ICON.get(self._type, InfoCircle),
         }
-        return color_map.get(self._type, color_map[ComponentType.INFO])
 
     @property
     def title(self) -> str:

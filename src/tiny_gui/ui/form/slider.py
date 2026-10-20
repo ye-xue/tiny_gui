@@ -4,13 +4,15 @@ Slider 滑块组件
 """
 
 import math
-from typing import Callable, Dict, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import slider_metrics
+from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, SliderStyle
@@ -48,37 +50,18 @@ class Slider(Component):
     _step: float
 
     @property
-    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {
-                "track_height": t.slider_rail_size_small,
-                "thumb_size": t.slider_handle_size_small,
-            },
-            ComponentSize.DEFAULT: {
-                "track_height": t.slider_rail_size,
-                "thumb_size": t.slider_handle_size,
-            },
-            ComponentSize.LARGE: {
-                "track_height": t.slider_rail_size_large,
-                "thumb_size": t.slider_handle_size_large,
-            },
-        }
-
-    @property
     def effective_thumb_size(self) -> int:
         """滑块尺寸（用户值优先于 size 档位默认值）。"""
         if self.thumb_size is not None:
             return int(self.thumb_size)
-        return self._SIZE_CONFIG[self.size]["thumb_size"]
+        return slider_metrics(self.size)["thumb_size"]
 
     @property
     def effective_track_height(self) -> int:
         """轨道高度（用户值优先于 size 档位默认值）。"""
         if self.track_height is not None:
             return int(self.track_height)
-        return self._SIZE_CONFIG[self.size]["track_height"]
+        return slider_metrics(self.size)["track_height"]
 
     @property
     def value(self) -> float:
@@ -194,9 +177,7 @@ class Slider(Component):
     @property
     def effective_color(self) -> Color:
         """最终生效的主色（用户值优先于主题 primary）。"""
-        if self.color is not None:
-            return self.color
-        return theme_manager.current_theme.primary
+        return resolve_color(self.color, default_token="primary")
 
     @property
     def effective_font_size(self) -> int:

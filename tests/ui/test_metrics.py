@@ -1,0 +1,189 @@
+"""共享尺寸 metrics（ui/_metrics.py）的单测。
+
+锁定三档契约，并验证主题切换后缓存自动失效（§6：禁止导入时冻结）。
+"""
+
+from tiny_gui.theme import SeedTokens, Theme, theme_manager
+from tiny_gui.ui import Button, Switch, Tag
+from tiny_gui.ui._metrics import (
+    avatar_metrics,
+    checkbox_metrics,
+    control_metrics,
+    pagination_metrics,
+    picker_metrics,
+    progress_metrics,
+    radio_metrics,
+    rate_metrics,
+    select_metrics,
+    slider_metrics,
+    switch_metrics,
+    tabs_metrics,
+    tag_metrics,
+    text_metrics,
+)
+from tiny_gui.ui.enums import ComponentSize
+
+SMALL = ComponentSize.SMALL
+DEFAULT = ComponentSize.DEFAULT
+LARGE = ComponentSize.LARGE
+
+
+class TestControlMetrics:
+    def test_tiers(self):
+        assert control_metrics(SMALL) == {"height": 24, "font_size": 12, "padding_x": 8}
+        assert control_metrics(DEFAULT) == {"height": 32, "font_size": 14, "padding_x": 12}
+        assert control_metrics(LARGE) == {"height": 40, "font_size": 16, "padding_x": 16}
+
+    def test_text_only_font_size(self):
+        assert text_metrics(SMALL) == {"font_size": 12}
+        assert text_metrics(DEFAULT) == {"font_size": 14}
+        assert text_metrics(LARGE) == {"font_size": 16}
+
+    def test_tag_height_overrides_control(self):
+        assert tag_metrics(SMALL) == {"height": 20, "font_size": 12, "padding_x": 8}
+        assert tag_metrics(DEFAULT) == {"height": 22, "font_size": 14, "padding_x": 12}
+        assert tag_metrics(LARGE) == {"height": 28, "font_size": 16, "padding_x": 16}
+
+
+class TestFormMetrics:
+    def test_select(self):
+        assert select_metrics(SMALL) == {"height": 24, "font_size": 12, "item_height": 24}
+        assert select_metrics(DEFAULT) == {"height": 32, "font_size": 14, "item_height": 32}
+        assert select_metrics(LARGE) == {"height": 40, "font_size": 16, "item_height": 40}
+
+    def test_picker(self):
+        assert picker_metrics(SMALL) == {
+            "height": 24,
+            "font_size": 12,
+            "option_height": 24,
+            "column_width": 48,
+        }
+        assert picker_metrics(DEFAULT) == {
+            "height": 32,
+            "font_size": 14,
+            "option_height": 32,
+            "column_width": 56,
+        }
+        assert picker_metrics(LARGE) == {
+            "height": 40,
+            "font_size": 16,
+            "option_height": 40,
+            "column_width": 64,
+        }
+
+    def test_checkbox_and_radio(self):
+        assert checkbox_metrics(SMALL) == {"box_size": 14, "font_size": 12}
+        assert checkbox_metrics(DEFAULT) == {"box_size": 16, "font_size": 14}
+        assert checkbox_metrics(LARGE) == {"box_size": 20, "font_size": 16}
+
+        assert radio_metrics(SMALL) == {"dot_size": 14, "font_size": 12}
+        assert radio_metrics(DEFAULT) == {"dot_size": 16, "font_size": 14}
+        assert radio_metrics(LARGE) == {"dot_size": 20, "font_size": 16}
+
+    def test_switch(self):
+        assert switch_metrics(SMALL) == {
+            "width": 32,
+            "height": 16,
+            "thumb_size": 12,
+            "font_size": 12,
+        }
+        assert switch_metrics(DEFAULT) == {
+            "width": 44,
+            "height": 22,
+            "thumb_size": 18,
+            "font_size": 14,
+        }
+        assert switch_metrics(LARGE) == {
+            "width": 56,
+            "height": 28,
+            "thumb_size": 24,
+            "font_size": 16,
+        }
+
+    def test_slider_and_rate(self):
+        assert slider_metrics(SMALL) == {"thumb_size": 12, "track_height": 3}
+        assert slider_metrics(DEFAULT) == {"thumb_size": 14, "track_height": 4}
+        assert slider_metrics(LARGE) == {"thumb_size": 16, "track_height": 6}
+
+        assert rate_metrics(SMALL) == {"star_size": 16, "gap": 4}
+        assert rate_metrics(DEFAULT) == {"star_size": 20, "gap": 8}
+        assert rate_metrics(LARGE) == {"star_size": 24, "gap": 12}
+
+
+class TestDisplayMetrics:
+    def test_progress(self):
+        assert progress_metrics(SMALL) == {"bar_height": 6, "circle_size": 80}
+        assert progress_metrics(DEFAULT) == {"bar_height": 8, "circle_size": 120}
+        assert progress_metrics(LARGE) == {"bar_height": 12, "circle_size": 160}
+
+    def test_avatar(self):
+        assert avatar_metrics(SMALL) == {"size": 24}
+        assert avatar_metrics(DEFAULT) == {"size": 40}
+        assert avatar_metrics(LARGE) == {"size": 56}
+
+
+class TestNavigationMetrics:
+    def test_pagination(self):
+        assert pagination_metrics(SMALL) == {"btn_size": 24, "font_size": 10}
+        assert pagination_metrics(DEFAULT) == {"btn_size": 32, "font_size": 12}
+        assert pagination_metrics(LARGE) == {"btn_size": 40, "font_size": 14}
+
+    def test_tabs(self):
+        assert tabs_metrics(SMALL) == {"tab_height": 32, "font_size": 12}
+        assert tabs_metrics(DEFAULT) == {"tab_height": 40, "font_size": 14}
+        assert tabs_metrics(LARGE) == {"tab_height": 48, "font_size": 16}
+
+
+class TestThemeSwitch:
+    def test_metrics_follow_current_theme(self):
+        original = theme_manager.current_theme
+        name = "_metrics_theme_test"
+        theme_manager.register(
+            Theme(
+                SeedTokens(
+                    name=name,
+                    overrides={
+                        "height_default": 36,
+                        "tag_height": 30,
+                        "switch_width": 60,
+                        "avatar_size": 48,
+                    },
+                )
+            )
+        )
+        try:
+            theme_manager.set_theme(name)
+            assert control_metrics(DEFAULT)["height"] == 36
+            assert tag_metrics(DEFAULT)["height"] == 30
+            assert switch_metrics(DEFAULT)["width"] == 60
+            assert avatar_metrics(DEFAULT)["size"] == 48
+        finally:
+            theme_manager.set_theme(original.name)
+
+        # 切回原主题后缓存必须失效，而不是沿用上一份表的数值
+        assert control_metrics(DEFAULT)["height"] == original.height_default
+        assert tag_metrics(DEFAULT)["height"] == original.tag_height
+
+    def test_components_consume_dynamic_metrics(self):
+        """组件 effective_xxx 直接消费共享 metrics，切主题即时生效。"""
+        original = theme_manager.current_theme
+        name = "_metrics_component_test"
+        theme_manager.register(
+            Theme(
+                SeedTokens(
+                    name=name,
+                    overrides={
+                        "height_default": 36,
+                        "tag_height": 30,
+                        "switch_width": 60,
+                    },
+                )
+            )
+        )
+        try:
+            theme_manager.set_theme(name)
+            assert Button().effective_height == 36
+            assert Tag(text="t").effective_height == 30
+            assert Switch().effective_width == 60
+        finally:
+            theme_manager.set_theme(original.name)

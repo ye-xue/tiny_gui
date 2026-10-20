@@ -4,13 +4,14 @@
 - `_reactive_props`（只写不读）
 - `children_list`（仅 getattr 兜底，无组件定义）
 - `handle_timer_event`（无调用方的死方法）
+- `_SIZE_CONFIG` / `_TYPE_PREFIX`（已迁移到 `ui/_metrics.py` / `ui/_semantic_colors.py`）
 """
 
 from pathlib import Path
 
 import tiny_gui
 
-_FORBIDDEN = ("_reactive_props", "children_list", "handle_timer_event")
+_FORBIDDEN = ("_reactive_props", "children_list", "handle_timer_event", "_SIZE_CONFIG", "_TYPE_PREFIX")
 
 
 def test_no_dead_state_names_in_src():
