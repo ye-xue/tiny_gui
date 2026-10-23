@@ -213,3 +213,65 @@ class TestDefaultTypeTokens:
         theme = Theme(SeedTokens(overrides={"default_hover_bg": "#FF0000", "primary_light9": "#00FF00"}))
         assert theme.default_hover_bg == Color.from_hex("#FF0000")
         assert theme.primary_light9 == Color.from_hex("#00FF00")
+
+
+# ==================== 选中面 / 文本选区令牌 ====================
+
+
+def _composite(fg: Color, bg: Color) -> Color:
+    """把带 alpha 的前景色合成到不透明背景上。"""
+    a = fg.a / 255
+    return Color(
+        int(round(fg.r * a + bg.r * (1 - a))),
+        int(round(fg.g * a + bg.g * (1 - a))),
+        int(round(fg.b * a + bg.b * (1 - a))),
+        255,
+    )
+
+
+def _relative_luminance(c: Color) -> float:
+    def channel(v: int) -> float:
+        s = v / 255
+        return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+
+
+def _contrast_ratio(a: Color, b: Color) -> float:
+    la, lb = _relative_luminance(a), _relative_luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _theme_pair():
+    light = Theme(SeedTokens(name="light", is_dark=False))
+    dark = Theme(
+        SeedTokens(name="dark", is_dark=True, color_bg_base="#141414", color_text_base="#FFFFFF")
+    )
+    return light, dark
+
+
+class TestSelectionSurfaceTokens:
+    """选中面统一走 light9；文本选区使用独立半透明令牌（hover/selected 语义分离）"""
+
+    def test_primary_bg_is_light9_surface(self):
+        for theme in _theme_pair():
+            assert theme.primary_bg == theme.primary_light9
+
+    def test_text_selection_bg_is_translucent_primary(self):
+        for theme in _theme_pair():
+            assert theme.text_selection_bg == theme.primary.with_alpha(60)
+
+    def test_primary_bg_hover_removed(self):
+        # 未使用的旧 token 已删除，避免再次被误用为选中面
+        assert not hasattr(Theme(SeedTokens()), "primary_bg_hover")
+
+    def test_body_text_readable_on_selection_surface(self):
+        for theme in _theme_pair():
+            bg = theme.primary_bg
+            assert _contrast_ratio(_composite(theme.text, bg), bg) >= 4.5
+
+    def test_body_text_readable_on_text_selection_bg(self):
+        for theme in _theme_pair():
+            bg = _composite(theme.text_selection_bg, theme.bg_container)
+            assert _contrast_ratio(_composite(theme.text, bg), bg) >= 4.5

@@ -120,8 +120,10 @@ class VirtualTableCellsMixin:
             return
 
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
-        bar_color = Color.from_hex(cfg.get("color", theme_manager.current_theme.success))
-        bg_color = Color.from_hex(cfg.get("bg_color", theme_manager.current_theme.border_secondary))
+        raw_bar = cfg.get("color")
+        raw_bg = cfg.get("bg_color")
+        bar_color = theme_manager.current_theme.success if raw_bar is None else Color.from_hex(raw_bar)
+        bg_color = theme_manager.current_theme.border_secondary if raw_bg is None else Color.from_hex(raw_bg)
 
         padding = 4
         bar_area = Rect(cx + padding, row_y + padding, col_width - padding * 2, cell_height - padding * 2)
@@ -149,8 +151,10 @@ class VirtualTableCellsMixin:
             return
 
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
-        min_color = Color.from_hex(cfg.get("min_color", theme_manager.current_theme.error))
-        max_color = Color.from_hex(cfg.get("max_color", theme_manager.current_theme.success))
+        raw_min = cfg.get("min_color")
+        raw_max = cfg.get("max_color")
+        min_color = theme_manager.current_theme.error if raw_min is None else Color.from_hex(raw_min)
+        max_color = theme_manager.current_theme.success if raw_max is None else Color.from_hex(raw_max)
 
         # 线性插值
         r = int(min_color.r + (max_color.r - min_color.r) * ratio)

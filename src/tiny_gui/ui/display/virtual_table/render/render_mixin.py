@@ -817,9 +817,9 @@ class VirtualTableRenderMixin:
         hovered = self._context_menu.get("hovered_idx", -1)
         for i, (label, _action) in enumerate(items):
             item_y = menu_y + i * self._MENU_ITEM_HEIGHT
-            # 悬停高亮
+            # 悬停高亮（与数据行 hover 同一语义色）
             if i == hovered:
-                hover_color = theme_manager.current_theme.primary_bg
+                hover_color = theme_manager.current_theme.fill_tertiary
                 context.draw_rectangle(
                     Rect(menu_x, item_y, menu_width, self._MENU_ITEM_HEIGHT),
                     fill_color=hover_color,
@@ -1450,7 +1450,7 @@ class VirtualTableRenderMixin:
         """渲染单个列标题"""
         # 拖拽中的列高亮提示
         if self._dragging_col_idx == col_idx:
-            hl_color = theme_manager.current_theme.primary_bg
+            hl_color = theme_manager.current_theme.text_selection_bg
             context.draw_rectangle(Rect(cx, header_y, col_width, row_height), fill_color=hl_color)
             context.draw_rectangle(
                 Rect(cx, header_y, col_width, row_height),
@@ -1562,8 +1562,8 @@ class VirtualTableRenderMixin:
         total_content_w = sum(col_widths)
         row_bg_width = max(self.width, total_content_w)
 
-        # 预解析选中高亮色（循环外计算）
-        sel_color_alpha30 = theme_manager.current_theme.primary_bg
+        # 预解析单元格选区高亮色（循环外计算）
+        cell_sel_color = theme_manager.current_theme.text_selection_bg
 
         for row_idx in range(start_row, end_row + 1):
             if row_idx >= total:
@@ -1601,7 +1601,7 @@ class VirtualTableRenderMixin:
                 # ROW/MULTI_ROW 模式已由 _render_row_background 绘制整行选中背景，此处跳过避免双重绘制
                 if self._select_mode == TableSelectMode.CELL and self._is_cell_selected(row_idx, i):
                     cell_rect = Rect(cx, row_y, cell_width, cell_height)
-                    context.draw_rectangle(cell_rect, fill_color=sel_color_alpha30)
+                    context.draw_rectangle(cell_rect, fill_color=cell_sel_color)
 
                 self._render_cell(
                     context, col, cell_value, cx, row_y, cell_width, font, text_color, row_data, row_idx, cell_height
@@ -1610,18 +1610,20 @@ class VirtualTableRenderMixin:
                 cx += col_widths[i]
 
     def _render_row_background(self, context: IGraphicsContext, row_idx: int, row_rect: Rect):
-        """渲染行背景（悬停、斑马纹、选中）- P0 优化：使用主题色缓存"""
+        """渲染行背景（选中、悬停、斑马纹）- P0 优化：使用主题色缓存"""
         data_idx = self._resolve_row_index(row_idx)
         key = self._get_row_key(data_idx)
+        row_selected = self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW) and key in self._selected_keys
 
-        if row_idx == self._hovered_row:
-            hover_color = theme_manager.current_theme.fill_tertiary
-            context.draw_rectangle(row_rect, fill_color=hover_color)
-        elif self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW) and key in self._selected_keys:
+        # 选中优先于悬停；悬停须与斑马纹可区分（斑马纹用更弱一档的填充）
+        if row_selected:
             sel_color = theme_manager.current_theme.primary_bg
             context.draw_rectangle(row_rect, fill_color=sel_color)
+        elif row_idx == self._hovered_row:
+            hover_color = theme_manager.current_theme.fill_tertiary
+            context.draw_rectangle(row_rect, fill_color=hover_color)
         elif self._stripe and row_idx % 2 == 1:
-            stripe_color = theme_manager.current_theme.fill_tertiary
+            stripe_color = theme_manager.current_theme.fill_quaternary
             context.draw_rectangle(row_rect, fill_color=stripe_color)
 
     def _render_empty_tip(self, context: IGraphicsContext):

@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.7.0 - 浮层宿主重构与主题配色一致性修复
+
+- **主题配色一致性修复：选中/悬停语义统一 + 切主题失效收口**：
+  - **选中面 token 统一（语义变更）**：`primary_bg` 由 HSV 浅色端 `primary[1]` 改为 `primary_light9`（EP 选中语义；原浅色端饱和度过高，白字/primary 文字对比度不足）；新增 `text_selection_bg`（半透明 primary，文本/单元格/区间选区专用）；删除零消费的 `primary_bg_hover`。Tree / Transfer / VirtualTable 行选中、Calendar 选中态随之自动对齐
+  - **悬停/选中分层**：行选中优先于悬停（原实现悬停先绘制会盖住选中）；悬停统一 `fill_tertiary`，斑马纹降为 `fill_quaternary`（两者可区分）；Transfer 补 hover 底与选中 primary 文字；Calendar 面板 hover 改 `fill_tertiary`；VirtualTable 右键菜单 hover、列拖拽高亮、单元格选区分别改用 `fill_tertiary` / `text_selection_bg`
+  - **主题切换失效修复**：Input 补 hover 边框（primary，与焦点一致）；Select / DatePicker 触发器（底色/边框/文字/图标）注册主题监听并在切换时重建；Breadcrumb 子 Text 快照、Chart 默认配色、Carousel 箭头颜色改为随主题动态解析/重建；`Shadow` 文档示例不再硬编码颜色
+  - **清理**：Console / Timeline 的 `_TYPE_COLOR_MAP` 收敛为 `resolve_type_color`；VirtualTable 数据条/色阶默认色不再对主题 token 做 `from_hex` 往返
+  - **测试**：新增 `primary_bg == primary_light9`、选中面文字对比度 ≥ 4.5、行背景状态优先级（选中 > 悬停 > 斑马纹）、Select / DatePicker / Breadcrumb / Chart 切主题回归；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5012 passed, 6 skipped（2026-10-23 实测）
 
 - **BREAKING：浮层宿主（OverlayHost / B 方案）——浮层回归窗口组件树，ContentStack 只记录顺序/barrier**：
   - **模型变更**：内容与浮层都是 `Window._children` 中的真实组件。`Window` 承担 OverlayHost 职责：`ContentStack` 不再保存内容条目、不做内容区镜像；浮层参与 `Window.layout()`、resize 通知、挂载/卸载与事件注册。`ContentEntry.is_content` / `add_content()` 已移除；`content_entries` 保留为恒空兼容属性；`layer_name="base"` 抛 `ValueError`

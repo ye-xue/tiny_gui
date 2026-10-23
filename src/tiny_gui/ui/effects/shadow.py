@@ -4,7 +4,7 @@ Shadow 阴影包装组件
 在子组件后方绘制矩形阴影，再渲染子组件。
 
 用法：
-    Shadow(offset_x=2, offset_y=2, blur_radius=4, color=Color(0, 0, 0, 60), child=box)
+    Shadow(offset_x=2, offset_y=2, blur_radius=4, child=box)  # 颜色默认取主题 shadow_medium_color
 """
 
 
@@ -26,7 +26,7 @@ class Shadow(_SingleChildEffectBase):
     阴影绘制不受组件自身边界裁剪，可超出到外部。
 
     用法：
-        Shadow(color=Color(0, 0, 0, 60), offset_x=2, offset_y=2, blur_radius=4, child=card)
+        Shadow(offset_x=2, offset_y=2, blur_radius=4, child=card)  # 颜色默认取主题
 
     Args:
         child: 子组件

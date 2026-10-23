@@ -149,8 +149,6 @@ class Theme:
         neutral = generate_neutral_palette(seeds.color_bg_base, seeds.color_text_base)
 
         # === Primary 系列（10 个语义 token）===
-        self.primary_bg = primary[1]
-        self.primary_bg_hover = primary[2]
         self.primary_border = primary[3]
         self.primary_border_hover = primary[4]
         self.primary_hover = primary[5]
@@ -265,6 +263,12 @@ class Theme:
             for level, weight in ((3, 0.3), (5, 0.5), (7, 0.7), (8, 0.8), (9, 0.9)):
                 setattr(self, f"{prefix}_light{level}", base.mix(tint, weight))
             setattr(self, f"{prefix}_dark2", base.mix(shade, 0.2))
+
+        # 选中面统一走 light9（EP 选中语义）；HSV 色板浅色端（primary[1]）饱和度过高，
+        # 白字/primary 文字在其上对比度不足，不再用作任何背景。
+        self.primary_bg = self.primary_light9
+        # 文本/区间选区强调色：半透明 primary，兼容亮/暗两套底色的文字可读性
+        self.text_selection_bg = self.primary.with_alpha(60)
 
         # === default 类型专属系列（对齐 EP 默认按钮：中性色 + primary 着色状态）===
         self.default_color = self.text_secondary  # EP text-color-regular

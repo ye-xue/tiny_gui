@@ -2556,7 +2556,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 所有历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误 | core/theme 与全部 ui 模块已收敛；`tiny_gui.ui.display.virtual_table.*` 暂以 override 基线化（Mixin 宿主属性专项重构后再摘除），其余模块禁止新增错误 |
-| `pytest` | 全部通过 | 4999 collected / 4993 passed, 6 skipped（2026-10-23 实测） |
+| `pytest` | 全部通过 | 5018 collected / 5012 passed, 6 skipped（2026-10-23 实测） |
 
 **修复建议顺序**（当门禁失败时）：
 

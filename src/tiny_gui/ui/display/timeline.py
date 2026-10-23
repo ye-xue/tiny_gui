@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple, Union
 from ...core import Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType
@@ -63,15 +64,7 @@ class Timeline(Component):
 
     def _get_type_color(self, item_type: ComponentType):
         """按类型从当前主题动态解析节点颜色（主题切换安全）。"""
-        color_map = {
-            ComponentType.PRIMARY: theme_manager.current_theme.primary,
-            ComponentType.SUCCESS: theme_manager.current_theme.success,
-            ComponentType.WARNING: theme_manager.current_theme.warning,
-            ComponentType.ERROR: theme_manager.current_theme.error,
-            ComponentType.INFO: theme_manager.current_theme.info,
-            ComponentType.DEFAULT: theme_manager.current_theme.primary,
-        }
-        return color_map.get(item_type, theme_manager.current_theme.primary)
+        return resolve_type_color(item_type, default_token="primary")
 
     # ── 声明式属性（reactive_attr）──
     show_timestamp = reactive_attr(default=True, invalidates="layout")

@@ -21,6 +21,7 @@ from ...theme import theme_manager
 from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
 from ..display import Text
+from ..display.icon import Icon
 from ..display.icons import ClockCircle
 from ..enums import ComponentSize
 from ..layouts import Container, Expanded, Row, SizedBox
@@ -269,6 +270,7 @@ class _BasePicker(Component):
         self._overlay = None
         self._trigger = None
         self._trigger_text = None
+        self._trigger_icon: Optional[Icon] = None
         self._hovered = False
 
         # property 参数走 setter
@@ -337,7 +339,7 @@ class _BasePicker(Component):
 
     # ==================== 触发器 ====================
 
-    def _build_trigger_icon(self) -> Component:
+    def _build_trigger_icon(self) -> Icon:
         return ClockCircle(size=14, color=theme_manager.current_theme.text_quaternary)
 
     def _build_trigger(self):
@@ -347,12 +349,13 @@ class _BasePicker(Component):
             selectable=False,
             ellipsis=True,
         )
+        self._trigger_icon = self._build_trigger_icon()
         self._trigger = Container(
             child=Row(
                 children=[
                     SizedBox(width=10),
                     Expanded(child=self._trigger_text),
-                    self._build_trigger_icon(),
+                    self._trigger_icon,
                     SizedBox(width=10),
                 ],
                 spacing=0,
@@ -374,6 +377,8 @@ class _BasePicker(Component):
         enabled = self._enabled
         self._trigger.preferred_height = self.effective_height
         self._trigger.bg_color = t.fill_quaternary if not enabled else t.bg_container
+        if self._trigger_icon is not None:
+            self._trigger_icon.color = t.text_quaternary
         if not enabled:
             self._trigger.border_color = t.border_disabled
         elif self._hovered:
@@ -420,8 +425,19 @@ class _BasePicker(Component):
         self._on_panel_closed()
         self.request_repaint()
 
+    def on_mount(self):
+        """挂载时注册主题监听：触发器颜色是构建时快照。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def _on_theme_changed(self, theme_name: str):
+        self._sync_trigger()
+        if self._panel_visible:
+            self._rebuild_panel()
+
     def on_unmount(self):
         """卸载时销毁浮层面板（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        theme_manager.remove_listener(self._on_theme_changed)
         overlay = self._overlay
         if overlay is not None:
             root = self.get_root_window()

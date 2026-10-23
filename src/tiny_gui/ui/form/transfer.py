@@ -408,24 +408,30 @@ class Transfer(Component):
 
         font_item = Font(size=theme_manager.current_theme.font_size_lg, weight=400)
         primary_color = theme_manager.current_theme.primary
-        # antd 语义：item 文字 colorText，disabled colorTextDisabled，选中行 colorPrimaryBg
+        # item 文字 colorText，disabled colorTextDisabled；选中行 = 选中面 + primary 文字
         text_color = theme_manager.current_theme.text
         disabled_color = theme_manager.current_theme.text_disabled
         sel_bg_color = theme_manager.current_theme.primary_bg
+        hover_bg_color = theme_manager.current_theme.fill_tertiary
 
         for i in range(first_visible, last_visible):
             item = items[i]
             item_y = header_h + i * item_h - scroll_offset
+            is_checked = item.key in checked
 
-            if item.key in checked:
+            # 选中优先于悬停
+            if is_checked:
                 sel_rect = Rect(px, item_y, panel_w_size, item_h)
                 context.draw_rectangle(sel_rect, fill_color=sel_bg_color)
+            elif self._hovered_item == (side, i):
+                hov_rect = Rect(px, item_y, panel_w_size, item_h)
+                context.draw_rectangle(hov_rect, fill_color=hover_bg_color)
 
             check_size = 14
             check_x = px + 10
             check_y = item_y + (item_h - check_size) / 2
 
-            if item.key in checked:
+            if is_checked:
                 check_rect = Rect(check_x, check_y, check_size, check_size)
                 context.draw_rectangle(check_rect, fill_color=primary_color, radius=2)
                 s = 3
@@ -444,7 +450,12 @@ class Transfer(Component):
                     radius=2,
                 )
 
-            item_color = disabled_color if item.disabled else text_color
+            if item.disabled:
+                item_color = disabled_color
+            elif is_checked:
+                item_color = primary_color
+            else:
+                item_color = text_color
             label_rect = Rect(
                 px + 30,
                 item_y + (item_h - theme_manager.current_theme.font_size_lg) / 2,

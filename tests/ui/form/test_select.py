@@ -522,3 +522,41 @@ class TestSelectReactiveOptions:
         s.options = [SelectOption("新名", "a")]
         assert s._selected_label == "新名"
         assert s._trigger_text.text == "新名"
+
+
+class TestSelectTriggerTheme:
+    """trigger 的底色/边框/文字是构建时快照：切主题后必须重建，不能沿用旧色"""
+
+    def test_colors_follow_theme_after_switch(self):
+        from tiny_gui.theme import theme_manager
+
+        s = Select(options=["A"])
+        s.mount()
+        original = theme_manager.current_theme.name
+        try:
+            theme_manager.set_theme("dark")
+            dark = theme_manager.current_theme
+            assert s._trigger.bg_color == dark.bg_container
+            assert s._trigger.border_color == dark.border
+            assert s._trigger_text.effective_color == dark.text_placeholder
+        finally:
+            theme_manager.set_theme(original)
+            s.unmount()
+
+    def test_hover_border_is_primary(self):
+        from tiny_gui.theme import theme_manager
+
+        s = Select(options=["A"])
+        assert s._trigger.border_color == theme_manager.current_theme.border
+        s._hovered = True
+        s._rebuild_trigger()
+        assert s._trigger.border_color == theme_manager.current_theme.primary
+
+    def test_listener_removed_on_unmount(self):
+        from tiny_gui.theme import theme_manager
+
+        s = Select(options=["A"])
+        s.mount()
+        assert s._on_theme_changed in theme_manager._listeners
+        s.unmount()
+        assert s._on_theme_changed not in theme_manager._listeners

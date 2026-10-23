@@ -823,13 +823,23 @@ class Select(Component):
         if self._trigger and self._trigger in self._children:
             self._children.remove(self._trigger)
             self._trigger.parent = None
+        if not self.enabled:
+            trigger_bg = theme_manager.current_theme.fill_quaternary
+            trigger_border = theme_manager.current_theme.border_disabled
+        else:
+            trigger_bg = theme_manager.current_theme.bg_container
+            trigger_border = (
+                theme_manager.current_theme.primary
+                if (self._hovered or self._dropdown_open)
+                else theme_manager.current_theme.border
+            )
         self._trigger = Container(
             child=Row(children=trigger_children, spacing=0, padding=0),
             height=self.effective_height,
-            color=theme_manager.current_theme.fill_quaternary if not self.enabled else theme_manager.current_theme.bg_container,
+            color=trigger_bg,
             border_radius=theme_manager.current_theme.border_radius_sm,
             border_width=1,
-            border_color=theme_manager.current_theme.border_disabled if not self.enabled else theme_manager.current_theme.border,
+            border_color=trigger_border,
         )
         self.add_child(self._trigger)
         self.request_layout()
@@ -1002,8 +1012,17 @@ class Select(Component):
 
         self._rebuild_trigger()
 
+    def on_mount(self):
+        """挂载时注册主题监听：trigger 的箭头/文字颜色是构建时快照。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def _on_theme_changed(self, theme_name: str):
+        self._rebuild_trigger()
+
     def on_unmount(self):
         """卸载时销毁下拉浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        theme_manager.remove_listener(self._on_theme_changed)
         overlay = getattr(self, "_overlay", None)
         if overlay is not None:
             root = self.get_root_window()

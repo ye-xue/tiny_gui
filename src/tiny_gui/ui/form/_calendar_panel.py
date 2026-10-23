@@ -199,7 +199,7 @@ class CalendarPanel(Component):
             cell.border_width = 1
             text.color = t.primary
         elif self._hovered == cell_date:
-            cell.bg_color = t.primary_bg
+            cell.bg_color = t.fill_tertiary
             cell.border_width = 0
             text.color = t.text
         else:

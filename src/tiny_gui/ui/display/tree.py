@@ -232,7 +232,7 @@ class Tree(Component):
         primary_color = theme_manager.current_theme.primary
         text_color = theme_manager.current_theme.text
         disabled_color = theme_manager.current_theme.text_disabled
-        # antd Tree hover 用 fill 系列（colorFillTertiary），选中用 colorPrimaryBg
+        # 行状态：hover 用 fill 系列（colorFillTertiary），选中用 primary_light9（primary_bg 同义）
         hover_bg_color = theme_manager.current_theme.fill_tertiary
         selected_bg_color = theme_manager.current_theme.primary_bg
 

@@ -120,8 +120,9 @@ class Carousel(Component):
         self._hovered_indicator = -1
         self._autoplay = False
         self._autoplay_timer_id: Optional[int] = None
-        self._arrow_left = Left(size=24, color=theme_manager.current_theme.white)
-        self._arrow_right = Right(size=24, color=theme_manager.current_theme.white)
+        # 箭头颜色由 _render_arrows 每帧从当前主题解析，构造期不缓存主题值
+        self._arrow_left = Left(size=24)
+        self._arrow_right = Right(size=24)
 
         self.items = items or []
         self._children.append(self._arrow_left)

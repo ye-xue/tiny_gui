@@ -1179,3 +1179,39 @@ class TestEdgeCases:
         w2, h2 = c.get_preferred_size()
         assert w1 != w2
         assert h1 != h2
+
+
+# ==================== 主题切换：默认配色重新派生 ====================
+
+
+class TestChartThemeSwitch:
+    def test_default_colors_follow_theme(self):
+        """默认配色是构建时快照：切主题后必须重新派生"""
+        from tiny_gui.theme import SeedTokens, Theme, theme_manager
+
+        c = Chart(data=[1, 2, 3])
+        c.mount()
+        original = theme_manager.current_theme.name
+        name = "_chart_theme_test"
+        theme_manager.register(Theme(SeedTokens(name=name, color_primary="#FF0000")))
+        try:
+            theme_manager.set_theme(name)
+            assert c.colors[0] == Color.from_hex("#FF0000")
+        finally:
+            theme_manager.set_theme(original)
+            c.unmount()
+
+    def test_explicit_colors_survive_theme_switch(self):
+        """用户显式传入的配色不随主题切换被重置"""
+        from tiny_gui.theme import theme_manager
+
+        custom = [Color.from_hex("#123456")]
+        c = Chart(data=[1, 2, 3], colors=custom)
+        c.mount()
+        original = theme_manager.current_theme.name
+        try:
+            theme_manager.set_theme("dark")
+            assert c.colors == custom
+        finally:
+            theme_manager.set_theme(original)
+            c.unmount()

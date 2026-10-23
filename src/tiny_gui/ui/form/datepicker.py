@@ -12,6 +12,7 @@ from typing import Callable, Optional, Tuple, Union
 
 from ...theme import theme_manager
 from ..core import Component
+from ..display.icon import Icon
 from ..display.icons import Calendar
 from ..enums import ComponentSize
 from ._calendar_panel import CalendarPanel
@@ -105,7 +106,7 @@ class DatePicker(_BasePicker):
     def _trigger_width(self) -> float:
         return 240.0
 
-    def _build_trigger_icon(self) -> Component:
+    def _build_trigger_icon(self) -> Icon:
         return Calendar(size=14, color=theme_manager.current_theme.text_quaternary)
 
     def _panel_size(self) -> Tuple[float, float]:

@@ -1,4 +1,6 @@
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Breadcrumb
+from tiny_gui.ui.display import Text
 from tiny_gui.ui.navigation.breadcrumb import BreadcrumbItem
 
 
@@ -65,3 +67,36 @@ class TestBreadcrumbRenderLocalCoordinates:
         assert any(
             args == (30.0, 40.0) for args, _ in ctx.translate.call_args_list
         ), "Breadcrumb.paint 必须 translate(offset_x, offset_y)"
+
+
+def _iter_texts(component):
+    for child in component.all_children:
+        if isinstance(child, Text):
+            yield child
+        yield from _iter_texts(child)
+
+
+class TestBreadcrumbThemeSwitch:
+    """子 Text 的颜色是构建时快照：切主题后必须重建，不能沿用旧色"""
+
+    def test_colors_follow_theme_after_switch(self):
+        items = [BreadcrumbItem(text="首页", path="/home"), BreadcrumbItem(text="详情")]
+        b = Breadcrumb(items=items)
+        b.mount()
+        original = theme_manager.current_theme.name
+        try:
+            theme_manager.set_theme("dark")
+            dark = theme_manager.current_theme
+            by_text = {t.text: t for t in _iter_texts(b)}
+            assert by_text["首页"].effective_color == dark.text_secondary
+            assert by_text[" / "].effective_color == dark.text_placeholder
+        finally:
+            theme_manager.set_theme(original)
+            b.unmount()
+
+    def test_listener_removed_on_unmount(self):
+        b = Breadcrumb(items=[BreadcrumbItem(text="首页")])
+        b.mount()
+        assert b._on_theme_changed in theme_manager._listeners
+        b.unmount()
+        assert b._on_theme_changed not in theme_manager._listeners

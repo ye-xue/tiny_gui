@@ -994,8 +994,7 @@ class Menu(Component):
     def _render_horizontal(self, context: IGraphicsContext):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
         # 激活文字/指示条用 primary；悬停/展开背景用 fill_tertiary（antd 语义）。
-        # 注意不能用 primary_bg 做激活底：它是 HSV 色板浅色端（中饱和蓝），
-        # 与 primary 文字对比度不足，文字会"隐形"（如需背景底请用 primary_light9）。
+        # 水平菜单激活态不铺底色，仅靠文字色与指示条区分。
         bg_color = theme_manager.current_theme.bg_container
         primary_color = theme_manager.current_theme.primary
         hover_bg = theme_manager.current_theme.fill_tertiary
@@ -1072,8 +1071,7 @@ class Menu(Component):
 
     def _render_vertical(self, context: IGraphicsContext):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
-        # 激活背景用 primary_light9（primary 混 90% 白，对齐 EP/AGENTS.md 选中项底规范）：
-        # primary_bg 是 HSV 色板浅色端（中饱和蓝），与 primary 文字对比度不足，文字会"隐形"
+        # 激活背景用 primary_light9（primary_bg 同义），对齐 EP/AGENTS.md 选中项底规范
         bg_color = theme_manager.current_theme.bg_container
         primary_color = theme_manager.current_theme.primary
         active_bg = theme_manager.current_theme.primary_light9

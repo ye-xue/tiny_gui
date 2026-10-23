@@ -135,6 +135,18 @@ class Breadcrumb(Component):
         if self.is_mounted:
             self.request_layout()
 
+    def on_mount(self):
+        """挂载时注册主题监听：子 Text 的颜色是构建时快照。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        self._rebuild()
+
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300, theme_manager.current_theme.font_size_base + 4)
 

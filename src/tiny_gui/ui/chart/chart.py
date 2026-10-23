@@ -90,7 +90,8 @@ class Chart(Component):
 
     @colors.setter
     def colors(self, val: Optional[List[Color]]):
-        # 仅接受 Color 实例列表；None 使用默认配色
+        # 仅接受 Color 实例列表；None 使用默认配色（默认配色随主题切换重新派生）
+        self._colors_explicit = val is not None
         self._colors = self._default_colors() if val is None else list(val)
         self.request_repaint()
 
@@ -201,6 +202,7 @@ class Chart(Component):
         self.datasets = datasets or []
         self.data = data
         self.labels = labels or []
+        self._colors_explicit = colors is not None
         self._colors = colors if colors is not None else self._default_colors()
         self.fill = fill
         self.smooth = smooth
@@ -244,6 +246,21 @@ class Chart(Component):
 
         self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
+
+    def on_mount(self):
+        """挂载时注册主题监听：默认配色是构建时快照。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        if self._colors_explicit:
+            return
+        self._colors = self._default_colors()
+        self.request_repaint()
 
     def _default_colors(self) -> List[Color]:
         """从主题色板动态派生 10 个默认图表色（切主题自动更新）。"""

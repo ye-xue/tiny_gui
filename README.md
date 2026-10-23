@@ -1,7 +1,7 @@
 # Tiny GUI
 
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
-> **版本：** 0.6.2
+> **版本：** 0.7.0
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 

@@ -13,9 +13,12 @@
 """
 
 from typing import List, Optional
+from unittest.mock import MagicMock
 
 import pytest
 
+from tiny_gui.core import Rect
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
 from tiny_gui.ui.display.virtual_table.render import (
     VirtualTableCellsMixin,
@@ -23,6 +26,7 @@ from tiny_gui.ui.display.virtual_table.render import (
 )
 from tiny_gui.ui.enums import (
     TableColumnAlign,
+    TableSelectMode,
 )
 
 
@@ -523,3 +527,43 @@ class TestMixinStructure:
     def test_render_mixin_has_get_preferred_size(self):
         """VirtualTableRenderMixin 定义了 get_preferred_size 方法"""
         assert hasattr(VirtualTableRenderMixin, "get_preferred_size")
+
+
+class TestRenderRowBackgroundStatePrecedence:
+    """行背景状态优先级：选中 > 悬停 > 斑马纹；悬停与斑马纹必须可区分"""
+
+    @staticmethod
+    def _bg_color(t: VirtualTable, row_idx: int):
+        ctx = MagicMock()
+        t._render_row_background(ctx, row_idx, Rect(0, 0, t.width, 40))
+        assert ctx.draw_rectangle.called
+        return ctx.draw_rectangle.call_args.kwargs["fill_color"]
+
+    def test_selected_beats_hover(self):
+        t = _make_table()
+        t._select_mode = TableSelectMode.ROW
+        t._selected_keys = {0}
+        t._hovered_row = 0
+        assert self._bg_color(t, 0) == theme_manager.current_theme.primary_bg
+
+    def test_hover_uses_fill_tertiary(self):
+        t = _make_table()
+        t.stripe = True
+        t._hovered_row = 1
+        assert self._bg_color(t, 1) == theme_manager.current_theme.fill_tertiary
+
+    def test_stripe_uses_weaker_fill_than_hover(self):
+        t = _make_table()
+        t.stripe = True
+        t._hovered_row = -1
+        color = self._bg_color(t, 1)
+        assert color == theme_manager.current_theme.fill_quaternary
+        assert color != theme_manager.current_theme.fill_tertiary
+
+    def test_no_state_draws_nothing(self):
+        t = _make_table()
+        t.stripe = False
+        t._hovered_row = -1
+        ctx = MagicMock()
+        t._render_row_background(ctx, 0, Rect(0, 0, t.width, 40))
+        assert not ctx.draw_rectangle.called

@@ -372,6 +372,7 @@ class Input(Component):
         self._scrollbar_drag_start_offset: float = 0
         self._scrollbar_drag_start_pos: float = 0
         self._scrollbar_hovered = False
+        self._hovered = False
 
         # 撤销/重做历史（_snapshot: (text, cursor_pos, selection_start, selection_end)）
         self._undo_stack: list = []
@@ -1082,6 +1083,9 @@ class Input(Component):
 
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
+        if not self._hovered:
+            self._hovered = True
+            self.request_repaint()
         if self.enabled:
             self.set_cursor(CursorType.IBEAM)
         else:
@@ -1089,6 +1093,9 @@ class Input(Component):
 
     def _handle_mouse_leave(self, event):
         """处理鼠标移出事件"""
+        if self._hovered:
+            self._hovered = False
+            self.request_repaint()
         self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
 
     def _handle_key_down(self, event):
@@ -2113,8 +2120,8 @@ class Input(Component):
         if self.has_selection() and self.focused:
             sel_start = min(self.selection_start, self.selection_end)
             sel_end = max(self.selection_start, self.selection_end)
-            # antd 语义：选区背景用 colorPrimaryBg
-            sel_color = theme_manager.current_theme.primary_bg
+            # 文本选区背景（专用令牌，兼容亮/暗主题文字可读性）
+            sel_color = theme_manager.current_theme.text_selection_bg
 
         if not full_text and self.placeholder:
             # antd 语义：placeholder 用 colorTextPlaceholder，禁用时用 colorTextDisabled
@@ -2228,7 +2235,10 @@ class Input(Component):
         else:
             # readonly 保持正常视觉（与 Element Plus 一致），仅禁止编辑
             bg_color = theme_manager.current_theme.bg_container
-            border_color = theme_manager.current_theme.primary if self.focused else theme_manager.current_theme.border
+            if self.focused or self._hovered:
+                border_color = theme_manager.current_theme.primary
+            else:
+                border_color = theme_manager.current_theme.border
             text_color_name = "text"
 
         rect = Rect(0, 0, self.width, self.height)
@@ -2370,8 +2380,7 @@ class Input(Component):
 
                 if visible_sel_width > 0:
                     sel_rect = Rect(visible_sel_x, sel_y, visible_sel_width, text_height)
-                    # ✅ antd 语义：选区背景用 colorPrimaryBg
-                    sel_color = theme_manager.current_theme.primary_bg
+                    sel_color = theme_manager.current_theme.text_selection_bg
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
 
             # ✅ text_color_map 仅用于按名称查找（antd 命名）；theme_manager.current_theme.X 已是 Color 实例

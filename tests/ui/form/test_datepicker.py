@@ -175,3 +175,41 @@ class TestDatePickerPanel:
     def test_disabled_cannot_open(self, headless_runner):
         picker, _, _ = self._open(headless_runner, value="2024-06-15", enabled=False)
         assert picker.panel_visible is False
+
+
+class TestDatePickerTriggerTheme:
+    """trigger（含日历图标）的颜色是构建时快照：切主题后必须同步"""
+
+    def test_trigger_and_icon_follow_theme_after_switch(self):
+        from tiny_gui.theme import theme_manager
+
+        d = DatePicker()
+        d.mount()
+        original = theme_manager.current_theme.name
+        try:
+            theme_manager.set_theme("dark")
+            dark = theme_manager.current_theme
+            assert d._trigger.bg_color == dark.bg_container
+            assert d._trigger.border_color == dark.border
+            assert d._trigger_icon.color == dark.text_quaternary
+            assert d._trigger_text.effective_color == dark.text_placeholder
+        finally:
+            theme_manager.set_theme(original)
+            d.unmount()
+
+    def test_hover_border_is_primary(self):
+        from tiny_gui.theme import theme_manager
+
+        d = DatePicker()
+        d._hovered = True
+        d._sync_trigger()
+        assert d._trigger.border_color == theme_manager.current_theme.primary
+
+    def test_listener_removed_on_unmount(self):
+        from tiny_gui.theme import theme_manager
+
+        d = DatePicker()
+        d.mount()
+        assert d._on_theme_changed in theme_manager._listeners
+        d.unmount()
+        assert d._on_theme_changed not in theme_manager._listeners

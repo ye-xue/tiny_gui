@@ -1028,7 +1028,7 @@ class Text(Component):
 
         # ✅ 绘制选择背景：几何来自布局/选择变更时构建的缓存（render 不测量）
         if self.has_selection() and self.selectable:
-            sel_color = theme_manager.current_theme.primary_bg
+            sel_color = theme_manager.current_theme.text_selection_bg
             for sel_x, sel_y, sel_w, sel_h in self._ensure_selection_rects(renderer=None):
                 context.draw_rectangle(Rect(padding_x + sel_x, sel_y, sel_w, sel_h), fill_color=sel_color)
 

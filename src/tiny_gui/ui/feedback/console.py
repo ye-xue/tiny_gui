@@ -17,6 +17,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType, ScrollbarMode, ScrollDirection
@@ -57,15 +58,7 @@ class ConsoleLine:
     @staticmethod
     def _get_type_color(t: ComponentType) -> Color:
         """按类型从当前主题动态解析颜色（主题切换安全）。"""
-        color_map = {
-            ComponentType.DEFAULT: theme_manager.current_theme.text,
-            ComponentType.PRIMARY: theme_manager.current_theme.primary,
-            ComponentType.SUCCESS: theme_manager.current_theme.success,
-            ComponentType.WARNING: theme_manager.current_theme.warning,
-            ComponentType.ERROR: theme_manager.current_theme.error,
-            ComponentType.INFO: theme_manager.current_theme.info,
-        }
-        return color_map.get(t, theme_manager.current_theme.text)
+        return resolve_type_color(t, default_token="text")
 
     @property
     def effective_font_size(self) -> int:
@@ -751,7 +744,7 @@ class Console(Component):
         if start >= len(flat_text) or end <= 0:
             return
 
-        sel_color = theme_manager.current_theme.primary_bg
+        sel_color = theme_manager.current_theme.text_selection_bg
 
         for wl in self._layout_lines:
             text = wl.segment_text
