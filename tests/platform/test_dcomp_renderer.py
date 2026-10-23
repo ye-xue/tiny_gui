@@ -249,18 +249,20 @@ class TestDCompRealWindow:
             comp = dcomp_renderer._compositions[win.hwnd]
             assert comp.layer_order == [BASE_LAYER]
 
-            # 新增浮层：声明新组，由渲染器建组并首绘
+            # 新增浮层：声明新组（token = OverlayLayer），由渲染器建组并首绘
             overlay = Container(width=100, height=60, color=Color(255, 0, 0))
             win.add_child(overlay)
             win.content_stack.push(overlay, layer_name="modal")
+            layer_token = win.overlay_manager.layer_for(overlay)
+            assert layer_token is not None
             win._needs_layout = True
             win.on_paint_requested(win.hwnd)
             comp = dcomp_renderer._compositions[win.hwnd]
-            assert comp.layer_order == [BASE_LAYER, overlay]
+            assert comp.layer_order == [BASE_LAYER, layer_token]
 
             # 浮层内组件请求重绘 → 渲染器只把浮层组标脏（附脏区提示）；base 组保持干净
             overlay.request_repaint()
-            overlay_layer = comp.layers[overlay]
+            overlay_layer = comp.layers[layer_token]
             base_layer = comp.layers[BASE_LAYER]
             assert overlay_layer.dirty is True
             assert overlay_layer.dirty_full is False

@@ -1,15 +1,20 @@
 """浮层宿主（OverlayHost）协议与浮层句柄
 
-B 方案（OverlayHost）的公开契约：
+C 方案（OverlayManager）的公开契约：
 
-- **宿主**：`Window` 承担 OverlayHost 角色——内容与浮层都是窗口组件树中的
-  真实子组件；浮层参与布局、挂载/卸载、resize 通知与事件注册。
-- **浮层栈**：`Window.content_stack` 只记录浮层顺序与 barrier，不保存内容条目。
-- **句柄**：`show_overlay()` 返回 `OverlayHandle`，`close()` 隐藏复用，
-  `dispose()` 销毁并卸载。
+- **宿主**：``Window`` 是对外的 OverlayHost 入口；内部内容根恒为唯一的
+  ``OverlayManager`` 子组件（``Window._children == [manager]``）。
+- **内容区**：普通组件由 ``BaseLayer`` 承载（``window.add_child`` 委托）；
+- **浮层**：每个 ``ContentEntry`` 由 ``OverlayManager`` 持有独立
+  ``OverlayLayer``（单 child，tight 窗口 + child loose 且在 (0, 0)），
+  层序 = 栈序 = z 序。
+- **浮层栈**：``Window.content_stack``（``OverlayManager.stack``）只记录浮层
+  顺序与 barrier，不保存内容条目。
+- **句柄**：``show_overlay()`` 返回 ``OverlayHandle``，``close()`` 隐藏复用，
+  ``dispose()`` 销毁并卸载。
 
-`OverlayHost` 是结构化协议（Protocol）：任何实现以下方法的窗口对象都可作为
-浮层宿主；`Window` 无需显式继承即可满足。
+``OverlayHost`` 是结构化协议（Protocol）：任何实现以下方法的窗口对象都可作为
+浮层宿主；``Window`` 无需显式继承即可满足（内部委托给 ``OverlayManager``）。
 """
 
 from typing import Any, Optional, Protocol, Tuple, runtime_checkable
@@ -54,13 +59,13 @@ class OverlayHandle:
 
 @runtime_checkable
 class OverlayHost(Protocol):
-    """窗口浮层宿主协议（`Window` 结构化实现）。
+    """窗口浮层宿主协议（`Window` 结构化实现，内部委托 `OverlayManager`）。
 
-    浮层是宿主组件树中的真实子组件；宿主要负责：
+    浮层是宿主组件树中的真实子组件（独立 ``OverlayLayer``）；宿主要负责：
 
-    - 把栈外浮层挂到组件树并挂载（入栈即入树）
-    - 出栈时隐藏保留实例、dispose 时移除并卸载
-    - 布局/绘制/命中时按「内容区 → 浮层栈序」处理
+    - 把栈外浮层放进独立层并挂载（入栈即建层）
+    - 出栈时隐藏保留实例、dispose 时移除层并卸载
+    - 布局/绘制/命中时按「内容层 → 浮层栈序」处理
     """
 
     content_stack: Any

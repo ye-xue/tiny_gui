@@ -42,8 +42,8 @@ def capture_timer(win, monkeypatch):
 class TestDialogCommands:
     def test_info_auto_mount_and_show(self, win):
         d = Dialog.info("提示", "内容")
-        assert d.parent is win
-        assert d in win._children
+        assert d.parent is win.overlay_manager.base_layer
+        assert d in win.children
         assert d._is_mounted
         assert d.is_open() is True
         # 内部 Modal 已注册到 Overlay 栈（modal 层，opaque）
@@ -93,7 +93,7 @@ class TestDialogCommands:
         # 模拟延迟到期：销毁回调同步执行
         capture_timer["callback"]()
         assert d.parent is None
-        assert d not in win._children
+        assert d not in win.children
         assert d._modal not in win.content_stack.get_render_list()
 
     def test_destroy_idempotent(self, win):
@@ -108,7 +108,7 @@ class TestDialogCommands:
         d.hide()
         d.show()  # 延迟期间重新打开
         capture_timer["callback"]()
-        assert d.parent is win
+        assert d.parent is win.overlay_manager.base_layer
         assert d._visible is True
 
     def test_create_custom_child(self, win):
@@ -120,7 +120,7 @@ class TestDialogCommands:
 
     def test_explicit_window_accepted(self, win):
         d = Dialog.info("t", "c", window=win)
-        assert d.parent is win
+        assert d.parent is win.overlay_manager.base_layer
 
     def test_requires_window(self):
         # conftest autouse fixture 已清空全局当前窗口，且未传 window=
@@ -142,7 +142,7 @@ class TestShowModal:
     def test_show_and_register(self, win):
         m = show_modal(child=Text(text="面板"))
         assert isinstance(m, Modal)
-        assert m.parent is win
+        assert m.parent is win.overlay_manager.layer_for(m)
         assert m._is_mounted
         assert m.is_open() is True
         assert m in win.content_stack.get_render_list()
@@ -165,9 +165,9 @@ class TestShowModal:
 
     def test_no_window_leak_after_destroy(self, win, capture_timer):
         """销毁后窗口子组件数量恢复（无泄漏）。"""
-        before = len(win._children)
+        before = len(win.children)
         m = show_modal(child=Text(text="面板"))
-        assert len(win._children) == before + 1
+        assert len(win.children) == before + 1
         m.hide()
         capture_timer["callback"]()
-        assert len(win._children) == before
+        assert len(win.children) == before

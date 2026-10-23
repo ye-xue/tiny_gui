@@ -117,13 +117,16 @@ def _make_layered_window(headless_runner):
 
 
 def _add_overlay(win, runner, content_text):
-    """向窗口添加一个 Modal 风格浮层（窗口子组件 + 栈注册），并驱动一帧布局。"""
+    """经 show_overlay 添加一个 Modal 风格浮层（独立 OverlayLayer），并驱动一帧布局。"""
     overlay = Container(child=Text(content_text), width=100, height=50)
-    win.add_child(overlay)
-    win.content_stack.push(overlay, layer_name="modal")
-    win._needs_layout = True  # 真实场景由 show()/request_layout 触发
+    win.show_overlay(overlay, layer="modal")
     runner.pump_frame()
     return overlay
+
+
+def _layer_of(win, component):
+    """浮层组件对应的视觉组 token（OverlayLayer）。"""
+    return win.overlay_manager.layer_for(component)
 
 
 class TestLayeredWindowRendering:
@@ -149,27 +152,29 @@ class TestLayeredWindowRendering:
         runner.pump_frame()
 
         overlay = _add_overlay(win, runner, "popup")
+        layer = _layer_of(win, overlay)
 
         # 声明列表含新浮层（自底向上：base 在前，栈序在后）
-        assert renderer.declared_tokens == [BASE_LAYER, overlay]
+        assert renderer.declared_tokens == [BASE_LAYER, layer]
         # 布局帧全量重绘：base + 浮层
-        assert set(renderer.frames[-1]) == {BASE_LAYER, overlay}
-        assert "popup" in renderer.layer_context(overlay).texts()
+        assert set(renderer.frames[-1]) == {BASE_LAYER, layer}
+        assert "popup" in renderer.layer_context(layer).texts()
 
     def test_dirty_overlay_marks_and_paints_only_its_group(self, headless_runner):
         win, runner, renderer, _text = _make_layered_window(headless_runner)
         runner.pump_frame()
         overlay = _add_overlay(win, runner, "popup")
+        layer = _layer_of(win, overlay)
 
         renderer.frames.clear()
         overlay._children[0].request_repaint()
 
-        # 归因到浮层 token 并上报渲染器（附带脏区提示）
+        # 归因到浮层视觉组并上报渲染器（附带脏区提示）
         hwnd, token, rect = renderer.dirty_marks[-1]
-        assert (hwnd, token) == (win.hwnd, overlay)
+        assert (hwnd, token) == (win.hwnd, layer)
         assert rect is not None and rect.x == 0 and rect.y == 0 and rect.width > 0
         runner.pump_frame()
-        assert renderer.frames[-1] == [overlay]  # base 未参与绘制
+        assert renderer.frames[-1] == [layer]  # base 未参与绘制
 
     def test_dirty_base_marks_and_paints_only_base(self, headless_runner):
         win, runner, renderer, text = _make_layered_window(headless_runner)
@@ -189,6 +194,7 @@ class TestLayeredWindowRendering:
         win, runner, renderer, text = _make_layered_window(headless_runner)
         runner.pump_frame()
         overlay = _add_overlay(win, runner, "popup")
+        layer = _layer_of(win, overlay)
 
         renderer.frames.clear()
         all_dirty_before = renderer.all_dirty_calls
@@ -196,7 +202,7 @@ class TestLayeredWindowRendering:
 
         runner.pump_frame()
         assert renderer.all_dirty_calls == all_dirty_before + 1
-        assert set(renderer.frames[-1]) == {BASE_LAYER, overlay}
+        assert set(renderer.frames[-1]) == {BASE_LAYER, layer}
 
     def test_overlay_removal_converges_by_declaration(self, headless_runner):
         win, runner, renderer, _text = _make_layered_window(headless_runner)
@@ -208,14 +214,15 @@ class TestLayeredWindowRendering:
         renderer.frames.clear()
         runner.pump_frame()
 
-        # 声明列表收敛为 [base]；被移除组不再绘制（base 干净 → 本帧不绘制任何组）
+        # 声明列表收敛为 [base]；被移除组不再绘制（出栈 hide 触发布局帧，base 全量重绘）
         assert renderer.declared_tokens == [BASE_LAYER]
-        assert renderer.frames[-1] == []
+        assert renderer.frames[-1] == [BASE_LAYER]
 
     def test_repaint_during_paint_defers_and_reports(self, headless_runner):
         win, runner, renderer, text = _make_layered_window(headless_runner)
         runner.pump_frame()
         overlay = _add_overlay(win, runner, "popup")
+        layer = _layer_of(win, overlay)
 
         # 模拟绘制周期内请求：挂起补帧标记 + 脏标记仍上报渲染器
         win._painting = True
@@ -227,10 +234,10 @@ class TestLayeredWindowRendering:
 
         assert win._pending_repaint is True
         reported = [token for _hwnd, token, _rect in renderer.dirty_marks]
-        assert overlay in reported and BASE_LAYER in reported
+        assert layer in reported and BASE_LAYER in reported
 
         runner.pump_frame()
-        assert set(renderer.frames[-1]) == {BASE_LAYER, overlay}
+        assert set(renderer.frames[-1]) == {BASE_LAYER, layer}
 
     def test_repaint_reports_damage_rect(self, headless_runner):
         """组件 repaint 附带脏区提示（组件在层内的绘制范围，逻辑像素）"""
@@ -274,6 +281,7 @@ class TestLayeredWindowRendering:
         win, runner, renderer, _text = _make_layered_window(headless_runner)
         runner.pump_frame()
         overlay = _add_overlay(win, runner, "popup")
+        layer = _layer_of(win, overlay)
 
         overlay.visible = False
         runner.pump_frame()  # 隐藏帧：表面保留、不绘制
@@ -282,7 +290,7 @@ class TestLayeredWindowRendering:
         overlay.request_repaint()  # 模拟淡出完成帧：visible 已 False 但仍标脏
         runner.pump_frame()
 
-        assert renderer.frames[-1] == [overlay]
+        assert renderer.frames[-1] == [layer]
 
 
 
@@ -350,14 +358,16 @@ class TestAnimationFrameInvalidation:
 
         message.show("hello", duration=100000)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
+        layer = _layer_of(win, message)
+        assert layer is not None
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()
         runner.pump_frame()  # 动画帧：入场 listener 标脏消息浮层
 
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
-        assert message in marks
-        assert renderer.frames[-1] == [message]
+        assert layer in marks
+        assert renderer.frames[-1] == [layer]
 
     def test_message_animation_dirty_rect_covers_centered_box(self, headless_runner):
         """回归：消息在窗口内水平居中绘制（超出自身布局框），分层脏区必须覆盖
@@ -372,11 +382,12 @@ class TestAnimationFrameInvalidation:
 
         message.show("hello", duration=100000)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
+        layer = _layer_of(win, message)
 
         renderer.dirty_marks.clear()
         runner.pump_frame()  # 动画帧：入场 listener 上报消息浮层脏区
 
-        marks = [(token, rect) for _hwnd, token, rect in renderer.dirty_marks if token is message]
+        marks = [(token, rect) for _hwnd, token, rect in renderer.dirty_marks if token is layer]
         assert marks
         _token, rect = marks[-1]
         msg = message.active_messages[0]
@@ -398,6 +409,7 @@ class TestAnimationFrameInvalidation:
         message.show("hello", duration=100000)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
         msg = message.active_messages[0]
+        layer = _layer_of(win, message)
         # 入场动画直接置为完成态（聚焦退出动画本身，reverse 从当前进度反向）
         msg["_anim_ctrl"]._elapsed = msg["_anim_ctrl"]._duration
 
@@ -409,8 +421,8 @@ class TestAnimationFrameInvalidation:
         runner.pump_frame()  # 退出动画帧：仍逐帧标脏消息浮层
         assert msg in message.active_messages
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
-        assert message in marks
-        assert renderer.frames[-1] == [message]
+        assert layer in marks
+        assert renderer.frames[-1] == [layer]
 
         # 推进到退场动画自然完成（on_end）→ 真正移除
         ctrl = msg["_anim_ctrl"]
@@ -431,14 +443,16 @@ class TestAnimationFrameInvalidation:
         win.add_child(modal)
         modal.show()
         runner.pump_frame()  # 布局帧：对话框上屏 + 启动淡入动画
+        layer = _layer_of(win, modal)
+        assert layer is not None
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()
         runner.pump_frame()  # 动画帧：淡入 listener 标脏浮层视觉组
 
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
-        assert modal in marks
-        assert renderer.frames[-1] == [modal]
+        assert layer in marks
+        assert renderer.frames[-1] == [layer]
 
     def test_modal_hide_animation_marks_overlay_layer(self, headless_runner):
         """回归：dialog/modal 淡出同样必须逐帧标脏，否则关闭时浮层冻结残留。"""
@@ -451,6 +465,7 @@ class TestAnimationFrameInvalidation:
         win.add_child(modal)
         modal.show()
         runner.pump_frame()
+        layer = _layer_of(win, modal)
         # 跳过淡入动画（直接置完成态），聚焦淡出逐帧标脏
         modal._anim_ctrl.stop()
         modal._anim_ctrl._elapsed = modal._anim_ctrl._duration
@@ -463,8 +478,8 @@ class TestAnimationFrameInvalidation:
         runner.pump_frame()  # 动画帧：淡出 listener 标脏浮层视觉组
 
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
-        assert modal in marks
-        assert renderer.frames[-1] == [modal]
+        assert layer in marks
+        assert renderer.frames[-1] == [layer]
 
     def test_scrollbar_fade_animation_marks_base_layer(self, headless_runner):
         """回归：Scrollbar 自动隐藏淡出必须逐帧标脏（AUTO 模式延迟后启动淡出）。"""
@@ -512,6 +527,7 @@ class TestTooltipBubbleLayerInvalidation:
         runner.pump_frame()  # 新浮层组上屏
         bubble = tooltip._overlay
         assert bubble is not None
+        layer = _layer_of(win, bubble)
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()
@@ -520,8 +536,8 @@ class TestTooltipBubbleLayerInvalidation:
         runner.pump_frame()
 
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
-        assert bubble in marks
-        assert bubble in renderer.frames[-1]
+        assert layer in marks
+        assert layer in renderer.frames[-1]
 
     def test_hide_removes_bubble_layer(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=320, height=240)
@@ -533,11 +549,12 @@ class TestTooltipBubbleLayerInvalidation:
         tooltip.show(100, 100)
         runner.pump_frame()
         bubble = tooltip._overlay
-        assert bubble in renderer.declared_tokens
+        layer = _layer_of(win, bubble)
+        assert layer in renderer.declared_tokens
 
         tooltip.hide()
         runner.pump_frame()
-        assert bubble not in renderer.declared_tokens
+        assert layer not in renderer.declared_tokens
 
     def test_select_option_tooltip_switch_repaints_bubble_layer(self, headless_runner):
         """demo_select 场景：两条截断长选项间移动时 tooltip 浮层必须重绘。"""
@@ -566,6 +583,7 @@ class TestTooltipBubbleLayerInvalidation:
         runner.pump_frame()
         bubble = tooltip._overlay
         assert bubble is not None
+        bubble_layer = _layer_of(win, bubble)
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()
@@ -580,8 +598,8 @@ class TestTooltipBubbleLayerInvalidation:
         runner.pump_frame()
 
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
-        assert bubble in marks
-        assert bubble in renderer.frames[-1]
+        assert bubble_layer in marks
+        assert bubble_layer in renderer.frames[-1]
 
         # 移到未截断选项：tooltip 隐藏，气泡浮层随声明列表收敛移除
         renderer.dirty_marks.clear()
@@ -592,5 +610,5 @@ class TestTooltipBubbleLayerInvalidation:
         )
         assert tooltip._visible_tooltip is False
         runner.pump_frame()
-        assert bubble not in renderer.declared_tokens
+        assert bubble_layer not in renderer.declared_tokens
 

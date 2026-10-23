@@ -58,7 +58,7 @@
 | 层级 | 职责 | 示例模块 |
 | :--- | :--- | :--- |
 | **平台层 (Platform)** | **翻译与转发**。负责调用操作系统 API，将底层消息转换为框架统一的 `Event` 对象，并分发给对应的 `Window`。**严禁包含任何 UI 业务逻辑。** | `window_manager.py`, `rendering.py` |
-| **窗口层 (Window)** | **调度与管理**。作为根组件，管理其内部的生命周期、渲染循环、焦点状态 (`FocusManager`) 与浮层宿主职责（`OverlayHost`：内容与浮层都是窗口树子组件，`ContentStack` 只记录浮层顺序/barrier）。它是 UI 逻辑的入口。 | `window.py` |
+| **窗口层 (Window)** | **调度与管理**。作为根组件，管理其内部的生命周期、渲染循环、焦点状态 (`FocusManager`) 与浮层宿主职责（`OverlayHost`：唯一内容根为 `OverlayManager`，内容挂 `BaseLayer`、每个浮层条目挂独立 `OverlayLayer`；`ContentStack` 只记录浮层顺序/barrier）。它是 UI 逻辑的入口。 | `window.py` |
 | **组件层 (Component)** | **自治与表现**。每个组件负责自身的布局计算、事件响应和视觉渲染。组件应尽可能保持无状态或状态内聚。 | `input.py`, `button.py`, `core.py` |
 
 **关键规则：**
@@ -777,7 +777,7 @@ breath.update(opacity=0.5)   # 默认保留循环配置 → 继续呼吸（幅�
 | 逐帧连续变化（透明度/位移/旋转/尺寸等） | `core/animation.py` | `AnimationController` + `Tween`/`CurvedAnimation` 自驱动（参考 `Collapse`/`_overlay_base`），或 `AnimatedProps` 包裹子组件隐式动画 |
 | 定时点触发（N 秒后隐藏/切换/闪烁） | `core/timer_manager.py`（经 `window.timer_manager`） | `set_timer` / `set_interval`，用毕 `kill_timer` 清理，组件 `on_unmount` 兜底 |
 | 焦点与鼠标捕获 | `core/focus_manager.py` | `window.focus_manager.request_focus` / `request_mouse_capture` / `release_mouse_capture` |
-| 浮层展示 | `core/content_stack.py`（ContentStack）+ `Window` 宿主 | 继承 `_OverlayComponentBase`、`Window.show_overlay()` 或 `Portal`；浮层是窗口树子组件，布局/生命周期归树 |
+| 浮层展示 | `core/content_stack.py`（ContentStack）+ `ui/overlay/overlay_manager.py`（OverlayManager / OverlayLayer） | 继承 `_OverlayComponentBase`、`Window.show_overlay()` 或 `Portal`；每个浮层条目由独立 `OverlayLayer` 承载，布局/生命周期归树 |
 | 主线程调度 / 后台任务 | `core/event_loop.py`、`core/scheduler.py`、`core/background.py` | `event_loop.post_event` / `run_in_background` 回主线程写值 |
 | 属性响应式绑定 | `core/reactive.py` + `core/binding.py` | 直接赋值，由 `_wrap_property_setter` 自动处理（见 §4），组件不得自行订阅 |
 
@@ -1384,26 +1384,47 @@ class Modal(_OverlayComponentBase):
 - **`_on_show`/`_on_hide` 钩子**替代在 `show()`/`hide()` 中直接调用回调，保持基类方法的一致性
 - **property 赋值必须在 `super().__init__()` 之后**：`_wrap_property_setter` 包装后的 setter 需要 `_reactive_bindings` 已初始化
 
-#### 浮层宿主（OverlayHost）模型与不变量
+#### 浮层宿主模型（C 方案：Window → OverlayManager → BaseLayer / OverlayLayer）
 
-窗口内容模型（B 方案）：**Window 就是 OverlayHost**（`ui/overlay_host.py` 提供 `OverlayHost` 运行时协议与 `OverlayHandle`）。内容与浮层都是 `Window._children` 中的真实组件；`ContentStack`（`window.content_stack`，`core/content_stack.py`）只记录浮层顺序与 barrier，不保存内容条目、不做镜像：
+窗口树形固定为：
 
-- **内容区**：`Window.add_child()` / `insert_child()` / `replace_child()` 直接维护组件树（布局、挂载、卸载、resize 通知全部归树）。`ContentStack.content_entries` 恒为空（兼容属性），`add_content` / `ContentEntry.is_content` / `layer_name="base"` 已移除
-- **浮层**：浮层组件经 `_overlay_layer_name` 挂载自注册，或 `push()` / `Window.show_overlay()` 直推。浮层若尚未入树，宿主会自动 `add_child` 并挂载；若已由树拥有（Dialog 的 Modal），只记录层级，不改父链（`ContentEntry.added=False`）
-- **顺序**：`ContentStack.entries` 是浮层顺序的唯一权威；内容区顺序取 `_children`（过滤浮层）。`push` / `move_to_front` / `move_to_back` / `reorder` 只操作浮层列表，不再有分区归一化
-- **barrier（原 opaque）**：`ContentEntry.barrier` 控制拦截下层交互；`opaque` 保留为兼容别名。`is_blocked_by_opaque` 对内容组件检查“是否存在可见 barrier 浮层”，对浮层条目检查“栈中其上是否有 barrier”
-- **渲染映射（渲染器零感知，视觉组集合不变）**：内容区 → `BASE_LAYER`；每个浮层条目 → 独立视觉组。`Window._layer_dirty_reports` 归因取「最内层浮层祖先 + 嵌套浮层保守全标」；内容区组件无浮层祖先时归 `BASE_LAYER`
-- **命中**：`Window.find_component_at` 先逆序遍历浮层栈（barrier 未命中即返回 None），再逆序遍历内容区子组件；浮层与内容都是树组件，不再有“未注册兜底”路径
+```text
+Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / 动画）
+└── OverlayManager（内容根，唯一直接子组件，tight = 窗口）
+    ├── BaseLayer（内容区，tight = 窗口，多 child）
+    ├── OverlayLayer(entry#1)（tight = 窗口，单 child）
+    └── OverlayLayer(entry#2) ...
+```
 
-#### 浮层生命周期契约（OverlayHost / B 方案）
+| 组件 | 职责 |
+|:---|:---|
+| `Window` | 平台窗口、事件循环、`FocusManager`、`TimerManager`、`AnimationManager`、renderer、主题监听、帧调度；内容/浮层职责全部委托 manager（`ui/window.py`） |
+| `OverlayManager` | 内容根；持有 `ContentStack`；维护 `BaseLayer` + `OverlayLayer` 列表；统一 layout / paint / hit-test；`visual_layers()` 声明视觉组（`ui/overlay/overlay_manager.py`） |
+| `BaseLayer` | 内容区视觉层：多个子组件按树序布局/绘制；对命中透明 |
+| `OverlayLayer` | 单个浮层条目的视觉层：一个 child，loose 窗口约束 + `(0, 0)`；`visual_token` 返回层自身；对命中透明 |
+| `ContentStack` | 留在 `core/` 的纯模型：entry 顺序、barrier、宿主协调（宿主改为 `OverlayManager`） |
+
+关键不变量：
+
+- **单根**：`Window._children == [OverlayManager]`；内容与浮层都在 manager 子树内。
+- **单层单 entry**：一个 `ContentEntry` 对应一个 `OverlayLayer`，`ContentStack.entries` 顺序即 z 序（渲染/命中/视觉组声明一致）。
+- **约束**：manager / layer 自身 tight 窗口尺寸；layer 的 child 收到 **loose** 窗口约束并定位 `(0, 0)`（坐标系与重构前一致，浮层仍按窗口坐标绘制）。
+- **命中三态**（`OverlayManager.find_component_at(x, y, fallback)`）：命中浮层组件 → 返回该组件；barrier 条目未命中 → 返回 `None`（不穿透）；其余未命中 → `BaseLayer`，再到 fallback（通常为 Window）。
+- **焦点遮挡按 layer index**：内容组件看所有可见 barrier 条目；浮层组件只看其上方条目的 barrier（浮层子树不被自身 barrier 挡住）。
+- **视觉组**：内容区 → `BASE_LAYER`；浮层子树 → 最近的 `OverlayLayer`（`Window._layer_dirty_reports` 沿父链归因，隐藏但仍在栈中的层照常归一）。
+- **公开 API 兼容**：`Window.add_child` / `children` / `insert_child` / `remove_child` / `show_overlay` / `hide_overlay` / `dispose_overlay` / `content_stack` / `overlays` 行为不变；`Window.children` 是兼容扁平视图（内容 + 活动浮层），`Window._children` 内部只有 manager。
+- **Dialog 是控制器**（§13 下）：`Modal` 是 layer entry，`Dialog` 自身 0×0、不注册、不转发布局/绘制/命中；`on_mount` 把 Modal `push(show=False)` 入栈，`on_unmount` 时 `dispose`。
+
+#### 浮层生命周期契约（OverlayHost / C 方案）
 
 所有浮层（含不继承本基类、直接 push 的自定义浮层，如 `_SelectOverlay` / `_MenuPopupOverlay`）遵循统一契约：
 
-- **入栈即入树**：`ContentStack.insert()` / `push()` 通过宿主 `_attach_overlay_component()` 确保组件已挂到窗口树并幂等 `mount()`；浮层从此参与 `Window.layout()`、resize 通知与事件注册
-- **出栈不销毁**：`pop()` / `remove()` 出栈并隐藏栈拥有的组件（`visible=False`，保留实例供复用）；不调用 `unmount()`。树内组件（Modal 等）只移除条目，可见性由所有者控制
-- **销毁走 `dispose`**：`ContentStack.dispose(component)` 出栈；若组件由栈挂载（`entry.added=True`）则从窗口树移除并卸载，否则只移除条目（销毁权归树所有者）。组件所有者（Select/Menu/Tooltip/Popover/Picker）在 `on_unmount` 中调用 `dispose`，避免隐藏浮层残留
+- **入栈即建层挂载**：`ContentStack.insert()` / `push()` 经 `OverlayManager._attach_overlay_entry()` 确保组件已挂载在独立 `OverlayLayer` 中（组件在调用方 context 作用域内 `mount()`，Portal/Provider 语义不变）；已属于内容区/旧父组件的组件会被摘下改由层持有（不卸载）
+- **出栈不销毁**：`pop()` / `remove()` 出栈并隐藏组件（`visible=False`），**layer 保留**（实例与层表面可复用）；不调用 `unmount()`
+- **销毁走 `dispose`**：`ContentStack.dispose(component)` 出栈并卸载层子树、从 manager 移除。组件所有者（Select/Menu/Tooltip/Popover/Picker/Message 等）在 `on_unmount` 中调用 `dispose`，避免隐藏层残留
+- **`added` 语义**：`ContentEntry.added=True` 表示层子树由 manager 拥有（stack-only 浮层）；出栈后仍保留在 `stack.host_added` 中，`dispose` 可继续清理
 - **动态子组件自动挂载**：`Component.add_child()` / `insert_child()` / `replace_child()` 在父组件已挂载时自动挂载新子组件（与 `remove_child` 自动卸载对称），浮层内重建子树（选项面板等）无需手动 `mount()`
-- **窗口销毁统一卸载**：浮层是树子组件，`Window.unmount()` 通过组件树统一卸载（含隐藏浮层）；`Window.close()` 清理浮层栈元数据。不再存在“扫描栈内非树组件”的兜底路径
+- **窗口销毁统一卸载**：浮层是树子组件，`Window.unmount()` 通过组件树统一卸载（含隐藏层；未挂载窗口也会闭合已主动挂载后代的生命周期）；`Window.close()` 清理浮层栈元数据。不存在“扫描栈内非树组件”的兜底路径
 
 #### 单窗口架构：get_root_window O(1) 查找（P2-3 定调方案 A）
 
@@ -2228,7 +2249,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
-| 窗口内容 | 基础内容走 `add_child`/`insert_child`/`replace_child`（只维护组件树，无栈条目）；浮层声明 `_overlay_layer_name` 自注册，或用 `Window.show_overlay()` / `Portal`；浮层也是窗口树子组件（布局/生命周期归树） | §13 |
+| 窗口内容 | 基础内容走 `add_child`/`insert_child`/`replace_child`（落在 `BaseLayer`，无栈条目）；浮层声明 `_overlay_layer_name` 自注册，或用 `Window.show_overlay()` / `Portal`；每个浮层条目由独立 `OverlayLayer` 承载（布局/生命周期归 manager 子树） | §13 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入；从 `platform.rendering` 导入值类型会 `ImportError` | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
 | 语义色纪律 | 语义色只表达状态与意图：主操作唯一（其余 default）、红色仅破坏性操作、同级指标统一字号颜色、禁止装饰性多色 | §6 |
@@ -2535,7 +2556,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 所有历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误 | core/theme 与全部 ui 模块已收敛；`tiny_gui.ui.display.virtual_table.*` 暂以 override 基线化（Mixin 宿主属性专项重构后再摘除），其余模块禁止新增错误 |
-| `pytest` | 全部通过 | 4977 collected / 4971 passed, 6 skipped（2026-10-17 实测） |
+| `pytest` | 全部通过 | 4999 collected / 4993 passed, 6 skipped（2026-10-23 实测） |
 
 **修复建议顺序**（当门禁失败时）：
 

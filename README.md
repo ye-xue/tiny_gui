@@ -17,7 +17,7 @@
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - WindowManager 自动转换鼠标坐标
-- 📊 **浮层宿主（OverlayHost）** - 内容与浮层都是窗口树组件；浮层优先级/barrier 统一，布局与生命周期归组件树
+- 📊 **浮层宿主（OverlayHost）** - `Window` → `OverlayManager` → `BaseLayer` / `OverlayLayer`；浮层按栈序合成，布局与生命周期归 manager 子树
 - 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 - 🔄 **后台任务** - Web Worker 风格，后台执行耗时操作，结果安全回主线程
 - 🪟 **平台抽象层** - `ISystem` / `IWindow` / `IRenderer` 接口解耦，便于扩展其他平台
@@ -375,21 +375,21 @@ theme_manager.set_theme('my_theme')
 
 ### 浮层宿主：OverlayHost
 
-窗口的**全部内容**都是 `Window` 组件树中的真实子组件：普通页面通过
-`window.add_child()` 加入内容区，浮层通过 `window.show_overlay()` / `Portal`
-加入窗口树。`ContentStack`（`window.content_stack`）只记录**浮层顺序**与
-**barrier**（是否拦截下层交互），内容区不再注册栈条目，也不存在栈外组件。
-`Window` 结构化实现 `ui/overlay_host.py` 的 `OverlayHost` 协议（无额外 host
-组件包裹层，避免重复布局转发）。
+窗口的**唯一内容根**是 `OverlayManager`：普通页面通过 `window.add_child()`
+加入 `BaseLayer`，浮层通过 `window.show_overlay()` / `Portal` 入栈，每个浮层
+条目由独立 `OverlayLayer` 承载。`ContentStack`（`window.content_stack`）只记录
+**浮层顺序**与 **barrier**（是否拦截下层交互），不镜像内容。`Window` 结构化
+实现 `ui/overlay_host.py` 的 `OverlayHost` 协议作为公开入口，内部委托
+`OverlayManager`（无额外 host 组件包裹层）。
 
 ```python
-# 内容区：组件树管理（布局/挂载/卸载）
+# 内容区：挂在 BaseLayer（布局/挂载/卸载归 manager 子树）
 window.add_child(Column(children=[...]))
 
-# 浮层：入栈即入窗口树，参与布局/命中/卸载
+# 浮层：入栈即创建独立 OverlayLayer，参与布局/命中/卸载
 handle = window.show_overlay(panel, layer="modal", barrier=True)
-handle.close()     # 隐藏，实例保留
-handle.dispose()   # 销毁并从窗口树移除
+handle.close()     # 隐藏，实例与 layer 保留
+handle.dispose()   # 销毁并移除 layer
 
 # 底层 API（高级）
 window.content_stack.push(component, layer_name="tooltip")
@@ -412,7 +412,8 @@ window.content_stack.pop(component)
 | `fullscreen` | True | 全屏覆盖 |
 
 > `opaque` 是 `barrier` 的兼容别名；内容区不是浮层层级，`layer_name="base"`
-> 已被移除。浮层参与 `Window.layout()` 与窗口 resize 通知，不再需要宿主手工布局。
+> 已被移除。浮层由独立 `OverlayLayer` 承载并参与 manager 布局与窗口 resize
+> 通知，不再需要宿主手工布局。
 
 **Message 多消息示例：**
 
@@ -993,7 +994,7 @@ tiny_gui/
 │   │   ├── background.py          # 后台任务管理 ⭐
 │   │   ├── router.py             # 路由系统
 │   │   ├── timer_manager.py      # 定时器管理
-│   │   └── content_stack.py      # 浮层顺序/barrier（Window 承担 OverlayHost 宿主）
+│   │   └── content_stack.py      # 浮层顺序/barrier（宿主实现为 OverlayManager）
 │   ├── platform/          # 平台适配层
 │   │   ├── rendering.py        # IGraphicsContext / IRenderer / Path 接口
 │   │   ├── system.py          # ISystem / IWindow 接口

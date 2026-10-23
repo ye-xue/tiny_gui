@@ -3,12 +3,12 @@
 """
 OverlayHost / show_overlay 完整演示
 
-展示 B 方案（OverlayHost）的核心用法：
+展示 C 方案（Window → OverlayManager → OverlayLayer）的核心用法：
 
-1. 自定义浮层就是普通 Component：参与 Window.layout / 命中 / 卸载
+1. 自定义浮层就是普通 Component：由独立 OverlayLayer 承载，参与布局 / 命中 / 卸载
 2. window.show_overlay(...) 返回 OverlayHandle：close() 隐藏复用，dispose() 销毁
 3. barrier=True / False 的交互差异（非模态提示点击外部会穿透）
-4. 内置 Select 的下拉浮层与新模型共存
+4. 内置 Select 的下拉浮层与 manager / layer 模型共存
 
 运行：
     python examples/feedback/demo_overlay_host.py
@@ -33,8 +33,10 @@ from tiny_gui.ui import (
 class DemoOverlay(Component):
     """自定义浮层：全窗口绘制遮罩 + 居中卡片。
 
-    它没有继承任何浮层基类，只是一个普通 Component：
-    - `layout()` 接收窗口约束，自行决定遮罩与卡片位置
+    它没有继承任何浮层基类，只是一个普通 Component；入栈后由独立的
+    OverlayLayer 持有（layer 与自身都在 (0,0)，layer 收到 tight 窗口约束，
+    自身收到 loose 窗口约束）：
+    - `layout()` 按窗口约束自行决定遮罩与卡片位置
     - `find_component_at()` 只命中卡片内部；卡片外返回 None（是否拦截由 barrier 决定）
     - `render()` 画遮罩与卡片
     """
@@ -144,7 +146,7 @@ def create_demo_window():
     )
 
     def show_modal():
-        # 入栈即入窗口树；再次调用会复用同一实例并移到栈顶
+        # 入栈即为该条目创建/复用 OverlayLayer；再次调用会把条目移到栈顶
         _hide_current()
         holder["handle"] = window.show_overlay(notice, layer="modal", barrier=True)
         set_status("已显示 modal：barrier=True，阻止下层交互")
@@ -159,7 +161,7 @@ def create_demo_window():
             Text(text="OverlayHost 浮层宿主演示", font_size=24, bold=True),
             SizedBox(height=5),
             Text(
-                text="浮层是窗口组件树中的真实子组件；show_overlay 返回 OverlayHandle",
+                text="浮层由独立 OverlayLayer 承载；show_overlay 返回 OverlayHandle",
                 type="info",
                 font_size=14,
             ),
@@ -206,7 +208,7 @@ def create_demo_window():
         height=620,
         children=[ListView(padding=20, child=content)],
     )
-    # 内置 Select 的 dropdown 浮层会在点击时由 content_stack 自动入树
+    # 内置 Select 的 dropdown 浮层会在点击时由 content_stack 入栈并创建独立 OverlayLayer
     return window
 
 

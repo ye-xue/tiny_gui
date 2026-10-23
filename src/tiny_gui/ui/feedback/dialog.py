@@ -23,6 +23,10 @@ class Dialog(_OverlayComponentBase):
     """
     对话框组件 - 基于 Modal 的模态对话框
 
+    控制器模型：Dialog 自身是 0×0 内容组件，只负责构建内容与生命周期；
+    内部 Modal 作为浮层条目由 OverlayManager 放入独立 OverlayLayer，
+    统一布局/绘制/命中。
+
     特性：
     - 基于 Modal 遮罩层，阻止底层交互
     - 支持多种类型（info/success/warning/error/confirm）
@@ -46,7 +50,7 @@ class Dialog(_OverlayComponentBase):
 
     """
 
-    # Dialog 通过内部 Modal 间接注册到浮层栈（content_stack），自身不注册
+    # Dialog 是控制器，自身不注册；内部 Modal 以 modal 层级注册
     _overlay_layer_name = None
 
     # ── 声明式属性（reactive_attr）──
@@ -139,8 +143,6 @@ class Dialog(_OverlayComponentBase):
 
         self._build_dialog_content()
 
-        self.on(EventType.KEY_DOWN, self._handle_key_down)
-
     @property
     def type(self) -> DialogType:
         return self._type
@@ -148,11 +150,7 @@ class Dialog(_OverlayComponentBase):
     @type.setter
     def type(self, value: DialogType):
         self._type = self.convert_enum(value, DialogType)
-        was_visible = self.visible
-        self._build_dialog_content()
-        if was_visible and self._modal is not None:
-            self._modal.show()
-        self.request_layout()
+        self._rebuild_modal()
 
     @property
     def dialog_type(self) -> DialogType:
@@ -185,11 +183,7 @@ class Dialog(_OverlayComponentBase):
     @title.setter
     def title(self, value: str):
         self._title = value
-        was_visible = self.visible
-        self._build_dialog_content()
-        if was_visible and self._modal is not None:
-            self._modal.show()
-        self.request_layout()
+        self._rebuild_modal()
 
     @property
     def content(self) -> str:
@@ -198,11 +192,7 @@ class Dialog(_OverlayComponentBase):
     @content.setter
     def content(self, value: str):
         self._content = value
-        was_visible = self.visible
-        self._build_dialog_content()
-        if was_visible and self._modal is not None:
-            self._modal.show()
-        self.request_layout()
+        self._rebuild_modal()
 
     @property
     def close_on_click_mask(self) -> bool:
@@ -222,11 +212,7 @@ class Dialog(_OverlayComponentBase):
     @show_close_button.setter
     def show_close_button(self, value: bool):
         self._show_close_button = value
-        was_visible = self.visible
-        self._build_dialog_content()
-        if was_visible and self._modal is not None:
-            self._modal.show()
-        self.request_layout()
+        self._rebuild_modal()
 
     @property
     def dialog_width(self) -> Optional[int]:
@@ -235,11 +221,7 @@ class Dialog(_OverlayComponentBase):
     @dialog_width.setter
     def dialog_width(self, value: Optional[int]):
         self._dialog_width = value
-        was_visible = self.visible
-        self._build_dialog_content()
-        if was_visible and self._modal is not None:
-            self._modal.show()
-        self.request_layout()
+        self._rebuild_modal()
 
     @property
     def effective_dialog_width(self) -> int:
@@ -255,11 +237,7 @@ class Dialog(_OverlayComponentBase):
     @confirm_text.setter
     def confirm_text(self, value: str):
         self._confirm_text = value
-        was_visible = self.visible
-        self._build_dialog_content()
-        if was_visible and self._modal is not None:
-            self._modal.show()
-        self.request_layout()
+        self._rebuild_modal()
 
     @property
     def cancel_text(self) -> str:
@@ -268,11 +246,7 @@ class Dialog(_OverlayComponentBase):
     @cancel_text.setter
     def cancel_text(self, value: str):
         self._cancel_text = value
-        was_visible = self.visible
-        self._build_dialog_content()
-        if was_visible and self._modal is not None:
-            self._modal.show()
-        self.request_layout()
+        self._rebuild_modal()
 
     def _build_dialog_content(self):
         from ..display import Text
@@ -379,26 +353,60 @@ class Dialog(_OverlayComponentBase):
             on_close=self._handle_close,
             on_click_mask=self._handle_mask_click,
         )
-        # 虚拟子组件也建立父链：Modal 是 Dialog 逻辑子树的一部分（布局/事件由
-        # Dialog 转发），只是不作为 _children 绘制。父链让浮层宿主能识别它
-        # “已由组件树拥有”，避免再次 add_child 到 Window 或强制显示。
-        self._modal.parent = self
+        # ESC 监听挂在 Modal：键盘事件沿焦点路径/树遍历到达浮层条目
+        self._modal.on(EventType.KEY_DOWN, self._handle_key_down)
+
+    # ==================== Modal 生命周期（控制器职责） ====================
+
+    def _register_modal(self, show: bool = False):
+        """把内部 Modal 注册为浮层条目（注册不隐含显示）。"""
+        modal = self._modal
+        if modal is None:
+            return
+        root = self.get_root_window()
+        if root is None or not hasattr(root, "content_stack"):
+            return
+        root.content_stack.push(modal, layer_name="modal", show=False)
+        if show and not modal.is_open():
+            modal.show()
+
+    def _dispose_modal(self, modal: Optional[Modal]):
+        """销毁内部 Modal（出栈并从管理器层树卸载；无窗口时本地卸载兜底）。"""
+        if modal is None:
+            return
+        root = modal.get_root_window() or self.get_root_window()
+        stack = getattr(root, "content_stack", None) if root is not None else None
+        if stack is not None and (stack.contains(modal) or modal in stack.host_added):
+            stack.dispose(modal)
+            return
+        if getattr(modal, "_is_mounted", False):
+            modal.unmount()
+
+    def _rebuild_modal(self):
+        """重建内部 Modal（属性/主题变化）：保留原先的显示状态。"""
+        was_visible = self.visible
+        self._dispose_modal(self._modal)
+        self._build_dialog_content()
+        if self._is_mounted:
+            self._register_modal()
+        if was_visible:
+            self.show()
+        if getattr(self, "_is_mounted", False):
+            self.request_layout()
 
     def on_mount(self):
-        """挂载时注册主题监听：主题切换时重建内容（构建期烘焙的主题色/字号需要刷新）。"""
+        """挂载时注册 Modal 条目与主题监听（构建期烘焙的主题色/字号需刷新）。"""
         super().on_mount()
+        self._register_modal(show=self._visible)
         theme_manager.add_listener(self._on_theme_changed)
 
     def on_unmount(self):
         theme_manager.remove_listener(self._on_theme_changed)
+        self._dispose_modal(self._modal)
         super().on_unmount()
 
     def _on_theme_changed(self, theme_name: str):
-        was_visible = self.visible
-        self._build_dialog_content()
-        if was_visible and self._modal is not None:
-            self._modal.show()
-        self.request_layout()
+        self._rebuild_modal()
 
     def show(self):
         """显示对话框（代理到内部 Modal）。"""
@@ -446,49 +454,20 @@ class Dialog(_OverlayComponentBase):
                 self._handle_cancel()
                 event.stop_propagation()
 
-    @property
-    def virtual_children(self):
-        """Dialog 的虚拟子组件为内部 Modal（通过 all_children 参与树遍历）。"""
-        return [self._modal] if self._modal else []
-
+    # Dialog 是 0×0 控制器：Modal 由浮层管理器承载（布局/绘制/命中均不经过本组件）
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if self._modal is None or not self._modal.is_open():
-            self.width = 0
-            self.height = 0
-            return (0.0, 0.0)
-
-        self.width = constraints.max_width
-        self.height = constraints.max_height
-
-        if self._modal:
-            modal_w, modal_h = self._modal.layout(constraints)
-            self._modal.set_bounds_internal(0, 0, modal_w, modal_h)
-
-        return (self.width, self.height)
+        self.width = 0
+        self.height = 0
+        return (0.0, 0.0)
 
     def render(self, context: IGraphicsContext):
-        if self._modal is None or not self._modal.is_open():
-            return
-
-        # 已挂载时 Modal 注册在浮层栈，由窗口的浮层渲染路径统一绘制
-        # （base 子组件 + 浮层栈：浮层在 base 之后绘制，层级更高）。此处再绘制会
-        # 导致同一 Modal 双绘：遮罩 alpha 双重合成（本层副本压暗遮罩）、文本
-        # 抗锯齿叠加、绘制开销翻倍。未注册（未挂载）时回退直接绘制。
-        window = self.get_root_window()
-        if window is not None and window.content_stack.contains(self._modal):
-            return
-
-        self._modal.paint(context)
+        return
 
     def find_component_at(self, x: float, y: float):
-        if self._modal is None or not self._modal.is_open():
-            return None
-        return self._modal.find_component_at(x, y)
+        return None
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if self._modal is None or not self._modal.is_open():
-            return False
-        return bool(self._modal.hit_test(window_mouse_x, window_mouse_y))
+        return False
 
     # ==================== 命令式 API（Naive UI useDialog 风格）====================
     #

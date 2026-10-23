@@ -1,24 +1,24 @@
 """
 窗口浮层栈（Z 轴管理器）- 浮层顺序与交互拦截的唯一权威
 
-模型（OverlayHost / B 方案）：
-- **浮层是窗口组件树中的真实组件**：``push`` 会把尚未入树的浮层组件交给
-  宿主（``Window``）作为子组件挂载，因此它参与窗口布局、挂载/卸载、resize
+模型（OverlayHost / C 方案）：
+- **浮层是窗口组件树中的真实组件**：每个浮层条目由宿主（``OverlayManager``）
+  放入独立视觉层（``OverlayLayer``）并挂载，参与布局、挂载/卸载、resize
   通知与事件注册，不再存在“栈外组件”。
 - **ContentStack 只保存浮层元数据**：哪些组件是浮层、浮层之间的顺序、是否
-  拦截下层交互（barrier）。内容区（普通页面）完全归 ``Window._children``
-  组件树管理，本类不保存内容条目，也不做镜像。
-- **顺序即层级**：列表顺序从底到顶；``push`` 追加到栈顶，``pop`` 出栈。
-- **出栈 ≠ 销毁**：``pop`` 只把浮层移出层级（宿主负责隐藏，实例保留可复用）；
-  销毁走 ``dispose``（从组件树移除并触发 ``unmount``），由宿主/组件所有者
-  显式调用。窗口销毁时由组件树统一卸载。
+  拦截下层交互（barrier）。内容区归 ``BaseLayer`` 组件树管理，本类不保存
+  内容条目，也不做镜像。
+- **顺序即层级**：列表顺序从底到顶，同时就是视觉层 z 序；``push`` 追加到栈顶。
+- **出栈 ≠ 销毁**：``pop`` 只把浮层移出层级（宿主负责隐藏，实例与层保留可复用）；
+  销毁走 ``dispose``（卸载层子树并移除），由宿主/组件所有者显式调用。窗口销毁
+  时由组件树统一卸载。
 
 与 Flutter 的对应关系：
 - ``ContentEntry`` ≈ Flutter 的 ``OverlayEntry``（component + barrier）
 - ``ContentStack`` ≈ Flutter ``Overlay`` 的 entry 列表；真正作为“宿主”参与
-  布局与命中的是 Window 组件树（Window 本身承担 OverlayHost 角色）
+  布局与命中的是 ``OverlayManager``（每个条目一个 ``OverlayLayer``）
 - barrier ≈ Flutter ``OverlayEntry.opaque`` 的“覆盖全窗”语义，但本框架把
-  它作为交互拦截开关（后续可替换为组件级 ``AbsorbPointer``/``ModalBarrier``）
+  它作为交互拦截开关
 
 线程模型：
     Not thread-safe, main-thread only. 本类全程无锁，假设只在主线程访问。
@@ -140,21 +140,27 @@ class ContentStack:
     - 每个浮层的 barrier 配置
     - 宿主挂载/卸载/隐藏的协调（通过 host 回调）
 
-    宿主协议（可选，由 Window 实现）：
-        _attach_overlay_component(component) -> bool
-            确保浮层组件已作为宿主子组件挂载；返回 True 表示组件由栈拥有
-            （stack-only 浮层），False 表示组件已由组件树其他位置拥有。
-        _detach_overlay_component(component, added: bool) -> None
-            浮层出栈：宿主拥有的组件隐藏（保留实例），其他组件无操作。
-        _dispose_overlay_component(component, added: bool) -> None
-            浮层销毁：宿主拥有的组件从组件树移除（触发 unmount）。
+    宿主协议（可选，由 OverlayManager 实现）：
+        _attach_overlay_entry(entry, show: bool) -> bool
+            确保条目组件已挂载在独立视觉层中；返回 True 表示层子树由宿主拥有
+            （出栈隐藏保留、dispose 卸载）。``show`` 为 True 时同时确保可见。
+        _detach_overlay_entry(entry) -> None
+            浮层出栈：隐藏组件并保留层（实例可复用）。
+        _dispose_overlay_entry(entry) -> None
+            浮层销毁：卸载层子树并从宿主移除。
+        _dispose_overlay_component(component) -> None
+            销毁已出栈但仍保留层的组件（host_added 兜底路径）。
+        _reorder_overlay_entries() -> None
+            栈序变化后的重绘通知。
+        _clear_overlay_entries() -> None
+            清空前的层清理（卸载/移除全部条目层）。
     """
 
     def __init__(self, host=None):
         self._entries: List[ContentEntry] = []
         self._version: int = 0
         self._host = host
-        # 由本栈交给宿主挂载的组件（stack-only 浮层）：出栈后仍保留在树中
+        # 由本栈交给宿主挂载的组件（stack-only 浮层）：出栈后仍保留在层中
         # （隐藏），再次 push 时复用；dispose 时移除。
         self._host_added: Set[Any] = set()
         # 正在宿主挂载中的组件：mount() → on_mount 自注册会重入 push，
@@ -181,13 +187,13 @@ class ContentStack:
 
     # ==================== 宿主协调 ====================
 
-    def _attach(self, entry: ContentEntry) -> None:
+    def _attach(self, entry: ContentEntry, show: bool) -> None:
         if self._host is None:
             return
         component = entry.component
         self._attaching.add(component)
         try:
-            added = bool(self._host._attach_overlay_component(component))
+            added = bool(self._host._attach_overlay_entry(entry, show))
         finally:
             self._attaching.discard(component)
         entry.added = added
@@ -197,24 +203,29 @@ class ContentStack:
     def _detach(self, entry: ContentEntry) -> None:
         if self._host is None:
             return
-        self._host._detach_overlay_component(entry.component, entry.added)
+        self._host._detach_overlay_entry(entry)
 
     def _dispose(self, entry: ContentEntry) -> None:
         if self._host is None:
             return
-        self._host._dispose_overlay_component(entry.component, entry.added)
+        self._host._dispose_overlay_entry(entry)
         if entry.added:
             self._host_added.discard(entry.component)
 
+    def _notify_reorder(self) -> None:
+        if self._host is not None:
+            self._host._reorder_overlay_entries()
+
     # ==================== 条目管理 ====================
 
-    def insert(self, entry: ContentEntry, index: Optional[int] = None):
+    def insert(self, entry: ContentEntry, index: Optional[int] = None, *, show: bool = True):
         """
-        插入浮层条目（宿主会确保组件已挂载；追加到栈顶）
+        插入浮层条目（宿主会确保组件已挂载到独立层；默认追加到栈顶）
 
         Args:
             entry: 要插入的 ContentEntry
             index: 插入位置（None = 栈顶；越界自动钳制）
+            show: 入栈后是否确保组件可见（False 用于组件自注册，避免强制显示）
         """
         if entry._stack is not None and entry._stack is not self:
             raise RuntimeError("ContentEntry is already mounted to another stack")
@@ -229,7 +240,7 @@ class ContentStack:
         self._entries.insert(index, entry)
         entry._stack = self
         self._bump_version()
-        self._attach(entry)
+        self._attach(entry, show)
 
     def insert_above(self, entry: ContentEntry, below_entry: ContentEntry):
         """将 entry 插入到 below_entry 的上方"""
@@ -257,10 +268,9 @@ class ContentStack:
 
     def dispose(self, component):
         """
-        销毁浮层：出栈并移除宿主拥有的组件（触发 unmount）
+        销毁浮层：出栈并卸载宿主拥有的层子树
 
-        组件由组件树其他位置拥有时（如 Dialog 的 Modal），只出栈，
-        销毁权仍归其所有者。
+        已出栈但仍保留层的组件（host_added）同样销毁。
         """
         entry = self.get_entry(component)
         if entry is not None:
@@ -269,21 +279,7 @@ class ContentStack:
             self._bump_version()
             self._dispose(entry)
         elif component in self._host_added and self._host is not None:
-            self._host._dispose_overlay_component(component, True)
-            self._host_added.discard(component)
-            self._bump_version()
-
-    def release(self, component):
-        """仅移除元数据：出栈且不再视为浮层，但不动组件树/可见性。
-
-        供 Window 移除子组件时使用（组件即将被组件树卸载）。
-        """
-        entry = self.get_entry(component)
-        if entry is not None:
-            self._entries.remove(entry)
-            entry._stack = None
-            self._bump_version()
-        if component in self._host_added:
+            self._host._dispose_overlay_component(component)
             self._host_added.discard(component)
             self._bump_version()
 
@@ -301,10 +297,6 @@ class ContentStack:
             if entry.component is component:
                 return entry
         return None
-
-    def is_overlay(self, component) -> bool:
-        """组件当前是否是浮层（含已出栈但仍由宿主保留的 stack-only 浮层）"""
-        return self.get_entry(component) is not None or component in self._host_added
 
     def get_render_list(self) -> List:
         """
@@ -413,6 +405,7 @@ class ContentStack:
             self._entries.remove(entry)
             self._entries.append(entry)
             self._bump_version()
+            self._notify_reorder()
 
     def move_to_back(self, component):
         """将浮层移到栈底"""
@@ -421,6 +414,7 @@ class ContentStack:
             self._entries.remove(entry)
             self._entries.insert(0, entry)
             self._bump_version()
+            self._notify_reorder()
 
     def reorder(self, component, new_index: int):
         """将浮层移到指定位置（越界自动钳制）"""
@@ -430,6 +424,7 @@ class ContentStack:
             index = max(0, min(new_index, len(self._entries)))
             self._entries.insert(index, entry)
             self._bump_version()
+            self._notify_reorder()
 
     # ==================== 便捷 API ====================
 
@@ -441,9 +436,10 @@ class ContentStack:
         opaque: Optional[bool] = None,
         barrier: Optional[bool] = None,
         index: Optional[int] = None,
+        show: bool = True,
     ):
         """
-        将组件推入浮层栈顶（宿主会确保组件已挂载）
+        将组件推入浮层栈顶（宿主会确保组件已挂载到独立层）
 
         如果组件已在栈中，先移除旧条目再插入新条目（重排到 index/栈顶）。
 
@@ -453,6 +449,7 @@ class ContentStack:
             opaque: barrier 的兼容别名
             barrier: 是否拦截下层交互（None 时根据 layer_name 推断）
             index: 插入位置（None 追加到栈顶）
+            show: 是否确保组件可见（组件自注册传 False，避免强制显示）
         """
         old_entry = self.get_entry(component)
         if component in self._attaching:
@@ -473,7 +470,7 @@ class ContentStack:
             layer_name=layer_name,
             barrier=barrier,
         )
-        self.insert(entry, index=index)
+        self.insert(entry, index=index, show=show)
 
     def pop(self, component):
         """
@@ -490,7 +487,9 @@ class ContentStack:
         return self.get_entry(component) is not None
 
     def clear(self):
-        """清空所有浮层条目（不卸载组件；窗口销毁时由组件树统一卸载）"""
+        """清空所有浮层条目（宿主拥有的层子树会被卸载；窗口销毁时幂等）"""
+        if self._host is not None and self._entries:
+            self._host._clear_overlay_entries()
         for entry in self._entries:
             entry._stack = None
         self._entries.clear()

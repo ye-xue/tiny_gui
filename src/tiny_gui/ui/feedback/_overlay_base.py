@@ -4,7 +4,8 @@
 
 1. **浮层栈自动注册/注销**：通过 ``_overlay_layer_name`` 类属性声明语义层级，
    ``on_mount``/``on_unmount`` 自动注册/注销到所属 Window 的浮层栈
-   （``content_stack``；浮层组件本身是窗口树子组件）。
+   （``content_stack``；入栈后由 ``OverlayManager`` 放入独立 ``OverlayLayer``）。
+   注册不改变可见性（``push(show=False)``）：显示由 ``show()`` 显式驱动。
 2. **show/hide/close/toggle/is_open 语义**：基于基类 ``visible`` 属性，
    提供 show/hide/close/toggle/is_open 标准方法 + ``_on_show``/``_on_hide`` 扩展钩子。
 3. **visible 代理**：直接复用 ``Component.visible``（``_visible`` + ``request_layout``）。
@@ -18,7 +19,7 @@
 
 子类配置：
 - ``_overlay_layer_name``: 语义层级名称（None 表示不注册到浮层栈，
-  如 Dialog 通过内部 Modal 间接注册、Drawer 作为普通子组件渲染）
+  如 Dialog 是控制器（内部 Modal 注册）、Drawer 作为普通内容渲染）
 
 子类扩展：
 - ``_on_show()``: 显示时调用（如触发 on_open 回调）
@@ -62,17 +63,25 @@ def resolve_command_window(window: Optional["Window"] = None) -> Optional["Windo
 def destroy_component_from_window(component: Component) -> None:
     """从所属窗口卸载并销毁命令式浮层组件（幂等）。
 
-    通过 ``Window.remove_child`` 走标准卸载流程：unmount 递归触发内部
-    Modal 的 on_unmount（自动从浮层栈注销 + 注销动画）。
+    浮层条目（含出栈但仍由管理器保留层组的组件）走 ``dispose_overlay``：
+    出栈并卸载层子树；普通内容控制器（如命令式 Dialog）走 ``remove_child``。
 
     安全性：仅在组件处于"用户主动隐藏"状态（``_visible=False``，不含
-    淡出动画期间的 visible 代理 True）且 parent 为 Window 时执行；
-    延迟销毁期间被重新 show() 的组件（``_visible=True``）会被跳过。
+    淡出动画期间的 visible 代理 True）时执行；延迟销毁期间被重新 show()
+    的组件（``_visible=True``）会被跳过。
     """
     if getattr(component, "_visible", False):
         return
-    win = component.parent
-    if win is not None and getattr(win, "_is_window", False):
+    win = component.get_root_window()
+    if win is None:
+        parent = component.parent
+        win = parent if getattr(parent, "_is_window", False) else None
+    if win is None:
+        return
+    stack = getattr(win, "content_stack", None)
+    if stack is not None and (stack.contains(component) or component in stack.host_added):
+        win.dispose_overlay(component)
+    else:
         win.remove_child(component)
 
 
@@ -115,7 +124,8 @@ class _OverlayComponentBase(Component):
             return
         root = self.get_root_window()
         if root is not None:
-            root.content_stack.push(self, layer_name=self._overlay_layer_name)
+            # 注册不隐含显示：push 后由 show() 驱动可见性与过渡动画
+            root.content_stack.push(self, layer_name=self._overlay_layer_name, show=False)
 
     def _unregister_overlay(self):
         """从所属 Window 的浮层栈注销。"""
