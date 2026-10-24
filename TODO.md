@@ -83,7 +83,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T3.1 | P2 | 渲染接口去 hwnd 化 ADR（可暂不实现） | T2 完成 | [x] |
 | T3.2 | P1 | D2D 进程级工厂引用计数 / 所有权 | — | [x] |
 | T3.3 | P1 | DComp 设备丢失恢复 | — | [x] |
-| T3.4 | P2 | COM / 线程亲和性守卫；移除 `time.sleep` 时序 workaround | — | [ ] |
+| T3.4 | P2 | COM / 线程亲和性守卫；移除 `time.sleep` 时序 workaround | — | [x] |
 | T3.5 | P2 | headless 一致性测试增强（DPI / 分层协议） | — | [ ] |
 | T4.1 | P2 | 拆分 Window | T1 完成 | [ ] |
 | T4.2 | P2 | 拆分 Input（IME / 选区 / 撤销状态机） | T1 完成 | [ ] |
@@ -803,10 +803,23 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 ### 验收标准
 
-- [ ] 跨线程误用能被断言捕获；
-- [ ] 全屏切换不阻塞消息循环；
-- [ ] 重复 destroy 不向失效句柄发消息；
-- [ ] 真实窗口冒烟测试通过。
+- [x] 跨线程误用能被断言捕获；
+- [x] 全屏切换不阻塞消息循环；
+- [x] 重复 destroy 不向失效句柄发消息；
+- [x] 真实窗口冒烟测试通过。
+
+### 实现方案与落地（2026-10-25）
+
+- **新增 `platform/windows/threading_support.py`**：
+  - `assert_ui_thread(owner, method)`：仅 `__debug__` 构建启用，校验关键平台方法在对象记录的 `_ui_thread_id` 线程调用（`-O` 零开销；无 `_ui_thread_id` 的测试桩自动跳过）。
+  - `acquire_com_apartment()` / `release_com_apartment()`：进程内唯一的 `CoInitializeEx` / `CoUninitialize` 入口，按**线程**引用计数（S_OK / S_FALSE 均配对释放）；`release` 只作用于调用线程，不会在其他线程反初始化 COM。
+- **COM 集中化**：`window_manager`（任务栏 COM）、`d2d_renderer._get_wic_factory`（WIC，进程级工厂持套间引用直到退出）、`system.open_folder`（文件对话框）全部改走上述入口，移除各自的直接 `CoInitializeEx` / `CoUninitialize`。
+- **线程边界**：`WindowsWindowManager` 记录 `_com_thread_id`；`cleanup()` 在错误线程时跳过 taskbar COM Release 与 `CoUninitialize` 并记录 warning（避免跨线程直接调用 COM vtable）。
+- **渲染器断言**：`D2DRenderer.__init__` 记录 UI 线程；`begin_paint` / `end_paint` / `invalidate` / `cleanup` / `shutdown` 校验；`DCompRenderer` 的 `mark_layer_dirty` / `mark_all_layers_dirty` / `begin_layered_frame` / `begin_paint_layer` / `end_paint_layer` / `end_layered_frame` / `cleanup` / `shutdown` 校验。
+- **窗口断言与销毁幂等**：`WindowsWindow` 记录 `_ui_thread_id`；`show/hide/destroy/set_position/set_size/set_bounds/invalidate_rect/update/schedule_repaint/stop_animation_timer/minimize/maximize/restore/enter_fullscreen/exit_fullscreen` 校验。`destroy()` 新增 `_destroyed` 守卫，重复调用直接返回，销毁完成后清空 `_hwnd`（`WM_DESTROY` 期间句柄仍有效，路由注销正常）。
+- **移除 `time.sleep(0.05)`**：`exit_fullscreen` 改为 `ShowWindow(SW_RESTORE)` 后直接 `SetWindowPos`（同步发送 `WM_WINDOWPOSCHANGING/CHANGED`），不再阻塞消息循环。
+- **测试**：新增 `tests/platform/test_windows_thread_affinity.py`（6 用例：渲染器跨线程断言、窗口跨线程断言、无 UI 线程 id 的桩跳过、COM 套间引用计数（假 ole32，独立线程）、exit_fullscreen 不调用 sleep、真实窗口重复 destroy 冒烟）；`test_windows_resource_lifecycle.py` 的 COM 清理用例迁移到 `release_com_apartment` 并新增错误线程跳过用例。
+- **门禁**：ruff 0 错误 / mypy 0 错误（178 文件）/ pytest 5199 passed, 6 skipped（2026-10-25 实测，含真实窗口冒烟）。
 
 ---
 

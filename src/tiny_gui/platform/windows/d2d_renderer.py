@@ -58,6 +58,12 @@ from ...core.text_utils import expand_cluster_widths
 from ...libs.lru_cache import LruCache
 from ..rendering import IGraphicsContext, IRenderer, Path
 from .font_fallback import _split_text_by_font
+from .threading_support import (
+    acquire_com_apartment,
+    assert_ui_thread,
+    current_thread_id,
+    release_com_apartment,
+)
 
 # ==================== 全局常量 ====================
 _WIN81_PLUS = sys.getwindowsversion()[:2] >= (6, 3)
@@ -1864,31 +1870,30 @@ def _get_wic_factory():
     global _wic_factory, _wic_failed
     if _wic_factory is not None or _wic_failed:
         return _wic_factory
+    # WIC 工厂为进程级单例：创建线程持有 COM 套间引用直到进程退出
+    if not acquire_com_apartment():
+        _wic_failed = True
+        logger.warning("[D2D] COM apartment unavailable for WIC imaging factory")
+        return None
     try:
         ole32 = windll.ole32
         ole32.CoCreateInstance.argtypes = [c_void_p, c_void_p, c_uint, c_void_p, POINTER(c_void_p)]
         ole32.CoCreateInstance.restype = c_long
-        ole32.CoInitializeEx.argtypes = [c_void_p, c_uint]
-        ole32.CoInitializeEx.restype = c_long
 
         factory = c_void_p()
         hr = ole32.CoCreateInstance(
             byref(CLSID_WICImagingFactory), None, 1, byref(IID_IWICImagingFactory), byref(factory)
         )
-        if hr != 0:
-            # 当前线程未初始化 COM 时补充初始化并重试一次
-            if ole32.CoInitializeEx(None, 0x2) >= 0:  # COINIT_APARTMENTTHREADED
-                hr = ole32.CoCreateInstance(
-                    byref(CLSID_WICImagingFactory), None, 1, byref(IID_IWICImagingFactory), byref(factory)
-                )
         if hr != 0 or not factory:
             _wic_failed = True
+            release_com_apartment()
             logger.warning("[D2D] WIC imaging factory unavailable: 0x%08X", hr & 0xFFFFFFFF)
             return None
         _wic_factory = factory
         return _wic_factory
     except Exception as e:
         _wic_failed = True
+        release_com_apartment()
         logger.debug("[D2D] WIC init failed: %s", e)
         return None
 
@@ -3065,6 +3070,8 @@ class D2DRenderer(IRenderer):
         # 进程级工厂由本实例持有一份引用，shutdown 时归还（见 _release_process_factories）
         self._factories_acquired = True
         self._shutdown_done = False
+        # UI 线程亲和性（debug 构建下关键绘制/生命周期方法会校验）
+        self._ui_thread_id = current_thread_id()
 
         self._render_targets = {}
         self._last_size = {}
@@ -3157,6 +3164,7 @@ class D2DRenderer(IRenderer):
         return rt
 
     def begin_paint(self, window_handle) -> IGraphicsContext:
+        assert_ui_thread(self, "begin_paint")
         self._frame_start_time = time.perf_counter()
         self._draw_calls = 0
 
@@ -3279,6 +3287,7 @@ class D2DRenderer(IRenderer):
         )
 
     def end_paint(self, window_handle, context: IGraphicsContext):
+        assert_ui_thread(self, "end_paint")
         current_time = time.perf_counter()
         if self._frame_start_time > 0:
             self._last_frame_time = current_time - self._frame_start_time
@@ -3324,6 +3333,7 @@ class D2DRenderer(IRenderer):
 
     def invalidate(self, window_handle, rect: Optional[Rect] = None):
         """异步请求重绘（仅 InvalidateRect，不调用 UpdateWindow 绕过帧调度）"""
+        assert_ui_thread(self, "invalidate")
         if rect:
             win_rect = wintypes.RECT(int(rect.left), int(rect.top), int(rect.right), int(rect.bottom))
             user32.InvalidateRect(window_handle, byref(win_rect), False)
@@ -3338,6 +3348,7 @@ class D2DRenderer(IRenderer):
         )
 
     def cleanup(self, window_handle):
+        assert_ui_thread(self, "cleanup")
         if rt := self._render_targets.pop(window_handle, None):
             com_release(rt)
         # 释放该窗口的 brush 缓存（绑定到已销毁的 RT）
@@ -3398,6 +3409,7 @@ class D2DRenderer(IRenderer):
         工厂由进程内全部渲染器实例共享：只有最后一个实例调用 shutdown 时
         才真正释放（``release_direct2d_factories`` 内部引用计数）。
         """
+        assert_ui_thread(self, "shutdown")
         if getattr(self, "_shutdown_done", False):
             return
         self._shutdown_done = True

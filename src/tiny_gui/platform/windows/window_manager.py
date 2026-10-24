@@ -65,6 +65,7 @@ from ...core.events import (
 )
 from ...core.logger import logger
 from ..window import CursorType, MonitorInfo, TaskbarProgressState, WindowState
+from .threading_support import acquire_com_apartment, current_thread_id, release_com_apartment
 
 # ==================== Windows API常量定义 ====================
 
@@ -154,7 +155,6 @@ FLASHW_TIMERNOFG = 0x0000000C  # 持续闪烁直到窗口获得焦点
 
 # === COM 相关常量 ===
 CLSCTX_INPROC_SERVER = 0x1
-COINIT_APARTMENTTHREADED = 0x2
 S_OK = 0
 S_FALSE = 1
 
@@ -311,9 +311,7 @@ kernel32.GlobalAlloc.restype = c_void_p
 kernel32.GlobalLock.restype = c_void_p
 kernel32.GetLastError.restype = wintypes.DWORD
 
-# COM 相关函数签名
-ole32.CoInitializeEx.argtypes = [c_void_p, c_uint]
-ole32.CoInitializeEx.restype = c_long  # HRESULT
+# COM 相关函数签名（CoInitializeEx / CoUninitialize 统一由 threading_support 管理）
 ole32.CoCreateInstance.argtypes = [c_void_p, c_void_p, c_uint, c_void_p, POINTER(c_void_p)]
 ole32.CoCreateInstance.restype = c_long  # HRESULT
 
@@ -476,14 +474,10 @@ class WindowsWindowManager:
         # 设置 DPI 感知（必须在创建窗口之前调用）
         self._setup_dpi_awareness()
 
-        # 初始化 COM（任务栏进度与跳转列表需要 COM 支持）
-        # S_OK=0 / S_FALSE=1（已初始化，仍需配对 CoUninitialize）
-        self._com_initialized = False
-        try:
-            hr = ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED)
-            self._com_initialized = hr in (0, 1)
-        except OSError as e:
-            logger.warning("CoInitializeEx failed: %s", e)
+        # 初始化 COM（任务栏进度与跳转列表需要 COM 支持）。
+        # 唯一入口在 threading_support：按线程引用计数，cleanup 必须同线程释放。
+        self._com_thread_id = current_thread_id()
+        self._com_initialized = acquire_com_apartment()
 
         self._taskbar_list = None  # 缓存 ITaskbarList3 COM 实例指针
         # 进程退出兜底清理（shutdown_system 亦会显式调用 cleanup）
@@ -640,18 +634,31 @@ class WindowsWindowManager:
         return ptr
 
     def cleanup(self):
-        """进程退出清理（幂等）：Release 任务栏 COM 实例 + CoUninitialize
+        """进程退出清理（幂等）：Release 任务栏 COM 实例 + 归还 COM 套间
 
         由 ``shutdown_system()`` 与 ``atexit`` 兜底调用；重复调用安全。
+        COM 对象与 CoUninitialize 只在初始化套间的线程执行；错误线程调用
+        只记录 warning 并跳过（跨线程直接调用 COM vtable / CoUninitialize
+        都是未定义行为）。
         """
+        same_thread = current_thread_id() == getattr(self, "_com_thread_id", None)
         if self._taskbar_list is not None:
-            self._release_com(self._taskbar_list)
+            if same_thread:
+                self._release_com(self._taskbar_list)
+            else:
+                logger.warning(
+                    "WindowsWindowManager.cleanup on non-COM thread %s; skipping taskbar COM release",
+                    current_thread_id(),
+                )
             self._taskbar_list = None
         if self._com_initialized:
-            try:
-                ole32.CoUninitialize()
-            except Exception:
-                logger.debug("CoUninitialize failed", exc_info=True)
+            if same_thread:
+                release_com_apartment()
+            else:
+                logger.warning(
+                    "WindowsWindowManager.cleanup on non-COM thread %s; skipping CoUninitialize",
+                    current_thread_id(),
+                )
             self._com_initialized = False
 
     # ==================== WndProc 路由 ====================

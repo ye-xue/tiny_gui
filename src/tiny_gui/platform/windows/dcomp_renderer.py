@@ -72,6 +72,7 @@ from .d2d_renderer import (
     is_device_lost_hresult,
     user32,
 )
+from .threading_support import assert_ui_thread
 
 # ==================== DLL 加载 ====================
 
@@ -452,6 +453,7 @@ class DCompRenderer(D2DRenderer):
         对尚未建立的组调用是安全的 no-op（新建组首帧天然重绘）。
         rect=None 表示整组失效；提供 rect 时按并集累计，帧首统一快照。
         """
+        assert_ui_thread(self, "mark_layer_dirty")
         comp = self._compositions.get(window_handle)
         if comp is None:
             return
@@ -468,6 +470,7 @@ class DCompRenderer(D2DRenderer):
 
     def mark_all_layers_dirty(self, window_handle):
         """标记全部视觉组变脏（布局变化/主题切换等全局失效场景）"""
+        assert_ui_thread(self, "mark_all_layers_dirty")
         comp = self._compositions.get(window_handle)
         if comp is None:
             return
@@ -483,6 +486,7 @@ class DCompRenderer(D2DRenderer):
         （新建/销毁/重排表面与视觉节点）+ 脏状态快照（dirty → pending；
         绘制期间产生的新脏标记进入下一帧）。
         """
+        assert_ui_thread(self, "begin_layered_frame")
         hwnd = window_handle
         self._frame_start_time = time.perf_counter()
         self._draw_calls = 0
@@ -595,6 +599,7 @@ class DCompRenderer(D2DRenderer):
 
     def begin_paint_layer(self, window_handle, layer_token) -> IGraphicsContext:
         """开始绘制指定视觉组（帧由 begin_layered_frame 开启，此处仅开启表面绘制）"""
+        assert_ui_thread(self, "begin_paint_layer")
         hwnd = window_handle
         context_kwargs = {
             "bitmap_cache": self._bitmap_cache,
@@ -764,6 +769,7 @@ class DCompRenderer(D2DRenderer):
 
     def end_paint_layer(self, window_handle, layer_token, context: IGraphicsContext):
         """结束指定视觉组的表面绘制并清除其待重绘状态（提呈由 end_layered_frame 统一）"""
+        assert_ui_thread(self, "end_paint_layer")
         comp = self._compositions.get(window_handle)
         if isinstance(context, D2DGraphicsContext):
             context.dispose()
@@ -805,6 +811,7 @@ class DCompRenderer(D2DRenderer):
         本帧唯一一次 Commit：入队的视觉树结构变更与表面内容更新在此原子
         生效（「单帧单次提交不变量」，见模块 docstring）。
         """
+        assert_ui_thread(self, "end_layered_frame")
         hwnd = window_handle
 
         current_time = time.perf_counter()
@@ -1010,6 +1017,7 @@ class DCompRenderer(D2DRenderer):
 
     def cleanup(self, window_handle):
         """清理指定窗口的全部分层资源（窗口销毁/渲染目标重建时调用）"""
+        assert_ui_thread(self, "cleanup")
         self._discard_composition(window_handle)
 
     # ==================== 设备丢失恢复 ====================
@@ -1108,6 +1116,7 @@ class DCompRenderer(D2DRenderer):
         由 ``shutdown_dcomp_shared()`` 在进程退出清理时统一释放。
         Direct2D/DirectWrite 工厂由 ``D2DRenderer.shutdown`` 按引用计数归还。
         """
+        assert_ui_thread(self, "shutdown")
         if getattr(self, "_shutdown_done", False):
             return
         for hwnd in list(self._compositions.keys()):

@@ -59,6 +59,7 @@ from .coordinates import (
     unsigned_low_word,
     wheel_delta,
 )
+from .threading_support import assert_ui_thread, current_thread_id
 from .window_manager import (
     CW_USEDEFAULT,
     FLASHW_ALL,
@@ -167,6 +168,9 @@ class WindowsWindow(IWindow):
     ):
         # 获取进程级 WindowManager（窗口类注册 / WndProc 路由 / 共享 COM）
         self._wm = _get_window_manager()
+        # UI 线程亲和性（debug 构建下关键窗口方法会校验）
+        self._ui_thread_id = current_thread_id()
+        self._destroyed = False
 
         class_name = "PythonGUIWindow"
 
@@ -257,17 +261,29 @@ class WindowsWindow(IWindow):
 
     def show(self):
         """显示窗口（异步重绘，不绕过帧调度）"""
+        assert_ui_thread(self, "show")
         user32.ShowWindow(self._hwnd, SW_SHOW)
 
     def hide(self):
         """隐藏窗口"""
+        assert_ui_thread(self, "hide")
         user32.ShowWindow(self._hwnd, 0)  # SW_HIDE
 
     def destroy(self):
-        """销毁窗口并释放窗口级原生资源（幂等）"""
+        """销毁窗口并释放窗口级原生资源（幂等）
+
+        重复调用不再向失效句柄发送消息；WM_DESTROY 在 ``_hwnd`` 仍有效时
+        同步处理（路由注销依赖句柄），销毁完成后清空 ``_hwnd``。
+        """
+        assert_ui_thread(self, "destroy")
+        if self._destroyed or not self._hwnd:
+            return
+        self._destroyed = True
+        hwnd = self._hwnd
         self._destroy_wake_window()
         self._release_window_resources()
-        user32.DestroyWindow(self._hwnd)
+        user32.DestroyWindow(hwnd)
+        self._hwnd = None
 
     def _release_window_resources(self):
         """释放本窗口持有的原生资源：IME caret、自有 HICON（幂等）"""
@@ -324,6 +340,7 @@ class WindowsWindow(IWindow):
             x: 新的 x 坐标（屏幕坐标）
             y: 新的 y 坐标（屏幕坐标）
         """
+        assert_ui_thread(self, "set_position")
         flags = 0x0010  # SWP_NOACTIVATE - 不激活窗口
         flags |= 0x0001  # SWP_NOSIZE - 不改变大小
         flags |= 0x0004  # SWP_NOZORDER - 不改变 Z 顺序
@@ -341,6 +358,7 @@ class WindowsWindow(IWindow):
             width: 新的宽度（逻辑像素，含系统 DPI 与自定义缩放）
             height: 新的高度（逻辑像素，含系统 DPI 与自定义缩放）
         """
+        assert_ui_thread(self, "set_size")
         # ✅ 逻辑像素 → 物理像素（get_total_scale = 系统 DPI × 自定义缩放）。
         # 与窗口层逻辑尺寸的换算口径一致：缩放≠1 时 resize(w) 得到的窗口
         # 逻辑宽度仍为 w（否则会被下一帧缩水为 w/scale）。
@@ -367,6 +385,7 @@ class WindowsWindow(IWindow):
             width: 新的宽度（逻辑像素，含系统 DPI 与自定义缩放）
             height: 新的高度（逻辑像素，含系统 DPI 与自定义缩放）
         """
+        assert_ui_thread(self, "set_bounds")
         # ✅ 逻辑像素 → 物理像素（口径与 set_size 一致：系统 DPI × 自定义缩放）
         total_scale = self.get_total_scale()
         physical_width = int(width * total_scale)
@@ -440,6 +459,7 @@ class WindowsWindow(IWindow):
 
     def invalidate_rect(self, rect: Optional[Rect] = None):
         """使区域无效，触发重绘 - rect是逻辑像素，需转为物理像素"""
+        assert_ui_thread(self, "invalidate_rect")
         if rect:
             dpi_scale = self.get_dpi_scale()
             physical_x = int(rect.x * dpi_scale)
@@ -459,6 +479,7 @@ class WindowsWindow(IWindow):
         常规帧请求请使用 ``schedule_repaint()``（动画）或
         ``invalidate_rect()``（事件驱动重绘）。
         """
+        assert_ui_thread(self, "update")
         user32.UpdateWindow(self._hwnd)
 
     def schedule_repaint(self):
@@ -476,6 +497,7 @@ class WindowsWindow(IWindow):
         - `_frame_timer_active` 防重复：已有帧定时器在途时直接返回，
           避免同 ID SetTimer 重置倒计时导致帧率不可控
         """
+        assert_ui_thread(self, "schedule_repaint")
         if self._frame_timer_active:
             return
         ANIMATION_TIMER_ID = 1
@@ -490,6 +512,7 @@ class WindowsWindow(IWindow):
         当没有活跃动画时，应调用此方法停止定时器，
         避免不必要的定时器消息占用资源。
         """
+        assert_ui_thread(self, "stop_animation_timer")
         ANIMATION_TIMER_ID = 1
         if not self._frame_timer_active:
             return
@@ -808,14 +831,17 @@ class WindowsWindow(IWindow):
 
     def minimize(self):
         """最小化窗口"""
+        assert_ui_thread(self, "minimize")
         user32.ShowWindow(self._hwnd, SW_MINIMIZE)
 
     def maximize(self):
         """最大化窗口"""
+        assert_ui_thread(self, "maximize")
         user32.ShowWindow(self._hwnd, SW_MAXIMIZE)
 
     def restore(self):
         """恢复窗口（从最小化/最大化状态恢复）"""
+        assert_ui_thread(self, "restore")
         user32.ShowWindow(self._hwnd, SW_RESTORE)
 
     def is_visible(self) -> bool:
@@ -847,6 +873,7 @@ class WindowsWindow(IWindow):
 
     def enter_fullscreen(self):
         """进入全屏模式（安全的全屏实现）"""
+        assert_ui_thread(self, "enter_fullscreen")
         # 如果已经在全屏模式，不重复操作
         if self._fullscreen_state is not None:
             logger.debug("Already in fullscreen")
@@ -902,6 +929,7 @@ class WindowsWindow(IWindow):
 
     def exit_fullscreen(self):
         """退出全屏模式"""
+        assert_ui_thread(self, "exit_fullscreen")
         # 如果不在全屏模式，不操作
         if self._fullscreen_state is None:
             logger.debug("Not in fullscreen")
@@ -921,12 +949,10 @@ class WindowsWindow(IWindow):
             logger.debug("Exit fullscreen target: pos=(%s,%s) size=%sx%s", rect.left, rect.top, width, height)
 
             logger.debug("Exit fullscreen step 1: Restoring window state")
-            user32.ShowWindow(self._hwnd, 9)
-
-            import time
-
-            time.sleep(0.05)
-
+            user32.ShowWindow(self._hwnd, SW_RESTORE)
+            # 不再用 time.sleep 等待恢复动画：SetWindowPos 会同步发送
+            # WM_WINDOWPOSCHANGING/CHANGED，后续定位/尺寸以最新窗口状态为准；
+            # 阻塞 UI 线程只会冻结消息循环（T3.4）。
             # 检查全屏前是否处于置顶状态，退出时保留
             WS_EX_TOPMOST = 0x00000008
             was_topmost = (state["ex_style"] & WS_EX_TOPMOST) != 0

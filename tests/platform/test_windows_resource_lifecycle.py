@@ -152,17 +152,43 @@ class TestWindowManagerComCleanup:
         mgr = object.__new__(wm_mod.WindowsWindowManager)
         mgr._taskbar_list = 123
         mgr._com_initialized = True
+        mgr._com_thread_id = wm_mod.current_thread_id()
 
         released = []
-        uninit = []
+        com_released = []
         monkeypatch.setattr(mgr, "_release_com", lambda ptr: released.append(ptr))
-        monkeypatch.setattr(wm_mod.ole32, "CoUninitialize", lambda: uninit.append(1))
+        monkeypatch.setattr(
+            wm_mod, "release_com_apartment", lambda: com_released.append(1) or True
+        )
 
         mgr.cleanup()
         mgr.cleanup()  # 幂等
 
         assert released == [123]
-        assert uninit == [1]
+        assert com_released == [1]
+        assert mgr._taskbar_list is None
+        assert mgr._com_initialized is False
+
+    def test_cleanup_on_non_com_thread_skips_com_operations(self, monkeypatch):
+        """错误线程不直接调用 COM Release / CoUninitialize（未定义行为）"""
+        from tiny_gui.platform.windows import window_manager as wm_mod
+
+        mgr = object.__new__(wm_mod.WindowsWindowManager)
+        mgr._taskbar_list = 123
+        mgr._com_initialized = True
+        mgr._com_thread_id = -1  # 与当前线程不同
+
+        released = []
+        com_released = []
+        monkeypatch.setattr(mgr, "_release_com", lambda ptr: released.append(ptr))
+        monkeypatch.setattr(
+            wm_mod, "release_com_apartment", lambda: com_released.append(1) or True
+        )
+
+        mgr.cleanup()
+
+        assert released == []
+        assert com_released == []
         assert mgr._taskbar_list is None
         assert mgr._com_initialized is False
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **COM / UI 线程亲和性守卫与全屏去阻塞（T3.4）**：
+  - **新增 `platform/windows/threading_support.py`**：`assert_ui_thread`（仅 debug 构建）校验渲染器/窗口关键方法在 UI 线程调用；`acquire_com_apartment` / `release_com_apartment` 成为进程内唯一的 COM 初始化/反初始化入口（按线程引用计数，错误线程不会 CoUninitialize）
+  - **COM 集中化**：窗口管理器（任务栏）、WIC 工厂（图像解码）、文件对话框移除各自直接 `CoInitializeEx` / `CoUninitialize`；窗口管理器 cleanup 在错误线程跳过 COM 操作并告警
+  - **窗口销毁幂等**：`WindowsWindow.destroy()` 新增 `_destroyed` 守卫，重复调用不再向失效句柄发消息，销毁后清空 `_hwnd`
+  - **全屏切换去阻塞**：`exit_fullscreen` 移除 `time.sleep(0.05)`，改为 `ShowWindow(SW_RESTORE)` 后直接 `SetWindowPos`（同步消息确认），不再冻结消息循环
+  - **测试**：新增 `tests/platform/test_windows_thread_affinity.py`（6 用例：跨线程断言、COM 引用计数、全屏不 sleep、真实窗口重复 destroy 冒烟）；质量门禁 ruff 0 错误 / mypy 0 错误（178 文件）/ pytest 5199 passed, 6 skipped（2026-10-25 实测）
+
 - **DComp 设备丢失恢复（T3.3）**：
   - **识别**：新增 DXGI 设备丢失 HRESULT 判定（DEVICE_REMOVED / HUNG / RESET / DRIVER_INTERNAL_ERROR）；窗口缩放导致的 `D2DERR_RECREATE_TARGET` 不误判为设备丢失
   - **恢复**：EndDraw / Commit 检测到设备丢失时释放设备链、全部层表面与位图缓存，丢弃进程级共享 bundle，下一帧重建 target / 根视觉 / 层表面并整窗重绘；恢复期间保留当前帧 paint 状态，保证 `EndPaint` 正常收尾

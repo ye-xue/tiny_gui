@@ -62,6 +62,7 @@ from ..system import (
     TrayMenuItem,
 )
 from ..window import MonitorInfo
+from .threading_support import acquire_com_apartment, release_com_apartment
 from .window import _get_window_manager
 
 # ==================== Windows API 常量 ====================
@@ -1570,8 +1571,8 @@ class WindowsSystemDialogs(ISystemDialogs):
             ole32 = windll.ole32
             shell32 = windll.shell32
 
-            hr = ole32.CoInitializeEx(None, 0x2)
-            com_initialized = hr == 0
+            # COM 套间初始化/归还统一走 threading_support（按线程引用计数）
+            com_acquired = acquire_com_apartment()
 
             try:
                 pfd = c_void_p()
@@ -1619,8 +1620,8 @@ class WindowsSystemDialogs(ISystemDialogs):
                 return result
 
             finally:
-                if com_initialized:
-                    ole32.CoUninitialize()
+                if com_acquired:
+                    release_com_apartment()
 
         except Exception as e:
             logger.error("Folder dialog error: %s", e)
