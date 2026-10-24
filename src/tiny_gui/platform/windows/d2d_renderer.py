@@ -23,6 +23,7 @@ import math
 import os
 import struct
 import sys
+import threading
 import time
 from collections import OrderedDict
 from ctypes import (
@@ -1442,13 +1443,16 @@ class D2D1_ELLIPSE(Structure):
 _d2d_factory = None
 _dwrite_factory = None
 _d2d_initialized = False
+# 进程级工厂引用计数：每个 D2DRenderer（含 DCompRenderer 基类部分）持有一份，
+# 最后一个实例 release 时才真正释放工厂。避免多渲染器共存时，先销毁者释放
+# 工厂导致后者持有悬空指针。
+_d2d_factory_refcount = 0
+_factory_lock = threading.Lock()
 
 
-def initialize_direct2d():
+def _create_direct2d_factories_locked() -> bool:
+    """创建进程级工厂（调用方必须持有 _factory_lock）；失败时回滚已创建对象。"""
     global _d2d_factory, _dwrite_factory, _d2d_initialized
-
-    if _d2d_initialized:
-        return True
 
     if not DIRECT2D_AVAILABLE:
         return False
@@ -1459,15 +1463,16 @@ def initialize_direct2d():
         if hr != 0:
             logger.error("[D2D] D2D1CreateFactory failed: 0x%08X", hr & 0xFFFFFFFF)
             return False
-        _d2d_factory = factory
 
         dw_factory = c_void_p()
         hr = dwrite.DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, byref(IID_IDWriteFactory), byref(dw_factory))
         if hr != 0:
             logger.error("[D2D] DWriteCreateFactory failed: 0x%08X", hr & 0xFFFFFFFF)
+            com_release(factory)
             return False
-        _dwrite_factory = dw_factory
 
+        _d2d_factory = factory
+        _dwrite_factory = dw_factory
         _d2d_initialized = True
         logger.info("[D2D] Direct2D + DirectWrite initialized successfully")
         return True
@@ -1476,7 +1481,8 @@ def initialize_direct2d():
         return False
 
 
-def shutdown_direct2d():
+def _destroy_direct2d_factories_locked() -> None:
+    """释放进程级工厂（调用方必须持有 _factory_lock）。"""
     global _d2d_factory, _dwrite_factory, _d2d_initialized
 
     if _d2d_factory:
@@ -1486,7 +1492,64 @@ def shutdown_direct2d():
         com_release(_dwrite_factory)
         _dwrite_factory = None
     _d2d_initialized = False
-    logger.info("[D2D] Direct2D shutdown complete")
+
+
+def initialize_direct2d() -> bool:
+    """确保进程级工厂已初始化（不持有引用）。
+
+    兼容既有调用方（DComp 设备链创建、测试直接构造 `D2DPath` 等）。
+    渲染器实例必须使用 ``acquire_direct2d_factories()`` /
+    ``release_direct2d_factories()`` 配对持有生命周期引用。
+    """
+    with _factory_lock:
+        if _d2d_initialized:
+            return True
+        return _create_direct2d_factories_locked()
+
+
+def acquire_direct2d_factories() -> bool:
+    """初始化并持有一次进程级工厂引用（引用计数 +1）。"""
+    global _d2d_factory_refcount
+
+    with _factory_lock:
+        if not _d2d_initialized and not _create_direct2d_factories_locked():
+            return False
+        _d2d_factory_refcount += 1
+        return True
+
+
+def release_direct2d_factories() -> bool:
+    """释放一次工厂引用；最后一个引用释放时才关闭工厂。
+
+    Returns:
+        True 表示本次调用真正关闭了工厂，False 表示仍有其他持有者
+        （或计数已为 0，属于无配对 acquire 的误用，仅记录 warning）。
+    """
+    global _d2d_factory_refcount
+
+    with _factory_lock:
+        if _d2d_factory_refcount <= 0:
+            logger.warning("[D2D] release_direct2d_factories without matching acquire; ignored")
+            return False
+        _d2d_factory_refcount -= 1
+        if _d2d_factory_refcount > 0:
+            return False
+        _destroy_direct2d_factories_locked()
+        logger.info("[D2D] Direct2D shutdown complete")
+        return True
+
+
+def shutdown_direct2d() -> None:
+    """强制关闭进程级工厂（测试/进程退出兜底）。
+
+    渲染器实例正常销毁必须走 ``release_direct2d_factories()``，否则会破坏
+    其他存活实例持有的工厂引用。
+    """
+    global _d2d_factory_refcount
+
+    with _factory_lock:
+        _d2d_factory_refcount = 0
+        _destroy_direct2d_factories_locked()
 
 
 # ==================== Direct2D Path 实现 ====================
@@ -2976,8 +3039,11 @@ class D2DRenderer(IRenderer):
         if not DIRECT2D_AVAILABLE:
             raise RuntimeError("Direct2D is not available on this system")
 
-        if not initialize_direct2d():
+        if not acquire_direct2d_factories():
             raise RuntimeError("Failed to initialize Direct2D")
+        # 进程级工厂由本实例持有一份引用，shutdown 时归还（见 _release_process_factories）
+        self._factories_acquired = True
+        self._shutdown_done = False
 
         self._render_targets = {}
         self._last_size = {}
@@ -3292,7 +3358,22 @@ class D2DRenderer(IRenderer):
     def get_performance_stats(self) -> dict:
         return {"fps": self._fps, "frame_time_ms": self._last_frame_time * 1000, "draw_calls": self._draw_calls}
 
+    def _release_process_factories(self):
+        """归还本实例持有的进程级工厂引用（幂等，可安全重复调用）。"""
+        if getattr(self, "_factories_acquired", False):
+            self._factories_acquired = False
+            release_direct2d_factories()
+
     def shutdown(self):
+        """释放本实例资源并归还进程级工厂引用（幂等）。
+
+        工厂由进程内全部渲染器实例共享：只有最后一个实例调用 shutdown 时
+        才真正释放（``release_direct2d_factories`` 内部引用计数）。
+        """
+        if getattr(self, "_shutdown_done", False):
+            return
+        self._shutdown_done = True
+
         self._clear_bitmap_cache()
         # 释放所有窗口的 brush 缓存
         for hwnd in list(self._per_hwnd_brushes.keys()):
@@ -3310,7 +3391,7 @@ class D2DRenderer(IRenderer):
             com_release(self._render_targets[hwnd])
         self._render_targets.clear()
         self._last_size.clear()
-        shutdown_direct2d()
+        self._release_process_factories()
         logger.info("[D2D] Direct2D renderer shutdown complete")
 
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:

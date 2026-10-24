@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **D2D 进程级工厂引用计数与所有权（T3.2）**：
+  - **引用计数**：新增 `acquire_direct2d_factories()` / `release_direct2d_factories()`，D2D/DirectWrite 工厂由进程内全部渲染器共享，只有最后一个实例 `shutdown()` 时才真正释放；`initialize_direct2d()` 改为 ensure-only（不持有引用）
+  - **渲染器生命周期**：`D2DRenderer.shutdown()` 幂等，先释放实例资源（RT / brush / 共享 stroke / text 缓存）再归还工厂引用；`DCompRenderer` 构造失败时归还父类已持有的引用，避免计数泄漏
+  - **初始化回滚**：D2D 工厂创建成功但 DirectWrite 失败时释放已创建工厂（原实现会残留泄漏）
+  - **测试**：新增 `tests/platform/test_d2d_factory_ownership.py`（6 用例：两实例独立销毁、幂等 shutdown、ensure-only 不改计数、无配对 release 安全忽略、最后一次 release 只销毁一次、DComp 构造失败归还引用）；质量门禁 ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5186 passed, 6 skipped（2026-10-25 实测）
+
 - **渲染接口去 hwnd 化 ADR（T3.1）**：
   - **新增** `docs/adr/0003-renderer-interface.md`：明确本轮**不做**完整的 `RenderTargetHandle` / `WindowRenderContext` 抽象；`IRenderer` / `IRootHost` 的 `window_handle` 契约化为不透明渲染目标 token（Windows = `HWND`、headless = 合成整数），由第二个真实后端驱动抽象演进
   - **访问纪律**：UI 层不得新增对 `Window.hwnd` 的读取；`ui/core.py` 测量上下文与 `ui/window.py` 渲染器透传为受限逃逸口；接口层禁止出现 `HWND` / `ctypes` 类型

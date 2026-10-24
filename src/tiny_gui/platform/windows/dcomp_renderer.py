@@ -381,20 +381,25 @@ class DCompRenderer(D2DRenderer):
 
     def __init__(self):
         super().__init__()
-        if not is_dcomp_available():
-            raise RuntimeError(
-                "DirectComposition is not available (requires Windows 8.1+ with dcomp.dll)"
-            )
-        # 进程级共享设备链（懒创建）：探测失败则抛错，由工厂回退 DC 渲染器
-        self._device_bundle = _acquire_composition_device()
-        if self._device_bundle is None:
-            raise RuntimeError("DirectComposition device creation failed")
+        try:
+            if not is_dcomp_available():
+                raise RuntimeError(
+                    "DirectComposition is not available (requires Windows 8.1+ with dcomp.dll)"
+                )
+            # 进程级共享设备链（懒创建）：探测失败则抛错，由工厂回退 DC 渲染器
+            self._device_bundle = _acquire_composition_device()
+            if self._device_bundle is None:
+                raise RuntimeError("DirectComposition device creation failed")
 
-        # 每窗口合成状态与层 brush 缓存（brush 绑定层表面 RT 的资源域）
-        self._compositions: dict = {}
-        self._layer_brushes: dict = {}
-        # 帧状态：BeginPaint 一次的窗口集合（帧首开始、present 结束）
-        self._frame_active: set = set()
+            # 每窗口合成状态与层 brush 缓存（brush 绑定层表面 RT 的资源域）
+            self._compositions: dict = {}
+            self._layer_brushes: dict = {}
+            # 帧状态：BeginPaint 一次的窗口集合（帧首开始、present 结束）
+            self._frame_active: set = set()
+        except Exception:
+            # 构造失败：归还父类已持有的进程级工厂引用，避免引用计数泄漏
+            self._release_process_factories()
+            raise
 
     # ==================== 分层协议 ====================
 
@@ -925,11 +930,14 @@ class DCompRenderer(D2DRenderer):
         super().cleanup(window_handle)
 
     def shutdown(self):
-        """释放本渲染器所有窗口的分层资源，然后关闭父类全局资源
+        """释放本渲染器所有窗口的分层资源，然后归还父类持有的工厂引用
 
         进程级共享设备链不在此释放（可能被其他渲染器实例使用），
         由 ``shutdown_dcomp_shared()`` 在进程退出清理时统一释放。
+        Direct2D/DirectWrite 工厂由 ``D2DRenderer.shutdown`` 按引用计数归还。
         """
+        if getattr(self, "_shutdown_done", False):
+            return
         for hwnd in list(self._compositions.keys()):
             self.cleanup(hwnd)
         self._device_bundle = None

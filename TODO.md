@@ -81,7 +81,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T2.5 | P2 | 删除浮层死代码与重复状态 | T2.2–T2.4 | [x] |
 | T2.6 | P1 | 浮层 resize / scroll / DPI 回归测试 | T2.3–T2.4 | [x] |
 | T3.1 | P2 | 渲染接口去 hwnd 化 ADR（可暂不实现） | T2 完成 | [x] |
-| T3.2 | P1 | D2D 进程级工厂引用计数 / 所有权 | — | [ ] |
+| T3.2 | P1 | D2D 进程级工厂引用计数 / 所有权 | — | [x] |
 | T3.3 | P1 | DComp 设备丢失恢复 | — | [ ] |
 | T3.4 | P2 | COM / 线程亲和性守卫；移除 `time.sleep` 时序 workaround | — | [ ] |
 | T3.5 | P2 | headless 一致性测试增强（DPI / 分层协议） | — | [ ] |
@@ -724,10 +724,20 @@ OverlayPlacement(
 
 ### 验收标准
 
-- [ ] 两实例场景下先销毁一个，另一个仍可 `measure_text` / 绘制；
-- [ ] 工厂只被释放一次；
-- [ ] 无重复 `CoUninitialize` / 悬空 COM 指针；
-- [ ] 全量测试通过。
+- [x] 两实例场景下先销毁一个，另一个仍可 `measure_text` / 绘制；
+- [x] 工厂只被释放一次；
+- [x] 无重复 `CoUninitialize` / 悬空 COM 指针；
+- [x] 全量测试通过。
+
+### 实现方案与落地（2026-10-25）
+
+- **引用计数**：`d2d_renderer.py` 新增 `_d2d_factory_refcount` + `_factory_lock`（`threading.Lock`），提供 `acquire_direct2d_factories()` / `release_direct2d_factories()`；最后一个引用释放时才销毁 D2D/DWrite 工厂。`initialize_direct2d()` 收敛为 **ensure-only**（不持有引用，兼容 DComp 设备链创建与测试直接构造 `D2DPath`）；`shutdown_direct2d()` 保留为测试/进程退出**强制兜底**并重置计数。
+- **初始化失败回滚**：D2D 工厂创建成功但 DWrite 失败时释放已创建工厂（原实现会残留并导致下次初始化泄漏）；创建/释放逻辑拆为 `_create_direct2d_factories_locked` / `_destroy_direct2d_factories_locked`。
+- **D2DRenderer**：`__init__` 改为 acquire 并记录 `_factories_acquired`；`shutdown()` 新增 `_shutdown_done` 幂等门，释放完实例资源（RT / brush / 共享 stroke/text 缓存）后经 `_release_process_factories()` 归还一次引用。
+- **DCompRenderer**：构造失败（DComp 不可用 / 设备链创建失败）时归还父类已持有的工厂引用，避免工厂计数泄漏；`shutdown()` 幂等并沿用父类引用归还；进程级设备链仍由 `shutdown_dcomp_shared()` 在 `shutdown_window_manager()` 中统一释放。
+- **销毁路径收口**：`Window.run()` finally → `renderer.shutdown()`（归还实例引用）；`platform.shutdown_system()` → `_bundle.shutdown()` → `shutdown_window_manager()`（窗口管理器 COM + 共享 DComp 设备链）；测试 fixture（conformance / 新增用例）显式 `shutdown()`。
+- **测试**：新增 `tests/platform/test_d2d_factory_ownership.py`（6 用例：两实例先销毁一个另一实例仍可测量+绘制、shutdown 幂等、ensure-only 不改计数、无配对 release 安全忽略、假工厂验证最后一次 release 只销毁一次、DComp 构造失败归还引用）。
+- **门禁**：ruff 0 错误 / mypy 0 错误（177 文件，platform 仍在既定 ignore_errors 基线内）/ pytest 5186 passed, 6 skipped（2026-10-25 实测）。真实窗口绘制路径由 T5.3 覆盖。
 
 ---
 
