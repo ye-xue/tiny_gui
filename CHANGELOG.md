@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **渲染接口去 hwnd 化 ADR（T3.1）**：
+  - **新增** `docs/adr/0003-renderer-interface.md`：明确本轮**不做**完整的 `RenderTargetHandle` / `WindowRenderContext` 抽象；`IRenderer` / `IRootHost` 的 `window_handle` 契约化为不透明渲染目标 token（Windows = `HWND`、headless = 合成整数），由第二个真实后端驱动抽象演进
+  - **访问纪律**：UI 层不得新增对 `Window.hwnd` 的读取；`ui/core.py` 测量上下文与 `ui/window.py` 渲染器透传为受限逃逸口；接口层禁止出现 `HWND` / `ctypes` 类型
+  - **迁移路径**：记录四阶段（契约+纪律 → token 类型化 → 可选每窗口门面 → 可选 `IWindow.handle` 降级）与触发条件；headless 维持"合成整数句柄 + 渲染器忽略"的现有表达
+  - **文档**：`agents.md` §7 更新为「平台抽象边界保留 + 渲染目标句柄为不透明 token + 去 hwnd 化按 ADR 暂缓」
+
 - **Picker / Tooltip / Popover 迁移为锚定浮层（T2.4）**：
   - **`_PickerOverlay`**：改为 `_OverlayComponentBase` + `OverlayPlacement(anchor=picker, BOTTOM, offset=(0, GAP), margin=4)`；删除 `_layout_panel()` / `_get_panel_position()` / 全屏 `hit_test` 与 root 尺寸写死，面板尺寸由内容（CalendarPanel / TimePanel / Row）与窗口约束决定；外点关闭经 `dismiss_on_outside_click` 钩子
   - **Tooltip**：0×0 绘制代理改为真实锚定气泡 `_TooltipBubble`，尺寸由内容测量 + 约束决定；箭头方向取布局解析后的实际方向（`on_overlay_side_resolved`），翻转后仍指向锚点；手动 `show(x, y)` 通过 `anchor_rect_provider` 支持点锚点

@@ -465,8 +465,9 @@ def layout(self, constraints):
 
 ### 7. 平台无关性目标
 
-虽然目前主要实现为 Windows 平台，但架构设计需为跨平台预留空间：
+平台抽象边界必须保留，但**去 hwnd 化的渲染目标抽象按 ADR 0003 暂缓**（由第二个真实后端驱动，不凭猜测提前设计）：
 - **抽象接口**：平台功能必须通过 `ISystem`（系统服务）/`IWindow`（每窗口）/`IRenderer`（渲染）/`IGraphicsContext`（绘制上下文）等接口定义。`WindowManager` 不是公开抽象接口，而是各后端内部的助手（如 `WindowsWindowManager`：窗口类注册/WndProc 路由/共享 COM/进程级显示器方法）。
+- **渲染目标句柄**：`IRenderer` / `IRootHost` 的 `window_handle` 是**不透明 token**（Windows 为 `HWND`、headless 为合成整数），渲染器之外不得解释其类型。UI 层不得新增对 `Window.hwnd` 的读取：`ui/core.py` 的测量上下文与 `ui/window.py` 的渲染器透传是受限逃逸口，由 `Window` 统一持有。完整 `RenderTargetHandle` 抽象的触发条件与迁移路径见 `docs/adr/0003-renderer-interface.md`。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
 > **现状说明**：生产后端当前仅 Windows 平台可用，含两个渲染器实现：`DCompRenderer`（DirectComposition 分层合成，Win8.1+，`IRenderer.supports_layers=True`，按脏层局部重绘）与 `D2DRenderer`（DC Render Target 单层渲染，Win7 兼容）。两者由 `windows/renderer_factory.py` 按 `TINY_GUI_RENDERER`（auto/dcomp/d2d，默认 auto 探测 + 失败回退）选择，共享同一套文本测量/图像解码基础设施与进程级 DComp 设备链；分层协议（`mark_layer_dirty` / `begin_layered_frame` / `should_paint_layer` / `begin_paint_layer` / `end_paint_layer` / `end_layered_frame`）默认单层回退，headless/D2D 零感知。**分层机制与脏区处理由平台层（渲染器）统一管理**：层的表面生命周期、脏状态、脏区并集合并、部分更新（`BeginDraw(updateRect)`，经实测 updateRect 版 RT 使用完整表面坐标系、绝对坐标绘制即可）、重绘调度、尺寸重建均在渲染器内部；UI 层只做组件→视觉组归因与保守脏区提示（`Window._layer_dirty_reports`，脏区为可选提示）并声明/上报，组件层完全无感知。后端选择为**惰性解析**（PEP 562 模块级 `__getattr__` + 注册表 `_BACKEND_SPECS`）：`import tiny_gui` 不触发解析，首次平台使用（别名访问 / `get_platform_backend()` / `get_system()` / 创建 Window）才按候选链解析——`TINY_GUI_BACKEND` 支持逗号分隔候选链（如 `windows,headless`，从左到右尝试；`auto`/未设置为平台默认候选，非 Windows 无默认候选则报 `NotImplementedError` 并提示 headless），未知名字立即 `ValueError`；`list_platform_backends()` 枚举可用后端；配置读取统一走 `platform/hints.py`（程序化覆盖 > 环境变量，`set_hint` 可在首次使用前程序化设置）。新增后端需实现 `ISystem`/`IWindow`/`IRenderer`、提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py`：显式声明全部字段；能力为 False 的 API 遵循降级契约——查询返回安全默认值、操作返回 False/no-op + 日志；`tray` 需与 `ISystemTray.is_available()` 一致，`taskbar_*` 需与 IWindow 查询一致），并在注册表中登记、接入 `tests/platform/conformance/` 一致性矩阵（已覆盖 `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`/能力声明契约）。

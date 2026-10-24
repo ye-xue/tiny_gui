@@ -80,7 +80,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T2.4 | P1 | Menu / Picker / Tooltip / Popover 迁移 | T2.3 | [x] |
 | T2.5 | P2 | 删除浮层死代码与重复状态 | T2.2–T2.4 | [x] |
 | T2.6 | P1 | 浮层 resize / scroll / DPI 回归测试 | T2.3–T2.4 | [x] |
-| T3.1 | P2 | 渲染接口去 hwnd 化 ADR（可暂不实现） | T2 完成 | [ ] |
+| T3.1 | P2 | 渲染接口去 hwnd 化 ADR（可暂不实现） | T2 完成 | [x] |
 | T3.2 | P1 | D2D 进程级工厂引用计数 / 所有权 | — | [ ] |
 | T3.3 | P1 | DComp 设备丢失恢复 | — | [ ] |
 | T3.4 | P2 | COM / 线程亲和性守卫；移除 `time.sleep` 时序 workaround | — | [ ] |
@@ -688,9 +688,20 @@ OverlayPlacement(
 
 ### 验收标准
 
-- [ ] ADR 明确“做 / 不做”；
-- [ ] 若做，给出分阶段迁移路径；
-- [ ] 若不做，更新 `agents.md` 的跨平台目标表述。
+- [x] ADR 明确“做 / 不做”；
+- [x] 若做，给出分阶段迁移路径；
+- [x] 若不做，更新 `agents.md` 的跨平台目标表述。
+
+### 实现方案与落地（2026-10-25）
+
+- **产出**：`docs/adr/0003-renderer-interface.md`，回答 TODO 的 4 个问题并给出触发条件/迁移路径。
+- **决策：本轮不做完整去 hwnd 化**。`IRenderer` / `IRootHost` 保留 `window_handle` 参数，但契约化为**不透明渲染目标 token**（Windows = `HWND`、headless = 合成整数）；不引入 `RenderTargetHandle` / `WindowRenderContext`，由第二个真实后端驱动（rule of two）。
+- **纪律**：UI 层不得新增 `Window.hwnd` 读取；`ui/core.py` 的测量上下文与 `ui/window.py` 的渲染器透传为受限逃逸口，由 `Window` 统一持有；接口层禁止出现 `HWND` / `ctypes` 类型。
+- **headless**：维持现状（`HeadlessWindow.handle` 合成整数 + `HeadlessRenderer` 忽略该参数），即"无窗口句柄"的现有表达；引入抽象时只需包装 token。
+- **分层协议**：与基础渲染方法保持一致，暂不随接口抽象；触发条件同时覆盖两套协议。
+- **迁移路径**：阶段 0（本次：契约 + 纪律 + ADR）→ 阶段 1（后端驱动：token 类型化 + `Window.attach_platform` 持有）→ 阶段 2（可选：`bind_target` 门面消除 UI 逃逸口）→ 阶段 3（可选：`IWindow.handle` 降级）。
+- **文档**：`agents.md` §7 改为「平台抽象边界保留 + 渲染目标句柄为不透明 token + 去 hwnd 化按 ADR 暂缓」，保留 `ISystem` / `IWindow` / `IRenderer` 抽象要求。
+- **偏差**：本任务按 TODO 允许的"仅 ADR、实现延后"交付，无运行时改动；不涉及热路径，未跑性能基准。
 
 ---
 
