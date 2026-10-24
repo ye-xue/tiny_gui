@@ -366,7 +366,7 @@ class Dialog(_OverlayComponentBase):
         root = self.get_root_window()
         if root is None or not hasattr(root, "content_stack"):
             return
-        root.content_stack.push(modal, layer_name="modal", show=False)
+        root.content_stack.push(modal, layer_name="modal", show=False, owner=self)
         if show and not modal.is_open():
             modal.show()
 

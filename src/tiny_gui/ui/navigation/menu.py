@@ -959,7 +959,7 @@ class Menu(Component):
             overlay.height = root.height
         overlay.build_root_panel(item)
         if root is not None:
-            root.content_stack.push(overlay, layer_name="dropdown")
+            root.content_stack.push(overlay, layer_name="dropdown", owner=self)
         if self._on_open_change:
             self._on_open_change(item.key, True)
         self.request_repaint()

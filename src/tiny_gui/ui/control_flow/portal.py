@@ -99,7 +99,11 @@ class Portal(Component):
 
         # 入栈即挂载（ContentStack 契约）：浮层组件成为窗口根下的真实子组件，
         # 布局/命中/卸载由组件树统一负责；Portal 只负责转交与 context 作用域。
-        self._run_builder(lambda: window.content_stack.push(self._child, layer_name=self._layer))
+        self._run_builder(
+            lambda: window.content_stack.push(
+                self._child, layer_name=self._layer, owner=self
+            )
+        )
         self._pushed = True
 
     def _pop(self, destroy: bool) -> None:

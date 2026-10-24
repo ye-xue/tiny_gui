@@ -985,7 +985,7 @@ class Select(Component):
         self._rebuild_overlay()
 
         if root:
-            root.content_stack.push(self._overlay, layer_name="dropdown")
+            root.content_stack.push(self._overlay, layer_name="dropdown", owner=self)
 
         if root is not None:
             # filterable：打开即可输入过滤（antd 行为）；否则焦点留在 Select 以支持键盘导航

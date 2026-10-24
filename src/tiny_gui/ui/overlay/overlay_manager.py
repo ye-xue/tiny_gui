@@ -319,6 +319,10 @@ class OverlayManager(Component):
         self.request_repaint()
         self._refresh_interaction()
 
+    def dispose_owned_by(self, owner) -> int:
+        """销毁 owner 名下的全部浮层（生命周期级联，见 ContentStack.dispose_owned_by）。"""
+        return self.stack.dispose_owned_by(owner)
+
     def _clear_overlay_entries(self) -> None:
         # 清空包含出栈后保留的隐藏层：以层注册表为权威，而不是当前栈条目
         for component in list(self._layers):

@@ -1076,7 +1076,9 @@ class Component:
         """
         # 1. 如果已挂载，递归卸载子组件并调用钩子
         if self._is_mounted:
-            for child in self.all_children:
+            # 迭代快照：子组件 unmount 可能经浮层生命周期级联移除其他树节点
+            # （owner 销毁名下浮层 → OverlayManager 从 _children 摘层）
+            for child in list(self.all_children):
                 if hasattr(child, "unmount"):
                     child.unmount()
 
@@ -1091,6 +1093,13 @@ class Component:
                 if fm.get_focused() is self:
                     fm.clear_focus()
                 fm.unregister(self)
+                # 生命周期所有权：浮层被宿主移入独立视觉层后已脱离本组件的
+                # _children，无法随树卸载；按 owner 级联销毁名下浮层（含出栈
+                # 后仍保留层的隐藏条目）。
+                overlay_manager = getattr(window, "overlay_manager", None)
+                dispose_owned = getattr(overlay_manager, "dispose_owned_by", None)
+                if dispose_owned is not None:
+                    dispose_owned(self)
 
         # 2. 清理响应式订阅（始终执行，无论是否挂载）
         # 属性绑定：清理订阅但保留 getter，供再次 mount 时重建（绑定可重建语义）

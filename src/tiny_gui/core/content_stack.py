@@ -12,6 +12,10 @@
 - **出栈 ≠ 销毁**：``pop`` 只把浮层移出层级（宿主负责隐藏，实例与层保留可复用；
   层表面由渲染器回收，再次入栈时重建）；销毁走 ``dispose``（卸载层子树并移除），
   由宿主/组件所有者显式调用。窗口销毁时由组件树统一卸载。
+- **生命周期所有权（owner）**：每个条目记录声明者（owner）。浮层被宿主移入独立
+  视觉层后，渲染父组件与生命周期父组件分离：owner 卸载（``dispose_owned_by``）时
+  级联销毁其名下浮层（含已出栈但仍保留层的隐藏条目）。未声明 owner 的浮层不参与
+  级联，只能显式 dispose；窗口级浮层以 Window 为 owner。
 
 与 Flutter 的对应关系：
 - ``ContentEntry`` ≈ Flutter 的 ``OverlayEntry``（component + barrier）
@@ -27,6 +31,9 @@
 
 from typing import Any, Dict, List, Optional, Set
 
+# 用于区分「从未登记 owner」与「owner 被显式清空」的哨兵
+_NO_OWNER = object()
+
 
 class ContentEntry:
     """
@@ -41,6 +48,11 @@ class ContentEntry:
         barrier: 是否拦截下层交互（True = 不透明遮罩；不再是“内容区”标志）
         layer_name: 语义层级名称（映射到默认 barrier 值）
         added: 组件是否由本栈交给宿主挂载（宿主拥有的 stack-only 浮层）
+        owner: 生命周期所有者（声明该浮层的组件；None = 不参与级联销毁）
+
+    浮层被宿主移入独立 ``OverlayLayer`` 后，``component.parent`` 不再指向声明者，
+    因此「谁卸载时该销毁这个浮层」必须由 ``owner`` 单独记录（对齐 React Portal /
+    Flutter OverlayPortal 的 owner 语义）。
     """
 
     # 语义层级名称到默认 barrier 的映射（不再包含 base：内容区属于组件树）
@@ -63,6 +75,7 @@ class ContentEntry:
         opaque: Optional[bool] = None,
         layer_name: Optional[str] = None,
         barrier: Optional[bool] = None,
+        owner=None,
     ):
         """
         Args:
@@ -70,6 +83,7 @@ class ContentEntry:
             opaque: 兼容旧参数，语义等同 barrier（True = 拦截下层交互）
             layer_name: 语义层级名称（modal / tooltip / popover 等）
             barrier: 是否拦截下层交互（None 时根据 layer_name 推断，无层级则 False）
+            owner: 生命周期所有者（声明组件；None = 不参与 owner 级联销毁）
         """
         if layer_name == "base":
             raise ValueError(
@@ -83,6 +97,7 @@ class ContentEntry:
         self.component = component
         self.layer_name = layer_name
         self.added: bool = False
+        self.owner = owner
 
         resolved = barrier if barrier is not None else opaque
         if resolved is None:
@@ -163,6 +178,9 @@ class ContentStack:
         # 由本栈交给宿主挂载的组件（stack-only 浮层）：出栈后仍保留在层中
         # （隐藏），再次 push 时复用；dispose 时移除。
         self._host_added: Set[Any] = set()
+        # 组件 → 生命周期所有者。覆盖栈内条目与已出栈但仍保留层的隐藏条目：
+        # 出栈后条目被移除，仅靠 entries 无法回答"owner 卸载时该销毁谁"。
+        self._owners: Dict[Any, Any] = {}
         # 正在宿主挂载中的组件：mount() → on_mount 自注册会重入 push，
         # 此时保留外层条目，避免条目被替换成 added=False 的副本。
         self._attaching: Set[Any] = set()
@@ -241,6 +259,15 @@ class ContentStack:
         index = max(0, min(index, len(self._entries)))
         self._entries.insert(index, entry)
         entry._stack = self
+
+        # 所有权登记：显式 owner 覆盖旧值；owner=None 的重复入栈保留既有归属
+        # （浮层被宿主重排/重新显示时不应丢失"谁卸载时销毁我"的信息）。
+        previous_owner = self._owners.get(entry.component, _NO_OWNER)
+        if entry.owner is not None:
+            self._owners[entry.component] = entry.owner
+        elif previous_owner is not _NO_OWNER:
+            entry.owner = previous_owner
+
         self._bump_version()
         try:
             self._attach(entry, show)
@@ -248,6 +275,11 @@ class ContentStack:
             # 宿主挂载失败：回滚条目元数据，避免"栈里有条目、树里没有层"的幽灵状态
             self._entries.remove(entry)
             entry._stack = None
+            if previous_owner is _NO_OWNER:
+                self._owners.pop(entry.component, None)
+            else:
+                self._owners[entry.component] = previous_owner
+                entry.owner = previous_owner
             if was_present and old_index is not None:
                 self._entries.insert(old_index, entry)
                 entry._stack = self
@@ -293,11 +325,36 @@ class ContentStack:
             self._entries.remove(entry)
             entry._stack = None
             self._bump_version()
+            self._owners.pop(component, None)
             self._dispose(entry)
         elif component in self._host_added and self._host is not None:
+            self._owners.pop(component, None)
             self._host._dispose_overlay_component(component)
             self._host_added.discard(component)
             self._bump_version()
+
+    def dispose_owned_by(self, owner) -> int:
+        """销毁 owner 名下的全部浮层（含出栈保留的隐藏层），返回销毁数量。
+
+        组件树卸载（页面/容器/路由切换）时由 ``Component.unmount`` 调用：
+        浮层被宿主移入独立视觉层后已脱离 owner 的 ``_children``，必须靠所有权
+        关系级联销毁，否则会成为"可见但无人管理"的泄漏层。
+
+        幂等：owner 名下无浮层时返回 0；嵌套浮层由各自的 unmount 递归处理。
+        """
+        if owner is None:
+            return 0
+        components = [comp for comp, comp_owner in self._owners.items() if comp_owner is owner]
+        disposed = 0
+        for component in components:
+            if self.get_entry(component) is not None or component in self._host_added:
+                self.dispose(component)
+                disposed += 1
+        return disposed
+
+    def owner_of(self, component):
+        """返回组件的生命周期所有者（未登记时 None）"""
+        return self._owners.get(component)
 
     def remove_component(self, component):
         """通过组件对象移除浮层条目（不销毁组件）"""
@@ -453,6 +510,7 @@ class ContentStack:
         barrier: Optional[bool] = None,
         index: Optional[int] = None,
         show: bool = True,
+        owner=None,
     ):
         """
         将组件推入浮层栈顶（宿主会确保组件已挂载到独立层）
@@ -466,11 +524,15 @@ class ContentStack:
             barrier: 是否拦截下层交互（None 时根据 layer_name 推断）
             index: 插入位置（None 追加到栈顶）
             show: 是否确保组件可见（组件自注册传 False，避免强制显示）
+            owner: 生命周期所有者（None = 保留既有归属；从未登记则不参与级联销毁）
         """
         old_entry = self.get_entry(component)
         if component in self._attaching:
             # mount() 期间 on_mount 的自注册重入：保留外层条目，仅同步语义配置
             if old_entry is not None:
+                if owner is not None:
+                    old_entry.owner = owner
+                    self._owners[component] = owner
                 if layer_name is not None:
                     # 借 ContentEntry 校验层级名；未显式传 barrier 时随层级重算默认值
                     ContentEntry(component=component, layer_name=layer_name)
@@ -495,6 +557,7 @@ class ContentStack:
             opaque=opaque,
             layer_name=layer_name,
             barrier=barrier,
+            owner=owner,
         )
         self.insert(entry, index=index, show=show)
 
@@ -524,6 +587,7 @@ class ContentStack:
             entry._stack = None
         self._entries.clear()
         self._host_added.clear()
+        self._owners.clear()
         self._bump_version()
 
     @property

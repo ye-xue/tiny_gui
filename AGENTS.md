@@ -1423,6 +1423,8 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
 - **出栈不销毁**：`pop()` / `remove()` 出栈并隐藏组件（`visible=False`），**layer 保留**（实例与层表面可复用）；不调用 `unmount()`
 - **销毁走 `dispose`**：`ContentStack.dispose(component)` 出栈并卸载层子树、从 manager 移除。组件所有者（Select/Menu/Tooltip/Popover/Picker/Message 等）在 `on_unmount` 中调用 `dispose`，避免隐藏层残留
 - **`added` 语义**：`ContentEntry.added=True` 表示层子树由 manager 拥有（stack-only 浮层）；出栈后仍保留在 `stack.host_added` 中，`dispose` 可继续清理
+- **生命周期所有权（owner）**：每个条目记录声明者（`ContentEntry.owner`，登记在 `ContentStack._owners`，覆盖栈内与出栈保留条目）。浮层被移入独立 `OverlayLayer` 后渲染父组件与生命周期父组件分离；`Component.unmount()` 调用 `owner_manager.dispose_owned_by(self)`，级联销毁 owner 名下全部浮层（含出栈后仍保留层的隐藏条目）。`_OverlayComponentBase` 自注册时以挂载期的 `parent`（声明者）为 owner；`Window.show_overlay()` 默认归 Window（全局浮层），显式传 `owner=` 则为页面/局部浮层；重复 show 保留既有 owner。`owner=None` 的条目不参与级联，只能显式 `dispose`
+- **`dispose_owned_by` 与重入**：owner 销毁浮层会从 `OverlayManager._children` 摘层，`Component.unmount()` 递归子组件必须遍历 `list(self.all_children)` 快照（原地迭代会跳过/遗漏节点）
 - **动态子组件自动挂载**：`Component.add_child()` / `insert_child()` / `replace_child()` 在父组件已挂载时自动挂载新子组件（与 `remove_child` 自动卸载对称），浮层内重建子树（选项面板等）无需手动 `mount()`
 - **窗口销毁统一卸载**：浮层是树子组件，`Window.unmount()` 通过组件树统一卸载（含隐藏层；未挂载窗口也会闭合已主动挂载后代的生命周期）；`Window.close()` 清理浮层栈元数据。不存在“扫描栈内非树组件”的兜底路径
 

@@ -126,8 +126,16 @@ class _OverlayComponentBase(Component):
             return
         root = self.get_root_window()
         if root is not None:
+            # 声明者即生命周期所有者：自注册发生在挂载期，此时 parent 仍是声明
+            # 它的组件（宿主随后才把本组件移入独立 OverlayLayer）。parent 为
+            # None（如 show_overlay 直接挂载）时传 None，保留外层 push 的归属。
             # 注册不隐含显示：push 后由 show() 驱动可见性与过渡动画
-            root.content_stack.push(self, layer_name=self._overlay_layer_name, show=False)
+            root.content_stack.push(
+                self,
+                layer_name=self._overlay_layer_name,
+                show=False,
+                owner=self.parent,
+            )
 
     def _unregister_overlay(self):
         """从所属 Window 的浮层栈注销。"""

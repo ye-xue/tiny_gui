@@ -12,6 +12,9 @@ C 方案（OverlayManager）的公开契约：
   顺序与 barrier，不保存内容条目。
 - **句柄**：``show_overlay()`` 返回 ``OverlayHandle``，``close()`` 隐藏复用
   （实例与层保留，渲染器表面回收后重建），``dispose()`` 销毁并卸载。
+- **所有权**：浮层条目记录声明者（owner）；owner 卸载时其名下浮层随之销毁。
+  浮层的渲染父组件（``OverlayLayer``）与生命周期所有者分离，路由/页面切换
+  无需感知浮层。
 
 ``OverlayHost`` 是结构化协议（Protocol）：任何实现以下方法的窗口对象都可作为
 浮层宿主；``Window`` 无需显式继承即可满足（内部委托给 ``OverlayManager``）。
@@ -77,8 +80,9 @@ class OverlayHost(Protocol):
         layer: str = "modal",
         barrier: Optional[bool] = None,
         index: Optional[int] = None,
+        owner: Optional[Component] = None,
     ) -> OverlayHandle:
-        """显示浮层并返回句柄"""
+        """显示浮层并返回句柄（owner 卸载时级联销毁，默认归宿主窗口）"""
         ...
 
     def hide_overlay(self, component: Component) -> None:

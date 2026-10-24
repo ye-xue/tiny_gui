@@ -229,7 +229,7 @@ class Tooltip(Component):
                 if self._overlay is None:
                     self._overlay = _TooltipOverlay(self)
 
-                root.content_stack.push(self._overlay, layer_name="tooltip")
+                root.content_stack.push(self._overlay, layer_name="tooltip", owner=self)
 
         self._request_bubble_repaint()
 
@@ -302,7 +302,7 @@ class Tooltip(Component):
             if root:
                 if self._overlay is None:
                     self._overlay = _TooltipOverlay(self)
-                root.content_stack.push(self._overlay, layer_name="tooltip")
+                root.content_stack.push(self._overlay, layer_name="tooltip", owner=self)
             self._request_bubble_repaint()
         self._show_timer_id = None
 

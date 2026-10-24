@@ -675,20 +675,31 @@ class Window(Component, IRootHost):
         layer: str = "modal",
         barrier: Optional[bool] = None,
         index: Optional[int] = None,
+        owner: Optional[Component] = None,
     ) -> "OverlayHandle":
         """显示浮层并返回句柄（推荐的自定义浮层入口）。
 
         ``close()`` 隐藏并保留实例，``dispose()`` 销毁并从层树移除。
         组件为 ``_OverlayComponentBase`` 子类时经其 show 钩子显示
         （触发 ``_on_show`` 与过渡动画）。
+
+        Args:
+            owner: 生命周期所有者。默认：已登记归属的组件保留原 owner
+                （重复 show 不改变归属）；否则归 Window（全局浮层，随窗口
+                销毁）。页面/局部浮层应显式传声明组件，owner 卸载时自动销毁。
         """
         if not isinstance(component, Component):
             raise TypeError(f"show_overlay expects a Component, got {type(component).__name__}")
+        resolved_owner = owner
+        if resolved_owner is None:
+            existing_owner = self.content_stack.owner_of(component)
+            resolved_owner = existing_owner if existing_owner is not None else self
         self.content_stack.push(
             component,
             layer_name=layer,
             barrier=barrier,
             index=index,
+            owner=resolved_owner,
         )
         return OverlayHandle(self, component)
 

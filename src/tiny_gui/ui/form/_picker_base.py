@@ -410,7 +410,7 @@ class _BasePicker(Component):
         self._rebuild_panel()
         root = self.get_root_window()
         if root is not None:
-            root.content_stack.push(overlay, layer_name="dropdown")
+            root.content_stack.push(overlay, layer_name="dropdown", owner=self)
             root.focus_manager.request_focus(self)
         self.request_repaint()
 

@@ -204,7 +204,7 @@ class Popover(Component):
             if root:
                 if getattr(self, "_overlay", None) is None:
                     self._overlay = _PopoverOverlay(self)
-                root.content_stack.push(self._overlay, layer_name="popover")
+                root.content_stack.push(self._overlay, layer_name="popover", owner=self)
             if self._on_show is not None:
                 self._on_show()
             self._request_bubble_repaint()
