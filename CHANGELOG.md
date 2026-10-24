@@ -25,6 +25,12 @@
   - **间隔定时器不再复活**：`clear_all_timers()` 与 `kill_timer()` 会把 interval holder 置空；已在事件循环排队的 wrapper 直接返回，既不执行回调也不再重新排期
   - **测试**：新增 `tests/ui/test_unmount_error_isolation.py`（4 用例）与 `tests/core/test_timer_manager.py` 3 个无 `sleep` 用例；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5094 passed, 6 skipped（2026-10-24 实测）
 
+- **生命周期回归测试套件（T1.5）**：
+  - **可复用断言工具**：新增 `tests/ui/lifecycle/lifecycle_asserts.py`，提供 `LifecycleProbe` / `count_lifecycle` / `assert_subtree_mounted` / `assert_subtree_unmounted` / `assert_no_orphan_subscriptions`；T1.2 的临时探针 `tests/ui/_lifecycle_probe.py` 已删除，Card 重建测试迁移到共享工具
+  - **场景覆盖（11 用例）**：挂载→卸载→重挂载（订阅回收、remount 同步最新值并继续响应）、运行期子树替换、`Show` 条件翻转、`Switch` 分支切换、`For` 列表增删与 100 行 × 10 轮 churn 无订阅增长、浮层 show→hide→dispose→re-show、窗口关闭统一卸载、unmount 异常隔离
+  - **修复前验证**：在 T1.4 前提交 `2987b79` 上异常隔离用例失败（1 failed / 10 passed）；在 T1 前提交 `c5d33da` 上 5 failed / 6 passed；修复后全部通过
+  - **质量门禁**：ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5105 passed, 6 skipped（2026-10-24 实测）
+
 ## v0.7.0 - 浮层宿主重构与主题配色一致性修复
 
 - **主题配色一致性修复：选中/悬停语义统一 + 切主题失效收口**：

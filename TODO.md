@@ -46,7 +46,7 @@ uv run pytest
 ```text
 ruff:  0 错误
 mypy:  0 错误（platform.* 与 virtual_table.* 被 ignore_errors，见 T5.1/T5.2）
-pytest: 5052 passed, 6 skipped（约 26s）
+pytest: 5105 passed, 6 skipped（约 24s）
 ```
 
 性能基线（涉及布局 / 事件 / 生命周期时执行）：
@@ -73,7 +73,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T1.2 | P0 | 动态子树重建统一走挂载/卸载 API | T1.1 | [x] |
 | T1.3 | P1 | 控制流 `virtual_children` 与 `_children` 去重 | T1.2 | [x] |
 | T1.4 | P0 | `unmount` 异常安全 + TimerManager 清理语义 | T1.1 | [x] |
-| T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [ ] |
+| T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [x] |
 | T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [ ] |
 | T2.2 | P1 | 锚定浮层布局协议与基类 | T2.1 | [ ] |
 | T2.3 | P1 | Select 迁移为锚定浮层样板 | T2.2 | [ ] |
@@ -394,9 +394,26 @@ T4 的拆分任务与 T5 可与 T2/T3 并行，但不要跨越 T1 的生命周�
 
 ### 验收标准
 
-- [ ] 覆盖上述场景；
-- [ ] 在 T1.1–T1.4 修复前至少有一个用例失败；
-- [ ] 修复后全部通过。
+- [x] 覆盖上述场景；
+- [x] 在 T1.1–T1.4 修复前至少有一个用例失败；
+- [x] 修复后全部通过。
+
+### 实现方案与落地（2026-10-24）
+
+- **可复用工具**：新增 `tests/ui/lifecycle/lifecycle_asserts.py`，提供 `LifecycleProbe`（记录 mount/unmount 次数）、`count_lifecycle`、`assert_subtree_mounted`、`assert_subtree_unmounted`、`assert_no_orphan_subscriptions`（检查 signal 的 `_signal_node._owned` 订阅数）。
+- **探针统一**：T1.2 的临时探针 `tests/ui/_lifecycle_probe.py` 已删除，`tests/ui/display/test_card_theme_rebuild.py` 迁移到共享工具。
+- **场景覆盖（11 用例）**：
+  - 构造 → 挂载 → 卸载 → 重挂载：订阅回收、remount 同步最新值并继续响应、卸载期间冻结；
+  - 父组件运行期 `replace_child`：旧子树卸载且订阅释放，新子树挂载；
+  - 控制流：`Show` 条件翻转、`Switch` 分支切换、`For` 列表增删与 key 复用、100 行 × 10 轮 churn 后 signal 订阅数不增长（T1.1 回归）；
+  - 浮层：`Window.show_overlay` → `hide_overlay`（保留实例）→ `dispose_overlay`（卸载）→ 重新 show（重挂载）；
+  - 窗口 `close()`：内容区与浮层统一卸载；
+  - `unmount` 异常隔离（T1.4 回归）与断言工具自检。
+- **修复前失败验证**：
+  - 临时 worktree 检出 `2987b79`（T1.4 前）：`test_unmount_error_does_not_block_siblings` 失败（`RuntimeError` 传播），1 failed / 10 passed；
+  - 临时 worktree 检出 `c5d33da`（T1 前）：5 failed / 6 passed（订阅诊断元数据、remount/churn 用例失败，异常隔离用例同样失败）。
+- **门禁**：ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5105 passed, 6 skipped（2026-10-24 实测）。
+- **偏差**：仅新增/调整测试代码与测试文档，无运行时改动；不涉及布局/事件/生命周期热路径，未跑性能基准。
 
 ---
 
@@ -1036,6 +1053,7 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 | 日期 | 变更 | 执行者 |
 |:---|:---|:---|
+| 2026-10-24 | T1.5 完成：新增 `tests/ui/lifecycle/` 可复用生命周期断言工具与 11 个回归场景（remount/子树替换/控制流/浮层/窗口关闭/异常隔离/订阅泄漏），统一 T1.2 临时探针；T1 全部任务收口 | — |
 | 2026-10-24 | T1.4 完成：unmount 子组件/on_unmount 异常记录后继续且清理段必达；clear_all_timers/kill_timer 置空 interval holder，排队 wrapper 不再执行或复活；新增 7 个无 sleep 用例 | — |
 | 2026-10-24 | T1.3 完成：控制流子组件统一存 `_children`，删除 `_current_children` 与 For/Visible 的 `virtual_children` 覆写；新增 1 个测试文件（9 类控制流），12 个既有测试迁移 | — |
 | 2026-10-24 | T1.2 完成：运行期子树重建统一走 add/remove/replace_child，新增 detach_child 保留 Select filter input；6 个测试文件 8 用例；基准偏差经三提交对比确认与改动无关 | — |

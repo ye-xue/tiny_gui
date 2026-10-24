@@ -1,6 +1,6 @@
 """Card 运行期重建（主题切换 / 属性变化）的生命周期一致性"""
 
-from tests.ui._lifecycle_probe import LifecycleProbe
+from tests.ui.lifecycle.lifecycle_asserts import LifecycleProbe
 from tiny_gui.ui import Card
 
 
