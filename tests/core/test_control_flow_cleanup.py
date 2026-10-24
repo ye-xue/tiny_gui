@@ -40,16 +40,16 @@ def test_show_cleanup():
     show_comp = Show(when=show_flag, builder=build_child)
 
     show_comp.mount()
-    mounted_child = show_comp._current_children[0] if show_comp._current_children else None
+    mounted_child = show_comp.children[0] if show_comp.children else None
 
     set_show(False)
     if mounted_child:
         assert mounted_child.cleanup_count == 1, "应该清理1次"
         assert mounted_child.unmount_count == 1, "应该卸载1次"
-    assert len(show_comp._current_children) == 0, "应该没有子组件"
+    assert len(show_comp.children) == 0, "应该没有子组件"
 
     set_show(True)
-    assert len(show_comp._current_children) == 1, "应该有1个子组件"
+    assert len(show_comp.children) == 1, "应该有1个子组件"
 
 
 def test_switch_cleanup():
@@ -72,11 +72,11 @@ def test_switch_cleanup():
 
     set_status("B")
     assert case_a.cleanup_count == 1, "CaseA 应该清理1次"
-    assert len(switch_comp._current_children) == 1, "应该有1个子组件"
+    assert len(switch_comp.children) == 1, "应该有1个子组件"
 
     set_status("C")
     assert case_b.cleanup_count == 1, "CaseB 应该清理1次"
-    assert len(switch_comp._current_children) == 1, "应该有1个子组件"
+    assert len(switch_comp.children) == 1, "应该有1个子组件"
 
 
 def test_for_cleanup():

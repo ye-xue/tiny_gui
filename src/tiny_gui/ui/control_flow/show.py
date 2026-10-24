@@ -4,7 +4,7 @@ Show 条件渲染组件
 """
 
 import inspect
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, Optional
 
 from ...core.logger import logger
 from ...core.reactive import Owner
@@ -166,10 +166,8 @@ class Show(_SingleChildControlFlow):
         self._when_initialized = False
 
         # 纯内部状态（无 property）
-        # _current_children 最多只持有一个元素（builder 返回单个 Component），
-        # 保留 list 命名以与基类 children 机制一致。
         self._keyed = bool(keyed)
-        self._current_children: List[Component] = []
+        # 子组件统一存放在基类 _children（builder 返回单个 Component）
         # 当前子组件的子树 owner（builder 内 memo/resource 随分支销毁）
         self._child_owner: Optional[Owner] = None
         # 当前显示的分支："main" / "fallback" / None（无内容）
@@ -207,7 +205,7 @@ class Show(_SingleChildControlFlow):
         target_builder = self._builder if should_show else self._fallback
 
         if target_builder is None:
-            if self._current_children:
+            if self._children:
                 self._destroy_child()
             self._active_branch = None
             self.visible = False
@@ -215,7 +213,7 @@ class Show(_SingleChildControlFlow):
 
         need_rebuild = (
             force_rebuild
-            or not self._current_children
+            or not self._children
             or self._active_branch != branch
             # keyed：when 值变化（setter 已过滤等值）重建主分支
             or (self._keyed and branch == "main")
@@ -250,23 +248,14 @@ class Show(_SingleChildControlFlow):
                 f"Show 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
             )
 
-        child.parent = self
-
-        self._mount_child(child)
-
-        self._current_children.append(child)
-        self._children.append(child)
+        self.add_child(child)
 
         self.request_layout()
 
     def _destroy_child(self):
-        for child in self._current_children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-            if child in self._children:
-                self._children.remove(child)
+        for child in list(self._children):
+            self.remove_child(child)
 
-        self._current_children.clear()
         self._release_subtree_owner(self._child_owner)
         self._child_owner = None
 

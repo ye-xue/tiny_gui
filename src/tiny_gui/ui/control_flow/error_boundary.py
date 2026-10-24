@@ -5,7 +5,7 @@ ErrorBoundary 错误边界组件
 支持 reset() 恢复重建（对齐 SolidJS ErrorBoundary 的边界语义）。
 """
 
-from typing import Callable, List, Optional, cast
+from typing import Callable, Optional, cast
 
 from ...core.logger import logger
 from ...core.reactive import Owner, create_owner, create_signal, owner_scope
@@ -85,7 +85,7 @@ class ErrorBoundary(_SingleChildControlFlow):
         # 纯内部状态（无 property）
         self._child_builder = child
         self._fallback = fallback
-        self._current_children: List[Component] = []
+        # 子组件统一存放在基类 _children
         self._boundary_owner = None
         # fallback 子树的 owner（child 子树归属 _boundary_owner）
         self._child_owner: Optional[Owner] = None
@@ -179,10 +179,7 @@ class ErrorBoundary(_SingleChildControlFlow):
         self._attach_child(child, "fallback", owner)
 
     def _attach_child(self, child: Component, showing: str, owner: Optional[Owner] = None) -> None:
-        child.parent = self
-        self._mount_child(child)
-        self._current_children.append(child)
-        self._children.append(child)
+        self.add_child(child)
         self._child_owner = owner
         self._showing = showing
         self.visible = True
@@ -192,12 +189,8 @@ class ErrorBoundary(_SingleChildControlFlow):
         # 边界 owner 销毁：级联清理子树内 effect（含 error_handler 挂载点）
         self._release_subtree_owner(self._boundary_owner)
         self._boundary_owner = None
-        for child in self._current_children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-            if child in self._children:
-                self._children.remove(child)
-        self._current_children.clear()
+        for child in list(self._children):
+            self.remove_child(child)
         self._release_subtree_owner(self._child_owner)
         self._child_owner = None
         self.request_layout()

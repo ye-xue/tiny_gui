@@ -52,9 +52,10 @@ class Visible(Component):
         self.spacing = 0
 
         if child:
-            self._children.append(child)
+            self.add_child(child)
         if children:
-            self._children.extend(children)
+            for c in children:
+                self.add_child(c)
 
         # property 参数走 setter，触发响应式绑定和子组件状态同步
         self.when = when
@@ -73,24 +74,11 @@ class Visible(Component):
         self.request_layout()
 
     def mount(self):
-        for child in self._children:
-            child.parent = self
-            if hasattr(child, "mount"):
-                child.mount()
+        super().mount()
 
         # mount 时确保子组件可见性与当前 when 一致
         for child in self._children:
             child.visible = self._when
-
-    def unmount(self):
-        for child in self._children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-        super().unmount()
-
-    @property
-    def virtual_children(self):
-        return self._children
 
     def layout(self, constraints):
         visible_children = [child for child in self._children if child.visible]

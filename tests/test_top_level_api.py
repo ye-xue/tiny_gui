@@ -132,4 +132,4 @@ def test_top_level_demo_style_usage():
 
     set_items([])
     assert len(root._children[0].children) == 0
-    assert root._children[1]._current_children[0].text == "空"
+    assert root._children[1].children[0].text == "空"

@@ -25,7 +25,7 @@ class _Probe(Component):
 
 
 def _child_texts(show_comp: Show):
-    return [child.text for child in show_comp._current_children]
+    return [child.text for child in show_comp.children]
 
 
 def test_show_fallback_shown_when_false():
@@ -57,14 +57,14 @@ def test_show_fallback_destroyed_when_back_to_true():
         fallback=lambda: probe,
     )
     s.mount()
-    assert s._current_children == [probe]
+    assert s.children == [probe]
 
     set_flag(True)
     assert probe.unmount_count == 1, "切换分支时 fallback 旧子组件应卸载一次"
     assert _child_texts(s) == ["主内容"]
 
     set_flag(False)
-    assert s._current_children[0] is probe, "builder 返回同一实例，重新挂载后仍是它"
+    assert s.children[0] is probe, "builder 返回同一实例，重新挂载后仍是它"
     assert probe.unmount_count == 1, "复用同一实例重新挂载不重复卸载计数"
 
 
@@ -78,7 +78,7 @@ def test_show_fallback_none_keeps_hiding_behavior():
 
     set_flag(False)
     assert s.visible is False
-    assert s._current_children == []
+    assert s.children == []
 
 
 def test_show_fallback_must_return_component():
@@ -134,16 +134,16 @@ def test_show_non_keyed_preserves_child_between_truthy_values():
 
     s = Show(when=count, builder=lambda: Text(text="内容"))
     s.mount()
-    child = s._current_children[0]
+    child = s.children[0]
 
     set_count(2)
-    assert s._current_children[0] is child, "非 keyed 只关心真假翻转，不应重建"
+    assert s.children[0] is child, "非 keyed 只关心真假翻转，不应重建"
 
     set_count(0)
-    assert s._current_children == [], "假值时销毁"
+    assert s.children == [], "假值时销毁"
 
     set_count(3)
-    assert s._current_children[0] is not child, "重新显示应重建"
+    assert s.children[0] is not child, "重新显示应重建"
 
 
 def test_show_keyed_static_value_passed():

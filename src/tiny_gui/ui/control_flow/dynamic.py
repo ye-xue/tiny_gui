@@ -5,7 +5,7 @@ component 变化时卸载旧子树、构建新子树（SolidJS Dynamic 语义）
 props dict 透传构造参数（值可为响应式 getter，由目标组件自动绑定）。
 """
 
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Optional
 
 from ...core.reactive import Owner
 from ..core import Component
@@ -75,7 +75,7 @@ class Dynamic(_SingleChildControlFlow):
         # 纯内部状态（无 property）
         self._component = None
         self._props = {}
-        self._current_children: List[Component] = []
+        # 子组件统一存放在基类 _children
         # 当前组件子树的 owner（builder 内 memo/resource 随类型切换销毁）
         self._child_owner: Optional[Owner] = None
 
@@ -106,21 +106,14 @@ class Dynamic(_SingleChildControlFlow):
                 f"Dynamic 的 component 构造结果必须是 Component 实例，实际返回: {type(child).__name__}"
             )
 
-        child.parent = self
-        self._mount_child(child)
-        self._current_children.append(child)
-        self._children.append(child)
+        self.add_child(child)
         self._child_owner = owner
         self.visible = True
         self.request_layout()
 
     def _destroy_child(self):
-        for child in self._current_children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-            if child in self._children:
-                self._children.remove(child)
-        self._current_children.clear()
+        for child in list(self._children):
+            self.remove_child(child)
         self._release_subtree_owner(self._child_owner)
         self._child_owner = None
         self.request_layout()

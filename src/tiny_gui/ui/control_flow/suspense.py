@@ -5,7 +5,7 @@ Suspense 异步边界组件
 全部完成 → 重建子组件（对齐 SolidJS Suspense 的 pending 注册表语义）。
 """
 
-from typing import Callable, List, Optional
+from typing import Callable, Optional
 
 from ...core.reactive import Owner
 from ...core.resource import suspense_scope
@@ -82,7 +82,7 @@ class Suspense(_SingleChildControlFlow):
         # 纯内部状态（无 property）
         self._child_builder = child
         self._fallback = fallback
-        self._current_children: List[Component] = []
+        # 子组件统一存放在基类 _children
         # 当前子树（child / fallback）的 owner：builder 内创建的 resource 等
         # 随子树切换销毁（ADR 0001）
         self._child_owner: Optional[Owner] = None
@@ -175,24 +175,19 @@ class Suspense(_SingleChildControlFlow):
 
     def _attach_child(self, child: Component, showing: str, owner: Optional[Owner] = None) -> None:
         child.parent = self
+        self._children.append(child)
         # 在 suspense 边界作用域内挂载：子树组件 on_mount / 首次构建期间
         # 读取的 resource 也注册到本边界（不限于 builder 直接构造期）
         with suspense_scope(self):
             self._mount_child(child)
-        self._current_children.append(child)
-        self._children.append(child)
         self._child_owner = owner
         self._showing = showing
         self.visible = True
         self.request_layout()
 
     def _destroy_child(self) -> None:
-        for child in self._current_children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-            if child in self._children:
-                self._children.remove(child)
-        self._current_children.clear()
+        for child in list(self._children):
+            self.remove_child(child)
         self._release_subtree_owner(self._child_owner)
         self._child_owner = None
         self.request_layout()

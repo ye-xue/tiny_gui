@@ -300,7 +300,7 @@ def test_provider_child_none_hides():
     provider.mount()
 
     assert provider.visible is False
-    assert provider.virtual_children == []
+    assert provider.children == []
 
 
 def test_provider_invalid_context_raises():

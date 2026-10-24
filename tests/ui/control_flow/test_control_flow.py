@@ -13,11 +13,11 @@ def test_show_with_boolean():
     """测试 Show 组件使用普通布尔值"""
     show_true = Show(when=True, builder=lambda: Text(text="显示的内容"))
     show_true.mount()
-    assert len(show_true._current_children) == 1, "when=True 时应该有1个子组件"
+    assert len(show_true.children) == 1, "when=True 时应该有1个子组件"
 
     show_false = Show(when=False, builder=lambda: Text(text="隐藏的内容"))
     show_false.mount()
-    assert len(show_false._current_children) == 0, "when=False 时应该没有子组件"
+    assert len(show_false.children) == 0, "when=False 时应该没有子组件"
 
 
 def test_show_with_reactive():
@@ -26,32 +26,32 @@ def test_show_with_reactive():
 
     show_comp = Show(when=show_flag, builder=lambda: Text(text="响应式内容"))
     show_comp.mount()
-    assert len(show_comp._current_children) == 1, "初始 show=True 应该有1个子组件"
+    assert len(show_comp.children) == 1, "初始 show=True 应该有1个子组件"
 
     set_show(False)
-    assert len(show_comp._current_children) == 0, "show=False 时应该没有子组件"
+    assert len(show_comp.children) == 0, "show=False 时应该没有子组件"
 
     set_show(True)
-    assert len(show_comp._current_children) == 1, "show=True 时应该有1个子组件"
+    assert len(show_comp.children) == 1, "show=True 时应该有1个子组件"
 
 
 def test_show_runtime_switch():
     """测试 Show 运行时在静态值与响应式值之间切换"""
     show_comp = Show(when=True, builder=lambda: Text(text="内容"))
     show_comp.mount()
-    assert len(show_comp._current_children) == 1
+    assert len(show_comp.children) == 1
 
     # 静态值 → 响应式值
     show_flag, set_show = create_signal(False)
     show_comp.when = show_flag
-    assert len(show_comp._current_children) == 0, "切换到响应式信号后应同步初始值"
+    assert len(show_comp.children) == 0, "切换到响应式信号后应同步初始值"
 
     set_show(True)
-    assert len(show_comp._current_children) == 1, "响应式更新应生效"
+    assert len(show_comp.children) == 1, "响应式更新应生效"
 
     # 响应式值 → 静态值
     show_comp.when = False
-    assert len(show_comp._current_children) == 0, "切换回静态值应生效"
+    assert len(show_comp.children) == 0, "切换回静态值应生效"
 
 
 def test_mixed_usage():
@@ -64,8 +64,8 @@ def test_mixed_usage():
     show_static.mount()
     show_dynamic.mount()
 
-    assert len(show_static._current_children) == 1
-    assert len(show_dynamic._current_children) == 1
+    assert len(show_static.children) == 1
+    assert len(show_dynamic.children) == 1
 
 
 # ============================================================
@@ -82,8 +82,8 @@ def test_switch_with_boolean():
         ]
     )
     s.mount()
-    assert len(s._current_children) == 1, "应该匹配第二个分支"
-    assert s._current_children[0].text == "条件2"
+    assert len(s.children) == 1, "应该匹配第二个分支"
+    assert s.children[0].text == "条件2"
 
 
 def test_switch_with_reactive():
@@ -101,16 +101,16 @@ def test_switch_with_reactive():
         ]
     )
     s.mount()
-    assert len(s._current_children) == 1, "初始应匹配分支A"
-    assert s._current_children[0].text == "分支A"
+    assert len(s.children) == 1, "初始应匹配分支A"
+    assert s.children[0].text == "分支A"
 
     set_status("B")
-    assert len(s._current_children) == 1, "切换后应匹配分支B"
-    assert s._current_children[0].text == "分支B"
+    assert len(s.children) == 1, "切换后应匹配分支B"
+    assert s.children[0].text == "分支B"
 
     set_status("C")
-    assert len(s._current_children) == 1, "无匹配时应走 else 分支"
-    assert s._current_children[0].text == "默认"
+    assert len(s.children) == 1, "无匹配时应走 else 分支"
+    assert s.children[0].text == "默认"
 
 
 def test_switch_fallback_when_no_match():
@@ -123,13 +123,13 @@ def test_switch_fallback_when_no_match():
         fallback=lambda: Text(text="兜底"),
     )
     s.mount()
-    assert s._current_children[0].text == "分支A"
+    assert s.children[0].text == "分支A"
 
     set_status("B")
-    assert s._current_children[0].text == "兜底", "无匹配时应切换到 fallback"
+    assert s.children[0].text == "兜底", "无匹配时应切换到 fallback"
 
     set_status("A")
-    assert s._current_children[0].text == "分支A", "重新命中时应切回分支"
+    assert s.children[0].text == "分支A", "重新命中时应切回分支"
 
 
 def test_switch_runtime_switch():
@@ -140,7 +140,7 @@ def test_switch_runtime_switch():
         ]
     )
     s.mount()
-    assert s._current_children[0].text == "静态分支"
+    assert s.children[0].text == "静态分支"
 
     # 静态值 → 响应式值
     status, set_status = create_signal("A")
@@ -151,17 +151,17 @@ def test_switch_runtime_switch():
         Match(when=is_a, builder=lambda: Text(text="响应式A")),
         Match(when=is_b, builder=lambda: Text(text="响应式B")),
     ]
-    assert s._current_children[0].text == "响应式A", "切换到响应式后应同步初始值"
+    assert s.children[0].text == "响应式A", "切换到响应式后应同步初始值"
 
     set_status("B")
-    assert s._current_children[0].text == "响应式B", "响应式更新应生效"
+    assert s.children[0].text == "响应式B", "响应式更新应生效"
 
     # 响应式值 → 静态值
     s.cases = [
         Match(when=False, builder=lambda: Text(text="不匹配")),
         Match(when=None, builder=lambda: Text(text="静态默认")),
     ]
-    assert s._current_children[0].text == "静态默认", "切换回静态值应生效"
+    assert s.children[0].text == "静态默认", "切换回静态值应生效"
 
 
 # ============================================================
@@ -484,15 +484,15 @@ def test_for_empty_state_with_show():
         builder=lambda: Text(text="暂无数据"),
     )
     s.mount()
-    assert len(s._current_children) == 1, "列表为空时 Show 应显示占位"
-    assert s._current_children[0].text == "暂无数据"
+    assert len(s.children) == 1, "列表为空时 Show 应显示占位"
+    assert s.children[0].text == "暂无数据"
 
     set_items(["A", "B"])
-    assert len(s._current_children) == 0, "列表非空时 Show 应隐藏占位"
+    assert len(s.children) == 0, "列表非空时 Show 应隐藏占位"
     assert len(f.children) == 2, "For 应渲染列表项"
 
     set_items([])
-    assert len(s._current_children) == 1, "列表再次为空时 Show 应重新显示占位"
+    assert len(s.children) == 1, "列表再次为空时 Show 应重新显示占位"
 
 
 def test_for_empty_state_with_reactive_list():
@@ -511,14 +511,14 @@ def test_for_empty_state_with_reactive_list():
         builder=lambda: Text(text="暂无任务"),
     )
     s.mount()
-    assert len(s._current_children) == 0, "列表非空时不应显示占位"
+    assert len(s.children) == 0, "列表非空时不应显示占位"
 
     set_todos([])
-    assert len(s._current_children) == 1, "列表清空后应显示占位"
-    assert s._current_children[0].text == "暂无任务"
+    assert len(s.children) == 1, "列表清空后应显示占位"
+    assert s.children[0].text == "暂无任务"
 
     set_todos([{"id": 2, "text": "B", "done": False}])
-    assert len(s._current_children) == 0, "添加数据后应隐藏占位"
+    assert len(s.children) == 0, "添加数据后应隐藏占位"
 
 
 # ============================================================
@@ -542,17 +542,17 @@ def test_show_reactive_prop_updates_after_hide_show_cycle():
     show_comp = Show(when=show_flag, builder=lambda: Text(text=counter_text))
     show_comp.mount()
 
-    child = show_comp._current_children[0]
+    child = show_comp.children[0]
     assert child.text == "Count: 0"
 
     set_counter(1)
     assert child.text == "Count: 1", "显示状态下响应式更新应正常工作"
 
     set_show(False)
-    assert len(show_comp._current_children) == 0
+    assert len(show_comp.children) == 0
 
     set_show(True)
-    new_child = show_comp._current_children[0]
+    new_child = show_comp.children[0]
     assert new_child.text == "Count: 1", "重新显示时应反映当前信号值"
 
     set_counter(5)
@@ -582,8 +582,8 @@ def test_show_nested_children_reactive_after_rebuild():
     show_comp.mount()
 
     set_counter(5)
-    first_child = show_comp._current_children[0]._children[0]
-    second_child = show_comp._current_children[0]._children[1]
+    first_child = show_comp.children[0]._children[0]
+    second_child = show_comp.children[0]._children[1]
     assert first_child.text == "First: 5"
     assert second_child.text == "Second: 5"
 
@@ -591,8 +591,8 @@ def test_show_nested_children_reactive_after_rebuild():
     set_flag(True)
 
     set_counter(10)
-    new_first = show_comp._current_children[0]._children[0]
-    new_second = show_comp._current_children[0]._children[1]
+    new_first = show_comp.children[0]._children[0]
+    new_second = show_comp.children[0]._children[1]
     assert new_first.text == "First: 10", "嵌套子组件的响应式绑定在重建后应有效"
     assert new_second.text == "Second: 10", "嵌套子组件的响应式绑定在重建后应有效"
 
@@ -610,7 +610,7 @@ def test_show_multiple_hide_show_cycles():
         set_flag(False)
         set_flag(True)
         set_counter(i * 10)
-        child = show_comp._current_children[0]
+        child = show_comp.children[0]
         assert child.text == f"Count: {i * 10}", f"第 {i} 次隐藏/显示后响应式绑定应正常"
 
 
@@ -626,7 +626,7 @@ def test_show_static_prop_unaffected_by_rebuild():
     set_flag(False)
     set_flag(True)
 
-    child = show_comp._current_children[0]
+    child = show_comp.children[0]
     assert child.font_size == 20, "普通属性在重建后应保持不变"
     assert child.text == "Count: 0"
 
@@ -716,7 +716,7 @@ def test_switch_builder_returning_none_means_no_match():
     """Match.builder 返回 None 视为'放弃该分支'，不报错且不创建子组件"""
     s = Switch(cases=[Match(when=True, builder=lambda: None)])
     s.mount()
-    assert len(s._current_children) == 0, "builder 返回 None 时应无子组件"
+    assert len(s.children) == 0, "builder 返回 None 时应无子组件"
 
 
 def test_switch_builder_returning_none_falls_through():
@@ -728,8 +728,8 @@ def test_switch_builder_returning_none_falls_through():
         ]
     )
     s.mount()
-    assert len(s._current_children) == 1
-    assert s._current_children[0].text == "后续分支"
+    assert len(s.children) == 1
+    assert s.children[0].text == "后续分支"
 
 
 # ============================================================
@@ -748,7 +748,7 @@ def test_switch_builder_called_once_on_mount():
 
     s = Switch(cases=[Match(when=True, builder=build)])
     s.mount()
-    assert len(s._current_children) == 1
+    assert len(s.children) == 1
     assert len(calls) == 1, "builder 挂载时应只调用一次"
 
 
@@ -763,17 +763,17 @@ def test_switch_no_rebuild_on_builder_signal_read():
 
     s = Switch(cases=[Match(when=flag, builder=lambda: Text(text=str(count())))])
     s.mount()
-    child = s._current_children[0]
+    child = s.children[0]
     assert child.text == "0"
 
     set_count(1)
-    assert s._current_children[0] is child, "builder 内读取的信号变化不应重建子组件"
+    assert s.children[0] is child, "builder 内读取的信号变化不应重建子组件"
 
     set_flag(False)
-    assert len(s._current_children) == 0, "条件变化仍应正常销毁分支"
+    assert len(s.children) == 0, "条件变化仍应正常销毁分支"
 
     set_flag(True)
-    new_child = s._current_children[0]
+    new_child = s.children[0]
     assert new_child is not child, "分支切换回来应重建"
     assert new_child.text == "1", "重建时重新执行 builder，反映当前值"
 
@@ -784,10 +784,10 @@ def test_switch_branch_unchanged_preserves_child_between_truthy_values():
 
     s = Switch(cases=[Match(when=flag, builder=lambda: Text(text="分支"))])
     s.mount()
-    child = s._current_children[0]
+    child = s.children[0]
 
     set_flag(2)
-    assert s._current_children[0] is child, "命中分支未变时应保留同一实例"
+    assert s.children[0] is child, "命中分支未变时应保留同一实例"
 
 
 def test_switch_rebuild_on_branch_switch_and_back():
@@ -803,16 +803,16 @@ def test_switch_rebuild_on_branch_switch_and_back():
         ]
     )
     s.mount()
-    first = s._current_children[0]
+    first = s.children[0]
     assert first.text == "A分支"
 
     set_status("B")
-    second = s._current_children[0]
+    second = s.children[0]
     assert second is not first, "分支切换应重建子组件"
     assert second.text == "B分支"
 
     set_status("A")
-    third = s._current_children[0]
+    third = s.children[0]
     assert third is not second, "切回原分支应重建（命中分支索引变化）"
     assert third.text == "A分支"
 
@@ -829,7 +829,7 @@ def test_switch_callable_condition_warns(caplog):
     assert any("Switch" in r.message and "callable" in r.message for r in caplog.records), (
         "误传普通 callable 应产生告警"
     )
-    assert len(s._current_children) == 1, "静态真值路径仍应正常工作"
+    assert len(s.children) == 1, "静态真值路径仍应正常工作"
 
 
 def test_switch_reactive_builder_returning_none_means_no_match():
@@ -838,7 +838,7 @@ def test_switch_reactive_builder_returning_none_means_no_match():
     is_a = create_memo(lambda: status() == "A")
     s = Switch(cases=[Match(when=is_a, builder=lambda: None)])
     s.mount()
-    assert len(s._current_children) == 0, "builder 返回 None 时应无子组件"
+    assert len(s.children) == 0, "builder 返回 None 时应无子组件"
 
 
 # ============================================================
@@ -935,4 +935,4 @@ def test_show_when_callable_warns(caplog):
     assert any("Show" in r.message and "callable" in r.message for r in caplog.records), (
         "误传普通 callable 应产生告警"
     )
-    assert len(s._current_children) == 1, "callable 为 truthy，静态路径仍正常"
+    assert len(s.children) == 1, "callable 为 truthy，静态路径仍正常"

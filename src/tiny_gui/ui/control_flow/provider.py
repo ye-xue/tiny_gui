@@ -3,13 +3,13 @@ Provider 上下文提供组件
 
 向子树注入 (context → value)：挂载时派生作用域节点，子树内 use_context
 沿链查找最近 Provider。形态对齐 SolidJS 的 ``<Context.Provider value={...}>``，
-实现上与其他控制流组件一致（单 child builder、布局透传、virtual_children）。
+实现上与其他控制流组件一致（单 child builder、布局透传、_children 单一存储）。
 """
 
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, Optional
 
-from ...core.context import Context, ContextNode, context_scope, provide_context
-from ...core.reactive import Owner, owner_scope
+from ...core.context import Context, ContextNode, provide_context
+from ...core.reactive import Owner
 from ..core import Component
 from ._base import _SingleChildControlFlow
 
@@ -123,8 +123,7 @@ class Provider(_SingleChildControlFlow):
         self._value = None
         self._child_builder = None
         self._node = None
-        # _current_children 最多只持有一个元素（class 文档：单 child builder）
-        self._current_children: List[Component] = []
+        # 子组件统一存放在基类 _children（单 child builder）
         # 当前子树的 owner（builder 内 memo/resource 随重建销毁）
         self._child_owner: Optional[Owner] = None
 
@@ -152,37 +151,34 @@ class Provider(_SingleChildControlFlow):
         self._node = node
 
         # builder 构造 + 子组件挂载均在派生节点作用域内执行
-        # （子组件 mount 时捕获 ambient 节点，子树沿链继承 context）；
-        # builder 内部的 memo/resource 归属本次子树 owner（ADR 0001）
+        # （_effective_context_node 返回派生节点，_run_builder / _mount_child
+        # 自动恢复该作用域）；builder 内部的 memo/resource 归属本次子树
+        # owner（ADR 0001）
         owner = self._create_subtree_owner()
         try:
-            with context_scope(node):
-                with owner_scope(owner):
-                    child = self._child_builder()
-                if not isinstance(child, Component):
-                    raise TypeError(
-                        f"Provider 的 child 必须返回 Component 实例，实际返回: {type(child).__name__}"
-                    )
-                child.parent = self
-                if self._is_mounted and hasattr(child, "mount"):
-                    child.mount()
+            child = self._run_builder(self._child_builder, _owner=owner)
+            if not isinstance(child, Component):
+                raise TypeError(
+                    f"Provider 的 child 必须返回 Component 实例，实际返回: {type(child).__name__}"
+                )
+            self.add_child(child)
         except Exception:
             self._release_subtree_owner(owner)
             raise
 
-        self._current_children.append(child)
         self._child_owner = owner
-        self._children.append(child)
         self.visible = True
         self.request_layout()
 
+    def _effective_context_node(self) -> Optional[ContextNode]:
+        """Provider 子树生效的作用域节点：已派生时使用派生节点"""
+        if self._node is not None:
+            return self._node
+        return super()._effective_context_node()
+
     def _destroy_child(self) -> None:
-        for child in self._current_children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-            if child in self._children:
-                self._children.remove(child)
-        self._current_children.clear()
+        for child in list(self._children):
+            self.remove_child(child)
         self._release_subtree_owner(self._child_owner)
         self._child_owner = None
         self.request_layout()

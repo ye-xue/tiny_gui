@@ -34,7 +34,7 @@ class FakeScheduler:
 
 
 def _child_text(boundary):
-    return boundary._current_children[0].text
+    return boundary.children[0].text
 
 
 def test_pending_shows_fallback_then_rebuilds_child():
@@ -74,7 +74,7 @@ def test_fallback_none_hides_while_pending():
     s.mount()
 
     assert s.visible is False
-    assert s._current_children == []
+    assert s.children == []
 
     sched.complete("v")
     assert s.visible is True
@@ -138,12 +138,12 @@ def test_nested_boundaries_nearest_first():
 
     # 外层完成后构建内层：内层 pending → 内层 fallback，外层保持 child
     assert inner._showing == "fallback"
-    assert outer._current_children[0]._children[1]._current_children[0].text == "inner-loading"
+    assert outer.children[0]._children[1].children[0].text == "inner-loading"
 
     inner_sched.complete("inner")
     assert inner._showing == "child"
     assert outer._showing == "child"
-    assert inner._current_children[0].text == "inner=inner"
+    assert inner.children[0].text == "inner=inner"
 
 
 def test_source_refetch_reenters_fallback():
@@ -176,15 +176,15 @@ def test_unmount_clears_pending_and_children():
 
     s = Suspense(fallback=lambda: Text(text="loading"), child=lambda: Text(text="content"))
     s.mount()
-    assert s._current_children != []
+    assert s.children != []
 
     s.unmount()
-    assert s._current_children == []
+    assert s.children == []
     assert s._pending_resources == set()
 
     # 完成后台请求不应触发已卸载边界的重建
     sched.complete("late")
-    assert s._current_children == []
+    assert s.children == []
 
 
 def test_class_component_subtree_registers_with_boundary():
@@ -208,7 +208,7 @@ def test_class_component_subtree_registers_with_boundary():
 
     sched.complete("done")
     assert s._showing == "child"
-    assert s._current_children[0].text == "value=done"
+    assert s.children[0].text == "value=done"
 
 
 def test_fallback_subtree_registers_with_boundary():

@@ -14,6 +14,12 @@
   - **新增 `Component.detach_child()`**：从子组件列表摘除但不卸载，用于跨子树转移仍存活的组件；Select 下拉面板重建时 filter input 以该方式保留，文本 / 焦点 / 属性绑定均不丢失
   - **测试**：新增 `tests/ui/_lifecycle_probe.py` 探针与 6 个测试文件（Card、Tag、Alert、Breadcrumb、Tabs、Select，共 8 用例），覆盖新子树挂载、旧子树卸载、filter input 绑定存活；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5068 passed, 6 skipped（2026-10-24 实测）。基准 `S5` 偏差经 T1 前后提交对照确认为机器状态差异，非本改动回归
 
+- **控制流子组件存储去重（T1.3）**：
+  - **单一存储**：`Show` / `Switch` / `Dynamic` / `Provider` / `Suspense` / `ErrorBoundary` 删除 `_current_children` 并行列表，`For` / `Index` / `Visible` 删除返回 `_children` 的 `virtual_children` 覆写；布局、绘制、挂载/卸载、命中与窗口 resize 通知只遍历一次，`on_window_resize` 不再对子树重复调用
+  - **生命周期修正**：`Visible.mount()` 接入基类挂载（修复 `_is_mounted` 永不置真）并只同步 `visible`，删除手工 mount/unmount 的二次卸载风险；`Provider` 子树在正确的 context 作用域内构建与挂载
+  - **保留真实额外子组件**：`RouterView` / `_LoadingBase` 的 `virtual_children` 与 `Message.all_children` 语义不变
+  - **测试**：新增 `tests/ui/control_flow/test_child_storage.py`（9 类控制流的 `all_children` 身份唯一 + resize 单次通知），12 个既有控制流测试迁移到 `.children`；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5087 passed, 6 skipped（2026-10-24 实测）
+
 ## v0.7.0 - 浮层宿主重构与主题配色一致性修复
 
 - **主题配色一致性修复：选中/悬停语义统一 + 切主题失效收口**：

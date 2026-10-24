@@ -71,7 +71,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 |:---|:---|:---|:---|:---|
 | T1.1 | P0 | 响应式节点所有权闭环 | — | [x] |
 | T1.2 | P0 | 动态子树重建统一走挂载/卸载 API | T1.1 | [x] |
-| T1.3 | P1 | 控制流 `virtual_children` 与 `_children` 去重 | T1.2 | [ ] |
+| T1.3 | P1 | 控制流 `virtual_children` 与 `_children` 去重 | T1.2 | [x] |
 | T1.4 | P0 | `unmount` 异常安全 + TimerManager 清理语义 | T1.1 | [ ] |
 | T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [ ] |
 | T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [ ] |
@@ -289,15 +289,35 @@ T4 的拆分任务与 T5 可与 T2/T3 并行，但不要跨越 T1 的生命周�
 
 ### 验收标准
 
-- [ ] `all_children` 返回的列表无重复身份。
-- [ ] 控制流组件中子组件的 `mount` / `unmount` / `on_window_resize` 各只调用一次。
-- [ ] 现有控制流测试全部通过。
-- [ ] 新增测试覆盖 Show/Switch/For/Visible 的重复调用。
+- [x] `all_children` 返回的列表无重复身份。
+- [x] 控制流组件中子组件的 `mount` / `unmount` / `on_window_resize` 各只调用一次。
+- [x] 现有控制流测试全部通过。
+- [x] 新增测试覆盖 Show/Switch/For/Visible 的重复调用。
 
 ### 风险 / 边界
 
 - 不要在 `all_children` 中去重而保留两套存储作为长期方案；
 - 检查是否有外部代码依赖 `virtual_children` 的旧行为（尤其 RouterView / Loading）。
+
+### 实现方案与落地（2026-10-24）
+
+- **单一存储**：`_SingleChildControlFlow` 删除 `_current_children` 并行列表，`layout` / `render` / 销毁统一基于 `_children`；`Show` / `Switch` / `Dynamic` / `Provider` / `Suspense` / `ErrorBoundary` 的子组件一律经 `add_child` 挂载、`remove_child` 卸载。
+- **For / Index**：删除 `virtual_children` 覆写，行列表即 `_children`；For 保留按 key 复用与最终顺序赋值，Index 收缩时 `remove_child(self._children[-1])`，两者 layout/render 改读 `_children`。
+- **Visible**：删除 `virtual_children` 覆写；构造期改用 `add_child`（建立 parent），`mount()` 只调 `super().mount()` 后同步 `visible`，删除手工 mount/unmount——修复 `_is_mounted` 永不置真与潜在二次卸载。
+- **Provider**：新增 `_effective_context_node()` 返回自身 context 节点，`_run_builder` 与 `_mount_child` 均在正确作用域执行（builder 直接读 context 与子树挂载期读取一致）。
+- **保留真实额外子组件**：`RouterView.virtual_children`、`_LoadingBase.virtual_children`、`Message.all_children` 不改（它们确实不把 child 放入 `_children`）。
+- **测试**：新增 `tests/ui/control_flow/test_child_storage.py`（Show / Switch / For / Index / Visible / Dynamic / Provider / Suspense / ErrorBoundary 的身份唯一性与 resize 单次通知 + Show 存储断言）；12 个既有测试文件从 `_current_children` / 控制流 `virtual_children` 迁移到 `.children`。
+- **门禁**：ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5087 passed, 6 skipped（2026-10-24 实测）。
+
+### 方案偏差与理由
+
+- **Suspense 保留直接 `_children.append` + `_mount_child`**：挂载必须包在 `suspense_scope(self)` 内，使子树 `on_mount` / 首帧读取的 resource 也注册到本边界；`add_child` 会在父已挂载时立即挂载，无法插入该作用域。
+- **ErrorBoundary 先释放 boundary owner 再 `remove_child`**：boundary owner 持有子树的 error_handler 挂载点，先级联清理可避免卸载路径重复释放。
+
+### 性能基准说明
+
+- 控制流组件不参与基准场景；为验证遍历路径无回归，以同机临时 worktree（T1.3 前提交 `ce64b14`）对照 S1/S5/S9（60 帧）：S1 avg `2.97ms` vs `2.73ms`、S5 avg `9.20ms` vs `8.89ms`、S9 avg `0.37ms` vs `0.41ms`，差值处于机器噪声范围。
+- S5 相对 2026-09-20 基线的偏差沿用 T1.2 已确认的机器漂移结论（T1 前后提交同机复测均为 8.2–8.5ms），未修改 `benchmarks/baseline.json`。
 
 ---
 
@@ -1003,6 +1023,7 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 | 日期 | 变更 | 执行者 |
 |:---|:---|:---|
+| 2026-10-24 | T1.3 完成：控制流子组件统一存 `_children`，删除 `_current_children` 与 For/Visible 的 `virtual_children` 覆写；新增 1 个测试文件（9 类控制流），12 个既有测试迁移 | — |
 | 2026-10-24 | T1.2 完成：运行期子树重建统一走 add/remove/replace_child，新增 detach_child 保留 Select filter input；6 个测试文件 8 用例；基准偏差经三提交对比确认与改动无关 | — |
 | 2026-10-24 | T1.1 完成：控制流 owner-scoped builder + memo remount 重建 + resource 无主警告；修复总览表 T1 行缺失 | — |
 | 2026-10-24 | 初始版本：基于整体架构评估生成 | — |

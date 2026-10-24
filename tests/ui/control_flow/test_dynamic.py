@@ -18,25 +18,25 @@ def test_dynamic_switch_component_class():
 
     d = Dynamic(component=comp, props={"text": "hello"})
     d.mount()
-    assert isinstance(d._current_children[0], Text)
+    assert isinstance(d.children[0], Text)
 
-    old = d._current_children[0]
+    old = d.children[0]
     set_mode("button")
 
-    assert isinstance(d._current_children[0], Button)
-    assert d._current_children[0] is not old, "类型切换应重建子树"
+    assert isinstance(d.children[0], Button)
+    assert d.children[0] is not old, "类型切换应重建子树"
     assert old._is_mounted is False, "旧子树应卸载"
-    assert d._current_children[0].text == "hello"
+    assert d.children[0].text == "hello"
 
 
 def test_dynamic_props_change_rebuilds():
     """props dict 变化：重建子树并应用新参数"""
     d = Dynamic(component=Text, props={"text": "A"})
     d.mount()
-    assert d._current_children[0].text == "A"
+    assert d.children[0].text == "A"
 
     d.props = {"text": "B"}
-    assert d._current_children[0].text == "B"
+    assert d.children[0].text == "B"
 
 
 def test_dynamic_props_reactive_getter_binding():
@@ -44,10 +44,10 @@ def test_dynamic_props_reactive_getter_binding():
     label, set_label = create_signal("A")
     d = Dynamic(component=Text, props={"text": label})
     d.mount()
-    child = d._current_children[0]
+    child = d.children[0]
 
     set_label("B")
-    assert d._current_children[0] is child, "getter 透传不应重建子树"
+    assert d.children[0] is child, "getter 透传不应重建子树"
     assert child.text == "B"
 
 
@@ -56,19 +56,19 @@ def test_dynamic_component_none_hides():
     d = Dynamic(component=None)
     d.mount()
     assert d.visible is False
-    assert d._current_children == []
+    assert d.children == []
 
     d.props = {"text": "x"}
     d.component = Text
     assert d.visible is True
-    assert d._current_children[0].text == "x"
+    assert d.children[0].text == "x"
 
 
 def test_dynamic_runtime_switch_to_none():
     """运行期切换 component → None：销毁子树并隐藏"""
     d = Dynamic(component=Text, props={"text": "x"})
     d.mount()
-    old = d._current_children[0]
+    old = d.children[0]
 
     d.component = None
     assert d.visible is False
@@ -83,7 +83,7 @@ def test_dynamic_with_factory_function():
 
     d = Dynamic(component=make_label, props={"label": "x"})
     d.mount()
-    assert d._current_children[0].text == "label:x"
+    assert d.children[0].text == "label:x"
 
 
 def test_dynamic_invalid_component_type():
@@ -114,8 +114,8 @@ def test_dynamic_unmount_cleans_subtree():
     """unmount 销毁当前子树"""
     d = Dynamic(component=Text, props={"text": "x"})
     d.mount()
-    child = d._current_children[0]
+    child = d.children[0]
 
     d.unmount()
     assert child._is_mounted is False
-    assert d._current_children == []
+    assert d.children == []

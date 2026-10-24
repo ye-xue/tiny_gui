@@ -79,7 +79,7 @@ class Index(Component):
         self._accepts_index_cache = None
         # 每索引一个信号（getter, setter）：行内响应式绑定同一 getter 跨索引更新
         self._item_signals: List[Tuple[Callable[[], Any], Callable[[Any], None]]] = []
-        self._current_children: List[Component] = []
+        # 子组件统一存放在基类 _children
         # 每行一个子树 owner：行内 builder 创建的 memo/resource 随行销毁
         self._item_owners: List[Owner] = []
 
@@ -124,8 +124,8 @@ class Index(Component):
         accepts_index = self._builder_accepts_index()
 
         # 行数与列表长度对齐：不足则新增（新索引），超出则销毁
-        while len(self._current_children) < len(items):
-            index = len(self._current_children)
+        while len(self._children) < len(items):
+            index = len(self._children)
             if self._builder is None:
                 break
             item = self._item_getter(index)
@@ -144,30 +144,19 @@ class Index(Component):
                 raise TypeError(
                     f"Index 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
                 )
-            child.parent = self
-            self._mount_child(child)
-            self._current_children.append(child)
-            self._children.append(child)
+            self.add_child(child)
             self._item_owners.append(owner)
 
-        while len(self._current_children) > len(items):
-            child = self._current_children.pop()
-            if hasattr(child, "unmount"):
-                child.unmount()
-            if child in self._children:
-                self._children.remove(child)
+        while len(self._children) > len(items):
+            self.remove_child(self._children[-1])
             if self._item_owners:
                 self._release_subtree_owner(self._item_owners.pop())
 
         self.request_layout()
 
     def _destroy_all_children(self) -> None:
-        for child in self._current_children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-            if child in self._children:
-                self._children.remove(child)
-        self._current_children.clear()
+        for child in list(self._children):
+            self.remove_child(child)
         for owner in self._item_owners:
             self._release_subtree_owner(owner)
         self._item_owners.clear()
@@ -180,16 +169,12 @@ class Index(Component):
         self._destroy_all_children()
         super().unmount()
 
-    @property
-    def virtual_children(self):
-        return self._current_children
-
     def layout(self, constraints):
         # 与 For 一致：垂直堆叠（控制流不承担布局的简化版，无 padding/spacing）
-        return layout_vertical_stack(self._current_children, constraints)
+        return layout_vertical_stack(self._children, constraints)
 
     def render(self, context):
-        for child in self._current_children:
+        for child in self._children:
             child.paint(context)
 
 

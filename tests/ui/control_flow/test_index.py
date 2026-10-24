@@ -24,13 +24,13 @@ def test_index_initial_render_with_item_binding():
     f = Index(each=items, builder=render)
     f.mount()
 
-    assert [c._children[0].text for c in f._current_children] == ["A", "B", "C"]
+    assert [c._children[0].text for c in f.children] == ["A", "B", "C"]
     assert created == [0, 1, 2]
 
     # 索引 0 的内容变为 X：行不重建，文本原地更新
-    row0 = f._current_children[0]
+    row0 = f.children[0]
     set_items(["X", "B", "C"])
-    assert f._current_children[0] is row0, "按索引复用：行实例不重建"
+    assert f.children[0] is row0, "按索引复用：行实例不重建"
     assert row0._children[0].text == "X"
     assert created == [0, 1, 2], "内容变化不应重新调用 builder"
 
@@ -40,16 +40,16 @@ def test_index_length_change_creates_and_destroys_rows():
     items, set_items = create_signal(["A", "B", "C"])
     f = Index(each=items, builder=lambda item, index: Text(text=item))
     f.mount()
-    originals = list(f._current_children)
+    originals = list(f.children)
 
     set_items(["A", "B"])
-    assert len(f._current_children) == 2
-    assert f._current_children == originals[:2], "缩减只销毁末尾行"
+    assert len(f.children) == 2
+    assert f.children == originals[:2], "缩减只销毁末尾行"
 
     set_items(["A", "B", "C", "D"])
-    assert len(f._current_children) == 4
-    assert f._current_children[:2] == originals[:2], "扩展保留既有行"
-    assert f._current_children[2].text == "C"
+    assert len(f.children) == 4
+    assert f.children[:2] == originals[:2], "扩展保留既有行"
+    assert f.children[2].text == "C"
 
 
 def test_index_move_does_not_rebuild_rows():
@@ -57,12 +57,12 @@ def test_index_move_does_not_rebuild_rows():
     items, set_items = create_signal(["A", "B", "C"])
     f = Index(each=items, builder=lambda item, index: Text(text=item))
     f.mount()
-    originals = list(f._current_children)
+    originals = list(f.children)
 
     set_items(["B", "A", "C"])
 
-    assert f._current_children == originals, "Index：移动不重建行（索引语义不变）"
-    assert [c.text for c in f._current_children] == ["B", "A", "C"]
+    assert f.children == originals, "Index：移动不重建行（索引语义不变）"
+    assert [c.text for c in f.children] == ["B", "A", "C"]
 
 
 def test_index_single_arg_builder():
@@ -71,16 +71,16 @@ def test_index_single_arg_builder():
     f = Index(each=items, builder=lambda item: Text(text=item))
     f.mount()
 
-    assert [c.text for c in f._current_children] == ["1", "2"]
+    assert [c.text for c in f.children] == ["1", "2"]
     set_items(["3", "4"])
-    assert [c.text for c in f._current_children] == ["3", "4"]
+    assert [c.text for c in f.children] == ["3", "4"]
 
 
 def test_index_static_list_renders_once():
     """静态列表：mount 时渲染一次"""
     f = Index(each=["A", "B"], builder=lambda item, index: Text(text=item))
     f.mount()
-    assert [c.text for c in f._current_children] == ["A", "B"]
+    assert [c.text for c in f.children] == ["A", "B"]
 
 
 def test_index_each_callable_warns(caplog):
@@ -108,13 +108,13 @@ def test_index_unmount_clears_rows():
     items, set_items = create_signal(["A", "B"])
     f = Index(each=items, builder=lambda item, index: Text(text=item))
     f.mount()
-    assert len(f._current_children) == 2
+    assert len(f.children) == 2
 
     f.unmount()
-    assert f._current_children == []
+    assert f.children == []
 
     set_items(["A", "B", "C"])
-    assert f._current_children == [], "卸载后不应再重建行"
+    assert f.children == [], "卸载后不应再重建行"
 
 
 def test_index_layout_and_builder_update():
@@ -126,7 +126,7 @@ def test_index_layout_and_builder_update():
     assert w > 0 and h > 0
 
     f.builder = lambda item, index: Text(text=f"[{item()}]")
-    assert [c.text for c in f._current_children] == ["[A]", "[B]"]
+    assert [c.text for c in f.children] == ["[A]", "[B]"]
 
 
 def test_index_composes_in_column():

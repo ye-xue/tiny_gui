@@ -28,7 +28,7 @@ class FakeScheduler:
 
 
 def _child_text(boundary):
-    return boundary._current_children[0].text
+    return boundary.children[0].text
 
 
 def test_effect_error_shows_fallback():
@@ -140,13 +140,13 @@ def test_nested_boundaries_nearest_first():
         child=lambda: Column(children=[Text(text="outer-ok"), inner]),
     )
     outer.mount()
-    assert inner._current_children[0].text == "inner-ok"
+    assert inner.children[0].text == "inner-ok"
 
     set_inner_trigger(True)
 
-    assert inner._current_children[0].text == "inner-fb:inner-boom"
+    assert inner.children[0].text == "inner-fb:inner-boom"
     assert outer.error() is None, "外层不应收到内层已处理的异常"
-    assert outer._current_children[0]._children[1] is inner, "外层子树保持"
+    assert outer.children[0]._children[1] is inner, "外层子树保持"
 
 
 def test_without_boundary_logs_and_continues(caplog):
@@ -195,7 +195,7 @@ def test_fallback_none_hides_on_error():
     assert _child_text(b) == "ok"
 
     b._handle_error(ValueError("x"))
-    assert b._current_children == []
+    assert b.children == []
     assert b.visible is False
 
 

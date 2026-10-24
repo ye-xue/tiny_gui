@@ -315,8 +315,7 @@ class For(Component):
                 except Exception:
                     self._release_subtree_owner(owner)
                     raise
-                child.parent = self
-                self._mount_child(child)
+                self.add_child(child)
 
             new_item_map[item_key] = child
             new_source_map[item_key] = item_source
@@ -330,9 +329,7 @@ class For(Component):
         removed_keys = old_keys - new_keys
 
         for key in removed_keys:
-            child = self._item_map[key]
-            if hasattr(child, "unmount"):
-                child.unmount()
+            self.remove_child(self._item_map[key])
             self._release_subtree_owner(self._item_owner_map.get(key))
 
         self._item_map = new_item_map
@@ -345,9 +342,8 @@ class For(Component):
 
     def _destroy_all_children(self):
         """销毁全部子组件，用于渲染函数变化时的强制重建"""
-        for child in self._item_map.values():
-            if hasattr(child, "unmount"):
-                child.unmount()
+        for child in list(self._children):
+            self.remove_child(child)
         for owner in self._item_owner_map.values():
             self._release_subtree_owner(owner)
 
@@ -355,7 +351,6 @@ class For(Component):
         self._item_source_map.clear()
         self._item_index_map.clear()
         self._item_owner_map.clear()
-        self._children.clear()
 
     def mount(self):
         super().mount()
@@ -364,31 +359,17 @@ class For(Component):
 
     def unmount(self):
         self._teardown_store_subscription()
-        for child in self._item_map.values():
-            if hasattr(child, "unmount"):
-                child.unmount()
-        for owner in self._item_owner_map.values():
-            self._release_subtree_owner(owner)
-
-        self._item_map.clear()
-        self._item_source_map.clear()
-        self._item_index_map.clear()
-        self._item_owner_map.clear()
-        self._children.clear()
+        self._destroy_all_children()
         super().unmount()
-
-    @property
-    def virtual_children(self):
-        return self._children
 
     def layout(self, constraints):
         return layout_vertical_stack(
-            self.virtual_children,
+            self._children,
             constraints,
             padding=self.padding,
             spacing=self.spacing,
         )
 
     def render(self, context):
-        for child in self.virtual_children:
+        for child in self._children:
             child.paint(context)

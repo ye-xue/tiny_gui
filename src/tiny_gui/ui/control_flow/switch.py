@@ -134,9 +134,7 @@ class Switch(_SingleChildControlFlow):
         # 纯内部状态（无 property）
         self._cases = []
         self._fallback = None
-        # _current_children 最多只持有一个元素（builder 返回单个 Component），
-        # 保留 list 命名以与基类 children 机制一致。
-        self._current_children: List[Component] = []
+        # 子组件统一存放在基类 _children（builder 返回单个 Component）
         # 当前分支子组件的子树 owner（builder 内 memo/resource 随分支切换销毁）
         self._child_owner: Optional[Owner] = None
         self._cleanup_fn: Optional[Callable[[], None]] = None
@@ -251,24 +249,15 @@ class Switch(_SingleChildControlFlow):
                 self._release_subtree_owner(owner)
 
     def _create_child(self, child, owner: Optional[Owner] = None):
-        child.parent = self
-
-        self._mount_child(child)
-
-        self._current_children.append(child)
-        self._children.append(child)
+        self.add_child(child)
         self._child_owner = owner
 
         self.request_layout()
 
     def _destroy_child(self):
-        for child in self._current_children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-            if child in self._children:
-                self._children.remove(child)
+        for child in list(self._children):
+            self.remove_child(child)
 
-        self._current_children.clear()
         self._release_subtree_owner(self._child_owner)
         self._child_owner = None
 

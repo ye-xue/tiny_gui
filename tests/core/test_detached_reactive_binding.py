@@ -107,10 +107,10 @@ def test_switch_memoized_builder_binding_survives_rerun():
 
     s = Switch(cases=[Match(when=flag, builder=build)])
     s.mount()
-    child = s._current_children[0]
+    child = s.children[0]
 
     set_flag(2)  # 仍为 truthy：update_branch 重跑但实例保留
-    assert s._current_children[0] is child, "分支未变时应保留同一实例"
+    assert s.children[0] is child, "分支未变时应保留同一实例"
 
     set_counter(1)
     assert child.text == "n=1", "分支未变时保留的子组件，其订阅不得被级联销毁"

@@ -9,7 +9,7 @@ from tiny_gui.ui.display.text import Text
 
 
 def _texts(switch: Switch):
-    return [child.text for child in switch._current_children]
+    return [child.text for child in switch.children]
 
 
 def test_switch_reactive_branch_switch():
@@ -148,20 +148,20 @@ def test_switch_nested():
         ]
     )
     s.mount()
-    inner_switch = s._current_children[0]
-    assert inner_switch._current_children[0].text == "内层A"
+    inner_switch = s.children[0]
+    assert inner_switch.children[0].text == "内层A"
 
     set_inner("b")
-    assert s._current_children[0] is inner_switch, "外层分支未变不应重建"
-    assert inner_switch._current_children[0].text == "内层B"
+    assert s.children[0] is inner_switch, "外层分支未变不应重建"
+    assert inner_switch.children[0].text == "内层B"
 
     set_outer(False)
-    assert s._current_children[0].text == "外层兜底"
+    assert s.children[0].text == "外层兜底"
 
     set_outer(True)
-    new_inner = s._current_children[0]
+    new_inner = s.children[0]
     assert new_inner is not inner_switch, "外层切回应重建内层 Switch"
-    assert new_inner._current_children[0].text == "内层B", "重建反映当前信号值"
+    assert new_inner.children[0].text == "内层B", "重建反映当前信号值"
 
 
 def test_switch_cases_update_while_mounted():
@@ -199,14 +199,14 @@ def test_switch_unmount_cleans_child_and_subscription():
 
     s = Switch(cases=[Match(when=is_a, builder=lambda: Text(text="A"))])
     s.mount()
-    child = s._current_children[0]
+    child = s.children[0]
 
     s.unmount()
-    assert len(s._current_children) == 0
+    assert len(s.children) == 0
     assert child._is_mounted is False
 
     set_status("B")
-    assert len(s._current_children) == 0, "卸载后不应再重建分支"
+    assert len(s.children) == 0, "卸载后不应再重建分支"
 
 
 def test_switch_fallback_setter_swaps_content():

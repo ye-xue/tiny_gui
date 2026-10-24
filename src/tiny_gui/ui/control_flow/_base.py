@@ -16,27 +16,19 @@ from ..core import BoxConstraints, Component
 class _SingleChildControlFlow(Component):
     """单子组件控制流组件共享基类。
 
-    子类维护 ``_current_children``（最多一个元素）：
+    子组件统一存放在基类 ``_children``（最多一个元素，由子类维护）：
 
-    - ``virtual_children`` 返回 ``_current_children``
     - ``layout`` 把父约束直接透传给当前子组件
     - ``render`` 只绘制当前子组件
     """
 
-    #: 当前生效的子组件列表（最多一个元素，由子类维护）
-    _current_children: List[Component]
-
-    @property
-    def virtual_children(self):
-        return self._current_children
-
     def layout(self, constraints):
         # 控制流组件不承担布局职责：直接把父约束透传给子组件，
-        # 子组件尺寸即为自身尺寸。_current_children 最多一个元素。
-        if not self._current_children:
+        # 子组件尺寸即为自身尺寸。_children 最多一个元素。
+        if not self._children:
             return constraints.constrain(0, 0)
 
-        child = self._current_children[0]
+        child = self._children[0]
         if not child.visible:
             return constraints.constrain(0, 0)
 
@@ -52,7 +44,7 @@ class _SingleChildControlFlow(Component):
         return constraints.constrain(child_w, child_h)
 
     def render(self, context):
-        for child in self._current_children:
+        for child in self._children:
             child.paint(context)
 
 
