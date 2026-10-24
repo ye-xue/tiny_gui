@@ -85,7 +85,7 @@ class HeadlessGraphicsContext(IGraphicsContext):
         assert ctx.rects()[0].width == 100
     """
 
-    def __init__(self):
+    def __init__(self, dpi_scale: float = 1.0):
         # 所有绘制/状态调用的记录列表
         self.calls: List[Dict[str, Any]] = []
         # 状态栈（save/restore）—— 记录栈深度，便于断言成对调用
@@ -95,6 +95,8 @@ class HeadlessGraphicsContext(IGraphicsContext):
         # 当前透明度（set_opacity 写入，影响记录但不影响实际绘制）
         self._opacity: float = 1.0
         self._disposed = False
+        # 逻辑像素 → 物理像素的缩放比（由 HeadlessRenderer 传播；记录调用保持逻辑坐标）
+        self._dpi_scale: float = float(dpi_scale)
 
     # ==================== 内部记录辅助 ====================
 
@@ -407,3 +409,16 @@ class HeadlessGraphicsContext(IGraphicsContext):
     def disposed(self) -> bool:
         """是否已调用 dispose()。"""
         return self._disposed
+
+    @property
+    def dpi_scale(self) -> float:
+        """当前 DPI 缩放比（逻辑像素 → 物理像素）。"""
+        return self._dpi_scale
+
+    def set_dpi_scale(self, scale: float):
+        """更新 DPI 缩放比（记录坐标仍为逻辑像素，供测试观察缩放链路）。"""
+        self._dpi_scale = float(scale)
+
+    def to_physical(self, value: float) -> float:
+        """逻辑像素 → 物理像素（测试辅助；不改变记录值）。"""
+        return value * self._dpi_scale

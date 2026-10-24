@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **headless 一致性测试增强（T3.5）**：
+  - **DPI 贯穿**：`HeadlessRunner.set_dpi_scale` 同步 window → renderer → context；`get_client_rect` 改为返回物理像素（与 D2D 口径一致），逻辑布局尺寸在 DPI 变化后保持稳定；`HeadlessGraphicsContext` 暴露 `dpi_scale` / `to_physical()`
+  - **分层协议模拟**：新增 `HeadlessLayeredRenderer`（`supports_layers=True`），模拟视觉组 diff / 脏状态 / 提交计数，供一致性矩阵覆盖分层契约；不模拟表面合成、脏区局部更新与设备丢失
+  - **conformance 矩阵**：后端扩展为 `headless` / `headless_layered` / `d2d`；新增绘制可观察断言、DPI 传播断言、帧统计断言（D2D 无 RT 上下文显式跳过并注明由真实窗口覆盖）
+  - **真实统计**：`HeadlessRenderer.get_performance_stats` 返回实测 `frame_time_ms` / `fps` / 本帧 `draw_calls`（不再把刷新率当 fps）
+  - **文档**：`docs/RENDERING_QUICK_REFERENCE.md` 与 headless 包文档补充覆盖边界（无像素输出 / 分层仅模拟 / DPI 不缩放记录坐标）
+  - **测试**：质量门禁 ruff 0 错误 / mypy 0 错误（178 文件）/ pytest 5225 passed, 11 skipped（2026-10-25 实测）
+
 - **COM / UI 线程亲和性守卫与全屏去阻塞（T3.4）**：
   - **新增 `platform/windows/threading_support.py`**：`assert_ui_thread`（仅 debug 构建）校验渲染器/窗口关键方法在 UI 线程调用；`acquire_com_apartment` / `release_com_apartment` 成为进程内唯一的 COM 初始化/反初始化入口（按线程引用计数，错误线程不会 CoUninitialize）
   - **COM 集中化**：窗口管理器（任务栏）、WIC 工厂（图像解码）、文件对话框移除各自直接 `CoInitializeEx` / `CoUninitialize`；窗口管理器 cleanup 在错误线程跳过 COM 操作并告警

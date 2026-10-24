@@ -14,10 +14,17 @@
 
 模块结构：
 - ``context``  — ``HeadlessGraphicsContext`` + ``HeadlessPath``
-- ``renderer`` — ``HeadlessRenderer``（IRenderer 桩）
+- ``renderer`` — ``HeadlessRenderer``（IRenderer 桩）+ ``HeadlessLayeredRenderer``
+  （分层协议测试模拟器：supports_layers=True，仅模拟组 diff / 脏状态 / 提交计数）
 - ``window``   — ``HeadlessWindow``（IWindow 桩）
 - ``system``   — ``HeadlessSystem`` + 子接口桩（ISystem 桩）
 - ``runner``   — ``HeadlessRunner``（测试运行器）
+
+覆盖边界：
+- 不产生像素输出（只记录逻辑坐标的绘制调用）；
+- 分层协议仅模拟状态机，不模拟表面合成 / 脏区局部更新 / 设备丢失；
+- DPI 由 runner 传播到 window / renderer / context（逻辑尺寸稳定，物理尺寸变化），
+  记录坐标仍为逻辑像素。
 
 用法::
 
@@ -41,7 +48,7 @@
 
 from ..capabilities import BackendCapabilities
 from .context import HeadlessGraphicsContext, HeadlessPath
-from .renderer import HeadlessRenderer
+from .renderer import HeadlessLayeredRenderer, HeadlessRenderer
 from .runner import HeadlessRunner
 from .system import (
     HeadlessAutostart,
@@ -99,6 +106,7 @@ __all__ = [
     "HeadlessGraphicsContext",
     "HeadlessPath",
     "HeadlessRenderer",
+    "HeadlessLayeredRenderer",
     "HeadlessWindow",
     "HeadlessSystem",
     "HeadlessTray",

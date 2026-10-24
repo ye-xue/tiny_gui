@@ -92,8 +92,9 @@ class HeadlessRunner:
         current_renderer = win.renderer
         if isinstance(current_renderer, HeadlessRenderer):
             self._headless_renderer = current_renderer
-            # 同步尺寸
+            # 同步尺寸与 DPI
             self._headless_renderer.resize(target_w, target_h)
+            self._headless_renderer.set_dpi_scale(self._dpi_scale)
         else:
             self._headless_renderer = HeadlessRenderer(
                 width=target_w, height=target_h, dpi_scale=self._dpi_scale, refresh_rate=self._refresh_rate
@@ -288,12 +289,22 @@ class HeadlessRunner:
         self.window._needs_layout = True
 
     def set_dpi_scale(self, new_scale: float) -> None:
-        """触发 DPI_CHANGED 事件，测试 DPI 切换的重新布局/重测。"""
+        """更新 DPI 并触发 DPI_CHANGED 事件（runner → window → renderer → context）。
+
+        逻辑尺寸保持不变；``window.get_size()`` 返回物理尺寸，``renderer.get_client_rect``
+        返回物理像素，UI 层按 DPI 换算回逻辑尺寸后布局稳定。
+        """
         if not self._setup_done:
             raise RuntimeError("HeadlessRunner.setup() must be called before set_dpi_scale()")
         old_dpi = int(96 * self._dpi_scale)
         self._dpi_scale = new_scale
         new_dpi = int(96 * new_scale)
+
+        if self._headless_window is not None:
+            self._headless_window.set_dpi_scale(new_scale)
+        if self._headless_renderer is not None:
+            self._headless_renderer.set_dpi_scale(new_scale)
+
         dpi_data = DpiChangedEvent(old_dpi=old_dpi, new_dpi=new_dpi, scale=new_dpi / 96.0)
         event = DpiChangedInputEvent(EventType.DPI_CHANGED, dpi_data, source=self.window.hwnd)
         self.window.handle_event(event)

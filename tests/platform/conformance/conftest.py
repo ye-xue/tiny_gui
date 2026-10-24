@@ -19,7 +19,7 @@ def _d2d_available() -> bool:
 D2D_AVAILABLE = _d2d_available()
 
 
-@pytest.fixture(params=["headless", "d2d"])
+@pytest.fixture(params=["headless", "headless_layered", "d2d"])
 def backend(request):
     """后端名参数化；D2D 不可用时跳过该参数分支。"""
     if request.param == "d2d" and not D2D_AVAILABLE:
@@ -35,6 +35,12 @@ def renderer(backend):
         yield HeadlessRenderer()
         return
 
+    if backend == "headless_layered":
+        from tiny_gui.platform.headless import HeadlessLayeredRenderer
+
+        yield HeadlessLayeredRenderer()
+        return
+
     from tiny_gui.platform.windows.d2d_renderer import D2DRenderer
 
     r = D2DRenderer()
@@ -45,10 +51,10 @@ def renderer(backend):
 @pytest.fixture
 def context(backend, renderer):
     """依赖 renderer：确保 D2D 的工厂级资源（D2D/DWrite/WIC）已初始化。"""
-    if backend == "headless":
+    if backend in ("headless", "headless_layered"):
         from tiny_gui.platform.headless import HeadlessGraphicsContext
 
-        return HeadlessGraphicsContext()
+        return HeadlessGraphicsContext(dpi_scale=renderer.dpi_scale)
 
     from tiny_gui.platform.windows.d2d_renderer import D2DGraphicsContext
 

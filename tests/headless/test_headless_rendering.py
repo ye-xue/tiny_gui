@@ -483,11 +483,29 @@ class TestHeadlessRenderer:
 
     def test_get_performance_stats(self):
         r = HeadlessRenderer(width=400, height=300, refresh_rate=90)
+        # 无帧时统计为 0（不再把刷新率当作 fps）
+        assert r.get_performance_stats() == {"fps": 0.0, "frame_time_ms": 0.0, "draw_calls": 0}
+
+        ctx = r.begin_paint(1)
+        ctx.draw_rectangle(Rect(0, 0, 10, 5), fill_color=Color(0, 0, 0))
+        r.end_paint(1, ctx)
+
         stats = r.get_performance_stats()
-        assert "fps" in stats
-        assert "frame_time_ms" in stats
-        assert "draw_calls" in stats
-        assert stats["fps"] == 90.0
+        assert stats["draw_calls"] == 1
+        assert stats["frame_time_ms"] >= 0.0
+        assert stats["fps"] >= 0.0
+
+    def test_get_client_rect_scales_with_dpi(self):
+        r = HeadlessRenderer(width=400, height=300, dpi_scale=1.5)
+        rect = r.get_client_rect(1)
+        assert rect.width == 600
+        assert rect.height == 450
+
+        r.set_dpi_scale(2.0)
+        rect = r.get_client_rect(1)
+        assert rect.width == 800
+        assert rect.height == 600
+        assert r.paint_context.dpi_scale == 2.0
 
     def test_set_window_scale_factor_recorded(self):
         r = HeadlessRenderer(width=400, height=300)

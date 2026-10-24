@@ -794,7 +794,7 @@ class IRenderer(ABC):
             window_handle: 窗口句柄
 
         Returns:
-            客户区矩形（逻辑像素）
+            客户区矩形（物理像素；UI 层按 DPI 换算为逻辑尺寸）
         """
         pass
 

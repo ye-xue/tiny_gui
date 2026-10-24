@@ -24,9 +24,10 @@
 - **Windows / Direct2D**：默认后端，硬件加速，支持全部接口。
 - **Headless**：`TINY_GUI_BACKEND=headless` 显式启用（测试/CI 用）。所有绘制调用被记录（可断言），
   文本测量为确定性公式（不依赖系统字体），图像仅解析文件头尺寸；不产生像素输出。
-  搭配 `HeadlessRunner` 驱动帧与事件。
-- **一致性矩阵**：`tests/platform/conformance/` 将同一组接口契约断言参数化跑两套后端
-  （D2D 仅在 win32 且 `DIRECT2D_AVAILABLE` 时参与）。
+  搭配 `HeadlessRunner` 驱动帧与事件。`HeadlessLayeredRenderer` 是分层协议的测试模拟器
+  （`supports_layers=True`），仅用于一致性矩阵，不是生产后端。
+- **一致性矩阵**：`tests/platform/conformance/` 将同一组接口契约断言参数化跑
+  `headless` / `headless_layered` / `d2d`（D2D 仅在 win32 且 `DIRECT2D_AVAILABLE` 时参与）。
 - **后端选择与扩展流程**：见 [README 平台支持现状](../README.md#-平台支持现状)。
 
 ---
@@ -121,6 +122,9 @@
 | dash 仅限矩形 | `draw_rectangle(dash=True)`；`draw_line` / `draw_path` 无虚线参数 |
 | 单圆角半径 | 矩形每角使用同一 `radius`，不支持四角独立圆角 |
 | Headless 变换不参与记录坐标 | transform/clip/opacity 仅记录调用，不改变后续记录的绘制坐标（断言渲染参数足够，但无法断言变换后坐标） |
+| Headless 无像素输出 | 记录调用而不光栅化；D2D conformance context 使用 `D2DGraphicsContext(None)`，绘制为安全 no-op。像素正确性需真实窗口测试（T5.3） |
+| Headless 分层协议为模拟 | `HeadlessRenderer` 保持单层；`HeadlessLayeredRenderer` 只模拟视觉组 diff / 脏状态 / 提交计数，不模拟表面合成、脏区局部更新与设备丢失（真实 DComp 路径由 Windows 测试覆盖） |
+| Headless DPI 只传播不缩放记录坐标 | `HeadlessRunner.set_dpi_scale` 贯穿 runner → window → renderer → context；逻辑尺寸稳定、`get_size`/`get_client_rect` 返回物理像素，绘制记录仍为逻辑坐标 |
 
 ---
 

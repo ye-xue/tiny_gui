@@ -207,6 +207,12 @@ class HeadlessWindow(IWindow):
     def get_scale_factor(self) -> float:
         return self._scale_factor
 
+    def set_dpi_scale(self, scale: float):
+        """更新 DPI 缩放比（测试辅助；逻辑尺寸不变，物理尺寸随 get_size 变化）。"""
+        self._dpi_scale = float(scale)
+        self._current_dpi = int(96 * scale)
+        self._record("set_dpi_scale", scale=scale)
+
     # ==================== IME ====================
 
     def set_ime_cursor_area(self, x: float, y: float, width: float, height: float):

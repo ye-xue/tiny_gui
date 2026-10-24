@@ -11,6 +11,26 @@ class TestContextContract:
         assert isinstance(context, IGraphicsContext)
         assert not type(context).__abstractmethods__
 
+    def test_draw_calls_are_observable(self, context, backend):
+        """记录后端必须真实记录绘制参数（不再是 no-op 断言）。"""
+        if backend == "d2d":
+            pytest.skip("D2D conformance context 无渲染目标（draw 为安全 no-op）；像素输出由 T5.3 真实窗口覆盖")
+        context.draw_rectangle(Rect(0, 0, 10, 5), fill_color=Color(1, 2, 3))
+        context.draw_text("hi", Rect(0, 0, 10, 10), Font(size=14), Color(0, 0, 0))
+        rects = context.find_calls("draw_rectangle")
+        assert len(rects) == 1
+        assert rects[0]["rect"].width == 10
+        assert context.texts() == ["hi"]
+        assert context.method_count("draw_text") == 1
+
+    def test_dpi_scale_visible_on_context(self, context):
+        if not (hasattr(context, "dpi_scale") and hasattr(context, "set_dpi_scale")):
+            pytest.skip("仅 headless 记录 context 支持运行时 DPI 注入")
+        assert context.dpi_scale > 0
+        context.set_dpi_scale(2.0)
+        assert context.dpi_scale == 2.0
+        assert context.to_physical(10) == 20.0
+
     def test_measure_text_returns_positive_floats(self, context):
         width, height = context.measure_text("Hello世界", Font(size=14))
         assert isinstance(width, float) and isinstance(height, float)

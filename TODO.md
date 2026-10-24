@@ -84,7 +84,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T3.2 | P1 | D2D 进程级工厂引用计数 / 所有权 | — | [x] |
 | T3.3 | P1 | DComp 设备丢失恢复 | — | [x] |
 | T3.4 | P2 | COM / 线程亲和性守卫；移除 `time.sleep` 时序 workaround | — | [x] |
-| T3.5 | P2 | headless 一致性测试增强（DPI / 分层协议） | — | [ ] |
+| T3.5 | P2 | headless 一致性测试增强（DPI / 分层协议） | — | [x] |
 | T4.1 | P2 | 拆分 Window | T1 完成 | [ ] |
 | T4.2 | P2 | 拆分 Input（IME / 选区 / 撤销状态机） | T1 完成 | [ ] |
 | T4.3 | P2 | 拆分 D2D / DComp 渲染器 | T3.2–T3.3 | [ ] |
@@ -843,9 +843,20 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 ### 验收标准
 
-- [ ] DPI 测试能观察到实际缩放；
-- [ ] conformance 对绘制的断言不再是 no-op；
-- [ ] 文档说明哪些协议 headless 不覆盖。
+- [x] DPI 测试能观察到实际缩放；
+- [x] conformance 对绘制的断言不再是 no-op；
+- [x] 文档说明哪些协议 headless 不覆盖。
+
+### 实现方案与落地（2026-10-25）
+
+- **DPI 贯穿**：`HeadlessWindow.set_dpi_scale()` 更新 DPI/物理尺寸来源；`HeadlessRenderer.set_dpi_scale()` 同步绘制/测量 context；`HeadlessGraphicsContext` 新增 `dpi_scale` / `set_dpi_scale()` / `to_physical()`；`HeadlessRunner.setup` 同步已有 renderer 的 DPI，`set_dpi_scale` 依次更新 window → renderer → context 再派发 `DPI_CHANGED`。
+- **物理/逻辑口径**：`HeadlessRenderer.get_client_rect` 改为返回**物理像素**（`逻辑尺寸 × dpi_scale`），与 D2D `GetClientRect` 一致；UI 层按 DPI 换算后逻辑布局尺寸保持稳定（测试断言 400×300 在 DPI 1→2 后不变，物理尺寸 800×600）。`IRenderer.get_client_rect` 文档同步修正为物理像素。
+- **分层协议模拟**：新增 `HeadlessLayeredRenderer`（`supports_layers=True`）：每视觉组独立记录 context、新建组首帧 pending、干净组跳过、`mark_layer_dirty` / `mark_all_layers_dirty` 驱动重绘、`end_layered_frame` 记录提交、组集合 diff 销毁旧组；不模拟表面合成/脏区局部更新/设备丢失（文档明确边界）。
+- **conformance 矩阵**：后端参数化扩展为 `headless` / `headless_layered` / `d2d`；契约测试按能力分支（单层回退 vs 真分层语义）；新增绘制可观察断言（记录后端断言 rect/text 参数，D2D 无 RT 上下文显式 skip 并注明由 T5.3 真实窗口覆盖）、DPI 传播断言、帧统计断言。
+- **真实统计**：`HeadlessRenderer.get_performance_stats` 返回 begin/end_paint 实测的 `frame_time_ms` / `fps` 与本帧 `draw_calls`（不再把 refresh_rate 当 fps）；既有测试同步更新。
+- **测试**：`tests/headless/test_headless_rendering.py` 更新统计用例并新增 DPI 客户区用例；`tests/headless/test_headless_events.py` 新增 runner → window → renderer → context 的 DPI 传播与逻辑尺寸稳定用例；conformance 覆盖三种后端。
+- **文档**：`docs/RENDERING_QUICK_REFERENCE.md` 更新后端说明与已知限制（headless 无像素输出 / 分层仅模拟 / DPI 只传播不缩放记录坐标）；`platform/headless/__init__.py` 补充模块结构与覆盖边界。
+- **门禁**：ruff 0 错误 / mypy 0 错误（178 文件）/ pytest 5225 passed, 11 skipped（2026-10-25 实测）。
 
 ---
 

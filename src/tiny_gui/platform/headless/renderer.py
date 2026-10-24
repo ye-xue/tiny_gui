@@ -11,6 +11,7 @@
 - ``get_client_rect`` 返回配置的逻辑像素矩形，与 ``HeadlessWindow`` 的尺寸保持一致。
 """
 
+import time
 from typing import Optional, Tuple
 
 from ...core.graphics import Rect
@@ -104,14 +105,19 @@ class HeadlessRenderer(IRenderer):
         self._dpi_scale = dpi_scale
         self._refresh_rate = refresh_rate
         # 共享绘制 context（begin_paint 复用）
-        self._paint_context = HeadlessGraphicsContext()
+        self._paint_context = HeadlessGraphicsContext(dpi_scale=dpi_scale)
         # 内部测量 context（measure_text 委托）
-        self._measure_context = HeadlessGraphicsContext()
+        self._measure_context = HeadlessGraphicsContext(dpi_scale=dpi_scale)
         # 调用记录
         self.invalidate_calls = []
         self.scale_factor_calls = []
         self._cleaned_up = False
         self._shutdown = False
+        # 帧级真实统计（begin_paint / end_paint 驱动）
+        self._frame_start_time = 0.0
+        self._last_frame_time = 0.0
+        self._frame_draw_base = 0
+        self._draw_calls = 0
 
     @property
     def paint_context(self) -> HeadlessGraphicsContext:
@@ -126,20 +132,29 @@ class HeadlessRenderer(IRenderer):
         注意：不清空 ``calls``，由调用方在适当的时候调用 ``context.reset()``。
         这与 D2D 渲染器一致——同一渲染目标跨帧复用，避免每帧分配。
         """
+        self._frame_start_time = time.perf_counter()
+        self._frame_draw_base = len(self._paint_context.calls)
+        self._paint_context.set_dpi_scale(self._dpi_scale)
         return self._paint_context
 
     def end_paint(self, window_handle, context: IGraphicsContext):
-        """结束绘制（no-op）。"""
-        # 桩实现：不需要将内存 DC 复制到屏幕
-        pass
+        """结束绘制：记录本帧耗时与绘制调用数（不做像素输出）。"""
+        if self._frame_start_time > 0:
+            self._last_frame_time = time.perf_counter() - self._frame_start_time
+            self._frame_start_time = 0.0
+            self._draw_calls = max(0, len(self._paint_context.calls) - self._frame_draw_base)
 
     def invalidate(self, window_handle, rect: Optional[Rect] = None):
         """记录重绘请求。"""
         self.invalidate_calls.append({"hwnd": window_handle, "rect": rect})
 
     def get_client_rect(self, window_handle) -> Rect:
-        """返回配置的客户区矩形（逻辑像素）。"""
-        return Rect(0, 0, self._width, self._height)
+        """返回客户区物理像素矩形（与 D2D ``GetClientRect`` 口径一致）。
+
+        ``width/height`` 为逻辑尺寸；乘以 ``dpi_scale`` 得到物理像素，
+        由 UI 层统一换算回逻辑尺寸（DPI 变化时逻辑布局尺寸保持稳定）。
+        """
+        return Rect(0, 0, self._width * self._dpi_scale, self._height * self._dpi_scale)
 
     def cleanup(self, window_handle):
         """清理指定窗口资源（no-op，仅标记）。"""
@@ -150,11 +165,12 @@ class HeadlessRenderer(IRenderer):
         self._shutdown = True
 
     def get_performance_stats(self) -> dict:
-        """返回默认性能统计。"""
+        """返回最近一帧的真实统计（无帧时为 0）。"""
+        fps = 1.0 / self._last_frame_time if self._last_frame_time > 0 else 0.0
         return {
-            "fps": float(self._refresh_rate),
-            "frame_time_ms": 0.0,
-            "draw_calls": len(self._paint_context.calls),
+            "fps": fps,
+            "frame_time_ms": self._last_frame_time * 1000.0,
+            "draw_calls": self._draw_calls,
         }
 
     def set_window_scale_factor(self, window_handle, scale: float):
@@ -200,6 +216,90 @@ class HeadlessRenderer(IRenderer):
         return self._refresh_rate
 
     def resize(self, width: float, height: float):
-        """更新渲染目标尺寸（供 HeadlessRunner.resize 调用）。"""
+        """更新渲染目标逻辑尺寸（供 HeadlessRunner.resize 调用）。"""
         self._width = width
         self._height = height
+
+    def set_dpi_scale(self, scale: float):
+        """更新 DPI 缩放比（供 HeadlessRunner.set_dpi_scale 调用）。
+
+        逻辑尺寸不变；``get_client_rect`` 返回的物理尺寸随缩放变化，绘制
+        context 记录 DPI 供测试观察传播链路。
+        """
+        self._dpi_scale = float(scale)
+        self._paint_context.set_dpi_scale(scale)
+        self._measure_context.set_dpi_scale(scale)
+
+
+class HeadlessLayeredRenderer(HeadlessRenderer):
+    """分层协议模拟器（测试用，``supports_layers=True``）。
+
+    语义对齐 DComp 的可观察契约：
+    - 每个视觉组一个独立记录 context（表面）；
+    - 新建组首帧 ``pending``（必须绘制），干净组跳过；
+    - ``mark_layer_dirty`` 在下一帧首并入 ``pending``；
+    - ``end_layered_frame`` 记录一次提交。
+
+    不模拟：真实表面合成、像素输出、脏区局部更新、设备丢失。
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.layer_order: list = []
+        self.layer_contexts: dict = {}
+        self.pending: dict = {}
+        self.commits = 0
+
+    @property
+    def supports_layers(self) -> bool:
+        return True
+
+    def mark_layer_dirty(self, window_handle, layer_token, rect=None):
+        if layer_token in self.layer_contexts:
+            self.pending[layer_token] = True
+
+    def mark_all_layers_dirty(self, window_handle):
+        for token in self.layer_contexts:
+            self.pending[token] = True
+
+    def begin_layered_frame(self, window_handle, layer_tokens: list):
+        desired = list(layer_tokens)
+        for token in list(self.layer_contexts):
+            if token not in desired:
+                self.layer_contexts.pop(token, None)
+                self.pending.pop(token, None)
+        for token in desired:
+            if token not in self.layer_contexts:
+                self.layer_contexts[token] = HeadlessGraphicsContext(dpi_scale=self._dpi_scale)
+                self.pending[token] = True
+        self.layer_order = desired
+
+    def should_paint_layer(self, window_handle, layer_token) -> bool:
+        return bool(self.pending.get(layer_token, False))
+
+    def begin_paint_layer(self, window_handle, layer_token) -> HeadlessGraphicsContext:
+        context = self.layer_contexts.get(layer_token)
+        if context is None:
+            context = HeadlessGraphicsContext(dpi_scale=self._dpi_scale)
+            self.layer_contexts[layer_token] = context
+            self.pending[layer_token] = True
+        context.reset()
+        context.set_dpi_scale(self._dpi_scale)
+        return context
+
+    def end_paint_layer(self, window_handle, layer_token, context: IGraphicsContext):
+        self.pending[layer_token] = False
+
+    def end_layered_frame(self, window_handle):
+        self.commits += 1
+
+    def cleanup(self, window_handle):
+        self.layer_order.clear()
+        self.layer_contexts.clear()
+        self.pending.clear()
+        super().cleanup(window_handle)
+
+    def get_performance_stats(self) -> dict:
+        stats = super().get_performance_stats()
+        stats["draw_calls"] = sum(len(ctx.calls) for ctx in self.layer_contexts.values())
+        return stats

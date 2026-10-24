@@ -371,6 +371,27 @@ class TestWindowEvents:
         assert new == 192
         assert abs(scale - 2.0) < 0.01
 
+    def test_set_dpi_scale_propagates_to_window_renderer_context(self, headless_runner):
+        win = Window(title="T", width=400, height=300, child=Text("hi"))
+        runner = headless_runner(win, dpi_scale=1.0)
+        runner.pump_frame()
+
+        assert runner.headless_window.get_size() == (400, 300)
+        assert runner.headless_renderer.get_client_rect(win.hwnd).width == 400
+
+        runner.set_dpi_scale(2.0)
+
+        # runner → window → renderer → context
+        assert runner.headless_window.get_dpi_scale() == 2.0
+        assert runner.headless_window.get_size() == (800, 600)
+        assert runner.headless_renderer.dpi_scale == 2.0
+        assert runner.context.dpi_scale == 2.0
+        assert runner.headless_renderer.get_client_rect(win.hwnd).width == 800
+
+        # 逻辑布局尺寸保持稳定（物理尺寸翻倍、逻辑不变）
+        runner.pump_frame()
+        assert (win.width, win.height) == (400, 300)
+
     def test_resize_to_same_size_is_noop(self, headless_runner):
         calls = []
         win = Window(
