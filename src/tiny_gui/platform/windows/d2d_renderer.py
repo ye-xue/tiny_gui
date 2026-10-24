@@ -288,6 +288,27 @@ DWRITE_MEASURING_MODE_NATURAL: Final[int] = 0
 D2DERR_RECREATE_TARGET: Final[int] = 0x8899000C
 D2DERR_WRONG_RESOURCE_DOMAIN: Final[int] = 0x88990015
 
+# DXGI 设备丢失错误码（GPU 重置 / TDR / 驱动升级）：设备链与全部表面失效，
+# 必须释放并按新设备重建（与窗口缩放导致的 D2DERR_RECREATE_TARGET 不同）。
+DXGI_ERROR_DEVICE_REMOVED: Final[int] = 0x887A0005
+DXGI_ERROR_DEVICE_HUNG: Final[int] = 0x887A0006
+DXGI_ERROR_DEVICE_RESET: Final[int] = 0x887A0007
+DXGI_ERROR_DRIVER_INTERNAL_ERROR: Final[int] = 0x887A0020
+
+_DEVICE_LOST_HRESULTS = frozenset(
+    {
+        DXGI_ERROR_DEVICE_REMOVED,
+        DXGI_ERROR_DEVICE_HUNG,
+        DXGI_ERROR_DEVICE_RESET,
+        DXGI_ERROR_DRIVER_INTERNAL_ERROR,
+    }
+)
+
+
+def is_device_lost_hresult(hr: int) -> bool:
+    """是否为设备丢失类 HRESULT（需要重建设备链，而非仅重建渲染目标）"""
+    return (hr & 0xFFFFFFFF) in _DEVICE_LOST_HRESULTS
+
 
 # ==================== Direct2D 结构体 ====================
 
@@ -3282,6 +3303,13 @@ class D2DRenderer(IRenderer):
                         logger.debug("[D2D] EndDraw returned 0x%08X (expected during resize), recreating RT", err_code)
                         # 异步标记脏区域（不用 UpdateWindow，避免 paint 期间重入 WM_PAINT），
                         # 下一帧用新 RT 重绘
+                        user32.InvalidateRect(window_handle, None, False)
+                    elif is_device_lost_hresult(err_code):
+                        # 设备丢失：RT 已随设备失效，下一帧重建（硬件失败会自动回退 WARP）
+                        logger.error(
+                            "[D2D] Device lost (0x%08X); dropping render target and requesting full repaint",
+                            err_code,
+                        )
                         user32.InvalidateRect(window_handle, None, False)
                     else:
                         logger.warning("[D2D] EndDraw returned 0x%08X", err_code)

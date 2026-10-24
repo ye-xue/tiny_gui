@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **DComp 设备丢失恢复（T3.3）**：
+  - **识别**：新增 DXGI 设备丢失 HRESULT 判定（DEVICE_REMOVED / HUNG / RESET / DRIVER_INTERNAL_ERROR）；窗口缩放导致的 `D2DERR_RECREATE_TARGET` 不误判为设备丢失
+  - **恢复**：EndDraw / Commit 检测到设备丢失时释放设备链、全部层表面与位图缓存，丢弃进程级共享 bundle，下一帧重建 target / 根视觉 / 层表面并整窗重绘；恢复期间保留当前帧 paint 状态，保证 `EndPaint` 正常收尾
+  - **有界降级**：10 秒内最多恢复 3 次，超过后 `supports_layers=False` 自动切换到 D2D 单层渲染，避免 GPU 持续失效时无限重建；D2D 单层路径同样识别设备丢失并丢弃 RT
+  - **测试**：新增 `tests/platform/test_dcomp_device_lost.py`（6 用例，注入假 HRESULT / 假 bundle）；质量门禁 ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5192 passed, 6 skipped（2026-10-25 实测）
+
 - **D2D 进程级工厂引用计数与所有权（T3.2）**：
   - **引用计数**：新增 `acquire_direct2d_factories()` / `release_direct2d_factories()`，D2D/DirectWrite 工厂由进程内全部渲染器共享，只有最后一个实例 `shutdown()` 时才真正释放；`initialize_direct2d()` 改为 ensure-only（不持有引用）
   - **渲染器生命周期**：`D2DRenderer.shutdown()` 幂等，先释放实例资源（RT / brush / 共享 stroke / text 缓存）再归还工厂引用；`DCompRenderer` 构造失败时归还父类已持有的引用，避免计数泄漏

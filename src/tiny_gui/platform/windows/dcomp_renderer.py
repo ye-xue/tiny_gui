@@ -69,6 +69,7 @@ from .d2d_renderer import (
     _call_com,
     com_release,
     d2d_rt_set_transform,
+    is_device_lost_hresult,
     user32,
 )
 
@@ -127,6 +128,11 @@ D3D11_CREATE_DEVICE_BGRA_SUPPORT = 0x20
 # 脏区部分更新策略（渲染器内部）：
 _DAMAGE_PAD_PX = 3  # updateRect 外扩（物理像素，抗锯齿边缘补偿）
 _DAMAGE_FULL_THRESHOLD = 0.6  # 脏区覆盖 ≥ 该比例时退化为整表面更新
+
+# 设备丢失恢复上限：时间窗内超过该次数则永久降级到 D2D 单层渲染，
+# 避免 GPU 持续失效时每帧无限重建设备链。
+_DEVICE_LOST_MAX_RECOVERIES = 3
+_DEVICE_LOST_RECOVERY_WINDOW = 10.0
 
 # ==================== COM vtable 槽位 ====================
 # 槽位 = IUnknown(0~2) 之后的顺序号，来源见注释所指头文件。
@@ -292,6 +298,15 @@ def _acquire_composition_device() -> Optional[_DCompDeviceBundle]:
     return _shared_device_bundle
 
 
+def _release_device_bundle(bundle: _DCompDeviceBundle) -> None:
+    """释放设备链上的全部 COM 对象。"""
+    com_release(bundle.dcomp_device)
+    com_release(bundle.d2d_device)
+    com_release(bundle.dxgi_device)
+    com_release(bundle.d3d_device)
+    logger.info("[DComp] Shared DirectComposition device released")
+
+
 def shutdown_dcomp_shared():
     """释放进程级共享 DirectComposition 设备链（进程退出清理钩子调用；幂等）"""
     global _shared_device_bundle
@@ -299,11 +314,31 @@ def shutdown_dcomp_shared():
     if bundle is None:
         return
     _shared_device_bundle = None
-    com_release(bundle.dcomp_device)
-    com_release(bundle.d2d_device)
-    com_release(bundle.dxgi_device)
-    com_release(bundle.d3d_device)
-    logger.info("[DComp] Shared DirectComposition device released")
+    _release_device_bundle(bundle)
+
+
+def invalidate_shared_device_bundle(bundle) -> bool:
+    """设备丢失时丢弃进程级共享设备链（仅当全局仍指向该 bundle）
+
+    下一个 DCompRenderer 帧经 ``_acquire_composition_device()`` 重建。
+    返回是否真正释放（若其他实例已替换/释放该 bundle 则为 False）。
+
+    Note:
+        单窗口架构下每进程通常只有一个 DCompRenderer；若存在多个实例，
+        其他实例在下一帧 ``_ensure_device_bundle`` 中会发现全局 bundle 已变更，
+        丢弃自身失效的合成资源并重新获取新设备链。
+    """
+    global _shared_device_bundle
+    if bundle is None or _shared_device_bundle is not bundle:
+        return False
+    _shared_device_bundle = None
+    _release_device_bundle(bundle)
+    return True
+
+
+def _shared_device_bundle_ref() -> Optional[_DCompDeviceBundle]:
+    """当前进程级共享设备链（仅供渲染器校验自身引用是否已失效）"""
+    return _shared_device_bundle
 
 
 def _create_composition_device() -> Optional[_DCompDeviceBundle]:
@@ -396,6 +431,9 @@ class DCompRenderer(D2DRenderer):
             self._layer_brushes: dict = {}
             # 帧状态：BeginPaint 一次的窗口集合（帧首开始、present 结束）
             self._frame_active: set = set()
+            # 设备丢失恢复状态：时间窗内的丢失时间戳 + 永久降级标志
+            self._device_lost_timestamps: list = []
+            self._layers_disabled: bool = False
         except Exception:
             # 构造失败：归还父类已持有的进程级工厂引用，避免引用计数泄漏
             self._release_process_factories()
@@ -405,7 +443,8 @@ class DCompRenderer(D2DRenderer):
 
     @property
     def supports_layers(self) -> bool:
-        return True
+        """设备丢失恢复耗尽后返回 False，Window 自动切到父类 D2D 单层路径。"""
+        return not getattr(self, "_layers_disabled", False)
 
     def mark_layer_dirty(self, window_handle, layer_token, rect=None):
         """标记某视觉组内容变脏（可选脏区提示）
@@ -451,6 +490,11 @@ class DCompRenderer(D2DRenderer):
         user32.BeginPaint(hwnd, byref(ps))
         self._paint_structs[hwnd] = ps
         self._frame_active.add(hwnd)
+
+        if not self._ensure_device_bundle(hwnd):
+            # 设备链重建失败（已降级单层）：请求重绘，下一帧 Window 走 begin_paint
+            user32.InvalidateRect(hwnd, None, False)
+            return
 
         comp = self._ensure_composition(hwnd)
         if comp is None:
@@ -562,7 +606,7 @@ class DCompRenderer(D2DRenderer):
         }
 
         comp = self._compositions.get(hwnd)
-        if comp is None:
+        if comp is None or self._device_bundle is None:
             return D2DGraphicsContext(None, 1.0, hwnd, 0, 0, **context_kwargs)
 
         layer = comp.layers.get(layer_token)
@@ -729,6 +773,11 @@ class DCompRenderer(D2DRenderer):
         if layer is None or not layer.surface:
             return
         hr = _call_com(layer.surface, _SURFACE_END_DRAW, [c_long])
+        if is_device_lost_hresult(hr):
+            # 设备丢失：单层资源无法单独恢复，整条设备链与全部表面下一帧重建
+            logger.error("[DComp] EndDraw device lost (layer %s): 0x%08X", layer_token, hr & 0xFFFFFFFF)
+            self._handle_device_lost(window_handle, f"EndDraw(layer={layer_token})")
+            return
         if hr != 0:
             # 表面失效：丢弃该组资源（下一帧声明重建），不让错误累积
             logger.warning("[DComp] EndDraw failed (layer %s): 0x%08X", layer_token, hr & 0xFFFFFFFF)
@@ -764,10 +813,14 @@ class DCompRenderer(D2DRenderer):
             if self._last_frame_time > 0:
                 self._fps = 1.0 / self._last_frame_time
 
+        device_lost = False
         try:
-            if hwnd in self._compositions:
+            if hwnd in self._compositions and self._device_bundle is not None:
                 hr = _call_com(self._device_bundle.dcomp_device, _DC2_COMMIT, [c_long])
-                if hr != 0:
+                if is_device_lost_hresult(hr):
+                    logger.error("[DComp] Commit device lost: 0x%08X", hr & 0xFFFFFFFF)
+                    device_lost = True
+                elif hr != 0:
                     logger.warning("[DComp] Commit failed: 0x%08X", hr & 0xFFFFFFFF)
         finally:
             # EndPaint 必须执行：否则重绘区域无法验证，WM_PAINT 会反复触发
@@ -777,6 +830,10 @@ class DCompRenderer(D2DRenderer):
                 if ps is not None:
                     user32.EndPaint(hwnd, byref(ps))
 
+        if device_lost:
+            # 恢复必须在 EndPaint 之后：cleanup 会释放 paint struct 与合成资源
+            self._handle_device_lost(hwnd, "Commit")
+
     # ==================== 资源管理 ====================
 
     def _ensure_composition(self, window_handle) -> Optional[_WindowComposition]:
@@ -785,6 +842,8 @@ class DCompRenderer(D2DRenderer):
         if comp is not None:
             return comp
 
+        if self._device_bundle is None:
+            return None
         dcomp_device = self._device_bundle.dcomp_device
         target = c_void_p()
         hr = _call_com(
@@ -852,6 +911,8 @@ class DCompRenderer(D2DRenderer):
         if width <= 0 or height <= 0:
             # 窗口尚不可见（最小化/尺寸为零）：延迟到下次绘制
             return None
+        if self._device_bundle is None:
+            return None
 
         surface = c_void_p()
         hr = _call_com(
@@ -914,8 +975,20 @@ class DCompRenderer(D2DRenderer):
         comp.root_visual = None
         comp.target = None
 
-    def cleanup(self, window_handle):
-        """清理指定窗口的全部分层资源（窗口销毁/渲染目标重建时调用）"""
+    def _discard_composition(self, window_handle, *, preserve_paint_state: bool = False):
+        """释放单窗口的分层资源与父类 DC 渲染资源
+
+        Args:
+            preserve_paint_state: 设备丢失恢复时为 True——当前帧的
+                ``BeginPaint`` 尚未 ``EndPaint``，必须保留 paint struct 与
+                ``_frame_active`` 标记，否则 ``end_layered_frame`` 无法收尾。
+        """
+        ps = None
+        frame_active = False
+        if preserve_paint_state:
+            ps = self._paint_structs.get(window_handle)
+            frame_active = window_handle in self._frame_active
+
         comp = self._compositions.pop(window_handle, None)
         if comp is not None:
             for token in list(comp.layers.keys()):
@@ -928,6 +1001,105 @@ class DCompRenderer(D2DRenderer):
                     com_release(b)
         self._frame_active.discard(window_handle)
         super().cleanup(window_handle)
+
+        if preserve_paint_state:
+            if ps is not None:
+                self._paint_structs[window_handle] = ps
+            if frame_active:
+                self._frame_active.add(window_handle)
+
+    def cleanup(self, window_handle):
+        """清理指定窗口的全部分层资源（窗口销毁/渲染目标重建时调用）"""
+        self._discard_composition(window_handle)
+
+    # ==================== 设备丢失恢复 ====================
+
+    def _drop_all_compositions(self, preserve_hwnd=None):
+        """丢弃全部窗口的合成资源（设备链失效时调用）
+
+        Args:
+            preserve_hwnd: 该窗口当前帧的 BeginPaint 尚未收尾，保留其 paint 状态
+        """
+        for hwnd in list(self._compositions.keys()):
+            self._discard_composition(hwnd, preserve_paint_state=(hwnd == preserve_hwnd))
+
+    def _disable_layers(self, reason: str, window_handle=None) -> None:
+        """永久降级到父类 D2D 单层渲染（设备丢失恢复耗尽 / 重建失败）"""
+        if getattr(self, "_layers_disabled", False):
+            return
+        self._layers_disabled = True
+        self._drop_all_compositions(preserve_hwnd=window_handle)
+        self._device_bundle = None
+        # 位图缓存绑定已失效设备/表面资源域，降级后必须重新解码
+        getattr(self, "_clear_bitmap_cache", lambda: None)()
+        logger.error(
+            "[DComp] Layered rendering disabled (%s); falling back to D2D single-layer rendering",
+            reason,
+        )
+
+    def _ensure_device_bundle(self, window_handle=None) -> bool:
+        """确保本实例持有有效的进程级设备链（丢失后下一帧重建）
+
+        共享 bundle 被其他实例判定丢失并释放时（单窗口架构下罕见），
+        本实例的合成资源同样失效：丢弃后重新获取新设备链。
+        """
+        if getattr(self, "_layers_disabled", False):
+            return False
+
+        shared = _shared_device_bundle_ref()
+        if self._device_bundle is not None and self._device_bundle is not shared:
+            logger.warning("[DComp] Shared device bundle was invalidated; dropping stale compositions")
+            self._drop_all_compositions(preserve_hwnd=window_handle)
+            self._device_bundle = None
+
+        if self._device_bundle is None:
+            bundle = _acquire_composition_device()
+            if bundle is None:
+                self._disable_layers("device bundle recreation failed", window_handle=window_handle)
+                return False
+            self._device_bundle = bundle
+        return True
+
+    def _handle_device_lost(self, window_handle, source: str) -> None:
+        """设备丢失恢复：释放设备链与全部表面，下一帧重建并整窗重绘
+
+        恢复频率受 ``_DEVICE_LOST_MAX_RECOVERIES`` / ``_DEVICE_LOST_RECOVERY_WINDOW``
+        限制；超过后永久降级到 D2D 单层渲染，避免 GPU 持续失效时无限重建。
+        """
+        if getattr(self, "_layers_disabled", False):
+            return
+
+        logger.error(
+            "[DComp] Device lost detected at %s; dropping device chain and all layered resources",
+            source,
+        )
+        # 当前帧尚未 EndPaint：保留其 paint 状态，让 end_layered_frame 正常收尾
+        self._drop_all_compositions(preserve_hwnd=window_handle)
+        # 位图缓存绑定已失效的设备/表面资源域
+        self._clear_bitmap_cache()
+
+        bundle = self._device_bundle
+        self._device_bundle = None
+        if bundle is not None:
+            invalidate_shared_device_bundle(bundle)
+
+        now = time.monotonic()
+        timestamps = [
+            t
+            for t in getattr(self, "_device_lost_timestamps", [])
+            if now - t < _DEVICE_LOST_RECOVERY_WINDOW
+        ]
+        timestamps.append(now)
+        self._device_lost_timestamps = timestamps
+
+        if len(timestamps) > _DEVICE_LOST_MAX_RECOVERIES:
+            self._disable_layers(
+                f"device lost {len(timestamps)} times within {_DEVICE_LOST_RECOVERY_WINDOW:.0f}s"
+            )
+        # 异步请求整窗重绘（避免绘制期间重入 WM_PAINT）
+        user32.InvalidateRect(window_handle, None, False)
+
+    # ==================== 资源管理 ====================
 
     def shutdown(self):
         """释放本渲染器所有窗口的分层资源，然后归还父类持有的工厂引用

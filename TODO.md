@@ -82,7 +82,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T2.6 | P1 | 浮层 resize / scroll / DPI 回归测试 | T2.3–T2.4 | [x] |
 | T3.1 | P2 | 渲染接口去 hwnd 化 ADR（可暂不实现） | T2 完成 | [x] |
 | T3.2 | P1 | D2D 进程级工厂引用计数 / 所有权 | — | [x] |
-| T3.3 | P1 | DComp 设备丢失恢复 | — | [ ] |
+| T3.3 | P1 | DComp 设备丢失恢复 | — | [x] |
 | T3.4 | P2 | COM / 线程亲和性守卫；移除 `time.sleep` 时序 workaround | — | [ ] |
 | T3.5 | P2 | headless 一致性测试增强（DPI / 分层协议） | — | [ ] |
 | T4.1 | P2 | 拆分 Window | T1 完成 | [ ] |
@@ -768,9 +768,21 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 ### 验收标准
 
-- [ ] 注入设备丢失后，下一帧能恢复并继续绘制；
-- [ ] 不崩溃、不无限重建；
-- [ ] 有日志与测试覆盖。
+- [x] 注入设备丢失后，下一帧能恢复并继续绘制；
+- [x] 不崩溃、不无限重建；
+- [x] 有日志与测试覆盖。
+
+### 实现方案与落地（2026-10-25）
+
+- **设备丢失识别**：`d2d_renderer.py` 新增 `DXGI_ERROR_DEVICE_REMOVED/HUNG/RESET/DRIVER_INTERNAL_ERROR` 与 `is_device_lost_hresult()`（`D2DERR_RECREATE_TARGET` 等窗口缩放的预期状态**不**视为设备丢失）。
+- **D2D 单层路径**：`end_paint` 识别设备丢失后释放 RT、brush 与位图缓存，记录 error 并 `InvalidateRect` 请求整窗重绘（下一帧硬件失败自动回退 WARP）。
+- **DComp 恢复入口**：新增 `DCompRenderer._handle_device_lost()`：丢弃全部窗口合成资源（`_drop_all_compositions`）、清空位图缓存、释放本地设备链引用并经 `invalidate_shared_device_bundle()` 丢弃进程级共享 bundle（仅当全局仍指向该 bundle）、请求整窗重绘。
+- **触发点**：`end_paint_layer`（表面 EndDraw）、`end_layered_frame`（Commit）识别设备丢失走统一入口；Commit 的恢复延后到 `EndPaint` 之后执行。
+- **下一帧重建**：`begin_layered_frame` 先 `_ensure_device_bundle()`（`_shared_device_bundle` 为空时重新创建设备链）；`_ensure_composition` / `_create_layer` 重建 target / root visual / 每层表面，新层天然 `pending`（全部重绘）。共享 bundle 被其他实例失效时，本实例自动丢弃陈旧合成资源并重新获取。
+- **EndPaint 收尾**：`_discard_composition(preserve_paint_state=True)` 在设备丢失期间保留当前帧 paint struct 与 `_frame_active`，避免恢复清理导致 `EndPaint` 被跳过而触发 WM_PAINT 风暴。
+- **有界恢复**：10 秒窗口内最多恢复 3 次；超过后 `_layers_disabled=True`，`supports_layers` 返回 False，Window 自动切换到父类 `D2DRenderer` 单层路径（`begin_paint`/`end_paint`），不再无限重新创建设备链。
+- **测试**：新增 `tests/platform/test_dcomp_device_lost.py`（6 用例，注入假 HRESULT / 假 bundle）：EndDraw 与 Commit 设备丢失路由、恢复释放设备链与全部层并保留 EndPaint 状态、下一帧重建后层全部 pending、连续丢失降级单层、正常 HRESULT 不误判、D2D end_paint 丢弃 RT 并请求重绘。
+- **门禁**：ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5192 passed, 6 skipped（2026-10-25 实测）。真实 GPU 重置场景由 T5.3 覆盖。
 
 ---
 
