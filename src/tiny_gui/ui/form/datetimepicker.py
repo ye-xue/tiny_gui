@@ -125,10 +125,6 @@ class DateTimePicker(_TimePickerBase):
     def _panel_viewport_height(self) -> float:
         return float(CalendarPanel.HEIGHT - 2 * CalendarPanel.PAD)
 
-    def _panel_size(self) -> Tuple[float, float]:
-        width = float(CalendarPanel.WIDTH + self._time_column_count() * self.effective_column_width)
-        return (width, float(CalendarPanel.HEIGHT))
-
     def _build_panel(self) -> Component:
         base = self._current_base()
         self._calendar_panel = CalendarPanel(
@@ -145,7 +141,6 @@ class DateTimePicker(_TimePickerBase):
             column_width=self.effective_column_width,
             font_size=self.effective_font_size,
             viewport_height=self._panel_viewport_height(),
-            on_scroll=self._layout_panel,
         )
         return Row(
             children=[self._calendar_panel, self._time_panel],
@@ -166,7 +161,7 @@ class DateTimePicker(_TimePickerBase):
 
     def _notify_change(self):
         self._sync_trigger()
-        self._layout_panel()
+        self.request_layout()
         self.request_repaint()
         if self._on_change is not None:
             self._on_change(self.value)

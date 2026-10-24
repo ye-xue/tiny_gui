@@ -109,9 +109,6 @@ class DatePicker(_BasePicker):
     def _build_trigger_icon(self) -> Icon:
         return Calendar(size=14, color=theme_manager.current_theme.text_quaternary)
 
-    def _panel_size(self) -> Tuple[float, float]:
-        return (float(CalendarPanel.WIDTH), float(CalendarPanel.HEIGHT))
-
     def _build_panel(self) -> Component:
         self._calendar_panel = CalendarPanel(
             year=self._view_year,

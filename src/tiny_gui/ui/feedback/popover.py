@@ -3,7 +3,7 @@ Popover 气泡卡片组件
 鼠标点击/悬停时弹出气泡式卡片
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -12,48 +12,106 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
+from ..feedback._overlay_base import _OverlayComponentBase
+from ..overlay.placement import (
+    OverlayPlacement,
+    OverlaySide,
+    anchor_edge_point,
+)
 
 
-class _PopoverOverlay(Component):
-    """气泡的浮层绘制代理（布局尺寸恒为 0×0，气泡以窗口坐标绘制）。
+class _PopoverBubble(_OverlayComponentBase):
+    """Popover 锚定气泡（独立浮层条目）。
 
-    脏区提示覆盖「上一次绘制区域 ∪ 本次绘制区域」：气泡位置/尺寸变化时
-    只重绘新区域会在浮层表面留下旧气泡残影（DComp 局部更新）。
+    尺寸由标题/正文内容测量 + ``OverlayLayer`` 约束决定；位置与翻转/夹取由
+    ``OverlayPlacement`` 统一解析。箭头方向取解析后的实际方向。
     """
+
+    # Popover 由宿主显式 push/pop，不使用基类自注册
+    _overlay_layer_name = None
+    overlay_placement: OverlayPlacement
 
     def __init__(self, popover: "Popover"):
         super().__init__()
         self._popover = popover
-        self._last_painted_bounds: Optional[Tuple[float, float, float, float]] = None
+        self._resolved_side = OverlaySide.coerce(popover.position.value)
+        self.overlay_placement = popover._make_placement()
+
+    def on_overlay_side_resolved(self, side: OverlaySide):
+        if side != self._resolved_side:
+            self._resolved_side = side
+            self.request_repaint()
+
+    def _on_overlay_outside_press(self, x: float, y: float):
+        self._popover._hide_popover()
+
+    # ==================== 尺寸测量 ====================
+
+    def _measure(self, max_width: float) -> Tuple[float, float]:
+        popover = self._popover
+        if not popover.title and not popover.content:
+            # 无标题/正文时不占位（旧实现同样不绘制空气泡）
+            return (0.0, 0.0)
+        t = theme_manager.current_theme
+        width = min(float(popover._popover_width), max_width)
+        title_h = (t.font_size_lg + 8 + 4) if popover.title else 0
+        lines = _wrap_text(
+            popover.content, max(10.0, width - t.popover_padding_h * 2), t.font_size_base
+        )
+        content_h = len(lines) * (t.font_size_base + 4)
+        height = title_h + content_h + t.popover_padding_v * 2
+        return (width, height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self.width = 0.0
-        self.height = 0.0
-        return (0.0, 0.0)
+        pref_w, pref_h = self._measure(constraints.max_width)
+        self.width, self.height = constraints.constrain(pref_w, pref_h)
+        return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if not (self._popover.popover_visible and self._popover.content):
-            return
-        self._popover._render_popover(context)
-        self._last_painted_bounds = self._popover._get_bubble_paint_bounds()
+        self._popover._render_bubble(context, self.width, self.height, self._resolved_side)
+
+    def _arrow_tip_local(self) -> Tuple[float, float]:
+        rect = self.overlay_placement.anchor_rect()
+        if rect is None:
+            return (self.width / 2.0, self.height / 2.0)
+        bx, by = self.get_absolute_position()
+        tip_x, tip_y = anchor_edge_point(rect, self._resolved_side)
+        return (tip_x - bx, tip_y - by)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        current = self._popover._get_bubble_paint_bounds()
-        last = self._last_painted_bounds
-        if last is None:
-            return current
-        left = min(last[0], current[0])
-        top = min(last[1], current[1])
-        right = max(last[0] + last[2], current[0] + current[2])
-        bottom = max(last[1] + last[3], current[1] + current[3])
+        tip_x, tip_y = self._arrow_tip_local()
+        arrow = float(self._popover.ARROW_SIZE)
+        left = min(0.0, tip_x - arrow)
+        top = min(0.0, tip_y - arrow)
+        right = max(self.width + self._popover.SHADOW_OFFSET_X, tip_x + arrow)
+        bottom = max(self.height + self._popover.SHADOW_OFFSET_Y, tip_y + arrow)
         return (left, top, right - left, bottom - top)
 
     def find_component_at(self, x: float, y: float):
-        # 纯绘制代理：气泡命中由宿主 Popover 负责，浮层本身不可命中
+        # 纯展示浮层不参与命中（宿主动作由 Popover 自身处理）
         return None
 
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        return False
+
+def _wrap_text(text: str, max_width: float, font_size: float) -> List[str]:
+    lines = []
+    current_line = ""
+    current_width = 0.0
+
+    for ch in text:
+        is_chinese = "\u4e00" <= ch <= "\u9fff"
+        char_width = font_size if is_chinese else font_size * 0.6
+
+        if current_width + char_width > max_width and current_line:
+            lines.append(current_line)
+            current_line = ch
+            current_width = char_width
+        else:
+            current_line += ch
+            current_width += char_width
+
+    if current_line:
+        lines.append(current_line)
+    return lines if lines else [""]
 
 
 class Popover(Component):
@@ -66,6 +124,7 @@ class Popover(Component):
     - 支持标题和内容
     - 支持自定义宽度
     - 点击外部关闭
+    - 自动翻转/夹取避免溢出（共享锚定浮层放置协议）
 
     用法：
         Popover(
@@ -104,7 +163,7 @@ class Popover(Component):
         if self._title == value:
             return
         self._title = value
-        self._request_bubble_repaint()
+        self._request_bubble_update(layout=True)
 
     @property
     def content(self) -> str:
@@ -115,7 +174,7 @@ class Popover(Component):
         if self._content == value:
             return
         self._content = value
-        self._request_bubble_repaint()
+        self._request_bubble_update(layout=True)
 
     @property
     def position(self) -> PopoverPosition:
@@ -127,7 +186,9 @@ class Popover(Component):
         if self._position == position:
             return
         self._position = position
-        self._request_bubble_repaint()
+        if self.popover_visible and self._overlay is not None:
+            self._push_overlay()
+        self._request_bubble_update(layout=True)
 
     def __init__(
         self,
@@ -159,7 +220,7 @@ class Popover(Component):
         self._child = child
         self._on_show = on_show
         self._on_hide = on_hide
-        self._overlay: Optional[_PopoverOverlay] = None
+        self._overlay: Optional[_PopoverBubble] = None
 
         # title/content/position 的 setter 有相等守卫（先读字段），super 后、赋值前初始化
         self._title = ""
@@ -181,10 +242,56 @@ class Popover(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
+    # ==================== 放置描述 ====================
+
+    def _make_placement(self) -> OverlayPlacement:
+        return OverlayPlacement(
+            anchor=self,
+            preferred_side=OverlaySide.coerce(self.position.value),
+            offset=(0.0, float(self.BUBBLE_GAP)),
+            margin=float(self.VIEWPORT_MARGIN),
+            cross_axis_align="center",
+        )
+
+    def _push_overlay(self):
+        root = self.get_root_window()
+        if root is None:
+            return
+        if self._overlay is None:
+            self._overlay = _PopoverBubble(self)
+        bubble = self._overlay
+        bubble.overlay_placement = self._make_placement()
+        root.content_stack.push(
+            bubble,
+            layer_name="popover",
+            owner=self,
+            placement=bubble.overlay_placement,
+            dismiss_on_outside_click=True,
+        )
+        bubble.request_layout()
+
+    def _request_bubble_update(self, layout: bool = False):
+        """标脏气泡所在视觉组（内容/尺寸变化需重布局，颜色变化只需重绘）。
+
+        气泡由浮层栈的 ``_PopoverBubble`` 绘制（独立浮层视觉组），宿主组件在
+        base 层；直接对 self 调用只会标脏 base 组，分层渲染下气泡表面永远干净。
+        """
+        overlay = self._overlay
+        if overlay is not None and getattr(overlay, "_is_mounted", False):
+            if layout:
+                overlay.request_layout()
+            else:
+                overlay.request_repaint()
+        else:
+            self.request_repaint()
+
+    # ==================== 触发与显隐 ====================
+
     def _handle_mouse_enter(self, event):
         self._hovered = True
         if self.trigger == TriggerMode.HOVER:
             self._show_popover()
+
     def _handle_mouse_leave(self, event):
         self._hovered = False
         if self.trigger == TriggerMode.HOVER:
@@ -200,42 +307,27 @@ class Popover(Component):
     def _show_popover(self):
         if not self.popover_visible:
             self.popover_visible = True
-            root = self.get_root_window()
-            if root:
-                if getattr(self, "_overlay", None) is None:
-                    self._overlay = _PopoverOverlay(self)
-                root.content_stack.push(self._overlay, layer_name="popover", owner=self)
+            self._push_overlay()
             if self._on_show is not None:
                 self._on_show()
-            self._request_bubble_repaint()
+            self._request_bubble_update(layout=True)
 
     def _hide_popover(self):
         if self.popover_visible:
             self.popover_visible = False
             root = self.get_root_window()
-            if root and hasattr(self, "_overlay"):
+            if root and self._overlay is not None:
                 root.content_stack.pop(self._overlay)
             if self._on_hide is not None:
                 self._on_hide()
-            self._request_bubble_repaint()
+            self._request_bubble_update()
 
-    def _request_bubble_repaint(self):
-        """标脏气泡实际所在视觉组。
-
-        气泡由浮层栈的 ``_PopoverOverlay`` 绘制（独立浮层视觉组），而 Popover
-        组件本身在宿主组件树内（base 层）——对 self 调用 ``request_repaint()``
-        只会标脏 base 组，分层渲染下气泡表面永远干净、内容冻结。
-        未挂载/未显示（无浮层）时回退自身。
-        """
-        overlay = self._overlay
-        if overlay is not None and getattr(overlay, "_is_mounted", False):
-            overlay.request_repaint()
-        else:
-            self.request_repaint()
+    def _on_overlay_outside_press(self, x: float, y: float):
+        self._hide_popover()
 
     def on_unmount(self):
         """卸载时销毁浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
-        overlay = getattr(self, "_overlay", None)
+        overlay = self._overlay
         if overlay is not None:
             root = self.get_root_window()
             if root is not None:
@@ -243,42 +335,7 @@ class Popover(Component):
             self._overlay = None
         super().on_unmount()
 
-    def _get_popover_size(self) -> Tuple[float, float]:
-        content_font = theme_manager.current_theme.font_size_base
-        title_font = theme_manager.current_theme.font_size_lg
-        padding_h = theme_manager.current_theme.popover_padding_h
-        padding_v = theme_manager.current_theme.popover_padding_v
-
-        title_h = title_font + 8 if self.title else 0
-        lines = self._wrap_text(self.content, self._popover_width - padding_h * 2, content_font)
-        content_h = len(lines) * (content_font + 4)
-
-        total_h = title_h + content_h + padding_v * 2
-        if self.title:
-            total_h += 4
-        return (self._popover_width, total_h)
-
-    @staticmethod
-    def _wrap_text(text: str, max_width: float, font_size: float):
-        lines = []
-        current_line = ""
-        current_width = 0.0
-
-        for ch in text:
-            is_chinese = "\u4e00" <= ch <= "\u9fff"
-            char_width = font_size if is_chinese else font_size * 0.6
-
-            if current_width + char_width > max_width and current_line:
-                lines.append(current_line)
-                current_line = ch
-                current_width = char_width
-            else:
-                current_line += ch
-                current_width += char_width
-
-        if current_line:
-            lines.append(current_line)
-        return lines if lines else [""]
+    # ==================== 布局与渲染 ====================
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
@@ -307,107 +364,31 @@ class Popover(Component):
         if self._child:
             self._child.paint(context)
 
-    def _compute_bubble_rect(self) -> Optional[Rect]:
-        """气泡矩形（窗口绝对坐标）；无内容可绘制时返回 None。"""
-        if not self.content:
-            return None
-
-        pw, ph = self._get_popover_size()
-        abs_x, abs_y = self.get_absolute_position()
-
-        if self.position == PopoverPosition.TOP:
-            px = abs_x + (self.width - pw) / 2
-            py = abs_y - ph - self.BUBBLE_GAP
-        elif self.position == PopoverPosition.BOTTOM:
-            px = abs_x + (self.width - pw) / 2
-            py = abs_y + self.height + self.BUBBLE_GAP
-        elif self.position == PopoverPosition.LEFT:
-            px = abs_x - pw - self.BUBBLE_GAP
-            py = abs_y + (self.height - ph) / 2
-        else:
-            px = abs_x + self.width + self.BUBBLE_GAP
-            py = abs_y + (self.height - ph) / 2
-
-        root = self.get_root_window()
-        if root:
-            max_x = root.width - pw - self.VIEWPORT_MARGIN
-            max_y = root.height - ph - self.VIEWPORT_MARGIN
-            px = max(self.VIEWPORT_MARGIN, min(px, max_x))
-            py = max(self.VIEWPORT_MARGIN, min(py, max_y))
-
-        return Rect(px, py, pw, ph)
-
-    def _compute_arrow_tip(self, bubble: Rect) -> Tuple[float, float]:
-        """箭头尖端坐标（指向宿主组件边缘，沿气泡边钳制）。"""
-        abs_x, abs_y = self.get_absolute_position()
-        arrow_size = self.ARROW_SIZE
-
-        if self.position == PopoverPosition.TOP:
-            tip_x = max(
-                bubble.x + arrow_size,
-                min(abs_x + self.width / 2, bubble.x + bubble.width - arrow_size),
-            )
-            return (tip_x, abs_y)
-        elif self.position == PopoverPosition.BOTTOM:
-            tip_x = max(
-                bubble.x + arrow_size,
-                min(abs_x + self.width / 2, bubble.x + bubble.width - arrow_size),
-            )
-            return (tip_x, abs_y + self.height)
-        elif self.position == PopoverPosition.LEFT:
-            tip_y = max(
-                bubble.y + arrow_size,
-                min(abs_y + self.height / 2, bubble.y + bubble.height - arrow_size),
-            )
-            return (abs_x, tip_y)
-        tip_y = max(
-            bubble.y + arrow_size,
-            min(abs_y + self.height / 2, bubble.y + bubble.height - arrow_size),
-        )
-        return (abs_x + self.width, tip_y)
-
-    def _get_bubble_paint_bounds(self) -> Tuple[float, float, float, float]:
-        """气泡实际绘制范围（窗口坐标，含阴影底衬与箭头），供浮层脏区提示使用。"""
-        bubble = self._compute_bubble_rect()
-        if bubble is None:
-            return (0.0, 0.0, 0.0, 0.0)
-
-        tip_x, tip_y = self._compute_arrow_tip(bubble)
-        arrow = self.ARROW_SIZE
-        shadow_right = bubble.x + bubble.width + self.SHADOW_OFFSET_X
-        shadow_bottom = bubble.y + bubble.height + self.SHADOW_OFFSET_Y
-
-        left = min(bubble.x, tip_x - arrow)
-        top = min(bubble.y, tip_y - arrow)
-        right = max(bubble.x + bubble.width, shadow_right, tip_x + arrow)
-        bottom = max(bubble.y + bubble.height, shadow_bottom, tip_y + arrow)
-        return (left, top, right - left, bottom - top)
-
-    def _render_popover(self, context: IGraphicsContext):
-        bubble = self._compute_bubble_rect()
-        if bubble is None:
+    def _render_bubble(
+        self, context: IGraphicsContext, pw: float, ph: float, side: OverlaySide
+    ):
+        bubble = self._overlay
+        if bubble is None or pw <= 0 or ph <= 0:
             return
 
-        px = bubble.x
-        py = bubble.y
-        pw = bubble.width
-        ph = bubble.height
-        tip_x, tip_y = self._compute_arrow_tip(bubble)
+        px = 0.0
+        py = 0.0
+        tip_x, tip_y = bubble._arrow_tip_local()
 
         # ✅ antd 语义：Popover 浮层 = colorBgElevated + boxShadow + 圆角 borderRadiusLG
-        bg_color = theme_manager.current_theme.bg_elevated
-        border_color = theme_manager.current_theme.border_secondary
-        text_color = theme_manager.current_theme.text
-        title_color_tok = theme_manager.current_theme.text
-        divider_color = theme_manager.current_theme.border_secondary
-        shadow_color = theme_manager.current_theme.shadow_medium_color
+        t = theme_manager.current_theme
+        bg_color = t.bg_elevated
+        border_color = t.border_secondary
+        text_color = t.text
+        divider_color = t.border_secondary
+        shadow_color = t.shadow_medium_color
 
-        arrow_size = self.ARROW_SIZE
-        radius = theme_manager.current_theme.border_radius_lg
+        arrow_size = float(self.ARROW_SIZE)
+        radius = t.border_radius_lg
 
         path = context.create_path()
 
-        if self.position == PopoverPosition.TOP:
+        if side == OverlaySide.TOP:
             path.move_to(tip_x - arrow_size, py + ph)
             path.line_to(tip_x, tip_y)
             path.line_to(tip_x + arrow_size, py + ph)
@@ -419,7 +400,7 @@ class Popover(Component):
             path.arc_to(Rect(px, py, radius * 2, radius * 2), 270, -90)
             path.line_to(px, py + ph)
             path.line_to(tip_x - arrow_size, py + ph)
-        elif self.position == PopoverPosition.BOTTOM:
+        elif side == OverlaySide.BOTTOM:
             path.move_to(tip_x - arrow_size, py)
             path.line_to(tip_x, tip_y)
             path.line_to(tip_x + arrow_size, py)
@@ -432,7 +413,7 @@ class Popover(Component):
             path.line_to(px, py + radius)
             path.arc_to(Rect(px, py, radius * 2, radius * 2), 180, 90)
             path.line_to(tip_x - arrow_size, py)
-        elif self.position == PopoverPosition.LEFT:
+        elif side == OverlaySide.LEFT:
             path.move_to(px + pw, tip_y - arrow_size)
             path.line_to(tip_x, tip_y)
             path.line_to(px + pw, tip_y + arrow_size)
@@ -473,25 +454,23 @@ class Popover(Component):
 
         path.dispose()
 
-        padding_h = theme_manager.current_theme.popover_padding_h
-        padding_v = theme_manager.current_theme.popover_padding_v
-        content_font_size = theme_manager.current_theme.font_size_base
+        padding_h = t.popover_padding_h
+        padding_v = t.popover_padding_v
+        content_font_size = t.font_size_base
         y_cursor = py + padding_v
 
         if self.title:
-            title_font = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
-            title_rect = Rect(
-                px + padding_h, y_cursor, pw - padding_h * 2, theme_manager.current_theme.font_size_lg
-            )
-            context.draw_text(self.title, title_rect, title_font, title_color_tok)
-            y_cursor += theme_manager.current_theme.font_size_lg + 8
+            title_font = Font(size=t.font_size_lg, weight=700)
+            title_rect = Rect(px + padding_h, y_cursor, pw - padding_h * 2, t.font_size_lg)
+            context.draw_text(self.title, title_rect, title_font, text_color)
+            y_cursor += t.font_size_lg + 8
 
             context.draw_line(
                 px + padding_h, y_cursor - 4, px + pw - padding_h, y_cursor - 4, divider_color, 1
             )
 
         content_font = Font(size=content_font_size, weight=400)
-        lines = self._wrap_text(self.content, pw - padding_h * 2, content_font_size)
+        lines = _wrap_text(self.content, pw - padding_h * 2, content_font_size)
         line_height = content_font_size + 4
         for line in lines:
             line_rect = Rect(px + padding_h, y_cursor, pw - padding_h * 2, line_height)

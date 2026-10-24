@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Picker / Tooltip / Popover 迁移为锚定浮层（T2.4）**：
+  - **`_PickerOverlay`**：改为 `_OverlayComponentBase` + `OverlayPlacement(anchor=picker, BOTTOM, offset=(0, GAP), margin=4)`；删除 `_layout_panel()` / `_get_panel_position()` / 全屏 `hit_test` 与 root 尺寸写死，面板尺寸由内容（CalendarPanel / TimePanel / Row）与窗口约束决定；外点关闭经 `dismiss_on_outside_click` 钩子
+  - **Tooltip**：0×0 绘制代理改为真实锚定气泡 `_TooltipBubble`，尺寸由内容测量 + 约束决定；箭头方向取布局解析后的实际方向（`on_overlay_side_resolved`），翻转后仍指向锚点；手动 `show(x, y)` 通过 `anchor_rect_provider` 支持点锚点
+  - **Popover**：0×0 绘制代理改为 `_PopoverBubble`，标题/正文高度由内容测量；`position` 运行期变化重新入栈刷新放置；补上文档承诺的点击外部关闭（`dismiss_on_outside_click`）
+  - **放置协议扩展**：`OverlayPlacement` 新增 `cross_axis_align`（start/center/end，气泡类用 center）、`anchor_rect_provider`（点锚点 / 自定义锚点矩形）与 `anchor_edge_point()`；`OverlayLayer` 记录并在布局时回调 `resolved_side`
+  - **测试**：新增 `test_picker_anchored_overlay.py`（6 用例）、`test_tooltip_anchored_overlay.py`（9 用例）、`test_popover_anchored_overlay.py`（11 用例）与放置协议补充用例（交叉轴 / 点锚点 / 方向回调）；`test_window_layers.py` 的脏区断言迁移到“布局移动 → 整组重绘”语义
+
+- **浮层死代码清理与回归测试（T2.5 / T2.6）**：
+  - **删除死代码**：`ContentStack.hit_test()` / `ContentStack.find_component_at()` / `ContentStack.content_entries`（全仓无运行时调用）；`OverlayManager._detach_from_old_parent` 改走 `old_parent.detach_child(component)`
+  - **`Component.detach_child()` 修复**：同步清空单子组件包装器（Opacity / Transform / ClipRect 等）的 `_child`，避免组件被提升为浮层后旧父组件继续绘制/布局已转移子树
+  - **文档**：`docs/GUIDE_content_stack.md` 更新架构图与约束表，新增锚定浮层（OverlayPlacement）章节、外点关闭与命中裁剪说明
+  - **回归测试**：新增 `tests/ui/overlay/test_overlay_regressions.py`（10 用例：resize 跟随/夹取、页面滚动跟随、DPI 变化逻辑坐标不变、多浮层 z 序/barrier/焦点、Select/Picker/Tooltip/Popover owner 级联销毁），全部 headless 且不依赖 `time.sleep`
+
 - **Menu 迁移为锚定浮层（T2.4）**：
   - **每个级联面板一个浮层条目**：删除全屏 `_MenuPopupOverlay` / `_PopupPanel` / 手写 flip-clamp / `_get_popup_anchor_rect`，新增 `_MenuPanelOverlay`；根面板锚定菜单栏顶级项（BOTTOM，水平偏移 = 项在菜单栏内的 x），级联面板锚定父面板 hover 行（RIGHT，垂直偏移 = 行号 × 行高），复用 `OverlayPlacement` 共享定位/翻转/夹取
   - **保留控制器语义**：`_MenuPopupController` 继续负责面板入栈/出栈、hover 级联同步、移出后 250ms 延迟关闭；`Menu._overlay` 仍是调试/测试入口

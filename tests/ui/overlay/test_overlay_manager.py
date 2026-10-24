@@ -331,3 +331,39 @@ class TestDialogModalSingleLayer:
         runner.pump_frame()
         # 隐藏但保留层（可再次显示）
         assert manager.layer_for(modal) is not None
+
+
+class TestDetachChildContract:
+    """ADR 0002 / T2.5：detach_child 必须同步清空单子组件包装器的 _child。"""
+
+    def test_detach_child_clears_children_and_single_child_slot(self):
+        from tiny_gui.ui import Opacity
+
+        inner = _Probe()
+        wrapper = Opacity(opacity=0.5, child=inner)
+        assert wrapper._child is inner and inner.parent is wrapper
+
+        wrapper.detach_child(inner)
+
+        assert inner not in wrapper._children
+        assert wrapper._child is None
+        assert inner.parent is None
+
+    def test_promoting_wrapper_child_to_overlay_stops_wrapper_painting(self, headless_runner):
+        from tiny_gui.ui import Opacity
+
+        win, runner = _make_window(headless_runner)
+        inner = _Probe(preferred=(40, 20))
+        wrapper = Opacity(opacity=0.5, child=inner)
+        win.add_child(wrapper)
+        runner.pump_frame()
+        assert inner.paint_count == 1
+
+        win.show_overlay(inner, layer="popover", owner=win)
+        runner.pump_frame()
+
+        # 已转移到独立浮层层：旧包装器不再持有/绘制它
+        assert wrapper._child is None
+        assert inner not in wrapper._children
+        assert inner.parent is not None
+        assert win.overlay_manager.layer_for(inner) is not None

@@ -46,7 +46,7 @@ uv run pytest
 ```text
 ruff:  0 错误
 mypy:  0 错误（platform.* 与 virtual_table.* 被 ignore_errors，见 T5.1/T5.2）
-pytest: 5105 passed, 6 skipped（约 24s）
+pytest: 5180 passed, 6 skipped（约 30s）
 ```
 
 性能基线（涉及布局 / 事件 / 生命周期时执行）：
@@ -77,9 +77,9 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [x] |
 | T2.2 | P1 | 锚定浮层布局协议与基类 | T2.1 | [x] |
 | T2.3 | P1 | Select 迁移为锚定浮层样板 | T2.2 | [x] |
-| T2.4 | P1 | Menu / Picker / Tooltip / Popover 迁移 | T2.3 | [ ] |
-| T2.5 | P2 | 删除浮层死代码与重复状态 | T2.2–T2.4 | [ ] |
-| T2.6 | P1 | 浮层 resize / scroll / DPI 回归测试 | T2.3–T2.4 | [ ] |
+| T2.4 | P1 | Menu / Picker / Tooltip / Popover 迁移 | T2.3 | [x] |
+| T2.5 | P2 | 删除浮层死代码与重复状态 | T2.2–T2.4 | [x] |
+| T2.6 | P1 | 浮层 resize / scroll / DPI 回归测试 | T2.3–T2.4 | [x] |
 | T3.1 | P2 | 渲染接口去 hwnd 化 ADR（可暂不实现） | T2 完成 | [ ] |
 | T3.2 | P1 | D2D 进程级工厂引用计数 / 所有权 | — | [ ] |
 | T3.3 | P1 | DComp 设备丢失恢复 | — | [ ] |
@@ -573,15 +573,15 @@ OverlayPlacement(
 ### 进度
 
 - [x] Menu（已完成并提交）
-- [ ] `_PickerOverlay`
-- [ ] Tooltip
-- [ ] Popover
+- [x] `_PickerOverlay`
+- [x] Tooltip
+- [x] Popover
 
 ### 验收标准
 
-- [ ] 五个弹层共享同一套定位/翻转/夹取逻辑；
-- [ ] 每个组件有 resize + 边缘场景测试；
-- [ ] `grep` 不再出现各自手写的 `_layout_panel` / root 尺寸定位。
+- [x] 五个弹层共享同一套定位/翻转/夹取逻辑；
+- [x] 每个组件有 resize + 边缘场景测试；
+- [x] `grep` 不再出现各自手写的 `_layout_panel` / root 尺寸定位。
 
 ### 实现记录（Menu，2026-10-24）
 
@@ -591,6 +591,17 @@ OverlayPlacement(
 - **hover/滚轮/离开**：面板 MOUSE_MOVE 同步级联与菜单栏高亮；移入更深面板保留父行高亮，移出全部区域调度 250ms 延迟关闭，窗口外坐标立即关闭；滚轮监听改挂 `OverlayManager` 捕获阶段（`Window` 是分发边界，自身 `on()` 不参与派发），任意组件目标上滚轮均收起面板。
 - **测试**：`tests/ui/navigation/test_menu.py` 水平模式改为 headless 真实事件驱动（删除旧 `_MenuPopupOverlay` 内部 API 调用）；新增根面板锚定/内容尺寸、非全屏命中、resize 夹取、底部翻转、级联锚定 hover 行、右边缘翻转、面板/级联点击、外点关闭不穿透、菜单栏叶子点击、父项切换回调、内容区滚轮、窗口离开、延迟关闭触发/取消、滚动跟随、卸载级联销毁等用例（54 passed）。
 - **门禁**：ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5146 passed, 6 skipped（2026-10-24 实测）。
+
+### 实现记录（_PickerOverlay / Tooltip / Popover，2026-10-25）
+
+- **`_PickerOverlay`**：改为 `_OverlayComponentBase` 子类（`_overlay_layer_name=None`，显式 push/pop 与触发器焦点联动），`OverlayPlacement(anchor=picker, BOTTOM, offset=(0, GAP), margin=PANEL_MARGIN)` + `dismiss_on_outside_click=True`。删除 `_layout_panel()` / `_get_panel_position()` / root 尺寸读取 / 全屏 `find_component_at` / `hit_test`；`layout()` 只做「内容布局 → 约束闭合 → 面板铺满 overlay」，面板尺寸由 CalendarPanel / TimePanel / Row 内容决定（`_panel_size()` 钩子及三个子类实现一并删除）。
+- **Tooltip**：`_TooltipOverlay`（0×0 全窗坐标绘制代理）→ `_TooltipBubble`（真实锚定气泡）。尺寸由 `_measure_tooltip()` + OverlayLayer 约束决定；位置由 `OverlayPlacement(anchor=Tooltip, TOP/BOTTOM/LEFT/RIGHT, offset=(0, BUBBLE_GAP), margin=8, cross_axis_align="center")` 解析；手动 `show(x, y)` 通过 `OverlayPlacement.anchor_rect_provider` 使用零尺寸点锚点。删除 `_compute_bubble_rect` / `_get_bubble_paint_bounds` / root 读取与手工 flip-clamp；箭头方向读取 `on_overlay_side_resolved`（翻转后仍指向锚点），绘制改为局部坐标 + `paint_bounds()` 声明箭头/阴影溢出。
+- **Popover**：`_PopoverOverlay` → `_PopoverBubble`，同套 placement 协议（`position` 运行期变化会重新入栈刷新放置）；标题/正文高度由气泡 `_measure(max_width)` 计算，删除宿主侧 `_get_popover_size` / `_compute_bubble_rect` / `_compute_arrow_tip` / `_render_popover` / `_get_bubble_paint_bounds`；补上 `dismiss_on_outside_click=True`（此前文档承诺但未实现的外点关闭）。
+- **放置协议扩展**：`OverlayPlacement` 新增 `cross_axis_align`（start/center/end，气泡类用 center）与 `anchor_rect_provider`（点锚点/自定义矩形）；新增 `anchor_edge_point()`；`OverlayLayer` 记录 `resolved_side` 并在锚定布局后回调 `child.on_overlay_side_resolved(side)`。
+- **测试**：新增 `tests/ui/form/test_picker_anchored_overlay.py`（6 用例：内容尺寸/锚定/resize 翻转/夹取/跟随/外点关闭）、`tests/ui/feedback/test_tooltip_anchored_overlay.py`（9 用例）、`tests/ui/feedback/test_popover_anchored_overlay.py`（11 用例）与 `test_overlay_placement.py` 补充用例（交叉轴 / 点锚点 / 方向回调）；`test_window_layers.py` 的 Tooltip/Popover 脏区用例迁移为「布局移动 → 全组重绘」语义。
+- **偏差**：Tooltip/Popover 保留原有文本测量与自绘气泡（内容尺寸测量属于叶子组件职责），只把定位/翻转/夹取/root 读取收口到共享协议；`cross_axis_align` / 点锚点是 T2.2 协议的必要扩展（三项剩余迁移均需要），已补协议层测试。
+- **性能说明**：浮层组件不在基准场景内；同机对照 HEAD（T2.4 前提交 `833991a`）跑 S1/S3/S9，当前 `perf_avg` 3.09/6.32/0.43ms vs 基线 3.07/6.23/0.40ms，处于机器噪声范围。`benchmarks.compare` 相对 2026-09-20 旧基线报出的 S3/S9 回归在同机 HEAD 上同样出现（机器漂移），未修改 `benchmarks/baseline.json`。
+- **门禁**：ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5178 passed, 6 skipped（2026-10-25 实测）。
 
 ---
 
@@ -608,9 +619,19 @@ OverlayPlacement(
 
 ### 验收标准
 
-- [ ] 删除前用 `grep` 确认无调用；
-- [ ] 删除后全量测试通过；
-- [ ] 更新 `docs/GUIDE_content_stack.md` 的架构图。
+- [x] 删除前用 `grep` 确认无调用；
+- [x] 删除后全量测试通过；
+- [x] 更新 `docs/GUIDE_content_stack.md` 的架构图。
+
+### 实现方案与落地（2026-10-25）
+
+- **删除死代码**：`ContentStack.hit_test()` / `find_component_at()` / `content_entries`（`grep` 确认仅测试引用）；对应测试 `TestContentStackHitTest` / `test_content_entries_is_empty_legacy_property` 与多浮层文件中的 `TestMultiPanelEventIsolation` 同步删除（命中/barrier 语义由 `tests/ui/overlay/test_overlay_placement.py` 与 `test_overlay_manager.py` 覆盖）。
+- **`_detach_from_old_parent` 收敛**：删除 `OverlayManager._detach_from_old_parent`，浮层提升改调 `component.parent.detach_child(component)`。
+- **`Component.detach_child` 修复**：除 `_children` / `parent` 外，同步清空单子组件包装器的 `_child`（Opacity / Transform / ClipRect 等）；新增 `TestDetachChildContract` 两个用例（摘除后包装器不再持有/绘制已转移子树）。
+- **`Portal` / `OverlayHost` 复核**：`Portal` 仍是声明式生命周期适配器（拥有 child、随自身装卸）；`OverlayHost` 是 `Window` 结构化实现的公开协议，均保留。
+- **`_host_added` 评估**：保留。`ContentStack.dispose()` 依赖它区分「已出栈但仍保留层」的组件，`_layers` 只存在于 UI 宿主（core 不能反向依赖），无法无损合并。
+- **文档**：`docs/GUIDE_content_stack.md` 更新约束表（锚定/非锚定）、新增「锚定浮层（OverlayPlacement）」章节、外点关闭与命中裁剪说明、测试索引。
+- **门禁**：ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5178 passed, 6 skipped（2026-10-25 实测）。
 
 ---
 
@@ -629,9 +650,20 @@ OverlayPlacement(
 
 ### 验收标准
 
-- [ ] 覆盖上述场景；
-- [ ] headless 与真实窗口（可选）各一组；
-- [ ] 不依赖 `time.sleep`。
+- [x] 覆盖上述场景；
+- [x] headless 与真实窗口（可选）各一组（真实窗口为可选，本次仅 headless）；
+- [x] 不依赖 `time.sleep`。
+
+### 实现方案与落地（2026-10-25）
+
+- **新增** `tests/ui/overlay/test_overlay_regressions.py`（10 用例，全部 headless 驱动）：
+  - **resize**：锚定面板跟随锚点；窗口高度收缩时翻转到上方并夹取到 margin；宽度不足时夹取；
+  - **页面滚动**：`ListView.scroll_offset` 变化后锚点与面板同步上移；
+  - **DPI**：`runner.set_dpi_scale(2.0 → 1.0)` 后面板逻辑位置/尺寸与锚点逻辑尺寸不变（逻辑像素契约）；
+  - **多浮层**：z 序 = push 顺序；上层 barrier 同时遮挡下层浮层与内容区；隐藏上层后下层恢复命中；焦点请求在 barrier 期被拒绝、隐藏后恢复；
+  - **owner 级联**：Select 下拉 / Picker 面板 / Tooltip 气泡 / Popover 气泡在宿主 `remove_child` 后对应 `OverlayLayer` 被销毁。
+- **真实窗口**：本任务未新增（可选），真实后端场景由 T5.3 统一覆盖。
+- **门禁**：ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5180 passed, 6 skipped（2026-10-25 实测）。
 
 ---
 
@@ -1107,6 +1139,9 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 | 日期 | 变更 | 执行者 |
 |:---|:---|:---|
+| 2026-10-25 | T2.4 完成：Picker / Tooltip / Popover 迁移为锚定浮层，放置协议新增交叉轴对齐 / 点锚点 / 方向回调；5 个弹层共享同一套定位逻辑 | — |
+| 2026-10-25 | T2.5 完成：删除 ContentStack 死方法与 content_entries，_detach_from_old_parent 收敛到 detach_child（并修复单子组件 _child 清理）；更新浮层指南 | — |
+| 2026-10-25 | T2.6 完成：新增 10 个无 sleep 回归用例（resize / scroll / DPI / 多浮层 z 序与焦点 / owner 级联） | — |
 | 2026-10-24 | T1.5 完成：新增 `tests/ui/lifecycle/` 可复用生命周期断言工具与 11 个回归场景（remount/子树替换/控制流/浮层/窗口关闭/异常隔离/订阅泄漏），统一 T1.2 临时探针；T1 全部任务收口 | — |
 | 2026-10-24 | T1.4 完成：unmount 子组件/on_unmount 异常记录后继续且清理段必达；clear_all_timers/kill_timer 置空 interval holder，排队 wrapper 不再执行或复活；新增 7 个无 sleep 用例 | — |
 | 2026-10-24 | T1.3 完成：控制流子组件统一存 `_children`，删除 `_current_children` 与 For/Visible 的 `virtual_children` 覆写；新增 1 个测试文件（9 类控制流），12 个既有测试迁移 | — |

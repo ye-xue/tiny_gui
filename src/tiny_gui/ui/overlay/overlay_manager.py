@@ -30,7 +30,7 @@ from ...core import ContentStack
 from ...platform import BASE_LAYER
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
-from .placement import OverlayPlacement
+from .placement import OverlayPlacement, OverlaySide
 
 
 class BaseLayer(Component):
@@ -82,6 +82,8 @@ class OverlayLayer(Component):
         super().__init__(**kwargs)
         self._child: Optional[Component] = None
         self.placement: Optional[OverlayPlacement] = placement
+        # 最近一次布局解析出的实际放置方向（翻转后），供气泡类浮层绘制箭头
+        self.resolved_side: Optional[OverlaySide] = None
         if child is not None:
             self.attach(child)
 
@@ -92,6 +94,7 @@ class OverlayLayer(Component):
     def attach(self, child: Component):
         """挂到本层（不触发挂载，挂载经 add_child 的常规传播）。"""
         self._child = child
+        self.resolved_side = None
         child.parent = self
         if child not in self._children:
             self._children.append(child)
@@ -104,6 +107,7 @@ class OverlayLayer(Component):
         if child is not None:
             child.parent = None
         self._child = None
+        self.resolved_side = None
 
     @property
     def visible(self) -> bool:
@@ -148,14 +152,19 @@ class OverlayLayer(Component):
         if child is not None:
             placement = self.placement
             if placement is None:
+                self.resolved_side = None
                 child_constraints = BoxConstraints.loose(self.width, self.height)
                 child_w, child_h = child.layout(child_constraints)
                 child.set_bounds_internal(0, 0, child_w, child_h)
             else:
                 child_w, child_h = child.layout(self._panel_constraints(placement))
-                x, y, _side = placement.resolve(
+                x, y, side = placement.resolve(
                     (child_w, child_h), (self.width, self.height)
                 )
+                self.resolved_side = side
+                notify_side = getattr(child, "on_overlay_side_resolved", None)
+                if callable(notify_side):
+                    notify_side(side)
                 child.set_bounds_internal(x, y, child_w, child_h)
         return (self.width, self.height)
 
@@ -279,23 +288,6 @@ class OverlayManager(Component):
 
     # ==================== 浮层宿主协议（ContentStack host） ====================
 
-    @staticmethod
-    def _detach_from_old_parent(component: Component) -> None:
-        """把组件从原父组件摘下（不卸载子树）。
-
-        单子组件效果器（Opacity/Transform/ClipRect 等）除 ``_children`` 外还持有
-        ``_child`` 引用，仅从 ``_children`` 移除会让旧父组件继续绘制该组件。
-        """
-        old_parent = component.parent
-        if old_parent is None:
-            return
-        siblings = getattr(old_parent, "_children", None)
-        if siblings is not None and component in siblings:
-            siblings.remove(component)
-        if getattr(old_parent, "_child", None) is component:
-            old_parent._child = None
-        component.parent = None
-
     def _refresh_interaction(self) -> None:
         """浮层层级/可见性变化后校正焦点、鼠标捕获与悬停态（Window 实现）。"""
         window = self.get_root_window()
@@ -330,7 +322,7 @@ class OverlayManager(Component):
         if layer is None:
             if component.parent is not None:
                 # 普通内容组件被提升为浮层：从原父摘下（不卸载），改由层持有
-                self._detach_from_old_parent(component)
+                component.parent.detach_child(component)
 
             if not component._is_mounted:
                 # 先于层挂载：捕获调用方 context 作用域（Portal 的 Context 语义）

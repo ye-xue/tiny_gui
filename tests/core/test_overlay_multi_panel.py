@@ -9,7 +9,7 @@ ContentStack 是推荐的替代方案。
   - 关闭任意浮层后,其他浮层仍正常渲染/接收事件
   - 各浮层有独立状态,互不影响
   - 浮层生命周期管理(push/pop/remove/clear)保持栈结构一致性
-  - opaque 浮层(模态)阻止事件到达下层,非 opaque 浮层(tooltip)允许穿透
+  - opaque 浮层(模态)的遮挡查询(is_blocked_by_opaque)
   - 结构变更触发 version 自增,供外部缓存失效检测
 """
 
@@ -21,7 +21,6 @@ class _Panel:
     """模拟一个浮层面板（对应原 demo 的子窗口）
 
     持有独立状态,模拟子窗口的独立子件。
-    实现 find_component_at / visible 以兼容 ContentStack 的命中测试协议。
     """
 
     def __init__(self, name: str):
@@ -32,11 +31,6 @@ class _Panel:
         self.width = 100
         self.height = 100
         self.close_callback_called = False
-
-    def find_component_at(self, x, y):
-        if 0 <= x <= self.width and 0 <= y <= self.height:
-            return self
-        return None
 
     def close(self):
         """模拟浮层关闭回调"""
@@ -247,89 +241,6 @@ class TestMultiPanelStateIsolation:
         assert a.close_callback_called is True
         assert b.close_callback_called is False
         assert c.close_callback_called is False
-
-
-# ==================== 事件隔离与穿透 ====================
-
-
-class TestMultiPanelEventIsolation:
-    """opaque 浮层隔离事件,非 opaque 浮层允许穿透"""
-
-    def test_non_opaque_panels_penetrate_to_lower(self):
-        """多个非 opaque 浮层(如 tooltip)叠加,事件可穿透到下层"""
-        stack = ContentStack()
-        bottom = _Panel("bottom")
-        top = _Panel("top")
-        stack.push(bottom, layer_name="popover")
-        stack.push(top, layer_name="tooltip")
-
-        # top 是 tooltip(opaque=False),事件应穿透到 bottom
-        def find_fn(c, x, y):
-            return c.find_component_at(x, y) if c.name == "bottom" else None
-
-        result = stack.find_component_at(50, 50, find_fn)
-        assert result is bottom
-
-    def test_opaque_panel_blocks_lower(self):
-        """opaque 浮层(模态)阻止事件到达下层"""
-        stack = ContentStack()
-        bottom = _Panel("bottom")
-        modal = _Panel("modal")
-        stack.push(bottom, layer_name="popover")
-        stack.push(modal, layer_name="modal")  # modal → opaque=True
-
-        # modal 命中时返回 modal
-        result = stack.find_component_at(50, 50, lambda c, x, y: c.find_component_at(x, y))
-        assert result is modal
-
-        # modal 区域外,被 opaque 阻挡,返回 None
-        result = stack.find_component_at(-1, -1, lambda c, x, y: c.find_component_at(x, y))
-        assert result is None
-
-    def test_multiple_opaque_only_top_receives(self):
-        """多个 opaque 浮层叠加,只有顶层接收事件"""
-        stack = ContentStack()
-        bg = _Panel("bg")
-        m1 = _Panel("m1")
-        m2 = _Panel("m2")
-        stack.push(bg, layer_name="popover")
-        stack.push(m1, layer_name="modal")
-        stack.push(m2, layer_name="modal")
-
-        result = stack.find_component_at(50, 50, lambda c, x, y: c.find_component_at(x, y))
-        assert result is m2
-
-    def test_close_opaque_panel_unblocks_lower(self):
-        """关闭 opaque 浮层后,下层恢复接收事件（对应关闭模态后恢复交互）"""
-        stack = ContentStack()
-        bottom = _Panel("bottom")
-        modal = _Panel("modal")
-        stack.push(bottom, layer_name="popover")
-        stack.push(modal, layer_name="modal")
-
-        # 模态时下层被阻挡
-        assert stack.is_blocked_by_opaque(bottom) is True
-
-        # 关闭模态
-        stack.pop(modal)
-        assert stack.is_blocked_by_opaque(bottom) is False
-
-    def test_close_top_non_opaque_keeps_penetration(self):
-        """关闭顶层非 opaque 浮层后,穿透行为保持一致"""
-        stack = ContentStack()
-        bottom = _Panel("bottom")
-        middle = _Panel("middle")
-        top = _Panel("top")
-        stack.push(bottom, layer_name="popover")
-        stack.push(middle, layer_name="popover")
-        stack.push(top, layer_name="tooltip")
-
-        # 关闭 top,middle 仍非 opaque,可穿透到 bottom
-        stack.pop(top)
-        result = stack.find_component_at(
-            50, 50, lambda c, x, y: c.find_component_at(x, y) if c.name == "bottom" else None
-        )
-        assert result is bottom
 
 
 # ==================== 完整生命周期模拟（对应原 demo 流程）====================

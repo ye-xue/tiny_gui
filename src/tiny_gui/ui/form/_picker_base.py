@@ -3,7 +3,7 @@
 
 为 TimePicker / DateTimePicker 提供：
 - 触发器（Container + Text + 图标）构建与同步
-- 全窗口浮层面板的生命周期管理（浮层栈注册 / 外点关闭 / Esc 关闭）
+- 锚定浮层面板的生命周期管理（锚定放置 / 外点关闭 / Esc 关闭）
 - size 三档 → 主题 token 映射（动态构建，遵循 §6）
 - antd/Java 风格格式 token 与 Python strftime 的双向转换工具
 """
@@ -24,7 +24,9 @@ from ..display import Text
 from ..display.icon import Icon
 from ..display.icons import ClockCircle
 from ..enums import ComponentSize
+from ..feedback._overlay_base import _OverlayComponentBase
 from ..layouts import Container, Expanded, Row, SizedBox
+from ..overlay.placement import OverlayPlacement, OverlaySide
 
 # ==================== 格式 token 工具（antd/Java 风格） ====================
 
@@ -75,51 +77,47 @@ def parse_with_format(text: str, fmt: str, fallbacks: Sequence[str] = ()) -> Opt
     return None
 
 
-class _PickerOverlay(Component):
-    """选择器全窗口浮层：渲染并命中面板，点击面板外关闭。"""
+class _PickerOverlay(_OverlayComponentBase):
+    """选择器锚定浮层：面板参与正常 layout pass，点击面板外关闭。
+
+    面板尺寸由内容 + 约束决定（不再读取 root 尺寸手工定位）；
+    翻转 / 夹取 / resize 跟随由 ``OverlayPlacement`` 统一解析。
+    """
+
+    # 选择器显式 push/pop（与触发器焦点/面板显隐联动），不使用基类自注册
+    _overlay_layer_name = None
 
     def __init__(self, picker: "_BasePicker"):
         super().__init__()
         self._picker = picker
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.overlay_placement = OverlayPlacement(
+            anchor=picker,
+            preferred_side=OverlaySide.BOTTOM,
+            offset=(0.0, float(picker.GAP)),
+            margin=float(picker.PANEL_MARGIN),
+        )
+        self.overlay_dismiss_on_outside_click = True
 
-    def _handle_mouse_down(self, event):
-        picker = self._picker
-        if not picker._panel_visible:
-            return
-        panel = picker._panel
-        if panel is not None and hasattr(event, "mouse") and event.mouse:
-            panel_x = event.mouse.x - panel.offset_x
-            panel_y = event.mouse.y - panel.offset_y
-            if panel.contains_point(panel_x, panel_y):
-                return
-        picker._hide_panel()
+    def _on_overlay_outside_press(self, x: float, y: float):
+        self._picker._hide_panel()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        root = self._picker.get_root_window()
-        if root is not None:
-            self.width = root.width
-            self.height = root.height
+        panel = self._picker._panel
+        if panel is None:
+            self.width = 0.0
+            self.height = 0.0
+            return (0.0, 0.0)
+        child_w, child_h = panel.layout(
+            BoxConstraints.loose(constraints.max_width, constraints.max_height)
+        )
+        self.width, self.height = constraints.constrain(child_w, child_h)
+        panel.set_bounds_internal(0, 0, self.width, self.height)
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         panel = self._picker._panel
-        if self._picker._panel_visible and panel is not None:
-            panel.paint(context)
-
-    def find_component_at(self, x: float, y: float):
-        if not self._picker._panel_visible:
-            return None
-        panel = self._picker._panel
         if panel is not None:
-            panel_x = x - panel.offset_x
-            panel_y = y - panel.offset_y
-            if panel.contains_point(panel_x, panel_y):
-                return panel.find_component_at(panel_x, panel_y) or panel
-        return self
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        return self._picker._panel_visible
+            panel.paint(context)
 
 
 class _BasePicker(Component):
@@ -327,9 +325,6 @@ class _BasePicker(Component):
     def _build_panel(self) -> Component:
         raise NotImplementedError
 
-    def _panel_size(self) -> Tuple[float, float]:
-        raise NotImplementedError
-
     def _trigger_width(self) -> float:
         return 180.0
 
@@ -410,7 +405,13 @@ class _BasePicker(Component):
         self._rebuild_panel()
         root = self.get_root_window()
         if root is not None:
-            root.content_stack.push(overlay, layer_name="dropdown", owner=self)
+            root.content_stack.push(
+                overlay,
+                layer_name="dropdown",
+                owner=self,
+                placement=overlay.overlay_placement,
+                dismiss_on_outside_click=True,
+            )
             root.focus_manager.request_focus(self)
         self.request_repaint()
 
@@ -449,56 +450,23 @@ class _BasePicker(Component):
 
     def _rebuild_panel(self):
         overlay = self._ensure_overlay()
-        panel_w, panel_h = self._panel_size()
         t = theme_manager.current_theme
         panel = Container(
             child=self._build_panel(),
-            width=int(panel_w),
-            height=int(panel_h),
             color=t.bg_elevated,
             border_color=t.border_secondary,
             border_width=1,
             border_radius=t.border_radius_sm,
             alignment="top_left",
         )
-        if self._panel is not None and self._panel in overlay.children:
-            overlay.replace_child(self._panel, panel)
+        old_panel = self._panel
+        self._panel = panel
+        if old_panel is not None and old_panel in overlay.children:
+            overlay.replace_child(old_panel, panel)
         else:
             overlay.add_child(panel)
-        self._panel = panel
-        self._layout_panel()
-
-    def _layout_panel(self):
-        panel = self._panel
-        overlay = self._overlay
-        if panel is None or overlay is None:
-            return
-        panel_w, panel_h = self._panel_size()
-        panel_x, panel_y = self._get_panel_position(panel_w, panel_h)
-        root = self.get_root_window()
-        if root is not None:
-            overlay.width = root.width
-            overlay.height = root.height
-        panel.layout(BoxConstraints.tight(panel_w, panel_h))
-        panel.set_bounds_internal(panel_x, panel_y, panel_w, panel_h)
-        panel.update_absolute_position()
-
-    def _get_panel_position(self, panel_w: float, panel_h: float) -> Tuple[float, float]:
-        abs_x, abs_y = self.get_absolute_position()
-        root = self.get_root_window()
-        margin = self.PANEL_MARGIN
-        below_y = abs_y + self.effective_height + self.GAP
-        panel_y = below_y
-        if root is not None:
-            if below_y + panel_h > root.height - margin:
-                above_y = abs_y - panel_h - self.GAP
-                if above_y >= margin:
-                    panel_y = above_y
-            panel_x = max(margin, min(abs_x, root.width - panel_w - margin))
-            panel_y = max(margin, min(panel_y, root.height - panel_h - margin))
-        else:
-            panel_x = abs_x
-        return (panel_x, panel_y)
+        # 面板尺寸由内容 + OverlayLayer 约束决定；下一次 layout pass 落位
+        overlay.request_layout()
 
     # ==================== 事件处理 ====================
 

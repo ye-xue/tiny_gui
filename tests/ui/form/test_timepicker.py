@@ -178,7 +178,8 @@ class TestTimePickerPanel:
         x, y = row0.get_absolute_position()
         runner.dispatch_mouse(EventType.MOUSE_WHEEL, int(x) + 5, int(y) + 5, wheel_delta=-120)
         assert hour_list.scroll_offset > 0
-        # 滚动后子项 offset 已重排（浮层手动重布局）
+        # 滚动后由正常 layout pass 重排子项 offset（浮层不再手工重布局）
+        runner.pump_frame()
         assert panel.columns[0]._rows[0].offset_y < 0
 
     def test_outside_click_closes_panel(self, headless_runner):

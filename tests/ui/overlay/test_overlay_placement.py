@@ -433,3 +433,132 @@ class TestPlacementPassthrough:
         assert win.content_stack.get_entry(panel).placement is placement
         assert win.overlay_manager.layer_for(panel).placement is placement
         assert (panel.offset_x, panel.offset_y) == (20, 54)
+
+
+class _SideProbe(_Probe):
+    """记录 OverlayLayer 解析出的实际放置方向。"""
+
+    def __init__(self, preferred=(10, 10), **kwargs):
+        super().__init__(preferred=preferred, **kwargs)
+        self.resolved_sides = []
+
+    def on_overlay_side_resolved(self, side):
+        self.resolved_sides.append(side)
+
+
+class TestCrossAxisAlignment:
+    def test_center_aligns_cross_axis_for_all_sides(self):
+        top = resolve_overlay_position(
+            anchor_rect=(100, 200, 100, 20),
+            panel_size=(60, 40),
+            container_size=(400, 300),
+            preferred_side=OverlaySide.TOP,
+            cross_axis_align="center",
+        )
+        bottom = resolve_overlay_position(
+            anchor_rect=(100, 20, 100, 20),
+            panel_size=(60, 40),
+            container_size=(400, 300),
+            cross_axis_align="center",
+        )
+        left = resolve_overlay_position(
+            anchor_rect=(300, 100, 40, 40),
+            panel_size=(60, 30),
+            container_size=(400, 300),
+            preferred_side=OverlaySide.LEFT,
+            cross_axis_align="center",
+        )
+        right = resolve_overlay_position(
+            anchor_rect=(100, 100, 40, 40),
+            panel_size=(60, 30),
+            container_size=(400, 300),
+            preferred_side=OverlaySide.RIGHT,
+            cross_axis_align="center",
+        )
+        assert (top[0], top[1]) == (120, 160)
+        assert (bottom[0], bottom[1]) == (120, 40)
+        assert (left[0], left[1]) == (240, 105)
+        assert (right[0], right[1]) == (140, 105)
+
+    def test_end_alignment_and_aliases(self):
+        x, y, _side = resolve_overlay_position(
+            anchor_rect=(100, 20, 100, 20),
+            panel_size=(60, 40),
+            container_size=(400, 300),
+            cross_axis_align="right",
+        )
+        assert (x, y) == (140, 40)
+        with pytest.raises(ValueError):
+            resolve_overlay_position(
+                anchor_rect=(0, 0, 10, 10),
+                panel_size=(5, 5),
+                container_size=(100, 100),
+                cross_axis_align="middle",
+            )
+        with pytest.raises(ValueError):
+            OverlayPlacement(anchor=None, cross_axis_align="middle")
+
+    def test_placement_carries_cross_axis_align(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        anchor, _holder = _anchor_at(win, 20, 200)
+        panel = _Probe(preferred=(60, 40))
+        win.show_overlay(
+            panel,
+            layer="dropdown",
+            placement=OverlayPlacement(
+                anchor=anchor, preferred_side="top", cross_axis_align="center"
+            ),
+        )
+        runner.pump_frame()
+
+        # 锚点 (20, 200, 80, 24)，面板 60 宽 → 水平居中于 20 + (80 - 60) / 2
+        assert panel.offset_x == 30
+        assert panel.offset_y == 200 - 40
+
+
+class TestAnchorRectProvider:
+    def test_provider_overrides_component_anchor(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        content = Container(width=320, height=240)
+        win.add_child(content)
+        panel = _Probe(preferred=(120, 80))
+        placement = OverlayPlacement(
+            anchor=None,
+            anchor_rect_provider=lambda: (60.0, 40.0, 0.0, 0.0),
+            preferred_side="bottom",
+            cross_axis_align="center",
+        )
+        win.show_overlay(panel, layer="dropdown", placement=placement)
+        runner.pump_frame()
+
+        # 点锚点 (60, 40) + 居中 → 面板左侧被夹取到 margin
+        assert (panel.offset_x, panel.offset_y) == (4, 40)
+
+    def test_provider_none_falls_back_to_margin(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        panel = _Probe(preferred=(120, 80))
+        win.show_overlay(
+            panel,
+            layer="dropdown",
+            placement=OverlayPlacement(anchor=None, anchor_rect_provider=lambda: None, margin=8),
+        )
+        runner.pump_frame()
+
+        assert (panel.offset_x, panel.offset_y) == (8, 8)
+
+
+class TestResolvedSideNotification:
+    def test_layer_notifies_child_and_records_flipped_side(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        anchor, _holder = _anchor_at(win, 20, 180)
+        panel = _SideProbe(preferred=(120, 80))
+        win.show_overlay(
+            panel,
+            layer="dropdown",
+            placement=OverlayPlacement(anchor=anchor, preferred_side=OverlaySide.BOTTOM),
+        )
+        runner.pump_frame()
+
+        layer = win.overlay_manager.layer_for(panel)
+        assert layer.resolved_side == OverlaySide.TOP
+        assert panel.resolved_sides == [OverlaySide.TOP]

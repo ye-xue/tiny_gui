@@ -1541,9 +1541,16 @@ class Component:
         用于把仍存活的子组件转移到新父组件，保留挂载状态、绑定与焦点：
         摘除后应尽快用 ``add_child`` / ``insert_child`` 挂到新父组件。
         销毁语义请用 ``remove_child``。
+
+        单子组件包装器（Opacity / Transform / ClipRect 等）除 ``_children``
+        外还持有 ``_child`` 引用，需同步清空，避免旧父组件继续绘制/布局已
+        转移的子树。
         """
         if child in self._children:
             self._children.remove(child)
+        if getattr(self, "_child", None) is child:
+            # setattr 避免在基类上声明 _child 属性（子类已有各自的 Optional 标注）
+            setattr(self, "_child", None)
         if child.parent is self:
             child.parent = None
 

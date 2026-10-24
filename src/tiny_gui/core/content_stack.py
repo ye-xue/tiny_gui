@@ -388,58 +388,7 @@ class ContentStack:
         """
         return [entry.component for entry in self._entries]
 
-    # ==================== 命中测试 ====================
-
-    def hit_test(self, x: float, y: float, component_hit_test_fn) -> Optional[Any]:
-        """
-        从顶层到底层进行浮层命中测试，遇到 barrier 条目停止穿透
-
-        Args:
-            x: 窗口 X 坐标
-            y: 窗口 Y 坐标
-            component_hit_test_fn: 组件命中测试函数 (component, x, y) -> bool
-
-        Returns:
-            命中的组件，或 None
-        """
-        for entry in reversed(self._entries):
-            comp = entry.component
-            if not getattr(comp, "visible", True):
-                continue
-
-            if component_hit_test_fn(comp, x, y):
-                return comp
-
-            if entry.barrier:
-                return None
-
-        return None
-
-    def find_component_at(self, x: float, y: float, component_find_fn) -> Optional[Any]:
-        """
-        从顶层到底层查找包含坐标的浮层组件，遇到 barrier 条目停止穿透
-
-        Args:
-            x: 窗口 X 坐标
-            y: 窗口 Y 坐标
-            component_find_fn: 组件查找函数 (component, x, y) -> component or None
-
-        Returns:
-            找到的组件，或 None
-        """
-        for entry in reversed(self._entries):
-            comp = entry.component
-            if not getattr(comp, "visible", True):
-                continue
-
-            result = component_find_fn(comp, x, y)
-            if result is not None:
-                return result
-
-            if entry.barrier:
-                return None
-
-        return None
+    # ==================== 遮挡查询 ====================
 
     def is_blocked_by_opaque(self, component) -> bool:
         """
@@ -622,11 +571,6 @@ class ContentStack:
     def overlay_entries(self) -> List[ContentEntry]:
         """浮层条目（与 entries 相同，语义别名）"""
         return self._entries.copy()
-
-    @property
-    def content_entries(self) -> List[ContentEntry]:
-        """已废弃：内容区不再由 ContentStack 管理，恒为空列表"""
-        return []
 
     def __repr__(self):
         entries_str = ", ".join(repr(e) for e in self._entries)

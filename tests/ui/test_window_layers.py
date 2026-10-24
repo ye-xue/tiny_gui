@@ -510,7 +510,7 @@ class TestAnimationFrameInvalidation:
 class TestTooltipBubbleLayerInvalidation:
     """回归：可见 Tooltip 的内容/位置更新必须标脏气泡所在浮层组
 
-    Tooltip 气泡由内容栈浮层区中的 ``_TooltipOverlay`` 绘制（独立视觉组），
+    Tooltip 气泡由浮层区中的 ``_TooltipBubble`` 绘制（独立视觉组），
     而 Tooltip 组件本身在宿主组件树内（base 层）。若更新只标脏 base 组，
     分层渲染下气泡表面永远干净 → 内容/位置冻结（历史症状：demo_select
     长选项之间移动鼠标时悬停提示不消失也不切换；首次上屏由浮层结构变化
@@ -622,11 +622,11 @@ def _rect_contains(outer, inner) -> bool:
 
 
 class TestOverlayProxyDirtyBounds:
-    """回归：绘制代理浮层的脏区必须覆盖气泡实际绘制范围
+    """回归：锚定气泡移动/变高时所在浮层必须整组重绘
 
-    代理组件（_TooltipOverlay / _PopoverOverlay）布局尺寸恒为 0×0，气泡以窗口
-    坐标绘制在浮层表面。若脏区仍按布局矩形上报（或只上报新区域），DComp 局部
-    更新会漏绘/残留旧气泡。脏区提示必须是「上次绘制 ∪ 本次绘制」的保守并集。
+    气泡是参与正常布局的真实浮层组件；位置/尺寸变化会触发整窗布局，
+    视觉组以整组重绘（表面清空后重画），不再需要"上一次绘制区域 ∪ 本次
+    绘制区域"的手工脏区并集。若只重绘新区域，DComp 局部更新会残留旧气泡。
     """
 
     def test_tooltip_move_marks_dirty_rect_covering_old_and_new_bubble(self, headless_runner):
@@ -641,19 +641,20 @@ class TestOverlayProxyDirtyBounds:
         bubble = tooltip._overlay
         assert bubble is not None
         layer = _layer_of(win, bubble)
-        old_bounds = bubble._last_painted_bounds
-        assert old_bounds is not None
-        assert old_bounds[2] > 0 and old_bounds[3] > 0
+        old_pos = bubble.get_absolute_position()
+        assert bubble.width > 0 and bubble.height > 0
 
         renderer.dirty_marks.clear()
+        renderer.all_dirty_calls = 0
         tooltip.show(260, 200)
-        new_bounds = tooltip._get_bubble_paint_bounds()
 
         rects = [rect for _hwnd, token, rect in renderer.dirty_marks if token is layer]
         assert rects, "气泡移动必须标脏气泡所在浮层组"
-        assert rects[-1] is not None
-        assert _rect_contains(rects[-1], old_bounds), "脏区必须覆盖旧气泡位置（清残影）"
-        assert _rect_contains(rects[-1], new_bounds), "脏区必须覆盖新气泡位置"
+        runner.pump_frame()
+        # 位置变化走布局：本帧全量声明脏组，整层清空重绘（旧位置不残留）
+        assert renderer.all_dirty_calls >= 1
+        assert layer in renderer.frames[-1]
+        assert (bubble.offset_x, bubble.offset_y) != old_pos
 
     def test_popover_content_update_marks_bubble_layer_bounds(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=400, height=300)
@@ -667,9 +668,8 @@ class TestOverlayProxyDirtyBounds:
         bubble = popover._overlay
         assert bubble is not None
         layer = _layer_of(win, bubble)
-        old_bounds = bubble._last_painted_bounds
-        assert old_bounds is not None
-        assert old_bounds[2] > 0 and old_bounds[3] > 0
+        old_height = bubble.height
+        assert old_height > 0
 
         renderer.dirty_marks.clear()
         # 换行后气泡变高：visible 期间的内容更新只影响气泡，必须标脏浮层而非 base 组
@@ -678,10 +678,10 @@ class TestOverlayProxyDirtyBounds:
         marks = [(token, rect) for _hwnd, token, rect in renderer.dirty_marks]
         rects = [rect for token, rect in marks if token is layer]
         assert rects, "可见期内容更新必须标脏气泡所在浮层组"
-        assert rects[-1] is not None
-        assert _rect_contains(rects[-1], old_bounds), "脏区必须覆盖旧气泡（高度变化前）"
-        assert _rect_contains(rects[-1], popover._get_bubble_paint_bounds())
         assert all(token is not BASE_LAYER for token, _rect in marks), (
             "气泡内容更新不应标脏宿主所在的 base 组"
         )
+        runner.pump_frame()
+        assert bubble.height > old_height
+        assert layer in renderer.frames[-1]
 

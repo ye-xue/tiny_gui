@@ -18,11 +18,19 @@ offset 语义：``(dx, dy)`` 是"沿放置方向的外扩距离 + 交叉轴平�
 - ``LEFT``：面板在锚点左侧，``dx`` 向左外扩（正值远离锚点），``dy`` 垂直平移。
 
 这样正 offset 在四个方向上都表示"离锚点更远"，避免上下方向语义相反。
+
+交叉轴对齐（``cross_axis_align``）默认 ``start``（左/上边对齐，与 Select /
+Menu 的等宽/级联面板语义一致）；Tooltip / Popover 等气泡类浮层使用
+``center``，使面板在交叉轴居中、箭头指向锚点边中心。
+
+锚点既可以是组件（``anchor``，每次布局重算其窗口矩形），也可以是任意窗口
+坐标点（``anchor_rect_provider``，返回零尺寸矩形），后者用于 Tooltip 的
+手动定位模式。
 """
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Optional, Tuple, Union
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查，避免运行时循环导入
     from ..core import Component
@@ -63,6 +71,35 @@ AnchorRect = Tuple[float, float, float, float]
 PanelSize = Tuple[float, float]
 ContainerSize = Tuple[float, float]
 ResolvedPosition = Tuple[float, float, OverlaySide]
+
+# 交叉轴对齐：沿主轴之外的另一轴，面板相对锚点的对齐方式
+_CROSS_AXIS_ALIGN_ALIASES = {
+    "start": "start",
+    "left": "start",
+    "top": "start",
+    "center": "center",
+    "end": "end",
+    "right": "end",
+    "bottom": "end",
+}
+
+
+def coerce_cross_axis_align(value: str) -> str:
+    """把 ``start/center/end``（或 left/top 等别名）规范化为三档之一。"""
+    key = str(value).strip().lower()
+    if key not in _CROSS_AXIS_ALIGN_ALIASES:
+        raise ValueError(
+            f"Unknown cross_axis_align {value!r}, expected one of: start, center, end"
+        )
+    return _CROSS_AXIS_ALIGN_ALIASES[key]
+
+
+def _cross_axis_shift(align: str, anchor_size: float, panel_size: float) -> float:
+    if align == "center":
+        return (anchor_size - panel_size) / 2.0
+    if align == "end":
+        return anchor_size - panel_size
+    return 0.0
 
 
 def _absolute_offset(component: Any) -> Tuple[float, float]:
@@ -117,18 +154,19 @@ def _position_for_side(
     anchor_rect: AnchorRect,
     panel_size: PanelSize,
     offset: Tuple[float, float],
+    cross_axis_align: str = "start",
 ) -> Tuple[float, float]:
     ax, ay, aw, ah = anchor_rect
     panel_w, panel_h = panel_size
     dx, dy = offset
     if side == OverlaySide.BOTTOM:
-        return (ax + dx, ay + ah + dy)
+        return (ax + _cross_axis_shift(cross_axis_align, aw, panel_w) + dx, ay + ah + dy)
     if side == OverlaySide.TOP:
-        return (ax + dx, ay - panel_h - dy)
+        return (ax + _cross_axis_shift(cross_axis_align, aw, panel_w) + dx, ay - panel_h - dy)
     if side == OverlaySide.RIGHT:
-        return (ax + aw + dx, ay + dy)
+        return (ax + aw + dx, ay + _cross_axis_shift(cross_axis_align, ah, panel_h) + dy)
     # LEFT
-    return (ax - panel_w - dx, ay + dy)
+    return (ax - panel_w - dx, ay + _cross_axis_shift(cross_axis_align, ah, panel_h) + dy)
 
 
 def resolve_overlay_position(
@@ -141,6 +179,7 @@ def resolve_overlay_position(
     flip: bool = True,
     clamp: bool = True,
     margin: float = 4.0,
+    cross_axis_align: str = "start",
 ) -> ResolvedPosition:
     """解析锚定浮层的最终位置（纯函数，便于单元测试）。
 
@@ -154,11 +193,13 @@ def resolve_overlay_position(
         flip: 首选方向空间不足且反向空间更大时翻转。
         clamp: 最终位置夹取到窗口内（保留 margin）。
         margin: 与窗口边缘的最小距离。
+        cross_axis_align: 交叉轴对齐（``start`` / ``center`` / ``end``）。
 
     Returns:
         ``(x, y, resolved_side)``。
     """
     side = OverlaySide.coerce(preferred_side)
+    align = coerce_cross_axis_align(cross_axis_align)
     panel_w = max(0.0, float(panel_size[0]))
     panel_h = max(0.0, float(panel_size[1]))
     container_w = max(0.0, float(container_size[0]))
@@ -182,7 +223,7 @@ def resolve_overlay_position(
                 )
                 if opposite_space > side_space:
                     side = opposite
-        x, y = _position_for_side(side, anchor_rect, (panel_w, panel_h), (dx, dy))
+        x, y = _position_for_side(side, anchor_rect, (panel_w, panel_h), (dx, dy), align)
 
     if clamp:
         max_x = max(margin, container_w - panel_w - margin)
@@ -191,6 +232,19 @@ def resolve_overlay_position(
         y = max(margin, min(y, max_y))
 
     return (x, y, side)
+
+
+def anchor_edge_point(anchor_rect: AnchorRect, side: Union[OverlaySide, str]) -> Tuple[float, float]:
+    """锚点朝向面板一侧的边中点（气泡箭头尖端指向该点）。"""
+    ax, ay, aw, ah = anchor_rect
+    resolved = OverlaySide.coerce(side)
+    if resolved == OverlaySide.TOP:
+        return (ax + aw / 2.0, ay)
+    if resolved == OverlaySide.BOTTOM:
+        return (ax + aw / 2.0, ay + ah)
+    if resolved == OverlaySide.LEFT:
+        return (ax, ay + ah / 2.0)
+    return (ax + aw, ay + ah / 2.0)
 
 
 @dataclass(frozen=True)
@@ -205,6 +259,11 @@ class OverlayPlacement:
         flip: 空间不足时是否翻转到反向。
         clamp: 是否把最终位置夹取到窗口内。
         margin: 与窗口边缘的最小距离。
+        cross_axis_align: 交叉轴对齐（start / center / end）。Tooltip、Popover
+            等气泡类浮层用 ``center`` 使箭头对准锚点中心。
+        anchor_rect_provider: 自定义锚点矩形提供者（优先于 ``anchor``）。用于
+            锚点是"窗口坐标点"而非组件的场景（如 Tooltip 手动定位）；返回
+            ``None`` 表示锚点不可用。
     """
 
     anchor: Optional["Component"]
@@ -214,6 +273,8 @@ class OverlayPlacement:
     flip: bool = True
     clamp: bool = True
     margin: float = 4.0
+    cross_axis_align: str = "start"
+    anchor_rect_provider: Optional[Callable[[], Optional[AnchorRect]]] = None
 
     def __post_init__(self):
         side = OverlaySide.coerce(self.preferred_side)
@@ -226,9 +287,17 @@ class OverlayPlacement:
         object.__setattr__(self, "preferred_side", side)
         object.__setattr__(self, "offset", (float(dx), float(dy)))
         object.__setattr__(self, "margin", float(self.margin))
+        object.__setattr__(self, "cross_axis_align", coerce_cross_axis_align(self.cross_axis_align))
 
     def anchor_rect(self) -> Optional[AnchorRect]:
         """返回锚点窗口矩形；锚点未挂载 / 不可见时返回 None。"""
+        provider = self.anchor_rect_provider
+        if provider is not None:
+            rect = provider()
+            if rect is None:
+                return None
+            x, y, w, h = rect
+            return (float(x), float(y), float(w), float(h))
         anchor = self.anchor
         if anchor is None:
             return None
@@ -254,11 +323,15 @@ class OverlayPlacement:
             flip=self.flip,
             clamp=self.clamp,
             margin=self.margin,
+            cross_axis_align=self.cross_axis_align,
         )
 
 
 __all__ = [
+    "AnchorRect",
     "OverlayPlacement",
     "OverlaySide",
+    "anchor_edge_point",
+    "coerce_cross_axis_align",
     "resolve_overlay_position",
 ]

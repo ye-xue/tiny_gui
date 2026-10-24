@@ -136,7 +136,11 @@ class TestTooltipHoverOverlay:
 
         assert t._visible_tooltip is True
         assert t._overlay is not None
-        root.content_stack.push.assert_called_with(t._overlay, layer_name="tooltip", owner=t)
+        kwargs = root.content_stack.push.call_args.kwargs
+        assert root.content_stack.push.call_args.args == (t._overlay,)
+        assert kwargs["layer_name"] == "tooltip"
+        assert kwargs["owner"] is t
+        assert kwargs["placement"] is t._overlay.overlay_placement
 
     def test_hover_leave_pops_overlay(self):
         from unittest.mock import MagicMock

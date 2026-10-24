@@ -273,12 +273,6 @@ class TimePicker(_TimePickerBase):
     def _panel_viewport_height(self) -> float:
         return float(self.effective_item_height * self.VISIBLE_ITEMS)
 
-    def _panel_size(self) -> Tuple[float, float]:
-        return (
-            float(self._time_column_count() * self.effective_column_width),
-            self._panel_viewport_height(),
-        )
-
     def _build_panel(self) -> Component:
         base = self._current_base()
         self._time_panel = TimePanel(
@@ -288,7 +282,6 @@ class TimePicker(_TimePickerBase):
             column_width=self.effective_column_width,
             font_size=self.effective_font_size,
             viewport_height=self._panel_viewport_height(),
-            on_scroll=self._layout_panel,
         )
         return self._time_panel
 
@@ -302,7 +295,7 @@ class TimePicker(_TimePickerBase):
         self._sync_trigger()
         if self._time_panel is not None:
             self._time_panel.set_selection(self._time_selection(updated))
-        self._layout_panel()
+        self.request_layout()
         self.request_repaint()
         if self._on_change is not None:
             self._on_change(self.value)

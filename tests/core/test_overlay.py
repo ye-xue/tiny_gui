@@ -258,10 +258,6 @@ class TestContentStackPushPop:
         stack.push(comp, layer_name="tooltip")
         assert [e.component for e in stack.overlay_entries] == [comp]
 
-    def test_content_entries_is_empty_legacy_property(self):
-        stack = ContentStack()
-        stack.push(_FakeComponent("a"), layer_name="tooltip")
-        assert stack.content_entries == []
 
 
 # ==================== ContentStack：重排 ====================
@@ -298,46 +294,10 @@ class TestContentStackReorder:
         assert stack.entry_count == 0
 
 
-# ==================== ContentStack：命中 / barrier ====================
+# ==================== ContentStack：遮挡查询 ====================
 
 
-class TestContentStackHitTest:
-    def test_hit_test_top_down(self):
-        stack = ContentStack()
-        bottom = _FakeComponent("bottom")
-        top = _FakeComponent("top")
-        stack.push(bottom, layer_name="tooltip")
-        stack.push(top, layer_name="tooltip")
-        hit = stack.hit_test(10, 10, lambda comp, x, y: comp.find_component_at(x, y))
-        assert hit is top
-
-    def test_hit_test_barrier_stops_penetration(self):
-        stack = ContentStack()
-        bottom = _FakeComponent("bottom")
-        modal = _FakeComponent("modal")
-        stack.push(bottom, layer_name="tooltip")
-        stack.push(modal, layer_name="modal")
-        # 点在 modal 范围外：opaque 拦截，不应命中 bottom
-        assert stack.hit_test(150, 150, lambda comp, x, y: comp.find_component_at(x, y)) is None
-
-    def test_find_component_at_returns_child(self):
-        stack = ContentStack()
-        bottom = _FakeComponent("bottom")
-        tip = _FakeComponent("tip")
-        stack.push(bottom, layer_name="tooltip")
-        stack.push(tip, layer_name="tooltip")
-        found = stack.find_component_at(10, 10, lambda comp, x, y: comp.find_component_at(x, y))
-        assert found is tip
-
-    def test_hidden_entries_skipped(self):
-        stack = ContentStack()
-        hidden = _FakeComponent("hidden", visible=False)
-        bottom = _FakeComponent("bottom")
-        stack.push(bottom, layer_name="tooltip")
-        stack.push(hidden, layer_name="tooltip")
-        found = stack.find_component_at(10, 10, lambda comp, x, y: comp.find_component_at(x, y))
-        assert found is bottom
-
+class TestContentStackBarrier:
     def test_is_blocked_by_barrier(self):
         stack = ContentStack()
         bottom = _FakeComponent("bottom")
