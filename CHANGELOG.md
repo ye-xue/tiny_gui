@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Select 迁移为锚定浮层样板（T2.3）**：
+  - **`_SelectOverlay` 改为锚定面板**：继承 `_OverlayComponentBase`，声明 `OverlayPlacement(anchor=select, BOTTOM, offset=(0, GAP), match_anchor_width=True)` 与 `dismiss_on_outside_click=True`；面板参与正常 layout pass，宽度与触发器等宽、高度由内容 + 窗口约束决定
+  - **删除手工布局**：移除 root 尺寸写死、`_layout_panel()`、全屏 `find_component_at()` / `hit_test() -> True` 与 `_get_dropdown_offset()`；窗口 resize / 页面滚动 / 边缘夹取由 `OverlayLayer` 每帧重算锚点
+  - **视口自适应**：`SizedBox` 手工视口改为 `Column(MainAxisSize.MAX, STRETCH) + Expanded(ListView)`，面板被夹取变矮时列表视口自动收缩
+  - **事件坐标**：hover / 滚轮 / 按下统一使用 `event.local_x/local_y`，新增父链局部坐标换算；外点关闭经 `_on_overlay_outside_press` 走完整 `_close_dropdown()`（过滤框 / 焦点 / tooltip 清理），点击触发器不再依赖全屏浮层命中
+  - **保留行为**：过滤框跨面板复用、键盘导航与滚动入视口、hover 原地刷新、长文本 tooltip、焦点顺序不变
+  - **测试**：`test_select.py` 迁移手工 `_layout_panel` 调用并新增 `TestSelectAnchoredOverlay`（7 用例：锚定位置/等宽、overlay 非全屏、resize 夹取、边缘翻转、页面滚动跟随、外点关闭不穿透、触发器关闭）；质量门禁 ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5136 passed, 6 skipped（2026-10-24 实测）
+
 - **锚定浮层布局协议与基类（T2.2）**：
   - **新增 `OverlayPlacement` / `OverlaySide` / `resolve_overlay_position`**（`ui/overlay/placement.py`）：统一四方向放置、翻转（仅反向）、窗口内夹取（保留 margin）、`offset` 外扩/平移语义与 `match_anchor_width`；锚点矩形由父链偏移实时计算，窗口 resize / 内容滚动 / DPI 变化后下一帧重新解析
   - **面板参与正常布局**：`OverlayLayer` 按内容 + 窗口约束布局锚定面板，尺寸不再由 root 尺寸写死；非锚定浮层保持 `(0, 0)` loose 兼容语义；`OverlayManager` 以 `ContentEntry.placement` 为权威同步层派生引用

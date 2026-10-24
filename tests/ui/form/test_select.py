@@ -1,6 +1,16 @@
 from tiny_gui import create_signal
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import BoxConstraints, Select, Window
+from tiny_gui.ui import (
+    BoxConstraints,
+    Button,
+    Column,
+    ListView,
+    Padding,
+    Row,
+    Select,
+    SizedBox,
+    Window,
+)
 from tiny_gui.ui.form.select import SelectOption
 
 
@@ -100,18 +110,19 @@ class TestSelectScroll:
         assert select._get_dropdown_height() == 3 * select.effective_item_height
 
     def test_get_option_at_accounts_for_scroll(self, headless_runner):
-        select, _ = self._open_select(headless_runner)
+        select, runner = self._open_select(headless_runner)
         overlay = select._overlay
         list_view = overlay._options_list
-        panel = overlay._dropdown_panel
         item_height = select.effective_item_height
 
         list_view.scroll_offset = item_height
-        overlay._layout_panel()
+        overlay.request_layout()
+        runner.pump_frame()
 
-        mx = panel.x + 10
-        my = panel.y + list_view.offset_y + item_height // 2
-        opt, idx = overlay._get_option_at(mx, my)
+        # _get_option_at 接收 overlay 局部坐标（与事件 local_x/local_y 一致）
+        lv_x, lv_y = list_view.get_absolute_position()
+        ox, oy = overlay.get_absolute_position()
+        opt, idx = overlay._get_option_at(lv_x - ox + 10, lv_y - oy + item_height // 2)
         assert idx == 1
         assert opt is not None and opt.label == "选项1"
 
@@ -119,17 +130,18 @@ class TestSelectScroll:
         select, runner = self._open_select(headless_runner)
         overlay = select._overlay
         list_view = overlay._options_list
-        panel = overlay._dropdown_panel
         item_height = select.effective_item_height
-        mx = int(panel.x + 10)
-        my = int(panel.y + list_view.offset_y + item_height // 2)
+        lv_x, lv_y = list_view.get_absolute_position()
+        mx = int(lv_x + 10)
+        my = int(lv_y + item_height // 2)
 
         runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my)
         assert select._hovered_index == 0
 
         runner.dispatch_mouse(EventType.MOUSE_WHEEL, mx, my, wheel_delta=-120)
+        runner.pump_frame()
         assert list_view.scroll_offset == 40
-        # 滚动后子项 offset 已重排（浮层手动重布局）
+        # 滚动后子项 offset 已由下一次 layout pass 重排
         assert overlay._option_rows[0].offset_y == -40
         # 鼠标下的选项随滚动更新
         expected_idx = (item_height // 2 + 40) // item_height
@@ -139,14 +151,15 @@ class TestSelectScroll:
         select, runner = self._open_select(headless_runner)
         overlay = select._overlay
         list_view = overlay._options_list
-        panel = overlay._dropdown_panel
         item_height = select.effective_item_height
 
         list_view.scroll_offset = item_height
-        overlay._layout_panel()
+        overlay.request_layout()
+        runner.pump_frame()
 
-        mx = int(panel.x + 10)
-        my = int(panel.y + list_view.offset_y + item_height + item_height // 2)
+        lv_x, lv_y = list_view.get_absolute_position()
+        mx = int(lv_x + 10)
+        my = int(lv_y + item_height + item_height // 2)
         runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my)
         assert select._hovered_index == 2
         # hover 原地刷新，不重建 ListView、不重置滚动
@@ -160,6 +173,7 @@ class TestSelectScroll:
 
         for _ in range(8):
             runner.dispatch_key(EventType.KEY_DOWN, 40)  # ArrowDown
+        runner.pump_frame()
         assert select._hovered_index == 7
         # 超出视口的行自动滚动到完整可见
         assert list_view.scroll_offset > 0
@@ -170,14 +184,15 @@ class TestSelectScroll:
         select, runner = self._open_select(headless_runner)
         overlay = select._overlay
         list_view = overlay._options_list
-        panel = overlay._dropdown_panel
         item_height = select.effective_item_height
 
         list_view.scroll_offset = item_height
-        overlay._layout_panel()
+        overlay.request_layout()
+        runner.pump_frame()
 
-        mx = int(panel.x + 10)
-        my = int(panel.y + list_view.offset_y + item_height // 2)
+        lv_x, lv_y = list_view.get_absolute_position()
+        mx = int(lv_x + 10)
+        my = int(lv_y + item_height // 2)
         runner.dispatch_mouse(EventType.MOUSE_DOWN, mx, my)
         runner.dispatch_mouse(EventType.MOUSE_UP, mx, my)
         assert select.value == "选项1"
@@ -197,7 +212,8 @@ class TestSelectScroll:
         overlay = select._overlay
         list_view = overlay._options_list
         list_view.scroll_offset = 64
-        overlay._layout_panel()
+        overlay.request_layout()
+        runner.pump_frame()
 
         select._on_filter_input_change("无匹配关键字")
         runner.pump_frame()
@@ -294,9 +310,10 @@ class TestSelectFilterInput:
         inp = select._filter_input
         overlay = select._overlay
         panel = overlay._dropdown_panel
+        _, panel_y = panel.get_absolute_position()
         _, lv_y = overlay._options_list.get_absolute_position()
-        assert lv_y == panel.y + select._get_filter_height()
-        assert inp.get_absolute_position()[1] == panel.y
+        assert lv_y == panel_y + select._get_filter_height()
+        assert inp.get_absolute_position()[1] == panel_y
 
         runner.click(int(inp.x) + 5, int(inp.y) + 5)
         assert select.dropdown_open is True
@@ -380,14 +397,14 @@ class TestSelectLongText:
         )
         overlay = select._overlay
         list_view = overlay._options_list
-        panel = overlay._dropdown_panel
         item_height = select.effective_item_height
 
         assert overlay._option_texts[0].is_truncated is True
         assert overlay._option_texts[1].is_truncated is False
 
-        mx = int(panel.x + 10)
-        my = int(panel.y + list_view.offset_y + item_height // 2)
+        lv_x, lv_y = list_view.get_absolute_position()
+        mx = int(lv_x + 10)
+        my = int(lv_y + item_height // 2)
         runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my)
         tooltip = select._option_tooltip
         assert tooltip is not None
@@ -396,7 +413,7 @@ class TestSelectLongText:
 
         # 移到未截断的选项 → tooltip 隐藏
         runner.dispatch_mouse(
-            EventType.MOUSE_MOVE, mx, int(panel.y + list_view.offset_y + item_height + item_height // 2)
+            EventType.MOUSE_MOVE, mx, int(lv_y + item_height + item_height // 2)
         )
         assert tooltip._visible_tooltip is False
 
@@ -406,18 +423,18 @@ class TestSelectLongText:
         select, runner = self._open_select(headless_runner, [SelectOption(self.LONG_LABEL, "long"), long2])
         overlay = select._overlay
         list_view = overlay._options_list
-        panel = overlay._dropdown_panel
         item_height = select.effective_item_height
 
-        mx = int(panel.x + 10)
-        my0 = int(panel.y + list_view.offset_y + item_height // 2)
+        lv_x, lv_y = list_view.get_absolute_position()
+        mx = int(lv_x + 10)
+        my0 = int(lv_y + item_height // 2)
         runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my0)
         tooltip = select._option_tooltip
         assert tooltip._visible_tooltip is True
         assert tooltip.content == self.LONG_LABEL
 
         # 移到第二个（同样截断的）选项 → 提示应切换为新选项文本
-        my1 = int(panel.y + list_view.offset_y + item_height + item_height // 2)
+        my1 = int(lv_y + item_height + item_height // 2)
         runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my1)
         assert select._hovered_index == 1
         assert tooltip._visible_tooltip is True
@@ -429,10 +446,10 @@ class TestSelectLongText:
         )
         overlay = select._overlay
         list_view = overlay._options_list
-        panel = overlay._dropdown_panel
         item_height = select.effective_item_height
-        mx = int(panel.x + 10)
-        my = int(panel.y + list_view.offset_y + item_height // 2)
+        lv_x, lv_y = list_view.get_absolute_position()
+        mx = int(lv_x + 10)
+        my = int(lv_y + item_height // 2)
 
         runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my)
         assert select._option_tooltip._visible_tooltip is True
@@ -560,3 +577,135 @@ class TestSelectTriggerTheme:
         assert s._on_theme_changed in theme_manager._listeners
         s.unmount()
         assert s._on_theme_changed not in theme_manager._listeners
+
+
+class TestSelectAnchoredOverlay:
+    """T2.3：下拉面板走锚定浮层协议（参与 layout pass，不再全屏 + 手工定位）"""
+
+    @staticmethod
+    def _open(headless_runner, window, select):
+        runner = headless_runner(window)
+        runner.pump_frame()
+        select._open_dropdown()
+        runner.pump_frame()
+        return runner
+
+    @staticmethod
+    def _options(count=20):
+        return [f"选项{i}" for i in range(count)]
+
+    def test_panel_anchored_below_trigger(self, headless_runner):
+        select = Select(options=self._options())
+        window = Window(
+            title="T",
+            width=400,
+            height=300,
+            children=[Padding(padding=(20, 0, 0, 0), child=select)],
+        )
+        self._open(headless_runner, window, select)
+
+        panel = select._overlay._dropdown_panel
+        sx, sy = select.get_absolute_position()
+        px, py = panel.get_absolute_position()
+        assert (px, py) == (sx, sy + select.effective_height + select.GAP)
+        # 宽度与锚点等宽，高度由内容（max_visible_items 行）决定
+        assert panel.width == select.width
+        assert panel.height == select._get_dropdown_height()
+
+    def test_overlay_is_panel_sized_not_window(self, headless_runner):
+        select = Select(options=self._options())
+        window = Window(title="T", width=400, height=300, children=[select])
+        self._open(headless_runner, window, select)
+
+        overlay = select._overlay
+        panel = overlay._dropdown_panel
+        assert (overlay.width, overlay.height) == (panel.width, panel.height)
+        assert overlay.width < window.width
+        assert overlay.height < window.height
+        # 面板外的窗口区域不再属于浮层命中范围
+        assert overlay.hit_test(399, 299) is False
+
+    def test_resize_reclamps_panel_inside_window(self, headless_runner):
+        select = Select(options=self._options())
+        window = Window(title="T", width=400, height=300, children=[select])
+        runner = self._open(headless_runner, window, select)
+        panel = select._overlay._dropdown_panel
+        assert panel.height == select._get_dropdown_height()
+
+        runner.resize(400, 120)
+        runner.pump_frame()
+
+        px, py = panel.get_absolute_position()
+        # 高度被窗口可用区域夹取（上下各留 margin=4），列表视口随之收缩
+        assert panel.height == 120 - 8
+        assert 4 <= py <= 120 - 8 - panel.height + 4
+        assert py + panel.height <= 120 - 4
+        assert select._overlay._options_list.height == panel.height
+
+    def test_flip_above_when_no_space_below(self, headless_runner):
+        select = Select(options=self._options())
+        window = Window(
+            title="T",
+            width=400,
+            height=300,
+            children=[Column(children=[SizedBox(height=240), select])],
+        )
+        self._open(headless_runner, window, select)
+
+        panel = select._overlay._dropdown_panel
+        sx, sy = select.get_absolute_position()
+        px, py = panel.get_absolute_position()
+        # 下方空间不足 → 翻转到锚点上方（offset 正值表示远离锚点）
+        assert py + panel.height == sy - select.GAP
+        assert py >= 4
+
+    def test_scroll_follows_anchor(self, headless_runner):
+        select = Select(options=self._options(), max_visible_items=2)
+        list_view = ListView(
+            children=[SizedBox(height=100), select, SizedBox(height=800)]
+        )
+        window = Window(title="T", width=400, height=300, children=[list_view])
+        runner = self._open(headless_runner, window, select)
+        panel = select._overlay._dropdown_panel
+        _, before_y = panel.get_absolute_position()
+
+        list_view.scroll_offset = 50
+        list_view.request_layout()
+        runner.pump_frame()
+
+        sx, sy = select.get_absolute_position()
+        _, after_y = panel.get_absolute_position()
+        assert sy == 100 - 50
+        assert after_y == before_y - 50
+        assert after_y == sy + select.effective_height + select.GAP
+
+    def test_outside_click_closes_without_leaking(self, headless_runner):
+        clicks = []
+        button = Button(text="B", on_click=lambda: clicks.append(1))
+        select = Select(options=["a", "b"])
+        window = Window(
+            title="T",
+            width=400,
+            height=300,
+            children=[Row(children=[select, SizedBox(width=100), button])],
+        )
+        runner = self._open(headless_runner, window, select)
+        assert select.dropdown_open is True
+
+        bx, by = button.get_absolute_position()
+        runner.click(int(bx + button.width / 2), int(by + button.height / 2))
+
+        # 面板外按下：关闭下拉并消费事件，不得穿透到下层按钮
+        assert select.dropdown_open is False
+        assert clicks == []
+
+    def test_click_trigger_closes_dropdown(self, headless_runner):
+        select = Select(options=["a", "b"])
+        window = Window(title="T", width=400, height=300, children=[select])
+        runner = self._open(headless_runner, window, select)
+        assert select.dropdown_open is True
+
+        tx, ty = select.get_absolute_position()
+        runner.dispatch_mouse(EventType.MOUSE_DOWN, int(tx + 10), int(ty + 10))
+        # 触发器在面板外：外点关闭钩子消费按下事件（不再走全屏浮层命中）
+        assert select.dropdown_open is False

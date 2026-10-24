@@ -76,7 +76,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [x] |
 | T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [x] |
 | T2.2 | P1 | 锚定浮层布局协议与基类 | T2.1 | [x] |
-| T2.3 | P1 | Select 迁移为锚定浮层样板 | T2.2 | [ ] |
+| T2.3 | P1 | Select 迁移为锚定浮层样板 | T2.2 | [x] |
 | T2.4 | P1 | Menu / Picker / Tooltip / Popover 迁移 | T2.3 | [ ] |
 | T2.5 | P2 | 删除浮层死代码与重复状态 | T2.2–T2.4 | [ ] |
 | T2.6 | P1 | 浮层 resize / scroll / DPI 回归测试 | T2.3–T2.4 | [ ] |
@@ -532,9 +532,20 @@ OverlayPlacement(
 
 ### 验收标准
 
-- [ ] Select 现有测试全通过；
-- [ ] 新增 resize / 边缘翻转 / 滚动后位置测试；
-- [ ] 代码中不再有“浮层不走 Window 布局”的注释与实现。
+- [x] Select 现有测试全通过；
+- [x] 新增 resize / 边缘翻转 / 滚动后位置测试；
+- [x] 代码中不再有“浮层不走 Window 布局”的注释与实现。
+
+### 实现方案与落地（2026-10-24）
+
+- **overlay 组件**：`_SelectOverlay` 改为 `_OverlayComponentBase` 子类（`_overlay_layer_name = None`，保持显式 push/pop 与过滤框/焦点联动）。构造器声明 `overlay_placement = OverlayPlacement(anchor=select, preferred_side=BOTTOM, offset=(0, GAP), match_anchor_width=True)`，并设置 `overlay_dismiss_on_outside_click = True`。
+- **删除手工定位**：移除 `_SelectOverlay.layout()` 中 root 尺寸写死、`_layout_panel()`、全屏 `find_component_at()` / `hit_test() -> True`、`Select._get_dropdown_offset()`。`layout()` 改为按内容高度 + 约束闭合（`constraints.constrain`），宽度由 `match_anchor_width` 的 tight 约束决定；面板布局与落位由 `OverlayLayer` 统一完成。
+- **面板结构**：`SizedBox` 手工视口改为 `Column(MainAxisSize.MAX, STRETCH) + Expanded(ListView)`，列表视口随面板 tight 高度自适应（窗口 resize / 底部夹取时自动收缩，无需重算视口高度）。
+- **事件坐标**：hover / 滚轮 / 按下统一读 `event.local_x/local_y`；新增 `_to_local()` 沿父链换算到 ListView / 过滤框 / 面板局部坐标，`_last_local` 保存 overlay 局部坐标供滚动后 hover 重算；`_last_mouse` 保留窗口坐标供 tooltip 锚点。
+- **外点关闭**：`_open_dropdown` 显式传 `placement=` / `dismiss_on_outside_click=True`；`_on_overlay_outside_press` 走 `_close_dropdown()`（含过滤框/焦点/tooltip 清理），点击触发器或其他组件时事件被消费，不再依赖全屏浮层命中。
+- **测试**：`tests/ui/form/test_select.py` 迁移 `_layout_panel()` → `request_layout() + pump_frame()`，坐标改用绝对位置 / overlay 局部坐标；新增 `TestSelectAnchoredOverlay` 7 用例：锚定位置/等宽/内容高度、overlay 尺寸等于面板而非窗口、resize 夹取 + 视口收缩、底部空间不足翻转、页面滚动跟随、面板外点击关闭且不穿透、点击触发器关闭。
+- **门禁**：ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5136 passed, 6 skipped（2026-10-24 实测）。
+- **偏差**：`_SelectOverlay` 不自动注册浮层栈（`_overlay_layer_name=None`），因下拉需要与过滤框可见性、焦点注册/注销严格联动；owner 仍为 `Select`，卸载经 `dispose_owned_by` 级联。
 
 ---
 

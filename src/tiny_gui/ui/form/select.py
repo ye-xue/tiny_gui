@@ -17,7 +17,9 @@ from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import Down, Up
 from ..enums import ComponentSize, ScrollbarMode, ScrollPhysics, TooltipPosition
+from ..feedback._overlay_base import _OverlayComponentBase
 from ..layouts import Column, Container, Expanded, ListView, Row, SizedBox
+from ..overlay.placement import OverlayPlacement, OverlaySide
 
 if TYPE_CHECKING:
     from ..feedback.tooltip import Tooltip
@@ -42,28 +44,29 @@ class SelectOption:
         return f"SelectOption(label={self.label!r}, value={self.value!r})"
 
 
-class _SelectOverlay(Component):
+class _SelectOverlay(_OverlayComponentBase):
     """
-    下拉覆盖层组件
+    下拉覆盖层组件（锚定面板）
 
-    作为 z-index 覆盖层注册到 Window，覆盖整个窗口区域。
-    内部使用布局组件组合下拉面板内容。
+    面板参与正常 layout pass：``OverlayLayer`` 按锚点（Select 触发器）解析位置，
+    面板宽度与触发器等宽（``match_anchor_width``），高度由选项内容 + 窗口约束决定。
+    窗口 resize / 页面滚动后下一次布局自动重新解析，不再手工量算坐标。
 
     所有鼠标事件（hover、click）在 overlay 层直接处理，
-    通过坐标计算确定鼠标位于哪个选项上，避免子组件事件传播问题。
-    浮层未走 Window 布局（浮层条目组件不在 Window._children 中），
-    滚动后由 _layout_panel() 手动重布局并回读滚动偏移。
+    通过局部坐标映射确定鼠标位于哪个选项上，避免子组件事件传播问题。
 
     结构：
-    _SelectOverlay (全窗口覆盖)
-    └── _dropdown_panel (Container: 下拉面板，绝对定位)
+    _SelectOverlay (面板尺寸)
+    └── _dropdown_panel (Container: 下拉面板，铺满 overlay)
         ├── Input (搜索过滤框, filterable=True 时)
-        └── SizedBox (选项视口)
-            └── ListView (可滚动选项列表 + 常驻滚动条)
-                ├── Container(Text(选项0))
-                ├── Container(Text(选项1))
-                └── ...
+        └── Expanded → ListView (可滚动选项列表 + 常驻滚动条)
+            ├── Container(Text(选项0))
+            ├── Container(Text(选项1))
+            └── ...
     """
+
+    # Select 显式 push/pop（需要与焦点/过滤框生命周期联动），不自动注册
+    _overlay_layer_name = None
 
     def __init__(self, select: "Select"):
         super().__init__()
@@ -74,25 +77,39 @@ class _SelectOverlay(Component):
         self._option_texts: List[Text] = []
         self._option_values: List[SelectOption] = []
         self._scroll_offset: float = 0.0
-        self._last_mouse: Tuple[float, float] = (-1.0, -1.0)
+        self._last_mouse: Tuple[float, float] = (-1.0, -1.0)  # 窗口坐标（tooltip 锚点）
+        self._last_local: Tuple[float, float] = (-1.0, -1.0)  # overlay 局部坐标
+        self.overlay_placement = OverlayPlacement(
+            anchor=select,
+            preferred_side=OverlaySide.BOTTOM,
+            offset=(0.0, float(select.GAP)),
+            match_anchor_width=True,
+        )
+        self.overlay_dismiss_on_outside_click = True
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel)
 
-    def _get_option_at(self, mx: float, my: float):
+    def _to_local(self, component: Component, lx: float, ly: float) -> Tuple[float, float]:
+        """overlay 局部坐标 → 指定后代组件的局部坐标（沿父链减 offset）。"""
+        x, y = lx, ly
+        node: Optional[Component] = component
+        while node is not None and node is not self:
+            x -= node.offset_x
+            y -= node.offset_y
+            node = node.parent
+        return (x, y)
+
+    def _get_option_at(self, lx: float, ly: float):
+        """按 overlay 局部坐标命中选项（返回选项与可见索引）。"""
         list_view = self._options_list
         if not self._dropdown_panel or list_view is None:
             return None, -1
 
-        # 选项区坐标映射：窗口坐标 → ListView 局部，再叠加滚动偏移。
-        # 注意：list_view.offset_y 相对其 SizedBox 父组件恒为 0，不能当作面板局部
-        # 坐标；有过滤框时选项视口下移，必须用 ListView 的绝对位置换算
-        lv_x, lv_y = list_view.get_absolute_position()
-        rel_x = mx - lv_x
-        rel_y = my - lv_y
-        if rel_x < 0 or rel_x >= list_view.width or rel_y < 0 or rel_y >= list_view.height:
+        rel_x, rel_y = self._to_local(list_view, lx, ly)
+        if not list_view.contains_point(rel_x, rel_y):
             return None, -1
 
         visible_options = self._select._get_visible_options()
@@ -113,27 +130,6 @@ class _SelectOverlay(Component):
             self._option_values = []
             return
 
-        root = select.get_root_window()
-        if not root:
-            return
-
-        abs_x, abs_y = select.get_absolute_position()
-        dropdown_offset = select._get_dropdown_offset()
-        dropdown_h = select._get_dropdown_height()
-        dropdown_w = select.width
-
-        dropdown_x = abs_x
-        dropdown_y = abs_y + dropdown_offset
-
-        margin = 4
-        max_x = root.width - dropdown_w - margin
-        max_y = root.height - dropdown_h - margin
-        dropdown_x = max(margin, min(dropdown_x, max_x))
-        dropdown_y = max(margin, min(dropdown_y, max_y))
-
-        self.width = root.width
-        self.height = root.height
-
         visible_options = select._get_visible_options()
         option_widgets: List[Component] = []
         self._option_rows = []
@@ -151,7 +147,6 @@ class _SelectOverlay(Component):
                     color=theme_manager.current_theme.text_secondary,
                     selectable=False,
                 ),
-                width=int(dropdown_w),
                 height=item_height,
                 color=None,
                 alignment="center_left",
@@ -171,7 +166,6 @@ class _SelectOverlay(Component):
                 )
                 opt_container = Container(
                     child=opt_text,
-                    width=int(dropdown_w),
                     height=item_height,
                     color=self._option_bg(idx, opt),
                     alignment="center_left",
@@ -184,7 +178,6 @@ class _SelectOverlay(Component):
 
         from ..enums import CrossAxisAlignment, MainAxisSize
 
-        options_viewport_h = int(max(0.0, dropdown_h - select._get_filter_height()))
         list_view = ListView(
             children=option_widgets,
             spacing=0,
@@ -192,14 +185,10 @@ class _SelectOverlay(Component):
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
-        # 重建时保留滚动位置；浮层未挂载且不走 Window 布局，
-        # 滚动偏移必须由 _layout_panel() 手动重布局后才作用于子项
+        # 重建时保留滚动位置；下一次 layout pass 会把偏移烤进子项 offset
         list_view.scroll_offset = self._scroll_offset
         list_view.on(EventType.SCROLL, self._on_options_scroll)
         self._options_list = list_view
-
-        # SizedBox 给 ListView tight 视口约束（Column 主轴会给子组件 inf，ListView 会收缩为内容高度）
-        options_area = SizedBox(width=int(dropdown_w), height=options_viewport_h, child=list_view)
 
         dropdown_children: List[Component] = []
         if select.filterable and select._filter_input:
@@ -209,7 +198,9 @@ class _SelectOverlay(Component):
             if filter_input.parent is not None:
                 filter_input.parent.detach_child(filter_input)
             dropdown_children.append(filter_input)
-        dropdown_children.append(options_area)
+        # Column 撑满面板高度（OverlayLayer 传入 tight 高度），Expanded 让
+        # ListView 视口随窗口 resize / 面板夹取自动收缩，无需手工算视口高度。
+        dropdown_children.append(Expanded(child=list_view))
 
         old_panel = self._dropdown_panel
         self._dropdown_panel = Container(
@@ -217,11 +208,9 @@ class _SelectOverlay(Component):
                 children=dropdown_children,
                 spacing=0,
                 padding=0,
-                main_axis_size=MainAxisSize.MIN,
+                main_axis_size=MainAxisSize.MAX,
                 cross_axis_align=CrossAxisAlignment.STRETCH,
             ),
-            width=int(dropdown_w),
-            height=int(dropdown_h),
             # antd 语义：浮层用 colorBgElevated
             color=theme_manager.current_theme.bg_elevated,
             border_color=theme_manager.current_theme.border_secondary,
@@ -235,12 +224,8 @@ class _SelectOverlay(Component):
         else:
             self.add_child(self._dropdown_panel)
 
-        panel_constraints = BoxConstraints.tight(dropdown_w, dropdown_h)
-        self._dropdown_panel.layout(panel_constraints)
-        self._dropdown_panel.set_bounds_internal(dropdown_x, dropdown_y, dropdown_w, dropdown_h)
-        self._dropdown_panel.update_absolute_position()
-        # 布局后回读 clamp 后的滚动偏移
-        self._scroll_offset = float(list_view.scroll_offset)
+        # 面板尺寸由 OverlayLayer 的约束决定；这里只请求下一次 layout pass
+        self.request_layout()
 
     def _option_bg(self, index: int, opt: SelectOption):
         """选项背景色优先级：禁用 > 选中 > hover > 无。"""
@@ -253,17 +238,6 @@ class _SelectOverlay(Component):
             # antd 语义：hover 用 colorFillTertiary
             return theme_manager.current_theme.fill_tertiary
         return None
-
-    def _layout_panel(self):
-        """重布局下拉面板（滚动后把偏移应用到子项；浮层不走 Window 布局）。"""
-        if not self._dropdown_panel:
-            return
-        panel_w = self._dropdown_panel.width
-        panel_h = self._dropdown_panel.height
-        self._dropdown_panel.layout(BoxConstraints.tight(panel_w, panel_h))
-        self._dropdown_panel.update_absolute_position()
-        if self._options_list is not None:
-            self._scroll_offset = float(self._options_list.scroll_offset)
 
     def refresh_hover(self, old_index: int, new_index: int):
         """原地刷新 hover 行背景（避免整体重建导致滚动位置丢失）。"""
@@ -288,21 +262,21 @@ class _SelectOverlay(Component):
             new_scroll = row_bottom - list_view.height
         if new_scroll != list_view.scroll_offset:
             list_view.scroll_offset = new_scroll
-            self._layout_panel()
+            list_view.request_layout()
 
     def _on_options_scroll(self, event):
-        """ListView 滚动（滚轮/滑块）后：重布局 → 按最后鼠标位置刷新 hover。"""
+        """ListView 滚动（滚轮/滑块）后：请求重布局 → 按最后鼠标位置刷新 hover。"""
         if self._options_list is None:
             return
         self._scroll_offset = float(self._options_list.scroll_offset)
-        self._layout_panel()
+        self.request_layout()
         self._refresh_hover_from_mouse()
         self._select._hide_tooltip()
         self._select.request_repaint()
 
     def _refresh_hover_from_mouse(self):
         """滚动后鼠标未移动，按最后一次鼠标位置重算 hover 行。"""
-        _, idx = self._get_option_at(*self._last_mouse)
+        _, idx = self._get_option_at(*self._last_local)
         select = self._select
         if idx != select._hovered_index:
             old = select._hovered_index
@@ -334,11 +308,18 @@ class _SelectOverlay(Component):
             TooltipPosition.TOP,
         )
 
+    def _desired_width(self) -> float:
+        width = float(self._select.width)
+        return width if width > 0 else 160.0
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        root = self._select.get_root_window()
-        if root:
-            self.width = root.width
-            self.height = root.height
+        """面板尺寸 = 内容高度 + 约束；宽度由 match_anchor_width 的 tight 约束决定。"""
+        width = min(self._desired_width(), constraints.max_width)
+        height = self._select._get_dropdown_height()
+        self.width, self.height = constraints.constrain(width, height)
+        if self._dropdown_panel is not None:
+            self._dropdown_panel.layout(BoxConstraints.tight(self.width, self.height))
+            self._dropdown_panel.set_bounds_internal(0, 0, self.width, self.height)
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -347,24 +328,9 @@ class _SelectOverlay(Component):
         if self._dropdown_panel:
             self._dropdown_panel.paint(context)
 
-    def find_component_at(self, x: float, y: float):
-        if not self._select._dropdown_open:
-            return None
-        if not self.visible or not self.contains_point(x, y):
-            return None
-
-        if self._dropdown_panel:
-            panel_x = x - self._dropdown_panel.offset_x
-            panel_y = y - self._dropdown_panel.offset_y
-            if self._dropdown_panel.contains_point(panel_x, panel_y):
-                return self._dropdown_panel.find_component_at(panel_x, panel_y) or self._dropdown_panel
-
-        return self
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._select._dropdown_open:
-            return False
-        return True
+    def _on_overlay_outside_press(self, x: float, y: float):
+        """点击面板外：关闭下拉（含过滤框/焦点清理）。"""
+        self._select._close_dropdown()
 
     def _handle_mouse_move(self, event):
         if not self._select._dropdown_open:
@@ -373,8 +339,10 @@ class _SelectOverlay(Component):
             return
 
         mx, my = event.mouse.x, event.mouse.y
+        lx, ly = event.local_x, event.local_y
         self._last_mouse = (mx, my)
-        opt, idx = self._get_option_at(mx, my)
+        self._last_local = (lx, ly)
+        opt, idx = self._get_option_at(lx, ly)
         select = self._select
 
         if opt is not None:
@@ -395,13 +363,15 @@ class _SelectOverlay(Component):
                 self.refresh_hover(old, -1)
             select._hide_tooltip()
 
-            if self._dropdown_panel and self._dropdown_panel.contains_point(
-                mx - self._dropdown_panel.x, my - self._dropdown_panel.y
-            ):
-                # 过滤框上保留 Input 的 IBEAM 光标，其余面板区域恢复箭头
-                filter_input = select._filter_input
-                if not (filter_input is not None and filter_input.hit_test(mx, my)):
-                    self.set_cursor(CursorType.ARROW)
+            # 过滤框上保留 Input 的 IBEAM 光标，其余面板区域恢复箭头
+            filter_input = select._filter_input
+            if filter_input is not None:
+                fx, fy = self._to_local(filter_input, lx, ly)
+                inside_filter = filter_input.contains_point(fx, fy)
+            else:
+                inside_filter = False
+            if not inside_filter:
+                self.set_cursor(CursorType.ARROW)
 
     def _handle_mouse_enter(self, event):
         pass
@@ -409,6 +379,7 @@ class _SelectOverlay(Component):
     def _handle_mouse_leave(self, event):
         select = self._select
         select._hide_tooltip()
+        self.set_cursor(CursorType.ARROW)
         if select._hovered_index != -1:
             old = select._hovered_index
             select._hovered_index = -1
@@ -429,28 +400,17 @@ class _SelectOverlay(Component):
             self._select._close_dropdown()
             return
 
-        mx, my = event.mouse.x, event.mouse.y
-        target = getattr(event, "target", None)
-
-        if self._dropdown_panel and self._dropdown_panel.contains_point(
-            mx - self._dropdown_panel.x, my - self._dropdown_panel.y
-        ):
-            opt, idx = self._get_option_at(mx, my)
-            if opt is not None:
-                if not opt.disabled:
+        lx, ly = event.local_x, event.local_y
+        panel = self._dropdown_panel
+        if panel is not None:
+            panel_x, panel_y = self._to_local(panel, lx, ly)
+            if panel.contains_point(panel_x, panel_y):
+                opt, _ = self._get_option_at(lx, ly)
+                if opt is not None and not opt.disabled:
                     self._select._select_option(opt)
+                # 面板内的按下由面板消费（过滤框自身的按下已在目标阶段处理）
                 event.stop_propagation()
                 return
-
-            select = self._select
-            if select.filterable and select._filter_input:
-                from .input import Input
-
-                if not isinstance(target, Input):
-                    filter_input = select._filter_input
-                    filter_input._handle_mouse_down(event)
-            event.stop_propagation()
-            return
         self._select._close_dropdown()
 
 
@@ -753,14 +713,6 @@ class Select(Component):
             visible = 1
         return filter_h + visible * self.effective_item_height
 
-    def _get_dropdown_offset(self) -> float:
-        root = self.get_root_window()
-        abs_x, abs_y = self.get_absolute_position()
-        dropdown_h = self._get_dropdown_height()
-        if root and abs_y + self.effective_height + self.GAP + dropdown_h > root.height:
-            return -dropdown_h - self.GAP
-        return self.effective_height + self.GAP
-
     def _ensure_overlay(self) -> "_SelectOverlay":
         overlay = self._overlay
         if overlay is None:
@@ -971,8 +923,9 @@ class Select(Component):
         self._dropdown_open = True
         self._hovered_index = -1
         self._filter_text = ""
+        overlay = self._ensure_overlay()
         # 每次打开从顶部开始（不自动定位到选中项）
-        self._ensure_overlay()._scroll_offset = 0.0
+        overlay._scroll_offset = 0.0
 
         root = self.get_root_window()
         if self.filterable and self._filter_input:
@@ -991,7 +944,13 @@ class Select(Component):
         self._rebuild_overlay()
 
         if root:
-            root.content_stack.push(self._overlay, layer_name="dropdown", owner=self)
+            root.content_stack.push(
+                overlay,
+                layer_name="dropdown",
+                owner=self,
+                placement=overlay.overlay_placement,
+                dismiss_on_outside_click=True,
+            )
 
         if root is not None:
             # filterable：打开即可输入过滤（antd 行为）；否则焦点留在 Select 以支持键盘导航
