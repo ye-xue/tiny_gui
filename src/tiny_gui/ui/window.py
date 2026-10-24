@@ -29,7 +29,7 @@ from ..theme import theme_manager
 from .click_synthesizer import ClickSynthesizer
 from .core import BoxConstraints, Component
 from .event_dispatcher import EventDispatcher
-from .overlay import BaseLayer, OverlayLayer, OverlayManager
+from .overlay import BaseLayer, OverlayLayer, OverlayManager, OverlayPlacement
 from .overlay_host import OverlayHandle
 
 if TYPE_CHECKING:
@@ -676,6 +676,8 @@ class Window(Component, IRootHost):
         barrier: Optional[bool] = None,
         index: Optional[int] = None,
         owner: Optional[Component] = None,
+        placement: Optional[OverlayPlacement] = None,
+        dismiss_on_outside_click: Optional[bool] = None,
     ) -> "OverlayHandle":
         """显示浮层并返回句柄（推荐的自定义浮层入口）。
 
@@ -687,6 +689,11 @@ class Window(Component, IRootHost):
             owner: 生命周期所有者。默认：已登记归属的组件保留原 owner
                 （重复 show 不改变归属）；否则归 Window（全局浮层，随窗口
                 销毁）。页面/局部浮层应显式传声明组件，owner 卸载时自动销毁。
+            placement: 锚定放置描述（``OverlayPlacement``）。传入后面板参与
+                正常布局并按锚点解析位置；None 保持 (0, 0) loose 语义。
+            dismiss_on_outside_click: 点击面板外是否关闭（None = 保留既有 /
+                默认 False）。需要组件实现 ``_on_overlay_outside_press`` 或
+                提供 ``hide()``。
         """
         if not isinstance(component, Component):
             raise TypeError(f"show_overlay expects a Component, got {type(component).__name__}")
@@ -700,6 +707,8 @@ class Window(Component, IRootHost):
             barrier=barrier,
             index=index,
             owner=resolved_owner,
+            placement=placement,
+            dismiss_on_outside_click=dismiss_on_outside_click,
         )
         return OverlayHandle(self, component)
 
@@ -1399,6 +1408,16 @@ class Window(Component, IRootHost):
                     # 捕获者被新出现的 barrier 浮层遮挡：结束捕获，避免拖拽穿透遮罩
                     self.focus_manager.release_mouse_capture(mouse_capture)
                     mouse_capture = None
+
+                # ✅ 点击浮层面板外：在目标解析前交给浮层宿主（不再依赖全屏命中）。
+                # 命中面板/barrier 时返回 False，事件继续按正常路径路由。
+                if event.type == EventType.MOUSE_DOWN and mouse_capture is None:
+                    if self.overlay_manager.handle_overlay_outside_press(
+                        mouse_data.x, mouse_data.y
+                    ):
+                        self._click_synthesizer.clear_down(mouse_data.button)
+                        event.stop_propagation()
+                        return
 
                 # ✅ 对于 MOUSE_MOVE 事件，先处理鼠标追踪（触发 MOUSE_ENTER/LEAVE）
                 if event.type == EventType.MOUSE_MOVE:

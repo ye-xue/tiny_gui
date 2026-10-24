@@ -8,5 +8,13 @@
 """
 
 from .overlay_manager import BaseLayer, OverlayLayer, OverlayManager
+from .placement import OverlayPlacement, OverlaySide, resolve_overlay_position
 
-__all__ = ["BaseLayer", "OverlayLayer", "OverlayManager"]
+__all__ = [
+    "BaseLayer",
+    "OverlayLayer",
+    "OverlayManager",
+    "OverlayPlacement",
+    "OverlaySide",
+    "resolve_overlay_position",
+]

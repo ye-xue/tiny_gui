@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Optional
 
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ..core import Component
+from ..overlay.placement import OverlayPlacement
 
 if TYPE_CHECKING:
     from ..window import Window
@@ -112,6 +113,12 @@ class _OverlayComponentBase(Component):
 
     _overlay_layer_name: Optional[str] = None
 
+    # 锚定放置描述（None = 非锚定，保持 (0, 0) loose 语义）。子类可在构造器中
+    # 赋值（如 ``self.overlay_placement = OverlayPlacement(anchor=...)``）。
+    overlay_placement: Optional[OverlayPlacement] = None
+    # 点击面板外是否关闭（由宿主在 MOUSE_DOWN 目标解析前处理）
+    overlay_dismiss_on_outside_click: bool = False
+
     def on_mount(self):
         super().on_mount()
         self._register_overlay()
@@ -135,6 +142,8 @@ class _OverlayComponentBase(Component):
                 layer_name=self._overlay_layer_name,
                 show=False,
                 owner=self.parent,
+                placement=self.overlay_placement,
+                dismiss_on_outside_click=self.overlay_dismiss_on_outside_click,
             )
 
     def _unregister_overlay(self):
@@ -210,6 +219,14 @@ class _OverlayComponentBase(Component):
     def _on_hide(self):
         """子类扩展钩子：隐藏时调用（默认空实现）。"""
         pass
+
+    def _on_overlay_outside_press(self, x: float, y: float):
+        """面板外 MOUSE_DOWN 钩子（宿主在目标解析前调用）。
+
+        默认隐藏自身；需要关闭内部状态（如 Select 下拉）的子类可重写。
+        仅当条目声明 ``dismiss_on_outside_click`` 时会被调用。
+        """
+        self.hide()
 
 
 class _AnimatedOverlayBase(_OverlayComponentBase):

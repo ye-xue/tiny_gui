@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **锚定浮层布局协议与基类（T2.2）**：
+  - **新增 `OverlayPlacement` / `OverlaySide` / `resolve_overlay_position`**（`ui/overlay/placement.py`）：统一四方向放置、翻转（仅反向）、窗口内夹取（保留 margin）、`offset` 外扩/平移语义与 `match_anchor_width`；锚点矩形由父链偏移实时计算，窗口 resize / 内容滚动 / DPI 变化后下一帧重新解析
+  - **面板参与正常布局**：`OverlayLayer` 按内容 + 窗口约束布局锚定面板，尺寸不再由 root 尺寸写死；非锚定浮层保持 `(0, 0)` loose 兼容语义；`OverlayManager` 以 `ContentEntry.placement` 为权威同步层派生引用
+  - **命中裁剪**：`OverlayManager.find_component_at` 经 `OverlayLayer` 命中，锚定条目只覆盖面板实际矩形（组件自身不裁剪也无法扩大命中区），barrier 仍按条目全窗拦截，不再依赖全屏 `hit_test=True`
+  - **点击外部关闭**：新增 `OverlayManager.handle_overlay_outside_press`，在 MOUSE_DOWN 目标解析前处理；面板内 / barrier 不触发，声明 `dismiss_on_outside_click` 的条目调用组件钩子并消费事件（清除 down 状态，不合成 CLICK）；`_OverlayComponentBase` 提供 `overlay_placement` / `overlay_dismiss_on_outside_click` 与默认钩子
+  - **入口**：`ContentStack.push` / `Window.show_overlay` 新增 keyword-only `placement=` / `dismiss_on_outside_click=`（None = 保留既有）
+  - **测试**：新增 `tests/ui/overlay/test_overlay_placement.py`（24 用例：几何解析、resize/flip/clamp、match width、锚点移动、命中裁剪、外点关闭、入口透传）；质量门禁 ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5129 passed, 6 skipped（2026-10-24 实测）
+
 - **浮层职责与入口收敛 ADR（T2.1）**：
   - **新增** `docs/adr/0002-overlay-consolidation.md`：明确 `ContentStack`（纯模型 + 宿主协议）、`OverlayManager`（唯一宿主/布局/命中/销毁）、`OverlayLayer`（单条目视觉层）、`Portal`（声明式生命周期适配器）、`_OverlayComponentBase`（显隐语义 + 自注册）的职责边界
   - **唯一权威状态**：`ContentStack._entries` 决定 z 序 / barrier / owner；`_layers` 降为派生索引，`layer._children` 仅结构归属不参与排序

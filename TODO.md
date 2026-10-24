@@ -75,7 +75,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T1.4 | P0 | `unmount` 异常安全 + TimerManager 清理语义 | T1.1 | [x] |
 | T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [x] |
 | T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [x] |
-| T2.2 | P1 | 锚定浮层布局协议与基类 | T2.1 | [ ] |
+| T2.2 | P1 | 锚定浮层布局协议与基类 | T2.1 | [x] |
 | T2.3 | P1 | Select 迁移为锚定浮层样板 | T2.2 | [ ] |
 | T2.4 | P1 | Menu / Picker / Tooltip / Popover 迁移 | T2.3 | [ ] |
 | T2.5 | P2 | 删除浮层死代码与重复状态 | T2.2–T2.4 | [ ] |
@@ -490,10 +490,26 @@ OverlayPlacement(
 
 ### 验收标准
 
-- [ ] 面板在窗口 resize 后仍贴合锚点；
-- [ ] 面板在靠近窗口边缘时自动翻转/夹取；
-- [ ] 不再需要 `_layout_panel()` 手工重排；
-- [ ] 点击面板外仍按 barrier 语义关闭/穿透。
+- [x] 面板在窗口 resize 后仍贴合锚点；
+- [x] 面板在靠近窗口边缘时自动翻转/夹取；
+- [x] 不再需要 `_layout_panel()` 手工重排；
+- [x] 点击面板外仍按 barrier 语义关闭/穿透。
+
+### 实现方案与落地（2026-10-24）
+
+- **放置协议**：新增 `src/tiny_gui/ui/overlay/placement.py`：
+  - `OverlaySide`（top/bottom/left/right，含 `coerce` 字符串转换与 `opposite`）；
+  - `OverlayPlacement(anchor, preferred_side, offset, match_anchor_width, flip, clamp, margin)`；
+  - `resolve_overlay_position(...)` 纯函数：首选方向空间不足且反向更宽裕时翻转（`flip` 只考虑反向），最终位置夹取到窗口内并保留 `margin`；锚点未挂载/不可见时回退 `(margin, margin)`；
+  - `offset=(dx, dy)` 统一为“沿放置方向外扩 + 交叉轴平移”，正值在四个方向上都表示远离锚点；
+  - 锚点矩形由父链累加 `offset_x/offset_y` 得到，不依赖绝对坐标缓存，因此滚动/嵌套容器移动后下一帧自然跟随。
+- **层内布局**：`OverlayLayer` 新增 `placement`。锚定条目用 loose 窗口约束（`match_anchor_width` 时 tight 宽度）布局面板，尺寸由内容 + 约束决定；`OverlayManager.layout` 每帧重算锚点并 `set_bounds_internal` 落位。非锚定条目保持 loose + `(0, 0)`，兼容存量浮层。
+- **命中裁剪**：`OverlayManager.find_component_at` 改为经 `OverlayLayer.find_component_at` 命中；锚定条目强制裁剪到面板实际矩形（组件自身不裁剪也无法扩大命中区），barrier 的全窗拦截仍由 manager 负责。删除对全屏 `hit_test=True` 的依赖路径。
+- **外点关闭**：新增 `OverlayManager.handle_overlay_outside_press(x, y)`，在 `Window._route_event` 解析 MOUSE_DOWN 目标前调用。面板内 / barrier → 不触发；条目声明 `dismiss_on_outside_click` → 调用组件 `_on_overlay_outside_press`（基类缺省 `hide()`）并消费事件（`clear_down` 防 CLICK 合成）；其余穿透。`_OverlayComponentBase` 新增 `overlay_placement` / `overlay_dismiss_on_outside_click` 类属性与默认钩子。
+- **入口透传**：`ContentEntry` 新增 `placement` / `dismiss_on_outside_click`；`ContentStack.push` 与 `Window.show_overlay` 新增 keyword-only 参数（None = 保留既有），`OverlayManager._attach_overlay_entry` 以条目为权威同步 `layer.placement`（T2.1 决策二）。
+- **测试**：新增 `tests/ui/overlay/test_overlay_placement.py`（24 用例）：四方向 / 翻转 / 夹取 / offset / 锚点缺失、面板尺寸由内容决定、resize 重算、match_anchor_width、锚点移动跟随、命中裁剪（含不自我裁剪组件）、外点关闭四态、placement 透传（`show_overlay` / `ContentStack.push`）。
+- **门禁**：ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5129 passed, 6 skipped（2026-10-24 实测）。
+- **偏差**：T2.2 只交付协议与基类；Select / Menu / Picker 存量的 `_layout_panel`、root 尺寸写死与全屏命中按 ADR 留给 T2.3 / T2.4 删除。DPI 专项回归留 T2.6（逻辑像素下 resize 路径已覆盖）。
 
 ---
 

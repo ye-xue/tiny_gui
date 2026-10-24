@@ -2,13 +2,21 @@
 
 布局契约（不变量）：
 - 层（BaseLayer / OverlayLayer）严格贴合窗口约束：``layout(tight)`` 尺寸即窗口尺寸；
-- 层内子组件使用 loose 约束并在 (0, 0) 落位，保持与重构前完全一致的坐标系；
-- 层对命中测试透明：``hit_test`` 恒 False，``find_component_at`` 只返回子组件结果。
+- 非锚定层内子组件使用 loose 约束并在 (0, 0) 落位，保持与重构前完全一致的坐标系；
+- 锚定条目（``ContentEntry.placement``）的面板按内容 + 可用窗口约束布局，
+  再落到每次布局重新解析的锚点位置（resize / 滚动 / DPI 后自然跟随）；
+- 层对命中测试透明：``hit_test`` 恒 False，``find_component_at`` 只返回子组件结果；
+  锚定条目额外把命中裁剪到面板实际矩形。
 
 命中三段协议（OverlayManager.find_component_at）：
 - 命中浮层组件 → 返回该组件；
 - 浮层未命中且条目是 barrier → 返回 ``None``（拦截，不落到内容区）；
 - 其余未命中 → 落到 BaseLayer，再未命中时返回 ``fallback``（通常是 Window 自身）。
+
+点击外部关闭（OverlayManager.handle_overlay_outside_press）：
+- MOUSE_DOWN 目标解析之前自顶向下检查；面板外且条目声明
+  ``dismiss_on_outside_click`` 时调用组件钩子并消费事件；
+- barrier 条目不会触发外部关闭；不再依赖全屏 ``hit_test=True``。
 
 浮层生命周期（OverlayHost 契约）：
 - 入栈即建层并挂载（组件在调用方 context 作用域内 mount，Portal 的 Context 语义不变）；
@@ -22,6 +30,7 @@ from ...core import ContentStack
 from ...platform import BASE_LAYER
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
+from .placement import OverlayPlacement
 
 
 class BaseLayer(Component):
@@ -57,11 +66,22 @@ class BaseLayer(Component):
 
 
 class OverlayLayer(Component):
-    """单个浮层条目的视觉层：一个层只持有该条目的组件。"""
+    """单个浮层条目的视觉层：一个层只持有该条目的组件。
 
-    def __init__(self, child: Optional[Component] = None, **kwargs):
+    锚定条目（``placement`` 非 None）在 layout 中按面板内容尺寸布局，并把
+    面板左上角落到解析后的锚点位置；非锚定条目保持 loose 窗口约束 + ``(0, 0)``。
+    层自身始终 tight 窗口，命中测试对锚定条目裁剪到面板矩形。
+    """
+
+    def __init__(
+        self,
+        child: Optional[Component] = None,
+        placement: Optional[OverlayPlacement] = None,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self._child: Optional[Component] = None
+        self.placement: Optional[OverlayPlacement] = placement
         if child is not None:
             self.attach(child)
 
@@ -106,13 +126,37 @@ class OverlayLayer(Component):
         """分层渲染的视觉组 token（层自身）。"""
         return self
 
+    def _panel_constraints(self, placement: OverlayPlacement) -> BoxConstraints:
+        """锚定面板的内容约束：窗口可用区域，可选与锚点等宽。"""
+        margin = placement.margin
+        max_width = max(0.0, self.width - 2 * margin)
+        max_height = max(0.0, self.height - 2 * margin)
+        anchor_rect = placement.anchor_rect()
+        if placement.match_anchor_width and anchor_rect is not None:
+            width = min(float(anchor_rect[2]), max_width)
+            return BoxConstraints(
+                min_width=width,
+                max_width=width,
+                min_height=0.0,
+                max_height=max_height,
+            )
+        return BoxConstraints.loose(max_width, max_height)
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width, self.height = constraints.constrain(constraints.max_width, constraints.max_height)
         child = self._child
         if child is not None:
-            child_constraints = BoxConstraints.loose(self.width, self.height)
-            child_w, child_h = child.layout(child_constraints)
-            child.set_bounds_internal(0, 0, child_w, child_h)
+            placement = self.placement
+            if placement is None:
+                child_constraints = BoxConstraints.loose(self.width, self.height)
+                child_w, child_h = child.layout(child_constraints)
+                child.set_bounds_internal(0, 0, child_w, child_h)
+            else:
+                child_w, child_h = child.layout(self._panel_constraints(placement))
+                x, y, _side = placement.resolve(
+                    (child_w, child_h), (self.width, self.height)
+                )
+                child.set_bounds_internal(x, y, child_w, child_h)
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -124,7 +168,14 @@ class OverlayLayer(Component):
         child = self._child
         if not self.visible or child is None or not child.visible:
             return None
-        return child.find_component_at(x - child.offset_x, y - child.offset_y)
+        local_x = x - child.offset_x
+        local_y = y - child.offset_y
+        if self.placement is not None and not (
+            0 <= local_x <= child.width and 0 <= local_y <= child.height
+        ):
+            # 锚定条目只命中面板实际矩形（barrier 的全窗拦截由 OverlayManager 负责）
+            return None
+        return child.find_component_at(local_x, local_y)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         return False
@@ -290,6 +341,9 @@ class OverlayManager(Component):
             self._layers[component] = layer
             self.add_child(layer)
 
+        # 放置描述以条目为权威，层只是布局期读取的派生引用（T2.1 决策二）
+        layer.placement = entry.placement
+
         if show:
             self._apply_visibility(component, True)
         component.request_layout()
@@ -370,9 +424,16 @@ class OverlayManager(Component):
             component = entry.component
             if not component.visible:
                 continue
-            result: Optional[Component] = component.find_component_at(
-                x - component.offset_x, y - component.offset_y
-            )
+            layer = self._layers.get(component)
+            if layer is not None:
+                # 经层命中：锚定条目由层把命中裁剪到面板矩形（层恒在 (0, 0)）
+                result: Optional[Component] = layer.find_component_at(
+                    x - layer.offset_x, y - layer.offset_y
+                )
+            else:
+                result = component.find_component_at(
+                    x - component.offset_x, y - component.offset_y
+                )
             if result is not None:
                 return result
             if entry.barrier:
@@ -382,6 +443,49 @@ class OverlayManager(Component):
         if base_result is not None:
             return base_result
         return fallback
+
+    def handle_overlay_outside_press(self, x: float, y: float) -> bool:
+        """处理浮层面板外的 MOUSE_DOWN（点击外部关闭）。
+
+        自顶向下遍历可见条目：
+
+        - 命中面板矩形 → 返回 False（事件按正常路径路由到面板）；
+        - 条目是 barrier → 返回 False（遮罩拦截，不触发关闭）；
+        - 条目声明 ``dismiss_on_outside_click`` → 调用组件的
+          ``_on_overlay_outside_press(x, y)``（缺省回退到 ``hide()``）并消费事件；
+        - 其余条目继续向下检查。
+
+        返回 True 表示事件已被消费（调用方不应再路由/合成 CLICK）。
+
+        这里不使用全屏 ``hit_test=True``：只有面板实际矩形参与"内/外"判定，
+        面板外的点击由本方法在目标解析之前拦截。
+        """
+        for entry in reversed(self.stack.entries):
+            component = entry.component
+            if not component.visible:
+                continue
+
+            local_x = x - component.offset_x
+            local_y = y - component.offset_y
+            if component.contains_point(local_x, local_y):
+                return False
+            if entry.barrier:
+                return False
+            if not entry.dismiss_on_outside_click:
+                continue
+
+            handler = getattr(component, "_on_overlay_outside_press", None)
+            if callable(handler):
+                handler(x, y)
+            else:
+                hide = getattr(component, "hide", None)
+                if callable(hide):
+                    hide()
+                else:
+                    component.visible = False
+                    component.request_layout()
+            return True
+        return False
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         return False

@@ -49,6 +49,8 @@ class ContentEntry:
         layer_name: 语义层级名称（映射到默认 barrier 值）
         added: 组件是否由本栈交给宿主挂载（宿主拥有的 stack-only 浮层）
         owner: 生命周期所有者（声明该浮层的组件；None = 不参与级联销毁）
+        placement: 锚定放置描述（UI 层对象，core 只透传不解析；None = 非锚定）
+        dismiss_on_outside_click: 点击面板外时是否由宿主调用组件钩子关闭
 
     浮层被宿主移入独立 ``OverlayLayer`` 后，``component.parent`` 不再指向声明者，
     因此「谁卸载时该销毁这个浮层」必须由 ``owner`` 单独记录（对齐 React Portal /
@@ -76,6 +78,8 @@ class ContentEntry:
         layer_name: Optional[str] = None,
         barrier: Optional[bool] = None,
         owner=None,
+        placement=None,
+        dismiss_on_outside_click: bool = False,
     ):
         """
         Args:
@@ -84,6 +88,8 @@ class ContentEntry:
             layer_name: 语义层级名称（modal / tooltip / popover 等）
             barrier: 是否拦截下层交互（None 时根据 layer_name 推断，无层级则 False）
             owner: 生命周期所有者（声明组件；None = 不参与 owner 级联销毁）
+            placement: 锚定放置描述（UI 层 ``OverlayPlacement``；core 不解析）
+            dismiss_on_outside_click: 点击面板外是否触发组件的关闭钩子
         """
         if layer_name == "base":
             raise ValueError(
@@ -98,6 +104,8 @@ class ContentEntry:
         self.layer_name = layer_name
         self.added: bool = False
         self.owner = owner
+        self.placement = placement
+        self.dismiss_on_outside_click = bool(dismiss_on_outside_click)
 
         resolved = barrier if barrier is not None else opaque
         if resolved is None:
@@ -511,6 +519,8 @@ class ContentStack:
         index: Optional[int] = None,
         show: bool = True,
         owner=None,
+        placement=None,
+        dismiss_on_outside_click: Optional[bool] = None,
     ):
         """
         将组件推入浮层栈顶（宿主会确保组件已挂载到独立层）
@@ -525,6 +535,8 @@ class ContentStack:
             index: 插入位置（None 追加到栈顶）
             show: 是否确保组件可见（组件自注册传 False，避免强制显示）
             owner: 生命周期所有者（None = 保留既有归属；从未登记则不参与级联销毁）
+            placement: 锚定放置描述（UI 层对象；None = 非锚定 / 保留既有）
+            dismiss_on_outside_click: 点击面板外是否关闭（None = 保留既有 / 默认 False）
         """
         old_entry = self.get_entry(component)
         if component in self._attaching:
@@ -541,6 +553,10 @@ class ContentStack:
                         old_entry.barrier = ContentEntry.LAYER_OPAQUE_DEFAULTS[layer_name]
                 if barrier is not None or opaque is not None:
                     old_entry.barrier = bool(barrier if barrier is not None else opaque)
+                if placement is not None:
+                    old_entry.placement = placement
+                if dismiss_on_outside_click is not None:
+                    old_entry.dismiss_on_outside_click = bool(dismiss_on_outside_click)
                 if index is not None:
                     self._entries.remove(old_entry)
                     new_index = max(0, min(index, len(self._entries)))
@@ -558,6 +574,8 @@ class ContentStack:
             layer_name=layer_name,
             barrier=barrier,
             owner=owner,
+            placement=placement,
+            dismiss_on_outside_click=bool(dismiss_on_outside_click),
         )
         self.insert(entry, index=index, show=show)
 
