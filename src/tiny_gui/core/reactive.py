@@ -459,6 +459,8 @@ def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[T], None
 
     # ✅ 添加标识，方便识别这是 Signal getter
     getter._is_reactive_getter = True  # type: ignore
+    # 诊断用私有元数据（测试/泄漏排查可观察订阅者数量）
+    getter._signal_node = node  # type: ignore
 
     def setter(new_value: T):
         node.set_value(new_value)
@@ -512,6 +514,13 @@ class MemoNode(Owner, Generic[T]):
     def get_value(self) -> T:
         """获取值（在 Owner 上下文中调用时会建立依赖）"""
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
+        if self._disposed:
+            # 已销毁的 memo 不再更新依赖：静默返回缓存值会表现为"永久冻结"，
+            # 显式报错让调用方改用新 owner 重建（见 ADR 0001）
+            raise RuntimeError(
+                "Memo 已随其 owner 销毁，不能继续读取。请在有效 owner 作用域内"
+                "重建 memo，或把 memo 创建在更长生命周期（如 create_root）中"
+            )
         if _current_owner is not None:
             _current_owner.add_source(self)
 
@@ -604,8 +613,33 @@ def create_memo(compute_fn: Callable[[], T]) -> Callable[[], T]:
 
     # ✅ 添加标识，方便识别这是 Memo getter
     getter._is_reactive_getter = True  # type: ignore
+    # 私有元数据：绑定层据此识别 memo 并在 owner 销毁后按 compute_fn 重建
+    # （remount 语义，见 ADR 0001）。不改变 getter 的可调用公开接口。
+    getter._memo_node = node  # type: ignore
+    getter._memo_compute_fn = compute_fn  # type: ignore
 
     return getter
+
+
+def revive_memo_getter(getter: Callable[[], Any]) -> Callable[[], Any]:
+    """返回可用的 memo getter：已 dispose 时按 compute_fn 重建
+
+    用于组件 remount 重建属性绑定（ADR 0001 方案 B）。非 memo getter、
+    仍然存活的 memo、或无法重建的 getter 原样返回；已 dispose 却缺少
+    compute_fn 时抛 RuntimeError（不静默冻结）。
+    """
+    node = getattr(getter, "_memo_node", None)
+    if node is None or not node._disposed:
+        return getter
+    compute_fn = getattr(getter, "_memo_compute_fn", None)
+    if compute_fn is None:
+        raise RuntimeError(
+            "属性绑定的 memo 已销毁且缺少 compute_fn，无法在 remount 时重建。"
+            "请检查 memo 的创建方式"
+        )
+    # 在调用方当前 owner 上下文中创建（Component.mount 会在新 lifecycle owner
+    # 作用域内调用），使重建后的 memo 继续随组件生命周期清理。
+    return create_memo(compute_fn)
 
 
 class EffectNode(Owner):

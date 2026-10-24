@@ -7,6 +7,7 @@ Suspense 异步边界组件
 
 from typing import Callable, List, Optional
 
+from ...core.reactive import Owner
 from ...core.resource import suspense_scope
 from ..core import Component
 from ._base import _SingleChildControlFlow
@@ -82,6 +83,9 @@ class Suspense(_SingleChildControlFlow):
         self._child_builder = child
         self._fallback = fallback
         self._current_children: List[Component] = []
+        # 当前子树（child / fallback）的 owner：builder 内创建的 resource 等
+        # 随子树切换销毁（ADR 0001）
+        self._child_owner: Optional[Owner] = None
         self._pending_resources: set = set()
         self._showing: Optional[str] = None  # "child" / "fallback" / None
         self._building = False
@@ -129,14 +133,20 @@ class Suspense(_SingleChildControlFlow):
             self.visible = False
             return
 
-        with suspense_scope(self):
-            child = self._run_builder(self._child_builder)
+        owner = self._create_subtree_owner()
+        try:
+            with suspense_scope(self):
+                child = self._run_builder(self._child_builder, _owner=owner)
+        except Exception:
+            self._release_subtree_owner(owner)
+            raise
 
         if not isinstance(child, Component):
+            self._release_subtree_owner(owner)
             raise TypeError(
                 f"Suspense 的 child 必须返回 Component 实例，实际返回: {type(child).__name__}"
             )
-        self._attach_child(child, "child")
+        self._attach_child(child, "child", owner)
 
     def _show_fallback(self) -> None:
         # _building 守卫：fallback 子树挂载期间读取的 resource 注册到 pending
@@ -148,16 +158,22 @@ class Suspense(_SingleChildControlFlow):
                 self._showing = None
                 self.visible = False
                 return
-            child = self._run_builder(self._fallback)
+            owner = self._create_subtree_owner()
+            try:
+                child = self._run_builder(self._fallback, _owner=owner)
+            except Exception:
+                self._release_subtree_owner(owner)
+                raise
             if not isinstance(child, Component):
+                self._release_subtree_owner(owner)
                 raise TypeError(
                     f"Suspense 的 fallback 必须返回 Component 实例，实际返回: {type(child).__name__}"
                 )
-            self._attach_child(child, "fallback")
+            self._attach_child(child, "fallback", owner)
         finally:
             self._building = False
 
-    def _attach_child(self, child: Component, showing: str) -> None:
+    def _attach_child(self, child: Component, showing: str, owner: Optional[Owner] = None) -> None:
         child.parent = self
         # 在 suspense 边界作用域内挂载：子树组件 on_mount / 首次构建期间
         # 读取的 resource 也注册到本边界（不限于 builder 直接构造期）
@@ -165,6 +181,7 @@ class Suspense(_SingleChildControlFlow):
             self._mount_child(child)
         self._current_children.append(child)
         self._children.append(child)
+        self._child_owner = owner
         self._showing = showing
         self.visible = True
         self.request_layout()
@@ -176,6 +193,8 @@ class Suspense(_SingleChildControlFlow):
             if child in self._children:
                 self._children.remove(child)
         self._current_children.clear()
+        self._release_subtree_owner(self._child_owner)
+        self._child_owner = None
         self.request_layout()
 
     # ---------------- 生命周期 ----------------

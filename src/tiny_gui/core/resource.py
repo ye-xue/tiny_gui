@@ -135,6 +135,13 @@ class Resource(Generic[T]):
             from .reactive import on_cleanup
 
             on_cleanup(self.dispose)
+        else:
+            # 不静默无主：无 owner 时不会自动清理，调用方必须显式 dispose
+            # （ADR 0001）。控制流 builder / on_mount 内创建均有 owner 归属。
+            logger.warning(
+                "[RESOURCE] create_resource 在无 owner 上下文创建，不会自动 dispose；"
+                "请显式调用 controls.dispose()，或放入 create_root / 组件生命周期中"
+            )
 
         if source is None:
             self._start_fetch(None)

@@ -7,7 +7,7 @@ import inspect
 from typing import Any, Callable, Dict, List, Optional
 
 from ...core.logger import logger
-from ...core.reactive import create_effect, untrack
+from ...core.reactive import Owner, create_effect, untrack
 from ...core.store import is_store, unwrap
 from ..core import Component
 from ._base import layout_vertical_stack
@@ -166,6 +166,9 @@ class For(Component):
         self._item_map: Dict[Any, Component] = {}
         self._item_source_map: Dict[Any, Any] = {}
         self._item_index_map: Dict[Any, int] = {}
+        # 每个存活 item 的子树 owner：builder 内创建的 memo/effect/resource
+        # 随行销毁（ADR 0001）
+        self._item_owner_map: Dict[Any, Owner] = {}
         self.padding = 0
         self.spacing = 0
 
@@ -261,6 +264,7 @@ class For(Component):
         new_item_map = {}
         new_source_map = {}
         new_index_map = {}
+        new_owner_map = {}
         new_children = []
 
         for index, item in enumerate(items):
@@ -292,22 +296,32 @@ class For(Component):
             ):
                 # 引用与位置均未变：复用子组件，保留状态（复用同一 VNODE）
                 child = existing_child
+                owner = self._item_owner_map[item_key]
             else:
                 # 新增或数据更新：卸载旧子组件并重新渲染
                 if existing_child is not None and hasattr(existing_child, "unmount"):
                     existing_child.unmount()
+                old_owner = self._item_owner_map.get(item_key)
+                if old_owner is not None:
+                    self._release_subtree_owner(old_owner)
 
-                child = (
-                    self._run_builder(self._builder, item, index)
-                    if accepts_index
-                    else self._run_builder(self._builder, item)
-                )
+                owner = self._create_subtree_owner()
+                try:
+                    child = (
+                        self._run_builder(self._builder, item, index, _owner=owner)
+                        if accepts_index
+                        else self._run_builder(self._builder, item, _owner=owner)
+                    )
+                except Exception:
+                    self._release_subtree_owner(owner)
+                    raise
                 child.parent = self
                 self._mount_child(child)
 
             new_item_map[item_key] = child
             new_source_map[item_key] = item_source
             new_index_map[item_key] = index
+            new_owner_map[item_key] = owner
             new_children.append(child)
 
         # 卸载已移除的子组件
@@ -319,10 +333,12 @@ class For(Component):
             child = self._item_map[key]
             if hasattr(child, "unmount"):
                 child.unmount()
+            self._release_subtree_owner(self._item_owner_map.get(key))
 
         self._item_map = new_item_map
         self._item_source_map = new_source_map
         self._item_index_map = new_index_map
+        self._item_owner_map = new_owner_map
         self._children = new_children
 
         self.request_layout()
@@ -332,10 +348,13 @@ class For(Component):
         for child in self._item_map.values():
             if hasattr(child, "unmount"):
                 child.unmount()
+        for owner in self._item_owner_map.values():
+            self._release_subtree_owner(owner)
 
         self._item_map.clear()
         self._item_source_map.clear()
         self._item_index_map.clear()
+        self._item_owner_map.clear()
         self._children.clear()
 
     def mount(self):
@@ -348,10 +367,13 @@ class For(Component):
         for child in self._item_map.values():
             if hasattr(child, "unmount"):
                 child.unmount()
+        for owner in self._item_owner_map.values():
+            self._release_subtree_owner(owner)
 
         self._item_map.clear()
         self._item_source_map.clear()
         self._item_index_map.clear()
+        self._item_owner_map.clear()
         self._children.clear()
         super().unmount()
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **响应式节点所有权闭环（T1.1）**：
+  - **控制流子树 owner 化**：`For` / `Index` / `Show` / `Switch` / `Dynamic` / `Provider` / `Suspense` / `ErrorBoundary` 每次重建子树时创建 owner（挂到组件生命周期 owner 下），builder 内创建的 memo / effect / resource 随行/分支销毁；行/分支移除时立即释放，反复增删不再累积订阅与闭包
+  - **remount 绑定重建**：`on_mount` 中创建的 memo 随组件卸载被清理后，再次 `mount()` 会用保存的 compute 函数重建 memo 并重新绑定，属性不再永久冻结；`create_memo` getter 的公开调用方式不变
+  - **销毁后读取报错**：读取已随 owner 销毁的 memo 现在抛 `RuntimeError`（提示在有效 owner 作用域内重建），不再静默返回冻结值
+  - **无主 resource 提示**：`create_resource()` 在无 owner 上下文创建时记录 warning，提示需显式 `controls.dispose()` 或放入 `create_root` / 组件生命周期
+  - **测试**：新增 `tests/core/test_reactive_ownership.py`（8 用例：行移除释放 memo/effect、订阅数不随行数增长、Show 隐藏释放、unmount→remount 恢复、移除行 resource 丢弃后台结果、无 owner warning、销毁后读取抛错）；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5060 passed, 6 skipped（2026-10-24 实测）
+
 ## v0.7.0 - 浮层宿主重构与主题配色一致性修复
 
 - **主题配色一致性修复：选中/悬停语义统一 + 切主题失效收口**：

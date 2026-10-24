@@ -15,7 +15,7 @@ import inspect
 from typing import Any, Callable, List, Optional, Tuple, cast
 
 from ...core.logger import logger
-from ...core.reactive import create_signal
+from ...core.reactive import Owner, create_signal
 from ..core import Component
 from ._base import layout_vertical_stack
 
@@ -80,6 +80,8 @@ class Index(Component):
         # 每索引一个信号（getter, setter）：行内响应式绑定同一 getter 跨索引更新
         self._item_signals: List[Tuple[Callable[[], Any], Callable[[Any], None]]] = []
         self._current_children: List[Component] = []
+        # 每行一个子树 owner：行内 builder 创建的 memo/resource 随行销毁
+        self._item_owners: List[Owner] = []
 
         # property 参数走 setter，触发响应式绑定
         if each is not None:
@@ -127,8 +129,18 @@ class Index(Component):
             if self._builder is None:
                 break
             item = self._item_getter(index)
-            child = self._run_builder(self._builder, item, index) if accepts_index else self._run_builder(self._builder, item)
+            owner = self._create_subtree_owner()
+            try:
+                child = (
+                    self._run_builder(self._builder, item, index, _owner=owner)
+                    if accepts_index
+                    else self._run_builder(self._builder, item, _owner=owner)
+                )
+            except Exception:
+                self._release_subtree_owner(owner)
+                raise
             if not isinstance(child, Component):
+                self._release_subtree_owner(owner)
                 raise TypeError(
                     f"Index 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
                 )
@@ -136,6 +148,7 @@ class Index(Component):
             self._mount_child(child)
             self._current_children.append(child)
             self._children.append(child)
+            self._item_owners.append(owner)
 
         while len(self._current_children) > len(items):
             child = self._current_children.pop()
@@ -143,6 +156,8 @@ class Index(Component):
                 child.unmount()
             if child in self._children:
                 self._children.remove(child)
+            if self._item_owners:
+                self._release_subtree_owner(self._item_owners.pop())
 
         self.request_layout()
 
@@ -153,6 +168,9 @@ class Index(Component):
             if child in self._children:
                 self._children.remove(child)
         self._current_children.clear()
+        for owner in self._item_owners:
+            self._release_subtree_owner(owner)
+        self._item_owners.clear()
 
     def mount(self):
         super().mount()

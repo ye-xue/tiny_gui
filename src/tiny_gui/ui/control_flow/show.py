@@ -7,6 +7,7 @@ import inspect
 from typing import Any, Callable, List, Optional
 
 from ...core.logger import logger
+from ...core.reactive import Owner
 from ..core import Component
 from ._base import _SingleChildControlFlow
 
@@ -169,6 +170,8 @@ class Show(_SingleChildControlFlow):
         # 保留 list 命名以与基类 children 机制一致。
         self._keyed = bool(keyed)
         self._current_children: List[Component] = []
+        # 当前子组件的子树 owner（builder 内 memo/resource 随分支销毁）
+        self._child_owner: Optional[Owner] = None
         # 当前显示的分支："main" / "fallback" / None（无内容）
         self._active_branch: Optional[str] = None
 
@@ -229,8 +232,20 @@ class Show(_SingleChildControlFlow):
             return
 
         use_value = self._keyed and builder is self._builder and self._builder_accepts_value()
-        child = self._run_builder(builder, self._when) if use_value else self._run_builder(builder)
+        self._child_owner = self._create_subtree_owner()
+        try:
+            child = (
+                self._run_builder(builder, self._when, _owner=self._child_owner)
+                if use_value
+                else self._run_builder(builder, _owner=self._child_owner)
+            )
+        except Exception:
+            self._release_subtree_owner(self._child_owner)
+            self._child_owner = None
+            raise
         if not isinstance(child, Component):
+            self._release_subtree_owner(self._child_owner)
+            self._child_owner = None
             raise TypeError(
                 f"Show 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
             )
@@ -252,6 +267,8 @@ class Show(_SingleChildControlFlow):
                 self._children.remove(child)
 
         self._current_children.clear()
+        self._release_subtree_owner(self._child_owner)
+        self._child_owner = None
 
         self.request_layout()
 

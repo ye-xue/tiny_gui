@@ -9,6 +9,7 @@ Provider 上下文提供组件
 from typing import Any, Callable, List, Optional
 
 from ...core.context import Context, ContextNode, context_scope, provide_context
+from ...core.reactive import Owner, owner_scope
 from ..core import Component
 from ._base import _SingleChildControlFlow
 
@@ -124,6 +125,8 @@ class Provider(_SingleChildControlFlow):
         self._node = None
         # _current_children 最多只持有一个元素（class 文档：单 child builder）
         self._current_children: List[Component] = []
+        # 当前子树的 owner（builder 内 memo/resource 随重建销毁）
+        self._child_owner: Optional[Owner] = None
 
         # property 参数走 setter（context 有类型校验，必须先赋值）
         self.context = context
@@ -149,18 +152,26 @@ class Provider(_SingleChildControlFlow):
         self._node = node
 
         # builder 构造 + 子组件挂载均在派生节点作用域内执行
-        # （子组件 mount 时捕获 ambient 节点，子树沿链继承 context）
-        with context_scope(node):
-            child = self._child_builder()
-            if not isinstance(child, Component):
-                raise TypeError(
-                    f"Provider 的 child 必须返回 Component 实例，实际返回: {type(child).__name__}"
-                )
-            child.parent = self
-            if self._is_mounted and hasattr(child, "mount"):
-                child.mount()
+        # （子组件 mount 时捕获 ambient 节点，子树沿链继承 context）；
+        # builder 内部的 memo/resource 归属本次子树 owner（ADR 0001）
+        owner = self._create_subtree_owner()
+        try:
+            with context_scope(node):
+                with owner_scope(owner):
+                    child = self._child_builder()
+                if not isinstance(child, Component):
+                    raise TypeError(
+                        f"Provider 的 child 必须返回 Component 实例，实际返回: {type(child).__name__}"
+                    )
+                child.parent = self
+                if self._is_mounted and hasattr(child, "mount"):
+                    child.mount()
+        except Exception:
+            self._release_subtree_owner(owner)
+            raise
 
         self._current_children.append(child)
+        self._child_owner = owner
         self._children.append(child)
         self.visible = True
         self.request_layout()
@@ -172,6 +183,8 @@ class Provider(_SingleChildControlFlow):
             if child in self._children:
                 self._children.remove(child)
         self._current_children.clear()
+        self._release_subtree_owner(self._child_owner)
+        self._child_owner = None
         self.request_layout()
 
     # ---------------- 生命周期 ----------------

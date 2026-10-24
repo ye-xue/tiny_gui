@@ -984,19 +984,24 @@ class Component:
                 # 2. 标记为已挂载
                 self._is_mounted = True
 
-                # 3. 重建卸载时保留的属性绑定（绑定可重建语义）
-                if self._detached_bindings:
-                    from ..core.binding import bind
-
-                    detached = self._detached_bindings
-                    self._detached_bindings = {}
-                    for prop_name, getter in detached.items():
-                        cleanup = bind(self, **{prop_name: getter})
-                        self._reactive_bindings[prop_name] = ReactiveBinding(cleanup=cleanup, getter=getter)
-
-                # 4. 调用挂载后钩子（组件生命周期 owner：on_cleanup 注册到这里）
+                # 3. 创建组件生命周期 owner（on_cleanup / 子树 owner / 重建的
+                #    memo 都归属这里），后续绑定重建与 on_mount 在同一作用域内
                 self._lifecycle_owner = create_owner()
                 with owner_scope(self._lifecycle_owner):
+                    # 3.1 重建卸载时保留的属性绑定（绑定可重建语义）；已随旧
+                    #     owner 销毁的 memo 按 compute_fn 重建（ADR 0001）
+                    if self._detached_bindings:
+                        from ..core.binding import bind
+                        from ..core.reactive import revive_memo_getter
+
+                        detached = self._detached_bindings
+                        self._detached_bindings = {}
+                        for prop_name, getter in detached.items():
+                            getter = revive_memo_getter(getter)
+                            cleanup = bind(self, **{prop_name: getter})
+                            self._reactive_bindings[prop_name] = ReactiveBinding(cleanup=cleanup, getter=getter)
+
+                    # 3.2 调用挂载后钩子（on_cleanup 注册到生命周期 owner）
                     self.on_mount()
 
                 # 5. 递归挂载子组件
@@ -1009,6 +1014,7 @@ class Component:
         builder: Callable[..., Any],
         *args: Any,
         _keep_owner: bool = False,
+        _owner: Optional[Owner] = None,
         **kwargs: Any,
     ) -> Any:
         """在组件捕获的 context 作用域内执行 builder（控制流组件内部用）
@@ -1022,8 +1028,11 @@ class Component:
         创建的 memo/effect 若注册为该 effect 的子 owner，会在其下次重跑时被
         ``_dispose_children()`` 级联销毁——被复用的行/子组件（For keyed 复用、
         Index 按索引复用、Show 非 keyed 保留）随即变成"可见但永不更新"的僵尸。
-        untrack 从根源杜绝这种误归属；组件自身的响应式订阅由属性绑定
-        （detached effect）与子组件生命周期承担，行销毁时经 unmount 正常清理。
+
+        _owner 给定时在 ``owner_scope(_owner)`` 内执行（不 untrack）：控制流为
+        每个存活子树持有独立 owner（见 ADR 0001），builder 内创建的
+        memo/effect/resource 归属该 owner，行/分支销毁时级联释放；同时
+        ``_current_owner`` 被替换为该 owner，不会污染外层 effect 的依赖。
 
         _keep_owner=True 时保留调用方的 owner 上下文（不 untrack）：ErrorBoundary
         在 ``owner_scope(边界 owner)`` 内构建子树，依赖 builder 内创建的
@@ -1032,7 +1041,30 @@ class Component:
         with context_scope(self._effective_context_node()):
             if _keep_owner:
                 return builder(*args, **kwargs)
+            if _owner is not None:
+                with owner_scope(_owner):
+                    return builder(*args, **kwargs)
             return untrack(lambda: builder(*args, **kwargs))
+
+    def _create_subtree_owner(self) -> Owner:
+        """为控制流子树创建 owner（挂到组件 lifecycle owner 下兜底级联）"""
+        owner = create_owner()
+        if self._lifecycle_owner is not None:
+            self._lifecycle_owner.add_child(owner)
+        return owner
+
+    @staticmethod
+    def _release_subtree_owner(owner: Optional[Owner]) -> None:
+        """释放控制流子树 owner（幂等；从父 owner 子列表摘除以避免残留）"""
+        if owner is None:
+            return
+        parent = owner._parent
+        if parent is not None:
+            try:
+                parent._children.remove(owner)
+            except ValueError:
+                pass
+        owner.dispose()
 
     def _effective_context_node(self) -> Optional[ContextNode]:
         """本组件生效的 context 作用域节点

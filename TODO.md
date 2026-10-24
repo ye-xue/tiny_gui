@@ -1,0 +1,989 @@
+# Tiny GUI 架构整改 TODO
+
+> 生成日期：2026-10-24
+> 来源：整体架构评估（分层 / 布局 / 响应式 / 浮层 / 平台层 / 测试）
+> 用途：后续由其他 AI 或开发者**按任务逐项执行**，不要一次性全部改动。
+
+---
+
+## 0. 执行协议（每个 AI 必须先读）
+
+### 0.1 基本规则
+
+1. **一次只做一个任务**。完成、验证、更新本文件后再开始下一个。
+2. **先复现，后修复**。缺陷类任务必须先写失败测试；重构类任务必须先记录基线指标。
+3. **行号会漂移**。本文件中的 `文件:行号` 只是初始定位，执行前用符号名 / `grep` 重新确认。
+4. **不要顺手重构**。发现新问题写入本文件“待补充问题”，不要扩大当前任务范围。
+5. **公开 API 变更必须谨慎**。0.x 阶段可以改，但需在任务中写明迁移方式；不得静默破坏。
+6. **保持约束**：
+   - Python >= 3.8；
+   - 运行时零第三方依赖；
+   - 单窗口架构（多窗口需单独 ADR）；
+   - `core < theme < platform < ui` 依赖方向不变。
+7. **每个任务独立提交**。提交信息使用中文，前缀遵循仓库习惯：`修复：` / `重构：` / `测试：` / `文档：`。
+
+### 0.2 每个任务的完成定义（DoD）
+
+- [ ] 失败测试 / 基线数据已记录；
+- [ ] 最小实现完成，未引入无关改动；
+- [ ] `uv run ruff check src tests examples` 通过；
+- [ ] `uv run mypy src` 通过（若任务涉及 platform / virtual_table，需额外说明基线）；
+- [ ] `uv run pytest` 全量通过；
+- [ ] 必要时跑性能基线且无显著回归；
+- [ ] 本文件状态更新，并记录实现方案 / 偏差 / 遗留问题；
+- [ ] 用户可见变更更新 `CHANGELOG.md`。
+
+### 0.3 质量门禁命令
+
+```bash
+uv run ruff check src tests examples
+uv run mypy src
+uv run pytest
+```
+
+当前基线（2026-10-24 实测）：
+
+```text
+ruff:  0 错误
+mypy:  0 错误（platform.* 与 virtual_table.* 被 ignore_errors，见 T5.1/T5.2）
+pytest: 5052 passed, 6 skipped（约 26s）
+```
+
+性能基线（涉及布局 / 事件 / 生命周期时执行）：
+
+```bash
+uv run python -m benchmarks.bench_headless --scenarios S1_flat_1000,S3_layout_churn_500,S9_event_deep
+uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.json
+```
+
+### 0.4 任务状态图例
+
+- `[ ]` 待开始
+- `[~]` 进行中
+- `[x]` 已完成
+- `[!]` 前提不成立 / 阻塞，需在任务下写清原因
+
+---
+
+## 1. 任务总览
+
+| ID | 优先级 | 任务 | 依赖 | 状态 |
+|:---|:---|:---|:---|:---|
+| T1.1 | P0 | 响应式节点所有权闭环 | — | [x] |
+| T1.2 | P0 | 动态子树重建统一走挂载/卸载 API | T1.1 | [ ] |
+| T1.3 | P1 | 控制流 `virtual_children` 与 `_children` 去重 | T1.2 | [ ] |
+| T1.4 | P0 | `unmount` 异常安全 + TimerManager 清理语义 | T1.1 | [ ] |
+| T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [ ] |
+| T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [ ] |
+| T2.2 | P1 | 锚定浮层布局协议与基类 | T2.1 | [ ] |
+| T2.3 | P1 | Select 迁移为锚定浮层样板 | T2.2 | [ ] |
+| T2.4 | P1 | Menu / Picker / Tooltip / Popover 迁移 | T2.3 | [ ] |
+| T2.5 | P2 | 删除浮层死代码与重复状态 | T2.2–T2.4 | [ ] |
+| T2.6 | P1 | 浮层 resize / scroll / DPI 回归测试 | T2.3–T2.4 | [ ] |
+| T3.1 | P2 | 渲染接口去 hwnd 化 ADR（可暂不实现） | T2 完成 | [ ] |
+| T3.2 | P1 | D2D 进程级工厂引用计数 / 所有权 | — | [ ] |
+| T3.3 | P1 | DComp 设备丢失恢复 | — | [ ] |
+| T3.4 | P2 | COM / 线程亲和性守卫；移除 `time.sleep` 时序 workaround | — | [ ] |
+| T3.5 | P2 | headless 一致性测试增强（DPI / 分层协议） | — | [ ] |
+| T4.1 | P2 | 拆分 Window | T1 完成 | [ ] |
+| T4.2 | P2 | 拆分 Input（IME / 选区 / 撤销状态机） | T1 完成 | [ ] |
+| T4.3 | P2 | 拆分 D2D / DComp 渲染器 | T3.2–T3.3 | [ ] |
+| T4.4 | P2 | 主题快照收口 + 值对象不可变 | — | [ ] |
+| T4.5 | P2 | 属性模型收敛（property 包装 / reactive_attr） | — | [ ] |
+| T4.6 | P2 | core 设施边角语义（store / selector / scheduler） | — | [ ] |
+| T5.1 | P1 | mypy 收敛 platform（分模块摘除 ignore_errors） | T3 | [ ] |
+| T5.2 | P2 | mypy 收敛 virtual_table mixin | T4.3 或独立 | [ ] |
+| T5.3 | P1 | 真实后端测试：设备丢失 / DPI / 窗口重建 | T3.2–T3.4 | [ ] |
+| T5.4 | P2 | 文档同步与 `agents.md` 收敛 | — | [ ] |
+| T5.5 | P2 | 测试稳定性：替换 `time.sleep` / 全局状态隔离 | — | [ ] |
+
+**执行顺序建议**：T1 全部完成 → T1.5 → T2 → T3 → T4 → T5。  
+T4 的拆分任务与 T5 可与 T2/T3 并行，但不要跨越 T1 的生命周期修复。
+
+---
+
+# Phase 1：生命周期与正确性（P0）
+
+## T1.1 响应式节点所有权闭环
+
+**优先级**：P0  
+**依赖**：无  
+**建议改动面**：`src/tiny_gui/core/reactive.py`、`src/tiny_gui/core/binding.py`、`src/tiny_gui/core/resource.py`、`src/tiny_gui/ui/control_flow/*`、`src/tiny_gui/ui/core.py`
+
+### 背景与证据
+
+- `create_memo()` 只返回 getter，节点仅注册到创建时的 `_current_owner`（`core/reactive.py` 的 `MemoNode.__init__`、`create_memo`）。
+- 控制流组件在 `untrack(...)` 中重建子组件（如 `ui/control_flow/for_each.py` 的 `_rebuild_children`），此时 `_current_owner is None`。
+- 在 builder 中创建的 memo 会被 signal 的 `_owned` 强引用；组件 unmount 时只清理绑定 effect，memo 自身订阅与闭包永不释放。
+- 反向问题：在 `on_mount` 中创建的 memo 随组件 lifecycle owner 被 dispose；unmount 后绑定 getter 被保留，remount 时重新绑定到已 dispose 的 memo。`Owner.dispose()` 会清空 sources，而 `MemoNode.get_value()` 不检查 `_disposed`，结果值永久冻结。
+- `create_resource()` 依赖 `_current_owner` 自动 `dispose`；在无 owner 的 builder 中创建时不会自动清理，后台结果可能写回已移除的行。
+
+### 实施步骤
+
+1. **先写 ADR**：`docs/adr/0001-reactive-ownership.md`，比较至少三种方案：
+   - A. **owner-scoped builder**：控制流为每次重建的子树创建 owner，memo/resource 随行销毁（推荐作为主路径）。
+   - B. **binding-owned scope**：`bind()` 收养无主 getter，组件 unmount 时释放；remount 时从保存的 compute_fn 重建。
+   - C. **显式句柄 API**：`create_memo` 返回带 `dispose()` 的句柄（破坏现有 getter API，除非有迁移方案，否则不选）。
+2. 推荐采用 **A + B 混合**：
+   - 控制流 builder 统一在 `owner_scope(...)` 中执行，行/分支移除时 `dispose` 该 owner；
+   - `bind()` 对“无主 memo getter”建立组件级作用域；
+   - remount 时若 getter 已被 dispose，则从 compute_fn 重建 memo，或明确丢弃该绑定并重建（二选一，写入 ADR）。
+3. 给 `create_memo` 的 getter 增加私有元数据（如 `_memo_node` / `_memo_compute_fn`），供绑定层识别与重建；不要改变 getter 的可调用接口。
+4. `create_resource` 在无 owner 时：
+   - 要么抛错并要求显式 `dispose`；
+   - 要么登记到当前组件作用域；
+   - 不得继续“静默无主”。
+5. 覆盖控制流：`For`、`Show`、`Switch`、`Index`、`Dynamic`、`Provider`、`Suspense`、`ErrorBoundary`。
+
+### 验收标准
+
+- [x] 反复增删 1000 行后，相关 signal 的 `_owned` 数量 / weakref 存活数不随行数增长。
+- [x] `on_mount` 中创建 memo 并绑定属性，unmount → remount 后值仍能随源信号更新（或 ADR 明确声明不支持，但必须报错而非静默冻结）。
+- [x] 行删除后，该行 resource 的后台结果不再写值。
+- [x] 不改变 `create_memo()` 返回 getter 的公开用法。
+- [x] 全量门禁 + 基准通过。
+
+### 测试建议
+
+- 新增 `tests/core/test_reactive_ownership.py`；
+- 新增 `tests/ui/test_control_flow_lifecycle.py`；
+- 用 `weakref` / `gc.collect()` 检查 memo 与闭包可回收；
+- 用可控 scheduler 验证 resource 的过期结果丢弃。
+
+### 风险 / 边界
+
+- 不要为了修泄漏而引入全局 memo 缓存；
+- 不要在 `unmount` 中无条件 dispose 所有 memo（会破坏 remount 语义）；
+- 需要同时照顾 `store` / `selector` 的订阅关系，避免新的 owner 树与 store 路径信号冲突。
+
+### 实现方案与落地（2026-10-24）
+
+- ADR：`docs/adr/0001-reactive-ownership.md`（A+B 混合，含不支持边界）。
+- **owner-scoped builder（A）**：`For` / `Index` / `Show` / `Switch` / `Dynamic` / `Provider` / `Suspense` / `ErrorBoundary` 每次重建子树时创建 owner（`Component._create_subtree_owner()`，挂到组件 lifecycle owner 下），builder 经 `Component._run_builder(..., _owner=owner)` 在该 owner 作用域内执行；行/分支移除时 `_release_subtree_owner()` 立即 dispose（先从父 chain 摘除，避免同一 owner 被级联二次 dispose）。`Provider` 因需保留自身派生的 context 节点，使用显式 `context_scope` + `owner_scope` 而不是 `_run_builder`。
+- **remount 重建（B）**：`create_memo` getter 增加私有元数据 `_memo_node` / `_memo_compute_fn`；`revive_memo_getter()` 在绑定重建时若发现 memo 已被 dispose，则用 `compute_fn` 重建 memo。`Component.mount()` 先创建 lifecycle owner，再在 `owner_scope` 内重建 detached 绑定并执行 `on_mount`。
+- **销毁后读取**：`MemoNode.get_value()` 对已 dispose 的 memo 抛 `RuntimeError`（不再静默冻结）。
+- **诊断元数据**：`create_signal` getter 增加 `_is_reactive_getter` / `_signal_node`，供测试与泄漏排查观察订阅规模（不改变公开调用方式）。
+
+### 方案偏差与理由
+
+- **未让 `bind()` 无条件收养无主 memo**：现有语义允许同一 memo getter 被多个组件共享（`test_switch_memoized_builder_binding_survives_rerun`），无条件收养会在首个组件 unmount 时销毁共享 memo。采用 A 路径从创建侧闭环，B 只用于「lifecycle owner 名下的 memo」在 remount 时重建。
+- **`create_resource` 无 owner 时记 warning 而非抛错**：现有测试/示例大量在无 owner 上下文创建 resource（约 28 处），抛错会大面积破坏；改为 `logger.warning` + 要求显式 `controls.dispose()`，并在 ADR 中记录。T1.5 可补充静态检查/文档指引。
+
+### 遗留问题
+
+- `binding.py` 的 `bind()` 仍不区分「无主共享 memo」与「组件生命周期 memo」；后续如需更严格的所有权诊断，可在 getter 上登记创建 owner 身份。
+- 无 owner resource 目前只有运行期 warning，无静态检查。
+
+---
+
+## T1.2 动态子树重建统一走挂载/卸载 API
+
+**优先级**：P0  
+**依赖**：无  
+**建议改动面**：`src/tiny_gui/ui/display/card.py`、`src/tiny_gui/ui/form/select.py`、`src/tiny_gui/ui/navigation/tabs.py`，以及全仓直接操作 `_children` 的组件
+
+### 背景与证据
+
+框架已提供 `add_child` / `remove_child` / `replace_child`，父组件已挂载时会自动挂载新子组件、卸载旧子组件（`ui/core.py`）。但以下路径直接改 `_children`：
+
+- `Card._build()`：主题切换时裸移除旧 root、裸追加新 root；
+- `Select` 重建下拉面板与 trigger；
+- `Tabs` 重建标题；
+- 其他组件（`Badge`、`Carousel`、`Tag`、`AnimatedProps` 等）存在构造期直接 append。
+
+后果：
+
+- 新节点 `_is_mounted=False`，`create_effect` 不注册，`request_layout()` 被 mounted 守卫吞掉；
+- 旧节点不执行 `on_unmount`，定时器 / 全局监听 / owner 残留；
+- 组件树状态与生命周期状态不一致。
+
+### 实施步骤
+
+1. 全仓审计直接写 `_children` 的位置：
+
+   ```bash
+   grep -rn "_children\.\(append\|remove\|insert\|clear\)\|_children\s*=" src/tiny_gui/ui --include=*.py
+   ```
+
+2. 区分两类：
+   - **构造期**（父组件尚未挂载）：直接 append 可接受，但优先改用 `add_child` 保持一致性；
+   - **运行期重建**（父组件可能已挂载）：必须使用 `replace_child` / `remove_child` / `add_child`。
+3. 修复 `Card`：新增 `_replace_root(new_root)`，内部 `replace_child(self._root, new_root)`；构造期走 `add_child`。
+4. 修复 `Tabs`：标题重建逐项 `replace_child` 或 `remove_child` + `add_child`。
+5. 修复 `Select`：
+   - 避免每次过滤/选项变化重建整个面板；
+   - 若必须重建，先把复用的 filter input **转移**出旧面板（不 unmount），再 unmount 旧面板其余子树；
+   - trigger 重建用 `replace_child`。
+6. 增加防回归检查：可用一个简单的自定义组件记录 `on_mount/on_unmount` 次数，断言重建后平衡。
+
+### 验收标准
+
+- [ ] Card 切主题后，新子树全部已挂载，旧子树全部已卸载。
+- [ ] Select 过滤/选项变化后，filter input 的绑定仍有效，旧选项行全部卸载。
+- [ ] Tabs 标题重建后，旧标题卸载、新标题挂载。
+- [ ] 运行期不再出现直接 `_children.remove/append`（构造期除外，并在代码注释说明）。
+- [ ] 全量门禁通过。
+
+### 测试建议
+
+- `tests/ui/display/test_card_theme_rebuild.py`
+- `tests/ui/form/test_select_rebuild_lifecycle.py`
+- `tests/ui/navigation/test_tabs_lifecycle.py`
+- 统一断言工具：`assert_subtree_mounted(component)` / `assert_subtree_unmounted(component)`。
+
+---
+
+## T1.3 控制流 `virtual_children` 与 `_children` 去重
+
+**优先级**：P1  
+**依赖**：T1.2  
+**建议改动面**：`src/tiny_gui/ui/core.py`、`src/tiny_gui/ui/control_flow/*`、`src/tiny_gui/ui/effects/visible.py`
+
+### 背景与证据
+
+`virtual_children` 的契约是“不在 `_children` 中、但参与布局/事件的组件”（`ui/core.py` 的 docstring）。但：
+
+- `For.virtual_children` 直接返回 `_children`；
+- `Visible.virtual_children` 返回 `_children`；
+- `Show/Switch/Provider/Suspense/ErrorBoundary/Dynamic/Index` 同时把子组件写入 `_children` 和 `_current_children`；
+- `all_children` 直接拼接 `_children + virtual_children`。
+
+结果：同一子树在 `mount`、`unmount`、`find_component_at`、窗口 resize 通知中被遍历两次；`on_window_resize` 会被调用两次。
+
+### 推荐方案
+
+**统一使用 `_children` 作为唯一存储**：
+
+1. 删除 `For` / `Visible` 的 `virtual_children` 覆写，layout/render 改用 `_children`。
+2. 控制流基类 `_SingleChildControlFlow` 改用 `_children`，删除 `_current_children` 并行列表；各子类同步改写。
+3. 仅保留真正的“额外子组件”使用 `virtual_children`（如 `RouterView`、`_LoadingBase`，它们不把 child 放入 `_children`）。
+4. 若短期无法统一，至少在 `all_children` 中按对象身份去重，并加注释说明临时性。
+
+### 验收标准
+
+- [ ] `all_children` 返回的列表无重复身份。
+- [ ] 控制流组件中子组件的 `mount` / `unmount` / `on_window_resize` 各只调用一次。
+- [ ] 现有控制流测试全部通过。
+- [ ] 新增测试覆盖 Show/Switch/For/Visible 的重复调用。
+
+### 风险 / 边界
+
+- 不要在 `all_children` 中去重而保留两套存储作为长期方案；
+- 检查是否有外部代码依赖 `virtual_children` 的旧行为（尤其 RouterView / Loading）。
+
+---
+
+## T1.4 `unmount` 异常安全 + TimerManager 清理语义
+
+**优先级**：P0  
+**依赖**：无  
+**建议改动面**：`src/tiny_gui/ui/core.py`、`src/tiny_gui/core/timer_manager.py`
+
+### 背景与证据
+
+- `Component.unmount()` 先递归卸载子组件、调用 `on_unmount()`，然后才清理绑定 / lifecycle owner / effect。任一子组件 `on_unmount` 抛错，后续清理全部跳过，留下半销毁状态。
+- `TimerManager.clear_all_timers()` 只取消当前已排队的 Timer 并清空 `_timers` / `_interval_holders`，没有把 interval holder 置空；已在事件循环中排队的 wrapper 执行后仍会重新 `set_interval`，导致“清空后定时器复活”。
+
+### 实施步骤
+
+1. `unmount()` 使用 `try/finally` 保证清理段一定执行；异常记录日志，不要让单个组件阻断整棵树卸载。
+2. 明确 `on_unmount` 异常策略：记录后继续，或收集后统一抛出（写入注释/测试）。
+3. `clear_all_timers()`：
+   - 遍历 `_interval_holders` 把所有 holder[0] 置 `None`；
+   - 或引入 generation counter，wrapper 检查 generation 后不再重排。
+4. 检查 `kill_timer` 对 interval 链的语义，确保能停止整个链而不是单个 Timer。
+5. 不要用 `time.sleep` 测试定时器；使用可注入的 scheduler / 手动 `_process_frame`。
+
+### 验收标准
+
+- [ ] 子组件 `on_unmount` 抛错时，父组件仍完成绑定/effect/timer 清理。
+- [ ] `clear_all_timers()` 后等待超过 interval，回调不再触发。
+- [ ] 全量测试通过。
+
+### 测试建议
+
+- `tests/ui/test_unmount_error_isolation.py`
+- `tests/core/test_timer_manager.py` 增补 clear / kill interval 链用例。
+
+---
+
+## T1.5 生命周期回归测试套件
+
+**优先级**：P1  
+**依赖**：T1.1–T1.4
+
+### 目标
+
+建立一套可复用的生命周期断言工具，防止后续重构退化。
+
+### 内容
+
+1. 工具函数：
+   - `assert_subtree_mounted(comp)`
+   - `assert_subtree_unmounted(comp)`
+   - `count_lifecycle(comp)`（返回 mount/unmount 次数）
+   - `assert_no_orphan_subscriptions(signal)`（检查 `_owned` 数量）
+2. 场景：
+   - 构造 → 挂载 → 卸载 → 重新挂载；
+   - 父组件运行期替换子树；
+   - 控制流条件翻转 / 列表增删；
+   - 浮层 show → hide → dispose → 重新 show；
+   - 窗口关闭时所有子组件卸载。
+3. 将测试放在 `tests/ui/lifecycle/`，供后续任务复用。
+
+### 验收标准
+
+- [ ] 覆盖上述场景；
+- [ ] 在 T1.1–T1.4 修复前至少有一个用例失败；
+- [ ] 修复后全部通过。
+
+---
+
+# Phase 2：浮层与布局（P1）
+
+## T2.1 浮层职责与入口收敛 ADR
+
+**优先级**：P1  
+**依赖**：T1.2  
+**产出**：`docs/adr/0002-overlay-consolidation.md`
+
+### 需要回答的问题
+
+1. `ContentStack`、`OverlayManager`、`OverlayLayer`、`Portal`、`_OverlayComponentBase` 各自保留什么职责？
+2. `ContentStack.entries`、`OverlayManager._layers`、`layer.children` 三份状态能否收敛为一份权威状态？
+3. `Portal` 与 `_OverlayComponentBase` 自注册是否重复？保留哪一个入口？
+4. 消费者 API 统一为哪些？例如：
+   - `Window.show_overlay(component, ...)`
+   - `ContentStack.push(component, owner=...)`
+   - 基类 `show()/hide()`
+5. owner 级联销毁的唯一实现路径是什么？如何避免 `ContentStack.dispose_owned_by` 与 `OverlayManager._dispose_component` 的双重销毁窗口？
+
+### 验收标准
+
+- [ ] ADR 明确“唯一权威状态”与“唯一入口”；
+- [ ] 列出需要删除的类/方法/字段；
+- [ ] 给出迁移顺序与兼容策略；
+- [ ] 经维护者确认后再进入 T2.2。
+
+---
+
+## T2.2 锚定浮层布局协议与基类
+
+**优先级**：P1  
+**依赖**：T2.1  
+**建议改动面**：`src/tiny_gui/ui/overlay/`、`src/tiny_gui/ui/feedback/_overlay_base.py`
+
+### 目标
+
+让下拉/菜单/选择器面板参与正常 layout pass，而不是在打开时手工量算并写死位置。
+
+### 推荐设计
+
+新增（或扩展）锚定浮层描述：
+
+```text
+OverlayPlacement(
+    anchor: Component,          # 锚点组件
+    preferred_side: top/bottom/left/right,
+    offset: (dx, dy),
+    match_anchor_width: bool,
+    flip: bool,                 # 空间不足时翻转
+    clamp: bool,                # 超出窗口时夹取
+)
+```
+
+布局职责：
+
+1. 浮层层在 `OverlayManager` 的 layout 中正常参与约束链；
+2. 面板尺寸由内容 + 约束决定，不由 `root.width/height` 写死；
+3. 窗口 resize / 内容滚动 / DPI 变化时重新计算锚点；
+4. 命中测试只覆盖面板实际矩形 + 必要的 barrier 区域，不再全屏 `hit_test=True`。
+
+### 验收标准
+
+- [ ] 面板在窗口 resize 后仍贴合锚点；
+- [ ] 面板在靠近窗口边缘时自动翻转/夹取；
+- [ ] 不再需要 `_layout_panel()` 手工重排；
+- [ ] 点击面板外仍按 barrier 语义关闭/穿透。
+
+---
+
+## T2.3 Select 迁移为锚定浮层样板
+
+**优先级**：P1  
+**依赖**：T2.2
+
+### 目标
+
+把 `Select._SelectOverlay` 作为第一个迁移样板，验证协议可行性。
+
+### 要求
+
+- 删除 `_SelectOverlay.layout()` 中“取 root 尺寸 + 不返回约束闭合”的实现；
+- 删除 `_layout_panel()` 手工重排；
+- 删除 `hit_test() -> True` 的全屏命中；
+- 保留：过滤框复用、键盘导航、hover、滚动、tooltip、无障碍焦点顺序；
+- 面板打开/关闭、滚动、窗口 resize、方向翻转均有测试。
+
+### 验收标准
+
+- [ ] Select 现有测试全通过；
+- [ ] 新增 resize / 边缘翻转 / 滚动后位置测试；
+- [ ] 代码中不再有“浮层不走 Window 布局”的注释与实现。
+
+---
+
+## T2.4 Menu / Picker / Tooltip / Popover 迁移
+
+**优先级**：P1  
+**依赖**：T2.3
+
+### 要求
+
+按以下顺序逐个迁移，每个组件独立提交，避免一次改五个：
+
+1. `Menu`（与 Select 最接近，先做）
+2. `_PickerOverlay`
+3. `Tooltip`
+4. `Popover`
+
+每个组件：
+
+- 改用 T2.2 的锚定协议与基类；
+- 删除重复的面板布局代码；
+- 保留各自特殊行为（Menu 子菜单、Picker 三列、Tooltip 仅展示、Popover 自定义内容）；
+- 补对应测试。
+
+### 验收标准
+
+- [ ] 五个弹层共享同一套定位/翻转/夹取逻辑；
+- [ ] 每个组件有 resize + 边缘场景测试；
+- [ ] `grep` 不再出现各自手写的 `_layout_panel` / root 尺寸定位。
+
+---
+
+## T2.5 删除浮层死代码与重复状态
+
+**优先级**：P2  
+**依赖**：T2.2–T2.4
+
+### 已知死代码
+
+- `ContentStack.hit_test()` / `ContentStack.find_component_at()`：全仓无调用；
+- `OverlayManager._detach_from_old_parent` 直接修改父指针，绕过父组件 API；
+- `ContentStack.content_entries` 已标记废弃；
+- 检查 `Portal` / `OverlayHost` 是否在迁移后仍有独立职责，无则删除或合并。
+
+### 验收标准
+
+- [ ] 删除前用 `grep` 确认无调用；
+- [ ] 删除后全量测试通过；
+- [ ] 更新 `docs/GUIDE_content_stack.md` 的架构图。
+
+---
+
+## T2.6 浮层 resize / scroll / DPI 回归测试
+
+**优先级**：P1  
+**依赖**：T2.3–T2.4
+
+### 内容
+
+- 窗口 resize 时浮层跟随锚点；
+- 页面滚动时浮层跟随（或按设计关闭）；
+- DPI 变化后浮层位置/尺寸正确；
+- 多浮层叠加时的 z 序、barrier、焦点；
+- 浮层打开时父组件卸载，浮层被 owner 级联销毁。
+
+### 验收标准
+
+- [ ] 覆盖上述场景；
+- [ ] headless 与真实窗口（可选）各一组；
+- [ ] 不依赖 `time.sleep`。
+
+---
+
+# Phase 3：平台层健壮性（P1）
+
+## T3.1 渲染接口去 hwnd 化 ADR
+
+**优先级**：P2（仅 ADR，实现可延后）  
+**依赖**：T2 完成  
+**产出**：`docs/adr/0003-renderer-interface.md`
+
+### 背景
+
+`IRenderer` 以裸 `window_handle` 寻址，而 `IWindow` 已是每窗口对象；UI 层仍直接访问 `window.hwnd`。如果跨平台是长期目标，这是硬阻塞；如果确定长期 Windows-only，则明确记录并停止为此增加抽象成本。
+
+### 需要回答
+
+1. 是否引入 `RenderTargetHandle` / `WindowRenderContext` 抽象？
+2. 兼容策略：保留 hwnd 参数作为 Windows 实现细节，还是改接口？
+3. headless 如何表达“无窗口句柄”的渲染目标？
+4. 分层渲染协议是否随接口一起抽象？
+
+### 验收标准
+
+- [ ] ADR 明确“做 / 不做”；
+- [ ] 若做，给出分阶段迁移路径；
+- [ ] 若不做，更新 `agents.md` 的跨平台目标表述。
+
+---
+
+## T3.2 D2D 进程级工厂引用计数 / 所有权
+
+**优先级**：P1  
+**依赖**：无  
+**建议改动面**：`src/tiny_gui/platform/windows/d2d_renderer.py`、`src/tiny_gui/platform/windows/dcomp_renderer.py`、`src/tiny_gui/platform/windows/system.py`
+
+### 背景
+
+`D2DRenderer.shutdown()` 无条件调用 `shutdown_direct2d()`，释放进程级 `_d2d_factory` / `_dwrite_factory`；`initialize_direct2d()` 没有引用计数。两个渲染器实例共存时，先销毁者会让后者持有悬空指针。`DCompRenderer.shutdown()` 还会调用 `super().shutdown()`。
+
+### 实施步骤
+
+1. 给进程级工厂增加 `acquire()/release()` 引用计数，或把工厂生命周期上移到后端/系统单例。
+2. `D2DRenderer.shutdown()` 只释放本实例资源，最后一个实例释放时才关闭工厂。
+3. 明确 `Window.run()` 退出、后端 `shutdown()`、测试 fixture 三条销毁路径的所有权。
+4. 增加“两个 renderer 任意顺序创建/销毁”的测试（可用 headless 模拟或 D2D 真实 fixture）。
+
+### 验收标准
+
+- [ ] 两实例场景下先销毁一个，另一个仍可 `measure_text` / 绘制；
+- [ ] 工厂只被释放一次；
+- [ ] 无重复 `CoUninitialize` / 悬空 COM 指针；
+- [ ] 全量测试通过。
+
+---
+
+## T3.3 DComp 设备丢失恢复
+
+**优先级**：P1  
+**依赖**：T3.2  
+**建议改动面**：`src/tiny_gui/platform/windows/dcomp_renderer.py`、`d2d_renderer.py`
+
+### 背景
+
+- D2D 只处理 `D2DERR_RECREATE_TARGET` / `D2DERR_WRONG_RESOURCE_DOMAIN`；
+- DComp 的 `EndDraw` 失败仅记录 warning 并销毁单层；
+- 全仓没有 `DXGI_ERROR_DEVICE_REMOVED` / `DXGI_ERROR_DEVICE_LOST` 处理；
+- `_device_bundle` 创建后没有重建路径。
+
+GPU 重置 / TDR 后，合成器会永久失效。
+
+### 实施步骤
+
+1. 在 `EndDraw` / `Commit` / `Present` 失败处识别设备丢失 HRESULT。
+2. 定义恢复流程：
+   - 释放 device / swap chain / layers / bitmaps；
+   - 下一帧重新创建 device bundle 与层表面；
+   - 标记所有层脏并请求重绘。
+3. 恢复失败时降级到 D2D 单层（若可用）或记录致命错误。
+4. 增加可注入的失败测试（fake HRESULT），不要依赖真实 GPU 重置。
+
+### 验收标准
+
+- [ ] 注入设备丢失后，下一帧能恢复并继续绘制；
+- [ ] 不崩溃、不无限重建；
+- [ ] 有日志与测试覆盖。
+
+---
+
+## T3.4 COM / 线程亲和性守卫；移除 `time.sleep` workaround
+
+**优先级**：P2  
+**依赖**：T3.2  
+**建议改动面**：`platform/windows/*`
+
+### 内容
+
+1. 渲染器与窗口关键方法增加 UI 线程断言（至少 debug 模式）。
+2. 集中 COM 初始化/反初始化：
+   - `window_manager.py`、`d2d_renderer.py`、`system.py` 当前各自 CoInitialize；
+   - 明确线程边界，避免在错误线程 CoUninitialize。
+3. `exit_fullscreen` 中的 `time.sleep(0.05)` 改为等待窗口状态事件 / 消息确认。
+4. 检查 `WindowsWindow.destroy()` 的幂等性（文档称幂等但无守卫、不清 `_hwnd`）。
+
+### 验收标准
+
+- [ ] 跨线程误用能被断言捕获；
+- [ ] 全屏切换不阻塞消息循环；
+- [ ] 重复 destroy 不向失效句柄发消息；
+- [ ] 真实窗口冒烟测试通过。
+
+---
+
+## T3.5 headless 一致性测试增强
+
+**优先级**：P2  
+**依赖**：无
+
+### 背景
+
+- `HeadlessRunner.set_dpi_scale` 只改 runner 字段，不更新 window/renderer/context；
+- `HeadlessRenderer` 未覆写分层协议，DComp 相关一致性不在矩阵内；
+- conformance 的 D2D context 使用 `D2DGraphicsContext(None)`，draw 实际是 no-op。
+
+### 内容
+
+1. DPI 缩放贯穿 runner → window → renderer → context，并增加断言。
+2. 增加 headless 分层协议模拟（可选），或明确“分层协议仅 DComp 测试”的边界。
+3. conformance 增加真实绘制断言（可用 headless 记录调用序列，而不是 no-op）。
+4. 为 `HeadlessRenderer.get_performance_stats` 返回真实统计（当前把刷新率当 fps）。
+
+### 验收标准
+
+- [ ] DPI 测试能观察到实际缩放；
+- [ ] conformance 对绘制的断言不再是 no-op；
+- [ ] 文档说明哪些协议 headless 不覆盖。
+
+---
+
+# Phase 4：结构与一致性（P2）
+
+## T4.1 拆分 Window
+
+**优先级**：P2  
+**依赖**：T1 完成  
+**建议改动面**：`src/tiny_gui/ui/window.py`
+
+### 当前问题
+
+约 2601 行 / 140 个方法，混合：平台转发、事件路由、焦点、overlay host、托盘、帧调度、关闭销毁。
+
+### 推荐拆分
+
+1. `WindowEventRouter`：事件分发 / 捕获冒泡 / 悬停追踪（可复用 `EventDispatcher`）。
+2. `WindowPlatformFacade`：平台窗口 API 转发（当前大量直接委托）。
+3. `WindowTrayController`：托盘相关（可下沉到 platform）。
+4. `WindowRenderPipeline`：分层视觉组声明、脏区上报、绘制循环。
+5. `Window` 保留：生命周期、公开 API、依赖组装。
+
+### 验收标准
+
+- [ ] `window.py` 行数显著下降（目标 < 1500，分阶段）；
+- [ ] 公开 API 不变；
+- [ ] 事件 / 浮层 / 帧调度测试全通过；
+- [ ] 性能基线无显著回归。
+
+---
+
+## T4.2 拆分 Input（IME / 选区 / 撤销状态机）
+
+**优先级**：P2  
+**依赖**：T1 完成  
+**建议改动面**：`src/tiny_gui/ui/form/input.py`
+
+### 当前问题
+
+约 2543 行，属性、布局、渲染、IME、撤销、剪贴板、选区全部在一个类。
+
+### 推荐拆分
+
+1. `InputTextModel`：文本、光标、选区、行/列映射；
+2. `InputImeController`：IME 组合、候选窗口位置、事件；
+3. `InputHistory`：撤销/重做栈；
+4. `Input`：布局、渲染、事件编排、公开 API。
+
+### 验收标准
+
+- [ ] 输入 / IME / 撤销 / 选区测试全通过；
+- [ ] 行为不变；
+- [ ] 每一步独立提交，避免大爆炸式重写。
+
+---
+
+## T4.3 拆分 D2D / DComp 渲染器
+
+**优先级**：P2  
+**依赖**：T3.2–T3.3  
+**建议改动面**：`platform/windows/d2d_renderer.py`、`dcomp_renderer.py`
+
+### 推荐拆分
+
+- COM/vtable/封装基础设施；
+- Path 实现；
+- WIC / 图像解码；
+- `D2DGraphicsContext`；
+- `D2DRenderer`；
+- DComp 层状态 / 设备 bundle / 合成器。
+
+### 验收标准
+
+- [ ] 行为不变；
+- [ ] 真实窗口冒烟 + conformance 通过；
+- [ ] 每个子模块有独立测试或至少直接覆盖。
+
+---
+
+## T4.4 主题快照收口 + 值对象不可变
+
+**优先级**：P2  
+**依赖**：无  
+**建议改动面**：`src/tiny_gui/theme/*`、`src/tiny_gui/core/graphics.py`、`ui/display/card.py`、`ui/chart/chart.py`
+
+### 问题
+
+1. `theme_manager` 是进程级可变单例；`Card`/`Chart` 在构造期烘焙主题值，只在 `on_mount` 注册监听，构造后/卸载期间切主题会导致重新挂载仍是旧色。
+2. `Theme.overrides` 在派生之后覆盖，覆盖 `primary` 不会重算 `primary_light9` 等派生 token。
+3. `Color` / `Rect` 文档称不可变，但可被赋值；`Color.from_hex` 的 LRU 返回共享实例。
+
+### 实施步骤
+
+1. 冻结 `Color` / `Rect` / `Font`（禁止 `__setattr__`，缓存字段在构造期完成），修复受影响的测试。
+2. 组件不要在 `__init__` / `_build` 中缓存主题值；统一在 render/layout 读取，或挂载时强制刷新。
+3. Card/Chart 在 `on_mount` 时主动重建一次，确保构造后切主题也能生效。
+4. 明确 `overrides` 语义：
+   - 方案 A：只允许 seed 级覆盖，派生 token 由 seeds 重算；
+   - 方案 B：保留最终覆盖，但在文档中明确“不重算派生 token”，并加测试。
+5. 若未来需要 per-window 主题，单独 ADR（当前单窗口可暂不做）。
+
+### 验收标准
+
+- [ ] `Color` / `Rect` 不可变；
+- [ ] 构造后切主题、卸载期间切主题、重新挂载后颜色正确；
+- [ ] `overrides` 行为有文档与测试；
+- [ ] 无硬编码颜色。
+
+---
+
+## T4.5 属性模型收敛
+
+**优先级**：P2  
+**依赖**：无  
+**建议改动面**：`ui/core.py`、`ui/attributes.py`、`ui/form/input.py`、`core/binding.py`
+
+### 问题
+
+- 同时存在 `_wrap_property_setter` 包装 property 与 `reactive_attr` descriptor；
+- `Component.__init__` 对两类属性分别特殊处理；
+- `binding._get_original_setter` 需要识别 `_original_fset` 与 `_raw_setter`；
+- `Input.padding_x` 的 getter 返回 `effective_padding_x`，读到的不是写入值。
+
+### 实施步骤
+
+1. 盘点手写 property，按 `agents.md` §12 决策树标记可迁移项。
+2. 逐步迁移到 `reactive_attr`；保留有额外逻辑的 property。
+3. 修正 `Input.padding_x/padding_y`：getter 返回原始值，另设 `effective_padding_x/y` 只读属性。
+4. 统一 `__init__` kwargs 的属性识别逻辑，减少两套分支。
+5. 加属性行为测试：赋静态值 / 响应式值 / 运行时切换 / unmount-remount。
+
+### 验收标准
+
+- [ ] 不改变组件公开属性语义；
+- [ ] `padding_x` 读写一致；
+- [ ] 两套机制的识别逻辑集中到一处；
+- [ ] 全量测试通过。
+
+---
+
+## T4.6 core 设施边角语义
+
+**优先级**：P2  
+**依赖**：无
+
+### 子项（每项独立提交）
+
+1. **Store 子代理陈旧**：父容器替换后，已持有的子代理仍指向旧 raw；明确 `reconcile` / 整表替换的失效边界并加测试。
+2. **Store 键与方法名冲突**：`__getattr__` 只在常规查找失败时触发，键名 `items/keys/get` 会被方法遮蔽；文档说明或提供 `store["items"]` 统一入口。
+3. **Selector 节点无淘汰**：`_nodes` 对见过的 key 永久保留；流式 id 场景增加淘汰/重置 API。
+4. **Scheduler transient 去重**：`add_transient_callback` 同一回调重复注册会执行多次；确认是否需要去重。
+5. **AnimationManager 死字段/状态自洽**：`_target_fps` / `_frame_interval` 是否仍有意义；暂停时 `has_active_animations()` 的语义。
+
+### 验收标准
+
+- [ ] 每项有明确行为文档与测试；
+- [ ] 不引入全局可变状态的新问题。
+
+---
+
+# Phase 5：验证与文档（P1/P2）
+
+## T5.1 mypy 收敛 platform
+
+**优先级**：P1  
+**依赖**：T3 主要任务完成后  
+**建议改动面**：`pyproject.toml`、`src/tiny_gui/platform/*`
+
+### 背景
+
+`mypy` 对 `tiny_gui.platform.*` 整体 `ignore_errors = true`，而这是 ctypes / COM / 生命周期风险最高的区域。
+
+### 实施步骤
+
+1. 先摘除 `platform.headless.*`；
+2. 再按子模块摘除 `platform.windows`（建议顺序：`renderer_factory`、`capabilities`、`window.py`、`system.py`、`d2d_renderer.py`、`dcomp_renderer.py`）；
+3. 为 ctypes 调用补最小类型注解 / `Protocol` / `cast`；
+4. 每个模块独立提交，保持 `mypy src` 0 错误。
+
+### 验收标准
+
+- [ ] 至少 `platform.headless` 与 `platform.windows` 的非渲染模块摘除 `ignore_errors`；
+- [ ] 全量 mypy 0 错误；
+- [ ] 不通过 `# type: ignore` 大面积压制（需统计新增 ignore 数量）。
+
+---
+
+## T5.2 mypy 收敛 virtual_table mixin
+
+**优先级**：P2  
+**依赖**：可与 T4.3 并行
+
+### 实施步骤
+
+1. 为各 mixin 方法标注 `self: "VirtualTable"`；
+2. 使用 `TYPE_CHECKING` 导入宿主类，避免运行时循环；
+3. 逐个 mixin 摘除 `ignore_errors`；
+4. 修复暴露出的真实类型问题（不要只加 ignore）。
+
+### 验收标准
+
+- [ ] `pyproject.toml` 中 virtual_table 的 `ignore_errors` 被移除；
+- [ ] mypy 0 错误；
+- [ ] virtual_table 测试全通过。
+
+---
+
+## T5.3 真实后端测试
+
+**优先级**：P1  
+**依赖**：T3.2–T3.4
+
+### 内容
+
+1. 真实窗口创建 → 绘制 → resize → 最小化 → 恢复 → 关闭 → 重建；
+2. DComp 分层渲染：脏层局部重绘、隐藏层清屏；
+3. D2D / DComp 设备丢失注入；
+4. DPI 切换 / 多显示器；
+5. 窗口销毁后 COM / 工厂资源无泄漏。
+
+### 执行策略
+
+- CI 默认仍跑 headless；
+- Windows 真实后端测试可用 marker（如 `@pytest.mark.windows_gui`）按需运行；
+- 无法自动化的场景写入 `docs/` 手动验证清单。
+
+### 验收标准
+
+- [ ] 至少覆盖真实窗口生命周期、DComp 分层、设备丢失注入；
+- [ ] 手动验证清单可执行；
+- [ ] 不把 `time.sleep` 当作同步手段。
+
+---
+
+## T5.4 文档同步与 `agents.md` 收敛
+
+**优先级**：P2  
+**依赖**：T1–T4 主要行为稳定后
+
+### 已知漂移
+
+- `docs/GUIDE_rendering.md` 仍描述内存 DC + BitBlt，实际是 D2D DC Render Target；
+- `docs/GUIDE_event_priority.md` / `docs/GUIDE_animation.md` 仍写 `WindowManager.schedule_repaint(hwnd)`；
+- `README.md` 仍有旧坐标转换 / WindowManager 表述；
+- `agents.md` 已约 149KB，包含大量实现细节，存在“第二份规范”漂移风险。
+
+### 实施步骤
+
+1. 全仓检索过时术语：`BitBlt`、`memory_dc`、`WindowManager.schedule_repaint`、`WindowManager 转换坐标`；
+2. 更新文档，确保与当前代码一致；
+3. 把 `agents.md` 拆为：
+   - 不可协商的架构规则 / 禁则；
+   - 指向 `docs/GUIDE_*` 的实现细节；
+4. 在文档中加入“最后校验日期 / 对应版本”。
+
+### 验收标准
+
+- [ ] 上述过时表述清零；
+- [ ] `agents.md` 明显瘦身，规则与教程分离；
+- [ ] 文档中的类名/方法名可被 `grep` 验证存在。
+
+---
+
+## T5.5 测试稳定性
+
+**优先级**：P2  
+**依赖**：无
+
+### 内容
+
+1. 替换 `time.sleep`（当前约 44 处）为可注入 scheduler / 手动推进 / 事件等待；
+2. 清理 `monkeypatch` + `object.__new__` 造半初始化对象的测试，尽量走真实构造；
+3. 统一重置全局状态（`_current_window`、`_system_instance`、共享工厂、measure cache）的 fixture；
+4. 标记慢测试，避免无意义地拉长全量回归。
+
+### 验收标准
+
+- [ ] 全量测试在 30s 内稳定通过；
+- [ ] 连续跑 10 次无随机失败；
+- [ ] `time.sleep` 数量显著下降（目标 < 10）。
+
+---
+
+# 6. 已知但暂不处理
+
+以下问题已确认，但优先级低于上述任务，避免扩大范围：
+
+| 问题 | 原因 / 处理建议 |
+|:---|:---|
+| GridView STRETCH 事后改写 bounds | 需要先复现具体错位场景，再决定是否重构；可另开任务 |
+| 虚拟表格 3 轮迭代收敛 | 与虚拟表格 mixin 类型收敛一起做，避免双重改动 |
+| 组件硬编码尺寸（Select 160、Menu 240、Tabs 300/50、Component 默认 100×30） | 低风险，逐步迁移到 metrics/token |
+| 单窗口架构限制 | 已在 `agents.md` 记录；多窗口需独立 ADR |
+| Store `unwrap` / 路径订阅的高级语义 | 属于 API 设计问题，非当前架构阻塞 |
+| 主题 per-window 隔离 | 依赖多窗口决策，暂不做 |
+
+---
+
+# 7. 证据索引（执行前请重新确认）
+
+> 行号为评估时定位，代码变动后可能漂移；用符号名重新搜索。
+
+| 主题 | 位置 |
+|:---|:---|
+| memo 注册到当前 owner | `src/tiny_gui/core/reactive.py`：`MemoNode.__init__`、`create_memo` |
+| 控制流 untrack 重建 | `src/tiny_gui/ui/control_flow/for_each.py`：`_rebuild_children` |
+| 绑定只清理 effect | `src/tiny_gui/core/binding.py`：`bind()` |
+| Owner.dispose 清空 sources | `src/tiny_gui/core/reactive.py`：`Owner.dispose` |
+| `all_children` 拼接 | `src/tiny_gui/ui/core.py`：`all_children` |
+| `virtual_children` 契约 | `src/tiny_gui/ui/core.py`：`virtual_children` docstring |
+| For 返回 `_children` | `src/tiny_gui/ui/control_flow/for_each.py`：`virtual_children` |
+| Visible 返回 `_children` | `src/tiny_gui/ui/effects/visible.py`：`virtual_children` |
+| Show 双列表 | `src/tiny_gui/ui/control_flow/show.py`：`_rebuild_children` |
+| Card 裸改子列表 | `src/tiny_gui/ui/display/card.py`：`_build` |
+| Select 裸移除 / 手工布局 | `src/tiny_gui/ui/form/select.py`：`_rebuild`、`layout`、`hit_test` |
+| Tabs 裸改标题 | `src/tiny_gui/ui/navigation/tabs.py`：`_rebuild_tabs` |
+| 浮层 push/dispose | `ui/form/select.py`、`ui/navigation/menu.py`、`ui/form/_picker_base.py`、`ui/feedback/tooltip.py`、`ui/feedback/popover.py` |
+| ContentStack 死方法 | `src/tiny_gui/core/content_stack.py`：`hit_test`、`find_component_at` |
+| OverlayManager 改父指针 | `src/tiny_gui/ui/overlay/overlay_manager.py`：`_detach_from_old_parent` |
+| 主题单例 | `src/tiny_gui/theme/manager.py`：`theme_manager` |
+| overrides 后置 | `src/tiny_gui/theme/theme.py`：`_apply_overrides` |
+| Color 可变 / 缓存 | `src/tiny_gui/core/graphics.py`：`Color.__slots__`、`from_hex` |
+| 渲染接口 hwnd | `src/tiny_gui/platform/rendering.py`：`begin_paint`、`mark_layer_dirty` |
+| UI 直接用 hwnd | `src/tiny_gui/ui/core.py`：测量上下文相关方法 |
+| D2D 工厂释放 | `src/tiny_gui/platform/windows/d2d_renderer.py`：`shutdown` |
+| DComp EndDraw | `src/tiny_gui/platform/windows/dcomp_renderer.py`：`end_paint_layer` |
+| unmount 顺序 | `src/tiny_gui/ui/core.py`：`unmount` |
+| Timer 清空 | `src/tiny_gui/core/timer_manager.py`：`clear_all_timers`、`set_interval` |
+| mypy 忽略 | `pyproject.toml`：`tiny_gui.platform.*`、`virtual_table.*` |
+| conformance 空上下文 | `tests/platform/conformance/conftest.py`：`D2DGraphicsContext(None)` |
+| 文档漂移 | `docs/GUIDE_rendering.md`、`docs/GUIDE_event_priority.md`、`docs/GUIDE_animation.md` |
+
+---
+
+# 8. 变更记录
+
+| 日期 | 变更 | 执行者 |
+|:---|:---|:---|
+| 2026-10-24 | T1.1 完成：控制流 owner-scoped builder + memo remount 重建 + resource 无主警告；修复总览表 T1 行缺失 | — |
+| 2026-10-24 | 初始版本：基于整体架构评估生成 | — |
+
+---
+
+## 9. 给执行 AI 的最后提醒
+
+- **不要一次性修完所有问题**。每个任务都有失败模式和测试要求，按顺序做。
+- **不要用 `--no-verify` 或跳过测试**。
+- **不要删除未知文件或覆盖用户未提交的改动**。
+- 如果任务前提与代码现状不符，标记 `[!]`，写清证据，不要强行修改。
+- 如果实现方案与本文推荐不同，在任务下补充“方案偏差与理由”，并确保验收标准仍满足。

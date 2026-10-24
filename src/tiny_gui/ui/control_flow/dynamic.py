@@ -7,6 +7,7 @@ props dict 透传构造参数（值可为响应式 getter，由目标组件自�
 
 from typing import Any, Callable, Dict, List, Optional
 
+from ...core.reactive import Owner
 from ..core import Component
 from ._base import _SingleChildControlFlow
 
@@ -75,6 +76,8 @@ class Dynamic(_SingleChildControlFlow):
         self._component = None
         self._props = {}
         self._current_children: List[Component] = []
+        # 当前组件子树的 owner（builder 内 memo/resource 随类型切换销毁）
+        self._child_owner: Optional[Owner] = None
 
         # property 参数走 setter
         self.props = props if props is not None else {}
@@ -91,8 +94,14 @@ class Dynamic(_SingleChildControlFlow):
                 f"Dynamic 的 component 必须是 Component 类或工厂函数，收到 {type(factory).__name__}"
             )
 
-        child = self._run_builder(factory, **self.props)
+        owner = self._create_subtree_owner()
+        try:
+            child = self._run_builder(factory, **self.props, _owner=owner)
+        except Exception:
+            self._release_subtree_owner(owner)
+            raise
         if not isinstance(child, Component):
+            self._release_subtree_owner(owner)
             raise ValueError(
                 f"Dynamic 的 component 构造结果必须是 Component 实例，实际返回: {type(child).__name__}"
             )
@@ -101,6 +110,7 @@ class Dynamic(_SingleChildControlFlow):
         self._mount_child(child)
         self._current_children.append(child)
         self._children.append(child)
+        self._child_owner = owner
         self.visible = True
         self.request_layout()
 
@@ -111,6 +121,8 @@ class Dynamic(_SingleChildControlFlow):
             if child in self._children:
                 self._children.remove(child)
         self._current_children.clear()
+        self._release_subtree_owner(self._child_owner)
+        self._child_owner = None
         self.request_layout()
 
     def mount(self):

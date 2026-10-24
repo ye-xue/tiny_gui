@@ -8,7 +8,7 @@ Switch 负责评估与构建，Match 只是轻量分支描述符（见 match.py�
 from typing import Callable, List, Optional
 
 from ...core.logger import logger
-from ...core.reactive import create_effect, is_reactive
+from ...core.reactive import Owner, create_effect, is_reactive
 from ..core import Component
 from ._base import _SingleChildControlFlow
 from .match import Match
@@ -137,6 +137,8 @@ class Switch(_SingleChildControlFlow):
         # _current_children 最多只持有一个元素（builder 返回单个 Component），
         # 保留 list 命名以与基类 children 机制一致。
         self._current_children: List[Component] = []
+        # 当前分支子组件的子树 owner（builder 内 memo/resource 随分支切换销毁）
+        self._child_owner: Optional[Owner] = None
         self._cleanup_fn: Optional[Callable[[], None]] = None
         # 当前命中分支的标识（cases 索引 / _FALLBACK_BRANCH / None 无命中）。
         # 响应式模式下以"命中分支标识是否变化"作为重建判据，而非子组件实例 identity。
@@ -146,14 +148,35 @@ class Switch(_SingleChildControlFlow):
         self.cases = cases
         self.fallback = fallback
 
-    def _evaluate(self):
-        """评估 cases + fallback，返回 (命中分支标识, 分支组件或 None)
+    def _build_branch(self, builder, *args, label: str = "Match.builder"):
+        """在独立子树 owner 内执行分支 builder，返回 (组件或 None, owner)"""
+        owner = self._create_subtree_owner()
+        try:
+            component = self._run_builder(builder, *args, _owner=owner)
+        except Exception:
+            self._release_subtree_owner(owner)
+            raise
+        if component is None:
+            # 分支放弃：同时释放该次 builder 内创建的节点
+            self._release_subtree_owner(owner)
+            return None, None
+        if not isinstance(component, Component):
+            self._release_subtree_owner(owner)
+            raise TypeError(
+                f"Switch 的 {label} 必须返回 Component 实例（或 None 表示放弃该分支），"
+                f"实际返回: {type(component).__name__}"
+            )
+        return component, owner
 
-        - 无匹配时返回 (None, None)
+    def _evaluate(self):
+        """评估 cases + fallback，返回 (命中分支标识, 分支组件或 None, owner)
+
+        - 无匹配时返回 (None, None, None)
         - 条件读取在 effect 追踪上下文中进行（条件信号是唯一应触发重评估的依赖）
-        - builder 在 untrack 中执行（由 ``Component._run_builder`` 统一保证）：
-          分支内读取的信号不会成为 update_branch effect 的依赖，避免无关信号
-          写入触发子组件重建（数据响应由子组件自身的属性绑定承担）
+        - builder 在所属子树 owner 作用域内执行（由 ``Component._run_builder``
+          统一保证）：分支内读取的信号不会成为 update_branch effect 的依赖，
+          而 builder 内创建的 memo/effect/resource 归属该 owner，分支切换或
+          放弃时级联释放（ADR 0001）
         - builder 返回 None 视为该分支放弃，继续尝试后续分支
         - builder 返回非 Component 且非 None 的值视为错误，立即抛 TypeError
         """
@@ -170,28 +193,18 @@ class Switch(_SingleChildControlFlow):
             if not case.builder:
                 continue
 
-            component = self._run_builder(case.builder)
+            component, owner = self._build_branch(case.builder)
             if component is None:
                 continue
-            if not isinstance(component, Component):
-                raise TypeError(
-                    f"Switch 的 Match.builder 必须返回 Component 实例（或 None 表示放弃该分支），"
-                    f"实际返回: {type(component).__name__}"
-                )
-            return index, component
+            return index, component, owner
 
         if self._fallback is not None:
             fallback = self._fallback
-            component = self._run_builder(fallback)
+            component, owner = self._build_branch(fallback, label="fallback")
             if component is not None:
-                if not isinstance(component, Component):
-                    raise TypeError(
-                        f"Switch 的 fallback 必须返回 Component 实例，"
-                        f"实际返回: {type(component).__name__}"
-                    )
-                return _FALLBACK_BRANCH, component
+                return _FALLBACK_BRANCH, component, owner
 
-        return None, None
+        return None, None, None
 
     def _rebuild_subscription(self):
         """清理旧 effect 和子组件，重新评估"""
@@ -209,16 +222,18 @@ class Switch(_SingleChildControlFlow):
         if has_reactive:
 
             def update_branch():
-                matched_branch, matched = self._evaluate()
+                matched_branch, matched, owner = self._evaluate()
                 if matched_branch == self._last_matched_branch:
                     # 分支未变：保留现有子组件（SolidJS 非 keyed 语义），
                     # 分支内数据变化由子组件自身的属性绑定承担
+                    self._release_subtree_owner(owner)
                     return
                 self._last_matched_branch = matched_branch
                 self._destroy_child()
                 if matched is not None:
-                    self._create_child(matched)
+                    self._create_child(matched, owner)
                 else:
+                    self._release_subtree_owner(owner)
                     self.request_layout()
 
             # detached=True：update_branch 重跑时不应级联销毁上一轮在 owner
@@ -228,18 +243,21 @@ class Switch(_SingleChildControlFlow):
             # 不再额外手动调用（避免 builder 双重执行）。
             self._cleanup_fn = create_effect(update_branch, detached=True)
         else:
-            matched_branch, matched = self._evaluate()
+            matched_branch, matched, owner = self._evaluate()
             self._last_matched_branch = matched_branch
             if matched is not None:
-                self._create_child(matched)
+                self._create_child(matched, owner)
+            else:
+                self._release_subtree_owner(owner)
 
-    def _create_child(self, child):
+    def _create_child(self, child, owner: Optional[Owner] = None):
         child.parent = self
 
         self._mount_child(child)
 
         self._current_children.append(child)
         self._children.append(child)
+        self._child_owner = owner
 
         self.request_layout()
 
@@ -251,6 +269,8 @@ class Switch(_SingleChildControlFlow):
                 self._children.remove(child)
 
         self._current_children.clear()
+        self._release_subtree_owner(self._child_owner)
+        self._child_owner = None
 
     def mount(self):
         super().mount()

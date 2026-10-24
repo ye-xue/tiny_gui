@@ -87,6 +87,8 @@ class ErrorBoundary(_SingleChildControlFlow):
         self._fallback = fallback
         self._current_children: List[Component] = []
         self._boundary_owner = None
+        # fallback 子树的 owner（child 子树归属 _boundary_owner）
+        self._child_owner: Optional[Owner] = None
         self._showing: Optional[str] = None  # "child" / "fallback" / None
         self._building = False
         self._error_getter, self._set_error = create_signal(cast(Optional[BaseException], None))
@@ -126,6 +128,8 @@ class ErrorBoundary(_SingleChildControlFlow):
         try:
             owner = create_owner()
             owner.error_handler = self._handle_error
+            if self._lifecycle_owner is not None:
+                self._lifecycle_owner.add_child(owner)
             self._boundary_owner = owner
             with owner_scope(owner):
                 # _keep_owner=True：子树内 effect 需注册到边界 owner 做错误路由
@@ -161,33 +165,41 @@ class ErrorBoundary(_SingleChildControlFlow):
             self._showing = None
             self.visible = False
             return
-        child = self._run_builder(self._fallback, exc)
+        owner = self._create_subtree_owner()
+        try:
+            child = self._run_builder(self._fallback, exc, _owner=owner)
+        except Exception:
+            self._release_subtree_owner(owner)
+            raise
         if not isinstance(child, Component):
+            self._release_subtree_owner(owner)
             raise TypeError(
                 f"ErrorBoundary 的 fallback 必须返回 Component 实例，实际返回: {type(child).__name__}"
             )
-        self._attach_child(child, "fallback")
+        self._attach_child(child, "fallback", owner)
 
-    def _attach_child(self, child: Component, showing: str) -> None:
+    def _attach_child(self, child: Component, showing: str, owner: Optional[Owner] = None) -> None:
         child.parent = self
         self._mount_child(child)
         self._current_children.append(child)
         self._children.append(child)
+        self._child_owner = owner
         self._showing = showing
         self.visible = True
         self.request_layout()
 
     def _destroy_child(self) -> None:
         # 边界 owner 销毁：级联清理子树内 effect（含 error_handler 挂载点）
-        if self._boundary_owner is not None:
-            self._boundary_owner.dispose()
-            self._boundary_owner = None
+        self._release_subtree_owner(self._boundary_owner)
+        self._boundary_owner = None
         for child in self._current_children:
             if hasattr(child, "unmount"):
                 child.unmount()
             if child in self._children:
                 self._children.remove(child)
         self._current_children.clear()
+        self._release_subtree_owner(self._child_owner)
+        self._child_owner = None
         self.request_layout()
 
     # ---------------- 生命周期 ----------------
