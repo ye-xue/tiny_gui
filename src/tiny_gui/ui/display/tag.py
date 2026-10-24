@@ -94,12 +94,10 @@ class Tag(Component):
             if not self._close_icon:
                 # color=None：关闭图标颜色跟随主题（hover 时 render 中实时调整）
                 self._close_icon = Close(size=self.effective_close_size, color=None)
-                self._close_icon.parent = self
-                self._children.append(self._close_icon)
+                self.add_child(self._close_icon)
         else:
             if self._close_icon:
-                if self._close_icon in self._children:
-                    self._children.remove(self._close_icon)
+                self.remove_child(self._close_icon)
                 self._close_icon = None
         self.request_layout()
 

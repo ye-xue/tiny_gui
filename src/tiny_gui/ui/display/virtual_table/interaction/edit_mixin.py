@@ -97,8 +97,7 @@ class VirtualTableEditMixin:
         self._editor_component = self._create_editor_component(col, old_value)
         # 将编辑器加入组件树（自然接收键盘/鼠标事件）并请求焦点
         if self._editor_component is not None:
-            self._editor_component.parent = self
-            self._children.append(self._editor_component)
+            self.add_child(self._editor_component)
             window = self.get_root_window()
             if window:
                 window.focus_manager.register(self._editor_component)
@@ -224,14 +223,10 @@ class VirtualTableEditMixin:
         )
         self._redo_history.clear()
 
-        # 从组件树移除编辑器并清除焦点
+        # 从组件树移除编辑器（卸载并清理焦点/绑定）
         if self._editor_component is not None:
             if self._editor_component in self._children:
-                self._children.remove(self._editor_component)
-            self._editor_component.parent = None
-            window = self.get_root_window()
-            if window and window.focus_manager.get_focused() is self._editor_component:
-                window.focus_manager.clear_focus()
+                self.remove_child(self._editor_component)
 
         # 更新数据
         row_data[col.key] = new_value
@@ -249,14 +244,10 @@ class VirtualTableEditMixin:
 
     def _cancel_edit(self):
         """取消编辑"""
-        # 从组件树移除编辑器并清除焦点
+        # 从组件树移除编辑器（卸载并清理焦点/绑定）
         if self._editor_component is not None:
             if self._editor_component in self._children:
-                self._children.remove(self._editor_component)
-            self._editor_component.parent = None
-            window = self.get_root_window()
-            if window and window.focus_manager.get_focused() is self._editor_component:
-                window.focus_manager.clear_focus()
+                self.remove_child(self._editor_component)
         self._editing_cell = None
         self._editing_value = ""
         self._edit_error = None

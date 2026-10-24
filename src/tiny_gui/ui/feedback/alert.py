@@ -252,10 +252,9 @@ class Alert(Component):
             padding=0,
         )
 
-        if self._root and self._root in self._children:
-            self._children.remove(self._root)
+        old_root = self._root
         theme = theme_manager.current_theme
-        self._root = Container(
+        new_root = Container(
             child=content_row,
             padding=(theme.alert_padding_h, theme.alert_padding_v, theme.alert_padding_h, theme.alert_padding_v),
             color=colors["bg"],
@@ -263,8 +262,12 @@ class Alert(Component):
             border_width=1,
             border_radius=theme.border_radius_sm,
         )
-        self._children.append(self._root)
-        self._root.parent = self
+        if old_root is not None and old_root in self._children:
+            # 运行期重建：旧 root 走卸载（on_unmount / 绑定清理），新 root 立即挂载
+            self.replace_child(old_root, new_root)
+        else:
+            self.add_child(new_root)
+        self._root = new_root
 
         if self.is_mounted:
             self.request_layout()

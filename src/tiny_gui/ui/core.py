@@ -1504,6 +1504,18 @@ class Component:
             self._children.remove(child)
             child.parent = None
 
+    def detach_child(self, child: "Component"):
+        """从子组件列表摘除但**不卸载**（跨树转移用）。
+
+        用于把仍存活的子组件转移到新父组件，保留挂载状态、绑定与焦点：
+        摘除后应尽快用 ``add_child`` / ``insert_child`` 挂到新父组件。
+        销毁语义请用 ``remove_child``。
+        """
+        if child in self._children:
+            self._children.remove(child)
+        if child.parent is self:
+            child.parent = None
+
     def clear_children(self):
         """
         清空所有子组件

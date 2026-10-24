@@ -70,7 +70,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | ID | 优先级 | 任务 | 依赖 | 状态 |
 |:---|:---|:---|:---|:---|
 | T1.1 | P0 | 响应式节点所有权闭环 | — | [x] |
-| T1.2 | P0 | 动态子树重建统一走挂载/卸载 API | T1.1 | [ ] |
+| T1.2 | P0 | 动态子树重建统一走挂载/卸载 API | T1.1 | [x] |
 | T1.3 | P1 | 控制流 `virtual_children` 与 `_children` 去重 | T1.2 | [ ] |
 | T1.4 | P0 | `unmount` 异常安全 + TimerManager 清理语义 | T1.1 | [ ] |
 | T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [ ] |
@@ -218,11 +218,11 @@ T4 的拆分任务与 T5 可与 T2/T3 并行，但不要跨越 T1 的生命周�
 
 ### 验收标准
 
-- [ ] Card 切主题后，新子树全部已挂载，旧子树全部已卸载。
-- [ ] Select 过滤/选项变化后，filter input 的绑定仍有效，旧选项行全部卸载。
-- [ ] Tabs 标题重建后，旧标题卸载、新标题挂载。
-- [ ] 运行期不再出现直接 `_children.remove/append`（构造期除外，并在代码注释说明）。
-- [ ] 全量门禁通过。
+- [x] Card 切主题后，新子树全部已挂载，旧子树全部已卸载。
+- [x] Select 过滤/选项变化后，filter input 的绑定仍有效，旧选项行全部卸载。
+- [x] Tabs 标题重建后，旧标题卸载、新标题挂载。
+- [x] 运行期不再出现直接 `_children.remove/append`（构造期除外，并在代码注释说明）。
+- [x] 全量门禁通过。
 
 ### 测试建议
 
@@ -230,6 +230,34 @@ T4 的拆分任务与 T5 可与 T2/T3 并行，但不要跨越 T1 的生命周�
 - `tests/ui/form/test_select_rebuild_lifecycle.py`
 - `tests/ui/navigation/test_tabs_lifecycle.py`
 - 统一断言工具：`assert_subtree_mounted(component)` / `assert_subtree_unmounted(component)`。
+
+### 实现方案与落地（2026-10-24）
+
+- **`Component.detach_child(child)`（新增）**：从 `_children` 摘除并把 `parent` 置空，但**不卸载**（不清绑定、不触发 `on_unmount`）。用于跨子树转移仍存活的子组件（Select 下拉重建时保留 filter input）。
+- **运行期整树替换**：`Card._build()`、`Alert._rebuild()`、`Breadcrumb._rebuild()` 统一为「构造新 root → `replace_child(old_root, new_root)`（旧 root 已挂载时）/ `add_child(new_root)`（首次）」。旧 root 走完整 `unmount`，新 root 由父组件自动挂载。
+- **Tabs**：`_rebuild_tab_titles()` 先对旧标题逐项 `remove_child`（卸载），再按索引 `insert_child` 新标题。
+- **Tag**：`closable` setter 由裸 `append`/`remove` 改为 `add_child` / `remove_child`。
+- **Select trigger**：`_rebuild_trigger()` 用 `replace_child(old_trigger, new_trigger)` 替换。
+- **Select 下拉面板**：`_SelectOverlay._rebuild()` 先把复用的 filter input 从旧面板 `detach_child`（保持已挂载、文本/焦点/绑定不变），再 `replace_child(old_panel, new_panel)`；关闭态用 `clear_children()` 统一卸载。
+- **VirtualTable 编辑器**：挂载/移除编辑器改走 `add_child` / `remove_child`。
+- **测试**：`tests/ui/_lifecycle_probe.py` 提供记录 mount/unmount 次数的探针；新增 6 个测试文件（Card、Tag、Alert、Breadcrumb、Tabs、Select），共 8 个用例，先失败后修复。
+
+### 方案偏差与理由
+
+- **保留控制流组件与 `OverlayManager` 的直接 `_children` 写入**：控制流（`For` / `Index` / `Show` / `Switch` / `Dynamic` / `Provider` / `Suspense` / `ErrorBoundary`）维护 `_current_children` 平行列表与 `virtual_children`，属于 T1.3 的去重范围；`OverlayManager` 的 layer 列表是宿主内部结构，属于 T2 范围。两者均不在运行期普通组件重建路径上。
+- **构造期直接 `self._children.append(...)` 未全部改写**：`effects/*`、`Badge`、`Carousel`、`Drawer`、`Tooltip`、`Popover`、`Shortcuts`、`Actions` 等在 `__init__` 中挂子组件时父组件必然未挂载，直接 append 无生命周期风险；改写为 `add_child` 会引入无收益的构造期调用。保持原状并在审计中归类为构造期。
+- **未新增 `_replace_root` 辅助方法**：三个组件的替换逻辑只有 5 行，直接内联 `replace_child` / `add_child` 分支，避免为三处调用引入抽象。
+
+### 性能基准说明
+
+- `S5_list_1000_plain`（1000 项 ListView 全量布局）当前实测 `perf_avg ≈ 8.2–8.7ms`，基线 `6.07ms`。用临时 worktree 在 **T1.1 提交 `cbff623`** 与 **T1 之前提交 `c5d33da`** 上以相同命令复测，分别为 `8.48ms` / `8.27ms`，证明偏差来自机器状态（基线记录于 2026-09-20），与 T1.2 改动无关。未修改 `benchmarks/baseline.json`。
+- `S1_flat_1000` 无功能回归（仅内存 `-7.5%`）。
+
+### 遗留问题
+
+- 控制流组件的 `_children` 直接写入与 `virtual_children` 双份存储移交 T1.3。
+- `OverlayManager` 的 layer 列表增删移交 T2。
+- `assert_subtree_mounted` / `assert_subtree_unmounted` 通用断言工具移交 T1.5（本任务测试使用本地探针）。
 
 ---
 
@@ -975,6 +1003,7 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 | 日期 | 变更 | 执行者 |
 |:---|:---|:---|
+| 2026-10-24 | T1.2 完成：运行期子树重建统一走 add/remove/replace_child，新增 detach_child 保留 Select filter input；6 个测试文件 8 用例；基准偏差经三提交对比确认与改动无关 | — |
 | 2026-10-24 | T1.1 完成：控制流 owner-scoped builder + memo remount 重建 + resource 无主警告；修复总览表 T1 行缺失 | — |
 | 2026-10-24 | 初始版本：基于整体架构评估生成 | — |
 

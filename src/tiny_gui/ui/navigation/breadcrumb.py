@@ -126,11 +126,14 @@ class Breadcrumb(Component):
                 )
                 row_children.append(sep_text)
 
-        if self._root and self._root in self._children:
-            self._children.remove(self._root)
-        self._root = Row(children=row_children, spacing=0, padding=0)
-        self._children.append(self._root)
-        self._root.parent = self
+        old_root = self._root
+        new_root = Row(children=row_children, spacing=0, padding=0)
+        if old_root is not None and old_root in self._children:
+            # 运行期重建：旧 root 走卸载（on_unmount / 绑定清理），新 root 立即挂载
+            self.replace_child(old_root, new_root)
+        else:
+            self.add_child(new_root)
+        self._root = new_root
 
         if self.is_mounted:
             self.request_layout()

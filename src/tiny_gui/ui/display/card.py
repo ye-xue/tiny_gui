@@ -184,17 +184,21 @@ class Card(Component):
             )
             column_children.append(content_container)
 
-        if self._root and self._root in self._children:
-            self._children.remove(self._root)
-        self._root = Container(
+        old_root = self._root
+        new_root = Container(
             child=Column(children=column_children, spacing=0, padding=0),
             color=theme_manager.current_theme.bg_container,
             border_radius=self.effective_border_radius,
             border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
         )
-        self._children.append(self._root)
-        self._root.parent = self
+        if old_root is not None and old_root in self._children:
+            # 运行期重建：卸载旧 root（含 on_unmount 与绑定清理），新 root
+            # 随父组件立即挂载；复用子组件在新树中重新挂载并重建绑定
+            self.replace_child(old_root, new_root)
+        else:
+            self.add_child(new_root)
+        self._root = new_root
 
     def _rebuild(self):
         self._build()

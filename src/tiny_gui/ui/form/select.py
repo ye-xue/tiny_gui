@@ -105,7 +105,7 @@ class _SelectOverlay(Component):
     def _rebuild(self):
         select = self._select
         if not select._dropdown_open:
-            self._children.clear()
+            self.clear_children()
             self._dropdown_panel = None
             self._options_list = None
             self._option_rows = []
@@ -203,15 +203,15 @@ class _SelectOverlay(Component):
 
         dropdown_children: List[Component] = []
         if select.filterable and select._filter_input:
-            dropdown_children.append(select._filter_input)
+            # 过滤框跨面板复用：先从旧面板树摘除（不卸载，保留文本/焦点/绑定），
+            # 避免旧面板整体卸载时把它一起销毁；随后挂到新面板。
+            filter_input = select._filter_input
+            if filter_input.parent is not None:
+                filter_input.parent.detach_child(filter_input)
+            dropdown_children.append(filter_input)
         dropdown_children.append(options_area)
 
-        if self._dropdown_panel and self._dropdown_panel in self._children:
-            # 裸移除旧面板（不 unmount）：过滤框会被复用到新面板，unmount 会
-            # 终止其绑定；挂载传播由 add_child 负责（入栈已挂载 → 新面板即挂载）
-            self._children.remove(self._dropdown_panel)
-            self._dropdown_panel.parent = None
-
+        old_panel = self._dropdown_panel
         self._dropdown_panel = Container(
             child=Column(
                 children=dropdown_children,
@@ -229,7 +229,11 @@ class _SelectOverlay(Component):
             border_radius=theme_manager.current_theme.border_radius_sm,
             alignment="top_left",
         )
-        self.add_child(self._dropdown_panel)
+        if old_panel is not None and old_panel in self._children:
+            # 旧面板其余子树整体卸载；过滤框已在上面转移，不受影响
+            self.replace_child(old_panel, self._dropdown_panel)
+        else:
+            self.add_child(self._dropdown_panel)
 
         panel_constraints = BoxConstraints.tight(dropdown_w, dropdown_h)
         self._dropdown_panel.layout(panel_constraints)
@@ -820,9 +824,7 @@ class Select(Component):
             SizedBox(width=10),
         ]
 
-        if self._trigger and self._trigger in self._children:
-            self._children.remove(self._trigger)
-            self._trigger.parent = None
+        old_trigger = self._trigger
         if not self.enabled:
             trigger_bg = theme_manager.current_theme.fill_quaternary
             trigger_border = theme_manager.current_theme.border_disabled
@@ -841,7 +843,11 @@ class Select(Component):
             border_width=1,
             border_color=trigger_border,
         )
-        self.add_child(self._trigger)
+        if old_trigger is not None and old_trigger in self._children:
+            # 运行期重建：旧 trigger 走卸载，新 trigger 立即挂载
+            self.replace_child(old_trigger, self._trigger)
+        else:
+            self.add_child(self._trigger)
         self.request_layout()
 
         if self._dropdown_open:

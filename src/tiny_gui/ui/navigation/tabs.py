@@ -304,13 +304,13 @@ class Tabs(Component):
 
     def _rebuild_tab_titles(self):
         """重建 tab 标题子组件"""
-        # 移除旧的 tab titles
+        # 移除旧的 tab titles（运行期重建：走卸载语义）
         for title in self._tab_titles:
             if title in self._children:
-                self._children.remove(title)
+                self.remove_child(title)
         self._tab_titles.clear()
 
-        # 创建新的 tab titles
+        # 创建新的 tab titles：插回子组件列表前部（与内容 child 的树序一致）
         for i, item in enumerate(self._items):
             is_active = i == self._active_index
             title = _TabTitle(
@@ -322,8 +322,7 @@ class Tabs(Component):
                 font_size=self.effective_font_size,
             )
             self._tab_titles.append(title)
-            self._children.append(title)
-            title.parent = self
+            self.insert_child(i, title)
 
     def _update_child_visibility(self):
         for i, item in enumerate(self._items):

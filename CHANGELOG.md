@@ -9,6 +9,11 @@
   - **无主 resource 提示**：`create_resource()` 在无 owner 上下文创建时记录 warning，提示需显式 `controls.dispose()` 或放入 `create_root` / 组件生命周期
   - **测试**：新增 `tests/core/test_reactive_ownership.py`（8 用例：行移除释放 memo/effect、订阅数不随行数增长、Show 隐藏释放、unmount→remount 恢复、移除行 resource 丢弃后台结果、无 owner warning、销毁后读取抛错）；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5060 passed, 6 skipped（2026-10-24 实测）
 
+- **动态子树重建生命周期闭环（T1.2）**：
+  - **运行期重建统一走挂载 API**：`Card` 切主题、`Alert` / `Breadcrumb` 重建、`Tabs` 标题重建、`Select` 触发器与下拉面板重建、`Tag.closable` 切换、VirtualTable 编辑器挂载/移除，全部改用 `add_child` / `remove_child` / `insert_child` / `replace_child` / `clear_children`；旧子树完整执行 `on_unmount`，新子树由父组件自动挂载（`create_effect` 正常注册、`request_layout` 不再被 mounted 守卫吞掉）
+  - **新增 `Component.detach_child()`**：从子组件列表摘除但不卸载，用于跨子树转移仍存活的组件；Select 下拉面板重建时 filter input 以该方式保留，文本 / 焦点 / 属性绑定均不丢失
+  - **测试**：新增 `tests/ui/_lifecycle_probe.py` 探针与 6 个测试文件（Card、Tag、Alert、Breadcrumb、Tabs、Select，共 8 用例），覆盖新子树挂载、旧子树卸载、filter input 绑定存活；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5068 passed, 6 skipped（2026-10-24 实测）。基准 `S5` 偏差经 T1 前后提交对照确认为机器状态差异，非本改动回归
+
 ## v0.7.0 - 浮层宿主重构与主题配色一致性修复
 
 - **主题配色一致性修复：选中/悬停语义统一 + 切主题失效收口**：
