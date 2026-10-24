@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Menu 迁移为锚定浮层（T2.4）**：
+  - **每个级联面板一个浮层条目**：删除全屏 `_MenuPopupOverlay` / `_PopupPanel` / 手写 flip-clamp / `_get_popup_anchor_rect`，新增 `_MenuPanelOverlay`；根面板锚定菜单栏顶级项（BOTTOM，水平偏移 = 项在菜单栏内的 x），级联面板锚定父面板 hover 行（RIGHT，垂直偏移 = 行号 × 行高），复用 `OverlayPlacement` 共享定位/翻转/夹取
+  - **保留控制器语义**：`_MenuPopupController` 继续负责面板入栈/出栈、hover 级联同步、移出后 250ms 延迟关闭；`Menu._overlay` 仍是调试/测试入口
+  - **命中与外点**：面板经 `OverlayLayer` 裁剪到自身矩形，仅根面板声明 `dismiss_on_outside_click=True`；外点钩子优先处理菜单栏叶子选中/父项切换，其余区域关闭全部面板并消费事件（不穿透下层内容）
+  - **滚轮收口修正**：窗口级滚轮监听从 `Window`（三阶段分发边界，自身 `on()` 不参与派发）改挂 `OverlayManager` 捕获阶段，弹出期间任意组件目标上的滚轮都会收起面板
+  - **测试**：`test_menu.py` 水平模式改为 headless 真实事件驱动，新增锚定位置/内容尺寸、非全屏命中、resize 夹取、底部/右边缘翻转、级联 hover 锚定与收起、面板/级联点击、外点关闭不穿透、菜单栏叶子点击、父项切换回调、滚轮、窗口离开、延迟关闭触发/取消、滚动跟随、卸载级联销毁等用例；质量门禁 ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5146 passed, 6 skipped（2026-10-24 实测）
+
 - **Select 迁移为锚定浮层样板（T2.3）**：
   - **`_SelectOverlay` 改为锚定面板**：继承 `_OverlayComponentBase`，声明 `OverlayPlacement(anchor=select, BOTTOM, offset=(0, GAP), match_anchor_width=True)` 与 `dismiss_on_outside_click=True`；面板参与正常 layout pass，宽度与触发器等宽、高度由内容 + 窗口约束决定
   - **删除手工布局**：移除 root 尺寸写死、`_layout_panel()`、全屏 `find_component_at()` / `hit_test() -> True` 与 `_get_dropdown_offset()`；窗口 resize / 页面滚动 / 边缘夹取由 `OverlayLayer` 每帧重算锚点

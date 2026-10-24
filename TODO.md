@@ -570,11 +570,27 @@ OverlayPlacement(
 - 保留各自特殊行为（Menu 子菜单、Picker 三列、Tooltip 仅展示、Popover 自定义内容）；
 - 补对应测试。
 
+### 进度
+
+- [x] Menu（已完成并提交）
+- [ ] `_PickerOverlay`
+- [ ] Tooltip
+- [ ] Popover
+
 ### 验收标准
 
 - [ ] 五个弹层共享同一套定位/翻转/夹取逻辑；
 - [ ] 每个组件有 resize + 边缘场景测试；
 - [ ] `grep` 不再出现各自手写的 `_layout_panel` / root 尺寸定位。
+
+### 实现记录（Menu，2026-10-24）
+
+- **多面板条目**：删除全屏 `_MenuPopupOverlay` / `_PopupPanel` / 手写 flip-clamp / `_get_popup_anchor_rect`，改为每个级联面板一个 `_MenuPanelOverlay` 浮层条目；根面板 `OverlayPlacement(anchor=Menu, BOTTOM, offset=(顶级项 x, _POPUP_GAP))`，级联面板 `OverlayPlacement(anchor=父面板, RIGHT, offset=(_POPUP_GAP, 行号*行高))`。
+- **控制器保留**：`_MenuPopupController`（非组件）继续承载 `_panels` / `sync_subpanels` / `build_root_panel` / `close_all` / 延迟关闭；`Menu._overlay` 仍指向控制器，测试与调试入口不变。
+- **命中/外点**：面板经 `OverlayLayer` 裁剪到自身矩形；仅根面板 `dismiss_on_outside_click=True`；外点钩子先判断菜单栏（叶子选中 / 父项切换），否则关闭全部面板并消费事件。
+- **hover/滚轮/离开**：面板 MOUSE_MOVE 同步级联与菜单栏高亮；移入更深面板保留父行高亮，移出全部区域调度 250ms 延迟关闭，窗口外坐标立即关闭；滚轮监听改挂 `OverlayManager` 捕获阶段（`Window` 是分发边界，自身 `on()` 不参与派发），任意组件目标上滚轮均收起面板。
+- **测试**：`tests/ui/navigation/test_menu.py` 水平模式改为 headless 真实事件驱动（删除旧 `_MenuPopupOverlay` 内部 API 调用）；新增根面板锚定/内容尺寸、非全屏命中、resize 夹取、底部翻转、级联锚定 hover 行、右边缘翻转、面板/级联点击、外点关闭不穿透、菜单栏叶子点击、父项切换回调、内容区滚轮、窗口离开、延迟关闭触发/取消、滚动跟随、卸载级联销毁等用例（54 passed）。
+- **门禁**：ruff 0 错误 / mypy 0 错误（177 文件）/ pytest 5146 passed, 6 skipped（2026-10-24 实测）。
 
 ---
 

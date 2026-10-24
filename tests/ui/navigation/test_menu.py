@@ -1,28 +1,23 @@
-from tiny_gui.ui import BoxConstraints, Menu
+from tiny_gui.core.events import EventType
+from tiny_gui.ui import (
+    BoxConstraints,
+    Button,
+    Column,
+    ListView,
+    Menu,
+    Padding,
+    Row,
+    SizedBox,
+    Window,
+)
 from tiny_gui.ui.display.icon import Icon
 from tiny_gui.ui.enums import MenuMode
-from tiny_gui.ui.navigation.menu import MenuItem
-
-
-class _FakeMouse:
-    """带鼠标坐标的最小事件桩（window 坐标）"""
-
-    def __init__(self, x, y):
-        self.x = x
-        self.y = y
-
-
-class _FakeEvent:
-    """带 mouse 数据的鼠标事件桩"""
-
-    def __init__(self, x=0.0, y=0.0, local_x=None):
-        self.mouse = _FakeMouse(x, y)
-        self.local_x = local_x if local_x is not None else x
-        self.local_y = y
-        self.stopped = False
-
-    def stop_propagation(self):
-        self.stopped = True
+from tiny_gui.ui.navigation.menu import (
+    _AUTO_CLOSE_DELAY_MS,
+    _POPUP_GAP,
+    _WINDOW_MARGIN,
+    MenuItem,
+)
 
 
 class TestMenuItem:
@@ -386,19 +381,29 @@ class TestMenuHorizontal:
         assert m._bar_item_at_local(x + w / 2) is item
         assert m._bar_item_at_local(-10) is None
 
-    def test_open_popup(self):
-        m = self._make_menu()
-        parent = m._items[1]
-        m._open_popup(parent)
-        assert m.popup_open is True
-        assert m._overlay is not None
-        panels = m._overlay._panels
-        assert len(panels) == 1
-        assert panels[0].parent_item is parent
-        assert [it.key for it in panels[0].items] == ["p-web", "p-mobile", "p-disabled", "p-divided"]
-        # 面板尺寸：宽度不小于最小值，高度 = 项数 * 行高
-        assert panels[0].width >= 120
-        assert panels[0].height == 4 * panels[0].item_height
+    # ==================== 挂载 / 事件驱动（锚定浮层协议） ====================
+
+    @staticmethod
+    def _mount(headless_runner, menu, *, width=400, height=300, children=None):
+        if children is None:
+            window = Window(title="T", width=width, height=height, child=menu)
+        else:
+            window = Window(title="T", width=width, height=height, children=children)
+        runner = headless_runner(window)
+        runner.pump_frame()
+        return window, runner
+
+    def _open(self, headless_runner, menu, **kwargs):
+        window, runner = self._mount(headless_runner, menu, **kwargs)
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+        return window, runner
+
+    @staticmethod
+    def _row_center(panel, row):
+        """面板第 row 行的窗口中心坐标。"""
+        ax, ay = panel.get_absolute_position()
+        return int(ax + panel.width / 2), int(ay + (row + 0.5) * panel.item_height)
 
     def test_open_popup_on_leaf_noop(self):
         m = self._make_menu()
@@ -426,21 +431,6 @@ class TestMenuHorizontal:
         # 顶级项"产品"应视为激活（子孙被选中）
         assert m._is_ancestor_of_active(m._items[1]) is True
 
-    def test_subpanel_cascade(self):
-        m = self._make_menu()
-        m._open_popup(m._items[1])
-        overlay = m._overlay
-        root_panel = overlay._panels[0]
-        # hover 带子菜单的"移动端" → 级联出第二层面板
-        changed = overlay._sync_subpanels(root_panel, root_panel.items[1])
-        assert changed is True
-        assert len(overlay._panels) == 2
-        assert overlay._panels[1].parent_item.key == "p-mobile"
-        # hover 无子菜单项 → 收起深层面板
-        changed = overlay._sync_subpanels(root_panel, root_panel.items[0])
-        assert changed is True
-        assert len(overlay._panels) == 1
-
     def test_open_change_callback(self):
         events = []
         m = self._make_menu(on_open_change=lambda k, v: events.append((k, v)))
@@ -457,79 +447,345 @@ class TestMenuHorizontal:
         w_without = m._get_popup_width(m._items[1].children)
         assert w_without < w_with
 
-    def test_panel_index_at(self):
-        m = self._make_menu()
-        m._open_popup(m._items[1])
-        panel = m._overlay._panels[0]
-        assert panel.index_at(panel.x + 1, panel.y + panel.item_height + 1) == 1
-        assert panel.index_at(panel.x + 1, panel.y - 5) == -1
+    def test_root_panel_anchored_below_bar(self, headless_runner):
+        """根面板锚定菜单栏顶级项：位置 = 项 x / 菜单栏下方，尺寸由内容决定。"""
+        menu = self._make_menu()
+        window, _runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
 
-    def test_overlay_hit_after_size_set(self):
-        """浮层必须设置窗口尺寸后才能命中（否则 contains_point 恒 False，点击穿透）"""
-        m = self._make_menu()
-        m._open_popup(m._items[1])
-        ov = m._overlay
-        # 无 root（未挂载）时 _open_popup 无法设置尺寸，模拟挂载后效果
-        ov.width, ov.height = 800, 600
-        assert ov.find_component_at(300, 200) is ov
-        assert ov.find_component_at(-1, 200) is None
-        assert ov.hit_test(300, 200) is True
+        mx, my = menu.get_absolute_position()
+        px, py = panel.get_absolute_position()
+        assert panel.parent_item is menu._items[1]
+        assert [it.key for it in panel.items] == ["p-web", "p-mobile", "p-disabled", "p-divided"]
+        assert px == mx + menu._get_popup_anchor_offset(menu._items[1])
+        assert py == my + menu.height + _POPUP_GAP
+        assert panel.width == menu._get_popup_width(menu._items[1].children)
+        assert panel.height == 4 * menu._get_item_height()
+        assert panel.width < window.width
 
-    def test_hover_bar_parent_opens_popup(self):
-        """a) 悬停含子菜单的顶级项直接展开浮层"""
-        m = self._make_menu()
-        layout = m._get_bar_layout()
-        ev = _FakeEvent(local_x=layout[1][1] + 5)
-        m._handle_mouse_move(ev)
-        assert m.popup_open is True
-        assert m._overlay._panels[0].parent_item.key == "products"
+    def test_root_panel_is_not_fullscreen_hit_area(self, headless_runner):
+        """面板只占自身矩形：层贴合窗口，但窗口空白区不属于浮层命中范围。"""
+        menu = self._make_menu()
+        window, _runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+        layer = window.overlay_manager.layer_for(panel)
 
-    def test_hover_bar_leaf_closes_popup(self):
-        """c) 弹出期间悬停菜单栏叶子顶级项 → 浮层立即关闭"""
-        m = self._make_menu()
-        m.layout(BoxConstraints(0, 800, 0, 600))
-        m._open_popup(m._items[1])
-        layout = m._get_bar_layout()
-        # "首页"为叶子项，窗口坐标 (x, y=5) 落在菜单栏内（未挂载时绝对位置为原点）
-        ev = _FakeEvent(x=layout[0][1] + 5, y=5)
-        m._overlay._handle_mouse_move(ev)
-        assert m.popup_open is False
+        assert layer is not None
+        assert (layer.width, layer.height) == (window.width, window.height)
+        assert panel.hit_test(399, 299) is False
+        assert window.find_component_at(399, 299) is window
+        entry = window.content_stack.get_entry(panel)
+        assert entry is not None and entry.barrier is False
 
-    def test_move_outside_schedules_auto_close(self):
-        """c) 移出所有面板与菜单栏区域 → 调度延迟关闭（无 root 时仅记录，不报错）"""
-        m = self._make_menu()
-        m._open_popup(m._items[1])
-        ev = _FakeEvent(x=500, y=400)
-        m._overlay._handle_mouse_move(ev)
-        # 无 root（未挂载）时不创建定时器，浮层保持打开（由调用方决定关闭时机）
-        assert m._overlay._auto_close_timer_id is None
-        assert m.popup_open is True
+    def test_resize_reclamps_panel_inside_window(self, headless_runner):
+        menu = self._make_menu()
+        window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+        assert panel.height == 4 * menu._get_item_height()
 
-    def test_mouse_leave_closes_popup(self):
-        """c) 鼠标离开窗口客户区 → 浮层立即关闭"""
-        m = self._make_menu()
-        m._open_popup(m._items[1])
-        m._overlay._handle_mouse_leave(object())
-        assert m.popup_open is False
+        runner.resize(400, 120)
+        runner.pump_frame()
 
-    def test_wheel_closes_popup(self):
-        """滚动界面时浮层收起"""
-        m = self._make_menu()
-        m._open_popup(m._items[1])
-        ev = _FakeEvent()
-        m._overlay._handle_mouse_wheel(ev)
-        assert m.popup_open is False
-        assert ev.stopped is True
+        px, py = panel.get_absolute_position()
+        assert panel.height == 120 - 2 * _WINDOW_MARGIN
+        assert py >= _WINDOW_MARGIN
+        assert py + panel.height <= 120 - _WINDOW_MARGIN
+        assert px + panel.width <= 400 - _WINDOW_MARGIN
 
-    def test_click_panel_leaf_selects(self):
-        """d) 点击浮层中的子菜单项激活对应菜单项"""
+    def test_flip_above_when_no_space_below(self, headless_runner):
+        menu = self._make_menu()
+        window = Window(
+            title="T",
+            width=400,
+            height=300,
+            children=[Column(children=[SizedBox(height=200), menu])],
+        )
+        runner = headless_runner(window)
+        runner.pump_frame()
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+
+        panel = menu._overlay.root_panel
+        _mx, my = menu.get_absolute_position()
+        _px, py = panel.get_absolute_position()
+        # 下方空间不足 → 翻转到菜单栏上方（offset 正值表示远离锚点）
+        assert py + panel.height == my - _POPUP_GAP
+        assert py >= _WINDOW_MARGIN
+
+    def test_subpanel_anchored_to_hovered_row(self, headless_runner):
+        menu = self._make_menu()
+        window, runner = self._open(headless_runner, menu)
+        root_panel = menu._overlay.root_panel
+        rx, ry = root_panel.get_absolute_position()
+
+        runner.move_mouse(*self._row_center(root_panel, 1))
+        runner.pump_frame()
+
+        panels = menu._overlay._panels
+        assert len(panels) == 2
+        sub = panels[1]
+        assert sub.parent_item.key == "p-mobile"
+        sx, sy = sub.get_absolute_position()
+        assert sx == rx + root_panel.width + _POPUP_GAP
+        assert sy == ry + menu._get_item_height()
+
+        # hover 回无子菜单的行 → 收起更深层
+        runner.move_mouse(*self._row_center(root_panel, 0))
+        runner.pump_frame()
+        assert len(menu._overlay._panels) == 1
+
+    def test_subpanel_flips_left_near_right_edge(self, headless_runner):
+        menu = self._make_menu()
+        window = Window(
+            title="T",
+            width=400,
+            height=300,
+            children=[Padding(padding=(200, 0, 0, 0), child=menu)],
+        )
+        runner = headless_runner(window)
+        runner.pump_frame()
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+
+        root_panel = menu._overlay.root_panel
+        rx, ry = root_panel.get_absolute_position()
+        # 右侧空间不足（面板右缘贴近窗口右边），级联面板翻转到左侧
+        assert rx + root_panel.width + _POPUP_GAP + 120 > window.width
+
+        runner.move_mouse(*self._row_center(root_panel, 1))
+        runner.pump_frame()
+
+        sub = menu._overlay._panels[1]
+        sx, sy = sub.get_absolute_position()
+        assert sx == rx - sub.width - _POPUP_GAP
+        assert sy == ry + menu._get_item_height()
+        assert sx >= _WINDOW_MARGIN
+
+    def test_panel_index_at(self, headless_runner):
+        menu = self._make_menu()
+        _window, _runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+        ax, ay = panel.get_absolute_position()
+        assert panel.index_at(ax + 1, ay + panel.item_height + 1) == 1
+        assert panel.index_at(ax + 1, ay - 5) == -1
+
+    def test_panel_click_selects_leaf(self, headless_runner):
         selected = []
-        m = self._make_menu(on_select=selected.append)
-        m._open_popup(m._items[1])
-        panel = m._overlay._panels[0]
-        # 点击第一项"Web 应用"的中心
-        ev = _FakeEvent(x=panel.x + 10, y=panel.y + panel.item_height / 2)
-        m._overlay._handle_mouse_down(ev)
-        assert m.active_key == "p-web"
+        menu = self._make_menu(on_select=selected.append)
+        _window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+
+        runner.click(*self._row_center(panel, 0))
+
+        assert menu.active_key == "p-web"
         assert selected == ["p-web"]
-        assert m.popup_open is False
+        assert menu.popup_open is False
+        assert menu._overlay._panels == []
+
+    def test_subpanel_click_selects_leaf(self, headless_runner):
+        selected = []
+        menu = self._make_menu(on_select=selected.append)
+        _window, runner = self._open(headless_runner, menu)
+        root_panel = menu._overlay.root_panel
+
+        runner.move_mouse(*self._row_center(root_panel, 1))
+        runner.pump_frame()
+        sub = menu._overlay._panels[1]
+        runner.click(*self._row_center(sub, 0))
+
+        assert menu.active_key == "p-ios"
+        assert selected == ["p-ios"]
+        assert menu.popup_open is False
+
+    def test_outside_click_closes_without_leaking(self, headless_runner):
+        clicks = []
+        button = Button(text="B", on_click=lambda: clicks.append(1))
+        menu = self._make_menu()
+        window = Window(
+            title="T",
+            width=400,
+            height=300,
+            children=[Row(children=[menu, SizedBox(width=100), button])],
+        )
+        runner = headless_runner(window)
+        runner.pump_frame()
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+        assert menu.popup_open is True
+
+        bx, by = button.get_absolute_position()
+        runner.click(int(bx + button.width / 2), int(by + button.height / 2))
+
+        # 面板外按下：关闭全部面板并消费事件，不得穿透到下层按钮
+        assert menu.popup_open is False
+        assert clicks == []
+
+    def test_bar_leaf_click_while_popup_open(self, headless_runner):
+        selected = []
+        menu = self._make_menu(on_select=selected.append)
+        _window, runner = self._open(headless_runner, menu)
+        _item, bx, bw = menu._get_bar_layout()[0]
+
+        runner.click(int(bx + bw / 2), int(menu.height / 2))
+
+        assert menu.active_key == "home"
+        assert selected == ["home"]
+        assert menu.popup_open is False
+
+    def test_hover_bar_parent_opens_popup(self, headless_runner):
+        menu = self._make_menu()
+        window, runner = self._mount(headless_runner, menu)
+        _item, bx, bw = menu._get_bar_layout()[1]
+
+        runner.move_mouse(int(bx + bw / 2), int(menu.height / 2))
+        runner.pump_frame()
+
+        assert menu.popup_open is True
+        assert menu._overlay.root_panel.parent_item.key == "products"
+
+    def test_hover_bar_leaf_closes_popup(self, headless_runner):
+        menu = self._make_menu()
+        _window, runner = self._open(headless_runner, menu)
+        _item, bx, bw = menu._get_bar_layout()[0]
+
+        runner.move_mouse(int(bx + bw / 2), int(menu.height / 2))
+
+        assert menu.popup_open is False
+
+    def test_hover_other_parent_switches_panel(self, headless_runner):
+        events = []
+        items = [
+            MenuItem(key="home", label="首页"),
+            MenuItem(key="products", label="产品", children=[MenuItem(key="p-web", label="Web")]),
+            MenuItem(key="services", label="服务", children=[MenuItem(key="s-api", label="API")]),
+        ]
+        menu = Menu(
+            items=items,
+            mode=MenuMode.HORIZONTAL,
+            on_open_change=lambda k, v: events.append((k, v)),
+        )
+        _window, runner = self._open(headless_runner, menu)
+        assert events == [("products", True)]
+
+        _item, bx, bw = menu._get_bar_layout()[2]
+        runner.move_mouse(int(bx + bw / 2), int(menu.height / 2))
+        runner.pump_frame()
+
+        assert menu._overlay.root_panel.parent_item.key == "services"
+        assert events == [
+            ("products", True),
+            ("products", False),
+            ("services", True),
+        ]
+
+    def test_wheel_closes_popup_from_content(self, headless_runner):
+        """弹出期间滚轮在任意组件上（含下层内容）都收起面板。"""
+        button = Button(text="B")
+        menu = self._make_menu()
+        window = Window(
+            title="T",
+            width=400,
+            height=300,
+            children=[Row(children=[menu, SizedBox(width=100), button])],
+        )
+        runner = headless_runner(window)
+        runner.pump_frame()
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+
+        bx, by = button.get_absolute_position()
+        runner.move_mouse(int(bx + button.width / 2), int(by + button.height / 2))
+        runner.dispatch_mouse(
+            EventType.MOUSE_WHEEL,
+            int(bx + button.width / 2),
+            int(by + button.height / 2),
+            wheel_delta=-120,
+        )
+
+        assert menu.popup_open is False
+
+    def test_mouse_leave_window_closes_popup(self, headless_runner):
+        menu = self._make_menu()
+        window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+        runner.move_mouse(*self._row_center(panel, 0))
+
+        window.handle_mouse_leave()
+
+        assert menu.popup_open is False
+
+    def test_auto_close_timer_fires_after_leaving_panels(self, headless_runner, monkeypatch):
+        menu = self._make_menu()
+        window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+        runner.move_mouse(*self._row_center(panel, 0))
+
+        scheduled = {}
+
+        def fake_set_timer(callback, interval_ms, priority=None):
+            scheduled["callback"] = callback
+            scheduled["interval"] = interval_ms
+            return 999
+
+        monkeypatch.setattr(window.timer_manager, "set_timer", fake_set_timer)
+        # 移到面板与菜单栏之外的空白区域 → 调度延迟关闭
+        runner.move_mouse(350, 250)
+
+        assert menu.popup_open is True
+        assert scheduled["interval"] == _AUTO_CLOSE_DELAY_MS
+        assert menu._overlay._auto_close_timer_id == 999
+
+        scheduled["callback"]()
+        assert menu.popup_open is False
+        assert menu._overlay._panels == []
+
+    def test_auto_close_cancelled_when_reentering_panel(self, headless_runner, monkeypatch):
+        menu = self._make_menu()
+        window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+        runner.move_mouse(*self._row_center(panel, 0))
+
+        monkeypatch.setattr(
+            window.timer_manager,
+            "set_timer",
+            lambda callback, interval_ms, priority=None: 999,
+        )
+        runner.move_mouse(350, 250)
+        assert menu._overlay._auto_close_timer_id == 999
+
+        runner.move_mouse(*self._row_center(panel, 0))
+
+        assert menu._overlay._auto_close_timer_id is None
+        assert menu.popup_open is True
+
+    def test_panel_scroll_follows_anchor(self, headless_runner):
+        menu = self._make_menu()
+        list_view = ListView(children=[SizedBox(height=100), menu, SizedBox(height=800)])
+        window = Window(title="T", width=400, height=400, children=[list_view])
+        runner = headless_runner(window)
+        runner.pump_frame()
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        _px, before_y = panel.get_absolute_position()
+
+        list_view.scroll_offset = 50
+        list_view.request_layout()
+        runner.pump_frame()
+
+        _mx, my = menu.get_absolute_position()
+        _px, after_y = panel.get_absolute_position()
+        assert my == 100 - 50
+        assert after_y == before_y - 50
+        assert after_y == my + menu.height + _POPUP_GAP
+
+    def test_unmount_disposes_panels(self, headless_runner):
+        menu = self._make_menu()
+        window, runner = self._open(headless_runner, menu)
+        controller = menu._overlay
+        assert len(controller._panels) == 1
+
+        window.remove_child(menu)
+
+        assert controller._panels == []
+        assert window.content_stack.entries == []
