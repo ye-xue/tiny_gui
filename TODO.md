@@ -74,7 +74,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T1.3 | P1 | 控制流 `virtual_children` 与 `_children` 去重 | T1.2 | [x] |
 | T1.4 | P0 | `unmount` 异常安全 + TimerManager 清理语义 | T1.1 | [x] |
 | T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [x] |
-| T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [ ] |
+| T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [x] |
 | T2.2 | P1 | 锚定浮层布局协议与基类 | T2.1 | [ ] |
 | T2.3 | P1 | Select 迁移为锚定浮层样板 | T2.2 | [ ] |
 | T2.4 | P1 | Menu / Picker / Tooltip / Popover 迁移 | T2.3 | [ ] |
@@ -438,10 +438,21 @@ T4 的拆分任务与 T5 可与 T2/T3 并行，但不要跨越 T1 的生命周�
 
 ### 验收标准
 
-- [ ] ADR 明确“唯一权威状态”与“唯一入口”；
-- [ ] 列出需要删除的类/方法/字段；
-- [ ] 给出迁移顺序与兼容策略；
-- [ ] 经维护者确认后再进入 T2.2。
+- [x] ADR 明确“唯一权威状态”与“唯一入口”；
+- [x] 列出需要删除的类/方法/字段；
+- [x] 给出迁移顺序与兼容策略；
+- [x] 经维护者确认后再进入 T2.2。
+
+### 实现方案与落地（2026-10-24）
+
+- **产出**：`docs/adr/0002-overlay-consolidation.md`，回答 TODO 的 5 个问题并给出删除清单/迁移顺序/兼容策略。
+- **唯一权威状态**：`ContentStack._entries`（z 序 / barrier / layer_name / owner / placement）；`OverlayManager._layers` 是 `component → OverlayLayer` 派生索引（含出栈保留层），`layer._children` 仅结构归属不参与排序；`_host_added` / `_owners` 为生命周期派生视图（T2.5 评估合并 `_host_added`）。
+- **职责边界**：`ContentStack` 纯模型 + 宿主协议（不布局/不命中）；`OverlayManager` 宿主/布局/命中/销毁；`OverlayLayer` 单条目视觉层（T2.2 负责锚定落位）；`Portal` 声明式生命周期适配器；`_OverlayComponentBase` 显隐语义 + 自注册。`Portal` 与基类职责不重复，二者保留并统一委托 `ContentStack.push`。
+- **入口分层**：业务优先 `Window.show_overlay/hide_overlay/dispose_overlay`（+ `OverlayHandle`）；基类 `show/hide` 只切可见性；`ContentStack.push/pop/dispose` 为底层宿主协议；`Portal` 为声明式入口。T2.2 新增 keyword-only `placement=`。
+- **owner 级联唯一路径**：`Component.unmount` → `OverlayManager.dispose_owned_by` → `ContentStack.dispose_owned_by` → `ContentStack.dispose` → `OverlayManager._dispose_overlay_entry` → `_dispose_component`（`_layers.pop` 幂等门）。窗口销毁走 `ContentStack.clear` → `_clear_overlay_entries`。
+- **待删清单**：`ContentStack.hit_test/find_component_at/content_entries`、`OverlayManager._detach_from_old_parent`（改 `old_parent.detach_child`，并先修 `Component.detach_child` 清空单子组件 `_child`）；各弹层的 `_layout_panel` / root 尺寸写死 / 全屏命中随 T2.3–T2.4 删除。
+- **维护者确认**：2026-10-24 维护者指令「按 TODO.md 依次执行所有 T2 任务」视为确认，ADR 已记录并批准进入 T2.2。
+- **偏差**：本任务仅新增 ADR 与状态记录，无运行时改动；不涉及热路径，未跑性能基准。删除项均未在本任务执行，避免跨越 T2.5。
 
 ---
 

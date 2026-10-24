@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **浮层职责与入口收敛 ADR（T2.1）**：
+  - **新增** `docs/adr/0002-overlay-consolidation.md`：明确 `ContentStack`（纯模型 + 宿主协议）、`OverlayManager`（唯一宿主/布局/命中/销毁）、`OverlayLayer`（单条目视觉层）、`Portal`（声明式生命周期适配器）、`_OverlayComponentBase`（显隐语义 + 自注册）的职责边界
+  - **唯一权威状态**：`ContentStack._entries` 决定 z 序 / barrier / owner；`_layers` 降为派生索引，`layer._children` 仅结构归属不参与排序
+  - **入口分层**：业务优先 `Window.show_overlay/hide_overlay/dispose_overlay`；基类 `show/hide` 只切可见性；`ContentStack.push/pop/dispose` 为宿主协议；`Portal` 为声明式入口
+  - **owner 级联唯一路径**：`Component.unmount` → `dispose_owned_by` → `ContentStack.dispose` → `_dispose_component`（`_layers.pop` 幂等门），并列出 `hit_test` / `find_component_at` / `content_entries` / `_detach_from_old_parent` 的删除条件与 T2.5 归属
+  - **文档**：ADR 记录 T2.2–T2.6 迁移顺序、兼容策略与维护者确认；无运行时改动
+
 - **响应式节点所有权闭环（T1.1）**：
   - **控制流子树 owner 化**：`For` / `Index` / `Show` / `Switch` / `Dynamic` / `Provider` / `Suspense` / `ErrorBoundary` 每次重建子树时创建 owner（挂到组件生命周期 owner 下），builder 内创建的 memo / effect / resource 随行/分支销毁；行/分支移除时立即释放，反复增删不再累积订阅与闭包
   - **remount 绑定重建**：`on_mount` 中创建的 memo 随组件卸载被清理后，再次 `mount()` 会用保存的 compute 函数重建 memo 并重新绑定，属性不再永久冻结；`create_memo` getter 的公开调用方式不变
