@@ -171,11 +171,18 @@ class TimerManager:
                 logger.error("Timer callback error (timer_id=%s): %s", timer_id, e)
 
     def clear_all_timers(self):
-        """清除所有定时器"""
+        """清除所有定时器（含已排队待执行的 interval wrapper）
+
+        先取消底层线程并清空表，再把每个 interval holder 置空：已在事件循环/
+        后台线程中排队的 wrapper 执行时检查 holder[0] 为 None，不再重新
+        `set_timer`，避免“清空后定时器复活”。
+        """
         with self._lock:
             for timer in self._timers.values():
                 timer.cancel()
             self._timers.clear()
+            for holder in self._interval_holders.values():
+                holder[0] = None
             self._interval_holders.clear()
 
     def get_active_timer_count(self) -> int:
@@ -205,12 +212,17 @@ class TimerManager:
         timer_id_holder: List[Optional[int]] = [None]
 
         def wrapper():
+            # holder 被 kill_timer / clear_all_timers 置空 ⇒ 整个间隔链已取消；
+            # 已排队的 wrapper 直接返回，既不执行回调也不重新排期。
+            if timer_id_holder[0] is None:
+                return
+
             try:
                 callback()
             except Exception as e:
                 logger.error("Interval callback error: %s", e)
 
-            # 重新设置定时器（实现重复执行）
+            # 重新设置定时器（实现重复执行）；回调期间被取消时不再排期
             if timer_id_holder[0] is not None:
                 new_timer_id = self.set_timer(wrapper, interval_ms, priority)
                 timer_id_holder[0] = new_timer_id

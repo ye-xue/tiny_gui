@@ -131,6 +131,52 @@ class TestTimerManager:
         tm.set_timer(lambda: None, 50)
         time.sleep(0.15)
 
+    @staticmethod
+    def _queued_wrapper(tm, timer_id):
+        """取 interval 底层已排队的 wrapper（模拟定时器到期后投递到主线程的回调）"""
+        return tm._timers[timer_id].args[1]
+
+    def test_clear_all_timers_neutralizes_queued_interval_wrapper(self):
+        tm = TimerManager()
+        fired = []
+        timer_id = tm.set_interval(lambda: fired.append("tick"), 10_000)
+        wrapper = self._queued_wrapper(tm, timer_id)
+
+        tm.clear_all_timers()
+        wrapper()
+
+        assert fired == [], "清空后已排队的 wrapper 不应执行回调"
+        assert tm.get_active_timer_count() == 0, "wrapper 不应重新排期"
+        assert tm._interval_holders == {}
+
+    def test_kill_timer_neutralizes_queued_interval_wrapper(self):
+        tm = TimerManager()
+        fired = []
+        timer_id = tm.set_interval(lambda: fired.append("tick"), 10_000)
+        wrapper = self._queued_wrapper(tm, timer_id)
+
+        tm.kill_timer(timer_id)
+        wrapper()
+
+        assert fired == [], "kill 后已排队的 wrapper 不应执行回调"
+        assert tm.get_active_timer_count() == 0, "kill 后整个间隔链不应复活"
+        assert tm._interval_holders == {}
+
+    def test_clear_all_timers_stops_every_interval_chain(self):
+        tm = TimerManager()
+        fired = []
+        wrappers = []
+        for _ in range(3):
+            timer_id = tm.set_interval(lambda: fired.append("tick"), 10_000)
+            wrappers.append(self._queued_wrapper(tm, timer_id))
+
+        tm.clear_all_timers()
+        for wrapper in wrappers:
+            wrapper()
+
+        assert fired == []
+        assert tm.get_active_timer_count() == 0
+
     def test_timer_id_increments(self):
         tm = TimerManager()
         id1 = tm.set_timer(lambda: None, 500)

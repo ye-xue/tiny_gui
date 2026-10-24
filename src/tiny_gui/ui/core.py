@@ -1105,35 +1105,63 @@ class Component:
         再次 mount 时自动重建订阅，组件从"可见但永不更新"的僵尸状态中恢复。
         生命周期 effect（``create_effect``）仍是销毁语义，由组件在 on_mount
         中按需重新创建。
+
+        异常策略：子组件 ``unmount`` / 自身 ``on_unmount`` 抛出的异常记录日志后
+        继续，不向调用方传播——单个组件失败不得阻断整棵树的卸载与清理段。
         """
         # 1. 如果已挂载，递归卸载子组件并调用钩子
         if self._is_mounted:
-            # 迭代快照：子组件 unmount 可能经浮层生命周期级联移除其他树节点
-            # （owner 销毁名下浮层 → OverlayManager 从 _children 摘层）
-            for child in list(self.all_children):
-                if hasattr(child, "unmount"):
-                    child.unmount()
+            try:
+                # 迭代快照：子组件 unmount 可能经浮层生命周期级联移除其他树节点
+                # （owner 销毁名下浮层 → OverlayManager 从 _children 摘层）
+                for child in list(self.all_children):
+                    if hasattr(child, "unmount"):
+                        try:
+                            child.unmount()
+                        except Exception:
+                            logger.exception(
+                                "Error unmounting child %s of %s",
+                                type(child).__name__,
+                                type(self).__name__,
+                            )
 
-            # 调用自身的卸载钩子
-            self.on_unmount()
-            self._is_mounted = False
+                # 调用自身的卸载钩子
+                try:
+                    self.on_unmount()
+                except Exception:
+                    logger.exception("Error in on_unmount of %s", type(self).__name__)
+            finally:
+                # 钩子失败也必须完成状态翻转与清理段
+                self._is_mounted = False
+                try:
+                    self._detach_from_window()
+                except Exception:
+                    logger.exception("Error detaching %s from window", type(self).__name__)
+                self._cleanup_after_unmount()
+        else:
+            self._cleanup_after_unmount()
 
-            if (window := self.get_root_window()) is not None:
-                fm = window.focus_manager
-                if fm.get_mouse_capture() is self:
-                    fm.release_mouse_capture(self)
-                if fm.get_focused() is self:
-                    fm.clear_focus()
-                fm.unregister(self)
-                # 生命周期所有权：浮层被宿主移入独立视觉层后已脱离本组件的
-                # _children，无法随树卸载；按 owner 级联销毁名下浮层（含出栈
-                # 后仍保留层的隐藏条目）。
-                overlay_manager = getattr(window, "overlay_manager", None)
-                dispose_owned = getattr(overlay_manager, "dispose_owned_by", None)
-                if dispose_owned is not None:
-                    dispose_owned(self)
+    def _detach_from_window(self) -> None:
+        """释放焦点/鼠标捕获并级联销毁本组件名下的浮层。"""
+        window = self.get_root_window()
+        if window is None:
+            return
+        fm = window.focus_manager
+        if fm.get_mouse_capture() is self:
+            fm.release_mouse_capture(self)
+        if fm.get_focused() is self:
+            fm.clear_focus()
+        fm.unregister(self)
+        # 生命周期所有权：浮层被宿主移入独立视觉层后已脱离本组件的
+        # _children，无法随树卸载；按 owner 级联销毁名下浮层（含出栈
+        # 后仍保留层的隐藏条目）。
+        overlay_manager = getattr(window, "overlay_manager", None)
+        dispose_owned = getattr(overlay_manager, "dispose_owned_by", None)
+        if dispose_owned is not None:
+            dispose_owned(self)
 
-        # 2. 清理响应式订阅（始终执行，无论是否挂载）
+    def _cleanup_after_unmount(self) -> None:
+        """卸载清理段：每一步独立捕获异常，保证后续步骤一定执行。"""
         # 属性绑定：清理订阅但保留 getter，供再次 mount 时重建（绑定可重建语义）
         self._detached_bindings = {}
         for prop_name, binding in self._reactive_bindings.items():
@@ -1145,8 +1173,12 @@ class Component:
         self._reactive_bindings.clear()
         # 组件生命周期 owner：执行 on_cleanup 注册的清理（销毁语义）
         if self._lifecycle_owner is not None:
-            self._lifecycle_owner.dispose()
+            owner = self._lifecycle_owner
             self._lifecycle_owner = None
+            try:
+                owner.dispose()
+            except Exception:
+                logger.exception("Error disposing lifecycle owner of %s", type(self).__name__)
         # 生命周期副作用清理
         for cleanup in self._effect_cleanups:
             try:
@@ -1154,8 +1186,7 @@ class Component:
             except Exception as e:
                 logger.warning("Error cleaning up effect: %s", e)
         self._effect_cleanups.clear()
-
-        # 3. 停止动画/定时器（始终执行）
+        # 停止动画/定时器
         if hasattr(self, "_stop_animation"):
             try:
                 self._stop_animation()

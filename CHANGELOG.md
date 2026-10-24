@@ -20,6 +20,11 @@
   - **保留真实额外子组件**：`RouterView` / `_LoadingBase` 的 `virtual_children` 与 `Message.all_children` 语义不变
   - **测试**：新增 `tests/ui/control_flow/test_child_storage.py`（9 类控制流的 `all_children` 身份唯一 + resize 单次通知），12 个既有控制流测试迁移到 `.children`；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5087 passed, 6 skipped（2026-10-24 实测）
 
+- **卸载异常安全与定时器清理语义（T1.4）**：
+  - **`unmount` 异常隔离**：子组件 `unmount` / 自身 `on_unmount` 抛出的异常记录日志后继续，不再中断整棵树卸载；`_is_mounted` 翻转、焦点释放与浮层级联销毁移入 `finally`，绑定订阅 / lifecycle owner / effect / 动画停止逐项独立捕获，保证清理段必达
+  - **间隔定时器不再复活**：`clear_all_timers()` 与 `kill_timer()` 会把 interval holder 置空；已在事件循环排队的 wrapper 直接返回，既不执行回调也不再重新排期
+  - **测试**：新增 `tests/ui/test_unmount_error_isolation.py`（4 用例）与 `tests/core/test_timer_manager.py` 3 个无 `sleep` 用例；质量门禁 ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5094 passed, 6 skipped（2026-10-24 实测）
+
 ## v0.7.0 - 浮层宿主重构与主题配色一致性修复
 
 - **主题配色一致性修复：选中/悬停语义统一 + 切主题失效收口**：

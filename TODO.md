@@ -72,7 +72,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T1.1 | P0 | 响应式节点所有权闭环 | — | [x] |
 | T1.2 | P0 | 动态子树重建统一走挂载/卸载 API | T1.1 | [x] |
 | T1.3 | P1 | 控制流 `virtual_children` 与 `_children` 去重 | T1.2 | [x] |
-| T1.4 | P0 | `unmount` 异常安全 + TimerManager 清理语义 | T1.1 | [ ] |
+| T1.4 | P0 | `unmount` 异常安全 + TimerManager 清理语义 | T1.1 | [x] |
 | T1.5 | P1 | 生命周期回归测试套件（mount/unmount/remount/leak） | T1.1–T1.4 | [ ] |
 | T2.1 | P1 | 浮层职责与入口收敛 ADR | T1.2 | [ ] |
 | T2.2 | P1 | 锚定浮层布局协议与基类 | T2.1 | [ ] |
@@ -344,14 +344,27 @@ T4 的拆分任务与 T5 可与 T2/T3 并行，但不要跨越 T1 的生命周�
 
 ### 验收标准
 
-- [ ] 子组件 `on_unmount` 抛错时，父组件仍完成绑定/effect/timer 清理。
-- [ ] `clear_all_timers()` 后等待超过 interval，回调不再触发。
-- [ ] 全量测试通过。
+- [x] 子组件 `on_unmount` 抛错时，父组件仍完成绑定/effect/timer 清理。
+- [x] `clear_all_timers()` 后等待超过 interval，回调不再触发。
+- [x] 全量测试通过。
 
 ### 测试建议
 
 - `tests/ui/test_unmount_error_isolation.py`
 - `tests/core/test_timer_manager.py` 增补 clear / kill interval 链用例。
+
+### 实现方案与落地（2026-10-24）
+
+- **`Component.unmount()` 异常隔离**：递归卸载子组件与 `on_unmount()` 均逐项 `try/except` + `logger.exception`；状态翻转（`_is_mounted = False`）、焦点/鼠标捕获释放、owner 级联销毁放入 `finally`，保证一定执行。
+- **清理段拆分为 `_detach_from_window()` / `_cleanup_after_unmount()`**：绑定订阅、lifecycle owner、effect cleanup、动画停止各自独立捕获异常；owner 先置空再从局部引用 `dispose()`，避免重复释放。
+- **异常策略（写入 docstring）**：子组件 / 自身 `on_unmount` 异常只记录日志、不向调用方传播，单个组件失败不阻断整棵树卸载。
+- **`TimerManager.clear_all_timers()`**：取消底层线程并清空表后，把每个 `_interval_holders` 的 `holder[0]` 置 `None`；已在事件循环中排队的 wrapper 直接返回，不执行回调也不重新排期。`kill_timer` 沿用同一 neutralization 语义。
+- **测试**：新增 `tests/ui/test_unmount_error_isolation.py`（4 用例：子组件抛错仍完成绑定/effect/动画清理、兄弟组件继续卸载、父组件 `on_unmount` 抛错仍清理、重复卸载状态一致）；`tests/core/test_timer_manager.py` 增补 3 个无 `sleep` 用例（clear / kill 后已排队 wrapper 不执行、不复活；多间隔链同时清空）。
+- **门禁**：ruff 0 错误 / mypy 0 错误（176 文件）/ pytest 5094 passed, 6 skipped（2026-10-24 实测）。
+
+### 性能基准说明
+
+- 卸载/定时器不在帧循环内；为排除遍历路径影响，同机临时 worktree（T1.4 前提交 `2987b79`）对照 S1/S5/S9（60 帧）：S1 avg `2.57ms` vs `2.64ms`、S5 avg `8.36ms` vs `8.51ms`、S9 avg `0.34ms` vs `0.36ms`，无回归。未修改 `benchmarks/baseline.json`。
 
 ---
 
@@ -1023,6 +1036,7 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 | 日期 | 变更 | 执行者 |
 |:---|:---|:---|
+| 2026-10-24 | T1.4 完成：unmount 子组件/on_unmount 异常记录后继续且清理段必达；clear_all_timers/kill_timer 置空 interval holder，排队 wrapper 不再执行或复活；新增 7 个无 sleep 用例 | — |
 | 2026-10-24 | T1.3 完成：控制流子组件统一存 `_children`，删除 `_current_children` 与 For/Visible 的 `virtual_children` 覆写；新增 1 个测试文件（9 类控制流），12 个既有测试迁移 | — |
 | 2026-10-24 | T1.2 完成：运行期子树重建统一走 add/remove/replace_child，新增 detach_child 保留 Select filter input；6 个测试文件 8 用例；基准偏差经三提交对比确认与改动无关 | — |
 | 2026-10-24 | T1.1 完成：控制流 owner-scoped builder + memo remount 重建 + resource 无主警告；修复总览表 T1 行缺失 | — |
