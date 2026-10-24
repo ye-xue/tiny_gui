@@ -186,6 +186,14 @@ class Message(_OverlayComponentBase):
                 self.pending_messages.remove(msg)
                 return
 
+    def _apply_overlay_visibility(self, visible: bool) -> None:
+        """浮层宿主驱动显隐：``Message.show()`` 语义是"添加一条消息"，
+        因此这里直接走基类的可见性切换（不新增消息）。"""
+        if visible:
+            _OverlayComponentBase.show(self)
+        else:
+            _OverlayComponentBase.hide(self)
+
     def success(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
         """显示成功消息"""
         return self.show(content, type=MessageType.SUCCESS, duration=duration, closable=closable)

@@ -15,8 +15,10 @@
 - 渲染分区：内容区 / 浮层区（视觉组集合不变）
 """
 
+import pytest
+
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import Container, OverlayHandle, OverlayHost, Text, Window
+from tiny_gui.ui import Container, Opacity, OverlayHandle, OverlayHost, Text, Window
 from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
 from tiny_gui.ui.overlay import BaseLayer, OverlayLayer, OverlayManager
 
@@ -207,6 +209,64 @@ class TestOverlayAsTreeChild:
         assert panel not in root._children
         assert manager.active_overlay_components() == [panel]
 
+    def test_promotion_clears_wrapper_child_reference(self, headless_runner):
+        """从单子组件效果器中提升为浮层时，旧包装器的 ``_child`` 必须解引用。
+
+        历史问题：只从 ``_children`` 移除组件，Opacity/Transform 等仍持有
+        ``_child`` 并在内容区继续绘制它（浮层同一组件被绘制两次）。
+        """
+        win = _make_window()
+        manager = win.overlay_manager
+        inner = Container(width=20, height=20)
+        wrapper = Opacity(opacity=0.5, child=inner)
+        win.add_child(wrapper)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        win.content_stack.push(inner, layer_name="tooltip")
+        assert inner.parent is manager.layer_for(inner)
+        assert wrapper._child is None
+        assert inner not in wrapper._children
+
+    def test_content_add_rejects_overlay_owned_component(self, headless_runner):
+        """内容树与浮层层互斥：已由层持有的组件不能再作为内容加入。"""
+        win = _make_window()
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        panel = Container(width=10, height=10)
+        win.content_stack.push(panel, layer_name="tooltip")
+        with pytest.raises(ValueError):
+            win.add_child(panel)
+        with pytest.raises(ValueError):
+            win.overlay_manager.insert_content(0, panel)
+        # 浮层所有权不受失败操作影响
+        assert win.overlay_manager.layer_for(panel) is not None
+
+    def test_failed_attach_rolls_back_stack_entry(self, headless_runner):
+        """宿主挂载失败时回滚条目，避免"栈内有条目、树内无层"的幽灵状态。"""
+        win = _make_window()
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        with pytest.raises(TypeError):
+            win.content_stack.push(object())
+        assert win.content_stack.entry_count == 0
+        assert win.overlay_manager._layers == {}
+
+    def test_reentrant_registration_recomputes_default_barrier(self, headless_runner):
+        """自注册重入 push 改变 layer_name 时，默认 barrier 随层级重算。"""
+        win = _make_window()
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        panel = _FloatingPanel()
+        win.content_stack.push(panel, layer_name="tooltip")
+        entry = win.content_stack.get_entry(panel)
+        assert entry is not None
+        assert entry.layer_name == "modal"
+        assert entry.barrier is True
+
     def test_repush_reuses_hidden_layer(self, headless_runner):
         win = _make_window()
         manager = win.overlay_manager
@@ -317,6 +377,90 @@ class TestHitTest:
         assert win.content_stack.is_blocked_by_opaque(root) is True
         # 浮层子树内的组件属于该浮层，不被浮层自身的 barrier 挡住
         assert win.content_stack.is_blocked_by_opaque(modal._children[0]) is False
+
+
+# ==================== 浮层交互态校正 ====================
+
+
+class TestOverlayInteractionReset:
+    def test_barrier_push_clears_focus_capture_and_hover(self, headless_runner):
+        """barrier 浮层出现后，下层焦点/鼠标捕获/悬停必须失效（不穿透遮罩）。"""
+        from tiny_gui.core.events import EventType
+
+        win = _make_window()
+        content = Container(width=100, height=100)
+        win.add_child(content)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        leaves = []
+        content.on(EventType.MOUSE_LEAVE, lambda e: leaves.append(e))
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, 10, 10)
+        win.focus_manager.request_focus(content)
+        win.focus_manager.request_mouse_capture(content)
+        assert win._dispatcher.last_component is content
+
+        modal = Container(width=400, height=300)
+        win.content_stack.push(modal, layer_name="modal")
+
+        assert win.focus_manager.get_focused() is None
+        assert win.focus_manager.get_mouse_capture() is None
+        assert win._dispatcher.last_component is None
+        assert len(leaves) == 1
+
+    def test_non_barrier_push_keeps_interaction_state(self, headless_runner):
+        """非 barrier 浮层（tooltip/popover）不影响下层交互态。"""
+        from tiny_gui.core.events import EventType
+
+        win = _make_window()
+        content = Container(width=100, height=100)
+        win.add_child(content)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        leaves = []
+        content.on(EventType.MOUSE_LEAVE, lambda e: leaves.append(e))
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, 10, 10)
+        win.focus_manager.request_focus(content)
+        win.focus_manager.request_mouse_capture(content)
+
+        win.content_stack.push(Container(width=50, height=50), layer_name="tooltip")
+
+        assert win.focus_manager.get_focused() is content
+        assert win.focus_manager.get_mouse_capture() is content
+        assert win._dispatcher.last_component is content
+        assert leaves == []
+
+    def test_stale_focus_cleared_before_keyboard_dispatch(self, headless_runner):
+        """焦点组件被遮挡/隐藏时，键盘入口先清除焦点，不向失效目标派发。"""
+        win = _make_window()
+        content = Container(width=100, height=100)
+        win.add_child(content)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        win.content_stack.push(Container(width=400, height=300), layer_name="modal")
+        # 绕过屏障校验直接写入失效焦点（模拟 barrier 出现前遗留 / 动画收尾窗口）
+        win.focus_manager._focused_component = content
+
+        assert win._focused_interactive_component() is None
+        assert win.focus_manager.get_focused() is None
+
+    def test_mouse_capture_dropped_when_barrier_appears_lazily(self, headless_runner):
+        """即使捕获绕过刷新建立，鼠标事件路由也会先丢弃被遮挡的捕获者。"""
+        from tiny_gui.core.events import EventType
+
+        win = _make_window()
+        content = Container(width=100, height=100)
+        win.add_child(content)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        win.content_stack.push(Container(width=400, height=300), layer_name="modal")
+        win.focus_manager.request_mouse_capture(content)
+
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, 10, 10)
+        assert win.focus_manager.get_mouse_capture() is None
 
 
 # ==================== 视觉组归因 ====================
@@ -497,3 +641,30 @@ class TestLifecycle:
 
         win.close()
         assert win.content_stack.entry_count == 0
+
+    def test_clear_children_disposes_retained_hidden_layers(self, headless_runner):
+        """回归：出栈保留的隐藏层也必须被 clear 销毁，不能残留孤儿层。
+
+        历史问题：ContentStack.clear 只遍历当前条目（且无条目时跳过宿主清理），
+        出栈后保留的隐藏层仍挂在管理器下，窗口清空后成为无法回收的孤儿层。
+        """
+        win = _make_window()
+        manager = win.overlay_manager
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        tracker = _MountTracker()
+        win.content_stack.push(tracker, layer_name="tooltip")
+        layer = manager.layer_for(tracker)
+        win.content_stack.pop(tracker)
+        assert tracker.visible is False
+        assert manager.layer_for(tracker) is layer
+        assert layer in manager._children
+
+        win.clear_children()
+
+        assert manager.layer_for(tracker) is None
+        assert layer not in manager._children
+        assert layer.parent is None
+        assert tracker.parent is None
+        assert tracker.unmount_calls == 1

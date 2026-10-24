@@ -121,13 +121,16 @@ class Notification(_OverlayComponentBase):
             position: 通知出现位置，可选值 TOP_RIGHT/TOP_LEFT/BOTTOM_RIGHT/BOTTOM_LEFT
             offset: 距屏幕边缘的偏移量
             item_gap: 通知项之间的间距
-            max_count: 最大显示数量，None 表示不限制
+            max_count: 最大显示数量，None 或 0 表示不限制（超出时移除最早的通知）
         """
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._hovered_close = -1
         self._items: List[NotificationItem] = []
+        # 绘制原点：组件布局框由层定位在 (0, 0)，实际绘制在 position/offset 指定处
+        self._origin_x = 0.0
+        self._origin_y = 0.0
 
         # property 参数走 setter
         self.offset = offset
@@ -141,6 +144,11 @@ class Notification(_OverlayComponentBase):
 
     def add_item(self, item: NotificationItem):
         self._items.append(item)
+        # max_count=0 表示不限制（与 Message 一致）；超限时移除最早的通知
+        limit = self.max_count
+        if limit is not None and limit > 0:
+            while len(self._items) > limit:
+                self.remove_item(0)
         self.request_layout()
         if item.duration > 0:
             self._schedule_auto_close(item)
@@ -174,7 +182,9 @@ class Notification(_OverlayComponentBase):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        local_x, local_y = event.local_x, event.local_y
+        # 事件局部坐标 -> 堆叠坐标（组件布局框在层 (0,0)，绘制原点由 position 决定）
+        local_x = event.local_x - self._origin_x
+        local_y = event.local_y - self._origin_y
 
         y_offset = 0.0
         found = -1
@@ -228,15 +238,34 @@ class Notification(_OverlayComponentBase):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        self._update_origin(constraints.max_width, constraints.max_height)
         return (self.width, self.height)
 
+    def _update_origin(self, viewport_width: float, viewport_height: float):
+        """按 position/offset 计算堆叠原点（窗口坐标，层内子组件定位在 (0,0)）。"""
+        margin = float(self.offset)
+        if self.position in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT):
+            self._origin_x = margin
+        else:
+            self._origin_x = max(margin, viewport_width - margin - self.width)
+
+        if self.position in (NotificationPosition.TOP_LEFT, NotificationPosition.TOP_RIGHT):
+            self._origin_y = margin
+        else:
+            self._origin_y = max(margin, viewport_height - margin - self.height)
+
     def render(self, context: IGraphicsContext):
+        if not self._items:
+            return
+        context.save()
+        context.translate(self._origin_x, self._origin_y)
         y_offset = 0.0
         for i, item in enumerate(self._items):
             if not item.visible:
                 continue
             self._render_item(context, item, y_offset, i == self._hovered_close)
             y_offset += self._get_item_height(item) + self.item_gap
+        context.restore()
 
     def _render_item(self, context: IGraphicsContext, item: NotificationItem, y_offset: float, close_hovered: bool):
         item_h = self._get_item_height(item)
@@ -301,6 +330,28 @@ class Notification(_OverlayComponentBase):
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
         context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)
 
+    def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        """按绘制位置命中（布局框在层 (0,0)，通知实际绘制在 position/offset 原点）。"""
+        if not self.visible:
+            return None
+        if not (
+            self._origin_x <= x < self._origin_x + self.width
+            and self._origin_y <= y < self._origin_y + self.height
+        ):
+            return None
+        return self
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界（局部坐标）：通知在布局框外按 position/offset 绘制。
+
+        §18 溢出声明：render 以 ``_origin_x/_origin_y`` 为原点绘制（含右侧/下方
+        阴影），返回保守边界供视口剔除与分层渲染脏区归因使用。
+        """
+        shadow_dy = max(float(theme_manager.current_theme.shadow_medium_offset_y), 0.0)
+        return (self._origin_x, self._origin_y, self.width + 1.0, self.height + shadow_dy)
+
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
+        x = abs_x + self._origin_x
+        y = abs_y + self._origin_y
+        return x <= window_mouse_x < x + self.width and y <= window_mouse_y < y + self.height

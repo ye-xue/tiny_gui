@@ -10,8 +10,8 @@ C 方案（OverlayManager）的公开契约：
   层序 = 栈序 = z 序。
 - **浮层栈**：``Window.content_stack``（``OverlayManager.stack``）只记录浮层
   顺序与 barrier，不保存内容条目。
-- **句柄**：``show_overlay()`` 返回 ``OverlayHandle``，``close()`` 隐藏复用，
-  ``dispose()`` 销毁并卸载。
+- **句柄**：``show_overlay()`` 返回 ``OverlayHandle``，``close()`` 隐藏复用
+  （实例与层保留，渲染器表面回收后重建），``dispose()`` 销毁并卸载。
 
 ``OverlayHost`` 是结构化协议（Protocol）：任何实现以下方法的窗口对象都可作为
 浮层宿主；``Window`` 无需显式继承即可满足（内部委托给 ``OverlayManager``）。

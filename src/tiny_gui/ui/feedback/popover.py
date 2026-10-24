@@ -15,13 +15,38 @@ from ..enums import PopoverPosition, TriggerMode
 
 
 class _PopoverOverlay(Component):
+    """气泡的浮层绘制代理（布局尺寸恒为 0×0，气泡以窗口坐标绘制）。
+
+    脏区提示覆盖「上一次绘制区域 ∪ 本次绘制区域」：气泡位置/尺寸变化时
+    只重绘新区域会在浮层表面留下旧气泡残影（DComp 局部更新）。
+    """
+
     def __init__(self, popover: "Popover"):
         super().__init__()
         self._popover = popover
+        self._last_painted_bounds: Optional[Tuple[float, float, float, float]] = None
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        self.width = 0.0
+        self.height = 0.0
+        return (0.0, 0.0)
 
     def render(self, context: IGraphicsContext):
-        if self._popover.popover_visible and self._popover.content:
-            self._popover._render_popover(context)
+        if not (self._popover.popover_visible and self._popover.content):
+            return
+        self._popover._render_popover(context)
+        self._last_painted_bounds = self._popover._get_bubble_paint_bounds()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        current = self._popover._get_bubble_paint_bounds()
+        last = self._last_painted_bounds
+        if last is None:
+            return current
+        left = min(last[0], current[0])
+        top = min(last[1], current[1])
+        right = max(last[0] + last[2], current[0] + current[2])
+        bottom = max(last[1] + last[3], current[1] + current[3])
+        return (left, top, right - left, bottom - top)
 
     def find_component_at(self, x: float, y: float):
         # 纯绘制代理：气泡命中由宿主 Popover 负责，浮层本身不可命中
@@ -51,12 +76,58 @@ class Popover(Component):
 
     """
 
+    # 气泡与宿主组件边缘的间距
+    BUBBLE_GAP = 8
+    # 箭头半宽（脏区保守外扩量）
+    ARROW_SIZE = 6
+    # 视口边距（防止气泡紧贴窗口边缘）
+    VIEWPORT_MARGIN = 8
+    # 阴影底衬相对气泡的偏移（boxShadow 语义）
+    SHADOW_OFFSET_X = 1
+    SHADOW_OFFSET_Y = 3
+
     # ── 声明式属性（reactive_attr）──
-    title = reactive_attr(default="", invalidates="repaint")
-    content = reactive_attr(default="", invalidates="repaint")
-    position = reactive_attr(default=PopoverPosition.BOTTOM, invalidates="repaint", enum=PopoverPosition)
     trigger = reactive_attr(default=TriggerMode.CLICK, invalidates=None, enum=TriggerMode)
-    popover_visible = reactive_attr(default=False, invalidates="repaint")
+    # 可见性由 show/hide 驱动，仅作为浮层绘制开关（气泡不在宿主所在的 base 组）
+    popover_visible = reactive_attr(default=False, invalidates=None)
+
+    _title: str
+    _content: str
+    _position: PopoverPosition
+
+    @property
+    def title(self) -> str:
+        return self._title
+
+    @title.setter
+    def title(self, value: str):
+        if self._title == value:
+            return
+        self._title = value
+        self._request_bubble_repaint()
+
+    @property
+    def content(self) -> str:
+        return self._content
+
+    @content.setter
+    def content(self, value: str):
+        if self._content == value:
+            return
+        self._content = value
+        self._request_bubble_repaint()
+
+    @property
+    def position(self) -> PopoverPosition:
+        return self._position
+
+    @position.setter
+    def position(self, value: Union[PopoverPosition, str]):
+        position = self.convert_enum(value, PopoverPosition)
+        if self._position == position:
+            return
+        self._position = position
+        self._request_bubble_repaint()
 
     def __init__(
         self,
@@ -89,6 +160,11 @@ class Popover(Component):
         self._on_show = on_show
         self._on_hide = on_hide
         self._overlay: Optional[_PopoverOverlay] = None
+
+        # title/content/position 的 setter 有相等守卫（先读字段），super 后、赋值前初始化
+        self._title = ""
+        self._content = ""
+        self._position = PopoverPosition.BOTTOM
 
         # property 参数走 setter
         self.title = title
@@ -131,7 +207,7 @@ class Popover(Component):
                 root.content_stack.push(self._overlay, layer_name="popover")
             if self._on_show is not None:
                 self._on_show()
-            self.request_repaint()
+            self._request_bubble_repaint()
 
     def _hide_popover(self):
         if self.popover_visible:
@@ -141,6 +217,20 @@ class Popover(Component):
                 root.content_stack.pop(self._overlay)
             if self._on_hide is not None:
                 self._on_hide()
+            self._request_bubble_repaint()
+
+    def _request_bubble_repaint(self):
+        """标脏气泡实际所在视觉组。
+
+        气泡由浮层栈的 ``_PopoverOverlay`` 绘制（独立浮层视觉组），而 Popover
+        组件本身在宿主组件树内（base 层）——对 self 调用 ``request_repaint()``
+        只会标脏 base 组，分层渲染下气泡表面永远干净、内容冻结。
+        未挂载/未显示（无浮层）时回退自身。
+        """
+        overlay = self._overlay
+        if overlay is not None and getattr(overlay, "_is_mounted", False):
+            overlay.request_repaint()
+        else:
             self.request_repaint()
 
     def on_unmount(self):
@@ -217,32 +307,92 @@ class Popover(Component):
         if self._child:
             self._child.paint(context)
 
-    def _render_popover(self, context: IGraphicsContext):
-        pw, ph = self._get_popover_size()
-        gap = 8
+    def _compute_bubble_rect(self) -> Optional[Rect]:
+        """气泡矩形（窗口绝对坐标）；无内容可绘制时返回 None。"""
+        if not self.content:
+            return None
 
+        pw, ph = self._get_popover_size()
         abs_x, abs_y = self.get_absolute_position()
 
         if self.position == PopoverPosition.TOP:
             px = abs_x + (self.width - pw) / 2
-            py = abs_y - ph - gap
+            py = abs_y - ph - self.BUBBLE_GAP
         elif self.position == PopoverPosition.BOTTOM:
             px = abs_x + (self.width - pw) / 2
-            py = abs_y + self.height + gap
+            py = abs_y + self.height + self.BUBBLE_GAP
         elif self.position == PopoverPosition.LEFT:
-            px = abs_x - pw - gap
+            px = abs_x - pw - self.BUBBLE_GAP
             py = abs_y + (self.height - ph) / 2
         else:
-            px = abs_x + self.width + gap
+            px = abs_x + self.width + self.BUBBLE_GAP
             py = abs_y + (self.height - ph) / 2
 
         root = self.get_root_window()
         if root:
-            margin = 8
-            max_x = root.width - pw - margin
-            max_y = root.height - ph - margin
-            px = max(margin, min(px, max_x))
-            py = max(margin, min(py, max_y))
+            max_x = root.width - pw - self.VIEWPORT_MARGIN
+            max_y = root.height - ph - self.VIEWPORT_MARGIN
+            px = max(self.VIEWPORT_MARGIN, min(px, max_x))
+            py = max(self.VIEWPORT_MARGIN, min(py, max_y))
+
+        return Rect(px, py, pw, ph)
+
+    def _compute_arrow_tip(self, bubble: Rect) -> Tuple[float, float]:
+        """箭头尖端坐标（指向宿主组件边缘，沿气泡边钳制）。"""
+        abs_x, abs_y = self.get_absolute_position()
+        arrow_size = self.ARROW_SIZE
+
+        if self.position == PopoverPosition.TOP:
+            tip_x = max(
+                bubble.x + arrow_size,
+                min(abs_x + self.width / 2, bubble.x + bubble.width - arrow_size),
+            )
+            return (tip_x, abs_y)
+        elif self.position == PopoverPosition.BOTTOM:
+            tip_x = max(
+                bubble.x + arrow_size,
+                min(abs_x + self.width / 2, bubble.x + bubble.width - arrow_size),
+            )
+            return (tip_x, abs_y + self.height)
+        elif self.position == PopoverPosition.LEFT:
+            tip_y = max(
+                bubble.y + arrow_size,
+                min(abs_y + self.height / 2, bubble.y + bubble.height - arrow_size),
+            )
+            return (abs_x, tip_y)
+        tip_y = max(
+            bubble.y + arrow_size,
+            min(abs_y + self.height / 2, bubble.y + bubble.height - arrow_size),
+        )
+        return (abs_x + self.width, tip_y)
+
+    def _get_bubble_paint_bounds(self) -> Tuple[float, float, float, float]:
+        """气泡实际绘制范围（窗口坐标，含阴影底衬与箭头），供浮层脏区提示使用。"""
+        bubble = self._compute_bubble_rect()
+        if bubble is None:
+            return (0.0, 0.0, 0.0, 0.0)
+
+        tip_x, tip_y = self._compute_arrow_tip(bubble)
+        arrow = self.ARROW_SIZE
+        shadow_right = bubble.x + bubble.width + self.SHADOW_OFFSET_X
+        shadow_bottom = bubble.y + bubble.height + self.SHADOW_OFFSET_Y
+
+        left = min(bubble.x, tip_x - arrow)
+        top = min(bubble.y, tip_y - arrow)
+        right = max(bubble.x + bubble.width, shadow_right, tip_x + arrow)
+        bottom = max(bubble.y + bubble.height, shadow_bottom, tip_y + arrow)
+        return (left, top, right - left, bottom - top)
+
+    def _render_popover(self, context: IGraphicsContext):
+        bubble = self._compute_bubble_rect()
+        if bubble is None:
+            return
+
+        px = bubble.x
+        py = bubble.y
+        pw = bubble.width
+        ph = bubble.height
+        tip_x, tip_y = self._compute_arrow_tip(bubble)
 
         # ✅ antd 语义：Popover 浮层 = colorBgElevated + boxShadow + 圆角 borderRadiusLG
         bg_color = theme_manager.current_theme.bg_elevated
@@ -252,18 +402,14 @@ class Popover(Component):
         divider_color = theme_manager.current_theme.border_secondary
         shadow_color = theme_manager.current_theme.shadow_medium_color
 
-        arrow_size = 6
-        child_cx = abs_x + self.width / 2
-        child_cy = abs_y + self.height / 2
+        arrow_size = self.ARROW_SIZE
         radius = theme_manager.current_theme.border_radius_lg
 
         path = context.create_path()
 
         if self.position == PopoverPosition.TOP:
-            tip_x = child_cx
-            tip_x = max(px + arrow_size, min(tip_x, px + pw - arrow_size))
             path.move_to(tip_x - arrow_size, py + ph)
-            path.line_to(tip_x, abs_y)
+            path.line_to(tip_x, tip_y)
             path.line_to(tip_x + arrow_size, py + ph)
             path.line_to(px + pw - radius, py + ph)
             path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 90, -90)
@@ -274,10 +420,8 @@ class Popover(Component):
             path.line_to(px, py + ph)
             path.line_to(tip_x - arrow_size, py + ph)
         elif self.position == PopoverPosition.BOTTOM:
-            tip_x = child_cx
-            tip_x = max(px + arrow_size, min(tip_x, px + pw - arrow_size))
             path.move_to(tip_x - arrow_size, py)
-            path.line_to(tip_x, abs_y + self.height)
+            path.line_to(tip_x, tip_y)
             path.line_to(tip_x + arrow_size, py)
             path.line_to(px + pw - radius, py)
             path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 270, 90)
@@ -289,10 +433,8 @@ class Popover(Component):
             path.arc_to(Rect(px, py, radius * 2, radius * 2), 180, 90)
             path.line_to(tip_x - arrow_size, py)
         elif self.position == PopoverPosition.LEFT:
-            tip_y = child_cy
-            tip_y = max(py + arrow_size, min(tip_y, py + ph - arrow_size))
             path.move_to(px + pw, tip_y - arrow_size)
-            path.line_to(abs_x, tip_y)
+            path.line_to(tip_x, tip_y)
             path.line_to(px + pw, tip_y + arrow_size)
             path.line_to(px + pw, py + ph - radius)
             path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 0, 90)
@@ -304,10 +446,8 @@ class Popover(Component):
             path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 270, 90)
             path.line_to(px + pw, tip_y - arrow_size)
         else:  # RIGHT
-            tip_y = child_cy
-            tip_y = max(py + arrow_size, min(tip_y, py + ph - arrow_size))
             path.move_to(px, tip_y - arrow_size)
-            path.line_to(abs_x + self.width, tip_y)
+            path.line_to(tip_x, tip_y)
             path.line_to(px, tip_y + arrow_size)
             path.line_to(px, py + ph - radius)
             path.arc_to(Rect(px, py + ph - radius * 2, radius * 2, radius * 2), 180, -90)
@@ -322,7 +462,9 @@ class Popover(Component):
         path.close()
 
         # 阴影底衬（boxShadow 语义）
-        shadow_rect = Rect(px + 1, py + 3, pw, ph)
+        shadow_rect = Rect(
+            px + self.SHADOW_OFFSET_X, py + self.SHADOW_OFFSET_Y, pw, ph
+        )
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=radius)
 
         context.draw_path(

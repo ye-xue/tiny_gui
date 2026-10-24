@@ -17,15 +17,39 @@ from ..enums import TooltipPosition
 
 
 class _TooltipOverlay(Component):
-    """Overlay 组件，用于在 z-index 层级渲染 Tooltip 气泡"""
+    """Overlay 组件，用于在 z-index 层级渲染 Tooltip 气泡
+
+    纯绘制代理：布局尺寸恒为 0×0，气泡以窗口坐标直接绘制在浮层表面（层原点
+    即窗口原点）。脏区提示必须覆盖「上一次绘制区域 ∪ 本次绘制区域」——气泡
+    移动/变宽时只重绘新区域会在表面留下旧气泡残影（DComp 局部更新）。
+    """
 
     def __init__(self, tooltip: "Tooltip"):
         super().__init__()
         self._tooltip = tooltip
+        self._last_painted_bounds: Optional[Tuple[float, float, float, float]] = None
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        self.width = 0.0
+        self.height = 0.0
+        return (0.0, 0.0)
 
     def render(self, context: IGraphicsContext):
-        if self._tooltip._visible_tooltip and self._tooltip.content:
-            self._tooltip._render_tooltip(context)
+        if not (self._tooltip._visible_tooltip and self._tooltip.content):
+            return
+        self._tooltip._render_tooltip(context)
+        self._last_painted_bounds = self._tooltip._get_bubble_paint_bounds()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        current = self._tooltip._get_bubble_paint_bounds()
+        last = self._last_painted_bounds
+        if last is None:
+            return current
+        left = min(last[0], current[0])
+        top = min(last[1], current[1])
+        right = max(last[0] + last[2], current[0] + current[2])
+        bottom = max(last[1] + last[3], current[1] + current[3])
+        return (left, top, right - left, bottom - top)
 
     def find_component_at(self, x: float, y: float):
         # 纯绘制代理：气泡的命中由宿主 Tooltip 所在组件负责，浮层本身不可命中
@@ -64,6 +88,10 @@ class Tooltip(Component):
 
     # 视口边距（防止 tooltip 紧贴窗口边缘）
     VIEWPORT_MARGIN = 8
+    # 气泡与箭头目标点的间距
+    BUBBLE_GAP = 6
+    # 箭头半宽（脏区保守外扩量）
+    ARROW_SIZE = 6
     # 最小 tooltip 宽度（antd 语义：min-width 约 32px 内容区 + padding）
     MIN_WIDTH = 10
 
@@ -427,39 +455,70 @@ class Tooltip(Component):
 
         return (0, 0)
 
-    def _render_tooltip(self, context: IGraphicsContext):
+    def _compute_bubble_rect(self) -> Optional[Rect]:
+        """气泡矩形（窗口绝对坐标）；未测量或无内容时返回 None。"""
+        if not self.content:
+            return None
+
         tw = self._tooltip_width
         th = self._tooltip_height
-        gap = 6
+        if tw <= 0 or th <= 0:
+            return None
 
         arrow_tip_x, arrow_tip_y = self._get_arrow_target()
 
         if self.position == TooltipPosition.TOP:
             tx = arrow_tip_x - tw / 2
-            ty = arrow_tip_y - th - gap
+            ty = arrow_tip_y - th - self.BUBBLE_GAP
         elif self.position == TooltipPosition.BOTTOM:
             tx = arrow_tip_x - tw / 2
-            ty = arrow_tip_y + gap
+            ty = arrow_tip_y + self.BUBBLE_GAP
         elif self.position == TooltipPosition.LEFT:
-            tx = arrow_tip_x - tw - gap
+            tx = arrow_tip_x - tw - self.BUBBLE_GAP
             ty = arrow_tip_y - th / 2
         else:
-            tx = arrow_tip_x + gap
+            tx = arrow_tip_x + self.BUBBLE_GAP
             ty = arrow_tip_y - th / 2
 
         root = self.get_root_window()
         if root:
-            margin = 8
-            max_x = root.width - tw - margin
-            max_y = root.height - th - margin
-            tx = max(margin, min(tx, max_x))
-            ty = max(margin, min(ty, max_y))
+            max_x = root.width - tw - self.VIEWPORT_MARGIN
+            max_y = root.height - th - self.VIEWPORT_MARGIN
+            tx = max(self.VIEWPORT_MARGIN, min(tx, max_x))
+            ty = max(self.VIEWPORT_MARGIN, min(ty, max_y))
+
+        return Rect(tx, ty, tw, th)
+
+    def _get_bubble_paint_bounds(self) -> Tuple[float, float, float, float]:
+        """气泡实际绘制范围（窗口坐标，含箭头外扩），供浮层脏区提示使用。"""
+        bubble = self._compute_bubble_rect()
+        if bubble is None:
+            return (0.0, 0.0, 0.0, 0.0)
+
+        arrow_x, arrow_y = self._get_arrow_target()
+        left = min(bubble.x, arrow_x - self.ARROW_SIZE)
+        top = min(bubble.y, arrow_y - self.ARROW_SIZE)
+        right = max(bubble.x + bubble.width, arrow_x + self.ARROW_SIZE)
+        bottom = max(bubble.y + bubble.height, arrow_y + self.ARROW_SIZE)
+        return (left, top, right - left, bottom - top)
+
+    def _render_tooltip(self, context: IGraphicsContext):
+        bubble = self._compute_bubble_rect()
+        if bubble is None:
+            return
+
+        tw = bubble.width
+        th = bubble.height
+        tx = bubble.x
+        ty = bubble.y
+
+        arrow_tip_x, arrow_tip_y = self._get_arrow_target()
 
         # ✅ effective_color / effective_text_color 现在直接返回 Color 实例
         bg_color = self.effective_color
         text_color = self.effective_text_color
 
-        arrow_size = 6
+        arrow_size = self.ARROW_SIZE
         radius = theme_manager.current_theme.border_radius_sm
 
         path = context.create_path()

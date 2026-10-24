@@ -63,7 +63,7 @@ window = Window(title="示例", width=800, height=600)
 panel = Text(text="浮层内容")
 handle = window.show_overlay(panel, layer="modal", barrier=True)
 
-handle.close()     # 隐藏，实例与 layer 保留，可再次 show
+handle.close()     # 隐藏，实例与 layer 保留，可再次 show（表面由渲染器回收后重建）
 handle.dispose()   # 销毁：移除 layer 并卸载子树
 ```
 
@@ -73,7 +73,7 @@ handle.dispose()   # 销毁：移除 layer 并卸载子树
 |:---|:---|
 | `handle.component` | 浮层组件 |
 | `handle.is_open` | 当前是否在栈中（参与绘制/命中） |
-| `handle.close()` | 出栈并隐藏（实例与 layer 保留） |
+| `handle.close()` | 出栈并隐藏（实例与 layer 保留；渲染器表面回收后重建） |
 | `handle.dispose()` | 出栈、移除 layer 并卸载子树 |
 
 ### 3. 声明式浮层（Portal）

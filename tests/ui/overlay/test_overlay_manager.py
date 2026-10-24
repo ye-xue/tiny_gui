@@ -10,7 +10,8 @@
 """
 
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import BoxConstraints, Component, Container, Text, Window
+from tiny_gui.ui import BoxConstraints, Component, Container, Message, Modal, Text, Window
+from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
 
 
 class _Probe(Component):
@@ -232,6 +233,82 @@ class TestHiddenLayerLifecycle:
         assert content.unmount_count == 1
         assert panel.unmount_count == 1
         assert win.content_stack.entry_count == 0
+
+
+class _HookProbe(_OverlayComponentBase):
+    """记录 show/hide 钩子调用的浮层组件（不自动注册到栈）。"""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.hook_events = []
+
+    def _on_show(self):
+        self.hook_events.append("show")
+
+    def _on_hide(self):
+        self.hook_events.append("hide")
+
+
+class TestOverlayVisibilitySemantics:
+    def test_show_overlay_runs_component_show_hook(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        probe = _HookProbe()
+        probe.visible = False
+
+        win.show_overlay(probe, layer="tooltip")
+        runner.pump_frame()
+        assert probe.visible is True
+        assert probe.hook_events == ["show"]
+
+        win.hide_overlay(probe)
+        assert probe.visible is False
+        assert probe.hook_events == ["show", "hide"]
+
+        win.show_overlay(probe, layer="tooltip")
+        assert probe.visible is True
+        assert probe.hook_events == ["show", "hide", "show"]
+
+    def test_show_overlay_drives_animated_overlay(self, headless_runner):
+        win, _runner = _make_window(headless_runner)
+        modal = Modal()
+        win.show_overlay(modal, layer="modal")
+        assert modal.visible is True
+        assert modal._anim_ctrl.is_running is True
+
+        win.hide_overlay(modal)
+        assert modal._visible is False
+        assert modal._anim_ctrl.is_animation_active() is True
+
+    def test_show_overlay_message_does_not_add_message(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        message = Message()
+        win.show_overlay(message, layer="message")
+        runner.pump_frame()
+        assert message.visible is True
+        assert message.active_messages == []
+
+        win.hide_overlay(message)
+        assert message.visible is False
+
+        # Message.show() 语义是“添加消息”，宿主显隐不得调用它
+        win.show_overlay(message, layer="message")
+        assert message.visible is True
+        assert message.active_messages == []
+
+    def test_overlay_layer_visible_setter_delegates_to_child(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        panel = _Probe()
+        win.show_overlay(panel, layer="tooltip")
+        runner.pump_frame()
+        layer = win.overlay_manager.layer_for(panel)
+
+        layer.visible = False
+        assert panel.visible is False
+        assert layer.visible is False
+
+        layer.visible = True
+        assert panel.visible is True
+        assert layer.visible is True
 
 
 class TestDialogModalSingleLayer:

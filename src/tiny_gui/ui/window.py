@@ -679,6 +679,8 @@ class Window(Component, IRootHost):
         """显示浮层并返回句柄（推荐的自定义浮层入口）。
 
         ``close()`` 隐藏并保留实例，``dispose()`` 销毁并从层树移除。
+        组件为 ``_OverlayComponentBase`` 子类时经其 show 钩子显示
+        （触发 ``_on_show`` 与过渡动画）。
         """
         if not isinstance(component, Component):
             raise TypeError(f"show_overlay expects a Component, got {type(component).__name__}")
@@ -688,14 +690,10 @@ class Window(Component, IRootHost):
             barrier=barrier,
             index=index,
         )
-        # 显式 show 语义：已挂载但隐藏的组件也要可见（幂等收尾）
-        if not component.visible:
-            component.visible = True
-            component.request_layout()
         return OverlayHandle(self, component)
 
     def hide_overlay(self, component: Component) -> None:
-        """隐藏浮层（出栈但不销毁，实例可再次 show）。"""
+        """隐藏浮层（出栈但不销毁，实例可再次 show；触发组件的 hide 钩子）。"""
         self.content_stack.pop(component)
 
     def dispose_overlay(self, component: Component) -> None:
@@ -1384,6 +1382,12 @@ class Window(Component, IRootHost):
 
                 # ✅ 检查是否有组件捕获了鼠标（所有鼠标事件类型均需检查）
                 mouse_capture = self.focus_manager.get_mouse_capture()
+                if mouse_capture is not None and not self._is_component_interactive(
+                    mouse_capture
+                ):
+                    # 捕获者被新出现的 barrier 浮层遮挡：结束捕获，避免拖拽穿透遮罩
+                    self.focus_manager.release_mouse_capture(mouse_capture)
+                    mouse_capture = None
 
                 # ✅ 对于 MOUSE_MOVE 事件，先处理鼠标追踪（触发 MOUSE_ENTER/LEAVE）
                 if event.type == EventType.MOUSE_MOVE:
@@ -1545,7 +1549,7 @@ class Window(Component, IRootHost):
 
         elif event.type == EventType.CHAR_INPUT:
             # 字符输入交给有焦点的组件
-            focused_component = self.focus_manager.get_focused_component()
+            focused_component = self._focused_interactive_component()
             if focused_component and hasattr(focused_component, "handle_char_input"):
                 if focused_component.handle_char_input(ord(event.key.char)):
                     event.stop_propagation()
@@ -1553,7 +1557,7 @@ class Window(Component, IRootHost):
 
         elif event.type == EventType.IME_COMPOSITION_START:
             # IME 开始组合
-            focused_component = self.focus_manager.get_focused_component()
+            focused_component = self._focused_interactive_component()
             if focused_component and hasattr(focused_component, "_handle_ime_composition"):
                 focused_component._handle_ime_composition("")
                 event.stop_propagation()
@@ -1561,7 +1565,7 @@ class Window(Component, IRootHost):
 
         elif event.type == EventType.IME_PREEDIT:
             # IME 预编辑文本变化
-            focused_component = self.focus_manager.get_focused_component()
+            focused_component = self._focused_interactive_component()
             if focused_component and hasattr(focused_component, "_handle_ime_composition"):
                 focused_component._handle_ime_composition(event.key.char)
                 event.stop_propagation()
@@ -1569,7 +1573,7 @@ class Window(Component, IRootHost):
 
         elif event.type == EventType.IME_COMPOSITION_END:
             # IME 组合结束
-            focused_component = self.focus_manager.get_focused_component()
+            focused_component = self._focused_interactive_component()
             if focused_component:
                 if event.key.char:  # 有文本内容
                     if hasattr(focused_component, "_handle_ime_composition_end"):
@@ -1584,8 +1588,9 @@ class Window(Component, IRootHost):
         """键盘事件统一派发（KEY_DOWN / KEY_UP 共用）
 
         聚焦组件优先；无聚焦组件时按树遍历（深度优先，命中即停）。
+        焦点组件已被 barrier 浮层遮挡或已隐藏时先清除焦点，防止输入穿透遮罩。
         """
-        focused = self.focus_manager.get_focused()
+        focused = self._focused_interactive_component()
         if focused:
             event.target = focused
             self._dispatch_event(event, focused)
@@ -1616,7 +1621,7 @@ class Window(Component, IRootHost):
             bool: 如果事件被处理返回 True，否则返回 False
         """
         # ✅ 查找当前有焦点的 Input 组件
-        focused_component = self.focus_manager.get_focused_component()
+        focused_component = self._focused_interactive_component()
 
         if focused_component and hasattr(focused_component, "handle_char_input"):
             return focused_component.handle_char_input(char_code)  # type: ignore[no-any-return]
@@ -1630,7 +1635,7 @@ class Window(Component, IRootHost):
         Args:
             composition_text: 组合文本
         """
-        focused_component = self.focus_manager.get_focused_component()
+        focused_component = self._focused_interactive_component()
 
         if focused_component and hasattr(focused_component, "_handle_ime_composition"):
             focused_component._handle_ime_composition(composition_text)
@@ -1642,7 +1647,7 @@ class Window(Component, IRootHost):
         Args:
             final_text: 最终文本
         """
-        focused_component = self.focus_manager.get_focused_component()
+        focused_component = self._focused_interactive_component()
 
         if focused_component and hasattr(focused_component, "_handle_ime_composition_end"):
             focused_component._handle_ime_composition_end(final_text)
@@ -1651,7 +1656,7 @@ class Window(Component, IRootHost):
         """
         处理 IME 结束组合事件（由平台层调用）
         """
-        focused_component = self.focus_manager.get_focused_component()
+        focused_component = self._focused_interactive_component()
 
         if focused_component:
             # 重置 IME 状态
@@ -1672,6 +1677,63 @@ class Window(Component, IRootHost):
     def handle_mouse_tracking(self, event, current_component):
         """处理鼠标移入/移出追踪（委托 EventDispatcher，保留兼容入口）"""
         self._dispatcher.handle_pointer_motion(event, current_component)
+
+    # ==================== 浮层交互态校正 ====================
+
+    def _is_component_interactive(self, component: Optional[Component]) -> bool:
+        """组件当前是否可接收交互：可见、仍在窗口树内、未被 barrier 浮层遮挡。"""
+        if component is None:
+            return False
+        if not getattr(component, "visible", True):
+            return False
+        manager = self.overlay_manager
+        node: Optional[Component] = component
+        while node is not None and node is not manager:
+            node = getattr(node, "parent", None)
+        if node is None:
+            return False
+        return not self.content_stack.is_blocked_by_opaque(component)
+
+    def _focused_interactive_component(self) -> Optional[Component]:
+        """当前焦点组件；已不可交互时清除焦点并返回 None。"""
+        focused: Optional[Component] = self.focus_manager.get_focused_component()
+        if focused is not None and not self._is_component_interactive(focused):
+            self.focus_manager.clear_focus()
+            return None
+        return focused
+
+    def refresh_overlay_interaction(self) -> None:
+        """浮层出现/隐藏/重排后校正焦点、鼠标捕获与悬停态。
+
+        barrier 浮层出现或层级变化后，下层组件可能已被遮挡但仍持有焦点、
+        鼠标捕获或悬停状态；继续向它们派发键盘/鼠标事件会穿透遮罩。
+        非 barrier 浮层（tooltip/popover 等）不影响下层交互，校正为空操作。
+        """
+        focus_manager = getattr(self, "focus_manager", None)
+        if focus_manager is not None:
+            focused = focus_manager.get_focused_component()
+            if focused is not None and not self._is_component_interactive(focused):
+                focus_manager.clear_focus()
+
+            captured = focus_manager.get_mouse_capture()
+            if captured is not None and not self._is_component_interactive(captured):
+                focus_manager.release_mouse_capture(captured)
+
+        dispatcher = getattr(self, "_dispatcher", None)
+        if dispatcher is None:
+            return
+        last_component = dispatcher.last_component
+        if last_component is None or self._is_component_interactive(last_component):
+            return
+
+        # 悬停路径失效：沿旧路径派发 LEAVE（叶子优先）后重置追踪
+        from ..core.events import MouseEvent, MouseInputEvent
+
+        for comp in reversed(dispatcher.ancestor_path(last_component)):
+            evt = MouseInputEvent(EventType.MOUSE_LEAVE, MouseEvent(x=-1, y=-1), source=None)
+            evt.target = comp
+            self._dispatch_event(evt, comp, bubble=False)
+        dispatcher.reset()
 
     def _on_mouse_capture_changed(self, captured: bool):
         """

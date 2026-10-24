@@ -29,6 +29,8 @@
 - ``visible`` getter/setter：代理到内部子组件状态（如 Dialog → Modal）
 - ``show()`` / ``hide()``：自定义显示/隐藏逻辑（如 Dialog 代理到 Modal，
   Message 重写 show() 为"显示一条消息"）
+- ``_apply_overlay_visibility()``：浮层宿主驱动显隐时的入口，默认转调
+  ``show()`` / ``hide()``；``show()`` 签名被重定义（Message）时必须重写
 """
 
 from typing import TYPE_CHECKING, Optional
@@ -145,6 +147,7 @@ class _OverlayComponentBase(Component):
             return
         self.visible = True
         self._on_show()
+        self._refresh_window_interaction()
 
     def hide(self):
         """隐藏浮层。
@@ -156,6 +159,26 @@ class _OverlayComponentBase(Component):
             return
         self.visible = False
         self._on_hide()
+        self._refresh_window_interaction()
+
+    def _refresh_window_interaction(self):
+        """可见性变化后校正焦点/鼠标捕获/悬停（barrier 生效或解除）。"""
+        window = self.get_root_window()
+        refresh = getattr(window, "refresh_overlay_interaction", None)
+        if refresh is not None:
+            refresh()
+
+    def _apply_overlay_visibility(self, visible: bool) -> None:
+        """浮层宿主（``show_overlay`` / 入栈挂载）驱动的可见性切换。
+
+        默认复用 ``show()`` / ``hide()`` 语义（含 ``_on_show`` / ``_on_hide``
+        钩子与子类动画）。``Message`` 把 ``show()`` 重定义为"添加一条消息"，
+        需重写本方法走基类可见性切换。
+        """
+        if visible:
+            self.show()
+        else:
+            self.hide()
 
     def close(self):
         """关闭浮层（语义等于 hide）。"""
@@ -232,6 +255,7 @@ class _AnimatedOverlayBase(_OverlayComponentBase):
         self.request_layout()
         self._on_show()
         self._start_anim(forward=True)
+        self._refresh_window_interaction()
 
     def hide(self):
         """隐藏浮层（隐藏动画；无动画环境时直接隐藏）。"""
@@ -241,6 +265,7 @@ class _AnimatedOverlayBase(_OverlayComponentBase):
         self.request_layout()
         self._on_hide()
         self._start_anim(forward=False)
+        self._refresh_window_interaction()
 
     def _start_anim(self, forward: bool):
         window = self.get_root_window()
@@ -265,6 +290,9 @@ class _AnimatedOverlayBase(_OverlayComponentBase):
         # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器脏标记），
         # 单层后端零额外开销。
         self.request_repaint()
+        if not self._anim_ctrl.is_animation_active():
+            # 退出动画收尾：此时 visible 代理已转为 False，校正被遮挡的交互态
+            self._refresh_window_interaction()
 
     def on_unmount(self):
         self._anim_ctrl.stop()

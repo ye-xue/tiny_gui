@@ -12,7 +12,7 @@
 
 浮层生命周期（OverlayHost 契约）：
 - 入栈即建层并挂载（组件在调用方 context 作用域内 mount，Portal 的 Context 语义不变）；
-- 出栈只隐藏组件并保留层（实例与层表面可复用）；
+- 出栈只隐藏组件并保留层与实例（层表面由渲染器回收，再次入栈时重建）；
 - dispose 才卸载层子树并从管理器移除。
 """
 
@@ -94,7 +94,12 @@ class OverlayLayer(Component):
 
     @visible.setter
     def visible(self, value: bool):
-        self._visible = bool(value)
+        # 层是单子组件的视觉代理：有子组件时委托给它，避免写入被 getter 忽略
+        child = self._child
+        if child is not None:
+            child.visible = bool(value)
+        else:
+            self._visible = bool(value)
 
     @property
     def visual_token(self) -> "OverlayLayer":
@@ -181,11 +186,21 @@ class OverlayManager(Component):
 
     # ==================== 内容区 ====================
 
+    def _ensure_content_child(self, child: Component) -> None:
+        """内容区与浮层层互斥：已由浮层层持有的组件禁止再加入内容树。"""
+        if self.is_overlay_component(child):
+            raise ValueError(
+                "Component is already owned by an overlay layer; "
+                "dispose the overlay before adding it as content"
+            )
+
     def add_content(self, child: Component):
+        self._ensure_content_child(child)
         self._base_layer.add_child(child)
         self.request_repaint()
 
     def insert_content(self, index: int, child: Component):
+        self._ensure_content_child(child)
         self._base_layer.insert_child(index, child)
         self.request_repaint()
 
@@ -199,6 +214,7 @@ class OverlayManager(Component):
         return child
 
     def replace_content(self, old_child: Component, new_child: Component):
+        self._ensure_content_child(new_child)
         self._base_layer.replace_child(old_child, new_child)
         self.request_repaint()
 
@@ -212,6 +228,47 @@ class OverlayManager(Component):
 
     # ==================== 浮层宿主协议（ContentStack host） ====================
 
+    @staticmethod
+    def _detach_from_old_parent(component: Component) -> None:
+        """把组件从原父组件摘下（不卸载子树）。
+
+        单子组件效果器（Opacity/Transform/ClipRect 等）除 ``_children`` 外还持有
+        ``_child`` 引用，仅从 ``_children`` 移除会让旧父组件继续绘制该组件。
+        """
+        old_parent = component.parent
+        if old_parent is None:
+            return
+        siblings = getattr(old_parent, "_children", None)
+        if siblings is not None and component in siblings:
+            siblings.remove(component)
+        if getattr(old_parent, "_child", None) is component:
+            old_parent._child = None
+        component.parent = None
+
+    def _refresh_interaction(self) -> None:
+        """浮层层级/可见性变化后校正焦点、鼠标捕获与悬停态（Window 实现）。"""
+        window = self.get_root_window()
+        refresh = getattr(window, "refresh_overlay_interaction", None)
+        if refresh is not None:
+            refresh()
+
+    @staticmethod
+    def _apply_visibility(component: Component, visible: bool) -> None:
+        """按浮层语义切换可见性。
+
+        ``_OverlayComponentBase`` 子类经 ``_apply_overlay_visibility`` 走
+        ``show()`` / ``hide()``（触发 ``_on_show`` / ``_on_hide`` 与过渡动画）；
+        普通组件直接设置 ``visible``。
+        """
+        apply = getattr(component, "_apply_overlay_visibility", None)
+        if callable(apply):
+            apply(visible)
+            return
+        if bool(component.visible) == visible:
+            return
+        component.visible = visible
+        component.request_layout()
+
     def _attach_overlay_entry(self, entry, show: bool) -> bool:
         """入栈：确保组件挂载在独立层中；返回 True（层子树由管理器拥有）。"""
         component = entry.component
@@ -220,11 +277,9 @@ class OverlayManager(Component):
 
         layer = self._layers.get(component)
         if layer is None:
-            old_parent = component.parent
-            if old_parent is not None and component in getattr(old_parent, "_children", ()):
+            if component.parent is not None:
                 # 普通内容组件被提升为浮层：从原父摘下（不卸载），改由层持有
-                old_parent._children.remove(component)
-                component.parent = None
+                self._detach_from_old_parent(component)
 
             if not component._is_mounted:
                 # 先于层挂载：捕获调用方 context 作用域（Portal 的 Context 语义）
@@ -235,21 +290,22 @@ class OverlayManager(Component):
             self._layers[component] = layer
             self.add_child(layer)
 
-        if show and not component.visible:
-            component.visible = True
+        if show:
+            self._apply_visibility(component, True)
         component.request_layout()
         self.request_layout()
+        self._refresh_interaction()
         return True
 
     def _detach_overlay_entry(self, entry) -> None:
-        """出栈：隐藏组件并保留层（实例与表面可复用）。"""
+        """出栈：隐藏组件并保留层与实例（层表面由渲染器回收）。"""
         component = entry.component
         if not getattr(component, "_is_mounted", False):
             return
-        if component.visible:
-            component.visible = False
+        self._apply_visibility(component, False)
         component.request_layout()
         self.request_layout()
+        self._refresh_interaction()
 
     def _dispose_overlay_entry(self, entry) -> None:
         self._dispose_component(entry.component)
@@ -261,10 +317,12 @@ class OverlayManager(Component):
     def _reorder_overlay_entries(self) -> None:
         # 层序由 stack.entries 决定（visual_layers/render 均按栈序），只需重绘
         self.request_repaint()
+        self._refresh_interaction()
 
     def _clear_overlay_entries(self) -> None:
-        for entry in self.stack.entries:
-            self._dispose_component(entry.component)
+        # 清空包含出栈后保留的隐藏层：以层注册表为权威，而不是当前栈条目
+        for component in list(self._layers):
+            self._dispose_component(component)
 
     def _dispose_component(self, component: Component) -> None:
         layer = self._layers.pop(component, None)
@@ -280,6 +338,7 @@ class OverlayManager(Component):
         layer.detach()
         layer.parent = None
         self.request_layout()
+        self._refresh_interaction()
 
     # ==================== 布局 / 绘制 / 命中 ====================
 

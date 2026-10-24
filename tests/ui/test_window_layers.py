@@ -24,6 +24,7 @@ from tiny_gui.ui import (
     DotLoading,
     Message,
     Modal,
+    Popover,
     Progress,
     Scrollbar,
     Select,
@@ -611,4 +612,76 @@ class TestTooltipBubbleLayerInvalidation:
         assert tooltip._visible_tooltip is False
         runner.pump_frame()
         assert bubble_layer not in renderer.declared_tokens
+
+
+def _rect_contains(outer, inner) -> bool:
+    """outer 脏区矩形是否完整覆盖 inner（x, y, w, h 元组或 Rect）。"""
+    ox, oy, ow, oh = (outer.x, outer.y, outer.width, outer.height) if hasattr(outer, "x") else outer
+    ix, iy, iw, ih = inner
+    return ox <= ix and oy <= iy and ox + ow >= ix + iw and oy + oh >= iy + ih
+
+
+class TestOverlayProxyDirtyBounds:
+    """回归：绘制代理浮层的脏区必须覆盖气泡实际绘制范围
+
+    代理组件（_TooltipOverlay / _PopoverOverlay）布局尺寸恒为 0×0，气泡以窗口
+    坐标绘制在浮层表面。若脏区仍按布局矩形上报（或只上报新区域），DComp 局部
+    更新会漏绘/残留旧气泡。脏区提示必须是「上次绘制 ∪ 本次绘制」的保守并集。
+    """
+
+    def test_tooltip_move_marks_dirty_rect_covering_old_and_new_bubble(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=400, height=300)
+        tooltip = Tooltip(content="提示文字")
+        win = Window(title="tip", width=400, height=300, child=tooltip, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        tooltip.show(100, 100)
+        runner.pump_frame()
+        bubble = tooltip._overlay
+        assert bubble is not None
+        layer = _layer_of(win, bubble)
+        old_bounds = bubble._last_painted_bounds
+        assert old_bounds is not None
+        assert old_bounds[2] > 0 and old_bounds[3] > 0
+
+        renderer.dirty_marks.clear()
+        tooltip.show(260, 200)
+        new_bounds = tooltip._get_bubble_paint_bounds()
+
+        rects = [rect for _hwnd, token, rect in renderer.dirty_marks if token is layer]
+        assert rects, "气泡移动必须标脏气泡所在浮层组"
+        assert rects[-1] is not None
+        assert _rect_contains(rects[-1], old_bounds), "脏区必须覆盖旧气泡位置（清残影）"
+        assert _rect_contains(rects[-1], new_bounds), "脏区必须覆盖新气泡位置"
+
+    def test_popover_content_update_marks_bubble_layer_bounds(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=400, height=300)
+        popover = Popover(title="标题", content="短内容", child=Text("触发"))
+        win = Window(title="pop", width=400, height=300, child=popover, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        popover._show_popover()
+        runner.pump_frame()
+        bubble = popover._overlay
+        assert bubble is not None
+        layer = _layer_of(win, bubble)
+        old_bounds = bubble._last_painted_bounds
+        assert old_bounds is not None
+        assert old_bounds[2] > 0 and old_bounds[3] > 0
+
+        renderer.dirty_marks.clear()
+        # 换行后气泡变高：visible 期间的内容更新只影响气泡，必须标脏浮层而非 base 组
+        popover.content = "更新后的内容明显更长，需要换行展示更多文字信息"
+
+        marks = [(token, rect) for _hwnd, token, rect in renderer.dirty_marks]
+        rects = [rect for token, rect in marks if token is layer]
+        assert rects, "可见期内容更新必须标脏气泡所在浮层组"
+        assert rects[-1] is not None
+        assert _rect_contains(rects[-1], old_bounds), "脏区必须覆盖旧气泡（高度变化前）"
+        assert _rect_contains(rects[-1], popover._get_bubble_paint_bounds())
+        assert all(token is not BASE_LAYER for token, _rect in marks), (
+            "气泡内容更新不应标脏宿主所在的 base 组"
+        )
 

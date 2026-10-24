@@ -9,9 +9,9 @@
   拦截下层交互（barrier）。内容区归 ``BaseLayer`` 组件树管理，本类不保存
   内容条目，也不做镜像。
 - **顺序即层级**：列表顺序从底到顶，同时就是视觉层 z 序；``push`` 追加到栈顶。
-- **出栈 ≠ 销毁**：``pop`` 只把浮层移出层级（宿主负责隐藏，实例与层保留可复用）；
-  销毁走 ``dispose``（卸载层子树并移除），由宿主/组件所有者显式调用。窗口销毁
-  时由组件树统一卸载。
+- **出栈 ≠ 销毁**：``pop`` 只把浮层移出层级（宿主负责隐藏，实例与层保留可复用；
+  层表面由渲染器回收，再次入栈时重建）；销毁走 ``dispose``（卸载层子树并移除），
+  由宿主/组件所有者显式调用。窗口销毁时由组件树统一卸载。
 
 与 Flutter 的对应关系：
 - ``ContentEntry`` ≈ Flutter 的 ``OverlayEntry``（component + barrier）
@@ -145,7 +145,7 @@ class ContentStack:
             确保条目组件已挂载在独立视觉层中；返回 True 表示层子树由宿主拥有
             （出栈隐藏保留、dispose 卸载）。``show`` 为 True 时同时确保可见。
         _detach_overlay_entry(entry) -> None
-            浮层出栈：隐藏组件并保留层（实例可复用）。
+            浮层出栈：隐藏组件并保留层与实例（层表面由渲染器回收）。
         _dispose_overlay_entry(entry) -> None
             浮层销毁：卸载层子树并从宿主移除。
         _dispose_overlay_component(component) -> None
@@ -231,7 +231,9 @@ class ContentStack:
             raise RuntimeError("ContentEntry is already mounted to another stack")
 
         # 已在本栈中：先摘除旧条目再重新插入（避免重复）
-        if entry._stack is self:
+        was_present = entry._stack is self
+        old_index = self._entries.index(entry) if was_present else None
+        if was_present:
             self._entries.remove(entry)
 
         if index is None:
@@ -240,7 +242,21 @@ class ContentStack:
         self._entries.insert(index, entry)
         entry._stack = self
         self._bump_version()
-        self._attach(entry, show)
+        try:
+            self._attach(entry, show)
+        except Exception:
+            # 宿主挂载失败：回滚条目元数据，避免"栈里有条目、树里没有层"的幽灵状态
+            self._entries.remove(entry)
+            entry._stack = None
+            if was_present and old_index is not None:
+                self._entries.insert(old_index, entry)
+                entry._stack = self
+            self._bump_version()
+            if not was_present and self._host is not None:
+                # 宿主可能已创建部分层结构；销毁新条目的残留层（无层时为 no-op）
+                self._host._dispose_overlay_component(entry.component)
+                self._host_added.discard(entry.component)
+            raise
 
     def insert_above(self, entry: ContentEntry, below_entry: ContentEntry):
         """将 entry 插入到 below_entry 的上方"""
@@ -456,9 +472,19 @@ class ContentStack:
             # mount() 期间 on_mount 的自注册重入：保留外层条目，仅同步语义配置
             if old_entry is not None:
                 if layer_name is not None:
+                    # 借 ContentEntry 校验层级名；未显式传 barrier 时随层级重算默认值
+                    ContentEntry(component=component, layer_name=layer_name)
                     old_entry.layer_name = layer_name
+                    if barrier is None and opaque is None:
+                        old_entry.barrier = ContentEntry.LAYER_OPAQUE_DEFAULTS[layer_name]
                 if barrier is not None or opaque is not None:
                     old_entry.barrier = bool(barrier if barrier is not None else opaque)
+                if index is not None:
+                    self._entries.remove(old_entry)
+                    new_index = max(0, min(index, len(self._entries)))
+                    self._entries.insert(new_index, old_entry)
+                    self._bump_version()
+                    self._notify_reorder()
             return
         if old_entry is not None:
             self._entries.remove(old_entry)
@@ -487,8 +513,12 @@ class ContentStack:
         return self.get_entry(component) is not None
 
     def clear(self):
-        """清空所有浮层条目（宿主拥有的层子树会被卸载；窗口销毁时幂等）"""
-        if self._host is not None and self._entries:
+        """清空所有浮层条目（宿主拥有的层子树会被卸载；窗口销毁时幂等）
+
+        包含已出栈但由宿主保留的隐藏层：清空是"全部浮层条目销毁"语义，
+        不能只处理当前在栈条目，否则保留层会随窗口清空泄漏为孤儿层。
+        """
+        if self._host is not None:
             self._host._clear_overlay_entries()
         for entry in self._entries:
             entry._stack = None
