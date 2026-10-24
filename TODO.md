@@ -41,12 +41,12 @@ uv run mypy src
 uv run pytest
 ```
 
-当前基线（2026-10-24 实测）：
+当前基线（2026-10-25 实测，T3 完成）：
 
 ```text
 ruff:  0 错误
-mypy:  0 错误（platform.* 与 virtual_table.* 被 ignore_errors，见 T5.1/T5.2）
-pytest: 5180 passed, 6 skipped（约 30s）
+mypy:  0 错误（178 文件；platform.* 与 virtual_table.* 仍被 ignore_errors，见 T5.1/T5.2）
+pytest: 5225 passed, 11 skipped（约 30s）
 ```
 
 性能基线（涉及布局 / 事件 / 生命周期时执行）：
@@ -1196,6 +1196,11 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 | 日期 | 变更 | 执行者 |
 |:---|:---|:---|
+| 2026-10-25 | T3.1 完成：新增 ADR 0003（渲染接口去 hwnd 化暂缓，window_handle 契约化为不透明 token + UI 访问纪律 + 四阶段迁移路径）；同步 agents.md §7 | — |
+| 2026-10-25 | T3.2 完成：D2D/DWrite 进程级工厂按渲染器引用计数，最后一个实例释放时销毁；初始化失败回滚、DComp 构造失败归还引用、shutdown 幂等 | — |
+| 2026-10-25 | T3.3 完成：DComp EndDraw/Commit 识别 DXGI 设备丢失，释放设备链/层/位图后下一帧重建；10 秒内超过 3 次恢复降级 D2D 单层；D2D 路径同步识别 | — |
+| 2026-10-25 | T3.4 完成：新增 threading_support 集中 COM 套间与 UI 线程断言；窗口重复 destroy 幂等；exit_fullscreen 移除 time.sleep | — |
+| 2026-10-25 | T3.5 完成：headless DPI 贯穿与物理客户区口径；新增 HeadlessLayeredRenderer；conformance 三后端矩阵 + 可观察绘制/统计断言 + 覆盖边界文档 | — |
 | 2026-10-25 | T2.4 完成：Picker / Tooltip / Popover 迁移为锚定浮层，放置协议新增交叉轴对齐 / 点锚点 / 方向回调；5 个弹层共享同一套定位逻辑 | — |
 | 2026-10-25 | T2.5 完成：删除 ContentStack 死方法与 content_entries，_detach_from_old_parent 收敛到 detach_child（并修复单子组件 _child 清理）；更新浮层指南 | — |
 | 2026-10-25 | T2.6 完成：新增 10 个无 sleep 回归用例（resize / scroll / DPI / 多浮层 z 序与焦点 / owner 级联） | — |
