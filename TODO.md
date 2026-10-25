@@ -41,12 +41,14 @@ uv run mypy src
 uv run pytest
 ```
 
-当前基线（2026-10-25 实测，T4 完成）：
+当前基线（2026-10-25 实测，T5 完成）：
 
 ```text
 ruff:  0 错误
-mypy:  0 错误（194 文件；platform.* 与 virtual_table.* 仍被 ignore_errors，见 T5.1/T5.2）
-pytest: 5257 passed, 11 skipped（约 31s）
+mypy:  0 错误（195 文件；platform 非渲染模块与 virtual_table 已摘除 ignore_errors，
+       仅 D2D/DComp 渲染器实现保留基线）
+pytest: 5257 passed, 18 skipped（约 25s；windows_gui 7 用例默认 skip，可用
+       --windows-gui / TINY_GUI_REAL_WINDOW_TESTS=1 运行）
 ```
 
 性能基线（涉及布局 / 事件 / 生命周期时执行）：
@@ -92,10 +94,10 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T4.5 | P2 | 属性模型收敛（property 包装 / reactive_attr） | — | [x] |
 | T4.6 | P2 | core 设施边角语义（store / selector / scheduler） | — | [x] |
 | T5.1 | P1 | mypy 收敛 platform（分模块摘除 ignore_errors） | T3 | [x] |
-| T5.2 | P2 | mypy 收敛 virtual_table mixin | T4.3 或独立 | [ ] |
-| T5.3 | P1 | 真实后端测试：设备丢失 / DPI / 窗口重建 | T3.2–T3.4 | [ ] |
-| T5.4 | P2 | 文档同步与 `agents.md` 收敛 | — | [ ] |
-| T5.5 | P2 | 测试稳定性：替换 `time.sleep` / 全局状态隔离 | — | [ ] |
+| T5.2 | P2 | mypy 收敛 virtual_table mixin | T4.3 或独立 | [x] |
+| T5.3 | P1 | 真实后端测试：设备丢失 / DPI / 窗口重建 | T3.2–T3.4 | [x] |
+| T5.4 | P2 | 文档同步与 `agents.md` 收敛 | — | [x] |
+| T5.5 | P2 | 测试稳定性：替换 `time.sleep` / 全局状态隔离 | — | [x] |
 
 **执行顺序建议**：T1 全部完成 → T1.5 → T2 → T3 → T4 → T5。  
 T4 的拆分任务与 T5 可与 T2/T3 并行，但不要跨越 T1 的生命周期修复。
@@ -1133,9 +1135,24 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 ### 验收标准
 
-- [ ] `pyproject.toml` 中 virtual_table 的 `ignore_errors` 被移除；
-- [ ] mypy 0 错误；
-- [ ] virtual_table 测试全通过。
+- [x] `pyproject.toml` 中 virtual_table 的 `ignore_errors` 被移除；
+- [x] mypy 0 错误；
+- [x] virtual_table 测试全通过。
+
+### 实现方案与落地（2026-10-25）
+
+> **方案偏差与理由**：任务建议的 `self: "VirtualTable"` 会被 mypy 拒绝（“The erased type of self is not a supertype of its class”，mixin 并非宿主类的父类）。实际改用 **Protocol + 直接 self 标注**：`self: "VirtualTableHost"`（mypy 允许 self 标注为 Protocol）。契约与目标一致，只增加一个纯类型声明模块。
+
+- **`_typing.py`（仅 TYPE_CHECKING）**：新增 `VirtualTableHost(Protocol)`，声明 121 个宿主属性与 173 个方法签名；覆盖 `VirtualTable` 类级常量、`__init__` 状态、跨 mixin 方法与基类（`Component` / `_VirtualScrollContainer`）成员。运行期零开销。
+- **mixin 标注**：10 个 mixin 共 200+ 方法/属性改为 `self: "VirtualTableHost"`；`TYPE_CHECKING` 导入宿主契约，无运行时循环。属性 getter/setter 与事件回调（`_handle_*`、`_on_h_scrollbar_scroll`、`_invalidate_*`）改用 `self: Any`：这些成员由 `VirtualTable.__init__` 直接访问，mypy 对“Protocol self 的结构性检查 + 宿主非显式实现 Protocol”存在误报；边界处保留返回值/参数注解，避免 `Invalid self argument`。
+- **真实类型修复**：
+  - 补 `Optional[...]` 可空状态声明（`_row_heights_cache` / `_editing_cell` / `_key_index_cache` / `_clipboard` / `_dragged_col_idx` 等）；
+  - `TableColumn` 补 `sortable` / `editable` / `visible` / `filter_func` 类级声明，消除跨模块 `has-type`；
+  - 默认值 `X = None` 统一为 `Optional[X]`；`data_mixin` 删除 `_rebuild_key_index` 后不可能为 None 的死分支；`clipboard_mixin._cells` 的 `line_parts` 显式 `List[str]`；
+  - 方法回调注册用 `cast(Callable[..., Any], ...)` 收窄（仅 3 处解释性 cast，不是 ignore）。
+  - **新增 `# type: ignore` 数量：0**。
+- **基线摘除**：`pyproject.toml` 删除 `tiny_gui.ui.display.virtual_table.*` 的 `ignore_errors`，仅保留 `ctypes.*` 缺失存根放宽。
+- **门禁**：ruff 0 错误 / mypy 0 错误（195 文件，D2D/DComp 渲染器实现仍为独立基线）/ virtual_table 相关 220 用例通过 / 全量 5257 passed, 18 skipped（2026-10-25 实测）。
 
 ---
 
@@ -1160,9 +1177,21 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 ### 验收标准
 
-- [ ] 至少覆盖真实窗口生命周期、DComp 分层、设备丢失注入；
-- [ ] 手动验证清单可执行；
-- [ ] 不把 `time.sleep` 当作同步手段。
+- [x] 至少覆盖真实窗口生命周期、DComp 分层、设备丢失注入；
+- [x] 手动验证清单可执行；
+- [x] 不把 `time.sleep` 当作同步手段。
+
+### 实现方案与落地（2026-10-25）
+
+- **新增 `tests/platform/test_real_backend.py`**（7 用例，`pytest.mark.windows_gui`）：
+  - `TestRealWindowLifecycle`：真实 HWND 创建 → 绘制 → resize（层表面尺寸随客户区重建）→ 显示/最小化/恢复 → 关闭（路由表/HWND/渲染器窗口资源释放）→ 同进程重建新窗口；
+  - `TestRealDpiSwitch`：直接投递 `WM_DPICHANGED`（不依赖双显示器），验证 `_current_dpi`、`DpiChangedEvent(old,new,scale)`、`_needs_layout`，并固定 `get_dpi_scale=1.5` 验证逻辑尺寸 = 物理客户区 / 总缩放；另测 `get_monitor` / `move_to_monitor`；
+  - `TestRealLayeredRendering`：DComp 脏层局部重绘（仅浮层组产生一次表面更新，base 层保持干净）、浮层移除后组表面释放；`_call_com` 注入 `DXGI_ERROR_DEVICE_REMOVED` 后释放共享设备链/全部层，下一帧重新获取并重建；
+  - `TestRealResourceLifecycle`：关闭后窗口路由表 / HWND / `_compositions` / `_render_targets` 清理，`renderer.shutdown()` 后 D2D 工厂引用计数回到基线；
+  - 全部同步驱动：`on_paint_requested` + `event_loop.process_events()`，**不使用 `time.sleep`**。
+- **opt-in 机制**：`tests/conftest.py` 新增 `--windows-gui` 选项与 `pytest_collection_modifyitems`（默认跳过 `windows_gui`，兼容 `TINY_GUI_REAL_WINDOW_TESTS=1`）；`pyproject.toml` 注册 marker。CI/headless 默认执行时 7 个用例显示 skipped（全量 18 skipped）。
+- **手动清单**：新增 `docs/MANUAL_VERIFICATION_WINDOWS.md`，覆盖 DComp 分层隔离、真实驱动重置（Win+Ctrl+Shift+B）、逐显示器 DPI、多显示器、20 次窗口生命周期、D2D 回退、GDI/USER 句柄与工厂引用泄漏；含自动命令、判定标准与“最后校验”。
+- **门禁**：真实后端 7 passed（本机交互式桌面，连续 5 次稳定）；默认全量 5257 passed / 18 skipped（2026-10-25 实测）。
 
 ---
 
@@ -1189,9 +1218,17 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 ### 验收标准
 
-- [ ] 上述过时表述清零；
-- [ ] `agents.md` 明显瘦身，规则与教程分离；
-- [ ] 文档中的类名/方法名可被 `grep` 验证存在。
+- [x] 上述过时表述清零；
+- [x] `agents.md` 明显瘦身，规则与教程分离；
+- [x] 文档中的类名/方法名可被 `grep` 验证存在。
+
+### 实现方案与落地（2026-10-25）
+
+- **过时术语清零**：全仓 `BitBlt` / `memory_dc` / `WindowManager.schedule_repaint` / `WindowManager 坐标转换` 0 命中；额外清理 `_memory_dc` / `_dirty_components` / `flush_layout_updates` / `get_dpi_scale` / “双缓冲” 等旧架构表述。
+- **`GUIDE_rendering.md` 整篇重写**（441 行）：按当前代码描述 D2D DC Render Target / DComp 分层表面、两条入帧通道（交互 `request_repaint_from → invalidate → WM_PAINT`；动画 `IWindow.schedule_repaint → WM_TIMER`）、`paint_single_layer` / `paint_layers`、脏区并集/局部更新/隐藏层表面回收、DComp `_handle_device_lost`（10s 内 >3 次降级）与 D2D 内联 `EndDraw` 处理、性能统计与 FAQ。
+- **`agents.md` 收敛**：149,809 bytes / 2,648 行 → 66,065 bytes / 885 行（-56%）；保留 §1–§23 全部 23 条规则与检查清单/陷阱/Enum/门禁/日志规范，删除示例与实现细节；新建 `docs/GUIDE_implementation_patterns.md`（115,837 bytes）承接移出内容，各节保留锚点链接；顶部与末尾统一“最后校验：2026-10-25（tiny_gui 0.7.0）”。
+- **其他同步**：README 坐标系表述与“双缓冲渲染”改为平台层逻辑坐标转换 / DComp 分层 + D2D 单层；`GUIDE_animation.md`、`GUIDE_event_priority.md` 改为 `IWindow.schedule_repaint()`；`RENDERING_QUICK_REFERENCE.md` 后端默认改为 DComp、D2D 回退；`GUIDE_cursor.md` 修正“委托 WindowsWindowManager”为 `WindowsWindow` / `WM_SETCURSOR`。
+- **规则不丢校验**：明确规则词总数前后一致（必须/禁止/严禁/不得 合计 120）；符号抽查 20+ 个均能在 `src/` 命中（唯一“不存在”项为文档明确标注已删除的 `Component.to_local_position`）。
 
 ---
 
@@ -1209,9 +1246,20 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 ### 验收标准
 
-- [ ] 全量测试在 30s 内稳定通过；
-- [ ] 连续跑 10 次无随机失败；
-- [ ] `time.sleep` 数量显著下降（目标 < 10）。
+- [x] 全量测试在 30s 内稳定通过；
+- [x] 连续跑 10 次无随机失败；
+- [x] `time.sleep` 数量显著下降（目标 < 10）。
+
+### 实现方案与落地（2026-10-25）
+
+- **`time.sleep` 清零（46 → 0，仅文档提及）**：
+  - `tests/core/test_background.py`：完成等待改 `Thread.join(timeout)`；取消/阻塞用 `threading.Event`（started/release/blocker），移除所有固定 sleep（含 2.5s/10s 长等待）；
+  - `tests/core/test_timer_manager.py` / `test_timer_priority.py`：定时器触发用 `threading.Event.wait()`；优先级测试用自定义 scheduler 计数后再 `EventLoop.process_events()`，不再靠 sleep 等待线程；
+  - `tests/core/test_resource.py`：后台结果回主线程改为包装 `EventLoop.post_event` 置位 Event，再显式排空队列。
+- **全局状态隔离**：`tests/conftest.py` autouse fixture 扩展为 `_reset_global_state`：每个测试前后清 `_current_window`，测试后 `shutdown_system()`（托盘/隐藏窗口/COM 套间/进程级后端资源），并清空 D2D 进程级文本测量缓存 `d2d_com._measure_cache`。
+- **半初始化对象清理**：保留 13 处 `object.__new__`（D2D/DComp COM vtable、HWND 消息解码、唤醒窗口测试桩），这些场景需要绕过真实 GPU/窗口构造，属受控测试替身；未新增此类用法。
+- **慢测试标记**：当前最慢用例 < 0.7s（`test_backend_selection` 的渲染器/子进程探测），全量约 26s，无需按慢测试拆分；`windows_gui` 真实后端用例默认 skip，不拉长 CI 回归。
+- **稳定性**：背景/定时器/资源相关 60 用例连续 5 次通过；全量连续 10 次均为 `5257 passed, 18 skipped`（24.2–25.0s，无随机失败）；单次全量约 24–26s（2026-10-25 实测）。
 
 ---
 
@@ -1270,6 +1318,11 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 | 日期 | 变更 | 执行者 |
 |:---|:---|:---|
+| 2026-10-25 | T5.1 完成：platform 非渲染模块摘除 `ignore_errors`，覆盖 headless 全部 + Windows 非渲染 7 模块 + platform 根模块；D2D/DComp 渲染器保留显式基线 | — |
+| 2026-10-25 | T5.2 完成：`VirtualTableHost` Protocol + `self` 直接 Protocol 标注（偏差：mypy 拒绝具体宿主类 self）；摘除 virtual_table override，mypy 195 文件 0 错误、0 新增 ignore | — |
+| 2026-10-25 | T5.3 完成：新增 `windows_gui` opt-in 真实后端 7 用例（生命周期/重建、DComp 分层、设备丢失注入、DPI、显示器、资源回收）与 `docs/MANUAL_VERIFICATION_WINDOWS.md`；默认 skip，不占用 headless 回归 | — |
+| 2026-10-25 | T5.4 完成：渲染/事件文档同步 + `AGENTS.md` 149.8KB→66.1KB（规则/教程分离，示例移入 `GUIDE_implementation_patterns.md`）；四类过时术语清零 | — |
+| 2026-10-25 | T5.5 完成：`time.sleep` 实际调用 46→0（join/Event/显式事件循环）；autouse 全局状态 reset；全量 10 次连续 `5257 passed, 18 skipped`（24.2–25.0s） | — |
 | 2026-10-25 | T3.1 完成：新增 ADR 0003（渲染接口去 hwnd 化暂缓，window_handle 契约化为不透明 token + UI 访问纪律 + 四阶段迁移路径）；同步 agents.md §7 | — |
 | 2026-10-25 | T3.2 完成：D2D/DWrite 进程级工厂按渲染器引用计数，最后一个实例释放时销毁；初始化失败回滚、DComp 构造失败归还引用、shutdown 幂等 | — |
 | 2026-10-25 | T3.3 完成：DComp EndDraw/Commit 识别 DXGI 设备丢失，释放设备链/层/位图后下一帧重建；10 秒内超过 3 次恢复降级 D2D 单层；D2D 路径同步识别 | — |

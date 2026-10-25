@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **virtual_table mypy 收敛（T5.2）**：
+  - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
+  - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0
+  - `pyproject.toml` 删除 `tiny_gui.ui.display.virtual_table.*` 的 `ignore_errors`；mypy 195 文件 0 错误，virtual_table 220 用例通过
+
+- **测试稳定性（T5.5）**：
+  - `time.sleep` 实际调用从 46 处清零：后台任务改 `Thread.join`，取消/定时器/资源回主线程改 `threading.Event` + 显式 `process_events`
+  - `tests/conftest.py` autouse fixture 统一重置 `_current_window`、system 单例及其进程资源、Direct2D 文本测量缓存
+  - 全量 5257 passed / 18 skipped，约 24–26s；连续 10 次无随机失败
+
+- **文档同步与 agents.md 收敛（T5.4）**：
+  - `agents.md` 由 149.8KB / 2,648 行压缩到 66.1KB / 885 行（-56%）：只保留 §1–§23 不可协商规则、检查清单、陷阱速查、Enum / 响应式 / 测试原则 / 门禁 / 日志规范；示例与实现细节移入新增的 `docs/GUIDE_implementation_patterns.md`，各节保留锚点
+  - `docs/GUIDE_rendering.md` 整篇重写为当前架构：D2D DC Render Target / DComp 分层表面、交互与动画两条入帧通道、`paint_single_layer` / `paint_layers`、脏区局部更新与隐藏层表面回收、设备丢失恢复与降级
+  - 过时术语清零：`BitBlt` / `memory_dc` / `WindowManager.schedule_repaint` / `WindowManager` 坐标转换；同步修正 README、GUIDE_animation、GUIDE_event_priority、RENDERING_QUICK_REFERENCE、GUIDE_cursor
+  - 所有改动文档加入「最后校验：2026-10-25（tiny_gui 0.7.0）」
+
+- **真实 Windows 后端集成测试（T5.3）**：
+  - 新增 `tests/platform/test_real_backend.py`（`windows_gui` 标记，opt-in）：真实窗口生命周期/重建、DComp 脏层局部重绘与浮层表面释放、`DXGI_ERROR_DEVICE_REMOVED` 注入后恢复、`WM_DPICHANGED` 事件与逻辑尺寸换算、显示器查询/迁移、关闭后 HWND 路由/渲染器资源/D2D 工厂引用计数
+  - 新增 `--windows-gui` 与 `TINY_GUI_REAL_WINDOW_TESTS=1` 开关（默认跳过，CI 仍跑 headless）；`pyproject.toml` 注册 `windows_gui` marker
+  - 新增 `docs/MANUAL_VERIFICATION_WINDOWS.md`：DComp 分层、驱动重置、逐显示器 DPI、多显示器、资源泄漏等手动验证清单
+  - 测试全程同步驱动、零 `time.sleep`；本机真实后端 7 passed（连续 5 次稳定）
+
 - **platform 非渲染层 mypy 收敛（T5.1）**：
   - **override 拆分**：`tiny_gui.platform.*` 不再整体 `ignore_errors`，仅保留 ctypes 的 `ignore_missing_imports`；D2D/DComp 渲染器实现保留显式 ignore 基线
   - **纳入检查**：headless 全部模块、Windows 的 coordinates / font_fallback / renderer_factory / system / threading_support / window / window_manager，以及 platform 根模块
