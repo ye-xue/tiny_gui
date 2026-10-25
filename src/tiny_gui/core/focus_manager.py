@@ -59,9 +59,13 @@ class FocusManager:
         if self._focused_component is component:
             return
 
-        # Flutter Overlay 风格：检查组件是否被 opaque entry 遮挡
+        # Flutter Overlay 风格：检查组件是否被 barrier 浮层遮挡
         if component is not None and self._window is not None:
-            if hasattr(self._window, "content_stack"):
+            host = getattr(self._window, "overlay_host", None)
+            if host is not None:
+                if host.is_blocked_by_opaque(component):
+                    return
+            elif hasattr(self._window, "content_stack"):
                 if self._window.content_stack.is_blocked_by_opaque(component):
                     return
 
@@ -80,6 +84,32 @@ class FocusManager:
             old_component = self._focused_component
             self._focused_component = None
             self._dispatch_focus_event(old_component, "focus_out")
+
+    def focus_order(self) -> list:
+        """当前可聚焦顺序（内容逻辑树在前、浮层按 z 序；被遮挡者排除）。"""
+        window = self._window
+        host = getattr(window, "overlay_host", None) if window is not None else None
+        if host is None:
+            return []
+        return list(host.focus_order(self._focusable_components))
+
+    def focus_next(self, backward: bool = False):
+        """焦点遍历（Tab / Shift+Tab）：按 :meth:`focus_order` 前后移动并请求焦点。
+
+        没有候选时返回 None；当前焦点不在顺序中时从首/尾开始。
+        modal 等 ``focus_trap`` 层的限制由宿主排序规则保证（Tab 不逃逸）。
+        """
+        order = self.focus_order()
+        if not order:
+            return None
+        current = self._focused_component
+        if current in order:
+            index = order.index(current) + (-1 if backward else 1)
+        else:
+            index = len(order) - 1 if backward else 0
+        target = order[index % len(order)]
+        self.request_focus(target)
+        return target if self._focused_component is target else None
 
     def _dispatch_focus_event(self, component, event_name, related_target=None):
         """

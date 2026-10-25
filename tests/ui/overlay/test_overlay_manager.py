@@ -189,19 +189,22 @@ class TestFocusBlockingByLayerIndex:
         assert win.content_stack.is_blocked_by_opaque(modal) is False
 
     def test_overlay_blocked_only_by_layers_above(self, headless_runner):
+        """O1.4：焦点遮挡按 z 序（层顺序 + 同层子序），不看入栈先后。"""
         win, _runner = _make_window(headless_runner)
         content = Text("content")
         win.add_child(content)
+        # 同层内：barrier 条目遮挡其下方条目
         lower = Container(width=50, height=50)
         middle = Container(width=50, height=50)
-        upper = Container(width=50, height=50)
         win.show_overlay(lower, layer="tooltip")
-        win.show_overlay(middle, layer="tooltip")
+        win.show_overlay(middle, layer="tooltip", barrier=True)
+        # 跨层：modal 在 tooltip 之下 → modal 被上方的 tooltip barrier 条目遮挡
+        upper = Container(width=50, height=50)
         win.show_overlay(upper, layer="modal")
 
         assert win.content_stack.is_blocked_by_opaque(lower) is True
-        assert win.content_stack.is_blocked_by_opaque(middle) is True
-        assert win.content_stack.is_blocked_by_opaque(upper) is False
+        assert win.content_stack.is_blocked_by_opaque(middle) is False
+        assert win.content_stack.is_blocked_by_opaque(upper) is True
 
 
 @pytest.mark.characterization

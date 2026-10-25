@@ -329,12 +329,20 @@ class ContentStack:
         用于焦点管理：如果组件被 barrier 浮层遮挡，不应获得焦点。
         不在浮层栈中的组件（内容区组件）只要存在可见 barrier 浮层即视为遮挡。
 
+        宿主实现（O1.4）：按 z 序（层顺序）判定，浮层组件只看其上方层。
+        无宿主（独立 ``ContentStack`` 单测）时回退到栈序判定。
+
         Args:
             component: 要检查的组件
 
         Returns:
             True = 被遮挡，不应获得焦点/事件
         """
+        host = self._host
+        is_blocked = getattr(host, "is_blocked_by_opaque", None)
+        if callable(is_blocked):
+            return bool(is_blocked(component))
+
         entry = self.get_entry(component)
         if entry is None:
             # 浮层子树内的组件（如 Modal 的按钮）沿父链找最近的浮层条目：

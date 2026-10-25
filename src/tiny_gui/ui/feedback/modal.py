@@ -123,16 +123,18 @@ class Modal(_AnimatedOverlayBase):
         return theme_manager.current_theme.bg_mask
 
     def _handle_mouse_down(self, event):
-        if not self.close_on_click:
-            event.stop_propagation()
-            return
-
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
         local_x, local_y = event.local_x, event.local_y
 
         if self._child and self._child.contains_point(local_x - self._child.offset_x, local_y - self._child.offset_y):
+            # 面板内点击不消费：事件沿逻辑树继续冒泡（页面里声明的 Dialog
+            # 内部点击可被页面 handler 捕获，O1.4）
+            return
+
+        if not self.close_on_click:
+            # 遮罩点击：屏障消费事件（不穿透到下层/声明者）
             event.stop_propagation()
             return
 

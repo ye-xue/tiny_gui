@@ -46,7 +46,7 @@
 - dispose 才从层内摘除并卸载组件。
 """
 
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
 
 from ...core import ContentStack
 from ...platform import BASE_LAYER
@@ -851,6 +851,106 @@ class OverlayHost(Component):
             if entry is not None and entry.barrier:
                 return True
         return False
+
+    def layer_index(self, layer: OverlayLayer) -> int:
+        """命名层的 z 序索引（自底向顶，0 = 最底层）；不在宿主时返回 -1。"""
+        try:
+            return self.layers.index(layer)
+        except ValueError:
+            return -1
+
+    def containing_layer(self, component: Component) -> Optional[OverlayLayer]:
+        """组件所在的命名层（沿宿主父链找最近的层；内容组件返回 None）。"""
+        node: Optional[Component] = component
+        while node is not None and node is not self:
+            parent = getattr(node, "parent", None)
+            if isinstance(parent, OverlayLayer):
+                return parent
+            node = parent
+        return None
+
+    def _entry_root_in_layer(self, component: Component, layer: OverlayLayer) -> Optional[Component]:
+        """组件在其层内的**直接子节点**（浮层条目根）；不在该层时 None。"""
+        node: Optional[Component] = component
+        while node is not None:
+            if getattr(node, "parent", None) is layer:
+                return node
+            node = getattr(node, "parent", None)
+        return None
+
+    def is_blocked_by_opaque(self, component: Component) -> bool:
+        """组件是否被上方的 barrier 层/条目遮挡（O1.4 z 序语义）。
+
+        - 内容组件：看所有可见 barrier 层；
+        - 浮层组件（含浮层子树内的组件）：看其所在层**上方**的可见 barrier 层，
+          以及同层内排在其后（更靠上）的 barrier 条目。
+        """
+        layer = self.containing_layer(component)
+        start = -1 if layer is None else self.layer_index(layer)
+        for index, above in enumerate(self.layers):
+            if index <= start:
+                continue
+            if not above.visible:
+                continue
+            if self._layer_blocks(above):
+                return True
+
+        if layer is not None:
+            entry_root = self._entry_root_in_layer(component, layer)
+            if entry_root is not None and entry_root in layer._children:
+                siblings = layer._children
+                position = siblings.index(entry_root)
+                for sibling in siblings[position + 1 :]:
+                    if not sibling.visible:
+                        continue
+                    entry = self.stack.get_entry(sibling)
+                    if entry is not None and entry.barrier:
+                        return True
+        return False
+
+    def focus_order(self, components: Iterable[Component]) -> List[Component]:
+        """按「内容逻辑树 → 浮层 z 序」给出可聚焦顺序（O1.4）。
+
+        - 内容组件在前（深度优先，沿逻辑/宿主树）、浮层组件按层序与层内子序；
+        - 被 barrier 遮挡的组件不参与（焦点不下沉）；
+        - 存在可见的 ``focus_trap`` barrier 层时，焦点限制在该层及其上方
+          （modal 内 Tab 不逃逸）。
+        """
+        candidates = set(components)
+
+        # 1) 建立 DFS 顺序键：内容 (0, path...)，浮层 (1, layer_index, path...)
+        order: Dict[Component, Tuple[int, ...]] = {}
+
+        def walk(node: Component, prefix: Tuple[int, ...], group: int, layer_index: int) -> None:
+            key: Tuple[int, ...] = (group,) if group == 0 else (group, layer_index)
+            key = key + prefix
+            if node in candidates:
+                order[node] = key
+            for index, child in enumerate(node.all_children):
+                walk(child, prefix + (index,), group, layer_index)
+
+        walk(self._base_layer, (), 0, 0)
+        for layer_index, layer in enumerate(self.layers):
+            for index, child in enumerate(layer._children):
+                walk(child, (index,), 1, layer_index)
+
+        # 2) 焦点陷阱：最上层可见且 barrier 的 trap 层限制范围
+        trap_index: Optional[int] = None
+        for index, layer in enumerate(self.layers):
+            if layer.visible and layer.focus_trap and self._layer_blocks(layer):
+                trap_index = index
+        if trap_index is not None:
+            order = {
+                component: key
+                for component, key in order.items()
+                if key[0] == 1 and key[1] >= trap_index
+            }
+
+        # 3) 过滤被遮挡组件，按 z 序 + 树序排序
+        return sorted(
+            (component for component in order if not self.is_blocked_by_opaque(component)),
+            key=lambda component: order[component],
+        )
 
     def find_component_at(
         self, x: float, y: float, fallback: Optional[Component] = None

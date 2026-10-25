@@ -280,7 +280,18 @@ class WindowEventRouter:
 
         聚焦组件优先；无聚焦组件时按树遍历（深度优先，命中即停）。
         焦点组件已被 barrier 浮层遮挡或已隐藏时先清除焦点，防止输入穿透遮罩。
+
+        Tab / Shift+Tab 走焦点遍历（O1.4）：顺序为「内容逻辑树 → 浮层 z 序」，
+        被 barrier 遮挡的组件不参与，``focus_trap`` 层内 Tab 不逃逸。
         """
+        key = getattr(event, "key", None)
+        key_name = getattr(key, "key_name", None) if key is not None else None
+        if event.type == EventType.KEY_DOWN and key_name == "Tab" and not getattr(event, "is_stopped", False):
+            focus_manager = self._window.focus_manager
+            if focus_manager.focus_next(backward=bool(getattr(key, "shift", False))) is not None:
+                event.stop_propagation()
+                return
+
         focused = self.focused_interactive_component()
         if focused:
             event.target = focused

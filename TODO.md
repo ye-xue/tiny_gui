@@ -196,7 +196,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O1.1 | P0 | `logical_parent` / `logical_children` 与事件/context/生命周期切换 | O0.2 | [x] |
 | O1.2 | P0 | `OverlayHost` + 有序层 + 布局/绘制/命中 | O1.1 | [x] |
 | O1.3 | P0 | adopt / release / dispose + 惰性采用 | O1.2 | [x] |
-| O1.4 | P0 | 命中/焦点/barrier/外点关闭 + 事件路径 | O1.2 | [ ] |
+| O1.4 | P0 | 命中/焦点/barrier/外点关闭 + 事件路径 | O1.2 | [x] |
 | O1.5 | P1 | 渲染视觉组与脏区归因 | O1.2 | [ ] |
 | O2.1 | P1 | `layer=` / `Overlay` / `Overlay.of` | O1.3 | [ ] |
 | O2.2 | P1 | `OverlayHandle` / `window.show_overlay` / `overlays` | O2.1 | [ ] |
@@ -757,15 +757,61 @@ pytest: 5320 passed, 18 skipped, 18 xfailed
 
 ### 验收标准
 
-- [ ] barrier 三态与现行为一致；
-- [ ] 在页面里声明的 Dialog，其内部点击冒泡到页面 handler（可 stop）；
-- [ ] 局部坐标在跨宿主路径上正确；
-- [ ] 焦点不会落到 barrier 下方；modal 内 Tab 不逃逸；
-- [ ] 外点关闭不误伤面板内点击。
+- [x] barrier 三态与现行为一致；
+- [x] 在页面里声明的 Dialog，其内部点击冒泡到页面 handler（可 stop）；
+- [x] 局部坐标在跨宿主路径上正确；
+- [x] 焦点不会落到 barrier 下方；modal 内 Tab 不逃逸；
+- [x] 外点关闭不误伤面板内点击。
 
 ### 测试
 
 - `tests/ui/overlay/test_hit_focus.py`、`tests/ui/overlay/test_event_path.py`。
+
+### 实施记录（2026-10-25，O1.4 完成）
+
+**实现**：
+
+- `OverlayHost`：新增 `layer_index()` / `containing_layer()`（沿宿主父链找最近层）/
+  `_entry_root_in_layer()` / `is_blocked_by_opaque()`（z 序：上方层 + 同层内更靠上的
+  barrier 条目）/ `focus_order()`（内容 DFS 在前、浮层按层序与层内子序；过滤被遮挡者；
+  最上层可见 barrier `focus_trap` 限制候选范围）。
+- `ContentStack.is_blocked_by_opaque` 优先委托宿主（z 序），独立栈场景保留栈序回退。
+- `FocusManager`：`request_focus` 直接用宿主判定遮挡；新增 `focus_order()` /
+  `focus_next(backward=False)`（环绕、当前焦点不在序列时从首/尾开始）。
+- `WindowEventRouter.dispatch_key_event`：KEY_DOWN + `Tab` 转 `focus_next`
+  （Shift+Tab 反向），消费事件；其余键盘路径不变。
+- `Modal._handle_mouse_down` 策略修正：**面板内** MOUSE_DOWN 不再
+  `stop_propagation`（沿逻辑树冒泡到声明者）；遮罩点击仍消费
+  （`close_on_click=False` 只拦截，True 则 hide/回调后拦截）。
+
+**设计取舍（偏差与理由）**：
+
+1. **Tab 焦点遍历是新增能力**：0.7 只有 `FocusManager` 注册表，没有遍历实现；
+   O1.4 验收要求 modal 内 Tab 不逃逸，故补齐 `focus_next` + Tab 分发。
+   顺序定义：内容组件按宿主/逻辑树 DFS，浮层按层序 + 层内子序；被 barrier 遮挡者
+   不参与。`focus_trap` 只取**最上层**可见 barrier trap 层（多个 modal 同时可见时
+   焦点归最上层）。
+2. **同层 barrier 语义**：层内靠上的 barrier 条目遮挡其下方条目（对齐 hit 三态里
+   "barrier 未命中即拦截"）；只有层 barrier 本身不区分层内先后。
+3. **Modal 面板内点击不再消费事件**：这是 O1.4 的显式目标（页面内声明的 Dialog
+   内部点击可被页面 handler 捕获/阻止），属有意行为变更；遮罩点击行为不变。
+
+**测试**：新增 `tests/ui/overlay/test_hit_focus.py`（9：三态 2 / 焦点遮挡 3 /
+Tab 3 / 交互态校正 1）与 `tests/ui/overlay/test_event_path.py`（6：Dialog 冒泡 2 /
+跨采用局部坐标 2 / 嵌套宿主 2）；迁移 `TestFocusBlockingByLayerIndex` 到 z 序语义。
+全量 5335 passed, 18 skipped, 18 xfailed（+15）。
+
+**性能**（同机 vs O0.2 基线）：52 指标 0 回归；
+S1_flat_1000 3.42ms（基线 3.67）、S3 6.60ms（7.37）、S9 0.65ms（0.57，噪声内）、
+S11_50 0.31ms（0.43）、S11_100 0.44ms（0.61）、S12 6.44ms（6.39）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 197 source files
+pytest: 5335 passed, 18 skipped, 18 xfailed
+```
 
 ---
 

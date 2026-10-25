@@ -33,6 +33,13 @@
   - `Window.hide_overlay` / `dispose_overlay` / `overlays` 委托宿主；重复 show 保留既有声明者
   - 门禁：ruff 0 错误 / mypy 0 错误（197 文件）/ pytest 5320 passed, 18 skipped, 18 xfailed；基准 52 指标 0 回归
 
+- **命中 / 焦点 / barrier / 事件路径（O1.4）**：
+  - 焦点遮挡改按 z 序：内容组件看所有可见 barrier 层，浮层组件只看其上方层与同层更靠上的 barrier 条目；`ContentStack.is_blocked_by_opaque` 委托宿主（独立栈保留回退）
+  - 新增 Tab / Shift+Tab 焦点遍历：内容逻辑树在前、浮层按层序；被 barrier 遮挡者不参与；`focus_trap` 层（modal / loading / fullscreen）内 Tab 不逃逸
+  - `Modal` 面板内点击不再 `stop_propagation`：页面里声明的 Dialog 内部点击可冒泡到页面 handler 并可被其阻止；遮罩点击行为不变
+  - 浮层出现/隐藏/重排后校正焦点与鼠标捕获（沿用 `refresh_overlay_interaction`）
+  - 门禁：ruff 0 错误 / mypy 0 错误（197 文件）/ pytest 5335 passed, 18 skipped, 18 xfailed；基准 52 指标 0 回归
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0
