@@ -963,6 +963,7 @@ uv run pytest
 | [docs/GUIDE_event_priority.md](docs/GUIDE_event_priority.md) | 事件循环与帧调度 |
 | [docs/GUIDE_overlay.md](docs/GUIDE_overlay.md) | 浮层宿主（OverlayHost / 命名层 / 句柄 / 服务）完整指南 |
 | [docs/MIGRATION_0.8.md](docs/MIGRATION_0.8.md) | 0.7 → 0.8 破坏性变更与迁移对照 |
+| [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引与状态 |
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |
 | [docs/GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 组件生命周期 |
 | [docs/GUIDE_router.md](docs/GUIDE_router.md) | 路由系统 |

@@ -20,6 +20,11 @@
   - Dialog 示例去掉 `add_child(dialog)`（单组件惰性 adopt）；Message / Notification 示例改用 `window.message` / `window.notification`
   - 新增 headless 示例冒烟测试（4）；门禁：ruff 0 / mypy 0（202 文件）/ pytest 5415 passed, 18 skipped
 
+- **ADR 状态与文档索引（O6.4）**：
+  - ADR 0004 标记「0.8.0 已实施完成」并补实施/验证入口；ADR 0002 superseded 注记更新
+  - 新增 `docs/adr/README.md`（0001–0004 索引与当前浮层入口）；README 目录树、AGENTS 文档索引同步
+  - 修复 `GUIDE_windows_gdi_emoji.md` 两处 `font_fallback.py` 死链；本地 Markdown 链接检查 0 死链
+
 ## 0.8.0 (2026-10-25)
 
 > **BREAKING RELEASE**：浮层模型重构（O0–O5）。升级步骤与旧→新对照见

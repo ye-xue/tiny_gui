@@ -1027,7 +1027,9 @@ tiny_gui/
 │   └── demo_complete.py  # 综合示例（多组件集成）
 ├── docs/                  # 文档
 │   ├── GUIDE_*.md         # 完整指南（详细教程）
-│   └── CHEATSHEET_*.md    # 速查表（快速参考）
+│   ├── CHEATSHEET_*.md    # 速查表（快速参考）
+│   ├── MIGRATION_0.8.md   # 0.7 → 0.8 迁移指南
+│   └── adr/README.md      # 架构决策记录索引
 └── tests/                 # 单元测试
 ```
 

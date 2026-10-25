@@ -218,7 +218,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O6.1 | P1 | `AGENTS.md` 重写 §1 / §9 / §13 / §20 | O5.3 | [x] |
 | O6.2 | P1 | 文档：新 `GUIDE_overlay.md` 与渲染/事件指南 | O5.3 | [x] |
 | O6.3 | P2 | 示例全面迁移 | O6.2 | [x] |
-| O6.4 | P2 | ADR 状态 / 文档索引 | O6.2 | [ ] |
+| O6.4 | P2 | ADR 状态 / 文档索引 | O6.2 | [x] |
 | O7.1 | P0 | 全量门禁 / headless / DComp 回归 | O5–O6 | [ ] |
 | O7.2 | P1 | 性能基线（含浮层专项） | O7.1 | [ ] |
 | O7.3 | P1 | 生命周期 / 泄漏 / 路由 / 服务回归 | O7.1 | [ ] |
@@ -2100,13 +2100,34 @@ pytest: 5415 passed, 18 skipped（含 4 个示例冒烟）
 
 ### 验收标准
 
-- [ ] ADR 0004 状态为已采纳；
-- [ ] ADR 0002 有 superseded 注记；
-- [ ] 文档索引/README 无死链、无旧模型入口。
+- [x] ADR 0004 状态为已采纳；
+- [x] ADR 0002 有 superseded 注记；
+- [x] 文档索引/README 无死链、无旧模型入口。
 
-### 测试
+### 实施记录（2026-10-25，O6.4 完成）
 
-纯文档；用链接检查/grep 确认。
+- **ADR 0004**：状态补充「0.8.0 已实施完成（O0–O7）」与发布日期；新增实施/验证行
+  （GUIDE_overlay / MIGRATION_0.8 / 行为基线测试 / 门禁 / 基准）。
+- **ADR 0002**：superseded 注记补充「0.8.0 已按 ADR 0004 实施完成」。
+- **新增 `docs/adr/README.md`**：ADR 0001–0004 索引（编号/标题/状态/说明）+
+  当前浮层入口（GUIDE_overlay / MIGRATION_0.8 / AGENTS §13）。
+- **README**：目录树补 `MIGRATION_0.8.md`、`docs/adr/README.md`；
+  **AGENTS.md** 文档索引补 ADR 索引行。
+- **死链检查**：脚本扫描 README/AGENTS/docs 全部本地 Markdown 链接，
+  修复 `GUIDE_windows_gdi_emoji.md` 两处 `font_fallback.py` 路径
+  （模块已移到 `platform/windows/`）；剩余 4 处为指南代码块中的 `](0)` 文本，
+  非链接。
+- **旧模型入口**：README/docs/示例 grep 无 `ContentStack` / `OverlayManager` /
+  `content_stack` 等（`AGENTS.md` 禁止项与迁移/历史文档除外，属有意保留）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5415 passed, 18 skipped
+链接:   本地死链 0（4 处 `](0)` 为代码文本误报）
+```
 
 ---
 

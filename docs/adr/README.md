@@ -1,0 +1,14 @@
+# 架构决策记录（ADR）索引
+
+| 编号 | 标题 | 状态 | 说明 |
+|:---|:---|:---|:---|
+| [0001](0001-reactive-ownership.md) | 响应式节点所有权闭环 | 已采纳（2026-10-24） | `core/reactive.py` / `binding.py` / `resource.py` 的 owner 语义 |
+| [0002](0002-overlay-consolidation.md) | 浮层职责与入口收敛 | **已被 0004 取代（历史）** | 保留论证依据，模型以 0004 为准 |
+| [0003](0003-renderer-interface.md) | 渲染接口去 hwnd 化 | 已采纳（2026-10-25，实现暂缓） | 由第二个真实后端驱动，不提前猜测 |
+| [0004](0004-overlay-order-authority.md) | 浮层顺序权威、宿主与声明关系 | **已采纳；0.8.0 已实施** | 当前浮层模型：`OverlayHost` + 命名层 + `layer=` + 服务 |
+
+## 当前浮层入口
+
+- [GUIDE_overlay.md](../GUIDE_overlay.md) —— 0.8 浮层 API（宿主 / 命名层 / 句柄 / 服务）
+- [MIGRATION_0.8.md](../MIGRATION_0.8.md) —— 0.7 → 0.8 破坏性迁移
+- `AGENTS.md` §13 —— 不可协商规则与禁则
