@@ -84,6 +84,12 @@
   - 窗口关闭/卸载先停全部自动关闭定时器再销毁视图（不触发用户 `on_close`）
   - 新增 `test_message_service.py`（12）/ `test_notification_service.py`（13）；门禁：ruff 0 / mypy 0（202 文件）/ pytest 5420 passed, 18 skipped, 9 xfailed
 
+- **Loading 服务（O3.3）**：
+  - 新增 `window.loading.show(text=None, *, blocking=None)` / `hide()`：引用计数（多次 show 需多次 hide），懒创建全窗遮罩视图（居中 Spinner + 可选标语）并采用到 `loading` 层
+  - 默认**不阻塞键盘/焦点**（视觉提示、命中穿透）；`blocking=True` 时条目 barrier 拦截命中/焦点并自动校正焦点
+  - `loading` band 默认在 `modal` 之下，可 `host.set_layer_order()` 调整；窗口关闭自动清理
+  - 修正 barrier 判定以条目 barrier 为准（层默认值仅兜底）；新增 `test_loading_service.py`（9）；门禁：ruff 0 / mypy 0（203 文件）/ pytest 5430 passed, 18 skipped, 8 xfailed
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

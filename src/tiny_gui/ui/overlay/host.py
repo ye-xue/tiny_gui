@@ -861,12 +861,19 @@ class OverlayHost(Component):
             child.paint(context)
 
     def _layer_blocks(self, layer: OverlayLayer) -> bool:
-        """层是否拦截下层命中：层 barrier 或层内任一条目声明 barrier。"""
-        if layer.barrier:
-            return True
+        """层是否拦截下层命中：以层内条目的 barrier 为准。
+
+        条目在入栈时已按 ``layer_name`` 解析默认 barrier（如 modal=True、
+        tooltip=False）；显式 ``barrier=`` 覆盖默认值。``layer.barrier`` 仅作为
+        没有条目元数据时的兜底（正常路径不会出现）。
+        """
         for child in layer._children:
             entry = self.stack.get_entry(child)
-            if entry is not None and entry.barrier:
+            if entry is None:
+                if layer.barrier:
+                    return True
+                continue
+            if entry.barrier:
                 return True
         return False
 

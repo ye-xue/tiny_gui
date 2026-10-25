@@ -217,7 +217,6 @@ class TestWindowServices:
         win = _make_window()
         win.notification.notify(title="构建完成", body="产物已写入 dist/")
 
-    @PENDING
     def test_window_loading_service(self):
         win = _make_window()
         win.loading.show()

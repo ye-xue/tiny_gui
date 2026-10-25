@@ -204,7 +204,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O2.4 | P1 | `OverlayPlacement` 锚定集成 | O1.3 | [x] |
 | O3.1 | P1 | 服务基础设施（per-window / 生命周期 / 可注入） | O2.2 | [x] |
 | O3.2 | P1 | Message / Notification 服务 | O3.1 | [x] |
-| O3.3 | P1 | Loading 服务 | O3.1 | [ ] |
+| O3.3 | P1 | Loading 服务 | O3.1 | [x] |
 | O3.4 | P1 | Dialog 服务（confirm/info/alert） | O3.1、O4.1 | [ ] |
 | O3.5 | P1 | `Window` 服务属性与清理 | O3.2–O3.4 | [ ] |
 | O4.1 | P1 | Dialog / Modal / Fullscreen 组件化 | O2.3 | [ ] |
@@ -1315,9 +1315,50 @@ pytest: 5420 passed, 18 skipped, 9 xfailed
 
 ### 验收标准
 
-- [ ] 嵌套 show/hide 计数正确；
-- [ ] 窗口关闭自动清理；
-- [ ] 不阻塞键盘/焦点（除非组件声明）。
+- [x] 嵌套 show/hide 计数正确；
+- [x] 窗口关闭自动清理；
+- [x] 不阻塞键盘/焦点（除非组件声明）。
+
+### 实施记录（2026-10-25，O3.3 完成）
+
+**实现**：
+
+- 新增 `ui/services/loading.py`：
+  - `_LoadingView`：全窗半透明遮罩 + 居中 `Spinner` + 可选文本
+    （主题色/字号在 render/layout 时动态读取）；非阻塞时 `find_component_at`
+    返回 None（命中穿透）；文本变化触发重布局。
+  - `LoadingService`：引用计数 `show(text=None, *, blocking=None)` / `hide()`；
+    视图懒创建并采用到 `"loading"` 层；默认 `barrier=False`（不阻塞键盘/焦点），
+    `blocking=True` 时条目声明 barrier（命中/焦点拦截，框架自动校正焦点）。
+  - 与 modal 层关系：默认 band 在 `modal` 之下（`DEFAULT_LAYERS`），需要全局
+    阻塞时用 `blocking=True` 或 `host.set_layer_order()` 调整。
+  - `on_dispose()`：dispose 视图、计数清零。
+- `Window` 注册 `loading` 服务工厂 + `window.loading` 只读属性。
+
+**设计取舍（偏差与理由）**：
+
+1. **新增内部 `_LoadingView` 而不是复用 `Loading`/`Spinner` 组件**：现有
+   `Loading` 是"包裹 child 的内联 spinner"，没有全窗遮罩/标语/阻塞开关语义。
+2. **默认非阻塞**：按 O3.3 验收"不阻塞键盘/焦点（除非组件声明）"；
+   遮罩仍绘制（视觉提示），但命中穿透、焦点保留。
+3. **`_layer_blocks` 修正为以条目 barrier 为准**：层 band 默认值只在条目元数据
+   缺失时兜底；显式 `barrier=False` 的 loading 不会被 loading 层默认 barrier 误拦。
+
+**测试**：新增 `tests/ui/services/test_loading_service.py`（9）：
+引用计数/复用视图、无 show 的 hide 幂等、默认不阻塞（焦点保留 + 命中穿透）、
+`blocking=True` 拦截与焦点校正、阻塞模式切换、窗口关闭清理、双窗口隔离、
+服务注册；`test_public_api` loading 用例 xfail 转正。
+全量 5430 passed, 18 skipped, 8 xfailed。
+
+**性能**（同机 vs O0.2 基线）：52 指标 0 回归。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 203 source files
+pytest: 5430 passed, 18 skipped, 8 xfailed
+```
 
 ---
 
