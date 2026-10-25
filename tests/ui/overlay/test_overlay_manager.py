@@ -332,17 +332,16 @@ class TestDialogModalSingleLayer:
         runner.pump_frame()
 
         manager = win.overlay_manager
-        modal = dialog._modal
-        assert manager.layer_for(modal) is not None
+        # O4.1 单组件：Dialog 自身就是 modal 层条目，只占一个层
+        layer = manager.layer_for(dialog)
+        assert layer is not None and layer.name == "modal"
         layers = [layer for _token, layer in manager.visual_layers()]
-        assert layers.count(manager.layer_for(modal)) == 1
-        # Dialog 控制器自身是 0×0 内容组件，不承载 Modal
-        assert manager.layer_for(dialog) is None
+        assert layers.count(layer) == 1
 
         dialog.hide()
         runner.pump_frame()
         # 隐藏但保留层（可再次显示）
-        assert manager.layer_for(modal) is not None
+        assert manager.layer_for(dialog) is layer
 
 
 class TestDetachChildContract:

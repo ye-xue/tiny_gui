@@ -67,7 +67,6 @@ class TestDialogDeclaredInPage:
 
         target = win.find_component_at(200, 150)
         assert target is not None and target is not win
-        assert dialog._modal is not None
 
         box = dialog._dialog_container.get_absolute_position()
         runner.dispatch_mouse(

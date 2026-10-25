@@ -207,7 +207,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O3.3 | P1 | Loading 服务 | O3.1 | [x] |
 | O3.4 | P1 | Dialog 服务（confirm/info/alert） | O3.1、O4.1 | [ ] |
 | O3.5 | P1 | `Window` 服务属性与清理 | O3.2–O3.4 | [ ] |
-| O4.1 | P1 | Dialog / Modal / Fullscreen 组件化 | O2.3 | [ ] |
+| O4.1 | P1 | Dialog / Modal / Fullscreen 组件化 | O2.3 | [x] |
 | O4.2 | P1 | Tooltip / Popover 组件化 | O2.4 | [ ] |
 | O4.3 | P1 | Select / Menu / Picker 迁移 | O2.4 | [ ] |
 | O4.4 | P2 | `Portal` → `Overlay` | O2.1 | [ ] |
@@ -1439,14 +1439,59 @@ Dialog 现在是“控制器 0×0 + 内部 Modal 入栈”。在 host 模型下�
 
 ### 验收标准
 
-- [ ] `Dialog(layer="modal", open=signal)` 可声明在页面里；
-- [ ] `layer=None` 时内联布局；
-- [ ] 自定义 child、按钮、ESC、遮罩点击行为不回退；
-- [ ] 不再需要 `add_child(dialog)` 才能 show。
+- [x] `Dialog(layer="modal", open=signal)` 可声明在页面里；
+- [x] `layer=None` 时内联布局；
+- [x] 自定义 child、按钮、ESC、遮罩点击行为不回退；
+- [x] 不再需要 `add_child(dialog)` 才能 show。
 
 ### 测试
 
 - 迁移 `tests/ui/feedback/test_dialog*.py`；新增声明式/内联用例。
+
+### 实施记录（2026-10-25，O4.1 完成）
+
+**实现**：
+
+- `Dialog` 改为**单组件**（`_AnimatedOverlayBase`）：
+  - `default_layer="modal"`；Dialog 自身即 modal 层条目，遮罩由自身绘制
+    （`bg_mask` × 淡入淡出进度），面板 `_dialog_container` 是它的子组件；
+  - 浮层模式铺满窗口并居中面板；`layer=None` 内联模式只渲染面板
+    （布局/绘制/命中都按普通内容处理，无遮罩、不进栈）；
+  - 新增声明式 `open` 属性（True → `show()`、False → `hide()`；
+    `open=signal` 由属性绑定自动订阅）；`visible` 走 `_AnimatedOverlayBase` 动画代理；
+  - 移除控制器模型：`_modal` / `_register_modal` / `_dispose_modal` 全部删除，
+    内容重建（`_rebuild_modal` 名称沿用）直接替换子组件；
+  - ESC（`KEY_DOWN` 挂 Dialog 自身）、遮罩点击（`close_on_click_mask` 控制）、
+    面板内点击不消费（沿逻辑树冒泡）、close/confirm/cancel 回调保持；
+    `_on_hide` 统一触发 `on_close`（隐藏一次只触发一次）；
+  - 命令式 `Dialog.info/success/warning/error/confirm/create` 改为
+    「创建 → `show()`（惰性 adopt）→ 关闭后延迟 dispose」，不再 `add_child` + `mount`。
+- `Modal` / `Fullscreen` 保留为独立遮罩/全屏组件（行为不变，O5.2 再移除
+  `_overlay_layer_name` 自注册）。
+- 初始化顺序例外（§11）：`open` 绑定在 `Component.__init__` kwargs 循环中首次求值，
+  用 `_dialog_ready` 标记把初始赋值降级为记录可见性，挂载后再走 show/hide。
+
+**测试迁移**：
+
+- `test_dialog.py`：动画/绘制断言改到 Dialog 自身（`_anim_ctrl`）；
+- `test_dialog_command.py`：`_modal` 断言改为 Dialog 自身为层条目；命令式不再
+  进内容区；
+- `test_overlay_manager.TestDialogModalSingleLayer`、`test_characterization`、
+  `test_event_path`：改为断言 Dialog 自身占 modal 层 / 遮罩命中；
+- 新增 `tests/ui/feedback/test_dialog_declarative.py`（10）：open signal 驱动、
+  免 add_child、内联布局与命中、ESC 开关、遮罩点击配置、面板点击冒泡、
+  close 回调一次、自定义 child/确认/取消。
+
+**验证**：全量 5440 passed, 18 skipped, 8 xfailed（+10）；ruff 0；mypy 0（203 文件）；
+基准 52 指标 0 回归。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 203 source files
+pytest: 5440 passed, 18 skipped, 8 xfailed
+```
 
 ---
 

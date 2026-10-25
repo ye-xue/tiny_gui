@@ -90,6 +90,13 @@
   - `loading` band 默认在 `modal` 之下，可 `host.set_layer_order()` 调整；窗口关闭自动清理
   - 修正 barrier 判定以条目 barrier 为准（层默认值仅兜底）；新增 `test_loading_service.py`（9）；门禁：ruff 0 / mypy 0（203 文件）/ pytest 5430 passed, 18 skipped, 8 xfailed
 
+- **Dialog 单组件化（O4.1）**：
+  - `Dialog` 自身即 `modal` 层条目：遮罩由组件绘制、面板为内部子组件；删除控制器 + 内部 Modal 双生命周期（`_modal` / `_register_modal` 移除）
+  - 新增声明式 `open=`（Signal 自动订阅）；`layer=None` 内联渲染（无遮罩、正常布局/命中）；无需 `add_child(dialog)` 即可 `show()`
+  - ESC / 遮罩点击（`close_on_click_mask`）/ 面板内点击冒泡 / close-confirm-cancel 回调 / 主题重建保持；`on_close` 每次隐藏只触发一次
+  - 命令式 `Dialog.info/success/warning/error/confirm/create` 改为惰性 adopt + 延迟 dispose
+  - 新增 `test_dialog_declarative.py`（10）；迁移 `test_dialog*.py` / overlay 相关断言；门禁：ruff 0 / mypy 0（203 文件）/ pytest 5440 passed, 18 skipped, 8 xfailed
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

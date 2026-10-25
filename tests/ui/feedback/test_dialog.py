@@ -39,9 +39,7 @@ class TestDialog:
         assert h >= 0
 
     def test_modal_painted_once_when_registered_in_overlay(self, headless_runner):
-        """回归：Dialog 在窗口树中且内部 Modal 已注册浮层栈时，Modal 只能在
-        浮层渲染路径绘制一次——Dialog.render 再绘一遍会使遮罩 alpha 双重
-        合成（明显偏暗）且内容文本被重复绘制。"""
+        """回归（O4.1 单组件）：Dialog 自身是 modal 层条目，内容只绘制一次。"""
         win = Window(title="t", width=400, height=300)
         dialog = Dialog(title="提示", content="内容")
         win.add_child(dialog)
@@ -52,11 +50,11 @@ class TestDialog:
         runner.pump_frame()
 
         # 固定动画为完成态，消除帧间进度抖动对绘制断言的影响
-        dialog._modal._anim_ctrl.stop()
-        dialog._modal._anim_ctrl._elapsed = dialog._modal._anim_ctrl._duration
-        dialog._modal.request_repaint()
+        dialog._anim_ctrl.stop()
+        dialog._anim_ctrl._elapsed = dialog._anim_ctrl._duration
+        dialog.request_repaint()
 
         ctx = runner.pump_frame()
-        assert dialog._modal in win.content_stack.get_render_list()
+        assert dialog in win.content_stack.get_render_list()
         assert ctx.texts().count("提示") == 1
 

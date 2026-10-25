@@ -326,30 +326,28 @@ class TestLifecycleBaseline:
         assert win.overlays == (message,)
         assert win.find_component_at(5, 5) is win
 
-    def test_dialog_info_uses_single_modal_layer_and_hide_retains_it(self, headless_runner):
+    def test_dialog_is_single_modal_layer_component(self, headless_runner):
         win, runner = _make_window(headless_runner)
 
         dialog = Dialog.info("提示", "内容")
         runner.pump_frame()
 
-        modal = dialog._modal
-        assert modal is not None
-        layer = win.overlay_manager.layer_for(modal)
-        assert layer is not None
-        # Dialog 是 0×0 控制器，不承载浮层
-        assert win.overlay_manager.layer_for(dialog) is None
+        layer = win.overlay_manager.layer_for(dialog)
+        assert layer is not None and layer.name == "modal"
         assert _layers_in_visual_order(win) == [layer]
         assert dialog.is_open() is True
+        # 遮罩命中由 Dialog 自身处理（barrier 层）
+        assert win.find_component_at(5, 5) is dialog
 
         dialog.hide()
         runner.pump_frame()
 
         # 隐藏保留层与实例（可再次 show），不再参与命中
-        assert win.overlay_manager.layer_for(modal) is layer
-        assert win.overlays == (modal,)  # 组件级 hide 不改变栈成员
-        assert win.find_component_at(5, 5) is not modal
+        assert win.overlay_manager.layer_for(dialog) is layer
+        assert win.overlays == (dialog,)  # 组件级 hide 不改变栈成员
+        assert win.find_component_at(5, 5) is not dialog
 
         dialog.show()
         runner.pump_frame()
-        assert win.overlay_manager.layer_for(modal) is layer
-        assert win.find_component_at(5, 5) is modal
+        assert win.overlay_manager.layer_for(dialog) is layer
+        assert win.find_component_at(5, 5) is dialog

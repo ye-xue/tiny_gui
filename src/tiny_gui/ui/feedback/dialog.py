@@ -1,10 +1,13 @@
 """
-Dialog 对话框组件
-基于 Modal 的模态对话框，支持多种类型和自定义内容
+Dialog 对话框组件（单组件模型，O4.1）
+
+遮罩由 Dialog 自身绘制，面板是它的子组件；浮层模式下 Dialog 本身就是
+``"modal"`` 命名层里的条目（``layer=None`` 时内联渲染，无遮罩）。
 """
 
 from typing import TYPE_CHECKING, Callable, List, Optional, Tuple, Union
 
+from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
@@ -12,45 +15,29 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
-from ._overlay_base import _OverlayComponentBase, resolve_command_window, schedule_overlay_destroy
-from .modal import Modal
+from ._overlay_base import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
 
 if TYPE_CHECKING:
     from ..window import Window
 
 
-class Dialog(_OverlayComponentBase):
+class Dialog(_AnimatedOverlayBase):
     """
-    对话框组件 - 基于 Modal 的模态对话框
+    对话框组件（单组件模型）
 
-    控制器模型：Dialog 自身是 0×0 内容组件，只负责构建内容与生命周期；
-    内部 Modal 作为浮层条目由 OverlayManager 放入独立 OverlayLayer，
-    统一布局/绘制/命中。
+    浮层模式（默认 ``layer="modal"``）：Dialog 自身是 modal 层条目，绘制全窗
+    遮罩并把面板居中；点击遮罩 / ESC / 关闭按钮走组件内部处理。
+    内联模式（显式 ``layer=None``）：只渲染面板，无遮罩、不进浮层栈。
 
     特性：
-    - 基于 Modal 遮罩层，阻止底层交互
+    - 基于全窗遮罩，阻止底层交互（barrier 由宿主层统一拦截）
     - 支持多种类型（info/success/warning/error/confirm）
-    - 支持自定义标题、内容、底部按钮
-    - 支持自定义内容组件（child）
-    - 点击遮罩可配置是否关闭
-    - ESC 键关闭
-
-    用法：
-        dialog = Dialog(title="提示", content="操作成功")
-        dialog.show()
-
-        dialog = Dialog(
-            title="确认",
-            content="确定要删除吗？",
-            type=DialogType.CONFIRM,
-            on_confirm=lambda: print("确认"),
-            on_cancel=lambda: print("取消")
-        )
-        dialog.show()
-
+    - 支持自定义标题、内容、底部按钮、child 子树
+    - 点击遮罩（可配置）与 ESC 关闭
+    - 声明式开关 ``open=``（Signal getter 自动订阅）
     """
 
-    # Dialog 是控制器，自身不注册；内部 Modal 以 modal 层级注册
+    # 单组件模型（O4.1）：Dialog 自身以默认层 "modal" 采用；无 0.7 自注册层级
     _overlay_layer_name = None
     #: 默认放置层：``Dialog()`` 走 modal 浮层；显式 ``layer=None`` 时内联渲染（O2.1）
     default_layer = "modal"
@@ -61,6 +48,10 @@ class Dialog(_OverlayComponentBase):
     # type/title/content/show_close_button/dialog_width/confirm_text/cancel_text 保留手写 property：
     # setter 触发 _build_dialog_content() 子组件重建；
     # visible/close_on_click_mask/dialog_type 为代理 / 多字段联动
+
+    #: 面板容器 / 面板内容（单组件模型：均为 Dialog 的子组件）
+    _dialog_container: Optional[Component]
+    _dialog_body: Optional[Component]
 
     _TYPE_ICON_MAP = {
         DialogType.INFO: InfoCircle,
@@ -113,15 +104,16 @@ class Dialog(_OverlayComponentBase):
             confirm_text: 确认按钮文字
             cancel_text: 取消按钮文字
         """
-        # 唯一例外（§11）：基类 Component.__init__ 的 kwargs 循环会在 super() 期间
-        # 触发 visible setter（读取 self._modal），故必须前置初始化
-        self._modal: Optional[Modal] = None
+        # 例外（§11）：Component.__init__ 的 kwargs 循环会在 super() 期间触发
+        # open setter（响应式绑定立即执行一次）；此时 _anim_ctrl/_on_close 尚未就绪，
+        # 用就绪标记把初始赋值降级为「只记可见性」，挂载后再走 show/hide 语义。
+        self._dialog_ready = False
 
         super().__init__(**kwargs)
 
         # 例外：type/title/content/show_close_button/dialog_width/confirm_text/cancel_text 的 setter
         # 均触发 _build_dialog_content()（依赖 _type/_title/_show_close_button 等字段已初始化），
-        # 且访问 self.visible（依赖 _modal）。init 阶段直接赋私有字段，末尾统一调用一次 _build_dialog_content()。
+        # init 阶段直接赋私有字段，末尾统一调用一次 _build_dialog_content()。
         actual_type = dialog_type if dialog_type is not None else type
         self._type = self.convert_enum(actual_type, DialogType)
         self._title = title
@@ -139,11 +131,15 @@ class Dialog(_OverlayComponentBase):
         self._dialog_container = None
         self._dialog_body = None
 
-        # property 参数走 setter（visible setter 依赖 _modal，已前置）
-        self.visible = False
+        # property 参数走 setter（visible 由 _AnimatedOverlayBase 提供）
+        self._visible = False
         self.close_on_esc = close_on_esc
 
         self._build_dialog_content()
+        # ESC 与遮罩点击（单组件模型：Dialog 自身即 modal 层条目）
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self._dialog_ready = True
 
     @property
     def type(self) -> DialogType:
@@ -163,25 +159,20 @@ class Dialog(_OverlayComponentBase):
         self.type = value
 
     @property
-    def visible(self) -> bool:
-        if self._is_inline():
-            return self._visible
-        if self._modal:
-            return self._modal.visible
+    def open(self) -> bool:
+        """声明式开关（``open=signal``）：True 显示、False 隐藏（带进场/退场动画）。"""
         return self._visible
 
-    @visible.setter
-    def visible(self, value):
-        if self._visible == value and not (self._modal and self._modal.visible != value):
+    @open.setter
+    def open(self, value: bool):
+        if not self._dialog_ready:
+            # init 期（kwargs 绑定首次求值）：只记录目标可见性
+            self._visible = bool(value)
             return
-        self._visible = value
-        if not self._is_inline() and self._modal:
-            if value:
-                # 惰性采用：直接设置 visible=True 也要先注册 Modal 条目
-                self._register_modal()
-            self._modal.visible = value
-        if getattr(self, "_is_mounted", False):
-            self.request_layout()
+        if bool(value):
+            self.show()
+        else:
+            self.hide()
 
     @property
     def title(self) -> str:
@@ -208,8 +199,6 @@ class Dialog(_OverlayComponentBase):
     @close_on_click_mask.setter
     def close_on_click_mask(self, value: bool):
         self._close_on_click_mask = value
-        if self._modal:
-            self._modal.close_on_click = value
         self.request_layout()
 
     @property
@@ -340,6 +329,7 @@ class Dialog(_OverlayComponentBase):
         )
         children.append(footer)
 
+        old_container = self._dialog_container
         self._dialog_body = Column(
             children=children,
             spacing=0,
@@ -347,139 +337,60 @@ class Dialog(_OverlayComponentBase):
             main_axis_size=MainAxisSize.MIN,
         )
 
-        self._dialog_container = Container(
+        container = Container(
             child=self._dialog_body,
             width=self.effective_dialog_width,
             color=theme_manager.current_theme.bg_elevated,
             border_radius=theme_manager.current_theme.border_radius,
         )
+        self._dialog_container = container
+        # 单组件模型（O4.1）：面板是 Dialog 的子组件，遮罩由 Dialog 自身绘制
+        if old_container is not None and old_container is not container and old_container.parent is self:
+            self.remove_child(old_container)
+        if container.parent is not self:
+            self.add_child(container)
 
-        self._modal = Modal(
-            child=self._dialog_container,
-            close_on_click=self._close_on_click_mask,
-            on_close=self._handle_close,
-            on_click_mask=self._handle_mask_click,
-        )
-        # ESC 监听挂在 Modal：键盘事件沿焦点路径/树遍历到达浮层条目
-        self._modal.on(EventType.KEY_DOWN, self._handle_key_down)
-
-    # ==================== 放置模式（O2.1） ====================
+    # ==================== 放置 / 重建 ====================
 
     def _is_inline(self) -> bool:
-        """显式 ``layer=None``：Dialog 以普通内容内联渲染（无遮罩/无浮层栈）。"""
+        """显式 ``layer=None``：内联渲染（无遮罩、无浮层栈）。"""
         return self.effective_layer is None
 
     def _on_layer_changed(self):
-        """放置层变化：重建内部 Modal / 内联内容，保留显示状态。"""
-        if not getattr(self, "_is_mounted", False):
-            return
-        was_visible = self.visible
-        self._dispose_modal(self._modal)
-        old_container = self._dialog_container
-        if old_container is not None and old_container.parent is self:
-            self.remove_child(old_container)
-        self._build_dialog_content()
-        if was_visible:
-            self.show()
-        self.request_layout()
-
-    def _ensure_inline_content(self) -> None:
-        """确保内联容器挂在 Dialog 下（先释放内部 Modal 子树）。"""
-        container = self._dialog_container
-        if container is None or container.parent is self:
-            return
-        modal = self._modal
-        if modal is not None and container.parent is modal:
-            self._dispose_modal(modal)  # 卸载 Modal 子树（含 container）
-            modal.detach_child(container)
-        self.add_child(container)  # 以普通内容重新挂载
-
-    # ==================== Modal 生命周期（控制器职责） ====================
-
-    def _register_modal(self, show: bool = False):
-        """把内部 Modal 注册为浮层条目（注册不隐含显示；内联模式不注册）。"""
-        modal = self._modal
-        if modal is None or self._is_inline():
-            return
-        root = self.get_root_window()
-        if root is None or not hasattr(root, "content_stack"):
-            return
-        root.content_stack.push(
-            modal, layer_name=self.effective_layer, show=False, owner=self
-        )
-        if show and not modal.is_open():
-            modal.show()
-
-    def _dispose_modal(self, modal: Optional[Modal]):
-        """销毁内部 Modal（摘层并卸载；无窗口时本地卸载兜底）。"""
-        if modal is None:
-            return
-        root = modal.get_root_window() or self.get_root_window()
-        stack = getattr(root, "content_stack", None) if root is not None else None
-        host = getattr(root, "overlay_host", None) if root is not None else None
-        adopted = host is not None and host.is_overlay_component(modal)
-        if stack is not None and (stack.contains(modal) or adopted):
-            stack.dispose(modal)
-            return
-        if getattr(modal, "_is_mounted", False):
-            modal.unmount()
+        # 层策略变化只影响遮罩/尺寸：请求重布局即可（条目由 adopt 换层处理）
+        if getattr(self, "_is_mounted", False):
+            self.request_layout()
 
     def _rebuild_modal(self):
-        """重建内部 Modal（属性/主题变化）：保留原先的显示状态（惰性注册）。"""
+        """重建对话框内容（属性/主题变化，方法名沿用）：保留显示状态。"""
         was_visible = self.visible
-        self._dispose_modal(self._modal)
         self._build_dialog_content()
-        if was_visible:
+        if was_visible and not self.visible:
             self.show()
         if getattr(self, "_is_mounted", False):
             self.request_layout()
 
     def on_mount(self):
-        """挂载时只注册主题监听；Modal 条目在首次 show() 时惰性采用（O1.3）。"""
         super().on_mount()
         theme_manager.add_listener(self._on_theme_changed)
 
     def on_unmount(self):
         theme_manager.remove_listener(self._on_theme_changed)
-        self._dispose_modal(self._modal)
         super().on_unmount()
 
     def _on_theme_changed(self, theme_name: str):
         self._rebuild_modal()
 
-    def show(self):
-        """显示对话框（内联模式直接可见；浮层模式惰性注册内部 Modal 后代理其 show）。"""
-        if self._is_inline():
-            self._ensure_inline_content()
-            self._visible = True
-            if getattr(self, "_is_mounted", False):
-                self.request_layout()
-            return
-        if self._modal:
-            self._register_modal(show=False)
-            if not self._modal.is_open():
-                self._modal.show()
-        self._visible = True
-        if getattr(self, "_is_mounted", False):
-            self.request_layout()
+    def _on_show(self):
+        pass
 
-    def hide(self):
-        """隐藏对话框（内联模式只切可见性；浮层模式代理到内部 Modal）。"""
-        if self._is_inline():
-            self._visible = False
-            if getattr(self, "_is_mounted", False):
-                self.request_layout()
-            return
-        if self._modal:
-            self._modal.hide()
-        self._visible = False
-        if getattr(self, "_is_mounted", False):
-            self.request_layout()
+    def _on_hide(self):
+        """隐藏完成（含退出动画启动）时触发 on_close（与 0.7 控制器行为一致）。"""
+        if self._on_close:
+            self._on_close()
 
     def is_open(self) -> bool:
-        if self._is_inline():
-            return self._visible
-        return self._modal.is_open() if self._modal else self._visible
+        return self._visible
 
     def _handle_confirm(self):
         if self._on_confirm:
@@ -492,15 +403,27 @@ class Dialog(_OverlayComponentBase):
         self.hide()
 
     def _handle_close(self):
-        if self._on_close:
-            self._on_close()
-        if self._modal is not None and self._modal.is_open():
+        if self._visible:
             self.hide()
 
     def _handle_mask_click(self):
-        if self._on_close:
-            self._on_close()
-        self.hide()
+        if self._visible:
+            self.hide()
+
+    def _handle_mouse_down(self, event):
+        """遮罩点击：面板内不消费（事件沿逻辑树冒泡）；遮罩消费并按配置关闭。"""
+        if self._is_inline() or not hasattr(event, "mouse") or not event.mouse:
+            return
+        container = self._dialog_container
+        if container is None:
+            return
+        local_x = event.local_x - container.offset_x
+        local_y = event.local_y - container.offset_y
+        if 0 <= local_x <= container.width and 0 <= local_y <= container.height:
+            return
+        if self._close_on_click_mask:
+            self._handle_mask_click()
+        event.stop_propagation()
 
     def _handle_key_down(self, event):
         if self.close_on_esc and hasattr(event, "key") and event.key:
@@ -508,34 +431,67 @@ class Dialog(_OverlayComponentBase):
                 self._handle_cancel()
                 event.stop_propagation()
 
-    # Dialog 是控制器：浮层模式下 Modal 由浮层管理器承载（布局/绘制/命中均不经过
-    # 本组件）；内联模式（layer=None）下内容容器作为普通子组件参与布局（O2.1）。
+    # ==================== 布局 / 绘制 / 命中 ====================
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         container = self._dialog_container
-        if self._is_inline() and self.visible and container is not None and container.parent is self:
-            child_w, child_h = container.layout(BoxConstraints.loose(constraints.max_width, constraints.max_height))
+        if container is None or not self.visible:
+            self.width = 0
+            self.height = 0
+            return (0.0, 0.0)
+        if self._is_inline():
+            child_w, child_h = container.layout(
+                BoxConstraints.loose(constraints.max_width, constraints.max_height)
+            )
             self.width, self.height = constraints.constrain(child_w, child_h)
             container.set_bounds_internal(0, 0, child_w, child_h)
             return (self.width, self.height)
-        self.width = 0
-        self.height = 0
-        return (0.0, 0.0)
+
+        # 浮层模式：铺满窗口（遮罩），面板居中
+        self.width, self.height = constraints.constrain(
+            constraints.max_width, constraints.max_height
+        )
+        child_w, child_h = container.layout(
+            BoxConstraints.loose(self.width, self.height)
+        )
+        container.set_bounds_internal(
+            max(0.0, (self.width - child_w) / 2.0),
+            max(0.0, (self.height - child_h) / 2.0),
+            child_w,
+            child_h,
+        )
+        return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self._is_inline() and self.visible:
-            for child in self._children:
-                if child.visible:
-                    child.paint(context)
+        if not self.visible:
+            return
+        progress = self._anim_tween.value
+        if progress <= 0:
+            return
+        if not self._is_inline():
+            mask = theme_manager.current_theme.bg_mask
+            context.draw_rectangle(
+                Rect(0, 0, self.width, self.height),
+                fill_color=mask.with_alpha(int(mask.a * 255 * progress)),
+            )
+            if progress < 1.0:
+                context.set_opacity(progress)
+        for child in self._children:
+            if child.visible:
+                child.paint(context)
 
     def find_component_at(self, x: float, y: float):
-        if self._is_inline() and self.visible:
-            for child in reversed(self._children):
-                if not child.visible:
-                    continue
-                result = child.find_component_at(x - child.offset_x, y - child.offset_y)
-                if result is not None:
-                    return result
-        return None
+        container = self._dialog_container
+        if not self.visible or container is None:
+            return None
+        local_x = x - container.offset_x
+        local_y = y - container.offset_y
+        if self._is_inline():
+            return container.find_component_at(local_x, local_y)
+        if 0 <= local_x <= container.width and 0 <= local_y <= container.height:
+            return container.find_component_at(local_x, local_y)
+        # 遮罩命中：返回 Dialog 自身，让遮罩点击/外点关闭由本组件处理
+        return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         return False
@@ -547,9 +503,8 @@ class Dialog(_OverlayComponentBase):
     #     Dialog.confirm("确认", "确定吗？", on_confirm=fn)  # 确认框
     #     Dialog.create(child=MyPanel(), title="自定义")     # 自定义内容
     #
-    # 自动完成：解析窗口（单窗口架构 O(1)）→ 创建实例 → 挂载窗口树
-    # （触发内部 Modal 注册 Overlay 栈）→ 显示。关闭后延迟
-    # COMMAND_DESTROY_DELAY_MS 自动从窗口卸载销毁，无需预先创建/持有组件。
+    # 自动完成：解析窗口（单窗口架构 O(1)）→ 创建实例 → show()（惰性 adopt 到
+    # modal 层）。关闭后延迟 COMMAND_DESTROY_DELAY_MS 自动销毁，无需预先挂树。
 
     @classmethod
     def info(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
@@ -629,8 +584,7 @@ class Dialog(_OverlayComponentBase):
         """命令式创建并显示对话框（各命令类方法的内部实现）。
 
         流程：解析目标窗口 → 包装 on_close（用户回调 + 延迟自动销毁）→
-        创建实例 → add_child + mount（触发内部 Modal 注册 Overlay 栈）→
-        show() 显示。
+        创建实例 → show()（惰性 adopt 到 modal 层）。
 
         Args:
             dialog_type: 对话框类型
@@ -665,7 +619,6 @@ class Dialog(_OverlayComponentBase):
         kwargs.setdefault("type", dialog_type)
         dialog = cls(title=title, content=content, on_close=_on_close, **kwargs)
 
-        win.add_child(dialog)
-        dialog.mount()
+        # 单组件模型：show() 惰性 adopt 到 modal 层，无需 add_child
         dialog.show()
         return dialog

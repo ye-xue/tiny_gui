@@ -42,13 +42,13 @@ def capture_timer(win, monkeypatch):
 class TestDialogCommands:
     def test_info_auto_mount_and_show(self, win):
         d = Dialog.info("提示", "内容")
-        assert d.parent is win.overlay_manager.base_layer
-        assert d in win.children
+        # 单组件模型（O4.1）：Dialog 自身是 modal 层条目，不再挂内容区
+        assert d.parent is not win.overlay_manager.base_layer
+        assert d not in win.overlay_host.base_layer.children
         assert d._is_mounted
         assert d.is_open() is True
-        # 内部 Modal 已注册到 Overlay 栈（modal 层，opaque）
-        assert d._modal in win.content_stack.get_render_list()
-        entry = win.content_stack.get_entry(d._modal)
+        assert d in win.content_stack.get_render_list()
+        entry = win.content_stack.get_entry(d)
         assert entry is not None
         assert entry.opaque is True
         assert entry.layer_name == "modal"
@@ -94,7 +94,7 @@ class TestDialogCommands:
         capture_timer["callback"]()
         assert d.parent is None
         assert d not in win.children
-        assert d._modal not in win.content_stack.get_render_list()
+        assert d not in win.content_stack.get_render_list()
 
     def test_destroy_idempotent(self, win):
         d = Dialog.info("t", "c")
@@ -108,7 +108,8 @@ class TestDialogCommands:
         d.hide()
         d.show()  # 延迟期间重新打开
         capture_timer["callback"]()
-        assert d.parent is win.overlay_manager.base_layer
+        assert d.parent is not win.overlay_manager.base_layer
+        assert win.overlay_host.is_overlay_component(d) is True
         assert d._visible is True
 
     def test_create_custom_child(self, win):
@@ -120,7 +121,8 @@ class TestDialogCommands:
 
     def test_explicit_window_accepted(self, win):
         d = Dialog.info("t", "c", window=win)
-        assert d.parent is win.overlay_manager.base_layer
+        assert win.overlay_host.is_overlay_component(d) is True
+        assert win.overlay_host.layer_for(d).name == "modal"
 
     def test_requires_window(self):
         # conftest autouse fixture 已清空全局当前窗口，且未传 window=
@@ -129,7 +131,7 @@ class TestDialogCommands:
 
     def test_close_on_click_mask_via_command(self, win, capture_timer):
         d = Dialog.info("t", "c", close_on_click_mask=True)
-        assert d._modal.close_on_click is True
+        assert d.close_on_click_mask is True
         d.hide()
         capture_timer["callback"]()
         assert d.parent is None
