@@ -186,7 +186,7 @@ python examples/platform/demo_window.py
 ### 1. 平台无关设计
 
 - 抽象接口定义在 `IWindow`
-- 具体实现在各平台的 PlatformWindow 中（委托 WindowsWindowManager 等后端）
+- 具体实现在各平台的 `IWindow` 中（Windows：`WindowsWindow.set_cursor` 保存光标类型，由 `WM_SETCURSOR` 统一设置；headless：记录调用）
 - 未来可以轻松扩展到其他平台（macOS、Linux）
 
 ### 2. 自动管理

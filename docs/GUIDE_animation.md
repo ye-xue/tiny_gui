@@ -1,5 +1,6 @@
 # 动画系统完整教程
 
+> 最后校验：2026-10-25（tiny_gui 0.7.0）
 > 本文档是 AGENTS.md §8 的教程补充，包含代码示例、Flutter 对照和隐式动画内部原理。
 > 架构约束和禁止事项见 AGENTS.md §8。
 
@@ -162,7 +163,7 @@ AnimatedProps.update(opacity=0.3)
 
 | Flutter 概念 | tiny_gui 实现 | 作用 |
 |---|---|---|
-| `SchedulerBinding.scheduleFrame()` | `WindowManager.schedule_repaint(hwnd)` | 请求下一帧 |
+| `SchedulerBinding.scheduleFrame()` | `IWindow.schedule_repaint()`（Windows 实现：`WindowsWindow.schedule_repaint()`） | 请求下一帧 |
 | `_hasScheduledFrame` | `Window._frame_scheduled` | 防止重复调度 |
 | VSync 信号 | `SetTimer` + `WM_TIMER` | 模拟 VSync 时序 |
 | `handleBeginFrame()` | `WM_TIMER` → `InvalidateRect` → `WM_PAINT` | 帧回调 |

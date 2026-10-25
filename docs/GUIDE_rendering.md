@@ -1,765 +1,441 @@
 # Tiny GUI 渲染流程文档
 
-## 概述
-
-Tiny GUI 采用**批量化 + 帧同步**的渲染架构，确保高效的 UI 更新和流畅的用户体验。本文档详细描述了从数据变化到屏幕显示的完整流程。
-
----
-
-## 核心设计理念
-
-### 1. 批量化更新（Batch Updates）
-- **避免重复计算**：多个属性变化合并为一次布局计算
-- **避免重复渲染**：多次重绘请求合并为一次实际绘制
-- **帧级一致性**：所有更新在同一帧内完成，保证 UI 状态一致
-
-### 2. 延迟求值（Lazy Evaluation）
-- **按需测量**：只在需要时进行文本测量和布局计算
-- **缓存优化**：测量结果缓存，避免重复计算
-- **脏标记系统**：只处理发生变化的组件
-
-### 3. 帧同步渲染（Frame-Synchronized Rendering）
-- **Windows 消息驱动**：利用 WM_PAINT 消息自然形成帧边界
-- **布局 → 渲染顺序**：先完成所有布局计算，再进行渲染
-- **双缓冲技术**：内存 DC 绘制，BitBlt 一次性复制到屏幕
+> 最后校验：2026-10-25（tiny_gui 0.7.0）
+> 对应代码：`src/tiny_gui/ui/window_pipeline.py`、`src/tiny_gui/ui/window.py`、
+> `src/tiny_gui/platform/rendering.py`、`src/tiny_gui/platform/windows/{renderer_factory,d2d_renderer_impl,dcomp_renderer_impl}.py`
+> 架构规则见 [AGENTS.md §7 / §8](../agents.md)；动画教程见 [GUIDE_animation.md](GUIDE_animation.md)。
 
 ---
 
-## 完整渲染流程
+## 目录
 
-### 阶段一：数据变化触发（用户交互）
+- [1. 概述](#1-概述)
+- [2. 端到端流程](#2-端到端流程)
+- [3. 帧内阶段](#3-帧内阶段)
+- [4. 单层渲染路径](#4-单层渲染路径)
+- [5. 分层渲染路径](#5-分层渲染路径)
+- [6. 设备丢失恢复与降级](#6-设备丢失恢复与降级)
+- [7. 性能统计](#7-性能统计)
+- [8. 常见问题](#8-常见问题)
+- [9. 关键文件与符号](#9-关键文件与符号)
+
+---
+
+## 1. 概述
+
+Tiny GUI 的渲染由 **逻辑像素 + 帧级批处理 + 单一渲染管线** 三部分构成：
+
+- **逻辑像素**：组件的 `offset_x/offset_y`、`x/y`、`width/height` 全部是逻辑像素。
+  渲染器在创建绘制上下文时按 `final_scale = 系统 DPI 缩放 × 窗口自定义缩放`
+  把逻辑坐标换算为物理像素（`D2DGraphicsContext` 内部完成，组件无感知）。
+- **帧级批处理**：同一帧内任意多次失效请求合并为一次 `WM_PAINT`；布局只在
+  `Window._needs_layout` 为 True 时从根组件单次遍历。
+- **单一渲染管线**：`Window` 把帧绘制委托给 `WindowRenderPipeline`
+  （`src/tiny_gui/ui/window_pipeline.py`）。`Window` 只保留
+  `_on_paint` / `request_repaint_from` / `request_layout_from` / `_layer_dirty_reports`
+  等薄委托入口，帧调度标志与脏标记仍存放在窗口上。
+
+### 1.1 两个渲染后端
+
+| 后端 | 实现 | 绘制模型 | 选择条件 |
+|:---|:---|:---|:---|
+| **Direct2D（D2D）** | `D2DRenderer`（`d2d_renderer_impl.py`） | DC Render Target，单层整窗重绘 | `TINY_GUI_RENDERER=d2d`，或 DComp 不可用/初始化失败回退 |
+| **DirectComposition（DComp）** | `DCompRenderer`（`dcomp_renderer_impl.py`，继承 `D2DRenderer`） | 每个视觉组一个合成表面，按脏层局部重绘 | `TINY_GUI_RENDERER=auto`（默认，Win8.1+ 且设备探测成功）或 `dcomp` |
+
+后端由 `platform/windows/renderer_factory.py` 的 `WindowsRendererFactory` 惰性选择，
+环境变量须在创建 `Window` 之前设置。两个后端共享同一套 Direct2D 文本测量、
+图像解码、字体格式缓存与进程级 DComp 设备链，输出效果一致。
+
+`IRenderer.supports_layers` 是后端能力开关：DComp 返回 True（设备丢失降级后返回
+False），D2D 与 headless 默认 False。`WindowRenderPipeline` 只依据该属性选择
+`paint_layers` 或 `paint_single_layer`，不直接判断后端类型。
+
+---
+
+## 2. 端到端流程
+
+属性变化与动画帧走**两条不同的入帧通道**，最终都汇入同一个 `WM_PAINT`。
+
+### 2.1 数据/交互通道（无定时器）
 
 ```
-用户点击按钮 / create_signal 值变化
+用户输入事件 / Signal 变化
     ↓
-响应式系统检测到变化
+property setter（或事件回调）
     ↓
-create_effect 回调执行
+Component.request_layout() / Component.request_repaint()
     ↓
-调用 setattr(instance, prop_name, new_value)
+Window.request_layout_from(component) / Window.request_repaint_from(component)
     ↓
-触发 @property.setter
+WindowRenderPipeline.request_layout_from / request_repaint_from
+    ├─ supports_layers：layer_dirty_reports(component) → renderer.mark_layer_dirty(...)
+    └─ 若 _painting 为 True：只挂起 _pending_repaint / _pending_needs_layout，直接返回
+    ↓
+Window.invalidate() → 平台窗口 invalidate_rect() → user32.InvalidateRect(hwnd, ...)
+    ↓
+（消息队列空闲时）WM_PAINT
+    ↓
+WindowsWindow 消息处理 → IRootHost.on_paint_requested(hwnd)
+    ↓
+Window._on_paint(hwnd) → WindowRenderPipeline.on_paint(hwnd)
 ```
 
-**关键代码位置：**
-- `src/tiny_gui/core/reactive.py` - SignalNode.set_value() 和 EffectNode.execute()
-- `src/tiny_gui/ui/core.py` - `_wrap_property_setter`（属性 setter 自动包装与响应式绑定）
+关键点：
+
+- `request_repaint()` **不设置** `_needs_layout`，只请求重绘；`request_layout()`
+  额外把窗口 `_needs_layout` 置 True。
+- 一次或多次 `InvalidateRect` 由 Windows 合并为一次 `WM_PAINT`，这是天然的帧边界。
+- 绘制周期内（`Window._painting=True`）的失效请求不会立即 `InvalidateRect`
+  （否则会形成 `WM_PAINT` 紧循环），而是挂起到 `_pending_repaint` /
+  `_pending_needs_layout`，由帧末 `finally` 统一消费。
+- 组件级入口先经 `WindowRenderPipeline.layer_dirty_reports()` 把组件归因到视觉组，
+  再调用 `renderer.mark_layer_dirty()`；单层渲染器不实现 `mark_layer_dirty`，跳过。
+
+### 2.2 动画通道（帧定时器）
+
+```
+AnimationController.forward() / AnimationManager.register(animatable)
+    ↓
+AnimationManager 帧循环请求失效（request_repaint / 动画 ticker）
+    ↓
+WindowRenderPipeline.on_paint 末尾：has_active_animations 且未挂起
+    ↓
+_frame_scheduled = True → IWindow.schedule_repaint()（WindowsWindow.schedule_repaint()）
+    ↓
+SetTimer(hwnd, ANIMATION_TIMER_ID, frame_interval_ms)   ← 用 WM_TIMER 模拟 VSync
+    ↓
+WM_TIMER 到达（最低优先级消息）
+    ↓
+KillTimer（one-shot）→ _frame_timer_active = False → Window.on_animation_timer()
+    ↓
+_frame_scheduled = False → invalidate_rect() → WM_PAINT
+```
+
+关键点：
+
+- `schedule_repaint()` **无 hwnd 参数**，是 `IWindow` 的每窗口方法；帧间隔由
+  `WindowsWindow.get_monitor_refresh_rate()` 查询 `GetDeviceCaps(VREFRESH)` 得到，
+  `frame_interval_ms = max(1000 // refresh_rate, 1)`（0/1 回退 60Hz）。
+- `WindowsWindow.schedule_repaint()` 内部用 `_frame_timer_active` 防重复：
+  已有帧定时器在途时直接返回，避免同 ID `SetTimer` 重置倒计时导致帧率不可控。
+- `Window._frame_scheduled` 是窗口级防重入标志（对齐 Flutter `_hasScheduledFrame`）；
+  `WM_TIMER` 到达后由 `Window.on_animation_timer()` 复位并请求重绘。
+- 没有活跃动画时 `on_paint` 调用 `IWindow.stop_animation_timer()` 停止定时器。
+- 最小化时 `WindowRenderPipeline.suspend_frame_loop()` 停止帧循环，恢复/最大化时
+  `resume_frame_loop()` 在仍有活跃动画且无在途帧时重新调度。
 
 ---
 
-### 阶段二：属性更新与脏标记
+## 3. 帧内阶段
 
-#### 2.1 Text 组件的 text setter
+`WindowRenderPipeline.on_paint(hwnd)` 按 Flutter `SchedulerBinding` 的三阶段组织：
 
-```python
-@text.setter
-def text(self, value):
-    if self._text != value:
-        self._text = value
-        # ✅ 清除测量缓存和分行缓存，确保下次重新测量
-        self._measured_size = None
-        self._lines = []
-        self.request_layout()   # 布局属性变化 → 标记重新布局
+```
+TRANSIENT   ：AnimationManager 作为 transient callback 推进动画
+              scheduler.handle_begin_frame(delta)
+PERSISTENT  ：布局 + 绘制
+              scheduler.set_persistent_phase()
+              └─ paint_single_layer / paint_layers
+POST_FRAME  ：scheduler.handle_end_frame()
 ```
 
-**为什么要清除缓存？**
-- `_measured_size`：缓存的文本尺寸，text 变化后必须重新测量
-- `_lines`：缓存的分行结果，text 变化后必须重新分行
-- 如果不清除，render 时会使用旧缓存，导致界面不更新
+完整步骤：
 
-#### 2.2 请求布局 / 请求重绘
+1. **重入保护**：`if window._painting: return`，随后置 `_painting = True`。
+2. **delta 计算**：用 `time.perf_counter()` 计算帧间隔，默认 0.016s；该调用不受
+   性能统计开关门控（动画推进必需），并写入 `AnimationManager._last_frame_time`。
+3. **TRANSIENT**：`scheduler.handle_begin_frame(delta)` 执行 transient 回调
+   （`AnimationManager._process_frame` 已注册为 transient callback）。
+4. **强制重测**：`_force_remeasure` 为 True 时清空组件测量缓存
+   （DPI / 主题 / 自定义缩放变化后由相关入口置位）。
+5. **客户区与逻辑尺寸**：`renderer.get_client_rect(hwnd)` 得到物理客户区，
+   除以 `dpi_scale × window._scale_factor` 得到逻辑宽高；尺寸变化时更新
+   `window.width/height`、置 `_needs_layout=True`、调用 `_notify_resize`。
+6. **绘制分支**：`renderer_supports_layers()` 为 True 走 `paint_layers`，
+   否则走 `paint_single_layer`。
+7. **续帧/停帧**：有活跃动画且未挂起时按 §2.2 调度下一帧；否则复位
+   `_frame_scheduled=False` 并停止动画定时器。
+8. **性能统计**（仅 `_enable_perf_stats=True`）：记录各阶段耗时与组件绘制耗时，
+   `perf_stats.record_render_frame(...)` / `print_frame_report(...)`。
+9. **finally**：复位 `_painting` 与 `_paint_clip_size`；消费挂起的重布局/重绘标记。
+   若 `_frame_scheduled` 仍为 True，不再补 `invalidate`（下一帧已由 `WM_TIMER`
+   排定）；只有动画结束帧与非动画场景才补 `invalidate_rect()`，保证终值上屏。
 
-框架提供两个失效入口（对齐 Flutter 的 `markNeedsLayout` / `markNeedsPaint`）：
-
-```python
-class Component:
-    def request_layout(self):
-        """布局属性变化：标记窗口 _needs_layout，同时请求重绘。"""
-        if not getattr(self, "_is_mounted", False):
-            return
-        if (window := self.get_root_window()) and getattr(window, "hwnd", None):
-            window._needs_layout = True
-            window.invalidate()
-
-    def request_repaint(self):
-        """视觉状态变化（颜色、hover 等）：仅请求重绘，跳过布局计算。"""
-        if not getattr(self, "_is_mounted", False):
-            return
-        if (window := self.get_root_window()) and getattr(window, "hwnd", None):
-            window.invalidate()
-```
-
-**关键点：**
-- **未挂载组件为 no-op**：`_is_mounted` 守卫使 `__init__` 阶段调用天然安全
-- **窗口级布尔标记**：`_needs_layout` 是一个布尔值，下一帧 `_on_paint` 检查标记后从根组件单次遍历布局（无脏集合遍历）
-- **绘制中调用被推迟**：若在 `_on_paint` 期间（`_painting=True`）调用，标记 `_pending_repaint` / `_pending_needs_layout`，帧末统一消费，避免 WM_PAINT 紧循环
-- **不立即重绘**：`request_*` 只通过 `Window.invalidate()` → `IRenderer.invalidate()` 异步请求，帧调度统一由 SetTimer→WM_TIMER→WM_PAINT 链路负责
-
-#### 2.3 帧内合并
-
-- 同一帧内任意多个组件调用 `request_repaint()`，最终只触发一次 WM_PAINT（Windows 自动合并无效区域）
-- `request_layout()` 同时置位 `_needs_layout`，下一帧布局阶段从根组件单次遍历（Flutter 风格约束驱动布局）
+`Window._paint_clip_size` 在绘制前写入逻辑窗口尺寸，作为 `Component.paint()`
+视口剔除的可见区；绘制结束后清空。
 
 ---
 
-### 阶段三：Windows 消息循环等待
+## 4. 单层渲染路径
+
+`WindowRenderPipeline.paint_single_layer(hwnd, enable_perf, timings, render_times)`
+用于 `renderer.supports_layers == False`（D2D、headless、DComp 降级后）。
 
 ```
-invalidate_rect 调用后
-    ↓
-Windows 将窗口区域标记为"无效"
-    ↓
-继续处理其他消息（鼠标、键盘等）
-    ↓
-【消息队列空闲时】
-    ↓
-Windows 发送 WM_PAINT 消息
-    ↓
-Window._on_paint 被调用
+context = renderer.begin_paint(hwnd)          # D2D：DC Render Target 绑定客户区 DC
+context.clear(window._get_bg_color())         # 窗口背景色（主题 token 缓存为 Color）
+if window._needs_layout:
+    window.layout(BoxConstraints.tight(window.width, window.height))
+    window._needs_layout = False
+    window.update_absolute_position(force=True)
+window._paint_clip_size = (window.width, window.height)
+for child in window._children:                # 唯一直接子组件是 OverlayManager
+    child.paint(context)
+renderer.end_paint(hwnd, context)             # 结束绘制并提交
 ```
 
-**Windows 的优化：**
-- 多次 `invalidate_rect` 会被合并为一个大的无效区域
-- 只有在消息队列空闲时才发送 WM_PAINT
-- 这天然形成了**帧边界**
+要点：
+
+- **布局**：`Window.layout(constraints)` 是唯一入口，根约束为
+  `BoxConstraints.tight(逻辑窗口宽, 逻辑窗口高)`；布局后必须
+  `update_absolute_position(force=True)` 强制刷新整棵树的绝对坐标
+  （`set_bounds_internal` 的脏标记覆盖不了"父组件移动、子 offset 未变"的场景）。
+- **绘制顺序**：`OverlayManager` 自己是唯一内容根，按
+  `BaseLayer → 浮层栈序` 绘制；窗口只遍历这一层。
+- **清屏**：背景色来自 `window._get_bg_color()`（`theme_manager.current_theme.bg_container`，
+  按 `Color` 相等性缓存，主题切换自动失效）。
+- **异常隔离**：绘制异常被捕获并记录，随后尝试恢复背景色，`finally` 中始终
+  `end_paint`，避免 `WM_PAINT` 反复触发。
+- **D2D 细节**：`begin_paint` 内 `BeginPaint` + `BindDC`；客户区尺寸/系统 DPI
+  变化会重建 Render Target，并同步释放旧画刷与位图缓存（资源域绑定）。
+- **端绘制**：`end_paint` 调用 `EndDraw`；`D2DERR_RECREATE_TARGET` /
+  `D2DERR_WRONG_RESOURCE_DOMAIN`（resize/DPI 变化的预期状态）或设备丢失错误会
+  释放 RT、清空位图缓存并 `InvalidateRect`，下一帧重建后重绘。
 
 ---
 
-### 阶段四：帧开始 - 测量阶段
+## 5. 分层渲染路径
 
-```python
-def _on_paint(self, hwnd):
-    """绘制事件（Flutter 风格布局 + 帧批量更新）"""
-    from .core import Component
-    
-    # 获取客户区矩形
-    client_rect = self.renderer.get_client_rect(hwnd)
-    
-    # 设置窗口大小（如果变化了，标记布局为脏）
-    if self.width != client_rect.width or self.height != client_rect.height:
-        self.width = client_rect.width
-        self.height = client_rect.height
-        self._needs_layout = True
-    
-    # 使用平台渲染器开始绘制
-    context = self.renderer.begin_paint(hwnd)
-    
-    try:
-        # ✅ 清空背景（theme token 已是 Color 实例，无需 rgb 转换）
-        from ..theme import theme_manager
-        context.clear(theme_manager.current_theme.bg_container)
-        
-        # 【关键】布局+测量由 layout() 统一完成
-        # 组件在 layout() 中通过 renderer.measure_text() 进行精确测量
-        # 无需额外的预测量步骤
+`WindowRenderPipeline.paint_layers(hwnd, enable_perf, timings, render_times)` 用于
+`renderer.supports_layers == True`（DComp）。窗口层只负责**布局、视觉组声明、
+逐组绘制循环与清屏色选择**；表面生命周期、脏状态、脏区合并、部分更新与
+合成提交全部由渲染器内部管理。
+
+### 5.1 视觉组声明
+
+`OverlayManager.visual_layers()` 返回自底向上的列表：
+
+```
+[(BASE_LAYER, base_layer), (overlay_layer_1, layer_1), ...]
+```
+
+- `BASE_LAYER` 恒为第一个，承载内容区；
+- 每个栈内浮层条目对应一个 `OverlayLayer`；
+- 出栈后保留的隐藏层**不在**本帧列表中，其表面由渲染器回收（再次入栈时重建）。
+
+### 5.2 布局与全量失效
+
+```
+if window._needs_layout:
+    window.layout(BoxConstraints.tight(window.width, window.height))
+    window._needs_layout = False
+    window.update_absolute_position(force=True)
+    renderer.mark_all_layers_dirty(hwnd)      # 布局可能移动任意组内容
+```
+
+布局语义与单层路径完全一致，唯一区别是布局发生后显式把所有视觉组标脏。
+
+### 5.3 帧协议
+
+```
+renderer.begin_layered_frame(hwnd, [token for token, _layer in visual_layers])
+    # 帧级 BeginPaint + 尺寸检查 + 视觉组 diff（建/毁/重排表面与视觉节点）
+    # + 脏状态快照：dirty → pending，绘制期间的新脏标记留到下一帧
+renderer.should_paint_layer(hwnd, token)      # 干净组直接跳过
+context = renderer.begin_paint_layer(hwnd, token)
+context.clear(clear_color)                    # base 用窗口背景色，浮层用透明色
+child.paint(context)
+renderer.end_paint_layer(hwnd, token, context)
+renderer.end_layered_frame(hwnd)              # 本帧唯一一次 Commit + EndPaint
+```
+
+- **base 组**：清屏色为窗口背景色，绘制 `BaseLayer`。
+- **浮层组**：清屏色为 `Color(0, 0, 0, 0)`（透明底，预乘 alpha 由渲染器负责格式匹配）。
+- **隐藏但待重绘的浮层**：`visible=False` 且 `should_paint_layer` 为 False 时跳过；
+  若渲染器判定该组仍有 pending（淡出完成帧组件 listener 刚标脏、`visible` 已转 False），
+  必须绘制一次——该帧正是清空表面、避免合成结果残留"幽灵"的收尾帧。
+- **单组异常隔离**：`_paint_one_layer` 捕获异常并尝试用清屏色恢复，
+  `finally` 中始终 `end_paint_layer`，单组失败不影响其他组。
+
+### 5.4 分层脏区机制
+
+| 接口 | 调用方 | 语义 |
+|:---|:---|:---|
+| `mark_layer_dirty(hwnd, token, rect=None)` | 窗口层（`request_*_from`） | `rect=None` 整组失效；提供 `Rect` 时按并集累计脏区（逻辑像素、窗口客户区坐标） |
+| `mark_all_layers_dirty(hwnd)` | 窗口层（布局变化） | 全部视觉组整组失效 |
+| `begin_layered_frame(hwnd, tokens)` | 窗口层（帧首） | 声明组列表、diff 表面、快照脏状态（dirty→pending） |
+| `should_paint_layer(hwnd, token)` | 窗口层（逐组） | 该组本帧是否重绘 |
+| `begin_paint_layer` / `end_paint_layer` | 窗口层（逐组） | 开启/结束该组表面绘制；首次完整更新后才 `SetContent` |
+| `end_layered_frame(hwnd)` | 窗口层（帧末） | 单帧单次 `IDCompositionDevice::Commit` + `EndPaint` |
+
+**组件 → 视觉组归因**（`WindowRenderPipeline.layer_dirty_reports`）：
+
+- 沿父链找到最近的 `OverlayLayer` → 归该浮层组；没有浮层祖先 → `BASE_LAYER`；
+  `Window` 自身 → `BASE_LAYER`。
+- 归因到已出栈保留的 `OverlayLayer`（不在本帧视觉组集合中）时返回空列表，
+  无组可标脏。
+- 脏区提示 = 组内层根到此组件的 offset 链 + `component.paint_bounds()`（逻辑像素）。
+  路径上存在绘制期变换（`_allows_subtree_culling=False`，如 `Transform`）或绘制范围
+  为空时，提示为 `None`（整组）。提示**必须保守**：无法保证覆盖时回退整组；
+  合并、裁剪、部分更新与"脏区过大退化整组"全部由渲染器决定。
+
+**渲染器内部的脏区处理**（DComp）：
+
+- `mark_layer_dirty` 只累计 `dirty/dirty_full/dirty_rect`；`begin_layered_frame`
+  把它们快照成 `pending/pending_full/pending_rect`，因此绘制期间产生的新脏
+  标记天然进入下一帧。
+- 部分更新：`pending_rect` 逻辑坐标 → 表面物理 `updateRect`（外扩
+  `_DAMAGE_PAD_PX = 3` 物理像素抗锯齿边缘；覆盖 ≥ `_DAMAGE_FULL_THRESHOLD = 0.6`
+  时退化为整表面）。`IDCompositionSurface::BeginDraw(updateRect)` 返回的
+  `updateOffset` 会被预置成 RT 变换，之后一律用**表面绝对坐标**绘制。
+- 整组失效（`pending_full`）或新建表面首绘 → 整表面更新。
+
+### 5.5 隐藏层表面回收
+
+- 出栈保留的隐藏层不进入 `visual_layers()`，`_reconcile_layers` 会销毁其
+  表面/视觉节点/画刷缓存；再次 `push` 时按声明重建，新建组天然首绘。
+- 窗口尺寸变化时 `_check_size_change` 丢弃全部组表面，下一帧按新尺寸重建；
+  重建与结构变更只入队，由 `end_layered_frame` 的 Commit 原子生效，避免
+  "空树/无内容树"中间态闪白。
+- `cleanup(hwnd)` / 窗口销毁时释放该窗口全部分层资源；`shutdown()` 释放所有窗口，
+  进程级共享设备链由 `shutdown_dcomp_shared()` 在进程退出时统一释放。
 
 ---
 
-### 阶段五：帧中 - 布局阶段
+## 6. 设备丢失恢复与降级
 
-```python
-        # 【关键】保存 Window 的正确尺寸，防止被布局系统覆盖
-        window_width = self.width
-        window_height = self.height
-        
-        # 批量更新所有脏组件的布局（在文本测量之后）
-        Component.flush_layout_updates()
-        
-        # 【关键】恢复 Window 的正确尺寸
-        self.width = window_width
-        self.height = window_height
-        
-        # ✅ 更新所有组件的绝对坐标缓存（在布局完成后）
-        self.update_absolute_position()
-```
+### 6.1 DComp
 
-**批量布局更新：**
+`DCompRenderer` 在 `EndDraw`（`end_paint_layer`）与 `Commit`（`end_layered_frame`）
+返回设备丢失 HRESULT 时调用 `_handle_device_lost(hwnd, source)`：
 
-```python
-@classmethod
-def flush_layout_updates(cls):
-    """批量更新所有脏组件的布局
-    
-    这个方法应该在每个绘制帧开始时调用，一次性处理所有布局变化。
-    这样可以避免在同一帧内多次重复计算布局。
-    """
-    if not cls._dirty_components:
-        return
-    
-    # 复制并清空脏组件集合
-    dirty = cls._dirty_components.copy()
-    cls._dirty_components.clear()
-    
-    # 按层级排序（先更新父组件，再更新子组件）
-    sorted_components = sorted(
-        dirty, key=lambda c: cls._get_component_depth(c))
-    
-    # 批量更新布局
-    for component in sorted_components:
-        if component._layout_dirty and hasattr(component, 'layout'):
-            # 【关键】使用宽松约束，但如果组件尺寸为0，使用无限扩展约束
-            if component.width == 0 and component.height == 0:
-                constraints = BoxConstraints.expand()
-            else:
-                constraints = BoxConstraints.loose(
-                    component.width, component.height)
-            
-            width, height = component.layout(constraints)
-            component.width = width
-            component.height = height
-            component._layout_dirty = False
-```
+1. 丢弃全部窗口的合成资源（当前帧保留其 paint 状态，让 `end_layered_frame` 正常收尾）；
+2. 清空位图缓存（绑定已失效资源域）；
+3. 释放并失效共享设备链（`invalidate_shared_device_bundle`），下一帧
+   `_ensure_device_bundle` 重新获取/重建；
+4. 记录 `time.monotonic()` 时间戳，只保留最近
+   `_DEVICE_LOST_RECOVERY_WINDOW = 10.0` 秒内的记录；
+5. 10 秒内丢失次数 **> `_DEVICE_LOST_MAX_RECOVERIES = 3`** 时调用
+   `_disable_layers(...)` 永久降级：`supports_layers` 返回 False，
+   `Window` 下一帧自动改走 `begin_paint`/`end_paint` 的 D2D 单层路径；
+6. 异步 `InvalidateRect(hwnd, None, False)` 请求整窗重绘（避免绘制期间重入 WM_PAINT）。
 
-**Text 组件的 layout：**
+`_disable_layers` 也会在设备链重建失败时触发，日志为
+`[DComp] Layered rendering disabled (...); falling back to D2D single-layer rendering`。
 
-```python
-def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-    """重写布局方法，使用精确测量而不是估算"""
-    # ✅ 如果已经测量过，直接使用缓存值
-    if self._measured_size:
-        measured_width, measured_height = self._measured_size
-    else:
-        # 如果没有测量过，使用估算值作为回退
-        measured_width, measured_height = self.get_preferred_size()
-    
-    # 根据约束调整尺寸
-    final_width = min(measured_width, constraints.max_width) if constraints.max_width != float('inf') else measured_width
-    final_height = measured_height
-    
-    # 确保不超过约束
-    if constraints.min_width != float('inf'):
-        final_width = max(final_width, constraints.min_width)
-    if constraints.max_width != float('inf'):
-        final_width = min(final_width, constraints.max_width)
-    
-    self.width = final_width
-    self.height = final_height
-    
-    self._layout_done = True
-    return (self.width, self.height)
-```
+### 6.2 D2D
 
-**布局的关键点：**
-1. **使用测量缓存**：`_measured_size` 已经在测量阶段更新
-2. **应用约束**：尊重父容器传递的布局约束
-3. **按层级排序**：先布局父组件，再布局子组件
-4. **清除脏标记**：`_layout_dirty = False`
+`D2DRenderer.end_paint` 在 `EndDraw` 返回错误时先恢复资源（清空位图缓存、
+释放 RT 与画刷），再区分处理：
+
+- `D2DERR_RECREATE_TARGET`（0x8899000C）/ `D2DERR_WRONG_RESOURCE_DOMAIN`（0x88990015）：
+  resize/DPI 变化的预期状态，`debug` 记录并 `InvalidateRect`，下一帧重建 RT 重绘；
+- 其它设备丢失 HRESULT：`error` 记录，丢弃 RT 并请求整窗重绘。
+
+`begin_paint` 在 `BindDC` 失败时会在硬件 / WARP 之间切换一次并重试，成功后
+记录新的渲染类型；仍失败则记录错误并返回空上下文（绘制为安全 no-op）。
 
 ---
 
-### 阶段六：帧末 - 渲染阶段
+## 7. 性能统计
+
+### 7.1 窗口级帧统计
 
 ```python
-        # Flutter 风格布局流程：
-        # 【注意】布局已经在 flush_layout_updates() 中批量处理
-        # 这里只需要确保根组件的位置正确
-        for child in self.children:
-            if child.visible:
-                # ✅ Window 应该给child传递逻辑像素约束
-                dpi_scale = self.wm.get_dpi_scale(self.hwnd) if hasattr(self, 'wm') and self.hwnd else 1.0
-                
-                # 将物理像素转换为逻辑像素
-                logical_width = int(self.width / dpi_scale)
-                logical_height = int(self.height / dpi_scale)
-                
-                # 创建约束
-                constraints = BoxConstraints(
-                    min_width=logical_width,
-                    max_width=logical_width,
-                    min_height=logical_height,
-                    max_height=logical_height
-                )
-                
-                # 如果child有layout方法，调用它来计算布局和滚动
-                if hasattr(child, 'layout'):
-                    width, height = child.layout(constraints)
-                    child.width = width
-                    child.height = height
-                
-                # Window 设置根组件的位置为 (0, 0)
-                child.set_bounds_internal(0, 0, width, height)
-                
-                # 递归渲染子组件
-                self._render_component(child, context)
+window.run(enable_perf_stats=True)     # 便捷入口，内部调用 enable_perf_stats(True)
+window.enable_perf_stats(True)         # 无头基准 / 嵌入式渲染场景直接启用
 ```
 
-**递归渲染：**
+- `Window._enable_perf_stats` 为 False 时，`on_paint` 不做 `perf_counter`
+  采样、不构造 `timings`/`render_times` 字典（避免每帧热点开销）。
+- 启用后记录：`get_window_size`、`layout`、`begin_paint`、`clear_background`、
+  `render_components`、`end_paint`、`total` 等阶段耗时，以及按组件类名聚合的
+  `render_times`（`count` / `total`）。
+- `window.perf_stats`（`PerfStats`）还记录事件处理
+  （`record_event`）与动画帧（`record_animation_frame`）；窗口 `run()` 退出时
+  调用 `print_full_report()`。
+- 绘制帧一次记录：`perf_stats.record_render_frame(frame_total, timings, render_times)`，
+  并按间隔 `print_frame_report(timings, render_times)` 打印摘要。
 
-```python
-def _render_component(self, component: Component, context: IGraphicsContext):
-    """递归渲染组件及其子组件"""
-    if not component.visible:
-        return
-    
-    # 保存当前状态
-    context.save()
-    
-    try:
-        # 应用变换（平移、缩放等）
-        if hasattr(component, '_absolute_x') and hasattr(component, '_absolute_y'):
-            context.translate(component._absolute_x, component._absolute_y)
-        
-        # 裁剪到组件边界
-        clip_rect = Rect(0, 0, component.width, component.height)
-        context.clip_rect(clip_rect)
-        
-        # 调用组件的 render 方法
-        component.render(context)
-        
-        # 递归渲染子组件
-        for child in getattr(component, 'children', []):
-            self._render_component(child, context)
-    
-    finally:
-        # 恢复状态
-        context.restore()
-```
+### 7.2 渲染器级统计
 
-**Text 组件的 render：**
+`IRenderer.get_performance_stats()` 返回后端自报数据：
 
-```python
-def render(self, context: IGraphicsContext):
-    """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""
-    text_str = str(self.text)
-    
-    # 根据 text_type 参数获取对应的颜色（theme token 已是 Color 实例）
-    from ...theme import theme_manager
-    t = theme_manager.current_theme
-    color_map = {
-        ComponentType.DEFAULT: t.text_secondary,
-        ComponentType.PRIMARY: t.primary,
-        ComponentType.SUCCESS: t.success,
-        ComponentType.WARNING: t.warning,
-        ComponentType.ERROR: t.error,
-        ComponentType.INFO: t.info,
-    }
-    color_obj = color_map.get(self.type, t.text_secondary)
-    
-    # ✅ 直接使用逻辑像素，渲染层自动缩放
-    font = Font(size=self.font_size, weight=700 if self.bold else 400)
-    
-    padding_x = 10
-    padding_y = 4
-    
-    # ✅ 如果有选择，先绘制选中区域的背景
-    if self.has_selection() and self.selectable:
-        start = min(self.selection_start, self.selection_end)
-        end = max(self.selection_start, self.selection_end)
-        
-        # 多行选择支持：计算每个字符的位置
-        char_positions = []
-        current_y = self.y + padding_y
-        char_index = 0
-        
-        for line_idx, line in enumerate(self._lines):
-            if line:
-                line_width, line_height = context.measure_text(line, font)
-                
-                for i, char in enumerate(line):
-                    char_before = line[:i]
-                    char_width, _ = context.measure_text(char, font)
-                    char_start_x, _ = context.measure_text(char_before, font)
-                    
-                    char_positions.append({
-                        'index': char_index,
-                        'x': self.x + padding_x + char_start_x,
-                        'y': current_y,
-                        'width': char_width,
-                        'height': line_height
-                    })
-                    char_index += 1
-            else:
-                line_height = self.font_size + 8
-            
-            current_y += line_height
-        
-        # 找到选中的字符并绘制背景
-        for pos in char_positions:
-            if start <= pos['index'] < end:
-                sel_rect = Rect(pos['x'], pos['y'], pos['width'], pos['height'])
-                sel_color = theme_manager.current_theme.primary
-                sel_color = Color(sel_color.r, sel_color.g, sel_color.b, 80)
-                context.draw_rectangle(sel_rect, fill_color=sel_color)
-    
-    # ✅ 渲染多行文本
-    current_y = self.y + padding_y
-    for line in self._lines:  # ← 使用更新后的 _lines
-        if line:
-            line_rect = Rect(self.x + padding_x, current_y,
-                           self.width - padding_x * 2, self.height)
-            
-            context.draw_text(line, line_rect, font, color_obj)
-            
-            _, line_height = context.measure_text(line, font)
-        else:
-            line_height = self.font_size + 8
-        
-        current_y += line_height
-```
+- D2D / DComp：`{"fps": float, "frame_time_ms": float, "draw_calls": int}`；
+- headless：返回记录到的绘制调用等模拟统计。
 
-**渲染的关键点：**
-1. **使用最新的 _lines**：在测量阶段已更新
-2. **逻辑像素**：组件使用逻辑像素，渲染层自动缩放到物理像素
-3. **状态保存/恢复**：使用 context.save()/restore() 保证隔离性
-4. **递归渲染**：深度优先遍历组件树
+`draw_calls` 由后端在绘制上下文中累计，`fps` / `frame_time_ms` 依据
+`begin_paint` → `end_paint`（DComp 为 `begin_layered_frame` → `end_layered_frame`）
+的墙钟耗时计算，适合定位"帧耗时高但组件耗时低"的合成/提呈瓶颈。
+
+> 性能统计只用于诊断，默认关闭；不要在生产常驻开启，也不要用它作为业务逻辑输入。
 
 ---
 
-### 阶段七：双缓冲提交
+## 8. 常见问题
 
-```python
-    finally:
-        # 结束绘制
-        self.renderer.end_paint(hwnd, context)
-        
-        # ✅ 清除重绘调度标记（允许下次重绘）
-        from .core import Component
-        if hwnd in Component._repaint_scheduled:
-            Component._repaint_scheduled.discard(hwnd)
-        # 重置布局调度标记
-        Component._layout_update_scheduled = False
-```
+### 8.1 文本测量与缓存
 
-**end_paint 实现（Windows）：**
+- 测量在 **layout 阶段**通过 `IRenderer.measure_text()`（内部走
+  `create_measure_context` / `release_measure_context`）完成，不要在 `render()`
+  里测量。
+- D2D 侧有进程级 LRU 测量缓存（`_MEASURE_CACHE_MAX`）与按 RT 资源域复用的
+  文本格式/布局缓存；Render Target 重建、DPI/自定义缩放变化时必须使缓存失效。
+- `Text` 的 `text` setter 负责清空自己的 `_measured_size` / `_lines` 等分行缓存；
+  DPI / 主题 / 自定义缩放变化由 `Window._force_remeasure` 触发
+  `_clear_measure_caches()` 递归清理（在下一帧布局前执行）。
+- 组件自定义测量缓存必须能在**主题切换、DPI 变化、字体变化**时失效；
+  否则会出现"切换主题后旧字号"的脏读。
 
-```python
-def end_paint(self, window_handle, context: IGraphicsContext):
-    """结束绘制（双缓冲，将内存DC复制到屏幕DC）"""
-    if window_handle in self._paint_structs:
-        ps = self._paint_structs.pop(window_handle)
-        
-        # 获取客户区大小
-        client_rect = wintypes.RECT()
-        user32.GetClientRect(window_handle, byref(client_rect))
-        width = int(client_rect.right - client_rect.left)
-        height = int(client_rect.bottom - client_rect.top)
-        
-        # 确保宽度和高度为正数
-        if width <= 0 or height <= 0:
-            user32.EndPaint(window_handle, byref(ps))
-            return
-        
-        # 将内存DC的内容复制到屏幕DC（双缓冲的关键）
-        if window_handle in self._memory_dc:
-            result = gdi32.BitBlt(
-                ctypes.c_void_p(ps.hdc),                      # 目标DC（屏幕）
-                ctypes.c_int(0),                              # 目标X
-                ctypes.c_int(0),                              # 目标Y
-                ctypes.c_int(width),                          # 宽度
-                ctypes.c_int(height),                         # 高度
-                ctypes.c_void_p(self._memory_dc[window_handle]),  # 源DC（内存）
-                ctypes.c_int(0),                              # 源X
-                ctypes.c_int(0),                              # 源Y
-                0x00CC0020                                    # SRCCOPY
-            )
-        
-        user32.EndPaint(window_handle, byref(ps))
-```
+### 8.2 区间内重复请求绘制
 
-**双缓冲的优势：**
-1. **消除闪烁**：先在内存 DC 绘制，再一次性复制到屏幕
-2. **原子更新**：用户看到的是完整的帧，不会出现中间状态
-3. **性能优化**：减少屏幕刷新次数
+- 同一帧内多次 `request_repaint()` 是廉价的：单层路径只合并为一次
+  `InvalidateRect`，分层路径只累计脏标记；不要为了"省一次重绘"引入复杂缓存。
+- 但在 `render()` / `on_animation_frame()` 等绘制周期内**不要**调用
+  `window.update()`（同步 `UpdateWindow`，会重入 `WM_PAINT`）；`update()` 仅用于
+  调试/测试。
+- 绘制周期内的 `request_repaint()` 已被 `_painting` 守卫挂起，帧末统一补帧；
+  如果发现界面"卡在上一帧"，优先检查是否存在绘制期同步调用/递归绘制。
+
+### 8.3 刷新率与帧间隔
+
+- 帧间隔来自显示器 `VREFRESH`，`60Hz → 16ms`、`120Hz → 8ms`、`144Hz → 7ms`
+  （整数除法）；查询失败或返回 0/1 时回退 60Hz。
+- 动画 delta 由 `AnimationManager` 钳制（`_MAX_DELTA = 1/15`，约 67ms），
+  防止窗口拖拽/挂起恢复后的大跳跃；不要在组件侧重复实现钳制。
+- 窗口最小化会挂起帧循环；隐藏窗口不应持续渲染。恢复时只有仍有活跃动画
+  才重新 `schedule_repaint()`。
+
+### 8.4 分层渲染下"内容不更新"
+
+DComp 下绘制由脏标记驱动：帧循环只驱动 `WM_PAINT`，**不驱动脏标记**。
+直接实现 `Animatable` 的组件必须在 `on_animation_frame`（或 controller listener）
+中对本帧变化的可视区域调用 `self.request_repaint()`；属性 setter 驱动的动画
+（`AnimatedProps` 等）由子组件 setter 自动失效，无需额外处理。
+详见 [GUIDE_animation.md §5](GUIDE_animation.md#5-直接-animatable-的逐帧失效义务分层渲染)。
+
+### 8.5 脏区提示不是精确裁剪
+
+`mark_layer_dirty` 的 `rect` 只是**保守提示**：渲染器可以合并、外扩（3px 抗锯齿
+补偿）、裁剪，或在脏区过大时退化整表面。组件不要依赖"只重绘我给的矩形"来
+实现正确性——任何会影响视觉的逻辑都必须通过 setter/`request_repaint()` 标脏。
 
 ---
 
-## 全局状态管理
+## 9. 关键文件与符号
 
-### Component 类级别变量
-
-```python
-class Component:
-    # 全局脏组件集合（用于批量更新）
-    _dirty_components = set()
-    _layout_update_scheduled = False
-    
-    # ✅ 全局需要重绘的窗口集合（用于批量重绘）
-    _dirty_windows = set()
-    
-    # ✅ 重绘调度标记（防止重复调度）
-    _repaint_scheduled = set()  # 存储已经调度重绘的窗口 hwnd
-```
-
-### 状态生命周期
-
-```
-帧开始（WM_PAINT 到达）
-    ↓
-_dirty_components: 包含所有标记为脏的组件
-_repaint_scheduled: 包含需要重绘的窗口 hwnd
-    ↓
-flush_layout_updates() 执行
-    ↓
-_dirty_components.clear()  # 清空
-    ↓
-渲染完成
-    ↓
-_repaint_scheduled.discard(hwnd)  # 清除当前窗口
-_layout_update_scheduled = False  # 重置标记
-    ↓
-帧结束，准备下一帧
-```
+| 文件 | 关键符号 | 职责 |
+|:---|:---|:---|
+| `ui/window_pipeline.py` | `WindowRenderPipeline`、`on_paint`、`paint_single_layer`、`paint_layers`、`request_repaint_from`、`request_layout_from`、`layer_dirty_reports` | 帧绘制主流程、视觉组归因、脏区提示 |
+| `ui/window.py` | `_on_paint`、`request_repaint_from`、`request_layout_from`、`_layer_dirty_reports`、`_needs_layout`、`_painting`、`_frame_scheduled`、`enable_perf_stats`、`on_animation_timer` | 窗口级入口与帧调度标志 |
+| `platform/rendering.py` | `IRenderer`、`IGraphicsContext`、`begin_paint`/`end_paint`、`mark_layer_dirty`、`begin_layered_frame`/`end_layered_frame`、`get_performance_stats` | 渲染抽象与分层协议 |
+| `platform/windows/renderer_factory.py` | `WindowsRendererFactory` | `TINY_GUI_RENDERER` 选择与回退 |
+| `platform/windows/d2d_renderer_impl.py` | `D2DRenderer`、`begin_paint`/`end_paint`、`create_measure_context` | DC Render Target 单层路径 |
+| `platform/windows/dcomp_renderer_impl.py` | `DCompRenderer`、`begin_layered_frame`、`begin_paint_layer`/`end_paint_layer`、`end_layered_frame`、`_handle_device_lost` | 分层表面、脏区、Commit、设备丢失降级 |
+| `ui/window_platform.py` | `WindowPlatformFacade.invalidate`、`update` | 平台窗口失效入口 |
+| `platform/windows/window.py` | `WindowsWindow.schedule_repaint`、`stop_animation_timer`、`invalidate_rect`、`get_monitor_refresh_rate` | 帧定时器与平台重绘 |
+| `core/perf_stats.py` | `PerfStats` | 渲染/布局/事件/动画统计 |
 
 ---
 
-## 性能优化总结
-
-### 1. 批量化
-- ✅ 多个属性变化 → 一次布局计算
-- ✅ 多个重绘请求 → 一次 WM_PAINT
-- ✅ 多个窗口更新 → 分别调度，互不干扰
-
-### 2. 缓存策略
-- ✅ `_measured_size`：缓存文本测量结果
-- ✅ `_lines`：缓存分行结果
-- ✅ 属性变化时清除缓存，确保数据一致性
-
-### 3. 懒加载
-- ✅ 只在需要时测量（has_dirty_components 检查）
-- ✅ 只在需要时布局（_layout_dirty 标记）
-- ✅ 只在需要时渲染（visible 检查）
-
-### 4. 防重复
-- ✅ `_repaint_scheduled`：防止同一窗口重复调度
-- ✅ `_layout_update_scheduled`：防止重复标记
-- ✅ `if not self._layout_dirty`：防止重复添加到脏集合
-
----
-
-## 与其他框架对比
-
-| 特性 | Flutter | React | Tiny GUI |
-|------|---------|-------|----------|
-| **更新触发** | setState | useState/setProps | create_signal setter |
-| **批量化** | ✅ Microtask 合并 | ✅ Concurrent Mode | ✅ _repaint_scheduled |
-| **脏检查** | ✅ MarkNeedsPaint | ✅ Fiber Tree | ✅ _dirty_components |
-| **布局系统** | ✅ Constraint-based | ✅ CSS/Flexbox | ✅ BoxConstraints |
-| **渲染时机** | ✅ VSync | ✅ requestAnimationFrame | ✅ WM_PAINT |
-| **双缓冲** | ✅ Skia Layer | ✅ Virtual DOM | ✅ Memory DC |
-| **缓存策略** | ✅ RenderObject | ✅ Memoization | ✅ _measured_size |
-
----
-
-## 常见问题与解决方案
-
-### Q1: 为什么 text 更新了但界面没变化？
-
-**原因：** `_measured_size` 和 `_lines` 缓存未清除
-
-**解决：** 在 text setter 中清除缓存
-```python
-@text.setter
-def text(self, value):
-    if self._text != value:
-        self._text = value
-        self._measured_size = None  # ← 清除尺寸缓存
-        self._lines = []            # ← 清除分行缓存
-        self.request_layout()
-```
-
-### Q2: layout 中如何进行文本精确测量？
-
-**解决：** 
-- 组件在 `layout()` 中通过 `window.renderer.measure_text()` 进行精确测量
-- 测量结果缓存在 `_measured_size` 中供渲染使用
-
-### Q3: 如何避免一帧内多次重绘？
-
-**解决：** 失效请求只做标记，帧调度统一由 Window 负责
-```python
-# Component.request_repaint()（简化）
-def request_repaint(self):
-    if not getattr(self, "_is_mounted", False):
-        return
-    if (window := self.get_root_window()) and getattr(window, "hwnd", None):
-        if getattr(window, "_painting", False):
-            window._pending_repaint = True   # 绘制中：帧末统一处理
-            return
-        window.invalidate()                  # 异步请求，Windows 合并无效区域
-```
-
-- 任意多次 `request_repaint()` 最终只产生一次 WM_PAINT
-- 每帧的重绘调度由 `Window` 的 `_frame_scheduled` 守卫防重复（VSync 驱动模型）
-- 绘制周期内的调用记入 `_pending_repaint`，由 `_on_paint` 帧末消费，避免 WM_PAINT 紧循环
-
-### Q4: 布局和渲染的顺序重要吗？
-
-**重要！** 必须先布局后渲染：
-1. 布局确定组件的位置和大小
-2. 渲染使用这些信息进行绘制
-3. 如果顺序颠倒，会使用旧的布局信息
-
-### Q5: 如何获取屏幕刷新率用于动画优化？
-
-**解决：** 使用窗口/系统的刷新率查询接口
-
-```python
-from tiny_gui.ui import Window
-from tiny_gui.platform import get_system
-
-# 窗口所在显示器的刷新率（IWindow.get_refresh_rate）
-win = Window(title="Test", width=800, height=600)
-refresh_rate = win.get_refresh_rate()
-print(f"刷新率: {refresh_rate} Hz")  # 例如: 60 Hz
-
-# 多显示器场景：进程级枚举显示器（ISystem.get_monitors，含 refresh_rate 字段）
-for monitor in get_system().get_monitors():
-    print(monitor.name, monitor.refresh_rate)
-
-# 根据刷新率计算动画帧间隔
-frame_interval_ms = 1000 / refresh_rate  # 例如: 16.67 ms (60Hz)
-fps = refresh_rate  # 例如: 60 FPS
-```
-
-**应用场景：**
-- **动画系统**：根据刷新率调整动画更新频率
-- **性能优化**：高刷新率显示器可以使用更高的帧率
-- **多显示器支持**：不同显示器可能有不同的刷新率
-- **节能模式**：低刷新率时降低动画复杂度
-
-### Q6: Loading 组件如何实现刷新率自适应？
-
-Loading 组件已经内置了刷新率自适应功能，会自动根据显示器刷新率调整动画更新频率。
-
-**工作原理：**
-
-1. **自动检测刷新率**：
-   ```python
-   def start_animation(self, hwnd=None):
-       # 获取窗口句柄
-       if hwnd is None:
-           hwnd = self._get_parent_window_hwnd()
-       
-       # 从父组件链获取窗口管理器
-       parent = self.parent
-       while parent and not hasattr(parent, 'wm'):
-           parent = getattr(parent, 'parent', None)
-       
-       if parent and hasattr(parent, 'wm'):
-           # 获取当前窗口的刷新率
-           self._refresh_rate = parent.wm.get_refresh_rate(hwnd)
-           # 计算帧间隔（毫秒）：1000ms / 刷新率
-           self._frame_interval = max(8, int(1000 / self._refresh_rate))
-   ```
-
-2. **动态调整定时器**：
-   ```python
-   # 使用计算出的帧间隔设置定时器
-   self._timer_id = timer_manager.set_timer(on_tick, self._frame_interval)
-   ```
-
-3. **不同刷新率的帧间隔**：
-   - 60 Hz → 16 ms (约 60 FPS)
-   - 120 Hz → 8 ms (约 120 FPS)
-   - 144 Hz → 6 ms (约 144 FPS)
-   - 最低限制：8 ms（防止过高频率）
-
-**优势：**
-- ✅ **流畅性**：在高刷新率显示器上提供更流畅的动画
-- ✅ **性能**：在低刷新率显示器上避免不必要的计算
-- ✅ **自动化**：无需手动配置，自动适配
-- ✅ **跨平台**：基于抽象接口，易于扩展到其他平台
-
-**使用示例：**
-```python
-from tiny_gui.ui import Loading
-
-# Loading 组件会自动检测刷新率并调整动画
-loading = Loading(
-    loading=True,
-    text="加载中...",
-    spinner_size=40
-)
-
-# 无需额外配置，动画会自动根据显示器刷新率优化
-```
-
----
-
-## 调试技巧
-
-### 1. 追踪属性更新
-
-在 setter 中添加日志（统一使用 `core.logger`，禁止 `print`）：
-```python
-from ...core.logger import logger
-
-@text.setter
-def text(self, value):
-    if self._text != value:
-        logger.debug("[Text.text] %r -> %r", self._text, value)
-        self._text = value
-        self._measured_size = None
-        self._lines = []
-        self.request_layout()
-```
-
-### 2. 监控布局更新
-
-在 `Window._on_paint` 的布局阶段加日志（见 `ui/window.py` 的 perf 统计分支）：
-```python
-if self._needs_layout:
-    logger.debug("[LAYOUT] relayout from root")
-    self.layout(BoxConstraints.tight(self.width, self.height))
-    self._needs_layout = False
-```
-
-### 3. 检查渲染调用
-
-在 render 方法中添加日志：
-```python
-def render(self, context: IGraphicsContext):
-    logger.debug("[RENDER] %s at (%.1f, %.1f)", type(self).__name__, self.offset_x, self.offset_y)
-    # ...
-```
-
-> **提示**：临时排查可使用 `TINY_GUI_BACKEND=headless` + `HeadlessRunner.pump_frame()`，
-> 直接断言 `ctx.texts()` / `ctx.rects()` / `ctx.method_count(...)`，无需启动真实窗口。
-
----
-
-## 现状与扩展方向
-
-### 已实现
-
-- ✅ **Direct2D 硬件加速渲染**（Windows 7+，DC Render Target + GDI 互操作）
-- ✅ **Headless 测试后端**（`TINY_GUI_BACKEND=headless`，同接口契约参数化测试）
-- ✅ **局部重绘**（`IRenderer.invalidate(rect)`，异步帧调度合并无效区域）
-- ✅ **虚拟列表**（ListView / GridView `item_extent` 虚拟化，P1-1）
-- ✅ **动画系统**（VSync 驱动帧调度 + 隐式动画 `AnimatedProps`，见 `GUIDE_animation.md`）
-- ✅ **刷新率自适应**（`get_refresh_rate()`，60/120/144Hz）
-- ✅ **图像多格式解码**（WIC：PNG/JPEG/BMP/GIF/TIFF）与图像缓存
-- ✅ **文本装饰线**（`Font.underline` / `Font.strikeout`）
-
-### 待扩展
-
-- ❌ **macOS / Linux 后端**（实现 `ISystem` / `IWindow` / `IRenderer` 并接入一致性矩阵）
-- ❌ **混合模式 / 真高斯模糊**（当前阴影、发光、毛玻璃为径向渐近似）
-- ❌ **离屏渲染 / 像素读回**（截图、导出等场景）
-- ❌ **图像源矩形 / 九宫格**（`draw_image` 目前只能整图缩放）
-
-> 渲染接口的完整能力矩阵与已知限制见 [RENDERING_QUICK_REFERENCE.md](RENDERING_QUICK_REFERENCE.md)。
-
----
-
-## 总结
-
-Tiny GUI 的渲染流程遵循现代 UI 框架的最佳实践：
-
-1. **响应式驱动**：create_signal → create_effect → 属性更新
-2. **失效合并**：窗口级脏标记 + 帧调度防重复
-3. **帧同步**：WM_TIMER（VSync）→ WM_PAINT 作为帧边界
-4. **测量-布局-渲染**：严格的三阶段流程（Flutter 风格单次约束布局）
-5. **双缓冲**：消除闪烁，保证原子更新
-
-这种架构确保了：
-- ✅ **高性能**：避免不必要的计算和绘制
-- ✅ **一致性**：所有更新在同一帧内完成
-- ✅ **可维护性**：清晰的职责分离
-- ✅ **可扩展性**：抽象接口 + 一致性矩阵，易于添加新后端与组件
-
----
-
-**文档版本：** v2.0  
-**最后更新：** 2026-09-19  
-**作者：** Tiny GUI Team
+**最后校验：** 2026-10-25（tiny_gui 0.7.0）

@@ -1,5 +1,7 @@
 # 事件循环与帧调度指南
 
+> 最后校验：2026-10-25（tiny_gui 0.7.0）
+
 ## 概述
 
 tiny_gui 采用双层优先级机制确保用户交互的响应性：
@@ -52,7 +54,7 @@ Windows 消息循环天然保证了消息的处理顺序：
 
 | Flutter 概念 | tiny_gui 实现 | 作用 |
 |---|---|---|
-| `SchedulerBinding.scheduleFrame()` | `WindowManager.schedule_repaint(hwnd)` | 请求下一帧 |
+| `SchedulerBinding.scheduleFrame()` | `IWindow.schedule_repaint()`（Windows 实现：`WindowsWindow.schedule_repaint()`） | 请求下一帧 |
 | `_hasScheduledFrame` | `Window._frame_scheduled` | 防止重复调度 |
 | VSync 信号 | `SetTimer` + `WM_TIMER` | 模拟 VSync 时序 |
 | `handleBeginFrame()` | `WM_TIMER` → `InvalidateRect` → `WM_PAINT` | 帧回调 |
@@ -80,14 +82,14 @@ AnimationManager._ensure_running() → Window.request_repaint()
 │  3. if has_active_animations:                       │
 │       if not _frame_scheduled:                      │
 │         _frame_scheduled = True                     │
-│         wm.schedule_repaint(hwnd)  ← 请求下一帧     │
+│         platform_window.schedule_repaint() ← 请求下一帧│
 │     else:                                           │
 │       _frame_scheduled = False                      │
-│       wm.stop_animation_timer(hwnd) ← 停止定时器    │
+│       platform_window.stop_animation_timer() ← 停止定时器│
 └─────────────────────────────────────────────────────┘
        ↓
 ┌─────────────────────────────────────────────────────┐
-│ WindowManager.schedule_repaint(hwnd)                │
+│ IWindow.schedule_repaint()（WindowsWindow）          │
 │                                                     │
 │  refresh_rate = GetDeviceCaps(VREFRESH)  ← 显示器   │
 │  frame_interval = 1000 / refresh_rate    ← 动态帧率 │

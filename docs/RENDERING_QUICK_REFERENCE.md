@@ -1,6 +1,6 @@
 # 渲染系统能力速查
 
-> **最后更新：** 2026-09-19 | **后端：** Windows Direct2D（生产） + Headless（测试/CI）
+> **最后校验：** 2026-10-25（tiny_gui 0.7.0） | **后端：** Windows DirectComposition（分层，默认）/ Direct2D（单层回退） + Headless（测试/CI）
 > 本文反映代码实际能力，接口权威定义见 [`platform/rendering.py`](../src/tiny_gui/platform/rendering.py)。
 
 ## 目录
@@ -21,7 +21,10 @@
 | `IGraphicsContext` | 绘制上下文（图形 / 文本 / 图像 / 渐变 / 变换 / 裁剪 / 效果 / 位图缓存） |
 | `Path` | 路径构建接口（ABC；仅接受本后端 `create_path()` 产出的实例，异构 Path 抛 `TypeError`） |
 
-- **Windows / Direct2D**：默认后端，硬件加速，支持全部接口。
+- **Windows / DirectComposition（默认）**：`DCompRenderer` 分层合成，按脏层局部重绘；
+  `TINY_GUI_RENDERER=dcomp` 可强制，不可用时显式报错。
+- **Windows / Direct2D（回退）**：`D2DRenderer` DC Render Target 单层整窗重绘，Win7 兼容；
+  `TINY_GUI_RENDERER=d2d` 可强制（排查合成问题）。auto 模式在 DComp 不可用时自动回退。
 - **Headless**：`TINY_GUI_BACKEND=headless` 显式启用（测试/CI 用）。所有绘制调用被记录（可断言），
   文本测量为确定性公式（不依赖系统字体），图像仅解析文件头尺寸；不产生像素输出。
   搭配 `HeadlessRunner` 驱动帧与事件。`HeadlessLayeredRenderer` 是分层协议的测试模拟器
@@ -185,7 +188,7 @@ context.draw_rectangle(Rect(100, 100, 200, 120), fill_color=theme_manager.curren
 
 ## 相关文档
 
-- [渲染流程指南](GUIDE_rendering.md) — 帧同步渲染管线（响应式 → 布局 → 绘制 → 双缓冲）
+- [渲染流程指南](GUIDE_rendering.md) — 帧调度与单层/分层绘制（D2D / DComp）
 - [布局指南](GUIDE_layout.md) — Flutter 风格约束布局
 - [动画指南](GUIDE_animation.md) — 帧调度与隐式动画
 - [README · 平台支持现状](../README.md#-平台支持现状) — 后端选择与扩展流程
@@ -194,5 +197,5 @@ context.draw_rectangle(Rect(100, 100, 200, 120), fill_color=theme_manager.curren
 
 ---
 
-**最后更新：** 2026-09-19
+**最后校验：** 2026-10-25（tiny_gui 0.7.0）
 **维护者：** tiny_gui Team
