@@ -37,9 +37,12 @@ class WindowRenderPipeline:
     def layer_dirty_reports(self, component: Component) -> List[tuple]:
         """归因组件所属视觉组并给出保守脏区提示
 
-        归因规则：
-        - 组件归属距其最近的 OverlayLayer（浮层条目的视觉组）；层已出栈保留时
-          该组件不在本帧视觉组集合中，返回空列表（无组可标脏）
+        归因规则（O1.5）：
+        - 组件归属距其**根宿主**最近的命名层 ``OverlayLayer``（一个层一个视觉组）；
+          嵌套宿主的层不是独立视觉组（随外层 base 一起绘制）→ 继续上溯归因到
+          ``BASE_LAYER``；
+        - 层已无活动条目（release 保留的隐藏实例）时该层不在本帧视觉组集合中，
+          返回空列表（无组可标脏）
         - 没有浮层祖先 → BASE_LAYER（内容区统一绘制）
         - ``Window`` 自身 → BASE_LAYER
 
@@ -55,6 +58,7 @@ class WindowRenderPipeline:
         """
         window = self._window
         manager = window.overlay_manager
+        root_layers = set(manager.layers)
         token: Any = BASE_LAYER
         rect: Optional[Rect] = None
         reliable = True
@@ -67,7 +71,7 @@ class WindowRenderPipeline:
             # 层绘制链：token.paint 平移 token.offset，其后逐级累加子组件 offset
             origin_x += node.offset_x
             origin_y += node.offset_y
-            if isinstance(node, OverlayLayer):
+            if isinstance(node, OverlayLayer) and node in root_layers:
                 token = node
                 break
             if isinstance(node, BaseLayer):

@@ -29,6 +29,7 @@ from tiny_gui.ui import (
     Scrollbar,
     Select,
     SimpleLoading,
+    SizedBox,
     Spinner,
     Text,
     Tooltip,
@@ -36,6 +37,7 @@ from tiny_gui.ui import (
     Window,
 )
 from tiny_gui.ui.enums import ScrollbarMode
+from tiny_gui.ui.overlay import OverlayHost
 
 
 class LayeredHeadlessRenderer(HeadlessRenderer):
@@ -686,4 +688,98 @@ class TestOverlayProxyDirtyBounds:
         runner.pump_frame()
         assert bubble.height > old_height
         assert layer in renderer.frames[-1]
+
+
+class TestOverlayHostVisualGroups:
+    """O1.5：视觉组 = 命名层（z 序 = 层顺序），层内多个条目共享一个 token。"""
+
+    def test_visual_group_order_follows_layer_bands(self, headless_runner):
+        win, runner, renderer, _text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+
+        modal_panel = Container(width=60, height=60)
+        tooltip_panel = Container(width=60, height=60)
+        # 入栈顺序与 band 顺序故意相反：视觉组顺序只看层顺序
+        win.show_overlay(tooltip_panel, layer="tooltip")
+        win.show_overlay(modal_panel, layer="modal")
+        runner.pump_frame()
+
+        modal_layer = _layer_of(win, modal_panel)
+        tooltip_layer = _layer_of(win, tooltip_panel)
+        assert renderer.declared_tokens == [BASE_LAYER, modal_layer, tooltip_layer]
+
+    def test_shared_layer_token_repaints_only_that_group(self, headless_runner):
+        win, runner, renderer, text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+
+        first = Container(width=80, height=60)
+        second = Container(width=80, height=60)
+        win.show_overlay(first, layer="tooltip")
+        win.show_overlay(second, layer="tooltip")
+        runner.pump_frame()
+        layer = _layer_of(win, first)
+        assert _layer_of(win, second) is layer
+        assert [token for token, _l in win.overlay_host.visual_layers()] == [BASE_LAYER, layer]
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        second.request_repaint()
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert marks == [layer]
+        runner.pump_frame()
+        assert renderer.frames[-1] == [layer]  # base 不参与
+
+    def test_layer_group_released_when_last_entry_removed(self, headless_runner):
+        win, runner, renderer, _text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        panel = Container(width=60, height=60)
+        win.show_overlay(panel, layer="tooltip")
+        runner.pump_frame()
+        layer = _layer_of(win, panel)
+        assert layer in renderer.declared_tokens
+
+        win.hide_overlay(panel)  # 层内保留实例，但不再声明视觉组
+        runner.pump_frame()
+        assert layer not in renderer.declared_tokens
+        assert renderer.declared_tokens == [BASE_LAYER]
+
+    def test_repaint_after_release_reports_no_group(self, headless_runner):
+        win, runner, renderer, _text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        panel = Container(width=60, height=60)
+        win.show_overlay(panel, layer="tooltip")
+        runner.pump_frame()
+        win.hide_overlay(panel)
+        runner.pump_frame()
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        panel.request_repaint()  # 无活动层的保留实例：无组可标脏
+        runner.pump_frame()
+
+        assert renderer.dirty_marks == []
+        assert renderer.frames[-1] == []
+
+    def test_nested_host_layer_attributes_to_base_group(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        inner_host = OverlayHost(layers=["tooltip"])
+        content = SizedBox(width=200, height=150, child=inner_host)
+        win = Window(title="nested", width=320, height=240, child=content, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        panel = Container(width=60, height=60)
+        inner_host.adopt(panel, layer="tooltip")
+        runner.pump_frame()
+        assert inner_host.layer_for(panel) is not None
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        panel.request_repaint()  # 嵌套宿主的层随外层 base 绘制 → 归因 BASE_LAYER
+        runner.pump_frame()
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert marks == [BASE_LAYER]
+        assert renderer.frames[-1] == [BASE_LAYER]
 

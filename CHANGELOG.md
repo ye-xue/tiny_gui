@@ -40,6 +40,12 @@
   - 浮层出现/隐藏/重排后校正焦点与鼠标捕获（沿用 `refresh_overlay_interaction`）
   - 门禁：ruff 0 错误 / mypy 0 错误（197 文件）/ pytest 5335 passed, 18 skipped, 18 xfailed；基准 52 指标 0 回归
 
+- **视觉组与脏区归因（O1.5）**：
+  - 视觉组 = 命名层：顺序随层顺序（与入栈先后无关），同层多个浮层共享一个 token；空层/仅保留隐藏实例的层不声明，表面由渲染器回收
+  - 脏区归因只认根宿主的命名层：嵌套宿主的层随外层 base 绘制并归因 `BASE_LAYER`（修复嵌套 host 局部重绘漏标）
+  - headless 单层 / 分层 / DComp 协议不变；淡出收尾帧仍绘制一次清空表面
+  - 门禁：ruff 0 错误 / mypy 0 错误（197 文件）/ pytest 5340 passed, 18 skipped, 18 xfailed；基准复测 0 回归
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

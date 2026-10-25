@@ -197,7 +197,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O1.2 | P0 | `OverlayHost` + 有序层 + 布局/绘制/命中 | O1.1 | [x] |
 | O1.3 | P0 | adopt / release / dispose + 惰性采用 | O1.2 | [x] |
 | O1.4 | P0 | 命中/焦点/barrier/外点关闭 + 事件路径 | O1.2 | [x] |
-| O1.5 | P1 | 渲染视觉组与脏区归因 | O1.2 | [ ] |
+| O1.5 | P1 | 渲染视觉组与脏区归因 | O1.2 | [x] |
 | O2.1 | P1 | `layer=` / `Overlay` / `Overlay.of` | O1.3 | [ ] |
 | O2.2 | P1 | `OverlayHandle` / `window.show_overlay` / `overlays` | O2.1 | [ ] |
 | O2.3 | P1 | 生命周期语义：close / dispose / unmount / 动画 | O2.2 | [ ] |
@@ -837,14 +837,45 @@ DComp 分层是按视觉组绘制的；宿主/层模型必须保持“一层一�
 
 ### 验收标准
 
-- [ ] 多浮层 z 序与视觉组顺序一致；
-- [ ] 单层浮层动画不重绘 base；
-- [ ] headless / headless_layered / DComp 行为一致；
-- [ ] 无视觉组泄漏。
+- [x] 多浮层 z 序与视觉组顺序一致；
+- [x] 单层浮层动画不重绘 base；
+- [x] headless / headless_layered / DComp 行为一致；
+- [x] 无视觉组泄漏。
 
 ### 测试
 
 - 迁移 `tests/ui/test_window_layers.py`；新增 DComp 脏层用例（可选 `windows_gui`）。
+
+### 实施记录（2026-10-25，O1.5 完成）
+
+**实现**：
+
+- `visual_layers()` 由宿主层序生成（O1.2 已完成）：`[(BASE_LAYER, base)] +
+  [(layer, layer) 仅含活动条目的层]`；空层/仅保留隐藏实例的层不声明。
+- `window_pipeline.layer_dirty_reports` 归因语义更新（O1.5）：
+  - 最近层必须是**根宿主**的命名层才作为 token；嵌套宿主的层不是独立视觉组
+    （随外层 base 绘制），继续上溯归因到 `BASE_LAYER`（修复嵌套 host 脏区漏标）；
+  - 层无活动条目（release 保留实例）→ 返回空列表（无组可标脏，表面由渲染器回收）；
+  - 隐藏层待重绘的淡出收尾帧仍绘制一次（`paint_layers` 既有逻辑不变）。
+- headless 单层 / `supports_layers=True` 分层 / DComp 协议均未改：
+  `begin_layered_frame` 只消费 token 列表，渲染器内部做集合 diff 与表面生命周期。
+
+**测试**：`tests/ui/test_window_layers.py` 新增 `TestOverlayHostVisualGroups`（5）：
+视觉组顺序 = 层顺序（与入栈顺序无关）、同层多条目共享 token 且只重绘该组、
+最后一个条目出栈后层不再声明（表面释放）、release 后 repaint 不标任何组、
+嵌套宿主归因到 base 组。既有 28 个分层/动画用例继续通过。
+
+**性能**（同机 vs O0.2 基线）：第一轮 52 指标出现 1 项 S12 内部 P99 +20.2%，
+第二轮 0 回归；S12 单场景重复 3 次 wall p95 6.51–6.80ms（基线 6.39，+2~6%）、
+perf avg 4.22–4.44ms（基线 4.25），判定为长尾噪声，不改基线。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 197 source files
+pytest: 5340 passed, 18 skipped, 18 xfailed
+```
 
 ---
 
