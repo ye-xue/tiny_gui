@@ -193,6 +193,10 @@
   - 删除 2 个私有账本测试文件与 8 个账本缓存用例；新增 `test_host_records.py`（9）迁移同等语义
   - 门禁：ruff 0 / mypy 0（202 文件）/ pytest 5411 passed, 18 skipped, 0 xfailed；基准 52 指标 0 回归
 
+- **修复：Dialog 遮罩透明度（O7.4 发现）**：
+  - Dialog 单组件化时遮罩 alpha 计算误把已是 0–255 的 `bg_mask.a` 再乘 255，导致遮罩被钳制为不透明黑；改为 `int(mask.a * progress)`（与 Modal 一致）
+  - 真实 DComp 窗口复测：遮罩角由 `(0,0,0)` 变为 `(115,22,22)`（红色被 45% 黑压暗）；新增 headless 回归 `test_mask_is_translucent_not_opaque_black`
+
 - **破坏性发布与迁移指南（O5.4）**：
   - 版本号 `0.7.0` → **`0.8.0`**
   - 新增 `docs/MIGRATION_0.8.md`：完整破坏性变更清单、旧→新代码对照（浮层声明/命令式/查询、Portal、Dialog、服务、基类、Tooltip/Popover/Select/Menu/Picker）、迁移检查表与已知差异

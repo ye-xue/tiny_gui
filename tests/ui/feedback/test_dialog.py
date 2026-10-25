@@ -1,3 +1,4 @@
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Dialog, Window
 from tiny_gui.ui.enums import DialogType
 
@@ -57,4 +58,33 @@ class TestDialog:
         ctx = runner.pump_frame()
         assert dialog in list(win.overlays)
         assert ctx.texts().count("提示") == 1
+
+    def test_mask_is_translucent_not_opaque_black(self, headless_runner):
+        """回归：mask.a 已是 0-255，不能再乘 255（否则遮罩变不透明黑）。"""
+        from types import SimpleNamespace
+
+        win = Window(title="mask", width=400, height=300)
+        dialog = Dialog(title="提示", content="内容")
+        dialog.show()
+
+        runner = headless_runner(win)
+        runner.pump_frame()
+        # 固定动画进度为完成态（1.0），只验证遮罩 alpha 公式
+        dialog._anim_tween = SimpleNamespace(value=1.0)
+        dialog.request_repaint()
+
+        ctx = runner.pump_frame()
+        mask_rects = [
+            call
+            for call in ctx.calls
+            if call["method"] == "draw_rectangle"
+            and call.get("fill") is not None
+            and call["fill"].a > 0
+            and call["rect"].width >= win.width
+            and call["rect"].height >= win.height
+        ]
+        assert mask_rects, "Dialog 应绘制全窗遮罩"
+        expected_alpha = theme_manager.current_theme.bg_mask.a
+        assert mask_rects[0]["fill"].a == expected_alpha
+        assert mask_rects[0]["fill"].a < 255
 

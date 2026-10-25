@@ -470,9 +470,12 @@ class Dialog(_AnimatedOverlayBase):
             return
         if not self._is_inline():
             mask = theme_manager.current_theme.bg_mask
+            # mask.a 已是 0-255（主题 bg_mask 0.45 → 114）；动画进度只做缩放，
+            # 不能再乘 255（否则会钳制为不透明黑，Modal 同款公式见 modal.py）。
+            mask_alpha = int(mask.a * progress)
             context.draw_rectangle(
                 Rect(0, 0, self.width, self.height),
-                fill_color=mask.with_alpha(int(mask.a * 255 * progress)),
+                fill_color=mask.with_alpha(mask_alpha),
             )
             if progress < 1.0:
                 context.set_opacity(progress)
