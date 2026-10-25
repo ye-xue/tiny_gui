@@ -22,6 +22,7 @@ from .click_synthesizer import ClickSynthesizer
 from .core import BoxConstraints, Component
 from .event_dispatcher import EventDispatcher
 from .overlay import OverlayHandle, OverlayHost, OverlayPlacement
+from .services.base import WindowServices
 from .window_events import WindowEventRouter
 from .window_pipeline import WindowRenderPipeline
 from .window_platform import WindowPlatformFacade
@@ -195,6 +196,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # 层内 z 序）。``overlay_manager`` / ``content_stack`` 仅为过渡期只读适配。
         self.overlay_host = OverlayHost()
         super().add_child(self.overlay_host)
+
+        # 窗口级服务容器（O3.1）：懒创建、per-window、窗口销毁时统一 dispose
+        self._services = WindowServices(self)
 
         # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
         # 层的表面生命周期 / 脏状态 / 重绘调度由渲染器（平台层）统一管理。
@@ -599,6 +603,10 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     def unmount(self):
         """窗口卸载：组件树统一卸载内容区与浮层（浮层也是树子组件）。"""
+        # 服务先销毁（清理定时器/条目），再卸载组件树
+        services = getattr(self, "_services", None)
+        if services is not None:
+            services.dispose()
         # 根组件可能尚未挂载（测试/嵌入式场景）但后代已被 push 主动挂载：
         # 仍要闭合这些组件的生命周期，避免浮层定时器/订阅泄漏。
         if not self._is_mounted:

@@ -202,7 +202,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O2.2 | P1 | `OverlayHandle` / `window.show_overlay` / `overlays` | O2.1 | [x] |
 | O2.3 | P1 | 生命周期语义：close / dispose / unmount / 动画 | O2.2 | [x] |
 | O2.4 | P1 | `OverlayPlacement` 锚定集成 | O1.3 | [x] |
-| O3.1 | P1 | 服务基础设施（per-window / 生命周期 / 可注入） | O2.2 | [ ] |
+| O3.1 | P1 | 服务基础设施（per-window / 生命周期 / 可注入） | O2.2 | [x] |
 | O3.2 | P1 | Message / Notification 服务 | O3.1 | [ ] |
 | O3.3 | P1 | Loading 服务 | O3.1 | [ ] |
 | O3.4 | P1 | Dialog 服务（confirm/info/alert） | O3.1、O4.1 | [ ] |
@@ -1195,13 +1195,38 @@ pytest: 5393 passed, 18 skipped, 11 xfailed
 
 ### 验收标准
 
-- [ ] 两个 window（headless）服务互不影响；
-- [ ] 窗口关闭后服务定时器/句柄全部清理；
-- [ ] 可替换 fake 服务做单测。
+- [x] 两个 window（headless）服务互不影响；
+- [x] 窗口关闭后服务定时器/句柄全部清理；
+- [x] 可替换 fake 服务做单测。
 
 ### 测试
 
 - `tests/ui/services/test_service_base.py`。
+
+### 实施记录（2026-10-25，O3.1 完成）
+
+**实现**：
+
+- 新增 `src/tiny_gui/ui/services/base.py`：
+  - `OverlayService`：per-window 服务基类；封装 `adopt` / `release` / `dispose`
+    （owner 默认所属 Window）；`dispose_service()` 幂等 + `on_dispose()` 子类钩子。
+  - `WindowServices`：懒创建工厂注册表、`set()` 注入 fake、`get()` 懒创建、
+    `dispose()` 全量销毁并清空；关闭后 `get()` 返回 None；**无模块级单例**。
+- `Window` 新增私有 `_services`；`Window.unmount()` 先销毁服务再卸载组件树
+  （`close()` → `_teardown_window_runtime()` → `unmount()` 覆盖窗口关闭路径）。
+
+**测试**：新增 `tests/ui/services/test_service_base.py`（9）：
+懒创建一次、双窗口隔离、fake 注入/移除、dispose 幂等、无全局单例、
+adopt/release/dispose 包装（owner 默认 Window / 显式 owner）、窗口 close 清理。
+全量 5402 passed, 18 skipped, 11 xfailed（+9）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 200 source files
+pytest: 5402 passed, 18 skipped, 11 xfailed
+```
 
 ---
 
