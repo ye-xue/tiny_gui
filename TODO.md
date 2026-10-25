@@ -219,7 +219,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O6.2 | P1 | 文档：新 `GUIDE_overlay.md` 与渲染/事件指南 | O5.3 | [x] |
 | O6.3 | P2 | 示例全面迁移 | O6.2 | [x] |
 | O6.4 | P2 | ADR 状态 / 文档索引 | O6.2 | [x] |
-| O7.1 | P0 | 全量门禁 / headless / DComp 回归 | O5–O6 | [ ] |
+| O7.1 | P0 | 全量门禁 / headless / DComp 回归 | O5–O6 | [x] |
 | O7.2 | P1 | 性能基线（含浮层专项） | O7.1 | [ ] |
 | O7.3 | P1 | 生命周期 / 泄漏 / 路由 / 服务回归 | O7.1 | [ ] |
 | O7.4 | P0 | 发布检查与手动 Windows 验证 | O7.1–O7.3 | [ ] |
@@ -2149,9 +2149,38 @@ pytest: 5415 passed, 18 skipped
 
 ### 验收标准
 
-- [ ] 0 错误 / 全量通过；
-- [ ] 无新增 `time.sleep`；
-- [ ] 无 skip 掩盖失败。
+- [x] 0 错误 / 全量通过；
+- [x] 无新增 `time.sleep`；
+- [x] 无 skip 掩盖失败。
+
+### 实施记录（2026-10-25，O7.1 完成）
+
+**headless 全量门禁**（同机、Windows 10 19045 / CPython 3.8.10）：
+
+| 门禁 | 结果 | 耗时 |
+|:---|:---|:---|
+| `ruff check --no-cache src tests examples` | All checks passed | 0.2s |
+| `mypy src` | Success: no issues found in 202 source files | 36.8s |
+| `pytest -q` | **5415 passed, 18 skipped, 0 failed** | 27.6s |
+
+**真实 Windows 后端**（`uv run pytest --windows-gui`，DComp + 真实窗口）：
+
+- **5422 passed, 11 skipped, 0 failed**，23.7s，退出码 0；
+- 单独运行 30 个真实后端用例（`test_real_backend.py` 7 + `test_dcomp_renderer.py` 11 +
+  `conformance/test_window_contract.py` 12）全部通过；
+- 覆盖：真实窗口创建/销毁、DComp 分层提交与脏区、DPI、窗口契约。
+
+**skip 归因**（headless 18）：
+
+- 11 个真实后端 opt-in 用例（`--windows-gui` / `TINY_GUI_REAL_WINDOW_TESTS=1`）；
+- 7 个平台 conformance 限制（D2D 真实 context、DPI 注入、headless 桩无法模拟
+  真实表面/帧统计）——均有明确 `reason`，非失败掩盖。
+在 `--windows-gui` 下剩余 11 个 skip 为 D2D/DPI 环境限制或 headless-only 契约。
+
+**time.sleep**：全仓测试仅 6 处既有引用（characterization / tooltip / 动画测试），
+本轮新增的 O5–O7 用例均使用确定性事件/帧驱动，**无新增**。
+
+**结论**：0 错误、全量通过、无新增 sleep、skip 均有明确原因。
 
 ---
 

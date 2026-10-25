@@ -25,6 +25,11 @@
   - 新增 `docs/adr/README.md`（0001–0004 索引与当前浮层入口）；README 目录树、AGENTS 文档索引同步
   - 修复 `GUIDE_windows_gdi_emoji.md` 两处 `font_fallback.py` 死链；本地 Markdown 链接检查 0 死链
 
+- **全量门禁与真实后端回归（O7.1）**：
+  - headless：ruff 0 / mypy 0（202 文件）/ pytest **5415 passed, 18 skipped**（27.6s）
+  - `pytest --windows-gui`（DComp + 真实窗口）：**5422 passed, 11 skipped**，退出码 0
+  - 30 个真实后端/窗口/渲染契约用例单独运行全通过；skip 均为 D2D/DPI/opt-in 环境限制，无失败掩盖；无新增 `time.sleep`
+
 ## 0.8.0 (2026-10-25)
 
 > **BREAKING RELEASE**：浮层模型重构（O0–O5）。升级步骤与旧→新对照见
