@@ -191,7 +191,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | ID | 优先级 | 任务 | 依赖 | 状态 |
 |:---|:---|:---|:---|:---|
 | O0.1 | P0 | ADR 0004 定稿：最终模型 / API / 不变量 | — | [x] |
-| O0.2 | P0 | 行为基线与 characterization 测试 | — | [ ] |
+| O0.2 | P0 | 行为基线与 characterization 测试 | — | [x] |
 | O0.3 | P0 | 公开 API 契约与失败测试 | O0.1 | [ ] |
 | O1.1 | P0 | `logical_parent` / `logical_children` 与事件/context/生命周期切换 | O0.2 | [ ] |
 | O1.2 | P0 | `OverlayHost` + 有序层 + 布局/绘制/命中 | O1.1 | [ ] |
@@ -320,9 +320,65 @@ uv run pytest -p no:cacheprovider -q            -> 5257 passed, 18 skipped in 23
 
 ### 验收标准
 
-- [ ] 上述行为各有至少 1 个测试或基准记录；
-- [ ] 基线数据可复现（命令 + 结果）；
-- [ ] 不修改生产代码。
+- [x] 上述行为各有至少 1 个测试或基准记录；
+- [x] 基线数据可复现（命令 + 结果）；
+- [x] 不修改生产代码（仅 tests / benchmarks / pyproject marker / 文档）。
+
+### 实施记录（2026-10-25，O0.2 完成）
+
+**行为基线（测试）**：新增 `characterization` marker（`pyproject.toml`），
+117 个用例锁定 O0.2 的九类行为：
+
+| 行为 | 用例位置 |
+|:---|:---|
+| z 序（入栈 / 重排 / 当前双源事实） | `tests/ui/overlay/test_characterization.py::TestOrderBaseline`（2）|
+| barrier 三态命中 | `tests/ui/overlay/test_overlay_manager.py::TestHitTriState`（3）|
+| 焦点遮挡按层序 | `test_overlay_manager.py::TestFocusBlockingByLayerIndex`（2）|
+| 点击外部关闭（消费 / 内部放行 / barrier 不误伤） | `test_overlay_placement.py::TestOutsidePress`（4）＋ `test_characterization.py::TestOutsideDismissBaseline`（2）|
+| owner 级联（可见 + 出栈保留、幂等、shell 保留） | `tests/ui/test_overlay_owner_lifecycle.py`（10）＋ `test_characterization.py::TestOwnerCascadeBaseline` |
+| placement 四方向 / 翻转 / 夹取 / 命中裁剪 | `test_overlay_placement.py::TestResolvePosition` / `TestPlacementLayout` / `TestAnchoredHitClipping`（15）|
+| 出栈复用 / dispose / 隐藏层不参与命中 | `test_overlay_manager.py::TestHiddenLayerLifecycle` ＋ `test_characterization.py::TestRetainedLayerBaseline`（4）|
+| Message / Dialog 生命周期、Dialog 单 modal 层 | `test_characterization.py::TestLifecycleBaseline`（2）＋ `TestDialogModalSingleLayer` |
+| DComp 视觉组与脏区归因（headless 分层桩） | `tests/ui/test_window_layers.py::TestLayeredWindowRendering` / `TestAnimationFrameInvalidation`（23）|
+| 声明即占层（现状，O1.3 翻转） | `test_characterization.py::TestDeclaredOverlayBaseline`（1）|
+
+`test_characterization.py` 顶部维护「行为 → 权威用例」表；O5 迁移时只替换入口
+（`content_stack` / `overlay_manager` / `show_overlay`），不断言新实现细节。
+
+**性能基线（`benchmarks/baseline.json`，2026-10-25T18:48:48，
+Windows 10 19045 / CPython 3.8.10 / AMD Ryzen（AMD64 Family 23 Model 96）/ headless）**：
+
+```bash
+uv run python -m benchmarks.bench_headless --save-baseline
+```
+
+| 场景 | wall p95 (ms) | perf avg (ms) | draw/frame | peak (MB) |
+|:---|---:|---:|---:|---:|
+| S1_flat_1000 | 3.67 | 3.23 | 258 | 0.10 |
+| S3_layout_churn_500 | 7.37 | 6.44 | 258 | 0.16 |
+| S9_event_deep | 0.57 | 0.46 | 140 | 0.07 |
+| S11_overlay_toggle_50（新） | 0.43 | 0.32 | 24 | 0.27 |
+| S11_overlay_toggle_100（新） | 0.61 | 0.45 | 24 | 0.27 |
+| S12_message_burst_100（新） | 6.39 | 4.25 | 1018 | 0.19 |
+
+新增场景实现于 `benchmarks/scenarios.py`：`S11` 每帧 hide 当前 + show 下一个浮层
+（50/100 个保留层轮换），`S12` 一帧内 100 条消息后逐帧关闭；两者 `verify()` 自检
+分别输出 `visible_overlays=1/N` 与 `active_messages=0`（实测通过）。
+
+**偏差**：无。**遗留**：
+- 嵌套 host（5 层）与锚定浮层滚动跟随基准依赖 O1.2/O2.4，按计划在 O7.2 补；
+- `benchmarks/results/` 为 gitignored，基线只提交 `benchmarks/baseline.json`；
+- 旧基线（2026-09-20，Intel）已按本次实测整体刷新，跨机器数值不可直接对比，
+  O7.2 只在同一机器上按百分比比较。
+
+**门禁实测**：
+
+```text
+ruff:  All checks passed!
+mypy:  Success: no issues found in 195 source files
+pytest: 5257 + 11（新增 characterization）= 5268 passed, 18 skipped
+        （`-m characterization` 子集 117 passed）
+```
 
 ---
 

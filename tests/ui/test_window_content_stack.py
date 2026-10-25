@@ -22,6 +22,10 @@ from tiny_gui.ui import Container, Opacity, OverlayHandle, OverlayHost, Text, Wi
 from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
 from tiny_gui.ui.overlay import BaseLayer, OverlayLayer, OverlayManager
 
+# O0.2 行为基线：C 方案（ContentStack 顺序权威）集成语义。
+# O5.1/O5.3 删除公开面时整模块迁移到 host 新模型，而不是删除覆盖。
+pytestmark = pytest.mark.characterization
+
 
 class _FloatingPanel(_OverlayComponentBase):
     """测试浮层：声明 modal 语义层，挂载时自注册到浮层栈"""

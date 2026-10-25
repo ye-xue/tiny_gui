@@ -55,6 +55,7 @@ def _anchor_at(win, x, y, size=(80, 24)):
     return anchor, holder
 
 
+@pytest.mark.characterization
 class TestResolvePosition:
     def test_bottom_places_below_anchor(self):
         x, y, side = resolve_overlay_position(
@@ -150,6 +151,7 @@ class TestResolvePosition:
             OverlayPlacement(anchor=None, margin=-1)
 
 
+@pytest.mark.characterization
 class TestPlacementLayout:
     def test_panel_size_comes_from_content_and_anchor_position(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -250,6 +252,7 @@ class _UnclippedProbe(_Probe):
         return self if self.visible else None
 
 
+@pytest.mark.characterization
 class TestAnchoredHitClipping:
     def test_hit_only_covers_panel_rectangle(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -303,6 +306,7 @@ class TestAnchoredHitClipping:
         assert win.find_component_at(200, 200) is None
 
 
+@pytest.mark.characterization
 class TestOutsidePress:
     def test_dismissible_panel_consumes_outside_mouse_down(self, headless_runner):
         win, runner = _make_window(headless_runner)

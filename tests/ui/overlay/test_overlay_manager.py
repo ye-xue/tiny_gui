@@ -9,6 +9,8 @@
 - Dialog→Modal 单层单绘。
 """
 
+import pytest
+
 from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import BoxConstraints, Component, Container, Message, Modal, Text, Window
 from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
@@ -101,6 +103,7 @@ class TestManagerConstraints:
             assert (max_w, max_h) == (500, 400)
 
 
+@pytest.mark.characterization
 class TestLayerOrder:
     def test_visual_layers_follow_push_order(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -138,6 +141,7 @@ class TestLayerOrder:
         ]
 
 
+@pytest.mark.characterization
 class TestHitTriState:
     def test_barrier_blocks_penetration(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -168,6 +172,7 @@ class TestHitTriState:
         assert win.find_component_at(10, 10) is win
 
 
+@pytest.mark.characterization
 class TestFocusBlockingByLayerIndex:
     def test_content_blocked_by_any_visible_barrier(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -197,6 +202,7 @@ class TestFocusBlockingByLayerIndex:
         assert win.content_stack.is_blocked_by_opaque(upper) is False
 
 
+@pytest.mark.characterization
 class TestHiddenLayerLifecycle:
     def test_pop_hides_and_repush_reuses_same_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -311,6 +317,7 @@ class TestOverlayVisibilitySemantics:
         assert layer.visible is True
 
 
+@pytest.mark.characterization
 class TestDialogModalSingleLayer:
     def test_dialog_modal_has_exactly_one_layer(self, headless_runner):
         from tiny_gui.ui import Dialog

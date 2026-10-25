@@ -11,9 +11,14 @@
 - 生命周期级联幂等，且不影响 Portal / Select 既有清理路径。
 """
 
+import pytest
+
 from tiny_gui.core import Router
 from tiny_gui.ui import Column, Container, Portal, RouterView, Select, Text, Window
 from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
+
+# O0.2 行为基线：owner 级联语义（迁移到新 API 时改写，不绕过）
+pytestmark = pytest.mark.characterization
 
 
 class _Panel(_OverlayComponentBase):

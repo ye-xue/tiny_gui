@@ -130,6 +130,7 @@ def _layer_of(win, component):
     return win.overlay_manager.layer_for(component)
 
 
+@pytest.mark.characterization
 class TestLayeredWindowRendering:
     def test_initial_frame_declares_and_paints_base(self, headless_runner):
         win, runner, renderer, _text = _make_layered_window(headless_runner)
@@ -305,6 +306,7 @@ class TestSingleLayerZeroOverhead:
         assert not hasattr(win.renderer, "dirty_marks")
 
 
+@pytest.mark.characterization
 class TestAnimationFrameInvalidation:
     """动画帧逐帧失效（回归：分层渲染下动画组件的 on_animation_frame 必须标脏所在视觉组）
 

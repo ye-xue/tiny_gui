@@ -286,6 +286,93 @@ class TextMeasureScenario(Scenario):
         return Column(children=[Text(text=f"文本测量样本 {i} — ABCdef {i * 7} 中文混排") for i in range(self.count)])
 
 
+# ==================== S11 / S12：浮层专项（O0.2 基线，O7.2 扩展） ====================
+
+
+class OverlayToggleScenario(Scenario):
+    """S11：浮层开关 —— N 个浮层轮换显示（每次 hide 当前 + show 下一个）。
+
+    浮层由 ``Window.show_overlay`` 采用到独立视觉层；出栈只隐藏、层与实例保留，
+    因此每帧测量的是「隐藏 + 复用已有层显示」的成本，以及保留层不参与布局/命中
+    的开销（隐藏层 ``visible=False`` 时布局/绘制跳过）。
+    """
+
+    def __init__(self, count: int = 100):
+        super().__init__()
+        self.count = count
+        self.name = f"S11_overlay_toggle_{count}"
+        self.description = f"浮层开关：{count} 个浮层轮换显示（每帧 hide+show）"
+        self._panels: List[Component] = []
+        self._window: Any = None
+        self._active = 0
+
+    def build(self) -> Component:
+        return Column(children=[Text(text="overlay toggle base content")])
+
+    def bind(self, runner: Any) -> None:
+        super().bind(runner)
+        window = runner.window
+        self._window = window
+        self._panels = [
+            Container(width=120, height=80, child=Text(text=f"overlay panel {i}"))
+            for i in range(self.count)
+        ]
+        window.show_overlay(self._panels[0], layer="tooltip")
+        self._active = 0
+
+    def mutate(self, frame: int) -> None:
+        if self._window is None or len(self._panels) < 2:
+            return
+        next_index = (self._active + 1) % len(self._panels)
+        self._window.hide_overlay(self._panels[self._active])
+        self._window.show_overlay(self._panels[next_index], layer="tooltip")
+        self._active = next_index
+
+    def verify(self) -> Optional[str]:
+        visible = sum(1 for panel in self._panels if panel.visible)
+        return f"visible_overlays={visible}/{self.count}（应为 1，其余为保留隐藏层）"
+
+
+class MessageBurstScenario(Scenario):
+    """S12：消息突发 —— 一帧内 100 条消息，之后逐帧关闭（条目组件增删成本）。
+
+    对齐「服务突发」负载：Message 组件等价于 O3.2 服务创建条目视图，
+    条目进入组件树、每帧关闭一条触发动画与布局。
+    """
+
+    def __init__(self, count: int = 100):
+        super().__init__()
+        self.count = count
+        self.name = f"S12_message_burst_{count}"
+        self.description = f"消息突发：一帧内 {count} 条消息，之后逐帧关闭"
+        self.default_frames = 120
+        self.default_warmup = 5
+        self._message: Any = None
+        self._ids: List[int] = []
+
+    def build(self) -> Component:
+        from tiny_gui.ui import Message
+
+        self._message = Message(max_count=0, duration=10_000_000)
+        return Column(children=[Text(text="message burst base content"), self._message])
+
+    def mutate(self, frame: int) -> None:
+        if self._message is None:
+            return
+        if frame == 0:
+            self._ids = [
+                self._message.show(f"突发消息 {i}", duration=10_000_000)
+                for i in range(self.count)
+            ]
+            return
+        if 1 <= frame <= len(self._ids):
+            self._message.close(self._ids[frame - 1])
+
+    def verify(self) -> Optional[str]:
+        active = len(self._message.active_messages) if self._message is not None else -1
+        return f"active_messages={active}（全部关闭后应为 0）"
+
+
 # ==================== 注册表 ====================
 
 
@@ -305,6 +392,9 @@ def _registry() -> Dict[str, Callable[[], Scenario]]:
         "S8_anim_100": lambda: AnimationScenario(100),
         "S9_event_deep": lambda: EventDispatchScenario(),
         "S10_text_cold_500": lambda: TextMeasureScenario(500),
+        "S11_overlay_toggle_50": lambda: OverlayToggleScenario(50),
+        "S11_overlay_toggle_100": lambda: OverlayToggleScenario(100),
+        "S12_message_burst_100": lambda: MessageBurstScenario(100),
     }
 
 
