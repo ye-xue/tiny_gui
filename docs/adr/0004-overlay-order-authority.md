@@ -1,39 +1,34 @@
-# ADR 0004：浮层的顺序权威——树内层节点，而非绘制阶段
+# ADR 0004：浮层顺序权威、宿主与声明关系（最终决策）
 
-- 状态：提案（待维护者确认）
-- 日期：2026-10-25
-- 关系：延续 [ADR 0002](0002-overlay-consolidation.md)，修订其「决策二」的落点：
-  浮层顺序/元数据的权威从 `ContentStack._entries` 移到窗口组件树中的层节点。
-  不改变 `Window.show_overlay` / `OverlayHandle` / `Portal` / `_OverlayComponentBase`
-  的公开语义。
-- 影响面：`core/content_stack.py`、`ui/overlay/overlay_manager.py`、`ui/window.py`、
-  `ui/window_pipeline.py`、`ui/window_events.py`、`core/focus_manager.py`、
-  各弹层消费者（Dialog / Select / Menu / Picker / Tooltip / Popover / Portal / 基类）、
-  `tests/core/test_overlay*.py`、`tests/ui/overlay/*`、`tests/ui/test_window_content_stack.py`
+- 状态：**已采纳**（2026-10-25）
+- 日期：2026-10-25（提案）、2026-10-25（采纳并定稿最终模型）
+- 关系：取代 [ADR 0002](0002-overlay-consolidation.md) 的「决策二 / 决策三 / 决策四」落点，
+  以及 v0.7.0 C 方案（`ContentStack` 为顺序权威）的实现形态；保留其「职责分离、入口收敛」
+  的论证方向。破坏性实施拆解见 [TODO.md](../../TODO.md) 的 O0–O7。
+- 影响面：`core/content_stack.py`（删除）、`ui/overlay/overlay_manager.py`（内部化）、
+  `ui/overlay_host.py`（删除旧协议）、`ui/window.py`、`ui/window_pipeline.py`、
+  `ui/window_events.py`、`ui/core.py`、`core/focus_manager.py`、`core/context.py`、
+  `ui/feedback/*`、`ui/form/*`、`ui/navigation/menu.py`、`ui/control_flow/portal.py`，
+  以及 `tests/ui/overlay/*`、`tests/ui/services/*`、`tests/ui/test_window_layers.py`。
 
 ## 结论（TL;DR）
 
-1. **「组件树作为唯一权威」应该做，且是本 ADR 的目标**；但落点不是把浮层降级成绘制阶段的效果，
-   而是让 `OverlayLayer` 本身成为浮层条目：z 序 = `OverlayManager._children` 顺序，
-   barrier / owner / placement 挂在层节点上。`ContentStack` 退化为兼容 facade。
-2. **「浮层作为渲染的功能」只在限定意义上成立**：可变的是**渲染目标**——嵌入场景层、
-   独立 surface、独立原生窗口，由后端能力决定（Qt `Popup.Item/Window/Native`、Slint
-   `TopLevel/ChildWindow` 都是如此）；不变的是条目顺序、宿主关系与命中规则。
-   浮层同时改变布局约束、命中顺序、焦点遮挡和生命周期，这四件事不能只靠绘制解决。
-3. 调研的 16 个框架/机制中，除 egui / ImGui 这类**没有 retained 树**的立即模式库外，
-   浮层都由一个**宿主结构**决定顺序：树内层/宿主 widget（Qt Quick、Kivy、LVGL、
-   Avalonia `OverlayPopupHost`、Bevy `GlobalZIndex`、Flutter `Overlay`）、
-   独立 window/island（WPF、WinUI、Compose、Avalonia `PopupRoot`、
-   Qt `Popup.Window/Native`、Slint `TopLevel`）、或独立 DOM 宿主树（React、Vue）。
-   没有一个是纯绘制阶段。Web top layer 是唯一接近「纯渲染」的机制，
-   但浏览器为此维护了 UA 管理的 top-layer 有序集合，并附带 containing block、inert、focus 行为——
-   不是「只是画在上面」。Kivy（`Window` 子序 = 绘制/touch 优先级）与 LVGL（重挂到 top layer）
-   是最接近本 ADR 目标态的两个先例。
-4. **不采用**「浮层保留在声明父下、仅在 paint 时提升到窗口坐标」的方案（下称 R 方案，Render-only）。
-   它要求 tiny_gui 在 core 里拆开 `parent` 的布局/绘制/命中/生命周期四重语义，
-   属于比现状更大的重构，而不是简化。
+1. **一棵声明树 + 一个可配置的 `OverlayHost` + `layer=` 放置 + 逻辑父/宿主父分离 +
+   窗口级服务。** 浮层管理器（`OverlayManager`）降为 host 的内部实现，不出现于公开 API。
+2. **z 序只有一个来源**：宿主里层的子节点顺序。不存在与它并行的 `entries` 列表。
+3. **两个父关系显式化**：`logical_parent`（声明关系：context / 事件冒泡 / 生命周期 /
+   所有权）与 `parent`（宿主父：layout / paint / hit-test / 宿主内焦点顺序）。
+4. **barrier 是层的属性，不是遮罩组件、也不是全屏 `hit_test`**：命中在层边界停止，
+   与「画在最后」是两件事。
+5. **服务是 facade**：`window.message / notification / loading / dialog` 创建的条目
+   仍然是宿主层里的普通组件，服务不引入第二棵树、不引入全局单例。
+6. **不采用**「浮层保留在声明父下、仅在 paint 时提升到窗口坐标」的方案（R 方案，
+   Render-only）：它要求把 `parent` 的布局/绘制/命中/生命周期四重语义拆进 core，
+   是比本 ADR 更大的重构，且无法消除「top layer 有序集合」这份状态。
+7. **破坏性**：不保留 `ContentStack` / `ContentEntry` / `OverlayManager` /
+   `_OverlayComponentBase._overlay_layer_name` 的公开面；迁移见 `docs/MIGRATION_0.8.md`。
 
-## 1. 问题：当前并不是「树唯一」
+## 1. 问题：v0.7.0 并不是「树唯一」
 
 v0.7.0 的 C 方案（OverlayHost）已经把浮层从「栈外组件」变成窗口树中的真实组件：
 
@@ -59,8 +54,7 @@ Window
 
 代码中的直接证据：
 
-- `OverlayManager` 的注释写着「绘制/命中按 `stack.entries` 顺序，与 `_children` 顺序解耦」
-  （`overlay_manager.py`）。
+- `OverlayManager` 的注释写着「绘制/命中按 `stack.entries` 顺序，与 `_children` 顺序解耦」。
 - `_attach_overlay_entry` 把 `entry.placement` 同步到 `layer.placement`，
   注释明确「条目为权威，层只是派生引用」。
 - `_OverlayComponentBase._register_overlay` 在 mount 期用 `self.parent` 捕获 owner，
@@ -69,7 +63,6 @@ Window
   其余靠不变量和测试兜底。
 
 所以问题不是「浮层不在树里」，而是**树只承载结构，不承载顺序与条目语义**。
-用户提出的「树唯一」命中了这个缺口；「浮层只是渲染」则把缺口换了个位置，没有消除。
 
 ## 2. 两个命题要分开
 
@@ -82,7 +75,7 @@ Window
 这正是 CSS `position: fixed` + top layer 的模型，而浏览器为此维护了独立的 render tree
 与 top layer 集合；tiny_gui 没有这层基础设施。
 
-### 2.1 组件既在树中、又需要浮层：声明父 vs 宿主父
+### 2.1 声明父 vs 宿主父
 
 用户场景：Message / Dialog 这类组件平时作为子组件写在页面里，显示时必须浮在窗口上。
 仓库里已经是这样用的：
@@ -92,18 +85,18 @@ Window
   靠 owner 跨路由存活；
 - `examples/feedback/demo_dialog.py`：`window.add_child(dialog)` 之后 `dialog.show()`。
 
-所以「浮层组件是树子节点」和「浮层显示在窗口层」并不矛盾，前提是区分两个关系：
+「浮层组件是树子节点」和「浮层显示在窗口层」并不矛盾，前提是区分两个关系：
 
-| 关系 | 字段 | 谁用 | 含义 |
-|:---|:---|:---|:---|
-| **声明/所有权** | `owner`（目标态 `logical_parent`） | context、生命周期、owner 级联、devtools | 谁声明了它；页面卸载时销毁谁 |
-| **宿主/渲染** | `parent` | layout、paint、hit-test、focus | 它被谁布局/绘制/命中 |
+| 关系 | v0.7.0 字段 | 目标态字段 | 谁用 | 含义 |
+|:---|:---|:---|:---|:---|
+| **声明/所有权** | `ContentEntry.owner` | `logical_parent` | context、事件冒泡、生命周期、owner 级联 | 谁声明了它；页面卸载时销毁谁 |
+| **宿主/渲染** | `parent` | `parent` | layout、paint、hit-test、宿主内焦点顺序 | 它被谁布局/绘制/命中 |
 
-当前实现把声明关系放在 `ContentEntry.owner` / `ContentStack._owners`，只在销毁时使用；
-`parent` 在提升后指向 `OverlayLayer`。因此「树」实际上只剩宿主关系，声明关系是隐式的——
-这正是「组件树不像唯一结构」的来源。
+v0.7.0 把声明关系放在 `ContentEntry.owner` / `ContentStack._owners`，只在销毁时使用；
+`parent` 在提升后指向 `OverlayLayer`。因此「树」实际上只剩宿主关系，声明关系是隐式的
+且只覆盖「销毁」一件事（context 与事件冒泡在提升后都已经断裂）。
 
-现有四种机制并存，是这种感觉的直接原因：
+现有四种机制并存，是「组件树不像唯一结构」的直接来源：
 
 | 机制 | 例子 | 声明节点 | 视觉节点 | 问题 |
 |:---|:---|:---|:---|:---|
@@ -112,19 +105,123 @@ Window
 | 显式 push | Select / Menu / Picker / Tooltip / Popover | 触发器（不声明浮层） | 打开时 push | 生命周期/关闭逻辑分散在各组件 |
 | Portal | `Portal(child=...)` | Portal（0×0） | child（被提升） | 与自注册重复；context 需 `_run_builder` |
 
-结论：问题不是「树不能有浮层」，而是**树必须同时表达声明关系和宿主关系，并且只有一套所有权**。
-推荐把 `owner` 升级为显式的 `logical_parent`，并让浮层放置成为**每实例策略**，
-而不是只由类属性决定。
+结论：**树必须同时表达声明关系和宿主关系，并且只有一套所有权。**
 
-| 组件类别 | 例子 | 建议 |
+## 3. 最终模型
+
+### 3.1 结构
+
+```text
+Window
+├── OverlayHost（默认根宿主；公开组件，可配置、可嵌套）
+│   ├── content / BaseLayer          普通内容
+│   ├── layer "notification"         服务与组件共用
+│   ├── layer "message"
+│   ├── layer "modal"
+│   ├── layer "popover"
+│   └── layer "tooltip"
+├── services: message / notification / loading / dialog
+└── private: OverlayManager（host 内部账本，不公开）
+```
+
+用户只需要记一条规则：
+
+> **组件在哪里声明，就属于哪里；`layer=` 只改变它画在哪、命中在哪，不改变它属于谁。**
+
+- `OverlayHost` 是**组件**，不是管理器；它持有有序层，层的子节点顺序就是 z 序。
+- `OverlayManager` 是 host 的内部实现（布局 / 命中 / 账本 / 生命周期），
+  不出现在公开 API、不导出、不被业务代码引用。
+- `Window` 只提供能力和动作：`show_overlay` / `overlays` / 服务属性。
+
+### 3.2 术语
+
+| 术语 | 定义 | 公开性 |
 |:---|:---|:---|
-| 普通内容 | Text / Button / Column | 纯 inline |
-| 覆盖层视觉 | Modal / Fullscreen | 默认 overlay，可被 `Portal` 或显式 push 提升 |
-| 覆盖层控制器 | Dialog | 控制器 inline（0×0）+ 视图 overlay（保持现状，文档化） |
-| 反馈管理器 | Message / Notification | 管理器：放进树 = 选定 owner 作用域；全局用则挂 Window/shell。不要把同一个类同时当 inline visual 和 global service |
-| 锚定弹层 | Select / Menu / Picker / Tooltip / Popover | 显式 open + placement，不要求出现在声明树中 |
+| `OverlayHost` | 组件：持有 `content` 与有序层；可配置 `layers=`、可嵌套 | 公开 |
+| `OverlayLayer` | 单个层/条目的视觉与命中单元；携带 `barrier` / `placement` / 组件 | 内部 |
+| `OverlayManager` | host 内部账本与布局/命中算法 | 内部（私有） |
+| `OverlayComponent` | 浮层组件基类：显隐语义（`open/close/is_open`）+ `default_layer` | 公开 |
+| `Overlay` | 任意子树的声明式包装：mount 时 adopt、unmount 时 dispose | 公开 |
+| `OverlayHandle` | 命令式操作单个浮层的唯一对象 | 公开 |
+| `logical_parent` | 声明父：context / 事件冒泡 / 生命周期 / 所有权 | 公开只读 |
+| `parent` | 宿主父：layout / paint / hit-test | 公开（既有语义） |
+| `layer` | 放置策略：`None` = inline；字符串 = 宿主层名 | 公开属性 |
+| `default_layer` | 组件的默认放置层（替代 `_overlay_layer_name`） | 公开类属性 |
+| 服务 | per-window facade：`message` / `notification` / `loading` / `dialog` | 公开 |
 
-## 3. 其他 GUI 库怎么处理
+## 4. 公开 API（唯一契约）
+
+```python
+# 1) 声明式：组件 + layer
+Dialog(layer="modal", open=show_signal, title="确认", content="...")
+Popover(layer="popover", anchor=button, placement=..., child=Panel())
+Overlay(layer="tooltip", placement=..., child=CustomPanel())   # 任意子树
+
+# 2) 宿主（可选；Window 默认创建一个根宿主）
+host = OverlayHost(layers=["notification", "message", "modal", "tooltip"])
+Overlay.of(component) -> OverlayHost          # 最近宿主
+
+# 3) 命令式逃生口
+handle = window.show_overlay(component, layer="modal", placement=..., owner=...)
+handle.close()      # 隐藏，实例与层保留，可再次 open
+handle.dispose()    # 销毁并移除层
+handle.to_front()   # 层内置顶
+handle.to_back()
+
+window.overlays     # 只读 tuple，当前活动浮层组件
+
+# 4) 服务（命令式、全局反馈）
+window.message.success("保存成功")
+window.notification.notify(title="构建完成", body="...")
+window.loading.show(); window.loading.hide()
+window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
+```
+
+**内部、不公开**：
+
+- `OverlayManager`、`OverlayLayer`、`ContentStack`、`ContentEntry`、
+  `OverlayManager._layers` / `_owners` / `_host_added` / `_attaching`；
+- `window.content_stack`、`window.overlay_manager`、`ui/overlay_host.py` 旧协议；
+- `_OverlayComponentBase._overlay_layer_name`（替换为 `OverlayComponent.default_layer`）。
+
+### 4.1 服务 vs 组件（选型规则）
+
+| 场景 | 选型 | 例子 |
+|:---|:---|:---|
+| 全局反馈、fire-and-forget | **Window 服务** | Message / Notification / Loading |
+| 简单确认/提示，返回结果 | **Window 服务** | `window.dialog.confirm/info/alert` |
+| 内容依赖局部 state/context | **组件 + layer** | 表单 Dialog、自定义 Modal、BottomSheet |
+| 锚定到触发器 | **组件 + layer + placement** | Popover / Tooltip / Select / Menu / Picker |
+| 内联展示 | **普通组件** | Alert / 内联 MessageList |
+
+判断规则：**调用点只需要「触发」→ 服务；调用点需要「组合/绑定/锚定」→ 组件。**
+
+## 5. 十条不变量
+
+1. **声明关系唯一**：每个组件有 `logical_parent`；采用（adopt）只改宿主父，不改声明父。
+2. **两套关系各走各的**：`logical_parent` 负责 context、事件冒泡、生命周期、所有权；
+   `parent` 负责 layout、paint、hit-test 与宿主内焦点顺序；焦点归属/模态陷阱由 host
+   层规则决定。任何代码不得混用两者。
+3. **z 序唯一**：宿主层顺序 = 层子节点顺序；层内 = 子节点顺序；没有第二份 `entries`。
+4. **barrier 是层的属性**：命中在层边界停止；不是全屏 `hit_test`，不是绘制遮罩。
+5. **惰性采用**：首次 `show()` / `open=True` 才建层；声明但从未显示不占层。
+6. **一个所有权**：逻辑父卸载 → `dispose_owned_by` 级联；不存在 `_owners` 并行表。
+7. **服务是 facade**：服务创建的消息/对话框仍是宿主层里的组件；服务不引入第二棵树。
+8. **管理器内部化**：公开的是 `OverlayHost` 组件与动词，不是 manager / stack / entry。
+9. **渲染视觉组不变**：每个层一个 visual token；渲染器只消费 token，DComp 分层保留。
+10. **事件路径与命中路径分离**：命中沿宿主树，捕获/冒泡沿逻辑树；
+    `event.local_x/local_y` 相对 `current_target`。
+
+## 6. 非目标（本决策不做）
+
+- 多窗口 / 跨窗口浮层（单独 ADR）。
+- 纯渲染 top layer（R 方案）：不把浮层保留在声明父下、只靠 paint 提升。
+- 原生独立 popup 窗口 / 独立 HWND（当前只做同窗口层）。
+- 把 Dialog / Popover / Tooltip 服务化。
+- 新渲染器抽象 / 去 hwnd 化（沿用 ADR 0003 结论）。
+- 改变布局引擎的约束驱动模型（只为 host/layer 增加必要路径）。
+
+## 7. 与其他 GUI 库的对照（调研）
 
 调研以官方文档为准；「结构」「z 序」「跨树保留」三列是判断的关键。
 
@@ -205,7 +302,7 @@ Window
   dimming/dismiss/hit；`.overlay` 是布局内的隐式 `ZStack`，`zIndex` 只排同级、不能跨容器。
   `.sheet` 在 compact 环境会自适应成全屏。
 
-### 3.1 从调研得到的七条规律
+### 7.1 从调研得到的七条规律
 
 1. **两套关系，而非一套**：声明/逻辑关系负责 context、所有权、事件；宿主/渲染关系负责布局、绘制、
    命中顺序。保留 retained 树的框架都保留了这个区分，没有一个把浮层完全折叠进绘制阶段。
@@ -218,7 +315,7 @@ Window
    与「画在最后」是两件事。tiny_gui 的 `barrier` 三态命中与之同构。
 4. **提升必须补回跨树语义**：context/属性继承（React、Vue、Qt window、Flutter OverlayPortal）、
    生命周期所有权（Flutter OverlayPortal、React 卸载语义）、锚点相对声明父（Qt Popup）、
-   无障碍父级（egui）。这些都不是绘制阶段能提供的。
+   无障碍父级（egui）。这些都不是绘制阶段能提供的。→ 本 ADR 的 `logical_parent`。
 5. **渲染目标是后端选择**：Qt `Popup.Item` / `Popup.Window` / `Popup.Native`、
    Slint `TopLevel` / `ChildWindow` 都表明——同一个浮层模型可以嵌入场景层，也可以变成独立窗口，
    由后端/平台能力决定。**这才是「浮层作为渲染」的正确落点**：可变的是渲染目标，
@@ -234,59 +331,60 @@ Window
    「有一个宿主结构拥有 z 序与 hit 规则」这一事实。**列表可以存在，但只能有一份顺序**：
    Qt 的 `allPopups` 不定义顺序，`stackingOrderPopups()` 读 `paintOrderChildItems()`；
    Flutter 的 entry 列表与 `Overlay` 的 Stack 子序一一对应。两者都不是「列表一套、树一套」。
-   L 方案正是这个方向：`ContentStack.entries` 可以作为兼容视图存在，但顺序由树的子序决定。
 
-### 3.2 barrier 的实现形态
+### 7.2 barrier 的实现形态
 
 barrier 是「浮层不是纯渲染」的最直接证据：它必须参与命中/焦点，而不只是绘制。
 
 | 形态 | 代表 | barrier 存在哪 | 表现 |
 |:---|:---|:---|:---|
-| 条目属性 + 命中三态 | tiny_gui | `ContentEntry.barrier`（目标态 `layer.barrier`） | 未命中且 barrier → 返回 `None`，不落到内容区 |
+| 条目属性 + 命中三态 | tiny_gui | `layer.barrier`（v0.7.0 为 `ContentEntry.barrier`） | 未命中且 barrier → 返回 `None`，不落到内容区 |
 | 遮罩 widget | Flutter | `ModalBarrier` 是 entry 中的真实 widget | 占满全屏、吸收点击、可 `dismissible` |
 | inert / 焦点限制 | Web `dialog.showModal()` | UA 状态，没有 barrier 节点 | 文档其余部分 inert，焦点不能离开 dialog |
 | 层的命中开关 | Bevy / LVGL / ImGui | `should_block_lower` / clickable layer / modal popup | 命中遍历在该层停止 |
 | 全屏遮罩 item | Qt / Kivy | overlay 的 modal 标志或全屏 item | 拦截事件、可选 dim |
 
-tiny_gui 的 barrier 是「条目属性 + 命中三态」，最接近 Bevy/LVGL；
-它不需要额外节点，因此把 barrier 挂在层节点上（L 方案）比引入遮罩组件更贴合现有模型。
+tiny_gui 的 barrier 是「层属性 + 命中三态」，最接近 Bevy/LVGL；
+它不需要额外节点，因此把 barrier 挂在层节点上比引入遮罩组件更贴合现有模型。
 
-## 4. 方案对比
+## 8. 方案对比与取舍
 
-标签说明：A = 现状；L = Layer-as-entry（层即条目）；R = Render-only（纯渲染）；
-D = Dual-parent（逻辑/渲染双父）。「C」在本仓库已指 v0.7.0 的 OverlayHost 方案；
-「B」在 ADR 0002 中指 `Window._children` 混装内容与浮层的旧方案。本文都不复用这两个字母。
+标签说明：A = v0.7.0 现状（`ContentStack` 为顺序权威）；L = Layer-as-entry（层即条目）；
+R = Render-only（纯渲染）；D = Dual-parent（逻辑/渲染双父）。「C」在本仓库已指 v0.7.0 的
+OverlayHost 方案；「B」在 ADR 0002 中指 `Window._children` 混装内容与浮层的旧方案。
 
-### A. 现状（`ContentStack` 为顺序权威）
+### A. v0.7.0 现状
 
 - 优点：已稳定；DComp 视觉组、焦点遮挡、锚定布局都有测试。
-- 缺点：5 份状态 + 重入集合；树序无意义；owner 与 parent 两套所有权；`_attaching`/回滚/双销毁窗口等
-  都是双权威的补丁。
-- 结论：不作为目标态，但**公开 API 与不变量要保留**，迁移期间不能破坏行为。
+- 缺点：5 份状态 + 重入集合；树序无意义；owner 与 parent 两套所有权；`_attaching`/回滚/双销毁
+  窗口等都是双权威的补丁。
+- 结论：不作为目标态；公开 API 在迁移期允许只读适配，最终删除。
 
-### L. 层即条目（Layer-as-entry，推荐）
+### L. 层即条目（Layer-as-entry，本 ADR 的地基）
 
 ```text
 OverlayManager._children = [BaseLayer, OverlayLayer(active), OverlayLayer(inactive), ...]
                                    ↑ index 0        ↑ z 序 = active 层在 children 中的顺序
 ```
 
-- `OverlayLayer` 持有 `ContentEntry`（component / barrier / layer_name / owner / placement /
-  dismiss_on_outside_click）与 `active` 标志；`active=False` 表示「已出栈但保留层与实例」。
-- 删除 `_layers`（`component.parent` 就是层）、`_host_added`（层在 children 中即宿主拥有）、
-  `_owners`（`layer.entry.owner`）、`_attaching`（先建层再 mount，重入 push 直接命中 parent 层）。
-- `ContentStack` 变成 facade：`entries` 由 active 层投影，`push/pop/dispose` 转调 manager。
-- 优点：顺序/元数据只有一份；`move_to_front` = 移动子节点；树的 `_children` 顺序获得业务含义；
-  可删掉 ADR 0002 的至少 2 条不变量（`_layers` 一致性、`_children` 无业务含义）和约 200–300 行状态代码。
-- 渲染边界不变：渲染器仍只消费 `layer.visual_token`；barrier / owner / placement
-  不进入渲染器，分层职责不变。
-- 代价：`ContentStack` 独立使用（无宿主）的测试要改为 manager fixture；索引需要在
-  「栈索引」与「children 索引」间映射；`OverlayManager.add_child` 需要限制为层节点。
-- 风险：中低；可双写过渡。
+- `OverlayLayer` 持有条目元数据（component / barrier / layer_name / owner / placement /
+  dismiss_on_outside_click）与 `active` 标志。
+- 删除 `_layers`、`_host_added`、`_owners`、`_attaching`；顺序 = children 顺序。
+- 优点：顺序/元数据只有一份；`move_to_front` = 移动子节点；可删掉 2 条 ADR 0002 不变量
+  和约 200–300 行状态代码。
+- 渲染边界不变：渲染器仍只消费 `layer.visual_token`。
 
-> **回应「Flutter 也保留 entry 列表」**：Flutter 的 `Overlay` 用 entry 列表构建 Stack 子节点，
-> 列表顺序与 render object 子序是同一条；tiny_gui 的问题是 `_entries` 与 `_children`
-> 互不相干。L 不是消灭条目，而是让树序就是条目序。
+### 为什么最终不止于 L
+
+L 解决了「顺序权威」，但仍有三个缺口，本 ADR 一并收口：
+
+1. **管理器仍是公开角色**：`OverlayManager` 是 `Window` 的直接子组件并被导出；
+   L 之后它仍会被业务代码当作「宿主」。目标是把宿主做成普通组件 `OverlayHost`，
+   管理器退为内部实现，业务只需认识 `OverlayHost` 与 `layer=`。
+2. **声明关系仍隐式**：L 把 `owner` 留在层/条目上，context 与事件冒泡仍断裂。
+   本 ADR 显式引入 `logical_parent`，让「树」真的表达「谁声明了谁」。
+3. **无服务层**：Message/Notification 目前要求 `window.add_child(msg)` 才能拿到 owner；
+   目标是 per-window 服务 facade，条目仍是层里的组件。
 
 ### R. 纯渲染提升（Render-only，不推荐）
 
@@ -305,113 +403,102 @@ OverlayManager._children = [BaseLayer, OverlayLayer(active), OverlayLayer(inacti
   滚动偏移。拆成 logical/layout/paint 三个父关系是 core 级重构。
 - 结论：不做。它把复杂度从 `ui/overlay/` 搬进 `ui/core.py`，且无法消除「top layer 有序集合」。
 
-### D. 完整 logical/render 双父模型（未来方向）
+### D. 完整双父模型（本 ADR 取最小部分）
 
-显式区分 `logical_parent`（context/所有权/事件）与 `render_parent`（布局/绘制/命中），
+显式区分 `logical_parent`（context/所有权/事件）与宿主 `parent`（布局/绘制/命中），
 是 R 的前置条件，也是 React/Flutter OverlayPortal 的模型。
-tiny_gui 现在用 `owner` + mount 期 context 捕获近似了 D 的一半。
-本 ADR 只实施 D 的最小部分（把 `owner` 显式化为 `logical_parent`，并让声明关系可用于
-context/所有权/只读遍历），不实施完整的 layout/paint 双父。
+本 ADR 实施 D 的最小部分：`logical_parent` 参与 context、事件冒泡、生命周期与所有权，
+**不**参与 layout/paint/hit-test；不引入第三个父指针。
 
-## 5. 决策
+## 9. 决策
 
-1. **采纳 P1**：目标态为 L。`OverlayLayer` 即条目，z 序 = `OverlayManager._children` 顺序；
-   barrier / owner / placement / dismiss 挂在层节点；`ContentStack` 退化为 facade，
-   保留公开 API 与兼容别名。
-2. **拒绝把 P2 作为整体架构，但采纳其「渲染目标可替换」的部分**：浮层不是纯渲染；
-   保留 `OverlayLayer` 作为**渲染单元**（DComp visual group / 独立 surface / 脏区单元），
-   它对应 Qt 的 `Popup.Item` 与 Slint 的 `ChildWindow`——同一个条目模型可以落到不同渲染目标，
-   但顺序、barrier、owner 仍由树节点承载。这是「浮层作为渲染」的正确落点。
-3. **保留并显式化逻辑父/宿主父分离**：`parent` = 宿主父（布局/绘制/命中）；
-   `owner` 升级为 `logical_parent` = 声明父（context/生命周期/所有权）。
-   一个组件可以同时是声明树中的子节点与宿主层中的视觉节点；`logical_children` 是只读视图，
-   不参与布局/绘制/命中，也不重复挂载/卸载。
-4. **浮层放置是每实例策略**：`inline` / `overlay`（可用 `Portal` 显式表达），
-   类属性只提供默认值；`_OverlayComponentBase`、`Portal`、`Window.show_overlay`
-   统一走 `OverlayHost.adopt / release / dispose`，不保留四套入口。
+1. **采纳 P1 并超出 L**：目标态为「声明树 + `OverlayHost` 组件 + `layer=` +
+   `logical_parent` + 服务」；`OverlayManager` 内部化，`ContentStack` / `ContentEntry` 删除。
+2. **采纳「渲染目标可替换」的部分**：浮层不是纯渲染；保留 `OverlayLayer` 作为
+   **渲染单元**（DComp visual group / 独立 surface / 脏区单元），但顺序、barrier、owner
+   由树节点承载。
+3. **显式化逻辑父/宿主父分离**：`logical_parent`（声明父，context/事件/生命周期/所有权）；
+   `parent`（宿主父，layout/paint/hit-test）。`logical_children` 是只读视图，
+   不参与布局、绘制、命中，也不重复挂载/卸载。
+4. **浮层放置是每实例策略**：`inline` / `overlay`，类属性只提供默认值（`default_layer`）。
+   `OverlayComponent`、`Overlay`、`Window.show_overlay` 统一走 `OverlayHost.adopt /
+   release / dispose`，不保留四套入口。
 5. **延迟 adopt**：首次 `show()` / `open=True` 时才建层；声明但从未显示的组件不占层。
-   出栈保留与 `dispose` 语义不变。
-6. **不实施 R**。若未来出现以下任一条件，再单独立 ADR：
+   `close()` 保留层与实例，`dispose()` 是终态。
+6. **服务 per-window**：`window.message / notification / loading / dialog` 懒创建、
+   可注入 fake、随窗口销毁；禁止模块级单例。
+7. **不实施 R**。若未来出现以下任一条件，再单独立 ADR：
    - 第二个真实渲染后端要求独立 render tree；
    - 多窗口 / 跨窗口浮层；
    - 需要对浮层做与内容区不同的布局算法（不只是 placement）。
-7. **迁移节奏**：本 ADR 只定方向与不变量；实施拆成可回滚的小步（见 §7），
-   每步保持 `uv run ruff check` / `uv run mypy src` / `uv run pytest` 全绿。
+8. **破坏性迁移**：`ContentStack` / `ContentEntry` / `OverlayManager` 公开面、
+   `window.content_stack` / `window.overlay_manager`、`_overlay_layer_name` 一律删除，
+   必须提供 `docs/MIGRATION_0.8.md` 与 `CHANGELOG.md` 条目。
+9. **迁移节奏**：按 [TODO.md](../../TODO.md) 的 O0 → O7 分阶段，每步保持
+   `uv run ruff check` / `uv run mypy src` / `uv run pytest` 全绿，且每个任务独立提交。
 
-## 6. 目标态不变量
+## 10. 迁移方向（旧 → 新）
 
-1. `OverlayManager._children[0] is BaseLayer`；其余子节点必须是 `OverlayLayer`。
-2. **z 序 = `_children` 中 active 层的顺序**；绘制、命中、视觉组声明、焦点遮挡都只读这一顺序。
-3. 每个浮层组件至多属于一个层；`active` 层的 `child` 不为 None。
-4. 条目元数据只存在于 `layer.entry`；不存在 `_layers` / `_host_added` / `_owners` 并行表。
-5. `component.parent` 是宿主父（content 父或 `OverlayLayer`）；`layer.entry.owner` /
-   `component.logical_parent` 是声明父。
-6. 出栈保留的层 `active=False` 且 `visible=False`；不参与布局/绘制/命中/视觉组，但可再次入栈复用。
-7. 入栈顺序：先创建/复用层并挂到 manager，再 `mount()` 组件；`on_mount` 自注册时
-   `component.parent` 已是层，重入 `push` 只更新条目元数据，不创建第二个层。
-8. 布局契约不变：manager/layer tight = 窗口；非锚定 child loose 窗口 + `(0,0)`；
-   锚定 child 由 `OverlayPlacement` 落位；隐藏层跳过。
-9. 命中三态不变：命中浮层 → 组件；barrier 未命中 → `None`；其余 → BaseLayer → fallback。
-10. 焦点遮挡不变：内容组件看所有 active 可见 barrier；浮层组件只看其上方 active 层的 barrier。
-11. **两个关系只各走各的**：context/所有权/级联只沿 `logical_parent`；
-    布局/绘制/命中/焦点只沿 `parent`。任何代码不得混用两者。
-12. `logical_children` 是只读投影，不得驱动 `mount` / `unmount` / `layout` / `paint`；
-    避免同一次卸载沿两条链各走一遍。
-
-## 7. 迁移步骤（若批准）
-
-| 步骤 | 改动 | 验证 |
+| 旧 | 新 | 说明 |
 |:---|:---|:---|
-| 0 | 补 characterization 测试：顺序/重排、pop 复用、owner 级联、barrier 焦点、脏区归因、重入 mount | 现有行为锁定 |
-| 1 | `OverlayLayer` 增加 `entry` / `active`；`_attach_overlay_entry` 改为「先建层 → attach → mount」 | 重入/回滚用例通过 |
-| 2 | `push/pop/dispose` 双写：同时维护 `_entries` 与 `_children` 顺序，断言两者一致 | 全量 pytest；不一致即暴露 |
-| 3 | 读路径切到 children 顺序：`visual_layers` / `find_component_at` / `handle_overlay_outside_press` / `is_blocked_by_opaque` / `layer_dirty_reports` | 顺序/焦点/命中/脏区测试 |
-| 4 | 删除 `_layers` / `_host_added` / `_owners` / `_attaching`；`entries` 改为投影 | 相关单测改写 |
-| 5 | `ContentStack` 降为 facade（保留 `push/pop/dispose/entries/owner_of/is_blocked_by_opaque/contains`），标记旧入口 deprecated | 兼容测试 |
-| 6 | 更新 ADR 0002 不变量 4、`GUIDE_content_stack.md`、`GUIDE_rendering.md` 的视觉组说明 | 文档一致性 |
+| `ContentStack.push(component, layer_name=...)` | `Overlay` / `layer=` / `window.show_overlay(...)` | 声明式优先；命令式返回 `OverlayHandle` |
+| `window.content_stack` / `window.overlay_manager` | `window.overlays` / `OverlayHost` | 管理器不再是公开角色 |
+| `window.hide_overlay(c)` / `window.dispose_overlay(c)` | `handle.close()` / `handle.dispose()` | 不保留别名，避免第二套动词 |
+| `_OverlayComponentBase` | `OverlayComponent` | 保留显隐语义，删除自注册 |
+| `_overlay_layer_name = "modal"` | `default_layer = "modal"` + `layer=` | 类属性只提供默认值 |
+| `Portal(child=...)` | `Overlay(child=...)` | 生命周期与 context 语义保持 |
+| `ContentEntry.owner` | `logical_parent` | 采用只改宿主父，不改声明父 |
+| `window.add_child(msg)` | `window.message.success(...)` | 服务 facade；条目仍在 message 层 |
+| `Modal` 入栈控制器 | `Dialog(layer="modal", open=...)` | 单组件，遮罩与面板是内部子组件 |
 
-回滚策略：步骤 2 的双写是安全网；步骤 3 可按读路径逐个切；步骤 4 前 `ContentStack`
-仍可独立工作。任一步失败可停在「双写但读旧路径」的状态。
+阶段划分（详见 TODO）：
 
-宿主关系部分（可与顺序部分独立实施）：
+1. **O0**：ADR 定稿、行为基线、公开 API 契约（红测试）。
+2. **O1**：`logical_parent`、`OverlayHost` + 有序层、adopt/release/dispose、命中/焦点/事件路径、
+   视觉组归因。**未过 O1 不进入 O4。**
+3. **O2**：`layer=` / `Overlay` / `Overlay.of`、`OverlayHandle`、生命周期语义、placement 集成。
+4. **O3**：服务基础设施、Message/Notification/Loading/Dialog 服务、`Window` 服务属性。
+5. **O4**：Dialog/Modal/Fullscreen、Tooltip/Popover、Select/Menu/Picker、Portal 迁移。
+6. **O5**：公开面收敛、`_OverlayComponentBase` 移除、死代码清理、破坏性发布与迁移指南。
+7. **O6**：`AGENTS.md`、`GUIDE_overlay.md`、示例、ADR 状态与索引。
+8. **O7**：全量门禁、性能基线（含浮层专项）、生命周期/泄漏回归、发布检查。
 
-| 步骤 | 改动 | 验证 |
-|:---|:---|:---|
-| H1 | `ContentEntry.owner` 暴露为 `logical_parent`；`Component.logical_parent` 只读属性；`logical_children` 只读投影 | context / owner 级联 / devtools 视图用例 |
-| H2 | 统一 `OverlayHost.adopt / release / dispose`；`_OverlayComponentBase`、`Portal`、`show_overlay` 全部委托 | Portal / 基类 / show_overlay 行为不变 |
-| H3 | 延迟 adopt：首次 `show()` / `open=True` 建层；声明未显示不占层 | 现有「mount 即注册」用例改写，确认无泄漏 |
+回滚策略：O1 期间旧适配层（`window.overlay_manager` 只读）保留，O5 统一删除；
+任一阶段失败可停在「宿主新路径 + 旧只读适配」状态，不出现双写顺序。
 
-## 8. 风险与缓解
+## 11. 风险与缓解
 
 | 风险 | 缓解 |
 |:---|:---|
-| `ContentStack` 是 `core` 公开导出，外部可能直接构造 | facade 保留构造参数与常用方法；无宿主时抛明确错误或退化只读；0.x 兼容说明 |
-| 栈索引 vs children 索引（含 inactive 层）映射错误 | 显式 `_active_index_to_child_index()` + 单测覆盖插入/重排/隐藏层交错 |
-| `on_mount` 自注册重入 | 先挂层再 mount；重入只更新 entry；用现有 `test_reentrant_registration_*` 锁定 |
-| 直接 `overlay.unmount()` 留下 inactive 层 | `Component.unmount` 检测 parent 为 `OverlayLayer` 时通知 manager 摘层；补测试 |
-| `OverlayManager.add_child` 被外部误用 | 覆写并只接受 `OverlayLayer`；内容走 `add_content` |
-| 性能（扫描 children 代替 dict） | 层数量通常 < 10；O(n) 扫描可接受；若成热点再加索引缓存（派生，不权威） |
-| owner 级联重入 | 沿用 ADR 0002 的快照 + 幂等门；测试已有 |
-| `logical_children` 被误用驱动 layout/mount/unmount | 只读投影 + 文档禁止 + 断言/单测：布局与生命周期只走 `parent` / owner 级联 |
-| 延迟 adopt 增加首次 show 延迟 | DComp 表面本就按需创建；测量首帧，必要时对高频浮层预创建（保留层） |
+| 两个父指针被混用 | 测试锁定「事件/context 走 logical、layout/hit 走 parent」；review 检查 |
+| 事件路径改变导致回归 | 专项测试：页面内声明 Dialog 的冒泡/捕获/局部坐标 |
+| 服务变成隐藏全局状态 | per-window + 可注入 + 禁止模块级单例 |
+| 惰性 adopt 增加首次显示延迟 | 测量首帧；高频浮层可预创建/保留层 |
+| DComp 表面增多 | 惰性 adopt + 隐藏层回收；O7.2 观察表面数量 |
+| 迁移不彻底留下双模型 | O5.3 `grep` 清单 + 公开 API 测试；未过 O5 不发布 |
+| 文档滞后 | O6 与代码同阶段完成；AGENTS 作为执行约束 |
+| 性能回归 | O7.2 基线 + 专项；>10% 必须解释或优化 |
+| 多窗口需求提前到来 | 保持 per-window 服务/宿主；多窗口另立 ADR，不临时加全局栈 |
 
-## 9. 明确不做的事
+## 12. 明确不做的事
 
 - 不把 Modal/Dialog/Drawer 改成「内容区普通组件 + paint 时置顶」。
 - 不删除 `OverlayLayer`（它是布局盒 + 视觉组 token，删了会把 placement/tight 约束推给每个弹层）。
-- 不新增第三套父子关系（`parent` / `owner` 之外）。
-- 不在本 ADR 内改 `ContentStack` 的公开签名；facade 只做转发与投影。
+- 不新增第三套父子关系（`parent` / `logical_parent` 之外）。
 - 不把 `OverlayManager` 合并回 `Window`（ADR 0002 已论证 Window 会重新变胖）。
+- 不为旧 API 保留多个同义动词（`hide_overlay` 与 `handle.close()` 只留后者）。
 
 ## 参考
 
 **本仓库**
 
-- [ADR 0002：浮层职责与入口收敛](0002-overlay-consolidation.md)
+- [ADR 0002：浮层职责与入口收敛](0002-overlay-consolidation.md)（已被本 ADR 取代）
 - [ADR 0003：渲染器接口](0003-renderer-interface.md)
-- [浮层宿主指南](../GUIDE_content_stack.md)
+- [GUIDE_content_stack.md](../GUIDE_content_stack.md)（v0.7.0 宿主模型，O6 后重定向到 `GUIDE_overlay.md`）
 - [分层渲染](../GUIDE_rendering.md)
-- `core/content_stack.py`、`ui/overlay/overlay_manager.py`、`ui/feedback/_overlay_base.py`
+- [TODO.md](../../TODO.md)（O0–O7 实施拆解）
+- `src/tiny_gui/core/content_stack.py`、`src/tiny_gui/ui/overlay/overlay_manager.py`、
+  `src/tiny_gui/ui/feedback/_overlay_base.py`（v0.7.0 现状）
 
 **外部**
 

@@ -1,7 +1,7 @@
 # Tiny GUI 浮层模型重构 TODO（声明树 + OverlayHost + 服务）
 
 > 生成日期：2026-10-25
-> 来源：[ADR 0004 提案](docs/adr/0004-overlay-order-authority.md) 与维护者设计讨论
+> 来源：[ADR 0004（已采纳）](docs/adr/0004-overlay-order-authority.md) 与维护者设计讨论
 > （浮层归属 / 宿主 / 服务 / 事件路径）
 > 性质：**破坏性重构**（目标 0.8）。不保留 `ContentStack` / `OverlayManager` /
 > `ContentEntry` / `_OverlayComponentBase` 的公开 API；旧 T1–T5 已完成，历史见 git 与
@@ -190,7 +190,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 
 | ID | 优先级 | 任务 | 依赖 | 状态 |
 |:---|:---|:---|:---|:---|
-| O0.1 | P0 | ADR 0004 定稿：最终模型 / API / 不变量 | — | [ ] |
+| O0.1 | P0 | ADR 0004 定稿：最终模型 / API / 不变量 | — | [x] |
 | O0.2 | P0 | 行为基线与 characterization 测试 | — | [ ] |
 | O0.3 | P0 | 公开 API 契约与失败测试 | O0.1 | [ ] |
 | O1.1 | P0 | `logical_parent` / `logical_children` 与事件/context/生命周期切换 | O0.2 | [ ] |
@@ -263,13 +263,36 @@ ADR 0004 目前是「提案」，且仍保留 `ContentStack` facade 的过渡写
 
 ### 验收标准
 
-- [ ] ADR 0004 包含最终 API、不变量、迁移方向、非目标；
-- [ ] ADR 0002 标注 superseded，链接到 0004；
-- [ ] 本 TODO 与 ADR 术语一致（无 `ContentStack` 公开面）。
+- [x] ADR 0004 包含最终 API、不变量、迁移方向、非目标；
+- [x] ADR 0002 标注 superseded，链接到 0004；
+- [x] 本 TODO 与 ADR 术语一致（无 `ContentStack` 公开面）。
 
 ### 测试
 
 纯文档；跑一次链接检查 / `grep` 确认没有 “提案” 遗留。
+
+### 实施记录（2026-10-25，O0.1 完成）
+
+- ADR 0004 重写为最终决策：新增 §3 最终模型与术语表、§4 公开 API（含服务 vs 组件选型）、
+  §5 十条不变量、§6 非目标、§9 决策（9 条）、§10 旧→新迁移表与 O0–O7 阶段；
+  删除「`ContentStack` 退化为 facade、保留公开 API」的过渡写法，改为破坏性删除。
+  原 §3 的 16 个框架调研与七条规律保留为 §7（含 barrier 形态 §7.2）。
+- ADR 0002：顶部加「已被 ADR 0004 取代（历史）」横幅，并在决策二/三/四标题下各加一条
+  取代说明；正文历史内容全部保留。
+- 术语一致性：ADR 只把 `ContentStack` / `ContentEntry` / `OverlayManager` 作为「要被删除的
+  v0.7.0 现状」出现；公开契约段落（§4）不含这些名字。
+
+**偏差**：无。**遗留**：`docs/GUIDE_content_stack.md` 与 `GUIDE_rendering.md` 仍描述 v0.7.0
+模型，属 O6.2 范围；本任务只改 ADR 与本 TODO。
+
+**门禁实测**（纯文档任务，代码未改，仍完整执行；本机沙箱禁止写子目录缓存，
+缓存目录重定向到 `%TEMP%`）：
+
+```text
+uv run ruff check --no-cache src tests examples -> All checks passed!
+MYPY_CACHE_DIR=%TEMP% uv run mypy src           -> Success: no issues found in 195 source files
+uv run pytest -p no:cacheprovider -q            -> 5257 passed, 18 skipped in 23.39s
+```
 
 ---
 

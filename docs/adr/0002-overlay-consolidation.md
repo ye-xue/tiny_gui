@@ -1,6 +1,20 @@
 # ADR 0002：浮层职责与入口收敛
 
-- 状态：已采纳（2026-10-24）
+> **已被 [ADR 0004](0004-overlay-order-authority.md) 取代（历史记录，2026-10-25）。**
+>
+> 本文的「决策二（三份状态收敛为一份权威状态）」「决策三（`Portal` 与
+> `_OverlayComponentBase` 并存的入口）」「决策四（消费者 API 分层）」的落点已被取代：
+>
+> - `ContentStack._entries` **不再是顺序权威**——顺序 = 宿主层子序；
+> - `OverlayManager` **不再是公开角色**——公开的是 `OverlayHost` 组件，
+>   manager 降为 host 内部实现；
+> - `_OverlayComponentBase` / `ContentEntry` / `ContentStack` 在 0.8 **删除**，
+>   由 `OverlayComponent` / `layer=` / `Overlay` / `OverlayHandle` / 服务取代。
+>
+> 本文保留作为 T2 阶段的历史决策与论证依据，**不删除历史**。
+> 当前模型与不变量以 ADR 0004 为准。
+
+- 状态：已被 ADR 0004 取代（原：已采纳 2026-10-24）
 - 任务：TODO T2.1（后续 T2.2–T2.6 的实施依据）
 - 影响面：`core/content_stack.py`、`ui/overlay/overlay_manager.py`、`ui/window.py`、`ui/feedback/_overlay_base.py`、`ui/control_flow/portal.py`、`ui/form/select.py`、`ui/navigation/menu.py`、`ui/form/_picker_base.py`、`ui/feedback/tooltip.py`、`ui/feedback/popover.py`
 - 维护者确认：2026-10-24，维护者指令「按 TODO.md 依次执行所有 T2 任务」视为对本 ADR 决策的确认，批准进入 T2.2。
@@ -45,6 +59,9 @@ Window
 
 ## 决策二：三份状态收敛为一份权威状态
 
+> **已被 ADR 0004 取代**：`ContentStack._entries` 不再是顺序权威，z 序 = 宿主层子节点顺序；
+> `_layers` / `_owners` / `_host_added` / `_attaching` 全部删除。
+
 | 状态 | 定位 | 是否权威 |
 |:---|:---|:---|
 | `ContentStack._entries` | 浮层顺序、barrier、owner、placement 的唯一来源 | **是** |
@@ -65,6 +82,9 @@ Window
 
 ## 决策三：`Portal` 与 `_OverlayComponentBase` 不重复，两者都保留
 
+> **已被 ADR 0004 取代**：`Portal` 由 `Overlay` 取代，`_OverlayComponentBase` 由
+> `OverlayComponent`（显隐语义 + `default_layer`，不再自注册）取代。
+
 二者的差异是**生命周期所有权模型**，不是同一入口的两种写法：
 
 | 维度 | `Portal` | `_OverlayComponentBase` |
@@ -78,6 +98,9 @@ Window
 **统一入口在 `ContentStack.push`**：二者都只调用 `push`（`Portal` 还负责 `dispose`）。不新增第三个注册机制，也不把 `Portal` 合并进基类。
 
 ## 决策四：消费者 API 分层
+
+> **已被 ADR 0004 取代**：`window.hide_overlay` / `window.dispose_overlay` 删除，
+> 映射到 `handle.close()` / `handle.dispose()`；`ContentStack.push` 不再存在。
 
 | 层级 | API | 适用对象 | 语义 |
 |:---|:---|:---|:---|
