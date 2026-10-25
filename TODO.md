@@ -200,7 +200,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O1.5 | P1 | 渲染视觉组与脏区归因 | O1.2 | [x] |
 | O2.1 | P1 | `layer=` / `Overlay` / `Overlay.of` | O1.3 | [x] |
 | O2.2 | P1 | `OverlayHandle` / `window.show_overlay` / `overlays` | O2.1 | [x] |
-| O2.3 | P1 | 生命周期语义：close / dispose / unmount / 动画 | O2.2 | [ ] |
+| O2.3 | P1 | 生命周期语义：close / dispose / unmount / 动画 | O2.2 | [x] |
 | O2.4 | P1 | `OverlayPlacement` 锚定集成 | O1.3 | [ ] |
 | O3.1 | P1 | 服务基础设施（per-window / 生命周期 / 可注入） | O2.2 | [ ] |
 | O3.2 | P1 | Message / Notification 服务 | O3.1 | [ ] |
@@ -1073,14 +1073,49 @@ close / dispose / unmount / 动画 / 重新 open 的语义必须一次定清楚�
 
 ### 验收标准
 
-- [ ] close → open 复用同一层与实例；
-- [ ] dispose 为终态：再 open 抛明确错误，需重新创建实例；
-- [ ] 动画期间不出现幽灵表面；
-- [ ] 窗口关闭 / 路由切换无泄漏。
+- [x] close → open 复用同一层与实例；
+- [x] dispose 为终态：再 open 抛明确错误，需重新创建实例；
+- [x] 动画期间不出现幽灵表面；
+- [x] 窗口关闭 / 路由切换无泄漏。
 
 ### 测试
 
 - `tests/ui/overlay/test_lifecycle_semantics.py`。
+
+### 实施记录（2026-10-25，O2.3 完成）
+
+**语义定稿**（实现已在 O1.3/O2.2 就位，本任务补齐不变量与回归）：
+
+| 动作 | 语义 | 实现位置 |
+|:---|:---|:---|
+| `handle.close()` | 隐藏 + release：出栈、层内实例保留、可再次 open；不 unmount | `OverlayHost.release` → `ContentStack.pop` → `_detach_overlay_entry`（`_apply_visibility(False)` 触发组件 `hide()` 动画） |
+| 再次 open | 复用实例与层，不重新 mount；重放组件入场动画 | `adopt` 的 release 分支重新入栈（`show=False`）+ 组件 `show()` |
+| `handle.dispose()` | 摘层 + unmount + 声明关系解除 + 终态标记 | `OverlayHost.dispose(terminal=True)` |
+| 声明者 unmount | 沿 `logical_parent` 级联 dispose（含 release 保留实例、动画中实例） | `Component._detach_from_window` |
+| 窗口 unmount / close | `_clear_overlay_entries` 一次性销毁全部层内实例 | `OverlayHost.on_unmount` / `ContentStack.clear` |
+| 退出动画 | 组件负责（自身 `visible` 代理动画状态）；动画结束前层仍声明并逐帧重绘 | 组件 `_AnimatedOverlayBase` + 宿主的淡出收尾帧 |
+| dispose 动画中 | 立即 unmount，动画控制器停止；下一帧渲染器清空表面（无幽灵） | `_dispose_component` + `paint_layers` 收尾 |
+| 隐藏未释放层 | 不参与布局 / 命中 / 视觉组（空层或仅保留隐藏实例的层不声明） | `OverlayLayer.visible` / `visual_layers` / `is_layer_active` |
+
+**测试**：新增 `tests/ui/overlay/test_lifecycle_semantics.py`（9）：
+close 保留层/实例/不重 mount、close 保留 placement、dispose 停止动画并注销、
+dispose 终态 + 新实例可用、淡出收尾帧只重绘浮层组、release 后表面释放、
+隐藏保留层跳过布局/命中/视觉组、声明者卸载（动画中）级联、窗口卸载全清理。
+全量 5385 passed, 18 skipped, 11 xfailed（+9）。
+
+**性能**（同机 vs O0.2 基线）：52 指标 0 回归。
+
+**遗留**：`handle.close()` 对普通组件（非 `_OverlayComponentBase`）只切
+`visible`，无退出动画；动画结束后的延迟 `dispose()` 仍由组件/命令式调用方
+（`schedule_overlay_destroy`）负责，宿主不引入定时器。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 198 source files
+pytest: 5385 passed, 18 skipped, 11 xfailed
+```
 
 ---
 

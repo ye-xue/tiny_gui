@@ -60,6 +60,13 @@
   - dispose 为实例终态：再次 show 明确报错，需创建新实例；层内顺序操作只影响所在命名层
   - 门禁：ruff 0 错误 / mypy 0 错误（198 文件）/ pytest 5376 passed, 18 skipped, 11 xfailed；基准 52 指标 0 回归
 
+- **浮层生命周期语义定稿（O2.3）**：
+  - `close()` = 隐藏 + release（层与实例保留、可再次 open、不重新 mount）；`dispose()` = 摘层 + unmount + 终态标记
+  - 声明者卸载沿 `logical_parent` 级联销毁（含 release 保留实例与动画中实例）；窗口卸载一次性清理全部层内实例
+  - 退出动画由组件负责：动画期间层仍声明并逐帧重绘；`dispose()` 立即停止动画并在下一帧清空表面（无幽灵表面）
+  - 隐藏但未释放的层不参与布局 / 命中 / 视觉组
+  - 新增 `tests/ui/overlay/test_lifecycle_semantics.py`（9 用例）；门禁：ruff 0 / mypy 0（198 文件）/ pytest 5385 passed, 18 skipped, 11 xfailed
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0
