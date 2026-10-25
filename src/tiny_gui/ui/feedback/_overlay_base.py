@@ -84,8 +84,8 @@ def destroy_component_from_window(component: Component) -> None:
     stack = getattr(win, "content_stack", None)
     host = getattr(win, "overlay_host", None)
     adopted = host is not None and host.is_overlay_component(component)
-    if stack is not None and (stack.contains(component) or adopted):
-        win.dispose_overlay(component)
+    if host is not None and (adopted or (stack is not None and stack.contains(component))):
+        host.dispose(component)
     else:
         win.remove_child(component)
 

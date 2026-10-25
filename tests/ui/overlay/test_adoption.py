@@ -118,7 +118,7 @@ class TestAdoptReleaseDispose:
         layer = win.overlay_host.layer_for(panel)
         assert layer.children == [panel]
 
-        win.hide_overlay(panel)  # release
+        win.overlay_host.release(panel)  # release
         runner.pump_frame()
 
         assert panel.visible is False
@@ -142,7 +142,7 @@ class TestAdoptReleaseDispose:
         panel.show()
         runner.pump_frame()
 
-        win.dispose_overlay(panel)
+        win.overlay_host.dispose(panel)
         runner.pump_frame()
 
         assert panel.unmount_count == 1
@@ -152,7 +152,7 @@ class TestAdoptReleaseDispose:
         assert panel.logical_parent is None
 
         # 幂等：重复 dispose 不产生第二次 unmount
-        win.dispose_overlay(panel)
+        win.overlay_host.dispose(panel)
         assert panel.unmount_count == 1
 
     def test_dispose_after_release_is_allowed(self, headless_runner):
@@ -160,9 +160,9 @@ class TestAdoptReleaseDispose:
         win, runner = _make_window(headless_runner, Column(children=[Text("page"), panel]))
         panel.show()
         runner.pump_frame()
-        win.hide_overlay(panel)
+        win.overlay_host.release(panel)
 
-        win.dispose_overlay(panel)
+        win.overlay_host.dispose(panel)
 
         assert panel.unmount_count == 1
         assert win.overlay_host.layer_for(panel) is None
@@ -250,7 +250,7 @@ class TestOwnerCascade:
         visible.show()
         released.show()
         runner.pump_frame()
-        win.hide_overlay(released)
+        win.overlay_host.release(released)
 
         win.remove_child(page)
         runner.pump_frame()

@@ -262,7 +262,7 @@ class TestOwnershipCascade:
         runner.pump_frame()
         assert panel.logical_parent is page
 
-        win.dispose_overlay(panel)
+        win.overlay_host.dispose(panel)
 
         assert panel.logical_parent is None
         assert panel not in page.logical_children
@@ -274,7 +274,7 @@ class TestOwnershipCascade:
         panel.show()
         runner.pump_frame()
 
-        win.hide_overlay(panel)  # 出栈保留层
+        win.overlay_host.release(panel)  # 出栈保留层
 
         assert panel.visible is False
         assert panel.parent is not None  # 层仍持有

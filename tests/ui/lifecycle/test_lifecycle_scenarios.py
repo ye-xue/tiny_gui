@@ -201,18 +201,23 @@ def test_overlay_show_hide_dispose_and_reshow(headless_runner):
     assert count_lifecycle(overlay) == (1, 0)
     assert overlay._is_mounted
 
-    win.hide_overlay(overlay)
+    win.overlay_host.release(overlay)
     assert overlay.visible is False
     assert win.overlays == ()
     assert count_lifecycle(overlay) == (1, 0), "hide 不销毁（保留状态与层）"
 
-    win.dispose_overlay(overlay)
+    win.overlay_host.dispose(overlay)
     assert count_lifecycle(overlay) == (1, 1)
 
-    win.show_overlay(overlay, layer="tooltip")
-    assert overlay.visible is True
-    assert win.overlays == (overlay,)
-    assert count_lifecycle(overlay) == (2, 1)
+    # O2.3：dispose 是终态，必须创建新实例
+    with pytest.raises(RuntimeError):
+        win.show_overlay(overlay, layer="tooltip")
+
+    replacement = LifecycleProbe("overlay")
+    win.show_overlay(replacement, layer="tooltip")
+    assert replacement.visible is True
+    assert win.overlays == (replacement,)
+    assert count_lifecycle(replacement) == (1, 0)
 
 
 def test_window_close_unmounts_content_and_overlays(headless_runner):

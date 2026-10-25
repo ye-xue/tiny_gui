@@ -41,9 +41,11 @@ def _make_window():
 
 
 class TestManagerRoot:
-    def test_window_implements_overlay_host_protocol(self):
+    def test_window_no_longer_implements_legacy_host_protocol(self):
+        """O2.2：Window 只持宿主组件；0.7 的 OverlayHost Protocol 结构不再满足。"""
         win = _make_window()
-        assert isinstance(win, OverlayHost)
+        assert not isinstance(win, OverlayHost)
+        assert win.overlay_host is not None
 
     def test_window_has_single_manager_child(self):
         win = _make_window()

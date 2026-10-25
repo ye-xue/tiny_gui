@@ -114,7 +114,7 @@ class Overlay(Component):
     def _on_layer_changed(self) -> None:
         if not self._is_mounted:
             return
-        self._release_current()
+        self._release_current(terminal=False)
         self._attach_current()
 
     # ==================== 内部：采用 / 释放 ====================
@@ -163,14 +163,14 @@ class Overlay(Component):
             )
         self._adopted = True
 
-    def _release_current(self, dispose: bool = False) -> None:
+    def _release_current(self, dispose: bool = False, terminal: bool = True) -> None:
         child = self._overlay_child
         if child is None:
             return
         if self._adopted:
             host = self._host()
             if host is not None and host.is_overlay_component(child):
-                host.dispose(child)
+                host.dispose(child, terminal=terminal)
             self._adopted = False
             return
         if child.parent is self:

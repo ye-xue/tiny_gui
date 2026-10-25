@@ -218,7 +218,7 @@ class TestHiddenLayerLifecycle:
         layer = manager.layer_for(panel)
         assert layer.child is panel
 
-        win.hide_overlay(panel)
+        win.overlay_host.release(panel)
         runner.pump_frame()
         assert panel.visible is False
         assert manager.layer_for(panel) is layer
@@ -237,7 +237,7 @@ class TestHiddenLayerLifecycle:
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
 
-        win.hide_overlay(panel)
+        win.overlay_host.release(panel)
         assert panel.visible is False
 
         win.unmount()
@@ -271,7 +271,7 @@ class TestOverlayVisibilitySemantics:
         assert probe.visible is True
         assert probe.hook_events == ["show"]
 
-        win.hide_overlay(probe)
+        win.overlay_host.release(probe)
         assert probe.visible is False
         assert probe.hook_events == ["show", "hide"]
 
@@ -286,7 +286,7 @@ class TestOverlayVisibilitySemantics:
         assert modal.visible is True
         assert modal._anim_ctrl.is_running is True
 
-        win.hide_overlay(modal)
+        win.overlay_host.release(modal)
         assert modal._visible is False
         assert modal._anim_ctrl.is_animation_active() is True
 
@@ -298,7 +298,7 @@ class TestOverlayVisibilitySemantics:
         assert message.visible is True
         assert message.active_messages == []
 
-        win.hide_overlay(message)
+        win.overlay_host.release(message)
         assert message.visible is False
 
         # Message.show() 语义是“添加消息”，宿主显隐不得调用它

@@ -114,7 +114,7 @@ class TestPageOwnedOverlay:
         page = router_view.current_component
         panel = page.panel
         panel.show()
-        win.hide_overlay(panel)  # 出栈：隐藏但保留层与实例
+        win.overlay_host.release(panel)  # 出栈：隐藏但保留层与实例
 
         assert win.content_stack.contains(panel) is False
         assert win.overlay_manager.layer_for(panel) is not None
@@ -251,7 +251,7 @@ class TestImperativeOwner:
         page = router_view.current_component
         overlay = Container(width=10, height=10)
         win.show_overlay(overlay, layer="tooltip", owner=page)
-        win.hide_overlay(overlay)
+        win.overlay_host.release(overlay)
         win.show_overlay(overlay, layer="tooltip")
 
         assert overlay.logical_parent is page

@@ -159,7 +159,7 @@ class TestMultiOverlayStacking:
         # lower 独占区域：被上层 barrier 拦截（不落到 lower，也不落到内容区）
         assert win.find_component_at(10, 70) is None
 
-        win.hide_overlay(upper)
+        win.overlay_host.release(upper)
         runner.pump_frame()
         assert win.find_component_at(10, 70) is lower
 
@@ -169,7 +169,7 @@ class TestMultiOverlayStacking:
         win.focus_manager.request_focus(content)
         assert win.focus_manager.get_focused() is None
 
-        win.hide_overlay(upper)
+        win.overlay_host.release(upper)
         runner.pump_frame()
         win.focus_manager.request_focus(content)
         assert win.focus_manager.get_focused() is content

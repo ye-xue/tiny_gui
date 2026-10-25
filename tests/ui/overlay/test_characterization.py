@@ -145,7 +145,7 @@ class TestRetainedLayerBaseline:
         layer = win.overlay_manager.layer_for(panel)
         assert layer is not None and layer.child is panel
 
-        win.hide_overlay(panel)
+        win.overlay_host.release(panel)
         runner.pump_frame()
 
         # 出栈 = 隐藏并保留层与实例（不 unmount、不重建）
@@ -171,7 +171,7 @@ class TestRetainedLayerBaseline:
 
         assert win.content_stack.is_blocked_by_opaque(content) is True
 
-        win.hide_overlay(modal)
+        win.overlay_host.release(modal)
         runner.pump_frame()
 
         # 隐藏但保留的层不参与绘制/命中/焦点遮挡
@@ -185,7 +185,7 @@ class TestRetainedLayerBaseline:
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
 
-        win.dispose_overlay(panel)
+        win.overlay_host.dispose(panel)
 
         assert win.overlay_manager.layer_for(panel) is None
         assert win.content_stack.contains(panel) is False
@@ -210,7 +210,7 @@ class TestOwnerCascadeBaseline:
         page.add_child(retained)
         active.show()
         retained.show()
-        win.hide_overlay(retained)  # 出栈但保留层
+        win.overlay_host.release(retained)  # 出栈但保留层
 
         assert active.logical_parent is page
         assert win.content_stack.contains(active) is True

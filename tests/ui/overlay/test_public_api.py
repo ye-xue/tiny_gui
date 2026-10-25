@@ -51,7 +51,7 @@ class TestExistingPublicSurface:
             assert handle.component is panel
             assert handle.is_open is True
         finally:
-            win.dispose_overlay(panel)
+            win.overlay_host.dispose(panel)
 
     def test_handle_close_hides_and_dispose_removes(self):
         win = _make_window()
@@ -75,7 +75,7 @@ class TestExistingPublicSurface:
             assert isinstance(overlays, tuple)
             assert overlays == (panel,)
         finally:
-            win.dispose_overlay(panel)
+            win.overlay_host.dispose(panel)
 
     def test_show_overlay_signature(self):
         params = inspect.signature(Window.show_overlay).parameters
@@ -170,7 +170,6 @@ class TestOverlayHostComponent:
 
 
 class TestImperativeHandleContract:
-    @PENDING
     def test_handle_exposes_ordering_verbs(self):
         win = _make_window()
         handle = win.show_overlay(Text("panel"), layer="tooltip")
@@ -191,9 +190,8 @@ class TestImperativeHandleContract:
         assert win.overlay_manager.layer_for(panel) is layer
         handle.dispose()
 
-    @PENDING
     def test_show_overlay_cannot_steal_component_from_another_host(self):
-        from tiny_gui.ui.overlay.host import OverlayHost
+        from tiny_gui.ui.overlay import OverlayHost
 
         win = _make_window()
         inner_host = OverlayHost()

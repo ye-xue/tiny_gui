@@ -12,6 +12,7 @@
 - ``OverlayManager`` 是 0.7 兼容别名（O5.1 删除），Window 不再直接使用。
 """
 
+from .handle import OverlayHandle
 from .host import (
     DEFAULT_LAYERS,
     LAYER_BAND_ORDER,
@@ -32,6 +33,7 @@ __all__ = [
     "LAYER_BAND_ORDER",
     "LAYER_BARRIER_DEFAULTS",
     "Overlay",
+    "OverlayHandle",
     "OverlayHost",
     "OverlayLayer",
     "OverlayManager",

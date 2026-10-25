@@ -65,7 +65,7 @@ class TestBarrierTriState:
         # 2) barrier 未命中 → 拦截（None）
         assert win.find_component_at(200, 200) is None
 
-        win.hide_overlay(panel)
+        win.overlay_host.release(panel)
         runner.pump_frame()
         # 3) 非 barrier / 已出栈 → 落到内容区
         assert win.find_component_at(200, 200) is content

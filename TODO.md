@@ -199,7 +199,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O1.4 | P0 | 命中/焦点/barrier/外点关闭 + 事件路径 | O1.2 | [x] |
 | O1.5 | P1 | 渲染视觉组与脏区归因 | O1.2 | [x] |
 | O2.1 | P1 | `layer=` / `Overlay` / `Overlay.of` | O1.3 | [x] |
-| O2.2 | P1 | `OverlayHandle` / `window.show_overlay` / `overlays` | O2.1 | [ ] |
+| O2.2 | P1 | `OverlayHandle` / `window.show_overlay` / `overlays` | O2.1 | [x] |
 | O2.3 | P1 | 生命周期语义：close / dispose / unmount / 动画 | O2.2 | [ ] |
 | O2.4 | P1 | `OverlayPlacement` 锚定集成 | O1.3 | [ ] |
 | O3.1 | P1 | 服务基础设施（per-window / 生命周期 / 可注入） | O2.2 | [ ] |
@@ -965,8 +965,6 @@ mypy:   Success: no issues found in 198 source files
 pytest: 5364 passed, 18 skipped, 13 xfailed
 ```
 
-- `tests/ui/overlay/test_layer_property.py`、`test_overlay_wrapper.py`。
-
 ---
 
 ## O2.2 `OverlayHandle` / `window.show_overlay` / `overlays`
@@ -993,15 +991,64 @@ pytest: 5364 passed, 18 skipped, 13 xfailed
 
 ### 验收标准
 
-- [ ] handle 关闭后可再次 open，dispose 后不可；
-- [ ] handle 顺序操作只影响所在层；
-- [ ] `window.overlays` 与宿主层一致；
-- [ ] 已在嵌套 host 的组件被 `window.show_overlay` 跨 host 采用时抛错，不静默搬移；
-- [ ] 不再需要 `content_stack.push`。
+- [x] handle 关闭后可再次 open，dispose 后不可；
+- [x] handle 顺序操作只影响所在层；
+- [x] `window.overlays` 与宿主层一致；
+- [x] 已在嵌套 host 的组件被 `window.show_overlay` 跨 host 采用时抛错，不静默搬移；
+- [x] 不再需要 `content_stack.push`。
 
 ### 测试
 
 - `tests/ui/overlay/test_handle.py`。
+
+### 实施记录（2026-10-25，O2.2 完成）
+
+**实现**：
+
+- `ui/overlay/handle.py` 成为唯一 `OverlayHandle`
+  （`component` / `is_open` / `close()` / `dispose()` / `to_front()` / `to_back()`）；
+  `ui/overlay_host.py` 删除本地 handle 类并 re-export 新类（模块本身 O5.1 删除）；
+  `ui.overlay` 与 `tiny_gui.ui` 均导出新 handle。
+- `Window.show_overlay(component, *, layer, placement, barrier,
+  dismiss_on_outside_click, owner)`：
+  - 走 `OverlayHost.adopt`（构造即采用），返回 `OverlayHandle`；
+  - 删除 `index` 参数（层内顺序由 adopt 顺序 / handle 动词管理）；
+  - 跨宿主保护：组件已声明在**嵌套** OverlayHost 内时抛 `ValueError`，不静默搬移；
+  - 已 dispose 实例抛 `RuntimeError`（终态，需新实例）。
+- 删除 `Window.hide_overlay` / `Window.dispose_overlay`：所有 src/test 调用点迁移到
+  `window.overlay_host.release()` / `dispose()` 或 `handle.close()/dispose()`。
+  `destroy_component_from_window`（命令式 Dialog 延迟销毁）改用宿主 dispose。
+- 终态语义：`Component._overlay_disposed` 标记；公共 `dispose()` 置位，
+  内部重新配置（Overlay 换层/内联切换、unmount 自摘层）用 `terminal=False`，
+  避免把可复用实例误标终态。
+- `Window.overlays` 读取宿主 z 序（层顺序 + 层内子序）。
+
+**设计取舍（偏差与理由）**：
+
+1. **保留 `window.overlay_manager` / `window.content_stack` 只读适配**：
+   O2.2 要求删除“公开使用点”，但完整删除属 O5.1；本任务已让 Window 内部不再
+   依赖这两个名字，剩余调用点在 Dialog/Portal/Select/Menu/Picker/Tooltip/Popover
+   的显式入栈（O4 迁移）。`content_stack.push` 仍作为内部账本 API 存在。
+2. **`_overlay_disposed` 放在组件实例上**：终态属于实例而非宿主；新实例天然可再次
+   显示。内部重新配置显式传 `terminal=False` 以区分“销毁”与“移动”。
+3. **`test_lifecycle_scenarios` 的 dispose→reshow 语义改写**：0.7 允许 dispose 后
+   复用同一实例，O2.3 起为终态（创建新实例），用例按目标语义更新。
+
+**测试**：新增 `tests/ui/overlay/test_handle.py`（12：生命周期 4 / 层内排序 2 /
+跨宿主 1 / 无 push 入口 3 / 其他），`test_public_api` 2 个 xfail 转正
+（handle 动词 / 跨 host 抛错），`test_window_content_stack` 的“Window 实现
+OverlayHost Protocol”改为“不再实现（宿主已组件化）”。
+全量 5376 passed, 18 skipped, 11 xfailed。
+
+**性能**（同机 vs O0.2 基线）：52 指标 0 回归（S12 6.38ms，基线 6.39）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 198 source files
+pytest: 5376 passed, 18 skipped, 11 xfailed
+```
 
 ---
 

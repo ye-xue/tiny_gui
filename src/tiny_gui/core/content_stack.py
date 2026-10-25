@@ -205,10 +205,10 @@ class ContentStack:
             return
         self._host._detach_overlay_entry(entry)
 
-    def _dispose(self, entry: ContentEntry) -> None:
+    def _dispose(self, entry: ContentEntry, terminal: bool = True) -> None:
         if self._host is None:
             return
-        self._host._dispose_overlay_entry(entry)
+        self._host._dispose_overlay_entry(entry, terminal=terminal)
 
     def _notify_reorder(self) -> None:
         if self._host is not None:
@@ -253,7 +253,7 @@ class ContentStack:
             self._bump_version()
             if not was_present and self._host is not None:
                 # 宿主可能已创建部分层结构；销毁新条目的残留层（无层时为 no-op）
-                self._host._dispose_overlay_component(entry.component)
+                self._host._dispose_overlay_component(entry.component, terminal=False)
             raise
 
     def insert_above(self, entry: ContentEntry, below_entry: ContentEntry):
@@ -280,20 +280,21 @@ class ContentStack:
         self._bump_version()
         self._detach(entry)
 
-    def dispose(self, component):
+    def dispose(self, component, *, terminal: bool = True):
         """
         销毁浮层：出栈并卸载宿主层内的组件
 
         已出栈但仍保留在层内的组件（release 后）同样销毁。
+        ``terminal=False``：内部重新配置（换层/内联切换），组件可再次采用。
         """
         entry = self.get_entry(component)
         if entry is not None:
             self._entries.remove(entry)
             entry._stack = None
             self._bump_version()
-            self._dispose(entry)
+            self._dispose(entry, terminal=terminal)
         elif self._host is not None:
-            self._host._dispose_overlay_component(component)
+            self._host._dispose_overlay_component(component, terminal=terminal)
             self._bump_version()
 
     def remove_component(self, component):

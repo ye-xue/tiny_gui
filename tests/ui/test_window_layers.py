@@ -739,7 +739,7 @@ class TestOverlayHostVisualGroups:
         layer = _layer_of(win, panel)
         assert layer in renderer.declared_tokens
 
-        win.hide_overlay(panel)  # 层内保留实例，但不再声明视觉组
+        win.overlay_host.release(panel)  # 层内保留实例，但不再声明视觉组
         runner.pump_frame()
         assert layer not in renderer.declared_tokens
         assert renderer.declared_tokens == [BASE_LAYER]
@@ -750,7 +750,7 @@ class TestOverlayHostVisualGroups:
         panel = Container(width=60, height=60)
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
-        win.hide_overlay(panel)
+        win.overlay_host.release(panel)
         runner.pump_frame()
 
         renderer.dirty_marks.clear()

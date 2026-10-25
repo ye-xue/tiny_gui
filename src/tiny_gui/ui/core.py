@@ -286,6 +286,9 @@ class Component:
     #: 组件默认放置层（None = 内联渲染）。子类可覆盖：
     #: ``Modal.default_layer = "modal"``。用户构造参数 ``layer=`` 优先。
     default_layer: Optional[str] = None
+
+    #: 浮层实例是否已被 dispose（终态）：True 时再次 adopt 抛错（O2.2）
+    _overlay_disposed: bool = False
     #: 视口剔除的保守余量（逻辑像素）：兼容部分组件在自身布局矩形外的小幅溢出绘制
     #: （如 Slider/Progress 紧贴边界的附属文本）。完全落在余量之外的叶子才会被剔除。
     _VIEWPORT_CULL_MARGIN = 64.0
@@ -1263,10 +1266,11 @@ class Component:
         dispose_owned = getattr(host, "dispose_owned_by", None)
         if dispose_owned is not None:
             dispose_owned(self)
-        # 自身被宿主采用时：摘层（unmount 已把 _is_mounted 置 False，不会递归）
+        # 自身被宿主采用时：摘层（unmount 已把 _is_mounted 置 False，不会递归）。
+        # terminal=False：组件 unmount 后可重新 mount / 内联复用，不进入终态。
         is_overlay_component = getattr(host, "is_overlay_component", None)
         if host is not None and callable(is_overlay_component) and is_overlay_component(self):
-            host.dispose(self)
+            host.dispose(self, terminal=False)
 
     def _cleanup_after_unmount(self) -> None:
         """卸载清理段：每一步独立捕获异常，保证后续步骤一定执行。"""

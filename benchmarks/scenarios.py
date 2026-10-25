@@ -324,7 +324,7 @@ class OverlayToggleScenario(Scenario):
         if self._window is None or len(self._panels) < 2:
             return
         next_index = (self._active + 1) % len(self._panels)
-        self._window.hide_overlay(self._panels[self._active])
+        self._window.overlay_host.release(self._panels[self._active])
         self._window.show_overlay(self._panels[next_index], layer="tooltip")
         self._active = next_index
 

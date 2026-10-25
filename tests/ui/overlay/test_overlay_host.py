@@ -229,7 +229,7 @@ class TestVisualGroups:
         layer = win.overlay_host.layer_for(panel)
         assert layer in [token for token, _layer in win.overlay_host.visual_layers()]
 
-        win.hide_overlay(panel)
+        win.overlay_host.release(panel)
         runner.pump_frame()
 
         assert panel.parent is layer  # 层内保留，实例可复用

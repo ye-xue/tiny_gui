@@ -21,8 +21,7 @@ from ..theme import theme_manager
 from .click_synthesizer import ClickSynthesizer
 from .core import BoxConstraints, Component
 from .event_dispatcher import EventDispatcher
-from .overlay import OverlayHost, OverlayPlacement
-from .overlay_host import OverlayHandle
+from .overlay import OverlayHandle, OverlayHost, OverlayPlacement
 from .window_events import WindowEventRouter
 from .window_pipeline import WindowRenderPipeline
 from .window_platform import WindowPlatformFacade
@@ -640,35 +639,58 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     # ==================== 浮层宿主 API（公开入口） ====================
 
+    @staticmethod
+    def _declaring_host(component: Component) -> "Optional[OverlayHost]":
+        """组件所在宿主（沿宿主父链找最近的 OverlayHost；内容组件返回根宿主）。"""
+        node = component.parent
+        while node is not None:
+            if isinstance(node, OverlayHost):
+                return node
+            node = node.parent
+        return None
+
     def show_overlay(
         self,
         component: Component,
         *,
         layer: str = "modal",
-        barrier: Optional[bool] = None,
-        index: Optional[int] = None,
-        owner: Optional[Component] = None,
         placement: Optional[OverlayPlacement] = None,
-        dismiss_on_outside_click: Optional[bool] = None,
-    ) -> "OverlayHandle":
+        barrier: Optional[bool] = None,
+        dismiss_on_outside_click: bool = False,
+        owner: Optional[Component] = None,
+    ) -> OverlayHandle:
         """显示浮层并返回句柄（推荐的自定义浮层入口）。
 
-        ``close()`` 隐藏并保留实例，``dispose()`` 销毁并从层树移除。
-        组件为 ``_OverlayComponentBase`` 子类时经其 show 钩子显示
-        （触发 ``_on_show`` 与过渡动画）。
+        ``handle.close()`` 隐藏并保留实例（可再次 ``open``）；
+        ``handle.dispose()`` 销毁（终态）；``to_front`` / ``to_back`` 只影响
+        所在命名层内的 z 序。
 
         Args:
-            owner: 生命周期所有者。默认：已登记归属的组件保留原 owner
-                （重复 show 不改变归属）；否则归 Window（全局浮层，随窗口
-                销毁）。页面/局部浮层应显式传声明组件，owner 卸载时自动销毁。
-            placement: 锚定放置描述（``OverlayPlacement``）。传入后面板参与
-                正常布局并按锚点解析位置；None 保持 (0, 0) loose 语义。
-            dismiss_on_outside_click: 点击面板外是否关闭（None = 保留既有 /
-                默认 False）。需要组件实现 ``_on_overlay_outside_press`` 或
-                提供 ``hide()``。
+            layer: 命名语义层（``modal`` / ``popover`` / ``tooltip`` 等）。
+            owner: 生命周期所有者。默认：已采用组件保留既有声明者（重复 show
+                不改变归属）；否则归 Window（全局浮层，随窗口销毁）。
+                页面/局部浮层应显式传声明组件，owner 卸载时自动销毁。
+            placement: 锚定放置描述（传入后面板参与正常布局并按锚点解析；
+                None 保持 (0, 0) loose 语义）。
+            barrier: 是否拦截下层命中（None = 按层默认）。
+            dismiss_on_outside_click: 点击面板外是否关闭。
+
+        Raises:
+            TypeError: component 不是 Component。
+            ValueError: 组件已声明在**嵌套** OverlayHost 中（不允许跨宿主搬移，
+                请在对应宿主内 adopt / 使用 Overlay 包装）。
+            RuntimeError: 该实例已被 dispose（终态）。
         """
         if not isinstance(component, Component):
             raise TypeError(f"show_overlay expects a Component, got {type(component).__name__}")
+
+        declaring_host = self._declaring_host(component)
+        if declaring_host is not None and declaring_host is not self.overlay_host:
+            raise ValueError(
+                "Component is declared inside a nested OverlayHost; "
+                "use Overlay.of(component).adopt(...) or declare it in the root host"
+            )
+
         resolved_owner = owner
         if resolved_owner is None:
             # 已采用组件保留既有声明者（重复 show 不改变归属）；否则归 Window
@@ -676,24 +698,14 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 resolved_owner = component._logical_parent
             else:
                 resolved_owner = self
-        self.content_stack.push(
+        return self.overlay_host.adopt(
             component,
-            layer_name=layer,
-            barrier=barrier,
-            index=index,
-            owner=resolved_owner,
+            layer=layer,
             placement=placement,
+            barrier=barrier,
             dismiss_on_outside_click=dismiss_on_outside_click,
+            owner=resolved_owner,
         )
-        return OverlayHandle(self, component)
-
-    def hide_overlay(self, component: Component) -> None:
-        """隐藏浮层（出栈但不销毁，实例可再次 show；触发组件的 hide 钩子）。"""
-        self.overlay_host.release(component)
-
-    def dispose_overlay(self, component: Component) -> None:
-        """销毁浮层（摘层并卸载，触发 unmount）。"""
-        self.overlay_host.dispose(component)
 
     @property
     def overlays(self) -> tuple:

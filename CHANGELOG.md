@@ -53,6 +53,13 @@
   - `Modal(layer=None)` 可强制内联；`_overlay_layer_name` 保持 0.7 兼容（O5.2 删除）
   - 门禁：ruff 0 错误 / mypy 0 错误（198 文件）/ pytest 5364 passed, 18 skipped, 13 xfailed；基准 52 指标 0 回归
 
+- **`OverlayHandle` 与命令式 API 收敛（O2.2）**：
+  - 唯一 `OverlayHandle`（`component` / `is_open` / `close()` / `dispose()` / `to_front()` / `to_back()`），从 `tiny_gui.ui.overlay` 与 `tiny_gui.ui` 导出
+  - `window.show_overlay(...)` 走宿主 adopt，删除 `index` 参数；嵌套 host 内声明的组件跨宿主采用抛 `ValueError`；已 dispose 实例抛 `RuntimeError`
+  - **删除** `window.hide_overlay` / `window.dispose_overlay`（迁移到 `handle.close()` / `handle.dispose()` 或 `window.overlay_host.release/dispose`）
+  - dispose 为实例终态：再次 show 明确报错，需创建新实例；层内顺序操作只影响所在命名层
+  - 门禁：ruff 0 错误 / mypy 0 错误（198 文件）/ pytest 5376 passed, 18 skipped, 11 xfailed；基准 52 指标 0 回归
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

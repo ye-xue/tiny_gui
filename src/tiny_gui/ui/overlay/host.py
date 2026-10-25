@@ -569,6 +569,12 @@ class OverlayHost(Component):
             )
             return OverlayHandle(self, component)
 
+        if getattr(component, "_overlay_disposed", False):
+            raise RuntimeError(
+                "Overlay instance was disposed and cannot be shown again; "
+                "create a new instance"
+            )
+
         current_layer = self.layer_for(component)
         entry = self.stack.get_entry(component)
         if current_layer is not None and entry is None:
@@ -666,12 +672,20 @@ class OverlayHost(Component):
             self.request_layout()
             self._refresh_interaction()
 
-    def dispose(self, component: Component) -> None:
-        """销毁浮层：摘层 + 卸载 + 断开声明关系（终态）。"""
+    def dispose(self, component: Component, *, terminal: bool = True) -> None:
+        """销毁浮层：摘层 + 卸载 + 断开声明关系。
+
+        ``terminal=True``（默认，面向用户句柄）：组件进入终态，再次 adopt 抛错；
+        ``terminal=False`` 用于内部重新配置（换层 / 内联切换后复用同一实例）。
+        """
         if self.stack.get_entry(component) is not None:
-            self.stack.dispose(component)
-        elif self.is_overlay_component(component):
-            self._dispose_component(component)
+            self.stack.dispose(component, terminal=terminal)
+            return
+        if self.is_overlay_component(component):
+            self._dispose_component(component, terminal=terminal)
+            return
+        if terminal:
+            setattr(component, "_overlay_disposed", True)
 
     def dispose_owned_by(self, owner) -> int:
         """沿 ``logical_parent`` 级联销毁 owner 名下的浮层（含出栈保留实例）。"""
@@ -784,12 +798,12 @@ class OverlayHost(Component):
         self.request_layout()
         self._refresh_interaction()
 
-    def _dispose_overlay_entry(self, entry) -> None:
-        self._dispose_component(entry.component)
+    def _dispose_overlay_entry(self, entry, terminal: bool = True) -> None:
+        self._dispose_component(entry.component, terminal=terminal)
 
-    def _dispose_overlay_component(self, component: Component) -> None:
+    def _dispose_overlay_component(self, component: Component, terminal: bool = True) -> None:
         """销毁已出栈但仍保留在层内的组件（stack-only 浮层的兜底路径）。"""
-        self._dispose_component(component)
+        self._dispose_component(component, terminal=terminal)
 
     def _reorder_overlay_entries(self) -> None:
         # z 序 = 层顺序 + 层内子序；同层内按栈序重排（过渡期兼容 move_to_front）
@@ -812,15 +826,19 @@ class OverlayHost(Component):
             for component in list(layer._children):
                 self._dispose_component(component)
 
-    def _dispose_component(self, component: Component) -> None:
+    def _dispose_component(self, component: Component, terminal: bool = True) -> None:
         layer = self.layer_for(component)
         if layer is None:
+            if terminal:
+                setattr(component, "_overlay_disposed", True)
             return
         if getattr(component, "_is_mounted", False):
             component.unmount()
         layer.detach(component)
         # 销毁是声明关系的终点（O1.1）
         component._set_logical_parent(None)
+        if terminal:
+            setattr(component, "_overlay_disposed", True)
         self.request_layout()
         self._refresh_interaction()
 
