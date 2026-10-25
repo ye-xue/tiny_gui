@@ -29,6 +29,11 @@ class SeedTokens:
     overrides 为派生后的最终覆盖（可选）：key 为派生 token 名，
     value 为普通值 / Color 实例 / "#RRGGBB" 十六进制字符串（自动转 Color）。
     用于表达种子表达不了的定制，如 overrides={"font_size_sm": 13}。
+
+    **语义（方案 B：最终覆盖，不重算派生 token）**：overrides 在 ``_derive()``
+    完成后逐 token 赋值。覆盖种子级 token（如 ``primary``）**不会**连带重算
+    ``primary_light9`` / ``default_hover_bg`` 等派生 token；需要一致的一组
+    token 时必须显式全部覆盖，或改用种子（``color_primary``）让派生链重算。
     """
 
     name: str = "light"
@@ -123,6 +128,10 @@ class Theme:
 
         key 必须是派生 token 名（防拼写错误静默失败）；
         "#RRGGBB" 字符串自动转为 Color，其余值原样赋给 token。
+
+        注意：这是**最终覆盖**，不会反向重算其他派生 token（例如覆盖
+        ``primary`` 不影响 ``primary_light9``）。需要整组一致时请同时覆盖
+        相关 token，或通过种子（``color_primary``）触发完整派生。
         """
         if not overrides:
             return

@@ -28,7 +28,7 @@ from typing import Any, List, Optional, Tuple, Union, final
 
 @final
 class Rect:
-    """矩形区域（支持浮点数）
+    """矩形区域（支持浮点数，不可变）
 
     注意：组件计算时可能产生浮点数坐标，
     具体实现层负责转换为平台所需的整数类型。
@@ -38,13 +38,26 @@ class Rect:
 
     __slots__ = ("x", "y", "width", "height", "_right", "_bottom")
 
+    x: float
+    y: float
+    width: float
+    height: float
+    _right: float
+    _bottom: float
+
     def __init__(self, x: float, y: float, width: float, height: float):
-        self.x = x
-        self.y = y
-        self.width = width
-        self.height = height
-        self._right = x + width
-        self._bottom = y + height
+        object.__setattr__(self, "x", x)
+        object.__setattr__(self, "y", y)
+        object.__setattr__(self, "width", width)
+        object.__setattr__(self, "height", height)
+        object.__setattr__(self, "_right", x + width)
+        object.__setattr__(self, "_bottom", y + height)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
 
     def __eq__(self, other):
         if not isinstance(other, Rect):
@@ -95,6 +108,7 @@ class Color:
     g: Union[int, float]
     b: Union[int, float]
     a: Union[int, float]
+    _rgb: Tuple[int, int, int]
 
     def __init__(
         self,
@@ -106,15 +120,22 @@ class Color:
         if g is None and b is None:
             # 单参数形式：文本 / 元组 / Color 实例
             parsed = _coerce_color(r)
-            self.r, self.g, self.b, self.a = parsed.r, parsed.g, parsed.b, parsed.a
+            red, green, blue, alpha = parsed.r, parsed.g, parsed.b, parsed.a
         elif isinstance(r, (int, float)) and g is not None and b is not None:
-            self.r = r  # 0-255
-            self.g = g  # 0-255
-            self.b = b  # 0-255
-            self.a = a  # 透明度 0-255
+            red, green, blue, alpha = r, g, b, a  # 0-255 / alpha 0-255
         else:
             raise ValueError(f"Unsupported color arguments: {r!r}, {g!r}, {b!r}")
-        self._rgb: "Tuple[int, int, int] | None" = None
+        object.__setattr__(self, "r", red)
+        object.__setattr__(self, "g", green)
+        object.__setattr__(self, "b", blue)
+        object.__setattr__(self, "a", alpha)
+        object.__setattr__(self, "_rgb", (int(red), int(green), int(blue)))
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
 
     def __eq__(self, other):
         if not isinstance(other, Color):
@@ -157,20 +178,12 @@ class Color:
         return cls(rgb[0], rgb[1], rgb[2], 255)
 
     def to_tuple(self) -> Tuple[int, int, int]:
-        """返回 RGB 元组（不含 alpha）。结果缓存在实例上。"""
-        rgb = self._rgb
-        if rgb is None:
-            rgb = (int(self.r), int(self.g), int(self.b))
-            self._rgb = rgb
-        return rgb
+        """返回 RGB 元组（不含 alpha）。构造期已缓存。"""
+        return self._rgb
 
     def to_rgb(self) -> Tuple[int, int, int]:
-        """返回 RGB 元组（不含 alpha）。与 to_tuple 等价，语义更清晰。结果缓存在实例上。"""
-        rgb = self._rgb
-        if rgb is None:
-            rgb = (int(self.r), int(self.g), int(self.b))
-            self._rgb = rgb
-        return rgb
+        """返回 RGB 元组（不含 alpha）。与 to_tuple 等价，语义更清晰。"""
+        return self._rgb
 
     def to_hex(self) -> str:
         """返回 '#RRGGBB' 十六进制字符串（忽略 alpha）。"""
@@ -386,6 +399,14 @@ class Font:
 
     __slots__ = ("family", "size", "weight", "italic", "underline", "strikeout", "fallback_families")
 
+    family: str
+    size: int
+    weight: int
+    italic: bool
+    underline: bool
+    strikeout: bool
+    fallback_families: tuple
+
     def __init__(
         self,
         family: str = "Microsoft YaHei",
@@ -396,13 +417,19 @@ class Font:
         strikeout: bool = False,
         fallback_families: tuple = (),
     ):
-        self.family = family
-        self.size = size
-        self.weight = weight  # 400=normal, 700=bold
-        self.italic = italic
-        self.underline = underline
-        self.strikeout = strikeout
-        self.fallback_families = fallback_families  # 字体回退链，为空时使用默认回退链
+        object.__setattr__(self, "family", family)
+        object.__setattr__(self, "size", size)
+        object.__setattr__(self, "weight", weight)  # 400=normal, 700=bold
+        object.__setattr__(self, "italic", italic)
+        object.__setattr__(self, "underline", underline)
+        object.__setattr__(self, "strikeout", strikeout)
+        object.__setattr__(self, "fallback_families", fallback_families)  # 字体回退链，为空时使用默认回退链
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
 
     def __eq__(self, other):
         if not isinstance(other, Font):

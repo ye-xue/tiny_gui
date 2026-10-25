@@ -212,3 +212,54 @@ def test_selector_repr():
     is_selected(1)
     is_selected(2)
     assert "keys=2" in repr(is_selected)
+
+
+# ============================================================
+# T4.6：节点淘汰 / 重置（流式 id 场景）
+# ============================================================
+
+
+def test_node_count_tracks_lazily_created_keys():
+    selected_id, _ = create_signal(1)
+    is_selected = create_selector(selected_id)
+
+    assert is_selected.node_count == 0
+    is_selected(1)
+    is_selected(2)
+    assert is_selected.node_count == 2
+
+    is_selected(1)  # 已存在的 key 不新增
+    assert is_selected.node_count == 2
+
+
+def test_discard_releases_single_key_and_rebuilds_on_read():
+    selected_id, set_selected_id = create_signal(1)
+    is_selected = create_selector(selected_id)
+    is_selected(1)
+    is_selected(2)
+    assert is_selected.node_count == 2
+
+    is_selected.discard(2)
+    assert is_selected.node_count == 1
+    assert is_selected(2) is False, "淘汰后重读按当前选中态重建"
+
+    set_selected_id(2)
+    assert is_selected(2) is True
+    assert is_selected(1) is False
+
+
+def test_clear_drops_all_nodes_and_keeps_current_selection():
+    selected_id, set_selected_id = create_signal(1)
+    is_selected = create_selector(selected_id)
+    for key in range(10):
+        is_selected(key)
+    assert is_selected.node_count == 10
+
+    is_selected.clear()
+    assert is_selected.node_count == 0
+    assert is_selected(1) is True
+    assert is_selected(0) is False
+
+    set_selected_id(0)
+    assert is_selected(0) is True
+    assert is_selected(1) is False

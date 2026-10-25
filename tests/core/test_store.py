@@ -447,3 +447,97 @@ def test_wholesale_replacement_notifies_deep_subscribers():
 
     data["item"] = {"n": 3}
     assert runs == [1, 2, 3]
+
+
+# ============================================================
+# T4.6：子代理失效边界 / 键名与方法名冲突
+# ============================================================
+
+
+def test_child_proxy_invalid_after_parent_replacement():
+    """父容器整体替换后：已持有子代理读取为脱离快照，写入被禁止"""
+    data, _ = create_store({"item": {"n": 1}})
+    child = data["item"]
+    assert child["n"] == 1
+
+    data["item"] = {"n": 2}
+
+    assert child.is_detached is True
+    assert child["n"] == 1, "读取返回脱离快照（不静默跟随新容器）"
+    with pytest.raises(RuntimeError, match="子代理已失效"):
+        child["n"] = 3
+    # 通过父 store 重新读取得到可用的新代理
+    assert data["item"]["n"] == 2
+    assert data["item"].is_detached is False
+
+
+def test_child_proxy_invalid_after_key_delete():
+    data, _ = create_store({"item": {"n": 1}})
+    child = data["item"]
+
+    del data["item"]
+
+    assert child.is_detached is True
+    with pytest.raises(RuntimeError, match="子代理已失效"):
+        del child["n"]
+
+
+def test_child_proxy_invalid_after_list_structural_change():
+    """列表 insert/remove 导致 index 位移：旧 index 子代理失效（写入禁止）"""
+    data, _ = create_store({"items": [{"id": 1}, {"id": 2}]})
+    first = data["items"][0]
+
+    data["items"].insert(0, {"id": 0})
+
+    assert first.is_detached is True
+    assert first["id"] == 1, "旧代理读取为脱离快照"
+    with pytest.raises(RuntimeError, match="子代理已失效"):
+        first["id"] = 9
+    assert data["items"][1]["id"] == 1
+
+
+def test_reconcile_keeps_child_proxy_when_container_preserved():
+    """reconcile 原地更新（容器类型不变、未重排）：已持有的子代理保持有效"""
+    data, set_data = create_store({"item": {"n": 1}})
+    child = data["item"]
+
+    set_data(reconcile({"item": {"n": 2}}))
+
+    assert child["n"] == 2
+    assert data["item"] is child
+
+
+def test_root_replacement_keeps_root_proxy_but_invalidates_children():
+    """set_store(整表替换)：根代理继续有效，旧子代理失效"""
+    data, set_data = create_store({"item": {"n": 1}})
+    child = data["item"]
+
+    set_data({"item": {"n": 2}})
+
+    assert data["item"]["n"] == 2
+    assert child["n"] == 1
+    with pytest.raises(RuntimeError, match="子代理已失效"):
+        child["n"] = 3
+
+
+def test_unwrap_is_escape_hatch_for_stale_proxy():
+    """unwrap 是显式逃逸口：返回旧 raw，不做失效检查"""
+    data, _ = create_store({"item": {"n": 1}})
+    child = data["item"]
+    data["item"] = {"n": 2}
+
+    assert unwrap(child) == {"n": 1}
+
+
+def test_store_key_conflicts_with_methods_use_getitem():
+    """键名与方法名冲突：属性读取命中方法，同名键走 store[key]（T4.6 文档化）"""
+    data, _ = create_store({"items": [1, 2], "get": "v", "keys": "k"})
+
+    assert callable(data.items)  # 属性读取命中代理方法
+    assert list(data["items"]) == [1, 2]
+    assert data["get"] == "v"
+    assert data["keys"] == "k"
+
+    # 写入仍按键写入（不与方法冲突）
+    data.items = [3]
+    assert list(data["items"]) == [3]

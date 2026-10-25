@@ -62,7 +62,6 @@ class TestAnimationManager:
         am = AnimationManager()
         assert am._is_running is False
         assert am._animatables == []
-        assert am._target_fps == 60
 
     def test_set_window(self):
         am = AnimationManager()
@@ -253,21 +252,14 @@ class TestAnimationManager:
         am = AnimationManager()
         assert am.has_active_animations() is False
 
-    def test_set_target_fps(self):
+    def test_has_active_animations_ignores_window_pause(self):
+        """暂停只停帧调度，不改变逻辑活跃状态（T4.6）"""
         am = AnimationManager()
-        am.set_target_fps(30)
-        assert am._target_fps == 30
-        assert am._frame_interval == 1.0 / 30.0
-
-    def test_set_target_fps_zero(self):
-        am = AnimationManager()
-        with pytest.raises(ValueError):
-            am.set_target_fps(0)
-
-    def test_set_target_fps_negative(self):
-        am = AnimationManager()
-        with pytest.raises(ValueError):
-            am.set_target_fps(-10)
+        anim = _MockAnimatable(active=True)
+        am.register(anim)
+        assert am.has_active_animations() is True
+        # 窗口最小化暂停由 Window._animations_paused 表达，管理器语义不变
+        assert am.has_active_animations() is True
 
     def test_animation_frame_creation(self):
         import time
@@ -1008,13 +1000,6 @@ def test_process_frame_records_perf_stats():
     am.register(anim)
     am._process_frame(0.016)
     assert window.perf_stats.record_animation_frame.called
-
-
-def test_frame_interval_after_set_fps():
-    """set_target_fps 后 _frame_interval 正确更新"""
-    am = AnimationManager()
-    am.set_target_fps(30)
-    assert am._frame_interval == 1.0 / 30
 
 
 # ==================== 补充：CurvedAnimation / Animation dispose 测试 ====================

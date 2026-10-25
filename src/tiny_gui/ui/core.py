@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple, Type, TypeVar, Union, cast
 
+from ..core.binding import get_attr_setter
 from ..core.context import ContextNode, context_scope, current_context_node
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
@@ -376,17 +377,10 @@ class Component:
         for prop_name, value in kwargs.items():
             if prop_name.startswith("on_") or prop_name in ("id", "key"):
                 continue
-            if hasattr(type(self), prop_name):
-                prop = getattr(type(self), prop_name, None)
-                if isinstance(prop, property) and prop.fset is not None:
-                    setattr(self, prop_name, value)
-                    continue
-                # 声明式属性（ui/attributes.py 的 ReactiveAttr descriptor）同样接受
-                # kwargs 赋值（与迁移前 property 行为一致；鸭子类型协议见 core/binding.py）
-                if getattr(prop, "_raw_setter", None) is not None:
-                    setattr(self, prop_name, value)
-                    continue
-            raise ValueError(f"未知属性 {prop_name}")
+            # property（含包装 setter）与 reactive_attr 共用同一识别通道（T4.5）
+            if get_attr_setter(type(self), prop_name) is None:
+                raise ValueError(f"未知属性 {prop_name}")
+            setattr(self, prop_name, value)
 
         # ===== 常用事件回调 =====
         self.on_click: Optional[Callable] = kwargs.get("on_click", None)

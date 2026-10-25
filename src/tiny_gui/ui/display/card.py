@@ -7,7 +7,7 @@ from typing import List, Optional, Tuple
 
 from ...core import Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
+from ...theme import Theme, theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..layouts import Column, Container
@@ -142,8 +142,22 @@ class Card(Component):
         self._header_padding = header_padding
         self._border_radius = border_radius
         self._child = child
+        # 当前子树烘焙时的主题实例（切主题后需重建，见 on_mount/_on_theme_changed）
+        self._built_theme: Optional[Theme] = None
 
         self._build()
+
+    def on_mount(self):
+        """挂载时注册主题监听，并补建主题快照（构造后/卸载期间切主题也能生效）。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+        if self._built_theme is not theme_manager.current_theme:
+            self._build()
+            self.request_layout()
+
+    def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
 
     def _build(self):
         column_children: List[Component] = []
@@ -199,6 +213,7 @@ class Card(Component):
         else:
             self.add_child(new_root)
         self._root = new_root
+        self._built_theme = theme_manager.current_theme
 
     def _rebuild(self):
         self._build()
@@ -246,16 +261,8 @@ class Card(Component):
 
         self._root.paint(context)
 
-    def on_mount(self):
-        """挂载时注册主题监听：主题切换时重建（烘焙色依赖构建时主题）。"""
-        super().on_mount()
-        theme_manager.add_listener(self._on_theme_changed)
-
-    def unmount(self):
-        theme_manager.remove_listener(self._on_theme_changed)
-        super().unmount()
-
     def _on_theme_changed(self, theme_name: str):
+        """主题切换：重建内部子树（复用用户 child，不丢用户组件状态）。"""
         self._rebuild()
 
     def find_component_at(self, x, y):

@@ -54,6 +54,25 @@ class TestInput:
         assert inp._padding_x == 20
         assert inp._padding_y == 10
 
+    def test_padding_getter_returns_raw_value(self):
+        """T4.5：padding_x/y getter 返回写入值（未设置时 None），生效值走 effective_*"""
+        inp = Input()
+        assert inp.padding_x is None
+        assert inp.padding_y is None
+        assert inp.effective_padding_x > 0
+        assert inp.effective_padding_y > 0
+
+        inp.padding_x = 20
+        inp.padding_y = 10
+        assert inp.padding_x == 20
+        assert inp.padding_y == 10
+        assert inp.effective_padding_x == 20
+        assert inp.effective_padding_y == 10
+
+        inp.padding_x = None
+        assert inp.padding_x is None
+        assert inp.effective_padding_x > 0
+
     def test_max_length(self):
         inp = Input(max_length=100)
         assert inp.max_length == 100

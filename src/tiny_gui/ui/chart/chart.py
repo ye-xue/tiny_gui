@@ -248,19 +248,25 @@ class Chart(Component):
         self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
 
     def on_mount(self):
-        """挂载时注册主题监听：默认配色是构建时快照。"""
+        """挂载时注册主题监听，并补算默认配色（构造后/卸载期间切主题也能生效）。"""
         super().on_mount()
         theme_manager.add_listener(self._on_theme_changed)
+        self._refresh_theme_colors()
 
     def on_unmount(self):
         theme_manager.remove_listener(self._on_theme_changed)
         super().on_unmount()
 
     def _on_theme_changed(self, theme_name: str):
+        self._refresh_theme_colors()
+
+    def _refresh_theme_colors(self):
         if self._colors_explicit:
             return
-        self._colors = self._default_colors()
-        self.request_repaint()
+        colors = self._default_colors()
+        if colors != self._colors:
+            self._colors = colors
+            self.request_repaint()
 
     def _default_colors(self) -> List[Color]:
         """从主题色板动态派生 10 个默认图表色（切主题自动更新）。"""

@@ -12,19 +12,33 @@ from typing import Any, Callable, Optional
 from .reactive import create_effect, is_reactive
 
 
-def _get_original_setter(component: Any, prop_name: str) -> Optional[Callable]:
-    for cls in type(component).__mro__:
-        attr = cls.__dict__.get(prop_name)
+def get_attr_setter(owner: Any, prop_name: str) -> Optional[Callable]:
+    """返回组件属性的写入通道（统一识别 property 与 reactive_attr）。
+
+    - 手写 property：返回原始 setter（未包装时返回 ``attr.fset``；已由
+      ``_wrap_property_setter`` 包装时返回 ``_original_fset``）；
+    - 声明式属性（``ui/attributes.py`` 的 ``ReactiveAttr``）：返回
+      ``_raw_setter``（写入已解析值，不重复响应式判断）；
+    - 其他/不存在：None。
+
+    ``core`` 层通过 ``_original_fset`` / ``_raw_setter`` 方法名鸭子类型识别，
+    避免 core → ui 反向依赖。``Component.__init__`` 的 kwargs 识别与绑定层
+    共用本函数（属性模型收敛，T4.5）。
+    """
+    cls = owner if isinstance(owner, type) else type(owner)
+    for klass in cls.__mro__:
+        attr = klass.__dict__.get(prop_name)
         if isinstance(attr, property) and attr.fset is not None:
             original = getattr(attr.fset, "_original_fset", None)
             return original if original else attr.fset
-        # 声明式属性（ui/attributes.py 的 ReactiveAttr）：绑定 effect 经
-        # ``_raw_setter`` 协议写入解析后的值（不重复响应式判断/绑定清理）。
-        # 通过方法名鸭子类型识别，避免 core → ui 反向依赖。
         raw_setter: Optional[Callable[..., Any]] = getattr(attr, "_raw_setter", None)
         if raw_setter is not None:
             return raw_setter
     return None
+
+
+def _get_original_setter(component: Any, prop_name: str) -> Optional[Callable]:
+    return get_attr_setter(component, prop_name)
 
 
 def bind(target: Any, **kwargs) -> Callable[[], None]:

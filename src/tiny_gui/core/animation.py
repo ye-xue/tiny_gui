@@ -81,8 +81,6 @@ class AnimationManager:
         self._window = window
         self._scheduler = None  # 由 start() 时从 window.scheduler 获取
         self._animatables: List[Animatable] = []
-        self._target_fps = 60
-        self._frame_interval = 1.0 / self._target_fps
         self._last_frame_time = 0.0
         self._is_running = False
         self._processing = False
@@ -186,16 +184,15 @@ class AnimationManager:
         finally:
             self._processing = False
 
-    def set_target_fps(self, fps: int):
-        if fps <= 0:
-            raise ValueError("FPS must be positive")
-        self._target_fps = fps
-        self._frame_interval = 1.0 / fps
-
     def get_active_count(self) -> int:
         return len([a for a in self._animatables if a.is_animation_active()])
 
     def has_active_animations(self) -> bool:
+        """是否仍有未完成的动画（逻辑状态，与帧调度是否暂停无关）。
+
+        窗口最小化时 ``Window._animations_paused`` 只停止帧调度（不再 SetTimer），
+        不改变本方法的返回值——恢复/最大化时窗口据此判断是否重新调度帧循环。
+        """
         return any(a.is_animation_active() for a in self._animatables)
 
 

@@ -92,33 +92,29 @@ class TestColorHexCache:
 
 
 class TestColorRgbSlotCache:
-    """Color.to_tuple / to_rgb 使用 _rgb slot 缓存避免重复拆包"""
+    """Color.to_tuple / to_rgb 使用构造期预计算的 _rgb slot（不可变值对象）"""
 
-    def test_to_rgb_caches_in_slot(self):
+    def test_to_rgb_uses_eager_slot(self):
         c = Color(64, 158, 255)
-        assert c._rgb is None  # 初始未缓存
+        assert c._rgb == (64, 158, 255)  # 构造期已缓存（不可变，无法惰性写回）
         rgb1 = c.to_rgb()
-        assert c._rgb is not None  # 缓存已填充
         rgb2 = c.to_rgb()
         assert rgb1 is rgb2  # 同一元组对象
 
     def test_to_tuple_uses_rgb_cache(self):
         c = Color(64, 158, 255, 128)
-        assert c._rgb is None
+        assert c._rgb == (64, 158, 255)
         t = c.to_tuple()
-        assert c._rgb is not None
-        # to_tuple 返回 RGB 三元组（不含 alpha）
         t2 = c.to_tuple()
         assert t == t2 == (64, 158, 255)
 
-    def test_new_color_rgb_slot_is_none(self):
+    def test_new_color_rgb_slot_is_eagerly_filled(self):
         c = Color(1, 2, 3)
-        assert c._rgb is None
+        assert c._rgb == (1, 2, 3)
 
     def test_rgb_slot_holds_rgb_only(self):
         """_rgb 缓存仅含 RGB 三元组（不含 alpha）"""
         c = Color(10, 20, 30, 40)
-        c.to_tuple()
         assert c._rgb == (10, 20, 30)
         assert len(c._rgb) == 3
 

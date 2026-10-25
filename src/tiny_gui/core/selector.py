@@ -19,6 +19,9 @@ SolidJS 风格 create_selector：key 化选择原语
 5. owner 生命周期集成：内部驱动 effect 在当前 owner 上下文（组件生命周期 /
    create_root / create_effect）中创建，owner dispose 时级联清理；返回的
    选择器是带 dispose() 方法的可调用对象，供无 owner 场景手动清理。
+6. 节点淘汰：``_nodes`` 按读取过的 key 惰性缓存。流式 id（列表行长期增删、
+   数据源整表切换）应调用 ``discard(key)`` / ``clear()`` 释放历史 key；
+   ``node_count`` 可用于监控增长。淘汰后再次读取会按当前选中态重建节点。
 
 使用示例：
     selected_id, set_selected_id = create_signal(1)
@@ -127,6 +130,26 @@ class Selector:
             node = SignalNode(self._is_current(key))
             self._nodes[key] = node
         return node.get_value()
+
+    @property
+    def node_count(self) -> int:
+        """当前缓存的 key 节点数（流式 id 场景可据此监控增长）"""
+        return len(self._nodes)
+
+    def discard(self, key: Any) -> None:
+        """淘汰单个 key 的节点（流式 id / 行销毁后释放）。
+
+        仅释放选择器内部缓存；已订阅该节点的 effect 不会收到通知，之后
+        再读取同一 key 会创建新节点并按当前选中态初始化（订阅关系需重建）。
+        """
+        self._nodes.pop(_validate_key(key), None)
+
+    def clear(self) -> None:
+        """清空全部 key 节点（保留 source 监听与当前选中 key）。
+
+        适用于数据源整表切换后清理历史 key；后续读取按当前选中态重新建节点。
+        """
+        self._nodes.clear()
 
     def dispose(self) -> None:
         """停止监听 source（幂等；owner 场景通常无需手动调用）"""

@@ -93,8 +93,13 @@ class SchedulerBinding:
 
         Args:
             callback: 回调函数，签名为 callback(delta: float) -> None
+
+        Note:
+            同一回调重复注册会被去重（每帧最多执行一次）。ticker 在回调中
+            重新注册自身时无需先移除，不会造成每帧多次推进。
         """
-        self._transient_callbacks.append(callback)
+        if callback not in self._transient_callbacks:
+            self._transient_callbacks.append(callback)
 
     def remove_transient_callback(self, callback: Callable[[float], None]):
         """移除 transient 回调"""

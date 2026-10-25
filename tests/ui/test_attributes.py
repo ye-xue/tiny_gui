@@ -185,6 +185,47 @@ def test_kwargs_assignment_via_base_init():
         KwargsProbe(bogus=1)
 
 
+def test_kwargs_assignment_via_handwritten_property():
+    """手写 property 与 reactive_attr 共用同一 kwargs 识别通道（T4.5）"""
+
+    class Mixed(Component):
+        text = reactive_attr(default="", invalidates="layout")
+        _label: str = ""
+
+        @property
+        def label(self):
+            return self._label
+
+        @label.setter
+        def label(self, value):
+            self._label = value
+
+    p = Mixed(text="hi", label="L")
+    assert (p.text, p.label) == ("hi", "L")
+
+
+def test_get_attr_setter_recognizes_both_mechanisms():
+    """绑定层与 Component.__init__ 共用 get_attr_setter 识别属性写入通道"""
+    from tiny_gui.core.binding import get_attr_setter
+
+    class Mixed(Component):
+        text = reactive_attr(default="")
+        _label: str = ""
+
+        @property
+        def label(self):
+            return self._label
+
+        @label.setter
+        def label(self, value):
+            self._label = value
+
+    assert get_attr_setter(Mixed, "text") == Mixed.__dict__["text"]._raw_setter
+    prop = Mixed.__dict__["label"]
+    assert get_attr_setter(Mixed, "label") == getattr(prop.fset, "_original_fset", prop.fset)
+    assert get_attr_setter(Mixed, "bogus") is None
+
+
 def test_enum_descriptor_reactive_getter():
     """enum descriptor 接受响应式 getter：构造器 convert_enum 预转换不破坏绑定"""
     src, set_src = create_signal("primary")

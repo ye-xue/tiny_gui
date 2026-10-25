@@ -122,6 +122,19 @@ class StoreNode:
     用户不直接构造（由 create_store / 嵌套懒包装创建）。
     读取标量返回原值；读取嵌套 dict/list 返回按 key 缓存的子 StoreNode，
     保证同一路径多次读取得到同一 wrapper。
+
+    **子代理失效边界**：父容器被整体替换、删除，或列表发生结构性插入/
+    删除/重排后，旧子代理即失效（其 raw 已不属于 store 当前树）：
+    - **读取**返回脱离树的快照（仍是旧 raw，不再反映 store 后续变化）；
+    - **写入/结构操作**（赋值、删除、append/insert/remove/pop/clear、
+      set_store 路径下钻等）抛 ``RuntimeError``，避免静默写孤儿数据。
+    需要继续操作时请通过父 store 重新读取获得新代理。
+    ``reconcile`` 在容器类型不变且未重排时原地更新，已持有的子代理保持有效；
+    ``unwrap`` 是显式逃逸口（返回 raw，不做失效检查）。
+
+    **键名与方法名冲突**：``store.items`` 等属性读取优先命中代理方法；
+    dict 中与代理方法同名的键请用 ``store["items"]`` / ``store.get("items")``
+    读取（写入 ``store.items = ...`` 仍按键写入）。
     """
 
     # 类级类型声明（__init__ 用 object.__setattr__ 赋值，mypy 需显式注解）
@@ -129,6 +142,7 @@ class StoreNode:
     _key_signals: Dict[Any, SignalNode]
     _children: Dict[Any, "StoreNode"]
     _self_signal: SignalNode
+    _detached: bool
 
     def __init__(self, raw: Union[dict, list]):
         object.__setattr__(self, "_raw", raw)
@@ -138,6 +152,20 @@ class StoreNode:
         object.__setattr__(self, "_children", {})
         # 结构信号（版本号）：len/迭代/keys 读取订阅，结构性变化时 bump
         object.__setattr__(self, "_self_signal", SignalNode(0))
+        # 父容器替换/重排后旧代理失效（见类 docstring「子代理失效边界」）
+        object.__setattr__(self, "_detached", False)
+
+    def _ensure_live(self) -> None:
+        if self._detached:
+            raise RuntimeError(
+                "Store 子代理已失效：父容器已被替换/删除或列表发生结构性变化；"
+                "读取返回脱离快照，写入已禁止。请通过父 store 重新读取"
+            )
+
+    @property
+    def is_detached(self) -> bool:
+        """子代理是否已脱离 store 当前树（读取为快照，写入禁止）"""
+        return self._detached
 
     # ---------------- 读取 ----------------
 
@@ -253,6 +281,7 @@ class StoreNode:
     # ---------------- 写入 ----------------
 
     def _set(self, key: Any, value: Any) -> None:
+        self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         value = _normalize(value)
         with batch():
@@ -305,6 +334,7 @@ class StoreNode:
             )
 
     def __delitem__(self, key: Any) -> None:
+        self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         with batch():
             raw = self._raw
@@ -327,6 +357,7 @@ class StoreNode:
             self._bump_self()
 
     def append(self, value: Any) -> None:
+        self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if not isinstance(self._raw, list):
             raise AttributeError("append 仅适用于 list store")
@@ -335,6 +366,7 @@ class StoreNode:
             self._bump_self()
 
     def insert(self, index: int, value: Any) -> None:
+        self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if not isinstance(self._raw, list):
             raise AttributeError("insert 仅适用于 list store")
@@ -345,6 +377,7 @@ class StoreNode:
             self._bump_self()
 
     def remove(self, value: Any) -> None:
+        self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if not isinstance(self._raw, list):
             raise AttributeError("remove 仅适用于 list store")
@@ -356,6 +389,7 @@ class StoreNode:
             self._bump_self()
 
     def pop(self, index: int = -1) -> Any:
+        self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if not isinstance(self._raw, list):
             raise AttributeError("pop 仅适用于 list store")
@@ -368,16 +402,18 @@ class StoreNode:
         return value
 
     def clear(self) -> None:
+        self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         with batch():
             self._raw.clear()
-            self._invalidate_tree()
+            self._invalidate_tree(detach=False)
             self._bump_self()
 
     # ---------------- 内部：结构与通知 ----------------
 
     def _bump_self(self) -> None:
         """结构版本号 +1 并通知（untrack 包裹，避免污染当前 owner 的依赖）"""
+        self._ensure_live()
         sig = self._self_signal
         untrack(lambda: sig.set_value(sig.get_value() + 1))
 
@@ -396,12 +432,18 @@ class StoreNode:
             else:
                 sig.set_value(object())  # 已不存在：通知后由订阅者重建
 
-    def _invalidate_tree(self) -> None:
+    def _invalidate_tree(self, detach: bool = True) -> None:
         """wrapper 即将被丢弃：清空信号表并递归通知后代路径订阅者重新读取
 
         先清空再通知：订阅者重跑时经路径读到的是新 wrapper，新建的信号
         会写入清空后的信号表（避免"通知期间新建信号被随后清掉"的订阅丢失）。
+
+        Args:
+            detach: True（默认）表示本节点已离开 store 当前树（旧子代理失效）；
+                False 用于根节点原地替换（同一代理继续代表新数据）。
         """
+        if detach:
+            object.__setattr__(self, "_detached", True)
         signals = list(self._key_signals.values())
         children = list(self._children.values())
         self._key_signals.clear()
@@ -457,6 +499,7 @@ class StoreNode:
 
     def _descend(self, key: Any) -> "StoreNode":
         """按路径下钻到子容器节点（不建立订阅），路径不存在/非容器时报错"""
+        self._ensure_live()
         raw = self._raw
         if isinstance(raw, dict):
             if key not in raw:
@@ -498,6 +541,7 @@ class StoreNode:
             self._set(key, new)
 
     def _apply_produce(self, fn: Callable[[Any], None]) -> None:
+        self._ensure_live()
         draft = _snapshot(self._raw)
         fn(draft)
         # batch：内部多次落盘只在结束时统一通知（订阅者读到最终状态）
@@ -509,6 +553,7 @@ class StoreNode:
 
         batch 包裹：递归 diff 的多次落盘在结束时统一通知。
         """
+        self._ensure_live()
         with batch():
             self._reconcile_apply_inner(data)
 
@@ -593,13 +638,14 @@ class StoreNode:
 
     def _replace_root(self, value: Any) -> None:
         """整体替换根容器（保持 StoreNode 身份，通知旧路径订阅者）"""
+        self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         value = _normalize(value)
         if not isinstance(value, (dict, list)):
             raise TypeError(f"store 根节点必须是 dict 或 list，收到 {type(value).__name__}")
         with batch():
             self._raw = value
-            self._invalidate_tree()
+            self._invalidate_tree(detach=False)
             self._bump_self()
 
     def __repr__(self) -> str:

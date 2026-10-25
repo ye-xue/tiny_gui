@@ -49,3 +49,63 @@ class TestCard:
         c = Card(shadow=True)
         c.shadow = False
         assert c.shadow is False
+
+
+class TestCardThemeSnapshot:
+    """主题快照收口（T4.4）：构造后/卸载期间切主题，挂载后颜色仍正确。"""
+
+    @staticmethod
+    def _register_theme():
+        from tiny_gui.theme import SeedTokens, Theme, theme_manager
+
+        name = "_card_theme_test"
+        theme_manager.register(
+            Theme(SeedTokens(name=name, is_dark=True, color_bg_base="#101010", color_text_base="#FFFFFF"))
+        )
+        return name
+
+    def test_mount_after_theme_switch_uses_new_theme(self):
+        from tiny_gui.theme import theme_manager
+
+        c = Card(header="标题")
+        name = self._register_theme()
+        original = theme_manager.current_theme.name
+        try:
+            theme_manager.set_theme(name)
+            c.mount()
+            assert c._root.bg_color == theme_manager.current_theme.bg_container
+        finally:
+            c.unmount()
+            theme_manager.set_theme(original)
+
+    def test_mounted_theme_switch_rebuilds_colors(self):
+        from tiny_gui.theme import theme_manager
+
+        c = Card(header="标题")
+        c.mount()
+        original = theme_manager.current_theme.name
+        name = self._register_theme()
+        try:
+            theme_manager.set_theme(name)
+            assert c._root.bg_color == theme_manager.current_theme.bg_container
+            theme_manager.set_theme(original)
+            assert c._root.bg_color == theme_manager.current_theme.bg_container
+        finally:
+            c.unmount()
+            theme_manager.set_theme(original)
+
+    def test_remount_after_unmounted_theme_switch_uses_new_theme(self):
+        from tiny_gui.theme import theme_manager
+
+        c = Card(header="标题")
+        c.mount()
+        c.unmount()
+        original = theme_manager.current_theme.name
+        name = self._register_theme()
+        try:
+            theme_manager.set_theme(name)
+            c.mount()
+            assert c._root.bg_color == theme_manager.current_theme.bg_container
+        finally:
+            c.unmount()
+            theme_manager.set_theme(original)

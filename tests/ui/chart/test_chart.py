@@ -1201,6 +1201,22 @@ class TestChartThemeSwitch:
             theme_manager.set_theme(original)
             c.unmount()
 
+    def test_mount_after_theme_switch_derives_new_colors(self):
+        """构造后切主题再挂载：on_mount 补算默认配色（T4.4）。"""
+        from tiny_gui.theme import SeedTokens, Theme, theme_manager
+
+        c = Chart(data=[1, 2, 3])
+        original = theme_manager.current_theme.name
+        name = "_chart_theme_mount_test"
+        theme_manager.register(Theme(SeedTokens(name=name, color_primary="#00FF00")))
+        try:
+            theme_manager.set_theme(name)
+            c.mount()
+            assert c.colors[0] == Color.from_hex("#00FF00")
+        finally:
+            c.unmount()
+            theme_manager.set_theme(original)
+
     def test_explicit_colors_survive_theme_switch(self):
         """用户显式传入的配色不随主题切换被重置"""
         from tiny_gui.theme import theme_manager

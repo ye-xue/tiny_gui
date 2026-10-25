@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+- **core 设施边角语义（T4.6）**：
+  - **Store 子代理失效边界**：父容器替换/删除/列表结构性变化后旧子代理标记 `is_detached`；读取返回脱离快照，写入抛 `RuntimeError`；`reconcile` 原地更新保持代理有效；`unwrap` 为显式逃逸口
+  - **Store 键名冲突**：文档明确同名键使用 `store[key]` 读取（属性读取优先命中代理方法）
+  - **Selector 淘汰**：新增 `node_count` / `discard(key)` / `clear()`，支持流式 id 场景释放历史 key
+  - **Scheduler 去重**：`add_transient_callback` 同一回调每帧最多执行一次（含等值 bound method）
+  - **AnimationManager**：移除未参与调度的 `_target_fps` / `_frame_interval` / `set_target_fps()`；明确 `has_active_animations()` 与窗口最小化暂停无关
+  - **门禁**：ruff 0 错误 / mypy 0 错误（194 文件）/ pytest 5257 passed, 11 skipped（2026-10-25 实测）
+
+- **属性模型收敛（T4.5）**：
+  - **统一识别通道**：`core/binding.py` 新增 `get_attr_setter()`（MRO 内识别 property 原始 setter 与 `ReactiveAttr._raw_setter`）；`_get_original_setter` 与 `Component.__init__` 的 kwargs 校验/赋值共用，删除两套分支
+  - **Input.padding_x/padding_y**：getter 返回用户写入的原始值（未设置为 `None`），生效值统一走 `effective_padding_x/y`
+  - **测试**：手写 property 与 `reactive_attr` 共用 kwargs 通道、识别函数、padding 读写一致
+  - **门禁**：ruff 0 错误 / mypy 0 错误（194 文件）/ pytest 5245 passed, 11 skipped（2026-10-25 实测）
+
+- **主题快照收口与值对象不可变（T4.4）**：
+  - **值对象冻结**：`Color` / `Rect` / `Font` 构造后不可赋值/删除；`Rect` 边缘与 `Color._rgb` 改为构造期预计算（替代惰性写回）
+  - **Card**：记录构建时主题实例；`on_mount` 补建主题快照（构造后/卸载期间切主题均生效）；主题监听改在 `on_unmount` 注销
+  - **Chart**：`on_mount` 补算默认配色（非显式配色时），构造后切主题再挂载也能跟随
+  - **overrides 语义**：明确“派生后最终覆盖、不重算派生 token”（方案 B）并补充文档与测试；改种子可触发一致重算
+  - **门禁**：ruff 0 错误 / mypy 0 错误（194 文件）/ pytest 5242 passed, 11 skipped；性能基线无 >20% 回归（2026-10-25 实测）
+
+- **渲染器拆分（T4.3）**：
+  - **D2D**：`d2d_renderer.py`（3532 行）拆为 `d2d_com`（COM/结构体/vtable/扁平 API/工厂）、`d2d_path`、`d2d_image`（WIC/BMP/缓存 key）、`d2d_context`、`d2d_renderer_impl`；公开入口保留为 73 行兼容门面
+  - **DComp**：`dcomp_renderer.py`（1129 行）拆为 `dcomp_com`、`dcomp_device`（进程级设备链）、`dcomp_layers`、`dcomp_renderer_impl`；公开入口保留为 74 行兼容门面
+  - **兼容性**：门面 `__getattr__` 从子模块解析名字，`__setattr__` 将 monkeypatch 写入同步到所有同名子模块且不保留门面副本，私有状态补丁与内部更新读取一致；既有测试无需修改
+  - **覆盖**：真实窗口生命周期冒烟与 headless/headless_layered/d2d conformance 全部通过；ruff 0 错误 / mypy 0 错误（194 文件）/ pytest 5225 passed, 11 skipped（2026-10-25 实测）
+
+- **Input 状态机拆分（T4.2）**：
+  - **`InputTextModel`**：文本/光标/选区状态与按簇编辑、词边界移动、选区扩展/折叠、选词/全选、逻辑与视觉行列映射、历史快照从组件移出；`cursor_pos` / `selection_start` / `selection_end` 成为模型代理 property
+  - **`InputHistory`**：撤销/重做双栈与容量上限独立；`_undo` / `_redo` / `_record_history` 行为不变
+  - **`InputImeController`**：IME 组合态、组合提交/取消、WM_CHAR 100ms 去重窗口与 IME 设置应用独立；候选窗口位置仍由 `Input` 计算
+  - **兼容性**：`Window` 的通用 IME 清理路径通过 `_ime_composing` / `_ime_composition_text` / `_ime_end_time` 兼容 property 继续生效；输入/IME/撤销/选区测试全部通过
+  - **门禁**：ruff 0 错误 / mypy 0 错误（185 文件）/ pytest 5225 passed, 11 skipped（2026-10-25 实测）
+
+- **Window 职责拆分（T4.1）**：
+  - **平台门面**：新增 `ui/window_platform.py` 的 `WindowPlatformFacade`，把位置/尺寸、透明度、标题栏、显示状态、全屏、任务栏、显示器、状态持久化、文件拖放、无边框拖拽、IME 控制与关闭处理器等转发方法从 `Window` 移出；`Window` 继承该门面，公开 API 不变
+  - **事件路由**：新增 `ui/window_events.py` 的 `WindowEventRouter`（三阶段路由、鼠标目标解析、点击合成、键盘/字符/IME、浮层外点关闭、交互态校正、捕获/悬停清理）；`Window` 保留同名薄委托
+  - **渲染管线**：新增 `ui/window_pipeline.py` 的 `WindowRenderPipeline`（视觉组脏区归因、repaint/layout 入口、帧绘制主流程、单层/分层绘制、帧循环挂起恢复）
+  - **托盘**：新增 `ui/window_tray.py` 的 `WindowTrayController`（绑定状态与关闭隐藏流程）；`_tray_bound` / `_start_minimized` / `_hidden_to_tray` 保留为只读兼容属性
+  - **规模与门禁**：`ui/window.py` 2620 → 1222 行；ruff 0 错误 / mypy 0 错误（182 文件）/ pytest 5225 passed, 11 skipped；性能基线（S1/S3/S9）无显著回归（2026-10-25 实测）
+
 - **headless 一致性测试增强（T3.5）**：
   - **DPI 贯穿**：`HeadlessRunner.set_dpi_scale` 同步 window → renderer → context；`get_client_rect` 改为返回物理像素（与 D2D 口径一致），逻辑布局尺寸在 DPI 变化后保持稳定；`HeadlessGraphicsContext` 暴露 `dpi_scale` / `to_physical()`
   - **分层协议模拟**：新增 `HeadlessLayeredRenderer`（`supports_layers=True`），模拟视觉组 diff / 脏状态 / 提交计数，供一致性矩阵覆盖分层契约；不模拟表面合成、脏区局部更新与设备丢失

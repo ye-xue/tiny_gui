@@ -1,0 +1,463 @@
+"""Window 事件路由（T4.1 拆分）
+
+把 ``Window`` 的事件入口从窗口类中拆出：鼠标目标解析、三阶段分发、
+点击合成、键盘/字符/IME 路由、悬停与捕获清理、浮层交互态校正。
+
+``Window`` 保留同名公开方法（薄委托），事件分发器与点击合成器仍由
+``Window`` 持有（``_dispatcher`` / ``_click_synthesizer``），本类只负责编排。
+"""
+
+import time
+from typing import TYPE_CHECKING, Optional
+
+from ..core.events import EventType, MouseEvent, MouseInputEvent
+from ..core.logger import logger
+
+if TYPE_CHECKING:
+    from .core import Component
+    from .window import Window
+
+
+class WindowEventRouter:
+    """事件路由编排（持有窗口引用；不含平台细节）"""
+
+    def __init__(self, window: "Window"):
+        self._window = window
+
+    # ==================== 事件入口 ====================
+
+    def handle_event(self, event):
+        """统一事件入口（性能统计包裹，实际分派见 ``route_event``）
+
+        事件流三个阶段：
+        1. 捕获阶段（Capturing）：从 Window 向下传播到目标父组件
+        2. 目标阶段（Target）：触发目标组件的事件
+        3. 冒泡阶段（Bubbling）：从目标向上传播回 Window
+
+        注：Window 是三阶段传播的边界节点，其自身 ``on()`` 回调不被派发
+        （窗口级事件使用构造回调，如 ``on_resize`` / ``on_window_focus``）。
+        """
+        perf_stats = getattr(self._window, "perf_stats", None)
+        event_start = time.perf_counter() if perf_stats is not None else 0.0
+        try:
+            self.route_event(event)
+        finally:
+            if perf_stats is not None:
+                perf_stats.record_event(str(event.type), (time.perf_counter() - event_start) * 1000)
+
+    def route_event(self, event):
+        """事件路由主体（由 ``handle_event`` 调用，耗时统计由外层负责）"""
+        window = self._window
+
+        # ✅ 对于鼠标事件，先查找目标组件
+        if isinstance(event, MouseInputEvent):
+            mouse_data = event.get_data()
+            if mouse_data:
+                target = None
+
+                # ✅ 检查是否有组件捕获了鼠标（所有鼠标事件类型均需检查）
+                mouse_capture = window.focus_manager.get_mouse_capture()
+                if mouse_capture is not None and not self.is_component_interactive(mouse_capture):
+                    # 捕获者被新出现的 barrier 浮层遮挡：结束捕获，避免拖拽穿透遮罩
+                    window.focus_manager.release_mouse_capture(mouse_capture)
+                    mouse_capture = None
+
+                # ✅ 点击浮层面板外：在目标解析前交给浮层宿主（不再依赖全屏命中）。
+                # 命中面板/barrier 时返回 False，事件继续按正常路径路由。
+                if event.type == EventType.MOUSE_DOWN and mouse_capture is None:
+                    if window.overlay_manager.handle_overlay_outside_press(mouse_data.x, mouse_data.y):
+                        window._click_synthesizer.clear_down(mouse_data.button)
+                        event.stop_propagation()
+                        return
+
+                # ✅ 对于 MOUSE_MOVE 事件，先处理鼠标追踪（触发 MOUSE_ENTER/LEAVE）
+                if event.type == EventType.MOUSE_MOVE:
+                    # 查找当前鼠标下的组件（用于鼠标追踪）
+                    hover_target = window.find_component_at(mouse_data.x, mouse_data.y)
+
+                    # 处理鼠标追踪，触发 MOUSE_ENTER/LEAVE 事件
+                    window._dispatcher.handle_pointer_motion(event, hover_target)
+
+                    # 如果有组件捕获了鼠标，MOUSE_MOVE 也发给捕获者
+                    if mouse_capture:
+                        target = mouse_capture
+                    else:
+                        target = hover_target
+                else:
+                    # 其他鼠标事件（DOWN/UP等），正常查找目标
+                    if mouse_capture:
+                        target = mouse_capture
+                    else:
+                        # 查找鼠标位置下的组件
+                        target = window.find_component_at(mouse_data.x, mouse_data.y)
+
+                if target and target != window:
+                    event.target = target
+
+                    # ✅ 记录按下目标（按按键区分），供 CLICK 合成校验 down/up 目标一致性
+                    if event.type == EventType.MOUSE_DOWN:
+                        window._click_synthesizer.record_down(mouse_data.button, target)
+
+                    self.dispatch_event(event, target)
+
+                    if event.type == EventType.MOUSE_UP and mouse_data.is_left_button:
+                        self.synthesize_click_event(mouse_data, target)
+
+                    return
+
+                # ✅ 按下发生在空白区域/窗口自身：清除该按键的按下目标，
+                # 避免残留记录导致后续在组件上释放时误判为 CLICK
+                if event.type == EventType.MOUSE_DOWN:
+                    window._click_synthesizer.clear_down(mouse_data.button)
+                    # 点击空白区域清除组件焦点（与 Web / Element Plus 行为一致）
+                    window.focus_manager.clear_focus()
+
+        # 处理窗口级别的事件
+        if event.type == EventType.WINDOW_CLOSE:
+            # ✅ 托盘模式：隐藏到托盘而不是关闭
+            if window._tray_bound:
+                window.hide_to_tray()
+                event.stop_propagation()
+                return
+            # ✅ 关闭处理器：返回 False 阻止关闭（真实 WM_CLOSE 与 headless 同步路径一致）
+            if window._close_handler is not None and not window._close_handler():
+                event.stop_propagation()
+                return
+            # 正常关闭
+            window.close()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_DESTROY:
+            if hasattr(window, "_on_destroy"):
+                window._on_destroy()
+            if window.on_window_destroy:
+                # ✅ 用户销毁回调（在内部清理之后调用）
+                window.on_window_destroy()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_MINIMIZE:
+            # 最小化：挂起帧循环（不可见窗口不再持续渲染）
+            window._suspend_frame_loop()
+            event.stop_propagation()
+            return
+
+        elif event.type in (EventType.WINDOW_MAXIMIZE, EventType.WINDOW_RESTORE):
+            # 恢复/最大化：标记重布局 + 重绘，并恢复帧循环（有活跃动画时重新调度）
+            window._needs_layout = True
+            window.request_repaint()
+            window._resume_frame_loop()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_RESIZE:
+            # 尺寸变化：标记重布局 + 请求重绘。
+            # 逻辑尺寸更新与 on_resize 通知由 _on_paint 的尺寸检测统一负责
+            # （避免同一尺寸变化被事件与绘制两条路径重复通知）。
+            window._needs_layout = True
+            window.request_repaint()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_MOVE:
+            data = event.get_data() if hasattr(event, "get_data") else None
+            if data and window.on_window_move:
+                # 回调签名：(x: int, y: int) 逻辑像素客户区坐标
+                window.on_window_move(data.x, data.y)
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.DROP_FILES:
+            data = event.get_data()
+            if data and window.on_drop_files:
+                # 回调签名：(files: List[str], x: int, y: int) 客户区逻辑像素坐标
+                window.on_drop_files(data.files, data.x, data.y)
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.DPI_CHANGED:
+            data = event.get_data()
+            if data:
+                # ✅ DPI 变化：标记重布局 + 强制重测文本（缓存测量失效）
+                window._needs_layout = True
+                window._force_remeasure = True
+                if window.on_dpi_changed:
+                    # 回调签名：(old_dpi: int, new_dpi: int, scale: float)
+                    window.on_dpi_changed(data.old_dpi, data.new_dpi, data.scale)
+                # 触发重绘（布局会在下一帧 _on_paint 中重算）
+                window.request_repaint()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.MONITOR_CHANGED:
+            data = event.get_data()
+            if data and window.on_monitor_changed:
+                # 回调签名：(monitor_id, reason: str)；monitor_id 为 MonitorInfo.id
+                # reason ∈ {"window_moved", "display_change"}
+                window.on_monitor_changed(data.monitor_handle, data.reason)
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.APP_FOREGROUND:
+            if window.on_app_foreground:
+                window.on_app_foreground()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.APP_BACKGROUND:
+            if window.on_app_background:
+                window.on_app_background()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_FOCUS:
+            if window.on_window_focus:
+                window.on_window_focus()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_BLUR:
+            if window.on_window_blur:
+                window.on_window_blur()
+            event.stop_propagation()
+            return
+
+        elif event.type in (EventType.KEY_DOWN, EventType.KEY_UP):
+            self.dispatch_key_event(event)
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.CHAR_INPUT:
+            # 字符输入交给有焦点的组件
+            focused_component = self.focused_interactive_component()
+            if focused_component and hasattr(focused_component, "handle_char_input"):
+                if focused_component.handle_char_input(ord(event.key.char)):
+                    event.stop_propagation()
+                    return
+
+        elif event.type == EventType.IME_COMPOSITION_START:
+            # IME 开始组合
+            focused_component = self.focused_interactive_component()
+            if focused_component and hasattr(focused_component, "_handle_ime_composition"):
+                focused_component._handle_ime_composition("")
+                event.stop_propagation()
+                return
+
+        elif event.type == EventType.IME_PREEDIT:
+            # IME 预编辑文本变化
+            focused_component = self.focused_interactive_component()
+            if focused_component and hasattr(focused_component, "_handle_ime_composition"):
+                focused_component._handle_ime_composition(event.key.char)
+                event.stop_propagation()
+                return
+
+        elif event.type == EventType.IME_COMPOSITION_END:
+            # IME 组合结束
+            focused_component = self.focused_interactive_component()
+            if focused_component:
+                if event.key.char:  # 有文本内容
+                    if hasattr(focused_component, "_handle_ime_composition_end"):
+                        focused_component._handle_ime_composition_end(event.key.char)
+                else:
+                    if hasattr(focused_component, "_handle_ime_end_composition"):
+                        focused_component._handle_ime_end_composition()
+                event.stop_propagation()
+                return
+
+    # ==================== 分发与合成 ====================
+
+    def dispatch_event(self, event, target, bubble: bool = True):
+        """统一的事件分发入口（委托 EventDispatcher）
+
+        完整三阶段事件流：捕获（Window→目标）→ 目标 → 冒泡（目标→Window）。
+        `bubble=False` 用于合成的 MOUSE_ENTER/LEAVE（DOM 语义不冒泡）。
+        """
+        self._window._dispatcher.dispatch(event, target, bubble)
+
+    def dispatch_key_event(self, event):
+        """键盘事件统一派发（KEY_DOWN / KEY_UP 共用）
+
+        聚焦组件优先；无聚焦组件时按树遍历（深度优先，命中即停）。
+        焦点组件已被 barrier 浮层遮挡或已隐藏时先清除焦点，防止输入穿透遮罩。
+        """
+        focused = self.focused_interactive_component()
+        if focused:
+            event.target = focused
+            self.dispatch_event(event, focused)
+        else:
+            self._window._dispatcher.dispatch_key_to_tree(event)
+
+    def synthesize_click_event(self, mouse_data, target):
+        """合成点击事件（委托 ClickSynthesizer）"""
+        self._window._click_synthesizer.synthesize(mouse_data, target)
+
+    def handle_mouse_tracking(self, event, current_component):
+        """处理鼠标移入/移出追踪（委托 EventDispatcher）"""
+        self._window._dispatcher.handle_pointer_motion(event, current_component)
+
+    # ==================== 键盘 / 字符 / IME 公开入口 ====================
+
+    def handle_keyboard_event(self, event) -> bool:
+        """处理键盘事件（KEY_DOWN / KEY_UP 直呼入口）"""
+        self.dispatch_key_event(event)
+        return bool(getattr(event, "is_stopped", False))
+
+    def handle_char_input(self, char_code: int) -> bool:
+        """处理字符输入（由平台层调用）"""
+        focused_component = self.focused_interactive_component()
+
+        if focused_component and hasattr(focused_component, "handle_char_input"):
+            return bool(focused_component.handle_char_input(char_code))
+
+        return False
+
+    def handle_ime_composition(self, composition_text: str):
+        """处理 IME 组合事件（由平台层调用）"""
+        focused_component = self.focused_interactive_component()
+
+        if focused_component and hasattr(focused_component, "_handle_ime_composition"):
+            focused_component._handle_ime_composition(composition_text)
+
+    def handle_ime_composition_end(self, final_text: str):
+        """处理 IME 组合结束事件（由平台层调用）"""
+        focused_component = self.focused_interactive_component()
+
+        if focused_component and hasattr(focused_component, "_handle_ime_composition_end"):
+            focused_component._handle_ime_composition_end(final_text)
+
+    def handle_ime_end_composition(self):
+        """处理 IME 结束组合事件（由平台层调用）"""
+        focused_component = self.focused_interactive_component()
+
+        if focused_component:
+            # 重置 IME 状态
+            if hasattr(focused_component, "_ime_composition_text"):
+                focused_component._ime_composition_text = ""
+            if hasattr(focused_component, "_ime_composing"):
+                focused_component._ime_composing = False
+            # 记录 IME 结束时间，用于阻止后续 WM_CHAR
+            if hasattr(focused_component, "_ime_end_time"):
+                focused_component._ime_end_time = time.time()
+            # 触发重绘
+            focused_component.request_repaint()
+
+    # ==================== 浮层交互态校正 ====================
+
+    def is_component_interactive(self, component: Optional["Component"]) -> bool:
+        """组件当前是否可接收交互：可见、仍在窗口树内、未被 barrier 浮层遮挡。"""
+        window = self._window
+        if component is None:
+            return False
+        if not getattr(component, "visible", True):
+            return False
+        manager = window.overlay_manager
+        node: Optional["Component"] = component
+        while node is not None and node is not manager:
+            node = getattr(node, "parent", None)
+        if node is None:
+            return False
+        return not window.content_stack.is_blocked_by_opaque(component)
+
+    def focused_interactive_component(self) -> Optional["Component"]:
+        """当前焦点组件；已不可交互时清除焦点并返回 None。"""
+        window = self._window
+        focused: Optional["Component"] = window.focus_manager.get_focused_component()
+        if focused is not None and not self.is_component_interactive(focused):
+            window.focus_manager.clear_focus()
+            return None
+        return focused
+
+    def refresh_overlay_interaction(self) -> None:
+        """浮层出现/隐藏/重排后校正焦点、鼠标捕获与悬停态。
+
+        barrier 浮层出现或层级变化后，下层组件可能已被遮挡但仍持有焦点、
+        鼠标捕获或悬停状态；继续向它们派发键盘/鼠标事件会穿透遮罩。
+        非 barrier 浮层（tooltip/popover 等）不影响下层交互，校正为空操作。
+        """
+        window = self._window
+        focus_manager = getattr(window, "focus_manager", None)
+        if focus_manager is not None:
+            focused = focus_manager.get_focused_component()
+            if focused is not None and not self.is_component_interactive(focused):
+                focus_manager.clear_focus()
+
+            captured = focus_manager.get_mouse_capture()
+            if captured is not None and not self.is_component_interactive(captured):
+                focus_manager.release_mouse_capture(captured)
+
+        dispatcher = getattr(window, "_dispatcher", None)
+        if dispatcher is None:
+            return
+        last_component = dispatcher.last_component
+        if last_component is None or self.is_component_interactive(last_component):
+            return
+
+        # 悬停路径失效：沿旧路径派发 LEAVE（叶子优先）后重置追踪
+        for comp in reversed(dispatcher.ancestor_path(last_component)):
+            evt = MouseInputEvent(EventType.MOUSE_LEAVE, MouseEvent(x=-1, y=-1), source=None)
+            evt.target = comp
+            self.dispatch_event(evt, comp, bubble=False)
+        dispatcher.reset()
+
+    def mouse_capture_changed(self, captured: bool):
+        """FocusManager 鼠标捕获钩子：打通平台层 SetCapture/ReleaseCapture
+
+        逻辑捕获生效时同步调用平台 SetCapture，保证拖拽出窗口后仍能收到
+        MOUSE_MOVE / MOUSE_UP；释放时调用 ReleaseCapture 恢复常规分发。
+        """
+        window = self._window
+        if window._platform_window is None:
+            return
+        try:
+            if captured:
+                window._platform_window.capture_mouse()
+            else:
+                window._platform_window.release_mouse_capture()
+        except Exception as e:
+            logger.warning("Mouse capture sync error: %s", e)
+
+    def handle_capture_lost(self):
+        """平台通知：鼠标捕获被系统夺走（WM_CAPTURECHANGED）
+
+        清理逻辑捕获状态，避免后续鼠标事件被错误路由给已结束拖拽的组件。
+        """
+        self._window.focus_manager.release_mouse_capture()
+
+    def handle_mouse_leave(self):
+        """处理鼠标离开窗口客户区（由平台层 WM_MOUSELEAVE 调用）
+
+        对当前悬停路径上的全部组件派发 MOUSE_LEAVE（叶子优先），
+        并重置追踪状态，使鼠标重新进入时能正常触发 ENTER。
+        """
+        window = self._window
+        dispatcher = window._dispatcher
+        if not dispatcher.tracking_initialized:
+            return
+        last_component = dispatcher.take_last_component()
+        if last_component is None:
+            return
+        for comp in reversed(dispatcher.ancestor_path(last_component)):
+            evt = MouseInputEvent(EventType.MOUSE_LEAVE, MouseEvent(x=-1, y=-1), source=None)
+            evt.target = comp
+            self.dispatch_event(evt, comp, bubble=False)
+
+    # ==================== 事件注册 ====================
+
+    def register_all_events(self, window_manager) -> None:
+        """递归注册所有子组件事件处理器（平台窗口接入时调用）"""
+        window = self._window
+
+        if hasattr(window, "register_events") and callable(getattr(window, "register_events")):
+            window.register_events(window_manager)
+
+        def walk(node):
+            for child in node.all_children:
+                if hasattr(child, "register_events") and callable(getattr(child, "register_events")):
+                    child.register_events(window_manager)
+                walk(child)
+
+        walk(window)
+
+
+__all__ = ["WindowEventRouter"]

@@ -8,12 +8,7 @@ from typing import Callable, Dict, List, Optional, Tuple, Union
 from ...core import Font, Rect
 from ...core.events import EventType, ImePurpose
 from ...core.logger import logger
-from ...core.text_utils import (
-    find_next_cluster_boundary,
-    find_prev_cluster_boundary,
-    get_cluster_boundaries,
-    snap_to_cluster_boundary,
-)
+from ...core.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
@@ -21,6 +16,9 @@ from .._metrics import control_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputType
+from .input_history import InputHistory
+from .input_ime import InputImeController
+from .input_text_model import InputTextModel
 
 
 class Input(Component):
@@ -51,7 +49,9 @@ class Input(Component):
     autosize = reactive_attr(default=False, invalidates="layout")
 
     # 手写 property 依赖的私有字段类型声明（类级注解供 mypy 推断）
-    _text: str
+    _text_model: InputTextModel
+    _history: InputHistory
+    _ime: InputImeController
     _input_type: InputType
     _padding_x: Optional[int]
     _padding_y: Optional[int]
@@ -63,30 +63,43 @@ class Input(Component):
     _prefix: Optional[Component]
     _suffix: Optional[Component]
 
-    # 光标/选区状态：text setter 在 __init__ 赋值前引用，需类级注解供 mypy 推断
-    cursor_pos: int
-    selection_start: int
-    selection_end: int
-
     @property
     def text(self) -> str:
-        return self._text
+        return self._text_model.text
 
     @text.setter
     def text(self, value: str):
-        if self._text == value:
+        if self._text_model.text == value:
             return
-        self._text = value
-        # 程序化缩短文本时保证光标/选区不越界（初始化阶段属性尚未创建，用 hasattr 守卫）
-        if hasattr(self, "cursor_pos"):
-            self.cursor_pos = max(0, min(self.cursor_pos, len(value)))
-        if hasattr(self, "selection_start") and hasattr(self, "selection_end"):
-            if self.selection_start != -1 and self.selection_end != -1:
-                if self.selection_start > len(value) or self.selection_end > len(value):
-                    self.selection_start = -1
-                    self.selection_end = -1
+        # 程序化缩短文本时保证光标/选区不越界（模型内部收敛）
+        self._text_model.set_text(value)
         self._cached_content_height = 0
         self.request_layout()
+
+    # 光标/选区是文本模型的代理属性（外部读写语义不变）
+    @property
+    def cursor_pos(self) -> int:
+        return self._text_model.cursor_pos
+
+    @cursor_pos.setter
+    def cursor_pos(self, value: int):
+        self._text_model.cursor_pos = value
+
+    @property
+    def selection_start(self) -> int:
+        return self._text_model.selection_start
+
+    @selection_start.setter
+    def selection_start(self, value: int):
+        self._text_model.selection_start = value
+
+    @property
+    def selection_end(self) -> int:
+        return self._text_model.selection_end
+
+    @selection_end.setter
+    def selection_end(self, value: int):
+        self._text_model.selection_end = value
 
     @property
     def input_type(self) -> InputType:
@@ -126,7 +139,8 @@ class Input(Component):
 
     @property
     def padding_x(self) -> Optional[int]:
-        return self.effective_padding_x
+        """用户设置的原始水平内边距（None = 未设置；生效值见 effective_padding_x）。"""
+        return self._padding_x
 
     @padding_x.setter
     def padding_x(self, value: Optional[int]):
@@ -137,7 +151,8 @@ class Input(Component):
 
     @property
     def padding_y(self) -> Optional[int]:
-        return self.effective_padding_y
+        """用户设置的原始垂直内边距（None = 未设置；生效值见 effective_padding_y）。"""
+        return self._padding_y
 
     @padding_y.setter
     def padding_y(self, value: Optional[int]):
@@ -307,6 +322,11 @@ class Input(Component):
         """
         super().__init__(**kwargs)
 
+        # ✅ 状态机（T4.2 拆分）：文本/光标/选区、撤销栈、IME 组合态
+        self._text_model = InputTextModel()
+        self._history = InputHistory(limit=200)
+        self._ime = InputImeController()
+
         # 纯内部状态（无 property）
         self._resize_dragging = False
         self._resize_start_height: float = 0
@@ -320,7 +340,6 @@ class Input(Component):
         self.multiline = False
         # 手写 property 依赖字段（super 后、第一次 setter 赋值前初始化）：
         # 各 setter 有相等性守卫（守卫会先读字段）
-        self._text = ""
         self._input_type = InputType.TEXT
         self._border_radius = None
         self._padding_x = None
@@ -373,15 +392,6 @@ class Input(Component):
         self._scrollbar_drag_start_pos: float = 0
         self._scrollbar_hovered = False
         self._hovered = False
-
-        # 撤销/重做历史（_snapshot: (text, cursor_pos, selection_start, selection_end)）
-        self._undo_stack: list = []
-        self._redo_stack: list = []
-        self._history_limit = 200
-
-        self._ime_composing = False
-        self._ime_composition_text = ""
-        self._ime_end_time: float = 0
 
         self.scroll_offset_x: float = 0
         self.scroll_offset_y: float = 0
@@ -488,14 +498,33 @@ class Input(Component):
             root.focus_manager.clear_focus()
 
     def _apply_ime_settings(self):
-        """应用 IME 设置到窗口（UI Window 已提供 set_ime_allowed / set_ime_purpose）"""
-        window = self.get_root_window()
-        if not window:
-            return
-        if hasattr(window, "set_ime_allowed"):
-            window.set_ime_allowed(self._ime_allowed)
-        if hasattr(window, "set_ime_purpose"):
-            window.set_ime_purpose(self._ime_purpose)
+        """应用 IME 设置到窗口（委托 InputImeController）"""
+        self._ime.apply_settings(self.get_root_window(), self._ime_allowed, self._ime_purpose)
+
+    # IME 组合态兼容属性：Window 的通用 IME 清理路径会按属性名复位
+    @property
+    def _ime_composing(self) -> bool:
+        return self._ime.composing
+
+    @_ime_composing.setter
+    def _ime_composing(self, value: bool):
+        self._ime.composing = value
+
+    @property
+    def _ime_composition_text(self) -> str:
+        return self._ime.composition_text
+
+    @_ime_composition_text.setter
+    def _ime_composition_text(self, value: str):
+        self._ime.composition_text = value
+
+    @property
+    def _ime_end_time(self) -> float:
+        return self._ime.end_time
+
+    @_ime_end_time.setter
+    def _ime_end_time(self, value: float):
+        self._ime.end_time = value
 
     def _get_visible_text_segment(
         self, context, text: str, scroll_offset: float, visible_width: float, return_start_index: bool = False
@@ -562,10 +591,6 @@ class Input(Component):
             return "\n".join("•" * len(line) for line in actual_text.split("\n"))
 
         return actual_text
-
-    def _set_text(self, new_text: str):
-        """设置文本"""
-        self.text = new_text
 
     def _calc_line_height(self) -> int:
         return self._line_height if self._line_height > 0 else self.effective_font_size + 2
@@ -1152,39 +1177,16 @@ class Input(Component):
         self.request_repaint()
 
     def _handle_ime_composition(self, composition_text: str):
-        """处理 IME 组合文本（中文输入法）"""
-        if self.readonly or not self.enabled:
-            return
-        self._ime_composing = True
-        self._ime_composition_text = composition_text
-
-        # ✅ 更新 IME 窗口位置
-        self._set_ime_window_position()
-
-        self.request_repaint()
+        """处理 IME 组合文本（中文输入法，委托 InputImeController）"""
+        self._ime.composition(self, composition_text)
 
     def _handle_ime_composition_end(self, final_text: str):
-        """处理 IME 组合完成"""
-        import time
-
-        self._ime_composing = False
-        if final_text:
-            self._insert_text(final_text)
-        self._ime_composition_text = ""
-        self._ime_end_time = time.time()  # 记录 IME 结束时间
-        # ✅ 更新 IME 窗口位置
-        self._set_ime_window_position()
-
-        self.request_repaint()
+        """处理 IME 组合完成（委托 InputImeController）"""
+        self._ime.composition_end(self, final_text)
 
     def _handle_ime_end_composition(self):
         """处理 IME 结束组合（无文字提交，如按 Escape 取消）"""
-        import time
-
-        self._ime_composing = False
-        self._ime_composition_text = ""
-        self._ime_end_time = time.time()
-        self.request_repaint()
+        self._ime.end_composition(self)
 
     def _insert_text(self, text: str):
         """插入文本（统一方法，用于单个字符和IME）"""
@@ -1208,12 +1210,9 @@ class Input(Component):
         # 如果有选中文本，先删除
         if self.has_selection():
             self._delete_selection()
-            current_text = self._get_text()
 
         # 插入文本
-        new_text = current_text[: self.cursor_pos] + text + current_text[self.cursor_pos :]
-        self._set_text(new_text)
-        self.cursor_pos += len(text)
+        new_text = self._text_model.insert_at_cursor(text)
 
         self._notify_change_and_repaint(new_text)
 
@@ -1240,18 +1239,9 @@ class Input(Component):
             return False
 
         # 如果正在 IME 组合，忽略 WM_CHAR 消息（由 IME 完成事件处理）
-        if hasattr(self, "_ime_composing") and self._ime_composing:
-            return True  # 已处理，但不执行任何操作
-
         # 如果 IME 刚结束（100ms 内），忽略 WM_CHAR 避免重复
-        if hasattr(self, "_ime_end_time") and self._ime_end_time > 0:
-            import time
-
-            elapsed = (time.time() - self._ime_end_time) * 1000  # 转换为毫秒
-            if elapsed < 100:  # 100ms 内的 WM_CHAR 都忽略
-                return True
-            # 超过 100ms，重置时间戳
-            self._ime_end_time = 0
+        if self._ime.should_ignore_char():
+            return True
 
         # 直接插入字符
         try:
@@ -1283,165 +1273,62 @@ class Input(Component):
         self.request_repaint()
 
     def _select_word_at(self, pos: int):
-        """选中光标位置的单词（对齐到簇边界）"""
-        text = self._get_text()
-        if not text or pos < 0 or pos > len(text):
-            return
-
-        # 向左查找单词边界
-        start = pos
-        while start > 0 and not text[start - 1].isspace():
-            start -= 1
-
-        # 向右查找单词边界
-        end = pos
-        while end < len(text) and not text[end].isspace():
-            end += 1
-
-        # ✅ 对齐到簇边界
-        boundaries = get_cluster_boundaries(text)
-        self.selection_start = snap_to_cluster_boundary(start, boundaries)
-        self.selection_end = snap_to_cluster_boundary(end, boundaries)
-        self.cursor_pos = self.selection_end
-
-        self.request_repaint()
+        """选中光标位置的单词（对齐到簇边界，委托 InputTextModel）"""
+        if self._text_model.select_word_at(pos):
+            self.request_repaint()
 
     def _handle_backspace(self):
         """处理退格键（按簇删除）"""
         if self.readonly:
             return
 
-        current_text = self._get_text()
-        if self.has_selection():
+        if self._text_model.has_selection():
             self._record_history()
             self._delete_selection()
-        elif self.cursor_pos > 0:
+        elif self._text_model.cursor_pos > 0:
             self._record_history()
-            prev_boundary = find_prev_cluster_boundary(current_text, self.cursor_pos)
-            new_text = current_text[:prev_boundary] + current_text[self.cursor_pos :]
-            self._set_text(new_text)
-            self.cursor_pos = prev_boundary
-            self._notify_change_and_repaint(new_text)
+            new_text = self._text_model.backspace()
+            if new_text is not None:
+                self._notify_change_and_repaint(new_text)
 
     def _handle_delete(self):
         """处理删除键（按簇删除）"""
         if self.readonly:
             return
 
-        current_text = self._get_text()
-        if self.has_selection():
+        if self._text_model.has_selection():
             self._record_history()
             self._delete_selection()
-        elif self.cursor_pos < len(current_text):
+        elif self._text_model.cursor_pos < len(self._text_model.text):
             self._record_history()
-            next_boundary = find_next_cluster_boundary(current_text, self.cursor_pos)
-            new_text = current_text[: self.cursor_pos] + current_text[next_boundary:]
-            self._set_text(new_text)
-            self._notify_change_and_repaint(new_text)
+            new_text = self._text_model.delete_forward()
+            if new_text is not None:
+                self._notify_change_and_repaint(new_text)
 
     def _delete_selection(self):
-        """删除选中文本"""
+        """删除选中文本（委托 InputTextModel）"""
         # ✅ 只读模式下不允许修改
         if self.readonly:
             return
 
-        if not self.has_selection():
-            return
-
-        current_text = self._get_text()
-        start = min(self.selection_start, self.selection_end)
-        end = max(self.selection_start, self.selection_end)
-
-        new_text = current_text[:start] + current_text[end:]
-        self._set_text(new_text)
-        self.cursor_pos = start
-        self.selection_start = -1
-        self.selection_end = -1
-
-        self._notify_change_and_repaint(new_text)
-
-    @staticmethod
-    def _find_prev_word_boundary(text: str, pos: int) -> int:
-        """向左查找按词边界（跳过空白再跳过非空白），并对齐到簇边界。"""
-        if pos <= 0:
-            return 0
-        i = pos
-        while i > 0 and text[i - 1].isspace():
-            i -= 1
-        while i > 0 and not text[i - 1].isspace():
-            i -= 1
-        return snap_to_cluster_boundary(i, get_cluster_boundaries(text))
-
-    @staticmethod
-    def _find_next_word_boundary(text: str, pos: int) -> int:
-        """向右查找按词边界（跳过非空白再跳过空白），并对齐到簇边界。"""
-        n = len(text)
-        if pos >= n:
-            return n
-        i = pos
-        while i < n and not text[i].isspace():
-            i += 1
-        while i < n and text[i].isspace():
-            i += 1
-        return snap_to_cluster_boundary(i, get_cluster_boundaries(text))
+        new_text = self._text_model.delete_selection()
+        if new_text is not None:
+            self._notify_change_and_repaint(new_text)
 
     def _apply_cursor_move(self, target: int, shift: bool):
         """统一应用移动结果：shift=True 扩展选区，否则折叠选区。"""
-        if shift:
-            if not self.has_selection():
-                self.selection_start = self.cursor_pos
-            self.cursor_pos = target
-            self.selection_end = target
-        else:
-            self.cursor_pos = target
-            self.selection_start = -1
-            self.selection_end = -1
+        self._text_model.apply_cursor_move(target, shift)
         self.request_repaint()
 
     def _move_cursor_left(self, shift: bool = False, word: bool = False):
         """光标左移一个簇（word=True 按词），shift=True 时扩展选择"""
-        if self.cursor_pos <= 0:
-            return
-        if word:
-            new_pos = self._find_prev_word_boundary(self._get_text(), self.cursor_pos)
-        else:
-            new_pos = find_prev_cluster_boundary(self._get_text(), self.cursor_pos)
-
-        if shift:
-            if not self.has_selection():
-                self.selection_start = self.cursor_pos
-            self.cursor_pos = new_pos
-            self.selection_end = self.cursor_pos
-        elif self.has_selection():
-            self.cursor_pos = min(self.selection_start, self.selection_end)
-            self.selection_start = -1
-            self.selection_end = -1
-        else:
-            self.cursor_pos = new_pos
-        self.request_repaint()
+        if self._text_model.move_left(shift, word):
+            self.request_repaint()
 
     def _move_cursor_right(self, shift: bool = False, word: bool = False):
         """光标右移一个簇（word=True 按词），shift=True 时扩展选择"""
-        text_str = self._get_text()
-        if self.cursor_pos >= len(text_str):
-            return
-        if word:
-            new_pos = self._find_next_word_boundary(text_str, self.cursor_pos)
-        else:
-            new_pos = find_next_cluster_boundary(text_str, self.cursor_pos)
-
-        if shift:
-            if not self.has_selection():
-                self.selection_start = self.cursor_pos
-            self.cursor_pos = new_pos
-            self.selection_end = self.cursor_pos
-        elif self.has_selection():
-            self.cursor_pos = max(self.selection_start, self.selection_end)
-            self.selection_start = -1
-            self.selection_end = -1
-        else:
-            self.cursor_pos = new_pos
-        self.request_repaint()
+        if self._text_model.move_right(shift, word):
+            self.request_repaint()
 
     def _get_line_edge_target(self, to_end: bool) -> int:
         """Home/End 目标：textarea 为当前视觉行首/尾（含自动换行），否则全文首/尾。"""
@@ -1454,14 +1341,14 @@ class Input(Component):
                 font = Font(size=self.effective_font_size, weight=400)
                 visible_width = max(1, self._text_visible_width())
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
-                visual_idx, _ = self._get_cursor_visual_line_col(wrapped_lines)
+                visual_idx, _ = self._text_model.visual_line_col(wrapped_lines)
                 if visual_idx < len(wrapped_lines):
                     wl = wrapped_lines[visual_idx]
                     char_start = int(wl["char_start"])
                     return char_start + len(wl["text"]) if to_end else char_start
 
         # 降级：按逻辑行计算
-        line_idx, _ = self._get_cursor_line_and_col()
+        line_idx, _ = self._text_model.line_col()
         lines = full_text.split("\n")
         if line_idx >= len(lines):
             line_idx = len(lines) - 1
@@ -1493,7 +1380,7 @@ class Input(Component):
                 font = Font(size=self.effective_font_size, weight=400)
                 visible_width = max(1, self._text_visible_width())
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
-                visual_line_idx, col_idx = self._get_cursor_visual_line_col(wrapped_lines)
+                visual_line_idx, col_idx = self._text_model.visual_line_col(wrapped_lines)
                 if direction < 0:
                     if visual_line_idx <= 0:
                         return 0
@@ -1505,7 +1392,7 @@ class Input(Component):
                 return int(nxt["char_start"]) + min(col_idx, len(nxt["text"]))
 
         # 降级：按逻辑行移动
-        line_idx, col_idx = self._get_cursor_line_and_col()
+        line_idx, col_idx = self._text_model.line_col()
         lines = full_text.split("\n")
         if direction < 0:
             if line_idx <= 0:
@@ -1530,45 +1417,34 @@ class Input(Component):
 
     def _select_all(self):
         """全选"""
-        text_len = len(self._get_text())
-        if text_len > 0:
-            self.selection_start = 0
-            self.selection_end = text_len
-            self.cursor_pos = text_len
+        if self._text_model.select_all():
             self.request_repaint()
 
     def _snapshot(self) -> tuple:
-        return (self._text, self.cursor_pos, self.selection_start, self.selection_end)
+        return self._text_model.snapshot()
 
     def _record_history(self):
         """记录编辑前状态（清空 redo 栈），供 Ctrl+Z / Ctrl+Y 使用。"""
-        self._undo_stack.append(self._snapshot())
-        if len(self._undo_stack) > self._history_limit:
-            self._undo_stack.pop(0)
-        self._redo_stack.clear()
+        self._history.record(self._snapshot())
 
     def _apply_snapshot(self, state: tuple):
-        text, cursor_pos, sel_start, sel_end = state
+        text = state[0]
         self.text = text
-        self.cursor_pos = max(0, min(cursor_pos, len(text)))
-        self.selection_start = sel_start
-        self.selection_end = sel_end
+        self._text_model.restore(state)
         self._auto_scroll_to_cursor = True
         self._notify_change_and_repaint(text)
 
     def _undo(self):
         """撤销上一次编辑"""
-        if not self._undo_stack:
-            return
-        self._redo_stack.append(self._snapshot())
-        self._apply_snapshot(self._undo_stack.pop())
+        state = self._history.undo(self._snapshot())
+        if state is not None:
+            self._apply_snapshot(state)
 
     def _redo(self):
         """重做上一次撤销"""
-        if not self._redo_stack:
-            return
-        self._undo_stack.append(self._snapshot())
-        self._apply_snapshot(self._redo_stack.pop())
+        state = self._history.redo(self._snapshot())
+        if state is not None:
+            self._apply_snapshot(state)
 
     def _copy_to_clipboard(self):
         """复制选中文本到剪贴板"""
@@ -1617,12 +1493,9 @@ class Input(Component):
         # 如果有选中文本，先删除
         if self.has_selection():
             self._delete_selection()
-            current_text = self._get_text()
 
         # 插入文本
-        new_text = current_text[: self.cursor_pos] + text + current_text[self.cursor_pos :]
-        self._set_text(new_text)
-        self.cursor_pos += len(text)
+        new_text = self._text_model.insert_at_cursor(text)
 
         self._notify_change_and_repaint(new_text)
 
@@ -1645,7 +1518,7 @@ class Input(Component):
 
     def has_selection(self) -> bool:
         """是否有选中文本"""
-        return self.selection_start != -1 and self.selection_end != -1
+        return self._text_model.has_selection()
 
     def _get_cursor_pos_from_xy(self, x: int, y: int) -> int:
         """根据 (x, y) 坐标计算光标位置（textarea 多行，支持自动换行，对齐到簇边界）"""
@@ -1766,27 +1639,11 @@ class Input(Component):
 
     def _get_cursor_line_and_col(self) -> Tuple[int, int]:
         """返回光标所在的行号和列号 (line_index, col_index)，用于 textarea"""
-        full_text = self._get_text()
-        text_before_cursor = full_text[: self.cursor_pos]
-        line_index = text_before_cursor.count("\n")
-        last_newline = text_before_cursor.rfind("\n")
-        col_index = self.cursor_pos - (last_newline + 1) if last_newline >= 0 else self.cursor_pos
-        return line_index, col_index
+        return self._text_model.line_col()
 
     def _get_cursor_visual_line_col(self, wrapped_lines) -> Tuple[int, int]:
         """根据 wrapped_lines 返回光标所在的视觉行和列"""
-        matched_line = None
-        for wl in wrapped_lines:
-            if wl["char_start"] <= self.cursor_pos < wl["char_end"]:
-                return wl["line_index"], self.cursor_pos - wl["char_start"]
-            if self.cursor_pos == wl["char_end"] and self.cursor_pos != wl["char_start"]:
-                matched_line = wl
-        if matched_line:
-            return matched_line["line_index"], len(matched_line["text"])
-        if wrapped_lines:
-            last = wrapped_lines[-1]
-            return last["line_index"], self.cursor_pos - last["char_start"]
-        return 0, 0
+        return self._text_model.visual_line_col(wrapped_lines)
 
     def _get_cursor_x_position(self, context: Optional["IGraphicsContext"] = None) -> int:
         # 多行模式：只测量当前视觉行光标前的文本

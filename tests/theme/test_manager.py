@@ -114,6 +114,23 @@ class TestTheme:
         theme = Theme(SeedTokens(overrides={"border_radius_lg": 12}))
         assert theme.border_radius_lg == 12
 
+    def test_overrides_do_not_recompute_derived_tokens(self):
+        """方案 B：overrides 是最终覆盖，不重算派生 token（文档化语义）。"""
+        baseline = Theme(SeedTokens())
+        overridden = Theme(SeedTokens(overrides={"primary": "#FF0000"}))
+        assert overridden.primary == Color.from_hex("#FF0000")
+        # 派生链仍基于种子计算，不随最终覆盖重算
+        assert overridden.primary_light9 == baseline.primary_light9
+        assert overridden.default_hover_bg == baseline.default_hover_bg
+
+    def test_seed_change_recomputes_derived_tokens(self):
+        """通过种子改主色时派生 token 一致重算（推荐做法）。"""
+        baseline = Theme(SeedTokens())
+        themed = Theme(SeedTokens(color_primary="#FF0000"))
+        assert themed.primary == Color.from_hex("#FF0000")
+        assert themed.primary_light9 != baseline.primary_light9
+        assert themed.default_hover_bg == themed.primary_light9
+
     def test_overrides_unknown_token_raises(self):
         with pytest.raises(ValueError, match="priamry"):
             Theme(SeedTokens(overrides={"priamry": "#FF0000"}))
