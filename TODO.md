@@ -205,7 +205,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O3.1 | P1 | 服务基础设施（per-window / 生命周期 / 可注入） | O2.2 | [x] |
 | O3.2 | P1 | Message / Notification 服务 | O3.1 | [x] |
 | O3.3 | P1 | Loading 服务 | O3.1 | [x] |
-| O3.4 | P1 | Dialog 服务（confirm/info/alert） | O3.1、O4.1 | [ ] |
+| O3.4 | P1 | Dialog 服务（confirm/info/alert） | O3.1、O4.1 | [x] |
 | O3.5 | P1 | `Window` 服务属性与清理 | O3.2–O3.4 | [ ] |
 | O4.1 | P1 | Dialog / Modal / Fullscreen 组件化 | O2.3 | [x] |
 | O4.2 | P1 | Tooltip / Popover 组件化 | O2.4 | [ ] |
@@ -1383,13 +1383,30 @@ pytest: 5430 passed, 18 skipped, 8 xfailed
 
 ### 验收标准
 
-- [ ] confirm/info/alert 可关闭并回调；
-- [ ] owner 页面卸载时对话框销毁；
-- [ ] 与自定义 Dialog 组件共用同一 modal 层与 z 序。
+- [x] confirm/info/alert 可关闭并回调；
+- [x] owner 页面卸载时对话框销毁；
+- [x] 与自定义 Dialog 组件共用同一 modal 层与 z 序。
 
 ### 测试
 
 - `tests/ui/services/test_dialog_service.py`。
+
+### 实施记录（2026-10-25，O3.4 完成）
+
+- 新增 `ui/services/dialog.py`：`DialogService(OverlayService)`
+  - `confirm(content, *, title, on_confirm, on_cancel, on_close, confirm_text,
+    cancel_text, owner)` → 单组件 `Dialog(layer="modal")` → 宿主 adopt → `OverlayHandle`；
+  - `info(...)`（单按钮）与 `alert(...)`（单按钮，`confirm_text="知道了"`）；
+  - `on_close` 包装：用户回调 → 从服务清单移除 → `schedule_overlay_destroy`
+    延迟 dispose（复用命令式 Dialog 的 350ms 销毁时序，无 asyncio）；
+  - `owner` 默认 Window、可传页面；`on_dispose()` 销毁未关闭对话框。
+- `Window` 注册 `dialog` 服务工厂 + `window.dialog` 只读属性。
+- 测试：新增 `tests/ui/services/test_dialog_service.py`（11）：
+  confirm/info/alert 回调与关闭、共用 modal 层与 z 序、页面 owner 卸载销毁、
+  默认 Window owner、窗口关闭清理、双窗口隔离、服务注册；
+  `test_public_api` 两个用例（Dialog 服务 / 四服务隔离）xfail 转正。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5453 passed, 18 skipped, 6 xfailed；
+  基准 52 指标 0 回归。
 
 ---
 

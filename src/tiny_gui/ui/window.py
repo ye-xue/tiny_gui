@@ -23,6 +23,7 @@ from .core import BoxConstraints, Component
 from .event_dispatcher import EventDispatcher
 from .overlay import OverlayHandle, OverlayHost, OverlayPlacement
 from .services.base import WindowServices
+from .services.dialog import DialogService
 from .services.loading import LoadingService
 from .services.message import MessageService
 from .services.notification import NotificationService
@@ -205,6 +206,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._services.register_factory("message", MessageService)
         self._services.register_factory("notification", NotificationService)
         self._services.register_factory("loading", LoadingService)
+        self._services.register_factory("dialog", DialogService)
 
         # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
         # 层的表面生命周期 / 脏状态 / 重绘调度由渲染器（平台层）统一管理。
@@ -750,6 +752,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     def loading(self) -> LoadingService:
         """全局 loading 服务（引用计数，默认不阻塞焦点）。"""
         return cast(LoadingService, self._get_service("loading"))
+
+    @property
+    def dialog(self) -> DialogService:
+        """简单确认/提示对话框服务（与自定义 Dialog 共用 modal 层）。"""
+        return cast(DialogService, self._get_service("dialog"))
 
     def _register_all_events(self, window_manager):
         """递归注册所有子组件事件处理器（委托 WindowEventRouter）"""

@@ -222,19 +222,19 @@ class TestWindowServices:
         win.loading.show()
         win.loading.hide()
 
-    @PENDING
     def test_window_dialog_service(self):
         win = _make_window()
         handle = win.dialog.confirm("确认删除？", on_confirm=lambda: None, on_cancel=lambda: None)
         assert handle.component is not None
         handle.close()
 
-    @PENDING
     def test_services_are_per_window(self):
         win_a = _make_window()
         win_b = _make_window()
         assert win_a.message is not win_b.message
         assert win_a.dialog is not win_b.dialog
+        assert win_a.notification is not win_b.notification
+        assert win_a.loading is not win_b.loading
 
 
 # ==================== 旧公开面移除（O5.1 / O5.2） ====================

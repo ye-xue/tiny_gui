@@ -97,6 +97,11 @@
   - 命令式 `Dialog.info/success/warning/error/confirm/create` 改为惰性 adopt + 延迟 dispose
   - 新增 `test_dialog_declarative.py`（10）；迁移 `test_dialog*.py` / overlay 相关断言；门禁：ruff 0 / mypy 0（203 文件）/ pytest 5440 passed, 18 skipped, 8 xfailed
 
+- **Dialog 服务（O3.4）**：
+  - 新增 `window.dialog.confirm/info/alert`：创建单组件 Dialog（modal 层）并返回 `OverlayHandle`，结果走 `on_confirm` / `on_cancel` / `on_close` 回调（无 asyncio）
+  - 与自定义 Dialog 共用同一 `modal` 层与 z 序；`owner` 默认 Window，可传页面（页面卸载即销毁）；关闭后延迟 dispose
+  - 新增 `test_dialog_service.py`（11）；门禁：ruff 0 / mypy 0（204 文件）/ pytest 5453 passed, 18 skipped, 6 xfailed
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

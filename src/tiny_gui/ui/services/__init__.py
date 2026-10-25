@@ -6,11 +6,13 @@
 """
 
 from .base import OverlayService, WindowServices
+from .dialog import DialogService
 from .loading import LoadingService
 from .message import MessageService
 from .notification import NotificationService
 
 __all__ = [
+    "DialogService",
     "LoadingService",
     "MessageService",
     "NotificationService",
