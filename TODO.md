@@ -215,7 +215,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O5.2 | P1 | 移除 `_OverlayComponentBase` / `_overlay_layer_name` | O4 完成 | [x] |
 | O5.3 | P1 | 死代码 / 测试 / 导出清理 | O5.1–O5.2 | [x] |
 | O5.4 | P0 | 破坏性发布与迁移指南 | O5.3 | [x] |
-| O6.1 | P1 | `AGENTS.md` 重写 §1 / §9 / §13 / §20 | O5.3 | [ ] |
+| O6.1 | P1 | `AGENTS.md` 重写 §1 / §9 / §13 / §20 | O5.3 | [x] |
 | O6.2 | P1 | 文档：新 `GUIDE_overlay.md` 与渲染/事件指南 | O5.3 | [ ] |
 | O6.3 | P2 | 示例全面迁移 | O6.2 | [ ] |
 | O6.4 | P2 | ADR 状态 / 文档索引 | O6.2 | [ ] |
@@ -1941,9 +1941,42 @@ pytest: 5411 passed, 18 skipped, 0 xfailed
 
 ### 验收标准
 
-- [ ] `AGENTS.md` 无旧模型残留；
-- [ ] 新规则足以让后续 AI 不再写回旧 API；
-- [ ] 与 ADR 0004 / `GUIDE_overlay.md` 一致。
+- [x] `AGENTS.md` 无旧模型残留；
+- [x] 新规则足以让后续 AI 不再写回旧 API；
+- [x] 与 ADR 0004 / `GUIDE_overlay.md` 一致。
+
+### 实施记录（2026-10-25，O6.1 完成）
+
+- **§1 分层**：Window 行改为「`OverlayHost` 是唯一直接子组件；内容 `BaseLayer`
+  + 有序命名层；条目元数据私有」；新增两条关键规则：一棵声明树 / 两种父链、
+  z 序唯一来源。
+- **§9 事件**：新增 **§9.4 树的双重身份**：布局/绘制/命中/悬停走 `parent`，
+  捕获/冒泡/context/owner 级联走 `logical_parent`；barrier 命中三态、焦点遮挡、
+  Tab/focus_trap、外点关闭均由宿主按 z 序处理；附事件冒泡回声明页示例。
+- **§13 浮层**：整节重写为「浮层宿主（OverlayHost）与浮层组件」：
+  - 13.1 目标模型（host / BaseLayer / 命名层；z 序、约束、命中、焦点、视觉组、嵌套宿主）；
+  - 13.2 公开 API（`overlay_host`、`show_overlay`、`adopt/release/dispose`、
+    `OverlayHandle`、`Overlay`、`OverlayComponent`、`overlays`、条目查询、四服务）；
+  - 13.3 生命周期契约（惰性 adopt、release≠销毁、dispose 终态、owner 级联、窗口清理）；
+  - 13.4 窗口级服务；13.5 禁止项（旧栈 API、入栈序推导 z 序、手工定位、服务单例）。
+- **§8.4 核心能力表**：浮层接入改为 `layer=` / `OverlayComponent` / `Overlay` /
+  `show_overlay` / 服务。
+- **§20 导入源**：新增浮层公开导入清单；禁止清单加入旧栈/管理器符号。
+- **检查清单 / 陷阱表**：窗口内容行改为 layer/adopt 语义，新增「浮层服务」行；
+  陷阱新增「手工浮层入栈」「用入栈顺序推导 z 序」「服务当全局单例」。
+- **门禁基线**：表内更新为 mypy 0（202 文件）/ pytest 5411 passed；
+  文档索引改为 `GUIDE_overlay.md` + `MIGRATION_0.8.md`。
+
+**偏差**：`docs/GUIDE_implementation_patterns.md` §13/§20 的旧模型长文
+仍在——按计划由 **O6.2** 重写（其建议改动面已包含该文件）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5411 passed, 18 skipped, 0 xfailed
+```
 
 ---
 
