@@ -65,7 +65,7 @@ class WindowEventRouter:
                 # ✅ 点击浮层面板外：在目标解析前交给浮层宿主（不再依赖全屏命中）。
                 # 命中面板/barrier 时返回 False，事件继续按正常路径路由。
                 if event.type == EventType.MOUSE_DOWN and mouse_capture is None:
-                    if window.overlay_manager.handle_overlay_outside_press(mouse_data.x, mouse_data.y):
+                    if window.overlay_host.handle_overlay_outside_press(mouse_data.x, mouse_data.y):
                         window._click_synthesizer.clear_down(mouse_data.button)
                         event.stop_propagation()
                         return
@@ -362,13 +362,13 @@ class WindowEventRouter:
             return False
         if not getattr(component, "visible", True):
             return False
-        manager = window.overlay_manager
+        manager = window.overlay_host
         node: Optional["Component"] = component
         while node is not None and node is not manager:
             node = getattr(node, "parent", None)
         if node is None:
             return False
-        return not window.content_stack.is_blocked_by_opaque(component)
+        return not window.overlay_host.is_blocked_by_opaque(component)
 
     def focused_interactive_component(self) -> Optional["Component"]:
         """当前焦点组件；已不可交互时清除焦点并返回 None。"""

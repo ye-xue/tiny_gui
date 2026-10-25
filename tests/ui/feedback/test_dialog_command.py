@@ -43,12 +43,12 @@ class TestDialogCommands:
     def test_info_auto_mount_and_show(self, win):
         d = Dialog.info("提示", "内容")
         # 单组件模型（O4.1）：Dialog 自身是 modal 层条目，不再挂内容区
-        assert d.parent is not win.overlay_manager.base_layer
+        assert d.parent is not win.overlay_host.base_layer
         assert d not in win.overlay_host.base_layer.children
         assert d._is_mounted
         assert d.is_open() is True
-        assert d in win.content_stack.get_render_list()
-        entry = win.content_stack.get_entry(d)
+        assert d in list(win.overlays)
+        entry = win.overlay_host.get_entry(d)
         assert entry is not None
         assert entry.opaque is True
         assert entry.layer_name == "modal"
@@ -94,7 +94,7 @@ class TestDialogCommands:
         capture_timer["callback"]()
         assert d.parent is None
         assert d not in win.children
-        assert d not in win.content_stack.get_render_list()
+        assert d not in list(win.overlays)
 
     def test_destroy_idempotent(self, win):
         d = Dialog.info("t", "c")
@@ -108,7 +108,7 @@ class TestDialogCommands:
         d.hide()
         d.show()  # 延迟期间重新打开
         capture_timer["callback"]()
-        assert d.parent is not win.overlay_manager.base_layer
+        assert d.parent is not win.overlay_host.base_layer
         assert win.overlay_host.is_overlay_component(d) is True
         assert d._visible is True
 
@@ -144,11 +144,11 @@ class TestShowModal:
     def test_show_and_register(self, win):
         m = show_modal(child=Text(text="面板"))
         assert isinstance(m, Modal)
-        assert m.parent is win.overlay_manager.layer_for(m)
+        assert m.parent is win.overlay_host.layer_for(m)
         assert m._is_mounted
         assert m.is_open() is True
-        assert m in win.content_stack.get_render_list()
-        entry = win.content_stack.get_entry(m)
+        assert m in list(win.overlays)
+        entry = win.overlay_host.get_entry(m)
         assert entry is not None
         assert entry.opaque is True
 
@@ -159,7 +159,7 @@ class TestShowModal:
         assert closed == [1]
         capture_timer["callback"]()
         assert m.parent is None
-        assert m not in win.content_stack.get_render_list()
+        assert m not in list(win.overlays)
 
     def test_requires_window(self):
         with pytest.raises(RuntimeError, match="目标窗口"):

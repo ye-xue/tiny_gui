@@ -62,12 +62,8 @@ class FocusManager:
         # Flutter Overlay 风格：检查组件是否被 barrier 浮层遮挡
         if component is not None and self._window is not None:
             host = getattr(self._window, "overlay_host", None)
-            if host is not None:
-                if host.is_blocked_by_opaque(component):
-                    return
-            elif hasattr(self._window, "content_stack"):
-                if self._window.content_stack.is_blocked_by_opaque(component):
-                    return
+            if host is not None and host.is_blocked_by_opaque(component):
+                return
 
         old_component = self._focused_component
         self._focused_component = component

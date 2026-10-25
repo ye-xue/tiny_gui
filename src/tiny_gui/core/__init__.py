@@ -27,7 +27,6 @@ from .animation import (
 )
 from .background import BackgroundTask, run_in_background
 from .binding import bind
-from .content_stack import ContentEntry, ContentStack
 from .context import Context, create_context, use_context
 from .current_window import get_current_window, set_current_window
 from .event_loop import EventLoop, PriorityTask, TaskPriority
@@ -127,9 +126,6 @@ __all__ = [
     "RouteRecord",
     # 焦点管理
     "FocusManager",
-    # 窗口浮层栈（Z 轴管理器：浮层顺序 + barrier）
-    "ContentEntry",
-    "ContentStack",
     # 定时器管理
     "TimerManager",
     # ✅ 事件循环（统一消息处理）

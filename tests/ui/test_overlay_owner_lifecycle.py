@@ -1,6 +1,6 @@
 """浮层生命周期所有权（owner）测试
 
-浮层被宿主（OverlayManager）移入独立 ``OverlayLayer`` 后，渲染父组件不再是
+浮层被宿主（OverlayHost）移入独立 ``OverlayLayer`` 后，渲染父组件不再是
 声明者。本模块验证「渲染父组件与生命周期所有者分离」后的行为：
 
 - 自注册浮层（Modal / Notification 等 ``_OverlayComponentBase``）以声明父组件
@@ -76,8 +76,8 @@ def _routed_window(page_cls, *, shell=None):
 
 
 def _assert_overlay_gone(win, component):
-    manager = win.overlay_manager
-    assert win.content_stack.contains(component) is False
+    manager = win.overlay_host
+    assert win.overlay_host.contains(component) is False
     assert win.overlay_host.is_overlay_component(component) is False
     assert manager.layer_for(component) is None
     assert component._is_mounted is False
@@ -97,8 +97,8 @@ class TestPageOwnedOverlay:
         page = router_view.current_component
         panel = page.panel
         panel.show()
-        assert win.content_stack.contains(panel)
-        assert win.overlay_manager.layer_for(panel) is not None
+        assert win.overlay_host.contains(panel)
+        assert win.overlay_host.layer_for(panel) is not None
         assert panel.logical_parent is page
 
         router.push("/b")
@@ -116,14 +116,14 @@ class TestPageOwnedOverlay:
         panel.show()
         win.overlay_host.release(panel)  # 出栈：隐藏但保留层与实例
 
-        assert win.content_stack.contains(panel) is False
-        assert win.overlay_manager.layer_for(panel) is not None
+        assert win.overlay_host.contains(panel) is False
+        assert win.overlay_host.layer_for(panel) is not None
         assert win.overlay_host.is_overlay_component(panel) is True
 
         router.push("/b")
 
         _assert_overlay_gone(win, panel)
-        assert win.overlay_manager.is_overlay_component(panel) is False
+        assert win.overlay_host.is_overlay_component(panel) is False
 
     def test_all_overlays_of_owner_are_disposed(self, headless_runner):
         router, router_view, win = _routed_window(_PageWithTwoPanels)
@@ -133,13 +133,13 @@ class TestPageOwnedOverlay:
         page = router_view.current_component
         page.panel_a.show()
         page.panel_b.show()
-        assert win.content_stack.entry_count == 2
+        assert win.overlay_host.entry_count == 2
 
         router.push("/b")
 
         _assert_overlay_gone(win, page.panel_a)
         _assert_overlay_gone(win, page.panel_b)
-        assert win.content_stack.entry_count == 0
+        assert win.overlay_host.entry_count == 0
 
     def test_owner_cleanup_is_idempotent(self, headless_runner):
         router, router_view, win = _routed_window(_PageWithPanel)
@@ -164,7 +164,7 @@ class TestPageOwnedOverlay:
 
         # 再次卸载已卸载的 owner：不应抛异常或误删其他浮层
         page.unmount()
-        assert win.content_stack.contains(panel) is False
+        assert win.overlay_host.contains(panel) is False
 
 
 # ==================== shell / 窗口级浮层不随页面切换销毁 ====================
@@ -190,8 +190,8 @@ class TestShellOwnedOverlay:
         router.push("/b")
 
         # 页面浮层销毁，shell 浮层保留
-        assert win.content_stack.contains(shell_panel)
-        assert win.overlay_manager.layer_for(shell_panel) is not None
+        assert win.overlay_host.contains(shell_panel)
+        assert win.overlay_host.layer_for(shell_panel) is not None
         assert shell_panel._is_mounted
 
     def test_default_imperative_overlay_is_window_owned(self, headless_runner):
@@ -205,8 +205,8 @@ class TestShellOwnedOverlay:
 
         router.push("/b")
 
-        assert win.content_stack.contains(overlay)
-        assert win.overlay_manager.layer_for(overlay) is not None
+        assert win.overlay_host.contains(overlay)
+        assert win.overlay_host.layer_for(overlay) is not None
 
 
 # ==================== 命令式浮层的显式 owner ====================
@@ -272,7 +272,7 @@ class TestExistingOwnersStillCleanup:
 
         page = router_view.current_component
         child = page.portal.child
-        assert win.content_stack.contains(child)
+        assert win.overlay_host.contains(child)
         assert child.logical_parent is page.portal
 
         router.push("/b")
@@ -291,7 +291,7 @@ class TestExistingOwnersStillCleanup:
 
         dropdown = select._overlay
         assert dropdown is not None
-        assert win.content_stack.contains(dropdown)
+        assert win.overlay_host.contains(dropdown)
         assert dropdown.logical_parent is select
 
         router.push("/b")

@@ -2,8 +2,8 @@
 
 O4.4 起 ``Portal`` 是 :class:`~tiny_gui.ui.overlay.overlay.Overlay` 的兼容别名：
 把 child 采用到所属宿主的命名层（``layer="modal"`` 默认），生命周期、context
-作用域、child/layer 变化重入全部由 ``Overlay`` 统一实现——不再有手工
-``content_stack.push/pop`` 与 ``_pushed`` 状态机。
+作用域、child/layer 变化重入全部由 ``Overlay`` 统一实现——不再有手工入栈/出栈
+与 ``_pushed`` 状态机。
 
 新代码请直接使用 ``Overlay``；Portal 在 0.8 迁移指南（O5.4）中说明替换路径。
 """

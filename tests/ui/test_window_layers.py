@@ -129,7 +129,7 @@ def _add_overlay(win, runner, content_text):
 
 def _layer_of(win, component):
     """浮层组件对应的视觉组 token（OverlayLayer）。"""
-    return win.overlay_manager.layer_for(component)
+    return win.overlay_host.layer_for(component)
 
 
 @pytest.mark.characterization
@@ -214,7 +214,7 @@ class TestLayeredWindowRendering:
         overlay = _add_overlay(win, runner, "popup")
         overlay.request_repaint()
 
-        win.content_stack.pop(overlay)
+        win.overlay_host.release(overlay)
         renderer.frames.clear()
         runner.pump_frame()
 

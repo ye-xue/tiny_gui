@@ -6,7 +6,7 @@
   未锚定子组件 loose + ``(0, 0)``、锚定条目按 placement 落位；
 - 调整层顺序即调整 z 序（无需其他 API）；
 - 嵌套 host 的内层浮层只在自身作用域命中/绘制；
-- Window 只持有 ``OverlayHost``（``OverlayManager`` 仅过渡期只读别名）；
+- Window 只持有 ``OverlayHost``（旧只读别名已删除）；
 - 一个命名层一个视觉组 token，层内多个条目共享 token、按子序命中。
 """
 
@@ -59,9 +59,9 @@ class TestWindowUsesHost:
         win, _runner = _make_window(headless_runner)
         assert win._children == [win.overlay_host]
         assert isinstance(win.overlay_host, OverlayHost)
-        # 过渡期只读别名（O5.1 删除）
-        assert win.overlay_manager is win.overlay_host
-        assert win.content_stack is win.overlay_host.stack
+        # O5.1：旧只读别名已删除
+        assert not hasattr(win, "overlay_manager")
+        assert not hasattr(win, "content_stack")
 
     def test_default_layers_follow_documentation_order(self, headless_runner):
         win, _runner = _make_window(headless_runner)

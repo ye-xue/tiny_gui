@@ -1,7 +1,6 @@
 """Tooltip / Popover 组件化（O4.2）
 
-- 气泡按 ``layer="tooltip"`` / ``"popover"`` 采用到宿主命名层，不再手工
-  ``content_stack.push/pop``；
+- 气泡按 ``layer="tooltip"`` / ``"popover"`` 采用到宿主命名层，不再手工入栈；
 - ``open`` 声明式属性（True/False）驱动 adopt/release；
 - 锚点跟随 / 翻转夹取 / 外点关闭 / 箭头方向行为不回退。
 """
@@ -32,7 +31,7 @@ class TestTooltipComponent:
         layer = win.overlay_host.layer_for(bubble)
         assert layer is not None and layer.name == "tooltip"
         assert bubble.logical_parent is tooltip
-        assert win.content_stack.contains(bubble) is True
+        assert win.overlay_host.contains(bubble) is True
 
     def test_close_releases_entry_but_keeps_bubble(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -47,7 +46,7 @@ class TestTooltipComponent:
         runner.pump_frame()
 
         assert tooltip.open is False
-        assert win.content_stack.contains(bubble) is False
+        assert win.overlay_host.contains(bubble) is False
         assert win.overlay_host.layer_for(bubble) is layer  # 复用保留层
         assert bubble.visible is False
 
@@ -95,7 +94,7 @@ class TestPopoverComponent:
         assert bubble is not None
         layer = win.overlay_host.layer_for(bubble)
         assert layer is not None and layer.name == "popover"
-        assert win.content_stack.get_entry(bubble).dismiss_on_outside_click is True
+        assert win.overlay_host.get_entry(bubble).dismiss_on_outside_click is True
 
     def test_outside_click_still_dismisses(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -110,7 +109,7 @@ class TestPopoverComponent:
 
         assert popover.open is False
         assert bubble.visible is False
-        assert win.content_stack.contains(bubble) is False
+        assert win.overlay_host.contains(bubble) is False
 
     def test_unmount_disposes_bubble(self, headless_runner):
         win, runner = _make_window(headless_runner)

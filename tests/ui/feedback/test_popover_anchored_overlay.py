@@ -50,7 +50,7 @@ class TestPopoverAnchoredOverlay:
         popover._show_popover()
         runner.pump_frame()
         bubble = popover._overlay
-        layer = window.overlay_manager.layer_for(bubble)
+        layer = window.overlay_host.layer_for(bubble)
 
         assert bubble.offset_y + bubble.height <= host_y
         assert layer.resolved_side.value == "top"
@@ -175,5 +175,5 @@ class TestPopoverAnchoredOverlay:
         runner.pump_frame()
 
         assert bubble.offset_y + bubble.height <= host_y
-        layer = window.overlay_manager.layer_for(bubble)
+        layer = window.overlay_host.layer_for(bubble)
         assert layer.resolved_side.value == "top"

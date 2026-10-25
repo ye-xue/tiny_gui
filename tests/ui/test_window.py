@@ -272,7 +272,7 @@ class TestOverlayLifecycleCleanup:
         win = Window(title="T", width=400, height=300)
         headless_runner(win)
         tracker = _OverlayTracker()
-        win.content_stack.push(tracker, layer_name="dropdown")
+        win.show_overlay(tracker, layer="dropdown")
         assert tracker._is_mounted is True
         assert tracker.lifecycle == ["on_mount"]
 
@@ -280,7 +280,7 @@ class TestOverlayLifecycleCleanup:
         win = Window(title="T", width=400, height=300)
         runner = headless_runner(win)
         tracker = _OverlayTracker()
-        win.content_stack.push(tracker, layer_name="dropdown")
+        win.show_overlay(tracker, layer="dropdown")
 
         win.unmount()
         assert tracker._is_mounted is False

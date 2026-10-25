@@ -249,7 +249,7 @@ def anchor_edge_point(anchor_rect: AnchorRect, side: Union[OverlaySide, str]) ->
 
 @dataclass(frozen=True)
 class OverlayPlacement:
-    """锚定浮层放置描述（挂在 ``ContentEntry.placement``，由 OverlayLayer 解析）。
+    """锚定浮层放置描述（挂在浮层条目元数据上，由 OverlayLayer 解析）。
 
     Attributes:
         anchor: 锚点组件（其窗口矩形在每次布局时重新计算）。

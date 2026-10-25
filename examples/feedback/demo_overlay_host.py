@@ -3,12 +3,12 @@
 """
 OverlayHost / show_overlay 完整演示
 
-展示 C 方案（Window → OverlayManager → OverlayLayer）的核心用法：
+展示目标模型（Window → OverlayHost → 命名 OverlayLayer）的核心用法：
 
 1. 自定义浮层就是普通 Component：由独立 OverlayLayer 承载，参与布局 / 命中 / 卸载
 2. window.show_overlay(...) 返回 OverlayHandle：close() 隐藏复用，dispose() 销毁
 3. barrier=True / False 的交互差异（非模态提示点击外部会穿透）
-4. 内置 Select 的下拉浮层与 manager / layer 模型共存
+4. 内置 Select 的下拉浮层与 host / layer 模型共存
 
 运行：
     python examples/feedback/demo_overlay_host.py
@@ -208,7 +208,7 @@ def create_demo_window():
         height=620,
         children=[ListView(padding=20, child=content)],
     )
-    # 内置 Select 的 dropdown 浮层会在点击时由 content_stack 入栈并创建独立 OverlayLayer
+    # 内置 Select 的 dropdown 浮层会在点击时由宿主 adopt 到 dropdown 命名层
     return window
 
 

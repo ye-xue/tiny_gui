@@ -91,11 +91,11 @@ class TestCloseReopen:
         )
         handle.close()
 
-        entry = win.content_stack.get_entry(panel)
+        entry = win.overlay_host.get_entry(panel)
         assert entry is None  # 出栈后无条目，但层内实例保留
         win.show_overlay(panel, layer="popover", placement=placement)
 
-        entry = win.content_stack.get_entry(panel)
+        entry = win.overlay_host.get_entry(panel)
         assert entry is not None and entry.placement is placement
         assert win.overlay_host.layer_for(panel).placement is placement
 
@@ -235,5 +235,5 @@ class TestCascadeAndWindowClose:
 
         assert win.overlay_host.layer_for(first) is None
         assert win.overlay_host.layer_for(second) is None
-        assert win.content_stack.entry_count == 0
+        assert win.overlay_host.entry_count == 0
         assert first._is_mounted is False and second._is_mounted is False

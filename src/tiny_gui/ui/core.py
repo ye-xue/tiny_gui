@@ -1219,7 +1219,7 @@ class Component:
         if self._is_mounted:
             try:
                 # 迭代快照：子组件 unmount 可能经浮层生命周期级联移除其他树节点
-                # （owner 销毁名下浮层 → OverlayManager 从 _children 摘层）
+                # （owner 销毁名下浮层 → OverlayHost 从 _children 摘层）
                 for child in list(self.all_children):
                     if hasattr(child, "unmount"):
                         try:
@@ -1261,8 +1261,6 @@ class Component:
         # 生命周期所有权（O1.3）：浮层被采用后已脱离本组件的 ``_children``，
         # 无法随树卸载；按 logical_parent 级联销毁名下浮层（含 release 保留实例）。
         host = getattr(window, "overlay_host", None)
-        if host is None:
-            host = getattr(window, "overlay_manager", None)
         dispose_owned = getattr(host, "dispose_owned_by", None)
         if dispose_owned is not None:
             dispose_owned(self)

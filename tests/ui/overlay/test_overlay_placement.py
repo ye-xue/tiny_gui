@@ -5,7 +5,7 @@
 - OverlayLayer 锚定布局：面板尺寸由内容决定、resize 跟随、match_anchor_width；
 - 命中裁剪：锚定条目只命中面板矩形，非 barrier 外点落到内容区；
 - 点击外部关闭：dismiss 条目消费 MOUSE_DOWN，barrier / 非 dismiss 条目不受影响；
-- ContentEntry / Window.show_overlay 的 placement 透传。
+- 条目元数据 / Window.show_overlay 的 placement 透传。
 """
 
 import pytest
@@ -164,7 +164,7 @@ class TestPlacementLayout:
 
         assert (panel.offset_x, panel.offset_y) == (20, 54)
         assert (panel.width, panel.height) == (120, 80)
-        layer = win.overlay_manager.layer_for(panel)
+        layer = win.overlay_host.layer_for(panel)
         assert (layer.width, layer.height) == (win.width, win.height)
         assert (layer.offset_x, layer.offset_y) == (0, 0)
         assert layer.placement is placement
@@ -414,10 +414,10 @@ class TestPlacementPassthrough:
         )
         runner.pump_frame()
 
-        entry = win.content_stack.get_entry(panel)
+        entry = win.overlay_host.get_entry(panel)
         assert entry.placement is placement
         assert entry.dismiss_on_outside_click is True
-        assert win.overlay_manager.layer_for(panel).placement is placement
+        assert win.overlay_host.layer_for(panel).placement is placement
 
     def test_push_accepts_placement_directly(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -425,17 +425,17 @@ class TestPlacementPassthrough:
         panel = _Probe(preferred=(120, 80))
         placement = OverlayPlacement(anchor=anchor)
 
-        win.content_stack.push(
+        win.show_overlay(
             panel,
-            layer_name="dropdown",
+            layer="dropdown",
             owner=win,
             placement=placement,
             dismiss_on_outside_click=True,
         )
         runner.pump_frame()
 
-        assert win.content_stack.get_entry(panel).placement is placement
-        assert win.overlay_manager.layer_for(panel).placement is placement
+        assert win.overlay_host.get_entry(panel).placement is placement
+        assert win.overlay_host.layer_for(panel).placement is placement
         assert (panel.offset_x, panel.offset_y) == (20, 54)
 
 
@@ -563,6 +563,6 @@ class TestResolvedSideNotification:
         )
         runner.pump_frame()
 
-        layer = win.overlay_manager.layer_for(panel)
+        layer = win.overlay_host.layer_for(panel)
         assert layer.resolved_side == OverlaySide.TOP
         assert panel.resolved_sides == [OverlaySide.TOP]

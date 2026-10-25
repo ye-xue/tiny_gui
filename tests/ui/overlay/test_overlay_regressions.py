@@ -65,7 +65,7 @@ class TestAnchoredOverlayResizeScrollDpi:
         runner.resize(400, 140)
         runner.pump_frame()
         assert panel.offset_y == 4
-        assert win.overlay_manager.layer_for(panel).resolved_side == OverlaySide.TOP
+        assert win.overlay_host.layer_for(panel).resolved_side == OverlaySide.TOP
 
     def test_page_scroll_moves_panel_with_anchor(self, headless_runner):
         win, runner = _window(headless_runner)
@@ -148,7 +148,7 @@ class TestMultiOverlayStacking:
 
         # 层顺序 = z 序：popover 层在 tooltip 层之下（与入栈先后无关）
         assert win.overlays == (lower, upper)
-        visual = win.overlay_manager.visual_layers()
+        visual = win.overlay_host.visual_layers()
         assert [layer.child for _token, layer in visual[1:]] == [lower, upper]
 
     def test_barrier_blocks_lower_overlay_and_content(self, headless_runner):
@@ -184,13 +184,13 @@ class TestOwnerCascadeOnParentUnmount:
         select._open_dropdown()
         runner.pump_frame()
         overlay = select._overlay
-        assert win.content_stack.contains(overlay) is True
+        assert win.overlay_host.contains(overlay) is True
 
         win.remove_child(select)
         runner.pump_frame()
 
-        assert win.content_stack.contains(overlay) is False
-        assert win.overlay_manager.layer_for(overlay) is None
+        assert win.overlay_host.contains(overlay) is False
+        assert win.overlay_host.layer_for(overlay) is None
 
     def test_picker_panel_disposed_with_picker(self, headless_runner):
         win, runner = _window(headless_runner)
@@ -200,12 +200,12 @@ class TestOwnerCascadeOnParentUnmount:
         picker._show_panel()
         runner.pump_frame()
         overlay = picker._overlay
-        assert overlay is not None and win.content_stack.contains(overlay) is True
+        assert overlay is not None and win.overlay_host.contains(overlay) is True
 
         win.remove_child(picker)
         runner.pump_frame()
 
-        assert win.overlay_manager.layer_for(overlay) is None
+        assert win.overlay_host.layer_for(overlay) is None
 
     def test_tooltip_bubble_disposed_with_host(self, headless_runner):
         win, runner = _window(headless_runner)
@@ -220,7 +220,7 @@ class TestOwnerCascadeOnParentUnmount:
         win.remove_child(tooltip)
         runner.pump_frame()
 
-        assert win.overlay_manager.layer_for(bubble) is None
+        assert win.overlay_host.layer_for(bubble) is None
 
     def test_popover_bubble_disposed_with_host(self, headless_runner):
         win, runner = _window(headless_runner)
@@ -235,4 +235,4 @@ class TestOwnerCascadeOnParentUnmount:
         win.remove_child(popover)
         runner.pump_frame()
 
-        assert win.overlay_manager.layer_for(bubble) is None
+        assert win.overlay_host.layer_for(bubble) is None

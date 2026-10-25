@@ -91,12 +91,12 @@ class TestFocusOcclusion:
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
 
-        assert win.content_stack.is_blocked_by_opaque(inner) is True
+        assert win.overlay_host.is_blocked_by_opaque(inner) is True
         win.focus_manager.request_focus(inner)
         assert win.focus_manager.get_focused() is None
 
         c1 = modal._children[0]._children[0]
-        assert win.content_stack.is_blocked_by_opaque(c1) is False
+        assert win.overlay_host.is_blocked_by_opaque(c1) is False
         win.focus_manager.request_focus(c1)
         assert win.focus_manager.get_focused() is c1
 
@@ -111,8 +111,8 @@ class TestFocusOcclusion:
         runner.pump_frame()
 
         # loading 在 modal 之下 → 被遮挡；tooltip 在 modal 之上 → 不受影响
-        assert win.content_stack.is_blocked_by_opaque(lower) is True
-        assert win.content_stack.is_blocked_by_opaque(upper) is False
+        assert win.overlay_host.is_blocked_by_opaque(lower) is True
+        assert win.overlay_host.is_blocked_by_opaque(upper) is False
         win.focus_manager.request_focus(lower)
         assert win.focus_manager.get_focused() is None
         win.focus_manager.request_focus(upper)
@@ -129,7 +129,7 @@ class TestFocusOcclusion:
         modal.hide()
         runner.pump_frame()
 
-        assert win.content_stack.is_blocked_by_opaque(inner) is False
+        assert win.overlay_host.is_blocked_by_opaque(inner) is False
         win.focus_manager.request_focus(inner)
         assert win.focus_manager.get_focused() is inner
 

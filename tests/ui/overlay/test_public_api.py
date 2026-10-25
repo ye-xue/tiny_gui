@@ -8,8 +8,7 @@
 - 尚未实现的能力用 ``pytest.mark.xfail(strict=True, reason=...)`` 标记：
   当前必须**以「未实现」方式失败**（ImportError / AttributeError / TypeError），
   实现完成后 strict xfail 会变成 XPASS 失败，强制在对应任务里移除标记；
-- 旧公开面（``ContentStack`` / ``ContentEntry`` / ``OverlayManager`` /
-  ``window.content_stack`` / ``window.overlay_manager`` / ``_overlay_layer_name``）
+- 旧公开面（栈 / 条目 / 管理器类名、窗口只读栈入口、类属性浮层身份）
   在 O5 删除，同属本契约。
 
 任务映射：
@@ -64,7 +63,7 @@ class TestExistingPublicSurface:
 
         handle.dispose()
         assert handle.is_open is False
-        assert win.overlay_manager.layer_for(panel) is None
+        assert win.overlay_host.layer_for(panel) is None
 
     def test_overlays_is_readonly_tuple(self):
         win = _make_window()
@@ -88,7 +87,6 @@ class TestExistingPublicSurface:
         placement = OverlayPlacement(anchor=None, margin=4)
         assert placement.resolve((100, 50), (400, 300))[2].value in ("top", "bottom", "left", "right")
 
-    @PENDING
     def test_overlay_placement_exported_from_ui(self):
         from tiny_gui.ui import OverlayPlacement  # noqa: F401
 
@@ -183,11 +181,11 @@ class TestImperativeHandleContract:
         win = _make_window()
         panel = Text("panel")
         handle = win.show_overlay(panel, layer="tooltip")
-        layer = win.overlay_manager.layer_for(panel)
+        layer = win.overlay_host.layer_for(panel)
         handle.close()
         assert handle.is_open is False
         win.show_overlay(panel, layer="tooltip")
-        assert win.overlay_manager.layer_for(panel) is layer
+        assert win.overlay_host.layer_for(panel) is layer
         handle.dispose()
 
     def test_show_overlay_cannot_steal_component_from_another_host(self):
@@ -241,22 +239,19 @@ class TestWindowServices:
 
 
 class TestLegacyPublicSurfaceRemoved:
-    @PENDING
-    def test_content_stack_not_exported_from_core(self):
+    def test_legacy_stack_not_exported_from_core(self):
         import tiny_gui.core as core
 
         assert not hasattr(core, "ContentStack")
         assert not hasattr(core, "ContentEntry")
         assert "ContentStack" not in getattr(core, "__all__", ())
 
-    @PENDING
-    def test_window_has_no_content_stack_or_overlay_manager(self):
+    def test_window_has_no_legacy_stack_accessors(self):
         win = _make_window()
         assert not hasattr(win, "content_stack")
         assert not hasattr(win, "overlay_manager")
 
-    @PENDING
-    def test_overlay_manager_not_exported(self):
+    def test_legacy_manager_name_not_exported(self):
         import tiny_gui.ui.overlay as overlay_pkg
 
         assert not hasattr(overlay_pkg, "OverlayManager")

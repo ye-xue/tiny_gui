@@ -211,7 +211,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O4.2 | P1 | Tooltip / Popover 组件化 | O2.4 | [x] |
 | O4.3 | P1 | Select / Menu / Picker 迁移 | O2.4 | [x] |
 | O4.4 | P1 | `Portal` → `Overlay` | O2.1 | [x] |
-| O5.1 | P0 | 删除/隐藏 `ContentStack` / `OverlayManager` 公开面 | O4 完成 | [ ] |
+| O5.1 | P0 | 删除/隐藏 `ContentStack` / `OverlayManager` 公开面 | O4 完成 | [x] |
 | O5.2 | P1 | 移除 `_OverlayComponentBase` / `_overlay_layer_name` | O4 完成 | [ ] |
 | O5.3 | P1 | 死代码 / 测试 / 导出清理 | O5.1–O5.2 | [ ] |
 | O5.4 | P0 | 破坏性发布与迁移指南 | O5.3 | [ ] |
@@ -1662,10 +1662,63 @@ pytest: 5440 passed, 18 skipped, 8 xfailed
 
 ### 验收标准
 
-- [ ] `from tiny_gui.core import ContentStack` 失败；
-- [ ] `window.overlay_manager` / `window.content_stack` 不存在；
-- [ ] `window.show_overlay` / `overlays` / 服务可用；
-- [ ] 全仓 `grep` 无公开引用残留（历史 ADR/CHANGELOG 除外）。
+- [x] `from tiny_gui.core import ContentStack` 失败；
+- [x] `window.overlay_manager` / `window.content_stack` 不存在；
+- [x] `window.show_overlay` / `overlays` / 服务可用；
+- [x] 全仓 `grep` 无公开引用残留（历史 ADR/CHANGELOG 除外）。
+
+### 实施记录（2026-10-25，O5.1 完成）
+
+**移除的公开面**：
+
+- `tiny_gui.core` 不再导出 `ContentStack` / `ContentEntry`（`import` 失败）；
+- 删除 `ui/overlay_host.py`（旧宿主 Protocol）与 `ui/overlay/overlay_manager.py`
+  （旧别名模块）；`tiny_gui.ui.OverlayHost` 现在是宿主**组件**本身，
+  同时导出 `Overlay` / `OverlayHandle` / `OverlayPlacement` / `OverlaySide`；
+- 删除 `Window.content_stack` / `Window.overlay_manager` 只读适配；
+  `window.overlays` / `show_overlay` / 四服务保持可用；
+- `ui.overlay.OverlayManager` 别名与 `__all__` 条目删除。
+
+**过渡期私有化（O5.3 删除）**：
+
+- 账本模块迁到 `core/_overlay_ledger.py`，类名 `_OverlayLedger` /
+  `_OverlayLedgerEntry`（只被 `OverlayHost` 内部引用，不再导出）；
+- `OverlayHost` 提供查询 API 取代旧栈只读面：`entries` / `entry_count` /
+  `contains` / `get_entry` / `get_render_list` / `move_to_front` /
+  `move_to_back` / `clear`（内部转发私有账本）。
+
+**调用面迁移**：
+
+- 生产代码：`window_events` / `window_pipeline` / `focus_manager` /
+  `ui/core.py` / `_overlay_base.py` / `window.py` 改用 `overlay_host`；
+- 测试：查询入口统一 `win.content_stack` / `win.overlay_manager` →
+  `win.overlay_host`；命令式入栈改为 `show_overlay`，出栈改
+  `host.release`，销毁改 `host.dispose`；核心账本单测改为私有导入；
+- 旧 `tests/ui/test_window_content_stack.py`（61 个旧模型用例）删除，新增
+  `tests/ui/overlay/test_host_window_integration.py`（12）覆盖：单 host 结构、
+  内容操作、show/release/dispose、barrier 命中、层序/z 序、resize、
+  unmount/close 清理、焦点遮挡；
+- `test_overlay_manager.py` 更名 `test_overlay_layers.py`；
+  `test_public_api` 4 个旧面 xfail 转正（剩 2 个 O5.2 项）。
+
+**已知偏差**：
+
+1. 私有账本暂留（`host.stack` 属性 + 查询 API）——O5.3 删除；
+2. `Window.children` 仍是「内容 + 浮层」兼容扁平视图——O5.3 收敛为内容区只读视图；
+3. `docs/GUIDE_implementation_patterns.md` §13/§20 与 `AGENTS.md` §13 仍描述旧模型
+   ——O6.1 / O6.2 定稿（`docs/GUIDE_content_stack.md` 已改为迁移重定向页）；
+4. `test_public_api` 的「旧面已删除」守护用例保留旧符号字符串（仅用于
+   `hasattr` / `__all__` 断言，属验收保护）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5455 passed, 18 skipped, 2 xfailed
+基准:   首轮 S1/S12 的 P99 尾噪（+21% / +28%）复跑 3 次均 0 回归
+        （52 指标主基准同轮 0 回归；P99 单次尾噪与 O3.2 记录一致）
+```
 
 ---
 

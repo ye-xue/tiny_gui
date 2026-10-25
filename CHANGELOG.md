@@ -123,6 +123,14 @@
   - `Overlay` 内部释放不进入终态（包装器重挂载可复用 child），并校验 child 类型
   - 新增 `test_portal_overlay_equivalence.py`（7）；门禁：ruff 0 / mypy 0（204 文件）/ pytest 5479 passed, 18 skipped, 6 xfailed
 
+- **BREAKING：删除旧浮层栈 / 管理器公开面（O5.1）**：
+  - `tiny_gui.core` 不再导出 `ContentStack` / `ContentEntry`；`from tiny_gui.core import ContentStack` 会 `ImportError`
+  - 删除 `Window.content_stack` / `Window.overlay_manager` 只读适配；保留 `window.overlays` / `show_overlay` / 四个窗口服务
+  - 删除 `ui/overlay_host.py` 旧协议与 `ui/overlay/overlay_manager.py` 兼容别名；`tiny_gui.ui.OverlayHost` 现在是宿主组件，并新增导出 `Overlay` / `OverlayHandle` / `OverlayPlacement` / `OverlaySide`
+  - 账本私有化为 `core/_overlay_ledger.py`（`_OverlayLedger` / `_OverlayLedgerEntry`，O5.3 删除）；宿主新增查询 API `entries` / `entry_count` / `contains` / `get_entry` / `get_render_list` / `move_to_front` / `move_to_back` / `clear`
+  - 迁移：`show_overlay` 取代手工入栈，`host.release` 取代出栈，`host.dispose` 取代销毁；旧栈集成测试替换为 `test_host_window_integration.py`（12）
+  - 门禁：ruff 0 / mypy 0（202 文件）/ pytest 5455 passed, 18 skipped, 2 xfailed；基准 52 指标 0 回归（P99 单轮尾噪复跑 3 次 0 回归）
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

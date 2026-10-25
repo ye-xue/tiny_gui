@@ -1,11 +1,11 @@
-"""单窗口内的多浮层叠加测试（ContentStack 方案）
+"""单窗口内的多浮层叠加测试（宿主命名层）
 
-验证 ContentStack 在单窗口内通过浮层栈实现"多面板并存"的交互体验。
+验证 _OverlayLedger 在单窗口内通过浮层栈实现"多面板并存"的交互体验。
 设计依据：D2D factory 是 SINGLE_THREADED,真多窗口并发不可行,
-ContentStack 是推荐的替代方案。
+_OverlayLedger 是推荐的替代方案。
 
 验证场景：
-  - 多个浮层同时存在于一个 ContentStack
+  - 多个浮层同时存在于一个 _OverlayLedger
   - 关闭任意浮层后,其他浮层仍正常渲染/接收事件
   - 各浮层有独立状态,互不影响
   - 浮层生命周期管理(push/pop/remove/clear)保持栈结构一致性
@@ -14,7 +14,7 @@ ContentStack 是推荐的替代方案。
 """
 
 
-from tiny_gui.core.content_stack import ContentStack
+from tiny_gui.core._overlay_ledger import _OverlayLedger
 
 
 class _Panel:
@@ -53,8 +53,8 @@ class TestMultiPanelConcurrency:
     """多浮层并存 + 任意顺序关闭（核心场景）"""
 
     def test_multiple_panels_coexist(self):
-        """多个浮层同时存在于一个 ContentStack"""
-        stack = ContentStack()
+        """多个浮层同时存在于一个 _OverlayLedger"""
+        stack = _OverlayLedger()
         a, b, c = _Panel("A"), _Panel("B"), _Panel("C")
         for p in (a, b, c):
             stack.push(p, layer_name="popover")
@@ -70,9 +70,9 @@ class TestMultiPanelConcurrency:
 
         对应原 test_delegation_consistent_before_and_after_first_closed：
         关闭首个窗口后,其他窗口仍能调用进程级方法。
-        ContentStack 等价：关闭首个浮层后,其余浮层仍在 render_list 中。
+        _OverlayLedger 等价：关闭首个浮层后,其余浮层仍在 render_list 中。
         """
-        stack = ContentStack()
+        stack = _OverlayLedger()
         a, b, c = _Panel("A"), _Panel("B"), _Panel("C")
         for p in (a, b, c):
             stack.push(p, layer_name="popover")
@@ -86,7 +86,7 @@ class TestMultiPanelConcurrency:
 
     def test_close_middle_panel_order_preserved(self):
         """关闭中间浮层后,其余浮层顺序保持一致"""
-        stack = ContentStack()
+        stack = _OverlayLedger()
         a, b, c = _Panel("A"), _Panel("B"), _Panel("C")
         for p in (a, b, c):
             stack.push(p, layer_name="popover")
@@ -97,7 +97,7 @@ class TestMultiPanelConcurrency:
 
     def test_close_last_panel_others_remain(self):
         """关闭最后一个浮层后,前面的浮层仍存在"""
-        stack = ContentStack()
+        stack = _OverlayLedger()
         a, b, c = _Panel("A"), _Panel("B"), _Panel("C")
         for p in (a, b, c):
             stack.push(p, layer_name="popover")
@@ -110,7 +110,7 @@ class TestMultiPanelConcurrency:
 
         对应原 test_concurrent_lifecycle_simulation 的三窗口并发场景。
         """
-        stack = ContentStack()
+        stack = _OverlayLedger()
         panels = [_Panel(f"P{i}") for i in range(5)]
         for p in panels:
             stack.push(p, layer_name="popover")
@@ -134,7 +134,7 @@ class TestMultiPanelConcurrency:
 
     def test_close_nonexistent_panel_no_error(self):
         """关闭不存在的浮层不报错（健壮性）"""
-        stack = ContentStack()
+        stack = _OverlayLedger()
         stack.push(_Panel("A"), layer_name="popover")
         # 不在栈中的面板 pop 不应抛错
         stack.pop(_Panel("nonexistent"))
@@ -145,7 +145,7 @@ class TestMultiPanelConcurrency:
 
         对应托盘场景：主窗口关闭后重新创建,栈关系重新建立。
         """
-        stack = ContentStack()
+        stack = _OverlayLedger()
         a = _Panel("A")
         stack.push(a, layer_name="popover")
         stack.pop(a)
@@ -162,9 +162,9 @@ class TestMultiPanelConcurrency:
         """clear 清空所有浮层（对应 shutdown_system）
 
         对应原 test_last_window_close_triggers_shutdown_system：
-        所有窗口关闭后才触发 shutdown。ContentStack 等价：clear 清空全部。
+        所有窗口关闭后才触发 shutdown。_OverlayLedger 等价：clear 清空全部。
         """
-        stack = ContentStack()
+        stack = _OverlayLedger()
         for i in range(5):
             stack.push(_Panel(f"P{i}"), layer_name="popover")
         assert stack.entry_count == 5
@@ -175,7 +175,7 @@ class TestMultiPanelConcurrency:
 
     def test_entry_remove_self(self):
         """通过 entry.remove() 自移除（对应子窗口自关闭）"""
-        stack = ContentStack()
+        stack = _OverlayLedger()
         a, b = _Panel("A"), _Panel("B")
         stack.push(a, layer_name="popover")
         stack.push(b, layer_name="popover")
@@ -220,7 +220,7 @@ class TestMultiPanelStateIsolation:
         b.increment()
         c.set_text("preserved")
 
-        stack = ContentStack()
+        stack = _OverlayLedger()
         for p in (a, b, c):
             stack.push(p, layer_name="popover")
 
@@ -233,7 +233,7 @@ class TestMultiPanelStateIsolation:
     def test_panel_close_callback_called_only_on_close(self):
         """浮层关闭回调只在关闭时触发,不影响其他浮层"""
         a, b, c = _Panel("A"), _Panel("B"), _Panel("C")
-        stack = ContentStack()
+        stack = _OverlayLedger()
         for p in (a, b, c):
             stack.push(p, layer_name="popover")
 
@@ -252,9 +252,9 @@ class TestMultiPanelLifecycleSimulation:
     def test_demo_flow_register_query_close_query(self):
         """完整流程:注册 A/B/C → 查询活跃数 → 关闭 A → 再查询 → 关闭所有
 
-        验证 ContentStack 生命周期管理的一致性。
+        验证 _OverlayLedger 生命周期管理的一致性。
         """
-        stack = ContentStack()
+        stack = _OverlayLedger()
         panels = {name: _Panel(name) for name in ("A", "B", "C")}
 
         # 1. 注册 A/B/C（对应 spawn 3 个子窗口）
@@ -284,7 +284,7 @@ class TestMultiPanelLifecycleSimulation:
 
         验证多浮层并存时不同 layer 的 opaque 行为正确。
         """
-        stack = ContentStack()
+        stack = _OverlayLedger()
         bg = _Panel("bg")
         popover = _Panel("popover")
         modal = _Panel("modal")
@@ -310,9 +310,9 @@ class TestMultiPanelLifecycleSimulation:
     def test_version_bumps_on_structural_change(self):
         """结构变更触发 version 自增（供外部缓存失效检测）
 
-        ContentStack 通过 version 暴露结构变更,供渲染缓存失效检测。
+        _OverlayLedger 通过 version 暴露结构变更,供渲染缓存失效检测。
         """
-        stack = ContentStack()
+        stack = _OverlayLedger()
         v0 = stack.version
 
         a = _Panel("A")
@@ -334,7 +334,7 @@ class TestMultiPanelLifecycleSimulation:
 
     def test_move_panel_to_front_after_close_others(self):
         """关闭部分浮层后,move_to_front 仍能正确调整 z-order"""
-        stack = ContentStack()
+        stack = _OverlayLedger()
         a, b, c = _Panel("A"), _Panel("B"), _Panel("C")
         for p in (a, b, c):
             stack.push(p, layer_name="popover")
@@ -348,7 +348,7 @@ class TestMultiPanelLifecycleSimulation:
 
         对应原 test_register_idempotent：重复注册同一 wm 不重复加入列表。
         """
-        stack = ContentStack()
+        stack = _OverlayLedger()
         a = _Panel("A")
         stack.push(a, layer_name="tooltip")
         stack.push(a, layer_name="modal")  # 同组件,不同 layer

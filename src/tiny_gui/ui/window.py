@@ -12,7 +12,7 @@ feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 # window_pipeline / window_tray，Window 只做生命周期、公开 API 与依赖组装。
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, cast
 
-from ..core import Color, ContentStack, EventLoop, FocusManager, TimerManager, set_current_window
+from ..core import Color, EventLoop, FocusManager, TimerManager, set_current_window
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
 from ..platform import IRootHost
@@ -197,7 +197,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # 浮层宿主：OverlayHost 是 Window 唯一的直接子组件（公开组件，O1.2）。
         # 内容区收敛到 BaseLayer；宿主持有有序命名层（层序 = z 序，层内子序 =
-        # 层内 z 序）。``overlay_manager`` / ``content_stack`` 仅为过渡期只读适配。
+        # 层内 z 序）。
         self.overlay_host = OverlayHost()
         super().add_child(self.overlay_host)
 
@@ -313,18 +313,6 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 self.add_child(c)
         if child is not None:
             self.add_child(child)
-
-    # ==================== 过渡期只读适配（O5.1 删除） ====================
-
-    @property
-    def overlay_manager(self) -> "OverlayHost":
-        """0.7 兼容只读别名（O5.1 删除）：浮层宿主组件即 ``overlay_host``。"""
-        return self.overlay_host
-
-    @property
-    def content_stack(self) -> ContentStack:
-        """0.7 兼容只读别名（O5.1 删除）：宿主内部的浮层条目账本。"""
-        return self.overlay_host.stack
 
     @property
     def renderer(self):
@@ -562,9 +550,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._skip_window_resize = False
         self._platform_window.set_bounds(x, y, int(width), int(height))
 
-    # ==================== 子组件管理（OverlayManager 是唯一直接子组件） ====================
-    # Window 的树结构固定为 Window → OverlayManager → (BaseLayer | OverlayLayer...)；
-    # 对外的子组件 API 保持兼容：add_child 等操作内容区，浮层经 content_stack 管理。
+    # ==================== 子组件管理（OverlayHost 是唯一直接子组件） ====================
+    # Window 的树结构固定为 Window → OverlayHost → (BaseLayer | OverlayLayer...)；
+    # 对外的子组件 API 保持兼容：add_child 等操作内容区，浮层经 overlay_host 管理。
 
     @property
     def children(self):
@@ -602,7 +590,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     def clear_children(self):
         """清空内容与浮层（浮层卸载层子树）"""
-        self.content_stack.clear()
+        self.overlay_host.clear()
         self.overlay_host.clear_content()
 
     def swap_children(self, i: int, j: int):
@@ -633,7 +621,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """
         查找包含指定坐标的组件（浮层优先 + barrier 拦截）
 
-        委托 OverlayManager：逆序遍历浮层条目（barrier 未命中即拦截），
+        委托 OverlayHost：逆序遍历浮层条目（barrier 未命中即拦截），
         再落到 BaseLayer 内容区；都未命中时返回窗口自身。
 
         Args:
@@ -1012,10 +1000,10 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # 如果有子组件，为它们创建约束并布局
         if self._children:
-            # OverlayManager 贴合窗口；内容/浮层子组件的 loose 约束由层内部下发
+            # OverlayHost 贴合窗口；内容/浮层子组件的 loose 约束由层内部下发
             child_constraints = BoxConstraints.tight(self.width, self.height)
 
-            # 布局所有直接子组件（当前恒为 OverlayManager）
+            # 布局所有直接子组件（当前恒为 OverlayHost）
             for child in self._children:
                 if child.visible:
                     # 递归布局：constraints go down, sizes go up
@@ -1162,8 +1150,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         theme_manager.remove_listener(self._on_theme_changed)
 
         # 清理窗口浮层栈
-        if hasattr(self, "content_stack"):
-            self.content_stack.clear()
+        self.overlay_host.clear()
 
         # ✅ 销毁窗口
         if platform_window is not None:

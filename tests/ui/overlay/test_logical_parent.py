@@ -88,7 +88,7 @@ class TestLogicalParentBasics:
         panel.show()
         runner.pump_frame()
 
-        layer = win.overlay_manager.layer_for(panel)
+        layer = win.overlay_host.layer_for(panel)
         assert layer is not None
         # 宿主父改变、声明父不变
         assert panel.parent is layer
@@ -118,7 +118,7 @@ class TestLogicalParentBasics:
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
 
-        assert panel.parent is win.overlay_manager.layer_for(panel)
+        assert panel.parent is win.overlay_host.layer_for(panel)
         assert panel.logical_parent is win
         assert panel in win.logical_children
 
@@ -129,12 +129,12 @@ class TestLogicalParentBasics:
         panel.show()
         runner.pump_frame()
 
-        layer = win.overlay_manager.layer_for(panel)
+        layer = win.overlay_host.layer_for(panel)
         assert layer not in page.logical_children
-        assert win.overlay_manager not in page.logical_children
+        assert win.overlay_host not in page.logical_children
         # 宿主树仍按 parent：base -> manager -> window
-        assert win.overlay_manager.parent is win
-        assert page.parent is win.overlay_manager.base_layer
+        assert win.overlay_host.parent is win
+        assert page.parent is win.overlay_host.base_layer
 
 
 # ==================== 事件路径 ====================
@@ -247,7 +247,7 @@ class TestOwnershipCascade:
         assert unmounts == ["panel"]
         assert panel._is_mounted is False
         assert panel.logical_parent is None
-        assert win.overlay_manager.layer_for(panel) is None
+        assert win.overlay_host.layer_for(panel) is None
         assert panel not in page.logical_children
 
         # 幂等：重复卸载不产生第二次 on_unmount
@@ -296,7 +296,7 @@ class TestLogicalChildrenDoNotDriveLayout:
         assert (panel.offset_x, panel.offset_y) == (0, 0)
         assert (panel.width, panel.height) == (90, 40)
         assert panel in page.logical_children
-        assert win.overlay_manager.layer_for(panel).child is panel
+        assert win.overlay_host.layer_for(panel).child is panel
 
     def test_layout_and_hit_test_follow_host_parent(self, headless_runner):
         panel = _Panel(preferred=(60, 30))
@@ -308,5 +308,5 @@ class TestLogicalChildrenDoNotDriveLayout:
         # 视觉/命中在窗口层 (0,0)，不在页面内流的 Column 位置
         assert win.find_component_at(5, 5) is panel
         assert panel.get_absolute_position() == (0.0, 0.0)
-        assert panel.parent is win.overlay_manager.layer_for(panel)
-        assert panel.parent.parent is win.overlay_manager
+        assert panel.parent is win.overlay_host.layer_for(panel)
+        assert panel.parent.parent is win.overlay_host

@@ -468,13 +468,13 @@ class TestMenuHorizontal:
         menu = self._make_menu()
         window, _runner = self._open(headless_runner, menu)
         panel = menu._overlay.root_panel
-        layer = window.overlay_manager.layer_for(panel)
+        layer = window.overlay_host.layer_for(panel)
 
         assert layer is not None
         assert (layer.width, layer.height) == (window.width, window.height)
         assert panel.hit_test(399, 299) is False
         assert window.find_component_at(399, 299) is window
-        entry = window.content_stack.get_entry(panel)
+        entry = window.overlay_host.get_entry(panel)
         assert entry is not None and entry.barrier is False
 
     def test_resize_reclamps_panel_inside_window(self, headless_runner):
@@ -788,4 +788,4 @@ class TestMenuHorizontal:
         window.remove_child(menu)
 
         assert controller._panels == []
-        assert window.content_stack.entries == []
+        assert window.overlay_host.entries == []

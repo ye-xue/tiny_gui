@@ -15,8 +15,8 @@
 - **视觉组**：一个命名层一个 visual token（``layer.visual_token`` 即层自身）；
   空层不声明、不参与布局/绘制/命中。
 
-``OverlayManager`` 作为 0.7 公开名在 ``ui.overlay.overlay_manager`` 保留为兼容别名
-（O5.1 删除），Window 只持有 ``OverlayHost``。
+``stack`` 是宿主内部的条目账本（私有，O5.3 删除），只保存 barrier / owner /
+placement / dismiss 等元数据；布局/绘制/命中/z 序不读它。
 
 布局契约（不变量）：
 
@@ -48,7 +48,7 @@
 
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
 
-from ...core import ContentStack
+from ...core._overlay_ledger import _OverlayLedger
 from ...platform import BASE_LAYER
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
@@ -330,7 +330,7 @@ class OverlayHost(Component):
     - 自身尺寸贴合窗口（tight 布局）；``_children = [BaseLayer] + 命名层...``
       （命名层顺序即 z 序，自底向顶）；
     - 每个命名层可承载多个浮层条目，层内子节点顺序即层内 z 序；
-    - ``stack``（``ContentStack``）是 0.7 过渡期的条目账本（barrier / owner /
+    - ``stack``（内部条目账本）是 0.7 过渡期元数据容器（barrier / owner /
       placement / dismiss 元数据），**布局/绘制/命中/z 序不再读它**。
     """
 
@@ -358,7 +358,7 @@ class OverlayHost(Component):
         for name in self._configured_layers:
             self._ensure_layer(name)
 
-        self.stack = ContentStack(host=self)
+        self.stack = _OverlayLedger(host=self)
 
     # ==================== 查询 ====================
 
@@ -391,6 +391,42 @@ class OverlayHost(Component):
     def is_layer_active(self, layer: OverlayLayer) -> bool:
         """层内是否有活动条目（在浮层栈中，而非仅保留的隐藏实例）。"""
         return any(self.stack.get_entry(child) is not None for child in layer._children)
+
+    # ==================== 条目查询（替代 0.7 只读账本接口） ====================
+
+    @property
+    def entries(self) -> List[Any]:
+        """当前活动条目（按入栈顺序，只读副本；O5.3 随账本一起删除）。"""
+        return list(self.stack.entries)
+
+    @property
+    def entry_count(self) -> int:
+        """当前活动浮层条目数量。"""
+        return self.stack.entry_count
+
+    def contains(self, component: Component) -> bool:
+        """组件当前是否为活动浮层条目（release 后返回 False）。"""
+        return self.stack.get_entry(component) is not None
+
+    def get_entry(self, component: Component):
+        """组件对应的条目元数据（barrier / placement / dismiss 等；无则 None）。"""
+        return self.stack.get_entry(component)
+
+    def get_render_list(self) -> List[Component]:
+        """按 z 序（底→顶）的活动浮层组件列表。"""
+        return self.active_overlay_components()
+
+    def move_to_front(self, component: Component) -> None:
+        """层内置顶（仅影响所在命名层内的 z 序）。"""
+        self.stack.move_to_front(component)
+
+    def move_to_back(self, component: Component) -> None:
+        """层内置底（仅影响所在命名层内的 z 序）。"""
+        self.stack.move_to_back(component)
+
+    def clear(self) -> None:
+        """销毁全部浮层（窗口关闭/重置入口；等价 ``_clear_overlay_entries``）。"""
+        self._clear_overlay_entries()
 
     def content_components(self) -> List[Component]:
         """内容区组件（含隐藏组件，按树序）"""
@@ -698,7 +734,7 @@ class OverlayHost(Component):
                 disposed += 1
         return disposed
 
-    # ==================== 浮层宿主协议（ContentStack host） ====================
+    # ==================== 浮层宿主协议（条目账本回调） ====================
 
 
     def _refresh_interaction(self) -> None:

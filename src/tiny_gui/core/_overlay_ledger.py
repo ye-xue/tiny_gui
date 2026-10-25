@@ -2,10 +2,10 @@
 窗口浮层栈（Z 轴管理器）- 浮层顺序与交互拦截的唯一权威
 
 模型（OverlayHost / C 方案）：
-- **浮层是窗口组件树中的真实组件**：每个浮层条目由宿主（``OverlayManager``）
+- **浮层是窗口组件树中的真实组件**：每个浮层条目由宿主（``OverlayHost``）
   放入独立视觉层（``OverlayLayer``）并挂载，参与布局、挂载/卸载、resize
   通知与事件注册，不再存在“栈外组件”。
-- **ContentStack 只保存浮层元数据**：哪些组件是浮层、浮层之间的顺序、是否
+- **_OverlayLedger 只保存浮层元数据**：哪些组件是浮层、浮层之间的顺序、是否
   拦截下层交互（barrier）。内容区归 ``BaseLayer`` 组件树管理，本类不保存
   内容条目，也不做镜像。
 - **顺序即层级**：列表顺序从底到顶，同时就是视觉层 z 序；``push`` 追加到栈顶。
@@ -17,9 +17,9 @@
   名下浮层（含 release 后仍保留在层内的隐藏条目），见 ``OverlayHost.dispose_owned_by``。
 
 与 Flutter 的对应关系：
-- ``ContentEntry`` ≈ Flutter 的 ``OverlayEntry``（component + barrier）
-- ``ContentStack`` ≈ Flutter ``Overlay`` 的 entry 列表；真正作为“宿主”参与
-  布局与命中的是 ``OverlayManager``（每个条目一个 ``OverlayLayer``）
+- ``_OverlayLedgerEntry`` ≈ Flutter 的 ``OverlayEntry``（component + barrier）
+- ``_OverlayLedger`` ≈ Flutter ``Overlay`` 的 entry 列表；真正作为“宿主”参与
+  布局与命中的是 ``OverlayHost``（每个条目一个 ``OverlayLayer``）
 - barrier ≈ Flutter ``OverlayEntry.opaque`` 的“覆盖全窗”语义，但本框架把
   它作为交互拦截开关
 
@@ -31,12 +31,12 @@
 from typing import Dict, List, Optional
 
 
-class ContentEntry:
+class _OverlayLedgerEntry:
     """
     浮层条目 - 描述一个窗口浮层组件及其交互行为
 
     对应 Flutter 的 OverlayEntry。条目只是元数据，组件本身在窗口组件树中：
-    由 ``ContentStack.push`` 交给宿主挂载，或由组件自身在挂载时注册
+    由 ``_OverlayLedger.push`` 交给宿主挂载，或由组件自身在挂载时注册
     （``_OverlayComponentBase``）。
 
     Attributes:
@@ -116,7 +116,7 @@ class ContentEntry:
                 resolved = False
 
         self.barrier = bool(resolved)
-        self._stack: Optional["ContentStack"] = None
+        self._stack: Optional["_OverlayLedger"] = None
 
     @property
     def opaque(self) -> bool:
@@ -129,25 +129,25 @@ class ContentEntry:
 
     @property
     def mounted(self) -> bool:
-        """是否已注册到 ContentStack"""
+        """是否已注册到 _OverlayLedger"""
         return self._stack is not None
 
     def remove(self):
-        """从 ContentStack 中移除自身（不销毁组件）"""
+        """从 _OverlayLedger 中移除自身（不销毁组件）"""
         if self._stack is not None:
             self._stack.remove(self)
         else:
-            raise RuntimeError(f"ContentEntry({self.component}) is not mounted, cannot remove")
+            raise RuntimeError(f"_OverlayLedgerEntry({self.component}) is not mounted, cannot remove")
 
     def __repr__(self):
         comp_name = type(self.component).__name__ if self.component else "None"
         return (
-            f"ContentEntry(component={comp_name}, barrier={self.barrier}, "
+            f"_OverlayLedgerEntry(component={comp_name}, barrier={self.barrier}, "
             f"layer_name={self.layer_name!r})"
         )
 
 
-class ContentStack:
+class _OverlayLedger:
     """
     窗口浮层栈 - 管理浮层的顺序与交互拦截
 
@@ -159,7 +159,7 @@ class ContentStack:
     - 每个浮层的 barrier 配置
     - 宿主挂载/卸载/隐藏的协调（通过 host 回调）
 
-    宿主协议（可选，由 OverlayManager 实现）：
+    宿主协议（可选，由 OverlayHost 实现）：
         _attach_overlay_entry(entry, show: bool) -> bool
             确保条目组件已挂载在独立视觉层中；返回 True 表示层子树由宿主拥有
             （出栈隐藏保留、dispose 卸载）。``show`` 为 True 时同时确保可见。
@@ -176,7 +176,7 @@ class ContentStack:
     """
 
     def __init__(self, host=None):
-        self._entries: List[ContentEntry] = []
+        self._entries: List[_OverlayLedgerEntry] = []
         self._version: int = 0
         self._host = host
 
@@ -195,17 +195,17 @@ class ContentStack:
 
     # ==================== 宿主协调 ====================
 
-    def _attach(self, entry: ContentEntry, show: bool) -> None:
+    def _attach(self, entry: _OverlayLedgerEntry, show: bool) -> None:
         if self._host is None:
             return
         entry.added = bool(self._host._attach_overlay_entry(entry, show))
 
-    def _detach(self, entry: ContentEntry) -> None:
+    def _detach(self, entry: _OverlayLedgerEntry) -> None:
         if self._host is None:
             return
         self._host._detach_overlay_entry(entry)
 
-    def _dispose(self, entry: ContentEntry, terminal: bool = True) -> None:
+    def _dispose(self, entry: _OverlayLedgerEntry, terminal: bool = True) -> None:
         if self._host is None:
             return
         self._host._dispose_overlay_entry(entry, terminal=terminal)
@@ -216,17 +216,17 @@ class ContentStack:
 
     # ==================== 条目管理 ====================
 
-    def insert(self, entry: ContentEntry, index: Optional[int] = None, *, show: bool = True):
+    def insert(self, entry: _OverlayLedgerEntry, index: Optional[int] = None, *, show: bool = True):
         """
         插入浮层条目（宿主会确保组件已挂载到独立层；默认追加到栈顶）
 
         Args:
-            entry: 要插入的 ContentEntry
+            entry: 要插入的 _OverlayLedgerEntry
             index: 插入位置（None = 栈顶；越界自动钳制）
             show: 入栈后是否确保组件可见（False 用于组件自注册，避免强制显示）
         """
         if entry._stack is not None and entry._stack is not self:
-            raise RuntimeError("ContentEntry is already mounted to another stack")
+            raise RuntimeError("_OverlayLedgerEntry is already mounted to another stack")
 
         # 已在本栈中：先摘除旧条目再重新插入（避免重复）
         was_present = entry._stack is self
@@ -256,25 +256,25 @@ class ContentStack:
                 self._host._dispose_overlay_component(entry.component, terminal=False)
             raise
 
-    def insert_above(self, entry: ContentEntry, below_entry: ContentEntry):
+    def insert_above(self, entry: _OverlayLedgerEntry, below_entry: _OverlayLedgerEntry):
         """将 entry 插入到 below_entry 的上方"""
         idx = self._entries.index(below_entry)
         self.insert(entry, index=idx + 1)
 
-    def insert_below(self, entry: ContentEntry, above_entry: ContentEntry):
+    def insert_below(self, entry: _OverlayLedgerEntry, above_entry: _OverlayLedgerEntry):
         """将 entry 插入到 above_entry 的下方"""
         idx = self._entries.index(above_entry)
         self.insert(entry, index=idx)
 
-    def remove(self, entry: ContentEntry):
+    def remove(self, entry: _OverlayLedgerEntry):
         """
         移除浮层条目（宿主拥有的组件会被隐藏，不销毁）
 
         Args:
-            entry: 要移除的 ContentEntry
+            entry: 要移除的 _OverlayLedgerEntry
         """
         if entry not in self._entries:
-            raise RuntimeError(f"ContentEntry({entry}) not found in this stack")
+            raise RuntimeError(f"_OverlayLedgerEntry({entry}) not found in this stack")
         self._entries.remove(entry)
         entry._stack = None
         self._bump_version()
@@ -305,8 +305,8 @@ class ContentStack:
                 return
         raise RuntimeError(f"Component {component} not found in content stack")
 
-    def get_entry(self, component) -> Optional[ContentEntry]:
-        """获取组件对应的 ContentEntry"""
+    def get_entry(self, component) -> Optional[_OverlayLedgerEntry]:
+        """获取组件对应的 _OverlayLedgerEntry"""
         for entry in self._entries:
             if entry.component is component:
                 return entry
@@ -331,7 +331,7 @@ class ContentStack:
         不在浮层栈中的组件（内容区组件）只要存在可见 barrier 浮层即视为遮挡。
 
         宿主实现（O1.4）：按 z 序（层顺序）判定，浮层组件只看其上方层。
-        无宿主（独立 ``ContentStack`` 单测）时回退到栈序判定。
+        无宿主（独立 ``_OverlayLedger`` 单测）时回退到栈序判定。
 
         Args:
             component: 要检查的组件
@@ -433,7 +433,7 @@ class ContentStack:
             self._entries.remove(old_entry)
             old_entry._stack = None
 
-        entry = ContentEntry(
+        entry = _OverlayLedgerEntry(
             component=component,
             opaque=opaque,
             layer_name=layer_name,
@@ -473,15 +473,15 @@ class ContentStack:
         return len(self._entries)
 
     @property
-    def entries(self) -> List[ContentEntry]:
+    def entries(self) -> List[_OverlayLedgerEntry]:
         """获取所有浮层条目（只读副本；顺序为渲染顺序）"""
         return self._entries.copy()
 
     @property
-    def overlay_entries(self) -> List[ContentEntry]:
+    def overlay_entries(self) -> List[_OverlayLedgerEntry]:
         """浮层条目（与 entries 相同，语义别名）"""
         return self._entries.copy()
 
     def __repr__(self):
         entries_str = ", ".join(repr(e) for e in self._entries)
-        return f"ContentStack([{entries_str}])"
+        return f"_OverlayLedger([{entries_str}])"

@@ -99,7 +99,7 @@ class TestBlockingSemantics:
 
         # 默认非阻塞：焦点保留、命中穿透到内容
         assert win.focus_manager.get_focused() is focusable
-        assert win.content_stack.is_blocked_by_opaque(focusable) is False
+        assert win.overlay_host.is_blocked_by_opaque(focusable) is False
         assert win.find_component_at(10, 10) is focusable
 
     def test_blocking_intercepts_hit_and_clears_focus(self, headless_runner):
@@ -112,10 +112,10 @@ class TestBlockingSemantics:
 
         view = win.loading.view
         assert view.blocking is True
-        assert win.content_stack.get_entry(view).barrier is True
+        assert win.overlay_host.get_entry(view).barrier is True
         assert win.focus_manager.get_focused() is None  # 遮挡 → 焦点被校正
         assert win.find_component_at(10, 10) is not focusable
-        assert win.content_stack.is_blocked_by_opaque(focusable) is True
+        assert win.overlay_host.is_blocked_by_opaque(focusable) is True
 
     def test_switch_between_blocking_modes(self, headless_runner):
         win, runner = _make_window(headless_runner, Column(children=[_Focusable()]))
@@ -125,13 +125,13 @@ class TestBlockingSemantics:
         runner.pump_frame()
         view = win.loading.view
         assert view.blocking is True
-        assert win.content_stack.get_entry(view).barrier is True
+        assert win.overlay_host.get_entry(view).barrier is True
 
         win.loading.hide()
         win.loading.show("c", blocking=False)
         runner.pump_frame()
         assert view.blocking is False
-        assert win.content_stack.get_entry(view).barrier is False
+        assert win.overlay_host.get_entry(view).barrier is False
 
 
 class TestLifecycle:

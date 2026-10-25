@@ -1,6 +1,6 @@
 """Select / Menu / Picker 迁移到宿主层（O4.3）
 
-- 下拉/面板走 ``OverlayHost.adopt / release / dispose``，不再 ``content_stack.push``；
+- 下拉/面板走 ``OverlayHost.adopt / release / dispose``，不再手工入栈；
 - 生命周期绑定触发器：打开 adopt、关闭 release、触发器卸载 dispose；
 - 定位 / 键盘 / 外点关闭 / 路由切换行为不回退；
 - Menu 多级面板每级一个条目，z 序按打开顺序。
@@ -28,18 +28,18 @@ class TestSelect:
         overlay = select._overlay
         layer = win.overlay_host.layer_for(overlay)
         assert layer is not None and layer.name == "dropdown"
-        assert win.content_stack.get_entry(overlay).dismiss_on_outside_click is True
+        assert win.overlay_host.get_entry(overlay).dismiss_on_outside_click is True
         assert overlay.logical_parent is select
 
         select._close_dropdown()
         runner.pump_frame()
-        assert win.content_stack.contains(overlay) is False
+        assert win.overlay_host.contains(overlay) is False
         assert win.overlay_host.layer_for(overlay) is layer  # release 保留层
 
         select._open_dropdown()
         runner.pump_frame()
         assert win.overlay_host.layer_for(overlay) is layer
-        assert win.content_stack.contains(overlay) is True
+        assert win.overlay_host.contains(overlay) is True
 
     def test_unmount_disposes_dropdown(self, headless_runner):
         select = Select(options=["A"])
@@ -80,7 +80,7 @@ class TestPicker:
 
         picker._hide_panel()
         runner.pump_frame()
-        assert win.content_stack.contains(overlay) is False
+        assert win.overlay_host.contains(overlay) is False
         assert win.overlay_host.layer_for(overlay) is layer
 
 

@@ -70,7 +70,7 @@ class TestLazyAdoption:
 
         assert panel.visible is False
         assert win.overlay_host.layer_for(panel) is None
-        assert win.content_stack.entry_count == 0
+        assert win.overlay_host.entry_count == 0
         assert panel.mount_count == 1
         assert panel.unmount_count == 0
 
@@ -79,7 +79,7 @@ class TestLazyAdoption:
 
         layer = win.overlay_host.layer_for(panel)
         assert layer is not None and layer.name == "modal"
-        assert win.content_stack.contains(panel) is True
+        assert win.overlay_host.contains(panel) is True
         assert panel.parent is layer
         assert panel.logical_parent is page
 
@@ -104,7 +104,7 @@ class TestLazyAdoption:
         runner.pump_frame()
 
         assert win.overlay_host.layer_for(panel) is layer
-        assert win.content_stack.entry_count == 1
+        assert win.overlay_host.entry_count == 1
         assert panel.mount_count == 1
 
 
@@ -124,7 +124,7 @@ class TestAdoptReleaseDispose:
         assert panel.visible is False
         assert panel.parent is layer  # 层内保留
         assert win.overlay_host.layer_for(panel) is layer
-        assert win.content_stack.contains(panel) is False
+        assert win.overlay_host.contains(panel) is False
         assert panel.unmount_count == 0
 
         panel.show()  # 重新 open：复用实例与层，不重新 mount
@@ -132,7 +132,7 @@ class TestAdoptReleaseDispose:
 
         assert win.overlay_host.layer_for(panel) is layer
         assert layer.children == [panel]
-        assert win.content_stack.contains(panel) is True
+        assert win.overlay_host.contains(panel) is True
         assert panel.mount_count == 1
 
     def test_dispose_unmounts_once_and_clears_relations(self, headless_runner):
@@ -147,7 +147,7 @@ class TestAdoptReleaseDispose:
 
         assert panel.unmount_count == 1
         assert win.overlay_host.layer_for(panel) is None
-        assert win.content_stack.entry_count == 0
+        assert win.overlay_host.entry_count == 0
         assert panel.parent is None
         assert panel.logical_parent is None
 
@@ -182,9 +182,9 @@ class TestAdoptReleaseDispose:
         new_layer = win.overlay_host.layer_for(panel)
         assert new_layer is not None and new_layer.name == "tooltip"
         assert panel not in old_layer.children
-        entry = win.content_stack.get_entry(panel)
+        entry = win.overlay_host.get_entry(panel)
         assert entry is not None and entry.dismiss_on_outside_click is True
-        assert win.content_stack.entry_count == 1
+        assert win.overlay_host.entry_count == 1
 
     def test_adopt_returns_handle_with_verbs(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -225,7 +225,7 @@ class TestReentrantAdopt:
         layer = win.overlay_host.layer_for(panel)
         assert layer is not None
         assert layer.children == [panel]
-        assert win.content_stack.entry_count == 1
+        assert win.overlay_host.entry_count == 1
         assert panel.mount_count == 1
 
 
@@ -237,7 +237,7 @@ class TestFailureRollback:
             win.overlay_host.adopt(object())
         runner.pump_frame()
 
-        assert win.content_stack.entry_count == 0
+        assert win.overlay_host.entry_count == 0
         assert not any(layer.children for layer in win.overlay_host.layers)
 
 
@@ -274,4 +274,4 @@ class TestOwnerCascade:
         assert first.unmount_count == 1
         assert win.overlay_host.layer_for(first) is None
         assert win.overlay_host.layer_for(second_container) is None
-        assert win.content_stack.entry_count == 0
+        assert win.overlay_host.entry_count == 0

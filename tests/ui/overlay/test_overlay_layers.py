@@ -1,12 +1,12 @@
-"""OverlayManager / BaseLayer / OverlayLayer 单元测试
+"""OverlayHost / BaseLayer / OverlayLayer 单元测试
 
-覆盖 C 方案核心不变量：
-- manager 是 Window 唯一直接子组件，自身与层均 tight 窗口；
+覆盖目标模型核心不变量：
+- host 是 Window 唯一直接子组件，自身与层均 tight 窗口；
 - 层内子组件收到 loose 窗口约束并定位 (0, 0)；
-- 每 entry 一层，视觉组 / 绘制 / 命中顺序 = 栈序；
-- barrier 三态命中与按 layer index 的焦点遮挡；
+- 命名层顺序 = z 序，层内子节点顺序 = 层内 z 序；
+- barrier 三态命中与按层序的焦点遮挡；
 - 隐藏层复用、窗口 resize 重布局、全树卸载；
-- Dialog→Modal 单层单绘。
+- Dialog 单组件 modal 层单层单绘。
 """
 
 import pytest
@@ -55,7 +55,7 @@ def _make_window(headless_runner, width=320, height=240):
 class TestManagerConstraints:
     def test_manager_and_layers_are_tight_to_window(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        manager = win.overlay_manager
+        manager = win.overlay_host
         assert win._children == [manager]
 
         content = _Probe()
@@ -84,7 +84,7 @@ class TestManagerConstraints:
 
     def test_resize_relayouts_all_layers(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        manager = win.overlay_manager
+        manager = win.overlay_host
         content = _Probe()
         win.add_child(content)
         panel = _Probe()
@@ -107,7 +107,7 @@ class TestManagerConstraints:
 class TestLayerOrder:
     def test_visual_layers_follow_push_order(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        manager = win.overlay_manager
+        manager = win.overlay_host
 
         first = _Probe()
         second = _Probe()
@@ -124,7 +124,7 @@ class TestLayerOrder:
 
     def test_z_order_follows_stack_after_reorder(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        manager = win.overlay_manager
+        manager = win.overlay_host
         content = _Probe()
         win.add_child(content)
         first = _Probe()
@@ -135,7 +135,7 @@ class TestLayerOrder:
 
         # 覆盖层从上到下命中的是层内 z 序末尾（栈顶）组件
         assert win.find_component_at(5, 5) is second
-        win.content_stack.move_to_front(first)
+        win.overlay_host.move_to_front(first)
         assert win.find_component_at(5, 5) is first
         # 层内子序 = 栈序（从底到顶）
         tooltip_layer = manager.layer_for(first)
@@ -184,9 +184,9 @@ class TestFocusBlockingByLayerIndex:
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
 
-        assert win.content_stack.is_blocked_by_opaque(content) is True
+        assert win.overlay_host.is_blocked_by_opaque(content) is True
         # 浮层自身不被自己的 barrier 遮挡
-        assert win.content_stack.is_blocked_by_opaque(modal) is False
+        assert win.overlay_host.is_blocked_by_opaque(modal) is False
 
     def test_overlay_blocked_only_by_layers_above(self, headless_runner):
         """O1.4：焦点遮挡按 z 序（层顺序 + 同层子序），不看入栈先后。"""
@@ -202,16 +202,16 @@ class TestFocusBlockingByLayerIndex:
         upper = Container(width=50, height=50)
         win.show_overlay(upper, layer="modal")
 
-        assert win.content_stack.is_blocked_by_opaque(lower) is True
-        assert win.content_stack.is_blocked_by_opaque(middle) is False
-        assert win.content_stack.is_blocked_by_opaque(upper) is True
+        assert win.overlay_host.is_blocked_by_opaque(lower) is True
+        assert win.overlay_host.is_blocked_by_opaque(middle) is False
+        assert win.overlay_host.is_blocked_by_opaque(upper) is True
 
 
 @pytest.mark.characterization
 class TestHiddenLayerLifecycle:
     def test_pop_hides_and_repush_reuses_same_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        manager = win.overlay_manager
+        manager = win.overlay_host
         panel = _Probe()
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
@@ -243,7 +243,7 @@ class TestHiddenLayerLifecycle:
         win.unmount()
         assert content.unmount_count == 1
         assert panel.unmount_count == 1
-        assert win.content_stack.entry_count == 0
+        assert win.overlay_host.entry_count == 0
 
 
 class _HookProbe(_OverlayComponentBase):
@@ -311,7 +311,7 @@ class TestOverlayVisibilitySemantics:
         panel = _Probe()
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
-        layer = win.overlay_manager.layer_for(panel)
+        layer = win.overlay_host.layer_for(panel)
 
         layer.visible = False
         assert panel.visible is False
@@ -331,7 +331,7 @@ class TestDialogModalSingleLayer:
         dialog = Dialog.info("提示", "内容")
         runner.pump_frame()
 
-        manager = win.overlay_manager
+        manager = win.overlay_host
         # O4.1 单组件：Dialog 自身就是 modal 层条目，只占一个层
         layer = manager.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
@@ -377,4 +377,4 @@ class TestDetachChildContract:
         assert wrapper._child is None
         assert inner not in wrapper._children
         assert inner.parent is not None
-        assert win.overlay_manager.layer_for(inner) is not None
+        assert win.overlay_host.layer_for(inner) is not None

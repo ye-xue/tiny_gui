@@ -57,7 +57,7 @@ class WindowRenderPipeline:
         的全部区域；无法保证时由容器层回退整组。
         """
         window = self._window
-        manager = window.overlay_manager
+        manager = window.overlay_host
         root_layers = set(manager.layers)
         token: Any = BASE_LAYER
         rect: Optional[Rect] = None
@@ -335,7 +335,7 @@ class WindowRenderPipeline:
             # 视口剔除：声明窗口可见区（逻辑像素），paint 中跳过完全在区外的组件
             window._paint_clip_size = (window.width, window.height)
 
-            # OverlayManager 自己按「BaseLayer → 浮层栈序」绘制
+            # OverlayHost 自己按「BaseLayer → 浮层层序」绘制
             for child in window._children:
                 if not child.visible:
                     continue
@@ -405,7 +405,7 @@ class WindowRenderPipeline:
 
         # BASE_LAYER + 栈内每个条目一层（自底向上）；出栈保留的隐藏层不声明，
         # 其表面由渲染器回收（再次 push 时重建）
-        visual_layers = window.overlay_manager.visual_layers()
+        visual_layers = window.overlay_host.visual_layers()
 
         # 声明本帧视觉组：渲染器内部 diff 组集合/顺序并快照脏状态
         renderer.begin_layered_frame(hwnd, [token for token, _layer in visual_layers])

@@ -1,7 +1,7 @@
 """Portal / Overlay 等价性（O4.4）
 
 - ``Portal`` 是 ``Overlay`` 的 0.7 兼容别名（实现/生命周期/context 一致）；
-- child/layer 变化重入，无手工 ``content_stack.push`` 与 ``_pushed`` 状态机；
+- child/layer 变化重入，无手工入栈与 ``_pushed`` 状态机；
 - context 作用域保留在调用方。
 """
 
@@ -47,14 +47,14 @@ class TestEquivalence:
         assert portal_child.logical_parent is portal
         assert overlay_child.logical_parent is overlay
 
-    def test_no_manual_content_stack_push(self, headless_runner, monkeypatch):
-        """Portal 源码不再直接操作 ContentStack（走宿主 adopt）。"""
+    def test_no_manual_stack_operations(self, headless_runner, monkeypatch):
+        """Portal 源码不再直接操作条目账本（走宿主 adopt）。"""
         import inspect
 
         from tiny_gui.ui.control_flow import portal as portal_module
 
         source = inspect.getsource(portal_module)
-        assert "ContentStack" not in source  # 不直接依赖条目账本类型
+        assert "ledger" not in source.lower()  # 不直接依赖条目账本实现
 
         portal = Portal(child=Container(width=20, height=20), layer="modal")
         win, runner = _make_window(headless_runner, Column(children=[portal]))
@@ -77,7 +77,7 @@ class TestReconfiguration:
         runner.pump_frame()
 
         assert win.overlay_host.layer_for(child).name == "tooltip"
-        assert win.content_stack.contains(child) is True
+        assert win.overlay_host.contains(child) is True
 
     def test_child_change_disposes_old_adopts_new(self, headless_runner):
         old = Container(width=20, height=20)

@@ -2,10 +2,8 @@
 
 统一 Modal/Dialog/Drawer/Message/Notification/Fullscreen 等浮层组件的共性：
 
-1. **浮层栈自动注册/注销**：通过 ``_overlay_layer_name`` 类属性声明语义层级，
-   ``on_mount``/``on_unmount`` 自动注册/注销到所属 Window 的浮层栈
-   （``content_stack``；入栈后由 ``OverlayManager`` 放入独立 ``OverlayLayer``）。
-   注册不改变可见性（``push(show=False)``）：显示由 ``show()`` 显式驱动。
+1. **惰性采用**：通过 ``default_layer`` / ``layer=`` 声明放置层，首次 ``show()``
+   时才 adopt 到最近 ``OverlayHost``（O1.3）；mount 不建层、不注册。
 2. **show/hide/close/toggle/is_open 语义**：基于基类 ``visible`` 属性，
    提供 show/hide/close/toggle/is_open 标准方法 + ``_on_show``/``_on_hide`` 扩展钩子。
 3. **visible 代理**：直接复用 ``Component.visible``（``_visible`` + ``request_layout``）。
@@ -66,8 +64,8 @@ def resolve_command_window(window: Optional["Window"] = None) -> Optional["Windo
 def destroy_component_from_window(component: Component) -> None:
     """从所属窗口卸载并销毁命令式浮层组件（幂等）。
 
-    浮层条目（含出栈但仍由管理器保留层组的组件）走 ``dispose_overlay``：
-    出栈并卸载层子树；普通内容控制器（如命令式 Dialog）走 ``remove_child``。
+    浮层条目（含已 release 但仍保留层内实例的组件）走宿主 ``dispose``：
+    摘层并卸载；普通内容控制器（如命令式 Dialog）走 ``remove_child``。
 
     安全性：仅在组件处于"用户主动隐藏"状态（``_visible=False``，不含
     淡出动画期间的 visible 代理 True）时执行；延迟销毁期间被重新 show()
@@ -81,10 +79,9 @@ def destroy_component_from_window(component: Component) -> None:
         win = parent if getattr(parent, "_is_window", False) else None
     if win is None:
         return
-    stack = getattr(win, "content_stack", None)
     host = getattr(win, "overlay_host", None)
     adopted = host is not None and host.is_overlay_component(component)
-    if host is not None and (adopted or (stack is not None and stack.contains(component))):
+    if host is not None and adopted:
         host.dispose(component)
     else:
         win.remove_child(component)
@@ -94,7 +91,7 @@ def schedule_overlay_destroy(window: "Window", component: Component) -> None:
     """延迟销毁命令式浮层组件：等淡出动画结束后从窗口卸载。
 
     回调经 ``timer_manager`` → ``event_loop.post_event`` 投递主线程执行
-    （线程安全，见 ContentStack 线程模型）。无 timer_manager 的环境
+    （线程安全，见 OverlayHost 线程模型）。无 timer_manager 的环境
     立即同步销毁。
     """
     timer_manager = getattr(window, "timer_manager", None)

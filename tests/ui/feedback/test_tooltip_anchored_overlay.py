@@ -60,7 +60,7 @@ class TestTooltipAnchoredOverlay:
         bubble = tooltip._overlay
 
         assert bubble is not None
-        layer = window.overlay_manager.layer_for(bubble)
+        layer = window.overlay_host.layer_for(bubble)
         assert layer is not None
         # 下方空间不足 → 翻转到宿主上方
         assert bubble.offset_y + bubble.height <= host_y

@@ -191,8 +191,8 @@ class TestRealLayeredRendering:
 
         overlay = Container(width=100, height=60, color=Color(255, 0, 0))
         ui.add_child(overlay)
-        ui.content_stack.push(overlay, layer_name="modal")
-        token = ui.overlay_manager.layer_for(overlay)
+        ui.show_overlay(overlay, layer="modal")
+        token = ui.overlay_host.layer_for(overlay)
         assert token is not None
         ui._needs_layout = True
         _paint(ui)
@@ -222,7 +222,7 @@ class TestRealLayeredRendering:
         assert overlay_layer.pending is False and overlay_layer.dirty is False
 
         # 浮层移除：组表面释放（隐藏层清屏），不再残留在合成树
-        ui.content_stack.pop(overlay)
+        ui.overlay_host.release(overlay)
         ui._needs_layout = True
         _paint(ui)
         assert token not in comp.layer_order

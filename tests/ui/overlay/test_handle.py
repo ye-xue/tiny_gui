@@ -6,7 +6,7 @@
 - handle 顺序操作只影响所在命名层（不跨 band）；
 - ``window.overlays`` 与宿主层一致（z 序）；
 - 嵌套 host 内声明的组件被 ``window.show_overlay`` 跨宿主采用时抛错；
-- 不再需要 ``content_stack.push``。
+- 不再需要手工入栈。
 """
 
 import inspect
@@ -126,7 +126,7 @@ class TestHandleOrdering:
             component
             for layer in win.overlay_host.layers
             for component in layer.children
-            if win.content_stack.get_entry(component) is not None
+            if win.overlay_host.get_entry(component) is not None
         ]
         assert list(win.overlays) == expected
 
@@ -150,7 +150,7 @@ class TestCrossHost:
         assert inner_host.layer_for(panel) is not None
 
 
-class TestNoContentStackPush:
+class TestNoManualPush:
     def test_show_overlay_signature_has_no_index(self):
         params = inspect.signature(Window.show_overlay).parameters
         assert "index" not in params
@@ -161,7 +161,7 @@ class TestNoContentStackPush:
         assert not hasattr(Window, "hide_overlay")
         assert not hasattr(Window, "dispose_overlay")
 
-    def test_custom_component_shown_without_content_stack(self, headless_runner):
+    def test_custom_component_shown_without_manual_push(self, headless_runner):
         win, runner = _make_window(headless_runner)
 
         class _Panel(Container):
