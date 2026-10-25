@@ -10,8 +10,13 @@
 - ENTER/LEAVE 沿公共祖先链分发，父容器在子组件间移动不产生回声
 - ENTER/LEAVE 不冒泡（仅捕获 + 目标阶段）
 
-分发器只依赖组件树的 ``parent`` 链与 ``_event_callbacks`` /
+分发器只依赖组件树的 ``logical_parent`` 链（声明关系）与 ``_event_callbacks`` /
 ``_capture_callbacks``，不感知平台细节；``root`` 为传播边界（Window）。
+
+**命中路径 vs 事件路径（O1.1 / ADR 0004）**：鼠标目标由 ``parent`` 宿主树解析
+（layout / paint / hit-test 沿宿主父），而捕获/冒泡沿 ``logical_parent`` 声明链：
+在页面里声明的 Dialog 被采用到独立层后，其内部事件仍会冒泡到页面 handler。
+悬停 ENTER/LEAVE 由命中路径（宿主树）决定，故仍走 ``parent``。
 """
 
 from typing import List
@@ -54,12 +59,15 @@ class EventDispatcher:
             self._dispatch_bubbling(event, target)
 
     def _dispatch_capturing(self, event, target) -> None:
-        """捕获阶段：从根向下传播到目标组件（仅 capture=True 回调）"""
+        """捕获阶段：从根向下传播到目标组件（仅 capture=True 回调）
+
+        路径沿 ``logical_parent``（声明关系）：被浮层宿主采用的子树仍经过声明者。
+        """
         path = []
         current = target
         while current and current is not self._root:
             path.append(current)
-            current = current.parent
+            current = current.logical_parent
 
         path.reverse()
 
@@ -79,9 +87,12 @@ class EventDispatcher:
                         logger.error("Error in capture handler for %s: %s", type(component).__name__, e)
 
     def _dispatch_bubbling(self, event, target) -> None:
-        """冒泡阶段：从目标向上传播回根（on() 回调）"""
+        """冒泡阶段：从目标向上传播回根（on() 回调）
+
+        路径沿 ``logical_parent``（声明关系），与捕获路径同源。
+        """
         event.event_phase = Event.BUBBLING_PHASE
-        current = target.parent
+        current = target.logical_parent
         while current and current is not self._root:
             if event.is_stopped:
                 break
@@ -96,7 +107,7 @@ class EventDispatcher:
                     except Exception as e:
                         logger.error("Error in bubble handler for %s: %s", type(current).__name__, e)
 
-            current = current.parent
+            current = current.logical_parent
 
     def dispatch_key_to_tree(self, event) -> None:
         """无焦点组件时的键盘事件树遍历（深度优先，命中即停；KEY_DOWN / KEY_UP 共用）"""

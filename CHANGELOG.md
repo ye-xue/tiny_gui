@@ -10,6 +10,13 @@
   - 新增 `docs/GUIDE_overlay.md` 草稿（0.8 目标 API：layer= / Overlay / OverlayHost / 句柄 / 服务 / 生命周期 / 事件焦点），O6.2 定稿
   - 门禁：ruff 0 错误 / mypy 0 错误（195 文件）/ pytest 5274 passed, 18 skipped, 21 xfailed
 
+- **声明父/宿主父分离（O1.1）**：
+  - `Component` 新增只读 `logical_parent`（未采用时回退 `parent`）与 `logical_children`；采用只改宿主父，声明关系保留
+  - 事件捕获/冒泡与 `context` 查找改沿 `logical_parent`：声明在页面里的浮层内部事件可冒泡回页面 handler，晚到子组件可读取声明处 Provider
+  - 布局 / 绘制 / 命中 / 绝对坐标 / 悬停 ENTER-LEAVE 仍沿 `parent`；`logical_children` 只读、不驱动 layout/mount/unmount
+  - `OverlayManager` 采用时记录声明者（已有声明 > 采用前父组件 > 显式 owner > Window），销毁/窗口关闭时解除
+  - 门禁：ruff 0 错误 / mypy 0 错误（195 文件）/ pytest 5287 passed, 18 skipped, 21 xfailed；基准 52 指标 0 回归
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

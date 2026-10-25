@@ -344,6 +344,13 @@ class Component:
         self._context_node: Optional[ContextNode] = None
 
         self.parent = None
+        # 声明父（logical parent）：未采用（adopt）时为 None，读取时回退到 parent。
+        # 浮层被宿主移入 OverlayLayer 后 parent 变成层，声明关系由本字段保留：
+        # context / 事件冒泡 / 生命周期所有权沿它，layout / paint / hit-test 沿 parent。
+        self._logical_parent: Optional["Component"] = None
+        # 被采用子组件的反向索引（派生缓存，唯一写入点是 _set_logical_parent）。
+        # 只读投影 logical_children 用；不得驱动 layout / mount / unmount。
+        self._logical_children: List["Component"] = []
 
         self.offset_x: float = 0
         self.offset_y: float = 0
@@ -473,6 +480,60 @@ class Component:
             子组件列表的副本
         """
         return self._children.copy()
+
+    @property
+    def logical_parent(self) -> "Optional[Component]":
+        """声明父（logical parent）：组件"在哪里声明"，而非"被谁布局/绘制"。
+
+        - 未采用（adopt）的普通组件：``logical_parent is parent``（零行为变化）；
+        - 被浮层宿主采用的组件：``parent`` 是 ``OverlayLayer``（宿主父，负责
+          layout / paint / hit-test），``logical_parent`` 保留声明者（负责
+          context、事件冒泡、生命周期所有权）。
+
+        本属性只读；框架内部经 ``_set_logical_parent`` 在 adopt / dispose 时维护。
+        """
+        if self._logical_parent is not None:
+            return self._logical_parent
+        return self.parent
+
+    @property
+    def logical_children(self) -> List["Component"]:
+        """声明子组件（只读投影），与宿主子组件 ``children`` 分离。
+
+        包含两类：仍在宿主树中的普通子组件（``logical_parent is self``），
+        以及已被浮层宿主采用、不再位于 ``self._children`` 的声明子组件。
+
+        **禁止**用本属性驱动 layout / mount / unmount（会与宿主树重复遍历，
+        造成双挂载/双卸载）；它只服务声明关系查询（devtools、级联、
+        语义校验）。
+        """
+        result: List["Component"] = [
+            child for child in self.all_children if child.logical_parent is self
+        ]
+        for child in self._logical_children:
+            if child.logical_parent is self and child not in result:
+                result.append(child)
+        return result
+
+    def _set_logical_parent(self, parent: "Optional[Component]") -> None:
+        """设置声明父（框架内部：浮层 adopt / dispose 使用，不对外公开）。
+
+        维护 ``_logical_children`` 反向索引（派生缓存），保证
+        ``logical_children`` 与 ``logical_parent`` 始终互为镜像。
+        """
+        if self._logical_parent is parent:
+            return
+        if parent is self:
+            raise ValueError("Component cannot be its own logical parent")
+        old = self._logical_parent
+        if old is not None:
+            try:
+                old._logical_children.remove(self)
+            except ValueError:
+                pass
+        self._logical_parent = parent
+        if parent is not None and self not in parent._logical_children:
+            parent._logical_children.append(self)
 
     @property
     def virtual_children(self) -> List["Component"]:
@@ -1063,15 +1124,16 @@ class Component:
     def _effective_context_node(self) -> Optional[ContextNode]:
         """本组件生效的 context 作用域节点
 
-        优先返回挂载时捕获的节点；未捕获（绕过基类 mount 的效果包装组件等）
-        时沿组件父链向上取最近祖先节点的节点——动态 add_child 到这类组件
-        仍能继承正确的 context。
+        优先返回挂载时捕获的节点；未捕获（绕过基类 mount 的效果包装组件、
+        以命令式 show_overlay 挂载的浮层等）时沿**声明父链**（``logical_parent``）
+        向上取最近祖先节点的节点——被采用到独立浮层层的子树仍能读取声明处的
+        Provider（O1.1：context 沿声明关系，不沿宿主父）。
         """
         node: Optional[Component] = self
         while node is not None:
             if node._context_node is not None:
                 return node._context_node
-            node = node.parent
+            node = node.logical_parent
         return None
 
     def _mount_child(self, child: "Component") -> None:

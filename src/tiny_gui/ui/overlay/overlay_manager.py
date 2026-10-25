@@ -320,10 +320,27 @@ class OverlayManager(Component):
 
         layer = self._layers.get(component)
         if layer is None:
-            if component.parent is not None:
-                # 普通内容组件被提升为浮层：从原父摘下（不卸载），改由层持有
-                component.parent.detach_child(component)
+            # 声明父（O1.1）：优先沿用已记录的声明关系；其次取采用前的宿主父
+            # （普通内容组件被提升时，原父即声明者）；都缺失时用显式 owner，
+            # 最后回退到根 Window（命令式 show_overlay 的窗口级浮层）。
+            declarer = component._logical_parent
+            previous_parent = component.parent
+            if (
+                declarer is None
+                and previous_parent is not None
+                and not isinstance(previous_parent, OverlayLayer)
+            ):
+                declarer = previous_parent
+            if declarer is None:
+                declarer = entry.owner if entry.owner is not None else self.get_root_window()
 
+            if previous_parent is not None:
+                # 普通内容组件被提升为浮层：从原父摘下（不卸载），改由层持有
+                previous_parent.detach_child(component)
+
+            # 声明关系在 mount 之前写入：on_mount 内的 context 读取与
+            # 晚到 add_child 都能沿 logical_parent 找到声明处
+            component._set_logical_parent(declarer)
             if not component._is_mounted:
                 # 先于层挂载：捕获调用方 context 作用域（Portal 的 Context 语义）
                 component.mount()
@@ -387,6 +404,8 @@ class OverlayManager(Component):
             self._children.remove(layer)
         layer.detach()
         layer.parent = None
+        # 销毁是声明关系的终点（O1.1）：解除 logical_parent，避免级联/查询命中幽灵声明
+        component._set_logical_parent(None)
         self.request_layout()
         self._refresh_interaction()
 
@@ -491,6 +510,8 @@ class OverlayManager(Component):
             layer.parent = None
             if layer in self._children:
                 self._children.remove(layer)
+            # 窗口销毁 = 全部浮层终态：解除声明关系，避免指向已卸载的声明者
+            component._set_logical_parent(None)
         self._layers.clear()
         self.stack.clear()
         super().on_unmount()

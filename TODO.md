@@ -193,7 +193,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O0.1 | P0 | ADR 0004 定稿：最终模型 / API / 不变量 | — | [x] |
 | O0.2 | P0 | 行为基线与 characterization 测试 | — | [x] |
 | O0.3 | P0 | 公开 API 契约与失败测试 | O0.1 | [x] |
-| O1.1 | P0 | `logical_parent` / `logical_children` 与事件/context/生命周期切换 | O0.2 | [ ] |
+| O1.1 | P0 | `logical_parent` / `logical_children` 与事件/context/生命周期切换 | O0.2 | [x] |
 | O1.2 | P0 | `OverlayHost` + 有序层 + 布局/绘制/命中 | O1.1 | [ ] |
 | O1.3 | P0 | adopt / release / dispose + 惰性采用 | O1.2 | [ ] |
 | O1.4 | P0 | 命中/焦点/barrier/外点关闭 + 事件路径 | O1.2 | [ ] |
@@ -464,16 +464,67 @@ pytest: 5274 passed, 18 skipped, 21 xfailed（新增文件 6 passed + 21 xfailed
 
 ### 验收标准
 
-- [ ] 普通组件 `logical_parent is parent`，行为零变化；
-- [ ] 被采用的组件：`parent is layer`，`logical_parent is 声明者`；
-- [ ] 事件从浮层内部冒泡到声明者；context 可跨采用读取；
-- [ ] 声明者卸载时浮层被级联销毁（不重复 unmount）；
-- [ ] 全量测试通过。
+- [x] 普通组件 `logical_parent is parent`，行为零变化；
+- [x] 被采用的组件：`parent is layer`，`logical_parent is 声明者`；
+- [x] 事件从浮层内部冒泡到声明者；context 可跨采用读取；
+- [x] 声明者卸载时浮层被级联销毁（不重复 unmount）；
+- [x] 全量测试通过。
 
 ### 测试
 
 - 新增 `tests/ui/overlay/test_logical_parent.py`：普通/采用/嵌套/卸载/context/事件。
 - 迁移现有 owner 级联用例到新语义。
+
+### 实施记录（2026-10-25，O1.1 完成）
+
+**实现**：
+
+- `ui/core.py`：`Component` 新增 `_logical_parent` 与派生反向索引 `_logical_children`；
+  只读属性 `logical_parent`（未采用时回退 `parent`）与 `logical_children`
+  （普通宿主子 + 被采用声明子，去重）；内部 `_set_logical_parent()` 是唯一写入口
+  （维护镜像、拒绝自环）。`_effective_context_node()` 沿 `logical_parent` 回退。
+- `ui/event_dispatcher.py`：捕获/冒泡路径改走 `logical_parent`（两阶段同源）；
+  悬停 ENTER/LEAVE 仍走 `parent`（由命中路径决定，属宿主关系）。
+  `dispatch_key_to_tree`（无焦点键盘兜底）保持宿主树遍历，留给 O1.4 焦点规则。
+- `ui/overlay/overlay_manager.py`：`_attach_overlay_entry` 在 detach/mount 前确定声明父
+  （已有 `_logical_parent` > 采用前宿主父 > 显式 owner > 根 Window）并写入；
+  `_dispose_component` 与 `on_unmount` 解除声明关系。
+
+**设计取舍（偏差与理由）**：
+
+1. **所有权级联仍走 `ContentStack._owners`**（其 key 对声明式浮层即声明者），
+   未在 O1.1 改成遍历 `logical_children`：O1.3 会用 `adopt/release/dispose` 统一
+   所有权，避免本阶段出现「owner 表 + logical 链」两套级联重复触发。测试锁定
+   "声明者卸载 → 浮层销毁一次"，满足验收标准。
+2. **`logical_children` 维护派生索引**而不是按需全树扫描：扫描需要 host 内部层信息
+   （core 不得 import ui.overlay），索引唯一写入点是 `_set_logical_parent`，
+   与 `logical_parent` 互为镜像。
+3. **命令式 `show_overlay` 的声明父**：组件在树中声明时取采用前宿主父（页面），
+   不在树中时取显式 owner，最后回退 Window；与 `Window.show_overlay(owner=...)`
+   的窗口级语义一致。
+
+**测试**：`tests/ui/overlay/test_logical_parent.py` 13 用例（普通/采用/嵌套/窗口级/
+内部层不计入/捕获冒泡/局部坐标/stopPropagation/context 晚到子组件/级联一次/
+dispose 解除/隐藏保留仍是声明子/不驱动布局）。全量 5287 passed, 18 skipped,
+21 xfailed（+13）。
+
+**性能**（同机 vs O0.2 基线，`benchmarks.compare --threshold 0.2`）：
+52 个指标对比 0 回归；S1_flat_1000 wall p95 3.42ms（基线 3.67），
+S3 6.70ms（7.37），S9 0.50ms（0.57），S11_50 0.37ms（0.43），
+S12 6.24ms（6.39）。
+
+**偏差**：`ui/window_events.py` / `core/focus_manager.py` / `core/context.py`
+无需改动（事件路径在 `EventDispatcher`；focus 遮挡按层序属 O1.4；context 查找入口
+在 `Component._effective_context_node`）。**遗留**：焦点遍历与键盘兜底路径的
+logical/host 归属在 O1.4 统一定义。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 195 source files
+pytest: 5287 passed, 18 skipped, 21 xfailed
+```
 
 ---
 
