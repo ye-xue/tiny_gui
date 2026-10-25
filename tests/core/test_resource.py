@@ -6,9 +6,8 @@ error 写入 / unwrap 语义 / dispose 防泄漏 / 默认调度器后台线程�
 
 import logging
 import threading
-import time
 
-from tiny_gui.core import EventLoop, create_effect, create_root, create_signal
+from tiny_gui.core import EventLoop, TaskPriority, create_effect, create_root, create_signal
 from tiny_gui.core.resource import ResourceState, create_resource
 
 
@@ -214,13 +213,24 @@ def test_default_scheduler_background_thread_returns_to_main_thread():
         thread_ids["fetch"] = threading.get_ident()
         return 42
 
-    data, _ = create_resource(fetcher, event_loop=loop)
-    assert data.loading() is True
+    # 后台完成会向事件循环投递写值回调：用 post_event 包装事件等待投递，
+    # 再显式排空事件循环（不轮询 sleep）。包装必须早于 create_resource，
+    # 否则快速 fetcher 可能在包装安装前完成投递。
+    posted = threading.Event()
+    original_post = loop.post_event
 
-    deadline = time.time() + 10
-    while data.state != ResourceState.COMPLETED and time.time() < deadline:
+    def post_and_signal(callback, priority=TaskPriority.NORMAL):
+        original_post(callback, priority)
+        posted.set()
+
+    loop.post_event = post_and_signal
+    try:
+        data, _ = create_resource(fetcher, event_loop=loop)
+        assert data.loading() is True
+        assert posted.wait(10), "后台任务应完成"
         loop.process_events()
-        time.sleep(0.005)
+    finally:
+        loop.post_event = original_post
 
     assert data.state == ResourceState.COMPLETED, "后台任务应完成"
     assert data() == 42

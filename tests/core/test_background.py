@@ -1,12 +1,28 @@
-"""测试 run_in_background 和 BackgroundTask"""
+"""测试 run_in_background 和 BackgroundTask
+
+线程同步不使用 ``time.sleep``：完成用 ``Thread.join``，取消/阻塞用
+``threading.Event``，避免固定等待时间造成的慢测与随机失败。
+"""
 
 import threading
-import time
 
 import pytest
 
 from tiny_gui.core import EventLoop, TaskPriority, set_current_window
 from tiny_gui.core.background import BackgroundTask, run_in_background
+
+
+def _join(task: BackgroundTask, timeout: float = 2.0) -> None:
+    """等待后台线程结束（替代 time.sleep）。"""
+    thread = task._thread
+    assert thread is not None
+    thread.join(timeout)
+    assert not thread.is_alive(), "background thread did not finish in time"
+
+
+def _join_all(*tasks: BackgroundTask, timeout: float = 2.0) -> None:
+    for task in tasks:
+        _join(task, timeout)
 
 
 def test_basic_success():
@@ -20,7 +36,7 @@ def test_basic_success():
         event_loop=loop,
     )
 
-    time.sleep(0.1)
+    _join(task)
 
     assert task.state == BackgroundTask.COMPLETED
     assert task.result == 42
@@ -43,7 +59,7 @@ def test_error_handling():
         event_loop=loop,
     )
 
-    time.sleep(0.1)
+    _join(task)
 
     assert task.state == BackgroundTask.FAILED
     assert isinstance(task.error, ValueError)
@@ -56,9 +72,12 @@ def test_cancel_task():
     """取消任务：cancel 后 on_complete 不被调用"""
     loop = EventLoop()
     results = []
+    started = threading.Event()
+    release = threading.Event()
 
     def slow_fn():
-        time.sleep(2)
+        started.set()
+        release.wait(5)
         return "should not reach"
 
     task = run_in_background(
@@ -67,11 +86,12 @@ def test_cancel_task():
         event_loop=loop,
     )
 
-    time.sleep(0.05)
+    assert started.wait(2)
     assert task.state == BackgroundTask.RUNNING
 
     task.cancel()
-    time.sleep(2.5)
+    release.set()
+    _join(task)
 
     assert task.is_cancelled()
     assert task.state == BackgroundTask.CANCELLED
@@ -84,13 +104,13 @@ def test_cooperative_cancel():
     """协作式取消：后台函数检查 is_cancelled() 主动退出"""
     loop = EventLoop()
     results = []
+    started = threading.Event()
 
     def cooperative_fn(task):
-        for i in range(100):
-            if task.is_cancelled():
-                return None
-            time.sleep(0.05)
-        return "done"
+        started.set()
+        # 等待取消信号（等价于协作式轮询 is_cancelled）
+        task._cancel_event.wait(5)
+        return None
 
     task = run_in_background(
         fn=lambda t: cooperative_fn(t),
@@ -99,9 +119,9 @@ def test_cooperative_cancel():
         pass_task=True,
     )
 
-    time.sleep(0.15)
+    assert started.wait(2)
     task.cancel()
-    time.sleep(0.2)
+    _join(task)
 
     assert task.state == BackgroundTask.CANCELLED
 
@@ -126,7 +146,7 @@ def test_pass_task():
         pass_task=True,
     )
 
-    time.sleep(0.1)
+    _join(task)
 
     assert task.state == BackgroundTask.COMPLETED
     loop.process_events()
@@ -138,7 +158,7 @@ def test_no_callbacks():
     loop = EventLoop()
     task = run_in_background(fn=lambda: "hello", event_loop=loop)
 
-    time.sleep(0.1)
+    _join(task)
 
     assert task.state == BackgroundTask.COMPLETED
     assert task.result == "hello"
@@ -153,7 +173,7 @@ def test_no_on_error():
 
     task = run_in_background(fn=bad_fn, event_loop=loop)
 
-    time.sleep(0.1)
+    _join(task)
 
     assert task.state == BackgroundTask.FAILED
     assert isinstance(task.error, RuntimeError)
@@ -162,7 +182,8 @@ def test_no_on_error():
 def test_result_access_before_complete():
     """未完成时访问 result 应抛异常"""
     loop = EventLoop()
-    task = run_in_background(fn=lambda: time.sleep(5), event_loop=loop)
+    blocker = threading.Event()
+    task = run_in_background(fn=blocker.wait, event_loop=loop)
 
     try:
         _ = task.result
@@ -171,18 +192,19 @@ def test_result_access_before_complete():
         assert "not COMPLETED" in str(e)
 
     task.cancel()
+    blocker.set()
+    _join(task)
 
 
 def test_is_done():
     """is_done 属性：完成后为 True"""
     loop = EventLoop()
     task = run_in_background(fn=lambda: 1, event_loop=loop)
-    time.sleep(0.1)
+    task2 = run_in_background(fn=lambda: 1 / 0, event_loop=loop)
+    _join_all(task, task2)
+
     assert task.is_done is True
     assert task.state == BackgroundTask.COMPLETED
-
-    task2 = run_in_background(fn=lambda: 1 / 0, event_loop=loop)
-    time.sleep(0.1)
     assert task2.is_done is True
     assert task2.state == BackgroundTask.FAILED
 
@@ -192,20 +214,20 @@ def test_priority():
     loop = EventLoop()
     order = []
 
-    run_in_background(
+    low = run_in_background(
         fn=lambda: "low",
         on_complete=lambda r: order.append("low"),
         event_loop=loop,
         priority=TaskPriority.LOW,
     )
-    run_in_background(
+    high = run_in_background(
         fn=lambda: "high",
         on_complete=lambda r: order.append("high"),
         event_loop=loop,
         priority=TaskPriority.HIGH,
     )
+    _join_all(low, high)
 
-    time.sleep(0.2)
     loop.process_events()
 
     assert order == ["high", "low"]
@@ -218,18 +240,17 @@ def test_custom_event_loop():
     results_a = []
     results_b = []
 
-    run_in_background(
+    task_a = run_in_background(
         fn=lambda: "A",
         on_complete=lambda r: results_a.append(r),
         event_loop=loop_a,
     )
-    run_in_background(
+    task_b = run_in_background(
         fn=lambda: "B",
         on_complete=lambda r: results_b.append(r),
         event_loop=loop_b,
     )
-
-    time.sleep(0.1)
+    _join_all(task_a, task_b)
 
     loop_a.process_events()
     assert results_a == ["A"]
@@ -242,13 +263,19 @@ def test_custom_event_loop():
 def test_daemon_thread():
     """守护线程：默认为 daemon=True"""
     loop = EventLoop()
-    task = run_in_background(fn=lambda: time.sleep(10), event_loop=loop)
+    blocker = threading.Event()
+    blocker2 = threading.Event()
+    task = run_in_background(fn=blocker.wait, event_loop=loop)
     assert task._thread.daemon is True
-    task.cancel()
 
-    task2 = run_in_background(fn=lambda: time.sleep(10), daemon=False, event_loop=loop)
+    task2 = run_in_background(fn=blocker2.wait, daemon=False, event_loop=loop)
     assert task2._thread.daemon is False
+
+    task.cancel()
     task2.cancel()
+    blocker.set()
+    blocker2.set()
+    _join_all(task, task2)
 
 
 # ==================== BackgroundTask 状态机边界测试 ====================
@@ -275,7 +302,7 @@ def test_cancel_idempotent_on_completed():
     """已 COMPLETED 的任务 cancel 无副作用"""
     loop = EventLoop()
     task = run_in_background(fn=lambda: 42, event_loop=loop)
-    time.sleep(0.1)
+    _join(task)
     assert task.state == BackgroundTask.COMPLETED
     task.cancel()
     assert task.state == BackgroundTask.COMPLETED
@@ -285,7 +312,7 @@ def test_cancel_idempotent_on_failed():
     """已 FAILED 的任务 cancel 无副作用"""
     loop = EventLoop()
     task = run_in_background(fn=lambda: 1 / 0, event_loop=loop)
-    time.sleep(0.1)
+    _join(task)
     assert task.state == BackgroundTask.FAILED
     task.cancel()
     assert task.state == BackgroundTask.FAILED
@@ -294,23 +321,22 @@ def test_cancel_idempotent_on_failed():
 def test_cancel_idempotent_on_cancelled():
     """已 CANCELLED 的任务 cancel 无副作用"""
     loop = EventLoop()
+    started = threading.Event()
 
-    def loop_fn(task):
-        for _ in range(100):
-            if task.is_cancelled():
-                return None
-            time.sleep(0.05)
+    def wait_cancel(task):
+        started.set()
+        task._cancel_event.wait(5)
 
     task = run_in_background(
-        fn=lambda t: loop_fn(t),
+        fn=lambda t: wait_cancel(t),
         event_loop=loop,
         pass_task=True,
     )
 
-    time.sleep(0.1)
+    assert started.wait(2)
     assert task.state == BackgroundTask.RUNNING
     task.cancel()
-    time.sleep(0.5)
+    _join(task)
     assert task.state == BackgroundTask.CANCELLED
     task.cancel()
     assert task.state == BackgroundTask.CANCELLED
@@ -319,9 +345,12 @@ def test_cancel_idempotent_on_cancelled():
 def test_error_property_before_failure():
     """未失败时 task.error 返回 None"""
     loop = EventLoop()
-    task = run_in_background(fn=lambda: time.sleep(5), event_loop=loop)
+    blocker = threading.Event()
+    task = run_in_background(fn=blocker.wait, event_loop=loop)
     assert task.error is None
     task.cancel()
+    blocker.set()
+    _join(task)
 
 
 def test_exception_then_cancelled_race():
@@ -340,7 +369,7 @@ def test_exception_then_cancelled_race():
         pass_task=True,
     )
 
-    time.sleep(0.1)
+    _join(task)
     assert task.state == BackgroundTask.CANCELLED
     loop.process_events()
     assert results == []
@@ -359,7 +388,7 @@ def test_on_complete_callback_throws():
         event_loop=loop,
     )
 
-    time.sleep(0.1)
+    _join(task)
     assert task.state == BackgroundTask.COMPLETED
     assert task.result == 42
 
@@ -379,7 +408,7 @@ def test_on_error_callback_throws():
         event_loop=loop,
     )
 
-    time.sleep(0.1)
+    _join(task)
     assert task.state == BackgroundTask.FAILED
 
     loop.process_events()
@@ -413,7 +442,7 @@ def test_default_event_loop_uses_current_window():
     finally:
         set_current_window(None)
 
-    time.sleep(0.1)
+    _join(task)
     assert task.state == BackgroundTask.COMPLETED
 
     loop.process_events()
@@ -436,7 +465,7 @@ def test_pass_task_with_exception():
         pass_task=True,
     )
 
-    time.sleep(0.1)
+    _join(task)
     assert task.state == BackgroundTask.FAILED
     assert isinstance(task.error, ValueError)
 
@@ -449,4 +478,4 @@ def test_thread_attribute_exists():
     loop = EventLoop()
     task = run_in_background(fn=lambda: 42, event_loop=loop)
     assert isinstance(task._thread, threading.Thread)
-    task._thread.join(timeout=0.5)
+    _join(task)

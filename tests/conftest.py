@@ -37,13 +37,36 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture(autouse=True)
-def _reset_current_window():
-    """每个测试前后清理单窗口全局引用，避免测试间泄漏。"""
+def _reset_global_state():
+    """每个测试前后清理进程级全局状态，避免测试间泄漏。
+
+    - 单窗口全局引用 ``_current_window``；
+    - 后端 system 单例（托盘/隐藏窗口/COM 套间）及其进程级资源；
+    - Direct2D 文本测量缓存（DPI/字体配置变化后防止跨测试命中旧值）。
+    """
     from tiny_gui.core import set_current_window
 
     set_current_window(None)
     yield
     set_current_window(None)
+
+    # 释放测试期间创建的 system 单例（cleanup 幂等；未解析后端时零开销）
+    try:
+        from tiny_gui import platform as platform_module
+
+        if getattr(platform_module, "_system_instance", None) is not None:
+            platform_module.shutdown_system()
+    except Exception:
+        pass
+
+    # Direct2D 测量缓存是进程级 LruCache；测试间清理保证测量断言独立
+    if sys.platform == "win32":
+        try:
+            from tiny_gui.platform.windows import d2d_com
+
+            d2d_com._measure_cache.clear()
+        except Exception:
+            pass
 
 
 # ==================== 无头（Headless）测试后端 fixtures ====================
