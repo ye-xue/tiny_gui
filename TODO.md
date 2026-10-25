@@ -201,7 +201,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O2.1 | P1 | `layer=` / `Overlay` / `Overlay.of` | O1.3 | [x] |
 | O2.2 | P1 | `OverlayHandle` / `window.show_overlay` / `overlays` | O2.1 | [x] |
 | O2.3 | P1 | 生命周期语义：close / dispose / unmount / 动画 | O2.2 | [x] |
-| O2.4 | P1 | `OverlayPlacement` 锚定集成 | O1.3 | [ ] |
+| O2.4 | P1 | `OverlayPlacement` 锚定集成 | O1.3 | [x] |
 | O3.1 | P1 | 服务基础设施（per-window / 生命周期 / 可注入） | O2.2 | [ ] |
 | O3.2 | P1 | Message / Notification 服务 | O3.1 | [ ] |
 | O3.3 | P1 | Loading 服务 | O3.1 | [ ] |
@@ -1139,13 +1139,38 @@ pytest: 5385 passed, 18 skipped, 11 xfailed
 
 ### 验收标准
 
-- [ ] Select 下拉、Menu 级联、Picker、Tooltip、Popover 的定位行为不回退；
-- [ ] resize / scroll / DPI 后跟随；
-- [ ] 命中裁剪与外点关闭正确。
+- [x] Select 下拉、Menu 级联、Picker、Tooltip、Popover 的定位行为不回退；
+- [x] resize / scroll / DPI 后跟随；
+- [x] 命中裁剪与外点关闭正确。
 
 ### 测试
 
 - 迁移现有 placement 用例；新增 host 版本。
+
+### 实施记录（2026-10-25，O2.4 完成）
+
+**实现**：O1.2 的 `OverlayLayer` 已按**每个层内条目独立 placement** 布局
+（`set_placement` / `placement_for` / `resolved_side_for`），O2.4 补齐不变量与回归：
+面板尺寸由内容 + 窗口约束决定、每次 layout 重算锚点；`match_anchor_width` /
+`flip` / `clamp` / `cross_axis_align` / `anchor_rect_provider` 全部保留；
+命中按各自面板矩形裁剪；外点关闭仍在目标解析前由宿主统一处理；
+`on_overlay_side_resolved` 逐面板回调，单条目层保留 `layer.resolved_side` 兼容。
+
+**测试**：新增 `tests/ui/overlay/test_placement_host.py`（8）：同层多面板各自锚点 /
+逐面板 resolved_side / 逐面板命中裁剪 / resize 全量重算与夹取 /
+match_anchor_width 仅作用声明面板 / 列表滚动同步 / 外点只消费最上层 dismiss /
+面板内点击不误伤。既有 placement 29 用例 + resize/scroll/DPI 回归继续通过。
+全量 5393 passed, 18 skipped, 11 xfailed。
+
+**性能**（同机 vs O0.2 基线）：52 指标 0 回归。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 198 source files
+pytest: 5393 passed, 18 skipped, 11 xfailed
+```
 
 ---
 

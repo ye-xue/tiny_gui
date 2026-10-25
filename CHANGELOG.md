@@ -67,6 +67,12 @@
   - 隐藏但未释放的层不参与布局 / 命中 / 视觉组
   - 新增 `tests/ui/overlay/test_lifecycle_semantics.py`（9 用例）；门禁：ruff 0 / mypy 0（198 文件）/ pytest 5385 passed, 18 skipped, 11 xfailed
 
+- **命名层内多锚定面板放置（O2.4）**：
+  - `OverlayLayer` 按层内每个条目独立 `placement` 布局：面板尺寸由内容 + 窗口约束决定、每次布局重算锚点（resize / scroll / DPI 跟随）
+  - `match_anchor_width` / `flip` / `clamp` / `cross_axis_align` / `anchor_rect_provider` 保留；逐面板 `on_overlay_side_resolved`，单条目层保留 `layer.resolved_side`
+  - 命中裁剪到各自面板矩形；外点关闭仍在目标解析前统一处理
+  - 新增 `tests/ui/overlay/test_placement_host.py`（8 用例）；门禁：ruff 0 / mypy 0 / pytest 5393 passed, 18 skipped, 11 xfailed
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0
