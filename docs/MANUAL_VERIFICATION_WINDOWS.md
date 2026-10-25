@@ -1,7 +1,7 @@
 # Windows 真实后端手动验证清单
 
-> 对应 `TODO.md` T5.3「真实后端测试」。
-> 最后校验：2026-10-25（tiny_gui 0.7.0，提交含 T5.3 测试）。
+> 对应 `TODO.md` T5.3「真实后端测试」与 O7.4「发布检查」。
+> 最后校验：2026-10-25（tiny_gui 0.8.0，浮层重构后）。
 > 适用环境：Windows 10/11 交互式桌面（非服务会话）。CI / 远程终端默认只跑 headless。
 
 ## 1. 自动化部分（可重复执行）
@@ -100,3 +100,67 @@ $env:TINY_GUI_REAL_WINDOW_TESTS = "1"
 - 任一场景失败：记录 Windows 版本、显卡型号/驱动、DPI 布局、后端（`TINY_GUI_RENDERER`）、日志片段，并在 `TODO.md` 7 节证据索引补链接；
 - 通过后在提交信息中注明“手动验证清单已执行（日期 / 环境）”；
 - 本清单中的命令/类名可用 `grep` 在仓库中定位，文档更新时同步修改“最后校验”。
+
+## 4. 0.8 浮层发布验证记录（2026-10-25）
+
+**环境**：Windows 10 19045 · DComp（`TINY_GUI_RENDERER=dcomp`）· CPython 3.8.10 ·
+双显示器（DISPLAY2 主屏 1920×1080 + DISPLAY1 副屏 1920×1080）· 桌面截图可用。
+
+### 4.1 自动等价验证（已执行）
+
+```powershell
+uv run ruff check src tests examples     # 0 错误
+uv run mypy src                          # 0 错误（202 文件）
+uv run pytest -q                         # 5427 passed, 18 skipped
+uv run pytest --windows-gui -q           # 5434 passed, 11 skipped（退出码 0）
+uv run pytest tests/platform/test_real_backend.py tests/platform/test_dcomp_renderer.py -q  # 18 passed
+```
+
+| 场景 | 证据 |
+|:---|:---|
+| DComp 脏层局部重绘（浮层动画不重绘 base） | `TestRealLayeredRendering::test_dirty_overlay_repaints_only_its_layer` |
+| 浮层移除后组表面释放 | 同上（release → token 不在 `comp.layers`）；O7.3 层清空用例 |
+| 设备丢失恢复 | `test_device_lost_injection_recovers_next_frame` |
+| 窗口 resize / 最小化 / 恢复 / 重建 | `TestRealWindowLifecycle` |
+| `WM_DPICHANGED` 重布局 | `TestRealDpiSwitch` |
+| 资源释放（HWND / 渲染器 / 工厂引用） | `TestRealResourceLifecycle` |
+| 层 / 服务 / 定时器窗口关闭清理 | `tests/ui/services/test_window_services.py`、O7.3 `test_overlay_leak_regressions.py` |
+| 路由页面级 / shell 级 owner | O7.3 `TestRouting`、`tests/ui/test_overlay_owner_lifecycle.py` |
+| 焦点 / 捕获 / hover 校正 | O7.3 `TestFocusAndCapture`、`tests/ui/overlay/test_hit_focus.py` |
+
+### 4.2 真实窗口像素/截图验证（已执行）
+
+方法：真实 DComp 窗口（红色 `Color(210,40,40)` 全窗内容）→ 显示浮层/对话框 →
+`ClientToScreen` 获取客户区原点 → GDI `GetPixel` 采样 + 桌面截图（BitBlt）。
+
+| 检查 | 结果 |
+|:---|:---|
+| 浮层层级（modal 面板盖住 base） | 面板内 `(40,80,220)`、面板外 `(210,40,40)` → 分层合成正确 |
+| release 后层表面移除 | 原面板位置恢复 `(210,40,40)`，无残影 |
+| Dialog 遮罩透明度 | 修复后遮罩角 `(115,22,22)`（红色被 45% 黑遮罩压暗），非不透明黑 |
+| Dialog 内容/按钮 | 截图可见标题、正文、关闭按钮、确定按钮，居中布局 |
+| ESC 关闭 | `SendMessage(WM_KEYDOWN, VK_ESCAPE)` → `dialog.is_open()==False`，遮罩消失、base 恢复红色 |
+| 窗口 resize | 500×350 → 700×450 逻辑（物理 974×629 → 1374×829）：内容铺满新客户区，无白边/残影 |
+| 服务视觉 | `notification` / `loading` 在 base 之上绘制白色表面；`window.overlays` 同时包含 Loading/Message/Notification 条目 |
+| 示例真实窗口 | `demo_overlay_host` / `demo_dialog` / `demo_message` / `demo_notification` / `demo_select` / `demo_menu` 逐一在 DComp 真实窗口运行 0.9s，无崩溃 |
+
+> 发现并修复的发布阻塞：`Dialog` 单组件化时遮罩 alpha 误乘 255（0.45→不透明黑）。
+> 已修复为 `int(mask.a * progress)`，新增 headless 回归
+> `test_mask_is_translucent_not_opaque_black`，真实窗口复测 `(115,22,22)`。
+
+**性能复核**：`S15_anchored_scroll_200` 单轮 P99 偶发 +20~45%（绝对 3.5→4.3ms）；
+连续 5 轮中位数 avg 3.081ms / p95 3.351ms / p99 3.669ms / wall 3.384ms，
+对照 0.8 基线（3.063 / 3.401 / 3.508 / 3.441）无系统性回归，属滚动场景尾噪。
+其余 S1/S3/S9/S11/S12/S13/S14 单轮 10% 阈值 0 回归。
+
+### 4.3 仍需人工确认的硬件项（发布前在目标机器执行）
+
+| 项 | 原因 | 步骤 |
+|:---|:---|:---|
+| 跨显示器 DPI 拖动（100% ↔ 150%） | 本机双屏同为 100%，无真实缩放差 | 按本文件 M3 在两块缩放不同的显示器间拖动窗口 |
+| 真实 IME 候选窗位置 | 无交互式 IME 输入会话 | 打开 Input/Dialog 输入框，切换中文 IME，确认候选框跟随光标 |
+| 设备丢失视觉恢复（真实 GPU 重置） | 自动化仅注入 `DXGI_ERROR_DEVICE_REMOVED` | 按 M2 触发显示驱动重置并观察 |
+| 多显示器最大化/全屏目标 | 自动化未做实机交互 | 按 M4 在副屏最大化/全屏并断开副屏 |
+
+以上 4 项不构成代码阻塞（逻辑/注入路径已有自动化覆盖），但发布说明中应注明
+“目标机器上的人工目视项”。

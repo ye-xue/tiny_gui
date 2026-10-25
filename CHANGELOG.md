@@ -39,6 +39,12 @@
   - 新增 `tests/ui/lifecycle/test_overlay_leak_regressions.py`（11）：adopt/release/re-adopt、dispose 幂等、Overlay remount、路由页面级/shell 级、窗口 close 清理、焦点/捕获/hover 校正、嵌套 owner 级联、服务重复调用、GC 回收
   - 全部用例确定性事件驱动，无 `time.sleep`；门禁：pytest 5426 passed, 18 skipped
 
+- **发布检查与手动 Windows 验证（O7.4）**：
+  - 版本 0.8.0 / CHANGELOG / MIGRATION_0.8 / ADR 索引 / 文档链接最终检查通过（本地死链 0）
+  - headless：ruff 0 / mypy 0（202 文件）/ pytest **5427 passed, 18 skipped**；`--windows-gui`：**5434 passed, 11 skipped**
+  - 真实 DComp 窗口像素/截图验证：浮层层级、release 无残影、Dialog 遮罩透明度、ESC 关闭、resize、服务渲染；6 个示例真实窗口运行无崩溃
+  - 发现并修复 Dialog 遮罩 alpha 双乘 255（独立 `修复：` 提交）；硬件交互残留项记录于 `MANUAL_VERIFICATION_WINDOWS.md` §4.3
+
 ## 0.8.0 (2026-10-25)
 
 > **BREAKING RELEASE**：浮层模型重构（O0–O5）。升级步骤与旧→新对照见

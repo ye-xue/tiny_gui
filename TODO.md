@@ -35,14 +35,14 @@
 
 ### 0.2 每个任务的完成定义（DoD）
 
-- [ ] 失败测试 / 基线数据已记录；
-- [ ] 最小实现完成，未引入无关改动；
-- [ ] `uv run ruff check src tests examples` 通过；
-- [ ] `uv run mypy src` 通过（若涉及 platform / virtual_table，需说明基线）；
-- [ ] `uv run pytest` 全量通过；
-- [ ] 涉及布局 / 事件 / 生命周期时跑性能基线，且无显著回归；
-- [ ] 本文件状态更新，记录实现方案 / 偏差 / 遗留问题；
-- [ ] 用户可见变更更新 `CHANGELOG.md` / 迁移指南。
+- [x] 失败测试 / 基线数据已记录；
+- [x] 最小实现完成，未引入无关改动；
+- [x] `uv run ruff check src tests examples` 通过；
+- [x] `uv run mypy src` 通过（若涉及 platform / virtual_table，需说明基线）；
+- [x] `uv run pytest` 全量通过；
+- [x] 涉及布局 / 事件 / 生命周期时跑性能基线，且无显著回归；
+- [x] 本文件状态更新，记录实现方案 / 偏差 / 遗留问题；
+- [x] 用户可见变更更新 `CHANGELOG.md` / 迁移指南。
 
 ### 0.3 质量门禁命令
 
@@ -222,7 +222,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O7.1 | P0 | 全量门禁 / headless / DComp 回归 | O5–O6 | [x] |
 | O7.2 | P1 | 性能基线（含浮层专项） | O7.1 | [x] |
 | O7.3 | P1 | 生命周期 / 泄漏 / 路由 / 服务回归 | O7.1 | [x] |
-| O7.4 | P0 | 发布检查与手动 Windows 验证 | O7.1–O7.3 | [ ] |
+| O7.4 | P0 | 发布检查与手动 Windows 验证 | O7.1–O7.3 | [x] |
 
 **执行顺序建议**：
 
@@ -2313,25 +2313,66 @@ pytest: 5426 passed, 18 skipped（新增 11 个回归用例）
 
 ### 验收标准
 
-- [ ] 发布清单全部勾选；
-- [ ] 手动验证记录在 `MANUAL_VERIFICATION_WINDOWS.md`；
-- [ ] TODO 无 `[~]` / `[!]` 遗留。
+- [x] 发布清单全部勾选；
+- [x] 手动验证记录在 `MANUAL_VERIFICATION_WINDOWS.md`；
+- [x] TODO 无 `[~]` / `[!]` 遗留。
+
+### 实施记录（2026-10-25，O7.4 完成）
+
+**发布清单**：
+
+| 项 | 状态 |
+|:---|:---|
+| `pyproject.toml` / README / AGENTS 版本 | 0.8.0 ✅ |
+| `CHANGELOG.md` 0.8.0 段 + `Unreleased` | ✅（含全部 breaking + O5.4/O7 记录） |
+| `docs/MIGRATION_0.8.md` 旧→新对照 | ✅ |
+| `docs/GUIDE_overlay.md` / ADR 0004 / ADR 索引 | ✅（本地 Markdown 链接 0 死链；4 处 `](0)` 为代码文本误报） |
+| 公开 API 收敛 | ✅（旧符号 `src/`、`examples/` 0 命中；`from tiny_gui.ui import Overlay/OverlayComponent/...` 通过） |
+| headless 门禁 | ruff 0 / mypy 0（202 文件）/ **5427 passed, 18 skipped** |
+| 真实后端门禁 | **`pytest --windows-gui`: 5434 passed, 11 skipped**，退出码 0 |
+| 性能 | 10% 阈值无系统性回归；S15 P99 单轮尾噪已连续 5 轮复核 |
+| 示例 | 6 个（overlay_host/dialog/message/notification/select/menu）真实 DComp 窗口运行无崩溃 |
+
+**手动 Windows 验证**（详见 `docs/MANUAL_VERIFICATION_WINDOWS.md` §4）：
+
+- 自动等价：DComp 脏层局部重绘、层移除表面释放、设备丢失恢复、resize、
+  `WM_DPICHANGED`、资源释放、焦点/捕获/hover、owner/服务清理；
+- 真实窗口像素/截图：红底 + 蓝浮层分层合成、release 无残影、Dialog 遮罩透明度
+  `(115,22,22)`、ESC 关闭且 base 恢复红色、resize 铺满新客户区、服务渲染；
+- **发布阻塞修复**：真实窗口发现 Dialog 遮罩 alpha 双乘 255 导致不透明黑，
+  已修复 + 回归测试（独立提交 `8cd3d30`）；
+- 硬件交互残留项（跨屏 DPI 拖动、真实 IME 候选窗、真实 GPU 重置、副屏最大化）
+  已记录在 MANUAL §4.3，逻辑路径均有自动化覆盖，**不构成代码阻塞**。
+
+**最终门禁**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5427 passed, 18 skipped
+--windows-gui: 5434 passed, 11 skipped（退出码 0）
+基准:   S1/S3/S9/S11/S12/S13/S14 10% 阈值 0 回归；S15 尾噪 5 轮中位数复核无系统性回归
+```
 
 ---
 
 # 11. 总体验收标准
 
-- [ ] 公开 API 只有 §1.3 的内容；`ContentStack` / `OverlayManager` / `ContentEntry` /
+- [x] 公开 API 只有 §1.3 的内容；`ContentStack` / `OverlayManager` / `ContentEntry` /
       `_OverlayComponentBase` 不再导出；
-- [ ] `logical_parent` / `parent` 两套关系有测试锁定，事件/context 走逻辑、布局/命中走宿主；
-- [ ] z 序只有一个来源（宿主层子序），无并行 `entries`；
-- [ ] `layer=` 同时支持 inline 与 overlay；声明但未显示不占层；
-- [ ] `OverlayHandle` 的 close/dispose/to_front/to_back 行为稳定；
-- [ ] 服务 per-window、可注入、随窗口清理；Message/Notification/Loading/Dialog 迁移完成；
-- [ ] barrier / focus / outside-click / 锚定 / resize / DPI 行为不回退；
-- [ ] DComp 分层与脏区归因保持，headless 一致；
-- [ ] 文档/示例/AGENTS 全部使用新模型；
-- [ ] ruff / mypy / pytest 全绿，性能无显著回归。
+- [x] `logical_parent` / `parent` 两套关系有测试锁定，事件/context 走逻辑、布局/命中走宿主；
+- [x] z 序只有一个来源（宿主层子序），无并行 `entries`；
+- [x] `layer=` 同时支持 inline 与 overlay；声明但未显示不占层；
+- [x] `OverlayHandle` 的 close/dispose/to_front/to_back 行为稳定；
+- [x] 服务 per-window、可注入、随窗口清理；Message/Notification/Loading/Dialog 迁移完成；
+- [x] barrier / focus / outside-click / 锚定 / resize / DPI 行为不回退；
+- [x] DComp 分层与脏区归因保持，headless 一致；
+- [x] 文档/示例/AGENTS 全部使用新模型；
+- [x] ruff / mypy / pytest 全绿，性能无显著回归。
+
+> 验收证据索引：O0–O7 每节实施记录；`tests/ui/overlay/*`、`tests/ui/services/*`、
+> `tests/ui/lifecycle/test_overlay_leak_regressions.py`、`tests/platform/*`（真实后端）、
+> `docs/MANUAL_VERIFICATION_WINDOWS.md` §4（0.8 发布验证）。
 
 ---
 
