@@ -4,7 +4,7 @@
 
 浮层的渲染父组件（``OverlayLayer``）与生命周期所有者分离：
 
-- 页面声明的浮层（自注册 Modal / Select 下拉 / 命令式 ``show_overlay``）
+- 页面声明的浮层（Modal / Select 下拉 / 命令式 ``show_overlay``）
   以声明组件为 owner，路由切换导致页面卸载时自动销毁；
 - shell（导航栏/通知）声明的浮层以 shell 组件为 owner，切换页面后保留；
 - 命令式 ``show_overlay`` 默认归窗口（全局浮层），传 ``owner=`` 则为局部浮层。
@@ -52,7 +52,7 @@ class _Surface(Container):
 
 
 class _PageModal(Modal):
-    """页面内声明的 Modal（挂载时自注册，owner = 声明父组件）。"""
+    """页面内声明的 Modal（default_layer="modal"，owner = 声明父组件）。"""
 
     def __init__(self, **kwargs):
         super().__init__(
@@ -138,7 +138,7 @@ class PageA(Column):
                     text="点击顶部导航切换到页面 B，再回到本页观察浮层已被清理。",
                     type="info",
                 ),
-                # Modal 作为普通子组件声明：挂载时自注册为浮层（初始不可见）
+                # Modal 作为普通子组件声明：show() 时惰性 adopt 到 modal 层（初始不可见）
                 self.page_modal,
             ],
             padding=30,

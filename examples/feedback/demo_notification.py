@@ -5,12 +5,14 @@ Notification 通知提醒框组件完整功能演示
 展示四种类型、标题描述、自动关闭等效果
 """
 
-from tiny_gui.ui import Button, Column, ListView, Notification, NotificationItem, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import MessageType
+from tiny_gui.ui.feedback import NotificationItem
 
 
 def create_demo_window():
-    notif = Notification()
+    # 0.8：全局通知用窗口服务；闭包在点击时读取 window
+    notif = None
 
     content = Column(
         children=[
@@ -108,7 +110,7 @@ def create_demo_window():
             ListView(padding=20, child=content),
         ],
     )
-    window.add_child(notif)
+    notif = window.notification  # 0.8 服务：条目由宿主 notification 层承载
     return window
 
 

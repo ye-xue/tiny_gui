@@ -217,7 +217,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O5.4 | P0 | 破坏性发布与迁移指南 | O5.3 | [x] |
 | O6.1 | P1 | `AGENTS.md` 重写 §1 / §9 / §13 / §20 | O5.3 | [x] |
 | O6.2 | P1 | 文档：新 `GUIDE_overlay.md` 与渲染/事件指南 | O5.3 | [x] |
-| O6.3 | P2 | 示例全面迁移 | O6.2 | [ ] |
+| O6.3 | P2 | 示例全面迁移 | O6.2 | [x] |
 | O6.4 | P2 | ADR 状态 / 文档索引 | O6.2 | [ ] |
 | O7.1 | P0 | 全量门禁 / headless / DComp 回归 | O5–O6 | [ ] |
 | O7.2 | P1 | 性能基线（含浮层专项） | O7.1 | [ ] |
@@ -2048,9 +2048,40 @@ pytest: 5411 passed, 18 skipped, 0 xfailed
 
 ### 验收标准
 
-- [ ] 所有示例 import 无旧 API；
-- [ ] headless 冒烟可创建窗口/组件；
-- [ ] 至少一个示例覆盖服务 + 组件 + 嵌套 host。
+- [x] 所有示例 import 无旧 API；
+- [x] headless 冒烟可创建窗口/组件；
+- [x] 至少一个示例覆盖服务 + 组件 + 嵌套 host。
+
+### 实施记录（2026-10-25，O6.3 完成）
+
+- **`demo_overlay_host.py`** 扩展为完整目标模型演示：
+  - 命令式 `show_overlay` + 自定义 `Component`（modal / tooltip，barrier 对比）；
+  - 窗口服务 `window.message.success` / `notification.notify` / `dialog.confirm` /
+    `loading.show|hide`；
+  - 嵌套 `OverlayHost`（内层浮层只在内层范围命中）；
+  - 声明式 `Show(when=signal, builder=lambda: Overlay(...))`（创建/销毁生命周期）；
+  - 内置 Select 下拉共存 + 生命周期 close/dispose 说明。
+- **`demo_dialog.py`**：删除 9 处 `add_child(dialog)`——Dialog 单组件在 `show()`
+  时惰性 adopt 到 modal 层；命令式 `Dialog.info/...` 行为保留。
+- **`demo_message.py` / `demo_notification.py`**：改用窗口服务
+  `window.message` / `window.notification`（服务条目由宿主命名层承载，免挂树）；
+  保留各类型/时长/手动关闭/批量演示。
+- **`demo_router_overlay_owner.py`**：文档与注释更新为「声明即 owner / 惰性 adopt」，
+  命令式 `show_overlay(owner=page)` 已是新 API。
+- **其余示例**（Select/Menu/Picker/Tooltip/Popover 等）扫描无
+  `content_stack` / `overlay_manager` / 旧基类引用（`router.push` 是路由 API，不相关）。
+- **新增 headless 冒烟测试** `tests/example_smoke/test_demo_smoke.py`（4）：
+  构造 dialog/message/notification/overlay_host 示例窗口，断言 host/children 可用，
+  并清理宿主与服务（目录名避开 pytest `norecursedirs = ["examples"]`）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5415 passed, 18 skipped（含 4 个示例冒烟）
+基准:   52 指标 0 回归
+```
 
 ---
 

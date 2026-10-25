@@ -249,16 +249,7 @@ def create_demo_window():
             ListView(padding=20, child=content),
         ],
     )
-    # 声明式对话框必须先挂到窗口树，之后才能 show()
-    window.add_child(dialog_info)
-    window.add_child(dialog_success)
-    window.add_child(dialog_warning)
-    window.add_child(dialog_error)
-    window.add_child(dialog_confirm)
-    window.add_child(dialog_custom)
-    window.add_child(dialog_click_mask)
-    window.add_child(dialog_click_mask_disabled)
-    window.add_child(dialog_long_content)
+    # 0.8：Dialog 是单组件，show() 时惰性 adopt 到 modal 层，无需预先 add_child
     return window
 
 

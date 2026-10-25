@@ -6,12 +6,13 @@ Message 消息提示组件完整功能演示
 """
 
 from tiny_gui.core import run_in_background
-from tiny_gui.ui import Button, Column, Divider, ListView, Message, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, Divider, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import MessageType
 
 
 def create_demo_window():
-    msg = Message(max_count=5)
+    # 0.8：全局消息用窗口服务（免挂树、跨页面）；闭包在点击时读取 window
+    msg = None
 
     def test_manual_close():
         """测试手动关闭消息：显示10秒但在2秒后通过代码关闭"""
@@ -215,7 +216,7 @@ def create_demo_window():
             ListView(padding=20, child=content),
         ],
     )
-    window.add_child(msg)
+    msg = window.message  # 0.8 服务：条目由宿主 message 层承载
     return window
 
 

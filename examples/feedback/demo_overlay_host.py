@@ -5,10 +5,12 @@ OverlayHost / show_overlay 完整演示
 
 展示目标模型（Window → OverlayHost → 命名 OverlayLayer）的核心用法：
 
-1. 自定义浮层就是普通 Component：由独立 OverlayLayer 承载，参与布局 / 命中 / 卸载
+1. 自定义浮层就是普通 Component：由命名层承载，参与布局 / 命中 / 卸载
 2. window.show_overlay(...) 返回 OverlayHandle：close() 隐藏复用，dispose() 销毁
 3. barrier=True / False 的交互差异（非模态提示点击外部会穿透）
 4. 内置 Select 的下拉浮层与 host / layer 模型共存
+5. 窗口服务（message / notification / loading / dialog）与浮层共享 z 序
+6. 嵌套 OverlayHost + 声明式 Overlay（Show 控制创建/销毁）
 
 运行：
     python examples/feedback/demo_overlay_host.py
@@ -23,7 +25,11 @@ from tiny_gui.ui import (
     Component,
     Container,
     ListView,
+    Overlay,
+    OverlayHost,
+    Row,
     Select,
+    Show,
     SizedBox,
     Text,
     Window,
@@ -156,6 +162,51 @@ def create_demo_window():
         holder["handle"] = window.show_overlay(tip, layer="tooltip", barrier=False)
         set_status("已显示 tooltip：barrier=False，卡片外可穿透")
 
+    # ── 嵌套宿主：内层浮层只在内层 host 作用域绘制/命中 ──
+    inner_host = OverlayHost(layers=["popover", "tooltip"])
+
+    def show_inner():
+        inner_host.adopt(
+            Container(
+                width=240,
+                height=86,
+                color=theme_manager.current_theme.bg_elevated,
+                border_color=theme_manager.current_theme.border_secondary,
+                border_width=1,
+                border_radius=theme_manager.current_theme.border_radius,
+                padding=12,
+                child=Text("内层浮层：只在内层 host 范围命中", font_size=13),
+            ),
+            layer="tooltip",
+        )
+
+    # ── 声明式 Overlay：Show 控制创建/销毁 ──
+    decl_open, set_decl_open = create_signal(False)
+
+    def toggle_declarative():
+        set_decl_open(not decl_open())
+
+    # ── 窗口服务：与自定义浮层共享同一宿主与 z 序 ──
+    def show_service_message():
+        window.message.success("来自 window.message 的服务提示")
+
+    def show_service_notification():
+        window.notification.notify(title="构建完成", body="产物已写入 dist/")
+
+    def show_service_dialog():
+        window.dialog.confirm(
+            "确认删除这条记录？",
+            on_confirm=lambda: window.message.info("已删除"),
+        )
+
+    def toggle_loading():
+        if holder.get("loading"):
+            window.loading.hide()
+            holder.pop("loading", None)
+        else:
+            window.loading.show("加载中…")
+            holder["loading"] = True
+
     content = Column(
         children=[
             Text(text="OverlayHost 浮层宿主演示", font_size=24, bold=True),
@@ -195,6 +246,56 @@ def create_demo_window():
                 text="show → close（隐藏保留）→ show（复用）→ dispose（卸载）",
                 type="info",
                 font_size=12,
+            ),
+            SizedBox(height=28),
+            Text(text="4  窗口服务（共享宿主与 z 序）", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="服务是 per-window facade，条目落到对应命名层", type="info", font_size=12),
+            SizedBox(height=12),
+            Row(
+                children=[
+                    Button(text="message.success", type="success", on_click=show_service_message),
+                    SizedBox(width=10),
+                    Button(text="notification.notify", on_click=show_service_notification),
+                ]
+            ),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="dialog.confirm", on_click=show_service_dialog),
+                    SizedBox(width=10),
+                    Button(text="loading.show/hide", on_click=toggle_loading),
+                ]
+            ),
+            SizedBox(height=28),
+            Text(text="5  嵌套宿主与声明式 Overlay", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="内层 host 的浮层只在内层范围命中；Show 控制 Overlay 生命周期", type="info", font_size=12),
+            SizedBox(height=12),
+            SizedBox(width=520, height=150, child=inner_host),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="内层 host 显示浮层", on_click=show_inner),
+                    SizedBox(width=10),
+                    Button(text="切换声明式 Overlay", on_click=toggle_declarative),
+                ]
+            ),
+            Show(
+                when=decl_open,
+                builder=lambda: Overlay(
+                    layer="tooltip",
+                    child=Container(
+                        width=220,
+                        height=44,
+                        color=theme_manager.current_theme.bg_elevated,
+                        border_color=theme_manager.current_theme.border_secondary,
+                        border_width=1,
+                        border_radius=theme_manager.current_theme.border_radius,
+                        padding=8,
+                        child=Text("声明式 Overlay", font_size=13),
+                    ),
+                ),
             ),
             SizedBox(height=20),
         ],

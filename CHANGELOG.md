@@ -15,6 +15,11 @@
   - `GUIDE_rendering.md` 更新为「每个活动命名层一个视觉组、层内多条目共享」；`GUIDE_event.md` 新增「命中路径 vs 传播路径」与 `local_x/local_y` 契约
   - `GUIDE_implementation_patterns.md` §13 重写为 OverlayComponent/OverlayHost/命名层模型；`README` 浮层与服务章节、导入源示例同步
 
+- **示例迁移（O6.3）**：
+  - `demo_overlay_host.py` 覆盖命令式 / 声明式 `Overlay` / 四类窗口服务 / 嵌套宿主 / Select 共存
+  - Dialog 示例去掉 `add_child(dialog)`（单组件惰性 adopt）；Message / Notification 示例改用 `window.message` / `window.notification`
+  - 新增 headless 示例冒烟测试（4）；门禁：ruff 0 / mypy 0（202 文件）/ pytest 5415 passed, 18 skipped
+
 ## 0.8.0 (2026-10-25)
 
 > **BREAKING RELEASE**：浮层模型重构（O0–O5）。升级步骤与旧→新对照见
