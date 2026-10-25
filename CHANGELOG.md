@@ -10,6 +10,11 @@
   - §13 整节重写为浮层宿主与组件：目标模型、公开 API、生命周期契约、窗口级服务、禁止项
   - §20 增加浮层公开导入清单与旧符号禁令；检查清单/陷阱表同步；门禁基线更新为 202 文件 / 5411 passed
 
+- **文档定稿（O6.2）**：
+  - `GUIDE_overlay.md` 定稿：模型图、layer/z 序、命令式/声明式、服务作用域、生命周期、事件/焦点、`OverlayPlacement`、常见错误
+  - `GUIDE_rendering.md` 更新为「每个活动命名层一个视觉组、层内多条目共享」；`GUIDE_event.md` 新增「命中路径 vs 传播路径」与 `local_x/local_y` 契约
+  - `GUIDE_implementation_patterns.md` §13 重写为 OverlayComponent/OverlayHost/命名层模型；`README` 浮层与服务章节、导入源示例同步
+
 ## 0.8.0 (2026-10-25)
 
 > **BREAKING RELEASE**：浮层模型重构（O0–O5）。升级步骤与旧→新对照见

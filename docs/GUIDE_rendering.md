@@ -220,8 +220,8 @@ renderer.end_paint(hwnd, context)             # 结束绘制并提交
 ```
 
 - `BASE_LAYER` 恒为第一个，承载内容区；
-- 每个栈内浮层条目对应一个 `OverlayLayer`；
-- 出栈后保留的隐藏层**不在**本帧列表中，其表面由渲染器回收（再次入栈时重建）。
+- 每个**活动命名层**对应一个 `OverlayLayer`（层内多个条目共享同一 token、按子序绘制）；
+- release 后仅保留隐藏实例的层**不在**本帧列表中，其表面由渲染器回收（再次 adopt 时重建）。
 
 ### 5.2 布局与全量失效
 
@@ -292,8 +292,8 @@ renderer.end_layered_frame(hwnd)              # 本帧唯一一次 Commit + EndP
 
 ### 5.5 隐藏层表面回收
 
-- 出栈保留的隐藏层不进入 `visual_layers()`，`_reconcile_layers` 会销毁其
-  表面/视觉节点/画刷缓存；再次 `push` 时按声明重建，新建组天然首绘。
+- release 保留的隐藏层不进入 `visual_layers()`，`_reconcile_layers` 会销毁其
+  表面/视觉节点/画刷缓存；再次 adopt 时按声明重建，新建组天然首绘。
 - 窗口尺寸变化时 `_check_size_change` 丢弃全部组表面，下一帧按新尺寸重建；
   重建与结构变更只入队，由 `end_layered_frame` 的 Commit 原子生效，避免
   "空树/无内容树"中间态闪白。

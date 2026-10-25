@@ -192,7 +192,7 @@ if __name__ == "__main__":
 |------|------|------|
 | `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_resource` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Dynamic` / `Portal` / `Provider` / `Suspense` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
-| `from tiny_gui.core import ...` | 核心功能（事件、动画、浮层栈、定时器、焦点管理等） | `from tiny_gui.core import Router, ContentStack` |
+| `from tiny_gui.core import ...` | 核心功能（事件、动画、定时器、焦点管理、响应式等） | `from tiny_gui.core import Router, create_signal` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
 | `from tiny_gui.platform import ...` | 平台抽象接口（`ISystem` / `IWindow` / `IRenderer`） | `from tiny_gui.platform import ISystem` |
 
@@ -388,49 +388,42 @@ theme_manager.set_theme('my_theme')
 不再有额外的管理器或栈条目公开面。
 
 ```python
-# 内容区：挂在 BaseLayer（布局/挂载/卸载归 manager 子树）
+# 内容区：挂在 BaseLayer（布局/挂载/卸载归 host 子树）
 window.add_child(Column(children=[...]))
 
-# 浮层：入栈即创建独立 OverlayLayer，参与布局/命中/卸载
+# 浮层：采用到有序命名层，参与布局/命中/卸载
 handle = window.show_overlay(panel, layer="modal", barrier=True)
-handle.close()     # 隐藏，实例与 layer 保留
-handle.dispose()   # 销毁并移除 layer
+handle.close()     # 隐藏（release），实例与层保留可再次 open
+handle.dispose()   # 销毁并移除层（终态）
 
-# 底层 API（高级）
-window.content_stack.push(component, layer_name="tooltip")
-window.content_stack.pop(component)
+# 宿主查询（只读）
+window.overlays                    # 活动浮层组件（z 序）
+window.overlay_host.layer_for(panel)
+window.overlay_host.release(panel) # 等价 handle.close()
 ```
 
-`layer_name` 声明语义层级并自动推断 `barrier`（事件穿透）默认值：
+`layer` 声明命名层并推断 `barrier`（事件穿透）默认值：
 
-| layer_name | barrier | 说明 |
+| layer | barrier | 说明 |
 |:---|:---|:---|
-| `dropdown` | False | 下拉菜单 |
-| `sticky` | False | 吸顶元素 |
-| `fixed` | False | 固定定位 |
-| `modal` | True | 模态框 |
-| `popover` | False | 气泡卡片 |
-| `tooltip` | False | 文字提示 |
-| `notification` | False | 通知 |
-| `loading` | True | 加载遮罩 |
+| `loading` | 层默认是（LoadingService 默认否） | 加载遮罩 |
+| `modal` | True | 模态框 / Dialog / Fullscreen |
 | `message` | False | 消息提示 |
-| `fullscreen` | True | 全屏覆盖 |
+| `notification` | False | 通知 |
+| `popover` | False | 气泡卡片 / Select / Menu / Picker |
+| `tooltip` | False | 文字提示 |
 
-> `opaque` 是 `barrier` 的兼容别名；内容区不是浮层层级，`layer_name="base"`
-> 已被移除。浮层由独立 `OverlayLayer` 承载并参与 manager 布局与窗口 resize
-> 通知，不再需要宿主手工布局。
+> `barrier` 可在入栈时用 `barrier=` 覆盖层默认值；内容区不是浮层层级，
+> `layer="base"` 无意义。浮层由命名层承载并参与宿主布局与窗口 resize 通知，
+> 不需要业务代码手工布局。
 
-**Message 多消息示例：**
+**全局反馈（推荐服务）：**
 
 ```python
-from tiny_gui.ui.feedback import Message
-
-message = Message(max_count=5, duration=3000)
-
-# 显示多条消息（自动排队）
-message.success("操作成功！")     # y=20
-message.warning("请注意！")       # y=104
-message.error("发生错误！")       # y=188
+window.message.success("操作成功！")
+window.message.warning("请注意！")
+window.notification.notify(title="构建完成", body="产物已写入 dist/")
+window.loading.show("加载中"); window.loading.hide()
 ```
 
 ### 组件类型枚举 (ComponentType) ⭐

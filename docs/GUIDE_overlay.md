@@ -18,15 +18,18 @@
 
 ```text
 Window
-├── OverlayHost（默认根宿主；公开组件，可配置、可嵌套）
-│   ├── content / BaseLayer          普通内容
-│   ├── layer "notification"         服务与组件共用
-│   ├── layer "message"
-│   ├── layer "modal"
-│   ├── layer "popover"
-│   └── layer "tooltip"
-├── services: message / notification / loading / dialog
-└── private: 宿主内部条目记录（不公开）
+└── OverlayHost（唯一直接子组件；公开、可配置、可嵌套）
+    ├── BaseLayer（内容区）
+    ├── OverlayLayer "loading"
+    ├── OverlayLayer "modal"
+    ├── OverlayLayer "message"
+    ├── OverlayLayer "notification"
+    ├── OverlayLayer "popover"
+    └── OverlayLayer "tooltip"
+
+services（per-window，条目仍落在上面的命名层）：
+    message / notification / loading / dialog
+private（不导出）：宿主内部条目记录
 ```
 
 - `OverlayHost` 是**组件**，不是管理器；层是它的有序子节点，**层序 = z 序**。
@@ -43,11 +46,11 @@ Window
 from tiny_gui.ui import Button, Dialog, Text
 from tiny_gui.core import create_signal
 
-open_signal = create_signal(False)
+open_signal, set_open = create_signal(False)
 
 page = Button(
     text="删除",
-    on_click=lambda: open_signal.set(True),
+    on_click=lambda: set_open(True),
 )
 
 dialog = Dialog(
@@ -57,7 +60,7 @@ dialog = Dialog(
     content="此操作不可撤销。",
     type="confirm",
     on_confirm=lambda: delete_item(),
-    on_close=lambda: open_signal.set(False),
+    on_close=lambda: set_open(False),
     child=Text("也可以放任意子树"),
 )
 ```
@@ -67,14 +70,17 @@ dialog = Dialog(
 ### 2. 任意子树的 `Overlay`
 
 ```python
-from tiny_gui.ui import Overlay, Panel
+from tiny_gui.ui import Column, Container, Overlay, Text
 
 Overlay(
     layer="popover",
     placement=placement,               # OverlayPlacement（可省略）
     barrier=False,
     dismiss_on_outside_click=True,
-    child=Panel(children=[...]),
+    child=Container(
+        padding=12,
+        child=Column(children=[Text("任意子树")]),
+    ),
 )
 ```
 
@@ -84,7 +90,7 @@ child 或 layer 变化时重入。调用方的 context 作用域保留。
 ### 3. 自定义宿主与嵌套
 
 ```python
-from tiny_gui.ui import OverlayHost
+from tiny_gui.ui import Overlay, OverlayHost
 
 host = OverlayHost(layers=["notification", "message", "modal", "tooltip"])
 page.add_child(host)
@@ -154,7 +160,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 
 | 层 | 典型内容 | 默认 barrier |
 |:---|:---|:---|
-| `loading` | 全局 loading（可配置到 modal 之上） | 是 |
+| `loading` | 全局 loading（默认不阻塞焦点，`blocking=True` 才拦截） | 层默认是，服务条目默认否 |
 | `modal` | Dialog / Modal / Fullscreen | 是 |
 | `message` | Message 服务条目 | 否 |
 | `notification` | Notification 服务条目 | 否 |
@@ -163,11 +169,12 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 
 规则：
 
-- **z 序只有一个来源**：宿主里层的子节点顺序；层内按子节点顺序。没有第二份 `entries`。
-- `move_to_front` / `to_front()` 移动层位置，即移动 z 序。
-- `barrier` 是层的属性：命中在层边界停止，不是全屏 `hit_test`，也不是绘制遮罩。
+- **z 序只有一个来源**：宿主里层的子节点顺序；层内按子节点顺序。
+- `move_to_front()` / `host.move_to_front(c)` 只调整**所在层内**子序；调整层顺序用 `set_layer_order()`。
+- `barrier` 是**条目**属性（入栈时按 `layer_name` 解析默认值，可用 `barrier=` 覆盖）；
+  命中在层边界停止，不是全屏 `hit_test`，也不是绘制遮罩。
 - **惰性 adopt**：首次 `show()` / `open=True` 才建层；声明但从未显示不占层。
-- 隐藏/出栈的层不参与布局、命中、视觉组，但保留实例可再次打开。
+- 隐藏/release 的层不参与布局、命中、视觉组，但保留实例可再次打开。
 
 ## 生命周期
 
@@ -180,7 +187,8 @@ dispose()              摘层 + unmount（终态）
 窗口 close             全部 dispose
 ```
 
-- 动画由组件负责；宿主在动画结束后再 dispose（或由组件回调）。
+- 动画由组件负责；命令式浮层默认在关闭后延迟销毁（覆盖退出动画），
+  句柄 `close()` 只 release、保留实例与层。
 - 关闭后再次 `show()` 复用同一实例与层，不重新 mount。
 - `dispose()` 后再打开抛明确错误，必须重新创建实例。
 

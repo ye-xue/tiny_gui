@@ -216,7 +216,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O5.3 | P1 | 死代码 / 测试 / 导出清理 | O5.1–O5.2 | [x] |
 | O5.4 | P0 | 破坏性发布与迁移指南 | O5.3 | [x] |
 | O6.1 | P1 | `AGENTS.md` 重写 §1 / §9 / §13 / §20 | O5.3 | [x] |
-| O6.2 | P1 | 文档：新 `GUIDE_overlay.md` 与渲染/事件指南 | O5.3 | [ ] |
+| O6.2 | P1 | 文档：新 `GUIDE_overlay.md` 与渲染/事件指南 | O5.3 | [x] |
 | O6.3 | P2 | 示例全面迁移 | O6.2 | [ ] |
 | O6.4 | P2 | ADR 状态 / 文档索引 | O6.2 | [ ] |
 | O7.1 | P0 | 全量门禁 / headless / DComp 回归 | O5–O6 | [ ] |
@@ -1999,9 +1999,35 @@ pytest: 5411 passed, 18 skipped, 0 xfailed
 
 ### 验收标准
 
-- [ ] 新用户只看 `GUIDE_overlay.md` 能写对 Dialog/Popover/服务；
-- [ ] 旧指南无 `ContentStack` 描述；
-- [ ] 文档示例可运行（至少 headless）。
+- [x] 新用户只看 `GUIDE_overlay.md` 能写对 Dialog/Popover/服务；
+- [x] 旧指南无 `ContentStack` 描述；
+- [x] 文档示例可运行（至少 headless）。
+
+### 实施记录（2026-10-25，O6.2 完成）
+
+- **`GUIDE_overlay.md` 定稿**（234 行）：
+  - 模型图改为 `Window → OverlayHost → BaseLayer + 命名层`，服务单列（条目仍落层）；
+  - 修正示例：`create_signal` 解包、去掉不存在的 `Panel`、`Overlay.of` 导入；
+  - 层/z 序：`move_to_front` 只调层内子序，调层序用 `set_layer_order`；
+    `barrier` 是条目属性（`barrier=` 可覆盖层默认），loading 服务默认不阻塞；
+  - 生命周期：命令式浮层延迟销毁（退出动画），`close()` 只 release；
+  - 常见错误表 + 服务作用域约定 + 迁移链接。
+- **`GUIDE_content_stack.md`**：保留为迁移重定向页（O5.1 已改，指向
+  `GUIDE_overlay.md` / ADR 0004 / `MIGRATION_0.8.md`）。
+- **`GUIDE_rendering.md`**：唯一直接子组件 OverlayHost；绘制顺序 = BaseLayer →
+  命名层；视觉组 = 每个活动命名层一个 token（层内多条目共享）；
+  release 保留的隐藏层回收说明更新。
+- **`GUIDE_event.md`**：新增「浮层：命中路径 vs 传播路径」：命中/布局/绘制/悬停走
+  `parent`，捕获/冒泡走 `logical_parent`；焦点遮挡 / Tab / focus_trap /
+  `local_x/local_y` 契约；相关文件加入 `overlay/host.py`。
+- **`GUIDE_implementation_patterns.md`**：§13 重写为目标模型（OverlayComponent /
+  OverlayHost / 命名层 / 生命周期契约 / 定位与 z 序 / 服务），删除旧栈描述；
+  §8.4 能力表与 §20 引用同步；头部教程链接改 `GUIDE_overlay.md`。
+- **`README.md`**：导入源示例去掉 `ContentStack`；浮层章节改为 `layer` 表 +
+  `show_overlay`/`overlays`/`host.release`；新增全局反馈服务示例。
+
+**验证**：docs/examples/README 中旧符号仅剩 `AGENTS.md` 禁止项与迁移/历史文档
+（有意保留）；门禁 ruff 0 / mypy 0（202 文件）/ pytest 5411 passed, 18 skipped。
 
 ---
 

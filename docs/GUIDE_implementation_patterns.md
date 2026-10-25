@@ -4,7 +4,7 @@
 > 本文承接从 `agents.md` 移出的**代码示例、实现细节与对照表**。
 > **规则以 [AGENTS.md](../agents.md) 为准**；本文只解释"怎么做"和"为什么"。
 > 相关教程：[GUIDE_layout.md](GUIDE_layout.md)、[GUIDE_animation.md](GUIDE_animation.md)、
-> [GUIDE_event.md](GUIDE_event.md)、[GUIDE_content_stack.md](GUIDE_content_stack.md)、
+> [GUIDE_event.md](GUIDE_event.md)、[GUIDE_overlay.md](GUIDE_overlay.md)、
 > [GUIDE_reactive.md](GUIDE_reactive.md)。
 
 ---
@@ -723,7 +723,7 @@ breath.update(opacity=0.5)   # 默认保留循环配置
 | 逐帧连续变化（透明度/位移/旋转/尺寸等） | `core/animation.py` | `AnimationController` + `Tween`/`CurvedAnimation` 自驱动（参考 `Collapse`/`_overlay_base`），或 `AnimatedProps` 包裹子组件隐式动画 |
 | 定时点触发（N 秒后隐藏/切换/闪烁） | `core/timer_manager.py`（经 `window.timer_manager`） | `set_timer` / `set_interval`，用毕 `kill_timer` 清理，组件 `on_unmount` 兜底 |
 | 焦点与鼠标捕获 | `core/focus_manager.py` | `window.focus_manager.request_focus` / `request_mouse_capture` / `release_mouse_capture` |
-| 浮层展示 | `core/content_stack.py` + `ui/overlay/overlay_manager.py` | 继承 `_OverlayComponentBase`、`Window.show_overlay()` 或 `Portal`；每个浮层条目由独立 `OverlayLayer` 承载 |
+| 浮层展示 | `ui/overlay/host.py` + `ui/overlay/overlay.py` | `layer=` / `OverlayComponent` / `Overlay` / `Window.show_overlay()` / `window.message` 等服务；一个命名层可有多个条目，共享视觉组 |
 | 主线程调度 / 后台任务 | `core/event_loop.py`、`core/scheduler.py`、`core/background.py` | `event_loop.post_event` / `run_in_background` 回主线程写值 |
 | 属性响应式绑定 | `core/reactive.py` + `core/binding.py` | 直接赋值，由 `_wrap_property_setter` 自动处理（见 §4） |
 
@@ -1288,123 +1288,99 @@ setter 需要做什么？
 
 ## 13. 浮层宿主模型与生命周期
 
-`_OverlayComponentBase` 位于 `ui/feedback/_overlay_base.py`（Modal / Dialog / Drawer /
-Message / Notification / Fullscreen 等统一继承）。
+**目标模型（0.8 / ADR 0004）**：一棵声明树 + `OverlayHost` 组件 + 有序命名层。
+浮层是组件树中的真实节点，宿主只负责放置 / 层级 / 生命周期。详见
+[GUIDE_overlay.md](GUIDE_overlay.md)。
 
-### 基类提供
+### 基类与放置声明
 
-1. **浮层栈自动注册/注销**：类属性 `_overlay_layer_name` 声明语义层级
-   （`"modal"`/`"message"`/`"notification"`/`"fullscreen"`），`on_mount`/`on_unmount`
-   自动注册/注销到所属 Window 的浮层栈（`content_stack`）。`None` 表示不注册。
-2. **show/hide/close/toggle/is_open 语义**：基于 `visible` 属性，提供标准方法 +
-   `_on_show`/`_on_hide` 扩展钩子。
-3. **visible 代理**：直接复用 `Component.visible`（`_visible` + `request_layout`）。
-   `request_layout` 内部已有 `_is_mounted` 守卫，初始化阶段调用是安全 no-op，
-   **无需 `hasattr` 检查**。
+`OverlayComponent`（`ui/feedback/_overlay_base.py`）是浮层组件的公开基类：
+
+- 只提供显隐语义（`show/hide/close/toggle/is_open` + 声明式 `open`）与
+  `default_layer` / `layer=` 放置声明；
+- **不负责排序 / 布局 / 命中**（由宿主与命名层负责）；
+- 惰性 adopt：挂载不建层，首次 `show()`（或显式 `adopt`）才采用；
+- 子类可重写 `visible`、`show()`/`hide()`（如 Message 的 `show` 是"添加一条消息"，
+  宿主显隐走 `_set_overlay_visible`）。
 
 ```python
-class Modal(_OverlayComponentBase):
-    _overlay_layer_name = "modal"  # 注册到窗口浮层栈的 modal 层级
+from tiny_gui.ui import OverlayComponent, Text
 
-    def __init__(self, ..., on_open=None, on_close=None):
-        self._on_open = on_open
-        self._on_close = on_close
+class MyPanel(OverlayComponent):
+    default_layer = "modal"        # 或构造参数 layer="modal"；None = 内联
+
+    def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self._visible = False  # Modal 默认不可见
+        self.add_child(Text("内容"))
 
-    def _on_show(self):
-        if self._on_open:
-            self._on_open()
-
-    def _on_hide(self):
-        if self._on_close:
-            self._on_close()
+panel = MyPanel()
+page.add_child(panel)              # 声明在页面里（logical_parent=page）
+panel.show()                       # 首次 show() 惰性 adopt
 ```
 
-### 子类可重写
-
-- **`visible` getter/setter**：代理到内部子组件状态（如 Dialog → `self._modal.visible`）
-- **`show()` / `hide()`**：自定义显示/隐藏逻辑
-- **`show()` 签名**：Message 重写 `show(content, type, duration, closable)`
-
-### 关键点
-
-- `request_layout`/`request_repaint` 已有 `_is_mounted` 守卫，初始化阶段调用安全，
-  不再需要 `hasattr(self, '_root_window')` 检查。
-- `_on_show`/`_on_hide` 钩子替代在 `show()`/`hide()` 中直接调用回调。
-- **property 赋值必须在 `super().__init__()` 之后**：`_wrap_property_setter` 包装后的
-  setter 需要 `_reactive_bindings` 已初始化。
-
-### 浮层宿主（C 方案）
+### 宿主与命名层
 
 ```
 Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / 动画）
-└── OverlayManager（内容根，唯一直接子组件，tight = 窗口）
+└── OverlayHost（唯一直接子组件，tight = 窗口；公开、可配置、可嵌套）
     ├── BaseLayer（内容区，tight = 窗口，多 child）
-    ├── OverlayLayer(entry#1)（tight = 窗口，单 child）
-    └── OverlayLayer(entry#2) ...
+    ├── OverlayLayer "loading"（tight = 窗口，多 child）
+    ├── OverlayLayer "modal"
+    ├── OverlayLayer "message"
+    ├── OverlayLayer "notification"
+    ├── OverlayLayer "popover"
+    └── OverlayLayer "tooltip"
 ```
 
 | 组件 | 职责 |
 |:---|:---|
-| `Window` | 平台窗口、事件循环、`FocusManager`、`TimerManager`、`AnimationManager`、renderer、主题监听、帧调度；内容/浮层职责全部委托 manager |
-| `OverlayManager` | 内容根；持有 `ContentStack`；维护 `BaseLayer` + `OverlayLayer` 列表；统一 layout / paint / hit-test；`visual_layers()` 声明视觉组 |
-| `BaseLayer` | 内容区视觉层：多个子组件按树序布局/绘制；对命中透明 |
-| `OverlayLayer` | 单个浮层条目的视觉层：一个 child，loose 窗口约束 + `(0, 0)`；`visual_token` 返回层自身；对命中透明 |
-| `ContentStack` | 留在 `core/` 的纯模型：entry 顺序、barrier、宿主协调（宿主改为 `OverlayManager`） |
+| `Window` | 平台窗口、事件循环、`FocusManager`、`TimerManager`、`AnimationManager`、renderer、主题监听、帧调度 |
+| `OverlayHost` | 唯一内容根；维护 `BaseLayer` + 有序命名层；统一 layout / paint / hit-test / 焦点遮挡；`adopt / release / dispose`；`visual_layers()` 声明视觉组 |
+| `BaseLayer` | 内容区视觉层：多子组件按树序布局/绘制；对命中透明 |
+| `OverlayLayer` | 一个**命名层**（非单条目）：多 child；未锚定 child 用 loose 窗口约束 + `(0,0)`；锚定 child 按 `OverlayPlacement`；一个层一个视觉组 token；对命中透明 |
+| `OverlayHandle` | `show_overlay` 返回的句柄：`component / is_open / close / dispose / to_front / to_back` |
+| `Overlay` | 声明式包装器：child adopt/release、context 作用域、child/layer 变化重入 |
+| 条目记录 | 宿主私有元数据（barrier / owner / placement / dismiss / activity），不公开 |
 
 关键不变量：
 
-- **单根**：`Window._children == [OverlayManager]`；内容与浮层都在 manager 子树内。
-- **单层单 entry**：一个 `ContentEntry` 对应一个 `OverlayLayer`，`ContentStack.entries`
-  顺序即 z 序（渲染/命中/视觉组声明一致）。
-- **约束**：manager / layer 自身 tight 窗口尺寸；layer 的 child 收到 **loose** 窗口
-  约束并定位 `(0, 0)`（浮层仍按窗口坐标绘制）。
-- **命中三态**（`OverlayManager.find_component_at(x, y, fallback)`）：命中浮层组件 →
-  返回该组件；barrier 条目未命中 → 返回 `None`（不穿透）；其余未命中 → `BaseLayer`，
-  再到 fallback（通常为 Window）。
-- **焦点遮挡按 layer index**：内容组件看所有可见 barrier 条目；浮层组件只看其上方
-  条目的 barrier（浮层子树不被自身 barrier 挡住）。
-- **视觉组**：内容区 → `BASE_LAYER`；浮层子树 → 最近的 `OverlayLayer`
-  （`Window._layer_dirty_reports` 沿父链归因）。
-- **公开 API 兼容**：`Window.add_child` / `children` / `insert_child` / `remove_child` /
-  `show_overlay` / `hide_overlay` / `dispose_overlay` / `content_stack` / `overlays`
-  行为不变；`Window.children` 是兼容扁平视图（内容 + 活动浮层）。
-- **Dialog 是控制器**：`Modal` 是 layer entry，`Dialog` 自身 0×0、不注册、
-  不转发布局/绘制/命中；`on_mount` 把 Modal `push(show=False)` 入栈，
-  `on_unmount` 时 `dispose`。
+- **单根**：`Window._children == [host]`；内容与浮层都在 host 子树内。
+- **z 序唯一来源**：层顺序 + 层内子节点顺序；跨 band 的 adopt 先后不改变层顺序。
+- **约束**：host / layer 自身 tight 窗口尺寸；层内未锚定 child 收到 **loose** 窗口约束并
+  定位 `(0, 0)`（仍按窗口坐标绘制）。
+- **命中三态**：命中浮层组件 → 返回该组件；barrier 条目未命中 → `None`（不穿透）；
+  其余未命中 → `BaseLayer`，再到 fallback（通常为 Window）。
+- **焦点遮挡**：内容组件看所有可见 barrier 条目；浮层组件只看其上方条目的 barrier；
+  `focus_trap` 层（默认 modal）把 Tab 限制在层内。
+- **视觉组**：内容区 → `BASE_LAYER`；浮层子树 → 最近的活动 `OverlayLayer`；
+  空层/仅 release 隐藏实例的层不声明 token（`Window._layer_dirty_reports` 沿父链归因）。
+- **公开 API**：`Window.add_child` / `children`（仅内容区）/ `insert_child` /
+  `remove_child` / `replace_child` / `show_overlay` / `overlays` / `window.overlay_host`；
+  `Dialog` 是**单组件**（自身 modal 层条目，遮罩自绘），不是控制器。
 
 ### 浮层生命周期契约
 
-所有浮层（含不继承基类、直接 push 的自定义浮层，如 `_SelectOverlay` /
-`_MenuPopupOverlay`）遵循统一契约：
+所有浮层（含不继承 `OverlayComponent` 的普通组件）遵循统一契约：
 
-- **入栈即建层挂载**：`ContentStack.insert()` / `push()` 经
-  `OverlayManager._attach_overlay_entry()` 确保组件已挂载在独立 `OverlayLayer` 中
-  （组件在调用方 context 作用域内 `mount()`）；已属于内容区/旧父组件的组件会被摘下
-  改由层持有（不卸载）。
-- **出栈不销毁**：`pop()` / `remove()` 出栈并隐藏组件（`visible=False`），**layer 保留**
+- **惰性采用**：`OverlayComponent` 挂载不建层；首次 `show()` / `open=True` / 显式
+  `adopt()` 才采用；默认可见的容器型浮层（服务视图）挂载时采用。
+- **采用即挂载**：adopt 经宿主在**调用方 context 作用域**内 `mount()`；已属于内容区/
+  旧父组件的组件会被摘下改由层持有（不卸载）。
+- **release ≠ 销毁**：release 只隐藏（`visible=False`）并出层，**layer 保留**
   （实例与层表面可复用）；不调用 `unmount()`。
-- **销毁走 `dispose`**：`ContentStack.dispose(component)` 出栈并卸载层子树、从 manager
-  移除。组件所有者（Select/Menu/Tooltip/Popover/Picker/Message 等）在 `on_unmount` 中
-  调用 `dispose`，避免隐藏层残留。
-- **`added` 语义**：`ContentEntry.added=True` 表示层子树由 manager 拥有（stack-only
-  浮层）；出栈后仍保留在 `stack.host_added` 中，`dispose` 可继续清理。
-- **生命周期所有权（owner）**：每个条目记录声明者（`ContentEntry.owner`，登记在
-  `ContentStack._owners`，覆盖栈内与出栈保留条目）。浮层被移入独立 `OverlayLayer` 后
-  渲染父组件与生命周期父组件分离；`Component.unmount()` 调用
-  `owner_manager.dispose_owned_by(self)`，级联销毁 owner 名下全部浮层。
-  `_OverlayComponentBase` 自注册时以挂载期的 `parent`（声明者）为 owner；
-  `Window.show_overlay()` 默认归 Window（全局浮层），显式传 `owner=` 则为页面/局部浮层；
-  重复 show 保留既有 owner。`owner=None` 的条目不参与级联，只能显式 `dispose`。
-- **`dispose_owned_by` 与重入**：owner 销毁浮层会从 `OverlayManager._children` 摘层，
-  `Component.unmount()` 递归子组件必须遍历 `list(self.all_children)` 快照
-  （原地迭代会跳过/遗漏节点）。
-- **动态子组件自动挂载**：`Component.add_child()` / `insert_child()` /
-  `replace_child()` 在父组件已挂载时自动挂载新子组件（与 `remove_child` 自动卸载对称），
-  浮层内重建子树无需手动 `mount()`。
+- **销毁走 `dispose`**：出层并卸载层子树、从宿主移除；`dispose` 是**终态**
+  （再次 adopt 抛 `RuntimeError`）。组件所有者在 `on_unmount` 中调用 dispose，
+  避免隐藏层残留；命令式浮层由延迟销毁兜底退出动画。
+- **生命周期所有权（owner）**：每个条目记录声明者（已有声明 > 采用前父组件 >
+  显式 owner > Window）；`Component.unmount()` 调用
+  `host.dispose_owned_by(self)` 级联销毁 owner 名下全部浮层（含 release 后的隐藏条目）。
+  `owner=None` 不参与级联，只能显式 dispose。
+- **`dispose_owned_by` 与重入**：owner 销毁浮层会摘层，`Component.unmount()` 递归子组件
+  必须遍历 `list(self.all_children)` 快照（原地迭代会跳过/遗漏节点）。
+- **动态子组件自动挂载**：`add_child()` / `insert_child()` / `replace_child()` 在父组件
+  已挂载时自动挂载新子组件（与 `remove_child` 对称），浮层内重建子树无需手动 `mount()`。
 - **窗口销毁统一卸载**：浮层是树子组件，`Window.unmount()` 通过组件树统一卸载
-  （含隐藏层）；`Window.close()` 清理浮层栈元数据。不存在"扫描栈内非树组件"的兜底路径。
+  （含隐藏层）；`Window.close()` 清理宿主条目。不存在"扫描栈外组件"的兜底路径。
 
 ### 单窗口架构：get_root_window O(1)
 

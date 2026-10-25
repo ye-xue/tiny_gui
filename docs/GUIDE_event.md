@@ -200,6 +200,32 @@ Shortcuts(
 9. **键盘事件派发**：`KEY_DOWN` / `KEY_UP` 优先派发给聚焦组件（走捕获/目标/冒泡
    三阶段）；无聚焦组件时对整棵组件树做一次深度优先派发（命中即停）
 
+## 浮层：命中路径 vs 传播路径
+
+浮层同时属于两棵树（ADR 0004）：
+
+| 路径 | 依据 | 结果 |
+|:---|:---|:---|
+| **命中 / 布局 / 绘制 / 悬停** | `parent`（宿主层） | 按层序 + 层内子序自顶向下命中；barrier 条目未命中 → `None`（不穿透） |
+| **捕获 / 目标 / 冒泡** | `logical_parent`（声明处） | 浮层内部事件可冒泡回声明它的页面；捕获同样从声明链根向下 |
+
+```python
+page.on(EventType.MOUSE_DOWN, lambda e: print("page 收到"))
+page.add_child(Dialog(title="提示", content="内容"))
+dialog.show()                 # parent = modal 层，logical_parent = page
+# 点击 dialog 面板内部 → target 在 dialog 子树 → 冒泡经过 dialog → page
+```
+
+**焦点与 Tab**：
+
+- 内容区组件被可见 barrier 浮层遮挡时，`FocusManager` 自动清除/拒绝焦点；
+- 浮层组件只受其上方层 barrier 影响；
+- `focus_trap` 层（默认 `modal`）把 Tab / Shift+Tab 限制在层内；
+- 浮层出现、隐藏、重排后框架统一校正焦点、鼠标捕获与 hover 状态。
+
+**局部坐标**：`event.local_x` / `event.local_y` 相对 `event.current_target`；
+命中解析用窗口坐标（`event.mouse.x/y`），handler 内不要再手工换算。
+
 ## 相关文件
 
 - `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
@@ -207,3 +233,4 @@ Shortcuts(
 - `src/tiny_gui/ui/click_synthesizer.py` — CLICK / DOUBLE_CLICK / TRIPLE_CLICK 合成（`ClickSynthesizer`）
 - `src/tiny_gui/ui/window.py` — Window 事件分发入口（`handle_event` / `_route_event`，分发委托给 EventDispatcher）
 - `src/tiny_gui/core/events.py` — Event 基类，`event_phase` / `stop_propagation` / `prevent_default` 定义
+- `src/tiny_gui/ui/overlay/host.py` — 宿主命中 / barrier / z 序 / 外点关闭
