@@ -220,7 +220,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O6.3 | P2 | 示例全面迁移 | O6.2 | [x] |
 | O6.4 | P2 | ADR 状态 / 文档索引 | O6.2 | [x] |
 | O7.1 | P0 | 全量门禁 / headless / DComp 回归 | O5–O6 | [x] |
-| O7.2 | P1 | 性能基线（含浮层专项） | O7.1 | [ ] |
+| O7.2 | P1 | 性能基线（含浮层专项） | O7.1 | [x] |
 | O7.3 | P1 | 生命周期 / 泄漏 / 路由 / 服务回归 | O7.1 | [ ] |
 | O7.4 | P0 | 发布检查与手动 Windows 验证 | O7.1–O7.3 | [ ] |
 
@@ -2200,9 +2200,55 @@ pytest: 5415 passed, 18 skipped
 
 ### 验收标准
 
-- [ ] 数字记录在案；
-- [ ] 无显著回归或已解释；
-- [ ] 浮层专项可重复运行。
+- [x] 数字记录在案；
+- [x] 无显著回归或已解释；
+- [x] 浮层专项可重复运行。
+
+### 实施记录（2026-10-25，O7.2 完成）
+
+**新增场景**（`benchmarks/scenarios.py`）：
+
+| 场景 | 负载 | 帧数 |
+|:---|:---|:---|
+| `S13_overlay_burst_100` | 一帧 adopt 100 个浮层，下一帧全部 release，循环 | 120 |
+| `S14_nested_host_5` | 5 层嵌套 `OverlayHost`，内层浮层每帧 toggle | 120 |
+| `S15_anchored_scroll_200` | 200 行列表每帧滚轮，锚定 popover 跟随重布局 | 120 |
+
+**对照重构前基线**（`d2fb644:benchmarks/baseline.json`，同机 headless）：
+
+| 指标 | 重构前 | 0.8 | Δ |
+|:---|:---|:---|:---|
+| S1_flat_1000 内部平均 | 3.228 ms | 3.177 ms | **-1.6%** |
+| S3_layout_churn_500 内部平均 | 6.443 ms | 6.326 ms | **-1.8%** |
+| S3 布局 P95 | 4.426 ms | 3.973 ms | **-10.2%** |
+| S9_event_deep 内部平均 | 0.462 ms | 0.459 ms | **-0.7%** |
+| S11_overlay_toggle_100 内部平均 | 0.450 ms | 0.351 ms | **-21.9%** |
+| S12_message_burst_100 内部平均 | 4.246 ms | 4.292 ms | +1.1% |
+
+- 全量 **139 指标 10% 阈值 0 回归**；浮层相关 S11 改善 19–36%，
+  S12 平均 +1.1%、P99 单次尾噪（复跑消失）。
+- S2_deep_20 单独运行时耗时 +1.5~5%，峰值内存 0.039→0.050 MB：
+  为重构新增的每组件簿记（`logical_parent` / `layer` 等字段）与模块导入固定开销，
+  绝对值 +11KB，非泄漏；全量运行不构成 >10% 回归。
+
+**浮层专项实测**（新基线）：
+
+| 场景 | perf avg | perf p95 | wall p95 | 峰值内存 | draw/frame |
+|:---|:---|:---|:---|:---|:---|
+| S13_overlay_burst_100 | 2.185 ms | 4.070 ms | 4.103 ms | 6.608 MB（100 个保留层） | 365.5 |
+| S14_nested_host_5 | 0.254 ms | 0.294 ms | 0.315 ms | 0.101 MB | 60.0 |
+| S15_anchored_scroll_200 | 3.063 ms | 3.401 ms | 3.441 ms | 0.108 MB | 268.5 |
+
+**可重复运行**：
+
+```bash
+uv run python -m benchmarks.bench_headless --scenarios S13_overlay_burst_100,S14_nested_host_5,S15_anchored_scroll_200
+uv run python -m benchmarks.bench_headless          # 全量并输出 results/headless_<ts>.json
+uv run python -m benchmarks.compare --current <json> --threshold 0.10
+```
+
+`benchmarks/baseline.json` 已刷新为 0.8 基线（含 3 个新场景）；旧基线保存在
+git 历史 `d2fb644` 以便复核。
 
 ---
 

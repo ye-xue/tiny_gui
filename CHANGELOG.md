@@ -30,6 +30,11 @@
   - `pytest --windows-gui`（DComp + 真实窗口）：**5422 passed, 11 skipped**，退出码 0
   - 30 个真实后端/窗口/渲染契约用例单独运行全通过；skip 均为 D2D/DPI/opt-in 环境限制，无失败掩盖；无新增 `time.sleep`
 
+- **性能基线与浮层专项（O7.2）**：
+  - 新增基准 `S13_overlay_burst_100`（100 浮层 adopt/release 突发）、`S14_nested_host_5`（5 层嵌套宿主）、`S15_anchored_scroll_200`（锚定浮层滚动跟随）
+  - 对照重构前基线 139 指标 10% 阈值 0 回归：S1 -1.6%、S3 -1.8%（布局 P95 -10.2%）、S9 -0.7%、S11 -21.9%、S12 +1.1%
+  - `benchmarks/baseline.json` 刷新为 0.8 基线（含新场景）；S13 峰值内存 6.6MB（100 个保留层）
+
 ## 0.8.0 (2026-10-25)
 
 > **BREAKING RELEASE**：浮层模型重构（O0–O5）。升级步骤与旧→新对照见

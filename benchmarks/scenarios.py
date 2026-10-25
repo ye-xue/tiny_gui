@@ -17,7 +17,10 @@ from tiny_gui.ui import (
     GridView,
     ListView,
     Opacity,
+    OverlayHost,
+    OverlayPlacement,
     Row,
+    SizedBox,
     TableColumn,
     Text,
     VirtualTable,
@@ -373,6 +376,155 @@ class MessageBurstScenario(Scenario):
         return f"active_messages={active}（全部关闭后应为 0）"
 
 
+# ==================== S13 / S14 / S15：O7.2 浮层专项扩展 ====================
+
+
+class OverlayBurstScenario(Scenario):
+    """S13：浮层突发 —— 一帧内 adopt 100 个浮层，下一帧全部 release，循环。
+
+    测量宿主 adopt/release 的批量成本（挂载、层内子序、视觉组声明），
+    以及释放后保留隐藏层的开销。
+    """
+
+    def __init__(self, count: int = 100):
+        super().__init__()
+        self.count = count
+        self.name = f"S13_overlay_burst_{count}"
+        self.description = f"浮层突发：一帧 adopt {count} 个，下一帧全部 release"
+        self.default_frames = 120
+        self.default_warmup = 5
+        self._panels: List[Component] = []
+        self._window: Any = None
+        self._active = False
+
+    def build(self) -> Component:
+        return Column(children=[Text(text="overlay burst base content")])
+
+    def bind(self, runner: Any) -> None:
+        super().bind(runner)
+        self._window = runner.window
+        self._panels = [
+            Container(width=80, height=60, child=Text(text=f"burst {i}"))
+            for i in range(self.count)
+        ]
+
+    def mutate(self, frame: int) -> None:
+        if self._window is None:
+            return
+        host = self._window.overlay_host
+        if self._active:
+            for panel in self._panels:
+                host.release(panel)
+        else:
+            for panel in self._panels:
+                self._window.show_overlay(panel, layer="tooltip")
+        self._active = not self._active
+
+    def verify(self) -> Optional[str]:
+        active = len(self._window.overlays) if self._window is not None else -1
+        return f"active_overlays={active}（每帧应为 0 或 {self.count}）"
+
+
+class NestedHostDepthScenario(Scenario):
+    """S14：嵌套宿主 —— 5 层 OverlayHost，每帧 toggle 最内层浮层。
+
+    验证嵌套宿主的 adopt/release 与 z 序作用域成本；内层浮层只在内层
+    host 范围布局/命中。
+    """
+
+    def __init__(self, depth: int = 5):
+        super().__init__()
+        self.depth = depth
+        self.name = f"S14_nested_host_{depth}"
+        self.description = f"嵌套宿主：{depth} 层 OverlayHost，内层浮层 toggle"
+        self.default_frames = 120
+        self._deep_host: Any = None
+        self._hosts: List[Any] = []
+        self._panel: Optional[Component] = None
+        self._visible = False
+
+    def build(self) -> Component:
+        inner: Component = OverlayHost(layers=["tooltip"])
+        self._hosts.append(inner)
+        node = SizedBox(width=340, height=260, child=inner)
+        for _ in range(self.depth - 1):
+            host = OverlayHost(layers=["tooltip"])
+            self._hosts.append(host)
+            host.add_child(node)
+            node = SizedBox(width=380, height=300, child=host)
+        self._deep_host = self._hosts[0]
+        return Column(children=[node])
+
+    def bind(self, runner: Any) -> None:
+        super().bind(runner)
+        self._panel = Container(width=120, height=80, child=Text(text="nested overlay"))
+        self._deep_host.adopt(self._panel, layer="tooltip")
+
+    def mutate(self, frame: int) -> None:
+        if self._panel is None:
+            return
+        if self._visible:
+            self._deep_host.release(self._panel)
+        else:
+            self._deep_host.adopt(self._panel, layer="tooltip")
+        self._visible = not self._visible
+
+    def verify(self) -> Optional[str]:
+        adopted = (
+            self._deep_host.layer_for(self._panel) is not None
+            if self._panel is not None
+            else False
+        )
+        return f"hosts={len(self._hosts)}, deepest_adopted={adopted}"
+
+
+class AnchoredScrollScenario(Scenario):
+    """S15：锚定浮层滚动跟随 —— ListView 每帧滚动，锚定 popover 重新解析位置。"""
+
+    def __init__(self, rows: int = 200):
+        super().__init__()
+        self.rows = rows
+        self.name = f"S15_anchored_scroll_{rows}"
+        self.description = f"锚定浮层：{rows} 行列表每帧滚动，popover 跟随锚点"
+        self.default_frames = 120
+        self._anchor: Optional[Component] = None
+        self._panel: Optional[Component] = None
+        self._window: Any = None
+
+    def build(self) -> Component:
+        items = [Text(text=f"row {i}") for i in range(self.rows)]
+        self._anchor = items[min(60, len(items) - 1)]
+        listing = ListView(padding=8, child=Column(children=items))
+        return SizedBox(width=640, height=720, child=listing)
+
+    def bind(self, runner: Any) -> None:
+        super().bind(runner)
+        self._window = runner.window
+        self._panel = Container(width=200, height=56, child=Text(text="anchored popover"))
+        self._window.show_overlay(
+            self._panel,
+            layer="popover",
+            placement=OverlayPlacement(
+                anchor=self._anchor,
+                preferred_side="bottom",
+                offset=(0.0, 4.0),
+            ),
+        )
+
+    def mutate(self, frame: int) -> None:
+        # 列表右侧注入滚轮（避开锚定面板），触发列表滚动 + 锚点位置变化
+        self._runner.dispatch_mouse(
+            EventType.MOUSE_WHEEL, 600, 680, wheel_delta=-120
+        )
+
+    def verify(self) -> Optional[str]:
+        if self._window is None or self._panel is None:
+            return "missing window/panel"
+        layer = self._window.overlay_host.layer_for(self._panel)
+        side = getattr(layer, "resolved_side", None) if layer is not None else None
+        return f"panel_adopted={layer is not None}, resolved_side={side}"
+
+
 # ==================== 注册表 ====================
 
 
@@ -395,6 +547,9 @@ def _registry() -> Dict[str, Callable[[], Scenario]]:
         "S11_overlay_toggle_50": lambda: OverlayToggleScenario(50),
         "S11_overlay_toggle_100": lambda: OverlayToggleScenario(100),
         "S12_message_burst_100": lambda: MessageBurstScenario(100),
+        "S13_overlay_burst_100": lambda: OverlayBurstScenario(100),
+        "S14_nested_host_5": lambda: NestedHostDepthScenario(5),
+        "S15_anchored_scroll_200": lambda: AnchoredScrollScenario(200),
     }
 
 
