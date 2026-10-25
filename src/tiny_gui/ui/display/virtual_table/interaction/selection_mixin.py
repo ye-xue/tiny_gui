@@ -1,6 +1,6 @@
 """选择 + checkbox mixin for VirtualTable"""
 
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
 
 from .....core import Rect
 from .....platform.rendering import IGraphicsContext
@@ -8,25 +8,31 @@ from .....theme import theme_manager
 from ....enums import TableSelectMode
 from ..column import TableColumn
 
+if TYPE_CHECKING:
+    from .._typing import VirtualTableHost
+
 
 class VirtualTableSelectionMixin:
     """选择 + checkbox mixin for VirtualTable"""
 
+    # 宿主属性类型声明：缓存签名可为 None（尚未计算）
+    _checkbox_cache_signature: Optional[Tuple[int, int, int, int]]
+
     @property
-    def frozen_col_count(self) -> int:
+    def frozen_col_count(self: "VirtualTableHost") -> int:
         return self._frozen_col_count
 
     @frozen_col_count.setter
-    def frozen_col_count(self, value: int):
+    def frozen_col_count(self: "VirtualTableHost", value: int):
         self._frozen_col_count = max(0, value)
         self.request_layout()
 
     @property
-    def frozen_row_count(self) -> int:
+    def frozen_row_count(self: "VirtualTableHost") -> int:
         return self._frozen_row_count
 
     @frozen_row_count.setter
-    def frozen_row_count(self, value: int):
+    def frozen_row_count(self: "VirtualTableHost", value: int):
         if value > 0:
             from .....core.logger import logger
 
@@ -36,21 +42,21 @@ class VirtualTableSelectionMixin:
         self.request_layout()
 
     @property
-    def select_mode(self) -> TableSelectMode:
+    def select_mode(self: "VirtualTableHost") -> TableSelectMode:
         return self._select_mode
 
     @select_mode.setter
-    def select_mode(self, value: Union[TableSelectMode, str]):
+    def select_mode(self: "VirtualTableHost", value: Union[TableSelectMode, str]):
         self._select_mode = self.convert_enum(value, TableSelectMode)
         self._selected_keys.clear()
         self._selected_cells.clear()
         self.request_repaint()
 
     @property
-    def on_select(self) -> Optional[Callable]:
+    def on_select(self: "VirtualTableHost") -> Optional[Callable]:
         return self._on_select
 
-    def select_cell(self, row: int, col: int):
+    def select_cell(self: "VirtualTableHost", row: int, col: int):
         """编程式选中单元格/行（row/col 为显示索引）"""
         if self._select_mode == TableSelectMode.NONE:
             return
@@ -65,7 +71,7 @@ class VirtualTableSelectionMixin:
         self.request_repaint()
         self._fire_select_event()
 
-    def select_cells(self, ranges: List[Dict]):
+    def select_cells(self: "VirtualTableHost", ranges: List[Dict]):
         """编程式范围选中"""
         if self._select_mode == TableSelectMode.NONE:
             return
@@ -85,14 +91,14 @@ class VirtualTableSelectionMixin:
         self.request_repaint()
         self._fire_select_event()
 
-    def clear_selected(self):
+    def clear_selected(self: "VirtualTableHost"):
         """清除所有选中"""
         self._selected_keys.clear()
         self._selected_cells.clear()
         self.request_repaint()
         self._fire_select_event()
 
-    def get_selected_cells(self) -> List[Tuple[int, int]]:
+    def get_selected_cells(self: "VirtualTableHost") -> List[Tuple[int, int]]:
         """获取选中的单元格列表（返回显示索引）"""
         result = []
         for display_idx in range(self._get_total_row_count()):
@@ -108,7 +114,7 @@ class VirtualTableSelectionMixin:
                         result.append((display_idx, col))
         return result
 
-    def get_selected_rows(self) -> List[int]:
+    def get_selected_rows(self: "VirtualTableHost") -> List[int]:
         """获取选中的行索引列表（返回显示索引）"""
         result = []
         for display_idx in range(self._get_total_row_count()):
@@ -118,7 +124,7 @@ class VirtualTableSelectionMixin:
                 result.append(display_idx)
         return result
 
-    def _fire_select_event(self):
+    def _fire_select_event(self: "VirtualTableHost"):
         if self._on_select:
             if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
                 self._on_select({"rows": self.get_selected_rows(), "keys": list(self._selected_keys)})
@@ -127,7 +133,7 @@ class VirtualTableSelectionMixin:
 
     # ===== 分页 =====
 
-    def _handle_selection(self, row_idx: int, col_idx: int):
+    def _handle_selection(self: "VirtualTableHost", row_idx: int, col_idx: int):
         """处理选择逻辑（基于行 key）"""
         data_idx = self._resolve_row_index(row_idx)
         key = self._get_row_key(data_idx)
@@ -151,13 +157,13 @@ class VirtualTableSelectionMixin:
 
     # ===== 单元格编辑 =====
 
-    def get_visible_columns(self) -> List:
+    def get_visible_columns(self: "VirtualTableHost") -> List:
         """获取可见列列表"""
         return [col for col in self._columns if col.visible]
 
     # ===== 密度切换 =====
 
-    def _is_cell_selected(self, row: int, col: int) -> bool:
+    def _is_cell_selected(self: "VirtualTableHost", row: int, col: int) -> bool:
         """判断单元格是否被选中"""
         data_idx = self._resolve_row_index(row)
         key = self._get_row_key(data_idx)
@@ -167,7 +173,7 @@ class VirtualTableSelectionMixin:
             return (key, col) in self._selected_cells
         return False
 
-    def _get_checkbox_col_state(self, col: TableColumn) -> Tuple[int, int]:
+    def _get_checkbox_col_state(self: "VirtualTableHost", col: TableColumn) -> Tuple[int, int]:
         """获取 checkbox 列的选择状态（带缓存，O(1) 命中）
 
         Returns:
@@ -192,7 +198,7 @@ class VirtualTableSelectionMixin:
         return self._checkbox_counts_cache[col.key]
 
     def _render_header_checkbox(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cx: float,
@@ -241,7 +247,7 @@ class VirtualTableSelectionMixin:
                 radius=3,
             )
 
-    def _toggle_checkbox_all(self, col: TableColumn):
+    def _toggle_checkbox_all(self: "VirtualTableHost", col: TableColumn):
         """表头 checkbox 点击：全选或全不选（作为单个原子编辑动作记录）"""
         checked_count, total = self._get_checkbox_col_state(col)
         # 如果全部选中则取消全选，否则全选

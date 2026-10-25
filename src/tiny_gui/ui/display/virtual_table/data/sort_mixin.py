@@ -10,7 +10,7 @@
 而是生成 sorted_indices 映射，渲染时通过映射访问。
 """
 
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 
 from .....core.logger import logger
 
@@ -33,11 +33,18 @@ def _sort_key_safe(val):
     return (1, str(val))  # 字符串次优先级，按字典序
 
 
+if TYPE_CHECKING:
+    from .._typing import VirtualTableHost
+
+
 class VirtualTableSortMixin:
     """排序 mixin for VirtualTable"""
 
+    # 宿主属性类型声明：排序索引映射未排序时为 None
+    _sorted_indices: Optional[List[int]]
+
     @property
-    def sort_state(self) -> List[Dict]:
+    def sort_state(self: "VirtualTableHost") -> List[Dict]:
         """获取当前排序状态，返回 [{'field': key, 'order': 'asc'|'desc'}, ...]"""
         result = []
         for key, order in self._sort_states:
@@ -45,15 +52,15 @@ class VirtualTableSortMixin:
         return result
 
     @property
-    def on_sort(self) -> Optional[callable]:
+    def on_sort(self: "VirtualTableHost") -> Optional[Callable]:
         return self._on_sort
 
     @property
-    def multiple_sort(self) -> bool:
+    def multiple_sort(self: "VirtualTableHost") -> bool:
         return self._multiple_sort
 
     @multiple_sort.setter
-    def multiple_sort(self, value: bool):
+    def multiple_sort(self: "VirtualTableHost", value: bool):
         if self._multiple_sort != value:
             self._multiple_sort = value
             if not value:
@@ -61,14 +68,14 @@ class VirtualTableSortMixin:
                 self._invalidate_sort()
             self.request_repaint()
 
-    def _invalidate_sort(self):
+    def _invalidate_sort(self: "VirtualTableHost"):
         """数据变更时使排序缓存失效"""
         self._sorted_indices = None
         self._invalidate_row_heights()
         if self._sort_states:
             self._apply_sort()
 
-    def _apply_sort(self):
+    def _apply_sort(self: "VirtualTableHost"):
         """应用当前排序状态，生成排序索引映射"""
         if not self._sort_states:
             self._sorted_indices = None
@@ -101,7 +108,7 @@ class VirtualTableSortMixin:
                     key=lambda i: _sort_key_safe(self._data[i].get(sort_key, "")), reverse=reverse
                 )
 
-    def _toggle_sort(self, col_key: str):
+    def _toggle_sort(self: "VirtualTableHost", col_key: str):
         """切换排序列的排序方向"""
         existing = None
         for i, (k, o) in enumerate(self._sort_states):

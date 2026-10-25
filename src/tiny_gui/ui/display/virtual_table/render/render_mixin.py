@@ -1,6 +1,6 @@
 """渲染入口 + 坐标缓存 + 布局 mixin for VirtualTable"""
 
-from typing import Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple, Union, cast
 
 from .....core import Color, Font, Rect
 from .....core.logger import logger
@@ -17,120 +17,139 @@ from ....enums import (
 )
 from ..column import TableColumn
 
+if TYPE_CHECKING:
+    from ....feedback.tooltip import Tooltip
+    from .._typing import VirtualTableHost
+
 
 class VirtualTableRenderMixin:
     """渲染入口 + 坐标缓存 + 布局 mixin for VirtualTable"""
 
+    # 宿主属性类型声明：赋值推导会得到精确但可空性错误的结果，这里显式声明
+    _border: bool
+    _cell_tooltip: Optional["Tooltip"]
+    _col_content_sig: Optional[Tuple[int, int, int, int]]
+    _col_widths_cache: Optional[List[float]]
+    _content_size: int
+    _context_menu: Optional[Dict]
+    _header_height: float
+    _row_height: float
+    _row_heights_cache: Optional[List[float]]
+    _row_offsets_cache: Optional[List[float]]
+    _stripe: bool
+    _tooltip_hovered_cell: Optional[Tuple[int, int]]
+    max_scroll: int
+
     @property
-    def stripe(self) -> bool:
-        return self._stripe
+    def stripe(self: Any) -> bool:
+        return bool(self._stripe)
 
     @stripe.setter
-    def stripe(self, value: bool):
+    def stripe(self: Any, value: bool):
         self._stripe = value
         self.request_repaint()
 
     @property
-    def border(self) -> bool:
-        return self._border
+    def border(self: Any) -> bool:
+        return bool(self._border)
 
     @border.setter
-    def border(self, value: bool):
+    def border(self: Any, value: bool):
         self._border = value
         self.request_repaint()
 
     @property
-    def row_height(self) -> float:
-        return self._row_height
+    def row_height(self: Any) -> float:
+        return float(self._row_height)
 
     @row_height.setter
-    def row_height(self, value: float):
+    def row_height(self: Any, value: float):
         self._row_height = value
         self.request_layout()
 
     @property
-    def effective_row_height_mode(self) -> str:
+    def effective_row_height_mode(self: "VirtualTableHost") -> str:
         """当前生效的行高策略：'fixed' | 'dynamic'"""
         return "dynamic" if self._row_height_func is not None else "fixed"
 
-    def effective_row_height_at(self, row_idx: int) -> float:
+    def effective_row_height_at(self: "VirtualTableHost", row_idx: int) -> float:
         """获取指定行的生效行高（统一出口，封装 _get_row_height_at）
 
         render / layout 代码应使用此方法，不直接访问 _row_height_func。
         """
         if self._row_height_func is not None:
             return self._get_row_height_at(row_idx)
-        return self._row_height
+        return float(self._row_height)
 
     @property
-    def header_height(self) -> float:
-        return self._header_height
+    def header_height(self: Any) -> float:
+        return float(self._header_height)
 
     @header_height.setter
-    def header_height(self, value: float):
+    def header_height(self: Any, value: float):
         self._header_height = value
         self.request_layout()
 
     @property
-    def default_column_width(self) -> float:
+    def default_column_width(self: "VirtualTableHost") -> float:
         return self._default_column_width
 
     @default_column_width.setter
-    def default_column_width(self, value: float):
+    def default_column_width(self: "VirtualTableHost", value: float):
         self._default_column_width = value
         self._invalidate_col_widths()
         self.request_layout()
 
     @property
-    def tooltip_enabled(self) -> bool:
+    def tooltip_enabled(self: "VirtualTableHost") -> bool:
         return self._tooltip_enabled
 
     @tooltip_enabled.setter
-    def tooltip_enabled(self, value: bool):
+    def tooltip_enabled(self: "VirtualTableHost", value: bool):
         self._tooltip_enabled = value
         self.request_repaint()
 
     @property
-    def width_mode(self) -> TableWidthMode:
+    def width_mode(self: "VirtualTableHost") -> TableWidthMode:
         return self._width_mode
 
     @width_mode.setter
-    def width_mode(self, value: Union[TableWidthMode, str]):
+    def width_mode(self: "VirtualTableHost", value: Union[TableWidthMode, str]):
         self._width_mode = self.convert_enum(value, TableWidthMode)
         self._invalidate_col_widths()
         self.request_layout()
 
     @property
-    def summary(self):
+    def summary(self: "VirtualTableHost"):
         return self._summary_config
 
     @summary.setter
-    def summary(self, value):
+    def summary(self: "VirtualTableHost", value):
         self._summary_config = value
         self._summary_height = (value or {}).get("height", self._row_height) if value else 0
         self.request_layout()
 
     @property
-    def header_groups(self):
+    def header_groups(self: "VirtualTableHost"):
         return self._header_groups
 
     @header_groups.setter
-    def header_groups(self, value):
+    def header_groups(self: "VirtualTableHost", value):
         self._header_groups = value
         self._header_levels = self._calc_header_levels(value) if value else 1
         self.request_layout()
 
     @property
-    def ellipsis(self) -> bool:
+    def ellipsis(self: "VirtualTableHost") -> bool:
         return self._ellipsis
 
     @ellipsis.setter
-    def ellipsis(self, value: bool):
+    def ellipsis(self: "VirtualTableHost", value: bool):
         if self._ellipsis != value:
             self._ellipsis = value
             self.request_repaint()
 
-    def _invalidate_col_widths(self):
+    def _invalidate_col_widths(self: "VirtualTableHost"):
         """标记列宽缓存失效（仅在影响宽度的输入变化时调用）
 
         滚动 / 排序 / 筛选 / 分页 不应调用此方法（它们不影响列宽输入）。
@@ -139,7 +158,7 @@ class VirtualTableRenderMixin:
         # 列宽变化时，文本测量缓存中基于旧列宽的截断结果可能失效，一并清理
         self._invalidate_text_measure_cache()
 
-    def _get_col_widths(self, available_width: float) -> List[float]:
+    def _get_col_widths(self: "VirtualTableHost", available_width: float) -> List[float]:
         # 缓存有效：未脏 + 可用宽度未变
         if (
             self._col_widths_cache is not None
@@ -170,7 +189,7 @@ class VirtualTableRenderMixin:
         self._col_widths_input_w = available_width
         return widths
 
-    def _compute_fixed_widths(self, available_width: float) -> List[float]:
+    def _compute_fixed_widths(self: "VirtualTableHost", available_width: float) -> List[float]:
         """固定模式: 按列的 width_mode 计算, 剩余空间分配给 MIN 模式列"""
         widths = []
         remaining = available_width
@@ -235,9 +254,9 @@ class VirtualTableRenderMixin:
 
         return widths
 
-    def _compute_adaptive_widths(self, available_width: float) -> List[float]:
+    def _compute_adaptive_widths(self: "VirtualTableHost", available_width: float) -> List[float]:
         """自适应模式: 按比例分配容器宽度"""
-        total_weight = 0
+        total_weight = 0.0
         weights = []
         for col in self._columns:
             w = col.width or self._default_column_width
@@ -253,7 +272,7 @@ class VirtualTableRenderMixin:
             widths.append(available_width * w / total_weight)
         return widths
 
-    def _compute_auto_widths(self, available_width: float) -> List[float]:
+    def _compute_auto_widths(self: "VirtualTableHost", available_width: float) -> List[float]:
         """自动模式: 按内容计算宽度"""
         widths = []
         for col in self._columns:
@@ -268,7 +287,7 @@ class VirtualTableRenderMixin:
             widths.append(w)
         return widths
 
-    def _measure_text(self, text: str) -> float:
+    def _measure_text(self: "VirtualTableHost", text: str) -> float:
         """估算文本像素宽度（区分 ASCII / CJK / 数字）
 
         优先使用渲染器 measure_text（若可用），否则按字符类型加权。
@@ -302,7 +321,7 @@ class VirtualTableRenderMixin:
     # VirtualTable 通过多继承 ThemeCacheMixin 复用，避免重复代码。
     # 此处保留的方法：_measure_text（估算回退）、_align_text_offset（布局辅助）
 
-    def _align_text_offset(self, align: "TableColumnAlign", content_w: float, text_w: float) -> float:
+    def _align_text_offset(self: "VirtualTableHost", align: "TableColumnAlign", content_w: float, text_w: float) -> float:
         """计算文本在内容区内的 x 偏移量（按对齐方式）
 
         Args:
@@ -320,7 +339,7 @@ class VirtualTableRenderMixin:
         else:
             return 0.0
 
-    def _get_col_at(self, local_x: float) -> int:
+    def _get_col_at(self: "VirtualTableHost", local_x: float) -> int:
         """根据相对坐标定位列索引（考虑水平滚动偏移）
 
         Args:
@@ -337,7 +356,7 @@ class VirtualTableRenderMixin:
             cx += w
         return -1
 
-    def _hit_test_col(self, local_x: float) -> int:
+    def _hit_test_col(self: "VirtualTableHost", local_x: float) -> int:
         """根据相对坐标定位列索引（_get_col_at 的语义别名，供事件处理使用）
 
         Args:
@@ -347,7 +366,7 @@ class VirtualTableRenderMixin:
         """
         return self._get_col_at(local_x)
 
-    def _truncate_to_width(self, text: str, max_width: float, ellipsis: str = "…") -> str:
+    def _truncate_to_width(self: "VirtualTableHost", text: str, max_width: float, ellipsis: str = "…") -> str:
         """截断文本到指定宽度，超出加省略号（优先使用精确测量）
 
         性能优化：优先使用 measure_text_cumulative 一次性获取所有字符累积宽度
@@ -397,7 +416,7 @@ class VirtualTableRenderMixin:
             return ellipsis
         return text[:lo] + ellipsis
 
-    def _estimate_content_width(self, col: TableColumn) -> float:
+    def _estimate_content_width(self: "VirtualTableHost", col: TableColumn) -> float:
         """估算列内容所需宽度（列级缓存 + 分布式采样 + 真实字符宽度）"""
         # 内容签名：行数 + 数据对象 id + 排序/筛选状态
         sig = (
@@ -415,6 +434,7 @@ class VirtualTableRenderMixin:
         if total > 0:
             # 分布式采样：均匀分布取 min(total, 40) 个样本，覆盖长尾
             sample_count = min(40, total)
+            indices: Iterable[int]
             if total <= sample_count:
                 indices = range(total)
             else:
@@ -439,7 +459,7 @@ class VirtualTableRenderMixin:
 
     # ===== 可见行范围 =====
 
-    def _get_visible_row_range(self) -> Tuple[int, int]:
+    def _get_visible_row_range(self: "VirtualTableHost") -> Tuple[int, int]:
         total = self._get_total_row_count()
         if total == 0:
             return (0, 0)
@@ -461,7 +481,7 @@ class VirtualTableRenderMixin:
 
         return (start_row, end_row)
 
-    def _get_visible_row_range_dynamic(self, total: int, body_height: float) -> Tuple[int, int]:
+    def _get_visible_row_range_dynamic(self: "VirtualTableHost", total: int, body_height: float) -> Tuple[int, int]:
         """动态行高模式下计算可见行范围"""
         self._ensure_row_heights_cache(total)
 
@@ -503,7 +523,7 @@ class VirtualTableRenderMixin:
         end_row = min(total - 1, end_row + self._overscan_count)
         return (start_row, end_row)
 
-    def _ensure_row_heights_cache(self, total: int):
+    def _ensure_row_heights_cache(self: "VirtualTableHost", total: int):
         """确保行高缓存已计算"""
         if self._row_heights_cache is not None and len(self._row_heights_cache) == total:
             return
@@ -527,7 +547,7 @@ class VirtualTableRenderMixin:
         self._row_heights_cache = heights
         self._row_offsets_cache = offsets
 
-    def _update_single_row_height(self, data_idx: int):
+    def _update_single_row_height(self: "VirtualTableHost", data_idx: int):
         """增量更新单行行高缓存（避免全量重建）"""
         if self._row_heights_cache is None or self._row_offsets_cache is None:
             return
@@ -553,17 +573,17 @@ class VirtualTableRenderMixin:
         for i in range(data_idx + 1, len(self._row_offsets_cache)):
             self._row_offsets_cache[i] += diff
 
-    def _get_row_height_at(self, row_idx: int) -> float:
+    def _get_row_height_at(self: "VirtualTableHost", row_idx: int) -> float:
         """获取指定行的实际高度"""
         if self._row_height_func is None:
-            return self._row_height
+            return float(self._row_height)
         total = self._get_total_row_count()
         self._ensure_row_heights_cache(total)
         if self._row_heights_cache and 0 <= row_idx < len(self._row_heights_cache):
             return self._row_heights_cache[row_idx]
-        return self._row_height
+        return float(self._row_height)
 
-    def _get_row_y_position(self, row_idx: int) -> float:
+    def _get_row_y_position(self: "VirtualTableHost", row_idx: int) -> float:
         """获取指定行的 Y 坐标（相对于表格内容顶部）"""
         if self._row_height_func is None:
             return row_idx * self._row_height
@@ -573,12 +593,12 @@ class VirtualTableRenderMixin:
             return self._row_offsets_cache[row_idx]
         return row_idx * self._row_height
 
-    def _invalidate_row_heights(self):
+    def _invalidate_row_heights(self: "VirtualTableHost"):
         """使行高缓存失效"""
         self._row_heights_cache = None
         self._row_offsets_cache = None
 
-    def _get_row_idx_at_y(self, local_y: float) -> int:
+    def _get_row_idx_at_y(self: "VirtualTableHost", local_y: float) -> int:
         """根据 Y 坐标（相对于表格左上角）获取行索引，支持动态行高"""
         if local_y < self._header_height:
             return -1
@@ -600,7 +620,7 @@ class VirtualTableRenderMixin:
                 hi = mid - 1
         return lo
 
-    def _get_visible_col_range(self, col_widths: List[float]) -> Tuple[int, int]:
+    def _get_visible_col_range(self: "VirtualTableHost", col_widths: List[float]) -> Tuple[int, int]:
         """获取可见列范围（水平虚拟滚动）
 
         Returns:
@@ -618,7 +638,7 @@ class VirtualTableRenderMixin:
 
         # 找到起始列（累加列宽直到超过滚动偏移量）
         start_col = 0
-        cum_width = 0
+        cum_width = 0.0
         for i, w in enumerate(col_widths):
             if cum_width + w >= h_offset:
                 start_col = i
@@ -646,23 +666,23 @@ class VirtualTableRenderMixin:
 
         return (start_col, end_col)
 
-    def _get_h_scroll_offset(self) -> float:
+    def _get_h_scroll_offset(self: "VirtualTableHost") -> float:
         """获取当前水平滚动偏移量"""
         return self._h_scroll_offset if self._h_max_scroll > 0 else 0
 
     @property
-    def _v_scrollbar_width(self) -> float:
+    def _v_scrollbar_width(self: "VirtualTableHost") -> float:
         """当前垂直滚动条实际占用的宽度（内容不超过视口时为 0）"""
         return self.scrollbar.fixed_size if (self.scrollbar and self.max_scroll > 0) else 0
 
     @property
-    def _h_scrollbar_height(self) -> float:
+    def _h_scrollbar_height(self: "VirtualTableHost") -> float:
         """当前水平滚动条实际占用的高度（内容不超过视口时为 0）"""
         return self._h_scrollbar.fixed_size if (self._h_scrollbar and self._h_max_scroll > 0) else 0
 
     # ===== 排序 =====
 
-    def _check_tooltip_needed(self, row_idx: int, local_x: float, local_y: float):
+    def _check_tooltip_needed(self: "VirtualTableHost", row_idx: int, local_x: float, local_y: float):
         """检查单元格内容是否超长需要显示 tooltip（带 per-cell throttle）"""
         if not self._tooltip_enabled:
             return
@@ -673,7 +693,7 @@ class VirtualTableRenderMixin:
         # 鼠标移动到新 cell 才计算
         self._do_check_tooltip(row_idx, local_x, local_y, col_idx)
 
-    def _do_check_tooltip(self, row_idx: int, local_x: float, local_y: float, col_idx: Optional[int] = None):
+    def _do_check_tooltip(self: "VirtualTableHost", row_idx: int, local_x: float, local_y: float, col_idx: Optional[int] = None):
         """实际执行 tooltip 检测"""
         if col_idx is None:
             col_idx = self._get_col_at(local_x)
@@ -717,7 +737,7 @@ class VirtualTableRenderMixin:
         else:
             self._hide_tooltip()
 
-    def _show_tooltip(self, text: str, local_x: float, local_y: float):
+    def _show_tooltip(self: "VirtualTableHost", text: str, local_x: float, local_y: float):
         """显示 Tooltip"""
         if self._cell_tooltip is None:
             try:
@@ -738,14 +758,14 @@ class VirtualTableRenderMixin:
         self._cell_tooltip.show(abs_x + local_x, abs_y + local_y)
         self.request_repaint()
 
-    def _hide_tooltip(self):
+    def _hide_tooltip(self: "VirtualTableHost"):
         """隐藏 Tooltip"""
         if self._cell_tooltip is not None:
             self._cell_tooltip.hide()
             self._tooltip_hovered_cell = None
             self.request_repaint()
 
-    def _check_header_tooltip_needed(self, local_x: float):
+    def _check_header_tooltip_needed(self: "VirtualTableHost", local_x: float):
         """检查表头标题是否需要显示 tooltip（被截断时）"""
         if not self._tooltip_enabled:
             return
@@ -772,13 +792,13 @@ class VirtualTableRenderMixin:
         else:
             self._hide_header_tooltip()
 
-    def _hide_header_tooltip(self):
+    def _hide_header_tooltip(self: "VirtualTableHost"):
         """隐藏表头 tooltip"""
         if self._header_tooltip_col >= 0:
             self._header_tooltip_col = -1
             self._hide_tooltip()
 
-    def _get_context_menu_items(self) -> List[Tuple[str, str]]:
+    def _get_context_menu_items(self: "VirtualTableHost") -> List[Tuple[str, str]]:
         """右键菜单项列表 (label, action)"""
         return [
             ("复制 (Ctrl+C)", "copy"),
@@ -789,7 +809,7 @@ class VirtualTableRenderMixin:
             ("导出 CSV", "export"),
         ]
 
-    def _render_context_menu(self, context: IGraphicsContext):
+    def _render_context_menu(self: "VirtualTableHost", context: IGraphicsContext):
         """渲染右键菜单"""
         if self._context_menu is None:
             return
@@ -826,7 +846,7 @@ class VirtualTableRenderMixin:
                 )
             context.draw_text(label, Rect(menu_x + 12, item_y + 6, menu_width - 24, 16), font, text_color)
 
-    def set_column_visible(self, col_key: str, visible: bool):
+    def set_column_visible(self: "VirtualTableHost", col_key: str, visible: bool):
         """设置列可见性"""
         for col in self._columns:
             if col.key == col_key:
@@ -838,7 +858,7 @@ class VirtualTableRenderMixin:
 
     # ===== 列宽持久化 =====
 
-    def get_column_widths(self) -> Dict[str, float]:
+    def get_column_widths(self: "VirtualTableHost") -> Dict[str, float]:
         """获取当前所有列的宽度（用于持久化存储）
 
         Returns:
@@ -852,7 +872,7 @@ class VirtualTableRenderMixin:
                 result[col.key] = widths[i]
         return result
 
-    def set_column_widths(self, widths: Dict[str, float]):
+    def set_column_widths(self: "VirtualTableHost", widths: Dict[str, float]):
         """恢复列宽（从持久化存储加载）
 
         Args:
@@ -863,14 +883,14 @@ class VirtualTableRenderMixin:
         self.request_layout()
         self.request_repaint()
 
-    def reset_column_widths(self):
+    def reset_column_widths(self: "VirtualTableHost"):
         """重置所有手动调整的列宽"""
         self._manual_widths.clear()
         self._invalidate_col_widths()
         self.request_layout()
         self.request_repaint()
 
-    def get_column_order(self) -> List[str]:
+    def get_column_order(self: "VirtualTableHost") -> List[str]:
         """获取当前列顺序（用于持久化存储）
 
         Returns:
@@ -878,7 +898,7 @@ class VirtualTableRenderMixin:
         """
         return [col.key for col in self._columns]
 
-    def set_column_order(self, order: List[str]):
+    def set_column_order(self: "VirtualTableHost", order: List[str]):
         """恢复列顺序（从持久化存储加载）
 
         Args:
@@ -898,7 +918,7 @@ class VirtualTableRenderMixin:
 
     # ===== 列拖拽排序 =====
 
-    def move_column(self, from_idx: int, to_idx: int):
+    def move_column(self: "VirtualTableHost", from_idx: int, to_idx: int):
         """移动列到新位置"""
         if (
             from_idx < 0
@@ -916,7 +936,7 @@ class VirtualTableRenderMixin:
 
     # ===== 列筛选 =====
 
-    def get_preferred_size(self) -> Tuple[float, float]:
+    def get_preferred_size(self: "VirtualTableHost") -> Tuple[float, float]:
         total = self._get_total_row_count()
         # 动态行高模式：使用缓存的实际行高求和
         if self._row_height_func is not None:
@@ -931,7 +951,7 @@ class VirtualTableRenderMixin:
         #   - 无弹性列时按比例拉伸占满
         return (float("inf"), h)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+    def layout(self: "VirtualTableHost", constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
 
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
@@ -947,7 +967,7 @@ class VirtualTableRenderMixin:
             body_height = sum(self._row_heights_cache) if self._row_heights_cache else total * self._row_height
         else:
             body_height = total * self._row_height
-        self._content_size = body_height
+        self._content_size = cast(int, body_height)
 
         # 迭代计算滚动条需求：内容不超过视口时不显示对应滚动条。
         # 垂直/水平滚动条会互相占用空间，列宽分配也依赖可用宽度，需迭代至稳定。
@@ -961,10 +981,10 @@ class VirtualTableRenderMixin:
         scrollbar_width = 0
         scrollbar_height = 0
         col_widths = []
-        total_cols_width = 0
+        total_cols_width = 0.0
         for _ in range(3):
             viewport_body_height = self.height - self._header_height - scrollbar_height - self._summary_height
-            self.max_scroll = max(0, body_height - viewport_body_height)
+            self.max_scroll = cast(int, max(0, body_height - viewport_body_height))
             if self.max_scroll <= _SCROLL_EPS:
                 self.max_scroll = 0
             # 先根据垂直滚动需求确定 scrollbar_width，再用扣除后的可用宽度计算列宽
@@ -993,7 +1013,10 @@ class VirtualTableRenderMixin:
 
         if self._h_scrollbar:
             self._h_scrollbar.update_scroll_state(
-                self._h_scroll_offset, self._h_max_scroll, viewport_width, total_cols_width
+                cast(int, self._h_scroll_offset),
+                cast(int, self._h_max_scroll),
+                cast(int, viewport_width),
+                cast(int, total_cols_width),
             )
             if self._h_max_scroll > 0:
                 self._h_scrollbar.set_bounds_internal(
@@ -1004,7 +1027,7 @@ class VirtualTableRenderMixin:
 
     # ===== 渲染 =====
 
-    def render(self, context: IGraphicsContext):
+    def render(self: "VirtualTableHost", context: IGraphicsContext):
         # P0 优化：注入渲染上下文供精确文本测量使用
         self._set_measure_context(context)
         col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
@@ -1064,7 +1087,7 @@ class VirtualTableRenderMixin:
         # 7. 右键菜单（最上层）
         self._render_context_menu(context)
 
-    def _render_summary(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
+    def _render_summary(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染表尾汇总行"""
         if not self._summary_config:
             return
@@ -1109,7 +1132,7 @@ class VirtualTableRenderMixin:
             )
             cx += col_widths[i]
 
-    def _render_summary_background(self, context: IGraphicsContext, summary_y: float):
+    def _render_summary_background(self: "VirtualTableHost", context: IGraphicsContext, summary_y: float):
         """绘制汇总行背景和顶部边框"""
         summary_rect = Rect(0, summary_y, self.width, self._summary_height)
         bg_color = theme_manager.current_theme.bg_layout
@@ -1118,9 +1141,9 @@ class VirtualTableRenderMixin:
         border_color = theme_manager.current_theme.border_secondary
         context.draw_line(0, summary_y, self.width, summary_y, border_color, 1)
 
-    def _get_summary_cell_text(self, col: TableColumn, cell_config: Dict, auto_sum: bool) -> str:
+    def _get_summary_cell_text(self: "VirtualTableHost", col: TableColumn, cell_config: Dict, auto_sum: bool) -> str:
         """获取汇总单元格文本（含自动求和）"""
-        text = cell_config.get("text", "")
+        text: str = cell_config.get("text", "")
         if auto_sum and not text:
             try:
                 values = []
@@ -1136,7 +1159,7 @@ class VirtualTableRenderMixin:
         return text
 
     def _render_summary_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         text: str,
         cell_config: Dict,
@@ -1174,7 +1197,7 @@ class VirtualTableRenderMixin:
         if col_idx > 0 and self._border:
             context.draw_line(cx, summary_y, cx, summary_y + self._summary_height, border_color, 1)
 
-    def _render_focus_cell(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
+    def _render_focus_cell(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染焦点单元格边框"""
         if self._focused_cell is None or self._editing_cell is not None:
             return
@@ -1200,7 +1223,7 @@ class VirtualTableRenderMixin:
             border_width=2,
         )
 
-    def _render_frozen_cols(self, context: IGraphicsContext, col_widths: List[float]):
+    def _render_frozen_cols(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
         """渲染带冻结列的表格"""
         frozen_width = sum(col_widths[i] for i in range(min(self._frozen_col_count, len(col_widths))))
         h_offset = self._get_h_scroll_offset()
@@ -1258,7 +1281,7 @@ class VirtualTableRenderMixin:
         border_color = theme_manager.current_theme.border_secondary
         context.draw_line(frozen_width, 0, frozen_width, self.height, border_color, 2)
 
-    def _calc_header_levels(self, groups: List[Dict]) -> int:
+    def _calc_header_levels(self: "VirtualTableHost", groups: List[Dict]) -> int:
         """计算表头层级数"""
         if not groups:
             return 1
@@ -1272,11 +1295,11 @@ class VirtualTableRenderMixin:
         return max_level
 
     def _render_header(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col_widths: List[float],
         start_col: int = 0,
-        end_col: int = None,
+        end_col: Optional[int] = None,
         offset_x: float = 0,
     ):
         """渲染表头（支持多级分组和省略号）
@@ -1299,7 +1322,8 @@ class VirtualTableRenderMixin:
         if end_col is None:
             end_col = len(self._columns)
 
-        use_groups = bool(self._header_groups)
+        header_groups = self._header_groups or []
+        use_groups = bool(header_groups)
         if use_groups:
             # 两级表头：分组行 + 列标题行
             level_height = self._header_height / 2
@@ -1317,7 +1341,7 @@ class VirtualTableRenderMixin:
 
             # 绘制分组标题（仅一次）
             cx = offset_x
-            for group in self._header_groups:
+            for group in header_groups:
                 cols = group.get("cols", [])
                 title = group.get("title", "")
                 col_indices = [col_key_to_idx.get(k, -1) for k in cols]
@@ -1381,7 +1405,7 @@ class VirtualTableRenderMixin:
         )
 
     def _render_column_titles(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col_widths: List[float],
         header_y: float,
@@ -1391,7 +1415,7 @@ class VirtualTableRenderMixin:
         text_color: Color,
         border_color: Color,
         start_col: int = 0,
-        end_col: int = None,
+        end_col: Optional[int] = None,
     ):
         """渲染各列标题（支持省略号）"""
         if end_col is None:
@@ -1428,7 +1452,7 @@ class VirtualTableRenderMixin:
         if self._border and end_col == len(self._columns):
             context.draw_line(cx, header_y, cx, header_bottom, border_color, 1)
 
-    def _get_title_text(self, col: TableColumn, col_width: float) -> str:
+    def _get_title_text(self: "VirtualTableHost", col: TableColumn, col_width: float) -> str:
         """获取标题文本（如需省略号截断）"""
         title = col.title
         if self._ellipsis:
@@ -1436,7 +1460,7 @@ class VirtualTableRenderMixin:
         return title
 
     def _render_single_col_title(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cx: float,
@@ -1474,7 +1498,7 @@ class VirtualTableRenderMixin:
         context.draw_text(title_text, cell_rect, font, text_color)
 
     def _render_sort_indicator(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cx: float,
@@ -1501,7 +1525,7 @@ class VirtualTableRenderMixin:
 
         # 三角形颜色
         is_sorted = sort_info is not None
-        order = sort_info[1] if is_sorted else ""
+        order = sort_info[1] if sort_info is not None else ""
         primary = theme_manager.current_theme.primary
         disabled = theme_manager.current_theme.text_disabled
         up_color = primary if is_sorted and order == "asc" else disabled
@@ -1530,7 +1554,7 @@ class VirtualTableRenderMixin:
         path.dispose()
 
         # 多列排序序号
-        if self._multiple_sort and is_sorted and len(self._sort_states) > 1:
+        if self._multiple_sort and sort_info is not None and len(self._sort_states) > 1:
             num_font_size = theme_manager.current_theme.font_size_xs
             num_font = Font(size=num_font_size, weight=700)
             context.draw_text(
@@ -1541,11 +1565,11 @@ class VirtualTableRenderMixin:
             )
 
     def _render_rows(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col_widths: List[float],
         start_col: int = 0,
-        end_col: int = None,
+        end_col: Optional[int] = None,
         offset_x: float = 0,
     ):
         """渲染数据行（P0 优化：缓存 Font/Color，避免每帧重复创建）"""
@@ -1609,7 +1633,7 @@ class VirtualTableRenderMixin:
 
                 cx += col_widths[i]
 
-    def _render_row_background(self, context: IGraphicsContext, row_idx: int, row_rect: Rect):
+    def _render_row_background(self: "VirtualTableHost", context: IGraphicsContext, row_idx: int, row_rect: Rect):
         """渲染行背景（选中、悬停、斑马纹）- P0 优化：使用主题色缓存"""
         data_idx = self._resolve_row_index(row_idx)
         key = self._get_row_key(data_idx)
@@ -1626,7 +1650,7 @@ class VirtualTableRenderMixin:
             stripe_color = theme_manager.current_theme.fill_quaternary
             context.draw_rectangle(row_rect, fill_color=stripe_color)
 
-    def _render_empty_tip(self, context: IGraphicsContext):
+    def _render_empty_tip(self: "VirtualTableHost", context: IGraphicsContext):
         """渲染空数据提示"""
         if self._empty_tip is None:
             return
@@ -1661,7 +1685,7 @@ class VirtualTableRenderMixin:
             text_rect = Rect(center_x - 100, center_y - 10, 200, 20)
             context.draw_text(text, text_rect, text_font, text_color)
 
-    def _render_borders(self, context: IGraphicsContext, col_widths: List[float]):
+    def _render_borders(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
         """渲染边框"""
         border_color = theme_manager.current_theme.border_secondary
 

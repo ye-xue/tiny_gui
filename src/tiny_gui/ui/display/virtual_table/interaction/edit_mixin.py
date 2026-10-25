@@ -1,6 +1,6 @@
 """编辑器 + 撤销重做 mixin for VirtualTable"""
 
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
 from .....core import Font, Rect
 from .....core.logger import logger
@@ -10,17 +10,27 @@ from ....core import BoxConstraints
 from ....enums import TableColumnWidthMode
 from ..column import TableColumn
 
+if TYPE_CHECKING:
+    from .._typing import VirtualTableHost
+
 
 class VirtualTableEditMixin:
     """编辑器 + 撤销重做 mixin for VirtualTable"""
 
+    # 宿主属性类型声明：与 VirtualTableDataMixin / _VirtualScrollContainer 的 int 定义保持一致
+    scroll_offset: int
+    # 可空编辑/焦点状态（初始化赋 None，运行期写入 tuple）
+    _edit_error: Optional[str]
+    _editing_cell: Optional[Tuple[int, int]]
+    _focused_cell: Optional[Tuple[int, int]]
+
     @property
-    def on_cell_edit(self) -> Optional[Callable]:
+    def on_cell_edit(self: "VirtualTableHost") -> Optional[Callable]:
         return self._on_cell_edit
 
     # ===== 可变配置 =====
 
-    def get_cell_value(self, col: int, row: int) -> Any:
+    def get_cell_value(self: "VirtualTableHost", col: int, row: int) -> Any:
         """获取指定单元格的值"""
         if col < 0 or col >= len(self._columns):
             return None
@@ -29,7 +39,7 @@ class VirtualTableEditMixin:
             return None
         return row_data.get(self._columns[col].key)
 
-    def set_cell_value(self, col: int, row: int, value: Any, _suppress_repaint: bool = False):
+    def set_cell_value(self: "VirtualTableHost", col: int, row: int, value: Any, _suppress_repaint: bool = False):
         """设置指定单元格的值（仅 data 模式）
 
         Args:
@@ -55,7 +65,7 @@ class VirtualTableEditMixin:
             if not _suppress_repaint:
                 self.request_repaint()
 
-    def scroll_to_cell(self, col: int, row: int):
+    def scroll_to_cell(self: "VirtualTableHost", col: int, row: int):
         """滚动到指定单元格位置（支持动态行高）"""
         total = self._get_total_row_count()
         if row < 0 or row >= total:
@@ -72,16 +82,16 @@ class VirtualTableEditMixin:
         viewport_body_height = self.height - self._header_height - self._summary_height - self._h_scrollbar_height
         # 确保目标行完整可见
         if target_offset < self.scroll_offset:
-            self.scroll_offset = target_offset
+            self.scroll_offset = cast(int, target_offset)
         elif target_offset + row_h > self.scroll_offset + viewport_body_height:
-            self.scroll_offset = target_offset + row_h - viewport_body_height
+            self.scroll_offset = cast(int, target_offset + row_h - viewport_body_height)
         self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
         self.request_layout()
         self.request_repaint()
 
     # ===== 事件处理 =====
 
-    def _start_editing(self, row_idx: int, col_idx: int):
+    def _start_editing(self: "VirtualTableHost", row_idx: int, col_idx: int):
         """开始编辑单元格，创建对应的编辑器组件"""
         col = self._columns[col_idx]
         row_data = self._get_row_data(row_idx)
@@ -104,7 +114,7 @@ class VirtualTableEditMixin:
                 window.focus_manager.request_focus(self._editor_component)
         self.request_repaint()
 
-    def _create_editor_component(self, col: TableColumn, old_value: Any):
+    def _create_editor_component(self: "VirtualTableHost", col: TableColumn, old_value: Any):
         """根据列的 editor 类型创建对应的编辑器组件
 
         支持的 editor 类型:
@@ -121,7 +131,7 @@ class VirtualTableEditMixin:
 
         if editor_type == "select" and col.filter_options:
             # 下拉选择编辑器
-            options = []
+            options: List[Union[SelectOption, str, Tuple[Any, ...]]] = []
             for opt in col.filter_options:
                 if isinstance(opt, (tuple, list)):
                     options.append(SelectOption(label=str(opt[0]), value=opt[1]))
@@ -153,15 +163,14 @@ class VirtualTableEditMixin:
                 self._editing_value = text
                 self._commit_edit()
 
-            editor = Input(
+            return Input(
                 text=old_str,
                 borderless=True,
                 on_change=on_input_change,
                 on_submit=on_input_submit,
             )
-            return editor
 
-    def _validate_cell_input(self, col: TableColumn, raw_value: Any, row_data: Dict, row_idx: int) -> Tuple[bool, Any, Optional[str]]:
+    def _validate_cell_input(self: "VirtualTableHost", col: TableColumn, raw_value: Any, row_data: Dict, row_idx: int) -> Tuple[bool, Any, Optional[str]]:
         """校验并转换单元格输入值
 
         Returns:
@@ -190,7 +199,7 @@ class VirtualTableEditMixin:
 
         return (True, new_value, None)
 
-    def _commit_edit(self):
+    def _commit_edit(self: "VirtualTableHost"):
         """提交编辑（校验并保存）"""
         if self._editing_cell is None:
             return
@@ -242,7 +251,7 @@ class VirtualTableEditMixin:
         if self._on_cell_edit:
             self._on_cell_edit(row_key, col.key, new_value, old_value, row_data)
 
-    def _cancel_edit(self):
+    def _cancel_edit(self: "VirtualTableHost"):
         """取消编辑"""
         # 从组件树移除编辑器（卸载并清理焦点/绑定）
         if self._editor_component is not None:
@@ -256,32 +265,32 @@ class VirtualTableEditMixin:
 
     # ===== 字符输入转发（编辑模式下） =====
 
-    def handle_char_input(self, char_code: int) -> bool:
+    def handle_char_input(self: "VirtualTableHost", char_code: int) -> bool:
         """处理字符输入：编辑模式下转发给编辑器组件"""
         if self._editing_cell is not None and self._editor_component is not None:
             if hasattr(self._editor_component, "handle_char_input"):
-                return self._editor_component.handle_char_input(char_code)
+                return bool(self._editor_component.handle_char_input(char_code))
         return False
 
-    def _handle_ime_composition(self, text: str):
+    def _handle_ime_composition(self: "VirtualTableHost", text: str):
         """IME 组合文本变化：编辑模式下转发给编辑器组件"""
         if self._editing_cell is not None and self._editor_component is not None:
             if hasattr(self._editor_component, "_handle_ime_composition"):
                 self._editor_component._handle_ime_composition(text)
 
-    def _handle_ime_composition_end(self, text: str):
+    def _handle_ime_composition_end(self: "VirtualTableHost", text: str):
         """IME 组合结束：编辑模式下转发给编辑器组件"""
         if self._editing_cell is not None and self._editor_component is not None:
             if hasattr(self._editor_component, "_handle_ime_composition_end"):
                 self._editor_component._handle_ime_composition_end(text)
 
-    def _handle_ime_end_composition(self):
+    def _handle_ime_end_composition(self: "VirtualTableHost"):
         """IME 组合取消：编辑模式下转发给编辑器组件"""
         if self._editing_cell is not None and self._editor_component is not None:
             if hasattr(self._editor_component, "_handle_ime_end_composition"):
                 self._editor_component._handle_ime_end_composition()
 
-    def undo_edit(self):
+    def undo_edit(self: "VirtualTableHost"):
         """撤销上一次编辑（支持批量动作）"""
         if not self._edit_history:
             return
@@ -311,7 +320,7 @@ class VirtualTableEditMixin:
             self._apply_filter()  # 值变化可能影响筛选匹配
             self.request_repaint()
 
-    def redo_edit(self):
+    def redo_edit(self: "VirtualTableHost"):
         """重做上一次撤销的编辑（支持批量动作）"""
         if not self._redo_history:
             return
@@ -341,7 +350,7 @@ class VirtualTableEditMixin:
             self._apply_filter()  # 值变化可能影响筛选匹配
             self.request_repaint()
 
-    def _render_editor(self, context: IGraphicsContext, cx: float, row_y: float, col_width: float, row_height: float):
+    def _render_editor(self: "VirtualTableHost", context: IGraphicsContext, cx: float, row_y: float, col_width: float, row_height: float):
         """渲染单元格编辑器（使用现有 Input/Select 组件）"""
         if self._editing_cell is None:
             return
@@ -390,7 +399,7 @@ class VirtualTableEditMixin:
 
     # ===== 键盘导航 =====
 
-    def _render_editor_overlay(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
+    def _render_editor_overlay(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染编辑器覆盖层"""
         if self._editing_cell is None:
             return

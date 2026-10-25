@@ -5,7 +5,7 @@
 从原 __init__.py 拆分而来，保持 API 完全兼容。
 """
 
-from typing import Any, Callable, Dict, List, Union
+from typing import Any, Callable, Dict, List, Optional, Union, cast
 
 from ...core import Component
 from ...enums import (
@@ -33,32 +33,38 @@ class TableColumn:
     - 条件格式化 conditional_format: 数据条/色阶/图标集
     """
 
+    # 公开属性声明：避免 mypy 在跨模块（mixin/Protocol）引用时无法推导类型
+    editable: bool
+    filter_func: Optional[Callable[[Any, Any], bool]]
+    sortable: Union[bool, Callable]
+    visible: bool
+
     def __init__(
         self,
         key: str,
         title: str,
-        width: float = None,
+        width: Optional[float] = None,
         width_mode: Union[TableColumnWidthMode, str] = TableColumnWidthMode.FIXED,
-        min_width: float = None,
-        max_width: float = None,
+        min_width: Optional[float] = None,
+        max_width: Optional[float] = None,
         align: Union[TableColumnAlign, str] = TableColumnAlign.LEFT,
         sortable: Union[bool, Callable] = False,
-        cell_type: Union["TableCellType", str] = None,
-        cell_format: Callable[[Any], str] = None,
-        field_format: Callable[[Any, Dict, int], str] = None,
-        custom_style: Callable[[Any, Dict, int], Dict] = None,
-        custom_render: Callable[[Any, Dict, int], "Component"] = None,
+        cell_type: Optional[Union["TableCellType", str]] = None,
+        cell_format: Optional[Callable[[Any], str]] = None,
+        field_format: Optional[Callable[..., str]] = None,
+        custom_style: Optional[Callable[[Any, Dict, int], Dict]] = None,
+        custom_render: Optional[Callable[[Any, Dict, int], "Component"]] = None,
         resizeable: bool = True,
         visible: bool = True,
         editable: bool = False,
         editor: str = "text",
-        validator: Callable[[Any, Dict, int], Union[bool, str]] = None,
+        validator: Optional[Callable[[Any, Dict, int], Union[bool, str]]] = None,
         filterable: bool = False,
-        filter_options: List = None,
-        filter_func: Callable[[Any, Any], bool] = None,
+        filter_options: Optional[List] = None,
+        filter_func: Optional[Callable[[Any, Any], bool]] = None,
         draggable: bool = False,
-        conditional_format: Dict = None,
-    ):
+        conditional_format: Optional[Dict] = None,
+    ) -> None:
         """
         Args:
             key: 字段名
@@ -88,10 +94,10 @@ class TableColumn:
         self.key = key
         self.title = title
         self.width = width
-        self.width_mode = width_mode
+        self.width_mode = cast(TableColumnWidthMode, width_mode)
         self.min_width = min_width
         self.max_width = max_width
-        self.align = align
+        self.align = cast(TableColumnAlign, align)
         self.sortable = sortable
         self.cell_type = cell_type
         self.cell_format = cell_format
@@ -114,7 +120,7 @@ class TableColumn:
         return self._align
 
     @align.setter
-    def align(self, value):
+    def align(self, value: Union[TableColumnAlign, str]):
         self._align = Component.convert_enum(value, TableColumnAlign)
 
     @property
@@ -122,7 +128,7 @@ class TableColumn:
         return self._width_mode
 
     @width_mode.setter
-    def width_mode(self, value):
+    def width_mode(self, value: Union[TableColumnWidthMode, str]):
         self._width_mode = Component.convert_enum(value, TableColumnWidthMode)
 
     @property

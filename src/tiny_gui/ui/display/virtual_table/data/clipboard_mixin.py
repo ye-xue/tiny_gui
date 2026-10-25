@@ -9,14 +9,21 @@
 粘贴时解析 Tab/换行还原为行列，仅写入 editable=True 的列。
 """
 
+from typing import TYPE_CHECKING, List, Optional
+
 from .....core.logger import logger
 from ....enums import TableColumnWidthMode, TableSelectMode
+
+if TYPE_CHECKING:
+    from .._typing import VirtualTableHost
 
 
 class VirtualTableClipboardMixin:
     """剪贴板 + CSV mixin for VirtualTable"""
 
-    def _copy_selection(self):
+    _clipboard: Optional[str]
+
+    def _copy_selection(self: "VirtualTableHost"):
         """复制选中内容到剪贴板（同步到系统剪贴板）"""
         if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
             rows = self.get_selected_rows()
@@ -34,8 +41,8 @@ class VirtualTableClipboardMixin:
             if not cells:
                 return
             lines = []
-            current_row = None
-            line_parts = []
+            current_row: Optional[int] = None
+            line_parts: List[str] = []
             for row, col in sorted(cells):
                 if current_row is not None and row != current_row:
                     lines.append("\t".join(line_parts))
@@ -61,7 +68,7 @@ class VirtualTableClipboardMixin:
             except Exception as e:
                 logger.debug(f"系统剪贴板写入失败，使用内部缓存: {e}")
 
-    def _paste_clipboard(self):
+    def _paste_clipboard(self: "VirtualTableHost"):
         """从剪贴板粘贴（优先读取系统剪贴板，回退到内部缓存）"""
         # 优先尝试系统剪贴板
         from .....platform import get_system
@@ -127,7 +134,7 @@ class VirtualTableClipboardMixin:
 
     # ===== 数据导出 =====
 
-    def export_csv(self, include_header: bool = True) -> str:
+    def export_csv(self: "VirtualTableHost", include_header: bool = True) -> str:
         """导出为 CSV 字符串"""
         lines = []
         if include_header:

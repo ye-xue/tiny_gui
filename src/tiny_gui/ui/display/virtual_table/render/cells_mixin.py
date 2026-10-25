@@ -1,6 +1,6 @@
 """单元格渲染 mixin for VirtualTable"""
 
-from typing import Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from .....core import Color, Font, Rect
 from .....core.logger import logger
@@ -10,12 +10,15 @@ from ....core import BoxConstraints
 from ....enums import TableCellType, TableColumnAlign
 from ..column import TableColumn
 
+if TYPE_CHECKING:
+    from .._typing import VirtualTableHost
+
 
 class VirtualTableCellsMixin:
     """单元格类型渲染 mixin for VirtualTable"""
 
     def _render_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
@@ -24,9 +27,9 @@ class VirtualTableCellsMixin:
         col_width: float,
         font: Font,
         text_color: Color,
-        row_data: Dict = None,
+        row_data: Optional[Dict] = None,
         row_idx: int = 0,
-        cell_height: float = None,
+        cell_height: Optional[float] = None,
     ):
         """按列类型渲染单元格
 
@@ -77,7 +80,7 @@ class VirtualTableCellsMixin:
             )
 
     def _render_conditional_format(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
@@ -88,6 +91,8 @@ class VirtualTableCellsMixin:
     ):
         """渲染条件格式化（数据条/色阶/图标集）"""
         cfg = col.conditional_format
+        if cfg is None:
+            return
         fmt_type = cfg.get("type", "")
 
         # 尝试转换为数值
@@ -104,7 +109,7 @@ class VirtualTableCellsMixin:
             self._render_icon_set(context, num_value, cx, row_y, col_width, cell_height, cfg)
 
     def _render_data_bar(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         value: float,
         cx: float,
@@ -135,7 +140,7 @@ class VirtualTableCellsMixin:
         context.draw_rectangle(bar_rect, fill_color=bar_color)
 
     def _render_color_scale(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         value: float,
         cx: float,
@@ -166,7 +171,7 @@ class VirtualTableCellsMixin:
         context.draw_rectangle(cell_rect, fill_color=interpolated)
 
     def _render_icon_set(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         value: float,
         cx: float,
@@ -208,7 +213,7 @@ class VirtualTableCellsMixin:
         context.draw_text(matched_icon, icon_rect, font, icon_color)
 
     def _render_custom_component(
-        self, context: IGraphicsContext, component, cx: float, row_y: float, col_width: float, row_height: float
+        self: "VirtualTableHost", context: IGraphicsContext, component, cx: float, row_y: float, col_width: float, row_height: float
     ):
         """布局并渲染 custom_render 返回的 Component"""
         if isinstance(component, str):
@@ -219,7 +224,7 @@ class VirtualTableCellsMixin:
             self._render_custom_component_obj(context, component, cx, row_y, col_width, row_height)
 
     def _render_custom_str(
-        self, context: IGraphicsContext, text: str, cx: float, row_y: float, col_width: float, row_height: float
+        self: "VirtualTableHost", context: IGraphicsContext, text: str, cx: float, row_y: float, col_width: float, row_height: float
     ):
         """渲染 custom_render 返回的字符串"""
         font = Font(size=theme_manager.current_theme.font_size_base)
@@ -234,7 +239,7 @@ class VirtualTableCellsMixin:
         context.draw_text(text, text_rect, font, text_color)
 
     def _render_custom_dict(
-        self, context: IGraphicsContext, config: Dict, cx: float, row_y: float, col_width: float, row_height: float
+        self: "VirtualTableHost", context: IGraphicsContext, config: Dict, cx: float, row_y: float, col_width: float, row_height: float
     ):
         """渲染 custom_render 返回的字典配置"""
         text = str(config.get("text", ""))
@@ -273,7 +278,7 @@ class VirtualTableCellsMixin:
         context.draw_text(text, text_rect, font, text_color)
 
     def _render_custom_component_obj(
-        self, context: IGraphicsContext, component, cx: float, row_y: float, col_width: float, row_height: float
+        self: "VirtualTableHost", context: IGraphicsContext, component, cx: float, row_y: float, col_width: float, row_height: float
     ):
         """布局并渲染 custom_render 返回的 Component 实例"""
         try:
@@ -295,7 +300,7 @@ class VirtualTableCellsMixin:
         context.restore_clip()
 
     def _render_text_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
@@ -304,9 +309,9 @@ class VirtualTableCellsMixin:
         col_width: float,
         font: Font,
         text_color: Color,
-        row_data: Dict = None,
+        row_data: Optional[Dict] = None,
         row_idx: int = 0,
-        cell_height: float = None,
+        cell_height: Optional[float] = None,
     ):
         """渲染文本单元格"""
         if cell_height is None:
@@ -360,7 +365,7 @@ class VirtualTableCellsMixin:
             context.draw_text(display_value, cell_rect, font, actual_text_color)
 
     def _render_link_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
@@ -369,7 +374,7 @@ class VirtualTableCellsMixin:
         col_width: float,
         font: Font,
         text_color: Color,
-        cell_height: float = None,
+        cell_height: Optional[float] = None,
     ):
         """渲染链接单元格（蓝色下划线文本）"""
         if cell_height is None:
@@ -408,14 +413,14 @@ class VirtualTableCellsMixin:
         context.draw_line(text_x, underline_y, text_x + min(est_text_w, clip_w), underline_y, link_color, 1)
 
     def _render_progress_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
         cx: float,
         row_y: float,
         col_width: float,
-        cell_height: float = None,
+        cell_height: Optional[float] = None,
     ):
         """渲染进度条单元格"""
         if cell_height is None:
@@ -456,14 +461,14 @@ class VirtualTableCellsMixin:
         context.draw_text(pct_text, text_rect, font, text_color)
 
     def _render_checkbox_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
         cx: float,
         row_y: float,
         col_width: float,
-        cell_height: float = None,
+        cell_height: Optional[float] = None,
     ):
         """渲染复选框单元格"""
         if cell_height is None:
@@ -495,14 +500,14 @@ class VirtualTableCellsMixin:
             )
 
     def _render_radio_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
         cx: float,
         row_y: float,
         col_width: float,
-        cell_height: float = None,
+        cell_height: Optional[float] = None,
     ):
         """渲染单选框单元格"""
         if cell_height is None:
@@ -531,7 +536,7 @@ class VirtualTableCellsMixin:
     # ===== 表头复选框 + 全选/全不选 =====
 
     def _render_sequence_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
@@ -541,7 +546,7 @@ class VirtualTableCellsMixin:
         font: Font,
         text_color: Color,
         row_idx: int,
-        cell_height: float = None,
+        cell_height: Optional[float] = None,
     ):
         """渲染序号单元格（显示行号 1-based）"""
         if cell_height is None:
@@ -565,14 +570,14 @@ class VirtualTableCellsMixin:
         context.draw_text(display_value, cell_rect, font, text_color)
 
     def _render_image_cell(
-        self,
+        self: "VirtualTableHost",
         context: IGraphicsContext,
         col: TableColumn,
         cell_value: Any,
         cx: float,
         row_y: float,
         col_width: float,
-        cell_height: float = None,
+        cell_height: Optional[float] = None,
     ):
         """渲染图片单元格（显示占位符或图片路径首字符）"""
         if cell_height is None:

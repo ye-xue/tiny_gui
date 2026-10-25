@@ -11,92 +11,99 @@
 排序/筛选通过索引映射实现，不修改原始数据顺序。
 """
 
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
+
+if TYPE_CHECKING:
+    from .._typing import VirtualTableHost
 
 
 class VirtualTableDataMixin:
     """数据访问 + key 索引 mixin for VirtualTable"""
 
+    _columns: List
+    _data: List[Dict]
+    _key_index_cache: Optional[Dict[Any, int]]
+
     @property
-    def records(self) -> List[Dict]:
+    def records(self: Any) -> List[Dict]:
         """当前表全部数据（普通 list）"""
-        return self._data
+        return list(self._data)
 
     @records.setter
-    def records(self, value: List[Dict]):
+    def records(self: Any, value: List[Dict]):
         self._set_data(value)
 
     @property
-    def data(self) -> List[Dict]:
+    def data(self: Any) -> List[Dict]:
         """兼容旧版: 等同于 records"""
-        return self._data
+        return list(self._data)
 
     @data.setter
-    def data(self, value: List[Dict]):
+    def data(self: Any, value: List[Dict]):
         self._set_data(value)
 
     @property
-    def row_count(self) -> int:
+    def row_count(self: "VirtualTableHost") -> int:
         return self._row_count
 
     @row_count.setter
-    def row_count(self, value: int):
+    def row_count(self: "VirtualTableHost", value: int):
         self._row_count = value
         self._invalidate_sort()
         self.scroll_offset = 0
         self.request_layout()
 
     @property
-    def row_builder(self) -> Callable:
+    def row_builder(self: "VirtualTableHost") -> Optional[Callable[[int], Dict]]:
         return self._row_builder
 
     @row_builder.setter
-    def row_builder(self, value: Callable):
+    def row_builder(self: "VirtualTableHost", value: Optional[Callable[[int], Dict]]):
         self._row_builder = value
         self._invalidate_sort()
         self.request_layout()
 
     @property
-    def columns(self) -> List:
-        return self._columns
+    def columns(self: Any) -> List:
+        return list(self._columns)
 
     @columns.setter
-    def columns(self, value):
+    def columns(self: Any, value):
         self._columns = value or []
         self._invalidate_col_widths()
         self.request_layout()
 
     @property
-    def row_key(self) -> str:
+    def row_key(self: "VirtualTableHost") -> str:
         return self._row_key
 
     @row_key.setter
-    def row_key(self, value: str):
+    def row_key(self: "VirtualTableHost", value: str):
         self._row_key = value or ""
         self.request_repaint()
 
     @property
-    def empty_tip(self):
+    def empty_tip(self: "VirtualTableHost"):
         return self._empty_tip
 
     @empty_tip.setter
-    def empty_tip(self, value):
+    def empty_tip(self: "VirtualTableHost", value):
         self._empty_tip = value
         self.request_repaint()
 
     @property
-    def row_height_func(self) -> Optional[Callable]:
+    def row_height_func(self: "VirtualTableHost") -> Optional[Callable]:
         return self._row_height_func
 
     @row_height_func.setter
-    def row_height_func(self, value):
+    def row_height_func(self: "VirtualTableHost", value):
         self._row_height_func = value
         self._invalidate_row_heights()
         self.request_layout()
 
     # ===== 数据访问 =====
 
-    def _set_data(self, value: List[Dict]):
+    def _set_data(self: "VirtualTableHost", value: List[Dict]):
         """统一的数据设置入口（普通 list / 信号更新）"""
         self._data = value or []
         self._row_count = len(self._data)
@@ -111,7 +118,7 @@ class VirtualTableDataMixin:
         else:
             self.request_repaint()
 
-    def _prune_selected_state(self):
+    def _prune_selected_state(self: "VirtualTableHost"):
         """修剪已不存在的选中行/单元格（数据源删除行后）"""
         if self._selected_keys:
             if self._row_key:
@@ -132,7 +139,7 @@ class VirtualTableDataMixin:
                     (key, col) for key, col in self._selected_cells if 0 <= key < len(self._data)
                 }
 
-    def _get_row_key(self, data_index: int) -> Any:
+    def _get_row_key(self: "VirtualTableHost", data_index: int) -> Any:
         """获取指定数据索引对应的行 key"""
         if self._row_key:
             if 0 <= data_index < len(self._data):
@@ -140,12 +147,14 @@ class VirtualTableDataMixin:
             return None
         return data_index
 
-    def _get_data_index_by_key(self, key: Any) -> int:
+    def _get_data_index_by_key(self: "VirtualTableHost", key: Any) -> int:
         """通过 key 查找数据索引（O(1) 查询，懒构建索引）"""
         if self._row_key:
             # 懒构建索引
             if self._key_index_cache is None:
                 self._rebuild_key_index()
+            if self._key_index_cache is None:  # 重建失败兜底（不应发生）
+                return -1
             idx = self._key_index_cache.get(key, -1)
             # 防御性校验：索引可能因数据变更而过期
             if 0 <= idx < len(self._data) and self._data[idx].get(self._row_key) == key:
@@ -158,7 +167,7 @@ class VirtualTableDataMixin:
                 return key
             return -1
 
-    def _rebuild_key_index(self):
+    def _rebuild_key_index(self: "VirtualTableHost"):
         """重建 row_key -> data_index 索引（仅在 _row_key 有效时构建）"""
         if not self._row_key:
             self._key_index_cache = None
@@ -169,11 +178,11 @@ class VirtualTableDataMixin:
             if k is not None:
                 self._key_index_cache[k] = i
 
-    def _invalidate_key_index(self):
+    def _invalidate_key_index(self: "VirtualTableHost"):
         """标记 key 索引失效（下次查询时懒重建）"""
         self._key_index_cache = None
 
-    def _get_row_data(self, index: int) -> Optional[Dict]:
+    def _get_row_data(self: "VirtualTableHost", index: int) -> Optional[Dict]:
         """获取指定行的数据（考虑排序/筛选映射）"""
         real_index = self._resolve_row_index(index)
         if self._row_builder is not None:
@@ -182,7 +191,7 @@ class VirtualTableDataMixin:
             return self._data[real_index]
         return None
 
-    def _resolve_row_index(self, display_index: int) -> int:
+    def _resolve_row_index(self: "VirtualTableHost", display_index: int) -> int:
         """将显示行索引转换为实际数据索引（考虑筛选+排序映射）
 
         映射链: 显示索引 -> 筛选后索引 -> 排序后索引 -> 实际数据索引
@@ -201,20 +210,20 @@ class VirtualTableDataMixin:
             return self._sorted_indices[data_idx]
         return data_idx
 
-    def _get_total_row_count(self) -> int:
+    def _get_total_row_count(self: "VirtualTableHost") -> int:
         """获取总行数（考虑筛选）"""
         if self._filtered_indices is not None:
             return len(self._filtered_indices)
         return self._row_count
 
-    def get_record_by_key(self, key: Any) -> Optional[Dict]:
+    def get_record_by_key(self: "VirtualTableHost", key: Any) -> Optional[Dict]:
         """获取指定 key 对应的记录"""
         data_idx = self._get_data_index_by_key(key)
         if 0 <= data_idx < len(self._data):
             return self._data[data_idx]
         return None
 
-    def get_select_records(self) -> List[Dict]:
+    def get_select_records(self: "VirtualTableHost") -> List[Dict]:
         """获取选择的记录列表"""
         result = []
         for key in self._selected_keys:
@@ -223,6 +232,6 @@ class VirtualTableDataMixin:
                 result.append(record)
         return result
 
-    def get_select_keys(self) -> List[Any]:
+    def get_select_keys(self: "VirtualTableHost") -> List[Any]:
         """获取选择行对应的键列表"""
         return list(self._selected_keys)

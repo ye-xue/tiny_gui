@@ -9,7 +9,7 @@ VirtualTable 虚拟滚动数据表格组件包
 设计参考: https://visactor.com/vtable
 """
 
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, cast
 
 from ....core import Color
 from ....core.events import EventType
@@ -90,35 +90,35 @@ class VirtualTable(
 
     def __init__(
         self,
-        columns: List[TableColumn] = None,
-        records: List[Dict] = None,
-        data: List[Dict] = None,
-        row_count: int = None,
-        row_builder: Callable[[int], Dict] = None,
+        columns: Optional[List[TableColumn]] = None,
+        records: Optional[List[Dict]] = None,
+        data: Optional[List[Dict]] = None,
+        row_count: Optional[int] = None,
+        row_builder: Optional[Callable[[int], Dict]] = None,
         stripe: bool = True,
         border: bool = True,
         row_height: float = 40,
         header_height: float = 44,
         default_column_width: float = 120,
         row_key: str = "",
-        empty_tip: Union[str, Dict] = None,
+        empty_tip: Optional[Union[str, Dict]] = None,
         tooltip_enabled: bool = True,
-        on_row_click: Callable[[int, Dict], None] = None,
-        on_sort: Callable[[str, str], None] = None,
-        on_select: Callable[[Any], None] = None,
-        on_cell_click: Callable[[int, int, Any], None] = None,
+        on_row_click: Optional[Callable[[int, Dict], None]] = None,
+        on_sort: Optional[Callable[[str, str], None]] = None,
+        on_select: Optional[Callable[[Any], None]] = None,
+        on_cell_click: Optional[Callable[[int, int, Any], None]] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         frozen_col_count: int = 0,
         frozen_row_count: int = 0,
         width_mode: Union[TableWidthMode, str] = TableWidthMode.FIXED,
         select_mode: Union[TableSelectMode, str] = TableSelectMode.NONE,
         multiple_sort: bool = False,
-        summary: Dict = None,
-        row_height_func: Callable[[Dict, int], float] = None,
-        header_groups: List[Dict] = None,
+        summary: Optional[Dict] = None,
+        row_height_func: Optional[Callable[[Dict, int], float]] = None,
+        header_groups: Optional[List[Dict]] = None,
         ellipsis: bool = True,
         **kwargs,
-    ):
+    ) -> None:
         """Initialize VirtualTable.
 
         Args:
@@ -163,7 +163,7 @@ class VirtualTable(
         # 纯内部状态（统一在 super 之后初始化）
         self._hovered_row = -1
         self._hovered_col = -1
-        self._sort_states = []  # [(key, 'asc'|'desc'), ...]
+        self._sort_states: List[Tuple[str, str]] = []  # [(key, 'asc'|'desc'), ...]
         self._selected_keys: Set[Any] = set()
         self._selected_cells: Set[Tuple[Any, int]] = set()
         self._col_widths_cache = None
@@ -232,7 +232,7 @@ class VirtualTable(
         self._editor_component = None  # 编辑器组件实例（Input/Select）
         self._edit_history: List[Dict] = []  # 撤销栈 [{'row_key', 'col_key', 'old_value', 'new_value'}]
         self._redo_history: List[Dict] = []  # 重做栈
-        self._on_cell_edit: Callable = cell_edit_cb
+        self._on_cell_edit: Optional[Callable] = cell_edit_cb
         self._edit_error: Optional[str] = None  # 当前编辑校验错误信息
 
         # 键盘导航状态
@@ -267,7 +267,9 @@ class VirtualTable(
         # 创建水平滚动条
         if self._enable_h_scroll and self._scrollbar_mode != ScrollbarMode.NEVER:
             self._h_scrollbar = Scrollbar(
-                orientation="horizontal", mode=self._scrollbar_mode, on_scroll=self._on_h_scrollbar_scroll
+                orientation="horizontal",
+                mode=self._scrollbar_mode,
+                on_scroll=cast(Callable[..., Any], self._on_h_scrollbar_scroll),
             )
             self.add_child(self._h_scrollbar)
 
@@ -298,14 +300,16 @@ class VirtualTable(
         self._on_select = on_select
         self._on_cell_click = on_cell_click
 
-        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        self.on(EventType.MOUSE_UP, self._handle_mouse_up)
-        self.on(EventType.MOUSE_DOUBLE_CLICK, self._handle_double_click)
-        self.on(EventType.CONTEXT_MENU, self._handle_right_click)
-        self.on(EventType.KEY_DOWN, self._handle_key_down)
-        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel)
+        # 事件回调的 self 类型为宿主 Protocol；注册时收窄为普通 Callable，
+        # 避免 mypy 因 VirtualTable 与 Protocol 的结构性检查产生误报。
+        self.on(EventType.MOUSE_MOVE, cast(Callable[..., Any], self._handle_mouse_move))
+        self.on(EventType.MOUSE_LEAVE, cast(Callable[..., Any], self._handle_mouse_leave))
+        self.on(EventType.MOUSE_DOWN, cast(Callable[..., Any], self._handle_mouse_down))
+        self.on(EventType.MOUSE_UP, cast(Callable[..., Any], self._handle_mouse_up))
+        self.on(EventType.MOUSE_DOUBLE_CLICK, cast(Callable[..., Any], self._handle_double_click))
+        self.on(EventType.CONTEXT_MENU, cast(Callable[..., Any], self._handle_right_click))
+        self.on(EventType.KEY_DOWN, cast(Callable[..., Any], self._handle_key_down))
+        self.on(EventType.MOUSE_WHEEL, cast(Callable[..., Any], self._handle_mouse_wheel))
 
     def unmount(self):
         """卸载时清理资源"""
@@ -323,8 +327,8 @@ class VirtualTable(
 
     def _on_theme_changed(self, theme_name: str):
         """主题切换：清空字体/列宽缓存并强制重布局重绘"""
-        self._invalidate_theme_cache()
-        self._invalidate_text_measure_cache()
+        cast(Callable[[], Any], self._invalidate_theme_cache)()
+        cast(Callable[[], Any], self._invalidate_text_measure_cache)()
         self._col_content_width_cache.clear()
         self._col_content_sig = None
         self._col_widths_dirty = True

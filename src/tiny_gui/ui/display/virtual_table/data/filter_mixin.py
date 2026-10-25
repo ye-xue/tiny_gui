@@ -9,15 +9,20 @@
 而是生成 filtered_indices 映射，渲染时通过映射访问。
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, List, Optional
 
 from .....core.logger import logger
+
+if TYPE_CHECKING:
+    from .._typing import VirtualTableHost
 
 
 class VirtualTableFilterMixin:
     """筛选 mixin for VirtualTable"""
 
-    def set_filter(self, col_key: str, filter_value: Any):
+    _filtered_indices: Optional[List[int]]
+
+    def set_filter(self: "VirtualTableHost", col_key: str, filter_value: Any):
         """设置列筛选条件"""
         if filter_value is None or filter_value == "":
             self._filter_states.pop(col_key, None)
@@ -27,7 +32,7 @@ class VirtualTableFilterMixin:
         self.request_layout()
         self.request_repaint()
 
-    def clear_filter(self, col_key: str = None):
+    def clear_filter(self: "VirtualTableHost", col_key: Optional[str] = None):
         """清除筛选条件"""
         if col_key:
             self._filter_states.pop(col_key, None)
@@ -37,7 +42,7 @@ class VirtualTableFilterMixin:
         self.request_layout()
         self.request_repaint()
 
-    def _apply_filter(self):
+    def _apply_filter(self: "VirtualTableHost"):
         """应用筛选，生成筛选后的行索引映射"""
         if not self._filter_states or not self._data:
             if self._filter_states and self._row_count > 0 and self._row_builder is not None:
@@ -69,7 +74,7 @@ class VirtualTableFilterMixin:
         # 筛选改变了显示索引→数据索引的映射，行高缓存需失效
         self._invalidate_row_heights()
 
-    def get_filtered_count(self) -> int:
+    def get_filtered_count(self: "VirtualTableHost") -> int:
         """获取筛选后的行数"""
         if self._filtered_indices is not None:
             return len(self._filtered_indices)

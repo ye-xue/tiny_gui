@@ -1,23 +1,35 @@
 """事件处理 mixin for VirtualTable"""
 
-from typing import Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple, cast
 
 from .....platform.window import CursorType
 from ....enums import TableCellType, TableSelectMode
+
+if TYPE_CHECKING:
+    from .._typing import VirtualTableHost
 
 
 class VirtualTableEventsMixin:
     """事件处理 mixin for VirtualTable"""
 
+    # 宿主属性类型声明：可空状态由运行时赋值决定
+    _context_menu: Optional[Dict[str, Any]]
+    _drag_pending_col: Optional[int]
+    _dragging_col_idx: Optional[int]
+    _focused_cell: Optional[Tuple[int, int]]
+    _hovered_divider: Optional[int]
+    _resize_col_idx: Optional[int]
+    _tooltip_hovered_cell: Optional[Tuple[int, int]]
+
     @property
-    def on_row_click(self) -> Optional[Callable]:
+    def on_row_click(self: "VirtualTableHost") -> Optional[Callable]:
         return self._on_row_click
 
     @property
-    def on_cell_click(self) -> Optional[Callable]:
+    def on_cell_click(self: "VirtualTableHost") -> Optional[Callable]:
         return self._on_cell_click
 
-    def _handle_mouse_move(self, event):
+    def _handle_mouse_move(self: Any, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
@@ -121,7 +133,7 @@ class VirtualTableEventsMixin:
         ):
             self.request_repaint()
 
-    def _handle_mouse_leave(self, event):
+    def _handle_mouse_leave(self: Any, event):
         # 未确认的拖拽在移出组件时取消（拖拽中的状态由鼠标捕获继续驱动）
         if self._drag_pending_col is not None:
             self._drag_pending_col = None
@@ -137,7 +149,7 @@ class VirtualTableEventsMixin:
             self._hide_header_tooltip()
             self.request_repaint()
 
-    def _handle_mouse_down(self, event):
+    def _handle_mouse_down(self: Any, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
@@ -272,7 +284,7 @@ class VirtualTableEventsMixin:
                         self._redo_history.clear()
                     self.request_repaint()
 
-    def _handle_mouse_up(self, event):
+    def _handle_mouse_up(self: Any, event):
         if self._resize_col_idx is not None:
             self._resize_col_idx = None
             self.set_cursor(CursorType.ARROW)
@@ -304,7 +316,7 @@ class VirtualTableEventsMixin:
                 self._toggle_sort(col.key)
             return
 
-    def _handle_double_click(self, event):
+    def _handle_double_click(self: Any, event):
         """双击进入编辑模式"""
         if not hasattr(event, "mouse") or not event.mouse:
             return
@@ -330,7 +342,7 @@ class VirtualTableEventsMixin:
 
         self._start_editing(row_idx, clicked_col)
 
-    def _handle_key_down(self, event):
+    def _handle_key_down(self: Any, event):
         """键盘事件处理：编辑、导航、复制粘贴、撤销重做"""
         if not hasattr(event, "key") or not event.key:
             return
@@ -361,7 +373,7 @@ class VirtualTableEventsMixin:
         if self._keyboard_navigation_enabled and self._focused_cell is not None:
             self._handle_navigation_key(event, key)
 
-    def _handle_edit_key(self, event, key: str, ctrl: bool):
+    def _handle_edit_key(self: "VirtualTableHost", event, key: str, ctrl: bool):
         """编辑模式下的键盘处理 - 编辑器通过焦点自然接收事件"""
         if key == "escape":
             self._cancel_edit()
@@ -370,8 +382,10 @@ class VirtualTableEventsMixin:
             self._commit_edit()
         # 其他键由焦点 Input 自然接收，无需手动转发
 
-    def _handle_navigation_key(self, event, key: str):
+    def _handle_navigation_key(self: "VirtualTableHost", event, key: str):
         """键盘导航：方向键移动焦点"""
+        if self._focused_cell is None:  # 防御：调用方已判空，此处保证类型收窄
+            return
         row, col = self._focused_cell
         total_rows = self._get_total_row_count()
         total_cols = len(self._columns)
@@ -418,7 +432,7 @@ class VirtualTableEventsMixin:
 
         self.request_repaint()
 
-    def _next_visible_col(self, col: int, direction: int) -> int:
+    def _next_visible_col(self: "VirtualTableHost", col: int, direction: int) -> int:
         """从当前列沿 direction 方向查找下一个可见列（跳过隐藏列）"""
         total = len(self._columns)
         c = col + direction
@@ -430,7 +444,7 @@ class VirtualTableEventsMixin:
 
     # ===== 右键菜单 =====
 
-    def _handle_right_click(self, event):
+    def _handle_right_click(self: Any, event):
         """右键点击显示上下文菜单"""
         if not hasattr(event, "mouse") or not event.mouse:
             return
@@ -456,13 +470,13 @@ class VirtualTableEventsMixin:
         self._focused_cell = (row_idx, max(0, clicked_col))
         self.request_repaint()
 
-    def close_context_menu(self):
+    def close_context_menu(self: "VirtualTableHost"):
         """关闭右键菜单"""
         if self._context_menu is not None:
             self._context_menu = None
             self.request_repaint()
 
-    def _hit_test_context_menu(self, local_x: float, local_y: float) -> bool:
+    def _hit_test_context_menu(self: "VirtualTableHost", local_x: float, local_y: float) -> bool:
         """检测点击是否落在右键菜单区域内"""
         if self._context_menu is None:
             return False
@@ -470,12 +484,12 @@ class VirtualTableEventsMixin:
         menu_y = self._context_menu["y"]
         items = self._get_context_menu_items()
         menu_height = self._MENU_ITEM_HEIGHT * len(items)
-        return (
+        return bool(
             menu_x <= local_x < menu_x + self._MENU_WIDTH
             and menu_y <= local_y < menu_y + menu_height
         )
 
-    def _get_context_menu_item_at_y(self, local_y: float) -> int:
+    def _get_context_menu_item_at_y(self: "VirtualTableHost", local_y: float) -> int:
         """获取 local_y 命中的菜单项索引（未命中返回 -1）"""
         if self._context_menu is None:
             return -1
@@ -486,7 +500,7 @@ class VirtualTableEventsMixin:
             return -1
         return int((local_y - menu_y) / self._MENU_ITEM_HEIGHT)
 
-    def _activate_context_menu(self, local_x: float, local_y: float):
+    def _activate_context_menu(self: "VirtualTableHost", local_x: float, local_y: float):
         """执行右键菜单项对应的 action"""
         idx = self._get_context_menu_item_at_y(local_y)
         if idx < 0:
@@ -499,7 +513,7 @@ class VirtualTableEventsMixin:
         self.close_context_menu()
         self._execute_context_menu_action(action)
 
-    def _execute_context_menu_action(self, action: str):
+    def _execute_context_menu_action(self: "VirtualTableHost", action: str):
         """执行右键菜单 action"""
         if action == "copy":
             self._copy_selection()
@@ -519,7 +533,7 @@ class VirtualTableEventsMixin:
 
     # ===== 复制粘贴 =====
 
-    def _handle_mouse_wheel(self, event):
+    def _handle_mouse_wheel(self: Any, event):
         if hasattr(event, "mouse") and event.mouse:
             delta = getattr(event.mouse, "wheel_delta", 0)
             h_delta = getattr(event.mouse, "wheel_delta_horizontal", 0)
@@ -565,7 +579,7 @@ class VirtualTableEventsMixin:
                     return True
         return False
 
-    def _update_scroll_thumbs(self):
+    def _update_scroll_thumbs(self: "VirtualTableHost"):
         """轻量级更新滚动条滑块位置（避免 request_layout 的开销）"""
         if self.scrollbar and self.max_scroll > 0:
             viewport_body_height = self.height - self._header_height - self._h_scrollbar_height - self._summary_height
@@ -577,17 +591,20 @@ class VirtualTableEventsMixin:
             col_widths = self._get_col_widths(viewport_width)
             total_cols_width = sum(col_widths)
             self._h_scrollbar.update_scroll_state(
-                self._h_scroll_offset, self._h_max_scroll, viewport_width, total_cols_width
+                cast(int, self._h_scroll_offset),
+                cast(int, self._h_max_scroll),
+                cast(int, viewport_width),
+                cast(int, total_cols_width),
             )
 
-    def _on_scrollbar_scroll(self, offset: int):
+    def _on_scrollbar_scroll(self: "VirtualTableHost", offset: int):
         self.scroll_offset = offset
         if self.scrollbar:
             self.scrollbar.notify_scroll_active()
         self._update_scroll_thumbs()
         self.request_repaint()
 
-    def _on_h_scrollbar_scroll(self, offset: int):
+    def _on_h_scrollbar_scroll(self: Any, offset: int):
         """水平滚动条回调"""
         self._h_scroll_offset = offset
         if self._h_scrollbar:
@@ -597,7 +614,7 @@ class VirtualTableEventsMixin:
 
     # ===== 布局 =====
 
-    def find_component_at(self, x: float, y: float):
+    def find_component_at(self: "VirtualTableHost", x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
             return None
 
@@ -626,6 +643,6 @@ class VirtualTableEventsMixin:
 
         return self
 
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+    def hit_test(self: "VirtualTableHost", window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
         return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
