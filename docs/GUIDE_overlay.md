@@ -1,0 +1,224 @@
+# 浮层指南（Overlay）—— 0.8 目标 API 草稿
+
+> **状态：草稿（O0.3，2026-10-25）。** 本文是 0.8 目标 API 的契约说明，
+> 随 O1–O4 实现在代码中落地，O6.2 定稿；当前 0.7 实现（`ContentStack` /
+> `OverlayManager` / `_OverlayComponentBase`）见 `GUIDE_content_stack.md`，
+> 该模型将在 0.8 删除。
+>
+> 决策依据：[ADR 0004](adr/0004-overlay-order-authority.md)。
+> 迁移对照：[MIGRATION_0.8.md](MIGRATION_0.8.md)（O5.4 生成）。
+
+## 一句话模型
+
+**一棵声明树 + 一个可配置的 `OverlayHost` + `layer=` 放置 + 逻辑父/宿主父分离 +
+窗口级服务；浮层管理器是 host 的内部实现，不对外暴露。**
+
+用户只需要记一条规则：
+
+> **组件在哪里声明，就属于哪里；`layer=` 只改变它画在哪、命中在哪，不改变它属于谁。**
+
+```text
+Window
+├── OverlayHost（默认根宿主；公开组件，可配置、可嵌套）
+│   ├── content / BaseLayer          普通内容
+│   ├── layer "notification"         服务与组件共用
+│   ├── layer "message"
+│   ├── layer "modal"
+│   ├── layer "popover"
+│   └── layer "tooltip"
+├── services: message / notification / loading / dialog
+└── private: OverlayManager（host 内部账本，不公开）
+```
+
+- `OverlayHost` 是**组件**，不是管理器；层是它的有序子节点，**层序 = z 序**。
+- `OverlayManager` 是 host 的内部实现（布局 / 命中 / 账本 / 生命周期），
+  不出现在公开 API、不被业务代码引用。
+- 浮层组件的 `logical_parent` 是声明者，`parent` 是宿主层：
+  context/事件冒泡/生命周期沿前者，布局/绘制/命中沿后者。
+
+## 快速开始
+
+### 1. 声明式 Dialog（内容依赖页面 state）
+
+```python
+from tiny_gui.ui import Button, Dialog, Text
+from tiny_gui.core import create_signal
+
+open_signal = create_signal(False)
+
+page = Button(
+    text="删除",
+    on_click=lambda: open_signal.set(True),
+)
+
+dialog = Dialog(
+    layer="modal",                 # 放置策略；默认 "modal"
+    open=open_signal,              # 声明式开关（Signal getter）
+    title="确认删除",
+    content="此操作不可撤销。",
+    type="confirm",
+    on_confirm=lambda: delete_item(),
+    on_close=lambda: open_signal.set(False),
+    child=Text("也可以放任意子树"),
+)
+```
+
+`layer=None` 时同一组件按普通内容内联布局，行为与普通组件一致。
+
+### 2. 任意子树的 `Overlay`
+
+```python
+from tiny_gui.ui import Overlay, Panel
+
+Overlay(
+    layer="popover",
+    placement=placement,               # OverlayPlacement（可省略）
+    barrier=False,
+    dismiss_on_outside_click=True,
+    child=Panel(children=[...]),
+)
+```
+
+`Overlay` 是 0×0 包装器：`on_mount` 把 child adopt 到最近宿主，`on_unmount` 释放；
+child 或 layer 变化时重入。调用方的 context 作用域保留。
+
+### 3. 自定义宿主与嵌套
+
+```python
+from tiny_gui.ui import OverlayHost
+
+host = OverlayHost(layers=["notification", "message", "modal", "tooltip"])
+page.add_child(host)
+
+Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
+```
+
+没有宿主时隐式 adopt 抛明确错误（提示把 `OverlayHost` 放进窗口）。
+
+### 4. 命令式逃生口
+
+```python
+handle = window.show_overlay(
+    component,
+    layer="modal",
+    placement=None,
+    barrier=True,
+    dismiss_on_outside_click=False,
+    owner=page,                # 页面卸载时级联销毁；默认归 Window
+)
+
+handle.close()                 # 隐藏，实例与层保留，可再次 open
+handle.dispose()               # 销毁并移除层（终态，再次 open 抛错）
+handle.to_front()              # 层内置顶
+handle.to_back()
+handle.is_open                 # 是否打开
+handle.component               # 组件引用
+
+window.overlays                # 只读 tuple，当前活动浮层组件
+```
+
+### 5. 窗口服务（全局反馈）
+
+```python
+window.message.success("保存成功")
+window.message.warning("网络较慢")
+window.notification.notify(title="构建完成", body="产物已写入 dist/")
+window.loading.show(); window.loading.hide()          # 引用计数
+window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
+```
+
+服务是 **per-window** 的 facade，不是全局单例：创建的条目仍是宿主层里的组件，
+不引入第二棵树；窗口销毁时统一清理。需要组合/绑定/锚定的场景请用组件 + `layer=`：
+
+| 场景 | 选型 |
+|:---|:---|
+| 全局反馈、fire-and-forget | 服务（message / notification / loading） |
+| 简单确认/提示 | 服务（`window.dialog.confirm/info/alert`） |
+| 内容依赖局部 state/context | 组件 + `layer=` |
+| 锚定到触发器 | 组件 + `layer=` + `placement=` |
+| 内联展示 | 普通组件（Alert / 内联 MessageList） |
+
+## 层与 z 序
+
+默认根宿主的层（自底向顶）：
+
+| 层 | 典型内容 | 默认 barrier |
+|:---|:---|:---|
+| `loading` | 全局 loading（可配置到 modal 之上） | 是 |
+| `modal` | Dialog / Modal / Fullscreen | 是 |
+| `message` | Message 服务条目 | 否 |
+| `notification` | Notification 服务条目 | 否 |
+| `popover` | Popover / Select / Menu / Picker | 否 |
+| `tooltip` | Tooltip | 否 |
+
+规则：
+
+- **z 序只有一个来源**：宿主里层的子节点顺序；层内按子节点顺序。没有第二份 `entries`。
+- `move_to_front` / `to_front()` 移动层位置，即移动 z 序。
+- `barrier` 是层的属性：命中在层边界停止，不是全屏 `hit_test`，也不是绘制遮罩。
+- **惰性 adopt**：首次 `show()` / `open=True` 才建层；声明但从未显示不占层。
+- 隐藏/出栈的层不参与布局、命中、视觉组，但保留实例可再次打开。
+
+## 生命周期
+
+```text
+声明（mount）          不占层（惰性）
+show()/open=True       adopt：建/复用层 → 挂载 → 显示
+close()/open=False     release：隐藏，实例与层保留
+dispose()              摘层 + unmount（终态）
+声明者 unmount          dispose_owned_by(logical_parent) 级联
+窗口 close             全部 dispose
+```
+
+- 动画由组件负责；宿主在动画结束后再 dispose（或由组件回调）。
+- 关闭后再次 `show()` 复用同一实例与层，不重新 mount。
+- `dispose()` 后再打开抛明确错误，必须重新创建实例。
+
+## 事件与焦点
+
+- **命中沿宿主树**：顶层到底层，barrier 未命中返回 `None`（不穿透）。
+- **捕获/冒泡沿逻辑树**：在页面里声明的 Dialog，其内部点击会冒泡到页面 handler（可 stop）。
+- `event.local_x / local_y` 相对 `current_target`。
+- 焦点遮挡：内容组件受所有可见 barrier 层阻挡；浮层组件只看其上方层；
+  `modal` 层可声明 `focus_trap`（Tab 不逃逸）。
+- 浮动层出现/隐藏/重排后，框架校正焦点、鼠标捕获与 hover 状态。
+- 外点关闭：`MOUSE_DOWN` 目标解析之前自顶向下检查 `dismiss_on_outside_click`；
+  barrier 层不会因外点关闭。
+
+## `OverlayPlacement`
+
+```python
+OverlayPlacement(
+    anchor=trigger_component,      # 或 anchor_rect_provider=callable
+    preferred_side="bottom",       # top / bottom / left / right
+    offset=(0, 4),                 # 正值 = 离锚点更远
+    margin=4,
+    flip=True,                     # 空间不足时翻到对侧
+    clamp=True,                    # 夹取到窗口内
+    match_anchor_width=False,
+    cross_axis_align="start",      # start / center / end
+)
+```
+
+- 面板尺寸由内容 + 窗口约束决定，位置每次布局重算（resize / scroll / DPI 后跟随）。
+- 命中裁剪到面板实际矩形。
+- `resolved_side` / `on_overlay_side_resolved(side)` 供气泡箭头使用。
+
+## 常见错误
+
+| 错误 | 正确做法 |
+|:---|:---|
+| `window.content_stack.push(...)` | 用 `layer=` / `Overlay` / `window.show_overlay` |
+| `window.overlay_manager` | 不存在；宿主用 `OverlayHost` 组件 |
+| 类属性 `_overlay_layer_name = "modal"` | `default_layer = "modal"`（或构造参数 `layer=`） |
+| 为全局提示把 `Message()` 塞进树 | `window.message.success(...)` |
+| 页面级浮层不带 owner | `owner=page`（或声明在页面内） |
+| 同一实例既 inline 又 overlay | 先 `dispose()` 再以另一种方式创建 |
+| 在可复用组件内 `get_current_window().message` | 服务放在页面/窗口层，不进入可复用组件 |
+
+## 参考
+
+- [ADR 0004：浮层顺序权威、宿主与声明关系](adr/0004-overlay-order-authority.md)
+- [GUIDE_event.md](GUIDE_event.md)（事件三阶段与局部坐标）
+- [GUIDE_rendering.md](GUIDE_rendering.md)（DComp 分层与脏区）
+- `TODO.md` O0–O7（实施拆解与状态）

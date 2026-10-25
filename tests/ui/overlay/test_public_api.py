@@ -1,0 +1,285 @@
+"""公开 API 契约（O0.3）
+
+本文件把 [ADR 0004](../../../docs/adr/0004-overlay-order-authority.md) §4 的目标
+公开契约写成**可执行的失败测试**，作为 O1–O5 的实现验收面：
+
+- 已经存在的能力（``show_overlay`` → ``OverlayHandle``、``window.overlays``、
+  ``OverlayPlacement``）保持为普通用例，任何回归都直接失败；
+- 尚未实现的能力用 ``pytest.mark.xfail(strict=True, reason=...)`` 标记：
+  当前必须**以「未实现」方式失败**（ImportError / AttributeError / TypeError），
+  实现完成后 strict xfail 会变成 XPASS 失败，强制在对应任务里移除标记；
+- 旧公开面（``ContentStack`` / ``ContentEntry`` / ``OverlayManager`` /
+  ``window.content_stack`` / ``window.overlay_manager`` / ``_overlay_layer_name``）
+  在 O5 删除，同属本契约。
+
+任务映射：
+
+| 用例组 | 落地任务 |
+|:---|:---|
+| ``TestOverlayEntryPoints`` / ``TestComponentLayerProperty`` | O2.1 |
+| ``TestOverlayHostComponent`` | O1.2 / O2.1 |
+| ``TestImperativeHandleContract`` | O2.2 / O2.3 |
+| ``TestWindowServices`` | O3.2–O3.5 |
+| ``TestLegacyPublicSurfaceRemoved`` | O5.1 / O5.2 |
+"""
+
+import inspect
+
+import pytest
+
+from tiny_gui.ui import Component, OverlayHandle, Text, Window
+
+#: 未实现 API 的固定标记：严格 xfail，完成实现后必须移除
+PENDING = pytest.mark.xfail(strict=True, reason="O1–O5 目标 API 尚未实现")
+
+
+def _make_window():
+    # 只做 API 面检查，不驱动事件循环：不需要 HeadlessRunner
+    return Window(title="public-api", width=200, height=150)
+
+
+# ==================== 已经存在的契约（普通用例，回归即失败） ====================
+
+
+class TestExistingPublicSurface:
+    def test_show_overlay_returns_handle(self):
+        win = _make_window()
+        panel = Text("panel")
+        handle = win.show_overlay(panel, layer="modal")
+        try:
+            assert isinstance(handle, OverlayHandle)
+            assert handle.component is panel
+            assert handle.is_open is True
+        finally:
+            win.dispose_overlay(panel)
+
+    def test_handle_close_hides_and_dispose_removes(self):
+        win = _make_window()
+        panel = Text("panel")
+        handle = win.show_overlay(panel, layer="tooltip")
+
+        handle.close()
+        assert handle.is_open is False
+        assert panel.visible is False
+
+        handle.dispose()
+        assert handle.is_open is False
+        assert win.overlay_manager.layer_for(panel) is None
+
+    def test_overlays_is_readonly_tuple(self):
+        win = _make_window()
+        panel = Text("panel")
+        win.show_overlay(panel, layer="tooltip")
+        try:
+            overlays = win.overlays
+            assert isinstance(overlays, tuple)
+            assert overlays == (panel,)
+        finally:
+            win.dispose_overlay(panel)
+
+    def test_show_overlay_signature(self):
+        params = inspect.signature(Window.show_overlay).parameters
+        for name in ("component", "layer", "placement", "barrier", "dismiss_on_outside_click", "owner"):
+            assert name in params, f"show_overlay 缺少契约参数 {name}"
+
+    def test_overlay_placement_resolves_geometry(self):
+        from tiny_gui.ui.overlay import OverlayPlacement
+
+        placement = OverlayPlacement(anchor=None, margin=4)
+        assert placement.resolve((100, 50), (400, 300))[2].value in ("top", "bottom", "left", "right")
+
+    @PENDING
+    def test_overlay_placement_exported_from_ui(self):
+        from tiny_gui.ui import OverlayPlacement  # noqa: F401
+
+        assert OverlayPlacement is not None
+
+
+# ==================== 声明式入口（O2.1） ====================
+
+
+class TestComponentLayerProperty:
+    @PENDING
+    def test_component_has_layer_property(self):
+        component = Text("x")
+        assert hasattr(component, "layer")
+        assert component.layer is None  # 默认 inline
+
+    @PENDING
+    def test_component_has_default_layer_class_attribute(self):
+        assert hasattr(Component, "default_layer")
+        assert Component.default_layer is None
+
+
+class TestOverlayEntryPoints:
+    @PENDING
+    def test_overlay_wrapper_is_public_component(self):
+        from tiny_gui.ui import Overlay
+
+        assert issubclass(Overlay, Component)
+        params = inspect.signature(Overlay).parameters
+        for name in ("child", "layer", "placement", "barrier", "dismiss_on_outside_click"):
+            assert name in params, f"Overlay 缺少契约参数 {name}"
+
+    @PENDING
+    def test_overlay_of_resolves_nearest_host(self):
+        from tiny_gui.ui import Overlay, OverlayHost
+
+        host = OverlayHost()
+        win = _make_window()
+        win.add_child(host)
+        child = Text("inside-host")
+        host.add_child(child)
+        assert Overlay.of(child) is host
+
+    @PENDING
+    def test_dialog_accepts_layer_keyword(self):
+        from tiny_gui.ui import Dialog
+
+        dialog = Dialog(layer="modal", title="提示", content="内容")
+        assert dialog.layer == "modal"
+
+
+class TestOverlayHostComponent:
+    @PENDING
+    def test_overlay_host_component_importable(self):
+        from tiny_gui.ui.overlay.host import OverlayHost
+
+        assert issubclass(OverlayHost, Component)
+        params = inspect.signature(OverlayHost).parameters
+        assert "layers" in params
+
+    @PENDING
+    def test_overlay_host_exposes_ordered_layers(self):
+        from tiny_gui.ui.overlay.host import OverlayHost
+
+        host = OverlayHost(layers=["message", "modal", "tooltip"])
+        names = [layer.name for layer in host.layers]
+        assert names == ["message", "modal", "tooltip"]  # 自底向顶 = z 序
+
+    @PENDING
+    def test_overlay_host_adopt_release_dispose(self):
+        from tiny_gui.ui.overlay.host import OverlayHost
+
+        host = OverlayHost()
+        panel = Text("panel")
+        handle = host.adopt(panel, layer="modal")
+        assert handle.component is panel
+        host.release(panel)
+        assert panel.visible is False
+        assert host.layer_for(panel) is not None  # release 保留层
+        host.dispose(panel)
+        assert host.layer_for(panel) is None
+
+
+# ==================== 命令式句柄（O2.2 / O2.3） ====================
+
+
+class TestImperativeHandleContract:
+    @PENDING
+    def test_handle_exposes_ordering_verbs(self):
+        win = _make_window()
+        handle = win.show_overlay(Text("panel"), layer="tooltip")
+        try:
+            for name in ("to_front", "to_back"):
+                assert callable(getattr(handle, name, None)), f"OverlayHandle 缺少 {name}()"
+        finally:
+            handle.dispose()
+
+    def test_close_then_reopen_reuses_instance(self):
+        win = _make_window()
+        panel = Text("panel")
+        handle = win.show_overlay(panel, layer="tooltip")
+        layer = win.overlay_manager.layer_for(panel)
+        handle.close()
+        assert handle.is_open is False
+        win.show_overlay(panel, layer="tooltip")
+        assert win.overlay_manager.layer_for(panel) is layer
+        handle.dispose()
+
+    @PENDING
+    def test_show_overlay_cannot_steal_component_from_another_host(self):
+        from tiny_gui.ui.overlay.host import OverlayHost
+
+        win = _make_window()
+        inner_host = OverlayHost()
+        win.add_child(inner_host)
+        panel = Text("panel")
+        inner_host.adopt(panel, layer="modal")
+        with pytest.raises(ValueError):
+            win.show_overlay(panel, layer="modal")
+
+
+# ==================== 窗口服务（O3.2–O3.5） ====================
+
+
+class TestWindowServices:
+    @PENDING
+    def test_window_message_service(self):
+        win = _make_window()
+        win.message.success("保存成功")
+        win.message.warning("警告")
+        win.message.error("失败")
+        win.message.info("提示")
+
+    @PENDING
+    def test_window_notification_service(self):
+        win = _make_window()
+        win.notification.notify(title="构建完成", body="产物已写入 dist/")
+
+    @PENDING
+    def test_window_loading_service(self):
+        win = _make_window()
+        win.loading.show()
+        win.loading.hide()
+
+    @PENDING
+    def test_window_dialog_service(self):
+        win = _make_window()
+        handle = win.dialog.confirm("确认删除？", on_confirm=lambda: None, on_cancel=lambda: None)
+        assert handle.component is not None
+        handle.close()
+
+    @PENDING
+    def test_services_are_per_window(self):
+        win_a = _make_window()
+        win_b = _make_window()
+        assert win_a.message is not win_b.message
+        assert win_a.dialog is not win_b.dialog
+
+
+# ==================== 旧公开面移除（O5.1 / O5.2） ====================
+
+
+class TestLegacyPublicSurfaceRemoved:
+    @PENDING
+    def test_content_stack_not_exported_from_core(self):
+        import tiny_gui.core as core
+
+        assert not hasattr(core, "ContentStack")
+        assert not hasattr(core, "ContentEntry")
+        assert "ContentStack" not in getattr(core, "__all__", ())
+
+    @PENDING
+    def test_window_has_no_content_stack_or_overlay_manager(self):
+        win = _make_window()
+        assert not hasattr(win, "content_stack")
+        assert not hasattr(win, "overlay_manager")
+
+    @PENDING
+    def test_overlay_manager_not_exported(self):
+        import tiny_gui.ui.overlay as overlay_pkg
+
+        assert not hasattr(overlay_pkg, "OverlayManager")
+        assert "OverlayManager" not in getattr(overlay_pkg, "__all__", ())
+
+    @PENDING
+    def test_overlay_component_base_removed(self):
+        with pytest.raises(ImportError):
+            from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase  # noqa: F401
+
+    @PENDING
+    def test_overlay_layer_name_class_attribute_removed(self):
+        from tiny_gui.ui import Modal
+
+        assert not hasattr(Modal, "_overlay_layer_name")

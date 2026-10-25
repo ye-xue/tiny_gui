@@ -192,7 +192,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 |:---|:---|:---|:---|:---|
 | O0.1 | P0 | ADR 0004 定稿：最终模型 / API / 不变量 | — | [x] |
 | O0.2 | P0 | 行为基线与 characterization 测试 | — | [x] |
-| O0.3 | P0 | 公开 API 契约与失败测试 | O0.1 | [ ] |
+| O0.3 | P0 | 公开 API 契约与失败测试 | O0.1 | [x] |
 | O1.1 | P0 | `logical_parent` / `logical_children` 与事件/context/生命周期切换 | O0.2 | [ ] |
 | O1.2 | P0 | `OverlayHost` + 有序层 + 布局/绘制/命中 | O1.1 | [ ] |
 | O1.3 | P0 | adopt / release / dispose + 惰性采用 | O1.2 | [ ] |
@@ -405,9 +405,36 @@ pytest: 5257 + 11（新增 characterization）= 5268 passed, 18 skipped
 
 ### 验收标准
 
-- [ ] 失败测试可运行，失败原因符合预期；
-- [ ] API 签名与 §1.3 一致；
-- [ ] 不在本任务实现功能。
+- [x] 失败测试可运行，失败原因符合预期；
+- [x] API 签名与 §1.3 一致；
+- [x] 不在本任务实现功能。
+
+### 实施记录（2026-10-25，O0.3 完成）
+
+- 新增 `tests/ui/overlay/test_public_api.py`：27 个用例。
+  - **已存在契约（6 passed）**：`show_overlay` → `OverlayHandle`（`component/is_open/close/dispose`）、
+    `window.overlays` 只读 tuple、close→reopen 复用同一层、`show_overlay` 签名、placement 几何解析。
+  - **未实现契约（21 xfailed，strict）**：`Component.layer/default_layer`、`Overlay`/`Overlay.of`、
+    `Dialog(layer=...)`、`ui.overlay.host.OverlayHost`（组件/layers/adopt-release-dispose）、
+    `handle.to_front/to_back`、跨 host 采用抛错、四个 window 服务与 per-window 隔离、
+    旧公开面移除（`core.ContentStack`、`window.content_stack`/`overlay_manager`、
+    `ui.overlay.OverlayManager`、`_OverlayComponentBase`、`_overlay_layer_name`）。
+  - 用 `xfail(strict=True)` 保证门禁全绿且**完成实现后 XPASS 会失败**，强制在对应任务移除标记。
+- 红测试失败原因审计（`--runxfail`）：全部为 `ModuleNotFoundError`（4）、`ImportError`（3）、
+  `AttributeError`（4）、`AssertionError`（9）、`DID NOT RAISE`（1），无 fixture/收集错误。
+- 新增 `docs/GUIDE_overlay.md` 草稿：模型图、四类入口、层/z 序、生命周期、事件焦点、
+  `OverlayPlacement`、常见错误；顶部标注「0.8 目标 API 草稿，O6.2 定稿」。
+
+**偏差**：`OverlayPlacement` 目前从 `tiny_gui.ui.overlay` 导入；`tiny_gui.ui` 顶层导出
+留给 O5/O6 的公开面收敛（已用 xfail 用例锁定目标路径）。**遗留**：无。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 195 source files
+pytest: 5274 passed, 18 skipped, 21 xfailed（新增文件 6 passed + 21 xfailed）
+```
 
 ---
 

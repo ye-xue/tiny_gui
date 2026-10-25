@@ -6,7 +6,9 @@
   - `docs/adr/0004-overlay-order-authority.md` 定稿为「已采纳」：一棵声明树 + `OverlayHost` 组件 + `layer=` + `logical_parent` + 窗口级服务；`ContentStack` / `ContentEntry` / `OverlayManager` 公开面在 0.8 删除；ADR 0002 标注 superseded
   - 新增 `characterization` pytest marker 与 117 个行为基线用例（z 序、barrier 三态、焦点遮挡、外点关闭、owner 级联、placement、出栈复用/dispose、Message/Dialog 生命周期、视觉组脏区归因）；O5 迁移时改写而不是绕过
   - 新增浮层专项基准 `S11_overlay_toggle_50/100`（保留层轮换开关）与 `S12_message_burst_100`（消息突发）；刷新 `benchmarks/baseline.json`（2026-10-25，headless）；复现命令见 `TODO.md` O0.2
-  - 门禁：ruff 0 错误 / mypy 0 错误（195 文件）/ pytest 5268 passed, 18 skipped
+  - 新增 `tests/ui/overlay/test_public_api.py` 公开 API 契约（6 通过 + 21 严格 xfail）：`Overlay` / `OverlayHost` / `Overlay.of` / `Component.layer` / `OverlayHandle.to_front/to_back` / 窗口服务 / 旧公开面移除；实现完成后 XPASS 强制移除标记
+  - 新增 `docs/GUIDE_overlay.md` 草稿（0.8 目标 API：layer= / Overlay / OverlayHost / 句柄 / 服务 / 生命周期 / 事件焦点），O6.2 定稿
+  - 门禁：ruff 0 错误 / mypy 0 错误（195 文件）/ pytest 5274 passed, 18 skipped, 21 xfailed
 
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
