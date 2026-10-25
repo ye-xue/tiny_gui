@@ -214,7 +214,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O5.1 | P0 | 删除/隐藏 `ContentStack` / `OverlayManager` 公开面 | O4 完成 | [x] |
 | O5.2 | P1 | 移除 `_OverlayComponentBase` / `_overlay_layer_name` | O4 完成 | [x] |
 | O5.3 | P1 | 死代码 / 测试 / 导出清理 | O5.1–O5.2 | [x] |
-| O5.4 | P0 | 破坏性发布与迁移指南 | O5.3 | [ ] |
+| O5.4 | P0 | 破坏性发布与迁移指南 | O5.3 | [x] |
 | O6.1 | P1 | `AGENTS.md` 重写 §1 / §9 / §13 / §20 | O5.3 | [ ] |
 | O6.2 | P1 | 文档：新 `GUIDE_overlay.md` 与渲染/事件指南 | O5.3 | [ ] |
 | O6.3 | P2 | 示例全面迁移 | O6.2 | [ ] |
@@ -1889,9 +1889,35 @@ pytest: 5411 passed, 18 skipped, 0 xfailed
 
 ### 验收标准
 
-- [ ] 旧 API → 新 API 每项都有迁移示例；
-- [ ] CHANGELOG 可读、无遗漏；
-- [ ] 文档链接有效。
+- [x] 旧 API → 新 API 每项都有迁移示例；
+- [x] CHANGELOG 可读、无遗漏；
+- [x] 文档链接有效。
+
+### 实施记录（2026-10-25，O5.4 完成）
+
+- `pyproject.toml` 版本升到 **0.8.0**；`CHANGELOG.md` 拆成
+  `0.8.0 (2026-10-25)` 发布段 + 新的 `Unreleased`（O6/O7 用），发布段顶部
+  列出全部破坏性公开面与迁移入口；
+- 新增 `docs/MIGRATION_0.8.md`：
+  - 破坏性变更清单（栈/管理器/窗口只读面/基类/Dialog/Message 服务/
+    `Window.children`）；
+  - 逐项「0.7 → 0.8」代码示例：声明式与命令式浮层、条目查询、Portal→Overlay、
+    Dialog 单组件（含 `open=` 与内联）、Message/Notification/Loading/Dialog 服务、
+    `OverlayComponent` 基类、Tooltip/Popover/Select/Menu/Picker；
+  - 视觉组/渲染差异、迁移检查表、已知行为差异表；
+- `README.md`：版本 0.8.0、顶部破坏性升级提示（链接迁移指南）、浮层特性与
+  OverlayHost 章节改写、目录树删除 `content_stack.py`、文档索引改为
+  `GUIDE_overlay.md`；
+- `docs/GUIDE_content_stack.md` 保留为迁移重定向页（O5.1 已改）；
+  `docs/GUIDE_overlay.md` 状态更新为「实现已落地」。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5411 passed, 18 skipped, 0 xfailed
+```
 
 ---
 

@@ -1,8 +1,12 @@
 # Tiny GUI
 
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
-> **版本：** 0.7.0  
-> **最后校验：** 2026-10-25（tiny_gui 0.7.0）
+> **版本：** 0.8.0  
+> **最后校验：** 2026-10-25（tiny_gui 0.8.0）
+
+> 🚨 **0.8 是破坏性版本**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，
+> `Message` / `Notification` 改为窗口服务。升级前请阅读
+> [MIGRATION_0.8.md](docs/MIGRATION_0.8.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -18,7 +22,7 @@
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - 平台层统一将物理客户区坐标转换为逻辑像素（事件对象只暴露逻辑坐标）
-- 📊 **浮层宿主（OverlayHost）** - `Window` → `OverlayManager` → `BaseLayer` / `OverlayLayer`；浮层按栈序合成，布局与生命周期归 manager 子树
+- 📊 **浮层宿主（OverlayHost）** - `Window` → `OverlayHost` → `BaseLayer` / 有序命名层；层序即 z 序，声明 `layer=` 即可放置，支持嵌套宿主
 - 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 - 🔄 **后台任务** - Web Worker 风格，后台执行耗时操作，结果安全回主线程
 - 🪟 **平台抽象层** - `ISystem` / `IWindow` / `IRenderer` 接口解耦，便于扩展其他平台
@@ -376,12 +380,12 @@ theme_manager.set_theme('my_theme')
 
 ### 浮层宿主：OverlayHost
 
-窗口的**唯一内容根**是 `OverlayManager`：普通页面通过 `window.add_child()`
-加入 `BaseLayer`，浮层通过 `window.show_overlay()` / `Portal` 入栈，每个浮层
-条目由独立 `OverlayLayer` 承载。`ContentStack`（`window.content_stack`）只记录
-**浮层顺序**与 **barrier**（是否拦截下层交互），不镜像内容。`Window` 结构化
-实现 `ui/overlay_host.py` 的 `OverlayHost` 协议作为公开入口，内部委托
-`OverlayManager`（无额外 host 组件包裹层）。
+窗口的**唯一内容根**是 `OverlayHost` 组件：普通页面通过 `window.add_child()`
+加入 `BaseLayer`，浮层通过 `layer=` / `window.show_overlay()` 采用到有序命名层
+（`loading` / `modal` / `message` / `notification` / `popover` / `tooltip` 等），
+**层序即 z 序**。`OverlayHost` 支持嵌套（内层浮层只在自身作用域命中/绘制），
+公开 API 为 `adopt` / `release` / `dispose` + `window.show_overlay` / `window.overlays`，
+不再有额外的管理器或栈条目公开面。
 
 ```python
 # 内容区：挂在 BaseLayer（布局/挂载/卸载归 manager 子树）
@@ -995,7 +999,7 @@ tiny_gui/
 │   │   ├── background.py          # 后台任务管理 ⭐
 │   │   ├── router.py             # 路由系统
 │   │   ├── timer_manager.py      # 定时器管理
-│   │   └── content_stack.py      # 浮层顺序/barrier（宿主实现为 OverlayManager）
+│   │   └── graphic.py            # 图形值类型（Color / Rect / Font）
 │   ├── platform/          # 平台适配层
 │   │   ├── rendering.py        # IGraphicsContext / IRenderer / Path 接口
 │   │   ├── system.py          # ISystem / IWindow 接口
@@ -1063,7 +1067,7 @@ docs/
 ├── GUIDE_lifecycle.md         # 生命周期管理完整指南
 ├── GUIDE_router.md            # 路由系统完整指南 ⭐
 ├── CHEATSHEET_router.md       # 路由系统速查表 ⭐
-└── GUIDE_content_stack.md     # 浮层宿主（OverlayHost）完整指南
+└── GUIDE_overlay.md           # 浮层（OverlayHost / 命名层 / 服务）完整指南
 ```
 
 **优势：**

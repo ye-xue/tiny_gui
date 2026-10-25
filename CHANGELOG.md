@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+（O6 文档 / O7 发布检查进行中）
+
+## 0.8.0 (2026-10-25)
+
+> **BREAKING RELEASE**：浮层模型重构（O0–O5）。升级步骤与旧→新对照见
+> [docs/MIGRATION_0.8.md](docs/MIGRATION_0.8.md)。
+>
+> 删除的公开面：`ContentStack` / `ContentEntry` / `OverlayManager` /
+> `window.content_stack` / `window.overlay_manager` / `hide_overlay` /
+> `dispose_overlay` / `_OverlayComponentBase` / `_overlay_layer_name`。
+> `Dialog` 改为单组件；`Message` / `Notification` 推荐用窗口服务；
+> `window.children` 变为纯内容区视图（浮层用 `window.overlays`）。
+
 - **浮层重构准备（O0）**：
   - `docs/adr/0004-overlay-order-authority.md` 定稿为「已采纳」：一棵声明树 + `OverlayHost` 组件 + `layer=` + `logical_parent` + 窗口级服务；`ContentStack` / `ContentEntry` / `OverlayManager` 公开面在 0.8 删除；ADR 0002 标注 superseded
   - 新增 `characterization` pytest marker 与 117 个行为基线用例（z 序、barrier 三态、焦点遮挡、外点关闭、owner 级联、placement、出栈复用/dispose、Message/Dialog 生命周期、视觉组脏区归因）；O5 迁移时改写而不是绕过
@@ -144,6 +157,12 @@
   - 移除 `host.stack` 泄漏：handle / 基类 / Window 统一走 `host.contains` / `dispose` / `move_to_front/back`
   - 删除 2 个私有账本测试文件与 8 个账本缓存用例；新增 `test_host_records.py`（9）迁移同等语义
   - 门禁：ruff 0 / mypy 0（202 文件）/ pytest 5411 passed, 18 skipped, 0 xfailed；基准 52 指标 0 回归
+
+- **破坏性发布与迁移指南（O5.4）**：
+  - 版本号 `0.7.0` → **`0.8.0`**
+  - 新增 `docs/MIGRATION_0.8.md`：完整破坏性变更清单、旧→新代码对照（浮层声明/命令式/查询、Portal、Dialog、服务、基类、Tooltip/Popover/Select/Menu/Picker）、迁移检查表与已知差异
+  - README 更新版本与破坏性升级提示、OverlayHost 章节与文档索引
+  - CHANGELOG 拆分为 `0.8.0 (2026-10-25)` 发布段与新的 `Unreleased`
 
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
