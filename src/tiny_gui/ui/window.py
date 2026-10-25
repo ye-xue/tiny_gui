@@ -2,7 +2,7 @@
 
 窗口层是 UI 逻辑的入口：作为平台/框架根组件（hwnd、渲染器、事件循环、
 焦点、动画与帧调度），把内容与浮层的布局/绘制/命中委托给唯一子组件
-``OverlayManager``（内容收敛到 BaseLayer，每个浮层条目独占一个 OverlayLayer）。
+``OverlayHost``（内容收敛到 BaseLayer，命名语义层承载浮层条目）。
 其余 UI 组件按职能拆分在 form/、display/、layouts/、navigation/、
 feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 """
@@ -21,7 +21,7 @@ from ..theme import theme_manager
 from .click_synthesizer import ClickSynthesizer
 from .core import BoxConstraints, Component
 from .event_dispatcher import EventDispatcher
-from .overlay import OverlayManager, OverlayPlacement
+from .overlay import OverlayHost, OverlayPlacement
 from .overlay_host import OverlayHandle
 from .window_events import WindowEventRouter
 from .window_pipeline import WindowRenderPipeline
@@ -97,8 +97,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         return bytes(data)
 
     # Manager type annotations (for IDE autocomplete when using get_root_window())
-    content_stack: "ContentStack"
-    overlay_manager: "OverlayManager"
+    overlay_host: "OverlayHost"
     focus_manager: "FocusManager"
     animation_manager: "AnimationManager"
     perf_stats: "Optional[PerfStats]"
@@ -192,12 +191,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._pipeline = WindowRenderPipeline(self)
         self._tray = WindowTrayController(self)
 
-        # 浮层宿主：OverlayManager 是 Window 唯一的直接子组件。
-        # 内容区收敛到 BaseLayer，每个浮层条目独占一个 OverlayLayer；
-        # 层序 = z 序 = content_stack.entries 顺序。
-        self.overlay_manager = OverlayManager()
-        super().add_child(self.overlay_manager)
-        self.content_stack = self.overlay_manager.stack
+        # 浮层宿主：OverlayHost 是 Window 唯一的直接子组件（公开组件，O1.2）。
+        # 内容区收敛到 BaseLayer；宿主持有有序命名层（层序 = z 序，层内子序 =
+        # 层内 z 序）。``overlay_manager`` / ``content_stack`` 仅为过渡期只读适配。
+        self.overlay_host = OverlayHost()
+        super().add_child(self.overlay_host)
 
         # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
         # 层的表面生命周期 / 脏状态 / 重绘调度由渲染器（平台层）统一管理。
@@ -304,6 +302,18 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 self.add_child(c)
         if child is not None:
             self.add_child(child)
+
+    # ==================== 过渡期只读适配（O5.1 删除） ====================
+
+    @property
+    def overlay_manager(self) -> "OverlayHost":
+        """0.7 兼容只读别名（O5.1 删除）：浮层宿主组件即 ``overlay_host``。"""
+        return self.overlay_host
+
+    @property
+    def content_stack(self) -> ContentStack:
+        """0.7 兼容只读别名（O5.1 删除）：宿主内部的浮层条目账本。"""
+        return self.overlay_host.stack
 
     @property
     def renderer(self):
@@ -548,19 +558,19 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     @property
     def children(self):
         """兼容视图：内容组件 + 栈内浮层组件（含隐藏内容，不含出栈保留层）"""
-        return self.overlay_manager.compat_children()
+        return self.overlay_host.compat_children()
 
     def add_child(self, child: Component):
         """添加内容子组件（浮层请走 push / show_overlay）。"""
-        self.overlay_manager.add_content(child)
+        self.overlay_host.add_content(child)
 
     def insert_child(self, index: int, child: Component):
         """在内容区指定位置插入子组件（浮层不计入内容索引）"""
-        self.overlay_manager.insert_content(index, child)
+        self.overlay_host.insert_content(index, child)
 
     def remove_child(self, child: Component):
         """移除子组件：浮层卸载层子树，内容从 BaseLayer 移除"""
-        manager = self.overlay_manager
+        manager = self.overlay_host
         if manager.is_overlay_component(child):
             manager.stack.dispose(child)
             return
@@ -568,11 +578,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     def remove_child_at(self, index: int) -> Component:
         """按内容区索引移除子组件（浮层不计入内容索引）"""
-        return self.overlay_manager.remove_content_at(index)
+        return self.overlay_host.remove_content_at(index)
 
     def replace_child(self, old_child: Component, new_child: Component):
         """替换子组件（浮层不计入内容索引）"""
-        manager = self.overlay_manager
+        manager = self.overlay_host
         if manager.is_overlay_component(old_child):
             manager.stack.dispose(old_child)
             manager.add_content(new_child)
@@ -582,11 +592,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     def clear_children(self):
         """清空内容与浮层（浮层卸载层子树）"""
         self.content_stack.clear()
-        self.overlay_manager.clear_content()
+        self.overlay_host.clear_content()
 
     def swap_children(self, i: int, j: int):
         """交换两个内容区子组件的位置（浮层不计入内容索引）"""
-        self.overlay_manager.swap_content(i, j)
+        self.overlay_host.swap_content(i, j)
 
     def unmount(self):
         """窗口卸载：组件树统一卸载内容区与浮层（浮层也是树子组件）。"""
@@ -621,7 +631,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         if not self.visible or not self.contains_point(x, y):
             return None
 
-        manager = self.overlay_manager
+        manager = self.overlay_host
         return manager.find_component_at(
             x - manager.offset_x,
             y - manager.offset_y,
@@ -1043,7 +1053,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             for c in getattr(comp, "children", []):
                 notify_components(c)
 
-        manager = self.overlay_manager
+        manager = self.overlay_host
         for child in manager.content_components():
             if child.visible:
                 notify_components(child)

@@ -115,9 +115,12 @@ class TestLayerOrder:
         win.show_overlay(second, layer="tooltip")
         runner.pump_frame()
 
+        # 同一命名层的多个条目共享一个视觉组 token；层内子序 = 层内 z 序
+        tooltip_layer = manager.layer_for(first)
+        assert manager.layer_for(second) is tooltip_layer
         tokens = [token for token, _layer in manager.visual_layers()]
-        assert tokens[0] == BASE_LAYER
-        assert tokens[1:] == [manager.layer_for(first), manager.layer_for(second)]
+        assert tokens == [BASE_LAYER, tooltip_layer]
+        assert tooltip_layer.children == [first, second]
 
     def test_z_order_follows_stack_after_reorder(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -130,15 +133,14 @@ class TestLayerOrder:
         win.show_overlay(second, layer="tooltip")
         runner.pump_frame()
 
-        # 覆盖层从上到下命中的是栈顶组件
+        # 覆盖层从上到下命中的是层内 z 序末尾（栈顶）组件
         assert win.find_component_at(5, 5) is second
         win.content_stack.move_to_front(first)
         assert win.find_component_at(5, 5) is first
-        # 层序 = 栈序（从底到顶）
-        assert [t for t, _l in manager.visual_layers()][1:] == [
-            manager.layer_for(second),
-            manager.layer_for(first),
-        ]
+        # 层内子序 = 栈序（从底到顶）
+        tooltip_layer = manager.layer_for(first)
+        assert tooltip_layer.children == [second, first]
+        assert [t for t, _l in manager.visual_layers()] == [BASE_LAYER, tooltip_layer]
 
 
 @pytest.mark.characterization

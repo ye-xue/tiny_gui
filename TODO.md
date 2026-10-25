@@ -194,7 +194,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O0.2 | P0 | 行为基线与 characterization 测试 | — | [x] |
 | O0.3 | P0 | 公开 API 契约与失败测试 | O0.1 | [x] |
 | O1.1 | P0 | `logical_parent` / `logical_children` 与事件/context/生命周期切换 | O0.2 | [x] |
-| O1.2 | P0 | `OverlayHost` + 有序层 + 布局/绘制/命中 | O1.1 | [ ] |
+| O1.2 | P0 | `OverlayHost` + 有序层 + 布局/绘制/命中 | O1.1 | [x] |
 | O1.3 | P0 | adopt / release / dispose + 惰性采用 | O1.2 | [ ] |
 | O1.4 | P0 | 命中/焦点/barrier/外点关闭 + 事件路径 | O1.2 | [ ] |
 | O1.5 | P1 | 渲染视觉组与脏区归因 | O1.2 | [ ] |
@@ -555,15 +555,81 @@ pytest: 5287 passed, 18 skipped, 21 xfailed
 
 ### 验收标准
 
-- [ ] host/层约束与现行为一致（tight 窗口、child loose、锚定落位）；
-- [ ] 调整层顺序即调整 z 序，无需其他 API；
-- [ ] 嵌套 host 的内层浮层只在本层作用域命中/绘制；
-- [ ] 旧 `OverlayManager` 不再被 Window 直接使用。
+- [x] host/层约束与现行为一致（tight 窗口、child loose、锚定落位）；
+- [x] 调整层顺序即调整 z 序，无需其他 API；
+- [x] 嵌套 host 的内层浮层只在本层作用域命中/绘制；
+- [x] 旧 `OverlayManager` 不再被 Window 直接使用。
 
 ### 测试
 
 - `tests/ui/overlay/test_overlay_host.py`：约束、层序、嵌套、resize、可视化顺序。
 - `tests/ui/test_window_layers.py` 迁移视觉组断言。
+
+### 实施记录（2026-10-25，O1.2 完成）
+
+**实现**：
+
+- 新增 `src/tiny_gui/ui/overlay/host.py`：
+  - `OverlayHost(Component)`：内容根 `BaseLayer` + 有序**命名层** `OverlayLayer`；
+    `layers=` 配置（默认 `DEFAULT_LAYERS` 六层）；`default_layer`；`layer(name)`
+    惰性创建；`set_layer_order(names)` 调整 z 序；嵌套宿主 `OverlayHost.of(component)`
+    沿 `logical_parent` 找最近宿主。
+  - `OverlayLayer(name)`：一层一个视觉组 token；**层内可承载多个条目**，
+    每个条目独立 `placement`（`set_placement` / `placement_for` / `resolved_side_for`）；
+    层 tight 窗口、未锚定子组件 loose + `(0,0)`、锚定子组件按 content+窗口约束布局；
+    命中裁剪到面板矩形；空层不可见、不参与布局/绘制/命中/视觉组。
+  - z 序唯一来源 = 宿主子节点顺序（层顺序）+ 层内子节点顺序；布局/绘制/命中/
+    `visual_layers()` 全部读宿主树，不再读 `ContentStack.entries`。
+  - 0.7 兼容层名（`dropdown` / `fixed` / `sticky` / `fullscreen`）按
+    `LAYER_BAND_ORDER` 惰性插入（dropdown 位于 notification 与 popover 之间，
+    fullscreen 最顶），Select/Menu/Picker/Tooltip/Fullscreen 行为保持。
+- `ui/overlay/overlay_manager.py` 降为兼容模块：`OverlayManager = OverlayHost`（O5.1 删除），
+  `BaseLayer` / `OverlayLayer` 继续 re-export 供分层渲染与测试使用；
+  `ui/overlay/__init__.py` 导出 `OverlayHost` 等。
+- `ui/window.py`：唯一子组件改为 `overlay_host`；`Window.overlay_manager` /
+  `Window.content_stack` 降为只读过渡属性；内部全部改用 `self.overlay_host`。
+
+**设计取舍（偏差与理由）**：
+
+1. **层是命名语义 band，而不是每条目一个层**：TODO §1.2 结构图、§1.4 不变量 3
+   （"宿主层顺序 = 层子节点顺序；层内 = 子节点顺序"）与 O2.2 "`to_front()` 层内置顶"
+   共同要求层内可承载多个条目。副作用：同层多个条目共享一个 DComp visual token，
+   脏区粒度从"每条目"变为"每层"，符合 §1.5 "每个层一个 visual token"。
+   band 顺序对齐 Ant Design 的 zIndex 约定（modal 1000 < message 1010 <
+   notification 1010 < dropdown 1050 < tooltip 1070），跨 band 的入栈先后不再改变 z 序。
+2. **`OverlayManager` 保留为别名**而非立即删除：O1.3/O2.2 仍要复用 `ContentStack`
+   账本，别名让过渡期测试与旧导入可用；Window 不再导入或实例化它。
+3. **`Overlay.of` 暂以 `OverlayHost.of` 提供**：`Overlay` 包装组件属 O2.1，
+   O2.1 落地后 `Overlay.of` 直接委托本方法。
+4. **`move_to_front` / `move_to_back` 语义**：过渡期由 `ContentStack` 通知宿主按栈序
+   重排**层内**子节点（band 不变），即 "层内置顶"；跨 band 提层留给 `set_layer_order`。
+
+**测试迁移**（行为有意变化的用例）：
+
+- `test_overlay_manager.TestLayerOrder`：视觉 token 由"每条目"改为"每命名层"，
+  层内子序断言替代层序断言；
+- `test_characterization.TestOrderBaseline`：重写为 O1.2 基线（z 序权威 = 宿主层内子序）；
+- `test_overlay_regressions.TestMultiOverlayStacking`：跨 band z 序用例改为
+  同 band 上层 barrier（popover → tooltip）以保留"上层 barrier 拦截"的原意；
+- `test_window_content_stack` 三处 `layer in manager._children` 改为命名层常驻 +
+  层内条目清空断言（dispose / clear 语义）；
+- 新增 `tests/ui/overlay/test_overlay_host.py` 18 用例；`test_public_api.py`
+  两个 host 用例移除 xfail（实现完成）。
+
+**性能**（同机 vs O0.2 基线，`benchmarks.compare --threshold 0.2`）：52 指标 0 回归；
+S11_overlay_toggle_50 wall p95 0.31ms（基线 0.43）、S11_100 0.42ms（0.61）、
+S1_flat_1000 3.53ms（3.67）、S3 7.00ms（7.37）、S9 0.50ms（0.57）、S12 6.85ms（6.39）。
+
+**遗留**：`ui/overlay_host.py` 的旧 `OverlayHost` Protocol 仍在（O5.1 删除）；
+`window.overlay_manager` 只读适配在（O5.1 删除）；层内 barrier 聚合规则在 O1.4 细化。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 196 source files
+pytest: 5307 passed, 18 skipped, 19 xfailed
+```
 
 ---
 

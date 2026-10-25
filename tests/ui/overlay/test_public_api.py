@@ -141,7 +141,6 @@ class TestOverlayEntryPoints:
 
 
 class TestOverlayHostComponent:
-    @PENDING
     def test_overlay_host_component_importable(self):
         from tiny_gui.ui.overlay.host import OverlayHost
 
@@ -149,7 +148,6 @@ class TestOverlayHostComponent:
         params = inspect.signature(OverlayHost).parameters
         assert "layers" in params
 
-    @PENDING
     def test_overlay_host_exposes_ordered_layers(self):
         from tiny_gui.ui.overlay.host import OverlayHost
 

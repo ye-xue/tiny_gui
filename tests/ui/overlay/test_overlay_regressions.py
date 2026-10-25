@@ -134,7 +134,8 @@ class TestMultiOverlayStacking:
         runner.pump_frame()
         win.show_overlay(
             upper,
-            layer="modal",
+            layer="tooltip",
+            barrier=True,
             placement=OverlayPlacement(
                 anchor=anchor, preferred_side="bottom", offset=(40, 40)
             ),
@@ -142,9 +143,10 @@ class TestMultiOverlayStacking:
         runner.pump_frame()
         return win, runner, content, lower, upper
 
-    def test_z_order_follows_push_order(self, headless_runner):
+    def test_z_order_follows_layer_band_order(self, headless_runner):
         win, runner, _content, lower, upper = self._setup(headless_runner)
 
+        # 层顺序 = z 序：popover 层在 tooltip 层之下（与入栈先后无关）
         assert win.overlays == (lower, upper)
         visual = win.overlay_manager.visual_layers()
         assert [layer.child for _token, layer in visual[1:]] == [lower, upper]

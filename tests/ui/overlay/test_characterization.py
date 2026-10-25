@@ -93,24 +93,24 @@ class TestOrderBaseline:
         win.show_overlay(second, layer="tooltip")
         runner.pump_frame()
 
-        layer_first = win.overlay_manager.layer_for(first)
-        layer_second = win.overlay_manager.layer_for(second)
-        # z 序（底 → 顶）= 入栈顺序；命中从顶向底
-        assert _layers_in_visual_order(win) == [layer_first, layer_second]
+        # 同一命名层：一个视觉组 token，层内子序 = 层内 z 序
+        layer = win.overlay_manager.layer_for(first)
+        assert win.overlay_manager.layer_for(second) is layer
+        assert _layers_in_visual_order(win) == [layer]
+        assert layer.children == [first, second]
         assert win.find_component_at(5, 5) is second
         assert win.overlays == (first, second)
 
         win.content_stack.move_to_front(first)
-        assert _layers_in_visual_order(win) == [layer_second, layer_first]
+        assert layer.children == [second, first]
         assert win.find_component_at(5, 5) is first
         assert win.overlays == (second, first)
 
-    def test_current_z_authority_is_content_stack_not_tree_order(self, headless_runner):
-        """**现状基线（O1.2 将翻转）**：z 序读 ``content_stack.entries``，
-        `OverlayManager._children` 顺序在重排后保持不变。
+    def test_z_authority_is_host_layer_children(self, headless_runner):
+        """**O1.2 基线**：z 序 = 宿主层顺序 + 层内子节点顺序。
 
-        目标模型要求「z 序唯一 = 宿主层子节点顺序」。本用例锁定当前的双源事实，
-        O1.2 落地后应改为断言 ``_children`` 顺序随重排变化（届时改写本用例）。
+        ``content_stack`` 仅作为过渡期元数据账本与层内排序输入；
+        视觉顺序 / 命中顺序只读宿主树。
         """
         win, runner = _make_window(headless_runner)
         first = _Probe()
@@ -120,16 +120,17 @@ class TestOrderBaseline:
         runner.pump_frame()
 
         manager = win.overlay_manager
-        layer_first = manager.layer_for(first)
-        layer_second = manager.layer_for(second)
-        tree_order_before = list(manager._children)
+        layer = manager.layer_for(first)
+        band_order_before = [child.name for child in manager._children if hasattr(child, "name")]
 
         win.content_stack.move_to_front(first)
 
         entries = [entry.component for entry in win.content_stack.entries]
         assert entries == [second, first]
-        assert list(manager._children) == tree_order_before  # 树序不承载 z 序（现状）
-        assert _layers_in_visual_order(win) == [layer_second, layer_first]
+        # 层内子序跟随（z 序唯一来源 = 宿主树）
+        assert layer.children == [second, first]
+        # 命名层顺序（band）不因条目重排改变
+        assert [child.name for child in manager._children if hasattr(child, "name")] == band_order_before
 
 
 # ==================== 出栈复用 / dispose ====================

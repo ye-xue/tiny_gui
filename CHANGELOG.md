@@ -17,6 +17,15 @@
   - `OverlayManager` 采用时记录声明者（已有声明 > 采用前父组件 > 显式 owner > Window），销毁/窗口关闭时解除
   - 门禁：ruff 0 错误 / mypy 0 错误（195 文件）/ pytest 5287 passed, 18 skipped, 21 xfailed；基准 52 指标 0 回归
 
+- **浮层宿主组件化与有序命名层（O1.2）**：
+  - 新增公开组件 `OverlayHost`（`src/tiny_gui/ui/overlay/host.py`）：内容根 `BaseLayer` + 有序命名层 `OverlayLayer`；`layers=` 可配置（默认 loading/modal/message/notification/popover/tooltip），`set_layer_order()` 直接调整 z 序
+  - **z 序唯一来源改为宿主树**：层顺序 + 层内子节点顺序；布局/绘制/命中/`visual_layers()` 不再读 `ContentStack.entries`
+  - 一个命名层可有多个浮层条目，每个条目独立 `placement`；一个层一个视觉组 token（空层不声明、隐藏保留条目不声明）
+  - 0.7 兼容层名 `dropdown` / `fixed` / `sticky` / `fullscreen` 按 band 优先级惰性插入，Select / Menu / Picker / Fullscreen 行为保持；跨 band 的入栈先后不再改变 z 序（对齐 Ant Design zIndex）
+  - 支持嵌套 `OverlayHost`（`OverlayHost.of` 沿 `logical_parent` 取最近宿主），内层浮层只在自身作用域命中/绘制
+  - `Window` 只持有 `overlay_host`；`overlay_manager` / `content_stack` 降为只读过渡属性（O5.1 删除）；`OverlayManager` 仅为兼容别名
+  - 门禁：ruff 0 错误 / mypy 0 错误（196 文件）/ pytest 5307 passed, 18 skipped, 19 xfailed；基准 52 指标 0 回归（S11 浮层开关 p95 -28%）
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

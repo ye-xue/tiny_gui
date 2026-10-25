@@ -256,7 +256,8 @@ class TestOverlayAsTreeChild:
         with pytest.raises(TypeError):
             win.content_stack.push(object())
         assert win.content_stack.entry_count == 0
-        assert win.overlay_manager._layers == {}
+        # O1.2：命名层常驻，失败挂载不得留下条目/子组件
+        assert not any(layer.children for layer in win.overlay_host.layers)
 
     def test_reentrant_registration_recomputes_default_barrier(self, headless_runner):
         """自注册重入 push 改变 layer_name 时，默认 barrier 随层级重算。"""
@@ -304,7 +305,9 @@ class TestOverlayAsTreeChild:
 
         assert manager.layer_for(panel) is None
         assert manager.is_overlay_component(panel) is False
-        assert layer not in manager._children
+        # O1.2：命名层常驻（band 保留），dispose 只摘除层内条目
+        assert layer in manager.layers
+        assert layer.children == []
         assert panel not in layer._children
         assert panel.parent is None
         assert panel._is_mounted is False
@@ -663,12 +666,13 @@ class TestLifecycle:
         win.content_stack.pop(tracker)
         assert tracker.visible is False
         assert manager.layer_for(tracker) is layer
-        assert layer in manager._children
+        assert layer in manager.layers
 
         win.clear_children()
 
         assert manager.layer_for(tracker) is None
-        assert layer not in manager._children
-        assert layer.parent is None
+        # O1.2：命名层常驻但被清空；不得残留隐藏条目（孤儿层）
+        assert layer in manager.layers
+        assert layer.children == []
         assert tracker.parent is None
         assert tracker.unmount_calls == 1
