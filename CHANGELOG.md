@@ -46,6 +46,13 @@
   - headless 单层 / 分层 / DComp 协议不变；淡出收尾帧仍绘制一次清空表面
   - 门禁：ruff 0 错误 / mypy 0 错误（197 文件）/ pytest 5340 passed, 18 skipped, 18 xfailed；基准复测 0 回归
 
+- **声明式 `layer=` / `Overlay`（O2.1）**：
+  - `Component` 新增 `layer` 放置策略（未设置/显式 None/字符串）与 `default_layer`：`layer=None` 内联、`layer="modal"` 首次 open 才采用；`effective_layer` 统一出口
+  - 新增 `Overlay(child=..., layer=..., placement=..., barrier=..., dismiss_on_outside_click=...)` 0×0 包装器：`Overlay.of()` 取最近 `OverlayHost`（嵌套 host）；context 保留；child/layer 变化重入；`layer=None` 内联透明
+  - `Dialog(layer=None)` 内联渲染、`Dialog(layer="modal")` 浮层渲染；已采用浮层改 `layer=` 时重新采用到新命名层
+  - `Modal(layer=None)` 可强制内联；`_overlay_layer_name` 保持 0.7 兼容（O5.2 删除）
+  - 门禁：ruff 0 错误 / mypy 0 错误（198 文件）/ pytest 5364 passed, 18 skipped, 13 xfailed；基准 52 指标 0 回归
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

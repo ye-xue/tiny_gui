@@ -22,6 +22,9 @@ if TYPE_CHECKING:
 
 E = TypeVar("E", bound=Enum)
 
+#: ``Component.layer`` 的「未设置」哨兵：区分「未传 layer」与「显式 layer=None（内联）」
+_UNSET_LAYER: Any = object()
+
 
 class BoxConstraints:
     """盒模型约束（Flutter 风格）"""
@@ -280,6 +283,9 @@ class Component:
     组件基类 - Flutter 风格布局系统
     """
 
+    #: 组件默认放置层（None = 内联渲染）。子类可覆盖：
+    #: ``Modal.default_layer = "modal"``。用户构造参数 ``layer=`` 优先。
+    default_layer: Optional[str] = None
     #: 视口剔除的保守余量（逻辑像素）：兼容部分组件在自身布局矩形外的小幅溢出绘制
     #: （如 Slider/Progress 紧贴边界的附属文本）。完全落在余量之外的叶子才会被剔除。
     _VIEWPORT_CULL_MARGIN = 64.0
@@ -344,6 +350,9 @@ class Component:
         self._context_node: Optional[ContextNode] = None
 
         self.parent = None
+        # 放置策略（O2.1）：未设置（_UNSET_LAYER）= 使用 default_layer；
+        # 显式 None = 内联；字符串 = 宿主命名层。默认未设置。
+        self._layer: Any = _UNSET_LAYER
         # 声明父（logical parent）：未采用（adopt）时为 None，读取时回退到 parent。
         # 浮层被宿主移入 OverlayLayer 后 parent 变成层，声明关系由本字段保留：
         # context / 事件冒泡 / 生命周期所有权沿它，layout / paint / hit-test 沿 parent。
@@ -480,6 +489,44 @@ class Component:
             子组件列表的副本
         """
         return self._children.copy()
+
+    # ==================== 放置策略（O2.1） ====================
+
+    @property
+    def layer(self) -> Optional[str]:
+        """显式放置层（``None`` 表示未显式设置；显式 ``layer=None`` 为内联）。
+
+        放置策略不是布局属性：``layer`` 变化时由浮层宿主 / 声明式包装器
+        （``Overlay`` / ``Dialog`` 等）重新采用；普通组件忽略本属性。
+        """
+        if self._layer is _UNSET_LAYER:
+            return None
+        return cast(Optional[str], self._layer)
+
+    @layer.setter
+    def layer(self, value: Optional[str]):
+        if value is not None and not isinstance(value, str):
+            raise TypeError(f"layer must be a string or None, got {type(value).__name__}")
+        if self._layer is value or (self._layer is not _UNSET_LAYER and self._layer == value):
+            return
+        self._layer = value
+        self._on_layer_changed()
+        self.request_layout()
+
+    @property
+    def effective_layer(self) -> Optional[str]:
+        """最终生效的放置层：显式 ``layer`` → ``default_layer`` → ``None``（内联）。"""
+        if self._layer is not _UNSET_LAYER:
+            return cast(Optional[str], self._layer)
+        return self.default_layer
+
+    @property
+    def _layer_is_explicit(self) -> bool:
+        """是否显式传过 ``layer=``（含显式 ``None`` = 强制内联）。"""
+        return self._layer is not _UNSET_LAYER
+
+    def _on_layer_changed(self) -> None:
+        """放置层变化钩子（子类：重新采用 / 切换内联-浮层模式）。"""
 
     @property
     def logical_parent(self) -> "Optional[Component]":

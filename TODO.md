@@ -198,7 +198,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O1.3 | P0 | adopt / release / dispose + 惰性采用 | O1.2 | [x] |
 | O1.4 | P0 | 命中/焦点/barrier/外点关闭 + 事件路径 | O1.2 | [x] |
 | O1.5 | P1 | 渲染视觉组与脏区归因 | O1.2 | [x] |
-| O2.1 | P1 | `layer=` / `Overlay` / `Overlay.of` | O1.3 | [ ] |
+| O2.1 | P1 | `layer=` / `Overlay` / `Overlay.of` | O1.3 | [x] |
 | O2.2 | P1 | `OverlayHandle` / `window.show_overlay` / `overlays` | O2.1 | [ ] |
 | O2.3 | P1 | 生命周期语义：close / dispose / unmount / 动画 | O2.2 | [ ] |
 | O2.4 | P1 | `OverlayPlacement` 锚定集成 | O1.3 | [ ] |
@@ -907,12 +907,63 @@ pytest: 5340 passed, 18 skipped, 18 xfailed
 
 ### 验收标准
 
-- [ ] `Dialog(layer=None)` 内联渲染，`layer="modal"` 宿主渲染；
-- [ ] `Overlay` 的 context 保留在调用方；
-- [ ] 嵌套 host 时 `Overlay.of` 命中正确宿主；
-- [ ] 无 `layer` 的普通组件行为零变化。
+- [x] `Dialog(layer=None)` 内联渲染，`layer="modal"` 宿主渲染；
+- [x] `Overlay` 的 context 保留在调用方；
+- [x] 嵌套 host 时 `Overlay.of` 命中正确宿主；
+- [x] 无 `layer` 的普通组件行为零变化。
 
 ### 测试
+
+- `tests/ui/overlay/test_layer_property.py`、`test_overlay_wrapper.py`。
+
+### 实施记录（2026-10-25，O2.1 完成）
+
+**实现**：
+
+- `Component` 新增放置策略：
+  - `layer` 属性（未设置哨兵 `_UNSET_LAYER` 区分「未传」与「显式 None」）；
+  - `default_layer` 类属性（子类可覆盖）；`effective_layer = 显式 layer → default_layer → None`；
+  - `_on_layer_changed()` 钩子（采用中组件换层/内联切换）。
+- `_OverlayComponentBase`：`effective_layer` 在「未显式设置且无 default_layer」时回退
+  `_overlay_layer_name`（0.7 兼容，O5.2 删除）；`_ensure_adopted` / `on_mount` /
+  `_on_layer_changed` 均改用 `effective_layer`，换层时重新 adopt。
+- 新增 `ui/overlay/overlay.py`：`Overlay(child, layer, placement, barrier,
+  dismiss_on_outside_click)` 0×0 包装器：
+  - `effective_layer` 非空 → 在挂载作用域内 adopt child（`owner=Overlay`）；
+  - `layer=None` → 内联透明：child 为普通子组件，参与布局/绘制/命中；
+  - child / layer 变化重入（销毁旧子树、采用新子树）；unmount dispose child；
+  - `Overlay.of(component)` 委托 `OverlayHost.of`（嵌套 host 取最近）；
+  - 无宿主且已挂载 → 明确 RuntimeError。
+- `Dialog`：`default_layer = "modal"`；显式 `layer=None` 时内联渲染
+  （无遮罩/无浮层栈，内容容器作为普通子组件布局/绘制/命中）；`layer` 变化重建模式。
+- 导出：`Overlay` 加入 `tiny_gui.ui` 与 `tiny_gui.ui.overlay`。
+
+**设计取舍（偏差与理由）**：
+
+1. **显式 `layer=None` 需要哨兵**：`Component.layer` 未设置时回退 `default_layer`，
+   显式 None 才是强制内联；因此新增私有哨兵 `_UNSET_LAYER`，公开 getter 仍返回 None。
+2. **`OverlayHost.layer(name)` 改名 `get_layer(name)`**：与新增的 `Component.layer`
+   属性签名冲突（mypy override）；宿主按名取层不是用户高频 API。
+3. **`Dialog(layer=None)` 内联是过渡实现**：O4.1 会把 Dialog 改成单组件，
+   内联模式随新组件重做；本任务只保证内联布局/命中/显示语义成立。
+4. **`tiny_gui.ui.OverlayHost` 仍导出 0.7 Protocol**：目标公共面在 O5.1 统一切换为
+   组件（`ui/overlay_host.py` 删除）；本任务测试从 `tiny_gui.ui.overlay` 导入组件。
+
+**测试**：新增 `test_layer_property.py`（10）与 `test_overlay_wrapper.py`（9）：
+layer 解析/default_layer/显式 None、Modal 换层、Overlay 采用/内联/context/child 变化/
+layer 变化/卸载、嵌套宿主 `Overlay.of`、无宿主报错。`test_public_api` 5 个 xfail 转正
+（component layer / default_layer / Overlay / Overlay.of / Dialog layer）。
+全量 5364 passed, 18 skipped, 13 xfailed。
+
+**性能**（同机 vs O0.2 基线）：52 指标 0 回归（S12 6.16ms，基线 6.39）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 198 source files
+pytest: 5364 passed, 18 skipped, 13 xfailed
+```
 
 - `tests/ui/overlay/test_layer_property.py`、`test_overlay_wrapper.py`。
 

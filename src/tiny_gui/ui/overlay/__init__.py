@@ -20,6 +20,7 @@ from .host import (
     OverlayHost,
     OverlayLayer,
 )
+from .overlay import Overlay
 from .placement import OverlayPlacement, OverlaySide, resolve_overlay_position
 
 #: 0.7 兼容别名（O5.1 删除）
@@ -30,6 +31,7 @@ __all__ = [
     "DEFAULT_LAYERS",
     "LAYER_BAND_ORDER",
     "LAYER_BARRIER_DEFAULTS",
+    "Overlay",
     "OverlayHost",
     "OverlayLayer",
     "OverlayManager",

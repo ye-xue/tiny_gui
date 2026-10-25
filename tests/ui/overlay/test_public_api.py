@@ -99,20 +99,17 @@ class TestExistingPublicSurface:
 
 
 class TestComponentLayerProperty:
-    @PENDING
     def test_component_has_layer_property(self):
         component = Text("x")
         assert hasattr(component, "layer")
         assert component.layer is None  # 默认 inline
 
-    @PENDING
     def test_component_has_default_layer_class_attribute(self):
         assert hasattr(Component, "default_layer")
         assert Component.default_layer is None
 
 
 class TestOverlayEntryPoints:
-    @PENDING
     def test_overlay_wrapper_is_public_component(self):
         from tiny_gui.ui import Overlay
 
@@ -121,9 +118,9 @@ class TestOverlayEntryPoints:
         for name in ("child", "layer", "placement", "barrier", "dismiss_on_outside_click"):
             assert name in params, f"Overlay 缺少契约参数 {name}"
 
-    @PENDING
     def test_overlay_of_resolves_nearest_host(self):
-        from tiny_gui.ui import Overlay, OverlayHost
+        from tiny_gui.ui import Overlay
+        from tiny_gui.ui.overlay import OverlayHost
 
         host = OverlayHost()
         win = _make_window()
@@ -132,12 +129,12 @@ class TestOverlayEntryPoints:
         host.add_child(child)
         assert Overlay.of(child) is host
 
-    @PENDING
     def test_dialog_accepts_layer_keyword(self):
         from tiny_gui.ui import Dialog
 
         dialog = Dialog(layer="modal", title="提示", content="内容")
         assert dialog.layer == "modal"
+        assert Dialog(layer=None, title="内联").effective_layer is None
 
 
 class TestOverlayHostComponent:

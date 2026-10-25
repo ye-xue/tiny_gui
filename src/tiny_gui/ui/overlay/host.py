@@ -375,7 +375,7 @@ class OverlayHost(Component):
     def layer_names(self) -> List[str]:
         return [layer.name for layer in self.layers]
 
-    def layer(self, name: str) -> OverlayLayer:
+    def get_layer(self, name: str) -> OverlayLayer:
         """按名取层（不存在时惰性创建并按 band 优先级插入）。"""
         return self._ensure_layer(name)
 

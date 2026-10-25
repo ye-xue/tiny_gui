@@ -52,6 +52,8 @@ class Dialog(_OverlayComponentBase):
 
     # Dialog 是控制器，自身不注册；内部 Modal 以 modal 层级注册
     _overlay_layer_name = None
+    #: 默认放置层：``Dialog()`` 走 modal 浮层；显式 ``layer=None`` 时内联渲染（O2.1）
+    default_layer = "modal"
 
     # ── 声明式属性（reactive_attr）──
     close_on_esc = reactive_attr(default=True, invalidates=None)
@@ -162,6 +164,8 @@ class Dialog(_OverlayComponentBase):
 
     @property
     def visible(self) -> bool:
+        if self._is_inline():
+            return self._visible
         if self._modal:
             return self._modal.visible
         return self._visible
@@ -171,7 +175,7 @@ class Dialog(_OverlayComponentBase):
         if self._visible == value and not (self._modal and self._modal.visible != value):
             return
         self._visible = value
-        if self._modal:
+        if not self._is_inline() and self._modal:
             if value:
                 # 惰性采用：直接设置 visible=True 也要先注册 Modal 条目
                 self._register_modal()
@@ -359,17 +363,50 @@ class Dialog(_OverlayComponentBase):
         # ESC 监听挂在 Modal：键盘事件沿焦点路径/树遍历到达浮层条目
         self._modal.on(EventType.KEY_DOWN, self._handle_key_down)
 
+    # ==================== 放置模式（O2.1） ====================
+
+    def _is_inline(self) -> bool:
+        """显式 ``layer=None``：Dialog 以普通内容内联渲染（无遮罩/无浮层栈）。"""
+        return self.effective_layer is None
+
+    def _on_layer_changed(self):
+        """放置层变化：重建内部 Modal / 内联内容，保留显示状态。"""
+        if not getattr(self, "_is_mounted", False):
+            return
+        was_visible = self.visible
+        self._dispose_modal(self._modal)
+        old_container = self._dialog_container
+        if old_container is not None and old_container.parent is self:
+            self.remove_child(old_container)
+        self._build_dialog_content()
+        if was_visible:
+            self.show()
+        self.request_layout()
+
+    def _ensure_inline_content(self) -> None:
+        """确保内联容器挂在 Dialog 下（先释放内部 Modal 子树）。"""
+        container = self._dialog_container
+        if container is None or container.parent is self:
+            return
+        modal = self._modal
+        if modal is not None and container.parent is modal:
+            self._dispose_modal(modal)  # 卸载 Modal 子树（含 container）
+            modal.detach_child(container)
+        self.add_child(container)  # 以普通内容重新挂载
+
     # ==================== Modal 生命周期（控制器职责） ====================
 
     def _register_modal(self, show: bool = False):
-        """把内部 Modal 注册为浮层条目（注册不隐含显示）。"""
+        """把内部 Modal 注册为浮层条目（注册不隐含显示；内联模式不注册）。"""
         modal = self._modal
-        if modal is None:
+        if modal is None or self._is_inline():
             return
         root = self.get_root_window()
         if root is None or not hasattr(root, "content_stack"):
             return
-        root.content_stack.push(modal, layer_name="modal", show=False, owner=self)
+        root.content_stack.push(
+            modal, layer_name=self.effective_layer, show=False, owner=self
+        )
         if show and not modal.is_open():
             modal.show()
 
@@ -411,7 +448,13 @@ class Dialog(_OverlayComponentBase):
         self._rebuild_modal()
 
     def show(self):
-        """显示对话框（惰性注册内部 Modal，再代理到其 show）。"""
+        """显示对话框（内联模式直接可见；浮层模式惰性注册内部 Modal 后代理其 show）。"""
+        if self._is_inline():
+            self._ensure_inline_content()
+            self._visible = True
+            if getattr(self, "_is_mounted", False):
+                self.request_layout()
+            return
         if self._modal:
             self._register_modal(show=False)
             if not self._modal.is_open():
@@ -421,7 +464,12 @@ class Dialog(_OverlayComponentBase):
             self.request_layout()
 
     def hide(self):
-        """隐藏对话框（代理到内部 Modal）。"""
+        """隐藏对话框（内联模式只切可见性；浮层模式代理到内部 Modal）。"""
+        if self._is_inline():
+            self._visible = False
+            if getattr(self, "_is_mounted", False):
+                self.request_layout()
+            return
         if self._modal:
             self._modal.hide()
         self._visible = False
@@ -429,6 +477,8 @@ class Dialog(_OverlayComponentBase):
             self.request_layout()
 
     def is_open(self) -> bool:
+        if self._is_inline():
+            return self._visible
         return self._modal.is_open() if self._modal else self._visible
 
     def _handle_confirm(self):
@@ -458,16 +508,33 @@ class Dialog(_OverlayComponentBase):
                 self._handle_cancel()
                 event.stop_propagation()
 
-    # Dialog 是 0×0 控制器：Modal 由浮层管理器承载（布局/绘制/命中均不经过本组件）
+    # Dialog 是控制器：浮层模式下 Modal 由浮层管理器承载（布局/绘制/命中均不经过
+    # 本组件）；内联模式（layer=None）下内容容器作为普通子组件参与布局（O2.1）。
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        container = self._dialog_container
+        if self._is_inline() and self.visible and container is not None and container.parent is self:
+            child_w, child_h = container.layout(BoxConstraints.loose(constraints.max_width, constraints.max_height))
+            self.width, self.height = constraints.constrain(child_w, child_h)
+            container.set_bounds_internal(0, 0, child_w, child_h)
+            return (self.width, self.height)
         self.width = 0
         self.height = 0
         return (0.0, 0.0)
 
     def render(self, context: IGraphicsContext):
-        return
+        if self._is_inline() and self.visible:
+            for child in self._children:
+                if child.visible:
+                    child.paint(context)
 
     def find_component_at(self, x: float, y: float):
+        if self._is_inline() and self.visible:
+            for child in reversed(self._children):
+                if not child.visible:
+                    continue
+                result = child.find_component_at(x - child.offset_x, y - child.offset_y)
+                if result is not None:
+                    return result
         return None
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

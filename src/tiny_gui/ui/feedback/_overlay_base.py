@@ -115,6 +115,29 @@ class _OverlayComponentBase(Component):
 
     _overlay_layer_name: Optional[str] = None
 
+    @property
+    def effective_layer(self) -> Optional[str]:
+        """0.7 兼容：未显式 ``layer=`` 且无 ``default_layer`` 时取 ``_overlay_layer_name``。"""
+        layer: Optional[str] = super().effective_layer
+        if layer is None and not self._layer_is_explicit and self.default_layer is None:
+            return self._overlay_layer_name
+        return layer
+
+    def _on_layer_changed(self) -> None:
+        """放置层变化：已采用的浮层换层 / 显式内联时释放层条目。"""
+        if not getattr(self, "_is_mounted", False):
+            return
+        from ..overlay.host import OverlayHost
+
+        host = OverlayHost.of(self)
+        if host is None:
+            return
+        layer = self.effective_layer
+        if layer is None:
+            host.release(self)
+        elif host.is_overlay_component(self) or self.visible:
+            host.adopt(self, layer=layer, show=self.visible)
+
     # 锚定放置描述（None = 非锚定，保持 (0, 0) loose 语义）。子类可在构造器中
     # 赋值（如 ``self.overlay_placement = OverlayPlacement(anchor=...)``）。
     overlay_placement: Optional[OverlayPlacement] = None
@@ -126,7 +149,7 @@ class _OverlayComponentBase(Component):
         # 惰性采用（O1.3）：不可见（声明但未 show）的浮层不建层；
         # 默认可见的容器型浮层（Message / Notification 等）在挂载时即采用，
         # 保持 0.7 的"随树可见"语义（服务化在 O3.2 接管）。
-        if self._overlay_layer_name is not None and self.visible:
+        if self.effective_layer is not None and self.visible:
             self._ensure_adopted()
 
     def on_unmount(self):
@@ -135,11 +158,12 @@ class _OverlayComponentBase(Component):
     def _ensure_adopted(self):
         """确保已采用到最近的 ``OverlayHost``（惰性 adopt 的唯一入口）。
 
-        - ``_overlay_layer_name is None``：本类组件不参与浮层层（内联渲染）；
+        - ``effective_layer is None``：本类组件不参与浮层层（内联渲染）；
         - 未找到宿主时抛明确错误，提示把 ``OverlayHost`` 放进窗口；
         - 幂等：已采用时只返回宿主，不重复建层。
         """
-        if self._overlay_layer_name is None:
+        layer = self.effective_layer
+        if layer is None:
             return None
         # 延迟导入：反馈层依赖宿主层，但宿主层不得反向依赖反馈层
         from ..overlay.host import OverlayHost
@@ -161,7 +185,7 @@ class _OverlayComponentBase(Component):
             # show=False：可见性由调用方（show()）驱动，避免 _apply_visibility 重入
             host.adopt(
                 self,
-                layer=self._overlay_layer_name,
+                layer=layer,
                 placement=self.overlay_placement,
                 dismiss_on_outside_click=self.overlay_dismiss_on_outside_click,
                 show=False,
