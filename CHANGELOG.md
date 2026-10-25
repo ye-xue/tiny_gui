@@ -35,6 +35,10 @@
   - 对照重构前基线 139 指标 10% 阈值 0 回归：S1 -1.6%、S3 -1.8%（布局 P95 -10.2%）、S9 -0.7%、S11 -21.9%、S12 +1.1%
   - `benchmarks/baseline.json` 刷新为 0.8 基线（含新场景）；S13 峰值内存 6.6MB（100 个保留层）
 
+- **生命周期 / 泄漏 / 路由 / 服务回归（O7.3）**：
+  - 新增 `tests/ui/lifecycle/test_overlay_leak_regressions.py`（11）：adopt/release/re-adopt、dispose 幂等、Overlay remount、路由页面级/shell 级、窗口 close 清理、焦点/捕获/hover 校正、嵌套 owner 级联、服务重复调用、GC 回收
+  - 全部用例确定性事件驱动，无 `time.sleep`；门禁：pytest 5426 passed, 18 skipped
+
 ## 0.8.0 (2026-10-25)
 
 > **BREAKING RELEASE**：浮层模型重构（O0–O5）。升级步骤与旧→新对照见

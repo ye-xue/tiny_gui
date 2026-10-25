@@ -221,7 +221,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O6.4 | P2 | ADR 状态 / 文档索引 | O6.2 | [x] |
 | O7.1 | P0 | 全量门禁 / headless / DComp 回归 | O5–O6 | [x] |
 | O7.2 | P1 | 性能基线（含浮层专项） | O7.1 | [x] |
-| O7.3 | P1 | 生命周期 / 泄漏 / 路由 / 服务回归 | O7.1 | [ ] |
+| O7.3 | P1 | 生命周期 / 泄漏 / 路由 / 服务回归 | O7.1 | [x] |
 | O7.4 | P0 | 发布检查与手动 Windows 验证 | O7.1–O7.3 | [ ] |
 
 **执行顺序建议**：
@@ -2269,8 +2269,31 @@ git 历史 `d2fb644` 以便复核。
 
 ### 验收标准
 
-- [ ] 无泄漏、无双卸载、无幽灵层；
-- [ ] 所有回归用例无 `time.sleep`。
+- [x] 无泄漏、无双卸载、无幽灵层；
+- [x] 所有回归用例无 `time.sleep`。
+
+### 实施记录（2026-10-25，O7.3 完成）
+
+新增 `tests/ui/lifecycle/test_overlay_leak_regressions.py`（11，全部无 sleep）：
+
+| 分组 | 覆盖 |
+|:---|:---|
+| adopt/release | release→re-adopt 复用同一层、条目数 1、层内无重复子节点；dispose 两次幂等且层清空 |
+| remount | `Overlay` 包装器随页面 unmount/remount 重新 adopt，无幽灵条目 |
+| 路由 | `/a`→`/b`：页面 owner 浮层销毁、实例 unmounted；shell owner 浮层保留在 tooltip 层 |
+| 窗口 close | 条目 0、所有层 children 空、定时器 0、四服务 disposed |
+| 重复服务调用 | loading 3 轮双 show/双 hide 计数归零；message 两条后逐条 close 清空 |
+| 焦点/捕获/hover | modal 出现后内容焦点清除、鼠标捕获释放；release 后可重新聚焦；hover 被遮挡时清除 |
+| owner 级联 | 嵌套 host 随声明页卸载清空；`dispose_owned_by` 重复调用幂等 |
+| GC | dispose 后 Dialog 可被 `gc.collect()` 回收（weakref 为 None） |
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5426 passed, 18 skipped（新增 11 个回归用例）
+```
 
 ---
 
