@@ -322,7 +322,7 @@ class TestLifecycleBaseline:
 
         assert message.visible is False
         assert win.overlay_host.layer_for(message) is layer
-        # 组件级 hide 只切可见性，栈条目仍在（出栈请用 hide_overlay）
+        # 组件级 hide 只切可见性，条目仍在（出栈请用 host.release）
         assert win.overlays == (message,)
         assert win.find_component_at(5, 5) is win
 

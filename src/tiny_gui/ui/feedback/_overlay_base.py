@@ -168,7 +168,7 @@ class OverlayComponent(Component):
                     "或在该宿主子树内声明组件"
                 )
             return None
-        if host.layer_for(self) is None or host.stack.get_entry(self) is None:
+        if host.layer_for(self) is None or not host.contains(self):
             # show=False：可见性由调用方（show()）驱动，避免 _apply_visibility 重入
             host.adopt(
                 self,

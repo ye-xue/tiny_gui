@@ -26,11 +26,11 @@ Window
 │   ├── layer "popover"
 │   └── layer "tooltip"
 ├── services: message / notification / loading / dialog
-└── private: OverlayManager（host 内部账本，不公开）
+└── private: 宿主内部条目记录（不公开）
 ```
 
 - `OverlayHost` 是**组件**，不是管理器；层是它的有序子节点，**层序 = z 序**。
-- `OverlayManager` 是 host 的内部实现（布局 / 命中 / 账本 / 生命周期），
+- 条目记录是 host 的内部实现（barrier / owner / placement / 生命周期），
   不出现在公开 API、不被业务代码引用。
 - 浮层组件的 `logical_parent` 是声明者，`parent` 是宿主层：
   context/事件冒泡/生命周期沿前者，布局/绘制/命中沿后者。

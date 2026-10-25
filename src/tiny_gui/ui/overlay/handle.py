@@ -37,7 +37,7 @@ class OverlayHandle:
     @property
     def is_open(self) -> bool:
         """浮层当前是否在栈中（活动、参与命中）"""
-        return self._host.stack.get_entry(self._component) is not None
+        return self._host.contains(self._component)
 
     def close(self) -> None:
         """隐藏浮层（出栈，保留层内实例，可再次 open）"""
@@ -49,11 +49,11 @@ class OverlayHandle:
 
     def to_front(self) -> None:
         """层内置顶（只影响所在命名层内的 z 序）"""
-        self._host.stack.move_to_front(self._component)
+        self._host.move_to_front(self._component)
 
     def to_back(self) -> None:
         """层内置底（只影响所在命名层内的 z 序）"""
-        self._host.stack.move_to_back(self._component)
+        self._host.move_to_back(self._component)
 
     def __repr__(self) -> str:
         return (

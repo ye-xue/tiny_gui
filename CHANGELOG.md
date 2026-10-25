@@ -138,6 +138,13 @@
   - 新增 `test_overlay_component.py`（9）；迁移测试浮层类；`test_public_api` 最后 2 个 xfail 转正（0 xfailed）
   - 门禁：ruff 0 / mypy 0（202 文件）/ pytest 5467 passed, 18 skipped, 0 xfailed；基准 52 指标 0 回归
 
+- **死代码 / 测试 / 导出清理（O5.3）**：
+  - 删除 `core/_overlay_ledger.py`，条目元数据内聚到 `ui/overlay/_records.py`（私有、不导出）；`OverlayHost` 公开查询 API 不变
+  - 删除 `OverlayHost.compat_children()`；`Window.children` 改为**内容区子组件只读视图**（浮层使用 `window.overlays`）
+  - 移除 `host.stack` 泄漏：handle / 基类 / Window 统一走 `host.contains` / `dispose` / `move_to_front/back`
+  - 删除 2 个私有账本测试文件与 8 个账本缓存用例；新增 `test_host_records.py`（9）迁移同等语义
+  - 门禁：ruff 0 / mypy 0（202 文件）/ pytest 5411 passed, 18 skipped, 0 xfailed；基准 52 指标 0 回归
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

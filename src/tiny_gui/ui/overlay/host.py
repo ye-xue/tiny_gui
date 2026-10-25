@@ -48,10 +48,10 @@ placement / dismiss 等元数据；布局/绘制/命中/z 序不读它。
 
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
 
-from ...core._overlay_ledger import _OverlayLedger
 from ...platform import BASE_LAYER
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
+from ._records import _OverlayRecords
 from .placement import OverlayPlacement, OverlaySide
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查（避免运行时循环导入）
@@ -358,7 +358,7 @@ class OverlayHost(Component):
         for name in self._configured_layers:
             self._ensure_layer(name)
 
-        self.stack = _OverlayLedger(host=self)
+        self._records = _OverlayRecords(host=self)
 
     # ==================== 查询 ====================
 
@@ -390,27 +390,27 @@ class OverlayHost(Component):
 
     def is_layer_active(self, layer: OverlayLayer) -> bool:
         """层内是否有活动条目（在浮层栈中，而非仅保留的隐藏实例）。"""
-        return any(self.stack.get_entry(child) is not None for child in layer._children)
+        return any(self._records.get_entry(child) is not None for child in layer._children)
 
     # ==================== 条目查询（替代 0.7 只读账本接口） ====================
 
     @property
     def entries(self) -> List[Any]:
         """当前活动条目（按入栈顺序，只读副本；O5.3 随账本一起删除）。"""
-        return list(self.stack.entries)
+        return list(self._records.entries)
 
     @property
     def entry_count(self) -> int:
         """当前活动浮层条目数量。"""
-        return self.stack.entry_count
+        return self._records.entry_count
 
     def contains(self, component: Component) -> bool:
         """组件当前是否为活动浮层条目（release 后返回 False）。"""
-        return self.stack.get_entry(component) is not None
+        return self._records.get_entry(component) is not None
 
     def get_entry(self, component: Component):
         """组件对应的条目元数据（barrier / placement / dismiss 等；无则 None）。"""
-        return self.stack.get_entry(component)
+        return self._records.get_entry(component)
 
     def get_render_list(self) -> List[Component]:
         """按 z 序（底→顶）的活动浮层组件列表。"""
@@ -418,11 +418,11 @@ class OverlayHost(Component):
 
     def move_to_front(self, component: Component) -> None:
         """层内置顶（仅影响所在命名层内的 z 序）。"""
-        self.stack.move_to_front(component)
+        self._records.move_to_front(component)
 
     def move_to_back(self, component: Component) -> None:
         """层内置底（仅影响所在命名层内的 z 序）。"""
-        self.stack.move_to_back(component)
+        self._records.move_to_back(component)
 
     def clear(self) -> None:
         """销毁全部浮层（窗口关闭/重置入口；等价 ``_clear_overlay_entries``）。"""
@@ -438,12 +438,8 @@ class OverlayHost(Component):
             child
             for layer in self.layers
             for child in layer._children
-            if self.stack.get_entry(child) is not None
+            if self._records.get_entry(child) is not None
         ]
-
-    def compat_children(self) -> List[Component]:
-        """兼容视图：内容组件 + 活动浮层组件（旧 Window.children 语义）"""
-        return self.content_components() + self.active_overlay_components()
 
     def visual_layers(self) -> List[Tuple[Any, Component]]:
         """当前帧视觉组（自底向上）：[(BASE_LAYER, base), (layer, layer), ...]
@@ -612,10 +608,10 @@ class OverlayHost(Component):
             )
 
         current_layer = self.layer_for(component)
-        entry = self.stack.get_entry(component)
+        entry = self._records.get_entry(component)
         if current_layer is not None and entry is None:
             # release 后再次采用：复用层内实例，只重新入栈（不重新 mount）
-            self.stack.push(
+            self._records.push(
                 component,
                 layer_name=layer or current_layer.name,
                 barrier=barrier,
@@ -638,7 +634,7 @@ class OverlayHost(Component):
             )
             return OverlayHandle(self, component)
 
-        self.stack.push(
+        self._records.push(
             component,
             layer_name=layer or self.default_layer or "modal",
             barrier=barrier,
@@ -661,7 +657,7 @@ class OverlayHost(Component):
         show: bool,
     ) -> None:
         """同步已采用组件的条目元数据（层/放置/barrier/owner/可见性）。"""
-        entry = self.stack.get_entry(component)
+        entry = self._records.get_entry(component)
         current_layer = self.layer_for(component)
 
         if entry is not None and layer is not None:
@@ -699,8 +695,8 @@ class OverlayHost(Component):
 
     def release(self, component: Component) -> None:
         """出栈并隐藏，**保留层内实例**（可再次 adopt / open）。"""
-        if self.stack.get_entry(component) is not None:
-            self.stack.pop(component)
+        if self._records.get_entry(component) is not None:
+            self._records.pop(component)
             return
         if self.is_overlay_component(component):
             self._apply_visibility(component, False)
@@ -714,8 +710,8 @@ class OverlayHost(Component):
         ``terminal=True``（默认，面向用户句柄）：组件进入终态，再次 adopt 抛错；
         ``terminal=False`` 用于内部重新配置（换层 / 内联切换后复用同一实例）。
         """
-        if self.stack.get_entry(component) is not None:
-            self.stack.dispose(component, terminal=terminal)
+        if self._records.get_entry(component) is not None:
+            self._records.dispose(component, terminal=terminal)
             return
         if self.is_overlay_component(component):
             self._dispose_component(component, terminal=terminal)
@@ -849,7 +845,7 @@ class OverlayHost(Component):
 
     def _reorder_within_layers(self) -> None:
         """按 ``stack.entries`` 顺序重排每个层内的活动条目。"""
-        order = {entry.component: index for index, entry in enumerate(self.stack.entries)}
+        order = {entry.component: index for index, entry in enumerate(self._records.entries)}
         for layer in self.layers:
             if len(layer._children) <= 1:
                 continue
@@ -904,7 +900,7 @@ class OverlayHost(Component):
         没有条目元数据时的兜底（正常路径不会出现）。
         """
         for child in layer._children:
-            entry = self.stack.get_entry(child)
+            entry = self._records.get_entry(child)
             if entry is None:
                 if layer.barrier:
                     return True
@@ -964,7 +960,7 @@ class OverlayHost(Component):
                 for sibling in siblings[position + 1 :]:
                     if not sibling.visible:
                         continue
-                    entry = self.stack.get_entry(sibling)
+                    entry = self._records.get_entry(sibling)
                     if entry is not None and entry.barrier:
                         return True
         return False
@@ -1050,7 +1046,7 @@ class OverlayHost(Component):
             for component in reversed(layer._children):
                 if not component.visible:
                     continue
-                entry = self.stack.get_entry(component)
+                entry = self._records.get_entry(component)
                 local_x = x - component.offset_x
                 local_y = y - component.offset_y
                 if component.contains_point(local_x, local_y):
@@ -1090,7 +1086,7 @@ class OverlayHost(Component):
                 self._children.remove(layer)
         self._layer_by_name.clear()
         self._configured_layers.clear()
-        self.stack.clear()
+        self._records.clear()
         super().on_unmount()
 
 

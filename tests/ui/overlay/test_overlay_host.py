@@ -248,7 +248,7 @@ class TestNestedHost:
         win, runner, inner = self._nested(headless_runner)
         panel = Container(width=60, height=40)
 
-        inner.stack.push(panel, layer_name="tooltip")
+        inner.adopt(panel, layer="tooltip")
         runner.pump_frame()
 
         assert inner.layer_for(panel) is not None
@@ -262,7 +262,7 @@ class TestNestedHost:
     def test_nested_host_scope_is_constrained_by_parent(self, headless_runner):
         win, runner, inner = self._nested(headless_runner)
         panel = Container(width=60, height=40)
-        inner.stack.push(panel, layer_name="tooltip")
+        inner.adopt(panel, layer="tooltip")
         runner.pump_frame()
 
         assert (inner.width, inner.height) == (160, 120)
@@ -276,7 +276,7 @@ class TestNestedHost:
     def test_nested_host_logical_parent_is_host(self, headless_runner):
         _win, runner, inner = self._nested(headless_runner)
         panel = Container(width=60, height=40)
-        inner.stack.push(panel, layer_name="tooltip")
+        inner.adopt(panel, layer="tooltip")
         runner.pump_frame()
 
         assert panel.logical_parent is inner

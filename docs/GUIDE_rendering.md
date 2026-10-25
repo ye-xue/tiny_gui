@@ -179,7 +179,7 @@ if window._needs_layout:
     window._needs_layout = False
     window.update_absolute_position(force=True)
 window._paint_clip_size = (window.width, window.height)
-for child in window._children:                # 唯一直接子组件是 OverlayManager
+for child in window._children:                # 唯一直接子组件是 OverlayHost
     child.paint(context)
 renderer.end_paint(hwnd, context)             # 结束绘制并提交
 ```
@@ -190,8 +190,8 @@ renderer.end_paint(hwnd, context)             # 结束绘制并提交
   `BoxConstraints.tight(逻辑窗口宽, 逻辑窗口高)`；布局后必须
   `update_absolute_position(force=True)` 强制刷新整棵树的绝对坐标
   （`set_bounds_internal` 的脏标记覆盖不了"父组件移动、子 offset 未变"的场景）。
-- **绘制顺序**：`OverlayManager` 自己是唯一内容根，按
-  `BaseLayer → 浮层栈序` 绘制；窗口只遍历这一层。
+- **绘制顺序**：`OverlayHost` 自己是唯一内容根，按
+  `BaseLayer → 命名层序` 绘制；窗口只遍历这一层。
 - **清屏**：背景色来自 `window._get_bg_color()`（`theme_manager.current_theme.bg_container`，
   按 `Color` 相等性缓存，主题切换自动失效）。
 - **异常隔离**：绘制异常被捕获并记录，随后尝试恢复背景色，`finally` 中始终
@@ -213,7 +213,7 @@ renderer.end_paint(hwnd, context)             # 结束绘制并提交
 
 ### 5.1 视觉组声明
 
-`OverlayManager.visual_layers()` 返回自底向上的列表：
+`OverlayHost.visual_layers()` 返回自底向上的列表：
 
 ```
 [(BASE_LAYER, base_layer), (overlay_layer_1, layer_1), ...]

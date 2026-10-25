@@ -556,8 +556,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     @property
     def children(self):
-        """兼容视图：内容组件 + 栈内浮层组件（含隐藏内容，不含出栈保留层）"""
-        return self.overlay_host.compat_children()
+        """内容区子组件只读视图（不含浮层；浮层用 ``window.overlays``）"""
+        return list(self.overlay_host.base_layer.children)
 
     def add_child(self, child: Component):
         """添加内容子组件（浮层请走 push / show_overlay）。"""
@@ -571,7 +571,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """移除子组件：浮层卸载层子树，内容从 BaseLayer 移除"""
         manager = self.overlay_host
         if manager.is_overlay_component(child):
-            manager.stack.dispose(child)
+            manager.dispose(child)
             return
         manager.remove_content(child)
 
@@ -583,7 +583,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """替换子组件（浮层不计入内容索引）"""
         manager = self.overlay_host
         if manager.is_overlay_component(old_child):
-            manager.stack.dispose(old_child)
+            manager.dispose(old_child)
             manager.add_content(new_child)
             return
         manager.replace_content(old_child, new_child)

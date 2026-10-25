@@ -166,10 +166,11 @@ class TestShowModal:
             show_modal(child=Text(text="面板"))
 
     def test_no_window_leak_after_destroy(self, win, capture_timer):
-        """销毁后窗口子组件数量恢复（无泄漏）。"""
-        before = len(win.children)
+        """销毁后窗口浮层数量恢复（无泄漏）。"""
+        before = len(win.overlays)
         m = show_modal(child=Text(text="面板"))
-        assert len(win.children) == before + 1
+        assert len(win.overlays) == before + 1
         m.hide()
         capture_timer["callback"]()
-        assert len(win.children) == before
+        assert len(win.overlays) == before
+        assert m not in win.overlays

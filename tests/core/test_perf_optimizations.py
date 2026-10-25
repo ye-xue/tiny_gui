@@ -4,13 +4,9 @@
 - Color.from_hex 字符串→Color LRU 缓存（_parse_color_string，maxsize=512）
 - Color 实例 _rgb slot 缓存（to_tuple / to_rgb）
 - clear_color_cache 清空字符串解析缓存
-- _OverlayLedger 版本号缓存（version 属性 + _bump_version）
 - 响应式 effect 快速路径（signal → effect 直接订阅跳过递归收集）
 """
 
-import pytest
-
-from tiny_gui.core._overlay_ledger import _OverlayLedger, _OverlayLedgerEntry
 from tiny_gui.core.graphics import Color, _parse_color_string, clear_color_cache
 from tiny_gui.core.reactive import create_effect, create_memo, create_signal
 
@@ -117,78 +113,6 @@ class TestColorRgbSlotCache:
         c = Color(10, 20, 30, 40)
         assert c._rgb == (10, 20, 30)
         assert len(c._rgb) == 3
-
-
-# ==================== _OverlayLedger 版本号缓存 ====================
-
-
-class TestOverlayVersionCache:
-    """_OverlayLedger.version 在结构变更时自增，供外部缓存失效检测"""
-
-    def _make_entry(self, name="e"):
-        return _OverlayLedgerEntry(component=type("C", (), {
-            "visible": True, "offset_x": 0, "offset_y": 0,
-            "width": 100, "height": 100,
-            "find_component_at": lambda self, x, y: self if 0 <= x <= 100 and 0 <= y <= 100 else None,
-        })())
-
-    def test_initial_version_is_zero(self):
-        stack = _OverlayLedger()
-        assert stack.version == 0
-
-    def test_insert_bumps_version(self):
-        stack = _OverlayLedger()
-        v0 = stack.version
-        stack.insert(self._make_entry())
-        assert stack.version == v0 + 1
-
-    def test_remove_bumps_version(self):
-        stack = _OverlayLedger()
-        e = self._make_entry()
-        stack.insert(e)
-        v = stack.version
-        stack.remove(e)
-        assert stack.version == v + 1
-
-    def test_insert_above_bumps_version(self):
-        stack = _OverlayLedger()
-        e1 = self._make_entry()
-        e2 = self._make_entry()
-        stack.insert(e1)
-        v = stack.version
-        stack.insert_above(e2, e1)
-        assert stack.version == v + 1
-
-    def test_insert_below_bumps_version(self):
-        stack = _OverlayLedger()
-        e1 = self._make_entry()
-        e2 = self._make_entry()
-        stack.insert(e1)
-        v = stack.version
-        stack.insert_below(e2, e1)
-        assert stack.version == v + 1
-
-    def test_multiple_inserts_bump_each_time(self):
-        stack = _OverlayLedger()
-        for i in range(5):
-            stack.insert(self._make_entry())
-        assert stack.version == 5
-
-    def test_remove_nonexistent_raises(self):
-        stack = _OverlayLedger()
-        with pytest.raises(RuntimeError):
-            stack.remove(self._make_entry())
-
-    def test_version_stable_without_structural_change(self):
-        """无结构变更时 version 保持稳定"""
-        stack = _OverlayLedger()
-        e = self._make_entry()
-        stack.insert(e)
-        v = stack.version
-        # 仅读取 render_list 不应改变版本
-        stack.get_render_list()
-        stack.get_render_list()
-        assert stack.version == v
 
 
 # ==================== 响应式 effect 快速路径 ====================

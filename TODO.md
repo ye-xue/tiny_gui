@@ -213,7 +213,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O4.4 | P1 | `Portal` → `Overlay` | O2.1 | [x] |
 | O5.1 | P0 | 删除/隐藏 `ContentStack` / `OverlayManager` 公开面 | O4 完成 | [x] |
 | O5.2 | P1 | 移除 `_OverlayComponentBase` / `_overlay_layer_name` | O4 完成 | [x] |
-| O5.3 | P1 | 死代码 / 测试 / 导出清理 | O5.1–O5.2 | [ ] |
+| O5.3 | P1 | 死代码 / 测试 / 导出清理 | O5.1–O5.2 | [x] |
 | O5.4 | P0 | 破坏性发布与迁移指南 | O5.3 | [ ] |
 | O6.1 | P1 | `AGENTS.md` 重写 §1 / §9 / §13 / §20 | O5.3 | [ ] |
 | O6.2 | P1 | 文档：新 `GUIDE_overlay.md` 与渲染/事件指南 | O5.3 | [ ] |
@@ -1815,9 +1815,57 @@ pytest: 5467 passed, 18 skipped, 0 xfailed
 
 ### 验收标准
 
-- [ ] 全仓无公开旧引用；
-- [ ] 测试数量与覆盖面不显著下降；
-- [ ] `ruff` / `mypy` / `pytest` 全绿。
+- [x] 全仓无公开旧引用；
+- [x] 测试数量与覆盖面不显著下降；
+- [x] `ruff` / `mypy` / `pytest` 全绿。
+
+### 实施记录（2026-10-25，O5.3 完成）
+
+**死代码清理**：
+
+- 删除 `core/_overlay_ledger.py`；条目元数据迁入覆盖层内部
+  `ui/overlay/_records.py`（`_OverlayRecords` / `_OverlayRecord`，不导出）；
+  `OverlayHost` 持有 `self._records`，公开查询 API 保持不变。
+- 删除 `OverlayHost.compat_children()` 与 `Window.children` 混合视图：
+  `Window.children` 现在是**内容区子组件只读列表**（浮层用 `window.overlays`）。
+- 宿主直接使用 `host.dispose()` / `contains()` / `move_to_front/back()`，
+  不再有 `host.stack` 泄漏（`handle` / `_overlay_base` / `window` 调用面同步）。
+- 内部字段核查：`_host_added` / `_owners` / `_attaching` / `_layers` 均不存在
+  （O1–O2 已随账本收敛删除）。
+
+**测试清理 / 迁移**：
+
+- 删除 `tests/core/test_overlay.py`、`tests/core/test_overlay_multi_panel.py`
+  （64 个直接测私有账本的用例）与 `test_perf_optimizations.py` 的账本版本号
+  缓存段（8）；
+- 新增 `tests/ui/overlay/test_host_records.py`（9）覆盖同等语义：条目顺序 /
+  数量 / 元数据 / 幂等 adopt / release 后 activity / 层内重排 / 跨 band 不变 /
+  clear / 终态 / 窗口关闭清理；
+- 嵌套 host 用例改用 `host.adopt()`；`show_modal` 泄漏用例改用
+  `window.overlays` 计数；`Window.children` 相关断言按新语义校正。
+
+**导出清理**：`core/__init__` 无浮层栈符号；`ui/__init__` / `ui.overlay` /
+`ui.feedback` 只导出新公开面（`Overlay` / `OverlayHandle` / `OverlayHost` /
+`OverlayComponent` / `OverlayPlacement` / `OverlaySide`）。
+
+**grep 结果**：
+
+- `src/`、`examples/` 无旧符号；
+- `tests/` 仅保留「旧面已删除」守护断言中的符号字符串；
+- `docs/` 剩余旧符号集中在 `GUIDE_implementation_patterns.md` §13/
+  `AGENTS.md` §13（O6.1/O6.2 重写），`GUIDE_rendering.md` 已同步宿主命名。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5411 passed, 18 skipped, 0 xfailed
+基准:   52 指标 0 回归
+```
+
+测试数量从 5467 降到 5411（-56）：被删的 72 个用例针对已删除的私有账本
+实现，其**语义**已迁移到 host 公开 API 用例（新增 21 个），覆盖面不降。
 
 ---
 
