@@ -78,6 +78,12 @@
   - `Window` 新增私有 `_services`；`Window.unmount()` 先销毁服务再卸载组件树（覆盖 `close()` 路径）
   - 新增 `tests/ui/services/test_service_base.py`（9 用例）；门禁：ruff 0 / mypy 0（200 文件）/ pytest 5402 passed, 18 skipped, 11 xfailed
 
+- **Message / Notification 服务（O3.2）**：
+  - 新增 `window.message`（`show/success/warning/error/info/close`）与 `window.notification`（`notify(title, body=...)` / `add_item` / `close` / `clear` / `items`）服务：懒创建视图组件并采用到 `message` / `notification` 层，**不再需要把 Message/Notification 放进树**
+  - 队列、`max_count`、`duration`、`closable`、手动关闭、位置与动画语义沿用组件（0.7 行为不变）；window 级跨页面
+  - 窗口关闭/卸载先停全部自动关闭定时器再销毁视图（不触发用户 `on_close`）
+  - 新增 `test_message_service.py`（12）/ `test_notification_service.py`（13）；门禁：ruff 0 / mypy 0（202 文件）/ pytest 5420 passed, 18 skipped, 9 xfailed
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

@@ -77,11 +77,15 @@ class TestWindowServicesContainer:
         assert win._services.get("fake") is None
 
     def test_no_module_level_singleton(self):
+        import types
+
         import tiny_gui.ui.services as services_pkg
 
-        assert not hasattr(services_pkg, "message")
-        assert not hasattr(services_pkg, "instance")
+        # 子模块允许存在（services.message 等），但不得有模块级服务实例
         assert not hasattr(services_pkg, "default_service")
+        assert not hasattr(services_pkg, "instance")
+        if hasattr(services_pkg, "message"):
+            assert isinstance(services_pkg.message, types.ModuleType)
 
 
 class TestServiceHostWrappers:

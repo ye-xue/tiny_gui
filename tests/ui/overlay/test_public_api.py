@@ -206,7 +206,6 @@ class TestImperativeHandleContract:
 
 
 class TestWindowServices:
-    @PENDING
     def test_window_message_service(self):
         win = _make_window()
         win.message.success("保存成功")
@@ -214,7 +213,6 @@ class TestWindowServices:
         win.message.error("失败")
         win.message.info("提示")
 
-    @PENDING
     def test_window_notification_service(self):
         win = _make_window()
         win.notification.notify(title="构建完成", body="产物已写入 dist/")

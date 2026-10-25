@@ -142,6 +142,11 @@ class Notification(_OverlayComponentBase):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
+    @property
+    def items(self) -> List[NotificationItem]:
+        """当前通知条目（只读副本，自顶向下顺序）。"""
+        return list(self._items)
+
     def add_item(self, item: NotificationItem):
         # 惰性采用（O1.3）：首次添加通知时采用到 "notification" 层
         self._ensure_adopted()

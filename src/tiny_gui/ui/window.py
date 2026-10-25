@@ -10,7 +10,7 @@ feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关。
 # 平台转发 / 事件路由 / 绘制管线 / 托盘职责拆在 window_platform / window_events /
 # window_pipeline / window_tray，Window 只做生命周期、公开 API 与依赖组装。
-from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, cast
 
 from ..core import Color, ContentStack, EventLoop, FocusManager, TimerManager, set_current_window
 from ..core.logger import logger
@@ -23,6 +23,8 @@ from .core import BoxConstraints, Component
 from .event_dispatcher import EventDispatcher
 from .overlay import OverlayHandle, OverlayHost, OverlayPlacement
 from .services.base import WindowServices
+from .services.message import MessageService
+from .services.notification import NotificationService
 from .window_events import WindowEventRouter
 from .window_pipeline import WindowRenderPipeline
 from .window_platform import WindowPlatformFacade
@@ -199,6 +201,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # 窗口级服务容器（O3.1）：懒创建、per-window、窗口销毁时统一 dispose
         self._services = WindowServices(self)
+        self._services.register_factory("message", MessageService)
+        self._services.register_factory("notification", NotificationService)
 
         # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
         # 层的表面生命周期 / 脏状态 / 重绘调度由渲染器（平台层）统一管理。
@@ -719,6 +723,26 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     def overlays(self) -> tuple:
         """当前浮层组件（z 序：层顺序 + 层内子序，自底向顶，只读快照）"""
         return tuple(self.overlay_host.active_overlay_components())
+
+    # ==================== 窗口级服务（O3.2+） ====================
+
+    def _get_service(self, name: str):
+        service = self._services.get(name)
+        if service is None:
+            raise RuntimeError(
+                f"Window service {name!r} is unavailable (window closed or service missing)"
+            )
+        return service
+
+    @property
+    def message(self) -> MessageService:
+        """全局消息服务（懒创建，窗口级、跨页面）。"""
+        return cast(MessageService, self._get_service("message"))
+
+    @property
+    def notification(self) -> NotificationService:
+        """全局通知服务（懒创建，窗口级、跨页面）。"""
+        return cast(NotificationService, self._get_service("notification"))
 
     def _register_all_events(self, window_manager):
         """递归注册所有子组件事件处理器（委托 WindowEventRouter）"""

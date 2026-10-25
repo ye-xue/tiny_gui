@@ -203,7 +203,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O2.3 | P1 | 生命周期语义：close / dispose / unmount / 动画 | O2.2 | [x] |
 | O2.4 | P1 | `OverlayPlacement` 锚定集成 | O1.3 | [x] |
 | O3.1 | P1 | 服务基础设施（per-window / 生命周期 / 可注入） | O2.2 | [x] |
-| O3.2 | P1 | Message / Notification 服务 | O3.1 | [ ] |
+| O3.2 | P1 | Message / Notification 服务 | O3.1 | [x] |
 | O3.3 | P1 | Loading 服务 | O3.1 | [ ] |
 | O3.4 | P1 | Dialog 服务（confirm/info/alert） | O3.1、O4.1 | [ ] |
 | O3.5 | P1 | `Window` 服务属性与清理 | O3.2–O3.4 | [ ] |
@@ -1253,14 +1253,51 @@ pytest: 5402 passed, 18 skipped, 11 xfailed
 
 ### 验收标准
 
-- [ ] `window.message.success(...)` 可用，无需把 Message 放进树；
-- [ ] 队列/上限/时长/手动关闭行为与现版一致；
-- [ ] 路由切换不影响 window 级消息（除非显式 owner）；
-- [ ] 窗口关闭无定时器泄漏。
+- [x] `window.message.success(...)` 可用，无需把 Message 放进树；
+- [x] 队列/上限/时长/手动关闭行为与现版一致；
+- [x] 路由切换不影响 window 级消息（除非显式 owner）；
+- [x] 窗口关闭无定时器泄漏。
 
 ### 测试
 
 - `tests/ui/services/test_message_service.py`、`test_notification_service.py`。
+
+### 实施记录（2026-10-25，O3.2 完成）
+
+**实现**：
+
+- `ui/services/message.py`：`MessageService(OverlayService)`
+  - 懒创建 `Message` **视图**并采用到 `"message"` 层（视图不进入内容区）；
+  - `show/success/warning/error/info/close` 全部委托视图，队列/`max_count`/
+    `duration`/`closable` 语义零改动；
+  - `active_messages` / `pending_messages` 只读查询；
+  - `on_dispose()`：先停全部自动关闭定时器，再 dispose 视图（终态）。
+- `ui/services/notification.py`：`NotificationService(OverlayService)`
+  - 懒创建 `Notification` 视图并采用到 `"notification"` 层；
+  - `notify(title, message, body=, type=, duration=, on_close=)`（`body` 为
+    `message` 别名）、`add_item` / `close(item)` / `clear` / `items`；
+  - `on_dispose()`：kill 全部条目定时器（**不触发用户 on_close**），再 dispose 视图。
+- `Notification` 新增只读 `items` 属性（服务与测试用）。
+- `Window`：注册 `message` / `notification` 服务工厂；新增只读属性
+  `window.message` / `window.notification`（懒创建；关闭后抛明确 RuntimeError）。
+
+**测试**：新增 `test_message_service.py`（12）与 `test_notification_service.py`（13）：
+免 add_child、视图单例、队列/上限、时长定时器、手动关闭、路由切换存活、
+双窗口隔离、窗口关闭清理定时器与服务；`test_public_api` 两个服务用例 xfail 转正。
+全量 5420 passed, 18 skipped, 9 xfailed。
+
+**性能**（同机 vs O0.2 基线）：52 指标 0 回归。
+
+**遗留**：`Message` / `Notification` 组件本身仍可直接放进树（0.7 兼容），
+O5.2 移除其自注册式浮层身份；服务文档在 O6.2 定稿。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5420 passed, 18 skipped, 9 xfailed
+```
 
 ---
 
