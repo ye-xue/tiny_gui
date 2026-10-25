@@ -108,6 +108,11 @@
   - 文档新增「服务的作用域约定」：window 级跨页面、页面级用 `owner=`、可复用组件内禁止 `get_current_window().message`
   - 新增 `test_window_services.py`（7）；门禁：ruff 0 / mypy 0（204 文件）/ pytest 5460 passed, 18 skipped, 6 xfailed
 
+- **Tooltip / Popover 组件化（O4.2）**：
+  - 气泡打开/关闭改走 `OverlayHost.adopt/release/dispose`，删除手工 `content_stack.push/pop`
+  - 新增声明式 `open` 属性（Tooltip/Popover）；悬停/点击触发、锚点跟随、翻转夹取、箭头方向、外点关闭保持
+  - 新增 `test_tooltip_popover_declarative.py`（7）；门禁：ruff 0 / mypy 0（204 文件）/ pytest 5467 passed, 18 skipped, 6 xfailed
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

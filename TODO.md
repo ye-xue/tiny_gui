@@ -208,7 +208,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O3.4 | P1 | Dialog 服务（confirm/info/alert） | O3.1、O4.1 | [x] |
 | O3.5 | P1 | `Window` 服务属性与清理 | O3.2–O3.4 | [x] |
 | O4.1 | P1 | Dialog / Modal / Fullscreen 组件化 | O2.3 | [x] |
-| O4.2 | P1 | Tooltip / Popover 组件化 | O2.4 | [ ] |
+| O4.2 | P1 | Tooltip / Popover 组件化 | O2.4 | [x] |
 | O4.3 | P1 | Select / Menu / Picker 迁移 | O2.4 | [ ] |
 | O4.4 | P2 | `Portal` → `Overlay` | O2.1 | [ ] |
 | O5.1 | P0 | 删除/隐藏 `ContentStack` / `OverlayManager` 公开面 | O4 完成 | [ ] |
@@ -1543,9 +1543,26 @@ pytest: 5440 passed, 18 skipped, 8 xfailed
 
 ### 验收标准
 
-- [ ] 锚点跟随、翻转/夹取、外点关闭不回退；
-- [ ] 不再直接调用 `content_stack`；
-- [ ] 同一 Tooltip 可在不同位置复用/重开。
+- [x] 锚点跟随、翻转/夹取、外点关闭不回退；
+- [x] 不再直接调用 `content_stack`；
+- [x] 同一 Tooltip 可在不同位置复用/重开。
+
+### 实施记录（2026-10-25，O4.2 完成）
+
+- Tooltip / Popover 的打开 / 关闭改走宿主动词：
+  `root.overlay_host.adopt(bubble, layer="tooltip"/"popover", owner=self,
+  placement=...)` / `release(bubble)` / `dispose(bubble)`；
+  移除 `content_stack.push/pop/dispose` 调用点（feedback 目录已无残留）。
+- 新增声明式 `open` 属性：
+  - `Tooltip.open`：True → `show()`（当前位置/上次坐标）、False → `hide()`；
+  - `Popover.open`：True → `_show_popover()`、False → `_hide_popover()`。
+- 悬停/点击触发、锚点跟随、翻转/夹取、箭头 `resolved_side`、外点关闭保持；
+  气泡实例与命名层在 release 后保留，可复用重开。
+- 测试：新增 `tests/ui/feedback/test_tooltip_popover_declarative.py`（7）：
+  open 驱动层采用、关闭后条目释放但层保留、复用气泡重开、卸载销毁、
+  Popover 外点关闭/卸载；`test_tooltip.py` 两处 mock 断言迁移到
+  `overlay_host.adopt/release`。全量 5467 passed, 18 skipped, 6 xfailed。
+- 门禁：ruff 0 / mypy 0（204 文件）；基准 52 指标 0 回归。
 
 ---
 

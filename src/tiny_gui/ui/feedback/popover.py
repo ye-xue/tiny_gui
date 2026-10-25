@@ -261,14 +261,26 @@ class Popover(Component):
             self._overlay = _PopoverBubble(self)
         bubble = self._overlay
         bubble.overlay_placement = self._make_placement()
-        root.content_stack.push(
+        root.overlay_host.adopt(
             bubble,
-            layer_name="popover",
+            layer="popover",
             owner=self,
             placement=bubble.overlay_placement,
             dismiss_on_outside_click=True,
         )
         bubble.request_layout()
+
+    @property
+    def open(self) -> bool:
+        """声明式开关：True 显示气泡、False 隐藏（走 adopt/release）。"""
+        return self.popover_visible
+
+    @open.setter
+    def open(self, value: bool):
+        if bool(value):
+            self._show_popover()
+        else:
+            self._hide_popover()
 
     def _request_bubble_update(self, layout: bool = False):
         """标脏气泡所在视觉组（内容/尺寸变化需重布局，颜色变化只需重绘）。
@@ -317,7 +329,7 @@ class Popover(Component):
             self.popover_visible = False
             root = self.get_root_window()
             if root and self._overlay is not None:
-                root.content_stack.pop(self._overlay)
+                root.overlay_host.release(self._overlay)
             if self._on_hide is not None:
                 self._on_hide()
             self._request_bubble_update()
@@ -326,12 +338,12 @@ class Popover(Component):
         self._hide_popover()
 
     def on_unmount(self):
-        """卸载时销毁浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        """卸载时销毁浮层（release 后保留的隐藏层也随 owner 级联销毁）。"""
         overlay = self._overlay
         if overlay is not None:
             root = self.get_root_window()
             if root is not None:
-                root.content_stack.dispose(overlay)
+                root.overlay_host.dispose(overlay)
             self._overlay = None
         super().on_unmount()
 

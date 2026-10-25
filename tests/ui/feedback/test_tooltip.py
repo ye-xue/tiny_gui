@@ -136,9 +136,9 @@ class TestTooltipHoverOverlay:
 
         assert t._visible_tooltip is True
         assert t._overlay is not None
-        kwargs = root.content_stack.push.call_args.kwargs
-        assert root.content_stack.push.call_args.args == (t._overlay,)
-        assert kwargs["layer_name"] == "tooltip"
+        kwargs = root.overlay_host.adopt.call_args.kwargs
+        assert root.overlay_host.adopt.call_args.args == (t._overlay,)
+        assert kwargs["layer"] == "tooltip"
         assert kwargs["owner"] is t
         assert kwargs["placement"] is t._overlay.overlay_placement
 
@@ -160,4 +160,4 @@ class TestTooltipHoverOverlay:
         t._handle_mouse_leave(MagicMock())
 
         assert t._visible_tooltip is False
-        root.content_stack.pop.assert_called_with(t._overlay)
+        root.overlay_host.release.assert_called_with(t._overlay)

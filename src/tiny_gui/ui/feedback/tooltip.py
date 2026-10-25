@@ -278,7 +278,7 @@ class Tooltip(Component):
         )
 
     def _push_overlay(self):
-        """把气泡推到浮层栈顶（已存在时刷新放置描述与层级）。"""
+        """把气泡采用到宿主的 ``"tooltip"`` 层（已存在时刷新放置描述）。"""
         root = self.get_root_window()
         if root is None:
             return
@@ -286,13 +286,25 @@ class Tooltip(Component):
             self._overlay = _TooltipBubble(self)
         bubble = self._overlay
         bubble.overlay_placement = self._make_placement()
-        root.content_stack.push(
+        root.overlay_host.adopt(
             bubble,
-            layer_name="tooltip",
+            layer="tooltip",
             owner=self,
             placement=bubble.overlay_placement,
         )
         bubble.request_layout()
+
+    @property
+    def open(self) -> bool:
+        """声明式开关：True 显示（当前位置）、False 隐藏。"""
+        return self._visible_tooltip
+
+    @open.setter
+    def open(self, value: bool):
+        if bool(value):
+            self.show()
+        else:
+            self.hide()
 
     # ==================== 显示 / 隐藏 ====================
 
@@ -324,7 +336,7 @@ class Tooltip(Component):
 
         root = self.get_root_window()
         if root and self._overlay is not None:
-            root.content_stack.pop(self._overlay)
+            root.overlay_host.release(self._overlay)
 
         self._request_bubble_repaint()
 
@@ -352,7 +364,7 @@ class Tooltip(Component):
             root = self.get_root_window()
             if root is not None:
                 # 销毁而非仅出栈：浮层是窗口树中的组件，必须从树移除
-                root.content_stack.dispose(self._overlay)
+                root.overlay_host.dispose(self._overlay)
             self._overlay = None
         super().on_unmount()
 
@@ -395,7 +407,7 @@ class Tooltip(Component):
             self._visible_tooltip = False
             root = self.get_root_window()
             if root and self._overlay is not None:
-                root.content_stack.pop(self._overlay)
+                root.overlay_host.release(self._overlay)
             self._request_bubble_repaint()
 
     # ==================== 内容测量 ====================

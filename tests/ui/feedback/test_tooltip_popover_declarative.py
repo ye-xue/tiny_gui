@@ -1,0 +1,126 @@
+"""Tooltip / Popover 组件化（O4.2）
+
+- 气泡按 ``layer="tooltip"`` / ``"popover"`` 采用到宿主命名层，不再手工
+  ``content_stack.push/pop``；
+- ``open`` 声明式属性（True/False）驱动 adopt/release；
+- 锚点跟随 / 翻转夹取 / 外点关闭 / 箭头方向行为不回退。
+"""
+
+from tiny_gui.core.events import EventType
+from tiny_gui.ui import Popover, Text, Tooltip, Window
+
+
+def _make_window(headless_runner):
+    win = Window(title="tip-pop", width=400, height=300, child=Text("trigger"))
+    runner = headless_runner(win)
+    runner.pump_frame()
+    return win, runner
+
+
+class TestTooltipComponent:
+    def test_open_uses_tooltip_layer(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        tooltip = Tooltip(content="提示")
+        win.add_child(tooltip)
+        runner.pump_frame()
+
+        tooltip.open = True
+        runner.pump_frame()
+
+        bubble = tooltip._overlay
+        assert bubble is not None
+        layer = win.overlay_host.layer_for(bubble)
+        assert layer is not None and layer.name == "tooltip"
+        assert bubble.logical_parent is tooltip
+        assert win.content_stack.contains(bubble) is True
+
+    def test_close_releases_entry_but_keeps_bubble(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        tooltip = Tooltip(content="提示")
+        win.add_child(tooltip)
+        tooltip.show(100, 100)
+        runner.pump_frame()
+        bubble = tooltip._overlay
+        layer = win.overlay_host.layer_for(bubble)
+
+        tooltip.open = False
+        runner.pump_frame()
+
+        assert tooltip.open is False
+        assert win.content_stack.contains(bubble) is False
+        assert win.overlay_host.layer_for(bubble) is layer  # 复用保留层
+        assert bubble.visible is False
+
+    def test_reopen_reuses_bubble(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        tooltip = Tooltip(content="提示")
+        win.add_child(tooltip)
+        tooltip.show(80, 80)
+        runner.pump_frame()
+        bubble = tooltip._overlay
+
+        tooltip.hide()
+        tooltip.show(160, 120)
+        runner.pump_frame()
+
+        assert tooltip._overlay is bubble
+        assert bubble.visible is True
+        assert win.overlay_host.layer_for(bubble).name == "tooltip"
+
+    def test_unmount_disposes_bubble(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        tooltip = Tooltip(content="提示")
+        win.add_child(tooltip)
+        tooltip.show(100, 100)
+        runner.pump_frame()
+        bubble = tooltip._overlay
+
+        win.remove_child(tooltip)
+        runner.pump_frame()
+
+        assert win.overlay_host.layer_for(bubble) is None
+
+
+class TestPopoverComponent:
+    def test_open_uses_popover_layer(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        popover = Popover(title="标题", content="内容", child=Text("trigger"))
+        win.add_child(popover)
+        runner.pump_frame()
+
+        popover.open = True
+        runner.pump_frame()
+
+        bubble = popover._overlay
+        assert bubble is not None
+        layer = win.overlay_host.layer_for(bubble)
+        assert layer is not None and layer.name == "popover"
+        assert win.content_stack.get_entry(bubble).dismiss_on_outside_click is True
+
+    def test_outside_click_still_dismisses(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        popover = Popover(title="标题", content="内容", child=Text("trigger"))
+        win.add_child(popover)
+        popover.open = True
+        runner.pump_frame()
+        bubble = popover._overlay
+
+        runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)
+        runner.pump_frame()
+
+        assert popover.open is False
+        assert bubble.visible is False
+        assert win.content_stack.contains(bubble) is False
+
+    def test_unmount_disposes_bubble(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        popover = Popover(title="标题", content="内容", child=Text("trigger"))
+        win.add_child(popover)
+        popover.open = True
+        runner.pump_frame()
+        bubble = popover._overlay
+
+        win.remove_child(popover)
+        runner.pump_frame()
+
+        assert win.overlay_host.layer_for(bubble) is None
