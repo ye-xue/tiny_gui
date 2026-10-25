@@ -42,7 +42,7 @@ from ctypes import (
     windll,
     wintypes,
 )
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, Union
 
 from ...core.logger import logger
 from ..system import (
@@ -419,7 +419,7 @@ shell32.DragFinish.restype = None
 # 注意：不显式设置 argtypes（ctypes 对此函数显式 argtypes 触发访问违规，
 # 可能由于该函数内部使用非标准 ABI）。让 ctypes 自动推断参数类型。
 try:
-    dwmapi = windll.dwmapi
+    dwmapi: Any = windll.dwmapi
     # 验证函数存在
     _ = dwmapi.DwmGetColorizationColor
 except (AttributeError, OSError):
@@ -525,8 +525,8 @@ class WindowsAutoStart(IAutostart):
                 if value.startswith('"'):
                     end = value.find('"', 1)
                     if end > 0:
-                        return value[1:end]
-                return value.split()[0] if value else ""
+                        return str(value[1:end])
+                return str(value.split()[0]) if value else ""
             except FileNotFoundError:
                 return ""
             finally:
@@ -1536,12 +1536,12 @@ class WindowsSystemDialogs(ISystemDialogs):
         flags |= self._messagebox_icon_flag(icon)
 
         result = user32.MessageBoxW(self._owner_hwnd if self._owner_hwnd else 0, message, title, flags)
-        return result == IDYES
+        return bool(result == IDYES)
 
     # ==================== 文件对话框 ====================
 
     def open_file(
-        self, title: str = "打开文件", filters: list = None, initial_dir: str = "", multi_select: bool = False
+        self, title: str = "打开文件", filters: Optional[list] = None, initial_dir: str = "", multi_select: bool = False
     ):
         return self._show_file_dialog(
             title=title, filters=filters, initial_dir=initial_dir, multi_select=multi_select, save_mode=False
@@ -1550,12 +1550,12 @@ class WindowsSystemDialogs(ISystemDialogs):
     def save_file(
         self,
         title: str = "保存文件",
-        filters: list = None,
+        filters: Optional[list] = None,
         initial_dir: str = "",
         default_extension: str = "",
         default_filename: str = "",
     ) -> Optional[str]:
-        return self._show_file_dialog(
+        result = self._show_file_dialog(
             title=title,
             filters=filters,
             initial_dir=initial_dir,
@@ -1564,6 +1564,10 @@ class WindowsSystemDialogs(ISystemDialogs):
             default_extension=default_extension,
             default_filename=default_filename,
         )
+        # 保存对话框为单选；防御性处理多选返回
+        if isinstance(result, list):
+            return result[0] if result else None
+        return result
 
     def open_folder(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
         """打开文件夹选择对话框（使用现代 IFileOpenDialog API）"""
@@ -1630,13 +1634,13 @@ class WindowsSystemDialogs(ISystemDialogs):
     def _show_file_dialog(
         self,
         title: str,
-        filters: list,
+        filters: Optional[list],
         initial_dir: str,
         multi_select: bool,
         save_mode: bool,
         default_extension: str = "",
         default_filename: str = "",
-    ):
+    ) -> Optional[Union[str, List[str]]]:
         try:
             buf_size = 65536 if multi_select else 260
             file_buf = create_unicode_buffer(buf_size)
@@ -1913,7 +1917,7 @@ class WindowsSystemTheme(ISystemTheme):
             try:
                 value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
                 # 0 = 暗黑模式，1 = 浅色模式
-                return value == 0
+                return bool(value == 0)
             finally:
                 winreg.CloseKey(key)
         except FileNotFoundError:

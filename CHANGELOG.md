@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **platform 非渲染层 mypy 收敛（T5.1）**：
+  - **override 拆分**：`tiny_gui.platform.*` 不再整体 `ignore_errors`，仅保留 ctypes 的 `ignore_missing_imports`；D2D/DComp 渲染器实现保留显式 ignore 基线
+  - **纳入检查**：headless 全部模块、Windows 的 coordinates / font_fallback / renderer_factory / system / threading_support / window / window_manager，以及 platform 根模块
+  - **类型修复**：补 `Optional` / 容器 / `Callable` 注解，ctypes 返回值显式收窄，文件对话框返回类型明确为 `Optional[Union[str, List[str]]]`；未新增 `# type: ignore`
+  - **门禁**：ruff 0 错误 / mypy 0 错误（194 文件）/ pytest 5257 passed, 11 skipped（2026-10-25 实测）
+
 - **core 设施边角语义（T4.6）**：
   - **Store 子代理失效边界**：父容器替换/删除/列表结构性变化后旧子代理标记 `is_detached`；读取返回脱离快照，写入抛 `RuntimeError`；`reconcile` 原地更新保持代理有效；`unwrap` 为显式逃逸口
   - **Store 键名冲突**：文档明确同名键使用 `store[key]` 读取（属性读取优先命中代理方法）

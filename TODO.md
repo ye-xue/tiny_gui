@@ -91,7 +91,7 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 | T4.4 | P2 | 主题快照收口 + 值对象不可变 | — | [x] |
 | T4.5 | P2 | 属性模型收敛（property 包装 / reactive_attr） | — | [x] |
 | T4.6 | P2 | core 设施边角语义（store / selector / scheduler） | — | [x] |
-| T5.1 | P1 | mypy 收敛 platform（分模块摘除 ignore_errors） | T3 | [ ] |
+| T5.1 | P1 | mypy 收敛 platform（分模块摘除 ignore_errors） | T3 | [x] |
 | T5.2 | P2 | mypy 收敛 virtual_table mixin | T4.3 或独立 | [ ] |
 | T5.3 | P1 | 真实后端测试：设备丢失 / DPI / 窗口重建 | T3.2–T3.4 | [ ] |
 | T5.4 | P2 | 文档同步与 `agents.md` 收敛 | — | [ ] |
@@ -1106,9 +1106,16 @@ GPU 重置 / TDR 后，合成器会永久失效。
 
 ### 验收标准
 
-- [ ] 至少 `platform.headless` 与 `platform.windows` 的非渲染模块摘除 `ignore_errors`；
-- [ ] 全量 mypy 0 错误；
-- [ ] 不通过 `# type: ignore` 大面积压制（需统计新增 ignore 数量）。
+- [x] 至少 `platform.headless` 与 `platform.windows` 的非渲染模块摘除 `ignore_errors`；
+- [x] 全量 mypy 0 错误；
+- [x] 不通过 `# type: ignore` 大面积压制（需统计新增 ignore 数量）。
+
+### 实现方案与落地（2026-10-25）
+
+- **override 拆分**：`pyproject.toml` 的 `tiny_gui.platform.*` 只保留 `ignore_missing_imports`（ctypes 无存根），删除整体 `ignore_errors`；新增 D2D/DComp 渲染器实现（11 个模块：`d2d_com` / `d2d_context` / `d2d_image` / `d2d_path` / `d2d_renderer` / `d2d_renderer_impl` / `dcomp_com` / `dcomp_device` / `dcomp_layers` / `dcomp_renderer` / `dcomp_renderer_impl`）的显式 `ignore_errors` 基线。
+- **纳入检查**：`platform.headless.*` 全部、`platform.windows` 的 `coordinates` / `font_fallback` / `renderer_factory` / `system` / `threading_support` / `window` / `window_manager`，以及 `platform` 根模块（`__init__` / `rendering` / `system`）均已接受 mypy 检查。
+- **修复方式**：补最小类型注解（`Optional[...]` 默认值、`Dict` / `List` 容器变量、`Callable` 字段），ctypes `Any` 返回值用 `int()` / `bool()` / `str()` 显式收窄；`sys.platform` 分支改为条件表达式避免“不可达”误报；文件对话框返回类型改为 `Optional[Union[str, List[str]]]` 并按保存/打开语义收窄。未新增任何 `# type: ignore`。
+- **门禁**：ruff 0 错误 / mypy 0 错误（194 文件，platform 渲染器基线保留）/ pytest 全量通过（2026-10-25 实测）。
 
 ---
 

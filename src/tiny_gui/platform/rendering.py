@@ -268,8 +268,8 @@ class IGraphicsContext(ABC):
     def draw_gradient_rect(
         self,
         rect: Rect,
-        start_color: Color = None,
-        end_color: Color = None,
+        start_color: Optional[Color] = None,
+        end_color: Optional[Color] = None,
         horizontal: bool = True,
         radius: float = 0.0,
         colors: Optional[list] = None,

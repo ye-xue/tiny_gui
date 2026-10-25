@@ -57,17 +57,38 @@ no_implicit_reexport = false     # 顶层 __init__.py 显式 __all__ 控制，�
 follow_imports = "normal"
 ignore_missing_imports = false
 
-# platform 层大量使用 ctypes（无类型存根），单独放宽（M3 里程碑：类型标注收敛后摘除 ignore_errors）
+# platform 层大量使用 ctypes（无类型存根），仅放宽缺失导入；
+# 非渲染模块已完成类型收敛（T5.1）：headless.* 与 windows 的
+# coordinates / font_fallback / renderer_factory / system / threading_support /
+# window / window_manager 均已纳入检查。
 [[tool.mypy.overrides]]
 module = "tiny_gui.platform.*"
 ignore_missing_imports = true
+
+# 渲染器实现仍维持 ignore_errors 基线：D2D / DComp 直接操作 COM vtable 与
+# ctypes 结构体，类型标注需独立任务（T5.1 验收只要求非渲染模块摘除）。
+[[tool.mypy.overrides]]
+module = [
+    "tiny_gui.platform.windows.d2d_com",
+    "tiny_gui.platform.windows.d2d_context",
+    "tiny_gui.platform.windows.d2d_image",
+    "tiny_gui.platform.windows.d2d_path",
+    "tiny_gui.platform.windows.d2d_renderer",
+    "tiny_gui.platform.windows.d2d_renderer_impl",
+    "tiny_gui.platform.windows.dcomp_com",
+    "tiny_gui.platform.windows.dcomp_device",
+    "tiny_gui.platform.windows.dcomp_layers",
+    "tiny_gui.platform.windows.dcomp_renderer",
+    "tiny_gui.platform.windows.dcomp_renderer_impl",
+]
 ignore_errors = true
 
 # ==================== mypy 渐进收敛基线 ====================
 # 以下模块尚未完成类型标注，先通过 ignore_errors 基线化，
 # 使 `mypy src` 保持 0 错误（防止新增错误混入）。
 # 收敛策略：按目录逐块摘除 override → 修复该目录全部错误 → 验证后提交。
-# 里程碑：M1 core/theme 全绿（已完成）→ M2 ui 层全部摘除 → M3 platform 层摘除。
+# 里程碑：M1 core/theme 全绿（已完成）→ M2 ui 层全部摘除 → M3 platform 非渲染层摘除（T5.1 已完成）→
+# M4 renderer 实现 / virtual_table（待独立任务）。
 # VirtualTable Mixin 架构（10 个 mixin 访问宿主属性）需专项重构：
 # 为各 mixin 方法标注 self: "VirtualTable" + TYPE_CHECKING 导入。独立于本次会话。
 [[tool.mypy.overrides]]

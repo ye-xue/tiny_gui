@@ -209,7 +209,7 @@ class HeadlessDialogs(ISystemDialogs):
         return self.confirm_result
 
     def open_file(
-        self, title: str = "打开文件", filters: list = None, initial_dir: str = "", multi_select: bool = False
+        self, title: str = "打开文件", filters: Optional[list] = None, initial_dir: str = "", multi_select: bool = False
     ):
         self.calls.append({"method": "open_file", "title": title, "multi_select": multi_select})
         return self.open_file_result
@@ -217,7 +217,7 @@ class HeadlessDialogs(ISystemDialogs):
     def save_file(
         self,
         title: str = "保存文件",
-        filters: list = None,
+        filters: Optional[list] = None,
         initial_dir: str = "",
         default_extension: str = "",
         default_filename: str = "",
@@ -404,7 +404,7 @@ class HeadlessSystem(ISystem):
         return self._cursor_position
 
     def is_mouse_button_pressed(self, button: str = "left") -> bool:
-        return self._mouse_buttons_pressed.get(button, False)
+        return bool(self._mouse_buttons_pressed.get(button, False))
 
     def get_monitors(self) -> List[MonitorInfo]:
         return list(self._monitors)

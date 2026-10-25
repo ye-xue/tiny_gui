@@ -236,7 +236,7 @@ class HeadlessGraphicsContext(IGraphicsContext):
         horizontal: bool = True,
         radius: float = 0.0,
         colors=None,
-        angle: float = None,
+        angle: Optional[float] = None,
     ):
         self._record(
             "draw_gradient_rect",

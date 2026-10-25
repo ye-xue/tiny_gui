@@ -12,7 +12,7 @@
 """
 
 import time
-from typing import Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from ...core.graphics import Rect
 from ..rendering import IGraphicsContext, IRenderer
@@ -109,8 +109,8 @@ class HeadlessRenderer(IRenderer):
         # 内部测量 context（measure_text 委托）
         self._measure_context = HeadlessGraphicsContext(dpi_scale=dpi_scale)
         # 调用记录
-        self.invalidate_calls = []
-        self.scale_factor_calls = []
+        self.invalidate_calls: List[Dict[str, Any]] = []
+        self.scale_factor_calls: List[Dict[str, Any]] = []
         self._cleaned_up = False
         self._shutdown = False
         # 帧级真实统计（begin_paint / end_paint 驱动）

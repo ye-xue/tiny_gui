@@ -338,7 +338,7 @@ class ISystemDialogs(ABC):
 
     @abstractmethod
     def open_file(
-        self, title: str = "打开文件", filters: list = None, initial_dir: str = "", multi_select: bool = False
+        self, title: str = "打开文件", filters: Optional[list] = None, initial_dir: str = "", multi_select: bool = False
     ):
         """打开文件选择对话框
 
@@ -351,7 +351,7 @@ class ISystemDialogs(ABC):
     def save_file(
         self,
         title: str = "保存文件",
-        filters: list = None,
+        filters: Optional[list] = None,
         initial_dir: str = "",
         default_extension: str = "",
         default_filename: str = "",

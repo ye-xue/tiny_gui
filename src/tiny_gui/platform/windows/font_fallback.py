@@ -8,6 +8,7 @@ Windows GDI 字体回退 (Font Fallback) 工具
 import ctypes
 from ctypes import byref, c_void_p, windll, wintypes
 from functools import lru_cache
+from typing import Dict, Optional, Tuple
 
 from ...core import DEFAULT_FALLBACK_FAMILIES, Font
 from ...core.text_utils import (
@@ -20,9 +21,9 @@ from ...core.text_utils import (
 user32 = windll.user32
 gdi32 = windll.gdi32
 
-_glyph_cache = {}
-_fallback_hfont_cache = {}
-_screen_dc_for_glyph = None
+_glyph_cache: Dict[Tuple[str, int, bool, str], bool] = {}
+_fallback_hfont_cache: Dict[Tuple[str, int, bool, int], int] = {}
+_screen_dc_for_glyph: Optional[int] = None
 
 # _split_text_by_font() 使用 @lru_cache 提供完整结果缓存
 # 对静态文本（按钮标签、tab 标题等）一次 fallback，后续 O(1) 命中。
@@ -34,14 +35,14 @@ _SPLIT_TEXT_CACHE_SIZE = 8192
 def _get_screen_dc():
     global _screen_dc_for_glyph
     if _screen_dc_for_glyph is None:
-        _screen_dc_for_glyph = user32.GetDC(0)
+        _screen_dc_for_glyph = int(user32.GetDC(0))
     return _screen_dc_for_glyph
 
 
 def _create_check_hfont(family: str, weight: int, italic: bool) -> int:
     key = (family, weight, italic, 134)
     if (existing := _fallback_hfont_cache.get(key)) is not None:
-        return existing
+        return int(existing)
 
     w = weight if weight >= 100 else 400
     it = 1 if italic else 0
@@ -61,7 +62,7 @@ def _font_has_glyph(family: str, char: str, weight: int = 400, italic: bool = Fa
 
     cache_key = (family, weight, italic, char)
     if (cached := _glyph_cache.get(cache_key)) is not None:
-        return cached
+        return bool(cached)
 
     hfont = _create_check_hfont(family, weight, italic)
     if not hfont:

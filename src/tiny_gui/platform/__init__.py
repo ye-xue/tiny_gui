@@ -55,7 +55,7 @@ Windows 消息由 WindowsWindow 转换为事件对象并投递到窗口事件循
 """
 
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..core.events import (
     CustomEvent,
@@ -133,11 +133,11 @@ class _BackendBundle:
 
     def __init__(
         self,
-        window: type,
-        system: type,
-        renderer: type,
-        capabilities: Any,
-        shutdown: Any,
+        window: Callable[..., Any],
+        system: Callable[[], ISystem],
+        renderer: Callable[..., Any],
+        capabilities: Callable[[], BackendCapabilities],
+        shutdown: Callable[[], None],
     ):
         self.window = window
         self.system = system
@@ -153,16 +153,14 @@ _BACKEND_SPECS: Dict[str, _BackendSpec] = {
 
 _ALIAS_NAMES = ("PlatformWindow", "PlatformSystem", "PlatformRenderer")
 
-_system_instance = None
+_system_instance: Optional[ISystem] = None
 _resolved_backend: Optional[str] = None
 _bundle: Optional[_BackendBundle] = None
 
 
 def _default_backend_candidates() -> List[str]:
     """当前平台的默认后端候选链（无默认候选时返回空列表）。"""
-    if sys.platform == "win32":
-        return ["windows"]
-    return []
+    return ["windows"] if sys.platform == "win32" else []
 
 
 def _requested_backend_candidates() -> List[str]:
@@ -339,6 +337,7 @@ def get_system() -> "ISystem":
     if _system_instance is None:
         _system_instance = _resolve_backend().system()
         logger.info("Global system instance auto-initialized")
+    assert _system_instance is not None
     return _system_instance
 
 

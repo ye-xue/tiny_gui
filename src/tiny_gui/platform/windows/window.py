@@ -28,7 +28,7 @@ from ctypes import (
     windll,
     wintypes,
 )
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ...core import Rect
 from ...core.events import (
@@ -189,28 +189,28 @@ class WindowsWindow(IWindow):
         self._wm._dpi_scale = dpi_scale
 
         # === 初始化每窗口状态（标量属性）===
-        self._root_component = None
-        self._fullscreen_state = None  # {"style": int, "ex_style": int, "rect": RECT} 全屏前状态
-        self._close_handler = None
-        self._size_constraints = None  # {"min_width", "min_height", "max_width", "max_height"}
-        self._cursor_override = None  # CursorType
-        self._ime_cursor_cache = None  # (x_physical, y_physical, w_physical, h_physical)
+        self._root_component: Any = None
+        self._fullscreen_state: Optional[Dict[str, Any]] = None  # {"style": int, "ex_style": int, "rect": RECT} 全屏前状态
+        self._close_handler: Optional[Callable[[], bool]] = None
+        self._size_constraints: Optional[Dict[str, int]] = None  # {"min_width", "min_height", "max_width", "max_height"}
+        self._cursor_override: Optional[CursorType] = None
+        self._ime_cursor_cache: Optional[Tuple[int, int, int, int]] = None  # (x, y, w, h)（物理像素）
         self._ime_caret_created = False
         self._ime_allowed = True
         self._ime_purpose = ImePurpose.NORMAL
         # 本窗口持有的原生资源（替换/销毁时释放，避免句柄泄漏）
-        self._owned_icon = None  # HICON（仅限本窗口创建/加载的图标）
+        self._owned_icon: Optional[int] = None  # HICON（仅限本窗口创建/加载的图标）
         # 本窗口专属隐藏唤醒窗口（每实例唯一类名，销毁时释放并注销类）
-        self._wake_hwnd = None
-        self._wake_class_name = None
+        self._wake_hwnd: Optional[int] = None
+        self._wake_class_name: Optional[str] = None
         # 帧调度守卫：已有动画帧定时器在途时重复 schedule_repaint 为 no-op
         self._frame_timer_active = False
         self._scale_factor = 1.0
-        self._title_bar_visible = True
-        self._drag_regions = None  # List[Rect]（逻辑像素，客户区坐标）
+        self._title_bar_visible: Optional[bool] = True
+        self._drag_regions: Optional[List[Rect]] = None  # 逻辑像素，客户区坐标
         self._file_drop_enabled = False
         self._current_dpi = dpi  # 当前 DPI（用于检测变化）
-        self._last_monitor = None  # HMONITOR 上次所在显示器
+        self._last_monitor: Optional[int] = None  # HMONITOR 上次所在显示器
         self._tracking_mouse_leave = False  # WM_MOUSELEAVE 追踪是否已武装（TME_LEAVE 一次性）
 
         # 【关键】不使用 WS_VISIBLE，避免窗口创建后立即接收事件
@@ -545,7 +545,7 @@ class WindowsWindow(IWindow):
                     user32.ReleaseDC(None, hdc)
 
             # 标准 DPI 是 96
-            scale = dpi / 96.0
+            scale = float(dpi) / 96.0
             self._wm._dpi_scale = scale
             return scale
         except Exception:
@@ -613,7 +613,7 @@ class WindowsWindow(IWindow):
             user32.ReleaseDC(self._hwnd, hdc)
             if refresh_rate <= 1:
                 return 60
-            return refresh_rate
+            return int(refresh_rate)
         return 60
 
     def get_refresh_rate(self) -> int:
@@ -850,7 +850,7 @@ class WindowsWindow(IWindow):
         Returns:
             如果窗口可见返回 True，否则返回 False
         """
-        return user32.IsWindowVisible(self._hwnd) != 0
+        return bool(user32.IsWindowVisible(self._hwnd) != 0)
 
     def is_minimized(self) -> bool:
         """检查窗口是否最小化
@@ -859,7 +859,7 @@ class WindowsWindow(IWindow):
             如果窗口最小化返回 True，否则返回 False
         """
         style = _GetWindowLong(self._hwnd, GWL_STYLE)
-        return (style & WS_MINIMIZE) != 0
+        return bool((style & WS_MINIMIZE) != 0)
 
     def is_maximized(self) -> bool:
         """检查窗口是否最大化
@@ -869,7 +869,7 @@ class WindowsWindow(IWindow):
         """
         # 使用 GetWindowLong 获取窗口样式
         style = _GetWindowLong(self._hwnd, GWL_STYLE)
-        return (style & WS_MAXIMIZE) != 0
+        return bool((style & WS_MAXIMIZE) != 0)
 
     def enter_fullscreen(self):
         """进入全屏模式（安全的全屏实现）"""
@@ -1053,7 +1053,7 @@ class WindowsWindow(IWindow):
                 error_code = windll.kernel32.GetLastError()
                 logger.error("Failed to set window opacity: %s", error_code)
 
-            return result != 0
+            return bool(result != 0)
         except Exception as e:
             logger.error("Window opacity error: %s", e)
             return False
@@ -1127,7 +1127,7 @@ class WindowsWindow(IWindow):
         try:
             ex_style = _GetWindowLong(self._hwnd, GWL_EXSTYLE)
             # WS_EX_TOPMOST = 0x00000008
-            return (ex_style & 0x00000008) != 0
+            return bool((ex_style & 0x00000008) != 0)
         except Exception as e:
             logger.error("Error checking window topmost: %s", e)
             return False
@@ -1190,7 +1190,7 @@ class WindowsWindow(IWindow):
         WS_CAPTION = 0x00C00000
         try:
             style = _GetWindowLong(self._hwnd, GWL_STYLE)
-            return (style & WS_CAPTION) != 0
+            return bool((style & WS_CAPTION) != 0)
         except Exception as e:
             logger.error("Error checking title bar visibility: %s", e)
             return True
@@ -1277,7 +1277,7 @@ class WindowsWindow(IWindow):
         try:
             # 获取当前前景窗口
             foreground = user32.GetForegroundWindow()
-            return foreground == self._hwnd
+            return bool(foreground == self._hwnd)
         except Exception as e:
             logger.error("Error checking focus: %s", e)
             return False
@@ -1527,12 +1527,12 @@ class WindowsWindow(IWindow):
             new_x = int(target.work_rect.x + rel_x * target.work_rect.width)
             new_y = int(target.work_rect.y + rel_y * target.work_rect.height)
         else:
-            new_x = target.work_rect.x
-            new_y = target.work_rect.y
+            new_x = int(target.work_rect.x)
+            new_y = int(target.work_rect.y)
 
         # 确保不超出目标工作区
-        new_x = max(target.work_rect.x, min(new_x, target.work_rect.right - cur_w))
-        new_y = max(target.work_rect.y, min(new_y, target.work_rect.bottom - cur_h))
+        new_x = max(int(target.work_rect.x), min(new_x, int(target.work_rect.right) - cur_w))
+        new_y = max(int(target.work_rect.y), min(new_y, int(target.work_rect.bottom) - cur_h))
 
         user32.SetWindowPos(
             self._hwnd,
@@ -1843,16 +1843,20 @@ class WindowsWindow(IWindow):
                     return 0
 
             # 第4步：未处理的消息交给默认窗口过程
-            return user32.DefWindowProcW(
-                ctypes.c_void_p(self._hwnd), ctypes.c_uint(msg), ctypes.c_void_p(wparam), ctypes.c_void_p(lparam)
+            return int(
+                user32.DefWindowProcW(
+                    ctypes.c_void_p(self._hwnd), ctypes.c_uint(msg), ctypes.c_void_p(wparam), ctypes.c_void_p(lparam)
+                )
             )
         except Exception:
             # ✅ WndProc 中任何异常都不能向外抛（ctypes 会吞掉异常并返回 0，
             # 对 WM_NCHITTEST 等消息返回 0 = HTNOWHERE 会导致窗口无法操作）。
             # 记录日志后回退到 DefWindowProcW，确保窗口保持响应。
             logger.error("[WndProc] Error dispatching message 0x%04X (wparam=0x%X)", msg, wparam, exc_info=True)
-            return user32.DefWindowProcW(
-                ctypes.c_void_p(self._hwnd), ctypes.c_uint(msg), ctypes.c_void_p(wparam), ctypes.c_void_p(lparam)
+            return int(
+                user32.DefWindowProcW(
+                    ctypes.c_void_p(self._hwnd), ctypes.c_uint(msg), ctypes.c_void_p(wparam), ctypes.c_void_p(lparam)
+                )
             )
 
     def _handle_special_message(self, msg: int, wparam: int, lparam: int) -> Optional[int]:
@@ -1939,8 +1943,13 @@ class WindowsWindow(IWindow):
             # ✅ 非客户区（标题栏、边框等）：交给 DefWindowProc 处理
             # HTCLIENT = 1，客户区由我们自行处理
             if hit_test_code != 1:
-                return user32.DefWindowProcW(
-                    ctypes.c_void_p(self._hwnd), ctypes.c_uint(msg), ctypes.c_void_p(wparam), ctypes.c_void_p(lparam)
+                return int(
+                    user32.DefWindowProcW(
+                        ctypes.c_void_p(self._hwnd),
+                        ctypes.c_uint(msg),
+                        ctypes.c_void_p(wparam),
+                        ctypes.c_void_p(lparam),
+                    )
                 )
 
             # ✅ 客户区：直接设置光标，不调用 DefWindowProc

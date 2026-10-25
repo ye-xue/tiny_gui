@@ -301,6 +301,7 @@ gdi32 = windll.gdi32
 kernel32 = windll.kernel32
 ole32 = windll.ole32
 shell32 = windll.shell32
+shcore: Any
 try:
     shcore = windll.shcore
 except (FileNotFoundError, OSError):
@@ -530,7 +531,7 @@ class WindowsWindowManager:
             logger.debug("System DPI Aware failed", exc_info=True)
 
     def register_window_class(
-        self, class_name: str, window_proc: Callable = None, icon_path: Optional[str] = None
+        self, class_name: str, window_proc: Optional[Callable[..., Any]] = None, icon_path: Optional[str] = None
     ) -> bool:
         """
         注册窗口类
@@ -589,7 +590,7 @@ class WindowsWindowManager:
             # 保存WNDPROC引用，防止被垃圾回收
             self._window_procs[class_name] = wnd_proc_func
 
-        return result != 0
+        return bool(result != 0)
 
     # ==================== COM / 任务栏共享资源 ====================
 
@@ -859,4 +860,4 @@ class WindowsWindowManager:
         """
         vk_map = {"left": 0x01, "right": 0x02, "middle": 0x04}
         vk_code = vk_map.get(button, 0x01)
-        return (user32.GetAsyncKeyState(vk_code) & 0x8000) != 0
+        return bool((user32.GetAsyncKeyState(vk_code) & 0x8000) != 0)

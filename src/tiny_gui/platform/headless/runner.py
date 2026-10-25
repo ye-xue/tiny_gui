@@ -13,7 +13,7 @@
 - **可作上下文管理器**：``with HeadlessRunner(window) as runner: ...`` 自动 setup/teardown。
 """
 
-from typing import Optional
+from typing import Literal, Optional
 
 from ...core.events import (
     DpiChangedEvent,
@@ -82,6 +82,7 @@ class HeadlessRunner:
         mount），不注入任何私有属性；``teardown`` 经 ``detach_platform`` 恢复原绑定。
         """
         if self._setup_done:
+            assert self._headless_renderer is not None
             return self._headless_renderer
 
         win = self.window
@@ -120,7 +121,8 @@ class HeadlessRunner:
             finally:
                 win._skip_window_resize = False
             # 同步 renderer 尺寸
-            self._headless_renderer.resize(new_w, new_h)
+            if self._headless_renderer is not None:
+                self._headless_renderer.resize(new_w, new_h)
             # 通知组件层
             win._notify_resize(old_w, old_h, new_w, new_h)
 
@@ -187,7 +189,9 @@ class HeadlessRunner:
         if reset and self._headless_renderer is not None:
             self._headless_renderer.paint_context.reset()
         self.window.on_paint_requested(self.window.hwnd)
-        return self._headless_renderer.paint_context
+        renderer = self._headless_renderer
+        assert renderer is not None
+        return renderer.paint_context
 
     # ==================== 事件分发 ====================
 
@@ -196,7 +200,7 @@ class HeadlessRunner:
         event_type: EventType,
         x: int,
         y: int,
-        button: str = "left",
+        button: Literal["left", "right", "middle"] = "left",
         click_count: int = 1,
         shift: bool = False,
         ctrl: bool = False,
@@ -248,7 +252,7 @@ class HeadlessRunner:
             return
         self.window.handle_char_input(ord(char))
 
-    def click(self, x: int, y: int, button: str = "left") -> None:
+    def click(self, x: int, y: int, button: Literal["left", "right", "middle"] = "left") -> None:
         """在 ``(x, y)`` 模拟一次完整点击：MOUSE_DOWN → MOUSE_UP。
 
         ``Window._synthesize_click_event`` 会在 MOUSE_UP 后自动派发 MOUSE_CLICK。
@@ -256,7 +260,7 @@ class HeadlessRunner:
         self.dispatch_mouse(EventType.MOUSE_DOWN, x, y, button=button)
         self.dispatch_mouse(EventType.MOUSE_UP, x, y, button=button)
 
-    def double_click(self, x: int, y: int, button: str = "left") -> None:
+    def double_click(self, x: int, y: int, button: Literal["left", "right", "middle"] = "left") -> None:
         """模拟双击：两次 click（间隔 < CLICK_INTERVAL=0.5s）。"""
         self.click(x, y, button=button)
         self.click(x, y, button=button)
@@ -284,7 +288,9 @@ class HeadlessRunner:
         """调整窗口尺寸：更新 HeadlessWindow.set_size 触发 _on_resized → Window._notify_resize。"""
         if not self._setup_done:
             raise RuntimeError("HeadlessRunner.setup() must be called before resize()")
-        self._headless_window.set_size(int(new_width), int(new_height))
+        window = self._headless_window
+        assert window is not None
+        window.set_size(int(new_width), int(new_height))
         # 标记需要重新布局，下一帧会重新 layout
         self.window._needs_layout = True
 
