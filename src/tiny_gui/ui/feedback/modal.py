@@ -37,7 +37,7 @@ class Modal(_AnimatedOverlayBase):
     - 支持自定义遮罩颜色和透明度
     - 支持 on_click_mask 回调，由调用方控制关闭行为
     - 显示/隐藏淡入淡出过渡动画（无动画环境时直接跳变）
-    - 注册到 Overlay 栈的 modal 层级（由 _OverlayComponentBase 自动管理）
+    - 默认放置到 ``modal`` 命名层（``OverlayComponent`` 惰性 adopt）
 
     用法：
         modal = Modal(child=MyContent())
@@ -46,7 +46,7 @@ class Modal(_AnimatedOverlayBase):
 
     """
 
-    _overlay_layer_name = "modal"
+    default_layer = "modal"
 
     # ── 声明式属性（reactive_attr）──
     close_on_click = reactive_attr(default=False, invalidates=None)

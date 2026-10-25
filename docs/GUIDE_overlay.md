@@ -1,9 +1,8 @@
-# 浮层指南（Overlay）—— 0.8 目标 API 草稿
+# 浮层指南（Overlay）—— 0.8 API
 
-> **状态：草稿（O0.3，2026-10-25）。** 本文是 0.8 目标 API 的契约说明，
-> 随 O1–O4 实现在代码中落地，O6.2 定稿；当前 0.7 实现（`ContentStack` /
-> `OverlayManager` / `_OverlayComponentBase`）见 `GUIDE_content_stack.md`，
-> 该模型将在 0.8 删除。
+> **状态：实现已落地（O1–O5，2026-10-25）；O6.2 定稿。** 本文是 0.8 浮层 API 的
+> 契约说明：一棵声明树 + `OverlayHost` 组件 + 命名层 + `layer=` + 句柄/服务。
+> 0.7 的栈/管理器公开面已删除，旧指南改为迁移重定向页。
 >
 > 决策依据：[ADR 0004](adr/0004-overlay-order-authority.md)。
 > 迁移对照：[MIGRATION_0.8.md](MIGRATION_0.8.md)（O5.4 生成）。
@@ -219,9 +218,9 @@ OverlayPlacement(
 
 | 错误 | 正确做法 |
 |:---|:---|
-| `window.content_stack.push(...)` | 用 `layer=` / `Overlay` / `window.show_overlay` |
-| `window.overlay_manager` | 不存在；宿主用 `OverlayHost` 组件 |
-| 类属性 `_overlay_layer_name = "modal"` | `default_layer = "modal"`（或构造参数 `layer=`） |
+| 手工入栈 / 出栈（0.7 栈 API，已删除） | 用 `layer=` / `Overlay` / `window.show_overlay` |
+| 读取窗口上的旧栈/管理器只读属性（已删除） | 宿主用 `OverlayHost` 组件（`window.overlay_host`） |
+| 用私有类属性声明浮层身份（已删除） | `default_layer = "modal"`（或构造参数 `layer=`） |
 | 为全局提示把 `Message()` 塞进树 | `window.message.success(...)` |
 | 页面级浮层不带 owner | `owner=page`（或声明在页面内） |
 | 同一实例既 inline 又 overlay | 先 `dispose()` 再以另一种方式创建 |

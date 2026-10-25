@@ -15,7 +15,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode
-from ..feedback._overlay_base import _OverlayComponentBase
+from ..feedback._overlay_base import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
 
 
@@ -110,7 +110,7 @@ _ARROW_SIZE = 12.0      # 子菜单箭头尺寸
 _AUTO_CLOSE_DELAY_MS = 250  # 鼠标移出所有浮层区域后延迟关闭（防面板间隙闪烁）
 
 
-class _MenuPanelOverlay(_OverlayComponentBase):
+class _MenuPanelOverlay(OverlayComponent):
     """一层弹出子菜单面板（独立锚定浮层条目）。
 
     每个面板由 ``OverlayLayer`` 按 ``overlay_placement`` 参与正常 layout pass：
@@ -123,8 +123,8 @@ class _MenuPanelOverlay(_OverlayComponentBase):
     面板在局部 (0, 0) 坐标系绘制，鼠标事件读取 ``event.local_x/local_y``。
     """
 
-    # Menu 显式管理多级面板的入栈/出栈，不使用基类自注册
-    _overlay_layer_name = None
+    # Menu 显式管理多级面板的 adopt/release，不使用默认层
+    default_layer = None
 
     def __init__(
         self,

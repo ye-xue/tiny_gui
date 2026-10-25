@@ -28,7 +28,7 @@ import pytest
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import BoxConstraints, Column, Component, Container, Dialog, Message, Text, Window
-from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
+from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 
 pytestmark = pytest.mark.characterization
 
@@ -59,10 +59,10 @@ class _Probe(Component):
         self.request_layout()
 
 
-class _DeclaredPanel(_OverlayComponentBase):
+class _DeclaredPanel(OverlayComponent):
     """声明式浮层：``default_layer`` 的 v0.7.0 等价物（类属性 + 挂载自注册）。"""
 
-    _overlay_layer_name = "modal"
+    default_layer = "modal"
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -230,7 +230,7 @@ class TestOwnerCascadeBaseline:
 
 class TestDeclaredOverlayBaseline:
     def test_declared_but_hidden_overlay_does_not_occupy_layer(self, headless_runner):
-        """O1.3：``_OverlayComponentBase`` 挂载不建层，首次 ``show()`` 才 adopt。
+        """O1.3：``OverlayComponent`` 挂载不建层，首次 ``show()`` 才 adopt。
 
         声明但从未显示的浮层不占层、不参与栈/命中；show 后才出现在层内。
         """

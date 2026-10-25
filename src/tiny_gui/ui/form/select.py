@@ -17,7 +17,7 @@ from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import Down, Up
 from ..enums import ComponentSize, ScrollbarMode, ScrollPhysics, TooltipPosition
-from ..feedback._overlay_base import _OverlayComponentBase
+from ..feedback._overlay_base import OverlayComponent
 from ..layouts import Column, Container, Expanded, ListView, Row, SizedBox
 from ..overlay.placement import OverlayPlacement, OverlaySide
 
@@ -44,7 +44,7 @@ class SelectOption:
         return f"SelectOption(label={self.label!r}, value={self.value!r})"
 
 
-class _SelectOverlay(_OverlayComponentBase):
+class _SelectOverlay(OverlayComponent):
     """
     下拉覆盖层组件（锚定面板）
 
@@ -65,8 +65,8 @@ class _SelectOverlay(_OverlayComponentBase):
             └── ...
     """
 
-    # Select 显式 push/pop（需要与焦点/过滤框生命周期联动），不自动注册
-    _overlay_layer_name = None
+    # Select 显式 adopt/release（需要与焦点/过滤框生命周期联动），不使用默认层
+    default_layer = None
 
     def __init__(self, select: "Select"):
         super().__init__()

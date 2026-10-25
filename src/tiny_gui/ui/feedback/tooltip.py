@@ -14,7 +14,7 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import TooltipPosition
-from ..feedback._overlay_base import _OverlayComponentBase
+from ..feedback._overlay_base import OverlayComponent
 from ..overlay.placement import (
     AnchorRect,
     OverlayPlacement,
@@ -23,7 +23,7 @@ from ..overlay.placement import (
 )
 
 
-class _TooltipBubble(_OverlayComponentBase):
+class _TooltipBubble(OverlayComponent):
     """Tooltip 锚定气泡（独立浮层条目）。
 
     尺寸由内容测量 + ``OverlayLayer`` 约束决定；位置由 ``OverlayPlacement``
@@ -31,8 +31,8 @@ class _TooltipBubble(_OverlayComponentBase):
     后解析出的实际方向（``on_overlay_side_resolved``），翻转后仍指向锚点。
     """
 
-    # Tooltip 由宿主显式 push/pop，不使用基类自注册
-    _overlay_layer_name = None
+    # Tooltip 由宿主显式 adopt/release（不使用基类默认层）
+    default_layer = None
     overlay_placement: OverlayPlacement
 
     def __init__(self, tooltip: "Tooltip"):

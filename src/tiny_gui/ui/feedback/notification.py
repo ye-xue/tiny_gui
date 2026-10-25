@@ -20,7 +20,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessageType, NotificationPosition
-from ._overlay_base import _OverlayComponentBase
+from ._overlay_base import OverlayComponent
 
 
 class NotificationItem:
@@ -52,7 +52,7 @@ class NotificationItem:
         self._type = Component.convert_enum(value, MessageType)
 
 
-class Notification(_OverlayComponentBase):
+class Notification(OverlayComponent):
     """
     通知提醒框组件
 
@@ -70,8 +70,8 @@ class Notification(_OverlayComponentBase):
 
     """
 
-    # 注册到浮层栈的 notification 层级（由 _OverlayComponentBase 自动管理）
-    _overlay_layer_name = "notification"
+    # 默认放置到 notification 命名层（由 OverlayComponent 惰性 adopt）
+    default_layer = "notification"
 
     # ── 声明式属性（reactive_attr）──
     position = reactive_attr(

@@ -14,7 +14,7 @@ ADR 0004 §5 不变量 1/2/6：每个组件有 ``logical_parent``（声明关系
 from tiny_gui.core import create_context, use_context
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import BoxConstraints, Column, Component, Padding, Provider, Text, Window
-from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
+from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 
 CTX = create_context("default")
 
@@ -42,8 +42,8 @@ class _Box(_BoxMixin, Component):
     pass
 
 
-class _Panel(_BoxMixin, _OverlayComponentBase):
-    _overlay_layer_name = "modal"
+class _Panel(_BoxMixin, OverlayComponent):
+    default_layer = "modal"
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

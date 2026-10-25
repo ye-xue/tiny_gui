@@ -13,14 +13,14 @@
 import pytest
 
 from tiny_gui.ui import BoxConstraints, Column, Container, Message, Text, Window
-from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
+from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 from tiny_gui.ui.overlay import OverlayHost
 
 
-class _Panel(_OverlayComponentBase):
+class _Panel(OverlayComponent):
     """默认不可见的浮层组件（惰性采用路径）。"""
 
-    _overlay_layer_name = "modal"
+    default_layer = "modal"
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

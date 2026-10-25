@@ -24,7 +24,7 @@ from ..display import Text
 from ..display.icon import Icon
 from ..display.icons import ClockCircle
 from ..enums import ComponentSize
-from ..feedback._overlay_base import _OverlayComponentBase
+from ..feedback._overlay_base import OverlayComponent
 from ..layouts import Container, Expanded, Row, SizedBox
 from ..overlay.placement import OverlayPlacement, OverlaySide
 
@@ -77,15 +77,15 @@ def parse_with_format(text: str, fmt: str, fallbacks: Sequence[str] = ()) -> Opt
     return None
 
 
-class _PickerOverlay(_OverlayComponentBase):
+class _PickerOverlay(OverlayComponent):
     """选择器锚定浮层：面板参与正常 layout pass，点击面板外关闭。
 
     面板尺寸由内容 + 约束决定（不再读取 root 尺寸手工定位）；
     翻转 / 夹取 / resize 跟随由 ``OverlayPlacement`` 统一解析。
     """
 
-    # 选择器显式 push/pop（与触发器焦点/面板显隐联动），不使用基类自注册
-    _overlay_layer_name = None
+    # 选择器显式 adopt/release（与触发器焦点/面板显隐联动），不使用默认层
+    default_layer = None
 
     def __init__(self, picker: "_BasePicker"):
         super().__init__()

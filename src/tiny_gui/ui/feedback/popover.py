@@ -12,7 +12,7 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
-from ..feedback._overlay_base import _OverlayComponentBase
+from ..feedback._overlay_base import OverlayComponent
 from ..overlay.placement import (
     OverlayPlacement,
     OverlaySide,
@@ -20,15 +20,15 @@ from ..overlay.placement import (
 )
 
 
-class _PopoverBubble(_OverlayComponentBase):
+class _PopoverBubble(OverlayComponent):
     """Popover 锚定气泡（独立浮层条目）。
 
     尺寸由标题/正文内容测量 + ``OverlayLayer`` 约束决定；位置与翻转/夹取由
     ``OverlayPlacement`` 统一解析。箭头方向取解析后的实际方向。
     """
 
-    # Popover 由宿主显式 push/pop，不使用基类自注册
-    _overlay_layer_name = None
+    # Popover 由宿主显式 adopt/release（不使用基类默认层）
+    default_layer = None
     overlay_placement: OverlayPlacement
 
     def __init__(self, popover: "Popover"):

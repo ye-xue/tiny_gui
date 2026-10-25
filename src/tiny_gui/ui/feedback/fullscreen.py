@@ -11,10 +11,10 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ._overlay_base import _OverlayComponentBase
+from ._overlay_base import OverlayComponent
 
 
-class Fullscreen(_OverlayComponentBase):
+class Fullscreen(OverlayComponent):
     """
     全屏组件
 
@@ -25,7 +25,7 @@ class Fullscreen(_OverlayComponentBase):
     - 子组件填充整个屏幕（无遮罩层）
     - 自动管理窗口全屏状态
     - 支持 ESC 键退出
-    - 注册到最高 Z 轴层级（由 _OverlayComponentBase 自动管理浮层栈注册）
+    - 默认放置到 ``fullscreen`` 命名层（由 OverlayComponent 惰性 adopt）
     - 支持响应式绑定（active / visible 均可接收 Signal getter）
 
     用法：
@@ -40,7 +40,7 @@ class Fullscreen(_OverlayComponentBase):
         set_active(True)  # 自动进入全屏
     """
 
-    _overlay_layer_name = "fullscreen"
+    default_layer = "fullscreen"
 
     # ── 声明式属性（reactive_attr）──
     background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")

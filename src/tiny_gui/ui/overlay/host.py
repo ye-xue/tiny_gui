@@ -748,11 +748,11 @@ class OverlayHost(Component):
     def _apply_visibility(component: Component, visible: bool) -> None:
         """按浮层语义切换可见性。
 
-        ``_OverlayComponentBase`` 子类经 ``_apply_overlay_visibility`` 走
+        ``OverlayComponent`` 子类经 ``_set_overlay_visible`` 走
         ``show()`` / ``hide()``（触发 ``_on_show`` / ``_on_hide`` 与过渡动画）；
         普通组件直接设置 ``visible``。
         """
-        apply = getattr(component, "_apply_overlay_visibility", None)
+        apply = getattr(component, "_set_overlay_visible", None)
         if callable(apply):
             apply(visible)
             return

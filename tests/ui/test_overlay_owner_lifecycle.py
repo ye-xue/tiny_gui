@@ -3,7 +3,7 @@
 浮层被宿主（OverlayHost）移入独立 ``OverlayLayer`` 后，渲染父组件不再是
 声明者。本模块验证「渲染父组件与生命周期所有者分离」后的行为：
 
-- 自注册浮层（Modal / Notification 等 ``_OverlayComponentBase``）以声明父组件
+- 自注册浮层（Modal / Notification 等 ``OverlayComponent``）以声明父组件
   为 owner：路由切换 / 页面卸载时级联销毁，不残留可见层；
 - shell/窗口级浮层不随页面切换销毁；
 - 出栈但仍保留层的隐藏浮层同样随 owner 销毁；
@@ -15,16 +15,16 @@ import pytest
 
 from tiny_gui.core import Router
 from tiny_gui.ui import Column, Container, Portal, RouterView, Select, Text, Window
-from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
+from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 
 # O0.2 行为基线：owner 级联语义（迁移到新 API 时改写，不绕过）
 pytestmark = pytest.mark.characterization
 
 
-class _Panel(_OverlayComponentBase):
+class _Panel(OverlayComponent):
     """自注册浮层：modal 语义层，挂载时注册到窗口浮层栈。"""
 
-    _overlay_layer_name = "modal"
+    default_layer = "modal"
 
 
 class _PageWithPanel(Column):

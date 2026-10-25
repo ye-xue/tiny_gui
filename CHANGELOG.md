@@ -131,6 +131,13 @@
   - 迁移：`show_overlay` 取代手工入栈，`host.release` 取代出栈，`host.dispose` 取代销毁；旧栈集成测试替换为 `test_host_window_integration.py`（12）
   - 门禁：ruff 0 / mypy 0（202 文件）/ pytest 5455 passed, 18 skipped, 2 xfailed；基准 52 指标 0 回归（P99 单轮尾噪复跑 3 次 0 回归）
 
+- **移除旧浮层基类 / 类属性魔法（O5.2）**：
+  - `_OverlayComponentBase` 由公开 `OverlayComponent` 取代（导出 `tiny_gui.ui.OverlayComponent`）：只保留 `show/hide/close/toggle/is_open` + 声明式 `open` + `default_layer`，不再负责排序/布局/命中
+  - 删除 `_overlay_layer_name` 类属性与 `effective_layer` 覆盖：Modal / Fullscreen / Message / Notification 改用 `default_layer`；Drawer 与 Select/Picker/Menu/Tooltip/Popover 内部面板显式 `default_layer = None`
+  - 删除 `_apply_overlay_visibility`，宿主统一调用 `_set_overlay_visible`（Message 重写以区分"新增消息"与"宿主显隐"）
+  - 新增 `test_overlay_component.py`（9）；迁移测试浮层类；`test_public_api` 最后 2 个 xfail 转正（0 xfailed）
+  - 门禁：ruff 0 / mypy 0（202 文件）/ pytest 5467 passed, 18 skipped, 0 xfailed；基准 52 指标 0 回归
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

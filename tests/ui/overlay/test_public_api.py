@@ -257,13 +257,19 @@ class TestLegacyPublicSurfaceRemoved:
         assert not hasattr(overlay_pkg, "OverlayManager")
         assert "OverlayManager" not in getattr(overlay_pkg, "__all__", ())
 
-    @PENDING
-    def test_overlay_component_base_removed(self):
+    def test_overlay_component_is_public_base(self):
+        from tiny_gui.ui import Modal, OverlayComponent
+
+        assert issubclass(Modal, OverlayComponent)
+
+    def test_legacy_overlay_base_import_fails(self):
         with pytest.raises(ImportError):
             from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase  # noqa: F401
 
-    @PENDING
     def test_overlay_layer_name_class_attribute_removed(self):
-        from tiny_gui.ui import Modal
+        from tiny_gui.ui import Message, Modal, Notification
 
         assert not hasattr(Modal, "_overlay_layer_name")
+        assert not hasattr(Message, "_overlay_layer_name")
+        assert not hasattr(Notification, "_overlay_layer_name")
+        assert Modal.default_layer == "modal"

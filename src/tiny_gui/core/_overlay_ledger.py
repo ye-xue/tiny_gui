@@ -37,7 +37,7 @@ class _OverlayLedgerEntry:
 
     对应 Flutter 的 OverlayEntry。条目只是元数据，组件本身在窗口组件树中：
     由 ``_OverlayLedger.push`` 交给宿主挂载，或由组件自身在挂载时注册
-    （``_OverlayComponentBase``）。
+    （``OverlayComponent``）。
 
     Attributes:
         component: 浮层组件

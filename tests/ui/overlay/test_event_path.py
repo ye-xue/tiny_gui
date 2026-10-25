@@ -10,7 +10,7 @@
 
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import BoxConstraints, Button, Column, Component, Dialog, Padding, SizedBox, Text, Window
-from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
+from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 from tiny_gui.ui.overlay import OverlayHost
 
 
@@ -27,10 +27,10 @@ class _Probe(Component):
         return
 
 
-class _OverlayProbe(_OverlayComponentBase):
+class _OverlayProbe(OverlayComponent):
     """页面内声明的浮层探针（惰性采用：show() 时才进层）。"""
 
-    _overlay_layer_name = "tooltip"
+    default_layer = "tooltip"
 
     def __init__(self, preferred=(120, 80), **kwargs):
         super().__init__(**kwargs)

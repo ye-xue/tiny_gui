@@ -212,7 +212,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O4.3 | P1 | Select / Menu / Picker 迁移 | O2.4 | [x] |
 | O4.4 | P1 | `Portal` → `Overlay` | O2.1 | [x] |
 | O5.1 | P0 | 删除/隐藏 `ContentStack` / `OverlayManager` 公开面 | O4 完成 | [x] |
-| O5.2 | P1 | 移除 `_OverlayComponentBase` / `_overlay_layer_name` | O4 完成 | [ ] |
+| O5.2 | P1 | 移除 `_OverlayComponentBase` / `_overlay_layer_name` | O4 完成 | [x] |
 | O5.3 | P1 | 死代码 / 测试 / 导出清理 | O5.1–O5.2 | [ ] |
 | O5.4 | P0 | 破坏性发布与迁移指南 | O5.3 | [ ] |
 | O6.1 | P1 | `AGENTS.md` 重写 §1 / §9 / §13 / §20 | O5.3 | [ ] |
@@ -1740,9 +1740,59 @@ pytest: 5455 passed, 18 skipped, 2 xfailed
 
 ### 验收标准
 
-- [ ] 全仓无 `_overlay_layer_name` / `_OverlayComponentBase` 引用；
-- [ ] 显隐/动画/回调行为不回退；
-- [ ] 不再有“类属性决定浮层身份”的魔法。
+- [x] 全仓无 `_overlay_layer_name` / `_OverlayComponentBase` 引用；
+- [x] 显隐/动画/回调行为不回退；
+- [x] 不再有“类属性决定浮层身份”的魔法。
+
+### 实施记录（2026-10-25，O5.2 完成）
+
+**基类收敛**：
+
+- `_OverlayComponentBase` → **`OverlayComponent`**（公开，`tiny_gui.ui` /
+  `tiny_gui.ui.feedback` 导出）；只保留显隐语义（`show/hide/close/toggle/
+  is_open` + 声明式 `open`）与 `default_layer`、惰性 `_ensure_adopted`；
+  不负责排序/布局/命中。
+- 删除 `_overlay_layer_name` 类属性与 `effective_layer` 覆盖：
+  放置身份只由 `layer=` / `default_layer` 决定（`Component.effective_layer`）。
+- 删除 `_apply_overlay_visibility`，宿主统一走 **`_set_overlay_visible`**
+  （唯一入口；Message 重写它避免把宿主显隐当成"新增消息"）。
+- `_AnimatedOverlayBase(OverlayComponent)`；`_register_overlay` /
+  `_unregister_overlay` 从未保留（O1.3 已删自注册）。
+
+**默认层迁移**：
+
+| 组件 | 旧 | 新 |
+|:---|:---|:---|
+| Modal | `_overlay_layer_name = "modal"` | `default_layer = "modal"` |
+| Fullscreen | `"fullscreen"` | `default_layer = "fullscreen"` |
+| Message | `"message"` | `default_layer = "message"` |
+| Notification | `"notification"` | `default_layer = "notification"` |
+| Dialog | `None`（控制器） | `default_layer = "modal"`（单组件） |
+| Drawer | `None` | `default_layer = None`（内联内容，语义不变） |
+| Select/Picker/Menu/Tooltip/Popover 内部面板 | `None` | `default_layer = None`（宿主显式 adopt/release） |
+
+**测试**：
+
+- 新增 `tests/ui/overlay/test_overlay_component.py`（9）：默认层声明、
+  旧类属性/旧基类已删除、惰性 adopt、show/hide/toggle/close 幂等、`open`
+  声明式与 Signal 绑定、宿主 `_set_overlay_visible` 钩子各一次、
+  普通 Component 仍可作浮层；
+- 迁移 adoption / characterization / event_path / lifecycle / logical_parent /
+  owner_lifecycle / overlay_layers 的测试浮层到 `OverlayComponent +
+  default_layer`；
+- `test_public_api` 两个严格 xfail 转为正式用例（0 xfailed）。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 202 source files
+pytest: 5467 passed, 18 skipped, 0 xfailed
+基准:   52 指标 0 回归
+```
+
+**偏差**：`docs/GUIDE_implementation_patterns.md` §13 与 `AGENTS.md` §13
+仍描述旧基类——O6.1 / O6.2 定稿；`docs/GUIDE_overlay.md` 已同步新基类与反例表。
 
 ---
 

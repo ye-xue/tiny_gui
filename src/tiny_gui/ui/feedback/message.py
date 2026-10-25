@@ -14,10 +14,10 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessagePosition, MessageType
-from ._overlay_base import _OverlayComponentBase
+from ._overlay_base import OverlayComponent
 
 
-class Message(_OverlayComponentBase):
+class Message(OverlayComponent):
     """
     消息提示组件
 
@@ -45,8 +45,8 @@ class Message(_OverlayComponentBase):
 
     """
 
-    # 注册到浮层栈的 message 层级（由 _OverlayComponentBase 自动管理）
-    _overlay_layer_name = "message"
+    # 默认放置到 message 命名层（由 OverlayComponent 惰性 adopt）；服务视图同层
+    default_layer = "message"
 
     # 入场/退场动画时长（秒）
     _ANIM_DURATION = 0.3
@@ -188,13 +188,13 @@ class Message(_OverlayComponentBase):
                 self.pending_messages.remove(msg)
                 return
 
-    def _apply_overlay_visibility(self, visible: bool) -> None:
+    def _set_overlay_visible(self, visible: bool) -> None:
         """浮层宿主驱动显隐：``Message.show()`` 语义是"添加一条消息"，
         因此这里直接走基类的可见性切换（不新增消息）。"""
         if visible:
-            _OverlayComponentBase.show(self)
+            OverlayComponent.show(self)
         else:
-            _OverlayComponentBase.hide(self)
+            OverlayComponent.hide(self)
 
     def success(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
         """显示成功消息"""

@@ -13,7 +13,7 @@ import pytest
 
 from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import BoxConstraints, Component, Container, Message, Modal, Text, Window
-from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
+from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 
 
 class _Probe(Component):
@@ -246,7 +246,7 @@ class TestHiddenLayerLifecycle:
         assert win.overlay_host.entry_count == 0
 
 
-class _HookProbe(_OverlayComponentBase):
+class _HookProbe(OverlayComponent):
     """记录 show/hide 钩子调用的浮层组件（不自动注册到栈）。"""
 
     def __init__(self, **kwargs):

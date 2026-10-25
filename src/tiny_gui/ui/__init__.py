@@ -109,6 +109,7 @@ from .feedback import (
     Modal,
     Notification,
     NotificationItem,
+    OverlayComponent,
     Popover,
     SimpleLoading,
     Spinner,
@@ -346,6 +347,7 @@ __all__ = [
     # 窗口组件
     "Window",
     "Overlay",
+    "OverlayComponent",
     "OverlayHandle",
     "OverlayHost",
     "OverlayPlacement",

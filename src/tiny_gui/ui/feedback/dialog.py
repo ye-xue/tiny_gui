@@ -37,8 +37,8 @@ class Dialog(_AnimatedOverlayBase):
     - 声明式开关 ``open=``（Signal getter 自动订阅）
     """
 
-    # 单组件模型（O4.1）：Dialog 自身以默认层 "modal" 采用；无 0.7 自注册层级
-    _overlay_layer_name = None
+    # 单组件模型（O4.1）：Dialog 自身以默认层 "modal" 采用
+    default_layer = "modal"
     #: 默认放置层：``Dialog()`` 走 modal 浮层；显式 ``layer=None`` 时内联渲染（O2.1）
     default_layer = "modal"
 

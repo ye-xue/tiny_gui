@@ -13,21 +13,20 @@
 - 消除各浮层组件中重复的 on_mount/on_unmount 注册逻辑
 - 统一 visible 代理模式，避免 §13 文档中 ``hasattr``/``_root_window`` 防御式检查
   （``request_layout``/``request_repaint`` 已有 ``_is_mounted`` 守卫）
-- 为 Message/Notification 等列表式浮层提供浮层栈注册能力
+- 为 Message/Notification 等服务视图提供惰性 adopt 与显隐语义
 
 子类配置：
-- ``_overlay_layer_name``: 语义层级名称（None 表示不注册到浮层栈，
-  如 Dialog 是控制器（内部 Modal 注册）、Drawer 作为普通内容渲染）
+- ``default_layer`` / ``layer=``: 放置的命名层；None 表示内联渲染（如 Drawer）
 
 子类扩展：
 - ``_on_show()``: 显示时调用（如触发 on_open 回调）
 - ``_on_hide()``: 隐藏时调用（如触发 on_close 回调）
 
 子类可重写：
-- ``visible`` getter/setter：代理到内部子组件状态（如 Dialog → Modal）
-- ``show()`` / ``hide()``：自定义显示/隐藏逻辑（如 Dialog 代理到 Modal，
-  Message 重写 show() 为"显示一条消息"）
-- ``_apply_overlay_visibility()``：浮层宿主驱动显隐时的入口，默认转调
+- ``visible`` getter/setter：代理到内部子组件状态（如内部动画面板）
+- ``show()`` / ``hide()``：自定义显示/隐藏逻辑（如 Message 重写 show()
+  为"显示一条消息"）
+- ``_set_overlay_visible()``：浮层宿主驱动显隐时的唯一入口，默认转调
   ``show()`` / ``hide()``；``show()`` 签名被重定义（Message）时必须重写
 """
 
@@ -103,22 +102,13 @@ def schedule_overlay_destroy(window: "Window", component: Component) -> None:
         destroy_component_from_window(component)
 
 
-class _OverlayComponentBase(Component):
-    """浮层组件基类
+class OverlayComponent(Component):
+    """浮层组件基类（显隐语义 + 默认层，不含排序/布局/命中）
 
     参考 Flutter Overlay + OverlayEntry 模式，统一浮层组件的生命周期管理。
+    放置层由 ``default_layer`` / 显式 ``layer=`` 声明，首次 ``show()`` 惰性 adopt；
     不重写 ``visible`` property，直接复用 ``Component.visible``。
     """
-
-    _overlay_layer_name: Optional[str] = None
-
-    @property
-    def effective_layer(self) -> Optional[str]:
-        """0.7 兼容：未显式 ``layer=`` 且无 ``default_layer`` 时取 ``_overlay_layer_name``。"""
-        layer: Optional[str] = super().effective_layer
-        if layer is None and not self._layer_is_explicit and self.default_layer is None:
-            return self._overlay_layer_name
-        return layer
 
     def _on_layer_changed(self) -> None:
         """放置层变化：已采用的浮层换层 / 显式内联时释放层条目。"""
@@ -221,8 +211,8 @@ class _OverlayComponentBase(Component):
         if refresh is not None:
             refresh()
 
-    def _apply_overlay_visibility(self, visible: bool) -> None:
-        """浮层宿主（``show_overlay`` / 入栈挂载）驱动的可见性切换。
+    def _set_overlay_visible(self, visible: bool) -> None:
+        """浮层宿主驱动的可见性切换（唯一入口）。
 
         默认复用 ``show()`` / ``hide()`` 语义（含 ``_on_show`` / ``_on_hide``
         钩子与子类动画）。``Message`` 把 ``show()`` 重定义为"添加一条消息"，
@@ -236,6 +226,22 @@ class _OverlayComponentBase(Component):
     def close(self):
         """关闭浮层（语义等于 hide）。"""
         self.hide()
+
+    @property
+    def open(self) -> bool:
+        """声明式开关（``open=signal``）：True 显示、False 隐藏。"""
+        return self.visible
+
+    @open.setter
+    def open(self, value: bool):
+        if not getattr(self, "_is_mounted", False):
+            # init 期（kwargs 绑定首次求值）：只记录可见性；挂载时惰性 adopt
+            self._visible = bool(value)
+            return
+        if bool(value):
+            self.show()
+        else:
+            self.hide()
 
     def toggle(self):
         """切换显示/隐藏状态。"""
@@ -265,7 +271,7 @@ class _OverlayComponentBase(Component):
         self.hide()
 
 
-class _AnimatedOverlayBase(_OverlayComponentBase):
+class _AnimatedOverlayBase(OverlayComponent):
     """带显示/隐藏过渡动画的浮层基类（Modal / Drawer 共享）。
 
     消除 Modal/Drawer 中逐字重复的"显示/隐藏驱动动画"样板：

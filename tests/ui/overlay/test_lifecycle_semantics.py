@@ -12,10 +12,10 @@
 from tests.ui.test_window_layers import LayeredHeadlessRenderer
 from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import BoxConstraints, Column, Container, Modal, Text, Window
-from tiny_gui.ui.feedback._overlay_base import _OverlayComponentBase
+from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 
 
-class _Panel(_OverlayComponentBase):
+class _Panel(OverlayComponent):
     """可计数 mount/unmount 的浮层探针。"""
 
     default_layer = "tooltip"
