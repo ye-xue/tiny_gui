@@ -210,7 +210,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O4.1 | P1 | Dialog / Modal / Fullscreen 组件化 | O2.3 | [x] |
 | O4.2 | P1 | Tooltip / Popover 组件化 | O2.4 | [x] |
 | O4.3 | P1 | Select / Menu / Picker 迁移 | O2.4 | [x] |
-| O4.4 | P2 | `Portal` → `Overlay` | O2.1 | [ ] |
+| O4.4 | P1 | `Portal` → `Overlay` | O2.1 | [x] |
 | O5.1 | P0 | 删除/隐藏 `ContentStack` / `OverlayManager` 公开面 | O4 完成 | [ ] |
 | O5.2 | P1 | 移除 `_OverlayComponentBase` / `_overlay_layer_name` | O4 完成 | [ ] |
 | O5.3 | P1 | 死代码 / 测试 / 导出清理 | O5.1–O5.2 | [ ] |
@@ -1620,9 +1620,24 @@ pytest: 5440 passed, 18 skipped, 8 xfailed
 
 ### 验收标准
 
-- [ ] 原有 Portal 用例迁移后通过；
-- [ ] context 保留；
-- [ ] 不再有第二套“声明式入栈”实现。
+- [x] 原有 Portal 用例迁移后通过；
+- [x] context 保留；
+- [x] 不再有第二套“声明式入栈”实现。
+
+### 实施记录（2026-10-25，O4.4 完成）
+
+- `Portal` 改为 `Overlay` 的**兼容子类**（`class Portal(Overlay)`）：
+  - 构造参数保持（`child` / `layer="modal"` / `key`），内部直接委托 Overlay 的
+    adopt/release/dispose 与 context 作用域；
+  - 删除手工 `_push/_pop/_rebuild` 状态机与 `content_stack` 依赖；保留
+    `_pushed`（只读，= `_adopted`）与 `_push/_pop/_rebuild` 薄委托供 0.7 测试/示例过渡。
+- `Overlay` 修正：内部释放统一 `terminal=False`（包装器重挂载可复用 child），
+  child 类型校验（非 Component 抛 TypeError，匹配 0.7 Portal 契约）。
+- 测试：新增 `tests/ui/control_flow/test_portal_overlay_equivalence.py`（7）：
+  Portal 是 Overlay 子类、同层采用、源码不依赖 ContentStack、layer/child 变化重入、
+  重挂载复用 child、Provider context 保留；既有 `test_portal.py` 全部通过。
+- 全量 5479 passed, 18 skipped, 6 xfailed；ruff 0；mypy 0（204 文件）；
+  基准 52 指标 0 回归。
 
 ---
 

@@ -133,6 +133,10 @@ class Overlay(Component):
         if child is None:
             self._adopted = False
             return
+        if not isinstance(child, Component):
+            raise TypeError(
+                f"Overlay child must be a Component, got {type(child).__name__}"
+            )
         layer = self.effective_layer
         if layer is None:
             # 内联：包装器透明，child 作为普通子组件参与布局
@@ -163,7 +167,12 @@ class Overlay(Component):
             )
         self._adopted = True
 
-    def _release_current(self, dispose: bool = False, terminal: bool = True) -> None:
+    def _release_current(self, dispose: bool = False, terminal: bool = False) -> None:
+        """释放当前 child：内部销毁生命周期，不进入终态（包装器可重挂载）。
+
+        ``dispose=True`` 仅表示"连内联 child 也卸载"；是否标记终态由
+        ``terminal`` 控制（用户句柄 dispose 才置 True）。
+        """
         child = self._overlay_child
         if child is None:
             return
