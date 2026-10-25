@@ -944,9 +944,9 @@ class Select(Component):
         self._rebuild_overlay()
 
         if root:
-            root.content_stack.push(
+            root.overlay_host.adopt(
                 overlay,
-                layer_name="dropdown",
+                layer="dropdown",
                 owner=self,
                 placement=overlay.overlay_placement,
                 dismiss_on_outside_click=True,
@@ -968,8 +968,9 @@ class Select(Component):
         self._hide_tooltip()
 
         root = self.get_root_window()
-        if root and hasattr(self, "_overlay"):
-            root.content_stack.pop(self._overlay)
+        overlay = getattr(self, "_overlay", None)
+        if root is not None and overlay is not None:
+            root.overlay_host.release(overlay)
 
         if self._filter_input:
             self._filter_input.set_focus(False)
@@ -992,7 +993,7 @@ class Select(Component):
         if overlay is not None:
             root = self.get_root_window()
             if root is not None:
-                root.content_stack.dispose(overlay)
+                root.overlay_host.dispose(overlay)
             self._overlay = None
         self._dropdown_open = False
         super().on_unmount()

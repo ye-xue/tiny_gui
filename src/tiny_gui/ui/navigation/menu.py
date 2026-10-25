@@ -425,9 +425,9 @@ class _MenuPopupController:
         root = self._menu.get_root_window()
         if root is None:
             return
-        root.content_stack.push(
+        root.overlay_host.adopt(
             panel,
-            layer_name="dropdown",
+            layer="dropdown",
             owner=self._menu,
             placement=panel.overlay_placement,
             dismiss_on_outside_click=panel.overlay_dismiss_on_outside_click,
@@ -436,7 +436,7 @@ class _MenuPopupController:
     def _dispose_panel(self, panel: _MenuPanelOverlay):
         root = self._menu.get_root_window()
         if root is not None:
-            root.content_stack.dispose(panel)
+            root.overlay_host.dispose(panel)
 
     @staticmethod
     def _row_offset(panel: _MenuPanelOverlay, item: "MenuItem") -> float:
@@ -874,14 +874,14 @@ class Menu(Component):
             self.request_repaint()
 
     def _global_wheel_target(self) -> Optional[Component]:
-        """窗口级滚轮监听的挂载点（OverlayManager）。
+        """窗口级滚轮监听的挂载点（OverlayHost）。
 
         ``Window`` 是三阶段事件流的边界节点，自身 ``on()`` 回调不会被派发；
-        ``OverlayManager`` 是内容区与全部浮层的共同祖先，在其捕获阶段注册可
+        ``OverlayHost`` 是内容区与全部浮层的共同祖先，在其捕获阶段注册可
         覆盖窗口内任意组件目标（旧全屏浮层"滚动即收起"行为）。
         """
         root = self.get_root_window()
-        return getattr(root, "overlay_manager", None) if root is not None else None
+        return getattr(root, "overlay_host", None) if root is not None else None
 
     def on_mount(self):
         super().on_mount()

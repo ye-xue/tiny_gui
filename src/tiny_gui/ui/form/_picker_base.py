@@ -405,9 +405,9 @@ class _BasePicker(Component):
         self._rebuild_panel()
         root = self.get_root_window()
         if root is not None:
-            root.content_stack.push(
+            root.overlay_host.adopt(
                 overlay,
-                layer_name="dropdown",
+                layer="dropdown",
                 owner=self,
                 placement=overlay.overlay_placement,
                 dismiss_on_outside_click=True,
@@ -422,7 +422,7 @@ class _BasePicker(Component):
         self.set_cursor(CursorType.ARROW)
         root = self.get_root_window()
         if root is not None and self._overlay is not None:
-            root.content_stack.pop(self._overlay)
+            root.overlay_host.release(self._overlay)
         self._on_panel_closed()
         self.request_repaint()
 
@@ -443,7 +443,7 @@ class _BasePicker(Component):
         if overlay is not None:
             root = self.get_root_window()
             if root is not None:
-                root.content_stack.dispose(overlay)
+                root.overlay_host.dispose(overlay)
             self._overlay = None
         self._panel_visible = False
         super().on_unmount()

@@ -209,7 +209,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O3.5 | P1 | `Window` 服务属性与清理 | O3.2–O3.4 | [x] |
 | O4.1 | P1 | Dialog / Modal / Fullscreen 组件化 | O2.3 | [x] |
 | O4.2 | P1 | Tooltip / Popover 组件化 | O2.4 | [x] |
-| O4.3 | P1 | Select / Menu / Picker 迁移 | O2.4 | [ ] |
+| O4.3 | P1 | Select / Menu / Picker 迁移 | O2.4 | [x] |
 | O4.4 | P2 | `Portal` → `Overlay` | O2.1 | [ ] |
 | O5.1 | P0 | 删除/隐藏 `ContentStack` / `OverlayManager` 公开面 | O4 完成 | [ ] |
 | O5.2 | P1 | 移除 `_OverlayComponentBase` / `_overlay_layer_name` | O4 完成 | [ ] |
@@ -1582,9 +1582,27 @@ pytest: 5440 passed, 18 skipped, 8 xfailed
 
 ### 验收标准
 
-- [ ] Select / Picker / Menu 的定位、键盘、外点关闭、路由切换行为不回退；
-- [ ] 不再需要手工 `owner` / `_register_overlay`；
-- [ ] 嵌套面板 z 序正确。
+- [x] Select / Picker / Menu 的定位、键盘、外点关闭、路由切换行为不回退；
+- [x] 不再需要手工 `owner` / `_register_overlay`；
+- [x] 嵌套面板 z 序正确。
+
+### 实施记录（2026-10-25，O4.3 完成）
+
+- `Select` / `_PickerBase` / `Menu` 的下拉面板打开 / 关闭改走宿主：
+  `overlay_host.adopt(layer="dropdown", owner=..., placement=...,
+  dismiss_on_outside_click=True)` / `release` / `dispose`；
+  `src/` 中已无 `content_stack.push/pop/dispose` 调用点。
+- 生命周期：打开 adopt、关闭 release（层内实例保留可复用）、触发器卸载 dispose；
+  Select/Picker 的 overlay 在 unmount 后置空，重新挂载时重建（终态实例不复用）。
+- Menu：每级面板一个条目（`_MenuPanelOverlay`），打开顺序 = 层内 z 序；
+  `_push` / `_dispose_panel` 改用宿主；窗口级滚轮监听挂载点从
+  `overlay_manager` 改为 `overlay_host`。
+- 定位 / 键盘 / 过滤框 / 焦点 / 滚动跟随 / 外点关闭行为保持（既有 402 个
+  form/navigation 用例通过）。
+- 测试：新增 `tests/ui/form/test_dropdown_migration.py`（5）：Select 打开层/关闭
+  保留层/复用/卸载销毁/外点关闭、TimePicker 面板、Menu 多级面板关闭销毁。
+- 全量 5472 passed, 18 skipped, 6 xfailed；ruff 0；mypy 0（204 文件）；
+  基准 52 指标 0 回归。
 
 ---
 
