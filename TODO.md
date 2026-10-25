@@ -206,7 +206,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O3.2 | P1 | Message / Notification 服务 | O3.1 | [x] |
 | O3.3 | P1 | Loading 服务 | O3.1 | [x] |
 | O3.4 | P1 | Dialog 服务（confirm/info/alert） | O3.1、O4.1 | [x] |
-| O3.5 | P1 | `Window` 服务属性与清理 | O3.2–O3.4 | [ ] |
+| O3.5 | P1 | `Window` 服务属性与清理 | O3.2–O3.4 | [x] |
 | O4.1 | P1 | Dialog / Modal / Fullscreen 组件化 | O2.3 | [x] |
 | O4.2 | P1 | Tooltip / Popover 组件化 | O2.4 | [ ] |
 | O4.3 | P1 | Select / Menu / Picker 迁移 | O2.4 | [ ] |
@@ -1425,9 +1425,24 @@ pytest: 5430 passed, 18 skipped, 8 xfailed
 
 ### 验收标准
 
-- [ ] 四个服务属性可用；
-- [ ] 窗口关闭后无残留服务/定时器/层；
-- [ ] 多 window（headless）隔离。
+- [x] 四个服务属性可用；
+- [x] 窗口关闭后无残留服务/定时器/层；
+- [x] 多 window（headless）隔离。
+
+### 实施记录（2026-10-25，O3.5 完成）
+
+- `window.message` / `notification` / `loading` / `dialog`：只读属性、懒创建
+  （`Window._get_service` 统一错误信息：窗口关闭/服务缺失时抛 `RuntimeError`）。
+- 清理路径统一：`Window.unmount()` 先 `_services.dispose()`（每个服务
+  `dispose_service()` 幂等），`Window.close()` → `_teardown_window_runtime()` →
+  `unmount()`；服务自行清理定时器与宿主层条目。
+- 文档（`docs/GUIDE_overlay.md`）新增「服务的作用域约定」：window 级跨页面、
+  页面级用 `owner=`、可复用组件内禁止 `get_current_window().message` 等、
+  窗口关闭后服务不可用。
+- 测试：新增 `tests/ui/services/test_window_services.py`（7）：四属性懒创建、
+  per-window 隔离、close 全量清理（服务/定时器/层/条目）、unmount 清理、
+  关闭后访问抛错、窗口间 teardown 不影响。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5460 passed, 18 skipped, 6 xfailed。
 
 ---
 

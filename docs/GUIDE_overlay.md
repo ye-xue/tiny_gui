@@ -138,6 +138,17 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | 锚定到触发器 | 组件 + `layer=` + `placement=` |
 | 内联展示 | 普通组件（Alert / 内联 MessageList） |
 
+### 服务的作用域约定
+
+- 服务是 **window 级、跨页面**：路由切换不会销毁 `window.message` / `notification`
+  的条目；它们是「应用级反馈」。
+- **页面级浮层用 owner**：`window.show_overlay(..., owner=page)` /
+  `window.dialog.confirm(..., owner=page)`；页面卸载时级联销毁。
+- **可复用组件内部禁止** `get_current_window().message`（或 `notification` / `loading` /
+  `dialog`）：组件只能通过参数/回调把反馈需求交给页面，由页面决定使用服务还是组件。
+- 服务随窗口销毁：定时器、视图条目、层内实例统一清理；窗口关闭后再访问
+  `window.message` 会抛 `RuntimeError`。
+
 ## 层与 z 序
 
 默认根宿主的层（自底向顶）：

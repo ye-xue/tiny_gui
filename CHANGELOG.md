@@ -102,6 +102,12 @@
   - 与自定义 Dialog 共用同一 `modal` 层与 z 序；`owner` 默认 Window，可传页面（页面卸载即销毁）；关闭后延迟 dispose
   - 新增 `test_dialog_service.py`（11）；门禁：ruff 0 / mypy 0（204 文件）/ pytest 5453 passed, 18 skipped, 6 xfailed
 
+- **Window 服务属性与清理（O3.5）**：
+  - `window.message` / `notification` / `loading` / `dialog` 四个只读属性懒创建；窗口关闭后再访问抛明确 `RuntimeError`
+  - `Window.close()` / `unmount()` 统一 dispose 服务与定时器、宿主层条目；多窗口互不影响
+  - 文档新增「服务的作用域约定」：window 级跨页面、页面级用 `owner=`、可复用组件内禁止 `get_current_window().message`
+  - 新增 `test_window_services.py`（7）；门禁：ruff 0 / mypy 0（204 文件）/ pytest 5460 passed, 18 skipped, 6 xfailed
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0
