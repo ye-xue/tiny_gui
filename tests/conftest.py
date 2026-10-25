@@ -14,6 +14,28 @@ if sys.platform != "win32":
     os.environ.setdefault("TINY_GUI_BACKEND", "headless")
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--windows-gui",
+        action="store_true",
+        default=False,
+        help="运行标记为 windows_gui 的真实 Windows 后端测试（需交互式桌面）",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    """``windows_gui`` 标记默认跳过；CI 只跑 headless 测试。"""
+    if config.getoption("--windows-gui") or os.environ.get("TINY_GUI_REAL_WINDOW_TESTS") == "1":
+        return
+    skip_marker = pytest.mark.skip(
+        reason="真实 Windows 后端测试需交互式桌面：--windows-gui 或 TINY_GUI_REAL_WINDOW_TESTS=1 启用"
+    )
+    for item in items:
+        if "windows_gui" in item.keywords:
+            item.add_marker(skip_marker)
+
+
+
 @pytest.fixture(autouse=True)
 def _reset_current_window():
     """每个测试前后清理单窗口全局引用，避免测试间泄漏。"""
