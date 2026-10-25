@@ -78,10 +78,11 @@ def _routed_window(page_cls, *, shell=None):
 def _assert_overlay_gone(win, component):
     manager = win.overlay_manager
     assert win.content_stack.contains(component) is False
-    assert component not in win.content_stack.host_added
+    assert win.overlay_host.is_overlay_component(component) is False
     assert manager.layer_for(component) is None
     assert component._is_mounted is False
     assert component.parent is None
+    assert component.logical_parent is None
 
 
 # ==================== 页面声明：路由切换级联销毁 ====================
@@ -98,7 +99,7 @@ class TestPageOwnedOverlay:
         panel.show()
         assert win.content_stack.contains(panel)
         assert win.overlay_manager.layer_for(panel) is not None
-        assert win.content_stack.owner_of(panel) is page
+        assert panel.logical_parent is page
 
         router.push("/b")
 
@@ -117,7 +118,7 @@ class TestPageOwnedOverlay:
 
         assert win.content_stack.contains(panel) is False
         assert win.overlay_manager.layer_for(panel) is not None
-        assert panel in win.content_stack.host_added
+        assert win.overlay_host.is_overlay_component(panel) is True
 
         router.push("/b")
 
@@ -149,8 +150,8 @@ class TestPageOwnedOverlay:
         page.panel.show()
         router.push("/b")
 
-        assert win.overlay_manager.dispose_owned_by(page) == 0
-        assert win.content_stack.dispose_owned_by(page) == 0
+        assert win.overlay_host.dispose_owned_by(page) == 0
+        assert win.overlay_host.dispose_owned_by(page) == 0
 
     def test_owner_unmount_without_window_is_safe(self, headless_runner):
         _router, router_view, win = _routed_window(_PageWithPanel)
@@ -184,7 +185,7 @@ class TestShellOwnedOverlay:
         runner.pump_frame()
 
         shell_panel.show()
-        assert win.content_stack.owner_of(shell_panel) is holder["column"]
+        assert shell_panel.logical_parent is holder["column"]
 
         router.push("/b")
 
@@ -200,7 +201,7 @@ class TestShellOwnedOverlay:
 
         overlay = Container(width=10, height=10)
         win.show_overlay(overlay, layer="tooltip")
-        assert win.content_stack.owner_of(overlay) is win
+        assert overlay.logical_parent is win
 
         router.push("/b")
 
@@ -220,7 +221,7 @@ class TestImperativeOwner:
         page = router_view.current_component
         overlay = Container(width=10, height=10)
         win.show_overlay(overlay, layer="tooltip", owner=page)
-        assert win.content_stack.owner_of(overlay) is page
+        assert overlay.logical_parent is page
 
         router.push("/b")
 
@@ -236,7 +237,7 @@ class TestImperativeOwner:
         # 组件未挂树时直接 show_overlay：attach 期间 on_mount 的自注册重入
         # 不得把显式 owner 覆盖为 None
         win.show_overlay(panel, layer="modal", owner=page)
-        assert win.content_stack.owner_of(panel) is page
+        assert panel.logical_parent is page
 
         router.push("/b")
 
@@ -253,7 +254,7 @@ class TestImperativeOwner:
         win.hide_overlay(overlay)
         win.show_overlay(overlay, layer="tooltip")
 
-        assert win.content_stack.owner_of(overlay) is page
+        assert overlay.logical_parent is page
 
         router.push("/b")
 
@@ -272,7 +273,7 @@ class TestExistingOwnersStillCleanup:
         page = router_view.current_component
         child = page.portal.child
         assert win.content_stack.contains(child)
-        assert win.content_stack.owner_of(child) is page.portal
+        assert child.logical_parent is page.portal
 
         router.push("/b")
 
@@ -291,7 +292,7 @@ class TestExistingOwnersStillCleanup:
         dropdown = select._overlay
         assert dropdown is not None
         assert win.content_stack.contains(dropdown)
-        assert win.content_stack.owner_of(dropdown) is select
+        assert dropdown.logical_parent is select
 
         router.push("/b")
 

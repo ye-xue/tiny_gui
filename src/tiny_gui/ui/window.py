@@ -671,8 +671,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             raise TypeError(f"show_overlay expects a Component, got {type(component).__name__}")
         resolved_owner = owner
         if resolved_owner is None:
-            existing_owner = self.content_stack.owner_of(component)
-            resolved_owner = existing_owner if existing_owner is not None else self
+            # 已采用组件保留既有声明者（重复 show 不改变归属）；否则归 Window
+            if self.overlay_host.is_overlay_component(component) and component._logical_parent is not None:
+                resolved_owner = component._logical_parent
+            else:
+                resolved_owner = self
         self.content_stack.push(
             component,
             layer_name=layer,
@@ -686,16 +689,16 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     def hide_overlay(self, component: Component) -> None:
         """隐藏浮层（出栈但不销毁，实例可再次 show；触发组件的 hide 钩子）。"""
-        self.content_stack.pop(component)
+        self.overlay_host.release(component)
 
     def dispose_overlay(self, component: Component) -> None:
-        """销毁浮层（出栈并卸载层子树，触发 unmount）。"""
-        self.content_stack.dispose(component)
+        """销毁浮层（摘层并卸载，触发 unmount）。"""
+        self.overlay_host.dispose(component)
 
     @property
     def overlays(self) -> tuple:
-        """当前浮层组件（按层级从底到顶，只读快照）"""
-        return tuple(entry.component for entry in self.content_stack.entries)
+        """当前浮层组件（z 序：层顺序 + 层内子序，自底向顶，只读快照）"""
+        return tuple(self.overlay_host.active_overlay_components())
 
     def _register_all_events(self, window_manager):
         """递归注册所有子组件事件处理器（委托 WindowEventRouter）"""

@@ -46,13 +46,16 @@
 - dispose 才从层内摘除并卸载组件。
 """
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from ...core import ContentStack
 from ...platform import BASE_LAYER
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 from .placement import OverlayPlacement, OverlaySide
+
+if TYPE_CHECKING:  # pragma: no cover - 仅类型检查（避免运行时循环导入）
+    from .handle import OverlayHandle
 
 #: 默认命名层（自底向顶）。注意：modal 之下是 loading；message/notification
 #: 在 modal 之上、popover/tooltip 之下；需要全局阻塞时把 loading 移到 modal 之上。
@@ -343,6 +346,8 @@ class OverlayHost(Component):
         # layers= 配置序（z 序自底向顶）；配置外兼容层名惰性插入
         self._configured_layers: List[str] = list(DEFAULT_LAYERS if layers is None else layers)
         self._layer_by_name: Dict[str, OverlayLayer] = {}
+        # 采用期重入保护：adopt 内部触发 on_mount 再次 adopt 时只更新元数据
+        self._adopting: set = set()
 
         self._base_layer = BaseLayer()
         if content is not None:
@@ -523,14 +528,164 @@ class OverlayHost(Component):
     @staticmethod
     def of(component: Component) -> "Optional[OverlayHost]":
         """沿 ``logical_parent`` 找最近的宿主（嵌套 host 取最近的）。"""
-        node = component.logical_parent
+        node = getattr(component, "logical_parent", None)
         while node is not None:
             if isinstance(node, OverlayHost):
                 return node
-            node = node.logical_parent
+            node = getattr(node, "logical_parent", None)
         return None
 
+    # ==================== adopt / release / dispose（O1.3） ====================
+
+    def adopt(
+        self,
+        component: Component,
+        *,
+        layer: Optional[str] = None,
+        placement: Optional[OverlayPlacement] = None,
+        barrier: Optional[bool] = None,
+        dismiss_on_outside_click: bool = False,
+        owner: Optional[Component] = None,
+        show: bool = True,
+    ) -> "OverlayHandle":
+        """采用组件到宿主层（幂等；重入只更新元数据，不建第二个层/条目）。
+
+        - 创建/复用命名层 → 挂到层内 → 设置 ``logical_parent`` → mount（若未挂载）；
+        - ``owner`` 是生命周期所有者（声明者）；None 时按声明父 / 根 Window 推断；
+        - 声明但从未 adopt 的组件不占层（惰性采用由组件 ``show()`` 驱动）。
+        """
+        from .handle import OverlayHandle
+
+        if component in self._adopting:
+            # 重入 adopt（如 on_mount 内部再次 adopt）：只同步元数据
+            self._update_entry_metadata(
+                component,
+                layer=layer,
+                placement=placement,
+                barrier=barrier,
+                dismiss_on_outside_click=dismiss_on_outside_click,
+                owner=owner,
+                show=show,
+            )
+            return OverlayHandle(self, component)
+
+        current_layer = self.layer_for(component)
+        entry = self.stack.get_entry(component)
+        if current_layer is not None and entry is None:
+            # release 后再次采用：复用层内实例，只重新入栈（不重新 mount）
+            self.stack.push(
+                component,
+                layer_name=layer or current_layer.name,
+                barrier=barrier,
+                owner=owner if owner is not None else component._logical_parent,
+                placement=placement,
+                dismiss_on_outside_click=bool(dismiss_on_outside_click),
+                show=show,
+            )
+            return OverlayHandle(self, component)
+
+        if current_layer is not None:
+            self._update_entry_metadata(
+                component,
+                layer=layer,
+                placement=placement,
+                barrier=barrier,
+                dismiss_on_outside_click=dismiss_on_outside_click,
+                owner=owner,
+                show=show,
+            )
+            return OverlayHandle(self, component)
+
+        self.stack.push(
+            component,
+            layer_name=layer or self.default_layer or "modal",
+            barrier=barrier,
+            owner=owner,
+            placement=placement,
+            dismiss_on_outside_click=bool(dismiss_on_outside_click),
+            show=show,
+        )
+        return OverlayHandle(self, component)
+
+    def _update_entry_metadata(
+        self,
+        component: Component,
+        *,
+        layer: Optional[str],
+        placement: Optional[OverlayPlacement],
+        barrier: Optional[bool],
+        dismiss_on_outside_click: bool,
+        owner: Optional[Component],
+        show: bool,
+    ) -> None:
+        """同步已采用组件的条目元数据（层/放置/barrier/owner/可见性）。"""
+        entry = self.stack.get_entry(component)
+        current_layer = self.layer_for(component)
+
+        if entry is not None and layer is not None:
+            # 层名以最新 adopt 为准（含 mount 期重入自注册）；barrier 随层默认值重算
+            if current_layer is None or layer != current_layer.name:
+                entry.layer_name = layer
+                if barrier is None:
+                    entry.barrier = LAYER_BARRIER_DEFAULTS.get(layer, False)
+
+        if current_layer is not None and layer is not None and layer != current_layer.name:
+            # 层变化：从旧层摘出、挂到新层（z 序随 band 变化）
+            current_layer.detach(component)
+            new_layer = self._ensure_layer(layer)
+            new_layer.attach(component, placement)
+            current_layer = new_layer
+
+        if placement is not None and current_layer is not None:
+            current_layer.set_placement(component, placement)
+        if entry is not None:
+            if placement is not None:
+                entry.placement = placement
+            if barrier is not None:
+                entry.barrier = bool(barrier)
+            if dismiss_on_outside_click:
+                entry.dismiss_on_outside_click = True
+            if owner is not None:
+                entry.owner = owner
+                component._set_logical_parent(owner)
+
+        if show:
+            self._apply_visibility(component, True)
+        component.request_layout()
+        self.request_layout()
+        self._refresh_interaction()
+
+    def release(self, component: Component) -> None:
+        """出栈并隐藏，**保留层内实例**（可再次 adopt / open）。"""
+        if self.stack.get_entry(component) is not None:
+            self.stack.pop(component)
+            return
+        if self.is_overlay_component(component):
+            self._apply_visibility(component, False)
+            component.request_layout()
+            self.request_layout()
+            self._refresh_interaction()
+
+    def dispose(self, component: Component) -> None:
+        """销毁浮层：摘层 + 卸载 + 断开声明关系（终态）。"""
+        if self.stack.get_entry(component) is not None:
+            self.stack.dispose(component)
+        elif self.is_overlay_component(component):
+            self._dispose_component(component)
+
+    def dispose_owned_by(self, owner) -> int:
+        """沿 ``logical_parent`` 级联销毁 owner 名下的浮层（含出栈保留实例）。"""
+        if owner is None:
+            return 0
+        disposed = 0
+        for child in list(owner.logical_children):
+            if self.is_overlay_component(child):
+                self.dispose(child)
+                disposed += 1
+        return disposed
+
     # ==================== 浮层宿主协议（ContentStack host） ====================
+
 
     def _refresh_interaction(self) -> None:
         """浮层层级/可见性变化后校正焦点、鼠标捕获与悬停态（Window 实现）。"""
@@ -593,11 +748,16 @@ class OverlayHost(Component):
                 previous_parent.detach_child(component)
 
             # 声明关系在 mount 之前写入：on_mount 内的 context 读取与
-            # 晚到 add_child 都能沿 logical_parent 找到声明处
+            # 晚到 add_child 都能沿 logical_parent 找到声明处。
+            # mount 期间的重入 adopt 由 _adopting 守卫（只更新元数据）。
             component._set_logical_parent(declarer)
             if not component._is_mounted:
-                # 先于层挂载：捕获调用方 context 作用域（Portal 的 Context 语义）
-                component.mount()
+                self._adopting.add(component)
+                try:
+                    # 先于层挂载：捕获调用方 context 作用域（Portal 的 Context 语义）
+                    component.mount()
+                finally:
+                    self._adopting.discard(component)
 
             layer = self._ensure_layer(entry.layer_name)
             layer.attach(component, entry.placement)
@@ -646,10 +806,6 @@ class OverlayHost(Component):
             indexed = list(enumerate(layer._children))
             indexed.sort(key=lambda pair: (order.get(pair[1], len(order) + pair[0]), pair[0]))
             layer._children[:] = [child for _index, child in indexed]
-
-    def dispose_owned_by(self, owner) -> int:
-        """销毁 owner 名下的全部浮层（生命周期级联，见 ContentStack.dispose_owned_by）。"""
-        return self.stack.dispose_owned_by(owner)
 
     def _clear_overlay_entries(self) -> None:
         for layer in list(self.layers):

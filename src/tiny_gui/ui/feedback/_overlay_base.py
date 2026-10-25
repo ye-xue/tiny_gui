@@ -82,7 +82,9 @@ def destroy_component_from_window(component: Component) -> None:
     if win is None:
         return
     stack = getattr(win, "content_stack", None)
-    if stack is not None and (stack.contains(component) or component in stack.host_added):
+    host = getattr(win, "overlay_host", None)
+    adopted = host is not None and host.is_overlay_component(component)
+    if stack is not None and (stack.contains(component) or adopted):
         win.dispose_overlay(component)
     else:
         win.remove_child(component)
@@ -121,47 +123,60 @@ class _OverlayComponentBase(Component):
 
     def on_mount(self):
         super().on_mount()
-        self._register_overlay()
+        # 惰性采用（O1.3）：不可见（声明但未 show）的浮层不建层；
+        # 默认可见的容器型浮层（Message / Notification 等）在挂载时即采用，
+        # 保持 0.7 的"随树可见"语义（服务化在 O3.2 接管）。
+        if self._overlay_layer_name is not None and self.visible:
+            self._ensure_adopted()
 
     def on_unmount(self):
-        self._unregister_overlay()
         super().on_unmount()
 
-    def _register_overlay(self):
-        """注册到所属 Window 的浮层栈。"""
+    def _ensure_adopted(self):
+        """确保已采用到最近的 ``OverlayHost``（惰性 adopt 的唯一入口）。
+
+        - ``_overlay_layer_name is None``：本类组件不参与浮层层（内联渲染）；
+        - 未找到宿主时抛明确错误，提示把 ``OverlayHost`` 放进窗口；
+        - 幂等：已采用时只返回宿主，不重复建层。
+        """
         if self._overlay_layer_name is None:
-            return
-        root = self.get_root_window()
-        if root is not None:
-            # 声明者即生命周期所有者：自注册发生在挂载期，此时 parent 仍是声明
-            # 它的组件（宿主随后才把本组件移入独立 OverlayLayer）。parent 为
-            # None（如 show_overlay 直接挂载）时传 None，保留外层 push 的归属。
-            # 注册不隐含显示：push 后由 show() 驱动可见性与过渡动画
-            root.content_stack.push(
+            return None
+        # 延迟导入：反馈层依赖宿主层，但宿主层不得反向依赖反馈层
+        from ..overlay.host import OverlayHost
+
+        host = OverlayHost.of(self)
+        if host is None:
+            root = self.get_root_window()
+            host = getattr(root, "overlay_host", None)
+        if host is None:
+            # 未挂载的组件（单元测试 / 预挂载 show）没有宿主可归：只切可见性。
+            # 已挂载却找不到宿主属于配置错误（窗口没有 OverlayHost）。
+            if getattr(self, "_is_mounted", False):
+                raise RuntimeError(
+                    "浮层组件需要 OverlayHost：请把 OverlayHost 放进窗口，"
+                    "或在该宿主子树内声明组件"
+                )
+            return None
+        if host.layer_for(self) is None or host.stack.get_entry(self) is None:
+            # show=False：可见性由调用方（show()）驱动，避免 _apply_visibility 重入
+            host.adopt(
                 self,
-                layer_name=self._overlay_layer_name,
-                show=False,
-                owner=self.parent,
+                layer=self._overlay_layer_name,
                 placement=self.overlay_placement,
                 dismiss_on_outside_click=self.overlay_dismiss_on_outside_click,
+                show=False,
             )
-
-    def _unregister_overlay(self):
-        """从所属 Window 的浮层栈注销。"""
-        if self._overlay_layer_name is None:
-            return
-        root = self.get_root_window()
-        if root is not None:
-            root.content_stack.pop(self)
+        return host
 
     def show(self):
-        """显示浮层。
+        """显示浮层（惰性采用：首次 show 时才建层）。
 
         幂等：已显示时调用无效果。
         触发 ``_on_show`` 钩子（子类可重写以触发 on_open 等回调）。
         """
         if self.visible:
             return
+        self._ensure_adopted()
         self.visible = True
         self._on_show()
         self._refresh_window_interaction()
@@ -273,9 +288,10 @@ class _AnimatedOverlayBase(_OverlayComponentBase):
         self.request_layout()
 
     def show(self):
-        """显示浮层（显示动画；无动画环境时直接显示）。"""
+        """显示浮层（显示动画；无动画环境时直接显示；首次显示惰性 adopt）。"""
         if self._visible:
             return
+        self._ensure_adopted()
         self._visible = True
         self.request_layout()
         self._on_show()

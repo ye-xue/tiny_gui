@@ -134,6 +134,8 @@ class Message(_OverlayComponentBase):
         Returns:
             消息ID，可用于手动关闭消息
         """
+        # 惰性采用（O1.3）：首次添加消息时把 Message 采用到 "message" 层
+        self._ensure_adopted()
         # 生成唯一消息ID
         self._message_id_counter += 1
         message_id = self._message_id_counter

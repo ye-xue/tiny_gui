@@ -195,7 +195,7 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | O0.3 | P0 | 公开 API 契约与失败测试 | O0.1 | [x] |
 | O1.1 | P0 | `logical_parent` / `logical_children` 与事件/context/生命周期切换 | O0.2 | [x] |
 | O1.2 | P0 | `OverlayHost` + 有序层 + 布局/绘制/命中 | O1.1 | [x] |
-| O1.3 | P0 | adopt / release / dispose + 惰性采用 | O1.2 | [ ] |
+| O1.3 | P0 | adopt / release / dispose + 惰性采用 | O1.2 | [x] |
 | O1.4 | P0 | 命中/焦点/barrier/外点关闭 + 事件路径 | O1.2 | [ ] |
 | O1.5 | P1 | 渲染视觉组与脏区归因 | O1.2 | [ ] |
 | O2.1 | P1 | `layer=` / `Overlay` / `Overlay.of` | O1.3 | [ ] |
@@ -658,15 +658,79 @@ pytest: 5307 passed, 18 skipped, 19 xfailed
 
 ### 验收标准
 
-- [ ] 声明但未 show 的组件不占层；
-- [ ] adopt → release → adopt 复用同一实例与层；
-- [ ] dispose / 声明者卸载 / 窗口关闭三条路径均不泄漏、不双卸载；
-- [ ] 重入 adopt 不产生重复层；
-- [ ] 旧 `_attaching` / `_host_added` / `_owners` 不再需要。
+- [x] 声明但未 show 的组件不占层；
+- [x] adopt → release → adopt 复用同一实例与层；
+- [x] dispose / 声明者卸载 / 窗口关闭三条路径均不泄漏、不双卸载；
+- [x] 重入 adopt 不产生重复层；
+- [x] 旧 `_attaching` / `_host_added` / `_owners` 不再需要。
 
 ### 测试
 
 - `tests/ui/overlay/test_adoption.py`：惰性/复用/重入/回滚/owner/窗口关闭。
+
+### 实施记录（2026-10-25，O1.3 完成）
+
+**实现**：
+
+- `ui/overlay/handle.py`（新）：`OverlayHandle`（`component` / `is_open` / `close` /
+  `dispose` / `to_front` / `to_back`），`to_front/to_back` 复用 `ContentStack`
+  的层内重排（只影响所在命名层）。
+- `OverlayHost` 新增统一动词：
+  - `adopt(component, *, layer, placement, barrier, dismiss_on_outside_click, owner, show)`
+    —— 幂等；已 release（层内保留但无条目）时重新入栈复用实例，不重新 mount；
+  - `release(component)` —— 出栈 + 隐藏，层内实例保留；
+  - `dispose(component)` —— 摘层 + unmount + 断开声明关系（幂等）；
+  - `dispose_owned_by(owner)` —— 沿 `logical_parent` 级联；
+  - `_adopting` 集合保证 adopt 期内重入只更新元数据（move layer / placement /
+    barrier / dismiss / owner），不建第二个条目或层；
+  - `_update_entry_metadata` 支持已采用组件换层（band 变化）与默认 barrier 重算。
+- 惰性采用：`_OverlayComponentBase` 移除 `on_mount` 自注册，新增 `_ensure_adopted()`
+  —— `show()` / `_AnimatedOverlayBase.show()` / `Message.show()` /
+  `Notification.add_item()` 首次调用时才 adopt；`Dialog` 的 Modal 改为首次
+  `show()` / `visible=True` 时注册；`Portal` / Select / Menu / Picker / Tooltip /
+  Popover 仍按打开时机 eager push（本就惰性）。
+- 所有权：`ContentStack` 删除 `_owners` / `_host_added` / `_attaching` 与
+  `owner_of` / `dispose_owned_by` / `host_added`；`Component._detach_from_window`
+  改为沿 `logical_children` 调 `host.dispose_owned_by(self)`，若自身被采用则
+  `host.dispose(self)`（`_is_mounted` 已翻转，不会递归）。`Window.show_overlay`
+  用 `logical_parent` 保留既有声明者，`hide_overlay` / `dispose_overlay` /
+  `overlays` 委托宿主。
+
+**设计取舍（偏差与理由）**：
+
+1. **"声明但未 show 不占层"限定为不可见组件**：默认 `visible=True` 的容器型浮层
+   （Message / Notification）在 `on_mount` 即被采用，保持 0.7「随树可见」语义，
+   避免破坏现有组件；服务化在 O3.2 接管后它们不再需要声明在树里。Modal /
+   Fullscreen / 自定义 `_OverlayComponentBase`（默认不可见或显式 `visible=False`）
+   全部走惰性路径。
+2. **未挂载组件不抛错**：没有窗口/宿主时 `_ensure_adopted` 只切可见性（保留组件
+   单元测试与「预挂载 show」用法）；已挂载但窗口无 `OverlayHost` 才抛明确
+   RuntimeError（O2.1 会固化为公开契约）。
+3. **`handle.py` 提前到 O1.3**：`adopt` 按任务要求返回句柄；O2.2 只需把
+   `window.show_overlay` 切到本类并删除 0.7 句柄，避免二次实现。
+4. **Window 级仍返回旧 `OverlayHandle`**：`ui/overlay_host.py` 的句柄在 O2.2 删除，
+   过渡期两个句柄并存（新代码用 `host.adopt` 返回值）。
+
+**测试**：新增 `tests/ui/overlay/test_adoption.py` 12 用例（惰性 / 默认可见容器 /
+幂等 show / release 复用 / dispose 幂等 / release 后 dispose / 换层 / 句柄动词 /
+重入 / 回滚 / 声明者卸载 / 窗口清理）；迁移 owner 级联断言到 `logical_parent`；
+`test_public_api` 的 adopt 用例转正；characterization 的「声明即占层」翻转为
+惰性基线。全量 5320 passed, 18 skipped, 18 xfailed（+12 新用例、1 xfail 转正）。
+
+**性能**（同机 vs O0.2 基线）：52 指标 0 回归；
+S1_flat_1000 3.44ms（基线 3.67）、S3 6.57ms（7.37）、S9 0.52ms（0.57）、
+S11_50 0.36ms（0.43）、S11_100 0.41ms（0.61）、S12 6.50ms（6.39）。
+
+**遗留**：`ui/overlay_host.py` 旧句柄与 Protocol 待 O2.2/O5.1 删除；
+`window.show_overlay` 尚未切到新句柄。
+
+**门禁实测**：
+
+```text
+ruff:   All checks passed!
+mypy:   Success: no issues found in 197 source files
+pytest: 5320 passed, 18 skipped, 18 xfailed
+```
 
 ---
 

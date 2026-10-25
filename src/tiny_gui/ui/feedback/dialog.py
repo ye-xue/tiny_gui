@@ -172,6 +172,9 @@ class Dialog(_OverlayComponentBase):
             return
         self._visible = value
         if self._modal:
+            if value:
+                # 惰性采用：直接设置 visible=True 也要先注册 Modal 条目
+                self._register_modal()
             self._modal.visible = value
         if getattr(self, "_is_mounted", False):
             self.request_layout()
@@ -371,33 +374,32 @@ class Dialog(_OverlayComponentBase):
             modal.show()
 
     def _dispose_modal(self, modal: Optional[Modal]):
-        """销毁内部 Modal（出栈并从管理器层树卸载；无窗口时本地卸载兜底）。"""
+        """销毁内部 Modal（摘层并卸载；无窗口时本地卸载兜底）。"""
         if modal is None:
             return
         root = modal.get_root_window() or self.get_root_window()
         stack = getattr(root, "content_stack", None) if root is not None else None
-        if stack is not None and (stack.contains(modal) or modal in stack.host_added):
+        host = getattr(root, "overlay_host", None) if root is not None else None
+        adopted = host is not None and host.is_overlay_component(modal)
+        if stack is not None and (stack.contains(modal) or adopted):
             stack.dispose(modal)
             return
         if getattr(modal, "_is_mounted", False):
             modal.unmount()
 
     def _rebuild_modal(self):
-        """重建内部 Modal（属性/主题变化）：保留原先的显示状态。"""
+        """重建内部 Modal（属性/主题变化）：保留原先的显示状态（惰性注册）。"""
         was_visible = self.visible
         self._dispose_modal(self._modal)
         self._build_dialog_content()
-        if self._is_mounted:
-            self._register_modal()
         if was_visible:
             self.show()
         if getattr(self, "_is_mounted", False):
             self.request_layout()
 
     def on_mount(self):
-        """挂载时注册 Modal 条目与主题监听（构建期烘焙的主题色/字号需刷新）。"""
+        """挂载时只注册主题监听；Modal 条目在首次 show() 时惰性采用（O1.3）。"""
         super().on_mount()
-        self._register_modal(show=self._visible)
         theme_manager.add_listener(self._on_theme_changed)
 
     def on_unmount(self):
@@ -409,9 +411,11 @@ class Dialog(_OverlayComponentBase):
         self._rebuild_modal()
 
     def show(self):
-        """显示对话框（代理到内部 Modal）。"""
+        """显示对话框（惰性注册内部 Modal，再代理到其 show）。"""
         if self._modal:
-            self._modal.show()
+            self._register_modal(show=False)
+            if not self._modal.is_open():
+                self._modal.show()
         self._visible = True
         if getattr(self, "_is_mounted", False):
             self.request_layout()

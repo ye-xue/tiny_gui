@@ -26,6 +26,13 @@
   - `Window` 只持有 `overlay_host`；`overlay_manager` / `content_stack` 降为只读过渡属性（O5.1 删除）；`OverlayManager` 仅为兼容别名
   - 门禁：ruff 0 错误 / mypy 0 错误（196 文件）/ pytest 5307 passed, 18 skipped, 19 xfailed；基准 52 指标 0 回归（S11 浮层开关 p95 -28%）
 
+- **浮层 adopt / release / dispose 与惰性采用（O1.3）**：
+  - `OverlayHost` 新增统一动词 `adopt()` / `release()` / `dispose()`（幂等、可重入）与 `OverlayHandle`（`close` / `dispose` / `to_front` / `to_back`）
+  - 惰性采用：声明但未显示的浮层不再占层，`show()` / `open=True` 首次调用才 adopt；Modal / Fullscreen / Dialog 内 Modal 走惰性路径，Message / Notification 默认随挂载采用（保持 0.7 语义，服务化在 O3.2）
+  - 所有权级联改沿 `logical_parent`：`ContentStack` 删除 `_owners` / `_host_added` / `_attaching` 与 `owner_of` / `dispose_owned_by` / `host_added`；`window.overlay_manager.dispose_owned_by` 由宿主实现
+  - `Window.hide_overlay` / `dispose_overlay` / `overlays` 委托宿主；重复 show 保留既有声明者
+  - 门禁：ruff 0 错误 / mypy 0 错误（197 文件）/ pytest 5320 passed, 18 skipped, 18 xfailed；基准 52 指标 0 回归
+
 - **virtual_table mypy 收敛（T5.2）**：
   - 新增 `_typing.py` 的 `VirtualTableHost(Protocol)`（仅 `TYPE_CHECKING`）：声明宿主常量、状态与全部跨 mixin 方法；10 个 mixin 的 200+ 成员改为 `self: "VirtualTableHost"`，替代会被 mypy 拒绝的具体宿主类标注
   - 补 `Optional` 可空状态、`TableColumn` 公开属性注解；修复 `_rebuild_key_index` 死分支、`line_parts` 容器类型等真实问题；新增 `# type: ignore` 为 0

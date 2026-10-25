@@ -1198,7 +1198,7 @@ class Component:
             self._cleanup_after_unmount()
 
     def _detach_from_window(self) -> None:
-        """释放焦点/鼠标捕获并级联销毁本组件名下的浮层。"""
+        """释放焦点/鼠标捕获并沿 ``logical_parent`` 级联销毁名下浮层。"""
         window = self.get_root_window()
         if window is None:
             return
@@ -1208,13 +1208,18 @@ class Component:
         if fm.get_focused() is self:
             fm.clear_focus()
         fm.unregister(self)
-        # 生命周期所有权：浮层被宿主移入独立视觉层后已脱离本组件的
-        # _children，无法随树卸载；按 owner 级联销毁名下浮层（含出栈
-        # 后仍保留层的隐藏条目）。
-        overlay_manager = getattr(window, "overlay_manager", None)
-        dispose_owned = getattr(overlay_manager, "dispose_owned_by", None)
+        # 生命周期所有权（O1.3）：浮层被采用后已脱离本组件的 ``_children``，
+        # 无法随树卸载；按 logical_parent 级联销毁名下浮层（含 release 保留实例）。
+        host = getattr(window, "overlay_host", None)
+        if host is None:
+            host = getattr(window, "overlay_manager", None)
+        dispose_owned = getattr(host, "dispose_owned_by", None)
         if dispose_owned is not None:
             dispose_owned(self)
+        # 自身被宿主采用时：摘层（unmount 已把 _is_mounted 置 False，不会递归）
+        is_overlay_component = getattr(host, "is_overlay_component", None)
+        if host is not None and callable(is_overlay_component) and is_overlay_component(self):
+            host.dispose(self)
 
     def _cleanup_after_unmount(self) -> None:
         """卸载清理段：每一步独立捕获异常，保证后续步骤一定执行。"""

@@ -212,7 +212,7 @@ class TestOwnerCascadeBaseline:
         retained.show()
         win.hide_overlay(retained)  # 出栈但保留层
 
-        assert win.content_stack.owner_of(active) is page
+        assert active.logical_parent is page
         assert win.content_stack.contains(active) is True
         assert win.content_stack.contains(retained) is False
         assert win.overlay_manager.layer_for(retained) is not None
@@ -225,16 +225,14 @@ class TestOwnerCascadeBaseline:
             assert panel._is_mounted is False
 
 
-# ==================== 声明即占层（现状，O1.3 翻转） ====================
+# ==================== 惰性采用（O1.3） ====================
 
 
 class TestDeclaredOverlayBaseline:
-    def test_declared_but_hidden_overlay_occupies_layer_on_mount(self, headless_runner):
-        """**现状基线（O1.3 翻转）**：``_OverlayComponentBase`` 挂载即注册并建层，
-        即使从未 ``show()``。
+    def test_declared_but_hidden_overlay_does_not_occupy_layer(self, headless_runner):
+        """O1.3：``_OverlayComponentBase`` 挂载不建层，首次 ``show()`` 才 adopt。
 
-        目标模型要求「首次 show/open 才 adopt；声明但未显示不占层」，O1.3 完成后
-        本用例应改为断言 ``layer_for(panel) is None``。
+        声明但从未显示的浮层不占层、不参与栈/命中；show 后才出现在层内。
         """
         win, runner = _make_window(headless_runner)
         page = Column(children=[Text("page")])
@@ -246,10 +244,17 @@ class TestDeclaredOverlayBaseline:
         runner.pump_frame()
 
         assert panel.visible is False
-        assert win.overlay_manager.layer_for(panel) is not None
-        assert win.content_stack.contains(panel) is True
-        # 声明但未显示的条目已占层，但不可见 → 不参与命中
+        assert win.overlay_manager.layer_for(panel) is None
+        assert win.content_stack.contains(panel) is False
         assert win.find_component_at(5, 5) is not panel
+
+        panel.show()
+        runner.pump_frame()
+
+        layer = win.overlay_manager.layer_for(panel)
+        assert layer is not None and layer.name == "modal"
+        assert win.content_stack.contains(panel) is True
+        assert win.find_component_at(5, 5) is panel
 
 
 # ==================== 点击外部关闭 ====================
@@ -296,9 +301,9 @@ class TestLifecycleBaseline:
         win.add_child(message)
         runner.pump_frame()
 
-        # 声明的 Message 已占用 message 层（与 TestDeclaredOverlayBaseline 一致）
+        # 兼容行为（O1.3）：默认可见的容器型浮层随挂载采用（服务化在 O3.2）
         layer = win.overlay_manager.layer_for(message)
-        assert layer is not None
+        assert layer is not None and layer.name == "message"
 
         first_id = message.show("第一条")
         message.show("第二条")

@@ -155,7 +155,6 @@ class TestOverlayHostComponent:
         names = [layer.name for layer in host.layers]
         assert names == ["message", "modal", "tooltip"]  # 自底向顶 = z 序
 
-    @PENDING
     def test_overlay_host_adopt_release_dispose(self):
         from tiny_gui.ui.overlay.host import OverlayHost
 

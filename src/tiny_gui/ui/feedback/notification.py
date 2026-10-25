@@ -143,6 +143,8 @@ class Notification(_OverlayComponentBase):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
     def add_item(self, item: NotificationItem):
+        # 惰性采用（O1.3）：首次添加通知时采用到 "notification" 层
+        self._ensure_adopted()
         self._items.append(item)
         # max_count=0 表示不限制（与 Message 一致）；超限时移除最早的通知
         limit = self.max_count
