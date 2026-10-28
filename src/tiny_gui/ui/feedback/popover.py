@@ -3,7 +3,7 @@ Popover 气泡卡片组件
 鼠标点击/悬停时弹出气泡式卡片
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -12,35 +12,20 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
-from ..overlay.component import OverlayComponent
-from ..overlay.placement import (
-    OverlayPlacement,
-    OverlaySide,
-    anchor_edge_point,
-)
+from ..overlay.placement import OverlayPlacement, OverlaySide
+from ._anchored_bubble import _AnchoredBubbleBase, build_bubble_path, wrap_text
 
 
-class _PopoverBubble(OverlayComponent):
+class _PopoverBubble(_AnchoredBubbleBase):
     """Popover 锚定气泡（独立浮层条目）。
 
     尺寸由标题/正文内容测量 + ``OverlayLayer`` 约束决定；位置与翻转/夹取由
     ``OverlayPlacement`` 统一解析。箭头方向取解析后的实际方向。
     """
 
-    # Popover 由宿主显式 adopt/release（不使用基类默认层）
-    default_layer = None
-    overlay_placement: OverlayPlacement
-
     def __init__(self, popover: "Popover"):
-        super().__init__()
+        super().__init__(popover)
         self._popover = popover
-        self._resolved_side = popover.position
-        self.overlay_placement = popover._make_placement()
-
-    def on_overlay_side_resolved(self, side: OverlaySide):
-        if side != self._resolved_side:
-            self._resolved_side = side
-            self.request_repaint()
 
     def _on_overlay_outside_press(self, x: float, y: float):
         self._popover._hide_popover()
@@ -55,7 +40,7 @@ class _PopoverBubble(OverlayComponent):
         t = theme_manager.current_theme
         width = min(float(popover._popover_width), max_width)
         title_h = (t.font_size_lg + 8 + 4) if popover.title else 0
-        lines = _wrap_text(
+        lines = wrap_text(
             popover.content, max(10.0, width - t.popover_padding_h * 2), t.font_size_base
         )
         content_h = len(lines) * (t.font_size_base + 4)
@@ -70,48 +55,11 @@ class _PopoverBubble(OverlayComponent):
     def render(self, context: IGraphicsContext):
         self._popover._render_bubble(context, self.width, self.height, self._resolved_side)
 
-    def _arrow_tip_local(self) -> Tuple[float, float]:
-        rect = self.overlay_placement.anchor_rect()
-        if rect is None:
-            return (self.width / 2.0, self.height / 2.0)
-        bx, by = self.get_absolute_position()
-        tip_x, tip_y = anchor_edge_point(rect, self._resolved_side)
-        return (tip_x - bx, tip_y - by)
-
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        tip_x, tip_y = self._arrow_tip_local()
-        arrow = float(self._popover.ARROW_SIZE)
-        left = min(0.0, tip_x - arrow)
-        top = min(0.0, tip_y - arrow)
-        right = max(self.width + self._popover.SHADOW_OFFSET_X, tip_x + arrow)
-        bottom = max(self.height + self._popover.SHADOW_OFFSET_Y, tip_y + arrow)
+        left, top, width, height = super().paint_bounds()
+        right = max(left + width, self.width + self._popover.SHADOW_OFFSET_X)
+        bottom = max(top + height, self.height + self._popover.SHADOW_OFFSET_Y)
         return (left, top, right - left, bottom - top)
-
-    def find_component_at(self, x: float, y: float):
-        # 纯展示浮层不参与命中（宿主动作由 Popover 自身处理）
-        return None
-
-
-def _wrap_text(text: str, max_width: float, font_size: float) -> List[str]:
-    lines = []
-    current_line = ""
-    current_width = 0.0
-
-    for ch in text:
-        is_chinese = "\u4e00" <= ch <= "\u9fff"
-        char_width = font_size if is_chinese else font_size * 0.6
-
-        if current_width + char_width > max_width and current_line:
-            lines.append(current_line)
-            current_line = ch
-            current_width = char_width
-        else:
-            current_line += ch
-            current_width += char_width
-
-    if current_line:
-        lines.append(current_line)
-    return lines if lines else [""]
 
 
 class Popover(Component):
@@ -383,8 +331,6 @@ class Popover(Component):
         if bubble is None or pw <= 0 or ph <= 0:
             return
 
-        px = 0.0
-        py = 0.0
         tip_x, tip_y = bubble._arrow_tip_local()
 
         # ✅ antd 语义：Popover 浮层 = colorBgElevated + boxShadow + 圆角 borderRadiusLG
@@ -395,68 +341,22 @@ class Popover(Component):
         divider_color = t.border_secondary
         shadow_color = t.shadow_medium_color
 
-        arrow_size = float(self.ARROW_SIZE)
         radius = t.border_radius_lg
 
-        path = context.create_path()
-
-        if side == OverlaySide.TOP:
-            path.move_to(tip_x - arrow_size, py + ph)
-            path.line_to(tip_x, tip_y)
-            path.line_to(tip_x + arrow_size, py + ph)
-            path.line_to(px + pw - radius, py + ph)
-            path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 90, -90)
-            path.line_to(px + pw, py + radius)
-            path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 0, -90)
-            path.line_to(px + radius, py)
-            path.arc_to(Rect(px, py, radius * 2, radius * 2), 270, -90)
-            path.line_to(px, py + ph)
-            path.line_to(tip_x - arrow_size, py + ph)
-        elif side == OverlaySide.BOTTOM:
-            path.move_to(tip_x - arrow_size, py)
-            path.line_to(tip_x, tip_y)
-            path.line_to(tip_x + arrow_size, py)
-            path.line_to(px + pw - radius, py)
-            path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 270, 90)
-            path.line_to(px + pw, py + ph - radius)
-            path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 0, 90)
-            path.line_to(px + radius, py + ph)
-            path.arc_to(Rect(px, py + ph - radius * 2, radius * 2, radius * 2), 90, 90)
-            path.line_to(px, py + radius)
-            path.arc_to(Rect(px, py, radius * 2, radius * 2), 180, 90)
-            path.line_to(tip_x - arrow_size, py)
-        elif side == OverlaySide.LEFT:
-            path.move_to(px + pw, tip_y - arrow_size)
-            path.line_to(tip_x, tip_y)
-            path.line_to(px + pw, tip_y + arrow_size)
-            path.line_to(px + pw, py + ph - radius)
-            path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 0, 90)
-            path.line_to(px + radius, py + ph)
-            path.arc_to(Rect(px, py + ph - radius * 2, radius * 2, radius * 2), 90, 90)
-            path.line_to(px, py + radius)
-            path.arc_to(Rect(px, py, radius * 2, radius * 2), 180, 90)
-            path.line_to(px + pw - radius, py)
-            path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 270, 90)
-            path.line_to(px + pw, tip_y - arrow_size)
-        else:  # RIGHT
-            path.move_to(px, tip_y - arrow_size)
-            path.line_to(tip_x, tip_y)
-            path.line_to(px, tip_y + arrow_size)
-            path.line_to(px, py + ph - radius)
-            path.arc_to(Rect(px, py + ph - radius * 2, radius * 2, radius * 2), 180, -90)
-            path.line_to(px + pw - radius, py + ph)
-            path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 90, -90)
-            path.line_to(px + pw, py + radius)
-            path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 0, -90)
-            path.line_to(px + radius, py)
-            path.arc_to(Rect(px, py, radius * 2, radius * 2), 270, -90)
-            path.line_to(px, tip_y - arrow_size)
-
-        path.close()
+        path = build_bubble_path(
+            context,
+            width=pw,
+            height=ph,
+            tip_x=tip_x,
+            tip_y=tip_y,
+            side=side,
+            arrow_size=float(self.ARROW_SIZE),
+            radius=radius,
+        )
 
         # 阴影底衬（boxShadow 语义）
         shadow_rect = Rect(
-            px + self.SHADOW_OFFSET_X, py + self.SHADOW_OFFSET_Y, pw, ph
+            float(self.SHADOW_OFFSET_X), float(self.SHADOW_OFFSET_Y), pw, ph
         )
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=radius)
 
@@ -469,23 +369,23 @@ class Popover(Component):
         padding_h = t.popover_padding_h
         padding_v = t.popover_padding_v
         content_font_size = t.font_size_base
-        y_cursor = py + padding_v
+        y_cursor = float(padding_v)
 
         if self.title:
             title_font = Font(size=t.font_size_lg, weight=700)
-            title_rect = Rect(px + padding_h, y_cursor, pw - padding_h * 2, t.font_size_lg)
+            title_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, t.font_size_lg)
             context.draw_text(self.title, title_rect, title_font, text_color)
             y_cursor += t.font_size_lg + 8
 
             context.draw_line(
-                px + padding_h, y_cursor - 4, px + pw - padding_h, y_cursor - 4, divider_color, 1
+                padding_h, y_cursor - 4, pw - padding_h, y_cursor - 4, divider_color, 1
             )
 
         content_font = Font(size=content_font_size, weight=400)
-        lines = _wrap_text(self.content, pw - padding_h * 2, content_font_size)
+        lines = wrap_text(self.content, pw - padding_h * 2, content_font_size)
         line_height = content_font_size + 4
         for line in lines:
-            line_rect = Rect(px + padding_h, y_cursor, pw - padding_h * 2, line_height)
+            line_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, line_height)
             context.draw_text(line, line_rect, content_font, text_color)
             y_cursor += line_height
 

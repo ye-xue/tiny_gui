@@ -6,6 +6,10 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **B4 Tooltip/Popover 共享锚定气泡基座**：
+  - 新增 `ui/feedback/_anchored_bubble.py`：`_AnchoredBubbleBase`（放置描述 / 解析方向 / 箭头尖端 / `paint_bounds` / 命中透明）+ `build_bubble_path`（圆角面板 + 箭头轮廓）+ `wrap_text`
+  - `_TooltipBubble` / `_PopoverBubble` 删除重复的 placement、箭头路径与换行代码；触发方式与内容排版保留在各自组件
+  - 新增 14 个 characterization 用例（四方向 / 翻转 / 夹取 / 箭头边界 / 外点关闭 / 响应式 open）
 - **B3 Dialog/Modal 共享遮罩基座**：
   - 新增 `ui/feedback/_modal_surface.py`：`render_mask`（alpha 随动画进度）/ `layout_centered_panel`（浮层居中 / inline shrink-wrap）/ `point_in_panel`（面板命中）
   - `Dialog` / `Modal` 删除重复的遮罩绘制、居中布局与命中计算；遮罩关闭策略保留在各自组件

@@ -141,7 +141,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | B1 | 浮层生命周期动词/状态统一 | 语义收敛 | 有 | A7, A8, A6 | `[x]` |
 | B2 | 命令式 API 统一返回 `OverlayHandle` | 返回类型变更 | 有 | B1, A6 | `[x]` |
 | B3 | Dialog/Modal 共享 `_ModalSurface` | 内部重构 | 无 | A6 | `[x]` |
-| B4 | Tooltip 基于 Popover 共享气泡 | 内部重构 | 无 | A4 | `[ ]` |
+| B4 | Tooltip 基于 Popover 共享气泡 | 内部重构 | 无 | A4 | `[x]` |
 | B5 | 宿主查询面收敛 | 收窄导出 | 有（小） | A1, B1 | `[ ]` |
 | B6 | Layer 名称收敛 | 别名映射 | 有 | A10, B5 | `[ ]` |
 | C1a | 统一 Message/Notification item 模型 | 内部重构 | 无 | A5, A7 | `[ ]` |
@@ -935,9 +935,21 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### B4. Tooltip 基于 Popover 共享锚定气泡
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A4
 - 目标：删除 Tooltip/Popover 两份气泡定位、箭头、outside press 代码。
+
+**完成记录（2026-10-28）**
+
+- 新增 `src/tiny_gui/ui/feedback/_anchored_bubble.py`：
+  - `_AnchoredBubbleBase(OverlayComponent)`：放置描述、`on_overlay_side_resolved`、`_arrow_tip_local`、`paint_bounds`、纯展示命中透明；
+  - `build_bubble_path(...)`：圆角面板 + 单侧箭头轮廓（`clamp_tip` 区分 Tooltip 夹取 / Popover 原始尖端）；
+  - `wrap_text(...)`：两组件一致的逐字符换行。
+- 先补 14 个 characterization 用例（四方向落位 / 顶部与右缘翻转 / 跨轴夹取 / 箭头边界 / 外点关闭 / `open=` 信号）。
+- `_TooltipBubble` / `_PopoverBubble` 继承新基类；删除重复的 placement、`_arrow_tip_local`、`paint_bounds`、箭头 path 与 `_wrap_text` 实现；触发逻辑（hover timer / click）保留在组件本体。
+- 偏差：两文件合计 1119 → 906 行（−213），未达「300+」目标；新共享基座 184 行，净减少约 29 行。重复量主要在箭头路径/换行（已收敛），其余为内容排版差异，强行合并会损害可读性。
+- 文档：GUIDE_overlay `OverlayPlacement` 章节补充共享基座说明。
+- 门禁：ruff 0 / mypy 0（205 文件）/ pytest 5488 passed, 18 skipped。
 
 **现状证据**
 
@@ -1366,6 +1378,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 2026-10-28 | A6 | 基类 kwargs 校验会把 `width=` 报成 `ValueError` | `Dialog.__init__` 显式抛 `TypeError`（按 D2） |
 | 2026-10-28 | A12 | 既有用例 `test_repeated_show_hide_is_stable` 依赖墙钟帧间隔（flaky） | 独立 `测试：` 提交，改为固定大步长推进动画帧 |
 | 2026-10-28 | 全局验收 | `rg "Dialog\(width="` 仍命中迁移表、`TypeError` 文案与负向测试 | 属文档/断言必需提及；无真实调用点 |
+| 2026-10-28 | B4 | 「两文件减少 300+ 行」目标未完全达成 | 实际 −213 行（新基座 184 行，净 −29）；重复集中在箭头路径/换行，已收敛，其余为内容排版差异 |
 
 ---
 
@@ -1389,6 +1402,6 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
-| B | 6 | 3 | 0 |
+| B | 6 | 4 | 0 |
 | C | 5 | 0 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

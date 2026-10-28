@@ -243,6 +243,10 @@ OverlayPlacement(
 - 面板尺寸由内容 + 窗口约束决定，位置每次布局重算（resize / scroll / DPI 后跟随）。
 - 命中裁剪到面板实际矩形。
 - `resolved_side` / `on_overlay_side_resolved(side)` 供气泡箭头使用。
+- **Tooltip / Popover 共享气泡基座**（`ui/feedback/_anchored_bubble.py`）：
+  `_AnchoredBubbleBase` 负责放置描述、解析方向、箭头尖端、`paint_bounds` 与命中透明；
+  `build_bubble_path` 统一圆角面板 + 箭头轮廓。触发方式（hover / click）与内容排版
+  保留在各自组件。
 
 ## 常见错误
 

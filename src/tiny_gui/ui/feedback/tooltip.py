@@ -14,16 +14,11 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import TooltipPosition
-from ..overlay.component import OverlayComponent
-from ..overlay.placement import (
-    AnchorRect,
-    OverlayPlacement,
-    OverlaySide,
-    anchor_edge_point,
-)
+from ..overlay.placement import AnchorRect, OverlayPlacement, OverlaySide
+from ._anchored_bubble import _AnchoredBubbleBase, build_bubble_path, wrap_text
 
 
-class _TooltipBubble(OverlayComponent):
+class _TooltipBubble(_AnchoredBubbleBase):
     """Tooltip 锚定气泡（独立浮层条目）。
 
     尺寸由内容测量 + ``OverlayLayer`` 约束决定；位置由 ``OverlayPlacement``
@@ -31,20 +26,9 @@ class _TooltipBubble(OverlayComponent):
     后解析出的实际方向（``on_overlay_side_resolved``），翻转后仍指向锚点。
     """
 
-    # Tooltip 由宿主显式 adopt/release（不使用基类默认层）
-    default_layer = None
-    overlay_placement: OverlayPlacement
-
     def __init__(self, tooltip: "Tooltip"):
-        super().__init__()
+        super().__init__(tooltip)
         self._tooltip = tooltip
-        self._resolved_side = tooltip.position
-        self.overlay_placement = tooltip._make_placement()
-
-    def on_overlay_side_resolved(self, side: OverlaySide):
-        if side != self._resolved_side:
-            self._resolved_side = side
-            self.request_repaint()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         tooltip = self._tooltip
@@ -62,19 +46,6 @@ class _TooltipBubble(OverlayComponent):
         if not self._tooltip.content:
             return
         self._tooltip._render_bubble(context, self.width, self.height, self._resolved_side)
-
-    def paint_bounds(self) -> Tuple[float, float, float, float]:
-        tip_x, tip_y = self._tooltip._arrow_tip_local(self, self._resolved_side)
-        arrow = float(self._tooltip.ARROW_SIZE)
-        left = min(0.0, tip_x - arrow)
-        top = min(0.0, tip_y - arrow)
-        right = max(self.width, tip_x + arrow)
-        bottom = max(self.height, tip_y + arrow)
-        return (left, top, right - left, bottom - top)
-
-    def find_component_at(self, x: float, y: float):
-        # 纯展示浮层不参与命中（宿主组件仍是 Tooltip 自身）
-        return None
 
 
 class Tooltip(Component):
@@ -414,29 +385,6 @@ class Tooltip(Component):
         """估算文本宽度（中文字符 = font_size，其他字符 = font_size * 0.6）"""
         return estimate_text_width(text, font_size)
 
-    @staticmethod
-    def _wrap_text(text: str, max_width: float, font_size: float):
-        """按最大宽度换行文本（逐字符累加，支持中英文混排）"""
-        lines = []
-        current_line = ""
-        current_width = 0.0
-
-        for ch in text:
-            is_chinese = "\u4e00" <= ch <= "\u9fff"
-            char_width = font_size if is_chinese else font_size * 0.6
-
-            if current_width + char_width > max_width and current_line:
-                lines.append(current_line)
-                current_line = ch
-                current_width = char_width
-            else:
-                current_line += ch
-                current_width += char_width
-
-        if current_line:
-            lines.append(current_line)
-        return lines if lines else [""]
-
     def _get_viewport_max_width(self) -> float:
         """获取视口允许的最大 tooltip 宽度（antd 语义：max-width 视口约束）"""
         root = self.get_root_window()
@@ -479,7 +427,7 @@ class Tooltip(Component):
                 max_line_width = max(max_line_width, segment_width)
             else:
                 # 超出视口范围，按视口上限换行
-                wrapped = self._wrap_text(segment, max_content_width, font_size)
+                wrapped = wrap_text(segment, max_content_width, font_size)
                 all_lines.extend(wrapped)
                 for wl in wrapped:
                     wl_width = self._measure_text_width(wl, font_size)
@@ -519,15 +467,6 @@ class Tooltip(Component):
         if self._child:
             self._child.paint(context)
 
-    def _arrow_tip_local(self, bubble: "_TooltipBubble", side: OverlaySide) -> Tuple[float, float]:
-        """箭头尖端在气泡局部坐标中的位置（指向锚点最近边的中心）。"""
-        rect = bubble.overlay_placement.anchor_rect()
-        if rect is None:
-            return (bubble.width / 2.0, bubble.height / 2.0)
-        bx, by = bubble.get_absolute_position()
-        tip_x, tip_y = anchor_edge_point(rect, side)
-        return (tip_x - bx, tip_y - by)
-
     def _render_bubble(
         self, context: IGraphicsContext, tw: float, th: float, side: OverlaySide
     ):
@@ -535,72 +474,22 @@ class Tooltip(Component):
         if bubble is None or tw <= 0 or th <= 0:
             return
 
-        arrow_x, arrow_y = self._arrow_tip_local(bubble, side)
+        arrow_x, arrow_y = bubble._arrow_tip_local()
         bg_color = self.effective_color
         text_color = self.effective_text_color
-        arrow_size = float(self.ARROW_SIZE)
         radius = theme_manager.current_theme.border_radius_sm
-        tx = 0.0
-        ty = 0.0
 
-        path = context.create_path()
-        if side == OverlaySide.TOP:
-            tip_x = max(tx + arrow_size, min(arrow_x, tx + tw - arrow_size))
-            path.move_to(tip_x - arrow_size, ty + th)
-            path.line_to(tip_x, arrow_y)
-            path.line_to(tip_x + arrow_size, ty + th)
-            path.line_to(tx + tw - radius, ty + th)
-            path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 90, -90)
-            path.line_to(tx + tw, ty + radius)
-            path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 0, -90)
-            path.line_to(tx + radius, ty)
-            path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 270, -90)
-            path.line_to(tx, ty + th)
-            path.line_to(tip_x - arrow_size, ty + th)
-        elif side == OverlaySide.BOTTOM:
-            tip_x = max(tx + arrow_size, min(arrow_x, tx + tw - arrow_size))
-            path.move_to(tip_x - arrow_size, ty)
-            path.line_to(tip_x, arrow_y)
-            path.line_to(tip_x + arrow_size, ty)
-            path.line_to(tx + tw - radius, ty)
-            path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 270, 90)
-            path.line_to(tx + tw, ty + th - radius)
-            path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 0, 90)
-            path.line_to(tx + radius, ty + th)
-            path.arc_to(Rect(tx, ty + th - radius * 2, radius * 2, radius * 2), 90, 90)
-            path.line_to(tx, ty + radius)
-            path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 180, 90)
-            path.line_to(tip_x - arrow_size, ty)
-        elif side == OverlaySide.LEFT:
-            tip_y = max(ty + arrow_size, min(arrow_y, ty + th - arrow_size))
-            path.move_to(tx + tw, tip_y - arrow_size)
-            path.line_to(arrow_x, tip_y)
-            path.line_to(tx + tw, tip_y + arrow_size)
-            path.line_to(tx + tw, ty + th - radius)
-            path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 0, 90)
-            path.line_to(tx + radius, ty + th)
-            path.arc_to(Rect(tx, ty + th - radius * 2, radius * 2, radius * 2), 90, 90)
-            path.line_to(tx, ty + radius)
-            path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 180, 90)
-            path.line_to(tx + tw - radius, ty)
-            path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 270, 90)
-            path.line_to(tx + tw, tip_y - arrow_size)
-        else:  # RIGHT
-            tip_y = max(ty + arrow_size, min(arrow_y, ty + th - arrow_size))
-            path.move_to(tx, tip_y - arrow_size)
-            path.line_to(arrow_x, tip_y)
-            path.line_to(tx, tip_y + arrow_size)
-            path.line_to(tx, ty + th - radius)
-            path.arc_to(Rect(tx, ty + th - radius * 2, radius * 2, radius * 2), 180, -90)
-            path.line_to(tx + tw - radius, ty + th)
-            path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 90, -90)
-            path.line_to(tx + tw, ty + radius)
-            path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 0, -90)
-            path.line_to(tx + radius, ty)
-            path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 270, -90)
-            path.line_to(tx, tip_y - arrow_size)
-
-        path.close()
+        path = build_bubble_path(
+            context,
+            width=tw,
+            height=th,
+            tip_x=arrow_x,
+            tip_y=arrow_y,
+            side=side,
+            arrow_size=float(self.ARROW_SIZE),
+            radius=radius,
+            clamp_tip=True,
+        )
         context.draw_path(path, fill_color=bg_color)
         path.dispose()
 
@@ -611,8 +500,8 @@ class Tooltip(Component):
         line_height = max(font_size * 1.5, font_size + 6)
         for i, line in enumerate(lines):
             text_rect = Rect(
-                tx + self.effective_padding_h,
-                ty + self.effective_padding_v + i * line_height,
+                float(self.effective_padding_h),
+                float(self.effective_padding_v) + i * line_height,
                 tw - self.effective_padding_h * 2,
                 font_size,
             )
