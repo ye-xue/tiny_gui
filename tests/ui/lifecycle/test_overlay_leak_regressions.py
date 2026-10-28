@@ -11,6 +11,7 @@
 """
 
 import gc
+import time
 import weakref
 
 from tiny_gui.core import Router
@@ -33,6 +34,18 @@ def _make_window(headless_runner, content=None):
     runner = headless_runner(win)
     runner.pump_frame()
     return win, runner
+
+
+def _pump_animation_frames(runner, window, frames: int = 8):
+    """确定性地推进动画帧。
+
+    headless 帧 delta 来自墙钟，单次 pump 的推进量不可预测；把上一帧时间
+    回拨 1s 可让每帧 delta 取 ``AnimationManager._MAX_DELTA``（1/15s），
+    8 帧足以跨过 0.3s 的消息退出动画。
+    """
+    for _ in range(frames):
+        window.animation_manager._last_frame_time = time.perf_counter() - 1.0
+        runner.pump_frame()
 
 
 class _PageWithOverlay(Column):
@@ -191,7 +204,7 @@ class TestWindowClose:
         assert len(win.message.active_messages) == 2
         for message_id in [m["id"] for m in win.message.active_messages]:
             win.message.close(message_id)
-        runner.pump_frame()
+        _pump_animation_frames(runner, win)
         assert win.message.active_messages == []
 
 
