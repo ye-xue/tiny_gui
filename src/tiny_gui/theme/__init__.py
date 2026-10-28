@@ -22,7 +22,7 @@
 """
 
 from .manager import ThemeManager, theme_manager
-from .palette import alpha, generate_neutral_palette, generate_palette, mix
+from .palette import generate_neutral_palette, generate_palette
 from .theme import SeedTokens, Theme
 
 __all__ = [
@@ -32,6 +32,4 @@ __all__ = [
     "theme_manager",
     "generate_palette",
     "generate_neutral_palette",
-    "alpha",
-    "mix",
 ]

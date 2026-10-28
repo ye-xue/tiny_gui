@@ -128,7 +128,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A10 | 层默认表去重 | 合并常量 | 无 | A8 | `[x]` |
 | A11 | 删除 `Event.get_data()` | 删除 | 有 | — | `[x]` |
 | A12 | 收缩 `core.__all__` | 收窄导出 | 极低 | — | `[x]` |
-| A13 | `palette.alpha/mix` 退出公共导出 | 收窄导出 | 极低 | — | `[ ]` |
+| A13 | `palette.alpha/mix` 退出公共导出 | 收窄导出 | 极低 | — | `[x]` |
 | A14 | `CHART_*` 常量 | **不做** | 无 | — | `[-]` |
 | B1 | 浮层生命周期动词/状态统一 | 语义收敛 | 有 | A7, A8, A6 | `[ ]` |
 | B2 | 命令式 API 统一返回 `OverlayHandle` | 返回类型变更 | 有 | B1, A6 | `[ ]` |
@@ -682,9 +682,17 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A13. `theme.palette.alpha/mix` 退出公共导出
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：颜色工具只保留 `Color` 一套 API。
+
+**完成记录（2026-10-28）**
+
+- `theme/__init__.py` 不再导入/导出 `alpha` / `mix`；`generate_palette` / `generate_neutral_palette` 保留。
+- `theme/theme.py` 仍从 `.palette` 直接导入（内部使用，不对外推荐）。
+- 仓库内无 `from tiny_gui.theme import alpha/mix` 调用；GUIDE 文档原本已推荐 `Color.mix` / `with_alpha`，无需改写。
+- 新增 `tests/theme/test_public_exports.py`（`__all__` 断言 + `ImportError` + Color API 替代）。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5460 passed, 18 skipped。
 
 **现状证据**
 
