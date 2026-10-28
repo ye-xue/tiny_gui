@@ -34,7 +34,7 @@
 | `createSelector` | `create_selector`（key 化选择，列表选中态 O(1) 更新） |
 | `createContext` / `useContext` / `<Ctx.Provider>` | `create_context` / `use_context` / `Provider` |
 | `<For>` / `<Index>` / `<Show>` / `<Switch>` | `For` / `Index` / `Show` / `Switch`+`Match` |
-| `<Dynamic>` / `<Portal>` / `<Suspense>` / `<ErrorBoundary>` | `Dynamic` / `Portal` / `Suspense` / `ErrorBoundary` |
+| `<Dynamic>` / `<Suspense>` / `<ErrorBoundary>` | `Dynamic` / `Suspense` / `ErrorBoundary`（声明式浮层用 `Overlay`） |
 | JSX 声明树 | Python 构造树（组件实例即模板） |
 | DOM 事件 `onClick={}` | 构造参数 `on_click=` + `Component.on()` 方法（见 [差异](#与-solidjs-的差异)） |
 
@@ -376,12 +376,12 @@ boundary.reset()   # 清除错误并重建 child
 | `<Show when={} fallback={}>` | `Show(when=..., builder=..., fallback=...)` | 条件渲染；`keyed=True` 时 builder 接收 when 当前值 |
 | `<Switch><Match when={}>` | `Switch(cases=[Match(when=..., builder=...)])` | 多分支；`when=None` 为 else；支持 `fallback` 兜底 |
 | `<Dynamic component={}>` | `Dynamic(component=..., props={...})` | Component 类/工厂响应式切换 |
-| `<Portal>` | `Portal(child=..., layer="modal")` | 挂载到浮层栈（语义层级） |
+| `<Overlay>` | `Overlay(child=..., layer="modal")` | 挂载到命名层（语义层级） |
 | `<Suspense fallback={}>` | `Suspense(child=..., fallback=...)` | 异步边界 |
 | `<ErrorBoundary fallback={}>` | `ErrorBoundary(child=..., fallback=lambda e: ...)` | 错误边界，`reset()` 恢复 |
 
 ```python
-from tiny_gui import Dynamic, For, Index, Match, Portal, Show, Suspense, Switch
+from tiny_gui import Dynamic, For, Index, Match, Overlay, Show, Suspense, Switch
 from tiny_gui.ui import Modal  # 具体组件按层级导入
 
 # For：keyed 复用
@@ -405,8 +405,8 @@ Switch(
 # Dynamic：类型响应式切换
 Dynamic(component=create_memo(lambda: pages[current()]), props={"title": "页面"})
 
-# Portal：渲染进浮层栈
-Portal(child=Modal(title="浮层"), layer="modal")
+# Overlay：渲染进浮层命名层
+Overlay(child=Modal(title="浮层"), layer="modal")
 ```
 
 > 控制流组件采用 builder 模式：传**构造函数**（thunk）而非预构造实例；仅命中分支

@@ -28,7 +28,7 @@
 | `_OverlayComponentBase` | `OverlayComponent` | 公开基类：显隐语义 + `default_layer` |
 | `_overlay_layer_name` 类属性 | `default_layer` / `layer=` | 不再有"类属性决定浮层身份" |
 | `_apply_overlay_visibility` | `_set_overlay_visible` | 宿主驱动显隐的唯一入口（框架内部） |
-| `Portal` | 保留（= `Overlay` 兼容子类） | 新代码直接用 `Overlay` |
+| `Portal` | **删除** | 用 `Overlay(child=..., layer="modal")`（Overlay 默认 `layer=None`，必须显式写层） |
 | `Dialog` 控制器 + 内部 `Modal` | **单组件** `Dialog` | 自身即 `modal` 层条目，`open=` 声明式 |
 | `Message` / `Notification` 手动塞进树 | `window.message` / `window.notification` 服务 | 组件仍可用于自定义嵌入，但全局反馈用服务 |
 | `window.children`（内容 + 浮层混合） | **仅内容区子组件** | 浮层用 `window.overlays` |
@@ -93,17 +93,18 @@ window.overlays                      # 元组，最常用
 > `entry.layer_name` / `entry.barrier` / `entry.placement` /
 > `entry.dismiss_on_outside_click` 字段保持可读。
 
-## 4. `Portal` → `Overlay`
+## 4. `Portal` → `Overlay`（0.8 已删除 Portal）
 
 ```python
 # 0.7
 Portal(child=panel, layer="modal")
 
-# 0.8（Portal 仍可用，但只是兼容子类）
+# 0.8（Portal 已删除；Overlay 默认 layer=None，需显式写层）
 Overlay(child=panel, layer="modal")
 ```
 
-`Portal._pushed` / `_push()` / `_pop()` 为兼容只读/薄委托，会被移除；不要在新代码使用。
+`tiny_gui.Portal` / `tiny_gui.ui.Portal` / `tiny_gui.ui.control_flow.Portal` 均已删除；
+`Portal._pushed` / `_push()` / `_pop()` 兼容方法随之移除。
 
 ## 5. `Dialog`：控制器 → 单组件
 
@@ -210,6 +211,7 @@ class MyPanel(OverlayComponent):
 
 | 旧 | 新 | 类型 |
 |:---|:---|:---|
+| `Portal` | `Overlay(child=..., layer="modal")`（旧名删除；Overlay 默认 `layer=None`，须显式写层） | 删除 |
 | `ui/feedback/_overlay_base.py`（私有导入路径） | `ui/overlay/component.py`（公共面 `from tiny_gui.ui import OverlayComponent` 不变） | 内部迁移（旧路径暂保留 re-export） |
 | `TooltipPosition` / `PopoverPosition` | `OverlaySide`（旧名成为类型别名，成员值不变） | 别名 |
 | `MessageType` / `DialogType` | `ComponentType`（别名；遍历会看到 `DEFAULT/PRIMARY/CONFIRM` 等额外成员） | 别名 |

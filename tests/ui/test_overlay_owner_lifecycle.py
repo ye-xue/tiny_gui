@@ -8,13 +8,13 @@
 - shell/窗口级浮层不随页面切换销毁；
 - 出栈但仍保留层的隐藏浮层同样随 owner 销毁；
 - 命令式 ``show_overlay(owner=...)`` 与默认窗口归属；
-- 生命周期级联幂等，且不影响 Portal / Select 既有清理路径。
+- 生命周期级联幂等，且不影响 Overlay / Select 既有清理路径。
 """
 
 import pytest
 
 from tiny_gui.core import Router
-from tiny_gui.ui import Column, Container, Portal, RouterView, Select, Text, Window
+from tiny_gui.ui import Column, Container, Overlay, RouterView, Select, Text, Window
 from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 
 # O0.2 行为基线：owner 级联语义（迁移到新 API 时改写，不绕过）
@@ -48,10 +48,10 @@ class _PlainPage(Column):
         super().__init__(children=[Text(text="plain")], **kwargs)
 
 
-class _PageWithPortal(Column):
+class _PageWithOverlay(Column):
     def __init__(self, **kwargs):
-        self.portal = Portal(child=Container(width=20, height=20), layer="tooltip")
-        super().__init__(children=[Text(text="portal-page"), self.portal], **kwargs)
+        self.overlay = Overlay(child=Container(width=20, height=20), layer="tooltip")
+        super().__init__(children=[Text(text="overlay-page"), self.overlay], **kwargs)
 
 
 class _PageWithSelect(Column):
@@ -261,24 +261,24 @@ class TestImperativeOwner:
         _assert_overlay_gone(win, overlay)
 
 
-# ==================== 既有 owner 组件回归（Portal / Select） ====================
+# ==================== 既有 owner 组件回归（Overlay / Select） ====================
 
 
 class TestExistingOwnersStillCleanup:
-    def test_portal_child_disposed_on_route_change(self, headless_runner):
-        router, router_view, win = _routed_window(_PageWithPortal)
+    def test_overlay_child_disposed_on_route_change(self, headless_runner):
+        router, router_view, win = _routed_window(_PageWithOverlay)
         runner = headless_runner(win)
         runner.pump_frame()
 
         page = router_view.current_component
-        child = page.portal.child
+        child = page.overlay.child
         assert win.overlay_host.contains(child)
-        assert child.logical_parent is page.portal
+        assert child.logical_parent is page.overlay
 
         router.push("/b")
 
         _assert_overlay_gone(win, child)
-        assert page.portal._pushed is False
+        assert page.overlay._adopted is False
 
     def test_select_dropdown_disposed_on_route_change(self, headless_runner):
         router, router_view, win = _routed_window(_PageWithSelect)

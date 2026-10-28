@@ -492,6 +492,13 @@ L 解决了「顺序权威」，但仍有三个缺口，本 ADR 一并收口：
 - 不把 `OverlayManager` 合并回 `Window`（ADR 0002 已论证 Window 会重新变胖）。
 - 不为旧 API 保留多个同义动词（`hide_overlay` 与 `handle.close()` 只留后者）。
 
+## 0.8 收敛补充（2026-10-28）
+
+- **`Portal` 已删除**（A1）：本文 §10 与 O4 阶段记录中的 `Portal → Overlay`
+  属历史决策记录；最终公开面只保留 `Overlay`（顶层 `tiny_gui.Overlay`）。
+  迁移注意：`Portal` 默认 `layer="modal"`，而 `Overlay` 默认 `layer=None`（内联），
+  原 `Portal(...)` 调用需显式写 `layer="modal"`。
+
 ## 参考
 
 **本仓库**

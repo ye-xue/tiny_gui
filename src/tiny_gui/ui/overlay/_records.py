@@ -39,7 +39,7 @@ class _OverlayRecord:
         dismiss_on_outside_click: 点击面板外时是否由宿主调用组件钩子关闭
 
     浮层被宿主移入独立 ``OverlayLayer`` 后，``component.parent`` 不再指向声明者，
-    因此「谁卸载时该销毁这个浮层」必须由 ``owner`` 单独记录（对齐 React Portal /
+    因此「谁卸载时该销毁这个浮层」必须由 ``owner`` 单独记录（对齐 React 声明式挂载 /
     Flutter OverlayPortal 的 owner 语义）。
     """
 

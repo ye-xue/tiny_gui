@@ -505,7 +505,7 @@ Window
 | `window.show_overlay(component, layer=..., placement=..., barrier=..., owner=..., dismiss_on_outside_click=...)` | 命令式采用，返回 `OverlayHandle` |
 | `OverlayHost.adopt / release / dispose` | 统一动词：采用 / 隐藏保留层 / 摘层销毁（幂等） |
 | `OverlayHandle` | `component` / `is_open` / `close` / `dispose` / `to_front` / `to_back` |
-| `Overlay(child=..., layer=...)` | 声明式包装器（`Portal` 是兼容子类） |
+| `Overlay(child=..., layer=...)` | 声明式包装器（顶层 `tiny_gui.Overlay` 可用；`layer=None` 内联） |
 | `OverlayComponent` | 浮层组件基类：显隐语义 + `default_layer`，不负责排序/布局/命中 |
 | `window.overlays` | 活动浮层组件（z 序元组） |
 | `window.overlay_host.entries / entry_count / contains / get_entry / get_render_list` | 条目查询（只读） |

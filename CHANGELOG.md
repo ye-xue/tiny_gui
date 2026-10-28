@@ -44,6 +44,9 @@
 - **A13 `palette.alpha/mix` 退出公共导出**：
   - `theme.__all__` 移除 `alpha` / `mix`（`generate_palette` / `generate_neutral_palette` 保留）
   - 颜色工具统一到 `Color.with_alpha` / `Color.mix`；新增 theme 导出面契约测试
+- **A1 删除 `Portal`，顶层导出 `Overlay`**：
+  - 删除 `tiny_gui.Portal` / `tiny_gui.ui.Portal` / `tiny_gui.ui.control_flow.Portal`；顶层 `tiny_gui.Overlay` 可用
+  - 测试迁移为 `test_overlay_declarative.py`（显式 `layer="modal"`），等价性覆盖合并；文档与 ADR 0004 补充注记
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有

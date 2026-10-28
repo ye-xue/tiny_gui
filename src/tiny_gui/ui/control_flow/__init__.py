@@ -5,7 +5,7 @@
 设计统一采用 builder 模式（构造函数回调），等价于 Vue 的插槽语义：
 - Show / Switch / For / Index / Dynamic / Suspense / ErrorBoundary 通过 builder
   回调构造子组件（对应 Vue 的默认插槽 / 作用域插槽）
-- Portal 把子树挂载到浮层栈（脱离正常布局树）
+- （声明式浮层包装器 `Overlay` 位于 tiny_gui.ui.overlay，不再是控制流组件）
 
 包含：
 - Show: 条件渲染组件（类似 v-if），builder 模式
@@ -14,7 +14,6 @@
 - For: 列表渲染组件（类似 v-for，keyed 复用），builder 模式
 - Index: 按索引复用的列表渲染组件（Solid Index 语义）
 - Dynamic: 类型响应式切换组件（Component 类/工厂切换重建）
-- Portal: 浮层挂载组件（把子树提升为窗口浮层宿主中的浮层）
 - Suspense: 异步数据边界（pending resource → fallback）
 - ErrorBoundary: 错误边界（子树异常 → fallback，支持 reset 恢复）
 - Provider: 上下文提供组件（create_context / use_context 的注入点）
@@ -29,7 +28,6 @@ from .error_boundary import ErrorBoundary
 from .for_each import For
 from .index import Index
 from .match import Match
-from .portal import Portal
 from .provider import Provider
 from .show import Show
 from .suspense import Suspense
@@ -42,7 +40,6 @@ __all__ = [
     "For",
     "Index",
     "Dynamic",
-    "Portal",
     "Suspense",
     "ErrorBoundary",
     "Provider",

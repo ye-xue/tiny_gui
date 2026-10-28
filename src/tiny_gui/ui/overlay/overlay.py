@@ -6,8 +6,9 @@
 - ``child`` / ``layer`` 变化时重入：销毁旧子树、采用新子树；
 - ``Overlay.of(component)`` 返回组件最近的宿主（供嵌套 host 场景使用）。
 
-对比 ``Portal``（0.7）：``Portal`` 在 O4.4 迁移到本组件；两者都由包装器持有
-child 生命周期，但 ``Overlay`` 直接复用宿主 ``adopt / release / dispose``。
+0.7 的兼容包装器（0.8 收敛批次已删除）与本组件语义相同：都由包装器持有
+child 生命周期，本组件直接复用宿主 ``adopt / release / dispose``；旧包装器
+默认 ``layer="modal"``，迁移时必须显式写 ``layer="modal"``。
 """
 
 from typing import Optional

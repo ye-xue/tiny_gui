@@ -783,7 +783,7 @@ class OverlayHost(Component):
             if not component._is_mounted:
                 self._adopting.add(component)
                 try:
-                    # 先于层挂载：捕获调用方 context 作用域（Portal 的 Context 语义）
+                    # 先于层挂载：捕获调用方 context 作用域（声明式包装器的 Context 语义）
                     component.mount()
                 finally:
                     self._adopting.discard(component)

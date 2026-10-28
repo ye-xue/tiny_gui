@@ -2,19 +2,18 @@
 
 覆盖：on_mount / 各类 builder 读取 context、嵌套 Provider 内层优先、
 晚到重建（Show/Switch/Dynamic/For/Suspense）、响应式 value、动态 add_child 继承、
-Portal 子树继承、无 Provider 回落 default、参数校验。
+Overlay 浮层子树继承、无 Provider 回落 default、参数校验。
 """
 
 import pytest
 
 from tiny_gui import create_context, create_memo, create_signal, use_context
 from tiny_gui.core import create_resource
-from tiny_gui.ui import Column, Text, Window
+from tiny_gui.ui import Column, Overlay, Text, Window
 from tiny_gui.ui.control_flow import (
     Dynamic,
     For,
     Match,
-    Portal,
     Provider,
     Show,
     Suspense,
@@ -280,12 +279,12 @@ def test_add_child_inherits_context():
 
 
 def test_portal_child_reads_context():
-    """Portal 子树（挂载到浮层栈）继承 context"""
+    """Overlay 浮层子树（挂载到命名层）继承 context"""
     window = Window(title="provider-test", width=200, height=200)
     Theme = create_context("light")
     seen = {}
 
-    portal = Portal(child=ContextProbe(Theme, lambda v: seen.__setitem__("v", v)))
+    portal = Overlay(child=ContextProbe(Theme, lambda v: seen.__setitem__("v", v)), layer="modal")
     provider = Provider(context=Theme, value="dark", child=lambda: portal)
     window.add_child(provider)
     provider.mount()

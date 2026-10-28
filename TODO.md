@@ -116,7 +116,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 | 任务 | 条目 | 动作 | 破坏性 | 前置 | 状态 |
 |:---|:---|:---|:---|:---|:---|
-| A1 | 删除 `Portal`，顶层导出 `Overlay` | 删除 | 有 | A8 | `[ ]` |
+| A1 | 删除 `Portal`，顶层导出 `Overlay` | 删除 | 有 | A8 | `[x]` |
 | A2 | `Center` 并入 `Align` | 合并实现 | 无 | — | `[x]` |
 | A3 | `Visible` 并入 `Show(keep_alive=True)` | 合并实现 | 无 | A8 | `[x]` |
 | A4 | 方向枚举统一 `OverlaySide` | 别名 | 极低 | — | `[x]` |
@@ -148,9 +148,16 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A1. 删除 `Portal`，顶层导出 `Overlay`
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A8
 - 目标：消除 `Portal` / `Overlay` 双名，顶层公共面与文档一致。
+
+**完成记录（2026-10-28）**
+
+- 删除 `ui/control_flow/portal.py`；`control_flow` / `ui` / `tiny_gui` 三层导出移除 `Portal`，顶层新增 `Overlay`。
+- 测试迁移：`test_portal.py` → `tests/ui/control_flow/test_overlay_declarative.py`（全部显式 `layer="modal"`，合并 Provider context 作用域断言）；删除 `test_portal_overlay_equivalence.py`；`test_provider.py`、`test_overlay_owner_lifecycle.py` 改用 `Overlay`；`test_top_level_api.py` 增加 Overlay/Portal 断言。
+- 文档：README 顶层清单、AGENTS §13.2、CHEATSHEET_solid、GUIDE_solid_style、MIGRATION §2/§4/§12、ADR 0004「0.8 收敛补充」注记；`src` 内提及 Portal 的注释改为描述性措辞（`rg "\bPortal\b" src` 无结果）。
+- 偏差：无。门禁：ruff 0 / mypy 0（203 文件）/ pytest 5455 passed, 18 skipped。
 
 **现状证据**
 
@@ -1337,7 +1344,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
-| A | 14（含 1 项不做） | 0 | 0 |
+| A | 14（含 1 项不做） | 13 | 0 |
 | B | 6 | 0 | 0 |
 | C | 5 | 0 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

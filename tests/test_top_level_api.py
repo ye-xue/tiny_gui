@@ -43,12 +43,11 @@ def test_top_level_exports_core_names():
         "For",
         "Index",
         "Dynamic",
-        "Portal",
         "Suspense",
         "ErrorBoundary",
         "Provider",
     ]
-    expected_component = ["render"]
+    expected_component = ["render", "Overlay"]
 
     missing = [
         name
@@ -70,6 +69,17 @@ def test_specific_widgets_not_reexported():
         assert name not in tiny_gui.__all__, f"具体组件 {name} 不应在顶层 __all__"
         assert not hasattr(tiny_gui, name), f"具体组件 {name} 不应在顶层可访问"
         assert hasattr(ui, name), f"{name} 应在 tiny_gui.ui 中提供"
+
+
+def test_top_level_overlay_and_portal_removed():
+    """顶层 Overlay 可用；Portal 已删除（A1）"""
+    import tiny_gui
+    import tiny_gui.ui as ui
+
+    assert tiny_gui.Overlay is ui.Overlay
+    assert "Overlay" in tiny_gui.__all__
+    assert not hasattr(tiny_gui, "Portal")
+    assert "Portal" not in tiny_gui.__all__
 
 
 def test_top_level_switch_is_control_flow():
