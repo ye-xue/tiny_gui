@@ -38,6 +38,9 @@
 - **A11 删除 `Event.get_data()`**：
   - 事件数据只保留类型化属性（`event.mouse/key/window/focus/scroll/drop/dpi/monitor`；`CustomEvent.custom_data`）
   - 框架、示例与测试全部迁移，`rg "get_data\(\)"` 无结果
+- **A12 收缩 `core.__all__`**：
+  - 移除 `bind` / `SchedulerBinding` / `EventLoop` / `FocusManager` / `TimerManager` / `AnimationManager` / `Animatable` 等 11 个内部机械（模块属性与显式导入保留）
+  - `__all__` 只列用户原语；新增 core 导出面契约测试
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有

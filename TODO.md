@@ -127,7 +127,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A9 | icons 取消星导出 | 收窄导出 | 有（小） | — | `[x]` |
 | A10 | 层默认表去重 | 合并常量 | 无 | A8 | `[x]` |
 | A11 | 删除 `Event.get_data()` | 删除 | 有 | — | `[x]` |
-| A12 | 收缩 `core.__all__` | 收窄导出 | 极低 | — | `[ ]` |
+| A12 | 收缩 `core.__all__` | 收窄导出 | 极低 | — | `[x]` |
 | A13 | `palette.alpha/mix` 退出公共导出 | 收窄导出 | 极低 | — | `[ ]` |
 | A14 | `CHART_*` 常量 | **不做** | 无 | — | `[-]` |
 | B1 | 浮层生命周期动词/状态统一 | 语义收敛 | 有 | A7, A8, A6 | `[ ]` |
@@ -643,9 +643,18 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A12. 收缩 `core.__all__`
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：区分「用户原语」与「框架 wiring」，减少 `from tiny_gui.core import *` 的公共面。
+
+**完成记录（2026-10-28）**
+
+- 从 `__all__` 移除 11 个内部机械（`bind` / `EventLoop` / `PriorityTask` / `SchedulerBinding` / `SchedulerPhase` / `PerfStats` / `FocusManager` / `TimerManager` / `AnimationManager` / `Animatable` / `set_current_window`）；模块属性与显式导入保留。
+- 为保留的 re-export 使用显式冗余别名（`X as X`），满足 ruff 的 F401 语义。
+- 模块 docstring 说明「`__all__` 只列用户原语，内部机械按路径导入」。
+- 新增 `tests/core/test_core_exports.py`（内部名不在 `__all__` / 用户原语仍在 / 显式导入可用）。
+- 偏差：无。门禁：ruff 0 / mypy 0（204 文件）/ pytest 5457 passed, 18 skipped。
+- 附注：发现并单独修复既有 flaky 用例 `test_repeated_show_hide_is_stable`（墙钟帧间隔导致，独立 `测试：` 提交）。
 
 **现状证据**
 

@@ -217,3 +217,4 @@ class MyPanel(OverlayComponent):
 | `Message.spacing` / `Message.closable`（属性） | `message_spacing` / `default_closable`（构造参数不变） | 改名 |
 | `from tiny_gui.ui.display import Home` | `from tiny_gui.ui.display.icons import Home`（或 `display.icons.Home`） | 收窄 |
 | `Event.get_data()` | `event.mouse/key/window/focus/scroll/drop/dpi/monitor`；`CustomEvent.custom_data` | 删除 |
+| `from tiny_gui.core import *` 中的内部机械 | 显式路径导入（`__all__` 只列用户原语；模块属性保留） | 收窄 |
