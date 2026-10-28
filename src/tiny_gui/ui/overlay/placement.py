@@ -29,43 +29,12 @@ Menu 的等宽/级联面板语义一致）；Tooltip / Popover 等气泡类浮�
 """
 
 from dataclasses import dataclass
-from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, Optional, Tuple, Union
+
+from ..enums import OverlaySide
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查，避免运行时循环导入
     from ..core import Component
-
-
-class OverlaySide(Enum):
-    """浮层相对锚点的首选放置方向。"""
-
-    TOP = "top"
-    BOTTOM = "bottom"
-    LEFT = "left"
-    RIGHT = "right"
-
-    @property
-    def opposite(self) -> "OverlaySide":
-        return _OPPOSITE[self]
-
-    @classmethod
-    def coerce(cls, value: Union["OverlaySide", str]) -> "OverlaySide":
-        """把枚举或字符串（大小写不敏感）转换为 ``OverlaySide``。"""
-        if isinstance(value, cls):
-            return value
-        try:
-            return cls(str(value).strip().lower())
-        except ValueError:
-            expected = ", ".join(side.value for side in cls)
-            raise ValueError(f"Unknown overlay side {value!r}, expected one of: {expected}")
-
-
-_OPPOSITE = {
-    OverlaySide.TOP: OverlaySide.BOTTOM,
-    OverlaySide.BOTTOM: OverlaySide.TOP,
-    OverlaySide.LEFT: OverlaySide.RIGHT,
-    OverlaySide.RIGHT: OverlaySide.LEFT,
-}
 
 AnchorRect = Tuple[float, float, float, float]
 PanelSize = Tuple[float, float]

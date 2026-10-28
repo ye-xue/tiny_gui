@@ -13,6 +13,7 @@ UI 组件枚举定义
 """
 
 from enum import Enum
+from typing import Union
 
 # ==================== 组件类型枚举 ====================
 
@@ -301,16 +302,43 @@ class ImageFit(Enum):
     NONE = "none"
 
 
-# ==================== 提示框位置枚举 ====================
+# ==================== 浮层方向枚举 ====================
 
 
-class TooltipPosition(Enum):
-    """提示框位置枚举"""
+class OverlaySide(Enum):
+    """浮层相对锚点的首选放置方向（Tooltip / Popover / 锚定浮层的统一枚举）。"""
 
     TOP = "top"
     BOTTOM = "bottom"
     LEFT = "left"
     RIGHT = "right"
+
+    @property
+    def opposite(self) -> "OverlaySide":
+        return _OPPOSITE_OVERLAY_SIDE[self]
+
+    @classmethod
+    def coerce(cls, value: Union["OverlaySide", str]) -> "OverlaySide":
+        """把枚举或字符串（大小写不敏感）转换为 ``OverlaySide``。"""
+        if isinstance(value, cls):
+            return value
+        try:
+            return cls(str(value).strip().lower())
+        except ValueError:
+            expected = ", ".join(side.value for side in cls)
+            raise ValueError(f"Unknown overlay side {value!r}, expected one of: {expected}")
+
+
+_OPPOSITE_OVERLAY_SIDE = {
+    OverlaySide.TOP: OverlaySide.BOTTOM,
+    OverlaySide.BOTTOM: OverlaySide.TOP,
+    OverlaySide.LEFT: OverlaySide.RIGHT,
+    OverlaySide.RIGHT: OverlaySide.LEFT,
+}
+
+# 旧名兼容（A4）：类型身份统一为 OverlaySide，成员值不变
+TooltipPosition = OverlaySide
+PopoverPosition = OverlaySide
 
 
 # ==================== 菜单模式枚举 ====================
@@ -419,15 +447,3 @@ class SortOrder(Enum):
 
     ASC = "asc"
     DESC = "desc"
-
-
-# ==================== 气泡卡片位置枚举 ====================
-
-
-class PopoverPosition(Enum):
-    """气泡卡片位置枚举"""
-
-    TOP = "top"
-    BOTTOM = "bottom"
-    LEFT = "left"
-    RIGHT = "right"

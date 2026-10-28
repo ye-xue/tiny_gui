@@ -34,7 +34,7 @@ class _PopoverBubble(OverlayComponent):
     def __init__(self, popover: "Popover"):
         super().__init__()
         self._popover = popover
-        self._resolved_side = OverlaySide.coerce(popover.position.value)
+        self._resolved_side = popover.position
         self.overlay_placement = popover._make_placement()
 
     def on_overlay_side_resolved(self, side: OverlaySide):
@@ -247,7 +247,7 @@ class Popover(Component):
     def _make_placement(self) -> OverlayPlacement:
         return OverlayPlacement(
             anchor=self,
-            preferred_side=OverlaySide.coerce(self.position.value),
+            preferred_side=self.position,
             offset=(0.0, float(self.BUBBLE_GAP)),
             margin=float(self.VIEWPORT_MARGIN),
             cross_axis_align="center",

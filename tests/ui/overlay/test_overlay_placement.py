@@ -566,3 +566,12 @@ class TestResolvedSideNotification:
         layer = win.overlay_host.layer_for(panel)
         assert layer.resolved_side == OverlaySide.TOP
         assert panel.resolved_sides == [OverlaySide.TOP]
+
+
+def test_tooltip_and_popover_position_aliases_are_overlay_side():
+    """A4：方向枚举只保留 OverlaySide，旧名是类型别名。"""
+    from tiny_gui.ui import PopoverPosition, TooltipPosition
+
+    assert TooltipPosition is OverlaySide
+    assert PopoverPosition is OverlaySide
+    assert OverlaySide.TOP.opposite is OverlaySide.BOTTOM

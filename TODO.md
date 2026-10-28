@@ -119,7 +119,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A1 | 删除 `Portal`，顶层导出 `Overlay` | 删除 | 有 | A8 | `[ ]` |
 | A2 | `Center` 并入 `Align` | 合并实现 | 无 | — | `[x]` |
 | A3 | `Visible` 并入 `Show(keep_alive=True)` | 合并实现 | 无 | A8 | `[x]` |
-| A4 | 方向枚举统一 `OverlaySide` | 别名 | 极低 | — | `[ ]` |
+| A4 | 方向枚举统一 `OverlaySide` | 别名 | 极低 | — | `[x]` |
 | A5 | 状态枚举统一 `ComponentType` | 别名 | 低 | — | `[ ]` |
 | A6 | Dialog 细节清理（删 `width`） | 重命名 | 有 | — | `[ ]` |
 | A7 | Message 遗留接口清理 | 删除死代码 | 无 | A8 | `[ ]` |
@@ -286,9 +286,18 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A4. 方向枚举统一为 `OverlaySide`
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：只保留一个四方向枚举，消除 `TooltipPosition` / `PopoverPosition` 的翻译层。
+
+**完成记录（2026-10-28）**
+
+- `OverlaySide`（含 `opposite` / `coerce` / 反向表）定义移入 `ui/enums.py`；旧定义从 `ui/overlay/placement.py` 删除（改为 re-export），公共导入路径不变。
+- `TooltipPosition = OverlaySide`、`PopoverPosition = OverlaySide`（类型别名），成员字符串值不变。
+- Popover/Tooltip 删除 `OverlaySide.coerce(self.position.value)` 翻译，直接使用 `position`。
+- 新增 `test_overlay_placement.py::test_tooltip_and_popover_position_aliases_are_overlay_side`。
+- 偏差：GUIDE 文档中未出现旧枚举名（无需改写）；`AGENTS.md` Enum 章节在最终文档同步时补注。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 见全量记录。
 
 **现状证据**
 

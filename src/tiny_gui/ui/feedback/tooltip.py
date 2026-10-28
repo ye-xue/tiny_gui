@@ -38,7 +38,7 @@ class _TooltipBubble(OverlayComponent):
     def __init__(self, tooltip: "Tooltip"):
         super().__init__()
         self._tooltip = tooltip
-        self._resolved_side = OverlaySide.coerce(tooltip.position.value)
+        self._resolved_side = tooltip.position
         self.overlay_placement = tooltip._make_placement()
 
     def on_overlay_side_resolved(self, side: OverlaySide):
@@ -253,7 +253,7 @@ class Tooltip(Component):
         - 自动模式：锚定 Tooltip 组件自身（其矩形 = 触发子组件区域）；
         - 手动模式（show(x, y)）：锚定窗口坐标点（零尺寸锚点矩形）。
         """
-        side = OverlaySide.coerce(self.position.value)
+        side = self.position
         if self._arrow_target_x is not None and self._arrow_target_y is not None:
             point_x = float(self._arrow_target_x)
             point_y = float(self._arrow_target_y)

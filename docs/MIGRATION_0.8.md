@@ -211,3 +211,4 @@ class MyPanel(OverlayComponent):
 | 旧 | 新 | 类型 |
 |:---|:---|:---|
 | `ui/feedback/_overlay_base.py`（私有导入路径） | `ui/overlay/component.py`（公共面 `from tiny_gui.ui import OverlayComponent` 不变） | 内部迁移（旧路径暂保留 re-export） |
+| `TooltipPosition` / `PopoverPosition` | `OverlaySide`（旧名成为类型别名，成员值不变） | 别名 |
