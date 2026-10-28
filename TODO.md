@@ -237,7 +237,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E6. 演示文案与实现对齐
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：消除演示中「声称演示某个 API，但实际未使用」和过期文案。
 - 证据：
@@ -249,6 +249,8 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   2. 修正 demo_button / demo_message 的 `__main__` 文案。
   3. 对本次审查涉及的演示做一次「文案 API vs 实际调用」grep 对照。
 - 测试 / 验收：缩放/点击时标签更新；文案与代码一致；示例冒烟通过。
+- 实现记录（2026-10-28）：`MediaQueryPanel.on_mount` / `on_window_resize` 经 `_sync_from_media_query` 调用 `MediaQuery.of(self)`，标签改为「设备类型 + MediaQuery 尺寸」两条；窗口级 `on_resize` 保留 `MediaQueryData(new_w, new_h)` 并注释「回调无组件上下文」。框架侧 `Window._notify_resize` 调整为先更新 `_media_query_data` 再回调（否则 resize 钩子内 `of()` 读到旧尺寸）。`demo_button` 第 2 条文案改为 size 档位；`demo_message` 第 6 条与面板文案改为 `close_message`。grep 对照：`close(msg_id)` / `MediaQuery` 提及点均已与实现一致。
+- 测试：新增 `tests/ui/test_media_query.py::TestResizeNotifyOrdering`（钩子内 `MediaQuery.of` 为新尺寸）与 `tests/example_smoke/test_demo_responsive_media_query.py`（900×900 Tablet → 500×700 Mobile → 1300×800 Large Desktop）。
 
 ---
 
@@ -441,6 +443,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 |:---|:---|:---|:---|
 | 2026-10-28 | E2 | 注入故障按钮同时触发 source 重拉与手动 refetch，产生两次失败请求与两条 `[BACKGROUND] Task failed` 日志 | 保留手动 refetch 教学（TODO 要求），token 语义下后者胜出；未做去重 |
 | 2026-10-28 | E4 | 全量 pytest 出现 `tests/platform/test_windows_platform_features.py` 剪贴板用例间歇失败（每次不同用例；`tests/platform` 单独重复 3 次全绿） | 判定为本机剪贴板被外部进程占用导致的环境抖动，与本次改动无关；最终全量复跑通过（5607 passed / 18 skipped） |
+| 2026-10-28 | E6 | 为让 `MediaQuery.of()` 在 `on_window_resize` 中读到本次新尺寸，调整 `Window._notify_resize` 内部顺序（先同步 `MediaQueryData` 再回调） | 属内部顺序修正，公开 API 不变；新增排序契约测试 |
 
 ---
 

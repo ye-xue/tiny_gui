@@ -146,7 +146,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="6  代码手动关闭消息", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="通过 show() 返回的 msg_id 调用 close() 手动关闭", type="info", font_size=12),
+            Text(text="通过 show() 返回的 msg_id 调用 close_message() 手动关闭", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -231,7 +231,7 @@ if __name__ == "__main__":
     print("  3. 自定义时长 - 每条消息独立设置销毁时间")
     print("  4. 带关闭按钮 - closable=True 显示独立关闭按钮")
     print("  5. 自定义时长 + 关闭按钮 - 同时使用两个特性")
-    print("  6. 代码手动关闭 - 通过 close(msg_id) 手动关闭")
+    print("  6. 代码手动关闭 - 通过 close_message(msg_id) 手动关闭")
     print("  7. 超长文本与换行 - 支持 \\n 换行和自动换行")
     print()
     print("=" * 70)

@@ -1018,18 +1018,22 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """通知组件层窗口尺寸变化
 
         当窗口尺寸发生变化时：
-        1. 调用 Window 自身的 on_resize 回调
-        2. 递归通知所有子组件（调用 on_window_resize 钩子）
-        3. 更新 MediaQueryData（如果已初始化）
+        1. 先同步 MediaQueryData（组件钩子内 MediaQuery.of() 读到新尺寸）
+        2. 调用 Window 自身的 on_resize 回调
+        3. 递归通知所有子组件（调用 on_window_resize 钩子）
         """
-        # 1. 调用 Window 级别的 on_resize 回调
+        # 1. 同步 MediaQueryData（须先于回调，保证 of() 读到本次新尺寸）
+        if hasattr(self, "_media_query_data") and self._media_query_data is not None:
+            self._media_query_data.update(new_width, new_height)
+
+        # 2. 调用 Window 级别的 on_resize 回调
         if self.on_resize:
             try:
                 self.on_resize(new_width, new_height, old_width, old_height)
             except Exception as e:
                 logger.error("[Window] on_resize callback error: %s", e)
 
-        # 2. 递归通知所有子组件
+        # 3. 递归通知子组件
         def _notify_component(comp):
             if hasattr(comp, "on_window_resize") and callable(comp.on_window_resize):
                 try:
@@ -1041,10 +1045,6 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         for child in self._children:
             _notify_component(child)
-
-        # 3. 更新 MediaQueryData
-        if hasattr(self, "_media_query_data") and self._media_query_data is not None:
-            self._media_query_data.update(new_width, new_height)
 
     def _get_bg_color(self) -> Color:
         """获取背景色 Color 对象（按 Color 相等性缓存，主题切换时自动失效）"""

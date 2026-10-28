@@ -276,9 +276,7 @@ if __name__ == "__main__":
     print()
     print(" 演示内容：")
     print("  1. 基础按钮类型 - 6种预设类型")
-    print(
-        "  2. 按钮尺寸 - SizedBox + font_size / padding_x / border_radius",
-    )
+    print("  2. 按钮尺寸 - size 档位（small / default / large），具体值优先于 size")
     print("  3. 朴素按钮（plain） - 浅色背景，适合次要操作")
     print("  4. 文本按钮（only_text） - 无边框无背景，最轻量")
     print("  5. 圆形按钮（round） - 两边半圆，视觉柔和")

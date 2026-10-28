@@ -17,6 +17,7 @@ from tiny_gui.ui import (
     Expanded,
     LayoutBuilder,
     ListView,
+    MediaQuery,
     MediaQueryData,
     Row,
     SizedBox,
@@ -31,13 +32,16 @@ def create_demo_window():
     height_text, set_height_text = create_signal("--")
     breakpoint_text, set_breakpoint_text = create_signal("--")
     resize_count, set_resize_count = create_signal(0)
+    mq_size_text, set_mq_size_text = create_signal("--")
+    device_label, set_device_label = create_signal("--")
 
     def on_resize(new_w, new_h, old_w, old_h):
         """Window 级别的 resize 回调"""
         set_width_text(str(new_w))
         set_height_text(str(new_h))
         set_resize_count(resize_count() + 1)
-        # 获取断点信息
+        # 回调没有组件上下文，无法调用 MediaQuery.of；这里用 MediaQueryData
+        # 手动构造快照演示断点计算（面板内改用 MediaQuery.of 读取窗口同步的数据）
         data = MediaQueryData(new_w, new_h)
         set_breakpoint_text(data.breakpoint)
 
@@ -256,27 +260,31 @@ def create_demo_window():
             )
 
     # ===== 区域3: MediaQuery 查询示例 =====
-    device_label, set_device_label = create_signal("Desktop")
-
-    def _update_device_label(width):
-        data = MediaQueryData(width)
+    def _device_label(data: MediaQueryData) -> str:
         if data.is_mobile:
-            set_device_label("Mobile")
-        elif data.is_tablet:
-            set_device_label("Tablet")
-        elif data.is_large_desktop:
-            set_device_label("Large Desktop")
-        else:
-            set_device_label("Desktop")
+            return "Mobile"
+        if data.is_tablet:
+            return "Tablet"
+        if data.is_large_desktop:
+            return "Large Desktop"
+        return "Desktop"
 
-    _update_device_label(800)
+    def _sync_from_media_query(panel):
+        """经 MediaQuery.of() 读取窗口同步的尺寸快照（on_mount / resize 均调用）"""
+        data = MediaQuery.of(panel)
+        set_mq_size_text(f"{data.width} × {data.height} px")
+        set_device_label(_device_label(data))
 
     class MediaQueryPanel(Column):
         """演示 on_window_resize 钩子 + MediaQuery.of()"""
 
+        def on_mount(self):
+            super().on_mount()
+            _sync_from_media_query(self)
+
         def on_window_resize(self, new_w, new_h, old_w, old_h):
-            """组件级 resize 钩子"""
-            _update_device_label(new_w)
+            """组件级 resize 钩子：Window 已先同步 MediaQueryData"""
+            _sync_from_media_query(self)
 
     media_query_panel = MediaQueryPanel(
         children=[
@@ -294,6 +302,20 @@ def create_demo_window():
                             children=[
                                 Text(text="设备类型：", font_size=14),
                                 Text(text=device_label, font_size=14, bold=True, type="warning"),
+                            ],
+                        ),
+                    ),
+                    SizedBox(width=15),
+                    Container(
+                        padding=8,
+                        color=Color.from_hex("#F0F9EB"),
+                        border_radius=4,
+                        border_color=Color.from_hex("#E1F3D8"),
+                        border_width=1,
+                        child=Row(
+                            children=[
+                                Text(text="MediaQuery 尺寸：", font_size=14),
+                                Text(text=mq_size_text, font_size=14, bold=True, type="success"),
                             ],
                         ),
                     ),

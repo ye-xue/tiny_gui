@@ -167,6 +167,30 @@ class TestMediaQuery:
         assert data is existing
 
 
+class _ResizeProbe(Component):
+    def __init__(self):
+        super().__init__()
+        self.seen = []
+
+    def on_window_resize(self, new_w, new_h, old_w, old_h):
+        self.seen.append((new_w, new_h, MediaQuery.of(self).width, MediaQuery.of(self).height))
+
+
+class TestResizeNotifyOrdering:
+    def test_on_window_resize_sees_updated_media_query(self):
+        from tiny_gui.ui import Window
+
+        window = Window(title="media query ordering", width=800, height=600)
+        window._media_query_data = MediaQueryData(width=800, height=600)
+        probe = _ResizeProbe()
+        window.add_child(probe)
+
+        window._notify_resize(800, 600, 1024, 768)
+
+        assert probe.seen == [(1024, 768, 1024, 768)]
+        window.unmount()
+
+
 class TestLayoutBuilder:
     def test_default_state(self):
         lb = LayoutBuilder()
