@@ -18,7 +18,7 @@ def _make_window(headless_runner, content=None):
 
 
 class TestSelect:
-    def test_open_uses_dropdown_layer_and_release_keeps_it(self, headless_runner):
+    def test_open_uses_popover_layer_and_release_keeps_it(self, headless_runner):
         select = Select(options=["A", "B", "C"])
         win, runner = _make_window(headless_runner, select)
         runner.pump_frame()
@@ -27,7 +27,7 @@ class TestSelect:
         runner.pump_frame()
         overlay = select._overlay
         layer = win.overlay_host.layer_for(overlay)
-        assert layer is not None and layer.name == "dropdown"
+        assert layer is not None and layer.name == "popover"
         assert win.overlay_host._get_entry(overlay).dismiss_on_outside_click is True
         assert overlay.logical_parent is select
 
@@ -67,7 +67,7 @@ class TestSelect:
 
 
 class TestPicker:
-    def test_timepicker_panel_uses_dropdown_layer(self, headless_runner):
+    def test_timepicker_panel_uses_popover_layer(self, headless_runner):
         picker = TimePicker()
         win, runner = _make_window(headless_runner, picker)
         runner.pump_frame()
@@ -76,7 +76,7 @@ class TestPicker:
         runner.pump_frame()
         overlay = picker._overlay
         layer = win.overlay_host.layer_for(overlay)
-        assert layer is not None and layer.name == "dropdown"
+        assert layer is not None and layer.name == "popover"
 
         picker._hide_panel()
         runner.pump_frame()
@@ -85,7 +85,7 @@ class TestPicker:
 
 
 class TestMenu:
-    def test_open_panels_use_dropdown_layer_and_close_disposes(self, headless_runner):
+    def test_open_panels_use_popover_layer_and_close_disposes(self, headless_runner):
         menu = Menu(
             items=[
                 MenuItem(key="a", label="A", children=[MenuItem(key="a1", label="A1")]),
@@ -100,7 +100,7 @@ class TestMenu:
         controller = menu._overlay
         panels = list(controller._panels)
         assert panels
-        assert win.overlay_host.layer_for(panels[0]).name == "dropdown"
+        assert win.overlay_host.layer_for(panels[0]).name == "popover"
 
         menu._close_popup()
         runner.pump_frame()

@@ -407,7 +407,7 @@ class _BasePicker(Component):
         if root is not None:
             root.overlay_host.adopt(
                 overlay,
-                layer="dropdown",
+                layer="popover",
                 owner=self,
                 placement=overlay.overlay_placement,
                 dismiss_on_outside_click=True,

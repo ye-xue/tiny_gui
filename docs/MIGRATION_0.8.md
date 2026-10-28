@@ -228,3 +228,4 @@ class MyPanel(OverlayComponent):
 | `Dialog.info(...)` / `show_modal(...)` 返回组件 | 返回 `OverlayHandle`（组件用 `handle.component`） | 返回类型 |
 | `host.entries / entry_count / get_entry / get_render_list` | `window.overlays` / `host.layer_for` / `host.contains`；调试用内部 `_get_entry` / `_entry_count` | 收窄 |
 | `host.content_components / visual_layers` | 内部 `_content_components` / `_visual_layers`（框架与白盒测试使用） | 收窄 |
+| `layer="dropdown"` / `"fixed"` / `"sticky"` | `layer="popover"`（旧名仍可作输入别名，解析到同一层；`layer_for().name` 返回 `popover`，不再有独立 band） | 别名 |

@@ -7,9 +7,9 @@
 - **z 序唯一**：宿主子节点顺序 = 层顺序（自底向顶）；层内子节点顺序 = 层内 z 序。
   没有并行的 ``entries`` 顺序来源。
 - **层是语义 band**：``layers=`` 配置层名与顺序（默认
-  ``["loading", "modal", "message", "notification", "popover", "tooltip"]``）；
-  0.7 的兼容层名（``dropdown`` / ``fixed`` / ``sticky`` / ``fullscreen``）
-  按内置优先级惰性插入。调整 ``set_layer_order`` 即调整 z 序。
+  ``["loading", "modal", "message", "notification", "popover", "tooltip", "fullscreen"]``）；
+  0.7 兼容层名（``dropdown`` / ``fixed`` / ``sticky``）由 :data:`LAYER_ALIASES`
+  解析为规范层 ``popover``，不产生独立层。调整 ``set_layer_order`` 即调整 z 序。
 - **层内可承载多个条目**：层内每个子组件按自己的 ``placement`` 落位；
   未锚定条目收到 loose 窗口约束并定位 ``(0, 0)``。
 - **视觉组**：一个命名层一个 visual token（``layer.visual_token`` 即层自身）；
@@ -67,23 +67,16 @@ DEFAULT_LAYERS: Tuple[str, ...] = (
     "notification",
     "popover",
     "tooltip",
-)
-
-#: 已知层名的默认 band 优先级（自底向顶），用于惰性创建/排序。
-#: 公共默认层之外还包含 0.7 兼容层名，保证 Select / Menu / Picker / Fullscreen
-#: 在迁移期落到稳定 band。
-LAYER_BAND_ORDER: Tuple[str, ...] = (
-    "loading",
-    "modal",
-    "message",
-    "notification",
-    "dropdown",
-    "popover",
-    "fixed",
-    "sticky",
-    "tooltip",
     "fullscreen",
 )
+
+#: 0.7 兼容层名 → 规范层名。别名在宿主内部解析，不产生独立层；
+#: ``dropdown`` / ``fixed`` / ``sticky`` 与 ``popover`` 共享同一层与 z 序。
+LAYER_ALIASES: Dict[str, str] = {
+    "dropdown": "popover",
+    "fixed": "popover",
+    "sticky": "popover",
+}
 
 #: 层名 → 默认 barrier / 焦点陷阱由 ``_defaults.py`` 统一提供（A10），
 #: 宿主只按需消费，不维护副本。
@@ -480,12 +473,12 @@ class OverlayHost(Component):
     # ==================== 层顺序（z 序） ====================
 
     def _ensure_layer(self, name: Optional[str]) -> OverlayLayer:
-        """按名取层；不存在时按优先级插入（惰性创建）。
+        """按名取层；不存在时按规范层顺序插入（惰性创建）。
 
-        排序依据：先在 ``layers=`` 配置序列中找位置；配置外的兼容层名按
-        :data:`LAYER_BAND_ORDER` 映射到配置序列中的相邻位置。
+        旧层名先经 :data:`LAYER_ALIASES` 解析为规范名（``dropdown`` → ``popover``）；
+        配置序列内的层按配置位置排序，自定义层名追加到末尾。
         """
-        resolved = name if name else (self.default_layer or "modal")
+        resolved = self._canonical_layer(name or self.default_layer or "modal")
         existing = self._layer_by_name.get(resolved)
         if existing is not None:
             return existing
@@ -511,26 +504,21 @@ class OverlayHost(Component):
     def _rank_of(self, name: str) -> Tuple[int, int]:
         """层名排序键：(配置序列位置, 同位置先后)，用于稳定插入。
 
-        配置内的层同位置排在配置外兼容层之后（例如 ``dropdown`` 位于
-        ``notification`` 与 ``popover`` 之间时占 popover 之前的位置）。
+        配置内的层按配置位置；配置外的自定义层统一排在末尾（按创建先后稳定追加）。
         """
-        if name in self._configured_layers:
-            return (self._configured_layers.index(name), 1)
-        try:
-            band = LAYER_BAND_ORDER.index(name)
-        except ValueError:
-            return (len(self._configured_layers), 0)
-        for index, configured in enumerate(self._configured_layers):
-            try:
-                configured_band = LAYER_BAND_ORDER.index(configured)
-            except ValueError:
-                continue
-            if configured_band > band:
-                return (index, 0)
+        canonical = self._canonical_layer(name)
+        if canonical in self._configured_layers:
+            return (self._configured_layers.index(canonical), 1)
         return (len(self._configured_layers), 0)
+
+    @staticmethod
+    def _canonical_layer(name: str) -> str:
+        """把兼容层名解析为规范层名。"""
+        return LAYER_ALIASES.get(name, name)
 
     def set_layer_order(self, names: List[str]) -> None:
         """调整命名层顺序（即 z 序）：不需要其他 API。"""
+        names = [self._canonical_layer(name) for name in names]
         for name in names:
             self._ensure_layer(name)
         self._configured_layers = list(names)
@@ -570,6 +558,10 @@ class OverlayHost(Component):
         - 声明但从未 adopt 的组件不占层（惰性采用由组件 ``show()`` 驱动）。
         """
         from .handle import OverlayHandle
+
+        # 兼容层名（dropdown/fixed/sticky）在入口处解析为规范层（popover）
+        if layer is not None:
+            layer = self._canonical_layer(layer)
 
         if component in self._adopting:
             # 重入 adopt（如 on_mount 内部再次 adopt）：只同步元数据
@@ -1079,7 +1071,7 @@ class OverlayHost(Component):
 __all__ = [
     "BaseLayer",
     "DEFAULT_LAYERS",
-    "LAYER_BAND_ORDER",
+    "LAYER_ALIASES",
     "LAYER_BARRIER_DEFAULTS",
     "OverlayHost",
     "OverlayLayer",

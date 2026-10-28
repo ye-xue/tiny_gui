@@ -10,6 +10,8 @@
 - 一个命名层一个视觉组 token，层内多个条目共享 token、按子序命中。
 """
 
+import pytest
+
 from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import BoxConstraints, Component, Container, SizedBox, Text, Window
 from tiny_gui.ui.overlay import (
@@ -75,14 +77,36 @@ class TestWindowUsesHost:
         assert win.overlay_host.layer_for(content) is None
         assert win.children == [content]
 
-    def test_legacy_layer_name_inserted_by_band(self, headless_runner):
+    def test_legacy_layer_aliases_resolve_to_popover(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        win.show_overlay(Container(width=10, height=10), layer="dropdown")
+        legacy = Container(width=10, height=10)
+        canonical = Container(width=10, height=10)
+
+        win.show_overlay(legacy, layer="dropdown")
+        win.show_overlay(canonical, layer="popover")
         runner.pump_frame()
 
-        names = win.overlay_host.layer_names
-        # dropdown 兼容 band 位于 popover 之下、notification 之上
-        assert names.index("notification") < names.index("dropdown") < names.index("popover")
+        layer = win.overlay_host.layer_for(legacy)
+        # B6：dropdown 不是独立层，与 popover 共享同一层与 z 序
+        assert layer is win.overlay_host.layer_for(canonical)
+        assert layer.name == "popover"
+        assert win.overlay_host.layer_names == list(DEFAULT_LAYERS)
+        assert layer.children == [legacy, canonical]
+
+    @pytest.mark.parametrize("alias", ["dropdown", "fixed", "sticky"])
+    def test_all_legacy_aliases_share_popover_layer(self, headless_runner, alias):
+        win, runner = _make_window(headless_runner)
+        panel = Container(width=10, height=10)
+        win.show_overlay(panel, layer=alias)
+        runner.pump_frame()
+        assert win.overlay_host.layer_for(panel).name == "popover"
+
+    def test_set_layer_order_canonicalizes_aliases(self):
+        from tiny_gui.ui.overlay import OverlayHost
+
+        host = OverlayHost(layers=["modal", "popover"])
+        host.set_layer_order(["dropdown", "modal"])
+        assert [layer.name for layer in host.layers] == ["popover", "modal"]
 
 
 class TestConstraints:

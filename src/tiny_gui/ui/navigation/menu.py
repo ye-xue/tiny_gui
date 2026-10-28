@@ -427,7 +427,7 @@ class _MenuPopupController:
             return
         root.overlay_host.adopt(
             panel,
-            layer="dropdown",
+            layer="popover",
             owner=self._menu,
             placement=panel.overlay_placement,
             dismiss_on_outside_click=panel.overlay_dismiss_on_outside_click,

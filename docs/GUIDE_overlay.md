@@ -178,6 +178,11 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | `notification` | Notification 服务条目 | 否 |
 | `popover` | Popover / Select / Menu / Picker | 否 |
 | `tooltip` | Tooltip | 否 |
+| `fullscreen` | Fullscreen | 是 |
+
+**层名别名**：0.7 的 `dropdown` / `fixed` / `sticky` 由宿主解析为 `popover`
+（`LAYER_ALIASES`），共享同一层与 z 序；`layer_for(...).name` 始终返回规范名。
+自定义层名按 `set_layer_order` 排列，未列出的追加到末尾。
 
 规则：
 

@@ -143,7 +143,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | B3 | Dialog/Modal 共享 `_ModalSurface` | 内部重构 | 无 | A6 | `[x]` |
 | B4 | Tooltip 基于 Popover 共享气泡 | 内部重构 | 无 | A4 | `[x]` |
 | B5 | 宿主查询面收敛 | 收窄导出 | 有（小） | A1, B1 | `[x]` |
-| B6 | Layer 名称收敛 | 别名映射 | 有 | A10, B5 | `[ ]` |
+| B6 | Layer 名称收敛 | 别名映射 | 有 | A10, B5 | `[x]` |
 | C1a | 统一 Message/Notification item 模型 | 内部重构 | 无 | A5, A7 | `[ ]` |
 | C1b | Message 策略移入 Service | 结构重构 | 中 | C1a, B1, B2 | `[ ]` |
 | C1c | Notification 策略移入 Service + 清理特例 | 结构重构 | 中 | C1b | `[ ]` |
@@ -1038,9 +1038,20 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### B6. Layer 名称收敛
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A10、B5
 - 目标：一套规范层名 + 旧名别名，删除隐式 band 表。
+
+**完成记录（2026-10-28）**
+
+- `DEFAULT_LAYERS` 增加 `"fullscreen"`（7 层，自底向顶：loading / modal / message / notification / popover / tooltip / fullscreen）。
+- 新增 `LAYER_ALIASES = {"dropdown": "popover", "fixed": "popover", "sticky": "popover"}`；`OverlayHost.adopt` / `_ensure_layer` / `set_layer_order` 入口统一规范化，不产生独立层；`layer_for().name` 返回规范名。
+- 删除 `LAYER_BAND_ORDER`（`host.__all__` / `ui.overlay.__all__` 同步移除，新增导出 `LAYER_ALIASES`）；`_rank_of` 简化为「配置序列位置 else 末尾」。
+- `_defaults.py` 删除旧层名键（barrier 表只保留规范名）。
+- 组件默认层：`Select` / `Picker` / `Menu` 的 `layer="dropdown"` 改为 `"popover"`；`Fullscreen.default_layer="fullscreen"` 进入默认层。
+- 测试：`test_dropdown_migration.py` 断言改为 `popover`；新增别名解析（dropdown/fixed/sticky 共享 popover 层）、同层 z 序、`set_layer_order` 规范化用例；原 band 顺序用例替换。
+- 文档：AGENTS §1/§13、GUIDE_overlay 层表与别名说明、GUIDE_implementation_patterns §13、MIGRATION §12、CHANGELOG。
+- 偏差：无。门禁：ruff 0 / mypy 0（205 文件）/ pytest 5493 passed, 18 skipped。
 
 **现状证据**
 
@@ -1411,6 +1422,6 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
-| B | 6 | 5 | 0 |
+| B | 6 | 6 | 0 |
 | C | 5 | 0 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

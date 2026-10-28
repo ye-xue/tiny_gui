@@ -4,7 +4,8 @@
 - ``LAYER_FOCUS_TRAP_DEFAULTS``：层名 → 是否默认焦点陷阱（Tab 不逃逸）。
 
 ``host.py``（惰性建层 / adopt）与 ``_records.py``（条目记录）都从这里取值，
-不得各自维护副本。B6 层名收敛时只需改这一处（旧名由别名解析到规范名）。
+不得各自维护副本。兼容层名（``dropdown`` / ``fixed`` / ``sticky``）在宿主入口
+解析为规范层 ``popover``（B6），因此这里只保留规范名。
 """
 
 from typing import Dict
@@ -16,10 +17,7 @@ LAYER_BARRIER_DEFAULTS: Dict[str, bool] = {
     "fullscreen": True,
     "notification": False,
     "message": False,
-    "dropdown": False,
     "popover": False,
-    "fixed": False,
-    "sticky": False,
     "tooltip": False,
 }
 

@@ -66,7 +66,7 @@
 | 层级 | 职责 | 示例模块 |
 | :--- | :--- | :--- |
 | **平台层 (Platform)** | **翻译与转发**。调用操作系统 API，把底层消息转换为框架统一的 `Event` 对象并分发给 `Window`。**严禁包含任何 UI 业务逻辑。** | `window_manager.py`, `rendering.py` |
-| **窗口层 (Window)** | **调度与管理**。根组件，管理生命周期、渲染循环、焦点 (`FocusManager`) 与浮层宿主。`OverlayHost` 是 Window **唯一的直接子组件**：内容挂 `BaseLayer`，浮层按**有序命名层**（`loading`/`modal`/`message`/`notification`/`popover`/`tooltip`…）承载，层序即 z 序；条目元数据是宿主私有实现。 | `window.py`, `overlay/host.py` |
+| **窗口层 (Window)** | **调度与管理**。根组件，管理生命周期、渲染循环、焦点 (`FocusManager`) 与浮层宿主。`OverlayHost` 是 Window **唯一的直接子组件**：内容挂 `BaseLayer`，浮层按**有序命名层**（`loading`/`modal`/`message`/`notification`/`popover`/`tooltip`/`fullscreen`）承载，层序即 z 序；条目元数据是宿主私有实现。 | `window.py`, `overlay/host.py` |
 | **组件层 (Component)** | **自治与表现**。每个组件负责自身布局计算、事件响应和视觉渲染；尽可能无状态或状态内聚。 | `input.py`, `button.py`, `core.py` |
 
 **关键规则：**
@@ -482,10 +482,13 @@ Window
     ├── OverlayLayer "message"
     ├── OverlayLayer "notification"
     ├── OverlayLayer "popover"
-    └── OverlayLayer "tooltip"
+    ├── OverlayLayer "tooltip"
+    └── OverlayLayer "fullscreen"
 ```
 
 - **z 序唯一来源**：层顺序（`DEFAULT_LAYERS` / `set_layer_order`）+ 层内子节点顺序。
+- **层名别名**：`LAYER_ALIASES` 把 0.7 层名 `dropdown` / `fixed` / `sticky` 解析为
+  规范层 `popover`（共享同一层与 z 序，不产生独立层）；组件默认层直接用规范名。
 - **约束**：host / layer tight 窗口；层内未锚定 child 收到 loose 窗口约束并定位 `(0,0)`；
   锚定 child 由 `OverlayPlacement` 解析（翻转/夹取/resize 跟随）。
 - **命中三态**：命中浮层组件 → 返回该组件；barrier 条目未命中 → `None`（不穿透）；
@@ -574,7 +577,7 @@ window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回�
 
 - 禁止业务代码调用旧栈/管理器 API（`content_stack` / `overlay_manager` /
   `push` / `pop` / `_overlay_layer_name` 自注册）；0.8 已删除。
-- 禁止用"后入栈者在上"推导 z 序：跨 band 的入栈先后不改变层顺序。
+- 禁止用"后入栈者在上"推导 z 序：跨层的入栈先后不改变层顺序。
 - 禁止在浮层内直接读 `get_root_window()` 做手工定位（用 `placement=`）。
 - 禁止把服务当全局单例或在可复用组件内取 `get_current_window().<service>`。
 
@@ -817,7 +820,7 @@ window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回�
 | render 中用 self.offset_x/offset_y 累加定位子组件 | render 不计算坐标或平移，统一用局部坐标 (0,0)，定位由 `paint()` 完成，容器直接调 `child.paint()` | §18 |
 | 值类型从 platform.rendering 导入 | `Rect`/`Color`/`Font` 必须从 `core` 导入；`platform.rendering` 运行时 `ImportError` | §20 |
 | 手工浮层入栈 | 禁止 `content_stack.push/pop`、`_overlay_layer_name`、`overlay_manager`；用 `layer=` / `adopt/release/dispose` / `show_overlay` | §13 |
-| 用入栈顺序推导 z 序 | 跨 band 的先后不改变层顺序；层顺序 + 层内子序才是唯一权威 | §13 |
+| 用入栈顺序推导 z 序 | 跨层的先后不改变层顺序；层顺序 + 层内子序才是唯一权威 | §13 |
 | 服务当全局单例 | `window.message` 等是 per-window；可复用组件内禁止 `get_current_window().message` | §13 |
 
 ---

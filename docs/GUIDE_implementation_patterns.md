@@ -1329,8 +1329,9 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
     ├── OverlayLayer "modal"
     ├── OverlayLayer "message"
     ├── OverlayLayer "notification"
-    ├── OverlayLayer "popover"
-    └── OverlayLayer "tooltip"
+    ├── OverlayLayer "popover"（含 dropdown/fixed/sticky 别名）
+    ├── OverlayLayer "tooltip"
+    └── OverlayLayer "fullscreen"
 ```
 
 | 组件 | 职责 |
@@ -1346,7 +1347,9 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
 关键不变量：
 
 - **单根**：`Window._children == [host]`；内容与浮层都在 host 子树内。
-- **z 序唯一来源**：层顺序 + 层内子节点顺序；跨 band 的 adopt 先后不改变层顺序。
+- **z 序唯一来源**：层顺序 + 层内子节点顺序；跨层的 adopt 先后不改变层顺序。
+- **层名别名**：`LAYER_ALIASES`（`dropdown` / `fixed` / `sticky` → `popover`）在宿主入口
+  解析为规范层，不产生独立层。
 - **约束**：host / layer 自身 tight 窗口尺寸；层内未锚定 child 收到 **loose** 窗口约束并
   定位 `(0, 0)`（仍按窗口坐标绘制）。
 - **命中三态**：命中浮层组件 → 返回该组件；barrier 条目未命中 → `None`（不穿透）；

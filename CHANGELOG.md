@@ -6,6 +6,11 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **B6 Layer 名称收敛**：
+  - `DEFAULT_LAYERS` 纳入 `fullscreen`（7 层）；删除 `LAYER_BAND_ORDER`
+  - 新增 `LAYER_ALIASES`（`dropdown` / `fixed` / `sticky` → `popover`）：宿主入口解析，不产生独立层；同名层共享 z 序
+  - `Select` / `Picker` / `Menu` 默认层改为规范名 `"popover"`；`Fullscreen` 的 `"fullscreen"` 成为默认层
+  - 层默认表删除旧键；新增别名解析 / 同层顺序 / `set_layer_order` 规范化测试
 - **B5 宿主查询面收敛**：
   - `OverlayHost` 用户面只保留 `of / contains / layer_for / is_overlay_component`、层管理、`adopt/release/dispose` 与 `active_overlay_components`（`window.overlays` 依赖）
   - `entries / entry_count / get_entry / get_render_list / content_components / visual_layers` 下沉为 `_entries / _entry_count / _get_entry / _get_render_list / _content_components / _visual_layers`
