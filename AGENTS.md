@@ -566,6 +566,9 @@ window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回�
 - 服务是 **per-window** facade，不是全局单例；窗口销毁清理定时器/视图/层条目。
 - 服务创建的条目就是宿主命名层里的普通组件，与自定义浮层共享 z 序。
 - 页面级浮层用 `owner=page`；可复用组件内部**禁止** `get_current_window().message` 等。
+- **命令式浮层统一返回 `OverlayHandle`**：`window.dialog.*`、`Dialog.info/success/warning/error/confirm/create`、
+  `show_modal` 均返回句柄；组件用 `handle.component`，关闭用 `handle.close()` 或 `component.hide()`
+  （均触发延迟自动销毁）。
 
 #### 13.5 禁止项
 

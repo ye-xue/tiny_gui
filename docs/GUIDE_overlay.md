@@ -123,6 +123,17 @@ handle.component               # 组件引用
 window.overlays                # 只读 tuple，当前活动浮层组件
 ```
 
+命令式 Dialog / 裸模态同属这一返回值契约：
+
+```python
+handle = Dialog.info("提示", "内容")     # 也返回 OverlayHandle
+dialog = handle.component                # 需要组件方法/字段时取 component
+handle = show_modal(child=panel)         # 裸模态同理
+```
+
+关闭（`handle.close()` 或 `component.hide()`）后经 `COMMAND_DESTROY_DELAY_MS`
+延迟自动销毁，覆盖退出动画；不要在销毁后复用组件。
+
 ### 5. 窗口服务（全局反馈）
 
 ```python

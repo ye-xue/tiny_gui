@@ -15,6 +15,7 @@ from ..core import BoxConstraints, Component
 from ..overlay.component import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
 
 if TYPE_CHECKING:
+    from ..overlay.handle import OverlayHandle
     from ..window import Window
 
 
@@ -211,28 +212,28 @@ def show_modal(
     window: Optional["Window"] = None,
     on_close: Optional[Callable] = None,
     **kwargs,
-) -> Modal:
+) -> "OverlayHandle":
     """命令式打开一个裸模态遮罩（Naive UI useModal 风格）。
 
     与 Dialog 命令式 API（``Dialog.info`` 等）的区别：show_modal 直接显示
     Modal 遮罩容器，无对话框外壳（标题栏/按钮），内容完全由 child 决定。
 
-    自动完成：解析窗口 → 创建实例 → 挂载窗口树（注册 Overlay 栈）→
-    显示。关闭后延迟 COMMAND_DESTROY_DELAY_MS 自动从窗口卸载销毁。
+    自动完成：解析窗口 → 创建实例 → ``show_overlay`` adopt 到命名层并显示 →
+    返回 ``OverlayHandle``。关闭后延迟 COMMAND_DESTROY_DELAY_MS 自动从窗口卸载销毁。
 
     用法：
-        modal = show_modal(child=my_panel, close_on_click=True)
-        # 关闭：点击遮罩（close_on_click=True）或 modal.hide()
+        handle = show_modal(child=my_panel, close_on_click=True)
+        # 关闭：点击遮罩（close_on_click=True）或 handle.close()
 
     Args:
         child: 模态内容组件（居中显示）
         window: 目标窗口，None 时自动解析当前窗口（单窗口架构）
         on_close: 关闭回调（在延迟自动销毁前执行）
-        **kwargs: 其余 Modal 构造参数
-            （close_on_click/mask_color/mask_opacity/on_open/on_click_mask 等）
+        **kwargs: 其余 Modal 构造参数（``layer`` 单独提取，默认 ``"modal"``；
+            close_on_click/mask_color/mask_opacity/on_open/on_click_mask 等）
 
     Returns:
-        已显示的 Modal 实例。关闭后自动销毁，调用方不应复用。
+        ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
 
     Raises:
         RuntimeError: 解析不到目标窗口（未创建 Window 且未显式传入 window=）
@@ -246,13 +247,13 @@ def show_modal(
     # mypy：闭包不继承 if 窄化，用新变量固定非 Optional 类型
     target_win = win
 
+    layer = kwargs.pop("layer", "modal")
+
     def _on_close():
         if on_close is not None:
             on_close()
         schedule_overlay_destroy(target_win, modal)
 
     modal = Modal(child=child, on_close=_on_close, **kwargs)
-    win.add_child(modal)
-    modal.mount()
-    modal.show()
-    return modal
+    # owner 固定为窗口：命令式浮层不归属某个声明者
+    return target_win.show_overlay(modal, layer=layer, owner=target_win)

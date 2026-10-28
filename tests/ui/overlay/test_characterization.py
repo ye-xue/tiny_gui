@@ -329,7 +329,7 @@ class TestLifecycleBaseline:
     def test_dialog_is_single_modal_layer_component(self, headless_runner):
         win, runner = _make_window(headless_runner)
 
-        dialog = Dialog.info("提示", "内容")
+        dialog = Dialog.info("提示", "内容").component
         runner.pump_frame()
 
         layer = win.overlay_host.layer_for(dialog)

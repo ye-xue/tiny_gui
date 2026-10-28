@@ -18,6 +18,7 @@ from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
 from ..overlay.component import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
 
 if TYPE_CHECKING:
+    from ..overlay.handle import OverlayHandle
     from ..window import Window
 
 
@@ -504,47 +505,48 @@ class Dialog(_AnimatedOverlayBase):
     #     Dialog.confirm("确认", "确定吗？", on_confirm=fn)  # 确认框
     #     Dialog.create(child=MyPanel(), title="自定义")     # 自定义内容
     #
-    # 自动完成：解析窗口（单窗口架构 O(1)）→ 创建实例 → show()（惰性 adopt 到
-    # modal 层）。关闭后延迟 COMMAND_DESTROY_DELAY_MS 自动销毁，无需预先挂树。
+    # 自动完成：解析窗口（单窗口架构 O(1)）→ 创建实例 →
+    # ``show_overlay``（adopt 到 modal 层并显示）→ 返回 ``OverlayHandle``。
+    # 关闭后延迟 COMMAND_DESTROY_DELAY_MS 自动销毁，无需预先挂树。
 
     @classmethod
-    def info(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+    def info(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
         """命令式显示 info 对话框。
 
         Returns:
-            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
         """
         return cls._show_command(DialogType.INFO, title, content, **kwargs)
 
     @classmethod
-    def success(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+    def success(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
         """命令式显示 success 对话框。
 
         Returns:
-            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
         """
         return cls._show_command(DialogType.SUCCESS, title, content, **kwargs)
 
     @classmethod
-    def warning(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+    def warning(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
         """命令式显示 warning 对话框。
 
         Returns:
-            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
         """
         return cls._show_command(DialogType.WARNING, title, content, **kwargs)
 
     @classmethod
-    def error(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+    def error(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
         """命令式显示 error 对话框。
 
         Returns:
-            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
         """
         return cls._show_command(DialogType.ERROR, title, content, **kwargs)
 
     @classmethod
-    def confirm(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+    def confirm(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
         """命令式显示 confirm 确认框（确认/取消双按钮）。
 
         Args:
@@ -553,21 +555,21 @@ class Dialog(_AnimatedOverlayBase):
             **kwargs: 其余 Dialog 构造参数（on_confirm/on_cancel/on_close 等）
 
         Returns:
-            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
         """
         return cls._show_command(DialogType.CONFIRM, title, content, **kwargs)
 
     @classmethod
-    def create(cls, child: Optional[Component] = None, title: str = "", **kwargs) -> "Dialog":
+    def create(cls, child: Optional[Component] = None, title: str = "", **kwargs) -> "OverlayHandle":
         """命令式显示自定义内容对话框（等同 Naive UI 的 dialog.create）。
 
         Args:
             child: 自定义内容组件，优先于 content
             title: 标题文字
-            **kwargs: 其余 Dialog 构造参数（on_confirm/on_close/width 等）
+            **kwargs: 其余 Dialog 构造参数（on_confirm/on_close/dialog_width 等）
 
         Returns:
-            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
         """
         kwargs["child"] = child
         return cls._show_command(DialogType.INFO, title, "", **kwargs)
@@ -581,22 +583,22 @@ class Dialog(_AnimatedOverlayBase):
         *,
         window: Optional["Window"] = None,
         **kwargs,
-    ) -> "Dialog":
+    ) -> "OverlayHandle":
         """命令式创建并显示对话框（各命令类方法的内部实现）。
 
         流程：解析目标窗口 → 包装 on_close（用户回调 + 延迟自动销毁）→
-        创建实例 → show()（惰性 adopt 到 modal 层）。
+        创建实例 → ``window.show_overlay``（adopt 到命名层并显示）。
 
         Args:
             dialog_type: 对话框类型
             title: 标题文字
             content: 内容文字
             window: 目标窗口，None 时自动解析当前窗口（单窗口架构）
-            **kwargs: 其余 Dialog 构造参数；on_close 会被包装以支持自动销毁
+            **kwargs: 其余 Dialog 构造参数（``layer`` 单独提取，默认 ``"modal"``）；
+                on_close 会被包装以支持自动销毁
 
         Returns:
-            已显示的 Dialog 实例。关闭后自动销毁，调用方不应复用；
-            需要编程控制时可保留引用调用 hide()/show()。
+            ``OverlayHandle``；关闭后自动销毁，调用方不应复用组件。
 
         Raises:
             RuntimeError: 解析不到目标窗口（未创建 Window 且未显式传入 window=）
@@ -611,6 +613,7 @@ class Dialog(_AnimatedOverlayBase):
         target_win = win
 
         user_on_close = kwargs.pop("on_close", None)
+        layer = kwargs.pop("layer", "modal")
 
         def _on_close():
             if user_on_close is not None:
@@ -620,6 +623,5 @@ class Dialog(_AnimatedOverlayBase):
         kwargs.setdefault("type", dialog_type)
         dialog = cls(title=title, content=content, on_close=_on_close, **kwargs)
 
-        # 单组件模型：show() 惰性 adopt 到 modal 层，无需 add_child
-        dialog.show()
-        return dialog
+        # 单组件模型：宿主 adopt 即挂载并显示；owner 固定为窗口，避免归属误判
+        return target_win.show_overlay(dialog, layer=layer, owner=target_win)

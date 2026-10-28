@@ -266,12 +266,12 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Dialog | 对话框 | `Dialog(title="确认", content="...")`；命令式：`Dialog.info("提示", "内容")`（另有 success/warning/error/confirm/create，关闭后自动销毁） |
+| Dialog | 对话框 | `Dialog(title="确认", content="...")`；命令式：`Dialog.info("提示", "内容")` 返回 `OverlayHandle`（另有 success/warning/error/confirm/create，组件用 `handle.component`，关闭后自动销毁） |
 | Message | 消息提示 | `Message().success("成功")` |
 | Notification | 通知 | `Notification().add_item(NotificationItem(title="成功", message="操作完成", type=MessageType.SUCCESS))` |
 | Tooltip | 文字提示 | `Tooltip(content="提示", child=Button(text="悬停查看"))` |
 | Popover | 气泡卡片 | `Popover(title="标题", content="内容", child=Button(text="点击查看"))` |
-| Modal | 模态框 | `Modal(child=Text(text="内容"))`；命令式：`show_modal(child=...)`（关闭后自动销毁） |
+| Modal | 模态框 | `Modal(child=Text(text="内容"))`；命令式：`show_modal(child=...)` 返回 `OverlayHandle`（关闭后自动销毁） |
 | Drawer | 抽屉 | `Drawer(title="标题", child=Text(text="内容"))` |
 | Alert | 警告提示 | `Alert(title="提示", message="内容", type="warning")` |
 | Loading | 加载包装 | `Loading(loading=True, child=Button(...))` |

@@ -18,9 +18,9 @@ def open_custom_modal():
     holder = {}
 
     def close_modal():
-        modal = holder.get("modal")
-        if modal is not None:
-            modal.hide()
+        handle = holder.get("modal")
+        if handle is not None:
+            handle.close()
 
     panel = Container(
         child=Column(

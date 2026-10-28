@@ -226,3 +226,4 @@ class MyPanel(OverlayComponent):
 | `OverlayComponent.close()` / `toggle()` / `is_open()` | `hide()` / `visible`（出层用 `handle.close()`） | 删除 |
 | `Message.close(id)` / `window.message.close(id)` | `close_message(id)` / `window.message.close_message(id)` | 改名 |
 | `OverlayHandle.is_open`（是否在栈中） | `is_open`（可见）/ `is_adopted`（仍在宿主层内） | 语义修正 |
+| `Dialog.info(...)` / `show_modal(...)` 返回组件 | 返回 `OverlayHandle`（组件用 `handle.component`） | 返回类型 |

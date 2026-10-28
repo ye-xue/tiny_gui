@@ -6,6 +6,10 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **B2 命令式 API 统一返回 `OverlayHandle`（方案 B）**：
+  - `Dialog.info/success/warning/error/confirm/create` 与 `show_modal` 统一返回 `OverlayHandle`（组件用 `handle.component`）
+  - 内部改经 `window.show_overlay(...)` adopt + 挂载 + 显示，`owner` 固定为窗口；`layer` 从 kwargs 提取（默认 `"modal"`）
+  - 关闭路径统一：`handle.close()`（release）与 `component.hide()` 均触发延迟自动销毁
 - **B1 浮层生命周期动词/状态统一**：
   - `OverlayComponent` 删除 `close()` / `toggle()` / `is_open()`：显隐只用 `show()` / `hide()` / 声明式 `open`；出层用 `OverlayHandle.close()`（release）
   - `Message.close(id)` / `MessageService.close(id)` 改名为 `close_message(id)`

@@ -139,7 +139,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A13 | `palette.alpha/mix` 退出公共导出 | 收窄导出 | 极低 | — | `[x]` |
 | A14 | `CHART_*` 常量 | **不做** | 无 | — | `[-]` |
 | B1 | 浮层生命周期动词/状态统一 | 语义收敛 | 有 | A7, A8, A6 | `[x]` |
-| B2 | 命令式 API 统一返回 `OverlayHandle` | 返回类型变更 | 有 | B1, A6 | `[ ]` |
+| B2 | 命令式 API 统一返回 `OverlayHandle` | 返回类型变更 | 有 | B1, A6 | `[x]` |
 | B3 | Dialog/Modal 共享 `_ModalSurface` | 内部重构 | 无 | A6 | `[ ]` |
 | B4 | Tooltip 基于 Popover 共享气泡 | 内部重构 | 无 | A4 | `[ ]` |
 | B5 | 宿主查询面收敛 | 收窄导出 | 有（小） | A1, B1 | `[ ]` |
@@ -813,9 +813,21 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### B2. 命令式 API 统一返回 `OverlayHandle`（方案 B）
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：B1、A6
 - 目标：命令式浮层只返回一种句柄；组件通过 `handle.component` 获取。
+
+**完成记录（2026-10-28）**
+
+- `Dialog._show_command` 返回 `OverlayHandle`：创建 Dialog → 从 kwargs 提取 `layer`（默认 `"modal"`）→ `win.show_overlay(dialog, layer=layer, owner=win)`；保留 `on_close` 包装（用户回调 + 延迟销毁）。
+- `Dialog.info/success/warning/error/confirm/create` 返回类型同步为 `OverlayHandle`，docstring 更新。
+- `show_modal` 返回 `OverlayHandle`：改为 `win.show_overlay(modal, layer=layer, owner=win)`（不再手工 `add_child/mount/show`）。
+- `DialogService` 原本已返回 `OverlayHandle`，未改动。
+- 测试：`test_dialog_command.py` 迁移为 `handle = ...; d = handle.component`，新增「所有命令返回 OverlayHandle」与 `handle.close()` / `component.hide()` 两条自动销毁路径断言；`test_overlay_layers.py` / `test_characterization.py` 绑定 `.component`。
+- 示例 `demo_dialog.py`：`show_modal` 保存 handle，关闭改 `handle.close()`。
+- 文档：README 组件表、GUIDE_overlay 命令式说明、AGENTS §13.4、MIGRATION §12、CHANGELOG。
+- 偏差：`layer` 仅传给 `show_overlay`，不再传给构造器（`dialog.layer` 保持 None，`effective_layer` 仍为 modal）；与任务步骤一致。
+- 门禁：ruff 0 / mypy 0（203 文件）/ pytest 5460 passed, 18 skipped。
 
 **现状证据**
 
@@ -1368,6 +1380,6 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
-| B | 6 | 1 | 0 |
+| B | 6 | 2 | 0 |
 | C | 5 | 0 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

@@ -328,7 +328,7 @@ class TestDialogModalSingleLayer:
         from tiny_gui.ui import Dialog
 
         win, runner = _make_window(headless_runner)
-        dialog = Dialog.info("提示", "内容")
+        dialog = Dialog.info("提示", "内容").component
         runner.pump_frame()
 
         manager = win.overlay_host
