@@ -9,7 +9,7 @@ Ant Design 5.x 风格：
 - 圆角卡片 + 轻阴影
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -21,35 +21,7 @@ from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessageType, NotificationPosition
 from ..overlay.component import OverlayComponent
-
-
-class NotificationItem:
-    """通知项"""
-
-    def __init__(
-        self,
-        title: str,
-        message: str = "",
-        type: Union[MessageType, str] = MessageType.INFO,
-        duration: float = 0,
-        on_close: Optional[Callable] = None,
-    ):
-        self.title = title
-        self.message = message
-        self._type = Component.convert_enum(type, MessageType)
-        self.duration = duration
-        self.on_close = on_close
-        self.visible = True
-        # 自动关闭定时器 id（duration > 0 时由 add_item 调度）
-        self.timer_id: Optional[int] = None
-
-    @property
-    def type(self) -> MessageType:
-        return self._type
-
-    @type.setter
-    def type(self, value):
-        self._type = Component.convert_enum(value, MessageType)
+from ._items import NotificationItem
 
 
 class Notification(OverlayComponent):

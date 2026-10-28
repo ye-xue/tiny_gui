@@ -313,7 +313,7 @@ class TestLifecycleBaseline:
         # 队列语义：max_count=2，第三条进入等待队列
         assert len(message.active_messages) == 2
         assert len(message.pending_messages) == 1
-        assert message.pending_messages[0]["id"] == third_id
+        assert message.pending_messages[0].id == third_id
         assert win.overlay_host.contains(message) is True
 
         message.close_message(first_id)

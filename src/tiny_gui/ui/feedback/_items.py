@@ -1,0 +1,86 @@
+"""Message / Notification 条目的统一数据模型（C1a）。
+
+条目只承载状态（类型、时长、定时器 id、动画控制器等），不感知窗口、
+服务或渲染策略；策略（队列、上限、自动关闭）由服务层持有。
+"""
+
+from typing import TYPE_CHECKING, Callable, Dict, Optional, Union
+
+from ..core import Component
+from ..enums import ComponentType
+
+if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
+    from ...core.animation import AnimationController, CurvedAnimation
+
+
+class TransientItem:
+    """瞬时反馈条目公共状态（Message / Notification 共享）。"""
+
+    def __init__(
+        self,
+        *,
+        type: Union[ComponentType, str] = ComponentType.INFO,
+        duration: float = 0,
+        closable: bool = False,
+        on_close: Optional[Callable[[], None]] = None,
+        id: Optional[int] = None,
+    ):
+        self.id = id
+        self._type = Component.convert_enum(type, ComponentType)
+        self.duration = duration
+        self.closable = closable
+        self.on_close = on_close
+        # 自动关闭定时器 id（由服务层调度/清理）
+        self.timer_id: Optional[int] = None
+        self.visible = True
+
+    @property
+    def type(self) -> ComponentType:
+        return self._type
+
+    @type.setter
+    def type(self, value):
+        self._type = Component.convert_enum(value, ComponentType)
+
+
+class MessageItem(TransientItem):
+    """一条消息：内容 + 渲染状态（动画控制器、部件、几何）。"""
+
+    def __init__(
+        self,
+        content: str,
+        *,
+        type: Union[ComponentType, str] = ComponentType.INFO,
+        duration: int = 3000,
+        closable: bool = False,
+        id: Optional[int] = None,
+    ):
+        super().__init__(type=type, duration=duration, closable=closable, id=id)
+        self.content = content
+        self.anim_ctrl: Optional["AnimationController"] = None
+        self.anim_curved: Optional["CurvedAnimation"] = None
+        self.closing = False
+        self.parts: Dict[str, Component] = {}
+        self.msg_width = 0.0
+        self.msg_height = 0.0
+        self.msg_offset_x = 0.0
+        self.msg_offset_y = 0.0
+
+
+class NotificationItem(TransientItem):
+    """一条通知：标题 + 内容（duration 单位为秒）。"""
+
+    def __init__(
+        self,
+        title: str,
+        message: str = "",
+        type: Union[ComponentType, str] = ComponentType.INFO,
+        duration: float = 0,
+        on_close: Optional[Callable[[], None]] = None,
+    ):
+        super().__init__(type=type, duration=duration, on_close=on_close)
+        self.title = title
+        self.message = message
+
+
+__all__ = ["TransientItem", "MessageItem", "NotificationItem"]

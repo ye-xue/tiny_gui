@@ -12,6 +12,7 @@ from ..enums import MessageType
 from .base import OverlayService
 
 if TYPE_CHECKING:  # pragma: no cover
+    from ..feedback._items import MessageItem
     from ..feedback.message import Message
 
 
@@ -74,11 +75,11 @@ class MessageService(OverlayService):
     # ==================== 只读查询（测试/调试） ====================
 
     @property
-    def active_messages(self) -> List[dict]:
+    def active_messages(self) -> List["MessageItem"]:
         return list(self._view.active_messages) if self._view is not None else []
 
     @property
-    def pending_messages(self) -> List[dict]:
+    def pending_messages(self) -> List["MessageItem"]:
         return list(self._view.pending_messages) if self._view is not None else []
 
     # ==================== 生命周期 ====================

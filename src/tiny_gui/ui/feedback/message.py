@@ -15,6 +15,7 @@ from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessagePosition, MessageType
 from ..overlay.component import OverlayComponent
+from ._items import MessageItem
 
 
 class Message(OverlayComponent):
@@ -75,8 +76,8 @@ class Message(OverlayComponent):
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
-        self.active_messages: List[dict] = []
-        self.pending_messages: List[dict] = []
+        self.active_messages: List[MessageItem] = []
+        self.pending_messages: List[MessageItem] = []
         self._cached_message_components: List[Component] = []
         self._timer_id_counter = 0
         self._message_id_counter = 0
@@ -125,18 +126,13 @@ class Message(OverlayComponent):
         # 转换为枚举
         msg_type = self.convert_enum(type, MessageType)
 
-        msg = {
-            "id": message_id,
-            "content": content,
-            "type": msg_type,  # 存储枚举值
-            "duration": duration if duration is not None else self.duration,
-            "closable": closable if closable is not None else self.default_closable,
-            "timer_id": None,
-            "hwnd": None,
-            "_anim_ctrl": None,
-            "_anim_curved": None,
-            "_closing": False,
-        }
+        msg = MessageItem(
+            content,
+            type=msg_type,
+            duration=duration if duration is not None else self.duration,
+            closable=closable if closable is not None else self.default_closable,
+            id=message_id,
+        )
 
         # max_count=0 表示无限制，直接显示
         # max_count>0 时检查是否达到上限
@@ -160,13 +156,13 @@ class Message(OverlayComponent):
         """
         # 查找并关闭指定消息
         for msg in self.active_messages:
-            if msg["id"] == message_id:
+            if msg.id == message_id:
                 self._close_message(msg)
                 return
 
         # 如果不在活跃消息中，检查等待队列
         for msg in self.pending_messages:
-            if msg["id"] == message_id:
+            if msg.id == message_id:
                 self.pending_messages.remove(msg)
                 return
 
@@ -194,7 +190,7 @@ class Message(OverlayComponent):
         """显示信息消息"""
         return self.show(content, type=MessageType.INFO, duration=duration, closable=closable)
 
-    def _start_auto_close_timer(self, msg: dict):
+    def _start_auto_close_timer(self, msg: MessageItem):
         """为指定消息启动自动关闭定时器"""
         # ✅ 从根窗口获取定时器管理器
         window = self.get_root_window()
@@ -207,25 +203,25 @@ class Message(OverlayComponent):
         def on_timeout():
             self._close_message(msg)
 
-        timer_id = timer_manager.set_timer(on_timeout, msg["duration"])
-        msg["timer_id"] = timer_id
+        timer_id = timer_manager.set_timer(on_timeout, msg.duration)
+        msg.timer_id = timer_id
 
-    def _stop_auto_close_timer(self, msg: dict):
+    def _stop_auto_close_timer(self, msg: MessageItem):
         """停止指定消息的自动关闭定时器"""
         # ✅ 从根窗口获取定时器管理器
         window = self.get_root_window()
         timer_manager = getattr(window, "timer_manager", None)
-        if window is not None and timer_manager is not None and msg["timer_id"]:
-            timer_manager.kill_timer(msg["timer_id"])
-            msg["timer_id"] = None
+        if window is not None and timer_manager is not None and msg.timer_id:
+            timer_manager.kill_timer(msg.timer_id)
+            msg.timer_id = None
 
-    def _close_message(self, msg: dict):
+    def _close_message(self, msg: MessageItem):
         """关闭指定消息：先播放退出动画，动画结束后再真正移除。
 
         无动画环境（未挂载/无 AnimationManager，如纯逻辑测试）直接移除，
         保证 `close_message()` 语义在测试与嵌入式场景下仍是同步的。
         """
-        if msg.get("_closing"):
+        if msg.closing:
             return
         self._stop_auto_close_timer(msg)
 
@@ -235,15 +231,16 @@ class Message(OverlayComponent):
         if not self._start_msg_exit_anim(msg):
             self._finish_close_message(msg)
 
-    def _finish_close_message(self, msg: dict):
+    def _finish_close_message(self, msg: MessageItem):
         """退出动画完成后的真正移除：清理动画/子组件，腾出名额并提升等待消息。"""
         if msg not in self.active_messages:
             return
         self.active_messages.remove(msg)
         self._stop_msg_anim(msg)
-        for comp in msg.get("_parts", {}).values():
+        for comp in msg.parts.values():
             if comp in self._cached_message_components:
                 self._cached_message_components.remove(comp)
+        msg.parts = {}
         self.request_layout()
 
         if self.pending_messages and (self.max_count == 0 or len(self.active_messages) < self.max_count):
@@ -253,9 +250,9 @@ class Message(OverlayComponent):
             self._start_msg_anim(next_msg)
             self.request_layout()
 
-    def _start_msg_anim(self, msg: dict):
+    def _start_msg_anim(self, msg: MessageItem):
         """消息入场动画：淡入 + 从上方滑入（无动画环境时直接显示）。"""
-        if msg["_anim_ctrl"] is not None:
+        if msg.anim_ctrl is not None:
             return
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window else None
@@ -263,8 +260,8 @@ class Message(OverlayComponent):
             return
         ctrl = AnimationController(duration=self._ANIM_DURATION)
         curved = CurvedAnimation(ctrl, EaseOutCurve())
-        msg["_anim_ctrl"] = ctrl
-        msg["_anim_curved"] = curved
+        msg.anim_ctrl = ctrl
+        msg.anim_curved = curved
         ctrl.reset()
         ctrl.forward()
         # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记，
@@ -272,7 +269,7 @@ class Message(OverlayComponent):
         ctrl.add_listener(self._on_msg_anim_frame)
         am.register(ctrl)
 
-    def _start_msg_exit_anim(self, msg: dict) -> bool:
+    def _start_msg_exit_anim(self, msg: MessageItem) -> bool:
         """消息退出动画：从当前进度反向播放（淡出 + 向上滑出）。
 
         Returns:
@@ -284,26 +281,26 @@ class Message(OverlayComponent):
         if am is None:
             return False
 
-        ctrl = msg.get("_anim_ctrl")
+        ctrl = msg.anim_ctrl
         if ctrl is None:
             # 消息创建时尚未挂载（入场未经动画）：补建控制器并置为完成态，
             # 使退出从"全不透明"开始（与 _AnimatedOverlayBase 的初值写法一致）
             ctrl = AnimationController(duration=self._ANIM_DURATION)
             curved = CurvedAnimation(ctrl, EaseOutCurve())
-            msg["_anim_ctrl"] = ctrl
-            msg["_anim_curved"] = curved
+            msg.anim_ctrl = ctrl
+            msg.anim_curved = curved
             ctrl._elapsed = ctrl._duration
             ctrl.add_listener(self._on_msg_anim_frame)
 
-        msg["_closing"] = True
+        msg.closing = True
         # 退出动画自然完成时真正移除（stop() 不触发 on_end，不会误移除）
         ctrl.on_end = lambda m=msg: self._finish_close_message(m)
         ctrl.reverse()
         am.register(ctrl)
         return True
 
-    def _stop_msg_anim(self, msg: dict):
-        ctrl = msg.get("_anim_ctrl")
+    def _stop_msg_anim(self, msg: MessageItem):
+        ctrl = msg.anim_ctrl
         if ctrl is None:
             return
         ctrl.remove_listener(self._on_msg_anim_frame)
@@ -311,24 +308,24 @@ class Message(OverlayComponent):
         am = getattr(window, "animation_manager", None) if window else None
         if am is not None:
             am.unregister(ctrl)
-        msg["_anim_ctrl"] = None
+        msg.anim_ctrl = None
 
     def _on_msg_anim_frame(self):
         """入场/退场动画逐帧失效：标记消息浮层为脏（分层渲染下驱动动画可见）。"""
         self.request_repaint()
 
-    def _msg_anim_progress(self, msg: dict) -> float:
+    def _msg_anim_progress(self, msg: MessageItem) -> float:
         """当前消息的入场/退场动画进度（无动画环境时为 1.0 完成态）。"""
-        curved = msg.get("_anim_curved")
+        curved = msg.anim_curved
         if curved is None:
             return 1.0
         return float(curved.value)
 
-    def _handle_close_click(self, msg: dict):
+    def _handle_close_click(self, msg: MessageItem):
         """处理关闭按钮点击事件"""
         self._close_message(msg)
 
-    def _create_message_component(self, msg: dict):
+    def _create_message_component(self, msg: MessageItem):
         from ..display import Text
 
         icons = {
@@ -345,7 +342,7 @@ class Message(OverlayComponent):
             MessageType.INFO: "info",
         }
 
-        msg_type = msg["type"]
+        msg_type = msg.type
         icon_fn = icons.get(msg_type, InfoCircle)
         text_type = type_mapping.get(msg_type, "info")
 
@@ -362,20 +359,20 @@ class Message(OverlayComponent):
             "icon": icon,
             # antd 语义：内容文字 colorText，类型色只出现在图标
             "content": Text(
-                text=msg["content"], font_size=theme_manager.current_theme.font_size_base, type="default", wrap=True
+                text=msg.content, font_size=theme_manager.current_theme.font_size_base, type="default", wrap=True
             ),
         }
         parts["icon"].parent = self
         parts["content"].parent = self
 
-        if msg.get("closable", False):
+        if msg.closable:
             btn = Close(
                 size=14, color=theme_manager.current_theme.text_tertiary, on_click=lambda m=msg: self._handle_close_click(m)
             )
             btn.parent = self
             parts["close"] = btn
 
-        msg["_parts"] = parts
+        msg.parts = parts
         return list(parts.values())
 
     @property
@@ -422,11 +419,11 @@ class Message(OverlayComponent):
         top_offset = theme_manager.current_theme.message_top
         max_message_width = min(constraints.max_width - 80, 600)
 
-        current_y = top_offset
-        max_width = 0
+        current_y = float(top_offset)
+        max_width = 0.0
 
         for msg in self.active_messages:
-            parts = msg["_parts"]
+            parts = msg.parts
             icon = parts["icon"]
             content = parts["content"]
             close_btn = parts.get("close")
@@ -434,7 +431,8 @@ class Message(OverlayComponent):
             icon.layout(BoxConstraints())
             icon_w, icon_h = icon.width, icon.height
 
-            btn_w = btn_h = 0
+            btn_w: float = 0
+            btn_h: float = 0
             if close_btn:
                 close_btn.layout(BoxConstraints())
                 btn_w = close_btn.width + gap
@@ -463,10 +461,10 @@ class Message(OverlayComponent):
                 )
 
             msg_width = total_w
-            msg["_msg_width"] = msg_width
-            msg["_msg_height"] = total_h
-            msg["_msg_offset_x"] = start_x
-            msg["_msg_offset_y"] = current_y
+            msg.msg_width = msg_width
+            msg.msg_height = total_h
+            msg.msg_offset_x = start_x
+            msg.msg_offset_y = current_y
 
             max_width = max(max_width, msg_width)
             current_y += total_h + self.message_spacing
@@ -488,7 +486,7 @@ class Message(OverlayComponent):
         border_radius = theme_manager.current_theme.border_radius
 
         for msg in self.active_messages:
-            if msg["timer_id"] is None:
+            if msg.timer_id is None:
                 self._start_auto_close_timer(msg)
 
             # antd 语义：Message 容器用 colorBgElevated + boxShadow，类型色只出现在图标
@@ -503,7 +501,7 @@ class Message(OverlayComponent):
 
             # 背景/阴影使用布局位置，滑入偏移统一由下方 translate(0, slide_y) 施加
             # （原实现两者都加 slide_y，导致背景以两倍幅度上移、与图标/文字分离）
-            bg_rect = Rect(msg["_msg_offset_x"], msg["_msg_offset_y"], msg["_msg_width"], msg["_msg_height"])
+            bg_rect = Rect(msg.msg_offset_x, msg.msg_offset_y, msg.msg_width, msg.msg_height)
 
             if progress < 1.0:
                 context.save()
@@ -515,7 +513,7 @@ class Message(OverlayComponent):
             context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=border_radius)
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
 
-            for comp in msg["_parts"].values():
+            for comp in msg.parts.values():
                 comp.paint(context)
             if progress < 1.0:
                 context.restore()
@@ -529,9 +527,9 @@ class Message(OverlayComponent):
         分层渲染的部分更新会漏掉消息实际绘制区域，消息在下次布局前不可见。
         """
         boxes = [
-            (msg["_msg_offset_x"], msg["_msg_offset_y"], msg["_msg_width"], msg["_msg_height"])
+            (msg.msg_offset_x, msg.msg_offset_y, msg.msg_width, msg.msg_height)
             for msg in self.active_messages
-            if "_msg_width" in msg and "_msg_height" in msg
+            if msg.msg_width > 0 and msg.msg_height > 0
         ]
         if not boxes:
             return (0.0, 0.0, 0.0, 0.0)

@@ -56,54 +56,54 @@ class TestMessage:
         msg = Message()
         msg.show("Hello")
         assert len(msg.active_messages) == 1
-        assert msg.active_messages[0]["content"] == "Hello"
-        assert msg.active_messages[0]["type"] == MessageType.INFO
+        assert msg.active_messages[0].content == "Hello"
+        assert msg.active_messages[0].type == MessageType.INFO
 
     def test_show_with_type(self):
         msg = Message()
         msg.show("成功", type="success")
-        assert msg.active_messages[0]["type"] == MessageType.SUCCESS
+        assert msg.active_messages[0].type == MessageType.SUCCESS
 
     def test_show_with_duration(self):
         msg = Message(duration=3000)
         msg.show("Custom", duration=6000)
-        assert msg.active_messages[0]["duration"] == 6000
+        assert msg.active_messages[0].duration == 6000
 
     def test_show_with_closable(self):
         msg = Message(closable=True)
         msg.show("Can close", closable=False)
-        assert msg.active_messages[0]["closable"] is False
+        assert msg.active_messages[0].closable is False
 
     def test_show_uses_default_duration(self):
         msg = Message(duration=5000)
         msg.show("Default duration")
-        assert msg.active_messages[0]["duration"] == 5000
+        assert msg.active_messages[0].duration == 5000
 
     def test_show_uses_default_closable(self):
         msg = Message(closable=True)
         msg.show("Default closable")
-        assert msg.active_messages[0]["closable"] is True
+        assert msg.active_messages[0].closable is True
 
     def test_success_shortcut(self):
         msg = Message()
         msg.success("操作成功")
-        assert msg.active_messages[0]["type"] == MessageType.SUCCESS
-        assert msg.active_messages[0]["content"] == "操作成功"
+        assert msg.active_messages[0].type == MessageType.SUCCESS
+        assert msg.active_messages[0].content == "操作成功"
 
     def test_warning_shortcut(self):
         msg = Message()
         msg.warning("警告")
-        assert msg.active_messages[0]["type"] == MessageType.WARNING
+        assert msg.active_messages[0].type == MessageType.WARNING
 
     def test_error_shortcut(self):
         msg = Message()
         msg.error("错误")
-        assert msg.active_messages[0]["type"] == MessageType.ERROR
+        assert msg.active_messages[0].type == MessageType.ERROR
 
     def test_info_shortcut(self):
         msg = Message()
         msg.info("信息")
-        assert msg.active_messages[0]["type"] == MessageType.INFO
+        assert msg.active_messages[0].type == MessageType.INFO
 
     def test_show_increments_id(self):
         msg = Message()
@@ -211,10 +211,10 @@ class TestMessage:
 
         x, y, w, h = msg.paint_bounds()
         assert x > 0  # 居中绘制，不是从布局框原点开始
-        assert x <= m["_msg_offset_x"]
-        assert y <= m["_msg_offset_y"]
-        assert x + w >= m["_msg_offset_x"] + m["_msg_width"]
-        assert y + h >= m["_msg_offset_y"] + m["_msg_height"]
+        assert x <= m.msg_offset_x
+        assert y <= m.msg_offset_y
+        assert x + w >= m.msg_offset_x + m.msg_width
+        assert y + h >= m.msg_offset_y + m.msg_height
 
     def test_hit_test_returns_none(self):
         msg = Message()

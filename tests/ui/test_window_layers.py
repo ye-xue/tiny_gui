@@ -396,12 +396,12 @@ class TestAnimationFrameInvalidation:
         assert marks
         _token, rect = marks[-1]
         msg = message.active_messages[0]
-        assert msg["_msg_offset_x"] > 0  # 居中绘制，不是从 0 开始
+        assert msg.msg_offset_x > 0  # 居中绘制，不是从 0 开始
         assert rect is not None
-        assert rect.x <= msg["_msg_offset_x"]
-        assert rect.y <= msg["_msg_offset_y"]
-        assert rect.x + rect.width >= msg["_msg_offset_x"] + msg["_msg_width"]
-        assert rect.y + rect.height >= msg["_msg_offset_y"] + msg["_msg_height"]
+        assert rect.x <= msg.msg_offset_x
+        assert rect.y <= msg.msg_offset_y
+        assert rect.x + rect.width >= msg.msg_offset_x + msg.msg_width
+        assert rect.y + rect.height >= msg.msg_offset_y + msg.msg_height
 
     def test_message_close_plays_exit_animation(self, headless_runner):
         """关闭消息播放退出动画：动画期间消息保留并逐帧标脏，完成后才真正移除。"""
@@ -416,9 +416,9 @@ class TestAnimationFrameInvalidation:
         msg = message.active_messages[0]
         layer = _layer_of(win, message)
         # 入场动画直接置为完成态（聚焦退出动画本身，reverse 从当前进度反向）
-        msg["_anim_ctrl"]._elapsed = msg["_anim_ctrl"]._duration
+        msg.anim_ctrl._elapsed = msg.anim_ctrl._duration
 
-        message.close_message(msg["id"])
+        message.close_message(msg.id)
         assert msg in message.active_messages  # 退出动画期间保留，不立即消失
 
         renderer.dirty_marks.clear()
@@ -430,7 +430,7 @@ class TestAnimationFrameInvalidation:
         assert renderer.frames[-1] == [layer]
 
         # 推进到退场动画自然完成（on_end）→ 真正移除
-        ctrl = msg["_anim_ctrl"]
+        ctrl = msg.anim_ctrl
         assert ctrl is not None
         ctrl._elapsed = ctrl._duration
         runner.pump_frame()

@@ -32,7 +32,7 @@ class TestMessageServiceBasics:
         assert win.overlay_host.layer_for(view).name == "message"
         assert view in win.overlays
         assert len(win.message.active_messages) == 1
-        assert win.message.active_messages[0]["content"] == "保存成功"
+        assert win.message.active_messages[0].content == "保存成功"
         # 内容区不包含视图
         assert view.parent is not win.overlay_host.base_layer
 
@@ -56,8 +56,8 @@ class TestMessageServiceBasics:
         runner.pump_frame()
 
         msg = win.message.active_messages[0]
-        assert msg["id"] == message_id
-        assert msg["timer_id"] is not None
+        assert msg.id == message_id
+        assert msg.timer_id is not None
         assert win.timer_manager.get_active_timer_count() >= 1
 
 
@@ -73,13 +73,13 @@ class TestQueueSemantics:
 
         assert len(win.message.active_messages) == 2
         assert len(win.message.pending_messages) == 1
-        assert win.message.pending_messages[0]["id"] == third
+        assert win.message.pending_messages[0].id == third
 
         win.message.close_message(first)
         runner.pump_frame()
 
         # 关闭第一条后才允许排队项进入活跃列表
-        assert all(msg["id"] != first for msg in win.message.active_messages)
+        assert all(msg.id != first for msg in win.message.active_messages)
 
 
 class TestManualClose:
@@ -92,14 +92,14 @@ class TestManualClose:
 
         win.message.close_message(message_id)
         # 退出动画期间保留
-        assert msg["_closing"] is True
+        assert msg.closing is True
         assert msg in win.message.active_messages
 
         # 动画自然结束（on_end）→ 真正移除
         view._finish_close_message(msg)
         runner.pump_frame()
 
-        assert all(m["id"] != message_id for m in win.message.active_messages)
+        assert all(m.id != message_id for m in win.message.active_messages)
 
     def test_close_unknown_id_is_silent(self, headless_runner):
         win, runner = _make_window(headless_runner)

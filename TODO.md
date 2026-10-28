@@ -152,7 +152,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | B4 | Tooltip 基于 Popover 共享气泡 | 内部重构 | 无 | A4 | `[x]` |
 | B5 | 宿主查询面收敛 | 收窄导出 | 有（小） | A1, B1 | `[x]` |
 | B6 | Layer 名称收敛 | 别名映射 | 有 | A10, B5 | `[x]` |
-| C1a | 统一 Message/Notification item 模型 | 内部重构 | 无 | A5, A7 | `[ ]` |
+| C1a | 统一 Message/Notification item 模型 | 内部重构 | 无 | A5, A7 | `[x]` |
 | C1b | Message 策略移入 Service | 结构重构 | 中 | C1a, B1, B2 | `[ ]` |
 | C1c | Notification 策略移入 Service + 清理特例 | 结构重构 | 中 | C1b | `[ ]` |
 | C2 | 控制流 `Switch` 文档说明 | 仅文档 | 无 | A1 | `[ ]` |
@@ -1119,9 +1119,18 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### C1a. 统一 Message/Notification item 模型
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A5、A7
 - 目标：消除 `Message` 的 `List[dict]` 与 `NotificationItem` 两套数据模型。
+
+**完成记录（2026-10-28）**
+
+- 新增 `src/tiny_gui/ui/feedback/_items.py`：`TransientItem`（`id` / `type` / `duration` / `closable` / `timer_id` / `visible` / `on_close`）、`MessageItem`（`content` / `anim_ctrl` / `anim_curved` / `closing` / `parts` / 四项几何）、`NotificationItem`（`title` / `message`）。
+- `Message` 内部全部改为 `MessageItem`（`show` 构造 item，布局/渲染/动画/几何字段属性化）；`active_messages` / `pending_messages` 类型为 `List[MessageItem]`。
+- `NotificationItem` 迁入 `_items.py`，`feedback/notification.py` 保留 re-export（导入路径不变）；`feedback/__init__.py` 未改动。
+- 测试：`test_message.py` / `test_message_service.py` / `test_window_layers.py` / `test_overlay_leak_regressions.py` / `test_characterization.py` 的 dict 键访问改为属性访问。
+- 文档：`GUIDE_overlay.md` 服务章节补充条目模型说明；`MIGRATION_0.8.md` §12 / `CHANGELOG.md` 记录元素类型变化。
+- 偏差：无。门禁：ruff 0 / mypy 0（206 文件）/ pytest 5493 passed, 18 skipped。
 
 **现状证据**
 
@@ -1431,5 +1440,5 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
 | B | 6 | 6 | 0 |
-| C | 5 | 0 | 0 |
+| C | 5 | 1 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

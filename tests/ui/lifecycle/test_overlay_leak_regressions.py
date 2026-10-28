@@ -202,7 +202,7 @@ class TestWindowClose:
         win.message.success("b")
         runner.pump_frame()
         assert len(win.message.active_messages) == 2
-        for message_id in [m["id"] for m in win.message.active_messages]:
+        for message_id in [m.id for m in win.message.active_messages]:
             win.message.close_message(message_id)
         _pump_animation_frames(runner, win)
         assert win.message.active_messages == []

@@ -6,6 +6,10 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **C1a 统一 Message/Notification 条目模型**：
+  - 新增 `ui/feedback/_items.py`：`TransientItem`（type/duration/timer_id/visible/on_close）+ `MessageItem`（content/动画/部件/几何）+ `NotificationItem`
+  - `Message` 内部由 `List[dict]` 改为 `List[MessageItem]`；`active_messages` / `pending_messages` 元素改为属性访问
+  - `NotificationItem` 迁入 `_items.py`，`feedback.notification` 保持 re-export（导入路径不变）
 - **B6 Layer 名称收敛**：
   - `DEFAULT_LAYERS` 纳入 `fullscreen`（7 层）；删除 `LAYER_BAND_ORDER`
   - 新增 `LAYER_ALIASES`（`dropdown` / `fixed` / `sticky` → `popover`）：宿主入口解析，不产生独立层；同名层共享 z 序

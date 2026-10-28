@@ -147,6 +147,10 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 服务是 **per-window** 的 facade，不是全局单例：创建的条目仍是宿主层里的组件，
 不引入第二棵树；窗口销毁时统一清理。需要组合/绑定/锚定的场景请用组件 + `layer=`：
 
+消息与通知条目使用统一数据模型：`MessageItem` / `NotificationItem` 共同继承
+`TransientItem`（`type` / `duration` / `timer_id` / `visible` / `on_close`）。
+条目只承载状态，队列、上限与自动关闭策略由服务层持有。
+
 | 场景 | 选型 |
 |:---|:---|
 | 全局反馈、fire-and-forget | 服务（message / notification / loading） |
