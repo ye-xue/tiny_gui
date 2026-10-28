@@ -1,9 +1,10 @@
-"""Notification 服务（O3.2）
+"""Notification 服务（O3.2 / C1c）
 
-``window.notification`` 是 per-window facade：懒创建一个 ``Notification``
-**视图组件**（挂在 ``"notification"`` 命名层）。``notify(...)`` 是常用入口，
-``add_item`` / ``close`` / ``items`` 提供底层操作；``max_count`` / 自动关闭
-语义沿用 ``Notification`` 组件（0.7 行为不变）。
+``window.notification`` 是 per-window facade：
+
+- 服务持有 ``max_count`` 策略与自动关闭定时器；
+- ``Notification`` 视图只负责条目渲染、hover/关闭按钮命中与布局绘制，
+  ``add_item`` / ``remove_item`` 是低层视图操作。
 """
 
 from typing import TYPE_CHECKING, List, Optional, Union
@@ -24,6 +25,9 @@ class NotificationService(OverlayService):
         super().__init__(window)
         self._view: Optional["Notification"] = None
 
+        # 服务级配置：None 或 0 表示不限制（超出时移除最早的通知）
+        self.max_count: Optional[int] = None
+
     # ==================== 视图 ====================
 
     @property
@@ -40,6 +44,7 @@ class NotificationService(OverlayService):
             from ..feedback.notification import Notification
 
             view = Notification()
+            view.on_item_removed = self._on_item_removed
             self.adopt(view, layer=self.default_layer)
             self._view = view
         return self._view
@@ -70,7 +75,11 @@ class NotificationService(OverlayService):
         return item
 
     def add_item(self, item: "NotificationItem") -> None:
-        self.view.add_item(item)
+        view = self.view
+        view.add_item(item)
+        if item.duration > 0:
+            self._start_timer(item)
+        self._trim_to_limit()
 
     def close(self, item: "NotificationItem") -> bool:
         """按条目对象关闭通知；返回是否命中。"""
@@ -79,7 +88,7 @@ class NotificationService(OverlayService):
             return False
         for index, current in enumerate(view.items):
             if current is item:
-                view.remove_item(index)
+                self._remove_at(index)
                 return True
         return False
 
@@ -89,11 +98,61 @@ class NotificationService(OverlayService):
         if view is None:
             return
         while view.items:
-            view.remove_item(0)
+            self._remove_at(0)
 
     @property
     def items(self) -> List["NotificationItem"]:
         return list(self._view.items) if self._view is not None else []
+
+    # ==================== 内部策略 ====================
+
+    def _trim_to_limit(self) -> None:
+        limit = self.max_count
+        if limit is not None and limit > 0:
+            while len(self.items) > limit:
+                self._remove_at(0)
+
+    def _remove_at(self, index: int) -> None:
+        view = self._view
+        if view is None:
+            return
+        items = view.items
+        if not (0 <= index < len(items)):
+            return
+        item = items[index]
+        self._stop_timer(item)
+        view.remove_item(index)
+
+    def _close_item(self, item: "NotificationItem") -> None:
+        view = self._view
+        if view is None:
+            return
+        for index, current in enumerate(view.items):
+            if current is item:
+                self._remove_at(index)
+                return
+
+    def _on_item_removed(self, item: "NotificationItem") -> None:
+        """视图移除条目后停止其自动关闭定时器（用户点击关闭等路径）。"""
+        self._stop_timer(item)
+
+    def _start_timer(self, item: "NotificationItem") -> None:
+        if item.timer_id is not None:
+            return
+        timer_manager = getattr(self.window, "timer_manager", None)
+        if timer_manager is None:
+            return
+        item.timer_id = timer_manager.set_timer(
+            lambda it=item: self._close_item(it), int(item.duration * 1000)
+        )
+
+    def _stop_timer(self, item: "NotificationItem") -> None:
+        if item.timer_id is None:
+            return
+        timer_manager = getattr(self.window, "timer_manager", None)
+        if timer_manager is not None:
+            timer_manager.kill_timer(item.timer_id)
+        item.timer_id = None
 
     # ==================== 生命周期 ====================
 
@@ -102,11 +161,9 @@ class NotificationService(OverlayService):
         if view is None:
             return
         # 先停掉自动关闭定时器（不触发 on_close 用户回调）
-        timer_manager = getattr(self.window, "timer_manager", None)
         for item in list(view.items):
-            if item.timer_id is not None and timer_manager is not None:
-                timer_manager.kill_timer(item.timer_id)
-            item.timer_id = None
+            self._stop_timer(item)
+        view.on_item_removed = None
         self.dispose(view)
         self._view = None
 

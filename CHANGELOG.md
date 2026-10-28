@@ -6,6 +6,10 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **C1c Notification 策略移入 Service**：
+  - `Notification` 视图保留条目渲染、hover/关闭按钮命中与布局；`add_item` / `remove_item` 只做低层增删
+  - `NotificationService` 持有 `max_count`、自动关闭定时器与条目移除回调；`on_dispose` 只清理服务持有的定时器
+  - 删除组件内 `max_count` 配置、`_schedule_auto_close` 与 `timer_manager` 直接依赖
 - **C1b Message 策略移入 Service**：
   - `Message` 退化为纯视图：`append_item` / `remove_item` / `clear` / `items`，只保留渲染、布局与进出场动画
   - `MessageService` 持有 id 计数、`max_count` / `duration` / `default_closable` 配置、等待队列、自动关闭定时器与 `clear()`

@@ -1,3 +1,10 @@
+"""Notification 视图组件测试。
+
+max_count / 自动关闭定时器属于 NotificationService
+（见 tests/ui/services/test_notification_service.py）；本文件覆盖视图的
+条目管理、布局、绘制与命中契约。
+"""
+
 from unittest.mock import MagicMock
 
 from tiny_gui.theme import theme_manager
@@ -20,18 +27,67 @@ class _MockRoot:
         return True
 
 
-class TestNotification:
+class TestNotificationView:
     def test_default(self):
         n = Notification()
         assert n.position == NotificationPosition.TOP_RIGHT
+        assert n.items == []
 
     def test_position_string(self):
         n = Notification(position="top-right")
         assert n.position == NotificationPosition.TOP_RIGHT
 
-    def test_max_count(self):
-        n = Notification(max_count=5)
-        assert n.max_count == 5
+    def test_add_item_appends_without_policy(self):
+        root = _MockRoot()
+        n = Notification()
+        n.parent = root
+        item = NotificationItem(title="标题", duration=3.0)
+
+        n.add_item(item)
+
+        assert n.items == [item]
+        assert item.timer_id is None
+        root.timer_manager.set_timer.assert_not_called()
+
+    def test_add_item_does_not_trim(self):
+        n = Notification()
+        for title in ("第一条", "第二条", "第三条"):
+            n.add_item(NotificationItem(title=title))
+        assert [item.title for item in n.items] == ["第一条", "第二条", "第三条"]
+
+    def test_remove_item_calls_on_close_and_callback(self):
+        n = Notification()
+        closed = []
+        removed = []
+        n.on_item_removed = removed.append
+        item = NotificationItem(title="标题", on_close=lambda: closed.append("closed"))
+        n.add_item(item)
+
+        n.remove_item(0)
+
+        assert n.items == []
+        assert closed == ["closed"]
+        assert removed == [item]
+
+    def test_remove_invalid_index_is_noop(self):
+        n = Notification()
+        n.add_item(NotificationItem(title="标题"))
+        n.remove_item(5)
+        assert len(n.items) == 1
+
+    def test_hover_close_removes_item(self):
+        n = Notification()
+        n.add_item(NotificationItem(title="标题", on_close=lambda: None))
+        n._hovered_close = 0
+
+        n._handle_mouse_down(MagicMock())
+
+        assert n.items == []
+
+    def test_no_timer_dependency(self):
+        # C1c：视图不再自行调度/清理定时器
+        assert "_schedule_auto_close" not in Notification.__dict__
+        assert "max_count" not in Notification.__dict__
 
     def test_layout(self):
         n = Notification()
@@ -40,57 +96,12 @@ class TestNotification:
         assert w >= 0
         assert h >= 0
 
-    def test_add_item_schedules_timer(self):
-        root = _MockRoot()
-        n = Notification()
-        n.parent = root
-        n.add_item(NotificationItem(title="标题", duration=3.0))
-        root.timer_manager.set_timer.assert_called()
-        assert n._items[0].timer_id is not None
-
-    def test_add_item_without_duration_no_timer(self):
-        n = Notification()
-        n.add_item(NotificationItem(title="标题", duration=0))
-        assert n._items[0].timer_id is None
-
-    def test_remove_item_kills_timer(self):
-        root = _MockRoot()
-        n = Notification()
-        n.parent = root
-        item = NotificationItem(title="标题", duration=3.0)
-        n.add_item(item)
-        n.remove_item(0)
-        root.timer_manager.kill_timer.assert_called()
-
-    def test_timeout_removes_item(self):
-        root = _MockRoot()
-        n = Notification()
-        n.parent = root
-        n.add_item(NotificationItem(title="标题", duration=3.0))
-        assert len(n._items) == 1
-        # 模拟定时器回调
-        callback = root.timer_manager.set_timer.call_args[0][0]
-        callback()
-        assert len(n._items) == 0
-
     def test_no_frame_loop_registration(self):
         root = _MockRoot()
         n = Notification()
         n.parent = root
         n.add_item(NotificationItem(title="标题", duration=3.0))
         root.animation_manager.register.assert_not_called()
-
-    def test_max_count_evicts_oldest(self):
-        n = Notification(max_count=2)
-        for title in ("第一条", "第二条", "第三条"):
-            n.add_item(NotificationItem(title=title))
-        assert [item.title for item in n._items] == ["第二条", "第三条"]
-
-    def test_max_count_zero_unlimited(self):
-        n = Notification(max_count=0)
-        for title in ("第一条", "第二条", "第三条"):
-            n.add_item(NotificationItem(title=title))
-        assert len(n._items) == 3
 
 
 class TestNotificationPositioning:

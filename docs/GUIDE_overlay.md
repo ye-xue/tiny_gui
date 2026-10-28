@@ -152,6 +152,8 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 条目只承载状态；`window.message` 持有 id 计数、`max_count` / `duration` /
 `default_closable` 配置、等待队列与自动关闭定时器，`Message` 视图只提供
 `append_item` / `remove_item` / `clear` 与渲染（直接使用视图时需自行调度关闭时机）。
+`window.notification` 持有 `max_count` 与自动关闭定时器，`Notification` 视图只负责
+渲染、hover/关闭按钮命中与布局（`add_item` / `remove_item` 为低层操作）。
 
 | 场景 | 选型 |
 |:---|:---|

@@ -162,6 +162,14 @@ view.append_item(MessageItem("保存成功", type="success"))
 view.remove_item(view.items[0])      # 立即移除（无退出动画）
 ```
 
+C1c 起 `Notification` 同样退化为视图：`max_count` 与自动关闭定时器由
+`window.notification` 持有；直接使用视图时 `add_item` 不会自动关闭或裁剪上限：
+
+```python
+window.notification.max_count = 3
+window.notification.notify(title="完成", body="...", duration=3.0)
+```
+
 ## 7. `OverlayComponent` 基类
 
 ```python
@@ -244,4 +252,6 @@ class MyPanel(OverlayComponent):
 | `Message.active_messages` / `pending_messages` 元素（dict） | `MessageItem`（属性访问 `item.content` / `item.id` / `item.timer_id`） | 半公开调试面 |
 | `Message.show/success/...`（组件方法） | `window.message.show/success/...`；视图用 `append_item(MessageItem(...))` | 删除 |
 | `Message.max_count/duration/default_closable`（组件配置） | `window.message.max_count/duration/default_closable` | 迁移 |
+| `Notification(max_count=...)`（组件配置） | `window.notification.max_count = ...` | 迁移 |
+| 直接 `Notification().add_item(...)` 的自动关闭 / 上限 | `window.notification.add_item(...)`（视图 `add_item` 不再调度定时器或裁剪） | 迁移 |
 | `NotificationItem` 定义位置（`feedback/notification.py`） | `feedback/_items.py`（`from tiny_gui.ui.feedback.notification import NotificationItem` 不变） | 内部迁移 |

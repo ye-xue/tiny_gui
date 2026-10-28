@@ -64,13 +64,29 @@ class TestNotificationServiceBasics:
 
     def test_max_count_trims_oldest(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        win.notification.view.max_count = 2
+        win.notification.max_count = 2
         win.notification.notify(title="1")
         win.notification.notify(title="2")
         win.notification.notify(title="3")
         runner.pump_frame()
 
         assert [item.title for item in win.notification.items] == ["2", "3"]
+
+    def test_clear_removes_all_and_stops_timers(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        closed = []
+        first = win.notification.notify(title="1", duration=100.0, on_close=lambda: closed.append("1"))
+        win.notification.notify(title="2", duration=100.0, on_close=lambda: closed.append("2"))
+        runner.pump_frame()
+        assert first.timer_id is not None
+
+        win.notification.clear()
+        runner.pump_frame()
+
+        assert win.notification.items == []
+        assert closed == ["1", "2"]
+        assert first.timer_id is None
+        assert win.timer_manager.get_active_timer_count() == 0
 
 
 class TestTimersAndLifecycle:
@@ -81,6 +97,46 @@ class TestTimersAndLifecycle:
 
         assert item.timer_id is not None
         assert win.timer_manager.get_active_timer_count() >= 1
+
+    def test_auto_close_timeout_removes_item(self, headless_runner, monkeypatch):
+        win, runner = _make_window(headless_runner)
+        captured = {}
+        closed = []
+
+        def fake_set_timer(callback, interval_ms, priority=None):
+            captured["callback"] = callback
+            captured["interval_ms"] = interval_ms
+            return 100
+
+        monkeypatch.setattr(win.timer_manager, "set_timer", fake_set_timer)
+        item = win.notification.notify(
+            title="自动关闭", duration=1.5, on_close=lambda: closed.append("closed")
+        )
+        runner.pump_frame()
+        assert captured["interval_ms"] == 1500
+
+        captured["callback"]()
+
+        assert win.notification.items == []
+        assert closed == ["closed"]
+        assert item.timer_id is None
+
+    def test_close_stops_timer(self, headless_runner, monkeypatch):
+        win, runner = _make_window(headless_runner)
+        killed = []
+
+        monkeypatch.setattr(win.timer_manager, "set_timer", lambda *args, **kwargs: 42)
+        monkeypatch.setattr(win.timer_manager, "kill_timer", killed.append)
+
+        item = win.notification.notify(title="手动关闭", duration=100.0)
+        runner.pump_frame()
+        assert item.timer_id == 42
+
+        assert win.notification.close(item) is True
+
+        assert killed == [42]
+        assert item.timer_id is None
+        assert win.notification.items == []
 
     def test_window_close_cleans_timers_without_user_callback(self, headless_runner):
         win, runner = _make_window(headless_runner)

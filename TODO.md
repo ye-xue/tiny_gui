@@ -154,7 +154,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | B6 | Layer 名称收敛 | 别名映射 | 有 | A10, B5 | `[x]` |
 | C1a | 统一 Message/Notification item 模型 | 内部重构 | 无 | A5, A7 | `[x]` |
 | C1b | Message 策略移入 Service | 结构重构 | 中 | C1a, B1, B2 | `[x]` |
-| C1c | Notification 策略移入 Service + 清理特例 | 结构重构 | 中 | C1b | `[ ]` |
+| C1c | Notification 策略移入 Service + 清理特例 | 结构重构 | 中 | C1b | `[x]` |
 | C2 | 控制流 `Switch` 文档说明 | 仅文档 | 无 | A1 | `[ ]` |
 | C3 | `Padding`/`SizedBox` 约束计算共享 | 内部重构 | 无 | A2 | `[ ]` |
 
@@ -1231,9 +1231,18 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### C1c. Notification 策略移入 Service + 清理特例
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：C1b
 - 目标：Notification 与 Message 采用同一 service/view 分工。
+
+**完成记录（2026-10-28）**
+
+- `NotificationService` 持有 `max_count`（默认 `None` 不限制）、自动关闭定时器、`_trim_to_limit` / `_remove_at` / `_close_item`；`on_dispose` 只清理自身定时器并 dispose 视图。
+- `Notification` 视图保留条目渲染、hover/关闭按钮命中、布局/绘制；`add_item` 只追加 + 惰性 adopt；`remove_item` 触发 `on_close` 后回调 `on_item_removed`（服务据此停表）。
+- 删除组件 `max_count` 配置、`_schedule_auto_close` 与 `timer_manager` 直接依赖；视图不再感知定时器。
+- 测试：`test_notification.py` 改为视图契约（无策略/无定时器）；`test_notification_service.py` 新增自动关闭超时、`close` 停表、`clear` 清理、`max_count` 裁剪；原有窗口清理/隔离用例保留。
+- 文档：GUIDE_overlay §5、MIGRATION §6/§12、CHANGELOG。
+- 偏差：无。门禁：ruff 0 / mypy 0（206 文件）/ pytest 5482 passed, 18 skipped。
 
 **现状证据**
 
@@ -1452,5 +1461,5 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
 | B | 6 | 6 | 0 |
-| C | 5 | 2 | 0 |
+| C | 5 | 3 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

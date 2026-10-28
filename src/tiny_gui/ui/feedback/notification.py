@@ -9,7 +9,7 @@ Ant Design 5.x 风格：
 - 圆角卡片 + 轻阴影
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -51,7 +51,6 @@ class Notification(OverlayComponent):
     )
     offset: float = reactive_attr(default=16, invalidates="layout")
     item_gap: float = reactive_attr(default=12, invalidates="layout")
-    max_count: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     _TYPE_ICON_MAP = {
         MessageType.SUCCESS: CheckCircle,
@@ -85,7 +84,6 @@ class Notification(OverlayComponent):
         position: Union[NotificationPosition, str] = NotificationPosition.TOP_RIGHT,
         offset: float = 16,
         item_gap: float = 12,
-        max_count: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -93,13 +91,17 @@ class Notification(OverlayComponent):
             position: 通知出现位置，可选值 TOP_RIGHT/TOP_LEFT/BOTTOM_RIGHT/BOTTOM_LEFT
             offset: 距屏幕边缘的偏移量
             item_gap: 通知项之间的间距
-            max_count: 最大显示数量，None 或 0 表示不限制（超出时移除最早的通知）
+
+        视图只负责条目渲染与命中；``max_count`` / 自动关闭定时器由
+        ``window.notification``（NotificationService）持有。
         """
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._hovered_close = -1
         self._items: List[NotificationItem] = []
+        # 服务在条目移除后收到通知，用于停止自动关闭定时器
+        self.on_item_removed: Optional[Callable[[NotificationItem], None]] = None
         # 绘制原点：组件布局框由层定位在 (0, 0)，实际绘制在 position/offset 指定处
         self._origin_x = 0.0
         self._origin_y = 0.0
@@ -107,7 +109,6 @@ class Notification(OverlayComponent):
         # property 参数走 setter
         self.offset = offset
         self.item_gap = item_gap
-        self.max_count = max_count
         self.position = self.convert_enum(position, NotificationPosition)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
@@ -120,43 +121,22 @@ class Notification(OverlayComponent):
         return list(self._items)
 
     def add_item(self, item: NotificationItem):
+        """追加一条通知（低层视图操作；上限/定时器由服务协调）。"""
         # 惰性采用（O1.3）：首次添加通知时采用到 "notification" 层
         self._ensure_adopted()
         self._items.append(item)
-        # max_count=0 表示不限制（与 Message 一致）；超限时移除最早的通知
-        limit = self.max_count
-        if limit is not None and limit > 0:
-            while len(self._items) > limit:
-                self.remove_item(0)
         self.request_layout()
-        if item.duration > 0:
-            self._schedule_auto_close(item)
 
     def remove_item(self, index: int):
+        """移除指定索引的通知并触发 ``on_close`` 回调。"""
         if 0 <= index < len(self._items):
-            item = self._items[index]
-            if item.timer_id is not None:
-                window = self.get_root_window()
-                timer_manager = getattr(window, "timer_manager", None)
-                if timer_manager is not None:
-                    timer_manager.kill_timer(item.timer_id)
-                item.timer_id = None
+            item = self._items.pop(index)
             if item.on_close:
                 item.on_close()
-            self._items.pop(index)
             self.request_layout()
-
-    def _schedule_auto_close(self, item: NotificationItem):
-        """自动关闭用一次性 timer 驱动（非动画帧循环，空闲零渲染）。"""
-        if item.timer_id is not None:
-            return
-        window = self.get_root_window()
-        timer_manager = getattr(window, "timer_manager", None)
-        if window is not None and timer_manager is not None:
-            def on_timeout(it=item):
-                if it in self._items:
-                    self.remove_item(self._items.index(it))
-            item.timer_id = timer_manager.set_timer(on_timeout, int(item.duration * 1000))
+            callback = self.on_item_removed
+            if callback is not None:
+                callback(item)
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
