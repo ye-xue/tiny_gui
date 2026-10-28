@@ -13,12 +13,12 @@
 - 0.7 的浮层栈 / 宿主管理器公开面已删除，只保留宿主组件与句柄。
 """
 
+from ._defaults import LAYER_BARRIER_DEFAULTS
 from .component import OverlayComponent
 from .handle import OverlayHandle
 from .host import (
     DEFAULT_LAYERS,
     LAYER_BAND_ORDER,
-    LAYER_BARRIER_DEFAULTS,
     BaseLayer,
     OverlayHost,
     OverlayLayer,

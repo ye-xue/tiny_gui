@@ -16,7 +16,9 @@
 线程模型：仅主线程访问（后台线程经 ``EventLoop.post_event`` 投递）。
 """
 
-from typing import Dict, List, Optional
+from typing import List, Optional
+
+from ._defaults import LAYER_BARRIER_DEFAULTS
 
 
 class _OverlayRecord:
@@ -41,19 +43,8 @@ class _OverlayRecord:
     Flutter OverlayPortal 的 owner 语义）。
     """
 
-    # 语义层级名称到默认 barrier 的映射（不再包含 base：内容区属于组件树）
-    LAYER_OPAQUE_DEFAULTS: Dict[str, bool] = {
-        "dropdown": False,
-        "sticky": False,
-        "fixed": False,
-        "modal": True,
-        "popover": False,
-        "tooltip": False,
-        "notification": False,
-        "loading": True,
-        "message": False,
-        "fullscreen": True,
-    }
+    # 语义层级名称到默认 barrier 的映射见 ``_defaults.LAYER_BARRIER_DEFAULTS``
+    # （唯一权威表，A10；本类不再维护副本）。
 
     def __init__(
         self,
@@ -93,15 +84,7 @@ class _OverlayRecord:
 
         resolved = barrier if barrier is not None else opaque
         if resolved is None:
-            if layer_name is not None:
-                if layer_name not in self.LAYER_OPAQUE_DEFAULTS:
-                    raise ValueError(
-                        f"Unknown layer_name '{layer_name}', "
-                        f"expected one of: {', '.join(self.LAYER_OPAQUE_DEFAULTS.keys())}"
-                    )
-                resolved = self.LAYER_OPAQUE_DEFAULTS[layer_name]
-            else:
-                resolved = False
+            resolved = LAYER_BARRIER_DEFAULTS.get(layer_name, False) if layer_name else False
 
         self.barrier = bool(resolved)
         self._stack: Optional["_OverlayRecords"] = None

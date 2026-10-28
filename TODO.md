@@ -125,7 +125,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A7 | Message 遗留接口清理 | 删除死代码 | 无 | A8 | `[ ]` |
 | A8 | `OverlayComponent` 迁入 `ui/overlay` | 移动 | 无 | — | `[x]` |
 | A9 | icons 取消星导出 | 收窄导出 | 有（小） | — | `[ ]` |
-| A10 | 层默认表去重 | 合并常量 | 无 | A8 | `[ ]` |
+| A10 | 层默认表去重 | 合并常量 | 无 | A8 | `[x]` |
 | A11 | 删除 `Event.get_data()` | 删除 | 有 | — | `[ ]` |
 | A12 | 收缩 `core.__all__` | 收窄导出 | 极低 | — | `[ ]` |
 | A13 | `palette.alpha/mix` 退出公共导出 | 收窄导出 | 极低 | — | `[ ]` |
@@ -506,9 +506,17 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A10. 层默认表去重
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A8
 - 目标：层名 → barrier/focus-trap 默认值只保留一份权威表。
+
+**完成记录（2026-10-28）**
+
+- 新增 `src/tiny_gui/ui/overlay/_defaults.py`（两张表唯一来源）；`host.py` / `_records.py` 均从此导入。
+- 删除 `_OverlayRecord.LAYER_OPAQUE_DEFAULTS` 与未知层名校验分支（统一表未命中 → False，与宿主惰性建层一致）。
+- `ui/overlay/__init__.py` 的 `LAYER_BARRIER_DEFAULTS` 改为从 `_defaults` 导出（公共名不变）。
+- 新增 `tests/ui/overlay/test_layer_defaults.py`（同一对象 + Record 使用统一表 + 显式 barrier 优先）。
+- 偏差：无。门禁：ruff 0 / mypy 0（204 文件）/ pytest 5432 passed, 18 skipped。
 
 **现状证据**
 

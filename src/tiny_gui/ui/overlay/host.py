@@ -51,6 +51,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
 from ...platform import BASE_LAYER
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
+from ._defaults import LAYER_BARRIER_DEFAULTS, LAYER_FOCUS_TRAP_DEFAULTS
 from ._records import _OverlayRecords
 from .placement import OverlayPlacement, OverlaySide
 
@@ -84,26 +85,8 @@ LAYER_BAND_ORDER: Tuple[str, ...] = (
     "fullscreen",
 )
 
-#: 层名 → 默认 barrier（命中在层边界停止）
-LAYER_BARRIER_DEFAULTS: Dict[str, bool] = {
-    "loading": True,
-    "modal": True,
-    "fullscreen": True,
-    "notification": False,
-    "message": False,
-    "dropdown": False,
-    "popover": False,
-    "fixed": False,
-    "sticky": False,
-    "tooltip": False,
-}
-
-#: 层名 → 是否默认焦点陷阱（Tab 不逃逸）
-LAYER_FOCUS_TRAP_DEFAULTS: Dict[str, bool] = {
-    "modal": True,
-    "fullscreen": True,
-    "loading": True,
-}
+#: 层名 → 默认 barrier / 焦点陷阱由 ``_defaults.py`` 统一提供（A10），
+#: 宿主只按需消费，不维护副本。
 
 
 class BaseLayer(Component):
