@@ -16,6 +16,10 @@
 - **A2 `Center` 并入 `Align`**：
   - `Center` 改为 `Align(alignment=CENTER)` 的便捷子类，删除约 60 行重复布局代码；公开名与行为不变
   - 新增 Center/Align 布局等价性参数化测试
+- **A3 `Visible` 并入 `Show(keep_alive=True)`**：
+  - `Show` 新增 `keep_alive` 参数：条件为假只隐藏主分支（保留实例与状态，布局收缩为 0），恢复时复用；与 `fallback` 互斥
+  - `Visible` 改为 `Show` 的薄包装（多 children 由 Column 承载），删除自有布局实现；公开名与行为不变
+  - 新增 keep_alive 专项测试（身份保留 / 布局收缩恢复 / 互斥校验 / 卸载清理）
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有

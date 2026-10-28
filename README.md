@@ -306,7 +306,7 @@ if __name__ == "__main__":
 | Shadow | 阴影 | `Shadow(offset_x=2, offset_y=2, blur_radius=4, child=...)` |
 | Border | 描边 | `Border(color=..., border_width=2, child=...)` |
 | Background | 背景 | `Background(color=..., radius=8, child=...)` |
-| Visible | 显隐 | `Visible(when=flag, child=...)` |
+| Visible | 显隐（等价 `Show(keep_alive=True)`，隐藏保留状态） | `Visible(when=flag, child=...)` |
 | Disabled | 禁用 | `Disabled(disabled=True, child=...)` |
 
 ### 控制流组件

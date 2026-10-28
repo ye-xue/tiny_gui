@@ -39,6 +39,12 @@ def _notify_resize(component, args=(800, 600, 640, 480)):
         _notify_resize(child, args)
 
 
+def _all_descendants(component):
+    for child in component.all_children:
+        yield child
+        yield from _all_descendants(child)
+
+
 def _show():
     return Show(when=True, builder=lambda: ResizeProbe("show"))
 
@@ -102,7 +108,7 @@ def test_resize_notified_once_per_child(factory):
     control = factory()
     control.mount()
 
-    probes = [child for child in control.all_children if isinstance(child, ResizeProbe)]
+    probes = [child for child in _all_descendants(control) if isinstance(child, ResizeProbe)]
     assert len(probes) == len({id(probe) for probe in probes})
     assert probes
 

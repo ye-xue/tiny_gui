@@ -18,7 +18,8 @@ class Show(_SingleChildControlFlow):
 
     根据条件动态显示/隐藏子组件。条件为真时显示 builder 构造的内容，
     条件为假时显示 fallback（若提供），否则整体隐藏。
-    条件变化时会自动创建/销毁子组件。
+    条件变化时会自动创建/销毁子组件；``keep_alive=True`` 时改为只隐藏
+    （保留实例与状态，布局收缩为 0），条件恢复真时复用同一实例。
 
     采用 builder 模式：传入构造函数（而非预构造实例），
     条件为 true 时调用 builder 构造新实例，避免 deepcopy 与响应式重绑。
@@ -66,12 +67,20 @@ class Show(_SingleChildControlFlow):
                 spacing=5,
             ),
         )
+
+        # keep_alive：条件为假只隐藏，保留子组件状态
+        Show(
+            when=visible,
+            keep_alive=True,
+            builder=lambda: CounterPanel(),
+        )
     """
 
     # 类级类型声明（property 定义先于 __init__ 赋值，mypy 需显式注解）
     _when: Any
     _when_initialized: bool
     _keyed: bool
+    _keep_alive: bool
     _builder_arity_cache: Optional[bool]
 
     @property
@@ -105,7 +114,9 @@ class Show(_SingleChildControlFlow):
     def builder(self, value):
         self._builder = value
         self._builder_arity_cache = None
-        if self._is_mounted and bool(self._when):
+        if self._is_mounted and (
+            bool(self._when) or (self._keep_alive and self._active_branch == "main")
+        ):
             self._sync_visibility(force_rebuild=True)
 
     @property
@@ -119,9 +130,33 @@ class Show(_SingleChildControlFlow):
                 "Show 的 fallback 必须是返回 Component 的 builder 函数（thunk），"
                 f"收到 {type(value).__name__}"
             )
+        if value is not None and self._keep_alive:
+            raise ValueError(
+                "Show(keep_alive=True) 不能与 fallback 同时使用："
+                "保活语义只在无条件占位时成立"
+            )
         self._fallback = value
         if self._is_mounted and not bool(self._when):
             self._sync_visibility(force_rebuild=True)
+
+    @property
+    def keep_alive(self) -> bool:
+        """条件为假时保留主分支（只隐藏、不销毁）；与 ``fallback`` 互斥。"""
+        return self._keep_alive
+
+    @keep_alive.setter
+    def keep_alive(self, value: bool):
+        value = bool(value)
+        if value and self._fallback is not None:
+            raise ValueError(
+                "Show(keep_alive=True) 不能与 fallback 同时使用："
+                "保活语义只在无条件占位时成立"
+            )
+        if self._keep_alive == value:
+            return
+        self._keep_alive = value
+        if self._is_mounted:
+            self._sync_visibility()
 
     @property
     def keyed(self):
@@ -143,6 +178,7 @@ class Show(_SingleChildControlFlow):
         builder: Optional[Callable[..., Component]] = None,
         fallback: Optional[Callable[[], Component]] = None,
         keyed: bool = False,
+        keep_alive: bool = False,
         key=None,
     ):
         """
@@ -156,6 +192,8 @@ class Show(_SingleChildControlFlow):
             fallback: 条件为假时构造占位子组件的无参函数（默认 None = 整体隐藏）。
             keyed: True 时 builder 接收 when 的当前值，且 when 值变化（即使
                    仍为真值）也会重建子组件（Solid keyed Show 语义）。
+            keep_alive: True 时条件为假不销毁主分支，只隐藏（``visible=False``）
+                   并把布局收缩为 0；条件恢复真时复用同一实例。与 fallback 互斥。
             key: 组件标识键
         """
         super().__init__(key=key)
@@ -164,6 +202,9 @@ class Show(_SingleChildControlFlow):
         # True/1"），setter 调用前初始化
         self._when = True
         self._when_initialized = False
+
+        # fallback setter 与 keep_alive setter 互相校验，先置默认值再走 setter
+        self._keep_alive = False
 
         # 纯内部状态（无 property）
         self._keyed = bool(keyed)
@@ -178,6 +219,7 @@ class Show(_SingleChildControlFlow):
         self.builder = builder
         self.fallback = fallback
         self.when = when
+        self.keep_alive = keep_alive
 
     def _builder_accepts_value(self) -> bool:
         """检测主 builder 是否声明了参数（结果缓存，builder 变化时失效）
@@ -201,6 +243,10 @@ class Show(_SingleChildControlFlow):
     def _sync_visibility(self, force_rebuild: bool = False):
         """按当前 when 值同步子组件：真 → builder，假 → fallback（无则隐藏）"""
         should_show = bool(self._when)
+        if not should_show and self._keep_alive:
+            self._sync_keep_alive_hidden(force_rebuild)
+            return
+
         branch = "main" if should_show else "fallback"
         target_builder = self._builder if should_show else self._fallback
 
@@ -222,8 +268,26 @@ class Show(_SingleChildControlFlow):
             self._destroy_child()
             self._create_child(target_builder)
             self._active_branch = branch
+        else:
+            # keep_alive 恢复：复用保留的子树，重新置为可见
+            for child in self._children:
+                child.visible = True
 
         self.visible = True
+
+    def _sync_keep_alive_hidden(self, force_rebuild: bool):
+        """keep_alive 的隐藏分支：保留主分支实例，仅隐藏并收缩布局。"""
+        if force_rebuild and self._children:
+            # builder/fallback 变化：旧实例已过期，丢弃后按需重建
+            self._destroy_child()
+            self._active_branch = None
+        if not self._children and self._builder is not None:
+            # 首次挂载即为假：也构建一次并隐藏（状态从初始值开始保留）
+            self._create_child(self._builder)
+            self._active_branch = "main"
+        for child in self._children:
+            child.visible = False
+        self.visible = False
 
     def _create_child(self, builder):
         if builder is None:

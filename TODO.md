@@ -118,7 +118,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 |:---|:---|:---|:---|:---|:---|
 | A1 | 删除 `Portal`，顶层导出 `Overlay` | 删除 | 有 | A8 | `[ ]` |
 | A2 | `Center` 并入 `Align` | 合并实现 | 无 | — | `[x]` |
-| A3 | `Visible` 并入 `Show(keep_alive=True)` | 合并实现 | 无 | A8 | `[ ]` |
+| A3 | `Visible` 并入 `Show(keep_alive=True)` | 合并实现 | 无 | A8 | `[x]` |
 | A4 | 方向枚举统一 `OverlaySide` | 别名 | 极低 | — | `[ ]` |
 | A5 | 状态枚举统一 `ComponentType` | 别名 | 低 | — | `[ ]` |
 | A6 | Dialog 细节清理（删 `width`） | 重命名 | 有 | — | `[ ]` |
@@ -235,9 +235,18 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A3. `Visible` 并入 `Show(keep_alive=True)`
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A8
 - 目标：让"隐藏保状态"能力成为 `Show` 的参数，`Visible` 只保留薄包装，不再维护第二套布局逻辑。
+
+**完成记录（2026-10-28）**
+
+- `Show` 新增 `keep_alive` 声明式属性：假分支保留主实例（`child.visible=False` + 布局 0），恢复时复用；与 `fallback` 互斥（构造期/运行时均抛 `ValueError`）；`unmount()` 仍销毁子树。
+- `keep_alive` 在首次挂载即为假时也构建一次并隐藏（保持 `Visible` 旧行为：子组件恒存在、仅不可见）；builder 更换时丢弃过期实例。
+- `Visible` 退化为 `Show` 子类：单 child 直接返回；多 children 用 `Column(spacing=0, main_axis_size=MIN, cross_axis_align=START)` 包装（MIN/START 保持旧 shrink-wrap + 左对齐语义）。
+- 新增 `tests/ui/control_flow/test_show_keep_alive.py`（7 用例）；`test_child_storage.py` 的探针收集改为递归（`all_children` 只含直接子组件，多 children 现在由 Column 承载）。
+- 偏差：多 children 的 `Column` 额外指定 `MIN/START`（任务示例未写），用于维持旧布局语义。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5445 passed, 18 skipped。
 
 **现状证据**
 
