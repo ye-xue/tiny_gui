@@ -6,6 +6,9 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **C2 控制流 `Switch` 文档说明（不改名）**：
+  - 顶层 `tiny_gui.Switch` 为控制流组件；表单开关显式导入 `from tiny_gui.ui import Switch as FormSwitch`
+  - README / AGENTS / 顶层 docstring 同步；导出面不变
 - **C3 Padding/Container 约束计算共享**：
   - 新增 `ui/layouts/_insets.py`：`normalize_insets` / `deflate_constraints` / `inflate_size`
   - `Padding` 与 `Container` 的 padding / margin 归一化与约束收缩、尺寸膨胀统一走 helper；继承关系与 shrink-wrap / fill 语义不变

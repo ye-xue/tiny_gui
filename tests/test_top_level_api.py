@@ -83,11 +83,14 @@ def test_top_level_overlay_and_portal_removed():
 
 
 def test_top_level_switch_is_control_flow():
-    """顶层 Switch 是控制流组件（表单开关需从 tiny_gui.ui 导入）"""
+    """顶层 Switch 是控制流组件（表单开关需从 tiny_gui.ui 显式导入）"""
     import tiny_gui
     import tiny_gui.ui as ui
+    from tiny_gui.ui import Switch as FormSwitch
 
     assert tiny_gui.Switch is not ui.Switch
+    assert tiny_gui.Switch is not FormSwitch
+    assert FormSwitch is ui.Switch
     assert tiny_gui.Switch.__module__.endswith("control_flow.switch")
     assert ui.Switch.__module__.endswith("form.switch")
 

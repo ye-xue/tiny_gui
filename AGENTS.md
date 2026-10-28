@@ -839,6 +839,9 @@ from tiny_gui.ui import ComponentType, ComponentSize   # 已 re-export
 # ❌ 已移除：from tiny_gui.theme.tokens import ComponentSize
 ```
 
+**重名组件**：顶层 `tiny_gui.Switch` 是控制流组件；需要表单开关时显式导入
+`from tiny_gui.ui import Switch as FormSwitch`（D5：本轮不改名、不做别名迁移）。
+
 **使用方式：** 组件接受 `Union[Enum, str]`，既支持直接传 Enum（类型安全、IDE 补全），也支持字符串（自动转换）；**避免拼写错误的字符串**。
 
 **内部存储：** 组件内部统一用枚举比较（`self._type == ComponentType.PRIMARY`），**不得用字符串比较**。

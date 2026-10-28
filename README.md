@@ -236,7 +236,7 @@ if __name__ == "__main__":
 | CheckboxGroup | 复选框组 | `CheckboxGroup(value=["a"], children=[...], show_select_all=True)` |
 | Radio | 单选框 | `Radio(label="选项", value="a")` |
 | Slider | 滑块 | `Slider(value=50, on_change=func)` |
-| Switch | 开关 | `Switch(checked=True)` |
+| Switch | 开关 | `Switch(checked=True)`（表单开关，从 `tiny_gui.ui` 导入） |
 | Select | 下拉选择 | `Select(options=["苹果", "香蕉"], on_change=func)` |
 | Rate | 评分 | `Rate(value=3, max_count=5)` |
 | DatePicker | 日期选择 | `DatePicker(value="2024-06-15", on_change=func)` |
@@ -318,7 +318,9 @@ if __name__ == "__main__":
 | Switch + Match | 多分支 | `Switch(cases=[Match(when=cond, builder=lambda: Text(text="A")), Match(when=None, builder=lambda: Text(text="else"))])` |
 
 > 💡 配合 `create_signal(list)` 使用：`set_todos(todos() + [item])` 构造新列表触发更新。For 自动响应信号变化。
-> Switch 与 Match 从 `tiny_gui.ui.control_flow` 导入（`tiny_gui.ui` 顶层的 `Switch` 是表单开关）。
+> Switch 与 Match 从 `tiny_gui.ui.control_flow` 导入（`tiny_gui.ui.Switch` 是表单开关；
+> 顶层 `tiny_gui.Switch` 是控制流组件。需要表单开关时显式导入
+> `from tiny_gui.ui import Switch as FormSwitch`）。
 
 ---
 

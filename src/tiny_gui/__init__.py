@@ -25,7 +25,8 @@
 - 主题令牌: from tiny_gui.theme import ...
 - 功能/内部 API: from tiny_gui.core import ...
 - 平台接口: from tiny_gui.platform import ...
-- 重名说明: 顶层 Switch 是控制流组件；表单开关用 tiny_gui.ui.Switch
+- 重名说明: 顶层 Switch 是控制流组件；需要表单开关时显式导入：
+  from tiny_gui.ui import Switch as FormSwitch
 """
 
 from typing import Any, Callable, Union

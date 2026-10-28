@@ -155,7 +155,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | C1a | 统一 Message/Notification item 模型 | 内部重构 | 无 | A5, A7 | `[x]` |
 | C1b | Message 策略移入 Service | 结构重构 | 中 | C1a, B1, B2 | `[x]` |
 | C1c | Notification 策略移入 Service + 清理特例 | 结构重构 | 中 | C1b | `[x]` |
-| C2 | 控制流 `Switch` 文档说明 | 仅文档 | 无 | A1 | `[ ]` |
+| C2 | 控制流 `Switch` 文档说明 | 仅文档 | 无 | A1 | `[x]` |
 | C3 | `Padding`/`SizedBox` 约束计算共享 | 内部重构 | 无 | A2 | `[x]` |
 
 ---
@@ -1276,9 +1276,19 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### C2. 控制流 `Switch` 文档说明（不改名）
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A1
 - 目标：保留两个 `Switch` 的现状，但把导入方式写清楚，避免冲突。
+
+**完成记录（2026-10-28）**
+
+- `src/tiny_gui/__init__.py` docstring 的重名说明改为显式示例：
+  `from tiny_gui.ui import Switch as FormSwitch`。
+- `AGENTS.md` Enum 章节补充「重名组件」说明（D5：不改名、不做别名迁移）。
+- `README.md` 表单组件表的 Switch 标注「表单开关，从 `tiny_gui.ui` 导入」；控制流章节补全顶层 / `ui.Switch` / `FormSwitch` 三者关系。
+- `tests/test_top_level_api.py::test_top_level_switch_is_control_flow` 增加 `FormSwitch is ui.Switch`、顶层与表单开关不同 的断言。
+- 未修改任何 `__init__.py` 导出。
+- 偏差：无。门禁：ruff 0 / mypy 0（207 文件）/ pytest 5496 passed, 18 skipped。
 
 **决策**
 
@@ -1473,5 +1483,5 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
 | B | 6 | 6 | 0 |
-| C | 5 | 4 | 0 |
+| C | 5 | 5 | 0 |
 | 文档 / 验收 | — | 0 | 0 |
