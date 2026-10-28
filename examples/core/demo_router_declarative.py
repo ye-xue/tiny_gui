@@ -465,7 +465,7 @@ def auth_guard(route_record: RouteRecord, from_route):
 # ==================== 主程序 ====================
 
 
-def main():
+def create_demo_window():
     # 声明式路由配置
     router = Router(
         routes=[
@@ -542,8 +542,11 @@ def main():
         ),
         router=router,
     )
+    return window
 
-    window.run()
+
+def main():
+    create_demo_window().run()
 
 
 if __name__ == "__main__":

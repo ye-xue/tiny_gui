@@ -205,7 +205,7 @@ class Shell(Column):
         )
 
 
-def main():
+def create_demo_window():
     router = Router(
         routes=[
             {"path": "/a", "component": PageA},
@@ -220,8 +220,12 @@ def main():
         child=Shell(router),
         router=router,
     )
+    return window
+
+
+def main():
     logger.info("演示：页面级浮层随路由销毁，shell 级浮层跨路由保留")
-    window.run()
+    create_demo_window().run()
 
 
 if __name__ == "__main__":

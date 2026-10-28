@@ -1,0 +1,105 @@
+"""示例清单（E9）：E12 合并后的 82 个演示模块，按能否 headless 构建分类。
+
+- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（76）；构建矩阵逐个 mount/卸载。
+- ``CONSOLE_DEMOS``：纯控制台演示（2），只做导入。
+- ``PLATFORM_DEMOS``：依赖真实桌面的平台演示（4），只做导入。
+- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（82）。
+"""
+
+WINDOW_DEMOS = [  # 窗口型演示（76）
+    "examples.chart.demo_chart",
+    "examples.control_flow.demo_for",
+    "examples.control_flow.demo_index",
+    "examples.control_flow.demo_match",
+    "examples.control_flow.demo_show",
+    "examples.core.demo_animation_declarative",
+    "examples.core.demo_animation_explicit",
+    "examples.core.demo_background",
+    "examples.core.demo_context",
+    "examples.core.demo_fetch_app",
+    "examples.core.demo_lifecycle",
+    "examples.core.demo_reactive",
+    "examples.core.demo_router",
+    "examples.core.demo_router_declarative",
+    "examples.core.demo_router_overlay_owner",
+    "examples.core.demo_shortcuts",
+    "examples.core.demo_store",
+    "examples.core.demo_timer_api",
+    "examples.core.demo_todo_app",
+    "examples.demo_complete",
+    "examples.display.demo_avatar",
+    "examples.display.demo_badge",
+    "examples.display.demo_button",
+    "examples.display.demo_card",
+    "examples.display.demo_carousel",
+    "examples.display.demo_collapse",
+    "examples.display.demo_divider",
+    "examples.display.demo_icon",
+    "examples.display.demo_icons",
+    "examples.display.demo_image",
+    "examples.display.demo_progress",
+    "examples.display.demo_svg",
+    "examples.display.demo_tag",
+    "examples.display.demo_text",
+    "examples.display.demo_timeline",
+    "examples.display.demo_tree",
+    "examples.display.demo_virtual_table",
+    "examples.effects.demo_compositing",
+    "examples.effects.demo_disabled",
+    "examples.effects.demo_effects",
+    "examples.feedback.demo_alert",
+    "examples.feedback.demo_anchored_bubble",
+    "examples.feedback.demo_console",
+    "examples.feedback.demo_dialog",
+    "examples.feedback.demo_drawer",
+    "examples.feedback.demo_fullscreen",
+    "examples.feedback.demo_loading",
+    "examples.feedback.demo_message",
+    "examples.feedback.demo_notification",
+    "examples.feedback.demo_overlay_host",
+    "examples.form.demo_checkbox",
+    "examples.form.demo_datepicker",
+    "examples.form.demo_datetimepicker",
+    "examples.form.demo_input",
+    "examples.form.demo_radio",
+    "examples.form.demo_rate",
+    "examples.form.demo_select",
+    "examples.form.demo_slider",
+    "examples.form.demo_switch",
+    "examples.form.demo_timepicker",
+    "examples.form.demo_transfer",
+    "examples.layouts.demo_align",
+    "examples.layouts.demo_column",
+    "examples.layouts.demo_container",
+    "examples.layouts.demo_flexible",
+    "examples.layouts.demo_grid_view",
+    "examples.layouts.demo_list_view",
+    "examples.layouts.demo_responsive",
+    "examples.layouts.demo_row",
+    "examples.layouts.demo_stack",
+    "examples.layouts.demo_wrap",
+    "examples.navigation.demo_breadcrumb",
+    "examples.navigation.demo_menu",
+    "examples.navigation.demo_pagination",
+    "examples.navigation.demo_steps",
+    "examples.navigation.demo_tabs",
+]
+
+CONSOLE_DEMOS = [  # 控制台演示（2）
+    "examples.core.demo_event_priority",
+    "examples.core.demo_scheduler",
+]
+
+PLATFORM_DEMOS = [  # 平台演示（4）
+    "examples.platform.demo_frameless",
+    "examples.platform.demo_rendering",
+    "examples.platform.demo_system",
+    "examples.platform.demo_window",
+]
+
+DEMO_MODULES = WINDOW_DEMOS + CONSOLE_DEMOS + PLATFORM_DEMOS
+
+# 点击 smoke 排除：按钮直接打开系统文件对话框，headless 下阻塞（只做构建矩阵）
+CLICK_EXCLUDED_DEMOS = ["examples.core.demo_shortcuts"]
+
+CLICK_DEMOS = [module for module in WINDOW_DEMOS if module not in CLICK_EXCLUDED_DEMOS]

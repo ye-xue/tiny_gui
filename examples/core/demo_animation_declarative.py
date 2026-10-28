@@ -361,22 +361,7 @@ class CompositingDemo(Column):
 # ═══════════════════════════════════════════════════════════
 
 
-def main():
-    print("=" * 60)
-    print("声明式动画演示")
-    print("=" * 60)
-    print()
-    print("Part 1: AnimatedProps — 属性目标变化时自动动画")
-    print("  透明度 / 位移 / 缩放 / 尺寸颜色 / 对齐 / 内边距 / 旋转")
-    print("  点击「切换属性」触发属性变化")
-    print()
-    print("Part 2: 过渡动画 — AnimatedProps 组合（淡入淡出/缩放/滑动）")
-    print("  点击「显示 / 隐藏」切换")
-    print()
-    print("Part 3: 合成层动画 — AnimatedProps 包裹效果组件")
-    print("  Opacity 自动呼吸（repeat 循环）；按钮触发 Transform 旋转 / ClipRect 揭示")
-    print()
-
+def create_demo_window():
     implicit_demo = ImplicitAnimDemo()
     transition_demo = TransitionDemo()
     compositing_demo = CompositingDemo()
@@ -440,7 +425,26 @@ def main():
         height=700,
     )
     window.add_child(ListView(padding=15, child=content))
-    window.run()
+    return window
+
+
+def main():
+    print("=" * 60)
+    print("声明式动画演示")
+    print("=" * 60)
+    print()
+    print("Part 1: AnimatedProps — 属性目标变化时自动动画")
+    print("  透明度 / 位移 / 缩放 / 尺寸颜色 / 对齐 / 内边距 / 旋转")
+    print("  点击「切换属性」触发属性变化")
+    print()
+    print("Part 2: 过渡动画 — AnimatedProps 组合（淡入淡出/缩放/滑动）")
+    print("  点击「显示 / 隐藏」切换")
+    print()
+    print("Part 3: 合成层动画 — AnimatedProps 包裹效果组件")
+    print("  Opacity 自动呼吸（repeat 循环）；按钮触发 Transform 旋转 / ClipRect 揭示")
+    print()
+
+    create_demo_window().run()
 
 
 if __name__ == "__main__":

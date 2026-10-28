@@ -377,11 +377,7 @@ def example_13_is_reactive():
 # ═══════════════════════════════════════════════════════════
 
 
-def demo_window():
-    print("=" * 60)
-    print("Part 5: 窗口实战 —— 计数器（signal → memo → UI 一条链）")
-    print("=" * 60)
-
+def create_demo_window():
     count, set_count = create_signal(0)
     double = create_memo(lambda: count() * 2)
 
@@ -406,8 +402,15 @@ def demo_window():
             )
         ],
     )
+    return window
 
-    window.run()
+
+def demo_window():
+    print("=" * 60)
+    print("Part 5: 窗口实战 —— 计数器（signal → memo → UI 一条链）")
+    print("=" * 60)
+
+    create_demo_window().run()
 
 
 # ═══════════════════════════════════════════════════════════

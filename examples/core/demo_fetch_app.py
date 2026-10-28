@@ -20,10 +20,10 @@ from tiny_gui import (
     SizedBox,
     Suspense,
     Text,
+    Window,
     create_memo,
     create_resource,
     create_signal,
-    render,
 )
 
 
@@ -215,5 +215,17 @@ def app():
     return ResourceHost(spacing=8)
 
 
+def create_demo_window():
+    # 先建 Window 再调用 app()：ResourceHost.on_mount 内创建的 resource
+    # 需要事件循环可用，且随宿主卸载自动 dispose
+    window = Window(
+        title="Solid 风格异步应用（resource + Suspense + ErrorBoundary）",
+        width=880,
+        height=820,
+    )
+    window.add_child(app())
+    return window
+
+
 if __name__ == "__main__":
-    render(app, title="Solid 风格异步应用（resource + Suspense + ErrorBoundary）", width=880, height=820)
+    create_demo_window().run()

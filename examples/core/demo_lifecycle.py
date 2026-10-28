@@ -159,20 +159,10 @@ class EffectCounterComponent(Column):
         super().render(context)
 
 
-def main():
+def create_demo_window():
     show_timer, set_show_timer = create_signal(True)
     show_connection, set_show_connection = create_signal(False)
     show_effect, set_show_effect = create_signal(False)
-
-    print("=" * 60)
-    print("组件生命周期示例")
-    print("=" * 60)
-    print("\n提示:")
-    print("- Timer 组件：on_mount 启动定时器，on_unmount 停止")
-    print("- Connection 组件：before_mount 预加载，on_mount 建立连接，on_unmount 断开")
-    print("- EffectCounter 组件：on_mount 创建 effect，on_unmount 自动清理")
-    print("- 点击按钮切换组件显示，观察生命周期调用")
-    print("- 关闭窗口时会自动清理所有资源\n")
 
     effect_comp = EffectCounterComponent()
 
@@ -248,8 +238,21 @@ def main():
             )
         ],
     )
+    return window
 
-    window.run()
+
+def main():
+    print("=" * 60)
+    print("组件生命周期示例")
+    print("=" * 60)
+    print("\n提示:")
+    print("- Timer 组件：on_mount 启动定时器，on_unmount 停止")
+    print("- Connection 组件：before_mount 预加载，on_mount 建立连接，on_unmount 断开")
+    print("- EffectCounter 组件：on_mount 创建 effect，on_unmount 自动清理")
+    print("- 点击按钮切换组件显示，观察生命周期调用")
+    print("- 关闭窗口时会自动清理所有资源\n")
+
+    create_demo_window().run()
 
 
 if __name__ == "__main__":

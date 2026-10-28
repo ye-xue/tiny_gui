@@ -15,6 +15,7 @@ class TimerDemoComponent(Column):
 
         self.one_shot_triggered = False
         self.interval_count = 0
+        self.one_shot_timer_id = None
         self.interval_timer_id = None
 
         # 创建UI组件
@@ -38,7 +39,9 @@ class TimerDemoComponent(Column):
 
         # 一次性定时器（3秒后执行）
         print("[TimerDemo] Setting one-shot timer (3 seconds)...")
-        window.timer_manager.set_timer(callback=self._on_one_shot_timer, interval_ms=3000)
+        self.one_shot_timer_id = window.timer_manager.set_timer(
+            callback=self._on_one_shot_timer, interval_ms=3000
+        )
 
         # 重复定时器（每秒执行一次）
         print("[TimerDemo] Setting interval timer (1 second)...")
@@ -73,15 +76,23 @@ class TimerDemoComponent(Column):
     def on_unmount(self):
         """组件卸载时清理定时器"""
         print(f"[TimerDemo] Unmounting (interval count: {self.interval_count})")
-        if self.interval_timer_id:
-            window = self.get_root_window()
-            if window is not None:
-                window.timer_manager.kill_timer(self.interval_timer_id)
-            self.interval_timer_id = None
-            print("[TimerDemo] Interval timer cancelled")
+        window = self.get_root_window()
+        if window is not None:
+            for timer_id in (self.one_shot_timer_id, self.interval_timer_id):
+                if timer_id:
+                    window.timer_manager.kill_timer(timer_id)
+        self.one_shot_timer_id = None
+        self.interval_timer_id = None
+        print("[TimerDemo] Timers cancelled")
 
     def get_preferred_size(self):
         return (400, 300)
+
+
+def create_demo_window():
+    window = Window(title="定时器 API 演示", width=500, height=400)
+    window.add_child(TimerDemoComponent())
+    return window
 
 
 def main():
@@ -90,21 +101,13 @@ def main():
     print("演示：改进后的定时器 API")
     print("=" * 60)
 
-    # 创建窗口
-    window = Window(title="定时器 API 演示", width=500, height=400)
-
-    # 创建演示组件
-    demo = TimerDemoComponent()
-    window.add_child(demo)
-
     print("\n提示：")
     print("1. 一次性定时器将在 3 秒后触发")
     print("2. 重复定时器将每秒触发一次")
     print("3. 关闭窗口时，定时器会自动清理")
     print("\n运行窗口...")
 
-    # 运行窗口
-    window.run()
+    create_demo_window().run()
 
     print("\n窗口已关闭，所有定时器已清理")
 

@@ -114,7 +114,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 | E7 | create_resource owner 示范 | E2 | `[x]` |
 | E8 | 示例枚举命名统一 | — | `[x]` |
 | E12 | 第一档演示合并（10 组，92 → 82） | E1–E8 | `[x]` |
-| E9 | 示例冒烟矩阵 | E1–E5, E7, E12 | `[ ]` |
+| E9 | 示例冒烟矩阵 | E1–E5, E7, E12 | `[x]` |
 | E10a | 浮层高级 API 演示 | E3, E9 | `[ ]` |
 | E10b | Dynamic / ScrollController / Scrollbar 演示 | E9 | `[ ]` |
 | E10c | create_root / 清理 / 自定义主题演示 | E9 | `[ ]` |
@@ -343,7 +343,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E9. 示例冒烟矩阵
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：E1–E5、E7、E12
 - 目标：把「演示可导入、可构建、可点击」纳入 CI，防止本次同类问题回归。
 - 现状证据：
@@ -363,6 +363,15 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   - 82 个导入 + 75 个窗口构建全绿；
   - 无跨用例窗口 / 定时器 / 浮层泄漏（沿用 `_reset_global_state`）；
   - 记录当次耗时与 pytest 总数。
+- 实现记录（2026-10-28）：
+  - 清单：`tests/example_smoke/demo_manifest.py` 显式列出 82 个模块，分类为 `WINDOW_DEMOS`（76）/ `CONSOLE_DEMOS`（2）/ `PLATFORM_DEMOS`（4）；`test_demo_imports.py` 用磁盘扫描校验清单与 `examples/**/demo_*.py` 一一对应，新增演示漏登记会直接失败。
+  - 构建矩阵：`test_demo_build.py` 76 个窗口型演示逐个 `HeadlessRunner.setup()` → 2 帧 → `process_events()` → teardown → `overlay_host.clear()` → `unmount()`，断言无遗留浮层、`timer_manager` 计时器为 0、构建期间无非 BACKGROUND 错误日志。
+  - 点击 smoke：`test_demo_clicks.py`（`demo_click_smoke` 标记，已在 `pyproject.toml` 注册）对 75 个演示（排除 `demo_shortcuts`：按钮打开真实系统文件对话框，headless 下阻塞）逐按钮**重建窗口后点击一次**；视口按按钮最大右下边界放大（上限 4200），折叠区外按钮也可点击；过滤异步 `[BACKGROUND]` 日志（demo_background / demo_badge 刻意演示失败，跨用例泄漏）。
+  - 演示工厂补齐：5 个 `main()` 型抽出 `create_demo_window()`；`demo_context` / `demo_fetch_app` / `demo_todo_app` 增 `create_demo_window()`（先建 Window 再调 `app()`）；`demo_reactive.demo_window()` 拆出 `create_demo_window()`；`demo_timer_api` 补工厂并保存/取消一次性定时器 id（原先卸载后残留 1 个定时器）。
+  - 数字差异：TODO 原写 75 个窗口型演示，实际为 76（`demo_reactive` 的 `demo_window` 也构造窗口，已纳入）；82 - 4 平台 - 2 控制台 = 76。
+  - 实测：`tests/example_smoke` 340 passed（13.65s），其中点击 smoke 75 passed（10.92s）；全量 pytest 5834 passed / 18 skipped（2026-10-28）。
+  - 隔离：新增 `tests/example_smoke/conftest.py` 自动恢复全局主题（点击 demo_router / demo_complete 的主题开关会切换 `theme_manager`）。
+  - 说明：点击 smoke 发现 `demo_store` 在「添加任务 → 切换第一个 → 删除已完成」后，被 `For` 复用的行闭包仍持有已失效 store 子代理；本轮采用「每按钮全新窗口」规避跨点击状态污染，未修改 `For` 复用语义（改动会破坏既有 `test_for_store` 的行复用契约，另立任务评估）。
 
 ---
 

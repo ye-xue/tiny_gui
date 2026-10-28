@@ -41,6 +41,7 @@ norecursedirs = ["examples", "docs", "benchmarks"]
 markers = [
     "windows_gui: 真实 Windows 后端集成测试（需交互式桌面；--windows-gui 或 TINY_GUI_REAL_WINDOW_TESTS=1 启用）",
     "characterization: 浮层行为基线（O0.2）：锁定重构前行为，迁移到新 API 时改写而不是绕过",
+    "demo_click_smoke: 示例点击冒烟（每个按钮重建一次窗口，较慢；可用 -m 'not demo_click_smoke' 跳过）",
 ]
 
 [tool.mypy]

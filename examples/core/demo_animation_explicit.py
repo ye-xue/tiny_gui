@@ -369,23 +369,7 @@ class TweenSequenceDemo(Column):
 # ═══════════════════════════════════════════════════════════
 
 
-def main():
-    print("=" * 60)
-    print("显式动画演示")
-    print("=" * 60)
-    print()
-    print("Part 1: AnimationController 三层架构")
-    print("  AnimationController → CurvedAnimation → Tween.animate()")
-    print("  点击「播放 / 反转」切换 forward / reverse")
-    print()
-    print("Part 2: AnimationGroup 动画组")
-    print("  点击「并行」— 所有动画同时播放")
-    print("  点击「顺序」— 动画依次播放")
-    print()
-    print("Part 3: TweenSequence 多段补间")
-    print("  点击「播放 / 反转」切换方向")
-    print()
-
+def create_demo_window():
     box1 = AnimatedBox("EaseOut", Curves.ease_out)
     box2 = AnimatedBox("EaseInOut", Curves.ease_in_out)
     box3 = AnimatedBox("FastOutSlowIn", Curves.fast_out_slow_in)
@@ -444,7 +428,27 @@ def main():
         height=800,
     )
     window.add_child(content)
-    window.run()
+    return window
+
+
+def main():
+    print("=" * 60)
+    print("显式动画演示")
+    print("=" * 60)
+    print()
+    print("Part 1: AnimationController 三层架构")
+    print("  AnimationController → CurvedAnimation → Tween.animate()")
+    print("  点击「播放 / 反转」切换 forward / reverse")
+    print()
+    print("Part 2: AnimationGroup 动画组")
+    print("  点击「并行」— 所有动画同时播放")
+    print("  点击「顺序」— 动画依次播放")
+    print()
+    print("Part 3: TweenSequence 多段补间")
+    print("  点击「播放 / 反转」切换方向")
+    print()
+
+    create_demo_window().run()
 
 
 if __name__ == "__main__":

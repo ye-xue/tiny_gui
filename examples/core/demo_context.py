@@ -19,12 +19,12 @@ from tiny_gui import (
     Row,
     SizedBox,
     Text,
+    Window,
     create_context,
     create_memo,
     create_selector,
     create_signal,
     create_store,
-    render,
     use_context,
 )
 
@@ -162,5 +162,12 @@ def app():
     )
 
 
+def create_demo_window():
+    # 先建 Window 再调用 app()：app 内的 store/signal 需要事件循环可用
+    window = Window(title="Solid 风格 Context + Selector", width=680, height=760)
+    window.add_child(app())
+    return window
+
+
 if __name__ == "__main__":
-    render(app, title="Solid 风格 Context + Selector", width=680, height=760)
+    create_demo_window().run()

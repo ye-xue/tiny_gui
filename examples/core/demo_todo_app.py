@@ -16,12 +16,12 @@ from tiny_gui import (
     Show,
     SizedBox,
     Text,
+    Window,
     create_memo,
     create_signal,
     create_store,
     produce,
     reconcile,
-    render,
     unwrap,
 )
 
@@ -160,5 +160,11 @@ def app():
     )
 
 
+def create_demo_window():
+    window = Window(title="Solid 风格 Todo（createStore）", width=880, height=720)
+    window.add_child(app())
+    return window
+
+
 if __name__ == "__main__":
-    render(app, title="Solid 风格 Todo（createStore）", width=880, height=720)
+    create_demo_window().run()
