@@ -256,7 +256,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E7. create_resource owner 示范
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：E2
 - 目标：演示正确的 resource 所有权，消除 `[RESOURCE] ... 无 owner` 警告。
 - 证据：
@@ -271,6 +271,8 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   - unmount 后 `resource.disposed is True`（测试探针）；
   - 交互行为与 E2 修复后一致。
 - 备注：若 `on_mount` 中动态 `add_child`，依赖框架的「已挂载父组件自动挂载新子组件」契约（§13.3）。
+- 实现记录（2026-10-28）：两个演示各新增 `ResourceHost(Column)`：`on_mount` 内创建 resource 并 `_build()` 组装 UI（`_built` 守卫避免重复创建），资源引用挂 `host.todos` / `host.detail` 供演示与测试读取；`demo_fetch_app.app()` 返回 `ResourceHost(spacing=8)`（`render` 仍是 Window 先建、组件后挂载，资源在挂载时创建），`demo_resource.create_demo_window()` 改为挂 `ListView(child=ResourceHost())`。ErrorBoundary 子树内的 flaky resource 原本就随边界 owner 创建，结构不变。
+- 测试：新增 `tests/example_smoke/test_demo_resource_owner.py`（两个演示参数化）：caplog 无 `无 owner` 警告、卸载后 `todos.disposed` / `detail.disposed` 为 True；headless 交互回归（初始成功 → 注入故障 → 重试恢复）与 E2 一致。
 
 ---
 

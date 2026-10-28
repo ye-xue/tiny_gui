@@ -72,41 +72,60 @@ class TodoListView(Column):
         )
 
 
-def app():
-    todos, todos_controls = create_resource(fetch_todos, initial=[])
-    selected, set_selected = create_signal(1)
-    detail, detail_controls = create_resource(fetch_detail, source=selected, initial=None)
-    fail_mode, set_fail_mode = create_signal(False)
+class ResourceHost(Column):
+    """资源宿主：在 on_mount 中创建 resource（owner 随组件生命周期，卸载自动 dispose）。
 
-    state_text = create_memo(
-        lambda: f"loading={todos.loading()}  error={todos.error()}  state={todos.state}"
-    )
+    resource 的默认后台调度需要事件循环，因此必须挂载到 Window 后再创建；
+    构造器里创建会因无 owner 报警告并需要手动 dispose。
+    """
 
-    def optimistic_mark_all():
-        todos_controls.mutate([{**t, "done": True} for t in todos()])
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._built = False
 
-    holder = {}
+    def on_mount(self):
+        super().on_mount()
+        if self._built:
+            return
+        self._built = True
+        self._build()
 
-    def flaky_child():
-        # 故障标志作为 source：切换即自动重拉；fetcher 只接收值，不在后台线程读 Signal
-        value, controls = create_resource(fetch_flaky, source=fail_mode, initial="")
-        holder["controls"] = controls
-        return Text(text=create_memo(lambda: value() or "加载中..."), font_size=16)
+    def _build(self):
+        todos, todos_controls = create_resource(fetch_todos, initial=[])
+        self.todos = todos
+        selected, set_selected = create_signal(1)
+        detail, detail_controls = create_resource(fetch_detail, source=selected, initial=None)
+        self.detail = detail
+        fail_mode, set_fail_mode = create_signal(False)
 
-    boundary = ErrorBoundary(
-        fallback=lambda exc: Column(
-            children=[
-                Text(text=f"⚠ {exc}", type="error", font_size=16),
-                SizedBox(height=6),
-                Button(text="重试", on_click=lambda: (set_fail_mode(False), boundary.reset())),
-            ],
-            spacing=4,
-        ),
-        child=flaky_child,
-    )
+        state_text = create_memo(
+            lambda: f"loading={todos.loading()}  error={todos.error()}  state={todos.state}"
+        )
 
-    return Column(
-        children=[
+        def optimistic_mark_all():
+            todos_controls.mutate([{**t, "done": True} for t in todos()])
+
+        holder = {}
+
+        def flaky_child():
+            # 故障标志作为 source：切换即自动重拉；fetcher 只接收值，不在后台线程读 Signal
+            value, controls = create_resource(fetch_flaky, source=fail_mode, initial="")
+            holder["controls"] = controls
+            return Text(text=create_memo(lambda: value() or "加载中..."), font_size=16)
+
+        boundary = ErrorBoundary(
+            fallback=lambda exc: Column(
+                children=[
+                    Text(text=f"⚠ {exc}", type="error", font_size=16),
+                    SizedBox(height=6),
+                    Button(text="重试", on_click=lambda: (set_fail_mode(False), boundary.reset())),
+                ],
+                spacing=4,
+            ),
+            child=flaky_child,
+        )
+
+        children = [
             Text(text="Solid 风格异步应用", font_size=24, bold=True),
             SizedBox(height=5),
             Text(text="createResource 后台抓取 → Suspense pending → 主线程回填", type="info", font_size=12),
@@ -165,9 +184,13 @@ def app():
                 when=create_memo(lambda: fail_mode()),
                 builder=lambda: Text(text="故障注入已开启（下一次 refetch 将失败）", type="warning", font_size=12),
             ),
-        ],
-        spacing=8,
-    )
+        ]
+        for child in children:
+            self.add_child(child)
+
+
+def app():
+    return ResourceHost(spacing=8)
 
 
 if __name__ == "__main__":

@@ -44,59 +44,72 @@ def fetch_flaky(fail_mode: bool) -> str:
     return "数据获取成功（可点击「注入故障」测试错误边界）"
 
 
-def create_demo_window():
-    # Window 先创建：注册 current_window，resource 的默认后台调度需要事件循环
-    window = Window(
-        title="createResource + Suspense + ErrorBoundary 演示",
-        width=860,
-        height=900,
-    )
+class ResourceHost(Column):
+    """资源宿主：在 on_mount 中创建 resource（owner 随组件生命周期，卸载自动 dispose）。
 
-    todos, todos_controls = create_resource(fetch_todos, initial=[])
-    todo_items = create_memo(lambda: todos())
-    selected, set_selected = create_signal(1)
-    detail, detail_controls = create_resource(fetch_detail, source=selected, initial=None)
-    flaky_mode, set_flaky_mode = create_signal(False)
+    resource 的默认后台调度需要事件循环，因此必须挂载到 Window 后再创建；
+    构造器里创建会因无 owner 报警告并需要手动 dispose。
+    """
 
-    def toggle_todo(item):
-        # 乐观更新：本地立即生效，不触发请求
-        todos_controls.mutate(
-            [{**t, "done": not t["done"]} if t["id"] == item["id"] else t for t in todos()]
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._built = False
+
+    def on_mount(self):
+        super().on_mount()
+        if self._built:
+            return
+        self._built = True
+        self._build()
+
+    def _build(self):
+        todos, todos_controls = create_resource(fetch_todos, initial=[])
+        self.todos = todos
+        todo_items = create_memo(lambda: todos())
+        selected, set_selected = create_signal(1)
+        detail, detail_controls = create_resource(fetch_detail, source=selected, initial=None)
+        self.detail = detail
+        flaky_mode, set_flaky_mode = create_signal(False)
+
+        def toggle_todo(item):
+            # 乐观更新：本地立即生效，不触发请求
+            todos_controls.mutate(
+                [{**t, "done": not t["done"]} if t["id"] == item["id"] else t for t in todos()]
+            )
+
+        def mark_all_done():
+            todos_controls.mutate([{**t, "done": True} for t in todos()])
+
+        def add_todo():
+            todos_controls.mutate(
+                todos() + [{"id": len(todos()) + 1, "text": f"新任务 {len(todos()) + 1}", "done": False}]
+            )
+
+        boundary_holder = {}
+
+        def flaky_child():
+            # 在 ErrorBoundary 子树内创建 resource：抓取失败沿 owner 链路由到边界。
+            # 故障标志作为 source：切换即自动重拉；fetcher 只接收值，不在后台线程读 Signal
+            flaky, controls = create_resource(fetch_flaky, source=flaky_mode, initial="")
+            boundary_holder["controls"] = controls
+            return Text(text=create_memo(lambda: flaky() or "加载中..."), font_size=16)
+
+        flaky_boundary = ErrorBoundary(
+            fallback=lambda exc: Column(
+                children=[
+                    Text(text=f"⚠ 出错了：{exc}", type="error", font_size=16),
+                    SizedBox(height=8),
+                    Button(
+                        text="重试（修复并重置边界）",
+                        on_click=lambda: (set_flaky_mode(False), flaky_boundary.reset()),
+                    ),
+                ],
+                spacing=6,
+            ),
+            child=flaky_child,
         )
 
-    def mark_all_done():
-        todos_controls.mutate([{**t, "done": True} for t in todos()])
-
-    def add_todo():
-        todos_controls.mutate(
-            todos() + [{"id": len(todos()) + 1, "text": f"新任务 {len(todos()) + 1}", "done": False}]
-        )
-
-    boundary_holder = {}
-
-    def flaky_child():
-        # 在 ErrorBoundary 子树内创建 resource：抓取失败沿 owner 链路由到边界。
-        # 故障标志作为 source：切换即自动重拉；fetcher 只接收值，不在后台线程读 Signal
-        flaky, controls = create_resource(fetch_flaky, source=flaky_mode, initial="")
-        boundary_holder["controls"] = controls
-        return Text(text=create_memo(lambda: flaky() or "加载中..."), font_size=16)
-
-    flaky_boundary = ErrorBoundary(
-        fallback=lambda exc: Column(
-            children=[
-                Text(text=f"⚠ 出错了：{exc}", type="error", font_size=16),
-                SizedBox(height=8),
-                Button(
-                    text="重试（修复并重置边界）",
-                    on_click=lambda: (set_flaky_mode(False), flaky_boundary.reset()),
-                ),
-            ],
-            spacing=6,
-        ),
-        child=flaky_child,
-    )
-
-    content = Column(
+        content = Column(
         children=[
             Text(text="createResource + Suspense + ErrorBoundary", font_size=24, bold=True),
             SizedBox(height=5),
@@ -198,8 +211,17 @@ def create_demo_window():
         ],
         spacing=10,
     )
+        self.add_child(content)
 
-    window.add_child(ListView(padding=20, child=content))
+
+def create_demo_window():
+    window = Window(
+        title="createResource + Suspense + ErrorBoundary 演示",
+        width=860,
+        height=900,
+    )
+    # 资源在 ResourceHost.on_mount 中创建：拿得到 owner，卸载时自动 dispose
+    window.add_child(ListView(padding=20, child=ResourceHost()))
     return window
 
 
