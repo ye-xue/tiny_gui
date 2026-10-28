@@ -2228,10 +2228,10 @@ from tiny_gui.ui import ComponentType, ComponentSize
 
 | 类别 | 枚举 | 取值 | 适用组件 |
 |:---|:---|:---|:---|
-| 组件类型 | `ComponentType` | `DEFAULT`, `PRIMARY`, `SUCCESS`, `WARNING`, `ERROR`, `INFO` | Button, Text 等 |
+| 组件类型 | `ComponentType` | `DEFAULT`, `PRIMARY`, `SUCCESS`, `WARNING`, `ERROR`, `INFO`, `CONFIRM` | Button, Text, Message, Dialog 等 |
 | 组件尺寸 | `ComponentSize` | `SMALL`, `DEFAULT`, `LARGE` | Button, Input, Text 等 |
 | 分割线方向 | `DividerDirection` | `HORIZONTAL`, `VERTICAL` | Divider |
-| 消息类型 | `MessageType` | `SUCCESS`, `WARNING`, `ERROR`, `INFO` | Message |
+| 消息类型 | `MessageType`（= `ComponentType` 别名） | 同 `ComponentType` | Message |
 | 消息位置 | `MessagePosition` | `TOP`, `BOTTOM` | Message |
 | 输入类型 | `InputType` | `TEXT`, `PASSWORD`, `TEXTAREA` | Input |
 | 主轴对齐 | `MainAxisAlignment` | `START`, `CENTER`, `END`, `SPACE_BETWEEN`, `SPACE_AROUND`, `SPACE_EVENLY` | Row, Column |

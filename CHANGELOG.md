@@ -23,6 +23,9 @@
 - **A4 方向枚举统一 `OverlaySide`**：
   - `OverlaySide` 移入 `ui/enums.py`；`TooltipPosition` / `PopoverPosition` 变为类型别名（成员值不变）
   - Popover/Tooltip 删除 `position.value` → `OverlaySide` 的翻译层，直接使用枚举
+- **A5 状态枚举统一 `ComponentType`**：
+  - `ComponentType` 新增 `CONFIRM`；`MessageType` / `DialogType` 变为类型别名（成员值不变）
+  - 枚举遍历会看到 `DEFAULT/PRIMARY/CONFIRM` 等额外成员，`isinstance` 对所有 `ComponentType` 成员成立
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有

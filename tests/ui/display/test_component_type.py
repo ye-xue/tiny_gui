@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.enums import ComponentType, DialogType, MessageType
 
 
 def test_component_type_values():
@@ -9,6 +9,7 @@ def test_component_type_values():
     assert ComponentType.WARNING.value == "warning"
     assert ComponentType.ERROR.value == "error"
     assert ComponentType.INFO.value == "info"
+    assert ComponentType.CONFIRM.value == "confirm"
 
 
 def test_component_type_comparison():
@@ -19,12 +20,21 @@ def test_component_type_comparison():
 
 def test_component_type_iteration():
     all_types = list(ComponentType)
-    assert len(all_types) == 6
+    assert len(all_types) == 7
     assert ComponentType.DEFAULT in all_types
     assert ComponentType.PRIMARY in all_types
+    assert ComponentType.CONFIRM in all_types
 
 
 def test_component_type_name():
     assert ComponentType.PRIMARY.name == "PRIMARY"
     assert ComponentType.ERROR.name == "ERROR"
     assert ComponentType.DEFAULT.name == "DEFAULT"
+
+
+def test_status_aliases_share_component_type_identity():
+    """A5：MessageType / DialogType 是 ComponentType 的类型别名。"""
+    assert MessageType is ComponentType
+    assert DialogType is ComponentType
+    assert MessageType.SUCCESS is ComponentType.SUCCESS
+    assert DialogType.CONFIRM is ComponentType.CONFIRM

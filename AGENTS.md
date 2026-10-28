@@ -823,6 +823,8 @@ from tiny_gui.ui import ComponentType, ComponentSize   # 已 re-export
 
 **内部存储：** 组件内部统一用枚举比较（`self._type == ComponentType.PRIMARY`），**不得用字符串比较**。
 
+**状态枚举唯一来源：** 状态词（`success` / `warning` / `error` / `info` / `confirm`）统一使用 `ComponentType`；`MessageType` / `DialogType` / `TooltipPosition` / `PopoverPosition` 等旧名只是类型别名（0.8 收敛），新代码直接用 `ComponentType` / `OverlaySide`。
+
 **扩展新枚举：**
 
 1. 在 `src/tiny_gui/ui/enums.py` 添加 `Enum` 类。

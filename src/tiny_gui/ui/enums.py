@@ -27,6 +27,7 @@ class ComponentType(Enum):
     WARNING = "warning"
     ERROR = "error"
     INFO = "info"
+    CONFIRM = "confirm"
 
 
 # ==================== 图表类型枚举 ====================
@@ -68,14 +69,8 @@ class DividerDirection(Enum):
 
 # ==================== 消息类型枚举 ====================
 
-
-class MessageType(Enum):
-    """消息类型枚举 - 用于 Message 组件的类型定义"""
-
-    SUCCESS = "success"
-    WARNING = "warning"
-    ERROR = "error"
-    INFO = "info"
+# 旧名兼容（A5）：状态词统一为 ComponentType，成员值不变
+MessageType = ComponentType
 
 
 # ==================== 消息位置枚举 ====================
@@ -233,15 +228,8 @@ class ScrollbarMode(Enum):
 
 # ==================== 对话框相关枚举 ====================
 
-
-class DialogType(Enum):
-    """对话框类型枚举"""
-
-    INFO = "info"
-    SUCCESS = "success"
-    WARNING = "warning"
-    ERROR = "error"
-    CONFIRM = "confirm"
+# 旧名兼容（A5）：状态词统一为 ComponentType（含 CONFIRM），成员值不变
+DialogType = ComponentType
 
 
 # ==================== 复选框/单选框/开关相关枚举 ====================
