@@ -55,6 +55,15 @@
 > 详细教程 → `docs/GUIDE_*.md` | 速查表 → `docs/CHEATSHEET_*.md`
 > 从本文移出的示例与实现细节 → [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)
 
+**叙事分层规则：**
+
+- **用户叙事只用「内容 / 浮层 / 层 / 服务」**。`OverlayHost`、`BaseLayer`、条目记录等
+  宿主实现概念，只允许出现在架构/高级叙事（AGENTS.md、ADR、`GUIDE_overlay.md` 的
+  「高级」「内部模型」章节）；README、GUIDE 教程段落、示例 docstring 的入门路径
+  不得以宿主为中心叙述。
+- 文档 review 时执行 `grep -n OverlayHost README.md docs/GUIDE_overlay.md`，
+  每次命中都必须能指出所属的高级/内部章节（如「高级：嵌套宿主」「内部模型」）。
+
 ---
 
 ## 架构原则
@@ -989,7 +998,7 @@ uv run pytest
 | [docs/GUIDE_animation.md](docs/GUIDE_animation.md) | 动画系统与逐帧失效义务 |
 | [docs/GUIDE_event.md](docs/GUIDE_event.md) | 事件处理与三阶段事件流 |
 | [docs/GUIDE_event_priority.md](docs/GUIDE_event_priority.md) | 事件循环与帧调度 |
-| [docs/GUIDE_overlay.md](docs/GUIDE_overlay.md) | 浮层宿主（OverlayHost / 命名层 / 句柄 / 服务）完整指南 |
+| [docs/GUIDE_overlay.md](docs/GUIDE_overlay.md) | 浮层（命名层 / 句柄 / 服务 / 内部模型）完整指南 |
 | [docs/MIGRATION_0.8.md](docs/MIGRATION_0.8.md) | 0.7 → 0.8 破坏性变更与迁移对照 |
 | [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引与状态 |
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |

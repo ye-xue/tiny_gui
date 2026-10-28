@@ -101,6 +101,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         return bytes(data)
 
     # Manager type annotations (for IDE autocomplete when using get_root_window())
+    # 浮层容器（高级 API：一般无需直接访问；内容入口是 add_child）
     overlay_host: "OverlayHost"
     focus_manager: "FocusManager"
     animation_manager: "AnimationManager"

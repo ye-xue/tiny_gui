@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-OverlayHost / show_overlay 完整演示
+OverlayHost / show_overlay 高级示例
 
-展示目标模型（Window → OverlayHost → 命名 OverlayLayer）的核心用法：
+展示嵌套宿主、自定义层与命令式浮层的核心用法：
 
 1. 自定义浮层就是普通 Component：由命名层承载，参与布局 / 命中 / 卸载
 2. window.show_overlay(...) 返回 OverlayHandle：close() 隐藏复用，dispose() 销毁

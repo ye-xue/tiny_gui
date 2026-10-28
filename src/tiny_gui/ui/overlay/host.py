@@ -303,6 +303,9 @@ class OverlayLayer(Component):
 class OverlayHost(Component):
     """窗口浮层宿主组件：内容层 + 有序命名层。
 
+    一般不需要直接创建：``Window`` 已自带默认根宿主；仅在需要嵌套作用域或
+    自定义层集合时使用。内容统一通过 ``window.add_child`` 加入。
+
     - 自身尺寸贴合窗口（tight 布局）；``_children = [BaseLayer] + 命名层...``
       （命名层顺序即 z 序，自底向顶）；
     - 每个命名层可承载多个浮层条目，层内子节点顺序即层内 z 序；

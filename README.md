@@ -22,7 +22,7 @@
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - 平台层统一将物理客户区坐标转换为逻辑像素（事件对象只暴露逻辑坐标）
-- 📊 **浮层宿主（OverlayHost）** - `Window` → `OverlayHost` → `BaseLayer` / 有序命名层；层序即 z 序，声明 `layer=` 即可放置，支持嵌套宿主
+- 📊 **浮层系统** - 内容之上按语义分层（modal / message / popover …），层序即 z 序，`layer=` 放置、窗口服务开箱即用
 - 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 - 🔄 **后台任务** - Web Worker 风格，后台执行耗时操作，结果安全回主线程
 - 🪟 **平台抽象层** - `ISystem` / `IWindow` / `IRenderer` 接口解耦，便于扩展其他平台
@@ -36,7 +36,7 @@
 - [🎨 主题系统](#-主题系统)
   - [设计令牌系统](#设计令牌系统)
   - [主题切换](#主题切换)
-  - [浮层宿主：OverlayHost](#浮层宿主overlayhost)
+  - [浮层与窗口服务](#浮层与窗口服务)
   - [组件类型枚举 (ComponentType)](#组件类型枚举-componenttype-)
   - [组件尺寸枚举 (ComponentSize)](#组件尺寸枚举-componentsize-)
 - [⚡ 响应式系统](#-响应式系统)
@@ -121,7 +121,7 @@ python examples/core/demo_context.py
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
-| `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert、OverlayHost | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py` |
+| `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
 | `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
 | `examples/control_flow/` | Show、Switch+Match、For、Index | `demo_show.py`, `demo_for.py`, `demo_index.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled、Visible | `demo_effects.py`, `demo_visible.py` |
@@ -380,28 +380,23 @@ theme_manager.register(Theme(SeedTokens(
 theme_manager.set_theme('my_theme')
 ```
 
-### 浮层宿主：OverlayHost
+### 浮层与窗口服务
 
-窗口的**唯一内容根**是 `OverlayHost` 组件：普通页面通过 `window.add_child()`
-加入 `BaseLayer`，浮层通过 `layer=` / `window.show_overlay()` 采用到有序命名层
-（`loading` / `modal` / `message` / `notification` / `popover` / `tooltip` 等），
-**层序即 z 序**。`OverlayHost` 支持嵌套（内层浮层只在自身作用域命中/绘制），
-公开 API 为 `adopt` / `release` / `dispose` + `window.show_overlay` / `window.overlays`，
-不再有额外的管理器或栈条目公开面。
+窗口里只有两类东西：**内容**（`window.add_child(...)`）和**浮层**。浮层按语义分层
+（`loading` / `modal` / `message` / `notification` / `popover` / `tooltip`），
+天然绘制在内容之上，**层序即 z 序**。组件在哪里声明就属于哪里，`layer=` 只决定
+它画在哪、命中在哪。
 
 ```python
-# 内容区：挂在 BaseLayer（布局/挂载/卸载归 host 子树）
+# 内容
 window.add_child(Column(children=[...]))
 
-# 浮层：采用到有序命名层，参与布局/命中/卸载
+# 浮层：命令式放置，返回句柄
 handle = window.show_overlay(panel, layer="modal", barrier=True)
-handle.close()     # 隐藏（release），实例与层保留可再次 open
+handle.close()     # 隐藏，实例与层保留可再次 open
 handle.dispose()   # 销毁并移除层（终态）
 
-# 宿主查询（只读）
-window.overlays                    # 活动浮层组件（z 序）
-window.overlay_host.layer_for(panel)
-window.overlay_host.release(panel) # 等价 handle.close()
+window.overlays    # 当前活动浮层组件（z 序，只读）
 ```
 
 `layer` 声明命名层并推断 `barrier`（事件穿透）默认值：
@@ -415,9 +410,8 @@ window.overlay_host.release(panel) # 等价 handle.close()
 | `popover` | False | 气泡卡片 / Select / Menu / Picker |
 | `tooltip` | False | 文字提示 |
 
-> `barrier` 可在入栈时用 `barrier=` 覆盖层默认值；内容区不是浮层层级，
-> `layer="base"` 无意义。浮层由命名层承载并参与宿主布局与窗口 resize 通知，
-> 不需要业务代码手工布局。
+> `barrier` 可用 `barrier=` 覆盖层默认值；`layer="base"` 无意义（内容不是浮层）。
+> 浮层参与窗口布局与 resize 通知，不需要业务代码手工布局。
 
 **全局反馈（推荐服务）：**
 
@@ -427,6 +421,10 @@ window.message.warning("请注意！")
 window.notification.notify(title="构建完成", body="产物已写入 dist/")
 window.loading.show("加载中"); window.loading.hide()
 ```
+
+> 高级：需要作用域隔离（嵌套宿主）或自定义层集合时，可直接使用 `OverlayHost`
+> 组件；普通应用无需关心——`Window` 已自带默认根宿主。详见
+> [GUIDE_overlay.md](docs/GUIDE_overlay.md)。
 
 ### 组件类型枚举 (ComponentType) ⭐
 
@@ -1064,7 +1062,7 @@ docs/
 ├── GUIDE_lifecycle.md         # 生命周期管理完整指南
 ├── GUIDE_router.md            # 路由系统完整指南 ⭐
 ├── CHEATSHEET_router.md       # 路由系统速查表 ⭐
-└── GUIDE_overlay.md           # 浮层（OverlayHost / 命名层 / 服务）完整指南
+└── GUIDE_overlay.md           # 浮层（命名层 / 服务 / 内部模型）完整指南
 ```
 
 **优势：**

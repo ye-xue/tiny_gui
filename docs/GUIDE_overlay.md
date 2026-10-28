@@ -1,42 +1,35 @@
 # 浮层指南（Overlay）—— 0.8 API
 
 > **状态：实现已落地（O1–O5，2026-10-25）；O6.2 定稿。** 本文是 0.8 浮层 API 的
-> 契约说明：一棵声明树 + `OverlayHost` 组件 + 命名层 + `layer=` + 句柄/服务。
-> 0.7 的栈/管理器公开面已删除，旧指南改为迁移重定向页。
+> 使用契约与内部模型说明。0.7 的栈/管理器公开面已删除，旧指南改为迁移重定向页。
 >
 > 决策依据：[ADR 0004](adr/0004-overlay-order-authority.md)。
 > 迁移对照：[MIGRATION_0.8.md](MIGRATION_0.8.md)（O5.4 生成）。
 
-## 一句话模型
+## 心智模型
 
-**一棵声明树 + 一个可配置的 `OverlayHost` + `layer=` 放置 + 逻辑父/宿主父分离 +
-窗口级服务；浮层管理器是 host 的内部实现，不对外暴露。**
+窗口里只有两类东西：
+
+```text
+Window
+├─ 内容        window.add_child(...)
+└─ 浮层        层序即 z 序
+   loading / modal / message / notification / popover / tooltip / fullscreen
+```
 
 用户只需要记一条规则：
 
 > **组件在哪里声明，就属于哪里；`layer=` 只改变它画在哪、命中在哪，不改变它属于谁。**
 
-```text
-Window
-└── OverlayHost（唯一直接子组件；公开、可配置、可嵌套）
-    ├── BaseLayer（内容区）
-    ├── OverlayLayer "loading"
-    ├── OverlayLayer "modal"
-    ├── OverlayLayer "message"
-    ├── OverlayLayer "notification"
-    ├── OverlayLayer "popover"
-    └── OverlayLayer "tooltip"
+选型三选一（服务 / 组件 + `layer=` / 普通组件）：
 
-services（per-window，条目仍落在上面的命名层）：
-    message / notification / loading / dialog
-private（不导出）：宿主内部条目记录
-```
-
-- `OverlayHost` 是**组件**，不是管理器；层是它的有序子节点，**层序 = z 序**。
-- 条目记录是 host 的内部实现（barrier / owner / placement / 生命周期），
-  不出现在公开 API、不被业务代码引用。
-- 浮层组件的 `logical_parent` 是声明者，`parent` 是宿主层：
-  context/事件冒泡/生命周期沿前者，布局/绘制/命中沿后者。
+| 场景 | 选型 |
+|:---|:---|
+| 全局反馈、fire-and-forget | 服务（`window.message` / `notification` / `loading`） |
+| 简单确认/提示 | 服务（`window.dialog.confirm/info/alert`） |
+| 内容依赖局部 state/context | 组件 + `layer=` |
+| 锚定到触发器 | 组件 + `layer=` + `placement=` |
+| 内联展示 | 普通组件（Alert / 内联 MessageList） |
 
 ## 快速开始
 
@@ -87,20 +80,7 @@ Overlay(
 `Overlay` 是 0×0 包装器：`on_mount` 把 child adopt 到最近宿主，`on_unmount` 释放；
 child 或 layer 变化时重入。调用方的 context 作用域保留。
 
-### 3. 自定义宿主与嵌套
-
-```python
-from tiny_gui.ui import Overlay, OverlayHost
-
-host = OverlayHost(layers=["notification", "message", "modal", "tooltip"])
-page.add_child(host)
-
-Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
-```
-
-没有宿主时隐式 adopt 抛明确错误（提示把 `OverlayHost` 放进窗口）。
-
-### 4. 命令式逃生口
+### 3. 命令式逃生口
 
 ```python
 handle = window.show_overlay(
@@ -117,7 +97,7 @@ handle.dispose()               # 销毁并移除层（终态，再次 open 抛�
 handle.to_front()              # 层内置顶
 handle.to_back()
 handle.is_open                 # 组件是否可见（含退出动画期间）
-handle.is_adopted              # 是否仍在宿主层内（release 后为 False）
+handle.is_adopted              # 是否仍在浮层层内（release 后为 False）
 handle.component               # 组件引用
 
 window.overlays                # 只读 tuple，当前活动浮层组件
@@ -134,7 +114,7 @@ handle = show_modal(child=panel)         # 裸模态同理
 关闭（`handle.close()` 或 `component.hide()`）后经 `COMMAND_DESTROY_DELAY_MS`
 延迟自动销毁，覆盖退出动画；不要在销毁后复用组件。
 
-### 5. 窗口服务（全局反馈）
+### 4. 窗口服务（全局反馈）
 
 ```python
 window.message.success("保存成功")
@@ -144,7 +124,7 @@ window.loading.show(); window.loading.hide()          # 引用计数
 window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 ```
 
-服务是 **per-window** 的 facade，不是全局单例：创建的条目仍是宿主层里的组件，
+服务是 **per-window** 的 facade，不是全局单例：创建的条目仍是浮层层里的普通组件，
 不引入第二棵树；窗口销毁时统一清理。需要组合/绑定/锚定的场景请用组件 + `layer=`：
 
 消息与通知条目使用统一数据模型：`MessageItem` / `NotificationItem` 共同继承
@@ -154,14 +134,6 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 `append_item` / `remove_item` / `clear` 与渲染（直接使用视图时需自行调度关闭时机）。
 `window.notification` 持有 `max_count` 与自动关闭定时器，`Notification` 视图只负责
 渲染、hover/关闭按钮命中与布局（`add_item` / `remove_item` 为低层操作）。
-
-| 场景 | 选型 |
-|:---|:---|
-| 全局反馈、fire-and-forget | 服务（message / notification / loading） |
-| 简单确认/提示 | 服务（`window.dialog.confirm/info/alert`） |
-| 内容依赖局部 state/context | 组件 + `layer=` |
-| 锚定到触发器 | 组件 + `layer=` + `placement=` |
-| 内联展示 | 普通组件（Alert / 内联 MessageList） |
 
 ### 服务的作用域约定
 
@@ -174,9 +146,26 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 - 服务随窗口销毁：定时器、视图条目、层内实例统一清理；窗口关闭后再访问
   `window.message` 会抛 `RuntimeError`。
 
+## 高级：嵌套宿主与自定义层
+
+普通应用无需本节：`Window` 已自带默认根宿主，内容走 `window.add_child()`，
+浮层走 `layer=` / `window.show_overlay()` / 服务。需要**作用域隔离**（内层浮层只在
+自身子树内绘制/命中）或**自定义层集合**时，直接使用 `OverlayHost` 组件：
+
+```python
+from tiny_gui.ui import Overlay, OverlayHost
+
+host = OverlayHost(layers=["notification", "message", "modal", "tooltip"])
+page.add_child(host)
+
+Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
+```
+
+没有宿主时隐式 adopt 抛明确错误（提示把浮层容器 `OverlayHost` 放进窗口）。
+
 ## 层与 z 序
 
-默认根宿主的层（自底向顶）：
+默认层（自底向顶）：
 
 | 层 | 典型内容 | 默认 barrier |
 |:---|:---|:---|
@@ -188,14 +177,14 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 | `tooltip` | Tooltip | 否 |
 | `fullscreen` | Fullscreen | 是 |
 
-**层名别名**：0.7 的 `dropdown` / `fixed` / `sticky` 由宿主解析为 `popover`
+**层名别名**：0.7 的 `dropdown` / `fixed` / `sticky` 由框架解析为 `popover`
 （`LAYER_ALIASES`），共享同一层与 z 序；`layer_for(...).name` 始终返回规范名。
 自定义层名按 `set_layer_order` 排列，未列出的追加到末尾。
 
 规则：
 
-- **z 序只有一个来源**：宿主里层的子节点顺序；层内按子节点顺序。
-- `move_to_front()` / `host.move_to_front(c)` 只调整**所在层内**子序；调整层顺序用 `set_layer_order()`。
+- **z 序只有一个来源**：层顺序 + 层内子节点顺序。
+- 层内置顶用句柄 `to_front()` / `to_back()`；调整层顺序用 `set_layer_order()`（高级）。
 - `barrier` 是**条目**属性（入栈时按 `layer_name` 解析默认值，可用 `barrier=` 覆盖）；
   命中在层边界停止，不是全屏 `hit_test`，也不是绘制遮罩。
 
@@ -229,7 +218,7 @@ dispose()              摘层 + unmount（终态）
 
 ## 事件与焦点
 
-- **命中沿宿主树**：顶层到底层，barrier 未命中返回 `None`（不穿透）。
+- **命中自顶向下**：浮层优先于内容；barrier 未命中返回 `None`（不穿透）。
 - **捕获/冒泡沿逻辑树**：在页面里声明的 Dialog，其内部点击会冒泡到页面 handler（可 stop）。
 - `event.local_x / local_y` 相对 `current_target`。
 - 焦点遮挡：内容组件受所有可见 barrier 层阻挡；浮层组件只看其上方层；
@@ -266,12 +255,43 @@ OverlayPlacement(
 | 错误 | 正确做法 |
 |:---|:---|
 | 手工入栈 / 出栈（0.7 栈 API，已删除） | 用 `layer=` / `Overlay` / `window.show_overlay` |
-| 读取窗口上的旧栈/管理器只读属性（已删除） | 宿主用 `OverlayHost` 组件（`window.overlay_host`） |
+| 读取窗口上的旧栈/管理器只读属性（已删除） | 用 `layer=` / `show_overlay`；查询用 `window.overlays`（嵌套宿主用 `OverlayHost`） |
 | 用私有类属性声明浮层身份（已删除） | `default_layer = "modal"`（或构造参数 `layer=`） |
 | 为全局提示把 `Message()` 塞进树 | `window.message.success(...)` |
 | 页面级浮层不带 owner | `owner=page`（或声明在页面内） |
 | 同一实例既 inline 又 overlay | 先 `dispose()` 再以另一种方式创建 |
 | 在可复用组件内 `get_current_window().message` | 服务放在页面/窗口层，不进入可复用组件 |
+
+## 内部模型：为什么宿主是组件
+
+本节是给维护者/高级用户的实现说明；日常使用无需了解。
+
+```text
+Window
+└── OverlayHost（唯一直接子组件；可配置、可嵌套；一般无需直接创建）
+    ├── BaseLayer（内容区）
+    ├── OverlayLayer "loading"
+    ├── OverlayLayer "modal"
+    ├── OverlayLayer "message"
+    ├── OverlayLayer "notification"
+    ├── OverlayLayer "popover"
+    ├── OverlayLayer "tooltip"
+    └── OverlayLayer "fullscreen"
+
+services（per-window，条目仍落在上面的命名层）：
+    message / notification / loading / dialog
+private（不导出）：宿主内部条目记录
+```
+
+- `OverlayHost` 是**组件**，不是管理器；层是它的有序子节点，**层序 = z 序**。
+- 条目记录是宿主私有实现（barrier / owner / placement / 生命周期），
+  不出现在公开 API、不被业务代码引用。
+- 浮层组件的 `logical_parent` 是声明者，`parent` 是宿主层：
+  context/事件冒泡/生命周期沿前者，布局/绘制/命中沿后者。
+- 为什么有序容器必须是树节点：布局、绘制、命中、焦点与 DComp 视觉组都消费
+  "子节点顺序"；树外管理器必然引入第二份顺序权威（0.7 已删除的模型）。
+- 能力边界：浮层只在窗口客户区内合成，不能越出窗口（原生 popup 窗口见
+  [ADR 0004 §6](adr/0004-overlay-order-authority.md) 非目标）。
 
 ## 参考
 

@@ -167,8 +167,8 @@ class OverlayComponent(Component):
             # 已挂载却找不到宿主属于配置错误（窗口没有 OverlayHost）。
             if getattr(self, "_is_mounted", False):
                 raise RuntimeError(
-                    "浮层组件需要 OverlayHost：请把 OverlayHost 放进窗口，"
-                    "或在该宿主子树内声明组件"
+                    "浮层需要窗口的浮层容器：普通 Window 已自带，"
+                    "自定义根组件时需自行放入 OverlayHost"
                 )
             return None
         if host.layer_for(self) is None or not host.contains(self):
