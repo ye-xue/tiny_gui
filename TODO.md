@@ -117,7 +117,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 任务 | 条目 | 动作 | 破坏性 | 前置 | 状态 |
 |:---|:---|:---|:---|:---|:---|
 | A1 | 删除 `Portal`，顶层导出 `Overlay` | 删除 | 有 | A8 | `[ ]` |
-| A2 | `Center` 并入 `Align` | 合并实现 | 无 | — | `[ ]` |
+| A2 | `Center` 并入 `Align` | 合并实现 | 无 | — | `[x]` |
 | A3 | `Visible` 并入 `Show(keep_alive=True)` | 合并实现 | 无 | A8 | `[ ]` |
 | A4 | 方向枚举统一 `OverlaySide` | 别名 | 极低 | — | `[ ]` |
 | A5 | 状态枚举统一 `ComponentType` | 别名 | 低 | — | `[ ]` |
@@ -194,9 +194,16 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A2. `Center` 并入 `Align`
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：删除 `Center` 与 `Align(CENTER)` 的重复布局实现，保留 `Center` 公开名。
+
+**完成记录（2026-10-28）**
+
+- `Center` 改为 `Align` 子类（仅保留构造器），删除自有 `layout` / `render` / `get_preferred_size`。
+- 合并前先补 6 个等价性用例（5 组约束参数化 + 子类断言）：布局返回值、preferred、子组件 bounds 与 `Align(CENTER)` 一致。
+- 偏差：`docs/GUIDE_layout.md` 无 `Center` 章节，改为在 `README.md` 组件表标注「`Align(CENTER)` 便捷别名」（另在 `center.py` docstring 注明）。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5438 passed, 18 skipped。
 
 **现状证据**
 

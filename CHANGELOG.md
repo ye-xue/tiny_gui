@@ -13,6 +13,9 @@
 - **A10 层默认表去重**：
   - 新增 `ui/overlay/_defaults.py` 作为 `LAYER_BARRIER_DEFAULTS` / `LAYER_FOCUS_TRAP_DEFAULTS` 唯一来源
   - 删除 `_OverlayRecord.LAYER_OPAQUE_DEFAULTS` 副本与未知层名校验分支；公共导出名不变
+- **A2 `Center` 并入 `Align`**：
+  - `Center` 改为 `Align(alignment=CENTER)` 的便捷子类，删除约 60 行重复布局代码；公开名与行为不变
+  - 新增 Center/Align 布局等价性参数化测试
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有

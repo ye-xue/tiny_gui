@@ -9,7 +9,9 @@ Center 居中布局组件独立测试
 5. 约束边界条件：tight constraints、min constraints、expand、超大子组件
 """
 
-from tiny_gui.ui import BoxConstraints, Center, Component
+import pytest
+
+from tiny_gui.ui import Align, Alignment, BoxConstraints, Center, Component
 
 
 class _FixedChild(Component):
@@ -161,3 +163,36 @@ class TestCenterHiddenChild:
         assert w == 0
         assert h == 0
         assert c.get_preferred_size() == (0, 0)
+
+
+class TestCenterAlignEquivalence:
+    """Center 与 Align(CENTER) 行为一致（A2 合并后仍然成立）"""
+
+    CASES = [
+        BoxConstraints(0, 500, 0, 400),
+        BoxConstraints.tight(200, 150),
+        BoxConstraints(200, 500, 150, 400),
+        BoxConstraints(0, float("inf"), 0, float("inf")),
+        BoxConstraints.expand(),
+    ]
+
+    @pytest.mark.parametrize("constraints", CASES)
+    def test_layout_matches_align_center(self, constraints):
+        center_child = _FixedChild(51, 37)
+        align_child = _FixedChild(51, 37)
+        center = Center(child=center_child)
+        align = Align(child=align_child, alignment=Alignment.CENTER)
+
+        assert center.layout(constraints) == align.layout(constraints)
+        assert center.get_preferred_size() == align.get_preferred_size()
+        assert (center_child.offset_x, center_child.offset_y) == (
+            align_child.offset_x,
+            align_child.offset_y,
+        )
+        assert (center_child.width, center_child.height) == (
+            align_child.width,
+            align_child.height,
+        )
+
+    def test_center_is_align_subclass(self):
+        assert isinstance(Center(), Align)

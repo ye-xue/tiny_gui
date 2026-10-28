@@ -256,7 +256,7 @@ if __name__ == "__main__":
 | Wrap | 换行布局 | `Wrap(children=[...], spacing=10)` |
 | ListView | 列表视图 | `ListView(children=[...])` |
 | Scrollbar | 滚动条 | `Scrollbar(orientation="vertical")` |
-| Center | 居中 | `Center(child=...)` |
+| Center | 居中（`Align(CENTER)` 便捷别名） | `Center(child=...)` |
 | Align | 对齐 | `Align(child=..., alignment="center")` |
 | Padding | 内边距 | `Padding(child=..., padding=20)` |
 | SizedBox | 固定尺寸 | `SizedBox(width=100, height=50)` |
