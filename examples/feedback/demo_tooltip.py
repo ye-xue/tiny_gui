@@ -7,30 +7,30 @@ Tooltip 文字提示组件完整功能演示
 
 from tiny_gui.core import Color
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Tooltip, Window
-from tiny_gui.ui.enums import TooltipPosition
+from tiny_gui.ui.enums import OverlaySide
 
 
 def create_demo_window():
     # 手动模式 Tooltip（无 child，push 自动置于栈顶）
     tooltip_top = Tooltip(
         content="这是一个手动控制的 Tooltip\n支持多行文本",
-        position=TooltipPosition.TOP,
+        position=OverlaySide.TOP,
     )
     tooltip_right = Tooltip(
         content="点击按钮触发，箭头指向按钮中心",
-        position=TooltipPosition.RIGHT,
+        position=OverlaySide.RIGHT,
     )
     tooltip_bottom = Tooltip(
         content="底部弹出，模拟图表数据点提示",
-        position=TooltipPosition.BOTTOM,
+        position=OverlaySide.BOTTOM,
     )
     tooltip_left = Tooltip(
         content="左侧弹出",
-        position=TooltipPosition.LEFT,
+        position=OverlaySide.LEFT,
     )
     tooltip_custom = Tooltip(
         content="自定义位置：箭头指向 (400, 300)\n气泡在 (320, 80)",
-        position=TooltipPosition.TOP,
+        position=OverlaySide.TOP,
     )
 
     def on_show_top(btn):
@@ -82,16 +82,16 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Tooltip(content="顶部提示", position=TooltipPosition.TOP, child=Button(text="上", type="primary")),
+                    Tooltip(content="顶部提示", position=OverlaySide.TOP, child=Button(text="上", type="primary")),
                     SizedBox(width=20),
                     Tooltip(
-                        content="底部提示", position=TooltipPosition.BOTTOM, child=Button(text="下", type="primary")
+                        content="底部提示", position=OverlaySide.BOTTOM, child=Button(text="下", type="primary")
                     ),
                     SizedBox(width=20),
-                    Tooltip(content="左侧提示", position=TooltipPosition.LEFT, child=Button(text="左", type="primary")),
+                    Tooltip(content="左侧提示", position=OverlaySide.LEFT, child=Button(text="左", type="primary")),
                     SizedBox(width=20),
                     Tooltip(
-                        content="右侧提示", position=TooltipPosition.RIGHT, child=Button(text="右", type="primary")
+                        content="右侧提示", position=OverlaySide.RIGHT, child=Button(text="右", type="primary")
                     ),
                 ]
             ),
@@ -160,7 +160,7 @@ def create_demo_window():
                         child=Center(
                             child=Tooltip(
                                 content="这是一个图标",
-                                position=TooltipPosition.BOTTOM,
+                                position=OverlaySide.BOTTOM,
                                 child=Text(text="🔍", font_size=24),
                             ),
                         ),
@@ -174,7 +174,7 @@ def create_demo_window():
                         child=Center(
                             child=Tooltip(
                                 content="文件操作",
-                                position=TooltipPosition.BOTTOM,
+                                position=OverlaySide.BOTTOM,
                                 child=Text(text="📁", font_size=24),
                             ),
                         ),

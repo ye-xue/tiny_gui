@@ -33,7 +33,7 @@ from tiny_gui.ui import (
     Text,
     Window,
 )
-from tiny_gui.ui.enums import MessageType
+from tiny_gui.ui.enums import ComponentType
 
 
 class _Surface(Container):
@@ -191,7 +191,7 @@ class Shell(Column):
                                 NotificationItem(
                                     "全局通知",
                                     "由 shell 声明，切换页面后仍然存在",
-                                    type=MessageType.SUCCESS,
+                                    type=ComponentType.SUCCESS,
                                 )
                             ),
                         ),

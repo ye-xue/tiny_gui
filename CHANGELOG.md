@@ -14,6 +14,10 @@
 - **演示文案与实现对齐**：`demo_responsive` 的 `MediaQueryPanel` 改为在 `on_mount` / `on_window_resize` 经 `MediaQuery.of()` 读取尺寸与断点（窗口级 `on_resize` 无组件上下文，保留 `MediaQueryData` 手动快照并注释用途）；`demo_button` / `demo_message` 的 `__main__` 与面板文案改为当前 API（`size` 档位 / `close_message`）。`Window._notify_resize` 调整为**先同步 `MediaQueryData` 再通知回调**，组件 resize 钩子内 `MediaQuery.of()` 读到本次新尺寸（内部顺序调整，公开 API 不变）（E6）
 - **fetch/resource 演示的资源 owner**：`demo_fetch_app` / `demo_resource` 新增 `ResourceHost(Column)`，resource 改在 `on_mount` 中创建（owner 随组件生命周期，卸载自动 dispose，重复 mount 不重复创建）；消除 `[RESOURCE] ... 无 owner` 警告（E7）
 
+### 示例
+
+- **示例统一 0.8 枚举命名**：`demo_router_overlay_owner` / `demo_dialog` / `demo_message` / `demo_notification` 改用 `ComponentType`，`demo_popover` / `demo_tooltip` 改用 `OverlaySide`；框架保留的旧别名不再出现在示例中（E8）
+
 ### 0.8 架构收敛（冗余概念清理）
 
 - **C2 控制流 `Switch` 文档说明（不改名）**：

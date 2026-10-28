@@ -7,7 +7,7 @@ Message 消息提示组件完整功能演示
 
 from tiny_gui.core import run_in_background
 from tiny_gui.ui import Button, Column, Divider, ListView, Row, SizedBox, Text, Window
-from tiny_gui.ui.enums import MessageType
+from tiny_gui.ui.enums import ComponentType
 
 
 def create_demo_window():
@@ -40,21 +40,21 @@ def create_demo_window():
                     Button(
                         text="成功消息",
                         type="success",
-                        on_click=lambda: msg.show("操作成功！", type=MessageType.SUCCESS),
+                        on_click=lambda: msg.show("操作成功！", type=ComponentType.SUCCESS),
                     ),
                     SizedBox(width=10),
                     Button(
                         text="警告消息",
                         type="warning",
-                        on_click=lambda: msg.show("请注意风险！", type=MessageType.WARNING),
+                        on_click=lambda: msg.show("请注意风险！", type=ComponentType.WARNING),
                     ),
                     SizedBox(width=10),
                     Button(
-                        text="错误消息", type="error", on_click=lambda: msg.show("操作失败！", type=MessageType.ERROR)
+                        text="错误消息", type="error", on_click=lambda: msg.show("操作失败！", type=ComponentType.ERROR)
                     ),
                     SizedBox(width=10),
                     Button(
-                        text="信息消息", type="info", on_click=lambda: msg.show("这是一条信息", type=MessageType.INFO)
+                        text="信息消息", type="info", on_click=lambda: msg.show("这是一条信息", type=ComponentType.INFO)
                     ),
                 ]
             ),

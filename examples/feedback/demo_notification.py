@@ -6,7 +6,7 @@ Notification 通知提醒框组件完整功能演示
 """
 
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
-from tiny_gui.ui.enums import MessageType
+from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback import NotificationItem
 
 
@@ -30,7 +30,7 @@ def create_demo_window():
                         text="成功",
                         type="success",
                         on_click=lambda: notif.add_item(
-                            NotificationItem("成功通知", "操作已成功完成", type=MessageType.SUCCESS)
+                            NotificationItem("成功通知", "操作已成功完成", type=ComponentType.SUCCESS)
                         ),
                     ),
                     SizedBox(width=10),
@@ -38,7 +38,7 @@ def create_demo_window():
                         text="警告",
                         type="warning",
                         on_click=lambda: notif.add_item(
-                            NotificationItem("警告通知", "请注意此项操作的风险", type=MessageType.WARNING)
+                            NotificationItem("警告通知", "请注意此项操作的风险", type=ComponentType.WARNING)
                         ),
                     ),
                     SizedBox(width=10),
@@ -46,7 +46,7 @@ def create_demo_window():
                         text="错误",
                         type="error",
                         on_click=lambda: notif.add_item(
-                            NotificationItem("错误通知", "操作执行失败，请重试", type=MessageType.ERROR)
+                            NotificationItem("错误通知", "操作执行失败，请重试", type=ComponentType.ERROR)
                         ),
                     ),
                     SizedBox(width=10),
@@ -54,7 +54,7 @@ def create_demo_window():
                         text="信息",
                         type="info",
                         on_click=lambda: notif.add_item(
-                            NotificationItem("信息通知", "这是一条信息通知", type=MessageType.INFO)
+                            NotificationItem("信息通知", "这是一条信息通知", type=ComponentType.INFO)
                         ),
                     ),
                 ]
@@ -90,9 +90,9 @@ def create_demo_window():
                 text="发送批量通知",
                 type="primary",
                 on_click=lambda: [
-                    notif.add_item(NotificationItem("消息 1", "第一条通知", type=MessageType.SUCCESS)),
-                    notif.add_item(NotificationItem("消息 2", "第二条通知", type=MessageType.WARNING)),
-                    notif.add_item(NotificationItem("消息 3", "第三条通知", type=MessageType.INFO)),
+                    notif.add_item(NotificationItem("消息 1", "第一条通知", type=ComponentType.SUCCESS)),
+                    notif.add_item(NotificationItem("消息 2", "第二条通知", type=ComponentType.WARNING)),
+                    notif.add_item(NotificationItem("消息 3", "第三条通知", type=ComponentType.INFO)),
                 ],
             ),
             SizedBox(height=30),

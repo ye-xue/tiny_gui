@@ -278,7 +278,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E8. 示例统一 0.8 枚举命名
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：示例不再教学 0.8 收敛前的别名。
 - 证据：
@@ -291,6 +291,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 - 测试 / 验收：
   - `rg "MessageType|DialogType|TooltipPosition|PopoverPosition" examples` 无结果；
   - 框架别名保留，测试不变；示例冒烟通过。
+- 实现记录（2026-10-28）：6 个文件按映射替换（`MessageType` / `DialogType` → `ComponentType`，`TooltipPosition` / `PopoverPosition` → `OverlaySide`），导入行同步；`rg` 无残留，`tests/example_smoke` + `tests/ui/feedback` 366 用例通过，框架别名与测试未改动。
 
 ---
 

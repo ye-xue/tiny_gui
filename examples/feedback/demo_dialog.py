@@ -9,7 +9,7 @@ Dialog 对话框组件完整功能演示
 
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Column, Container, Dialog, ListView, Row, SizedBox, Text, Window
-from tiny_gui.ui.enums import DialogType
+from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback import show_modal
 
 
@@ -45,13 +45,13 @@ def open_custom_modal():
 def create_demo_window():
     # ==================== 声明式对话框：预先创建，点击按钮时 show() ====================
     dialog_info = Dialog(title="提示", content="这是一条信息提示")
-    dialog_success = Dialog(title="成功", content="操作已成功完成！", type=DialogType.SUCCESS)
-    dialog_warning = Dialog(title="警告", content="请注意此项操作的风险！", type=DialogType.WARNING)
-    dialog_error = Dialog(title="错误", content="操作执行失败，请重试！", type=DialogType.ERROR)
+    dialog_success = Dialog(title="成功", content="操作已成功完成！", type=ComponentType.SUCCESS)
+    dialog_warning = Dialog(title="警告", content="请注意此项操作的风险！", type=ComponentType.WARNING)
+    dialog_error = Dialog(title="错误", content="操作执行失败，请重试！", type=ComponentType.ERROR)
     dialog_confirm = Dialog(
         title="确认删除",
         content="确定要删除这条记录吗？此操作不可恢复！",
-        type=DialogType.CONFIRM,
+        type=ComponentType.CONFIRM,
         on_confirm=lambda: print("确认删除"),
         on_cancel=lambda: print("取消删除"),
     )
@@ -86,7 +86,7 @@ def create_demo_window():
             "确保所有内容都能完整展示而不会被截断或溢出。"
             "这个特性对于显示详细说明、错误信息、操作提示等场景非常实用。"
         ),
-        type=DialogType.INFO,
+        type=ComponentType.INFO,
     )
 
     # ==================== 命令式对话框：无需预先创建，调用即弹出 ====================
