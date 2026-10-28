@@ -115,7 +115,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 | E8 | 示例枚举命名统一 | — | `[x]` |
 | E12 | 第一档演示合并（10 组，92 → 82） | E1–E8 | `[x]` |
 | E9 | 示例冒烟矩阵 | E1–E5, E7, E12 | `[x]` |
-| E10a | 浮层高级 API 演示 | E3, E9 | `[ ]` |
+| E10a | 浮层高级 API 演示 | E3, E9 | `[x]` |
 | E10b | Dynamic / ScrollController / Scrollbar 演示 | E9 | `[ ]` |
 | E10c | create_root / 清理 / 自定义主题演示 | E9 | `[ ]` |
 | E11 | 文档同步与验收 | E1–E10c, E12 | `[ ]` |
@@ -377,7 +377,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E10a. 浮层高级 API 演示
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：E3、E9
 - 目标：补齐 demo_overlay_host 未覆盖的公开浮层能力。
 - 内容：
@@ -386,6 +386,8 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   3. `handle.to_front()` / `handle.to_back()` 的 z 序变化；
   4. `handle.close()`（release，保留实例）与 `handle.dispose()`（终态）对比。
 - 验收：点击路径无异常；可观察到 z 序与外部点击差异；README 示例表由 E11 更新。
+- 实现记录（2026-10-28）：`demo_overlay_host` 新增第 6 节「锚定浮层 / 外部点击关闭 / 层内 z 序」：A/B 两块面板锚定同一按钮并以偏移叠加；「切换锚定方向」四方向循环（重入 adopt 只更新 placement，不产生第二个条目）；`to_front` / `to_back` 调整同层子序；两块面板均 `dismiss_on_outside_click=True`（外点自顶向下逐个关闭）。`__main__` 说明同步。对比教学沿用第 1/3 节的 close（复用）vs dispose（终态）。
+- 测试：新增 `tests/example_smoke/test_demo_overlay_advanced.py`（3 用例）：四方向切换后仍在窗口内且只有 1 个条目；to_back/to_front 改变 `window.overlays` 顺序；两次外点后所有面板 `visible=False`。点击 smoke 覆盖新增按钮，无错误日志。
 
 ---
 

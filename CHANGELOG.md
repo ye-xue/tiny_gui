@@ -19,6 +19,7 @@
 - **示例统一 0.8 枚举命名**：`demo_router_overlay_owner` / `demo_dialog` / `demo_message` / `demo_notification` 改用 `ComponentType`，`demo_popover` / `demo_tooltip` 改用 `OverlaySide`；框架保留的旧别名不再出现在示例中（E8）
 - **示例补齐窗口工厂**：5 个 `main()` 型演示（animation_declarative / animation_explicit / lifecycle / router_declarative / router_overlay_owner）抽出 `create_demo_window()`；`demo_context` / `demo_fetch_app` / `demo_todo_app` 增加 `create_demo_window()` 包装；`demo_timer_api` 补工厂并修复一次性定时器卸载后未取消（E9）
 - **示例冒烟矩阵纳入 pytest**：82 个演示导入、76 个窗口型演示 headless 构建（2 帧 + 事件处理 + 浮层/定时器清理断言）、75 个演示逐按钮点击 smoke（`demo_click_smoke` 标记，可 `-m 'not demo_click_smoke'` 跳过）（E9）
+- **demo_overlay_host 补齐浮层高级 API**：`OverlayPlacement` 锚定浮层（四方向切换 / flip / clamp）、`dismiss_on_outside_click=True`、`handle.to_front()` / `to_back()` 层内 z 序（E10a）
 
 ### 0.8 架构收敛（冗余概念清理）
 

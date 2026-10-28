@@ -11,6 +11,7 @@ OverlayHost / show_overlay 高级示例
 4. 内置 Select 的下拉浮层与 host / layer 模型共存
 5. 窗口服务（message / notification / loading / dialog）与浮层共享 z 序
 6. 嵌套 OverlayHost + 声明式 Overlay（Show 控制创建/销毁）
+7. 高级：OverlayPlacement 锚定（翻转 / 夹取）、dismiss_on_outside_click、层内 to_front / to_back
 
 运行：
     python examples/feedback/demo_overlay_host.py
@@ -27,6 +28,8 @@ from tiny_gui.ui import (
     ListView,
     Overlay,
     OverlayHost,
+    OverlayPlacement,
+    OverlaySide,
     Row,
     Select,
     Show,
@@ -199,6 +202,85 @@ def create_demo_window():
     def toggle_declarative():
         set_decl_open(not decl_open())
 
+    # ── 高级：锚定浮层（placement）+ 外部点击关闭 + 层内 z 序 ──
+    side, set_side = create_signal(OverlaySide.BOTTOM)
+    anchored_handles = {}
+    anchored_panels = {}
+
+    def _side_label():
+        return side().value
+
+    def _anchored_panel(key):
+        panel = anchored_panels.get(key)
+        if panel is None:
+            panel = Container(
+                width=240,
+                height=92,
+                color=theme_manager.current_theme.bg_elevated,
+                border_color=theme_manager.current_theme.border_secondary,
+                border_width=1,
+                border_radius=theme_manager.current_theme.border_radius,
+                padding=10,
+                child=Column(
+                    children=[
+                        Text(text=f"锚定浮层 {key.upper()}", font_size=13, bold=True),
+                        SizedBox(height=4),
+                        Text(text="点击面板外任意位置自动关闭", type="info", font_size=12),
+                    ],
+                    spacing=0,
+                ),
+            )
+            anchored_panels[key] = panel
+        return panel
+
+    def show_anchored(key):
+        # 面板按 anchor 按钮的窗口矩形解析；空间不足时 flip 翻转，clamp 夹取到窗口内
+        offset = (0, 8) if key == "a" else (28, -22)
+        anchored_handles[key] = window.show_overlay(
+            _anchored_panel(key),
+            layer="popover",
+            placement=OverlayPlacement(
+                anchor=anchor_btn,
+                preferred_side=side(),
+                offset=offset,
+                flip=True,
+                clamp=True,
+                cross_axis_align="start",
+            ),
+            barrier=False,
+            dismiss_on_outside_click=True,
+        )
+        set_status(
+            f"锚定浮层 {key.upper()} 已显示（side={_side_label()}，flip/clamp 生效；点击面板外关闭）"
+        )
+
+    def cycle_side():
+        sides = [OverlaySide.BOTTOM, OverlaySide.TOP, OverlaySide.RIGHT, OverlaySide.LEFT]
+        set_side(sides[(sides.index(side()) + 1) % len(sides)])
+        # 已显示时按新方向重新解析 placement；未显示则等下次 show 生效
+        if "a" in anchored_handles and anchored_handles["a"].is_adopted:
+            show_anchored("a")
+        else:
+            set_status(f"锚定方向已切换为 {_side_label()}（下次显示生效）")
+
+    def move_anchored(key, to_front):
+        handle = anchored_handles.get(key)
+        if handle is None or not handle.is_adopted:
+            set_status(f"锚定浮层 {key.upper()} 尚未显示")
+            return
+        if to_front:
+            handle.to_front()
+            set_status(f"锚定浮层 {key.upper()} 置顶（同层内子序最后 = 最上层）")
+        else:
+            handle.to_back()
+            set_status(f"锚定浮层 {key.upper()} 置底（同层内子序最前 = 最下层）")
+
+    anchor_btn = Button(
+        text="显示锚定浮层 A（placement）",
+        type="primary",
+        on_click=lambda: show_anchored("a"),
+    )
+
     # ── 窗口服务：与自定义浮层共享同一宿主与 z 序 ──
     def show_service_message():
         window.message.success("来自 window.message 的服务提示")
@@ -310,6 +392,38 @@ def create_demo_window():
                     ),
                 ),
             ),
+            SizedBox(height=28),
+            Text(text="6  锚定浮层 / 外部点击关闭 / 层内 z 序", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(
+                text="OverlayPlacement(anchor=...) 按锚点解析：空间不足 flip 翻转、clamp 夹取",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=12),
+            anchor_btn,
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="显示锚定浮层 B（偏移叠加）", on_click=lambda: show_anchored("b")),
+                    SizedBox(width=10),
+                    Button(text="切换锚定方向（top/right/bottom/left）", on_click=cycle_side),
+                ]
+            ),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="浮层 A 置顶（to_front）", on_click=lambda: move_anchored("a", True)),
+                    SizedBox(width=10),
+                    Button(text="浮层 A 置底（to_back）", on_click=lambda: move_anchored("a", False)),
+                ]
+            ),
+            SizedBox(height=8),
+            Text(
+                text="两块面板锚定同一按钮、偏移叠加，便于观察 z 序；点击面板外自动关闭（dismiss_on_outside_click=True）",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=20),
         ],
         spacing=0,
@@ -334,6 +448,7 @@ if __name__ == "__main__":
     print("  1. 自定义浮层 + OverlayHandle.close()（复用）/ dispose()（终态）")
     print("  2. barrier=True / False 的交互差异")
     print("  3. Select 下拉浮层与新模型共存")
+    print("  4. OverlayPlacement 锚定浮层（flip / clamp）+ 外部点击关闭 + 层内 z 序")
     print("=" * 72)
 
     window = create_demo_window()
