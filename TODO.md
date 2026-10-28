@@ -175,7 +175,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E3. overlay_host dispose 后重建
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：修复「销毁当前浮层 → 再次显示」复用已 dispose 实例导致的运行时异常。
 - 证据：
@@ -190,6 +190,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   - 点击序列「显示 → 销毁 → 显示」不抛错；
   - 「显示 → close → 显示」保持同一实例（可比较 `id`）；
   - 示例冒烟与点击 smoke 通过。
+- 实现记录（2026-10-28）：新增 `_new_notice` / `_new_tip` 工厂与 `_overlay_for(kind)` 惰性取值；`dispose_overlay()` 销毁后清空 `holder` 中的实例引用（下次显示重建）；`close_overlay()` 路径保持实例保留。新增 `tests/example_smoke/test_demo_overlay_lifecycle.py`（2 用例，headless 点击序列 + `window.overlays` 身份断言）。文案与 `__main__` 说明同步为「dispose 终态，下次显示重建」。
 
 ---
 

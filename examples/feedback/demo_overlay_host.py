@@ -117,6 +117,33 @@ def create_demo_window():
     status, set_status = create_signal("尚未显示浮层")
     holder = {}
 
+    def _new_notice():
+        return DemoOverlay(
+            "命令式浮层（modal / barrier=True）",
+            "这是通过 window.show_overlay() 打开的自定义浮层。\n"
+            "它和普通组件一样参与布局、命中和卸载；点击卡片外不会穿透。",
+            on_close=close_overlay,
+        )
+
+    def _new_tip():
+        return DemoOverlay(
+            "非模态提示（tooltip / barrier=False）",
+            "点击卡片外部会穿透到页面，不会阻断下层交互。\n"
+            "同一实例关闭后可再次 show，dispose 后才真正卸载。",
+            on_close=close_overlay,
+            width=360,
+            height=190,
+            mask_alpha=0,
+        )
+
+    def _overlay_for(kind):
+        # dispose 是终态：销毁后 holder 不再保留实例，下次显示重新创建
+        over = holder.get(kind)
+        if over is None:
+            over = _new_notice() if kind == "notice" else _new_tip()
+            holder[kind] = over
+        return over
+
     def close_overlay():
         handle = holder.get("handle")
         if handle is not None and handle.is_open:
@@ -133,33 +160,19 @@ def create_demo_window():
         if handle is not None:
             handle.dispose()
             holder.pop("handle", None)
-            set_status("浮层已销毁（从窗口组件树移除并 unmount）")
-
-    notice = DemoOverlay(
-        "命令式浮层（modal / barrier=True）",
-        "这是通过 window.show_overlay() 打开的自定义浮层。\n"
-        "它和普通组件一样参与布局、命中和卸载；点击卡片外不会穿透。",
-        on_close=close_overlay,
-    )
-    tip = DemoOverlay(
-        "非模态提示（tooltip / barrier=False）",
-        "点击卡片外部会穿透到页面，不会阻断下层交互。\n"
-        "同一实例关闭后可再次 show，dispose 后才真正卸载。",
-        on_close=close_overlay,
-        width=360,
-        height=190,
-        mask_alpha=0,
-    )
+            holder.pop("notice", None)
+            holder.pop("tip", None)
+            set_status("浮层已销毁（终态；下次显示会创建新实例）")
 
     def show_modal():
         # 入栈即为该条目创建/复用 OverlayLayer；再次调用会把条目移到栈顶
         _hide_current()
-        holder["handle"] = window.show_overlay(notice, layer="modal", barrier=True)
+        holder["handle"] = window.show_overlay(_overlay_for("notice"), layer="modal", barrier=True)
         set_status("已显示 modal：barrier=True，阻止下层交互")
 
     def show_tip():
         _hide_current()
-        holder["handle"] = window.show_overlay(tip, layer="tooltip", barrier=False)
+        holder["handle"] = window.show_overlay(_overlay_for("tip"), layer="tooltip", barrier=False)
         set_status("已显示 tooltip：barrier=False，卡片外可穿透")
 
     # ── 嵌套宿主：内层浮层只在内层 host 作用域绘制/命中 ──
@@ -219,7 +232,7 @@ def create_demo_window():
             SizedBox(height=24),
             Text(text="1  命令式浮层", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="close() 隐藏复用；dispose() 销毁并卸载", type="info", font_size=12),
+            Text(text="close() 隐藏复用；dispose() 是终态，再次显示会创建新实例", type="info", font_size=12),
             SizedBox(height=12),
             Button(text="显示模态浮层（barrier=True）", type="primary", on_click=show_modal),
             SizedBox(height=10),
@@ -243,7 +256,7 @@ def create_demo_window():
             Text(text="3  生命周期", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
-                text="show → close（隐藏保留）→ show（复用）→ dispose（卸载）",
+                text="show → close（隐藏保留）→ show（同一实例）→ dispose（终态，下次显示重建）",
                 type="info",
                 font_size=12,
             ),
@@ -318,7 +331,7 @@ if __name__ == "__main__":
     print("OverlayHost / show_overlay 演示")
     print("=" * 72)
     print("演示内容：")
-    print("  1. 自定义浮层 + OverlayHandle.close()/dispose()")
+    print("  1. 自定义浮层 + OverlayHandle.close()（复用）/ dispose()（终态）")
     print("  2. barrier=True / False 的交互差异")
     print("  3. Select 下拉浮层与新模型共存")
     print("=" * 72)
