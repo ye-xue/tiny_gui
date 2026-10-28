@@ -105,14 +105,14 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 | 任务 | 条目 | 前置 | 状态 |
 |:---|:---|:---|:---|
-| E1 | Carousel autoplay 构造/挂载时序 | — | `[ ]` |
-| E2 | fetch/resource 演示线程边界 | — | `[ ]` |
-| E3 | overlay_host dispose 后重建 | — | `[ ]` |
-| E4 | 演示控制台编码（emoji print） | — | `[ ]` |
-| E5 | demo_index 唯一 key | — | `[ ]` |
-| E6 | 演示文案与实现对齐 | — | `[ ]` |
-| E7 | create_resource owner 示范 | E2 | `[ ]` |
-| E8 | 示例枚举命名统一 | — | `[ ]` |
+| E1 | Carousel autoplay 构造/挂载时序 | — | `[x]` |
+| E2 | fetch/resource 演示线程边界 | — | `[x]` |
+| E3 | overlay_host dispose 后重建 | — | `[x]` |
+| E4 | 演示控制台编码（emoji print） | — | `[x]` |
+| E5 | demo_index 唯一 key | — | `[x]` |
+| E6 | 演示文案与实现对齐 | — | `[x]` |
+| E7 | create_resource owner 示范 | E2 | `[x]` |
+| E8 | 示例枚举命名统一 | — | `[x]` |
 | E12 | 第一档演示合并（10 组，92 → 82） | E1–E8 | `[ ]` |
 | E9 | 示例冒烟矩阵 | E1–E5, E7, E12 | `[ ]` |
 | E10a | 浮层高级 API 演示 | E3, E9 | `[ ]` |
@@ -465,4 +465,4 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
-| E | 14（E1–E9、E10a–E10c、E11、E12） | 0 | 0 |
+| E | 14（E1–E9、E10a–E10c、E11、E12） | 8 | 0 |
