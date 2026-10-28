@@ -20,7 +20,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessageType, NotificationPosition
-from ._overlay_base import OverlayComponent
+from ..overlay.component import OverlayComponent
 
 
 class NotificationItem:

@@ -113,8 +113,8 @@ class DialogService(OverlayService):
     ) -> "OverlayHandle":
         if self._disposed:
             raise RuntimeError("DialogService is disposed; window is closing or closed")
-        from ..feedback._overlay_base import schedule_overlay_destroy
         from ..feedback.dialog import Dialog
+        from ..overlay.component import schedule_overlay_destroy
 
         service = self
 

@@ -18,7 +18,7 @@
 - Fullscreen: 全屏显示组件
 """
 
-from ._overlay_base import OverlayComponent
+from ..overlay.component import OverlayComponent
 from .alert import Alert
 from .console import Console, ConsoleLine
 from .dialog import Dialog

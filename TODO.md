@@ -74,6 +74,14 @@ windows_gui: 需要 --windows-gui 或 TINY_GUI_REAL_WINDOW_TESTS=1
 
 执行第一个任务前必须先跑一次三条门禁，把**当次实测**写回本节；后续任务只与这次实测比较。
 
+**当次实测（2026-10-28，执行 A8 前）：**
+
+```text
+ruff:   0 错误
+mypy:   0 错误（202 文件）
+pytest: 5427 passed, 18 skipped（23.71s）
+```
+
 ### 1.5 状态图例
 
 - `[ ]` 待开始
@@ -115,7 +123,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A5 | 状态枚举统一 `ComponentType` | 别名 | 低 | — | `[ ]` |
 | A6 | Dialog 细节清理（删 `width`） | 重命名 | 有 | — | `[ ]` |
 | A7 | Message 遗留接口清理 | 删除死代码 | 无 | A8 | `[ ]` |
-| A8 | `OverlayComponent` 迁入 `ui/overlay` | 移动 | 无 | — | `[ ]` |
+| A8 | `OverlayComponent` 迁入 `ui/overlay` | 移动 | 无 | — | `[x]` |
 | A9 | icons 取消星导出 | 收窄导出 | 有（小） | — | `[ ]` |
 | A10 | 层默认表去重 | 合并常量 | 无 | A8 | `[ ]` |
 | A11 | 删除 `Event.get_data()` | 删除 | 有 | — | `[ ]` |
@@ -405,9 +413,16 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A8. `OverlayComponent` 迁入 `ui/overlay/`
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：把通用浮层基类放到浮层包，消除 form/navigation → feedback 的反向导入。
+
+**完成记录（2026-10-28）**
+
+- 新增 `src/tiny_gui/ui/overlay/component.py`（6 个符号全部迁移）；`ui/feedback/_overlay_base.py` 改为兼容 re-export。
+- 生产导入点全部切换（feedback 8 个模块、form 2 个、navigation 1 个、services 1 个）。
+- 新增 `tests/ui/overlay/test_import_direction.py`：AST 静态检查 `ui/overlay` 不导入 `ui/feedback`（进程内 eager 导入使 `sys.modules` 断言不可行），并断言三条路径共享同一类对象。
+- 偏差：无。门禁：ruff 0 / mypy 0（203 文件）/ pytest 5429 passed, 18 skipped。
 
 **现状证据**
 

@@ -24,8 +24,8 @@ from ..display import Text
 from ..display.icon import Icon
 from ..display.icons import ClockCircle
 from ..enums import ComponentSize
-from ..feedback._overlay_base import OverlayComponent
 from ..layouts import Container, Expanded, Row, SizedBox
+from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
 
 # ==================== 格式 token 工具（antd/Java 风格） ====================

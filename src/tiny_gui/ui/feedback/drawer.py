@@ -12,7 +12,7 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import DrawerDirection
-from ._overlay_base import _AnimatedOverlayBase
+from ..overlay.component import _AnimatedOverlayBase
 
 
 class Drawer(_AnimatedOverlayBase):

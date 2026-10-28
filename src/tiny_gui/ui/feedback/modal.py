@@ -12,7 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ._overlay_base import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
+from ..overlay.component import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
 
 if TYPE_CHECKING:
     from ..window import Window

@@ -11,7 +11,7 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ._overlay_base import OverlayComponent
+from ..overlay.component import OverlayComponent
 
 
 class Fullscreen(OverlayComponent):

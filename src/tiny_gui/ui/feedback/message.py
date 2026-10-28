@@ -14,7 +14,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessagePosition, MessageType
-from ._overlay_base import OverlayComponent
+from ..overlay.component import OverlayComponent
 
 
 class Message(OverlayComponent):

@@ -17,8 +17,8 @@ from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import Down, Up
 from ..enums import ComponentSize, ScrollbarMode, ScrollPhysics, TooltipPosition
-from ..feedback._overlay_base import OverlayComponent
 from ..layouts import Column, Container, Expanded, ListView, Row, SizedBox
+from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
 
 if TYPE_CHECKING:

@@ -12,7 +12,7 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
-from ..feedback._overlay_base import OverlayComponent
+from ..overlay.component import OverlayComponent
 from ..overlay.placement import (
     OverlayPlacement,
     OverlaySide,

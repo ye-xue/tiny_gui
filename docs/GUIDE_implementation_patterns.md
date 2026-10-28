@@ -720,7 +720,7 @@ breath.update(opacity=0.5)   # 默认保留循环配置
 
 | 能力 | 核心模块 | 组件标准接入方式 |
 |:---|:---|:---|
-| 逐帧连续变化（透明度/位移/旋转/尺寸等） | `core/animation.py` | `AnimationController` + `Tween`/`CurvedAnimation` 自驱动（参考 `Collapse`/`_overlay_base`），或 `AnimatedProps` 包裹子组件隐式动画 |
+| 逐帧连续变化（透明度/位移/旋转/尺寸等） | `core/animation.py` | `AnimationController` + `Tween`/`CurvedAnimation` 自驱动（参考 `Collapse`/`overlay/component`），或 `AnimatedProps` 包裹子组件隐式动画 |
 | 定时点触发（N 秒后隐藏/切换/闪烁） | `core/timer_manager.py`（经 `window.timer_manager`） | `set_timer` / `set_interval`，用毕 `kill_timer` 清理，组件 `on_unmount` 兜底 |
 | 焦点与鼠标捕获 | `core/focus_manager.py` | `window.focus_manager.request_focus` / `request_mouse_capture` / `release_mouse_capture` |
 | 浮层展示 | `ui/overlay/host.py` + `ui/overlay/overlay.py` | `layer=` / `OverlayComponent` / `Overlay` / `Window.show_overlay()` / `window.message` 等服务；一个命名层可有多个条目，共享视觉组 |
@@ -1294,7 +1294,7 @@ setter 需要做什么？
 
 ### 基类与放置声明
 
-`OverlayComponent`（`ui/feedback/_overlay_base.py`）是浮层组件的公开基类：
+`OverlayComponent`（`ui/overlay/component.py`，公共面 `from tiny_gui.ui import OverlayComponent`）是浮层组件的公开基类：
 
 - 只提供显隐语义（`show/hide/close/toggle/is_open` + 声明式 `open`）与
   `default_layer` / `layer=` 放置声明；

@@ -4,6 +4,13 @@
 
 （O6 文档 / O7 发布检查进行中）
 
+### 0.8 架构收敛（冗余概念清理）
+
+- **A8 `OverlayComponent` 迁入 `ui/overlay/`**：
+  - 新增 `ui/overlay/component.py`，承载 `OverlayComponent` / `_AnimatedOverlayBase` / `COMMAND_DESTROY_DELAY_MS` / `resolve_command_window` / `destroy_component_from_window` / `schedule_overlay_destroy`；`ui/overlay` 不再反向依赖 `ui/feedback`
+  - `ui/feedback/_overlay_base.py` 保留为兼容 re-export（后续移除）；公共面 `from tiny_gui.ui import OverlayComponent` 不变
+  - 新增导入方向契约测试（AST 静态检查）并更新 `GUIDE_implementation_patterns.md` §13
+
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有
   - §9 新增「树的双重身份」：布局/命中/悬停走 `parent`，事件/context/owner 走 `logical_parent`；barrier/焦点/Tab/外点关闭规则

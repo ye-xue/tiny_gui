@@ -203,3 +203,11 @@ class MyPanel(OverlayComponent):
 | `Dialog.visible` | 代理内部 Modal | 动画代理（退出动画期间仍为 True） |
 | `Message.show()` | 添加一条消息 | 保留；宿主显隐走 `_set_overlay_visible` |
 | 未挂载浮层 `show()` | 静默只切可见性 | 同（挂载后首次布局再 adopt） |
+
+## 12. 0.8 收敛补充（架构去重）
+
+> 本轮在 0.8 内完成，不升版本号；逐项记录见 CHANGELOG「0.8 架构收敛」。
+
+| 旧 | 新 | 类型 |
+|:---|:---|:---|
+| `ui/feedback/_overlay_base.py`（私有导入路径） | `ui/overlay/component.py`（公共面 `from tiny_gui.ui import OverlayComponent` 不变） | 内部迁移（旧路径暂保留 re-export） |

@@ -15,7 +15,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
-from ._overlay_base import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
+from ..overlay.component import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
 
 if TYPE_CHECKING:
     from ..window import Window
