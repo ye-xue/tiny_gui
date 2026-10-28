@@ -117,7 +117,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 | E9 | 示例冒烟矩阵 | E1–E5, E7, E12 | `[x]` |
 | E10a | 浮层高级 API 演示 | E3, E9 | `[x]` |
 | E10b | Dynamic / ScrollController / Scrollbar 演示 | E9 | `[x]` |
-| E10c | create_root / 清理 / 自定义主题演示 | E9 | `[ ]` |
+| E10c | create_root / 清理 / 自定义主题演示 | E9 | `[x]` |
 | E11 | 文档同步与验收 | E1–E10c, E12 | `[ ]` |
 
 ---
@@ -412,13 +412,18 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E10c. create_root / 清理 / 自定义主题演示
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：E9
 - 目标：补齐生命周期工具与主题定制的演示。
 - 内容：
   1. 扩展 `examples/core/demo_lifecycle.py`（或 `demo_reactive.py`）：`create_root` + `on_cleanup`，打印清理顺序，结束时 `dispose_root()`；
   2. 新增 `examples/core/demo_theme.py`：`SeedTokens` → `Theme(seeds)` → `theme_manager.register` → `set_theme`，演示 `overrides` 覆盖 token，再切回内置主题。
 - 验收：`on_cleanup` 在 dispose 时触发一次；主题切换触发整窗重布局/重绘；演示自身颜色走 token；冒烟通过。
+- 实现记录（2026-10-28）：
+  - `demo_lifecycle.py` 新增 `RootScopePanel`：`on_mount` 中 `create_root` 创建 effect 与两级 `on_cleanup`；「更新全局 count」触发 effect 重跑（重跑前打印 effect 清理）；「dispose_root()」打印清理顺序（effect 清理 → root 清理）并把状态文案改为已销毁；`on_unmount` 兜底 dispose（幂等）。
+  - 新增 `demo_theme.py`：三个按钮（内置 light / 内置 dark / 自定义主题）；自定义主题用 `SeedTokens(name="demo-ocean", ...)` 设置主色/成功/警告/错误/信息/背景/圆角种子，`overrides={"bg_container": "#F1F5F9", "border_radius_sm": 8}`；应用后显示 `primary` / `border_radius` / `bg_container` 实际值；再切回内置主题。演示自身不缓存主题值，按钮/文字颜色均随当前主题渲染。
+  - 清单同步：`demo_manifest.py` 增至 84 个模块 / 78 个窗口型演示；新演示自动进入导入、构建与点击矩阵。
+  - 测试：新增 `tests/example_smoke/test_demo_root_cleanup.py`（dispose 顺序、dispose 后 effect 停止、卸载不重复清理）与 `test_demo_theme.py`（自定义主题注册 / overrides / 切回 light）。`tests/example_smoke` 357 passed（17.77s）。
 
 ---
 

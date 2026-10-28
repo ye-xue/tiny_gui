@@ -4,9 +4,10 @@
 展示：
 1. on_mount / on_unmount / before_mount 生命周期钩子
 2. 响应式系统与生命周期的自动集成（create_effect 自动清理）
+3. create_root + on_cleanup：脱离组件树的生命周期入口与显式 dispose_root()
 """
 
-from tiny_gui.core import create_memo, create_signal, run_in_background
+from tiny_gui.core import create_effect, create_memo, create_root, create_signal, on_cleanup, run_in_background
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Column, Row, Show, SizedBox, Text, Window
 
@@ -159,6 +160,78 @@ class EffectCounterComponent(Column):
         super().render(context)
 
 
+class RootScopePanel(Column):
+    """create_root + on_cleanup：脱离组件树的生命周期入口
+
+    - root 内创建的 effect / on_cleanup 全部归属独立的 root owner；
+    - ``dispose_root()`` 级联清理，清理顺序：effect 清理 → root 清理；
+    - 组件卸载时兜底 dispose（owner.dispose 幂等，不会重复清理）。
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__(spacing=6, **kwargs)
+        self._count = None
+        self._set_count = None
+        self._dispose_root = None
+        self._root_disposed = False
+        self.status_text = Text(text="root scope 尚未创建", font_size=12, type="info")
+        self.add_child(Text(text="create_root / on_cleanup", font_size=14, bold=True))
+        self.add_child(
+            Row(
+                children=[
+                    Button(text="更新全局 count", size="small", on_click=self._bump),
+                    SizedBox(width=8),
+                    Button(
+                        text="dispose_root()（模拟离开页面）",
+                        size="small",
+                        type="error",
+                        plain=True,
+                        on_click=self._dispose,
+                    ),
+                ]
+            )
+        )
+        self.add_child(self.status_text)
+
+    def on_mount(self):
+        self._setup_root()
+
+    def _setup_root(self):
+        count, set_count = create_signal(0)
+        self._count = count
+        self._set_count = set_count
+
+        def watch():
+            value = count()
+            print(f"[RootScope] effect 运行: count={value}")
+            on_cleanup(lambda: print("[RootScope] on_cleanup -> effect 清理"))
+            self.status_text.text = f"effect 运行中：count = {value}（root owner）"
+
+        def setup():
+            create_effect(watch)
+            on_cleanup(lambda: print("[RootScope] on_cleanup -> root 清理"))
+
+        self._dispose_root = create_root(setup)
+        self._root_disposed = False
+
+    def _bump(self):
+        if self._count is None:
+            self._setup_root()
+            return
+        self._set_count(self._count() + 1)
+
+    def _dispose(self):
+        if self._dispose_root is not None and not self._root_disposed:
+            self._dispose_root()
+            self._root_disposed = True
+            self.status_text.text = "root 已 dispose：effect 已停止，再更新 count 不会触发 effect"
+
+    def on_unmount(self):
+        if self._dispose_root is not None and not self._root_disposed:
+            self._dispose_root()
+            self._root_disposed = True
+
+
 def create_demo_window():
     show_timer, set_show_timer = create_signal(True)
     show_connection, set_show_connection = create_signal(False)
@@ -230,6 +303,8 @@ def create_demo_window():
                         padding=20,
                     ),
                     SizedBox(height=20),
+                    RootScopePanel(),
+                    SizedBox(height=20),
                     Text(text="观察控制台输出，查看生命周期调用", font_size=12, type="info"),
                     SizedBox(height=5),
                     Text(text="关闭窗口时会自动调用所有组件的 cleanup()", font_size=12, type="info"),
@@ -249,6 +324,7 @@ def main():
     print("- Timer 组件：on_mount 启动定时器，on_unmount 停止")
     print("- Connection 组件：before_mount 预加载，on_mount 建立连接，on_unmount 断开")
     print("- EffectCounter 组件：on_mount 创建 effect，on_unmount 自动清理")
+    print("- RootScopePanel：create_root 内的 effect/on_cleanup，dispose_root() 时级联清理")
     print("- 点击按钮切换组件显示，观察生命周期调用")
     print("- 关闭窗口时会自动清理所有资源\n")
 

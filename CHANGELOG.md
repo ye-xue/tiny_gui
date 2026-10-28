@@ -22,6 +22,8 @@
 - **demo_overlay_host 补齐浮层高级 API**：`OverlayPlacement` 锚定浮层（四方向切换 / flip / clamp）、`dismiss_on_outside_click=True`、`handle.to_front()` / `to_back()` 层内 z 序（E10a）
 - **新增 demo_dynamic**：`Dynamic(component=..., props=...)` 按信号切换组件类（card / notice / counter），`component=None` 隐藏，切走再切回子树重建、内部状态重置（E10b）
 - **demo_list_view 补齐滚动能力**：新增 `ScrollController` 章节（`jump_to` / `animate_to` / `scroll_to_end` / `on_scroll`）与独立 `Scrollbar` 章节（`scrollbar_mode="never"` + 手动同步 `scroll_offset` / `max_scroll` / `viewport_size` / `content_size`，滚轮与拖拽均生效）（E10b）
+- **demo_lifecycle 补齐 create_root**：新增 `RootScopePanel`，演示 `create_root` 内 effect / `on_cleanup` 的清理顺序（effect → root）与 `dispose_root()` 幂等、卸载兜底（E10c）
+- **新增 demo_theme**：内置 light/dark 切换；`SeedTokens` → `Theme(seeds)` → `theme_manager.register` → `set_theme`；`overrides` 覆盖 `bg_container` / `border_radius_sm`（E10c）
 
 ### 0.8 架构收敛（冗余概念清理）
 
