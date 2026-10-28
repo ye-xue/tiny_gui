@@ -214,3 +214,4 @@ class MyPanel(OverlayComponent):
 | `TooltipPosition` / `PopoverPosition` | `OverlaySide`（旧名成为类型别名，成员值不变） | 别名 |
 | `MessageType` / `DialogType` | `ComponentType`（别名；遍历会看到 `DEFAULT/PRIMARY/CONFIRM` 等额外成员） | 别名 |
 | `Dialog(width=...)` | `Dialog(dialog_width=...)`（旧参数抛 `TypeError`） | 删除参数 |
+| `Message.spacing` / `Message.closable`（属性） | `message_spacing` / `default_closable`（构造参数不变） | 改名 |

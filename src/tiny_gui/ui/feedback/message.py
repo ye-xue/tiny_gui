@@ -85,8 +85,8 @@ class Message(OverlayComponent):
         # property 参数走 setter
         self.duration = duration
         self.max_count = max_count
-        self.spacing = spacing
-        self.closable = closable
+        self.message_spacing = spacing
+        self.default_closable = closable
         self.position = self.convert_enum(position, MessagePosition)
 
     # ── 声明式属性（reactive_attr）──
@@ -95,24 +95,6 @@ class Message(OverlayComponent):
     max_count = reactive_attr(default=5, invalidates=None)
     message_spacing = reactive_attr(default=10, invalidates="layout")
     default_closable = reactive_attr(default=False, invalidates="repaint")
-
-    # spacing/closable 保留手写 property：与 message_spacing/default_closable 共享存储的别名
-
-    @property
-    def spacing(self):
-        return self.message_spacing
-
-    @spacing.setter
-    def spacing(self, value):
-        self.message_spacing = value
-
-    @property
-    def closable(self):
-        return self.default_closable
-
-    @closable.setter
-    def closable(self, value):
-        self.default_closable = value
 
     # Message 重写 show() 为"显示一条消息"（签名与基类不同，属 §13 文档允许的语义重定义）
     def show(  # type: ignore[override]
@@ -148,7 +130,7 @@ class Message(OverlayComponent):
             "content": content,
             "type": msg_type,  # 存储枚举值
             "duration": duration if duration is not None else self.duration,
-            "closable": closable if closable is not None else self.closable,
+            "closable": closable if closable is not None else self.default_closable,
             "timer_id": None,
             "hwnd": None,
             "_anim_ctrl": None,
@@ -396,11 +378,6 @@ class Message(OverlayComponent):
         msg["_parts"] = parts
         return list(parts.values())
 
-    def _create_message_components(self):
-        self._cached_message_components = []
-        for msg in self.active_messages:
-            self._cached_message_components.extend(self._create_message_component(msg))
-
     @property
     def children(self) -> List[Component]:
         """返回所有消息组件"""
@@ -410,11 +387,6 @@ class Message(OverlayComponent):
     def children(self, value):
         """禁止直接设置"""
         pass
-
-    @property
-    def all_children(self) -> List[Component]:
-        """返回所有子组件（包括实际子组件和虚拟子组件）"""
-        return self.children + self.virtual_children
 
     def get_preferred_size(self, constraints: Optional[BoxConstraints] = None) -> Tuple[float, float]:
         """计算首选尺寸"""
@@ -436,7 +408,7 @@ class Message(OverlayComponent):
 
         # 加上消息之间的间距
         if len(children) > 1:
-            total_height += self.spacing * (len(children) - 1)
+            total_height += self.message_spacing * (len(children) - 1)
 
         return (max_width, total_height)
 
@@ -497,10 +469,10 @@ class Message(OverlayComponent):
             msg["_msg_offset_y"] = current_y
 
             max_width = max(max_width, msg_width)
-            current_y += total_h + self.spacing
+            current_y += total_h + self.message_spacing
 
         if len(self.active_messages) > 0:
-            current_y -= self.spacing
+            current_y -= self.message_spacing
 
         self.width = max_width
         self.height = current_y - top_offset
@@ -629,13 +601,4 @@ class Message(OverlayComponent):
         让子组件自己处理hit_test。故意返回 None（非 False），
         与基类的 bool 签名不同——事件系统按真值消费，None 语义更明确。
         """
-        return None
-
-    def get_window_manager(self):
-        """从父组件链获取平台窗口实例（IWindow）"""
-        parent = self.parent
-        while parent:
-            if getattr(parent, "_is_window", False):
-                return getattr(parent, "_platform_window", None)
-            parent = getattr(parent, "parent", None)
         return None

@@ -122,7 +122,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A4 | 方向枚举统一 `OverlaySide` | 别名 | 极低 | — | `[x]` |
 | A5 | 状态枚举统一 `ComponentType` | 别名 | 低 | — | `[x]` |
 | A6 | Dialog 细节清理（删 `width`） | 重命名 | 有 | — | `[x]` |
-| A7 | Message 遗留接口清理 | 删除死代码 | 无 | A8 | `[ ]` |
+| A7 | Message 遗留接口清理 | 删除死代码 | 无 | A8 | `[x]` |
 | A8 | `OverlayComponent` 迁入 `ui/overlay` | 移动 | 无 | — | `[x]` |
 | A9 | icons 取消星导出 | 收窄导出 | 有（小） | — | `[ ]` |
 | A10 | 层默认表去重 | 合并常量 | 无 | A8 | `[x]` |
@@ -416,9 +416,16 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A7. Message 遗留接口清理
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A8
 - 目标：删除无调用/重复的遗留方法与别名，为 C1 重构减负。
+
+**完成记录（2026-10-28）**
+
+- 删除 `get_window_manager()`（基类已有）、`_create_message_components()`（无调用）、`all_children`（基类语义重复）。
+- 删除 `spacing` / `closable` 别名 property；构造参数保留，内部改赋 `message_spacing` / `default_closable`，全部内部引用同步。
+- 测试：`test_all_children` 改为断言「不再重写 all_children」；`children` 属性保留（测试仍使用）。
+- 偏差：无。门禁：ruff 0 / mypy 0（204 文件）/ pytest 5451 passed, 18 skipped。
 
 **现状证据**
 

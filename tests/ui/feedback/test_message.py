@@ -159,10 +159,12 @@ class TestMessage:
         children = msg.children
         assert len(children) >= 1
 
-    def test_all_children(self):
+    def test_all_children_not_overridden(self):
+        # A7：Message 不再重写 all_children；消息部件经 children 暴露
         msg = Message()
         msg.show("Test")
-        assert len(msg.all_children) >= 1
+        assert msg.children
+        assert "all_children" not in Message.__dict__
 
     def test_children_property_empty(self):
         msg = Message()

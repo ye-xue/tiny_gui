@@ -29,6 +29,9 @@
 - **A6 Dialog 细节清理**：
   - 删除重复的 `default_layer` 赋值；构造参数 `width=` 改名为 `dialog_width=`（旧参数抛 `TypeError`）
   - `dialog_type` 保留为 `type` 的旧别名；新增 Dialog 参数契约测试
+- **A7 Message 遗留接口清理**：
+  - 删除 `get_window_manager` / `_create_message_components` / `all_children` 重写
+  - 删除 `Message.spacing` / `Message.closable` 别名属性（构造参数不变，内部改用 `message_spacing` / `default_closable`）
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有
