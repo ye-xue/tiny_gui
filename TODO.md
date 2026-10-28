@@ -153,7 +153,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E2. fetch/resource 演示线程边界
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：移除后台 fetcher 内的响应式读取，恢复 ErrorBoundary 示例的真实行为。
 - 证据：
@@ -168,6 +168,8 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   - 将 fetcher 提取为模块级函数并单测：入参 `True` 抛 `RuntimeError`，入参 `False` 返回成功文案；测试期间不触碰响应式。
   - 交互验证：headless 下用 `window.event_loop.process_events()` 驱动回填；断言无 `[BACKGROUND] Task failed`，ErrorBoundary 显示注入异常，重试后显示成功文案。
 - 前置关系：E7 复用同一批文件，先完成本任务再调整资源归属。
+- 实现记录（2026-10-28）：`fetch_flaky` 提为两个演示的模块级函数，签名接收 `fail_mode` 布尔值；resource 改为 `create_resource(fetch_flaky, source=fail_mode, initial="")`，切换标志即自动重拉，按钮保留「设置标志 + `controls.refetch()`」。新增 `tests/example_smoke/test_demo_fetchers.py`（5 用例）：fetcher 在真实后台线程执行（True 抛 RuntimeError / False 返回成功文案，任何 Signal 读取都会触发主线程断言）、source 驱动的故障/恢复状态机。headless 交互验证：初始加载无 `[BACKGROUND] Task failed`、注入故障显示 fallback、重试恢复成功文案。
+- 偏差：注入按钮会同时触发 source 重拉与手动 refetch（两次失败请求，token 使后者胜出），保留按 TODO 要求的手动 refetch 教学；未做去重。
 
 ---
 
@@ -433,6 +435,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 | 日期 | 任务 | 偏差 / 原因 | 处理 |
 |:---|:---|:---|:---|
+| 2026-10-28 | E2 | 注入故障按钮同时触发 source 重拉与手动 refetch，产生两次失败请求与两条 `[BACKGROUND] Task failed` 日志 | 保留手动 refetch 教学（TODO 要求），token 语义下后者胜出；未做去重 |
 
 ---
 

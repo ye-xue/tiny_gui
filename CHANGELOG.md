@@ -7,6 +7,7 @@
 ### 修复
 
 - **Carousel 在已有窗口时构造崩溃**：`__init__` 先赋值 `interval` 再赋值 `autoplay`；`_start_autoplay` 增加 `_is_mounted` 守卫，构造期不再向当前窗口注册定时器，`mount()` 启动 / `unmount()` 停止的契约不变（E1）
+- **fetch/resource 演示的后台线程边界**：`fetch_flaky` 提为模块级函数，故障标志改为 resource 的 `source`，fetcher 只依赖入参、不再在后台线程读取 Signal；ErrorBoundary 示例恢复「初始拉取成功 → 注入故障 → 重试恢复」的真实行为（E2）
 
 ### 0.8 架构收敛（冗余概念清理）
 

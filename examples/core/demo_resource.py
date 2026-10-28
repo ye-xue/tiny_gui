@@ -36,6 +36,14 @@ def fetch_detail(todo_id):
     return f"任务 #{todo_id} 详情：这里是从后端加载的详细内容"
 
 
+def fetch_flaky(fail_mode: bool) -> str:
+    """可注入失败的 fetcher：只依赖入参，后台线程内不读取任何响应式状态"""
+    time.sleep(0.7)
+    if fail_mode:
+        raise RuntimeError("后端连接失败（注入故障）")
+    return "数据获取成功（可点击「注入故障」测试错误边界）"
+
+
 def create_demo_window():
     # Window 先创建：注册 current_window，resource 的默认后台调度需要事件循环
     window = Window(
@@ -64,18 +72,12 @@ def create_demo_window():
             todos() + [{"id": len(todos()) + 1, "text": f"新任务 {len(todos()) + 1}", "done": False}]
         )
 
-    def fetch_flaky(_source):
-        """可注入失败的 fetcher：flaky_mode=True 时抛错"""
-        time.sleep(0.7)
-        if flaky_mode():
-            raise RuntimeError("后端连接失败（注入故障）")
-        return "数据获取成功（可点击「注入故障」测试错误边界）"
-
     boundary_holder = {}
 
     def flaky_child():
-        # 在 ErrorBoundary 子树内创建 resource：抓取失败沿 owner 链路由到边界
-        flaky, controls = create_resource(fetch_flaky, initial="")
+        # 在 ErrorBoundary 子树内创建 resource：抓取失败沿 owner 链路由到边界。
+        # 故障标志作为 source：切换即自动重拉；fetcher 只接收值，不在后台线程读 Signal
+        flaky, controls = create_resource(fetch_flaky, source=flaky_mode, initial="")
         boundary_holder["controls"] = controls
         return Text(text=create_memo(lambda: flaky() or "加载中..."), font_size=16)
 

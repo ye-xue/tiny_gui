@@ -43,6 +43,14 @@ def fetch_detail(todo_id):
     return f"任务 #{todo_id} 详情：来自后端的详细内容"
 
 
+def fetch_flaky(fail_mode: bool) -> str:
+    """可注入失败的 fetcher：只依赖入参，后台线程内不读取任何响应式状态"""
+    time.sleep(0.7)
+    if fail_mode:
+        raise RuntimeError("后端连接失败（注入故障）")
+    return "数据获取成功"
+
+
 class TodoListView(Column):
     """任务列表：data 为 resource 句柄（可调用），memo 派生渲染数据"""
 
@@ -77,16 +85,11 @@ def app():
     def optimistic_mark_all():
         todos_controls.mutate([{**t, "done": True} for t in todos()])
 
-    def fetch_flaky(_source):
-        time.sleep(0.7)
-        if fail_mode():
-            raise RuntimeError("后端连接失败（注入故障）")
-        return "数据获取成功"
-
     holder = {}
 
     def flaky_child():
-        value, controls = create_resource(fetch_flaky, initial="")
+        # 故障标志作为 source：切换即自动重拉；fetcher 只接收值，不在后台线程读 Signal
+        value, controls = create_resource(fetch_flaky, source=fail_mode, initial="")
         holder["controls"] = controls
         return Text(text=create_memo(lambda: value() or "加载中..."), font_size=16)
 
