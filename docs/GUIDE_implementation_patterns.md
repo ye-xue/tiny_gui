@@ -1301,8 +1301,8 @@ setter 需要做什么？
   组件层不提供 `close` / `toggle` / `is_open`；
 - **不负责排序 / 布局 / 命中**（由宿主与命名层负责）；
 - 惰性 adopt：挂载不建层，首次 `show()`（或显式 `adopt`）才采用；
-- 子类可重写 `visible`、`show()`/`hide()`（如 Message 的 `show` 是"添加一条消息"，
-  宿主显隐走 `_set_overlay_visible`）。
+- 子类可重写 `visible`、`show()`/`hide()`（需自行保证与宿主语义一致）；
+  `Message` 视图不重写 `show`，条目增删由 `window.message` 服务驱动。
 
 ```python
 from tiny_gui.ui import OverlayComponent, Text

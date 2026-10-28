@@ -153,7 +153,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | B5 | 宿主查询面收敛 | 收窄导出 | 有（小） | A1, B1 | `[x]` |
 | B6 | Layer 名称收敛 | 别名映射 | 有 | A10, B5 | `[x]` |
 | C1a | 统一 Message/Notification item 模型 | 内部重构 | 无 | A5, A7 | `[x]` |
-| C1b | Message 策略移入 Service | 结构重构 | 中 | C1a, B1, B2 | `[ ]` |
+| C1b | Message 策略移入 Service | 结构重构 | 中 | C1a, B1, B2 | `[x]` |
 | C1c | Notification 策略移入 Service + 清理特例 | 结构重构 | 中 | C1b | `[ ]` |
 | C2 | 控制流 `Switch` 文档说明 | 仅文档 | 无 | A1 | `[ ]` |
 | C3 | `Padding`/`SizedBox` 约束计算共享 | 内部重构 | 无 | A2 | `[ ]` |
@@ -1164,9 +1164,20 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### C1b. Message 策略移入 Service
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：C1a、B1、B2
 - 目标：Service 拥有队列/上限/定时器策略，Message 组件退化为纯视图。
+
+**完成记录（2026-10-28）**
+
+- `Message` 视图 API：`append_item` / `remove_item` / `clear` / `items`；保留 `position` / `message_spacing` 与全部渲染/动画逻辑（动画控制器仍由视图持有）。
+- `MessageService` 持有 id 计数、`max_count`（默认 5）/ `duration`（默认 3000）/ `default_closable`、`_active` / `_pending` 队列、自动关闭定时器与 `clear()`；新增 `_on_item_removed` 回调接收视图退出动画结束通知并提升等待队列。
+- 删除组件级 `show/success/warning/error/info/close_message`、`_set_overlay_visible`、`_start/_stop_auto_close_timer`、`_cached_message_components` 并行列表（部件改走 `add_child/remove_child`）、`children` 重写与策略属性（`duration/max_count/default_closable`）。
+- 新增 `MessageItem` 公共导出（`tiny_gui.ui` / `tiny_gui.ui.feedback`）。
+- 测试迁移：`test_message.py` 改为视图契约；`test_message_service.py` 覆盖配置、队列、自动关闭、`clear`、窗口清理；`test_window_layers` / `test_characterization` / `test_overlay_layers` / `test_overlay_component` 改用服务入口；`benchmarks/scenarios.py` 的 S12 改用 `append_item/remove_item`。
+- 文档：README 组件表、GUIDE_overlay §5、GUIDE_implementation_patterns §13、MIGRATION §6/§11/§12、CHANGELOG。
+- 偏差：`test_message.py` 由 34 个组件策略用例缩减为视图用例（策略覆盖迁移到服务测试）；全量用例数 5493 → 5480（净减少 13，无覆盖能力丢失）。`benchmarks/baseline.json` 的 S12 verify 文案未刷新（基准数据未重跑）。
+- 门禁：ruff 0 / mypy 0（206 文件）/ pytest 5480 passed, 18 skipped。
 
 **现状证据**
 
@@ -1416,6 +1427,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 2026-10-28 | A12 | 既有用例 `test_repeated_show_hide_is_stable` 依赖墙钟帧间隔（flaky） | 独立 `测试：` 提交，改为固定大步长推进动画帧 |
 | 2026-10-28 | 全局验收 | `rg "Dialog\(width="` 仍命中迁移表、`TypeError` 文案与负向测试 | 属文档/断言必需提及；无真实调用点 |
 | 2026-10-28 | B4 | 「两文件减少 300+ 行」目标未完全达成 | 实际 −213 行（新基座 184 行，净 −29）；重复集中在箭头路径/换行，已收敛，其余为内容排版差异 |
+| 2026-10-28 | C1b | `test_message.py` 原组件策略用例迁移到服务测试后总数减少 13 | 策略覆盖保留在 `test_message_service.py`（配置/队列/自动关闭/清理）；未降低覆盖意图 |
 
 ---
 
@@ -1440,5 +1452,5 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
 | B | 6 | 6 | 0 |
-| C | 5 | 1 | 0 |
+| C | 5 | 2 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

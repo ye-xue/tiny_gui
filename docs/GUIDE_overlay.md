@@ -149,7 +149,9 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 
 消息与通知条目使用统一数据模型：`MessageItem` / `NotificationItem` 共同继承
 `TransientItem`（`type` / `duration` / `timer_id` / `visible` / `on_close`）。
-条目只承载状态，队列、上限与自动关闭策略由服务层持有。
+条目只承载状态；`window.message` 持有 id 计数、`max_count` / `duration` /
+`default_closable` 配置、等待队列与自动关闭定时器，`Message` 视图只提供
+`append_item` / `remove_item` / `clear` 与渲染（直接使用视图时需自行调度关闭时机）。
 
 | 场景 | 选型 |
 |:---|:---|
@@ -219,7 +221,7 @@ dispose()              摘层 + unmount（终态）
   句柄 `close()` 只 release、保留实例与层。
 - **组件级 `hide()` ≠ 句柄级 `close()`**：前者不出层（`component.open` / `handle.is_open`
   只看可见性）；后者 release（`handle.is_adopted` 变为 False）。
-- `Message` 的「关掉一条消息」用 `close_message(id)`（组件与服务同名），与浮层出层无关。
+- `window.message` 的「关掉一条消息」用 `close_message(id)`（服务方法），与浮层出层无关。
 - 关闭后再次 `show()` 复用同一实例与层，不重新 mount。
 - `dispose()` 后再打开抛明确错误，必须重新创建实例。
 

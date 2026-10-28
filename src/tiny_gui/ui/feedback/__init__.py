@@ -19,6 +19,7 @@
 """
 
 from ..overlay.component import OverlayComponent
+from ._items import MessageItem
 from .alert import Alert
 from .console import Console, ConsoleLine
 from .dialog import Dialog
@@ -35,6 +36,7 @@ from .tooltip import Tooltip
 __all__ = [
     "OverlayComponent",
     "Message",
+    "MessageItem",
     "Spinner",
     "Loading",
     "SimpleLoading",

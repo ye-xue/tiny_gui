@@ -106,6 +106,7 @@ from .feedback import (
     Fullscreen,
     Loading,
     Message,
+    MessageItem,
     Modal,
     Notification,
     NotificationItem,
@@ -292,6 +293,7 @@ __all__ = [
     "Pagination",
     # 反馈组件
     "Message",
+    "MessageItem",
     "Spinner",
     "Loading",
     "SimpleLoading",

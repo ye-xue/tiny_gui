@@ -1,8 +1,8 @@
 """
-测试Message组件完全透明，子组件自己负责hit_test
+测试 Message 视图完全透明，子组件自己负责 hit_test
 """
 
-from tiny_gui.ui import Window
+from tiny_gui.ui import MessageItem, Window
 from tiny_gui.ui.display import Button, Text
 from tiny_gui.ui.feedback import Message
 from tiny_gui.ui.layouts import Column, Row, SizedBox
@@ -11,7 +11,7 @@ from tiny_gui.ui.layouts import Column, Row, SizedBox
 def test_message_transparent_container():
     """测试Message组件作为透明容器"""
 
-    message = Message(duration=5000, max_count=5)
+    message = Message(spacing=10)
 
     click_count = 0
 
@@ -19,9 +19,8 @@ def test_message_transparent_container():
         nonlocal click_count
         click_count += 1
 
-        message.success("操作成功！这是一条成功消息")
-        message.success("操作成功！这是一条成功消息")
-        message.success("操作成功！这是一条成功消息")
+        for _ in range(3):
+            message.append_item(MessageItem("操作成功！这是一条成功消息"))
 
     window = Window(
         title="测试Message透明容器",
@@ -38,11 +37,23 @@ def test_message_transparent_container():
                         children=[
                             Button(text="成功消息", on_click=show_messages, type="success"),
                             SizedBox(width=15),
-                            Button(text="警告消息", on_click=lambda: message.warning("操作警告！"), type="warning"),
+                            Button(
+                                text="警告消息",
+                                on_click=lambda: message.append_item(MessageItem("操作警告！", type="warning")),
+                                type="warning",
+                            ),
                             SizedBox(width=15),
-                            Button(text="错误消息", on_click=lambda: message.error("操作失败！"), type="error"),
+                            Button(
+                                text="错误消息",
+                                on_click=lambda: message.append_item(MessageItem("操作失败！", type="error")),
+                                type="error",
+                            ),
                             SizedBox(width=15),
-                            Button(text="信息消息", on_click=lambda: message.info("操作信息！"), type="primary"),
+                            Button(
+                                text="信息消息",
+                                on_click=lambda: message.append_item(MessageItem("操作信息！")),
+                                type="primary",
+                            ),
                         ]
                     ),
                 ]
@@ -53,6 +64,5 @@ def test_message_transparent_container():
 
     assert window is not None
     assert window.title == "测试Message透明容器"
-    assert message.duration == 5000
-    assert message.max_count == 5
+    assert message.items == []
     assert len(window.children) == 2

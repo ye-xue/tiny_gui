@@ -351,29 +351,33 @@ class MessageBurstScenario(Scenario):
         self.default_frames = 120
         self.default_warmup = 5
         self._message: Any = None
-        self._ids: List[int] = []
+        self._items: List[Any] = []
 
     def build(self) -> Component:
         from tiny_gui.ui import Message
 
-        self._message = Message(max_count=0, duration=10_000_000)
+        self._message = Message()
         return Column(children=[Text(text="message burst base content"), self._message])
 
     def mutate(self, frame: int) -> None:
         if self._message is None:
             return
         if frame == 0:
-            self._ids = [
-                self._message.show(f"突发消息 {i}", duration=10_000_000)
+            from tiny_gui.ui import MessageItem
+
+            self._items = [
+                MessageItem(f"突发消息 {i}", duration=10_000_000)
                 for i in range(self.count)
             ]
+            for item in self._items:
+                self._message.append_item(item)
             return
-        if 1 <= frame <= len(self._ids):
-            self._message.close(self._ids[frame - 1])
+        if 1 <= frame <= len(self._items):
+            self._message.remove_item(self._items[frame - 1])
 
     def verify(self) -> Optional[str]:
-        active = len(self._message.active_messages) if self._message is not None else -1
-        return f"active_messages={active}（全部关闭后应为 0）"
+        active = len(self._message.items) if self._message is not None else -1
+        return f"items={active}（全部关闭后应为 0）"
 
 
 # ==================== S13 / S14 / S15：O7.2 浮层专项扩展 ====================

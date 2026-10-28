@@ -267,8 +267,8 @@ if __name__ == "__main__":
 | 组件 | 用途 | 示例 |
 |------|------|------|
 | Dialog | 对话框 | `Dialog(title="确认", content="...")`；命令式：`Dialog.info("提示", "内容")` 返回 `OverlayHandle`（另有 success/warning/error/confirm/create，组件用 `handle.component`，关闭后自动销毁） |
-| Message | 消息提示 | `Message().success("成功")` |
-| Notification | 通知 | `Notification().add_item(NotificationItem(title="成功", message="操作完成", type=MessageType.SUCCESS))` |
+| Message | 消息提示 | `window.message.success("成功")`；直接使用视图：`Message().append_item(MessageItem("成功"))` |
+| Notification | 通知 | `window.notification.notify(title="成功", body="操作完成")`；底层：`Notification().add_item(NotificationItem(...))` |
 | Tooltip | 文字提示 | `Tooltip(content="提示", child=Button(text="悬停查看"))` |
 | Popover | 气泡卡片 | `Popover(title="标题", content="内容", child=Button(text="点击查看"))` |
 | Modal | 模态框 | `Modal(child=Text(text="内容"))`；命令式：`show_modal(child=...)` 返回 `OverlayHandle`（关闭后自动销毁） |

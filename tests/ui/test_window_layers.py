@@ -22,7 +22,6 @@ from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import (
     Container,
     DotLoading,
-    Message,
     Modal,
     Popover,
     Progress,
@@ -356,14 +355,13 @@ class TestAnimationFrameInvalidation:
 
     def test_message_entrance_animation_marks_overlay_layer(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=320, height=240)
-        message = Message()
-        win = Window(title="anim", width=320, height=240, child=message, renderer=renderer)
+        win = Window(title="anim", width=320, height=240, child=Text("base"), renderer=renderer)
         runner = headless_runner(win)
         runner.pump_frame()
 
-        message.show("hello", duration=100000)
+        win.message.show("hello", duration=100000)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
-        layer = _layer_of(win, message)
+        layer = _layer_of(win, win.message.view)
         assert layer is not None
 
         renderer.dirty_marks.clear()
@@ -380,14 +378,13 @@ class TestAnimationFrameInvalidation:
         整层重绘才出现（历史症状：点击按钮只显示一个图标/消息要再点一次才出现）。
         """
         renderer = LayeredHeadlessRenderer(width=320, height=240)
-        message = Message()
-        win = Window(title="anim", width=320, height=240, child=message, renderer=renderer)
+        win = Window(title="anim", width=320, height=240, child=Text("base"), renderer=renderer)
         runner = headless_runner(win)
         runner.pump_frame()
 
-        message.show("hello", duration=100000)
+        win.message.show("hello", duration=100000)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
-        layer = _layer_of(win, message)
+        layer = _layer_of(win, win.message.view)
 
         renderer.dirty_marks.clear()
         runner.pump_frame()  # 动画帧：入场 listener 上报消息浮层脏区
@@ -395,7 +392,7 @@ class TestAnimationFrameInvalidation:
         marks = [(token, rect) for _hwnd, token, rect in renderer.dirty_marks if token is layer]
         assert marks
         _token, rect = marks[-1]
-        msg = message.active_messages[0]
+        msg = win.message.active_messages[0]
         assert msg.msg_offset_x > 0  # 居中绘制，不是从 0 开始
         assert rect is not None
         assert rect.x <= msg.msg_offset_x
@@ -406,25 +403,24 @@ class TestAnimationFrameInvalidation:
     def test_message_close_plays_exit_animation(self, headless_runner):
         """关闭消息播放退出动画：动画期间消息保留并逐帧标脏，完成后才真正移除。"""
         renderer = LayeredHeadlessRenderer(width=320, height=240)
-        message = Message()
-        win = Window(title="anim", width=320, height=240, child=message, renderer=renderer)
+        win = Window(title="anim", width=320, height=240, child=Text("base"), renderer=renderer)
         runner = headless_runner(win)
         runner.pump_frame()
 
-        message.show("hello", duration=100000)
+        win.message.show("hello", duration=100000)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
-        msg = message.active_messages[0]
-        layer = _layer_of(win, message)
+        msg = win.message.active_messages[0]
+        layer = _layer_of(win, win.message.view)
         # 入场动画直接置为完成态（聚焦退出动画本身，reverse 从当前进度反向）
         msg.anim_ctrl._elapsed = msg.anim_ctrl._duration
 
-        message.close_message(msg.id)
-        assert msg in message.active_messages  # 退出动画期间保留，不立即消失
+        win.message.close_message(msg.id)
+        assert msg in win.message.active_messages  # 退出动画期间保留，不立即消失
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()
         runner.pump_frame()  # 退出动画帧：仍逐帧标脏消息浮层
-        assert msg in message.active_messages
+        assert msg in win.message.active_messages
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
         assert layer in marks
         assert renderer.frames[-1] == [layer]
@@ -434,7 +430,7 @@ class TestAnimationFrameInvalidation:
         assert ctrl is not None
         ctrl._elapsed = ctrl._duration
         runner.pump_frame()
-        assert msg not in message.active_messages
+        assert msg not in win.message.active_messages
 
     def test_modal_show_animation_marks_overlay_layer(self, headless_runner):
         """回归：dialog/modal 淡入必须是逐帧标脏，否则表面停留在进度 0

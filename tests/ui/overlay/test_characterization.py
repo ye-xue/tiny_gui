@@ -27,7 +27,7 @@ import pytest
 
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import BoxConstraints, Column, Component, Container, Dialog, Message, Text, Window
+from tiny_gui.ui import BoxConstraints, Column, Component, Container, Dialog, Text, Window
 from tiny_gui.ui.feedback._overlay_base import OverlayComponent
 
 pytestmark = pytest.mark.characterization
@@ -297,33 +297,33 @@ class TestOutsideDismissBaseline:
 class TestLifecycleBaseline:
     def test_message_show_queue_and_layer_lifecycle(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        message = Message(max_count=2, duration=10_000_000)
-        win.add_child(message)
+        win.message.max_count = 2
+        win.message.duration = 10_000_000
+        view = win.message.view
         runner.pump_frame()
 
-        # 兼容行为（O1.3）：默认可见的容器型浮层随挂载采用（服务化在 O3.2）
-        layer = win.overlay_host.layer_for(message)
+        layer = win.overlay_host.layer_for(view)
         assert layer is not None and layer.name == "message"
 
-        first_id = message.show("第一条")
-        message.show("第二条")
-        third_id = message.show("第三条")
+        first_id = win.message.show("第一条")
+        win.message.show("第二条")
+        third_id = win.message.show("第三条")
         runner.pump_frame()
 
         # 队列语义：max_count=2，第三条进入等待队列
-        assert len(message.active_messages) == 2
-        assert len(message.pending_messages) == 1
-        assert message.pending_messages[0].id == third_id
-        assert win.overlay_host.contains(message) is True
+        assert len(win.message.active_messages) == 2
+        assert len(win.message.pending_messages) == 1
+        assert win.message.pending_messages[0].id == third_id
+        assert win.overlay_host.contains(view) is True
 
-        message.close_message(first_id)
-        message.hide()  # 宿主隐藏：层保留、实例复用
+        win.message.close_message(first_id)
+        view.hide()  # 宿主隐藏：层保留、实例复用
         runner.pump_frame()
 
-        assert message.visible is False
-        assert win.overlay_host.layer_for(message) is layer
+        assert view.visible is False
+        assert win.overlay_host.layer_for(view) is layer
         # 组件级 hide 只切可见性，条目仍在（出栈请用 host.release）
-        assert win.overlays == (message,)
+        assert win.overlays == (view,)
         assert win.find_component_at(5, 5) is win
 
     def test_dialog_is_single_modal_layer_component(self, headless_runner):

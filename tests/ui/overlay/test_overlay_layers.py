@@ -290,21 +290,21 @@ class TestOverlayVisibilitySemantics:
         assert modal._visible is False
         assert modal._anim_ctrl.is_animation_active() is True
 
-    def test_show_overlay_message_does_not_add_message(self, headless_runner):
+    def test_show_overlay_message_view_does_not_create_items(self, headless_runner):
         win, runner = _make_window(headless_runner)
         message = Message()
         win.show_overlay(message, layer="message")
         runner.pump_frame()
         assert message.visible is True
-        assert message.active_messages == []
+        assert message.items == []
 
         win.overlay_host.release(message)
         assert message.visible is False
 
-        # Message.show() 语义是“添加消息”，宿主显隐不得调用它
+        # Message 视图的 show/hide 走基类可见性语义；条目只由 append_item 创建
         win.show_overlay(message, layer="message")
         assert message.visible is True
-        assert message.active_messages == []
+        assert message.items == []
 
     def test_overlay_layer_visible_setter_delegates_to_child(self, headless_runner):
         win, runner = _make_window(headless_runner)

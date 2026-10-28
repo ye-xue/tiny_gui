@@ -6,6 +6,11 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **C1b Message 策略移入 Service**：
+  - `Message` 退化为纯视图：`append_item` / `remove_item` / `clear` / `items`，只保留渲染、布局与进出场动画
+  - `MessageService` 持有 id 计数、`max_count` / `duration` / `default_closable` 配置、等待队列、自动关闭定时器与 `clear()`
+  - 删除组件级 `show/success/error/.../close_message`、`_set_overlay_visible`、`_cached_message_components` 并行列表；条目部件改走 `add_child/remove_child`
+  - `window.message.*` 行为不变；新增 `MessageItem` 公共导出（`tiny_gui.ui`）
 - **C1a 统一 Message/Notification 条目模型**：
   - 新增 `ui/feedback/_items.py`：`TransientItem`（type/duration/timer_id/visible/on_close）+ `MessageItem`（content/动画/部件/几何）+ `NotificationItem`
   - `Message` 内部由 `List[dict]` 改为 `List[MessageItem]`；`active_messages` / `pending_messages` 元素改为属性访问

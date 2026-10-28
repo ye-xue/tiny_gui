@@ -1,14 +1,13 @@
 """
-Message - 消息提示组件
-轻量级的全局反馈，自动消失
-支持多消息同时显示，新消息排列在旧消息下面
-每个消息可独立设置销毁时间和关闭按钮
+Message - 消息视图组件
+
+显示由 ``MessageService`` 驱动的消息条目；视图只负责条目渲染、布局与进出场动画。
+队列、最大条数、自动关闭定时器由服务层持有（``window.message``）。
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
-from ...core.logger import logger
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -20,30 +19,14 @@ from ._items import MessageItem
 
 class Message(OverlayComponent):
     """
-    消息提示组件
+    消息视图组件
 
-    轻量级的全局反馈，自动消失。
+    通常不直接实例化：使用 ``window.message``（MessageService）获得队列、
+    自动关闭与快捷方法。直接使用视图时通过 ``append_item`` / ``remove_item``
+    管理条目：
 
-    使用示例：
-        # 创建消息管理器（最多同时显示5条）
-        message = Message(max_count=5)
-
-        # 创建无限消息模式（所有消息直接上屏，不排队）
-        message = Message(max_count=0)
-
-        # 显示成功消息（使用默认配置）
-        message.success("操作成功！")
-
-        # 显示错误消息（自定义销毁时间）
-        message.error("操作失败！", duration=5000)
-
-        # 自定义消息（带关闭按钮）
-        message.show("提示信息", type="warning", duration=3000, closable=True)
-
-        # 手动关闭指定消息
-        msg_id = message.show("重要通知", closable=True)
-        message.close_message(msg_id)  # 手动关闭
-
+        view = Message()
+        view.append_item(MessageItem("操作成功", type="success"))
     """
 
     # 默认放置到 message 命名层（由 OverlayComponent 惰性 adopt）；服务视图同层
@@ -55,200 +38,84 @@ class Message(OverlayComponent):
     # 入场动画向上滑入的最大距离（px）：render 的 slide_y = -_SLIDE_DISTANCE * (1 - progress)
     _SLIDE_DISTANCE = 24.0
 
+    # ── 声明式属性（reactive_attr）──
+    position = reactive_attr(default=MessagePosition.TOP, invalidates="layout", enum=MessagePosition)
+    message_spacing = reactive_attr(default=10, invalidates="layout")
+
     def __init__(
         self,
-        duration: int = 3000,
         position: Union[MessagePosition, str] = MessagePosition.TOP,
-        max_count: int = 5,
         spacing: int = 10,
-        closable: bool = False,
         **kwargs,
     ):
         """
         Args:
-            duration: 消息显示时长（毫秒）
             position: 消息显示位置，可选值 TOP/BOTTOM
-            max_count: 最大同时显示消息数，0 表示无限制
             spacing: 消息之间的间距
-            closable: 是否显示关闭按钮
         """
 
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
-        self.active_messages: List[MessageItem] = []
-        self.pending_messages: List[MessageItem] = []
-        self._cached_message_components: List[Component] = []
-        self._timer_id_counter = 0
-        self._message_id_counter = 0
+        self._items: List[MessageItem] = []
         self._layout_dirty = False
+        # 服务在条目真正移除（退出动画结束）后收到通知，用于提升等待队列
+        self.on_item_removed: Optional[Callable[[MessageItem], None]] = None
 
         # property 参数走 setter
-        self.duration = duration
-        self.max_count = max_count
         self.message_spacing = spacing
-        self.default_closable = closable
         self.position = self.convert_enum(position, MessagePosition)
 
-    # ── 声明式属性（reactive_attr）──
-    position = reactive_attr(default=MessagePosition.TOP, invalidates="layout", enum=MessagePosition)
-    duration = reactive_attr(default=3000, invalidates=None)
-    max_count = reactive_attr(default=5, invalidates=None)
-    message_spacing = reactive_attr(default=10, invalidates="layout")
-    default_closable = reactive_attr(default=False, invalidates="repaint")
+    # ── 视图 API（低层操作；策略在 MessageService）──
 
-    # Message 重写 show() 为"显示一条消息"（签名与基类不同，属 §13 文档允许的语义重定义）
-    def show(  # type: ignore[override]
-        self,
-        content: str,
-        type: Union[MessageType, str] = MessageType.INFO,
-        duration: Optional[int] = None,
-        closable: Optional[bool] = None,
-    ) -> int:
-        """
-        显示消息
+    @property
+    def items(self) -> List[MessageItem]:
+        """当前消息条目（只读副本，自顶向下顺序）。"""
+        return list(self._items)
 
-        Args:
-            content: 消息内容
-            type: 消息类型 (success, warning, error, info)
-            duration: 显示时长（毫秒），默认使用构造函数的duration
-            closable: 是否显示关闭按钮，默认使用构造函数的closable配置
-
-        Returns:
-            消息ID，可用于手动关闭消息
-        """
+    def append_item(self, item: MessageItem):
+        """添加一条消息并播放入场动画。"""
         # 惰性采用（O1.3）：首次添加消息时把 Message 采用到 "message" 层
         self._ensure_adopted()
-        # 生成唯一消息ID
-        self._message_id_counter += 1
-        message_id = self._message_id_counter
-
-        # 转换为枚举
-        msg_type = self.convert_enum(type, MessageType)
-
-        msg = MessageItem(
-            content,
-            type=msg_type,
-            duration=duration if duration is not None else self.duration,
-            closable=closable if closable is not None else self.default_closable,
-            id=message_id,
-        )
-
-        # max_count=0 表示无限制，直接显示
-        # max_count>0 时检查是否达到上限
-        if self.max_count == 0 or len(self.active_messages) < self.max_count:
-            self.active_messages.append(msg)
-            self._cached_message_components.extend(self._create_message_component(msg))
-            self._start_msg_anim(msg)
-            self.request_layout()
-        else:
-            # 否则加入等待队列
-            self.pending_messages.append(msg)
-
-        return message_id
-
-    def close_message(self, message_id: int):
-        """
-        手动关闭指定消息
-
-        Args:
-            message_id: 消息ID（由show方法返回）
-        """
-        # 查找并关闭指定消息
-        for msg in self.active_messages:
-            if msg.id == message_id:
-                self._close_message(msg)
-                return
-
-        # 如果不在活跃消息中，检查等待队列
-        for msg in self.pending_messages:
-            if msg.id == message_id:
-                self.pending_messages.remove(msg)
-                return
-
-    def _set_overlay_visible(self, visible: bool) -> None:
-        """浮层宿主驱动显隐：``Message.show()`` 语义是"添加一条消息"，
-        因此这里直接走基类的可见性切换（不新增消息）。"""
-        if visible:
-            OverlayComponent.show(self)
-        else:
-            OverlayComponent.hide(self)
-
-    def success(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
-        """显示成功消息"""
-        return self.show(content, type=MessageType.SUCCESS, duration=duration, closable=closable)
-
-    def warning(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
-        """显示警告消息"""
-        return self.show(content, type=MessageType.WARNING, duration=duration, closable=closable)
-
-    def error(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
-        """显示错误消息"""
-        return self.show(content, type=MessageType.ERROR, duration=duration, closable=closable)
-
-    def info(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
-        """显示信息消息"""
-        return self.show(content, type=MessageType.INFO, duration=duration, closable=closable)
-
-    def _start_auto_close_timer(self, msg: MessageItem):
-        """为指定消息启动自动关闭定时器"""
-        # ✅ 从根窗口获取定时器管理器
-        window = self.get_root_window()
-        timer_manager = getattr(window, "timer_manager", None)
-        if window is None or timer_manager is None:
-            logger.warning("Message: 根窗口中未找到 timer_manager")
-            return
-
-        # ✅ 使用窗口级别的定时器管理器
-        def on_timeout():
-            self._close_message(msg)
-
-        timer_id = timer_manager.set_timer(on_timeout, msg.duration)
-        msg.timer_id = timer_id
-
-    def _stop_auto_close_timer(self, msg: MessageItem):
-        """停止指定消息的自动关闭定时器"""
-        # ✅ 从根窗口获取定时器管理器
-        window = self.get_root_window()
-        timer_manager = getattr(window, "timer_manager", None)
-        if window is not None and timer_manager is not None and msg.timer_id:
-            timer_manager.kill_timer(msg.timer_id)
-            msg.timer_id = None
-
-    def _close_message(self, msg: MessageItem):
-        """关闭指定消息：先播放退出动画，动画结束后再真正移除。
-
-        无动画环境（未挂载/无 AnimationManager，如纯逻辑测试）直接移除，
-        保证 `close_message()` 语义在测试与嵌入式场景下仍是同步的。
-        """
-        if msg.closing:
-            return
-        self._stop_auto_close_timer(msg)
-
-        if msg not in self.active_messages:
-            return
-
-        if not self._start_msg_exit_anim(msg):
-            self._finish_close_message(msg)
-
-    def _finish_close_message(self, msg: MessageItem):
-        """退出动画完成后的真正移除：清理动画/子组件，腾出名额并提升等待消息。"""
-        if msg not in self.active_messages:
-            return
-        self.active_messages.remove(msg)
-        self._stop_msg_anim(msg)
-        for comp in msg.parts.values():
-            if comp in self._cached_message_components:
-                self._cached_message_components.remove(comp)
-        msg.parts = {}
+        self._items.append(item)
+        for comp in self._create_message_parts(item):
+            self.add_child(comp)
+        self._start_msg_anim(item)
         self.request_layout()
 
-        if self.pending_messages and (self.max_count == 0 or len(self.active_messages) < self.max_count):
-            next_msg = self.pending_messages.pop(0)
-            self.active_messages.append(next_msg)
-            self._cached_message_components.extend(self._create_message_component(next_msg))
-            self._start_msg_anim(next_msg)
-            self.request_layout()
+    def remove_item(self, item: MessageItem):
+        """立即移除一条消息（不播放退出动画；供 clear / 服务销毁使用）。"""
+        if item not in self._items:
+            return
+        self._items.remove(item)
+        self._stop_msg_anim(item)
+        for comp in list(item.parts.values()):
+            self.remove_child(comp)
+        item.parts = {}
+        self.request_layout()
+
+    def clear(self):
+        """移除全部消息。"""
+        for item in list(self._items):
+            self.remove_item(item)
+
+    def close_item(self, item: MessageItem):
+        """关闭一条消息：先播放退出动画，结束后移除并通知服务（内部）。"""
+        if item.closing or item not in self._items:
+            return
+        if not self._start_msg_exit_anim(item):
+            self._finish_close_item(item)
+
+    def _finish_close_item(self, item: MessageItem):
+        """退出动画完成后的真正移除：通知服务腾出名额并提升等待消息。"""
+        if item not in self._items:
+            return
+        self.remove_item(item)
+        callback = self.on_item_removed
+        if callback is not None:
+            callback(item)
+
+    # ── 动画 ──
 
     def _start_msg_anim(self, msg: MessageItem):
         """消息入场动画：淡入 + 从上方滑入（无动画环境时直接显示）。"""
@@ -273,7 +140,7 @@ class Message(OverlayComponent):
         """消息退出动画：从当前进度反向播放（淡出 + 向上滑出）。
 
         Returns:
-            True = 已启动退出动画（消息在动画完成前保留在 active_messages）；
+            True = 已启动退出动画（消息在动画完成前保留在 items）；
             False = 无动画环境，调用方应立即真正移除。
         """
         window = self.get_root_window()
@@ -294,7 +161,7 @@ class Message(OverlayComponent):
 
         msg.closing = True
         # 退出动画自然完成时真正移除（stop() 不触发 on_end，不会误移除）
-        ctrl.on_end = lambda m=msg: self._finish_close_message(m)
+        ctrl.on_end = lambda m=msg: self._finish_close_item(m)
         ctrl.reverse()
         am.register(ctrl)
         return True
@@ -323,9 +190,9 @@ class Message(OverlayComponent):
 
     def _handle_close_click(self, msg: MessageItem):
         """处理关闭按钮点击事件"""
-        self._close_message(msg)
+        self.close_item(msg)
 
-    def _create_message_component(self, msg: MessageItem):
+    def _create_message_parts(self, msg: MessageItem) -> List[Component]:
         from ..display import Text
 
         icons = {
@@ -362,32 +229,21 @@ class Message(OverlayComponent):
                 text=msg.content, font_size=theme_manager.current_theme.font_size_base, type="default", wrap=True
             ),
         }
-        parts["icon"].parent = self
-        parts["content"].parent = self
 
         if msg.closable:
             btn = Close(
                 size=14, color=theme_manager.current_theme.text_tertiary, on_click=lambda m=msg: self._handle_close_click(m)
             )
-            btn.parent = self
             parts["close"] = btn
 
         msg.parts = parts
         return list(parts.values())
 
-    @property
-    def children(self) -> List[Component]:
-        """返回所有消息组件"""
-        return self._cached_message_components
-
-    @children.setter
-    def children(self, value):
-        """禁止直接设置"""
-        pass
+    # ── 布局 / 绘制 ──
 
     def get_preferred_size(self, constraints: Optional[BoxConstraints] = None) -> Tuple[float, float]:
         """计算首选尺寸"""
-        if not self.active_messages:
+        if not self._items:
             return (0.0, 0.0)
 
         children = self.children
@@ -410,7 +266,7 @@ class Message(OverlayComponent):
         return (max_width, total_height)
 
     def layout(self, constraints: BoxConstraints) -> tuple:
-        if not self.active_messages:
+        if not self._items:
             return (0, 0)
 
         pad = 8
@@ -422,7 +278,7 @@ class Message(OverlayComponent):
         current_y = float(top_offset)
         max_width = 0.0
 
-        for msg in self.active_messages:
+        for msg in self._items:
             parts = msg.parts
             icon = parts["icon"]
             content = parts["content"]
@@ -469,7 +325,7 @@ class Message(OverlayComponent):
             max_width = max(max_width, msg_width)
             current_y += total_h + self.message_spacing
 
-        if len(self.active_messages) > 0:
+        if len(self._items) > 0:
             current_y -= self.message_spacing
 
         self.width = max_width
@@ -478,17 +334,14 @@ class Message(OverlayComponent):
         return (self.width, self.height)
 
     def render(self, context):
-        if not self.active_messages:
+        if not self._items:
             return
 
         from ...core import Rect
 
         border_radius = theme_manager.current_theme.border_radius
 
-        for msg in self.active_messages:
-            if msg.timer_id is None:
-                self._start_auto_close_timer(msg)
-
+        for msg in self._items:
             # antd 语义：Message 容器用 colorBgElevated + boxShadow，类型色只出现在图标
             bg_color = theme_manager.current_theme.bg_elevated
             shadow_color = theme_manager.current_theme.shadow_medium_color
@@ -528,7 +381,7 @@ class Message(OverlayComponent):
         """
         boxes = [
             (msg.msg_offset_x, msg.msg_offset_y, msg.msg_width, msg.msg_height)
-            for msg in self.active_messages
+            for msg in self._items
             if msg.msg_width > 0 and msg.msg_height > 0
         ]
         if not boxes:
@@ -561,7 +414,7 @@ class Message(OverlayComponent):
         if not self.visible:
             return None
 
-        children = self.children
+        children: List[Component] = self.children
 
         # 确保布局已更新
         if children and hasattr(self, "layout"):

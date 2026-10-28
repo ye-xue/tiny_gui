@@ -111,8 +111,11 @@ class TestVisibilitySemantics:
 
     def test_message_close_renamed(self):
         from tiny_gui.ui import Message
+        from tiny_gui.ui.services.message import MessageService
 
-        assert hasattr(Message, "close_message")
+        # C1b：关闭消息是服务策略；视图不再提供 close_message
+        assert hasattr(MessageService, "close_message")
+        assert not hasattr(Message, "close_message")
         assert not hasattr(Message, "close")
 
     def test_open_property_declared_inline(self):

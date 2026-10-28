@@ -150,6 +150,18 @@ window.notification.notify(title="完成", body="...")
 服务是 **window 级**；页面级浮层用 `owner=page`，页面卸载即销毁。
 可复用组件内部不要调用 `get_current_window().message`。
 
+C1b 起 `Message` 组件是纯视图（`append_item` / `remove_item` / `clear` / `items`）：
+`show / success / warning / error / info / close_message / max_count / duration /
+default_closable` 全部由 `window.message` 提供。直接使用视图时自行创建条目：
+
+```python
+from tiny_gui.ui import Message, MessageItem
+
+view = Message()
+view.append_item(MessageItem("保存成功", type="success"))
+view.remove_item(view.items[0])      # 立即移除（无退出动画）
+```
+
 ## 7. `OverlayComponent` 基类
 
 ```python
@@ -203,7 +215,7 @@ class MyPanel(OverlayComponent):
 | 跨 band 的入栈先后 | 后入栈者在上 | **band 顺序优先**（对齐 Ant Design z-index） |
 | `window.children` | 内容 + 活动浮层 | 仅内容区（浮层用 `overlays`） |
 | `Dialog.visible` | 代理内部 Modal | 动画代理（退出动画期间仍为 True） |
-| `Message.show()` | 添加一条消息 | 保留；宿主显隐走 `_set_overlay_visible` |
+| `Message.show()` | 添加一条消息 | 0.8 收敛后移除；用 `window.message.show(...)` 或视图 `append_item` |
 | 未挂载浮层 `show()` | 静默只切可见性 | 同（挂载后首次布局再 adopt） |
 
 ## 12. 0.8 收敛补充（架构去重）
@@ -230,4 +242,6 @@ class MyPanel(OverlayComponent):
 | `host.content_components / visual_layers` | 内部 `_content_components` / `_visual_layers`（框架与白盒测试使用） | 收窄 |
 | `layer="dropdown"` / `"fixed"` / `"sticky"` | `layer="popover"`（旧名仍可作输入别名，解析到同一层；`layer_for().name` 返回 `popover`，不再有独立 band） | 别名 |
 | `Message.active_messages` / `pending_messages` 元素（dict） | `MessageItem`（属性访问 `item.content` / `item.id` / `item.timer_id`） | 半公开调试面 |
+| `Message.show/success/...`（组件方法） | `window.message.show/success/...`；视图用 `append_item(MessageItem(...))` | 删除 |
+| `Message.max_count/duration/default_closable`（组件配置） | `window.message.max_count/duration/default_closable` | 迁移 |
 | `NotificationItem` 定义位置（`feedback/notification.py`） | `feedback/_items.py`（`from tiny_gui.ui.feedback.notification import NotificationItem` 不变） | 内部迁移 |
