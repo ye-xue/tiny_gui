@@ -26,6 +26,9 @@
 - **A5 状态枚举统一 `ComponentType`**：
   - `ComponentType` 新增 `CONFIRM`；`MessageType` / `DialogType` 变为类型别名（成员值不变）
   - 枚举遍历会看到 `DEFAULT/PRIMARY/CONFIRM` 等额外成员，`isinstance` 对所有 `ComponentType` 成员成立
+- **A6 Dialog 细节清理**：
+  - 删除重复的 `default_layer` 赋值；构造参数 `width=` 改名为 `dialog_width=`（旧参数抛 `TypeError`）
+  - `dialog_type` 保留为 `type` 的旧别名；新增 Dialog 参数契约测试
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有

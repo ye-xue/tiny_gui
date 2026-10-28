@@ -37,9 +37,8 @@ class Dialog(_AnimatedOverlayBase):
     - 声明式开关 ``open=``（Signal getter 自动订阅）
     """
 
-    # 单组件模型（O4.1）：Dialog 自身以默认层 "modal" 采用
-    default_layer = "modal"
-    #: 默认放置层：``Dialog()`` 走 modal 浮层；显式 ``layer=None`` 时内联渲染（O2.1）
+    # 单组件模型（O4.1）：Dialog 自身以默认层 "modal" 采用；
+    # 显式 ``layer=None`` 时内联渲染（O2.1）
     default_layer = "modal"
 
     # ── 声明式属性（reactive_attr）──
@@ -79,7 +78,7 @@ class Dialog(_AnimatedOverlayBase):
         close_on_click_mask: bool = False,
         close_on_esc: bool = True,
         show_close_button: bool = True,
-        width: Optional[int] = None,
+        dialog_width: Optional[int] = None,
         on_confirm: Optional[Callable] = None,
         on_cancel: Optional[Callable] = None,
         on_close: Optional[Callable] = None,
@@ -93,17 +92,19 @@ class Dialog(_AnimatedOverlayBase):
             content: 内容文字
             child: 自定义内容组件，优先级高于 content
             type: 对话框类型，可选值 INFO/SUCCESS/WARNING/ERROR/CONFIRM
-            dialog_type: 对话框类型别名，优先于 type
+            dialog_type: 等价于 ``type``（旧别名，新代码用 ``type``），优先于 type
             close_on_click_mask: 点击遮罩是否关闭
             close_on_esc: 是否支持 ESC 键关闭
             show_close_button: 是否显示关闭按钮
-            width: 对话框宽度，None 时使用主题 modal_width
+            dialog_width: 对话框宽度，None 时使用主题 modal_width
             on_confirm: 确认按钮回调
             on_cancel: 取消按钮回调
             on_close: 关闭回调
             confirm_text: 确认按钮文字
             cancel_text: 取消按钮文字
         """
+        if "width" in kwargs:
+            raise TypeError("Dialog(width=...) 已移除，请改用 dialog_width=...")
         # 例外（§11）：Component.__init__ 的 kwargs 循环会在 super() 期间触发
         # open setter（响应式绑定立即执行一次）；此时 _anim_ctrl/_on_close 尚未就绪，
         # 用就绪标记把初始赋值降级为「只记可见性」，挂载后再走 show/hide 语义。
@@ -120,7 +121,7 @@ class Dialog(_AnimatedOverlayBase):
         self._content = content
         self._show_close_button = show_close_button
         self._close_on_click_mask = close_on_click_mask
-        self._dialog_width = width
+        self._dialog_width = dialog_width
         self._confirm_text = confirm_text
         self._cancel_text = cancel_text
         self._custom_child = child

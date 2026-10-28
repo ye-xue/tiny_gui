@@ -121,7 +121,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A3 | `Visible` 并入 `Show(keep_alive=True)` | 合并实现 | 无 | A8 | `[x]` |
 | A4 | 方向枚举统一 `OverlaySide` | 别名 | 极低 | — | `[x]` |
 | A5 | 状态枚举统一 `ComponentType` | 别名 | 低 | — | `[x]` |
-| A6 | Dialog 细节清理（删 `width`） | 重命名 | 有 | — | `[ ]` |
+| A6 | Dialog 细节清理（删 `width`） | 重命名 | 有 | — | `[x]` |
 | A7 | Message 遗留接口清理 | 删除死代码 | 无 | A8 | `[ ]` |
 | A8 | `OverlayComponent` 迁入 `ui/overlay` | 移动 | 无 | — | `[x]` |
 | A9 | icons 取消星导出 | 收窄导出 | 有（小） | — | `[ ]` |
@@ -371,9 +371,18 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A6. Dialog 细节清理（删除 `width` 参数）
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：去掉重复定义与误导性参数名，为 B2/B3 做准备。
+
+**完成记录（2026-10-28）**
+
+- 删除重复的 `default_layer` 赋值（保留一条，含注释）。
+- 构造参数 `width` → `dialog_width`（不保留兼容）；`Dialog(width=...)` 显式抛 `TypeError`（否则会被基类 kwargs 校验吞成 `ValueError`）。
+- `dialog_type` 保留别名，docstring 标注「等价于 type，新代码用 type」。
+- 新增 `tests/ui/feedback/test_dialog_params.py`（宽度生效 / 主题回退 / TypeError / 单一定义）。
+- 文档：`AGENTS.md` 检查清单新增「尺寸参数命名」行。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5451 passed, 18 skipped。
 
 **现状证据**
 
