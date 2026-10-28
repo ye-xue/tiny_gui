@@ -539,7 +539,7 @@ handle = window.show_overlay(panel2, layer="popover", owner=page)
 | 宿主/句柄 | `release`（= `handle.close()`） | 出层并隐藏，实例与层保留 |
 | 宿主/句柄 | `dispose`（= `handle.dispose()`） | 摘层 + 卸载（终态） |
 | 状态 | `handle.is_open` / `handle.is_adopted` | 组件可见（含退出动画帧）/ 仍在宿主层内 |
-| Message | `Message.close_message(id)` / `window.message.close_message(id)` | 移除一条消息（不是出层） |
+| Message | `window.message.close_message(id)` | 移除一条消息（不是出层；视图不提供该策略方法） |
 
 - **组件级 `hide()` ≠ 句柄级 `close()`**：前者只切可见性，条目仍在层内（`is_adopted=True`）；
   后者 release，出层但保留实例与层。
@@ -568,6 +568,9 @@ window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回�
 
 - 服务是 **per-window** facade，不是全局单例；窗口销毁清理定时器/视图/层条目。
 - 服务创建的条目就是宿主命名层里的普通组件，与自定义浮层共享 z 序。
+- **Message / Notification 采用 service/view 分工**：服务持有队列 / 上限 / 自动关闭定时器
+  策略；组件是纯视图（`Message.append_item` / `Notification.add_item` 只做低层增删，
+  不调度定时器）。直接使用视图时需自行管理关闭时机。
 - 页面级浮层用 `owner=page`；可复用组件内部**禁止** `get_current_window().message` 等。
 - **命令式浮层统一返回 `OverlayHandle`**：`window.dialog.*`、`Dialog.info/success/warning/error/confirm/create`、
   `show_modal` 均返回句柄；组件用 `handle.component`，关闭用 `handle.close()` 或 `component.hide()`
