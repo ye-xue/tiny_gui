@@ -49,7 +49,7 @@ def example_1_signal():
     # .update(updater)：基于旧值更新
     set_count.update(lambda c: c + 5)
     print(f"  update(+5) 后: count={count()}")
-    print("✅ signal 演示完成\n")
+    print("[OK] signal 演示完成\n")
 
 
 def example_2_memo():
@@ -68,7 +68,7 @@ def example_2_memo():
     print(f"  set_count(3) 后: double={double()}, quadruple={quadruple()}")
 
     print(f"  再次读取 quadruple（使用缓存，不重算）: {quadruple()}")
-    print("✅ memo 演示完成\n")
+    print("[OK] memo 演示完成\n")
 
 
 def example_3_multi_and_conditional():
@@ -88,7 +88,7 @@ def example_3_multi_and_conditional():
     set_first("Jane")
     set_count(10)
     print(f"  更新后: {full_name()}，{count()} is {parity()}")
-    print("✅ 多依赖/条件演示完成\n")
+    print("[OK] 多依赖/条件演示完成\n")
 
 
 def example_4_effect():
@@ -125,7 +125,7 @@ def example_4_effect():
     set_count(3)
     stop()
     print(f"  清理函数执行时机: {timers}")
-    print("✅ effect 演示完成\n")
+    print("[OK] effect 演示完成\n")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -148,16 +148,19 @@ def example_5_auto_bind():
     static_label = Text(text="我是静态文本", font_size=14)  # 静态值不订阅
 
     print(f"  姓名: {name_label.text}")
-    print(f"  {level_label.text}")
+    # GUI 文本保留 ⭐（DirectWrite 可渲染）；控制台用 ASCII 替代，避免 GBK 编码错误
+    level_console = level_label.text.replace("⭐", "*")
+    print(f"  {level_console}")
     print(f"  {static_label.text}")
 
     set_name("李雷")
     set_level(5)
     print("  --- 信号更新后 ---")
     print(f"  姓名: {name_label.text}")
-    print(f"  {level_label.text}")
+    level_console = level_label.text.replace("⭐", "*")
+    print(f"  {level_console}")
     print(f"  {static_label.text}（静态值保持不变）")
-    print("✅ 自动订阅演示完成\n")
+    print("[OK] 自动订阅演示完成\n")
 
 
 def example_6_unmount_cleanup():
@@ -176,7 +179,7 @@ def example_6_unmount_cleanup():
     label.unmount()
     set_count(999)
     print(f"  unmount 后 set_count(999): {label.text}（保持不变，不再响应）")
-    print("✅ unmount 清理演示完成\n")
+    print("[OK] unmount 清理演示完成\n")
 
 
 def example_7_bind_api():
@@ -206,7 +209,7 @@ def example_7_bind_api():
     print(f"  重新绑定 other: text={comp.text!r}")
     set_other("切换成功")
     print(f"  set_other 后: text={comp.text!r}")
-    print("✅ bind() 演示完成\n")
+    print("[OK] bind() 演示完成\n")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -232,7 +235,7 @@ def example_8_on_basic():
     )
     print("  （[defer] 创建后未触发 —— 首跳）")
     set_count(9)
-    print("✅ on() 基础演示完成\n")
+    print("[OK] on() 基础演示完成\n")
 
 
 def example_9_on_prev_multi():
@@ -259,7 +262,7 @@ def example_9_on_prev_multi():
     )
     set_width(120)
 
-    print("✅ on() 进阶演示完成\n")
+    print("[OK] on() 进阶演示完成\n")
 
 
 def example_10_on_narrow_cleanup():
@@ -294,7 +297,7 @@ def example_10_on_narrow_cleanup():
     stop()
     set_count(3)
     print(f"  清理时机记录: {logs}")
-    print("✅ on() 收窄/清理演示完成\n")
+    print("[OK] on() 收窄/清理演示完成\n")
 
 
 def example_11_on_component():
@@ -318,7 +321,7 @@ def example_11_on_component():
     label.unmount()
     set_count(99)
     print(f"  unmount 后 set_count(99): {label.text!r}（不再更新）")
-    print("✅ 组件内 on() 演示完成\n")
+    print("[OK] 组件内 on() 演示完成\n")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -349,7 +352,7 @@ def example_12_batch_untrack():
 
     set_count(3)
     print(f"  set_count(3) 后（无依赖不再重跑）: {snapshots}")
-    print("✅ 工具函数演示完成\n")
+    print("[OK] 工具函数演示完成\n")
 
 
 def example_13_is_reactive():
@@ -366,7 +369,7 @@ def example_13_is_reactive():
     print(f"  lambda: 1 (普通函数): is_reactive={is_reactive(lambda: 1)}")
     print()
     print("  组件属性绑定正是靠这套标识自动创建订阅：getter 传给组件即可")
-    print("✅ 响应式标识演示完成\n")
+    print("[OK] 响应式标识演示完成\n")
 
 
 # ═══════════════════════════════════════════════════════════

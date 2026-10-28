@@ -196,7 +196,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E4. 演示控制台编码（emoji print）
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：让演示在默认 GBK 控制台（cp936）下不再因 `print` emoji 崩溃。
 - 证据：
@@ -211,6 +211,8 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   - `PYTHONIOENCODING=gbk uv run python examples/core/demo_reactive.py --no-gui` 等 4 个演示通过；
   - 静态编码测试通过。
 - 备注：不做全局 `sys.stdout.reconfigure`，避免改变用户终端编码。
+- 实现记录（2026-10-28）：AST 扫描确认 4 个文件违规（demo_router / demo_button / demo_reactive / demo_event_priority）；`✅`→`[OK]`、`✓`→`[x]`、优先级图例改为 `[!]/[H]/[N]/[L]/[I]`、`🎨/🎯`→`->`、`•`→`*`。运行时另发现两类非字面量来源：demo_reactive 打印 GUI 文本中的 `⭐`（改为控制台用 `*` 替代，GUI 保留 emoji）、demo_event_priority 把 emoji 放在 `post_event` 日志字符串中（改为 `[L]/[N]/[H]/[!]/[I]`）。新增 `tests/example_smoke/test_demo_console_encoding.py`（103 个示例文件参数化，AST 扫 print 实参/关键字中的全部字符串常量）。
+- 验证：`PYTHONIOENCODING=gbk` 下 `demo_reactive --no-gui`、`demo_event_priority` 退出码 0；`demo_router` / `demo_button` 打印段无编码错误（GUI 阶段超时中止）。
 
 ---
 
@@ -437,6 +439,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 | 日期 | 任务 | 偏差 / 原因 | 处理 |
 |:---|:---|:---|:---|
 | 2026-10-28 | E2 | 注入故障按钮同时触发 source 重拉与手动 refetch，产生两次失败请求与两条 `[BACKGROUND] Task failed` 日志 | 保留手动 refetch 教学（TODO 要求），token 语义下后者胜出；未做去重 |
+| 2026-10-28 | E4 | 全量 pytest 出现 `tests/platform/test_windows_platform_features.py` 剪贴板用例间歇失败（每次不同用例；`tests/platform` 单独重复 3 次全绿） | 判定为本机剪贴板被外部进程占用导致的环境抖动，与本次改动无关；最终全量复跑通过（5607 passed / 18 skipped） |
 
 ---
 

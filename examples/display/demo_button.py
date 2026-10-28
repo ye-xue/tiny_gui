@@ -271,7 +271,7 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("🎨 Button 组件完整演示")
+    print("-> Button 组件完整演示")
     print("=" * 70)
     print()
     print(" 演示内容：")
@@ -286,10 +286,10 @@ if __name__ == "__main__":
     print("  7. 组合使用 - 多参数组合创造丰富效果")
     print("  8. 实际应用场景 - 对话框、工具栏、表单等")
     print()
-    print("🎯 交互说明：")
-    print("  • 鼠标悬停：查看悬停效果")
-    print("  • 鼠标按下：查看按下效果")
-    print("  • 观察对比：不同样式的视觉差异")
+    print("-> 交互说明：")
+    print("  * 鼠标悬停：查看悬停效果")
+    print("  * 鼠标按下：查看按下效果")
+    print("  * 观察对比：不同样式的视觉差异")
     print()
     print("=" * 70)
     print()

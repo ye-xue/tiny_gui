@@ -457,7 +457,7 @@ class LoginPage(Column):
 
     def login(self):
         """模拟登录"""
-        print("✅ 登录成功")
+        print("[OK] 登录成功")
         router = self.get_router()
         if router:
             router.replace("/protected")
@@ -560,7 +560,7 @@ def create_app():
     # 日志守卫（应用到所有路由）
     router.on_navigate(log_guard)
 
-    print(f"✅ 已注册 {len(router._routes)} 个路由")
+    print(f"[OK] 已注册 {len(router._routes)} 个路由")
 
     # 3. 创建路由视图
     router_view = RouterView()
