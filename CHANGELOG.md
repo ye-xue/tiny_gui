@@ -6,6 +6,9 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **C3 Padding/Container 约束计算共享**：
+  - 新增 `ui/layouts/_insets.py`：`normalize_insets` / `deflate_constraints` / `inflate_size`
+  - `Padding` 与 `Container` 的 padding / margin 归一化与约束收缩、尺寸膨胀统一走 helper；继承关系与 shrink-wrap / fill 语义不变
 - **C1c Notification 策略移入 Service**：
   - `Notification` 视图保留条目渲染、hover/关闭按钮命中与布局；`add_item` / `remove_item` 只做低层增删
   - `NotificationService` 持有 `max_count`、自动关闭定时器与条目移除回调；`on_dispose` 只清理服务持有的定时器

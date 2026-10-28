@@ -156,7 +156,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | C1b | Message 策略移入 Service | 结构重构 | 中 | C1a, B1, B2 | `[x]` |
 | C1c | Notification 策略移入 Service + 清理特例 | 结构重构 | 中 | C1b | `[x]` |
 | C2 | 控制流 `Switch` 文档说明 | 仅文档 | 无 | A1 | `[ ]` |
-| C3 | `Padding`/`SizedBox` 约束计算共享 | 内部重构 | 无 | A2 | `[ ]` |
+| C3 | `Padding`/`SizedBox` 约束计算共享 | 内部重构 | 无 | A2 | `[x]` |
 
 ---
 
@@ -1310,9 +1310,20 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### C3. `Padding`/`SizedBox` 约束计算共享
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A2
 - 目标：减少 `Padding` / `Container` 的重复内边距约束计算，同时不改变两者的布局语义。
+
+**完成记录（2026-10-28）**
+
+- 新增 `src/tiny_gui/ui/layouts/_insets.py`：`normalize_insets`（int / 四元组归一化）、`deflate_constraints`（复用 `BoxConstraints.deflate`）、`inflate_size`。
+- `Padding` 的 padding setter / `get_preferred_size` / `layout` 与 `Container` 的 padding、margin setter / `get_preferred_size` / `layout` 改用共享 helper；删除重复的 `isinstance(value, int)` 分支与手写加减。
+- 继承关系与语义不变：`Padding` 仍 shrink-wrap，`Container` 保持填充 / preferred / alignment 行为。
+- 新增 `tests/ui/layouts/test_insets.py`（14 用例：helper 契约 / int↔四元组等价 / margin 归一化 / 语义差异）。
+- 文档：`GUIDE_implementation_patterns.md` §19 增加「Padding 与 Container 语义差异」。
+- 基准：S1_flat_1000 p95 3.23ms（基线 3.61ms）、S3_layout_churn_500 p95 6.32ms（基线 6.77ms），无回归。
+- 偏差：`Container.margin` setter 同步使用 `normalize_insets`（与 padding 完全同构，未改变语义）。
+- 门禁：ruff 0 / mypy 0（207 文件）/ pytest 5496 passed, 18 skipped。
 
 **现状证据**
 
@@ -1437,6 +1448,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 2026-10-28 | 全局验收 | `rg "Dialog\(width="` 仍命中迁移表、`TypeError` 文案与负向测试 | 属文档/断言必需提及；无真实调用点 |
 | 2026-10-28 | B4 | 「两文件减少 300+ 行」目标未完全达成 | 实际 −213 行（新基座 184 行，净 −29）；重复集中在箭头路径/换行，已收敛，其余为内容排版差异 |
 | 2026-10-28 | C1b | `test_message.py` 原组件策略用例迁移到服务测试后总数减少 13 | 策略覆盖保留在 `test_message_service.py`（配置/队列/自动关闭/清理）；未降低覆盖意图 |
+| 2026-10-28 | C3 | `Container.margin` setter 同步使用 `normalize_insets` | 与 padding 完全同构的机械替换，语义不变 |
 
 ---
 
@@ -1461,5 +1473,5 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
 | B | 6 | 6 | 0 |
-| C | 5 | 3 | 0 |
+| C | 5 | 4 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

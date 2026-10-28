@@ -1980,6 +1980,24 @@ def layout(self, constraints: BoxConstraints):
         return size
 ```
 
+### Padding 与 Container 语义差异
+
+`Padding` 与 `Container` **共享 insets 计算**（`ui/layouts/_insets.py` 的
+`normalize_insets` / `deflate_constraints` / `inflate_size`），但**不合并类**：
+
+- `Padding` 是 shrink-wrap：自身尺寸 = 子组件尺寸 + padding；
+- `Container` 在无 `preferred_width` 且父约束有限时填充可用宽度（高度仍由内容决定），
+  并支持 margin / alignment / 额外 constraints；
+- 强行让 `Padding` 继承 `Container` 会改变填充语义，属于禁止操作。
+
+```python
+from tiny_gui.ui.layouts._insets import deflate_constraints, inflate_size, normalize_insets
+
+padding = normalize_insets((8, 12, 8, 12))       # (l, t, r, b)
+child_constraints = deflate_constraints(parent, padding)
+width, height = inflate_size(child_w, child_h, padding)
+```
+
 **为什么只设 offset 不够？**
 
 - `layout()` 返回的只是尺寸元组，不会自动赋值给子组件的 `width`/`height`。

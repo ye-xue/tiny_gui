@@ -9,6 +9,7 @@ from ...platform.rendering import IGraphicsContext
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ContainerAlignment
+from ._insets import deflate_constraints, inflate_size, normalize_insets
 
 
 class LinearGradient:
@@ -127,13 +128,7 @@ class Container(Component):
 
     @padding.setter
     def padding(self, value):
-        if isinstance(value, int):
-            self.padding_left = value
-            self.padding_top = value
-            self.padding_right = value
-            self.padding_bottom = value
-        else:
-            self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = value
+        self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = normalize_insets(value)
         self.request_layout()
 
     @property
@@ -142,13 +137,7 @@ class Container(Component):
 
     @margin.setter
     def margin(self, value):
-        if isinstance(value, int):
-            self.margin_left = value
-            self.margin_top = value
-            self.margin_right = value
-            self.margin_bottom = value
-        else:
-            self.margin_left, self.margin_top, self.margin_right, self.margin_bottom = value
+        self.margin_left, self.margin_top, self.margin_right, self.margin_bottom = normalize_insets(value)
         self.request_layout()
 
     @property
@@ -173,25 +162,19 @@ class Container(Component):
         if not self._children or not self._children[0].visible:
             width = self.preferred_width or 0
             height = self.preferred_height or 0
-            return (
-                width + self.padding_left + self.padding_right + self.margin_left + self.margin_right,
-                height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom,
-            )
+            total_width, total_height = inflate_size(width, height, self.padding)
+            return inflate_size(total_width, total_height, self.margin)
 
         child_w, child_h = self._children[0].get_preferred_size()
 
-        total_width = child_w + self.padding_left + self.padding_right
-        total_height = child_h + self.padding_top + self.padding_bottom
+        total_width, total_height = inflate_size(child_w, child_h, self.padding)
 
         if self.preferred_width is not None:
             total_width = max(total_width, self.preferred_width)
         if self.preferred_height is not None:
             total_height = max(total_height, self.preferred_height)
 
-        total_width += self.margin_left + self.margin_right
-        total_height += self.margin_top + self.margin_bottom
-
-        return (total_width, total_height)
+        return inflate_size(total_width, total_height, self.margin)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 应用额外约束
@@ -210,11 +193,10 @@ class Container(Component):
 
         child = self._children[0]
 
-        available_width = constraints.max_width - self.margin_left - self.margin_right
-        available_height = constraints.max_height - self.margin_top - self.margin_bottom
-
-        content_width = available_width - self.padding_left - self.padding_right
-        content_height = available_height - self.padding_top - self.padding_bottom
+        margin_box = deflate_constraints(constraints, self.margin)
+        content_box = deflate_constraints(margin_box, self.padding)
+        content_width = content_box.max_width
+        content_height = content_box.max_height
 
         if self.preferred_width is not None:
             content_width = min(content_width, self.preferred_width - self.padding_left - self.padding_right)
@@ -291,12 +273,8 @@ class Container(Component):
 
         child.set_bounds_internal(final_child_x, final_child_y, child_width, child_height)
 
-        container_width = (
-            actual_content_width + self.padding_left + self.padding_right + self.margin_left + self.margin_right
-        )
-        container_height = (
-            actual_content_height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom
-        )
+        container_width, container_height = inflate_size(actual_content_width, actual_content_height, self.padding)
+        container_width, container_height = inflate_size(container_width, container_height, self.margin)
 
         if self.preferred_width is not None:
             container_width = self.preferred_width + self.margin_left + self.margin_right
