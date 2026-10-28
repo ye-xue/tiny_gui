@@ -3,6 +3,7 @@
 包含所有用于数据展示的UI组件（不包括表单组件和导航组件）
 """
 
+from . import icons as icons  # 暴露 tiny_gui.ui.display.icons；图标统一从该子模块导入
 from .animated_props import AnimatedProps
 from .avatar import Avatar
 from .badge import Badge
@@ -12,12 +13,10 @@ from .carousel import Carousel
 from .collapse import Collapse, CollapseItem
 from .divider import Divider
 from .icon import Icon
-from .icons import *  # noqa: F401 F403
-from .icons import __all__ as _icon_names
 from .image import Image
 from .progress import Progress
 from .svg import Svg
-from .tag import Tag  # type: ignore[assignment]  # 组件 Tag 覆盖 icons 中的 Tag 图标（同名冲突，按组件语义导出）
+from .tag import Tag
 from .text import Text
 from .timeline import Timeline, TimelineItem
 from .tree import Tree, TreeNode
@@ -45,4 +44,4 @@ __all__ = [
     "Carousel",
     "AnimatedProps",
     "VirtualTable",
-] + list(_icon_names)
+]

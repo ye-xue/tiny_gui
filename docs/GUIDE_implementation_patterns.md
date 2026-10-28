@@ -2056,6 +2056,16 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 `DEFAULT_FALLBACK_FAMILIES` 这些名字。因此 `from ..platform.rendering import Rect`
 在运行时会抛 `ImportError`，从机制上杜绝错误导入源。
 
+**图标统一从 `display.icons` 导入**（A9）：`display` 包不再星导出图标工厂，
+避免 394 个图标名污染公共命名空间与组件名冲突。
+
+```python
+from tiny_gui.ui.display.icons import Home, Close
+# 或
+from tiny_gui.ui.display import icons
+icons.Home
+```
+
 ### 各层导入规范速查
 
 | 所在层 | 导入值类型 | 导入平台接口 | 示例 |

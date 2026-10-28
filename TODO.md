@@ -124,7 +124,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A6 | Dialog 细节清理（删 `width`） | 重命名 | 有 | — | `[x]` |
 | A7 | Message 遗留接口清理 | 删除死代码 | 无 | A8 | `[x]` |
 | A8 | `OverlayComponent` 迁入 `ui/overlay` | 移动 | 无 | — | `[x]` |
-| A9 | icons 取消星导出 | 收窄导出 | 有（小） | — | `[ ]` |
+| A9 | icons 取消星导出 | 收窄导出 | 有（小） | — | `[x]` |
 | A10 | 层默认表去重 | 合并常量 | 无 | A8 | `[x]` |
 | A11 | 删除 `Event.get_data()` | 删除 | 有 | — | `[ ]` |
 | A12 | 收缩 `core.__all__` | 收窄导出 | 极低 | — | `[ ]` |
@@ -513,9 +513,17 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A9. icons 取消星导出
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：阻止 394 个图标工厂污染 `ui.display` 公共命名空间并产生同名冲突。
+
+**完成记录（2026-10-28）**
+
+- `display/__init__.py`：删除 `from .icons import *`、`_icon_names` 拼接与 `Tag` 的 `type: ignore`；改为 `from . import icons`，`__all__` 只保留组件名。
+- 仓库内无 `from tiny_gui.ui.display import <IconName>` 用法（示例已用 `display.icons`），无需迁移。
+- 新增 `tests/ui/display/test_icons_namespace.py`（子模块可访问 / 图标名不再暴露 / `Tag` 是组件）。
+- 文档：`GUIDE_implementation_patterns.md` §20 增加「图标统一从 `display.icons` 导入」。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5454 passed, 18 skipped。
 
 **现状证据**
 

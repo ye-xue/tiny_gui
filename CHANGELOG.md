@@ -32,6 +32,9 @@
 - **A7 Message 遗留接口清理**：
   - 删除 `get_window_manager` / `_create_message_components` / `all_children` 重写
   - 删除 `Message.spacing` / `Message.closable` 别名属性（构造参数不变，内部改用 `message_spacing` / `default_closable`）
+- **A9 icons 取消星导出**：
+  - `ui.display` 不再星导出 394 个图标工厂；`display.__all__` 只含组件名，`display.Tag` 明确为组件
+  - 图标统一从 `tiny_gui.ui.display.icons` 导入；新增 icons 命名空间契约测试
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有
