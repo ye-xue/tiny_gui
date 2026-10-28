@@ -10,6 +10,7 @@
 - **fetch/resource 演示的后台线程边界**：`fetch_flaky` 提为模块级函数，故障标志改为 resource 的 `source`，fetcher 只依赖入参、不再在后台线程读取 Signal；ErrorBoundary 示例恢复「初始拉取成功 → 注入故障 → 重试恢复」的真实行为（E2）
 - **demo_overlay_host dispose 后无法再次显示**：增加 `_new_notice` / `_new_tip` 工厂与 `_overlay_for` 惰性重建，dispose 清空实例引用；「显示 → close → 显示」保持同一实例，「显示 → dispose → 显示」创建新实例（E3）
 - **演示在默认 GBK 控制台崩溃**：`demo_reactive` / `demo_router` / `demo_event_priority` / `demo_button` 的 print 字面量与执行日志 emoji 改为 ASCII 标记（`[OK]` / `[!]` / `->` / `*` 等），GUI Text 中的 emoji 保留；新增 AST 静态编码测试扫描全部示例的 print 字面量（E4）
+- **demo_index 重复 key**：「修改第一项」改为递增编号（`★ 更新 #n`），补充「For 默认 key 为列表值，需唯一」的说明；新增点击序列测试（无重复 key 警告、行数保持 4）（E5）
 
 ### 0.8 架构收敛（冗余概念清理）
 

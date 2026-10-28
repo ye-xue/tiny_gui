@@ -16,14 +16,18 @@ def create_demo_window():
     window = Window(title="Index 按索引复用演示", width=820, height=760)
 
     items, set_items = create_signal(["A", "B", "C", "D"])
+    update_seq = 0
 
     def rotate_left():
         current = items()
         set_items(current[1:] + current[:1])
 
     def update_first():
+        # 递增编号保证值唯一：For 默认 key 是列表值，重复值会触发重复 key 警告
+        nonlocal update_seq
+        update_seq += 1
         current = items()
-        set_items(["★ 更新", *current[1:]])
+        set_items([f"★ 更新 #{update_seq}", *current[1:]])
 
     def append():
         current = items()
@@ -97,6 +101,12 @@ def create_demo_window():
                 type="info",
                 font_size=12,
             ),
+            SizedBox(height=4),
+            Text(
+                text="注意：For 默认以列表值作 key，因此「修改第一项」写入递增编号，避免重复 key",
+                type="info",
+                font_size=12,
+            ),
         ],
         spacing=8,
     )
@@ -113,6 +123,7 @@ if __name__ == "__main__":
     print("演示内容：")
     print("  1. Index：按索引复用行，移动/内容变化时行不重建")
     print("  2. For 对照：keyed 复用（key 未变复用行）")
+    print("  3. For 默认 key 为列表值，修改项使用递增编号避免重复 key")
     print("=" * 70)
     print()
 
