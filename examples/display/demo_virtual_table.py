@@ -1,25 +1,26 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-VirtualTable 虚拟滚动表格 VTable 风格完整演示
+VirtualTable 虚拟滚动表格完整演示
 
 参考: https://visactor.com/vtable
 
 演示内容：
-1. 基础特性 - 列类型系统(text/link/progress/checkbox/radio/sequence/image) + 冻结列 + 排序
-2. 列宽模式 - fixed/auto/min/max + 手动拖拽调整列宽
-3. 响应式数据源 API - create_signal + setter（set_table3_records/set_table4_records）
-4. 行键与选择 - row_key + get_select_records/get_select_keys/get_record_by_key
-5. 提示与空数据 - tooltip(超长省略提示) + empty_tip(空数据提示)
-6. 自定义渲染 - field_format + custom_style + custom_render
-7. 单元格编辑 - 双击编辑 + 校验 + 撤销/重做
-8. 列筛选 - filterable + filter_options + filter_func
-9. 条件格式化 - 数据条/色阶/图标集
-10. 表尾汇总 - summary auto_sum
-11. 密度切换 - compact/comfortable/spacious
-12. 自定义渲染 + 冻结列 - custom_render + frozen_col_count
-13. 分页 + 多列排序 + 行冻结 + scrollbar_mode - pagination/multiple_sort/frozen_row/scrollbar_mode
-14. row_count + row_builder 延迟构建 - 超大数据集虚拟滚动
+1. 入门 - 基础表格 + 斑马纹 + 边框 + 组合表格
+2. 基础特性 - 列类型系统(text/link/progress/checkbox/radio/sequence/image) + 冻结列 + 排序
+3. 列宽模式 - fixed/auto/min/max + 手动拖拽调整列宽
+4. 响应式数据源 API - create_signal + setter（set_table3_records/set_table4_records）
+5. 行键与选择 - row_key + get_select_records/get_select_keys/get_record_by_key
+6. 提示与空数据 - tooltip(超长省略提示) + empty_tip(空数据提示)
+7. 自定义渲染 - field_format + custom_style + custom_render
+8. 单元格编辑 - 双击编辑 + 校验 + 撤销/重做
+9. 列筛选 - filterable + filter_options + filter_func
+10. 条件格式化 - 数据条/色阶/图标集
+11. 表尾汇总 - summary auto_sum
+12. 密度切换 - compact/comfortable/spacious
+13. 自定义渲染 + 冻结列 - custom_render + frozen_col_count
+14. 分页 + 多列排序 + 行冻结 + scrollbar_mode - pagination/multiple_sort/frozen_row/scrollbar_mode
+15. row_count + row_builder 延迟构建 - 超大数据集虚拟滚动
 """
 
 from tiny_gui import (
@@ -648,10 +649,33 @@ def create_demo_window():
             set_table4_records([])
             set_api_info("已清空, 可再次添加")
 
+    # ===== 入门示例数据 =====
+    basic_columns = [
+        TableColumn(key="name", title="姓名", width=120),
+        TableColumn(key="age", title="年龄", width=80, align=TableColumnAlign.CENTER),
+        TableColumn(key="city", title="城市", width=120),
+        TableColumn(key="score", title="分数", width=80, align=TableColumnAlign.CENTER, sortable=True),
+        TableColumn(key="grade", title="等级", width=80, align=TableColumnAlign.CENTER),
+    ]
+
+    basic_data = [
+        {"name": "张三", "age": 25, "city": "北京", "score": 95, "grade": "A"},
+        {"name": "李四", "age": 30, "city": "上海", "score": 88, "grade": "B"},
+        {"name": "王五", "age": 22, "city": "广州", "score": 92, "grade": "A"},
+        {"name": "赵六", "age": 28, "city": "深圳", "score": 78, "grade": "C"},
+        {"name": "孙七", "age": 35, "city": "杭州", "score": 85, "grade": "B"},
+    ]
+
+    basic_more_data = basic_data + [
+        {"name": "周八", "age": 27, "city": "成都", "score": 91, "grade": "A"},
+        {"name": "吴九", "age": 32, "city": "武汉", "score": 76, "grade": "C"},
+        {"name": "郑十", "age": 26, "city": "南京", "score": 89, "grade": "B"},
+    ]
+
     # ===== 构建界面 =====
     content = Column(
         children=[
-            Text(text="VirtualTable VTable 风格演示", font_size=24, bold=True),
+            Text(text="VirtualTable 虚拟滚动表格完整演示", font_size=24, bold=True),
             SizedBox(height=5),
             Text(text="参考: https://visactor.com/vtable", type="info", font_size=12),
             SizedBox(height=5),
@@ -661,8 +685,31 @@ def create_demo_window():
                 font_size=12,
             ),
             SizedBox(height=25),
-            # ===== 1. 完整特性 =====
-            Text(text="1  完整特性演示", font_size=18, bold=True),
+            # ===== 1. 入门 =====
+            Text(text="1  入门：基础表格 / 斑马纹 / 边框", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="columns + records 的最简用法", type="info", font_size=12),
+            SizedBox(height=10),
+            VirtualTable(columns=basic_columns, records=basic_data, row_height=36, header_height=40),
+            SizedBox(height=20),
+            Text(text="stripe=True 启用斑马纹", type="info", font_size=12),
+            SizedBox(height=10),
+            VirtualTable(columns=basic_columns, records=basic_data, stripe=True, row_height=36, header_height=40),
+            SizedBox(height=20),
+            Text(text="border=True 显示单元格边框", type="info", font_size=12),
+            SizedBox(height=10),
+            VirtualTable(columns=basic_columns, records=basic_data, border=True, row_height=36, header_height=40),
+            SizedBox(height=20),
+            Text(text="组合使用：斑马纹 + 边框 + 更多数据（虚拟滚动）", type="info", font_size=12),
+            SizedBox(height=10),
+            VirtualTable(
+                columns=basic_columns, records=basic_more_data, stripe=True, border=True, row_height=36, header_height=40
+            ),
+            SizedBox(height=25),
+            Divider(),
+            SizedBox(height=10),
+            # ===== 2. 完整特性 =====
+            Text(text="2  完整特性演示", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="cell_type: sequence/image/checkbox/radio/progress/link | field_format | custom_style | sortable | resizeable | tooltip | row_key",
@@ -701,8 +748,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 2. 列宽模式 =====
-            Text(text="2  列宽模式 + 手动调整", font_size=18, bold=True),
+            # ===== 3. 列宽模式 =====
+            Text(text="3  列宽模式 + 手动调整", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="width_mode: auto(自适应)/min(吸收剩余)/fixed(固定) | 鼠标拖动标题分割线调整列宽",
@@ -721,8 +768,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 3. 响应式数据源 API =====
-            Text(text="3  响应式数据源 API（setter 接口）", font_size=18, bold=True),
+            # ===== 4. 响应式数据源 API =====
+            Text(text="4  响应式数据源 API（setter 接口）", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="set_table3_records(setter) 追加/插入/删除/更新/替换/清空",
@@ -763,8 +810,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 4. 空数据提示 =====
-            Text(text="4  空数据提示 empty_tip", font_size=18, bold=True),
+            # ===== 5. 空数据提示 =====
+            Text(text="5  空数据提示 empty_tip", font_size=18, bold=True),
             SizedBox(height=8),
             Text(text="empty_tip 配置文字和图标, 无数据时居中显示", type="info", font_size=12),
             SizedBox(height=10),
@@ -785,8 +832,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 5. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总 =====
-            Text(text="5  单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总", font_size=18, bold=True),
+            # ===== 6. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总 =====
+            Text(text="6  单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="双击姓名/年龄单元格编辑 | 点击年龄表头筛选图标筛选 | 分数数据条 | 进度色阶 | 表尾自动求和",
@@ -805,8 +852,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 6. 多级表头 =====
-            Text(text="6  多级表头", font_size=18, bold=True),
+            # ===== 7. 多级表头 =====
+            Text(text="7  多级表头", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="header_groups 列分组表头",
@@ -825,8 +872,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 7. 列拖拽排序 + 列显示隐藏 + 导出CSV =====
-            Text(text="7  列拖拽排序 + 列显示隐藏 + 导出CSV", font_size=18, bold=True),
+            # ===== 8. 列拖拽排序 + 列显示隐藏 + 导出CSV =====
+            Text(text="8  列拖拽排序 + 列显示隐藏 + 导出CSV", font_size=18, bold=True),
             SizedBox(height=8),
             Text(text="拖拽列标题改变列顺序 | 切换列显示/隐藏 | 导出CSV数据", type="info", font_size=12),
             SizedBox(height=10),
@@ -879,8 +926,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 8. 水平滚动 + 动态行高 =====
-            Text(text="8  水平滚动 + 动态行高", font_size=18, bold=True),
+            # ===== 9. 水平滚动 + 动态行高 =====
+            Text(text="9  水平滚动 + 动态行高", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="Shift+滚轮水平滚动多列表格(25列) | row_height_func 动态行高(隔行高低) | 30行数据",
@@ -901,8 +948,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 9. 自定义渲染 + 冻结列 =====
-            Text(text="9  自定义渲染 + 冻结列", font_size=18, bold=True),
+            # ===== 10. 自定义渲染 + 冻结列 =====
+            Text(text="10  自定义渲染 + 冻结列", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="custom_render 返回自定义组件 | frozen_col_count 冻结左侧列 | 可横向滚动查看冻结效果",
@@ -927,8 +974,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 10. 多列排序 + scrollbar_mode + on_click =====
-            Text(text="10  多列排序 + scrollbar_mode + on_click", font_size=18, bold=True),
+            # ===== 11. 多列排序 + scrollbar_mode + on_click =====
+            Text(text="11  多列排序 + scrollbar_mode + on_click", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="multiple_sort 多列排序 | scrollbar_mode='always' | on_row_click/on_cell_click",
@@ -953,8 +1000,8 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 11. row_count + row_builder 延迟构建 =====
-            Text(text="11  row_count + row_builder 延迟构建", font_size=18, bold=True),
+            # ===== 12. row_count + row_builder 延迟构建 =====
+            Text(text="12  row_count + row_builder 延迟构建", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="row_count=500 + row_builder 延迟构建: 只渲染可见行, 适合超大数据集 | 虚拟滚动高效渲染",
@@ -977,7 +1024,7 @@ def create_demo_window():
     )
 
     return Window(
-        title="VirtualTable VTable 风格演示",
+        title="VirtualTable 虚拟滚动表格完整演示",
         width=900,
         height=1000,
         children=[
@@ -988,11 +1035,15 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("VirtualTable VTable 风格演示")
+    print("VirtualTable 虚拟滚动表格完整演示")
     print("参考: https://visactor.com/vtable")
     print("=" * 60)
     print()
-    print("  1. 完整特性演示")
+    print("  1. 入门 - 基础表格 / 斑马纹 / 边框 / 组合表格")
+    print("     - columns + records 最简用法")
+    print("     - stripe 斑马纹 / border 单元格边框")
+    print()
+    print("  2. 完整特性演示")
     print("     - cell_type: sequence/image/checkbox/radio/progress/link")
     print("     - field_format / custom_style 自定义格式化和样式")
     print("     - sortable 三态排序")
@@ -1000,45 +1051,45 @@ if __name__ == "__main__":
     print("     - tooltip 超长省略提示")
     print("     - row_key 行唯一键")
     print()
-    print("  2. 列宽模式")
+    print("  3. 列宽模式")
     print("     - width_mode: auto/min/max/fixed")
     print("     - 拖动标题分割线调整列宽")
     print()
-    print("  3. 响应式数据源 API")
+    print("  4. 响应式数据源 API")
     print("     - set_table3_records / set_table4_records setter")
     print("     - get_select_records / get_select_keys / get_record_by_key")
     print()
-    print("  4. 空数据提示")
+    print("  5. 空数据提示")
     print("     - empty_tip 配置文字和图标")
     print()
-    print("  5. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总")
+    print("  6. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总")
     print("     - 双击编辑 + 校验 + 撤销/重做")
     print("     - 列筛选 filterable + filter_options")
     print("     - 条件格式化: 数据条/色阶/图标集")
     print("     - 表尾汇总 summary auto_sum")
     print()
-    print("  6. 多级表头")
+    print("  7. 多级表头")
     print("     - header_groups 列分组表头")
     print()
-    print("  7. 列拖拽排序 + 列显示隐藏 + 导出CSV")
+    print("  8. 列拖拽排序 + 列显示隐藏 + 导出CSV")
     print("     - move_column 拖拽改变列顺序")
     print("     - set_column_visible 切换列显示/隐藏")
     print("     - export_csv 导出CSV数据")
     print()
-    print("  8. 水平滚动 + 动态行高")
+    print("  9. 水平滚动 + 动态行高")
     print("     - Shift+滚轮水平滚动多列表格")
     print("     - row_height_func 动态行高")
     print()
-    print("  9. 自定义渲染 + 冻结列")
+    print("  10. 自定义渲染 + 冻结列")
     print("     - custom_render 自定义单元格内容")
     print("     - frozen_col_count 冻结前列")
     print()
-    print("  10. 多列排序 + scrollbar_mode + on_click")
+    print("  11. 多列排序 + scrollbar_mode + on_click")
     print("     - multiple_sort 多列排序")
     print("     - scrollbar_mode='always'")
     print("     - on_row_click / on_cell_click")
     print()
-    print("  11. row_count + row_builder 延迟构建")
+    print("  12. row_count + row_builder 延迟构建")
     print("     - row_count=500 row_builder 按需构建")
     print("     - 超大数据集虚拟滚动")
     print()

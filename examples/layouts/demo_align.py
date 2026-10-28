@@ -1,17 +1,21 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Align 对齐布局组件完整演示
+Align / Center 对齐布局组件完整演示
 
 演示内容：
 1. 基本对齐 - 9种对齐方式
 2. 与 Container 对比 - Align vs Container(alignment=...)
 3. 实际应用 - 页面居中布局
+4. width_factor / height_factor
+5. Center - Align 的居中便捷子类
 """
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
     Align,
+    Button,
+    Center,
     Column,
     Container,
     Expanded,
@@ -306,12 +310,114 @@ def create_demo_window():
                 font_size=12,
             ),
             SizedBox(height=30),
+            # ===== 5. Center =====
+            Text(text="5  Center（Align 的居中便捷子类）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="Center(child=...) 等价于 Align(alignment='center')，在水平和垂直方向同时居中",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="基础居中", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=200,
+                                height=100,
+                                color=Color.from_hex("#F0F0F0"),
+                                border_radius=4,
+                                border_color=Color.from_hex("#DCDFE6"),
+                                border_width=1,
+                                child=Center(
+                                    child=Container(
+                                        width=100,
+                                        height=50,
+                                        color=Color.from_hex("#409EFF"),
+                                        border_radius=4,
+                                    ),
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="居中按钮", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=200,
+                                height=100,
+                                color=Color.from_hex("#F0F0F0"),
+                                border_radius=4,
+                                border_color=Color.from_hex("#DCDFE6"),
+                                border_width=1,
+                                child=Center(child=Button(text="居中按钮", type="primary")),
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="整体居中一组组件", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=200,
+                                height=100,
+                                color=Color.from_hex("#F0F0F0"),
+                                border_radius=4,
+                                border_color=Color.from_hex("#DCDFE6"),
+                                border_width=1,
+                                child=Center(
+                                    child=Column(
+                                        children=[
+                                            Text(text="标题文本", font_size=14, bold=True),
+                                            SizedBox(height=5),
+                                            Text(text="描述文本内容", type="info", font_size=12),
+                                        ],
+                                        spacing=0,
+                                        cross_axis_align="center",
+                                    ),
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                ],
+            ),
+            SizedBox(height=15),
+            Text(text="Center 在 Row/Column 中混合使用：只影响 Center 自己的子组件", font_size=14, bold=True),
+            SizedBox(height=8),
+            Container(
+                padding=10,
+                color=Color.from_hex("#F0F0F0"),
+                border_radius=4,
+                child=Row(
+                    children=[
+                        Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
+                        SizedBox(width=10),
+                        Center(
+                            child=Container(width=100, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
+                        ),
+                        SizedBox(width=10),
+                        Container(width=80, height=60, color=Color.from_hex("#E6A23C"), border_radius=4),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="绿色方块在 Row 的交叉轴方向居中，其他方块顶部对齐", type="info", font_size=12),
+            SizedBox(height=30),
         ],
         spacing=0,
     )
 
     window = Window(
-        title="Align 对齐布局组件完整演示",
+        title="Align / Center 对齐布局组件完整演示",
         width=700,
         height=1300,
         children=[ListView(padding=20, child=content)],
@@ -321,13 +427,14 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("Align 对齐布局组件完整演示")
+    print("Align / Center 对齐布局组件完整演示")
     print("=" * 60)
     print()
     print("  1. 9种对齐方式")
     print("  2. Align vs Container(alignment=...)")
     print("  3. 实际应用")
     print("  4. width_factor / height_factor")
+    print("  5. Center - Align 的居中便捷子类")
     print()
     print("=" * 60)
 

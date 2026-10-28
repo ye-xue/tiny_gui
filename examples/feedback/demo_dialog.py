@@ -2,13 +2,15 @@
 # -*- coding: utf-8 -*-
 """
 Dialog 对话框组件完整功能演示
-一、声明式用法：预先创建 + add_child + show()
+一、声明式用法：预先创建 + show()
 二、命令式 API：一行命令弹出（Naive UI useDialog 风格），关闭后自动销毁
-三、裸 Modal：show_modal 无外壳模态遮罩
+三、Modal：组件直用与 show_modal 裸模态遮罩（含 mask_opacity）
 """
 
+from typing import Optional
+
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import Button, Column, Container, Dialog, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, Container, Dialog, ListView, Modal, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback import show_modal
 
@@ -88,6 +90,37 @@ def create_demo_window():
         ),
         type=ComponentType.INFO,
     )
+
+    # ==================== Modal 直用：mask_opacity 控制遮罩透明度 ====================
+    theme = theme_manager.current_theme
+
+    def make_modal(title: str, description: str, opacity: Optional[float]) -> Modal:
+        modal = Modal(
+            child=Container(
+                width=300,
+                height=170,
+                color=theme.bg_elevated,
+                border_radius=theme.border_radius,
+                child=Column(
+                    children=[
+                        Text(text=title, font_size=16, bold=True),
+                        SizedBox(height=10),
+                        Text(text=description),
+                        SizedBox(height=15),
+                        Button(text="关闭", type="primary", on_click=lambda: modal.hide()),
+                    ],
+                    spacing=0,
+                    cross_axis_align="center",
+                ),
+            ),
+            close_on_click=True,
+            mask_opacity=opacity,
+        )
+        return modal
+
+    modal_default = make_modal("Modal 直用", "默认遮罩透明度（主题默认 0.5）", None)
+    modal_light = make_modal("浅色遮罩", "遮罩透明度 0.2", 0.2)
+    modal_dark = make_modal("深色遮罩", "遮罩透明度 0.8", 0.8)
 
     # ==================== 命令式对话框：无需预先创建，调用即弹出 ====================
 
@@ -231,8 +264,32 @@ def create_demo_window():
             SizedBox(height=15),
             Button(text="show_modal 打开裸模态", on_click=open_custom_modal),
             SizedBox(height=30),
+            Text(text="10  Modal 组件直用 + mask_opacity", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Modal 是遮罩组件本身；mask_opacity 控制遮罩透明度，close_on_click 控制点遮罩关闭", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="默认遮罩", type="primary", on_click=lambda: modal_default.show()),
+                    SizedBox(width=10),
+                    Button(
+                        text="浅色遮罩 (0.2)",
+                        type="primary",
+                        plain=True,
+                        on_click=lambda: modal_light.show(),
+                    ),
+                    SizedBox(width=10),
+                    Button(
+                        text="深色遮罩 (0.8)",
+                        type="primary",
+                        plain=True,
+                        on_click=lambda: modal_dark.show(),
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
             Text(
-                text="💡 声明式对话框需预先创建并挂载；命令式对话框关闭后延迟自动销毁，无需手动管理生命周期",
+                text="💡 声明式对话框需预先创建；命令式对话框关闭后延迟自动销毁，无需手动管理生命周期",
                 type="info",
                 font_size=12,
             ),
@@ -269,7 +326,10 @@ if __name__ == "__main__":
     print("  6. 类型命令 - Dialog.info/success/warning/error")
     print("  7. 确认框 - Dialog.confirm（on_confirm/on_cancel 回调）")
     print("  8. 自定义内容 - Dialog.create(child=...)")
+    print()
+    print("三、Modal（遮罩组件）：")
     print("  9. 裸模态 - show_modal(child=...)")
+    print("  10. Modal 组件直用 + mask_opacity（0.2 / 0.8）")
     print()
     print("=" * 70)
     print()

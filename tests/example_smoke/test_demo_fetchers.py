@@ -9,12 +9,11 @@ import threading
 
 import pytest
 
-from examples.core import demo_fetch_app, demo_resource
+from examples.core import demo_fetch_app
 from tiny_gui.core import create_resource, create_root, create_signal
 
 FLAKY_FETCHERS = [
     pytest.param(demo_fetch_app.fetch_flaky, id="demo_fetch_app"),
-    pytest.param(demo_resource.fetch_flaky, id="demo_resource"),
 ]
 
 

@@ -113,7 +113,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 | E6 | 演示文案与实现对齐 | — | `[x]` |
 | E7 | create_resource owner 示范 | E2 | `[x]` |
 | E8 | 示例枚举命名统一 | — | `[x]` |
-| E12 | 第一档演示合并（10 组，92 → 82） | E1–E8 | `[ ]` |
+| E12 | 第一档演示合并（10 组，92 → 82） | E1–E8 | `[x]` |
 | E9 | 示例冒烟矩阵 | E1–E5, E7, E12 | `[ ]` |
 | E10a | 浮层高级 API 演示 | E3, E9 | `[ ]` |
 | E10b | Dynamic / ScrollController / Scrollbar 演示 | E9 | `[ ]` |
@@ -297,7 +297,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E12. 第一档演示合并（10 组，92 → 82）
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：E1–E8
 - 执行位置：E8 之后、E9 之前（E9 的模块清单按本任务完成后的 82 个演示生成）
 - 目标：合并「别名 / 子集 / 共享基座」型重复演示，保留全部独有章节，不降低功能覆盖。
@@ -332,6 +332,12 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   - `uv run ruff check src tests examples`、`uv run mypy src`、`uv run pytest` 全绿。
 - 提交：独立提交 `示例：合并第一档演示（92→82）`。
 - 备注：本任务只做第一档 10 组；pickers、message+notification、avatar+badge+tag 等第二档主题合并留在 §6「本轮不做」。
+- 实现记录（2026-10-28）：
+  - 9 个宿主扩章：`demo_align`（Center 基础/多组件/Row 混用）、`demo_flexible`（Spacer Column 用法 + min_size）、`demo_container`（四边 padding、嵌套 Padding、SizedBox 入门章）、`demo_virtual_table`（Table 入门四小节置顶，原 1–11 顺延为 2–12）、`demo_list_view`（五种模式对比、水平模式、交互指南）、`demo_show`（keep_alive 用 Input 内部状态对比、Visible 等价说明与选择指南）、`demo_dialog`（Modal 直用 + mask_opacity 0.2/0.8）、`demo_fetch_app`（切换/全部完成/添加任务）、新建 `demo_anchored_bubble`（Tooltip 4 章 + Popover 3 章）。
+  - 删除 11 个旧文件、新建 1 个，`examples/demo_*.py` 92 → 82。
+  - 测试同步：`test_demo_resource_owner.py` / `test_demo_fetchers.py` 移除 `demo_resource` 引用，仅保留 `demo_fetch_app`。
+  - 文档同步：`README.md`（resource 路径、effects/control_flow 示例行）、`docs/GUIDE_solid_style.md` resource 行。
+  - 实测：`ruff` 0、`mypy src` 0（207 文件）、`pytest` 5599 passed / 18 skipped；验收 `rg` 无残留。
 
 ---
 
@@ -465,4 +471,4 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
-| E | 14（E1–E9、E10a–E10c、E11、E12） | 8 | 0 |
+| E | 14（E1–E9、E10a–E10c、E11、E12） | 9 | 0 |

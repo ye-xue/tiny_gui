@@ -73,7 +73,7 @@ python examples/core/demo_reactive.py
 python examples/core/demo_store.py
 
 # createResource 异步数据示例（推荐）⭐ Suspense + ErrorBoundary
-python examples/core/demo_resource.py
+python examples/core/demo_fetch_app.py
 
 # 生命周期示例（推荐）
 python examples/core/demo_lifecycle.py
@@ -123,8 +123,8 @@ python examples/core/demo_context.py
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
 | `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
-| `examples/control_flow/` | Show、Switch+Match、For、Index | `demo_show.py`, `demo_for.py`, `demo_index.py` |
-| `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled、Visible | `demo_effects.py`, `demo_visible.py` |
+| `examples/control_flow/` | Show（含 keep_alive / Visible 等价写法）、Switch+Match、For、Index | `demo_show.py`, `demo_for.py`, `demo_index.py` |
+| `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled | `demo_effects.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
 | `examples/platform/` | 渲染、系统托盘/自启动、窗口特性（光标/DPI/刷新率） | `demo_rendering.py`, `demo_system.py`, `demo_window.py` |
 

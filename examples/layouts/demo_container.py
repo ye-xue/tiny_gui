@@ -2,15 +2,18 @@
 # -*- coding: utf-8 -*-
 """
 Container 通用容器组件完整功能演示
-展示背景色、边框、圆角、内边距、固定尺寸等效果
+展示背景色、边框、圆角、内边距、固定尺寸等效果；
+同时覆盖 Padding 的四边设置/嵌套与 SizedBox 的间距/约束用法。
 """
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
+    Button,
     Column,
     Container,
     LinearGradient,
     ListView,
+    Padding,
     RadialGradient,
     Row,
     SizedBox,
@@ -94,6 +97,44 @@ def create_demo_window():
             ),
             SizedBox(height=5),
             Text(text="灰色容器 padding=20，内部蓝色方块", type="info", font_size=12),
+            SizedBox(height=20),
+            Text(text="四边分别设置：padding=(left, top, right, bottom)", font_size=14, bold=True),
+            SizedBox(height=8),
+            Container(
+                padding=(10, 20, 30, 40),
+                color=Color.from_hex("#F0F0F0"),
+                border_color=Color.from_hex("#DCDFE6"),
+                border_width=1,
+                border_radius=4,
+                child=Container(width=200, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
+            ),
+            SizedBox(height=5),
+            Text(text="padding=(10, 20, 30, 40) 按左/上/右/下分别生效", type="info", font_size=12),
+            SizedBox(height=20),
+            Text(text="嵌套 Padding：多层内边距叠加", font_size=14, bold=True),
+            SizedBox(height=8),
+            Padding(
+                padding=15,
+                child=Container(
+                    color=Color.from_hex("#F0F0F0"),
+                    border_color=Color.from_hex("#DCDFE6"),
+                    border_width=1,
+                    border_radius=4,
+                    child=Padding(
+                        padding=15,
+                        child=Container(
+                            color=Color.from_hex("#E8F4FD"),
+                            border_color=Color.from_hex("#409EFF"),
+                            border_width=1,
+                            border_radius=4,
+                            child=Padding(
+                                padding=15,
+                                child=Text(text="多层 Padding 嵌套", font_size=14),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
             SizedBox(height=30),
             Text(text="5  子组件对齐", font_size=18, bold=True),
             SizedBox(height=10),
@@ -373,12 +414,103 @@ def create_demo_window():
                 font_size=12,
             ),
             SizedBox(height=30),
+            # ===== 10. SizedBox =====
+            Text(text="10  SizedBox 固定尺寸盒子", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="SizedBox 占位或包裹子组件：作为间距、约束尺寸、仅固定单边", type="info", font_size=12),
+            SizedBox(height=15),
+            Text(text="作为间距使用", font_size=14, bold=True),
+            SizedBox(height=8),
+            Row(
+                children=[
+                    Container(width=50, height=50, color=Color.from_hex("#409EFF"), border_radius=4),
+                    SizedBox(width=30),
+                    Container(width=50, height=50, color=Color.from_hex("#67C23A"), border_radius=4),
+                    SizedBox(width=30),
+                    Container(width=50, height=50, color=Color.from_hex("#E6A23C"), border_radius=4),
+                ]
+            ),
+            SizedBox(height=5),
+            Text(text="水平间距 SizedBox(width=30)；垂直方向同理用 SizedBox(height=...)", type="info", font_size=12),
+            SizedBox(height=20),
+            Text(text="包裹子组件并限制尺寸", font_size=14, bold=True),
+            SizedBox(height=8),
+            Row(
+                children=[
+                    SizedBox(
+                        width=120,
+                        height=80,
+                        child=Container(
+                            color=Color.from_hex("#409EFF"),
+                            border_radius=4,
+                            alignment=ContainerAlignment.CENTER,
+                            child=Text(text="120x80", font_size=12, type="primary"),
+                        ),
+                    ),
+                    SizedBox(width=15),
+                    SizedBox(
+                        width=80,
+                        height=80,
+                        child=Container(
+                            color=Color.from_hex("#67C23A"),
+                            border_radius=4,
+                            alignment=ContainerAlignment.CENTER,
+                            child=Text(text="80x80", font_size=12, type="primary"),
+                        ),
+                    ),
+                    SizedBox(width=15),
+                    SizedBox(
+                        width=100,
+                        height=100,
+                        child=Container(
+                            color=Color.from_hex("#E6A23C"),
+                            border_radius=4,
+                            alignment=ContainerAlignment.CENTER,
+                            child=Text(text="100x100", font_size=12, type="primary"),
+                        ),
+                    ),
+                ]
+            ),
+            SizedBox(height=20),
+            Text(text="约束 Button 尺寸", font_size=14, bold=True),
+            SizedBox(height=8),
+            Row(
+                children=[
+                    SizedBox(width=200, height=48, child=Button(text="200x48 宽按钮")),
+                    SizedBox(width=15),
+                    SizedBox(width=100, height=32, child=Button(text="100x32")),
+                    SizedBox(width=15),
+                    SizedBox(width=80, height=80, child=Button(text="80x80")),
+                ]
+            ),
+            SizedBox(height=20),
+            Text(text="仅固定单边", font_size=14, bold=True),
+            SizedBox(height=8),
+            Column(
+                children=[
+                    Text(text="仅固定宽度：SizedBox(width=300)"),
+                    SizedBox(height=8),
+                    SizedBox(
+                        width=300,
+                        child=Container(height=40, color=Color.from_hex("#409EFF"), border_radius=4),
+                    ),
+                    SizedBox(height=15),
+                    Text(text="仅固定高度：SizedBox(height=60)"),
+                    SizedBox(height=8),
+                    SizedBox(
+                        height=60,
+                        child=Container(width=200, color=Color.from_hex("#67C23A"), border_radius=4),
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
 
     window = Window(
-        title="Container 通用容器组件完整演示",
+        title="Container / Padding / SizedBox 容器组件完整演示",
         width=800,
         height=1100,
         children=[
@@ -390,19 +522,20 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("Container 通用容器组件完整演示")
+    print("Container / Padding / SizedBox 容器组件完整演示")
     print("=" * 70)
     print()
     print("演示内容：")
     print("  1. 背景色")
     print("  2. 边框")
     print("  3. 圆角")
-    print("  4. 内边距")
+    print("  4. 内边距（含四边分别设置、嵌套 Padding）")
     print("  5. 子组件对齐")
     print("  6. 外边距 (margin)")
     print("  7. 固定尺寸")
     print("  8. 渐变背景 (gradient)")
     print("  9. 额外约束 (constraints)")
+    print("  10. SizedBox（间距 / 包裹约束 / 单边固定）")
     print()
     print("=" * 70)
     print()

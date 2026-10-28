@@ -9,6 +9,7 @@ Flexible + Expanded + Spacer 弹性布局示例
 3. Spacer - 弹性空白间距
 4. flex 比例分配 - 多个弹性子组件按比例分配空间
 5. 混合使用 - 弹性元素与非弹性元素组合
+6. Spacer 的 Column 用法与最小尺寸（min_size）
 """
 
 from tiny_gui.core import Color
@@ -234,6 +235,67 @@ def create_demo_window():
             SizedBox(height=10),
             Text(
                 text="Spacer(flex=1) 和 Spacer(flex=2) 按比例撑开三个方块，实现弹性间距",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=20),
+            Text(text="Spacer 基本使用：左侧固定，Spacer 占据中间，右侧固定", font_size=14, bold=True),
+            SizedBox(height=8),
+            Container(
+                padding=10,
+                color=Color.from_hex("#F0F0F0"),
+                border_radius=4,
+                child=Row(
+                    children=[
+                        Container(width=60, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
+                        Spacer(),
+                        Container(width=80, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="Spacer() 默认 flex=1，把右侧方块推到最右", type="info", font_size=12),
+            SizedBox(height=20),
+            Text(text="Spacer 在 Column 中使用：垂直方向弹性分配", font_size=14, bold=True),
+            SizedBox(height=8),
+            Container(
+                height=200,
+                padding=10,
+                color=Color.from_hex("#F0F0F0"),
+                border_radius=4,
+                child=Column(
+                    children=[
+                        Container(height=40, color=Color.from_hex("#409EFF"), border_radius=4),
+                        Spacer(),
+                        Container(height=40, color=Color.from_hex("#67C23A"), border_radius=4),
+                        Spacer(flex=2),
+                        Container(height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
+                    ],
+                    main_axis_size="max",
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="三个容器之间有两个 Spacer，比例 1:2", type="info", font_size=12),
+            SizedBox(height=20),
+            Text(text="Spacer 最小尺寸 (min_size)", font_size=14, bold=True),
+            SizedBox(height=8),
+            Container(
+                padding=10,
+                color=Color.from_hex("#F0F0F0"),
+                border_radius=4,
+                child=Row(
+                    children=[
+                        Container(width=50, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
+                        Spacer(min_size=30),
+                        Container(width=50, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
+                        Spacer(min_size=30),
+                        Container(width=50, height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(
+                text="min_size 设置 Spacer 的最小尺寸：剩余空间不足时仍至少保留 30px",
                 type="info",
                 font_size=12,
             ),

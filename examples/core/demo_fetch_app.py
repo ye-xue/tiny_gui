@@ -4,8 +4,8 @@ Solid 风格异步应用（createResource + Suspense + ErrorBoundary showcase）
 用法：
     python examples/core/demo_fetch_app.py
 
-演示：后台 fetcher + 主线程回填 / Suspense pending 切换 / 乐观 mutate /
-source 驱动重拉 / ErrorBoundary 注入故障与恢复
+演示：后台 fetcher + 主线程回填 / Suspense pending 切换 / 乐观 mutate
+（切换 / 全部完成 / 添加任务）/ source 驱动重拉 / ErrorBoundary 注入故障与恢复
 """
 
 import time
@@ -54,7 +54,7 @@ def fetch_flaky(fail_mode: bool) -> str:
 class TodoListView(Column):
     """任务列表：data 为 resource 句柄（可调用），memo 派生渲染数据"""
 
-    def __init__(self, data, **kwargs):
+    def __init__(self, data, on_toggle, **kwargs):
         items = create_memo(lambda: list(data() or []))
         count = create_memo(lambda: f"共 {len(items())} 项")
         super().__init__(
@@ -62,7 +62,16 @@ class TodoListView(Column):
                 For(
                     each=items,
                     key=lambda item: item["id"],
-                    builder=lambda item: Text(text=f"• {'✓' if item['done'] else '○'} {item['text']}", font_size=16),
+                    builder=lambda item: Row(
+                        children=[
+                            Text(
+                                text=create_memo(lambda: f"• {'✓' if item['done'] else '○'} {item['text']}"),
+                                font_size=16,
+                            ),
+                            SizedBox(width=8),
+                            Button(text="切换", on_click=lambda: on_toggle(item)),
+                        ]
+                    ),
                 ),
                 SizedBox(height=6),
                 Text(text=count, font_size=12, type="info"),
@@ -102,8 +111,19 @@ class ResourceHost(Column):
             lambda: f"loading={todos.loading()}  error={todos.error()}  state={todos.state}"
         )
 
+        def toggle_todo(item):
+            # 乐观更新：本地立即生效，不触发请求
+            todos_controls.mutate(
+                [{**t, "done": not t["done"]} if t["id"] == item["id"] else t for t in todos()]
+            )
+
         def optimistic_mark_all():
             todos_controls.mutate([{**t, "done": True} for t in todos()])
+
+        def add_todo():
+            todos_controls.mutate(
+                todos() + [{"id": len(todos()) + 1, "text": f"新任务 {len(todos()) + 1}", "done": False}]
+            )
 
         holder = {}
 
@@ -135,12 +155,14 @@ class ResourceHost(Column):
                     Button(text="重新拉取", on_click=todos_controls.refetch),
                     SizedBox(width=8),
                     Button(text="全部完成（乐观 mutate）", on_click=optimistic_mark_all),
+                    SizedBox(width=8),
+                    Button(text="添加任务（乐观 mutate）", on_click=add_todo),
                 ]
             ),
             SizedBox(height=10),
             Suspense(
                 fallback=lambda: Text(text="⏳ 列表加载中（Suspense fallback）...", type="info", font_size=16),
-                child=lambda: TodoListView(data=todos),
+                child=lambda: TodoListView(data=todos, on_toggle=toggle_todo),
             ),
             SizedBox(height=8),
             Text(text=state_text, font_size=12, type="info"),

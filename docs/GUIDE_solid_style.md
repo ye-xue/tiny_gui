@@ -478,6 +478,6 @@ Overlay(child=Modal(title="浮层"), layer="modal")
 | 异步应用（resource/Suspense/ErrorBoundary） | `examples/core/demo_fetch_app.py` |
 | Context 注入 + createSelector | `examples/core/demo_context.py` |
 | store 基础 | `examples/core/demo_store.py` |
-| resource 基础 | `examples/core/demo_resource.py` |
+| resource 基础 | `examples/core/demo_fetch_app.py` |
 | 控制流（Show/Switch+Match/For/Index） | `examples/control_flow/` |
 | 响应式原语深入 | `docs/GUIDE_reactive.md` |
