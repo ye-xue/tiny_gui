@@ -82,6 +82,14 @@ mypy:   0 错误（202 文件）
 pytest: 5427 passed, 18 skipped（23.71s）
 ```
 
+**A 批次完成实测（2026-10-28）：**
+
+```text
+ruff:   0 错误
+mypy:   0 错误（203 文件，portal.py 删除）
+pytest: 5455 passed, 18 skipped（19.45s）
+```
+
 ### 1.5 状态图例
 
 - `[ ]` 待开始
@@ -1321,7 +1329,11 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 | 日期 | 任务 | 偏差 / 原因 | 处理 |
 |:---|:---|:---|:---|
-|  |  |  |  |
+| 2026-10-28 | A2 | `GUIDE_layout.md` 无 `Center` 章节 | 改在 `README.md` 组件表与 `center.py` docstring 标注 `Align(CENTER)` 别名 |
+| 2026-10-28 | A3 | 多 children 的 `Column` 默认 `MAX/CENTER` 会改变旧 `Visible` 的 shrink-wrap/左对齐 | 显式传 `main_axis_size=MIN, cross_axis_align=START` 保持旧语义 |
+| 2026-10-28 | A6 | 基类 kwargs 校验会把 `width=` 报成 `ValueError` | `Dialog.__init__` 显式抛 `TypeError`（按 D2） |
+| 2026-10-28 | A12 | 既有用例 `test_repeated_show_hide_is_stable` 依赖墙钟帧间隔（flaky） | 独立 `测试：` 提交，改为固定大步长推进动画帧 |
+| 2026-10-28 | 全局验收 | `rg "Dialog\(width="` 仍命中迁移表、`TypeError` 文案与负向测试 | 属文档/断言必需提及；无真实调用点 |
 
 ---
 
