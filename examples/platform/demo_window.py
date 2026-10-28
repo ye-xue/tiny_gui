@@ -122,7 +122,7 @@ def demo_window_features():
     _drag_start_window = (0, 0)
 
     def on_btn_mouse_down(event):
-        mouse = event.get_data()
+        mouse = event.mouse
         if not mouse or not mouse.is_left_button:
             return
         nonlocal _drag_start_cursor, _drag_start_window
@@ -146,7 +146,7 @@ def demo_window_features():
             win.move_to(new_x, new_y)
 
     def on_btn_mouse_up(event):
-        mouse = event.get_data()
+        mouse = event.mouse
         if not mouse or not mouse.is_left_button:
             return
         if win.focus_manager.get_mouse_capture() == follow_btn:

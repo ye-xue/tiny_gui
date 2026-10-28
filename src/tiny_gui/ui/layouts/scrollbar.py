@@ -442,7 +442,7 @@ class Scrollbar(Component):
         if self.mode == ScrollbarMode.NEVER:
             return
 
-        mouse_data = event.get_data()
+        mouse_data = event.mouse
 
         if self.max_scroll > 0:
             delta = mouse_data.wheel_delta if hasattr(mouse_data, "wheel_delta") else 0

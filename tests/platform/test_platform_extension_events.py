@@ -184,7 +184,7 @@ def test_drop_files_event_type_wrapper():
     ev = DropFilesInputEvent(EventType.DROP_FILES, data)
     assert ev.type == EventType.DROP_FILES
     assert ev.drop is data
-    assert ev.get_data() is data
+    assert not hasattr(ev, "get_data")
 
 
 def test_dpi_changed_event_type_wrapper():
@@ -192,7 +192,7 @@ def test_dpi_changed_event_type_wrapper():
     ev = DpiChangedInputEvent(EventType.DPI_CHANGED, data)
     assert ev.type == EventType.DPI_CHANGED
     assert ev.dpi is data
-    assert ev.get_data() is data
+    assert not hasattr(ev, "get_data")
 
 
 def test_monitor_changed_event_type_wrapper():
@@ -200,7 +200,7 @@ def test_monitor_changed_event_type_wrapper():
     ev = MonitorChangedInputEvent(EventType.MONITOR_CHANGED, data)
     assert ev.type == EventType.MONITOR_CHANGED
     assert ev.monitor is data
-    assert ev.get_data() is data
+    assert not hasattr(ev, "get_data")
 
 
 def test_event_wrapper_inherits_event():
@@ -220,7 +220,7 @@ def test_window_move_event_via_existing_wrapper():
     assert ev.type == EventType.WINDOW_MOVE
     assert ev.window.x == 100
     assert ev.window.y == 200
-    assert ev.get_data() is win
+    assert not hasattr(ev, "get_data")
 
 
 def test_window_destroy_event_via_existing_wrapper():

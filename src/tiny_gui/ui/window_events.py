@@ -51,7 +51,7 @@ class WindowEventRouter:
 
         # ✅ 对于鼠标事件，先查找目标组件
         if isinstance(event, MouseInputEvent):
-            mouse_data = event.get_data()
+            mouse_data = event.mouse
             if mouse_data:
                 target = None
 
@@ -161,7 +161,7 @@ class WindowEventRouter:
             return
 
         elif event.type == EventType.WINDOW_MOVE:
-            data = event.get_data() if hasattr(event, "get_data") else None
+            data = event.window
             if data and window.on_window_move:
                 # 回调签名：(x: int, y: int) 逻辑像素客户区坐标
                 window.on_window_move(data.x, data.y)
@@ -169,7 +169,7 @@ class WindowEventRouter:
             return
 
         elif event.type == EventType.DROP_FILES:
-            data = event.get_data()
+            data = event.drop
             if data and window.on_drop_files:
                 # 回调签名：(files: List[str], x: int, y: int) 客户区逻辑像素坐标
                 window.on_drop_files(data.files, data.x, data.y)
@@ -177,7 +177,7 @@ class WindowEventRouter:
             return
 
         elif event.type == EventType.DPI_CHANGED:
-            data = event.get_data()
+            data = event.dpi
             if data:
                 # ✅ DPI 变化：标记重布局 + 强制重测文本（缓存测量失效）
                 window._needs_layout = True
@@ -191,7 +191,7 @@ class WindowEventRouter:
             return
 
         elif event.type == EventType.MONITOR_CHANGED:
-            data = event.get_data()
+            data = event.monitor
             if data and window.on_monitor_changed:
                 # 回调签名：(monitor_id, reason: str)；monitor_id 为 MonitorInfo.id
                 # reason ∈ {"window_moved", "display_change"}

@@ -7,7 +7,7 @@
 由 WindowsWindow 负责 Windows 消息转换和事件投递。
 """
 
-from abc import ABC, abstractmethod
+from abc import ABC
 from enum import Enum, auto
 from typing import Any, List, Literal, Optional, final
 
@@ -456,11 +456,6 @@ class Event(ABC):
         self.raw_x: float = 0.0
         self.raw_y: float = 0.0
 
-    @abstractmethod
-    def get_data(self) -> Any:
-        """获取事件数据"""
-        pass
-
     def stop_propagation(self):
         """停止事件传播（阻止冒泡）"""
         self._stopped = True
@@ -531,9 +526,6 @@ class MouseInputEvent(Event):
         self.raw_x = float(mouse_data.x)
         self.raw_y = float(mouse_data.y)
 
-    def get_data(self) -> MouseEvent:
-        return self.mouse
-
 
 class KeyInputEvent(Event):
     """键盘事件"""
@@ -541,9 +533,6 @@ class KeyInputEvent(Event):
     def __init__(self, event_type: EventType, key_data: KeyEvent, source=None):
         super().__init__(event_type, source)
         self.key = key_data
-
-    def get_data(self) -> KeyEvent:
-        return self.key
 
 
 class WindowInputEvent(Event):
@@ -553,9 +542,6 @@ class WindowInputEvent(Event):
         super().__init__(event_type, source)
         self.window = window_data
 
-    def get_data(self) -> WindowEvent:
-        return self.window
-
 
 class FocusInputEvent(Event):
     """焦点事件"""
@@ -564,9 +550,6 @@ class FocusInputEvent(Event):
         super().__init__(event_type, source)
         self.focus = focus_data
 
-    def get_data(self) -> FocusEvent:
-        return self.focus
-
 
 class ScrollInputEvent(Event):
     """滚动事件"""
@@ -574,9 +557,6 @@ class ScrollInputEvent(Event):
     def __init__(self, event_type: EventType, scroll_data: ScrollEvent, source=None):
         super().__init__(event_type, source)
         self.scroll = scroll_data
-
-    def get_data(self) -> ScrollEvent:
-        return self.scroll
 
 
 class DropFilesInputEvent(Event):
@@ -589,9 +569,6 @@ class DropFilesInputEvent(Event):
         self.raw_x = float(drop_data.x)
         self.raw_y = float(drop_data.y)
 
-    def get_data(self) -> DropFilesEvent:
-        return self.drop
-
 
 class DpiChangedInputEvent(Event):
     """DPI 变化事件"""
@@ -599,9 +576,6 @@ class DpiChangedInputEvent(Event):
     def __init__(self, event_type: EventType, dpi_data: DpiChangedEvent, source=None):
         super().__init__(event_type, source)
         self.dpi = dpi_data
-
-    def get_data(self) -> DpiChangedEvent:
-        return self.dpi
 
 
 class MonitorChangedInputEvent(Event):
@@ -611,18 +585,12 @@ class MonitorChangedInputEvent(Event):
         super().__init__(event_type, source)
         self.monitor = monitor_data
 
-    def get_data(self) -> MonitorChangedEvent:
-        return self.monitor
-
 
 class PaintEvent(Event):
     """绘制事件"""
 
     def __init__(self, source=None):
         super().__init__(EventType.PAINT, source)
-
-    def get_data(self) -> None:
-        return None
 
 
 class CustomEvent(Event):
@@ -632,9 +600,6 @@ class CustomEvent(Event):
         super().__init__(EventType.CUSTOM, source)
         self.name = name
         self.custom_data = data
-
-    def get_data(self) -> Any:
-        return self.custom_data
 
 
 class ImePurpose(Enum):

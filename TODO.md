@@ -126,7 +126,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A8 | `OverlayComponent` 迁入 `ui/overlay` | 移动 | 无 | — | `[x]` |
 | A9 | icons 取消星导出 | 收窄导出 | 有（小） | — | `[x]` |
 | A10 | 层默认表去重 | 合并常量 | 无 | A8 | `[x]` |
-| A11 | 删除 `Event.get_data()` | 删除 | 有 | — | `[ ]` |
+| A11 | 删除 `Event.get_data()` | 删除 | 有 | — | `[x]` |
 | A12 | 收缩 `core.__all__` | 收窄导出 | 极低 | — | `[ ]` |
 | A13 | `palette.alpha/mix` 退出公共导出 | 收窄导出 | 极低 | — | `[ ]` |
 | A14 | `CHART_*` 常量 | **不做** | 无 | — | `[-]` |
@@ -602,9 +602,17 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### A11. 删除 `Event.get_data()`
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：事件数据只保留类型化属性一条访问路径。
+
+**完成记录（2026-10-28）**
+
+- 删除 `Event.get_data()` 抽象方法与 10 个子类实现；`CustomEvent` 统一用 `custom_data`。
+- 替换全部调用点：`window_events.py`（mouse/window/drop/dpi/monitor）、`scrollbar`、`disabled`（`getattr(event, "mouse", None)`）、`input` / `text`（`event.mouse`）、`examples/platform/demo_window.py`。
+- 测试同步改为断言 `get_data` 已不存在；`rg "get_data\(\)" src examples tests` 无结果。
+- 文档原本未提及 `get_data()`，无需改动。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5454 passed, 18 skipped。
 
 **现状证据**
 

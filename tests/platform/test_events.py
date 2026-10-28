@@ -219,7 +219,7 @@ def test_scroll_event_creation():
 def test_paint_event():
     event = PaintEvent()
     assert event.type == EventType.PAINT
-    assert event.get_data() is None
+    assert not hasattr(event, "get_data")
 
 
 # ==================== CustomEvent ====================
@@ -229,7 +229,7 @@ def test_custom_event():
     event = CustomEvent("my_event", data={"key": "value"})
     assert event.name == "my_event"
     assert event.custom_data == {"key": "value"}
-    assert event.get_data() == {"key": "value"}
+    assert not hasattr(event, "get_data")
 
 
 # ==================== Typed Event Wrappers ====================
@@ -241,7 +241,7 @@ def test_mouse_event_type():
     assert event.type == EventType.MOUSE_DOWN
     assert event.mouse.x == 100
     assert event.mouse.y == 200
-    assert event.get_data() is mouse
+    assert not hasattr(event, "get_data")
 
 
 def test_key_event_type():
@@ -249,7 +249,7 @@ def test_key_event_type():
     event = KeyInputEvent(EventType.KEY_DOWN, key)
     assert event.type == EventType.KEY_DOWN
     assert event.key.key_code == 65
-    assert event.get_data() is key
+    assert not hasattr(event, "get_data")
 
 
 def test_window_event_type():
@@ -257,7 +257,7 @@ def test_window_event_type():
     event = WindowInputEvent(EventType.WINDOW_RESIZE, win)
     assert event.type == EventType.WINDOW_RESIZE
     assert event.window.width == 800
-    assert event.get_data() is win
+    assert not hasattr(event, "get_data")
 
 
 def test_focus_event_type():
@@ -265,7 +265,7 @@ def test_focus_event_type():
     event = FocusInputEvent(EventType.FOCUS_IN, focus)
     assert event.type == EventType.FOCUS_IN
     assert event.focus.component == "old_comp"
-    assert event.get_data() is focus
+    assert not hasattr(event, "get_data")
 
 
 def test_scroll_event_type():
@@ -273,7 +273,7 @@ def test_scroll_event_type():
     event = ScrollInputEvent(EventType.SCROLL, scroll)
     assert event.type == EventType.SCROLL
     assert event.scroll.scroll_offset == 50.0
-    assert event.get_data() is scroll
+    assert not hasattr(event, "get_data")
 
 
 # ==================== @final 装饰器测试 ====================

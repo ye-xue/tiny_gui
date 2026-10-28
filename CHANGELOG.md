@@ -35,6 +35,9 @@
 - **A9 icons 取消星导出**：
   - `ui.display` 不再星导出 394 个图标工厂；`display.__all__` 只含组件名，`display.Tag` 明确为组件
   - 图标统一从 `tiny_gui.ui.display.icons` 导入；新增 icons 命名空间契约测试
+- **A11 删除 `Event.get_data()`**：
+  - 事件数据只保留类型化属性（`event.mouse/key/window/focus/scroll/drop/dpi/monitor`；`CustomEvent.custom_data`）
+  - 框架、示例与测试全部迁移，`rg "get_data\(\)"` 无结果
 
 - **AGENTS.md 重写（O6.1）**：
   - §1 分层：`OverlayHost` 是窗口唯一内容根；内容 `BaseLayer` + 有序命名层，条目元数据私有

@@ -174,7 +174,7 @@ class Disabled(Component):
         elif event.type == EventType.MOUSE_LEAVE:
             # 仅当鼠标真正离开 Disabled 范围时才重置光标
             # 鼠标在子组件间移动时也会触发子组件的 MOUSE_LEAVE，此时鼠标仍在 Disabled 内
-            mouse = event.get_data() if hasattr(event, "get_data") else None
+            mouse = getattr(event, "mouse", None)
             if mouse and not self.hit_test(mouse.x, mouse.y):
                 self._hovered = False
                 self.set_cursor(CursorType.ARROW)

@@ -855,7 +855,7 @@ class Text(Component):
         """处理双击 - 选中单词"""
         if not self.hit_test(event.mouse.x, event.mouse.y):
             return
-        mouse_data = event.get_data()
+        mouse_data = event.mouse
         if not mouse_data:
             return
         rel_x, rel_y = event.local_x, event.local_y
