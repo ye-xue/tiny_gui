@@ -4,6 +4,10 @@
 
 （O6 文档 / O7 发布检查进行中）
 
+### 修复
+
+- **Carousel 在已有窗口时构造崩溃**：`__init__` 先赋值 `interval` 再赋值 `autoplay`；`_start_autoplay` 增加 `_is_mounted` 守卫，构造期不再向当前窗口注册定时器，`mount()` 启动 / `unmount()` 停止的契约不变（E1）
+
 ### 0.8 架构收敛（冗余概念清理）
 
 - **C2 控制流 `Switch` 文档说明（不改名）**：

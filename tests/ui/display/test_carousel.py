@@ -100,3 +100,21 @@ class TestCarousel:
         c = Carousel(items=items)
         c.current_index = 10
         assert c.current_index == 10 % 3
+
+    def test_construct_with_active_window_does_not_start_timer(self, monkeypatch):
+        root = _MockRoot()
+        monkeypatch.setattr("tiny_gui.ui.core.get_current_window", lambda: root)
+
+        items = [Text(text="1"), Text(text="2")]
+        c = Carousel(items=items, autoplay=True, interval=2000)
+
+        assert c.autoplay is True
+        assert c.interval == 2000
+        root.timer_manager.set_interval.assert_not_called()
+
+        c.parent = root
+        c.mount()
+        root.timer_manager.set_interval.assert_called_once()
+
+        c.unmount()
+        root.timer_manager.kill_timer.assert_called_once()

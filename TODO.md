@@ -67,6 +67,14 @@ pytest: 5496 passed, 18 skipped（20.14s）
 windows_gui: 需要 --windows-gui 或 TINY_GUI_REAL_WINDOW_TESTS=1
 ```
 
+**E1 开工前复测（2026-10-28）：**
+
+```text
+ruff:   0 错误
+mypy:   0 错误（207 文件）
+pytest: 5496 passed, 18 skipped（19.66s）
+```
+
 执行第一个任务前必须先跑一次三条门禁，把**当次实测**写回本节；后续任务只与这次实测比较。
 
 ### 1.5 状态图例
@@ -120,7 +128,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E1. Carousel autoplay 构造/挂载时序
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：无
 - 目标：修复「已有窗口时构造 `Carousel(autoplay=True)` 崩溃」与「挂载前在无关窗口注册定时器」。
 - 证据：
@@ -139,6 +147,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   - `uv run pytest tests/ui/display/test_carousel.py` 全绿；
   - 全量门禁通过。
 - 对外影响：仅修复时序 bug；`mount()` 启动、`unmount()` 停止的契约不变。
+- 实现记录（2026-10-28）：`__init__` 调整为 `interval` 先于 `autoplay`；`_start_autoplay` 增加 `_is_mounted` 守卫；新增 `test_construct_with_active_window_does_not_start_timer`（monkeypatch `tiny_gui.ui.core.get_current_window`）。`CHANGELOG.md` 已在 `Unreleased` 记录。
 
 ---
 

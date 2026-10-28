@@ -130,8 +130,9 @@ class Carousel(Component):
         self._arrow_left.parent = self
         self._arrow_right.parent = self
         self._current_index = max(0, min(current_index, len(self._items) - 1)) if self._items else 0
-        self.autoplay = autoplay
+        # interval 必须先于 autoplay 赋值：autoplay setter 会读取 _interval
         self.interval = interval
+        self.autoplay = autoplay
         self.show_arrows = show_arrows
         self.show_indicators = show_indicators
         self._on_change = on_change
@@ -154,6 +155,8 @@ class Carousel(Component):
 
     def _start_autoplay(self):
         """启动自动轮播定时器（非动画帧循环，空闲零渲染）。"""
+        if not self._is_mounted:
+            return
         if not (self._autoplay and len(self._items) >= 2):
             return
         if self._autoplay_timer_id is not None:
