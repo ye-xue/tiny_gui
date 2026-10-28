@@ -6,13 +6,14 @@ Modal 模态遮罩组件（组合式架构）
 
 from typing import TYPE_CHECKING, Callable, Optional, Tuple
 
-from ...core import Color, Rect
+from ...core import Color
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..overlay.component import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
+from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
 
 if TYPE_CHECKING:
     from ..overlay.handle import OverlayHandle
@@ -127,9 +128,7 @@ class Modal(_AnimatedOverlayBase):
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
-        local_x, local_y = event.local_x, event.local_y
-
-        if self._child and self._child.contains_point(local_x - self._child.offset_x, local_y - self._child.offset_y):
+        if point_in_panel(self._child, event.local_x, event.local_y):
             # 面板内点击不消费：事件沿逻辑树继续冒泡（页面里声明的 Dialog
             # 内部点击可被页面 handler 捕获，O1.4）
             return
@@ -151,18 +150,12 @@ class Modal(_AnimatedOverlayBase):
             self.height = 0
             return (0, 0)
 
+        if self._child and self._child in self._children:
+            self.width, self.height = layout_centered_panel(self._child, constraints)
+            return (self.width, self.height)
+
         self.width = constraints.max_width
         self.height = constraints.max_height
-
-        if self._child and self._child in self._children:
-            child_constraints = BoxConstraints(
-                min_width=0, max_width=constraints.max_width, min_height=0, max_height=constraints.max_height
-            )
-            child_w, child_h = self._child.layout(child_constraints)
-            child_x = (self.width - child_w) / 2
-            child_y = (self.height - child_h) / 2
-            self._child.set_bounds_internal(child_x, child_y, child_w, child_h)
-
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -173,14 +166,15 @@ class Modal(_AnimatedOverlayBase):
         if progress <= 0:
             return
 
-        # ✅ effective_mask_color 已是 Color；未指定时使用 bg_mask 自带 alpha（0.45）
-        mask_color = self.effective_mask_color
-        if self.mask_color is not None:
-            mask_alpha = int(self._mask_opacity * 255 * progress)
-        else:
-            mask_alpha = int(mask_color.a * progress)
-        mask_rect = Rect(0, 0, self.width, self.height)
-        context.draw_rectangle(mask_rect, fill_color=mask_color.with_alpha(mask_alpha))
+        render_mask(
+            context,
+            self.width,
+            self.height,
+            self.effective_mask_color,
+            progress,
+            # 自定义遮罩色用 mask_opacity；主题 bg_mask 自带 alpha
+            self._mask_opacity if self.mask_color is not None else None,
+        )
 
         if self._child and self._child in self._children:
             if progress < 1.0:

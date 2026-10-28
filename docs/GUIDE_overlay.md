@@ -185,6 +185,11 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 - `move_to_front()` / `host.move_to_front(c)` 只调整**所在层内**子序；调整层顺序用 `set_layer_order()`。
 - `barrier` 是**条目**属性（入栈时按 `layer_name` 解析默认值，可用 `barrier=` 覆盖）；
   命中在层边界停止，不是全屏 `hit_test`，也不是绘制遮罩。
+
+**Dialog / Modal 遮罩基座**：两者 UX 不同（Dialog 自带标题/按钮/面板，Modal 只有
+遮罩 + 任意 child），但遮罩绘制、面板居中（含 resize 重新居中）与面板命中共享
+`ui/feedback/_modal_surface.py`，alpha 均随动画进度缩放；遮罩按下的关闭策略保留在
+各自组件（Dialog 无 `on_click_mask`，Modal 支持）。
 - **惰性 adopt**：首次 `show()` / `open=True` 才建层；声明但从未显示不占层。
 - 隐藏/release 的层不参与布局、命中、视觉组，但保留实例可再次打开。
 

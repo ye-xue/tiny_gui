@@ -6,6 +6,10 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **B3 Dialog/Modal 共享遮罩基座**：
+  - 新增 `ui/feedback/_modal_surface.py`：`render_mask`（alpha 随动画进度）/ `layout_centered_panel`（浮层居中 / inline shrink-wrap）/ `point_in_panel`（面板命中）
+  - `Dialog` / `Modal` 删除重复的遮罩绘制、居中布局与命中计算；遮罩关闭策略保留在各自组件
+  - 新增 14 个 characterization 用例（alpha / 居中 / resize / 命中 / 遮罩点击），行为不变
 - **B2 命令式 API 统一返回 `OverlayHandle`（方案 B）**：
   - `Dialog.info/success/warning/error/confirm/create` 与 `show_modal` 统一返回 `OverlayHandle`（组件用 `handle.component`）
   - 内部改经 `window.show_overlay(...)` adopt + 挂载 + 显示，`owner` 固定为窗口；`layer` 从 kwargs 提取（默认 `"modal"`）

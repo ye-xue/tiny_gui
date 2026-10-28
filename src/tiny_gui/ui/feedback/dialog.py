@@ -7,7 +7,6 @@ Dialog 对话框组件（单组件模型，O4.1）
 
 from typing import TYPE_CHECKING, Callable, List, Optional, Tuple, Union
 
-from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
@@ -16,6 +15,7 @@ from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
 from ..overlay.component import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
+from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
 
 if TYPE_CHECKING:
     from ..overlay.handle import OverlayHandle
@@ -416,9 +416,7 @@ class Dialog(_AnimatedOverlayBase):
         container = self._dialog_container
         if container is None:
             return
-        local_x = event.local_x - container.offset_x
-        local_y = event.local_y - container.offset_y
-        if 0 <= local_x <= container.width and 0 <= local_y <= container.height:
+        if point_in_panel(container, event.local_x, event.local_y):
             return
         if self._close_on_click_mask:
             self._handle_mask_click()
@@ -438,26 +436,8 @@ class Dialog(_AnimatedOverlayBase):
             self.width = 0
             self.height = 0
             return (0.0, 0.0)
-        if self._is_inline():
-            child_w, child_h = container.layout(
-                BoxConstraints.loose(constraints.max_width, constraints.max_height)
-            )
-            self.width, self.height = constraints.constrain(child_w, child_h)
-            container.set_bounds_internal(0, 0, child_w, child_h)
-            return (self.width, self.height)
-
-        # 浮层模式：铺满窗口（遮罩），面板居中
-        self.width, self.height = constraints.constrain(
-            constraints.max_width, constraints.max_height
-        )
-        child_w, child_h = container.layout(
-            BoxConstraints.loose(self.width, self.height)
-        )
-        container.set_bounds_internal(
-            max(0.0, (self.width - child_w) / 2.0),
-            max(0.0, (self.height - child_h) / 2.0),
-            child_w,
-            child_h,
+        self.width, self.height = layout_centered_panel(
+            container, constraints, inline=self._is_inline()
         )
         return (self.width, self.height)
 
@@ -468,13 +448,12 @@ class Dialog(_AnimatedOverlayBase):
         if progress <= 0:
             return
         if not self._is_inline():
-            mask = theme_manager.current_theme.bg_mask
-            # mask.a 已是 0-255（主题 bg_mask 0.45 → 114）；动画进度只做缩放，
-            # 不能再乘 255（否则会钳制为不透明黑，Modal 同款公式见 modal.py）。
-            mask_alpha = int(mask.a * progress)
-            context.draw_rectangle(
-                Rect(0, 0, self.width, self.height),
-                fill_color=mask.with_alpha(mask_alpha),
+            render_mask(
+                context,
+                self.width,
+                self.height,
+                theme_manager.current_theme.bg_mask,
+                progress,
             )
             if progress < 1.0:
                 context.set_opacity(progress)
@@ -490,7 +469,7 @@ class Dialog(_AnimatedOverlayBase):
         local_y = y - container.offset_y
         if self._is_inline():
             return container.find_component_at(local_x, local_y)
-        if 0 <= local_x <= container.width and 0 <= local_y <= container.height:
+        if point_in_panel(container, x, y):
             return container.find_component_at(local_x, local_y)
         # 遮罩命中：返回 Dialog 自身，让遮罩点击/外点关闭由本组件处理
         return self

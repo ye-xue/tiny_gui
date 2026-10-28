@@ -140,7 +140,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A14 | `CHART_*` 常量 | **不做** | 无 | — | `[-]` |
 | B1 | 浮层生命周期动词/状态统一 | 语义收敛 | 有 | A7, A8, A6 | `[x]` |
 | B2 | 命令式 API 统一返回 `OverlayHandle` | 返回类型变更 | 有 | B1, A6 | `[x]` |
-| B3 | Dialog/Modal 共享 `_ModalSurface` | 内部重构 | 无 | A6 | `[ ]` |
+| B3 | Dialog/Modal 共享 `_ModalSurface` | 内部重构 | 无 | A6 | `[x]` |
 | B4 | Tooltip 基于 Popover 共享气泡 | 内部重构 | 无 | A4 | `[ ]` |
 | B5 | 宿主查询面收敛 | 收窄导出 | 有（小） | A1, B1 | `[ ]` |
 | B6 | Layer 名称收敛 | 别名映射 | 有 | A10, B5 | `[ ]` |
@@ -888,9 +888,18 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### B3. Dialog/Modal 共享 `_ModalSurface`
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A6
 - 目标：遮罩绘制、遮罩命中、居中布局只保留一份实现。
+
+**完成记录（2026-10-28）**
+
+- 新增 `src/tiny_gui/ui/feedback/_modal_surface.py`：`render_mask` / `layout_centered_panel` / `point_in_panel`（遮罩按下的关闭策略差异保留在组件内）。
+- 先补 `tests/ui/feedback/test_modal_surface_characterization.py`（14 例：alpha 随进度 / 自定义 mask_opacity / 居中 + resize / 面板命中 / hit_test / 遮罩点击消费与关闭配置 / inline 不处理）。
+- `Dialog` 与 `Modal` 的 `layout` / `render` / `_handle_mouse_down` / `find_component_at` 改用共享函数；删除重复的遮罩 alpha 公式与居中代码。
+- 偏差：保留各自 `hit_test` 语义（Modal 可见即 True，Dialog 恒 False）与遮罩关闭策略（Modal 支持 `on_click_mask`）；不在本轮合并类本身。
+- 文档：GUIDE_overlay 增加「Dialog / Modal 遮罩基座」说明。
+- 门禁：ruff 0 / mypy 0（204 文件）/ pytest 5474 passed, 18 skipped。
 
 **现状证据**
 
@@ -1380,6 +1389,6 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
-| B | 6 | 2 | 0 |
+| B | 6 | 3 | 0 |
 | C | 5 | 0 | 0 |
 | 文档 / 验收 | — | 0 | 0 |
