@@ -116,7 +116,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 | E12 | 第一档演示合并（10 组，92 → 82） | E1–E8 | `[x]` |
 | E9 | 示例冒烟矩阵 | E1–E5, E7, E12 | `[x]` |
 | E10a | 浮层高级 API 演示 | E3, E9 | `[x]` |
-| E10b | Dynamic / ScrollController / Scrollbar 演示 | E9 | `[ ]` |
+| E10b | Dynamic / ScrollController / Scrollbar 演示 | E9 | `[x]` |
 | E10c | create_root / 清理 / 自定义主题演示 | E9 | `[ ]` |
 | E11 | 文档同步与验收 | E1–E10c, E12 | `[ ]` |
 
@@ -393,7 +393,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E10b. Dynamic / ScrollController / Scrollbar 演示
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：E9
 - 目标：补齐三个无演示的公开能力。
 - 内容：
@@ -401,6 +401,12 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   2. 扩展 `examples/layouts/demo_list_view.py` 或新增 `demo_scroll_controller.py`：`ScrollController.jump_to` / `animate_to` / `on_scroll`；
   3. 扩展 E12 合并后的 `examples/layouts/demo_list_view.py`（原 scrollbar 章节）：`ListView(scrollbar_mode="never")` + 独立 `Scrollbar` 手动同步 `scroll_offset` / `max_scroll` / `viewport_size` / `content_size`。
 - 验收：演示构建/渲染通过；按钮触发后偏移变化；README 示例表由 E11 更新。
+- 实现记录（2026-10-28）：
+  - 新增 `demo_dynamic.py`：`CardView` / `NoticeView` / `CounterView` 三个组件类共用 `props={"title": ...}`；四个按钮切换（含 `component=None` 隐藏）；计数视图内部 signal 在切走时随子树销毁，切回归零。
+  - `demo_list_view.py` 新增第 9 节 ScrollController（`jump_to(0/200)`、`animate_to(360)`、`scroll_to_end()`，`on_scroll` 回调更新状态文本）与第 10 节独立 Scrollbar（`scrollbar_mode="never"` + `Scrollbar(mode="always")`；手动同步四个状态；`ScrollController.on_scroll` 覆盖程序化滚动，`EventType.SCROLL` 事件覆盖滚轮，`Scrollbar.on_scroll` 覆盖拖拽）。模块 docstring 与 `__main__` 清单同步为 1–10。
+  - 清单同步：`demo_manifest.py` 增至 83 个模块 / 77 个窗口型演示；新演示自动进入导入、构建与点击矩阵。
+  - 测试：新增 `tests/example_smoke/test_demo_dynamic.py`（2 用例：类切换重建 / 隐藏 / 状态重置）与 `test_demo_scroll.py`（2 用例：jump/scroll_to_end/on_scroll；独立滚动条按钮与滚轮同步）。`tests/example_smoke` 351 passed（17.60s）。
+  - 说明：`ScrollController.animate_to` 当前实现等价于 `jump_to`（无插值）；演示按 API 命名展示，未在示例中声称有动画插值。
 
 ---
 

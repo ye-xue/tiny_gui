@@ -1,20 +1,35 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-ListView 列表布局组件完整功能演示
+ListView / Scrollbar 列表与滚动条组件完整功能演示
 
 演示内容：
 1. 普通列表模式 - children 列表
 2. 滚动条模式 - scrollbar_mode 五种模式对比（ALWAYS/AUTO/HOVER/THUMB_ONLY/NEVER）
 3. 间距控制 - spacing
 4. 内边距 - padding
-5. 水平滚动 - scroll_direction=HORIZONTAL（含水平模式对比）
-6. 滚动物理效果 - physics
-7. 滚动条交互操作指南
+5. 自适应内容高度 - shrink_wrap
+6. 水平滚动 - scroll_direction=HORIZONTAL（含水平模式对比）
+7. 滚动物理效果 - physics
+8. 滚动条交互操作指南
+9. ScrollController - jump_to / animate_to / on_scroll 程序化滚动
+10. 独立 Scrollbar - scrollbar_mode="never" + 手动同步滚动状态
 """
 
-from tiny_gui.core import Color
-from tiny_gui.ui import Column, Container, Divider, ListView, Row, SizedBox, Text, Window
+from tiny_gui.core import Color, EventType, create_signal
+from tiny_gui.ui import (
+    Button,
+    Column,
+    Container,
+    Divider,
+    ListView,
+    Row,
+    Scrollbar,
+    ScrollController,
+    SizedBox,
+    Text,
+    Window,
+)
 from tiny_gui.ui.enums import ScrollbarMode, ScrollDirection, ScrollPhysics
 
 
@@ -93,6 +108,75 @@ def _make_horizontal_mode_demo(mode: str, label: str):
 
 
 def create_demo_window():
+    # ===== 9. ScrollController：程序化滚动 + on_scroll 回调 =====
+    scroll_status, set_scroll_status = create_signal("offset = 0（尚未滚动）")
+    scroll_ctl = ScrollController()
+    scroll_ctl.on_scroll(lambda offset: set_scroll_status(f"on_scroll 回调收到 offset = {offset:.0f}"))
+
+    scroll_list = ListView(
+        controller=scroll_ctl,
+        spacing=4,
+        key="demo_scroll_controller_list",
+        children=[
+            Container(
+                height=28,
+                color=Color.from_hex("#409EFF") if i % 2 == 0 else Color.from_hex("#79BBFF"),
+                border_radius=3,
+                child=CenterText(f"可编程滚动行 {i + 1}"),
+            )
+            for i in range(30)
+        ],
+    )
+
+    # ===== 10. 独立 Scrollbar：ListView 关闭内置滚动条，手动同步四个状态 =====
+    MANUAL_ITEMS = 20
+    MANUAL_ITEM_HEIGHT = 28
+    MANUAL_SPACING = 4
+    MANUAL_VIEWPORT = 180
+    manual_content_size = MANUAL_ITEMS * MANUAL_ITEM_HEIGHT + (MANUAL_ITEMS - 1) * MANUAL_SPACING
+
+    manual_ctl = ScrollController()
+    manual_bar = Scrollbar(
+        orientation="vertical",
+        mode="always",
+        scroll_offset=0,
+        max_scroll=max(0, manual_content_size - MANUAL_VIEWPORT),
+        viewport_size=MANUAL_VIEWPORT,
+        content_size=manual_content_size,
+        on_scroll=lambda offset: manual_ctl.jump_to(offset),
+        key="demo_manual_scrollbar",
+    )
+    manual_list = ListView(
+        controller=manual_ctl,
+        scrollbar_mode="never",
+        spacing=MANUAL_SPACING,
+        key="demo_manual_list",
+        children=[
+            Container(
+                height=MANUAL_ITEM_HEIGHT,
+                color=Color.from_hex("#67C23A") if i % 2 == 0 else Color.from_hex("#95D475"),
+                border_radius=3,
+                child=CenterText(f"手动同步条目 {i + 1}"),
+            )
+            for i in range(MANUAL_ITEMS)
+        ],
+    )
+
+    def sync_manual_bar(content_size=None):
+        viewport = int(manual_list.height)
+        manual_bar.viewport_size = viewport
+        manual_bar.max_scroll = int(manual_list.max_scroll)
+        manual_bar.scroll_offset = int(manual_list.scroll_offset)
+        manual_bar.content_size = int(content_size if content_size is not None else manual_list.max_scroll + viewport)
+        manual_bar.request_layout()
+
+    def on_manual_scroll(event):
+        # 滚轮滚动时 ListView 发出 SCROLL 事件，用事件里的精确尺寸同步滚动条
+        sync_manual_bar(event.scroll.content_size)
+
+    manual_list.on(EventType.SCROLL, on_manual_scroll)
+    manual_ctl.on_scroll(lambda offset: sync_manual_bar())
+
     content = Column(
         children=[
             Text(text="ListView 列表布局组件完整演示", font_size=24, bold=True),
@@ -475,6 +559,79 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
+            # ===== 9. ScrollController 程序化滚动 =====
+            Text(text="9  ScrollController 程序化滚动", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="controller=ScrollController()；jump_to / animate_to / scroll_to_start / scroll_to_end，on_scroll 监听偏移",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Container(
+                height=180,
+                color=Color.from_hex("#F0F0F0"),
+                border_radius=4,
+                border_color=Color.from_hex("#DCDFE6"),
+                border_width=1,
+                child=scroll_list,
+            ),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="jump_to(0)", size="small", on_click=lambda: scroll_ctl.jump_to(0)),
+                    SizedBox(width=8),
+                    Button(text="jump_to(200)", size="small", on_click=lambda: scroll_ctl.jump_to(200)),
+                    SizedBox(width=8),
+                    Button(text="animate_to(360)", size="small", on_click=lambda: scroll_ctl.animate_to(360)),
+                    SizedBox(width=8),
+                    Button(text="scroll_to_end()", size="small", on_click=scroll_ctl.scroll_to_end),
+                ]
+            ),
+            SizedBox(height=8),
+            Text(text=scroll_status, type="info", font_size=12),
+            SizedBox(height=30),
+            # ===== 10. 独立 Scrollbar 手动同步 =====
+            Text(text="10  独立 Scrollbar（手动同步状态）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text='ListView(scrollbar_mode="never") + 独立 Scrollbar：手动同步 scroll_offset / max_scroll / viewport_size / content_size',
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Container(
+                        width=360,
+                        height=MANUAL_VIEWPORT,
+                        color=Color.from_hex("#F0F0F0"),
+                        border_radius=4,
+                        border_color=Color.from_hex("#DCDFE6"),
+                        border_width=1,
+                        child=manual_list,
+                    ),
+                    SizedBox(width=12),
+                    SizedBox(width=12, height=MANUAL_VIEWPORT, child=manual_bar),
+                ],
+            ),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(
+                        text="独立滚动条：滚到 120",
+                        size="small",
+                        on_click=lambda: manual_ctl.jump_to(120),
+                    ),
+                    SizedBox(width=8),
+                    Button(
+                        text="独立滚动条：回顶部",
+                        size="small",
+                        on_click=lambda: manual_ctl.jump_to(0),
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -504,6 +661,8 @@ if __name__ == "__main__":
     print("  6. 水平滚动 (scroll_direction) - 含水平滚动条模式对比")
     print("  7. 滚动物理效果 (physics)")
     print("  8. 滚动条交互操作指南")
+    print("  9. ScrollController - jump_to / animate_to / on_scroll")
+    print("  10. 独立 Scrollbar - scrollbar_mode='never' + 手动同步状态")
     print()
     print("=" * 70)
     create_demo_window().run()

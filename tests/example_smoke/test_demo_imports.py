@@ -1,4 +1,4 @@
-"""E9a 导入矩阵：E12 合并后的 82 个演示模块全部可导入。"""
+"""E9a 导入矩阵：E10 后 83 个演示模块全部可导入。"""
 
 import importlib
 import pathlib
@@ -21,8 +21,8 @@ def test_manifest_covers_every_demo_file():
         for path in (root / "examples").rglob("demo_*.py")
     )
     assert sorted(DEMO_MODULES) == on_disk
-    assert len(DEMO_MODULES) == 82
-    assert len(WINDOW_DEMOS) == 76
+    assert len(DEMO_MODULES) == 83
+    assert len(WINDOW_DEMOS) == 77
     assert len(CONSOLE_DEMOS) == 2
     assert len(PLATFORM_DEMOS) == 4
 
