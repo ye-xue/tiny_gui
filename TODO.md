@@ -90,6 +90,14 @@ mypy:   0 错误（203 文件，portal.py 删除）
 pytest: 5455 passed, 18 skipped（19.45s）
 ```
 
+**B 批次完成实测（2026-10-28）：**
+
+```text
+ruff:   0 错误
+mypy:   0 错误（205 文件，+_modal_surface / +_anchored_bubble）
+pytest: 5493 passed, 18 skipped（19.12s）
+```
+
 ### 1.5 状态图例
 
 - `[ ]` 待开始
