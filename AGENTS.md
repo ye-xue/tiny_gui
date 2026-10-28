@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-10-25（tiny_gui 0.8.0）
+> 最后校验：2026-10-28（tiny_gui 0.8.0）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -808,6 +808,7 @@ window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回�
 | 排版令牌 | 字号只用 5-6 档（禁 11px 等一次性字号）；多行文本行高用 `Text(line_height=...)` / `line_height_*` 令牌；深色表面用 `bg_code` | §6 |
 | Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §23 |
 | 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §23 |
+| 示例冒烟 | 新增/删除 `examples/**/demo_*.py` 必须同步 `tests/example_smoke/demo_manifest.py`；窗口型演示提供 `create_demo_window()` / `create_app()`；演示 `print` 字面量须 GBK 可编码 | §测试原则 |
 
 ---
 
@@ -950,8 +951,16 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（202 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 5411 passed, 18 skipped（约 27s） | headless 默认（2026-10-25，0.8.0）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（207 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 5851 passed, 18 skipped（约 58s） | headless 默认（2026-10-28，0.8.0，含示例冒烟矩阵 357 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+
+**示例冒烟（E9 起纳入 pytest）：**
+
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：82→84 个模块导入、78 个窗口型演示 headless 构建、77 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
+- 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
+- 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。
+- 点击 smoke 较慢，可用 `-m "not demo_click_smoke"` 跳过。
 
 **修复建议顺序：**
 
@@ -1010,4 +1019,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-10-25（tiny_gui 0.7.0）
+**最后校验：** 2026-10-28（tiny_gui 0.8.0）

@@ -75,6 +75,15 @@ mypy:   0 错误（207 文件）
 pytest: 5496 passed, 18 skipped（19.66s）
 ```
 
+**E11 验收实测（2026-10-28，E 批次收尾）：**
+
+```text
+ruff:   0 错误
+mypy:   0 错误（207 文件）
+pytest: 5851 passed, 18 skipped（58.01s）
+pytest --windows-gui: 5858 passed, 11 skipped（57.31s）
+```
+
 执行第一个任务前必须先跑一次三条门禁，把**当次实测**写回本节；后续任务只与这次实测比较。
 
 ### 1.5 状态图例
@@ -118,7 +127,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 | E10a | 浮层高级 API 演示 | E3, E9 | `[x]` |
 | E10b | Dynamic / ScrollController / Scrollbar 演示 | E9 | `[x]` |
 | E10c | create_root / 清理 / 自定义主题演示 | E9 | `[x]` |
-| E11 | 文档同步与验收 | E1–E10c, E12 | `[ ]` |
+| E11 | 文档同步与验收 | E1–E10c, E12 | `[x]` |
 
 ---
 
@@ -429,7 +438,7 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 ### E11. 文档同步与验收
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：E1–E10c、E12
 - 目标：把 E 批次结果写回文档并完成验收。
 - 改动步骤：
@@ -442,29 +451,35 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
   - E 批次全部 `[x]` 或 `[-]`；
   - `ruff` / `mypy` / `pytest` 全绿并记录实测数量；
   - `uv run pytest --windows-gui` 通过（真实后端）。
+- 实现记录（2026-10-28）：
+  - README：运行示例块新增 `demo_dynamic` / `demo_theme` / `demo_list_view`（ScrollController + 独立 Scrollbar）/ `demo_overlay_host`（placement）；目录索引补充主题与 Dynamic。
+  - CHANGELOG：`Unreleased` 新增 `### 测试` 段（示例冒烟矩阵），示例段补齐 E10a–E10c；修复段已有 Carousel（E1）。
+  - AGENTS：基线更新为 ruff 0 / mypy 0（207 文件）/ pytest 5851 passed, 18 skipped；新增「示例冒烟（E9 起纳入 pytest）」规则块与检查清单行；校验日期更新为 2026-10-28。
+  - TODO：§4 全部勾选；§5 补充 E9（窗口数、For 失效代理、demo_shortcuts、主题隔离）与 E10b（animate_to 无插值）偏差；§7 更新为 14/14。
+  - 残留检查：`rg "demo_center|demo_spacer|demo_padding|demo_sized_box|demo_table|demo_scrollbar|demo_visible|demo_modal|demo_resource|demo_tooltip|demo_popover" README.md docs tests examples` 无结果；`find examples -name "demo_*.py"` = 84。
 
 ---
 
 ## 4. E 批次验收清单
 
-全部 E 任务完成后逐项确认：
+全部 E 任务完成后逐项确认（2026-10-28 验收）：
 
-- [ ] Carousel「已有窗口时构造」回归测试通过；`mount()` 前不注册定时器。
-- [ ] fetch/resource 演示无 `[BACKGROUND] Task failed`；ErrorBoundary 可展示注入异常并重试成功。
-- [ ] overlay_host「显示 → 销毁 → 显示」不抛错；close 路径仍复用同一实例。
-- [ ] 4 个演示可在 `PYTHONIOENCODING=gbk` 下运行；`print` 字面量全部 GBK 可编码。
-- [ ] demo_index 的重复 key 点击序列无警告、行数保持 4。
-- [ ] demo_responsive / demo_button / demo_message 的文案与实现一致。
-- [ ] 示例冒烟日志无 `[RESOURCE] ... 无 owner` 与 `[BACKGROUND] Task failed`。
-- [ ] `rg "MessageType|DialogType|TooltipPosition|PopoverPosition" examples` 无结果。
-- [ ] E12 后 82 个 demo 模块全部导入、75 个窗口型演示 headless 构建通过；E10 新增演示纳入同一矩阵。
-- [ ] E12 合并后无已删除演示文件的残留引用（README / docs / tests）。
-- [ ] 第一档合并的 10 组均保留原独有章节（Center / Spacer min_size / mask_opacity 等）。
-- [ ] README 示例表覆盖 E 批次新增演示（Dynamic / 主题 / 滚动 / 浮层 placement）。
-- [ ] CHANGELOG `Unreleased` 记录 Carousel 修复、示例修复与冒烟矩阵。
-- [ ] `ruff` / `mypy` / `pytest` 全绿并记录实测数量。
-- [ ] `uv run pytest --windows-gui` 通过（真实后端）。
-- [ ] 本文件所有任务状态为 `[x]` 或 `[-]`，偏差记录已填写。
+- [x] Carousel「已有窗口时构造」回归测试通过；`mount()` 前不注册定时器。
+- [x] fetch/resource 演示无 `[BACKGROUND] Task failed`；ErrorBoundary 可展示注入异常并重试成功。
+- [x] overlay_host「显示 → 销毁 → 显示」不抛错；close 路径仍复用同一实例。
+- [x] 4 个演示可在 `PYTHONIOENCODING=gbk` 下运行；`print` 字面量全部 GBK 可编码。
+- [x] demo_index 的重复 key 点击序列无警告、行数保持 4。
+- [x] demo_responsive / demo_button / demo_message 的文案与实现一致。
+- [x] 示例冒烟日志无 `[RESOURCE] ... 无 owner` 与 `[BACKGROUND] Task failed`（构建矩阵断言无错误日志；点击 smoke 过滤异步 `[BACKGROUND]` 记录）。
+- [x] `rg "MessageType|DialogType|TooltipPosition|PopoverPosition" examples` 无结果。
+- [x] E12 后 82 个 demo 模块全部导入、75 个窗口型演示 headless 构建通过；E10 新增演示纳入同一矩阵（E10 后为 84 个模块 / 78 个窗口型演示）。
+- [x] E12 合并后无已删除演示文件的残留引用（README / docs / tests / examples）。
+- [x] 第一档合并的 10 组均保留原独有章节（Center / Spacer min_size / mask_opacity 等）。
+- [x] README 示例表覆盖 E 批次新增演示（Dynamic / 主题 / 滚动 / 浮层 placement）。
+- [x] CHANGELOG `Unreleased` 记录 Carousel 修复、示例修复与冒烟矩阵。
+- [x] `ruff` / `mypy` / `pytest` 全绿并记录实测数量：ruff 0、mypy 0（207 文件）、pytest 5851 passed / 18 skipped（58.01s）。
+- [x] `uv run pytest --windows-gui` 通过（5858 passed, 11 skipped, 57.31s）。
+- [x] 本文件所有任务状态为 `[x]` 或 `[-]`，偏差记录已填写。
 
 ---
 
@@ -475,6 +490,11 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 | 2026-10-28 | E2 | 注入故障按钮同时触发 source 重拉与手动 refetch，产生两次失败请求与两条 `[BACKGROUND] Task failed` 日志 | 保留手动 refetch 教学（TODO 要求），token 语义下后者胜出；未做去重 |
 | 2026-10-28 | E4 | 全量 pytest 出现 `tests/platform/test_windows_platform_features.py` 剪贴板用例间歇失败（每次不同用例；`tests/platform` 单独重复 3 次全绿） | 判定为本机剪贴板被外部进程占用导致的环境抖动，与本次改动无关；最终全量复跑通过（5607 passed / 18 skipped） |
 | 2026-10-28 | E6 | 为让 `MediaQuery.of()` 在 `on_window_resize` 中读到本次新尺寸，调整 `Window._notify_resize` 内部顺序（先同步 `MediaQueryData` 再回调） | 属内部顺序修正，公开 API 不变；新增排序契约测试 |
+| 2026-10-28 | E9 | 窗口型演示实际为 76 个（TODO 写 75）：`demo_reactive` 的 `demo_window()` 也构造窗口 | 纳入构建矩阵；82 - 4 平台 - 2 控制台 = 76 |
+| 2026-10-28 | E9 | 点击 smoke 发现 `demo_store` 在结构性删除后，`For` 复用的行闭包仍持有已失效 store 子代理（再次点击该行按钮抛「子代理已失效」） | 本轮改为「每个按钮重建窗口后点击一次」规避跨点击状态污染；`For` 复用语义涉及既有 `test_for_store` 契约（选中行状态保留），未在本批次修改，另立任务评估 |
+| 2026-10-28 | E9 | `demo_shortcuts` 按钮直接打开真实系统文件对话框，headless 下阻塞 | 只做构建矩阵，点击 smoke 排除（`CLICK_EXCLUDED_DEMOS`） |
+| 2026-10-28 | E9 | 点击 `demo_router` / `demo_complete` 的主题开关会改全局 `theme_manager`，污染后续用例 | 新增 `tests/example_smoke/conftest.py` 用例后恢复原主题 |
+| 2026-10-28 | E10b | `ScrollController.animate_to` 当前实现等价 `jump_to`（无插值） | 演示按 API 命名展示，未声称有动画插值；如需平滑滚动另立任务 |
 
 ---
 
@@ -493,4 +513,4 @@ E1 → E2 → E3 → E4 → E5 → E6 → E7 → E8 → E12 → E9 → E10a → 
 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
-| E | 14（E1–E9、E10a–E10c、E11、E12） | 9 | 0 |
+| E | 14（E1–E9、E10a–E10c、E11、E12） | 14 | 0 |

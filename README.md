@@ -111,19 +111,31 @@ python examples/demo_complete.py
 python examples/core/demo_todo_app.py
 python examples/core/demo_fetch_app.py
 python examples/core/demo_context.py
+
+# 类型响应式切换（Dynamic：按信号切换组件类 / component=None 隐藏）
+python examples/control_flow/demo_dynamic.py
+
+# 主题定制（SeedTokens + overrides → register → set_theme）
+python examples/core/demo_theme.py
+
+# 列表滚动（ScrollController 程序化滚动 + 独立 Scrollbar 手动同步）
+python examples/layouts/demo_list_view.py
+
+# 浮层高级 API（OverlayPlacement 锚定 / 外部点击关闭 / to_front·to_back）
+python examples/feedback/demo_overlay_host.py
 ```
 
 #### 示例目录索引
 
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
-| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键、store、resource、Solid 风格 showcase 应用（Todo/Fetch/Context） | `demo_reactive.py`, `demo_store.py`, `demo_todo_app.py` |
+| `examples/core/` | 响应式、生命周期、主题定制、路由、动画、定时器、后台任务、快捷键、store、resource、Solid 风格 showcase 应用（Todo/Fetch/Context） | `demo_reactive.py`, `demo_store.py`, `demo_theme.py`, `demo_todo_app.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
 | `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
-| `examples/control_flow/` | Show（含 keep_alive / Visible 等价写法）、Switch+Match、For、Index | `demo_show.py`, `demo_for.py`, `demo_index.py` |
+| `examples/control_flow/` | Show（含 keep_alive / Visible 等价写法）、Switch+Match、For、Index、Dynamic | `demo_show.py`, `demo_for.py`, `demo_dynamic.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled | `demo_effects.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
 | `examples/platform/` | 渲染、系统托盘/自启动、窗口特性（光标/DPI/刷新率） | `demo_rendering.py`, `demo_system.py`, `demo_window.py` |
