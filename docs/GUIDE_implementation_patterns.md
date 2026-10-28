@@ -1296,8 +1296,9 @@ setter 需要做什么？
 
 `OverlayComponent`（`ui/overlay/component.py`，公共面 `from tiny_gui.ui import OverlayComponent`）是浮层组件的公开基类：
 
-- 只提供显隐语义（`show/hide/close/toggle/is_open` + 声明式 `open`）与
-  `default_layer` / `layer=` 放置声明；
+- 只提供显隐语义（`show` / `hide` + 声明式 `open`）与
+  `default_layer` / `layer=` 放置声明；出层用 `OverlayHandle.close()`（release），
+  组件层不提供 `close` / `toggle` / `is_open`；
 - **不负责排序 / 布局 / 命中**（由宿主与命名层负责）；
 - 惰性 adopt：挂载不建层，首次 `show()`（或显式 `adopt`）才采用；
 - 子类可重写 `visible`、`show()`/`hide()`（如 Message 的 `show` 是"添加一条消息"，
@@ -1338,7 +1339,7 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
 | `OverlayHost` | 唯一内容根；维护 `BaseLayer` + 有序命名层；统一 layout / paint / hit-test / 焦点遮挡；`adopt / release / dispose`；`visual_layers()` 声明视觉组 |
 | `BaseLayer` | 内容区视觉层：多子组件按树序布局/绘制；对命中透明 |
 | `OverlayLayer` | 一个**命名层**（非单条目）：多 child；未锚定 child 用 loose 窗口约束 + `(0,0)`；锚定 child 按 `OverlayPlacement`；一个层一个视觉组 token；对命中透明 |
-| `OverlayHandle` | `show_overlay` 返回的句柄：`component / is_open / close / dispose / to_front / to_back` |
+| `OverlayHandle` | `show_overlay` 返回的句柄：`component / is_open（可见）/ is_adopted（在层内）/ close（release）/ dispose / to_front / to_back` |
 | `Overlay` | 声明式包装器：child adopt/release、context 作用域、child/layer 变化重入 |
 | 条目记录 | 宿主私有元数据（barrier / owner / placement / dismiss / activity），不公开 |
 

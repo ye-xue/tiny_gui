@@ -46,7 +46,7 @@ class TestDialogCommands:
         assert d.parent is not win.overlay_host.base_layer
         assert d not in win.overlay_host.base_layer.children
         assert d._is_mounted
-        assert d.is_open() is True
+        assert d.visible is True
         assert d in list(win.overlays)
         entry = win.overlay_host.get_entry(d)
         assert entry is not None
@@ -117,7 +117,7 @@ class TestDialogCommands:
         d = Dialog.create(child=text, title="自定义")
         assert d._custom_child is text
         assert d.title == "自定义"
-        assert d.is_open() is True
+        assert d.visible is True
 
     def test_explicit_window_accepted(self, win):
         d = Dialog.info("t", "c", window=win)
@@ -146,7 +146,7 @@ class TestShowModal:
         assert isinstance(m, Modal)
         assert m.parent is win.overlay_host.layer_for(m)
         assert m._is_mounted
-        assert m.is_open() is True
+        assert m.visible is True
         assert m in list(win.overlays)
         entry = win.overlay_host.get_entry(m)
         assert entry is not None

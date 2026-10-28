@@ -49,6 +49,7 @@ class TestExistingPublicSurface:
             assert isinstance(handle, OverlayHandle)
             assert handle.component is panel
             assert handle.is_open is True
+            assert handle.is_adopted is True
         finally:
             win.overlay_host.dispose(panel)
 
@@ -59,10 +60,12 @@ class TestExistingPublicSurface:
 
         handle.close()
         assert handle.is_open is False
+        assert handle.is_adopted is False
         assert panel.visible is False
 
         handle.dispose()
         assert handle.is_open is False
+        assert handle.is_adopted is False
         assert win.overlay_host.layer_for(panel) is None
 
     def test_overlays_is_readonly_tuple(self):

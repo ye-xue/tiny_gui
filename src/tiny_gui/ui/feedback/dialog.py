@@ -390,9 +390,6 @@ class Dialog(_AnimatedOverlayBase):
         if self._on_close:
             self._on_close()
 
-    def is_open(self) -> bool:
-        return self._visible
-
     def _handle_confirm(self):
         if self._on_confirm:
             self._on_confirm()

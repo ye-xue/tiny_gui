@@ -1,6 +1,6 @@
-"""``OverlayComponent`` 基类契约（O5.2）
+"""``OverlayComponent`` 基类契约（O5.2 / B1）
 
-- 显隐语义：``open`` / ``show`` / ``hide`` / ``close`` / ``toggle`` / ``is_open``；
+- 显隐语义：``open`` / ``show`` / ``hide``（``close`` / ``toggle`` / ``is_open`` 已删除）；
 - 放置身份只由 ``default_layer`` / 显式 ``layer=`` 决定（不再有类属性魔法）；
 - 宿主驱动显隐走 ``_set_overlay_visible``（``_on_show`` / ``_on_hide`` 各一次）；
 - 旧基类名 / 旧类属性已删除。
@@ -80,16 +80,16 @@ class TestVisibilitySemantics:
 
         panel.show()
         runner.pump_frame()
-        assert panel.is_open() is True
+        assert panel.visible is True
         assert win.overlay_host.layer_for(panel).name == "tooltip"
         assert panel.events == ["show"]
 
-        panel.close()
+        panel.hide()
         runner.pump_frame()
-        assert panel.is_open() is False
+        assert panel.visible is False
         assert panel.events == ["show", "hide"]
 
-    def test_toggle_and_idempotent_show(self, headless_runner):
+    def test_show_hide_idempotent(self, headless_runner):
         win, runner = _make_window(headless_runner)
         panel = _Panel()
         win.show_overlay(panel, layer="tooltip")
@@ -98,10 +98,22 @@ class TestVisibilitySemantics:
         panel.show()  # 幂等：不重复触发 _on_show
         assert panel.events == ["show"]
 
-        panel.toggle()
-        assert panel.is_open() is False
-        panel.toggle()
-        assert panel.is_open() is True
+        panel.hide()
+        assert panel.visible is False
+        panel.show()
+        assert panel.visible is True
+
+    def test_close_toggle_is_open_removed(self, headless_runner):
+        panel = _Panel()
+        _make_window(headless_runner, Column(children=[panel]))
+        for name in ("close", "toggle", "is_open"):
+            assert not hasattr(panel, name), f"OverlayComponent 不应再有 {name}"
+
+    def test_message_close_renamed(self):
+        from tiny_gui.ui import Message
+
+        assert hasattr(Message, "close_message")
+        assert not hasattr(Message, "close")
 
     def test_open_property_declared_inline(self):
         panel = _Panel()  # 未挂载：只记录目标可见性
@@ -116,16 +128,16 @@ class TestVisibilitySemantics:
         panel = _Panel()
         setattr(panel, "open", open_sig)
         win, runner = _make_window(headless_runner, Column(children=[panel]))
-        assert panel.is_open() is False
+        assert panel.visible is False
 
         set_open(True)
         runner.pump_frame()
-        assert panel.is_open() is True
+        assert panel.visible is True
         assert win.overlay_host.layer_for(panel) is not None
 
         set_open(False)
         runner.pump_frame()
-        assert panel.is_open() is False
+        assert panel.visible is False
 
 
 class TestHostDrivenVisibility:

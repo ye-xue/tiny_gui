@@ -138,7 +138,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | A12 | 收缩 `core.__all__` | 收窄导出 | 极低 | — | `[x]` |
 | A13 | `palette.alpha/mix` 退出公共导出 | 收窄导出 | 极低 | — | `[x]` |
 | A14 | `CHART_*` 常量 | **不做** | 无 | — | `[-]` |
-| B1 | 浮层生命周期动词/状态统一 | 语义收敛 | 有 | A7, A8, A6 | `[ ]` |
+| B1 | 浮层生命周期动词/状态统一 | 语义收敛 | 有 | A7, A8, A6 | `[x]` |
 | B2 | 命令式 API 统一返回 `OverlayHandle` | 返回类型变更 | 有 | B1, A6 | `[ ]` |
 | B3 | Dialog/Modal 共享 `_ModalSurface` | 内部重构 | 无 | A6 | `[ ]` |
 | B4 | Tooltip 基于 Popover 共享气泡 | 内部重构 | 无 | A4 | `[ ]` |
@@ -747,9 +747,20 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### B1. 浮层生命周期动词/状态统一
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A7、A8、A6
 - 目标：一个概念只保留一个动词，消除 `close`/`toggle`/`is_open` 的多义性。
+
+**完成记录（2026-10-28）**
+
+- `OverlayComponent` 删除 `close()` / `toggle()` / `is_open()`（构造器 docstring 同步）；显隐只用 `show()` / `hide()` / 声明式 `open`。
+- `Message.close(id)` → `close_message(id)`；`MessageService.close(id)` → `close_message(id)`；删除 `Message` 对 `close` 的覆盖与 `Tooltip.close()`（纯转发）覆盖、`Dialog.is_open()` 覆盖。
+- `OverlayHandle.is_open` 改为「组件可见」（与 `component.visible` 同源）；新增 `is_adopted`（仍在宿主层内）；`repr` 同时显示两者。
+- 终端销毁一致性：`OverlayHost._dispose_component(terminal=True)` 同时清 `_visible`（否则 `is_open` 在 dispose 后仍为 True；`terminal=False` 的换层/内联切换不受影响）。
+- 调用点迁移：tests 中 `panel/dialog.is_open()` → `.visible`，组件 `close()` → `hide()`，`msg/message/win.message.close(id)` → `close_message(id)`；示例 `demo_message.py` 同步；`Fullscreen.toggle()`（进入/退出全屏，语义不同）保留。
+- 新增/更新契约测试：`OverlayComponent` 无 `close/toggle/is_open`、`Message` 无 `close`；`handle.is_open` 在 hide-but-adopted 时为 False、`is_adopted` 在 release 后为 False。
+- 文档：AGENTS §13.2/§13.3 动词表与状态语义、GUIDE_overlay 生命周期、GUIDE_implementation_patterns §13、MIGRATION §7/§12、MANUAL_VERIFICATION、CHANGELOG。
+- 偏差：无。门禁：ruff 0 / mypy 0（203 文件）/ pytest 5458 passed, 18 skipped。
 
 **现状证据**
 
@@ -1357,6 +1368,6 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
-| B | 6 | 0 | 0 |
+| B | 6 | 1 | 0 |
 | C | 5 | 0 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

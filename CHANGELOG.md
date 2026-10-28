@@ -6,6 +6,11 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **B1 浮层生命周期动词/状态统一**：
+  - `OverlayComponent` 删除 `close()` / `toggle()` / `is_open()`：显隐只用 `show()` / `hide()` / 声明式 `open`；出层用 `OverlayHandle.close()`（release）
+  - `Message.close(id)` / `MessageService.close(id)` 改名为 `close_message(id)`
+  - `OverlayHandle.is_open` 语义修正为「组件可见」（与 `component.visible` 同源，含退出动画帧）；新增 `is_adopted` 表示「仍在宿主层内」；`repr` 同时显示两者
+  - 测试 / 示例 / 文档全部迁移；新增 B1 动词契约用例
 - **A8 `OverlayComponent` 迁入 `ui/overlay/`**：
   - 新增 `ui/overlay/component.py`，承载 `OverlayComponent` / `_AnimatedOverlayBase` / `COMMAND_DESTROY_DELAY_MS` / `resolve_command_window` / `destroy_component_from_window` / `schedule_overlay_destroy`；`ui/overlay` 不再反向依赖 `ui/feedback`
   - `ui/feedback/_overlay_base.py` 保留为兼容 re-export（后续移除）；公共面 `from tiny_gui.ui import OverlayComponent` 不变

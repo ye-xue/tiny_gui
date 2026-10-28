@@ -36,7 +36,7 @@ class TestModal:
     def test_close(self):
         m = Modal()
         m.show()
-        m.close()
+        m.hide()
         assert m.visible is False
 
     def test_layout(self):

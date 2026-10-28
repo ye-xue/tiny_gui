@@ -22,7 +22,7 @@ def create_demo_window():
 
         run_in_background(
             fn=lambda: time.sleep(2),
-            on_complete=lambda _: msg.close(msg_id),
+            on_complete=lambda _: msg.close_message(msg_id),
         )
 
     content = Column(

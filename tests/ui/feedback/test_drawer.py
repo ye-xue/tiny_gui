@@ -40,7 +40,7 @@ class TestDrawer:
     def test_close(self):
         d = Drawer(title="测试")
         d.show()
-        d.close()
+        d.hide()
         assert d.visible is False
 
     def test_layout(self):

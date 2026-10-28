@@ -3,6 +3,7 @@
 验收面（TODO O2.2）：
 
 - handle 关闭后可再次 open，dispose 后不可（终态）；
+- ``is_open`` = 可见（组件 hide 后为 False），``is_adopted`` = 仍在层内（release 后为 False）；
 - handle 顺序操作只影响所在命名层（不跨 band）；
 - ``window.overlays`` 与宿主层一致（z 序）；
 - 嵌套 host 内声明的组件被 ``window.show_overlay`` 跨宿主采用时抛错；
@@ -33,13 +34,29 @@ class TestHandleLifecycle:
         assert isinstance(handle, OverlayHandle)
         assert handle.component is panel
         assert handle.is_open is True
+        assert handle.is_adopted is True
         assert win.overlays == (panel,)
 
         handle.close()
         assert handle.is_open is False
+        assert handle.is_adopted is False
         assert win.overlays == ()
         # release 保留层内实例
         assert win.overlay_host.layer_for(panel) is not None
+
+    def test_hide_without_release_keeps_adopted(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        panel = Container(width=20, height=20)
+        handle = win.show_overlay(panel, layer="tooltip")
+        runner.pump_frame()
+
+        panel.visible = False  # 组件级隐藏（非 OverlayComponent 的等价写法）
+        runner.pump_frame()
+
+        # 组件级 hide 只切可见性：仍在层内（is_adopted），但不再可见（is_open）
+        assert handle.is_open is False
+        assert handle.is_adopted is True
+        assert win.overlays == (panel,)
 
     def test_close_then_reopen_reuses_instance_and_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)

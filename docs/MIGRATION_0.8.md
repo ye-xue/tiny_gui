@@ -163,7 +163,9 @@ class MyPanel(OverlayComponent):
     def _on_hide(self): ...
 ```
 
-- 提供 `show/hide/close/toggle/is_open` 与声明式 `open`；
+- 提供 `show/hide` 与声明式 `open`；出层用 `OverlayHandle.close()`（release）。
+  `close/toggle/is_open` 已删除：改用 `hide()` / `visible`；`Message.close(id)`
+  改为 `close_message(id)`（服务同名）；
 - 放置身份只由 `default_layer` / `layer=` 决定；
 - 不再负责排序 / 布局 / 命中（由宿主与层负责）；
 - `Modal` / `Fullscreen` 仍是组件；`Drawer` 默认内联（`default_layer=None`）。
@@ -221,3 +223,6 @@ class MyPanel(OverlayComponent):
 | `Event.get_data()` | `event.mouse/key/window/focus/scroll/drop/dpi/monitor`；`CustomEvent.custom_data` | 删除 |
 | `from tiny_gui.core import *` 中的内部机械 | 显式路径导入（`__all__` 只列用户原语；模块属性保留） | 收窄 |
 | `from tiny_gui.theme import alpha/mix` | `Color.with_alpha` / `Color.mix` | 收窄 |
+| `OverlayComponent.close()` / `toggle()` / `is_open()` | `hide()` / `visible`（出层用 `handle.close()`） | 删除 |
+| `Message.close(id)` / `window.message.close(id)` | `close_message(id)` / `window.message.close_message(id)` | 改名 |
+| `OverlayHandle.is_open`（是否在栈中） | `is_open`（可见）/ `is_adopted`（仍在宿主层内） | 语义修正 |

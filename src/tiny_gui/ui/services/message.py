@@ -66,10 +66,10 @@ class MessageService(OverlayService):
     def info(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
         return self.view.info(content, duration=duration, closable=closable)
 
-    def close(self, message_id: int) -> None:
+    def close_message(self, message_id: int) -> None:
         """手动关闭指定消息（不存在时静默）。"""
         if self._view is not None:
-            self._view.close(message_id)
+            self._view.close_message(message_id)
 
     # ==================== 只读查询（测试/调试） ====================
 

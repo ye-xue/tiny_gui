@@ -41,7 +41,7 @@ class Message(OverlayComponent):
 
         # 手动关闭指定消息
         msg_id = message.show("重要通知", closable=True)
-        message.close(msg_id)  # 手动关闭
+        message.close_message(msg_id)  # 手动关闭
 
     """
 
@@ -151,7 +151,7 @@ class Message(OverlayComponent):
 
         return message_id
 
-    def close(self, message_id: int):  # type: ignore[override]
+    def close_message(self, message_id: int):
         """
         手动关闭指定消息
 
@@ -223,7 +223,7 @@ class Message(OverlayComponent):
         """关闭指定消息：先播放退出动画，动画结束后再真正移除。
 
         无动画环境（未挂载/无 AnimationManager，如纯逻辑测试）直接移除，
-        保证 `close()` 语义在测试与嵌入式场景下仍是同步的。
+        保证 `close_message()` 语义在测试与嵌入式场景下仍是同步的。
         """
         if msg.get("_closing"):
             return

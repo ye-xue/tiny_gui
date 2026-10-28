@@ -854,6 +854,9 @@ class OverlayHost(Component):
         component._set_logical_parent(None)
         if terminal:
             setattr(component, "_overlay_disposed", True)
+            # 终态销毁后组件不再可见（OverlayHandle.is_open 以 visible 为准）
+            if getattr(component, "_visible", False):
+                component._visible = False
         self.request_layout()
         self._refresh_interaction()
 

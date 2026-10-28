@@ -33,7 +33,7 @@ class TestConfirm:
         assert isinstance(dialog, Dialog)
         layer = win.overlay_host.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
-        assert dialog.is_open() is True
+        assert dialog.visible is True
 
     def test_confirm_callbacks_and_close(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -51,7 +51,7 @@ class TestConfirm:
         runner.pump_frame()
 
         assert events == ["confirm", "close"]
-        assert dialog.is_open() is False
+        assert dialog.visible is False
 
     def test_cancel_callback(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -81,7 +81,7 @@ class TestInfoAndAlert:
         runner.pump_frame()
 
         assert events == ["ok"]
-        assert handle.component.is_open() is False
+        assert handle.component.visible is False
 
     def test_alert_uses_info_semantics(self, headless_runner):
         win, runner = _make_window(headless_runner)

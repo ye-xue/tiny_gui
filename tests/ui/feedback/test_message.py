@@ -115,13 +115,13 @@ class TestMessage:
         msg = Message()
         msg_id = msg.show("Test")
         assert len(msg.active_messages) == 1
-        msg.close(msg_id)
+        msg.close_message(msg_id)
         assert len(msg.active_messages) == 0
 
     def test_close_nonexistent_message(self):
         msg = Message()
         msg.show("Test")
-        msg.close(999)
+        msg.close_message(999)
         assert len(msg.active_messages) == 1
 
     def test_max_count_queuing(self):
@@ -138,7 +138,7 @@ class TestMessage:
         msg.show("Second")
         msg.show("Third")
         assert len(msg.pending_messages) == 1
-        msg.close(id1)
+        msg.close_message(id1)
         assert len(msg.active_messages) == 2
         assert len(msg.pending_messages) == 0
 
@@ -250,13 +250,13 @@ class TestMessage:
         msg.show("Active")
         pending_id = msg.show("Pending")
         assert len(msg.pending_messages) == 1
-        msg.close(pending_id)
+        msg.close_message(pending_id)
         assert len(msg.pending_messages) == 0
 
     def test_close_then_next_pending_shown(self):
         msg = Message(max_count=1)
         active_id = msg.show("Active")
         msg.show("Pending")
-        msg.close(active_id)
+        msg.close_message(active_id)
         assert len(msg.active_messages) == 1
         assert len(msg.pending_messages) == 0

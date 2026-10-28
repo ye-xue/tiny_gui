@@ -418,7 +418,7 @@ class TestAnimationFrameInvalidation:
         # 入场动画直接置为完成态（聚焦退出动画本身，reverse 从当前进度反向）
         msg["_anim_ctrl"]._elapsed = msg["_anim_ctrl"]._duration
 
-        message.close(msg["id"])
+        message.close_message(msg["id"])
         assert msg in message.active_messages  # 退出动画期间保留，不立即消失
 
         renderer.dirty_marks.clear()

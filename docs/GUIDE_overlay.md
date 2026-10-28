@@ -112,11 +112,12 @@ handle = window.show_overlay(
     owner=page,                # 页面卸载时级联销毁；默认归 Window
 )
 
-handle.close()                 # 隐藏，实例与层保留，可再次 open
+handle.close()                 # 隐藏并出层（release），实例与层保留，可再次 open
 handle.dispose()               # 销毁并移除层（终态，再次 open 抛错）
 handle.to_front()              # 层内置顶
 handle.to_back()
-handle.is_open                 # 是否打开
+handle.is_open                 # 组件是否可见（含退出动画期间）
+handle.is_adopted              # 是否仍在宿主层内（release 后为 False）
 handle.component               # 组件引用
 
 window.overlays                # 只读 tuple，当前活动浮层组件
@@ -181,7 +182,9 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 ```text
 声明（mount）          不占层（惰性）
 show()/open=True       adopt：建/复用层 → 挂载 → 显示
-close()/open=False     release：隐藏，实例与层保留
+hide()/open=False      组件级隐藏：只切可见性，条目仍在层内（is_adopted=True）
+adopt                  宿主/句柄采用（幂等）
+handle.close()         release：出层并隐藏，实例与层保留
 dispose()              摘层 + unmount（终态）
 声明者 unmount          dispose_owned_by(logical_parent) 级联
 窗口 close             全部 dispose
@@ -189,6 +192,9 @@ dispose()              摘层 + unmount（终态）
 
 - 动画由组件负责；命令式浮层默认在关闭后延迟销毁（覆盖退出动画），
   句柄 `close()` 只 release、保留实例与层。
+- **组件级 `hide()` ≠ 句柄级 `close()`**：前者不出层（`component.open` / `handle.is_open`
+  只看可见性）；后者 release（`handle.is_adopted` 变为 False）。
+- `Message` 的「关掉一条消息」用 `close_message(id)`（组件与服务同名），与浮层出层无关。
 - 关闭后再次 `show()` 复用同一实例与层，不重新 mount。
 - `dispose()` 后再打开抛明确错误，必须重新创建实例。
 

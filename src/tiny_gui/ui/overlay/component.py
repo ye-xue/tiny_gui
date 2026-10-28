@@ -4,8 +4,9 @@
 
 1. **惰性采用**：通过 ``default_layer`` / ``layer=`` 声明放置层，首次 ``show()``
    时才 adopt 到最近 ``OverlayHost``（O1.3）；mount 不建层、不注册。
-2. **show/hide/close/toggle/is_open 语义**：基于基类 ``visible`` 属性，
-   提供 show/hide/close/toggle/is_open 标准方法 + ``_on_show``/``_on_hide`` 扩展钩子。
+2. **show/hide 语义**：基于基类 ``visible`` 属性，只提供 ``show()`` / ``hide()``
+   标准方法、声明式 ``open`` 开关与 ``_on_show``/``_on_hide`` 扩展钩子；
+   出层（release）由 ``OverlayHandle.close()`` / 宿主负责，组件层不提供 ``close()``。
 3. **visible 代理**：直接复用 ``Component.visible``（``_visible`` + ``request_layout``）。
    子类如需代理到内部子组件状态（如 Dialog → Modal），重写 ``visible`` getter/setter。
 
@@ -225,10 +226,6 @@ class OverlayComponent(Component):
         else:
             self.hide()
 
-    def close(self):
-        """关闭浮层（语义等于 hide）。"""
-        self.hide()
-
     @property
     def open(self) -> bool:
         """声明式开关（``open=signal``）：True 显示、False 隐藏。"""
@@ -244,17 +241,6 @@ class OverlayComponent(Component):
             self.show()
         else:
             self.hide()
-
-    def toggle(self):
-        """切换显示/隐藏状态。"""
-        if self.visible:
-            self.hide()
-        else:
-            self.show()
-
-    def is_open(self) -> bool:
-        """是否处于打开状态。"""
-        return self.visible
 
     def _on_show(self):
         """子类扩展钩子：显示时调用（默认空实现）。"""

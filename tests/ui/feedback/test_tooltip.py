@@ -45,7 +45,7 @@ class TestTooltip:
         t = Tooltip(content="提示")
         t.show()
         assert t._visible_tooltip is True
-        t.close()
+        t.hide()
         assert t._visible_tooltip is False
 
     def test_without_child(self):

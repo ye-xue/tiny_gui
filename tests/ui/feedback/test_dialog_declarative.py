@@ -27,17 +27,17 @@ class TestDeclarativeOpen:
         runner.pump_frame()
 
         assert win.overlay_host.layer_for(dialog) is None
-        assert dialog.is_open() is False
+        assert dialog.visible is False
 
         set_open(True)
         runner.pump_frame()
-        assert dialog.is_open() is True
+        assert dialog.visible is True
         assert win.overlay_host.layer_for(dialog) is not None
         assert win.overlay_host.layer_for(dialog).name == "modal"
 
         set_open(False)
         runner.pump_frame()
-        assert dialog.is_open() is False
+        assert dialog.visible is False
 
     def test_show_without_add_child(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -90,12 +90,12 @@ class TestInteractions:
         win, runner = _make_window(headless_runner)
         dialog.show()
         runner.pump_frame()
-        assert dialog.is_open() is True
+        assert dialog.visible is True
 
         runner.dispatch_key(EventType.KEY_DOWN, key_code=27)
         runner.pump_frame()
 
-        assert dialog.is_open() is False
+        assert dialog.visible is False
 
     def test_close_on_escape_disabled(self, headless_runner):
         dialog = Dialog(title="ESC", content="内容", close_on_esc=False)
@@ -106,7 +106,7 @@ class TestInteractions:
         runner.dispatch_key(EventType.KEY_DOWN, key_code=27)
         runner.pump_frame()
 
-        assert dialog.is_open() is True
+        assert dialog.visible is True
 
     def test_mask_click_closes_only_when_configured(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -117,7 +117,7 @@ class TestInteractions:
         # close_on_click_mask=False：遮罩点击不关闭，但事件被消费
         runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)
         runner.pump_frame()
-        assert dialog.is_open() is True
+        assert dialog.visible is True
 
         win.overlay_host.dispose(dialog)
         dialog2 = Dialog(title="遮罩", content="内容", close_on_click_mask=True)
@@ -125,7 +125,7 @@ class TestInteractions:
         runner.pump_frame()
         runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)
         runner.pump_frame()
-        assert dialog2.is_open() is False
+        assert dialog2.visible is False
 
     def test_panel_click_does_not_close_and_bubbles_to_page(self, headless_runner):
         page = Column(children=[Text("page")])
@@ -143,7 +143,7 @@ class TestInteractions:
         y = int(container.offset_y + container.height / 2)
         runner.dispatch_mouse(EventType.MOUSE_DOWN, x, y)
 
-        assert dialog.is_open() is True
+        assert dialog.visible is True
         assert calls == ["page"]
 
     def test_close_callback_fires_once(self, headless_runner):
@@ -157,7 +157,7 @@ class TestInteractions:
         runner.pump_frame()
 
         assert closed == ["closed"]
-        assert dialog.is_open() is False
+        assert dialog.visible is False
 
     def test_custom_child_and_buttons(self, headless_runner):
         result = []
@@ -172,8 +172,9 @@ class TestInteractions:
         runner.pump_frame()
 
         dialog._handle_confirm()
+        runner.pump_frame()
         assert result == ["ok"]
-        assert dialog.is_open() is False
+        assert dialog.visible is False
 
         dialog.show()
         runner.pump_frame()

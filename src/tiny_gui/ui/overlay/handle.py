@@ -4,6 +4,8 @@
 
 - ``close()``：隐藏并保留层内实例（可再次 ``show``）；
 - ``dispose()``：摘层 + 卸载（终态）；
+- ``is_open``：组件当前是否可见（退出动画期间仍为 True）；
+- ``is_adopted``：组件当前是否仍在宿主层内（release 后为 False）；
 - ``to_front()`` / ``to_back()``：**层内置顶 / 置底**（不改变命名层 band）。
 
 句柄不拥有组件；组件仍由声明者 / 窗口组件树持有。0.7 的
@@ -36,11 +38,16 @@ class OverlayHandle:
 
     @property
     def is_open(self) -> bool:
-        """浮层当前是否在栈中（活动、参与命中）"""
+        """组件当前是否可见（与 ``component.visible`` 同源，含退出动画期间）"""
+        return bool(self._component.visible)
+
+    @property
+    def is_adopted(self) -> bool:
+        """组件当前是否仍在宿主层内（release 后为 False，dispose 后同样为 False）"""
         return self._host.contains(self._component)
 
     def close(self) -> None:
-        """隐藏浮层（出栈，保留层内实例，可再次 open）"""
+        """隐藏浮层并出层（release，保留层内实例，可再次 show）"""
         self._host.release(self._component)
 
     def dispose(self) -> None:
@@ -59,7 +66,7 @@ class OverlayHandle:
         return (
             f"OverlayHandle(component={type(self._component).__name__}, "
             f"layer={getattr(self._host.layer_for(self._component), 'name', None)!r}, "
-            f"open={self.is_open})"
+            f"open={self.is_open}, adopted={self.is_adopted})"
         )
 
 

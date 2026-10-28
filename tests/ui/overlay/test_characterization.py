@@ -316,7 +316,7 @@ class TestLifecycleBaseline:
         assert message.pending_messages[0]["id"] == third_id
         assert win.overlay_host.contains(message) is True
 
-        message.close(first_id)
+        message.close_message(first_id)
         message.hide()  # 宿主隐藏：层保留、实例复用
         runner.pump_frame()
 
@@ -335,7 +335,7 @@ class TestLifecycleBaseline:
         layer = win.overlay_host.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
         assert _layers_in_visual_order(win) == [layer]
-        assert dialog.is_open() is True
+        assert dialog.visible is True
         # 遮罩命中由 Dialog 自身处理（barrier 层）
         assert win.find_component_at(5, 5) is dialog
 

@@ -356,9 +356,6 @@ class Tooltip(Component):
         else:
             self.request_repaint()
 
-    def close(self):
-        self.hide()
-
     def on_unmount(self):
         if self._overlay is not None:
             root = self.get_root_window()

@@ -75,7 +75,7 @@ class TestQueueSemantics:
         assert len(win.message.pending_messages) == 1
         assert win.message.pending_messages[0]["id"] == third
 
-        win.message.close(first)
+        win.message.close_message(first)
         runner.pump_frame()
 
         # 关闭第一条后才允许排队项进入活跃列表
@@ -90,7 +90,7 @@ class TestManualClose:
         msg = win.message.active_messages[0]
         view = win.message.view
 
-        win.message.close(message_id)
+        win.message.close_message(message_id)
         # 退出动画期间保留
         assert msg["_closing"] is True
         assert msg in win.message.active_messages
@@ -103,7 +103,7 @@ class TestManualClose:
 
     def test_close_unknown_id_is_silent(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        win.message.close(999999)
+        win.message.close_message(999999)
         runner.pump_frame()
         assert win.message.active_messages == []
 

@@ -504,7 +504,7 @@ Window
 | `window.overlay_host` | 宿主组件（唯一内容根）；可嵌套、可配置层 |
 | `window.show_overlay(component, layer=..., placement=..., barrier=..., owner=..., dismiss_on_outside_click=...)` | 命令式采用，返回 `OverlayHandle` |
 | `OverlayHost.adopt / release / dispose` | 统一动词：采用 / 隐藏保留层 / 摘层销毁（幂等） |
-| `OverlayHandle` | `component` / `is_open` / `close` / `dispose` / `to_front` / `to_back` |
+| `OverlayHandle` | `component` / `is_open` / `is_adopted` / `close`（release）/ `dispose` / `to_front` / `to_back` |
 | `Overlay(child=..., layer=...)` | 声明式包装器（顶层 `tiny_gui.Overlay` 可用；`layer=None` 内联） |
 | `OverlayComponent` | 浮层组件基类：显隐语义 + `default_layer`，不负责排序/布局/命中 |
 | `window.overlays` | 活动浮层组件（z 序元组） |
@@ -527,6 +527,19 @@ handle = window.show_overlay(panel2, layer="popover", owner=page)
 
 #### 13.3 生命周期契约
 
+**动词表（一个概念一个动词）：**
+
+| 层级 | 动词 | 语义 |
+|:---|:---|:---|
+| 组件 | `show()` / `hide()` / `open=` | 可见性（`OverlayComponent` 不提供 `close` / `toggle` / `is_open`） |
+| 宿主/句柄 | `adopt` | 采用（建/复用层并挂载） |
+| 宿主/句柄 | `release`（= `handle.close()`） | 出层并隐藏，实例与层保留 |
+| 宿主/句柄 | `dispose`（= `handle.dispose()`） | 摘层 + 卸载（终态） |
+| 状态 | `handle.is_open` / `handle.is_adopted` | 组件可见（含退出动画帧）/ 仍在宿主层内 |
+| Message | `Message.close_message(id)` / `window.message.close_message(id)` | 移除一条消息（不是出层） |
+
+- **组件级 `hide()` ≠ 句柄级 `close()`**：前者只切可见性，条目仍在层内（`is_adopted=True`）；
+  后者 release，出层但保留实例与层。
 - **惰性采用**：`OverlayComponent` 挂载不建层；首次 `show()`（或显式 adopt）才采用；
   默认可见的容器型浮层（服务视图）在挂载时采用。
 - **采用即挂载**：adopt 在调用方 context 作用域内 `mount()`；已属于内容区/旧父组件的组件
