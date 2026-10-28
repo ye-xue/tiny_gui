@@ -81,17 +81,16 @@ entry = window.content_stack.get_entry(panel)
 window.content_stack.entries
 window.content_stack.entry_count
 
-# 0.8
-window.overlay_host.contains(panel)
-entry = window.overlay_host.get_entry(panel)
-window.overlay_host.entries          # 只读副本（O5.3 起为宿主查询 API）
-window.overlay_host.entry_count
-window.overlay_host.get_render_list()  # 按 z 序的活动浮层组件
-window.overlays                      # 元组，最常用
+# 0.8（B5 起条目查询面收敛）
+window.overlay_host.contains(panel)       # 是否活动条目
+window.overlay_host.layer_for(panel)      # 所在命名层
+window.overlays                           # 元组，按 z 序的活动浮层组件（最常用）
 ```
 
-> `entry.layer_name` / `entry.barrier` / `entry.placement` /
-> `entry.dismiss_on_outside_click` 字段保持可读。
+> 条目账本（`entries` / `entry_count` / `get_entry` / `get_render_list`）与
+> `content_components` / `visual_layers` 已下沉为宿主内部查询（下划线方法），
+> 供框架与白盒测试使用；业务代码用 `window.overlays`、`layer_for`、`contains`
+> 与 `OverlayHandle`。
 
 ## 4. `Portal` → `Overlay`（0.8 已删除 Portal）
 
@@ -182,7 +181,7 @@ class MyPanel(OverlayComponent):
 - 内容区视觉组仍是 `BASE_LAYER`；
 - 每个**活动命名层**一个视觉组 token（空层/仅隐藏实例的层不声明）；
 - 层内多个条目共享同一 token，按子序绘制；
-- 宿主查询：`window.overlay_host.visual_layers()`。
+- 宿主查询：用户面用 `window.overlays` / `contains` / `layer_for`；视觉组为内部 `window.overlay_host._visual_layers()`。
 
 ## 10. 迁移检查表
 
@@ -227,3 +226,5 @@ class MyPanel(OverlayComponent):
 | `Message.close(id)` / `window.message.close(id)` | `close_message(id)` / `window.message.close_message(id)` | 改名 |
 | `OverlayHandle.is_open`（是否在栈中） | `is_open`（可见）/ `is_adopted`（仍在宿主层内） | 语义修正 |
 | `Dialog.info(...)` / `show_modal(...)` 返回组件 | 返回 `OverlayHandle`（组件用 `handle.component`） | 返回类型 |
+| `host.entries / entry_count / get_entry / get_render_list` | `window.overlays` / `host.layer_for` / `host.contains`；调试用内部 `_get_entry` / `_entry_count` | 收窄 |
+| `host.content_components / visual_layers` | 内部 `_content_components` / `_visual_layers`（框架与白盒测试使用） | 收窄 |

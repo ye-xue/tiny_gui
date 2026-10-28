@@ -1,7 +1,11 @@
-"""宿主条目记录 / 查询 API（O5.3）
+"""宿主条目记录 / 查询 API（O5.3 / B5）
 
-账本私有化后，原先直接测账本的用例迁移为通过 ``OverlayHost`` 公开查询/动词
-验证同等语义：条目顺序、数量、activity、层内重排、清理、终态与幂等。
+账本私有化后，原先直接测账本的用例迁移为通过 ``OverlayHost`` 查询/动词验证同等语义：
+条目顺序、数量、activity、层内重排、清理、终态与幂等。
+
+B5：``entries / entry_count / get_entry / get_render_list / content_components /
+visual_layers`` 已下沉为下划线内部查询，白盒测试直接使用内部方法；用户面用
+``window.overlays`` / ``layer_for`` / ``contains`` / 句柄。
 """
 
 import pytest
@@ -25,10 +29,10 @@ class TestEntryQueries:
         win.show_overlay(b, layer="popover")
         runner.pump_frame()
 
-        assert [entry.component for entry in win.overlay_host.entries] == [a, b]
-        assert win.overlay_host.entry_count == 2
+        assert [entry.component for entry in win.overlay_host._entries] == [a, b]
+        assert win.overlay_host._entry_count == 2
         assert win.overlay_host.contains(a) is True
-        assert win.overlay_host.get_render_list() == [a, b]
+        assert win.overlay_host._get_render_list() == [a, b]
 
     def test_entry_metadata_is_exposed(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -36,7 +40,7 @@ class TestEntryQueries:
         win.show_overlay(panel, layer="modal", dismiss_on_outside_click=True)
         runner.pump_frame()
 
-        entry = win.overlay_host.get_entry(panel)
+        entry = win.overlay_host._get_entry(panel)
         assert entry is not None
         assert entry.layer_name == "modal"
         assert entry.barrier is True
@@ -50,7 +54,7 @@ class TestEntryQueries:
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
 
-        assert win.overlay_host.entry_count == 1
+        assert win.overlay_host._entry_count == 1
         assert len([c for c in win.overlay_host.layer_for(panel).children if c is panel]) == 1
 
     def test_release_keeps_entry_queryable_as_inactive(self, headless_runner):
@@ -62,7 +66,7 @@ class TestEntryQueries:
         win.overlay_host.release(panel)
         runner.pump_frame()
 
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
         assert win.overlay_host.contains(panel) is False
         assert win.overlay_host.layer_for(panel) is not None  # 层保留
         assert win.overlays == ()
@@ -110,12 +114,12 @@ class TestLifecycle:
         runner.pump_frame()
         win.overlay_host.release(panels[0])
         runner.pump_frame()
-        assert win.overlay_host.entry_count == 2
+        assert win.overlay_host._entry_count == 2
 
         win.overlay_host.clear()
         runner.pump_frame()
 
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
         for panel in panels:
             assert win.overlay_host.layer_for(panel) is None
             assert panel._is_mounted is False
@@ -137,5 +141,5 @@ class TestLifecycle:
 
         win.close()
 
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
         assert win.overlays == ()

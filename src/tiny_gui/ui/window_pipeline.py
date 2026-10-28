@@ -405,7 +405,7 @@ class WindowRenderPipeline:
 
         # BASE_LAYER + 栈内每个条目一层（自底向上）；出栈保留的隐藏层不声明，
         # 其表面由渲染器回收（再次 push 时重建）
-        visual_layers = window.overlay_host.visual_layers()
+        visual_layers = window.overlay_host._visual_layers()
 
         # 声明本帧视觉组：渲染器内部 diff 组集合/顺序并快照脏状态
         renderer.begin_layered_frame(hwnd, [token for token, _layer in visual_layers])

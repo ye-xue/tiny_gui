@@ -213,7 +213,7 @@ renderer.end_paint(hwnd, context)             # 结束绘制并提交
 
 ### 5.1 视觉组声明
 
-`OverlayHost.visual_layers()` 返回自底向上的列表：
+`OverlayHost._visual_layers()`（宿主内部查询）返回自底向上的列表：
 
 ```
 [(BASE_LAYER, base_layer), (overlay_layer_1, layer_1), ...]
@@ -292,7 +292,7 @@ renderer.end_layered_frame(hwnd)              # 本帧唯一一次 Commit + EndP
 
 ### 5.5 隐藏层表面回收
 
-- release 保留的隐藏层不进入 `visual_layers()`，`_reconcile_layers` 会销毁其
+- release 保留的隐藏层不进入 `_visual_layers()`，`_reconcile_layers` 会销毁其
   表面/视觉节点/画刷缓存；再次 adopt 时按声明重建，新建组天然首绘。
 - 窗口尺寸变化时 `_check_size_change` 丢弃全部组表面，下一帧按新尺寸重建；
   重建与结构变更只入队，由 `end_layered_frame` 的 Commit 原子生效，避免

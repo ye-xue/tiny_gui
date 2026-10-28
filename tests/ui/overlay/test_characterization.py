@@ -78,7 +78,7 @@ def _make_window(headless_runner, width=320, height=240):
 
 def _layers_in_visual_order(win):
     """当前帧视觉组里的层（不含 BASE_LAYER），按 z 序（底 → 顶）。"""
-    return [layer for token, layer in win.overlay_host.visual_layers() if token is not BASE_LAYER]
+    return [layer for token, layer in win.overlay_host._visual_layers() if token is not BASE_LAYER]
 
 
 # ==================== z 序 ====================
@@ -125,7 +125,7 @@ class TestOrderBaseline:
 
         win.overlay_host.move_to_front(first)
 
-        entries = [entry.component for entry in win.overlay_host.entries]
+        entries = [entry.component for entry in win.overlay_host._entries]
         assert entries == [second, first]
         # 层内子序跟随（z 序唯一来源 = 宿主树）
         assert layer.children == [second, first]

@@ -28,7 +28,7 @@ class TestSelect:
         overlay = select._overlay
         layer = win.overlay_host.layer_for(overlay)
         assert layer is not None and layer.name == "dropdown"
-        assert win.overlay_host.get_entry(overlay).dismiss_on_outside_click is True
+        assert win.overlay_host._get_entry(overlay).dismiss_on_outside_click is True
         assert overlay.logical_parent is select
 
         select._close_dropdown()

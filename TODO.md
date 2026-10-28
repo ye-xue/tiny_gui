@@ -142,7 +142,7 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | B2 | 命令式 API 统一返回 `OverlayHandle` | 返回类型变更 | 有 | B1, A6 | `[x]` |
 | B3 | Dialog/Modal 共享 `_ModalSurface` | 内部重构 | 无 | A6 | `[x]` |
 | B4 | Tooltip 基于 Popover 共享气泡 | 内部重构 | 无 | A4 | `[x]` |
-| B5 | 宿主查询面收敛 | 收窄导出 | 有（小） | A1, B1 | `[ ]` |
+| B5 | 宿主查询面收敛 | 收窄导出 | 有（小） | A1, B1 | `[x]` |
 | B6 | Layer 名称收敛 | 别名映射 | 有 | A10, B5 | `[ ]` |
 | C1a | 统一 Message/Notification item 模型 | 内部重构 | 无 | A5, A7 | `[ ]` |
 | C1b | Message 策略移入 Service | 结构重构 | 中 | C1a, B1, B2 | `[ ]` |
@@ -983,9 +983,18 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 
 ### B5. 宿主查询面收敛
 
-- 状态：`[ ]`
+- 状态：`[x]`
 - 前置：A1、B1
 - 目标：`OverlayHost` 的用户面只保留必要查询，调试/渲染内部查询下沉。
+
+**完成记录（2026-10-28）**
+
+- 公开面保留：`of / contains / layer_for / is_overlay_component`、`base_layer / layers / layer_names / get_layer / set_layer_order`、`adopt / release / dispose / dispose_owned_by`、`active_overlay_components`。
+- 下沉为内部方法：`entries → _entries`、`entry_count → _entry_count`、`get_entry → _get_entry`、`get_render_list → _get_render_list`、`content_components → _content_components`、`visual_layers → _visual_layers`。
+- 框架内部调用迁移：`window.py`（timer 通知遍历内容组件）、`window_pipeline.py`（视觉组声明）。
+- 测试：24 个文件的宿主查询改用内部方法；`test_public_api.py` 新增「公开面无条目查询 / 内部方法可用 / 用户面完整」契约。
+- 文档：AGENTS §13.2、GUIDE_content_stack、GUIDE_rendering、GUIDE_implementation_patterns、MIGRATION §3/§9/§12、CHANGELOG。
+- 偏差：无。门禁：ruff 0 / mypy 0（205 文件）/ pytest 5489 passed, 18 skipped。
 
 **现状证据**
 
@@ -1402,6 +1411,6 @@ A8 → A10 → A2 → A3 → A4 → A5 → A6 → A7 → A9 → A11 → A12 → 
 | 批次 | 任务数 | 已完成 | 阻塞 |
 |:---|:---|:---|:---|
 | A | 14（含 1 项不做） | 13 | 0 |
-| B | 6 | 4 | 0 |
+| B | 6 | 5 | 0 |
 | C | 5 | 0 | 0 |
 | 文档 / 验收 | — | 0 | 0 |

@@ -36,7 +36,7 @@ def test_overlay_mount_adopts_child():
     overlay.mount()
 
     assert window.overlay_host.contains(child)
-    entry = window.overlay_host.get_entry(child)
+    entry = window.overlay_host._get_entry(child)
     assert entry is not None and entry.layer_name == "modal"
     assert child._is_mounted is True, "采用即挂载（Overlay 契约）"
 
@@ -96,7 +96,7 @@ def test_overlay_layer_switch_reuses_child():
 
     overlay.layer = "tooltip"
     assert window.overlay_host.contains(child)
-    entry = window.overlay_host.get_entry(child)
+    entry = window.overlay_host._get_entry(child)
     assert entry is not None and entry.layer_name == "tooltip"
     assert child._is_mounted is True, "layer 切换不应销毁 child"
 

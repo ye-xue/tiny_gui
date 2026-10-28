@@ -53,7 +53,7 @@ class TestDialogCommands:
         assert d._is_mounted
         assert d.visible is True
         assert d in list(win.overlays)
-        entry = win.overlay_host.get_entry(d)
+        entry = win.overlay_host._get_entry(d)
         assert entry is not None
         assert entry.opaque is True
         assert entry.layer_name == "modal"
@@ -171,7 +171,7 @@ class TestShowModal:
         assert m._is_mounted
         assert m.visible is True
         assert m in list(win.overlays)
-        entry = win.overlay_host.get_entry(m)
+        entry = win.overlay_host._get_entry(m)
         assert entry is not None
         assert entry.opaque is True
 

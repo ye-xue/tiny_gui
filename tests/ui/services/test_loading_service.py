@@ -112,7 +112,7 @@ class TestBlockingSemantics:
 
         view = win.loading.view
         assert view.blocking is True
-        assert win.overlay_host.get_entry(view).barrier is True
+        assert win.overlay_host._get_entry(view).barrier is True
         assert win.focus_manager.get_focused() is None  # 遮挡 → 焦点被校正
         assert win.find_component_at(10, 10) is not focusable
         assert win.overlay_host.is_blocked_by_opaque(focusable) is True
@@ -125,13 +125,13 @@ class TestBlockingSemantics:
         runner.pump_frame()
         view = win.loading.view
         assert view.blocking is True
-        assert win.overlay_host.get_entry(view).barrier is True
+        assert win.overlay_host._get_entry(view).barrier is True
 
         win.loading.hide()
         win.loading.show("c", blocking=False)
         runner.pump_frame()
         assert view.blocking is False
-        assert win.overlay_host.get_entry(view).barrier is False
+        assert win.overlay_host._get_entry(view).barrier is False
 
 
 class TestLifecycle:

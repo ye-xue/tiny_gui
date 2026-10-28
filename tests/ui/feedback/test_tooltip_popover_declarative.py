@@ -94,7 +94,7 @@ class TestPopoverComponent:
         assert bubble is not None
         layer = win.overlay_host.layer_for(bubble)
         assert layer is not None and layer.name == "popover"
-        assert win.overlay_host.get_entry(bubble).dismiss_on_outside_click is True
+        assert win.overlay_host._get_entry(bubble).dismiss_on_outside_click is True
 
     def test_outside_click_still_dismisses(self, headless_runner):
         win, runner = _make_window(headless_runner)

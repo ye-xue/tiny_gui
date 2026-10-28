@@ -75,16 +75,16 @@ class TestAdoptRelease:
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
         layer = win.overlay_host.layer_for(panel)
-        assert layer is not None and win.overlay_host.entry_count == 1
+        assert layer is not None and win.overlay_host._entry_count == 1
 
         win.overlay_host.release(panel)
         runner.pump_frame()
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
         assert win.overlay_host.layer_for(panel) is layer
 
         win.overlay_host.adopt(panel, layer="tooltip")
         runner.pump_frame()
-        assert win.overlay_host.entry_count == 1
+        assert win.overlay_host._entry_count == 1
         assert win.overlay_host.layer_for(panel) is layer
         assert layer.children.count(panel) == 1  # 无重复子节点
         assert panel._is_mounted is True
@@ -100,7 +100,7 @@ class TestAdoptRelease:
         win.overlay_host.dispose(panel)
         runner.pump_frame()
 
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
         assert win.overlay_host.layer_for(panel) is None
         assert panel._is_mounted is False
         assert layer.children == []
@@ -122,7 +122,7 @@ class TestAdoptRelease:
         win.add_child(page)
         runner.pump_frame()
         assert win.overlay_host.layer_for(child) is not None
-        assert win.overlay_host.entry_count == 1
+        assert win.overlay_host._entry_count == 1
         assert child._is_mounted is True
 
 
@@ -175,11 +175,11 @@ class TestWindowClose:
         win.loading.show("loading")
         win.dialog.info("dialog")
         runner.pump_frame()
-        assert win.overlay_host.entry_count >= 3
+        assert win.overlay_host._entry_count >= 3
 
         win.close()
 
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
         for layer in win.overlay_host.layers:
             assert layer.children == []
         assert timer_manager.get_active_timer_count() == 0

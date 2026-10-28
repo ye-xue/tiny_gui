@@ -508,7 +508,7 @@ Window
 | `Overlay(child=..., layer=...)` | 声明式包装器（顶层 `tiny_gui.Overlay` 可用；`layer=None` 内联） |
 | `OverlayComponent` | 浮层组件基类：显隐语义 + `default_layer`，不负责排序/布局/命中 |
 | `window.overlays` | 活动浮层组件（z 序元组） |
-| `window.overlay_host.entries / entry_count / contains / get_entry / get_render_list` | 条目查询（只读） |
+| `window.overlay_host.contains / layer_for / active_overlay_components` | 宿主查询（用户面；`window.overlays` 即 `active_overlay_components`）。条目/视觉组等调试查询为下划线内部方法 |
 | `window.message / notification / loading / dialog` | 窗口级服务（懒创建；跨页面） |
 
 放置声明：

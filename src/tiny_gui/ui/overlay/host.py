@@ -375,28 +375,28 @@ class OverlayHost(Component):
         """层内是否有活动条目（在浮层栈中，而非仅保留的隐藏实例）。"""
         return any(self._records.get_entry(child) is not None for child in layer._children)
 
-    # ==================== 条目查询（替代 0.7 只读账本接口） ====================
+    # ==================== 条目查询（内部实现；用户面用 window.overlays / layer_for） ====================
 
     @property
-    def entries(self) -> List[Any]:
-        """当前活动条目（按入栈顺序，只读副本；O5.3 随账本一起删除）。"""
+    def _entries(self) -> List[Any]:
+        """当前活动条目（内部只读副本，按入栈顺序）。"""
         return list(self._records.entries)
 
     @property
-    def entry_count(self) -> int:
-        """当前活动浮层条目数量。"""
+    def _entry_count(self) -> int:
+        """当前活动浮层条目数量（内部/调试）。"""
         return self._records.entry_count
 
     def contains(self, component: Component) -> bool:
         """组件当前是否为活动浮层条目（release 后返回 False）。"""
         return self._records.get_entry(component) is not None
 
-    def get_entry(self, component: Component):
-        """组件对应的条目元数据（barrier / placement / dismiss 等；无则 None）。"""
+    def _get_entry(self, component: Component):
+        """组件对应的条目元数据（内部：barrier / placement / dismiss 等；无则 None）。"""
         return self._records.get_entry(component)
 
-    def get_render_list(self) -> List[Component]:
-        """按 z 序（底→顶）的活动浮层组件列表。"""
+    def _get_render_list(self) -> List[Component]:
+        """按 z 序（底→顶）的活动浮层组件列表（内部）。"""
         return self.active_overlay_components()
 
     def move_to_front(self, component: Component) -> None:
@@ -411,8 +411,8 @@ class OverlayHost(Component):
         """销毁全部浮层（窗口关闭/重置入口；等价 ``_clear_overlay_entries``）。"""
         self._clear_overlay_entries()
 
-    def content_components(self) -> List[Component]:
-        """内容区组件（含隐藏组件，按树序）"""
+    def _content_components(self) -> List[Component]:
+        """内容区组件（含隐藏组件，按树序；内部）。"""
         return list(self._base_layer.children)
 
     def active_overlay_components(self) -> List[Component]:
@@ -424,8 +424,8 @@ class OverlayHost(Component):
             if self._records.get_entry(child) is not None
         ]
 
-    def visual_layers(self) -> List[Tuple[Any, Component]]:
-        """当前帧视觉组（自底向上）：[(BASE_LAYER, base), (layer, layer), ...]
+    def _visual_layers(self) -> List[Tuple[Any, Component]]:
+        """当前帧视觉组（内部，自底向上）：[(BASE_LAYER, base), (layer, layer), ...]
 
         只声明含活动条目的层；出栈后仅保留隐藏实例的层不声明（表面由渲染器回收）。
         """

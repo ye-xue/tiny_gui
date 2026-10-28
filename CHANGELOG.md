@@ -6,6 +6,10 @@
 
 ### 0.8 架构收敛（冗余概念清理）
 
+- **B5 宿主查询面收敛**：
+  - `OverlayHost` 用户面只保留 `of / contains / layer_for / is_overlay_component`、层管理、`adopt/release/dispose` 与 `active_overlay_components`（`window.overlays` 依赖）
+  - `entries / entry_count / get_entry / get_render_list / content_components / visual_layers` 下沉为 `_entries / _entry_count / _get_entry / _get_render_list / _content_components / _visual_layers`
+  - 框架内部（`window` / `window_pipeline`）与白盒测试迁移；新增公开面/内部面契约测试
 - **B4 Tooltip/Popover 共享锚定气泡基座**：
   - 新增 `ui/feedback/_anchored_bubble.py`：`_AnchoredBubbleBase`（放置描述 / 解析方向 / 箭头尖端 / `paint_bounds` / 命中透明）+ `build_bubble_path`（圆角面板 + 箭头轮廓）+ `wrap_text`
   - `_TooltipBubble` / `_PopoverBubble` 删除重复的 placement、箭头路径与换行代码；触发方式与内容排版保留在各自组件

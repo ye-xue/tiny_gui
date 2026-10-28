@@ -67,7 +67,7 @@ class TestTeardown:
         # 所有命名层都不再持有条目
         for layer in win.overlay_host.layers:
             assert layer.children == []
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
 
     def test_window_unmount_disposes_services(self, headless_runner):
         win, runner = _make_window(headless_runner)

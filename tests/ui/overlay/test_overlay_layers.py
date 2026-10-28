@@ -118,7 +118,7 @@ class TestLayerOrder:
         # 同一命名层的多个条目共享一个视觉组 token；层内子序 = 层内 z 序
         tooltip_layer = manager.layer_for(first)
         assert manager.layer_for(second) is tooltip_layer
-        tokens = [token for token, _layer in manager.visual_layers()]
+        tokens = [token for token, _layer in manager._visual_layers()]
         assert tokens == [BASE_LAYER, tooltip_layer]
         assert tooltip_layer.children == [first, second]
 
@@ -140,7 +140,7 @@ class TestLayerOrder:
         # 层内子序 = 栈序（从底到顶）
         tooltip_layer = manager.layer_for(first)
         assert tooltip_layer.children == [second, first]
-        assert [t for t, _l in manager.visual_layers()] == [BASE_LAYER, tooltip_layer]
+        assert [t for t, _l in manager._visual_layers()] == [BASE_LAYER, tooltip_layer]
 
 
 @pytest.mark.characterization
@@ -222,7 +222,7 @@ class TestHiddenLayerLifecycle:
         runner.pump_frame()
         assert panel.visible is False
         assert manager.layer_for(panel) is layer
-        assert manager.visual_layers() == [(BASE_LAYER, manager.base_layer)]
+        assert manager._visual_layers() == [(BASE_LAYER, manager.base_layer)]
 
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
@@ -243,7 +243,7 @@ class TestHiddenLayerLifecycle:
         win.unmount()
         assert content.unmount_count == 1
         assert panel.unmount_count == 1
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
 
 
 class _HookProbe(OverlayComponent):
@@ -335,7 +335,7 @@ class TestDialogModalSingleLayer:
         # O4.1 单组件：Dialog 自身就是 modal 层条目，只占一个层
         layer = manager.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
-        layers = [layer for _token, layer in manager.visual_layers()]
+        layers = [layer for _token, layer in manager._visual_layers()]
         assert layers.count(layer) == 1
 
         dialog.hide()

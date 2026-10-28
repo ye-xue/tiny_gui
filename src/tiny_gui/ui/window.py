@@ -1103,7 +1103,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 notify_components(c)
 
         manager = self.overlay_host
-        for child in manager.content_components():
+        for child in manager._content_components():
             if child.visible:
                 notify_components(child)
         for comp in manager.active_overlay_components():

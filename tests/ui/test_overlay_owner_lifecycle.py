@@ -133,13 +133,13 @@ class TestPageOwnedOverlay:
         page = router_view.current_component
         page.panel_a.show()
         page.panel_b.show()
-        assert win.overlay_host.entry_count == 2
+        assert win.overlay_host._entry_count == 2
 
         router.push("/b")
 
         _assert_overlay_gone(win, page.panel_a)
         _assert_overlay_gone(win, page.panel_b)
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
 
     def test_owner_cleanup_is_idempotent(self, headless_runner):
         router, router_view, win = _routed_window(_PageWithPanel)

@@ -719,7 +719,7 @@ class TestOverlayHostVisualGroups:
         runner.pump_frame()
         layer = _layer_of(win, first)
         assert _layer_of(win, second) is layer
-        assert [token for token, _l in win.overlay_host.visual_layers()] == [BASE_LAYER, layer]
+        assert [token for token, _l in win.overlay_host._visual_layers()] == [BASE_LAYER, layer]
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()

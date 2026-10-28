@@ -148,7 +148,7 @@ class TestMultiOverlayStacking:
 
         # 层顺序 = z 序：popover 层在 tooltip 层之下（与入栈先后无关）
         assert win.overlays == (lower, upper)
-        visual = win.overlay_host.visual_layers()
+        visual = win.overlay_host._visual_layers()
         assert [layer.child for _token, layer in visual[1:]] == [lower, upper]
 
     def test_barrier_blocks_lower_overlay_and_content(self, headless_runner):

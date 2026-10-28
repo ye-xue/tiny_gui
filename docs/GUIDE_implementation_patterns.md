@@ -1336,7 +1336,7 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
 | 组件 | 职责 |
 |:---|:---|
 | `Window` | 平台窗口、事件循环、`FocusManager`、`TimerManager`、`AnimationManager`、renderer、主题监听、帧调度 |
-| `OverlayHost` | 唯一内容根；维护 `BaseLayer` + 有序命名层；统一 layout / paint / hit-test / 焦点遮挡；`adopt / release / dispose`；`visual_layers()` 声明视觉组 |
+| `OverlayHost` | 唯一内容根；维护 `BaseLayer` + 有序命名层；统一 layout / paint / hit-test / 焦点遮挡；`adopt / release / dispose`；`_visual_layers()`（内部）声明视觉组 |
 | `BaseLayer` | 内容区视觉层：多子组件按树序布局/绘制；对命中透明 |
 | `OverlayLayer` | 一个**命名层**（非单条目）：多 child；未锚定 child 用 loose 窗口约束 + `(0,0)`；锚定 child 按 `OverlayPlacement`；一个层一个视觉组 token；对命中透明 |
 | `OverlayHandle` | `show_overlay` 返回的句柄：`component / is_open（可见）/ is_adopted（在层内）/ close（release）/ dispose / to_front / to_back` |

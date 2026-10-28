@@ -91,11 +91,11 @@ class TestCloseReopen:
         )
         handle.close()
 
-        entry = win.overlay_host.get_entry(panel)
+        entry = win.overlay_host._get_entry(panel)
         assert entry is None  # 出栈后无条目，但层内实例保留
         win.show_overlay(panel, layer="popover", placement=placement)
 
-        entry = win.overlay_host.get_entry(panel)
+        entry = win.overlay_host._get_entry(panel)
         assert entry is not None and entry.placement is placement
         assert win.overlay_host.layer_for(panel).placement is placement
 
@@ -203,7 +203,7 @@ class TestAnimationAndGhostSurface:
         layer_size = (layer.width, layer.height)
         assert layer_size == (320, 240)  # 保留上一次布局尺寸
         assert win.find_component_at(10, 10) is not panel
-        assert layer not in [token for token, _l in win.overlay_host.visual_layers()]
+        assert layer not in [token for token, _l in win.overlay_host._visual_layers()]
 
 
 class TestCascadeAndWindowClose:
@@ -235,5 +235,5 @@ class TestCascadeAndWindowClose:
 
         assert win.overlay_host.layer_for(first) is None
         assert win.overlay_host.layer_for(second) is None
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
         assert first._is_mounted is False and second._is_mounted is False

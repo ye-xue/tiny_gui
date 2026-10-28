@@ -72,7 +72,7 @@ class TestDeclarativeOverlay:
         assert layer is not None and layer.name == "tooltip"
         assert child.visible is True
         assert child in win.overlay_host.active_overlay_components()
-        assert win.overlay_host.get_entry(child).owner is not None
+        assert win.overlay_host._get_entry(child).owner is not None
 
     def test_overlay_itself_is_zero_size(self, headless_runner):
         child = _Box()
@@ -125,7 +125,7 @@ class TestOverlayReconfiguration:
         assert win.overlay_host.layer_for(first) is None
         layer = win.overlay_host.layer_for(second)
         assert layer is not None and layer.name == "tooltip"
-        assert win.overlay_host.entry_count == 1
+        assert win.overlay_host._entry_count == 1
 
     def test_layer_change_readopts_child(self, headless_runner):
         child = _Box()
@@ -139,7 +139,7 @@ class TestOverlayReconfiguration:
 
         layer = win.overlay_host.layer_for(child)
         assert layer is not None and layer.name == "modal"
-        assert win.overlay_host.entry_count == 1
+        assert win.overlay_host._entry_count == 1
 
     def test_switch_to_inline_and_back(self, headless_runner):
         child = _Box()

@@ -48,7 +48,7 @@ class TestWindowStructure:
         win, _runner = _make_window(headless_runner, content)
         host = win.overlay_host
         assert content.parent is host.base_layer
-        assert host.entry_count == 0
+        assert host._entry_count == 0
         assert win.overlays == ()
 
 
@@ -72,11 +72,11 @@ class TestContentOperations:
         replacement = Text("b2")
         win.replace_child(b, replacement)
         assert base.children == [c, replacement]
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
 
         win.clear_children()
         assert base.children == []
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
 
 
 class TestOverlayLifecycle:
@@ -90,7 +90,7 @@ class TestOverlayLifecycle:
         layer = host.layer_for(panel)
         assert layer is not None and layer.name == "popover"
         assert host.contains(panel) is True
-        assert host.get_entry(panel).barrier is False
+        assert host._get_entry(panel).barrier is False
         assert win.overlays == (panel,)
         assert win.find_component_at(5, 5) is panel
 
@@ -114,7 +114,7 @@ class TestOverlayLifecycle:
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
 
-        assert win.overlay_host.get_entry(modal).barrier is True
+        assert win.overlay_host._get_entry(modal).barrier is True
         assert win.overlay_host.is_blocked_by_opaque(content) is True
         assert win.find_component_at(200, 150) is modal
 
@@ -134,7 +134,7 @@ class TestOrderAndLayers:
         win.show_overlay(tip, layer="tooltip")
         runner.pump_frame()
 
-        tokens = [token for token, _layer in win.overlay_host.visual_layers()]
+        tokens = [token for token, _layer in win.overlay_host._visual_layers()]
         assert tokens[0] == BASE_LAYER
         assert tokens[1] == win.overlay_host.layer_for(modal)
         assert tokens[2] == win.overlay_host.layer_for(tip)
@@ -197,17 +197,17 @@ class TestResizeAndTeardown:
 
         assert win.overlay_host.contains(tip) is False
         assert tip._is_mounted is False
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
 
     def test_close_clears_entries(self, headless_runner):
         win, runner = _make_window(headless_runner)
         win.show_overlay(Container(width=20, height=20), layer="tooltip")
         runner.pump_frame()
-        assert win.overlay_host.entry_count == 1
+        assert win.overlay_host._entry_count == 1
 
         win.close()
 
-        assert win.overlay_host.entry_count == 0
+        assert win.overlay_host._entry_count == 0
         for layer in win.overlay_host.layers:
             assert layer.children == []
 

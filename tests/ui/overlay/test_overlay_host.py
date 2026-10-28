@@ -203,7 +203,7 @@ class TestVisualGroups:
     def test_empty_layers_are_not_declared(self, headless_runner):
         win, runner = _make_window(headless_runner)
         runner.pump_frame()
-        assert win.overlay_host.visual_layers() == [(BASE_LAYER, win.overlay_host.base_layer)]
+        assert win.overlay_host._visual_layers() == [(BASE_LAYER, win.overlay_host.base_layer)]
 
     def test_one_token_per_named_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -215,7 +215,7 @@ class TestVisualGroups:
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
 
-        tokens = [token for token, _layer in win.overlay_host.visual_layers()]
+        tokens = [token for token, _layer in win.overlay_host._visual_layers()]
         tooltip_layer = win.overlay_host.layer_for(first)
         modal_layer = win.overlay_host.layer_for(modal)
         assert tokens == [BASE_LAYER, modal_layer, tooltip_layer]
@@ -227,13 +227,13 @@ class TestVisualGroups:
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
         layer = win.overlay_host.layer_for(panel)
-        assert layer in [token for token, _layer in win.overlay_host.visual_layers()]
+        assert layer in [token for token, _layer in win.overlay_host._visual_layers()]
 
         win.overlay_host.release(panel)
         runner.pump_frame()
 
         assert panel.parent is layer  # 层内保留，实例可复用
-        assert layer not in [token for token, _layer in win.overlay_host.visual_layers()]
+        assert layer not in [token for token, _layer in win.overlay_host._visual_layers()]
 
 
 class TestNestedHost:

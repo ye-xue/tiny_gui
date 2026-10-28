@@ -143,7 +143,7 @@ class TestHandleOrdering:
             component
             for layer in win.overlay_host.layers
             for component in layer.children
-            if win.overlay_host.get_entry(component) is not None
+            if win.overlay_host._get_entry(component) is not None
         ]
         assert list(win.overlays) == expected
 

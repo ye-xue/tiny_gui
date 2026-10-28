@@ -16,5 +16,5 @@
 |:---|:---|
 | 组件类属性声明浮层身份 | `layer=` / `default_layer`（Named Layer） |
 | 手工入栈 / 出栈 | `OverlayHost.adopt` / `release` / `dispose`；或 `window.show_overlay` |
-| 读取栈顺序 / 条目 | `window.overlays`、`host.layer_for()`、`host.visual_layers()` |
-| 直接持有条目元数据 | 宿主查询 API（`get_entry` / `contains` / `entry_count`） |
+| 读取栈顺序 / 条目 | `window.overlays`、`host.layer_for()`；视觉组为内部 `host._visual_layers()` |
+| 直接持有条目元数据 | 用户面用 `contains` / `layer_for` / 句柄；调试用内部 `_get_entry` |

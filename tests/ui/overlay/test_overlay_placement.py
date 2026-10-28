@@ -414,7 +414,7 @@ class TestPlacementPassthrough:
         )
         runner.pump_frame()
 
-        entry = win.overlay_host.get_entry(panel)
+        entry = win.overlay_host._get_entry(panel)
         assert entry.placement is placement
         assert entry.dismiss_on_outside_click is True
         assert win.overlay_host.layer_for(panel).placement is placement
@@ -434,7 +434,7 @@ class TestPlacementPassthrough:
         )
         runner.pump_frame()
 
-        assert win.overlay_host.get_entry(panel).placement is placement
+        assert win.overlay_host._get_entry(panel).placement is placement
         assert win.overlay_host.layer_for(panel).placement is placement
         assert (panel.offset_x, panel.offset_y) == (20, 54)
 

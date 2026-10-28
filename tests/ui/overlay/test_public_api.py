@@ -146,6 +146,49 @@ class TestOverlayHostComponent:
         params = inspect.signature(OverlayHost).parameters
         assert "layers" in params
 
+    def test_host_query_surface_is_split_public_internal(self):
+        from tiny_gui.ui.overlay.host import OverlayHost
+
+        host = OverlayHost()
+        # B5：调试/渲染内部查询下沉为下划线方法
+        for name in (
+            "entries",
+            "entry_count",
+            "get_entry",
+            "get_render_list",
+            "content_components",
+            "visual_layers",
+        ):
+            assert not hasattr(host, name), f"OverlayHost 公开面不应再暴露 {name}"
+        for name in (
+            "_entries",
+            "_entry_count",
+            "_get_entry",
+            "_get_render_list",
+            "_content_components",
+            "_visual_layers",
+        ):
+            assert hasattr(host, name), f"OverlayHost 内部查询缺少 {name}"
+
+        # 用户面查询/动词保持
+        for name in (
+            "of",
+            "contains",
+            "layer_for",
+            "is_overlay_component",
+            "base_layer",
+            "layers",
+            "layer_names",
+            "get_layer",
+            "set_layer_order",
+            "adopt",
+            "release",
+            "dispose",
+            "dispose_owned_by",
+            "active_overlay_components",
+        ):
+            assert hasattr(host, name), f"OverlayHost 用户面缺少 {name}"
+
     def test_overlay_host_exposes_ordered_layers(self):
         from tiny_gui.ui.overlay.host import OverlayHost
 

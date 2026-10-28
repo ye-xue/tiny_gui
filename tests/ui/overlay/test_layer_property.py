@@ -99,5 +99,5 @@ class TestOverlayComponentLayer:
 
         layer = win.overlay_host.layer_for(modal)
         assert layer is not None and layer.name == "popover"
-        assert win.overlay_host.get_entry(modal).layer_name == "popover"
-        assert win.overlay_host.entry_count == 1
+        assert win.overlay_host._get_entry(modal).layer_name == "popover"
+        assert win.overlay_host._entry_count == 1
