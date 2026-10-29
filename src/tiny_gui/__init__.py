@@ -19,7 +19,7 @@
 支持响应式更新、自动布局、Flutter风格布局
 
 导入约定:
-- 顶层 tiny_gui 导出常用且核心的 API（Solid 风格：响应式原语 / store / resource /
+- 顶层 tiny_gui 导出常用且核心的 API（Solid 风格：响应式原语 / store /
   控制流组件 + 常用组件 + render() 一行启动）
 - 完整组件与枚举: from tiny_gui.ui import ...（具体组件按层级导入）
 - 主题令牌: from tiny_gui.theme import ...
@@ -40,7 +40,6 @@ from .core import (
     create_context,
     create_effect,
     create_memo,
-    create_resource,
     create_root,
     create_selector,
     create_signal,
@@ -87,7 +86,6 @@ from .ui.control_flow import (
     Match,
     Provider,
     Show,
-    Suspense,
     Switch,
 )
 
@@ -103,8 +101,7 @@ def render(
     """一行启动：创建 Window 并运行主循环（便利层，不引入新机制）
 
     Args:
-        root: Component 实例或无参工厂（工厂在 Window 创建后调用一次，便于
-              工厂内创建 resource 时已有事件循环可用）
+        root: Component 实例或无参工厂（工厂在 Window 创建后调用一次）
         title / width / height: 窗口参数
         **window_kwargs: 其余 Window 构造参数（icon_path / on_ready 等）
 
@@ -114,8 +111,7 @@ def render(
     使用示例：
         render(lambda: Counter(), title="计数", width=600, height=400)
 
-    注意：Window 先于 root 工厂创建（工厂内创建的 resource 需要事件循环调度），
-    工厂返回的组件随后挂载为 Window 子组件。
+    注意：Window 先于 root 工厂创建，工厂返回的组件随后挂载为 Window 子组件。
     """
     if not isinstance(root, Component) and not callable(root):
         raise TypeError(
@@ -152,8 +148,6 @@ __all__ = [
     "produce",
     "reconcile",
     "unwrap",
-    # 异步数据
-    "create_resource",
     # 后台任务
     "run_in_background",
     "BackgroundTask",
@@ -174,7 +168,6 @@ __all__ = [
     "Index",
     "Dynamic",
     "Provider",
-    "Suspense",
     "ErrorBoundary",
     # 核心组件
     "Window",

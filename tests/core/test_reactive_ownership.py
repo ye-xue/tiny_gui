@@ -1,35 +1,18 @@
 """响应式节点所有权闭环（TODO T1.1 / ADR 0001）
 
-覆盖三条主路径：
-- 控制流 builder 内创建的 memo / effect / resource 随行/分支销毁；
-- 组件 lifecycle owner 销毁后，remount 按 compute_fn 重建 memo；
-- 无 owner 的 resource 不再静默无主（记录 warning）。
+覆盖两条主路径：
+- 控制流 builder 内创建的 memo / effect 随行/分支销毁；
+- 组件 lifecycle owner 销毁后，remount 按 compute_fn 重建 memo。
 """
 
 import gc
-import logging
 import weakref
 
 import pytest
 
-from tiny_gui import create_effect, create_memo, create_resource, create_signal
+from tiny_gui import create_effect, create_memo, create_signal
 from tiny_gui.ui import Text
 from tiny_gui.ui.control_flow import For, Show
-
-
-class _Scheduler:
-    """手动调度器：收集后台任务，flush 时执行并回写结果"""
-
-    def __init__(self):
-        self.pending = []
-
-    def submit(self, work, on_success, on_error):
-        self.pending.append((work, on_success, on_error))
-
-    def flush(self):
-        pending, self.pending = self.pending, []
-        for work, on_success, _on_error in pending:
-            on_success(work())
 
 
 class _Probe:
@@ -138,40 +121,6 @@ def test_on_mount_memo_survives_unmount_remount():
     assert p.text == 2, "remount 后应按 compute_fn 重建 memo 并同步最新值"
     set_counter(3)
     assert p.text == 3, "remount 后继续响应源信号"
-
-
-def test_for_removed_row_resource_discards_background_result():
-    """行删除后，该行 resource 的后台结果不再写值"""
-    sched = _Scheduler()
-    items, set_items = create_signal([{"id": 1}])
-    captured = {}
-
-    def build(item):
-        resource, controls = create_resource(lambda _src: "value", scheduler=sched.submit)
-        captured[item["id"]] = (resource, controls)
-        return Text(text=create_memo(lambda: str(resource())))
-
-    f = For(each=items, key=lambda item: item["id"], builder=build)
-    f.mount()
-    resource, _controls = captured[1]
-    assert resource.loading() is True
-
-    set_items([])
-    assert resource.disposed is True, "行删除应 dispose 该行 resource"
-
-    sched.flush()
-    assert resource() is None, "已销毁 resource 的后台结果不得写值"
-
-
-def test_unowned_resource_logs_warning(caplog):
-    """无 owner 上下文创建的 resource 不再静默无主"""
-    sched = _Scheduler()
-    with caplog.at_level(logging.WARNING, logger="tiny_gui"):
-        _resource, controls = create_resource(lambda _src: "v", scheduler=sched.submit)
-    try:
-        assert any("无 owner" in record.getMessage() for record in caplog.records)
-    finally:
-        controls.dispose()
 
 
 def test_disposed_memo_read_raises_instead_of_freezing():

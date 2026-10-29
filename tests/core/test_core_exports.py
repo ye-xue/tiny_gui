@@ -26,7 +26,6 @@ def test_user_primitives_still_exported():
     for name in (
         "create_signal",
         "create_store",
-        "create_resource",
         "create_selector",
         "AnimationController",
         "Tween",
@@ -34,7 +33,6 @@ def test_user_primitives_still_exported():
         "Curves",
         "Context",
         "Selector",
-        "Resource",
         "StoreNode",
     ):
         assert name in core.__all__

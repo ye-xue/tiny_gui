@@ -1,6 +1,6 @@
 # ADR 0001：响应式节点所有权闭环
 
-- 状态：已采纳（2026-10-24）
+- 状态：已采纳（2026-10-24）；注：`core/resource.py` 已移除，本文中 resource 相关结论仅作历史记录
 - 任务：TODO T1.1
 - 影响面：`core/reactive.py`、`core/binding.py`、`core/resource.py`、`ui/core.py`、`ui/control_flow/*`
 

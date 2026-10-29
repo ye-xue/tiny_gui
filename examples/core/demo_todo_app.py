@@ -28,7 +28,7 @@ from tiny_gui import (
 _SEED = [
     {"id": 1, "text": "学习 Solid 风格 API", "done": True},
     {"id": 2, "text": "用 store 重写不可变更新", "done": False},
-    {"id": 3, "text": "接入 resource + Suspense", "done": False},
+    {"id": 3, "text": "接入后端接口", "done": False},
 ]
 
 

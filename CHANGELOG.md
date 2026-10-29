@@ -4,6 +4,10 @@
 
 （O6 文档 / O7 发布检查进行中）
 
+### 移除
+
+- **异步数据层移出核心 API**：删除 `create_resource` / `Resource` / `ResourceControls` / `ResourceState` / `suspense_scope`（`core/resource.py`）与 `Suspense` 控制流组件，`tiny_gui` 顶层 / `tiny_gui.core` / `tiny_gui.ui` 导出同步移除；响应式系统保持同步、主线程独占语义。`ErrorBoundary`（同步异常边界）与 `run_in_background`（通用后台任务）保留。`demo_fetch_app` 及其专属测试删除，示例冒烟清单同步（83 个演示）
+
 ### 修复
 
 - **Carousel 在已有窗口时构造崩溃**：`__init__` 先赋值 `interval` 再赋值 `autoplay`；`_start_autoplay` 增加 `_is_mounted` 守卫，构造期不再向当前窗口注册定时器，`mount()` 启动 / `unmount()` 停止的契约不变（E1）
@@ -26,7 +30,7 @@
 
 ### 测试
 
-- **示例冒烟矩阵纳入 pytest**：84 个演示导入、78 个窗口型演示 headless 构建（2 帧 + 事件处理 + 浮层/定时器清理断言）、77 个演示逐按钮点击 smoke（`demo_click_smoke` 标记，可 `-m 'not demo_click_smoke'` 跳过）；清单与 `examples/**/demo_*.py` 磁盘扫描校验，新增/删除演示漏登记会失败（E9 / E10）
+- **示例冒烟矩阵纳入 pytest**：83 个演示导入、77 个窗口型演示 headless 构建（2 帧 + 事件处理 + 浮层/定时器清理断言）、76 个演示逐按钮点击 smoke（`demo_click_smoke` 标记，可 `-m 'not demo_click_smoke'` 跳过）；清单与 `examples/**/demo_*.py` 磁盘扫描校验，新增/删除演示漏登记会失败（E9 / E10）
 
 ### 0.8 架构收敛（冗余概念清理）
 

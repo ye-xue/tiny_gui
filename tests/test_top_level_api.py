@@ -12,7 +12,7 @@ import pytest
 
 
 def test_top_level_exports_core_names():
-    """顶层导出对照清单：响应式原语 / store / resource / 控制流 / render"""
+    """顶层导出对照清单：响应式原语 / store / 控制流 / render"""
     import tiny_gui
 
     expected_core = [
@@ -29,7 +29,6 @@ def test_top_level_exports_core_names():
         "produce",
         "reconcile",
         "unwrap",
-        "create_resource",
         "create_selector",
         "create_context",
         "use_context",
@@ -43,7 +42,6 @@ def test_top_level_exports_core_names():
         "For",
         "Index",
         "Dynamic",
-        "Suspense",
         "ErrorBoundary",
         "Provider",
     ]

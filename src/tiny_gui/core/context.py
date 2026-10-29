@@ -10,9 +10,7 @@ SolidJS 风格 Context：跨层级依赖注入
 3. 作用域链是显式的不变链表（ContextNode：values + parent），由
    ``context_scope(node)`` 在挂载遍历 / builder 执行期间设置 ambient 节点。
    查找基于「挂载遍历 + builder 执行期的作用域节点」而非 owner 链——
-   本框架的 owner 树不镜像组件树（§1/§4），Suspense 的边界栈是既有先例
-   （resource.py 的 `_suspense_host` owner 链回退从未被赋值，是死代码路线，
-   不重复）。
+   本框架的 owner 树不镜像组件树（§1/§4），因此必须显式维护作用域链。
 4. 调用契约（对齐 Solid 习惯用法）：use_context 在 **setup 阶段**调用
    （类组件 on_mount 内 / 控制流 builder 内），返回值
    一次性捕获。细粒度响应由值内的 Signal/store 承担：
@@ -149,7 +147,7 @@ def use_context(context: Context) -> Any:
 
     使用时机（setup 阶段）：
     - 类组件 on_mount 内
-    - 控制流 builder 内（Show / For / Switch / Suspense / Provider 等）
+    - 控制流 builder 内（Show / For / Switch / Provider 等）
     - 其他组件挂载期间调用的 builder
 
     细粒度响应：把 Signal/store 放入 value，消费侧在 create_memo /

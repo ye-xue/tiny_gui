@@ -1,7 +1,7 @@
 # Tiny GUI Solid 风格使用指南
 
 > 对齐 SolidJS 的响应式与组件范式：细粒度响应式、store、
-> 异步资源、控制流组件。常用且核心 API 入口：`from tiny_gui import ...`
+> 控制流组件。常用且核心 API 入口：`from tiny_gui import ...`
 > （具体组件按层级从 `tiny_gui.ui` 导入）。
 >
 > 快速映射表见 [CHEATSHEET_solid.md](CHEATSHEET_solid.md)；
@@ -15,7 +15,7 @@
 - [createSelector 选择器](#createselector-选择器)
 - [Context 跨层级注入](#context-跨层级注入)
 - [createStore 细粒度状态](#createstore-细粒度状态)
-- [createResource + Suspense + ErrorBoundary](#createresource--suspense--errorboundary)
+- [ErrorBoundary 错误边界](#errorboundary-错误边界)
 - [控制流对照](#控制流对照)
 - [与 SolidJS 的差异](#与-solidjs-的差异)
 - [常见陷阱](#常见陷阱)
@@ -30,11 +30,10 @@
 | `createMemo` | `create_memo`（懒加载 + 缓存 + 链式依赖） |
 | `createEffect` / `createRoot` / `onCleanup` | `create_effect` / `create_root` / `on_cleanup` |
 | `createStore` | `create_store` → `(store, set_store)`（路径级订阅 Proxy） |
-| `createResource` | `create_resource` → `(resource, controls)` |
 | `createSelector` | `create_selector`（key 化选择，列表选中态 O(1) 更新） |
 | `createContext` / `useContext` / `<Ctx.Provider>` | `create_context` / `use_context` / `Provider` |
 | `<For>` / `<Index>` / `<Show>` / `<Switch>` | `For` / `Index` / `Show` / `Switch`+`Match` |
-| `<Dynamic>` / `<Suspense>` / `<ErrorBoundary>` | `Dynamic` / `Suspense` / `ErrorBoundary`（声明式浮层用 `Overlay`） |
+| `<Dynamic>` / `<ErrorBoundary>` | `Dynamic` / `ErrorBoundary`（声明式浮层用 `Overlay`） |
 | JSX 声明树 | Python 构造树（组件实例即模板） |
 | DOM 事件 `onClick={}` | 构造参数 `on_click=` + `Component.on()` 方法（见 [差异](#与-solidjs-的差异)） |
 
@@ -75,7 +74,7 @@ if __name__ == "__main__":
 `render(root, **window_kwargs)` 是便利层：创建 `Window` → 调用 root 工厂（或使用传入的
 组件实例）→ `window.run()` → 返回退出码。
 
-> 顶层 `tiny_gui` 导出常用且核心的 API（响应式原语 / store / resource /
+> 顶层 `tiny_gui` 导出常用且核心的 API（响应式原语 / store /
 > 控制流 + 常用组件 + `render()`）；完整组件库从 `tiny_gui.ui` 按层级导入。
 > 表单开关 Switch 与控制流 Switch 重名：顶层导出**控制流 Switch**，表单开关从
 > `tiny_gui.ui` 导入。
@@ -241,7 +240,7 @@ root = Provider(
 - **嵌套**：沿作用域链查找**最近** Provider，内层覆盖外层。
 - `Provider` 是控制流组件（单 child builder、布局透传）；`value` 变化会同步到
   作用域节点，对**后续**读取（晚到重建等）生效。
-- 晚到重建（Show 的 when 翻转、Switch 分支切换、Suspense 重建、Dynamic 切换、
+- 晚到重建（Show 的 when 翻转、Switch 分支切换、Dynamic 切换、
   For 数据刷新）仍在正确的 context 作用域内构建与挂载。
 
 ---
@@ -304,58 +303,16 @@ Column(children=[
 
 ---
 
-## createResource + Suspense + ErrorBoundary
+## ErrorBoundary 错误边界
 
-### create_resource
-
-```python
-from tiny_gui import create_resource, create_signal
-
-def fetch_todos(_source):
-    return requests.get("/todos").json()   # 在后台线程执行
-
-todos, controls = create_resource(fetch_todos, initial=[])
-
-todos()            # 当前值（首次 pending 中为 initial/None）
-todos.loading()    # 加载中？（信号 getter，可绑定组件属性）
-todos.error()      # 最近异常（信号 getter）
-todos.latest()     # 最近一次成功值
-controls.refetch() # 强制重拉
-controls.mutate([...])  # 本地写值（乐观更新，不触发请求）
-controls.dispose()      # 清理（owner dispose 时自动调用）
-
-# source 驱动：source 变化自动重拉，fetcher 收到最新值
-selected, set_selected = create_signal(1)
-detail, detail_controls = create_resource(lambda id: fetch_detail(id), source=selected)
-```
-
-- fetcher 后台线程执行，结果经事件循环回主线程写入（写路径断言主线程）。
-- 并发保护：后发请求胜出，过期结果丢弃。
-- fetcher 异常写入 `error` 并沿 owner 链通知 `ErrorBoundary`（不静默吞）。
-
-### Suspense
-
-```python
-from tiny_gui import Suspense
-from tiny_gui.ui import Spinner  # 具体组件按层级导入
-
-Suspense(
-    fallback=lambda: Spinner(),          # 也可任何组件 builder
-    child=lambda: TodoList(data=todos),
-)
-```
-
-子树内读取的 pending resource → 边界切换 fallback；全部完成后重建 child。
-嵌套 Suspense 各自处理自己的 pending（注册到最近的边界）。
-
-### ErrorBoundary
+### 用法
 
 ```python
 from tiny_gui import ErrorBoundary
 
 boundary = ErrorBoundary(
     fallback=lambda e: Text(text=f"出错：{e}", type="error"),
-    child=lambda: TodoList(data=todos),
+    child=lambda: TodoList(),
 )
 
 boundary.error()   # 异常信号 getter
@@ -377,11 +334,10 @@ boundary.reset()   # 清除错误并重建 child
 | `<Switch><Match when={}>` | `Switch(cases=[Match(when=..., builder=...)])` | 多分支；`when=None` 为 else；支持 `fallback` 兜底 |
 | `<Dynamic component={}>` | `Dynamic(component=..., props={...})` | Component 类/工厂响应式切换 |
 | `<Overlay>` | `Overlay(child=..., layer="modal")` | 挂载到命名层（语义层级） |
-| `<Suspense fallback={}>` | `Suspense(child=..., fallback=...)` | 异步边界 |
 | `<ErrorBoundary fallback={}>` | `ErrorBoundary(child=..., fallback=lambda e: ...)` | 错误边界，`reset()` 恢复 |
 
 ```python
-from tiny_gui import Dynamic, For, Index, Match, Overlay, Show, Suspense, Switch
+from tiny_gui import Dynamic, For, Index, Match, Overlay, Show, Switch
 from tiny_gui.ui import Modal  # 具体组件按层级导入
 
 # For：keyed 复用
@@ -452,19 +408,15 @@ Overlay(child=Modal(title="浮层"), layer="modal")
    控制流 builder 在 untrack 中执行，读取信号不会订阅（构造结果是静态快照）；
    需要持续更新时把 getter 传给子组件属性。
 
-6. **resource 在无窗口环境创建**
-   `create_resource` 需要事件循环调度后台任务：在组件工厂/`render` 内部创建
-   （Window 已存在），或在测试中注入 `scheduler=` / `event_loop=`。
-
-7. **on_cleanup 无 owner**
+6. **on_cleanup 无 owner**
    在 `create_effect` / `create_memo` / `create_root` / 组件 `on_mount` 之外调用
    会抛 `RuntimeError`（显式失败优于静默泄漏）。
 
-8. **use_context 在 setup 之外调用**
+7. **use_context 在 setup 之外调用**
    在 render / 事件回调里调用 `use_context` 会拿到 `default`——作用域只在
    挂载遍历与 builder 执行期间存在。请在 `on_mount` / builder 内读取并保存。
 
-9. **Provider 传纯值后期望实时刷新**
+8. **Provider 传纯值后期望实时刷新**
    `use_context` 返回的是读取瞬间的值；值变化只对后续读取生效。需要实时更新时
    把 store / signal getter 放进 value，消费侧在 memo 中读取。
 
@@ -475,9 +427,7 @@ Overlay(child=Modal(title="浮层"), layer="modal")
 | 主题 | 示例 |
 |:---|:---|
 | Solid 全特性 Todo（store） | `examples/core/demo_todo_app.py` |
-| 异步应用（resource/Suspense/ErrorBoundary） | `examples/core/demo_fetch_app.py` |
 | Context 注入 + createSelector | `examples/core/demo_context.py` |
 | store 基础 | `examples/core/demo_store.py` |
-| resource 基础 | `examples/core/demo_fetch_app.py` |
 | 控制流（Show/Switch+Match/For/Index） | `examples/control_flow/` |
 | 响应式原语深入 | `docs/GUIDE_reactive.md` |

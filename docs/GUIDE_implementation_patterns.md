@@ -1193,7 +1193,7 @@ self._max = builtins.max(1, max_count)   # ✅
 `self._hovered = False`、`self._drag_start_pos = 0`。
 
 **6. 控制流组件例外**：`Switch` / `Match` / `Show` / `For` / `Index` / `Dynamic` /
-`Suspense` / `ErrorBoundary` 的直接子组件列表随响应式条件增删重建，属于框架级行为；
+`ErrorBoundary` 的直接子组件列表随响应式条件增删重建，属于框架级行为；
 其 `create_effect` / `_is_reactive` 用法不受本规范约束。
 
 ---
@@ -2119,7 +2119,7 @@ icons.Home
 
 ---
 
-## 21. store 与 resource
+## 21. store 使用规范
 
 ### createStore（`core/store.py`）
 
@@ -2147,30 +2147,9 @@ raw = unwrap(todos)                         # ⚠️ 仅序列化/调试（写�
 5. **`unwrap` 不产生订阅/通知**，禁止把 `unwrap` 结果传回组件属性充当响应式数据。
 6. **主线程独占**：store 读写含主线程断言；后台线程写值须经 `run_in_background` 回主线程。
 
-### createResource（`core/resource.py`）
+### ErrorBoundary 错误边界
 
-```python
-data, controls = create_resource(fetch_fn, source=selected, initial=[])
-data()            # 当前值（信号 getter 读取；pending 期间注册 Suspense 边界）
-data.loading()    # 信号 getter
-controls.refetch() / controls.mutate(v)
-```
-
-规则：
-
-1. **fetcher 在后台线程执行**，结果经事件循环回主线程写入；不要在 fetcher 内触碰
-   UI/响应式写路径。
-2. **创建时机**：需要事件循环可用（Window 已创建）。在 `render()` 的 root 工厂内创建，
-   或测试中注入 `scheduler=` / `event_loop=`。
-3. **并发语义**：后发请求胜出，过期结果丢弃；`mutate` 作废在途结果。
-4. **异常不吞**：fetcher 异常写入 `error` 信号并沿 owner 链路由到 `ErrorBoundary`。
-5. **dispose 防泄漏**：resource 随创建时 owner 自动 dispose（`on_cleanup`）；
-   dispose 后后台完成结果不再写值。
-
-### 异步 UI 边界
-
-- `Suspense`：子树内 pending resource → fallback；child/fallback 均为 builder thunk。
-- `ErrorBoundary`：捕获子树 effect 异常（owner 链 error_handler）与 builder 构造异常；
+- 捕获子树 effect 异常（owner 链 error_handler）与 builder 构造异常；
   `reset()` 恢复；**不捕获用户事件回调异常**。
 
 ---

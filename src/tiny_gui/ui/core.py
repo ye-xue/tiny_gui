@@ -1136,7 +1136,7 @@ class Component:
 
         _owner 给定时在 ``owner_scope(_owner)`` 内执行（不 untrack）：控制流为
         每个存活子树持有独立 owner（见 ADR 0001），builder 内创建的
-        memo/effect/resource 归属该 owner，行/分支销毁时级联释放；同时
+        memo/effect 归属该 owner，行/分支销毁时级联释放；同时
         ``_current_owner`` 被替换为该 owner，不会污染外层 effect 的依赖。
 
         _keep_owner=True 时保留调用方的 owner 上下文（不 untrack）：ErrorBoundary

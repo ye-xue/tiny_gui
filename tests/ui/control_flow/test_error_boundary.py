@@ -1,30 +1,15 @@
 """ErrorBoundary 组件测试
 
 覆盖：effect 异常切 fallback、builder 异常、reset 恢复、错误状态信号、
-嵌套边界最近优先、resource 抓取失败路由、无边界时行为回归。
+嵌套边界最近优先、无边界时行为回归。
 """
 
 import logging
 
-from tiny_gui import create_effect, create_memo, create_signal
-from tiny_gui.core import create_resource
+from tiny_gui import create_effect, create_signal
 from tiny_gui.ui import Column
 from tiny_gui.ui.control_flow import ErrorBoundary
 from tiny_gui.ui.display.text import Text
-
-
-class FakeScheduler:
-    """手动驱动的调度器：捕获任务，由测试显式完成/失败"""
-
-    def __init__(self):
-        self.jobs = []
-
-    def submit(self, work, on_success, on_error):
-        self.jobs.append((work, on_success, on_error))
-
-    def fail(self, exc, index=0):
-        _, _, on_error = self.jobs.pop(index)
-        on_error(exc)
 
 
 def _child_text(boundary):
@@ -168,24 +153,6 @@ def test_without_boundary_logs_and_continues(caplog):
 
     assert good_runs == [0, 1], "单个 effect 异常不应中断其他 effect"
     assert any("Error executing effect" in r.message for r in caplog.records)
-
-
-def test_resource_fetch_error_routes_to_boundary():
-    """resource 抓取失败沿创建时 owner 链路由到边界 → fallback(e)"""
-    sched = FakeScheduler()
-
-    def make_child():
-        data, _ = create_resource(lambda _: "v", scheduler=sched.submit)
-        return Text(text=create_memo(lambda: str(data())))
-
-    b = ErrorBoundary(fallback=lambda e: Text(text=f"failed:{e}"), child=make_child)
-    b.mount()
-    assert _child_text(b) == "None"
-
-    sched.fail(ValueError("network"))
-
-    assert _child_text(b) == "failed:network"
-    assert isinstance(b.error(), ValueError)
 
 
 def test_fallback_none_hides_on_error():

@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-10-28（tiny_gui 0.8.0）
+> 最后校验：2026-10-29（tiny_gui 0.8.0）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -30,7 +30,7 @@
   - [§18 坐标计算与渲染分离原则](#18-坐标计算与渲染分离原则)
   - [§19 子组件布局完整性原则](#19-子组件布局完整性原则)
   - [§20 模块依赖与导入源原则](#20-模块依赖与导入源原则)
-  - [§21 store 与 resource 使用规范](#21-store-与-resource-使用规范)
+  - [§21 store 使用规范](#21-store-使用规范)
   - [§22 `on` 双语义与事件注册](#22-on-双语义与事件注册)
   - [§23 Context 注入与 create_selector 规范](#23-context-注入与-create_selector-规范)
 - [开发规范检查清单](#开发规范检查清单)
@@ -447,7 +447,7 @@ dialog.show()                               # adopt 后 parent=modal 层，logic
 3. 与 Python 内建同名的参数（`max`/`min` 等）不作为 property 名，用私有字段存储（`self._max = builtins.max(...)`）。
 4. 与基类实例属性冲突：`width`/`height` 是布局结果；用户可配置尺寸走 `preferred_width`/`preferred_height` 或 `effective_xxx`，不定义同名 property。
 5. 非 property 内部状态直接赋私有字段（`self._pressed` / `self._hovered` 等）。
-6. 控制流组件（`Switch`/`Match`/`Show`/`For`/`Index`/`Dynamic`/`Suspense`/`ErrorBoundary`）的 `create_effect` / `_is_reactive` 用法不受本规范约束（§4 例外）。
+6. 控制流组件（`Switch`/`Match`/`Show`/`For`/`Index`/`Dynamic`/`ErrorBoundary`）的 `create_effect` / `_is_reactive` 用法不受本规范约束（§4 例外）。
 
 > 完整赋值示例见 [GUIDE_implementation_patterns.md §11](docs/GUIDE_implementation_patterns.md#11-属性赋值模式)。
 
@@ -718,7 +718,7 @@ window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回�
 > 依赖图、各层导入速查表见
 > [GUIDE_implementation_patterns.md §20](docs/GUIDE_implementation_patterns.md#20-模块依赖与导入源)。
 
-### 21. store 与 resource 使用规范
+### 21. store 使用规范
 
 **createStore（`core/store.py`）规则：**
 
@@ -729,17 +729,9 @@ window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回�
 5. **`unwrap` 不产生订阅/通知**，禁止把 `unwrap` 结果传回组件属性充当响应式数据。
 6. **主线程独占**：store 读写含主线程断言；后台线程写值须经 `run_in_background` 回主线程。
 
-**createResource（`core/resource.py`）规则：**
+**ErrorBoundary**：捕获子树 effect 异常与 builder 构造异常，`reset()` 恢复；**不捕获用户事件回调异常**。
 
-1. **fetcher 在后台线程执行**，结果经事件循环回主线程写入；不要在 fetcher 内触碰 UI/响应式写路径。
-2. **创建时机**：需要事件循环可用（Window 已创建）；在 `render()` 的 root 工厂内创建，或测试中注入 `scheduler=` / `event_loop=`。
-3. **并发语义**：后发请求胜出，过期结果丢弃；`mutate` 作废在途结果。
-4. **异常不吞**：fetcher 异常写入 `error` 信号并沿 owner 链路由到 `ErrorBoundary`。
-5. **dispose 防泄漏**：resource 随创建时 owner 自动 dispose；dispose 后后台完成结果不再写值。
-
-**异步 UI 边界**：`Suspense`（子树 pending resource → fallback，child/fallback 均为 builder thunk）；`ErrorBoundary`（捕获子树 effect 异常与 builder 构造异常，`reset()` 恢复；**不捕获用户事件回调异常**）。
-
-> 用法示例见 [GUIDE_implementation_patterns.md §21](docs/GUIDE_implementation_patterns.md#21-store-与-resource)。
+> 用法示例见 [GUIDE_implementation_patterns.md §21](docs/GUIDE_implementation_patterns.md#21-store-使用规范)。
 
 ### 22. `on` 双语义与事件注册
 
@@ -951,12 +943,12 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（207 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 5851 passed, 18 skipped（约 58s） | headless 默认（2026-10-28，0.8.0，含示例冒烟矩阵 357 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（205 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 5816 passed, 18 skipped（约 33s） | headless 默认（2026-10-29，0.8.0，含示例冒烟矩阵 349 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
-- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：82→84 个模块导入、78 个窗口型演示 headless 构建、77 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：82→83 个模块导入、77 个窗口型演示 headless 构建、76 个演示逐按钮点击（`demo_click_smoke` 标记）。
 - 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
 - 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
 - 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。
@@ -1019,4 +1011,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-10-28（tiny_gui 0.8.0）
+**最后校验：** 2026-10-29（tiny_gui 0.8.0）

@@ -1,7 +1,7 @@
 """控制流子组件存储去重回归。
 
 控制流组件（Show / Switch / For / Index / Visible / Dynamic / Provider /
-Suspense / ErrorBoundary）统一以 ``_children`` 作为唯一存储，``all_children``
+ErrorBoundary）统一以 ``_children`` 作为唯一存储，``all_children``
 不得包含重复身份，窗口 resize 通知不得对同一子组件调用两次。
 """
 
@@ -15,7 +15,6 @@ from tiny_gui.ui import (
     Index,
     Provider,
     Show,
-    Suspense,
     Text,
     Visible,
 )
@@ -77,18 +76,14 @@ def _provider():
     )
 
 
-def _suspense():
-    return Suspense(child=lambda: ResizeProbe("suspense"))
-
-
 def _error_boundary():
     return ErrorBoundary(child=lambda: ResizeProbe("boundary"))
 
 
 @pytest.mark.parametrize(
     "factory",
-    [_show, _switch, _for, _index, _visible, _dynamic, _provider, _suspense, _error_boundary],
-    ids=["show", "switch", "for", "index", "visible", "dynamic", "provider", "suspense", "boundary"],
+    [_show, _switch, _for, _index, _visible, _dynamic, _provider, _error_boundary],
+    ids=["show", "switch", "for", "index", "visible", "dynamic", "provider", "boundary"],
 )
 def test_all_children_have_no_duplicate_identity(factory):
     control = factory()
@@ -101,8 +96,8 @@ def test_all_children_have_no_duplicate_identity(factory):
 
 @pytest.mark.parametrize(
     "factory",
-    [_show, _switch, _for, _index, _visible, _dynamic, _provider, _suspense, _error_boundary],
-    ids=["show", "switch", "for", "index", "visible", "dynamic", "provider", "suspense", "boundary"],
+    [_show, _switch, _for, _index, _visible, _dynamic, _provider, _error_boundary],
+    ids=["show", "switch", "for", "index", "visible", "dynamic", "provider", "boundary"],
 )
 def test_resize_notified_once_per_child(factory):
     control = factory()

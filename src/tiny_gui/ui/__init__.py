@@ -31,7 +31,7 @@ from .chart import (
 
 # 控制流 Switch/Match 不在此 re-export：Switch 与表单开关（form.Switch）重名；
 # 控制流版本从 tiny_gui.ui.control_flow 导入（或 tiny_gui 顶层导出）
-from .control_flow import Dynamic, ErrorBoundary, For, Index, Provider, Show, Suspense
+from .control_flow import Dynamic, ErrorBoundary, For, Index, Provider, Show
 from .core import BoxConstraints, Component, Key
 from .display import (
     AnimatedProps,
@@ -317,7 +317,6 @@ __all__ = [
     "For",
     "Index",
     "Dynamic",
-    "Suspense",
     "ErrorBoundary",
     "Provider",
     # 效果组件（包装器：不改变子组件树，仅修改渲染/行为）

@@ -1,14 +1,13 @@
 """Provider 上下文提供组件测试
 
 覆盖：on_mount / 各类 builder 读取 context、嵌套 Provider 内层优先、
-晚到重建（Show/Switch/Dynamic/For/Suspense）、响应式 value、动态 add_child 继承、
+晚到重建（Show/Switch/Dynamic/For）、响应式 value、动态 add_child 继承、
 Overlay 浮层子树继承、无 Provider 回落 default、参数校验。
 """
 
 import pytest
 
 from tiny_gui import create_context, create_memo, create_signal, use_context
-from tiny_gui.core import create_resource
 from tiny_gui.ui import Column, Overlay, Text, Window
 from tiny_gui.ui.control_flow import (
     Dynamic,
@@ -16,23 +15,8 @@ from tiny_gui.ui.control_flow import (
     Match,
     Provider,
     Show,
-    Suspense,
     Switch,
 )
-
-
-class FakeScheduler:
-    """手动驱动的调度器：捕获任务，由测试显式完成"""
-
-    def __init__(self):
-        self.jobs = []
-
-    def submit(self, work, on_success, on_error):
-        self.jobs.append((work, on_success, on_error))
-
-    def complete(self, value, index=0):
-        _, on_success, _ = self.jobs.pop(index)
-        on_success(value)
 
 
 class ContextProbe(Text):
@@ -197,28 +181,6 @@ def test_dynamic_late_rebuild_reads_context():
     seen.clear()
     set_kind("b")
     assert seen == [("b", "dark")]
-
-
-def test_suspense_rebuild_reads_context():
-    """Suspense 晚到重建（resource 完成）：子树仍读到 context"""
-    Theme = create_context("light")
-    sched = FakeScheduler()
-    data, _ = create_resource(lambda _: "x", scheduler=sched.submit)
-    seen = []
-
-    class Content(Text):
-        def __init__(self, **kwargs):
-            super().__init__(text=create_memo(lambda: str(data())), **kwargs)
-
-        def on_mount(self):
-            seen.append(use_context(Theme))
-
-    suspense = Suspense(fallback=lambda: Text(text="loading"), child=lambda: Content())
-    Provider(context=Theme, value="dark", child=lambda: suspense).mount()
-    assert seen == ["dark"], "mount 构建时即注册 pending"
-
-    sched.complete("done")  # 完成后重建
-    assert seen == ["dark", "dark"]
 
 
 def test_provider_value_update_visible_to_new_reads():

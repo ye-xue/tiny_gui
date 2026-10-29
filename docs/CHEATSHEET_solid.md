@@ -16,10 +16,8 @@ from tiny_gui import (
     create_context, use_context,
     # store
     create_store, produce, reconcile, unwrap,
-    # 异步数据
-    create_resource,
     # 控制流
-    Show, Switch, Match, For, Index, Dynamic, Suspense, ErrorBoundary,
+    Show, Switch, Match, For, Index, Dynamic, ErrorBoundary,
     Provider,
     # 常用组件
     Window, Text, Button, Row, Column, Input, ListView,
@@ -105,22 +103,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item_id) else ""))
 | `<Index>` | `Index(each=, builder=)` | `item` 是每索引 signal getter；移动不重建行 |
 | `<Dynamic component={}>` | `Dynamic(component=..., props={...})` | component 支持响应式 getter |
 | `<Overlay>` | `Overlay(child=..., layer="modal")` | 渲染进窗口浮层宿主（浮层是窗口树组件）；卸载销毁 |
-| `<Suspense fallback={}>` | `Suspense(child=, fallback=)` | resource pending 时切 fallback |
 | `<ErrorBoundary fallback={(e)=>}>` | `ErrorBoundary(child=, fallback=lambda e: ...)` | `reset()` 恢复；不捕获事件回调异常 |
-
-## 异步资源映射
-
-| SolidJS | tiny_gui | 备注 / 坑位 |
-|:---|:---|:---|
-| `createResource(fetcher)` | `create_resource(fetcher)` → `(data, controls)` | 需要事件循环：在 Window 存在后创建，或注入 `scheduler=`/`event_loop=` |
-| `createResource(source, fetcher)` | `create_resource(fetcher, source=sig)` | source 变化自动重拉，fetcher 收到最新值 |
-| `data()` | `data()` | pending 期间为 initial/None；读取注册 Suspense 边界 |
-| `data.loading` | `data.loading()` | 信号 getter（可直接绑定组件属性） |
-| `data.error` | `data.error()` | 信号 getter；fetcher 异常写入 |
-| `data.latest` | `data.latest()` | 重拉期间保持最近成功值 |
-| `refetch()` | `controls.refetch()` / `data.refetch()` | 使用最近一次 source 值 |
-| `mutate(v)` | `controls.mutate(v)` | 本地写值，不发请求，作废在途结果 |
-| `resource === undefined` 抛待定 | Suspense 边界切 fallback | Python 无 throw-promise：pending 注册表方案 |
 
 ## 坑位速查
 

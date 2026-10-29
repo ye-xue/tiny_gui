@@ -171,7 +171,7 @@ self.size = size
 | 与基类实例属性冲突 | `width`/`height` 是布局结果；用户尺寸走 `preferred_width/height` 或 `effective_xxx` |
 | 纯内部状态无 property | `_pressed` / `_hovered` / `_drag_start_pos` |
 
-5. **控制流组件例外**：`Switch`/`Match`/`Show`/`For`/`Index`/`Dynamic`/`Suspense`/`ErrorBoundary` 的子组件重建使用 `create_effect`，不受普通属性绑定规范约束。
+5. **控制流组件例外**：`Switch`/`Match`/`Show`/`For`/`Index`/`Dynamic`/`ErrorBoundary` 的子组件重建使用 `create_effect`，不受普通属性绑定规范约束。
 
 ---
 
