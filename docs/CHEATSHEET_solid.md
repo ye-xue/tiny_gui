@@ -17,7 +17,7 @@ from tiny_gui import (
     # store
     create_store, produce, reconcile, unwrap,
     # 控制流
-    Show, Switch, Match, For, Index, Dynamic, ErrorBoundary,
+    Show, Switch, Match, For, Index, ErrorBoundary,
     Provider,
     # 常用组件
     Window, Text, Button, Row, Column, Input, ListView,
@@ -101,7 +101,6 @@ Text(text=create_memo(lambda: "✓" if is_selected(item_id) else ""))
 | `Switch`/`Match` | `Switch(cases=[Match(when=, builder=)])` | 旧 `Match(cases=[(cond, fn)])` 形态已删除 |
 | `<For>` | `For(each=, key=, builder=)` | builder 支持 `(item)` 或 `(item, index)`（arity 自动探测） |
 | `<Index>` | `Index(each=, builder=)` | `item` 是每索引 signal getter；移动不重建行 |
-| `<Dynamic component={}>` | `Dynamic(component=..., props={...})` | component 支持响应式 getter |
 | `<Overlay>` | `Overlay(child=..., layer="modal")` | 渲染进窗口浮层宿主（浮层是窗口树组件）；卸载销毁 |
 | `<ErrorBoundary fallback={(e)=>}>` | `ErrorBoundary(child=, fallback=lambda e: ...)` | `reset()` 恢复；不捕获事件回调异常 |
 

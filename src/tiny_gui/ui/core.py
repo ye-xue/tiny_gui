@@ -1126,7 +1126,7 @@ class Component:
 
         mount 遍历期间由 mount() 的 context_scope 自然覆盖；此方法保证
         「mount 之后由信号触发的晚到重建」（Show 的 when 翻转、Switch 分支
-        切换、For 数据刷新、Dynamic 类型切换等）仍能读到正确的 context。
+        切换、For 数据刷新等）仍能读到正确的 context。
 
         默认在 untrack 中执行：晚到重建发生在控制流内部 effect（when/each
         的属性绑定 effect、For 的结构订阅 effect）的执行上下文中，builder 内

@@ -33,7 +33,7 @@
 | `createSelector` | `create_selector`（key 化选择，列表选中态 O(1) 更新） |
 | `createContext` / `useContext` / `<Ctx.Provider>` | `create_context` / `use_context` / `Provider` |
 | `<For>` / `<Index>` / `<Show>` / `<Switch>` | `For` / `Index` / `Show` / `Switch`+`Match` |
-| `<Dynamic>` / `<ErrorBoundary>` | `Dynamic` / `ErrorBoundary`（声明式浮层用 `Overlay`） |
+| `<ErrorBoundary>` | `ErrorBoundary`（声明式浮层用 `Overlay`） |
 | JSX 声明树 | Python 构造树（组件实例即模板） |
 | DOM 事件 `onClick={}` | 构造参数 `on_click=` + `Component.on()` 方法（见 [差异](#与-solidjs-的差异)） |
 
@@ -240,7 +240,7 @@ root = Provider(
 - **嵌套**：沿作用域链查找**最近** Provider，内层覆盖外层。
 - `Provider` 是控制流组件（单 child builder、布局透传）；`value` 变化会同步到
   作用域节点，对**后续**读取（晚到重建等）生效。
-- 晚到重建（Show 的 when 翻转、Switch 分支切换、Dynamic 切换、
+- 晚到重建（Show 的 when 翻转、Switch 分支切换、
   For 数据刷新）仍在正确的 context 作用域内构建与挂载。
 
 ---
@@ -332,12 +332,11 @@ boundary.reset()   # 清除错误并重建 child
 | `<Index each={list}>` | `Index(each=..., builder=lambda item, i: ...)` | 按**索引**复用；`item` 为每索引信号 getter，移动不重建行 |
 | `<Show when={} fallback={}>` | `Show(when=..., builder=..., fallback=...)` | 条件渲染；`keyed=True` 时 builder 接收 when 当前值 |
 | `<Switch><Match when={}>` | `Switch(cases=[Match(when=..., builder=...)])` | 多分支；`when=None` 为 else；支持 `fallback` 兜底 |
-| `<Dynamic component={}>` | `Dynamic(component=..., props={...})` | Component 类/工厂响应式切换 |
 | `<Overlay>` | `Overlay(child=..., layer="modal")` | 挂载到命名层（语义层级） |
 | `<ErrorBoundary fallback={}>` | `ErrorBoundary(child=..., fallback=lambda e: ...)` | 错误边界，`reset()` 恢复 |
 
 ```python
-from tiny_gui import Dynamic, For, Index, Match, Overlay, Show, Switch
+from tiny_gui import For, Index, Match, Overlay, Show, Switch
 from tiny_gui.ui import Modal  # 具体组件按层级导入
 
 # For：keyed 复用
@@ -357,9 +356,6 @@ Switch(
     ],
     fallback=lambda: Text(text="兜底"),
 )
-
-# Dynamic：类型响应式切换
-Dynamic(component=create_memo(lambda: pages[current()]), props={"title": "页面"})
 
 # Overlay：渲染进浮层命名层
 Overlay(child=Modal(title="浮层"), layer="modal")

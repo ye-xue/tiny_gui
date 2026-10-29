@@ -447,7 +447,7 @@ dialog.show()                               # adopt 后 parent=modal 层，logic
 3. 与 Python 内建同名的参数（`max`/`min` 等）不作为 property 名，用私有字段存储（`self._max = builtins.max(...)`）。
 4. 与基类实例属性冲突：`width`/`height` 是布局结果；用户可配置尺寸走 `preferred_width`/`preferred_height` 或 `effective_xxx`，不定义同名 property。
 5. 非 property 内部状态直接赋私有字段（`self._pressed` / `self._hovered` 等）。
-6. 控制流组件（`Switch`/`Match`/`Show`/`For`/`Index`/`Dynamic`/`ErrorBoundary`）的 `create_effect` / `_is_reactive` 用法不受本规范约束（§4 例外）。
+6. 控制流组件（`Switch`/`Match`/`Show`/`For`/`Index`/`ErrorBoundary`）的 `create_effect` / `_is_reactive` 用法不受本规范约束（§4 例外）。
 
 > 完整赋值示例见 [GUIDE_implementation_patterns.md §11](docs/GUIDE_implementation_patterns.md#11-属性赋值模式)。
 
@@ -943,12 +943,12 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（207 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 5822 passed, 18 skipped（约 33s） | headless 默认（2026-10-29，0.8.0，含示例冒烟矩阵 349 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（206 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 5803 passed, 18 skipped（约 32s） | headless 默认（2026-10-29，0.8.0，含示例冒烟矩阵 343 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
-- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：82→83 个模块导入、77 个窗口型演示 headless 构建、76 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：82 个模块导入、76 个窗口型演示 headless 构建、75 个演示逐按钮点击（`demo_click_smoke` 标记）。
 - 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
 - 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
 - 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。

@@ -1192,7 +1192,7 @@ self._max = builtins.max(1, max_count)   # ✅
 **5. 非 property 内部状态直接赋私有字段**：如 `self._pressed = False`、
 `self._hovered = False`、`self._drag_start_pos = 0`。
 
-**6. 控制流组件例外**：`Switch` / `Match` / `Show` / `For` / `Index` / `Dynamic` /
+**6. 控制流组件例外**：`Switch` / `Match` / `Show` / `For` / `Index` /
 `ErrorBoundary` 的直接子组件列表随响应式条件增删重建，属于框架级行为；
 其 `create_effect` / `_is_reactive` 用法不受本规范约束。
 

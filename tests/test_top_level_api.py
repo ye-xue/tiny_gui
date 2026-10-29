@@ -41,7 +41,6 @@ def test_top_level_exports_core_names():
         "Match",
         "For",
         "Index",
-        "Dynamic",
         "ErrorBoundary",
         "Provider",
     ]

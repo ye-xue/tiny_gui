@@ -3,7 +3,7 @@
 控制流组件不承担布局职责，只负责按响应式条件维护子组件列表。
 布局上分为两类，提取到本模块以消除各组件中逐字重复的 layout/render 样板：
 
-- 单子组件透传（Show / Switch / Dynamic / Provider / ErrorBoundary）：
+- 单子组件透传（Show / Switch / Provider / ErrorBoundary）：
   父约束直接传给当前子组件，子组件尺寸即为自身尺寸
 - 垂直堆叠（Index / For）：可见子组件按顺序纵向排列（For 支持 padding/spacing）
 """

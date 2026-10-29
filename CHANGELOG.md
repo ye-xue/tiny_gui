@@ -8,6 +8,7 @@
 
 - **异步数据层移出核心 API**：删除 `create_resource` / `Resource` / `ResourceControls` / `ResourceState` / `suspense_scope`（`core/resource.py`）与 `Suspense` 控制流组件，`tiny_gui` 顶层 / `tiny_gui.core` / `tiny_gui.ui` 导出同步移除；响应式系统保持同步、主线程独占语义。`ErrorBoundary`（同步异常边界）与 `run_in_background`（通用后台任务）保留。`demo_fetch_app` 及其专属测试删除，示例冒烟清单同步（83 个演示）
 - **仓库清理：移除 `TODO.md`**：E 批次 14 项（E1–E9、E10a–E10c、E11、E12）已完成并通过验收，实施拆解与偏差记录归档到 git 历史；ADR 0004 / `GUIDE_overlay.md` / `MANUAL_VERIFICATION_WINDOWS.md` / `test_real_backend.py` 中的指向引用同步修复
+- **移除 `Dynamic` 控制流组件**：`Dynamic` 及其顶层 / `tiny_gui.ui` / `tiny_gui.ui.control_flow` 导出删除。类型响应式切换改用 `Show(when=..., keyed=True, builder=lambda cls: cls(**props))` 或 `Switch`+`Match`，重建语义（切走销毁、切回新建）不变。`demo_dynamic` 及其专属测试删除，示例冒烟清单同步（82 个演示）
 
 ### 修复
 
@@ -24,7 +25,6 @@
 - **示例统一 0.8 枚举命名**：`demo_router_overlay_owner` / `demo_dialog` / `demo_message` / `demo_notification` 改用 `ComponentType`，`demo_popover` / `demo_tooltip` 改用 `OverlaySide`；框架保留的旧别名不再出现在示例中（E8）
 - **示例补齐窗口工厂**：5 个 `main()` 型演示（animation_declarative / animation_explicit / lifecycle / router_declarative / router_overlay_owner）抽出 `create_demo_window()`；`demo_context` / `demo_fetch_app` / `demo_todo_app` 增加 `create_demo_window()` 包装；`demo_timer_api` 补工厂并修复一次性定时器卸载后未取消（E9）
 - **demo_overlay_host 补齐浮层高级 API**：`OverlayPlacement` 锚定浮层（四方向切换 / flip / clamp）、`dismiss_on_outside_click=True`、`handle.to_front()` / `to_back()` 层内 z 序（E10a）
-- **新增 demo_dynamic**：`Dynamic(component=..., props=...)` 按信号切换组件类（card / notice / counter），`component=None` 隐藏，切走再切回子树重建、内部状态重置（E10b）
 - **demo_list_view 补齐滚动能力**：新增 `ScrollController` 章节（`jump_to` / `animate_to` / `scroll_to_end` / `on_scroll`）与独立 `Scrollbar` 章节（`scrollbar_mode="never"` + 手动同步 `scroll_offset` / `max_scroll` / `viewport_size` / `content_size`，滚轮与拖拽均生效）（E10b）
 - **demo_lifecycle 补齐 create_root**：新增 `RootScopePanel`，演示 `create_root` 内 effect / `on_cleanup` 的清理顺序（effect → root）与 `dispose_root()` 幂等、卸载兜底（E10c）
 - **新增 demo_theme**：内置 light/dark 切换；`SeedTokens` → `Theme(seeds)` → `theme_manager.register` → `set_theme`；`overrides` 覆盖 `bg_container` / `border_radius_sm`（E10c）

@@ -1,7 +1,7 @@
 """Provider 上下文提供组件测试
 
 覆盖：on_mount / 各类 builder 读取 context、嵌套 Provider 内层优先、
-晚到重建（Show/Switch/Dynamic/For）、响应式 value、动态 add_child 继承、
+晚到重建（Show/Switch/For）、响应式 value、动态 add_child 继承、
 Overlay 浮层子树继承、无 Provider 回落 default、参数校验。
 """
 
@@ -10,7 +10,6 @@ import pytest
 from tiny_gui import create_context, create_memo, create_signal, use_context
 from tiny_gui.ui import Column, Overlay, Text, Window
 from tiny_gui.ui.control_flow import (
-    Dynamic,
     For,
     Match,
     Provider,
@@ -158,28 +157,6 @@ def test_switch_late_branch_reads_context():
 
     seen.clear()
     set_mode("b")
-    assert seen == [("b", "dark")]
-
-
-def test_dynamic_late_rebuild_reads_context():
-    """Dynamic 类型晚到切换：新子树仍读到 context"""
-    Theme = create_context("light")
-    kind, set_kind = create_signal("a")
-    seen = []
-
-    def page_a():
-        return ContextProbe(Theme, lambda v: seen.append(("a", v)), text="a")
-
-    def page_b():
-        return ContextProbe(Theme, lambda v: seen.append(("b", v)), text="b")
-
-    components = {"a": page_a, "b": page_b}
-    dynamic = Dynamic(component=create_memo(lambda: components[kind()]))
-    Provider(context=Theme, value="dark", child=lambda: dynamic).mount()
-    assert seen == [("a", "dark")]
-
-    seen.clear()
-    set_kind("b")
     assert seen == [("b", "dark")]
 
 
