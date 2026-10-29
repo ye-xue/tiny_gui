@@ -7,6 +7,7 @@
 ### 移除
 
 - **异步数据层移出核心 API**：删除 `create_resource` / `Resource` / `ResourceControls` / `ResourceState` / `suspense_scope`（`core/resource.py`）与 `Suspense` 控制流组件，`tiny_gui` 顶层 / `tiny_gui.core` / `tiny_gui.ui` 导出同步移除；响应式系统保持同步、主线程独占语义。`ErrorBoundary`（同步异常边界）与 `run_in_background`（通用后台任务）保留。`demo_fetch_app` 及其专属测试删除，示例冒烟清单同步（83 个演示）
+- **仓库清理：移除 `TODO.md`**：E 批次 14 项（E1–E9、E10a–E10c、E11、E12）已完成并通过验收，实施拆解与偏差记录归档到 git 历史；ADR 0004 / `GUIDE_overlay.md` / `MANUAL_VERIFICATION_WINDOWS.md` / `test_real_backend.py` 中的指向引用同步修复
 
 ### 修复
 

@@ -8,7 +8,7 @@
   浮层专项基准 52 指标 0 回归。
 - 关系：取代 [ADR 0002](0002-overlay-consolidation.md) 的「决策二 / 决策三 / 决策四」落点，
   以及 v0.7.0 C 方案（`ContentStack` 为顺序权威）的实现形态；保留其「职责分离、入口收敛」
-  的论证方向。破坏性实施拆解见 [TODO.md](../../TODO.md) 的 O0–O7。
+  的论证方向。破坏性实施拆解见 `TODO.md` 的 O0–O7（该文件随 0.8 完成移除，内容见 git 历史）。
 - 影响面：`core/content_stack.py`（删除）、`ui/overlay/overlay_manager.py`（内部化）、
   `ui/overlay_host.py`（删除旧协议）、`ui/window.py`、`ui/window_pipeline.py`、
   `ui/window_events.py`、`ui/core.py`、`core/focus_manager.py`、`core/context.py`、
@@ -438,7 +438,7 @@ L 解决了「顺序权威」，但仍有三个缺口，本 ADR 一并收口：
 8. **破坏性迁移**：`ContentStack` / `ContentEntry` / `OverlayManager` 公开面、
    `window.content_stack` / `window.overlay_manager`、`_overlay_layer_name` 一律删除，
    必须提供 `docs/MIGRATION_0.8.md` 与 `CHANGELOG.md` 条目。
-9. **迁移节奏**：按 [TODO.md](../../TODO.md) 的 O0 → O7 分阶段，每步保持
+9. **迁移节奏**：按 `TODO.md`（已移除，见 git 历史）的 O0 → O7 分阶段，每步保持
    `uv run ruff check` / `uv run mypy src` / `uv run pytest` 全绿，且每个任务独立提交。
 
 ## 10. 迁移方向（旧 → 新）
@@ -455,7 +455,7 @@ L 解决了「顺序权威」，但仍有三个缺口，本 ADR 一并收口：
 | `window.add_child(msg)` | `window.message.success(...)` | 服务 facade；条目仍在 message 层 |
 | `Modal` 入栈控制器 | `Dialog(layer="modal", open=...)` | 单组件，遮罩与面板是内部子组件 |
 
-阶段划分（详见 TODO）：
+阶段划分（O0–O7 已全部完成）：
 
 1. **O0**：ADR 定稿、行为基线、公开 API 契约（红测试）。
 2. **O1**：`logical_parent`、`OverlayHost` + 有序层、adopt/release/dispose、命中/焦点/事件路径、
@@ -507,7 +507,7 @@ L 解决了「顺序权威」，但仍有三个缺口，本 ADR 一并收口：
 - [ADR 0003：渲染器接口](0003-renderer-interface.md)
 - [GUIDE_content_stack.md](../GUIDE_content_stack.md)（v0.7.0 宿主模型，O6 后重定向到 `GUIDE_overlay.md`）
 - [分层渲染](../GUIDE_rendering.md)
-- [TODO.md](../../TODO.md)（O0–O7 实施拆解）
+- `TODO.md`（O0–O7 实施拆解，已随 0.8 完成移除，见 git 历史）
 - `src/tiny_gui/core/content_stack.py`、`src/tiny_gui/ui/overlay/overlay_manager.py`、
   `src/tiny_gui/ui/feedback/_overlay_base.py`（v0.7.0 现状）
 

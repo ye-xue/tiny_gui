@@ -298,4 +298,3 @@ private（不导出）：宿主内部条目记录
 - [ADR 0004：浮层顺序权威、宿主与声明关系](adr/0004-overlay-order-authority.md)
 - [GUIDE_event.md](GUIDE_event.md)（事件三阶段与局部坐标）
 - [GUIDE_rendering.md](GUIDE_rendering.md)（DComp 分层与脏区）
-- `TODO.md` O0–O7（实施拆解与状态）
