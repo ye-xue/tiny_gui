@@ -16,21 +16,6 @@ uv run pytest --windows-gui
 
 ---
 
-## 批次 2 · P3 行为风险修复
-
-- [ ] **S2.1 TimerManager 单调度器字段**
-  - `core/timer_manager.py`：`set_scheduler` 只保存一个 `_scheduler` + `_scheduler_accepts_priority: bool`；删除 `_scheduler_with_priority`
-  - `clear_scheduler()` 必须同时复位优先级能力，避免“已清除但定时器仍被调度”
-  - `tests/core/test_timer_manager.py:138` 补断言；`test_timer_priority.py` 保持通过
-  - 验收：timer 相关 pytest
-
-- [ ] **S2.2 D2D `measure_text` 一次到位**
-  - `platform/windows/d2d_renderer_impl.py:443-525` 删除重复测量实现（~85 行），改为持有缓存的测量专用 `D2DGraphicsContext(None, ...)` 并委托 `measure_text`（对齐 `HeadlessRenderer` 模式）
-  - 共享 `_measure_cache` / `_shared_text_formats` 行为保持不变；字重统一走 `_DWRITE_WEIGHT_MAP`，消除“300 测量成 300、绘制成 400”的不一致
-  - 验收：mypy；headless 全量；`--windows-gui`；手动跑 `examples/platform/demo_window.py` 与含粗体/细体文本的 demo；记录无法自动覆盖的点
-
----
-
 ## 批次 3 · P2 结构性重构（按价值/风险排序）
 
 - [ ] **S3.1 Effects 继承基类**

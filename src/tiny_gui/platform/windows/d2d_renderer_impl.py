@@ -6,7 +6,7 @@ EndDraw → EndPaint，硬件优先、BindDC 失败回退 WARP；RT/brush/位图
 """
 
 import time
-from ctypes import byref, c_void_p, wintypes
+from ctypes import byref, wintypes
 from typing import Optional, Tuple
 
 from ...core import Font, Rect
@@ -24,30 +24,14 @@ from .d2d_com import (
     D2DERR_RECREATE_TARGET,
     D2DERR_WRONG_RESOURCE_DOMAIN,
     DIRECT2D_AVAILABLE,
-    DWRITE_FONT_STRETCH_NORMAL,
-    DWRITE_FONT_STYLE_ITALIC,
-    DWRITE_FONT_STYLE_NORMAL,
-    DWRITE_FONT_WEIGHT_BLACK,
-    DWRITE_FONT_WEIGHT_BOLD,
-    DWRITE_FONT_WEIGHT_MEDIUM,
-    DWRITE_FONT_WEIGHT_NORMAL,
-    DWRITE_FONT_WEIGHT_SEMI_BOLD,
-    DWRITE_WORD_WRAPPING_NO_WRAP,
     DXGI_FORMAT_B8G8R8A8_UNORM,
     PAINTSTRUCT_D2D,
-    _make_measure_key,
-    _measure_cache,
-    _utf16_len,
     acquire_direct2d_factories,
     com_release,
     d2d_dc_rt_bind_dc,
     d2d_factory_create_dc_render_target,
     d2d_rt_begin_draw,
     d2d_rt_end_draw,
-    dw_factory_create_text_format,
-    dw_factory_create_text_layout,
-    dw_text_format_set_word_wrapping,
-    dw_text_layout_get_metrics,
     gdi32,
     is_device_lost_hresult,
     release_direct2d_factories,
@@ -55,7 +39,6 @@ from .d2d_com import (
 )
 from .d2d_context import D2DGraphicsContext
 from .d2d_image import _ImageKeyCache, _read_image_size
-from .font_fallback import _split_text_by_font
 from .threading_support import assert_ui_thread, current_thread_id
 
 
@@ -103,6 +86,18 @@ class D2DRenderer(IRenderer):
         self._shared_strokes: dict = {}
         self._shared_text_formats: dict = {}
         self._shared_text_layouts: LruCache = LruCache(max_size=1024, on_evict=com_release)
+
+        # 测量专用上下文（无 RT）：text_format/text_layout 走工厂级共享缓存，
+        # measure_text 直接委托，保证测量与绘制使用同一字重映射（_DWRITE_WEIGHT_MAP）。
+        self._measure_context = D2DGraphicsContext(
+            None,
+            1.0,
+            None,
+            0,
+            0,
+            text_formats_cache=self._shared_text_formats,
+            text_layouts_cache=self._shared_text_layouts,
+        )
 
         self._frame_start_time = 0
         self._last_frame_time = 0
@@ -441,88 +436,8 @@ class D2DRenderer(IRenderer):
         logger.info("[D2D] Direct2D renderer shutdown complete")
 
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
-        """测量文本尺寸（精确测量，支持字体回退，带全局缓存）"""
-        if not text or not _com._dwrite_factory:
-            return (0.0, 0.0)
-
-        # 查询全局缓存
-        key = _make_measure_key(text, font)
-        if (cached := _measure_cache.get(key)) is not None:
-            return cached
-
-        try:
-            # 按字体回退链拆分文本
-            segments = _split_text_by_font(text, font)
-            total_width = 0.0
-            max_height = 0.0
-
-            for seg_family, seg_text in segments:
-                weight = font.weight
-                if weight < 100:
-                    weight = DWRITE_FONT_WEIGHT_NORMAL
-                elif weight >= 900:
-                    weight = DWRITE_FONT_WEIGHT_BLACK
-                elif weight >= 700:
-                    weight = DWRITE_FONT_WEIGHT_BOLD
-                elif weight >= 600:
-                    weight = DWRITE_FONT_WEIGHT_SEMI_BOLD
-                elif weight >= 500:
-                    weight = DWRITE_FONT_WEIGHT_MEDIUM
-
-                style = DWRITE_FONT_STYLE_ITALIC if font.italic else DWRITE_FONT_STYLE_NORMAL
-
-                text_format = c_void_p()
-                hr = dw_factory_create_text_format(
-                    _com._dwrite_factory,
-                    seg_family,
-                    None,
-                    weight,
-                    style,
-                    DWRITE_FONT_STRETCH_NORMAL,
-                    float(font.size),
-                    "",
-                    text_format,
-                )
-                if hr != 0:
-                    hr = dw_factory_create_text_format(
-                        _com._dwrite_factory,
-                        "Microsoft YaHei",
-                        None,
-                        weight,
-                        style,
-                        DWRITE_FONT_STRETCH_NORMAL,
-                        float(font.size),
-                        "",
-                        text_format,
-                    )
-                if hr != 0:
-                    continue
-
-                try:
-                    dw_text_format_set_word_wrapping(text_format, DWRITE_WORD_WRAPPING_NO_WRAP)
-
-                    text_layout = c_void_p()
-                    hr = dw_factory_create_text_layout(
-                        _com._dwrite_factory, seg_text, _utf16_len(seg_text), text_format, 65536.0, 65536.0, text_layout
-                    )
-                    if hr != 0:
-                        continue
-
-                    try:
-                        metrics = dw_text_layout_get_metrics(text_layout)
-                        total_width += metrics.widthIncludingTrailingWhitespace
-                        max_height = max(max_height, metrics.height)
-                    finally:
-                        com_release(text_layout)
-                finally:
-                    com_release(text_format)
-
-            result = (total_width, max_height)
-            _measure_cache.set(key, result)
-            return result
-        except Exception as e:
-            logger.debug("[D2D] measure_text error: %s", e)
-            return (0.0, 0.0)
+        """测量文本尺寸（委托测量专用上下文；共享测量缓存与字重映射）"""
+        return self._measure_context.measure_text(text, font)
 
     def measure_image(self, image_data) -> Tuple[float, float]:
         """测量图像自然尺寸（WIC 优先，BMP 头回退；结果按 key 缓存，与 RT 无关）"""

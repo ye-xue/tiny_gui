@@ -16,7 +16,7 @@ class TestTimerManager:
         assert tm._interval_holders == {}
         assert tm._timer_id_counter == 0
         assert tm._scheduler is None
-        assert tm._scheduler_with_priority is None
+        assert tm._scheduler_accepts_priority is False
 
     def test_set_timer_single_shot(self):
         tm = TimerManager()
@@ -137,10 +137,36 @@ class TestTimerManager:
 
     def test_clear_scheduler(self):
         tm = TimerManager()
-        tm.set_scheduler(lambda cb: None)
+
+        def scheduler(cb, priority=None):
+            pass
+
+        tm.set_scheduler(scheduler)
         assert tm._scheduler is not None
+        assert tm._scheduler_accepts_priority is True
         tm.clear_scheduler()
         assert tm._scheduler is None
+        assert tm._scheduler_accepts_priority is False
+
+    def test_set_scheduler_replaces_priority_capability(self):
+        tm = TimerManager()
+        calls = []
+        fired = threading.Event()
+
+        def priority_scheduler(cb, priority=None):
+            calls.append("old")
+            fired.set()
+
+        def plain_scheduler(cb):
+            calls.append("new")
+            fired.set()
+
+        tm.set_scheduler(priority_scheduler)
+        tm.set_scheduler(plain_scheduler)
+        assert tm._scheduler_accepts_priority is False
+        tm.set_timer(lambda: None, 20, priority="high")
+        assert fired.wait(2)
+        assert calls == ["new"], "替换后的普通调度器不应把回调留给旧优先级调度器"
 
     @staticmethod
     def _raise_after(event):

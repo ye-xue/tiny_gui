@@ -43,8 +43,8 @@ class TimerManager:
         self._interval_holders: Dict[int, list] = {}  # initial_timer_id -> timer_id_holder
         self._timer_id_counter = 0
         self._lock = threading.Lock()
-        self._scheduler: Optional[Callable[[Callable], None]] = None  # 主线程调度器
-        self._scheduler_with_priority: Optional[Callable] = None  # 支持优先级的调度器
+        self._scheduler: Optional[Callable[..., None]] = None  # 主线程调度器
+        self._scheduler_accepts_priority = False  # 调度器是否支持 priority 关键字
 
     def set_timer(self, callback: Callable, interval_ms: int, priority=None) -> int:
         """
@@ -107,13 +107,12 @@ class TimerManager:
         # 检查调度器是否支持优先级参数（如 event_loop.post_event）
         import inspect
 
-        sig = inspect.signature(scheduler)
-        if "priority" in sig.parameters:
-            self._scheduler_with_priority = scheduler
+        self._scheduler_accepts_priority = "priority" in inspect.signature(scheduler).parameters
 
     def clear_scheduler(self):
-        """清除主线程调度器"""
+        """清除主线程调度器（同时复位优先级能力，避免旧能力残留）"""
         self._scheduler = None
+        self._scheduler_accepts_priority = False
 
     def kill_timer(self, timer_id: int):
         """
@@ -151,16 +150,13 @@ class TimerManager:
             self._timers.pop(timer_id, None)
 
         # 如果设置了调度器，将回调调度到主线程执行
-        if self._scheduler_with_priority and priority is not None:
-            # 使用支持优先级的调度器
+        scheduler = self._scheduler
+        if scheduler is not None:
             try:
-                self._scheduler_with_priority(callback, priority=priority)
-            except Exception as e:
-                logger.error("Timer scheduler error (timer_id=%s): %s", timer_id, e)
-        elif self._scheduler:
-            # 使用普通调度器
-            try:
-                self._scheduler(callback)
+                if priority is not None and self._scheduler_accepts_priority:
+                    scheduler(callback, priority=priority)
+                else:
+                    scheduler(callback)
             except Exception as e:
                 logger.error("Timer scheduler error (timer_id=%s): %s", timer_id, e)
         else:
