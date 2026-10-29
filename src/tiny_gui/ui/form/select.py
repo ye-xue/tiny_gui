@@ -15,11 +15,13 @@ from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
+from ..display.icon import Icon
 from ..display.icons import Down, Up
 from ..enums import ComponentSize, ScrollbarMode, ScrollPhysics, TooltipPosition
-from ..layouts import Column, Container, Expanded, ListView, Row, SizedBox
+from ..layouts import Column, Container, Expanded, ListView, SizedBox
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
+from ._trigger import ThemeListenerMixin, build_trigger
 
 if TYPE_CHECKING:
     from ..feedback.tooltip import Tooltip
@@ -414,7 +416,7 @@ class _SelectOverlay(OverlayComponent):
         self._select._close_dropdown()
 
 
-class Select(Component):
+class Select(ThemeListenerMixin):
     """
     下拉选择组件
 
@@ -608,8 +610,7 @@ class Select(Component):
         self._trigger = None
         self._dropdown = None
         self._option_tooltip = None
-        self._arrow_down = None
-        self._arrow_up = None
+        self._trigger_arrow: Optional[Icon] = None
         self._trigger_text = None
         self._options = []
         # 各 setter 有相等性/引用守卫（守卫会先读字段）
@@ -745,55 +746,47 @@ class Select(Component):
             self._option_tooltip.hide()
             self.request_repaint()
 
+    def _trigger_colors(self):
+        """触发器 (背景色, 边框色)：禁用 / 悬停或展开 / 常规。"""
+        t = theme_manager.current_theme
+        if not self.enabled:
+            return t.fill_quaternary, t.border_disabled
+        border = t.primary if (self._hovered or self._dropdown_open) else t.border
+        return t.bg_container, border
+
     def _rebuild_trigger(self):
         # antd 语义：suffix 图标用 colorTextQuaternary
-        arrow_color = theme_manager.current_theme.text_quaternary
-        arrow = Up(size=12, color=arrow_color) if self._dropdown_open else Down(size=12, color=arrow_color)
+        t = theme_manager.current_theme
+        old_trigger = self._trigger
+        self._trigger_arrow = (
+            Up(size=12, color=t.text_quaternary) if self._dropdown_open else Down(size=12, color=t.text_quaternary)
+        )
 
         display_text = self._selected_label or self._placeholder
-        text_type = "default"
         # antd 语义：禁用时 colorTextDisabled；启用占位符时 colorTextPlaceholder
         text_color = None
         if not self.enabled:
-            text_color = theme_manager.current_theme.text_disabled
+            text_color = t.text_disabled
         elif not self._selected_label:
-            text_color = theme_manager.current_theme.text_placeholder
+            text_color = t.text_placeholder
 
         self._trigger_text = Text(
             text=display_text,
             font_size=self.effective_font_size,
-            type=text_type,
+            type="default",
             selectable=False,
             ellipsis=True,
             color=text_color,
         )
 
-        trigger_children = [
-            SizedBox(width=10),
-            Expanded(child=self._trigger_text),
-            SizedBox(width=10),
-            arrow,
-            SizedBox(width=10),
-        ]
-
-        old_trigger = self._trigger
-        if not self.enabled:
-            trigger_bg = theme_manager.current_theme.fill_quaternary
-            trigger_border = theme_manager.current_theme.border_disabled
-        else:
-            trigger_bg = theme_manager.current_theme.bg_container
-            trigger_border = (
-                theme_manager.current_theme.primary
-                if (self._hovered or self._dropdown_open)
-                else theme_manager.current_theme.border
-            )
-        self._trigger = Container(
-            child=Row(children=trigger_children, spacing=0, padding=0),
+        trigger_bg, trigger_border = self._trigger_colors()
+        self._trigger = build_trigger(
+            self._trigger_text,
+            [SizedBox(width=10), self._trigger_arrow],
             height=self.effective_height,
-            color=trigger_bg,
-            border_radius=theme_manager.current_theme.border_radius_sm,
-            border_width=1,
+            bg_color=trigger_bg,
             border_color=trigger_border,
+            border_radius=t.border_radius_sm,
         )
         if old_trigger is not None and old_trigger in self._children:
             # 运行期重建：旧 trigger 走卸载，新 trigger 立即挂载
@@ -805,6 +798,25 @@ class Select(Component):
         if self._dropdown_open:
             self._rebuild_overlay()
 
+    def _sync_trigger(self):
+        """原地同步触发器文本与颜色（悬停/主题切换不重建整棵子树）。"""
+        if self._trigger is None or self._trigger_text is None:
+            return
+        t = theme_manager.current_theme
+        self._trigger_text.text = self._selected_label or self._placeholder
+        self._trigger_text.font_size = self.effective_font_size
+        if not self.enabled:
+            self._trigger_text.color = t.text_disabled
+        elif not self._selected_label:
+            self._trigger_text.color = t.text_placeholder
+        else:
+            self._trigger_text.color = None
+        if self._trigger_arrow is not None:
+            self._trigger_arrow.color = t.text_quaternary
+        self._trigger.preferred_height = self.effective_height
+        self._trigger.bg_color, self._trigger.border_color = self._trigger_colors()
+        self.request_layout()
+
     def _on_filter_input_change(self, text: str):
         self._filter_text = text
         self._hovered_index = -1
@@ -815,14 +827,14 @@ class Select(Component):
                 self._filter_input.set_focus(True)
 
     def _handle_mouse_enter(self, event):
-        # 必须在 _rebuild_trigger() 前读取（重建会创建未布局的新 Text，is_truncated 未就绪）
+        # 必须在 _sync_trigger() 前读取（新文本布局前 is_truncated 未就绪）
         was_truncated = bool(self._trigger_text and self._trigger_text.is_truncated)
         if self.enabled:
             self._hovered = True
             self.set_cursor(CursorType.HAND)
         else:
             self.set_cursor(CursorType.NO)
-        self._rebuild_trigger()
+        self._sync_trigger()
         if was_truncated:
             abs_x, abs_y = self.get_absolute_position()
             display_text = self._selected_label or self._placeholder
@@ -837,7 +849,7 @@ class Select(Component):
         self._hide_tooltip()
         self._hovered = False
         self.set_cursor(CursorType.ARROW)
-        self._rebuild_trigger()
+        self._sync_trigger()
 
     def _handle_mouse_down(self, event):
         if not self.enabled:
@@ -917,7 +929,7 @@ class Select(Component):
         self._close_dropdown()
         if self._on_change:
             self._on_change(opt.value)
-        self._rebuild_trigger()
+        self._sync_trigger()
 
     def _open_dropdown(self):
         self._dropdown_open = True
@@ -978,17 +990,11 @@ class Select(Component):
 
         self._rebuild_trigger()
 
-    def on_mount(self):
-        """挂载时注册主题监听：trigger 的箭头/文字颜色是构建时快照。"""
-        super().on_mount()
-        theme_manager.add_listener(self._on_theme_changed)
-
     def _on_theme_changed(self, theme_name: str):
-        self._rebuild_trigger()
+        self._sync_trigger()
 
     def on_unmount(self):
         """卸载时销毁下拉浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
-        theme_manager.remove_listener(self._on_theme_changed)
         overlay = getattr(self, "_overlay", None)
         if overlay is not None:
             root = self.get_root_window()

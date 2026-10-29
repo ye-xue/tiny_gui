@@ -9,7 +9,6 @@ Provider 上下文提供组件
 from typing import Any, Callable, Optional
 
 from ...core.context import Context, ContextNode, provide_context
-from ...core.reactive import Owner
 from ..core import Component
 from ._base import _SingleChildControlFlow
 
@@ -124,8 +123,6 @@ class Provider(_SingleChildControlFlow):
         self._child_builder = None
         self._node = None
         # 子组件统一存放在基类 _children（单 child builder）
-        # 当前子树的 owner（builder 内 memo/effect 随重建销毁）
-        self._child_owner: Optional[Owner] = None
 
         # property 参数走 setter（context 有类型校验，必须先赋值）
         self.context = context
@@ -154,19 +151,11 @@ class Provider(_SingleChildControlFlow):
         # （_effective_context_node 返回派生节点，_run_builder / _mount_child
         # 自动恢复该作用域）；builder 内部的 memo/effect 归属本次子树
         # owner（ADR 0001）
-        owner = self._create_subtree_owner()
-        try:
-            child = self._run_builder(self._child_builder, _owner=owner)
-            if not isinstance(child, Component):
-                raise TypeError(
-                    f"Provider 的 child 必须返回 Component 实例，实际返回: {type(child).__name__}"
-                )
-            self.add_child(child)
-        except Exception:
-            self._release_subtree_owner(owner)
-            raise
-
+        child, owner = self._build_single_child(self._child_builder, label="child")
+        assert child is not None
         self._child_owner = owner
+        self.add_child(child)
+
         self.visible = True
         self.request_layout()
 
@@ -175,13 +164,6 @@ class Provider(_SingleChildControlFlow):
         if self._node is not None:
             return self._node
         return super()._effective_context_node()
-
-    def _destroy_child(self) -> None:
-        for child in list(self._children):
-            self.remove_child(child)
-        self._release_subtree_owner(self._child_owner)
-        self._child_owner = None
-        self.request_layout()
 
     # ---------------- 生命周期 ----------------
 

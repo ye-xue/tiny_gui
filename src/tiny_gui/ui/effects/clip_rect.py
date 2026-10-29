@@ -12,10 +12,11 @@ ClipRect 静态裁剪包装器
 from typing import Optional
 
 from ...platform.rendering import IGraphicsContext
-from ..core import BoxConstraints, Component
+from ..core import Component
+from ._base import _SingleChildEffectBase
 
 
-class ClipRect(Component):
+class ClipRect(_SingleChildEffectBase):
     """
     静态裁剪包装器
 
@@ -36,14 +37,10 @@ class ClipRect(Component):
             child: 子组件
             reveal: 水平揭示比例（0.0 ~ 1.0，默认 1.0 完全显示）
         """
-        super().__init__(**kwargs)
+        super().__init__(child=child, **kwargs)
         # reveal setter 有钳制与相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._reveal = 1.0
         self.reveal = reveal
-        self._child = child
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
 
     @property
     def reveal(self) -> float:
@@ -56,25 +53,6 @@ class ClipRect(Component):
             return
         self._reveal = clamped
         self.request_repaint()
-
-    def get_preferred_size(self):
-        if self._child:
-            return self._child.get_preferred_size()
-        return (0, 0)
-
-    def layout(self, constraints: BoxConstraints):
-        pw, ph = self.get_preferred_size()
-        self.width, self.height = constraints.constrain(pw, ph)
-        if self._child:
-            child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=self.width,
-                min_height=0,
-                max_height=self.height,
-            )
-            child_w, child_h = self._child.layout(child_constraints)
-            self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return (self.width, self.height)
 
     def render(self, ctx: IGraphicsContext):
         if not self._child or self._reveal <= 0:

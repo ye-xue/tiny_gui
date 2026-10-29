@@ -195,11 +195,6 @@ def test_color_from_tuple():
     assert (c.r, c.g, c.b) == (64, 158, 255)
 
 
-def test_color_to_tuple():
-    c = Color(64, 158, 255)
-    assert c.to_tuple() == (64, 158, 255)
-
-
 def test_color_equality():
     assert Color(10, 20, 30) == Color(10, 20, 30)
     assert Color(10, 20, 30) != Color(10, 20, 31)

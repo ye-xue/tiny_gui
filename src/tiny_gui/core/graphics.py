@@ -177,12 +177,8 @@ class Color:
     def from_tuple(cls, rgb: Tuple[int, int, int]) -> "Color":
         return cls(rgb[0], rgb[1], rgb[2], 255)
 
-    def to_tuple(self) -> Tuple[int, int, int]:
-        """返回 RGB 元组（不含 alpha）。构造期已缓存。"""
-        return self._rgb
-
     def to_rgb(self) -> Tuple[int, int, int]:
-        """返回 RGB 元组（不含 alpha）。与 to_tuple 等价，语义更清晰。"""
+        """返回 RGB 元组（不含 alpha）。构造期已缓存。"""
         return self._rgb
 
     def to_hex(self) -> str:

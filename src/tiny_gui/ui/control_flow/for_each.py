@@ -305,16 +305,12 @@ class For(Component):
                 if old_owner is not None:
                     self._release_subtree_owner(old_owner)
 
-                owner = self._create_subtree_owner()
-                try:
-                    child = (
-                        self._run_builder(self._builder, item, index, _owner=owner)
-                        if accepts_index
-                        else self._run_builder(self._builder, item, _owner=owner)
-                    )
-                except Exception:
-                    self._release_subtree_owner(owner)
-                    raise
+                if accepts_index:
+                    built, built_owner = self._build_single_child(self._builder, item, index)
+                else:
+                    built, built_owner = self._build_single_child(self._builder, item)
+                assert built is not None and built_owner is not None
+                child, owner = built, built_owner
                 self.add_child(child)
 
             new_item_map[item_key] = child

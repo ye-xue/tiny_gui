@@ -137,7 +137,7 @@ class LoadingService(OverlayService):
         if self._disposed:
             raise RuntimeError("LoadingService is disposed; window is closing or closed")
         self._count += 1
-        view = self._ensure_view(blocking=blocking)
+        view = self._ensure_loading_view(blocking=blocking)
         if text is not None:
             view.set_text(text)
         self._apply_blocking(view, blocking)
@@ -156,7 +156,8 @@ class LoadingService(OverlayService):
 
     # ==================== 内部 ====================
 
-    def _ensure_view(self, blocking: Optional[bool]) -> _LoadingView:
+    def _ensure_loading_view(self, blocking: Optional[bool]) -> _LoadingView:
+        """loading 视图独立于通用 ``_ensure_view``：首次采用时需带上 barrier。"""
         if self._view is None:
             view = _LoadingView(blocking=bool(blocking))
             self.adopt(

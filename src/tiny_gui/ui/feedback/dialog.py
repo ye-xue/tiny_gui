@@ -10,12 +10,14 @@ from typing import TYPE_CHECKING, Callable, List, Optional, Tuple, Union
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
+from ..display.icons import Close
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
 from ..overlay.component import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
 from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
+from ._type_style import icon_for_type
 
 if TYPE_CHECKING:
     from ..overlay.handle import OverlayHandle
@@ -52,22 +54,6 @@ class Dialog(_AnimatedOverlayBase):
     #: 面板容器 / 面板内容（单组件模型：均为 Dialog 的子组件）
     _dialog_container: Optional[Component]
     _dialog_body: Optional[Component]
-
-    _TYPE_ICON_MAP = {
-        DialogType.INFO: InfoCircle,
-        DialogType.SUCCESS: CheckCircle,
-        DialogType.WARNING: ExclamationCircle,
-        DialogType.ERROR: CloseCircle,
-        DialogType.CONFIRM: QuestionCircle,
-    }
-
-    _TYPE_COLOR_MAP = {
-        DialogType.INFO: "info",
-        DialogType.SUCCESS: "success",
-        DialogType.WARNING: "warning",
-        DialogType.ERROR: "error",
-        DialogType.CONFIRM: "warning",
-    }
 
     def __init__(
         self,
@@ -255,10 +241,9 @@ class Dialog(_AnimatedOverlayBase):
         children: List[Component] = []
 
         header_children: List[Component] = []
-        icon_fn = self._TYPE_ICON_MAP.get(self._type)
-        if icon_fn:
-            color_type = self._TYPE_COLOR_MAP.get(self._type, "info")
-            icon_color = getattr(theme_manager.current_theme, color_type, theme_manager.current_theme.text_secondary)
+        icon_fn = icon_for_type(self._type, default=None)
+        if icon_fn is not None:
+            icon_color = resolve_type_color(self._type, default_token="info")
             header_children.append(icon_fn(size=theme_manager.current_theme.font_size_xl, color=icon_color))
             header_children.append(SizedBox(width=8))
 

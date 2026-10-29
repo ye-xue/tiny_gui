@@ -1171,6 +1171,39 @@ class Component:
                 pass
         owner.dispose()
 
+    def _build_single_child(
+        self,
+        builder: Callable[..., Any],
+        *args: Any,
+        kwargs: Optional[Dict[str, Any]] = None,
+        label: str = "builder",
+        error_cls: Type[Exception] = TypeError,
+        allow_none: bool = False,
+    ) -> Tuple[Optional["Component"], Optional[Owner]]:
+        """在独立子树 owner 内执行 builder，校验并返回 (子组件, owner)。
+
+        控制流组件共用：失败时释放 owner 并原样抛出；``allow_none=True`` 时
+        builder 返回 None 表示放弃该分支，返回 ``(None, None)``；其余非
+        Component 返回值按 ``error_cls`` 抛出（消息含 ``label`` 与类型名）。
+        """
+        owner = self._create_subtree_owner()
+        try:
+            child = self._run_builder(builder, *args, **(kwargs or {}), _owner=owner)
+        except Exception:
+            self._release_subtree_owner(owner)
+            raise
+        if child is None and allow_none:
+            self._release_subtree_owner(owner)
+            return None, None
+        if not isinstance(child, Component):
+            self._release_subtree_owner(owner)
+            note = "（或 None 表示放弃该分支）" if allow_none else ""
+            raise error_cls(
+                f"{type(self).__name__} 的 {label} 必须返回 Component 实例{note}，"
+                f"实际返回: {type(child).__name__}"
+            )
+        return child, owner
+
     def _effective_context_node(self) -> Optional[ContextNode]:
         """本组件生效的 context 作用域节点
 
@@ -1359,85 +1392,41 @@ class Component:
                 except Exception as e:
                     logger.error("Error in event handler for %s: %s", type(self).__name__, e)
 
+    #: 便捷事件回调注册表：(回调属性名, 事件类型, 是否把事件对象传给回调)
+    _CONVENIENCE_EVENT_HANDLERS = (
+        ("on_click", EventType.MOUSE_CLICK, False),
+        ("on_hover_enter", EventType.MOUSE_ENTER, False),
+        ("on_hover_leave", EventType.MOUSE_LEAVE, False),
+        ("on_key_down", EventType.KEY_DOWN, True),
+        ("on_key_up", EventType.KEY_UP, True),
+        ("on_focus", EventType.FOCUS_IN, False),
+        ("on_blur", EventType.FOCUS_OUT, False),
+        ("on_mouse_down", EventType.MOUSE_DOWN, True),
+        ("on_mouse_up", EventType.MOUSE_UP, True),
+        ("on_mouse_move", EventType.MOUSE_MOVE, True),
+        ("on_mouse_wheel", EventType.MOUSE_WHEEL, True),
+        ("on_double_click", EventType.MOUSE_DOUBLE_CLICK, True),
+        ("on_context_menu", EventType.CONTEXT_MENU, True),
+    )
+
     def _auto_register_convenience_callbacks(self):
-        if self.on_click:
-            self.on(EventType.MOUSE_CLICK, lambda e: self._on_click_handler(e))
-        if self.on_hover_enter:
-            self.on(EventType.MOUSE_ENTER, lambda e: self._on_hover_enter_handler(e))
-        if self.on_hover_leave:
-            self.on(EventType.MOUSE_LEAVE, lambda e: self._on_hover_leave_handler(e))
-        if self.on_key_down:
-            self.on(EventType.KEY_DOWN, lambda e: self._on_key_down_handler(e))
-        if self.on_key_up:
-            self.on(EventType.KEY_UP, lambda e: self._on_key_up_handler(e))
-        if self.on_focus:
-            self.on(EventType.FOCUS_IN, lambda e: self._on_focus_handler(e))
-        if self.on_blur:
-            self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_handler(e))
-        if self.on_mouse_down:
-            self.on(EventType.MOUSE_DOWN, lambda e: self._on_mouse_down_handler(e))
-        if self.on_mouse_up:
-            self.on(EventType.MOUSE_UP, lambda e: self._on_mouse_up_handler(e))
-        if self.on_mouse_move:
-            self.on(EventType.MOUSE_MOVE, lambda e: self._on_mouse_move_handler(e))
-        if self.on_mouse_wheel:
-            self.on(EventType.MOUSE_WHEEL, lambda e: self._on_mouse_wheel_handler(e))
-        if self.on_double_click:
-            self.on(EventType.MOUSE_DOUBLE_CLICK, lambda e: self._on_double_click_handler(e))
-        if self.on_context_menu:
-            self.on(EventType.CONTEXT_MENU, lambda e: self._on_context_menu_handler(e))
+        """按注册表把构造参数回调接入事件系统（禁用时不再触发）。"""
+        for attr, event_type, receives_event in self._CONVENIENCE_EVENT_HANDLERS:
+            if getattr(self, attr):
+                self.on(event_type, self._make_convenience_handler(attr, receives_event))
 
-    def _on_click_handler(self, event):
-        if self._enabled and self.on_click:
-            self.on_click()
+    def _make_convenience_handler(self, attr: str, receives_event: bool):
+        def handler(event):
+            if not self._enabled:
+                return
+            callback = getattr(self, attr)
+            if callback:
+                if receives_event:
+                    callback(event)
+                else:
+                    callback()
 
-    def _on_hover_enter_handler(self, event):
-        if self._enabled and self.on_hover_enter:
-            self.on_hover_enter()
-
-    def _on_hover_leave_handler(self, event):
-        if self._enabled and self.on_hover_leave:
-            self.on_hover_leave()
-
-    def _on_key_down_handler(self, event):
-        if self._enabled and self.on_key_down:
-            self.on_key_down(event)
-
-    def _on_key_up_handler(self, event):
-        if self._enabled and self.on_key_up:
-            self.on_key_up(event)
-
-    def _on_focus_handler(self, event):
-        if self._enabled and self.on_focus:
-            self.on_focus()
-
-    def _on_blur_handler(self, event):
-        if self._enabled and self.on_blur:
-            self.on_blur()
-
-    def _on_mouse_down_handler(self, event):
-        if self._enabled and self.on_mouse_down:
-            self.on_mouse_down(event)
-
-    def _on_mouse_up_handler(self, event):
-        if self._enabled and self.on_mouse_up:
-            self.on_mouse_up(event)
-
-    def _on_mouse_move_handler(self, event):
-        if self._enabled and self.on_mouse_move:
-            self.on_mouse_move(event)
-
-    def _on_mouse_wheel_handler(self, event):
-        if self._enabled and self.on_mouse_wheel:
-            self.on_mouse_wheel(event)
-
-    def _on_double_click_handler(self, event):
-        if self._enabled and self.on_double_click:
-            self.on_double_click(event)
-
-    def _on_context_menu_handler(self, event):
-        if self._enabled and self.on_context_menu:
-            self.on_context_menu(event)
+        return handler
 
     def on(
         self,

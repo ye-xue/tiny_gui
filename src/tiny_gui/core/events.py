@@ -72,8 +72,20 @@ class EventType(Enum):
     CUSTOM = auto()
 
 
+class _Immutable:
+    """不可变事件数据基类：赋值/删除字段抛 AttributeError。"""
+
+    __slots__ = ()
+
+    def __setattr__(self, name, value):
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+
 @final
-class MouseEvent:
+class MouseEvent(_Immutable):
     """鼠标事件数据（不可变）
 
     注意：此类是冻结的（frozen），创建后不能修改任何字段。
@@ -113,11 +125,6 @@ class MouseEvent:
         object.__setattr__(self, "shift", shift)
         object.__setattr__(self, "ctrl", ctrl)
 
-    def __setattr__(self, name, value):
-        raise AttributeError("MouseEvent is immutable")
-
-    def __delattr__(self, name):
-        raise AttributeError("MouseEvent is immutable")
 
     @property
     def is_left_button(self) -> bool:
@@ -142,7 +149,7 @@ class MouseEvent:
 
 
 @final
-class KeyEvent:
+class KeyEvent(_Immutable):
     """键盘事件数据（不可变）
 
     注意：此类是冻结的（frozen），创建后不能修改任何字段。
@@ -168,11 +175,6 @@ class KeyEvent:
         object.__setattr__(self, "shift", shift)
         object.__setattr__(self, "alt", alt)
 
-    def __setattr__(self, name, value):
-        raise AttributeError("KeyEvent is immutable")
-
-    def __delattr__(self, name):
-        raise AttributeError("KeyEvent is immutable")
 
     @property
     def is_ctrl_pressed(self) -> bool:
@@ -278,7 +280,7 @@ class KeyEvent:
         return None
 
 
-class WindowEvent:
+class WindowEvent(_Immutable):
     """窗口事件数据（不可变）"""
 
     __slots__ = ("width", "height", "x", "y")
@@ -300,14 +302,9 @@ class WindowEvent:
         object.__setattr__(self, "x", x)
         object.__setattr__(self, "y", y)
 
-    def __setattr__(self, name, value):
-        raise AttributeError("WindowEvent is immutable")
-
-    def __delattr__(self, name):
-        raise AttributeError("WindowEvent is immutable")
 
 
-class FocusEvent:
+class FocusEvent(_Immutable):
     """焦点事件数据（不可变）"""
 
     __slots__ = ("component", "related_target")
@@ -319,14 +316,9 @@ class FocusEvent:
         object.__setattr__(self, "component", component)
         object.__setattr__(self, "related_target", related_target)
 
-    def __setattr__(self, name, value):
-        raise AttributeError("FocusEvent is immutable")
-
-    def __delattr__(self, name):
-        raise AttributeError("FocusEvent is immutable")
 
 
-class ScrollEvent:
+class ScrollEvent(_Immutable):
     """滚动事件数据（不可变）"""
 
     __slots__ = ("scroll_offset", "max_scroll", "viewport_size", "content_size", "direction")
@@ -351,14 +343,9 @@ class ScrollEvent:
         object.__setattr__(self, "content_size", content_size)
         object.__setattr__(self, "direction", direction)
 
-    def __setattr__(self, name, value):
-        raise AttributeError("ScrollEvent is immutable")
-
-    def __delattr__(self, name):
-        raise AttributeError("ScrollEvent is immutable")
 
 
-class DropFilesEvent:
+class DropFilesEvent(_Immutable):
     """文件拖放事件数据（不可变）
 
     x/y 为客户区逻辑像素坐标，files 为拖入文件的绝对路径列表。
@@ -375,14 +362,9 @@ class DropFilesEvent:
         object.__setattr__(self, "x", x)
         object.__setattr__(self, "y", y)
 
-    def __setattr__(self, name, value):
-        raise AttributeError("DropFilesEvent is immutable")
-
-    def __delattr__(self, name):
-        raise AttributeError("DropFilesEvent is immutable")
 
 
-class DpiChangedEvent:
+class DpiChangedEvent(_Immutable):
     """DPI 变化事件数据（不可变）
 
     由 WM_DPICHANGED 触发，old_dpi 为变化前 DPI，new_dpi 为变化后 DPI，
@@ -401,14 +383,9 @@ class DpiChangedEvent:
         object.__setattr__(self, "new_dpi", new_dpi)
         object.__setattr__(self, "scale", scale)
 
-    def __setattr__(self, name, value):
-        raise AttributeError("DpiChangedEvent is immutable")
-
-    def __delattr__(self, name):
-        raise AttributeError("DpiChangedEvent is immutable")
 
 
-class MonitorChangedEvent:
+class MonitorChangedEvent(_Immutable):
     """显示器变化事件数据（不可变）
 
     reason 取值：
@@ -428,11 +405,6 @@ class MonitorChangedEvent:
         object.__setattr__(self, "monitor_handle", monitor_handle)
         object.__setattr__(self, "reason", reason)
 
-    def __setattr__(self, name, value):
-        raise AttributeError("MonitorChangedEvent is immutable")
-
-    def __delattr__(self, name):
-        raise AttributeError("MonitorChangedEvent is immutable")
 
 
 class Event(ABC):

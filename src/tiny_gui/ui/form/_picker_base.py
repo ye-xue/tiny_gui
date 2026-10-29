@@ -24,9 +24,10 @@ from ..display import Text
 from ..display.icon import Icon
 from ..display.icons import ClockCircle
 from ..enums import ComponentSize
-from ..layouts import Container, Expanded, Row, SizedBox
+from ..layouts import Container
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
+from ._trigger import ThemeListenerMixin, build_trigger
 
 # ==================== 格式 token 工具（antd/Java 风格） ====================
 
@@ -120,7 +121,7 @@ class _PickerOverlay(OverlayComponent):
             panel.paint(context)
 
 
-class _BasePicker(Component):
+class _BasePicker(ThemeListenerMixin):
     """DatePicker / TimePicker / DateTimePicker 共享基类。
 
     提供：触发器 + 浮层面板 + size 档位 + 统一的 format/value 解析管线。
@@ -338,6 +339,7 @@ class _BasePicker(Component):
         return ClockCircle(size=14, color=theme_manager.current_theme.text_quaternary)
 
     def _build_trigger(self):
+        t = theme_manager.current_theme
         self._trigger_text = Text(
             text="",
             font_size=self.effective_font_size,
@@ -345,22 +347,13 @@ class _BasePicker(Component):
             ellipsis=True,
         )
         self._trigger_icon = self._build_trigger_icon()
-        self._trigger = Container(
-            child=Row(
-                children=[
-                    SizedBox(width=10),
-                    Expanded(child=self._trigger_text),
-                    self._trigger_icon,
-                    SizedBox(width=10),
-                ],
-                spacing=0,
-                padding=0,
-            ),
+        self._trigger = build_trigger(
+            self._trigger_text,
+            [self._trigger_icon],
             height=self.effective_height,
-            color=theme_manager.current_theme.bg_container,
-            border_color=theme_manager.current_theme.border,
-            border_width=1,
-            border_radius=theme_manager.current_theme.border_radius_sm,
+            bg_color=t.bg_container,
+            border_color=t.border,
+            border_radius=t.border_radius_sm,
         )
         self.add_child(self._trigger)
         self._sync_trigger()
@@ -426,11 +419,6 @@ class _BasePicker(Component):
         self._on_panel_closed()
         self.request_repaint()
 
-    def on_mount(self):
-        """挂载时注册主题监听：触发器颜色是构建时快照。"""
-        super().on_mount()
-        theme_manager.add_listener(self._on_theme_changed)
-
     def _on_theme_changed(self, theme_name: str):
         self._sync_trigger()
         if self._panel_visible:
@@ -438,7 +426,6 @@ class _BasePicker(Component):
 
     def on_unmount(self):
         """卸载时销毁浮层面板（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
-        theme_manager.remove_listener(self._on_theme_changed)
         overlay = self._overlay
         if overlay is not None:
             root = self.get_root_window()

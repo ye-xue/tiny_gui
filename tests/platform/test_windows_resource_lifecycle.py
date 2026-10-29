@@ -79,10 +79,11 @@ class TestWakeWindowLifecycle:
 
     def test_register_failure_logs_error(self, monkeypatch):
         from tiny_gui.platform.windows import window as win_mod
+        from tiny_gui.platform.windows import window_manager as wm_mod
 
         errors = []
         monkeypatch.setattr(
-            win_mod, "logger", SimpleNamespace(error=lambda msg, *a, **k: errors.append(msg % a if a else msg))
+            wm_mod, "logger", SimpleNamespace(error=lambda msg, *a, **k: errors.append(msg % a if a else msg))
         )
         monkeypatch.setattr(win_mod.user32, "RegisterClassExW", lambda ref: 0)
 

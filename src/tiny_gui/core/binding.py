@@ -37,10 +37,6 @@ def get_attr_setter(owner: Any, prop_name: str) -> Optional[Callable]:
     return None
 
 
-def _get_original_setter(component: Any, prop_name: str) -> Optional[Callable]:
-    return get_attr_setter(component, prop_name)
-
-
 def bind(target: Any, **kwargs) -> Callable[[], None]:
     cleanups: list = []
 
@@ -49,7 +45,7 @@ def bind(target: Any, **kwargs) -> Callable[[], None]:
             setattr(target, prop_name, getter)
             continue
 
-        original_fset = _get_original_setter(target, prop_name)
+        original_fset = get_attr_setter(target, prop_name)
 
         def make_update(name: str, g: Callable[[], Any], fset):
             def update():

@@ -12,7 +12,6 @@ from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Text, Window
 from tiny_gui.ui.display import Tag
 from tiny_gui.ui.enums import ComponentType
-from tiny_gui.ui.feedback import Dialog
 from tiny_gui.ui.feedback.dialog import DialogType
 from tiny_gui.ui.form import Checkbox, Rate, Slider, Switch
 
@@ -101,16 +100,18 @@ class TestEffectiveColorDynamic:
 
 
 class TestDialogErrorIcon:
-    """回归：ERROR 对话框图标颜色 = error（原 getattr 映射静默回退）"""
+    """回归：ERROR 对话框图标颜色 = error（共享类型 → 语义色解析）"""
 
     def test_error_type_maps_to_error_token(self):
-        dlg = Dialog(title="t", content="c", type=DialogType.ERROR)
-        color_name = dlg._TYPE_COLOR_MAP[DialogType.ERROR]
-        assert color_name == "error"
-        assert getattr(theme_manager.current_theme, color_name) == theme_manager.current_theme.error
-        assert dlg._TYPE_COLOR_MAP[DialogType.SUCCESS] == "success"
-        assert dlg._TYPE_COLOR_MAP[DialogType.WARNING] == "warning"
-        assert dlg._TYPE_COLOR_MAP[DialogType.INFO] == "info"
+        from tiny_gui.ui._semantic_colors import resolve_type_color
+
+        theme = theme_manager.current_theme
+        assert resolve_type_color(DialogType.ERROR, default_token="info") == theme.error
+        assert resolve_type_color(DialogType.SUCCESS, default_token="info") == theme.success
+        assert resolve_type_color(DialogType.WARNING, default_token="info") == theme.warning
+        assert resolve_type_color(DialogType.INFO, default_token="info") == theme.info
+        # CONFIRM 使用 warning 语义色（Dialog 确认类交互）
+        assert resolve_type_color(DialogType.CONFIRM, default_token="info") == theme.warning
 
 
 class TestVirtualTableCellRender:

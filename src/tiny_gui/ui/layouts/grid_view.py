@@ -9,6 +9,7 @@ from ...platform.rendering import IGraphicsContext
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CrossAxisAlignment, MainAxisAlignment, ScrollbarMode, ScrollPhysics
+from ._align import align_offset
 from ._virtual_scroll_container import fixed_extent_content_size, fixed_extent_visible_range
 
 _GRID_MAIN_ALIGNMENTS = {
@@ -273,23 +274,16 @@ class GridView(Component):
                     actual_child_w, actual_child_h = child.width, child.height
 
                     if self.cross_axis_align == CrossAxisAlignment.CENTER:
-                        child_y = y_offset + (child_h - actual_child_h) // 2
+                        child_y = y_offset + align_offset(child_h, actual_child_h, 0.5)
                     elif self.cross_axis_align == CrossAxisAlignment.END:
-                        child_y = y_offset + child_h - actual_child_h
+                        child_y = y_offset + align_offset(child_h, actual_child_h, 1.0)
                     elif self.cross_axis_align == CrossAxisAlignment.STRETCH:
                         child_y = y_offset
                         actual_child_h = child_h
                     else:
                         child_y = y_offset
 
-                    cell_start_x = col_idx * (cell_width + self.spacing)
-
-                    if self._main_axis_align == MainAxisAlignment.CENTER:
-                        child_x = cell_start_x + (cell_width - actual_child_w) // 2
-                    elif self._main_axis_align == MainAxisAlignment.END:
-                        child_x = cell_start_x + (cell_width - actual_child_w)
-                    else:
-                        child_x = cell_start_x
+                    child_x = self._cell_x(col_idx, cell_width, actual_child_w)
 
                     child.set_bounds_internal(int(child_x), int(child_y), int(actual_child_w), int(actual_child_h))
 
@@ -319,12 +313,13 @@ class GridView(Component):
         content_height = fixed_extent_content_size(rows, self._item_extent, self.run_spacing, 0) if rows else 0.0
         return columns, cell_width, rows, content_height
 
-    def _virtual_cell_x(self, col: int, cell_width: float, child_width: float) -> float:
+    def _cell_x(self, col: int, cell_width: float, child_width: float) -> float:
+        """单元格内主轴（水平）对齐的单一来源（layout 与虚拟滚动共用）"""
         cell_start_x = col * (cell_width + self.spacing)
         if self._main_axis_align == MainAxisAlignment.CENTER:
-            return cell_start_x + (cell_width - child_width) // 2
+            return cell_start_x + align_offset(cell_width, child_width, 0.5)
         elif self._main_axis_align == MainAxisAlignment.END:
-            return cell_start_x + (cell_width - child_width)
+            return cell_start_x + align_offset(cell_width, child_width, 1.0)
         return cell_start_x
 
     def _layout_virtual_grid(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -372,7 +367,7 @@ class GridView(Component):
                 child = items[idx]
                 if start_row <= row < end_row:
                     child_w, child_h = self._layout_virtual_item(child, cell_width, extent)
-                    child_x = self._virtual_cell_x(col, cell_width, child_w)
+                    child_x = self._cell_x(col, cell_width, child_w)
                     child.set_bounds_internal(int(child_x), int(row_y), int(child_w), int(child_h))
                 else:
                     # 视口外：仅平移主轴 offset（不布局），避免 stale 位置参与渲染/命中
@@ -419,7 +414,7 @@ class GridView(Component):
                         child_w, child_h = self._layout_virtual_item(child, cell_width, extent)
                     else:
                         child_w, child_h = child.width, child.height
-                    child_x = self._virtual_cell_x(col, cell_width, child_w)
+                    child_x = self._cell_x(col, cell_width, child_w)
                     child.set_bounds_internal(int(child_x), int(row_y), int(child_w), int(child_h))
                 else:
                     child.offset_y = row_y

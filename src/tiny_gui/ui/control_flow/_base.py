@@ -8,8 +8,9 @@
 - 垂直堆叠（Index / For）：可见子组件按顺序纵向排列（For 支持 padding/spacing）
 """
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
+from ...core.reactive import Owner
 from ..core import BoxConstraints, Component
 
 
@@ -20,7 +21,20 @@ class _SingleChildControlFlow(Component):
 
     - ``layout`` 把父约束直接透传给当前子组件
     - ``render`` 只绘制当前子组件
+    - ``_destroy_child`` 统一销毁子组件并释放其子树 owner
     """
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._child_owner: Optional[Owner] = None
+
+    def _destroy_child(self) -> None:
+        """移除并卸载全部子组件，释放当前子树 owner，请求重布局。"""
+        for child in list(self._children):
+            self.remove_child(child)
+        self._release_subtree_owner(self._child_owner)
+        self._child_owner = None
+        self.request_layout()
 
     def layout(self, constraints):
         # 控制流组件不承担布局职责：直接把父约束透传给子组件，

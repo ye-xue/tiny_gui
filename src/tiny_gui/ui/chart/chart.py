@@ -343,15 +343,21 @@ class Chart(Component):
         elif self.type == ChartType.BAR:
             self._hit_test_bar(mx, my)
         elif self.type == ChartType.RADAR:
-            self._hit_test_radar(mx, my)
+            self._hit_test_nearest(mx, my, self._cached_radar_points, self._series_point_label)
         elif self.type == ChartType.POLAR_AREA:
-            self._hit_test_polar(mx, my)
+            self._hit_test_pie(mx, my)
         elif self.type == ChartType.SCATTER:
-            self._hit_test_scatter(mx, my)
+            self._hit_test_nearest(mx, my, self._cached_scatter_points, self._xy_point_label)
         elif self.type == ChartType.BUBBLE:
-            self._hit_test_bubble(mx, my)
+            self._hit_test_nearest(
+                mx,
+                my,
+                self._cached_bubble_points,
+                lambda si, pi: self._xy_point_label(si, pi, with_radius=True),
+                radius_for_item=lambda value: value[2],
+            )
         else:
-            self._hit_test_line(mx, my)
+            self._hit_test_nearest(mx, my, self._cached_points, self._series_point_label)
 
         if self._tooltip_visible and self._tooltip_text:
             self._chart_tooltip.content = self._tooltip_text
@@ -369,37 +375,65 @@ class Chart(Component):
             self._chart_tooltip.hide()
             self.request_repaint()
 
-    def _hit_test_line(self, local_x, local_y):
-        hit_radius = 12.0
+    def _hit_test_nearest(self, local_x, local_y, points, label_for_item, radius_for_item=None):
+        """命中最近的数据点并更新 tooltip。
+
+        points: {(series_index, point_index): (px, py[, ...])}
+        label_for_item(si, pi): 返回 tooltip 文本；None 表示该点无可用数据
+        radius_for_item(value): 可选，按点返回命中半径（气泡图用），默认 12px
+        """
         best = None
-        best_dist = hit_radius
-        for (si, pi), (px, py) in self._cached_points.items():
+        best_dist = float("inf")
+        for key, value in points.items():
+            px, py = value[0], value[1]
             dist = math.dist((local_x, local_y), (px, py))
-            if dist < best_dist:
+            limit = radius_for_item(value) if radius_for_item else 12.0
+            if dist <= limit and dist < best_dist:
                 best_dist = dist
-                best = (si, pi)
+                best = key
+
         old_hover = self._hover_point
         self._hover_point = best
-        if best:
-            si, pi = best
-            series = self._get_series_data()
-            if si < len(series) and pi < len(series[si]):
-                val = series[si][pi]
-                name = self._get_series_name(si)
-                label = self._labels[pi] if pi < len(self._labels) else f"#{pi + 1}"
-                parts = []
-                if name:
-                    parts.append(name)
-                parts.append(f"{label}: {val}")
-                self._tooltip_text = "\n".join(parts)
-                px, py = self._cached_points[(si, pi)]
+        if best is not None:
+            text = label_for_item(best[0], best[1])
+            if text is not None:
+                px, py = points[best][0], points[best][1]
+                self._tooltip_text = text
                 self._tooltip_x = float(px)
                 self._tooltip_y = float(py)
                 self._tooltip_visible = True
+            else:
+                self._tooltip_visible = False
         else:
             self._tooltip_visible = False
         if old_hover != self._hover_point:
             self.request_repaint()
+
+    def _series_point_label(self, si, pi):
+        """折线/雷达数据点的 tooltip 文本"""
+        series = self._get_series_data()
+        if si < len(series) and pi < len(series[si]):
+            val = series[si][pi]
+            name = self._get_series_name(si)
+            label = self._labels[pi] if pi < len(self._labels) else f"#{pi + 1}"
+            parts = [name] if name else []
+            parts.append(f"{label}: {val}")
+            return "\n".join(parts)
+        return None
+
+    def _xy_point_label(self, si, pi, with_radius=False):
+        """散点/气泡数据点的 tooltip 文本"""
+        xy_data = self._get_series_data()
+        if si < len(xy_data) and pi < len(xy_data[si]):
+            pt = xy_data[si][pi]
+            name = self._get_series_name(si)
+            parts = [name] if name else []
+            text = f"x: {pt.get('x', 0)}, y: {pt.get('y', 0)}"
+            if with_radius:
+                text += f", r: {pt.get('r', 0)}"
+            parts.append(text)
+            return "\n".join(parts)
+        return None
 
     def _hit_test_bar(self, local_x, local_y):
         best = None
@@ -469,101 +503,6 @@ class Chart(Component):
         else:
             self._tooltip_visible = False
         if old_hover != self._hover_slice:
-            self.request_repaint()
-
-    def _hit_test_radar(self, local_x, local_y):
-        hit_radius = 12.0
-        best = None
-        best_dist = hit_radius
-        for (si, pi), (px, py) in self._cached_radar_points.items():
-            dist = math.dist((local_x, local_y), (px, py))
-            if dist < best_dist:
-                best_dist = dist
-                best = (si, pi)
-        old_hover = self._hover_point
-        self._hover_point = best
-        if best:
-            si, pi = best
-            series = self._get_series_data()
-            if si < len(series) and pi < len(series[si]):
-                val = series[si][pi]
-                name = self._get_series_name(si)
-                label = self._labels[pi] if pi < len(self._labels) else f"#{pi + 1}"
-                parts = []
-                if name:
-                    parts.append(name)
-                parts.append(f"{label}: {val}")
-                self._tooltip_text = "\n".join(parts)
-                px, py = self._cached_radar_points[(si, pi)]
-                self._tooltip_x = float(px)
-                self._tooltip_y = float(py)
-                self._tooltip_visible = True
-        else:
-            self._tooltip_visible = False
-        if old_hover != self._hover_point:
-            self.request_repaint()
-
-    def _hit_test_polar(self, local_x, local_y):
-        self._hit_test_pie(local_x, local_y)
-
-    def _hit_test_scatter(self, local_x, local_y):
-        hit_radius = 12.0
-        best = None
-        best_dist = hit_radius
-        for (si, pi), (px, py) in self._cached_scatter_points.items():
-            dist = math.dist((local_x, local_y), (px, py))
-            if dist < best_dist:
-                best_dist = dist
-                best = (si, pi)
-        old_hover = self._hover_point
-        self._hover_point = best
-        if best:
-            si, pi = best
-            xy_data = self._get_series_data()
-            if si < len(xy_data) and pi < len(xy_data[si]):
-                pt = xy_data[si][pi]
-                name = self._get_series_name(si)
-                parts = []
-                if name:
-                    parts.append(name)
-                parts.append(f"x: {pt.get('x', 0)}, y: {pt.get('y', 0)}")
-                self._tooltip_text = "\n".join(parts)
-                px, py = self._cached_scatter_points[(si, pi)]
-                self._tooltip_x = float(px)
-                self._tooltip_y = float(py)
-                self._tooltip_visible = True
-        else:
-            self._tooltip_visible = False
-        if old_hover != self._hover_point:
-            self.request_repaint()
-
-    def _hit_test_bubble(self, local_x, local_y):
-        best = None
-        for (si, pi), (px, py, br) in self._cached_bubble_points.items():
-            dist = math.dist((local_x, local_y), (px, py))
-            if dist <= br:
-                best = (si, pi)
-                break
-        old_hover = self._hover_point
-        self._hover_point = best
-        if best:
-            si, pi = best
-            xy_data = self._get_series_data()
-            if si < len(xy_data) and pi < len(xy_data[si]):
-                pt = xy_data[si][pi]
-                name = self._get_series_name(si)
-                parts = []
-                if name:
-                    parts.append(name)
-                parts.append(f"x: {pt.get('x', 0)}, y: {pt.get('y', 0)}, r: {pt.get('r', 0)}")
-                self._tooltip_text = "\n".join(parts)
-                px, py, _ = self._cached_bubble_points[(si, pi)]
-                self._tooltip_x = float(px)
-                self._tooltip_y = float(py)
-                self._tooltip_visible = True
-        else:
-            self._tooltip_visible = False
-        if old_hover != self._hover_point:
             self.request_repaint()
 
     # ==================== 布局 ====================
@@ -644,7 +583,7 @@ class Chart(Component):
         total_w = 0
         item_widths = []
         for label, _ in items:
-            tw, _ = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 12)
+            tw, _ = context.measure_text(label, font)
             w = box_size + gap + tw + item_gap
             item_widths.append(w)
             total_w += w
@@ -656,7 +595,7 @@ class Chart(Component):
         for i, (label, color) in enumerate(items):
             # ✅ color 已是 Color 实例（来自 _get_series_color / _get_slice_color）
             context.draw_rectangle(Rect(x, y, box_size, box_size), fill_color=color, radius=2)
-            tw, th = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 12)
+            tw, th = context.measure_text(label, font)
             context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
             x += item_widths[i]
 
@@ -666,11 +605,7 @@ class Chart(Component):
         font = self._theme_font("sm")
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text_secondary
-        tw, th = (
-            context.measure_text(self._subtitle, font)
-            if hasattr(context, "measure_text")
-            else (len(self._subtitle) * 7, 12)
-        )
+        tw, th = context.measure_text(self._subtitle, font)
         y = self._title_offset() + 4
         context.draw_text(self._subtitle, Rect((self.width - tw) / 2, y, tw, th), font, text_color)
 
@@ -681,7 +616,7 @@ class Chart(Component):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text
         tw, th = (
-            context.measure_text(self._title, font) if hasattr(context, "measure_text") else (len(self._title) * 9, 14)
+            context.measure_text(self._title, font)
         )
         context.draw_text(self._title, Rect((self.width - tw) / 2, 4, tw, th), font, text_color)
 
@@ -757,11 +692,7 @@ class Chart(Component):
                 for pi, (px, py) in enumerate(points):
                     val = series[pi]
                     val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
-                    tw, th = (
-                        context.measure_text(val_text, val_font)
-                        if hasattr(context, "measure_text")
-                        else (len(val_text) * 6, 10)
-                    )
+                    tw, th = context.measure_text(val_text, val_font)
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
                     )
@@ -800,11 +731,7 @@ class Chart(Component):
             context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, ref_line_color, ref_width)
         if ref_label:
             label_font = self._theme_font("xs")
-            tw, th = (
-                context.measure_text(ref_label, label_font)
-                if hasattr(context, "measure_text")
-                else (len(ref_label) * 7, 10)
-            )
+            tw, th = context.measure_text(ref_label, label_font)
             context.draw_text(
                 ref_label, Rect(plot_x + plot_w - tw - 4, y_pos - th - 4, tw, th), label_font, ref_line_color
             )
@@ -1002,7 +929,7 @@ class Chart(Component):
         val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
         val_font = self._theme_font("xs")
         tw, th = (
-            context.measure_text(val_text, val_font) if hasattr(context, "measure_text") else (len(val_text) * 6, 10)
+            context.measure_text(val_text, val_font)
         )
         if horizontal:
             val_x = bar_rect.x + bar_rect.width + 4 if val >= 0 else bar_rect.x - tw - 4
@@ -1062,22 +989,14 @@ class Chart(Component):
                 if label_parts:
                     label_text = " ".join(label_parts)
                     label_font = self._theme_font("xs", weight=700)
-                    tw, th = (
-                        context.measure_text(label_text, label_font)
-                        if hasattr(context, "measure_text")
-                        else (len(label_text) * 7, 10)
-                    )
+                    tw, th = context.measure_text(label_text, label_font)
                     brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
                     text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self.show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
                 val_font = self._theme_font("xs")
-                tw, th = (
-                    context.measure_text(val_text, val_font)
-                    if hasattr(context, "measure_text")
-                    else (len(val_text) * 6, 10)
-                )
+                tw, th = context.measure_text(val_text, val_font)
                 val_mid_rad = math.radians(start_angle + sweep / 2)
                 vx = draw_cx + radius * 0.85 * math.cos(val_mid_rad)
                 vy = draw_cy + radius * 0.85 * math.sin(val_mid_rad)
@@ -1142,7 +1061,7 @@ class Chart(Component):
             ly = cy + (radius + 12) * math.sin(angle)
             label = self._labels[j] if j < len(self._labels) else f"#{j + 1}"
             tw, th = (
-                context.measure_text(label, label_font) if hasattr(context, "measure_text") else (len(label) * 7, 10)
+                context.measure_text(label, label_font)
             )
             context.draw_text(label, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, axis_text_color)
         # 数据系列
@@ -1185,11 +1104,7 @@ class Chart(Component):
                     px, py = self._cached_radar_points.get((si, j), (0, 0))
                     val = series[j]
                     val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
-                    tw, th = (
-                        context.measure_text(val_text, val_font)
-                        if hasattr(context, "measure_text")
-                        else (len(val_text) * 6, 10)
-                    )
+                    tw, th = context.measure_text(val_text, val_font)
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
                     )
@@ -1246,22 +1161,14 @@ class Chart(Component):
                 lx = draw_cx + r * 0.6 * math.cos(mid_rad)
                 ly = draw_cy + r * 0.6 * math.sin(mid_rad)
                 label_font = self._theme_font("xs", weight=700)
-                tw, th = (
-                    context.measure_text(self._labels[i], label_font)
-                    if hasattr(context, "measure_text")
-                    else (len(self._labels[i]) * 7, 10)
-                )
+                tw, th = context.measure_text(self._labels[i], label_font)
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
                 text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self.show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
                 val_font = self._theme_font("xs")
-                tw, th = (
-                    context.measure_text(val_text, val_font)
-                    if hasattr(context, "measure_text")
-                    else (len(val_text) * 6, 10)
-                )
+                tw, th = context.measure_text(val_text, val_font)
                 mid_rad = math.radians(start_angle + sweep / 2)
                 vx = draw_cx + r * 0.8 * math.cos(mid_rad)
                 vy = draw_cy + r * 0.8 * math.sin(mid_rad)
@@ -1270,12 +1177,17 @@ class Chart(Component):
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
 
-    # ==================== 散点图 ====================
+    # ==================== 散点图 / 气泡图 ====================
 
-    def _render_scatter(self, context):
+    def _prepare_xy_plot(self, context):
+        """散点/气泡共用的 XY 坐标轴准备。
+
+        返回 (xy_data_list, x_min, y_min, plot_x, plot_y, plot_w, plot_h, x_range, y_range)；
+        数据为空或绘图区无空间时返回 None。
+        """
         xy_data_list = self._get_series_data()
         if not xy_data_list or not xy_data_list[0]:
-            return
+            return None
         all_x, all_y = [], []
         for xy_data in xy_data_list:
             for pt in xy_data:
@@ -1283,7 +1195,7 @@ class Chart(Component):
                     all_x.append(pt.get("x", 0))
                     all_y.append(pt.get("y", 0))
         if not all_x:
-            return
+            return None
         x_config = self._get_scale_config("x")
         y_config = self._get_scale_config("y")
         x_min = x_config.get("min", min(all_x))
@@ -1308,10 +1220,17 @@ class Chart(Component):
         right_margin = self._calc_label_half_width([self._format_tick(t) for t in x_ticks])
         plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
         if plot_w <= 0 or plot_h <= 0:
-            return
+            return None
         x_range = x_max - x_min if x_max != x_min else 1
         y_range = y_max - y_min if y_max != y_min else 1
         self._draw_xy_axes(context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks)
+        return (xy_data_list, x_min, y_min, plot_x, plot_y, plot_w, plot_h, x_range, y_range)
+
+    def _render_scatter(self, context):
+        prepared = self._prepare_xy_plot(context)
+        if prepared is None:
+            return
+        xy_data_list, x_min, y_min, plot_x, plot_y, plot_w, plot_h, x_range, y_range = prepared
         for si, xy_data in enumerate(xy_data_list):
             # ✅ _get_series_color 已返回 Color 实例
             pt_color = self._get_series_color(si)
@@ -1330,58 +1249,19 @@ class Chart(Component):
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
                     axis_text_color = theme_manager.current_theme.text_secondary
                     val_text = f"({x_val}, {y_val})"
-                    tw, th = (
-                        context.measure_text(val_text, val_font)
-                        if hasattr(context, "measure_text")
-                        else (len(val_text) * 6, 10)
-                    )
+                    tw, th = context.measure_text(val_text, val_font)
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
                     )
 
-    # ==================== 气泡图 ====================
-
     def _render_bubble(self, context):
-        xy_data_list = self._get_series_data()
-        if not xy_data_list or not xy_data_list[0]:
+        prepared = self._prepare_xy_plot(context)
+        if prepared is None:
             return
-        all_x, all_y, all_r = [], [], []
-        for xy_data in xy_data_list:
-            for pt in xy_data:
-                if isinstance(pt, dict):
-                    all_x.append(pt.get("x", 0))
-                    all_y.append(pt.get("y", 0))
-                    all_r.append(pt.get("r", 5))
-        if not all_x:
-            return
-        x_config = self._get_scale_config("x")
-        y_config = self._get_scale_config("y")
-        x_min = x_config.get("min", min(all_x))
-        x_max = x_config.get("max", max(all_x))
-        y_min = y_config.get("min", min(all_y))
-        y_max = y_config.get("max", max(all_y))
-        x_margin = (x_max - x_min) * 0.05 or 1
-        y_margin = (y_max - y_min) * 0.05 or 1
-        x_min -= x_margin
-        x_max += x_margin
-        y_min -= y_margin
-        y_max += y_margin
-        x_ticks = self._nice_ticks(x_min, x_max)
-        y_ticks = self._nice_ticks(y_min, y_max)
-        if x_ticks:
-            x_min = x_ticks[0]
-            x_max = x_ticks[-1]
-        if y_ticks:
-            y_min = y_ticks[0]
-            y_max = y_ticks[-1]
-        y_axis_width = self._calc_label_width([self._format_tick(t) for t in y_ticks])
-        right_margin = self._calc_label_half_width([self._format_tick(t) for t in x_ticks])
-        plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
-        if plot_w <= 0 or plot_h <= 0:
-            return
-        x_range = x_max - x_min if x_max != x_min else 1
-        y_range = y_max - y_min if y_max != y_min else 1
-        self._draw_xy_axes(context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks)
+        xy_data_list, x_min, y_min, plot_x, plot_y, plot_w, plot_h, x_range, y_range = prepared
+        all_r = [
+            pt.get("r", 5) for xy_data in xy_data_list for pt in xy_data if isinstance(pt, dict)
+        ]
         max_r = max(all_r) if all_r else 1
         max_pixel_r = min(plot_w, plot_h) * 0.08
         for si, xy_data in enumerate(xy_data_list):
@@ -1413,11 +1293,7 @@ class Chart(Component):
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
                     axis_text_color = theme_manager.current_theme.text_secondary
                     val_text = f"({x_val}, {y_val})"
-                    tw, th = (
-                        context.measure_text(val_text, val_font)
-                        if hasattr(context, "measure_text")
-                        else (len(val_text) * 6, 10)
-                    )
+                    tw, th = context.measure_text(val_text, val_font)
                     context.draw_text(
                         val_text,
                         Rect(px - tw / 2, py - pixel_r - th - 2, tw, th),
@@ -1546,16 +1422,12 @@ class Chart(Component):
             if self.show_grid:
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
-            tw, th = (
-                context.measure_text(tick_text, axis_font)
-                if hasattr(context, "measure_text")
-                else (len(tick_text) * 7, 10)
-            )
+            tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(tick_text, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
         for i, label in enumerate(self._labels[:num_points]):
             x_pos = plot_x + plot_w / 2 if num_points <= 1 else plot_x + (i / (num_points - 1)) * plot_w
             tw, th = (
-                context.measure_text(label, axis_font) if hasattr(context, "measure_text") else (len(label) * 7, 10)
+                context.measure_text(label, axis_font)
             )
             context.draw_text(label, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
 
@@ -1572,18 +1444,14 @@ class Chart(Component):
             if self.show_grid:
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
-            tw, th = (
-                context.measure_text(tick_text, axis_font)
-                if hasattr(context, "measure_text")
-                else (len(tick_text) * 7, 10)
-            )
+            tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
         # Y轴标签
         group_height = plot_h / num_groups if num_groups > 0 else plot_h
         for i, label in enumerate(self._labels[:num_groups]):
             y_pos = plot_y + i * group_height + group_height / 2
             tw, th = (
-                context.measure_text(label, axis_font) if hasattr(context, "measure_text") else (len(label) * 7, 10)
+                context.measure_text(label, axis_font)
             )
             context.draw_text(label, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
 
@@ -1601,11 +1469,7 @@ class Chart(Component):
             if self.show_grid:
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
-            tw, th = (
-                context.measure_text(tick_text, axis_font)
-                if hasattr(context, "measure_text")
-                else (len(tick_text) * 7, 10)
-            )
+            tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
         # Y轴刻度
         for tick in y_ticks:
@@ -1614,9 +1478,5 @@ class Chart(Component):
             if self.show_grid:
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
-            tw, th = (
-                context.measure_text(tick_text, axis_font)
-                if hasattr(context, "measure_text")
-                else (len(tick_text) * 7, 10)
-            )
+            tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(tick_text, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)

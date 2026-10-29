@@ -168,30 +168,6 @@ def run_in_background(
         )
     task = BackgroundTask()
 
-    def _make_deliver_result(cb, res, ev_loop, prio):
-        captured_res = res
-
-        def _deliver():
-            cb(captured_res)
-
-        ev_loop.post_event(_deliver, prio)
-
-    def _make_deliver_error(cb, exc, ev_loop, prio):
-        captured_exc = exc
-
-        def _deliver():
-            cb(captured_exc)
-
-        ev_loop.post_event(_deliver, prio)
-
-    def _make_log_error(exc, ev_loop, prio):
-        captured_exc = exc
-
-        def _log():
-            logger.error("[BACKGROUND] Unhandled error in background task: %s", captured_exc)
-
-        ev_loop.post_event(_log, prio)
-
     def _worker():
         task._state = BackgroundTask.RUNNING
         try:
@@ -209,7 +185,7 @@ def run_in_background(
             task._state = BackgroundTask.COMPLETED
 
             if on_complete:
-                _make_deliver_result(on_complete, result, loop, priority)
+                loop.post_event(lambda r=result: on_complete(r), priority)
 
         except Exception as exc:
             task._error = exc
@@ -222,9 +198,12 @@ def run_in_background(
             logger.error("[BACKGROUND] Task failed: %s", exc)
 
             if on_error:
-                _make_deliver_error(on_error, exc, loop, priority)
+                loop.post_event(lambda e=exc: on_error(e), priority)
             else:
-                _make_log_error(exc, loop, priority)
+                loop.post_event(
+                    lambda e=exc: logger.error("[BACKGROUND] Unhandled error in background task: %s", e),
+                    priority,
+                )
 
     thread = threading.Thread(target=_worker, daemon=daemon)
     task._thread = thread

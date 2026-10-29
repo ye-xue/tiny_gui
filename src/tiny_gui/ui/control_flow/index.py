@@ -129,21 +129,11 @@ class Index(Component):
             if self._builder is None:
                 break
             item = self._item_getter(index)
-            owner = self._create_subtree_owner()
-            try:
-                child = (
-                    self._run_builder(self._builder, item, index, _owner=owner)
-                    if accepts_index
-                    else self._run_builder(self._builder, item, _owner=owner)
-                )
-            except Exception:
-                self._release_subtree_owner(owner)
-                raise
-            if not isinstance(child, Component):
-                self._release_subtree_owner(owner)
-                raise TypeError(
-                    f"Index 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
-                )
+            if accepts_index:
+                child, owner = self._build_single_child(self._builder, item, index)
+            else:
+                child, owner = self._build_single_child(self._builder, item)
+            assert child is not None and owner is not None
             self.add_child(child)
             self._item_owners.append(owner)
 

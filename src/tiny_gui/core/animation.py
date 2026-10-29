@@ -54,6 +54,30 @@ class Animatable:
         return False
 
 
+class _ListenerMixin:
+    """监听器管理（AnimationController / CurvedAnimation / Animation 共用）。"""
+
+    _listeners: List[Callable[[], None]]
+
+    def _init_listeners(self) -> None:
+        self._listeners = []
+
+    def add_listener(self, callback: Callable[[], None]):
+        if callback not in self._listeners:
+            self._listeners.append(callback)
+
+    def remove_listener(self, callback: Callable[[], None]):
+        if callback in self._listeners:
+            self._listeners.remove(callback)
+
+    def _notify_listeners(self) -> None:
+        for cb in self._listeners:
+            try:
+                cb()
+            except Exception as e:
+                logger.error("[%s] Listener error: %s", type(self).__name__, e)
+
+
 class AnimationManager:
     """
     窗口级动画管理器
@@ -110,18 +134,14 @@ class AnimationManager:
                             "[AnimationManager] %r 已由所属 AnimationGroup 接管推进，移除单独注册",
                             child,
                         )
-            if self._window:
-                self._ensure_running()
+            if self._window and not self._is_running:
+                self.start()
 
     def unregister(self, animatable: Animatable):
         if animatable in self._animatables:
             self._animatables.remove(animatable)
             if not self._animatables and self._is_running:
                 self.stop()
-
-    def _ensure_running(self):
-        if not self._is_running:
-            self.start()
 
     def start(self):
         if self._is_running:
@@ -343,7 +363,7 @@ class ColorTween(Tween):
 # ==================== 动画控制器 (AnimationController) ====================
 
 
-class AnimationController(Animatable):
+class AnimationController(_ListenerMixin, Animatable):
     """
     动画控制器 — 驱动线性进度 0→1
 
@@ -382,7 +402,7 @@ class AnimationController(Animatable):
         self._auto_reverse = False
         self._repeat_enabled = False
         self._completed = False
-        self._listeners: List[Callable[[], None]] = []
+        self._init_listeners()
 
         self.on_start = on_start
         self.on_end = on_end
@@ -420,21 +440,6 @@ class AnimationController(Animatable):
     @duration.setter
     def duration(self, value: float):
         self._duration = max(0, value)
-
-    def add_listener(self, callback: Callable[[], None]):
-        if callback not in self._listeners:
-            self._listeners.append(callback)
-
-    def remove_listener(self, callback: Callable[[], None]):
-        if callback in self._listeners:
-            self._listeners.remove(callback)
-
-    def _notify_listeners(self):
-        for cb in self._listeners:
-            try:
-                cb()
-            except Exception as e:
-                logger.error("[AnimationController] Listener error: %s", e)
 
     def forward(self):
         current_value = self.value
@@ -509,7 +514,7 @@ class AnimationController(Animatable):
 # ==================== CurvedAnimation ====================
 
 
-class CurvedAnimation:
+class CurvedAnimation(_ListenerMixin):
     """
     对父级动画进度应用缓动曲线
 
@@ -524,7 +529,7 @@ class CurvedAnimation:
     def __init__(self, parent: AnimationController, curve: Curve):
         self._parent = parent
         self._curve = curve
-        self._listeners: List[Callable[[], None]] = []
+        self._init_listeners()
         self._cached_parent_value = parent.value
         parent.add_listener(self._on_parent_changed)
 
@@ -536,23 +541,11 @@ class CurvedAnimation:
     def is_completed(self) -> bool:
         return self._parent.is_completed
 
-    def add_listener(self, callback: Callable[[], None]):
-        if callback not in self._listeners:
-            self._listeners.append(callback)
-
-    def remove_listener(self, callback: Callable[[], None]):
-        if callback in self._listeners:
-            self._listeners.remove(callback)
-
     def _on_parent_changed(self):
         new_value = self._parent.value
         if new_value != self._cached_parent_value:
             self._cached_parent_value = new_value
-            for cb in self._listeners:
-                try:
-                    cb()
-                except Exception as e:
-                    logger.error("[CurvedAnimation] Listener error: %s", e)
+            self._notify_listeners()
 
     def dispose(self):
         self._parent.remove_listener(self._on_parent_changed)
@@ -562,7 +555,7 @@ class CurvedAnimation:
 # ==================== Animation<T> ====================
 
 
-class Animation:
+class Animation(_ListenerMixin):
     """
     类型化动画值 — Tween + 动画源 → 自动插值
 
@@ -579,7 +572,7 @@ class Animation:
     def __init__(self, tween: Any, parent: Any):
         self._tween = tween
         self._parent = parent
-        self._listeners: List[Callable[[], None]] = []
+        self._init_listeners()
         self._cached_value = self._compute()
         parent.add_listener(self._on_parent_changed)
 
@@ -593,14 +586,6 @@ class Animation:
             return bool(self._parent.is_completed)
         return False
 
-    def add_listener(self, callback: Callable[[], None]):
-        if callback not in self._listeners:
-            self._listeners.append(callback)
-
-    def remove_listener(self, callback: Callable[[], None]):
-        if callback in self._listeners:
-            self._listeners.remove(callback)
-
     def _compute(self):
         return self._tween.lerp(self._parent.value)
 
@@ -608,11 +593,7 @@ class Animation:
         new_value = self._compute()
         if new_value != self._cached_value:
             self._cached_value = new_value
-            for cb in self._listeners:
-                try:
-                    cb()
-                except Exception as e:
-                    logger.error("[Animation] Listener error: %s", e)
+            self._notify_listeners()
 
     def dispose(self):
         self._parent.remove_listener(self._on_parent_changed)
@@ -856,13 +837,7 @@ class FlippedTweenSequence:
     """
 
     def __init__(self, items: list):
-        if not items:
-            raise ValueError("FlippedTweenSequence requires at least one item")
-        self._items = items
-        self._total_weight = sum(w for _, w in items)
-        if self._total_weight <= 0:
-            raise ValueError("Total weight must be positive")
-        # 缓存 TweenSequence 实例，避免每次 lerp 重新构造（动画期间每帧调用）
+        # 校验与权重归一化由 TweenSequence 统一负责
         self._seq = TweenSequence(items)
 
     def lerp(self, t: float):

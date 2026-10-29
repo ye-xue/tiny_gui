@@ -8,6 +8,20 @@ from ...platform.rendering import IGraphicsContext
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import StackAlignment, StackFit
+from ._align import align_offset
+
+# 3/9 点对齐 → (水平系数, 垂直系数)
+_ALIGN_FACTORS = {
+    StackAlignment.TOP_LEFT: (0.0, 0.0),
+    StackAlignment.TOP_CENTER: (0.5, 0.0),
+    StackAlignment.TOP_RIGHT: (1.0, 0.0),
+    StackAlignment.CENTER_LEFT: (0.0, 0.5),
+    StackAlignment.CENTER: (0.5, 0.5),
+    StackAlignment.CENTER_RIGHT: (1.0, 0.5),
+    StackAlignment.BOTTOM_LEFT: (0.0, 1.0),
+    StackAlignment.BOTTOM_CENTER: (0.5, 1.0),
+    StackAlignment.BOTTOM_RIGHT: (1.0, 1.0),
+}
 
 
 class Positioned(Component):
@@ -234,26 +248,9 @@ class Stack(Component):
         return (self.width, self.height)
 
     def _resolve_alignment(self, child_w: float, child_h: float, stack_w: float, stack_h: float) -> Tuple[float, float]:
-        if self.alignment == StackAlignment.TOP_LEFT:
-            ax, ay = 0.0, 0.0
-        elif self.alignment == StackAlignment.TOP_CENTER:
-            ax, ay = 0.5, 0.0
-        elif self.alignment == StackAlignment.TOP_RIGHT:
-            ax, ay = 1.0, 0.0
-        elif self.alignment == StackAlignment.CENTER_LEFT:
-            ax, ay = 0.0, 0.5
-        elif self.alignment == StackAlignment.CENTER:
-            ax, ay = 0.5, 0.5
-        elif self.alignment == StackAlignment.CENTER_RIGHT:
-            ax, ay = 1.0, 0.5
-        elif self.alignment == StackAlignment.BOTTOM_LEFT:
-            ax, ay = 0.0, 1.0
-        elif self.alignment == StackAlignment.BOTTOM_CENTER:
-            ax, ay = 0.5, 1.0
-        elif self.alignment == StackAlignment.BOTTOM_RIGHT:
-            ax, ay = 1.0, 1.0
-        x = int((stack_w - child_w) * ax)
-        y = int((stack_h - child_h) * ay)
+        ax, ay = _ALIGN_FACTORS.get(self.alignment, (0.0, 0.0))
+        x = int(align_offset(stack_w, child_w, ax))
+        y = int(align_offset(stack_h, child_h, ay))
         return (max(0, x), max(0, y))
 
     def render(self, context: IGraphicsContext):

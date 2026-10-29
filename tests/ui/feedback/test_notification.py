@@ -154,6 +154,17 @@ class TestNotificationPositioning:
         n.render(ctx)
         ctx.translate.assert_not_called()
 
+    def test_icon_component_cached_across_renders(self):
+        """图标组件在首次渲染时缓存到条目上，后续渲染不重建"""
+        ctx = MagicMock()
+        n = self._layout(Notification())
+        n.render(ctx)
+        item = n._items[0]
+        first_icon = item.icon
+        assert first_icon is not None
+        n.render(ctx)
+        assert item.icon is first_icon
+
     def test_find_component_at_uses_drawn_rect(self):
         n = self._layout(Notification())
         assert n.find_component_at(n._origin_x + 1, n._origin_y + 1) is n

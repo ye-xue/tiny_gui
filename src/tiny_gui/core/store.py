@@ -336,25 +336,16 @@ class StoreNode:
     def __delitem__(self, key: Any) -> None:
         self._ensure_live()
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
+        raw = self._raw
+        if isinstance(raw, dict):
+            if key not in raw:
+                raise KeyError(key)
+        else:
+            key = self._normalize_index(key, len(raw))
+            if not isinstance(key, int) or not (0 <= key < len(raw)):
+                raise IndexError(key)
         with batch():
-            raw = self._raw
-            if isinstance(raw, dict):
-                if key not in raw:
-                    raise KeyError(key)
-                raw.pop(key)
-                self._drop_child(key)
-                sig = self._key_signals.pop(key, None)
-            else:
-                key = self._normalize_index(key, len(raw))
-                if not isinstance(key, int) or not (0 <= key < len(raw)):
-                    raise IndexError(key)
-                raw.pop(key)
-                self._drop_children_from(key)
-                sig = self._key_signals.pop(key, None)
-                self._notify_index_shift(key)
-            if sig is not None:
-                sig.set_value(object())  # 唯一对象：确保通知订阅者
-            self._bump_self()
+            self._delete_key(key)
 
     def append(self, value: Any) -> None:
         self._ensure_live()
@@ -516,21 +507,33 @@ class StoreNode:
         """把 produce draft 与原树的浅 diff 落盘（只通知变化的叶子路径）"""
         raw = self._raw
         if isinstance(raw, dict) and isinstance(draft, dict):
-            for key in [k for k in list(raw.keys()) if k not in draft]:
-                self._delete_key(key)
-            for key, value in draft.items():
-                if key not in raw:
-                    self._set(key, value)
-                else:
-                    self._diff_value(key, raw[key], value)
+            self._apply_dict_diff(draft, self._diff_value)
         elif isinstance(raw, list) and isinstance(draft, list):
-            while len(raw) > len(draft):
-                self._pop_last()
-            for index, value in enumerate(draft):
-                if index < len(raw):
-                    self._diff_value(index, raw[index], value)
-                else:
-                    self._append_raw(value)
+            self._apply_list_diff(draft, self._diff_value)
+
+    def _apply_dict_diff(self, data: dict, merge_value: Callable[[Any, Any, Any], None]) -> None:
+        """dict 容器的差异落盘骨架（produce diff / reconcile 共用）"""
+        raw = self._raw
+        assert isinstance(raw, dict)
+        for key in [k for k in list(raw.keys()) if k not in data]:
+            self._delete_key(key)
+        for key, value in data.items():
+            if key not in raw:
+                self._set(key, value)
+            else:
+                merge_value(key, raw[key], value)
+
+    def _apply_list_diff(self, data: list, merge_value: Callable[[Any, Any, Any], None]) -> None:
+        """list 容器的差异落盘骨架（produce diff / reconcile 共用）"""
+        raw = self._raw
+        assert isinstance(raw, list)
+        while len(raw) > len(data):
+            self._pop_last()
+        for index, value in enumerate(data):
+            if index < len(raw):
+                merge_value(index, raw[index], value)
+            else:
+                self._append_raw(value)
 
     def _diff_value(self, key: Any, old: Any, new: Any) -> None:
         if isinstance(old, dict) and isinstance(new, dict):
@@ -561,13 +564,7 @@ class StoreNode:
         data = _normalize(data)
         raw = self._raw
         if isinstance(raw, dict) and isinstance(data, dict):
-            for key in [k for k in list(raw.keys()) if k not in data]:
-                self._delete_key(key)
-            for key, value in data.items():
-                if key not in raw:
-                    self._set(key, value)
-                else:
-                    self._reconcile_value(key, raw[key], value)
+            self._apply_dict_diff(data, self._reconcile_value)
         elif isinstance(raw, list) and isinstance(data, list):
             self._reconcile_list(data)
         elif type(raw) is not type(data):
@@ -616,23 +613,15 @@ class StoreNode:
                 for index, value in enumerate(data):
                     self._reconcile_value(index, self._raw[index], value)
                 return
-        while len(raw) > len(data):
-            self._pop_last()
-        for index, value in enumerate(data):
-            if index < len(raw):
-                self._reconcile_value(index, raw[index], value)
-            else:
-                self._append_raw(value)
+        self._apply_list_diff(data, self._reconcile_value)
 
     def _reconcile_value(self, key: Any, old: Any, new: Any) -> None:
         if isinstance(old, dict) and isinstance(new, dict):
             self._child(key)._reconcile_apply(new)
         elif isinstance(old, list) and isinstance(new, list):
             self._child(key)._reconcile_apply(new)
-        elif old is new:
-            return  # 同一引用：保留
         elif _safe_equal(old, new):
-            return  # 内容相等：保留原引用（引用保留语义）
+            return  # 内容相等（含同一引用）：保留原引用（引用保留语义）
         else:
             self._set(key, new)
 

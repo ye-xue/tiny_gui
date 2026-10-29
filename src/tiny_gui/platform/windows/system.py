@@ -63,6 +63,7 @@ from ..system import (
 from ..window import MonitorInfo
 from .threading_support import acquire_com_apartment, release_com_apartment
 from .window import _get_window_manager
+from .window_manager import create_message_window
 
 # ==================== Windows API 常量 ====================
 
@@ -728,53 +729,10 @@ class WindowsSystemTray(ISystemTray):
         if self._hwnd:
             return
 
-        class WNDCLASSEXW(Structure):
-            _fields_ = [
-                ("cbSize", c_uint),
-                ("style", c_uint),
-                ("lpfnWndProc", c_void_p),
-                ("cbClsExtra", c_int),
-                ("cbWndExtra", c_int),
-                ("hInstance", wintypes.HINSTANCE),
-                ("hIcon", c_void_p),
-                ("hCursor", c_void_p),
-                ("hbrBackground", c_void_p),
-                ("lpszMenuName", c_wchar_p),
-                ("lpszClassName", c_wchar_p),
-                ("hIconSm", c_void_p),
-            ]
-
-        h_instance = kernel32.GetModuleHandleW(None)
         class_name = f"TinyGUI_TrayMsgWND_{id(self)}"
-
-        # 创建窗口过程
-        self._wnd_proc_ref = WNDPROC(self._wnd_proc)
-
-        # 注册窗口类
-        wc = WNDCLASSEXW()
-        wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
-        wc.style = 0
-        wc.lpfnWndProc = cast(self._wnd_proc_ref, c_void_p)
-        wc.hInstance = h_instance
-        wc.lpszClassName = class_name
-        user32.RegisterClassExW(byref(wc))
-
-        # 创建隐藏窗口
-        self._hwnd = user32.CreateWindowExW(
-            0,  # dwExStyle
-            class_name,  # lpClassName
-            "TinyGUI_TrayMsgWindow",  # lpWindowName
-            0,  # dwStyle (不可见)
-            0,
-            0,
-            0,
-            0,  # x, y, width, height
-            None,  # hWndParent
-            None,  # hMenu
-            h_instance,  # hInstance
-            None,  # lpParam
+        self._hwnd, self._wnd_proc_ref = create_message_window(
+            class_name, self._wnd_proc, window_name="TinyGUI_TrayMsgWindow"
         )
-
         if not self._hwnd:
             logger.error("Failed to create tray message window")
             return
@@ -1806,47 +1764,9 @@ class WindowsHotkeys(IHotkeys):
         if self._window_created:
             return
 
-        class WNDCLASSEXW(Structure):
-            _fields_ = [
-                ("cbSize", c_uint),
-                ("style", c_uint),
-                ("lpfnWndProc", c_void_p),
-                ("cbClsExtra", c_int),
-                ("cbWndExtra", c_int),
-                ("hInstance", wintypes.HINSTANCE),
-                ("hIcon", c_void_p),
-                ("hCursor", c_void_p),
-                ("hbrBackground", c_void_p),
-                ("lpszMenuName", c_wchar_p),
-                ("lpszClassName", c_wchar_p),
-                ("hIconSm", c_void_p),
-            ]
-
-        h_instance = kernel32.GetModuleHandleW(None)
-
-        # 创建窗口过程引用（防止 GC）
-        self._wnd_proc_ref = WNDPROC(self._wnd_proc)
-
-        wc = WNDCLASSEXW()
-        wc.cbSize = sizeof(WNDCLASSEXW)
-        wc.style = 0
-        wc.lpfnWndProc = cast(self._wnd_proc_ref, c_void_p)
-        wc.hInstance = h_instance
-        wc.lpszClassName = self._class_name
-        user32.RegisterClassExW(byref(wc))
-
-        self._hwnd = user32.CreateWindowExW(
-            0,  # dwExStyle
-            self._class_name,  # lpClassName
-            "TinyGUI_HotkeyMsgWindow",  # lpWindowName
-            0,  # dwStyle (不可见)
-            0, 0, 0, 0,  # x, y, width, height
-            None,  # hWndParent
-            None,  # hMenu
-            h_instance,  # hInstance
-            None,  # lpParam
+        self._hwnd, self._wnd_proc_ref = create_message_window(
+            self._class_name, self._wnd_proc, window_name="TinyGUI_HotkeyMsgWindow"
         )
-
         if not self._hwnd:
             logger.error("Failed to create hotkey message window")
             return

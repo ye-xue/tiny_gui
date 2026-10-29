@@ -15,10 +15,11 @@ from typing import Optional, Tuple
 
 from ...platform.rendering import IGraphicsContext
 from ..attributes import reactive_attr
-from ..core import BoxConstraints, Component
+from ..core import Component
+from ._base import _SingleChildEffectBase
 
 
-class Transform(Component):
+class Transform(_SingleChildEffectBase):
     """
     静态变换包装器
 
@@ -60,35 +61,12 @@ class Transform(Component):
             scale_x: X 轴缩放比例（支持 Signal/Memo getter）
             scale_y: Y 轴缩放比例（支持 Signal/Memo getter）
         """
-        super().__init__(**kwargs)
+        super().__init__(child=child, **kwargs)
         self.dx = dx
         self.dy = dy
         self.rotation = rotation
         self.scale_x = scale_x
         self.scale_y = scale_y
-        self._child = child
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
-
-    def get_preferred_size(self):
-        if self._child:
-            return self._child.get_preferred_size()
-        return (0, 0)
-
-    def layout(self, constraints: BoxConstraints):
-        pw, ph = self.get_preferred_size()
-        self.width, self.height = constraints.constrain(pw, ph)
-        if self._child:
-            child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=self.width,
-                min_height=0,
-                max_height=self.height,
-            )
-            child_w, child_h = self._child.layout(child_constraints)
-            self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return (self.width, self.height)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：纯平移时为精确矩形；含旋转/缩放时返回保守外接圆包围盒。"""

@@ -16,7 +16,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ..feedback.notification import Notification, NotificationItem
 
 
-class NotificationService(OverlayService):
+class NotificationService(OverlayService["Notification"]):
     """全局通知服务（window 级，跨页面）。"""
 
     default_layer = "notification"
@@ -35,19 +35,12 @@ class NotificationService(OverlayService):
         """通知视图组件（懒创建并采用到 ``"notification"`` 层）。"""
         return self._ensure_view()
 
-    def _ensure_view(self) -> "Notification":
-        if self._disposed:
-            raise RuntimeError(
-                "NotificationService is disposed; window is closing or closed"
-            )
-        if self._view is None:
-            from ..feedback.notification import Notification
+    def _create_view(self) -> "Notification":
+        from ..feedback.notification import Notification
 
-            view = Notification()
-            view.on_item_removed = self._on_item_removed
-            self.adopt(view, layer=self.default_layer)
-            self._view = view
-        return self._view
+        view = Notification()
+        view.on_item_removed = self._on_item_removed
+        return view
 
     # ==================== 通知 API ====================
 
@@ -78,7 +71,7 @@ class NotificationService(OverlayService):
         view = self.view
         view.add_item(item)
         if item.duration > 0:
-            self._start_timer(item)
+            self._start_timer(item, int(item.duration * 1000))
         self._trim_to_limit()
 
     def close(self, item: "NotificationItem") -> bool:
@@ -135,24 +128,6 @@ class NotificationService(OverlayService):
     def _on_item_removed(self, item: "NotificationItem") -> None:
         """视图移除条目后停止其自动关闭定时器（用户点击关闭等路径）。"""
         self._stop_timer(item)
-
-    def _start_timer(self, item: "NotificationItem") -> None:
-        if item.timer_id is not None:
-            return
-        timer_manager = getattr(self.window, "timer_manager", None)
-        if timer_manager is None:
-            return
-        item.timer_id = timer_manager.set_timer(
-            lambda it=item: self._close_item(it), int(item.duration * 1000)
-        )
-
-    def _stop_timer(self, item: "NotificationItem") -> None:
-        if item.timer_id is None:
-            return
-        timer_manager = getattr(self.window, "timer_manager", None)
-        if timer_manager is not None:
-            timer_manager.kill_timer(item.timer_id)
-        item.timer_id = None
 
     # ==================== 生命周期 ====================
 

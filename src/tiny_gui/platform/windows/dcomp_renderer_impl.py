@@ -778,6 +778,3 @@ class DCompRenderer(D2DRenderer):
         self._device_bundle = None
         super().shutdown()
         logger.info("[DComp] DirectComposition renderer shutdown complete")
-
-    def get_performance_stats(self) -> dict:
-        return {"fps": self._fps, "frame_time_ms": self._last_frame_time * 1000, "draw_calls": self._draw_calls}

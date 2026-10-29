@@ -300,10 +300,10 @@ class Svg(Component):
 
     @staticmethod
     def _get_attr(attrs_str: str, name: str) -> Optional[str]:
-        """从属性字符串中获取指定属性的值"""
-        match = re.search(rf'{name}\s*=\s*"([^"]+)"', attrs_str)
+        """从属性字符串中获取指定属性的值（要求属性名前是行首或空白，避免 id 命中 d）"""
+        match = re.search(rf'(?:^|\s){name}\s*=\s*"([^"]+)"', attrs_str)
         if not match:
-            match = re.search(rf"{name}\s*=\s*'([^']+)'", attrs_str)
+            match = re.search(rf"(?:^|\s){name}\s*=\s*'([^']+)'", attrs_str)
         return match.group(1) if match else None
 
     @staticmethod
@@ -445,17 +445,13 @@ class Svg(Component):
             elif func_name == "skewX":
                 angle = vals[0] if len(vals) > 0 else 0.0
                 # skewX(angle): 等效于 matrix(1, 0, tan(angle), 1, 0, 0)
-                import math as _math
-
-                t = _math.tan(_math.radians(angle))
+                t = math.tan(math.radians(angle))
                 ctx.set_transform(1, 0, t, 1, 0, 0)
 
             elif func_name == "skewY":
                 angle = vals[0] if len(vals) > 0 else 0.0
                 # skewY(angle): 等效于 matrix(1, tan(angle), 0, 1, 0, 0)
-                import math as _math
-
-                t = _math.tan(_math.radians(angle))
+                t = math.tan(math.radians(angle))
                 ctx.set_transform(1, t, 0, 1, 0, 0)
 
     @staticmethod
@@ -469,36 +465,25 @@ class Svg(Component):
         stroke_linecap = None
         stroke_linejoin = None
 
-        # 解析 viewBox
-        vb_match = re.search(r'viewBox\s*=\s*"([^"]+)"', svg_content)
-        if not vb_match:
-            vb_match = re.search(r"viewBox\s*=\s*'([^']+)'", svg_content)
-        if vb_match:
-            parts = vb_match.group(1).strip().split()
+        # 解析根元素属性（viewBox / 全局 stroke 属性；不回退到 <path>）
+        svg_tag_match = re.search(r"<svg\s([^>]*)>", svg_content, re.IGNORECASE)
+        root_attrs = svg_tag_match.group(1) if svg_tag_match else ""
+
+        vb_value = Svg._get_attr(root_attrs, "viewBox")
+        if vb_value:
+            parts = vb_value.strip().split()
             if len(parts) == 4:
                 view_box_x = float(parts[0])
                 view_box_y = float(parts[1])
                 view_box_width = float(parts[2])
                 view_box_height = float(parts[3])
 
-        # 解析全局 stroke 属性（仅从 <svg> 根元素读取，不回退到 <path>）
-        sw_match = re.search(r'<svg[^>]*?stroke-width\s*=\s*"([^"]+)"', svg_content)
-        if not sw_match:
-            sw_match = re.search(r"<svg[^>]*?stroke-width\s*=\s*'([^']+)'", svg_content)
-        if sw_match:
-            stroke_width = float(sw_match.group(1))
+        sw_value = Svg._get_attr(root_attrs, "stroke-width")
+        if sw_value:
+            stroke_width = float(sw_value)
 
-        slc_match = re.search(r'<svg[^>]*?stroke-linecap\s*=\s*"([^"]+)"', svg_content)
-        if not slc_match:
-            slc_match = re.search(r"<svg[^>]*?stroke-linecap\s*=\s*'([^']+)'", svg_content)
-        if slc_match:
-            stroke_linecap = slc_match.group(1)
-
-        slj_match = re.search(r'<svg[^>]*?stroke-linejoin\s*=\s*"([^"]+)"', svg_content)
-        if not slj_match:
-            slj_match = re.search(r"<svg[^>]*?stroke-linejoin\s*=\s*'([^']+)'", svg_content)
-        if slj_match:
-            stroke_linejoin = slj_match.group(1)
+        stroke_linecap = Svg._get_attr(root_attrs, "stroke-linecap")
+        stroke_linejoin = Svg._get_attr(root_attrs, "stroke-linejoin")
 
         # 解析每个 <path> 的样式，包括继承父级 <g> 的样式
         # 策略：按顺序扫描，维护当前样式栈和变换栈
@@ -530,94 +515,24 @@ class Svg(Component):
 
             tag_name = tag_name.lower()
 
-            # 解析当前标签的样式
-            current_style = {}
+            # 解析当前标签的样式（style 属性 + 直接属性；直接属性优先）
+            style_value = Svg._get_attr(attrs_str, "style")
+            current_style = Svg._parse_style_attr(style_value) if style_value else {}
 
-            # 解析 style 属性
-            style_match = re.search(r'style\s*=\s*"([^"]+)"', attrs_str)
-            if not style_match:
-                style_match = re.search(r"style\s*=\s*'([^']+)'", attrs_str)
-            if style_match:
-                current_style = Svg._parse_style_attr(style_match.group(1))
+            for attr_name in ("fill", "stroke", "stroke-linecap", "stroke-linejoin", "fill-rule"):
+                value = Svg._get_attr(attrs_str, attr_name)
+                if value is not None:
+                    current_style[attr_name.replace("-", "_")] = value
 
-            # 解析直接属性（fill, stroke, stroke-width 等）
-            fill_match = re.search(r'fill\s*=\s*"([^"]+)"', attrs_str)
-            if not fill_match:
-                fill_match = re.search(r"fill\s*=\s*'([^']+)'", attrs_str)
-            if fill_match:
-                current_style["fill"] = fill_match.group(1)
+            for attr_name in ("stroke-width", "opacity", "fill-opacity", "stroke-opacity"):
+                value = Svg._get_attr(attrs_str, attr_name)
+                if value is not None:
+                    try:
+                        current_style[attr_name.replace("-", "_")] = float(value)
+                    except ValueError:
+                        pass
 
-            stroke_match = re.search(r'stroke\s*=\s*"([^"]+)"', attrs_str)
-            if not stroke_match:
-                stroke_match = re.search(r"stroke\s*=\s*'([^']+)'", attrs_str)
-            if stroke_match:
-                current_style["stroke"] = stroke_match.group(1)
-
-            sw_attr = re.search(r'stroke-width\s*=\s*"([^"]+)"', attrs_str)
-            if not sw_attr:
-                sw_attr = re.search(r"stroke-width\s*=\s*'([^']+)'", attrs_str)
-            if sw_attr:
-                try:
-                    current_style["stroke_width"] = float(sw_attr.group(1))
-                except ValueError:
-                    pass
-
-            slc_attr = re.search(r'stroke-linecap\s*=\s*"([^"]+)"', attrs_str)
-            if not slc_attr:
-                slc_attr = re.search(r"stroke-linecap\s*=\s*'([^']+)'", attrs_str)
-            if slc_attr:
-                current_style["stroke_linecap"] = slc_attr.group(1)
-
-            slj_attr = re.search(r'stroke-linejoin\s*=\s*"([^"]+)"', attrs_str)
-            if not slj_attr:
-                slj_attr = re.search(r"stroke-linejoin\s*=\s*'([^']+)'", attrs_str)
-            if slj_attr:
-                current_style["stroke_linejoin"] = slj_attr.group(1)
-
-            # fill-rule
-            fr_attr = re.search(r'fill-rule\s*=\s*"([^"]+)"', attrs_str)
-            if not fr_attr:
-                fr_attr = re.search(r"fill-rule\s*=\s*'([^']+)'", attrs_str)
-            if fr_attr:
-                current_style["fill_rule"] = fr_attr.group(1)
-
-            # opacity
-            op_attr = re.search(r'opacity\s*=\s*"([^"]+)"', attrs_str)
-            if not op_attr:
-                op_attr = re.search(r"opacity\s*=\s*'([^']+)'", attrs_str)
-            if op_attr:
-                try:
-                    current_style["opacity"] = float(op_attr.group(1))
-                except ValueError:
-                    pass
-
-            # fill-opacity
-            fo_attr = re.search(r'fill-opacity\s*=\s*"([^"]+)"', attrs_str)
-            if not fo_attr:
-                fo_attr = re.search(r"fill-opacity\s*=\s*'([^']+)'", attrs_str)
-            if fo_attr:
-                try:
-                    current_style["fill_opacity"] = float(fo_attr.group(1))
-                except ValueError:
-                    pass
-
-            # stroke-opacity
-            so_attr = re.search(r'stroke-opacity\s*=\s*"([^"]+)"', attrs_str)
-            if not so_attr:
-                so_attr = re.search(r"stroke-opacity\s*=\s*'([^']+)'", attrs_str)
-            if so_attr:
-                try:
-                    current_style["stroke_opacity"] = float(so_attr.group(1))
-                except ValueError:
-                    pass
-
-            # 解析 transform 属性
-            transform_str = None
-            tf_match = re.search(r'transform\s*=\s*"([^"]+)"', attrs_str)
-            if not tf_match:
-                tf_match = re.search(r"transform\s*=\s*'([^']+)'", attrs_str)
-            if tf_match:
-                transform_str = tf_match.group(1)
+            transform_str = Svg._get_attr(attrs_str, "transform")
 
             if tag_name == "g":
                 # <g> - 压入样式栈和变换栈
@@ -630,88 +545,29 @@ class Svg(Component):
                 continue
 
             if tag_name == "path":
-                # 解析 d 属性（注意：需要匹配独立的 d= 而不是 id=）
-                d_match = re.search(r'(?:^|\s)d\s*=\s*"([^"]+)"', attrs_str)
-                if not d_match:
-                    d_match = re.search(r"(?:^|\s)d\s*=\s*'([^']+)'", attrs_str)
-                if not d_match:
-                    continue
-                d_value = d_match.group(1)
-
-                # 合并样式：父级样式 + 当前标签样式
-                merged = {}
-                for ps in parent_styles:
-                    merged.update(ps)
-                merged.update(current_style)
-
-                path_info = {"d": d_value}
-                if "fill" in merged:
-                    path_info["fill"] = merged["fill"]
-                if "stroke" in merged:
-                    path_info["stroke"] = merged["stroke"]
-                if "stroke_width" in merged:
-                    path_info["stroke_width"] = merged["stroke_width"]
-                if "stroke_linecap" in merged:
-                    path_info["stroke_linecap"] = merged["stroke_linecap"]
-                if "stroke_linejoin" in merged:
-                    path_info["stroke_linejoin"] = merged["stroke_linejoin"]
-                if "fill_rule" in merged:
-                    path_info["fill_rule"] = merged["fill_rule"]
-                if "opacity" in merged:
-                    path_info["opacity"] = merged["opacity"]
-                if "fill_opacity" in merged:
-                    path_info["fill_opacity"] = merged["fill_opacity"]
-                if "stroke_opacity" in merged:
-                    path_info["stroke_opacity"] = merged["stroke_opacity"]
-
-                # 收集所有活跃的变换（从外到内）
-                active_transforms = [t for t in parent_transforms if t is not None]
-                if transform_str:
-                    active_transforms.append(transform_str)
-                if active_transforms:
-                    path_info["transforms"] = active_transforms
-
-                path_data.append(path_info)
-
+                d_value = Svg._get_attr(attrs_str, "d")
             elif tag_name in ("circle", "rect", "ellipse", "line", "polyline", "polygon"):
                 # 将基本形状转换为 path d 属性
                 d_value = Svg._shape_to_path_d(tag_name, attrs_str)
-                if not d_value:
-                    continue
+            else:
+                d_value = None
+            if not d_value:
+                continue
 
-                # 合并样式
-                merged = {}
-                for ps in parent_styles:
-                    merged.update(ps)
-                merged.update(current_style)
+            # 合并样式（父级样式 → 当前标签样式）与活跃变换（从外到内）
+            merged: Dict[str, Any] = {}
+            for ps in parent_styles:
+                merged.update(ps)
+            merged.update(current_style)
 
-                path_info = {"d": d_value}
-                if "fill" in merged:
-                    path_info["fill"] = merged["fill"]
-                if "stroke" in merged:
-                    path_info["stroke"] = merged["stroke"]
-                if "stroke_width" in merged:
-                    path_info["stroke_width"] = merged["stroke_width"]
-                if "stroke_linecap" in merged:
-                    path_info["stroke_linecap"] = merged["stroke_linecap"]
-                if "stroke_linejoin" in merged:
-                    path_info["stroke_linejoin"] = merged["stroke_linejoin"]
-                if "fill_rule" in merged:
-                    path_info["fill_rule"] = merged["fill_rule"]
-                if "opacity" in merged:
-                    path_info["opacity"] = merged["opacity"]
-                if "fill_opacity" in merged:
-                    path_info["fill_opacity"] = merged["fill_opacity"]
-                if "stroke_opacity" in merged:
-                    path_info["stroke_opacity"] = merged["stroke_opacity"]
+            path_info: Dict[str, Any] = {"d": d_value, **merged}
+            active_transforms = [t for t in parent_transforms if t is not None]
+            if transform_str:
+                active_transforms.append(transform_str)
+            if active_transforms:
+                path_info["transforms"] = active_transforms
 
-                active_transforms = [t for t in parent_transforms if t is not None]
-                if transform_str:
-                    active_transforms.append(transform_str)
-                if active_transforms:
-                    path_info["transforms"] = active_transforms
-
-                path_data.append(path_info)
+            path_data.append(path_info)
 
         # 如果没有通过标签扫描找到路径，回退到简单正则
         if not path_data:

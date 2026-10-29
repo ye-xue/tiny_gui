@@ -289,6 +289,30 @@ class WindowRenderPipeline:
                 if not window._frame_scheduled and window._platform_window is not None:
                     window._platform_window.invalidate_rect()
 
+    def _ensure_layout(self, timings, enable_perf: bool) -> bool:
+        """需要时执行整窗布局 + 绝对坐标同步；返回是否执行了布局。
+
+        布局后强制遍历整棵树，确保深层子组件的绝对坐标同步更新
+        （set_bounds_internal 的 dirty 标记无法覆盖所有情况，例如子组件
+        offset 未变但父组件位置变化）。计时口径：遍历不计入 layout stage。
+        """
+        window = self._window
+        if not window._needs_layout:
+            if enable_perf:
+                timings["layout"] = 0.0
+            return False
+
+        if enable_perf:
+            t0 = time.perf_counter()
+        window_constraints = BoxConstraints.tight(window.width, window.height)
+        window.layout(window_constraints)
+        window._needs_layout = False
+        if enable_perf:
+            timings["layout"] = (time.perf_counter() - t0) * 1000
+
+        window.update_absolute_position(force=True)
+        return True
+
     def paint_single_layer(self, hwnd, enable_perf: bool, timings, render_times) -> int:
         """单层渲染路径（renderer.supports_layers=False）
 
@@ -314,21 +338,7 @@ class WindowRenderPipeline:
             # ✅ 仅在布局脏标记为 True 时执行布局计算
             # request_layout() 会设置 _needs_layout=True
             # request_repaint() 仅触发重绘，不设置此标记
-            if window._needs_layout:
-                if enable_perf:
-                    t0 = time.perf_counter()
-                window_constraints = BoxConstraints.tight(window.width, window.height)
-                window.layout(window_constraints)
-                window._needs_layout = False
-                if enable_perf:
-                    timings["layout"] = (time.perf_counter() - t0) * 1000
-
-                # 布局后强制遍历整棵树，确保深层子组件的绝对坐标同步更新。
-                # 布局过程中 set_bounds_internal 的 dirty 标记无法覆盖所有情况
-                # （例如子组件 offset 未变但父组件位置变化），必须强制遍历。
-                window.update_absolute_position(force=True)
-            elif enable_perf:
-                timings["layout"] = 0.0
+            self._ensure_layout(timings, enable_perf)
 
             if enable_perf:
                 t0 = time.perf_counter()
@@ -381,23 +391,7 @@ class WindowRenderPipeline:
         renderer = window.renderer
 
         # ✅ 布局与单层路径同语义：request_layout() 设置 _needs_layout
-        layout_ran = False
-        if window._needs_layout:
-            if enable_perf:
-                t0 = time.perf_counter()
-            window_constraints = BoxConstraints.tight(window.width, window.height)
-            window.layout(window_constraints)
-            window._needs_layout = False
-            if enable_perf:
-                timings["layout"] = (time.perf_counter() - t0) * 1000
-
-            # 布局后强制遍历整棵树，确保深层子组件的绝对坐标同步更新。
-            # 计时口径与单层路径一致：遍历不计入 layout stage（否则
-            # 全量绝对坐标遍历会污染布局统计，树越大偏差越大）。
-            window.update_absolute_position(force=True)
-            layout_ran = True
-        elif enable_perf:
-            timings["layout"] = 0.0
+        layout_ran = self._ensure_layout(timings, enable_perf)
 
         # 布局可能移动任意视觉组的内容 → 全量重绘（由渲染器统一标记）
         if layout_ran:

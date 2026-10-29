@@ -2,7 +2,7 @@
 
 覆盖提交 badd37c / e2a0081 中未测试的缓存优化：
 - Color.from_hex 字符串→Color LRU 缓存（_parse_color_string，maxsize=512）
-- Color 实例 _rgb slot 缓存（to_tuple / to_rgb）
+- Color 实例 _rgb slot 缓存（to_rgb）
 - clear_color_cache 清空字符串解析缓存
 - 响应式 effect 快速路径（signal → effect 直接订阅跳过递归收集）
 """
@@ -88,7 +88,7 @@ class TestColorHexCache:
 
 
 class TestColorRgbSlotCache:
-    """Color.to_tuple / to_rgb 使用构造期预计算的 _rgb slot（不可变值对象）"""
+    """Color.to_rgb 使用构造期预计算的 _rgb slot（不可变值对象）"""
 
     def test_to_rgb_uses_eager_slot(self):
         c = Color(64, 158, 255)
@@ -97,11 +97,11 @@ class TestColorRgbSlotCache:
         rgb2 = c.to_rgb()
         assert rgb1 is rgb2  # 同一元组对象
 
-    def test_to_tuple_uses_rgb_cache(self):
+    def test_to_rgb_returns_rgb_tuple(self):
         c = Color(64, 158, 255, 128)
         assert c._rgb == (64, 158, 255)
-        t = c.to_tuple()
-        t2 = c.to_tuple()
+        t = c.to_rgb()
+        t2 = c.to_rgb()
         assert t == t2 == (64, 158, 255)
 
     def test_new_color_rgb_slot_is_eagerly_filled(self):

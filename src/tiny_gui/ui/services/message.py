@@ -10,7 +10,6 @@
 
 from typing import TYPE_CHECKING, List, Optional, Union
 
-from ...core.logger import logger
 from ..enums import MessageType
 from .base import OverlayService
 
@@ -19,7 +18,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ..feedback.message import Message
 
 
-class MessageService(OverlayService):
+class MessageService(OverlayService["Message"]):
     """全局消息服务（window 级，跨页面）。"""
 
     default_layer = "message"
@@ -43,17 +42,12 @@ class MessageService(OverlayService):
         """消息视图组件（懒创建并采用到 ``"message"`` 层）。"""
         return self._ensure_view()
 
-    def _ensure_view(self) -> "Message":
-        if self._disposed:
-            raise RuntimeError("MessageService is disposed; window is closing or closed")
-        if self._view is None:
-            from ..feedback.message import Message
+    def _create_view(self) -> "Message":
+        from ..feedback.message import Message
 
-            view = Message()
-            view.on_item_removed = self._on_item_removed
-            self.adopt(view, layer=self.default_layer)
-            self._view = view
-        return self._view
+        view = Message()
+        view.on_item_removed = self._on_item_removed
+        return view
 
     # ==================== 消息 API ====================
 
@@ -134,7 +128,7 @@ class MessageService(OverlayService):
     def _activate(self, item: "MessageItem") -> None:
         self._active.append(item)
         self._ensure_view().append_item(item)
-        self._start_timer(item)
+        self._start_timer(item, int(item.duration))
 
     def _on_item_removed(self, item: "MessageItem") -> None:
         """视图在退出动画结束后回调：腾出名额并提升等待消息。"""
@@ -146,29 +140,12 @@ class MessageService(OverlayService):
         while self._pending and (self.max_count == 0 or len(self._active) < self.max_count):
             self._activate(self._pending.pop(0))
 
-    def _start_timer(self, item: "MessageItem") -> None:
-        if item.timer_id is not None:
-            return
-        timer_manager = getattr(self.window, "timer_manager", None)
-        if timer_manager is None:
-            logger.warning("MessageService: 窗口未提供 timer_manager，消息不会自动关闭")
-            return
-        item.timer_id = timer_manager.set_timer(lambda it=item: self._close_item(it), item.duration)
-
     def _close_item(self, item: "MessageItem") -> None:
         if item not in self._active:
             return
         self._stop_timer(item)
         if self._view is not None:
             self._view.close_item(item)
-
-    def _stop_timer(self, item: "MessageItem") -> None:
-        if item.timer_id is None:
-            return
-        timer_manager = getattr(self.window, "timer_manager", None)
-        if timer_manager is not None:
-            timer_manager.kill_timer(item.timer_id)
-        item.timer_id = None
 
     # ==================== 生命周期 ====================
 

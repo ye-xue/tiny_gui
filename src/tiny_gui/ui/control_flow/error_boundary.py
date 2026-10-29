@@ -87,8 +87,6 @@ class ErrorBoundary(_SingleChildControlFlow):
         self._fallback = fallback
         # 子组件统一存放在基类 _children
         self._boundary_owner = None
-        # fallback 子树的 owner（child 子树归属 _boundary_owner）
-        self._child_owner: Optional[Owner] = None
         self._showing: Optional[str] = None  # "child" / "fallback" / None
         self._building = False
         self._error_getter, self._set_error = create_signal(cast(Optional[BaseException], None))
@@ -189,11 +187,7 @@ class ErrorBoundary(_SingleChildControlFlow):
         # 边界 owner 销毁：级联清理子树内 effect（含 error_handler 挂载点）
         self._release_subtree_owner(self._boundary_owner)
         self._boundary_owner = None
-        for child in list(self._children):
-            self.remove_child(child)
-        self._release_subtree_owner(self._child_owner)
-        self._child_owner = None
-        self.request_layout()
+        super()._destroy_child()
 
     # ---------------- 生命周期 ----------------
 

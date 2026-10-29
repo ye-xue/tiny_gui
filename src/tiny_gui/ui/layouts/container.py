@@ -9,7 +9,21 @@ from ...platform.rendering import IGraphicsContext
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ContainerAlignment
+from ._align import align_offset
 from ._insets import deflate_constraints, inflate_size, normalize_insets
+
+# 3/9 点对齐 → (水平系数, 垂直系数)
+_ALIGN_FACTORS = {
+    ContainerAlignment.TOP_LEFT: (0.0, 0.0),
+    ContainerAlignment.TOP_CENTER: (0.5, 0.0),
+    ContainerAlignment.TOP_RIGHT: (1.0, 0.0),
+    ContainerAlignment.CENTER_LEFT: (0.0, 0.5),
+    ContainerAlignment.CENTER: (0.5, 0.5),
+    ContainerAlignment.CENTER_RIGHT: (1.0, 0.5),
+    ContainerAlignment.BOTTOM_LEFT: (0.0, 1.0),
+    ContainerAlignment.BOTTOM_CENTER: (0.5, 1.0),
+    ContainerAlignment.BOTTOM_RIGHT: (1.0, 1.0),
+}
 
 
 class LinearGradient:
@@ -239,34 +253,9 @@ class Container(Component):
             else:
                 actual_content_height = child_height
 
-        if self._alignment == ContainerAlignment.TOP_LEFT:
-            child_x, child_y = 0.0, 0.0
-        elif self._alignment == ContainerAlignment.TOP_CENTER:
-            child_x = (actual_content_width - child_width) // 2
-            child_y = 0.0
-        elif self._alignment == ContainerAlignment.TOP_RIGHT:
-            child_x = actual_content_width - child_width
-            child_y = 0.0
-        elif self._alignment == ContainerAlignment.CENTER_LEFT:
-            child_x = 0.0
-            child_y = (actual_content_height - child_height) // 2
-        elif self._alignment == ContainerAlignment.CENTER:
-            child_x = (actual_content_width - child_width) // 2
-            child_y = (actual_content_height - child_height) // 2
-        elif self._alignment == ContainerAlignment.CENTER_RIGHT:
-            child_x = actual_content_width - child_width
-            child_y = (actual_content_height - child_height) // 2
-        elif self._alignment == ContainerAlignment.BOTTOM_LEFT:
-            child_x = 0.0
-            child_y = actual_content_height - child_height
-        elif self._alignment == ContainerAlignment.BOTTOM_CENTER:
-            child_x = (actual_content_width - child_width) // 2
-            child_y = actual_content_height - child_height
-        elif self._alignment == ContainerAlignment.BOTTOM_RIGHT:
-            child_x = actual_content_width - child_width
-            child_y = actual_content_height - child_height
-        else:
-            child_x, child_y = 0, 0
+        ax, ay = _ALIGN_FACTORS.get(self._alignment, (0.0, 0.0)) if self._alignment is not None else (0.0, 0.0)
+        child_x = align_offset(actual_content_width, child_width, ax)
+        child_y = align_offset(actual_content_height, child_height, ay)
 
         final_child_x = self.padding_left + child_x
         final_child_y = self.padding_top + child_y

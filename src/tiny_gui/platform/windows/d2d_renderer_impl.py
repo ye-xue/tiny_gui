@@ -173,20 +173,24 @@ class D2DRenderer(IRenderer):
         hdc = user32.BeginPaint(window_handle, byref(ps))
         self._paint_structs[window_handle] = ps
 
+        # 所有返回路径共享的上下文资源参数（避免各错误分支漏参/缩进漂移）
+        context_kwargs = {
+            "bitmap_cache": self._bitmap_cache,
+            "strokes_cache": self._shared_strokes,
+            "text_formats_cache": self._shared_text_formats,
+            "text_layouts_cache": self._shared_text_layouts,
+            "image_cache": self._image_bitmap_cache,
+            "image_key_cache": self._image_key_cache,
+        }
+
         client_rect = wintypes.RECT()
         user32.GetClientRect(window_handle, byref(client_rect))
         width = client_rect.right - client_rect.left
         height = client_rect.bottom - client_rect.top
 
         if width <= 0 or height <= 0:
-            user32.EndPaint(window_handle, byref(ps))
-            self._paint_structs.pop(window_handle, None)
-            return D2DGraphicsContext(
-                None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache,
-                strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
-                text_layouts_cache=self._shared_text_layouts,
-                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
-            )
+            self._abort_paint(window_handle, ps)
+            return D2DGraphicsContext(None, 1.0, window_handle, 0, 0, **context_kwargs)
 
         system_dpi_scale = self._get_system_dpi_scale(window_handle)
         custom_scale = self._window_scales.get(window_handle, 1.0)
@@ -211,14 +215,8 @@ class D2DRenderer(IRenderer):
                 self._render_targets[window_handle] = rt
             except Exception as e:
                 logger.error("[D2D] Create render target failed: %s", e)
-                user32.EndPaint(window_handle, byref(ps))
-                self._paint_structs.pop(window_handle, None)
-                return D2DGraphicsContext(
-                    None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
-                    strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
-                text_layouts_cache=self._shared_text_layouts,
-                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
-                )
+                self._abort_paint(window_handle, ps)
+                return D2DGraphicsContext(None, final_scale, window_handle, width, height, **context_kwargs)
 
         rt = self._render_targets[window_handle]
 
@@ -252,14 +250,8 @@ class D2DRenderer(IRenderer):
                         "[D2D] BindDC still failed (0x%08X) after switching render type", hr_bind2 & 0xFFFFFFFF
                     )
                     com_release(rt)
-                    user32.EndPaint(window_handle, byref(ps))
-                    self._paint_structs.pop(window_handle, None)
-                    return D2DGraphicsContext(
-                        None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
-                        strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
-                text_layouts_cache=self._shared_text_layouts,
-                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
-                    )
+                    self._abort_paint(window_handle, ps)
+                    return D2DGraphicsContext(None, final_scale, window_handle, width, height, **context_kwargs)
                 # 切换成功，记录新的渲染类型
                 self._rt_software[window_handle] = next_sw
                 self._render_targets[window_handle] = rt
@@ -268,24 +260,21 @@ class D2DRenderer(IRenderer):
                 )
             except Exception as e:
                 logger.error("[D2D] Create render target failed after switching: %s", e)
-                user32.EndPaint(window_handle, byref(ps))
-                self._paint_structs.pop(window_handle, None)
-                return D2DGraphicsContext(
-                    None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
-                    strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
-                text_layouts_cache=self._shared_text_layouts,
-                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
-                )
+                self._abort_paint(window_handle, ps)
+                return D2DGraphicsContext(None, final_scale, window_handle, width, height, **context_kwargs)
 
         d2d_rt_begin_draw(rt)  # void, 不检查返回值；错误由 EndDraw 报告
 
         return D2DGraphicsContext(
             rt, final_scale, window_handle, width, height, custom_scale=custom_scale,
-            bitmap_cache=self._bitmap_cache, brushes_cache=self._get_brushes_for_hwnd(window_handle),
-            strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
-            text_layouts_cache=self._shared_text_layouts,
-            image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
+            brushes_cache=self._get_brushes_for_hwnd(window_handle),
+            **context_kwargs,
         )
+
+    def _abort_paint(self, window_handle, ps) -> None:
+        """结束本次 BeginPaint 会话并移除 paint struct（绘制准备失败时使用）。"""
+        user32.EndPaint(window_handle, byref(ps))
+        self._paint_structs.pop(window_handle, None)
 
     def end_paint(self, window_handle, context: IGraphicsContext):
         assert_ui_thread(self, "end_paint")

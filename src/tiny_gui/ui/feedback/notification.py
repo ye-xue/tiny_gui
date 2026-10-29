@@ -16,12 +16,13 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessageType, NotificationPosition
 from ..overlay.component import OverlayComponent
 from ._items import NotificationItem
+from ._type_style import icon_for_type
 
 
 class Notification(OverlayComponent):
@@ -51,23 +52,6 @@ class Notification(OverlayComponent):
     )
     offset: float = reactive_attr(default=16, invalidates="layout")
     item_gap: float = reactive_attr(default=12, invalidates="layout")
-
-    _TYPE_ICON_MAP = {
-        MessageType.SUCCESS: CheckCircle,
-        MessageType.WARNING: ExclamationCircle,
-        MessageType.ERROR: CloseCircle,
-        MessageType.INFO: InfoCircle,
-    }
-
-    def _get_type_color(self, msg_type: MessageType):
-        """按类型从当前主题动态解析图标颜色（主题切换安全）。"""
-        color_map = {
-            MessageType.SUCCESS: theme_manager.current_theme.success,
-            MessageType.WARNING: theme_manager.current_theme.warning,
-            MessageType.ERROR: theme_manager.current_theme.error,
-            MessageType.INFO: theme_manager.current_theme.info,
-        }
-        return color_map.get(msg_type, theme_manager.current_theme.info)
 
     # antd notification 布局常量
     _ICON_SIZE = 24
@@ -246,14 +230,19 @@ class Notification(OverlayComponent):
             radius=theme_manager.current_theme.border_radius,
         )
 
-        # 类型图标（类型色只出现在图标上）
+        # 类型图标（类型色只出现在图标上；图标组件缓存在条目上，每帧只更新颜色）
         msg_type = self.convert_enum(item.type, MessageType)
-        color_hex = self._get_type_color(msg_type)
-        icon_class = self._TYPE_ICON_MAP.get(msg_type, InfoCircle)
+        icon = item.icon
+        if icon is None or item.icon_type is not msg_type:
+            icon_factory = icon_for_type(msg_type)
+            assert icon_factory is not None
+            icon = icon_factory(size=self._ICON_SIZE)
+            item.icon = icon
+            item.icon_type = msg_type
+        icon.color = resolve_type_color(msg_type, default_token="info")
         icon_size = self._ICON_SIZE
         icon_x = self._PADDING_LEFT
         icon_y_center = y_offset + self._PADDING_TOP + icon_size / 2
-        icon = icon_class(size=icon_size, color=color_hex)
         icon.parent = self
         icon.layout(BoxConstraints.tight(icon_size, icon_size))
         icon.set_bounds_internal(icon_x, icon_y_center - icon_size / 2, icon_size, icon_size)

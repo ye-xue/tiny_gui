@@ -1927,7 +1927,7 @@ class Input(Component):
             self.request_layout()
             self.request_repaint()
 
-    def _render_textarea(self, context, font, text_height, text_color_name):
+    def _render_textarea(self, context, font, text_height, text_color):
         """渲染多行文本区域"""
         full_text = self._get_display_text()
 
@@ -1962,15 +1962,6 @@ class Input(Component):
                 self.scroll_offset_y = (cursor_line_index + 1) * line_height - visible_height
             self._auto_scroll_to_cursor = False
         self.scroll_offset_y = max(0, min(self.scroll_offset_y, max_scroll_y))
-
-        # ✅ theme_manager.current_theme.X 已是 Color 实例；text_color_map 仅用于按名称查找（antd 命名）
-        text_color_map = {
-            "text": theme_manager.current_theme.text,
-            "text_secondary": theme_manager.current_theme.text_secondary,
-            "text_tertiary": theme_manager.current_theme.text_tertiary,
-            "text_disabled": theme_manager.current_theme.text_disabled,
-        }
-        text_color = text_color_map.get(text_color_name, theme_manager.current_theme.text)
 
         sel_color = None
         sel_start = sel_end = -1
@@ -2088,7 +2079,7 @@ class Input(Component):
             # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
             bg_color = theme_manager.current_theme.fill_quaternary
             border_color = theme_manager.current_theme.border_disabled
-            text_color_name = "text_disabled"
+            text_color = theme_manager.current_theme.text_disabled
         else:
             # readonly 保持正常视觉（与 Element Plus 一致），仅禁止编辑
             bg_color = theme_manager.current_theme.bg_container
@@ -2096,7 +2087,7 @@ class Input(Component):
                 border_color = theme_manager.current_theme.primary
             else:
                 border_color = theme_manager.current_theme.border
-            text_color_name = "text"
+            text_color = theme_manager.current_theme.text
 
         rect = Rect(0, 0, self.width, self.height)
 
@@ -2129,7 +2120,7 @@ class Input(Component):
         vertical_offset = max(0, (self.height - text_height) // 2)
 
         if self.multiline:
-            self._render_textarea(context, font, text_height, text_color_name)
+            self._render_textarea(context, font, text_height, text_color)
             context.restore_clip()
             if self._scrollbar:
                 self._render_scrollbar(context)
@@ -2240,15 +2231,7 @@ class Input(Component):
                     sel_color = theme_manager.current_theme.text_selection_bg
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
 
-            # ✅ text_color_map 仅用于按名称查找（antd 命名）；theme_manager.current_theme.X 已是 Color 实例
-            text_color_map = {
-                "text": theme_manager.current_theme.text,
-                "text_secondary": theme_manager.current_theme.text_secondary,
-                "text_tertiary": theme_manager.current_theme.text_tertiary,
-                "text_disabled": theme_manager.current_theme.text_disabled,
-            }
-            text_color = text_color_map.get(text_color_name, theme_manager.current_theme.text)
-
+            # ✅ theme_manager.current_theme.X 已是 Color 实例（render 顶部按状态解析）
             text_rect = Rect(text_left, vertical_offset, visible_width, text_height)
 
             context.draw_text(visible_text, text_rect, font, text_color)
@@ -2297,10 +2280,8 @@ class Input(Component):
         color = theme_manager.current_theme.text_tertiary
         if not self.enabled:
             color = theme_manager.current_theme.text_disabled
-        if hasattr(context, "measure_text"):
-            w, h = context.measure_text(counter, font)
-        else:
-            w, h = len(counter) * self.effective_font_size * 0.6, self.effective_font_size
+        w = self._word_limit_width()
+        h = float(font.size)
         # 计数为最右元素：右边缘固定在内边距处（不再基于 _text_right 二次扣除）
         right = float(self.width) - self.effective_padding_x
         if self.multiline and self.resizable:

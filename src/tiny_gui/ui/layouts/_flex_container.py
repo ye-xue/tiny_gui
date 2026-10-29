@@ -158,10 +158,13 @@ class _FlexContainer(Component):
             child_cross_max = available_cross
 
         max_child_cross = 0
-        non_flex_main = 0
 
-        # ---- Phase 1: 布局非 flex 子组件（单次，尺寸即最终尺寸） ----
-        for i in non_flex_indices:
+        # ---- Phase 1: 自由布局（非 flex；无界主轴下 flex 也取自然尺寸） ----
+        free_indices = list(non_flex_indices)
+        if has_flex and main_max == INF:
+            free_indices += flex_indices
+        free_main = 0
+        for i in free_indices:
             child = children[i]
             child_constraints = self._make_constraints(
                 main_min=0,
@@ -176,15 +179,14 @@ class _FlexContainer(Component):
             child_cross = _safe_int(child_cross, 100, available_cross)
 
             child_sizes[i] = (child_main, child_cross)
-            non_flex_main += child_main
+            free_main += child_main
             max_child_cross = max(max_child_cross, child_cross)
 
-        # ---- Phase 2: 布局 flex 子组件（单次，尺寸即最终尺寸） ----
         total_gaps = len(children) - 1
-        total_main_with_spacing = non_flex_main + self.spacing * total_gaps + 2 * self.padding
+        total_main_with_spacing = free_main + self.spacing * total_gaps + 2 * self.padding
 
+        # ---- Phase 2: 布局 flex 子组件（有界主轴：按比例分配剩余空间） ----
         if has_flex and main_max != INF:
-            # 有约束：按比例分配剩余空间
             remaining = max(0, main_max - total_main_with_spacing)
             total_flex = sum(int(getattr(c, "flex", 1)) for c in flex_children)
             for idx, fc in enumerate(flex_children):
@@ -205,37 +207,10 @@ class _FlexContainer(Component):
                 child_sizes[flex_indices[idx]] = (child_main, child_cross)
                 max_child_cross = max(max_child_cross, child_cross)
 
-            # flex 子组件填满了有界父容器，最终主轴尺寸 = 父容器最大值
-            final_main = main_max
-
-        elif has_flex:
-            # 无约束：flex 子组件自由布局
-            flex_main = 0
-            for fi in flex_indices:
-                child = children[fi]
-                child_constraints = self._make_constraints(
-                    main_min=0,
-                    main_max=INF,
-                    cross_min=child_cross_min,
-                    cross_max=child_cross_max,
-                )
-                w, h = child.layout(child_constraints)
-                child_main, child_cross = self._to_main_cross(w, h)
-
-                child_main = _safe_int(child_main, 100)
-                child_cross = _safe_int(child_cross, 100, available_cross)
-
-                child_sizes[fi] = (child_main, child_cross)
-                max_child_cross = max(max_child_cross, child_cross)
-                flex_main += child_main
-
-            # 无界父容器下，无论 MIN/MAX，flex 子组件的自然尺寸都必须计入
-            total_main_with_spacing = non_flex_main + flex_main + self.spacing * total_gaps + 2 * self.padding
-
         # ---- 计算最终尺寸 ----
         if has_flex and main_max != INF:
-            # flex 子组件填满有界父容器，已在 Phase 2 中设为 main_max
-            pass
+            # flex 子组件填满了有界父容器
+            final_main = main_max
         elif self.main_axis_size == MainAxisSize.MIN:
             final_main = total_main_with_spacing
         else:

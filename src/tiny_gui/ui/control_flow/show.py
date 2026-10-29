@@ -7,7 +7,6 @@ import inspect
 from typing import Any, Callable, Optional
 
 from ...core.logger import logger
-from ...core.reactive import Owner
 from ..core import Component
 from ._base import _SingleChildControlFlow
 
@@ -209,8 +208,6 @@ class Show(_SingleChildControlFlow):
         # 纯内部状态（无 property）
         self._keyed = bool(keyed)
         # 子组件统一存放在基类 _children（builder 返回单个 Component）
-        # 当前子组件的子树 owner（builder 内 memo/effect 随分支销毁）
-        self._child_owner: Optional[Owner] = None
         # 当前显示的分支："main" / "fallback" / None（无内容）
         self._active_branch: Optional[str] = None
 
@@ -294,34 +291,13 @@ class Show(_SingleChildControlFlow):
             return
 
         use_value = self._keyed and builder is self._builder and self._builder_accepts_value()
-        self._child_owner = self._create_subtree_owner()
-        try:
-            child = (
-                self._run_builder(builder, self._when, _owner=self._child_owner)
-                if use_value
-                else self._run_builder(builder, _owner=self._child_owner)
-            )
-        except Exception:
-            self._release_subtree_owner(self._child_owner)
-            self._child_owner = None
-            raise
-        if not isinstance(child, Component):
-            self._release_subtree_owner(self._child_owner)
-            self._child_owner = None
-            raise TypeError(
-                f"Show 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
-            )
-
+        if use_value:
+            child, owner = self._build_single_child(builder, self._when)
+        else:
+            child, owner = self._build_single_child(builder)
+        assert child is not None
+        self._child_owner = owner
         self.add_child(child)
-
-        self.request_layout()
-
-    def _destroy_child(self):
-        for child in list(self._children):
-            self.remove_child(child)
-
-        self._release_subtree_owner(self._child_owner)
-        self._child_owner = None
 
         self.request_layout()
 

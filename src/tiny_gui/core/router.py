@@ -145,32 +145,11 @@ class Router:
             self._named_routes[name] = config
 
     def _add_route_from_config(self, route: Any):
-        """
-        从声明式配置添加路由（支持 RouteConfig / 元组 / 字典）
-        """
-        if isinstance(route, RouteConfig):
-            self._routes[route.path] = route
-            if route.name:
-                self._named_routes[route.name] = route
-            return
-
-        if isinstance(route, tuple) and len(route) >= 2:
-            self.add_route(route[0], route[1])
-            return
-
-        if isinstance(route, dict):
-            self.add_route(
-                path=route.get("path", ""),
-                component=route.get("component"),
-                name=route.get("name", ""),
-                meta=route.get("meta"),
-                before_enter=route.get("before_enter"),
-                before_leave=route.get("before_leave"),
-                children=route.get("children"),
-            )
-            return
-
-        raise TypeError(f"Invalid route format: {type(route)}")
+        """从声明式配置添加路由（支持 RouteConfig / 元组 / 字典）"""
+        config = self._normalize_child(route)
+        self._routes[config.path] = config
+        if config.name:
+            self._named_routes[config.name] = config
 
     def navigate_initial(self) -> bool:
         """
@@ -277,6 +256,17 @@ class Router:
 
         return True
 
+    def _navigate(self, path: str, query: Optional[Dict[str, str]], *, add_to_history: bool, action: str) -> bool:
+        """push / replace 共用的导航流程（匹配 + 守卫 + 回调 + 日志）。"""
+        matched_routes = self._resolve_matched_routes(path, query)
+        if matched_routes is None:
+            logger.warning("[Router] Warning: No match for path '%s'", path.split("?")[0])
+            return False
+        if not self._execute_navigation(matched_routes, add_to_history=add_to_history):
+            return False
+        logger.debug("[Router] %s: %s", action, path)
+        return True
+
     def push(self, path: str, query: Optional[Dict[str, str]] = None) -> bool:
         """
         导航到指定路径
@@ -285,14 +275,7 @@ class Router:
             path: 目标路径，如 '/home' 或 '/user/123'
             query: 查询参数字典
         """
-        matched_routes = self._resolve_matched_routes(path, query)
-        if matched_routes is None:
-            logger.warning("[Router] Warning: No match for path '%s'", path.split("?")[0])
-            return False
-        if not self._execute_navigation(matched_routes, add_to_history=True):
-            return False
-        logger.debug("[Router] Navigated to: %s", path)
-        return True
+        return self._navigate(path, query, add_to_history=True, action="Navigated to")
 
     def back(self) -> bool:
         """返回上一页"""
@@ -316,14 +299,7 @@ class Router:
             path: 目标路径
             query: 查询参数
         """
-        matched_routes = self._resolve_matched_routes(path, query)
-        if matched_routes is None:
-            logger.warning("[Router] Warning: No match for path '%s'", path.split("?")[0])
-            return False
-        if not self._execute_navigation(matched_routes, add_to_history=False):
-            return False
-        logger.debug("[Router] Replaced to: %s", path)
-        return True
+        return self._navigate(path, query, add_to_history=False, action="Replaced to")
 
     def get_current_route(self) -> Optional[RouteRecord]:
         """获取当前路由（最深层匹配）"""

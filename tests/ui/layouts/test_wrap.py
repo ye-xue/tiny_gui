@@ -50,6 +50,36 @@ class _FlexFill(Flexible):
         super().__init__(child=_FixedChild(child_w, child_h), flex=flex, fit=FlexFit.FILL)
 
 
+class _InfiniteLeaf(Component):
+    """layout 返回 inf 的叶子（锁定 INF 回退语义）"""
+
+    def __init__(self, inf_w=True, inf_h=True):
+        super().__init__()
+        self._inf_w = inf_w
+        self._inf_h = inf_h
+
+    def layout(self, constraints):
+        w = float("inf") if self._inf_w else max(constraints.min_width, min(40, constraints.max_width))
+        h = float("inf") if self._inf_h else max(constraints.min_height, min(30, constraints.max_height))
+        self.width, self.height = w, h
+        return (w, h)
+
+
+class _InfiniteFlex(Flexible):
+    """layout 返回 inf 的弹性包装（锁定 flex 分配的 INF 回退语义）"""
+
+    def __init__(self, inf_w=False, inf_h=False):
+        super().__init__(flex=1, fit=FlexFit.FILL)
+        self._inf_w = inf_w
+        self._inf_h = inf_h
+
+    def layout(self, constraints):
+        w = float("inf") if self._inf_w else max(constraints.min_width, min(40, constraints.max_width))
+        h = float("inf") if self._inf_h else max(constraints.min_height, min(30, constraints.max_height))
+        self.width, self.height = w, h
+        return (w, h)
+
+
 class TestWrapBasic:
     """测试 Wrap 基本属性和默认行为"""
 
@@ -385,6 +415,52 @@ class TestWrapEdgeCases:
         pw, ph = w.get_preferred_size()
         assert pw == 100 + 10 + 120 + 10 + 80
         assert ph == 80
+
+    def test_non_flex_infinite_width_falls_back_to_available_width(self):
+        """水平方向非 flex 子组件宽度 inf → 可用宽度"""
+        child = _InfiniteLeaf(inf_w=True, inf_h=False)
+        w = Wrap(children=[child])
+        w.layout(BoxConstraints(0, 320, 0, 500))
+        assert child.width == 320
+        assert w.width == 320
+
+    def test_non_flex_infinite_height_uses_100(self):
+        """垂直方向非 flex 子组件高度 inf → 100（主轴回退）"""
+        child = _InfiniteLeaf(inf_w=False, inf_h=True)
+        w = Wrap(children=[child], direction=WrapDirection.VERTICAL)
+        w.layout(BoxConstraints(0, 500, 0, 320))
+        assert child.height == 100
+        assert w.height == 100
+
+    def test_flex_infinite_main_falls_back_to_alloc_horizontal(self):
+        """水平 flex 子组件主轴（宽）inf → 该行分配宽度"""
+        f = _InfiniteFlex(inf_w=True, inf_h=False)
+        w = Wrap(children=[f])
+        w.layout(BoxConstraints(0, 300, 0, 500))
+        assert f.width == 300
+
+    def test_flex_infinite_cross_falls_back_to_100_horizontal(self):
+        """水平 flex 子组件交叉轴（高）inf → 100"""
+        f = _InfiniteFlex(inf_w=False, inf_h=True)
+        w = Wrap(children=[f])
+        w.layout(BoxConstraints(0, 300, 0, 500))
+        assert f.height == 100
+
+    def test_flex_infinite_main_falls_back_to_alloc_vertical(self):
+        """垂直 flex 子组件主轴（高）inf → 该列分配高度"""
+        f = _InfiniteFlex(inf_w=False, inf_h=True)
+        w = Wrap(children=[f], direction=WrapDirection.VERTICAL)
+        w.layout(BoxConstraints(0, 500, 0, 300))
+        assert f.height == 300
+        assert f.width == 40
+
+    def test_flex_infinite_cross_falls_back_to_100_vertical(self):
+        """垂直 flex 子组件交叉轴（宽）inf → 100（锁定 _layout_flex_in_cols 回退）"""
+        f = _InfiniteFlex(inf_w=True, inf_h=False)
+        w = Wrap(children=[f], direction=WrapDirection.VERTICAL)
+        w.layout(BoxConstraints(0, 500, 0, 300))
+        assert f.width == 100
+        assert f.height == 300
 
     def test_flex_gets_full_width_when_wrapped_alone(self):
         c1 = _FixedChild(300, 30, "c1")

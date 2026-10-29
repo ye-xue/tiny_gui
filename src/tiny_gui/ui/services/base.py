@@ -12,16 +12,25 @@
 ``dialog`` 在 O3.2–O3.5 接入。
 """
 
-from typing import TYPE_CHECKING, Callable, Dict, Optional
+from typing import TYPE_CHECKING, Callable, Dict, Generic, Optional, TypeVar
+
+from ...core.logger import logger
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     from ..core import Component
     from ..overlay import OverlayHandle, OverlayPlacement
     from ..window import Window
 
+V = TypeVar("V", bound="Component")
 
-class OverlayService:
+
+class OverlayService(Generic[V]):
     """窗口级服务基类（无全局状态；随窗口销毁清理定时器/条目）。"""
+
+    #: 服务视图默认采用的宿主层（子类覆盖）
+    default_layer: Optional[str] = None
+    #: 服务视图（懒创建，由 ``_ensure_view`` 采用到 ``default_layer``）
+    _view: Optional[V] = None
 
     def __init__(self, window: "Window"):
         self._window = window
@@ -70,6 +79,47 @@ class OverlayService:
     def dispose(self, component: "Component") -> None:
         """销毁层内条目（终态）。"""
         self._host().dispose(component)
+
+    # ==================== 懒视图 ====================
+
+    def _ensure_view(self) -> V:
+        """懒创建服务视图并采用到 ``default_layer``（子类实现 ``_create_view``）。"""
+        if self._disposed:
+            raise RuntimeError(f"{type(self).__name__} is disposed; window is closing or closed")
+        if self._view is None:
+            view = self._create_view()
+            self.adopt(view, layer=self.default_layer)
+            self._view = view
+        return self._view
+
+    def _create_view(self) -> V:
+        """构建视图组件（子类实现；不负责采用到宿主）。"""
+        raise NotImplementedError
+
+    # ==================== 自动关闭定时器 ====================
+
+    def _start_timer(self, item, delay_ms: int) -> None:
+        """为条目启动一次性自动关闭定时器（``item`` 需提供 ``timer_id``/``duration``）。"""
+        if item.timer_id is not None:
+            return
+        timer_manager = getattr(self.window, "timer_manager", None)
+        if timer_manager is None:
+            logger.warning("%s: 窗口未提供 timer_manager，条目不会自动关闭", type(self).__name__)
+            return
+        item.timer_id = timer_manager.set_timer(lambda it=item: self._close_item(it), delay_ms)
+
+    def _stop_timer(self, item) -> None:
+        """停止条目的自动关闭定时器（幂等）。"""
+        if item.timer_id is None:
+            return
+        timer_manager = getattr(self.window, "timer_manager", None)
+        if timer_manager is not None:
+            timer_manager.kill_timer(item.timer_id)
+        item.timer_id = None
+
+    def _close_item(self, item) -> None:
+        """定时器到点关闭条目（子类实现）。"""
+        raise NotImplementedError
 
     # ==================== 生命周期 ====================
 

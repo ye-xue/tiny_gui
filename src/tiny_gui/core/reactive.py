@@ -109,7 +109,7 @@ def batch():
     finally:
         _batch_depth -= 1
         if _batch_depth == 0:
-            _flush_batch()
+            _drain_pending()
 
 
 def _collect_effects(owners: Iterable["Owner"], visited: Optional[Set["Owner"]] = None) -> List["EffectNode"]:
@@ -212,11 +212,6 @@ def _drain_pending() -> None:
         _notifying = prev_notifying
 
 
-def _flush_batch() -> None:
-    """处理所有批量缓存的 signal 变更（batch 退出时调用）"""
-    _drain_pending()
-
-
 class Owner:
     """
     所有者上下文 - 用于追踪依赖关系与生命周期
@@ -276,6 +271,30 @@ class Owner:
         for source in self._sources:
             source._remove_owned(self)
         self._sources.clear()
+
+    def _track(self, fn: Callable[[], T]) -> T:
+        """在自身 owner 上下文中执行 fn 并重建依赖。
+
+        清空旧依赖 → 切换 ``_current_owner`` 执行（读取时经 ``add_source``
+        重新注册）→ 失败时恢复旧依赖并原样抛错。
+        """
+        global _current_owner
+
+        old_sources = self._sources.copy()
+        self.clear_sources()
+
+        prev_owner = _current_owner
+        _current_owner = self
+        try:
+            return fn()
+        except Exception:
+            self.clear_sources()
+            for source in old_sources:
+                source._add_owned(self)
+            self._sources = old_sources
+            raise
+        finally:
+            _current_owner = prev_owner
 
     def _add_owned(self, owner: "Owner"):
         """添加订阅者"""
@@ -536,8 +555,6 @@ class MemoNode(Owner, Generic[T]):
                 "检测到循环依赖：Memo 在计算过程中再次访问自身。请检查 memo 之间是否存在循环引用。"
             )
 
-        global _current_owner
-
         self._computing = True
 
         # 重新计算前，清理上一轮创建的子 owners（SolidJS 行为：子级在父重算时销毁重建）
@@ -545,34 +562,12 @@ class MemoNode(Owner, Generic[T]):
         # 执行上一轮 on_cleanup 注册的清理函数
         self._run_cleanups()
 
-        # 清除旧的依赖
-        old_sources = self._sources.copy()
-        self.clear_sources()
-
-        # 设置当前 owner，让 signal 可以追踪
-        prev_owner = _current_owner
-        _current_owner = self
         try:
-            self._value = self._compute_fn()
-        except Exception:
-            self.clear_sources()
-            for source in old_sources:
-                source._add_owned(self)
-            self._sources = old_sources
-            raise
+            self._value = self._track(self._compute_fn)
         finally:
-            _current_owner = prev_owner
             self._computing = False
 
         self._dirty = False
-
-        # 从旧依赖中移除此 memo
-        for source in old_sources - self._sources:
-            source._remove_owned(self)
-
-        # 向新依赖注册此 memo
-        for source in self._sources:
-            source._add_owned(self)
 
     def mark_dirty(self):
         """标记为脏，下次访问时重新计算"""
@@ -683,7 +678,6 @@ class EffectNode(Owner):
 
     def execute(self):
         """执行副作用函数"""
-        global _current_owner
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
 
         if self._disposed:
@@ -694,10 +688,6 @@ class EffectNode(Owner):
         # 重新执行前，清理上一轮创建的子 owners（SolidJS 行为：父 effect 重跑时
         # 子 effect 销毁重建，避免僵尸订阅与内存泄漏）
         self._dispose_children()
-
-        # 备份旧的依赖
-        old_sources = self._sources.copy()
-        self.clear_sources()
 
         # 执行清理函数（如果有）
         if self._cleanup_fn:
@@ -710,30 +700,9 @@ class EffectNode(Owner):
         # 执行上一轮 on_cleanup 注册的清理函数
         self._run_cleanups()
 
-        # 设置当前 owner，让 signal 可以追踪
-        prev_owner = _current_owner
-        _current_owner = self
-        try:
-            result = self._fn()
-            if callable(result):
-                self._cleanup_fn = result
-        except Exception:
-            # 副作用执行失败，回滚依赖
-            self.clear_sources()
-            for source in old_sources:
-                source._add_owned(self)
-            self._sources = old_sources
-            raise
-        finally:
-            _current_owner = prev_owner
-
-        # 从旧依赖中移除此 effect
-        for source in old_sources - self._sources:
-            source._remove_owned(self)
-
-        # 向新依赖注册此 effect
-        for source in self._sources:
-            source._add_owned(self)
+        result = self._track(self._fn)
+        if callable(result):
+            self._cleanup_fn = result
 
 
 def create_effect(fn: Callable[[], None], *, detached: bool = False) -> Callable[[], None]:

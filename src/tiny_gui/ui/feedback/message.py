@@ -9,12 +9,14 @@ from typing import Callable, List, Optional, Tuple, Union
 
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...theme import theme_manager
+from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
-from ..enums import MessagePosition, MessageType
+from ..display.icons import Close
+from ..enums import MessagePosition
 from ..overlay.component import OverlayComponent
 from ._items import MessageItem
+from ._type_style import icon_for_type
 
 
 class Message(OverlayComponent):
@@ -194,32 +196,13 @@ class Message(OverlayComponent):
     def _create_message_parts(self, msg: MessageItem) -> List[Component]:
         from ..display import Text
 
-        icons = {
-            MessageType.SUCCESS: CheckCircle,
-            MessageType.WARNING: ExclamationCircle,
-            MessageType.ERROR: CloseCircle,
-            MessageType.INFO: InfoCircle,
-        }
-
-        type_mapping = {
-            MessageType.SUCCESS: "success",
-            MessageType.WARNING: "warning",
-            MessageType.ERROR: "error",
-            MessageType.INFO: "info",
-        }
-
         msg_type = msg.type
-        icon_fn = icons.get(msg_type, InfoCircle)
-        text_type = type_mapping.get(msg_type, "info")
-
-        icon_size = theme_manager.current_theme.font_size_xl
-        type_colors = {
-            "success": theme_manager.current_theme.success,
-            "warning": theme_manager.current_theme.warning,
-            "error": theme_manager.current_theme.error,
-            "info": theme_manager.current_theme.info,
-        }
-        icon = icon_fn(size=icon_size, color=type_colors.get(text_type, theme_manager.current_theme.info))
+        icon_fn = icon_for_type(msg_type)
+        assert icon_fn is not None
+        icon = icon_fn(
+            size=theme_manager.current_theme.font_size_xl,
+            color=resolve_type_color(msg_type, default_token="info"),
+        )
 
         parts = {
             "icon": icon,

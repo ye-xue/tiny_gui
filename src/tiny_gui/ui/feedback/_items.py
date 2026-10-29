@@ -11,6 +11,7 @@ from ..enums import ComponentType
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     from ...core.animation import AnimationController, CurvedAnimation
+    from ..display.icon import Icon
 
 
 class TransientItem:
@@ -81,6 +82,9 @@ class NotificationItem(TransientItem):
         super().__init__(type=type, duration=duration, on_close=on_close)
         self.title = title
         self.message = message
+        # 类型图标在 append 时惰性缓存，render 每帧只更新颜色（不重建组件）
+        self.icon: Optional["Icon"] = None
+        self.icon_type: Optional[ComponentType] = None
 
 
 __all__ = ["TransientItem", "MessageItem", "NotificationItem"]

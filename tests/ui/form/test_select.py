@@ -569,6 +569,24 @@ class TestSelectTriggerTheme:
         s._rebuild_trigger()
         assert s._trigger.border_color == theme_manager.current_theme.primary
 
+    def test_hover_syncs_in_place_without_rebuilding_trigger(self):
+        """悬停只同步颜色/文本，不重建 trigger 整棵子树"""
+        from tiny_gui.theme import theme_manager
+
+        s = Select(options=["A"])
+        trigger_before = s._trigger
+        text_before = s._trigger_text
+
+        s._handle_mouse_enter(None)
+        assert s._trigger is trigger_before
+        assert s._trigger_text is text_before
+        assert s._trigger.border_color == theme_manager.current_theme.primary
+
+        s._handle_mouse_leave(None)
+        assert s._trigger is trigger_before
+        assert s._trigger_text is text_before
+        assert s._trigger.border_color == theme_manager.current_theme.border
+
     def test_listener_removed_on_unmount(self):
         from tiny_gui.theme import theme_manager
 

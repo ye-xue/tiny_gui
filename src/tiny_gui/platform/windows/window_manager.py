@@ -37,7 +37,7 @@ from ctypes import (
     windll,
     wintypes,
 )
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, Tuple
 
 from ...core import Rect
 from ...core.logger import logger
@@ -413,6 +413,63 @@ user32.TrackMouseEvent.restype = wintypes.BOOL
 # 定义窗口过程函数类型
 WNDPROC = CFUNCTYPE(ctypes.c_long, wintypes.HWND, c_uint, wintypes.WPARAM, wintypes.LPARAM)
 
+
+def create_message_window(
+    class_name: str,
+    window_proc: Optional[Callable[..., Any]] = None,
+    *,
+    window_name: Optional[str] = None,
+) -> Tuple[Optional[int], Optional[Any]]:
+    """创建隐藏消息窗口（托盘 / 全局快捷键 / 唤醒窗口共用）。
+
+    Args:
+        class_name: 唯一窗口类名（重复注册会失败，调用方需保证实例唯一）
+        window_proc: 窗口过程；None 使用 DefWindowProc
+        window_name: 窗口标题（调试用）
+
+    Returns:
+        (hwnd, wnd_proc_ref)；失败时 hwnd=None。wnd_proc_ref 需由调用方持有防 GC。
+    """
+    h_instance = kernel32.GetModuleHandleW(None)
+    proc_ref = None
+    if window_proc is None:
+        proc_value = cast(user32.DefWindowProcW, c_void_p).value
+    else:
+        proc_ref = WNDPROC(window_proc)
+        proc_value = cast(proc_ref, c_void_p).value
+
+    wc = WNDCLASSEXW()
+    wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+    wc.style = 0
+    wc.lpfnWndProc = proc_value
+    wc.cbClsExtra = 0
+    wc.cbWndExtra = 0
+    wc.hInstance = h_instance
+    wc.hIcon = None
+    wc.hCursor = None
+    wc.hbrBackground = None
+    wc.lpszMenuName = None
+    wc.lpszClassName = class_name
+    wc.hIconSm = None
+
+    if not user32.RegisterClassExW(ctypes.byref(wc)):
+        logger.error(
+            "RegisterClassExW failed for message window class %s (err=%s)",
+            class_name,
+            kernel32.GetLastError(),
+        )
+        return None, None
+
+    hwnd = user32.CreateWindowExW(
+        0, class_name, window_name, 0, 0, 0, 0, 0, None, None, ctypes.c_void_p(h_instance), None
+    )
+    if not hwnd:
+        logger.error("CreateWindowExW failed for message window (err=%s)", kernel32.GetLastError())
+        user32.UnregisterClassW(class_name, h_instance)
+        return None, None
+
+    return hwnd, proc_ref
+
 # 显示器枚举回调类型
 MONITORENUMPROC = CFUNCTYPE(
     wintypes.BOOL, c_void_p, c_void_p, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
@@ -464,7 +521,7 @@ class WindowsWindowManager:
         self._window_procs = {}  # 存储每个窗口类的 WNDPROC 引用，防止 GC
         self._class_names = set()  # 已注册的窗口类名
         self._windows = {}  # {hwnd: WindowsWindow} WndProc 路由表
-        self._dpi_scale = 1.0  # DPI 缩放比例（系统级缓存）
+        self._dpi_scale = 1.0  # DPI 缩放兜底缓存（各窗口实时查询结果写入；查询失败时使用最近一次值）
 
         # ✅ 注意：不再在 __init__ 中设置全局定时器调度器
         # 每个窗口应该在 Window.run() 中设置自己的定时器管理器

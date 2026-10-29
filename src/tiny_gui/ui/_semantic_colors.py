@@ -25,6 +25,8 @@ _TYPE_TOKEN = {
     ComponentType.WARNING: "warning",
     ComponentType.ERROR: "error",
     ComponentType.INFO: "info",
+    # 确认类交互（如 Dialog CONFIRM）使用 warning 语义色
+    ComponentType.CONFIRM: "warning",
 }
 
 

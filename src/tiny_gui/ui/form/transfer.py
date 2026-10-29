@@ -4,7 +4,7 @@ Transfer 穿梭框组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Set, Tuple
+from typing import Callable, List, NamedTuple, Optional, Set, Tuple
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -22,6 +22,17 @@ class TransferItem:
     key: str
     label: str
     disabled: bool = False
+
+
+class _PanelGeometry(NamedTuple):
+    """左右面板 / 中间按钮区 / 滚动条的统一几何。"""
+
+    panel_w: float
+    header_h: float
+    item_h: float
+    list_h: float
+    gap_w: float
+    scrollbar_w: float
 
 
 class Transfer(Component):
@@ -50,6 +61,8 @@ class Transfer(Component):
 
     _HEADER_H = 36
     _ITEM_H = 28
+    _GAP_W = 44
+    _SCROLLBAR_W = 6
 
     @property
     def value(self) -> List[str]:
@@ -120,6 +133,17 @@ class Transfer(Component):
     def _panel_list_height(self) -> float:
         return self.height - self._HEADER_H
 
+    def _panel_geometry(self) -> _PanelGeometry:
+        """统一几何：面板宽度 / 表头 / 行高 / 列表高度 / 间距 / 滚动条宽度。"""
+        return _PanelGeometry(
+            panel_w=(self.width - self._GAP_W) / 2,
+            header_h=float(self._HEADER_H),
+            item_h=float(self._ITEM_H),
+            list_h=self._panel_list_height(),
+            gap_w=float(self._GAP_W),
+            scrollbar_w=float(self._SCROLLBAR_W),
+        )
+
     def _get_left_content_height(self) -> float:
         return len(self._get_left_items()) * self._ITEM_H
 
@@ -157,13 +181,12 @@ class Transfer(Component):
             return
         local_x, local_y = event.local_x, event.local_y
 
-        panel_w = (self.width - 44) / 2
-        header_h = self._HEADER_H
-        item_h = self._ITEM_H
+        geo = self._panel_geometry()
+        panel_w, header_h, item_h = geo.panel_w, geo.header_h, geo.item_h
 
         if self._scrollbar_dragging:
             delta = local_y - self._scrollbar_drag_start
-            panel_h = self._panel_list_height()
+            panel_h = geo.list_h
             if self._scrollbar_dragging == "left":
                 track_h = max(panel_h - 4, 1)
                 content_h = self._get_left_content_height()
@@ -185,7 +208,7 @@ class Transfer(Component):
             self.request_repaint()
             return
 
-        panel_list_h = self._panel_list_height()
+        panel_list_h = geo.list_h
 
         found = None
         if local_y > header_h and local_y < header_h + panel_list_h:
@@ -194,7 +217,7 @@ class Transfer(Component):
                 idx = int((local_y - header_h + self._scroll_offset_left) / item_h)
                 if 0 <= idx < len(items) and not items[idx].disabled:
                     found = ("left", idx)
-            elif local_x > panel_w + 44:
+            elif local_x > panel_w + geo.gap_w:
                 items = self._get_right_items()
                 idx = int((local_y - header_h + self._scroll_offset_right) / item_h)
                 if 0 <= idx < len(items) and not items[idx].disabled:
@@ -218,15 +241,11 @@ class Transfer(Component):
             return
         local_x, local_y = event.local_x, event.local_y
 
-        panel_w = (self.width - 44) / 2
-        header_h = self._HEADER_H
-        item_h = self._ITEM_H
+        geo = self._panel_geometry()
+        panel_w, header_h, item_h = geo.panel_w, geo.header_h, geo.item_h
 
-        gap_center_x = panel_w + 22
-        btn_w = 28
+        gap_center_x = panel_w + geo.gap_w / 2
         btn_h = 28
-        btn_cx = gap_center_x
-        btn_cx - btn_w / 2
 
         btn_y_top = self.height / 2 - 32
         btn_y_bot = btn_y_top + 36
@@ -239,14 +258,14 @@ class Transfer(Component):
                 self._move_to_left()
                 return
 
-        panel_list_h = self._panel_list_height()
-        scrollbar_w = 6
+        panel_list_h = geo.list_h
+        scrollbar_w = geo.scrollbar_w
 
         if local_y > header_h and local_y < header_h + panel_list_h:
             if local_x > panel_w - scrollbar_w - 1 and local_x < panel_w:
                 self._start_scrollbar_drag("left", local_y)
                 return
-            if local_x > panel_w + 44 + panel_w - scrollbar_w - 1 and local_x < panel_w + 44 + panel_w:
+            if local_x > panel_w + geo.gap_w + panel_w - scrollbar_w - 1 and local_x < panel_w + geo.gap_w + panel_w:
                 self._start_scrollbar_drag("right", local_y)
                 return
 
@@ -260,7 +279,7 @@ class Transfer(Component):
                     else:
                         self._left_checked.add(key)
                     self.request_repaint()
-            elif local_x > panel_w + 44 and local_x < panel_w + 44 + panel_w - scrollbar_w:
+            elif local_x > panel_w + geo.gap_w and local_x < panel_w + geo.gap_w + panel_w - scrollbar_w:
                 items = self._get_right_items()
                 idx = int((local_y - header_h + self._scroll_offset_right) / item_h)
                 if 0 <= idx < len(items) and not items[idx].disabled:
@@ -285,8 +304,9 @@ class Transfer(Component):
             return
         local_x, local_y = event.local_x, event.local_y
 
-        panel_w = (self.width - 44) / 2
-        header_h = self._HEADER_H
+        geo = self._panel_geometry()
+        panel_w = geo.panel_w
+        header_h = geo.header_h
 
         if local_y < header_h:
             return
@@ -298,7 +318,7 @@ class Transfer(Component):
             self._scroll_offset_left -= delta * scroll_step
             self._clamp_scroll_left()
             event.stop_propagation()
-        elif local_x > panel_w + 44:
+        elif local_x > panel_w + geo.gap_w:
             self._scroll_offset_right -= delta * scroll_step
             self._clamp_scroll_right()
             event.stop_propagation()
@@ -333,7 +353,8 @@ class Transfer(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        panel_w = (self.width - 44) / 2
+        geo = self._panel_geometry()
+        panel_w = geo.panel_w
         side = "left"
         self._render_panel(
             context, 0, self._get_left_items(), self._titles[0], self._left_checked, self._scroll_offset_left, side
@@ -341,7 +362,7 @@ class Transfer(Component):
         side = "right"
         self._render_panel(
             context,
-            panel_w + 44,
+            panel_w + geo.gap_w,
             self._get_right_items(),
             self._titles[1],
             self._right_checked,
@@ -360,10 +381,11 @@ class Transfer(Component):
         scroll_offset: float,
         side: str,
     ):
-        header_h = self._HEADER_H
-        item_h = self._ITEM_H
-        panel_w_size = (self.width - 44) / 2
-        panel_list_h = self.height - header_h
+        geo = self._panel_geometry()
+        header_h = geo.header_h
+        item_h = geo.item_h
+        panel_w_size = geo.panel_w
+        panel_list_h = geo.list_h
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         # antd 语义：面板始终 colorBgContainer
@@ -483,7 +505,7 @@ class Transfer(Component):
             return
 
         header_h = self._HEADER_H
-        scrollbar_w = 6
+        scrollbar_w = self._SCROLLBAR_W
         scrollbar_margin = 2
         sb_x = px + panel_w_size - scrollbar_w - scrollbar_margin
         sb_y = header_h + 2
@@ -518,7 +540,7 @@ class Transfer(Component):
         has_left = len(self._left_checked) > 0 and self.enabled
         has_right = len(self._right_checked) > 0 and self.enabled
 
-        gap_center_x = panel_w + 22
+        gap_center_x = panel_w + self._GAP_W / 2
 
         for i, (active, icon_class) in enumerate(
             [
@@ -545,7 +567,7 @@ class Transfer(Component):
             )
 
             arrow_s = 14
-            arrow_x = panel_w + 22 - arrow_s / 2
+            arrow_x = panel_w + self._GAP_W / 2 - arrow_s / 2
             arrow_y = self.height / 2 - 32 + i * 36 + (btn_h - arrow_s) / 2
             icon = icon_class(size=arrow_s, color=icon_color)
             icon.parent = self

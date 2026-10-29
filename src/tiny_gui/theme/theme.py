@@ -100,6 +100,38 @@ class Theme:
     info_light9: Color
     info_dark2: Color
 
+    # === 同构语义色组（_assign_semantic 赋值；注解供 mypy 与 IDE）===
+    success: Color
+    success_bg: Color
+    success_bg_hover: Color
+    success_border: Color
+    success_border_hover: Color
+    success_hover: Color
+    success_active: Color
+    success_text_hover: Color
+    success_text: Color
+    success_text_active: Color
+    warning: Color
+    warning_bg: Color
+    warning_bg_hover: Color
+    warning_border: Color
+    warning_border_hover: Color
+    warning_hover: Color
+    warning_active: Color
+    warning_text_hover: Color
+    warning_text: Color
+    warning_text_active: Color
+    info: Color
+    info_bg: Color
+    info_bg_hover: Color
+    info_border: Color
+    info_border_hover: Color
+    info_hover: Color
+    info_active: Color
+    info_text_hover: Color
+    info_text: Color
+    info_text_active: Color
+
     # === default 类型专属系列 ===
     default_color: Color
     default_bg: Color
@@ -146,6 +178,19 @@ class Theme:
                 value = Color.from_hex(value)
             setattr(self, key, value)
 
+    def _assign_semantic(self, prefix: str, palette) -> None:
+        """赋值同构语义色组（success / warning / info 共用同一 token 布局）。"""
+        setattr(self, f"{prefix}_bg", palette[1])
+        setattr(self, f"{prefix}_bg_hover", palette[2])
+        setattr(self, f"{prefix}_border", palette[3])
+        setattr(self, f"{prefix}_border_hover", palette[4])
+        setattr(self, f"{prefix}_hover", palette[4])
+        setattr(self, prefix, palette[6])
+        setattr(self, f"{prefix}_active", palette[7])
+        setattr(self, f"{prefix}_text_hover", palette[8])
+        setattr(self, f"{prefix}_text", palette[9])
+        setattr(self, f"{prefix}_text_active", palette[10])
+
     def _derive(self):
         seeds = self._seeds
 
@@ -167,31 +212,12 @@ class Theme:
         self.primary_text = primary[9]
         self.primary_text_active = primary[10]
 
-        # === Success 系列 ===
-        self.success_bg = success[1]
-        self.success_bg_hover = success[2]
-        self.success_border = success[3]
-        self.success_border_hover = success[4]
-        self.success_hover = success[4]
-        self.success = success[6]
-        self.success_active = success[7]
-        self.success_text_hover = success[8]
-        self.success_text = success[9]
-        self.success_text_active = success[10]
+        # === Success / Warning / Info 系列（同构 token 布局）===
+        self._assign_semantic("success", success)
+        self._assign_semantic("warning", warning)
+        self._assign_semantic("info", info)
 
-        # === Warning 系列 ===
-        self.warning_bg = warning[1]
-        self.warning_bg_hover = warning[2]
-        self.warning_border = warning[3]
-        self.warning_border_hover = warning[4]
-        self.warning_hover = warning[4]
-        self.warning = warning[6]
-        self.warning_active = warning[7]
-        self.warning_text_hover = warning[8]
-        self.warning_text = warning[9]
-        self.warning_text_active = warning[10]
-
-        # === Error 系列 ===
+        # === Error 系列（含 bg_active / hover 的差异槽位）===
         self.error_bg = error[1]
         self.error_bg_hover = error[2]
         self.error_bg_active = error[3]
@@ -203,18 +229,6 @@ class Theme:
         self.error_text_hover = error[8]
         self.error_text = error[9]
         self.error_text_active = error[10]
-
-        # === Info 系列 ===
-        self.info_bg = info[1]
-        self.info_bg_hover = info[2]
-        self.info_border = info[3]
-        self.info_border_hover = info[4]
-        self.info_hover = info[4]
-        self.info = info[6]
-        self.info_active = info[7]
-        self.info_text_hover = info[8]
-        self.info_text = info[9]
-        self.info_text_active = info[10]
 
         # === 中性色 ===
         self.text = neutral["text"]

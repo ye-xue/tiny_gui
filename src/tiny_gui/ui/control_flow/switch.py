@@ -135,8 +135,6 @@ class Switch(_SingleChildControlFlow):
         self._cases = []
         self._fallback = None
         # 子组件统一存放在基类 _children（builder 返回单个 Component）
-        # 当前分支子组件的子树 owner（builder 内 memo/effect 随分支切换销毁）
-        self._child_owner: Optional[Owner] = None
         self._cleanup_fn: Optional[Callable[[], None]] = None
         # 当前命中分支的标识（cases 索引 / _FALLBACK_BRANCH / None 无命中）。
         # 响应式模式下以"命中分支标识是否变化"作为重建判据，而非子组件实例 identity。
@@ -148,23 +146,7 @@ class Switch(_SingleChildControlFlow):
 
     def _build_branch(self, builder, *args, label: str = "Match.builder"):
         """在独立子树 owner 内执行分支 builder，返回 (组件或 None, owner)"""
-        owner = self._create_subtree_owner()
-        try:
-            component = self._run_builder(builder, *args, _owner=owner)
-        except Exception:
-            self._release_subtree_owner(owner)
-            raise
-        if component is None:
-            # 分支放弃：同时释放该次 builder 内创建的节点
-            self._release_subtree_owner(owner)
-            return None, None
-        if not isinstance(component, Component):
-            self._release_subtree_owner(owner)
-            raise TypeError(
-                f"Switch 的 {label} 必须返回 Component 实例（或 None 表示放弃该分支），"
-                f"实际返回: {type(component).__name__}"
-            )
-        return component, owner
+        return self._build_single_child(builder, *args, label=label, allow_none=True)
 
     def _evaluate(self):
         """评估 cases + fallback，返回 (命中分支标识, 分支组件或 None, owner)
@@ -253,13 +235,6 @@ class Switch(_SingleChildControlFlow):
         self._child_owner = owner
 
         self.request_layout()
-
-    def _destroy_child(self):
-        for child in list(self._children):
-            self.remove_child(child)
-
-        self._release_subtree_owner(self._child_owner)
-        self._child_owner = None
 
     def mount(self):
         super().mount()
