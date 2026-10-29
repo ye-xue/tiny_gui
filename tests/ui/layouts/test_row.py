@@ -15,6 +15,7 @@ Row 水平布局组件独立测试
 11. 边界条件
 """
 
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
     BoxConstraints,
     Column,
@@ -413,12 +414,13 @@ class TestRowCrossAxisAlignment:
         assert h == 100
 
     def test_vertical_divider_unbounded_uses_own_height(self):
-        """无限交叉轴下垂直 Divider 使用自身占位高度（不再依赖二次布局兜底）"""
+        """无限交叉轴下垂直 Divider 使用首选可见占位高度（不再依赖二次布局兜底）"""
         row = Row(children=[Divider(direction=DividerDirection.VERTICAL)], padding=0)
         row.layout(BoxConstraints(0, 500, 0, float("inf")))
 
         divider = row._children[0]
-        assert divider.height == 1
+        assert divider.height == theme_manager.current_theme.line_height_base
+        assert divider.height > divider.line_width
 
 
 class TestRowMainAxisSize:

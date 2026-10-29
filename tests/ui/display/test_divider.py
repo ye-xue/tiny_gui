@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock
+
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Divider, Row, Text
 from tiny_gui.ui.enums import DividerDirection
@@ -84,10 +86,11 @@ class TestDividerPreferredSize:
         assert pw == 1  # 0 + 1 + 0
 
     def test_vertical_no_text_min_height(self):
-        """垂直无文字：min_height = 0，高度由父容器决定"""
+        """垂直无文字：无界交叉轴退化高度 = line_height_base（可见占位线）"""
         d = Divider(direction=DividerDirection.VERTICAL)
         pw, ph = d.get_preferred_size()
-        assert ph == 0
+        assert ph == theme_manager.current_theme.line_height_base
+        assert ph > d.line_width
 
     def test_vertical_with_text_width(self):
         """垂直有文字：宽度 = margin_horizontal*2 + text_padding*2 + font_size"""
@@ -99,12 +102,14 @@ class TestDividerPreferredSize:
         assert pw == margin * 2 + text_padding * 2 + font_size
 
     def test_vertical_with_text_min_height(self):
-        """垂直有文字：min_height = text_padding*2 + 字符数*字符高度"""
+        """垂直有文字：min_height = 文字总高 + 上下各一段最小线长"""
         d = Divider(direction=DividerDirection.VERTICAL, text="分割")
         pw, ph = d.get_preferred_size()
         text_padding = d.text_padding  # 4px
-        char_height = theme_manager.current_theme.font_size_base  # 14px
-        assert ph == text_padding * 2 + len("分割") * char_height
+        char_height = theme_manager.current_theme.font_size_base  # 14px（无测量时回退）
+        text_height = text_padding * 2 + len("分割") * char_height
+        assert ph == text_height + text_padding * 4  # 上下各留 text_padding*2 的线长
+        assert ph > text_height
 
 
 class TestDividerLayout:
@@ -137,11 +142,12 @@ class TestDividerLayout:
         assert w == pw
 
     def test_vertical_infinite_height_no_text(self):
-        """垂直无文字分割线在无限高度约束下返回占位高度"""
+        """垂直无文字分割线在无限高度约束下返回可见的占位高度"""
         d = Divider(direction=DividerDirection.VERTICAL)
         w, h = d.layout(BoxConstraints(0, 500, 0, float("inf")))
         assert w == 1  # margin=0 + line_width=1
-        assert h == 1  # 占位高度
+        assert h == theme_manager.current_theme.line_height_base
+        assert h > d.line_width  # 占位高度必须大于线宽，否则线不可见
 
     def test_vertical_infinite_height_with_text(self):
         """垂直有文字分割线在无限高度约束下使用文字最小高度"""
@@ -157,6 +163,34 @@ class TestDividerLayout:
         w, h = d.layout(BoxConstraints(0, 500, 0, 200))
         assert h == 200  # 撑满父容器
         assert h >= pref_h  # 不低于文字最小高度
+
+
+class TestDividerVerticalVisibility:
+    """回归：Row 处于无界高度链路时垂直分割线必须仍绘制出线条"""
+
+    def test_vertical_no_text_draws_line_in_unbounded_row(self):
+        row = Row(children=[Text(text="左"), Divider(direction=DividerDirection.VERTICAL), Text(text="右")])
+        row.layout(BoxConstraints(0, 500, 0, float("inf")))
+
+        divider = row._children[1]
+        ctx = MagicMock()
+        divider.render(ctx)
+
+        assert ctx.draw_rectangle.call_count == 1
+        rect = ctx.draw_rectangle.call_args.args[0]
+        assert rect.height > divider.line_width
+
+    def test_vertical_with_text_draws_top_and_bottom_lines(self):
+        divider = Divider(direction=DividerDirection.VERTICAL, text="分割")
+        divider.layout(BoxConstraints(0, 500, 0, float("inf")))
+
+        ctx = MagicMock()
+        divider.render(ctx)
+
+        assert ctx.draw_rectangle.call_count == 2
+        top_rect, bottom_rect = (call.args[0] for call in ctx.draw_rectangle.call_args_list)
+        assert top_rect.height > 0
+        assert bottom_rect.height > 0
 
 
 class TestDividerSetBounds:

@@ -179,17 +179,15 @@ self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 ```python
 if constraints.max_height != float('inf'):
     height = max(pref_h, constraints.max_height)  # 撑满父容器交叉轴
-elif pref_h > 0:
-    height = pref_h                                # 有文字时的最小高度
 else:
-    height = 1                                     # 无文字的占位高度
+    height = pref_h                                # 无界交叉轴：首选占位高度
 self.width, self.height = constraints.constrain(width, height)  # 约束闭合
 ```
 
 | 场景 | 交叉轴约束 | 返回高度 | 说明 |
 |---|---|---|---|
 | Row 中的垂直 Divider（有限高度） | `max_height = 500` | 500 | 自行撑满可用交叉轴 |
-| Row 中的垂直 Divider（无限高度） | `max_height = inf` | 1（无文字）/ 文字最小高度 | 使用自身首选占位尺寸 |
+| Row 中的垂直 Divider（无限高度） | `max_height = inf` | `line_height_base`（无文字）/ 文字总高 + 上下线长 | 使用可见的首选占位尺寸 |
 | 有文字且有限高度 | `max_height = 200` | 200（不低于文字最小高度） | clamp 到约束范围 |
 
 Divider 不重写 `set_bounds_internal`，也不依赖父容器二次布局——父容器的

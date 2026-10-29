@@ -152,19 +152,25 @@ class Divider(Component):
             height = margin * 2 + content_height
             return (200.0, float(height))
         else:
-            # 垂直分割线：宽度 = margin + 内容 + margin，高度由父容器约束决定
+            # 垂直分割线：宽度 = margin + 内容 + margin
             margin = self.margin_horizontal
             if not self.text:
-                content_width = self.line_width
-                min_height = 0  # 无文字时高度完全由父容器决定
+                content_width = float(self.line_width)
+                # 交叉轴无界时退化为此占位高度（antd 垂直分割线约 1em 的语义）
+                min_height = float(theme_manager.current_theme.line_height_base)
             else:
-                font_size = theme_manager.current_theme.font_size_base
-                content_width = self.text_padding * 2 + font_size
-                # 有文字时计算最小高度：上下padding + 文字竖排高度
-                char_height = font_size  # 近似字符高度
-                min_height = self.text_padding * 2 + len(self.text) * char_height
-            width = margin * 2 + content_width
-            return (float(width), float(min_height))
+                if self._text_metrics is not None:
+                    char_width, char_height = self._text_metrics
+                else:
+                    font_size = float(theme_manager.current_theme.font_size_base)
+                    char_width = char_height = font_size
+                content_width = float(self.text_padding * 2) + char_width
+                text_height = len(self.text) * char_height + self.text_padding * 2
+                # 文字上下各留一段最小线长；默认高度恰等于文字总高时线条长度为 0
+                min_line_length = float(self.text_padding * 2)
+                min_height = text_height + min_line_length * 2
+            width = float(margin * 2) + content_width
+            return (width, min_height)
 
     def _measure_text_metrics(self):
         """布局阶段测量文字并缓存；render 只读缓存（无渲染上下文时估算）"""
@@ -202,13 +208,11 @@ class Divider(Component):
             # 垂直分割线：宽度用首选值，高度撑满父容器（有限约束时）
             width = pref_w
             if constraints.max_height != float("inf"):
-                # 有有限高度约束：撑满父容器（但不低于文字所需最小高度，不超最大约束）
+                # 有限交叉轴：撑满父容器（不超最大约束，不低于首选高度）
                 height = max(pref_h, constraints.max_height)
-            elif pref_h > 0:
-                # 无限高度约束但有文字：使用文字所需最小高度
-                height = pref_h
             else:
-                height = 1
+                # 无界交叉轴（如 Row 处于无界高度链路）：使用首选占位高度
+                height = pref_h
         # 出口统一 clamp 到约束范围（layout 返回值必须落在父约束内）
         self.width, self.height = constraints.constrain(width, height)
         return (self.width, self.height)
