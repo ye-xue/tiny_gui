@@ -3,12 +3,11 @@
 dcomp/d3d11 DLL 加载、IID、vtable 槽位、能力探测与 QueryInterface 辅助。
 """
 
-import ctypes
 from ctypes import POINTER, byref, c_long, c_uint, c_void_p, windll
 from typing import Optional
 
 from ...core.logger import logger
-from .d2d_com import _WIN81_PLUS, GUID, _call_com, com_release
+from .d2d_com import _WIN81_PLUS, GUID, _call_com
 
 # ==================== DLL 加载 ====================
 

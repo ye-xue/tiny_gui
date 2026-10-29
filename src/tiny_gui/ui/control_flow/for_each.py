@@ -166,7 +166,7 @@ class For(Component):
         self._item_map: Dict[Any, Component] = {}
         self._item_source_map: Dict[Any, Any] = {}
         self._item_index_map: Dict[Any, int] = {}
-        # 每个存活 item 的子树 owner：builder 内创建的 memo/effect/resource
+        # 每个存活 item 的子树 owner：builder 内创建的 memo/effect
         # 随行销毁（ADR 0001）
         self._item_owner_map: Dict[Any, Owner] = {}
         self.padding = 0

@@ -8,7 +8,6 @@
 4. 组件默认色随主题切换动态解析（effective_xxx）
 """
 
-from tiny_gui.core import Color
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Text, Window
 from tiny_gui.ui.display import Tag
@@ -28,18 +27,19 @@ class TestThemeSwitchReactivity:
         finally:
             theme_manager.remove_listener(win._on_theme_changed)
 
-    def test_window_theme_changed_clears_bg_cache_and_requests_repaint(self):
+    def test_window_theme_switch_yields_new_bg_color(self):
         win = Window(title="Test", width=400, height=300)
+        original_theme = theme_manager.current_theme
         try:
-            win._cached_bg_color_source = Color.from_hex("#FFFFFF")
-            win._cached_bg_color = Color.from_hex("#FFFFFF")
+            light_bg = win._get_bg_color()
             win.request_repaint = lambda: setattr(win, "_repaint_called", True)
-            win._on_theme_changed("dark")
-            assert win._cached_bg_color_source is None
-            assert win._cached_bg_color is None
+            theme_manager.set_theme("dark")
             assert win._needs_layout is True
             assert getattr(win, "_repaint_called", False) is True
+            assert win._get_bg_color() == theme_manager.current_theme.bg_container
+            assert win._get_bg_color() != light_bg
         finally:
+            theme_manager.set_theme(original_theme.name)
             theme_manager.remove_listener(win._on_theme_changed)
 
     def test_window_removes_listener_on_close(self):

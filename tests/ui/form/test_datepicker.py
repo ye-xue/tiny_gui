@@ -64,10 +64,6 @@ class TestDatePicker:
         assert h > 0
         assert h == d.effective_height
 
-    def test_effective_input_h_backward_compat(self):
-        d = DatePicker()
-        assert d.effective_input_h == d.effective_height
-
     def test_reactive_value_binding(self):
         value, set_value = create_signal("2024-06-15")
         d = DatePicker(value=value)

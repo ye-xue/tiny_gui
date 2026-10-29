@@ -7,14 +7,11 @@ _VirtualScrollContainer 虚拟滚动容器基类
 - scrollbar 创建与接线
 - 鼠标滚轮处理
 - scrollbar 滚动回调
-- clip-rect 渲染惯用法
-- find_component_at 中 scrollbar 优先检查
 """
 
 from typing import Tuple, Union
 
 from ...core.events import EventType
-from ...platform.rendering import IGraphicsContext
 from ..attributes import reactive_attr
 from ..core import Component
 from ..enums import ScrollbarMode, ScrollPhysics
@@ -169,48 +166,3 @@ class _VirtualScrollContainer(Component):
 
         if self.hit_test(event.mouse.x, event.mouse.y):
             self._handle_mouse_wheel(event)
-
-    # ===== 渲染辅助 =====
-
-    def _render_with_clip(self, context: IGraphicsContext, render_items):
-        """统一的 clip-rect 渲染惯用法：裁剪 → 遍历可见项 → 恢复 → 渲染 scrollbar。
-
-        由 paint() 完成 translate(offset_x, offset_y) 后调用，处于局部坐标系。
-        """
-        context.save_clip()
-        context.clip_rect(0, 0, self.width, self.height)
-
-        for item in render_items:
-            if not item.visible:
-                continue
-            if item.offset_y + item.height < 0 or item.offset_y > self.height:
-                continue
-            item.paint(context)
-
-        context.restore_clip()
-
-        if self.scrollbar and self.scrollbar.visible:
-            self.scrollbar.paint(context)
-
-    def _find_component_at_with_scrollbar(self, x: float, y: float, hit_items):
-        """统一的 find_component_at：scrollbar 优先 → 遍历可见项 → 回退 self。"""
-        if not self.visible or not self.contains_point(x, y):
-            return None
-
-        if self.scrollbar and self.scrollbar.visible:
-            child_x = x - self.scrollbar.offset_x
-            child_y = y - self.scrollbar.offset_y
-            result = self.scrollbar.find_component_at(child_x, child_y)
-            if result:
-                return result
-
-        for item in reversed(hit_items):
-            if not item.visible:
-                continue
-            child_x = x - item.offset_x
-            child_y = y - item.offset_y
-            result = item.find_component_at(child_x, child_y)
-            if result:
-                return result
-
-        return self

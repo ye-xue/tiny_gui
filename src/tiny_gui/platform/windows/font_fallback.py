@@ -6,15 +6,13 @@ Windows GDI 字体回退 (Font Fallback) 工具
 """
 
 import ctypes
-from ctypes import byref, c_void_p, windll, wintypes
+from ctypes import c_void_p, windll
 from functools import lru_cache
 from typing import Dict, Optional, Tuple
 
 from ...core import DEFAULT_FALLBACK_FAMILIES, Font
 from ...core.text_utils import (
     find_emoji_font,
-    get_cluster_boundaries,
-    snap_to_cluster_boundary,
     split_into_clusters,
 )
 

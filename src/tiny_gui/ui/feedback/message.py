@@ -58,7 +58,6 @@ class Message(OverlayComponent):
 
         # 纯内部状态（无 property）
         self._items: List[MessageItem] = []
-        self._layout_dirty = False
         # 服务在条目真正移除（退出动画结束）后收到通知，用于提升等待队列
         self.on_item_removed: Optional[Callable[[MessageItem], None]] = None
 
@@ -415,19 +414,6 @@ class Message(OverlayComponent):
             return None
 
         children: List[Component] = self.children
-
-        # 确保布局已更新
-        if children and hasattr(self, "layout"):
-            if self._layout_dirty:
-                if self.width == 0 and self.height == 0:
-                    constraints = BoxConstraints.expand()
-                else:
-                    constraints = BoxConstraints.loose(self.width, self.height)
-
-                width, height = self.layout(constraints)
-                self.width = width
-                self.height = height
-                self._layout_dirty = False
 
         # 检查子组件（从后往前，顶层优先）
         for child in reversed(children):

@@ -164,7 +164,6 @@ class Popover(Component):
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
-        self._hovered = False
         self._child = child
         self._on_show = on_show
         self._on_hide = on_hide
@@ -248,12 +247,10 @@ class Popover(Component):
     # ==================== 触发与显隐 ====================
 
     def _handle_mouse_enter(self, event):
-        self._hovered = True
         if self.trigger == TriggerMode.HOVER:
             self._show_popover()
 
     def _handle_mouse_leave(self, event):
-        self._hovered = False
         if self.trigger == TriggerMode.HOVER:
             self._hide_popover()
 
@@ -281,9 +278,6 @@ class Popover(Component):
             if self._on_hide is not None:
                 self._on_hide()
             self._request_bubble_update()
-
-    def _on_overlay_outside_press(self, x: float, y: float):
-        self._hide_popover()
 
     def on_unmount(self):
         """卸载时销毁浮层（release 后保留的隐藏层也随 owner 级联销毁）。"""
@@ -388,7 +382,3 @@ class Popover(Component):
             line_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, line_height)
             context.draw_text(line, line_rect, content_font, text_color)
             y_cursor += line_height
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

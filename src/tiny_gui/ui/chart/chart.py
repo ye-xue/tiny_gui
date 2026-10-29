@@ -290,7 +290,7 @@ class Chart(Component):
         if self._data and not self._datasets:
             self._datasets = [{"data": list(self._data)}]
 
-    def _get_series_data(self) -> List[List[float]]:
+    def _get_series_data(self) -> List[List[Any]]:
         return [ds.get("data", []) for ds in self._datasets]
 
     def _get_series_color(self, index: int) -> Color:
@@ -325,9 +325,6 @@ class Chart(Component):
             if slice_index < len(slice_colors) and slice_colors[slice_index]:
                 return cast(Color, slice_colors[slice_index])
         return self._colors[slice_index % len(self._colors)]
-
-    def _get_xy_data(self) -> List[List[Any]]:
-        return [ds.get("data", []) for ds in self._datasets]
 
     def _get_scale_config(self, axis: str) -> Dict[str, Any]:
         return cast(Dict[str, Any], self._scales.get(axis, {}))
@@ -522,7 +519,7 @@ class Chart(Component):
         self._hover_point = best
         if best:
             si, pi = best
-            xy_data = self._get_xy_data()
+            xy_data = self._get_series_data()
             if si < len(xy_data) and pi < len(xy_data[si]):
                 pt = xy_data[si][pi]
                 name = self._get_series_name(si)
@@ -551,7 +548,7 @@ class Chart(Component):
         self._hover_point = best
         if best:
             si, pi = best
-            xy_data = self._get_xy_data()
+            xy_data = self._get_series_data()
             if si < len(xy_data) and pi < len(xy_data[si]):
                 pt = xy_data[si][pi]
                 name = self._get_series_name(si)
@@ -1276,7 +1273,7 @@ class Chart(Component):
     # ==================== 散点图 ====================
 
     def _render_scatter(self, context):
-        xy_data_list = self._get_xy_data()
+        xy_data_list = self._get_series_data()
         if not xy_data_list or not xy_data_list[0]:
             return
         all_x, all_y = [], []
@@ -1345,7 +1342,7 @@ class Chart(Component):
     # ==================== 气泡图 ====================
 
     def _render_bubble(self, context):
-        xy_data_list = self._get_xy_data()
+        xy_data_list = self._get_series_data()
         if not xy_data_list or not xy_data_list[0]:
             return
         all_x, all_y, all_r = [], [], []

@@ -569,93 +569,6 @@ class Text(Component):
             prefix_sums.append(prefix_sums[-1] + len(line))
         self._line_prefix_sums = prefix_sums
 
-    def _wrap_text(self, text_str: str, context: "IGraphicsContext", max_width: float) -> list:
-        """
-        将文本按最大宽度分行（支持手动换行符）
-
-        Args:
-            text_str: 原始文本
-            context: 图形上下文
-            max_width: 最大宽度（逻辑像素）
-
-        Returns:
-            分行后的文本列表
-        """
-        if not self.wrap or not hasattr(context, "measure_text"):
-            return text_str.split("\n")
-
-        font = Font(size=self.effective_font_size, weight=700 if self.bold else 400)
-        all_lines = []
-
-        # ✅ 首先按换行符分割成段落
-        paragraphs = text_str.split("\n")
-
-        for paragraph in paragraphs:
-            # 对每个段落进行自动换行处理
-            if not paragraph:
-                # 空行（连续的\n）
-                all_lines.append("")
-                continue
-
-            lines = []
-            current_line = ""
-
-            # ✅ 修复数字/字母被拆分的问题：按自然断点分割，而不是按单个字符
-            # 策略：
-            # 1. 如果有空格，按空格分割（英文单词）
-            # 2. 如果没有空格，但包含中文，按字符分割（中文每个字符独立）
-            # 3. 如果没有空格且不含中文，保持为完整字符串（数字、字母等）
-
-            if " " in paragraph:
-                # 有空格，按空格分割
-                words = paragraph.split(" ")
-            elif any("\u4e00" <= c <= "\u9fff" for c in paragraph):
-                # 包含中文，按字符分割
-                words = list(paragraph)
-            else:
-                # 纯英文/数字，保持完整不换行
-                words = [paragraph]
-
-            for word in words:
-                # 测试当前行加上这个词的宽度
-                test_line = current_line + (" " if current_line and " " in paragraph else "") + word
-                test_width, _ = context.measure_text(test_line, font)
-
-                if test_width <= max_width:
-                    # 可以放入当前行
-                    current_line = test_line
-                else:
-                    # 需要换行
-                    if current_line:
-                        lines.append(current_line)
-
-                    # 如果单个词就超过最大宽度，强制截断
-                    word_width, _ = context.measure_text(word, font)
-                    if word_width > max_width and len(word) > 1:
-                        # 逐字符分割长词
-                        char_line = ""
-                        for char in word:
-                            test_char_line = char_line + char
-                            char_width, _ = context.measure_text(test_char_line, font)
-                            if char_width <= max_width:
-                                char_line = test_char_line
-                            else:
-                                if char_line:
-                                    lines.append(char_line)
-                                char_line = char
-                        current_line = char_line
-                    else:
-                        current_line = word
-
-            # 添加段落的最后一行
-            if current_line:
-                lines.append(current_line)
-
-            # 将当前段落的所有行添加到总列表中
-            all_lines.extend(lines)
-
-        return all_lines if all_lines else [text_str]
-
     def _get_text(self) -> str:
         """获取实际文本字符串"""
         return str(self.text)
@@ -1012,9 +925,6 @@ class Text(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""
-        # 获取文本值
-        str(self.text)
-
         # ✅ effective_color 现在直接返回 Color 实例
         color_obj = self.effective_color
 

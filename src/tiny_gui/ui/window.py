@@ -238,11 +238,6 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # 组件 paint 中据此跳过完全在窗口外的子树（None = 不剔除）
         self._paint_clip_size: Optional[tuple] = None
 
-        # ✅ 背景色缓存：避免每帧重复构造。
-        # theme_manager.current_theme.bg_container 在主题切换时返回新 Color 实例，按 Color 相等性比对失效。
-        self._cached_bg_color_source: Optional[Color] = None
-        self._cached_bg_color: Optional[Color] = None
-
         # ✅ 主题切换监听：set_theme() 后强制整窗重布局 + 重绘
         theme_manager.add_listener(self._on_theme_changed)
 
@@ -561,7 +556,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         return list(self.overlay_host.base_layer.children)
 
     def add_child(self, child: Component):
-        """添加内容子组件（浮层请走 push / show_overlay）。"""
+        """添加内容子组件（浮层请用 Overlay / show_overlay）。"""
         self.overlay_host.add_content(child)
 
     def insert_child(self, index: int, child: Component):
@@ -604,7 +599,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         services = getattr(self, "_services", None)
         if services is not None:
             services.dispose()
-        # 根组件可能尚未挂载（测试/嵌入式场景）但后代已被 push 主动挂载：
+        # 根组件可能尚未挂载（测试/嵌入式场景）但后代已被 adopt 主动挂载：
         # 仍要闭合这些组件的生命周期，避免浮层定时器/订阅泄漏。
         if not self._is_mounted:
 
@@ -1047,20 +1042,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             _notify_component(child)
 
     def _get_bg_color(self) -> Color:
-        """获取背景色 Color 对象（按 Color 相等性缓存，主题切换时自动失效）"""
-        # ✅ theme_manager.current_theme.bg_container 已是 Color 实例，无需 Color.from_hex 转换
-        bg_color = theme_manager.current_theme.bg_container
-        if self._cached_bg_color_source != bg_color:
-            self._cached_bg_color_source = bg_color
-            self._cached_bg_color = bg_color
-        if self._cached_bg_color is None:
-            return bg_color
-        return self._cached_bg_color
+        """获取背景色 Color 对象（主题 token 已是 Color 实例）"""
+        return theme_manager.current_theme.bg_container
 
     def _on_theme_changed(self, theme_name: str):
-        """主题切换回调：清空缓存并强制整窗重布局 + 重绘（对齐 antd ConfigProvider 行为）"""
-        self._cached_bg_color_source = None
-        self._cached_bg_color = None
+        """主题切换回调：强制整窗重布局 + 重绘（对齐 antd ConfigProvider 行为）"""
         self._needs_layout = True
         self._force_remeasure = True
         self.request_repaint()

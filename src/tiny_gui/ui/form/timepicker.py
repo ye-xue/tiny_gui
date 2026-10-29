@@ -163,15 +163,6 @@ class _TimePickerBase(_BasePicker):
             selection["period"] = 0 if base.hour < 12 else 1
         return selection
 
-    def _time_column_count(self) -> int:
-        count = 2
-        if self._show_seconds:
-            count += 1
-        if self._show_period:
-            count += 1
-        return count
-
-
 class TimePicker(_TimePickerBase):
     """时间选择器组件。
 

@@ -158,7 +158,3 @@ class Timeline(Component):
                 y += theme_manager.current_theme.font_size_xs + 4
 
             y += 8
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

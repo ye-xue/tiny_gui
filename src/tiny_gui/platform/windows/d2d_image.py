@@ -11,7 +11,6 @@ from collections import OrderedDict
 from ctypes import POINTER, byref, c_long, c_ubyte, c_uint, c_void_p, windll
 
 from ...core.logger import logger
-from . import d2d_com as _com
 from .d2d_com import (
     CLSID_WICImagingFactory,
     GUID_WICPixelFormat32bppPBGRA,
@@ -49,7 +48,6 @@ def _parse_bmp_to_bgra(bmp_bytes):
         return 0, 0, b""
 
     data_offset = struct.unpack_from("<I", bmp_bytes, 10)[0]
-    struct.unpack_from("<I", bmp_bytes, 14)[0]
     width = struct.unpack_from("<i", bmp_bytes, 18)[0]
     height = abs(struct.unpack_from("<i", bmp_bytes, 22)[0])
     top_down = struct.unpack_from("<i", bmp_bytes, 22)[0] < 0

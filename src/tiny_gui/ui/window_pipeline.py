@@ -306,7 +306,7 @@ class WindowRenderPipeline:
         try:
             if enable_perf:
                 t0 = time.perf_counter()
-            # 背景色：使用缓存的 Color 对象，避免每帧 from_hex + from_rgb 构造
+            # 背景色：直接取主题 token（已是 Color 实例）
             context.clear(window._get_bg_color())
             if enable_perf:
                 timings["clear_background"] = (time.perf_counter() - t0) * 1000
@@ -403,8 +403,8 @@ class WindowRenderPipeline:
         if layout_ran:
             renderer.mark_all_layers_dirty(hwnd)
 
-        # BASE_LAYER + 栈内每个条目一层（自底向上）；出栈保留的隐藏层不声明，
-        # 其表面由渲染器回收（再次 push 时重建）
+        # BASE_LAYER + 活动命名层（自底向上）；空层或仅含隐藏条目的层不声明，
+        # 其表面由渲染器回收（条目再次 adopt 时按当前层语义重建）
         visual_layers = window.overlay_host._visual_layers()
 
         # 声明本帧视觉组：渲染器内部 diff 组集合/顺序并快照脏状态

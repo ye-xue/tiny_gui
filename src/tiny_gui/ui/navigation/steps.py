@@ -321,7 +321,3 @@ class Steps(Component):
                 line_end = step_h * (i + 1) + circle_r + 4 - circle_r - 4
                 line_color = primary_color if status == "finished" else border_color
                 context.draw_line(line_x, line_start, line_x, line_end, line_color, 2)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

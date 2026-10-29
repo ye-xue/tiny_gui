@@ -27,8 +27,7 @@ import pytest
 
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import BoxConstraints, Column, Component, Container, Dialog, Text, Window
-from tiny_gui.ui.feedback._overlay_base import OverlayComponent
+from tiny_gui.ui import BoxConstraints, Column, Component, Container, Dialog, OverlayComponent, Text, Window
 
 pytestmark = pytest.mark.characterization
 

@@ -60,38 +60,23 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {**control[large], "height": theme.tag_height_large},
         },
         "select": {
-            small: {
-                "height": theme.height_small,
-                "font_size": theme.font_size_sm,
-                "item_height": theme.option_height_small,
-            },
-            default: {
-                "height": theme.height_default,
-                "font_size": theme.font_size_base,
-                "item_height": theme.option_height,
-            },
-            large: {
-                "height": theme.height_large,
-                "font_size": theme.font_size_lg,
-                "item_height": theme.option_height_large,
-            },
+            small: {**control[small], "item_height": theme.option_height_small},
+            default: {**control[default], "item_height": theme.option_height},
+            large: {**control[large], "item_height": theme.option_height_large},
         },
         "picker": {
             small: {
-                "height": theme.height_small,
-                "font_size": theme.font_size_sm,
+                **control[small],
                 "option_height": theme.option_height_small,
                 "column_width": theme.time_column_width_small,
             },
             default: {
-                "height": theme.height_default,
-                "font_size": theme.font_size_base,
+                **control[default],
                 "option_height": theme.option_height,
                 "column_width": theme.time_column_width,
             },
             large: {
-                "height": theme.height_large,
-                "font_size": theme.font_size_lg,
+                **control[large],
                 "option_height": theme.option_height_large,
                 "column_width": theme.time_column_width_large,
             },

@@ -124,7 +124,7 @@ class Provider(_SingleChildControlFlow):
         self._child_builder = None
         self._node = None
         # 子组件统一存放在基类 _children（单 child builder）
-        # 当前子树的 owner（builder 内 memo/resource 随重建销毁）
+        # 当前子树的 owner（builder 内 memo/effect 随重建销毁）
         self._child_owner: Optional[Owner] = None
 
         # property 参数走 setter（context 有类型校验，必须先赋值）
@@ -152,7 +152,7 @@ class Provider(_SingleChildControlFlow):
 
         # builder 构造 + 子组件挂载均在派生节点作用域内执行
         # （_effective_context_node 返回派生节点，_run_builder / _mount_child
-        # 自动恢复该作用域）；builder 内部的 memo/resource 归属本次子树
+        # 自动恢复该作用域）；builder 内部的 memo/effect 归属本次子树
         # owner（ADR 0001）
         owner = self._create_subtree_owner()
         try:

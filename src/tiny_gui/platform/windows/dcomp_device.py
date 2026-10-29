@@ -4,7 +4,6 @@ D3D11 设备（硬件优先、WARP 回退）→ IDXGIDevice → ID2D1Device →
 IDCompositionDesktopDevice；进程内共享，支持设备丢失后重建。
 """
 
-import ctypes
 from ctypes import POINTER, byref, c_long, c_void_p
 from typing import Optional, Tuple
 

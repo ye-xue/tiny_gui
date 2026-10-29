@@ -331,7 +331,3 @@ class Tag(Component):
                     )
                 self._close_icon.color = icon_color
                 self._close_icon.paint(context)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

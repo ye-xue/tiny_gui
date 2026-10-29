@@ -13,8 +13,7 @@ ADR 0004 §5 不变量 1/2/6：每个组件有 ``logical_parent``（声明关系
 
 from tiny_gui.core import create_context, use_context
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import BoxConstraints, Column, Component, Padding, Provider, Text, Window
-from tiny_gui.ui.feedback._overlay_base import OverlayComponent
+from tiny_gui.ui import BoxConstraints, Column, Component, OverlayComponent, Padding, Provider, Text, Window
 
 CTX = create_context("default")
 

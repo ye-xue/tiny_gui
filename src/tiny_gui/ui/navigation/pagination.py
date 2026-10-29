@@ -384,7 +384,3 @@ class Pagination(Component):
                 tw, th = self._measure_text(label, self.effective_font_size)
                 text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2, tw, th)
                 context.draw_text(label, text_rect, btn_font, text_color)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

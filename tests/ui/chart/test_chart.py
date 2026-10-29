@@ -862,7 +862,7 @@ class TestInternalMethods:
         assert len(pts) == 1
         assert pts[0][0] == 50  # 居中
 
-    def test_get_xy_data(self):
+    def test_get_series_data_scatter_format(self):
         c = Chart(
             type="scatter",
             datasets=[
@@ -870,7 +870,7 @@ class TestInternalMethods:
                 {"data": [{"x": 5, "y": 6}]},
             ],
         )
-        xy = c._get_xy_data()
+        xy = c._get_series_data()
         assert len(xy) == 2
         assert xy[0][0] == {"x": 1, "y": 2}
 
@@ -1162,13 +1162,13 @@ class TestEdgeCases:
     def test_scatter_data_format(self):
         """散点图数据格式 {x, y}"""
         c = Chart(type="scatter", datasets=[{"data": [{"x": 1, "y": 2}]}])
-        xy = c._get_xy_data()
+        xy = c._get_series_data()
         assert xy[0][0] == {"x": 1, "y": 2}
 
     def test_bubble_data_format(self):
         """气泡图数据格式 {x, y, r}"""
         c = Chart(type="bubble", datasets=[{"data": [{"x": 1, "y": 2, "r": 5}]}])
-        xy = c._get_xy_data()
+        xy = c._get_series_data()
         assert xy[0][0]["r"] == 5
 
     def test_type_change_triggers_layout(self):

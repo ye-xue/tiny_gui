@@ -3,7 +3,6 @@ Tooltip 文字提示组件
 鼠标悬停时显示提示信息
 """
 
-import time
 from typing import List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
@@ -128,7 +127,6 @@ class Tooltip(Component):
         # 浮层/测量内部状态（setter 与 render 读取）
         self._overlay: Optional[_TooltipBubble] = None
         self._visible_tooltip = False
-        self._hover_start_time: float = 0
         self._tooltip_width: float = 0
         self._tooltip_height: float = 0
         self._tooltip_lines: List[str] = []
@@ -339,7 +337,6 @@ class Tooltip(Component):
     # ==================== 悬停触发 ====================
 
     def _handle_mouse_enter(self, event):
-        self._hover_start_time = time.time()
         self._schedule_show()
 
     def _schedule_show(self):
@@ -353,12 +350,9 @@ class Tooltip(Component):
             self._show_timer_id = timer_manager.set_timer(self._on_show_timer, delay_ms)
 
     def _on_show_timer(self):
-        if self._hover_start_time == 0:
-            return
-        elapsed = time.time() - self._hover_start_time
-        if elapsed >= self.delay and not self._visible_tooltip:
-            self.show()
         self._show_timer_id = None
+        if not self._visible_tooltip:
+            self.show()
 
     def _cancel_show_timer(self):
         if self._show_timer_id is not None:
@@ -369,7 +363,6 @@ class Tooltip(Component):
             self._show_timer_id = None
 
     def _handle_mouse_leave(self, event):
-        self._hover_start_time = 0
         self._cancel_show_timer()
         if self._visible_tooltip:
             self._visible_tooltip = False
@@ -506,7 +499,3 @@ class Tooltip(Component):
                 font_size,
             )
             context.draw_text(line, text_rect, font, text_color)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

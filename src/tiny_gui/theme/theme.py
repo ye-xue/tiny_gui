@@ -297,8 +297,6 @@ class Theme:
         self.border_radius = seeds.border_radius
         self.border_radius_sm = max(1, seeds.border_radius - 2)
         self.border_radius_xs = max(0, seeds.border_radius - 4)
-        self.border_radius_lg = seeds.border_radius + 4
-        self.border_radius_xl = seeds.border_radius + 8
         self.border_radius_full = 9999
 
         self.font_family = seeds.font_family

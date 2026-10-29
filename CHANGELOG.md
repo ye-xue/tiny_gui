@@ -82,7 +82,7 @@
   - 测试 / 示例 / 文档全部迁移；新增 B1 动词契约用例
 - **A8 `OverlayComponent` 迁入 `ui/overlay/`**：
   - 新增 `ui/overlay/component.py`，承载 `OverlayComponent` / `_AnimatedOverlayBase` / `COMMAND_DESTROY_DELAY_MS` / `resolve_command_window` / `destroy_component_from_window` / `schedule_overlay_destroy`；`ui/overlay` 不再反向依赖 `ui/feedback`
-  - `ui/feedback/_overlay_base.py` 保留为兼容 re-export（后续移除）；公共面 `from tiny_gui.ui import OverlayComponent` 不变
+  - `ui/feedback/_overlay_base.py` 兼容 re-export 已移除；公共面 `from tiny_gui.ui import OverlayComponent` 不变
   - 新增导入方向契约测试（AST 静态检查）并更新 `GUIDE_implementation_patterns.md` §13
 - **A10 层默认表去重**：
   - 新增 `ui/overlay/_defaults.py` 作为 `LAYER_BARRIER_DEFAULTS` / `LAYER_FOCUS_TRAP_DEFAULTS` 唯一来源

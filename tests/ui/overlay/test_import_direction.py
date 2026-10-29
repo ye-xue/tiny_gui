@@ -9,8 +9,9 @@
 import ast
 from pathlib import Path
 
+import pytest
+
 import tiny_gui.ui
-from tiny_gui.ui.feedback._overlay_base import OverlayComponent as LegacyPath
 from tiny_gui.ui.overlay.component import OverlayComponent
 
 PACKAGE = "tiny_gui.ui.overlay"
@@ -47,7 +48,11 @@ def test_overlay_package_does_not_import_feedback():
     assert not offenders, f"ui/overlay 不得导入 ui/feedback: {offenders}"
 
 
-def test_overlay_component_public_and_legacy_paths_share_class():
+def test_overlay_component_public_paths_share_class():
     assert tiny_gui.ui.OverlayComponent is OverlayComponent
     assert tiny_gui.ui.overlay.OverlayComponent is OverlayComponent
-    assert LegacyPath is OverlayComponent
+
+
+def test_legacy_overlay_base_import_fails():
+    with pytest.raises(ImportError):
+        import tiny_gui.ui.feedback._overlay_base  # noqa: F401

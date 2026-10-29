@@ -80,7 +80,7 @@ class Index(Component):
         # 每索引一个信号（getter, setter）：行内响应式绑定同一 getter 跨索引更新
         self._item_signals: List[Tuple[Callable[[], Any], Callable[[Any], None]]] = []
         # 子组件统一存放在基类 _children
-        # 每行一个子树 owner：行内 builder 创建的 memo/resource 随行销毁
+        # 每行一个子树 owner：行内 builder 创建的 memo/effect 随行销毁
         self._item_owners: List[Owner] = []
 
         # property 参数走 setter，触发响应式绑定

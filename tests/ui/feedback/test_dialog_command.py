@@ -12,9 +12,9 @@ import pytest
 from tiny_gui.ui import Dialog, Text
 from tiny_gui.ui.enums import DialogType
 from tiny_gui.ui.feedback import show_modal
-from tiny_gui.ui.feedback._overlay_base import COMMAND_DESTROY_DELAY_MS, destroy_component_from_window
 from tiny_gui.ui.feedback.modal import Modal
 from tiny_gui.ui.overlay import OverlayHandle
+from tiny_gui.ui.overlay.component import COMMAND_DESTROY_DELAY_MS, destroy_component_from_window
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ class TestDialogCommands:
         assert d in list(win.overlays)
         entry = win.overlay_host._get_entry(d)
         assert entry is not None
-        assert entry.opaque is True
+        assert entry.barrier is True
         assert entry.layer_name == "modal"
 
     @pytest.mark.parametrize(
@@ -173,7 +173,7 @@ class TestShowModal:
         assert m in list(win.overlays)
         entry = win.overlay_host._get_entry(m)
         assert entry is not None
-        assert entry.opaque is True
+        assert entry.barrier is True
 
     def test_close_fires_on_close_and_destroys(self, win, capture_timer):
         closed = []

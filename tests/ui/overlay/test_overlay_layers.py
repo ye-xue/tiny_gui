@@ -12,8 +12,7 @@
 import pytest
 
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import BoxConstraints, Component, Container, Message, Modal, Text, Window
-from tiny_gui.ui.feedback._overlay_base import OverlayComponent
+from tiny_gui.ui import BoxConstraints, Component, Container, Message, Modal, OverlayComponent, Text, Window
 
 
 class _Probe(Component):

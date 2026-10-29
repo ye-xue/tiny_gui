@@ -8,21 +8,13 @@
 """
 
 import ctypes
-import hashlib
-import math
-import os
-import struct
 import sys
 import threading
-import time
-from collections import OrderedDict
 from ctypes import (
-    CFUNCTYPE,
     POINTER,
     WINFUNCTYPE,
     Structure,
     byref,
-    c_bool,
     c_double,
     c_float,
     c_int,
@@ -40,20 +32,11 @@ from ctypes import (
 from ctypes import (
     cast as ctypes_cast,
 )
-from typing import Final, List, Literal, Optional, Tuple
+from typing import Final
 
-from ...core import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
+from ...core import Font
 from ...core.logger import logger
-from ...core.text_utils import expand_cluster_widths
 from ...libs.lru_cache import LruCache
-from ..rendering import IGraphicsContext, IRenderer, Path
-from .font_fallback import _split_text_by_font
-from .threading_support import (
-    acquire_com_apartment,
-    assert_ui_thread,
-    current_thread_id,
-    release_com_apartment,
-)
 
 # ==================== 全局常量 ====================
 _WIN81_PLUS = sys.getwindowsversion()[:2] >= (6, 3)
@@ -1021,22 +1004,6 @@ def d2d_rt_draw_line(rt, p0, p1, brush, stroke_width, stroke_style, /):
     )
 
 
-def d2d_rt_draw_text(rt, text, text_len, text_format, rect, brush, options, measuring_mode, /):
-    text_buf = create_unicode_buffer(text)
-    _call_com(
-        rt,
-        VTable.ID2D1RenderTarget.DrawText,
-        [c_void_p, c_void_p, c_uint, c_void_p, POINTER(D2D1_RECT_F), c_void_p, c_uint, c_uint],
-        text_buf,
-        text_len,
-        text_format,
-        byref(rect),
-        brush,
-        options,
-        measuring_mode,
-    )
-
-
 def d2d_rt_draw_text_layout(rt, origin, text_layout, brush, options, /):
     _call_com(
         rt,
@@ -1143,14 +1110,6 @@ def d2d_brt_get_bitmap(bitmap_rt, /):
     bitmap = c_void_p()
     hr = _call_com(bitmap_rt, 57, [c_void_p, POINTER(c_void_p)], byref(bitmap))
     return hr, bitmap
-
-
-def d2d_rt_set_dpi(rt, dpi_x, dpi_y, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.SetDpi, [c_void_p, c_float, c_float], c_float(dpi_x), c_float(dpi_y))
-
-
-def d2d_rt_resize(rt, size, /):
-    _call_com(rt, VTable.ID2D1HwndRenderTarget.Resize, [c_void_p, POINTER(D2D1_SIZE_U)], byref(size))
 
 
 def d2d_rt_create_gradient_stop_collection(rt, stops, count, gamma, extend_mode, /):
@@ -1394,20 +1353,6 @@ def _wic_converter_initialize(converter, source, pixel_format, /):
         _WIC_BITMAP_PALETTE_TYPE_CUSTOM,
     )
     return hr
-
-
-def dw_text_layout_get_line_metrics(layout, max_line_count=256, /):
-    actual_count = c_uint()
-    line_metrics = (DWRITE_LINE_METRICS * max_line_count)()
-    _call_com(
-        layout,
-        VTable.IDWriteTextLayout.GetLineMetrics,
-        [c_void_p, POINTER(DWRITE_LINE_METRICS), c_uint, POINTER(c_uint)],
-        line_metrics,
-        max_line_count,
-        byref(actual_count),
-    )
-    return list(line_metrics[: actual_count.value])
 
 
 def dw_text_layout_get_cluster_metrics(layout, max_cluster_count: int, /):

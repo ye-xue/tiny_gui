@@ -96,11 +96,6 @@ class DatePicker(_BasePicker):
     def _clear_state(self):
         self._selected_date = None
 
-    @property
-    def effective_input_h(self) -> int:
-        """最终生效的输入框高度（保留旧属性名，等价于 effective_height）。"""
-        return self.effective_height
-
     # ==================== 面板钩子 ====================
 
     def _trigger_width(self) -> float:

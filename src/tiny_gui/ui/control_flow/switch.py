@@ -135,7 +135,7 @@ class Switch(_SingleChildControlFlow):
         self._cases = []
         self._fallback = None
         # 子组件统一存放在基类 _children（builder 返回单个 Component）
-        # 当前分支子组件的子树 owner（builder 内 memo/resource 随分支切换销毁）
+        # 当前分支子组件的子树 owner（builder 内 memo/effect 随分支切换销毁）
         self._child_owner: Optional[Owner] = None
         self._cleanup_fn: Optional[Callable[[], None]] = None
         # 当前命中分支的标识（cases 索引 / _FALLBACK_BRANCH / None 无命中）。
@@ -173,7 +173,7 @@ class Switch(_SingleChildControlFlow):
         - 条件读取在 effect 追踪上下文中进行（条件信号是唯一应触发重评估的依赖）
         - builder 在所属子树 owner 作用域内执行（由 ``Component._run_builder``
           统一保证）：分支内读取的信号不会成为 update_branch effect 的依赖，
-          而 builder 内创建的 memo/effect/resource 归属该 owner，分支切换或
+          而 builder 内创建的 memo/effect 归属该 owner，分支切换或
           放弃时级联释放（ADR 0001）
         - builder 返回 None 视为该分支放弃，继续尝试后续分支
         - builder 返回非 Component 且非 None 的值视为错误，立即抛 TypeError

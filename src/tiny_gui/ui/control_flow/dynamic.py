@@ -76,7 +76,7 @@ class Dynamic(_SingleChildControlFlow):
         self._component = None
         self._props = {}
         # 子组件统一存放在基类 _children
-        # 当前组件子树的 owner（builder 内 memo/resource 随类型切换销毁）
+        # 当前组件子树的 owner（builder 内 memo/effect 随类型切换销毁）
         self._child_owner: Optional[Owner] = None
 
         # property 参数走 setter

@@ -317,10 +317,6 @@ class Alert(Component):
             return None
         return self._root.find_component_at(x, y)
 
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
-
     @property
     def is_mounted(self) -> bool:
         """只读转发基类挂载标志（不可写：公开 setter 会被响应式包装机制

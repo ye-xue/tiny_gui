@@ -21,7 +21,6 @@ WindowsSystem 作为门面类聚合上述子模块，对外通过 ISystem 统一
 
 import ctypes
 import os
-import sys
 from ctypes import (
     CFUNCTYPE,
     POINTER,

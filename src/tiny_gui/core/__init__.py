@@ -2,7 +2,7 @@
 GUI框架核心模块
 包含响应式系统、路由系统、焦点管理、Z轴管理、定时器管理、事件循环和动画管理
 
-``__all__`` 只列用户原语（响应式 / store / resource / 动画 / 事件 / 路由等）；
+``__all__`` 只列用户原语（响应式 / store / 动画 / 事件 / 路由等）；
 内部机械（``bind`` / ``SchedulerBinding`` / ``EventLoop`` / ``FocusManager`` /
 ``TimerManager`` / ``AnimationManager`` 等）保留模块属性，按显式路径导入。
 """

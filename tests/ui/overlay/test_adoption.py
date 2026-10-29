@@ -12,8 +12,7 @@
 
 import pytest
 
-from tiny_gui.ui import BoxConstraints, Column, Container, Message, Text, Window
-from tiny_gui.ui.feedback._overlay_base import OverlayComponent
+from tiny_gui.ui import BoxConstraints, Column, Container, Message, OverlayComponent, Text, Window
 from tiny_gui.ui.overlay import OverlayHost
 
 

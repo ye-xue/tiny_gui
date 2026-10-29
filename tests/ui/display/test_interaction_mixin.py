@@ -105,7 +105,6 @@ class TestMixinClassStructure:
             "_on_scrollbar_scroll",
             "_on_h_scrollbar_scroll",
             "find_component_at",
-            "hit_test",
         ):
             assert hasattr(VirtualTableEventsMixin, method), f"missing: {method}"
 

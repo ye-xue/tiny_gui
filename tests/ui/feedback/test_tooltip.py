@@ -130,7 +130,6 @@ class TestTooltipHoverOverlay:
         t.mount()
         t.get_root_window = lambda: root
 
-        t._hover_start_time = 1.0
         t.delay = 0.0
         t._on_show_timer()
 
@@ -154,7 +153,6 @@ class TestTooltipHoverOverlay:
         t.mount()
         t.get_root_window = lambda: root
 
-        t._hover_start_time = 1.0
         t.delay = 0.0
         t._on_show_timer()
         t._handle_mouse_leave(MagicMock())

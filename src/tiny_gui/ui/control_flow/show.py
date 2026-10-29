@@ -209,7 +209,7 @@ class Show(_SingleChildControlFlow):
         # 纯内部状态（无 property）
         self._keyed = bool(keyed)
         # 子组件统一存放在基类 _children（builder 返回单个 Component）
-        # 当前子组件的子树 owner（builder 内 memo/resource 随分支销毁）
+        # 当前子组件的子树 owner（builder 内 memo/effect 随分支销毁）
         self._child_owner: Optional[Owner] = None
         # 当前显示的分支："main" / "fallback" / None（无内容）
         self._active_branch: Optional[str] = None

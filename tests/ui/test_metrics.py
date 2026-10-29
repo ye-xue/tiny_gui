@@ -47,26 +47,29 @@ class TestControlMetrics:
 
 class TestFormMetrics:
     def test_select(self):
-        assert select_metrics(SMALL) == {"height": 24, "font_size": 12, "item_height": 24}
-        assert select_metrics(DEFAULT) == {"height": 32, "font_size": 14, "item_height": 32}
-        assert select_metrics(LARGE) == {"height": 40, "font_size": 16, "item_height": 40}
+        assert select_metrics(SMALL) == {"height": 24, "font_size": 12, "padding_x": 8, "item_height": 24}
+        assert select_metrics(DEFAULT) == {"height": 32, "font_size": 14, "padding_x": 12, "item_height": 32}
+        assert select_metrics(LARGE) == {"height": 40, "font_size": 16, "padding_x": 16, "item_height": 40}
 
     def test_picker(self):
         assert picker_metrics(SMALL) == {
             "height": 24,
             "font_size": 12,
+            "padding_x": 8,
             "option_height": 24,
             "column_width": 48,
         }
         assert picker_metrics(DEFAULT) == {
             "height": 32,
             "font_size": 14,
+            "padding_x": 12,
             "option_height": 32,
             "column_width": 56,
         }
         assert picker_metrics(LARGE) == {
             "height": 40,
             "font_size": 16,
+            "padding_x": 16,
             "option_height": 40,
             "column_width": 64,
         }

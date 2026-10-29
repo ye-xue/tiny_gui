@@ -15,7 +15,7 @@
 - **视觉组**：一个命名层一个 visual token（``layer.visual_token`` 即层自身）；
   空层不声明、不参与布局/绘制/命中。
 
-``stack`` 是宿主内部的条目账本（私有，O5.3 删除），只保存 barrier / owner /
+``_records`` 是宿主内部的条目账本（私有），只保存 barrier / owner /
 placement / dismiss 等元数据；布局/绘制/命中/z 序不读它。
 
 布局契约（不变量）：
@@ -39,11 +39,11 @@ placement / dismiss 等元数据；布局/绘制/命中/z 序不读它。
   ``dismiss_on_outside_click`` 时调用组件钩子并消费事件；
 - barrier 条目不会触发外部关闭；不用全屏 ``hit_test=True``。
 
-浮层生命周期（0.7 过渡语义，O1.3 起改为 adopt/release/dispose）：
+浮层生命周期（adopt / release / dispose）：
 
-- 入栈即确保层存在并把组件挂到层内（组件在调用方 context 作用域内 mount）；
-- 出栈只隐藏组件（层内保留，可再次入栈复用）；
-- dispose 才从层内摘除并卸载组件。
+- adopt 确保层存在并把组件挂到层内（组件在调用方 context 作用域内 mount）；
+- release 隐藏组件并出层，实例与层保留可再次 adopt 复用；
+- dispose 才从层内摘除并卸载组件（终态）。
 """
 
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
@@ -309,8 +309,8 @@ class OverlayHost(Component):
     - 自身尺寸贴合窗口（tight 布局）；``_children = [BaseLayer] + 命名层...``
       （命名层顺序即 z 序，自底向顶）；
     - 每个命名层可承载多个浮层条目，层内子节点顺序即层内 z 序；
-    - ``stack``（内部条目账本）是 0.7 过渡期元数据容器（barrier / owner /
-      placement / dismiss 元数据），**布局/绘制/命中/z 序不再读它**。
+    - ``_records``（内部条目账本）保存 barrier / owner / placement / dismiss
+      元数据，**布局/绘制/命中/z 序不读它**。
     """
 
     def __init__(

@@ -178,7 +178,3 @@ class Avatar(Component):
                 # 局部坐标：文字居中于 (s/2, s/2)
                 text_rect = Rect((s - tw) / 2, (s - th) / 2, tw, th)
                 context.draw_text(display_char, text_rect, font, text_color)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

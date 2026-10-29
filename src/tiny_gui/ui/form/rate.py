@@ -256,7 +256,3 @@ class Rate(Component):
             else:
                 star_rect = Rect(star_x, star_y, star_size, star_size)
                 context.draw_text(self.icon, star_rect, font, void_color)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

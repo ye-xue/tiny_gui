@@ -49,7 +49,6 @@ class _OverlayRecord:
     def __init__(
         self,
         component,
-        opaque: Optional[bool] = None,
         layer_name: Optional[str] = None,
         barrier: Optional[bool] = None,
         owner=None,
@@ -59,7 +58,6 @@ class _OverlayRecord:
         """
         Args:
             component: 浮层组件（通常是窗口组件树中的组件）
-            opaque: 兼容旧参数，语义等同 barrier（True = 拦截下层交互）
             layer_name: 语义层级名称（modal / tooltip / popover 等）
             barrier: 是否拦截下层交互（None 时根据 layer_name 推断，无层级则 False）
             owner: 生命周期所有者（声明组件；None = 不参与 owner 级联销毁）
@@ -72,9 +70,6 @@ class _OverlayRecord:
                 "not in the content stack"
             )
 
-        if opaque is not None and barrier is not None and opaque != barrier:
-            raise ValueError("opaque and barrier are aliases; pass only one of them")
-
         self.component = component
         self.layer_name = layer_name
         self.added: bool = False
@@ -82,33 +77,9 @@ class _OverlayRecord:
         self.placement = placement
         self.dismiss_on_outside_click = bool(dismiss_on_outside_click)
 
-        resolved = barrier if barrier is not None else opaque
-        if resolved is None:
-            resolved = LAYER_BARRIER_DEFAULTS.get(layer_name, False) if layer_name else False
-
-        self.barrier = bool(resolved)
+        default_barrier = LAYER_BARRIER_DEFAULTS.get(layer_name, False) if layer_name else False
+        self.barrier = bool(barrier if barrier is not None else default_barrier)
         self._stack: Optional["_OverlayRecords"] = None
-
-    @property
-    def opaque(self) -> bool:
-        """兼容别名：是否拦截下层交互（等同 barrier）"""
-        return self.barrier
-
-    @opaque.setter
-    def opaque(self, value: bool):
-        self.barrier = bool(value)
-
-    @property
-    def mounted(self) -> bool:
-        """是否已注册到 _OverlayRecords"""
-        return self._stack is not None
-
-    def remove(self):
-        """从 _OverlayRecords 中移除自身（不销毁组件）"""
-        if self._stack is not None:
-            self._stack.remove(self)
-        else:
-            raise RuntimeError(f"_OverlayRecord({self.component}) is not mounted, cannot remove")
 
     def __repr__(self):
         comp_name = type(self.component).__name__ if self.component else "None"
@@ -130,7 +101,7 @@ class _OverlayRecords:
     - 每个浮层的 barrier 配置
     - 宿主挂载/卸载/隐藏的协调（通过 host 回调）
 
-    宿主协议（可选，由 OverlayHost 实现）：
+    宿主协议（由 OverlayHost 实现）：
         _attach_overlay_entry(entry, show: bool) -> bool
             确保条目组件已挂载在独立视觉层中；返回 True 表示层子树由宿主拥有
             （出栈隐藏保留、dispose 卸载）。``show`` 为 True 时同时确保可见。
@@ -146,7 +117,7 @@ class _OverlayRecords:
             清空前的层清理（卸载/移除全部条目层）。
     """
 
-    def __init__(self, host=None):
+    def __init__(self, host):
         self._entries: List[_OverlayRecord] = []
         self._version: int = 0
         self._host = host
@@ -161,29 +132,22 @@ class _OverlayRecords:
 
     @property
     def host(self):
-        """宿主（通常为 Window；独立测试时为 None）"""
+        """宿主（OverlayHost）"""
         return self._host
 
     # ==================== 宿主协调 ====================
 
     def _attach(self, entry: _OverlayRecord, show: bool) -> None:
-        if self._host is None:
-            return
         entry.added = bool(self._host._attach_overlay_entry(entry, show))
 
     def _detach(self, entry: _OverlayRecord) -> None:
-        if self._host is None:
-            return
         self._host._detach_overlay_entry(entry)
 
     def _dispose(self, entry: _OverlayRecord, terminal: bool = True) -> None:
-        if self._host is None:
-            return
         self._host._dispose_overlay_entry(entry, terminal=terminal)
 
     def _notify_reorder(self) -> None:
-        if self._host is not None:
-            self._host._reorder_overlay_entries()
+        self._host._reorder_overlay_entries()
 
     # ==================== 条目管理 ====================
 
@@ -222,20 +186,10 @@ class _OverlayRecords:
                 self._entries.insert(old_index, entry)
                 entry._stack = self
             self._bump_version()
-            if not was_present and self._host is not None:
+            if not was_present:
                 # 宿主可能已创建部分层结构；销毁新条目的残留层（无层时为 no-op）
                 self._host._dispose_overlay_component(entry.component, terminal=False)
             raise
-
-    def insert_above(self, entry: _OverlayRecord, below_entry: _OverlayRecord):
-        """将 entry 插入到 below_entry 的上方"""
-        idx = self._entries.index(below_entry)
-        self.insert(entry, index=idx + 1)
-
-    def insert_below(self, entry: _OverlayRecord, above_entry: _OverlayRecord):
-        """将 entry 插入到 above_entry 的下方"""
-        idx = self._entries.index(above_entry)
-        self.insert(entry, index=idx)
 
     def remove(self, entry: _OverlayRecord):
         """
@@ -264,17 +218,9 @@ class _OverlayRecords:
             entry._stack = None
             self._bump_version()
             self._dispose(entry, terminal=terminal)
-        elif self._host is not None:
+        else:
             self._host._dispose_overlay_component(component, terminal=terminal)
             self._bump_version()
-
-    def remove_component(self, component):
-        """通过组件对象移除浮层条目（不销毁组件）"""
-        for entry in self._entries:
-            if entry.component is component:
-                self.remove(entry)
-                return
-        raise RuntimeError(f"Component {component} not found in content stack")
 
     def get_entry(self, component) -> Optional[_OverlayRecord]:
         """获取组件对应的 _OverlayRecord"""
@@ -283,15 +229,6 @@ class _OverlayRecords:
                 return entry
         return None
 
-    def get_render_list(self) -> List:
-        """
-        获取按渲染顺序排列的浮层组件列表（从底到顶）
-
-        Returns:
-            浮层组件列表，顺序为渲染顺序
-        """
-        return [entry.component for entry in self._entries]
-
     # ==================== 遮挡查询 ====================
 
     def is_blocked_by_opaque(self, component) -> bool:
@@ -299,10 +236,7 @@ class _OverlayRecords:
         检查组件是否被上层的 barrier 浮层遮挡
 
         用于焦点管理：如果组件被 barrier 浮层遮挡，不应获得焦点。
-        不在浮层栈中的组件（内容区组件）只要存在可见 barrier 浮层即视为遮挡。
-
-        宿主实现（O1.4）：按 z 序（层顺序）判定，浮层组件只看其上方层。
-        无宿主（独立 ``_OverlayRecords`` 单测）时回退到栈序判定。
+        遮挡判定按 z 序（层顺序）由宿主负责。
 
         Args:
             component: 要检查的组件
@@ -310,33 +244,7 @@ class _OverlayRecords:
         Returns:
             True = 被遮挡，不应获得焦点/事件
         """
-        host = self._host
-        is_blocked = getattr(host, "is_blocked_by_opaque", None)
-        if callable(is_blocked):
-            return bool(is_blocked(component))
-
-        entry = self.get_entry(component)
-        if entry is None:
-            # 浮层子树内的组件（如 Modal 的按钮）沿父链找最近的浮层条目：
-            # 它属于该浮层，不应被浮层自身的 barrier 挡住。
-            node = getattr(component, "parent", None)
-            while node is not None:
-                entry = self.get_entry(node)
-                if entry is not None:
-                    break
-                node = getattr(node, "parent", None)
-
-        if entry is None:
-            return any(
-                e.barrier and getattr(e.component, "visible", True) for e in self._entries
-            )
-
-        idx = self._entries.index(entry)
-        for i in range(idx + 1, len(self._entries)):
-            if self._entries[i].barrier and getattr(self._entries[i].component, "visible", True):
-                return True
-
-        return False
+        return bool(self._host.is_blocked_by_opaque(component))
 
     # ==================== 重排 ====================
 
@@ -375,7 +283,6 @@ class _OverlayRecords:
         component,
         *,
         layer_name: Optional[str] = None,
-        opaque: Optional[bool] = None,
         barrier: Optional[bool] = None,
         index: Optional[int] = None,
         show: bool = True,
@@ -391,7 +298,6 @@ class _OverlayRecords:
         Args:
             component: 浮层组件
             layer_name: 语义层级名称（modal / tooltip / popover 等）
-            opaque: barrier 的兼容别名
             barrier: 是否拦截下层交互（None 时根据 layer_name 推断）
             index: 插入位置（None 追加到栈顶）
             show: 是否确保组件可见（组件自注册传 False，避免强制显示）
@@ -406,7 +312,6 @@ class _OverlayRecords:
 
         entry = _OverlayRecord(
             component=component,
-            opaque=opaque,
             layer_name=layer_name,
             barrier=barrier,
             owner=owner,
@@ -431,8 +336,7 @@ class _OverlayRecords:
 
     def clear(self):
         """清空所有浮层条目（宿主层内的保留实例一并销毁；窗口销毁时幂等）"""
-        if self._host is not None:
-            self._host._clear_overlay_entries()
+        self._host._clear_overlay_entries()
         for entry in self._entries:
             entry._stack = None
         self._entries.clear()
@@ -446,11 +350,6 @@ class _OverlayRecords:
     @property
     def entries(self) -> List[_OverlayRecord]:
         """获取所有浮层条目（只读副本；顺序为渲染顺序）"""
-        return self._entries.copy()
-
-    @property
-    def overlay_entries(self) -> List[_OverlayRecord]:
-        """浮层条目（与 entries 相同，语义别名）"""
         return self._entries.copy()
 
     def __repr__(self):

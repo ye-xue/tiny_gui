@@ -270,14 +270,7 @@ class Card(Component):
             return None
         return self._root.find_component_at(x, y)
 
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
-
     @property
     def is_mounted(self) -> bool:
+        """只读转发基类挂载标志（不可写：挂载状态只应由生命周期系统管理）"""
         return getattr(self, "_is_mounted", False)
-
-    @is_mounted.setter
-    def is_mounted(self, value: bool):
-        self._is_mounted = value

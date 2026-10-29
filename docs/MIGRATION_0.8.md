@@ -233,7 +233,7 @@ class MyPanel(OverlayComponent):
 | 旧 | 新 | 类型 |
 |:---|:---|:---|
 | `Portal` | `Overlay(child=..., layer="modal")`（旧名删除；Overlay 默认 `layer=None`，须显式写层） | 删除 |
-| `ui/feedback/_overlay_base.py`（私有导入路径） | `ui/overlay/component.py`（公共面 `from tiny_gui.ui import OverlayComponent` 不变） | 内部迁移（旧路径暂保留 re-export） |
+| `ui/feedback/_overlay_base.py`（私有导入路径） | `ui/overlay/component.py`（公共面 `from tiny_gui.ui import OverlayComponent` 不变） | 内部迁移（旧路径已移除） |
 | `TooltipPosition` / `PopoverPosition` | `OverlaySide`（旧名成为类型别名，成员值不变） | 别名 |
 | `MessageType` / `DialogType` | `ComponentType`（别名；遍历会看到 `DEFAULT/PRIMARY/CONFIRM` 等额外成员） | 别名 |
 | `Dialog(width=...)` | `Dialog(dialog_width=...)`（旧参数抛 `TypeError`） | 删除参数 |
