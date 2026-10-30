@@ -23,14 +23,11 @@ def create_demo_window():
             Column(
                 children=[
                     Alert(title="成功提示", message="操作已成功完成", type=ComponentType.SUCCESS),
-                    SizedBox(height=10),
                     Alert(title="警告提示", message="请注意此项操作的风险", type=ComponentType.WARNING),
-                    SizedBox(height=10),
                     Alert(title="错误提示", message="操作执行失败，请重试", type=ComponentType.ERROR),
-                    SizedBox(height=10),
                     Alert(title="信息提示", message="这是一条信息说明", type=ComponentType.INFO),
                 ],
-                spacing=5,
+                spacing=20,
             ),
             SizedBox(height=30),
             Text(text="2  可关闭的警告", font_size=18, bold=True),
@@ -42,16 +39,14 @@ def create_demo_window():
                     Alert(
                         title="可关闭的成功提示", message="点击右侧 × 关闭", type=ComponentType.SUCCESS, closable=True
                     ),
-                    SizedBox(height=10),
                     Alert(
                         title="可关闭的警告提示", message="点击右侧 × 关闭", type=ComponentType.WARNING, closable=True
                     ),
-                    SizedBox(height=10),
                     Alert(
                         title="可关闭的错误提示", message="点击右侧 × 关闭", type=ComponentType.ERROR, closable=True
                     ),
                 ],
-                spacing=5,
+                spacing=20,
             ),
             SizedBox(height=30),
             Text(text="3  仅标题的警告", font_size=18, bold=True),
@@ -61,14 +56,11 @@ def create_demo_window():
             Column(
                 children=[
                     Alert(title="仅标题 - 成功", type=ComponentType.SUCCESS),
-                    SizedBox(height=10),
                     Alert(title="仅标题 - 警告", type=ComponentType.WARNING),
-                    SizedBox(height=10),
                     Alert(title="仅标题 - 危险", type=ComponentType.ERROR),
-                    SizedBox(height=10),
                     Alert(title="仅标题 - 信息", type=ComponentType.INFO),
                 ],
-                spacing=5,
+                spacing=20,
             ),
             SizedBox(height=30),
             Text(text="4  居中显示", font_size=18, bold=True),
