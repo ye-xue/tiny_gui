@@ -26,17 +26,47 @@ def _make_window(headless_runner, trigger, left=170, top=140):
 
 
 def _assert_centered_on_anchor(bubble, anchor_center_x, anchor_center_y, side, gap):
-    # offset=(0, gap) 的语义：主轴外扩 + 交叉轴平移；水平方向交叉轴额外 +gap
+    # offset 只表达主轴外扩；交叉轴由 cross_axis_align="center" 居中，不再叠加 gap
     if side in (OverlaySide.TOP, OverlaySide.BOTTOM):
         assert abs(bubble.offset_x + bubble.width / 2 - anchor_center_x) <= 1.5
     else:
-        assert abs(bubble.offset_y + bubble.height / 2 - (anchor_center_y + gap)) <= 1.5
+        assert abs(bubble.offset_y + bubble.height / 2 - anchor_center_y) <= 1.5
 
 
 def _arrow_tip(owner, bubble):
     if hasattr(bubble, "_arrow_tip_local"):
         return bubble._arrow_tip_local()
     return owner._arrow_tip_local(bubble, bubble._resolved_side)
+
+
+def _assert_gap_from_anchor(bubble, anchor, side, gap):
+    """主轴间距 = gap（箭头正好伸出 gap，不再退化为贴边）。"""
+    x, y, w, h = anchor
+    if side == OverlaySide.TOP:
+        assert abs((bubble.offset_y + bubble.height) - (y - gap)) <= 1.5
+    elif side == OverlaySide.BOTTOM:
+        assert abs(bubble.offset_y - (y + h + gap)) <= 1.5
+    elif side == OverlaySide.LEFT:
+        assert abs((bubble.offset_x + bubble.width) - (x - gap)) <= 1.5
+    else:
+        assert abs(bubble.offset_x - (x + w + gap)) <= 1.5
+
+
+def _assert_arrow_points_at_anchor(owner, bubble, anchor, side):
+    """箭头尖端落在锚点朝向面板一侧的边中点。"""
+    x, y, w, h = anchor
+    if side == OverlaySide.TOP:
+        expected = (x + w / 2, y)
+    elif side == OverlaySide.BOTTOM:
+        expected = (x + w / 2, y + h)
+    elif side == OverlaySide.LEFT:
+        expected = (x, y + h / 2)
+    else:
+        expected = (x + w, y + h / 2)
+    tip_x, tip_y = _arrow_tip(owner, bubble)
+    bx, by = bubble.get_absolute_position()
+    assert abs(tip_x + bx - expected[0]) <= 1.5
+    assert abs(tip_y + by - expected[1]) <= 1.5
 
 
 class TestTooltipPlacement:
@@ -60,6 +90,8 @@ class TestTooltipPlacement:
         bubble = tooltip._overlay
         assert bubble._resolved_side is side
         _assert_centered_on_anchor(bubble, 200, 150, side, Tooltip.BUBBLE_GAP)
+        _assert_gap_from_anchor(bubble, (170, 140, 60, 20), side, Tooltip.BUBBLE_GAP)
+        _assert_arrow_points_at_anchor(tooltip, bubble, (170, 140, 60, 20), side)
         if relation == "above":
             assert bubble.offset_y + bubble.height <= 140
         elif relation == "below":
@@ -124,6 +156,8 @@ class TestPopoverPlacement:
         bubble = popover._overlay
         assert bubble._resolved_side is side
         _assert_centered_on_anchor(bubble, 200, 150, side, Popover.BUBBLE_GAP)
+        _assert_gap_from_anchor(bubble, (170, 140, 60, 20), side, Popover.BUBBLE_GAP)
+        _assert_arrow_points_at_anchor(popover, bubble, (170, 140, 60, 20), side)
         if relation == "above":
             assert bubble.offset_y + bubble.height <= 140
         elif relation == "below":

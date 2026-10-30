@@ -13,7 +13,7 @@
 夹到气泡边内；Popover 保留原始尖端（配阴影底衬）。
 """
 
-from typing import TYPE_CHECKING, List, Protocol, Tuple
+from typing import TYPE_CHECKING, List, Protocol, Tuple, Union
 
 from ...core import Rect
 from ...platform.rendering import IGraphicsContext
@@ -76,6 +76,18 @@ class _AnchoredBubbleBase(OverlayComponent):
         return None
 
 
+def outward_offset(side: Union[OverlaySide, str], gap: float) -> Tuple[float, float]:
+    """主轴外扩 ``gap``、交叉轴不动的放置 offset。
+
+    ``OverlayPlacement.offset`` 的 ``(dx, dy)`` 语义随方向变化：上下方向的
+    主轴是 dy，左右方向的主轴是 dx。气泡类浮层只有「离锚点多远」一个意图，
+    交叉轴由 ``cross_axis_align="center"`` 负责，故统一由此函数折算。
+    """
+    if OverlaySide.coerce(side) in (OverlaySide.LEFT, OverlaySide.RIGHT):
+        return (float(gap), 0.0)
+    return (0.0, float(gap))
+
+
 def wrap_text(text: str, max_width: float, font_size: float) -> List[str]:
     """按最大宽度逐字符换行（中文 = font_size，其余 = font_size * 0.6）。"""
     lines = []
@@ -135,7 +147,8 @@ def build_bubble_path(
         path.arc_to(Rect(width - doubled, 0, doubled, doubled), 0, -90)
         path.line_to(radius, 0)
         path.arc_to(Rect(0, 0, doubled, doubled), 270, -90)
-        path.line_to(0, height)
+        path.line_to(0, height - radius)
+        path.arc_to(Rect(0, height - doubled, doubled, doubled), 180, -90)
         path.line_to(tip_x - arrow_size, height)
     elif side == OverlaySide.BOTTOM:
         path.move_to(tip_x - arrow_size, 0)
@@ -181,4 +194,10 @@ def build_bubble_path(
     return path
 
 
-__all__ = ["build_bubble_path", "wrap_text", "_AnchoredBubbleBase", "_BubbleOwner"]
+__all__ = [
+    "build_bubble_path",
+    "outward_offset",
+    "wrap_text",
+    "_AnchoredBubbleBase",
+    "_BubbleOwner",
+]

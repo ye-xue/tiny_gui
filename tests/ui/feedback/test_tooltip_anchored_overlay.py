@@ -1,6 +1,10 @@
 """Tooltip 锚定浮层回归（T2.4）：定位 / 翻转 / 手动点锚点 / 尺寸 / 碰撞裁剪。"""
 
+import pytest
+
+from tiny_gui.core import Font
 from tiny_gui.core.events import EventType
+from tiny_gui.core.text_utils import estimate_text_width
 from tiny_gui.ui import Container, Padding, Tooltip, Window
 
 
@@ -148,6 +152,42 @@ class TestTooltipAnchoredOverlay:
         runner.dispatch_mouse(EventType.MOUSE_DOWN, 350, 250)
         assert handled == ["down"]
         assert tooltip._visible_tooltip is True
+
+    def test_width_follows_renderer_measured_text(self, headless_runner):
+        """气泡宽度取真实字体度量，而非估算值（估算偏差会让单行文字偏左）。"""
+        content = "hello world"
+        tooltip = Tooltip(content=content, child=Container(width=80, height=24))
+        _window, runner = _make(headless_runner, tooltip, x=100, y=120)
+        tooltip.show()
+        runner.pump_frame()
+
+        font = Font(size=tooltip.effective_font_size, weight=400)
+        with tooltip.measure_context() as ctx:
+            measured_w = float(ctx.measure_text(content, font)[0])
+        assert tooltip._tooltip_width == pytest.approx(measured_w + tooltip.effective_padding_h * 2)
+
+        estimated_w = estimate_text_width(content, tooltip.effective_font_size)
+        assert tooltip._tooltip_width != pytest.approx(
+            estimated_w + tooltip.effective_padding_h * 2
+        )
+
+    def test_text_uses_full_line_box(self, headless_runner):
+        """文本矩形取整行行高：draw_text 在矩形内垂直居中，否则文字偏上。"""
+        tooltip = Tooltip(content="提示", child=Container(width=60, height=20))
+        _window, runner = _make(headless_runner, tooltip, x=100, y=120)
+        tooltip.show()
+        ctx = runner.pump_frame()
+
+        call = ctx.find(lambda c: c["method"] == "draw_text" and c["text"] == "提示")
+        assert call is not None
+        font_size = tooltip.effective_font_size
+        line_height = max(font_size * 1.5, font_size + 6)
+        assert call["rect"].height == pytest.approx(line_height)
+        # 气泡内上下留白对称
+        assert call["rect"].y == pytest.approx(tooltip.effective_padding_v)
+        assert tooltip._tooltip_height - (call["rect"].y + call["rect"].height) == pytest.approx(
+            tooltip.effective_padding_v
+        )
 
     def test_long_content_wraps_within_viewport(self, headless_runner):
         text = "这是一段很长很长的提示文字" * 6

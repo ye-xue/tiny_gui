@@ -13,7 +13,12 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
 from ..overlay.placement import OverlayPlacement, OverlaySide
-from ._anchored_bubble import _AnchoredBubbleBase, build_bubble_path, wrap_text
+from ._anchored_bubble import (
+    _AnchoredBubbleBase,
+    build_bubble_path,
+    outward_offset,
+    wrap_text,
+)
 
 
 class _PopoverBubble(_AnchoredBubbleBase):
@@ -195,7 +200,7 @@ class Popover(Component):
         return OverlayPlacement(
             anchor=self,
             preferred_side=self.position,
-            offset=(0.0, float(self.BUBBLE_GAP)),
+            offset=outward_offset(self.position, self.BUBBLE_GAP),
             margin=float(self.VIEWPORT_MARGIN),
             cross_axis_align="center",
         )

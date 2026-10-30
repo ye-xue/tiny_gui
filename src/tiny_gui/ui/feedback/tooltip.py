@@ -14,7 +14,12 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import TooltipPosition
 from ..overlay.placement import AnchorRect, OverlayPlacement, OverlaySide
-from ._anchored_bubble import _AnchoredBubbleBase, build_bubble_path, wrap_text
+from ._anchored_bubble import (
+    _AnchoredBubbleBase,
+    build_bubble_path,
+    outward_offset,
+    wrap_text,
+)
 
 
 class _TooltipBubble(_AnchoredBubbleBase):
@@ -223,6 +228,7 @@ class Tooltip(Component):
         - 手动模式（show(x, y)）：锚定窗口坐标点（零尺寸锚点矩形）。
         """
         side = self.position
+        offset = outward_offset(side, self.BUBBLE_GAP)
         if self._arrow_target_x is not None and self._arrow_target_y is not None:
             point_x = float(self._arrow_target_x)
             point_y = float(self._arrow_target_y)
@@ -234,14 +240,14 @@ class Tooltip(Component):
                 anchor=None,
                 anchor_rect_provider=_point_rect,
                 preferred_side=side,
-                offset=(0.0, float(self.BUBBLE_GAP)),
+                offset=offset,
                 margin=float(self.VIEWPORT_MARGIN),
                 cross_axis_align="center",
             )
         return OverlayPlacement(
             anchor=self,
             preferred_side=side,
-            offset=(0.0, float(self.BUBBLE_GAP)),
+            offset=offset,
             margin=float(self.VIEWPORT_MARGIN),
             cross_axis_align="center",
         )
@@ -373,11 +379,6 @@ class Tooltip(Component):
 
     # ==================== 内容测量 ====================
 
-    @staticmethod
-    def _measure_text_width(text: str, font_size: float) -> float:
-        """估算文本宽度（中文字符 = font_size，其他字符 = font_size * 0.6）"""
-        return estimate_text_width(text, font_size)
-
     def _get_viewport_max_width(self) -> float:
         """获取视口允许的最大 tooltip 宽度（antd 语义：max-width 视口约束）"""
         root = self.get_root_window()
@@ -387,6 +388,33 @@ class Tooltip(Component):
         # 无窗口上下文时回退到合理上限
         return 400.0
 
+    @staticmethod
+    def _line_width(text: str, font: Font, measure) -> float:
+        """单行宽度：有渲染器时用真实字体度量，否则回退估算。"""
+        if measure is not None:
+            return float(measure(text, font)[0])
+        return estimate_text_width(text, font.size)
+
+    def _wrap_segment(self, segment: str, max_width: float, font: Font, measure) -> List[str]:
+        """按 max_width 换行；无渲染器时回退到字符宽度估算。"""
+        if self._line_width(segment, font, measure) <= max_width:
+            return [segment]
+        if measure is None:
+            return wrap_text(segment, max_width, font.size)
+
+        lines: List[str] = []
+        current = ""
+        for ch in segment:
+            candidate = current + ch
+            if current and measure(candidate, font)[0] > max_width:
+                lines.append(current)
+                current = ch
+            else:
+                current = candidate
+        if current:
+            lines.append(current)
+        return lines or [""]
+
     def _measure_tooltip(self):
         """测量 tooltip 尺寸（antd 语义：内容驱动宽度 + 视口约束换行）
 
@@ -394,12 +422,16 @@ class Tooltip(Component):
         1. 先按内容自然宽度计算（不换行）
         2. 若自然宽度 + padding 超过视口上限，则按视口上限换行
         3. 宽度 = max(最长行宽度 + 水平padding*2, MIN_WIDTH)
+
+        宽度使用渲染器真实字体度量——估算值（CJK=字号 / 其余=0.6*字号）
+        与实际字形宽度有偏差时，单行气泡会出现左 8px、右 30px 的不对称留白。
         """
         padding_h = self.effective_padding_h
         padding_v = self.effective_padding_v
         font_size = self.effective_font_size
         # 行高：font-size 12px → line-height 20px（≈1.67）
         line_height = max(font_size * 1.5, font_size + 6)
+        font = Font(size=font_size, weight=400)
 
         # 视口允许的最大内容宽度（不含 padding）
         viewport_max = self._get_viewport_max_width()
@@ -408,23 +440,18 @@ class Tooltip(Component):
             max_content_width = 10
 
         raw_segments = self.content.replace("\r\n", "\n").split("\n")
-        all_lines = []
+        all_lines: List[str] = []
         max_line_width = 0.0
 
-        for segment in raw_segments:
-            segment_width = self._measure_text_width(segment, font_size)
-
-            if segment_width <= max_content_width:
-                # 内容宽度在视口范围内，保持原样（内容驱动宽度）
-                all_lines.append(segment)
-                max_line_width = max(max_line_width, segment_width)
-            else:
-                # 超出视口范围，按视口上限换行
-                wrapped = wrap_text(segment, max_content_width, font_size)
+        with self.measure_context() as ctx:
+            measure = ctx.measure_text if ctx is not None else None
+            for segment in raw_segments:
+                # 内容宽度在视口范围内时保持原样（内容驱动宽度）；
+                # 超出视口范围时按视口上限换行
+                wrapped = self._wrap_segment(segment, max_content_width, font, measure)
                 all_lines.extend(wrapped)
-                for wl in wrapped:
-                    wl_width = self._measure_text_width(wl, font_size)
-                    max_line_width = max(max_line_width, wl_width)
+                for line in wrapped:
+                    max_line_width = max(max_line_width, self._line_width(line, font, measure))
 
         self._tooltip_lines = all_lines if all_lines else [""]
         # tooltip 宽度 = 最长行宽度 + 水平 padding
@@ -492,10 +519,12 @@ class Tooltip(Component):
         font_size = self.effective_font_size
         line_height = max(font_size * 1.5, font_size + 6)
         for i, line in enumerate(lines):
+            # 文本矩形 = 整行行高：draw_text 在矩形内垂直居中，
+            # 只给 font_size 高度会让多余行高全部堆在下方（文字偏上）
             text_rect = Rect(
                 float(self.effective_padding_h),
                 float(self.effective_padding_v) + i * line_height,
                 tw - self.effective_padding_h * 2,
-                font_size,
+                line_height,
             )
             context.draw_text(line, text_rect, font, text_color)
