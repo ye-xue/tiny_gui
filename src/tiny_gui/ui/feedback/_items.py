@@ -43,20 +43,29 @@ class TransientItem:
     def type(self, value):
         self._type = Component.convert_enum(value, ComponentType)
 
+    def notify_close(self) -> None:
+        """触发一次 ``on_close``（幂等；服务/视图删除条目时调用）。"""
+        callback = self.on_close
+        if callback is None:
+            return
+        self.on_close = None
+        callback()
+
 
 class MessageItem(TransientItem):
-    """一条消息：内容 + 渲染状态（动画控制器、部件、几何）。"""
+    """一条消息：内容 + 渲染状态（动画控制器、部件、几何）；``duration`` 单位为秒。"""
 
     def __init__(
         self,
         content: str,
         *,
         type: Union[ComponentType, str] = ComponentType.INFO,
-        duration: int = 3000,
+        duration: float = 3.0,
         closable: bool = False,
+        on_close: Optional[Callable[[], None]] = None,
         id: Optional[int] = None,
     ):
-        super().__init__(type=type, duration=duration, closable=closable, id=id)
+        super().__init__(type=type, duration=duration, closable=closable, on_close=on_close, id=id)
         self.content = content
         self.anim_ctrl: Optional["AnimationController"] = None
         self.anim_curved: Optional["CurvedAnimation"] = None

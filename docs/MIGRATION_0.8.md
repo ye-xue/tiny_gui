@@ -151,8 +151,13 @@ window.notification.notify(title="完成", body="...")
 服务是 **window 级**；页面级浮层用 `owner=page`，页面卸载即销毁。
 可复用组件内部不要调用 `get_current_window().message`。
 
+`window.message` / `window.notification` 的 `duration` 统一为**秒**，`0` 表示
+不自动关闭（0.7 `Message` 组件的毫秒值需除以 1000）。`window.message.close(id 或
+MessageItem)` 关闭指定消息（返回是否命中），`close_message(id)` 是等价的兼容入口；
+`message.show(..., on_close=...)` 在条目真正移除后回调一次。
+
 C1b 起 `Message` 组件是纯视图（`append_item` / `remove_item` / `clear` / `items`）：
-`show / success / warning / error / info / close_message / max_count / duration /
+`show / success / warning / error / info / close / close_message / max_count / duration /
 default_closable` 全部由 `window.message` 提供。直接使用视图时自行创建条目：
 
 ```python
@@ -184,8 +189,8 @@ class MyPanel(OverlayComponent):
 ```
 
 - 提供 `show/hide` 与声明式 `open`；出层用 `OverlayHandle.close()`（release）。
-  `close/toggle/is_open` 已删除：改用 `hide()` / `visible`；`Message.close(id)`
-  改为 `close_message(id)`（服务同名）；
+  `close/toggle/is_open` 已删除：改用 `hide()` / `visible`；组件的 `Message.close(id)`
+  已删除，服务侧用 `window.message.close(id)` / `close_message(id)`；
 - 放置身份只由 `default_layer` / `layer=` 决定；
 - 不再负责排序 / 布局 / 命中（由宿主与层负责）；
 - `Modal` / `Fullscreen` 仍是组件；`Drawer` 默认内联（`default_layer=None`）。
@@ -244,7 +249,7 @@ class MyPanel(OverlayComponent):
 | `from tiny_gui.core import *` 中的内部机械 | 显式路径导入（`__all__` 只列用户原语；模块属性保留） | 收窄 |
 | `from tiny_gui.theme import alpha/mix` | `Color.with_alpha` / `Color.mix` | 收窄 |
 | `OverlayComponent.close()` / `toggle()` / `is_open()` | `hide()` / `visible`（出层用 `handle.close()`） | 删除 |
-| `Message.close(id)` / `window.message.close(id)` | `close_message(id)` / `window.message.close_message(id)` | 改名 |
+| `Message.close(id)` / `window.message.close(id)` | `window.message.close(id 或 MessageItem)` / `close_message(id)` | 服务入口 |
 | `OverlayHandle.is_open`（是否在栈中） | `is_open`（可见）/ `is_adopted`（仍在宿主层内） | 语义修正 |
 | `Dialog.info(...)` / `show_modal(...)`（命令式） | 0.8 移除；改用 `window.dialog.*` / `window.modal.show(...)` 返回 `OverlayHandle`（组件用 `handle.component`） | 删除 |
 | `host.entries / entry_count / get_entry / get_render_list` | `window.overlays` / `host.layer_for` / `host.contains`；调试用内部 `_get_entry` / `_entry_count` | 收窄 |

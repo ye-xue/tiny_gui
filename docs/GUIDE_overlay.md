@@ -132,6 +132,27 @@ window.fullscreen.exit()
 window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
 ```
 
+命令式服务按语义分为三族，返回值与关闭方式随族固定：
+
+| 族 | 服务 | 打开 | 返回 | 关闭 |
+|:---|:---|:---|:---|:---|
+| 条目（可多条） | `message` | `show` / `success` / `warning` / `error` / `info` | `int`（消息 id） | `close(id 或 MessageItem)` / `close_message(id)` / `clear()` |
+| 条目（可多条） | `notification` | `notify` | `NotificationItem` | `close(item)` / `clear()` |
+| 单例 | `loading` | `show` | `LoadingService`（可链式） | `hide()`（引用计数） |
+| 单例 | `fullscreen` | `enter` | `Fullscreen` | `exit()` / `toggle()` |
+| 一次性浮层 | `dialog` | `confirm` / `info` / `alert` / `success` / `warning` / `error` / `create` | `OverlayHandle` | `handle.close()` / `component.hide()`（关闭后延迟销毁） |
+| 一次性浮层 | `modal` | `show` | `OverlayHandle` | 同上 |
+| 一次性浮层 | `drawer` | `open` | `OverlayHandle` | 同上 |
+
+`message` / `notification` 的 `duration` 单位为**秒**，`0` 表示不自动关闭；
+`message.show(..., on_close=...)` 与 `notification.notify(..., on_close=...)` 均在
+条目真正移除后回调一次（自动关闭、手动关闭、`clear()`、等待队列移除都会触发）。
+`message.close()` 返回是否命中，`close_message(id)` 是它的按 id 兼容入口。
+
+条目服务（`message` / `notification` / `loading`）固定为窗口级、不提供 `owner`；
+需要页面级生命周期的反馈请使用 `dialog` / `modal` / `drawer` 的 `owner=page`，
+或自定义浮层 + `window.show_overlay(..., owner=page)`。
+
 `window.dialog` 的 `info` / `success` / `warning` / `error` / `confirm` / `create`
 均返回 `OverlayHandle`，其余 `Dialog` 构造参数（`dialog_width` /
 `close_on_click_mask` / `close_on_esc` 等）原样透传；关闭后延迟自动销毁。
@@ -236,7 +257,8 @@ dispose()              摘层 + unmount（终态）
   句柄 `close()` 只 release、保留实例与层。
 - **组件级 `hide()` ≠ 句柄级 `close()`**：前者不出层（`component.open` / `handle.is_open`
   只看可见性）；后者 release（`handle.is_adopted` 变为 False）。
-- `window.message` 的「关掉一条消息」用 `close_message(id)`（服务方法），与浮层出层无关。
+- `window.message` 的「关掉一条消息」用 `close(id 或 MessageItem)`（`close_message(id)`
+  为按 id 兼容入口），与浮层出层无关。
 - 关闭后再次 `show()` 复用同一实例与层，不重新 mount。
 - `dispose()` 后再打开抛明确错误，必须重新创建实例。
 

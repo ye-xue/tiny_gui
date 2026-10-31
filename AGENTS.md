@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-10-29（tiny_gui 0.8.0）
+> 最后校验：2026-10-31（tiny_gui 0.8.0）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -548,7 +548,7 @@ handle = window.show_overlay(panel2, layer="popover", owner=page)
 | 宿主/句柄 | `release`（= `handle.close()`） | 出层并隐藏，实例与层保留 |
 | 宿主/句柄 | `dispose`（= `handle.dispose()`） | 摘层 + 卸载（终态） |
 | 状态 | `handle.is_open` / `handle.is_adopted` | 组件可见（含退出动画帧）/ 仍在宿主层内 |
-| Message | `window.message.close_message(id)` | 移除一条消息（不是出层；视图不提供该策略方法） |
+| Message | `window.message.close(id 或 MessageItem)` / `close_message(id)` | 移除一条消息（不是出层；视图不提供该策略方法；`close_message` 为按 id 兼容入口） |
 
 - **组件级 `hide()` ≠ 句柄级 `close()`**：前者只切可见性，条目仍在层内（`is_adopted=True`）；
   后者 release，出层但保留实例与层。
@@ -581,10 +581,19 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 
 - 服务是 **per-window** facade，不是全局单例；窗口销毁清理定时器/视图/层条目。
 - 服务创建的条目就是宿主命名层里的普通组件，与自定义浮层共享 z 序。
+- **三族返回/关闭契约**：条目族（`message` / `notification`）打开返回 id / 条目，
+  关闭用 `close(...)` / `clear()`；单例族（`loading` / `fullscreen`）打开返回服务 /
+  组件，关闭用 `hide()` / `exit()`；一次性浮层族（`dialog` / `modal` / `drawer`）
+  返回 `OverlayHandle`，关闭后延迟自动销毁。
 - **Message / Notification 采用 service/view 分工**：服务持有队列 / 上限 / 自动关闭定时器
   策略；组件是纯视图（`Message.append_item` / `Notification.add_item` 只做低层增删，
   不调度定时器）。直接使用视图时需自行管理关闭时机。
-- 页面级浮层用 `owner=page`；可复用组件内部**禁止** `get_current_window().message` 等。
+- **时长与关闭回调**：`message` / `notification` 的 `duration` 单位为**秒**，`0` 表示
+  不自动关闭；`message.show(..., on_close=...)` 与 `notification.notify(...,
+  on_close=...)` 在条目真正移除后回调一次。`window.message.close(id 或 MessageItem)`
+  返回是否命中，`close_message(id)` 是它的按 id 兼容入口。
+- 条目服务（`message` / `notification` / `loading`）固定窗口级，不提供 `owner`；
+  页面级浮层用 `owner=page`；可复用组件内部**禁止** `get_current_window().message` 等。
 - **命令式浮层统一返回 `OverlayHandle`**：`window.dialog.*`、`window.modal.show`、
   `window.drawer.open` 均返回句柄；组件用 `handle.component`，关闭用 `handle.close()`
   或 `component.hide()`（均触发延迟自动销毁）。`window.fullscreen.enter` 返回
@@ -948,8 +957,8 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（206 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 5803 passed, 18 skipped（约 32s） | headless 默认（2026-10-29，0.8.0，含示例冒烟矩阵 343 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（209 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 5851 passed, 18 skipped（约 33s） | headless 默认（2026-10-31，0.8.0，含示例冒烟矩阵 343 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1016,4 +1025,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-10-29（tiny_gui 0.8.0）
+**最后校验：** 2026-10-31（tiny_gui 0.8.0）

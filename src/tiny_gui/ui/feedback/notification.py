@@ -115,8 +115,7 @@ class Notification(OverlayComponent):
         """移除指定索引的通知并触发 ``on_close`` 回调。"""
         if 0 <= index < len(self._items):
             item = self._items.pop(index)
-            if item.on_close:
-                item.on_close()
+            item.notify_close()
             self.request_layout()
             callback = self.on_item_removed
             if callback is not None:

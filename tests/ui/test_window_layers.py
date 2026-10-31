@@ -359,7 +359,7 @@ class TestAnimationFrameInvalidation:
         runner = headless_runner(win)
         runner.pump_frame()
 
-        win.message.show("hello", duration=100000)
+        win.message.show("hello", duration=100.0)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
         layer = _layer_of(win, win.message.view)
         assert layer is not None
@@ -382,7 +382,7 @@ class TestAnimationFrameInvalidation:
         runner = headless_runner(win)
         runner.pump_frame()
 
-        win.message.show("hello", duration=100000)
+        win.message.show("hello", duration=100.0)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
         layer = _layer_of(win, win.message.view)
 
@@ -407,7 +407,7 @@ class TestAnimationFrameInvalidation:
         runner = headless_runner(win)
         runner.pump_frame()
 
-        win.message.show("hello", duration=100000)
+        win.message.show("hello", duration=100.0)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
         msg = win.message.active_messages[0]
         layer = _layer_of(win, win.message.view)

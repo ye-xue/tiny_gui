@@ -297,7 +297,7 @@ class TestLifecycleBaseline:
     def test_message_show_queue_and_layer_lifecycle(self, headless_runner):
         win, runner = _make_window(headless_runner)
         win.message.max_count = 2
-        win.message.duration = 10_000_000
+        win.message.duration = 10000.0
         view = win.message.view
         runner.pump_frame()
 

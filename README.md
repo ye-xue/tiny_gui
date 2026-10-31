@@ -427,6 +427,10 @@ window.notification.notify(title="构建完成", body="产物已写入 dist/")
 window.loading.show("加载中"); window.loading.hide()
 ```
 
+> `message` / `notification` 的 `duration` 单位为秒（`0` = 不自动关闭）；消息关闭用
+> `window.message.close(id 或 MessageItem)`（`close_message(id)` 为按 id 兼容入口），
+> `on_close` 在条目真正移除后回调一次。
+
 > 高级：需要作用域隔离（嵌套宿主）或自定义层集合时，可直接使用 `OverlayHost`
 > 组件；普通应用无需关心——`Window` 已自带默认根宿主。详见
 > [GUIDE_overlay.md](docs/GUIDE_overlay.md)。

@@ -93,6 +93,7 @@ class Message(OverlayComponent):
         for comp in list(item.parts.values()):
             self.remove_child(comp)
         item.parts = {}
+        item.notify_close()
         self.request_layout()
 
     def clear(self):

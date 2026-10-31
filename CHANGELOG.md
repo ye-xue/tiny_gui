@@ -7,6 +7,11 @@
 ### 新增
 
 - **窗口级命令式浮层服务**：`window.modal.show(child=...)`（裸模态，`modal` 层）、`window.drawer.open(child=..., direction=...)`（抽屉，`modal` band）、`window.fullscreen.enter/exit/toggle`（单实例复用，`fullscreen` 层）；与 `window.dialog` 一起构成唯一的命令式浮层入口。
+- **Message 服务补齐关闭回调与统一关闭入口**：`window.message.show/success/warning/error/info` 新增 `on_close`（条目真正移除后回调一次，覆盖自动关闭、手动关闭、`clear()` 与等待队列移除）；新增 `close(id 或 MessageItem) -> bool`，`close_message(id)` 保留为按 id 兼容入口。
+
+### 变更
+
+- **Message 服务时长单位统一为秒（破坏性）**：`window.message.duration` 与 `show(duration=...)` 从毫秒改为秒，与 `window.notification` 及动画/延迟类 API 一致；`0` 表示不自动关闭（0.7 `Message` 组件的毫秒值需除以 1000）。`MessageItem` 默认时长同步为 `3.0` 秒。
 
 ### 移除
 
@@ -29,6 +34,7 @@
 ### 示例
 
 - **示例统一 0.8 枚举命名**：`demo_router_overlay_owner` / `demo_dialog` / `demo_message` / `demo_notification` 改用 `ComponentType`，`demo_popover` / `demo_tooltip` 改用 `OverlaySide`；框架保留的旧别名不再出现在示例中（E8）
+- **demo_message 同步秒制时长与关闭 API**：自定义时长文案改为秒（`0` = 不自动关闭），手动关闭示例改用 `close()` 并演示 `on_close` 回调
 - **示例补齐窗口工厂**：5 个 `main()` 型演示（animation_declarative / animation_explicit / lifecycle / router_declarative / router_overlay_owner）抽出 `create_demo_window()`；`demo_context` / `demo_fetch_app` / `demo_todo_app` 增加 `create_demo_window()` 包装；`demo_timer_api` 补工厂并修复一次性定时器卸载后未取消（E9）
 - **demo_overlay_host 补齐浮层高级 API**：`OverlayPlacement` 锚定浮层（四方向切换 / flip / clamp）、`dismiss_on_outside_click=True`、`handle.to_front()` / `to_back()` 层内 z 序（E10a）
 - **demo_list_view 补齐滚动能力**：新增 `ScrollController` 章节（`jump_to` / `animate_to` / `scroll_to_end` / `on_scroll`）与独立 `Scrollbar` 章节（`scrollbar_mode="never"` + 手动同步 `scroll_offset` / `max_scroll` / `viewport_size` / `content_size`，滚轮与拖拽均生效）（E10b）
@@ -38,6 +44,7 @@
 ### 测试
 
 - **示例冒烟矩阵纳入 pytest**：83 个演示导入、77 个窗口型演示 headless 构建（2 帧 + 事件处理 + 浮层/定时器清理断言）、76 个演示逐按钮点击 smoke（`demo_click_smoke` 标记，可 `-m 'not demo_click_smoke'` 跳过）；清单与 `examples/**/demo_*.py` 磁盘扫描校验，新增/删除演示漏登记会失败（E9 / E10）
+- **Message 服务契约用例**：覆盖 `close(id/item)` 返回值、`on_close`（退出动画结束 / pending / `clear()`）、`duration=0` 不自动关闭、窗口关闭不触发用户回调；既有毫秒时长用例同步改为秒
 
 ### 0.8 架构收敛（冗余概念清理）
 
