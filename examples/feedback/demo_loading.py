@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 加载动画组件完整功能演示
-展示 Spinner、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸等效果
+展示 Spinner、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸，
+以及 window.loading 窗口级 Loading 服务（引用计数 / 整窗遮罩）等效果
 """
 
 from tiny_gui import create_memo, create_signal
@@ -24,6 +25,36 @@ from tiny_gui.ui import (
 
 def create_demo_window():
     loading_signal, set_loading = create_signal(False)
+
+    # 0.8：窗口级 loading 用服务（免挂树、引用计数）；闭包在点击时读取服务
+    window_loading = None
+    service_status, set_service_status = create_signal("window.loading 引用计数：0（已隐藏）")
+
+    def _sync_loading_status():
+        state = "显示中" if window_loading.is_visible else "已隐藏"
+        set_service_status(f"window.loading 引用计数：{window_loading.count}（{state}）")
+
+    def show_loading(text=None):
+        if text is None:
+            window_loading.show()
+        else:
+            window_loading.show(text)
+        _sync_loading_status()
+
+    def hide_loading():
+        window_loading.hide()
+        _sync_loading_status()
+
+    def demo_reference_count():
+        window_loading.show("第一次 show")
+        window_loading.show("第二次 show")
+        window_loading.hide()
+        _sync_loading_status()
+
+    def hide_all_loading():
+        while window_loading.count > 0:
+            window_loading.hide()
+        _sync_loading_status()
 
     content = Column(
         children=[
@@ -401,6 +432,40 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            Text(text="8  窗口 Loading 服务（window.loading）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="服务是窗口级 facade：引用计数，多次 show 需同样次数 hide；默认不阻塞焦点，blocking=True 可拦截交互",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=8),
+            Text(
+                text="局部加载直接用上方 Spinner / SimpleLoading / DotLoading；整窗遮罩用 window.loading",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="show 加载中…", type="primary", on_click=lambda: show_loading("加载中…")),
+                    SizedBox(width=10),
+                    Button(text="show 无文本", type="primary", plain=True, on_click=show_loading),
+                    SizedBox(width=10),
+                    Button(text="hide", on_click=hide_loading),
+                ]
+            ),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="show×2 → hide×1（仍显示）", on_click=demo_reference_count),
+                    SizedBox(width=10),
+                    Button(text="hide 全部（计数归零）", on_click=hide_all_loading),
+                ]
+            ),
+            SizedBox(height=10),
+            Text(text=service_status, type="info", font_size=12),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -413,6 +478,7 @@ def create_demo_window():
             ListView(padding=20, child=content),
         ],
     )
+    window_loading = window.loading  # 0.8 服务：整窗遮罩由 loading 命名层承载
     return window
 
 
@@ -429,6 +495,7 @@ if __name__ == "__main__":
     print("  5. 响应式切换 loading 状态")
     print("  6. 不同加载指示器 - Spinner / SimpleLoading / DotLoading")
     print("  7. SimpleLoading & DotLoading 包裹子组件")
+    print("  8. 窗口 Loading 服务 - window.loading.show/hide（引用计数）")
     print()
     print("=" * 70)
     print()

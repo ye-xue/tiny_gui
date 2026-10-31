@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Notification 通知提醒框组件完整功能演示
-展示四种类型、标题描述、自动关闭等效果
+展示四种类型、标题描述、自动关闭，以及 window.notification.notify 服务式创建等效果
 """
 
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
@@ -13,6 +13,34 @@ from tiny_gui.ui.feedback import NotificationItem
 def create_demo_window():
     # 0.8：全局通知用窗口服务；闭包在点击时读取 window
     notif = None
+    last_item = {}
+
+    # ---- 服务式创建：notify 一行创建条目，close / clear 由服务管理 ----
+    def notify_success():
+        last_item["item"] = notif.notify(
+            title="构建完成",
+            body="产物已写入 dist/",
+            type=ComponentType.SUCCESS,
+            duration=5,
+            on_close=lambda: print("notify on_close: 通知已移除"),
+        )
+
+    def notify_warning():
+        last_item["item"] = notif.notify(
+            title="磁盘空间不足",
+            body="剩余空间低于 10%，请及时清理",
+            type=ComponentType.WARNING,
+            duration=8,
+        )
+
+    def close_last_notification():
+        item = last_item.pop("item", None)
+        if item is not None:
+            notif.close(item)
+
+    def clear_notifications():
+        last_item.clear()
+        notif.clear()
 
     content = Column(
         children=[
@@ -96,6 +124,26 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
+            Text(text="4  服务式创建（window.notification.notify）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="notify(title, body, type, duration) 一行创建并返回条目；close(item) / clear() 管理生命周期",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="notify 成功", type="success", on_click=notify_success),
+                    SizedBox(width=10),
+                    Button(text="notify 警告", type="warning", on_click=notify_warning),
+                    SizedBox(width=10),
+                    Button(text="close 最近一条", on_click=close_last_notification),
+                    SizedBox(width=10),
+                    Button(text="clear 全部", type="primary", plain=True, on_click=clear_notifications),
+                ]
+            ),
+            SizedBox(height=30),
             Text(text="💡 提示：点击按钮体验通知弹出效果", type="info", font_size=12),
             SizedBox(height=10),
         ],
@@ -123,6 +171,7 @@ if __name__ == "__main__":
     print("  1. 基础通知类型 - success/warning/error/info")
     print("  2. 自定义时长")
     print("  3. 批量通知")
+    print("  4. 服务式创建 - window.notification.notify / close / clear")
     print()
     print("=" * 70)
     print()

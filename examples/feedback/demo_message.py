@@ -35,6 +35,8 @@ def create_demo_window():
             Text(text="Message 消息提示组件完整演示", font_size=24, bold=True),
             SizedBox(height=5),
             Text(text="展示成功/警告/错误/信息四种类型", type="info", font_size=14),
+            SizedBox(height=4),
+            Text(text="全部消息通过 window.message 服务创建（窗口级、跨页面，免挂树）", type="info", font_size=12),
             SizedBox(height=30),
             Text(text="1  基础消息类型", font_size=18, bold=True),
             SizedBox(height=10),
