@@ -28,7 +28,7 @@ def create_demo_window():
                     Container(width=600, height=200, color=Color.from_hex("#F56C6C"), child=CenterContent("轮播 4", "#ffffff")),
                 ],
                 autoplay=True,
-                interval=3000,
+                interval=3.0,
             ),
             SizedBox(height=30),
             Text(text="2  关闭自动播放", font_size=18, bold=True),

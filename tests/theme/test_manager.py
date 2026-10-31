@@ -85,9 +85,10 @@ class TestTheme:
 
     def test_animation_tokens(self):
         theme = Theme(SeedTokens())
-        assert theme.duration_fast == 100
-        assert theme.duration_base == 200
-        assert theme.duration_slow == 300
+        assert theme.duration_fast == 0.1
+        assert theme.duration_base == 0.2
+        assert theme.duration_slow == 0.3
+        assert theme.duration_slower == 0.4
 
     def test_breakpoint_tokens(self):
         theme = Theme(SeedTokens())

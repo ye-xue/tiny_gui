@@ -21,7 +21,7 @@ class TestCarousel:
     def test_default(self):
         c = Carousel()
         assert c.autoplay is True
-        assert c.interval == 3000
+        assert c.interval == 3.0
         assert c.show_arrows is True
         assert c.show_indicators is True
         assert c.current_index == 0
@@ -36,16 +36,18 @@ class TestCarousel:
         assert c.autoplay is False
 
     def test_interval(self):
-        c = Carousel(interval=5000)
-        assert c.interval == 5000
+        c = Carousel(interval=5.0)
+        assert c.interval == 5.0
 
     def test_autoplay_uses_timer_not_frame_loop(self):
         root = _MockRoot()
         items = [Text(text="1"), Text(text="2")]
-        c = Carousel(items=items, autoplay=True, interval=2000)
+        c = Carousel(items=items, autoplay=True, interval=2.0)
         c.parent = root
         c.mount()
         root.timer_manager.set_interval.assert_called()
+        args, _ = root.timer_manager.set_interval.call_args
+        assert args[1] == 2000  # 秒 → 毫秒只在 timer 边界转换
         root.animation_manager.register.assert_not_called()
 
     def test_autoplay_tick_advances(self):
@@ -106,10 +108,10 @@ class TestCarousel:
         monkeypatch.setattr("tiny_gui.ui.core.get_current_window", lambda: root)
 
         items = [Text(text="1"), Text(text="2")]
-        c = Carousel(items=items, autoplay=True, interval=2000)
+        c = Carousel(items=items, autoplay=True, interval=2.0)
 
         assert c.autoplay is True
-        assert c.interval == 2000
+        assert c.interval == 2.0
         root.timer_manager.set_interval.assert_not_called()
 
         c.parent = root

@@ -320,6 +320,20 @@ AnimationController.forward() → AnimationManager.register()
 
 > 分层渲染与脏区细节见 [GUIDE_rendering.md](docs/GUIDE_rendering.md)；动画教程见 [GUIDE_animation.md](docs/GUIDE_animation.md)。
 
+#### 8.6 时间单位约定
+
+时间参数按层统一单位与命名，禁止出现「无后缀且单位不明」的公开参数：
+
+| 场景 | 单位 | 命名 | 示例 |
+|:---|:---|:---|:---|
+| UI 组件 / 服务公开参数（动画、延迟、自动关闭、轮播间隔） | 秒（`float`） | 无后缀，docstring 标注「秒」 | `duration=0.3` / `delay=0.3` / `interval=3.0` |
+| `TimerManager`、平台 / OS 接口 | 毫秒（`int`） | `_ms` 后缀 | `set_timer(cb, interval_ms=...)` / `timeout_ms` |
+| 内部毫秒常量 | 毫秒 | 大写 `_MS` 后缀 | `_BLINK_INTERVAL_MS` / `COMMAND_DESTROY_DELAY_MS` |
+
+- **边界转换**：UI 层调度定时器时显式 `int(seconds * 1000)`，不得把毫秒值直接作为组件参数，也不得让组件参数隐式承担毫秒语义。
+- **零值语义**：`Message` / `Notification` 的 `duration=0` 表示不自动关闭；新增时间参数必须显式定义零值行为。
+- **禁止**：同一语义（如「自动关闭时长」）在不同组件里混用秒与毫秒。
+
 ### 9. 事件处理
 
 #### 9.1 消息到事件
@@ -795,6 +809,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | 组件自治 | 组件自管理定时器和事件，Window 不依赖组件具体实现 | §3 |
 | 核心能力优先 | 动画用 AnimationController/AnimatedProps（连续值），定时用 timer_manager（定时点）；禁止 `time.time()` 手工插值 / 16ms interval 充当帧循环 / `threading.Timer` | §8.4 |
 | 动画逐帧失效 | 直接 `Animatable` 的 `on_animation_frame`（或动画 listener）必须调用 `request_repaint()` 标脏所在视觉组 | §8.5 |
+| 时间单位 | UI 公开参数用秒（无后缀、docstring 标注）；TimerManager/平台用毫秒（`_ms`）；调度边界显式 ×1000 | §8.6 |
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 |
 | 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |

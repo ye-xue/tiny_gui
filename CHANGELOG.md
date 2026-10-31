@@ -12,6 +12,7 @@
 ### 变更
 
 - **Message 服务时长单位统一为秒（破坏性）**：`window.message.duration` 与 `show(duration=...)` 从毫秒改为秒，与 `window.notification` 及动画/延迟类 API 一致；`0` 表示不自动关闭（0.7 `Message` 组件的毫秒值需除以 1000）。`MessageItem` 默认时长同步为 `3.0` 秒。
+- **UI 时间参数统一为秒（破坏性）**：`Carousel.interval` 从毫秒改为秒（默认 `3000` → `3.0`，调度 timer 时在边界 ×1000）；主题 `duration_fast/base/slow/slower` 从 `100/200/300/400` 改为秒值 `0.1/0.2/0.3/0.4`，与 `AnimationController` 一致。`TimerManager` / 平台 API 继续使用毫秒并保留 `_ms` 后缀（约定见 AGENTS.md §8.6）。
 
 ### 移除
 

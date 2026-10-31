@@ -3,6 +3,7 @@
 > 最后校验：2026-10-25（tiny_gui 0.7.0）
 > 本文档是 AGENTS.md §8 的教程补充，包含代码示例、Flutter 对照和隐式动画内部原理。
 > 架构约束和禁止事项见 AGENTS.md §8。
+> 时间单位：本文所有 `duration` 均为**秒**（`float`）；`TimerManager` 的毫秒参数在调度边界转换（AGENTS.md §8.6）。
 
 ---
 

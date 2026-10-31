@@ -144,8 +144,10 @@ class Scrollbar(Component):
         timer_manager = getattr(window, "timer_manager", None)
         if window is not None and timer_manager is not None:
             # 一次性 timer：停留 AUTO_HIDE_DELAY*60% 后启动淡出动画（停留期零渲染）
+            # AUTO_HIDE_DELAY 为秒，timer_manager 收毫秒，边界处显式换算
             self._auto_hide_timer_id = timer_manager.set_timer(
-                self._on_auto_hide_delay, int(self.AUTO_HIDE_DELAY * 600)
+                self._on_auto_hide_delay,
+                int(self.AUTO_HIDE_DELAY * self._HOLD_RATIO * 1000),
             )
 
     def _stop_auto_hide_timer(self):

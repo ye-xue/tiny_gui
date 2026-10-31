@@ -539,9 +539,13 @@ Tween (补间)
 | 定时点触发（N 秒后隐藏/切换/闪烁） | `timer_manager`（set_timer / set_interval） | **零渲染** |
 | 事件驱动瞬时变化（hover/拖拽/滚动） | `request_repaint()` 单次 | 零渲染 |
 
+> 时间单位：UI 组件 / 服务公开参数用**秒**（如 `Carousel(interval=3.0)`），
+> `timer_manager` 收**毫秒**（`interval_ms`）。调度时在边界显式
+> `int(seconds * 1000)`，约定见 [agents.md §8.6](../agents.md#86-时间单位约定)。
+
 ```python
-# ✅ 正确：定时任务用 timer_manager（空闲零渲染）
-window.timer_manager.set_interval(self._on_autoplay_tick, self._interval)
+# ✅ 正确：定时任务用 timer_manager（空闲零渲染）；秒 → 毫秒只在边界转换
+window.timer_manager.set_interval(self._on_autoplay_tick, int(self._interval * 1000))
 
 # ❌ 错误：用动画帧循环实现定时任务
 # is_animation_active() 恒 True + on_animation_frame 里检查时间

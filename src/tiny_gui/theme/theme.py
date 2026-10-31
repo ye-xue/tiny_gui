@@ -441,11 +441,11 @@ class Theme:
         self._error_palette = error
         self._info_palette = info
 
-        # === 动画（静态，不随主题变化）===
-        self.duration_fast = 100
-        self.duration_base = 200
-        self.duration_slow = 300
-        self.duration_slower = 400
+        # === 动画（静态，不随主题变化；时长单位：秒，与 AnimationController 一致）===
+        self.duration_fast = 0.1
+        self.duration_base = 0.2
+        self.duration_slow = 0.3
+        self.duration_slower = 0.4
         self.easing_default = "cubic-bezier(0.4, 0, 0.2, 1)"
         self.easing_enter = "cubic-bezier(0, 0, 0.2, 1)"
         self.easing_leave = "cubic-bezier(0.4, 0, 1, 1)"

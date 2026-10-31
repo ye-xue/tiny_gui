@@ -34,7 +34,7 @@ class Carousel(Component):
                 Image(src="3.png"),
             ],
             autoplay=True,
-            interval=3000,
+            interval=3.0,
         )
     """
 
@@ -97,7 +97,7 @@ class Carousel(Component):
         items: Optional[List[Component]] = None,
         current_index: int = 0,
         autoplay: bool = True,
-        interval: float = 3000,
+        interval: float = 3.0,
         show_arrows: bool = True,
         show_indicators: bool = True,
         on_change: Optional[Callable[[int], None]] = None,
@@ -108,7 +108,7 @@ class Carousel(Component):
             items: 轮播项列表（Component 列表）
             current_index: 当前显示项的索引
             autoplay: 是否自动播放
-            interval: 自动播放间隔（毫秒）
+            interval: 自动播放间隔（秒）
             show_arrows: 是否显示切换箭头
             show_indicators: 是否显示指示器
             on_change: 切换回调，接收当前索引参数
@@ -165,7 +165,7 @@ class Carousel(Component):
         timer_manager = getattr(window, "timer_manager", None)
         if window is not None and timer_manager is not None:
             self._autoplay_timer_id = timer_manager.set_interval(
-                self._on_autoplay_tick, int(self._interval)
+                self._on_autoplay_tick, int(self._interval * 1000)
             )
 
     def _stop_autoplay(self):
