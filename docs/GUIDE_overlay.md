@@ -1,9 +1,11 @@
 # 浮层指南（Overlay）—— 0.8 API
 
-> **状态：实现已落地（O1–O5，2026-10-25）；O6.2 定稿。** 本文是 0.8 浮层 API 的
-> 使用契约与内部模型说明。0.7 的栈/管理器公开面已删除，旧指南改为迁移重定向页。
+> **状态：实现已落地（O1–O5，2026-10-25）；z 序语义更新（ADR 0005，2026-10-31）。**
+> 本文是 0.8 浮层 API 的使用契约与内部模型说明。0.7 的栈/管理器公开面已删除，
+> 旧指南改为迁移重定向页。
 >
-> 决策依据：[ADR 0004](adr/0004-overlay-order-authority.md)。
+> 决策依据：[ADR 0004](adr/0004-overlay-order-authority.md)（宿主/声明关系）与
+> [ADR 0005](adr/0005-overlay-insertion-order.md)（z 序 = 条目插入序）。
 > 迁移对照：[MIGRATION_0.8.md](MIGRATION_0.8.md)（O5.4 生成）。
 
 ## 心智模型
@@ -13,13 +15,15 @@
 ```text
 Window
 ├─ 内容        window.add_child(...)
-└─ 浮层        层序即 z 序
+└─ 浮层        后显示的在上（条目插入序 = z 序）
    loading / modal / message / notification / popover / tooltip / fullscreen
 ```
 
-用户只需要记一条规则：
+用户只需要记两条规则：
 
-> **组件在哪里声明，就属于哪里；`layer=` 只改变它画在哪、命中在哪，不改变它属于谁。**
+> **组件在哪里声明，就属于哪里；`layer=` 只改变它的默认交互策略与布局，不改变它属于谁。**
+>
+> **z 序由显示顺序决定：后 adopt / show / 服务新增条目在上；层名不决定 z 序。**
 
 选型三选一（服务 / 组件 + `layer=` / 普通组件）：
 
@@ -95,8 +99,8 @@ handle = window.show_overlay(
 
 handle.close()                 # 隐藏并出层（release），实例与层保留，可再次 open
 handle.dispose()               # 销毁并移除层（终态，再次 open 抛错）
-handle.to_front()              # 层内置顶
-handle.to_back()
+handle.to_front()              # 全局置顶（跨层）
+handle.to_back()               # 全局置底（仍浮于内容之上）
 handle.is_open                 # 组件是否可见（含退出动画期间）
 handle.is_adopted              # 是否仍在浮层层内（release 后为 False）
 handle.component               # 组件引用
@@ -165,8 +169,8 @@ window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
 层，之后复用同一实例；`exit()` 只退出全屏（保留实例与层），再次 `enter()`
 可直接恢复，传入不同 `child` 时替换子树。
 
-`window.drawer.open(child=...)` 每次新建 `Drawer` 并采用到 `modal` band
-（barrier + focus trap），关闭后延迟自动销毁。`close_on_mask=False` 时点击
+`window.drawer.open(child=...)` 每次新建 `Drawer` 并采用到 `modal` 层
+（barrier + focus trap 预设），关闭后延迟自动销毁。`close_on_mask=False` 时点击
 抽屉外部会被遮罩消费而非穿透；声明式 `Drawer` 的 `default_layer` 仍为
 `None`，内联/父容器承载用法不受影响。
 
@@ -210,37 +214,45 @@ Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
 
 没有宿主时隐式 adopt 抛明确错误（提示把浮层容器 `OverlayHost` 放进窗口）。
 
-## 层与 z 序
+## 层与 z 序（ADR 0005）
 
-默认层（自底向顶）：
+默认层名及其预设（`layers=` 的名单顺序**不决定 z 序**）：
 
-| 层 | 典型内容 | 默认 barrier |
-|:---|:---|:---|
-| `loading` | 全局 loading（默认阻塞交互，`blocking=False` 放行穿透） | 是 |
-| `modal` | Dialog / Modal / Fullscreen | 是 |
-| `message` | Message 服务条目 | 否 |
-| `notification` | Notification 服务条目 | 否 |
-| `popover` | Popover / Select / Menu / Picker | 否 |
-| `tooltip` | Tooltip | 否 |
-| `fullscreen` | Fullscreen | 是 |
+| 层 | 典型内容 | 默认 barrier | 默认 focus_trap |
+|:---|:---|:---|:---|
+| `loading` | 全局 loading（默认阻塞交互，`blocking=False` 放行穿透） | 是 | 是 |
+| `modal` | Dialog / Modal / Drawer | 是 | 是 |
+| `message` | Message 服务条目 | 否 | 否 |
+| `notification` | Notification 服务条目 | 否 | 否 |
+| `popover` | Popover / Select / Menu / Picker | 否 | 否 |
+| `tooltip` | Tooltip | 否 | 否 |
+| `fullscreen` | Fullscreen | 是 | 是 |
 
 **层名别名**：0.7 的 `dropdown` / `fixed` / `sticky` 由框架解析为 `popover`
-（`LAYER_ALIASES`），共享同一层与 z 序；`layer_for(...).name` 始终返回规范名。
-自定义层名按 `set_layer_order` 排列，未列出的追加到末尾。
+（`LAYER_ALIASES`），共享同一层与全部预设；`layer_for(...).name` 始终返回规范名。
+自定义层名在首次使用时惰性创建并追加。
 
 规则：
 
-- **z 序只有一个来源**：层顺序 + 层内子节点顺序。
-- 层内置顶用句柄 `to_front()` / `to_back()`；调整层顺序用 `set_layer_order()`（高级）。
-- `barrier` 是**条目**属性（入栈时按 `layer_name` 解析默认值，可用 `barrier=` 覆盖）；
-  命中在层边界停止，不是全屏 `hit_test`，也不是绘制遮罩。
+- **z 序只有一个来源**：条目插入序（底 → 顶）。新 adopt / `show()` / 服务新增条目
+  追加到栈顶；同一时刻后触发的在上。
+- **层是语义预设**：层名只解析默认 `barrier` / `focus_trap` 与布局容器归属；
+  换层不改变 z 序。需要调整顺序用句柄 `to_front()` / `to_back()`（全局，跨层）。
+- `barrier` / `focus_trap` 是**条目**属性（创建时按 `layer_name` 解析默认值，
+  `barrier=` 可覆盖）；barrier 只拦截其下方条目与内容，命中在条目边界停止，
+  不是全屏 `hit_test`，也不是绘制遮罩。
+- 典型结果：`notification` 与 `message` 谁后显示谁在上；`loading.show()` 可盖过
+  已打开的 modal；tooltip / popover 不再"永远最上"，后显示的浮层会盖过它们。
+- 每个活动条目一个视觉组（`BASE_LAYER` 除外），隐藏 / release 条目立即回收表面。
 
 **Dialog / Modal 遮罩基座**：两者 UX 不同（Dialog 自带标题/按钮/面板，Modal 只有
 遮罩 + 任意 child），但遮罩绘制、面板居中（含 resize 重新居中）与面板命中共享
 `ui/feedback/_modal_surface.py`，alpha 均随动画进度缩放；遮罩按下的关闭策略保留在
 各自组件（Dialog 无 `on_click_mask`，Modal 支持）。
 - **惰性 adopt**：首次 `show()` / `open=True` 才建层；声明但从未显示不占层。
-- 隐藏/release 的层不参与布局、命中、视觉组，但保留实例可再次打开。
+- **显示即置顶**：`show()` / 重复 adopt / 服务新增条目都会把条目提到全局栈顶。
+- 隐藏/release 的条目不参与绘制、命中、视觉组（表面回收），但保留实例可再次打开；
+  再次 adopt 重新入栈顶。
 
 ## 生命周期
 
@@ -266,14 +278,16 @@ dispose()              摘层 + unmount（终态）
 
 ## 事件与焦点
 
-- **命中自顶向下**：浮层优先于内容；barrier 未命中返回 `None`（不穿透）。
+- **命中自顶向下（条目插入序反向）**：浮层优先于内容；barrier 条目未命中返回
+  `None`（不穿透到其下方条目与内容）。
 - **捕获/冒泡沿逻辑树**：在页面里声明的 Dialog，其内部点击会冒泡到页面 handler（可 stop）。
 - `event.local_x / local_y` 相对 `current_target`。
-- 焦点遮挡：内容组件受所有可见 barrier 层阻挡；浮层组件只看其上方层；
-  `modal` 层可声明 `focus_trap`（Tab 不逃逸）。
+- 焦点遮挡：内容组件受所有可见 barrier 条目阻挡；条目内的组件只看其上方条目；
+  `focus_trap` 条目（modal / loading / fullscreen 预设）把 Tab 限制在该条目及其
+  上方条目内。
 - 浮动层出现/隐藏/重排后，框架校正焦点、鼠标捕获与 hover 状态。
-- 外点关闭：`MOUSE_DOWN` 目标解析之前自顶向下检查 `dismiss_on_outside_click`；
-  barrier 层不会因外点关闭。
+- 外点关闭：`MOUSE_DOWN` 目标解析之前按插入序自顶向下检查
+  `dismiss_on_outside_click`；barrier 条目不会因外点关闭。
 
 ## `OverlayPlacement`
 
@@ -331,18 +345,20 @@ services（per-window，条目仍落在上面的命名层）：
 private（不导出）：宿主内部条目记录
 ```
 
-- `OverlayHost` 是**组件**，不是管理器；层是它的有序子节点，**层序 = z 序**。
-- 条目记录是宿主私有实现（barrier / owner / placement / 生命周期），
-  不出现在公开 API、不被业务代码引用。
+- `OverlayHost` 是**组件**，不是管理器；层只是它的布局子容器，
+  **z 序由宿主条目插入序决定**（层序不参与）。
+- 条目记录是宿主私有实现（插入序 / barrier / focus_trap / owner / placement /
+  生命周期），不出现在公开 API、不被业务代码引用。
 - 浮层组件的 `logical_parent` 是声明者，`parent` 是宿主层：
   context/事件冒泡/生命周期沿前者，布局/绘制/命中沿后者。
-- 为什么有序容器必须是树节点：布局、绘制、命中、焦点与 DComp 视觉组都消费
-  "子节点顺序"；树外管理器必然引入第二份顺序权威（0.7 已删除的模型）。
+- 顺序权威放在宿主账本（`_records`）：绘制、命中、焦点与 DComp 视觉组都消费
+  同一份插入序；层只提供预设，避免"层名顺序"与"显示时间"两份语义冲突。
 - 能力边界：浮层只在窗口客户区内合成，不能越出窗口（原生 popup 窗口见
   [ADR 0004 §6](adr/0004-overlay-order-authority.md) 非目标）。
 
 ## 参考
 
 - [ADR 0004：浮层顺序权威、宿主与声明关系](adr/0004-overlay-order-authority.md)
+- [ADR 0005：z 序 = 条目插入序 + 每条目视觉组](adr/0005-overlay-insertion-order.md)
 - [GUIDE_event.md](GUIDE_event.md)（事件三阶段与局部坐标）
 - [GUIDE_rendering.md](GUIDE_rendering.md)（DComp 分层与脏区）

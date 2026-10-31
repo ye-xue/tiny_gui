@@ -135,7 +135,7 @@ class TestDisposeTerminal:
 
 
 class TestAnimationAndGhostSurface:
-    def test_exit_animation_paints_layer_during_fade(self, headless_runner):
+    def test_exit_animation_paints_entry_during_fade(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=320, height=240)
         base = Text("base")
         win = Window(title="fade", width=320, height=240, child=base, renderer=renderer)
@@ -147,12 +147,17 @@ class TestAnimationAndGhostSurface:
         modal.show()
         runner.pump_frame()
         layer = win.overlay_host.layer_for(modal)
-        assert layer in renderer.declared_tokens
+        assert modal in renderer.declared_tokens
 
-        modal.hide()  # 不进 release：组件自身淡出中，层仍声明
-        runner.pump_frame()  # 布局帧
+        # 跳过淡入（置完成态），确保退出动画从全不透明开始
+        modal._anim_ctrl.stop()
+        modal._anim_ctrl._elapsed = modal._anim_ctrl._duration
+        modal.hide()  # 不进 release：组件自身淡出中，visible 代理仍为 True
+        runner.pump_frame()  # 淡出帧：条目继续声明并逐帧绘制
+        assert modal in renderer.declared_tokens
+        assert modal in renderer.frames[-1]
 
-        # 退出动画收尾帧：visible 已转 False，但收尾标脏必须绘制一次清空表面
+        # 退出动画结束：visible 转 False，条目不再声明，表面由渲染器回收
         ctrl = modal._anim_ctrl
         ctrl.stop()
         ctrl._elapsed = ctrl._duration
@@ -160,9 +165,9 @@ class TestAnimationAndGhostSurface:
         renderer.frames.clear()
         runner.pump_frame()
 
-        assert win.overlay_host.layer_for(modal) is layer  # 组件自身淡出结束仍保留层
-        assert layer in renderer.declared_tokens
-        assert renderer.frames[-1] == [layer]  # base 不被重绘
+        assert win.overlay_host.layer_for(modal) is layer  # 淡出结束仍保留层内实例
+        assert modal not in renderer.declared_tokens
+        assert renderer.declared_tokens == [BASE_LAYER]
 
     def test_release_during_exit_animation_clears_surface(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=320, height=240)
@@ -174,17 +179,19 @@ class TestAnimationAndGhostSurface:
         win.add_child(modal)
         modal.show()
         runner.pump_frame()
-        layer = win.overlay_host.layer_for(modal)
 
+        # 跳过淡入（置完成态），确保退出动画从全不透明开始
+        modal._anim_ctrl.stop()
+        modal._anim_ctrl._elapsed = modal._anim_ctrl._duration
         modal.hide()
         runner.pump_frame()  # 淡出中
-        assert layer in renderer.declared_tokens
+        assert modal in renderer.declared_tokens
 
         win.overlay_host.release(modal)
-        modal.request_repaint()  # 收尾帧：visible 已 False 但仍标脏
+        modal.request_repaint()  # 出栈后不再声明，表面由声明收敛回收
         runner.pump_frame()
 
-        assert layer not in renderer.declared_tokens
+        assert modal not in renderer.declared_tokens
         assert renderer.declared_tokens == [BASE_LAYER]
 
     def test_hidden_retained_layer_skips_layout_and_hit(self, headless_runner):
@@ -202,7 +209,7 @@ class TestAnimationAndGhostSurface:
         layer_size = (layer.width, layer.height)
         assert layer_size == (320, 240)  # 保留上一次布局尺寸
         assert win.find_component_at(10, 10) is not panel
-        assert layer not in [token for token, _l in win.overlay_host._visual_layers()]
+        assert panel not in [token for token, _c in win.overlay_host._visual_layers()]
 
 
 class TestCascadeAndWindowClose:

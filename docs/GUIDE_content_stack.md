@@ -7,7 +7,9 @@
 
 - [GUIDE_overlay.md](GUIDE_overlay.md) —— 0.8 浮层 API（`OverlayHost` / `Overlay` /
   `layer=` / `placement=` / 句柄 / 服务）；
-- [ADR 0004](adr/0004-overlay-order-authority.md) —— 顺序权威、命名层与不变量；
+- [ADR 0004](adr/0004-overlay-order-authority.md) —— 宿主 / 声明关系与不变量；
+- [ADR 0005](adr/0005-overlay-insertion-order.md) —— 当前 z 序语义（条目插入序 +
+  每条目视觉组；层只有预设意义）；
 - [MIGRATION_0.8.md](MIGRATION_0.8.md) —— 从旧栈 API 的迁移步骤（O5.4 定稿）。
 
 ## 一分钟对应关系

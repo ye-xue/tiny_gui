@@ -192,8 +192,7 @@ class TestRealLayeredRendering:
         overlay = Container(width=100, height=60, color=Color(255, 0, 0))
         ui.add_child(overlay)
         ui.show_overlay(overlay, layer="modal")
-        token = ui.overlay_host.layer_for(overlay)
-        assert token is not None
+        token = overlay  # 视觉组 token = 条目根组件（ADR 0005）
         ui._needs_layout = True
         _paint(ui)
 

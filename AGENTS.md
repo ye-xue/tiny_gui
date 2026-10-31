@@ -75,7 +75,7 @@
 | 层级 | 职责 | 示例模块 |
 | :--- | :--- | :--- |
 | **平台层 (Platform)** | **翻译与转发**。调用操作系统 API，把底层消息转换为框架统一的 `Event` 对象并分发给 `Window`。**严禁包含任何 UI 业务逻辑。** | `window_manager.py`, `rendering.py` |
-| **窗口层 (Window)** | **调度与管理**。根组件，管理生命周期、渲染循环、焦点 (`FocusManager`) 与浮层宿主。`OverlayHost` 是 Window **唯一的直接子组件**：内容挂 `BaseLayer`，浮层按**有序命名层**（`loading`/`modal`/`message`/`notification`/`popover`/`tooltip`/`fullscreen`）承载，层序即 z 序；条目元数据是宿主私有实现。 | `window.py`, `overlay/host.py` |
+| **窗口层 (Window)** | **调度与管理**。根组件，管理生命周期、渲染循环、焦点 (`FocusManager`) 与浮层宿主。`OverlayHost` 是 Window **唯一的直接子组件**：内容挂 `BaseLayer`，浮层按**命名语义层**（`loading`/`modal`/`message`/`notification`/`popover`/`tooltip`/`fullscreen`）承载；层只提供预设，**z 序 = 条目插入序**。 | `window.py`, `overlay/host.py` |
 | **组件层 (Component)** | **自治与表现**。每个组件负责自身布局计算、事件响应和视觉渲染；尽可能无状态或状态内聚。 | `input.py`, `button.py`, `core.py` |
 
 **关键规则：**
@@ -83,7 +83,7 @@
 - **平台层不感知焦点**：平台层只把键盘事件扔给 `Window`，不知道谁是焦点。
 - **窗口层统一管理**：`Window` 拥有独立 `FocusManager`，决定谁接收键盘输入。
 - **一棵声明树，两种父链**：浮层仍是组件树中的真实节点；布局/绘制/命中的 `parent` 是宿主层，声明/事件/context 的 `logical_parent` 是声明处（见 §13）。
-- **z 序唯一来源**：宿主层顺序 + 层内子节点顺序；不是"谁后 push 谁在上"。
+- **z 序唯一来源**：条目插入序（后 adopt / show / 服务新增条目在上）；层名只提供默认 barrier / focus_trap 与布局约束，**不得依赖层名或层顺序推导 z 序**。
 
 > 分层细节见 [GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)。
 
@@ -404,12 +404,12 @@ Windows 消息循环 → window_proc(hwnd, msg, ...)
 
 | 关注点 | 跟随 | 说明 |
 |:---|:---|:---|
-| 布局 / 绘制 / 命中 / 绝对坐标 / 悬停 ENTER-LEAVE | `parent`（宿主层） | 浮层按 z 序参与视觉与命中 |
+| 布局 / 绘制 / 命中 / 绝对坐标 / 悬停 ENTER-LEAVE | `parent`（宿主层） | 浮层按条目插入序参与视觉与命中 |
 | 事件捕获/冒泡 / `use_context` / owner 级联 / 生命周期归属 | `logical_parent`（声明处） | 浮层内部点击可冒泡回页面 handler；晚到子组件读到声明处 Provider |
 
 - `logical_children` 是**只读投影**，绝不驱动 layout / mount / unmount。
-- 命中与焦点遮挡按宿主层 z 序：上层 **barrier 条目**未命中 → 返回 `None`（不穿透），内容区焦点被遮挡时自动校正。
-- 可交互性 / Tab 遍历按 z 序过滤：被 barrier 浮层覆盖的内容不接收焦点；`focus_trap` 层（如 modal）把 Tab 限制在层内。
+- 命中与焦点遮挡按条目插入序：上方 **barrier 条目**未命中 → 返回 `None`（不穿透），被遮挡的焦点自动校正。
+- 可交互性 / Tab 遍历按插入序过滤：被 barrier 条目覆盖的内容不接收焦点；`focus_trap` 条目（如 modal）把 Tab 限制在该条目及其上方条目内。
 - 浮层外部点击关闭由宿主在目标解析前处理（`dismiss_on_outside_click`），不依赖组件自己监听窗口事件。
 
 ```python
@@ -509,17 +509,20 @@ Window
     └── OverlayLayer "fullscreen"
 ```
 
-- **z 序唯一来源**：层顺序（`DEFAULT_LAYERS` / `set_layer_order`）+ 层内子节点顺序。
-- **层名别名**：`LAYER_ALIASES` 把 0.7 层名 `dropdown` / `fixed` / `sticky` 解析为
-  规范层 `popover`（共享同一层与 z 序，不产生独立层）；组件默认层直接用规范名。
+- **z 序唯一来源**：条目插入序（`_records._entries`，底 → 顶）。新 adopt / `show()` /
+  服务新增条目追加到栈顶（显示即置顶）；层名与层顺序不参与 z 序。
+- **层是语义预设**：`layers=` 名单只决定默认 barrier / focus_trap 与布局容器归属；
+  `DEFAULT_LAYERS` 顺序无 z 语义；`LAYER_ALIASES` 把 0.7 层名 `dropdown` / `fixed` /
+  `sticky` 解析为规范层 `popover`（共享同一层与全部预设，不产生独立层）；
+  换层不改变 z 序，调整顺序用 `to_front` / `to_back`（全局）。
 - **约束**：host / layer tight 窗口；层内未锚定 child 收到 loose 窗口约束并定位 `(0,0)`；
   锚定 child 由 `OverlayPlacement` 解析（翻转/夹取/resize 跟随）。
-- **命中三态**：命中浮层组件 → 返回该组件；barrier 条目未命中 → `None`（不穿透）；
-  其余未命中 → `BaseLayer`，再到 fallback。
-- **焦点遮挡**：内容组件看所有可见 barrier 条目；浮层组件只看其上方条目的 barrier；
-  `focus_trap` 层（如 modal）把 Tab 限制在层内。
-- **视觉组**：内容区 → `BASE_LAYER`；每个**活动**命名层一个 token（空层/仅隐藏实例不声明）；
-  层内多个条目共享 token、按子序绘制。
+- **命中三态**：按插入序反向；命中浮层组件 → 返回该组件；barrier 条目未命中 →
+  `None`（不穿透）；其余未命中 → `BaseLayer`，再到 fallback。
+- **焦点遮挡**：内容组件看所有可见 barrier 条目；条目内组件只看其上方条目的 barrier；
+  `focus_trap` 条目（modal / loading / fullscreen 预设）把 Tab 限制在该条目及其上方条目内。
+- **视觉组**：内容区 → `BASE_LAYER`；每个**可见**条目一个 token（条目根组件自身）；
+  隐藏 / release 条目不声明 token（表面回收）。嵌套宿主条目随外层内容绘制，归 `BASE_LAYER`。
 - **嵌套宿主**：`OverlayHost.of(component)` 沿 `logical_parent` 找最近宿主；内层浮层只在
   自身作用域绘制/命中。
 
@@ -533,7 +536,7 @@ Window
 | `OverlayHandle` | `component` / `is_open` / `is_adopted` / `close`（release）/ `dispose` / `to_front` / `to_back` |
 | `Overlay(child=..., layer=...)` | 声明式包装器（顶层 `tiny_gui.Overlay` 可用；`layer=None` 内联） |
 | `OverlayComponent` | 浮层组件基类：显隐语义 + `default_layer`，不负责排序/布局/命中 |
-| `window.overlays` | 活动浮层组件（z 序元组） |
+| `window.overlays` | 活动浮层组件（插入序元组，底 → 顶） |
 | `window.overlay_host.contains / layer_for / active_overlay_components` | 宿主查询（用户面；`window.overlays` 即 `active_overlay_components`）。条目/视觉组等调试查询为下划线内部方法 |
 | `window.message / notification / loading / dialog / modal / fullscreen / drawer` | 窗口级服务（懒创建；跨页面） |
 
@@ -568,6 +571,9 @@ handle = window.show_overlay(panel2, layer="popover", owner=page)
   后者 release，出层但保留实例与层。
 - **惰性采用**：`OverlayComponent` 挂载不建层；首次 `show()`（或显式 adopt）才采用；
   默认可见的容器型浮层（服务视图）在挂载时采用。
+- **显示即置顶**：`show()` / 已采用条目重复 adopt / `Message.append_item` /
+  `Notification.add_item` / `LoadingService.show` 把条目移到全局栈顶（已在栈顶零开销）；
+  release 后再次 adopt 重新入栈顶。
 - **采用即挂载**：adopt 在调用方 context 作用域内 `mount()`；已属于内容区/旧父组件的组件
   会被摘下改由层持有（不卸载）。
 - **release ≠ 销毁**：release 只隐藏（`visible=False`）并出层，**实例与层保留**可复用。
@@ -594,7 +600,8 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 ```
 
 - 服务是 **per-window** facade，不是全局单例；窗口销毁清理定时器/视图/层条目。
-- 服务创建的条目就是宿主命名层里的普通组件，与自定义浮层共享 z 序。
+- 服务创建的条目就是宿主命名层里的普通组件，与自定义浮层共享插入序 z 序
+  （后触发的服务条目在上，message / notification 可互相覆盖）。
 - **三族返回/关闭契约**：条目族（`message` / `notification`）打开返回 id / 条目，
   关闭用 `close(...)` / `clear()`；单例族（`loading` / `fullscreen`）打开返回服务 /
   组件，关闭用 `hide()` / `exit()`；一次性浮层族（`dialog` / `modal` / `drawer`）
@@ -617,7 +624,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 
 - 禁止业务代码调用旧栈/管理器 API（`content_stack` / `overlay_manager` /
   `push` / `pop` / `_overlay_layer_name` 自注册）；0.8 已删除。
-- 禁止用"后入栈者在上"推导 z 序：跨层的入栈先后不改变层顺序。
+- 禁止依赖层名 / 层顺序推导 z 序（层序不参与 z）：需要调整顺序用 `to_front` / `to_back`。
 - 禁止在浮层内直接读 `get_root_window()` 做手工定位（用 `placement=`）。
 - 禁止把服务当全局单例或在可复用组件内取 `get_current_window().<service>`。
 
@@ -821,7 +828,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
-| 窗口内容 | 基础内容走 `add_child`/`insert_child`/`replace_child`（落在 `BaseLayer`，无条目）；浮层用 `default_layer` / `layer=` / `Overlay` / `Window.show_overlay()`；z 序 = 宿主层顺序 + 层内子序 | §13 |
+| 窗口内容 | 基础内容走 `add_child`/`insert_child`/`replace_child`（落在 `BaseLayer`，无条目）；浮层用 `default_layer` / `layer=` / `Overlay` / `Window.show_overlay()`；z 序 = 条目插入序（后显示者在上），层只提供预设 | §13 |
 | 浮层服务 | 全局反馈用 `window.message` / `notification` / `loading` / `dialog`；页面级浮层传 `owner=page`；可复用组件内禁止 `get_current_window().<service>` | §13 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入 | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
@@ -854,7 +861,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | render 中用 self.offset_x/offset_y 累加定位子组件 | render 不计算坐标或平移，统一用局部坐标 (0,0)，定位由 `paint()` 完成，容器直接调 `child.paint()` | §18 |
 | 值类型从 platform.rendering 导入 | `Rect`/`Color`/`Font` 必须从 `core` 导入；`platform.rendering` 运行时 `ImportError` | §20 |
 | 手工浮层入栈 | 禁止 `content_stack.push/pop`、`_overlay_layer_name`、`overlay_manager`；用 `layer=` / `adopt/release/dispose` / `show_overlay` | §13 |
-| 用入栈顺序推导 z 序 | 跨层的先后不改变层顺序；层顺序 + 层内子序才是唯一权威 | §13 |
+| 依赖层名推导 z 序 | 层序不参与 z；z 序 = 条目插入序，调整顺序用 `to_front` / `to_back` | §13 |
 | 服务当全局单例 | `window.message` 等是 per-window；可复用组件内禁止 `get_current_window().message` | §13 |
 
 ---
@@ -973,7 +980,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误（211 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 5910 passed, 18 skipped（约 32s） | headless 默认（2026-10-31，0.8.0，含示例冒烟矩阵 347 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `pytest` | 5940 passed, 18 skipped（约 43s） | headless 默认（2026-10-31，0.8.0 + ADR 0005，含示例冒烟矩阵 347 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1036,7 +1043,7 @@ uv run pytest
 | [docs/GUIDE_router.md](docs/GUIDE_router.md) | 路由系统 |
 | [docs/GUIDE_solid_style.md](docs/GUIDE_solid_style.md) | Solid 风格用法 |
 | [docs/CHEATSHEET_*.md](docs/) | 速查表 |
-| [docs/adr/](docs/adr/) | 架构决策记录（ADR 0003 渲染目标接口） |
+| [docs/adr/](docs/adr/) | 架构决策记录（ADR 0003 渲染接口 / 0004 浮层宿主 / 0005 条目插入序） |
 
 ---
 

@@ -6,7 +6,8 @@
    时才 adopt 到最近 ``OverlayHost``（O1.3）；mount 不建层、不注册。
 2. **show/hide 语义**：基于基类 ``visible`` 属性，只提供 ``show()`` / ``hide()``
    标准方法、声明式 ``open`` 开关与 ``_on_show``/``_on_hide`` 扩展钩子；
-   出层（release）由 ``OverlayHandle.close()`` / 宿主负责，组件层不提供 ``close()``。
+   ``show()`` 即置顶（条目移到全局栈顶）；出层（release）由
+   ``OverlayHandle.close()`` / 宿主负责，组件层不提供 ``close()``。
 3. **visible 代理**：直接复用 ``Component.visible``（``_visible`` + ``request_layout``）。
    子类如需代理到内部子组件状态（如 Dialog → Modal），重写 ``visible`` getter/setter。
 
@@ -25,10 +26,12 @@
 
 子类可重写：
 - ``visible`` getter/setter：代理到内部子组件状态（如内部动画面板）
-- ``show()`` / ``hide()``：自定义显示/隐藏逻辑（如 Message 重写 show()
-  为"显示一条消息"）
+- ``show()`` / ``hide()``：自定义显示/隐藏逻辑
 - ``_set_overlay_visible()``：浮层宿主驱动显隐时的唯一入口，默认转调
-  ``show()`` / ``hide()``；``show()`` 签名被重定义（Message）时必须重写
+  ``show()`` / ``hide()``
+
+条目型视图（Message / Notification）的 ``show()`` / ``hide()`` 仍是视图
+显隐语义；消息条目由 ``append_item`` / ``add_item`` 管理（不做重定义）。
 
 依赖约束（A8）：本模块只允许依赖 ``core.*`` / ``ui.core`` / ``ui.attributes`` /
 ``ui.overlay.placement``，**不得导入 ``ui.feedback``**。
@@ -144,6 +147,10 @@ class OverlayComponent(Component):
 
         host = OverlayHost.of(self)
         if host is None:
+            # 宿主父链优先于全局当前窗口：采用过程中组件已挂在某个宿主的层内，
+            # 多窗口场景下必须归到实际所在窗口（否则会产生幽灵条目）。
+            host = self._host_from_parent_chain()
+        if host is None:
             root = self.get_root_window()
             host = getattr(root, "overlay_host", None)
         if host is None:
@@ -166,15 +173,28 @@ class OverlayComponent(Component):
             )
         return host
 
+    def _host_from_parent_chain(self):
+        """沿宿主父链找最近的 ``OverlayHost``（组件已挂入层内时使用）。"""
+        from .host import OverlayHost
+
+        node = getattr(self, "parent", None)
+        while node is not None:
+            if isinstance(node, OverlayHost):
+                return node
+            node = getattr(node, "parent", None)
+        return None
+
     def show(self):
-        """显示浮层（惰性采用：首次 show 时才建层）。
+        """显示浮层（惰性采用：首次 show 时才建层；显示即置顶）。
 
         幂等：已显示时调用无效果。
         触发 ``_on_show`` 钩子（子类可重写以触发 on_open 等回调）。
         """
         if self.visible:
             return
-        self._ensure_adopted()
+        host = self._ensure_adopted()
+        if host is not None:
+            host.move_to_front(self)
         self.visible = True
         self._on_show()
         self._refresh_window_interaction()
@@ -202,8 +222,7 @@ class OverlayComponent(Component):
         """浮层宿主驱动的可见性切换（唯一入口）。
 
         默认复用 ``show()`` / ``hide()`` 语义（含 ``_on_show`` / ``_on_hide``
-        钩子与子类动画）。``Message`` 把 ``show()`` 重定义为"添加一条消息"，
-        需重写本方法走基类可见性切换。
+        钩子与子类动画）。
         """
         if visible:
             self.show()
@@ -287,10 +306,12 @@ class _AnimatedOverlayBase(OverlayComponent):
         self.request_layout()
 
     def show(self):
-        """显示浮层（显示动画；无动画环境时直接显示；首次显示惰性 adopt）。"""
+        """显示浮层（显示动画；无动画环境时直接显示；显示即置顶）。"""
         if self._visible:
             return
-        self._ensure_adopted()
+        host = self._ensure_adopted()
+        if host is not None:
+            host.move_to_front(self)
         self._visible = True
         self.request_layout()
         self._on_show()

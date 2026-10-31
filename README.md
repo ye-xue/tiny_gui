@@ -22,7 +22,7 @@
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - 平台层统一将物理客户区坐标转换为逻辑像素（事件对象只暴露逻辑坐标）
-- 📊 **浮层系统** - 内容之上按语义分层（modal / message / popover …），层序即 z 序，`layer=` 放置、窗口服务开箱即用
+- 📊 **浮层系统** - 内容之上按语义分层（modal / message / popover …），后显示的浮层在上（条目插入序 = z 序），`layer=` 放置、窗口服务开箱即用
 - 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 - 🔄 **后台任务** - Web Worker 风格，后台执行耗时操作，结果安全回主线程
 - 🪟 **平台抽象层** - `ISystem` / `IWindow` / `IRenderer` 接口解耦，便于扩展其他平台
@@ -393,8 +393,8 @@ theme_manager.set_theme('my_theme')
 
 窗口里只有两类东西：**内容**（`window.add_child(...)`）和**浮层**。浮层按语义分层
 （`loading` / `modal` / `message` / `notification` / `popover` / `tooltip`），
-天然绘制在内容之上，**层序即 z 序**。组件在哪里声明就属于哪里，`layer=` 只决定
-它画在哪、命中在哪。
+天然绘制在内容之上，**z 序 = 条目插入序（后显示的在上）**；层名只提供默认
+`barrier` / `focus_trap` 与布局约束。组件在哪里声明就属于哪里，`layer=` 不改变归属。
 
 ```python
 # 内容
@@ -405,7 +405,7 @@ handle = window.show_overlay(panel, layer="modal", barrier=True)
 handle.close()     # 隐藏，实例与层保留可再次 open
 handle.dispose()   # 销毁并移除层（终态）
 
-window.overlays    # 当前活动浮层组件（z 序，只读）
+window.overlays    # 当前活动浮层组件（插入序，底 → 顶，只读）
 ```
 
 `layer` 声明命名层并推断 `barrier`（事件穿透）默认值：
@@ -421,6 +421,8 @@ window.overlays    # 当前活动浮层组件（z 序，只读）
 
 > `barrier` 可用 `barrier=` 覆盖层默认值；`layer="base"` 无意义（内容不是浮层）。
 > 浮层参与窗口布局与 resize 通知，不需要业务代码手工布局。
+> 层名不决定 z 序：后触发（adopt / show / 服务新增条目）的浮层在上；需要显式调整时用
+> `handle.to_front()` / `handle.to_back()`（全局，跨层）。
 
 **全局反馈（推荐服务）：**
 

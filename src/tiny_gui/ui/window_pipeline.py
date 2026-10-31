@@ -1,8 +1,8 @@
 """Window 渲染管线（T4.1 拆分）
 
-承载帧绘制主流程：分层视觉组声明、组件→视觉组脏区归因、单层/分层绘制
-循环、帧循环挂起/恢复。层的表面生命周期、脏状态合并与重绘调度仍由渲染器
-（平台层）统一管理；本类只按渲染器协议驱动。
+承载帧绘制主流程：分层视觉组声明（视觉组 = 内容区 + 每个活动浮层条目）、
+组件→视觉组脏区归因、单层/分层绘制循环、帧循环挂起/恢复。层的表面生命周期、
+脏状态合并与重绘调度仍由渲染器（平台层）统一管理；本类只按渲染器协议驱动。
 
 ``Window`` 保留 ``_on_paint`` / ``request_repaint_from`` /
 ``request_layout_from`` / ``_layer_dirty_reports`` 等入口（薄委托），
@@ -37,16 +37,16 @@ class WindowRenderPipeline:
     def layer_dirty_reports(self, component: Component) -> List[tuple]:
         """归因组件所属视觉组并给出保守脏区提示
 
-        归因规则（O1.5）：
-        - 组件归属距其**根宿主**最近的命名层 ``OverlayLayer``（一个层一个视觉组）；
-          嵌套宿主的层不是独立视觉组（随外层 base 一起绘制）→ 继续上溯归因到
-          ``BASE_LAYER``；
-        - 层已无活动条目（release 保留的隐藏实例）时该层不在本帧视觉组集合中，
-          返回空列表（无组可标脏）
+        归因规则（ADR 0005：视觉组 = 条目）：
+        - 组件归属其**根宿主**上的浮层条目根（父节点是根宿主 ``OverlayLayer``
+          的祖先）→ token 即条目根组件；
+        - 嵌套宿主的条目随外层内容绘制 → 继续上溯归因到 ``BASE_LAYER``；
+        - 条目隐藏（组件级 hide / release 保留实例）时该条目不在本帧视觉组
+          集合中，返回空列表（无组可标脏）
         - 没有浮层祖先 → BASE_LAYER（内容区统一绘制）
         - ``Window`` 自身 → BASE_LAYER
 
-        脏区 = 组件在所属层表面内的绘制范围（组件到层根的 offset 链 +
+        脏区 = 组件在所属条目表面内的绘制范围（组件到条目根的 offset 链 +
         ``paint_bounds()``，逻辑像素）。**仅为提示**：合并、裁剪、部分更新
         （表面 updateRect）与整组退化判定全部由渲染器统一处理。以下情况
         无法可靠计算，提示为 None（整组）：
@@ -68,18 +68,19 @@ class WindowRenderPipeline:
         while node is not None and node is not window:
             if not getattr(node, "_allows_subtree_culling", True):
                 reliable = False
-            # 层绘制链：token.paint 平移 token.offset，其后逐级累加子组件 offset
+            # 条目绘制链：entry.paint 平移 entry.offset，其后逐级累加子组件 offset
             origin_x += node.offset_x
             origin_y += node.offset_y
-            if isinstance(node, OverlayLayer) and node in root_layers:
-                token = node
+            parent = getattr(node, "parent", None)
+            if isinstance(parent, OverlayLayer) and parent in root_layers:
+                token = node  # 条目根
                 break
             if isinstance(node, BaseLayer):
                 token = BASE_LAYER
                 break
-            node = node.parent
+            node = parent
 
-        if isinstance(token, OverlayLayer) and not manager.is_layer_active(token):
+        if token is not BASE_LAYER and not (manager.contains(token) and token.visible):
             return []
 
         if reliable:
@@ -345,7 +346,7 @@ class WindowRenderPipeline:
             # 视口剔除：声明窗口可见区（逻辑像素），paint 中跳过完全在区外的组件
             window._paint_clip_size = (window.width, window.height)
 
-            # OverlayHost 自己按「BaseLayer → 浮层层序」绘制
+            # OverlayHost 自己按「BaseLayer → 条目插入序」绘制
             for child in window._children:
                 if not child.visible:
                     continue
@@ -382,9 +383,9 @@ class WindowRenderPipeline:
     def paint_layers(self, hwnd, enable_perf: bool, timings, render_times) -> int:
         """分层渲染路径（renderer.supports_layers=True 时启用）
 
-        窗口层职责：布局（整窗语义）、视觉组列表声明（自底向上）、逐组绘制
-        循环、清屏色选择。视觉组的表面生命周期 / 脏状态 / 重绘调度全部由
-        渲染器（平台层）内部管理——本方法只按渲染器的 should_paint 判定
+        窗口层职责：布局（整窗语义）、视觉组列表声明（BASE_LAYER + 条目插入序）、
+        逐组绘制循环、清屏色选择。视觉组的表面生命周期 / 脏状态 / 重绘调度
+        全部由渲染器（平台层）内部管理——本方法只按渲染器的 should_paint 判定
         跳过干净组。返回实际绘制的组件数量（perf 统计用）。
         """
         window = self._window
@@ -397,8 +398,8 @@ class WindowRenderPipeline:
         if layout_ran:
             renderer.mark_all_layers_dirty(hwnd)
 
-        # BASE_LAYER + 活动命名层（自底向上）；空层或仅含隐藏条目的层不声明，
-        # 其表面由渲染器回收（条目再次 adopt 时按当前层语义重建）
+        # BASE_LAYER + 可见条目（插入序，自底向上）；隐藏条目 / release 保留实例
+        # 不声明，其表面由渲染器回收（条目再次显示时按当前视觉组重建）
         visual_layers = window.overlay_host._visual_layers()
 
         # 声明本帧视觉组：渲染器内部 diff 组集合/顺序并快照脏状态
@@ -418,15 +419,12 @@ class WindowRenderPipeline:
         painted += self._paint_one_layer(
             hwnd, BASE_LAYER, [base_layer], bg_color, enable_perf, render_times
         )
-        for token, layer in visual_layers[1:]:
-            # 不可见浮层默认跳过（表面保留复用）；但渲染器判定该组仍有待重绘时
-            # 必须绘制一次——淡出完成帧的 listener 标脏时 visible 已转为 False，
-            # 该帧正是清空表面的收尾帧，跳过会在合成结果中残留半透明的"幽灵"。
-            if not layer.visible and not renderer.should_paint_layer(hwnd, token):
-                continue
-            # 浮层表面：透明底（alpha 合成依赖预乘透明，渲染器负责格式匹配）
+        for token, component in visual_layers[1:]:
+            # 条目表面：透明底（alpha 合成依赖预乘透明，渲染器负责格式匹配）。
+            # 退出动画收尾帧后条目不再声明，表面由渲染器 _reconcile_layers 销毁，
+            # 无需绘制"清空帧"。
             painted += self._paint_one_layer(
-                hwnd, token, [layer], Color(0, 0, 0, 0), enable_perf, render_times
+                hwnd, token, [component], Color(0, 0, 0, 0), enable_perf, render_times
             )
 
         if enable_perf:

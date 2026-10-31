@@ -200,8 +200,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._tray = WindowTrayController(self)
 
         # 浮层宿主：OverlayHost 是 Window 唯一的直接子组件（公开组件，O1.2）。
-        # 内容区收敛到 BaseLayer；宿主持有有序命名层（层序 = z 序，层内子序 =
-        # 层内 z 序）。
+        # 内容区收敛到 BaseLayer；宿主维护命名语义层（只提供预设）与条目插入序
+        # （z 序唯一权威，ADR 0005）。
         self.overlay_host = OverlayHost()
         super().add_child(self.overlay_host)
 
@@ -668,8 +668,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """显示浮层并返回句柄（推荐的自定义浮层入口）。
 
         ``handle.close()`` 隐藏并保留实例（可再次 ``open``）；
-        ``handle.dispose()`` 销毁（终态）；``to_front`` / ``to_back`` 只影响
-        所在命名层内的 z 序。
+        ``handle.dispose()`` 销毁（终态）；``to_front`` / ``to_back`` 调整
+        全局 z 序（跨层）。重复调用会把已采用组件提到栈顶。
 
         Args:
             layer: 命名语义层（``modal`` / ``popover`` / ``tooltip`` 等）。
@@ -715,7 +715,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     @property
     def overlays(self) -> tuple:
-        """当前浮层组件（z 序：层顺序 + 层内子序，自底向顶，只读快照）"""
+        """当前浮层组件（z 序：条目插入序，自底向顶，只读快照）"""
         return tuple(self.overlay_host.active_overlay_components())
 
     # ==================== 窗口级服务（O3.2+） ====================

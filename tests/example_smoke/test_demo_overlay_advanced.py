@@ -1,4 +1,4 @@
-"""E10a：锚定浮层（OverlayPlacement）、外部点击关闭与层内 z 序。"""
+"""E10a：锚定浮层（OverlayPlacement）、外部点击关闭与全局 z 序。"""
 
 import pytest
 

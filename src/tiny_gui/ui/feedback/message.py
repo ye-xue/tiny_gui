@@ -75,9 +75,11 @@ class Message(OverlayComponent):
         return list(self._items)
 
     def append_item(self, item: MessageItem):
-        """添加一条消息并播放入场动画。"""
+        """添加一条消息并播放入场动画（新消息把视图提到全局栈顶）。"""
         # 惰性采用（O1.3）：首次添加消息时把 Message 采用到 "message" 层
-        self._ensure_adopted()
+        host = self._ensure_adopted()
+        if host is not None:
+            host.move_to_front(self)
         self._items.append(item)
         for comp in self._create_message_parts(item):
             self.add_child(comp)

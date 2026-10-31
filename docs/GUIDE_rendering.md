@@ -191,7 +191,7 @@ renderer.end_paint(hwnd, context)             # 结束绘制并提交
   `update_absolute_position(force=True)` 强制刷新整棵树的绝对坐标
   （`set_bounds_internal` 的脏标记覆盖不了"父组件移动、子 offset 未变"的场景）。
 - **绘制顺序**：`OverlayHost` 自己是唯一内容根，按
-  `BaseLayer → 命名层序` 绘制；窗口只遍历这一层。
+  `BaseLayer → 条目插入序` 绘制；窗口只遍历这一层。
 - **清屏**：背景色来自 `window._get_bg_color()`（`theme_manager.current_theme.bg_container`，
   按 `Color` 相等性缓存，主题切换自动失效）。
 - **异常隔离**：绘制异常被捕获并记录，随后尝试恢复背景色，`finally` 中始终
@@ -213,15 +213,18 @@ renderer.end_paint(hwnd, context)             # 结束绘制并提交
 
 ### 5.1 视觉组声明
 
-`OverlayHost._visual_layers()`（宿主内部查询）返回自底向上的列表：
+`OverlayHost._visual_layers()`（宿主内部查询）返回自底向上的列表
+（ADR 0005：视觉组 = 条目）：
 
 ```
-[(BASE_LAYER, base_layer), (overlay_layer_1, layer_1), ...]
+[(BASE_LAYER, base_layer), (entry_1, entry_1), (entry_2, entry_2), ...]
 ```
 
 - `BASE_LAYER` 恒为第一个，承载内容区；
-- 每个**活动命名层**对应一个 `OverlayLayer`（层内多个条目共享同一 token、按子序绘制）；
-- release 后仅保留隐藏实例的层**不在**本帧列表中，其表面由渲染器回收（再次 adopt 时重建）。
+- 每个**可见条目**对应一个 token（条目根组件自身），顺序 = 条目插入序；
+  条目内多个子组件共享同一 token，按条目内树序绘制；
+- 隐藏条目（组件级 hide / release 保留实例）**不在**本帧列表中，其表面由渲染器
+  回收（再次显示时重建）；嵌套宿主的条目随外层内容绘制，归 `BASE_LAYER`。
 
 ### 5.2 布局与全量失效
 
@@ -238,7 +241,7 @@ if window._needs_layout:
 ### 5.3 帧协议
 
 ```
-renderer.begin_layered_frame(hwnd, [token for token, _layer in visual_layers])
+renderer.begin_layered_frame(hwnd, [token for token, _component in visual_layers])
     # 帧级 BeginPaint + 尺寸检查 + 视觉组 diff（建/毁/重排表面与视觉节点）
     # + 脏状态快照：dirty → pending，绘制期间的新脏标记留到下一帧
 renderer.should_paint_layer(hwnd, token)      # 干净组直接跳过
@@ -250,10 +253,10 @@ renderer.end_layered_frame(hwnd)              # 本帧唯一一次 Commit + EndP
 ```
 
 - **base 组**：清屏色为窗口背景色，绘制 `BaseLayer`。
-- **浮层组**：清屏色为 `Color(0, 0, 0, 0)`（透明底，预乘 alpha 由渲染器负责格式匹配）。
-- **隐藏但待重绘的浮层**：`visible=False` 且 `should_paint_layer` 为 False 时跳过；
-  若渲染器判定该组仍有 pending（淡出完成帧组件 listener 刚标脏、`visible` 已转 False），
-  必须绘制一次——该帧正是清空表面、避免合成结果残留"幽灵"的收尾帧。
+- **条目组**：清屏色为 `Color(0, 0, 0, 0)`（透明底，预乘 alpha 由渲染器负责格式匹配），
+  绘制该条目根组件。
+- **隐藏条目**：不进入声明列表，`_reconcile_layers` 直接销毁其表面，无残留；
+  淡出结束帧无需额外绘制"清空帧"。
 - **单组异常隔离**：`_paint_one_layer` 捕获异常并尝试用清屏色恢复，
   `finally` 中始终 `end_paint_layer`，单组失败不影响其他组。
 
@@ -270,11 +273,11 @@ renderer.end_layered_frame(hwnd)              # 本帧唯一一次 Commit + EndP
 
 **组件 → 视觉组归因**（`WindowRenderPipeline.layer_dirty_reports`）：
 
-- 沿父链找到最近的 `OverlayLayer` → 归该浮层组；没有浮层祖先 → `BASE_LAYER`；
-  `Window` 自身 → `BASE_LAYER`。
-- 归因到已出栈保留的 `OverlayLayer`（不在本帧视觉组集合中）时返回空列表，
-  无组可标脏。
-- 脏区提示 = 组内层根到此组件的 offset 链 + `component.paint_bounds()`（逻辑像素）。
+- 沿父链找到最近的**条目根**（父节点是根宿主 `OverlayLayer` 的祖先）→ 归该条目组；
+  没有浮层祖先 → `BASE_LAYER`；`Window` 自身 → `BASE_LAYER`。
+- 嵌套宿主的条目随外层内容绘制 → 继续上溯归因到 `BASE_LAYER`。
+- 归因到隐藏 / 已出栈条目（不在本帧视觉组集合中）时返回空列表，无组可标脏。
+- 脏区提示 = 条目根到此组件的 offset 链 + `component.paint_bounds()`（逻辑像素）。
   路径上存在绘制期变换（`_allows_subtree_culling=False`，如 `Transform`）或绘制范围
   为空时，提示为 `None`（整组）。提示**必须保守**：无法保证覆盖时回退整组；
   合并、裁剪、部分更新与"脏区过大退化整组"全部由渲染器决定。
@@ -290,10 +293,11 @@ renderer.end_layered_frame(hwnd)              # 本帧唯一一次 Commit + EndP
   `updateOffset` 会被预置成 RT 变换，之后一律用**表面绝对坐标**绘制。
 - 整组失效（`pending_full`）或新建表面首绘 → 整表面更新。
 
-### 5.5 隐藏层表面回收
+### 5.5 隐藏条目表面回收
 
-- release 保留的隐藏层不进入 `_visual_layers()`，`_reconcile_layers` 会销毁其
-  表面/视觉节点/画刷缓存；再次 adopt 时按声明重建，新建组天然首绘。
+- 隐藏条目（组件级 hide / release 保留实例）不进入 `_visual_layers()`，
+  `_reconcile_layers` 会销毁其表面/视觉节点/画刷缓存；再次显示时按声明重建，
+  新建组天然首绘。
 - 窗口尺寸变化时 `_check_size_change` 丢弃全部组表面，下一帧按新尺寸重建；
   重建与结构变更只入队，由 `end_layered_frame` 的 Commit 原子生效，避免
   "空树/无内容树"中间态闪白。

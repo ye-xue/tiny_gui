@@ -4,7 +4,7 @@
 
 - ``open(child=...)``：每次新建 ``Drawer`` 并采用到 ``modal`` 层，返回
   ``OverlayHandle``；关闭后延迟自动销毁；
-- 使用 ``modal`` band（barrier + focus trap）：遮罩点击默认关闭，
+- 使用 ``modal`` 层（barrier + focus trap 预设）：遮罩点击默认关闭，
   ``close_on_mask=False`` 时点击外部被消费而非穿透；
 - 声明式 ``Drawer(...).show()` 用法不受影响（``Drawer.default_layer`` 仍为 None）。
 """

@@ -206,7 +206,7 @@ Shortcuts(
 
 | 路径 | 依据 | 结果 |
 |:---|:---|:---|
-| **命中 / 布局 / 绘制 / 悬停** | `parent`（宿主层） | 按层序 + 层内子序自顶向下命中；barrier 条目未命中 → `None`（不穿透） |
+| **命中 / 布局 / 绘制 / 悬停** | `parent`（宿主层） | 按条目插入序自顶向下命中；barrier 条目未命中 → `None`（不穿透其下方条目与内容） |
 | **捕获 / 目标 / 冒泡** | `logical_parent`（声明处） | 浮层内部事件可冒泡回声明它的页面；捕获同样从声明链根向下 |
 
 ```python
@@ -218,9 +218,10 @@ dialog.show()                 # parent = modal 层，logical_parent = page
 
 **焦点与 Tab**：
 
-- 内容区组件被可见 barrier 浮层遮挡时，`FocusManager` 自动清除/拒绝焦点；
-- 浮层组件只受其上方层 barrier 影响；
-- `focus_trap` 层（默认 `modal`）把 Tab / Shift+Tab 限制在层内；
+- 内容区组件被可见 barrier 条目遮挡时，`FocusManager` 自动清除/拒绝焦点；
+- 条目内组件只受其上方条目（插入序更大）的 barrier 影响；
+- `focus_trap` 条目（默认 `modal` / `loading` / `fullscreen`）把 Tab / Shift+Tab
+  限制在该条目及其上方条目内；
 - 浮层出现、隐藏、重排后框架统一校正焦点、鼠标捕获与 hover 状态。
 
 **局部坐标**：`event.local_x` / `event.local_y` 相对 `event.current_target`；
@@ -233,4 +234,4 @@ dialog.show()                 # parent = modal 层，logical_parent = page
 - `src/tiny_gui/ui/click_synthesizer.py` — CLICK / DOUBLE_CLICK / TRIPLE_CLICK 合成（`ClickSynthesizer`）
 - `src/tiny_gui/ui/window.py` — Window 事件分发入口（`handle_event` / `_route_event`，分发委托给 EventDispatcher）
 - `src/tiny_gui/core/events.py` — Event 基类，`event_phase` / `stop_propagation` / `prevent_default` 定义
-- `src/tiny_gui/ui/overlay/host.py` — 宿主命中 / barrier / z 序 / 外点关闭
+- `src/tiny_gui/ui/overlay/host.py` — 宿主命中 / barrier / 条目插入序 / 外点关闭

@@ -4,8 +4,8 @@
 
 - handle 关闭后可再次 open，dispose 后不可（终态）；
 - ``is_open`` = 可见（组件 hide 后为 False），``is_adopted`` = 仍在层内（release 后为 False）；
-- handle 顺序操作只影响所在命名层（不跨 band）；
-- ``window.overlays`` 与宿主层一致（z 序）；
+- handle 的 to_front / to_back 为全局操作（跨层）；
+- ``window.overlays`` 与条目插入序一致（z 序）；
 - 嵌套 host 内声明的组件被 ``window.show_overlay`` 跨宿主采用时抛错；
 - 不再需要手工入栈。
 """
@@ -107,7 +107,7 @@ class TestHandleLifecycle:
 
 
 class TestHandleOrdering:
-    def test_to_front_only_affects_its_layer(self, headless_runner):
+    def test_to_front_and_back_are_global(self, headless_runner):
         win, runner = _make_window(headless_runner)
         modal = Container(width=50, height=50)
         first = Container(width=50, height=50)
@@ -117,20 +117,24 @@ class TestHandleOrdering:
         second_handle = win.show_overlay(second, layer="tooltip")
         runner.pump_frame()
 
-        # tooltip 在 modal 之上（band），to_front 不改变跨 band 顺序
+        # 插入序 = z 序：modal < first < second
+        assert win.overlays == (modal, first, second)
         assert win.find_component_at(5, 5) is second
+
+        # 跨层置顶：modal 提到最上（层名不变）
         modal_handle.to_front()
         runner.pump_frame()
-        assert win.find_component_at(5, 5) is second
+        assert win.overlays == (first, second, modal)
+        assert win.overlay_host.layer_for(modal).name == "modal"
+        assert win.find_component_at(5, 5) is modal
 
-        # 层内顺序：second 置底后 first 命中
+        # 跨层置底：second 沉到所有浮层之下（仍在内容区之上）
         second_handle.to_back()
         runner.pump_frame()
-        tooltip_layer = win.overlay_host.layer_for(first)
-        assert tooltip_layer.children == [second, first]
-        assert win.find_component_at(5, 5) is first
+        assert win.overlays == (second, first, modal)
+        assert win.find_component_at(5, 5) is modal
 
-    def test_overlays_order_matches_host_layers(self, headless_runner):
+    def test_overlays_order_matches_insertion_order(self, headless_runner):
         win, runner = _make_window(headless_runner)
         tooltip = Container(width=40, height=40)
         modal = Container(width=40, height=40)
@@ -138,13 +142,8 @@ class TestHandleOrdering:
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
 
-        assert win.overlays == (modal, tooltip)
-        expected = [
-            component
-            for layer in win.overlay_host.layers
-            for component in layer.children
-            if win.overlay_host._get_entry(component) is not None
-        ]
+        assert win.overlays == (tooltip, modal)
+        expected = [entry.component for entry in win.overlay_host._entries]
         assert list(win.overlays) == expected
 
 

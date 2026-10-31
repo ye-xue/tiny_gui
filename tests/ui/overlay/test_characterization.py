@@ -10,7 +10,7 @@
 |:---|:---|
 | z 序（入栈 / 重排） | ``TestOrderBaseline``、``test_overlay_layers.TestLayerOrder`` |
 | barrier 三态命中 | ``test_overlay_layers.TestHitTriState`` |
-| 焦点遮挡（按层序） | ``test_overlay_layers.TestFocusBlockingByLayerIndex``、``TestOrderBaseline`` |
+| 焦点遮挡（按插入序） | ``test_overlay_layers.TestFocusBlockingByEntryOrder``、``TestOrderBaseline`` |
 | 点击外部关闭 | ``TestOutsideDismissBaseline``、``test_overlay_placement.TestOutsidePress`` |
 | owner 级联销毁 | ``TestOwnerCascadeBaseline``、``tests/ui/test_overlay_owner_lifecycle.py`` |
 | placement 四方向 / 翻转 / 夹取 | ``test_overlay_placement.TestResolvePosition`` / ``TestPlacementLayout`` |
@@ -75,9 +75,9 @@ def _make_window(headless_runner, width=320, height=240):
     return win, runner
 
 
-def _layers_in_visual_order(win):
-    """当前帧视觉组里的层（不含 BASE_LAYER），按 z 序（底 → 顶）。"""
-    return [layer for token, layer in win.overlay_host._visual_layers() if token is not BASE_LAYER]
+def _entries_in_visual_order(win):
+    """当前帧视觉组里的条目 token（不含 BASE_LAYER），按插入序（底 → 顶）。"""
+    return [token for token, _component in win.overlay_host._visual_layers() if token is not BASE_LAYER]
 
 
 # ==================== z 序 ====================
@@ -92,24 +92,23 @@ class TestOrderBaseline:
         win.show_overlay(second, layer="tooltip")
         runner.pump_frame()
 
-        # 同一命名层：一个视觉组 token，层内子序 = 层内 z 序
+        # 每条目一个视觉组 token；插入序 = z 序
         layer = win.overlay_host.layer_for(first)
         assert win.overlay_host.layer_for(second) is layer
-        assert _layers_in_visual_order(win) == [layer]
+        assert _entries_in_visual_order(win) == [first, second]
         assert layer.children == [first, second]
         assert win.find_component_at(5, 5) is second
         assert win.overlays == (first, second)
 
         win.overlay_host.move_to_front(first)
-        assert layer.children == [second, first]
+        assert _entries_in_visual_order(win) == [second, first]
         assert win.find_component_at(5, 5) is first
         assert win.overlays == (second, first)
 
-    def test_z_authority_is_host_layer_children(self, headless_runner):
-        """**O1.2 基线**：z 序 = 宿主层顺序 + 层内子节点顺序。
+    def test_z_authority_is_records_insertion_order(self, headless_runner):
+        """**ADR 0005 基线**：z 序 = ``_records`` 条目插入序。
 
-        内部条目账本仅保存 barrier / owner 等元数据；
-        视觉顺序 / 命中顺序只读宿主树。
+        宿主层与层内子节点顺序只承担布局职责，不再决定 z 序。
         """
         win, runner = _make_window(headless_runner)
         first = _Probe()
@@ -120,16 +119,16 @@ class TestOrderBaseline:
 
         manager = win.overlay_host
         layer = manager.layer_for(first)
-        band_order_before = [child.name for child in manager._children if hasattr(child, "name")]
+        layer_order_before = [child.name for child in manager._children if hasattr(child, "name")]
 
         win.overlay_host.move_to_front(first)
 
         entries = [entry.component for entry in win.overlay_host._entries]
         assert entries == [second, first]
-        # 层内子序跟随（z 序唯一来源 = 宿主树）
-        assert layer.children == [second, first]
-        # 命名层顺序（band）不因条目重排改变
-        assert [child.name for child in manager._children if hasattr(child, "name")] == band_order_before
+        # 层内子节点顺序不参与 z 序（仍为绑定顺序）
+        assert layer.children == [first, second]
+        # 命名层顺序不因条目重排改变
+        assert [child.name for child in manager._children if hasattr(child, "name")] == layer_order_before
 
 
 # ==================== 出栈复用 / dispose ====================
@@ -173,8 +172,8 @@ class TestRetainedLayerBaseline:
         win.overlay_host.release(modal)
         runner.pump_frame()
 
-        # 隐藏但保留的层不参与绘制/命中/焦点遮挡
-        assert _layers_in_visual_order(win) == []
+        # 隐藏但保留的条目不参与绘制/命中/焦点遮挡
+        assert _entries_in_visual_order(win) == []
         assert win.find_component_at(5, 5) is not modal
         assert win.overlay_host.is_blocked_by_opaque(content) is False
 
@@ -333,7 +332,7 @@ class TestLifecycleBaseline:
 
         layer = win.overlay_host.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
-        assert _layers_in_visual_order(win) == [layer]
+        assert _entries_in_visual_order(win) == [dialog]
         assert dialog.visible is True
         # 遮罩命中由 Dialog 自身处理（barrier 层）
         assert win.find_component_at(5, 5) is dialog

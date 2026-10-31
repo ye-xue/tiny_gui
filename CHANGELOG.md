@@ -11,11 +11,23 @@
 
 ### 变更
 
+- **浮层 z 序改为条目插入序（ADR 0005，破坏性）**：绘制 / 命中 / 焦点 / 视觉组顺序统一由 `_OverlayRecords._entries`（底 → 顶）决定；新 `adopt` / `show()` / 服务新增条目追加到栈顶，同一时刻后触发的在上。层名（`loading` / `modal` / `message` / `notification` / `popover` / `tooltip` / `fullscreen`）降级为语义预设，只提供默认 `barrier` / `focus_trap` 与布局约束，**不再决定 z 序**。`handle.to_front()` / `to_back()` 改为全局（跨层）生效。
+- **显示即置顶**：`OverlayComponent.show()` / 动画浮层 `show()` / 已采用条目重复 adopt / `Message.append_item` / `Notification.add_item` / `LoadingService.show` 把条目移到栈顶（已在栈顶时零开销早退）；`notification` 与 `message` 谁后触发谁在上，`loading.show()` 可盖过已打开的 modal。
+- **视觉组改为每条目 token**：DComp 分层渲染的视觉组从「一个命名层一个 token」改为「一个可见条目一个 token」（token = 条目根组件自身）；隐藏 / release 条目不声明 token，表面由渲染器回收；嵌套宿主条目随外层内容绘制并归 `BASE_LAYER`。
+- **`barrier` / `focus_trap` 条目化**：由层整体拦截改为逐条拦截——barrier 条目只遮挡其下方（插入序更早）的条目与内容；`focus_trap` 取最靠上的可见 barrier + trap 条目限制 Tab 范围。
 - **Message 服务时长单位统一为秒（破坏性）**：`window.message.duration` 与 `show(duration=...)` 从毫秒改为秒，与 `window.notification` 及动画/延迟类 API 一致；`0` 表示不自动关闭（0.7 `Message` 组件的毫秒值需除以 1000）。`MessageItem` 默认时长同步为 `3.0` 秒。
 - **UI 时间参数统一为秒（破坏性）**：`Carousel.interval` 从毫秒改为秒（默认 `3000` → `3.0`，调度 timer 时在边界 ×1000）；主题 `duration_fast/base/slow/slower` 从 `100/200/300/400` 改为秒值 `0.1/0.2/0.3/0.4`，与 `AnimationController` 一致。`TimerManager` / 平台 API 继续使用毫秒并保留 `_ms` 后缀（约定见 AGENTS.md §8.6）。
 
+### 行为变化（浮层 z 序，ADR 0005）
+
+- `window.overlays` 顺序 = 条目插入序（底 → 顶），不再按层名分组；跨层后显示的浮层在上。
+- `tooltip` / `popover` 失去"永远最上"的保证：后显示的浮层（如 dialog / message）会盖过它们；需要时显式 `to_front()`。
+- 同层多个条目的 barrier 从「整层拦截」变为「逐条拦截」：同层上方非 barrier 条目不会被下方 barrier 条目遮挡，反之亦然。
+- `loading` 不再固定位于 `modal` 之下：`loading.show()` 在 modal 之后触发时显示在其上并遮挡其交互。
+
 ### 移除
 
+- **移除 `OverlayHost.set_layer_order()`**：层顺序不再影响 z 序，无需该 API；调整顺序用 `handle.to_front()` / `to_back()` 或重新 show（显示即置顶）。不提供兼容 shim。
 - **删除 `Dialog.info/success/warning/error/confirm/create` 命令式 classmethod**：改用 per-window 服务 `window.dialog.*`（补齐 `success` / `warning` / `error` / `create`，支持 `**dialog_kwargs` 透传）；`ui/overlay/component.py` 的 `resolve_command_window` 一并删除，命令式浮层不再依赖 `get_current_window()`
 - **删除命令式裸模态 `show_modal`**：改用 per-window 服务 `window.modal.show(child=...)`（`modal` 层，关闭后延迟自动销毁）；`tiny_gui.ui` / `tiny_gui.ui.feedback` 的导出同步移除
 - **异步数据层移出核心 API**：删除 `create_resource` / `Resource` / `ResourceControls` / `ResourceState` / `suspense_scope`（`core/resource.py`）与 `Suspense` 控制流组件，`tiny_gui` 顶层 / `tiny_gui.core` / `tiny_gui.ui` 导出同步移除；响应式系统保持同步、主线程独占语义。`ErrorBoundary`（同步异常边界）与 `run_in_background`（通用后台任务）保留。`demo_fetch_app` 及其专属测试删除，示例冒烟清单同步（83 个演示）
@@ -47,6 +59,7 @@
 
 ### 测试
 
+- **浮层插入序与每条目视觉组矩阵**：新增 `tests/ui/overlay/test_z_order_insertion.py`（notification → message / message → notification / modal → loading / tooltip → dialog / release 再 show / to_front·to_back 跨层 / 命中与焦点顺序 / focus_trap 范围）与 `tests/ui/overlay/test_entry_visual_tokens.py`（token 列表 = BASE + 可见条目 / 隐藏与 release 回收 / 嵌套宿主归因 / message 动画仅标脏自身 token / 换层不改变 z）；原有层序断言同步改为插入序（全量 5940 passed）。
 - **示例冒烟矩阵纳入 pytest**：83 个演示导入、77 个窗口型演示 headless 构建（2 帧 + 事件处理 + 浮层/定时器清理断言）、76 个演示逐按钮点击 smoke（`demo_click_smoke` 标记，可 `-m 'not demo_click_smoke'` 跳过）；清单与 `examples/**/demo_*.py` 磁盘扫描校验，新增/删除演示漏登记会失败（E9 / E10）
 - **Message 服务契约用例**：覆盖 `close(id/item)` 返回值、`on_close`（退出动画结束 / pending / `clear()`）、`duration=0` 不自动关闭、窗口关闭不触发用户回调；既有毫秒时长用例同步改为秒
 

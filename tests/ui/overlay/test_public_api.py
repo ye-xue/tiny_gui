@@ -180,7 +180,6 @@ class TestOverlayHostComponent:
             "layers",
             "layer_names",
             "get_layer",
-            "set_layer_order",
             "adopt",
             "release",
             "dispose",
@@ -189,12 +188,13 @@ class TestOverlayHostComponent:
         ):
             assert hasattr(host, name), f"OverlayHost 用户面缺少 {name}"
 
-    def test_overlay_host_exposes_ordered_layers(self):
+    def test_overlay_host_exposes_layer_name_set(self):
         from tiny_gui.ui.overlay.host import OverlayHost
 
         host = OverlayHost(layers=["message", "modal", "tooltip"])
-        names = [layer.name for layer in host.layers]
-        assert names == ["message", "modal", "tooltip"]  # 自底向顶 = z 序
+        names = {layer.name for layer in host.layers}
+        # 层名只是预设名单（顺序不决定 z 序）
+        assert names == {"message", "modal", "tooltip"}
 
     def test_overlay_host_adopt_release_dispose(self):
         from tiny_gui.ui.overlay.host import OverlayHost

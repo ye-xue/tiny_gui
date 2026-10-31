@@ -5,9 +5,9 @@
 - Window 唯一直接子组件是 OverlayHost（tight 窗口）；
 - 内容区走 ``add_child`` 等（BaseLayer，无条目）；
 - 浮层走 ``show_overlay`` / ``overlays`` / ``host.release`` / ``host.dispose``；
-- 命名层顺序 = z 序；层“隐藏但保留”可复用；
-- 视觉组 token：内容区 BASE_LAYER + 每个活动命名层一个 token；
-- barrier 命中 / 焦点遮挡按层序；
+- z 序 = 条目插入序；层“隐藏但保留”可复用；
+- 视觉组 token：内容区 BASE_LAYER + 每个活动条目一个 token；
+- barrier 命中 / 焦点遮挡按插入序；
 - 窗口 resize / unmount / close 清理。
 """
 
@@ -125,7 +125,7 @@ class TestOverlayLifecycle:
 
 
 class TestOrderAndLayers:
-    def test_layer_visual_order_and_band_priority(self, headless_runner):
+    def test_entry_visual_order_follows_insertion(self, headless_runner):
         win, runner = _make_window(headless_runner)
         tip = Container(width=20, height=20)
         modal = Container(width=20, height=20)
@@ -134,14 +134,12 @@ class TestOrderAndLayers:
         win.show_overlay(tip, layer="tooltip")
         runner.pump_frame()
 
-        tokens = [token for token, _layer in win.overlay_host._visual_layers()]
-        assert tokens[0] == BASE_LAYER
-        assert tokens[1] == win.overlay_host.layer_for(modal)
-        assert tokens[2] == win.overlay_host.layer_for(tip)
-        # 命中按命名层 z 序：tooltip 在 modal 之上
+        tokens = [token for token, _component in win.overlay_host._visual_layers()]
+        assert tokens == [BASE_LAYER, modal, tip]
+        # 命中按插入序：后显示的 tip 在上
         assert win.find_component_at(5, 5) is tip
 
-    def test_same_layer_child_order(self, headless_runner):
+    def test_same_layer_entries_follow_insertion(self, headless_runner):
         win, runner = _make_window(headless_runner)
         first = Container(width=40, height=40)
         second = Container(width=40, height=40)
@@ -156,18 +154,18 @@ class TestOrderAndLayers:
 
         win.overlay_host.move_to_front(first)
         runner.pump_frame()
-        assert layer.children[-1] is first
+        assert win.overlays == (second, first)
         assert win.find_component_at(5, 5) is first
 
-    def test_named_layer_defaults_and_bands(self, headless_runner):
+    def test_named_layers_are_available_presets(self, headless_runner):
         win, _runner = _make_window(headless_runner)
         host = win.overlay_host
         loading = host.get_layer("loading")
         modal = host.get_layer("modal")
         tooltip = host.get_layer("tooltip")
         assert loading is not None and modal is not None and tooltip is not None
-        assert host.layer_names.index("loading") < host.layer_names.index("modal")
-        assert host.layer_names.index("modal") < host.layer_names.index("tooltip")
+        # 层名单顺序只是预设创建顺序，不决定 z 序
+        assert set(host.layer_names) >= {"loading", "modal", "tooltip"}
 
 
 class TestResizeAndTeardown:

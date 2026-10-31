@@ -4,10 +4,10 @@
 
 - host / 层约束与 0.7 行为一致：host tight 窗口、层 tight 窗口、
   未锚定子组件 loose + ``(0, 0)``、锚定条目按 placement 落位；
-- 调整层顺序即调整 z 序（无需其他 API）；
+- z 序 = 条目插入序（层名只提供预设，层顺序不决定 z 序）；
 - 嵌套 host 的内层浮层只在自身作用域命中/绘制；
 - Window 只持有 ``OverlayHost``（旧只读别名已删除）；
-- 一个命名层一个视觉组 token，层内多个条目共享 token、按子序命中。
+- 每条目一个视觉组 token，按插入序绘制/命中。
 """
 
 import pytest
@@ -101,12 +101,13 @@ class TestWindowUsesHost:
         runner.pump_frame()
         assert win.overlay_host.layer_for(panel).name == "popover"
 
-    def test_set_layer_order_canonicalizes_aliases(self):
+    def test_legacy_alias_layer_is_canonicalized(self):
         from tiny_gui.ui.overlay import OverlayHost
 
         host = OverlayHost(layers=["modal", "popover"])
-        host.set_layer_order(["dropdown", "modal"])
-        assert [layer.name for layer in host.layers] == ["popover", "modal"]
+        layer = host.get_layer("dropdown")
+        assert layer.name == "popover"
+        assert layer is host.get_layer("popover")
 
 
 class TestConstraints:
@@ -175,39 +176,40 @@ class TestConstraints:
             assert (max_w, max_h) == (500, 400)
 
 
-class TestLayerOrderIsZOrder:
-    def test_band_order_decides_hit_order(self, headless_runner):
+class TestEntryOrderIsZOrder:
+    def test_insertion_order_decides_hit_order(self, headless_runner):
         win, runner = _make_window(headless_runner)
         modal_panel = Container(width=100, height=100)
         tooltip_panel = Container(width=100, height=100)
 
-        # 先入 tooltip 层，再入 modal 层：z 序由层顺序决定（tooltip 在上）
+        # 先入 tooltip，再入 modal：后显示者在上（与层名无关）
         win.show_overlay(tooltip_panel, layer="tooltip")
         win.show_overlay(modal_panel, layer="modal")
         runner.pump_frame()
 
-        assert win.find_component_at(10, 10) is tooltip_panel
-
-    def test_set_layer_order_changes_z_order(self, headless_runner):
-        win, runner = _make_window(headless_runner)
-        modal_panel = Container(width=100, height=100)
-        tooltip_panel = Container(width=100, height=100)
-        win.show_overlay(tooltip_panel, layer="tooltip")
-        win.show_overlay(modal_panel, layer="modal")
-        runner.pump_frame()
-        assert win.find_component_at(10, 10) is tooltip_panel
-
-        host = win.overlay_host
-        order = host.layer_names
-        order.remove("modal")
-        order.append("modal")  # modal 移到最顶
-        host.set_layer_order(order)
-        runner.pump_frame()
-
-        assert host.layer_names[-1] == "modal"
+        assert win.overlays == (tooltip_panel, modal_panel)
         assert win.find_component_at(10, 10) is modal_panel
 
-    def test_within_layer_order_follows_children(self, headless_runner):
+    def test_to_front_changes_z_order_without_changing_layers(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        modal_panel = Container(width=100, height=100)
+        tooltip_panel = Container(width=100, height=100)
+        win.show_overlay(tooltip_panel, layer="tooltip")
+        win.show_overlay(modal_panel, layer="modal")
+        runner.pump_frame()
+        assert win.find_component_at(10, 10) is modal_panel
+
+        host = win.overlay_host
+        layer_names_before = list(host.layer_names)
+        host.move_to_front(tooltip_panel)
+        runner.pump_frame()
+
+        # 层集合与顺序不变；z 序由条目插入序决定
+        assert host.layer_names == layer_names_before
+        assert host.layer_for(tooltip_panel).name == "tooltip"
+        assert win.find_component_at(10, 10) is tooltip_panel
+
+    def test_within_layer_order_follows_insertion(self, headless_runner):
         win, runner = _make_window(headless_runner)
         first = Container(width=100, height=100)
         second = Container(width=100, height=100)
@@ -219,17 +221,17 @@ class TestLayerOrderIsZOrder:
         assert layer.children == [first, second]
         assert win.find_component_at(10, 10) is second
 
-        layer._children.reverse()  # 直接调整层内子序 = 调整层内 z 序
+        win.overlay_host.move_to_front(first)  # 插入序变化 = z 序变化
         assert win.find_component_at(10, 10) is first
 
 
 class TestVisualGroups:
-    def test_empty_layers_are_not_declared(self, headless_runner):
+    def test_empty_host_declares_only_base(self, headless_runner):
         win, runner = _make_window(headless_runner)
         runner.pump_frame()
         assert win.overlay_host._visual_layers() == [(BASE_LAYER, win.overlay_host.base_layer)]
 
-    def test_one_token_per_named_layer(self, headless_runner):
+    def test_one_token_per_entry(self, headless_runner):
         win, runner = _make_window(headless_runner)
         first = Container(width=100, height=100)
         second = Container(width=100, height=100)
@@ -239,25 +241,22 @@ class TestVisualGroups:
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
 
-        tokens = [token for token, _layer in win.overlay_host._visual_layers()]
-        tooltip_layer = win.overlay_host.layer_for(first)
-        modal_layer = win.overlay_host.layer_for(modal)
-        assert tokens == [BASE_LAYER, modal_layer, tooltip_layer]
-        assert len([token for token in tokens if token is tooltip_layer]) == 1
+        tokens = [token for token, _component in win.overlay_host._visual_layers()]
+        assert tokens == [BASE_LAYER, first, second, modal]
 
-    def test_hidden_retained_entry_does_not_declare_layer(self, headless_runner):
+    def test_hidden_retained_entry_does_not_declare_token(self, headless_runner):
         win, runner = _make_window(headless_runner)
         panel = Container(width=10, height=10)
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
         layer = win.overlay_host.layer_for(panel)
-        assert layer in [token for token, _layer in win.overlay_host._visual_layers()]
+        assert panel in [token for token, _component in win.overlay_host._visual_layers()]
 
         win.overlay_host.release(panel)
         runner.pump_frame()
 
         assert panel.parent is layer  # 层内保留，实例可复用
-        assert layer not in [token for token, _layer in win.overlay_host._visual_layers()]
+        assert panel not in [token for token, _component in win.overlay_host._visual_layers()]
 
 
 class TestNestedHost:

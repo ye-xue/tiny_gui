@@ -3,8 +3,8 @@
 验收面（TODO O1.4）：
 
 - barrier 三态与 0.7 一致（命中浮层 / barrier 未命中 None / 落到内容 / fallback）；
-- 焦点遮挡按 z 序：内容看所有可见 barrier 层，浮层只看其上方层；
-- Tab / Shift+Tab 遍历：内容逻辑树在前、浮层按层序，被遮挡者不参与；
+- 焦点遮挡按插入序：内容看所有可见 barrier 条目，条目只看其上方条目；
+- Tab / Shift+Tab 遍历：内容逻辑树在前、条目按插入序，被遮挡者不参与；
 - ``focus_trap``（modal / loading / fullscreen）内 Tab 不逃逸；
 - 浮层出现/隐藏后校正焦点与鼠标捕获。
 """
@@ -85,6 +85,7 @@ class TestBarrierTriState:
 
 class TestFocusOcclusion:
     def test_content_focus_blocked_by_visible_barrier(self, headless_runner):
+        """barrier 条目遮挡其下方内容（内容区 = 插入序下方）。"""
         inner = _Focusable("a")
         win, runner = _make_window(headless_runner, Column(children=[inner]))
         modal = _modal_with("c1")
@@ -101,16 +102,16 @@ class TestFocusOcclusion:
         assert win.focus_manager.get_focused() is c1
 
     def test_lower_overlay_blocked_but_upper_overlay_allowed(self, headless_runner):
+        """barrier 条目只遮挡其下方（插入序更早）的条目。"""
         win, runner = _make_window(headless_runner, Text("content"))
         lower = _Focusable("lower")
         upper = _Focusable("upper")
-        win.show_overlay(lower, layer="loading")
-        win.show_overlay(upper, layer="tooltip")
+        win.show_overlay(lower, layer="tooltip")
         modal = _modal_with("c1")
-        win.show_overlay(modal, layer="modal")
+        win.show_overlay(modal, layer="modal")  # barrier 在中间
+        win.show_overlay(upper, layer="tooltip")  # 后插入 → 在 modal 之上
         runner.pump_frame()
 
-        # loading 在 modal 之下 → 被遮挡；tooltip 在 modal 之上 → 不受影响
         assert win.overlay_host.is_blocked_by_opaque(lower) is True
         assert win.overlay_host.is_blocked_by_opaque(upper) is False
         win.focus_manager.request_focus(lower)

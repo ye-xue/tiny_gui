@@ -105,9 +105,14 @@ class Notification(OverlayComponent):
         return list(self._items)
 
     def add_item(self, item: NotificationItem):
-        """追加一条通知（低层视图操作；上限/定时器由服务协调）。"""
+        """追加一条通知（低层视图操作；上限/定时器由服务协调）。
+
+        新通知把视图提到全局栈顶（显示即置顶）。
+        """
         # 惰性采用（O1.3）：首次添加通知时采用到 "notification" 层
-        self._ensure_adopted()
+        host = self._ensure_adopted()
+        if host is not None:
+            host.move_to_front(self)
         self._items.append(item)
         self.request_layout()
 

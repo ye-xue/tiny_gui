@@ -9,10 +9,11 @@
 0.7：`Window` → `OverlayManager`（管理器）→ `ContentStack`（条目账本）→ 每个条目一个
 `OverlayLayer`，业务代码通过 `push/pop` 操作账本。
 
-0.8：`Window` → **`OverlayHost` 组件** → `BaseLayer` + **有序命名层**；业务代码只声明
+0.8：`Window` → **`OverlayHost` 组件** → `BaseLayer` + **命名语义层**；业务代码只声明
 `layer=`（或调用 `window.show_overlay`），由宿主 `adopt / release / dispose`。
 
-**z 序唯一来源**：宿主层顺序 + 层内子节点顺序（不再由入栈先后的全局列表决定）。
+**z 序唯一来源**：条目插入序（后 adopt / show / 服务新增条目在上）；层名只提供
+`barrier` / `focus_trap` / 布局预设（ADR 0005，2026-10-31 起；不再由层顺序决定）。
 
 ## 2. 破坏性变更清单
 
@@ -205,9 +206,10 @@ class MyPanel(OverlayComponent):
 ## 9. 视觉组 / 渲染
 
 - 内容区视觉组仍是 `BASE_LAYER`；
-- 每个**活动命名层**一个视觉组 token（空层/仅隐藏实例的层不声明）；
-- 层内多个条目共享同一 token，按子序绘制；
-- 宿主查询：用户面用 `window.overlays` / `contains` / `layer_for`；视觉组为内部 `window.overlay_host._visual_layers()`。
+- 每个**可见条目**一个视觉组 token（token = 条目根组件自身；ADR 0005）；
+- 隐藏 / release 条目不声明 token，表面由渲染器回收；嵌套宿主条目归 `BASE_LAYER`；
+- 宿主查询：用户面用 `window.overlays` / `contains` / `layer_for`；视觉组为内部
+  `window.overlay_host._visual_layers()`。
 
 ## 10. 迁移检查表
 
@@ -226,7 +228,7 @@ class MyPanel(OverlayComponent):
 
 | 场景 | 0.7 | 0.8 |
 |:---|:---|:---|
-| 跨 band 的入栈先后 | 后入栈者在上 | **band 顺序优先**（对齐 Ant Design z-index） |
+| 跨层的入栈先后 | 后入栈者在上 | **后显示者在上**（条目插入序；层只提供预设，ADR 0005） |
 | `window.children` | 内容 + 活动浮层 | 仅内容区（浮层用 `overlays`） |
 | `Dialog.visible` | 代理内部 Modal | 动画代理（退出动画期间仍为 True） |
 | `Message.show()` | 添加一条消息 | 0.8 收敛后移除；用 `window.message.show(...)` 或视图 `append_item` |

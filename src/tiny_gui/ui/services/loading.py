@@ -3,8 +3,8 @@
 ``window.loading`` 是 per-window 全局 loading facade：
 
 - ``show(text=None)`` / ``hide()``：**引用计数**（多次 show 需同样次数 hide）；
-- 视图懒创建并采用到 ``"loading"`` 命名层（默认 band 在 ``modal`` 之下，
-  需要盖住 modal 时调整宿主层顺序）；
+- 视图懒创建并采用到 ``"loading"`` 命名层（层预设有 barrier / focus trap）；
+  ``show()`` 显示即置顶（在已打开的 modal 之后显示时盖住 modal）；
 - 默认**阻塞命中/焦点**（条目声明 barrier，遮罩拦截鼠标/键盘）；视觉提示型
   场景用 ``show(blocking=False)`` 放行穿透；
 - 窗口销毁时自动清理视图与计数。
@@ -144,6 +144,8 @@ class LoadingService(OverlayService):
         view = self._ensure_loading_view(blocking=blocking)
         view.set_text(text)
         self._apply_blocking(view, blocking)
+        # 显示即置顶：loading 视图始终盖在已显示的浮层之上
+        self._host().move_to_front(view)
         view.visible = True
         view.request_layout()
         return self

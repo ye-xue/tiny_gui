@@ -5,13 +5,14 @@ OverlayHost / show_overlay 高级示例
 
 展示嵌套宿主、自定义层与命令式浮层的核心用法：
 
-1. 自定义浮层就是普通 Component：由命名层承载，参与布局 / 命中 / 卸载
+1. 自定义浮层就是普通 Component：由命名语义层承载，参与布局 / 命中 / 卸载
 2. window.show_overlay(...) 返回 OverlayHandle：close() 隐藏复用，dispose() 销毁
 3. barrier=True / False 的交互差异（非模态提示点击外部会穿透）
 4. 内置 Select 的下拉浮层与 host / layer 模型共存
-5. 窗口服务（message / notification / loading / dialog）与浮层共享 z 序
+5. 窗口服务（message / notification / loading / dialog）与自定义浮层共享宿主；
+   后触发的浮层在上（message / notification 可互相覆盖）
 6. 嵌套 OverlayHost + 声明式 Overlay（Show 控制创建/销毁）
-7. 高级：OverlayPlacement 锚定（翻转 / 夹取）、dismiss_on_outside_click、层内 to_front / to_back
+7. 高级：OverlayPlacement 锚定（翻转 / 夹取）、dismiss_on_outside_click、全局 to_front / to_back
 
 运行：
     python examples/feedback/demo_overlay_host.py
@@ -202,7 +203,7 @@ def create_demo_window():
     def toggle_declarative():
         set_decl_open(not decl_open())
 
-    # ── 高级：锚定浮层（placement）+ 外部点击关闭 + 层内 z 序 ──
+    # ── 高级：锚定浮层（placement）+ 外部点击关闭 + 全局 z 序 ──
     side, set_side = create_signal(OverlaySide.BOTTOM)
     anchored_handles = {}
     anchored_panels = {}
@@ -270,10 +271,10 @@ def create_demo_window():
             return
         if to_front:
             handle.to_front()
-            set_status(f"锚定浮层 {key.upper()} 置顶（同层内子序最后 = 最上层）")
+            set_status(f"锚定浮层 {key.upper()} 全局置顶（后绘制 = 最上层）")
         else:
             handle.to_back()
-            set_status(f"锚定浮层 {key.upper()} 置底（同层内子序最前 = 最下层）")
+            set_status(f"锚定浮层 {key.upper()} 全局置底（沉到所有浮层之下，仍在内容区之上）")
 
     anchor_btn = Button(
         text="显示锚定浮层 A（placement）",
@@ -281,7 +282,7 @@ def create_demo_window():
         on_click=lambda: show_anchored("a"),
     )
 
-    # ── 窗口服务：与自定义浮层共享同一宿主与 z 序 ──
+    # ── 窗口服务：与自定义浮层共享同一宿主与插入序 z 序 ──
     def show_service_message():
         window.message.success("来自 window.message 的服务提示")
 
@@ -308,7 +309,7 @@ def create_demo_window():
             Text(text="OverlayHost 浮层宿主演示", font_size=24, bold=True),
             SizedBox(height=5),
             Text(
-                text="浮层由独立 OverlayLayer 承载；show_overlay 返回 OverlayHandle",
+                text="浮层由命名语义层承载（层只提供预设）；show_overlay 返回 OverlayHandle",
                 type="info",
                 font_size=14,
             ),
@@ -329,7 +330,7 @@ def create_demo_window():
             SizedBox(height=28),
             Text(text="2  内置浮层共存", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="Select 下拉、Dialog、Tooltip 等仍走同一浮层栈", type="info", font_size=12),
+            Text(text="Select 下拉、Dialog、Tooltip 等仍走同一浮层宿主", type="info", font_size=12),
             SizedBox(height=12),
             Select(
                 options=["选项 A", "选项 B", "选项 C"],
@@ -346,7 +347,11 @@ def create_demo_window():
             SizedBox(height=28),
             Text(text="4  窗口服务（共享宿主与 z 序）", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="服务是 per-window facade，条目落到对应命名层", type="info", font_size=12),
+            Text(
+                text="服务是 per-window facade，条目落到对应命名层；后触发的浮层在上（message / notification 可互相覆盖）",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=12),
             Row(
                 children=[
@@ -394,7 +399,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=28),
-            Text(text="6  锚定浮层 / 外部点击关闭 / 层内 z 序", font_size=18, bold=True),
+            Text(text="6  锚定浮层 / 外部点击关闭 / 全局 z 序", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
                 text="OverlayPlacement(anchor=...) 按锚点解析：空间不足 flip 翻转、clamp 夹取",
@@ -449,7 +454,7 @@ if __name__ == "__main__":
     print("  1. 自定义浮层 + OverlayHandle.close()（复用）/ dispose()（终态）")
     print("  2. barrier=True / False 的交互差异")
     print("  3. Select 下拉浮层与新模型共存")
-    print("  4. OverlayPlacement 锚定浮层（flip / clamp）+ 外部点击关闭 + 层内 z 序")
+    print("  4. OverlayPlacement 锚定浮层（flip / clamp）+ 外部点击关闭 + 全局 z 序")
     print("=" * 72)
 
     window = create_demo_window()

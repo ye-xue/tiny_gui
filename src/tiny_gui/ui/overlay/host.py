@@ -1,22 +1,25 @@
-"""浮层宿主：OverlayHost 组件与命名语义层（O1.2）
+"""浮层宿主：OverlayHost 组件与语义层（O1.2，ADR 0005）
 
-模型（ADR 0004）：
+模型：
 
 - **宿主是组件，不是管理器**：``OverlayHost`` 是窗口内容根（可配置、可嵌套），
   内部持有内容层 ``BaseLayer`` 与一组**命名语义层** ``OverlayLayer``。
-- **z 序唯一**：宿主子节点顺序 = 层顺序（自底向顶）；层内子节点顺序 = 层内 z 序。
-  没有并行的 ``entries`` 顺序来源。
-- **层是语义 band**：``layers=`` 配置层名与顺序（默认
-  ``["loading", "modal", "message", "notification", "popover", "tooltip", "fullscreen"]``）；
+- **z 序唯一来源是条目插入序**：``_records._entries``（底 → 顶）决定绘制、
+  命中、焦点与视觉组顺序。新 adopt / show / 服务新增条目追加到栈顶；
+  同一时刻后触发的在上。
+- **层是语义预设**：``layers=`` 配置的层名（默认
+  ``["loading", "modal", "message", "notification", "popover", "tooltip", "fullscreen"]``）
+  只提供默认 barrier / focus_trap 与布局约束，**顺序不参与 z 序**；
   0.7 兼容层名（``dropdown`` / ``fixed`` / ``sticky``）由 :data:`LAYER_ALIASES`
-  解析为规范层 ``popover``，不产生独立层。调整 ``set_layer_order`` 即调整 z 序。
+  解析为规范层 ``popover``，不产生独立层。
 - **层内可承载多个条目**：层内每个子组件按自己的 ``placement`` 落位；
-  未锚定条目收到 loose 窗口约束并定位 ``(0, 0)``。
-- **视觉组**：一个命名层一个 visual token（``layer.visual_token`` 即层自身）；
-  空层不声明、不参与布局/绘制/命中。
+  未锚定条目收到 loose 窗口约束并定位 ``(0, 0)``；``OverlayLayer`` 只作为
+  布局容器存在，不负责绘制/命中。
+- **视觉组**：每个活动条目一个 visual token（条目根组件自身）；内容区归
+  ``BASE_LAYER``。隐藏条目（release 保留实例）不声明 token。
 
-``_records`` 是宿主内部的条目账本（私有），只保存 barrier / owner /
-placement / dismiss 等元数据；布局/绘制/命中/z 序不读它。
+``_records`` 是宿主内部的条目账本，是 z 序与条目级交互语义（barrier /
+focus_trap / owner / placement / dismiss）的唯一来源。
 
 布局契约（不变量）：
 
@@ -24,13 +27,13 @@ placement / dismiss 等元数据；布局/绘制/命中/z 序不读它。
 - 层内未锚定子组件使用 loose 约束并在 ``(0, 0)`` 落位；
 - 锚定条目（``entry.placement``）的面板按内容 + 可用窗口约束布局，
   再落到每次布局重新解析的锚点位置（resize / 滚动 / DPI 后自然跟随）；
-- 层对命中测试透明：``hit_test`` 恒 False，``find_component_at`` 只返回子组件结果；
+- 层对命中测试透明：``hit_test`` 恒 False；宿主按条目插入序反向命中，
   锚定条目额外把命中裁剪到面板实际矩形。
 
 命中三段协议（``OverlayHost.find_component_at``）：
 
 - 命中浮层组件 → 返回该组件；
-- 层内未命中且该层有效 barrier → 返回 ``None``（拦截，不落到内容区）；
+- 条目未命中且条目是 barrier → 返回 ``None``（拦截，不落到下方内容/条目）；
 - 其余未命中 → 落到 BaseLayer，再未命中时返回 ``fallback``（通常是 Window 自身）。
 
 点击外部关闭（``OverlayHost.handle_overlay_outside_press``）：
@@ -42,7 +45,8 @@ placement / dismiss 等元数据；布局/绘制/命中/z 序不读它。
 浮层生命周期（adopt / release / dispose）：
 
 - adopt 确保层存在并把组件挂到层内（组件在调用方 context 作用域内 mount）；
-- release 隐藏组件并出层，实例与层保留可再次 adopt 复用；
+  已采用条目再次 adopt/show 时置顶（显示即置顶）；
+- release 隐藏组件并出层，实例与层保留可再次 adopt 复用（重新入栈顶）；
 - dispose 才从层内摘除并卸载组件（终态）。
 """
 
@@ -58,8 +62,8 @@ from .placement import OverlayPlacement, OverlaySide
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查（避免运行时循环导入）
     from .handle import OverlayHandle
 
-#: 默认命名层（自底向顶）。注意：modal 之下是 loading；message/notification
-#: 在 modal 之上、popover/tooltip 之下；需要全局阻塞时把 loading 移到 modal 之上。
+#: 默认命名层预设名单。**顺序不决定 z 序**（z 序 = 条目插入序）；层名只用于
+#: 解析默认 barrier / focus_trap 预设与布局容器归属。
 DEFAULT_LAYERS: Tuple[str, ...] = (
     "loading",
     "modal",
@@ -71,7 +75,7 @@ DEFAULT_LAYERS: Tuple[str, ...] = (
 )
 
 #: 0.7 兼容层名 → 规范层名。别名在宿主内部解析，不产生独立层；
-#: ``dropdown`` / ``fixed`` / ``sticky`` 与 ``popover`` 共享同一层与 z 序。
+#: ``dropdown`` / ``fixed`` / ``sticky`` 与 ``popover`` 共享同一层与全部预设。
 LAYER_ALIASES: Dict[str, str] = {
     "dropdown": "popover",
     "fixed": "popover",
@@ -115,12 +119,12 @@ class BaseLayer(Component):
 
 
 class OverlayLayer(Component):
-    """一个命名语义层的视觉与命中单元（宿主的有序子节点）。
+    """一个命名语义层（宿主的布局容器，不参与 z 序）。
 
     - 层自身贴合窗口（tight），对命中透明；
     - 层内每个子组件独立落位：有 ``placement`` 时按锚点解析，否则 loose + ``(0, 0)``；
-    - 锚定子组件的命中裁剪到面板实际矩形；
-    - 一个层一个 visual token（层自身），分层渲染按层做脏区归因。
+    - 只负责布局与放置解析；绘制 / 命中 / 视觉组归因由宿主按条目插入序完成；
+    - ``barrier`` / ``focus_trap`` 是层名预设，条目创建时解析到记录上。
     """
 
     def __init__(
@@ -230,12 +234,7 @@ class OverlayLayer(Component):
         else:
             self._visible = bool(value)
 
-    @property
-    def visual_token(self) -> "OverlayLayer":
-        """分层渲染的视觉组 token（层自身）。"""
-        return self
-
-    # ==================== 布局 / 绘制 / 命中 ====================
+    # ==================== 布局 ====================
 
     def _panel_constraints(self, placement: OverlayPlacement) -> BoxConstraints:
         """锚定面板的内容约束：窗口可用区域，可选与锚点等宽。"""
@@ -274,43 +273,20 @@ class OverlayLayer(Component):
                 child.set_bounds_internal(x, y, child_w, child_h)
         return (self.width, self.height)
 
-    def render(self, context: IGraphicsContext):
-        for child in self._children:
-            if child.visible:
-                child.paint(context)
-
-    def find_component_at(self, x: float, y: float) -> Optional[Component]:
-        for child in reversed(self._children):
-            if not child.visible:
-                continue
-            local_x = x - child.offset_x
-            local_y = y - child.offset_y
-            placement = self._placements.get(child)
-            if placement is not None and not (
-                0 <= local_x <= child.width and 0 <= local_y <= child.height
-            ):
-                # 锚定条目只命中面板实际矩形（barrier 的整层拦截由 host 负责）
-                continue
-            result = child.find_component_at(local_x, local_y)
-            if result is not None:
-                return result
-        return None
-
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         return False
 
 
 class OverlayHost(Component):
-    """窗口浮层宿主组件：内容层 + 有序命名层。
+    """窗口浮层宿主组件：内容层 + 语义层 + 条目插入序。
 
     一般不需要直接创建：``Window`` 已自带默认根宿主；仅在需要嵌套作用域或
     自定义层集合时使用。内容统一通过 ``window.add_child`` 加入。
 
-    - 自身尺寸贴合窗口（tight 布局）；``_children = [BaseLayer] + 命名层...``
-      （命名层顺序即 z 序，自底向顶）；
-    - 每个命名层可承载多个浮层条目，层内子节点顺序即层内 z 序；
-    - ``_records``（内部条目账本）保存 barrier / owner / placement / dismiss
-      元数据，**布局/绘制/命中/z 序不读它**。
+    - 自身尺寸贴合窗口（tight 布局）；``_children = [BaseLayer] + 语义层...``；
+    - **z 序 = ``_records`` 条目插入序**（底 → 顶），与层名、层顺序无关；
+    - 每个语义层可承载多个浮层条目，层只负责布局（placement / loose + (0,0)）；
+    - 每个活动条目一个视觉组 token（条目根组件自身）。
     """
 
     def __init__(
@@ -322,7 +298,8 @@ class OverlayHost(Component):
     ):
         super().__init__(**kwargs)
         self.default_layer = default_layer
-        # layers= 配置序（z 序自底向顶）；配置外兼容层名惰性插入
+        # layers= 是层名预设名单（顺序只影响 layers 列表展示，不决定 z 序）；
+        # 配置外层名（含兼容别名解析后的规范名）惰性追加
         self._configured_layers: List[str] = list(DEFAULT_LAYERS if layers is None else layers)
         self._layer_by_name: Dict[str, OverlayLayer] = {}
         # 采用期重入保护：adopt 内部触发 on_mount 再次 adopt 时只更新元数据
@@ -347,7 +324,7 @@ class OverlayHost(Component):
 
     @property
     def layers(self) -> List[OverlayLayer]:
-        """有序命名层（自底向顶），即当前 z 序。"""
+        """命名层列表（创建顺序；**顺序不决定 z 序**，层只是语义预设/布局容器）。"""
         return [child for child in self._children if isinstance(child, OverlayLayer)]
 
     @property
@@ -355,7 +332,7 @@ class OverlayHost(Component):
         return [layer.name for layer in self.layers]
 
     def get_layer(self, name: str) -> OverlayLayer:
-        """按名取层（不存在时惰性创建并按 band 优先级插入）。"""
+        """按名取层（不存在时惰性创建并追加）。"""
         return self._ensure_layer(name)
 
     def layer_for(self, component: Component) -> Optional[OverlayLayer]:
@@ -366,10 +343,6 @@ class OverlayHost(Component):
     def is_overlay_component(self, component: Component) -> bool:
         """组件是否由本宿主以浮层层持有（含出栈保留的隐藏条目）。"""
         return isinstance(getattr(component, "parent", None), OverlayLayer)
-
-    def is_layer_active(self, layer: OverlayLayer) -> bool:
-        """层内是否有活动条目（在浮层栈中，而非仅保留的隐藏实例）。"""
-        return any(self._records.get_entry(child) is not None for child in layer._children)
 
     # ==================== 条目查询（内部实现；用户面用 window.overlays / layer_for） ====================
 
@@ -396,11 +369,11 @@ class OverlayHost(Component):
         return self.active_overlay_components()
 
     def move_to_front(self, component: Component) -> None:
-        """层内置顶（仅影响所在命名层内的 z 序）。"""
+        """全局置顶（跨层：之后的绘制 / 命中 / 视觉组都排在最上）。"""
         self._records.move_to_front(component)
 
     def move_to_back(self, component: Component) -> None:
-        """层内置底（仅影响所在命名层内的 z 序）。"""
+        """全局置底（跨层：沉到所有浮层之下，仍在内容区之上）。"""
         self._records.move_to_back(component)
 
     def clear(self) -> None:
@@ -412,23 +385,20 @@ class OverlayHost(Component):
         return list(self._base_layer.children)
 
     def active_overlay_components(self) -> List[Component]:
-        """活动浮层组件（z 序：层顺序 + 层内子序，自底向顶）"""
-        return [
-            child
-            for layer in self.layers
-            for child in layer._children
-            if self._records.get_entry(child) is not None
-        ]
+        """活动浮层组件（z 序：条目插入序，自底向顶）"""
+        return [entry.component for entry in self._records.entries]
 
     def _visual_layers(self) -> List[Tuple[Any, Component]]:
-        """当前帧视觉组（内部，自底向上）：[(BASE_LAYER, base), (layer, layer), ...]
+        """当前帧视觉组（内部，自底向上）：[(BASE_LAYER, base), (entry, entry), ...]
 
-        只声明含活动条目的层；出栈后仅保留隐藏实例的层不声明（表面由渲染器回收）。
+        每个可见条目一个 token（条目根组件自身）；隐藏条目（release 保留实例、
+        组件级 hide）不声明，表面由渲染器回收。
         """
         result: List[Tuple[Any, Component]] = [(BASE_LAYER, self._base_layer)]
-        for layer in self.layers:
-            if self.is_layer_active(layer):
-                result.append((layer.visual_token, layer))
+        for entry in self._records.entries:
+            component = entry.component
+            if component.visible:
+                result.append((component, component))
         return result
 
     # ==================== 内容区 ====================
@@ -473,13 +443,12 @@ class OverlayHost(Component):
         self._base_layer.swap_children(i, j)
         self.request_layout()
 
-    # ==================== 层顺序（z 序） ====================
+    # ==================== 层（语义预设 / 布局容器） ====================
 
     def _ensure_layer(self, name: Optional[str]) -> OverlayLayer:
-        """按名取层；不存在时按规范层顺序插入（惰性创建）。
+        """按名取层；不存在时惰性创建并追加（层顺序不影响 z 序）。
 
-        旧层名先经 :data:`LAYER_ALIASES` 解析为规范名（``dropdown`` → ``popover``）；
-        配置序列内的层按配置位置排序，自定义层名追加到末尾。
+        旧层名先经 :data:`LAYER_ALIASES` 解析为规范名（``dropdown`` → ``popover``）。
         """
         resolved = self._canonical_layer(name or self.default_layer or "modal")
         existing = self._layer_by_name.get(resolved)
@@ -491,45 +460,14 @@ class OverlayHost(Component):
             barrier=LAYER_BARRIER_DEFAULTS.get(resolved, False),
         )
         self._layer_by_name[resolved] = layer
-
-        target_rank = self._rank_of(resolved)
-        insert_at = len(self._children)
-        for index, child in enumerate(self._children):
-            if not isinstance(child, OverlayLayer):
-                continue
-            if self._rank_of(child.name) > target_rank:
-                insert_at = index
-                break
-        self.insert_child(insert_at, layer)
+        self.add_child(layer)
         self.request_layout()
         return layer
-
-    def _rank_of(self, name: str) -> Tuple[int, int]:
-        """层名排序键：(配置序列位置, 同位置先后)，用于稳定插入。
-
-        配置内的层按配置位置；配置外的自定义层统一排在末尾（按创建先后稳定追加）。
-        """
-        canonical = self._canonical_layer(name)
-        if canonical in self._configured_layers:
-            return (self._configured_layers.index(canonical), 1)
-        return (len(self._configured_layers), 0)
 
     @staticmethod
     def _canonical_layer(name: str) -> str:
         """把兼容层名解析为规范层名。"""
         return LAYER_ALIASES.get(name, name)
-
-    def set_layer_order(self, names: List[str]) -> None:
-        """调整命名层顺序（即 z 序）：不需要其他 API。"""
-        names = [self._canonical_layer(name) for name in names]
-        for name in names:
-            self._ensure_layer(name)
-        self._configured_layers = list(names)
-        ordered = sorted(self.layers, key=lambda layer: self._rank_of(layer.name))
-        ordered_children: List[Component] = [self._base_layer]
-        ordered_children.extend(ordered)
-        self._children = ordered_children
-        self.request_layout()
 
     @staticmethod
     def of(component: Component) -> "Optional[OverlayHost]":
@@ -639,14 +577,16 @@ class OverlayHost(Component):
         current_layer = self.layer_for(component)
 
         if entry is not None and layer is not None:
-            # 层名以最新 adopt 为准（含 mount 期重入自注册）；barrier 随层默认值重算
+            # 层名以最新 adopt 为准（含 mount 期重入自注册）；barrier / focus_trap
+            # 随层预设重算（z 序不受换层影响，需要调整顺序用 to_front / to_back）
             if current_layer is None or layer != current_layer.name:
                 entry.layer_name = layer
+                entry.focus_trap = LAYER_FOCUS_TRAP_DEFAULTS.get(layer, False)
                 if barrier is None:
                     entry.barrier = LAYER_BARRIER_DEFAULTS.get(layer, False)
 
         if current_layer is not None and layer is not None and layer != current_layer.name:
-            # 层变化：从旧层摘出、挂到新层（z 序随 band 变化）
+            # 层变化：从旧层摘出、挂到新层（仅改变预设与布局容器）
             current_layer.detach(component)
             new_layer = self._ensure_layer(layer)
             new_layer.attach(component, placement)
@@ -667,6 +607,8 @@ class OverlayHost(Component):
 
         if show:
             self._apply_visibility(component, True)
+            # 显示即置顶：重复 adopt / show 的路径也把条目提到全局栈顶
+            self._records.move_to_front(component)
         component.request_layout()
         self.request_layout()
         self._refresh_interaction()
@@ -788,8 +730,6 @@ class OverlayHost(Component):
 
         # 放置描述以条目为权威，层只在布局期读取（派生引用）
         layer.set_placement(component, entry.placement)
-        # 层内顺序 = 栈序（同一层多个条目时按入栈顺序）
-        self._reorder_within_layers()
 
         if show:
             self._apply_visibility(component, True)
@@ -816,20 +756,9 @@ class OverlayHost(Component):
         self._dispose_component(component, terminal=terminal)
 
     def _reorder_overlay_entries(self) -> None:
-        # z 序 = 层顺序 + 层内子序；同层内按栈序重排（过渡期兼容 move_to_front）
-        self._reorder_within_layers()
+        # z 序 = 条目插入序；顺序变化只影响绘制/命中/焦点，无需改组件树
         self.request_repaint()
         self._refresh_interaction()
-
-    def _reorder_within_layers(self) -> None:
-        """按 ``stack.entries`` 顺序重排每个层内的活动条目。"""
-        order = {entry.component: index for index, entry in enumerate(self._records.entries)}
-        for layer in self.layers:
-            if len(layer._children) <= 1:
-                continue
-            indexed = list(enumerate(layer._children))
-            indexed.sort(key=lambda pair: (order.get(pair[1], len(order) + pair[0]), pair[0]))
-            layer._children[:] = [child for _index, child in indexed]
 
     def _clear_overlay_entries(self) -> None:
         for layer in list(self.layers):
@@ -868,34 +797,14 @@ class OverlayHost(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        for child in self._children:
-            if not child.visible:
-                continue
-            child.paint(context)
+        """按 z 序绘制：内容区 → 条目插入序（底 → 顶）。
 
-    def _layer_blocks(self, layer: OverlayLayer) -> bool:
-        """层是否拦截下层命中：以层内条目的 barrier 为准。
-
-        条目在入栈时已按 ``layer_name`` 解析默认 barrier（如 modal=True、
-        tooltip=False）；显式 ``barrier=`` 覆盖默认值。``layer.barrier`` 仅作为
-        没有条目元数据时的兜底（正常路径不会出现）。
+        条目是真实组件，``paint`` 统一处理可见性与 offset 平移；层不承担绘制。
         """
-        for child in layer._children:
-            entry = self._records.get_entry(child)
-            if entry is None:
-                if layer.barrier:
-                    return True
-                continue
-            if entry.barrier:
-                return True
-        return False
-
-    def layer_index(self, layer: OverlayLayer) -> int:
-        """命名层的 z 序索引（自底向顶，0 = 最底层）；不在宿主时返回 -1。"""
-        try:
-            return self.layers.index(layer)
-        except ValueError:
-            return -1
+        if self._base_layer.visible:
+            self._base_layer.paint(context)
+        for entry in self._records.entries:
+            entry.component.paint(context)
 
     def containing_layer(self, component: Component) -> Optional[OverlayLayer]:
         """组件所在的命名层（沿宿主父链找最近的层；内容组件返回 None）。"""
@@ -907,84 +816,88 @@ class OverlayHost(Component):
             node = parent
         return None
 
-    def _entry_root_in_layer(self, component: Component, layer: OverlayLayer) -> Optional[Component]:
-        """组件在其层内的**直接子节点**（浮层条目根）；不在该层时 None。"""
+    def _entry_root_of(self, component: Component) -> Optional[Component]:
+        """组件所属条目的根（父节点是根宿主 ``OverlayLayer`` 的祖先）。
+
+        内容组件与嵌套宿主的条目返回 None（嵌套作用域的浮层随外层内容绘制）。
+        """
+        root_layers = set(self.layers)
         node: Optional[Component] = component
-        while node is not None:
-            if getattr(node, "parent", None) is layer:
+        while node is not None and node is not self:
+            parent = getattr(node, "parent", None)
+            if isinstance(parent, OverlayLayer) and parent in root_layers:
                 return node
-            node = getattr(node, "parent", None)
+            node = parent
         return None
 
-    def is_blocked_by_opaque(self, component: Component) -> bool:
-        """组件是否被上方的 barrier 层/条目遮挡（O1.4 z 序语义）。
+    def _entry_index_of(self, component: Component) -> Optional[int]:
+        """组件所属条目在插入序中的索引；内容 / 嵌套宿主条目返回 None。"""
+        root = self._entry_root_of(component)
+        if root is None:
+            return None
+        return self._records.index_of(root)
 
-        - 内容组件：看所有可见 barrier 层；
-        - 浮层组件（含浮层子树内的组件）：看其所在层**上方**的可见 barrier 层，
-          以及同层内排在其后（更靠上）的 barrier 条目。
+    def is_blocked_by_opaque(self, component: Component) -> bool:
+        """组件是否被其上方（插入序更大）的可见 barrier 条目遮挡。
+
+        - 内容组件 / 嵌套宿主条目（``_entry_index_of`` 为 None）→ 任一可见
+          barrier 条目都遮挡；
+        - 条目内组件 → 只看索引更大（更靠上）的可见 barrier 条目，不看自身。
         """
-        layer = self.containing_layer(component)
-        start = -1 if layer is None else self.layer_index(layer)
-        for index, above in enumerate(self.layers):
+        start = self._entry_index_of(component)
+        start = -1 if start is None else start
+        for index, entry in enumerate(self._records.entries):
             if index <= start:
                 continue
-            if not above.visible:
-                continue
-            if self._layer_blocks(above):
+            if entry.component.visible and entry.barrier:
                 return True
-
-        if layer is not None:
-            entry_root = self._entry_root_in_layer(component, layer)
-            if entry_root is not None and entry_root in layer._children:
-                siblings = layer._children
-                position = siblings.index(entry_root)
-                for sibling in siblings[position + 1 :]:
-                    if not sibling.visible:
-                        continue
-                    entry = self._records.get_entry(sibling)
-                    if entry is not None and entry.barrier:
-                        return True
         return False
 
     def focus_order(self, components: Iterable[Component]) -> List[Component]:
-        """按「内容逻辑树 → 浮层 z 序」给出可聚焦顺序（O1.4）。
+        """按「内容逻辑树 → 条目插入序」给出可聚焦顺序。
 
-        - 内容组件在前（深度优先，沿逻辑/宿主树）、浮层组件按层序与层内子序；
-        - 被 barrier 遮挡的组件不参与（焦点不下沉）；
-        - 存在可见的 ``focus_trap`` barrier 层时，焦点限制在该层及其上方
-          （modal 内 Tab 不逃逸）。
+        - 内容组件在前（深度优先）；条目组件按插入序及其内部树序；
+        - 被 barrier 条目遮挡的组件不参与（焦点不下沉）；
+        - 存在可见的 barrier + ``focus_trap`` 条目时，焦点限制在该条目及其
+          上方条目（modal 内 Tab 不逃逸）。
         """
         candidates = set(components)
+        entries = self._records.entries
 
-        # 1) 建立 DFS 顺序键：内容 (0, path...)，浮层 (1, layer_index, path...)
+        # 1) DFS 顺序键：内容 (0, path...)，条目 (1, entry_index, path...)
         order: Dict[Component, Tuple[int, ...]] = {}
+        entry_of: Dict[Component, int] = {}
 
-        def walk(node: Component, prefix: Tuple[int, ...], group: int, layer_index: int) -> None:
-            key: Tuple[int, ...] = (group,) if group == 0 else (group, layer_index)
-            key = key + prefix
+        def walk(
+            node: Component,
+            prefix: Tuple[int, ...],
+            key_prefix: Tuple[int, ...],
+            entry_index: Optional[int],
+        ) -> None:
             if node in candidates:
-                order[node] = key
+                order[node] = key_prefix + prefix
+                if entry_index is not None:
+                    entry_of[node] = entry_index
             for index, child in enumerate(node.all_children):
-                walk(child, prefix + (index,), group, layer_index)
+                walk(child, prefix + (index,), key_prefix, entry_index)
 
-        walk(self._base_layer, (), 0, 0)
-        for layer_index, layer in enumerate(self.layers):
-            for index, child in enumerate(layer._children):
-                walk(child, (index,), 1, layer_index)
+        walk(self._base_layer, (), (0,), None)
+        for entry_index, entry in enumerate(entries):
+            walk(entry.component, (), (1, entry_index), entry_index)
 
-        # 2) 焦点陷阱：最上层可见且 barrier 的 trap 层限制范围
+        # 2) 焦点陷阱：最靠上的可见 barrier + focus_trap 条目限制范围
         trap_index: Optional[int] = None
-        for index, layer in enumerate(self.layers):
-            if layer.visible and layer.focus_trap and self._layer_blocks(layer):
-                trap_index = index
+        for entry_index, entry in enumerate(entries):
+            if entry.component.visible and entry.barrier and entry.focus_trap:
+                trap_index = entry_index
         if trap_index is not None:
             order = {
                 component: key
                 for component, key in order.items()
-                if key[0] == 1 and key[1] >= trap_index
+                if component in entry_of and entry_of[component] >= trap_index
             }
 
-        # 3) 过滤被遮挡组件，按 z 序 + 树序排序
+        # 3) 过滤被遮挡组件，按插入序 + 树序排序
         return sorted(
             (component for component in order if not self.is_blocked_by_opaque(component)),
             key=lambda component: order[component],
@@ -993,14 +906,20 @@ class OverlayHost(Component):
     def find_component_at(
         self, x: float, y: float, fallback: Optional[Component] = None
     ) -> Optional[Component]:
-        # 自顶向下：层顺序（子序的反向）→ 层内子组件（反向）
-        for layer in reversed(self.layers):
-            if not layer.visible:
+        """按全局插入序反向命中（后显示者优先），条目级 barrier 拦截。"""
+        for entry in reversed(self._records.entries):
+            component: Component = entry.component
+            if not component.visible:
                 continue
-            result = layer.find_component_at(x - layer.offset_x, y - layer.offset_y)
-            if result is not None:
-                return result
-            if self._layer_blocks(layer):
+            local_x = x - component.offset_x
+            local_y = y - component.offset_y
+            if entry.placement is None or (
+                0 <= local_x <= component.width and 0 <= local_y <= component.height
+            ):
+                result = component.find_component_at(local_x, local_y)
+                if result is not None:
+                    return result
+            if entry.barrier:
                 return None
 
         base_result: Optional[Component] = self._base_layer.find_component_at(x, y)
@@ -1011,45 +930,40 @@ class OverlayHost(Component):
     def handle_overlay_outside_press(self, x: float, y: float) -> bool:
         """处理浮层面板外的 MOUSE_DOWN（点击外部关闭）。
 
-        自顶向下遍历可见层与层内条目：
+        按插入序自顶向下遍历可见条目：
 
         - 命中面板矩形 → 返回 False（事件按正常路径路由到面板）；
-        - 条目/层是 barrier → 返回 False（遮罩拦截，不触发关闭）；
+        - 条目是 barrier → 返回 False（遮罩拦截，不触发关闭）；
         - 条目声明 ``dismiss_on_outside_click`` → 调用组件的
           ``_on_overlay_outside_press(x, y)``（缺省回退到 ``hide()``）并消费事件；
         - 其余条目继续向下检查。
 
         返回 True 表示事件已被消费（调用方不应再路由/合成 CLICK）。
         """
-        for layer in reversed(self.layers):
-            if not layer.visible:
+        for entry in reversed(self._records.entries):
+            component = entry.component
+            if not component.visible:
                 continue
-            for component in reversed(layer._children):
-                if not component.visible:
-                    continue
-                entry = self._records.get_entry(component)
-                local_x = x - component.offset_x
-                local_y = y - component.offset_y
-                if component.contains_point(local_x, local_y):
-                    return False
-                if entry is not None and entry.barrier:
-                    return False
-                if entry is None or not entry.dismiss_on_outside_click:
-                    continue
-
-                handler = getattr(component, "_on_overlay_outside_press", None)
-                if callable(handler):
-                    handler(x, y)
-                else:
-                    hide = getattr(component, "hide", None)
-                    if callable(hide):
-                        hide()
-                    else:
-                        component.visible = False
-                        component.request_layout()
-                return True
-            if self._layer_blocks(layer):
+            local_x = x - component.offset_x
+            local_y = y - component.offset_y
+            if component.contains_point(local_x, local_y):
                 return False
+            if entry.barrier:
+                return False
+            if not entry.dismiss_on_outside_click:
+                continue
+
+            handler = getattr(component, "_on_overlay_outside_press", None)
+            if callable(handler):
+                handler(x, y)
+            else:
+                hide = getattr(component, "hide", None)
+                if callable(hide):
+                    hide()
+                else:
+                    component.visible = False
+                    component.request_layout()
+            return True
         return False
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

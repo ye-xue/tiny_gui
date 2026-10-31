@@ -143,13 +143,13 @@ class TestMultiOverlayStacking:
         runner.pump_frame()
         return win, runner, content, lower, upper
 
-    def test_z_order_follows_layer_band_order(self, headless_runner):
+    def test_z_order_follows_insertion_order(self, headless_runner):
         win, runner, _content, lower, upper = self._setup(headless_runner)
 
-        # 层顺序 = z 序：popover 层在 tooltip 层之下（与入栈先后无关）
+        # 插入序 = z 序：upper 后显示，视觉组与 overlays 顺序一致
         assert win.overlays == (lower, upper)
         visual = win.overlay_host._visual_layers()
-        assert [layer.child for _token, layer in visual[1:]] == [lower, upper]
+        assert [token for token, _component in visual[1:]] == [lower, upper]
 
     def test_barrier_blocks_lower_overlay_and_content(self, headless_runner):
         win, runner, _content, lower, upper = self._setup(headless_runner)

@@ -6,7 +6,7 @@
 - ``dispose()``：摘层 + 卸载（终态）；
 - ``is_open``：组件当前是否可见（退出动画期间仍为 True）；
 - ``is_adopted``：组件当前是否仍在宿主层内（release 后为 False）；
-- ``to_front()`` / ``to_back()``：**层内置顶 / 置底**（不改变命名层 band）。
+- ``to_front()`` / ``to_back()``：**全局置顶 / 置底**（跨层，调整条目插入序）。
 
 句柄不拥有组件；组件仍由声明者 / 窗口组件树持有。0.7 的
 ``ui/overlay_host.py::OverlayHandle`` 在 O2.2 删除并由本类取代。
@@ -55,11 +55,11 @@ class OverlayHandle:
         self._host.dispose(self._component)
 
     def to_front(self) -> None:
-        """层内置顶（只影响所在命名层内的 z 序）"""
+        """全局置顶（跨层：之后的绘制 / 命中 / 视觉组都排在最上）"""
         self._host.move_to_front(self._component)
 
     def to_back(self) -> None:
-        """层内置底（只影响所在命名层内的 z 序）"""
+        """全局置底（跨层：沉到所有浮层之下，仍在内容区之上）"""
         self._host.move_to_back(self._component)
 
     def __repr__(self) -> str:

@@ -73,36 +73,41 @@ class TestEntryQueries:
 
 
 class TestOrdering:
-    def test_move_to_front_and_back_within_layer(self, headless_runner):
+    def test_move_to_front_and_back_global(self, headless_runner):
         win, runner = _make_window(headless_runner)
         a, b = Container(width=20, height=20), Container(width=20, height=20)
         win.show_overlay(a, layer="popover")
         win.show_overlay(b, layer="popover")
         runner.pump_frame()
+        assert win.overlays == (a, b)
 
         win.overlay_host.move_to_front(a)
         runner.pump_frame()
-        assert win.overlay_host.layer_for(a).children == [b, a]
+        assert win.overlays == (b, a)
 
         win.overlay_host.move_to_back(a)
         runner.pump_frame()
-        assert win.overlay_host.layer_for(a).children == [a, b]
+        assert win.overlays == (a, b)
 
-    def test_cross_band_move_does_not_change_layer(self, headless_runner):
+    def test_cross_entry_move_does_not_change_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
         modal = Container(width=20, height=20)
         tip = Container(width=20, height=20)
         win.show_overlay(modal, layer="modal")
         win.show_overlay(tip, layer="tooltip")
         runner.pump_frame()
+        # 插入序 = z 序：tip 后显示，在上
+        assert win.overlays == (modal, tip)
+        assert win.find_component_at(5, 5) is tip
 
         win.overlay_host.move_to_front(modal)
         runner.pump_frame()
 
         assert win.overlay_host.layer_for(modal).name == "modal"
         assert win.overlay_host.layer_for(tip).name == "tooltip"
-        # band 顺序优先：tooltip 仍在 modal 之上
-        assert win.find_component_at(5, 5) is tip
+        # 插入序变化：modal 提到最上，层名不变
+        assert win.overlays == (tip, modal)
+        assert win.find_component_at(5, 5) is modal
 
 
 class TestLifecycle:

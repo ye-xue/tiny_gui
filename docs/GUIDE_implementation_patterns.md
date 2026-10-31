@@ -727,7 +727,7 @@ breath.update(opacity=0.5)   # 默认保留循环配置
 | 逐帧连续变化（透明度/位移/旋转/尺寸等） | `core/animation.py` | `AnimationController` + `Tween`/`CurvedAnimation` 自驱动（参考 `Collapse`/`overlay/component`），或 `AnimatedProps` 包裹子组件隐式动画 |
 | 定时点触发（N 秒后隐藏/切换/闪烁） | `core/timer_manager.py`（经 `window.timer_manager`） | `set_timer` / `set_interval`，用毕 `kill_timer` 清理，组件 `on_unmount` 兜底 |
 | 焦点与鼠标捕获 | `core/focus_manager.py` | `window.focus_manager.request_focus` / `request_mouse_capture` / `release_mouse_capture` |
-| 浮层展示 | `ui/overlay/host.py` + `ui/overlay/overlay.py` | `layer=` / `OverlayComponent` / `Overlay` / `Window.show_overlay()` / `window.message` 等服务；一个命名层可有多个条目，共享视觉组 |
+| 浮层展示 | `ui/overlay/host.py` + `ui/overlay/overlay.py` | `layer=` / `OverlayComponent` / `Overlay` / `Window.show_overlay()` / `window.message` 等服务；层只提供预设，z 序 = 条目插入序，每条目一个视觉组 |
 | 主线程调度 / 后台任务 | `core/event_loop.py`、`core/scheduler.py`、`core/background.py` | `event_loop.post_event` / `run_in_background` 回主线程写值 |
 | 属性响应式绑定 | `core/reactive.py` + `core/binding.py` | 直接赋值，由 `_wrap_property_setter` 自动处理（见 §4） |
 
@@ -1292,9 +1292,9 @@ setter 需要做什么？
 
 ## 13. 浮层宿主模型与生命周期
 
-**目标模型（0.8 / ADR 0004）**：一棵声明树 + `OverlayHost` 组件 + 有序命名层。
-浮层是组件树中的真实节点，宿主只负责放置 / 层级 / 生命周期。详见
-[GUIDE_overlay.md](GUIDE_overlay.md)。
+**目标模型（0.8 / ADR 0004 + 0005）**：一棵声明树 + `OverlayHost` 组件 + 命名语义层。
+浮层是组件树中的真实节点，宿主只负责放置 / z 序 / 生命周期；z 序 = 条目插入序
+（ADR 0005），层只提供预设。详见 [GUIDE_overlay.md](GUIDE_overlay.md)。
 
 ### 基类与放置声明
 
@@ -1341,9 +1341,9 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
 | 组件 | 职责 |
 |:---|:---|
 | `Window` | 平台窗口、事件循环、`FocusManager`、`TimerManager`、`AnimationManager`、renderer、主题监听、帧调度 |
-| `OverlayHost` | 唯一内容根；维护 `BaseLayer` + 有序命名层；统一 layout / paint / hit-test / 焦点遮挡；`adopt / release / dispose`；`_visual_layers()`（内部）声明视觉组 |
+| `OverlayHost` | 唯一内容根；维护 `BaseLayer` + 命名语义层 + 条目插入序；统一 layout / paint / hit-test / 焦点遮挡；`adopt / release / dispose`；`_visual_layers()`（内部）声明视觉组 |
 | `BaseLayer` | 内容区视觉层：多子组件按树序布局/绘制；对命中透明 |
-| `OverlayLayer` | 一个**命名层**（非单条目）：多 child；未锚定 child 用 loose 窗口约束 + `(0,0)`；锚定 child 按 `OverlayPlacement`；一个层一个视觉组 token；对命中透明 |
+| `OverlayLayer` | 一个**命名语义层**（布局容器，非 z 序 band）：多 child；未锚定 child 用 loose 窗口约束 + `(0,0)`；锚定 child 按 `OverlayPlacement`；不负责绘制/命中/视觉组；对命中透明 |
 | `OverlayHandle` | `show_overlay` 返回的句柄：`component / is_open（可见）/ is_adopted（在层内）/ close（release）/ dispose / to_front / to_back` |
 | `Overlay` | 声明式包装器：child adopt/release、context 作用域、child/layer 变化重入 |
 | 条目记录 | 宿主私有元数据（barrier / owner / placement / dismiss / activity），不公开 |
@@ -1351,17 +1351,19 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
 关键不变量：
 
 - **单根**：`Window._children == [host]`；内容与浮层都在 host 子树内。
-- **z 序唯一来源**：层顺序 + 层内子节点顺序；跨层的 adopt 先后不改变层顺序。
+- **z 序唯一来源**：条目插入序（`_records._entries`，底 → 顶）；新 adopt / `show()` /
+  服务新增条目追加到栈顶（显示即置顶）；层名与层顺序不参与 z 序。
 - **层名别名**：`LAYER_ALIASES`（`dropdown` / `fixed` / `sticky` → `popover`）在宿主入口
   解析为规范层，不产生独立层。
 - **约束**：host / layer 自身 tight 窗口尺寸；层内未锚定 child 收到 **loose** 窗口约束并
   定位 `(0, 0)`（仍按窗口坐标绘制）。
 - **命中三态**：命中浮层组件 → 返回该组件；barrier 条目未命中 → `None`（不穿透）；
   其余未命中 → `BaseLayer`，再到 fallback（通常为 Window）。
-- **焦点遮挡**：内容组件看所有可见 barrier 条目；浮层组件只看其上方条目的 barrier；
-  `focus_trap` 层（默认 modal）把 Tab 限制在层内。
-- **视觉组**：内容区 → `BASE_LAYER`；浮层子树 → 最近的活动 `OverlayLayer`；
-  空层/仅 release 隐藏实例的层不声明 token（`Window._layer_dirty_reports` 沿父链归因）。
+- **焦点遮挡**：内容组件看所有可见 barrier 条目；条目内组件只看其上方条目的 barrier；
+  `focus_trap` 条目（默认 modal / loading / fullscreen）把 Tab 限制在该条目及其上方条目内。
+- **视觉组**：内容区 → `BASE_LAYER`；每个可见条目 → 条目根组件自身（token 顺序 =
+  插入序）；隐藏 / release 条目不声明 token；嵌套宿主条目归 `BASE_LAYER`
+  （`Window._layer_dirty_reports` 沿父链归因）。
 - **公开 API**：`Window.add_child` / `children`（仅内容区）/ `insert_child` /
   `remove_child` / `replace_child` / `show_overlay` / `overlays` / `window.overlay_host`；
   `Dialog` 是**单组件**（自身 modal 层条目，遮罩自绘），不是控制器。

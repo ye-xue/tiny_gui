@@ -3,10 +3,10 @@
 覆盖目标模型核心不变量：
 - host 是 Window 唯一直接子组件，自身与层均 tight 窗口；
 - 层内子组件收到 loose 窗口约束并定位 (0, 0)；
-- 命名层顺序 = z 序，层内子节点顺序 = 层内 z 序；
-- barrier 三态命中与按层序的焦点遮挡；
-- 隐藏层复用、窗口 resize 重布局、全树卸载；
-- Dialog 单组件 modal 层单层单绘。
+- z 序 = 条目插入序（层名只提供预设）；
+- barrier 三态命中与按插入序的焦点遮挡；
+- 隐藏条目复用、窗口 resize 重布局、全树卸载；
+- Dialog 单组件 modal 条目单 token。
 """
 
 import pytest
@@ -103,8 +103,8 @@ class TestManagerConstraints:
 
 
 @pytest.mark.characterization
-class TestLayerOrder:
-    def test_visual_layers_follow_push_order(self, headless_runner):
+class TestEntryOrder:
+    def test_visual_layers_follow_insertion_order(self, headless_runner):
         win, runner = _make_window(headless_runner)
         manager = win.overlay_host
 
@@ -114,14 +114,14 @@ class TestLayerOrder:
         win.show_overlay(second, layer="tooltip")
         runner.pump_frame()
 
-        # 同一命名层的多个条目共享一个视觉组 token；层内子序 = 层内 z 序
+        # 每条目一个视觉组 token；token 顺序 = 插入序
         tooltip_layer = manager.layer_for(first)
         assert manager.layer_for(second) is tooltip_layer
-        tokens = [token for token, _layer in manager._visual_layers()]
-        assert tokens == [BASE_LAYER, tooltip_layer]
+        tokens = [token for token, _component in manager._visual_layers()]
+        assert tokens == [BASE_LAYER, first, second]
         assert tooltip_layer.children == [first, second]
 
-    def test_z_order_follows_stack_after_reorder(self, headless_runner):
+    def test_z_order_follows_insertion_after_reorder(self, headless_runner):
         win, runner = _make_window(headless_runner)
         manager = win.overlay_host
         content = _Probe()
@@ -132,14 +132,14 @@ class TestLayerOrder:
         win.show_overlay(second, layer="tooltip")
         runner.pump_frame()
 
-        # 覆盖层从上到下命中的是层内 z 序末尾（栈顶）组件
+        # 覆盖层从上到下命中插入序末尾（栈顶）组件
         assert win.find_component_at(5, 5) is second
         win.overlay_host.move_to_front(first)
         assert win.find_component_at(5, 5) is first
-        # 层内子序 = 栈序（从底到顶）
+        # 视觉组 token 顺序跟随插入序；层内子节点顺序不再影响 z
+        assert [t for t, _c in manager._visual_layers()] == [BASE_LAYER, second, first]
         tooltip_layer = manager.layer_for(first)
-        assert tooltip_layer.children == [second, first]
-        assert [t for t, _l in manager._visual_layers()] == [BASE_LAYER, tooltip_layer]
+        assert tooltip_layer.children == [first, second]
 
 
 @pytest.mark.characterization
@@ -174,7 +174,7 @@ class TestHitTriState:
 
 
 @pytest.mark.characterization
-class TestFocusBlockingByLayerIndex:
+class TestFocusBlockingByEntryOrder:
     def test_content_blocked_by_any_visible_barrier(self, headless_runner):
         win, runner = _make_window(headless_runner)
         content = Text("content")
@@ -187,23 +187,23 @@ class TestFocusBlockingByLayerIndex:
         # 浮层自身不被自己的 barrier 遮挡
         assert win.overlay_host.is_blocked_by_opaque(modal) is False
 
-    def test_overlay_blocked_only_by_layers_above(self, headless_runner):
-        """O1.4：焦点遮挡按 z 序（层顺序 + 同层子序），不看入栈先后。"""
+    def test_overlay_blocked_only_by_entries_above(self, headless_runner):
+        """ADR 0005：barrier 条目只遮挡其下方（插入序更早）的条目与内容。"""
         win, _runner = _make_window(headless_runner)
         content = Text("content")
         win.add_child(content)
-        # 同层内：barrier 条目遮挡其下方条目
         lower = Container(width=50, height=50)
         middle = Container(width=50, height=50)
         win.show_overlay(lower, layer="tooltip")
         win.show_overlay(middle, layer="tooltip", barrier=True)
-        # 跨层：modal 在 tooltip 之下 → modal 被上方的 tooltip barrier 条目遮挡
+        # modal 最后插入 → 在中间 barrier 条目之上，也遮挡 middle
         upper = Container(width=50, height=50)
         win.show_overlay(upper, layer="modal")
 
         assert win.overlay_host.is_blocked_by_opaque(lower) is True
-        assert win.overlay_host.is_blocked_by_opaque(middle) is False
-        assert win.overlay_host.is_blocked_by_opaque(upper) is True
+        assert win.overlay_host.is_blocked_by_opaque(middle) is True
+        assert win.overlay_host.is_blocked_by_opaque(upper) is False
+        assert win.overlay_host.is_blocked_by_opaque(content) is True
 
 
 @pytest.mark.characterization
@@ -329,11 +329,11 @@ class TestDialogModalSingleLayer:
         runner.pump_frame()
 
         manager = win.overlay_host
-        # O4.1 单组件：Dialog 自身就是 modal 层条目，只占一个层
+        # O4.1 单组件：Dialog 自身就是 modal 条目，只占一个视觉组 token
         layer = manager.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
-        layers = [layer for _token, layer in manager._visual_layers()]
-        assert layers.count(layer) == 1
+        tokens = [token for token, _component in manager._visual_layers()]
+        assert tokens.count(dialog) == 1
 
         dialog.hide()
         runner.pump_frame()

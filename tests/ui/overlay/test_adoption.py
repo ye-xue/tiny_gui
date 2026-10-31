@@ -194,16 +194,15 @@ class TestAdoptReleaseDispose:
         handle = host.adopt(first, layer="popover")
         host.adopt(second, layer="popover")
         runner.pump_frame()
-        layer = host.layer_for(first)
-        assert layer.children == [first, second]
+        assert host.active_overlay_components() == [first, second]
 
         handle.to_back()
         runner.pump_frame()
-        assert layer.children == [first, second] or layer.children == [second, first]
+        assert host.active_overlay_components() == [first, second]
 
         handle.to_front()
         runner.pump_frame()
-        assert layer.children[-1] is first
+        assert host.active_overlay_components() == [second, first]
         assert handle.is_open is True
 
         handle.close()

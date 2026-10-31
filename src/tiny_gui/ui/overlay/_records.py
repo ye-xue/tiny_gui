@@ -1,13 +1,14 @@
 """浮层条目记录（OverlayHost 内部元数据）
 
-模型（ADR 0004）：
+模型（ADR 0005）：
 - **浮层是窗口组件树中的真实组件**：每个浮层记录由宿主（``OverlayHost``）
-  放入命名视觉层（``OverlayLayer``）并挂载，参与布局、挂载/卸载、resize
+  挂入语义层（``OverlayLayer``）并挂载，参与布局、挂载/卸载、resize
   通知与事件注册，不存在“栈外组件”。
-- **记录只保存浮层元数据**：哪些组件是浮层、浮层之间的顺序、是否
-  拦截下层交互（barrier）。内容区归 ``BaseLayer`` 组件树管理，本类不保存
-  内容条目，也不做镜像。
-- **顺序即层级**：列表顺序从底到顶；``push`` 追加到栈顶。
+- **记录只保存浮层元数据**：哪些组件是浮层、浮层之间的全局插入序、是否
+  拦截下层交互（barrier / focus_trap）。内容区归 ``BaseLayer`` 组件树管理，
+  本类不保存内容条目，也不做镜像。
+- **插入序即 z 序**：``_entries`` 顺序从底到顶，是绘制、命中、焦点与视觉组的
+  唯一权威；层名只提供 barrier / focus_trap / 布局等语义预设。
 - **出栈 ≠ 销毁**：``pop`` 只把浮层移出层级（宿主负责隐藏，实例与层保留可复用）；
   销毁走 ``dispose``（卸载层子树并移除）。
 - **生命周期所有权（owner）**：每条记录登记声明者；owner 卸载时沿
@@ -18,7 +19,7 @@
 
 from typing import List, Optional
 
-from ._defaults import LAYER_BARRIER_DEFAULTS
+from ._defaults import LAYER_BARRIER_DEFAULTS, LAYER_FOCUS_TRAP_DEFAULTS
 
 
 class _OverlayRecord:
@@ -32,7 +33,8 @@ class _OverlayRecord:
     Attributes:
         component: 浮层组件
         barrier: 是否拦截下层交互（True = 不透明遮罩；不再是“内容区”标志）
-        layer_name: 语义层级名称（映射到默认 barrier 值）
+        focus_trap: 是否限制 Tab 在条目范围内（由层预设解析）
+        layer_name: 语义层级名称（映射到默认 barrier / focus_trap 预设）
         added: 组件是否由本栈交给宿主挂载（宿主拥有的 stack-only 浮层）
         owner: 生命周期所有者（声明该浮层的组件；None = 不参与级联销毁）
         placement: 锚定放置描述（UI 层对象，core 只透传不解析；None = 非锚定）
@@ -79,26 +81,27 @@ class _OverlayRecord:
 
         default_barrier = LAYER_BARRIER_DEFAULTS.get(layer_name, False) if layer_name else False
         self.barrier = bool(barrier if barrier is not None else default_barrier)
+        self.focus_trap = bool(LAYER_FOCUS_TRAP_DEFAULTS.get(layer_name, False)) if layer_name else False
         self._stack: Optional["_OverlayRecords"] = None
 
     def __repr__(self):
         comp_name = type(self.component).__name__ if self.component else "None"
         return (
             f"_OverlayRecord(component={comp_name}, barrier={self.barrier}, "
-            f"layer_name={self.layer_name!r})"
+            f"focus_trap={self.focus_trap}, layer_name={self.layer_name!r})"
         )
 
 
 class _OverlayRecords:
     """
-    窗口浮层栈 - 管理浮层的顺序与交互拦截
+    窗口浮层栈 - 全局插入序（z 序唯一权威）与交互拦截元数据
 
     对应 Flutter 的 Overlay（entry 列表部分）。**它不再是窗口全部内容的
     Z 轴管理器**：内容区由 ``Window._children`` 组件树负责；浮层也是树中的
-    组件，由宿主（Window）布局、挂载、卸载。本类只维护：
+    组件，由宿主（Window）布局、挂载、卸载。本类维护：
 
-    - 浮层顺序（绘制顺序、命中顺序）
-    - 每个浮层的 barrier 配置
+    - 浮层全局插入序（绘制顺序、命中顺序、焦点顺序、视觉组顺序；底 → 顶）
+    - 每个浮层的 barrier / focus_trap 配置（条目级，层名只提供预设）
     - 宿主挂载/卸载/隐藏的协调（通过 host 回调）
 
     宿主协议（由 OverlayHost 实现）：
@@ -153,7 +156,7 @@ class _OverlayRecords:
 
     def insert(self, entry: _OverlayRecord, index: Optional[int] = None, *, show: bool = True):
         """
-        插入浮层条目（宿主会确保组件已挂载到独立层；默认追加到栈顶）
+        插入浮层条目（宿主会确保组件已挂载到语义层；默认追加到全局栈顶）
 
         Args:
             entry: 要插入的 _OverlayRecord
@@ -229,14 +232,21 @@ class _OverlayRecords:
                 return entry
         return None
 
+    def index_of(self, component) -> Optional[int]:
+        """组件在插入序中的索引（底 = 0；不在栈中返回 None）"""
+        for index, entry in enumerate(self._entries):
+            if entry.component is component:
+                return index
+        return None
+
     # ==================== 遮挡查询 ====================
 
     def is_blocked_by_opaque(self, component) -> bool:
         """
-        检查组件是否被上层的 barrier 浮层遮挡
+        检查组件是否被上方的 barrier 条目遮挡
 
         用于焦点管理：如果组件被 barrier 浮层遮挡，不应获得焦点。
-        遮挡判定按 z 序（层顺序）由宿主负责。
+        遮挡判定按全局插入序（条目级）由宿主负责。
 
         Args:
             component: 要检查的组件
@@ -249,22 +259,28 @@ class _OverlayRecords:
     # ==================== 重排 ====================
 
     def move_to_front(self, component):
-        """将浮层移到栈顶"""
+        """将浮层移到全局栈顶（跨层）"""
         entry = self.get_entry(component)
-        if entry is not None:
-            self._entries.remove(entry)
-            self._entries.append(entry)
-            self._bump_version()
-            self._notify_reorder()
+        if entry is None:
+            return
+        if self._entries and self._entries[-1] is entry:
+            return
+        self._entries.remove(entry)
+        self._entries.append(entry)
+        self._bump_version()
+        self._notify_reorder()
 
     def move_to_back(self, component):
-        """将浮层移到栈底"""
+        """将浮层移到全局栈底（跨层，仍在内容区之上）"""
         entry = self.get_entry(component)
-        if entry is not None:
-            self._entries.remove(entry)
-            self._entries.insert(0, entry)
-            self._bump_version()
-            self._notify_reorder()
+        if entry is None:
+            return
+        if self._entries and self._entries[0] is entry:
+            return
+        self._entries.remove(entry)
+        self._entries.insert(0, entry)
+        self._bump_version()
+        self._notify_reorder()
 
     def reorder(self, component, new_index: int):
         """将浮层移到指定位置（越界自动钳制）"""
@@ -349,7 +365,7 @@ class _OverlayRecords:
 
     @property
     def entries(self) -> List[_OverlayRecord]:
-        """获取所有浮层条目（只读副本；顺序为渲染顺序）"""
+        """获取所有浮层条目（只读副本；插入序，底 → 顶 = z 序）"""
         return self._entries.copy()
 
     def __repr__(self):
