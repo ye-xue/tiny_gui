@@ -2,12 +2,16 @@
 
 - 引用计数：多次 ``show()`` 需同样次数 ``hide()``；
 - ``"loading"`` 层（默认在 modal 之下，可调整宿主层顺序）；
-- 默认不阻塞键盘/焦点；``blocking=True`` 时条目 barrier 拦截命中/焦点；
+- 默认阻塞命中/焦点（条目 barrier）；``blocking=False`` 时放行穿透；
+- 遮罩 alpha 直接取主题 ``bg_mask.a``（0–255），非阻塞时按 0.7 变轻；
 - 窗口关闭自动清理。
 """
 
+from unittest.mock import MagicMock
+
 import pytest
 
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Column, Component, Window
 from tiny_gui.ui.services.loading import LoadingService
 
@@ -86,28 +90,32 @@ class TestReferenceCounting:
         assert view.visible is True
         assert view.text == "再次"
 
+    def test_show_without_text_clears_stale_label(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        win.loading.show("加载中…")
+        runner.pump_frame()
+        view = win.loading.view
+        assert view.text == "加载中…"
 
-class TestBlockingSemantics:
-    def test_default_does_not_block_focus_or_hit(self, headless_runner):
-        focusable = _Focusable()
-        win, runner = _make_window(headless_runner, Column(children=[focusable]))
-        win.focus_manager.request_focus(focusable)
-        assert win.focus_manager.get_focused() is focusable
+        win.loading.hide()
+        win.loading.show()  # 无文本：不应沿用上一轮标语
+        runner.pump_frame()
+        assert view.text == ""
+        assert view._label.visible is False
 
+        win.loading.show("再次")
         win.loading.show()
         runner.pump_frame()
+        assert view.text == ""
 
-        # 默认非阻塞：焦点保留、命中穿透到内容
-        assert win.focus_manager.get_focused() is focusable
-        assert win.overlay_host.is_blocked_by_opaque(focusable) is False
-        assert win.find_component_at(10, 10) is focusable
 
-    def test_blocking_intercepts_hit_and_clears_focus(self, headless_runner):
+class TestBlockingSemantics:
+    def test_default_blocks_hit_and_clears_focus(self, headless_runner):
         focusable = _Focusable()
         win, runner = _make_window(headless_runner, Column(children=[focusable]))
         win.focus_manager.request_focus(focusable)
 
-        win.loading.show("处理中", blocking=True)
+        win.loading.show()
         runner.pump_frame()
 
         view = win.loading.view
@@ -117,21 +125,92 @@ class TestBlockingSemantics:
         assert win.find_component_at(10, 10) is not focusable
         assert win.overlay_host.is_blocked_by_opaque(focusable) is True
 
+    def test_non_blocking_opt_out_passes_hit_and_focus(self, headless_runner):
+        focusable = _Focusable()
+        win, runner = _make_window(headless_runner, Column(children=[focusable]))
+        win.focus_manager.request_focus(focusable)
+
+        win.loading.show("视觉提示", blocking=False)
+        runner.pump_frame()
+
+        view = win.loading.view
+        assert view.blocking is False
+        assert win.overlay_host._get_entry(view).barrier is False
+        assert win.focus_manager.get_focused() is focusable
+        assert win.overlay_host.is_blocked_by_opaque(focusable) is False
+        assert win.find_component_at(10, 10) is focusable
+
     def test_switch_between_blocking_modes(self, headless_runner):
         win, runner = _make_window(headless_runner, Column(children=[_Focusable()]))
 
         win.loading.show("a")
-        win.loading.show("b", blocking=True)
         runner.pump_frame()
         view = win.loading.view
         assert view.blocking is True
         assert win.overlay_host._get_entry(view).barrier is True
 
         win.loading.hide()
-        win.loading.show("c", blocking=False)
+        win.loading.show("b", blocking=False)
         runner.pump_frame()
         assert view.blocking is False
         assert win.overlay_host._get_entry(view).barrier is False
+
+        win.loading.show("c")
+        runner.pump_frame()
+        assert view.blocking is True
+        assert win.overlay_host._get_entry(view).barrier is True
+
+
+def _mask_alpha(ctx, width: float, height: float) -> int:
+    for call in ctx.draw_rectangle.call_args_list:
+        rect = call.args[0]
+        fill = call.kwargs.get("fill_color")
+        if (
+            rect.x == 0
+            and rect.y == 0
+            and abs(rect.width - width) < 1e-6
+            and abs(rect.height - height) < 1e-6
+            and fill is not None
+            and fill.a > 0
+        ):
+            return int(fill.a)
+    raise AssertionError("未找到遮罩绘制")
+
+
+class TestSurface:
+    def test_mask_alpha_uses_theme_token_directly(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        win.loading.show()
+        runner.pump_frame()
+
+        view = win.loading.view
+        view.width, view.height = 400, 300
+        ctx = MagicMock()
+        view.render(ctx)
+        assert _mask_alpha(ctx, 400, 300) == int(theme_manager.current_theme.bg_mask.a)
+
+    def test_non_blocking_mask_is_lighter(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        win.loading.show(blocking=False)
+        runner.pump_frame()
+
+        view = win.loading.view
+        view.width, view.height = 400, 300
+        ctx = MagicMock()
+        view.render(ctx)
+        bg_mask = theme_manager.current_theme.bg_mask
+        assert _mask_alpha(ctx, 400, 300) == int(bg_mask.a * 0.7)
+
+    def test_text_is_laid_out_and_visible(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        win.loading.show("加载中")
+        runner.pump_frame()
+
+        view = win.loading.view
+        assert view.text == "加载中"
+        assert view._label.visible is True
+        assert view._label.width > 0
+        assert view._label.color == theme_manager.current_theme.white
 
 
 class TestLifecycle:

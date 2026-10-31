@@ -740,7 +740,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     @property
     def loading(self) -> LoadingService:
-        """全局 loading 服务（引用计数，默认不阻塞焦点）。"""
+        """全局 loading 服务（引用计数，默认阻塞交互；blocking=False 穿透）。"""
         return cast(LoadingService, self._get_service("loading"))
 
     @property

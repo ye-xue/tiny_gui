@@ -23,6 +23,9 @@
 
 ### 修复
 
+- **window.loading 遮罩全黑且吞掉标语**：`_LoadingView.render` 误把已是 0–255 的 `bg_mask.a` 再乘 255，alpha 被钳制为不透明黑；改为直接使用 token alpha（`blocking=False` 时 ×0.7），标语固定用 `theme.white` 在深色遮罩上可读
+- **window.loading 无文本 show 沿用旧标语**：`show()` 每次按本次 `text` 更新标语（`None` = 无标语），「加载中…」不再残留在后续无文本加载中
+- **window.loading 默认改为阻塞交互**：`show()` 默认 `blocking=True`（条目 barrier 拦截命中/焦点，与 `loading` 层默认一致），视觉提示场景传 `blocking=False`；修复遮罩显示时底层按钮仍可悬停/点击的问题
 - **Carousel 在已有窗口时构造崩溃**：`__init__` 先赋值 `interval` 再赋值 `autoplay`；`_start_autoplay` 增加 `_is_mounted` 守卫，构造期不再向当前窗口注册定时器，`mount()` 启动 / `unmount()` 停止的契约不变（E1）
 - **fetch/resource 演示的后台线程边界**：`fetch_flaky` 提为模块级函数，故障标志改为 resource 的 `source`，fetcher 只依赖入参、不再在后台线程读取 Signal；ErrorBoundary 示例恢复「初始拉取成功 → 注入故障 → 重试恢复」的真实行为（E2）
 - **demo_overlay_host dispose 后无法再次显示**：增加 `_new_notice` / `_new_tip` 工厂与 `_overlay_for` 惰性重建，dispose 清空实例引用；「显示 → close → 显示」保持同一实例，「显示 → dispose → 显示」创建新实例（E3）

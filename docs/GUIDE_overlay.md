@@ -152,6 +152,8 @@ window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
 条目服务（`message` / `notification` / `loading`）固定为窗口级、不提供 `owner`；
 需要页面级生命周期的反馈请使用 `dialog` / `modal` / `drawer` 的 `owner=page`，
 或自定义浮层 + `window.show_overlay(..., owner=page)`。
+`loading.show()` 默认阻塞命中/焦点（遮罩拦截鼠标与键盘），仅视觉提示时传
+`blocking=False`。
 
 `window.dialog` 的 `info` / `success` / `warning` / `error` / `confirm` / `create`
 均返回 `OverlayHandle`，其余 `Dialog` 构造参数（`dialog_width` /
@@ -214,7 +216,7 @@ Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
 
 | 层 | 典型内容 | 默认 barrier |
 |:---|:---|:---|
-| `loading` | 全局 loading（默认不阻塞焦点，`blocking=True` 才拦截） | 层默认是，服务条目默认否 |
+| `loading` | 全局 loading（默认阻塞交互，`blocking=False` 放行穿透） | 是 |
 | `modal` | Dialog / Modal / Fullscreen | 是 |
 | `message` | Message 服务条目 | 否 |
 | `notification` | Notification 服务条目 | 否 |

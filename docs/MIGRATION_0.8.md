@@ -146,7 +146,7 @@ window.message.error("失败", duration=5)
 window.notification.notify(title="完成", body="...")
 ```
 
-新增服务：`window.loading.show()/hide()`（引用计数，默认不阻塞焦点）、
+新增服务：`window.loading.show()/hide()`（引用计数，默认阻塞交互，`blocking=False` 放行）、
 `window.dialog.confirm/info/alert`（返回 `OverlayHandle`，回调式）。
 服务是 **window 级**；页面级浮层用 `owner=page`，页面卸载即销毁。
 可复用组件内部不要调用 `get_current_window().message`。

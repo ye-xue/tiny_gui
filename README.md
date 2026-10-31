@@ -412,7 +412,7 @@ window.overlays    # 当前活动浮层组件（z 序，只读）
 
 | layer | barrier | 说明 |
 |:---|:---|:---|
-| `loading` | 层默认是（LoadingService 默认否） | 加载遮罩 |
+| `loading` | 是（LoadingService 默认阻塞，`blocking=False` 放行） | 加载遮罩 |
 | `modal` | True | 模态框 / Dialog / Fullscreen |
 | `message` | False | 消息提示 |
 | `notification` | False | 通知 |

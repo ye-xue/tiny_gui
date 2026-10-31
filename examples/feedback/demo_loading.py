@@ -28,26 +28,34 @@ def create_demo_window():
 
     # 0.8：窗口级 loading 用服务（免挂树、引用计数）；闭包在点击时读取服务
     window_loading = None
-    service_status, set_service_status = create_signal("window.loading 引用计数：0（已隐藏）")
+    service_status, set_service_status = create_signal("window.loading 引用计数：0（已隐藏，阻塞）")
 
     def _sync_loading_status():
         state = "显示中" if window_loading.is_visible else "已隐藏"
-        set_service_status(f"window.loading 引用计数：{window_loading.count}（{state}）")
+        view = window_loading.view
+        mode = "非阻塞" if view is not None and not view.blocking else "阻塞"
+        set_service_status(f"window.loading 引用计数：{window_loading.count}（{state}，{mode}）")
 
-    def show_loading(text=None):
+    def show_loading(text=None, blocking=True):
         if text is None:
-            window_loading.show()
+            window_loading.show(blocking=blocking)
         else:
-            window_loading.show(text)
+            window_loading.show(text, blocking=blocking)
         _sync_loading_status()
+
+    def show_loading_briefly(text=None):
+        # 默认阻塞会拦住整个界面，演示用定时关闭避免把窗口锁死
+        show_loading(text)
+        window.timer_manager.set_timer(hide_loading, 1500)
 
     def hide_loading():
         window_loading.hide()
         _sync_loading_status()
 
     def demo_reference_count():
-        window_loading.show("第一次 show")
-        window_loading.show("第二次 show")
+        # 计数演示用非阻塞，保证后续 hide 按钮仍可点击
+        window_loading.show("第一次 show", blocking=False)
+        window_loading.show("第二次 show", blocking=False)
         window_loading.hide()
         _sync_loading_status()
 
@@ -432,10 +440,10 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="8  窗口 Loading 服务（window.loading）", font_size=18, bold=True),
+            Text(text="8  窗口 Loading 服务（window.loading，默认阻塞）", font_size=18, bold=True),
             SizedBox(height=10),
             Text(
-                text="服务是窗口级 facade：引用计数，多次 show 需同样次数 hide；默认不阻塞焦点，blocking=True 可拦截交互",
+                text="服务是窗口级 facade：引用计数，多次 show 需同样次数 hide；默认阻塞交互（遮罩拦截鼠标/焦点），blocking=False 可放行",
                 type="info",
                 font_size=12,
             ),
@@ -448,9 +456,13 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="show 加载中…", type="primary", on_click=lambda: show_loading("加载中…")),
+                    Button(
+                        text="show 加载中…（阻塞 1.5s）",
+                        type="primary",
+                        on_click=lambda: show_loading_briefly("加载中…"),
+                    ),
                     SizedBox(width=10),
-                    Button(text="show 无文本", type="primary", plain=True, on_click=show_loading),
+                    Button(text="show 无文本（阻塞 1.5s）", type="primary", plain=True, on_click=show_loading_briefly),
                     SizedBox(width=10),
                     Button(text="hide", on_click=hide_loading),
                 ]
@@ -458,6 +470,8 @@ def create_demo_window():
             SizedBox(height=10),
             Row(
                 children=[
+                    Button(text="show 非阻塞（可点击底层）", on_click=lambda: show_loading(blocking=False)),
+                    SizedBox(width=10),
                     Button(text="show×2 → hide×1（仍显示）", on_click=demo_reference_count),
                     SizedBox(width=10),
                     Button(text="hide 全部（计数归零）", on_click=hide_all_loading),
@@ -495,7 +509,7 @@ if __name__ == "__main__":
     print("  5. 响应式切换 loading 状态")
     print("  6. 不同加载指示器 - Spinner / SimpleLoading / DotLoading")
     print("  7. SimpleLoading & DotLoading 包裹子组件")
-    print("  8. 窗口 Loading 服务 - window.loading.show/hide（引用计数）")
+    print("  8. 窗口 Loading 服务 - window.loading.show/hide（引用计数，默认阻塞）")
     print()
     print("=" * 70)
     print()

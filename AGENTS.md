@@ -571,7 +571,7 @@ handle = window.show_overlay(panel2, layer="popover", owner=page)
 ```python
 window.message.success("保存成功")          # message（队列/时长/上限）
 window.notification.notify(title="完成")     # notification（角落堆叠）
-window.loading.show("加载中"); window.loading.hide()   # 引用计数，默认不阻塞焦点
+window.loading.show("加载中"); window.loading.hide()   # 引用计数，默认阻塞交互（blocking=False 穿透）
 window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回调
 window.dialog.success("保存成功")                       # info/success/warning/error/create
 window.modal.show(child=panel)                          # 裸模态（关闭后自动销毁）

@@ -299,7 +299,8 @@ def create_demo_window():
             window.loading.hide()
             holder.pop("loading", None)
         else:
-            window.loading.show("加载中…")
+            # 非阻塞：服务演示按钮需保持可点击
+            window.loading.show("加载中…", blocking=False)
             holder["loading"] = True
 
     content = Column(
