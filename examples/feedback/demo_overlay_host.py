@@ -167,7 +167,7 @@ def create_demo_window():
             holder.pop("tip", None)
             set_status("浮层已销毁（终态；下次显示会创建新实例）")
 
-    def show_modal():
+    def open_modal_layer():
         # 入栈即为该条目创建/复用 OverlayLayer；再次调用会把条目移到栈顶
         _hide_current()
         holder["handle"] = window.show_overlay(_overlay_for("notice"), layer="modal", barrier=True)
@@ -316,7 +316,7 @@ def create_demo_window():
             SizedBox(height=8),
             Text(text="close() 隐藏复用；dispose() 是终态，再次显示会创建新实例", type="info", font_size=12),
             SizedBox(height=12),
-            Button(text="显示模态浮层（barrier=True）", type="primary", on_click=show_modal),
+            Button(text="显示模态浮层（barrier=True）", type="primary", on_click=open_modal_layer),
             SizedBox(height=10),
             Button(text="显示非模态提示（barrier=False）", type="primary", plain=True, on_click=show_tip),
             SizedBox(height=10),

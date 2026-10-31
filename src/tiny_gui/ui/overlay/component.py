@@ -43,25 +43,9 @@ from .placement import OverlayPlacement
 if TYPE_CHECKING:
     from ..window import Window
 
-# 命令式浮层（Dialog.info 等 / show_modal）关闭后的延迟销毁间隔（毫秒）：
+# 命令式浮层服务（window.dialog / window.modal 等）关闭后的延迟销毁间隔（毫秒）：
 # 需覆盖 Modal 0.25s 淡出动画 + 帧缓冲，避免卸载截断退出动画
 COMMAND_DESTROY_DELAY_MS = 350
-
-
-def resolve_command_window(window: Optional["Window"] = None) -> Optional["Window"]:
-    """解析命令式浮层的目标窗口。
-
-    Args:
-        window: 显式指定的窗口；None 时使用单窗口架构的全局当前窗口（O(1)）。
-
-    Returns:
-        Window 实例，找不到时返回 None（由调用方决定是否抛错）。
-    """
-    if window is not None:
-        return window
-    from ...core import get_current_window
-
-    return get_current_window()
 
 
 def destroy_component_from_window(component: Component) -> None:

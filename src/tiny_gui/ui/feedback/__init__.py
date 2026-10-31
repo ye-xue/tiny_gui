@@ -27,7 +27,7 @@ from .drawer import Drawer
 from .fullscreen import Fullscreen
 from .loading import Loading, Spinner
 from .message import Message
-from .modal import Modal, show_modal
+from .modal import Modal
 from .notification import Notification, NotificationItem
 from .popover import Popover
 from .simple_loading import DotLoading, SimpleLoading
@@ -42,7 +42,6 @@ __all__ = [
     "SimpleLoading",
     "DotLoading",
     "Modal",
-    "show_modal",
     "Dialog",
     "Tooltip",
     "Popover",

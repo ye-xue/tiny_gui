@@ -24,8 +24,11 @@ from .event_dispatcher import EventDispatcher
 from .overlay import OverlayHandle, OverlayHost, OverlayPlacement
 from .services.base import WindowServices
 from .services.dialog import DialogService
+from .services.drawer import DrawerService
+from .services.fullscreen import FullscreenService
 from .services.loading import LoadingService
 from .services.message import MessageService
+from .services.modal import ModalService
 from .services.notification import NotificationService
 from .window_events import WindowEventRouter
 from .window_pipeline import WindowRenderPipeline
@@ -208,6 +211,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._services.register_factory("notification", NotificationService)
         self._services.register_factory("loading", LoadingService)
         self._services.register_factory("dialog", DialogService)
+        self._services.register_factory("modal", ModalService)
+        self._services.register_factory("fullscreen", FullscreenService)
+        self._services.register_factory("drawer", DrawerService)
 
         # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
         # 层的表面生命周期 / 脏状态 / 重绘调度由渲染器（平台层）统一管理。
@@ -741,6 +747,21 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     def dialog(self) -> DialogService:
         """简单确认/提示对话框服务（与自定义 Dialog 共用 modal 层）。"""
         return cast(DialogService, self._get_service("dialog"))
+
+    @property
+    def modal(self) -> ModalService:
+        """裸模态命令式入口（无对话框外壳，内容由 child 决定）。"""
+        return cast(ModalService, self._get_service("modal"))
+
+    @property
+    def fullscreen(self) -> FullscreenService:
+        """全屏服务（单实例复用，enter/exit/toggle）。"""
+        return cast(FullscreenService, self._get_service("fullscreen"))
+
+    @property
+    def drawer(self) -> DrawerService:
+        """抽屉命令式入口（modal 层，关闭后自动销毁）。"""
+        return cast(DrawerService, self._get_service("drawer"))
 
     def _register_all_events(self, window_manager):
         """递归注册所有子组件事件处理器（委托 WindowEventRouter）"""

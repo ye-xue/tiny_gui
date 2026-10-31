@@ -124,7 +124,8 @@ Dialog(layer="modal", open=show_signal, title="提示", content="内容")
 Dialog(layer=None, title="内联", content="内容")
 ```
 
-回调 / ESC / 遮罩点击 / 主题重建 / 命令式 `Dialog.info()` 等保持不变。
+回调 / ESC / 遮罩点击 / 主题重建保持不变；命令式入口改用窗口服务
+（`window.dialog.*` / `window.modal.show`，见「浮层」章节）。
 `dialog._modal` 已删除：相关断言改为 `window.overlay_host.layer_for(dialog)`。
 
 ## 6. `Message` / `Notification` → 窗口服务
@@ -245,7 +246,7 @@ class MyPanel(OverlayComponent):
 | `OverlayComponent.close()` / `toggle()` / `is_open()` | `hide()` / `visible`（出层用 `handle.close()`） | 删除 |
 | `Message.close(id)` / `window.message.close(id)` | `close_message(id)` / `window.message.close_message(id)` | 改名 |
 | `OverlayHandle.is_open`（是否在栈中） | `is_open`（可见）/ `is_adopted`（仍在宿主层内） | 语义修正 |
-| `Dialog.info(...)` / `show_modal(...)` 返回组件 | 返回 `OverlayHandle`（组件用 `handle.component`） | 返回类型 |
+| `Dialog.info(...)` / `show_modal(...)`（命令式） | 0.8 移除；改用 `window.dialog.*` / `window.modal.show(...)` 返回 `OverlayHandle`（组件用 `handle.component`） | 删除 |
 | `host.entries / entry_count / get_entry / get_render_list` | `window.overlays` / `host.layer_for` / `host.contains`；调试用内部 `_get_entry` / `_entry_count` | 收窄 |
 | `host.content_components / visual_layers` | 内部 `_content_components` / `_visual_layers`（框架与白盒测试使用） | 收窄 |
 | `layer="dropdown"` / `"fixed"` / `"sticky"` | `layer="popover"`（旧名仍可作输入别名，解析到同一层；`layer_for().name` 返回 `popover`，不再有独立 band） | 别名 |

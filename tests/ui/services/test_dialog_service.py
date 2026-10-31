@@ -9,7 +9,9 @@
 import pytest
 
 from tiny_gui.ui import Column, Dialog, Text, Window
+from tiny_gui.ui.enums import DialogType
 from tiny_gui.ui.overlay import OverlayHandle
+from tiny_gui.ui.overlay.component import COMMAND_DESTROY_DELAY_MS, destroy_component_from_window
 from tiny_gui.ui.services.dialog import DialogService
 
 
@@ -164,3 +166,195 @@ class TestServiceRegistration:
         service = win._services.get("dialog")
         assert isinstance(service, DialogService)
         assert service.window is win
+
+
+class TestTypedConvenience:
+    @pytest.mark.parametrize(
+        "method,expected_type,expected_title",
+        [
+            ("success", DialogType.SUCCESS, "成功"),
+            ("warning", DialogType.WARNING, "警告"),
+            ("error", DialogType.ERROR, "错误"),
+        ],
+    )
+    def test_typed_dialog_defaults_to_modal(
+        self, headless_runner, method, expected_type, expected_title
+    ):
+        win, runner = _make_window(headless_runner)
+        handle = getattr(win.dialog, method)("内容")
+        runner.pump_frame()
+
+        dialog = handle.component
+        assert isinstance(dialog, Dialog)
+        assert dialog.dialog_type is expected_type
+        assert dialog.title == expected_title
+        assert win.overlay_host.layer_for(dialog).name == "modal"
+
+    def test_typed_dialog_accepts_dialog_kwargs(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        handle = win.dialog.success(
+            "完成",
+            title="已保存",
+            dialog_width=420,
+            close_on_click_mask=True,
+        )
+        runner.pump_frame()
+
+        dialog = handle.component
+        assert dialog.title == "已保存"
+        assert dialog.effective_dialog_width == 420
+        assert dialog.close_on_click_mask is True
+
+    def test_confirm_accepts_dialog_kwargs(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        handle = win.dialog.confirm("确认？", dialog_width=460)
+        runner.pump_frame()
+        assert handle.component.effective_dialog_width == 460
+
+
+class TestCreate:
+    def test_create_uses_child_over_content(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        child = Text(text="自定义内容")
+        handle = win.dialog.create(child, title="自定义")
+        runner.pump_frame()
+
+        dialog = handle.component
+        assert dialog._custom_child is child
+        assert dialog.content == ""
+        assert dialog.title == "自定义"
+        assert win.overlay_host.layer_for(dialog).name == "modal"
+
+    def test_create_forwards_dialog_kwargs(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        handle = win.dialog.create(
+            Text(text="内容"),
+            dialog_width=500,
+            show_close_button=False,
+        )
+        runner.pump_frame()
+
+        dialog = handle.component
+        assert dialog.effective_dialog_width == 500
+        assert dialog.show_close_button is False
+
+
+class TestAutoDestroy:
+    def test_typed_dialog_destroyed_after_close_delay(self, headless_runner, monkeypatch):
+        win, runner = _make_window(headless_runner)
+        captured = {}
+
+        def fake_set_timer(callback, interval_ms, priority=None):
+            captured["callback"] = callback
+            captured["interval_ms"] = interval_ms
+            return 1
+
+        monkeypatch.setattr(win.timer_manager, "set_timer", fake_set_timer)
+        handle = win.dialog.success("完成")
+        runner.pump_frame()
+
+        dialog = handle.component
+        dialog.hide()
+        runner.pump_frame()
+        assert captured["interval_ms"] == COMMAND_DESTROY_DELAY_MS
+
+        captured["callback"]()
+        assert win.overlay_host.layer_for(dialog) is None
+        assert dialog._is_mounted is False
+
+
+class TestCommandParity:
+    """原命令式入口的行为对齐（自动挂载 / 回调 / 延迟销毁）。"""
+
+    def test_info_auto_mounts_into_modal_layer(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        handle = win.dialog.info("内容", title="提示")
+        runner.pump_frame()
+
+        dialog = handle.component
+        assert dialog._is_mounted is True
+        assert dialog.visible is True
+        assert dialog not in win.overlay_host.base_layer.children
+        assert dialog in list(win.overlays)
+        entry = win.overlay_host._get_entry(dialog)
+        assert entry is not None
+        assert entry.barrier is True
+        assert entry.layer_name == "modal"
+
+    @pytest.mark.parametrize(
+        "method,expected",
+        [
+            ("info", DialogType.INFO),
+            ("confirm", DialogType.CONFIRM),
+        ],
+    )
+    def test_command_types(self, headless_runner, method, expected):
+        win, runner = _make_window(headless_runner)
+        handle = getattr(win.dialog, method)("c", title="t")
+        runner.pump_frame()
+        assert handle.component.dialog_type is expected
+
+    def test_on_close_fires_on_hide(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        closed = []
+        dialog = win.dialog.info("c", title="t", on_close=lambda: closed.append(1)).component
+        runner.pump_frame()
+
+        dialog.hide()
+        assert closed == [1]
+        assert dialog._visible is False
+
+    def test_handle_close_also_schedules_destroy(self, headless_runner, monkeypatch):
+        win, runner = _make_window(headless_runner)
+        captured = {}
+
+        def fake_set_timer(callback, interval_ms, priority=None):
+            captured["callback"] = callback
+            captured["interval_ms"] = interval_ms
+            return 1
+
+        monkeypatch.setattr(win.timer_manager, "set_timer", fake_set_timer)
+        handle = win.dialog.info("c", title="t")
+        dialog = handle.component
+        runner.pump_frame()
+
+        handle.close()
+        assert dialog._visible is False
+        assert handle.is_adopted is False
+        assert captured["interval_ms"] == COMMAND_DESTROY_DELAY_MS
+
+        captured["callback"]()
+        assert win.overlay_host.layer_for(dialog) is None
+
+    def test_re_show_within_delay_prevents_destroy(self, headless_runner, monkeypatch):
+        win, runner = _make_window(headless_runner)
+        captured = {}
+
+        def fake_set_timer(callback, interval_ms, priority=None):
+            captured["callback"] = callback
+            captured["interval_ms"] = interval_ms
+            return 1
+
+        monkeypatch.setattr(win.timer_manager, "set_timer", fake_set_timer)
+        dialog = win.dialog.info("c", title="t").component
+        runner.pump_frame()
+
+        dialog.hide()
+        dialog.show()
+        captured["callback"]()
+
+        assert win.overlay_host.layer_for(dialog) is not None
+        assert dialog._is_mounted is True
+        assert dialog._visible is True
+
+    def test_destroy_is_idempotent(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        dialog = win.dialog.info("c", title="t").component
+        runner.pump_frame()
+
+        dialog.hide()
+        destroy_component_from_window(dialog)
+        destroy_component_from_window(dialog)
+
+        assert dialog.parent is None
+        assert dialog._is_mounted is False

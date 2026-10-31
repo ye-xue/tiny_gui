@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Fullscreen 全屏组件完整功能演示
-展示基础用法、响应式绑定、回调等效果
+展示基础用法、响应式绑定、回调与窗口服务等效果
 """
 
 from tiny_gui import create_memo, create_signal
@@ -58,6 +58,18 @@ def create_demo_window():
         on_exit=lambda: print("[Fullscreen] 退出全屏"),
     )
 
+    def service_content():
+        return Column(
+            children=[
+                Text(text="window.fullscreen 服务全屏", font_size=24, bold=True),
+                SizedBox(height=20),
+                Text(text="单实例复用；exit() 后可再次 enter()", font_size=16),
+                SizedBox(height=30),
+                Button(text="退出全屏", type="primary", on_click=lambda: window.fullscreen.exit()),
+            ],
+            cross_axis_align="center",
+        )
+
     content = Column(
         children=[
             Text(text="Fullscreen 全屏组件完整演示", font_size=24, bold=True),
@@ -88,6 +100,17 @@ def create_demo_window():
             SizedBox(height=15),
             Button(text="进入全屏 (带回调)", type="primary", on_click=lambda: callback_fs.enter()),
             SizedBox(height=30),
+            Text(text="4  窗口服务", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="window.fullscreen.enter/exit：单实例复用，无需预先创建组件", type="info", font_size=12),
+            SizedBox(height=15),
+            Button(
+                text="通过服务进入全屏",
+                type="primary",
+                plain=True,
+                on_click=lambda: window.fullscreen.enter(child=service_content()),
+            ),
+            SizedBox(height=30),
             Text(text="💡 提示：点击按钮体验全屏效果，按 ESC 退出", type="info", font_size=12),
             SizedBox(height=10),
         ],
@@ -117,6 +140,7 @@ if __name__ == "__main__":
     print("  1. 基础全屏 - enter / exit / ESC")
     print("  2. 响应式绑定 - active 参数支持 Signal")
     print("  3. 回调钩子 - on_enter / on_exit")
+    print("  4. 窗口服务 - window.fullscreen.enter / exit")
     print()
     print("=" * 70)
     print()

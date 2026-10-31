@@ -27,7 +27,7 @@ import pytest
 
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import BoxConstraints, Column, Component, Container, Dialog, OverlayComponent, Text, Window
+from tiny_gui.ui import BoxConstraints, Column, Component, Container, OverlayComponent, Text, Window
 
 pytestmark = pytest.mark.characterization
 
@@ -328,7 +328,7 @@ class TestLifecycleBaseline:
     def test_dialog_is_single_modal_layer_component(self, headless_runner):
         win, runner = _make_window(headless_runner)
 
-        dialog = Dialog.info("提示", "内容").component
+        dialog = win.dialog.info("内容", title="提示").component
         runner.pump_frame()
 
         layer = win.overlay_host.layer_for(dialog)

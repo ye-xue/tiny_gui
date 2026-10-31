@@ -80,6 +80,29 @@ def create_demo_window():
         on_close=lambda: print("窄抽屉已关闭"),
     )
 
+    service_holder = {}
+
+    def close_service_drawer():
+        handle = service_holder.get("handle")
+        if handle is not None and handle.is_open:
+            handle.close()
+
+    def open_service_drawer():
+        service_holder["handle"] = window.drawer.open(
+            title="命令式抽屉",
+            direction="right",
+            child=Column(
+                children=[
+                    Text(text="window.drawer.open 打开的抽屉"),
+                    SizedBox(height=15),
+                    Text(text="每次调用新建实例，关闭后自动销毁", type="info"),
+                    SizedBox(height=15),
+                    Button(text="关闭", type="primary", on_click=close_service_drawer),
+                ],
+                spacing=0,
+            ),
+        )
+
     content = Column(
         children=[
             Text(text="Drawer 抽屉面板组件完整演示", font_size=24, bold=True),
@@ -113,6 +136,17 @@ def create_demo_window():
                 on_click=lambda: drawer_narrow.show(),
             ),
             SizedBox(height=30),
+            Text(text="3  命令式（window.drawer.open）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="无需预先创建组件；每次调用新建实例，关闭后自动销毁", type="info", font_size=12),
+            SizedBox(height=15),
+            Button(
+                text="window.drawer.open 打开抽屉",
+                type="primary",
+                plain=True,
+                on_click=open_service_drawer,
+            ),
+            SizedBox(height=30),
             Text(text="💡 提示：点击按钮体验抽屉滑出效果", type="info", font_size=12),
             SizedBox(height=10),
         ],
@@ -143,6 +177,7 @@ if __name__ == "__main__":
     print("演示内容：")
     print("  1. 四个方向 - right/left/top/bottom")
     print("  2. 自定义尺寸")
+    print("  3. 命令式 - window.drawer.open(child=...)")
     print()
     print("=" * 70)
     print()

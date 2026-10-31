@@ -3,8 +3,8 @@
 """
 Dialog 对话框组件完整功能演示
 一、声明式用法：预先创建 + show()
-二、命令式 API：一行命令弹出（Naive UI useDialog 风格），关闭后自动销毁
-三、Modal：组件直用与 show_modal 裸模态遮罩（含 mask_opacity）
+二、命令式 API：window.dialog.* 一行命令弹出，关闭后自动销毁
+三、Modal：组件直用与 window.modal.show 裸模态遮罩（含 mask_opacity）
 """
 
 from typing import Optional
@@ -12,10 +12,9 @@ from typing import Optional
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Column, Container, Dialog, ListView, Modal, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import ComponentType
-from tiny_gui.ui.feedback import show_modal
 
 
-def open_custom_modal():
+def open_custom_modal(win: Window):
     """命令式裸 Modal 演示：打开无外壳的模态遮罩，内容完全自定义"""
     holder = {}
 
@@ -27,7 +26,7 @@ def open_custom_modal():
     panel = Container(
         child=Column(
             children=[
-                Text(text="show_modal 打开的裸模态", font_size=16, bold=True),
+                Text(text="window.modal.show 打开的裸模态", font_size=16, bold=True),
                 SizedBox(height=8),
                 Text(text="无对话框外壳，内容完全由 child 决定。", font_size=14),
                 Text(text="点击遮罩或下方按钮关闭。", font_size=14),
@@ -41,7 +40,7 @@ def open_custom_modal():
         color=theme_manager.current_theme.bg_elevated,
         border_radius=theme_manager.current_theme.border_radius,
     )
-    holder["modal"] = show_modal(child=panel, close_on_click=True)
+    holder["modal"] = win.modal.show(child=panel, close_on_click=True)
 
 
 def create_demo_window():
@@ -187,50 +186,50 @@ def create_demo_window():
                 on_click=lambda: dialog_long_content.show(),
             ),
             SizedBox(height=30),
-            Text(text="二、命令式 API（一行命令弹出，关闭后自动销毁）", font_size=20, bold=True),
+            Text(text="二、命令式 API（window.dialog.*，关闭后自动销毁）", font_size=20, bold=True),
             SizedBox(height=10),
             Text(text="6  类型命令", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="Dialog.info / success / warning / error 一行命令直接弹出", type="info", font_size=12),
+            Text(text="window.dialog.info / success / warning / error 一行命令直接弹出", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Button(
                         text="info",
                         type="info",
-                        on_click=lambda: Dialog.info("提示", "这是一条命令式弹出的信息"),
+                        on_click=lambda: window.dialog.info("这是一条命令式弹出的信息", title="提示"),
                     ),
                     SizedBox(width=10),
                     Button(
                         text="success",
                         type="success",
-                        on_click=lambda: Dialog.success("成功", "操作已成功完成！"),
+                        on_click=lambda: window.dialog.success("操作已成功完成！", title="成功"),
                     ),
                     SizedBox(width=10),
                     Button(
                         text="warning",
                         type="warning",
-                        on_click=lambda: Dialog.warning("警告", "请注意此项操作的风险！"),
+                        on_click=lambda: window.dialog.warning("请注意此项操作的风险！", title="警告"),
                     ),
                     SizedBox(width=10),
                     Button(
                         text="error",
                         type="error",
-                        on_click=lambda: Dialog.error("错误", "操作执行失败，请重试！"),
+                        on_click=lambda: window.dialog.error("操作执行失败，请重试！", title="错误"),
                     ),
                 ]
             ),
             SizedBox(height=30),
             Text(text="7  确认框", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="Dialog.confirm 带确认/取消双按钮与回调", type="info", font_size=12),
+            Text(text="window.dialog.confirm 带确认/取消双按钮与回调", type="info", font_size=12),
             SizedBox(height=15),
             Button(
                 text="confirm 确认框",
                 type="primary",
-                on_click=lambda: Dialog.confirm(
-                    "确认删除",
+                on_click=lambda: window.dialog.confirm(
                     "确定要删除这条记录吗？此操作不可恢复！",
+                    title="确认删除",
                     on_confirm=lambda: print("已确认删除"),
                     on_cancel=lambda: print("已取消"),
                 ),
@@ -238,16 +237,16 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="8  自定义内容 create", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="Dialog.create(child=...) 放入任意组件组合", type="info", font_size=12),
+            Text(text="window.dialog.create(child=...) 放入任意组件组合", type="info", font_size=12),
             SizedBox(height=15),
             Button(
-                text="Dialog.create 自定义内容",
+                text="window.dialog.create 自定义内容",
                 type="primary",
                 plain=True,
-                on_click=lambda: Dialog.create(
+                on_click=lambda: window.dialog.create(
                     child=Column(
                         children=[
-                            Text(text="这是 Dialog.create 的自定义内容区域", font_size=14),
+                            Text(text="这是 window.dialog.create 的自定义内容区域", font_size=14),
                             SizedBox(height=8),
                             Text(text="可以放任意组件组合", type="info", font_size=12),
                         ],
@@ -258,11 +257,11 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-            Text(text="9  裸 Modal（show_modal）", font_size=18, bold=True),
+            Text(text="9  裸 Modal（window.modal.show）", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="无对话框外壳的模态遮罩，内容完全自定义", type="info", font_size=12),
             SizedBox(height=15),
-            Button(text="show_modal 打开裸模态", on_click=open_custom_modal),
+            Button(text="window.modal.show 打开裸模态", on_click=lambda: open_custom_modal(window)),
             SizedBox(height=30),
             Text(text="10  Modal 组件直用 + mask_opacity", font_size=18, bold=True),
             SizedBox(height=10),
@@ -322,13 +321,13 @@ if __name__ == "__main__":
     print("  4. 点击遮罩关闭 - close_on_click_mask")
     print("  5. 长文本自动换行")
     print()
-    print("二、命令式 API（Naive UI useDialog 风格，一行命令弹出）：")
-    print("  6. 类型命令 - Dialog.info/success/warning/error")
-    print("  7. 确认框 - Dialog.confirm（on_confirm/on_cancel 回调）")
-    print("  8. 自定义内容 - Dialog.create(child=...)")
+    print("二、命令式 API（window.dialog.*，一行命令弹出）：")
+    print("  6. 类型命令 - window.dialog.info/success/warning/error")
+    print("  7. 确认框 - window.dialog.confirm（on_confirm/on_cancel 回调）")
+    print("  8. 自定义内容 - window.dialog.create(child=...)")
     print()
     print("三、Modal（遮罩组件）：")
-    print("  9. 裸模态 - show_modal(child=...)")
+    print("  9. 裸模态 - window.modal.show(child=...)")
     print("  10. Modal 组件直用 + mask_opacity（0.2 / 0.8）")
     print()
     print("=" * 70)

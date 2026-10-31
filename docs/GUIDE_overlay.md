@@ -26,7 +26,8 @@ Window
 | 场景 | 选型 |
 |:---|:---|
 | 全局反馈、fire-and-forget | 服务（`window.message` / `notification` / `loading`） |
-| 简单确认/提示 | 服务（`window.dialog.confirm/info/alert`） |
+| 简单确认/提示 | 服务（`window.dialog.*` / `window.modal.show`） |
+| 命令式抽屉 / 全屏 | 服务（`window.drawer.open` / `window.fullscreen.enter`） |
 | 内容依赖局部 state/context | 组件 + `layer=` |
 | 锚定到触发器 | 组件 + `layer=` + `placement=` |
 | 内联展示 | 普通组件（Alert / 内联 MessageList） |
@@ -103,12 +104,12 @@ handle.component               # 组件引用
 window.overlays                # 只读 tuple，当前活动浮层组件
 ```
 
-命令式 Dialog / 裸模态同属这一返回值契约：
+命令式 Dialog / 裸模态服务同属这一返回值契约：
 
 ```python
-handle = Dialog.info("提示", "内容")     # 也返回 OverlayHandle
-dialog = handle.component                # 需要组件方法/字段时取 component
-handle = show_modal(child=panel)         # 裸模态同理
+handle = window.dialog.info("内容", title="提示")   # 也返回 OverlayHandle
+dialog = handle.component                          # 需要组件方法/字段时取 component
+handle = window.modal.show(child=panel)            # 裸模态同理
 ```
 
 关闭（`handle.close()` 或 `component.hide()`）后经 `COMMAND_DESTROY_DELAY_MS`
@@ -121,8 +122,30 @@ window.message.success("保存成功")
 window.message.warning("网络较慢")
 window.notification.notify(title="构建完成", body="产物已写入 dist/")
 window.loading.show(); window.loading.hide()          # 引用计数
+window.dialog.info("这是一条提示")
+window.dialog.success("保存成功")
 window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
+window.dialog.create(child=Panel(), title="自定义")    # child 优先于 content
+window.modal.show(child=Panel())                       # 裸模态（无对话框外壳）
+window.fullscreen.enter(child=Player())                # 全屏（单实例复用）
+window.fullscreen.exit()
+window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
 ```
+
+`window.dialog` 的 `info` / `success` / `warning` / `error` / `confirm` / `create`
+均返回 `OverlayHandle`，其余 `Dialog` 构造参数（`dialog_width` /
+`close_on_click_mask` / `close_on_esc` 等）原样透传；关闭后延迟自动销毁。
+`window.modal.show(child=..., close_on_click=..., mask_opacity=...)` 同样返回
+`OverlayHandle`，内容完全由 `child` 决定。
+
+`window.fullscreen.enter(child=...)` 首次创建 `Fullscreen` 并采用到 `fullscreen`
+层，之后复用同一实例；`exit()` 只退出全屏（保留实例与层），再次 `enter()`
+可直接恢复，传入不同 `child` 时替换子树。
+
+`window.drawer.open(child=...)` 每次新建 `Drawer` 并采用到 `modal` band
+（barrier + focus trap），关闭后延迟自动销毁。`close_on_mask=False` 时点击
+抽屉外部会被遮罩消费而非穿透；声明式 `Drawer` 的 `default_layer` 仍为
+`None`，内联/父容器承载用法不受影响。
 
 服务是 **per-window** 的 facade，不是全局单例：创建的条目仍是浮层层里的普通组件，
 不引入第二棵树；窗口销毁时统一清理。需要组合/绑定/锚定的场景请用组件 + `layer=`：
@@ -142,7 +165,8 @@ window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
 - **页面级浮层用 owner**：`window.show_overlay(..., owner=page)` /
   `window.dialog.confirm(..., owner=page)`；页面卸载时级联销毁。
 - **可复用组件内部禁止** `get_current_window().message`（或 `notification` / `loading` /
-  `dialog`）：组件只能通过参数/回调把反馈需求交给页面，由页面决定使用服务还是组件。
+  `dialog` / `modal` / `fullscreen` / `drawer`）：组件只能通过参数/回调把反馈需求交给
+  页面，由页面决定使用服务还是组件。
 - 服务随窗口销毁：定时器、视图条目、层内实例统一清理；窗口关闭后再访问
   `window.message` 会抛 `RuntimeError`。
 

@@ -5,7 +5,7 @@ Dialog 对话框组件（单组件模型，O4.1）
 ``"modal"`` 命名层里的条目（``layer=None`` 时内联渲染，无遮罩）。
 """
 
-from typing import TYPE_CHECKING, Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
@@ -15,13 +15,9 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Close
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
-from ..overlay.component import _AnimatedOverlayBase, resolve_command_window, schedule_overlay_destroy
+from ..overlay.component import _AnimatedOverlayBase
 from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
 from ._type_style import icon_for_type
-
-if TYPE_CHECKING:
-    from ..overlay.handle import OverlayHandle
-    from ..window import Window
 
 
 class Dialog(_AnimatedOverlayBase):
@@ -461,131 +457,3 @@ class Dialog(_AnimatedOverlayBase):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         return False
-
-    # ==================== 命令式 API（Naive UI useDialog 风格）====================
-    #
-    # 用法：
-    #     Dialog.info("提示", "内容")                        # 一行命令弹出
-    #     Dialog.confirm("确认", "确定吗？", on_confirm=fn)  # 确认框
-    #     Dialog.create(child=MyPanel(), title="自定义")     # 自定义内容
-    #
-    # 自动完成：解析窗口（单窗口架构 O(1)）→ 创建实例 →
-    # ``show_overlay``（adopt 到 modal 层并显示）→ 返回 ``OverlayHandle``。
-    # 关闭后延迟 COMMAND_DESTROY_DELAY_MS 自动销毁，无需预先挂树。
-
-    @classmethod
-    def info(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
-        """命令式显示 info 对话框。
-
-        Returns:
-            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
-        """
-        return cls._show_command(DialogType.INFO, title, content, **kwargs)
-
-    @classmethod
-    def success(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
-        """命令式显示 success 对话框。
-
-        Returns:
-            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
-        """
-        return cls._show_command(DialogType.SUCCESS, title, content, **kwargs)
-
-    @classmethod
-    def warning(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
-        """命令式显示 warning 对话框。
-
-        Returns:
-            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
-        """
-        return cls._show_command(DialogType.WARNING, title, content, **kwargs)
-
-    @classmethod
-    def error(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
-        """命令式显示 error 对话框。
-
-        Returns:
-            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
-        """
-        return cls._show_command(DialogType.ERROR, title, content, **kwargs)
-
-    @classmethod
-    def confirm(cls, title: str = "", content: str = "", **kwargs) -> "OverlayHandle":
-        """命令式显示 confirm 确认框（确认/取消双按钮）。
-
-        Args:
-            title: 标题文字
-            content: 内容文字
-            **kwargs: 其余 Dialog 构造参数（on_confirm/on_cancel/on_close 等）
-
-        Returns:
-            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
-        """
-        return cls._show_command(DialogType.CONFIRM, title, content, **kwargs)
-
-    @classmethod
-    def create(cls, child: Optional[Component] = None, title: str = "", **kwargs) -> "OverlayHandle":
-        """命令式显示自定义内容对话框（等同 Naive UI 的 dialog.create）。
-
-        Args:
-            child: 自定义内容组件，优先于 content
-            title: 标题文字
-            **kwargs: 其余 Dialog 构造参数（on_confirm/on_close/dialog_width 等）
-
-        Returns:
-            ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
-        """
-        kwargs["child"] = child
-        return cls._show_command(DialogType.INFO, title, "", **kwargs)
-
-    @classmethod
-    def _show_command(
-        cls,
-        dialog_type: DialogType,
-        title: str,
-        content: str,
-        *,
-        window: Optional["Window"] = None,
-        **kwargs,
-    ) -> "OverlayHandle":
-        """命令式创建并显示对话框（各命令类方法的内部实现）。
-
-        流程：解析目标窗口 → 包装 on_close（用户回调 + 延迟自动销毁）→
-        创建实例 → ``window.show_overlay``（adopt 到命名层并显示）。
-
-        Args:
-            dialog_type: 对话框类型
-            title: 标题文字
-            content: 内容文字
-            window: 目标窗口，None 时自动解析当前窗口（单窗口架构）
-            **kwargs: 其余 Dialog 构造参数（``layer`` 单独提取，默认 ``"modal"``）；
-                on_close 会被包装以支持自动销毁
-
-        Returns:
-            ``OverlayHandle``；关闭后自动销毁，调用方不应复用组件。
-
-        Raises:
-            RuntimeError: 解析不到目标窗口（未创建 Window 且未显式传入 window=）
-        """
-        win = resolve_command_window(window)
-        if win is None:
-            raise RuntimeError(
-                "命令式 Dialog 需要目标窗口：请先创建 Window"
-                "（单窗口架构自动解析），或通过 window=... 显式指定"
-            )
-        # mypy：闭包不继承 if 窄化，用新变量固定非 Optional 类型
-        target_win = win
-
-        user_on_close = kwargs.pop("on_close", None)
-        layer = kwargs.pop("layer", "modal")
-
-        def _on_close():
-            if user_on_close is not None:
-                user_on_close()
-            schedule_overlay_destroy(target_win, dialog)
-
-        kwargs.setdefault("type", dialog_type)
-        dialog = cls(title=title, content=content, on_close=_on_close, **kwargs)
-
-        # 单组件模型：宿主 adopt 即挂载并显示；owner 固定为窗口，避免归属误判
-        return target_win.show_overlay(dialog, layer=layer, owner=target_win)

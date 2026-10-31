@@ -324,10 +324,8 @@ class TestOverlayVisibilitySemantics:
 @pytest.mark.characterization
 class TestDialogModalSingleLayer:
     def test_dialog_modal_has_exactly_one_layer(self, headless_runner):
-        from tiny_gui.ui import Dialog
-
         win, runner = _make_window(headless_runner)
-        dialog = Dialog.info("提示", "内容").component
+        dialog = win.dialog.info("内容", title="提示").component
         runner.pump_frame()
 
         manager = win.overlay_host

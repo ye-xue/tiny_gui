@@ -521,7 +521,7 @@ Window
 | `OverlayComponent` | 浮层组件基类：显隐语义 + `default_layer`，不负责排序/布局/命中 |
 | `window.overlays` | 活动浮层组件（z 序元组） |
 | `window.overlay_host.contains / layer_for / active_overlay_components` | 宿主查询（用户面；`window.overlays` 即 `active_overlay_components`）。条目/视觉组等调试查询为下划线内部方法 |
-| `window.message / notification / loading / dialog` | 窗口级服务（懒创建；跨页面） |
+| `window.message / notification / loading / dialog / modal / fullscreen / drawer` | 窗口级服务（懒创建；跨页面） |
 
 放置声明：
 
@@ -573,6 +573,10 @@ window.message.success("保存成功")          # message（队列/时长/上限
 window.notification.notify(title="完成")     # notification（角落堆叠）
 window.loading.show("加载中"); window.loading.hide()   # 引用计数，默认不阻塞焦点
 window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回调
+window.dialog.success("保存成功")                       # info/success/warning/error/create
+window.modal.show(child=panel)                          # 裸模态（关闭后自动销毁）
+window.drawer.open(child=panel, direction="right")      # 抽屉（modal 层）
+window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复用
 ```
 
 - 服务是 **per-window** facade，不是全局单例；窗口销毁清理定时器/视图/层条目。
@@ -581,9 +585,10 @@ window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回�
   策略；组件是纯视图（`Message.append_item` / `Notification.add_item` 只做低层增删，
   不调度定时器）。直接使用视图时需自行管理关闭时机。
 - 页面级浮层用 `owner=page`；可复用组件内部**禁止** `get_current_window().message` 等。
-- **命令式浮层统一返回 `OverlayHandle`**：`window.dialog.*`、`Dialog.info/success/warning/error/confirm/create`、
-  `show_modal` 均返回句柄；组件用 `handle.component`，关闭用 `handle.close()` 或 `component.hide()`
-  （均触发延迟自动销毁）。
+- **命令式浮层统一返回 `OverlayHandle`**：`window.dialog.*`、`window.modal.show`、
+  `window.drawer.open` 均返回句柄；组件用 `handle.component`，关闭用 `handle.close()`
+  或 `component.hide()`（均触发延迟自动销毁）。`window.fullscreen.enter` 返回
+  `Fullscreen` 实例（单实例复用，`exit()` 不销毁）。
 
 #### 13.5 禁止项
 
