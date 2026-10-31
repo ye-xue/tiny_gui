@@ -3,7 +3,7 @@ ListView 布局组件 - 基于设计令牌系统
 普通列表布局，所有子组件都会被创建和布局
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Protocol, Tuple, Union
 
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
@@ -11,12 +11,30 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode, ScrollDirection, ScrollPhysics
 from ._virtual_scroll_container import fixed_extent_content_size, fixed_extent_visible_range
+from ._wheel import resolve_wheel_deltas
+
+
+class _ScrollHost(Protocol):
+    """ScrollController 宿主契约：ListView / ScrollView 共同实现。"""
+
+    @property
+    def scroll_offset(self) -> float: ...
+
+    @scroll_offset.setter
+    def scroll_offset(self, value: float) -> None: ...
+
+    @property
+    def max_scroll(self) -> float: ...
+
+    def request_layout(self) -> None: ...
+
+    def request_repaint(self) -> None: ...
 
 
 class ScrollController:
     """滚动控制器（Flutter ScrollController）
 
-    用于程序化控制 ListView 的滚动位置，以及监听滚动事件。
+    用于程序化控制可滚动组件（ListView / ScrollView）的滚动位置，以及监听滚动事件。
 
     用法:
         controller = ScrollController()
@@ -31,37 +49,37 @@ class ScrollController:
     """
 
     def __init__(self):
-        self._list_view: Optional["ListView"] = None
+        self._host: Optional[_ScrollHost] = None
         self._scroll_listeners: List[Callable] = []
 
-    def _attach(self, list_view: "ListView"):
-        self._list_view = list_view
+    def _attach(self, host: _ScrollHost):
+        self._host = host
 
     def _detach(self):
-        self._list_view = None
+        self._host = None
 
     @property
     def offset(self) -> float:
-        if self._list_view is None:
+        if self._host is None:
             return 0
-        return self._list_view.scroll_offset
+        return self._host.scroll_offset
 
     @property
     def max_scroll_extent(self) -> float:
-        if self._list_view is None:
+        if self._host is None:
             return 0
-        return self._list_view.max_scroll
+        return self._host.max_scroll
 
     @property
     def has_clients(self) -> bool:
-        return self._list_view is not None
+        return self._host is not None
 
     def jump_to(self, offset: float):
-        if self._list_view is None:
+        if self._host is None:
             return
-        self._list_view.scroll_offset = max(0.0, min(offset, self._list_view.max_scroll))
-        self._list_view.request_layout()
-        self._list_view.request_repaint()
+        self._host.scroll_offset = max(0.0, min(offset, self._host.max_scroll))
+        self._host.request_layout()
+        self._host.request_repaint()
         self._notify_listeners()
 
     def animate_to(self, offset: float):
@@ -71,9 +89,9 @@ class ScrollController:
         self.jump_to(0)
 
     def scroll_to_end(self):
-        if self._list_view is None:
+        if self._host is None:
             return
-        self.jump_to(self._list_view.max_scroll)
+        self.jump_to(self._host.max_scroll)
 
     def on_scroll(self, listener: Callable[[float], None]):
         self._scroll_listeners.append(listener)
@@ -88,7 +106,7 @@ class ScrollController:
             try:
                 listener(offset)
             except Exception:
-                logger.warning("ListView scroll listener 异常", exc_info=True)
+                logger.warning("ScrollController listener 异常", exc_info=True)
 
 
 class ListView(Component):
@@ -99,12 +117,13 @@ class ListView(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    scroll_direction = reactive_attr(default=ScrollDirection.VERTICAL, invalidates="layout", enum=ScrollDirection)
     physics = reactive_attr(default=ScrollPhysics.CLAMPING, invalidates="layout", enum=ScrollPhysics)
     spacing = reactive_attr(default=0, invalidates="layout")
     padding = reactive_attr(default=0, invalidates="layout")
     shrink_wrap = reactive_attr(default=False, invalidates="layout")
 
+    # scroll_direction 保留手写 property：setter 需拒绝 BOTH 并同步 scrollbar.orientation
+    _scroll_direction: ScrollDirection
     # scrollbar_mode 保留手写 property：setter 需同步子组件 scrollbar.mode
     _scrollbar_mode: ScrollbarMode
     # controller 保留手写 property：setter 需 attach/detach 控制器
@@ -127,8 +146,9 @@ class ListView(Component):
     ):
         super().__init__(key=key)
 
-        # scrollbar_mode setter 访问 self.scrollbar（子组件），controller setter 访问 self._controller，
-        # super 后、setter 前初始化
+        # scroll_direction setter 读取 _scroll_direction；scrollbar_mode setter 访问 self.scrollbar
+        # （子组件）；controller setter 访问 self._controller。super 后、setter 前初始化
+        self._scroll_direction = ScrollDirection.VERTICAL
         self.scrollbar = None
         self._controller = None
 
@@ -169,6 +189,22 @@ class ListView(Component):
         from ...core.events import EventType
 
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+
+    @property
+    def scroll_direction(self) -> ScrollDirection:
+        return self._scroll_direction
+
+    @scroll_direction.setter
+    def scroll_direction(self, value: Union[ScrollDirection, str]):
+        direction = self.convert_enum(value, ScrollDirection)
+        if direction == ScrollDirection.BOTH:
+            raise ValueError("ListView 仅支持 vertical / horizontal 方向")
+        if direction == self._scroll_direction:
+            return
+        self._scroll_direction = direction
+        if self.scrollbar is not None:
+            self.scrollbar.orientation = direction
+        self.request_layout()
 
     @property
     def scrollbar_mode(self) -> ScrollbarMode:
@@ -604,10 +640,8 @@ class ListView(Component):
 
     def _handle_mouse_wheel(self, event):
         if hasattr(event, "mouse") and event.mouse:
-            if self.scroll_direction == ScrollDirection.VERTICAL:
-                delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
-            else:
-                delta = event.mouse.wheel_delta_horizontal if hasattr(event.mouse, "wheel_delta_horizontal") else 0
+            vertical_delta, horizontal_delta = resolve_wheel_deltas(event.mouse)
+            delta = vertical_delta if self.scroll_direction == ScrollDirection.VERTICAL else horizontal_delta
 
             if delta != 0:
                 scroll_distance = int(delta / 120 * 40)

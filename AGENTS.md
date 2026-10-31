@@ -957,12 +957,12 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（209 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 5851 passed, 18 skipped（约 33s） | headless 默认（2026-10-31，0.8.0，含示例冒烟矩阵 343 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（211 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 5910 passed, 18 skipped（约 32s） | headless 默认（2026-10-31，0.8.0，含示例冒烟矩阵 347 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
-- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：82 个模块导入、76 个窗口型演示 headless 构建、75 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：83 个模块导入、77 个窗口型演示 headless 构建、76 个演示逐按钮点击（`demo_click_smoke` 标记）。
 - 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
 - 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
 - 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。

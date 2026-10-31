@@ -73,6 +73,7 @@ from .ui import (
     Padding,
     RouterView,
     Row,
+    ScrollView,
     SizedBox,
     Stack,
     Text,
@@ -183,6 +184,7 @@ __all__ = [
     "SizedBox",
     "Expanded",
     "ListView",
+    "ScrollView",
     # 常用展示组件
     "Text",
     "Button",

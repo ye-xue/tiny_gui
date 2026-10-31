@@ -39,6 +39,7 @@ class VirtualTableRenderMixin:
     _stripe: bool
     _tooltip_hovered_cell: Optional[Tuple[int, int]]
     max_scroll: int
+    scroll_offset: int
 
     @property
     def stripe(self: Any) -> bool:

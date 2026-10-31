@@ -12,6 +12,7 @@ from .grid_view import GridView
 from .list_view import ListView, ScrollController
 from .padding import Padding
 from .row import Row
+from .scroll_view import ScrollView
 from .scrollbar import Scrollbar
 from .sized_box import SizedBox
 from .spacer import Spacer
@@ -32,6 +33,7 @@ __all__ = [
     "Wrap",
     "Spacer",
     "Center",
+    "ScrollView",
     "Scrollbar",
     "Padding",
     "GridView",

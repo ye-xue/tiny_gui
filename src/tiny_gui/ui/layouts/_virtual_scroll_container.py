@@ -15,6 +15,7 @@ from ...core.events import EventType
 from ..attributes import reactive_attr
 from ..core import Component
 from ..enums import ScrollbarMode, ScrollPhysics
+from ._wheel import resolve_wheel_deltas
 from .scrollbar import Scrollbar
 
 
@@ -125,19 +126,16 @@ class _VirtualScrollContainer(Component):
 
     def _handle_mouse_wheel(self, event):
         if hasattr(event, "mouse") and event.mouse:
-            if self._scroll_direction == "vertical" or (
+            is_vertical = self._scroll_direction == "vertical" or (
                 hasattr(self._scroll_direction, "name") and self._scroll_direction.name == "VERTICAL"
-            ):
-                delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
-            else:
-                delta = event.mouse.wheel_delta_horizontal if hasattr(event.mouse, "wheel_delta_horizontal") else 0
+            )
+            vertical_delta, horizontal_delta = resolve_wheel_deltas(event.mouse)
+            delta = vertical_delta if is_vertical else horizontal_delta
 
             if delta != 0:
                 scroll_distance = int(delta / 120 * 40)
 
-                if self._scroll_direction == "vertical" or (
-                    hasattr(self._scroll_direction, "name") and self._scroll_direction.name == "VERTICAL"
-                ):
+                if is_vertical:
                     self.scroll_offset -= scroll_distance
                 else:
                     self.scroll_offset += scroll_distance

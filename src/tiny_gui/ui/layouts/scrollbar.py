@@ -12,6 +12,7 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode, ScrollDirection
+from ._wheel import resolve_wheel_deltas
 
 
 class Scrollbar(Component):
@@ -27,12 +28,14 @@ class Scrollbar(Component):
     _FADE_DURATION = AUTO_HIDE_DELAY * (1 - _HOLD_RATIO)
 
     # ── 声明式属性（reactive_attr）──
-    orientation = reactive_attr(default=ScrollDirection.VERTICAL, invalidates="layout", enum=ScrollDirection)
     mode = reactive_attr(default=ScrollbarMode.THUMB_ONLY, invalidates="repaint", enum=ScrollbarMode)
     scroll_offset = reactive_attr(default=0, invalidates="repaint")
     max_scroll = reactive_attr(default=0, invalidates="repaint")
     viewport_size = reactive_attr(default=0, invalidates="repaint")
     content_size = reactive_attr(default=0, invalidates="repaint")
+
+    # orientation 保留手写 property：setter 需拒绝 BOTH（Scrollbar 只有单轴）
+    _orientation: ScrollDirection
 
     def __init__(
         self,
@@ -58,6 +61,9 @@ class Scrollbar(Component):
             key: 组件的可选标识 key
         """
         super().__init__(key=key)
+
+        # orientation setter 读取 _orientation，super 后、setter 前初始化
+        self._orientation = ScrollDirection.VERTICAL
 
         # property 参数走 setter
         self.orientation = self.convert_enum(orientation, ScrollDirection)
@@ -95,6 +101,20 @@ class Scrollbar(Component):
         self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
         self.on(EventType.MOUSE_WHEEL, self._on_mouse_wheel)
+
+    @property
+    def orientation(self) -> ScrollDirection:
+        return self._orientation
+
+    @orientation.setter
+    def orientation(self, value: Union[ScrollDirection, str]):
+        direction = self.convert_enum(value, ScrollDirection)
+        if direction == ScrollDirection.BOTH:
+            raise ValueError("Scrollbar 仅支持 vertical / horizontal 方向")
+        if direction == self._orientation:
+            return
+        self._orientation = direction
+        self.request_layout()
 
     def _should_show_track(self) -> bool:
         if self.mode == ScrollbarMode.NEVER or self.mode == ScrollbarMode.THUMB_ONLY:
@@ -445,13 +465,15 @@ class Scrollbar(Component):
         mouse_data = event.mouse
 
         if self.max_scroll > 0:
-            delta = mouse_data.wheel_delta if hasattr(mouse_data, "wheel_delta") else 0
-            if self.orientation == ScrollDirection.HORIZONTAL:
-                delta = mouse_data.wheel_delta_horizontal if hasattr(mouse_data, "wheel_delta_horizontal") else delta
+            vertical_delta, horizontal_delta = resolve_wheel_deltas(mouse_data)
+            delta = horizontal_delta if self.orientation == ScrollDirection.HORIZONTAL else vertical_delta
 
             if delta != 0:
                 scroll_distance = int(delta / 120 * 40)
-                new_offset = self.scroll_offset - scroll_distance
+                if self.orientation == ScrollDirection.HORIZONTAL:
+                    new_offset = self.scroll_offset + scroll_distance
+                else:
+                    new_offset = self.scroll_offset - scroll_distance
                 new_offset = max(0, min(new_offset, self.max_scroll))
 
                 if new_offset != self.scroll_offset:

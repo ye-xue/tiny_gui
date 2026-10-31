@@ -204,10 +204,14 @@ class ContainerAlignment(Enum):
 
 
 class ScrollDirection(Enum):
-    """滚动方向"""
+    """滚动方向
+
+    ``BOTH`` 仅由 ScrollView 支持（两轴同时滚动）；ListView / Scrollbar 只接受单轴。
+    """
 
     VERTICAL = "vertical"
     HORIZONTAL = "horizontal"
+    BOTH = "both"
 
 
 class ScrollPhysics(Enum):

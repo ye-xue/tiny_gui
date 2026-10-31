@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 from tiny_gui.core.animation import AnimationFrame
+from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.enums import ScrollbarMode, ScrollDirection
 from tiny_gui.ui.layouts.scrollbar import Scrollbar
@@ -297,3 +298,32 @@ class TestScrollbarAutoHide:
         sb.on_unmount()
         assert sb._fade_ctrl.is_animation_active() is False
         root.animation_manager.unregister.assert_called_once_with(sb._fade_ctrl)
+
+
+class TestScrollbarShiftWheel:
+    def test_horizontal_shift_wheel_scrolls_right(self):
+        received = []
+        sb = Scrollbar(orientation="horizontal", max_scroll=100, on_scroll=received.append)
+        event = MouseInputEvent(
+            EventType.MOUSE_WHEEL, MouseEvent(0, 0, wheel_delta=-120, shift=True)
+        )
+        sb._on_mouse_wheel(event)
+        assert received == [40]
+
+    def test_horizontal_native_wheel_scrolls_right(self):
+        received = []
+        sb = Scrollbar(orientation="horizontal", max_scroll=100, on_scroll=received.append)
+        event = MouseInputEvent(
+            EventType.MOUSE_WHEEL, MouseEvent(0, 0, wheel_delta_horizontal=120)
+        )
+        sb._on_mouse_wheel(event)
+        assert received == [40]
+
+    def test_vertical_shift_wheel_does_not_scroll(self):
+        received = []
+        sb = Scrollbar(orientation="vertical", max_scroll=100, on_scroll=received.append)
+        event = MouseInputEvent(
+            EventType.MOUSE_WHEEL, MouseEvent(0, 0, wheel_delta=-120, shift=True)
+        )
+        sb._on_mouse_wheel(event)
+        assert received == []

@@ -12,6 +12,7 @@ ListView 普通模式独立测试
 8. 滚动后深层子组件绝对位置同步（回归 demo_icons.py 重叠 bug）
 """
 
+from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.ui import (
     BoxConstraints,
     Column,
@@ -160,6 +161,20 @@ class TestListViewScroll:
     def test_scrollbar_mode_thumb_only_adds_scrollbar(self):
         lv = ListView(scrollbar_mode="thumb_only")
         assert lv.scrollbar is not None
+
+
+class TestListViewShiftWheel:
+    def test_horizontal_list_shift_wheel_scrolls(self):
+        child = _FixedChild(800, 50)
+        lv = ListView(children=[child], scroll_direction="horizontal", scrollbar_mode="never")
+        lv.layout(BoxConstraints(0, 300, 0, 200))
+        assert lv.max_scroll == 500
+
+        event = MouseInputEvent(
+            EventType.MOUSE_WHEEL, MouseEvent(10, 10, wheel_delta=-120, shift=True)
+        )
+        lv._handle_mouse_wheel(event)
+        assert lv.scroll_offset == 40
 
 
 class TestListViewShrinkWrap:

@@ -227,7 +227,31 @@ def layout(self, constraints):
 
 ### ListView（虚拟滚动）
 
-ListView 是特殊的滚动容器，不支持 STRETCH 交叉轴对齐。子组件按自身尺寸排列，超出视口的部分通过 `scroll_offset` 偏移渲染。
+ListView 是特殊的滚动容器，不支持 STRETCH 交叉轴对齐。子组件按自身尺寸排列，超出视口的部分通过 `scroll_offset` 偏移渲染。水平模式同时支持原生水平滚轮与 Shift+垂直滚轮（自动映射为水平滚动）。
+
+### ScrollView（单子滚动视口）
+
+`ScrollView` 对应 Flutter 的 `SingleChildScrollView`：只有一个 `child`，适合包裹整页内容。
+
+- **视口尺寸**：填满父约束的有限轴；若父约束滚动轴无界，则收缩为内容尺寸（不产生滚动）。
+- **子组件约束**：滚动轴收到无界约束（内容可自然增长），非滚动轴仍受视口限制。因此子组件不能依赖滚动轴有界（例如 `Expanded` / `Spacer` 在无界轴下无意义）。
+- **滚动偏移**：直接烤进 `child.offset`（与 ListView 一致），绘制与命中都裁剪到视口矩形。
+- **滚动条**：overlay 覆盖在视口右缘/底部，不挤占内容空间；`scrollbar_mode` 与 ListView 相同。默认 `THUMB_ONLY` 在白底上颜色较淡，演示/截图场景可用 `ALWAYS`。
+- **滚轮**：原生水平增量（倾斜滚轮 / 触控板）优先；Windows 下 Shift+垂直滚轮不会产生水平消息，组件统一把它取反映射为水平增量。垂直模式下 Shift+滚轮不会误触发纵向滚动。
+- **双轴滚动**：`scroll_direction="both"` 时两条滚动条都贴在同一个视口的右缘与底缘，右下角自动让位不重叠；普通滚轮控制垂直轴，Shift+滚轮控制水平轴。`both` 模式下子组件两轴均无界，内容需要显式尺寸。`ListView` / `Scrollbar` 仍只接受单轴方向。
+- **嵌套滚动**：需要互相独立滚动、各自带滚动条的子区域时，仍可嵌套两个单轴 `ScrollView`。
+- **局部滚动**：用 `SizedBox` / `Container` 给 `ScrollView` 一个有界尺寸，即可得到滚动区域。
+
+```python
+# 整页滚动：Window 内容区仍然是普通组件树，滚动由 ScrollView 负责
+window.add_child(ScrollView(padding=20, child=page_column))
+
+# 水平滚动
+ScrollView(scroll_direction="horizontal", child=wide_row)
+
+# 双轴滚动：两条滚动条对齐同一视口
+ScrollView(scroll_direction="both", child=large_canvas)
+```
 
 ### Stack
 
