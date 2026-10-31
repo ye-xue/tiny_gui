@@ -297,31 +297,20 @@ class Scrollbar(Component):
         if opacity <= 0.0:
             return
 
+        # 淡出走画布全局透明度（paint 的 save/restore 保证作用域）。填充 token 是
+        # 低 alpha 的基色（亮色主题≈黑、暗色主题≈白），把 RGB 向背景混合会丢掉
+        # alpha，先画出近不透明的基色块（黑条/白条）再逐渐变淡。
+        if opacity < 1.0:
+            context.set_opacity(opacity)
+
         # 轨道/滑块用局部坐标绘制
         if self._should_show_track():
-            track_color = self._get_track_color()
-            if opacity < 1.0:
-                # opacity 减小时向背景色混合，模拟淡出效果（修复暗色主题闪白）
-                bg = theme_manager.current_theme.bg_container
-                track_color = Color(
-                    int(track_color.r * opacity + bg.r * (1 - opacity)),
-                    int(track_color.g * opacity + bg.g * (1 - opacity)),
-                    int(track_color.b * opacity + bg.b * (1 - opacity)),
-                )
-
             track_rect = Rect(0, 0, self.width, self.height)
             context.draw_rectangle(
-                track_rect, fill_color=track_color, border_color=None, radius=theme_manager.current_theme.border_radius_sm
-            )
-
-        thumb_color = self._get_thumb_color()
-        if opacity < 1.0:
-            # opacity 减小时向背景色混合，模拟淡出效果
-            bg = theme_manager.current_theme.bg_container
-            thumb_color = Color(
-                int(thumb_color.r * opacity + bg.r * (1 - opacity)),
-                int(thumb_color.g * opacity + bg.g * (1 - opacity)),
-                int(thumb_color.b * opacity + bg.b * (1 - opacity)),
+                track_rect,
+                fill_color=self._get_track_color(),
+                border_color=None,
+                radius=theme_manager.current_theme.border_radius_sm,
             )
 
         # 滑块用局部坐标：thumb_rect 已是相对滚动条原点的偏移
@@ -329,7 +318,10 @@ class Scrollbar(Component):
             self.thumb_rect.x, self.thumb_rect.y, self.thumb_rect.width, self.thumb_rect.height
         )
         context.draw_rectangle(
-            thumb_render_rect, fill_color=thumb_color, border_color=None, radius=self.fixed_size // 2
+            thumb_render_rect,
+            fill_color=self._get_thumb_color(),
+            border_color=None,
+            radius=self.fixed_size // 2,
         )
 
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:

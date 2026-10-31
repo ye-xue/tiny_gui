@@ -4,6 +4,8 @@ from unittest.mock import MagicMock
 
 from tiny_gui.core.animation import AnimationFrame
 from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
+from tiny_gui.platform.headless import HeadlessGraphicsContext
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.enums import ScrollbarMode, ScrollDirection
 from tiny_gui.ui.layouts.scrollbar import Scrollbar
@@ -298,6 +300,36 @@ class TestScrollbarAutoHide:
         sb.on_unmount()
         assert sb._fade_ctrl.is_animation_active() is False
         root.animation_manager.unregister.assert_called_once_with(sb._fade_ctrl)
+
+
+class TestScrollbarFadeRendering:
+    """淡出必须走画布 alpha 渐隐，不得把低 alpha 基色 token 变成不透明色块。"""
+
+    def _render(self, opacity: float):
+        sb = Scrollbar(mode=ScrollbarMode.AUTO)
+        sb.width, sb.height = 8, 300
+        sb.max_scroll, sb.viewport_size, sb.content_size = 100, 300, 500
+        sb.saved_viewport_size = 300
+        sb._update_thumb_rect()
+        sb._auto_visible = True
+        sb._opacity = opacity
+        ctx = HeadlessGraphicsContext()
+        sb.render(ctx)
+        return ctx
+
+    def test_fade_keeps_token_colors_and_sets_global_opacity(self):
+        ctx = self._render(0.5)
+        theme = theme_manager.current_theme
+        fills = [c["fill"] for c in ctx.calls if c["method"] == "draw_rectangle"]
+        # 轨道 + 滑块保留 token 原始 alpha，不因淡出被抹成不透明基色（亮色主题=黑条）
+        assert fills == [theme.fill_tertiary, theme.fill_secondary]
+        assert ctx.opacity == 0.5
+
+    def test_full_opacity_draws_opaque_without_global_opacity(self):
+        ctx = self._render(1.0)
+        assert ctx.method_count("set_opacity") == 0
+        fills = [c["fill"] for c in ctx.calls if c["method"] == "draw_rectangle"]
+        assert fills == [theme_manager.current_theme.fill_tertiary, theme_manager.current_theme.fill_secondary]
 
 
 class TestScrollbarShiftWheel:
