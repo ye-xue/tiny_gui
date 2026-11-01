@@ -211,7 +211,6 @@ class TestIWindowUiCoverage:
         "set_position": "move_to",
         "set_size": "resize",
         "invalidate_rect": "invalidate",
-        "set_close_handler": "on_close",
         "set_scale_factor": "scale_factor",
         "get_scale_factor": "scale_factor",
         "set_title_bar_visible": "show_title_bar",
@@ -227,8 +226,6 @@ class TestIWindowUiCoverage:
         "get_monitor_refresh_rate",
         "capture_mouse",
         "release_mouse_capture",
-        "create_message_pump",
-        "post_quit_message",
     }
 
     def test_every_iwindow_member_has_ui_entry_or_whitelist(self):

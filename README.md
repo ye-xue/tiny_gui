@@ -1105,7 +1105,7 @@ Tiny GUI 的平台层通过抽象接口解耦。生产后端当前仅有 Windows
 
 ### 后端选择
 
-后端解析是**惰性**的：`import tiny_gui` 不触发后端选择（纯逻辑模块始终可用），首次平台使用（访问三个别名 / `get_platform_backend()` / `get_system()` / 创建 `Window`）才按候选链解析：
+后端解析是**惰性**的：`import tiny_gui` 不触发后端选择（纯逻辑模块始终可用），首次平台使用（访问三个别名 / `get_platform_backend()` / `get_system()` / `get_message_loop()` / 创建 `Window`）才按候选链解析：
 
 ```bash
 # 默认：Windows 用 Direct2D；非 Windows 平台首次平台使用抛 NotImplementedError（提示 headless）
@@ -1135,7 +1135,7 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 
 ### 单窗口限制（P2-3 定调方案 A）
 
-框架**当前只支持单窗口应用**：进程级当前窗口引用、`WindowsWindowManager`、隐藏唤醒窗口、Direct2D 共享工厂均按单窗口设计。一个进程同时创建多个 `Window` 实例不受支持；需要多窗口时需引入 `WindowContext` 隔离全局状态（当前未实现）。
+框架**当前只支持单窗口应用**：进程级当前窗口引用、`WindowsWindowManager`、平台消息循环、Direct2D 共享工厂均按单窗口设计。一个进程同时创建多个 `Window` 实例不受支持；需要多窗口时需引入 `WindowContext` 隔离全局状态（当前未实现）。
 
 ### 抽象层设计
 
@@ -1143,9 +1143,10 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 
 - [`IRenderer`](https://github.com/ye-xue/tiny_gui/blob/main/src/tiny_gui/platform/rendering.py) - 渲染抽象（绘制矩形/文本/路径/图片等）
 - [`ISystem`](https://github.com/ye-xue/tiny_gui/blob/main/src/tiny_gui/platform/system.py) - 进程级系统服务抽象（托盘/剪贴板/对话框/自启动/热键/主题）
-- [`IWindow`](https://github.com/ye-xue/tiny_gui/blob/main/src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
+- [`IWindow`](https://github.com/ye-xue/tiny_gui/blob/main/src/tiny_gui/platform/window.py) - 每窗口抽象（创建/输入/窗口状态）
+- [`IMessageLoop`](https://github.com/ye-xue/tiny_gui/blob/main/src/tiny_gui/platform/message_loop.py) - 进程/主线程级消息循环（阻塞获取/唤醒/非阻塞排空）
 
-新增平台后端只需实现这三个接口、提供能力声明（`get_backend_capabilities()`）并在 `platform/__init__.py` 的后端注册表（`_BACKEND_SPECS`）中登记（按需声明支持平台），无需改动 `ui/` 层组件代码。非 Windows 平台在**首次平台使用**时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端；`import tiny_gui` 本身不受平台限制）。
+新增平台后端只需实现这四个接口、提供能力声明（`get_backend_capabilities()`）并在 `platform/__init__.py` 的后端注册表（`_BACKEND_SPECS`）中登记（按需声明支持平台），无需改动 `ui/` 层组件代码。非 Windows 平台在**首次平台使用**时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端；`import tiny_gui` 本身不受平台限制）。
 
 ### 扩展路线
 
@@ -1154,9 +1155,10 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 1. 实现 `IRenderer` 子类（对应平台的 2D 绘图 API）
 2. 实现 `ISystem` 子类（对应平台的系统服务：托盘/剪贴板/对话框/自启动/热键/主题）
 3. 实现 `IWindow` 子类（对应平台的每窗口方法）
-4. 提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py`；未支持的能力按降级契约返回安全默认值）
-5. 在 `platform/__init__.py` 的后端注册表（`_BACKEND_SPECS`）中登记新后端（惰性导入 + 候选链自动接入；内置后端见同文件的 windows / headless 载入分支）
-6. 接入 `tests/platform/conformance/` 一致性矩阵（`IGraphicsContext` / `IRenderer` / `ISystem` / `IWindow` / 能力声明 双后端契约断言）
+4. 实现 `IMessageLoop` 子类（对应平台的进程/主线程消息循环）
+5. 提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py`；未支持的能力按降级契约返回安全默认值）
+6. 在 `platform/__init__.py` 的后端注册表（`_BACKEND_SPECS`）中登记新后端（惰性导入 + 候选链自动接入；内置后端见同文件的 windows / headless 载入分支）
+7. 接入 `tests/platform/conformance/` 一致性矩阵（`IGraphicsContext` / `IRenderer` / `ISystem` / `IWindow` / `IMessageLoop` / 能力声明 双后端契约断言）
 
 ---
 

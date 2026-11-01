@@ -214,7 +214,7 @@
 
 后端选择为**惰性解析**（PEP 562 模块级 `__getattr__` + 注册表 `_BACKEND_SPECS`）：`import tiny_gui` 不触发解析，首次平台使用才按候选链解析。`TINY_GUI_BACKEND` 支持逗号分隔候选链（如 `windows,headless`；`auto`/未设置为平台默认候选，非 Windows 无默认候选则 `NotImplementedError` 并提示 headless），未知名字立即 `ValueError`；`list_platform_backends()` 枚举可用后端。配置读取统一走 `platform/hints.py`（程序化覆盖 > 环境变量，`set_hint` 可在首次使用前设置）。
 
-新增后端需实现 `ISystem`/`IWindow`/`IRenderer`、提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py` 显式声明全部字段；能力为 False 的 API 遵循降级契约——查询返回安全默认值、操作返回 False/no-op + 日志；`tray` 与 `ISystemTray.is_available()` 一致，`taskbar_*` 与 IWindow 查询一致），并在注册表登记、接入 `tests/platform/conformance/` 一致性矩阵。
+新增后端需实现 `ISystem`/`IWindow`/`IMessageLoop`/`IRenderer`、提供 `get_backend_capabilities()` 能力声明（`platform/capabilities.py` 显式声明全部字段；能力为 False 的 API 遵循降级契约——查询返回安全默认值、操作返回 False/no-op + 日志；`tray` 与 `ISystemTray.is_available()` 一致，`taskbar_*` 与 IWindow 查询一致），并在注册表登记、接入 `tests/platform/conformance/` 一致性矩阵。
 
 > 完整现状、能力表与迁移路径见
 > [GUIDE_implementation_patterns.md §7](docs/GUIDE_implementation_patterns.md#7-平台后端现状) 与 [docs/adr/0003-renderer-interface.md](docs/adr/0003-renderer-interface.md)。
@@ -341,8 +341,8 @@ AnimationController.forward() → AnimationManager.register()
 ```
 Windows 消息循环 → window_proc(hwnd, msg, ...)
   → _handle_special_message()（WM_PAINT / WM_TIMER / WM_DESTROY）
-  → _convert_message_to_event() → Window._dispatch_event()
-  → 捕获(Window→目标) → 目标 → 冒泡(目标→Window)
+  → _convert_message_to_event() → IRootHost.dispatch_event()
+  → Window.handle_event() → 捕获(Window→目标) → 目标 → 冒泡(目标→Window)
 ```
 
 **消息优先级**（Windows 消息循环天然保证）：

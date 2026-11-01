@@ -162,21 +162,17 @@ class WindowPlatformFacade:
         """
         设置窗口关闭处理器（返回 False 阻止关闭）
 
-        处理器由 ``handle_event`` 的 WINDOW_CLOSE 分支同步调用，
-        真实窗口与 headless 路径行为一致；平台层同步保留 handler 以兼容 IWindow 契约。
+        处理器由 ``handle_event`` 的 WINDOW_CLOSE 分支同步调用。关闭策略归 UI 层，
+        平台窗口只负责把 WM_CLOSE 转换为 WINDOW_CLOSE 事件。
 
         Args:
             handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
         """
         self._close_handler = handler
-        if self._platform_window is not None:
-            self._platform_window.set_close_handler(handler)
 
     def remove_close_handler(self):
         """移除窗口关闭处理器（恢复默认关闭行为）"""
         self._close_handler = None
-        if self._platform_window is not None:
-            self._platform_window.remove_close_handler()
 
     # ==================== 显示状态 ====================
 
@@ -424,7 +420,7 @@ class WindowPlatformFacade:
             刷新率（Hz），未就绪返回 0
         """
         if self._platform_window is not None:
-            return self._platform_window.get_refresh_rate()  # type: ignore[no-any-return]
+            return self._platform_window.get_monitor_refresh_rate()  # type: ignore[no-any-return]
         return 0
 
     # ==================== 显示器 ====================

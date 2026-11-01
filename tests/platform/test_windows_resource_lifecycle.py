@@ -1,11 +1,11 @@
-"""P1-3: 唤醒窗口实例化与原生资源生命周期测试
+"""P1-3: Windows 原生资源生命周期测试
 
 覆盖：
-- 唤醒窗口类名每实例唯一；销毁后可重新创建（第二次 run() 不再静默失败）
-- RegisterClassExW 失败记录 error 而非静默忽略
 - HICON 替换/销毁时释放（不持续增长）
 - IME caret 释放且幂等
 - WindowsWindowManager.cleanup 释放任务栏 COM + CoUninitialize（幂等）
+
+消息循环的隐藏唤醒窗口生命周期见 ``test_windows_message_loop.py``。
 """
 
 import sys
@@ -25,74 +25,9 @@ def _make_window_stub():
 
     win = object.__new__(WindowsWindow)
     win._hwnd = 0
-    win._wake_hwnd = None
-    win._wake_class_name = None
     win._owned_icon = None
     win._ime_caret_created = False
     return win
-
-
-class TestWakeWindowLifecycle:
-    def test_unique_class_per_instance(self):
-        from tiny_gui.platform.windows.window import user32
-
-        a = _make_window_stub()
-        b = _make_window_stub()
-        try:
-            hwnd_a = a._create_wake_window()
-            hwnd_b = b._create_wake_window()
-
-            assert hwnd_a and hwnd_b
-            assert hwnd_a != hwnd_b
-            assert a._wake_class_name != b._wake_class_name
-            assert user32.IsWindow(hwnd_a)
-            assert user32.IsWindow(hwnd_b)
-        finally:
-            a._destroy_wake_window()
-            b._destroy_wake_window()
-
-        assert a._wake_hwnd is None
-        assert b._wake_hwnd is None
-
-    def test_recreate_after_destroy(self):
-        """销毁后重新创建成功（等价于同一进程第二次 run() 的唤醒窗口）"""
-        from tiny_gui.platform.windows.window import user32
-
-        a = _make_window_stub()
-        first = a._create_wake_window()
-        assert user32.IsWindow(first)
-
-        a._destroy_wake_window()
-
-        second = a._create_wake_window()
-        assert second
-        assert user32.IsWindow(second)
-        a._destroy_wake_window()
-
-    def test_destroy_is_idempotent(self):
-        a = _make_window_stub()
-        a._create_wake_window()
-        a._destroy_wake_window()
-        a._destroy_wake_window()
-        assert a._wake_hwnd is None
-        assert a._wake_class_name is None
-
-    def test_register_failure_logs_error(self, monkeypatch):
-        from tiny_gui.platform.windows import window as win_mod
-        from tiny_gui.platform.windows import window_manager as wm_mod
-
-        errors = []
-        monkeypatch.setattr(
-            wm_mod, "logger", SimpleNamespace(error=lambda msg, *a, **k: errors.append(msg % a if a else msg))
-        )
-        monkeypatch.setattr(win_mod.user32, "RegisterClassExW", lambda ref: 0)
-
-        stub = _make_window_stub()
-        result = stub._create_wake_window()
-
-        assert result is None
-        assert stub._wake_hwnd is None
-        assert any("RegisterClassExW failed" in e for e in errors)
 
 
 class TestNativeResourceRelease:

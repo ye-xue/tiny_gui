@@ -157,15 +157,15 @@ def demo_system_tray():
 
     # ---- 确认对话框 ----
     def show_confirm_info():
-        result = win.system.dialogs.show_confirm("确认操作", "这是一个信息确认框，是否继续？", NotificationIcon.INFORMATION)
+        result = win.system_dialogs.show_confirm("确认操作", "这是一个信息确认框，是否继续？", NotificationIcon.INFORMATION)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
     def show_confirm_warning():
-        result = win.system.dialogs.show_confirm("警告", "此操作有风险，是否继续？", NotificationIcon.WARNING)
+        result = win.system_dialogs.show_confirm("警告", "此操作有风险，是否继续？", NotificationIcon.WARNING)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
     def show_confirm_error():
-        result = win.system.dialogs.show_confirm("严重错误", "数据可能丢失，是否继续？", NotificationIcon.CRITICAL)
+        result = win.system_dialogs.show_confirm("严重错误", "数据可能丢失，是否继续？", NotificationIcon.CRITICAL)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
     # ---- 自启动控制 ----

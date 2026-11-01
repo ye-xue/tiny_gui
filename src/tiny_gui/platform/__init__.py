@@ -1,18 +1,20 @@
 """
 平台抽象层
 支持不同操作系统的后端实现
-提供三大核心能力的抽象接口：
+提供四大核心能力的抽象接口：
 1. 系统服务 (ISystem)：进程级单例，组合系统服务子模块（托盘/剪贴板/对话框/
    自启动/热键/主题）与进程级窗口无关方法（显示器枚举/全局光标/全局鼠标）
-2. 每窗口抽象 (IWindow)：绑定具体窗口句柄，方法无需传 hwnd；含窗口相关
-   进程级方法（消息循环 create_message_pump / post_quit_message）
-3. 渲染系统 (IRenderer/IGraphicsContext)：Windows Direct2D 硬件加速 / headless 桩
+2. 每窗口抽象 (IWindow)：绑定具体窗口句柄，方法无需传 hwnd
+3. 消息循环 (IMessageLoop)：进程/主线程级，负责阻塞获取、唤醒与非阻塞排空
+   平台消息；由 get_message_loop() 提供进程内单例
+4. 渲染系统 (IRenderer/IGraphicsContext)：Windows Direct2D 硬件加速 / headless 桩
 
 目录结构：
 - 本目录（platform/）：平台无关的抽象接口与数据类型
-    - system.py / window.py / rendering.py
+    - system.py / window.py / message_loop.py / rendering.py
 - windows/ 子包：Windows 平台的具体实现（内部，不对外暴露）
     - system.py（WindowsSystem）、window.py（WindowsWindow）、
+      message_loop.py（WindowsMessageLoop）、
       window_manager.py（WindowsWindowManager）、renderer_factory.py（PlatformRenderer 工厂）、
       d2d_renderer.py、font_fallback.py
 
@@ -21,13 +23,16 @@ Windows 后端（单窗口设计，P2-3 定调方案 A）：
   状态（标量属性）。UI 层通过 PlatformWindow 别名使用。
 - WindowsWindowManager 为内部助手：窗口类注册、WndProc 路由（hwnd→WindowsWindow）、
   共享 COM 资源、进程级显示器/光标方法。不对外暴露。
+- WindowsMessageLoop 实现 IMessageLoop：线程消息循环 + 隐藏唤醒窗口；
+  UI 层通过 ``get_message_loop()`` 获取进程内单例。
 - WindowsSystem 实现 ISystem：聚合系统服务子模块 + 委托 WindowsWindowManager 的
   进程级窗口无关方法。
 - **当前仅支持单窗口**：全局当前窗口引用（``core.current_window``）、进程级
-  WindowsWindowManager/隐藏唤醒窗口、模块级 Direct2D 共享工厂均按单窗口设计；
+  WindowsWindowManager/消息循环、模块级 Direct2D 共享工厂均按单窗口设计；
   多窗口需要引入 ``WindowContext`` 隔离这些全局状态（当前未实现）。
 
-UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名。
+UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名，
+以及 ``get_message_loop()`` 返回的 ``IMessageLoop``。
 Windows 渲染后端基于 Direct2D 硬件加速，含两个渲染器实现（由渲染器工厂选择）：
 - DCompRenderer：DirectComposition 分层合成（Win8.1+），支持 ``IRenderer`` 分层
   协议，按脏层局部重绘（浮层隔离）；
@@ -41,7 +46,7 @@ Windows 渲染后端基于 Direct2D 硬件加速，含两个渲染器实现（�
   ``auto`` 或未设置等价于按平台默认候选。
 - ``PlatformWindow`` / ``PlatformSystem`` / ``PlatformRenderer`` 通过模块级
   ``__getattr__`` 惰性解析（PEP 562）：``import tiny_gui`` 不触发后端选择，
-  首次实际使用（构造 Window / get_system / 访问别名）才解析。
+  首次实际使用（构造 Window / get_system / get_message_loop / 访问别名）才解析。
 - ``get_platform_backend()`` 查询当前后端名（触发解析）；
   ``list_platform_backends()`` 列出当前平台可用后端。
 - 配置读取统一走 ``platform/hints.py``（程序化覆盖 > 环境变量）。
@@ -51,7 +56,8 @@ Windows 渲染器选择（``TINY_GUI_RENDERER``，创建首个渲染器时读取
 - ``dcomp``：强制分层渲染（不可用时显式报错）；``d2d``：强制 DC 渲染器。
 
 事件处理通过组件的 handle_event() 方法直接实现冒泡机制，无需全局事件管理器。
-Windows 消息由 WindowsWindow 转换为事件对象并投递到窗口事件循环。
+Windows 消息由 WindowsWindow 转换为事件对象，经 ``IRootHost.dispatch_event()``
+投递到 UI 事件循环。
 """
 
 import sys
@@ -80,6 +86,7 @@ from .capabilities import BackendCapabilities
 from .hints import BACKEND as BACKEND_HINT
 from .hints import get_normalized_hint
 from .keys import HotkeyModifiers, Key
+from .message_loop import IMessageLoop
 from .rendering import BASE_LAYER, IGraphicsContext, IRenderer
 from .system import (
     ActivationReason,
@@ -100,8 +107,8 @@ from .system import (
 from .window import CursorType, IRootHost, IWindow, MonitorInfo, TaskbarProgressState, WindowState
 
 # ==================== 后端注册与惰性解析 ====================
-# 后端选择在**首次解析**时进行（get_platform_backend / 别名访问 / get_system），
-# 而不是 import 时：
+# 后端选择在**首次解析**时进行（get_platform_backend / 别名访问 / get_system /
+# get_message_loop），而不是 import 时：
 # - import tiny_gui 在所有平台都成功，纯逻辑模块（core/theme/组件定义）始终可用；
 # - 首个真正的平台使用才要求后端可用，失败信息列出候选与可用后端。
 #
@@ -127,21 +134,23 @@ class _BackendSpec:
 
 
 class _BackendBundle:
-    """一个已解析后端的实现集合（三个别名 + 能力声明 + 进程清理钩子）。"""
+    """一个已解析后端的实现集合（三个别名 + 消息循环工厂 + 能力声明 + 进程清理钩子）。"""
 
-    __slots__ = ("window", "system", "renderer", "capabilities", "shutdown")
+    __slots__ = ("window", "system", "renderer", "message_loop", "capabilities", "shutdown")
 
     def __init__(
         self,
         window: Callable[..., Any],
         system: Callable[[], ISystem],
         renderer: Callable[..., Any],
+        message_loop: Callable[[], IMessageLoop],
         capabilities: Callable[[], BackendCapabilities],
         shutdown: Callable[[], None],
     ):
         self.window = window
         self.system = system
         self.renderer = renderer
+        self.message_loop = message_loop
         self.capabilities = capabilities
         self.shutdown = shutdown
 
@@ -154,6 +163,7 @@ _BACKEND_SPECS: Dict[str, _BackendSpec] = {
 _ALIAS_NAMES = ("PlatformWindow", "PlatformSystem", "PlatformRenderer")
 
 _system_instance: Optional[ISystem] = None
+_message_loop_instance: Optional[IMessageLoop] = None
 _resolved_backend: Optional[str] = None
 _bundle: Optional[_BackendBundle] = None
 
@@ -189,6 +199,7 @@ def _load_backend(name: str) -> _BackendBundle:
     """按名字导入后端实现集合（延迟导入，避免导入期副作用）。"""
     if name == "headless":
         from .headless import (
+            HeadlessMessageLoop,
             HeadlessRenderer,
             HeadlessSystem,
             HeadlessWindow,
@@ -200,11 +211,13 @@ def _load_backend(name: str) -> _BackendBundle:
             HeadlessWindow,
             HeadlessSystem,
             HeadlessRenderer,
+            HeadlessMessageLoop,
             get_backend_capabilities,
             shutdown_platform_resources,
         )
     if name == "windows":
         from .windows import (
+            WindowsMessageLoop,
             WindowsRendererFactory,
             WindowsSystem,
             WindowsWindow,
@@ -216,6 +229,7 @@ def _load_backend(name: str) -> _BackendBundle:
             WindowsWindow,
             WindowsSystem,
             WindowsRendererFactory,
+            WindowsMessageLoop,
             get_backend_capabilities,
             shutdown_window_manager,
         )
@@ -325,7 +339,7 @@ def get_system() -> "ISystem":
     """获取全局 system 单例（懒初始化）
 
     合并 ISystem 的全部子模块（托盘/剪贴板/对话框/自启动/热键/主题）
-    与进程级窗口方法（消息循环/显示器枚举/全局光标/全局鼠标）。
+    与进程级窗口无关方法（显示器枚举/全局光标/全局鼠标）。
 
     首次调用时触发后端解析并以默认参数自动创建。托盘为按需配置的可视化资源，
     调用方在需要时通过 system.tray.init(...) 配置参数后再 show()。
@@ -341,19 +355,41 @@ def get_system() -> "ISystem":
     return _system_instance
 
 
-def shutdown_system():
-    """清理全局 system 单例（程序退出时调用）
+def get_message_loop() -> IMessageLoop:
+    """获取当前后端的平台消息循环（进程内单例，绑定 UI 线程）
 
-    会调用单例的 cleanup()，移除托盘图标、销毁隐藏窗口等。
+    消息循环不再属于某个 ``IWindow``：Windows 使用线程消息队列，
+    macOS/Linux 使用各自的主线程事件循环。首次调用触发后端解析。
+
+    Returns:
+        ``IMessageLoop`` 实现实例
+    """
+    global _message_loop_instance
+    if _message_loop_instance is None:
+        _message_loop_instance = _resolve_backend().message_loop()
+        logger.info("Global message loop auto-initialized")
+    return _message_loop_instance
+
+
+def shutdown_system():
+    """清理全局 system 单例与平台消息循环（程序退出时调用）
+
+    会调用 system.cleanup()，移除托盘图标、销毁隐藏窗口等；随后关闭
+    消息循环并释放后端进程级共享资源。
     自启动注册表项不会被清理，如需移除请显式调用 disable_autostart()。
     """
-    global _system_instance
+    global _system_instance, _message_loop_instance
     if _system_instance is not None:
         _system_instance.cleanup()
         _system_instance = None
         logger.info("Global system instance shutdown")
 
-    # 后端进程级共享资源（如 Windows 任务栏 COM / 隐藏唤醒窗口）在应用退出时释放一次。
+    if _message_loop_instance is not None:
+        _message_loop_instance.close()
+        _message_loop_instance = None
+        logger.info("Global message loop shutdown")
+
+    # 后端进程级共享资源（如 Windows 任务栏 COM）在应用退出时释放一次。
     # 仅当后端已解析时调用（惰性解析：未使用平台能力的进程无需触发后端加载）。
     if _bundle is not None:
         _bundle.shutdown()
@@ -362,6 +398,7 @@ def shutdown_system():
 __all__ = [
     "IWindow",
     "IRootHost",
+    "IMessageLoop",
     "ISystem",
     "ISystemTray",
     "IClipboard",
@@ -408,5 +445,6 @@ __all__ = [
     "list_platform_backends",
     "get_capabilities",
     "get_system",
+    "get_message_loop",
     "shutdown_system",
 ]

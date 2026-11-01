@@ -12,7 +12,7 @@ feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 # window_pipeline / window_tray，Window 只做生命周期、公开 API 与依赖组装。
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, cast
 
-from ..core import Color, EventLoop, FocusManager, TimerManager, set_current_window
+from ..core import Color, Event, EventLoop, FocusManager, TimerManager, set_current_window
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
 from ..platform import IRootHost
@@ -30,6 +30,7 @@ from .services.loading import LoadingService
 from .services.message import MessageService
 from .services.modal import ModalService
 from .services.notification import NotificationService
+from .window_dialogs import WindowSystemDialogs
 from .window_events import WindowEventRouter
 from .window_pipeline import WindowRenderPipeline
 from .window_platform import WindowPlatformFacade
@@ -38,6 +39,7 @@ from .window_tray import WindowTrayController
 if TYPE_CHECKING:
     from ..core.animation import AnimationManager
     from ..core.perf_stats import PerfStats
+    from ..platform.message_loop import IMessageLoop
     from ..platform.system import ISystem
     from .media_query import MediaQueryData
 
@@ -278,6 +280,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # ✅ 托盘功能：绑定状态由 WindowTrayController 持有（bind_tray 后启用）
         self._system: Optional["ISystem"] = None  # 全局 system 单例的引用（bind_tray 时获取，便于内部同步状态）
+        self._message_loop: Optional["IMessageLoop"] = None  # run() 绑定的平台消息循环
 
         # ✅ 标题栏控制
         self._title_bar = title_bar  # 标题栏是否可见
@@ -326,13 +329,19 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """对外暴露的全局 system 单例引用（懒初始化）。
 
         仅获取单例本身，不会自动配置托盘。如需启用关闭窗口到托盘的流程，
-        请显式调用 ``bind_tray()``。
+        请显式调用 ``bind_tray()``。系统对话框请优先使用 ``system_dialogs``，
+        它会自动把当前窗口作为对话框 owner。
         """
         if self._system is None:
             from ..platform import get_system
 
             self._system = get_system()
         return self._system
+
+    @property
+    def system_dialogs(self) -> WindowSystemDialogs:
+        """按当前窗口绑定 owner 的系统对话框门面（文件/文件夹/确认框）"""
+        return WindowSystemDialogs(self)
 
     @property
     def title(self) -> str:
@@ -480,6 +489,14 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # ✅ 公开接入点：绑定平台窗口 + 注册根组件/事件 + 挂载组件树
         self.attach_platform(platform_window)
 
+        # ✅ 平台消息循环是进程/线程级资源；提前绑定，保证 on_ready 中
+        # event_loop.post_event() 能唤醒随后启动的阻塞 pump
+        from ..platform import get_message_loop
+
+        message_loop = get_message_loop()
+        self._message_loop = message_loop
+        self.event_loop.set_platform_message_loop(message_loop)
+
         # ✅ 注意：不需要在这里调用_ensure_running()
         # register 会在窗口准备好后自动启动动画
 
@@ -499,9 +516,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             # 显示窗口
             platform_window.show()
 
-        # ✅ 新架构：设置平台消息泵和唤醒函数，启动本窗口的事件循环
-        message_pump, wake_func, drain_func = platform_window.create_message_pump()
-        self.event_loop.set_platform_message_pump(message_pump, wake_func, drain_func)
+        # ✅ 平台消息循环已随 on_ready / 定时器绑定，直接启动事件循环
         try:
             self.event_loop.run()
         finally:
@@ -511,10 +526,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             # ✅ 进程级渲染资源（Direct2D 共享工厂/全局缓存）在应用退出时释放一次
             if self._renderer is not None:
                 self._renderer.shutdown()
-            # ✅ 进程级 system 单例（托盘/热键/COM）在应用退出时统一清理
+            # ✅ 进程级 system 单例与消息循环在应用退出时统一清理
             from ..platform import shutdown_system
 
             shutdown_system()
+            self._message_loop = None
 
     def resize(self, width: int, height: int):
         """
@@ -899,6 +915,10 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     # ==================== IRootHost 窄接口（平台层调用，不暴露私有状态） ====================
 
+    def dispatch_event(self, event: Event) -> None:
+        """投递平台事件到窗口事件循环（与组件事件共用同一队列顺序）"""
+        self.event_loop.post_event(lambda: self.handle_event(event))
+
     def on_paint_requested(self, hwnd):
         """平台请求立即绘制（WM_PAINT 等同步路径）"""
         self._on_paint(hwnd)
@@ -990,10 +1010,6 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # 文件拖放：构造时提供回调则自动启用（平台层 DragAcceptFiles）
         if self.on_drop_files is not None:
             platform_window.enable_file_drop(True)
-
-        # 托盘模式：若已 bind_tray，同步对话框宿主窗口（tray 本身已在 bind_tray 中配置并 show）
-        if self._tray.bound and self._system and self.hwnd:
-            self._system.dialogs.set_owner_window(self.hwnd)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
@@ -1126,9 +1142,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         1. 触发组件卸载生命周期
         2. 清理动画、焦点、定时器、浮层等管理器
         3. 释放窗口级渲染资源（``renderer.cleanup(hwnd)``）
-        4. 销毁窗口句柄并退出事件循环
+        4. 销毁窗口句柄并请求退出平台消息循环
 
-        进程级资源（Direct2D 共享工厂、全局 system 单例）不在此处释放，
+        进程级资源（Direct2D 共享工厂、全局 system 单例、消息循环实例）不在此处释放，
         由 ``run()`` 退出路径统一负责（单窗口应用只释放一次）。
         重复调用是安全的 no-op。
         """
@@ -1137,6 +1153,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._closed = True
 
         platform_window = self._platform_window
+        message_loop = self._message_loop
 
         # ✅ 隐藏托盘图标（单例生命周期由 platform 模块管理，不在此销毁）
         self._tray.release()
@@ -1167,13 +1184,14 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             except Exception as e:
                 logger.error("[WINDOW CLOSE] Error destroying window: %s", e)
 
-            # ✅ 发送退出消息（必须在销毁窗口后，确保消息泵能收到）
+        # ✅ 请求退出平台消息循环（与窗口句柄生命周期独立）
+        if message_loop is not None:
             try:
-                platform_window.post_quit_message(0)
+                message_loop.stop()
             except Exception as e:
-                logger.error("[WINDOW CLOSE] Error posting quit message: %s", e)
+                logger.error("[WINDOW CLOSE] Error stopping message loop: %s", e)
 
-        # ✅ 停止事件循环（在发送WM_QUIT之后）
+        # ✅ 停止事件循环（在请求退出消息循环之后）
         event_loop = getattr(self, "event_loop", None)
         if event_loop is not None:
             event_loop.stop()
@@ -1182,6 +1200,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self.hwnd = None
         self._platform_window = None
         self._platform_binding = None
+        self._message_loop = None
 
     def _teardown_window_runtime(self):
         """释放窗口级运行时资源（``close()`` 与平台销毁路径共用，幂等）
@@ -1217,11 +1236,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._teardown_window_runtime()
 
         # ✅ 非 close() 路径（平台直接销毁）：通知事件循环退出
-        if not self._closed and self._platform_window is not None:
+        if not self._closed and self._message_loop is not None:
             try:
-                self._platform_window.post_quit_message(0)
+                self._message_loop.stop()
             except Exception as e:
-                logger.error("[WINDOW DESTROY] Error posting quit message: %s", e)
+                logger.error("[WINDOW DESTROY] Error stopping message loop: %s", e)
 
     # ==================== 托盘功能（委托 WindowTrayController） ====================
 
@@ -1279,10 +1298,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         return self._tray.is_hidden_to_tray()
 
     # ==================== 系统服务（已迁移至全局单例）====================
-    # 托盘通知、自启动、文件对话框、剪贴板等功能请直接使用全局单例：
+    # 文件/文件夹/确认框优先用 ``window.system_dialogs``（自动传入当前窗口 owner）；
+    # 托盘通知、自启动、剪贴板等全局服务用 get_system()：
+    #     window.system_dialogs.open_file(...)
+    #     window.system_dialogs.show_confirm(...)
     #     from tiny_gui.platform import get_system
     #     get_system().tray.show_notification(...)
-    #     get_system().dialogs.show_confirm(...)
     #     get_system().autostart.enable(...)
-    #     get_system().dialogs.open_file(...)
     #     get_system().clipboard.set_text(...)

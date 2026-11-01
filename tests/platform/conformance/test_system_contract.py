@@ -105,9 +105,18 @@ class TestSystemContract:
     def test_tray_availability_is_boolean(self, system):
         assert isinstance(system.tray.is_available(), bool)
 
-    def test_dialogs_owner_accepts_handle(self, system):
-        # 传入 None 表示无宿主窗口，两后端均不应抛异常
-        system.dialogs.set_owner_window(None)
+    def test_dialogs_owner_is_per_call(self, system):
+        """owner 随调用传递；进程单例不保存窗口状态"""
+        import inspect
+
+        for method_name in ("show_confirm", "open_file", "save_file", "open_folder"):
+            sig = inspect.signature(getattr(ISystemDialogs, method_name))
+            assert "owner" in sig.parameters
+        assert "set_owner_window" not in ISystemDialogs.__abstractmethods__
+
+        for method_name in ("show_confirm", "open_file", "save_file", "open_folder"):
+            sig = inspect.signature(getattr(type(system.dialogs), method_name))
+            assert "owner" in sig.parameters
 
     def test_autostart_unknown_name(self, system):
         name = "TinyGUI_Conformance_NoSuchEntry"

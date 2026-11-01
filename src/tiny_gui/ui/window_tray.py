@@ -88,10 +88,6 @@ class WindowTrayController:
         )
         system.tray.show()
 
-        # 若窗口已创建（如 on_ready 中调用 bind_tray），同步对话框宿主
-        if window.hwnd:
-            system.dialogs.set_owner_window(window.hwnd)
-
         return True
 
     def hide_to_tray(self) -> None:

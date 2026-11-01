@@ -60,7 +60,7 @@ from ..system import (
     SystemThemeInfo,
     TrayMenuItem,
 )
-from ..window import MonitorInfo
+from ..window import IWindow, MonitorInfo
 from .threading_support import acquire_com_apartment, release_com_apartment
 from .window import _get_window_manager
 from .window_manager import create_message_window
@@ -140,7 +140,6 @@ MB_ICONERROR = 0x00000010
 MB_ICONWARNING = 0x00000030
 MB_ICONINFORMATION = 0x00000040
 MB_SETFOREGROUND = 0x00010000
-MB_TOPMOST = 0x00040000
 IDOK = 1
 IDYES = 6
 IDCANCEL = 2
@@ -1481,27 +1480,44 @@ class WindowsClipboard(IClipboard):
 class WindowsSystemDialogs(ISystemDialogs):
     """Windows 系统对话框实现（文件对话框 + 确认对话框，均为模态）"""
 
-    def __init__(self):
-        self._owner_hwnd = None  # 宿主窗口句柄（用于文件对话框父窗口）
+    @staticmethod
+    def _owner_handle(owner: Optional[IWindow]) -> Optional[int]:
+        """IWindow → 原生 HWND；owner 为空时返回 None（无宿主窗口）"""
+        return owner.handle if owner is not None else None
 
-    def set_owner_window(self, window_handle):
-        self._owner_hwnd = window_handle
-
-    def show_confirm(self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE) -> bool:
+    def show_confirm(
+        self,
+        title: str,
+        message: str,
+        icon: NotificationIcon = NotificationIcon.NONE,
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> bool:
         """显示确认对话框（Windows MessageBoxW）"""
-        flags = MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST
+        flags = MB_YESNO | MB_SETFOREGROUND
         flags |= self._messagebox_icon_flag(icon)
 
-        result = user32.MessageBoxW(self._owner_hwnd if self._owner_hwnd else 0, message, title, flags)
+        result = user32.MessageBoxW(self._owner_handle(owner) or 0, message, title, flags)
         return bool(result == IDYES)
 
     # ==================== 文件对话框 ====================
 
     def open_file(
-        self, title: str = "打开文件", filters: Optional[list] = None, initial_dir: str = "", multi_select: bool = False
-    ):
+        self,
+        title: str = "打开文件",
+        filters: Optional[list] = None,
+        initial_dir: str = "",
+        multi_select: bool = False,
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> Optional[Union[str, List[str]]]:
         return self._show_file_dialog(
-            title=title, filters=filters, initial_dir=initial_dir, multi_select=multi_select, save_mode=False
+            title=title,
+            filters=filters,
+            initial_dir=initial_dir,
+            multi_select=multi_select,
+            save_mode=False,
+            owner=owner,
         )
 
     def save_file(
@@ -1511,6 +1527,8 @@ class WindowsSystemDialogs(ISystemDialogs):
         initial_dir: str = "",
         default_extension: str = "",
         default_filename: str = "",
+        *,
+        owner: Optional[IWindow] = None,
     ) -> Optional[str]:
         result = self._show_file_dialog(
             title=title,
@@ -1520,13 +1538,20 @@ class WindowsSystemDialogs(ISystemDialogs):
             save_mode=True,
             default_extension=default_extension,
             default_filename=default_filename,
+            owner=owner,
         )
         # 保存对话框为单选；防御性处理多选返回
         if isinstance(result, list):
             return result[0] if result else None
         return result
 
-    def open_folder(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
+    def open_folder(
+        self,
+        title: str = "选择文件夹",
+        initial_dir: str = "",
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> Optional[str]:
         """打开文件夹选择对话框（使用现代 IFileOpenDialog API）"""
         try:
             ole32 = windll.ole32
@@ -1559,7 +1584,7 @@ class WindowsSystemDialogs(ISystemDialogs):
                         psi_vtbl = cast(ppsi, POINTER(POINTER(IShellItemVtbl))).contents.contents
                         psi_vtbl.Release(ppsi)
 
-                hr = vtbl.Show(pfd, self._owner_hwnd if self._owner_hwnd else None)
+                hr = vtbl.Show(pfd, self._owner_handle(owner))
                 if hr < 0:
                     vtbl.Release(pfd)
                     return None
@@ -1597,6 +1622,7 @@ class WindowsSystemDialogs(ISystemDialogs):
         save_mode: bool,
         default_extension: str = "",
         default_filename: str = "",
+        owner: Optional[IWindow] = None,
     ) -> Optional[Union[str, List[str]]]:
         try:
             buf_size = 65536 if multi_select else 260
@@ -1606,7 +1632,7 @@ class WindowsSystemDialogs(ISystemDialogs):
 
             ofn = OPENFILENAMEW()
             ofn.lStructSize = sizeof(OPENFILENAMEW)
-            ofn.hwndOwner = self._owner_hwnd if self._owner_hwnd else None
+            ofn.hwndOwner = self._owner_handle(owner)
 
             # lpstrFilter uses embedded nulls as Win32 separator, so we must
             # use a buffer instead of a Python string to avoid ctypes
@@ -1953,7 +1979,7 @@ class WindowsSystem(ISystem):
         system = WindowsSystem()
         system.tray.show()                       # 托盘（子模块）
         system.clipboard.set_text(...)           # 剪贴板（子模块）
-        system.dialogs.open_file(...)            # 对话框（子模块）
+        system.dialogs.open_file(..., owner=w)   # 对话框（owner 为 IWindow）
         system.hotkeys.register(...)             # 全局快捷键（子模块）
         system.theme.is_dark_mode()              # 系统主题（子模块）
         system.get_monitors()                    # 显示器枚举（进程级）

@@ -304,7 +304,7 @@ print(f"优先级分布: {stats['priority_distribution']}")
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                   Windows 消息循环（第一层）                    │
+│              WindowsMessageLoop.pump()（第一层）               │
 │                                                              │
 │  用户输入 (WM_KEYDOWN, WM_MOUSEMOVE, ...)                    │
 │       ↓ 先处理                                               │

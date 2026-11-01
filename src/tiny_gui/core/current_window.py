@@ -4,7 +4,7 @@
 **架构定位（P2-3 定调：方案 A 明确单窗口）**：框架当前只支持单窗口。
 ``set_current_window()`` 保存一个进程级当前窗口引用，供核心层代码
 （如 ``run_in_background`` 需要获取默认 event_loop）O(1) 访问；
-进程级的 ``WindowsWindowManager``、隐藏唤醒窗口、Direct2D 共享工厂均按
+进程级的 ``WindowsWindowManager``、平台消息循环、Direct2D 共享工厂均按
 单窗口设计。若要支持多窗口，需要引入 ``WindowContext`` 隔离这些全局状态
 （当前未实现）。
 

@@ -13,7 +13,7 @@
   - 大小约束：set/clear_window_size_constraints
   - 焦点：focus_window、has_focus
   - 标题栏：set/is_title_bar_visible
-  - 关闭处理：set/remove_close_handler
+  - 关闭处理：on_close/remove_close_handler
   - 图标：set_icon
   - 鼠标：capture_mouse/release_mouse_capture（通过 focus_manager）、set_cursor、
           get_cursor_position、is_mouse_button_pressed
@@ -693,7 +693,7 @@ def demo_window_features():
         padding=16,
     )
 
-    # ==================== 15. 关闭处理（set/remove_close_handler） ====================
+    # ==================== 15. 关闭处理（on_close/remove_close_handler） ====================
     _close_guard = {"enabled": False}
 
     def close_handler() -> bool:
@@ -715,7 +715,7 @@ def demo_window_features():
 
     close_section = Column(
         children=[
-            Text("关闭处理（set/remove_close_handler）", font_size=18, bold=True),
+            Text("关闭处理（on_close/remove_close_handler）", font_size=18, bold=True),
             Row(
                 children=[
                     Button(text="拦截关闭", on_click=enable_close_guard),
@@ -731,7 +731,7 @@ def demo_window_features():
     # ==================== 16. 窗口控制 ====================
     control_section = Column(
         children=[
-            Text("窗口控制（destroy_window + post_quit_message）", font_size=18, bold=True),
+            Text("窗口控制（Window.close）", font_size=18, bold=True),
             Button(text="关闭窗口", on_click=lambda: win.close()),
         ],
         spacing=8,

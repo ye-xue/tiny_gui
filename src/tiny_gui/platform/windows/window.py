@@ -44,7 +44,7 @@ from ...core.events import (
     WindowInputEvent,
 )
 from ...core.logger import logger
-from ..window import CursorType, IWindow, MonitorInfo, TaskbarProgressState, WindowState
+from ..window import CursorType, IRootHost, IWindow, MonitorInfo, TaskbarProgressState, WindowState
 from .coordinates import (
     decode_point,
     decode_size,
@@ -101,7 +101,6 @@ from .window_manager import (
     WindowsWindowManager,
     _GetWindowLong,
     _SetWindowLong,
-    create_message_window,
     gdi32,
     kernel32,
     shell32,
@@ -213,9 +212,8 @@ class WindowsWindow(IWindow):
         self._wm._dpi_scale = dpi_scale
 
         # === 初始化每窗口状态（标量属性）===
-        self._root_component: Any = None
+        self._root_component: Optional[IRootHost] = None
         self._fullscreen_state: Optional[Dict[str, Any]] = None  # {"style": int, "ex_style": int, "rect": RECT} 全屏前状态
-        self._close_handler: Optional[Callable[[], bool]] = None
         self._size_constraints: Optional[Dict[str, int]] = None  # {"min_width", "min_height", "max_width", "max_height"}
         self._cursor_override: Optional[CursorType] = None
         self._ime_cursor_cache: Optional[Tuple[int, int, int, int]] = None  # (x, y, w, h)（物理像素）
@@ -224,9 +222,6 @@ class WindowsWindow(IWindow):
         self._ime_purpose = ImePurpose.NORMAL
         # 本窗口持有的原生资源（替换/销毁时释放，避免句柄泄漏）
         self._owned_icon: Optional[int] = None  # HICON（仅限本窗口创建/加载的图标）
-        # 本窗口专属隐藏唤醒窗口（每实例唯一类名，销毁时释放并注销类）
-        self._wake_hwnd: Optional[int] = None
-        self._wake_class_name: Optional[str] = None
         # 帧调度守卫：已有动画帧定时器在途时重复 schedule_repaint 为 no-op
         self._frame_timer_active = False
         self._scale_factor = 1.0
@@ -304,7 +299,6 @@ class WindowsWindow(IWindow):
             return
         self._destroyed = True
         hwnd = self._hwnd
-        self._destroy_wake_window()
         self._release_window_resources()
         user32.DestroyWindow(hwnd)
         self._hwnd = None
@@ -335,12 +329,12 @@ class WindowsWindow(IWindow):
                 logger.debug("DestroyIcon failed", exc_info=True)
         self._owned_icon = h_icon or None
 
-    def register_root_component(self, component: Any):
+    def register_root_component(self, component: IRootHost):
         """
         注册窗口的根组件
 
         Args:
-            component: 根组件（通常是Window对象）
+            component: 根组件（实现 IRootHost，通常是 Window 对象）
         """
         self._root_component = component
 
@@ -639,14 +633,6 @@ class WindowsWindow(IWindow):
                 return 60
             return int(refresh_rate)
         return 60
-
-    def get_refresh_rate(self) -> int:
-        """获取屏幕刷新率
-
-        Returns:
-            刷新率（Hz），例如 60、120、144 等。失败时返回默认值 60
-        """
-        return self.get_monitor_refresh_rate()
 
     # === IME ===
 
@@ -1122,26 +1108,7 @@ class WindowsWindow(IWindow):
             logger.error("Error checking title bar visibility: %s", e)
             return True
 
-    # === 关闭/约束/焦点 ===
-
-    def set_close_handler(self, handler: Callable[[], bool]):
-        """设置窗口关闭处理器（IWindow 契约存储；由 UI 层在 WINDOW_CLOSE 时调用）
-
-        WM_CLOSE 仍转换为 WINDOW_CLOSE 事件；UI 层 Window.handle_event 在关闭前
-        同步调用该 handler，返回 False 则阻止关闭。真实窗口与 headless 路径
-        共用同一判定，避免平台层与 UI 层重复调用。
-
-        Args:
-            handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
-        """
-        self._close_handler = handler
-        logger.debug("Close handler registered for window %s", self._hwnd)
-
-    def remove_close_handler(self):
-        """移除窗口关闭处理器"""
-        if self._close_handler is not None:
-            self._close_handler = None
-            logger.debug("Close handler removed for window %s", self._hwnd)
+    # === 约束/焦点 ===
 
     def set_size_constraints(
         self, min_width: int = 0, min_height: int = 0, max_width: int = 0, max_height: int = 0
@@ -1566,148 +1533,8 @@ class WindowsWindow(IWindow):
         shell32.DragAcceptFiles(self._hwnd, bool(enabled))
         self._file_drop_enabled = bool(enabled)
 
-    # === 事件循环 ===
-
-    def create_message_pump(self):
-        """
-        创建平台消息泵函数和唤醒函数
-
-        ✅ 新架构：平台层提供消息泵和唤醒函数，主循环在核心层
-
-        Returns:
-            tuple: (message_pump, wake_func, drain_func)
-                   - message_pump: 消息泵函数，返回 bool 表示是否继续运行
-                   - wake_func: 唤醒函数，用于唤醒阻塞的 GetMessageW
-                   - drain_func: 非阻塞排空函数，使用 PeekMessageW 批量获取消息
-        """
-
-        # ✅ 本窗口专属隐藏唤醒窗口（每实例唯一类名；销毁时释放并注销）
-        WM_WAKEUP = 0x0400 + 100  # 自定义唤醒消息
-
-        def wake_func():
-            """
-            唤醒函数 - 被核心层调用
-
-            通过向隐藏窗口发送消息来唤醒阻塞的 GetMessageW
-            """
-            if self._wake_hwnd:
-                # 发送唤醒消息（PostMessage 是异步的，不会阻塞）
-                user32.PostMessageW(self._wake_hwnd, WM_WAKEUP, 0, 0)
-
-        def message_pump() -> bool:
-            """
-            平台消息泵函数（恢复 GetMessageW + 唤醒机制）
-
-            职责：
-            1. 等待平台消息（使用阻塞的 GetMessageW）
-            2. 分发消息到 window_proc
-            3. 返回是否继续运行
-
-            ✅ 阻塞设计：低CPU占用，只在有消息时唤醒
-            ✅ 依赖唤醒机制：通过 wake_func 唤醒阻塞的 GetMessageW
-            """
-            # 首次调用时创建唤醒窗口
-            if self._wake_hwnd is None:
-                self._create_wake_window()
-
-            msg = wintypes.MSG()
-
-            # ✅ 使用阻塞的 GetMessageW 等待下一条消息
-            # 依赖 wake_func 来唤醒（当定时器回调提交时）
-            result = user32.GetMessageW(byref(msg), None, 0, 0)
-
-            if result == 0:  # WM_QUIT
-                self._destroy_wake_window()
-                return False
-
-            if result == -1:  # Error
-                logger.error("GetMessageW failed: %s", kernel32.GetLastError())
-                self._destroy_wake_window()
-                return False
-
-            # 忽略唤醒消息（不需要处理）
-            if msg.message == WM_WAKEUP:
-                # ✅ 重要：唤醒后立即处理所有待处理的消息，包括可能生成的WM_PAINT
-                # 使用 PeekMessage 非阻塞地获取所有消息
-                while user32.PeekMessageW(byref(msg), None, 0, 0, 1):
-                    if msg.message == WM_WAKEUP:
-                        # 移除并忽略后续的唤醒消息
-                        user32.TranslateMessage(byref(msg))
-                        user32.DispatchMessageW(byref(msg))
-                        continue
-
-                    # 处理其他消息
-                    user32.TranslateMessage(byref(msg))
-                    user32.DispatchMessageW(byref(msg))
-
-                return True
-
-            # 分发消息（触发 window_proc）
-            user32.TranslateMessage(byref(msg))
-            user32.DispatchMessageW(byref(msg))
-
-            return True
-
-        def drain_func() -> bool:
-            """
-            非阻塞排空函数 - 使用 PeekMessageW 批量获取并分发所有待处理消息
-
-            ✅ 用于事件循环 inner loop：在 UI 回调批次之间快速排空平台消息，
-            避免 wake_func + GetMessageW 的两次内核切换开销。
-
-            Returns:
-                是否处理了任何消息
-            """
-            if self._wake_hwnd is None:
-                self._create_wake_window()
-
-            msg = wintypes.MSG()
-            processed = 0
-            # PM_REMOVE = 1：取出并移除消息
-            while user32.PeekMessageW(byref(msg), None, 0, 0, 1):
-                if msg.message == WM_WAKEUP:
-                    # 忽略唤醒消息（已无阻塞的 GetMessageW 需要唤醒）
-                    continue
-                user32.TranslateMessage(byref(msg))
-                user32.DispatchMessageW(byref(msg))
-                processed += 1
-            return processed > 0
-
-        return message_pump, wake_func, drain_func
-
-    def _create_wake_window(self):
-        """创建本窗口专属的隐藏唤醒窗口（每实例唯一类名，幂等）
-
-        历史缺陷：类名进程级固定（"TinyGUIWakeWindow"），第二次 run()/多窗口时
-        RegisterClassExW 失败被静默忽略 → wake_func 永久 no-op，定时器回调停摆。
-        现在类名含实例 id，注册/建窗失败记录 error，并在窗口销毁时释放 + 注销类。
-        """
-        if self._wake_hwnd:
-            return self._wake_hwnd
-
-        class_name = f"TinyGUIWakeWindow_{id(self)}"
-
-        wake_hwnd, _ = create_message_window(class_name)
-        if not wake_hwnd:
-            logger.error("Failed to create wake message window (class=%s)", class_name)
-            return None
-
-        self._wake_hwnd = wake_hwnd
-        self._wake_class_name = class_name
-        return wake_hwnd
-
-    def _destroy_wake_window(self):
-        """销毁唤醒窗口并注销其窗口类（幂等）"""
-        if self._wake_hwnd:
-            user32.DestroyWindow(self._wake_hwnd)
-            self._wake_hwnd = None
-        if self._wake_class_name:
-            user32.UnregisterClassW(self._wake_class_name, kernel32.GetModuleHandleW(None))
-            self._wake_class_name = None
-
-    def post_quit_message(self, code: int = 0):
-        """发送退出消息"""
-        user32.PostQuitMessage(code)
+    # 消息循环已移至 WindowsMessageLoop（platform/windows/message_loop.py）；
+    # 本类只负责窗口级消息转换与 WndProc 路由。
 
     # ==================== WndProc 派发（由 WindowsWindowManager 路由调用）====================
 
@@ -1733,14 +1560,10 @@ class WindowsWindow(IWindow):
             event = self._convert_message_to_event(msg, wparam, lparam)
 
             if event:
-                # 第3步：找到根组件
+                # 第3步：找到根组件，经 IRootHost 投递到 UI 事件循环
                 root = self._root_component
                 if root:
-                    # ✅ 统一消息处理：将事件处理包装成回调，提交到窗口级别的事件循环
-                    # 这样所有事件（平台+组件）都通过同一个队列在主线程按顺序处理
-                    # ✅ 使用窗口自己的 event_loop，而不是全局的
-                    if hasattr(root, "event_loop"):
-                        root.event_loop.post_event(lambda e=event, r=root: r.handle_event(e))
+                    root.dispatch_event(event)
 
                     # 返回0表示已接收（实际处理在下一轮循环）
                     return 0
@@ -1793,7 +1616,7 @@ class WindowsWindow(IWindow):
         elif msg == 0x02A3:
             self._tracking_mouse_leave = False
             root = self._root_component
-            if root and hasattr(root, "on_pointer_leave"):
+            if root:
                 root.on_pointer_leave()
             return 0
 
@@ -1803,7 +1626,7 @@ class WindowsWindow(IWindow):
         elif msg == 0x0215:
             if lparam != self._hwnd:
                 root = self._root_component
-                if root and hasattr(root, "on_capture_lost"):
+                if root:
                     root.on_capture_lost()
             return None  # 继续默认处理
 
@@ -1923,7 +1746,7 @@ class WindowsWindow(IWindow):
     def _handle_wm_paint(self) -> Optional[int]:
         """WM_PAINT：由根组件立即处理（必须 EndPaint 验证区域）。"""
         root = self._root_component
-        if root and hasattr(root, "on_paint_requested"):
+        if root:
             root.on_paint_requested(self._hwnd)
         else:
             # 没有根组件：交给 DefWindowProc（会调用 EndPaint 验证区域）
@@ -1942,11 +1765,11 @@ class WindowsWindow(IWindow):
         if wparam == ANIMATION_TIMER_ID:
             user32.KillTimer(self._hwnd, ANIMATION_TIMER_ID)
             self._frame_timer_active = False
-            if root and hasattr(root, "on_animation_timer"):
+            if root:
                 root.on_animation_timer()
             else:
                 user32.InvalidateRect(self._hwnd, None, False)
-        elif root and hasattr(root, "on_timer"):
+        elif root:
             root.on_timer(wparam)
 
     def _on_ime_message(self, msg: int, wparam: int) -> Tuple[bool, Optional[int]]:
@@ -2012,7 +1835,6 @@ class WindowsWindow(IWindow):
 
     def _cleanup_after_destroy(self) -> None:
         """WM_DESTROY 的窗口级清理（释放原生资源、状态标量、路由注册；幂等）。"""
-        self._destroy_wake_window()
         self._release_window_resources()
         self._frame_timer_active = False
         self._drag_regions = None
@@ -2029,8 +1851,8 @@ class WindowsWindow(IWindow):
         复用 _dispatch_message 中的入队逻辑。
         """
         root = self._root_component
-        if root and hasattr(root, "event_loop"):
-            root.event_loop.post_event(lambda e=event, r=root: r.handle_event(e))
+        if root:
+            root.dispatch_event(event)
 
     def _check_monitor_changed(self):
         """检查窗口是否跨屏移动，变化时投递 MONITOR_CHANGED 事件

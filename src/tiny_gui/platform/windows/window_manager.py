@@ -501,7 +501,7 @@ class WindowsWindowManager:
        _build_monitor_info/_get_monitor_refresh_rate，全局光标查询
        get_cursor_position/is_mouse_button_pressed）
 
-    所有每窗口方法（含 create_window / 消息泵 / DPI / IME / 任务栏 / 状态等）
+    所有每窗口方法（含 create_window / DPI / IME / 任务栏 / 状态等）
     已迁移至 WindowsWindow，直接调用 Win32 API。
     """
 

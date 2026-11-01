@@ -76,18 +76,47 @@ class TestHeadlessWindowBehavior:
         assert window.restore_state(state) is True
         assert window.get_position() == (5, 6)
 
-    def test_message_pump_triplet(self):
-        window = self._window()
-        message_pump, wake_func, drain_func = window.create_message_pump()
-        assert message_pump() is True
-        assert drain_func() is False
-        wake_func()  # no-op 不应抛异常
-        window.post_quit_message(0)
-        assert message_pump() is False
-
     def test_handle_is_unique_int(self):
         assert isinstance(self._window().handle, int)
         assert self._window().handle != self._window().handle
+
+
+class TestMessageLoopContract:
+    """消息循环是进程/线程级资源，不再挂在 IWindow 上。"""
+
+    def test_headless_message_loop_class(self):
+        from tiny_gui.platform import IMessageLoop
+        from tiny_gui.platform.headless import HeadlessMessageLoop
+
+        assert issubclass(HeadlessMessageLoop, IMessageLoop)
+        assert not HeadlessMessageLoop.__abstractmethods__
+
+    def test_headless_message_loop_lifecycle(self):
+        from tiny_gui.platform.headless import HeadlessMessageLoop
+
+        loop = HeadlessMessageLoop()
+        assert loop.pump() is True
+        assert loop.drain() is False
+        loop.wake()
+        loop.stop()
+        assert loop.pump() is False
+        loop.close()
+        loop.close()
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="Windows 后端仅在 win32 参与")
+    def test_windows_message_loop_class_and_stop(self):
+        from tiny_gui.platform import IMessageLoop
+        from tiny_gui.platform.windows import WindowsMessageLoop
+
+        assert issubclass(WindowsMessageLoop, IMessageLoop)
+        assert not WindowsMessageLoop.__abstractmethods__
+
+        loop = WindowsMessageLoop()
+        try:
+            loop.stop()
+            assert loop.pump() is False
+        finally:
+            loop.close()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="需要 Windows 后端")

@@ -16,10 +16,8 @@ class _FakePlatformWindow:
     def __init__(self, *args, **kwargs):
         self.handle = 4242
         self.destroy_calls = 0
-        self.quit_calls = 0
         self.show_calls = 0
         self.set_icon_calls = 0
-        self.close_handler = None
         self.root_component = None
 
     def register_root_component(self, component):
@@ -35,20 +33,8 @@ class _FakePlatformWindow:
     def set_title_bar_visible(self, visible):
         pass
 
-    def create_message_pump(self):
-        return (lambda: False, lambda: None, lambda: False)
-
     def destroy(self):
         self.destroy_calls += 1
-
-    def post_quit_message(self, code=0):
-        self.quit_calls += 1
-
-    def set_close_handler(self, handler):
-        self.close_handler = handler
-
-    def remove_close_handler(self):
-        self.close_handler = None
 
     def set_size(self, width, height):
         pass
@@ -58,6 +44,26 @@ class _FakePlatformWindow:
 
     def get_dpi_scale(self):
         return 1.0
+
+
+class _FakeMessageLoop:
+    def __init__(self):
+        self.stop_calls = 0
+
+    def pump(self):
+        return False
+
+    def wake(self):
+        pass
+
+    def drain(self):
+        return False
+
+    def stop(self):
+        self.stop_calls += 1
+
+    def close(self):
+        pass
 
 
 class _FakeRenderer:
@@ -79,6 +85,7 @@ def _make_window():
     win._platform_window = fake_pw
     win.hwnd = fake_pw.handle
     win._renderer = fake_renderer
+    win._message_loop = _FakeMessageLoop()
     return win, fake_pw, fake_renderer
 
 
@@ -89,11 +96,12 @@ def _close_event():
 class TestCloseIdempotent:
     def test_close_twice_destroys_once(self):
         win, fake_pw, fake_renderer = _make_window()
+        message_loop = win._message_loop
         win.close()
         win.close()
 
         assert fake_pw.destroy_calls == 1
-        assert fake_pw.quit_calls == 1
+        assert message_loop.stop_calls == 1
         assert fake_renderer.cleanup_calls == [4242]
         assert win._platform_window is None
         assert win.hwnd is None
@@ -128,17 +136,17 @@ class TestCloseHandler:
         assert fake_pw.destroy_calls == 1
         assert win._platform_window is None
 
-    def test_handler_forwarded_to_platform_window(self):
+    def test_handler_kept_in_ui_layer(self):
+        """关闭策略归 UI 层：handler 只保存在 Window，不转发给平台窗口"""
         win, fake_pw, fake_renderer = _make_window()
 
         def handler():
             return True
 
         win.on_close(handler)
-        assert fake_pw.close_handler is handler
+        assert win._close_handler is handler
 
         win.remove_close_handler()
-        assert fake_pw.close_handler is None
         assert win._close_handler is None
 
     def test_removed_handler_restores_default_close(self):
@@ -163,15 +171,17 @@ class TestRunShutdownPath:
         win = Window(title="RunExit", width=200, height=150)
         fake_pw = _FakePlatformWindow()
         fake_renderer = _FakeRenderer()
+        fake_loop = _FakeMessageLoop()
         win._renderer = fake_renderer
 
         monkeypatch.setattr(window_mod, "PlatformWindow", lambda *a, **k: fake_pw)
+        monkeypatch.setattr(platform_mod, "get_message_loop", lambda: fake_loop)
         monkeypatch.setattr(win.event_loop, "run", lambda: None)
 
         win.run()
 
         assert fake_pw.destroy_calls == 1
-        assert fake_pw.quit_calls == 1
+        assert fake_loop.stop_calls == 1
         assert fake_renderer.shutdown_calls == 1
         assert system_shutdown_calls == [1]
         assert win._platform_window is None

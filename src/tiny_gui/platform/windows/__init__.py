@@ -5,7 +5,9 @@ Windows 平台实现层（内部，不对外暴露；UI 层通过 platform 包�
 - system.py：WindowsSystem（ISystem 实现，聚合系统服务子模块 + 委托 WindowManager
   的进程级窗口无关方法：显示器/光标）
 - window.py：WindowsWindow（IWindow 实现，构造即建窗，直接调用 Win32 API，
-  持有全部每窗口状态；含 create_message_pump/post_quit_message）
+  持有全部每窗口状态）
+- message_loop.py：WindowsMessageLoop（IMessageLoop 实现，线程消息循环 +
+  隐藏唤醒窗口；进程级单例）
 - window_manager.py：WindowsWindowManager（内部助手：窗口类注册、WndProc 路由、
   共享 COM 资源、进程级显示器/光标方法）
 - d2d_renderer.py：D2DRenderer（Direct2D DC 渲染器，单层，Win7 兼容）
@@ -15,10 +17,11 @@ Windows 平台实现层（内部，不对外暴露；UI 层通过 platform 包�
   按 TINY_GUI_RENDERER 选择 dcomp/d2d，默认自动探测 + 失败回退）
 - font_fallback.py：Windows 字体回退（DirectWrite 系统字体集）
 
-抽象接口定义在父包 tiny_gui.platform 中（ISystem / IWindow / IRenderer）。
+抽象接口定义在父包 tiny_gui.platform 中（ISystem / IWindow / IMessageLoop / IRenderer）。
 """
 
 from ..capabilities import BackendCapabilities
+from .message_loop import WindowsMessageLoop
 from .renderer_factory import WindowsRendererFactory
 from .system import WindowsSystem
 from .window import WindowsWindow, shutdown_window_manager
@@ -58,6 +61,7 @@ __all__ = [
     "WindowsSystem",
     "WindowsWindow",
     "WindowsWindowManager",
+    "WindowsMessageLoop",
     "WindowsRendererFactory",
     "shutdown_window_manager",
     "get_backend_capabilities",

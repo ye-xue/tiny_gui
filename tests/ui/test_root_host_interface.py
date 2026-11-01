@@ -9,6 +9,7 @@
 
 from pathlib import Path
 
+from tiny_gui.core.events import EventType, WindowEvent, WindowInputEvent
 from tiny_gui.platform import IRootHost
 from tiny_gui.ui import Window
 
@@ -39,6 +40,18 @@ class TestRootHostInterface:
         win.on_paint_requested(123)
 
         assert calls == [123]
+
+    def test_dispatch_event_posts_to_event_loop(self):
+        win = Window(title="Host", width=200, height=150)
+        received = []
+        win.handle_event = lambda event: received.append(event)  # type: ignore[method-assign]
+        event = WindowInputEvent(EventType.WINDOW_CLOSE, WindowEvent())
+
+        win.dispatch_event(event)
+        assert received == []
+
+        win.event_loop.process_events()
+        assert received == [event]
 
     def test_on_animation_timer_resets_flag_and_invalidates(self):
         win = Window(title="Host", width=200, height=150)

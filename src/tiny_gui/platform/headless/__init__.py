@@ -1,7 +1,7 @@
 """无头（Headless）测试后端
 
-完整实现 ``IGraphicsContext`` / ``IRenderer`` / ``IWindow`` / ``ISystem`` 四套平台抽象接口的
-纯 Python 桩实现，用于在无需启动真实图形窗口、不依赖具体操作系统平台的环境下进行
+完整实现 ``IGraphicsContext`` / ``IRenderer`` / ``IWindow`` / ``ISystem`` / ``IMessageLoop``
+五套平台抽象接口的纯 Python 桩实现，用于在无需启动真实图形窗口、不依赖具体操作系统平台的环境下进行
 界面相关的测试。
 
 设计目标：
@@ -15,8 +15,8 @@
 模块结构：
 - ``context``  — ``HeadlessGraphicsContext`` + ``HeadlessPath``
 - ``renderer`` — ``HeadlessRenderer``（IRenderer 桩）+ ``HeadlessLayeredRenderer``
-  （分层协议测试模拟器：supports_layers=True，仅模拟组 diff / 脏状态 / 提交计数）
 - ``window``   — ``HeadlessWindow``（IWindow 桩）
+- ``message_loop`` — ``HeadlessMessageLoop``（IMessageLoop 桩，非阻塞）
 - ``system``   — ``HeadlessSystem`` + 子接口桩（ISystem 桩）
 - ``runner``   — ``HeadlessRunner``（测试运行器）
 
@@ -48,6 +48,7 @@
 
 from ..capabilities import BackendCapabilities
 from .context import HeadlessGraphicsContext, HeadlessPath
+from .message_loop import HeadlessMessageLoop
 from .renderer import HeadlessLayeredRenderer, HeadlessRenderer
 from .runner import HeadlessRunner
 from .system import (
@@ -105,6 +106,7 @@ __all__ = [
     "get_backend_capabilities",
     "HeadlessGraphicsContext",
     "HeadlessPath",
+    "HeadlessMessageLoop",
     "HeadlessRenderer",
     "HeadlessLayeredRenderer",
     "HeadlessWindow",

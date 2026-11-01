@@ -31,7 +31,7 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Union
 
 from .keys import HotkeyModifiers, Key
-from .window import MonitorInfo
+from .window import IWindow, MonitorInfo
 
 if TYPE_CHECKING:
     from ..core.graphics import Color
@@ -324,22 +324,34 @@ class IClipboard(ABC):
 
 
 class ISystemDialogs(ABC):
-    """系统对话框抽象接口（文件对话框 + 确认对话框，均为模态）"""
+    """系统对话框抽象接口（文件对话框 + 确认对话框，均为模态）
+
+    ``owner`` 是本次对话框的宿主窗口（``IWindow``）：对话框只在 owner 窗口上
+    模态，不保存到进程单例。无窗口场景传 ``None``。
+    """
 
     @abstractmethod
-    def set_owner_window(self, window_handle):
-        """设置宿主窗口句柄（作为模态对话框的父窗口）"""
-        pass
-
-    @abstractmethod
-    def show_confirm(self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE) -> bool:
+    def show_confirm(
+        self,
+        title: str,
+        message: str,
+        icon: NotificationIcon = NotificationIcon.NONE,
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> bool:
         """显示确认对话框，返回用户是否确认"""
         pass
 
     @abstractmethod
     def open_file(
-        self, title: str = "打开文件", filters: Optional[list] = None, initial_dir: str = "", multi_select: bool = False
-    ):
+        self,
+        title: str = "打开文件",
+        filters: Optional[list] = None,
+        initial_dir: str = "",
+        multi_select: bool = False,
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> Optional[Union[str, List[str]]]:
         """打开文件选择对话框
 
         Returns:
@@ -355,12 +367,20 @@ class ISystemDialogs(ABC):
         initial_dir: str = "",
         default_extension: str = "",
         default_filename: str = "",
+        *,
+        owner: Optional[IWindow] = None,
     ) -> Optional[str]:
         """打开保存文件对话框，取消返回 None"""
         pass
 
     @abstractmethod
-    def open_folder(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
+    def open_folder(
+        self,
+        title: str = "选择文件夹",
+        initial_dir: str = "",
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> Optional[str]:
         """打开文件夹选择对话框，取消返回 None"""
         pass
 
@@ -571,7 +591,7 @@ class ISystem(ABC):
         system = get_system()
         system.tray.show()                       # 托盘（子模块）
         system.clipboard.set_text(...)           # 剪贴板（子模块）
-        system.dialogs.open_file(...)            # 对话框（子模块）
+        system.dialogs.open_file(..., owner=w)   # 对话框（owner 为 IWindow）
         system.hotkeys.register(...)             # 全局快捷键（子模块）
         system.theme.is_dark_mode()              # 系统主题（子模块）
 

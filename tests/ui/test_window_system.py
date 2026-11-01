@@ -157,16 +157,3 @@ class TestWindowBindTray:
 
             kwargs = system_mock.tray.init.call_args.kwargs
             assert kwargs["icon"] == "/path/to/icon.ico"
-
-    def test_bind_tray_syncs_dialog_owner_when_hwnd_exists(self, reset_system_singleton):
-        """窗口已创建时 bind_tray 应同步对话框宿主句柄"""
-        win = Window(title="MyApp", width=100, height=100)
-        # 模拟窗口已创建
-        win.hwnd = 12345
-        with mock.patch("tiny_gui.platform.get_system") as get_sys:
-            system_mock = get_sys.return_value
-            system_mock.tray = mock.MagicMock()
-            system_mock.dialogs = mock.MagicMock()
-            win.bind_tray()
-
-            system_mock.dialogs.set_owner_window.assert_called_once_with(12345)

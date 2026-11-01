@@ -10,7 +10,7 @@
   使 ``get_system()`` 返回 headless 实例——用于测试 ``Window.system`` / ``bind_tray`` 等。
 """
 
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, Union
 
 from ...core.events import ImePurpose  # noqa: F401  (保持导入稳定)
 from ...core.graphics import Color, Rect
@@ -30,7 +30,7 @@ from ..system import (
     SystemThemeInfo,
     TrayMenuItem,
 )
-from ..window import MonitorInfo
+from ..window import IWindow, MonitorInfo
 
 
 class HeadlessTray(ISystemTray):
@@ -193,25 +193,33 @@ class HeadlessDialogs(ISystemDialogs):
 
     def __init__(self):
         self.calls: List[dict] = []
-        self._owner_handle: Any = None
         # 可配置的返回值
         self.confirm_result: bool = True
-        self.open_file_result: Any = None
+        self.open_file_result: Optional[Union[str, List[str]]] = None
         self.save_file_result: Optional[str] = "dummy.txt"
         self.open_folder_result: Optional[str] = "C:\\dummy"
 
-    def set_owner_window(self, window_handle):
-        self._owner_handle = window_handle
-        self.calls.append({"method": "set_owner_window"})
-
-    def show_confirm(self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE) -> bool:
-        self.calls.append({"method": "show_confirm", "title": title, "message": message})
+    def show_confirm(
+        self,
+        title: str,
+        message: str,
+        icon: NotificationIcon = NotificationIcon.NONE,
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> bool:
+        self.calls.append({"method": "show_confirm", "title": title, "message": message, "owner": owner})
         return self.confirm_result
 
     def open_file(
-        self, title: str = "打开文件", filters: Optional[list] = None, initial_dir: str = "", multi_select: bool = False
-    ):
-        self.calls.append({"method": "open_file", "title": title, "multi_select": multi_select})
+        self,
+        title: str = "打开文件",
+        filters: Optional[list] = None,
+        initial_dir: str = "",
+        multi_select: bool = False,
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> Optional[Union[str, List[str]]]:
+        self.calls.append({"method": "open_file", "title": title, "multi_select": multi_select, "owner": owner})
         return self.open_file_result
 
     def save_file(
@@ -221,12 +229,20 @@ class HeadlessDialogs(ISystemDialogs):
         initial_dir: str = "",
         default_extension: str = "",
         default_filename: str = "",
+        *,
+        owner: Optional[IWindow] = None,
     ) -> Optional[str]:
-        self.calls.append({"method": "save_file", "title": title})
+        self.calls.append({"method": "save_file", "title": title, "owner": owner})
         return self.save_file_result
 
-    def open_folder(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
-        self.calls.append({"method": "open_folder", "title": title})
+    def open_folder(
+        self,
+        title: str = "选择文件夹",
+        initial_dir: str = "",
+        *,
+        owner: Optional[IWindow] = None,
+    ) -> Optional[str]:
+        self.calls.append({"method": "open_folder", "title": title, "owner": owner})
         return self.open_folder_result
 
 

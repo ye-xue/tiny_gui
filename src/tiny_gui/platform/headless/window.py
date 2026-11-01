@@ -7,8 +7,7 @@
 - **状态记录**：所有 mutating 方法更新对应 Python 属性并追加到 ``self.calls``，便于断言。
 - **回调注入点**：``_on_resized`` / ``_on_update_request`` 由 ``HeadlessRunner`` 注入，
   使 ``set_size`` / ``update`` / ``invalidate_rect`` 能驱动 ``Window`` 帧调度。
-- **非阻塞消息泵**：``create_message_pump`` 返回 no-op 三元组，``post_quit_message`` 仅置位
-  ``_quit_requested``，避免测试进入阻塞消息循环。
+- **消息循环**：由 ``HeadlessMessageLoop`` 提供非阻塞桩，窗口本身不持有循环状态。
 - **handle 哨兵**：类级自增整数，赋给 ``Window.hwnd`` 作为标识符。
 """
 
@@ -17,7 +16,7 @@ from typing import Any, Callable, List, Optional
 from ...core.events import ImePurpose
 from ...core.graphics import Rect
 from ..rendering import IGraphicsContext, IRenderer  # noqa: F401  (类型注解用)
-from ..window import CursorType, IWindow, MonitorInfo, TaskbarProgressState, WindowState
+from ..window import CursorType, IRootHost, IWindow, MonitorInfo, TaskbarProgressState, WindowState
 
 
 class HeadlessWindow(IWindow):
@@ -47,7 +46,7 @@ class HeadlessWindow(IWindow):
         # === 标识与根组件 ===
         self._hwnd: int = HeadlessWindow._next_handle
         HeadlessWindow._next_handle += 1
-        self._root_component: Any = None
+        self._root_component: Optional[IRootHost] = None
         self._icon_path: Optional[str] = icon_path
 
         # === 状态字段（对标 WindowsWindow 的标量属性）===
@@ -67,7 +66,6 @@ class HeadlessWindow(IWindow):
         self._scale_factor: float = 1.0
         self._cursor: Optional[CursorType] = None
         self._cursor_override: Optional[CursorType] = None
-        self._close_handler: Optional[Callable[[], bool]] = None
         self._size_constraints: Optional[dict] = None
         self._drag_regions: Optional[List[Rect]] = None
         self._file_drop_enabled: bool = False
@@ -82,10 +80,6 @@ class HeadlessWindow(IWindow):
         self._ime_allowed: bool = True
         self._ime_purpose: ImePurpose = ImePurpose.NORMAL
         self._ime_cursor_cache: Optional[tuple] = None
-
-        # === 事件循环 ===
-        self._quit_requested: bool = False
-        self._quit_code: int = 0
 
         # === 调用记录（供断言） ===
         self.calls: List[dict] = []
@@ -122,7 +116,7 @@ class HeadlessWindow(IWindow):
         self._visible = False
         self._record("destroy")
 
-    def register_root_component(self, component: Any):
+    def register_root_component(self, component: IRootHost):
         self._root_component = component
         self._record("register_root_component")
 
@@ -195,9 +189,6 @@ class HeadlessWindow(IWindow):
         return self._dpi_scale
 
     def get_monitor_refresh_rate(self) -> int:
-        return self._refresh_rate
-
-    def get_refresh_rate(self) -> int:
         return self._refresh_rate
 
     def set_scale_factor(self, scale: float):
@@ -295,14 +286,6 @@ class HeadlessWindow(IWindow):
         return self._topmost
 
     # ==================== 关闭/约束/焦点 ====================
-
-    def set_close_handler(self, handler: Callable[[], bool]):
-        self._close_handler = handler
-        self._record("set_close_handler")
-
-    def remove_close_handler(self):
-        self._close_handler = None
-        self._record("remove_close_handler")
 
     def set_size_constraints(
         self, min_width: int = 0, min_height: int = 0, max_width: int = 0, max_height: int = 0
@@ -434,42 +417,11 @@ class HeadlessWindow(IWindow):
         self._file_drop_enabled = enabled
         self._record("enable_file_drop", enabled=enabled)
 
-    # ==================== 事件循环 ====================
-
-    def create_message_pump(self):
-        """返回非阻塞消息泵三元组。
-
-        - ``message_pump``: 立即返回 True（继续），quit 后返回 False
-        - ``wake_func``: no-op
-        - ``drain_func``: 立即返回 False（无待处理消息）
-        """
-
-        def message_pump() -> bool:
-            return not self._quit_requested
-
-        def wake_func():
-            pass
-
-        def drain_func() -> bool:
-            return False
-
-        self._record("create_message_pump")
-        return (message_pump, wake_func, drain_func)
-
-    def post_quit_message(self, code: int = 0):
-        self._quit_requested = True
-        self._quit_code = code
-        self._record("post_quit_message", code=code)
-
     # ==================== 测试辅助访问 ====================
 
     @property
-    def root_component(self) -> Any:
+    def root_component(self) -> Optional[IRootHost]:
         return self._root_component
-
-    @property
-    def quit_requested(self) -> bool:
-        return self._quit_requested
 
     @property
     def cursor(self) -> Optional[CursorType]:

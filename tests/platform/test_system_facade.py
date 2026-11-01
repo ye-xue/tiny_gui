@@ -114,7 +114,7 @@ class TestSubInterfaceAbstractMethods:
 
     def test_isystem_dialogs_abstract_methods(self):
         abs_methods = _abstract_method_names(ISystemDialogs)
-        expected = {"set_owner_window", "show_confirm", "open_file", "save_file", "open_folder"}
+        expected = {"show_confirm", "open_file", "save_file", "open_folder"}
         assert expected.issubset(abs_methods), f"missing: {expected - abs_methods}"
 
     def test_iautostart_is_abstract(self):

@@ -2,9 +2,8 @@
 每窗口的平台抽象接口
 
 IWindow 是绑定到具体窗口句柄的抽象接口。每个实例都对应一个具体窗口，
-方法中不再需要传入 window_handle 参数。除每窗口操作外，IWindow 还包含
-窗口相关的进程级方法（create_message_pump / post_quit_message），用于驱动
-本窗口的事件循环。
+方法中不再需要传入 window_handle 参数。消息循环是线程/进程级资源，
+由 ``IMessageLoop``（``get_message_loop()``）提供，不属于 IWindow。
 
 本模块同时定义窗口相关的平台无关数据类型：
 - CursorType：鼠标光标形状枚举（IWindow.set_cursor 的参数类型）
@@ -22,10 +21,10 @@ IWindow 是绑定到具体窗口句柄的抽象接口。每个实例都对应一
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Callable, List, Optional
+from typing import Any, List, Optional
 
 from ..core import Rect
-from ..core.events import ImePurpose
+from ..core.events import Event, ImePurpose
 
 # ==================== 窗口相关数据类型 ====================
 
@@ -111,6 +110,7 @@ class IRootHost(ABC):
     平台层只通过这些方法驱动 UI，不触碰任何 UI 私有状态
     （如 ``_frame_scheduled`` / ``_on_paint`` / ``_on_timer``）：
 
+    - 平台事件投递：``dispatch_event``
     - 绘制请求（WM_PAINT）：``on_paint_requested``
     - 动画帧定时器（模拟 VSync）：``on_animation_timer``
     - 通用定时器：``on_timer``
@@ -119,6 +119,15 @@ class IRootHost(ABC):
 
     由 ``ui.window.Window`` 实现；headless 及其他后端通过同一接口接入。
     """
+
+    @abstractmethod
+    def dispatch_event(self, event: Event) -> None:
+        """将平台事件投递到 UI 事件循环（异步处理）
+
+        平台层只负责消息转换与投递；事件与组件事件的先后顺序由 UI 层的
+        单一事件队列保证。实现不得直接调用 ``handle_event``。
+        """
+        pass
 
     @abstractmethod
     def on_paint_requested(self, hwnd: Any) -> None:
@@ -151,7 +160,8 @@ class IWindow(ABC):
 
     实例在构造时已绑定窗口句柄，方法中不再需要 window_handle 参数。
     对应原 IWindowManager 中带 window_handle/hwnd 参数的每窗口方法（已移除，
-    由 IWindow 接管）。
+    由 IWindow 接管）。窗口销毁由 ``destroy()`` 完成；消息循环退出由
+    ``IMessageLoop.stop()`` 负责，二者不属于同一生命周期。
     """
 
     @property
@@ -178,14 +188,14 @@ class IWindow(ABC):
         pass
 
     @abstractmethod
-    def register_root_component(self, component: Any):
+    def register_root_component(self, component: IRootHost):
         """注册窗口的根组件
 
         平台层在收到需要分发给根组件的事件（鼠标、键盘、绘制等）时，
         通过此映射找到对应的根组件并调用其事件处理方法。
 
         Args:
-            component: 根组件（通常是 Window 对象）
+            component: 根组件（实现 ``IRootHost``，通常是 Window 对象）
         """
         pass
 
@@ -335,15 +345,6 @@ class IWindow(ABC):
 
         Returns:
             刷新率(Hz)，如60, 120, 144等
-        """
-        pass
-
-    @abstractmethod
-    def get_refresh_rate(self) -> int:
-        """获取屏幕刷新率
-
-        Returns:
-            刷新率（Hz），例如 60、120、144 等。失败时返回默认值 60
         """
         pass
 
@@ -505,21 +506,7 @@ class IWindow(ABC):
         """
         pass
 
-    # === 关闭/约束/焦点 ===
-
-    @abstractmethod
-    def set_close_handler(self, handler: Callable[[], bool]):
-        """设置窗口关闭处理器
-
-        Args:
-            handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
-        """
-        pass
-
-    @abstractmethod
-    def remove_close_handler(self):
-        """移除窗口关闭处理器"""
-        pass
+    # === 约束/焦点 ===
 
     @abstractmethod
     def set_size_constraints(
@@ -780,30 +767,5 @@ class IWindow(ABC):
 
         Args:
             enabled: True 启用，False 禁用
-        """
-        pass
-
-    # === 事件循环 ===
-
-    @abstractmethod
-    def create_message_pump(self):
-        """创建平台消息泵函数和唤醒函数
-
-        驱动本窗口的事件循环。返回的三个函数由核心层 EventLoop 调用：
-        - message_pump: 阻塞获取并分发下一条平台消息，返回 False 表示收到退出消息
-        - wake_func: 唤醒阻塞的消息获取（用于定时器回调提交后唤醒）
-        - drain_func: 非阻塞排空所有待处理消息（事件循环 inner loop 批量处理）
-
-        Returns:
-            tuple: (message_pump, wake_func, drain_func)
-        """
-        pass
-
-    @abstractmethod
-    def post_quit_message(self, code: int = 0):
-        """投递退出消息，结束本窗口事件循环
-
-        Args:
-            code: 退出码，默认 0
         """
         pass

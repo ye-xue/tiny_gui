@@ -12,9 +12,7 @@ class TestEventLoopLifecycle:
         loop = EventLoop()
         assert loop._running is False
         assert loop._task_queue == []
-        assert loop._platform_message_pump is None
-        assert loop._platform_wake_func is None
-        assert loop._platform_drain_func is None
+        assert loop._platform_message_loop is None
         assert loop._processed_count == 0
 
     def test_start_sets_running(self):
@@ -86,94 +84,96 @@ class TestEventLoopLifecycle:
         stats = loop.get_stats()
         assert stats["queue_size"] == 2
 
-    def test_platform_message_pump_set(self):
+    def test_platform_message_loop_set(self):
         loop = EventLoop()
 
-        def pump():
-            return None
+        class _Loop:
+            def pump(self):
+                return True
 
-        def wake():
-            return None
+            def wake(self):
+                pass
 
-        loop.set_platform_message_pump(pump, wake)
-        assert loop._platform_message_pump is pump
-        assert loop._platform_wake_func is wake
+            def drain(self):
+                return False
 
-    def test_platform_message_pump_set_no_wake(self):
+        platform_loop = _Loop()
+        loop.set_platform_message_loop(platform_loop)
+        assert loop._platform_message_loop is platform_loop
+
+    def test_run_without_platform_loop_raises(self):
         loop = EventLoop()
+        try:
+            loop.run()
+        except RuntimeError as exc:
+            assert "set_platform_message_loop" in str(exc)
+        else:
+            raise AssertionError("run() should require a platform message loop")
 
-        def pump():
-            return None
-
-        loop.set_platform_message_pump(pump)
-        assert loop._platform_message_pump is pump
-        assert loop._platform_wake_func is None
-        assert loop._platform_drain_func is None
-
-    def test_platform_message_pump_set_with_drain(self):
-        loop = EventLoop()
-
-        def pump():
-            return None
-
-        def drain():
-            return False
-
-        loop.set_platform_message_pump(pump, drain_func=drain)
-        assert loop._platform_message_pump is pump
-        assert loop._platform_drain_func is drain
-
-    def test_run_uses_drain_func_between_batches(self):
-        """验证 run() inner loop 在批次间调用 drain_func 而非 wake_func + message_pump"""
+    def test_run_uses_drain_between_batches(self):
+        """验证 run() inner loop 在批次间调用 drain() 而非 wake()"""
         loop = EventLoop()
         call_log = []
 
-        pump_calls = [0]
+        class _Loop:
+            def __init__(self):
+                self.pump_calls = 0
 
-        def pump():
-            pump_calls[0] += 1
-            call_log.append("pump")
-            # 第 3 次 pump 返回 False 退出循环
-            return pump_calls[0] < 3
+            def pump(self):
+                self.pump_calls += 1
+                call_log.append("pump")
+                return self.pump_calls < 3
 
-        def wake():  # inner loop 不应调用
-            call_log.append("wake")
+            def wake(self):
+                call_log.append("wake")
 
-        def drain():
-            call_log.append("drain")
-            return False
+            def drain(self):
+                call_log.append("drain")
+                return False
 
         # 提交超过 max_batch 的事件，触发 inner loop 多批次
-        # 注意：post_event 在 set_platform_message_pump 之前调用，不会触发 wake
+        # post_event 在 set_platform_message_loop 之前调用，不会触发 wake
         for _ in range(70):
             loop.post_event(lambda: None)
 
-        loop.set_platform_message_pump(pump, wake, drain)
+        loop.set_platform_message_loop(_Loop())
         loop.run()
 
-        # drain 应被调用至少一次（70 个事件，max_batch=64，剩余 6 个触发第二批）
         assert "drain" in call_log
-        # wake 不应被调用（post_event 时 wake_func 还未设置，run inner loop 用 drain）
         assert "wake" not in call_log
 
-    def test_post_event_calls_wake_func(self):
+    def test_post_event_calls_wake(self):
         loop = EventLoop()
         called = []
 
-        def wake():
-            called.append(True)
+        class _Loop:
+            def pump(self):
+                return False
 
-        loop.set_platform_message_pump(lambda: None, wake)
+            def wake(self):
+                called.append(True)
+
+            def drain(self):
+                return False
+
+        loop.set_platform_message_loop(_Loop())
         loop.post_event(lambda: None)
         assert len(called) == 1
 
-    def test_post_event_wake_func_exception_handled(self):
+    def test_post_event_wake_exception_handled(self):
         loop = EventLoop()
 
-        def bad_wake():
-            raise RuntimeError("wake error")
+        class _Loop:
+            def pump(self):
+                return False
 
-        loop.set_platform_message_pump(lambda: None, bad_wake)
+            def wake(self):
+                raise RuntimeError("wake error")
+
+            def drain(self):
+                return False
+
+        loop.set_platform_message_loop(_Loop())
         loop.post_event(lambda: None)
 
 

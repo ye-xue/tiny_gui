@@ -395,18 +395,18 @@ bg/border 可为 None）；自定义 `color` 时按同一比例用 `Color.mix` �
   组件→视觉组归因与保守脏区提示（`Window._layer_dirty_reports`）。
 - 后端选择为**惰性解析**（PEP 562 模块级 `__getattr__` + 注册表 `_BACKEND_SPECS`）：
   `import tiny_gui` 不触发解析；首次平台使用（别名访问 / `get_platform_backend()` /
-  `get_system()` / 创建 Window）才按候选链解析。
+  `get_system()` / `get_message_loop()` / 创建 Window）才按候选链解析。
 - `TINY_GUI_BACKEND` 支持逗号分隔候选链（如 `windows,headless`，从左到右尝试；
   `auto`/未设置为平台默认候选，非 Windows 无默认候选则 `NotImplementedError` 并提示
   headless），未知名字立即 `ValueError`；`list_platform_backends()` 枚举可用后端。
 - 配置读取统一走 `platform/hints.py`（程序化覆盖 > 环境变量，`set_hint` 可在首次
   使用前程序化设置）。
-- 新增后端需实现 `ISystem`/`IWindow`/`IRenderer`、提供 `get_backend_capabilities()`
-  能力声明（`platform/capabilities.py`：显式声明全部字段；能力为 False 的 API 遵循
-  降级契约——查询返回安全默认值、操作返回 False/no-op + 日志；`tray` 需与
-  `ISystemTray.is_available()` 一致，`taskbar_*` 需与 IWindow 查询一致），并在注册表
-  中登记、接入 `tests/platform/conformance/` 一致性矩阵（已覆盖
-  `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`/能力声明契约）。
+- 新增后端需实现 `ISystem`/`IWindow`/`IMessageLoop`/`IRenderer`、提供
+  `get_backend_capabilities()` 能力声明（`platform/capabilities.py`：显式声明全部字段；
+  能力为 False 的 API 遵循降级契约——查询返回安全默认值、操作返回 False/no-op + 日志；
+  `tray` 需与 `ISystemTray.is_available()` 一致，`taskbar_*` 需与 IWindow 查询一致），
+  并在注册表中登记、接入 `tests/platform/conformance/` 一致性矩阵（已覆盖
+  `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`/`IMessageLoop`/能力声明契约）。
 
 渲染目标句柄是**不透明 token**（Windows 为 `HWND`、headless 为合成整数），
 渲染器之外不得解释其类型；完整 `RenderTargetHandle` 抽象的触发条件与迁移路径见
@@ -423,7 +423,7 @@ bg/border 可为 None）；自定义 `color` 时按同一比例用 `Color.mix` �
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│                    Windows 消息循环                               │
+│                 WindowsMessageLoop.pump()                        │
 │                                                                  │
 │  WM_MOUSEMOVE / WM_KEYDOWN / ...   ← 高优先级：用户输入先处理     │
 │       ↓                                                          │
@@ -817,7 +817,8 @@ def on_animation_frame(self, frame: AnimationFrame):
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ Windows 消息循环 (GetMessage → TranslateMessage → Dispatch)  │
+│ WindowsMessageLoop.pump()                                    │
+│ (GetMessage → TranslateMessage → Dispatch)                   │
 │                                                              │
 │  window_proc(hwnd, msg, wparam, lparam)                      │
 │       ↓                                                      │
@@ -825,9 +826,9 @@ def on_animation_frame(self, frame: AnimationFrame):
 │       ↓                                                      │
 │  _convert_message_to_event() ← 将消息转换为 Event 对象        │
 │       ↓                                                      │
-│  Window._dispatch_event(event) ← 分发给 Window               │
+│  IRootHost.dispatch_event(event) ← 投递到 UI 事件队列        │
 │       ↓                                                      │
-│  事件流：捕获(Window→目标) → 目标 → 冒泡(目标→Window)       │
+│  Window.handle_event() → 捕获(Window→目标) → 目标 → 冒泡     │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -1397,7 +1398,7 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
 **框架当前只支持单窗口**：`Window.__init__` 通过 `set_current_window(self)` 注册
 进程级全局引用（实现于 `core/current_window.py`，为保持 "core < ui" 依赖方向放在核心层）。
 `Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历
-（测试/嵌入式场景）。进程级 `WindowsWindowManager`、隐藏唤醒窗口、模块级 Direct2D
+（测试/嵌入式场景）。进程级 `WindowsWindowManager`、平台消息循环、模块级 Direct2D
 共享工厂均按单窗口设计；多窗口需引入 `WindowContext` 隔离全局状态（当前未实现）。
 
 ```python
