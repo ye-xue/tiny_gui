@@ -18,7 +18,7 @@ from ..display import Text
 from ..display.icon import Icon
 from ..display.icons import Down, Up
 from ..enums import ComponentSize, ScrollbarMode, ScrollPhysics, TooltipPosition
-from ..layouts import Column, Container, Expanded, ListView, SizedBox
+from ..layouts import Align, Column, Container, Expanded, ListView, SizedBox
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
 from ._trigger import ThemeListenerMixin, build_trigger
@@ -167,10 +167,11 @@ class _SelectOverlay(OverlayComponent):
                     color=theme_manager.current_theme.text_disabled if opt.disabled else None,
                 )
                 opt_container = Container(
-                    child=opt_text,
+                    # ListView 给子项 loose 交叉轴约束：行容器保持无 alignment 才能
+                    # 铺满面板宽度（hover/选中背景整行），文本居中由内部 Align 负责
+                    child=Align(child=opt_text, alignment="center_left"),
                     height=item_height,
                     color=self._option_bg(idx, opt),
-                    alignment="center_left",
                     padding=(10, 0, 10, 0),
                 )
                 option_widgets.append(opt_container)

@@ -630,6 +630,32 @@ class TestSelectAnchoredOverlay:
         assert panel.width == select.width
         assert panel.height == select._get_dropdown_height()
 
+    def test_option_rows_fill_panel_width(self, headless_runner):
+        """选项行铺满面板宽度：hover/选中背景横向覆盖整行，不随文字长度收缩。"""
+        from tiny_gui.theme import theme_manager
+
+        select = Select(options=["A", "选项 B", "选项 C"], value="A")
+        window = Window(title="T", width=400, height=300, children=[select])
+        self._open(headless_runner, window, select)
+
+        overlay = select._overlay
+        panel = overlay._dropdown_panel
+        assert overlay._option_rows
+        for row in overlay._option_rows:
+            assert row.width == panel.width
+
+        theme = theme_manager.current_theme
+        # 选中行背景覆盖整行（宽度 = 面板宽度）
+        selected_row = overlay._option_rows[0]
+        assert selected_row.bg_color == theme.primary_light9
+
+        # hover 行背景同样覆盖整行
+        select._hovered_index = 1
+        overlay.refresh_hover(-1, 1)
+        hovered_row = overlay._option_rows[1]
+        assert hovered_row.bg_color == theme.fill_tertiary
+        assert hovered_row.width == panel.width
+
     def test_overlay_is_panel_sized_not_window(self, headless_runner):
         select = Select(options=self._options())
         window = Window(title="T", width=400, height=300, children=[select])
