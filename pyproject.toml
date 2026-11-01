@@ -143,5 +143,8 @@ where = ["src"]
 include = ["*"]
 exclude = ["tests*", "docs*", "examples*"]
 
+[tool.setuptools.package-data]
+tiny_gui = ["py.typed"]
+
 [dependency-groups]
 dev = ["pytest>=8.3.5", "svg-path>=7.0", "mypy>=1.8", "ruff>=0.4"]
