@@ -2,11 +2,11 @@
 
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
 > **版本：** 0.8.0  
-> **最后校验：** 2026-10-25（tiny_gui 0.8.0）
+> **最后校验：** 2026-11-01（tiny_gui 0.8.0）
 
 > 🚨 **0.8 是破坏性版本**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，
 > `Message` / `Notification` 改为窗口服务。升级前请阅读
-> [MIGRATION_0.8.md](docs/MIGRATION_0.8.md)。
+> [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -56,7 +56,7 @@
 > 前置要求：**Windows 7+**，Python 3.8+。无需第三方依赖（纯 ctypes 实现）。
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/ye-xue/tiny_gui.git
 cd tiny_gui
 pip install -e .
 ```
@@ -188,9 +188,9 @@ if __name__ == "__main__":
     render(lambda: Counter(label="计数", initial=5), title="Counter", width=480, height=200)
 ```
 
-- 教程：[docs/GUIDE_solid_style.md](docs/GUIDE_solid_style.md)
-- 速查：[docs/CHEATSHEET_solid.md](docs/CHEATSHEET_solid.md)
-- Showcase：[examples/core/demo_todo_app.py](examples/core/demo_todo_app.py) / [demo_context.py](examples/core/demo_context.py)
+- 教程：[docs/GUIDE_solid_style.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_solid_style.md)
+- 速查：[docs/CHEATSHEET_solid.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/CHEATSHEET_solid.md)
+- Showcase：[examples/core/demo_todo_app.py](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_todo_app.py) / [demo_context.py](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_context.py)
 
 ### 导入约定
 
@@ -199,7 +199,7 @@ if __name__ == "__main__":
 | 入口 | 内容 | 示例 |
 |------|------|------|
 | `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Provider` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
-| `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
+| `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等；`ClipPath` / `Shadow` / `Border` / `Background` 从 `tiny_gui.ui.effects` 导入） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、定时器、焦点管理、响应式等） | `from tiny_gui.core import Router, create_signal` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
 | `from tiny_gui.platform import ...` | 平台抽象接口（`ISystem` / `IWindow` / `IRenderer`） | `from tiny_gui.platform import ISystem` |
@@ -217,7 +217,7 @@ if __name__ == "__main__":
 | Button | 按钮 | `Button(text="点击", type="primary")` |
 | Text | 文本 | `Text(text="Hello", font_size=14)` |
 | Tag | 标签 | `Tag(text="标签", type="success", closable=True)` |
-| Badge | 徽章 | `Badge(count=5)` |
+| Badge | 徽章 | `Badge(value=5)` |
 | Avatar | 头像 | `Avatar(text="A", size=40)` |
 | Divider | 分割线 | `Divider(text="标题")` |
 | Progress | 进度条 | `Progress(value=50)` |
@@ -244,7 +244,7 @@ if __name__ == "__main__":
 | CheckboxGroup | 复选框组 | `CheckboxGroup(value=["a"], children=[...], show_select_all=True)` |
 | Radio | 单选框 | `Radio(label="选项", value="a")` |
 | Slider | 滑块 | `Slider(value=50, on_change=func)` |
-| Switch | 开关 | `Switch(checked=True)`（表单开关，从 `tiny_gui.ui` 导入） |
+| Switch | 开关 | `Switch(value=True)`（表单开关，从 `tiny_gui.ui` 导入） |
 | Select | 下拉选择 | `Select(options=["苹果", "香蕉"], on_change=func)` |
 | Rate | 评分 | `Rate(value=3, max_count=5)` |
 | DatePicker | 日期选择 | `DatePicker(value="2024-06-15", on_change=func)` |
@@ -317,6 +317,8 @@ if __name__ == "__main__":
 | Background | 背景 | `Background(color=..., radius=8, child=...)` |
 | Visible | 显隐（等价 `Show(keep_alive=True)`，隐藏保留状态） | `Visible(when=flag, child=...)` |
 | Disabled | 禁用 | `Disabled(disabled=True, child=...)` |
+
+> 💡 `ClipPath` / `Shadow` / `Border` / `Background` 不在 `tiny_gui.ui` 顶层导出，需从 `tiny_gui.ui.effects` 导入。
 
 ### 控制流组件
 
@@ -392,7 +394,7 @@ theme_manager.set_theme('my_theme')
 ### 浮层与窗口服务
 
 窗口里只有两类东西：**内容**（`window.add_child(...)`）和**浮层**。浮层按语义分层
-（`loading` / `modal` / `message` / `notification` / `popover` / `tooltip`），
+（`loading` / `modal` / `message` / `notification` / `popover` / `tooltip` / `fullscreen`），
 天然绘制在内容之上，**z 序 = 条目插入序（后显示的在上）**；层名只提供默认
 `barrier` / `focus_trap` 与布局约束。组件在哪里声明就属于哪里，`layer=` 不改变归属。
 
@@ -413,7 +415,8 @@ window.overlays    # 当前活动浮层组件（插入序，底 → 顶，只读
 | layer | barrier | 说明 |
 |:---|:---|:---|
 | `loading` | 是（LoadingService 默认阻塞，`blocking=False` 放行） | 加载遮罩 |
-| `modal` | True | 模态框 / Dialog / Fullscreen |
+| `modal` | True | 模态框 / Dialog |
+| `fullscreen` | True | 全屏覆盖 / Fullscreen |
 | `message` | False | 消息提示 |
 | `notification` | False | 通知 |
 | `popover` | False | 气泡卡片 / Select / Menu / Picker |
@@ -439,7 +442,7 @@ window.loading.show("加载中"); window.loading.hide()
 
 > 高级：需要作用域隔离（嵌套宿主）或自定义层集合时，可直接使用 `OverlayHost`
 > 组件；普通应用无需关心——`Window` 已自带默认根宿主。详见
-> [GUIDE_overlay.md](docs/GUIDE_overlay.md)。
+> [GUIDE_overlay.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_overlay.md)。
 
 ### 组件类型枚举 (ComponentType) ⭐
 
@@ -451,7 +454,7 @@ Button(text="删除", type=ComponentType.ERROR)
 Button(text="取消", type=ComponentType.DEFAULT)
 ```
 
-**可用值：** `DEFAULT` | `PRIMARY` | `SUCCESS` | `WARNING` | `ERROR` | `INFO`
+**可用值：** `DEFAULT` | `PRIMARY` | `SUCCESS` | `WARNING` | `ERROR` | `INFO` | `CONFIRM`
 
 ### 组件尺寸枚举 (ComponentSize) ⭐
 
@@ -493,7 +496,7 @@ set_count(10)
 set_name("Bob")
 
 # 使用 updater 函数
-set_count(lambda c: c + 5)  # count() => 15
+set_count.update(lambda c: c + 5)  # count() => 15
 ```
 
 #### create_memo - 计算属性
@@ -615,9 +618,9 @@ window.run()
 4. **运行时切换**：同一属性可在静态值与响应式值之间随时切换，旧绑定自动清理
 
 **详细文档：**
-- [响应式系统完整指南](docs/GUIDE_reactive.md)
-- [响应式系统速查表](docs/CHEATSHEET_reactive.md)
-- [响应式系统完整示例](examples/core/demo_reactive.py) ⭐
+- [响应式系统完整指南](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_reactive.md)
+- [响应式系统速查表](https://github.com/ye-xue/tiny_gui/blob/main/docs/CHEATSHEET_reactive.md)
+- [响应式系统完整示例](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_reactive.py) ⭐
 
 ---
 
@@ -681,8 +684,8 @@ on_unmount() - 清理资源
 ```
 
 **详细文档：**
-- [生命周期管理完整指南](docs/GUIDE_lifecycle.md)
-- [完整示例代码](examples/core/demo_lifecycle.py) ⭐
+- [生命周期管理完整指南](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_lifecycle.md)
+- [完整示例代码](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_lifecycle.py) ⭐
 
 ---
 
@@ -825,10 +828,10 @@ if router.can_go_back():
 ```
 
 **详细文档：**
-- [路由系统完整指南](docs/GUIDE_router.md)
-- [路由系统速查表](docs/CHEATSHEET_router.md)
-- [完整示例代码](examples/core/demo_router.py) ⭐
-- [声明式路由示例](examples/core/demo_router_declarative.py)
+- [路由系统完整指南](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_router.md)
+- [路由系统速查表](https://github.com/ye-xue/tiny_gui/blob/main/docs/CHEATSHEET_router.md)
+- [完整示例代码](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_router.py) ⭐
+- [声明式路由示例](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_router_declarative.py)
 
 ---
 
@@ -841,8 +844,8 @@ if router.can_go_back():
 ```python
 class Component:
     # 布局
-    def get_preferred_size(self) -> Tuple[int, int]: ...
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]: ...
+    def get_preferred_size(self) -> Tuple[float, float]: ...
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]: ...
     
     # 渲染
     def render(self, context: IGraphicsContext): ...
@@ -929,7 +932,7 @@ current = count()
 
 # 设置值
 set_count(10)
-set_count(lambda c: c + 5)  # updater 函数
+set_count.update(lambda c: c + 5)  # updater 函数
 
 # 计算属性（自动追踪依赖）
 double = create_memo(lambda: count() * 2)
@@ -1007,10 +1010,11 @@ tiny_gui/
 │   │   ├── background.py          # 后台任务管理 ⭐
 │   │   ├── router.py             # 路由系统
 │   │   ├── timer_manager.py      # 定时器管理
-│   │   └── graphic.py            # 图形值类型（Color / Rect / Font）
+│   │   └── graphics.py           # 图形值类型（Color / Rect / Font）
 │   ├── platform/          # 平台适配层
 │   │   ├── rendering.py        # IGraphicsContext / IRenderer / Path 接口
-│   │   ├── system.py          # ISystem / IWindow 接口
+│   │   ├── system.py          # ISystem 接口
+│   │   ├── window.py          # IWindow 接口
 │   │   ├── windows/           # Windows 后端（Direct2D 渲染、消息循环、系统服务）
 │   │   └── headless/          # Headless 后端（测试用，无窗口）
 │   ├── theme/             # 主题系统
@@ -1137,9 +1141,9 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 
 平台无关代码位于 `core/`、`theme/`、`ui/`，通过以下接口与平台层交互：
 
-- [`IRenderer`](src/tiny_gui/platform/rendering.py) - 渲染抽象（绘制矩形/文本/路径/图片等）
-- [`ISystem`](src/tiny_gui/platform/system.py) - 进程级系统服务抽象（托盘/剪贴板/对话框/自启动/热键/主题）
-- [`IWindow`](src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
+- [`IRenderer`](https://github.com/ye-xue/tiny_gui/blob/main/src/tiny_gui/platform/rendering.py) - 渲染抽象（绘制矩形/文本/路径/图片等）
+- [`ISystem`](https://github.com/ye-xue/tiny_gui/blob/main/src/tiny_gui/platform/system.py) - 进程级系统服务抽象（托盘/剪贴板/对话框/自启动/热键/主题）
+- [`IWindow`](https://github.com/ye-xue/tiny_gui/blob/main/src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
 
 新增平台后端只需实现这三个接口、提供能力声明（`get_backend_capabilities()`）并在 `platform/__init__.py` 的后端注册表（`_BACKEND_SPECS`）中登记（按需声明支持平台），无需改动 `ui/` 层组件代码。非 Windows 平台在**首次平台使用**时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端；`import tiny_gui` 本身不受平台限制）。
 
@@ -1180,4 +1184,4 @@ Tiny GUI 采用现代化的架构设计：
 
 ---
 
-> 💡 **开发者？** 查看 [AGENTS.md](AGENTS.md) 了解架构原则、开发规范和贡献指南。
+> 💡 **开发者？** 查看 [AGENTS.md](https://github.com/ye-xue/tiny_gui/blob/main/AGENTS.md) 了解架构原则、开发规范和贡献指南。
