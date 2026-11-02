@@ -7,11 +7,12 @@
 1. 内置主题切换：theme_manager.set_theme("light" / "dark")，整窗自动重布局 + 重绘
 2. 自定义主题：SeedTokens → Theme(seeds) → theme_manager.register → set_theme
 3. token 级最终覆盖：SeedTokens(overrides={...}) 覆盖派生 token（不重算派生链）
+4. 组件级覆盖：SeedTokens(components={...}) 覆盖颜色与尺寸/间距
 """
 
 from tiny_gui.core import create_signal
 from tiny_gui.theme import SeedTokens, Theme, theme_manager
-from tiny_gui.ui import Button, Column, Divider, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, Divider, Row, SizedBox, Tag, Text, Window
 
 CUSTOM_THEME_NAME = "demo-ocean"
 
@@ -27,10 +28,15 @@ def _custom_seeds() -> SeedTokens:
         color_bg_base="#F8FAFC",
         color_text_base="#0F172A",
         border_radius=10,
-        # overrides 是派生完成后的最终覆盖；覆盖 primary 不会连带重算 primary_light9
+        # overrides 是派生完成后的最终覆盖；覆盖 primary 不会连带重算 primary_bg
         overrides={
             "bg_container": "#F1F5F9",
             "border_radius_sm": 8,
+        },
+        # 组件级覆盖：颜色 / 尺寸 / 间距统一按组件名声明
+        components={
+            "Button": {"height": 38, "padding_x": 18},
+            "Tag": {"height": 24, "close_size": 12},
         },
     )
 
@@ -52,9 +58,10 @@ def create_demo_window():
         theme_manager.set_theme(CUSTOM_THEME_NAME)
         _sync_labels()
         set_info(
-            f"自定义主题：种子生成 + overrides 覆盖；"
+            f"自定义主题：种子 + overrides + components 覆盖；"
             f"primary={theme_manager.current_theme.primary.to_hex()}  "
-            f"border_radius_sm={theme_manager.current_theme.border_radius_sm}"
+            f"border_radius_sm={theme_manager.current_theme.border_radius_sm}  "
+            f"Button.height=38  Tag.height=24"
         )
 
     def use_builtin(name):
@@ -85,7 +92,7 @@ def create_demo_window():
                             Button(text="内置 dark", on_click=lambda: use_builtin("dark")),
                             SizedBox(width=8),
                             Button(
-                                text="自定义主题（SeedTokens + overrides）",
+                                text="自定义主题（SeedTokens + components）",
                                 type="primary",
                                 on_click=apply_custom,
                             ),
@@ -110,8 +117,19 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=8),
+                    Row(
+                        children=[
+                            Tag(text="Tag height=24", closable=True),
+                            SizedBox(width=8),
+                            Tag(text="success", type="success"),
+                            SizedBox(width=8),
+                            Tag(text="warning", type="warning"),
+                        ]
+                    ),
+                    SizedBox(height=8),
                     Text(
-                        text="SeedTokens 表达种子；overrides 做派生后的 token 级最终覆盖（未知 token 会抛 ValueError）",
+                        text="SeedTokens 表达种子；overrides 做派生后的 token 级最终覆盖；"
+                        "components 按组件覆盖颜色与尺寸（未知 key 会抛 ValueError）",
                         type="info",
                         font_size=12,
                     ),
@@ -130,5 +148,6 @@ if __name__ == "__main__":
     print("  1. 内置 light / dark 切换（整窗重布局 + 重绘）")
     print("  2. SeedTokens -> Theme(seeds) -> theme_manager.register -> set_theme")
     print("  3. overrides 覆盖派生 token（bg_container / border_radius_sm）")
+    print("  4. components 覆盖 Button / Tag 的颜色与尺寸")
     print("=" * 70)
     create_demo_window().run()

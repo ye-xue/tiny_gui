@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-10-31（tiny_gui 0.8.0）
+> 最后校验：2026-11-02（tiny_gui 0.8.0；0.9 主题迁移已完成，待发布）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -178,20 +178,23 @@
 
 ### 6. 主题与设计令牌
 
-- **Theme 系统**：基于 Ant Design 5.x，`Theme` 扁平持有全部属性，由 `SeedTokens` 生成；组件通过 `theme_manager.current_theme` 取属性。种子默认值与状态派生公式对齐 Element Plus（primary `#409EFF` / success `#67C23A` / warning `#E6A23C` / error `#F56C6C` / info `#909399`）。
-- **自定义主题**：`SeedTokens` → `Theme(seeds)` → `theme_manager.register(theme)`；种子表达不了的定制用 `overrides` 做 token 级最终覆盖（key 必须是派生 token 名，未知 key 抛 `ValueError`，`"#RRGGBB"` 自动转 `Color`）。主题管理器是纯命名注册表，切换一律 `set_theme(注册名)`，不做基于 `is_dark` 的智能切换。
-- **统一调色板**：所有颜色、间距、圆角必须通过 `theme_manager.current_theme` 获取，**禁止硬编码十六进制颜色**。
+**四层模型（ADR 0006）**：`SeedTokens` → Map（AntD map token）→ Alias（`Theme` 公开集合）→ Component（颜色 `ui/_component_tokens.py` + 尺寸/间距 `ui/_metrics.py`）。
+
+- **Theme 系统**：默认种子采用 Ant Design v6（`#1677ff` / `#52c41a` / `#faad14` / `#ff4d4f`，`info` 同 `primary`）；`SeedTokens` 生成 Map token（`X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`）与 Alias token（基色 / 中性语义 / 字号 / 行高 / 圆角 / `spacing_*` / 阴影）。色板算法移植 `@ant-design/colors` v8 与 `darkAlgorithm`（`theme/palette.py`）。
+- **消费规则**：组件只读 Alias + Component token；**Map 可覆盖不可读**。颜色走 `_component_tokens.py` 的 resolver（`button_colors` / `tag_colors` / `alert_colors`），尺寸/间距走 `_metrics.py`（`control_metrics` / `tag_metrics` / 标量 metrics）；`_semantic_colors.py` 只负责基色 / 类型 / 自定义色变体解析。禁止组件 `getattr(theme, f"{prefix}_...")` 拼 Map token 名。
+- **自定义主题**：`SeedTokens` → `Theme(seeds)` → `theme_manager.register(theme)`；`overrides` 做 token 级最终覆盖（未知 key 抛 `ValueError`，`"#RRGGBB"` 自动转 `Color`）。主题管理器是纯命名注册表，切换一律 `set_theme(注册名)`，不做基于 `is_dark` 的智能切换。
+- **组件级覆盖**：`SeedTokens(components={"Button": {"bg": "#1677ff", "height": 40}})`；优先级 **实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**；颜色接受 `Color` / `"#RRGGBB"`，尺寸接受 `int` / `float`（非 bool、有限、≥ 0）；未知组件 / key / 类型抛 `ValueError`（`theme_manager.set_component_validator` + resolver 兜底）。
+- **统一调色板**：所有颜色、间距、圆角必须通过 `theme_manager.current_theme` / resolver / metrics 获取，**禁止硬编码十六进制颜色**，禁止组件维护 `_SIZE_CONFIG` / `_TYPE_PREFIX` 映射表。
 - **动态切换**：`theme_manager.set_theme(注册名)` 时 `Window` 自动整窗重布局 + 重绘。组件必须：
   - 颜色/尺寸**在 render/layout 时动态读取**（如 `effective_xxx`），**禁止在类属性、模块级常量或 `__init__` 默认参数中缓存主题值**（导入时冻结，切主题不更新）。
-  - 尺寸映射统一走 `ui/_metrics.py`，语义色解析统一走 `ui/_semantic_colors.py`；两者按当前 `Theme` 实例缓存。
-  - 只声明「消费哪个 metric / DEFAULT 的 token 角色」，不得各自维护 `_SIZE_CONFIG` / `_TYPE_PREFIX` 映射表。
   - 需要 `effective_xxx` 的默认参数一律 `Optional = None`，由 `effective_xxx` 访问时解析。
+  - 组件专属尺寸/间距在 `ui/_metrics.py` schema 中；主题切换后 metrics 缓存按 `Theme` identity 自动失效。
 
 #### 状态色与语义色纪律
 
-- **状态变体 token**：每个语义色 X 的 `X_light3/5/7/8/9` + `X_dark2` 由 `_derive()` 统一生成（亮色向白、暗色向 `bg_container` 混合）；`default_*` 系列服务 EP 默认按钮；`border_light` 为中性 token。
-- **组件状态矩阵**（Button/Tag/Text/Checkbox/Radio 的常规/悬停/点击/禁用映射）已按 EP 对齐，**新增/改组件必须遵循**；Button 状态色统一走 `Button._get_state_colors()`，自定义 `color` 用 `Color.mix` 同比例现算。
-- **语义色只表达状态与意图**：一屏主操作至多一个 `primary`（其余 `default`/`plain`）；红色仅表达危险/破坏性操作；同级指标统一字号与颜色；多色只用于「类型展示」或由数据状态决定；中性文本用默认 `Text`，`type="info"` 留给信息提示。
+- **AntD map roles**：每个语义色 X 使用 `X` / `X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`；`primary_bg` = AntD `colorPrimaryBg`（暗色 = `primary_border`）。自定义 `color=` 用 `make_variants(base, theme=...)` 按同一 AntD 色板派生。
+- **组件状态矩阵**（Button/Tag/Alert/Select/Menu/Tree/Tabs/Pagination/Checkbox/Radio/Switch/Slider/Input/DatePicker/Message/Notification/Dialog）见 [GUIDE §6.3](docs/GUIDE_implementation_patterns.md#63-组件状态矩阵新增改组件必须遵循) 与 ADR 0006；**新增/改组件必须遵循**。Button 状态色统一走 `button_colors`，Tag/Alert 同理，组件内不拼 token 名。
+- **语义色只表达状态与意图**：一屏主操作至多一个 `primary`（其余 `default`/`plain`）；红色仅表达危险/破坏性操作；同级指标统一字号与颜色；多色只用于「类型展示」或由数据状态决定；中性文本用默认 `Text`（`text`），`type="info"` 留给信息提示。
 
 #### 排版令牌
 
@@ -199,8 +202,9 @@
 - 行高家族 `line_height_sm/base/lg/xl`（20/22/24/26）；多行文本用 `Text(line_height=...)` 显式控制，未指定时用渲染器实测行高。
 - 代码/终端表面用 `bg_code`（两个主题下均为深色）。
 
-> token 表、状态矩阵全文、语义色示例见
-> [GUIDE_implementation_patterns.md §6](docs/GUIDE_implementation_patterns.md#6-主题令牌与组件状态色)。
+> 四层模型、AntD map token 表、状态矩阵、resolver/metrics 示例与覆盖 API 见
+> [GUIDE_implementation_patterns.md §6](docs/GUIDE_implementation_patterns.md#6-主题令牌与组件状态色)；
+> 迁移对照见 [MIGRATION_0.9.md](docs/MIGRATION_0.9.md)。
 
 ### 7. 平台无关性目标
 
@@ -665,7 +669,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | **语义分离** | `type`/`size` 是意图，具体值是精确覆盖，`effective_xxx` 是最终结果 |
 | **命名避免冲突** | 不得与基类 `width`/`height` 冲突 |
 
-**优先级链**：具体值 → `type`/`size` 派生值（`ui/_metrics.py` / `ui/_semantic_colors.py`）→ 主题 token 默认值。
+**优先级链**：具体值 → 组件覆盖（`components={"<组件>": {...}}`）→ `type`/`size` 档位 / 组件 schema 默认（`ui/_component_tokens.py` / `ui/_metrics.py`）→ 主题 Alias 默认值。
 
 **规范：**
 
@@ -900,8 +904,8 @@ from tiny_gui.ui import ComponentType, ComponentSize   # 已 re-export
 **尺寸与语义色解析：**
 
 - 尺寸映射统一在 `ui/_metrics.py`（`control_metrics` / `text_metrics` / `tag_metrics` 等，按当前 `Theme` 实例缓存）；组件**不得**维护私有 `_SIZE_CONFIG`。
-- 语义色统一在 `ui/_semantic_colors.py`（`resolve_color` / `type_token` / `resolve_type_color` / `make_variants`）；组件**不得**维护 `_TYPE_PREFIX` 或 `ComponentType → 颜色` 映射表。
-- `size` 生效优先级：具体值参数 → `size` 档位（`control_metrics(self.size)`）→ 主题 token（DEFAULT 档 = 裸名 token）。
+- 组件颜色统一在 `ui/_component_tokens.py`（`button_colors` / `tag_colors` / `alert_colors` 等 resolver）；`ui/_semantic_colors.py` 只负责基色 / 类型 / 自定义色变体解析（`resolve_color` / `type_token` / `make_variants`）。组件**不得**维护 `_TYPE_PREFIX`、`ComponentType → 颜色` 映射表，也不得直接读取 Map token。
+- `size` 生效优先级：具体值参数 → 组件覆盖 → `size` 档位 / 组件 schema 默认（`control_metrics` / `tag_metrics` / 标量 metrics）。
 - 具体值参数与基类冲突时用 `preferred_height` 通道，**禁止**定义 `height` property。
 - Radio / Checkbox 继承链：自身 size > Group 组级 size > DEFAULT 档；具体值仍优先于档位。
 - 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox/CheckboxGroup、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination、DatePicker/TimePicker/DateTimePicker。
@@ -1047,4 +1051,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-10-31（tiny_gui 0.8.0）
+**最后校验：** 2026-11-02（tiny_gui 0.8.0；0.9 主题迁移已完成，待发布）

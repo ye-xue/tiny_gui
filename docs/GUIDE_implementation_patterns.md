@@ -316,44 +316,141 @@ def layout(self, constraints):
 
 ## 6. 主题令牌与组件状态色
 
-### 6.1 EP 状态变体 token
+> 模型裁决见 [ADR 0006](adr/0006-theme-token-layers.md)。
 
-每个语义色 X ∈ primary/success/warning/error/info 各 6 个，`_derive()` 循环生成：
+### 6.1 四层模型
 
-| token | 公式 | 典型用途（EP 变量） |
+```text
+SeedTokens（颜色 / 尺寸种子 + components 组件覆盖）
+    │  generate（AntD generate / darkAlgorithm）
+    ▼
+Map tokens（X_bg / X_bg_hover / X_border / X_border_hover / X_hover /
+            X_active / X_text_hover / X_text / X_text_active + 中性 map token）
+    │  curate
+    ▼
+Alias tokens（Theme 公开集合：5 基色 / 中性语义 / 字号 / 行高 / 圆角 /
+              spacing / 阴影 / 动画 / 断点）
+    │  resolve
+    ▼
+Component tokens（ui/_component_tokens.py 颜色 + ui/_metrics.py 尺寸/间距）
+    │
+    ▼
+组件 render() / layout()
+```
+
+| 层 | 归属 | 谁可以读 |
 |:---|:---|:---|
-| `X_light3` | 基色混入 30% 白 | 实底按钮悬停底/边框（`--el-color-X-light-3`） |
-| `X_light5` | 50% 白 | plain 边框、实底禁用底/边框 |
-| `X_light7` | 70% 白 | default 按钮悬停边框 |
-| `X_light8` | 80% 白 | plain 禁用边框、Alert 边框 |
-| `X_light9` | 90% 白 | plain 底、default 按钮悬停底、Alert/选中项底 |
-| `X_dark2` | 混入 20% 黑 | 实底/plain 点击（active）底/边框 |
+| Seed | `SeedTokens` | 主题内部 |
+| Map | `Theme` 的 `X_bg` / `X_hover` … | 仅 `_component_tokens.py` / `_semantic_colors.py` / `_metrics.py` |
+| Alias | `Theme` 公开集合（`primary` / `text` / `font_size_*` / `spacing_*` …） | 组件可直接读（无组件级语义时） |
+| Component | `_component_tokens.py` / `_metrics.py` | 组件唯一入口 |
 
-亮色主题向白色混合；暗色主题（`is_dark`）light-N 向 `color_bg_base` 混合、
-dark-2 向白色混合（对齐 EP 暗色主题行为）。
+**规则：**
 
-**default 类型专属系列**（EP 默认按钮：中性底/边框/文字 + primary 着色的悬停/点击态）：
-`default_color`/`default_bg`/`default_border`、`default_hover_color/bg/border`、
-`default_active_color/bg/border`、`default_disabled_color/bg/border`。
-另有中性 token `border_light`（≈ EP border-color-light）。
+- 组件颜色一律走 `button_colors` / `tag_colors` / `alert_colors` 等 resolver；
+  尺寸/间距一律走 `control_metrics` / `tag_metrics` / 标量 metrics。
+- **Map 可覆盖不可读**：`SeedTokens.overrides` 可覆盖 `primary_bg` 等 token；
+  组件不得 `getattr(theme, f"{prefix}_...")` 拼名读取。
+- resolver / metrics 显式接收 `theme` 或按当前 `Theme` identity 缓存；主题切换后重新解析。
+- 选中面统一 `primary_bg`（AntD `colorPrimaryBg`）。
 
-### 6.2 组件状态矩阵（新增/改组件必须遵循）
+### 6.2 AntD 默认种子与 map token
+
+默认种子采用 Ant Design v6：`#1677ff` / `#52c41a` / `#faad14` / `#ff4d4f`，
+`info` 同 `primary`。色板由 `theme/palette.py` 移植 `@ant-design/colors` v8 与
+`darkAlgorithm`；参考值见 `tests/theme/antd_reference_data.py`（antd 6.6.8）。
+
+| 角色 | light（primary） | dark（primary） |
+|:---|:---|:---|
+| `primary` | `#1677ff` | `#1668dc` |
+| `primary_bg` | `#e6f4ff` | `#15325b`（dark = `primary_border`） |
+| `primary_bg_hover` | `#bae0ff` | `#15417e` |
+| `primary_border` | `#91caff` | `#15325b` |
+| `primary_border_hover` | `#69b1ff` | `#15417e` |
+| `primary_hover` | `#4096ff` | `#3c89e8` |
+| `primary_active` | `#0958d9` | `#1554ad` |
+| `text` | `rgba(0,0,0,0.88)` | `rgba(255,255,255,0.85)` |
+| `bg_container` | `#ffffff` | `#141414` |
+| `bg_elevated` | `#ffffff` | `#1f1f1f` |
+| `border` | `#d9d9d9` | `#424242` |
+| `fill_tertiary` | `rgba(0,0,0,0.04)` | `rgba(255,255,255,0.08)` |
+
+- 自定义种子：`SeedTokens(color_primary=...)` 仍可用，全部 map token 按同一算法派生。
+- 自定义 `color=` 路径：`make_variants(base, theme=...)` 返回
+  `bg/bg_hover/border/border_hover/hover/active/text_hover/text/text_active`。
+- 暗色主题 `color_bg_base` 使用 `#000000`（AntD darkAlgorithm 默认），
+  才能得到 `bg_container #141414` / `bg_elevated #1F1F1F`。
+
+### 6.3 组件状态矩阵（新增/改组件必须遵循）
 
 | 组件 | 常规 | 悬停 | 点击 | 禁用 |
 |:---|:---|:---|:---|:---|
-| Button 实底 DEFAULT | default_bg / default_border / default_color | default_hover_* | default_active_* | default_disabled_* |
-| Button 实底 类型X | X / X / white | X_light3 / X_light3 / white | X_dark2 / X_dark2 / white | X_light5 / X_light5 / white |
-| Button plain 类型X | X_light9 / X_light5 / X | X / X / white | X_dark2 / X_dark2 / white | X_light9 / X_light8 / X_light5 |
-| Button only_text | 无底 / 类型色 | 灰底 fill_tertiary / 文字不变 | 灰底 fill_secondary / 文字不变 | 无底 / text_disabled |
-| Tag（默认 light 效果） | bg=X_light9 / border=X_light8 / text=X（DEFAULT = primary 系列） | 关闭钮：类型色圆底 + 白图标 | 按下 = 圆底加深 | — |
-| Tag light=True（EP plain） | bg_container / X_light5 / X | 同左 | 同左 | — |
-| Text | DEFAULT → `default_color`，类型 → 语义色 | — | — | — |
-| Checkbox/Radio | 未选中悬停边框 = `primary` | | | |
+| Button 实底 DEFAULT | `bg_container` / `border` / `text` | `bg_container` / `primary_hover` / `primary_hover` | `bg_container` / `primary_active` / `primary_active` | `fill_tertiary` / `border_disabled` / `text_disabled` |
+| Button 实底 类型X | `X` / `X` / `white` | `X_hover` / `X_hover` / `white` | `X_active` / `X_active` / `white` | `X_border` / `X_border` / `white` |
+| Button plain 类型X（扩展） | `X_bg` / `X_border` / `X` | `X` / `X` / `white` | `X_active` / `X_active` / `white` | `X_bg` / `X_border` / `text_disabled` |
+| Button only_text | 无底 / `text` 或 `X` | `fill_tertiary` / 文字不变 | `fill_secondary` / 文字不变 | 无底 / `text_disabled` |
+| Tag（默认） | `X_bg` / `X_border` / `X` | 关闭钮：`X` 圆底 + 白图标 | 圆底加深 20% | — |
+| Tag `light=True`（扩展） | `bg_container` / `X_border_hover` / `X` | 同左 | 同左 | — |
+| Tag `dark=True`（扩展） | `X` / `X` / `white` | 关闭钮：`X_hover` | 圆底加深 | — |
+| Alert | `X_bg` / `X_border` / `X` | — | — | — |
+| Text | DEFAULT → `text`，类型 → 语义色 | — | — | — |
+| Select / Menu / Tree | 选中 `primary_bg` + `primary`；悬停 `fill_tertiary` | | | |
+| Tabs | 激活 `primary`；悬停 `primary_hover`；指示条 `primary` | | | |
+| Pagination | 激活 border/text `primary`；悬停 border/text `primary` | | | |
+| Checkbox / Radio | 选中 `primary`；选中悬停 `primary_hover`；禁用 `fill_tertiary` + `text_disabled` | | | |
+| Switch | 开 `primary` / 悬停 `primary_hover`；关 `text_quaternary` / 悬停 `text_tertiary`；禁用 65% alpha | | | |
+| Slider | rail `fill_tertiary`；handle `primary`（静止 `bg_container`） | | | |
+| Input / DatePicker | hover border `primary_hover`；focus border `primary`；禁用 `fill_tertiary` + `text_disabled` | | | |
+| Message / Notification / Dialog | 语义 icon `X`；表面 `bg_elevated`；边框 `border_secondary` / `border` | | | |
 
-按钮的状态色解析统一走 `Button._get_state_colors()`（返回 `(bg, border, text)`，
-bg/border 可为 None）；自定义 `color` 时按同一比例用 `Color.mix` 现算。
+按钮/标签/警告的状态色统一由 `ui/_component_tokens.py` 解析；自定义 `color`
+按同一 AntD 色板现算，不在组件内拼 token 名。
 
-### 6.3 语义色使用纪律
+### 6.4 组件 token 命名与覆盖
+
+| 类别 | 语法 | 示例 |
+|:---|:---|:---|
+| 颜色 Map / Alias | `{part}_{element}_{state?}` | `primary_bg_hover`、`text_secondary`、`border` |
+| 颜色 Component | schema 内平铺 `{role}_{element}_{state?}` | `ButtonColors.bg_hover`、`TagColors.close_hover_bg` |
+| 尺寸/间距 Alias | `spacing_{size}` / `{family}_{size}` | `spacing_sm`、`font_size_base`、`border_radius_sm` |
+| 尺寸/间距 Component | schema 内平铺 `{part?}_{dimension}_{size?}` | `height`、`padding_x`、`close_size`、`item_height` |
+
+```python
+# 颜色：resolver 显式接收 theme
+from .._component_tokens import button_colors
+colors = button_colors(
+    theme_manager.current_theme,
+    self.type,
+    custom_color=self.color,
+    plain=self.plain,
+    only_text=self.only_text,
+    state=state,          # disabled > active > hover > normal 由组件判定
+)
+
+# 尺寸/间距：metrics 按 size 三档解析
+from .._metrics import control_metrics, tag_metrics
+height = control_metrics(self.size, component="Button")["height"]
+tag_h = tag_metrics(self.size)["height"]
+```
+
+**组件级覆盖：**
+
+```python
+SeedTokens(
+    components={
+        "Button": {"bg": "#1677ff", "height": 40, "padding_x": 20},
+        "Tag": {"height": 24},
+        "Alert": {"padding_v": 4},
+    }
+)
+```
+
+- 优先级：**实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**。
+- 颜色接受 `Color` 或 `"#RRGGBB"`；尺寸接受 `int` / `float`（非 bool、有限、≥ 0）。
+- 未知组件 / key / 类型抛 `ValueError`；校验由 `theme_manager.set_component_validator`
+  （`ui/__init__.py` 注册）与 resolver / metrics 兜底共同完成。
+
+### 6.5 语义色使用纪律
 
 语义色**只表达状态与意图**，不做装饰性着色：
 
@@ -363,9 +460,9 @@ bg/border 可为 None）；自定义 `color` 时按同一比例用 `Color.mix` �
 | 红色（error）仅表达危险/破坏性操作 | "删除最后一个" 用 `type="error"` | "表单组件"（普通导航）用 `type="error"` |
 | 同级指标统一字号与颜色，用尺寸/字重拉层级 | 三张统计卡指标值同为 24px bold `primary` | 三张卡分别 28/20/20px 蓝/绿/橙 |
 | 多色仅用于「类型展示」场景（Tags/状态示例），或由数据状态决定 | 标签展示卡遍历全部类型色 | 进度条三条分别绿/蓝/橙装饰 |
-| 中性文本用默认 `Text`（`default_color`），`type="info"` 留给「信息提示」语义 | 页面副标题用默认色 | 所有灰色小字都写 `type="info"` |
+| 中性文本用默认 `Text`（`text`），`type="info"` 留给「信息提示」语义 | 页面副标题用默认色 | 所有灰色小字都写 `type="info"` |
 
-### 6.4 排版令牌
+### 6.6 排版令牌
 
 - 字号家族：`font_size_xs/sm/base/lg/xl`（10/12/14/16/18，由 `font_size_base` 派生）。
   界面只用 5-6 档，**不要为单个页面发明一次性字号**（如 11px 低于最小档，禁止使用）。
@@ -2348,11 +2445,13 @@ def effective_color(self) -> Color:
 
 - `type_token(type, default_token=...)`：类型 → 主题 token 前缀；`DEFAULT` 的语义由
   组件声明（Button → `bg_container`、Tag → `primary`、Alert → `info`、
-  Text → `default_color`）。
+  Text → `text`）。
 - `resolve_type_color`：类型 → 当前主题基色。
 - `resolve_color`：实例 `color` 优先，其次类型语义色，最后默认 token。
-- `make_variants(base)`：按 EP 规则派生 `light3/5/7/8/9` + `dark2`，亮色向白、
-  暗色向 `bg_container` 混合，与 `Theme._derive()` 完全一致；自定义 `color` 也走同一规则。
+- `make_variants(base, theme=...)`：按 AntD 色板派生
+  `bg/bg_hover/border/border_hover/hover/active/text_hover/text/text_active`；
+  自定义 `color` 也走同一算法。组件应优先使用 `_component_tokens.py` 的 resolver，
+  仅在自定义色路径或组件专有语义色时直接调用。
 - 组件专有语义色（Switch 的 on/off、Rate 的空星、Progress 的轨道）保留为明确的语义
   角色，但仍通过 `resolve_color` / `make_variants` 解析，不新开任意色板参数。
 
@@ -2364,33 +2463,51 @@ def effective_color(self) -> Color:
 | `DEFAULT` | 32px | 14px | 12px |
 | `LARGE` | 40px | 16px | 16px |
 
-### size 三档主题 token 家族
+### size 三档组件 schema 默认值
 
-| token 家族 | _small | 裸名(DEFAULT) | _large | 消费组件 |
-|:---|:---|:---|:---|:---|
-| `height_*`（控件高度） | 24 | 32 | 40 | Button, Input, Select |
-| `font_size_sm/base/lg` | 12 | 14 | 16 | Button, Input, Select, Tag, Text, Checkbox, Radio, Switch, Slider, Tabs |
-| `control_padding_horizontal*` | 8 | 12 | 16 | Button, Input, Tag |
-| `tag_height` | 20 | 22 | 28 | Tag |
-| `checkbox_size` | 14 | 16 | 20 | Checkbox / CheckboxGroup |
-| `radio_size` | 14 | 16 | 20 | Radio（支持 RadioGroup 组级 size 继承） |
-| `switch_width / switch_height / switch_thumb_size` | 32/16/12 | 44/22/18 | 56/28/24 | Switch |
-| `avatar_size` | 24 | 40 | 56 | Avatar（`size: int` 为具体值，优先于档位） |
-| `pagination_item_size` | 24 | 32 | 40 | Pagination |
-| `option_height` | 24 | 32 | 40 | Select（下拉选项行高） |
-| `rate_star_size / rate_gap` | 16/4 | 20/8 | 24/12 | Rate |
-| `slider_rail_size / slider_handle_size` | 3/12 | 4/14 | 6/16 | Slider |
-| `progress_bar_height / progress_circle_size` | 6/80 | 8/120 | 12/160 | Progress |
-| `tabs_tab_height` | 32 | 40 | 48 | Tabs（指示条 `tabs_indicator_height=2` 不分档） |
+Theme 只保留跨组件 Alias（`height_*` / `font_size_*` / `control_padding_*` /
+`spacing_*`）；组件专属尺寸在 `ui/_metrics.py` 的 schema 中：
+
+| 组件 | _small / DEFAULT / _large | 覆盖 key |
+|:---|:---|:---|
+| Tag | height 20/22/28，close_size 10 | `components={"Tag": {"height"/"close_size": ...}}` |
+| Checkbox / CheckboxGroup | box_size 14/16/20 | `{"Checkbox": {"box_size": ...}}` |
+| Radio（支持 Group 继承） | dot_size 14/16/20 | `{"Radio": {"dot_size": ...}}` |
+| Switch | width 32/44/56，height 16/22/28，thumb 12/18/24 | `{"Switch": {"width"/"height"/"thumb_size": ...}}` |
+| Avatar（`size: int` 为具体值） | 24/40/56 | `{"Avatar": {"size": ...}}` |
+| Pagination | btn_size 24/32/40 | `{"Pagination": {"btn_size": ...}}` |
+| Select / Picker | item/option_height 24/32/40，column_width 48/56/64 | `{"Select"/"Picker": {...}}` |
+| Rate | star 16/20/24，gap 4/8/12 | `{"Rate": {"star_size"/"gap": ...}}` |
+| Slider | rail 3/4/6，handle 12/14/16 | `{"Slider": {"track_height"/"thumb_size": ...}}` |
+| Progress | bar 6/8/12，circle 80/120/160 | `{"Progress": {"bar_height"/"circle_size": ...}}` |
+| Tabs | tab_height 32/40/48，indicator 2 | `{"Tabs": {"tab_height"/"indicator_height": ...}}` |
+
+**标量 schema（无 size 档位）：**
+
+| 组件 | 默认值 | 覆盖 key |
+|:---|:---|:---|
+| Alert | padding_v 8 / padding_h 12 | `{"Alert": {"padding_v"/"padding_h": ...}}` |
+| Menu | item_height 40 | `{"Menu": {"item_height": ...}}` |
+| Tree | indent 24 | `{"Tree": {"indent": ...}}` |
+| Badge | dot_size 6 | `{"Badge": {"dot_size": ...}}` |
+| Transfer | header_height 36 / item_height 28 | `{"Transfer": {...}}` |
+| Modal | width 520 | `{"Modal": {"width": ...}}` |
+| Drawer | width 378 | `{"Drawer": {"width": ...}}` |
+| Notification | width 384 | `{"Notification": {"width": ...}}` |
+| Message | top 8 | `{"Message": {"top": ...}}` |
+| Tooltip | padding_v 6 / padding_h 8 | `{"Tooltip": {...}}` |
+| Popover | padding_v 12 / padding_h 16 | `{"Popover": {...}}` |
 
 **size 生效优先级：**
 
 ```
 具体值参数（默认 None，如 Button.height / Checkbox.box_size / Avatar.size=int）
         ↓ 为 None 时
-size 档位（ui/_metrics.py 的 control_metrics(self.size) 等）
-        ↓ 档位映射
-主题 token（DEFAULT 档 = 裸名 token，与历史默认视觉一致）
+组件覆盖（SeedTokens(components={"<组件>": {...}})）
+        ↓ 未覆盖时
+size 档位默认值（ui/_metrics.py 的 schema 常量）
+        ↓ 共享档位
+主题 Alias（height_* / font_size_* / control_padding_* / spacing_*）
 ```
 
 - **构造器**：`self.size = self.convert_enum(size, ComponentSize)`（mypy 按属性 getter

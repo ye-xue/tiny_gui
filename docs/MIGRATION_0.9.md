@@ -1,6 +1,6 @@
 # 0.8 → 0.9 迁移指南（主题 token 四层模型 + AntD 视觉）
 
-> 状态：进行中（T10 已完成；T12a–T12d 的删除项在完成后补齐对照表）
+> 状态：已完成（T1–T14）；`Theme` 公开属性 244 → 124
 > 依据：[ADR 0006](adr/0006-theme-token-layers.md)
 
 ## 1. 默认视觉切换：Element Plus → Ant Design v6

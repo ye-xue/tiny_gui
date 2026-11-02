@@ -86,7 +86,7 @@ Alias + Component，禁止直接读 Map ramp。
 
 | 类别 | 语法 | 示例 |
 |:---|:---|:---|
-| 颜色 Map / Alias | `{part}_{element}_{state?}` | `primary_bg`、`primary_bg_hover`、`primary_border_hover`、`primary_text_active`、`text_secondary`、`bg_elevated`、`border_light`、`fill_tertiary` |
+| 颜色 Map / Alias | `{part}_{element}_{state?}` | `primary_bg`、`primary_bg_hover`、`primary_border_hover`、`primary_text_active`、`text_secondary`、`bg_elevated`、`border_secondary`、`fill_tertiary` |
 | 颜色 Component | 组件 schema 内平铺 `{role}_{element}_{state?}`（省略组件前缀） | `ButtonColors.bg_hover`、`TagColors.close_hover_bg`、`AlertColors.title` |
 | 尺寸/间距 Alias | `spacing_{size}` / `{family}_{size}` | `spacing_sm`、`font_size_base`、`line_height_lg`、`border_radius_sm` |
 | 尺寸/间距 Component | schema 内 `{part?}_{dimension}_{size?}`（根节点省略 part） | `height`、`padding_x`、`padding_y`、`close_size`、`item_height`；全名写作 `Tag.height`、`Button.padding_x_sm` |
@@ -128,7 +128,7 @@ text / text_secondary / text_tertiary / text_quaternary /
 text_placeholder / text_disabled
 fill / fill_secondary / fill_tertiary / fill_quaternary
 bg_layout / bg_container / bg_elevated / bg_spotlight / bg_mask / bg_code
-border / border_secondary / border_disabled / border_light
+border / border_secondary / border_disabled
 white / black
 ```
 
@@ -216,8 +216,8 @@ tiny_gui 公开变体 → AntD 组件规格 → 使用的 token。**EP-only 变�
 | **Slider** | rail / handle / disabled | Slider | rail `fill_tertiary`；handle `primary`（静止 `bg_container`）；禁用 `fill_tertiary` / `fill` |
 | **Input** | hover / focus / disabled | Input | hover border `primary_hover`；focus border `primary` + shadow `primary_border`；disabled `fill_tertiary` / `text_disabled` |
 | **DatePicker** | hover / focus / selected cell | DatePicker | 同 Input；选中 `primary_bg` / `primary`；今天 `primary_border` |
-| **Message** | success/info/warning/error | message | icon `X`；表面 `bg_elevated`；分隔 `border_light` |
-| **Notification** | success/info/warning/error | notification | icon `X`；标题 `text`；表面 `bg_elevated`；边框 `border_light` |
+| **Message** | success/info/warning/error | message | icon `X`；表面 `bg_elevated`；分隔 `border_secondary` |
+| **Notification** | success/info/warning/error | notification | icon `X`；标题 `text`；表面 `bg_elevated`；边框 `border_secondary` |
 | **Dialog** | primary / confirm / cancel | Modal | 表面 `bg_elevated`；蒙层 `bg_mask`；按钮走 Button 映射；confirm 用 `warning` |
 
 > 表中 `X` 指对应语义基色（如 `primary` / `success`）；`X_bg` 等为 Map token。
@@ -235,6 +235,9 @@ tiny_gui 公开变体 → AntD 组件规格 → 使用的 token。**EP-only 变�
 | 组件 token 的算法继承链 | **不实现** | 只保留「种子 → map → 组件默认 → 实例参数」 |
 
 ### 9. 弃用策略（0.9）
+
+> **实施状态（2026-11-02）**：下表删除项已在 T12a–T12d 完成；`Theme` 公开属性
+> 244 → 124，组件专属尺寸/间距全部移入 `ui/_metrics.py` schema。
 
 | 删除项 | 替代 | 任务 |
 |:---|:---|:---|

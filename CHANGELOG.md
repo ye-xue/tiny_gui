@@ -11,7 +11,7 @@
 
 ### 变更
 
-- **默认主题切换为 Ant Design v6 色板（0.9 破坏性，进行中）**：默认种子改为 `#1677ff` / `#52c41a` / `#faad14` / `#ff4d4f`（`info` 同 `primary`）；色板算法移植 `@ant-design/colors` v8 与 AntD `darkAlgorithm`，`Theme` 暴露 AntD map token（`X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`），`primary_bg` 改为 AntD `colorPrimaryBg` 语义；暗色主题 `color_bg_base` 默认 `#000000`。EP ramp（`X_lightN` / `X_dark2`）暂保留为 AntD roles 的过渡别名，0.9 发布前删除。详见 `docs/MIGRATION_0.9.md`。
+- **默认主题切换为 Ant Design v6 色板（0.9 破坏性）**：默认种子改为 `#1677ff` / `#52c41a` / `#faad14` / `#ff4d4f`（`info` 同 `primary`）；色板算法移植 `@ant-design/colors` v8 与 AntD `darkAlgorithm`，`Theme` 暴露 AntD map token（`X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`），`primary_bg` 改为 AntD `colorPrimaryBg` 语义；暗色主题 `color_bg_base` 默认 `#000000`。EP ramp（`X_lightN` / `X_dark2`）已删除。详见 `docs/MIGRATION_0.9.md`。
 - **组件级 token 覆盖（新增）**：`SeedTokens(components={...})` 支持按组件覆盖颜色与尺寸/间距，优先级「实例参数 > 组件覆盖 > size 档位 / 类型默认」；未知组件 / key / 类型抛 `ValueError`。
 - **浮层 z 序改为条目插入序（ADR 0005，破坏性）**：绘制 / 命中 / 焦点 / 视觉组顺序统一由 `_OverlayRecords._entries`（底 → 顶）决定；新 `adopt` / `show()` / 服务新增条目追加到栈顶，同一时刻后触发的在上。层名（`loading` / `modal` / `message` / `notification` / `popover` / `tooltip` / `fullscreen`）降级为语义预设，只提供默认 `barrier` / `focus_trap` 与布局约束，**不再决定 z 序**。`handle.to_front()` / `to_back()` 改为全局（跨层）生效。
 - **显示即置顶**：`OverlayComponent.show()` / 动画浮层 `show()` / 已采用条目重复 adopt / `Message.append_item` / `Notification.add_item` / `LoadingService.show` 把条目移到栈顶（已在栈顶时零开销早退）；`notification` 与 `message` 谁后触发谁在上，`loading.show()` 可盖过已打开的 modal。

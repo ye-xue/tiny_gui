@@ -1,4 +1,4 @@
-"""E10c：demo_theme 的自定义主题注册、overrides 与切回内置主题。"""
+"""E10c：demo_theme 的自定义主题注册、overrides/components 与切回内置主题。"""
 
 from examples.core import demo_theme
 from tiny_gui.core import Color
@@ -25,7 +25,7 @@ def test_custom_theme_seeds_derivation_and_overrides():
     runner.setup()
     runner.pump_frame()
     try:
-        _click(window, runner, "自定义主题（SeedTokens + overrides）")
+        _click(window, runner, "自定义主题（SeedTokens + components）")
 
         theme = theme_manager.current_theme
         assert theme.name == demo_theme.CUSTOM_THEME_NAME
@@ -34,6 +34,9 @@ def test_custom_theme_seeds_derivation_and_overrides():
         # overrides 是派生后的最终覆盖
         assert theme.border_radius_sm == 8
         assert theme.bg_container == Color.from_hex("#F1F5F9")
+        # components 组件级覆盖
+        assert theme.components["Button"]["height"] == 38
+        assert theme.components["Tag"]["height"] == 24
 
         _click(window, runner, "内置 light")
         assert theme_manager.current_theme.name == "light"

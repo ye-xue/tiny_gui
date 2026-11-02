@@ -144,7 +144,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T12b | 组件专属 token 归位：Button / Tag / Alert（0.9） | T12a | `[x]` |
 | T12c | 组件专属 token 归位：`_metrics.py` 控制组件（0.9） | T12a | `[x]` |
 | T12d | 组件专属 token 归位：其余组件（0.9） | T12a | `[x]` |
-| T13 | 文档、迁移说明与示例文案 | T12d | `[ ]` |
+| T13 | 文档、迁移说明与示例文案 | T12d | `[x]` |
 | T14 | 全量验收与收尾 | T13 | `[ ]` |
 
 ### 不执行（明确排除）
@@ -637,6 +637,15 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - `grep -rn "Element Plus\|EP \|light3\|light9" README.md docs AGENTS.md` 的命中均为迁移说明或历史记录，不再是现行规范。
 - 示例冒烟通过（demo_theme 文案修改不影响构建）。
 - 文档链接有效（README / docs 索引）。
+
+**完成（2026-11-02）**：
+- `docs/GUIDE_implementation_patterns.md` §6 改为四层模型 / AntD map token 表 / 组件状态矩阵 / resolver & metrics 示例 / `components` 覆盖 API；后续语义色与 size 章节同步。
+- `AGENTS.md` §6 改为 AntD v6 四层模型与消费纪律，更新语义/尺寸入口、覆盖 API、优先级链。
+- `theme/__init__.py` / `theme.py` docstring、`README.md`（顶部标语、核心特性、主题章节、结构图、总结）改为 AntD v6 叙事；新增 `components` 示例。
+- `examples/core/demo_theme.py` 增加 `components` 覆盖（Button height/padding、Tag height/close_size）与界面标签；冒烟断言同步。
+- `docs/MIGRATION_0.9.md` 收口为已完成（244 → 124 token）；`CHANGELOG.md` 去掉“进行中”并补齐 T12a–T12d 移除项。
+- 验收 grep：README / AGENTS 无现行 EP 术语；剩余命中仅 ADR 背景 / MIGRATION 历史对照（允许）。
+- 示例冒烟 `demo_theme` 5 passed；全量 pytest 7155 passed, 18 skipped（mypy 217 files）。
 
 ---
 

@@ -1,8 +1,8 @@
 # Tiny GUI
 
-> 基于 Element Plus 风格的现代化 Python GUI 框架  
+> 基于 Ant Design v6 风格的现代化 Python GUI 框架  
 > **版本：** 0.8.0  
-> **最后校验：** 2026-11-01（tiny_gui 0.8.0）
+> **最后校验：** 2026-11-02（tiny_gui 0.8.0；0.9 主题迁移见 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)）
 
 > 🚨 **0.8 是破坏性版本**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，
 > `Message` / `Notification` 改为窗口服务。升级前请阅读
@@ -12,9 +12,9 @@
 
 ## ✨ 核心特性
 
-- 🎨 **Element Plus 设计** - 现代化 UI 风格，美观大方
+- 🎨 **Ant Design v6 设计** - 默认种子与 AntD v6 对齐，现代化 UI 风格
 - 📐 **Flutter 风格布局** - 约束布局系统，逻辑像素自适应
-- 🎯 **设计令牌体系** - 8 大令牌系统，100+ 设计变量，IDE 智能提示
+- 🎯 **四层设计令牌** - Seed → Map → Alias → Component，支持组件级颜色/尺寸覆盖
 - ⚡ **SolidJS 风格响应式** - 函数式 API，细粒度更新，自动依赖追踪
 - 🔧 **响应式组件** - 直接传入 Signal getter，自动订阅和更新
 - 🌱 **生命周期管理** - before_mount/on_mount/on_unmount，资源自动清理
@@ -339,18 +339,27 @@ if __name__ == "__main__":
 
 ### 设计令牌系统
 
-Tiny GUI 采用完整的**设计令牌（Design Tokens）**体系：`SeedTokens` 种子配置派生全部 token，
-`Theme` 扁平持有 100+ 变量，组件统一从 `theme_manager.current_theme` 动态读取。
+Tiny GUI 采用**四层 token 模型**（[ADR 0006](https://github.com/ye-xue/tiny_gui/blob/main/docs/adr/0006-theme-token-layers.md)）：
+
+```text
+SeedTokens → Map（AntD map token）→ Alias（Theme 公开集合）→ Component（组件 schema）
+```
+
+`SeedTokens` 配置种子，`Theme` 同时暴露 Map token（`primary_bg` / `primary_hover` /
+`primary_active` …）与 Alias token；组件通过 `_component_tokens.py` / `_metrics.py`
+消费组件级颜色与尺寸，不在组件内拼 token 名。
 
 ```python
 from tiny_gui.theme import theme_manager
 
 theme = theme_manager.current_theme
 
-# 颜色系统（token 均为 Color 实例，可直接用于渲染 / Color.mix / with_alpha）
-theme.primary           # 主色
-theme.success           # 成功色
-theme.text_secondary    # 常规文本
+# 颜色系统（Map / Alias token 均为 Color 实例）
+theme.primary           # 主色（AntD colorPrimary）
+theme.primary_bg        # 浅色选中面（AntD colorPrimaryBg）
+theme.primary_hover     # 悬停（AntD colorPrimaryHover）
+theme.primary_active    # 点击（AntD colorPrimaryActive）
+theme.text              # 正文（AntD colorText）
 theme.bg_container      # 容器背景
 
 # 字体系统
@@ -359,37 +368,47 @@ theme.font_size_lg      # 16px
 theme.line_height_base  # 22px（行高令牌：sm/base/lg/xl 与字号配对）
 
 # 间距系统（4px 网格）
-theme.padding_xs        # 8px
-theme.padding_sm        # 12px
+theme.spacing_xs        # 8px
+theme.spacing_sm        # 12px
 
 # 圆角系统
 theme.border_radius_sm  # 小圆角
 theme.border_radius     # 默认圆角
 
-# 尺寸系统（控件高度三档）
+# 控件高度三档
 theme.height_large      # 40px
 
 # 代码/终端表面（Console 等消费，两个主题下均为深色）
 theme.bg_code
 ```
 
-### 主题切换
+> 组件专属尺寸（Tag 高度、Switch 宽高、Modal 宽度等）不再平铺在 `Theme` 上，
+> 统一走 `ui/_metrics.py` 的 schema；用户通过 `SeedTokens(components=...)` 覆盖。
+
+### 主题切换与组件级覆盖
 
 ```python
 from tiny_gui.theme import SeedTokens, Theme, theme_manager
 
 # 切换主题（按注册名切换，不做暗色智能切换）
 theme_manager.set_theme('light')    # 浅色主题
-theme_manager.set_theme('dark')     # 深色主题
+theme_manager.set_theme('dark')     # 深色主题（AntD darkAlgorithm）
 
-# 创建并注册自定义主题（overrides 做 token 级最终覆盖）
+# 创建并注册自定义主题
 theme_manager.register(Theme(SeedTokens(
     name='my_theme',
-    color_primary='#FF5722',
-    overrides={'font_size_sm': 13},
+    color_primary='#FF5722',                 # 自定义种子（全部 map token 重算）
+    overrides={'font_size_sm': 13},          # token 级最终覆盖
+    components={                             # 组件级颜色 + 尺寸覆盖
+        'Button': {'bg': '#FF5722', 'height': 40},
+        'Tag': {'height': 24},
+    },
 )))
 theme_manager.set_theme('my_theme')
 ```
+
+优先级：**实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**。
+`components` 的未知组件 / key / 类型会抛 `ValueError`。
 
 ### 浮层与窗口服务
 
@@ -912,7 +931,7 @@ from tiny_gui import theme_manager, Theme, SeedTokens
 theme = theme_manager.current_theme
 color = theme.primary
 font_size = theme.font_size_base
-spacing = theme.padding_sm
+spacing = theme.spacing_sm
 radius = theme.border_radius
 
 # 主题管理（按注册名切换，内置 light / dark）
@@ -1017,9 +1036,9 @@ tiny_gui/
 │   │   ├── window.py          # IWindow 接口
 │   │   ├── windows/           # Windows 后端（Direct2D 渲染、消息循环、系统服务）
 │   │   └── headless/          # Headless 后端（测试用，无窗口）
-│   ├── theme/             # 主题系统
-│   │   ├── theme.py       # SeedTokens / Theme（扁平 token）
-│   │   ├── palette.py     # 色板派生（generate_palette / mix / alpha）
+│   ├── theme/             # 主题系统（Seed → Map → Alias）
+│   │   ├── theme.py       # SeedTokens / Theme（AntD map token + Alias）
+│   │   ├── palette.py     # AntD 色板 / darkAlgorithm / 中性色板
 │   │   └── manager.py     # 主题管理器（theme_manager）
 │   └── ui/                # UI 组件
 │       ├── core.py        # Component 基类 + BoxConstraints
@@ -1166,7 +1185,7 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 
 Tiny GUI 采用现代化的架构设计：
 
-1. **主题系统** - Element Plus 风格，完整的设计令牌体系
+1. **主题系统** - Ant Design v6 风格，四层设计令牌 + 组件级覆盖
 2. **布局系统** - Flutter 风格约束布局，逻辑像素
 3. **渲染系统** - 三层架构，自动 DPI 缩放
 4. **事件系统** - 冒泡机制，逻辑像素坐标
