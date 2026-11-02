@@ -49,6 +49,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "tree": ("indent",),
     "badge": ("dot_size",),
     "transfer": ("header_height", "item_height"),
+    "modal": ("width",),
+    "drawer": ("width",),
 }
 
 # 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
@@ -89,6 +91,8 @@ _TREE_INDENT = 24
 _BADGE_DOT_SIZE = 6
 _TRANSFER_HEADER_HEIGHT = 36
 _TRANSFER_ITEM_HEIGHT = 28
+_MODAL_WIDTH = 520
+_DRAWER_WIDTH = 378
 
 # 公开组件名 → 内部 schema 名（覆盖校验与解析共用）
 COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
@@ -116,6 +120,8 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Tree": "tree",
     "Badge": "badge",
     "Transfer": "transfer",
+    "Modal": "modal",
+    "Drawer": "drawer",
 }
 
 # 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
@@ -249,6 +255,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "item_height": _TRANSFER_ITEM_HEIGHT,
             }
         },
+        "modal": {default: {"width": _MODAL_WIDTH}},
+        "drawer": {default: {"width": _DRAWER_WIDTH}},
     }
 
 
@@ -395,6 +403,16 @@ def transfer_metrics() -> Dict[str, int]:
     return _table("transfer", "Transfer")[_DEFAULT]
 
 
+def modal_metrics() -> Dict[str, int]:
+    """Modal 默认：``width``（无 size 档位）。"""
+    return _table("modal", "Modal")[_DEFAULT]
+
+
+def drawer_metrics() -> Dict[str, int]:
+    """Drawer 默认：``width``（无 size 档位）。"""
+    return _table("drawer", "Drawer")[_DEFAULT]
+
+
 __all__ = [
     "COMPONENT_METRICS_SCHEMA",
     "METRICS_SCHEMAS",
@@ -417,4 +435,6 @@ __all__ = [
     "tree_metrics",
     "badge_metrics",
     "transfer_metrics",
+    "modal_metrics",
+    "drawer_metrics",
 ]

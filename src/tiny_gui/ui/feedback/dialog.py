@@ -10,6 +10,7 @@ from typing import Callable, List, Optional, Tuple, Union
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import modal_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -79,7 +80,7 @@ class Dialog(_AnimatedOverlayBase):
             close_on_click_mask: 点击遮罩是否关闭
             close_on_esc: 是否支持 ESC 键关闭
             show_close_button: 是否显示关闭按钮
-            dialog_width: 对话框宽度，None 时使用主题 modal_width
+            dialog_width: 对话框宽度，None 时使用 metrics 默认值
             on_confirm: 确认按钮回调
             on_cancel: 取消按钮回调
             on_close: 关闭回调
@@ -205,10 +206,10 @@ class Dialog(_AnimatedOverlayBase):
 
     @property
     def effective_dialog_width(self) -> int:
-        """最终生效的对话框宽度（用户值优先于主题 modal_width）。"""
+        """最终生效的对话框宽度（用户值优先于 metrics 默认值）。"""
         if self._dialog_width is not None:
             return self._dialog_width
-        return theme_manager.current_theme.modal_width
+        return modal_metrics()["width"]
 
     @property
     def confirm_text(self) -> str:

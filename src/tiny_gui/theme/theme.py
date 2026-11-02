@@ -298,8 +298,6 @@ class Theme:
         self.control_padding_vertical = 4
 
         # === 组件尺寸 token（T12d 仍待归位）===
-        self.modal_width = 520
-        self.drawer_width = 378
         self.notification_width = 384
         self.message_top = 8
         self.tooltip_padding_v = 6

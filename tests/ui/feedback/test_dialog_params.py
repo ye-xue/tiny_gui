@@ -6,8 +6,8 @@
 
 import pytest
 
-from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Dialog
+from tiny_gui.ui._metrics import modal_metrics
 
 
 def test_dialog_width_used_by_effective_width():
@@ -19,7 +19,7 @@ def test_dialog_width_used_by_effective_width():
 def test_effective_dialog_width_falls_back_to_theme():
     dialog = Dialog()
     assert dialog.dialog_width is None
-    assert dialog.effective_dialog_width == theme_manager.current_theme.modal_width
+    assert dialog.effective_dialog_width == modal_metrics()["width"]
 
 
 def test_width_keyword_removed_raises_type_error():

@@ -12,7 +12,9 @@ from tiny_gui.ui._metrics import (
     badge_metrics,
     checkbox_metrics,
     control_metrics,
+    drawer_metrics,
     menu_metrics,
+    modal_metrics,
     pagination_metrics,
     picker_metrics,
     progress_metrics,
@@ -227,6 +229,8 @@ class TestScalarMetrics:
         assert badge_metrics() == {"dot_size": 6}
         assert tabs_metrics(DEFAULT)["indicator_height"] == 2
         assert transfer_metrics() == {"header_height": 36, "item_height": 28}
+        assert modal_metrics() == {"width": 520}
+        assert drawer_metrics() == {"width": 378}
 
     def test_component_overrides(self):
         original = theme_manager.current_theme
@@ -241,6 +245,8 @@ class TestScalarMetrics:
                         "Badge": {"dot_size": 8},
                         "Tabs": {"indicator_height": 3},
                         "Transfer": {"header_height": 40, "item_height": 30},
+                        "Modal": {"width": 600},
+                        "Drawer": {"width": 420},
                     },
                 )
             )
@@ -252,6 +258,8 @@ class TestScalarMetrics:
             assert badge_metrics()["dot_size"] == 8
             assert tabs_metrics(DEFAULT)["indicator_height"] == 3
             assert transfer_metrics() == {"header_height": 40, "item_height": 30}
+            assert modal_metrics() == {"width": 600}
+            assert drawer_metrics() == {"width": 420}
         finally:
             theme_manager.set_theme(original.name)
 

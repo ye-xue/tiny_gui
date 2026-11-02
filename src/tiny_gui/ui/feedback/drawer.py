@@ -9,6 +9,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import drawer_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import DrawerDirection
@@ -54,13 +55,13 @@ class Drawer(_AnimatedOverlayBase):
     @property
     def _panel_width(self) -> float:
         if self.direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
-            return min(self.width, theme_manager.current_theme.drawer_width)
+            return min(self.width, drawer_metrics()["width"])
         return self.width
 
     @property
     def _panel_height(self) -> float:
         if self.direction in (DrawerDirection.TOP, DrawerDirection.BOTTOM):
-            return min(self.height, theme_manager.current_theme.drawer_width)
+            return min(self.height, drawer_metrics()["width"])
         return self.height
 
     def __init__(
