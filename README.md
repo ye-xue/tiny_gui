@@ -1,14 +1,14 @@
 # Tiny GUI
 
-> 基于 Ant Design v6 风格的现代化 Python GUI 框架  
-> **版本：** 0.8.0  
-> **最后校验：** 2026-11-02（tiny_gui 0.8.0；0.9 主题迁移见 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)）
+> 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
+> **版本：** 0.9.0<br>
+> **最后校验：** 2026-11-02（tiny_gui 0.9.0；主题 token 四层模型 + AntD v6）
 
-> 🚨 **0.8 是破坏性版本**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，
-> `Message` / `Notification` 改为窗口服务。升级前请阅读
-> [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
+> 🚨 **0.8 / 0.9 是破坏性版本**：
+> - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
+> - **0.9**：默认视觉切换到 Ant Design v6，主题 token 改为四层模型（Seed → Map → Alias → Component）。升级前请阅读 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)。
 
-> ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
+> ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（Windows 8.1+ 默认 DirectComposition 分层合成，Win7 回退 Direct2D 硬件加速）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
 ## ✨ 核心特性
 
@@ -36,9 +36,9 @@
 - [🎨 主题系统](#-主题系统)
   - [设计令牌系统](#设计令牌系统)
   - [主题切换](#主题切换)
-  - [浮层与窗口服务](#浮层与窗口服务)
   - [组件类型枚举 (ComponentType)](#组件类型枚举-componenttype-)
   - [组件尺寸枚举 (ComponentSize)](#组件尺寸枚举-componentsize-)
+- [🎭 浮层与窗口服务](#-浮层与窗口服务)
 - [⚡ 响应式系统](#-响应式系统)
   - [SolidJS 风格 API](#solidjs-风格-api)
   - [响应式组件](#响应式组件)
@@ -349,6 +349,8 @@ SeedTokens → Map（AntD map token）→ Alias（Theme 公开集合）→ Compo
 `primary_active` …）与 Alias token；组件通过 `_component_tokens.py` / `_metrics.py`
 消费组件级颜色与尺寸，不在组件内拼 token 名。
 
+> 应用代码可直接读取 Map token；**自定义组件实现**请只读 Alias + Component token（Map 只用于覆盖，不在组件内拼 token 名）。
+
 ```python
 from tiny_gui.theme import theme_manager
 
@@ -410,7 +412,35 @@ theme_manager.set_theme('my_theme')
 优先级：**实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**。
 `components` 的未知组件 / key / 类型会抛 `ValueError`。
 
-### 浮层与窗口服务
+### 组件类型枚举 (ComponentType) ⭐
+
+```python
+from tiny_gui.ui import Button, ComponentType
+
+Button(text="确认", type=ComponentType.PRIMARY)
+Button(text="删除", type=ComponentType.ERROR)
+Button(text="取消", type=ComponentType.DEFAULT)
+```
+
+**可用值：** `DEFAULT` | `PRIMARY` | `SUCCESS` | `WARNING` | `ERROR` | `INFO` | `CONFIRM`
+
+### 组件尺寸枚举 (ComponentSize) ⭐
+
+```python
+from tiny_gui.ui import Button, ComponentSize
+
+Button(text="小按钮", size=ComponentSize.SMALL)
+Button(text="默认按钮", size=ComponentSize.DEFAULT)
+Button(text="大按钮", size=ComponentSize.LARGE)
+```
+
+**可用值：** `SMALL` | `DEFAULT` | `LARGE`
+
+> 💡 也支持传字符串（自动转换）：`type="primary"`、`size="small"`
+
+---
+
+## 🎭 浮层与窗口服务
 
 窗口里只有两类东西：**内容**（`window.add_child(...)`）和**浮层**。浮层按语义分层
 （`loading` / `modal` / `message` / `notification` / `popover` / `tooltip` / `fullscreen`），
@@ -462,32 +492,6 @@ window.loading.show("加载中"); window.loading.hide()
 > 高级：需要作用域隔离（嵌套宿主）或自定义层集合时，可直接使用 `OverlayHost`
 > 组件；普通应用无需关心——`Window` 已自带默认根宿主。详见
 > [GUIDE_overlay.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_overlay.md)。
-
-### 组件类型枚举 (ComponentType) ⭐
-
-```python
-from tiny_gui.ui import Button, ComponentType
-
-Button(text="确认", type=ComponentType.PRIMARY)
-Button(text="删除", type=ComponentType.ERROR)
-Button(text="取消", type=ComponentType.DEFAULT)
-```
-
-**可用值：** `DEFAULT` | `PRIMARY` | `SUCCESS` | `WARNING` | `ERROR` | `INFO` | `CONFIRM`
-
-### 组件尺寸枚举 (ComponentSize) ⭐
-
-```python
-from tiny_gui.ui import Button, ComponentSize
-
-Button(text="小按钮", size=ComponentSize.SMALL)
-Button(text="默认按钮", size=ComponentSize.DEFAULT)
-Button(text="大按钮", size=ComponentSize.LARGE)
-```
-
-**可用值：** `SMALL` | `DEFAULT` | `LARGE`
-
-> 💡 也支持传字符串（自动转换）：`type="primary"`、`size="small"`
 
 ---
 
@@ -1034,14 +1038,19 @@ tiny_gui/
 │   │   ├── rendering.py        # IGraphicsContext / IRenderer / Path 接口
 │   │   ├── system.py          # ISystem 接口
 │   │   ├── window.py          # IWindow 接口
-│   │   ├── windows/           # Windows 后端（Direct2D 渲染、消息循环、系统服务）
+│   │   ├── windows/           # Windows 后端（DComp/D2D 渲染、消息循环、系统服务）
 │   │   └── headless/          # Headless 后端（测试用，无窗口）
-│   ├── theme/             # 主题系统（Seed → Map → Alias）
+│   ├── theme/             # 主题系统（四层 token：Seed → Map → Alias → Component）
 │   │   ├── theme.py       # SeedTokens / Theme（AntD map token + Alias）
 │   │   ├── palette.py     # AntD 色板 / darkAlgorithm / 中性色板
 │   │   └── manager.py     # 主题管理器（theme_manager）
 │   └── ui/                # UI 组件
 │       ├── core.py        # Component 基类 + BoxConstraints
+│       ├── window/        # Window 子系统（窗口 / 事件分发 / 托盘 / 对话框）
+│       ├── overlay/       # 浮层宿主 / 句柄 / 放置 / 条目记录
+│       ├── services/      # 窗口级反馈服务（message / notification / dialog / modal / drawer / loading / fullscreen）
+│       ├── _component_tokens.py # 组件颜色 resolver
+│       ├── _metrics.py    # 组件尺寸 / 间距 schema
 │       ├── display/       # 展示组件
 │       ├── form/          # 表单组件
 │       ├── layouts/       # 布局组件
@@ -1067,47 +1076,17 @@ tiny_gui/
 │   ├── GUIDE_*.md         # 完整指南（详细教程）
 │   ├── CHEATSHEET_*.md    # 速查表（快速参考）
 │   ├── MIGRATION_0.8.md   # 0.7 → 0.8 迁移指南
+│   ├── MIGRATION_0.9.md   # 0.8 → 0.9 主题迁移指南
 │   └── adr/README.md      # 架构决策记录索引
 └── tests/                 # 单元测试
 ```
 
-### 📚 文档命名规范
+### 📚 文档导航
 
-Tiny GUI 采用**类型前缀 + 主题名称**的文档命名规范，便于快速识别文档类型：
-
-#### 文档类型前缀
-
-| 前缀 | 用途 | 示例 |
-|------|------|------|
-| `GUIDE_` | 完整指南 - 详细的教程和说明 | `GUIDE_reactive.md` |
-| `CHEATSHEET_` | 速查表 - 快速参考和常用 API | `CHEATSHEET_reactive.md` |
-| `API_` | API 参考 - 完整的接口文档（预留） | `API_components.md` |
-| `TUTORIAL_` | 入门教程 - 逐步学习指南（预留） | `TUTORIAL_getting_started.md` |
-
-#### 命名规则
-
-1. **使用前缀分类** - 相同类型的文档排在一起，便于查找
-2. **主题名称小写** - 使用小写字母和下划线（如 `reactive`、`lifecycle`）
-3. **保持简洁** - 文件名清晰表达内容，避免冗余
-4. **统一格式** - 所有文档使用 `.md` 扩展名
-
-#### 示例
-
-```
-docs/
-├── GUIDE_reactive.md          # 响应式系统完整指南
-├── CHEATSHEET_reactive.md     # 响应式系统速查表
-├── GUIDE_lifecycle.md         # 生命周期管理完整指南
-├── GUIDE_router.md            # 路由系统完整指南 ⭐
-├── CHEATSHEET_router.md       # 路由系统速查表 ⭐
-└── GUIDE_overlay.md           # 浮层（命名层 / 服务 / 内部模型）完整指南
-```
-
-**优势：**
-- ✅ 一眼识别文档类型（完整指南 vs 速查表）
-- ✅ 相同类型的文件自动分组
-- ✅ 易于扩展新的文档类型
-- ✅ 符合 Python 项目命名规范
+- 完整教程：`docs/GUIDE_*.md`
+- 速查表：`docs/CHEATSHEET_*.md`
+- 迁移指南：[MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md) / [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)
+- 架构决策：[docs/adr/](https://github.com/ye-xue/tiny_gui/blob/main/docs/adr/README.md)
 
 ---
 
@@ -1117,7 +1096,7 @@ Tiny GUI 的平台层通过抽象接口解耦。生产后端当前仅有 Windows
 
 | 平台 | 状态 | 渲染后端 | 说明 |
 |------|------|----------|------|
-| **Windows 7+** | ✅ 完整支持 | Direct2D（硬件加速） | 主开发与测试平台，所有功能可用 |
+| **Windows 7+** | ✅ 完整支持 | DComp 分层合成（Win8.1+，默认）/ D2D（Win7 回退） | 主开发与测试平台，所有功能可用 |
 | **Headless（任意平台）** | ✅ 测试/CI 后端 | 纯 Python 桩（记录绘制调用） | `TINY_GUI_BACKEND=headless` 显式启用，配合 `HeadlessRunner` 驱动帧与事件 |
 | **macOS** | ❌ 未实现 | — | 抽象层 `IRenderer` / `ISystem` / `IWindow` 已就绪，待实现 Core Graphics 后端 |
 | **Linux** | ❌ 未实现 | — | 抽象层已就绪，待实现 Cairo / X11 后端 |
@@ -1127,7 +1106,7 @@ Tiny GUI 的平台层通过抽象接口解耦。生产后端当前仅有 Windows
 后端解析是**惰性**的：`import tiny_gui` 不触发后端选择（纯逻辑模块始终可用），首次平台使用（访问三个别名 / `get_platform_backend()` / `get_system()` / `get_message_loop()` / 创建 `Window`）才按候选链解析：
 
 ```bash
-# 默认：Windows 用 Direct2D；非 Windows 平台首次平台使用抛 NotImplementedError（提示 headless）
+# 默认：Windows 用 DComp（Win8.1+），失败或旧系统回退 D2D；非 Windows 平台首次平台使用抛 NotImplementedError（提示 headless）
 python app.py
 
 # Headless：测试/CI 环境驱动完整框架生命周期（无窗口、无像素输出）
@@ -1151,6 +1130,15 @@ print(list_platform_backends())    # 当前平台可用后端，如 ["windows", 
 `get_capabilities()` 返回当前后端的能力声明（`BackendCapabilities`，见 `platform/capabilities.py`）：查询类/操作类 API 在能力为 `False` 时遵循降级契约（安全默认值 / 返回 False / no-op + 日志）。
 
 Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动驱动帧与事件（见 `tests/conftest.py` 的 fixtures）。
+
+### 渲染器选择（Windows）
+
+Windows 后端提供 `DCompRenderer`（DirectComposition 分层合成，Win8.1+，默认）与 `D2DRenderer`（Direct2D DC 单层，Win7 兼容）。`TINY_GUI_RENDERER=auto|dcomp|d2d` 控制选择，默认 `auto`：探测 DComp 成功后使用分层合成，否则回退 D2D；须在创建 `Window` 前设置。分层模式按脏层局部重绘，D2D 模式整窗重绘，组件代码无差异。
+
+```bash
+# 强制使用 D2D 单层渲染（例如排查分层合成问题）
+TINY_GUI_RENDERER=d2d python app.py
+```
 
 ### 单窗口限制（P2-3 定调方案 A）
 

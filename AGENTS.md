@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-02（tiny_gui 0.8.0；0.9 主题迁移已完成，待发布）
+> 最后校验：2026-11-02（tiny_gui 0.9.0；主题 token 四层模型 + AntD v6）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -75,7 +75,7 @@
 | 层级 | 职责 | 示例模块 |
 | :--- | :--- | :--- |
 | **平台层 (Platform)** | **翻译与转发**。调用操作系统 API，把底层消息转换为框架统一的 `Event` 对象并分发给 `Window`。**严禁包含任何 UI 业务逻辑。** | `window_manager.py`, `rendering.py` |
-| **窗口层 (Window)** | **调度与管理**。根组件，管理生命周期、渲染循环、焦点 (`FocusManager`) 与浮层宿主。`OverlayHost` 是 Window **唯一的直接子组件**：内容挂 `BaseLayer`，浮层按**命名语义层**（`loading`/`modal`/`message`/`notification`/`popover`/`tooltip`/`fullscreen`）承载；层只提供预设，**z 序 = 条目插入序**。 | `window.py`, `overlay/host.py` |
+| **窗口层 (Window)** | **调度与管理**。根组件，管理生命周期、渲染循环、焦点 (`FocusManager`) 与浮层宿主。`OverlayHost` 是 Window **唯一的直接子组件**；内容区 / 浮层命名层 / z 序规则见 §13。 | `ui/window/window.py`, `ui/overlay/host.py` |
 | **组件层 (Component)** | **自治与表现**。每个组件负责自身布局计算、事件响应和视觉渲染；尽可能无状态或状态内聚。 | `input.py`, `button.py`, `core.py` |
 
 **关键规则：**
@@ -181,7 +181,7 @@
 **四层模型（ADR 0006）**：`SeedTokens` → Map（AntD map token）→ Alias（`Theme` 公开集合）→ Component（颜色 `ui/_component_tokens.py` + 尺寸/间距 `ui/_metrics.py`）。
 
 - **Theme 系统**：默认种子采用 Ant Design v6（`#1677ff` / `#52c41a` / `#faad14` / `#ff4d4f`，`info` 同 `primary`）；`SeedTokens` 生成 Map token（`X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`）与 Alias token（基色 / 中性语义 / 字号 / 行高 / 圆角 / `spacing_*` / 阴影）。色板算法移植 `@ant-design/colors` v8 与 `darkAlgorithm`（`theme/palette.py`）。
-- **消费规则**：组件只读 Alias + Component token；**Map 可覆盖不可读**。颜色走 `_component_tokens.py` 的 resolver（`button_colors` / `tag_colors` / `alert_colors`），尺寸/间距走 `_metrics.py`（`control_metrics` / `tag_metrics` / 标量 metrics）；`_semantic_colors.py` 只负责基色 / 类型 / 自定义色变体解析。禁止组件 `getattr(theme, f"{prefix}_...")` 拼 Map token 名。
+- **消费规则**：组件实现只读 Alias + Component token；**Map 可覆盖不可读**（应用代码可直接读取 Map token）。颜色走 `_component_tokens.py` 的 resolver（`button_colors` / `tag_colors` / `alert_colors`），尺寸/间距走 `_metrics.py`（`control_metrics` / `tag_metrics` / 标量 metrics）；`_semantic_colors.py` 只负责基色 / 类型 / 自定义色变体解析。禁止组件 `getattr(theme, f"{prefix}_...")` 拼 Map token 名。
 - **自定义主题**：`SeedTokens` → `Theme(seeds)` → `theme_manager.register(theme)`；`overrides` 做 token 级最终覆盖（未知 key 抛 `ValueError`，`"#RRGGBB"` 自动转 `Color`）。主题管理器是纯命名注册表，切换一律 `set_theme(注册名)`，不做基于 `is_dark` 的智能切换。
 - **组件级覆盖**：`SeedTokens(components={"Button": {"bg": "#1677ff", "height": 40}})`；优先级 **实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**；颜色接受 `Color` / `"#RRGGBB"`，尺寸接受 `int` / `float`（非 bool、有限、≥ 0）；未知组件 / key / 类型抛 `ValueError`（`theme_manager.set_component_validator` + resolver 兜底）。
 - **统一调色板**：所有颜色、间距、圆角必须通过 `theme_manager.current_theme` / resolver / metrics 获取，**禁止硬编码十六进制颜色**，禁止组件维护 `_SIZE_CONFIG` / `_TYPE_PREFIX` 映射表。
@@ -983,8 +983,8 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（211 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 5940 passed, 18 skipped（约 43s） | headless 默认（2026-10-31，0.8.0 + ADR 0005，含示例冒烟矩阵 347 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（219 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 7155 passed, 18 skipped（约 50s） | headless 默认（2026-11-02，0.9.0 + ADR 0006，含示例冒烟矩阵 347 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1041,14 +1041,15 @@ uv run pytest
 | [docs/GUIDE_event_priority.md](docs/GUIDE_event_priority.md) | 事件循环与帧调度 |
 | [docs/GUIDE_overlay.md](docs/GUIDE_overlay.md) | 浮层（命名层 / 句柄 / 服务 / 内部模型）完整指南 |
 | [docs/MIGRATION_0.8.md](docs/MIGRATION_0.8.md) | 0.7 → 0.8 破坏性变更与迁移对照 |
+| [docs/MIGRATION_0.9.md](docs/MIGRATION_0.9.md) | 0.8 → 0.9 主题 token 四层模型与 AntD v6 迁移 |
 | [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引与状态 |
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |
 | [docs/GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 组件生命周期 |
 | [docs/GUIDE_router.md](docs/GUIDE_router.md) | 路由系统 |
 | [docs/GUIDE_solid_style.md](docs/GUIDE_solid_style.md) | Solid 风格用法 |
 | [docs/CHEATSHEET_*.md](docs/) | 速查表 |
-| [docs/adr/](docs/adr/) | 架构决策记录（ADR 0003 渲染接口 / 0004 浮层宿主 / 0005 条目插入序） |
+| [docs/adr/](docs/adr/) | 架构决策记录（ADR 0003 渲染接口 / 0004 浮层宿主 / 0005 条目插入序 / 0006 主题 token 四层模型） |
 
 ---
 
-**最后校验：** 2026-11-02（tiny_gui 0.8.0；0.9 主题迁移已完成，待发布）
+**最后校验：** 2026-11-02（tiny_gui 0.9.0；主题 token 四层模型 + AntD v6）
