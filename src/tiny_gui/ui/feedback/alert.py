@@ -7,7 +7,7 @@ from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color
 from ...theme import theme_manager
-from .._semantic_colors import type_token
+from .._component_tokens import alert_colors
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
@@ -64,20 +64,13 @@ class Alert(Component):
     _closable: bool
     _show_icon: bool
 
-    def _type_prefix(self) -> str:
-        """Alert 的语义 token 前缀：PRIMARY 不是 Alert 类型，回退 info。"""
-        if self._type is ComponentType.PRIMARY:
-            return "info"
-        return type_token(self._type, default_token="info")
-
     def _get_type_colors(self) -> dict:
-        """按类型从当前主题动态解析配色（主题切换安全，对齐 EP：bg=X_light9 / border=X_light8 / title=X）。"""
-        theme = theme_manager.current_theme
-        prefix = self._type_prefix()
+        """按类型解析配色（主题切换安全；颜色映射见 _component_tokens.alert_colors）。"""
+        colors = alert_colors(theme_manager.current_theme, self._type)
         return {
-            "bg": getattr(theme, f"{prefix}_light9"),
-            "border": getattr(theme, f"{prefix}_light8"),
-            "title": getattr(theme, prefix),
+            "bg": colors.bg,
+            "border": colors.border,
+            "title": colors.title,
             "icon": _TYPE_ICON.get(self._type, InfoCircle),
         }
 
@@ -187,12 +180,13 @@ class Alert(Component):
         self._rebuild()
 
     def _get_colors(self) -> dict:
-        colors = self._get_type_colors()
-        if self.color is not None:
-            colors = dict(colors)
-            colors["title"] = self.color
-            colors["icon"] = self._get_type_colors()["icon"]
-        return colors
+        colors = alert_colors(theme_manager.current_theme, self._type, custom_color=self.color)
+        return {
+            "bg": colors.bg,
+            "border": colors.border,
+            "title": colors.title,
+            "icon": _TYPE_ICON.get(self._type, InfoCircle),
+        }
 
     @property
     def effective_color(self) -> Color:
@@ -208,42 +202,46 @@ class Alert(Component):
 
     def _rebuild(self):
         colors = self._get_colors()
+        theme = theme_manager.current_theme
 
         row_children: List[Component] = []
 
         if self._show_icon:
             icon_fn = colors["icon"]
-            icon_size = theme_manager.current_theme.font_size_base
-            icon = icon_fn(size=icon_size, color=colors["title"])
+            icon = icon_fn(size=theme.font_size_base, color=colors["title"])
             row_children.append(icon)
-            row_children.append(SizedBox(width=12))
+            row_children.append(SizedBox(width=theme.spacing_sm))
 
         column_children: List[Component] = []
         if self._title:
             title_text = Text(
                 text=self._title,
-                font_size=theme_manager.current_theme.font_size_base,
+                font_size=theme.font_size_base,
                 bold=True,
             )
             column_children.append(title_text)
         if self._message:
             msg_text = Text(
                 text=self._message,
-                font_size=theme_manager.current_theme.font_size_sm,
+                font_size=theme.font_size_sm,
                 type="default",
             )
             column_children.append(msg_text)
 
         content_column = Column(
             children=column_children,
-            spacing=4,
+            spacing=theme.spacing_xxs,
             padding=0,
         )
         row_children.append(Expanded(child=content_column))
 
         if self._closable:
-            close_btn = Close(size=14, color=theme_manager.current_theme.text_tertiary, on_click=self._handle_close)
-            row_children.append(SizedBox(width=8))
+            close_btn = Close(
+                size=theme.font_size_base,
+                color=theme.text_tertiary,
+                on_click=self._handle_close,
+            )
+            row_children.append(SizedBox(width=theme.spacing_xs))
             row_children.append(close_btn)
 
         content_row = Row(
@@ -253,7 +251,6 @@ class Alert(Component):
         )
 
         old_root = self._root
-        theme = theme_manager.current_theme
         new_root = Container(
             child=content_row,
             padding=(theme.alert_padding_h, theme.alert_padding_v, theme.alert_padding_h, theme.alert_padding_v),
@@ -276,9 +273,9 @@ class Alert(Component):
         theme = theme_manager.current_theme
         h = theme.alert_padding_v
         if self._title:
-            h += theme.font_size_base + 4
+            h += theme.font_size_base + theme.spacing_xxs
         if self._message:
-            h += theme.font_size_sm + 4
+            h += theme.font_size_sm + theme.spacing_xxs
         h += theme.alert_padding_v
         return (400, float(max(h, 36)))
 

@@ -133,7 +133,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T2 | EP parity 基线 + AntD 参考值数据 | T1 | `[x]` |
 | T3 | 组件颜色 token 层（AntD 角色名，EP 值过渡） | T2 | `[x]` |
 | T4 | 组件尺寸/间距 token 层（升级 `ui/_metrics.py` + spacing scale） | T2 | `[x]` |
-| T5 | 迁移 Alert（结构阶段，EP 值不变） | T3, T4 | `[ ]` |
+| T5 | 迁移 Alert（结构阶段，EP 值不变） | T3, T4 | `[x]` |
 | T6 | 迁移 Tag（结构阶段，EP 值不变） | T3, T4 | `[ ]` |
 | T7 | 迁移 Button（结构阶段，EP 值不变） | T3, T4 | `[ ]` |
 | T8 | 选中面统一 + 消费纪律测试 | T7 | `[ ]` |
@@ -287,6 +287,8 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 
 - T2 EP parity + Alert 既有测试全绿；`alert.py` 不再出现 ramp 读取。
 - 记录本任务后 pytest 实测数量。
+
+**完成（2026-11-02）**：`alert.py` 颜色改走 `alert_colors`；图标间距/列间距/关闭钮尺寸改读 `spacing_*` / `font_size_base`（值不变）；删除 `type_token` 与 `X_light9/light8` 拼名。全量 pytest 7126 passed, 18 skipped。
 
 ---
 
