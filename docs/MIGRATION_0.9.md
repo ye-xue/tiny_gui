@@ -92,20 +92,30 @@ T12a 已删除以下 token / 字段（`Theme` 公开属性 244 → 204）：
 `overrides={"X_light9": ...}` 等旧 key 现在会抛 `ValueError`；改用对应的
 AntD map token 或 `components={"<组件>": {...}}`。
 
-## 5. 待删除项（T12b–T12d）
+## 5. 已归位的组件专属 token（T12b）
+
+以下 token 已从 `Theme` 移入组件 schema（`Theme` 公开属性 204 → 186）：
+
+| 旧 token | 替代 |
+|:---|:---|
+| `Theme.default_color` / `default_bg` / `default_border` / `default_hover_*` / `default_active_*` / `default_disabled_*` | 内置在 `ButtonColors` 默认矩阵；覆盖用 `components={"Button": {...}}` |
+| `Theme.tag_height` / `tag_height_small` / `tag_height_large` / `tag_close_size` | `components={"Tag": {"height": ..., "close_size": ...}}`（height 覆盖三档） |
+| `Theme.alert_padding_v` / `alert_padding_h` | `components={"Alert": {"padding_v": ..., "padding_h": ...}}` |
+
+> `Text` 的默认文字色从 `default_color` 改为 `text`（两者在 T11 基线中同值）。
+
+## 6. 待删除项（T12c–T12d）
 
 以下项目在 0.9 发布前继续归位到组件 schema：
 
 | 旧 token / API | 替代 | 任务 |
 |:---|:---|:---|
-| `Theme.default_*` | `components={"Button": {...}}`（Text 改用 `text`） | T12b |
-| `Theme.tag_height*` / `tag_close_size` / `alert_padding_*` | Tag / Alert metrics schema | T12b |
 | `Theme.checkbox_size*` 等控制组件 token | `components={"<组件>": {...}}` | T12c |
 | `Theme.menu_item_height` 等其余组件 token | 各自 metrics schema | T12d |
 
-> 旧 token → 新覆盖 key 的逐项对照表在 T12b–T12d 完成后补入本节。
+> 旧 token → 新覆盖 key 的逐项对照表在 T12c–T12d 完成后补入本节。
 
-## 6. 未变化的部分
+## 7. 未变化的部分
 
 - light / dark 主题切换机制不变：仍按注册名 `theme_manager.set_theme(name)`。
 - 主题切换后组件颜色/尺寸继续在 render/layout 时动态解析，不做导入时缓存。

@@ -60,10 +60,10 @@ class TestEffectiveColorDynamic:
         btn = Button(text="x", type=ComponentType.PRIMARY)
         assert btn.effective_color == theme_manager.current_theme.primary
 
-    def test_text_default_color_is_default_token(self):
+    def test_text_default_color_is_text_token(self):
         t = Text(text="hello")
-        # EP 语义：el-text 默认色 = text-color-regular（default_color）
-        assert t.effective_color == theme_manager.current_theme.default_color
+        # AntD 语义：Text 默认色 = colorText
+        assert t.effective_color == theme_manager.current_theme.text
 
     def test_tag_preset_uses_antd_map_tokens(self):
         tag = Tag(text="x", type=ComponentType.PRIMARY)

@@ -150,28 +150,41 @@ class TestThemeManager:
             theme_manager.set_theme("light")
 
 
-class TestDefaultTypeTokens:
-    """default 类型专属系列（AntD default 按钮：中性面 + primary 状态）"""
+class TestComponentTokenCleanup:
+    """T12b：Button 默认色 / Tag 尺寸 / Alert 间距已移出 Theme。"""
 
-    def test_default_series(self):
+    def test_legacy_button_default_tokens_removed(self):
         theme = Theme(SeedTokens())
-        assert theme.default_color == theme.text
-        assert theme.default_bg == theme.bg_container
-        assert theme.default_border == theme.border
-        assert theme.default_hover_color == theme.primary_hover
-        assert theme.default_hover_bg == theme.bg_container
-        assert theme.default_hover_border == theme.primary_hover
-        assert theme.default_active_color == theme.primary_active
-        assert theme.default_active_bg == theme.bg_container
-        assert theme.default_active_border == theme.primary_active
-        assert theme.default_disabled_color == theme.text_disabled
-        assert theme.default_disabled_bg == theme.fill_tertiary
-        assert theme.default_disabled_border == theme.border_disabled
+        for name in (
+            "default_color",
+            "default_bg",
+            "default_border",
+            "default_hover_color",
+            "default_hover_bg",
+            "default_hover_border",
+            "default_active_color",
+            "default_active_bg",
+            "default_active_border",
+            "default_disabled_color",
+            "default_disabled_bg",
+            "default_disabled_border",
+        ):
+            assert not hasattr(theme, name), name
 
-    def test_default_tokens_overridable(self):
-        """overrides 可覆盖新增 token（机制基于 vars(self) 动态校验）"""
-        theme = Theme(SeedTokens(overrides={"default_hover_bg": "#FF0000", "primary_bg": "#00FF00"}))
-        assert theme.default_hover_bg == Color.from_hex("#FF0000")
+    def test_legacy_tag_alert_tokens_removed(self):
+        theme = Theme(SeedTokens())
+        for name in (
+            "tag_height",
+            "tag_height_small",
+            "tag_height_large",
+            "tag_close_size",
+            "alert_padding_v",
+            "alert_padding_h",
+        ):
+            assert not hasattr(theme, name), name
+
+    def test_overrides_still_work(self):
+        theme = Theme(SeedTokens(overrides={"primary_bg": "#00FF00"}))
         assert theme.primary_bg == Color.from_hex("#00FF00")
 
 

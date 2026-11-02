@@ -8,6 +8,7 @@ from typing import Callable, List, Optional, Tuple, Union, cast
 from ...core import Color
 from ...theme import theme_manager
 from .._component_tokens import alert_colors
+from .._metrics import alert_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
@@ -251,9 +252,10 @@ class Alert(Component):
         )
 
         old_root = self._root
+        padding = alert_metrics()
         new_root = Container(
             child=content_row,
-            padding=(theme.alert_padding_h, theme.alert_padding_v, theme.alert_padding_h, theme.alert_padding_v),
+            padding=(padding["padding_h"], padding["padding_v"], padding["padding_h"], padding["padding_v"]),
             color=colors["bg"],
             border_color=colors["border"],
             border_width=1,
@@ -271,12 +273,13 @@ class Alert(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         theme = theme_manager.current_theme
-        h = theme.alert_padding_v
+        padding = alert_metrics()
+        h = padding["padding_v"]
         if self._title:
             h += theme.font_size_base + theme.spacing_xxs
         if self._message:
             h += theme.font_size_sm + theme.spacing_xxs
-        h += theme.alert_padding_v
+        h += padding["padding_v"]
         return (400, float(max(h, 36)))
 
     def on_mount(self):

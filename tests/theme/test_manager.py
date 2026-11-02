@@ -122,7 +122,7 @@ class TestTheme:
         assert overridden.primary == Color.from_hex("#FF0000")
         # 派生链仍基于种子计算，不随最终覆盖重算
         assert overridden.primary_bg == baseline.primary_bg
-        assert overridden.default_hover_bg == baseline.default_hover_bg
+        assert overridden.primary_hover == baseline.primary_hover
 
     def test_seed_change_recomputes_derived_tokens(self):
         """通过种子改主色时派生 token 一致重算（推荐做法）。"""
@@ -131,7 +131,7 @@ class TestTheme:
         assert themed.primary == Color.from_hex("#FF0000")
         assert themed.primary_bg != baseline.primary_bg
         assert themed.primary_hover != baseline.primary_hover
-        assert themed.default_hover_bg == themed.bg_container
+        assert themed.primary_active != baseline.primary_active
 
     def test_overrides_unknown_token_raises(self):
         with pytest.raises(ValueError, match="priamry"):

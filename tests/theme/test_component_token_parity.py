@@ -13,6 +13,7 @@ from tiny_gui.core import Color
 from tiny_gui.theme import SeedTokens, Theme, generate_palette, theme_manager
 from tiny_gui.ui import Alert, BoxConstraints, Button, Select, Tag
 from tiny_gui.ui._metrics import (
+    alert_metrics,
     avatar_metrics,
     checkbox_metrics,
     control_metrics,
@@ -291,9 +292,9 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {"font_size": theme.font_size_lg},
         },
         "tag": {
-            SMALL: {**control[SMALL], "height": theme.tag_height_small, "close_size": theme.tag_close_size},
-            DEFAULT: {**control[DEFAULT], "height": theme.tag_height, "close_size": theme.tag_close_size},
-            LARGE: {**control[LARGE], "height": theme.tag_height_large, "close_size": theme.tag_close_size},
+            SMALL: {**control[SMALL], "height": 20, "close_size": 10},
+            DEFAULT: {**control[DEFAULT], "height": 22, "close_size": 10},
+            LARGE: {**control[LARGE], "height": 28, "close_size": 10},
         },
         "select": {
             SMALL: {**control[SMALL], "item_height": theme.option_height_small},
@@ -423,30 +424,32 @@ def test_button_spacing_parity(theme_name):
 
 
 def test_tag_spacing_parity(theme_name):
-    theme = theme_manager.current_theme
+    metrics = tag_metrics(DEFAULT)
     plain_tag = Tag(text="tage")
     close_tag = Tag(text="tage", closable=True)
     plain_w, plain_h = plain_tag.get_preferred_size()
     close_w, close_h = close_tag.get_preferred_size()
-    assert close_h == plain_h == theme.tag_height
-    assert close_w - plain_w == pytest.approx(theme.tag_close_size + 4)
+    assert close_h == plain_h == metrics["height"] == 22
+    assert metrics["close_size"] == 10
+    assert close_w - plain_w == pytest.approx(metrics["close_size"] + 4)
 
     close_tag.layout(BoxConstraints.loose(500, 500))
     cx, cy, cw, ch = close_tag._close_rect
-    assert (cw, ch) == (theme.tag_close_size, theme.tag_close_size)
-    assert cx == pytest.approx(close_tag.width - theme.control_padding_horizontal - theme.tag_close_size)
-    assert close_tag._close_icon.icon_size == theme.tag_close_size
+    assert (cw, ch) == (metrics["close_size"], metrics["close_size"])
+    assert cx == pytest.approx(close_tag.width - metrics["padding_x"] - metrics["close_size"])
+    assert close_tag._close_icon.icon_size == metrics["close_size"]
 
 
 def test_alert_spacing_parity(theme_name):
     theme = theme_manager.current_theme
+    padding = alert_metrics()
     alert = Alert(title="t", message="m", closable=True)
     root = alert._root
     assert root.padding == (
-        theme.alert_padding_h,
-        theme.alert_padding_v,
-        theme.alert_padding_h,
-        theme.alert_padding_v,
+        padding["padding_h"],
+        padding["padding_v"],
+        padding["padding_h"],
+        padding["padding_v"],
     )
     assert root.border_radius == theme.border_radius_sm
 

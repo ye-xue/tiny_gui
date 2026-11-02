@@ -159,6 +159,24 @@ def _variant_colors(theme: Theme, component_type: ComponentType, custom_color: O
     }
 
 
+def _default_button_matrix(theme: Theme) -> ButtonColors:
+    """AntD default 按钮默认值（原 Theme.default_* 归位到 ButtonColors）。"""
+    return ButtonColors(
+        bg=theme.bg_container,
+        border=theme.border,
+        text=theme.text,
+        bg_hover=theme.bg_container,
+        border_hover=theme.primary_hover,
+        text_hover=theme.primary_hover,
+        bg_active=theme.bg_container,
+        border_active=theme.primary_active,
+        text_active=theme.primary_active,
+        bg_disabled=theme.fill_tertiary,
+        border_disabled=theme.border_disabled,
+        text_disabled=theme.text_disabled,
+    )
+
+
 def _button_matrix(
     theme: Theme,
     component_type: ComponentType,
@@ -192,20 +210,7 @@ def _button_matrix(
         # AntD default 按钮（plain=DEFAULT 与实底 DEFAULT 同规格）；
         # 非 DEFAULT 的 plain 为 tiny_gui 扩展。
         if is_default:
-            return ButtonColors(
-                bg=theme.bg_container,
-                border=theme.border,
-                text=theme.text,
-                bg_hover=theme.bg_container,
-                border_hover=theme.primary_hover,
-                text_hover=theme.primary_hover,
-                bg_active=theme.bg_container,
-                border_active=theme.primary_active,
-                text_active=theme.primary_active,
-                bg_disabled=theme.fill_tertiary,
-                border_disabled=theme.border_disabled,
-                text_disabled=theme.text_disabled,
-            )
+            return _default_button_matrix(theme)
         return ButtonColors(
             bg=variants["bg"],  # type: ignore[index]
             border=variants["border"],  # type: ignore[index]

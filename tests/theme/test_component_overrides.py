@@ -10,9 +10,9 @@ import pytest
 
 from tiny_gui.core import Color
 from tiny_gui.theme import SeedTokens, Theme, generate_palette, theme_manager
-from tiny_gui.ui import Button, Tag
+from tiny_gui.ui import Alert, Button, Tag
 from tiny_gui.ui._component_tokens import alert_colors, button_colors, tag_colors
-from tiny_gui.ui._metrics import control_metrics, tag_metrics
+from tiny_gui.ui._metrics import alert_metrics, control_metrics, tag_metrics
 from tiny_gui.ui.enums import ComponentSize, ComponentType
 
 CUSTOM = Color.from_hex("#010203")
@@ -194,6 +194,14 @@ def test_tag_size_override(make_theme):
     tag = Tag(text="x", closable=True)
     assert tag.effective_height == 30
     assert tag.effective_close_size == 12
+
+
+def test_alert_padding_override(make_theme):
+    make_theme({"Alert": {"padding_v": 4, "padding_h": 6}})
+    assert alert_metrics() == {"padding_v": 4, "padding_h": 6}
+
+    alert = Alert(title="t")
+    assert alert._root.padding == (6, 4, 6, 4)
 
 
 def test_color_and_size_overrides_coexist(make_theme):

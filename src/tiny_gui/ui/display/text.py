@@ -144,9 +144,9 @@ class Text(Component):
     def effective_color(self) -> Color:
         """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取。
 
-        DEFAULT 对齐 EP el-text 默认色（text-color-regular）。
+        DEFAULT 使用 AntD colorText。
         """
-        return resolve_color(self.color, self.type, default_token="default_color")
+        return resolve_color(self.color, self.type, default_token="text")
 
     def __init__(
         self,

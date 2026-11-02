@@ -163,6 +163,7 @@ class TestNavigationMetrics:
 class TestThemeSwitch:
     def test_metrics_follow_current_theme(self):
         original = theme_manager.current_theme
+        original_tag_height = tag_metrics(DEFAULT)["height"]
         name = "_metrics_theme_test"
         theme_manager.register(
             Theme(
@@ -170,10 +171,10 @@ class TestThemeSwitch:
                     name=name,
                     overrides={
                         "height_default": 36,
-                        "tag_height": 30,
                         "switch_width": 60,
                         "avatar_size": 48,
                     },
+                    components={"Tag": {"height": 30}},
                 )
             )
         )
@@ -188,7 +189,7 @@ class TestThemeSwitch:
 
         # 切回原主题后缓存必须失效，而不是沿用上一份表的数值
         assert control_metrics(DEFAULT)["height"] == original.height_default
-        assert tag_metrics(DEFAULT)["height"] == original.tag_height
+        assert tag_metrics(DEFAULT)["height"] == original_tag_height
 
     def test_components_consume_dynamic_metrics(self):
         """组件 effective_xxx 直接消费共享 metrics，切主题即时生效。"""
@@ -200,9 +201,9 @@ class TestThemeSwitch:
                     name=name,
                     overrides={
                         "height_default": 36,
-                        "tag_height": 30,
                         "switch_width": 60,
                     },
+                    components={"Tag": {"height": 30}},
                 )
             )
         )

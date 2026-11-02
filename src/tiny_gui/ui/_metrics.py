@@ -33,6 +33,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "control": ("height", "font_size", "padding_x", "padding_y"),
     "text": ("font_size",),
     "tag": ("height", "font_size", "padding_x", "padding_y", "close_size"),
+    "alert": ("padding_v", "padding_h"),
     "select": ("height", "font_size", "padding_x", "padding_y", "item_height"),
     "picker": ("height", "font_size", "padding_x", "padding_y", "option_height", "column_width"),
     "checkbox": ("box_size", "font_size"),
@@ -46,6 +47,11 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "tabs": ("tab_height", "font_size"),
 }
 
+# 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
+_TAG_HEIGHTS = {_SMALL: 20, _DEFAULT: 22, _LARGE: 28}
+_TAG_CLOSE_SIZE = 10
+_ALERT_PADDING = {"padding_v": 8, "padding_h": 12}
+
 # 公开组件名 → 内部 schema 名（覆盖校验与解析共用）
 COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Control": "control",
@@ -53,6 +59,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Input": "control",
     "Text": "text",
     "Tag": "tag",
+    "Alert": "alert",
     "Select": "select",
     "Picker": "picker",
     "DatePicker": "picker",
@@ -119,10 +126,11 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {"font_size": theme.font_size_lg},
         },
         "tag": {
-            small: {**control[small], "height": theme.tag_height_small, "close_size": theme.tag_close_size},
-            default: {**control[default], "height": theme.tag_height, "close_size": theme.tag_close_size},
-            large: {**control[large], "height": theme.tag_height_large, "close_size": theme.tag_close_size},
+            small: {**control[small], "height": _TAG_HEIGHTS[small], "close_size": _TAG_CLOSE_SIZE},
+            default: {**control[default], "height": _TAG_HEIGHTS[default], "close_size": _TAG_CLOSE_SIZE},
+            large: {**control[large], "height": _TAG_HEIGHTS[large], "close_size": _TAG_CLOSE_SIZE},
         },
+        "alert": {default: dict(_ALERT_PADDING)},
         "select": {
             small: {**control[small], "item_height": theme.option_height_small},
             default: {**control[default], "item_height": theme.option_height},
@@ -270,6 +278,11 @@ def tag_metrics(size: ComponentSize) -> Dict[str, int]:
     return _table("tag", "Tag")[size]
 
 
+def alert_metrics() -> Dict[str, int]:
+    """Alert 默认间距：``padding_v`` / ``padding_h``（无 size 档位）。"""
+    return _table("alert", "Alert")[_DEFAULT]
+
+
 def select_metrics(size: ComponentSize) -> Dict[str, int]:
     """Select 三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` / ``item_height``。"""
     return _table("select", "Select")[size]
@@ -332,6 +345,7 @@ __all__ = [
     "control_metrics",
     "text_metrics",
     "tag_metrics",
+    "alert_metrics",
     "select_metrics",
     "picker_metrics",
     "checkbox_metrics",

@@ -124,20 +124,6 @@ class Theme:
     error_text: Color
     error_text_active: Color
 
-    # === default 类型专属系列（T12b 归位到 ButtonColors）===
-    default_color: Color
-    default_bg: Color
-    default_border: Color
-    default_hover_color: Color
-    default_hover_bg: Color
-    default_hover_border: Color
-    default_active_color: Color
-    default_active_bg: Color
-    default_active_border: Color
-    default_disabled_color: Color
-    default_disabled_bg: Color
-    default_disabled_border: Color
-
     def __init__(self, seeds: SeedTokens):
         self.name = seeds.name
         self.is_dark = seeds.is_dark
@@ -263,20 +249,6 @@ class Theme:
         # 文本/区间选区强调色：半透明 primary，兼容亮/暗两套底色的文字可读性
         self.text_selection_bg = self.primary.with_alpha(60)
 
-        # === default 类型专属系列（AntD default 按钮；T12b 归位到 ButtonColors）===
-        self.default_color = self.text
-        self.default_bg = self.bg_container
-        self.default_border = self.border
-        self.default_hover_color = self.primary_hover
-        self.default_hover_bg = self.bg_container
-        self.default_hover_border = self.primary_hover
-        self.default_active_color = self.primary_active
-        self.default_active_bg = self.bg_container
-        self.default_active_border = self.primary_active
-        self.default_disabled_color = self.text_disabled
-        self.default_disabled_bg = self.fill_tertiary
-        self.default_disabled_border = self.border_disabled
-
         # === 非颜色 token ===
         self.border_radius = seeds.border_radius
         self.border_radius_sm = max(1, seeds.border_radius - 2)
@@ -356,10 +328,6 @@ class Theme:
         self.slider_handle_size_small = 12
         self.slider_handle_size_large = 16
         self.badge_dot_size = 6
-        self.tag_height = 22
-        self.tag_height_small = 20
-        self.tag_height_large = 28
-        self.tag_close_size = 10
         self.tree_indent = 24
         self.progress_bar_height = 8
         self.progress_bar_height_small = 6
@@ -394,8 +362,6 @@ class Theme:
         self.tooltip_padding_h = 8
         self.popover_padding_v = 12
         self.popover_padding_h = 16
-        self.alert_padding_v = 8
-        self.alert_padding_h = 12
 
         # === 修正 radius 派生（对齐 antd：lg=8, xl=16）===
         self.border_radius_lg = 8

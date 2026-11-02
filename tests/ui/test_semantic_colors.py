@@ -60,8 +60,8 @@ class TestComponentDefaultRoles:
         # Alert 没有 primary 语义，保留历史回退行为
         assert Alert(title="t", type=ComponentType.PRIMARY).effective_color == theme_manager.current_theme.info
 
-    def test_text_default_is_default_color(self):
-        assert Text(text="t").effective_color == theme_manager.current_theme.default_color
+    def test_text_default_is_text_token(self):
+        assert Text(text="t").effective_color == theme_manager.current_theme.text
 
 
 class TestMakeVariants:

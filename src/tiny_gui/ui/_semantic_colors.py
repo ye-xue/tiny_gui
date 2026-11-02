@@ -4,7 +4,7 @@
 
 - ``type_token``：类型 → token 前缀；``DEFAULT`` 的语义由组件通过
   ``default_token`` 指定（Button → ``bg_container``、Tag → ``primary``、
-  Alert → ``info``、Text → ``default_color``）。
+  Alert → ``info``、Text → ``text``）。
 - ``resolve_type_color``：类型 → 当前主题的基色。
 - ``resolve_color``：实例具体值（``color``）优先于类型派生值。
 - ``make_variants``：基于 AntD ``generate_palette`` 从任意基色派生 map roles

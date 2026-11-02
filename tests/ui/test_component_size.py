@@ -27,6 +27,7 @@ from tiny_gui.ui import (
     Tag,
     Text,
 )
+from tiny_gui.ui._metrics import tag_metrics
 
 
 def _preferred_height(comp) -> float:
@@ -39,8 +40,9 @@ class TestThemeSizeTokens:
         theme = theme_manager.current_theme
         # 控件三档
         assert (theme.height_small, theme.height_default, theme.height_large) == (24, 32, 40)
-        # 组件家族三档（裸名 = DEFAULT 档）
-        assert (theme.tag_height_small, theme.tag_height, theme.tag_height_large) == (20, 22, 28)
+        # 组件家族三档（裸名 = DEFAULT 档；Tag 已归位到 metrics schema）
+        assert (tag_metrics(ComponentSize.SMALL)["height"], tag_metrics(ComponentSize.DEFAULT)["height"], tag_metrics(ComponentSize.LARGE)["height"]) == (20, 22, 28)
+        assert tag_metrics(ComponentSize.DEFAULT)["close_size"] == 10
         assert (theme.checkbox_size_small, theme.checkbox_size, theme.checkbox_size_large) == (14, 16, 20)
         assert (theme.radio_size_small, theme.radio_size, theme.radio_size_large) == (14, 16, 20)
         assert (theme.switch_width_small, theme.switch_width, theme.switch_width_large) == (32, 44, 56)
@@ -65,9 +67,8 @@ class TestThemeSizeTokens:
         )
         assert (theme.tabs_tab_height_small, theme.tabs_tab_height, theme.tabs_tab_height_large) == (32, 40, 48)
 
-    def test_overrides_can_customize_new_tokens(self):
-        theme = Theme(SeedTokens(overrides={"tag_height_small": 18, "avatar_size_large": 64}))
-        assert theme.tag_height_small == 18
+    def test_overrides_can_customize_remaining_theme_tokens(self):
+        theme = Theme(SeedTokens(overrides={"avatar_size_large": 64}))
         assert theme.avatar_size_large == 64
 
 

@@ -30,6 +30,7 @@
 ### 移除
 
 - **删除 EP ramp 与旧间距别名（0.9 破坏性）**：`Theme` 上的 `X_light3/5/7/8/9`、`X_dark2`（30 个）、`error_bg_active`、`border_light`、`padding_*` / `margin_*` 全部删除（公开属性 244 → 204）；`SemanticVariants.light3/5/7/8/9` / `dark2` 同步删除。替代关系见 `docs/MIGRATION_0.9.md` §4。
+- **组件专属 token 归位（T12b）**：删除 `Theme.default_*`（12 个）、`tag_height*` / `tag_close_size`、`alert_padding_v/h`（公开属性 204 → 186）；Button 默认矩阵内置于 `ButtonColors`，Tag/Alert 尺寸/间距走 `components={"Tag"/"Alert": {...}}`。`Text` 默认文字色改用 `text`。
 - **移除 `OverlayHost.set_layer_order()`**：层顺序不再影响 z 序，无需该 API；调整顺序用 `handle.to_front()` / `to_back()` 或重新 show（显示即置顶）。不提供兼容 shim。
 - **删除 `Dialog.info/success/warning/error/confirm/create` 命令式 classmethod**：改用 per-window 服务 `window.dialog.*`（补齐 `success` / `warning` / `error` / `create`，支持 `**dialog_kwargs` 透传）；`ui/overlay/component.py` 的 `resolve_command_window` 一并删除，命令式浮层不再依赖 `get_current_window()`
 - **删除命令式裸模态 `show_modal`**：改用 per-window 服务 `window.modal.show(child=...)`（`modal` 层，关闭后延迟自动销毁）；`tiny_gui.ui` / `tiny_gui.ui.feedback` 的导出同步移除

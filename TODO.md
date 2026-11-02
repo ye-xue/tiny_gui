@@ -141,7 +141,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T10 | AntD 种子 / map token / `darkAlgorithm` 移植 + 参考值测试 | T9 | `[x]` |
 | T11 | 组件状态规格对齐 AntD + 视觉基线更新 | T10 | `[x]` |
 | T12a | 删除 EP ramp + 死语义族 + 旧间距别名（0.9） | T11 | `[x]` |
-| T12b | 组件专属 token 归位：Button / Tag / Alert（0.9） | T12a | `[ ]` |
+| T12b | 组件专属 token 归位：Button / Tag / Alert（0.9） | T12a | `[x]` |
 | T12c | 组件专属 token 归位：`_metrics.py` 控制组件（0.9） | T12a | `[ ]` |
 | T12d | 组件专属 token 归位：其余组件（0.9） | T12a | `[ ]` |
 | T13 | 文档、迁移说明与示例文案 | T12d | `[ ]` |
@@ -524,6 +524,13 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - 三个组件渲染值与 T11 基线一致；全量 pytest 全绿。
 - `grep` 确认 `theme.default_*` / `theme.tag_height*` / `theme.alert_padding_*` 在 src 中无读取。
 - `MIGRATION_0.9.md` 记录旧 token → 组件覆盖 key 的映射。
+
+**完成（2026-11-02）**：
+- `Theme.default_*`（12 个）删除，Button 默认矩阵内置 `_default_button_matrix`；`Text` 默认色改 `text`。
+- `tag_height*` / `tag_close_size` 删除，Tag metrics 使用组件默认值（20/22/28/10），覆盖走 `components={"Tag": {...}}`。
+- `alert_padding_v/h` 删除，新增 `alert_metrics()`（`components={"Alert": {"padding_v"/"padding_h": ...}}`）。
+- `Theme` 公开属性 204 → 186；`grep` 确认 src 无旧 token 读取；MIGRATION §5 + CHANGELOG 更新。
+- 新增 Alert 间距覆盖测试；全量 pytest 7155 passed, 18 skipped（mypy 217 files）。
 
 ---
 
