@@ -145,7 +145,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T12c | 组件专属 token 归位：`_metrics.py` 控制组件（0.9） | T12a | `[x]` |
 | T12d | 组件专属 token 归位：其余组件（0.9） | T12a | `[x]` |
 | T13 | 文档、迁移说明与示例文案 | T12d | `[x]` |
-| T14 | 全量验收与收尾 | T13 | `[ ]` |
+| T14 | 全量验收与收尾 | T13 | `[x]` |
 
 ### 不执行（明确排除）
 
@@ -676,6 +676,15 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - 手动冒烟 / 截图记录写入本任务；
 - 本文件所有任务为 `[x]` 或 `[-]`。
 
+**完成（2026-11-02）**：
+- 门禁：`ruff` 0 错误；`mypy src` 0 错误（217 files）；`pytest` 7155 passed, 18 skipped（基线 5949 + 新增 1206）；`pytest --windows-gui` 7162 passed, 11 skipped。
+- AntD 参考值测试：light / dark / 自定义种子逐 token 全绿（`tests/theme/test_antd_reference.py`）。
+- 纪律测试：`tests/theme/test_token_discipline.py` 全绿；`grep` 确认 src 无 EP ramp / 旧间距别名 / 已归位组件 token 读取；`Theme` 公开属性 244 → 124。
+- 覆盖 API：颜色 / 尺寸 / 间距覆盖测试全绿；未知组件 / key / 类型 / 负值均抛可读 `ValueError`（已现场验证）。
+- 主题切换：headless 渲染 Button / Tag / Alert 在 light/dark 下实际 draw 颜色与 map token 一致；spacing scale（`spacing_sm=12`）与 metrics（control height=32、Tag height=22、Alert padding 8/12）在亮/暗主题稳定。
+- 视觉冒烟：`demo_theme` / `demo_button` / `demo_tag` / `demo_alert` / `demo_menu` / `demo_select` / `demo_tabs` 共 29 passed；`demo_form` 不在清单中，未执行。原生窗口截图未采集，以 headless 渲染 + AntD 参考值测试替代。
+- 文档：AGENTS §6 / GUIDE §6 / README / theme docstring / MIGRATION_0.9 / CHANGELOG / demo_theme 与实现一致。
+
 ---
 
 ## 5. 风险与回滚
@@ -697,12 +706,12 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 
 ## 6. 完成标准（本轮结束）
 
-- [ ] 组件只消费 Alias + Component token（颜色与尺寸/间距）；
-- [ ] `ui/_component_tokens.py` 覆盖 Button / Tag / Alert 颜色，且有 parity + 覆盖测试；
-- [ ] `ui/_metrics.py` 覆盖全部控制类组件尺寸/间距，且有 parity + 覆盖测试；
-- [ ] `SeedTokens(components=...)` 支持颜色与尺寸覆盖，校验与优先级明确；
-- [ ] AntD v6 map token / `darkAlgorithm` 移植完成，参考值测试 light/dark 全绿；
-- [ ] 组件状态规格与 AntD 映射表一致，EP 旧期望值清零；
-- [ ] EP ramp、死语义族、旧间距别名、已归位组件 token 删除；
-- [ ] AGENTS / GUIDE / MIGRATION / CHANGELOG / README 与实现一致；
-- [ ] 三条门禁全绿，实测数字记录在案。
+- [x] 组件只消费 Alias + Component token（颜色与尺寸/间距）；
+- [x] `ui/_component_tokens.py` 覆盖 Button / Tag / Alert 颜色，且有 parity + 覆盖测试；
+- [x] `ui/_metrics.py` 覆盖全部控制类组件尺寸/间距，且有 parity + 覆盖测试；
+- [x] `SeedTokens(components=...)` 支持颜色与尺寸覆盖，校验与优先级明确；
+- [x] AntD v6 map token / `darkAlgorithm` 移植完成，参考值测试 light/dark 全绿；
+- [x] 组件状态规格与 AntD 映射表一致，EP 旧期望值清零；
+- [x] EP ramp、死语义族、旧间距别名、已归位组件 token 删除；
+- [x] AGENTS / GUIDE / MIGRATION / CHANGELOG / README 与实现一致；
+- [x] 三条门禁全绿，实测数字记录在案。
