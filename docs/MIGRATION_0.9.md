@@ -126,15 +126,27 @@ AntD map token 或 `components={"<组件>": {...}}`。
 `control_padding_horizontal*` / `control_padding_vertical` 保留为 Alias（跨组件控制间距），
 组件可用 `padding_x` / `padding_y` 单独覆盖。
 
-## 7. 待删除项（T12d）
+## 7. 已归位的其余组件 token（T12d）
 
-以下项目在 0.9 发布前继续归位到组件 schema：
+以下 token 已从 `Theme` 移入 `ui/_metrics.py`（`Theme` 公开属性 138 → 124）：
 
-| 旧 token / API | 替代 | 任务 |
-|:---|:---|:---|
-| `Theme.menu_item_height` 等其余组件 token | 各自 metrics schema | T12d |
+| 旧 token | 覆盖 key |
+|:---|:---|
+| `menu_item_height` | `components={"Menu": {"item_height": ...}}` |
+| `tree_indent` | `components={"Tree": {"indent": ...}}` |
+| `badge_dot_size` | `components={"Badge": {"dot_size": ...}}` |
+| `tabs_indicator_height` | `components={"Tabs": {"indicator_height": ...}}` |
+| `transfer_header_height` / `transfer_item_height` | `components={"Transfer": {"header_height"/"item_height": ...}}` |
+| `modal_width` | `components={"Modal": {"width": ...}}` |
+| `drawer_width` | `components={"Drawer": {"width": ...}}` |
+| `notification_width` | `components={"Notification": {"width": ...}}` |
+| `message_top` | `components={"Message": {"top": ...}}` |
+| `tooltip_padding_v/h` | `components={"Tooltip": {"padding_v"/"padding_h": ...}}` |
+| `popover_padding_v/h` | `components={"Popover": {"padding_v"/"padding_h": ...}}` |
 
-> 旧 token → 新覆盖 key 的逐项对照表在 T12d 完成后补入本节。
+> Transfer 旧 Theme token（40/32）从未被组件读取；归位后按实际渲染值
+> （header 36 / item 28）建立默认值，视觉不变。
+> `Theme` 上已不存在组件专属扁平尺寸 token；全部走 metrics schema + `components` 覆盖。
 
 ## 8. 未变化的部分
 

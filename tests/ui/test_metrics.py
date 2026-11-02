@@ -14,9 +14,12 @@ from tiny_gui.ui._metrics import (
     control_metrics,
     drawer_metrics,
     menu_metrics,
+    message_metrics,
     modal_metrics,
+    notification_metrics,
     pagination_metrics,
     picker_metrics,
+    popover_metrics,
     progress_metrics,
     radio_metrics,
     rate_metrics,
@@ -26,6 +29,7 @@ from tiny_gui.ui._metrics import (
     tabs_metrics,
     tag_metrics,
     text_metrics,
+    tooltip_metrics,
     transfer_metrics,
     tree_metrics,
 )
@@ -231,6 +235,10 @@ class TestScalarMetrics:
         assert transfer_metrics() == {"header_height": 36, "item_height": 28}
         assert modal_metrics() == {"width": 520}
         assert drawer_metrics() == {"width": 378}
+        assert notification_metrics() == {"width": 384}
+        assert message_metrics() == {"top": 8}
+        assert tooltip_metrics() == {"padding_v": 6, "padding_h": 8}
+        assert popover_metrics() == {"padding_v": 12, "padding_h": 16}
 
     def test_component_overrides(self):
         original = theme_manager.current_theme
@@ -247,6 +255,10 @@ class TestScalarMetrics:
                         "Transfer": {"header_height": 40, "item_height": 30},
                         "Modal": {"width": 600},
                         "Drawer": {"width": 420},
+                        "Notification": {"width": 400},
+                        "Message": {"top": 12},
+                        "Tooltip": {"padding_v": 4, "padding_h": 6},
+                        "Popover": {"padding_v": 8, "padding_h": 10},
                     },
                 )
             )
@@ -260,6 +272,10 @@ class TestScalarMetrics:
             assert transfer_metrics() == {"header_height": 40, "item_height": 30}
             assert modal_metrics() == {"width": 600}
             assert drawer_metrics() == {"width": 420}
+            assert notification_metrics() == {"width": 400}
+            assert message_metrics() == {"top": 12}
+            assert tooltip_metrics() == {"padding_v": 4, "padding_h": 6}
+            assert popover_metrics() == {"padding_v": 8, "padding_h": 10}
         finally:
             theme_manager.set_theme(original.name)
 

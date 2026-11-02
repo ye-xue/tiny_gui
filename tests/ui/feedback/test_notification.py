@@ -7,8 +7,8 @@ max_count / 自动关闭定时器属于 NotificationService
 
 from unittest.mock import MagicMock
 
-from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Notification
+from tiny_gui.ui._metrics import notification_metrics
 from tiny_gui.ui.enums import NotificationPosition
 from tiny_gui.ui.feedback.notification import NotificationItem
 
@@ -114,7 +114,7 @@ class TestNotificationPositioning:
         return n
 
     def test_default_top_right(self):
-        width = theme_manager.current_theme.notification_width
+        width = notification_metrics()["width"]
         n = self._layout(Notification())
         assert (n._origin_x, n._origin_y) == (800 - 16 - width, 16)
 

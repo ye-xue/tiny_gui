@@ -16,6 +16,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import notification_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -172,8 +173,8 @@ class Notification(OverlayComponent):
         return h
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        # 宽度走主题 notification_width（antd notification 默认宽 384）
-        w = theme_manager.current_theme.notification_width
+        # 宽度走 metrics 默认值（antd notification 默认宽 384）
+        w = notification_metrics()["width"]
         total_h = 0.0
         for i, item in enumerate(self._items):
             total_h += self._get_item_height(item)

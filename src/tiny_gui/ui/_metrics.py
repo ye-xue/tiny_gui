@@ -51,6 +51,10 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "transfer": ("header_height", "item_height"),
     "modal": ("width",),
     "drawer": ("width",),
+    "notification": ("width",),
+    "message": ("top",),
+    "tooltip": ("padding_v", "padding_h"),
+    "popover": ("padding_v", "padding_h"),
 }
 
 # 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
@@ -93,6 +97,10 @@ _TRANSFER_HEADER_HEIGHT = 36
 _TRANSFER_ITEM_HEIGHT = 28
 _MODAL_WIDTH = 520
 _DRAWER_WIDTH = 378
+_NOTIFICATION_WIDTH = 384
+_MESSAGE_TOP = 8
+_TOOLTIP_PADDING = {"padding_v": 6, "padding_h": 8}
+_POPOVER_PADDING = {"padding_v": 12, "padding_h": 16}
 
 # 公开组件名 → 内部 schema 名（覆盖校验与解析共用）
 COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
@@ -122,6 +130,10 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Transfer": "transfer",
     "Modal": "modal",
     "Drawer": "drawer",
+    "Notification": "notification",
+    "Message": "message",
+    "Tooltip": "tooltip",
+    "Popover": "popover",
 }
 
 # 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
@@ -257,6 +269,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "modal": {default: {"width": _MODAL_WIDTH}},
         "drawer": {default: {"width": _DRAWER_WIDTH}},
+        "notification": {default: {"width": _NOTIFICATION_WIDTH}},
+        "message": {default: {"top": _MESSAGE_TOP}},
+        "tooltip": {default: dict(_TOOLTIP_PADDING)},
+        "popover": {default: dict(_POPOVER_PADDING)},
     }
 
 
@@ -413,6 +429,26 @@ def drawer_metrics() -> Dict[str, int]:
     return _table("drawer", "Drawer")[_DEFAULT]
 
 
+def notification_metrics() -> Dict[str, int]:
+    """Notification 默认：``width``（无 size 档位）。"""
+    return _table("notification", "Notification")[_DEFAULT]
+
+
+def message_metrics() -> Dict[str, int]:
+    """Message 默认：``top``（无 size 档位）。"""
+    return _table("message", "Message")[_DEFAULT]
+
+
+def tooltip_metrics() -> Dict[str, int]:
+    """Tooltip 默认：``padding_v`` / ``padding_h``（无 size 档位）。"""
+    return _table("tooltip", "Tooltip")[_DEFAULT]
+
+
+def popover_metrics() -> Dict[str, int]:
+    """Popover 默认：``padding_v`` / ``padding_h``（无 size 档位）。"""
+    return _table("popover", "Popover")[_DEFAULT]
+
+
 __all__ = [
     "COMPONENT_METRICS_SCHEMA",
     "METRICS_SCHEMAS",
@@ -437,4 +473,8 @@ __all__ = [
     "transfer_metrics",
     "modal_metrics",
     "drawer_metrics",
+    "notification_metrics",
+    "message_metrics",
+    "tooltip_metrics",
+    "popover_metrics",
 ]

@@ -9,6 +9,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import popover_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
@@ -43,13 +44,14 @@ class _PopoverBubble(_AnchoredBubbleBase):
             # 无标题/正文时不占位（旧实现同样不绘制空气泡）
             return (0.0, 0.0)
         t = theme_manager.current_theme
+        padding = popover_metrics()
         width = min(float(popover._popover_width), max_width)
         title_h = (t.font_size_lg + 8 + 4) if popover.title else 0
         lines = wrap_text(
-            popover.content, max(10.0, width - t.popover_padding_h * 2), t.font_size_base
+            popover.content, max(10.0, width - padding["padding_h"] * 2), t.font_size_base
         )
         content_h = len(lines) * (t.font_size_base + 4)
-        height = title_h + content_h + t.popover_padding_v * 2
+        height = title_h + content_h + padding["padding_v"] * 2
         return (width, height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -365,8 +367,9 @@ class Popover(Component):
 
         path.dispose()
 
-        padding_h = t.popover_padding_h
-        padding_v = t.popover_padding_v
+        padding = popover_metrics()
+        padding_h = padding["padding_h"]
+        padding_v = padding["padding_v"]
         content_font_size = t.font_size_base
         y_cursor = float(padding_v)
 

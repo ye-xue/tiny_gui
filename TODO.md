@@ -143,7 +143,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T12a | 删除 EP ramp + 死语义族 + 旧间距别名（0.9） | T11 | `[x]` |
 | T12b | 组件专属 token 归位：Button / Tag / Alert（0.9） | T12a | `[x]` |
 | T12c | 组件专属 token 归位：`_metrics.py` 控制组件（0.9） | T12a | `[x]` |
-| T12d | 组件专属 token 归位：其余组件（0.9） | T12a | `[ ]` |
+| T12d | 组件专属 token 归位：其余组件（0.9） | T12a | `[x]` |
 | T13 | 文档、迁移说明与示例文案 | T12d | `[ ]` |
 | T14 | 全量验收与收尾 | T13 | `[ ]` |
 
@@ -598,6 +598,14 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - 所有受影响组件渲染值与 T11 基线一致；全量 pytest 全绿。
 - `grep` 确认清单内旧 token 无 `theme.xxx` 读取。
 - `MIGRATION_0.9.md` 记录逐组件旧 token → 覆盖 key 映射。
+
+**完成（2026-11-02）**：
+- 分 4 批提交：① Menu/Tree/Badge/Tabs indicator；② Transfer；③ Modal/Drawer；④ Notification/Message/Tooltip/Popover。
+- 新增 scalar metrics schema（`Menu` / `Tree` / `Badge` / `Transfer` / `Modal` / `Drawer` / `Notification` / `Message` / `Tooltip` / `Popover`）；Tabs 增加 `indicator_height` 三档同值。
+- VirtualTable 的 checkbox/radio 读取改 metrics；Transfer 旧 Theme 值（40/32）无消费者，按实际渲染值 36/28 建立默认。
+- 删除 14 个 Theme 属性（公开属性 138 → 124）；`Theme` 不再持有组件专属扁平尺寸 token。
+- `grep` 确认清单内旧 token 无 `theme.xxx` 读取；MIGRATION §7 + CHANGELOG 更新。
+- 全量 pytest 7155 passed, 18 skipped（mypy 217 files）。
 
 ---
 

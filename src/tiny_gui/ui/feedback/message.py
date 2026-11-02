@@ -9,6 +9,7 @@ from typing import Callable, List, Optional, Tuple, Union
 
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...theme import theme_manager
+from .._metrics import message_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -256,8 +257,8 @@ class Message(OverlayComponent):
 
         pad = 8
         gap = 4
-        # 顶部偏移走主题 message_top
-        top_offset = theme_manager.current_theme.message_top
+        # 顶部偏移走 metrics 默认值
+        top_offset = message_metrics()["top"]
         max_message_width = min(constraints.max_width - 80, 600)
 
         current_y = float(top_offset)

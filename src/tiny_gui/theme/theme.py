@@ -297,13 +297,7 @@ class Theme:
         self.control_padding_horizontal_lg = 16
         self.control_padding_vertical = 4
 
-        # === 组件尺寸 token（T12d 仍待归位）===
-        self.notification_width = 384
-        self.message_top = 8
-        self.tooltip_padding_v = 6
-        self.tooltip_padding_h = 8
-        self.popover_padding_v = 12
-        self.popover_padding_h = 16
+        # 组件专属尺寸/间距已全部归位 ui/_metrics.py（T12c–T12d）
 
         # === 修正 radius 派生（对齐 antd：lg=8, xl=16）===
         self.border_radius_lg = 8

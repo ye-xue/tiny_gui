@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import tooltip_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import TooltipPosition
@@ -148,7 +149,7 @@ class Tooltip(Component):
         self.bg_color = color
         self.text_color = text_color
         self.font_size = font_size
-        # padding 兼容：None 时使用主题 tooltip_padding_h / tooltip_padding_v
+        # padding 兼容：None 时使用 metrics 默认值 padding_h / padding_v
         self.padding = padding
 
         if self._child:
@@ -180,7 +181,7 @@ class Tooltip(Component):
     @padding.setter
     def padding(self, value):
         # 兼容旧 API：padding 同时设置水平和垂直（若调用方传入单值）
-        # 新行为：仅设置水平 padding，垂直 padding 回退主题 tooltip_padding_v
+        # 新行为：仅设置水平 padding，垂直 padding 回退 metrics 默认值 padding_v
         self.padding_h = value
         self.padding_v = None
         self.request_layout()
@@ -207,17 +208,17 @@ class Tooltip(Component):
 
     @property
     def effective_padding_h(self) -> int:
-        """最终生效的水平内边距（用户值优先于主题 tooltip_padding_h）。"""
+        """最终生效的水平内边距（用户值优先于 metrics 默认值）。"""
         if self.padding_h is not None:
             return int(self.padding_h)
-        return int(theme_manager.current_theme.tooltip_padding_h)
+        return int(tooltip_metrics()["padding_h"])
 
     @property
     def effective_padding_v(self) -> int:
-        """最终生效的垂直内边距（用户值优先于主题 tooltip_padding_v）。"""
+        """最终生效的垂直内边距（用户值优先于 metrics 默认值）。"""
         if self.padding_v is not None:
             return int(self.padding_v)
-        return int(theme_manager.current_theme.tooltip_padding_v)
+        return int(tooltip_metrics()["padding_v"])
 
     # ==================== 放置描述 ====================
 
