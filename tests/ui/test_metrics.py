@@ -42,9 +42,27 @@ class TestControlMetrics:
         assert text_metrics(LARGE) == {"font_size": 16}
 
     def test_tag_height_overrides_control(self):
-        assert tag_metrics(SMALL) == {"height": 20, "font_size": 12, "padding_x": 8, "padding_y": 4}
-        assert tag_metrics(DEFAULT) == {"height": 22, "font_size": 14, "padding_x": 12, "padding_y": 4}
-        assert tag_metrics(LARGE) == {"height": 28, "font_size": 16, "padding_x": 16, "padding_y": 4}
+        assert tag_metrics(SMALL) == {
+            "height": 20,
+            "font_size": 12,
+            "padding_x": 8,
+            "padding_y": 4,
+            "close_size": 10,
+        }
+        assert tag_metrics(DEFAULT) == {
+            "height": 22,
+            "font_size": 14,
+            "padding_x": 12,
+            "padding_y": 4,
+            "close_size": 10,
+        }
+        assert tag_metrics(LARGE) == {
+            "height": 28,
+            "font_size": 16,
+            "padding_x": 16,
+            "padding_y": 4,
+            "close_size": 10,
+        }
 
 
 class TestFormMetrics:

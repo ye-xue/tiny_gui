@@ -134,7 +134,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T3 | 组件颜色 token 层（AntD 角色名，EP 值过渡） | T2 | `[x]` |
 | T4 | 组件尺寸/间距 token 层（升级 `ui/_metrics.py` + spacing scale） | T2 | `[x]` |
 | T5 | 迁移 Alert（结构阶段，EP 值不变） | T3, T4 | `[x]` |
-| T6 | 迁移 Tag（结构阶段，EP 值不变） | T3, T4 | `[ ]` |
+| T6 | 迁移 Tag（结构阶段，EP 值不变） | T3, T4 | `[x]` |
 | T7 | 迁移 Button（结构阶段，EP 值不变） | T3, T4 | `[ ]` |
 | T8 | 选中面统一 + 消费纪律测试 | T7 | `[ ]` |
 | T9 | 组件级覆盖 API（颜色 + 尺寸/间距） | T3, T4, T7 | `[ ]` |
@@ -308,6 +308,8 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 
 - T2 EP parity + Tag 既有测试全绿；`tag.py` 不再出现 ramp 读取。
 - 记录实测数量。
+
+**完成（2026-11-02）**：`tag.py` 颜色/关闭钮改走 `tag_colors` / `tag_close_hover_bg`；`close_size` 纳入 `tag_metrics`（三档同值 10）；关闭钮间距改读 `spacing_xxs`；删除 `make_variants` / `type_token` 导入。全量 pytest 7126 passed, 18 skipped。
 
 ---
 

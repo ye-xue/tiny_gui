@@ -31,7 +31,7 @@ _LARGE = ComponentSize.LARGE
 _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "control": ("height", "font_size", "padding_x", "padding_y"),
     "text": ("font_size",),
-    "tag": ("height", "font_size", "padding_x", "padding_y"),
+    "tag": ("height", "font_size", "padding_x", "padding_y", "close_size"),
     "select": ("height", "font_size", "padding_x", "padding_y", "item_height"),
     "picker": ("height", "font_size", "padding_x", "padding_y", "option_height", "column_width"),
     "checkbox": ("box_size", "font_size"),
@@ -118,9 +118,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {"font_size": theme.font_size_lg},
         },
         "tag": {
-            small: {**control[small], "height": theme.tag_height_small},
-            default: {**control[default], "height": theme.tag_height},
-            large: {**control[large], "height": theme.tag_height_large},
+            small: {**control[small], "height": theme.tag_height_small, "close_size": theme.tag_close_size},
+            default: {**control[default], "height": theme.tag_height, "close_size": theme.tag_close_size},
+            large: {**control[large], "height": theme.tag_height_large, "close_size": theme.tag_close_size},
         },
         "select": {
             small: {**control[small], "item_height": theme.option_height_small},
@@ -264,7 +264,7 @@ def text_metrics(size: ComponentSize) -> Dict[str, int]:
 
 
 def tag_metrics(size: ComponentSize) -> Dict[str, int]:
-    """Tag 三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y``。"""
+    """Tag 三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` / ``close_size``。"""
     return _table("tag", "Tag")[size]
 
 

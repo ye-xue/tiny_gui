@@ -10,8 +10,8 @@ from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._component_tokens import tag_close_hover_bg, tag_colors
 from .._metrics import tag_metrics
-from .._semantic_colors import make_variants, type_token
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ComponentType
@@ -25,10 +25,9 @@ class Tag(Component):
 
     特性：
     - 支持多种类型（default/primary/success/warning/error/info），
-      DEFAULT 跟随 Element Plus：未指定类型的 tag 即主色调浅色样式
-    - 三种视觉效果（对齐 EP effect）：
-      默认 = light（bg=X_light9 / border=X_light8 / 文字=X）；
-      light=True = plain（白底 / border=X_light5 / 文字=X）；
+      DEFAULT 跟随主色调：未指定类型的 tag 即主色浅色样式
+    - 三种视觉效果（对齐 EP effect；颜色由 ``tag_colors`` 统一解析）：
+      默认 = light（X_bg / X_border / X）；light=True = plain（白底 / 浅边框 / X）；
       dark=True = dark（实底 X / 白色文字）
     - 支持关闭按钮（悬停/按下显示类型色圆底 + 白色图标）
     - 支持自定义颜色
@@ -55,31 +54,18 @@ class Tag(Component):
     _close_icon: Optional[Icon]
 
     def _get_colors(self) -> dict:
-        """按效果（默认=light / light=True=plain / dark=True=dark）从当前主题动态解析配色。
+        """按效果（默认=light / light=True=plain / dark=True=dark）解析配色。
 
-        语义：bg / border / text 三色；主题切换安全（render 时实时解析）。
-        自定义 color 与主题 token 使用同一套 EP 派生规则（``make_variants``）。
+        颜色映射统一由 ``tag_colors`` 承担；主题切换安全（render 时实时解析）。
         """
-        theme = theme_manager.current_theme
-        if self.color is not None:
-            if self.dark:
-                return {"bg": self.color, "border": self.color, "text": theme.white}
-            variants = make_variants(self.color)
-            if self.light:
-                return {"bg": theme.bg_container, "border": variants.light5, "text": self.color}
-            return {"bg": variants.light9, "border": variants.light8, "text": self.color}
-
-        prefix = type_token(self.type, default_token="primary")
-        base = getattr(theme, prefix)
-        if self.dark:
-            return {"bg": base, "border": base, "text": theme.white}
-        if self.light:
-            return {"bg": theme.bg_container, "border": getattr(theme, f"{prefix}_light5"), "text": base}
-        return {
-            "bg": getattr(theme, f"{prefix}_light9"),
-            "border": getattr(theme, f"{prefix}_light8"),
-            "text": base,
-        }
+        colors = tag_colors(
+            theme_manager.current_theme,
+            self.type,
+            custom_color=self.color,
+            light=self.light,
+            dark=self.dark,
+        )
+        return {"bg": colors.bg, "border": colors.border, "text": colors.text}
 
     @property
     def closable(self) -> bool:
@@ -125,7 +111,7 @@ class Tag(Component):
                 决定高度/字号/水平内边距的默认值（来自主题三档 token）
             closable: 是否可关闭
             on_close: 关闭回调函数
-            light: 是否为 plain 效果（白底 + X_light5 边框，对齐 EP plain）
+            light: 是否为 plain 效果（白底 + 浅边框，对齐 EP plain）
             dark: 是否为实底效果（类型色底 + 白色文字，对齐 EP dark；优先于 light）
             font_size: 字体大小（None 使用 size 档位默认值）
             padding_x: 文字左右内边距（None 使用 size 档位默认值）
@@ -165,10 +151,10 @@ class Tag(Component):
 
     @property
     def effective_close_size(self) -> int:
-        """最终生效的关闭按钮大小（用户值优先于主题 tag_close_size）。"""
+        """最终生效的关闭按钮大小（用户值优先于 size 档位默认值）。"""
         if self.close_size is not None:
             return int(self.close_size)
-        return theme_manager.current_theme.tag_close_size
+        return tag_metrics(self.size)["close_size"]
 
     @property
     def effective_color(self) -> Color:
@@ -244,7 +230,7 @@ class Tag(Component):
         text_width = estimate_text_width(self.text, font_size)
         w = text_width + padding_x * 2
         if self.closable:
-            w += self.effective_close_size + 4
+            w += self.effective_close_size + theme_manager.current_theme.spacing_xxs
         return (w, self.effective_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -264,20 +250,20 @@ class Tag(Component):
         return (self.width, self.height)
 
     def _get_close_hover_bg(self) -> Color:
-        """EP 关闭钮悬停圆底：light/plain 效果 = 类型色，dark 效果 = X_light3。"""
-        theme = theme_manager.current_theme
-        if self.dark:
-            if self.color is not None:
-                return make_variants(self.color).light3
-            prefix = type_token(self.type, default_token="primary")
-            return cast(Color, getattr(theme, f"{prefix}_light3"))
-        return self.effective_color
+        """关闭钮悬停圆底（light/plain 为类型色，dark 为深一档变体）。"""
+        return tag_close_hover_bg(
+            theme_manager.current_theme,
+            self.type,
+            custom_color=self.color,
+            dark=self.dark,
+        )
 
     def render(self, context: IGraphicsContext):
         colors = self._get_colors()
         bg_color = colors["bg"]
         border_color = colors["border"]
         text_color = self.effective_color  # 用户 color 优先于 type 派生 text 色
+        theme = theme_manager.current_theme
 
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
@@ -288,7 +274,7 @@ class Tag(Component):
             fill_color=bg_color,
             border_color=border_color,
             border_width=1,
-            radius=theme_manager.current_theme.border_radius_sm,
+            radius=theme.border_radius_sm,
         )
 
         font = Font(size=font_size, weight=400)
@@ -299,7 +285,7 @@ class Tag(Component):
             else (font_size * len(text_str), font_size)
         )
 
-        close_space = self.effective_close_size + 4 if self.closable else 0
+        close_space = self.effective_close_size + theme.spacing_xxs if self.closable else 0
         available_width = self.width - padding_x * 2 - close_space
         text_x = padding_x + (available_width - text_width) // 2
         text_y = (self.height - text_height) // 2
@@ -308,7 +294,6 @@ class Tag(Component):
 
         if self.closable:
             if self._close_icon:
-                theme = theme_manager.current_theme
                 if self._close_pressed:
                     # EP 语义：按下 = 类型色圆底加深 + 白色图标
                     close_bg = self._get_close_hover_bg().mix(theme.black, 0.2)

@@ -293,9 +293,9 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {"font_size": theme.font_size_lg},
         },
         "tag": {
-            SMALL: {**control[SMALL], "height": theme.tag_height_small},
-            DEFAULT: {**control[DEFAULT], "height": theme.tag_height},
-            LARGE: {**control[LARGE], "height": theme.tag_height_large},
+            SMALL: {**control[SMALL], "height": theme.tag_height_small, "close_size": theme.tag_close_size},
+            DEFAULT: {**control[DEFAULT], "height": theme.tag_height, "close_size": theme.tag_close_size},
+            LARGE: {**control[LARGE], "height": theme.tag_height_large, "close_size": theme.tag_close_size},
         },
         "select": {
             SMALL: {**control[SMALL], "item_height": theme.option_height_small},
