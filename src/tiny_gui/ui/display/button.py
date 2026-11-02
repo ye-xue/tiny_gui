@@ -11,8 +11,9 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import button_colors
 from .._metrics import control_metrics
-from .._semantic_colors import make_variants, resolve_color, type_token
+from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import Component
 from ..enums import ComponentSize, ComponentType
@@ -41,7 +42,7 @@ class Button(Component):
         """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
         if self.padding_x is not None:
             return int(self.padding_x)
-        return control_metrics(self.size)["padding_x"]
+        return control_metrics(self.size, component="Button")["padding_x"]
 
     @property
     def text(self) -> str:
@@ -85,14 +86,14 @@ class Button(Component):
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return control_metrics(self._size)["font_size"]
+        return control_metrics(self._size, component="Button")["font_size"]
 
     @property
     def effective_height(self) -> int:
         """最终生效的按钮高度（用户值优先于 size 档位默认值，遵循 §17）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return control_metrics(self._size)["height"]
+        return control_metrics(self._size, component="Button")["height"]
 
     @property
     def effective_color(self) -> Color:
@@ -229,7 +230,8 @@ class Button(Component):
         padding_x = self.effective_padding_x
 
         if self.only_text:
-            return (text_width, font_size + 4)
+            padding_y = control_metrics(self._size, component="Button")["padding_y"]
+            return (text_width, font_size + padding_y)
 
         button_width = text_width + padding_x * 2
 
@@ -287,35 +289,12 @@ class Button(Component):
 
         return (self.width, self.height)
 
-    def _get_variant_colors(self):
-        """返回类型色变体 (base, light3, light5, light8, light9, dark2)。
-
-        语义色类型读取主题 EP 状态 token（X_light3 等）；自定义 color 按
-        ``make_variants`` 的统一 EP 规则现算；DEFAULT 返回 None。
-        """
-        theme = theme_manager.current_theme
-        if self.color is not None:
-            v = make_variants(self.color)
-            return (v.base, v.light3, v.light5, v.light8, v.light9, v.dark2)
-        if self.type is ComponentType.DEFAULT:
-            return None
-        prefix = type_token(self.type)
-        return (
-            getattr(theme, prefix),
-            getattr(theme, f"{prefix}_light3"),
-            getattr(theme, f"{prefix}_light5"),
-            getattr(theme, f"{prefix}_light8"),
-            getattr(theme, f"{prefix}_light9"),
-            getattr(theme, f"{prefix}_dark2"),
-        )
-
     def _get_state_colors(self):
-        """按 EP 状态矩阵解析当前状态颜色 (bg, border, text)，bg/border 可为 None。
+        """按状态解析当前颜色 (bg, border, text)，bg/border 可为 None。
 
         状态优先级：disabled > pressed(active) > hovered > normal。
-        only_text 为 EP is-text 语义：文字色恒为类型色，悬停/按下仅显示灰色底。
+        颜色矩阵由 ``button_colors`` 统一解析（EP 状态规格，T11 再对齐 AntD）。
         """
-        theme = theme_manager.current_theme
         if not self.enabled:
             state = "disabled"
         elif self._pressed:
@@ -325,54 +304,15 @@ class Button(Component):
         else:
             state = "normal"
 
-        is_default = self.type == ComponentType.DEFAULT
-        variant = self._get_variant_colors()
-
-        if self.only_text:
-            if state == "disabled":
-                return (None, None, theme.text_disabled)
-            text = theme.default_color if is_default else variant[0]
-            if state == "active":
-                return (theme.fill_secondary, None, text)
-            if state == "hover":
-                return (theme.fill_tertiary, None, text)
-            return (None, None, text)
-
-        if self.plain:
-            if is_default:
-                # EP 无类型 plain：悬停白底 + 主色边框/文字，按下 light9 底
-                colors = {
-                    "normal": (theme.default_bg, theme.default_border, theme.default_color),
-                    "hover": (theme.default_bg, theme.primary, theme.primary),
-                    "active": (theme.default_active_bg, theme.default_active_border, theme.default_active_color),
-                    "disabled": (theme.default_disabled_bg, theme.default_disabled_border, theme.default_disabled_color),
-                }
-            else:
-                base, light3, light5, light8, light9, dark2 = variant
-                colors = {
-                    "normal": (light9, light5, base),
-                    "hover": (base, base, theme.white),
-                    "active": (dark2, dark2, theme.white),
-                    "disabled": (light9, light8, light5),
-                }
-            return colors[state]
-
-        if is_default:
-            colors = {
-                "normal": (theme.default_bg, theme.default_border, theme.default_color),
-                "hover": (theme.default_hover_bg, theme.default_hover_border, theme.default_hover_color),
-                "active": (theme.default_active_bg, theme.default_active_border, theme.default_active_color),
-                "disabled": (theme.default_disabled_bg, theme.default_disabled_border, theme.default_disabled_color),
-            }
-        else:
-            base, light3, light5, light8, light9, dark2 = variant
-            colors = {
-                "normal": (base, base, theme.white),
-                "hover": (light3, light3, theme.white),
-                "active": (dark2, dark2, theme.white),
-                "disabled": (light5, light5, theme.white),
-            }
-        return colors[state]
+        colors = button_colors(
+            theme_manager.current_theme,
+            self.type,
+            custom_color=self.color,
+            plain=self.plain,
+            only_text=self.only_text,
+            state=state,
+        )
+        return (colors.bg, colors.border, colors.text)
 
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
