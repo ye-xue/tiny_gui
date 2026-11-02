@@ -20,6 +20,7 @@ class TestSeedTokens:
         assert seeds.color_text_base == "#000000"
         assert seeds.border_radius == 6
         assert seeds.font_size_base == 14
+        assert seeds.spacing_unit == 4
         assert seeds.height_small == 24
         assert seeds.height_default == 32
         assert seeds.height_large == 40

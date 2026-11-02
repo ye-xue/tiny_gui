@@ -53,6 +53,7 @@ class SeedTokens:
     # 尺寸种子
     border_radius: int = 6
     font_size_base: int = 14
+    spacing_unit: int = 4
     font_family: str = (
         "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, "
         "'Helvetica Neue', Arial, 'Noto Sans', sans-serif"
@@ -342,11 +343,23 @@ class Theme:
         self.shadow_medium_blur = 8
         self.shadow_heavy_blur = 16
 
-        # === 间距/内边距 token（对齐 Ant Design 5.x）===
-        self.padding_xs = 8
-        self.padding_sm = 12
-        self.padding_md = 16
-        self.padding_lg = 24
+        # === 间距 token（全局 spacing scale；组件专属间距走 ui/_metrics.py）===
+        self.spacing_xxs = seeds.spacing_unit
+        self.spacing_xs = seeds.spacing_unit * 2
+        self.spacing_sm = seeds.spacing_unit * 3
+        self.spacing_md = seeds.spacing_unit * 4
+        self.spacing_lg = seeds.spacing_unit * 6
+        self.spacing_xl = seeds.spacing_unit * 8
+
+        # 旧间距别名（deprecated，T12a 移除；默认 spacing_unit=4 时值不变）
+        self.padding_xs = self.spacing_xs
+        self.padding_sm = self.spacing_sm
+        self.padding_md = self.spacing_md
+        self.padding_lg = self.spacing_lg
+        self.margin_xs = self.spacing_xs
+        self.margin_sm = self.spacing_sm
+        self.margin_md = self.spacing_md
+        self.margin_lg = self.spacing_lg
 
         self.control_padding_horizontal = 12
         self.control_padding_horizontal_sm = 8

@@ -6,6 +6,8 @@
 from tiny_gui.theme import SeedTokens, Theme, theme_manager
 from tiny_gui.ui import Button, Switch, Tag
 from tiny_gui.ui._metrics import (
+    COMPONENT_METRICS_SCHEMA,
+    METRICS_SCHEMAS,
     avatar_metrics,
     checkbox_metrics,
     control_metrics,
@@ -30,9 +32,9 @@ LARGE = ComponentSize.LARGE
 
 class TestControlMetrics:
     def test_tiers(self):
-        assert control_metrics(SMALL) == {"height": 24, "font_size": 12, "padding_x": 8}
-        assert control_metrics(DEFAULT) == {"height": 32, "font_size": 14, "padding_x": 12}
-        assert control_metrics(LARGE) == {"height": 40, "font_size": 16, "padding_x": 16}
+        assert control_metrics(SMALL) == {"height": 24, "font_size": 12, "padding_x": 8, "padding_y": 4}
+        assert control_metrics(DEFAULT) == {"height": 32, "font_size": 14, "padding_x": 12, "padding_y": 4}
+        assert control_metrics(LARGE) == {"height": 40, "font_size": 16, "padding_x": 16, "padding_y": 4}
 
     def test_text_only_font_size(self):
         assert text_metrics(SMALL) == {"font_size": 12}
@@ -40,22 +42,23 @@ class TestControlMetrics:
         assert text_metrics(LARGE) == {"font_size": 16}
 
     def test_tag_height_overrides_control(self):
-        assert tag_metrics(SMALL) == {"height": 20, "font_size": 12, "padding_x": 8}
-        assert tag_metrics(DEFAULT) == {"height": 22, "font_size": 14, "padding_x": 12}
-        assert tag_metrics(LARGE) == {"height": 28, "font_size": 16, "padding_x": 16}
+        assert tag_metrics(SMALL) == {"height": 20, "font_size": 12, "padding_x": 8, "padding_y": 4}
+        assert tag_metrics(DEFAULT) == {"height": 22, "font_size": 14, "padding_x": 12, "padding_y": 4}
+        assert tag_metrics(LARGE) == {"height": 28, "font_size": 16, "padding_x": 16, "padding_y": 4}
 
 
 class TestFormMetrics:
     def test_select(self):
-        assert select_metrics(SMALL) == {"height": 24, "font_size": 12, "padding_x": 8, "item_height": 24}
-        assert select_metrics(DEFAULT) == {"height": 32, "font_size": 14, "padding_x": 12, "item_height": 32}
-        assert select_metrics(LARGE) == {"height": 40, "font_size": 16, "padding_x": 16, "item_height": 40}
+        assert select_metrics(SMALL) == {"height": 24, "font_size": 12, "padding_x": 8, "padding_y": 4, "item_height": 24}
+        assert select_metrics(DEFAULT) == {"height": 32, "font_size": 14, "padding_x": 12, "padding_y": 4, "item_height": 32}
+        assert select_metrics(LARGE) == {"height": 40, "font_size": 16, "padding_x": 16, "padding_y": 4, "item_height": 40}
 
     def test_picker(self):
         assert picker_metrics(SMALL) == {
             "height": 24,
             "font_size": 12,
             "padding_x": 8,
+            "padding_y": 4,
             "option_height": 24,
             "column_width": 48,
         }
@@ -63,6 +66,7 @@ class TestFormMetrics:
             "height": 32,
             "font_size": 14,
             "padding_x": 12,
+            "padding_y": 4,
             "option_height": 32,
             "column_width": 56,
         }
@@ -70,6 +74,7 @@ class TestFormMetrics:
             "height": 40,
             "font_size": 16,
             "padding_x": 16,
+            "padding_y": 4,
             "option_height": 40,
             "column_width": 64,
         }
@@ -188,5 +193,100 @@ class TestThemeSwitch:
             assert Button().effective_height == 36
             assert Tag(text="t").effective_height == 30
             assert Switch().effective_width == 60
+        finally:
+            theme_manager.set_theme(original.name)
+
+
+class TestSpacingScale:
+    def test_default_scale(self):
+        theme = Theme(SeedTokens())
+        assert theme.spacing_xxs == 4
+        assert theme.spacing_xs == 8
+        assert theme.spacing_sm == 12
+        assert theme.spacing_md == 16
+        assert theme.spacing_lg == 24
+        assert theme.spacing_xl == 32
+
+    def test_scale_follows_seed(self):
+        theme = Theme(SeedTokens(spacing_unit=5))
+        assert [theme.spacing_xxs, theme.spacing_xs, theme.spacing_sm, theme.spacing_md, theme.spacing_lg, theme.spacing_xl] == [
+            5,
+            10,
+            15,
+            20,
+            30,
+            40,
+        ]
+
+    def test_deprecated_padding_margin_aliases(self):
+        theme = Theme(SeedTokens())
+        assert (theme.padding_xs, theme.padding_sm, theme.padding_md, theme.padding_lg) == (
+            theme.spacing_xs,
+            theme.spacing_sm,
+            theme.spacing_md,
+            theme.spacing_lg,
+        )
+        assert (theme.margin_xs, theme.margin_sm, theme.margin_md, theme.margin_lg) == (
+            theme.spacing_xs,
+            theme.spacing_sm,
+            theme.spacing_md,
+            theme.spacing_lg,
+        )
+
+
+class TestMetricsSchemas:
+    def test_schemas_cover_component_aliases(self):
+        for component, schema in COMPONENT_METRICS_SCHEMA.items():
+            assert component in METRICS_SCHEMAS
+            assert METRICS_SCHEMAS[component] is METRICS_SCHEMAS[schema]
+
+    def test_spacing_keys_present(self):
+        assert "padding_y" in METRICS_SCHEMAS["Button"][DEFAULT]
+        assert "padding_y" in METRICS_SCHEMAS["Tag"][DEFAULT]
+        assert "padding_y" in control_metrics(DEFAULT)
+
+
+class TestComponentMetricsOverrides:
+    def test_component_override_applies_and_ignores_color_keys(self):
+        original = theme_manager.current_theme
+        name = "_metrics_override_test"
+        theme = Theme(SeedTokens(name=name))
+        # T9 接线前 Theme 还没有正式 components 字段；这里直接验证解析机制。
+        theme.components = {
+            "Button": {"height": 36, "padding_x": 20, "bg": "#123456"},
+            "Tag": {"height": 30, "padding_x": 16},
+        }
+        theme_manager.register(theme)
+        try:
+            theme_manager.set_theme(name)
+            button = control_metrics(DEFAULT, component="Button")
+            assert button["height"] == 36
+            assert button["padding_x"] == 20
+            assert "bg" not in button
+
+            # 其他组件与通用 Control 不受 Button 覆盖影响
+            assert control_metrics(DEFAULT, component="Input")["height"] == 32
+            assert control_metrics(DEFAULT)["height"] == 32
+
+            tag = tag_metrics(DEFAULT)
+            assert tag["height"] == 30
+            assert tag["padding_x"] == 16
+        finally:
+            theme_manager.set_theme(original.name)
+
+    def test_empty_overrides_keep_defaults(self):
+        original = theme_manager.current_theme
+        name = "_metrics_empty_override_test"
+        theme = Theme(SeedTokens(name=name))
+        theme.components = None
+        theme_manager.register(theme)
+        try:
+            theme_manager.set_theme(name)
+            assert control_metrics(DEFAULT) == {
+                "height": 32,
+                "font_size": 14,
+                "padding_x": 12,
+                "padding_y": 4,
+            }
         finally:
             theme_manager.set_theme(original.name)

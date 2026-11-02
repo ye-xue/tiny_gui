@@ -1,23 +1,83 @@
-"""组件尺寸档位（ComponentSize）的统一映射。
+"""组件尺寸/间距 token 层（ComponentSize 三档 → 主题 token）。
 
 本模块是 **size 三档 → 主题 token** 的唯一权威：组件不再各自维护
 私有尺寸映射表，只读取这里返回的度量字典。
 
-分层约定：
-- ``theme`` 只持有 token 值（``height_default`` / ``tag_height`` …）；
-- 本模块负责“组件语义档位 → token”的策略；
+分层约定（ADR 0006）：
+- ``theme`` 持有 Alias token（``height_*`` / ``spacing_*`` …）；
+- 本模块持有组件 metrics schema（组件名 → 三档 → key 类型）与默认值映射；
 - 组件负责“具体值优先于档位”的 ``effective_xxx`` 出口（§17）。
 
+覆盖：``SeedTokens(components={"Button": {...}})`` 中的尺寸 key 在此应用，
+优先级为「实例参数 > 组件覆盖 > size 档位默认」。颜色 key 会被忽略
+（由 ``ui/_component_tokens.py`` 处理）。
+
 主题切换安全：按当前 ``Theme`` 实例 identity 缓存，切换主题后自动重建；
-同一主题下热路径零重复构建（§6：禁止导入时冻结）。
+同一主题下热路径零重复构建（§6：禁止导入时冻结）。覆盖属于 Theme 的一部分，
+因此不单独缓存。
 """
 
-from typing import Dict, Optional
+from typing import Any, Dict, Optional, Tuple, Type
 
 from ..theme import Theme, theme_manager
 from .enums import ComponentSize
 
 _Metrics = Dict[ComponentSize, Dict[str, int]]
+
+_SMALL = ComponentSize.SMALL
+_DEFAULT = ComponentSize.DEFAULT
+_LARGE = ComponentSize.LARGE
+
+_SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
+    "control": ("height", "font_size", "padding_x", "padding_y"),
+    "text": ("font_size",),
+    "tag": ("height", "font_size", "padding_x", "padding_y"),
+    "select": ("height", "font_size", "padding_x", "padding_y", "item_height"),
+    "picker": ("height", "font_size", "padding_x", "padding_y", "option_height", "column_width"),
+    "checkbox": ("box_size", "font_size"),
+    "radio": ("dot_size", "font_size"),
+    "switch": ("width", "height", "thumb_size", "font_size"),
+    "slider": ("thumb_size", "track_height"),
+    "rate": ("star_size", "gap"),
+    "progress": ("bar_height", "circle_size"),
+    "avatar": ("size",),
+    "pagination": ("btn_size", "font_size"),
+    "tabs": ("tab_height", "font_size"),
+}
+
+# 公开组件名 → 内部 schema 名（覆盖校验与解析共用）
+COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
+    "Control": "control",
+    "Button": "control",
+    "Input": "control",
+    "Text": "text",
+    "Tag": "tag",
+    "Select": "select",
+    "Picker": "picker",
+    "DatePicker": "picker",
+    "TimePicker": "picker",
+    "DateTimePicker": "picker",
+    "Checkbox": "checkbox",
+    "Radio": "radio",
+    "Switch": "switch",
+    "Slider": "slider",
+    "Rate": "rate",
+    "Progress": "progress",
+    "Avatar": "avatar",
+    "Pagination": "pagination",
+    "Tabs": "tabs",
+}
+
+# 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
+METRICS_SCHEMAS: Dict[str, Dict[ComponentSize, Dict[str, Type[int]]]] = {
+    name: {
+        size: {key: int for key in keys}
+        for size in (_SMALL, _DEFAULT, _LARGE)
+    }
+    for name, keys in _SCHEMA_KEYS.items()
+}
+for _component, _schema in COMPONENT_METRICS_SCHEMA.items():
+    METRICS_SCHEMAS[_component] = METRICS_SCHEMAS[_schema]
 
 _cache_theme: Optional[Theme] = None
 _cache_tables: Optional[Dict[str, _Metrics]] = None
@@ -25,25 +85,28 @@ _cache_tables: Optional[Dict[str, _Metrics]] = None
 
 def _build(theme: Theme) -> Dict[str, _Metrics]:
     """从当前主题一次性构建全部组件的三档度量。"""
-    small = ComponentSize.SMALL
-    default = ComponentSize.DEFAULT
-    large = ComponentSize.LARGE
+    small = _SMALL
+    default = _DEFAULT
+    large = _LARGE
 
     control: _Metrics = {
         small: {
             "height": theme.height_small,
             "font_size": theme.font_size_sm,
             "padding_x": theme.control_padding_horizontal_sm,
+            "padding_y": theme.spacing_xxs,
         },
         default: {
             "height": theme.height_default,
             "font_size": theme.font_size_base,
             "padding_x": theme.control_padding_horizontal,
+            "padding_y": theme.spacing_xxs,
         },
         large: {
             "height": theme.height_large,
             "font_size": theme.font_size_lg,
             "padding_x": theme.control_padding_horizontal_lg,
+            "padding_y": theme.spacing_xxs,
         },
     }
 
@@ -144,7 +207,27 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
     }
 
 
-def _table(name: str) -> _Metrics:
+def _apply_overrides(table: _Metrics, schema_name: str, component: str, overrides: Dict[str, Any]) -> _Metrics:
+    """把组件覆盖合并到 metrics 表；只处理本 schema 的尺寸 key。"""
+    allowed = set(_SCHEMA_KEYS[schema_name])
+    effective: Dict[str, int] = {}
+    for key, value in overrides.items():
+        if key not in allowed:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(
+                f"Metrics override '{component}.{key}' must be int/float, got {type(value).__name__}"
+            )
+        effective[key] = int(value)
+    if not effective:
+        return table
+    return {
+        size: {**metrics, **{key: value for key, value in effective.items() if key in metrics}}
+        for size, metrics in table.items()
+    }
+
+
+def _table(name: str, component: Optional[str] = None) -> _Metrics:
     global _cache_theme, _cache_tables
 
     theme = theme_manager.current_theme
@@ -153,80 +236,97 @@ def _table(name: str) -> _Metrics:
         tables = _build(theme)
         _cache_theme = theme
         _cache_tables = tables
-    return tables[name]
+    table = tables[name]
+
+    if not component:
+        return table
+    components = getattr(theme, "components", None)
+    if not components:
+        return table
+    overrides = components.get(component)
+    if not overrides:
+        return table
+    return _apply_overrides(table, name, component, overrides)
 
 
-def control_metrics(size: ComponentSize) -> Dict[str, int]:
-    """控件通用三档：``height`` / ``font_size`` / ``padding_x``（Button、Input 等）。"""
-    return _table("control")[size]
+def control_metrics(size: ComponentSize, *, component: str = "Control") -> Dict[str, int]:
+    """控件通用三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y``。
+
+    ``component`` 用于应用组件级覆盖（如 ``Button`` / ``Input``）；默认
+    ``Control`` 只消费通用覆盖。
+    """
+    return _table("control", component)[size]
 
 
 def text_metrics(size: ComponentSize) -> Dict[str, int]:
     """Text 三档：``font_size``。"""
-    return _table("text")[size]
+    return _table("text", "Text")[size]
 
 
 def tag_metrics(size: ComponentSize) -> Dict[str, int]:
-    """Tag 三档：``height`` / ``font_size`` / ``padding_x``。"""
-    return _table("tag")[size]
+    """Tag 三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y``。"""
+    return _table("tag", "Tag")[size]
 
 
 def select_metrics(size: ComponentSize) -> Dict[str, int]:
-    """Select 三档：``height`` / ``font_size`` / ``item_height``。"""
-    return _table("select")[size]
+    """Select 三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` / ``item_height``。"""
+    return _table("select", "Select")[size]
 
 
 def picker_metrics(size: ComponentSize) -> Dict[str, int]:
-    """日期/时间选择器三档：``height`` / ``font_size`` / ``option_height`` / ``column_width``。"""
-    return _table("picker")[size]
+    """日期/时间选择器三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` /
+    ``option_height`` / ``column_width``。"""
+    return _table("picker", "Picker")[size]
 
 
 def checkbox_metrics(size: ComponentSize) -> Dict[str, int]:
     """Checkbox 三档：``box_size`` / ``font_size``。"""
-    return _table("checkbox")[size]
+    return _table("checkbox", "Checkbox")[size]
 
 
 def radio_metrics(size: ComponentSize) -> Dict[str, int]:
     """Radio 三档：``dot_size`` / ``font_size``。"""
-    return _table("radio")[size]
+    return _table("radio", "Radio")[size]
 
 
 def switch_metrics(size: ComponentSize) -> Dict[str, int]:
     """Switch 三档：``width`` / ``height`` / ``thumb_size`` / ``font_size``。"""
-    return _table("switch")[size]
+    return _table("switch", "Switch")[size]
 
 
 def slider_metrics(size: ComponentSize) -> Dict[str, int]:
     """Slider 三档：``thumb_size`` / ``track_height``。"""
-    return _table("slider")[size]
+    return _table("slider", "Slider")[size]
 
 
 def rate_metrics(size: ComponentSize) -> Dict[str, int]:
     """Rate 三档：``star_size`` / ``gap``。"""
-    return _table("rate")[size]
+    return _table("rate", "Rate")[size]
 
 
 def progress_metrics(size: ComponentSize) -> Dict[str, int]:
     """Progress 三档：``bar_height`` / ``circle_size``。"""
-    return _table("progress")[size]
+    return _table("progress", "Progress")[size]
 
 
 def avatar_metrics(size: ComponentSize) -> Dict[str, int]:
     """Avatar 三档：``size``。"""
-    return _table("avatar")[size]
+    return _table("avatar", "Avatar")[size]
 
 
 def pagination_metrics(size: ComponentSize) -> Dict[str, int]:
     """Pagination 三档：``btn_size`` / ``font_size``。"""
-    return _table("pagination")[size]
+    return _table("pagination", "Pagination")[size]
 
 
 def tabs_metrics(size: ComponentSize) -> Dict[str, int]:
     """Tabs 三档：``tab_height`` / ``font_size``。"""
-    return _table("tabs")[size]
+    return _table("tabs", "Tabs")[size]
 
 
 __all__ = [
+    "COMPONENT_METRICS_SCHEMA",
+    "METRICS_SCHEMAS",
     "control_metrics",
     "text_metrics",
     "tag_metrics",

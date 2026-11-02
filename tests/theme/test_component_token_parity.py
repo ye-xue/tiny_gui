@@ -266,9 +266,24 @@ def test_alert_color_parity(theme_name, ctype, use_custom):
 
 def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, int]]]:
     control = {
-        SMALL: {"height": theme.height_small, "font_size": theme.font_size_sm, "padding_x": theme.control_padding_horizontal_sm},
-        DEFAULT: {"height": theme.height_default, "font_size": theme.font_size_base, "padding_x": theme.control_padding_horizontal},
-        LARGE: {"height": theme.height_large, "font_size": theme.font_size_lg, "padding_x": theme.control_padding_horizontal_lg},
+        SMALL: {
+            "height": theme.height_small,
+            "font_size": theme.font_size_sm,
+            "padding_x": theme.control_padding_horizontal_sm,
+            "padding_y": theme.spacing_xxs,
+        },
+        DEFAULT: {
+            "height": theme.height_default,
+            "font_size": theme.font_size_base,
+            "padding_x": theme.control_padding_horizontal,
+            "padding_y": theme.spacing_xxs,
+        },
+        LARGE: {
+            "height": theme.height_large,
+            "font_size": theme.font_size_lg,
+            "padding_x": theme.control_padding_horizontal_lg,
+            "padding_y": theme.spacing_xxs,
+        },
     }
     return {
         "control": control,
