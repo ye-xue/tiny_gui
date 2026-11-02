@@ -169,12 +169,12 @@ class TestThemeSwitch:
             Theme(
                 SeedTokens(
                     name=name,
-                    overrides={
-                        "height_default": 36,
-                        "switch_width": 60,
-                        "avatar_size": 48,
+                    overrides={"height_default": 36},
+                    components={
+                        "Tag": {"height": 30},
+                        "Switch": {"width": 60},
+                        "Avatar": {"size": 48},
                     },
-                    components={"Tag": {"height": 30}},
                 )
             )
         )
@@ -199,11 +199,11 @@ class TestThemeSwitch:
             Theme(
                 SeedTokens(
                     name=name,
-                    overrides={
-                        "height_default": 36,
-                        "switch_width": 60,
+                    overrides={"height_default": 36},
+                    components={
+                        "Tag": {"height": 30},
+                        "Switch": {"width": 60},
                     },
-                    components={"Tag": {"height": 30}},
                 )
             )
         )

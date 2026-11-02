@@ -6,8 +6,9 @@ from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
+from ...._metrics import checkbox_metrics, radio_metrics
 from ....core import BoxConstraints
-from ....enums import TableCellType, TableColumnAlign
+from ....enums import ComponentSize, TableCellType, TableColumnAlign
 from ..column import TableColumn
 
 if TYPE_CHECKING:
@@ -474,7 +475,7 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
         checked = bool(cell_value)
-        box_size = theme_manager.current_theme.checkbox_size
+        box_size = checkbox_metrics(ComponentSize.DEFAULT)["box_size"]
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
@@ -513,7 +514,7 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
         checked = bool(cell_value)
-        size = theme_manager.current_theme.radio_size
+        size = radio_metrics(ComponentSize.DEFAULT)["dot_size"]
         x = cx + (col_width - size) / 2
         y = row_y + (cell_height - size) / 2
 

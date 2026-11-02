@@ -71,7 +71,7 @@ class Avatar(Component):
             text_color: 文字颜色（None 时使用白色），接受 Color / str / tuple
             circle: 是否为圆形
             size: 头像尺寸——数值为像素尺寸（具体值优先）；ComponentSize 或字符串 small/default/large
-                走主题三档 token（avatar_size_small/40/large）；None 使用 DEFAULT 档
+                走 metrics 三档（24/40/56）；None 使用 DEFAULT 档
             font_size: 字体大小（None 时使用默认 FONT_SIZE_BASE）
         """
         super().__init__(**kwargs)

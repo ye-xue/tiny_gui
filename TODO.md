@@ -142,7 +142,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T11 | 组件状态规格对齐 AntD + 视觉基线更新 | T10 | `[x]` |
 | T12a | 删除 EP ramp + 死语义族 + 旧间距别名（0.9） | T11 | `[x]` |
 | T12b | 组件专属 token 归位：Button / Tag / Alert（0.9） | T12a | `[x]` |
-| T12c | 组件专属 token 归位：`_metrics.py` 控制组件（0.9） | T12a | `[ ]` |
+| T12c | 组件专属 token 归位：`_metrics.py` 控制组件（0.9） | T12a | `[x]` |
 | T12d | 组件专属 token 归位：其余组件（0.9） | T12a | `[ ]` |
 | T13 | 文档、迁移说明与示例文案 | T12d | `[ ]` |
 | T14 | 全量验收与收尾 | T13 | `[ ]` |
@@ -560,6 +560,14 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - 全部 `*_metrics(size)` 输出与 T11 基线一致；全量 pytest 全绿。
 - `grep` 确认旧组件尺寸 token 在 src 中无 `theme.xxx` 读取。
 - `MIGRATION_0.9.md` 记录旧 token → `components={"<组件>": {...}}` 映射。
+
+**完成（2026-11-02）**：
+- checkbox / radio / switch / slider / rate / progress / avatar / pagination / tabs / option_height / time_column_width 默认值移入 `_metrics.py` 常量；`_build` 不再读取这些 Theme token。
+- `control_padding_vertical` 保留为 Alias，`control_metrics` 的 `padding_y` 改为读取它。
+- VirtualTable 的 checkbox/radio 直接读取改为 `checkbox_metrics(DEFAULT)` / `radio_metrics(DEFAULT)`。
+- 删除 48 个 Theme 属性（公开属性 186 → 138）；`grep` 确认无 `theme.<旧 token>` 读取。
+- 新增/更新 metrics schema 覆盖测试；MIGRATION §6 + CHANGELOG 更新。
+- 全量 pytest 7153 passed, 18 skipped（mypy 217 files）。
 
 ---
 

@@ -52,6 +52,34 @@ _TAG_HEIGHTS = {_SMALL: 20, _DEFAULT: 22, _LARGE: 28}
 _TAG_CLOSE_SIZE = 10
 _ALERT_PADDING = {"padding_v": 8, "padding_h": 12}
 
+_CHECKBOX_SIZE = {_SMALL: 14, _DEFAULT: 16, _LARGE: 20}
+_RADIO_SIZE = {_SMALL: 14, _DEFAULT: 16, _LARGE: 20}
+_SWITCH_SIZE = {
+    _SMALL: {"width": 32, "height": 16, "thumb_size": 12},
+    _DEFAULT: {"width": 44, "height": 22, "thumb_size": 18},
+    _LARGE: {"width": 56, "height": 28, "thumb_size": 24},
+}
+_SLIDER_SIZE = {
+    _SMALL: {"rail": 3, "handle": 12},
+    _DEFAULT: {"rail": 4, "handle": 14},
+    _LARGE: {"rail": 6, "handle": 16},
+}
+_RATE_SIZE = {
+    _SMALL: {"star": 16, "gap": 4},
+    _DEFAULT: {"star": 20, "gap": 8},
+    _LARGE: {"star": 24, "gap": 12},
+}
+_PROGRESS_SIZE = {
+    _SMALL: {"bar": 6, "circle": 80},
+    _DEFAULT: {"bar": 8, "circle": 120},
+    _LARGE: {"bar": 12, "circle": 160},
+}
+_AVATAR_SIZE = {_SMALL: 24, _DEFAULT: 40, _LARGE: 56}
+_PAGINATION_SIZE = {_SMALL: 24, _DEFAULT: 32, _LARGE: 40}
+_TABS_HEIGHT = {_SMALL: 32, _DEFAULT: 40, _LARGE: 48}
+_OPTION_HEIGHT = {_SMALL: 24, _DEFAULT: 32, _LARGE: 40}
+_TIME_COLUMN_WIDTH = {_SMALL: 48, _DEFAULT: 56, _LARGE: 64}
+
 # 公开组件名 → 内部 schema 名（覆盖校验与解析共用）
 COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Control": "control",
@@ -102,19 +130,19 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "height": theme.height_small,
             "font_size": theme.font_size_sm,
             "padding_x": theme.control_padding_horizontal_sm,
-            "padding_y": theme.spacing_xxs,
+            "padding_y": theme.control_padding_vertical,
         },
         default: {
             "height": theme.height_default,
             "font_size": theme.font_size_base,
             "padding_x": theme.control_padding_horizontal,
-            "padding_y": theme.spacing_xxs,
+            "padding_y": theme.control_padding_vertical,
         },
         large: {
             "height": theme.height_large,
             "font_size": theme.font_size_lg,
             "padding_x": theme.control_padding_horizontal_lg,
-            "padding_y": theme.spacing_xxs,
+            "padding_y": theme.control_padding_vertical,
         },
     }
 
@@ -132,86 +160,71 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "alert": {default: dict(_ALERT_PADDING)},
         "select": {
-            small: {**control[small], "item_height": theme.option_height_small},
-            default: {**control[default], "item_height": theme.option_height},
-            large: {**control[large], "item_height": theme.option_height_large},
+            small: {**control[small], "item_height": _OPTION_HEIGHT[small]},
+            default: {**control[default], "item_height": _OPTION_HEIGHT[default]},
+            large: {**control[large], "item_height": _OPTION_HEIGHT[large]},
         },
         "picker": {
             small: {
                 **control[small],
-                "option_height": theme.option_height_small,
-                "column_width": theme.time_column_width_small,
+                "option_height": _OPTION_HEIGHT[small],
+                "column_width": _TIME_COLUMN_WIDTH[small],
             },
             default: {
                 **control[default],
-                "option_height": theme.option_height,
-                "column_width": theme.time_column_width,
+                "option_height": _OPTION_HEIGHT[default],
+                "column_width": _TIME_COLUMN_WIDTH[default],
             },
             large: {
                 **control[large],
-                "option_height": theme.option_height_large,
-                "column_width": theme.time_column_width_large,
+                "option_height": _OPTION_HEIGHT[large],
+                "column_width": _TIME_COLUMN_WIDTH[large],
             },
         },
         "checkbox": {
-            small: {"box_size": theme.checkbox_size_small, "font_size": theme.font_size_sm},
-            default: {"box_size": theme.checkbox_size, "font_size": theme.font_size_base},
-            large: {"box_size": theme.checkbox_size_large, "font_size": theme.font_size_lg},
+            small: {"box_size": _CHECKBOX_SIZE[small], "font_size": theme.font_size_sm},
+            default: {"box_size": _CHECKBOX_SIZE[default], "font_size": theme.font_size_base},
+            large: {"box_size": _CHECKBOX_SIZE[large], "font_size": theme.font_size_lg},
         },
         "radio": {
-            small: {"dot_size": theme.radio_size_small, "font_size": theme.font_size_sm},
-            default: {"dot_size": theme.radio_size, "font_size": theme.font_size_base},
-            large: {"dot_size": theme.radio_size_large, "font_size": theme.font_size_lg},
+            small: {"dot_size": _RADIO_SIZE[small], "font_size": theme.font_size_sm},
+            default: {"dot_size": _RADIO_SIZE[default], "font_size": theme.font_size_base},
+            large: {"dot_size": _RADIO_SIZE[large], "font_size": theme.font_size_lg},
         },
         "switch": {
-            small: {
-                "width": theme.switch_width_small,
-                "height": theme.switch_height_small,
-                "thumb_size": theme.switch_thumb_size_small,
-                "font_size": theme.font_size_sm,
-            },
-            default: {
-                "width": theme.switch_width,
-                "height": theme.switch_height,
-                "thumb_size": theme.switch_thumb_size,
-                "font_size": theme.font_size_base,
-            },
-            large: {
-                "width": theme.switch_width_large,
-                "height": theme.switch_height_large,
-                "thumb_size": theme.switch_thumb_size_large,
-                "font_size": theme.font_size_lg,
-            },
+            small: {**_SWITCH_SIZE[small], "font_size": theme.font_size_sm},
+            default: {**_SWITCH_SIZE[default], "font_size": theme.font_size_base},
+            large: {**_SWITCH_SIZE[large], "font_size": theme.font_size_lg},
         },
         "slider": {
-            small: {"thumb_size": theme.slider_handle_size_small, "track_height": theme.slider_rail_size_small},
-            default: {"thumb_size": theme.slider_handle_size, "track_height": theme.slider_rail_size},
-            large: {"thumb_size": theme.slider_handle_size_large, "track_height": theme.slider_rail_size_large},
+            small: {"thumb_size": _SLIDER_SIZE[small]["handle"], "track_height": _SLIDER_SIZE[small]["rail"]},
+            default: {"thumb_size": _SLIDER_SIZE[default]["handle"], "track_height": _SLIDER_SIZE[default]["rail"]},
+            large: {"thumb_size": _SLIDER_SIZE[large]["handle"], "track_height": _SLIDER_SIZE[large]["rail"]},
         },
         "rate": {
-            small: {"star_size": theme.rate_star_size_small, "gap": theme.rate_gap_small},
-            default: {"star_size": theme.rate_star_size, "gap": theme.rate_gap},
-            large: {"star_size": theme.rate_star_size_large, "gap": theme.rate_gap_large},
+            small: {"star_size": _RATE_SIZE[small]["star"], "gap": _RATE_SIZE[small]["gap"]},
+            default: {"star_size": _RATE_SIZE[default]["star"], "gap": _RATE_SIZE[default]["gap"]},
+            large: {"star_size": _RATE_SIZE[large]["star"], "gap": _RATE_SIZE[large]["gap"]},
         },
         "progress": {
-            small: {"bar_height": theme.progress_bar_height_small, "circle_size": theme.progress_circle_size_small},
-            default: {"bar_height": theme.progress_bar_height, "circle_size": theme.progress_circle_size},
-            large: {"bar_height": theme.progress_bar_height_large, "circle_size": theme.progress_circle_size_large},
+            small: {"bar_height": _PROGRESS_SIZE[small]["bar"], "circle_size": _PROGRESS_SIZE[small]["circle"]},
+            default: {"bar_height": _PROGRESS_SIZE[default]["bar"], "circle_size": _PROGRESS_SIZE[default]["circle"]},
+            large: {"bar_height": _PROGRESS_SIZE[large]["bar"], "circle_size": _PROGRESS_SIZE[large]["circle"]},
         },
         "avatar": {
-            small: {"size": theme.avatar_size_small},
-            default: {"size": theme.avatar_size},
-            large: {"size": theme.avatar_size_large},
+            small: {"size": _AVATAR_SIZE[small]},
+            default: {"size": _AVATAR_SIZE[default]},
+            large: {"size": _AVATAR_SIZE[large]},
         },
         "pagination": {
-            small: {"btn_size": theme.pagination_item_size_small, "font_size": theme.font_size_xs},
-            default: {"btn_size": theme.pagination_item_size, "font_size": theme.font_size_sm},
-            large: {"btn_size": theme.pagination_item_size_large, "font_size": theme.font_size_base},
+            small: {"btn_size": _PAGINATION_SIZE[small], "font_size": theme.font_size_xs},
+            default: {"btn_size": _PAGINATION_SIZE[default], "font_size": theme.font_size_sm},
+            large: {"btn_size": _PAGINATION_SIZE[large], "font_size": theme.font_size_base},
         },
         "tabs": {
-            small: {"tab_height": theme.tabs_tab_height_small, "font_size": theme.font_size_sm},
-            default: {"tab_height": theme.tabs_tab_height, "font_size": theme.font_size_base},
-            large: {"tab_height": theme.tabs_tab_height_large, "font_size": theme.font_size_lg},
+            small: {"tab_height": _TABS_HEIGHT[small], "font_size": theme.font_size_sm},
+            default: {"tab_height": _TABS_HEIGHT[default], "font_size": theme.font_size_base},
+            large: {"tab_height": _TABS_HEIGHT[large], "font_size": theme.font_size_lg},
         },
     }
 

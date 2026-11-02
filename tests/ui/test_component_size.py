@@ -1,11 +1,9 @@
 """组件 size 参数（ComponentSize 三档）统一行为测试
 
-优先级链（§17）：具体值参数（默认 None）> size 档位 > 主题 DEFAULT 裸名 token。
+优先级链（§17）：具体值参数（默认 None）> size 档位 > 组件 schema 默认值。
 DEFAULT 档取值必须与组件历史默认视觉一致（无回归）。
 """
 
-from tiny_gui.theme import SeedTokens, Theme
-from tiny_gui.theme.manager import theme_manager
 from tiny_gui.ui import (
     Avatar,
     BoxConstraints,
@@ -27,49 +25,11 @@ from tiny_gui.ui import (
     Tag,
     Text,
 )
-from tiny_gui.ui._metrics import tag_metrics
 
 
 def _preferred_height(comp) -> float:
     w, h = comp.get_preferred_size()
     return h
-
-
-class TestThemeSizeTokens:
-    def test_three_tier_tokens_exist(self):
-        theme = theme_manager.current_theme
-        # 控件三档
-        assert (theme.height_small, theme.height_default, theme.height_large) == (24, 32, 40)
-        # 组件家族三档（裸名 = DEFAULT 档；Tag 已归位到 metrics schema）
-        assert (tag_metrics(ComponentSize.SMALL)["height"], tag_metrics(ComponentSize.DEFAULT)["height"], tag_metrics(ComponentSize.LARGE)["height"]) == (20, 22, 28)
-        assert tag_metrics(ComponentSize.DEFAULT)["close_size"] == 10
-        assert (theme.checkbox_size_small, theme.checkbox_size, theme.checkbox_size_large) == (14, 16, 20)
-        assert (theme.radio_size_small, theme.radio_size, theme.radio_size_large) == (14, 16, 20)
-        assert (theme.switch_width_small, theme.switch_width, theme.switch_width_large) == (32, 44, 56)
-        assert (theme.switch_height_small, theme.switch_height, theme.switch_height_large) == (16, 22, 28)
-        assert (theme.switch_thumb_size_small, theme.switch_thumb_size, theme.switch_thumb_size_large) == (12, 18, 24)
-        assert (theme.avatar_size_small, theme.avatar_size, theme.avatar_size_large) == (24, 40, 56)
-        assert (theme.pagination_item_size_small, theme.pagination_item_size, theme.pagination_item_size_large) == (
-            24,
-            32,
-            40,
-        )
-        assert (theme.option_height_small, theme.option_height, theme.option_height_large) == (24, 32, 40)
-        assert (theme.rate_star_size_small, theme.rate_star_size, theme.rate_star_size_large) == (16, 20, 24)
-        assert (theme.rate_gap_small, theme.rate_gap, theme.rate_gap_large) == (4, 8, 12)
-        assert (theme.slider_rail_size_small, theme.slider_rail_size, theme.slider_rail_size_large) == (3, 4, 6)
-        assert (theme.slider_handle_size_small, theme.slider_handle_size, theme.slider_handle_size_large) == (12, 14, 16)
-        assert (theme.progress_bar_height_small, theme.progress_bar_height, theme.progress_bar_height_large) == (6, 8, 12)
-        assert (theme.progress_circle_size_small, theme.progress_circle_size, theme.progress_circle_size_large) == (
-            80,
-            120,
-            160,
-        )
-        assert (theme.tabs_tab_height_small, theme.tabs_tab_height, theme.tabs_tab_height_large) == (32, 40, 48)
-
-    def test_overrides_can_customize_remaining_theme_tokens(self):
-        theme = Theme(SeedTokens(overrides={"avatar_size_large": 64}))
-        assert theme.avatar_size_large == 64
 
 
 class TestButtonSize:

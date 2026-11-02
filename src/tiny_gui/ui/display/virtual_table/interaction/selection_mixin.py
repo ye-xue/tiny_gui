@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
 from .....core import Rect
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
-from ....enums import TableSelectMode
+from ...._metrics import checkbox_metrics
+from ....enums import ComponentSize, TableSelectMode
 from ..column import TableColumn
 
 if TYPE_CHECKING:
@@ -208,7 +209,7 @@ class VirtualTableSelectionMixin:
     ):
         """渲染表头全选复选框"""
         checked_count, total = self._get_checkbox_col_state(col)
-        box_size = theme_manager.current_theme.checkbox_size
+        box_size = checkbox_metrics(ComponentSize.DEFAULT)["box_size"]
         box_x = cx + (col_width - box_size) / 2
         box_y = header_y + (row_height - box_size) / 2
 

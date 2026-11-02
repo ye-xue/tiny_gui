@@ -27,7 +27,7 @@ class TestRate:
 
     def test_default_star_size(self):
         r = Rate()
-        # None = 使用 size 档位默认值（DEFAULT 档 = 主题 rate_star_size）
+        # None = 使用 size 档位默认值（DEFAULT 档 = metrics star_size）
         assert r.star_size is None
         assert r.effective_star_size == 20
 

@@ -94,9 +94,11 @@ class TestRadio:
         assert r.effective_font_size == theme_manager.current_theme.font_size_base
 
     def test_effective_dot_size_default(self):
+        from tiny_gui.ui._metrics import radio_metrics
+        from tiny_gui.ui.enums import ComponentSize
+
         r = Radio()
-        from tiny_gui.theme import theme_manager
-        assert r.effective_dot_size == theme_manager.current_theme.radio_size
+        assert r.effective_dot_size == radio_metrics(ComponentSize.DEFAULT)["dot_size"]
 
     def test_effective_color_default(self):
         r = Radio()

@@ -104,18 +104,39 @@ AntD map token 或 `components={"<组件>": {...}}`。
 
 > `Text` 的默认文字色从 `default_color` 改为 `text`（两者在 T11 基线中同值）。
 
-## 6. 待删除项（T12c–T12d）
+## 6. 已归位的控制组件尺寸 token（T12c）
+
+以下 token 已从 `Theme` 移入 `ui/_metrics.py` schema（`Theme` 公开属性 186 → 138）：
+
+| 旧 token | 覆盖 key |
+|:---|:---|
+| `checkbox_size[ _small/_large]` | `components={"Checkbox": {"box_size": ...}}` |
+| `radio_size[ _small/_large]` | `components={"Radio": {"dot_size": ...}}` |
+| `switch_width*` / `switch_height*` / `switch_thumb_size*` | `components={"Switch": {"width"/"height"/"thumb_size": ...}}` |
+| `slider_rail_size*` / `slider_handle_size*` | `components={"Slider": {"track_height"/"thumb_size": ...}}` |
+| `rate_star_size*` / `rate_gap*` | `components={"Rate": {"star_size"/"gap": ...}}` |
+| `progress_bar_height*` / `progress_circle_size*` | `components={"Progress": {"bar_height"/"circle_size": ...}}` |
+| `avatar_size*` | `components={"Avatar": {"size": ...}}` |
+| `pagination_item_size*` | `components={"Pagination": {"btn_size": ...}}` |
+| `tabs_tab_height*` | `components={"Tabs": {"tab_height": ...}}` |
+| `option_height*` / `time_column_width*` | `components={"Select"/"Picker": {"item_height"/"option_height"/"column_width": ...}}` |
+
+覆盖 key 作用于全部 size 档位；实例参数仍优先。
+
+`control_padding_horizontal*` / `control_padding_vertical` 保留为 Alias（跨组件控制间距），
+组件可用 `padding_x` / `padding_y` 单独覆盖。
+
+## 7. 待删除项（T12d）
 
 以下项目在 0.9 发布前继续归位到组件 schema：
 
 | 旧 token / API | 替代 | 任务 |
 |:---|:---|:---|
-| `Theme.checkbox_size*` 等控制组件 token | `components={"<组件>": {...}}` | T12c |
 | `Theme.menu_item_height` 等其余组件 token | 各自 metrics schema | T12d |
 
-> 旧 token → 新覆盖 key 的逐项对照表在 T12c–T12d 完成后补入本节。
+> 旧 token → 新覆盖 key 的逐项对照表在 T12d 完成后补入本节。
 
-## 7. 未变化的部分
+## 8. 未变化的部分
 
 - light / dark 主题切换机制不变：仍按注册名 `theme_manager.set_theme(name)`。
 - 主题切换后组件颜色/尺寸继续在 render/layout 时动态解析，不做导入时缓存。
