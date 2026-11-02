@@ -230,8 +230,8 @@ dialog.show()                 # parent = modal 层，logical_parent = page
 ## 相关文件
 
 - `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
-- `src/tiny_gui/ui/event_dispatcher.py` — 三阶段事件流与悬停追踪（`EventDispatcher`）
-- `src/tiny_gui/ui/click_synthesizer.py` — CLICK / DOUBLE_CLICK / TRIPLE_CLICK 合成（`ClickSynthesizer`）
-- `src/tiny_gui/ui/window.py` — Window 事件分发入口（`handle_event` / `_route_event`，分发委托给 EventDispatcher）
+- `src/tiny_gui/ui/window/event_dispatcher.py` — 三阶段事件流与悬停追踪（`EventDispatcher`）
+- `src/tiny_gui/ui/window/click_synthesizer.py` — CLICK / DOUBLE_CLICK / TRIPLE_CLICK 合成（`ClickSynthesizer`）
+- `src/tiny_gui/ui/window/window.py` — Window 事件分发入口（`handle_event` / `_route_event`，分发委托给 EventDispatcher）
 - `src/tiny_gui/core/events.py` — Event 基类，`event_phase` / `stop_propagation` / `prevent_default` 定义
 - `src/tiny_gui/ui/overlay/host.py` — 宿主命中 / barrier / 条目插入序 / 外点关闭

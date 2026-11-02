@@ -211,7 +211,7 @@
 平台抽象边界必须保留，但**去 hwnd 化的渲染目标抽象按 ADR 0003 暂缓**（由第二个真实后端驱动，不凭猜测提前设计）。
 
 - **抽象接口**：平台功能必须通过 `ISystem` / `IWindow` / `IRenderer` / `IGraphicsContext` 定义。`WindowManager` 不是公开抽象接口，而是各后端内部助手（如 `WindowsWindowManager`：窗口类注册/WndProc 路由/共享 COM/进程级显示器方法）。
-- **渲染目标句柄**：`IRenderer` / `IRootHost` 的 `window_handle` 是**不透明 token**（Windows 为 `HWND`、headless 为合成整数），渲染器之外不得解释其类型。UI 层不得新增对 `Window.hwnd` 的读取；`ui/core.py` 的测量上下文与 `ui/window.py` 的渲染器透传是受限逃逸口，由 `Window` 统一持有。
+- **渲染目标句柄**：`IRenderer` / `IRootHost` 的 `window_handle` 是**不透明 token**（Windows 为 `HWND`、headless 为合成整数），渲染器之外不得解释其类型。UI 层不得新增对 `Window.hwnd` 的读取；`ui/core.py` 的测量上下文与 `ui/window/window.py` 的渲染器透传是受限逃逸口，由 `Window` 统一持有。
 - **逻辑下沉**：复杂 UI 交互逻辑（输入法处理、拖拽选择等）尽量在组件层或窗口层实现，不绑定在特定平台的消息处理中。
 
 **后端现状**：生产后端仅 Windows，含 `DCompRenderer`（DirectComposition 分层合成，Win8.1+，`IRenderer.supports_layers=True`，按脏层局部重绘）与 `D2DRenderer`（DC Render Target 单层，Win7 兼容）。两者由 `windows/renderer_factory.py` 按 `TINY_GUI_RENDERER`（auto/dcomp/d2d，默认 auto 探测 + 失败回退）选择，共享文本测量/图像解码基础设施与进程级 DComp 设备链；分层协议默认单层回退，headless/D2D 零感知。**分层机制与脏区处理由平台层统一管理**：表面生命周期、脏状态、脏区并集、部分更新、重绘调度、尺寸重建均在渲染器内部；UI 层只做组件→视觉组归因与保守脏区提示并声明/上报，组件层无感知。

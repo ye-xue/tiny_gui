@@ -12,24 +12,24 @@ feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 # window_pipeline / window_tray，Window 只做生命周期、公开 API 与依赖组装。
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, cast
 
-from ..core import Color, Event, EventLoop, FocusManager, TimerManager, set_current_window
-from ..core.logger import logger
-from ..core.scheduler import SchedulerBinding
-from ..platform import IRootHost
-from ..platform.system import ActivationReason, TrayMenuItem
-from ..theme import theme_manager
+from ...core import Color, Event, EventLoop, FocusManager, TimerManager, set_current_window
+from ...core.logger import logger
+from ...core.scheduler import SchedulerBinding
+from ...platform import IRootHost
+from ...platform.system import ActivationReason, TrayMenuItem
+from ...theme import theme_manager
+from ..core import BoxConstraints, Component
+from ..overlay import OverlayHandle, OverlayHost, OverlayPlacement
+from ..services.base import WindowServices
+from ..services.dialog import DialogService
+from ..services.drawer import DrawerService
+from ..services.fullscreen import FullscreenService
+from ..services.loading import LoadingService
+from ..services.message import MessageService
+from ..services.modal import ModalService
+from ..services.notification import NotificationService
 from .click_synthesizer import ClickSynthesizer
-from .core import BoxConstraints, Component
 from .event_dispatcher import EventDispatcher
-from .overlay import OverlayHandle, OverlayHost, OverlayPlacement
-from .services.base import WindowServices
-from .services.dialog import DialogService
-from .services.drawer import DrawerService
-from .services.fullscreen import FullscreenService
-from .services.loading import LoadingService
-from .services.message import MessageService
-from .services.modal import ModalService
-from .services.notification import NotificationService
 from .window_dialogs import WindowSystemDialogs
 from .window_events import WindowEventRouter
 from .window_pipeline import WindowRenderPipeline
@@ -37,11 +37,11 @@ from .window_platform import WindowPlatformFacade
 from .window_tray import WindowTrayController
 
 if TYPE_CHECKING:
-    from ..core.animation import AnimationManager
-    from ..core.perf_stats import PerfStats
-    from ..platform.message_loop import IMessageLoop
-    from ..platform.system import ISystem
-    from .media_query import MediaQueryData
+    from ...core.animation import AnimationManager
+    from ...core.perf_stats import PerfStats
+    from ...platform.message_loop import IMessageLoop
+    from ...platform.system import ISystem
+    from ..media_query import MediaQueryData
 
 
 def PlatformWindow(*args: Any, **kwargs: Any) -> Any:
@@ -51,14 +51,14 @@ def PlatformWindow(*args: Any, **kwargs: Any) -> Any:
     因此不在模块顶部导入别名，首次构造窗口时才解析。保留模块级名字，
     便于测试通过 monkeypatch 替换。
     """
-    from ..platform import PlatformWindow as window_cls
+    from ...platform import PlatformWindow as window_cls
 
     return window_cls(*args, **kwargs)
 
 
 def PlatformRenderer(*args: Any, **kwargs: Any) -> Any:
     """平台渲染器工厂的惰性入口（同上）。"""
-    from ..platform import PlatformRenderer as renderer_factory
+    from ...platform import PlatformRenderer as renderer_factory
 
     return renderer_factory(*args, **kwargs)
 
@@ -226,7 +226,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self.focus_manager = FocusManager(window=self, capture_hook=self._on_mouse_capture_changed)
 
         # ✅ 初始化动画管理器（窗口级别）
-        from ..core.animation import AnimationManager
+        from ...core.animation import AnimationManager
 
         self.animation_manager = AnimationManager(window=self)
 
@@ -333,7 +333,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         它会自动把当前窗口作为对话框 owner。
         """
         if self._system is None:
-            from ..platform import get_system
+            from ...platform import get_system
 
             self._system = get_system()
         return self._system
@@ -457,7 +457,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._enable_perf_stats = enabled
         if enabled:
             if getattr(self, "perf_stats", None) is None:
-                from ..core.perf_stats import PerfStats
+                from ...core.perf_stats import PerfStats
 
                 self.perf_stats = PerfStats()
         else:
@@ -491,7 +491,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # ✅ 平台消息循环是进程/线程级资源；提前绑定，保证 on_ready 中
         # event_loop.post_event() 能唤醒随后启动的阻塞 pump
-        from ..platform import get_message_loop
+        from ...platform import get_message_loop
 
         message_loop = get_message_loop()
         self._message_loop = message_loop
@@ -527,7 +527,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             if self._renderer is not None:
                 self._renderer.shutdown()
             # ✅ 进程级 system 单例与消息循环在应用退出时统一清理
-            from ..platform import shutdown_system
+            from ...platform import shutdown_system
 
             shutdown_system()
             self._message_loop = None

@@ -21,8 +21,8 @@
 
 from typing import List
 
-from ..core.events import Event, EventType, MouseEvent, MouseInputEvent
-from ..core.logger import logger
+from ...core.events import Event, EventType, MouseEvent, MouseInputEvent
+from ...core.logger import logger
 
 
 class EventDispatcher:

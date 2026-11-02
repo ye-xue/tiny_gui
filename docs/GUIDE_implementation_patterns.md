@@ -1052,9 +1052,9 @@ rel_x = event.mouse.x - self.offset_x
 ### 9.7 相关文件
 
 - `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
-- `src/tiny_gui/ui/event_dispatcher.py` — 三阶段事件流与悬停追踪（`EventDispatcher`）
-- `src/tiny_gui/ui/click_synthesizer.py` — CLICK / DOUBLE_CLICK / TRIPLE_CLICK 合成
-- `src/tiny_gui/ui/window.py` — Window 持有分发器/合成器并提供兼容委托入口
+- `src/tiny_gui/ui/window/event_dispatcher.py` — 三阶段事件流与悬停追踪（`EventDispatcher`）
+- `src/tiny_gui/ui/window/click_synthesizer.py` — CLICK / DOUBLE_CLICK / TRIPLE_CLICK 合成
+- `src/tiny_gui/ui/window/window.py` — Window 持有分发器/合成器并提供兼容委托入口
 - `src/tiny_gui/core/events.py` — Event 基类，`stop_propagation` / `prevent_default`
 - [GUIDE_event.md](GUIDE_event.md) — 事件处理完整教程
 
@@ -2199,9 +2199,9 @@ icons.Home
 | `core/` 内部 | `from .graphics import Rect, Color, Font` | 不允许导入 platform | `core/animation.py` 的 `ColorTween` |
 | `theme/` | `from ..core import Color` | 不允许导入 platform | `theme/tokens.py` 的 `get_lighter_color` |
 | `platform/` 内部 | `from ..core import Rect, Color, Font` | `from .rendering import IGraphicsContext` | `platform/windows/d2d_renderer.py` |
-| `ui/` 二级目录（`ui/core.py`） | `from ..core import Rect, Color, Font` | `from ..platform.rendering import IGraphicsContext` | `ui/core.py`, `ui/window.py` |
-| `ui/` 三级目录（`ui/display/button.py`） | `from ...core import Rect, Color, Font` | `from ...platform.rendering import IGraphicsContext` | `ui/display/button.py` |
-| `ui/` 四级目录（`ui/display/virtual_table/`） | `from ....core import ...` | `from ....platform.rendering import ...` | `ui/display/virtual_table/__init__.py` |
+| `ui/` 二级目录（`ui/core.py`） | `from ..core import Rect, Color, Font` | `from ..platform.rendering import IGraphicsContext` | `ui/core.py` |
+| `ui/` 三级目录（`ui/display/button.py`） | `from ...core import Rect, Color, Font` | `from ...platform.rendering import IGraphicsContext` | `ui/display/button.py`, `ui/window/window.py` |
+| `ui/` 四级目录（`ui/display/virtual_table/`） | `from ....core import ...` | `from ....platform.rendering import ...` | `ui/display/virtual_table/table.py` |
 | `tests/` | `from tiny_gui.core import ...` | `from tiny_gui.platform.rendering import ...` | `tests/platform/test_rendering.py` |
 | `examples/` | `from tiny_gui.core import ...` | `from tiny_gui.platform.rendering import ...` | `examples/core/demo_animation_explicit.py` |
 

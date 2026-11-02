@@ -12,11 +12,11 @@
 import time
 from typing import TYPE_CHECKING, Any, List, Optional
 
-from ..core import Color, Rect
-from ..core.logger import logger
-from ..platform import BASE_LAYER
-from .core import BoxConstraints, Component
-from .overlay import BaseLayer, OverlayLayer
+from ...core import Color, Rect
+from ...core.logger import logger
+from ...platform import BASE_LAYER
+from ..core import BoxConstraints, Component
+from ..overlay import BaseLayer, OverlayLayer
 
 if TYPE_CHECKING:
     from .window import Window

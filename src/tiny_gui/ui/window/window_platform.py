@@ -11,9 +11,9 @@ icon_path 属性或托盘控制器，保留在 ``ui/window.py``。
 
 from typing import Any, Callable, List, Optional
 
-from ..core import Rect
-from ..core.events import ImePurpose
-from ..platform import CursorType, MonitorInfo, TaskbarProgressState, WindowState, get_system
+from ...core import Rect
+from ...core.events import ImePurpose
+from ...platform import CursorType, MonitorInfo, TaskbarProgressState, WindowState, get_system
 
 
 class WindowPlatformFacade:

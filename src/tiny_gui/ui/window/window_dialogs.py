@@ -7,11 +7,11 @@
 
 from typing import TYPE_CHECKING, List, Optional, Union
 
-from ..platform import get_system
-from ..platform.system import NotificationIcon
+from ...platform import get_system
+from ...platform.system import NotificationIcon
 
 if TYPE_CHECKING:
-    from ..platform.system import ISystemDialogs
+    from ...platform.system import ISystemDialogs
     from .window import Window
 
 

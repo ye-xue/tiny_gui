@@ -163,7 +163,7 @@ class TestCloseHandler:
 class TestRunShutdownPath:
     def test_run_shutdowns_renderer_once_and_closes(self, monkeypatch):
         import tiny_gui.platform as platform_mod
-        import tiny_gui.ui.window as window_mod
+        import tiny_gui.ui.window.window as window_mod
 
         system_shutdown_calls = []
         monkeypatch.setattr(platform_mod, "shutdown_system", lambda: system_shutdown_calls.append(1))

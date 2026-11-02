@@ -10,11 +10,11 @@
 import time
 from typing import TYPE_CHECKING, Optional
 
-from ..core.events import EventType, MouseEvent, MouseInputEvent
-from ..core.logger import logger
+from ...core.events import EventType, MouseEvent, MouseInputEvent
+from ...core.logger import logger
 
 if TYPE_CHECKING:
-    from .core import Component
+    from ..core import Component
     from .window import Window
 
 

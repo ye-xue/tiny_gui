@@ -7,7 +7,7 @@
 from types import SimpleNamespace
 
 from tiny_gui.core.events import EventType
-from tiny_gui.ui.click_synthesizer import ClickSynthesizer
+from tiny_gui.ui.window.click_synthesizer import ClickSynthesizer
 
 
 class _Target:

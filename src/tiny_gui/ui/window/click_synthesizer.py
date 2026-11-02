@@ -14,7 +14,7 @@
 
 from typing import Callable, Optional, Tuple
 
-from ..core.events import EventType, MouseEvent, MouseInputEvent
+from ...core.events import EventType, MouseEvent, MouseInputEvent
 
 
 class ClickSynthesizer:

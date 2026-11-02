@@ -8,8 +8,8 @@
 
 from typing import TYPE_CHECKING, Callable, List, Optional
 
-from ..core.logger import logger
-from ..platform.system import ActivationReason, TrayMenuItem
+from ...core.logger import logger
+from ...platform.system import ActivationReason, TrayMenuItem
 
 if TYPE_CHECKING:
     from .window import Window
@@ -42,7 +42,7 @@ class WindowTrayController:
         - 托盘图标立即显示（除非 start_minimized，此时窗口隐藏、托盘可见）
         - 双击托盘图标默认恢复窗口（on_double_click 为 None 时）
         """
-        from ..platform import get_capabilities, get_system
+        from ...platform import get_capabilities, get_system
 
         if not get_capabilities().tray:
             logger.warning("bind_tray: system tray is not supported by the current backend, binding ignored")

@@ -1,7 +1,7 @@
 # Tiny GUI 渲染流程文档
 
 > 最后校验：2026-10-25（tiny_gui 0.7.0）
-> 对应代码：`src/tiny_gui/ui/window_pipeline.py`、`src/tiny_gui/ui/window.py`、
+> 对应代码：`src/tiny_gui/ui/window/window_pipeline.py`、`src/tiny_gui/ui/window/window.py`、
 > `src/tiny_gui/platform/rendering.py`、`src/tiny_gui/platform/windows/{renderer_factory,d2d_renderer_impl,dcomp_renderer_impl}.py`
 > 架构规则见 [AGENTS.md §7 / §8](../agents.md)；动画教程见 [GUIDE_animation.md](GUIDE_animation.md)。
 
@@ -31,7 +31,7 @@ Tiny GUI 的渲染由 **逻辑像素 + 帧级批处理 + 单一渲染管线** �
 - **帧级批处理**：同一帧内任意多次失效请求合并为一次 `WM_PAINT`；布局只在
   `Window._needs_layout` 为 True 时从根组件单次遍历。
 - **单一渲染管线**：`Window` 把帧绘制委托给 `WindowRenderPipeline`
-  （`src/tiny_gui/ui/window_pipeline.py`）。`Window` 只保留
+  （`src/tiny_gui/ui/window/window_pipeline.py`）。`Window` 只保留
   `_on_paint` / `request_repaint_from` / `request_layout_from` / `_layer_dirty_reports`
   等薄委托入口，帧调度标志与脏标记仍存放在窗口上。
 
@@ -430,13 +430,13 @@ DComp 下绘制由脏标记驱动：帧循环只驱动 `WM_PAINT`，**不驱动�
 
 | 文件 | 关键符号 | 职责 |
 |:---|:---|:---|
-| `ui/window_pipeline.py` | `WindowRenderPipeline`、`on_paint`、`paint_single_layer`、`paint_layers`、`request_repaint_from`、`request_layout_from`、`layer_dirty_reports` | 帧绘制主流程、视觉组归因、脏区提示 |
-| `ui/window.py` | `_on_paint`、`request_repaint_from`、`request_layout_from`、`_layer_dirty_reports`、`_needs_layout`、`_painting`、`_frame_scheduled`、`enable_perf_stats`、`on_animation_timer` | 窗口级入口与帧调度标志 |
+| `ui/window/window_pipeline.py` | `WindowRenderPipeline`、`on_paint`、`paint_single_layer`、`paint_layers`、`request_repaint_from`、`request_layout_from`、`layer_dirty_reports` | 帧绘制主流程、视觉组归因、脏区提示 |
+| `ui/window/window.py` | `_on_paint`、`request_repaint_from`、`request_layout_from`、`_layer_dirty_reports`、`_needs_layout`、`_painting`、`_frame_scheduled`、`enable_perf_stats`、`on_animation_timer` | 窗口级入口与帧调度标志 |
 | `platform/rendering.py` | `IRenderer`、`IGraphicsContext`、`begin_paint`/`end_paint`、`mark_layer_dirty`、`begin_layered_frame`/`end_layered_frame`、`get_performance_stats` | 渲染抽象与分层协议 |
 | `platform/windows/renderer_factory.py` | `WindowsRendererFactory` | `TINY_GUI_RENDERER` 选择与回退 |
 | `platform/windows/d2d_renderer_impl.py` | `D2DRenderer`、`begin_paint`/`end_paint`、`create_measure_context` | DC Render Target 单层路径 |
 | `platform/windows/dcomp_renderer_impl.py` | `DCompRenderer`、`begin_layered_frame`、`begin_paint_layer`/`end_paint_layer`、`end_layered_frame`、`_handle_device_lost` | 分层表面、脏区、Commit、设备丢失降级 |
-| `ui/window_platform.py` | `WindowPlatformFacade.invalidate`、`update` | 平台窗口失效入口 |
+| `ui/window/window_platform.py` | `WindowPlatformFacade.invalidate`、`update` | 平台窗口失效入口 |
 | `platform/windows/window.py` | `WindowsWindow.schedule_repaint`、`stop_animation_timer`、`invalidate_rect`、`get_monitor_refresh_rate` | 帧定时器与平台重绘 |
 | `core/perf_stats.py` | `PerfStats` | 渲染/布局/事件/动画统计 |
 

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 from tiny_gui.core.events import Event, EventType, MouseEvent, MouseInputEvent
 from tiny_gui.ui.core import Component
-from tiny_gui.ui.event_dispatcher import EventDispatcher
+from tiny_gui.ui.window.event_dispatcher import EventDispatcher
 
 
 class _SimpleEvent(Event):
