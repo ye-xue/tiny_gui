@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import menu_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
@@ -690,10 +691,10 @@ class Menu(Component):
         return result
 
     def _get_item_height(self) -> float:
-        return theme_manager.current_theme.menu_item_height
+        return menu_metrics()["item_height"]
 
     def _get_sub_item_height(self) -> float:
-        return theme_manager.current_theme.menu_item_height
+        return menu_metrics()["item_height"]
 
     def _get_total_height(self) -> float:
         if self.mode == MenuMode.HORIZONTAL:

@@ -9,8 +9,10 @@ from tiny_gui.ui._metrics import (
     COMPONENT_METRICS_SCHEMA,
     METRICS_SCHEMAS,
     avatar_metrics,
+    badge_metrics,
     checkbox_metrics,
     control_metrics,
+    menu_metrics,
     pagination_metrics,
     picker_metrics,
     progress_metrics,
@@ -22,6 +24,7 @@ from tiny_gui.ui._metrics import (
     tabs_metrics,
     tag_metrics,
     text_metrics,
+    tree_metrics,
 )
 from tiny_gui.ui.enums import ComponentSize
 
@@ -155,9 +158,9 @@ class TestNavigationMetrics:
         assert pagination_metrics(LARGE) == {"btn_size": 40, "font_size": 14}
 
     def test_tabs(self):
-        assert tabs_metrics(SMALL) == {"tab_height": 32, "font_size": 12}
-        assert tabs_metrics(DEFAULT) == {"tab_height": 40, "font_size": 14}
-        assert tabs_metrics(LARGE) == {"tab_height": 48, "font_size": 16}
+        assert tabs_metrics(SMALL) == {"tab_height": 32, "indicator_height": 2, "font_size": 12}
+        assert tabs_metrics(DEFAULT) == {"tab_height": 40, "indicator_height": 2, "font_size": 14}
+        assert tabs_metrics(LARGE) == {"tab_height": 48, "indicator_height": 2, "font_size": 16}
 
 
 class TestThemeSwitch:
@@ -212,6 +215,39 @@ class TestThemeSwitch:
             assert Button().effective_height == 36
             assert Tag(text="t").effective_height == 30
             assert Switch().effective_width == 60
+        finally:
+            theme_manager.set_theme(original.name)
+
+
+class TestScalarMetrics:
+    def test_defaults(self):
+        assert menu_metrics() == {"item_height": 40}
+        assert tree_metrics() == {"indent": 24}
+        assert badge_metrics() == {"dot_size": 6}
+        assert tabs_metrics(DEFAULT)["indicator_height"] == 2
+
+    def test_component_overrides(self):
+        original = theme_manager.current_theme
+        name = "_scalar_metrics_override_test"
+        theme_manager.register(
+            Theme(
+                SeedTokens(
+                    name=name,
+                    components={
+                        "Menu": {"item_height": 48},
+                        "Tree": {"indent": 16},
+                        "Badge": {"dot_size": 8},
+                        "Tabs": {"indicator_height": 3},
+                    },
+                )
+            )
+        )
+        try:
+            theme_manager.set_theme(name)
+            assert menu_metrics()["item_height"] == 48
+            assert tree_metrics()["indent"] == 16
+            assert badge_metrics()["dot_size"] == 8
+            assert tabs_metrics(DEFAULT)["indicator_height"] == 3
         finally:
             theme_manager.set_theme(original.name)
 

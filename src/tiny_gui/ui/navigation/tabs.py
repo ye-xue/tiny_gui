@@ -230,10 +230,10 @@ class Tabs(Component):
 
     @property
     def effective_indicator_height(self) -> int:
-        """最终生效的指示条高度（用户值优先于主题 tabs_indicator_height）。"""
+        """最终生效的指示条高度（用户值优先于 metrics 默认值）。"""
         if self.indicator_height is not None:
             return int(self.indicator_height)
-        return theme_manager.current_theme.tabs_indicator_height
+        return tabs_metrics(self._size)["indicator_height"]
 
     def __init__(
         self,
@@ -256,7 +256,7 @@ class Tabs(Component):
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定选项卡高度/字号的默认值
             tab_height: 选项卡高度（None 使用 size 档位默认值）
             font_size: 标题字体大小（None 使用 size 档位默认值）
-            indicator_height: 底部指示条高度（None 时使用主题 tabs_indicator_height）
+            indicator_height: 底部指示条高度（None 时使用 metrics 默认值）
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)

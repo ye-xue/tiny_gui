@@ -44,7 +44,10 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "progress": ("bar_height", "circle_size"),
     "avatar": ("size",),
     "pagination": ("btn_size", "font_size"),
-    "tabs": ("tab_height", "font_size"),
+    "tabs": ("tab_height", "indicator_height", "font_size"),
+    "menu": ("item_height",),
+    "tree": ("indent",),
+    "badge": ("dot_size",),
 }
 
 # 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
@@ -77,8 +80,12 @@ _PROGRESS_SIZE = {
 _AVATAR_SIZE = {_SMALL: 24, _DEFAULT: 40, _LARGE: 56}
 _PAGINATION_SIZE = {_SMALL: 24, _DEFAULT: 32, _LARGE: 40}
 _TABS_HEIGHT = {_SMALL: 32, _DEFAULT: 40, _LARGE: 48}
+_TABS_INDICATOR_HEIGHT = 2
 _OPTION_HEIGHT = {_SMALL: 24, _DEFAULT: 32, _LARGE: 40}
 _TIME_COLUMN_WIDTH = {_SMALL: 48, _DEFAULT: 56, _LARGE: 64}
+_MENU_ITEM_HEIGHT = 40
+_TREE_INDENT = 24
+_BADGE_DOT_SIZE = 6
 
 # 公开组件名 → 内部 schema 名（覆盖校验与解析共用）
 COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
@@ -102,6 +109,9 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Avatar": "avatar",
     "Pagination": "pagination",
     "Tabs": "tabs",
+    "Menu": "menu",
+    "Tree": "tree",
+    "Badge": "badge",
 }
 
 # 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
@@ -222,10 +232,13 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {"btn_size": _PAGINATION_SIZE[large], "font_size": theme.font_size_base},
         },
         "tabs": {
-            small: {"tab_height": _TABS_HEIGHT[small], "font_size": theme.font_size_sm},
-            default: {"tab_height": _TABS_HEIGHT[default], "font_size": theme.font_size_base},
-            large: {"tab_height": _TABS_HEIGHT[large], "font_size": theme.font_size_lg},
+            small: {"tab_height": _TABS_HEIGHT[small], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_sm},
+            default: {"tab_height": _TABS_HEIGHT[default], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_base},
+            large: {"tab_height": _TABS_HEIGHT[large], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_lg},
         },
+        "menu": {default: {"item_height": _MENU_ITEM_HEIGHT}},
+        "tree": {default: {"indent": _TREE_INDENT}},
+        "badge": {default: {"dot_size": _BADGE_DOT_SIZE}},
     }
 
 
@@ -348,8 +361,23 @@ def pagination_metrics(size: ComponentSize) -> Dict[str, int]:
 
 
 def tabs_metrics(size: ComponentSize) -> Dict[str, int]:
-    """Tabs 三档：``tab_height`` / ``font_size``。"""
+    """Tabs 三档：``tab_height`` / ``indicator_height`` / ``font_size``。"""
     return _table("tabs", "Tabs")[size]
+
+
+def menu_metrics() -> Dict[str, int]:
+    """Menu 默认：``item_height``（无 size 档位）。"""
+    return _table("menu", "Menu")[_DEFAULT]
+
+
+def tree_metrics() -> Dict[str, int]:
+    """Tree 默认：``indent``（无 size 档位）。"""
+    return _table("tree", "Tree")[_DEFAULT]
+
+
+def badge_metrics() -> Dict[str, int]:
+    """Badge 默认：``dot_size``（无 size 档位）。"""
+    return _table("badge", "Badge")[_DEFAULT]
 
 
 __all__ = [
@@ -370,4 +398,7 @@ __all__ = [
     "avatar_metrics",
     "pagination_metrics",
     "tabs_metrics",
+    "menu_metrics",
+    "tree_metrics",
+    "badge_metrics",
 ]

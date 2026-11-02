@@ -8,6 +8,7 @@ from typing import Optional, Tuple
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import badge_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 
@@ -145,7 +146,7 @@ class Badge(Component):
         badge_color = self.effective_color
 
         if self.dot:
-            dot_size = theme_manager.current_theme.badge_dot_size
+            dot_size = badge_metrics()["dot_size"]
             cx = self.width - dot_size / 2
             cy = dot_size / 2
             dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)

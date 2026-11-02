@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import tree_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode
@@ -55,10 +56,10 @@ class Tree(Component):
 
     @property
     def effective_indent(self) -> float:
-        """最终生效的缩进（用户值优先于主题 tree_indent=24）。"""
+        """最终生效的缩进（用户值优先于 metrics 默认值）。"""
         if self.indent is not None:
             return self.indent
-        return theme_manager.current_theme.tree_indent
+        return tree_metrics()["indent"]
 
     @property
     def effective_row_height(self) -> float:

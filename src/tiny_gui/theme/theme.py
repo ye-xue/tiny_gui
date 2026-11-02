@@ -297,13 +297,9 @@ class Theme:
         self.control_padding_horizontal_lg = 16
         self.control_padding_vertical = 4
 
-        # === 组件尺寸 token（T12d 仍待归位；控制组件已移入 ui/_metrics.py）===
-        self.badge_dot_size = 6
-        self.tree_indent = 24
-        self.tabs_indicator_height = 2
+        # === 组件尺寸 token（T12d 仍待归位）===
         self.transfer_header_height = 40
         self.transfer_item_height = 32
-        self.menu_item_height = 40
         self.modal_width = 520
         self.drawer_width = 378
         self.notification_width = 384

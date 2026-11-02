@@ -1,5 +1,5 @@
-from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Tree
+from tiny_gui.ui._metrics import tree_metrics
 from tiny_gui.ui.display.tree import TreeNode
 
 
@@ -32,7 +32,7 @@ class TestTree:
     def test_default(self):
         t = Tree()
         assert t.indent is None
-        assert t.effective_indent == theme_manager.current_theme.tree_indent
+        assert t.effective_indent == tree_metrics()["indent"]
 
     def test_with_nodes(self):
         nodes = [
