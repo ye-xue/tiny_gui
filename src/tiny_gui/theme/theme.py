@@ -318,19 +318,19 @@ class Theme:
         # 文本/区间选区强调色：半透明 primary，兼容亮/暗两套底色的文字可读性
         self.text_selection_bg = self.primary.with_alpha(60)
 
-        # === default 类型专属系列（T12b 归位到 ButtonColors）===
-        self.default_color = self.text_secondary
+        # === default 类型专属系列（AntD default 按钮；T12b 归位到 ButtonColors）===
+        self.default_color = self.text
         self.default_bg = self.bg_container
         self.default_border = self.border
-        self.default_hover_color = self.primary
-        self.default_hover_bg = self.primary_bg
-        self.default_hover_border = self.primary_border_hover
-        self.default_active_color = self.primary
-        self.default_active_bg = self.primary_bg
-        self.default_active_border = self.primary
+        self.default_hover_color = self.primary_hover
+        self.default_hover_bg = self.bg_container
+        self.default_hover_border = self.primary_hover
+        self.default_active_color = self.primary_active
+        self.default_active_bg = self.bg_container
+        self.default_active_border = self.primary_active
         self.default_disabled_color = self.text_disabled
-        self.default_disabled_bg = self.bg_container
-        self.default_disabled_border = self.border_light
+        self.default_disabled_bg = self.fill_tertiary
+        self.default_disabled_border = self.border_disabled
 
         # === 非颜色 token ===
         self.border_radius = seeds.border_radius

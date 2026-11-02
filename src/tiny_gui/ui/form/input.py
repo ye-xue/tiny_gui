@@ -2077,14 +2077,16 @@ class Input(Component):
 
         if not self.enabled:
             # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-            bg_color = theme_manager.current_theme.fill_quaternary
+            bg_color = theme_manager.current_theme.fill_tertiary
             border_color = theme_manager.current_theme.border_disabled
             text_color = theme_manager.current_theme.text_disabled
         else:
             # readonly 保持正常视觉（与 Element Plus 一致），仅禁止编辑
             bg_color = theme_manager.current_theme.bg_container
-            if self.focused or self._hovered:
+            if self.focused:
                 border_color = theme_manager.current_theme.primary
+            elif self._hovered:
+                border_color = theme_manager.current_theme.primary_hover
             else:
                 border_color = theme_manager.current_theme.border
             text_color = theme_manager.current_theme.text

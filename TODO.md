@@ -139,7 +139,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T8 | 选中面统一 + 消费纪律测试 | T7 | `[x]` |
 | T9 | 组件级覆盖 API（颜色 + 尺寸/间距） | T3, T4, T7 | `[x]` |
 | T10 | AntD 种子 / map token / `darkAlgorithm` 移植 + 参考值测试 | T9 | `[x]` |
-| T11 | 组件状态规格对齐 AntD + 视觉基线更新 | T10 | `[ ]` |
+| T11 | 组件状态规格对齐 AntD + 视觉基线更新 | T10 | `[x]` |
 | T12a | 删除 EP ramp + 死语义族 + 旧间距别名（0.9） | T11 | `[ ]` |
 | T12b | 组件专属 token 归位：Button / Tag / Alert（0.9） | T12a | `[ ]` |
 | T12c | 组件专属 token 归位：`_metrics.py` 控制组件（0.9） | T12a | `[ ]` |
@@ -456,6 +456,15 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - 组件状态映射表与实际代码一致；
 - 手动冒烟记录写入本任务；
 - ruff / mypy / pytest 全绿。
+
+**完成（2026-11-02）**：
+- Button：solid hover/active/disabled 改为 `X_hover` / `X_active` / `X_border`；default 改为 `text` / `bg_container` / `border` + `primary_hover` / `primary_active` + `fill_tertiary` / `text_disabled`；only_text 默认文字改 `text`；plain disabled 文字改 `text_disabled`。
+- Tag：预设 border 改 `X_border`；plain 改 `X_border_hover`；关闭钮 dark 悬停改 `X_hover`。
+- Alert：border 改 `X_border`。
+- Tabs 悬停改 `primary_hover`（自定义色按 AntD 色板派生）；Switch 改为开 `primary`/悬停 `primary_hover`、关 `text_quaternary`/悬停 `text_tertiary`、禁用 65% alpha；Checkbox/Radio 选中悬停 `primary_hover`、禁用 `fill_tertiary` + `text_disabled`；Input/DatePicker hover `primary_hover`、禁用 `fill_tertiary`。
+- ADR 0006 状态映射表同步为实际代码；颜色测试改用 AntD map token（仅保留 T12a 待删的 deprecated alias 断言）。
+- 冒烟：`pytest tests/example_smoke -k "demo_theme or demo_button or demo_tag or demo_alert or demo_menu or demo_select or demo_tabs"` → 29 passed；headless 渲染 Button/Tag/Alert 在 light/dark 的实际 draw 颜色与 map token 一致（原生窗口截图未采集，以 headless 渲染 + 参考值测试替代）。
+- 全量 pytest 7157 passed, 18 skipped（mypy 217 files）。
 
 ---
 

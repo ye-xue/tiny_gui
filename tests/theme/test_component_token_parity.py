@@ -108,14 +108,16 @@ def _antd_variants(theme: Theme, base: Color) -> Dict[str, Color]:
 
 def _button_variants(theme: Theme, ctype: ComponentType, custom: Optional[Color]):
     if custom is not None:
-        return custom, _antd_variants(theme, custom)
+        variants = _antd_variants(theme, custom)
+        return custom, variants
     prefix = _BUTTON_PREFIX.get(ctype, "primary")
     variants = {
-        "light3": getattr(theme, f"{prefix}_hover"),
-        "light5": getattr(theme, f"{prefix}_border"),
-        "light8": getattr(theme, f"{prefix}_border_hover"),
-        "light9": getattr(theme, f"{prefix}_bg"),
-        "dark2": getattr(theme, f"{prefix}_active"),
+        "bg": getattr(theme, f"{prefix}_bg"),
+        "bg_hover": getattr(theme, f"{prefix}_bg_hover"),
+        "border": getattr(theme, f"{prefix}_border"),
+        "border_hover": getattr(theme, f"{prefix}_border_hover"),
+        "hover": getattr(theme, f"{prefix}_hover"),
+        "active": getattr(theme, f"{prefix}_active"),
     }
     return getattr(theme, prefix), variants
 
@@ -135,44 +137,37 @@ def _expected_button_colors(
     if only_text:
         if state == "disabled":
             return (None, None, theme.text_disabled)
-        text = theme.default_color if is_default else base
+        text = theme.text if is_default else base
         if state == "active":
             return (theme.fill_secondary, None, text)
         if state == "hover":
             return (theme.fill_tertiary, None, text)
         return (None, None, text)
 
-    if plain:
-        if is_default:
-            table = {
-                "normal": (theme.default_bg, theme.default_border, theme.default_color),
-                "hover": (theme.default_bg, theme.primary, theme.primary),
-                "active": (theme.default_active_bg, theme.default_active_border, theme.default_active_color),
-                "disabled": (theme.default_disabled_bg, theme.default_disabled_border, theme.default_disabled_color),
-            }
-        else:
-            table = {
-                "normal": (variants["light9"], variants["light5"], base),
-                "hover": (base, base, theme.white),
-                "active": (variants["dark2"], variants["dark2"], theme.white),
-                "disabled": (variants["light9"], variants["light8"], variants["light5"]),
-            }
-        return table[state]
-
     if is_default:
         table = {
-            "normal": (theme.default_bg, theme.default_border, theme.default_color),
-            "hover": (theme.default_hover_bg, theme.default_hover_border, theme.default_hover_color),
-            "active": (theme.default_active_bg, theme.default_active_border, theme.default_active_color),
-            "disabled": (theme.default_disabled_bg, theme.default_disabled_border, theme.default_disabled_color),
+            "normal": (theme.bg_container, theme.border, theme.text),
+            "hover": (theme.bg_container, theme.primary_hover, theme.primary_hover),
+            "active": (theme.bg_container, theme.primary_active, theme.primary_active),
+            "disabled": (theme.fill_tertiary, theme.border_disabled, theme.text_disabled),
         }
-    else:
+        return table[state]
+
+    if plain:
         table = {
-            "normal": (base, base, theme.white),
-            "hover": (variants["light3"], variants["light3"], theme.white),
-            "active": (variants["dark2"], variants["dark2"], theme.white),
-            "disabled": (variants["light5"], variants["light5"], theme.white),
+            "normal": (variants["bg"], variants["border"], base),
+            "hover": (base, base, theme.white),
+            "active": (variants["active"], variants["active"], theme.white),
+            "disabled": (variants["bg"], variants["border"], theme.text_disabled),
         }
+        return table[state]
+
+    table = {
+        "normal": (base, base, theme.white),
+        "hover": (variants["hover"], variants["hover"], theme.white),
+        "active": (variants["active"], variants["active"], theme.white),
+        "disabled": (variants["border"], variants["border"], theme.white),
+    }
     return table[state]
 
 
@@ -215,16 +210,17 @@ def _expected_tag_colors(
         prefix = _TAG_PREFIX[ctype]
         base = getattr(theme, prefix)
         variants = {
-            "light5": getattr(theme, f"{prefix}_border"),
-            "light8": getattr(theme, f"{prefix}_border_hover"),
-            "light9": getattr(theme, f"{prefix}_bg"),
+            "bg": getattr(theme, f"{prefix}_bg"),
+            "border": getattr(theme, f"{prefix}_border"),
+            "border_hover": getattr(theme, f"{prefix}_border_hover"),
+            "hover": getattr(theme, f"{prefix}_hover"),
         }
 
     if dark:
         return {"bg": base, "border": base, "text": theme.white}
     if light:
-        return {"bg": theme.bg_container, "border": variants["light5"], "text": base}
-    return {"bg": variants["light9"], "border": variants["light8"], "text": base}
+        return {"bg": theme.bg_container, "border": variants["border_hover"], "text": base}
+    return {"bg": variants["bg"], "border": variants["border"], "text": base}
 
 
 @pytest.mark.parametrize("ctype", _ALL_TYPES)
@@ -253,7 +249,7 @@ def test_tag_close_hover_parity(theme_name, ctype, use_custom):
 
     dark_tag = Tag(text="x", type=ctype, closable=True, dark=True, color=custom)
     if use_custom:
-        expected_dark = _antd_variants(theme, custom)["light3"]
+        expected_dark = _antd_variants(theme, custom)["hover"]
     else:
         expected_dark = getattr(theme, f"{_TAG_PREFIX[ctype]}_hover")
     assert dark_tag._get_close_hover_bg() == expected_dark
@@ -268,7 +264,7 @@ def test_alert_color_parity(theme_name, ctype, use_custom):
     colors = alert._get_colors()
     prefix = _ALERT_PREFIX[ctype]
     assert colors["bg"] == getattr(theme, f"{prefix}_bg")
-    assert colors["border"] == getattr(theme, f"{prefix}_border_hover")
+    assert colors["border"] == getattr(theme, f"{prefix}_border")
     assert colors["title"] == (custom if use_custom else getattr(theme, prefix))
     assert colors["icon"] is _ALERT_ICONS.get(ctype, InfoCircle)
 
@@ -411,7 +407,6 @@ def test_selection_surface_parity(theme_name):
     palette = theme.primary_palette
     expected = palette[3] if theme.is_dark else palette[1]
     assert theme.primary_bg == expected
-    assert theme.primary_light9 == expected
 
 
 def test_select_option_bg_parity(theme_name):

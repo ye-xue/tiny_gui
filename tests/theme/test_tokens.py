@@ -175,22 +175,22 @@ class TestDeprecatedRampAliases:
 
 
 class TestDefaultTypeTokens:
-    """default 类型专属系列（EP 默认按钮：中性色 + primary 着色状态）"""
+    """default 类型专属系列（AntD default 按钮：中性面 + primary 状态）"""
 
     def test_default_series(self):
         theme = Theme(SeedTokens())
-        assert theme.default_color == theme.text_secondary
+        assert theme.default_color == theme.text
         assert theme.default_bg == theme.bg_container
         assert theme.default_border == theme.border
-        assert theme.default_hover_color == theme.primary
-        assert theme.default_hover_bg == theme.primary_light9
-        assert theme.default_hover_border == theme.primary_light7
-        assert theme.default_active_color == theme.primary
-        assert theme.default_active_bg == theme.primary_light9
-        assert theme.default_active_border == theme.primary
+        assert theme.default_hover_color == theme.primary_hover
+        assert theme.default_hover_bg == theme.bg_container
+        assert theme.default_hover_border == theme.primary_hover
+        assert theme.default_active_color == theme.primary_active
+        assert theme.default_active_bg == theme.bg_container
+        assert theme.default_active_border == theme.primary_active
         assert theme.default_disabled_color == theme.text_disabled
-        assert theme.default_disabled_bg == theme.bg_container
-        assert theme.default_disabled_border == theme.border_light
+        assert theme.default_disabled_bg == theme.fill_tertiary
+        assert theme.default_disabled_border == theme.border_disabled
 
     def test_border_light_is_lighter_than_border(self):
         theme = Theme(SeedTokens())
@@ -201,9 +201,9 @@ class TestDefaultTypeTokens:
 
     def test_default_tokens_overridable(self):
         """overrides 可覆盖新增 token（机制基于 vars(self) 动态校验）"""
-        theme = Theme(SeedTokens(overrides={"default_hover_bg": "#FF0000", "primary_light9": "#00FF00"}))
+        theme = Theme(SeedTokens(overrides={"default_hover_bg": "#FF0000", "primary_bg": "#00FF00"}))
         assert theme.default_hover_bg == Color.from_hex("#FF0000")
-        assert theme.primary_light9 == Color.from_hex("#00FF00")
+        assert theme.primary_bg == Color.from_hex("#00FF00")
 
 
 # ==================== 选中面 / 文本选区令牌 ====================

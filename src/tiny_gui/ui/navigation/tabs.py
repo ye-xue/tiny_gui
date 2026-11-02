@@ -11,7 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import tabs_metrics
-from .._semantic_colors import resolve_color
+from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
@@ -108,9 +108,10 @@ class _TabTitle(Component):
         # 渲染文字（居中）
         if self._disabled:
             color = theme_manager.current_theme.text_disabled
-        elif self._is_active or self._hovered:
-            # EP 语义：悬停与激活同为 primary（跟随 Tabs 自定义主色）
+        elif self._is_active:
             color = self._tabs_ref.effective_color
+        elif self._hovered:
+            color = self._tabs_ref.effective_hover_color
         else:
             color = theme_manager.current_theme.text
 
@@ -178,6 +179,14 @@ class Tabs(Component):
     def effective_color(self) -> Color:
         """最终生效的主色（用户值优先于主题 primary）。"""
         return resolve_color(self.color, default_token="primary")
+
+    @property
+    def effective_hover_color(self) -> Color:
+        """悬停色：自定义主色按 AntD 色板派生，否则 colorPrimaryHover。"""
+        theme = theme_manager.current_theme
+        if self.color is not None:
+            return make_variants(self.color, theme=theme).hover
+        return theme.primary_hover
 
     @property
     def effective_font_size(self) -> int:

@@ -128,13 +128,13 @@ def test_resolver_uses_explicit_theme_not_global():
             name="_component_token_theme_test",
             overrides={
                 "primary": "#111111",
-                "primary_light3": "#222222",
-                "primary_light5": "#333333",
-                "primary_light8": "#444444",
-                "primary_light9": "#555555",
-                "primary_dark2": "#666666",
-                "info_light9": "#777777",
-                "info_light8": "#888888",
+                "primary_bg": "#222222",
+                "primary_border": "#333333",
+                "primary_border_hover": "#444444",
+                "primary_hover": "#555555",
+                "primary_active": "#666666",
+                "info_bg": "#777777",
+                "info_border": "#888888",
                 "info": "#999999",
             },
         )
@@ -145,8 +145,8 @@ def test_resolver_uses_explicit_theme_not_global():
     assert colors.bg == Color.from_hex("#111111")
 
     tag = tag_colors(other, ComponentType.DEFAULT)
-    assert tag.bg == Color.from_hex("#555555")
-    assert tag.border == Color.from_hex("#444444")
+    assert tag.bg == Color.from_hex("#222222")
+    assert tag.border == Color.from_hex("#333333")
     assert tag.text == Color.from_hex("#111111")
 
     alert = alert_colors(other, ComponentType.DEFAULT)

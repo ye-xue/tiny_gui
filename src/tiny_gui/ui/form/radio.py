@@ -11,6 +11,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import radio_metrics
+from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisAlignment, MainAxisSize
@@ -271,6 +272,16 @@ class Radio(Component):
             return self.parent.color
         return theme_manager.current_theme.primary
 
+    @property
+    def effective_hover_color(self) -> Color:
+        """选中态悬停色：自定义主色按 AntD 色板派生，否则 colorPrimaryHover。"""
+        theme = theme_manager.current_theme
+        if self.color is not None or (
+            isinstance(self.parent, RadioGroup) and self.parent.color is not None
+        ):
+            return make_variants(self.effective_color, theme=theme).hover
+        return theme.primary_hover
+
     def _handle_mouse_enter(self, event):
         if self.enabled:
             self._hovered = True
@@ -336,10 +347,11 @@ class Radio(Component):
         # ✅ theme_manager.current_theme.X 已是 Color 实例；effective_color 已归一化为 Color
         theme = theme_manager.current_theme
         if not self.enabled:
-            border_color = theme.border_disabled
-            fill_color = theme.fill_quaternary
+            border_color = theme.text_disabled
+            fill_color = theme.fill_tertiary
             inner_color = theme.text_disabled
         elif self.checked:
+            color = self.effective_hover_color if self._hovered else self.effective_color
             border_color = color
             fill_color = theme.bg_container
             inner_color = color

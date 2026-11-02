@@ -12,7 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import switch_metrics
-from .._semantic_colors import resolve_color
+from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
@@ -86,7 +86,7 @@ class Switch(Component):
             on_change: 状态变化回调，参数为当前是否开启
             enabled: 是否启用
             active_color: 开启状态颜色（None 时使用主题 primary）
-            inactive_color: 关闭状态颜色（None 时使用主题 fill_quaternary，antd colorFillQuaternary）
+            inactive_color: 关闭状态颜色（None 时使用主题 text_quaternary，antd colorTextQuaternary）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），
                 决定轨道宽高/滑块尺寸/字号的默认值（来自主题三档 token）
             thumb_size: 滑块尺寸（None 使用 size 档位默认值）
@@ -123,8 +123,8 @@ class Switch(Component):
 
     @property
     def effective_inactive_color(self) -> Color:
-        """最终生效的关闭色（用户值优先于主题 fill_quaternary）。"""
-        return resolve_color(self.inactive_color, default_token="fill_quaternary")
+        """最终生效的关闭色（用户值优先于主题 colorTextQuaternary）。"""
+        return resolve_color(self.inactive_color, default_token="text_quaternary")
 
     @property
     def effective_font_size(self) -> int:
@@ -214,19 +214,27 @@ class Switch(Component):
         white = theme.white
         active_color = self.effective_active_color
         if not self.enabled:
-            if self.value:
-                # antd 禁用开启态：主色降透明度
-                track_color = theme.primary.with_alpha(128)
-            else:
-                track_color = theme.fill_quaternary
-            thumb_fill = white
+            # AntD 禁用态：整体 65% 不透明度（用 alpha 近似）
+            track_color = (
+                active_color.with_alpha(166) if self.value else self.effective_inactive_color.with_alpha(166)
+            )
+            thumb_fill = white.with_alpha(166)
         elif self.value:
-            # EP 语义：悬停不改变开启态颜色
-            track_color = active_color
+            if self._hovered:
+                track_color = (
+                    make_variants(self.active_color, theme=theme).hover
+                    if self.active_color is not None
+                    else theme.primary_hover
+                )
+            else:
+                track_color = active_color
             thumb_fill = white
         else:
-            # EP 语义：悬停不改变关闭态颜色
-            track_color = self.effective_inactive_color
+            # AntD：关闭态 colorTextQuaternary，悬停 colorTextTertiary
+            if self._hovered and self.inactive_color is None:
+                track_color = theme.text_tertiary
+            else:
+                track_color = self.effective_inactive_color
             thumb_fill = white
 
         # 局部坐标：track 原点为 (0, track_y)

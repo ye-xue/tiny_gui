@@ -12,6 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import checkbox_metrics
+from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import (
@@ -384,6 +385,16 @@ class Checkbox(Component):
         return theme_manager.current_theme.primary
 
     @property
+    def effective_hover_color(self) -> Color:
+        """选中态悬停色：自定义主色按 AntD 色板派生，否则 colorPrimaryHover。"""
+        theme = theme_manager.current_theme
+        if self.color is not None or (
+            isinstance(self.parent, CheckboxGroup) and self.parent.color is not None
+        ):
+            return make_variants(self.effective_color, theme=theme).hover
+        return theme.primary_hover
+
+    @property
     def effective_box_size(self) -> int:
         """最终生效的方框尺寸（用户值 > 组值 > size 档位主题值）。"""
         if self.box_size is not None:
@@ -466,16 +477,18 @@ class Checkbox(Component):
         white = theme.white
         theme_color = self.effective_color
         if not self.enabled:
-            bg_color = theme.fill_quaternary
-            border_color = theme.border_disabled
+            bg_color = theme.fill_tertiary
+            border_color = theme.text_disabled
             check_color = theme.text_disabled
         elif self.check_state == CheckState.CHECKED:
-            bg_color = theme_color
-            border_color = theme_color
+            color = self.effective_hover_color if self._hovered else theme_color
+            bg_color = color
+            border_color = color
             check_color = white
         elif self.check_state == CheckState.INDETERMINATE:
-            bg_color = theme_color
-            border_color = theme_color
+            color = self.effective_hover_color if self._hovered else theme_color
+            bg_color = color
+            border_color = color
             check_color = white
         else:
             # 悬停边框：未指定 color（含组级 color）时用 primary（EP input-border-color-hover = 主色）

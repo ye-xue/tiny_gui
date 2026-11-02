@@ -193,13 +193,13 @@ class TestDatePickerTriggerTheme:
             theme_manager.set_theme(original)
             d.unmount()
 
-    def test_hover_border_is_primary(self):
+    def test_hover_border_is_primary_hover(self):
         from tiny_gui.theme import theme_manager
 
         d = DatePicker()
         d._hovered = True
         d._sync_trigger()
-        assert d._trigger.border_color == theme_manager.current_theme.primary
+        assert d._trigger.border_color == theme_manager.current_theme.primary_hover
 
     def test_listener_removed_on_unmount(self):
         from tiny_gui.theme import theme_manager

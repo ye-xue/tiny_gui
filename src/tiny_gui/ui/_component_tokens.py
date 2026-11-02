@@ -128,26 +128,34 @@ def _semantic_prefix(component_type: ComponentType, *, default_token: str = "pri
 
 
 def _variant_colors(theme: Theme, component_type: ComponentType, custom_color: Optional[Color]) -> Dict[str, Color]:
-    """类型或自定义基色的 EP 状态变体（角色名沿用 T10 前的 EP ramp）。"""
+    """类型或自定义基色的 AntD map roles。"""
     if custom_color is not None:
         variants = make_variants(custom_color, theme=theme)
         return {
-            "base": variants.base,
-            "light3": variants.light3,
-            "light5": variants.light5,
-            "light8": variants.light8,
-            "light9": variants.light9,
-            "dark2": variants.dark2,
+            "base": custom_color,
+            "bg": variants.bg,
+            "bg_hover": variants.bg_hover,
+            "border": variants.border,
+            "border_hover": variants.border_hover,
+            "hover": variants.hover,
+            "active": variants.active,
+            "text_hover": variants.text_hover,
+            "text": variants.text,
+            "text_active": variants.text_active,
         }
 
     prefix = _semantic_prefix(component_type)
     return {
         "base": getattr(theme, prefix),
-        "light3": getattr(theme, f"{prefix}_light3"),
-        "light5": getattr(theme, f"{prefix}_light5"),
-        "light8": getattr(theme, f"{prefix}_light8"),
-        "light9": getattr(theme, f"{prefix}_light9"),
-        "dark2": getattr(theme, f"{prefix}_dark2"),
+        "bg": getattr(theme, f"{prefix}_bg"),
+        "bg_hover": getattr(theme, f"{prefix}_bg_hover"),
+        "border": getattr(theme, f"{prefix}_border"),
+        "border_hover": getattr(theme, f"{prefix}_border_hover"),
+        "hover": getattr(theme, f"{prefix}_hover"),
+        "active": getattr(theme, f"{prefix}_active"),
+        "text_hover": getattr(theme, f"{prefix}_text_hover"),
+        "text": getattr(theme, f"{prefix}_text"),
+        "text_active": getattr(theme, f"{prefix}_text_active"),
     }
 
 
@@ -163,7 +171,8 @@ def _button_matrix(
     variants = None if is_default else _variant_colors(theme, component_type, custom_color)
 
     if only_text:
-        text = theme.default_color if is_default else variants["base"]  # type: ignore[index]
+        # AntD text 按钮：默认色用 colorText；悬停 fillTertiary、按下 fillSecondary
+        text = theme.text if is_default else variants["base"]  # type: ignore[index]
         return ButtonColors(
             bg=None,
             border=None,
@@ -179,65 +188,52 @@ def _button_matrix(
             text_disabled=theme.text_disabled,
         )
 
-    if plain:
+    if plain or is_default:
+        # AntD default 按钮（plain=DEFAULT 与实底 DEFAULT 同规格）；
+        # 非 DEFAULT 的 plain 为 tiny_gui 扩展。
         if is_default:
             return ButtonColors(
-                bg=theme.default_bg,
-                border=theme.default_border,
-                text=theme.default_color,
-                bg_hover=theme.default_bg,
-                border_hover=theme.primary,
-                text_hover=theme.primary,
-                bg_active=theme.default_active_bg,
-                border_active=theme.default_active_border,
-                text_active=theme.default_active_color,
-                bg_disabled=theme.default_disabled_bg,
-                border_disabled=theme.default_disabled_border,
-                text_disabled=theme.default_disabled_color,
+                bg=theme.bg_container,
+                border=theme.border,
+                text=theme.text,
+                bg_hover=theme.bg_container,
+                border_hover=theme.primary_hover,
+                text_hover=theme.primary_hover,
+                bg_active=theme.bg_container,
+                border_active=theme.primary_active,
+                text_active=theme.primary_active,
+                bg_disabled=theme.fill_tertiary,
+                border_disabled=theme.border_disabled,
+                text_disabled=theme.text_disabled,
             )
         return ButtonColors(
-            bg=variants["light9"],  # type: ignore[index]
-            border=variants["light5"],  # type: ignore[index]
+            bg=variants["bg"],  # type: ignore[index]
+            border=variants["border"],  # type: ignore[index]
             text=variants["base"],  # type: ignore[index]
             bg_hover=variants["base"],  # type: ignore[index]
             border_hover=variants["base"],  # type: ignore[index]
             text_hover=theme.white,
-            bg_active=variants["dark2"],  # type: ignore[index]
-            border_active=variants["dark2"],  # type: ignore[index]
+            bg_active=variants["active"],  # type: ignore[index]
+            border_active=variants["active"],  # type: ignore[index]
             text_active=theme.white,
-            bg_disabled=variants["light9"],  # type: ignore[index]
-            border_disabled=variants["light8"],  # type: ignore[index]
-            text_disabled=variants["light5"],  # type: ignore[index]
+            bg_disabled=variants["bg"],  # type: ignore[index]
+            border_disabled=variants["border"],  # type: ignore[index]
+            text_disabled=theme.text_disabled,
         )
 
-    if is_default:
-        return ButtonColors(
-            bg=theme.default_bg,
-            border=theme.default_border,
-            text=theme.default_color,
-            bg_hover=theme.default_hover_bg,
-            border_hover=theme.default_hover_border,
-            text_hover=theme.default_hover_color,
-            bg_active=theme.default_active_bg,
-            border_active=theme.default_active_border,
-            text_active=theme.default_active_color,
-            bg_disabled=theme.default_disabled_bg,
-            border_disabled=theme.default_disabled_border,
-            text_disabled=theme.default_disabled_color,
-        )
-
+    # AntD solid：hover=colorXHover、active=colorXActive、disabled=colorXBorder
     return ButtonColors(
         bg=variants["base"],  # type: ignore[index]
         border=variants["base"],  # type: ignore[index]
         text=theme.white,
-        bg_hover=variants["light3"],  # type: ignore[index]
-        border_hover=variants["light3"],  # type: ignore[index]
+        bg_hover=variants["hover"],  # type: ignore[index]
+        border_hover=variants["hover"],  # type: ignore[index]
         text_hover=theme.white,
-        bg_active=variants["dark2"],  # type: ignore[index]
-        border_active=variants["dark2"],  # type: ignore[index]
+        bg_active=variants["active"],  # type: ignore[index]
+        border_active=variants["active"],  # type: ignore[index]
         text_active=theme.white,
-        bg_disabled=variants["light5"],  # type: ignore[index]
-        border_disabled=variants["light5"],  # type: ignore[index]
+        bg_disabled=variants["border"],  # type: ignore[index]
+        border_disabled=variants["border"],  # type: ignore[index]
         text_disabled=theme.white,
     )
 
@@ -276,33 +272,38 @@ def tag_colors(
     light: bool = False,
     dark: bool = False,
 ) -> TagColors:
-    """解析 Tag 三效果配色（dark 优先于 light，对齐组件现有语义）。"""
+    """解析 Tag 三效果配色（dark 优先于 light，对齐组件现有语义）。
+
+    AntD 预设 Tag：bg=X_bg / border=X_border / text=X；
+    ``light=True``（plain）与 ``dark=True`` 为 tiny_gui 扩展。
+    """
     if custom_color is not None:
         variants = make_variants(custom_color, theme=theme)
         base = custom_color
-        light3 = variants.light3
-        light5 = variants.light5
-        light8 = variants.light8
-        light9 = variants.light9
+        bg = variants.bg
+        border = variants.border
+        border_hover = variants.border_hover
+        hover = variants.hover
     else:
         prefix = _semantic_prefix(component_type, default_token="primary")
         base = getattr(theme, prefix)
-        light3 = getattr(theme, f"{prefix}_light3")
-        light5 = getattr(theme, f"{prefix}_light5")
-        light8 = getattr(theme, f"{prefix}_light8")
-        light9 = getattr(theme, f"{prefix}_light9")
+        bg = getattr(theme, f"{prefix}_bg")
+        border = getattr(theme, f"{prefix}_border")
+        border_hover = getattr(theme, f"{prefix}_border_hover")
+        hover = getattr(theme, f"{prefix}_hover")
 
     if dark:
-        bg, border, text = base, base, theme.white
-        close_hover_bg = light3
+        colors = TagColors(bg=base, border=base, text=theme.white, close_hover_bg=hover)
     elif light:
-        bg, border, text = theme.bg_container, light5, base
-        close_hover_bg = base
+        colors = TagColors(
+            bg=theme.bg_container,
+            border=border_hover,
+            text=base,
+            close_hover_bg=base,
+        )
     else:
-        bg, border, text = light9, light8, base
-        close_hover_bg = base
+        colors = TagColors(bg=bg, border=border, text=base, close_hover_bg=base)
 
-    colors = TagColors(bg=bg, border=border, text=text, close_hover_bg=close_hover_bg)
     if custom_color is None:
         colors = _apply_color_overrides(theme, "Tag", colors)
     return colors
@@ -335,8 +336,8 @@ def alert_colors(
     if prefix is None:
         prefix = _semantic_prefix(component_type, default_token="info")
     colors = AlertColors(
-        bg=getattr(theme, f"{prefix}_light9"),
-        border=getattr(theme, f"{prefix}_light8"),
+        bg=getattr(theme, f"{prefix}_bg"),
+        border=getattr(theme, f"{prefix}_border"),
         title=getattr(theme, prefix),
     )
     colors = _apply_color_overrides(theme, "Alert", colors)

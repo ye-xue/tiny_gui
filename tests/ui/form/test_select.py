@@ -647,7 +647,7 @@ class TestSelectAnchoredOverlay:
         theme = theme_manager.current_theme
         # 选中行背景覆盖整行（宽度 = 面板宽度）
         selected_row = overlay._option_rows[0]
-        assert selected_row.bg_color == theme.primary_light9
+        assert selected_row.bg_color == theme.primary_bg
 
         # hover 行背景同样覆盖整行
         select._hovered_index = 1

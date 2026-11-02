@@ -195,9 +195,9 @@ tiny_gui 公开变体 → AntD 组件规格 → 使用的 token。**EP-only 变�
 | 组件 | tiny_gui 公开变体 | AntD 规格 | 使用 token |
 |:---|:---|:---|:---|
 | **Button** | `type=primary/success/warning/error/info`（实底） | solid | `X` / `X_hover` / `X_active`；disabled = `X_border` + `white` |
-| | `type=default` | default | `text_secondary` / `bg_container` / `border`；hover = `primary` + `primary_border_hover` + `bg_container`；active = `primary` + `primary` + `primary_bg`；disabled = `text_disabled` / `bg_container` / `border_light` |
-| | `plain=True` | **tiny_gui 扩展**（AntD 无 plain） | bg `X_bg` / border `X` / text `X`；hover `X_hover` + `white`；active `X_active` + `white`；disabled `X_bg` / `X_border` / `X_border_hover` |
-| | `only_text=True` | text | 透明底 + `X`；hover `fill_tertiary`；active `fill_secondary`；disabled `text_disabled` |
+| | `type=default` | default | `text` / `bg_container` / `border`；hover = `primary_hover` + `primary_hover` + `bg_container`；active = `primary_active` + `primary_active` + `bg_container`；disabled = `text_disabled` / `fill_tertiary` / `border_disabled` |
+| | `plain=True` | **tiny_gui 扩展**（AntD 无 plain） | bg `X_bg` / border `X` / text `X`；hover `X` + `white`；active `X_active` + `white`；disabled `X_bg` / `X_border` / `text_disabled` |
+| | `only_text=True` | text | 透明底；默认文字 `text`、语义类型文字 `X`；hover `fill_tertiary`；active `fill_secondary`；disabled `text_disabled` |
 | | link 语义（无独立参数，`only_text` + 颜色由调用方表达） | link | `colorLink` = `primary` / hover `primary_hover` / active `primary_active` |
 | **Tag** | 默认（light effect） | preset tag | bg `X_bg` / border `X_border` / text `X` |
 | | `light=True`（plain） | **tiny_gui 扩展** | bg `bg_container` / border `X_border_hover` / text `X` |
@@ -208,14 +208,14 @@ tiny_gui 公开变体 → AntD 组件规格 → 使用的 token。**EP-only 变�
 | **Select** | 选中项 / 悬停项 | Select option | 选中 `primary_bg`（`controlItemBgActive`）+ text `primary`；悬停 `fill_tertiary` |
 | **Menu** | 选中 / 悬停 | Menu item | 选中 `primary_bg`；悬停 `fill_tertiary`；选中文字 `primary` |
 | **Tree** | 选中 / 悬停 | Tree node | 选中 `primary_bg`；悬停 `fill_tertiary` |
-| **Tabs** | 激活 / 悬停 / 指示条 | Tabs item | 激活 `primary`；悬停 `primary_hover`；指示条 `primary` |
-| **Pagination** | 激活 / 悬停 | Pagination item | 激活 border/text `primary`；悬停 `fill_tertiary` |
-| **Checkbox** | checked / hover / disabled | Checkbox | `primary` / `primary_hover` / `fill_secondary` + `text_disabled` |
-| **Radio** | checked / hover / disabled | Radio | `primary` / `primary_hover` / `fill_secondary` + `text_disabled` |
-| **Switch** | checked / hover / disabled | Switch | `primary` / `primary_hover` / `fill_secondary` |
-| **Slider** | rail / handle / disabled | Slider | rail `primary_border`；handle `primary`；disabled `fill_secondary` |
-| **Input** | hover / focus / disabled | Input | hover border `primary_hover`；focus border `primary` + shadow `primary_border`；disabled `fill_secondary` / `text_disabled` |
-| **DatePicker** | hover / focus / selected cell | DatePicker | 同 Input + 选中 `primary_bg` / `primary`；今天 `primary_border` |
+| **Tabs** | 激活 / 悬停 / 指示条 | Tabs item | 激活 `primary`；悬停 `primary_hover`（自定义色按 AntD 色板派生）；指示条 `primary` |
+| **Pagination** | 激活 / 悬停 | Pagination item | 激活 border/text `primary`；悬停 border/text `primary`（无填充） |
+| **Checkbox** | checked / hover / disabled | Checkbox | `primary`；选中悬停 `primary_hover`；禁用 `fill_tertiary` + `text_disabled` |
+| **Radio** | checked / hover / disabled | Radio | `primary`；选中悬停 `primary_hover`；禁用 `fill_tertiary` + `text_disabled` |
+| **Switch** | checked / hover / disabled | Switch | 开 `primary` / 悬停 `primary_hover`；关 `text_quaternary` / 悬停 `text_tertiary`；禁用 65% alpha |
+| **Slider** | rail / handle / disabled | Slider | rail `fill_tertiary`；handle `primary`（静止 `bg_container`）；禁用 `fill_tertiary` / `fill` |
+| **Input** | hover / focus / disabled | Input | hover border `primary_hover`；focus border `primary` + shadow `primary_border`；disabled `fill_tertiary` / `text_disabled` |
+| **DatePicker** | hover / focus / selected cell | DatePicker | 同 Input；选中 `primary_bg` / `primary`；今天 `primary_border` |
 | **Message** | success/info/warning/error | message | icon `X`；表面 `bg_elevated`；分隔 `border_light` |
 | **Notification** | success/info/warning/error | notification | icon `X`；标题 `text`；表面 `bg_elevated`；边框 `border_light` |
 | **Dialog** | primary / confirm / cancel | Modal | 表面 `bg_elevated`；蒙层 `bg_mask`；按钮走 Button 映射；confirm 用 `warning` |

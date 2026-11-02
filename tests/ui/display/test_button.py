@@ -139,64 +139,64 @@ def test_button_color_override():
     assert btn_override.effective_color == Color.from_hex("#123456")
 
 
-# ==================== EP 状态矩阵（_get_state_colors）====================
+# ==================== AntD 状态矩阵（_get_state_colors）====================
 
 
 def test_button_state_colors_solid_default():
-    """DEFAULT 实底按钮：default_* 系列（EP 默认按钮）"""
+    """DEFAULT 实底按钮：AntD default 规格（容器底 + primary 状态）"""
     theme = theme_manager.current_theme
     btn = Button(text="x")
-    assert btn._get_state_colors() == (theme.default_bg, theme.default_border, theme.default_color)
+    assert btn._get_state_colors() == (theme.bg_container, theme.border, theme.text)
     btn._hovered = True
-    assert btn._get_state_colors() == (theme.default_hover_bg, theme.default_hover_border, theme.default_hover_color)
+    assert btn._get_state_colors() == (theme.bg_container, theme.primary_hover, theme.primary_hover)
     btn._hovered = False
     btn._pressed = True
-    assert btn._get_state_colors() == (theme.default_active_bg, theme.default_active_border, theme.default_active_color)
+    assert btn._get_state_colors() == (theme.bg_container, theme.primary_active, theme.primary_active)
     btn._pressed = False
     btn.enabled = False
-    assert btn._get_state_colors() == (theme.default_disabled_bg, theme.default_disabled_border, theme.default_disabled_color)
+    assert btn._get_state_colors() == (theme.fill_tertiary, theme.border_disabled, theme.text_disabled)
 
 
 def test_button_state_colors_solid_primary():
-    """类型实底按钮：X / hover=X_light3 / active=X_dark2 / disabled=X_light5"""
+    """类型实底按钮：X / hover=X_hover / active=X_active / disabled=X_border"""
     theme = theme_manager.current_theme
     btn = Button(text="x", type=ComponentType.PRIMARY)
     assert btn._get_state_colors() == (theme.primary, theme.primary, theme.white)
     btn._hovered = True
-    assert btn._get_state_colors() == (theme.primary_light3, theme.primary_light3, theme.white)
+    assert btn._get_state_colors() == (theme.primary_hover, theme.primary_hover, theme.white)
     btn._hovered = False
     btn._pressed = True
-    assert btn._get_state_colors() == (theme.primary_dark2, theme.primary_dark2, theme.white)
+    assert btn._get_state_colors() == (theme.primary_active, theme.primary_active, theme.white)
     btn._pressed = False
     btn.enabled = False
-    assert btn._get_state_colors() == (theme.primary_light5, theme.primary_light5, theme.white)
+    assert btn._get_state_colors() == (theme.primary_border, theme.primary_border, theme.white)
 
 
 def test_button_state_colors_plain_primary():
-    """plain 类型按钮：bg=X_light9 / border=X_light5 / 文字=X；悬停实底；按下 dark2"""
+    """plain 类型按钮：bg=colorPrimaryBg / border=colorPrimaryBorder / 文字=primary。"""
     theme = theme_manager.current_theme
     btn = Button(text="x", type=ComponentType.PRIMARY, plain=True)
-    assert btn._get_state_colors() == (theme.primary_light9, theme.primary_light5, theme.primary)
+    assert btn._get_state_colors() == (theme.primary_bg, theme.primary_border, theme.primary)
     btn._hovered = True
     assert btn._get_state_colors() == (theme.primary, theme.primary, theme.white)
     btn._hovered = False
     btn._pressed = True
-    assert btn._get_state_colors() == (theme.primary_dark2, theme.primary_dark2, theme.white)
+    assert btn._get_state_colors() == (theme.primary_active, theme.primary_active, theme.white)
     btn._pressed = False
     btn.enabled = False
-    assert btn._get_state_colors() == (theme.primary_light9, theme.primary_light8, theme.primary_light5)
+    assert btn._get_state_colors() == (theme.primary_bg, theme.primary_border, theme.text_disabled)
 
 
 def test_button_state_colors_plain_default():
-    """plain DEFAULT：常规同默认按钮，悬停白底主色边框，按下 light9 底"""
+    """plain DEFAULT：AntD default 按钮矩阵（容器底 + primary hover/active）。"""
     theme = theme_manager.current_theme
     btn = Button(text="x", plain=True)
-    assert btn._get_state_colors() == (theme.default_bg, theme.default_border, theme.default_color)
+    assert btn._get_state_colors() == (theme.bg_container, theme.border, theme.text)
     btn._hovered = True
-    assert btn._get_state_colors() == (theme.default_bg, theme.primary, theme.primary)
+    assert btn._get_state_colors() == (theme.bg_container, theme.primary_hover, theme.primary_hover)
     btn._hovered = False
     btn._pressed = True
-    assert btn._get_state_colors() == (theme.default_active_bg, theme.default_active_border, theme.default_active_color)
+    assert btn._get_state_colors() == (theme.bg_container, theme.primary_active, theme.primary_active)
 
 
 def test_button_state_colors_only_text():
@@ -294,7 +294,7 @@ def test_button_pressed_feedback_without_on_click(headless_runner):
     _dispatch_mouse(win, EventType.MOUSE_DOWN, btn)
     assert btn._pressed is True
     theme = theme_manager.current_theme
-    assert btn._get_state_colors() == (theme.primary_dark2, theme.primary_dark2, theme.white)
+    assert btn._get_state_colors() == (theme.primary_active, theme.primary_active, theme.white)
 
     _dispatch_mouse(win, EventType.MOUSE_UP, btn)
     assert btn._pressed is False

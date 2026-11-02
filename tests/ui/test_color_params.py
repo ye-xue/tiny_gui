@@ -67,8 +67,8 @@ class TestAlertColor:
         a = Alert(title="t", type=ComponentType.SUCCESS, color=custom)
         colors = a._get_colors()
         assert colors["title"] is custom
-        # 背景仍为 SUCCESS 类型的 bg（EP 语义 = success_light9）
-        assert colors["bg"] == theme_manager.current_theme.success_light9
+        # 背景仍为 SUCCESS 类型的 bg（AntD colorSuccessBg）
+        assert colors["bg"] == theme_manager.current_theme.success_bg
 
     def test_color_is_color_instance(self):
         """effective_color 应返回 Color 实例"""
@@ -332,11 +332,11 @@ class TestFormComponentColorParams:
 
     def test_switch_default_colors(self):
         s = Switch()
-        # antd 语义：active 默认 colorPrimary，inactive 默认 colorFillQuaternary
+        # antd 语义：active 默认 colorPrimary，inactive 默认 colorTextQuaternary
         assert s.active_color is None
         assert s.effective_active_color == theme_manager.current_theme.primary
         assert s.inactive_color is None
-        assert s.effective_inactive_color == theme_manager.current_theme.fill_quaternary
+        assert s.effective_inactive_color == theme_manager.current_theme.text_quaternary
         assert isinstance(s.effective_active_color, Color)
 
     def test_switch_custom_colors(self):

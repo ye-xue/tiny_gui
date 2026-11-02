@@ -364,13 +364,13 @@ class _BasePicker(ThemeListenerMixin):
         t = theme_manager.current_theme
         enabled = self._enabled
         self._trigger.preferred_height = self.effective_height
-        self._trigger.bg_color = t.fill_quaternary if not enabled else t.bg_container
+        self._trigger.bg_color = t.fill_tertiary if not enabled else t.bg_container
         if self._trigger_icon is not None:
             self._trigger_icon.color = t.text_quaternary
         if not enabled:
             self._trigger.border_color = t.border_disabled
         elif self._hovered:
-            self._trigger.border_color = t.primary
+            self._trigger.border_color = t.primary_hover
         else:
             self._trigger.border_color = t.border
         self._trigger_text.text = self._get_display_text()

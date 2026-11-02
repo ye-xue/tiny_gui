@@ -130,7 +130,8 @@ class TestTheme:
         themed = Theme(SeedTokens(color_primary="#FF0000"))
         assert themed.primary == Color.from_hex("#FF0000")
         assert themed.primary_bg != baseline.primary_bg
-        assert themed.default_hover_bg == themed.primary_bg
+        assert themed.primary_hover != baseline.primary_hover
+        assert themed.default_hover_bg == themed.bg_container
 
     def test_overrides_unknown_token_raises(self):
         with pytest.raises(ValueError, match="priamry"):

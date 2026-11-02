@@ -69,35 +69,35 @@ class TestTag:
 
 class TestTagEffects:
     def test_light_effect_colors(self):
-        """默认效果 = EP light：bg=X_light9 / border=X_light8 / text=X"""
+        """默认效果 = AntD 预设 Tag：bg=X_bg / border=X_border / text=X。"""
         from tiny_gui.theme import theme_manager
 
         t = Tag(text="x", type=ComponentType.PRIMARY)
         colors = t._get_colors()
         theme = theme_manager.current_theme
-        assert colors["bg"] == theme.primary_light9
-        assert colors["border"] == theme.primary_light8
+        assert colors["bg"] == theme.primary_bg
+        assert colors["border"] == theme.primary_border
         assert colors["text"] == theme.primary
 
     def test_default_type_follows_primary(self):
-        """DEFAULT 跟随 EP：未指定类型的 tag 即主色调浅色样式"""
+        """DEFAULT 跟随主色：未指定类型的 tag 即主色浅色样式"""
         t_default = Tag(text="x")
         t_primary = Tag(text="x", type=ComponentType.PRIMARY)
         assert t_default._get_colors() == t_primary._get_colors()
 
     def test_plain_effect_colors(self):
-        """light=True = EP plain：白底 / X_light5 边框 / X 文字"""
+        """light=True（plain 扩展）：白底 / 浅边框 / X 文字。"""
         from tiny_gui.theme import theme_manager
 
         t = Tag(text="x", type=ComponentType.PRIMARY, light=True)
         colors = t._get_colors()
         theme = theme_manager.current_theme
         assert colors["bg"] == theme.bg_container
-        assert colors["border"] == theme.primary_light5
+        assert colors["border"] == theme.primary_border_hover
         assert colors["text"] == theme.primary
 
     def test_dark_effect_colors(self):
-        """dark=True = EP dark：实底 X / 白色文字"""
+        """dark=True（tiny_gui 扩展）：实底 X / 白色文字。"""
         from tiny_gui.theme import theme_manager
 
         t = Tag(text="x", type=ComponentType.PRIMARY, dark=True)
@@ -107,7 +107,7 @@ class TestTagEffects:
         assert colors["text"] == theme.white
 
     def test_dark_takes_precedence_over_light(self):
-        """dark=True 优先于 light=True（EP effect 单选语义）"""
+        """dark=True 优先于 light=True（effect 单选语义）"""
         from tiny_gui.theme import theme_manager
 
         t = Tag(text="x", type=ComponentType.PRIMARY, light=True, dark=True)
@@ -116,7 +116,7 @@ class TestTagEffects:
         assert colors["text"] == theme_manager.current_theme.white
 
     def test_custom_color_antd_palette(self):
-        """自定义 color 按 AntD 色板派生：bg=palette[1] / border=palette[4]"""
+        """自定义 color 按 AntD 色板派生：bg=palette[1] / border=palette[3]"""
         from tiny_gui.core import Color
         from tiny_gui.theme import generate_palette, theme_manager
 
@@ -126,17 +126,17 @@ class TestTagEffects:
         t = Tag(text="x", color=c)
         colors = t._get_colors()
         assert colors["bg"] == palette[1]
-        assert colors["border"] == palette[4]
+        assert colors["border"] == palette[3]
         assert colors["text"] == c
 
     def test_close_hover_bg(self):
-        """关闭钮悬停圆底：light 效果 = 类型色"""
+        """关闭钮悬停圆底：light 效果 = 类型色，dark = colorXHover。"""
         from tiny_gui.theme import theme_manager
 
         t = Tag(text="x", type=ComponentType.PRIMARY, closable=True)
         assert t._get_close_hover_bg() == theme_manager.current_theme.primary
         t_dark = Tag(text="x", type=ComponentType.PRIMARY, closable=True, dark=True)
-        assert t_dark._get_close_hover_bg() == theme_manager.current_theme.primary_light3
+        assert t_dark._get_close_hover_bg() == theme_manager.current_theme.primary_hover
 
     def test_all_types_all_effects_have_colors(self):
         for ct in ComponentType:

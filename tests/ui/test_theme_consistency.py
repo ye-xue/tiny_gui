@@ -68,8 +68,8 @@ class TestEffectiveColorDynamic:
     def test_tag_preset_uses_antd_map_tokens(self):
         tag = Tag(text="x", type=ComponentType.PRIMARY)
         colors = tag._get_colors()
-        # 预设 Tag：bg = colorPrimaryBg、border = 浅一档边框、text = colorPrimary
-        assert colors["border"] == theme_manager.current_theme.primary_border_hover
+        # 预设 Tag：bg = colorPrimaryBg、border = colorPrimaryBorder、text = colorPrimary
+        assert colors["border"] == theme_manager.current_theme.primary_border
         assert colors["bg"] == theme_manager.current_theme.primary_bg
         assert colors["text"] == theme_manager.current_theme.primary
 
@@ -87,10 +87,10 @@ class TestEffectiveColorDynamic:
         s = Slider()
         assert s.effective_color == theme_manager.current_theme.primary
 
-    def test_switch_inactive_default_is_fill_quaternary(self):
+    def test_switch_inactive_default_is_text_quaternary(self):
         sw = Switch()
         assert sw.effective_active_color == theme_manager.current_theme.primary
-        assert sw.effective_inactive_color == theme_manager.current_theme.fill_quaternary
+        assert sw.effective_inactive_color == theme_manager.current_theme.text_quaternary
 
     def test_icon_default_color_is_text(self):
         from tiny_gui.ui.display.icons import Home
