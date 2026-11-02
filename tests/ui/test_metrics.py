@@ -24,6 +24,7 @@ from tiny_gui.ui._metrics import (
     tabs_metrics,
     tag_metrics,
     text_metrics,
+    transfer_metrics,
     tree_metrics,
 )
 from tiny_gui.ui.enums import ComponentSize
@@ -225,6 +226,7 @@ class TestScalarMetrics:
         assert tree_metrics() == {"indent": 24}
         assert badge_metrics() == {"dot_size": 6}
         assert tabs_metrics(DEFAULT)["indicator_height"] == 2
+        assert transfer_metrics() == {"header_height": 36, "item_height": 28}
 
     def test_component_overrides(self):
         original = theme_manager.current_theme
@@ -238,6 +240,7 @@ class TestScalarMetrics:
                         "Tree": {"indent": 16},
                         "Badge": {"dot_size": 8},
                         "Tabs": {"indicator_height": 3},
+                        "Transfer": {"header_height": 40, "item_height": 30},
                     },
                 )
             )
@@ -248,6 +251,7 @@ class TestScalarMetrics:
             assert tree_metrics()["indent"] == 16
             assert badge_metrics()["dot_size"] == 8
             assert tabs_metrics(DEFAULT)["indicator_height"] == 3
+            assert transfer_metrics() == {"header_height": 40, "item_height": 30}
         finally:
             theme_manager.set_theme(original.name)
 

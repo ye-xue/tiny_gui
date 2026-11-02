@@ -48,6 +48,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "menu": ("item_height",),
     "tree": ("indent",),
     "badge": ("dot_size",),
+    "transfer": ("header_height", "item_height"),
 }
 
 # 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
@@ -86,6 +87,8 @@ _TIME_COLUMN_WIDTH = {_SMALL: 48, _DEFAULT: 56, _LARGE: 64}
 _MENU_ITEM_HEIGHT = 40
 _TREE_INDENT = 24
 _BADGE_DOT_SIZE = 6
+_TRANSFER_HEADER_HEIGHT = 36
+_TRANSFER_ITEM_HEIGHT = 28
 
 # 公开组件名 → 内部 schema 名（覆盖校验与解析共用）
 COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
@@ -112,6 +115,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Menu": "menu",
     "Tree": "tree",
     "Badge": "badge",
+    "Transfer": "transfer",
 }
 
 # 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
@@ -239,6 +243,12 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "menu": {default: {"item_height": _MENU_ITEM_HEIGHT}},
         "tree": {default: {"indent": _TREE_INDENT}},
         "badge": {default: {"dot_size": _BADGE_DOT_SIZE}},
+        "transfer": {
+            default: {
+                "header_height": _TRANSFER_HEADER_HEIGHT,
+                "item_height": _TRANSFER_ITEM_HEIGHT,
+            }
+        },
     }
 
 
@@ -380,6 +390,11 @@ def badge_metrics() -> Dict[str, int]:
     return _table("badge", "Badge")[_DEFAULT]
 
 
+def transfer_metrics() -> Dict[str, int]:
+    """Transfer 默认：``header_height`` / ``item_height``（无 size 档位）。"""
+    return _table("transfer", "Transfer")[_DEFAULT]
+
+
 __all__ = [
     "COMPONENT_METRICS_SCHEMA",
     "METRICS_SCHEMAS",
@@ -401,4 +416,5 @@ __all__ = [
     "menu_metrics",
     "tree_metrics",
     "badge_metrics",
+    "transfer_metrics",
 ]

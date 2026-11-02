@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import transfer_metrics
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
 
@@ -59,10 +60,16 @@ class Transfer(Component):
         )
     """
 
-    _HEADER_H = 36
-    _ITEM_H = 28
     _GAP_W = 44
     _SCROLLBAR_W = 6
+
+    @property
+    def _header_height(self) -> float:
+        return float(transfer_metrics()["header_height"])
+
+    @property
+    def _item_height(self) -> float:
+        return float(transfer_metrics()["item_height"])
 
     @property
     def value(self) -> List[str]:
@@ -131,24 +138,24 @@ class Transfer(Component):
         return [item for item in self._data if item.key in self._value]
 
     def _panel_list_height(self) -> float:
-        return self.height - self._HEADER_H
+        return self.height - self._header_height
 
     def _panel_geometry(self) -> _PanelGeometry:
         """统一几何：面板宽度 / 表头 / 行高 / 列表高度 / 间距 / 滚动条宽度。"""
         return _PanelGeometry(
             panel_w=(self.width - self._GAP_W) / 2,
-            header_h=float(self._HEADER_H),
-            item_h=float(self._ITEM_H),
+            header_h=float(self._header_height),
+            item_h=float(self._item_height),
             list_h=self._panel_list_height(),
             gap_w=float(self._GAP_W),
             scrollbar_w=float(self._SCROLLBAR_W),
         )
 
     def _get_left_content_height(self) -> float:
-        return len(self._get_left_items()) * self._ITEM_H
+        return len(self._get_left_items()) * self._item_height
 
     def _get_right_content_height(self) -> float:
-        return len(self._get_right_items()) * self._ITEM_H
+        return len(self._get_right_items()) * self._item_height
 
     def _get_left_max_scroll(self) -> float:
         return max(0, self._get_left_content_height() - self._panel_list_height())
@@ -312,7 +319,7 @@ class Transfer(Component):
             return
 
         delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
-        scroll_step = self._ITEM_H
+        scroll_step = self._item_height
 
         if local_x < panel_w:
             self._scroll_offset_left -= delta * scroll_step
@@ -500,11 +507,11 @@ class Transfer(Component):
         side: str,
         items,
     ):
-        content_h = len(items) * self._ITEM_H
+        content_h = len(items) * self._item_height
         if content_h <= panel_list_h:
             return
 
-        header_h = self._HEADER_H
+        header_h = self._header_height
         scrollbar_w = self._SCROLLBAR_W
         scrollbar_margin = 2
         sb_x = px + panel_w_size - scrollbar_w - scrollbar_margin
