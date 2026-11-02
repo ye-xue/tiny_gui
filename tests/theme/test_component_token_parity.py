@@ -1,7 +1,8 @@
-"""组件 token parity 基线（结构阶段安全网）。
+"""组件 token parity 基线（AntD 视觉阶段）。
 
-锁定 T2 之前的 EP 行为：颜色矩阵、尺寸/间距、选中面与 metrics 三档输出。
-T3–T9 重构期间本文件必须保持全绿；T10 切换 AntD 视觉时一次性更新期望值。
+锁定组件当前行为：颜色矩阵、尺寸/间距、选中面与 metrics 三档输出。
+期望值按 AntD map roles 表达（T10 起不再保留 EP 期望）；T11 调整组件状态
+规格后同步更新。
 """
 
 from typing import Dict, Optional, Tuple
@@ -9,7 +10,7 @@ from typing import Dict, Optional, Tuple
 import pytest
 
 from tiny_gui.core import Color
-from tiny_gui.theme import SeedTokens, Theme, theme_manager
+from tiny_gui.theme import SeedTokens, Theme, generate_palette, theme_manager
 from tiny_gui.ui import Alert, BoxConstraints, Button, Select, Tag
 from tiny_gui.ui._metrics import (
     avatar_metrics,
@@ -82,31 +83,39 @@ def theme_name(request):
         theme_manager.set_theme(original)
 
 
-def _ep_variants(theme: Theme, base: Color) -> Dict[str, Color]:
-    """EP 变体公式（独立于 make_variants 手写，避免测到实现自身）。"""
-    if theme.is_dark:
-        tint, shade = theme.bg_container, theme.white
-    else:
-        tint, shade = theme.white, theme.black
+def _antd_variants(theme: Theme, base: Color) -> Dict[str, Color]:
+    """AntD 色板角色（与 make_variants 独立手写，避免测到实现自身）。"""
+    palette = generate_palette(base.to_hex(), is_dark=theme.is_dark)
     return {
-        "light3": base.mix(tint, 0.3),
-        "light5": base.mix(tint, 0.5),
-        "light8": base.mix(tint, 0.8),
-        "light9": base.mix(tint, 0.9),
-        "dark2": base.mix(shade, 0.2),
+        "bg": palette[1],
+        "bg_hover": palette[2],
+        "border": palette[3],
+        "border_hover": palette[4],
+        "hover": palette[5],
+        "active": palette[7],
+        "text_hover": palette[8],
+        "text": palette[9],
+        "text_active": palette[10],
+        # 过渡别名（T12a 删除）
+        "light3": palette[5],
+        "light5": palette[3],
+        "light7": palette[4],
+        "light8": palette[4],
+        "light9": palette[1],
+        "dark2": palette[7],
     }
 
 
 def _button_variants(theme: Theme, ctype: ComponentType, custom: Optional[Color]):
     if custom is not None:
-        return custom, _ep_variants(theme, custom)
+        return custom, _antd_variants(theme, custom)
     prefix = _BUTTON_PREFIX.get(ctype, "primary")
     variants = {
-        "light3": getattr(theme, f"{prefix}_light3"),
-        "light5": getattr(theme, f"{prefix}_light5"),
-        "light8": getattr(theme, f"{prefix}_light8"),
-        "light9": getattr(theme, f"{prefix}_light9"),
-        "dark2": getattr(theme, f"{prefix}_dark2"),
+        "light3": getattr(theme, f"{prefix}_hover"),
+        "light5": getattr(theme, f"{prefix}_border"),
+        "light8": getattr(theme, f"{prefix}_border_hover"),
+        "light9": getattr(theme, f"{prefix}_bg"),
+        "dark2": getattr(theme, f"{prefix}_active"),
     }
     return getattr(theme, prefix), variants
 
@@ -201,14 +210,14 @@ def _expected_tag_colors(
 ) -> Dict[str, Color]:
     if custom is not None:
         base = custom
-        variants = _ep_variants(theme, custom)
+        variants = _antd_variants(theme, custom)
     else:
         prefix = _TAG_PREFIX[ctype]
         base = getattr(theme, prefix)
         variants = {
-            "light5": getattr(theme, f"{prefix}_light5"),
-            "light8": getattr(theme, f"{prefix}_light8"),
-            "light9": getattr(theme, f"{prefix}_light9"),
+            "light5": getattr(theme, f"{prefix}_border"),
+            "light8": getattr(theme, f"{prefix}_border_hover"),
+            "light9": getattr(theme, f"{prefix}_bg"),
         }
 
     if dark:
@@ -244,9 +253,9 @@ def test_tag_close_hover_parity(theme_name, ctype, use_custom):
 
     dark_tag = Tag(text="x", type=ctype, closable=True, dark=True, color=custom)
     if use_custom:
-        expected_dark = _ep_variants(theme, custom)["light3"]
+        expected_dark = _antd_variants(theme, custom)["light3"]
     else:
-        expected_dark = getattr(theme, f"{_TAG_PREFIX[ctype]}_light3")
+        expected_dark = getattr(theme, f"{_TAG_PREFIX[ctype]}_hover")
     assert dark_tag._get_close_hover_bg() == expected_dark
 
 
@@ -258,8 +267,8 @@ def test_alert_color_parity(theme_name, ctype, use_custom):
     alert = Alert(title="x", type=ctype, color=custom)
     colors = alert._get_colors()
     prefix = _ALERT_PREFIX[ctype]
-    assert colors["bg"] == getattr(theme, f"{prefix}_light9")
-    assert colors["border"] == getattr(theme, f"{prefix}_light8")
+    assert colors["bg"] == getattr(theme, f"{prefix}_bg")
+    assert colors["border"] == getattr(theme, f"{prefix}_border_hover")
     assert colors["title"] == (custom if use_custom else getattr(theme, prefix))
     assert colors["icon"] is _ALERT_ICONS.get(ctype, InfoCircle)
 
@@ -397,12 +406,12 @@ def test_metrics_parity(theme_name, size):
 
 
 def test_selection_surface_parity(theme_name):
-    """Select / Menu / TimePanel / Tree 当前都消费 primary_bg（= EP light9）。"""
+    """Select / Menu / TimePanel / Tree 当前都消费 primary_bg（AntD colorPrimaryBg）。"""
     theme = theme_manager.current_theme
-    tint = theme.bg_container if theme.is_dark else theme.white
-    expected = theme.primary.mix(tint, 0.9)
-    assert theme.primary_light9 == expected
+    palette = theme.primary_palette
+    expected = palette[3] if theme.is_dark else palette[1]
     assert theme.primary_bg == expected
+    assert theme.primary_light9 == expected
 
 
 def test_select_option_bg_parity(theme_name):
@@ -470,9 +479,11 @@ def test_no_component_overrides_baseline(theme_name):
     seeds = SeedTokens()
     assert getattr(seeds, "components", None) is None
     theme = Theme(seeds)
-    assert theme.primary == Color.from_hex("#409EFF")
+    assert theme.primary == Color.from_hex("#1677ff")
+
+    current = theme_manager.current_theme
     assert Button(text="x", type=ComponentType.PRIMARY)._get_state_colors() == (
-        theme.primary,
-        theme.primary,
-        theme.white,
+        current.primary,
+        current.primary,
+        current.white,
     )

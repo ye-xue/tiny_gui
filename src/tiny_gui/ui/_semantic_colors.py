@@ -1,4 +1,4 @@
-"""语义色解析与 EP 状态变体派生的唯一入口。
+"""语义色解析与 AntD 变体派生的唯一入口。
 
 组件不再各自维护 ``ComponentType → 主题 token`` 映射：
 
@@ -7,8 +7,8 @@
   Alert → ``info``、Text → ``default_color``）。
 - ``resolve_type_color``：类型 → 当前主题的基色。
 - ``resolve_color``：实例具体值（``color``）优先于类型派生值。
-- ``make_variants``：按 EP 规则派生 ``light3/5/7/8/9`` 与 ``dark2``，
-  与 ``Theme._derive()`` 的暗色/亮色混合策略保持一致。
+- ``make_variants``：基于 AntD ``generate_palette`` 从任意基色派生 map roles
+  （自定义 ``color=`` 路径）；``light3/5/7/8/9`` / ``dark2`` 为过渡别名。
 
 所有函数都在调用时读取 ``theme_manager.current_theme``，主题切换即时生效。
 """
@@ -16,7 +16,7 @@
 from typing import NamedTuple, Optional, cast
 
 from ..core import Color
-from ..theme import Theme, theme_manager
+from ..theme import Theme, generate_palette, theme_manager
 from .enums import ComponentType
 
 _TYPE_TOKEN = {
@@ -31,9 +31,19 @@ _TYPE_TOKEN = {
 
 
 class SemanticVariants(NamedTuple):
-    """语义基色及其 EP 状态变体（X_lightN / X_dark2）。"""
+    """语义基色及其 AntD map roles（附过渡期 EP 别名）。"""
 
     base: Color
+    bg: Color
+    bg_hover: Color
+    border: Color
+    border_hover: Color
+    hover: Color
+    active: Color
+    text_hover: Color
+    text: Color
+    text_active: Color
+    # deprecated EP 别名（T12a 删除）
     light3: Color
     light5: Color
     light7: Color
@@ -79,11 +89,14 @@ def resolve_color(
 
 
 def make_variants(base: Color, *, theme: Optional[Theme] = None) -> SemanticVariants:
-    """按 EP 规则从任意基色派生状态变体。
+    """按 AntD 色板算法从任意基色派生 map roles。
 
-    - 亮色主题：light-N 向白混合 N/10，dark2 向黑混合 20%；
-    - 暗色主题：light-N 向 ``bg_container`` 混合，dark2 向白混合 20%
-      （与 ``Theme._derive()`` 的行为一致）。
+    - 亮色主题：``generate_palette(base, is_dark=False)``；
+    - 暗色主题：AntD dark 色板（与 ``#141414`` 混合并按 dark 索引映射）。
+
+    ``base`` 保持调用方传入的原始颜色（实例 ``color=`` 精确覆盖）；
+    其余角色取 AntD 色板。``light3/5/7/8/9`` / ``dark2`` 为过渡别名：
+    light3=hover、light5=border、light7/8=border_hover、light9=bg、dark2=active。
 
     Args:
         base: 基色。
@@ -91,21 +104,25 @@ def make_variants(base: Color, *, theme: Optional[Theme] = None) -> SemanticVari
             resolver / metrics 应显式传入，避免隐含全局读取。
     """
     theme = theme or theme_manager.current_theme
-    if theme.is_dark:
-        tint = theme.bg_container
-        shade = theme.white
-    else:
-        tint = theme.white
-        shade = theme.black
+    palette = generate_palette(base.to_hex(), is_dark=theme.is_dark)
 
     return SemanticVariants(
         base=base,
-        light3=base.mix(tint, 0.3),
-        light5=base.mix(tint, 0.5),
-        light7=base.mix(tint, 0.7),
-        light8=base.mix(tint, 0.8),
-        light9=base.mix(tint, 0.9),
-        dark2=base.mix(shade, 0.2),
+        bg=palette[1],
+        bg_hover=palette[2],
+        border=palette[3],
+        border_hover=palette[4],
+        hover=palette[5],
+        active=palette[7],
+        text_hover=palette[8],
+        text=palette[9],
+        text_active=palette[10],
+        light3=palette[5],
+        light5=palette[3],
+        light7=palette[4],
+        light8=palette[4],
+        light9=palette[1],
+        dark2=palette[7],
     )
 
 

@@ -65,12 +65,12 @@ class TestEffectiveColorDynamic:
         # EP 语义：el-text 默认色 = text-color-regular（default_color）
         assert t.effective_color == theme_manager.current_theme.default_color
 
-    def test_tag_preset_uses_ep_light_tokens(self):
+    def test_tag_preset_uses_antd_map_tokens(self):
         tag = Tag(text="x", type=ComponentType.PRIMARY)
         colors = tag._get_colors()
-        # EP light 效果：bg = X_light9、border = X_light8、text = X
-        assert colors["border"] == theme_manager.current_theme.primary_light8
-        assert colors["bg"] == theme_manager.current_theme.primary_light9
+        # 预设 Tag：bg = colorPrimaryBg、border = 浅一档边框、text = colorPrimary
+        assert colors["border"] == theme_manager.current_theme.primary_border_hover
+        assert colors["bg"] == theme_manager.current_theme.primary_bg
         assert colors["text"] == theme_manager.current_theme.primary
 
     def test_checkbox_effective_color_follows_theme(self):

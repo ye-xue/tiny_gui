@@ -40,12 +40,12 @@ class SeedTokens:
     name: str = "light"
     is_dark: bool = False
 
-    # 颜色种子（5 个，默认值对齐 Element Plus 调色板）
-    color_primary: str = "#409EFF"
-    color_success: str = "#67C23A"
-    color_warning: str = "#E6A23C"
-    color_error: str = "#F56C6C"
-    color_info: str = "#909399"
+    # 颜色种子（5 个，默认值对齐 Ant Design v6）
+    color_primary: str = "#1677ff"
+    color_success: str = "#52c41a"
+    color_warning: str = "#faad14"
+    color_error: str = "#ff4d4f"
+    color_info: str = "#1677ff"
 
     # 中性色种子
     color_bg_base: str = "#FFFFFF"
@@ -72,9 +72,66 @@ class SeedTokens:
 
 
 class Theme:
-    """主题：从 seeds 自动生成所有派生 token，扁平属性。"""
+    """主题：从 seeds 生成 AntD map token + Alias token，扁平属性。"""
 
-    # === EP 状态变体 token（_derive() 中循环生成；注解供 mypy 与 IDE）===
+    # === 语义 map token（_derive 赋值；注解供 mypy 与 IDE）===
+    primary: Color
+    primary_bg: Color
+    primary_bg_hover: Color
+    primary_border: Color
+    primary_border_hover: Color
+    primary_hover: Color
+    primary_active: Color
+    primary_text_hover: Color
+    primary_text: Color
+    primary_text_active: Color
+
+    success: Color
+    success_bg: Color
+    success_bg_hover: Color
+    success_border: Color
+    success_border_hover: Color
+    success_hover: Color
+    success_active: Color
+    success_text_hover: Color
+    success_text: Color
+    success_text_active: Color
+
+    warning: Color
+    warning_bg: Color
+    warning_bg_hover: Color
+    warning_border: Color
+    warning_border_hover: Color
+    warning_hover: Color
+    warning_active: Color
+    warning_text_hover: Color
+    warning_text: Color
+    warning_text_active: Color
+
+    info: Color
+    info_bg: Color
+    info_bg_hover: Color
+    info_border: Color
+    info_border_hover: Color
+    info_hover: Color
+    info_active: Color
+    info_text_hover: Color
+    info_text: Color
+    info_text_active: Color
+
+    error: Color
+    error_bg: Color
+    error_bg_hover: Color
+    error_bg_active: Color
+    error_border: Color
+    error_border_hover: Color
+    error_hover: Color
+    error_active: Color
+    error_text_hover: Color
+    error_text: Color
+    error_text_active: Color
+
+    # === EP 状态变体别名（T12a 删除；当前映射到 AntD map roles）===
     primary_light3: Color
     primary_light5: Color
     primary_light7: Color
@@ -105,38 +162,6 @@ class Theme:
     info_light8: Color
     info_light9: Color
     info_dark2: Color
-
-    # === 同构语义色组（_assign_semantic 赋值；注解供 mypy 与 IDE）===
-    success: Color
-    success_bg: Color
-    success_bg_hover: Color
-    success_border: Color
-    success_border_hover: Color
-    success_hover: Color
-    success_active: Color
-    success_text_hover: Color
-    success_text: Color
-    success_text_active: Color
-    warning: Color
-    warning_bg: Color
-    warning_bg_hover: Color
-    warning_border: Color
-    warning_border_hover: Color
-    warning_hover: Color
-    warning_active: Color
-    warning_text_hover: Color
-    warning_text: Color
-    warning_text_active: Color
-    info: Color
-    info_bg: Color
-    info_bg_hover: Color
-    info_border: Color
-    info_border_hover: Color
-    info_hover: Color
-    info_active: Color
-    info_text_hover: Color
-    info_text: Color
-    info_text_active: Color
 
     # === default 类型专属系列 ===
     default_color: Color
@@ -190,13 +215,13 @@ class Theme:
                 value = Color.from_hex(value)
             setattr(self, key, value)
 
-    def _assign_semantic(self, prefix: str, palette) -> None:
-        """赋值同构语义色组（success / warning / info 共用同一 token 布局）。"""
+    def _assign_semantic(self, prefix: str, palette, *, hover_index: int = 4) -> None:
+        """赋值同构 AntD map token 组（success / warning / info 共用布局）。"""
         setattr(self, f"{prefix}_bg", palette[1])
         setattr(self, f"{prefix}_bg_hover", palette[2])
         setattr(self, f"{prefix}_border", palette[3])
         setattr(self, f"{prefix}_border_hover", palette[4])
-        setattr(self, f"{prefix}_hover", palette[4])
+        setattr(self, f"{prefix}_hover", palette[hover_index])
         setattr(self, prefix, palette[6])
         setattr(self, f"{prefix}_active", palette[7])
         setattr(self, f"{prefix}_text_hover", palette[8])
@@ -206,15 +231,21 @@ class Theme:
     def _derive(self):
         seeds = self._seeds
 
-        # === 颜色色板生成 ===
-        primary = generate_palette(seeds.color_primary)
-        success = generate_palette(seeds.color_success)
-        warning = generate_palette(seeds.color_warning)
-        error = generate_palette(seeds.color_error)
-        info = generate_palette(seeds.color_info)
-        neutral = generate_neutral_palette(seeds.color_bg_base, seeds.color_text_base)
+        # === 颜色色板生成（AntD generate / darkAlgorithm）===
+        primary = generate_palette(seeds.color_primary, is_dark=seeds.is_dark)
+        success = generate_palette(seeds.color_success, is_dark=seeds.is_dark)
+        warning = generate_palette(seeds.color_warning, is_dark=seeds.is_dark)
+        error = generate_palette(seeds.color_error, is_dark=seeds.is_dark)
+        info = generate_palette(seeds.color_info, is_dark=seeds.is_dark)
+        neutral = generate_neutral_palette(
+            seeds.color_bg_base,
+            seeds.color_text_base,
+            is_dark=seeds.is_dark,
+        )
 
-        # === Primary 系列（10 个语义 token）===
+        # === Primary 系列（AntD colorPrimary* map tokens）===
+        self.primary_bg = primary[1]
+        self.primary_bg_hover = primary[2]
         self.primary_border = primary[3]
         self.primary_border_hover = primary[4]
         self.primary_hover = primary[5]
@@ -223,26 +254,21 @@ class Theme:
         self.primary_text_hover = primary[8]
         self.primary_text = primary[9]
         self.primary_text_active = primary[10]
+        if seeds.is_dark:
+            # AntD darkAlgorithm：选中面使用 primaryBorder 系列
+            self.primary_bg = self.primary_border
+            self.primary_bg_hover = self.primary_border_hover
 
         # === Success / Warning / Info 系列（同构 token 布局）===
         self._assign_semantic("success", success)
         self._assign_semantic("warning", warning)
         self._assign_semantic("info", info)
 
-        # === Error 系列（含 bg_active / hover 的差异槽位）===
-        self.error_bg = error[1]
-        self.error_bg_hover = error[2]
+        # === Error 系列（hover 使用 palette[5]，与 AntD colorErrorHover 一致）===
+        self._assign_semantic("error", error, hover_index=5)
         self.error_bg_active = error[3]
-        self.error_border = error[3]
-        self.error_border_hover = error[4]
-        self.error_hover = error[5]
-        self.error = error[6]
-        self.error_active = error[7]
-        self.error_text_hover = error[8]
-        self.error_text = error[9]
-        self.error_text_active = error[10]
 
-        # === 中性色 ===
+        # === 中性色（AntD generateNeutralColorPalettes）===
         self.text = neutral["text"]
         self.text_secondary = neutral["text_secondary"]
         self.text_tertiary = neutral["text_tertiary"]
@@ -259,7 +285,7 @@ class Theme:
         self.bg_layout = neutral["bg_layout"]
         self.bg_container = neutral["bg_container"]
         self.bg_elevated = neutral["bg_elevated"]
-        self.bg_spotlight = alpha(seeds.color_text_base, 0.85)
+        self.bg_spotlight = neutral["bg_spotlight"]
         self.bg_mask = alpha("#000000", 0.45)
         # 代码/终端表面（Console、代码块等消费）：两个主题下均为深色表面
         # 亮色主题 = 背景基色混入 88% 文字色（≈ #1F1F1F）；
@@ -271,49 +297,36 @@ class Theme:
 
         self.border = neutral["border"]
         self.border_secondary = neutral["border_secondary"]
-        self.border_disabled = neutral["border"]
-        # EP 的 border-color-light（约 #E4E7ED）：比 border 更浅一档
+        self.border_disabled = neutral["border_disabled"]
+        # 比 border 更浅一档（过渡期 token，T11/T12a 再收敛）
         self.border_light = mix(seeds.color_bg_base, seeds.color_text_base, 0.10)
 
         self.white = Color.from_hex("#FFFFFF")
         self.black = Color.from_hex("#000000")
 
-        # === EP 状态变体 token（对齐 element-plus --el-color-X-light-3/5/7/8/9 / dark-2）===
-        # 亮色主题：light-N 向白色混合 N/10、dark-2 向黑色混合 20%；
-        # 暗色主题：light-N 向 bg_base 混合、dark-2 向白色混合（对齐 EP 暗色主题行为）。
-        if seeds.is_dark:
-            tint = Color.from_hex(seeds.color_bg_base)
-            shade = self.white
-        else:
-            tint = self.white
-            shade = self.black
-        for palette, prefix in (
-            (primary, "primary"),
-            (success, "success"),
-            (warning, "warning"),
-            (error, "error"),
-            (info, "info"),
-        ):
-            base = palette[6]
-            for level, weight in ((3, 0.3), (5, 0.5), (7, 0.7), (8, 0.8), (9, 0.9)):
-                setattr(self, f"{prefix}_light{level}", base.mix(tint, weight))
-            setattr(self, f"{prefix}_dark2", base.mix(shade, 0.2))
+        # === EP 状态变体别名（deprecated；T12a 删除）===
+        # 结构阶段组件仍读取这些名字；这里把它们映射到 AntD map roles，
+        # 保证 T10 切换后组件自动获得 AntD 派生值，T11 再改为显式角色名。
+        for prefix in ("primary", "success", "warning", "error", "info"):
+            setattr(self, f"{prefix}_light3", getattr(self, f"{prefix}_hover"))
+            setattr(self, f"{prefix}_light5", getattr(self, f"{prefix}_border"))
+            setattr(self, f"{prefix}_light7", getattr(self, f"{prefix}_border_hover"))
+            setattr(self, f"{prefix}_light8", getattr(self, f"{prefix}_border_hover"))
+            setattr(self, f"{prefix}_light9", getattr(self, f"{prefix}_bg"))
+            setattr(self, f"{prefix}_dark2", getattr(self, f"{prefix}_active"))
 
-        # 选中面统一走 light9（EP 选中语义）；HSV 色板浅色端（primary[1]）饱和度过高，
-        # 白字/primary 文字在其上对比度不足，不再用作任何背景。
-        self.primary_bg = self.primary_light9
         # 文本/区间选区强调色：半透明 primary，兼容亮/暗两套底色的文字可读性
         self.text_selection_bg = self.primary.with_alpha(60)
 
-        # === default 类型专属系列（对齐 EP 默认按钮：中性色 + primary 着色状态）===
-        self.default_color = self.text_secondary  # EP text-color-regular
-        self.default_bg = self.bg_container  # EP fill-color-blank
-        self.default_border = self.border  # EP border-color
+        # === default 类型专属系列（T12b 归位到 ButtonColors）===
+        self.default_color = self.text_secondary
+        self.default_bg = self.bg_container
+        self.default_border = self.border
         self.default_hover_color = self.primary
-        self.default_hover_bg = self.primary_light9
-        self.default_hover_border = self.primary_light7
+        self.default_hover_bg = self.primary_bg
+        self.default_hover_border = self.primary_border_hover
         self.default_active_color = self.primary
-        self.default_active_bg = self.primary_light9
+        self.default_active_bg = self.primary_bg
         self.default_active_border = self.primary
         self.default_disabled_color = self.text_disabled
         self.default_disabled_bg = self.bg_container

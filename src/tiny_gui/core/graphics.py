@@ -16,6 +16,7 @@ platform/rendering.py 通过 TYPE_CHECKING 守卫引用这些类型（仅用于�
 运行时不再暴露值类型，杜绝从 platform 层导入值类型。
 """
 
+import math
 from functools import lru_cache
 from typing import Any, List, Optional, Tuple, Union, final
 
@@ -280,9 +281,9 @@ class Color:
             r1, g1, b1 = c, 0.0, x
 
         return cls(
-            max(0, min(255, int(round((r1 + m) * 255)))),
-            max(0, min(255, int(round((g1 + m) * 255)))),
-            max(0, min(255, int(round((b1 + m) * 255)))),
+            max(0, min(255, int(math.floor((r1 + m) * 255 + 0.5)))),
+            max(0, min(255, int(math.floor((g1 + m) * 255 + 0.5)))),
+            max(0, min(255, int(math.floor((b1 + m) * 255 + 0.5)))),
             a,
         )
 

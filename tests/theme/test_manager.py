@@ -12,7 +12,7 @@ class TestSeedTokens:
         seeds = SeedTokens()
         assert seeds.name == "light"
         assert seeds.is_dark is False
-        assert seeds.color_primary == "#409EFF"
+        assert seeds.color_primary == "#1677ff"
         assert seeds.border_radius == 6
         assert seeds.font_size_base == 14
 
@@ -77,7 +77,7 @@ class TestTheme:
         light = Theme(SeedTokens(name="light", is_dark=False))
         dark = Theme(SeedTokens(
             name="dark", is_dark=True,
-            color_bg_base="#141414",
+            color_bg_base="#000000",
             color_text_base="#FFFFFF",
         ))
         assert light.text != dark.text
@@ -121,7 +121,7 @@ class TestTheme:
         overridden = Theme(SeedTokens(overrides={"primary": "#FF0000"}))
         assert overridden.primary == Color.from_hex("#FF0000")
         # 派生链仍基于种子计算，不随最终覆盖重算
-        assert overridden.primary_light9 == baseline.primary_light9
+        assert overridden.primary_bg == baseline.primary_bg
         assert overridden.default_hover_bg == baseline.default_hover_bg
 
     def test_seed_change_recomputes_derived_tokens(self):
@@ -129,8 +129,8 @@ class TestTheme:
         baseline = Theme(SeedTokens())
         themed = Theme(SeedTokens(color_primary="#FF0000"))
         assert themed.primary == Color.from_hex("#FF0000")
-        assert themed.primary_light9 != baseline.primary_light9
-        assert themed.default_hover_bg == themed.primary_light9
+        assert themed.primary_bg != baseline.primary_bg
+        assert themed.default_hover_bg == themed.primary_bg
 
     def test_overrides_unknown_token_raises(self):
         with pytest.raises(ValueError, match="priamry"):

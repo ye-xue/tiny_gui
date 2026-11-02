@@ -1,5 +1,5 @@
 from tiny_gui.core import Color
-from tiny_gui.theme import theme_manager
+from tiny_gui.theme import generate_palette, theme_manager
 from tiny_gui.ui import BoxConstraints, Button
 from tiny_gui.ui.enums import ComponentType
 
@@ -216,17 +216,18 @@ def test_button_state_colors_only_text():
     assert btn._get_state_colors() == (None, None, theme.text_disabled)
 
 
-def test_button_state_colors_custom_color_uses_ep_ratios():
-    """自定义 color 按 EP 比例现算（light3=混白30%，dark2=混黑20%）"""
+def test_button_state_colors_custom_color_uses_antd_algorithm():
+    """自定义 color 按 AntD 色板派生（hover=palette[5]，active=palette[7]）。"""
     theme = theme_manager.current_theme
     c = Color.from_hex("#123456")
+    palette = generate_palette(c.to_hex(), is_dark=theme.is_dark)
     btn = Button(text="x", type=ComponentType.PRIMARY, color=c)
     assert btn._get_state_colors() == (c, c, theme.white)
     btn._hovered = True
-    assert btn._get_state_colors() == (c.mix(theme.white, 0.3), c.mix(theme.white, 0.3), theme.white)
+    assert btn._get_state_colors() == (palette[5], palette[5], theme.white)
     btn._hovered = False
     btn._pressed = True
-    assert btn._get_state_colors() == (c.mix(theme.black, 0.2), c.mix(theme.black, 0.2), theme.white)
+    assert btn._get_state_colors() == (palette[7], palette[7], theme.white)
 
 
 def test_button_state_colors_all_semantic_types():

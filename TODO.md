@@ -138,7 +138,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T7 | 迁移 Button（结构阶段，EP 值不变） | T3, T4 | `[x]` |
 | T8 | 选中面统一 + 消费纪律测试 | T7 | `[x]` |
 | T9 | 组件级覆盖 API（颜色 + 尺寸/间距） | T3, T4, T7 | `[x]` |
-| T10 | AntD 种子 / map token / `darkAlgorithm` 移植 + 参考值测试 | T9 | `[ ]` |
+| T10 | AntD 种子 / map token / `darkAlgorithm` 移植 + 参考值测试 | T9 | `[x]` |
 | T11 | 组件状态规格对齐 AntD + 视觉基线更新 | T10 | `[ ]` |
 | T12a | 删除 EP ramp + 死语义族 + 旧间距别名（0.9） | T11 | `[ ]` |
 | T12b | 组件专属 token 归位：Button / Tag / Alert（0.9） | T12a | `[ ]` |
@@ -424,6 +424,8 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - AntD 参考值测试全绿（light/dark）；自定义种子派生测试全绿。
 - 结构阶段的 EP parity 测试在本任务中按设计更新为 AntD 期望值（不得同时保留两套期望）。
 - 记录 pytest 实测数量。
+
+**完成（2026-11-02）**：默认种子切换为 AntD v6；`generate_palette` / `generate_neutral_palette` 移植 `@ant-design/colors` v8 + `darkAlgorithm`（含 HSV 四舍五入对齐）；Theme 暴露 AntD map token 与 `primary_bg` / `primary_bg_hover`，暗色 primary bg 使用 border override；`make_variants` 改为 AntD 色板。新增 `tests/theme/test_antd_reference.py`（light/dark/custom 逐 token）；EP parity/旧测试一次性更新为 AntD 期望。新增 `docs/MIGRATION_0.9.md` 与 CHANGELOG 记录。全量 pytest 7157 passed, 18 skipped（mypy 217 files）。
 
 ---
 

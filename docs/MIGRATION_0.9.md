@@ -1,0 +1,94 @@
+# 0.8 → 0.9 迁移指南（主题 token 四层模型 + AntD 视觉）
+
+> 状态：进行中（T10 已完成；T12a–T12d 的删除项在完成后补齐对照表）
+> 依据：[ADR 0006](adr/0006-theme-token-layers.md)
+
+## 1. 默认视觉切换：Element Plus → Ant Design v6
+
+0.9 起默认种子改为 Ant Design v6 默认值。若需要保留旧品牌色，用种子覆盖：
+
+```python
+from tiny_gui.theme import SeedTokens, Theme, theme_manager
+
+theme_manager.register(
+    Theme(
+        SeedTokens(
+            name="legacy",
+            color_primary="#409EFF",
+            color_success="#67C23A",
+            color_warning="#E6A23C",
+            color_error="#F56C6C",
+            color_info="#909399",
+        )
+    )
+)
+theme_manager.set_theme("legacy")
+```
+
+| 种子 | 0.8 | 0.9 |
+|:---|:---|:---|
+| `color_primary` | `#409EFF` | `#1677ff` |
+| `color_success` | `#67C23A` | `#52c41a` |
+| `color_warning` | `#E6A23C` | `#faad14` |
+| `color_error` | `#F56C6C` | `#ff4d4f` |
+| `color_info` | `#909399` | `#1677ff`（同 primary） |
+
+**注意**：色板算法同时从 EP 混合公式切换为 `@ant-design/colors` v8 /
+`darkAlgorithm`。即使种子不变，派生出的 hover / active / 边框色也会不同。
+
+## 2. Map token 改为 AntD 语义
+
+`Theme` 上的语义色角色改为 AntD map token 名称：
+
+```text
+X_bg / X_bg_hover / X_border / X_border_hover /
+X_hover / X_active / X_text_hover / X_text / X_text_active
+```
+
+- `primary_bg` = AntD `colorPrimaryBg`（不再等于 EP `light9`；暗色主题下
+  AntD 会把它设为 `primary_border`）。
+- `generate_palette(base_color, is_dark=...)`：返回 AntD 10 级色板映射
+  （1..10，基色位于 6）；`generate_neutral_palette(..., is_dark=...)` 返回
+  AntD 中性色板。
+- 自定义暗色主题：`color_bg_base` 应设为 `#000000`（AntD darkAlgorithm 默认），
+  才能得到 `bg_container #141414` / `bg_elevated #1F1F1F` 等参考值。
+
+## 3. 组件级覆盖（新增）
+
+0.9 新增 `SeedTokens(components=...)`，颜色与尺寸/间距统一按组件覆盖：
+
+```python
+SeedTokens(
+    components={
+        "Button": {"bg": "#1677ff", "height": 40, "padding_x": 20},
+        "Tag": {"height": 24},
+        "Alert": {"bg": "#e6f4ff"},
+    }
+)
+```
+
+- 优先级：实例参数 > 组件覆盖 > size 档位 / 类型默认。
+- 颜色接受 `Color` 或 `"#RRGGBB"`；尺寸接受 `int` / `float`（非 bool、有限、≥ 0）。
+- 未知组件 / 未知 key / 类型错误抛 `ValueError`。
+
+## 4. 弃用与删除（T12a–T12d）
+
+以下项目在 0.9 发布前删除；当前已标记为 deprecated：
+
+| 旧 token / API | 替代 | 状态 |
+|:---|:---|:---|
+| `X_light3/5/7/8/9`、`X_dark2` | `X_hover` / `X_border` / `X_border_hover` / `X_bg` / `X_active` | T12a 删除 |
+| 无消费者的旧语义 token | AntD map token（按消费者审计） | T12a 删除 |
+| `padding_*` / `margin_*` | `spacing_*` | T12a 删除 |
+| `Theme.default_*` | `components={"Button": {...}}` | T12b 删除 |
+| `Theme.tag_height*` / `tag_close_size` / `alert_padding_*` | Tag / Alert metrics schema | T12b 删除 |
+| `Theme.checkbox_size*` 等控制组件 token | `components={"<组件>": {...}}` | T12c 删除 |
+| `Theme.menu_item_height` 等其余组件 token | 各自 metrics schema | T12d 删除 |
+
+> 旧 token → 新覆盖 key 的逐项对照表在 T12b–T12d 完成后补入本节。
+
+## 5. 未变化的部分
+
+- light / dark 主题切换机制不变：仍按注册名 `theme_manager.set_theme(name)`。
+- 主题切换后组件颜色/尺寸继续在 render/layout 时动态解析，不做导入时缓存。
+- 布局容器的显式几何值（width/height/gap）不做全量令牌化（ADR 0006 D9）。

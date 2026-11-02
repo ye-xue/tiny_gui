@@ -9,7 +9,7 @@ import itertools
 import pytest
 
 from tiny_gui.core import Color
-from tiny_gui.theme import SeedTokens, Theme, theme_manager
+from tiny_gui.theme import SeedTokens, Theme, generate_palette, theme_manager
 from tiny_gui.ui import Button, Tag
 from tiny_gui.ui._component_tokens import alert_colors, button_colors, tag_colors
 from tiny_gui.ui._metrics import control_metrics, tag_metrics
@@ -96,7 +96,7 @@ def test_button_color_override(make_theme):
     assert hover.text == theme.white
 
     active = button_colors(theme, ComponentType.PRIMARY, state="active")
-    assert active.bg == theme.primary_dark2
+    assert active.bg == theme.primary_active
 
     btn = Button(text="x", type=ComponentType.PRIMARY)
     assert btn._get_state_colors() == (
@@ -150,7 +150,7 @@ def test_tag_color_override(make_theme):
 def test_tag_instance_color_beats_component_override(make_theme):
     theme = make_theme({"Tag": {"bg": "#123456"}})
     colors = tag_colors(theme, ComponentType.PRIMARY, custom_color=CUSTOM)
-    assert colors.bg == CUSTOM.mix(theme.white, 0.9)
+    assert colors.bg == generate_palette(CUSTOM.to_hex(), is_dark=theme.is_dark)[1]
     assert colors.bg != Color.from_hex("#123456")
 
 
@@ -217,5 +217,5 @@ def test_no_overrides_matches_default(make_theme):
     theme = make_theme(None)
     colors = button_colors(theme, ComponentType.PRIMARY, state="normal")
     assert colors.bg == theme.primary
-    assert tag_colors(theme, ComponentType.PRIMARY).bg == theme.primary_light9
-    assert alert_colors(theme, ComponentType.INFO).bg == theme.info_light9
+    assert tag_colors(theme, ComponentType.PRIMARY).bg == theme.primary_bg
+    assert alert_colors(theme, ComponentType.INFO).bg == theme.info_bg

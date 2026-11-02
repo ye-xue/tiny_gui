@@ -115,17 +115,18 @@ class TestTagEffects:
         assert colors["bg"] == theme_manager.current_theme.primary
         assert colors["text"] == theme_manager.current_theme.white
 
-    def test_custom_color_light_mix(self):
-        """自定义 color 按比例现算：bg=混白90% / border=混白80%"""
+    def test_custom_color_antd_palette(self):
+        """自定义 color 按 AntD 色板派生：bg=palette[1] / border=palette[4]"""
         from tiny_gui.core import Color
-        from tiny_gui.theme import theme_manager
+        from tiny_gui.theme import generate_palette, theme_manager
 
         c = Color.from_hex("#123456")
         theme = theme_manager.current_theme
+        palette = generate_palette(c.to_hex(), is_dark=theme.is_dark)
         t = Tag(text="x", color=c)
         colors = t._get_colors()
-        assert colors["bg"] == c.mix(theme.white, 0.9)
-        assert colors["border"] == c.mix(theme.white, 0.8)
+        assert colors["bg"] == palette[1]
+        assert colors["border"] == palette[4]
         assert colors["text"] == c
 
     def test_close_hover_bg(self):

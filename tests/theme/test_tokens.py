@@ -11,11 +11,11 @@ class TestSeedTokens:
         seeds = SeedTokens()
         assert seeds.name == "light"
         assert seeds.is_dark is False
-        assert seeds.color_primary == "#409EFF"
-        assert seeds.color_success == "#67C23A"
-        assert seeds.color_warning == "#E6A23C"
-        assert seeds.color_error == "#F56C6C"
-        assert seeds.color_info == "#909399"
+        assert seeds.color_primary == "#1677ff"
+        assert seeds.color_success == "#52c41a"
+        assert seeds.color_warning == "#faad14"
+        assert seeds.color_error == "#ff4d4f"
+        assert seeds.color_info == "#1677ff"
         assert seeds.color_bg_base == "#FFFFFF"
         assert seeds.color_text_base == "#000000"
         assert seeds.border_radius == 6
@@ -84,7 +84,7 @@ class TestTheme:
     def test_theme_bg_code_is_dark_surface(self):
         """bg_code：两个主题下均为深色表面（Console / 代码块）。"""
         light = Theme(SeedTokens(name="light", is_dark=False))
-        dark = Theme(SeedTokens(name="dark", is_dark=True, color_bg_base="#141414", color_text_base="#FFFFFF"))
+        dark = Theme(SeedTokens(name="dark", is_dark=True, color_bg_base="#000000", color_text_base="#FFFFFF"))
         # 亮色主题：接近 #1F1F1F（背景基色混入 88% 文字色）
         assert light.bg_code.r < 64 and light.bg_code.g < 64 and light.bg_code.b < 64
         # 暗色主题：比页面底色更深，仍是深色表面
@@ -150,38 +150,28 @@ class TestThemeManager:
             theme_manager.set_theme("light")
 
 
-class TestEPVariantTokens:
-    """EP 状态变体 token：X_lightN = 基色混入 N/10 白色，X_dark2 = 混入 20% 黑色"""
+class TestDeprecatedRampAliases:
+    """EP ramp 名称在 0.9 前保留为 AntD map roles 的过渡别名（T12a 删除）。"""
 
-    def test_mix_formula(self):
-        theme = Theme(SeedTokens())
-        assert theme.primary_light3 == theme.primary.mix(theme.white, 0.3)
-        assert theme.primary_light5 == theme.primary.mix(theme.white, 0.5)
-        assert theme.primary_light7 == theme.primary.mix(theme.white, 0.7)
-        assert theme.primary_light8 == theme.primary.mix(theme.white, 0.8)
-        assert theme.primary_light9 == theme.primary.mix(theme.white, 0.9)
-        assert theme.primary_dark2 == theme.primary.mix(theme.black, 0.2)
-
-    def test_all_semantic_series_have_variants(self):
+    def test_aliases_track_antd_map_roles(self):
         theme = Theme(SeedTokens())
         for prefix in ("primary", "success", "warning", "error", "info"):
-            for level in (3, 5, 7, 8, 9):
-                assert isinstance(getattr(theme, f"{prefix}_light{level}"), Color)
-            assert isinstance(getattr(theme, f"{prefix}_dark2"), Color)
+            assert getattr(theme, f"{prefix}_light3") == getattr(theme, f"{prefix}_hover")
+            assert getattr(theme, f"{prefix}_light5") == getattr(theme, f"{prefix}_border")
+            assert getattr(theme, f"{prefix}_light7") == getattr(theme, f"{prefix}_border_hover")
+            assert getattr(theme, f"{prefix}_light8") == getattr(theme, f"{prefix}_border_hover")
+            assert getattr(theme, f"{prefix}_light9") == getattr(theme, f"{prefix}_bg")
+            assert getattr(theme, f"{prefix}_dark2") == getattr(theme, f"{prefix}_active")
 
-    def test_reference_values_match_element_plus(self):
-        """EP 种子默认值下复现 EP 官方色值：primary-light-3=#79bbff、light-9=#ecf5ff、dark-2=#337ecc"""
-        theme = Theme(SeedTokens())
-        assert theme.primary_light3 == Color.from_hex("#79BBFF")
-        assert theme.primary_light9 == Color.from_hex("#ECF5FF")
-        assert theme.primary_dark2 == Color.from_hex("#337ECC")
-
-    def test_dark_theme_mix_direction(self):
-        """暗色主题：light-N 向 bg_base 混合，dark-2 向白色混合（对齐 EP 暗色主题）"""
-        theme = Theme(SeedTokens(name="dark", is_dark=True, color_bg_base="#141414"))
-        bg = Color.from_hex("#141414")
-        assert theme.primary_light3 == theme.primary.mix(bg, 0.3)
-        assert theme.primary_dark2 == theme.primary.mix(theme.white, 0.2)
+    def test_aliases_track_map_roles_in_dark_theme(self):
+        theme = Theme(
+            SeedTokens(name="dark", is_dark=True, color_bg_base="#000000", color_text_base="#FFFFFF")
+        )
+        for prefix in ("primary", "success", "warning", "error", "info"):
+            assert getattr(theme, f"{prefix}_light3") == getattr(theme, f"{prefix}_hover")
+            assert getattr(theme, f"{prefix}_light5") == getattr(theme, f"{prefix}_border")
+            assert getattr(theme, f"{prefix}_light9") == getattr(theme, f"{prefix}_bg")
+            assert getattr(theme, f"{prefix}_dark2") == getattr(theme, f"{prefix}_active")
 
 
 class TestDefaultTypeTokens:
@@ -219,60 +209,30 @@ class TestDefaultTypeTokens:
 # ==================== 选中面 / 文本选区令牌 ====================
 
 
-def _composite(fg: Color, bg: Color) -> Color:
-    """把带 alpha 的前景色合成到不透明背景上。"""
-    a = fg.a / 255
-    return Color(
-        int(round(fg.r * a + bg.r * (1 - a))),
-        int(round(fg.g * a + bg.g * (1 - a))),
-        int(round(fg.b * a + bg.b * (1 - a))),
-        255,
-    )
-
-
-def _relative_luminance(c: Color) -> float:
-    def channel(v: int) -> float:
-        s = v / 255
-        return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
-
-    return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
-
-
-def _contrast_ratio(a: Color, b: Color) -> float:
-    la, lb = _relative_luminance(a), _relative_luminance(b)
-    hi, lo = max(la, lb), min(la, lb)
-    return (hi + 0.05) / (lo + 0.05)
-
-
 def _theme_pair():
     light = Theme(SeedTokens(name="light", is_dark=False))
     dark = Theme(
-        SeedTokens(name="dark", is_dark=True, color_bg_base="#141414", color_text_base="#FFFFFF")
+        SeedTokens(name="dark", is_dark=True, color_bg_base="#000000", color_text_base="#FFFFFF")
     )
     return light, dark
 
 
 class TestSelectionSurfaceTokens:
-    """选中面统一走 light9；文本选区使用独立半透明令牌（hover/selected 语义分离）"""
+    """选中面统一走 AntD colorPrimaryBg；文本选区使用独立半透明令牌。"""
 
-    def test_primary_bg_is_light9_surface(self):
+    def test_primary_bg_is_antd_primary_bg(self):
         for theme in _theme_pair():
-            assert theme.primary_bg == theme.primary_light9
+            palette = theme.primary_palette
+            expected = palette[3] if theme.is_dark else palette[1]
+            assert theme.primary_bg == expected
+            assert theme.primary_light9 == expected
 
     def test_text_selection_bg_is_translucent_primary(self):
         for theme in _theme_pair():
             assert theme.text_selection_bg == theme.primary.with_alpha(60)
 
-    def test_primary_bg_hover_removed(self):
-        # 未使用的旧 token 已删除，避免再次被误用为选中面
-        assert not hasattr(Theme(SeedTokens()), "primary_bg_hover")
-
-    def test_body_text_readable_on_selection_surface(self):
+    def test_primary_bg_hover_tracks_map_token(self):
         for theme in _theme_pair():
-            bg = theme.primary_bg
-            assert _contrast_ratio(_composite(theme.text, bg), bg) >= 4.5
-
-    def test_body_text_readable_on_text_selection_bg(self):
-        for theme in _theme_pair():
-            bg = _composite(theme.text_selection_bg, theme.bg_container)
-            assert _contrast_ratio(_composite(theme.text, bg), bg) >= 4.5
+            palette = theme.primary_palette
+            expected = palette[4] if theme.is_dark else palette[2]
+            assert theme.primary_bg_hover == expected

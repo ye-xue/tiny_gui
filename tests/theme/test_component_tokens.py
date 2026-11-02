@@ -10,7 +10,7 @@ from dataclasses import fields
 import pytest
 
 from tiny_gui.core import Color
-from tiny_gui.theme import SeedTokens, Theme, theme_manager
+from tiny_gui.theme import SeedTokens, Theme, generate_palette, theme_manager
 from tiny_gui.ui import Alert, Button, Tag
 from tiny_gui.ui._component_tokens import (
     COLOR_SCHEMAS,
@@ -157,20 +157,19 @@ def test_resolver_uses_explicit_theme_not_global():
 
 def test_make_variants_accepts_explicit_theme():
     current = theme_manager.current_theme
-    other = Theme(
-        SeedTokens(
-            name="_make_variants_theme_test",
-            is_dark=True,
-            overrides={"bg_container": "#010101", "white": "#FFFFFF"},
-        )
-    )
+    other = Theme(SeedTokens(name="_make_variants_theme_test", is_dark=True))
     base = Color.from_hex("#123456")
     variants = make_variants(base, theme=other)
-    assert variants.light9 == base.mix(Color.from_hex("#010101"), 0.9)
+    other_palette = generate_palette(base.to_hex(), is_dark=True)
+    assert variants.bg == other_palette[1]
+    assert variants.border == other_palette[3]
+    assert variants.hover == other_palette[5]
+    assert variants.active == other_palette[7]
+
     # 默认参数仍读取当前主题
-    assert make_variants(base).light9 == base.mix(
-        current.bg_container if current.is_dark else current.white, 0.9
-    )
+    current_palette = generate_palette(base.to_hex(), is_dark=current.is_dark)
+    assert make_variants(base).bg == current_palette[1]
+    assert make_variants(base).hover == current_palette[5]
 
 
 def test_invalid_state_raises():

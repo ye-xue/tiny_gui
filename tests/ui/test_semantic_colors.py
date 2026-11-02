@@ -5,7 +5,7 @@
 """
 
 from tiny_gui.core import Color
-from tiny_gui.theme import theme_manager
+from tiny_gui.theme import generate_palette, theme_manager
 from tiny_gui.ui import Alert, Button, Tag, Text
 from tiny_gui.ui._semantic_colors import (
     make_variants,
@@ -68,53 +68,53 @@ class TestMakeVariants:
     def test_semantic_color_matches_theme_tokens(self):
         original = theme_manager.current_theme
         try:
+            theme_manager.set_theme("light")
+            theme = theme_manager.current_theme
+            variants = make_variants(theme.primary)
+            assert variants.base == theme.primary
+            assert variants.bg == theme.primary_bg
+            assert variants.border == theme.primary_border
+            assert variants.border_hover == theme.primary_border_hover
+            assert variants.hover == theme.primary_hover
+            assert variants.active == theme.primary_active
+            assert variants.text == theme.primary_text
+        finally:
+            theme_manager.set_theme(original.name)
+
+    def test_custom_color_uses_antd_algorithm(self):
+        original = theme_manager.current_theme
+        custom = Color.from_hex("#123456")
+        try:
             for name in ("light", "dark"):
                 theme_manager.set_theme(name)
                 theme = theme_manager.current_theme
-                variants = make_variants(theme.primary)
-                assert variants.base == theme.primary
-                assert variants.light3 == theme.primary_light3
-                assert variants.light5 == theme.primary_light5
-                assert variants.light7 == theme.primary_light7
-                assert variants.light8 == theme.primary_light8
-                assert variants.light9 == theme.primary_light9
-                assert variants.dark2 == theme.primary_dark2
+                palette = generate_palette(custom.to_hex(), is_dark=theme.is_dark)
+                variants = make_variants(custom)
+                assert variants.base == custom
+                assert variants.bg == palette[1]
+                assert variants.bg_hover == palette[2]
+                assert variants.border == palette[3]
+                assert variants.border_hover == palette[4]
+                assert variants.hover == palette[5]
+                assert variants.active == palette[7]
+                assert variants.text_hover == palette[8]
+                assert variants.text == palette[9]
+                assert variants.text_active == palette[10]
         finally:
             theme_manager.set_theme(original.name)
 
-    def test_custom_color_uses_ep_ratios(self):
-        original = theme_manager.current_theme
-        custom = Color.from_hex("#123456")
-        try:
-            theme_manager.set_theme("light")
-            theme = theme_manager.current_theme
-            variants = make_variants(custom)
-            assert variants.light3 == custom.mix(theme.white, 0.3)
-            assert variants.light5 == custom.mix(theme.white, 0.5)
-            assert variants.light7 == custom.mix(theme.white, 0.7)
-            assert variants.light8 == custom.mix(theme.white, 0.8)
-            assert variants.light9 == custom.mix(theme.white, 0.9)
-            assert variants.dark2 == custom.mix(theme.black, 0.2)
-
-            theme_manager.set_theme("dark")
-            theme = theme_manager.current_theme
-            variants = make_variants(custom)
-            assert variants.light3 == custom.mix(theme.bg_container, 0.3)
-            assert variants.light9 == custom.mix(theme.bg_container, 0.9)
-            assert variants.dark2 == custom.mix(theme.white, 0.2)
-        finally:
-            theme_manager.set_theme(original.name)
-
-    def test_button_custom_color_dark_hover_uses_theme_tint(self):
-        """自定义 color 的暗色悬停变体与主题 token 使用同一 tint 规则。"""
+    def test_button_custom_color_dark_hover_uses_antd_palette(self):
+        """自定义 color 的暗色悬停与主题 token 使用同一 AntD dark 色板。"""
         original = theme_manager.current_theme
         custom = Color.from_hex("#123456")
         try:
             theme_manager.set_theme("dark")
             theme = theme_manager.current_theme
+            palette = generate_palette(custom.to_hex(), is_dark=True)
             btn = Button(text="x", type=ComponentType.PRIMARY, color=custom)
             btn._hovered = True
             bg, _, _ = btn._get_state_colors()
-            assert bg == custom.mix(theme.bg_container, 0.3)
+            assert bg == palette[5]
+            assert palette[5] != theme.bg_container
         finally:
             theme_manager.set_theme(original.name)

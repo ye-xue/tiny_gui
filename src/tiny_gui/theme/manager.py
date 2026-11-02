@@ -82,7 +82,7 @@ theme_manager.register(
         SeedTokens(
             name="dark",
             is_dark=True,
-            color_bg_base="#141414",
+            color_bg_base="#000000",
             color_text_base="#FFFFFF",
         )
     )
