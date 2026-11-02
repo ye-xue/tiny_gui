@@ -137,7 +137,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T6 | 迁移 Tag（结构阶段，EP 值不变） | T3, T4 | `[x]` |
 | T7 | 迁移 Button（结构阶段，EP 值不变） | T3, T4 | `[x]` |
 | T8 | 选中面统一 + 消费纪律测试 | T7 | `[x]` |
-| T9 | 组件级覆盖 API（颜色 + 尺寸/间距） | T3, T4, T7 | `[ ]` |
+| T9 | 组件级覆盖 API（颜色 + 尺寸/间距） | T3, T4, T7 | `[x]` |
 | T10 | AntD 种子 / map token / `darkAlgorithm` 移植 + 参考值测试 | T9 | `[ ]` |
 | T11 | 组件状态规格对齐 AntD + 视觉基线更新 | T10 | `[ ]` |
 | T12a | 删除 EP ramp + 死语义族 + 旧间距别名（0.9） | T11 | `[ ]` |
@@ -392,6 +392,8 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 
 - 新增覆盖测试全绿；T2 EP parity 全绿；ruff / mypy / pytest 全绿。
 - `SeedTokens(components=...)` 可独立使用，不要求修改组件实例参数。
+
+**完成（2026-11-02）**：`SeedTokens.components` + `Theme.components` 只读视图；`theme_manager.set_component_validator` 与 `ui/__init__` 注册；新增 `ui/_component_overrides.py`（未知组件/key/类型/负值校验，resolver/metrics 兜底）；Button/Tag/Alert 颜色与 Button/Tag 尺寸覆盖生效，实例参数优先。全量 pytest 7150 passed, 18 skipped（mypy 217 files）。
 
 ---
 

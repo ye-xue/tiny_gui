@@ -268,12 +268,15 @@ class TestComponentMetricsOverrides:
     def test_component_override_applies_and_ignores_color_keys(self):
         original = theme_manager.current_theme
         name = "_metrics_override_test"
-        theme = Theme(SeedTokens(name=name))
-        # T9 接线前 Theme 还没有正式 components 字段；这里直接验证解析机制。
-        theme.components = {
-            "Button": {"height": 36, "padding_x": 20, "bg": "#123456"},
-            "Tag": {"height": 30, "padding_x": 16},
-        }
+        theme = Theme(
+            SeedTokens(
+                name=name,
+                components={
+                    "Button": {"height": 36, "padding_x": 20, "bg": "#123456"},
+                    "Tag": {"height": 30, "padding_x": 16},
+                },
+            )
+        )
         theme_manager.register(theme)
         try:
             theme_manager.set_theme(name)
@@ -296,7 +299,6 @@ class TestComponentMetricsOverrides:
         original = theme_manager.current_theme
         name = "_metrics_empty_override_test"
         theme = Theme(SeedTokens(name=name))
-        theme.components = None
         theme_manager.register(theme)
         try:
             theme_manager.set_theme(name)

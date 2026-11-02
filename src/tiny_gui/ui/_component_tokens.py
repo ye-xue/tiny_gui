@@ -13,11 +13,12 @@ T10 切换为 AntD map token 后，组件无需改动。角色命名按 AntD map
 校验器消费：key 为 dataclass 字段名，value 为 ``Color`` 类型。
 """
 
-from dataclasses import dataclass, fields
-from typing import Dict, Optional, Type
+from dataclasses import dataclass, fields, replace
+from typing import Any, Dict, Optional, Type, TypeVar
 
 from ..core import Color
 from ..theme import Theme
+from ._component_overrides import ensure_component_overrides_valid
 from ._semantic_colors import make_variants, type_token
 from .enums import ComponentType
 
@@ -100,6 +101,25 @@ COLOR_SCHEMAS: Dict[str, Dict[str, Type[Color]]] = {
     "Tag": _schema(TagColors),
     "Alert": _schema(AlertColors),
 }
+
+_ColorsT = TypeVar("_ColorsT", ButtonColors, TagColors, AlertColors)
+
+
+def _coerce_color(value: Any) -> Color:
+    return value if isinstance(value, Color) else Color.from_hex(value)
+
+
+def _apply_color_overrides(theme: Theme, component: str, record: _ColorsT) -> _ColorsT:
+    """在组件颜色默认值之上应用 ``components`` 覆盖（实例参数优先由调用方处理）。"""
+    ensure_component_overrides_valid(theme)
+    overrides = theme.components.get(component)
+    if not overrides:
+        return record
+    names = {field.name for field in fields(record)}
+    effective = {key: _coerce_color(value) for key, value in overrides.items() if key in names}
+    if not effective:
+        return record
+    return replace(record, **effective)
 
 
 def _semantic_prefix(component_type: ComponentType, *, default_token: str = "primary") -> str:
@@ -243,6 +263,8 @@ def button_colors(
         plain=plain,
         only_text=only_text,
     )
+    if custom_color is None:
+        matrix = _apply_color_overrides(theme, "Button", matrix)
     return matrix.state_colors(state)
 
 
@@ -280,7 +302,10 @@ def tag_colors(
         bg, border, text = light9, light8, base
         close_hover_bg = base
 
-    return TagColors(bg=bg, border=border, text=text, close_hover_bg=close_hover_bg)
+    colors = TagColors(bg=bg, border=border, text=text, close_hover_bg=close_hover_bg)
+    if custom_color is None:
+        colors = _apply_color_overrides(theme, "Tag", colors)
+    return colors
 
 
 def tag_close_hover_bg(
@@ -309,12 +334,15 @@ def alert_colors(
     prefix = _ALERT_PREFIX.get(component_type)
     if prefix is None:
         prefix = _semantic_prefix(component_type, default_token="info")
-    title = custom_color if custom_color is not None else getattr(theme, prefix)
-    return AlertColors(
+    colors = AlertColors(
         bg=getattr(theme, f"{prefix}_light9"),
         border=getattr(theme, f"{prefix}_light8"),
-        title=title,
+        title=getattr(theme, prefix),
     )
+    colors = _apply_color_overrides(theme, "Alert", colors)
+    if custom_color is not None:
+        colors = replace(colors, title=custom_color)
+    return colors
 
 
 __all__ = [

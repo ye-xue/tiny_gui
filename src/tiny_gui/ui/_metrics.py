@@ -17,9 +17,10 @@
 因此不单独缓存。
 """
 
-from typing import Any, Dict, Optional, Tuple, Type
+from typing import Any, Dict, Mapping, Optional, Tuple, Type
 
 from ..theme import Theme, theme_manager
+from ._component_overrides import ensure_component_overrides_valid
 from .enums import ComponentSize
 
 _Metrics = Dict[ComponentSize, Dict[str, int]]
@@ -207,7 +208,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
     }
 
 
-def _apply_overrides(table: _Metrics, schema_name: str, component: str, overrides: Dict[str, Any]) -> _Metrics:
+def _apply_overrides(table: _Metrics, schema_name: str, component: str, overrides: Mapping[str, Any]) -> _Metrics:
     """把组件覆盖合并到 metrics 表；只处理本 schema 的尺寸 key。"""
     allowed = set(_SCHEMA_KEYS[schema_name])
     effective: Dict[str, int] = {}
@@ -240,12 +241,13 @@ def _table(name: str, component: Optional[str] = None) -> _Metrics:
 
     if not component:
         return table
-    components = getattr(theme, "components", None)
+    components = theme.components
     if not components:
         return table
     overrides = components.get(component)
     if not overrides:
         return table
+    ensure_component_overrides_valid(theme)
     return _apply_overrides(table, name, component, overrides)
 
 

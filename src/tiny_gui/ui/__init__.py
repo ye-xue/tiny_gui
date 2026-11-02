@@ -1,7 +1,6 @@
 """
 UI组件系统
 包含所有用户界面组件
-
 模块化结构：
 - core.py: 核心基类和约束
 - layouts/: 布局组件（Column, Row, Stack, Scrollbar等）
@@ -16,6 +15,8 @@ UI组件系统
 - window.py: 窗口组件
 """
 
+from ..theme import theme_manager as _theme_manager
+from ._component_overrides import validate_component_overrides as _validate_component_overrides
 from .chart import (
     CHART_BAR,
     CHART_BUBBLE,
@@ -352,3 +353,6 @@ __all__ = [
     "OverlayPlacement",
     "OverlaySide",
 ]
+
+# 组件级覆盖校验器：ui 导入后 theme_manager.register() 自动校验
+_theme_manager.set_component_validator(_validate_component_overrides)

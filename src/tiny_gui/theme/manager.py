@@ -6,7 +6,7 @@
 从 seeds 自动生成。DesignTokens 完全移除。
 """
 
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from ..core.logger import logger
 from .theme import SeedTokens, Theme
@@ -19,9 +19,20 @@ class ThemeManager:
         self._themes: Dict[str, Theme] = {}
         self._current_theme: Optional[Theme] = None
         self._listeners: List[Callable[[str], None]] = []
+        self._component_validator: Optional[
+            Callable[[Mapping[str, Mapping[str, Any]]], None]
+        ] = None
+
+    def set_component_validator(
+        self, validator: Optional[Callable[[Mapping[str, Mapping[str, Any]]], None]]
+    ) -> None:
+        """注册组件级覆盖校验器（由 ui 层在导入时注册，避免 theme → ui 依赖）。"""
+        self._component_validator = validator
 
     def register(self, theme: Theme):
-        """注册主题。"""
+        """注册主题（有组件覆盖时先校验，失败则不注册）。"""
+        if theme.components and self._component_validator is not None:
+            self._component_validator(theme.components)
         self._themes[theme.name] = theme
         if self._current_theme is None:
             self._current_theme = theme

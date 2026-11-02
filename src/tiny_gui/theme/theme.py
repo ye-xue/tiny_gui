@@ -16,7 +16,8 @@ border → border-color；border_light → border-color-light；bg_container →
 """
 
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from types import MappingProxyType
+from typing import Any, Dict, Mapping, Optional
 
 from ..core import Color
 from .palette import alpha, generate_neutral_palette, generate_palette, mix
@@ -64,6 +65,10 @@ class SeedTokens:
 
     # 派生后的最终覆盖（key 为派生 token 名，未知 token 抛 ValueError）
     overrides: Optional[Dict[str, Any]] = None
+
+    # 组件级覆盖：组件名 → {颜色 / 尺寸 token: 值}
+    # 校验由 theme_manager 注册的 validator（ui 层）或 resolver 兜底完成。
+    components: Optional[Dict[str, Dict[str, Any]]] = None
 
 
 class Theme:
@@ -153,8 +158,14 @@ class Theme:
         self.name = seeds.name
         self.is_dark = seeds.is_dark
         self._seeds = seeds
+        self._components: Dict[str, Dict[str, Any]] = seeds.components or {}
         self._derive()
         self._apply_overrides(seeds.overrides)
+
+    @property
+    def components(self) -> Mapping[str, Mapping[str, Any]]:
+        """组件级覆盖的只读视图（原始 dict 由 SeedTokens 提供）。"""
+        return MappingProxyType(self._components)
 
     def _apply_overrides(self, overrides: Optional[Dict[str, Any]]):
         """在全部派生完成后应用 token 级覆盖，保证覆盖值最终生效。
