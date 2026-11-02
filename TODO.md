@@ -130,7 +130,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | 任务 | 条目 | 前置 | 状态 |
 |:---|:---|:---|:---|
 | T1 | ADR 0006：四层模型 + AntD 目标 + 覆盖 API + 尺寸/间距 | — | `[x]` |
-| T2 | EP parity 基线 + AntD 参考值数据 | T1 | `[ ]` |
+| T2 | EP parity 基线 + AntD 参考值数据 | T1 | `[x]` |
 | T3 | 组件颜色 token 层（AntD 角色名，EP 值过渡） | T2 | `[ ]` |
 | T4 | 组件尺寸/间距 token 层（升级 `ui/_metrics.py` + spacing scale） | T2 | `[ ]` |
 | T5 | 迁移 Alert（结构阶段，EP 值不变） | T3, T4 | `[ ]` |
@@ -213,6 +213,8 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - EP parity 测试全绿；实现未改动。
 - AntD 参考值数据文件完成，来源在文件头注明（版本 / 文件 / 日期）。
 - 覆盖当前所有 `getattr(theme, f"{prefix}_light...")` 分支与 `_metrics.py` 全部分支。
+
+**完成（2026-11-02）**：新增 `tests/theme/test_component_token_parity.py`（606 用例：Button/Tag/Alert 颜色矩阵、metrics 三档、选中面、间距基线）与 `tests/theme/antd_reference_data.py`（antd 6.6.8 + @ant-design/colors 8.0.1，light/dark/自定义种子）。实现零改动；全量 pytest 6555 passed, 18 skipped。
 
 ---
 
