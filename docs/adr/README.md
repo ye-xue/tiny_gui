@@ -7,6 +7,7 @@
 | [0003](0003-renderer-interface.md) | 渲染接口去 hwnd 化 | 已采纳（2026-10-25，实现暂缓） | 由第二个真实后端驱动，不提前猜测 |
 | [0004](0004-overlay-order-authority.md) | 浮层顺序权威、宿主与声明关系 | **已采纳；0.8.0 已实施；z 序权威部分由 0005 取代** | 宿主 / 命名层 / `layer=` / 声明关系 / 服务 |
 | [0005](0005-overlay-insertion-order.md) | 浮层 z 序 = 条目插入序 + 每条目视觉组 | **已采纳（2026-10-31）** | 当前 z 序语义：后显示的在上；层只提供预设；每条目 token |
+| [0006](0006-theme-token-layers.md) | 主题 token 四层模型 + AntD 视觉目标 | **已采纳（2026-11-02）** | Seed → Map → Alias → Component；组件级覆盖；0.9 删除 EP ramp |
 
 ## 当前浮层入口
 
