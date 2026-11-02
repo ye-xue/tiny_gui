@@ -140,7 +140,7 @@ class _TimeColumn(Container):
             return
         t = theme_manager.current_theme
         if value == self._selected:
-            row.bg_color = t.primary_light9
+            row.bg_color = t.primary_bg
             text.color = t.primary
         elif value == self._hovered_value:
             row.bg_color = t.fill_tertiary

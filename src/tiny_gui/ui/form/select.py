@@ -235,8 +235,8 @@ class _SelectOverlay(OverlayComponent):
         if opt.disabled:
             return None
         if opt.value == self._select._value:
-            # EP 语义：选中项 primary_light9 背景
-            return theme_manager.current_theme.primary_light9
+            # 选中面统一走 primary_bg（T10 后 = AntD colorPrimaryBg）
+            return theme_manager.current_theme.primary_bg
         if index == self._select._hovered_index:
             # antd 语义：hover 用 colorFillTertiary
             return theme_manager.current_theme.fill_tertiary

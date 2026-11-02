@@ -136,7 +136,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T5 | 迁移 Alert（结构阶段，EP 值不变） | T3, T4 | `[x]` |
 | T6 | 迁移 Tag（结构阶段，EP 值不变） | T3, T4 | `[x]` |
 | T7 | 迁移 Button（结构阶段，EP 值不变） | T3, T4 | `[x]` |
-| T8 | 选中面统一 + 消费纪律测试 | T7 | `[ ]` |
+| T8 | 选中面统一 + 消费纪律测试 | T7 | `[x]` |
 | T9 | 组件级覆盖 API（颜色 + 尺寸/间距） | T3, T4, T7 | `[ ]` |
 | T10 | AntD 种子 / map token / `darkAlgorithm` 移植 + 参考值测试 | T9 | `[ ]` |
 | T11 | 组件状态规格对齐 AntD + 视觉基线更新 | T10 | `[ ]` |
@@ -358,6 +358,8 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 
 - 纪律测试全绿；T2 EP parity + 相关组件测试全绿。
 - `grep` 复核：组件目录无 ramp 读取；Button / Tag / Alert 无硬编码 padding/spacing。
+
+**完成（2026-11-02）**：Select / Menu / TimePanel 选中面改 `primary_bg`（Tree / Transfer / VirtualTable 已使用）；新增 `tests/theme/test_token_discipline.py`（EP ramp 扫描、选中面扫描、已迁移组件硬编码 spacing 扫描）。全量 pytest 7130 passed, 18 skipped。
 
 ---
 

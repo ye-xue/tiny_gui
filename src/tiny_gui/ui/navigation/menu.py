@@ -287,11 +287,11 @@ class _MenuPanelOverlay(OverlayComponent):
                     fill_color=t.border_secondary,
                 )
 
-            # 选中项 primary_light9 背景（EP 语义）/ hover fill_tertiary（antd 语义）
+            # 选中项 primary_bg / hover fill_tertiary（antd 语义）
             if is_active or is_hovered:
                 context.draw_rectangle(
                     Rect(4, row_y + 1, self.width - 8, item_h - 2),
-                    fill_color=t.primary_light9 if is_active else t.fill_tertiary,
+                    fill_color=t.primary_bg if is_active else t.fill_tertiary,
                     radius=panel_radius,
                 )
 
@@ -1172,10 +1172,10 @@ class Menu(Component):
 
     def _render_vertical(self, context: IGraphicsContext):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
-        # 激活背景用 primary_light9（primary_bg 同义），对齐 EP/AGENTS.md 选中项底规范
+        # 激活背景用 primary_bg（T10 后 = AntD colorPrimaryBg）
         bg_color = theme_manager.current_theme.bg_container
         primary_color = theme_manager.current_theme.primary
-        active_bg = theme_manager.current_theme.primary_light9
+        active_bg = theme_manager.current_theme.primary_bg
         hover_bg = theme_manager.current_theme.fill_tertiary
         item_radius = theme_manager.current_theme.border_radius_sm
 
@@ -1194,7 +1194,7 @@ class Menu(Component):
             is_ancestor_active = not is_active and self._is_ancestor_of_active(item)
             is_hovered = item.key == self._hovered_key
 
-            # 激活项：primary_light9 圆角背景 + rounded corners
+            # 激活项：primary_bg 圆角背景 + rounded corners
             if is_active:
                 active_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
                 context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)

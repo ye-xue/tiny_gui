@@ -411,7 +411,7 @@ def test_select_option_bg_parity(theme_name):
     theme = theme_manager.current_theme
     select = Select(options=["a", "b"], value="a")
     panel = _SelectOverlay(select)
-    assert panel._option_bg(0, select._options[0]) == theme.primary_light9
+    assert panel._option_bg(0, select._options[0]) == theme.primary_bg
     select._hovered_index = 1
     assert panel._option_bg(1, select._options[1]) == theme.fill_tertiary
 
