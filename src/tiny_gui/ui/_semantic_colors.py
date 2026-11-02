@@ -16,7 +16,7 @@
 from typing import NamedTuple, Optional, cast
 
 from ..core import Color
-from ..theme import theme_manager
+from ..theme import Theme, theme_manager
 from .enums import ComponentType
 
 _TYPE_TOKEN = {
@@ -78,14 +78,19 @@ def resolve_color(
     return cast(Color, getattr(theme_manager.current_theme, default_token))
 
 
-def make_variants(base: Color) -> SemanticVariants:
+def make_variants(base: Color, *, theme: Optional[Theme] = None) -> SemanticVariants:
     """按 EP 规则从任意基色派生状态变体。
 
     - 亮色主题：light-N 向白混合 N/10，dark2 向黑混合 20%；
     - 暗色主题：light-N 向 ``bg_container`` 混合，dark2 向白混合 20%
       （与 ``Theme._derive()`` 的行为一致）。
+
+    Args:
+        base: 基色。
+        theme: 显式主题；None 时读取 ``theme_manager.current_theme``。
+            resolver / metrics 应显式传入，避免隐含全局读取。
     """
-    theme = theme_manager.current_theme
+    theme = theme or theme_manager.current_theme
     if theme.is_dark:
         tint = theme.bg_container
         shade = theme.white

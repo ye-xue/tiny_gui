@@ -131,7 +131,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 |:---|:---|:---|:---|
 | T1 | ADR 0006：四层模型 + AntD 目标 + 覆盖 API + 尺寸/间距 | — | `[x]` |
 | T2 | EP parity 基线 + AntD 参考值数据 | T1 | `[x]` |
-| T3 | 组件颜色 token 层（AntD 角色名，EP 值过渡） | T2 | `[ ]` |
+| T3 | 组件颜色 token 层（AntD 角色名，EP 值过渡） | T2 | `[x]` |
 | T4 | 组件尺寸/间距 token 层（升级 `ui/_metrics.py` + spacing scale） | T2 | `[ ]` |
 | T5 | 迁移 Alert（结构阶段，EP 值不变） | T3, T4 | `[ ]` |
 | T6 | 迁移 Tag（结构阶段，EP 值不变） | T3, T4 | `[ ]` |
@@ -240,6 +240,8 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 
 - T2 EP parity 全绿；ruff / mypy / pytest 全绿。
 - 组件尚未改动。
+
+**完成（2026-11-02）**：新增 `ui/_component_tokens.py`（`StateColors` / `ButtonColors` / `TagColors` / `AlertColors`、三个 resolver、`COLOR_SCHEMAS`）；`make_variants` 增加显式 `theme` 参数。新增 564 用例逐值对齐现有 Button/Tag/Alert 行为；全量 pytest 7119 passed, 18 skipped（mypy 216 files）。
 
 ---
 
