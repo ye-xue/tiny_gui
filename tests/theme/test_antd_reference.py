@@ -138,7 +138,6 @@ def test_light_neutral_tokens_match_reference():
         {attr: parse_color(ANTD_LIGHT[token]) for token, attr in _NEUTRAL_ATTRS.items()},
     )
     theme = _theme_light()
-    assert theme.error_bg_active == parse_color(ANTD_LIGHT["colorErrorBgActive"])
     assert theme.primary_bg == parse_color(ANTD_LIGHT["controlItemBgActive"])
     assert theme.fill_tertiary == parse_color(ANTD_LIGHT["controlItemBgHover"])
 
@@ -149,7 +148,6 @@ def test_dark_neutral_tokens_match_reference():
         {attr: parse_color(ANTD_DARK[token]) for token, attr in _NEUTRAL_ATTRS.items()},
     )
     theme = _theme_dark()
-    assert theme.error_bg_active == parse_color(ANTD_DARK["colorErrorBgActive"])
     assert theme.primary_bg == parse_color(ANTD_DARK["controlItemBgActive"])
     assert theme.fill_tertiary == parse_color(ANTD_DARK["controlItemBgHover"])
 

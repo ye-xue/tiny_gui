@@ -140,7 +140,7 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 | T9 | 组件级覆盖 API（颜色 + 尺寸/间距） | T3, T4, T7 | `[x]` |
 | T10 | AntD 种子 / map token / `darkAlgorithm` 移植 + 参考值测试 | T9 | `[x]` |
 | T11 | 组件状态规格对齐 AntD + 视觉基线更新 | T10 | `[x]` |
-| T12a | 删除 EP ramp + 死语义族 + 旧间距别名（0.9） | T11 | `[ ]` |
+| T12a | 删除 EP ramp + 死语义族 + 旧间距别名（0.9） | T11 | `[x]` |
 | T12b | 组件专属 token 归位：Button / Tag / Alert（0.9） | T12a | `[ ]` |
 | T12c | 组件专属 token 归位：`_metrics.py` 控制组件（0.9） | T12a | `[ ]` |
 | T12d | 组件专属 token 归位：其余组件（0.9） | T12a | `[ ]` |
@@ -491,6 +491,12 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9
 - 主题测试、全量 pytest 全绿；
 - 记录 token 数量变化（旧 → 新）；
 - 迁移文档完成。
+
+**完成（2026-11-02）**：
+- 删除 `X_light3/5/7/8/9` + `X_dark2`（30 个）、`error_bg_active`、`border_light`、`padding_*` / `margin_*` 旧别名、`SemanticVariants` 的 `light3/5/7/8/9` / `dark2` 字段。
+- `Theme` 公开属性 244 → 204；`grep` 确认 src 无 EP ramp / 旧别名读取。
+- `docs/MIGRATION_0.9.md` 增加旧 → 新对照表（§4）；CHANGELOG 记录移除项。
+- 全量 pytest 7153 passed, 18 skipped（删除 4 个 alias 专属用例；mypy 217 files）。
 
 > **注意**：T10 后 `X_bg` 等名字是 AntD map token，不再是「死语义族」。T12a 删除的是 `lightN` / `dark2` 与确实无消费者的旧语义 token，二者不要混淆。
 

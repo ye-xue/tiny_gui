@@ -71,23 +71,41 @@ SeedTokens(
 - 颜色接受 `Color` 或 `"#RRGGBB"`；尺寸接受 `int` / `float`（非 bool、有限、≥ 0）。
 - 未知组件 / 未知 key / 类型错误抛 `ValueError`。
 
-## 4. 弃用与删除（T12a–T12d）
+## 4. 已删除的 0.8 token（T12a）
 
-以下项目在 0.9 发布前删除；当前已标记为 deprecated：
+T12a 已删除以下 token / 字段（`Theme` 公开属性 244 → 204）：
 
-| 旧 token / API | 替代 | 状态 |
+| 旧 token / API | 替代 |
+|:---|:---|
+| `X_light3` | `X_hover` |
+| `X_light5` | `X_border` |
+| `X_light7` | `X_border_hover` |
+| `X_light8` | `X_border_hover` |
+| `X_light9` | `X_bg` |
+| `X_dark2` | `X_active` |
+| `error_bg_active` | `error_border` |
+| `border_light` | `border_secondary` |
+| `padding_xs/sm/md/lg` | `spacing_xs/sm/md/lg` |
+| `margin_xs/sm/md/lg` | `spacing_xs/sm/md/lg` |
+| `SemanticVariants.light3/5/7/8/9` / `dark2` | `hover` / `border` / `border_hover` / `bg` / `active` |
+
+`overrides={"X_light9": ...}` 等旧 key 现在会抛 `ValueError`；改用对应的
+AntD map token 或 `components={"<组件>": {...}}`。
+
+## 5. 待删除项（T12b–T12d）
+
+以下项目在 0.9 发布前继续归位到组件 schema：
+
+| 旧 token / API | 替代 | 任务 |
 |:---|:---|:---|
-| `X_light3/5/7/8/9`、`X_dark2` | `X_hover` / `X_border` / `X_border_hover` / `X_bg` / `X_active` | T12a 删除 |
-| 无消费者的旧语义 token | AntD map token（按消费者审计） | T12a 删除 |
-| `padding_*` / `margin_*` | `spacing_*` | T12a 删除 |
-| `Theme.default_*` | `components={"Button": {...}}` | T12b 删除 |
-| `Theme.tag_height*` / `tag_close_size` / `alert_padding_*` | Tag / Alert metrics schema | T12b 删除 |
-| `Theme.checkbox_size*` 等控制组件 token | `components={"<组件>": {...}}` | T12c 删除 |
-| `Theme.menu_item_height` 等其余组件 token | 各自 metrics schema | T12d 删除 |
+| `Theme.default_*` | `components={"Button": {...}}`（Text 改用 `text`） | T12b |
+| `Theme.tag_height*` / `tag_close_size` / `alert_padding_*` | Tag / Alert metrics schema | T12b |
+| `Theme.checkbox_size*` 等控制组件 token | `components={"<组件>": {...}}` | T12c |
+| `Theme.menu_item_height` 等其余组件 token | 各自 metrics schema | T12d |
 
 > 旧 token → 新覆盖 key 的逐项对照表在 T12b–T12d 完成后补入本节。
 
-## 5. 未变化的部分
+## 6. 未变化的部分
 
 - light / dark 主题切换机制不变：仍按注册名 `theme_manager.set_theme(name)`。
 - 主题切换后组件颜色/尺寸继续在 render/layout 时动态解析，不做导入时缓存。

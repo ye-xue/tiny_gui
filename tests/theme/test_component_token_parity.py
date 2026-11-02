@@ -96,13 +96,6 @@ def _antd_variants(theme: Theme, base: Color) -> Dict[str, Color]:
         "text_hover": palette[8],
         "text": palette[9],
         "text_active": palette[10],
-        # 过渡别名（T12a 删除）
-        "light3": palette[5],
-        "light5": palette[3],
-        "light7": palette[4],
-        "light8": palette[4],
-        "light9": palette[1],
-        "dark2": palette[7],
     }
 
 

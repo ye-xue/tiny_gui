@@ -150,30 +150,6 @@ class TestThemeManager:
             theme_manager.set_theme("light")
 
 
-class TestDeprecatedRampAliases:
-    """EP ramp 名称在 0.9 前保留为 AntD map roles 的过渡别名（T12a 删除）。"""
-
-    def test_aliases_track_antd_map_roles(self):
-        theme = Theme(SeedTokens())
-        for prefix in ("primary", "success", "warning", "error", "info"):
-            assert getattr(theme, f"{prefix}_light3") == getattr(theme, f"{prefix}_hover")
-            assert getattr(theme, f"{prefix}_light5") == getattr(theme, f"{prefix}_border")
-            assert getattr(theme, f"{prefix}_light7") == getattr(theme, f"{prefix}_border_hover")
-            assert getattr(theme, f"{prefix}_light8") == getattr(theme, f"{prefix}_border_hover")
-            assert getattr(theme, f"{prefix}_light9") == getattr(theme, f"{prefix}_bg")
-            assert getattr(theme, f"{prefix}_dark2") == getattr(theme, f"{prefix}_active")
-
-    def test_aliases_track_map_roles_in_dark_theme(self):
-        theme = Theme(
-            SeedTokens(name="dark", is_dark=True, color_bg_base="#000000", color_text_base="#FFFFFF")
-        )
-        for prefix in ("primary", "success", "warning", "error", "info"):
-            assert getattr(theme, f"{prefix}_light3") == getattr(theme, f"{prefix}_hover")
-            assert getattr(theme, f"{prefix}_light5") == getattr(theme, f"{prefix}_border")
-            assert getattr(theme, f"{prefix}_light9") == getattr(theme, f"{prefix}_bg")
-            assert getattr(theme, f"{prefix}_dark2") == getattr(theme, f"{prefix}_active")
-
-
 class TestDefaultTypeTokens:
     """default 类型专属系列（AntD default 按钮：中性面 + primary 状态）"""
 
@@ -191,13 +167,6 @@ class TestDefaultTypeTokens:
         assert theme.default_disabled_color == theme.text_disabled
         assert theme.default_disabled_bg == theme.fill_tertiary
         assert theme.default_disabled_border == theme.border_disabled
-
-    def test_border_light_is_lighter_than_border(self):
-        theme = Theme(SeedTokens())
-        assert theme.border_light == Color.from_hex("#FFFFFF").mix(
-            Color.from_hex("#000000"), 0.10
-        )
-        assert theme.border_light != theme.border
 
     def test_default_tokens_overridable(self):
         """overrides 可覆盖新增 token（机制基于 vars(self) 动态校验）"""
@@ -225,7 +194,6 @@ class TestSelectionSurfaceTokens:
             palette = theme.primary_palette
             expected = palette[3] if theme.is_dark else palette[1]
             assert theme.primary_bg == expected
-            assert theme.primary_light9 == expected
 
     def test_text_selection_bg_is_translucent_primary(self):
         for theme in _theme_pair():

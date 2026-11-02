@@ -236,21 +236,6 @@ class TestSpacingScale:
             40,
         ]
 
-    def test_deprecated_padding_margin_aliases(self):
-        theme = Theme(SeedTokens())
-        assert (theme.padding_xs, theme.padding_sm, theme.padding_md, theme.padding_lg) == (
-            theme.spacing_xs,
-            theme.spacing_sm,
-            theme.spacing_md,
-            theme.spacing_lg,
-        )
-        assert (theme.margin_xs, theme.margin_sm, theme.margin_md, theme.margin_lg) == (
-            theme.spacing_xs,
-            theme.spacing_sm,
-            theme.spacing_md,
-            theme.spacing_lg,
-        )
-
 
 class TestMetricsSchemas:
     def test_schemas_cover_component_aliases(self):

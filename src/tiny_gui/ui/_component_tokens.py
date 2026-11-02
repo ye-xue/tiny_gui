@@ -316,7 +316,7 @@ def tag_close_hover_bg(
     custom_color: Optional[Color] = None,
     dark: bool = False,
 ) -> Color:
-    """关闭钮悬停圆底：light/plain 为类型色，dark 为 light3。"""
+    """关闭钮悬停圆底：light/plain 为类型色，dark 为 colorXHover。"""
     return tag_colors(
         theme,
         component_type,

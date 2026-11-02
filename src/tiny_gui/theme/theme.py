@@ -1,18 +1,12 @@
 """
-主题类 - 从种子值自动生成所有派生 token，扁平属性。
+主题类 - 从种子值自动生成 AntD map token + Alias token，扁平属性。
 
-参考 Ant Design 5.x 设计，Theme 持有所有属性（扁平），
-从 SeedTokens 自动生成。DesignTokens 完全移除。
+参考 Ant Design v6：默认种子、`generate` 色板与 `darkAlgorithm` 由
+``palette.py`` 移植；Theme 持有 Map（``X_bg`` / ``X_hover`` …）与
+Alias（中性语义 / 字号 / 圆角 / spacing / 阴影）两类属性。
 
-状态变体 token（X_light3/5/7/8/9、X_dark2）与 default_* 系列对齐 Element Plus：
-- X_lightN = 基色混入 N/10 白色（暗色主题向 bg_base 混合），X_dark2 = 混入 20% 黑色（暗色主题向白色混合）
-- default_* 系列 = EP 默认按钮配色（中性底/边框/文字 + primary 着色的悬停/点击态）
-
-与 Element Plus 中性色的大致对应：
-text → text-color-primary；text_secondary → text-color-regular；
-text_tertiary → text-color-secondary；text_disabled → text-color-disabled；
-fill_tertiary ≈ fill-color-light；fill_secondary ≈ fill-color；
-border → border-color；border_light → border-color-light；bg_container → fill-color-blank。
+消费规则（ADR 0006）：组件只读 Alias + Component token；Map 仅供
+``ui/_component_tokens.py`` / ``ui/_metrics.py`` 解析与覆盖 API 使用。
 """
 
 from dataclasses import dataclass
@@ -33,7 +27,7 @@ class SeedTokens:
 
     **语义（方案 B：最终覆盖，不重算派生 token）**：overrides 在 ``_derive()``
     完成后逐 token 赋值。覆盖种子级 token（如 ``primary``）**不会**连带重算
-    ``primary_light9`` / ``default_hover_bg`` 等派生 token；需要一致的一组
+    ``primary_bg`` / ``primary_hover`` 等派生 token；需要一致的一组
     token 时必须显式全部覆盖，或改用种子（``color_primary``）让派生链重算。
     """
 
@@ -122,7 +116,6 @@ class Theme:
     error: Color
     error_bg: Color
     error_bg_hover: Color
-    error_bg_active: Color
     error_border: Color
     error_border_hover: Color
     error_hover: Color
@@ -131,39 +124,7 @@ class Theme:
     error_text: Color
     error_text_active: Color
 
-    # === EP 状态变体别名（T12a 删除；当前映射到 AntD map roles）===
-    primary_light3: Color
-    primary_light5: Color
-    primary_light7: Color
-    primary_light8: Color
-    primary_light9: Color
-    primary_dark2: Color
-    success_light3: Color
-    success_light5: Color
-    success_light7: Color
-    success_light8: Color
-    success_light9: Color
-    success_dark2: Color
-    warning_light3: Color
-    warning_light5: Color
-    warning_light7: Color
-    warning_light8: Color
-    warning_light9: Color
-    warning_dark2: Color
-    error_light3: Color
-    error_light5: Color
-    error_light7: Color
-    error_light8: Color
-    error_light9: Color
-    error_dark2: Color
-    info_light3: Color
-    info_light5: Color
-    info_light7: Color
-    info_light8: Color
-    info_light9: Color
-    info_dark2: Color
-
-    # === default 类型专属系列 ===
+    # === default 类型专属系列（T12b 归位到 ButtonColors）===
     default_color: Color
     default_bg: Color
     default_border: Color
@@ -176,8 +137,6 @@ class Theme:
     default_disabled_color: Color
     default_disabled_bg: Color
     default_disabled_border: Color
-
-    border_light: Color
 
     def __init__(self, seeds: SeedTokens):
         self.name = seeds.name
@@ -199,7 +158,7 @@ class Theme:
         "#RRGGBB" 字符串自动转为 Color，其余值原样赋给 token。
 
         注意：这是**最终覆盖**，不会反向重算其他派生 token（例如覆盖
-        ``primary`` 不影响 ``primary_light9``）。需要整组一致时请同时覆盖
+        ``primary`` 不影响 ``primary_bg``）。需要整组一致时请同时覆盖
         相关 token，或通过种子（``color_primary``）触发完整派生。
         """
         if not overrides:
@@ -266,7 +225,6 @@ class Theme:
 
         # === Error 系列（hover 使用 palette[5]，与 AntD colorErrorHover 一致）===
         self._assign_semantic("error", error, hover_index=5)
-        self.error_bg_active = error[3]
 
         # === 中性色（AntD generateNeutralColorPalettes）===
         self.text = neutral["text"]
@@ -298,22 +256,9 @@ class Theme:
         self.border = neutral["border"]
         self.border_secondary = neutral["border_secondary"]
         self.border_disabled = neutral["border_disabled"]
-        # 比 border 更浅一档（过渡期 token，T11/T12a 再收敛）
-        self.border_light = mix(seeds.color_bg_base, seeds.color_text_base, 0.10)
 
         self.white = Color.from_hex("#FFFFFF")
         self.black = Color.from_hex("#000000")
-
-        # === EP 状态变体别名（deprecated；T12a 删除）===
-        # 结构阶段组件仍读取这些名字；这里把它们映射到 AntD map roles，
-        # 保证 T10 切换后组件自动获得 AntD 派生值，T11 再改为显式角色名。
-        for prefix in ("primary", "success", "warning", "error", "info"):
-            setattr(self, f"{prefix}_light3", getattr(self, f"{prefix}_hover"))
-            setattr(self, f"{prefix}_light5", getattr(self, f"{prefix}_border"))
-            setattr(self, f"{prefix}_light7", getattr(self, f"{prefix}_border_hover"))
-            setattr(self, f"{prefix}_light8", getattr(self, f"{prefix}_border_hover"))
-            setattr(self, f"{prefix}_light9", getattr(self, f"{prefix}_bg"))
-            setattr(self, f"{prefix}_dark2", getattr(self, f"{prefix}_active"))
 
         # 文本/区间选区强调色：半透明 primary，兼容亮/暗两套底色的文字可读性
         self.text_selection_bg = self.primary.with_alpha(60)
@@ -375,25 +320,10 @@ class Theme:
         self.spacing_lg = seeds.spacing_unit * 6
         self.spacing_xl = seeds.spacing_unit * 8
 
-        # 旧间距别名（deprecated，T12a 移除；默认 spacing_unit=4 时值不变）
-        self.padding_xs = self.spacing_xs
-        self.padding_sm = self.spacing_sm
-        self.padding_md = self.spacing_md
-        self.padding_lg = self.spacing_lg
-        self.margin_xs = self.spacing_xs
-        self.margin_sm = self.spacing_sm
-        self.margin_md = self.spacing_md
-        self.margin_lg = self.spacing_lg
-
         self.control_padding_horizontal = 12
         self.control_padding_horizontal_sm = 8
         self.control_padding_horizontal_lg = 16
         self.control_padding_vertical = 4
-
-        self.margin_xs = 8
-        self.margin_sm = 12
-        self.margin_md = 16
-        self.margin_lg = 24
 
         # === 组件尺寸 token（对齐 Ant Design 5.x 默认值）===
         # 裸名 = DEFAULT 档；*_small / *_large 为 ComponentSize 三档变体，

@@ -8,7 +8,7 @@
 - ``resolve_type_color``：类型 → 当前主题的基色。
 - ``resolve_color``：实例具体值（``color``）优先于类型派生值。
 - ``make_variants``：基于 AntD ``generate_palette`` 从任意基色派生 map roles
-  （自定义 ``color=`` 路径）；``light3/5/7/8/9`` / ``dark2`` 为过渡别名。
+  （自定义 ``color=`` 路径）。
 
 所有函数都在调用时读取 ``theme_manager.current_theme``，主题切换即时生效。
 """
@@ -31,7 +31,7 @@ _TYPE_TOKEN = {
 
 
 class SemanticVariants(NamedTuple):
-    """语义基色及其 AntD map roles（附过渡期 EP 别名）。"""
+    """语义基色及其 AntD map roles。"""
 
     base: Color
     bg: Color
@@ -43,13 +43,6 @@ class SemanticVariants(NamedTuple):
     text_hover: Color
     text: Color
     text_active: Color
-    # deprecated EP 别名（T12a 删除）
-    light3: Color
-    light5: Color
-    light7: Color
-    light8: Color
-    light9: Color
-    dark2: Color
 
 
 def type_token(component_type: ComponentType, *, default_token: str = "primary") -> str:
@@ -95,8 +88,7 @@ def make_variants(base: Color, *, theme: Optional[Theme] = None) -> SemanticVari
     - 暗色主题：AntD dark 色板（与 ``#141414`` 混合并按 dark 索引映射）。
 
     ``base`` 保持调用方传入的原始颜色（实例 ``color=`` 精确覆盖）；
-    其余角色取 AntD 色板。``light3/5/7/8/9`` / ``dark2`` 为过渡别名：
-    light3=hover、light5=border、light7/8=border_hover、light9=bg、dark2=active。
+    其余角色取 AntD 色板。
 
     Args:
         base: 基色。
@@ -117,12 +109,6 @@ def make_variants(base: Color, *, theme: Optional[Theme] = None) -> SemanticVari
         text_hover=palette[8],
         text=palette[9],
         text_active=palette[10],
-        light3=palette[5],
-        light5=palette[3],
-        light7=palette[4],
-        light8=palette[4],
-        light9=palette[1],
-        dark2=palette[7],
     )
 
 
