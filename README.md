@@ -239,12 +239,12 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Input | 文本输入（密码/多行/清除/字数/前缀后缀/撤销重做） | `Input(placeholder="请输入", clearable=True, max_length=20, show_word_limit=True)` |
+| Input | 文本输入（密码/多行/清除/字数/前缀后缀/撤销重做） | `Input(value="Hello", placeholder="请输入", clearable=True, max_length=20, show_word_limit=True)` |
 | Checkbox | 复选框 | `Checkbox(label="选项", checked=True)` |
 | CheckboxGroup | 复选框组 | `CheckboxGroup(value=["a"], children=[...], show_select_all=True)` |
 | Radio | 单选框 | `Radio(label="选项", value="a")` |
 | Slider | 滑块 | `Slider(value=50, on_change=func)` |
-| Switch | 开关 | `Switch(value=True)`（表单开关，从 `tiny_gui.ui` 导入） |
+| Switch | 开关 | `Switch(checked=True)`（表单开关，从 `tiny_gui.ui` 导入） |
 | Select | 下拉选择 | `Select(options=["苹果", "香蕉"], on_change=func)` |
 | Rate | 评分 | `Rate(value=3, max_count=5)` |
 | DatePicker | 日期选择 | `DatePicker(value="2024-06-15", on_change=func)` |

@@ -282,7 +282,7 @@ class TestSelectFilterInput:
         before = self._invalidate_count(runner)
         runner.type_text("a")
         assert self._invalidate_count(runner) > before
-        assert select._filter_input.text == "a"
+        assert select._filter_input.value == "a"
 
     def test_open_keeps_focus_on_select_when_not_filterable(self, headless_runner):
         select, window, _ = self._open_select(headless_runner, filterable=False)

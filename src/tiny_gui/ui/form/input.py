@@ -64,11 +64,11 @@ class Input(Component):
     _suffix: Optional[Component]
 
     @property
-    def text(self) -> str:
+    def value(self) -> str:
         return self._text_model.text
 
-    @text.setter
-    def text(self, value: str):
+    @value.setter
+    def value(self, value: str):
         if self._text_model.text == value:
             return
         # 程序化缩短文本时保证光标/选区不越界（模型内部收敛）
@@ -259,7 +259,7 @@ class Input(Component):
 
     def __init__(
         self,
-        text: str = "",
+        value: str = "",
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         placeholder: str = "",
         font_size: Optional[int] = None,
@@ -291,7 +291,7 @@ class Input(Component):
     ):
         """
         Args:
-            text: 输入框文本
+            value: 输入框文本（绑定值）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定高度/字号/水平内边距的默认值
             placeholder: 占位提示文本
             font_size: 字体大小（None 使用 size 档位默认值）
@@ -366,7 +366,7 @@ class Input(Component):
         self.autosize = autosize
         self.ime_allowed = ime_allowed
         self.ime_purpose = ime_purpose
-        self.text = text
+        self.value = value
         self.size = self.convert_enum(size, ComponentSize)
         self.input_type = self.convert_enum(input_type, InputType)  # setter 会同步设置 password/multiline
         self.padding_x = padding_x
@@ -378,7 +378,7 @@ class Input(Component):
         self.preferred_height = height
         self.show_password = show_password
 
-        self.cursor_pos = len(str(self.text))
+        self.cursor_pos = len(str(self.value))
         self.cursor_visible = True
         self._blink_timer_id = None
 
@@ -581,7 +581,7 @@ class Input(Component):
 
     def _get_text(self) -> str:
         """获取实际文本字符串"""
-        return str(self.text)
+        return str(self.value)
 
     def _get_display_text(self) -> str:
         """获取显示文本（密码模式下按行返回掩码，保持换行结构与原文 1:1）"""
@@ -1046,7 +1046,7 @@ class Input(Component):
         if not self._get_text():
             return
         self._record_history()
-        self.text = ""
+        self.value = ""
         self.cursor_pos = 0
         self.selection_start = -1
         self.selection_end = -1
@@ -1429,7 +1429,7 @@ class Input(Component):
 
     def _apply_snapshot(self, state: tuple):
         text = state[0]
-        self.text = text
+        self.value = text
         self._text_model.restore(state)
         self._auto_scroll_to_cursor = True
         self._notify_change_and_repaint(text)

@@ -164,7 +164,7 @@ class VirtualTableEditMixin:
                 self._commit_edit()
 
             return Input(
-                text=old_str,
+                value=old_str,
                 borderless=True,
                 on_change=on_input_change,
                 on_submit=on_input_submit,

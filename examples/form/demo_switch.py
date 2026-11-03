@@ -23,7 +23,7 @@ def create_demo_window():
                 children=[
                     Row(
                         children=[
-                            Switch(value=True),
+                            Switch(checked=True),
                             SizedBox(width=15),
                             Text(text="已开启", type="success"),
                         ]
@@ -31,7 +31,7 @@ def create_demo_window():
                     SizedBox(height=15),
                     Row(
                         children=[
-                            Switch(value=False),
+                            Switch(checked=False),
                             SizedBox(width=15),
                             Text(text="已关闭", type="info"),
                         ]
@@ -46,11 +46,11 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Switch(value=True, label="启用通知"),
+                    Switch(checked=True, label="启用通知"),
                     SizedBox(height=15),
-                    Switch(value=False, label="自动更新"),
+                    Switch(checked=False, label="自动更新"),
                     SizedBox(height=15),
-                    Switch(value=True, label="深色模式"),
+                    Switch(checked=True, label="深色模式"),
                 ],
                 spacing=5,
             ),
@@ -61,9 +61,9 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Switch(value=True, active_text="开", inactive_text="关"),
+                    Switch(checked=True, active_text="开", inactive_text="关"),
                     SizedBox(height=15),
-                    Switch(value=False, active_text="ONON", inactive_text="OFF"),
+                    Switch(checked=False, active_text="ONON", inactive_text="OFF"),
                 ],
                 spacing=5,
             ),
@@ -74,9 +74,9 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Switch(value=True, label="已禁用（开启）", enabled=False),
+                    Switch(checked=True, label="已禁用（开启）", enabled=False),
                     SizedBox(height=15),
-                    Switch(value=False, label="已禁用（关闭）", enabled=False),
+                    Switch(checked=False, label="已禁用（关闭）", enabled=False),
                 ],
                 spacing=5,
             ),
@@ -93,7 +93,7 @@ def create_demo_window():
                 children=[
                     Row(
                         children=[
-                            Switch(value=True, size="small"),
+                            Switch(checked=True, size="small"),
                             SizedBox(width=15),
                             Text(text="Small", font_size=12),
                         ]
@@ -101,7 +101,7 @@ def create_demo_window():
                     SizedBox(height=15),
                     Row(
                         children=[
-                            Switch(value=True),
+                            Switch(checked=True),
                             SizedBox(width=15),
                             Text(text="Default"),
                         ]
@@ -109,7 +109,7 @@ def create_demo_window():
                     SizedBox(height=15),
                     Row(
                         children=[
-                            Switch(value=True, size=ComponentSize.LARGE),
+                            Switch(checked=True, size=ComponentSize.LARGE),
                             SizedBox(width=15),
                             Text(text="Large"),
                         ]
@@ -118,7 +118,7 @@ def create_demo_window():
                     Row(
                         children=[
                             # 具体值优先于 size 档位（§17）：档位 large 的轨道 + 覆盖滑块
-                            Switch(value=True, size="large", thumb_size=20),
+                            Switch(checked=True, size="large", thumb_size=20),
                             SizedBox(width=15),
                             Text(text="Large + thumb_size=20", font_size=12),
                         ]

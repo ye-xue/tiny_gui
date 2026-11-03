@@ -441,6 +441,7 @@ dialog.show()                               # adopt 后 parent=modal 层，logic
 - 构造器参数顺序：基类参数（`key`/`id`）→ 通用参数（`text`/`type`/`size`）→ 样式覆盖 → 私有 → 行为 → 子组件（`child`/`children`/`items` 最后）。
 - 样式参数默认值一律 `None`，由 property 从主题 token / 共享 metrics 取；禁止硬编码。
 - `enabled` 用基类属性，子类不重复定义 `_enabled`；同理不重复定义 `visible`。
+- **表单绑定值命名**：任意值绑定统一 `value`（`Input` / `Select` / `CheckboxGroup` / `RadioGroup` / `Slider` / `Rate` / `DatePicker` / `TimePicker` / `DateTimePicker` / `Transfer`）；布尔勾选状态统一 `checked`（`Checkbox` / `Radio` / `Switch`）；纯展示文本用 `text`（`Text` / `Button` / `Tag` 等）。禁止组件自造 `text` / `value` 混用名。
 
 > 三层参数完整表、`Button` 构造器示例见
 > [GUIDE_implementation_patterns.md §10](docs/GUIDE_implementation_patterns.md#10-参数三层定义示例)。
@@ -824,6 +825,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 |
 | 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |
+| 表单绑定值命名 | 值绑定统一 `value`，布尔勾选态统一 `checked`，展示文本用 `text` | §10 |
 | 属性赋值 | 声明式属性直接赋值；手写 property 的依赖字段 super 后初始化（禁 super 前置）；有依赖/条件判断/内建同名的参数直接赋值私有字段 | §11 |
 | Property 定义 | 机械样板属性用 `reactive_attr`（枚举带 `enum=`、Optional/float 显式注解）；含额外逻辑保留手写 property | §12 |
 | 尺寸参数命名 | 用户可配置尺寸用 `preferred_width` / `preferred_height` 或专用名（如 `Dialog(dialog_width=...)`），禁止与基类 `width`/`height` 同名 | §11、§17 |

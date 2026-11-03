@@ -67,7 +67,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Disabled(
                         disabled=True,
-                        child=Input(text="禁用输入框"),
+                        child=Input(value="禁用输入框"),
                     ),
                 ]
             ),

@@ -645,7 +645,7 @@ class Select(ThemeListenerMixin):
             from .input import Input
 
             self._filter_input = Input(
-                text="",
+                value="",
                 placeholder="输入关键字过滤...",
                 borderless=True,
                 on_change=self._on_filter_input_change,
@@ -944,7 +944,7 @@ class Select(ThemeListenerMixin):
         if self.filterable and self._filter_input:
             # 必须在重建前恢复可见：Flex 布局会跳过不可见子组件，
             # 否则选项列表占据过滤框位置（二次打开时布局错位）
-            self._filter_input.text = ""
+            self._filter_input.value = ""
             self._filter_input.cursor_pos = 0
             self._filter_input.selection_start = -1
             self._filter_input.selection_end = -1

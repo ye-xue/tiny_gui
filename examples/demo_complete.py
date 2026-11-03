@@ -577,7 +577,7 @@ class SettingsPage(Column):
                                                 Text(text="暗色主题", font_size=14),
                                                 SizedBox(width=16),
                                                 Switch(
-                                                    value=self._dark_mode,
+                                                    checked=self._dark_mode,
                                                     on_change=self._on_theme_change,
                                                 ),
                                             ],
@@ -598,7 +598,7 @@ class SettingsPage(Column):
                                                 Text(text="启用通知", font_size=14),
                                                 SizedBox(width=16),
                                                 Switch(
-                                                    value=self._notify_on,
+                                                    checked=self._notify_on,
                                                     on_change=self._on_notify_change,
                                                 ),
                                             ],
@@ -609,7 +609,7 @@ class SettingsPage(Column):
                                                 Text(text="声音提醒", font_size=14),
                                                 SizedBox(width=16),
                                                 Switch(
-                                                    value=self._sound_on,
+                                                    checked=self._sound_on,
                                                     on_change=self._on_sound_change,
                                                 ),
                                             ],
@@ -861,7 +861,7 @@ class FormPage(Column):
             on_change=self._on_gender,
         )
         self._notify_switch = Switch(
-            value=True,
+            checked=True,
             label="启用通知",
             on_change=self._on_notify,
         )
@@ -1091,7 +1091,7 @@ class FormPage(Column):
                                                     self._notify_switch,
                                                     SizedBox(width=24),
                                                     Switch(
-                                                        value=False,
+                                                        checked=False,
                                                         label="声音提醒",
                                                         active_text="开",
                                                         inactive_text="关",
@@ -1100,7 +1100,7 @@ class FormPage(Column):
                                                         ),
                                                     ),
                                                     SizedBox(width=24),
-                                                    Switch(value=True, label="禁用开关", enabled=False),
+                                                    Switch(checked=True, label="禁用开关", enabled=False),
                                                 ],
                                             ),
                                         ],
@@ -1350,11 +1350,11 @@ class FormPage(Column):
             "birthday": "",
             "permissions": ["read"],
         }
-        self._username_input.text = ""
+        self._username_input.value = ""
         self._city_select.value = None
         self._hobby_group.value = []
         self._gender_group.value = "male"
-        self._notify_switch.value = True
+        self._notify_switch.checked = True
         self._volume_slider.value = 60
         self._score_rate.value = 3
         self._birthday_picker.value = ""

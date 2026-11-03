@@ -30,13 +30,13 @@ class Switch(Component):
     - 支持活跃/非活跃文字标签
 
     用法：
-        switch = Switch(value=True, on_change=lambda v: print(v))
+        switch = Switch(checked=True, on_change=lambda v: print(v))
         switch = Switch(label="启用通知", active_text="开", inactive_text="关")
     """
 
     # ── 声明式属性（reactive_attr）──
     size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
-    value = reactive_attr(default=False, invalidates="repaint")
+    checked = reactive_attr(default=False, invalidates="repaint")
     label = reactive_attr(default="", invalidates="layout")
     active_text = reactive_attr(default="", invalidates="repaint")
     inactive_text = reactive_attr(default="", invalidates="repaint")
@@ -64,7 +64,7 @@ class Switch(Component):
 
     def __init__(
         self,
-        value: bool = False,
+        checked: bool = False,
         label: str = "",
         active_text: str = "",
         inactive_text: str = "",
@@ -79,7 +79,7 @@ class Switch(Component):
     ):
         """
         Args:
-            value: 开关状态
+            checked: 开关状态
             label: 标签文本
             active_text: 开启时内部显示文字
             inactive_text: 关闭时内部显示文字
@@ -101,7 +101,7 @@ class Switch(Component):
 
         # property/descriptor 参数走 setter
         self.enabled = enabled
-        self.value = value
+        self.checked = checked
         self.label = label
         self.active_text = active_text
         self.inactive_text = inactive_text
@@ -155,9 +155,9 @@ class Switch(Component):
     def _handle_mouse_up(self, event):
         if self.enabled and self._pressed:
             self._pressed = False
-            self.value = not self.value
+            self.checked = not self.checked
             if self._on_change is not None:
-                self._on_change(self.value)
+                self._on_change(self.checked)
             self.request_repaint()
 
     def _estimate_text_width(self, text: str, font_size: int) -> float:
@@ -216,10 +216,10 @@ class Switch(Component):
         if not self.enabled:
             # AntD 禁用态：整体 65% 不透明度（用 alpha 近似）
             track_color = (
-                active_color.with_alpha(166) if self.value else self.effective_inactive_color.with_alpha(166)
+                active_color.with_alpha(166) if self.checked else self.effective_inactive_color.with_alpha(166)
             )
             thumb_fill = white.with_alpha(166)
-        elif self.value:
+        elif self.checked:
             if self._hovered:
                 track_color = (
                     make_variants(self.active_color, theme=theme).hover
@@ -247,7 +247,7 @@ class Switch(Component):
         )
 
         padding = (sh - thumb) / 2
-        if self.value:
+        if self.checked:
             thumb_x = sw - thumb - padding
         else:
             thumb_x = padding
@@ -261,7 +261,7 @@ class Switch(Component):
             radius=thumb / 2,
         )
 
-        inner_text = self.active_text if self.value else self.inactive_text
+        inner_text = self.active_text if self.checked else self.inactive_text
         if inner_text:
             inner_font_size = max(9, self.effective_font_size - 4)
             font = Font(size=inner_font_size, weight=400)
@@ -274,7 +274,7 @@ class Switch(Component):
             )
 
             available_width = sw - thumb - padding * 2
-            if self.value:
+            if self.checked:
                 text_x = padding + (available_width - tw) / 2
             else:
                 text_x = padding + thumb + (available_width - tw) / 2

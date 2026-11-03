@@ -165,7 +165,7 @@ class TestInputRendering:
         assert "enter name" in ctx.texts()
 
     def test_initial_text_rendered(self, headless_runner):
-        inp = Input(text="prefilled")
+        inp = Input(value="prefilled")
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -182,13 +182,13 @@ class TestInputRendering:
 
 class TestInputInteraction:
     def test_type_text_appends(self, headless_runner):
-        inp = Input(text="ab")
+        inp = Input(value="ab")
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         runner.pump_frame()
         runner.click(50, 16)  # 聚焦
         runner.type_text("cd")
-        assert inp.text == "abcd"
+        assert inp.value == "abcd"
 
     def test_on_change_fires(self, headless_runner):
         changes = []
@@ -201,7 +201,7 @@ class TestInputInteraction:
         assert changes == ["h", "hi"]
 
     def test_password_mode_masks_display(self, headless_runner):
-        inp = Input(text="secret", input_type=InputType.PASSWORD)
+        inp = Input(value="secret", input_type=InputType.PASSWORD)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -211,13 +211,13 @@ class TestInputInteraction:
         assert "secret" not in texts
 
     def test_clear_via_backspace(self, headless_runner):
-        inp = Input(text="hello")
+        inp = Input(value="hello")
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         runner.pump_frame()
         runner.click(50, 16)
         runner.press_key(8)  # VK_BACK
-        assert inp.text == "hell"
+        assert inp.value == "hell"
 
     def test_unfocused_input_ignores_char(self, headless_runner):
         inp = Input()
@@ -226,7 +226,7 @@ class TestInputInteraction:
         runner.pump_frame()
         # 不点击聚焦，直接输入
         runner.type_text("hello")
-        assert inp.text == ""
+        assert inp.value == ""
 
 
 class TestInputLifecycle:
@@ -261,7 +261,7 @@ class TestInputLifecycle:
 
 class TestInputWordLimitRendering:
     def test_counter_rendered(self, headless_runner):
-        inp = Input(text="ab", max_length=10, show_word_limit=True)
+        inp = Input(value="ab", max_length=10, show_word_limit=True)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -276,7 +276,7 @@ class TestInputWordLimitAlignment:
         return ctx.find(lambda c: c["method"] == "draw_text" and c["text"] == text)
 
     def test_single_line_counter_right_aligned(self, headless_runner):
-        inp = Input(text="ab", max_length=10, show_word_limit=True, clearable=True)
+        inp = Input(value="ab", max_length=10, show_word_limit=True, clearable=True)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -292,7 +292,7 @@ class TestInputWordLimitAlignment:
         assert clear_rect[0] + clear_rect[2] <= rect.x
 
     def test_textarea_counter_bottom_right(self, headless_runner):
-        inp = Input(text="a\nb", input_type=InputType.TEXTAREA, max_length=10, show_word_limit=True)
+        inp = Input(value="a\nb", input_type=InputType.TEXTAREA, max_length=10, show_word_limit=True)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -306,7 +306,7 @@ class TestInputWordLimitAlignment:
 
 class TestInputClearButtonFocus:
     def test_clear_button_keeps_focus_and_clears(self, headless_runner):
-        inp = Input(text="abc", clearable=True)
+        inp = Input(value="abc", clearable=True)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -317,7 +317,7 @@ class TestInputClearButtonFocus:
         btn_y = clear_rect[1] + clear_rect[2] / 2
 
         runner.click(int(btn_x), int(btn_y))
-        assert inp.text == ""
+        assert inp.value == ""
         assert win.focus_manager.get_focused() is inp
         assert inp.focused is True
 
@@ -455,7 +455,7 @@ class TestSwitchRendering:
         assert "Notifications" in ctx.texts()
 
     def test_switch_draws_track_and_thumb(self, headless_runner):
-        sw = Switch(value=True)
+        sw = Switch(checked=True)
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -463,14 +463,14 @@ class TestSwitchRendering:
         assert ctx.method_count("draw_rectangle") >= 2
 
     def test_active_text_rendered_when_on(self, headless_runner):
-        sw = Switch(value=True, active_text="ON", inactive_text="OFF")
+        sw = Switch(checked=True, active_text="ON", inactive_text="OFF")
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
         assert "ON" in ctx.texts()
 
     def test_inactive_text_rendered_when_off(self, headless_runner):
-        sw = Switch(value=False, active_text="ON", inactive_text="OFF")
+        sw = Switch(checked=False, active_text="ON", inactive_text="OFF")
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -479,16 +479,16 @@ class TestSwitchRendering:
 
 class TestSwitchInteraction:
     def test_click_toggles_value(self, headless_runner):
-        sw = Switch(value=False)
+        sw = Switch(checked=False)
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         runner.pump_frame()
-        assert sw.value is False
+        assert sw.checked is False
         # Switch 默认 44x22，点击中心
         runner.click(22, 11)
-        assert sw.value is True
+        assert sw.checked is True
         runner.click(22, 11)
-        assert sw.value is False
+        assert sw.checked is False
 
     def test_on_change_fires(self, headless_runner):
         values = []
@@ -502,12 +502,12 @@ class TestSwitchInteraction:
         assert values == [True, False]
 
     def test_disabled_switch_does_not_toggle(self, headless_runner):
-        sw = Switch(value=False, enabled=False)
+        sw = Switch(checked=False, enabled=False)
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         runner.pump_frame()
         runner.click(22, 11)
-        assert sw.value is False
+        assert sw.checked is False
 
 
 # ==================== 布局组件组合 ====================

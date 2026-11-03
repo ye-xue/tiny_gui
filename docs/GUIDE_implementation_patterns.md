@@ -52,17 +52,17 @@
 ```python
 # ✅ 正确：直接赋值，_wrap_property_setter 自动处理响应式绑定
 class Input(Component):
-    def __init__(self, text="", ...):
+    def __init__(self, value="", ...):
         ...
         super().__init__(**kwargs)
-        self.text = text  # 如果 text 是 Signal getter，自动创建订阅
+        self.value = value  # 如果 value 是 Signal getter，自动创建订阅
         self.size = size  # 如果 size 是普通值，直接调用原始 setter
 
 # ❌ 错误：组件内部自行判断 callable
 def _get_text(self):
-    if callable(self.text):
-        return str(self.text())  # 组件不应关心这个
-    return str(self.text)
+    if callable(self.value):
+        return str(self.value())  # 组件不应关心这个
+    return str(self.value)
 ```
 
 **自动包装机制原理：**

@@ -13,7 +13,7 @@
 设计说明：
 - 鼠标/键盘原始事件分发用 ``win.handle_event`` spy 断言——我们测试的是
   HeadlessRunner 是否正确构造并投递事件到 Window，而非组件系统本身。
-- 高层交互（Button.on_click / Input.text）用真实组件端到端验证。
+- 高层交互（Button.on_click / Input.value）用真实组件端到端验证。
 """
 
 import pytest
@@ -270,7 +270,7 @@ class TestCharInput:
         runner.pump_frame()
         runner.click(50, 15)
         runner.type_text("hello")
-        assert inp.text == "hello"
+        assert inp.value == "hello"
 
     def test_dispatch_char_single_char(self, headless_runner):
         inp = Input()
@@ -279,7 +279,7 @@ class TestCharInput:
         runner.pump_frame()
         runner.click(50, 15)
         runner.dispatch_char("A")
-        assert inp.text == "A"
+        assert inp.value == "A"
 
     def test_dispatch_char_empty_is_noop(self, headless_runner):
         inp = Input()
@@ -288,7 +288,7 @@ class TestCharInput:
         runner.pump_frame()
         runner.click(50, 15)
         runner.dispatch_char("")
-        assert inp.text == ""
+        assert inp.value == ""
 
     def test_type_text_cjk(self, headless_runner):
         inp = Input()
@@ -297,16 +297,16 @@ class TestCharInput:
         runner.pump_frame()
         runner.click(50, 15)
         runner.type_text("你好")
-        assert inp.text == "你好"
+        assert inp.value == "你好"
 
     def test_type_text_appends_to_existing(self, headless_runner):
-        inp = Input(text="pre")
+        inp = Input(value="pre")
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         runner.pump_frame()
         runner.click(50, 15)
         runner.type_text("fix")
-        assert inp.text == "prefix"
+        assert inp.value == "prefix"
 
     def test_input_without_focus_does_not_receive_char(self, headless_runner):
         """未聚焦的 Input 不应接收字符输入。"""
@@ -315,17 +315,17 @@ class TestCharInput:
         runner = headless_runner(win)
         runner.pump_frame()
         runner.type_text("hello")
-        assert inp.text == ""
+        assert inp.value == ""
 
     def test_backspace_via_press_key(self, headless_runner):
         """Input 聚焦后按 Backspace 删除字符。"""
-        inp = Input(text="hello")
+        inp = Input(value="hello")
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         runner.pump_frame()
         runner.click(50, 15)
         runner.press_key(8)  # VK_BACK
-        assert inp.text == "hell"
+        assert inp.value == "hell"
 
 
 # ==================== resize / set_dpi_scale ====================

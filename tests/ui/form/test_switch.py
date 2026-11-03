@@ -4,13 +4,13 @@ from tiny_gui.ui import BoxConstraints, Switch
 class TestSwitch:
     def test_default(self):
         s = Switch()
-        assert s.value is False
+        assert s.checked is False
         assert s.label == ""
         assert s.enabled is True
 
     def test_with_value(self):
-        s = Switch(value=True)
-        assert s.value is True
+        s = Switch(checked=True)
+        assert s.checked is True
 
     def test_with_label(self):
         s = Switch(label="开关")
@@ -44,7 +44,7 @@ class TestSwitch:
         assert h > 0
 
     def test_layout_on(self):
-        s = Switch(value=True)
+        s = Switch(checked=True)
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = s.layout(constraints)
         assert w > 0
