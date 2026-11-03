@@ -55,6 +55,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "message": ("top",),
     "tooltip": ("padding_v", "padding_h"),
     "popover": ("padding_v", "padding_h"),
+    "splitter": ("bar_size", "handle_size", "handle_thickness", "icon_size", "button_size"),
 }
 
 # 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
@@ -101,6 +102,13 @@ _NOTIFICATION_WIDTH = 384
 _MESSAGE_TOP = 8
 _TOOLTIP_PADDING = {"padding_v": 6, "padding_h": 8}
 _POPOVER_PADDING = {"padding_v": 12, "padding_h": 16}
+_SPLITTER_METRICS = {
+    "bar_size": 6,
+    "handle_size": 20,
+    "handle_thickness": 1,
+    "icon_size": 8,
+    "button_size": 20,
+}
 
 # 公开组件名 → 内部 schema 名（覆盖校验与解析共用）
 COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
@@ -134,6 +142,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Message": "message",
     "Tooltip": "tooltip",
     "Popover": "popover",
+    "Splitter": "splitter",
 }
 
 # 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
@@ -273,6 +282,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "message": {default: {"top": _MESSAGE_TOP}},
         "tooltip": {default: dict(_TOOLTIP_PADDING)},
         "popover": {default: dict(_POPOVER_PADDING)},
+        "splitter": {default: dict(_SPLITTER_METRICS)},
     }
 
 
@@ -449,6 +459,12 @@ def popover_metrics() -> Dict[str, int]:
     return _table("popover", "Popover")[_DEFAULT]
 
 
+def splitter_metrics() -> Dict[str, int]:
+    """Splitter 默认：``bar_size`` / ``handle_size`` / ``handle_thickness`` / ``icon_size`` /
+    ``button_size``。"""
+    return _table("splitter", "Splitter")[_DEFAULT]
+
+
 __all__ = [
     "COMPONENT_METRICS_SCHEMA",
     "METRICS_SCHEMAS",
@@ -477,4 +493,5 @@ __all__ = [
     "message_metrics",
     "tooltip_metrics",
     "popover_metrics",
+    "splitter_metrics",
 ]

@@ -75,6 +75,8 @@ from .ui import (
     Row,
     ScrollView,
     SizedBox,
+    Splitter,
+    SplitterPanel,
     Stack,
     Text,
     Window,
@@ -185,6 +187,8 @@ __all__ = [
     "Expanded",
     "ListView",
     "ScrollView",
+    "Splitter",
+    "SplitterPanel",
     # 常用展示组件
     "Text",
     "Button",

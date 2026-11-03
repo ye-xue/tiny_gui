@@ -4,7 +4,7 @@
 """
 
 from tiny_gui.theme import SeedTokens, Theme, theme_manager
-from tiny_gui.ui import Button, Switch, Tag
+from tiny_gui.ui import Button, Splitter, Switch, Tag
 from tiny_gui.ui._metrics import (
     COMPONENT_METRICS_SCHEMA,
     METRICS_SCHEMAS,
@@ -25,6 +25,7 @@ from tiny_gui.ui._metrics import (
     rate_metrics,
     select_metrics,
     slider_metrics,
+    splitter_metrics,
     switch_metrics,
     tabs_metrics,
     tag_metrics,
@@ -213,6 +214,7 @@ class TestThemeSwitch:
                     components={
                         "Tag": {"height": 30},
                         "Switch": {"width": 60},
+                        "Splitter": {"bar_size": 10},
                     },
                 )
             )
@@ -222,6 +224,7 @@ class TestThemeSwitch:
             assert Button().effective_height == 36
             assert Tag(text="t").effective_height == 30
             assert Switch().effective_width == 60
+            assert Splitter().bar_size == 10
         finally:
             theme_manager.set_theme(original.name)
 
@@ -239,6 +242,13 @@ class TestScalarMetrics:
         assert message_metrics() == {"top": 8}
         assert tooltip_metrics() == {"padding_v": 6, "padding_h": 8}
         assert popover_metrics() == {"padding_v": 12, "padding_h": 16}
+        assert splitter_metrics() == {
+            "bar_size": 6,
+            "handle_size": 20,
+            "handle_thickness": 1,
+            "icon_size": 8,
+            "button_size": 20,
+        }
 
     def test_component_overrides(self):
         original = theme_manager.current_theme
@@ -259,6 +269,7 @@ class TestScalarMetrics:
                         "Message": {"top": 12},
                         "Tooltip": {"padding_v": 4, "padding_h": 6},
                         "Popover": {"padding_v": 8, "padding_h": 10},
+                        "Splitter": {"bar_size": 10, "handle_size": 24},
                     },
                 )
             )
@@ -276,6 +287,8 @@ class TestScalarMetrics:
             assert message_metrics() == {"top": 12}
             assert tooltip_metrics() == {"padding_v": 4, "padding_h": 6}
             assert popover_metrics() == {"padding_v": 8, "padding_h": 10}
+            assert splitter_metrics()["bar_size"] == 10
+            assert splitter_metrics()["handle_size"] == 24
         finally:
             theme_manager.set_theme(original.name)
 

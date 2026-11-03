@@ -16,6 +16,7 @@ from .scroll_view import ScrollView
 from .scrollbar import Scrollbar
 from .sized_box import SizedBox
 from .spacer import Spacer
+from .splitter import Splitter, SplitterPanel
 from .stack import Positioned, Stack
 from .wrap import Wrap
 
@@ -32,6 +33,8 @@ __all__ = [
     "Expanded",
     "Wrap",
     "Spacer",
+    "Splitter",
+    "SplitterPanel",
     "Center",
     "ScrollView",
     "Scrollbar",

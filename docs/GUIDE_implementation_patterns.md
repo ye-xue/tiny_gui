@@ -2020,7 +2020,7 @@ def render(self, context):
 叶子组件（Button / Text / Icon / Image / Avatar / Tag / Progress / Divider / Switch /
 Slider / Rate / Radio / Checkbox / Select / Transfer / Input）、布局组件（Column / Row /
 ListView / Wrap / Stack / GridView / Align / Padding / Center / SizedBox / Flexible /
-Scrollbar）、显示组件（Card / Badge / Collapse / Carousel / Tree / Table / Timeline）、
+Scrollbar / Splitter）、显示组件（Card / Badge / Collapse / Carousel / Tree / Table / Timeline）、
 反馈组件（Tooltip / Popover / Alert / Loading / Notification / Drawer / Console）、
 控制流组件（Switch / Match / Show / For）、导航组件（Tabs / Menu / Breadcrumb /
 Pagination / Steps）、动画组件（AnimatedProps）、效果组件（Opacity / Transform /
@@ -2346,6 +2346,7 @@ from tiny_gui.ui import ComponentType, ComponentSize
 | 组件类型 | `ComponentType` | `DEFAULT`, `PRIMARY`, `SUCCESS`, `WARNING`, `ERROR`, `INFO`, `CONFIRM` | Button, Text, Message, Dialog 等 |
 | 组件尺寸 | `ComponentSize` | `SMALL`, `DEFAULT`, `LARGE` | Button, Input, Text 等 |
 | 分割线方向 | `DividerDirection` | `HORIZONTAL`, `VERTICAL` | Divider |
+| 分割面板方向 | `SplitterOrientation` | `HORIZONTAL`, `VERTICAL` | Splitter |
 | 消息类型 | `MessageType`（= `ComponentType` 别名） | 同 `ComponentType` | Message |
 | 消息位置 | `MessagePosition` | `TOP`, `BOTTOM` | Message |
 | 输入类型 | `InputType` | `TEXT`, `PASSWORD`, `TEXTAREA` | Input |

@@ -67,6 +67,16 @@ class DividerDirection(Enum):
     VERTICAL = "vertical"
 
 
+class SplitterOrientation(Enum):
+    """分割面板方向枚举 - 用于 Splitter 组件的面板排列方向
+
+    ``HORIZONTAL``：面板左右排列（分割条竖直）；``VERTICAL``：面板上下排列（分割条水平）。
+    """
+
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
+
+
 # ==================== 消息类型枚举 ====================
 
 # 旧名兼容（A5）：状态词统一为 ComponentType，成员值不变
