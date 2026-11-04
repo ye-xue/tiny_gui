@@ -121,6 +121,8 @@ class OverlayComponent(Component):
     overlay_placement: Optional[OverlayPlacement] = None
     # 点击面板外是否关闭（由宿主在 MOUSE_DOWN 目标解析前处理）
     overlay_dismiss_on_outside_click: bool = False
+    # 外点关闭后是否消费事件（False = 同一击继续传给下层，Flutter consumeOutsideTap=false）
+    overlay_consume_outside_press: bool = False
 
     def on_mount(self):
         super().on_mount()
@@ -169,6 +171,7 @@ class OverlayComponent(Component):
                 layer=layer,
                 placement=self.overlay_placement,
                 dismiss_on_outside_click=self.overlay_dismiss_on_outside_click,
+                consume_outside_press=self.overlay_consume_outside_press,
                 show=False,
             )
         return host

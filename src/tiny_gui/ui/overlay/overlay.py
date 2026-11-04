@@ -29,6 +29,7 @@ class Overlay(Component):
         placement: Optional[OverlayPlacement] = None,
         barrier: Optional[bool] = None,
         dismiss_on_outside_click: bool = False,
+        consume_outside_press: bool = False,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -36,6 +37,7 @@ class Overlay(Component):
         self._placement = placement
         self._barrier = barrier
         self._dismiss_on_outside_click = bool(dismiss_on_outside_click)
+        self._consume_outside_press = bool(consume_outside_press)
         self._adopted = False
         if layer is not None:
             # 显式层：声明式浮层；未传 layer 时 layer 属性保持「未设置」（内联）
@@ -75,6 +77,7 @@ class Overlay(Component):
                     placement=value,
                     barrier=self._barrier,
                     dismiss_on_outside_click=self._dismiss_on_outside_click,
+                    consume_outside_press=self._consume_outside_press,
                 )
 
     @property
@@ -93,6 +96,7 @@ class Overlay(Component):
                     placement=self._placement,
                     barrier=value,
                     dismiss_on_outside_click=self._dismiss_on_outside_click,
+                    consume_outside_press=self._consume_outside_press,
                 )
 
     @staticmethod
@@ -164,6 +168,7 @@ class Overlay(Component):
                 placement=self._placement,
                 barrier=self._barrier,
                 dismiss_on_outside_click=self._dismiss_on_outside_click,
+                consume_outside_press=self._consume_outside_press,
                 owner=self,
             )
         self._adopted = True

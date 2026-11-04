@@ -597,7 +597,7 @@ class TestMenuHorizontal:
         assert selected == ["p-ios"]
         assert menu.popup_open is False
 
-    def test_outside_click_closes_without_leaking(self, headless_runner):
+    def test_outside_click_closes_and_passes_to_underlying(self, headless_runner):
         clicks = []
         button = Button(text="B", on_click=lambda: clicks.append(1))
         menu = self._make_menu()
@@ -616,9 +616,9 @@ class TestMenuHorizontal:
         bx, by = button.get_absolute_position()
         runner.click(int(bx + button.width / 2), int(by + button.height / 2))
 
-        # 面板外按下：关闭全部面板并消费事件，不得穿透到下层按钮
+        # 默认放行（Flutter consumeOutsideTap=false）：同一击关闭面板并触发下层按钮
         assert menu.popup_open is False
-        assert clicks == []
+        assert clicks == [1]
 
     def test_bar_leaf_click_while_popup_open(self, headless_runner):
         selected = []

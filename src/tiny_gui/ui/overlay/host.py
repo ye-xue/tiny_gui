@@ -40,7 +40,9 @@ focus_trap / owner / placement / dismiss）的唯一来源。
 
 - ``MOUSE_DOWN`` 目标解析之前自顶向下检查；面板或锚点（触发器）内都不算
   outside —— 点击锚点不消费事件，继续按正常路径路由到触发器；
-- 面板外且条目声明 ``dismiss_on_outside_click`` 时调用组件钩子并消费事件；
+- 面板外且条目声明 ``dismiss_on_outside_click`` 时调用组件钩子关闭；
+  关闭后是否消费该事件由 ``consume_outside_press`` 决定（默认 False 放行，
+  与 Flutter ``consumeOutsideTap=false`` 一致）；
 - barrier 条目不会触发外部关闭；不用全屏 ``hit_test=True``。
 
 浮层生命周期（adopt / release / dispose）：
@@ -490,6 +492,7 @@ class OverlayHost(Component):
         placement: Optional[OverlayPlacement] = None,
         barrier: Optional[bool] = None,
         dismiss_on_outside_click: bool = False,
+        consume_outside_press: bool = False,
         owner: Optional[Component] = None,
         show: bool = True,
     ) -> "OverlayHandle":
@@ -497,6 +500,7 @@ class OverlayHost(Component):
 
         - 创建/复用命名层 → 挂到层内 → 设置 ``logical_parent`` → mount（若未挂载）；
         - ``owner`` 是生命周期所有者（声明者）；None 时按声明父 / 根 Window 推断；
+        - ``consume_outside_press`` 控制外点关闭后是否吞噬事件（默认放行到下层）；
         - 声明但从未 adopt 的组件不占层（惰性采用由组件 ``show()`` 驱动）。
         """
         from .handle import OverlayHandle
@@ -513,6 +517,7 @@ class OverlayHost(Component):
                 placement=placement,
                 barrier=barrier,
                 dismiss_on_outside_click=dismiss_on_outside_click,
+                consume_outside_press=consume_outside_press,
                 owner=owner,
                 show=show,
             )
@@ -535,6 +540,7 @@ class OverlayHost(Component):
                 owner=owner if owner is not None else component._logical_parent,
                 placement=placement,
                 dismiss_on_outside_click=bool(dismiss_on_outside_click),
+                consume_outside_press=bool(consume_outside_press),
                 show=show,
             )
             return OverlayHandle(self, component)
@@ -546,6 +552,7 @@ class OverlayHost(Component):
                 placement=placement,
                 barrier=barrier,
                 dismiss_on_outside_click=dismiss_on_outside_click,
+                consume_outside_press=consume_outside_press,
                 owner=owner,
                 show=show,
             )
@@ -558,6 +565,7 @@ class OverlayHost(Component):
             owner=owner,
             placement=placement,
             dismiss_on_outside_click=bool(dismiss_on_outside_click),
+            consume_outside_press=bool(consume_outside_press),
             show=show,
         )
         return OverlayHandle(self, component)
@@ -570,6 +578,7 @@ class OverlayHost(Component):
         placement: Optional[OverlayPlacement],
         barrier: Optional[bool],
         dismiss_on_outside_click: bool,
+        consume_outside_press: bool,
         owner: Optional[Component],
         show: bool,
     ) -> None:
@@ -602,6 +611,8 @@ class OverlayHost(Component):
                 entry.barrier = bool(barrier)
             if dismiss_on_outside_click:
                 entry.dismiss_on_outside_click = True
+            if consume_outside_press:
+                entry.consume_outside_press = True
             if owner is not None:
                 entry.owner = owner
                 component._set_logical_parent(owner)
@@ -949,7 +960,8 @@ class OverlayHost(Component):
         - 命中锚点（触发器）矩形 → 返回 False（不消费，事件路由到触发器）；
         - 条目是 barrier → 返回 False（遮罩拦截，不触发关闭）；
         - 条目声明 ``dismiss_on_outside_click`` → 调用组件的
-          ``_on_overlay_outside_press(x, y)``（缺省回退到 ``hide()``）并消费事件；
+          ``_on_overlay_outside_press(x, y)``（缺省回退到 ``hide()``），
+          返回 ``entry.consume_outside_press``（默认 False = 事件继续传给下层）；
         - 其余条目继续向下检查。
 
         “面板 ∪ 锚点 = inside”与 rc-trigger 的 trigger/popup 语义一致：
@@ -982,7 +994,9 @@ class OverlayHost(Component):
                 else:
                     component.visible = False
                     component.request_layout()
-            return True
+            # 默认放行：关闭浮层后同一击继续路由到下层组件
+            # （Flutter consumeOutsideTap=false / rc-trigger 语义）
+            return entry.consume_outside_press
         return False
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

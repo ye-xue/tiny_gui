@@ -723,7 +723,7 @@ class TestSelectAnchoredOverlay:
         assert after_y == before_y - 50
         assert after_y == sy + select.effective_height + select.GAP
 
-    def test_outside_click_closes_without_leaking(self, headless_runner):
+    def test_outside_click_closes_and_passes_to_underlying(self, headless_runner):
         clicks = []
         button = Button(text="B", on_click=lambda: clicks.append(1))
         select = Select(options=["a", "b"])
@@ -739,9 +739,9 @@ class TestSelectAnchoredOverlay:
         bx, by = button.get_absolute_position()
         runner.click(int(bx + button.width / 2), int(by + button.height / 2))
 
-        # 面板外按下：关闭下拉并消费事件，不得穿透到下层按钮
+        # 默认放行（Flutter consumeOutsideTap=false）：同一击关闭下拉并触发下层按钮
         assert select.dropdown_open is False
-        assert clicks == []
+        assert clicks == [1]
 
     def test_click_trigger_closes_dropdown(self, headless_runner):
         select = Select(options=["a", "b"])
@@ -751,5 +751,5 @@ class TestSelectAnchoredOverlay:
 
         tx, ty = select.get_absolute_position()
         runner.dispatch_mouse(EventType.MOUSE_DOWN, int(tx + 10), int(ty + 10))
-        # 触发器在面板外：外点关闭钩子消费按下事件（不再走全屏浮层命中）
+        # 锚点放行：点击触发器路由给 Select 自身切换关闭
         assert select.dropdown_open is False

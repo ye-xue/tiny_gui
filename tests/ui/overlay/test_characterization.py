@@ -259,7 +259,7 @@ class TestDeclaredOverlayBaseline:
 
 
 class TestOutsideDismissBaseline:
-    def test_outside_press_consumed_and_component_notified(self, headless_runner):
+    def test_outside_press_passes_through_and_component_notified(self, headless_runner):
         win, runner = _make_window(headless_runner)
         content = Container(width=320, height=240)
         content_events = []
@@ -273,7 +273,24 @@ class TestOutsideDismissBaseline:
 
         assert panel.outside_presses == [(200, 200)]
         assert panel.visible is False
-        assert content_events == []  # 事件被消费，不落到内容区
+        # 默认放行（Flutter consumeOutsideTap=false）：关闭浮层的同一击继续落到内容区
+        assert content_events == ["down"]
+
+    def test_consume_outside_press_swallows_event(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        content = Container(width=320, height=240)
+        content_events = []
+        content.on(EventType.MOUSE_DOWN, lambda event: content_events.append("down"))
+        win.add_child(content)
+        panel = _Probe(preferred=(120, 80))
+        win.show_overlay(panel, layer="tooltip", dismiss_on_outside_click=True, consume_outside_press=True)
+        runner.pump_frame()
+
+        runner.dispatch_mouse(EventType.MOUSE_DOWN, 200, 200)
+
+        assert panel.outside_presses == [(200, 200)]
+        assert panel.visible is False
+        assert content_events == []
 
     def test_inside_press_is_not_dismissed(self, headless_runner):
         win, runner = _make_window(headless_runner)

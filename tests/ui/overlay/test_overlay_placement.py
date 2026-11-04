@@ -308,7 +308,7 @@ class TestAnchoredHitClipping:
 
 @pytest.mark.characterization
 class TestOutsidePress:
-    def test_dismissible_panel_consumes_outside_mouse_down(self, headless_runner):
+    def test_dismissible_panel_passes_outside_press_through(self, headless_runner):
         win, runner = _make_window(headless_runner)
         content = Container(width=320, height=240)
         content_events = []
@@ -322,6 +322,30 @@ class TestOutsidePress:
             layer="dropdown",
             placement=OverlayPlacement(anchor=anchor),
             dismiss_on_outside_click=True,
+        )
+        runner.pump_frame()
+
+        runner.dispatch_mouse(EventType.MOUSE_DOWN, 200, 200)
+
+        assert panel.outside_presses == [(200, 200)]
+        assert panel.visible is False
+        assert content_events == ["down"]
+
+    def test_consume_outside_press_option_swallows_event(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        content = Container(width=320, height=240)
+        content_events = []
+        content.on(EventType.MOUSE_DOWN, lambda event: content_events.append("down"))
+        win.add_child(content)
+        anchor = _Probe(preferred=(80, 24))
+        win.add_child(anchor)
+        panel = _Probe(preferred=(120, 80))
+        win.show_overlay(
+            panel,
+            layer="dropdown",
+            placement=OverlayPlacement(anchor=anchor),
+            dismiss_on_outside_click=True,
+            consume_outside_press=True,
         )
         runner.pump_frame()
 

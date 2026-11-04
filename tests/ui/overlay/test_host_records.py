@@ -37,7 +37,7 @@ class TestEntryQueries:
     def test_entry_metadata_is_exposed(self, headless_runner):
         win, runner = _make_window(headless_runner)
         panel = Container(width=20, height=20)
-        win.show_overlay(panel, layer="modal", dismiss_on_outside_click=True)
+        win.show_overlay(panel, layer="modal", dismiss_on_outside_click=True, consume_outside_press=True)
         runner.pump_frame()
 
         entry = win.overlay_host._get_entry(panel)
@@ -45,6 +45,7 @@ class TestEntryQueries:
         assert entry.layer_name == "modal"
         assert entry.barrier is True
         assert entry.dismiss_on_outside_click is True
+        assert entry.consume_outside_press is True
 
     def test_adopt_is_idempotent(self, headless_runner):
         win, runner = _make_window(headless_runner)

@@ -57,6 +57,7 @@ class OverlayService(Generic[V]):
         placement: Optional["OverlayPlacement"] = None,
         barrier: Optional[bool] = None,
         dismiss_on_outside_click: bool = False,
+        consume_outside_press: bool = False,
         owner: Optional["Component"] = None,
         show: bool = True,
     ) -> "OverlayHandle":
@@ -67,6 +68,7 @@ class OverlayService(Generic[V]):
             placement=placement,
             barrier=barrier,
             dismiss_on_outside_click=dismiss_on_outside_click,
+            consume_outside_press=consume_outside_press,
             owner=owner if owner is not None else self._window,
             show=show,
         )

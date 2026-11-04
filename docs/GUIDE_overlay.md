@@ -75,6 +75,7 @@ Overlay(
     placement=placement,               # OverlayPlacement（可省略）
     barrier=False,
     dismiss_on_outside_click=True,
+    consume_outside_press=True,        # 外点关闭后吞掉该击（默认 False = 放行到下层）
     child=Container(
         padding=12,
         child=Column(children=[Text("任意子树")]),
@@ -288,6 +289,9 @@ dispose()              摘层 + unmount（终态）
 - 浮动层出现/隐藏/重排后，框架校正焦点、鼠标捕获与 hover 状态。
 - 外点关闭：`MOUSE_DOWN` 目标解析之前按插入序自顶向下检查
   `dismiss_on_outside_click`；barrier 条目不会因外点关闭。
+- **外点默认放行**：关闭浮层后是否消费该点击由 `consume_outside_press` 控制，
+  默认 `False` —— 同一击继续路由到下层组件（对齐 Flutter
+  `consumeOutsideTap=false`）；传 `True` 则关闭后不再触发下层交互。
 - **锚点不算外部**：点击点落在 `entry.placement` 的锚点（触发器）矩形内时，
   宿主不消费事件，继续按正常路径路由到触发器（rc-trigger 的 trigger ∪ popup
   语义）；输入框光标定位、Select 的再点关闭等均由触发器自身处理。

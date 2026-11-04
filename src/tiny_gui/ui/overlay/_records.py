@@ -39,6 +39,7 @@ class _OverlayRecord:
         owner: 生命周期所有者（声明该浮层的组件；None = 不参与级联销毁）
         placement: 锚定放置描述（UI 层对象，core 只透传不解析；None = 非锚定）
         dismiss_on_outside_click: 点击面板外时是否由宿主调用组件钩子关闭
+        consume_outside_press: 外点关闭后是否消费该 MOUSE_DOWN（False = 继续传给下层）
 
     浮层被宿主移入独立 ``OverlayLayer`` 后，``component.parent`` 不再指向声明者，
     因此「谁卸载时该销毁这个浮层」必须由 ``owner`` 单独记录（对齐 React 声明式挂载 /
@@ -56,6 +57,7 @@ class _OverlayRecord:
         owner=None,
         placement=None,
         dismiss_on_outside_click: bool = False,
+        consume_outside_press: bool = False,
     ):
         """
         Args:
@@ -65,6 +67,9 @@ class _OverlayRecord:
             owner: 生命周期所有者（声明组件；None = 不参与 owner 级联销毁）
             placement: 锚定放置描述（UI 层 ``OverlayPlacement``；core 不解析）
             dismiss_on_outside_click: 点击面板外是否触发组件的关闭钩子
+            consume_outside_press: 外点关闭后是否消费该 MOUSE_DOWN
+                （False 与 Flutter ``consumeOutsideTap=false`` 一致：
+                关闭浮层后同一击继续路由到下层组件）
         """
         if layer_name == "base":
             raise ValueError(
@@ -78,6 +83,7 @@ class _OverlayRecord:
         self.owner = owner
         self.placement = placement
         self.dismiss_on_outside_click = bool(dismiss_on_outside_click)
+        self.consume_outside_press = bool(consume_outside_press)
 
         default_barrier = LAYER_BARRIER_DEFAULTS.get(layer_name, False) if layer_name else False
         self.barrier = bool(barrier if barrier is not None else default_barrier)
@@ -305,6 +311,7 @@ class _OverlayRecords:
         owner=None,
         placement=None,
         dismiss_on_outside_click: Optional[bool] = None,
+        consume_outside_press: Optional[bool] = None,
     ):
         """
         将组件推入浮层栈顶（宿主会确保组件已挂载到独立层）
@@ -320,6 +327,7 @@ class _OverlayRecords:
             owner: 生命周期所有者（None = 保留既有归属；从未登记则不参与级联销毁）
             placement: 锚定放置描述（UI 层对象；None = 非锚定 / 保留既有）
             dismiss_on_outside_click: 点击面板外是否关闭（None = 保留既有 / 默认 False）
+            consume_outside_press: 外点关闭后是否消费事件（None / False = 放行到下层）
         """
         old_entry = self.get_entry(component)
         if old_entry is not None:
@@ -333,6 +341,7 @@ class _OverlayRecords:
             owner=owner,
             placement=placement,
             dismiss_on_outside_click=bool(dismiss_on_outside_click),
+            consume_outside_press=bool(consume_outside_press),
         )
         self.insert(entry, index=index, show=show)
 

@@ -415,6 +415,7 @@ Windows 消息循环 → window_proc(hwnd, msg, ...)
 - 命中与焦点遮挡按条目插入序：上方 **barrier 条目**未命中 → 返回 `None`（不穿透），被遮挡的焦点自动校正。
 - 可交互性 / Tab 遍历按插入序过滤：被 barrier 条目覆盖的内容不接收焦点；`focus_trap` 条目（如 modal）把 Tab 限制在该条目及其上方条目内。
 - 浮层外部点击关闭由宿主在目标解析前处理（`dismiss_on_outside_click`），不依赖组件自己监听窗口事件；**锚点（触发器）矩形内不算外部**，事件继续正常路由到触发器（与 rc-trigger 的 trigger ∪ popup 语义一致）。
+- 外点关闭后是否消费该点击由 `consume_outside_press` 决定：**默认 False（放行）**，同一击继续路由到下层组件（对齐 Flutter `consumeOutsideTap=false`）；barrier 条目仍按命中协议拦截下层。
 
 ```python
 # 浮层内部事件沿 logical_parent 冒泡回页面
@@ -536,7 +537,7 @@ Window
 | API | 说明 |
 |:---|:---|
 | `window.overlay_host` | 宿主组件（唯一内容根）；可嵌套、可配置层 |
-| `window.show_overlay(component, layer=..., placement=..., barrier=..., owner=..., dismiss_on_outside_click=...)` | 命令式采用，返回 `OverlayHandle` |
+| `window.show_overlay(component, layer=..., placement=..., barrier=..., owner=..., dismiss_on_outside_click=..., consume_outside_press=...)` | 命令式采用，返回 `OverlayHandle` |
 | `OverlayHost.adopt / release / dispose` | 统一动词：采用 / 隐藏保留层 / 摘层销毁（幂等） |
 | `OverlayHandle` | `component` / `is_open` / `is_adopted` / `close`（release）/ `dispose` / `to_front` / `to_back` |
 | `Overlay(child=..., layer=...)` | 声明式包装器（顶层 `tiny_gui.Overlay` 可用；`layer=None` 内联） |

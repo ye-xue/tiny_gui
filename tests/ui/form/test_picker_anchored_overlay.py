@@ -82,7 +82,7 @@ class TestPickerAnchoredOverlay:
         assert overlay.offset_y == 80 + picker.effective_height + picker.GAP
         assert panel.height == overlay.height
 
-    def test_outside_click_closes_panel_and_is_consumed(self, headless_runner):
+    def test_outside_click_closes_panel_and_passes_through(self, headless_runner):
         picker = TimePicker(value="08:00:30", format="HH:mm")
         content = Container(width=500, height=400)
         content_downs = []
@@ -94,7 +94,8 @@ class TestPickerAnchoredOverlay:
         runner.dispatch_mouse(EventType.MOUSE_DOWN, 490, 390)
 
         assert picker.panel_visible is False
-        assert content_downs == []
+        # 默认放行：关闭面板的同一击继续落到下层内容
+        assert content_downs == ["down"]
         runner.pump_frame()
         assert picker._overlay.visible is False
 

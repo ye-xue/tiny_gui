@@ -679,6 +679,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         placement: Optional[OverlayPlacement] = None,
         barrier: Optional[bool] = None,
         dismiss_on_outside_click: bool = False,
+        consume_outside_press: bool = False,
         owner: Optional[Component] = None,
     ) -> OverlayHandle:
         """显示浮层并返回句柄（推荐的自定义浮层入口）。
@@ -696,6 +697,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 None 保持 (0, 0) loose 语义）。
             barrier: 是否拦截下层命中（None = 按层默认）。
             dismiss_on_outside_click: 点击面板外是否关闭。
+            consume_outside_press: 外点关闭后是否消费该点击（False = 继续传给
+                下层组件，默认；True = 关闭后不再触发下层交互）。
 
         Raises:
             TypeError: component 不是 Component。
@@ -726,6 +729,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             placement=placement,
             barrier=barrier,
             dismiss_on_outside_click=dismiss_on_outside_click,
+            consume_outside_press=consume_outside_press,
             owner=resolved_owner,
         )
 
