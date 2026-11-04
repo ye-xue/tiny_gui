@@ -265,7 +265,7 @@ if __name__ == "__main__":
 | ListView | 列表视图 | `ListView(children=[...])` |
 | ScrollView | 单子滚动视口 | `ScrollView(child=page)` |
 | Scrollbar | 滚动条 | `Scrollbar(orientation="vertical")` |
-| Splitter | 可拖拽分割面板（支持折叠） | `Splitter(children=[SplitterPanel(child=..., default_size=200, collapsible=True), ...])` |
+| Splitter | 可拖拽分割面板（折叠按钮支持常显 / 悬停 / 隐藏） | `Splitter(children=[SplitterPanel(child=..., default_size=200, collapsible=True, show_collapsible_icon="auto"), ...])` |
 | Center | 居中（`Align(CENTER)` 便捷别名） | `Center(child=...)` |
 | Align | 对齐 | `Align(child=..., alignment="center")` |
 | Padding | 内边距 | `Padding(child=..., padding=20)` |

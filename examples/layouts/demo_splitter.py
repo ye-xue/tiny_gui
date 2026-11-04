@@ -3,7 +3,7 @@
 """
 Splitter 分割面板组件演示
 展示水平 / 垂直分割、像素 / 百分比初始尺寸、min_size / max_size、
-拖拽调整、折叠箭头、嵌套 Splitter 与尺寸回调。
+拖拽调整、折叠箭头（常显 / 悬停 / 隐藏三种模式）、嵌套 Splitter 与尺寸回调。
 """
 
 from tiny_gui.core import Color, create_signal
@@ -32,7 +32,7 @@ def _section(title: str, lines, bg: str) -> Container:
 
 
 def create_demo_window():
-    status, set_status = create_signal("拖拽分割条调整面板尺寸；折叠面板可点击分割条中部的箭头")
+    status, set_status = create_signal("拖拽分割条调整面板尺寸；悬停分割条可显示折叠按钮")
 
     def on_outer_resize(sizes):
         set_status("外层尺寸: " + ", ".join(f"{round(size)}px" for size in sizes))
@@ -43,19 +43,20 @@ def create_demo_window():
     left_panel = SplitterPanel(
         child=_section(
             "资源管理器",
-            ["左栏可拖拽调整宽度", "分割线两侧按钮分别折叠相邻面板", "折叠时忽略 min_size"],
+            ["左栏可拖拽调整宽度", "折叠按钮常显（show_collapsible_icon=True）", "折叠时忽略 min_size"],
             "#FAFAFA",
         ),
         default_size=220,
         min_size=160,
         max_size=340,
         collapsible=True,
+        show_collapsible_icon=True,
     )
 
     console_panel = SplitterPanel(
         child=_section(
             "控制台",
-            ["垂直分割条上下拖拽", "控制台可折叠", "初始尺寸 160px"],
+            ["垂直分割条上下拖拽", "折叠按钮悬停显示（默认 auto）", "初始尺寸 160px"],
             "#F0F5FF",
         ),
         default_size=160,
@@ -82,7 +83,7 @@ def create_demo_window():
     right_panel = SplitterPanel(
         child=_section(
             "属性",
-            ["右侧面板初始 230px", "max_size=360，最小 180px", "拖拽分割条查看约束效果"],
+            ["右侧面板初始 230px", "max_size=360，最小 180px", "折叠按钮默认悬停显示"],
             "#FAFAFA",
         ),
         default_size=230,
@@ -142,8 +143,9 @@ if __name__ == "__main__":
     print("  1. 水平 Splitter：左栏 / 编辑区 / 右栏")
     print("  2. 垂直 Splitter：编辑区 / 控制台（嵌套）")
     print("  3. 拖拽分割条调整尺寸，状态栏实时显示像素尺寸")
-    print("  4. 点击分割条中部箭头折叠 / 展开面板")
-    print("  5. default_size / min_size / max_size 约束")
+    print("  4. 分割条折叠按钮：常显 / 悬停显示 / 隐藏（show_collapsible_icon）")
+    print("  5. 多个折叠面板相邻时，按钮可正确展开对应面板")
+    print("  6. default_size / min_size / max_size 约束")
     print()
     print("=" * 70)
     print()

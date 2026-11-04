@@ -52,6 +52,7 @@ class TestSplitterPanel:
         assert panel.size == 0.0
         assert panel.collapsed is False
         assert panel.collapsible is False
+        assert panel.show_collapsible_icon == "auto"
         assert panel.resizable is True
         assert panel.min_size is None
         assert panel.max_size is None
@@ -81,6 +82,11 @@ class TestSplitterPanel:
     def test_invalid_size_spec(self, value):
         with pytest.raises(ValueError):
             SplitterPanel(size=value)
+
+    @pytest.mark.parametrize("value", ["hover", "always", 1, None])
+    def test_invalid_show_collapsible_icon(self, value):
+        with pytest.raises(ValueError):
+            SplitterPanel(show_collapsible_icon=value)
 
     def test_min_max_validation(self):
         with pytest.raises(ValueError):
@@ -112,16 +118,28 @@ class TestSplitterPanel:
 
 
 class TestSplitterLayout:
-    def test_equal_split_with_bars(self):
+    def test_equal_split_with_overlay_bars(self):
         splitter = Splitter(children=[Text(text="A"), Text(text="B"), Text(text="C")])
-        bar = splitter.bar_size
         _layout(splitter, 500, 300)
-        available = 500 - bar * 2
-        assert [p.size for p in splitter.panels] == pytest.approx([available / 3] * 3)
+        assert [p.size for p in splitter.panels] == pytest.approx([500 / 3] * 3)
         assert [p.offset_x for p in splitter.panels] == pytest.approx(
-            [0, available / 3 + bar, (available / 3 + bar) * 2]
+            [0, 500 / 3, 1000 / 3]
         )
         assert len(splitter._bar_widgets) == 2
+        # 分割条为零布局尺寸的浮层，不占面板空间
+        assert all(bar.width == 0 for bar in splitter._bar_widgets)
+
+    def test_bar_overlay_does_not_consume_space(self):
+        splitter = Splitter(children=[SplitterPanel(collapsible=True) for _ in range(3)])
+        _layout(splitter, 500, 300)
+        splitter.panels[1].collapse()
+        _layout(splitter, 500, 300)
+
+        assert [p.size for p in splitter.panels] == pytest.approx([500 / 3, 0, 500 / 3 * 2])
+        left, right = splitter.panels[0], splitter.panels[2]
+        assert left.offset_x + left.width == pytest.approx(right.offset_x)
+        # 折叠面板两侧的分割条重合在同一坐标 → 视觉上只有一条线，没有缝
+        assert splitter._bar_widgets[0].offset_x == pytest.approx(splitter._bar_widgets[1].offset_x)
 
     def test_default_size_percent_and_pixels(self):
         splitter = Splitter(
@@ -131,47 +149,43 @@ class TestSplitterLayout:
                 SplitterPanel(),
             ]
         )
-        bar = splitter.bar_size
         _layout(splitter, 500, 300)
-        available = 500 - bar * 2
         sizes = [p.size for p in splitter.panels]
-        assert sizes[0] == pytest.approx(available * 0.4)
+        assert sizes[0] == pytest.approx(200)
         assert sizes[1] == pytest.approx(100)
-        assert sizes[2] == pytest.approx(available - available * 0.4 - 100)
+        assert sizes[2] == pytest.approx(200)
 
     def test_explicit_size_locks_and_percent_tracks_resize(self):
         splitter = Splitter(children=[SplitterPanel(size=200), SplitterPanel()])
         _layout(splitter, 500, 300)
-        assert [p.size for p in splitter.panels] == pytest.approx([200, 294])
+        assert [p.size for p in splitter.panels] == pytest.approx([200, 300])
         _layout(splitter, 400, 300)
-        assert [p.size for p in splitter.panels] == pytest.approx([200, 194])
+        assert [p.size for p in splitter.panels] == pytest.approx([200, 200])
 
         splitter.panels[0].size = "40%"
         _layout(splitter, 500, 300)
-        assert splitter.panels[0].size == pytest.approx(197.6)
+        assert splitter.panels[0].size == pytest.approx(200)
         _layout(splitter, 250, 300)
-        assert splitter.panels[0].size == pytest.approx(97.6)
+        assert splitter.panels[0].size == pytest.approx(100)
 
     def test_min_max_constraints(self):
         splitter = Splitter(children=[SplitterPanel(min_size=200, max_size=250), SplitterPanel()])
         _layout(splitter, 500, 300)
-        assert [p.size for p in splitter.panels] == pytest.approx([247, 247])
+        assert [p.size for p in splitter.panels] == pytest.approx([250, 250])
         _layout(splitter, 300, 300)
-        assert [p.size for p in splitter.panels] == pytest.approx([200, 94])
+        assert [p.size for p in splitter.panels] == pytest.approx([200, 100])
 
     def test_vertical_orientation(self):
         splitter = Splitter(
             children=[Text(text="A"), Text(text="B")],
             orientation=SplitterOrientation.VERTICAL,
         )
-        bar = splitter.bar_size
         _layout(splitter, 400, 300)
         assert splitter.width == 400
         assert splitter.height == 300
-        available = 300 - bar
-        assert [p.size for p in splitter.panels] == pytest.approx([available / 2] * 2)
-        assert [p.offset_y for p in splitter.panels] == pytest.approx([0, available / 2 + bar])
-        assert splitter._bar_widgets[0].height == bar
+        assert [p.size for p in splitter.panels] == pytest.approx([150, 150])
+        assert [p.offset_y for p in splitter.panels] == pytest.approx([0, 150])
+        assert splitter._bar_widgets[0].height == 0
 
     def test_orientation_string_conversion(self):
         splitter = Splitter(orientation="vertical")
@@ -183,16 +197,17 @@ class TestSplitterLayout:
         splitter = Splitter(children=[Text(text="A"), Text(text="B"), Text(text="C")])
         _layout(splitter)
         assert len(splitter._bar_widgets) == 2
+        assert all(p.size == pytest.approx(500 / 3) for p in splitter.panels)
 
         splitter.panels[1].visible = False
         _layout(splitter)
         assert len(splitter._bar_widgets) == 1
-        assert [p.size for p in splitter.panels[:1]] == pytest.approx([247])
+        assert [p.size for p in splitter.panels[:1]] == pytest.approx([250])
 
         splitter.panels[1].visible = True
         _layout(splitter)
         assert len(splitter._bar_widgets) == 2
-        assert all(p.size == pytest.approx(162.7, abs=0.1) for p in splitter.panels)
+        assert all(p.size == pytest.approx(500 / 3) for p in splitter.panels)
 
     def test_raw_component_auto_wrapped(self):
         splitter = Splitter(children=[Text(text="A"), Text(text="B")])
@@ -208,7 +223,7 @@ class TestSplitterLayout:
         _layout(splitter)
         assert len(splitter.panels) == 2
         assert len(splitter._bar_widgets) == 1
-        assert [p.size for p in splitter.panels] == pytest.approx([247, 247])
+        assert [p.size for p in splitter.panels] == pytest.approx([250, 250])
 
         splitter.remove_child(splitter.panels[0])
         _layout(splitter)
@@ -216,12 +231,15 @@ class TestSplitterLayout:
         assert len(splitter._bar_widgets) == 0
         assert splitter.panels[0].size == pytest.approx(500)
 
-    def test_bar_size_override(self):
+    def test_bar_size_controls_trigger_band(self):
         splitter = Splitter(children=[Text(text="A"), Text(text="B")], bar_size=10)
         assert splitter.bar_size == 10
         _layout(splitter, 500, 300)
-        assert [p.size for p in splitter.panels] == pytest.approx([245, 245])
-        assert splitter._bar_widgets[0].width == 10
+        assert [p.size for p in splitter.panels] == pytest.approx([250, 250])
+        bar = splitter._bar_widgets[0]
+        assert bar.width == 0
+        assert bar.contains_point(4, 5) is True
+        assert bar.contains_point(6, 5) is False
 
     def test_bar_size_default_from_metrics(self):
         assert Splitter().bar_size == splitter_metrics()["bar_size"]
@@ -246,17 +264,17 @@ class TestSplitterDrag:
         _drag(bar, bar_center, bar_center + 50)
         _layout(splitter)
 
-        assert [p.size for p in splitter.panels] == pytest.approx([250, 244])
+        assert [p.size for p in splitter.panels] == pytest.approx([250, 250])
         assert [kind for kind, _ in events] == ["start", "move", "end"]
-        assert events[1][1] == pytest.approx([250, 244])
-        assert events[2][1] == pytest.approx([250, 244])
+        assert events[1][1] == pytest.approx([250, 250])
+        assert events[2][1] == pytest.approx([250, 250])
 
     def test_drag_clamps_to_min_max(self):
         splitter = Splitter(children=[SplitterPanel(min_size=100), SplitterPanel(max_size=300)])
         _layout(splitter)
         bar = splitter._bar_widgets[0]
         _drag(bar, bar.offset_x + 3, -500)
-        assert [p.size for p in splitter.panels] == pytest.approx([194, 300])
+        assert [p.size for p in splitter.panels] == pytest.approx([200, 300])
 
     def test_non_resizable_panel_disables_drag(self):
         splitter = Splitter(children=[SplitterPanel(resizable=False), SplitterPanel()])
@@ -264,7 +282,7 @@ class TestSplitterDrag:
         bar = splitter._bar_widgets[0]
         assert bar._can_drag() is False
         _drag(bar, bar.offset_x + 3, bar.offset_x + 60)
-        assert [p.size for p in splitter.panels] == pytest.approx([247, 247])
+        assert [p.size for p in splitter.panels] == pytest.approx([250, 250])
 
     def test_drag_to_zero_collapses_collapsible_panel(self):
         collapses = []
@@ -278,8 +296,8 @@ class TestSplitterDrag:
         _layout(splitter)
 
         assert splitter.panels[0].collapsed is True
-        assert [p.size for p in splitter.panels] == pytest.approx([0, 494])
-        assert collapses == [([True, False], pytest.approx([0, 494]))]
+        assert [p.size for p in splitter.panels] == pytest.approx([0, 500])
+        assert collapses == [([True, False], pytest.approx([0, 500]))]
 
     def test_center_handle_still_drags_on_collapsible_bar(self):
         splitter = Splitter(children=[SplitterPanel(collapsible=True), SplitterPanel()])
@@ -293,7 +311,7 @@ class TestSplitterDrag:
         bar._on_mouse_up(_mouse(EventType.MOUSE_UP, start_x + 50, start_y, bar))
 
         assert [p.collapsed for p in splitter.panels] == [False, False]
-        assert [p.size for p in splitter.panels] == pytest.approx([297, 197])
+        assert [p.size for p in splitter.panels] == pytest.approx([300, 200])
 
     def test_drag_out_of_collapsed_panel_restores(self):
         splitter = Splitter(children=[SplitterPanel(collapsible=True), SplitterPanel()])
@@ -306,7 +324,24 @@ class TestSplitterDrag:
 
         assert splitter.panels[0].collapsed is False
         assert splitter.panels[0].size == pytest.approx(100)
-        assert [p.size for p in splitter.panels] == pytest.approx([100, 394])
+        assert [p.size for p in splitter.panels] == pytest.approx([100, 400])
+
+    def test_drag_left_at_stacked_boundary_retargets(self):
+        splitter = Splitter(children=[SplitterPanel(collapsible=True) for _ in range(3)])
+        _layout(splitter, 500, 300)
+        splitter.panels[1].collapse()
+        _layout(splitter, 500, 300)
+        # 折叠后两条分割条重合，命中的是最上层（中间|右侧）那条
+        bar = splitter._bar_widgets[1]
+        _drag(bar, bar.offset_x + 3, bar.offset_x - 47)
+        _layout(splitter, 500, 300)
+
+        # 向左拖拽回退到左侧边界：左侧收缩、折叠面板从左侧展开
+        assert splitter.panels[1].collapsed is False
+        assert splitter.panels[0].size == pytest.approx(500 / 3 - 50)
+        assert [p.size for p in splitter.panels] == pytest.approx(
+            [500 / 3 - 50, 50, 500 / 3 * 2]
+        )
 
 
 class TestSplitterCollapse:
@@ -322,24 +357,29 @@ class TestSplitterCollapse:
         _layout(splitter)
         bar = splitter._bar_widgets[0]
 
+        # 两侧都展开：start 折叠左侧，end 折叠右侧
+        assert [side for side, _, _ in bar._collapse_controls()] == ["start", "end"]
         _click_bar(bar, -8, bar.height / 2)
         _layout(splitter)
         assert [p.collapsed for p in splitter.panels] == [True, False]
-        assert [p.size for p in splitter.panels] == pytest.approx([0, 494])
+        assert [p.size for p in splitter.panels] == pytest.approx([0, 500])
+        assert [side for side, _, _ in bar._collapse_controls()] == ["end"]
 
+        # 左侧已折叠：start 控件消失，end 控件语义转为展开左侧（AntD 语义）
         _click_bar(bar, 14, bar.height / 2)
         _layout(splitter)
-        assert [p.collapsed for p in splitter.panels] == [True, True]
-        assert [p.size for p in splitter.panels] == pytest.approx([0, 0])
+        assert [p.collapsed for p in splitter.panels] == [False, False]
+        assert [p.size for p in splitter.panels] == pytest.approx([250, 250])
 
-        _click_bar(bar, -8, bar.height / 2)
+        # 再次点击 end：折叠右侧
+        _click_bar(bar, 14, bar.height / 2)
         _layout(splitter)
         assert [p.collapsed for p in splitter.panels] == [False, True]
-        assert [p.size for p in splitter.panels] == pytest.approx([494, 0])
+        assert [p.size for p in splitter.panels] == pytest.approx([500, 0])
 
         assert len(collapses) == 3
         assert collapses[-1][0] == [False, True]
-        assert collapses[-1][1] == pytest.approx([494, 0])
+        assert collapses[-1][1] == pytest.approx([500, 0])
 
     def test_collapse_ignores_min_size(self):
         splitter = Splitter(children=[SplitterPanel(collapsible=True, min_size=100), SplitterPanel()])
@@ -387,6 +427,143 @@ class TestSplitterCollapse:
         assert collapses[0][0] == [False, True]
         assert len(collapses[0][1]) == 2
 
+    def test_adjacent_collapsed_panels_remain_expandable(self):
+        splitter = Splitter(children=[SplitterPanel(collapsible=True) for _ in range(3)])
+        _layout(splitter, 500, 300)
+        bar1, bar2 = splitter._bar_widgets
+        available = 500
+
+        # 折叠左侧 / 右侧面板：空间分别转移给相邻面板，不会出现“全部折叠”
+        _click_bar(bar1, -8, bar1.height / 2)
+        _layout(splitter, 500, 300)
+        _click_bar(bar2, 14, bar2.height / 2)
+        _layout(splitter, 500, 300)
+        assert [p.collapsed for p in splitter.panels] == [True, False, True]
+        assert sum(p.size for p in splitter.panels) == pytest.approx(available)
+        assert splitter.panels[1].size == pytest.approx(available)
+
+        # 已折叠面板通过相邻分割条重新展开
+        _click_bar(bar1, 14, bar1.height / 2)
+        _layout(splitter, 500, 300)
+        assert [p.collapsed for p in splitter.panels] == [False, False, True]
+        _click_bar(bar2, -8, bar2.height / 2)
+        _layout(splitter, 500, 300)
+        assert [p.collapsed for p in splitter.panels] == [False, False, False]
+        assert [p.size for p in splitter.panels] == pytest.approx([available / 3] * 3)
+
+        # 中间面板也折叠后：两侧都是 0 的分割条不提供控件
+        _click_bar(bar1, -8, bar1.height / 2)
+        _layout(splitter, 500, 300)
+        _click_bar(bar2, -8, bar2.height / 2)
+        _layout(splitter, 500, 300)
+        assert [p.collapsed for p in splitter.panels] == [True, True, False]
+        assert bar1._collapse_controls() == []
+        assert [side for side, _, _ in bar2._collapse_controls()] == ["end"]
+
+        # 先展开中间面板，再展开左侧（按钮语义随折叠状态翻转）
+        _click_bar(bar2, 14, bar2.height / 2)
+        _layout(splitter, 500, 300)
+        assert [p.collapsed for p in splitter.panels] == [True, False, False]
+        _click_bar(bar1, 14, bar1.height / 2)
+        _layout(splitter, 500, 300)
+        assert [p.collapsed for p in splitter.panels] == [False, False, False]
+        assert [p.size for p in splitter.panels] == pytest.approx([available / 3] * 3)
+
+    def test_collapse_transfers_space_to_adjacent_panel_only(self):
+        splitter = Splitter(children=[SplitterPanel(collapsible=True) for _ in range(3)])
+        _layout(splitter, 500, 300)
+        bar = splitter._bar_widgets[1]
+        before = [p.size for p in splitter.panels]
+
+        _click_bar(bar, -8, bar.height / 2)  # 折叠中间面板 → 右侧面板接收空间
+        _layout(splitter, 500, 300)
+        assert [p.collapsed for p in splitter.panels] == [False, True, False]
+        assert splitter.panels[0].size == pytest.approx(before[0])
+        assert splitter.panels[2].size == pytest.approx(before[1] + before[2])
+
+    def test_vertical_bar_controls_collapse_top_panel(self):
+        splitter = Splitter(
+            children=[SplitterPanel(collapsible=True), SplitterPanel(collapsible=True)],
+            orientation="vertical",
+        )
+        _layout(splitter, 300, 400)
+        bar = splitter._bar_widgets[0]
+        controls = bar._collapse_controls()
+        assert [side for side, _, _ in controls] == ["start", "end"]
+        start = controls[0][1]
+        assert start.y + start.height < bar.height / 2
+
+        _click_bar(bar, start.x + start.width / 2, start.y + start.height / 2)
+        _layout(splitter, 300, 400)
+        assert [p.collapsed for p in splitter.panels] == [True, False]
+        assert splitter.panels[1].size == pytest.approx(400)
+
+
+class TestSplitterCollapseIconMode:
+    @staticmethod
+    def _button_backgrounds(bar):
+        context = HeadlessGraphicsContext()
+        bar.render(context)
+        size = splitter_metrics()["button_size"]
+        return [rect for rect in context.rects() if rect.width == pytest.approx(size)]
+
+    def test_auto_mode_shows_buttons_on_hover(self):
+        splitter = Splitter(children=[SplitterPanel(collapsible=True), SplitterPanel(collapsible=True)])
+        _layout(splitter, 400, 300)
+        bar = splitter._bar_widgets[0]
+        assert self._button_backgrounds(bar) == []
+
+        bar.hovered = True
+        assert len(self._button_backgrounds(bar)) == 2
+
+    def test_always_mode_shows_buttons_without_hover(self):
+        splitter = Splitter(
+            children=[
+                SplitterPanel(collapsible=True, show_collapsible_icon=True),
+                SplitterPanel(collapsible=True, show_collapsible_icon=True),
+            ]
+        )
+        _layout(splitter, 400, 300)
+        bar = splitter._bar_widgets[0]
+        assert len(self._button_backgrounds(bar)) == 2
+
+    def test_never_mode_hides_and_disables_buttons(self):
+        splitter = Splitter(
+            children=[
+                SplitterPanel(collapsible=True, show_collapsible_icon=False),
+                SplitterPanel(collapsible=True, show_collapsible_icon=False),
+            ]
+        )
+        _layout(splitter, 400, 300)
+        bar = splitter._bar_widgets[0]
+        bar.hovered = True
+
+        assert bar._collapse_controls() == []
+        assert self._button_backgrounds(bar) == []
+        assert bar.contains_point(-8, bar.height / 2) is False
+
+        _click_bar(bar, -8, bar.height / 2)
+        _layout(splitter, 400, 300)
+        assert [p.collapsed for p in splitter.panels] == [False, False]
+
+    def test_mode_merge_across_panels(self):
+        splitter = Splitter(
+            children=[
+                SplitterPanel(collapsible=True, show_collapsible_icon=True),
+                SplitterPanel(collapsible=True, show_collapsible_icon="auto"),
+            ]
+        )
+        _layout(splitter, 400, 300)
+        bar = splitter._bar_widgets[0]
+        modes = {side: mode for side, _, mode in bar._collapse_controls()}
+        assert modes == {"start": True, "end": "auto"}
+
+        # 左侧折叠后 end 控件兼作“展开左侧”，True 优先（AntD 合并规则）
+        splitter.panels[0].collapse()
+        _layout(splitter, 400, 300)
+        modes = {side: mode for side, _, mode in bar._collapse_controls()}
+        assert modes == {"end": True}
+
 
 class TestSplitterRender:
     def test_horizontal_split_chevrons_point_left_right(self):
@@ -414,12 +591,17 @@ class TestSplitterRender:
             assert not context._state_stack
 
     def test_collapse_buttons_are_side_by_side_with_backgrounds(self):
-        splitter = Splitter(children=[SplitterPanel(collapsible=True), SplitterPanel(collapsible=True)])
+        splitter = Splitter(
+            children=[
+                SplitterPanel(collapsible=True, show_collapsible_icon=True),
+                SplitterPanel(collapsible=True, show_collapsible_icon=True),
+            ]
+        )
         _layout(splitter, 400, 300)
         bar = splitter._bar_widgets[0]
-        buttons = bar._collapse_button_rects()
-        assert [side for side, _ in buttons] == ["start", "end"]
-        start, end = buttons[0][1], buttons[1][1]
+        controls = bar._collapse_controls()
+        assert [side for side, _, _ in controls] == ["start", "end"]
+        start, end = controls[0][1], controls[1][1]
         assert start.x + start.width < end.x
 
         context = HeadlessGraphicsContext()
@@ -461,7 +643,7 @@ class TestSplitterWindowIntegration:
 
         assert splitter.width == pytest.approx(400)
         assert splitter.height == pytest.approx(300)
-        assert [p.width for p in splitter.panels] == pytest.approx([118.2, 275.8])
+        assert [p.width for p in splitter.panels] == pytest.approx([120, 280])
         assert "left" in context.texts()
         assert "right" in context.texts()
 
@@ -480,7 +662,7 @@ class TestSplitterWindowIntegration:
         runner.dispatch_mouse(EventType.MOUSE_UP, x + 50, y)
         runner.pump_frame()
 
-        assert [p.size for p in splitter.panels] == pytest.approx([247, 147])
+        assert [p.size for p in splitter.panels] == pytest.approx([250, 150])
 
     def test_collapse_click_through_event_routing(self, headless_window):
         win, runner = headless_window

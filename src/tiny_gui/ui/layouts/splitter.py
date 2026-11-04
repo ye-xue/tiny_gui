@@ -5,12 +5,16 @@ Splitter 分割面板组件 - 约束驱动布局（Ant Design Splitter 风格）
 - ``orientation="horizontal"``：面板左右排列，分割条竖直；
 - ``orientation="vertical"``：面板上下排列，分割条水平。
 
+分割条以浮层形式覆盖在面板交界处（零布局尺寸，AntD 模型）：视觉线与命中带
+不占布局空间，折叠面板后相邻面板直接贴合，不会留下缝隙。
+
 尺寸语义：
 - 数字（``200``）按逻辑像素处理；
 - 字符串（``"40%"`` / ``"200px"``）按百分比 / 像素处理；
 - 未指定尺寸的面板等分剩余空间。
 
 面板尺寸在容器 resize 时按比例缩放（显式 ``size=`` 的百分比 / 像素规格优先）。
+折叠按钮支持常显 / 隐藏 / 悬停显示三种模式（``show_collapsible_icon``）。
 轨迹与折叠箭头颜色、命中区尺寸全部来自主题 / ``ui/_metrics.py``。
 """
 
@@ -28,10 +32,29 @@ from ..core import BoxConstraints, Component
 from ..enums import SplitterOrientation
 
 SizeSpec = Union[float, int, str]
+IconMode = Union[bool, str]
 ResizeCallback = Callable[[List[float]], None]
 CollapseCallback = Callable[[List[bool], List[float]], None]
 
 _EPSILON = 0.01
+
+
+def _coerce_icon_mode(value: IconMode, *, name: str = "show_collapsible_icon") -> IconMode:
+    """校验折叠图标模式：``True`` 常显 / ``False`` 隐藏 / ``"auto"`` 悬停显示。"""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.strip().lower() == "auto":
+        return "auto"
+    raise ValueError(f"{name} 需为 True / False / 'auto'，收到 {value!r}")
+
+
+def _merge_icon_modes(modes: Sequence[IconMode]) -> IconMode:
+    """合并相邻面板的图标模式（AntD 规则：任一 True → True；否则任一 auto → auto）。"""
+    if any(mode is True for mode in modes):
+        return True
+    if any(mode == "auto" for mode in modes):
+        return "auto"
+    return False
 
 
 def _coerce_size_spec(value: Optional[SizeSpec], *, name: str) -> Optional[Union[float, str]]:
@@ -204,6 +227,8 @@ class SplitterPanel(Component):
         max_size: 最大尺寸规格。
         collapsible: 是否允许快速折叠（分割条上显示折叠箭头）。
         resizable: 是否允许通过拖拽分割条调整尺寸；相邻面板任一为 False 时分割条不可拖拽。
+        show_collapsible_icon: 折叠箭头的显示模式：``True`` 常显 / ``False`` 隐藏 /
+            ``"auto"`` 悬停分割条时显示（默认，与 AntD 一致）。
     """
 
     resizable = reactive_attr(default=True, invalidates="repaint")
@@ -217,6 +242,7 @@ class SplitterPanel(Component):
         max_size: Optional[SizeSpec] = None,
         collapsible: bool = False,
         resizable: bool = True,
+        show_collapsible_icon: IconMode = "auto",
         key=None,
         **kwargs,
     ):
@@ -225,6 +251,7 @@ class SplitterPanel(Component):
         # 手写 property 依赖字段：super 后、setter 前初始化
         self._collapsible = False
         self._collapsed = False
+        self._show_collapsible_icon: IconMode = "auto"
         self._size_spec: Optional[Union[float, str]] = None
         self._default_size: Optional[Union[float, str]] = None
         self._min_size: Optional[Union[float, str]] = None
@@ -235,6 +262,7 @@ class SplitterPanel(Component):
 
         self.resizable = resizable
         self.collapsible = collapsible
+        self.show_collapsible_icon = show_collapsible_icon
         self.min_size = min_size
         self.max_size = max_size
         self.default_size = default_size
@@ -329,6 +357,19 @@ class SplitterPanel(Component):
     def collapsed(self) -> bool:
         """面板是否处于折叠状态（只读）。"""
         return self._collapsed
+
+    @property
+    def show_collapsible_icon(self) -> IconMode:
+        """折叠箭头显示模式：``True`` 常显 / ``False`` 隐藏 / ``"auto"`` 悬停显示。"""
+        return self._show_collapsible_icon
+
+    @show_collapsible_icon.setter
+    def show_collapsible_icon(self, value: IconMode):
+        mode = _coerce_icon_mode(value)
+        if mode == self._show_collapsible_icon:
+            return
+        self._show_collapsible_icon = mode
+        self.request_repaint()
 
     # ==================== 折叠 ====================
 
@@ -452,15 +493,6 @@ class _SplitterBar(Component):
     def _resize_cursor(self) -> CursorType:
         return CursorType.SIZE_WE if self._horizontal else CursorType.SIZE_NS
 
-    def _has_collapsible(self) -> bool:
-        return bool(
-            self.splitter.enabled
-            and (
-                (self.left_panel is not None and self.left_panel.collapsible)
-                or (self.right_panel is not None and self.right_panel.collapsible)
-            )
-        )
-
     def _update_hover_side(self, local_x: float, local_y: float) -> None:
         side = self._collapse_side_at(local_x, local_y)
         if side != self._hover_collapse_side:
@@ -470,7 +502,7 @@ class _SplitterBar(Component):
     def _update_cursor(self) -> None:
         if self.dragging:
             self.set_cursor(self._resize_cursor())
-        elif self._hover_collapse_side is not None and self._has_collapsible():
+        elif self._hover_collapse_side is not None:
             self.set_cursor(CursorType.HAND)
         elif self._can_drag():
             self.set_cursor(self._resize_cursor())
@@ -502,7 +534,7 @@ class _SplitterBar(Component):
 
         self._drag_moved = False
         collapse_side = self._collapse_side_at(event.local_x, event.local_y)
-        if collapse_side is not None and self._has_collapsible():
+        if collapse_side is not None:
             # 折叠按钮独立于拖拽手柄：按下不启动拖拽，避免点击折叠时误改尺寸
             self._pending_collapse_side = collapse_side
             self._hover_collapse_side = collapse_side
@@ -576,34 +608,65 @@ class _SplitterBar(Component):
 
     # ==================== 折叠命中 ====================
 
-    def _collapse_button_rects(self) -> List[Tuple[str, Rect]]:
-        """折叠按钮矩形（按 AntD：分割线两侧各一个圆角按钮）。"""
+    def _collapse_controls(self) -> List[Tuple[str, Rect, IconMode]]:
+        """可交互折叠控件 ``(side, rect, mode)``（按 AntD 语义）。
+
+        - start 控件（指向 start）只在左侧面板未折叠时出现：左侧可折叠则折叠左侧，
+          否则用于展开右侧已折叠面板；
+        - end 控件（指向 end）只在右侧面板未折叠时出现：右侧可折叠则折叠右侧，
+          否则用于展开左侧已折叠面板；
+        - 两侧面板都已折叠时该分割条不提供控件；
+        - ``mode=False`` 的控件（AntD ``always-hidden``）不渲染也不参与命中。
+        """
         if not self.splitter.enabled:
             return []
-        left_ok = self.left_panel is not None and self.left_panel.collapsible
-        right_ok = self.right_panel is not None and self.right_panel.collapsible
-        if not left_ok and not right_ok:
+        left = self.left_panel
+        right = self.right_panel
+        if left is None or right is None:
+            return []
+
+        left_size = left._size_px
+        right_size = right._size_px
+        sides: List[Tuple[str, IconMode]] = []
+
+        if left_size > _EPSILON:
+            start_modes: List[IconMode] = []
+            if left.collapsible:
+                start_modes.append(left.show_collapsible_icon)
+            if right.collapsible and right_size <= _EPSILON:
+                start_modes.append(right.show_collapsible_icon)
+            if start_modes:
+                sides.append(("start", _merge_icon_modes(start_modes)))
+
+        if right_size > _EPSILON:
+            end_modes: List[IconMode] = []
+            if right.collapsible:
+                end_modes.append(right.show_collapsible_icon)
+            if left.collapsible and left_size <= _EPSILON:
+                end_modes.append(left.show_collapsible_icon)
+            if end_modes:
+                sides.append(("end", _merge_icon_modes(end_modes)))
+
+        if not sides:
             return []
 
         metrics = splitter_metrics()
-        size = float(metrics["button_size"])
-        gap = 1.0
+        button = float(metrics["button_size"])
+        gap = float(self.splitter.bar_size) / 2.0
         line = (self.width if self._horizontal else self.height) / 2.0
         long_size = self.height if self._horizontal else self.width
-        long_start = (long_size - size) / 2.0
-
-        rects: List[Tuple[str, Rect]] = []
+        long_start = (long_size - button) / 2.0
         if self._horizontal:
-            if left_ok:
-                rects.append(("start", Rect(line - gap - size, long_start, size, size)))
-            if right_ok:
-                rects.append(("end", Rect(line + gap, long_start, size, size)))
+            rects = {
+                "start": Rect(line - gap - button, long_start, button, button),
+                "end": Rect(line + gap, long_start, button, button),
+            }
         else:
-            if left_ok:
-                rects.append(("start", Rect(long_start, line - gap - size, size, size)))
-            if right_ok:
-                rects.append(("end", Rect(long_start, line + gap, size, size)))
-        return rects
+            rects = {
+                "start": Rect(long_start, line - gap - button, button, button),
+                "end": Rect(long_start, line + gap, button, button),
+            }
+        return [(side, rects[side], mode) for side, mode in sides if mode is not False]
 
     @staticmethod
     def _rect_contains(rect: Rect, x: float, y: float, pad: float = 0.0) -> bool:
@@ -613,7 +676,7 @@ class _SplitterBar(Component):
         )
 
     def _collapse_side_at(self, local_x: float, local_y: float) -> Optional[str]:
-        for side, rect in self._collapse_button_rects():
+        for side, rect, _ in self._collapse_controls():
             if self._rect_contains(rect, local_x, local_y):
                 return side
         return None
@@ -621,13 +684,22 @@ class _SplitterBar(Component):
     def contains_point(self, x: float, y: float) -> bool:
         if super().contains_point(x, y):
             return True
-        return any(self._rect_contains(rect, x, y, pad=2.0) for _, rect in self._collapse_button_rects())
+        # 零宽分割条：主板轴方向 ±bar_size/2 是拖拽命中带（AntD splitTriggerSize）
+        trigger = max(float(self.splitter.bar_size), 0.0) / 2.0
+        if self._horizontal:
+            if -trigger <= x <= trigger and 0 <= y <= self.height:
+                return True
+        elif -trigger <= y <= trigger and 0 <= x <= self.width:
+            return True
+        return any(
+            self._rect_contains(rect, x, y, pad=2.0) for _, rect, _ in self._collapse_controls()
+        )
 
     # ==================== 渲染 ====================
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         # 折叠按钮位于分割线两侧，会伸入相邻面板
-        pad = splitter_metrics()["button_size"] + 2.0
+        pad = float(splitter_metrics()["button_size"]) + float(self.splitter.bar_size) / 2.0 + 2.0
         return (-pad, -pad, self.width + pad * 2, self.height + pad * 2)
 
     def render(self, context: IGraphicsContext):
@@ -636,7 +708,6 @@ class _SplitterBar(Component):
         active = self.hovered or self.dragging
         line_color = theme.primary if active else theme.border
         handle_color = theme.primary if active else theme.text_tertiary
-        cross_size = self.width if self._horizontal else self.height
 
         if self._horizontal:
             center_x = self.width / 2.0
@@ -648,21 +719,18 @@ class _SplitterBar(Component):
             context.draw_line(0.0, center_y, self.width, center_y, line_color, 1.0)
 
         if self._can_drag():
-            self._draw_handle(context, center_x, center_y, metrics, handle_color, cross_size)
+            self._draw_handle(context, center_x, center_y, metrics, handle_color)
 
         chevron_size = float(metrics["icon_size"])
-        for side, rect in self._collapse_button_rects():
+        reveal_icons = self.hovered or self.dragging
+        for side, rect, mode in self._collapse_controls():
+            if mode == "auto" and not reveal_icons:
+                continue
             is_hot = self._hover_collapse_side == side or self.dragging
             background = theme.fill_secondary if is_hot else theme.fill_tertiary
             radius = min(float(theme.border_radius_sm), rect.width / 2.0, rect.height / 2.0)
             context.draw_rectangle(rect, fill_color=background, border_color=None, radius=radius)
 
-            panel = self.left_panel if side == "start" else self.right_panel
-            collapsed = bool(panel and panel.collapsed)
-            if side == "start":
-                direction = "end" if collapsed else "start"
-            else:
-                direction = "start" if collapsed else "end"
             color = theme.text if is_hot else theme.text_secondary
             if self._horizontal:
                 cross_center = rect.x + rect.width / 2.0
@@ -670,10 +738,10 @@ class _SplitterBar(Component):
             else:
                 cross_center = rect.y + rect.height / 2.0
                 long_center = rect.x + rect.width / 2.0
-            self._draw_chevron(context, cross_center, long_center, direction, color, chevron_size)
+            self._draw_chevron(context, cross_center, long_center, side, color, chevron_size)
 
-    def _draw_handle(self, context, center_x, center_y, metrics, color, cross_size):
-        thickness = min(float(metrics["handle_thickness"]), cross_size)
+    def _draw_handle(self, context, center_x, center_y, metrics, color):
+        thickness = float(metrics["handle_thickness"])
         length = min(float(metrics["handle_size"]), self.height if self._horizontal else self.width)
         if thickness <= 0 or length <= 0:
             return
@@ -708,7 +776,8 @@ class Splitter(Component):
     Args:
         children: ``SplitterPanel`` 列表；普通 ``Component`` 会被自动包装为面板。
         orientation: 面板排列方向（``horizontal`` / ``vertical``）。
-        bar_size: 分割条宽度（逻辑像素），None 使用 ``ui/_metrics.py`` 中的主题默认值。
+        bar_size: 分割条命中 / 拖拽触发宽度（逻辑像素）；分割条以浮层覆盖在面板交界处，
+            不占用布局空间。None 使用 ``ui/_metrics.py`` 中的主题默认值。
         on_resize_start: 开始拖拽回调，参数为各面板当前尺寸（逻辑像素）列表。
         on_resize: 拖拽过程中尺寸变化回调。
         on_resize_end: 结束拖拽回调。
@@ -738,6 +807,7 @@ class Splitter(Component):
         self._needs_rebalance = True
         self._drag_bar: Optional[_SplitterBar] = None
         self._dragging = False
+        self._drag_confirmed = False
         self._drag_start_pos = 0.0
         self._drag_start_sizes: Tuple[float, float] = (0.0, 0.0)
 
@@ -978,17 +1048,15 @@ class Splitter(Component):
         if not panels:
             return (0.0, 0.0)
         prefs = [p.get_preferred_size() for p in panels]
-        bar = self.bar_size * max(0, len(panels) - 1)
         if self._orientation == SplitterOrientation.HORIZONTAL:
-            return (sum(w for w, _ in prefs) + bar, max(h for _, h in prefs))
-        return (max(w for w, _ in prefs), sum(h for _, h in prefs) + bar)
+            return (sum(w for w, _ in prefs), max(h for _, h in prefs))
+        return (max(w for w, _ in prefs), sum(h for _, h in prefs))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         panels = self._visible_panels()
         self._sync_bars(len(panels))
 
         horizontal = self._orientation == SplitterOrientation.HORIZONTAL
-        bar_size = float(self.bar_size)
 
         if horizontal:
             main_bounded = constraints.has_bounded_width
@@ -1010,8 +1078,6 @@ class Splitter(Component):
 
         main = (constraints.max_width if horizontal else constraints.max_height) if main_bounded else pref_main
         cross = (constraints.max_height if horizontal else constraints.max_width) if cross_bounded else pref_cross
-        if not main_bounded:
-            main += bar_size * max(0, len(panels) - 1)
 
         if horizontal:
             self.width, self.height = constraints.constrain(main, cross)
@@ -1024,7 +1090,8 @@ class Splitter(Component):
             main, cross = self.height, self.width
         cross_size = cross
 
-        available = max(0.0, main - bar_size * max(0, len(panels) - 1))
+        # 分割条不占布局空间：视觉线和命中带以浮层形式覆盖在面板交界处（AntD 模型）
+        available = max(0.0, main)
         if not panels:
             self._last_available = available
             return (self.width, self.height)
@@ -1047,12 +1114,11 @@ class Splitter(Component):
             if i < len(self._bar_widgets):
                 bar = self._bar_widgets[i]
                 if horizontal:
-                    bar.layout(BoxConstraints.tight(bar_size, cross_size))
-                    bar.set_bounds_internal(position, 0.0, bar_size, cross_size)
+                    bar.layout(BoxConstraints.tight(0.0, cross_size))
+                    bar.set_bounds_internal(position, 0.0, 0.0, cross_size)
                 else:
-                    bar.layout(BoxConstraints.tight(cross_size, bar_size))
-                    bar.set_bounds_internal(0.0, position, cross_size, bar_size)
-                position += bar_size
+                    bar.layout(BoxConstraints.tight(cross_size, 0.0))
+                    bar.set_bounds_internal(0.0, position, cross_size, 0.0)
 
         self._last_available = available
         self._needs_rebalance = False
@@ -1071,14 +1137,45 @@ class Splitter(Component):
             return
         self._drag_bar = bar
         self._dragging = True
+        self._drag_confirmed = False
         self._drag_start_pos = pos
         self._drag_start_sizes = (left._size_px, right._size_px)
         self._emit_resize(self.on_resize_start)
+
+    def _retarget_drag_toward_start(self) -> Optional["_SplitterBar"]:
+        """零宽分割条重合时，向左拖拽改用左侧最近的有效分割条（AntD 语义）。
+
+        折叠面板两侧的分割条落在同一坐标，命中的只会是最上层一条；向左拖拽时
+        应回退到左侧仍可拖拽的边界，而不是对已折叠面板做无效拖拽。
+        """
+        bar = self._drag_bar
+        if bar is None:
+            return None
+        index = self._bar_widgets.index(bar)
+        for i in range(index, -1, -1):
+            candidate = self._bar_widgets[i]
+            left = candidate.left_panel
+            right = candidate.right_panel
+            if left is None or right is None:
+                continue
+            if left._size_px <= _EPSILON or not left.resizable or not right.resizable:
+                continue
+            self._drag_bar = candidate
+            self._drag_start_sizes = (left._size_px, right._size_px)
+            return candidate
+        return None
 
     def _drag_to(self, pos: float):
         bar = self._drag_bar
         if not self._dragging or bar is None:
             return
+
+        delta = pos - self._drag_start_pos
+        if not self._drag_confirmed and abs(delta) > _EPSILON:
+            self._drag_confirmed = True
+            if delta < 0:
+                bar = self._retarget_drag_toward_start() or bar
+
         left = bar.left_panel
         right = bar.right_panel
         if left is None or right is None:
@@ -1086,7 +1183,6 @@ class Splitter(Component):
 
         start_left, start_right = self._drag_start_sizes
         total = start_left + start_right
-        delta = pos - self._drag_start_pos
 
         available = self._constraint_available()
         left_min = self._panel_min(left, available)
@@ -1144,19 +1240,25 @@ class Splitter(Component):
             return
         self._dragging = False
         self._drag_bar = None
+        self._drag_confirmed = False
         self._emit_resize(self.on_resize_end)
 
     # ==================== 折叠 ====================
 
     def _toggle_collapse(self, bar: _SplitterBar, side: str):
-        panel = bar.left_panel if side == "start" else bar.right_panel
-        donor = bar.right_panel if side == "start" else bar.left_panel
-        if panel is None or not panel.collapsible:
+        """分割条控件点击（AntD 语义：同一控件在相邻面板已折叠时转为展开）。"""
+        left = bar.left_panel
+        right = bar.right_panel
+        if left is None or right is None:
             return
-        if panel.collapsed:
-            self._expand_panel(panel, donor)
-        else:
-            self._collapse_panel(panel, donor)
+        current = left if side == "start" else right
+        neighbor = right if side == "start" else left
+        if not current.collapsible and not neighbor.collapsible:
+            return
+        if neighbor._size_px <= _EPSILON and neighbor.collapsible:
+            self._expand_panel(neighbor, current)
+        elif current.collapsible and current._size_px > _EPSILON:
+            self._collapse_panel(current, neighbor)
 
     def _default_donor(self, panel: SplitterPanel) -> Optional[SplitterPanel]:
         visible = self._visible_panels()
@@ -1197,7 +1299,7 @@ class Splitter(Component):
         self._emit_collapse()
 
     def _expand_panel(self, panel: SplitterPanel, donor: Optional[SplitterPanel] = None):
-        if not panel.collapsed or not panel.visible:
+        if not panel.visible or (not panel.collapsed and panel._size_px > _EPSILON):
             return
         available = self._constraint_available()
         target = panel._expanded_size
@@ -1228,7 +1330,7 @@ class Splitter(Component):
 
     def _give_space(self, amount: float, exclude: SplitterPanel, preferred: Optional[SplitterPanel]):
         available = self._constraint_available()
-        candidates = [p for p in self._visible_panels() if p is not exclude and not p.collapsed]
+        candidates = [p for p in self._visible_panels() if p is not exclude]
         if preferred is not None and preferred in candidates:
             candidates.remove(preferred)
             candidates.insert(0, preferred)
@@ -1239,7 +1341,11 @@ class Splitter(Component):
             add = min(remaining, room)
             if add <= _EPSILON:
                 continue
+            was_collapsed = panel._collapsed
+            panel._collapsed = False
             panel._size_px += add
+            if was_collapsed:
+                panel._expanded_size = panel._size_px
             panel._size_spec = None
             panel._size_initialized = True
             remaining -= add
