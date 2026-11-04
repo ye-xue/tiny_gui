@@ -79,7 +79,10 @@ class Scrollbar(Component):
         self.drag_start_offset: float = 0
         self.drag_start_pos: float = 0
 
-        self.saved_viewport_size: float = 0
+        # 滑块沿滚动轴可移动的轨道长度；0 时回退到组件自身尺寸。
+        # 与 viewport_size 分离：双轴 ScrollView 会为角落让位缩短轨道，
+        # 但滑块比例仍应基于真实视口。
+        self._track_length: float = 0
 
         self.fixed_size = 8
         self.min_thumb_size = 20
@@ -244,7 +247,7 @@ class Scrollbar(Component):
             return
 
         if self.orientation == ScrollDirection.VERTICAL:
-            track_height = self.saved_viewport_size if self.saved_viewport_size > 0 else self.height
+            track_height = self._track_length if self._track_length > 0 else self.height
             thumb_height_ratio = self.viewport_size / self.content_size
             thumb_height: float = max(self.min_thumb_size, int(track_height * thumb_height_ratio))
             thumb_height = min(thumb_height, track_height)
@@ -259,7 +262,7 @@ class Scrollbar(Component):
             thumb_x = 0
             self.thumb_rect = Rect(thumb_x, thumb_y, self.fixed_size, thumb_height)
         else:
-            track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
+            track_width = self._track_length if self._track_length > 0 else self.width
             thumb_width_ratio = self.viewport_size / self.content_size
             thumb_width: float = max(self.min_thumb_size, int(track_width * thumb_width_ratio))
             thumb_width = min(thumb_width, track_width)
@@ -398,7 +401,7 @@ class Scrollbar(Component):
 
         if self.is_dragging:
             if self.orientation == ScrollDirection.VERTICAL:
-                track_height = self.saved_viewport_size if self.saved_viewport_size > 0 else self.height
+                track_height = self._track_length if self._track_length > 0 else self.height
                 thumb_height = self.thumb_rect.height
                 available_track = track_height - thumb_height
 
@@ -414,7 +417,7 @@ class Scrollbar(Component):
                     if self.on_scroll:
                         self.on_scroll(new_offset)
             else:
-                track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
+                track_width = self._track_length if self._track_length > 0 else self.width
                 thumb_width = self.thumb_rect.width
                 available_track = track_width - thumb_width
 
@@ -482,7 +485,7 @@ class Scrollbar(Component):
     def _scroll_to_position(self, x: float, y: float):
         if self.orientation == ScrollDirection.VERTICAL:
             track_height = (
-                self.saved_viewport_size if self.saved_viewport_size > 0 else self.height
+                self._track_length if self._track_length > 0 else self.height
             ) - self.thumb_rect.height
             if track_height > 0:
                 scroll_ratio = y / track_height
@@ -492,7 +495,7 @@ class Scrollbar(Component):
                     self.on_scroll(new_offset)
         else:
             track_width = (
-                self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
+                self._track_length if self._track_length > 0 else self.width
             ) - self.thumb_rect.width
             if track_width > 0:
                 scroll_ratio = x / track_width
@@ -501,11 +504,19 @@ class Scrollbar(Component):
                 if self.on_scroll:
                     self.on_scroll(new_offset)
 
-    def update_scroll_state(self, scroll_offset: int, max_scroll: int, viewport_size: int, content_size: int):
+    def update_scroll_state(
+        self,
+        scroll_offset: int,
+        max_scroll: int,
+        viewport_size: int,
+        content_size: int,
+        track_length: Optional[int] = None,
+    ):
         self.scroll_offset = scroll_offset
         self.max_scroll = max_scroll
         self.viewport_size = viewport_size
         self.content_size = content_size
-        self.saved_viewport_size = viewport_size
+        # 调用方未显式给出轨道长度时，按旧契约以视口尺寸为轨道长度
+        self._track_length = float(track_length) if track_length is not None else float(viewport_size)
 
         self._update_thumb_rect()

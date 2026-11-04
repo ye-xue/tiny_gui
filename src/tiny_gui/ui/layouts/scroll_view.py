@@ -401,6 +401,7 @@ class ScrollView(Component):
                 int(self._max_offset_y),
                 int(self._viewport_height),
                 int(self._content_height),
+                track_length=int(vertical_bar.height),
             )
         horizontal_bar = self._horizontal_bar
         if horizontal_bar is not None:
@@ -409,6 +410,7 @@ class ScrollView(Component):
                 int(self._max_offset_x),
                 int(self._viewport_width),
                 int(self._content_width),
+                track_length=int(horizontal_bar.width),
             )
 
     # ==================== 滚动 ====================

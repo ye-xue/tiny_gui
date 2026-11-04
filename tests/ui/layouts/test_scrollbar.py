@@ -128,7 +128,7 @@ class TestScrollbar:
 
     def test_thumb_rect_computed(self):
         sb = Scrollbar(content_size=200, viewport_size=100, max_scroll=100, scroll_offset=0)
-        sb.saved_viewport_size = 300
+        sb._track_length = 300
         sb.height = 300
         sb._update_thumb_rect()
         assert sb.thumb_rect.width == 8
@@ -137,7 +137,7 @@ class TestScrollbar:
 
     def test_thumb_position_with_scroll(self):
         sb = Scrollbar(content_size=200, viewport_size=100, max_scroll=100, scroll_offset=50)
-        sb.saved_viewport_size = 300
+        sb._track_length = 300
         sb.height = 300
         sb._update_thumb_rect()
         assert sb.thumb_rect.y > 0
@@ -194,14 +194,14 @@ class TestScrollbar:
 
     def test_min_thumb_size_preferred(self):
         sb = Scrollbar(content_size=1000, viewport_size=500, max_scroll=500, scroll_offset=0)
-        sb.saved_viewport_size = 400
+        sb._track_length = 400
         sb.height = 400
         sb._update_thumb_rect()
         assert sb.thumb_rect.height >= sb.min_thumb_size
 
     def test_thumb_fills_track_when_content_fits(self):
         sb = Scrollbar(content_size=100, viewport_size=100, max_scroll=0, scroll_offset=0)
-        sb.saved_viewport_size = 300
+        sb._track_length = 300
         sb.height = 300
         sb._update_thumb_rect()
         assert sb.thumb_rect.height == 0
@@ -309,7 +309,7 @@ class TestScrollbarFadeRendering:
         sb = Scrollbar(mode=ScrollbarMode.AUTO)
         sb.width, sb.height = 8, 300
         sb.max_scroll, sb.viewport_size, sb.content_size = 100, 300, 500
-        sb.saved_viewport_size = 300
+        sb._track_length = 300
         sb._update_thumb_rect()
         sb._auto_visible = True
         sb._opacity = opacity
