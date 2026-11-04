@@ -14,10 +14,13 @@ from tiny_gui.ui.display.icon import Icon
 from tiny_gui.ui.enums import MenuMode
 from tiny_gui.ui.navigation.menu import (
     _AUTO_CLOSE_DELAY_MS,
+    _DIVIDER_HEIGHT,
     _POPUP_GAP,
     _WINDOW_MARGIN,
     MenuItem,
 )
+
+from ..display._spy_context import SpyContext
 
 
 class TestMenuItem:
@@ -326,6 +329,99 @@ class TestMenuIconComponent:
         runner = headless_runner(win)
         assert runner.pump_frame() is not None
         assert icon.color == theme_manager.current_theme.text_disabled
+
+
+class TestMenuDivider:
+    """空标签 + divided 的项渲染为单根分割线（antd Menu.Divider 语义）。"""
+
+    @staticmethod
+    def _make_menu(**kwargs):
+        return Menu(
+            items=[
+                MenuItem(key="edit", label="编辑"),
+                MenuItem(key="divider", label="", divided=True),
+                MenuItem(key="delete", label="删除"),
+            ],
+            **kwargs,
+        )
+
+    def test_divider_row_is_thin(self):
+        menu = self._make_menu()
+        item_h = menu._get_item_height()
+        assert menu._get_total_height() == 2 * item_h + _DIVIDER_HEIGHT
+
+    def test_labeled_divided_item_keeps_full_row(self):
+        menu = Menu(items=[MenuItem(key="a", label="A"), MenuItem(key="b", label="B", divided=True)])
+        assert menu._get_total_height() == 2 * menu._get_item_height()
+
+    def test_divider_row_not_hittable(self):
+        menu = self._make_menu()
+        item_h = menu._get_item_height()
+        assert menu._find_item_at_y(item_h + _DIVIDER_HEIGHT / 2) == (None, None)
+        item, depth = menu._find_item_at_y(item_h + _DIVIDER_HEIGHT + 1)
+        assert item is not None and item.key == "delete" and depth == 0
+
+    def test_divider_renders_single_line(self):
+        menu = self._make_menu()
+        menu.layout(BoxConstraints(0, 300, 0, 300))
+        ctx = SpyContext()
+        menu.render(ctx)
+
+        item_h = menu._get_item_height()
+        lines = [c["rect"] for c in ctx.calls if c["method"] == "draw_rectangle" and c["rect"].height == 1]
+        assert len(lines) == 1
+        assert lines[0].x == 8
+        assert lines[0].y == item_h + (_DIVIDER_HEIGHT - 1) / 2
+        assert lines[0].width == menu.width - 16
+        # 分割项只画线，不画文字
+        assert ctx.texts() == ["编辑", "删除"]
+
+    def test_click_divider_does_not_select(self, headless_runner):
+        selected = []
+        menu = self._make_menu(on_select=selected.append)
+        window = Window(title="T", width=300, height=200, child=menu)
+        runner = headless_runner(window)
+        runner.pump_frame()
+
+        mx, my = menu.get_absolute_position()
+        item_h = menu._get_item_height()
+        runner.click(int(mx + 20), int(my + item_h + _DIVIDER_HEIGHT / 2))
+
+        assert menu.active_key == ""
+        assert selected == []
+
+    def test_popup_panel_divider_is_thin(self, headless_runner):
+        menu = Menu(
+            items=[
+                MenuItem(
+                    key="products",
+                    label="产品",
+                    children=[
+                        MenuItem(key="p1", label="产品一"),
+                        MenuItem(key="divider", label="", divided=True),
+                        MenuItem(key="p2", label="产品二"),
+                    ],
+                ),
+            ],
+            mode=MenuMode.HORIZONTAL,
+        )
+        window = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(window)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+
+        panel = menu._overlay.root_panel
+        item_h = menu._get_item_height()
+        assert panel.height == 2 * item_h + _DIVIDER_HEIGHT
+
+        ax, ay = panel.get_absolute_position()
+        assert panel.index_at(ax + 1, ay + item_h + 1) == 1
+        assert panel._item_at_local(1, item_h + 1) == (None, -1)
+
+        # 分割线下方叶子仍可点击选中（行偏移按细线行累计）
+        runner.click(int(ax + panel.width / 2), int(ay + item_h + _DIVIDER_HEIGHT + item_h / 2))
+        assert menu.active_key == "p2"
 
 
 class TestMenuHorizontal:
@@ -757,6 +853,48 @@ class TestMenuHorizontal:
 
         assert menu._overlay._auto_close_timer_id is None
         assert menu.popup_open is True
+
+    def test_panel_hover_ignores_bubbled_move_from_panel(self, headless_runner):
+        """面板 MOUSE_MOVE 冒泡回 Menu 不应被当作菜单栏悬停（同 x 落在其他顶级项）。"""
+        menu = self._make_menu()
+        _window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+        px, py = panel.get_absolute_position()
+        # 面板右缘的窗口 x 落在菜单栏"关于"区间内：面板内移动不应关闭/切换根面板
+        runner.move_mouse(int(px + panel.width - 2), int(py + 0.5 * panel.item_height))
+        runner.pump_frame()
+
+        assert menu.popup_open is True
+        assert menu._overlay.root_panel.parent_item.key == "products"
+        assert menu._overlay._auto_close_timer_id is None
+
+    def test_subpanel_hover_keeps_popup_open_across_gap(self, headless_runner, monkeypatch):
+        """穿过父/子面板间隙进入级联面板后，自动关闭计时器应被取消。"""
+        menu = self._make_menu()
+        window, runner = self._open(headless_runner, menu)
+        monkeypatch.setattr(
+            window.timer_manager,
+            "set_timer",
+            lambda callback, interval_ms, priority=None: 999,
+        )
+        monkeypatch.setattr(window.timer_manager, "kill_timer", lambda timer_id: None)
+
+        root_panel = menu._overlay.root_panel
+        runner.move_mouse(*self._row_center(root_panel, 1))
+        runner.pump_frame()
+        sub = menu._overlay._panels[1]
+
+        rx, ry = root_panel.get_absolute_position()
+        runner.move_mouse(int(rx + root_panel.width + 1), int(ry + 1.5 * root_panel.item_height))
+        runner.pump_frame()
+        assert menu._overlay._auto_close_timer_id == 999
+
+        runner.move_mouse(*self._row_center(sub, 0))
+        runner.pump_frame()
+
+        assert menu._overlay._auto_close_timer_id is None
+        assert menu.popup_open is True
+        assert len(menu._overlay._panels) == 2
 
     def test_panel_scroll_follows_anchor(self, headless_runner):
         menu = self._make_menu()
