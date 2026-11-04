@@ -6,6 +6,7 @@
 
 ### 新增
 
+- **选择器支持直接键入（含输入法，面板实时联动）**：`DatePicker` / `TimePicker` / `DateTimePicker` 的触发器改为可编辑 `Input`，可聚焦后按 `format` 直接键入日期时间（中文输入法组合与全角数字 / 标点经 NFKC 归一化）。键入过程中合法值实时写回并联动面板（月历切换浏览月份与选中高亮、时间列选中与滚动），与 AntD 行为一致；Enter / 失焦规范化显示，非法输入回退到上次有效值；Esc 回滚到编辑前的值与面板状态。点击输入框/面板之外的任意区域会移除输入焦点（面板打开时经浮层外点路径同效），点击面板本身保持焦点；面板打开时点击输入框不会关闭面板，光标移动到点击位置（浮层锚点点击放行）。面板选择行为不变，且会覆盖未提交草稿。
 - **窗口级命令式浮层服务**：`window.modal.show(child=...)`（裸模态，`modal` 层）、`window.drawer.open(child=..., direction=...)`（抽屉，`modal` band）、`window.fullscreen.enter/exit/toggle`（单实例复用，`fullscreen` 层）；与 `window.dialog` 一起构成唯一的命令式浮层入口。
 - **Message 服务补齐关闭回调与统一关闭入口**：`window.message.show/success/warning/error/info` 新增 `on_close`（条目真正移除后回调一次，覆盖自动关闭、手动关闭、`clear()` 与等待队列移除）；新增 `close(id 或 MessageItem) -> bool`，`close_message(id)` 保留为按 id 兼容入口。
 
@@ -20,6 +21,7 @@
 - **Message 服务时长单位统一为秒（破坏性）**：`window.message.duration` 与 `show(duration=...)` 从毫秒改为秒，与 `window.notification` 及动画/延迟类 API 一致；`0` 表示不自动关闭（0.7 `Message` 组件的毫秒值需除以 1000）。`MessageItem` 默认时长同步为 `3.0` 秒。
 - **UI 时间参数统一为秒（破坏性）**：`Carousel.interval` 从毫秒改为秒（默认 `3000` → `3.0`，调度 timer 时在边界 ×1000）；主题 `duration_fast/base/slow/slower` 从 `100/200/300/400` 改为秒值 `0.1/0.2/0.3/0.4`，与 `AnimationController` 一致。`TimerManager` / 平台 API 继续使用毫秒并保留 `_ms` 后缀（约定见 AGENTS.md §8.6）。
 - **表单组件绑定值参数命名统一（破坏性）**：`Switch.value` → `Switch.checked`（布尔勾选态与 `Checkbox` / `Radio` 对齐）；`Input.text` → `Input.value`（任意值绑定统一）。属性访问同步改名（`switch.checked` / `input.value`），不提供别名。
+- **浮层外点判定改为「面板 ∪ 锚点 = inside」（rc-trigger 语义）**：`handle_overlay_outside_press` 依据 `entry.placement.anchor_rect()` 放行锚点（触发器）内的点击，不再消费事件；Select / Menu / Popover 等锚定浮层由触发器自身处理点击（Select 再点关闭、Popover 切换开合）。`Popover` 的触发器 `MOUSE_DOWN` 改在捕获阶段处理，避免子组件（可选文本等）吞掉事件导致无法切换。
 
 ### 行为变化（浮层 z 序，ADR 0005）
 

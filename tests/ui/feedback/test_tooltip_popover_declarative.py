@@ -104,12 +104,28 @@ class TestPopoverComponent:
         runner.pump_frame()
         bubble = popover._overlay
 
-        runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)
+        runner.dispatch_mouse(EventType.MOUSE_DOWN, 350, 250)
         runner.pump_frame()
 
         assert popover.open is False
         assert bubble.visible is False
         assert win.overlay_host.contains(bubble) is False
+
+    def test_trigger_click_toggles_popover(self, headless_runner):
+        """锚点属于“内部”：点击触发器由组件自身切换，而不是被浮层消费。"""
+        win, runner = _make_window(headless_runner)
+        popover = Popover(title="标题", content="内容", child=Text("trigger"))
+        win.add_child(popover)
+        popover.open = True
+        runner.pump_frame()
+
+        runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)  # 触发器内
+        runner.pump_frame()
+        assert popover.open is False
+
+        runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)
+        runner.pump_frame()
+        assert popover.open is True
 
     def test_unmount_disposes_bubble(self, headless_runner):
         win, runner = _make_window(headless_runner)

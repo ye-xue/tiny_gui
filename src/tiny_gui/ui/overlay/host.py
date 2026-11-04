@@ -38,8 +38,9 @@ focus_trap / owner / placement / dismiss）的唯一来源。
 
 点击外部关闭（``OverlayHost.handle_overlay_outside_press``）：
 
-- ``MOUSE_DOWN`` 目标解析之前自顶向下检查；面板外且条目声明
-  ``dismiss_on_outside_click`` 时调用组件钩子并消费事件；
+- ``MOUSE_DOWN`` 目标解析之前自顶向下检查；面板或锚点（触发器）内都不算
+  outside —— 点击锚点不消费事件，继续按正常路径路由到触发器；
+- 面板外且条目声明 ``dismiss_on_outside_click`` 时调用组件钩子并消费事件；
 - barrier 条目不会触发外部关闭；不用全屏 ``hit_test=True``。
 
 浮层生命周期（adopt / release / dispose）：
@@ -56,7 +57,7 @@ from ...platform import BASE_LAYER
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 from ._defaults import LAYER_BARRIER_DEFAULTS, LAYER_FOCUS_TRAP_DEFAULTS
-from ._records import _OverlayRecords
+from ._records import _OverlayRecord, _OverlayRecords
 from .placement import OverlayPlacement, OverlaySide
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查（避免运行时循环导入）
@@ -927,16 +928,32 @@ class OverlayHost(Component):
             return base_result
         return fallback
 
+    @staticmethod
+    def _point_in_anchor(entry: _OverlayRecord, x: float, y: float) -> bool:
+        """点击点是否落在条目锚点（触发器）窗口矩形内。"""
+        placement: Optional[OverlayPlacement] = entry.placement
+        if placement is None or placement.anchor is None:
+            return False
+        rect = placement.anchor_rect()
+        if rect is None:
+            return False
+        ax, ay, aw, ah = rect
+        return ax <= x <= ax + aw and ay <= y <= ay + ah
+
     def handle_overlay_outside_press(self, x: float, y: float) -> bool:
         """处理浮层面板外的 MOUSE_DOWN（点击外部关闭）。
 
         按插入序自顶向下遍历可见条目：
 
         - 命中面板矩形 → 返回 False（事件按正常路径路由到面板）；
+        - 命中锚点（触发器）矩形 → 返回 False（不消费，事件路由到触发器）；
         - 条目是 barrier → 返回 False（遮罩拦截，不触发关闭）；
         - 条目声明 ``dismiss_on_outside_click`` → 调用组件的
           ``_on_overlay_outside_press(x, y)``（缺省回退到 ``hide()``）并消费事件；
         - 其余条目继续向下检查。
+
+        “面板 ∪ 锚点 = inside”与 rc-trigger 的 trigger/popup 语义一致：
+        点击触发器不会关闭浮层，光标/输入等交互由触发器自身处理。
 
         返回 True 表示事件已被消费（调用方不应再路由/合成 CLICK）。
         """
@@ -947,6 +964,8 @@ class OverlayHost(Component):
             local_x = x - component.offset_x
             local_y = y - component.offset_y
             if component.contains_point(local_x, local_y):
+                return False
+            if self._point_in_anchor(entry, x, y):
                 return False
             if entry.barrier:
                 return False

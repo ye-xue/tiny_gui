@@ -156,7 +156,7 @@ class TestDatePickerPanel:
 
     def test_esc_closes_panel(self, headless_runner):
         picker, window, runner = self._open(headless_runner, value="2024-06-15")
-        assert window.focus_manager.get_focused() is picker
+        assert window.focus_manager.get_focused() is picker._trigger_input
         runner.dispatch_key(EventType.KEY_DOWN, 27)  # Escape
         assert picker.panel_visible is False
 
@@ -174,7 +174,7 @@ class TestDatePickerPanel:
 
 
 class TestDatePickerTriggerTheme:
-    """trigger（含日历图标）的颜色是构建时快照：切主题后必须同步"""
+    """触发器为可编辑 Input：尺寸随主题档位同步，图标颜色切主题后更新"""
 
     def test_trigger_and_icon_follow_theme_after_switch(self):
         from tiny_gui.theme import theme_manager
@@ -185,21 +185,14 @@ class TestDatePickerTriggerTheme:
         try:
             theme_manager.set_theme("dark")
             dark = theme_manager.current_theme
-            assert d._trigger.bg_color == dark.bg_container
-            assert d._trigger.border_color == dark.border
+            assert d._trigger_input.value == ""
+            assert d._trigger_input.placeholder == "选择日期"
             assert d._trigger_icon.color == dark.text_quaternary
-            assert d._trigger_text.effective_color == dark.text_placeholder
+            assert d._trigger_input.effective_font_size == d.effective_font_size
+            assert d._trigger_input.preferred_height == d.effective_height
         finally:
             theme_manager.set_theme(original)
             d.unmount()
-
-    def test_hover_border_is_primary_hover(self):
-        from tiny_gui.theme import theme_manager
-
-        d = DatePicker()
-        d._hovered = True
-        d._sync_trigger()
-        assert d._trigger.border_color == theme_manager.current_theme.primary_hover
 
     def test_listener_removed_on_unmount(self):
         from tiny_gui.theme import theme_manager

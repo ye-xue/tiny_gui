@@ -247,9 +247,9 @@ if __name__ == "__main__":
 | Switch | 开关 | `Switch(checked=True)`（表单开关，从 `tiny_gui.ui` 导入） |
 | Select | 下拉选择 | `Select(options=["苹果", "香蕉"], on_change=func)` |
 | Rate | 评分 | `Rate(value=3, max_count=5)` |
-| DatePicker | 日期选择 | `DatePicker(value="2024-06-15", on_change=func)` |
-| TimePicker | 时间选择 | `TimePicker(value="13:45:30", format="HH:mm:ss", on_change=func)` |
-| DateTimePicker | 日期时间选择 | `DateTimePicker(value="2024-06-15 13:45:30", on_change=func)` |
+| DatePicker | 日期选择（面板选择 / 直接键入） | `DatePicker(value="2024-06-15", on_change=func)` |
+| TimePicker | 时间选择（面板选择 / 直接键入，支持输入法） | `TimePicker(value="13:45:30", format="HH:mm:ss", on_change=func)` |
+| DateTimePicker | 日期时间选择（面板选择 / 直接键入） | `DateTimePicker(value="2024-06-15 13:45:30", on_change=func)` |
 | Transfer | 穿梭框 | `Transfer(data=[TransferItem(key="1", label="项")])` |
 
 ### 布局组件 (layouts/)

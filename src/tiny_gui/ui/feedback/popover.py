@@ -194,7 +194,9 @@ class Popover(Component):
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        # 捕获阶段：子组件（如可选文本）可能 stop_propagation，触发器的
+        # 开合必须在子组件处理前完成（与锚点“点击即内部”语义配套）。
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down, capture=True)
 
     # ==================== 放置描述 ====================
 

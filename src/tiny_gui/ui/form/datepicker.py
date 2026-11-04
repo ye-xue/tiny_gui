@@ -8,7 +8,7 @@ DatePicker 日期选择器组件
 
 from datetime import date as dt_date
 from datetime import datetime
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union, cast
 
 from ...theme import theme_manager
 from ..core import Component
@@ -96,6 +96,24 @@ class DatePicker(_BasePicker):
     def _clear_state(self):
         self._selected_date = None
 
+    def _capture_state(self) -> object:
+        return (self._selected_date, self._view_year, self._view_month)
+
+    def _restore_state(self, snapshot: object):
+        selected, view_year, view_month = cast(Tuple[Optional[dt_date], int, int], snapshot)
+        self._selected_date = selected
+        self._view_year = view_year
+        self._view_month = view_month
+
+    def _sync_panel_state(self):
+        """把键入值实时同步到已打开月历（切换浏览月份 + 更新选中高亮）。"""
+        panel = self._calendar_panel
+        if panel is None:
+            return
+        if self._selected_date is not None:
+            panel.set_view(self._view_year, self._view_month)
+        panel.set_selected(self._selected_date)
+
     # ==================== 面板钩子 ====================
 
     def _trigger_width(self) -> float:
@@ -126,7 +144,8 @@ class DatePicker(_BasePicker):
         self._selected_date = day
         self._view_year = day.year
         self._view_month = day.month
-        self._sync_trigger()
+        # 面板选择覆盖未提交的键入草稿
+        self._sync_trigger(force_text=True)
         self._hide_panel()
         self.request_repaint()
         if self._on_change is not None:

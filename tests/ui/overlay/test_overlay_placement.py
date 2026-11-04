@@ -354,6 +354,29 @@ class TestOutsidePress:
         assert panel.outside_presses == []
         assert content_events == []
 
+    def test_anchor_press_is_not_outside(self, headless_runner):
+        """点击锚点（触发器）不消费事件：继续正常路由，浮层保持打开。"""
+        win, runner = _make_window(headless_runner)
+        content = Container(width=320, height=240)
+        win.add_child(content)
+        anchor, _holder = _anchor_at(win, 20, 30)
+        anchor_events = []
+        anchor.on(EventType.MOUSE_DOWN, lambda event: anchor_events.append("down"))
+        panel = _Probe(preferred=(120, 80))
+        win.show_overlay(
+            panel,
+            layer="dropdown",
+            placement=OverlayPlacement(anchor=anchor),
+            dismiss_on_outside_click=True,
+        )
+        runner.pump_frame()
+
+        runner.dispatch_mouse(EventType.MOUSE_DOWN, 60, 42)  # 锚点矩形内
+
+        assert panel.outside_presses == []
+        assert panel.visible is True
+        assert anchor_events == ["down"]
+
     def test_barrier_panel_does_not_dismiss_on_outside_press(self, headless_runner):
         win, runner = _make_window(headless_runner)
         content = Container(width=320, height=240)

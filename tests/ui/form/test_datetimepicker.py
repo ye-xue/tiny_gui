@@ -157,7 +157,7 @@ class TestDateTimePickerPanel:
 
     def test_esc_closes_panel(self, headless_runner):
         picker, window, runner = self._open(headless_runner, value="2024-06-15 13:45:30")
-        assert window.focus_manager.get_focused() is picker
+        assert window.focus_manager.get_focused() is picker._trigger_input
         runner.dispatch_key(EventType.KEY_DOWN, 27)  # Escape
         assert picker.panel_visible is False
 

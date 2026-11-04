@@ -17,7 +17,11 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="1  基础时间选择", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="点击输入框打开时间列面板，点击选项即时提交", type="info", font_size=12),
+            Text(
+                text="点击打开时间列面板选择；也可聚焦后直接键入 HH:mm:ss 并回车（支持输入法），失焦自动提交",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             TimePicker(placeholder="选择时间"),
             SizedBox(height=30),

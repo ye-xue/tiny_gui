@@ -8,7 +8,7 @@ DateTimePicker 日期时间选择器组件
 
 from datetime import date as dt_date
 from datetime import datetime
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union, cast
 
 from ..core import Component
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisSize
@@ -114,6 +114,27 @@ class DateTimePicker(_TimePickerBase):
         self._selected = None
         self._draft = None
 
+    def _capture_state(self) -> object:
+        return (self._selected, self._draft, self._view_year, self._view_month)
+
+    def _restore_state(self, snapshot: object):
+        selected, draft, view_year, view_month = cast(
+            Tuple[Optional[datetime], Optional[datetime], int, int], snapshot
+        )
+        self._selected = selected
+        self._draft = draft
+        self._view_year = view_year
+        self._view_month = view_month
+
+    def _sync_panel_state(self):
+        """把键入值实时同步到已打开的日历 + 时间列。"""
+        if self._calendar_panel is not None:
+            if self._draft is not None:
+                self._calendar_panel.set_view(self._view_year, self._view_month)
+            self._calendar_panel.set_selected(self._draft.date() if self._draft is not None else None)
+        if self._time_panel is not None:
+            self._time_panel.set_selection(self._time_selection(self._current_base()))
+
     # ==================== 面板钩子 ====================
 
     def _trigger_width(self) -> float:
@@ -160,7 +181,8 @@ class DateTimePicker(_TimePickerBase):
         self._view_month = month
 
     def _notify_change(self):
-        self._sync_trigger()
+        # 面板选择覆盖未提交的键入草稿
+        self._sync_trigger(force_text=True)
         self.request_layout()
         self.request_repaint()
         if self._on_change is not None:

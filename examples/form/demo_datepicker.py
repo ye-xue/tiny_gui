@@ -17,7 +17,11 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="1  基础日期选择", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="点击输入框打开日历面板", type="info", font_size=12),
+            Text(
+                text="点击打开日历面板选择；也可直接键入 YYYY-MM-DD 后回车（支持输入法）",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             DatePicker(
                 placeholder="选择日期",

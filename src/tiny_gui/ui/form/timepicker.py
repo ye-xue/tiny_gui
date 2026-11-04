@@ -9,7 +9,7 @@ TimePicker 时间选择器组件
 from datetime import date as dt_date
 from datetime import datetime
 from datetime import time as dt_time
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union, cast
 
 from ..core import Component
 from ..enums import ComponentSize
@@ -29,7 +29,6 @@ class _TimePickerBase(_BasePicker):
     _hour_step: int
     _minute_step: int
     _second_step: int
-    _on_change: Optional[Callable[[str], None]]
 
     def __init__(
         self,
@@ -252,6 +251,20 @@ class TimePicker(_TimePickerBase):
         self._selected_time = None
         self._draft_time = None
 
+    def _capture_state(self) -> object:
+        return (self._selected_time, self._draft_time)
+
+    def _restore_state(self, snapshot: object):
+        selected, draft = cast(Tuple[Optional[dt_time], Optional[dt_time]], snapshot)
+        self._selected_time = selected
+        self._draft_time = draft
+
+    def _sync_panel_state(self):
+        """把键入值实时同步到已打开时间列（选中项 + 滚动到可见）。"""
+        if self._time_panel is None:
+            return
+        self._time_panel.set_selection(self._time_selection(self._current_base()))
+
     # ==================== 面板钩子 ====================
 
     def _trigger_width(self) -> float:
@@ -283,7 +296,8 @@ class TimePicker(_TimePickerBase):
         updated = self._apply_time_pick(self._current_base(), unit, picked)
         self._draft_time = updated.time()
         self._selected_time = updated.time()
-        self._sync_trigger()
+        # 面板选择覆盖未提交的键入草稿
+        self._sync_trigger(force_text=True)
         if self._time_panel is not None:
             self._time_panel.set_selection(self._time_selection(updated))
         self.request_layout()

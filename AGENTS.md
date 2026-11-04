@@ -414,7 +414,7 @@ Windows 消息循环 → window_proc(hwnd, msg, ...)
 - `logical_children` 是**只读投影**，绝不驱动 layout / mount / unmount。
 - 命中与焦点遮挡按条目插入序：上方 **barrier 条目**未命中 → 返回 `None`（不穿透），被遮挡的焦点自动校正。
 - 可交互性 / Tab 遍历按插入序过滤：被 barrier 条目覆盖的内容不接收焦点；`focus_trap` 条目（如 modal）把 Tab 限制在该条目及其上方条目内。
-- 浮层外部点击关闭由宿主在目标解析前处理（`dismiss_on_outside_click`），不依赖组件自己监听窗口事件。
+- 浮层外部点击关闭由宿主在目标解析前处理（`dismiss_on_outside_click`），不依赖组件自己监听窗口事件；**锚点（触发器）矩形内不算外部**，事件继续正常路由到触发器（与 rc-trigger 的 trigger ∪ popup 语义一致）。
 
 ```python
 # 浮层内部事件沿 logical_parent 冒泡回页面

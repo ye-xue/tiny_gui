@@ -288,6 +288,9 @@ dispose()              摘层 + unmount（终态）
 - 浮动层出现/隐藏/重排后，框架校正焦点、鼠标捕获与 hover 状态。
 - 外点关闭：`MOUSE_DOWN` 目标解析之前按插入序自顶向下检查
   `dismiss_on_outside_click`；barrier 条目不会因外点关闭。
+- **锚点不算外部**：点击点落在 `entry.placement` 的锚点（触发器）矩形内时，
+  宿主不消费事件，继续按正常路径路由到触发器（rc-trigger 的 trigger ∪ popup
+  语义）；输入框光标定位、Select 的再点关闭等均由触发器自身处理。
 
 ## `OverlayPlacement`
 

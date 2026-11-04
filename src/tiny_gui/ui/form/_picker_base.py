@@ -1,18 +1,20 @@
 """
 选择器组件共享基类
 
-为 TimePicker / DateTimePicker 提供：
-- 触发器（Container + Text + 图标）构建与同步
+为 DatePicker / TimePicker / DateTimePicker 提供：
+- 触发器（可编辑 Input + 图标）构建与同步，支持键盘 / 输入法直接键入
+- 键入提交管线（Enter / 失焦提交、非法回退、Esc 取消）
 - 锚定浮层面板的生命周期管理（锚定放置 / 外点关闭 / Esc 关闭）
 - size 三档 → 主题 token 映射（动态构建，遵循 §6）
 - antd/Java 风格格式 token 与 Python strftime 的双向转换工具
 """
 
 import re
+import unicodedata
 from datetime import date as dt_date
 from datetime import datetime
 from datetime import time as dt_time
-from typing import Dict, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, Optional, Sequence, Tuple, Union
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
@@ -20,14 +22,14 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
-from ..display import Text
 from ..display.icon import Icon
 from ..display.icons import ClockCircle
 from ..enums import ComponentSize
 from ..layouts import Container
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
-from ._trigger import ThemeListenerMixin, build_trigger
+from ._trigger import ThemeListenerMixin
+from .input import Input
 
 # ==================== 格式 token 工具（antd/Java 风格） ====================
 
@@ -66,8 +68,12 @@ def format_to_strftime(fmt: str) -> str:
 
 
 def parse_with_format(text: str, fmt: str, fallbacks: Sequence[str] = ()) -> Optional[datetime]:
-    """按 format（含回退格式）解析日期时间字符串，全部失败返回 None。"""
-    value = text.strip()
+    """按 format（含回退格式）解析日期时间字符串，全部失败返回 None。
+
+    解析前做 NFKC 归一化，使中文输入法下的全角数字 / 冒号 / 短横线等
+    可直接参与解析（如 ``２０２４－０６－１５``）。
+    """
+    value = unicodedata.normalize("NFKC", text).strip()
     if not value:
         return None
     for pattern in (format_to_strftime(fmt), *fallbacks):
@@ -100,7 +106,7 @@ class _PickerOverlay(OverlayComponent):
         self.overlay_dismiss_on_outside_click = True
 
     def _on_overlay_outside_press(self, x: float, y: float):
-        self._picker._hide_panel()
+        self._picker._handle_outside_press(x, y)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         panel = self._picker._panel
@@ -139,9 +145,11 @@ class _BasePicker(ThemeListenerMixin):
     _panel_visible: bool
     _panel: Optional[Container]
     _overlay: Optional[_PickerOverlay]
-    _trigger: Optional[Container]
-    _trigger_text: Optional[Text]
-    _hovered: bool
+    _trigger_input: Optional[Input]
+    _trigger_icon: Optional[Icon]
+    _edit_dirty: bool
+    _edit_snapshot: object
+    _on_change: Optional[Callable[[str], None]]
 
     @property
     def size(self) -> ComponentSize:
@@ -237,13 +245,19 @@ class _BasePicker(ThemeListenerMixin):
 
     @value.setter
     def value(self, val: str):
+        previous = self._state_value()
         if not val:
             self._clear_state()
         else:
             parsed = parse_with_format(str(val), self._format, fallbacks=self._value_fallbacks())
             if parsed is not None:
                 self._set_parsed(parsed)
-        self._sync_trigger()
+        state_changed = previous != self._state_value()
+        # 编辑期间受控回写相同值（on_change → value 回环）不打断键入文本
+        if self._edit_dirty and not state_changed:
+            self._sync_trigger()
+            return
+        self._sync_trigger(force_text=True)
         if self._panel_visible:
             self._rebuild_panel()
 
@@ -261,16 +275,18 @@ class _BasePicker(ThemeListenerMixin):
         # size/font_size setter 有相等性守卫，且 _build_trigger → effective_* 会读取
         self._size = ComponentSize.DEFAULT
         self._font_size = None
-        # placeholder setter 有相等性守卫，_build_trigger → _get_display_text 会读取
+        # placeholder setter 有相等性守卫，_build_trigger → _sync_trigger 会读取
         self._placeholder = ""
         # 面板/触发器内部状态（无 property）
         self._panel_visible = False
         self._panel = None
         self._overlay = None
-        self._trigger = None
-        self._trigger_text = None
-        self._trigger_icon: Optional[Icon] = None
-        self._hovered = False
+        self._trigger_input = None
+        self._trigger_icon = None
+        self._edit_dirty = False
+        self._edit_snapshot = None
+        # 子类构造末尾写入业务回调；键入提交由基类统一触发 on_change
+        self._on_change = None
 
         # property 参数走 setter
         self._build_trigger()
@@ -279,11 +295,8 @@ class _BasePicker(ThemeListenerMixin):
         self.preferred_height = height
         self.enabled = enabled
 
-        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
-        self.on(EventType.FOCUS_OUT, self._handle_focus_out)
 
     # ==================== 值处理（统一解析/格式化管线） ====================
 
@@ -316,11 +329,6 @@ class _BasePicker(ThemeListenerMixin):
     def _has_value(self) -> bool:
         return self._state_value() is not None
 
-    def _get_display_text(self) -> str:
-        if not self._has_value():
-            return self._placeholder
-        return self._format_state()
-
     # ==================== 子类钩子 ====================
 
     def _build_panel(self) -> Component:
@@ -339,49 +347,135 @@ class _BasePicker(ThemeListenerMixin):
         return ClockCircle(size=14, color=theme_manager.current_theme.text_quaternary)
 
     def _build_trigger(self):
-        t = theme_manager.current_theme
-        self._trigger_text = Text(
-            text="",
-            font_size=self.effective_font_size,
-            selectable=False,
-            ellipsis=True,
-        )
+        """触发器即可编辑输入框：直接支持键盘 / 输入法键入日期时间字符串。"""
         self._trigger_icon = self._build_trigger_icon()
-        self._trigger = build_trigger(
-            self._trigger_text,
-            [self._trigger_icon],
+        self._trigger_input = Input(
+            padding_x=0,
+            padding_y=0,
+            font_size=self.effective_font_size,
             height=self.effective_height,
-            bg_color=t.bg_container,
-            border_color=t.border,
-            border_radius=t.border_radius_sm,
+            suffix=self._trigger_icon,
+            on_change=self._on_edit_changed,
+            on_submit=self._on_edit_submitted,
         )
-        self.add_child(self._trigger)
-        self._sync_trigger()
+        # 焦点事件不冒泡（FocusManager 直接分发给目标），需注册在 Input 上
+        self._trigger_input.on(EventType.FOCUS_OUT, self._handle_focus_out)
+        self.add_child(self._trigger_input)
+        self._sync_trigger(force_text=True)
 
-    def _sync_trigger(self):
-        if self._trigger is None or self._trigger_text is None:
+    def _sync_trigger(self, force_text: bool = False):
+        """同步触发器样式 / 文本。
+
+        ``force_text=True`` 丢弃未提交的键入草稿并按值状态重写文本；
+        普通样式同步（主题 / 尺寸 / 启用态）不覆盖用户正在编辑的内容。
+        """
+        if self._trigger_input is None:
             return
-        t = theme_manager.current_theme
-        enabled = self._enabled
-        self._trigger.preferred_height = self.effective_height
-        self._trigger.bg_color = t.fill_tertiary if not enabled else t.bg_container
+        if force_text:
+            self._edit_dirty = False
+            self._edit_snapshot = None
+        inp = self._trigger_input
+        inp.enabled = self._enabled
+        inp.preferred_height = self.effective_height
+        inp.font_size = self.effective_font_size
+        inp.padding_x = picker_metrics(self._size)["padding_x"]
+        inp.placeholder = self._placeholder
+        if not self._edit_dirty:
+            inp.value = self._format_state() if self._has_value() else ""
         if self._trigger_icon is not None:
-            self._trigger_icon.color = t.text_quaternary
-        if not enabled:
-            self._trigger.border_color = t.border_disabled
-        elif self._hovered:
-            self._trigger.border_color = t.primary_hover
-        else:
-            self._trigger.border_color = t.border
-        self._trigger_text.text = self._get_display_text()
-        self._trigger_text.font_size = self.effective_font_size
-        if not enabled:
-            self._trigger_text.color = t.text_disabled
-        elif self._has_value():
-            self._trigger_text.color = t.text
-        else:
-            self._trigger_text.color = t.text_placeholder
+            self._trigger_icon.color = theme_manager.current_theme.text_quaternary
         self.request_layout()
+
+    # ==================== 键入联动与提交 ====================
+
+    def _on_edit_changed(self, text: str):
+        """用户键入 / IME 提交 / 粘贴等编辑动作：合法值实时写回并联动面板。"""
+        if not self._edit_dirty:
+            self._edit_snapshot = self._capture_state()
+        self._edit_dirty = True
+        self._sync_state_from_text(text)
+
+    def _on_edit_submitted(self, text: str):
+        """Enter 提交：规范化显示并收起面板。"""
+        self._commit_edit()
+        if self._panel_visible:
+            self._hide_panel()
+
+    def _sync_state_from_text(self, text: str):
+        """键入过程中把合法值实时写回状态并同步已打开面板（不重写触发器文本）。"""
+        if not text.strip():
+            if self._has_value():
+                self._clear_state()
+                self._sync_panel_state()
+                self._emit_change()
+            return
+        parsed = parse_with_format(text, self._format, fallbacks=self._value_fallbacks())
+        if parsed is None:
+            return
+        if self._apply_parsed(parsed):
+            self._sync_panel_state()
+            self._emit_change()
+
+    def _apply_parsed(self, parsed: datetime) -> bool:
+        """写入解析结果并返回值状态是否发生变化。"""
+        previous = self._state_value()
+        self._set_parsed(parsed)
+        return previous != self._state_value()
+
+    def _commit_edit(self):
+        """提交键入文本：合法则规范化显示，非法则回退到上次有效值。"""
+        if not self._edit_dirty or self._trigger_input is None:
+            return
+        self._edit_dirty = False
+        self._edit_snapshot = None
+        raw = self._trigger_input.value
+        if not raw.strip():
+            had_value = self._has_value()
+            self._clear_state()
+            if had_value:
+                self._sync_panel_state()
+                self._emit_change()
+            self._sync_trigger(force_text=True)
+            return
+        parsed = parse_with_format(raw, self._format, fallbacks=self._value_fallbacks())
+        if parsed is None:
+            self._sync_trigger(force_text=True)
+            return
+        if self._apply_parsed(parsed):
+            self._sync_panel_state()
+            self._emit_change()
+        self._sync_trigger(force_text=True)
+
+    def _cancel_edit(self):
+        """Esc：恢复编辑前的值状态与面板显示（如有变化则通知 on_change）。"""
+        if not self._edit_dirty:
+            return
+        current = self._state_value()
+        self._edit_dirty = False
+        self._restore_state(self._edit_snapshot)
+        self._edit_snapshot = None
+        self._sync_panel_state()
+        self._sync_trigger(force_text=True)
+        if current != self._state_value():
+            self._emit_change()
+
+    def _capture_state(self) -> object:
+        """编辑前的值状态快照（子类覆盖以包含草稿 / 浏览视图）。"""
+        raise NotImplementedError
+
+    def _restore_state(self, snapshot: object):
+        """恢复编辑前的值状态快照。"""
+        raise NotImplementedError
+
+    def _sync_panel_state(self):
+        """把当前值状态增量同步到已打开面板（保留滚动与浏览位置）。
+
+        子类按自身面板实现；面板未打开时为空操作。
+        """
+
+    def _emit_change(self):
+        if self._on_change is not None:
+            self._on_change(self.value)
 
     # ==================== 浮层面板 ====================
 
@@ -405,13 +499,16 @@ class _BasePicker(ThemeListenerMixin):
                 placement=overlay.overlay_placement,
                 dismiss_on_outside_click=True,
             )
-            root.focus_manager.request_focus(self)
+            if self._trigger_input is not None:
+                root.focus_manager.request_focus(self._trigger_input)
         self.request_repaint()
 
     def _hide_panel(self):
         if not self._panel_visible:
             return
         self._panel_visible = False
+        # 先落值再出层：提交时不再重建即将 release 的面板
+        self._commit_edit()
         self.set_cursor(CursorType.ARROW)
         root = self.get_root_window()
         if root is not None and self._overlay is not None:
@@ -424,8 +521,61 @@ class _BasePicker(ThemeListenerMixin):
         if self._panel_visible:
             self._rebuild_panel()
 
+    # ==================== 焦点外点清理 ====================
+
+    def on_mount(self):
+        super().on_mount()
+        host = self._global_mouse_target()
+        if host is not None:
+            host.on(EventType.MOUSE_DOWN, self._handle_global_mouse_down, capture=True)
+
+    def _global_mouse_target(self) -> Optional[Component]:
+        """窗口级鼠标监听的挂载点（OverlayHost）。
+
+        ``Window`` 是事件边界节点，自身 ``on()`` 回调不会被派发；OverlayHost
+        是内容区与全部浮层的共同祖先，捕获阶段注册可覆盖窗口内任意点击目标。
+        """
+        root = self.get_root_window()
+        return getattr(root, "overlay_host", None) if root is not None else None
+
+    def _handle_global_mouse_down(self, event):
+        """点击触发框 / 面板之外的区域时移除输入焦点（面板打开时由浮层外点路径处理）。"""
+        mouse = getattr(event, "mouse", None)
+        if mouse is None or not self._is_trigger_focused():
+            return
+        if self.hit_test(mouse.x, mouse.y) or self._point_in_panel(mouse.x, mouse.y):
+            return
+        self._clear_trigger_focus()
+
+    def _handle_outside_press(self, x: float, y: float):
+        """浮层外点关闭：关闭面板；点击不在触发框内时同时移除输入焦点。"""
+        self._hide_panel()
+        if not self.hit_test(x, y):
+            self._clear_trigger_focus()
+
+    def _is_trigger_focused(self) -> bool:
+        root = self.get_root_window()
+        focus_manager = getattr(root, "focus_manager", None) if root is not None else None
+        return focus_manager is not None and focus_manager.get_focused_component() is self._trigger_input
+
+    def _clear_trigger_focus(self):
+        root = self.get_root_window()
+        focus_manager = getattr(root, "focus_manager", None) if root is not None else None
+        if focus_manager is not None and focus_manager.get_focused_component() is self._trigger_input:
+            focus_manager.clear_focus()
+
+    def _point_in_panel(self, x: float, y: float) -> bool:
+        panel = self._panel
+        if not self._panel_visible or panel is None or not panel.visible:
+            return False
+        panel_x, panel_y = panel.get_absolute_position()
+        return 0 <= x - panel_x <= panel.width and 0 <= y - panel_y <= panel.height
+
     def on_unmount(self):
-        """卸载时销毁浮层面板（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        """卸载时移除窗口级焦点监听并销毁浮层面板（stack-only 浮层需显式移除）。"""
+        host = self._global_mouse_target()
+        if host is not None:
+            host.off(EventType.MOUSE_DOWN, self._handle_global_mouse_down, capture=True)
         overlay = self._overlay
         if overlay is not None:
             root = self.get_root_window()
@@ -457,29 +607,14 @@ class _BasePicker(ThemeListenerMixin):
 
     # ==================== 事件处理 ====================
 
-    def _handle_mouse_enter(self, event):
-        self._hovered = True
-        if self._enabled:
-            self.set_cursor(CursorType.HAND)
-        else:
-            self.set_cursor(CursorType.NO)
-        self._sync_trigger()
-
-    def _handle_mouse_leave(self, event):
-        self._hovered = False
-        self.set_cursor(CursorType.ARROW)
-        self._sync_trigger()
-
     def _handle_mouse_down(self, event):
         if not self._enabled:
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
         if 0 <= event.local_y < self.effective_height:
-            if self._panel_visible:
-                self._hide_panel()
-            else:
-                self._show_panel()
+            # 点击触发框保持面板打开（光标定位由 Input 处理）；关闭走外点 / Esc
+            self._show_panel()
 
     def _handle_key_down(self, event):
         if not self._enabled:
@@ -488,16 +623,29 @@ class _BasePicker(ThemeListenerMixin):
         if not key_data:
             return
         key = key_data.key_name
-        if key in ("Escape", "Esc") and self._panel_visible:
-            self._hide_panel()
-            event.stop_propagation()
-        elif key in ("Enter", "Return", " ") and not self._panel_visible:
+        if key in ("Escape", "Esc"):
+            acted = False
+            if self._edit_dirty:
+                self._cancel_edit()
+                acted = True
+            if self._panel_visible:
+                self._hide_panel()
+                acted = True
+            if acted:
+                event.stop_propagation()
+            return
+        # 编辑态下 Enter / Space 由 Input 处理（提交 / 输入空格），不再切换面板
+        if getattr(event, "target", None) is self._trigger_input:
+            return
+        if key in ("Enter", "Return", " ") and not self._panel_visible:
             self._show_panel()
             event.stop_propagation()
 
     def _handle_focus_out(self, event):
         if self._panel_visible:
             self._hide_panel()
+        else:
+            self._commit_edit()
 
     # ==================== 布局与渲染 ====================
 
@@ -508,20 +656,15 @@ class _BasePicker(ThemeListenerMixin):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        if self._trigger is not None:
+        if self._trigger_input is not None:
             trigger_h = self.effective_height
-            self._trigger.layout(BoxConstraints.tight(self.width, trigger_h))
-            self._trigger.set_bounds_internal(0, 0, self.width, trigger_h)
+            self._trigger_input.layout(BoxConstraints.tight(self.width, trigger_h))
+            self._trigger_input.set_bounds_internal(0, 0, self.width, trigger_h)
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self._trigger is not None:
-            self._trigger.paint(context)
-
-    def find_component_at(self, x: float, y: float):
-        if not self.visible or not self.contains_point(x, y):
-            return None
-        return self
+        if self._trigger_input is not None:
+            self._trigger_input.paint(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

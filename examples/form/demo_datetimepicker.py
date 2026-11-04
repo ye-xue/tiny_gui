@@ -17,7 +17,11 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="1  基础日期时间选择", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="点击输入框打开面板：左侧日历选日期，右侧时间列选时间", type="info", font_size=12),
+            Text(
+                text="点击打开面板选择；也可直接键入完整日期时间后回车（支持输入法）",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             DateTimePicker(placeholder="选择日期时间"),
             SizedBox(height=30),
