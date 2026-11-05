@@ -192,23 +192,25 @@ class VirtualTableDataMixin:
         return None
 
     def _resolve_row_index(self: "VirtualTableHost", display_index: int) -> int:
-        """将显示行索引转换为实际数据索引（考虑筛选+排序映射）
+        """将显示行索引转换为实际数据索引（单一映射，只查一次表）
 
-        映射链: 显示索引 -> 筛选后索引 -> 排序后索引 -> 实际数据索引
+        映射来源（按优先级）：
+        - ``_filtered_indices``：有筛选时的最终 ``display -> data`` 映射
+          （由 ``_apply_filter`` 在排序后的顺序上生成，已包含排序结果）；
+        - ``_sorted_indices``：仅排序时的 ``display -> data`` 映射；
+        - 恒等映射：既无筛选也无排序。
+
+        严禁把筛选结果再喂给排序数组做二次查表：两者存的都是原始数据下标，
+        级联会把显示行解析到完全无关的记录。
         """
-        # 先应用筛选映射
-        if self._filtered_indices is not None:
-            if 0 <= display_index < len(self._filtered_indices):
-                data_idx = self._filtered_indices[display_index]
-            else:
-                return display_index
-        else:
-            data_idx = display_index
-
-        # 再应用排序映射
-        if self._sorted_indices is not None and 0 <= data_idx < len(self._sorted_indices):
-            return self._sorted_indices[data_idx]
-        return data_idx
+        indices = self._filtered_indices
+        if indices is None:
+            indices = self._sorted_indices
+        if indices is None:
+            return display_index
+        if 0 <= display_index < len(indices):
+            return indices[display_index]
+        return -1
 
     def _get_total_row_count(self: "VirtualTableHost") -> int:
         """获取总行数（考虑筛选）"""
