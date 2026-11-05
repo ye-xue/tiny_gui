@@ -199,3 +199,69 @@ class TestVT1SingleMapping:
         t.set_filter("c0", "1")
         assert t._get_total_row_count() == 3
         assert [t._get_row_data(i)["c0"] for i in range(3)] == [0, 1, 2]
+
+
+# ==================== VT2 · 非字符串筛选值 ====================
+
+
+class TestVT2NonStringFilterValue:
+    def _table(self, **kwargs):
+        cols = [
+            TableColumn(key="n", title="n", width=80),
+            TableColumn(key="v", title="v", width=100),
+        ]
+        data = [
+            {"n": "a", "v": 9},
+            {"n": "b", "v": 1.5},
+            {"n": "c", "v": False},
+            {"n": "d", "v": None},
+            {"n": "e", "v": 0},
+        ]
+        return VirtualTable(columns=cols, records=data, **kwargs)
+
+    @staticmethod
+    def _names(t):
+        return [t._get_row_data(i)["n"] for i in range(t._get_total_row_count())]
+
+    def test_int_filter_value(self):
+        t = self._table()
+        t.set_filter("v", 9)
+        assert self._names(t) == ["a"]
+
+    def test_float_filter_value(self):
+        t = self._table()
+        t.set_filter("v", 1.5)
+        assert self._names(t) == ["b"]
+
+    def test_bool_filter_value(self):
+        t = self._table()
+        t.set_filter("v", False)
+        assert self._names(t) == ["c"], "False 是合法筛选值，不应被当成清除筛选"
+
+    def test_zero_filter_value(self):
+        t = self._table()
+        t.set_filter("v", 0)
+        assert self._names(t) == ["e"], "0 是合法筛选值，不应被当成清除筛选"
+
+    def test_none_and_empty_string_clear_filter(self):
+        t = self._table()
+        t.set_filter("v", 9)
+        assert self._names(t) == ["a"]
+        t.set_filter("v", None)
+        assert self._names(t) == ["a", "b", "c", "d", "e"]
+        t.set_filter("v", 9)
+        t.set_filter("v", "")
+        assert self._names(t) == ["a", "b", "c", "d", "e"]
+
+    def test_custom_filter_func_receives_raw_value(self):
+        """filter_func 分支必须透传原始筛选值（不做 str 转换）"""
+        received = []
+        col = TableColumn(
+            key="v",
+            title="v",
+            filter_func=lambda val, f: received.append(type(f)) or (isinstance(val, (int, float)) and val >= f),
+        )
+        t = VirtualTable(columns=[col], records=[{"v": 1}, {"v": 3}, {"v": 5}])
+        t.set_filter("v", 3)
+        assert t._get_total_row_count() == 2
+        assert received and received[0] is int, f"filter_func 收到的类型={received[:1]}"

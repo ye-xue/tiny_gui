@@ -23,8 +23,13 @@ class VirtualTableFilterMixin:
     _filtered_indices: Optional[List[int]]
 
     def set_filter(self: "VirtualTableHost", col_key: str, filter_value: Any):
-        """设置列筛选条件"""
-        if filter_value is None or filter_value == "":
+        """设置列筛选条件
+
+        仅 ``None`` / 空字符串表示「清除该列筛选」；``0`` / ``False`` 以及
+        其他非字符串值都是**合法筛选值**，会在默认包含匹配中统一转为字符串。
+        """
+        is_empty = filter_value is None or (isinstance(filter_value, str) and filter_value == "")
+        if is_empty:
             self._filter_states.pop(col_key, None)
         else:
             self._filter_states[col_key] = filter_value
@@ -85,8 +90,9 @@ class VirtualTableFilterMixin:
                         match = False
                         break
                 else:
-                    # 默认包含匹配
-                    if filter_value not in str(cell_value):
+                    # 默认包含匹配：筛选值可为数字 / 布尔 / 枚举等任意类型，
+                    # 统一转字符串后再做包含判断；filter_func 分支仍透传原值。
+                    if str(filter_value) not in str(cell_value):
                         match = False
                         break
             if match:
