@@ -109,6 +109,7 @@ _POPUP_GAP = 2.0        # 弹层与触发元素之间的间距
 _WINDOW_MARGIN = 4.0    # 弹层距窗口边缘的最小间距
 _ARROW_SIZE = 12.0      # 子菜单箭头尺寸
 _AUTO_CLOSE_DELAY_MS = 250  # 鼠标移出所有浮层区域后延迟关闭（防面板间隙闪烁）
+_DIVIDER_HEIGHT = 9.0   # 分割线行高：1px 线 + 上下各 4px 间距（对齐 antd Menu.Divider）
 
 
 class _MenuPanelOverlay(OverlayComponent):
@@ -162,10 +163,17 @@ class _MenuPanelOverlay(OverlayComponent):
     def item_height(self) -> float:
         return self._menu._get_item_height()
 
+    def _row_height(self, item: "MenuItem") -> float:
+        return _DIVIDER_HEIGHT if self._menu._is_divider_item(item) else self.item_height
+
+    def _row_top(self, index: int) -> float:
+        """第 index 行的顶部 y（行高逐行累加，分割线行更矮）。"""
+        return sum(self._row_height(it) for it in self.items[:index])
+
     def get_preferred_size(self) -> Tuple[float, float]:
         return (
             self._menu._get_popup_width(self.items),
-            len(self.items) * self.item_height,
+            sum(self._row_height(it) for it in self.items),
         )
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -178,23 +186,35 @@ class _MenuPanelOverlay(OverlayComponent):
         ax, ay = self.get_absolute_position()
         return ax <= mx < ax + self.width and ay <= my < ay + self.height
 
+    def _row_at(self, ly: float) -> int:
+        """局部 y 命中的行下标（含分割线行），未命中返回 -1。"""
+        if ly < 0 or ly > self.height:
+            return -1
+        top = 0.0
+        for i, item in enumerate(self.items):
+            bottom = top + self._row_height(item)
+            if top <= ly < bottom:
+                return i
+            top = bottom
+        return -1
+
     def index_at(self, mx: float, my: float) -> int:
         """返回窗口坐标 (mx, my) 命中的菜单项下标，未命中返回 -1。"""
         if not self.contains(mx, my):
             return -1
         ax, ay = self.get_absolute_position()
-        idx = int((my - ay) // self.item_height)
-        if 0 <= idx < len(self.items):
-            return idx
-        return -1
+        return self._row_at(my - ay)
 
     def _item_at_local(self, lx: float, ly: float) -> Tuple[Optional["MenuItem"], int]:
         if lx < 0 or ly < 0 or lx > self.width or ly > self.height:
             return None, -1
-        idx = int(ly // self.item_height)
-        if 0 <= idx < len(self.items):
-            return self.items[idx], idx
-        return None, -1
+        idx = self._row_at(ly)
+        if idx < 0:
+            return None, -1
+        item = self.items[idx]
+        if self._menu._is_divider_item(item):
+            return None, -1
+        return item, idx
 
     # ==================== 事件处理 ====================
 
@@ -261,7 +281,6 @@ class _MenuPanelOverlay(OverlayComponent):
         font = Font(size=font_size, weight=400)
         active_font = Font(size=font_size, weight=500)
         panel_radius = t.border_radius_sm
-        item_h = self.item_height
 
         # antd 语义：浮层用 colorBgElevated + colorBorderSecondary 边框
         context.draw_rectangle(
@@ -274,10 +293,21 @@ class _MenuPanelOverlay(OverlayComponent):
 
         has_icon_col = menu._show_icon and any(it.icon for it in self.items)
 
+        row_y = 0.0
         for i, item in enumerate(self.items):
-            row_y = i * item_h
             if row_y >= self.height:
                 break
+            row_h = self._row_height(item)
+
+            # 独立分割项（空标签 + divided）：整行就是一根线
+            if menu._is_divider_item(item):
+                context.draw_rectangle(
+                    Rect(8, row_y + (row_h - 1) / 2, self.width - 16, 1),
+                    fill_color=t.border_secondary,
+                )
+                row_y += row_h
+                continue
+
             is_active = item.key == menu.active_key
             is_hovered = i == self.hovered_index and not item.disabled
 
@@ -291,7 +321,7 @@ class _MenuPanelOverlay(OverlayComponent):
             # 选中项 primary_bg / hover fill_tertiary（antd 语义）
             if is_active or is_hovered:
                 context.draw_rectangle(
-                    Rect(4, row_y + 1, self.width - 8, item_h - 2),
+                    Rect(4, row_y + 1, self.width - 8, row_h - 2),
                     fill_color=t.primary_bg if is_active else t.fill_tertiary,
                     radius=panel_radius,
                 )
@@ -309,7 +339,7 @@ class _MenuPanelOverlay(OverlayComponent):
                     context,
                     item.icon,
                     content_x,
-                    row_y + (item_h - font_size) / 2,
+                    row_y + (row_h - font_size) / 2,
                     font_size + 4,
                     font_size,
                     font,
@@ -324,7 +354,7 @@ class _MenuPanelOverlay(OverlayComponent):
                 item.label,
                 Rect(
                     content_x,
-                    row_y + (item_h - font_size) / 2,
+                    row_y + (row_h - font_size) / 2,
                     menu._label_width(item.label) + 6,
                     font_size,
                 ),
@@ -341,12 +371,14 @@ class _MenuPanelOverlay(OverlayComponent):
                 arrow.layout(BoxConstraints.tight(_ARROW_SIZE, _ARROW_SIZE))
                 arrow.set_bounds_internal(
                     self.width - _BAR_ITEM_PAD_X - _ARROW_SIZE,
-                    row_y + (item_h - _ARROW_SIZE) / 2,
+                    row_y + (row_h - _ARROW_SIZE) / 2,
                     _ARROW_SIZE,
                     _ARROW_SIZE,
                 )
                 arrow.update_absolute_position()
                 arrow.paint(context)
+
+            row_y += row_h
 
 
 class _MenuPopupController:
@@ -443,7 +475,7 @@ class _MenuPopupController:
     def _row_offset(panel: _MenuPanelOverlay, item: "MenuItem") -> float:
         for i, it in enumerate(panel.items):
             if it is item:
-                return i * panel.item_height
+                return panel._row_top(i)
         return 0.0
 
     # ==================== 查询 / 关闭 ====================
@@ -696,14 +728,21 @@ class Menu(Component):
     def _get_sub_item_height(self) -> float:
         return menu_metrics()["item_height"]
 
+    @staticmethod
+    def _is_divider_item(item: MenuItem) -> bool:
+        """空标签 + divided 的项表示独立分割线（整行渲染为一根线）。"""
+        return item.divided and not item.label and not item.icon and not item.children
+
+    def _row_height(self, item: MenuItem, depth: int = 0) -> float:
+        if self._is_divider_item(item):
+            return _DIVIDER_HEIGHT
+        return self._get_sub_item_height() if depth > 0 else self._get_item_height()
+
     def _get_total_height(self) -> float:
         if self.mode == MenuMode.HORIZONTAL:
             return self._get_item_height()
         visible = self._flatten_visible_items()
-        total = 0.0
-        for item, depth in visible:
-            total += self._get_sub_item_height() if depth > 0 else self._get_item_height()
-        return total
+        return sum(self._row_height(item, depth) for item, depth in visible)
 
     def _find_item_by_key(self, items: List[MenuItem], key: str) -> Optional[MenuItem]:
         for item in items:
@@ -763,17 +802,23 @@ class Menu(Component):
             icon.paint(context)
 
     def _find_item_at_y(self, local_y: float):
-        """根据 y 坐标查找对应的菜单项（考虑子项不同高度）"""
+        """根据 y 坐标查找对应的菜单项（考虑子项不同高度；分割线行不可命中）"""
         visible = self._flatten_visible_items()
         y_offset = 0.0
         for item, depth in visible:
-            item_h = self._get_sub_item_height() if depth > 0 else self._get_item_height()
+            item_h = self._row_height(item, depth)
             if y_offset <= local_y < y_offset + item_h:
+                if self._is_divider_item(item):
+                    return None, None
                 return item, depth
             y_offset += item_h
         return None, None
 
     def _handle_mouse_move(self, event):
+        # 弹出面板是 logical_parent=本 Menu 的浮层，其 MOUSE_MOVE 会冒泡回这里；
+        # 只处理直接命中菜单自身的移动，否则会把面板内悬停误判为菜单栏悬停。
+        if event.target is not self:
+            return
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_y = event.local_y
@@ -1189,11 +1234,28 @@ class Menu(Component):
 
         y_offset = 0.0
         for i, (item, depth) in enumerate(visible):
-            item_h = self._get_sub_item_height() if depth > 0 else self._get_item_height()
+            item_h = self._row_height(item, depth)
             iy = y_offset
+
+            # 独立分割项（空标签 + divided）：整行就是一根线（垂直居中）
+            if self._is_divider_item(item):
+                context.draw_rectangle(
+                    Rect(8, iy + (item_h - 1) / 2, self.width - 16, 1),
+                    fill_color=theme_manager.current_theme.border_secondary,
+                )
+                y_offset += item_h
+                continue
+
             is_active = item.key == self.active_key
             is_ancestor_active = not is_active and self._is_ancestor_of_active(item)
             is_hovered = item.key == self._hovered_key
+
+            # 分割线（divided 项顶部，首行不画）
+            if item.divided and i > 0:
+                context.draw_rectangle(
+                    Rect(8, iy, self.width - 16, 1),
+                    fill_color=theme_manager.current_theme.border_secondary,
+                )
 
             # 激活项：primary_bg 圆角背景 + rounded corners
             if is_active:

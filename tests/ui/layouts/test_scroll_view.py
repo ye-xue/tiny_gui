@@ -368,6 +368,21 @@ class TestScrollViewBothAxes:
         assert vertical.offset_y + vertical.height == horizontal.offset_y
         assert horizontal.offset_x + horizontal.width == vertical.offset_x
 
+    def test_both_thumbs_stay_inside_shortened_tracks(self):
+        """滚到末端时滑块不得越过让位后的轨道（越界会压到右下角/容器圆角外）。"""
+        sv, _ = self._make()
+        sv.scroll_offset = sv.max_scroll
+        sv.horizontal_scroll_offset = sv.max_horizontal_scroll
+        sv.layout(BoxConstraints(0, 400, 0, 300))
+
+        vertical = sv.scrollbar
+        horizontal = sv.horizontal_scrollbar
+        assert vertical.thumb_rect.y + vertical.thumb_rect.height <= vertical.height
+        assert horizontal.thumb_rect.x + horizontal.thumb_rect.width <= horizontal.width
+        # 滑块终点也不得越过另一条滚动条让出的角落
+        assert vertical.thumb_rect.y + vertical.thumb_rect.height <= horizontal.offset_y
+        assert horizontal.thumb_rect.x + horizontal.thumb_rect.width <= vertical.offset_x
+
     def test_both_single_axis_overflow_keeps_full_edge(self):
         child = _FixedChild(1000, 100)
         sv = ScrollView(child=child, scroll_direction="both", scrollbar_mode="always")
