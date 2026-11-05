@@ -1,13 +1,12 @@
 """编辑器 + 撤销重做 mixin for VirtualTable"""
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
 
 from .....core import Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ....core import BoxConstraints
-from ....enums import TableColumnWidthMode
 from ..column import TableColumn
 
 if TYPE_CHECKING:
@@ -17,8 +16,8 @@ if TYPE_CHECKING:
 class VirtualTableEditMixin:
     """编辑器 + 撤销重做 mixin for VirtualTable"""
 
-    # 宿主属性类型声明：与 VirtualTableDataMixin / _VirtualScrollContainer 的 int 定义保持一致
-    scroll_offset: int
+    # 宿主属性类型声明：逻辑像素滚动偏移统一为 float（VT16）
+    scroll_offset: float
     # 可空编辑/焦点状态（初始化赋 None，运行期写入 tuple）
     _edit_error: Optional[str]
     _editing_cell: Optional[Tuple[int, int]]
@@ -39,11 +38,20 @@ class VirtualTableEditMixin:
             return None
         return row_data.get(self._columns[col].key)
 
-    def set_cell_value(self: "VirtualTableHost", col: int, row: int, value: Any, _suppress_repaint: bool = False):
+    def set_cell_value(
+        self: "VirtualTableHost",
+        col: int,
+        row: int,
+        value: Any,
+        _suppress_repaint: bool = False,
+        _suppress_filter: bool = False,
+    ):
         """设置指定单元格的值（仅 data 模式）
 
         Args:
             _suppress_repaint: 内部参数，批量写入时设为 True 抑制单次重绘，由调用方统一请求
+            _suppress_filter: 内部参数，批量写入期间抑制筛选重算（VT18），
+                避免 ``display -> data`` 映射在循环中漂移；调用方末尾统一重算一次
         """
         if not self._data:
             return
@@ -53,15 +61,20 @@ class VirtualTableEditMixin:
             col_key = col_def.key
             old_val = self._data[real_index].get(col_key)
             self._data[real_index][col_key] = value
-            # 仅 AUTO/MAX 模式列宽依赖内容，值变化时才失效列宽缓存
-            if col_def.width_mode in (TableColumnWidthMode.AUTO, TableColumnWidthMode.MAX):
-                self._invalidate_col_widths()
+            # 内容版本号递增：AUTO/MAX 列宽缓存随之失效（VT9），
+            # 原地修改不再被旧签名（行数 / 数据 id）漏掉。
+            self._invalidate_content_cache()
             # 增量更新 checkbox 计数缓存（避免全表重扫）
             if col_key in self._checkbox_counts_cache and bool(old_val) != bool(value):
                 ck, tt = self._checkbox_counts_cache[col_key]
                 self._checkbox_counts_cache[col_key] = (ck + (1 if value else -1), tt)
-            # 值变化可能影响筛选匹配，重算筛选映射
-            self._apply_filter()
+            # 值变化可能影响筛选匹配，重算筛选映射（批量写入时由调用方末尾统一重算）
+            if not _suppress_filter:
+                self._apply_filter()
+            # 动态行高可能依赖单元格内容：显式失效（不依赖 _apply_filter 的间接行为），
+            # 并请求重布局以刷新内容总高 / max_scroll（VT8）。
+            self._invalidate_row_heights()
+            self.request_layout()
             if not _suppress_repaint:
                 self.request_repaint()
 
@@ -82,9 +95,9 @@ class VirtualTableEditMixin:
         viewport_body_height = self.height - self._header_height - self._summary_height - self._h_scrollbar_height
         # 确保目标行完整可见
         if target_offset < self.scroll_offset:
-            self.scroll_offset = cast(int, target_offset)
+            self.scroll_offset = target_offset
         elif target_offset + row_h > self.scroll_offset + viewport_body_height:
-            self.scroll_offset = cast(int, target_offset + row_h - viewport_body_height)
+            self.scroll_offset = target_offset + row_h - viewport_body_height
         self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
         self.request_layout()
         self.request_repaint()
@@ -92,7 +105,15 @@ class VirtualTableEditMixin:
     # ===== 事件处理 =====
 
     def _start_editing(self: "VirtualTableHost", row_idx: int, col_idx: int):
-        """开始编辑单元格，创建对应的编辑器组件"""
+        """开始编辑单元格，创建对应的编辑器组件
+
+        VT11：已有编辑态时先提交旧编辑器，避免 ``_editor_component`` 被覆盖后
+        旧 Input 残留在 ``_children`` 与 FocusManager 中（编辑器泄漏）。
+        """
+        if self._editing_cell is not None:
+            self._commit_edit()
+            if self._editing_cell is not None:
+                return  # 校验未通过，保持当前编辑器，不创建新实例
         col = self._columns[col_idx]
         row_data = self._get_row_data(row_idx)
         if row_data is None:
@@ -112,6 +133,7 @@ class VirtualTableEditMixin:
             if window:
                 window.focus_manager.register(self._editor_component)
                 window.focus_manager.request_focus(self._editor_component)
+        self.request_layout()  # VT16：新编辑器需要一次 layout 才能定位
         self.request_repaint()
 
     def _create_editor_component(self: "VirtualTableHost", col: TableColumn, old_value: Any):
@@ -150,6 +172,7 @@ class VirtualTableEditMixin:
                 options=options,
                 value=old_value,
                 on_change=on_select_change,
+                on_blur=self._on_editor_focus_out,  # VT11：失焦提交
                 borderless=True,
             )
             return editor
@@ -168,6 +191,7 @@ class VirtualTableEditMixin:
                 borderless=True,
                 on_change=on_input_change,
                 on_submit=on_input_submit,
+                on_blur=self._on_editor_focus_out,  # VT11：失焦提交
             )
 
     def _validate_cell_input(self: "VirtualTableHost", col: TableColumn, raw_value: Any, row_data: Dict, row_idx: int) -> Tuple[bool, Any, Optional[str]]:
@@ -198,6 +222,31 @@ class VirtualTableEditMixin:
                 return (False, None, str(e))
 
         return (True, new_value, None)
+
+    def _teardown_editor(self: "VirtualTableHost"):
+        """统一拆除编辑器：先清编辑态，再从 FocusManager / 组件树摘除（VT11）。
+
+        顺序很重要：unregister / remove_child 可能触发 FOCUS_OUT，若编辑态未清，
+        on_blur 回调会再次 ``_commit_edit`` 形成递归。
+        """
+        editor = self._editor_component
+        self._editing_cell = None
+        self._editing_value = ""
+        self._edit_error = None
+        self._editor_component = None
+        if editor is None:
+            return
+        window = self.get_root_window()
+        if window is not None:
+            window.focus_manager.unregister(editor)
+        if editor in self._children:
+            self.remove_child(editor)
+
+    def _on_editor_focus_out(self: "VirtualTableHost"):
+        """编辑器失焦 → 提交编辑（VT11）；拆除过程触发的失焦被状态判空吞掉。"""
+        if self._editing_cell is None:
+            return
+        self._commit_edit()
 
     def _commit_edit(self: "VirtualTableHost"):
         """提交编辑（校验并保存）"""
@@ -232,19 +281,16 @@ class VirtualTableEditMixin:
         )
         self._redo_history.clear()
 
-        # 从组件树移除编辑器（卸载并清理焦点/绑定）
-        if self._editor_component is not None:
-            if self._editor_component in self._children:
-                self.remove_child(self._editor_component)
+        # 先拆除编辑器（清状态 + 释放焦点 + 摘除组件），再写数据（VT11）
+        self._teardown_editor()
 
         # 更新数据
         row_data[col.key] = new_value
-        self._editing_cell = None
-        self._editing_value = ""
-        self._edit_error = None
-        self._editor_component = None
         self._invalidate_sort()
         self._apply_filter()  # 值变化可能影响筛选匹配
+        self._invalidate_content_cache()  # VT9：编辑器提交同样改变内容
+        self._invalidate_row_heights()  # VT8：编辑提交后动态行高缓存必须重算
+        self.request_layout()
         self.request_repaint()
 
         # 触发回调
@@ -252,15 +298,8 @@ class VirtualTableEditMixin:
             self._on_cell_edit(row_key, col.key, new_value, old_value, row_data)
 
     def _cancel_edit(self: "VirtualTableHost"):
-        """取消编辑"""
-        # 从组件树移除编辑器（卸载并清理焦点/绑定）
-        if self._editor_component is not None:
-            if self._editor_component in self._children:
-                self.remove_child(self._editor_component)
-        self._editing_cell = None
-        self._editing_value = ""
-        self._edit_error = None
-        self._editor_component = None
+        """取消编辑（走统一拆除路径，VT11）"""
+        self._teardown_editor()
         self.request_repaint()
 
     # ===== 字符输入转发（编辑模式下） =====
@@ -296,6 +335,8 @@ class VirtualTableEditMixin:
             return
         action = self._edit_history.pop()
         entries = action.get("batch") or [action]  # 统一为列表处理
+        # VT10：batch 来自一次粘贴，条目对应互不重叠的单元格，正序回滚与倒序等价；
+        # redo_entries 保持同一顺序，redo_edit 正序恢复即可完整还原。
         redo_entries = []
         any_changed = False
         for entry in entries:
@@ -318,6 +359,9 @@ class VirtualTableEditMixin:
         if any_changed:
             self._invalidate_sort()
             self._apply_filter()  # 值变化可能影响筛选匹配
+            self._invalidate_content_cache()  # VT9：撤销/重做同样改变内容
+            self._invalidate_row_heights()  # VT8：撤销/重做同样改变内容
+            self.request_layout()
             self.request_repaint()
 
     def redo_edit(self: "VirtualTableHost"):
@@ -348,7 +392,36 @@ class VirtualTableEditMixin:
         if any_changed:
             self._invalidate_sort()
             self._apply_filter()  # 值变化可能影响筛选匹配
+            self._invalidate_content_cache()  # VT9：撤销/重做同样改变内容
+            self._invalidate_row_heights()  # VT8：撤销/重做同样改变内容
+            self.request_layout()
             self.request_repaint()
+
+    def _layout_editor_component(self: "VirtualTableHost"):
+        """layout 阶段布局并定位编辑器子组件（VT16）。
+
+        render 路径不再对编辑器执行 ``layout()`` / ``set_bounds_internal()``；
+        列坐标与 custom_render 组件一致，统一走 ``_col_x_start``。
+        """
+        if self._editing_cell is None or self._editor_component is None:
+            return
+        row_idx, col_idx = self._editing_cell
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
+        if not 0 <= col_idx < len(col_widths):
+            return
+        cx = self._col_x_start(col_idx, col_widths)
+        row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+        row_h = self._get_row_height_at(row_idx)
+        try:
+            self._editor_component.layout(
+                BoxConstraints.tight(max(1, col_widths[col_idx] - 4), max(1, row_h - 4))
+            )
+        except Exception as e:
+            logger.debug(f"editor component layout 失败: {e}")
+            return
+        self._editor_component.set_bounds_internal(
+            cx + 2, row_y + 2, self._editor_component.width, self._editor_component.height
+        )
 
     def _render_editor(self: "VirtualTableHost", context: IGraphicsContext, cx: float, row_y: float, col_width: float, row_height: float):
         """渲染单元格编辑器（使用现有 Input/Select 组件）"""
@@ -365,22 +438,8 @@ class VirtualTableEditMixin:
             Rect(cx, row_y, col_width, row_height), fill_color=None, border_color=border_color, border_width=2
         )
 
-        # 使用编辑器组件渲染
+        # 编辑器组件已在 layout() 阶段布局/定位，render 只 paint（VT16）
         if self._editor_component is not None:
-            try:
-                constraints = BoxConstraints(
-                    min_width=max(1, col_width - 4),
-                    max_width=max(1, col_width - 4),
-                    min_height=max(1, row_height - 4),
-                    max_height=max(1, row_height - 4),
-                )
-                self._editor_component.layout(constraints)
-            except Exception as e:
-                logger.debug(f"editor component layout 失败: {e}")
-            # 局部坐标模型：set_bounds_internal 设置相对表格的偏移（渲染时组件自行 translate）
-            self._editor_component.set_bounds_internal(
-                cx + 2, row_y + 2, self._editor_component.width, self._editor_component.height
-            )
             # 裁剪区域
             context.save_clip()
             context.clip_rect(cx, row_y, col_width, row_height)
@@ -399,17 +458,15 @@ class VirtualTableEditMixin:
 
     # ===== 键盘导航 =====
 
-    def _render_editor_overlay(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
-        """渲染编辑器覆盖层"""
+    def _render_editor_overlay(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
+        """渲染编辑器覆盖层（列坐标统一走 _col_x_start，VT5）"""
         if self._editing_cell is None:
             return
         row_idx, col_idx = self._editing_cell
         if col_idx < 0 or col_idx >= len(col_widths):
             return
 
-        cx = offset_x
-        for i in range(col_idx):
-            cx += col_widths[i]
+        cx = self._col_x_start(col_idx, col_widths)
         row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 

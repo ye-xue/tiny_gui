@@ -79,9 +79,9 @@ class _VirtualScrollContainer(Component):
         self.scrollbar = None
 
         # 纯内部状态（scroll_direction 为 str，无 property）
-        self.scroll_offset = 0
-        self.max_scroll = 0
-        self._content_size = 0
+        self.scroll_offset: float = 0.0
+        self.max_scroll: float = 0.0
+        self._content_size: float = 0.0
         self._scroll_direction = scroll_direction
 
         # property 参数走 setter

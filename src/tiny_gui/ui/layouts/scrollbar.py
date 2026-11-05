@@ -29,10 +29,12 @@ class Scrollbar(Component):
 
     # ── 声明式属性（reactive_attr）──
     mode = reactive_attr(default=ScrollbarMode.THUMB_ONLY, invalidates="repaint", enum=ScrollbarMode)
-    scroll_offset = reactive_attr(default=0, invalidates="repaint")
-    max_scroll = reactive_attr(default=0, invalidates="repaint")
-    viewport_size = reactive_attr(default=0, invalidates="repaint")
-    content_size = reactive_attr(default=0, invalidates="repaint")
+    # 逻辑像素为浮点（AGENTS §2 / VT16）：默认值显式用 0.0，避免 reactive_attr
+    # 被推断成 int 后拒绝 update_scroll_state 的 float 入参。
+    scroll_offset = reactive_attr(default=0.0, invalidates="repaint")
+    max_scroll = reactive_attr(default=0.0, invalidates="repaint")
+    viewport_size = reactive_attr(default=0.0, invalidates="repaint")
+    content_size = reactive_attr(default=0.0, invalidates="repaint")
 
     # orientation 保留手写 property：setter 需拒绝 BOTH（Scrollbar 只有单轴）
     _orientation: ScrollDirection
@@ -409,13 +411,13 @@ class Scrollbar(Component):
                     delta = local_y - self.drag_start_pos
                     scroll_ratio = delta / available_track
                     new_offset = int(self.drag_start_offset + scroll_ratio * self.max_scroll)
-                    new_offset = max(0, min(new_offset, self.max_scroll))
+                    new_offset = max(0, min(new_offset, int(self.max_scroll)))
 
                     if new_offset != self.scroll_offset:
                         self.scroll_offset = new_offset
 
                     if self.on_scroll:
-                        self.on_scroll(new_offset)
+                        self.on_scroll(int(new_offset))
             else:
                 track_width = self._track_length if self._track_length > 0 else self.width
                 thumb_width = self.thumb_rect.width
@@ -425,10 +427,10 @@ class Scrollbar(Component):
                     delta = local_x - self.drag_start_pos
                     scroll_ratio = delta / available_track
                     new_offset = int(self.drag_start_offset + scroll_ratio * self.max_scroll)
-                    new_offset = max(0, min(new_offset, self.max_scroll))
+                    new_offset = max(0, min(new_offset, int(self.max_scroll)))
 
                     if self.on_scroll:
-                        self.on_scroll(new_offset)
+                        self.on_scroll(int(new_offset))
 
             event.stop_propagation()
         else:
@@ -471,14 +473,14 @@ class Scrollbar(Component):
                     new_offset = self.scroll_offset + scroll_distance
                 else:
                     new_offset = self.scroll_offset - scroll_distance
-                new_offset = max(0, min(new_offset, self.max_scroll))
+                new_offset = max(0, min(new_offset, int(self.max_scroll)))
 
                 if new_offset != self.scroll_offset:
                     self.scroll_offset = new_offset
                     self._update_thumb_rect()
                     self.notify_scroll_active()
                     if self.on_scroll:
-                        self.on_scroll(new_offset)
+                        self.on_scroll(int(new_offset))
                     self.request_repaint()
                 event.stop_propagation()
 
@@ -490,9 +492,9 @@ class Scrollbar(Component):
             if track_height > 0:
                 scroll_ratio = y / track_height
                 new_offset = int(scroll_ratio * self.max_scroll)
-                new_offset = max(0, min(new_offset, self.max_scroll))
+                new_offset = max(0, min(new_offset, int(self.max_scroll)))
                 if self.on_scroll:
-                    self.on_scroll(new_offset)
+                    self.on_scroll(int(new_offset))
         else:
             track_width = (
                 self._track_length if self._track_length > 0 else self.width
@@ -500,17 +502,17 @@ class Scrollbar(Component):
             if track_width > 0:
                 scroll_ratio = x / track_width
                 new_offset = int(scroll_ratio * self.max_scroll)
-                new_offset = max(0, min(new_offset, self.max_scroll))
+                new_offset = max(0, min(new_offset, int(self.max_scroll)))
                 if self.on_scroll:
-                    self.on_scroll(new_offset)
+                    self.on_scroll(int(new_offset))
 
     def update_scroll_state(
         self,
-        scroll_offset: int,
-        max_scroll: int,
-        viewport_size: int,
-        content_size: int,
-        track_length: Optional[int] = None,
+        scroll_offset: float,
+        max_scroll: float,
+        viewport_size: float,
+        content_size: float,
+        track_length: Optional[float] = None,
     ):
         self.scroll_offset = scroll_offset
         self.max_scroll = max_scroll

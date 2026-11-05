@@ -42,6 +42,7 @@ class _Host(ThemeCacheMixin):
         self._theme_rgb_cache = {}
         self._text_measure_cache = LruCache(max_size=2000)
         self._measure_context = None
+        self._measure_dpi_scale = 1.0
         self._body_font_cache = None
 
     # Mixin 的 _measure_text_precise 在无 context 时回退到 _measure_text
@@ -250,10 +251,14 @@ class TestCacheLimitProtection:
             host._measure_text_precise(f"text_{i}", font)
         # 缓存大小受 max_size 限制
         assert len(host._text_measure_cache) == 2000
+        # 缓存键含字体族 / 字重 / 斜体 / DPI（VT16），用同一 font 构造期望键
+        def cache_key(text):
+            return (text, font.size, font.family, font.weight, font.italic, host._measure_dpi_scale)
+
         # 最旧的 text_0 被淘汰
-        assert ("text_0", 14) not in host._text_measure_cache
+        assert cache_key("text_0") not in host._text_measure_cache
         # 最新的 text_2000 仍在缓存中
-        assert ("text_2000", 14) in host._text_measure_cache
+        assert cache_key("text_2000") in host._text_measure_cache
 
 
 # ===== 缓存失效 =====

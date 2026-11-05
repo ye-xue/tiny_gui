@@ -9,9 +9,13 @@
 
 参考 VTable 的 DataSource/CachedDataSource：数据层管理原始数据，
 排序/筛选通过索引映射实现，不修改原始数据顺序。
+
+选择态约定（VT13）：``row_key`` 是选择态的编码依据。运行期重排 / 增删行时
+**必须提供稳定 ``row_key``**；无 ``row_key`` 时选择按数组下标编码，数据整体
+替换会直接清空选择，不会按位置猜测迁移（否则头部插入行会让选择静默漂移）。
 """
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:
     from .._typing import VirtualTableHost
@@ -23,6 +27,9 @@ class VirtualTableDataMixin:
     _columns: List
     _data: List[Dict]
     _key_index_cache: Optional[Dict[Any, int]]
+    # 焦点单元格按显示行索引存储；数据/筛选变化后由 _clamp_focused_cell 钳制（VT12）
+    _focused_cell: Optional[Tuple[int, int]]
+    scroll_offset: float
 
     @property
     def records(self: Any) -> List[Dict]:
@@ -49,8 +56,12 @@ class VirtualTableDataMixin:
     @row_count.setter
     def row_count(self: "VirtualTableHost", value: int):
         self._row_count = value
+        self._invalidate_content_cache()  # VT9/VT18：行数变化影响内容宽采样
+        self._prune_selected_state()
         self._invalidate_sort()
-        self.scroll_offset = 0
+        self._invalidate_key_index()
+        self._apply_filter()  # VT18：运行时改行数后筛选索引不能残留旧值
+        self.scroll_offset = 0.0
         self.request_layout()
 
     @property
@@ -60,7 +71,11 @@ class VirtualTableDataMixin:
     @row_builder.setter
     def row_builder(self: "VirtualTableHost", value: Optional[Callable[[int], Dict]]):
         self._row_builder = value
+        self._invalidate_content_cache()  # VT9/VT18：行构建器变化影响内容
+        self._prune_selected_state()
         self._invalidate_sort()
+        self._invalidate_key_index()
+        self._apply_filter()
         self.request_layout()
 
     @property
@@ -70,7 +85,9 @@ class VirtualTableDataMixin:
     @columns.setter
     def columns(self: Any, value):
         self._columns = value or []
-        self._invalidate_col_widths()
+        self._invalidate_content_cache()  # VT9：列定义变化必须重采样 AUTO/MAX 宽度
+        if hasattr(self, "_clipboard_placeholders"):
+            self._clipboard_placeholders.clear()  # VT14：列变化后旧占位坐标失效
         self.request_layout()
 
     @property
@@ -79,7 +96,14 @@ class VirtualTableDataMixin:
 
     @row_key.setter
     def row_key(self: "VirtualTableHost", value: str):
-        self._row_key = value or ""
+        new_key = value or ""
+        if self._row_key != new_key:
+            self._row_key = new_key
+            # 选择态以旧 key 编码，换 key 后旧值已无法解析：失效懒索引并清空，
+            # 避免 get_select_records() 静默返回空 / 错记录（VT13）。
+            self._invalidate_key_index()
+            self._selected_keys.clear()
+            self._selected_cells.clear()
         self.request_repaint()
 
     @property
@@ -108,15 +132,21 @@ class VirtualTableDataMixin:
         self._data = value or []
         self._row_count = len(self._data)
         self._row_builder = None
+        self._invalidate_content_cache()  # VT9：整体替换 / 行数不变的原地替换
+        if not self._row_key:
+            # 无稳定 row_key 时选择以数组下标编码，头部插入/删除行会让选择
+            # 静默漂移到别的记录；整体替换一律清空（VT13，见模块 docstring）。
+            self._selected_keys.clear()
+            self._selected_cells.clear()
         self._prune_selected_state()
         self._invalidate_sort()
         self._invalidate_key_index()
         self._apply_filter()
-        if self._row_count != getattr(self, '_prev_row_count', 0):
+        if self._row_count != getattr(self, "_prev_row_count", 0):
             self._prev_row_count = self._row_count
-            self.request_layout()
-        else:
-            self.request_repaint()
+        # 行数不变的原地替换同样必须重布局：AUTO/MAX 列宽、max_scroll、
+        # 动态行高都依赖内容；相关缓存已由 _invalidate_content_cache 失效（VT18）。
+        self.request_layout()
 
     def _prune_selected_state(self: "VirtualTableHost"):
         """修剪已不存在的选中行/单元格（数据源删除行后）"""
@@ -138,6 +168,19 @@ class VirtualTableDataMixin:
                 self._selected_cells = {
                     (key, col) for key, col in self._selected_cells if 0 <= key < len(self._data)
                 }
+
+    def _clamp_focused_cell(self: "VirtualTableHost"):
+        """数据 / 筛选 / 排序变化后钳制焦点单元格（VT12）。
+
+        焦点按显示行索引存储，显示行数变小时旧索引会越界；空表时直接清空。
+        由 ``_apply_filter`` 统一触发（排序、筛选、数据替换都会经过该入口）。
+        """
+        if self._focused_cell is None:
+            return
+        row, col = self._focused_cell
+        total = self._get_total_row_count()
+        if not (0 <= row < total) or not (0 <= col < len(self._columns)):
+            self._focused_cell = None
 
     def _get_row_key(self: "VirtualTableHost", data_index: int) -> Any:
         """获取指定数据索引对应的行 key"""

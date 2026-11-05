@@ -42,6 +42,7 @@ class VirtualTableSortMixin:
 
     # 宿主属性类型声明：排序索引映射未排序时为 None
     _sorted_indices: Optional[List[int]]
+    scroll_offset: float
 
     @property
     def sort_state(self: "VirtualTableHost") -> List[Dict]:
@@ -77,6 +78,8 @@ class VirtualTableSortMixin:
 
     def _apply_sort(self: "VirtualTableHost"):
         """应用当前排序状态，生成排序索引映射"""
+        # 排序改变内容采样顺序，AUTO/MAX 列宽需重算（VT9）
+        self._invalidate_content_cache()
         if not self._sort_states:
             self._sorted_indices = None
             # 筛选映射以排序结果为基准，基准变了必须重建（VT1）
@@ -111,6 +114,15 @@ class VirtualTableSortMixin:
                     key=lambda i: _sort_key_safe(self._data[i].get(sort_key, "")), reverse=reverse
                 )
 
+        # VT12：主键为 None 的行恒定后置（升序/降序皆然）。
+        # reverse=True 会反转整个 (priority, key) 元组，_sort_key_safe 的
+        # (2, "") 会被翻到最前；排序完成后做一次稳定分组，None 组内部保持
+        # 其余排序键决定的相对顺序。
+        primary_key = self._sort_states[0][0]
+        non_none = [i for i in self._sorted_indices if self._data[i].get(primary_key, "") is not None]
+        none_rows = [i for i in self._sorted_indices if self._data[i].get(primary_key, "") is None]
+        self._sorted_indices = non_none + none_rows
+
         # 排序改变了基准顺序，重建「排序后顺序上的筛选结果」为单一映射（VT1）
         self._apply_filter()
 
@@ -135,7 +147,7 @@ class VirtualTableSortMixin:
             self._sort_states.append((col_key, "asc"))
 
         self._apply_sort()
-        self.scroll_offset = 0
+        self.scroll_offset = 0.0
         self.request_layout()
         self.request_repaint()
 

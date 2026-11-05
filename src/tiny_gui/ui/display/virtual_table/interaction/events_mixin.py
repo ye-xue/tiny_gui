@@ -1,6 +1,6 @@
 """事件处理 mixin for VirtualTable"""
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple
 
 from .....platform.window import CursorType
 from ....enums import TableCellType, TableSelectMode
@@ -20,6 +20,7 @@ class VirtualTableEventsMixin:
     _hovered_divider: Optional[int]
     _resize_col_idx: Optional[int]
     _tooltip_hovered_cell: Optional[Tuple[int, int]]
+    scroll_offset: float
 
     @property
     def on_row_click(self: "VirtualTableHost") -> Optional[Callable]:
@@ -83,23 +84,21 @@ class VirtualTableEventsMixin:
         if local_y < self._header_height:
             self._hovered_row = -1
             # 检查表头列悬停和分割线悬停
+            # 列坐标统一走 _col_x_starts（VT5）：冻结列固定、非冻结列随水平滚动；
+            # hover 命中直接复用 _get_col_at，保证与点击 / tooltip / 编辑一致。
             col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
-            h_offset = self._get_h_scroll_offset()
-            cx = -h_offset  # 使用组件相对坐标（local_x 是组件相对坐标）
-            self._hovered_col = -1
+            starts = self._col_x_starts(col_widths)
+            self._hovered_col = self._get_col_at(local_x)
             self._hovered_divider = None
 
             # 优先检查分割线（宽度 6 像素的检测区域）
             for i, w in enumerate(col_widths):
-                divider_x = cx + w
+                divider_x = starts[i] + w
                 if abs(local_x - divider_x) <= self._RESIZE_HIT_RADIUS and i < len(self._columns):
                     col = self._columns[i]
                     if col.resizeable:
                         self._hovered_divider = i
                         break
-                if cx <= local_x < cx + w:
-                    self._hovered_col = i
-                cx += w
 
             # 设置光标
             if self._hovered_divider is not None:
@@ -153,9 +152,12 @@ class VirtualTableEventsMixin:
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
-        # 编辑模式下，点击编辑器区域由 Input 自身处理
-        if self._editing_cell is not None and getattr(event, "target", None) is self._editor_component:
-            return
+        # 编辑模式下：点击编辑器区域由 Input 自身处理；点击别处先提交再走选择 /
+        # 表头排序 / 列宽拖拽，避免编辑态悬挂（VT11）。
+        if self._editing_cell is not None:
+            if getattr(event, "target", None) is self._editor_component:
+                return
+            self._commit_edit()
 
         local_x, local_y = event.local_x, event.local_y
 
@@ -350,6 +352,13 @@ class VirtualTableEventsMixin:
         key = event.key.key_name.lower()
         ctrl = event.key.ctrl
 
+        # Enter 由子编辑器（Input.on_submit → _commit_edit）触发时，同一 KEY_DOWN
+        # 会继续冒泡到表格。此刻 _editing_cell 已被清空，导航分支的「Enter 进入编辑」
+        # 会把编辑器立刻重开（可无限循环），故来自子组件的 Enter 直接消费掉。
+        # Escape / F2 / 方向键等仍按原路径处理；外部直接调用（事件无 target）不受影响。
+        if key == "enter" and getattr(event, "target", self) is not self:
+            return
+
         # 编辑模式下的键盘处理
         if self._editing_cell is not None:
             self._handle_edit_key(event, key, ctrl)
@@ -389,6 +398,10 @@ class VirtualTableEventsMixin:
         row, col = self._focused_cell
         total_rows = self._get_total_row_count()
         total_cols = len(self._columns)
+        if total_rows == 0 or total_cols == 0:
+            # 空表 / 无列时不产生负行索引（VT12）
+            self._focused_cell = None
+            return
 
         if key in ("arrowup", "up"):
             row = max(0, row - 1)
@@ -448,6 +461,12 @@ class VirtualTableEventsMixin:
         """右键点击显示上下文菜单"""
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        if self._editing_cell is not None:
+            # 菜单的 paste/undo/redo/edit 会直接改数据与历史栈，绕过尚未提交的
+            # _editing_value（VT18）：先提交；校验未通过则不放行菜单。
+            self._commit_edit()
+            if self._editing_cell is not None:
+                return
         local_x, local_y = event.local_x, event.local_y
 
         if local_y < self._header_height:
@@ -475,6 +494,26 @@ class VirtualTableEventsMixin:
         if self._context_menu is not None:
             self._context_menu = None
             self.request_repaint()
+
+    def _on_viewport_changed(self: "VirtualTableHost"):
+        """视口 / 数据变化统一清理交互锚点（VT15）。
+
+        滚轮、滚动条拖动、筛选排序、数据替换、列拖拽都会让「记住的坐标」
+        指向别的行/列：hover、tooltip 锚点、右键菜单必须一起失效，否则
+        菜单 action 会作用于滚动前的旧行，tooltip 锚点也停在旧单元格。
+        """
+        self._hovered_row = -1
+        self._hovered_col = -1
+        self._hovered_divider = None
+        self._tooltip_hovered_cell = None
+        self._header_tooltip_col = -1
+        self._hide_tooltip()
+        self._hide_header_tooltip()
+        self.close_context_menu()
+        # VT16：有 custom_render 列时，视口变化需要重跑 layout 阶段以重布局可见组件
+        if any(getattr(col, "custom_render", None) is not None for col in self._columns):
+            self.request_layout()
+        self.request_repaint()
 
     def _hit_test_context_menu(self: "VirtualTableHost", local_x: float, local_y: float) -> bool:
         """检测点击是否落在右键菜单区域内"""
@@ -574,7 +613,7 @@ class VirtualTableEventsMixin:
 
                 if changed:
                     self._update_scroll_thumbs()
-                    self.request_repaint()
+                    self._on_viewport_changed()  # VT15：hover / tooltip / 右键菜单失效
                     event.stop_propagation()
                     return True
         return False
@@ -591,10 +630,10 @@ class VirtualTableEventsMixin:
             col_widths = self._get_col_widths(viewport_width)
             total_cols_width = sum(col_widths)
             self._h_scrollbar.update_scroll_state(
-                cast(int, self._h_scroll_offset),
-                cast(int, self._h_max_scroll),
-                cast(int, viewport_width),
-                cast(int, total_cols_width),
+                self._h_scroll_offset,
+                self._h_max_scroll,
+                viewport_width,
+                total_cols_width,
             )
 
     def _on_scrollbar_scroll(self: "VirtualTableHost", offset: int):
@@ -602,7 +641,7 @@ class VirtualTableEventsMixin:
         if self.scrollbar:
             self.scrollbar.notify_scroll_active()
         self._update_scroll_thumbs()
-        self.request_repaint()
+        self._on_viewport_changed()  # VT15
 
     def _on_h_scrollbar_scroll(self: Any, offset: int):
         """水平滚动条回调"""
@@ -610,7 +649,7 @@ class VirtualTableEventsMixin:
         if self._h_scrollbar:
             self._h_scrollbar.notify_scroll_active()
         self._update_scroll_thumbs()
-        self.request_repaint()
+        self._on_viewport_changed()  # VT15
 
     # ===== 布局 =====
 

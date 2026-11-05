@@ -2,6 +2,12 @@
 
 数据 / 交互 / 渲染行为分别位于 ``data`` / ``interaction`` / ``render`` 子包；
 本模块只保留主类，不承担包级 re-export。
+
+当前不支持的能力（VT17 明确标注，本轮不扩范围）：
+- ``frozen_row_count``：冻结数据行未实现，传非 0 会打 warning 并强制置 0；
+- 筛选面板 UI：``_filter_panel_open`` 仅为状态占位，无面板交互，
+  筛选请直接调用 ``set_filter`` / ``clear_filter``；
+- 多级分组表头：仅支持 2 级（分组行 + 列标题行），更深嵌套钳制到 2 级。
 """
 
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, cast
@@ -109,7 +115,8 @@ class VirtualTable(
             row_height: 行高
             header_height: 表头高度
             default_column_width: 默认列宽（列未指定 width 时使用）
-            row_key: 行唯一键字段名，为空则使用索引作为 key
+            row_key: 行唯一键字段名，为空则使用索引作为 key；重排/增删数据时
+                     必须提供稳定 row_key，否则选择态会在数据替换时被清空（VT13）
             empty_tip: 空数据提示，可为字符串或 {'text': str, 'icon': str}
             tooltip_enabled: 是否启用单元格超长省略提示
             on_row_click: 行点击回调 (row_idx, row_data)
@@ -118,7 +125,7 @@ class VirtualTable(
             on_cell_click: 单元格点击回调 (row_idx, col_idx, cell_value)
             scrollbar_mode: 滚动条模式
             frozen_col_count: 冻结列数（左侧固定列数）
-            frozen_row_count: 冻结行数（顶部固定数据行数，不含表头）
+            frozen_row_count: 冻结行数（未实现，非 0 会强制置 0，见模块文档「当前不支持的能力」）
             width_mode: 容器级列宽模式 fixed/adaptive/auto
             select_mode: 选择模式 none/cell/row/multi_row
             multiple_sort: 是否支持多列排序
@@ -158,7 +165,8 @@ class VirtualTable(
         self._row_heights_cache: Optional[List[float]] = None  # 行高缓存
         self._row_offsets_cache: Optional[List[float]] = None  # 行偏移量缓存
         self._header_groups = header_groups  # 列分组表头配置
-        self._header_levels = self._calc_header_levels(header_groups) if header_groups else 1
+        # 表头分组仅支持 2 级（VT17）：非嵌套=1，存在嵌套=2，更深层级一律钳制。
+        self._header_levels = 2 if any("groups" in g for g in (header_groups or [])) else 1
         self._ellipsis = ellipsis  # 内容超长显示省略号
 
         # 水平虚拟滚动状态
@@ -173,20 +181,20 @@ class VirtualTable(
         self._col_widths_input_w: float = 0  # 列宽计算时的容器宽度
         self._col_content_sig = None  # 内容宽度缓存签名
         self._col_content_width_cache: Dict[str, float] = {}  # 列内容宽度缓存
+        self._content_version = 0  # 数据内容版本号（VT9，所有写入路径递增）
+        # VT16：custom_render 结果缓存 + 已加入组件树的自定义组件（layout 阶段物化）
+        self._custom_render_cache: Dict[Tuple[int, str], Any] = {}
+        self._custom_components: Dict[Tuple[int, str], Any] = {}
 
         # P0 性能优化：主题色预解析缓存 + 精确文本测量缓存
         self._theme_color_cache: Dict[str, Color] = {}  # hex -> Color 缓存
         self._theme_rgb_cache: Dict[str, Tuple[int, int, int]] = {}  # hex -> rgb tuple 缓存
         # 文本测量缓存：LRU 淘汰避免全量清空引起的缓存抖动
-        self._text_measure_cache: "LruCache[Tuple[str, int], float]" = LruCache(max_size=2000)
+        self._text_measure_cache: "LruCache[Tuple[str, int, str, int, bool, float], float]" = LruCache(
+            max_size=2000
+        )
         self._measure_context: Optional[IGraphicsContext] = None  # 测量用 context（render 阶段注入）
-        self._last_visible_range: Tuple[int, int, int, int] = (
-            -1,
-            -1,
-            -1,
-            -1,
-        )  # 上次可见范围 (start_row, end_row, start_col, end_col)
-
+        self._measure_dpi_scale = 1.0  # VT16：DPI 变化时失效文本测量缓存
         # VTable 新增属性
         self._default_column_width = default_column_width
         self._row_key = row_key or ""
@@ -233,13 +241,14 @@ class VirtualTable(
         # 筛选状态
         self._filter_states: Dict[str, Any] = {}  # {col_key: filter_value}
         self._filtered_indices: Optional[List[int]] = None  # 筛选后的行索引映射
-        self._filter_panel_open: Optional[int] = None  # [TODO: 筛选面板 UI 未实现] 打开筛选面板的列索引
+        self._filter_panel_open: Optional[int] = None  # 筛选面板 UI 未实现（VT17，仅状态占位）
 
         # 右键菜单状态
         self._context_menu: Optional[Dict] = None  # {'x', 'y', 'row_idx', 'col_idx'}
 
-        # 复制粘贴状态
+        # 复制粘贴状态（VT14：内部 TSV 的空占位坐标，供 CELL 复制粘贴保列号）
         self._clipboard: Optional[str] = None
+        self._clipboard_placeholders: Set[Tuple[int, int]] = set()
 
         # 创建水平滚动条
         if self._enable_h_scroll and self._scrollbar_mode != ScrollbarMode.NEVER:
@@ -286,18 +295,44 @@ class VirtualTable(
         self.on(EventType.MOUSE_DOUBLE_CLICK, cast(Callable[..., Any], self._handle_double_click))
         self.on(EventType.CONTEXT_MENU, cast(Callable[..., Any], self._handle_right_click))
         self.on(EventType.KEY_DOWN, cast(Callable[..., Any], self._handle_key_down))
-        self.on(EventType.MOUSE_WHEEL, cast(Callable[..., Any], self._handle_mouse_wheel))
+        # 滚轮由 _VirtualScrollContainer 统一注册 _handle_mouse_wheel_event（VT3）：
+        # 包装器完成 MouseInputEvent 类型检查 + hit_test 后动态分派到本类覆盖的
+        # _handle_mouse_wheel，此处不得重复注册，否则一次滚轮会走两遍（80 而非 40）。
+
+    def _reset_interaction_state(self):
+        """卸载 / 重挂载时重置所有瞬时交互状态（VT15）。
+
+        ``unmount`` 只清理订阅并保留属性绑定；编辑态、右键菜单、tooltip、
+        拖拽与 hover 若不清掉，重挂载后会作为僵尸状态继续参与命中与渲染。
+        """
+        if self._editing_cell is not None or self._editor_component is not None:
+            self._teardown_editor()
+        self._context_menu = None
+        self._hovered_row = -1
+        self._hovered_col = -1
+        self._hovered_divider = None
+        self._tooltip_hovered_cell = None
+        self._header_tooltip_col = -1
+        self._cell_tooltip = None
+        self._resize_col_idx = None
+        self._dragging_col_idx = None
+        self._drag_pending_col = None
+        self._edit_error = None
+        self._filter_panel_open = None
+        self.request_repaint()
 
     def unmount(self):
         """卸载时清理资源"""
         from ....theme import theme_manager
 
         theme_manager.remove_listener(self._on_theme_changed)
+        self._reset_interaction_state()
         super().unmount()
 
     def on_mount(self):
         """挂载时注册主题切换监听（缓存失效 + 重布局重绘）"""
         super().on_mount()
+        self._reset_interaction_state()
         from ....theme import theme_manager
 
         theme_manager.add_listener(self._on_theme_changed)
@@ -306,9 +341,8 @@ class VirtualTable(
         """主题切换：清空字体/列宽缓存并强制重布局重绘"""
         cast(Callable[[], Any], self._invalidate_theme_cache)()
         cast(Callable[[], Any], self._invalidate_text_measure_cache)()
-        self._col_content_width_cache.clear()
-        self._col_content_sig = None
-        self._col_widths_dirty = True
+        # 字体变化会改变 AUTO/MAX 内容宽：走统一内容失效链（VT9）
+        self._invalidate_content_cache()
         self.request_layout()
         self.request_repaint()
 

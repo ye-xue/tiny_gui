@@ -7,7 +7,6 @@ from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ...._metrics import checkbox_metrics, radio_metrics
-from ....core import BoxConstraints
 from ....enums import ComponentSize, TableCellType, TableColumnAlign
 from ..column import TableColumn
 
@@ -44,19 +43,23 @@ class VirtualTableCellsMixin:
         if col.conditional_format is not None:
             self._render_conditional_format(context, col, cell_value, cx, row_y, col_width, cell_height)
 
-        # 优先使用自定义渲染
+        # 优先使用自定义渲染（VT16：结果由 layout 阶段物化到缓存，此处只消费）
         if col.custom_render is not None:
-            try:
-                custom_component = col.custom_render(cell_value, row_data or {}, row_idx)
-                if custom_component is not None:
-                    # 真正布局并渲染返回的 Component
-                    self._render_custom_component(context, custom_component, cx, row_y, col_width, cell_height)
+            key = (row_idx, col.key)
+            if key in self._custom_render_cache:
+                custom_component = self._custom_render_cache[key]
+            else:
+                # 未经 layout 直接 render 的兼容路径（如外部单测）：惰性求值，
+                # Component 结果仍由 layout 阶段负责布局，这里只 paint。
+                try:
+                    custom_component = col.custom_render(cell_value, row_data or {}, row_idx)
+                except Exception as e:
+                    logger.warning(f"custom_render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
+                    error_color = theme_manager.current_theme.error
+                    context.draw_text("[渲染错误]", Rect(cx + 8, row_y, col_width - 16, cell_height), font, error_color)
                     return
-            except Exception as e:
-                logger.warning(f"custom_render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
-                # 降级显示占位
-                error_color = theme_manager.current_theme.error
-                context.draw_text("[渲染错误]", Rect(cx + 8, row_y, col_width - 16, cell_height), font, error_color)
+            if custom_component is not None:
+                self._render_custom_component(context, custom_component, cx, row_y, col_width, cell_height)
                 return
 
         cell_type = col.cell_type
@@ -281,17 +284,11 @@ class VirtualTableCellsMixin:
     def _render_custom_component_obj(
         self: "VirtualTableHost", context: IGraphicsContext, component, cx: float, row_y: float, col_width: float, row_height: float
     ):
-        """布局并渲染 custom_render 返回的 Component 实例"""
-        try:
-            constraints = BoxConstraints(
-                min_width=col_width, max_width=col_width, min_height=row_height, max_height=row_height
-            )
-            component.layout(constraints)
-        except Exception as e:
-            logger.warning(f"custom_component layout 失败: {e}")
-        # 表格局部坐标：offset 即单元格位置，paint() 负责 translate 定位
-        component.set_bounds_internal(cx, row_y, component.width, component.height)
-        # 设置裁剪区域防止单元格内容溢出
+        """只绘制 layout 阶段已布局的 custom_render 组件（VT16）。
+
+        组件的 ``layout()`` / ``set_bounds_internal()`` 统一在
+        ``_layout_custom_components()`` 中完成，render 阶段不得再算尺寸或改坐标。
+        """
         context.save_clip()
         context.clip_rect(cx, row_y, col_width, row_height)
         try:

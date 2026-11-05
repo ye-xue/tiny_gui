@@ -6,13 +6,14 @@ P0 性能优化：避免每帧重复 Color.from_hex 解析、to_rgb 转换、Fon
 从原 __init__.py 拆分而来。该 Mixin 假设宿主类（VirtualTable）已初始化以下属性：
   - self._theme_color_cache: Dict[str, Color]
   - self._theme_rgb_cache: Dict[str, Tuple[int, int, int]]
-  - self._text_measure_cache: LruCache[Tuple[str, int], float]
+  - self._text_measure_cache: LruCache[Tuple[str, int, str, int, bool, float], float]
   - self._measure_context: Optional[IGraphicsContext]
   - self._body_font_cache: Optional[Font]
   - self._ASCII_CHAR_W / self._CJK_CHAR_W: float  （估算用字符宽度常量）
 
 参考 VTable 的 state/style 缓存机制：颜色与字体实例在主题不变时复用，
-文本测量结果按 (text, font_size) 缓存，避免重复调用底层 measure_text。
+文本测量结果按 (text, size, family, weight, italic, dpi) 缓存（VT16），
+避免重复调用底层 measure_text，同时不跨字体/DPI 复用错误宽度。
 """
 
 from typing import TYPE_CHECKING, Any, Optional, Tuple
@@ -81,7 +82,16 @@ class ThemeCacheMixin:
     # ===== 精确文本测量 =====
 
     def _set_measure_context(self: "VirtualTableHost", context: IGraphicsContext):
-        """注入渲染上下文用于精确文本测量（render 阶段调用）"""
+        """注入渲染上下文用于精确文本测量（render 阶段调用）
+
+        DPI 变化会让同一 (text, font) 的物理测量结果不同：检测到变化即清空
+        测量缓存（VT16）。
+        """
+        dpi = float(getattr(context, "dpi_scale", 1.0))
+        # getattr 兜底：最小宿主 / 老版本实例可能尚未初始化该字段
+        if float(getattr(self, "_measure_dpi_scale", 1.0)) != dpi:
+            self._measure_dpi_scale = dpi
+            self._invalidate_text_measure_cache()
         self._measure_context = context
 
     def _measure_text_precise(self: "VirtualTableHost", text: str, font: Font) -> float:
@@ -93,7 +103,16 @@ class ThemeCacheMixin:
         if not text:
             return 0.0
         text = str(text)
-        cache_key = (text, font.size)
+        # VT16：字体族 / 字重 / 斜体 / DPI 都影响测量宽度，旧键只有 (text, size)
+        # 会在切主题、粗体表头或改 DPI 后复用错误结果（影响截断与 AUTO 列宽）。
+        cache_key = (
+            text,
+            font.size,
+            font.family,
+            font.weight,
+            font.italic,
+            float(getattr(self, "_measure_dpi_scale", 1.0)),
+        )
         cached = self._text_measure_cache.get(cache_key)
         if cached is not None:
             return cached

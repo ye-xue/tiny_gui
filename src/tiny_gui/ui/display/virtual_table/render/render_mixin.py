@@ -1,6 +1,6 @@
 """渲染入口 + 坐标缓存 + 布局 mixin for VirtualTable"""
 
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple, Union
 
 from .....core import Color, Font, Rect
 from .....core.logger import logger
@@ -29,8 +29,9 @@ class VirtualTableRenderMixin:
     _border: bool
     _cell_tooltip: Optional["Tooltip"]
     _col_content_sig: Optional[Tuple[int, int, int, int]]
+    _content_version: int
     _col_widths_cache: Optional[List[float]]
-    _content_size: int
+    _content_size: float
     _context_menu: Optional[Dict]
     _header_height: float
     _row_height: float
@@ -38,8 +39,8 @@ class VirtualTableRenderMixin:
     _row_offsets_cache: Optional[List[float]]
     _stripe: bool
     _tooltip_hovered_cell: Optional[Tuple[int, int]]
-    max_scroll: int
-    scroll_offset: int
+    max_scroll: float
+    scroll_offset: float
 
     @property
     def stripe(self: Any) -> bool:
@@ -137,7 +138,9 @@ class VirtualTableRenderMixin:
     @header_groups.setter
     def header_groups(self: "VirtualTableHost", value):
         self._header_groups = value
-        self._header_levels = self._calc_header_levels(value) if value else 1
+        # VT17：渲染只支持 2 级分组；层级直接由是否嵌套决定（不做递归死计算），
+        # 更深的 groups 一律钳制到 2，见模块文档「当前不支持的能力」。
+        self._header_levels = 2 if any("groups" in g for g in (value or [])) else 1
         self.request_layout()
 
     @property
@@ -151,13 +154,27 @@ class VirtualTableRenderMixin:
             self.request_repaint()
 
     def _invalidate_col_widths(self: "VirtualTableHost"):
-        """标记列宽缓存失效（仅在影响宽度的输入变化时调用）
+        """标记列宽输入失效（滚动 / 分页不应调用）。
 
-        滚动 / 排序 / 筛选 / 分页 不应调用此方法（它们不影响列宽输入）。
+        AUTO/MAX 的内容宽是列宽输入的一部分：原地修改单元格内容时，行数、
+        ``id(_data)``、筛选/排序长度四项全都不变，旧签名识别不到变化，列宽会
+        永远停在首次采样值（VT9）。这里连同内容宽缓存与签名一起清空。
         """
         self._col_widths_dirty = True
         # 列宽变化时，文本测量缓存中基于旧列宽的截断结果可能失效，一并清理
         self._invalidate_text_measure_cache()
+        self._col_content_width_cache.clear()
+        self._col_content_sig = None
+
+    def _invalidate_content_cache(self: "VirtualTableHost"):
+        """数据 / 列 / 显示顺序变化：递增内容版本号并失效派生宽度缓存（VT9）。
+
+        所有写入路径（set_cell_value / 提交 / 撤销重做 / _set_data / columns /
+        排序 / 筛选 / row_count）都必须调用，采样逻辑（40 个样本）保持不变。
+        """
+        self._content_version += 1
+        self._custom_render_cache.clear()  # VT16：内容变了，旧 custom_render 结果作废
+        self._invalidate_col_widths()
 
     def _get_col_widths(self: "VirtualTableHost", available_width: float) -> List[float]:
         # 缓存有效：未脏 + 可用宽度未变
@@ -340,8 +357,32 @@ class VirtualTableRenderMixin:
         else:
             return 0.0
 
+    def _col_x_starts(self: "VirtualTableHost", col_widths: List[float]) -> List[float]:
+        """所有列在表格局部坐标系中的左边界（VT5 唯一坐标口径）。
+
+        冻结列固定在 ``x∈[0, frozen_width)``：``prefix(i)``；
+        非冻结列随水平滚动：``prefix(i) - h_offset``（``prefix`` 含冻结列宽度）。
+
+        命中测试、表头 hover / 分割线热区、焦点框、编辑器 overlay、
+        可见列区间（VT6）都必须复用本函数，禁止各自从 ``-h_offset`` 累加。
+        """
+        h_offset = self._get_h_scroll_offset()
+        frozen = max(0, min(self._frozen_col_count, len(col_widths)))
+        starts: List[float] = []
+        prefix = 0.0
+        for i, w in enumerate(col_widths):
+            starts.append(prefix if i < frozen else prefix - h_offset)
+            prefix += w
+        return starts
+
+    def _col_x_start(self: "VirtualTableHost", col_idx: int, col_widths: Optional[List[float]] = None) -> float:
+        """单列左边界（``_col_x_starts`` 的单点入口）"""
+        if col_widths is None:
+            col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
+        return self._col_x_starts(col_widths)[col_idx]
+
     def _get_col_at(self: "VirtualTableHost", local_x: float) -> int:
-        """根据相对坐标定位列索引（考虑水平滚动偏移）
+        """根据相对坐标定位列索引（冻结列固定、非冻结列随水平滚动）
 
         Args:
             local_x: 相对组件左上角的 x 坐标
@@ -349,12 +390,17 @@ class VirtualTableRenderMixin:
             列索引，未命中返回 -1
         """
         col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
-        h_offset = self._get_h_scroll_offset()
-        cx = -h_offset
-        for i, w in enumerate(col_widths):
-            if cx <= local_x < cx + w:
+        starts = self._col_x_starts(col_widths)
+        frozen = max(0, min(self._frozen_col_count, len(col_widths)))
+        # 冻结列覆盖在非冻结区之上，必须优先命中
+        for i in range(frozen):
+            w = col_widths[i]
+            if w > 0 and starts[i] <= local_x < starts[i] + w:
                 return i
-            cx += w
+        for i in range(frozen, len(col_widths)):
+            w = col_widths[i]
+            if w > 0 and starts[i] <= local_x < starts[i] + w:
+                return i
         return -1
 
     def _hit_test_col(self: "VirtualTableHost", local_x: float) -> int:
@@ -419,12 +465,13 @@ class VirtualTableRenderMixin:
 
     def _estimate_content_width(self: "VirtualTableHost", col: TableColumn) -> float:
         """估算列内容所需宽度（列级缓存 + 分布式采样 + 真实字符宽度）"""
-        # 内容签名：行数 + 数据对象 id + 排序/筛选状态
+        # 内容签名（VT9）：数据版本号为主键，覆盖原地修改、整体替换、列定义变化、
+        # 排序 / 筛选导致的采样顺序变化；行数 / 列数 / 数据对象 id 作辅助。
         sig = (
-            self._row_count,
+            self._content_version,
             id(self._data),
-            len(self._filtered_indices) if self._filtered_indices is not None else -1,
-            len(self._sorted_indices) if self._sorted_indices is not None else -1,
+            self._row_count,
+            len(self._columns),
         )
         if self._col_content_sig == sig and col.key in self._col_content_width_cache:
             return self._col_content_width_cache[col.key]
@@ -548,32 +595,6 @@ class VirtualTableRenderMixin:
         self._row_heights_cache = heights
         self._row_offsets_cache = offsets
 
-    def _update_single_row_height(self: "VirtualTableHost", data_idx: int):
-        """增量更新单行行高缓存（避免全量重建）"""
-        if self._row_heights_cache is None or self._row_offsets_cache is None:
-            return
-        if data_idx < 0 or data_idx >= len(self._row_heights_cache):
-            return
-
-        row_data = self._get_row_data(data_idx)
-        if row_data is not None and self._row_height_func is not None:
-            try:
-                h = max(self._row_height * 0.5, float(self._row_height_func(row_data, data_idx)))
-            except Exception:
-                h = self._row_height
-        else:
-            h = self._row_height
-
-        old_h = self._row_heights_cache[data_idx]
-        if old_h == h:
-            return  # 高度未变化，无需重建 offset
-
-        self._row_heights_cache[data_idx] = h
-        diff = h - old_h
-        # 更新该行之后的所有 offset
-        for i in range(data_idx + 1, len(self._row_offsets_cache)):
-            self._row_offsets_cache[i] += diff
-
     def _get_row_height_at(self: "VirtualTableHost", row_idx: int) -> float:
         """获取指定行的实际高度"""
         if self._row_height_func is None:
@@ -621,50 +642,49 @@ class VirtualTableRenderMixin:
                 hi = mid - 1
         return lo
 
-    def _get_visible_col_range(self: "VirtualTableHost", col_widths: List[float]) -> Tuple[int, int]:
-        """获取可见列范围（水平虚拟滚动）
+    def _get_visible_col_range(
+        self: "VirtualTableHost", col_widths: List[float], min_col: int = 0
+    ) -> Tuple[int, int]:
+        """获取可见列范围（水平虚拟滚动，含 overscan 缓冲）
 
-        Returns:
-            (start_col, end_col) - 包含 overscan 缓冲区的可见列索引范围
+        坐标基准统一来自 ``_col_x_starts``（VT5/VT6）：列左边界已经是
+        "内容绝对坐标 - 水平偏移" 的**视口坐标**，直接与视口 ``[0, viewport_width)``
+        比较即可；旧实现把「从 start_col 起的相对累加」拿去和
+        ``h_offset + viewport_width`` 的绝对坐标比较，偏移越大渲染列越多。
+
+        ``min_col`` 供冻结列渲染使用：冻结列固定可见且单独绘制，滚动区
+        可见列从第 ``frozen_col_count`` 列开始计算。
         """
         if not col_widths:
             return (0, 0)
 
+        n = len(col_widths)
+        low = max(0, min(min_col, n - 1))
         # 如果没有水平滚动需求，返回全部列
         if self._h_max_scroll <= 0:
-            return (0, len(col_widths) - 1)
+            return (low, n - 1)
 
-        h_offset = self._h_scroll_offset
         viewport_width = self.width - self._v_scrollbar_width
+        starts = self._col_x_starts(col_widths)
 
-        # 找到起始列（累加列宽直到超过滚动偏移量）
-        start_col = 0
-        cum_width = 0.0
-        for i, w in enumerate(col_widths):
-            if cum_width + w >= h_offset:
-                start_col = i
+        # 起点：第一列右边界严格越过视口左侧（> 而非 >=，修掉边界多算一列）
+        first = n - 1
+        for i in range(low, n):
+            w = col_widths[i]
+            if w > 0 and starts[i] + w > 0:
+                first = i
                 break
-            cum_width += w
-        else:
-            start_col = len(col_widths) - 1
 
-        # 添加 overscan 缓冲区
-        start_col = max(0, start_col - self._overscan_count)
-
-        # 找到结束列（累加列宽直到超过视口右边界）
-        end_col = start_col
-        cum_width = 0
-        for i in range(start_col, len(col_widths)):
-            cum_width += col_widths[i]
-            if cum_width > h_offset + viewport_width:
-                end_col = i
+        # 终点：最后一列左边界仍落在视口右边界之内（零宽隐藏列不算可见）
+        last = first
+        for i in range(first, n):
+            if starts[i] >= viewport_width:
                 break
-        else:
-            end_col = len(col_widths) - 1
+            if col_widths[i] > 0:
+                last = i
 
-        # 添加 overscan 缓冲区
-        end_col = min(len(col_widths) - 1, end_col + self._overscan_count)
-
+        start_col = max(low, first - self._overscan_count)
+        end_col = min(n - 1, last + self._overscan_count)
         return (start_col, end_col)
 
     def _get_h_scroll_offset(self: "VirtualTableHost") -> float:
@@ -931,9 +951,9 @@ class VirtualTableRenderMixin:
             return
         col = self._columns.pop(from_idx)
         self._columns.insert(to_idx, col)
-        self._invalidate_col_widths()
+        self._invalidate_content_cache()  # VT9：列顺序变化影响内容采样
         self.request_layout()
-        self.request_repaint()
+        self._on_viewport_changed()  # VT15：列拖拽后旧菜单行/列锚点失效
 
     # ===== 列筛选 =====
 
@@ -945,7 +965,9 @@ class VirtualTableRenderMixin:
             body_height = sum(self._row_heights_cache) if self._row_heights_cache else total * self._row_height
         else:
             body_height = total * self._row_height
-        h = self._header_height + body_height
+        # 汇总行是表格自身的一部分，必须计入首选高度（VT7）；否则 layout 的
+        # viewport_body_height 扣掉 summary 后会凭空算出垂直滚动，末行被挤出。
+        h = self._header_height + body_height + self._summary_height
         # 所有模式都希望占满父容器宽度，返回 inf 由约束截断
         # 列宽分配由 _get_col_widths 根据实际 self.width 处理：
         #   - MIN 列吸收剩余空间
@@ -955,8 +977,8 @@ class VirtualTableRenderMixin:
     def layout(self: "VirtualTableHost", constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
 
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        # 布局出口/入口统一走 constraints（AGENTS §5、VT16）
+        self.width, self.height = constraints.constrain(pref_w, pref_h)
 
         # 注意：不再无条件清空列宽缓存。
         # 宽度变化由 _get_col_widths 内部的 input_w 比对处理。
@@ -968,7 +990,7 @@ class VirtualTableRenderMixin:
             body_height = sum(self._row_heights_cache) if self._row_heights_cache else total * self._row_height
         else:
             body_height = total * self._row_height
-        self._content_size = cast(int, body_height)
+        self._content_size = float(body_height)  # VT16：动态行高下内容总高是 float
 
         # 迭代计算滚动条需求：内容不超过视口时不显示对应滚动条。
         # 垂直/水平滚动条会互相占用空间，列宽分配也依赖可用宽度，需迭代至稳定。
@@ -985,7 +1007,7 @@ class VirtualTableRenderMixin:
         total_cols_width = 0.0
         for _ in range(3):
             viewport_body_height = self.height - self._header_height - scrollbar_height - self._summary_height
-            self.max_scroll = cast(int, max(0, body_height - viewport_body_height))
+            self.max_scroll = max(0.0, body_height - viewport_body_height)
             if self.max_scroll <= _SCROLL_EPS:
                 self.max_scroll = 0
             # 先根据垂直滚动需求确定 scrollbar_width，再用扣除后的可用宽度计算列宽
@@ -1000,31 +1022,126 @@ class VirtualTableRenderMixin:
             # h-scrollbar 出现时扩展表格高度（pref_h + h_sb），使其不挤压 body 视口；
             # 受 constraints.max_height 约束（无法扩展时回退为挤压 body，与旧行为一致）
             target_height = pref_h + scrollbar_height
-            self.height = max(constraints.min_height, min(target_height, constraints.max_height))
+            self.height = constraints.constrain(self.width, target_height)[1]
 
         self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
         self._h_scroll_offset = max(0, min(self._h_scroll_offset, self._h_max_scroll))
 
+        # 滚动条子组件：先更新滚动状态（layout 依赖 content_size），再走一次
+        # layout(BoxConstraints)，最后用组件自己算出的尺寸定位（AGENTS §5/§19、VT16）。
         if self.scrollbar:
             self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_body_height, body_height)
             if self.max_scroll > 0:
+                self.scrollbar.layout(
+                    BoxConstraints.tight(max(1, scrollbar_width), max(1, viewport_body_height))
+                )
                 self.scrollbar.set_bounds_internal(
-                    self.width - scrollbar_width, self._header_height, scrollbar_width, viewport_body_height
+                    self.width - scrollbar_width,
+                    self._header_height,
+                    self.scrollbar.width,
+                    self.scrollbar.height,
                 )
 
         if self._h_scrollbar:
             self._h_scrollbar.update_scroll_state(
-                cast(int, self._h_scroll_offset),
-                cast(int, self._h_max_scroll),
-                cast(int, viewport_width),
-                cast(int, total_cols_width),
+                self._h_scroll_offset, self._h_max_scroll, viewport_width, total_cols_width
             )
             if self._h_max_scroll > 0:
+                self._h_scrollbar.layout(
+                    BoxConstraints.tight(max(1, viewport_width), max(1, scrollbar_height))
+                )
                 self._h_scrollbar.set_bounds_internal(
-                    0, self.height - scrollbar_height, viewport_width, scrollbar_height
+                    0,
+                    self.height - scrollbar_height,
+                    self._h_scrollbar.width,
+                    self._h_scrollbar.height,
                 )
 
+        # 自定义单元格组件 / 编辑器在 layout 阶段布局，render 只 paint（VT16）
+        self._layout_custom_components(col_widths)
+        self._layout_editor_component()
+
+        # 唯一尺寸出口：所有中间改写都必须回到约束闭合
+        self.width, self.height = constraints.constrain(self.width, self.height)
         return (self.width, self.height)
+
+    def _drop_custom_component_children(self: "VirtualTableHost", live: set):
+        """移除离开可见区的 custom_render 子组件（VT16）"""
+        for key in list(self._custom_components):
+            if key not in live:
+                component = self._custom_components.pop(key)
+                if component in self._children:
+                    self.remove_child(component)
+
+    def _layout_custom_components(self: "VirtualTableHost", col_widths: List[float]):
+        """layout 阶段物化 custom_render 结果并布局 Component 子组件（VT16）。
+
+        render() 主循环不再对 custom_render 返回的组件执行 ``layout()`` /
+        ``set_bounds_internal()``：本方法是唯一的布局入口，组件作为表格子
+        组件加入组件树，render 阶段从缓存取结果只做 ``paint``。
+        """
+        if not col_widths or not any(col.custom_render is not None for col in self._columns):
+            self._custom_render_cache.clear()
+            self._drop_custom_component_children(set())
+            return
+
+        vis_start, vis_end = self._get_visible_col_range(col_widths)
+        start_row, end_row = self._get_visible_row_range()
+        total = self._get_total_row_count()
+        starts = self._col_x_starts(col_widths)
+        live: set = set()
+        for row_idx in range(start_row, min(end_row, total - 1) + 1):
+            row_data = self._get_row_data(row_idx)
+            if row_data is None:
+                continue
+            row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+            row_h = self._get_row_height_at(row_idx)
+            for col_idx in range(vis_start, min(vis_end, len(self._columns) - 1) + 1):
+                col = self._columns[col_idx]
+                if col.custom_render is None:
+                    continue
+                key = (row_idx, col.key)
+                live.add(key)
+                try:
+                    result = col.custom_render(row_data.get(col.key, ""), row_data, row_idx)
+                except Exception as e:
+                    logger.warning("custom_render 失败 (row=%s, col=%s): %s", row_idx, col.key, e)
+                    result = None
+                self._custom_render_cache[key] = result
+                if hasattr(result, "layout") and hasattr(result, "render"):
+                    component: Any = result  # duck-typed Component（可为任意自定义组件）
+                    previous = self._custom_components.get(key)
+                    if previous is not component:
+                        if previous is not None and previous in self._children:
+                            self.remove_child(previous)
+                        self.add_child(component)
+                        self._custom_components[key] = component
+                    component.layout(BoxConstraints.tight(max(1, col_widths[col_idx]), max(1, row_h)))
+                    component.set_bounds_internal(starts[col_idx], row_y, component.width, component.height)
+                elif key in self._custom_components:
+                    old = self._custom_components.pop(key)
+                    if old in self._children:
+                        self.remove_child(old)
+        self._drop_custom_component_children(live)
+        for key in list(self._custom_render_cache):
+            if key not in live:
+                del self._custom_render_cache[key]
+
+    def _body_clip(self: "VirtualTableHost") -> Tuple[float, float, float, float]:
+        """body 可见矩形 ``(x, y, w, h)``（VT7 统一口径）。
+
+        不含表头、表尾汇总行与水平滚动条；数据行、焦点框、编辑器的裁剪
+        一律使用本矩形，避免汇总行落在 body 裁剪区内与数据行重叠。
+        """
+        return (
+            0.0,
+            self._header_height,
+            self.width - self._v_scrollbar_width,
+            max(
+                0.0,
+                self.height - self._header_height - self._summary_height - self._h_scrollbar_height,
+            ),
+        )
 
     # ===== 渲染 =====
 
@@ -1038,7 +1155,6 @@ class VirtualTableRenderMixin:
 
         # 实际可见的滚动条尺寸（内容不超过视口时不显示对应滚动条）
         v_sb_w = self._v_scrollbar_width
-        h_sb_h = self._h_scrollbar_height
 
         # 1. 渲染冻结列区域（如果有）
         if self._frozen_col_count > 0:
@@ -1050,19 +1166,13 @@ class VirtualTableRenderMixin:
             self._render_header(context, col_widths, start_col=vis_start, end_col=vis_end + 1, offset_x=-h_offset)
             context.restore_clip()
 
-            # 普通数据行（应用水平偏移 + 可见列范围）
+            # 普通数据行（应用水平偏移 + 可见列范围），裁剪统一用 body 矩形
             context.save_clip()
-            context.clip_rect(
-                0,
-                self._header_height,
-                self.width - v_sb_w,
-                self.height - self._header_height - h_sb_h,
-            )
+            context.clip_rect(*self._body_clip())
             self._render_rows(context, col_widths, start_col=vis_start, end_col=vis_end + 1, offset_x=-h_offset)
-            # 渲染焦点单元格边框
-            self._render_focus_cell(context, col_widths, offset_x=-h_offset)
-            # 渲染编辑器
-            self._render_editor_overlay(context, col_widths, offset_x=-h_offset)
+            # 渲染焦点单元格边框 / 编辑器（列坐标由 _col_x_start 统一给出）
+            self._render_focus_cell(context, col_widths)
+            self._render_editor_overlay(context, col_widths)
             context.restore_clip()
 
         # 2. 空数据提示（仅当无数据时显示）
@@ -1198,8 +1308,8 @@ class VirtualTableRenderMixin:
         if col_idx > 0 and self._border:
             context.draw_line(cx, summary_y, cx, summary_y + self._summary_height, border_color, 1)
 
-    def _render_focus_cell(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
-        """渲染焦点单元格边框"""
+    def _render_focus_cell(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
+        """渲染焦点单元格边框（列坐标统一走 _col_x_start，VT5）"""
         if self._focused_cell is None or self._editing_cell is not None:
             return
         row_idx, col_idx = self._focused_cell
@@ -1209,9 +1319,7 @@ class VirtualTableRenderMixin:
         if row_idx < 0 or row_idx >= total:
             return
 
-        cx = offset_x
-        for i in range(col_idx):
-            cx += col_widths[i]
+        cx = self._col_x_start(col_idx, col_widths)
         row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
@@ -1229,14 +1337,18 @@ class VirtualTableRenderMixin:
         frozen_width = sum(col_widths[i] for i in range(min(self._frozen_col_count, len(col_widths))))
         h_offset = self._get_h_scroll_offset()
         # 非冻结区域可见列范围（含 overscan 缓冲），仅对非冻结列虚拟化
-        vis_start, vis_end = self._get_visible_col_range(col_widths)
+        vis_start, vis_end = self._get_visible_col_range(col_widths, min_col=self._frozen_col_count)
         # 限定到非冻结列范围
         non_frozen_start = max(self._frozen_col_count, vis_start)
         non_frozen_end = max(self._frozen_col_count - 1, vis_end)
 
+        # body 矩形（含表头之外的所有数据区），汇总行不落在任何裁剪区内
+        body = self._body_clip()
+        body_bottom = body[1] + body[3]
+
         # --- 非冻结区域（可滚动） ---
         context.save_clip()
-        context.clip_rect(frozen_width, 0, self.width - frozen_width, self.height)
+        context.clip_rect(frozen_width, 0, self.width - frozen_width, body_bottom)
         # 非冻结表头：应用水平偏移 + 可见列范围
         self._render_header(
             context,
@@ -1247,12 +1359,7 @@ class VirtualTableRenderMixin:
         )
         # 非冻结数据行
         context.save_clip()
-        context.clip_rect(
-            frozen_width,
-            self._header_height,
-            self.width - frozen_width,
-            self.height - self._header_height,
-        )
+        context.clip_rect(frozen_width, body[1], self.width - frozen_width, body[3])
         self._render_rows(
             context,
             col_widths,
@@ -1260,20 +1367,17 @@ class VirtualTableRenderMixin:
             end_col=non_frozen_end + 1,
             offset_x=-h_offset,
         )
-        # 渲染焦点单元格与编辑器（仅非冻结区域）
-        self._render_focus_cell(context, col_widths, offset_x=-h_offset)
-        self._render_editor_overlay(context, col_widths, offset_x=-h_offset)
         context.restore_clip()
         context.restore_clip()
 
         # --- 冻结区域（不随水平滚动） ---
         context.save_clip()
-        context.clip_rect(0, 0, frozen_width, self.height)
+        context.clip_rect(0, 0, frozen_width, body_bottom)
         # 冻结列表头
         self._render_header(context, col_widths, end_col=self._frozen_col_count)
         # 冻结列数据行
         context.save_clip()
-        context.clip_rect(0, self._header_height, frozen_width, self.height - self._header_height)
+        context.clip_rect(0, body[1], frozen_width, body[3])
         self._render_rows(context, col_widths, end_col=self._frozen_col_count)
         context.restore_clip()
         context.restore_clip()
@@ -1282,18 +1386,27 @@ class VirtualTableRenderMixin:
         border_color = theme_manager.current_theme.border_secondary
         context.draw_line(frozen_width, 0, frozen_width, self.height, border_color, 2)
 
-    def _calc_header_levels(self: "VirtualTableHost", groups: List[Dict]) -> int:
-        """计算表头层级数"""
-        if not groups:
-            return 1
-        max_level = 1
-        for g in groups:
-            if "groups" in g:
-                level = 1 + self._calc_header_levels(g["groups"])
+        # 焦点框 / 编辑器：按统一列坐标定位（VT5），并裁剪到各自所属的冻结 / 滚动区域，
+        # 避免编辑冻结列时编辑器被画到滚动后的位置，或非冻结编辑器盖住冻结列。
+        frozen = max(0, min(self._frozen_col_count, len(col_widths)))
+        overlays = []
+        if self._focused_cell is not None and self._editing_cell is None:
+            overlays.append(("focus", self._focused_cell[1]))
+        if self._editing_cell is not None:
+            overlays.append(("editor", self._editing_cell[1]))
+        for kind, col_idx in overlays:
+            if not 0 <= col_idx < len(col_widths):
+                continue
+            context.save_clip()
+            if col_idx < frozen:
+                context.clip_rect(0, body[1], frozen_width, body[3])
             else:
-                level = 1
-            max_level = max(max_level, level)
-        return max_level
+                context.clip_rect(frozen_width, body[1], self.width - frozen_width, body[3])
+            if kind == "focus":
+                self._render_focus_cell(context, col_widths)
+            else:
+                self._render_editor_overlay(context, col_widths)
+            context.restore_clip()
 
     def _render_header(
         self: "VirtualTableHost",
@@ -1326,8 +1439,11 @@ class VirtualTableRenderMixin:
         header_groups = self._header_groups or []
         use_groups = bool(header_groups)
         if use_groups:
-            # 两级表头：分组行 + 列标题行
+            # 固定两层表头：分组行 + 列标题行（本轮仅支持 2 级，VT17）。
+            # _header_levels 参与渲染：嵌套分组的子列展平到顶层分组标题的 span，
+            # 避免嵌套 group 因没有 cols 而被整组跳过（标题塌陷）。
             level_height = self._header_height / 2
+            flatten_nested = self._header_levels >= 2
             group_row_y = 0
             title_row_y = 0 + level_height
             # 构建列 key -> 索引映射
@@ -1343,7 +1459,10 @@ class VirtualTableRenderMixin:
             # 绘制分组标题（仅一次）
             cx = offset_x
             for group in header_groups:
-                cols = group.get("cols", [])
+                cols = list(group.get("cols", []))
+                if flatten_nested:
+                    for sub in group.get("groups", []):
+                        cols.extend(sub.get("cols", []))
                 title = group.get("title", "")
                 col_indices = [col_key_to_idx.get(k, -1) for k in cols]
                 col_indices = [idx for idx in col_indices if idx >= 0]
