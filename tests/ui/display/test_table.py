@@ -1083,15 +1083,30 @@ class TestVirtualTableEvents:
         t._handle_key_down(_KeyEvt())
         assert t._editing_cell is None
 
-    def test_right_click_does_not_throw(self):
-        """右键点击不应抛致命异常"""
+    def test_right_click_without_window_is_noop(self):
+        """未挂载时没有浮层宿主，右键不打开菜单也不抛异常"""
         t = self._make_table(select_mode=TableSelectMode.CELL)
         evt = self._make_mouse_event(x=50, y=64, button="right")
-        try:
-            t._handle_right_click(evt)
-        except Exception:
-            pass
-        assert t._context_menu is None or isinstance(t._context_menu, dict)
+        t._handle_right_click(evt)
+        assert t._context_menu is None
+
+    def test_right_click_opens_unified_context_menu(self, headless_runner):
+        """右键通过 window.context_menu 打开统一菜单（点锚定到请求位置）"""
+        from tiny_gui.ui import ContextMenu, Window
+
+        t = self._make_table(select_mode=TableSelectMode.CELL)
+        window = Window(title="T", width=500, height=300, child=t)
+        runner = headless_runner(window)
+        runner.pump_frame()
+
+        runner.dispatch_mouse(EventType.CONTEXT_MENU, 50, 64, button="right")
+
+        assert t._context_menu is not None
+        menu = t._context_menu.component
+        assert isinstance(menu, ContextMenu)
+        assert [item.key for item in menu.items] == ["copy", "paste", "edit", "undo", "redo", "export"]
+        runner.pump_frame()
+        assert menu.get_absolute_position() == (50, 64)
 
 
 class TestVirtualTableColumnDrag:

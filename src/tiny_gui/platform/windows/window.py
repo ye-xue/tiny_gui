@@ -1565,6 +1565,14 @@ class WindowsWindow(IWindow):
                 if root:
                     root.dispatch_event(event)
 
+                    # WM_RBUTTONUP 被本类消费后不再交给 DefWindowProc，系统不会
+                    # 自动生成 WM_CONTEXTMENU（Win32 默认行为由 DefWindowProc
+                    # 在处理 WM_RBUTTONUP 时生成）；鼠标右键在此补发一次。
+                    if msg == 0x0205 and isinstance(event, MouseInputEvent):
+                        root.dispatch_event(
+                            MouseInputEvent(EventType.CONTEXT_MENU, event.mouse, source=self._hwnd)
+                        )
+
                     # 返回0表示已接收（实际处理在下一轮循环）
                     return 0
 

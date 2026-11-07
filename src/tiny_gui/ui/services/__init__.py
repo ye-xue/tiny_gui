@@ -6,6 +6,7 @@
 """
 
 from .base import OverlayService, WindowServices
+from .context_menu import ContextMenuService
 from .dialog import DialogService
 from .drawer import DrawerService
 from .fullscreen import FullscreenService
@@ -15,6 +16,7 @@ from .modal import ModalService
 from .notification import NotificationService
 
 __all__ = [
+    "ContextMenuService",
     "DialogService",
     "DrawerService",
     "FullscreenService",

@@ -164,6 +164,7 @@ from .media_query import LayoutBuilder, MediaQuery, MediaQueryData
 from .navigation import (
     Breadcrumb,
     BreadcrumbItem,
+    ContextMenu,
     Menu,
     MenuItem,
     Pagination,
@@ -290,6 +291,7 @@ __all__ = [
     "AnimatedProps",
     "VirtualTable",
     # 导航组件
+    "ContextMenu",
     "Menu",
     "MenuItem",
     "Breadcrumb",

@@ -65,8 +65,6 @@ class VirtualTable(
     # 省略号额外内边距（左右各 16px，右方留空间给排序指示器）
     _ELLIPSIS_PADDING = 32.0
     # ===== 布局常量（可被子类覆盖）=====
-    _MENU_ITEM_HEIGHT = 28  # 右键菜单项高度
-    _MENU_WIDTH = 160  # 右键菜单宽度
     _WHEEL_STEP = 40  # 滚轮步长
     _RESIZE_HIT_RADIUS = 4  # 列宽拖拽热区半径
     _DRAG_THRESHOLD = 4  # 列拖拽触发位移阈值（超过才判定为拖拽，否则视为点击排序）
@@ -243,8 +241,8 @@ class VirtualTable(
         self._filtered_indices: Optional[List[int]] = None  # 筛选后的行索引映射
         self._filter_panel_open: Optional[int] = None  # 筛选面板 UI 未实现（VT17，仅状态占位）
 
-        # 右键菜单状态
-        self._context_menu: Optional[Dict] = None  # {'x', 'y', 'row_idx', 'col_idx'}
+        # 右键菜单状态（window.context_menu 返回的浮层句柄）
+        self._context_menu = None
 
         # 复制粘贴状态（VT14：内部 TSV 的空占位坐标，供 CELL 复制粘贴保列号）
         self._clipboard: Optional[str] = None
@@ -307,7 +305,7 @@ class VirtualTable(
         """
         if self._editing_cell is not None or self._editor_component is not None:
             self._teardown_editor()
-        self._context_menu = None
+        self.close_context_menu()
         self._hovered_row = -1
         self._hovered_col = -1
         self._hovered_divider = None

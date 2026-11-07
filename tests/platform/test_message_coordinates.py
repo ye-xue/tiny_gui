@@ -169,6 +169,44 @@ class TestWindowCoordinateHelpers:
 
         assert is_negative_one_point(decode_point(0xFFFFFFFF)) is True
 
+    @staticmethod
+    def _dispatch_fake(monkeypatch, msg, event):
+        from tiny_gui.platform.windows import window as win_mod
+
+        win = object.__new__(win_mod.WindowsWindow)
+        win._hwnd = 123
+        dispatched = []
+
+        class _Root:
+            def dispatch_event(self, evt):
+                dispatched.append(evt)
+
+        win._root_component = _Root()
+        monkeypatch.setattr(win, "_handle_special_message", lambda *args: None)
+        monkeypatch.setattr(win, "_convert_message_to_event", lambda *args: event)
+        assert win._dispatch_message(msg, 0, 0) == 0
+        return dispatched
+
+    def test_mouse_rbutton_up_synthesizes_context_menu(self, monkeypatch):
+        """WM_RBUTTONUP 被消费后不再走 DefWindowProc，需补发 CONTEXT_MENU。"""
+        from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
+
+        mouse_event = MouseInputEvent(EventType.MOUSE_UP, MouseEvent(x=30, y=40, button="right"))
+        dispatched = self._dispatch_fake(monkeypatch, 0x0205, mouse_event)
+
+        assert [e.type for e in dispatched] == [EventType.MOUSE_UP, EventType.CONTEXT_MENU]
+        context = dispatched[1]
+        assert (context.mouse.x, context.mouse.y) == (30, 40)
+        assert context.mouse.button == "right"
+
+    def test_other_mouse_up_does_not_synthesize_context_menu(self, monkeypatch):
+        from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
+
+        mouse_event = MouseInputEvent(EventType.MOUSE_UP, MouseEvent(x=30, y=40, button="left"))
+        dispatched = self._dispatch_fake(monkeypatch, 0x0202, mouse_event)
+
+        assert [e.type for e in dispatched] == [EventType.MOUSE_UP]
+
 
 class TestWindowGeometryScale:
     """WindowsWindow 几何换算：逻辑像素 ↔ 物理像素统一用总缩放（系统 DPI × 自定义缩放）

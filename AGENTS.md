@@ -991,7 +991,7 @@ uv run pytest
 
 **示例冒烟（E9 起纳入 pytest）：**
 
-- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：84 个模块导入、78 个窗口型演示 headless 构建、76 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：85 个模块导入、79 个窗口型演示 headless 构建、78 个演示逐按钮点击（`demo_click_smoke` 标记）。
 - 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
 - 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
 - 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。

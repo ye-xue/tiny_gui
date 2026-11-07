@@ -130,7 +130,7 @@ python examples/feedback/demo_overlay_host.py
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、ScrollView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
-| `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
+| `examples/navigation/` | Menu、ContextMenu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_context_menu.py`, `demo_tabs.py` |
 | `examples/control_flow/` | Show（含 keep_alive / Visible 等价写法）、Switch+Match、For、Index | `demo_show.py`, `demo_for.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled | `demo_effects.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |

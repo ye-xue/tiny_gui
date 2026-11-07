@@ -46,6 +46,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "pagination": ("btn_size", "font_size"),
     "tabs": ("tab_height", "indicator_height", "font_size"),
     "menu": ("item_height",),
+    "context_menu": ("item_height", "padding_x", "min_width"),
     "tree": ("indent",),
     "badge": ("dot_size",),
     "transfer": ("header_height", "item_height"),
@@ -92,6 +93,9 @@ _TABS_INDICATOR_HEIGHT = 2
 _OPTION_HEIGHT = {_SMALL: 24, _DEFAULT: 32, _LARGE: 40}
 _TIME_COLUMN_WIDTH = {_SMALL: 48, _DEFAULT: 56, _LARGE: 64}
 _MENU_ITEM_HEIGHT = 40
+_CONTEXT_MENU_ITEM_HEIGHT = 32
+_CONTEXT_MENU_PADDING_X = 12
+_CONTEXT_MENU_MIN_WIDTH = 160
 _TREE_INDENT = 24
 _BADGE_DOT_SIZE = 6
 _TRANSFER_HEADER_HEIGHT = 36
@@ -133,6 +137,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Pagination": "pagination",
     "Tabs": "tabs",
     "Menu": "menu",
+    "ContextMenu": "context_menu",
     "Tree": "tree",
     "Badge": "badge",
     "Transfer": "transfer",
@@ -268,6 +273,13 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {"tab_height": _TABS_HEIGHT[large], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_lg},
         },
         "menu": {default: {"item_height": _MENU_ITEM_HEIGHT}},
+        "context_menu": {
+            default: {
+                "item_height": _CONTEXT_MENU_ITEM_HEIGHT,
+                "padding_x": _CONTEXT_MENU_PADDING_X,
+                "min_width": _CONTEXT_MENU_MIN_WIDTH,
+            }
+        },
         "tree": {default: {"indent": _TREE_INDENT}},
         "badge": {default: {"dot_size": _BADGE_DOT_SIZE}},
         "transfer": {
@@ -412,6 +424,11 @@ def tabs_metrics(size: ComponentSize) -> Dict[str, int]:
 def menu_metrics() -> Dict[str, int]:
     """Menu 默认：``item_height``（无 size 档位）。"""
     return _table("menu", "Menu")[_DEFAULT]
+
+
+def context_menu_metrics() -> Dict[str, int]:
+    """ContextMenu 默认：``item_height`` / ``padding_x`` / ``min_width``（无 size 档位）。"""
+    return _table("context_menu", "ContextMenu")[_DEFAULT]
 
 
 def tree_metrics() -> Dict[str, int]:

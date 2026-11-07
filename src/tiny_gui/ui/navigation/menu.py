@@ -109,7 +109,45 @@ _POPUP_GAP = 2.0        # 弹层与触发元素之间的间距
 _WINDOW_MARGIN = 4.0    # 弹层距窗口边缘的最小间距
 _ARROW_SIZE = 12.0      # 子菜单箭头尺寸
 _AUTO_CLOSE_DELAY_MS = 250  # 鼠标移出所有浮层区域后延迟关闭（防面板间隙闪烁）
-_DIVIDER_HEIGHT = 9.0   # 分割线行高：1px 线 + 上下各 4px 间距（对齐 antd Menu.Divider）
+DIVIDER_HEIGHT = 9.0    # 分割线行高：1px 线 + 上下各 4px 间距（对齐 antd Menu.Divider）
+_DIVIDER_HEIGHT = DIVIDER_HEIGHT
+
+
+def is_divider_item(item: MenuItem) -> bool:
+    """空标签 + divided 的项表示独立分割线（整行渲染为一根线）。"""
+    return item.divided and not item.label and not item.icon and not item.children
+
+
+def render_menu_icon(
+    context: IGraphicsContext,
+    icon,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    font: Font,
+    color: Color,
+    host: Component,
+) -> None:
+    """把菜单项图标绘制到 ``(x, y, w, h)`` 槽位（字符串 / 组件图标共用）。"""
+    if not icon:
+        return
+    if isinstance(icon, str):
+        context.draw_text(icon, Rect(x, y, w, h), font, color)
+    elif hasattr(icon, "_text") and icon._text:
+        context.draw_text(icon._text, Rect(x, y, w, h), font, color)
+    elif hasattr(icon, "paint") and hasattr(icon, "layout"):
+        # 组件形态图标（Icon / Svg 组件实例，如 ui.display.icons 库）：
+        # 取槽位内最大正方形居中布局后绘制；颜色跟随菜单项状态
+        # （选中/悬停 primary、正常 text、禁用 text_disabled；color setter 自带相等守卫）。
+        icon_size = min(w, h)
+        if hasattr(icon, "color"):
+            icon.color = color
+        icon.parent = host
+        icon.layout(BoxConstraints.tight(icon_size, icon_size))
+        icon.set_bounds_internal(x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, icon_size)
+        icon.update_absolute_position()
+        icon.paint(context)
 
 
 class _MenuPanelOverlay(OverlayComponent):
@@ -730,8 +768,7 @@ class Menu(Component):
 
     @staticmethod
     def _is_divider_item(item: MenuItem) -> bool:
-        """空标签 + divided 的项表示独立分割线（整行渲染为一根线）。"""
-        return item.divided and not item.label and not item.icon and not item.children
+        return is_divider_item(item)
 
     def _row_height(self, item: MenuItem, depth: int = 0) -> float:
         if self._is_divider_item(item):
@@ -779,27 +816,7 @@ class Menu(Component):
         color: Color,
         parent: Optional[Component] = None,
     ):
-        if not icon:
-            return
-        host = parent if parent is not None else self
-        if isinstance(icon, str):
-            icon_rect = Rect(x, y, w, h)
-            context.draw_text(icon, icon_rect, font, color)
-        elif hasattr(icon, "_text") and icon._text:
-            icon_rect = Rect(x, y, w, h)
-            context.draw_text(icon._text, icon_rect, font, color)
-        elif hasattr(icon, "paint") and hasattr(icon, "layout"):
-            # 组件形态图标（Icon / Svg 组件实例，如 ui.display.icons 库）：
-            # 取槽位内最大正方形居中布局后绘制；颜色跟随菜单项状态
-            # （选中/悬停 primary、正常 text、禁用 text_disabled；color setter 自带相等守卫）。
-            icon_size = min(w, h)
-            if hasattr(icon, "color"):
-                icon.color = color
-            icon.parent = host
-            icon.layout(BoxConstraints.tight(icon_size, icon_size))
-            icon.set_bounds_internal(x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, icon_size)
-            icon.update_absolute_position()
-            icon.paint(context)
+        render_menu_icon(context, icon, x, y, w, h, font, color, parent if parent is not None else self)
 
     def _find_item_at_y(self, local_y: float):
         """根据 y 坐标查找对应的菜单项（考虑子项不同高度；分割线行不可命中）"""

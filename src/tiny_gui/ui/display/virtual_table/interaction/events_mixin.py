@@ -1,11 +1,13 @@
 """事件处理 mixin for VirtualTable"""
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
 from .....platform.window import CursorType
 from ....enums import TableCellType, TableSelectMode
 
 if TYPE_CHECKING:
+    from ....navigation.menu import MenuItem
+    from ....overlay import OverlayHandle
     from .._typing import VirtualTableHost
 
 
@@ -13,7 +15,7 @@ class VirtualTableEventsMixin:
     """事件处理 mixin for VirtualTable"""
 
     # 宿主属性类型声明：可空状态由运行时赋值决定
-    _context_menu: Optional[Dict[str, Any]]
+    _context_menu: Optional["OverlayHandle"]
     _drag_pending_col: Optional[int]
     _dragging_col_idx: Optional[int]
     _focused_cell: Optional[Tuple[int, int]]
@@ -34,13 +36,6 @@ class VirtualTableEventsMixin:
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
-
-        # 右键菜单悬停高亮
-        if self._context_menu is not None:
-            new_hovered = self._get_context_menu_item_at_y(local_y) if self._hit_test_context_menu(local_x, local_y) else -1
-            if self._context_menu.get("hovered_idx", -1) != new_hovered:
-                self._context_menu["hovered_idx"] = new_hovered
-                self.request_repaint()
 
         # 处理列宽拖拽调整
         if self._resize_col_idx is not None:
@@ -160,13 +155,6 @@ class VirtualTableEventsMixin:
             self._commit_edit()
 
         local_x, local_y = event.local_x, event.local_y
-
-        # 右键菜单处理：点击落在菜单内则执行对应 action，否则关闭
-        if self._context_menu is not None:
-            if self._hit_test_context_menu(local_x, local_y):
-                self._activate_context_menu(local_x, local_y)
-                return
-            self.close_context_menu()
 
         # 检查是否点击在分割线上（开始拖拽调整列宽）
         if local_y < self._header_height and self._hovered_divider is not None:
@@ -457,8 +445,21 @@ class VirtualTableEventsMixin:
 
     # ===== 右键菜单 =====
 
+    def _build_context_menu_items(self: "VirtualTableHost") -> List["MenuItem"]:
+        """右键菜单项（统一 ContextMenu 数据模型）。"""
+        from ....navigation.menu import MenuItem
+
+        return [
+            MenuItem("copy", "复制 (Ctrl+C)"),
+            MenuItem("paste", "粘贴 (Ctrl+V)"),
+            MenuItem("edit", "编辑 (F2)"),
+            MenuItem("undo", "撤销 (Ctrl+Z)"),
+            MenuItem("redo", "重做 (Ctrl+Y)"),
+            MenuItem("export", "导出 CSV"),
+        ]
+
     def _handle_right_click(self: Any, event):
-        """右键点击显示上下文菜单"""
+        """右键点击显示上下文菜单（window.context_menu 统一入口）"""
         if not hasattr(event, "mouse") or not event.mouse:
             return
         if self._editing_cell is not None:
@@ -480,20 +481,32 @@ class VirtualTableEventsMixin:
         if row_idx < 0 or row_idx >= total:
             return
 
-        self._context_menu = {
-            "x": local_x,
-            "y": local_y,
-            "row_idx": row_idx,
-            "col_idx": clicked_col,
-        }
+        window = self.get_root_window()
+        if window is None:
+            # 未挂载（测试 / 预挂载）：没有浮层宿主，无法打开菜单
+            return
+
         self._focused_cell = (row_idx, max(0, clicked_col))
         self.request_repaint()
+        self._context_menu = window.context_menu.show(
+            self._build_context_menu_items(),
+            x=float(event.mouse.x),
+            y=float(event.mouse.y),
+            on_select=self._execute_context_menu_action,
+            on_close=self._on_context_menu_closed,
+            owner=self,
+        )
+
+    def _on_context_menu_closed(self: "VirtualTableHost"):
+        self._context_menu = None
 
     def close_context_menu(self: "VirtualTableHost"):
-        """关闭右键菜单"""
-        if self._context_menu is not None:
-            self._context_menu = None
-            self.request_repaint()
+        """关闭右键菜单（外点 / 滚动 / 数据变化 / 卸载时调用）"""
+        handle = self._context_menu
+        if handle is None:
+            return
+        self._context_menu = None
+        handle.close()
 
     def _on_viewport_changed(self: "VirtualTableHost"):
         """视口 / 数据变化统一清理交互锚点（VT15）。
@@ -514,43 +527,6 @@ class VirtualTableEventsMixin:
         if any(getattr(col, "custom_render", None) is not None for col in self._columns):
             self.request_layout()
         self.request_repaint()
-
-    def _hit_test_context_menu(self: "VirtualTableHost", local_x: float, local_y: float) -> bool:
-        """检测点击是否落在右键菜单区域内"""
-        if self._context_menu is None:
-            return False
-        menu_x = self._context_menu["x"]
-        menu_y = self._context_menu["y"]
-        items = self._get_context_menu_items()
-        menu_height = self._MENU_ITEM_HEIGHT * len(items)
-        return bool(
-            menu_x <= local_x < menu_x + self._MENU_WIDTH
-            and menu_y <= local_y < menu_y + menu_height
-        )
-
-    def _get_context_menu_item_at_y(self: "VirtualTableHost", local_y: float) -> int:
-        """获取 local_y 命中的菜单项索引（未命中返回 -1）"""
-        if self._context_menu is None:
-            return -1
-        menu_y = self._context_menu["y"]
-        items = self._get_context_menu_items()
-        menu_height = self._MENU_ITEM_HEIGHT * len(items)
-        if not (menu_y <= local_y < menu_y + menu_height):
-            return -1
-        return int((local_y - menu_y) / self._MENU_ITEM_HEIGHT)
-
-    def _activate_context_menu(self: "VirtualTableHost", local_x: float, local_y: float):
-        """执行右键菜单项对应的 action"""
-        idx = self._get_context_menu_item_at_y(local_y)
-        if idx < 0:
-            return
-        items = self._get_context_menu_items()
-        if idx >= len(items):
-            return
-        action = items[idx][1]
-        # action 执行前关闭菜单
-        self.close_context_menu()
-        self._execute_context_menu_action(action)
 
     def _execute_context_menu_action(self: "VirtualTableHost", action: str):
         """执行右键菜单 action"""

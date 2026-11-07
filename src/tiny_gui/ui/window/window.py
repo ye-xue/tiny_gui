@@ -21,6 +21,7 @@ from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..overlay import OverlayHandle, OverlayHost, OverlayPlacement
 from ..services.base import WindowServices
+from ..services.context_menu import ContextMenuService
 from ..services.dialog import DialogService
 from ..services.drawer import DrawerService
 from ..services.fullscreen import FullscreenService
@@ -216,6 +217,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._services.register_factory("modal", ModalService)
         self._services.register_factory("fullscreen", FullscreenService)
         self._services.register_factory("drawer", DrawerService)
+        self._services.register_factory("context_menu", ContextMenuService)
 
         # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
         # 层的表面生命周期 / 脏状态 / 重绘调度由渲染器（平台层）统一管理。
@@ -782,6 +784,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     def drawer(self) -> DrawerService:
         """抽屉命令式入口（modal 层，关闭后自动销毁）。"""
         return cast(DrawerService, self._get_service("drawer"))
+
+    @property
+    def context_menu(self) -> ContextMenuService:
+        """统一右键菜单入口（popover 层，点锚定，关闭后自动销毁）。"""
+        return cast(ContextMenuService, self._get_service("context_menu"))
 
     def _register_all_events(self, window_manager):
         """递归注册所有子组件事件处理器（委托 WindowEventRouter）"""

@@ -32,7 +32,6 @@ class VirtualTableRenderMixin:
     _content_version: int
     _col_widths_cache: Optional[List[float]]
     _content_size: float
-    _context_menu: Optional[Dict]
     _header_height: float
     _row_height: float
     _row_heights_cache: Optional[List[float]]
@@ -819,54 +818,6 @@ class VirtualTableRenderMixin:
             self._header_tooltip_col = -1
             self._hide_tooltip()
 
-    def _get_context_menu_items(self: "VirtualTableHost") -> List[Tuple[str, str]]:
-        """右键菜单项列表 (label, action)"""
-        return [
-            ("复制 (Ctrl+C)", "copy"),
-            ("粘贴 (Ctrl+V)", "paste"),
-            ("编辑 (F2)", "edit"),
-            ("撤销 (Ctrl+Z)", "undo"),
-            ("重做 (Ctrl+Y)", "redo"),
-            ("导出 CSV", "export"),
-        ]
-
-    def _render_context_menu(self: "VirtualTableHost", context: IGraphicsContext):
-        """渲染右键菜单"""
-        if self._context_menu is None:
-            return
-
-        menu_x = self._context_menu["x"]
-        menu_y = self._context_menu["y"]
-        menu_width = self._MENU_WIDTH
-        items = self._get_context_menu_items()
-        menu_height = self._MENU_ITEM_HEIGHT * len(items)
-
-        # 菜单背景
-        bg_color = theme_manager.current_theme.bg_elevated
-        border_color = theme_manager.current_theme.border_secondary
-        context.draw_rectangle(
-            Rect(menu_x, menu_y, menu_width, menu_height),
-            fill_color=bg_color,
-            border_color=border_color,
-            border_width=1,
-            radius=theme_manager.current_theme.border_radius_sm,
-        )
-
-        # 菜单项
-        font = Font(size=theme_manager.current_theme.font_size_sm)
-        text_color = theme_manager.current_theme.text
-        hovered = self._context_menu.get("hovered_idx", -1)
-        for i, (label, _action) in enumerate(items):
-            item_y = menu_y + i * self._MENU_ITEM_HEIGHT
-            # 悬停高亮（与数据行 hover 同一语义色）
-            if i == hovered:
-                hover_color = theme_manager.current_theme.fill_tertiary
-                context.draw_rectangle(
-                    Rect(menu_x, item_y, menu_width, self._MENU_ITEM_HEIGHT),
-                    fill_color=hover_color,
-                )
-            context.draw_text(label, Rect(menu_x + 12, item_y + 6, menu_width - 24, 16), font, text_color)
-
     def set_column_visible(self: "VirtualTableHost", col_key: str, visible: bool):
         """设置列可见性"""
         for col in self._columns:
@@ -1194,9 +1145,6 @@ class VirtualTableRenderMixin:
         # 6. 水平滚动条
         if self._h_scrollbar and self._h_scrollbar.visible and self._h_max_scroll > 0:
             self._h_scrollbar.paint(context)
-
-        # 7. 右键菜单（最上层）
-        self._render_context_menu(context)
 
     def _render_summary(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染表尾汇总行"""

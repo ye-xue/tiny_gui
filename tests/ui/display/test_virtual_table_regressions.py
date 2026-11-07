@@ -1025,6 +1025,16 @@ class TestVT14TsvRoundTrip:
 # ==================== VT15 · 滚动 / 卸载时交互状态清理 ====================
 
 
+class _FakeContextMenuHandle:
+    """只实现 close() 的浮层句柄，用于未挂载表格的状态清理测试。"""
+
+    def __init__(self):
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+
+
 class TestVT15InteractionStateCleanup:
     @staticmethod
     def _table():
@@ -1039,7 +1049,7 @@ class TestVT15InteractionStateCleanup:
         t._hovered_divider = 0
         t._tooltip_hovered_cell = (2, 1)
         t._header_tooltip_col = 1
-        t._context_menu = {"x": 10, "y": 90, "row_idx": 2, "col_idx": 1}
+        t._context_menu = _FakeContextMenuHandle()
         t._dragging_col_idx = 1
         t._drag_pending_col = 1
         t._resize_col_idx = 0
