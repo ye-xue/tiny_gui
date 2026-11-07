@@ -1048,6 +1048,12 @@ class TestEvents:
     def _make_mouse_move(self, x: float, y: float) -> MouseInputEvent:
         return MouseInputEvent(EventType.MOUSE_MOVE, SimpleNamespace(x=x, y=y))
 
+    @staticmethod
+    def _dispatch_to(chart: Chart, evt: MouseInputEvent) -> MouseInputEvent:
+        """模拟分发系统目标阶段：设置 current_target 以提供 local_x/local_y"""
+        evt.current_target = chart
+        return evt
+
     def test_tooltip_hit_local_coordinate(self):
         """局部坐标迁移后：鼠标位于数据点（窗口坐标）时 tooltip 应命中
 
@@ -1066,18 +1072,51 @@ class TestEvents:
         (si, pi), (px, py) = list(c._cached_points.items())[0]
         abs_x, abs_y = c.get_absolute_position()
 
-        def dispatch(evt: MouseInputEvent) -> MouseInputEvent:
-            evt.current_target = c  # 模拟 _dispatch_event 目标阶段
-            return evt
-
         # 鼠标落在数据点上（窗口绝对坐标）
-        c._on_mouse_move(dispatch(self._make_mouse_move(abs_x + px, abs_y + py)))
+        c._on_mouse_move(self._dispatch_to(c, self._make_mouse_move(abs_x + px, abs_y + py)))
         assert c._tooltip_visible, "鼠标在数据点上应命中 tooltip"
         assert c._tooltip_text
 
         # 鼠标远离数据点应隐藏
-        c._on_mouse_move(dispatch(self._make_mouse_move(abs_x - 200, abs_y - 200)))
+        c._on_mouse_move(self._dispatch_to(c, self._make_mouse_move(abs_x - 200, abs_y - 200)))
         assert not c._tooltip_visible, "鼠标远离数据点应隐藏 tooltip"
+
+    def test_tooltip_follows_mouse(self):
+        """tooltip 跟随鼠标：命中区域内移动时锚点 = 指针窗口坐标"""
+        c = Chart(data=[10, 35, 20, 45], labels=["A", "B", "C", "D"])
+        c.layout(BoxConstraints(min_width=0, max_width=600, min_height=0, max_height=300))
+        c.offset_x = 120.0
+        c.offset_y = 80.0
+        c.paint(self._make_measure_ctx())
+
+        (si, pi), (px, py) = list(c._cached_points.items())[0]
+        abs_x, abs_y = c.get_absolute_position()
+
+        c._on_mouse_move(self._dispatch_to(c, self._make_mouse_move(abs_x + px, abs_y + py)))
+        assert c._tooltip_visible
+        assert c._chart_tooltip._arrow_target_x == pytest.approx(abs_x + px)
+        assert c._chart_tooltip._arrow_target_y == pytest.approx(abs_y + py)
+
+        # 命中半径内移动：锚点跟随指针，而非停留在数据点
+        mx, my = abs_x + px + 3, abs_y + py - 2
+        c._on_mouse_move(self._dispatch_to(c, self._make_mouse_move(mx, my)))
+        assert c._tooltip_visible
+        assert c._chart_tooltip._arrow_target_x == pytest.approx(mx)
+        assert c._chart_tooltip._arrow_target_y == pytest.approx(my)
+
+    def test_bar_tooltip_follows_mouse(self):
+        """柱状图 tooltip 跟随鼠标（不再固定在柱顶中心）"""
+        c = Chart(type=CHART_BAR, data=[10, 20, 30], labels=["A", "B", "C"])
+        c.layout(BoxConstraints(min_width=0, max_width=600, min_height=0, max_height=300))
+        c.paint(self._make_measure_ctx())
+        assert c._cached_bars
+
+        (si, gi), (bx, by, bw, bh) = list(c._cached_bars.items())[0]
+        mx, my = bx + bw * 0.25, by + bh * 0.5
+        c._on_mouse_move(self._dispatch_to(c, self._make_mouse_move(mx, my)))
+        assert c._tooltip_visible
+        assert c._chart_tooltip._arrow_target_x == pytest.approx(mx)
+        assert c._chart_tooltip._arrow_target_y == pytest.approx(my)
 
 
 # ==================== 边界条件 ====================

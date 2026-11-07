@@ -230,8 +230,6 @@ class Chart(Component):
         self._hover_bar: Optional[Tuple[int, int]] = None
         self._hover_slice: Optional[int] = None
         self._tooltip_text = ""
-        self._tooltip_x: float = 0
-        self._tooltip_y: float = 0
         self._tooltip_visible = False
 
         self._chart_tooltip = Tooltip()
@@ -334,8 +332,7 @@ class Chart(Component):
     def _on_mouse_move(self, event):
         if not self.tooltip:
             return
-        # 鼠标事件坐标为窗口绝对坐标；命中测试与 _cached_* 均为局部坐标
-        abs_x, abs_y = self.get_absolute_position()
+        # 命中测试与 _cached_* 均为局部坐标
         mx, my = event.local_x, event.local_y
 
         if self.type in (ChartType.PIE, ChartType.DOUGHNUT):
@@ -361,8 +358,8 @@ class Chart(Component):
 
         if self._tooltip_visible and self._tooltip_text:
             self._chart_tooltip.content = self._tooltip_text
-            # Tooltip.show 需要窗口绝对坐标：局部 tooltip 位置 + 组件绝对偏移
-            self._chart_tooltip.show(abs_x + self._tooltip_x, abs_y + self._tooltip_y)
+            # 提示随鼠标移动：Tooltip.show 需要窗口绝对坐标，直接用指针位置
+            self._chart_tooltip.show(event.mouse.x, event.mouse.y)
         elif not self._tooltip_visible and self._chart_tooltip._visible_tooltip:
             self._chart_tooltip.hide()
 
@@ -397,10 +394,7 @@ class Chart(Component):
         if best is not None:
             text = label_for_item(best[0], best[1])
             if text is not None:
-                px, py = points[best][0], points[best][1]
                 self._tooltip_text = text
-                self._tooltip_x = float(px)
-                self._tooltip_y = float(py)
                 self._tooltip_visible = True
             else:
                 self._tooltip_visible = False
@@ -455,9 +449,6 @@ class Chart(Component):
                     parts.append(name)
                 parts.append(f"{label}: {val}")
                 self._tooltip_text = "\n".join(parts)
-                bx, by, bw, bh = self._cached_bars[(si, gi)]
-                self._tooltip_x = float(bx + bw / 2)
-                self._tooltip_y = float(by)
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
@@ -497,8 +488,6 @@ class Chart(Component):
                 label = self._labels[best] if best < len(self._labels) else f"#{best + 1}"
                 pct = (val / total) * 100
                 self._tooltip_text = f"{label}: {val} ({pct:.1f}%)"
-                self._tooltip_x = float(cx)
-                self._tooltip_y = float(cy)
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
