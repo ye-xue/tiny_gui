@@ -37,15 +37,17 @@ class ContextMenuService(OverlayService):
         on_select: Optional[Callable[[str], None]] = None,
         on_close: Optional[Callable[[], None]] = None,
         owner: Optional["Component"] = None,
+        take_focus: bool = True,
     ) -> "OverlayHandle":
         """在窗口坐标 ``(x, y)`` 打开上下文菜单。
 
         Args:
-            items: 菜单项（``MenuItem``，单层；带 ``children`` 抛 ``ValueError``）。
+            items: 菜单项（``MenuItem``，支持 ``children`` 级联子菜单）。
             x / y: 请求点（窗口客户区逻辑像素，通常是 ``event.mouse.x/y``）。
             on_select: 选中项回调，接收 ``MenuItem.key``。
             on_close: 菜单关闭回调（外点 / Esc / 选中项 / 新菜单替换均触发一次）。
             owner: 生命周期所有者（默认 Window）；页面内菜单传声明组件。
+            take_focus: 是否接管焦点（文本编辑菜单传 False，避免清空选区）。
 
         Returns:
             ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
@@ -61,6 +63,7 @@ class ContextMenuService(OverlayService):
             items=items,
             on_select=on_select,
             on_close=lambda: self._on_menu_closed(menu, on_close),
+            take_focus=take_focus,
         )
         menu.place_at(x, y)
         self._menus.append(menu)

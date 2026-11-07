@@ -12,6 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import text_metrics
 from .._semantic_colors import resolve_color
+from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ComponentType
@@ -223,6 +224,7 @@ class Text(Component):
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
             self.on(EventType.MOUSE_DOUBLE_CLICK, lambda e: self._handle_double_click(e))
             self.on(EventType.MOUSE_TRIPLE_CLICK, lambda e: self._handle_triple_click(e))
+            self.on(EventType.CONTEXT_MENU, lambda e: self._handle_context_menu(e))
             # ✅ 注册键盘事件，支持 Ctrl+C 复制
             self.on(EventType.KEY_DOWN, lambda e: self._handle_key_down(e))
             self.on(EventType.FOCUS_IN, lambda e: self._on_focus_internal())
@@ -699,10 +701,7 @@ class Text(Component):
                 rel_x, rel_y = event.local_x, event.local_y
                 button = event.mouse.button if hasattr(event.mouse, "button") else "left"
 
-                if button == "right":
-                    if self.has_selection():
-                        self._copy_to_clipboard()
-                else:
+                if button != "right":
                     new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
 
                     self._is_dragging = True
@@ -724,6 +723,24 @@ class Text(Component):
             window = self.get_root_window()
             if window and window.focus_manager.get_mouse_capture() is self:
                 window.focus_manager.release_mouse_capture(self)
+
+    def _handle_context_menu(self, event):
+        """右键菜单：复制 / 全选（保持当前选区，不抢焦点）。"""
+        if not self.selectable or not hasattr(event, "mouse") or not event.mouse:
+            return
+        if not self.hit_test(event.mouse.x, event.mouse.y):
+            return
+        show_text_context_menu(
+            self,
+            event.mouse.x,
+            event.mouse.y,
+            TextContextMenuActions(
+                copy=self._copy_to_clipboard,
+                has_selection=self.has_selection,
+                select_all=self._select_all,
+            ),
+        )
+        event.stop_propagation()
 
     def _handle_mouse_move(self, event):
         """处理鼠标移动 - 拖拽选择（支持多行）"""

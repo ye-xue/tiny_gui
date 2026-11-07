@@ -16,549 +16,35 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode
-from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
+from ._menu_items import (
+    ARROW_SIZE as _ARROW_SIZE,
+)
+from ._menu_items import (
+    DIVIDER_HEIGHT,
+    MenuItem,
+    is_divider_item,
+    render_menu_icon,
+)
+from ._menu_items import (
+    ITEM_PAD_X as _BAR_ITEM_PAD_X,
+)
+from ._menu_items import (
+    POPUP_GAP as _POPUP_GAP,
+)
+from ._menu_items import (
+    WINDOW_MARGIN as _WINDOW_MARGIN,
+)
+from ._menu_panel import MenuPanel, MenuPanelController
 
-
-class MenuItem:
-    """菜单项（内部数据类）"""
-
-    def __init__(
-        self,
-        key: str,
-        label: str,
-        icon: str = "",
-        children: Optional[List["MenuItem"]] = None,
-        disabled: bool = False,
-        divided: bool = False,
-        **extra,
-    ):
-        self.key = key
-        self.label = label
-        self.icon = icon
-        self.children = children
-        self.disabled = disabled
-        self.divided = divided
-        self.expanded = False
-        self.extra = extra
-
-    @classmethod
-    def from_dict(
-        cls,
-        data: dict,
-        key_field: str = "key",
-        label_field: str = "label",
-        icon_field: str = "icon",
-        children_field: str = "children",
-        disabled_field: str = "disabled",
-        divided_field: str = "divided",
-    ) -> "MenuItem":
-        known_fields = {key_field, label_field, icon_field, children_field, disabled_field, divided_field}
-        extra = {k: v for k, v in data.items() if k not in known_fields}
-
-        children = None
-        raw_children = data.get(children_field)
-        if raw_children:
-            children = [
-                cls.from_dict(child, key_field, label_field, icon_field, children_field, disabled_field, divided_field)
-                for child in raw_children
-            ]
-
-        raw_icon = data.get(icon_field, "")
-        if hasattr(raw_icon, "_text") and hasattr(raw_icon, "icon_size"):
-            icon = raw_icon
-        elif raw_icon:
-            icon = str(raw_icon)
-        else:
-            icon = ""
-
-        return cls(
-            key=str(data.get(key_field, "")),
-            label=str(data.get(label_field, "")),
-            icon=icon,
-            children=children,
-            disabled=bool(data.get(disabled_field, False)),
-            divided=bool(data.get(divided_field, False)),
-            **extra,
-        )
-
-    @classmethod
-    def from_list(
-        cls,
-        data_list: list,
-        key_field: str = "key",
-        label_field: str = "label",
-        icon_field: str = "icon",
-        children_field: str = "children",
-        disabled_field: str = "disabled",
-        divided_field: str = "divided",
-    ) -> List["MenuItem"]:
-        return [
-            cls.from_dict(item, key_field, label_field, icon_field, children_field, disabled_field, divided_field)
-            for item in data_list
-        ]
-
-
-# ==================== 水平模式弹出子菜单（锚定浮层） ====================
-# 布局常量（逻辑像素）
-_BAR_PAD_X = 8.0        # 菜单栏左右内边距
-_BAR_GAP = 4.0          # 相邻菜单项间距
-_BAR_ITEM_PAD_X = 12.0  # 菜单项左右内边距
-_BAR_ITEM_MIN_W = 40.0  # 菜单项最小宽度
-_POPUP_GAP = 2.0        # 弹层与触发元素之间的间距
-_WINDOW_MARGIN = 4.0    # 弹层距窗口边缘的最小间距
-_ARROW_SIZE = 12.0      # 子菜单箭头尺寸
-_AUTO_CLOSE_DELAY_MS = 250  # 鼠标移出所有浮层区域后延迟关闭（防面板间隙闪烁）
-DIVIDER_HEIGHT = 9.0    # 分割线行高：1px 线 + 上下各 4px 间距（对齐 antd Menu.Divider）
+# 兼容内部/测试引用的私有别名
 _DIVIDER_HEIGHT = DIVIDER_HEIGHT
 
-
-def is_divider_item(item: MenuItem) -> bool:
-    """空标签 + divided 的项表示独立分割线（整行渲染为一根线）。"""
-    return item.divided and not item.label and not item.icon and not item.children
-
-
-def render_menu_icon(
-    context: IGraphicsContext,
-    icon,
-    x: float,
-    y: float,
-    w: float,
-    h: float,
-    font: Font,
-    color: Color,
-    host: Component,
-) -> None:
-    """把菜单项图标绘制到 ``(x, y, w, h)`` 槽位（字符串 / 组件图标共用）。"""
-    if not icon:
-        return
-    if isinstance(icon, str):
-        context.draw_text(icon, Rect(x, y, w, h), font, color)
-    elif hasattr(icon, "_text") and icon._text:
-        context.draw_text(icon._text, Rect(x, y, w, h), font, color)
-    elif hasattr(icon, "paint") and hasattr(icon, "layout"):
-        # 组件形态图标（Icon / Svg 组件实例，如 ui.display.icons 库）：
-        # 取槽位内最大正方形居中布局后绘制；颜色跟随菜单项状态
-        # （选中/悬停 primary、正常 text、禁用 text_disabled；color setter 自带相等守卫）。
-        icon_size = min(w, h)
-        if hasattr(icon, "color"):
-            icon.color = color
-        icon.parent = host
-        icon.layout(BoxConstraints.tight(icon_size, icon_size))
-        icon.set_bounds_internal(x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, icon_size)
-        icon.update_absolute_position()
-        icon.paint(context)
-
-
-class _MenuPanelOverlay(OverlayComponent):
-    """一层弹出子菜单面板（独立锚定浮层条目）。
-
-    每个面板由 ``OverlayLayer`` 按 ``overlay_placement`` 参与正常 layout pass：
-
-    - 根面板锚定菜单栏顶级项（``OverlaySide.BOTTOM``，水平偏移 = 项在菜单栏内的 x）；
-    - 级联面板锚定父面板的 hover 行（``OverlaySide.RIGHT``，垂直偏移 = 行号 * 行高）；
-    - 面板尺寸由内容（行数 * 行高 / 最长标签）与窗口约束决定；
-    - 翻转与夹取由共享的 ``resolve_overlay_position`` 统一处理。
-
-    面板在局部 (0, 0) 坐标系绘制，鼠标事件读取 ``event.local_x/local_y``。
-    """
-
-    # Menu 显式管理多级面板的 adopt/release，不使用默认层
-    default_layer = None
-
-    def __init__(
-        self,
-        menu: "Menu",
-        items: List["MenuItem"],
-        parent_item: "MenuItem",
-        level: int,
-        anchor: Component,
-        preferred_side: OverlaySide,
-        offset: Tuple[float, float],
-        dismiss_on_outside_click: bool = False,
-    ):
-        super().__init__()
-        self._menu = menu
-        self.items = items
-        self.parent_item = parent_item
-        self.level = level
-        self.hovered_index = -1
-        self.overlay_placement = OverlayPlacement(
-            anchor=anchor,
-            preferred_side=preferred_side,
-            offset=offset,
-            margin=_WINDOW_MARGIN,
-        )
-        self.overlay_dismiss_on_outside_click = dismiss_on_outside_click
-        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel)
-
-    # ==================== 几何 ====================
-
-    @property
-    def item_height(self) -> float:
-        return self._menu._get_item_height()
-
-    def _row_height(self, item: "MenuItem") -> float:
-        return _DIVIDER_HEIGHT if self._menu._is_divider_item(item) else self.item_height
-
-    def _row_top(self, index: int) -> float:
-        """第 index 行的顶部 y（行高逐行累加，分割线行更矮）。"""
-        return sum(self._row_height(it) for it in self.items[:index])
-
-    def get_preferred_size(self) -> Tuple[float, float]:
-        return (
-            self._menu._get_popup_width(self.items),
-            sum(self._row_height(it) for it in self.items),
-        )
-
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-        self.width, self.height = constraints.constrain(pref_w, pref_h)
-        return (self.width, self.height)
-
-    def contains(self, mx: float, my: float) -> bool:
-        """窗口坐标命中（测试/级联同步使用）。"""
-        ax, ay = self.get_absolute_position()
-        return ax <= mx < ax + self.width and ay <= my < ay + self.height
-
-    def _row_at(self, ly: float) -> int:
-        """局部 y 命中的行下标（含分割线行），未命中返回 -1。"""
-        if ly < 0 or ly > self.height:
-            return -1
-        top = 0.0
-        for i, item in enumerate(self.items):
-            bottom = top + self._row_height(item)
-            if top <= ly < bottom:
-                return i
-            top = bottom
-        return -1
-
-    def index_at(self, mx: float, my: float) -> int:
-        """返回窗口坐标 (mx, my) 命中的菜单项下标，未命中返回 -1。"""
-        if not self.contains(mx, my):
-            return -1
-        ax, ay = self.get_absolute_position()
-        return self._row_at(my - ay)
-
-    def _item_at_local(self, lx: float, ly: float) -> Tuple[Optional["MenuItem"], int]:
-        if lx < 0 or ly < 0 or lx > self.width or ly > self.height:
-            return None, -1
-        idx = self._row_at(ly)
-        if idx < 0:
-            return None, -1
-        item = self.items[idx]
-        if self._menu._is_divider_item(item):
-            return None, -1
-        return item, idx
-
-    # ==================== 事件处理 ====================
-
-    def _handle_mouse_move(self, event):
-        menu = self._menu
-        if not menu._popup_open:
-            return
-        if not hasattr(event, "mouse") or not event.mouse:
-            return
-        item, idx = self._item_at_local(event.local_x, event.local_y)
-        if idx != self.hovered_index:
-            self.hovered_index = idx
-            self.request_repaint()
-        if item is not None and item.disabled:
-            item = None
-        self.set_cursor(CursorType.HAND if item is not None else CursorType.ARROW)
-        menu._on_panel_hover(self, item)
-
-    def _handle_mouse_down(self, event):
-        menu = self._menu
-        if not menu._popup_open:
-            return
-        if not hasattr(event, "mouse") or not event.mouse:
-            menu._close_popup()
-            return
-        item, _idx = self._item_at_local(event.local_x, event.local_y)
-        # 面板内按下由面板消费，避免冒泡到下层内容
-        event.stop_propagation()
-        if item is None or item.disabled:
-            return
-        if item.children:
-            controller = menu._overlay
-            if controller is not None:
-                controller.sync_subpanels(self, item)
-        else:
-            menu._select_leaf(item.key)
-
-    def _handle_mouse_leave(self, event):
-        menu = self._menu
-        if not menu._popup_open:
-            return
-        mouse = getattr(event, "mouse", None)
-        x = float(getattr(mouse, "x", -1.0))
-        y = float(getattr(mouse, "y", -1.0))
-        menu._on_panel_leave(self, x, y)
-
-    def _handle_mouse_wheel(self, event):
-        if not self._menu._popup_open:
-            return
-        self._menu._close_popup()
-        event.stop_propagation()
-
-    def _on_overlay_outside_press(self, x: float, y: float):
-        self._menu._on_popup_outside_press(x, y)
-
-    # ==================== 渲染 ====================
-
-    def render(self, context: IGraphicsContext):
-        menu = self._menu
-        if not menu._popup_open:
-            return
-        t = theme_manager.current_theme
-        font_size = t.font_size_base
-        font = Font(size=font_size, weight=400)
-        active_font = Font(size=font_size, weight=500)
-        panel_radius = t.border_radius_sm
-
-        # antd 语义：浮层用 colorBgElevated + colorBorderSecondary 边框
-        context.draw_rectangle(
-            Rect(0, 0, self.width, self.height),
-            fill_color=t.bg_elevated,
-            border_color=t.border_secondary,
-            border_width=1,
-            radius=panel_radius,
-        )
-
-        has_icon_col = menu._show_icon and any(it.icon for it in self.items)
-
-        row_y = 0.0
-        for i, item in enumerate(self.items):
-            if row_y >= self.height:
-                break
-            row_h = self._row_height(item)
-
-            # 独立分割项（空标签 + divided）：整行就是一根线
-            if menu._is_divider_item(item):
-                context.draw_rectangle(
-                    Rect(8, row_y + (row_h - 1) / 2, self.width - 16, 1),
-                    fill_color=t.border_secondary,
-                )
-                row_y += row_h
-                continue
-
-            is_active = item.key == menu.active_key
-            is_hovered = i == self.hovered_index and not item.disabled
-
-            # 分割线（divided 项顶部，首行不画）
-            if item.divided and i > 0:
-                context.draw_rectangle(
-                    Rect(8, row_y, self.width - 16, 1),
-                    fill_color=t.border_secondary,
-                )
-
-            # 选中项 primary_bg / hover fill_tertiary（antd 语义）
-            if is_active or is_hovered:
-                context.draw_rectangle(
-                    Rect(4, row_y + 1, self.width - 8, row_h - 2),
-                    fill_color=t.primary_bg if is_active else t.fill_tertiary,
-                    radius=panel_radius,
-                )
-
-            if item.disabled:
-                color_obj = t.text_disabled
-            elif is_active or is_hovered:
-                color_obj = t.primary
-            else:
-                color_obj = t.text
-
-            content_x = _BAR_ITEM_PAD_X
-            if item.icon and menu._show_icon:
-                menu._render_menu_icon(
-                    context,
-                    item.icon,
-                    content_x,
-                    row_y + (row_h - font_size) / 2,
-                    font_size + 4,
-                    font_size,
-                    font,
-                    color_obj,
-                    parent=self,
-                )
-            if has_icon_col:
-                # 有图标列时无图标项对齐文字（与垂直模式一致）
-                content_x += font_size + 4 + 6
-
-            context.draw_text(
-                item.label,
-                Rect(
-                    content_x,
-                    row_y + (row_h - font_size) / 2,
-                    menu._label_width(item.label) + 6,
-                    font_size,
-                ),
-                active_font if is_active else font,
-                color_obj,
-            )
-
-            if item.children:
-                arrow = Right(
-                    size=_ARROW_SIZE,
-                    color=t.text_disabled if item.disabled else t.text,
-                )
-                arrow.parent = self
-                arrow.layout(BoxConstraints.tight(_ARROW_SIZE, _ARROW_SIZE))
-                arrow.set_bounds_internal(
-                    self.width - _BAR_ITEM_PAD_X - _ARROW_SIZE,
-                    row_y + (row_h - _ARROW_SIZE) / 2,
-                    _ARROW_SIZE,
-                    _ARROW_SIZE,
-                )
-                arrow.update_absolute_position()
-                arrow.paint(context)
-
-            row_y += row_h
-
-
-class _MenuPopupController:
-    """菜单多级弹出面板的协调器（非组件）。
-
-    面板本身是独立浮层条目（``_MenuPanelOverlay``），本类只负责：
-
-    - 根面板/级联面板的入栈与出栈；
-    - hover 同步（截断深层、按 hover 行展开下一级）；
-    - 移出所有面板后的延迟关闭（防面板间隙闪烁）。
-    """
-
-    def __init__(self, menu: "Menu"):
-        self._menu = menu
-        self._panels: List[_MenuPanelOverlay] = []
-        self._auto_close_timer_id: Optional[int] = None
-
-    @property
-    def root_panel(self) -> Optional[_MenuPanelOverlay]:
-        return self._panels[0] if self._panels else None
-
-    # ==================== 面板构建 ====================
-
-    def build_root_panel(self, item: "MenuItem") -> _MenuPanelOverlay:
-        """为菜单栏顶级项构建根面板（重置所有级联面板）。"""
-        self.close_all()
-        panel = _MenuPanelOverlay(
-            menu=self._menu,
-            items=item.children or [],
-            parent_item=item,
-            level=0,
-            anchor=self._menu,
-            preferred_side=OverlaySide.BOTTOM,
-            offset=(self._menu._get_popup_anchor_offset(item), _POPUP_GAP),
-            dismiss_on_outside_click=True,
-        )
-        self._panels.append(panel)
-        self._push(panel)
-        return panel
-
-    def sync_subpanels(self, panel: _MenuPanelOverlay, hovered_item: Optional["MenuItem"]) -> bool:
-        """hover 同步级联面板：截断更深层，hover 项有子菜单时向右展开。
-
-        Returns:
-            面板结构是否发生变化（需要重绘）。
-        """
-        try:
-            level = self._panels.index(panel)
-        except ValueError:
-            return False
-        changed = False
-        while len(self._panels) > level + 1:
-            self._dispose_panel(self._panels.pop())
-            changed = True
-        if hovered_item is not None and hovered_item.children:
-            already_open = (
-                level + 1 < len(self._panels)
-                and self._panels[level + 1].parent_item is hovered_item
-            )
-            if not already_open:
-                sub = _MenuPanelOverlay(
-                    menu=self._menu,
-                    items=hovered_item.children,
-                    parent_item=hovered_item,
-                    level=level + 1,
-                    anchor=panel,
-                    preferred_side=OverlaySide.RIGHT,
-                    offset=(_POPUP_GAP, self._row_offset(panel, hovered_item)),
-                    dismiss_on_outside_click=False,
-                )
-                self._panels.append(sub)
-                self._push(sub)
-                changed = True
-        return changed
-
-    def _push(self, panel: _MenuPanelOverlay):
-        root = self._menu.get_root_window()
-        if root is None:
-            return
-        root.overlay_host.adopt(
-            panel,
-            layer="popover",
-            owner=self._menu,
-            placement=panel.overlay_placement,
-            dismiss_on_outside_click=panel.overlay_dismiss_on_outside_click,
-        )
-
-    def _dispose_panel(self, panel: _MenuPanelOverlay):
-        root = self._menu.get_root_window()
-        if root is not None:
-            root.overlay_host.dispose(panel)
-
-    @staticmethod
-    def _row_offset(panel: _MenuPanelOverlay, item: "MenuItem") -> float:
-        for i, it in enumerate(panel.items):
-            if it is item:
-                return panel._row_top(i)
-        return 0.0
-
-    # ==================== 查询 / 关闭 ====================
-
-    def level_of(self, panel: _MenuPanelOverlay) -> int:
-        try:
-            return self._panels.index(panel)
-        except ValueError:
-            return -1
-
-    def point_in_panels(self, x: float, y: float, min_level: int = 0) -> bool:
-        return any(p.level >= min_level and p.contains(x, y) for p in self._panels)
-
-    def point_in_bar(self, x: float, y: float) -> bool:
-        return self._menu.hit_test(x, y)
-
-    def close_all(self):
-        self.cancel_auto_close()
-        while self._panels:
-            self._dispose_panel(self._panels.pop())
-
-    # ==================== 延迟关闭 ====================
-
-    def schedule_auto_close(self):
-        """鼠标移出所有浮层区域后延迟关闭（鼠标在面板间隙穿越时不闪烁）。"""
-        if self._auto_close_timer_id is not None:
-            return
-        root = self._menu.get_root_window()
-        if root is None:
-            return
-        self._auto_close_timer_id = root.timer_manager.set_timer(
-            self._auto_close_tick, _AUTO_CLOSE_DELAY_MS
-        )
-
-    def cancel_auto_close(self):
-        if self._auto_close_timer_id is not None:
-            root = self._menu.get_root_window()
-            if root is not None:
-                root.timer_manager.kill_timer(self._auto_close_timer_id)
-            self._auto_close_timer_id = None
-
-    def _auto_close_tick(self):
-        self._auto_close_timer_id = None
-        if self._menu._popup_open:
-            self._menu._close_popup()
+# 菜单栏布局常量（逻辑像素）
+_BAR_PAD_X = 8.0
+_BAR_GAP = 4.0
+_BAR_ITEM_MIN_W = 40.0
+_AUTO_CLOSE_DELAY_MS = 250
 
 
 class Menu(Component):
@@ -710,7 +196,7 @@ class Menu(Component):
         self._on_open_change = on_open_change
         # 水平模式弹出子菜单浮层状态
         self._popup_open = False
-        self._overlay: Optional[_MenuPopupController] = None
+        self._overlay: Optional[MenuPanelController] = None
 
         # _children 覆盖基类实例属性（组合式子组件管理，与基类 _children 冲突故直接赋值）
         self._children = list(children) if children else []
@@ -1052,9 +538,9 @@ class Menu(Component):
             width += _ARROW_SIZE + 8
         return max(width, 120.0)
 
-    def _ensure_popup_overlay(self) -> "_MenuPopupController":
+    def _ensure_popup_overlay(self) -> "MenuPanelController":
         if self._overlay is None:
-            self._overlay = _MenuPopupController(self)
+            self._overlay = MenuPanelController(self)
         return self._overlay
 
     def _open_popup(self, item: MenuItem):
@@ -1071,7 +557,18 @@ class Menu(Component):
             controller.cancel_auto_close()
             return
         self._popup_open = True
-        controller.build_root_panel(item)
+        placement = OverlayPlacement(
+            anchor=self,
+            preferred_side=OverlaySide.BOTTOM,
+            offset=(self._get_popup_anchor_offset(item), _POPUP_GAP),
+            margin=_WINDOW_MARGIN,
+        )
+        controller.build_root_panel(
+            item.children or [],
+            item,
+            placement,
+            dismiss_on_outside_click=True,
+        )
         if self._on_open_change:
             self._on_open_change(item.key, True)
         self.request_repaint()
@@ -1082,7 +579,11 @@ class Menu(Component):
             return
         controller = self._overlay
         root_item_key = ""
-        if controller is not None and controller.root_panel is not None:
+        if (
+            controller is not None
+            and controller.root_panel is not None
+            and controller.root_panel.parent_item is not None
+        ):
             root_item_key = controller.root_panel.parent_item.key
         self._popup_open = False
         if controller is not None:
@@ -1092,9 +593,53 @@ class Menu(Component):
             self._on_open_change(root_item_key, False)
         self.request_repaint()
 
+    # ==================== MenuPanelHost 协议 ====================
+
+    def menu_is_open(self) -> bool:
+        return self._popup_open
+
+    def menu_item_height(self) -> float:
+        return self._get_item_height()
+
+    def menu_panel_width(self, items: List[MenuItem]) -> float:
+        return self._get_popup_width(items)
+
+    def menu_label_width(self, label: str) -> float:
+        return self._label_width(label)
+
+    def menu_show_icon(self) -> bool:
+        return self._show_icon
+
+    def menu_active_key(self) -> str:
+        return self.active_key
+
+    def menu_controller(self) -> Optional["MenuPanelController"]:
+        return self._overlay
+
+    def menu_on_panel_hover(self, panel: "MenuPanel", item: Optional[MenuItem]) -> None:
+        self._on_panel_hover(panel, item)
+
+    def menu_on_panel_leave(self, panel: "MenuPanel", x: float, y: float) -> None:
+        self._on_panel_leave(panel, x, y)
+
+    def menu_select_leaf(self, key: str) -> None:
+        self._select_leaf(key)
+
+    def menu_close_panels(self) -> None:
+        self._close_popup()
+
+    def menu_outside_press(self, x: float, y: float) -> None:
+        self._on_popup_outside_press(x, y)
+
+    def menu_point_in_trigger(self, x: float, y: float) -> bool:
+        return self.hit_test(x, y)
+
+    def menu_panel_owner(self) -> Component:
+        return self
+
     # ==================== 面板交互协调 ====================
 
-    def _on_panel_hover(self, panel: "_MenuPanelOverlay", item: Optional[MenuItem]):
+    def _on_panel_hover(self, panel: "MenuPanel", item: Optional[MenuItem]):
         """面板内 hover：更新菜单栏高亮并同步级联面板。"""
         controller = self._overlay
         if controller is None or not self._popup_open:
@@ -1107,7 +652,7 @@ class Menu(Component):
         if controller.sync_subpanels(panel, item):
             self.request_repaint()
 
-    def _on_panel_leave(self, panel: "_MenuPanelOverlay", x: float, y: float):
+    def _on_panel_leave(self, panel: "MenuPanel", x: float, y: float):
         """面板 mouseleave：移入更深面板时保留父行高亮，移出全部区域后延迟关闭。"""
         controller = self._overlay
         if controller is None or not self._popup_open:

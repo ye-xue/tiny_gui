@@ -13,6 +13,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import control_metrics
+from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputType
@@ -442,6 +443,7 @@ class Input(Component):
         self.on(EventType.MOUSE_DOUBLE_CLICK, lambda e: self._handle_double_click(e))
         self.on(EventType.MOUSE_TRIPLE_CLICK, lambda e: self._handle_triple_click(e))
         self.on(EventType.MOUSE_WHEEL, lambda e: self._handle_mouse_wheel(e))
+        self.on(EventType.CONTEXT_MENU, lambda e: self._handle_context_menu(e))
         self.on(EventType.FOCUS_IN, lambda e: self._on_focus_internal())
         self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_internal())
 
@@ -692,13 +694,9 @@ class Input(Component):
                     new_pos = self._get_cursor_pos_from_x(rel_x)
 
                 if button == "right":
-                    window = self.get_root_window()
-                    if not self.has_selection():
-                        self.cursor_pos = new_pos
-                    focus_manager = window.focus_manager if window else None
-                    if focus_manager:
-                        focus_manager.request_focus(self)
-                elif shift and self.focused:
+                    # 右键的选区保留 + 菜单由 CONTEXT_MENU 事件统一处理
+                    return
+                if shift and self.focused:
                     if not self.has_selection():
                         self.selection_start = self.cursor_pos
                     self.selection_end = new_pos
@@ -731,6 +729,44 @@ class Input(Component):
                         focus_manager.clear_focus()
                 elif self.focused:
                     self._on_blur_internal()
+
+    def _handle_context_menu(self, event):
+        """右键菜单：剪切/复制/粘贴/全选/撤销/重做（保持选区，不抢焦点）。"""
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
+            return
+        if not self.hit_test(event.mouse.x, event.mouse.y):
+            return
+
+        rel_x, rel_y = event.local_x, event.local_y
+        new_pos = (
+            self._get_cursor_pos_from_xy(rel_x, rel_y)
+            if self.multiline
+            else self._get_cursor_pos_from_x(rel_x)
+        )
+        window = self.get_root_window()
+        if not self.has_selection():
+            self.cursor_pos = new_pos
+        focus_manager = window.focus_manager if window else None
+        if focus_manager:
+            focus_manager.request_focus(self)
+
+        show_text_context_menu(
+            self,
+            event.mouse.x,
+            event.mouse.y,
+            TextContextMenuActions(
+                copy=self._copy_to_clipboard,
+                has_selection=self.has_selection,
+                select_all=self._select_all,
+                cut=self._cut_to_clipboard,
+                paste=self._paste_from_clipboard,
+                undo=self._undo,
+                redo=self._redo,
+                can_cut=lambda: not self.readonly,
+                can_paste=lambda: not self.readonly,
+            ),
+        )
+        event.stop_propagation()
 
     def _handle_mouse_move(self, event):
         if hasattr(event, "mouse") and event.mouse:

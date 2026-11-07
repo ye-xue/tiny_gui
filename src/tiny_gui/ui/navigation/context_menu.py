@@ -5,26 +5,24 @@
 - 菜单是 ``popover`` 层的浮层条目，以请求点为锚，不进入目标组件子树；
 - 打开时按窗口边缘自动翻转 / 夹取；
 - 点击外部关闭并消费该次点击（菜单是模态式临时浮层）；
-- 打开时接管焦点，↑ / ↓ / Enter / Esc 直接作用于菜单，关闭后焦点归还；
-- 仅支持单层菜单项（``MenuItem.children`` 暂不支持，传入即报错）。
+- 默认打开时接管焦点，↑ / ↓ / Enter / Esc 直接作用于菜单，关闭后焦点归还；
+  ``take_focus=False`` 时保持调用方焦点（文本菜单保留选区），键盘走宿主捕获阶段；
+- 支持 ``MenuItem.children`` 级联子菜单（鼠标悬停 / 点击 / → 展开，← 收起）。
 
-组件本身只负责“一次菜单面板”的展示与交互；创建 / 销毁 / 替换由
-``ContextMenuService`` 统一管理。
+组件本身即根菜单面板；创建 / 销毁 / 替换由 ``ContextMenuService`` 统一管理。
 """
 
 from typing import Callable, List, Optional, Sequence, Tuple
 
-from ...core import Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
-from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import context_menu_metrics
-from ..core import BoxConstraints, Component
-from ..overlay.component import OverlayComponent
+from ..core import Component
 from ..overlay.placement import OverlayPlacement, OverlaySide
-from .menu import DIVIDER_HEIGHT, MenuItem, is_divider_item, render_menu_icon
+from ._menu_items import MenuItem, is_divider_item
+from ._menu_panel import MenuPanel, MenuPanelController
 
 # 图标槽位 = 字号 + 4（与 Menu 行布局一致）
 _ICON_SLOT_EXTRA = 4.0
@@ -33,12 +31,8 @@ _ICON_GAP = 6.0
 _LABEL_TRAILING = 8.0
 
 
-class ContextMenu(OverlayComponent):
-    """单层上下文菜单面板（由 ``window.context_menu`` 创建与销毁）。
-
-    公开行为入口只有 ``window.context_menu.show(...)``；直接实例化后需要自行
-    adopt / 销毁，通常不推荐。
-    """
+class ContextMenu(MenuPanel):
+    """上下文菜单根面板（由 ``window.context_menu`` 创建与销毁）。"""
 
     default_layer = "popover"
 
@@ -50,51 +44,47 @@ class ContextMenu(OverlayComponent):
         items: Sequence[MenuItem],
         on_select: Optional[Callable[[str], None]] = None,
         on_close: Optional[Callable[[], None]] = None,
+        take_focus: bool = True,
         **kwargs,
     ) -> None:
         """
         Args:
-            items: 菜单项（``MenuItem``）；控件在打开时求值，菜单期间保持静态。
+            items: 菜单项（``MenuItem``，支持 ``children`` 级联子菜单）。
             on_select: 选中叶子项回调，接收 ``MenuItem.key``。
             on_close: 菜单关闭回调（外点 / Esc / 选中项 / 主动 close 均触发一次）。
+            take_focus: 打开时是否接管焦点。文本编辑类菜单传 False，避免
+                FOCUS_OUT 清空选择；键盘导航改由 OverlayHost 捕获阶段处理。
         """
-        super().__init__(**kwargs)
         if not items:
             raise ValueError("ContextMenu requires at least one item")
-        nested = [item.key for item in items if item.children]
-        if nested:
-            raise ValueError(f"ContextMenu does not support nested items yet: {nested}")
 
-        # 构造后不可见：由 adopt(show=True) 的可见性切换触发 show() / _on_show，
-        # 保证窗口级输入注册与焦点接管发生在组件挂到层之后。
-        self._visible = False
-
-        self._items: List[MenuItem] = list(items)
+        # 宿主状态必须先于 MenuPanel.__init__ 就绪（host=self）
         self._on_select = on_select
         self._on_close = on_close
-        self._hovered_index = -1
+        self._take_focus = take_focus
         self._closed = False
         self._input_target: Optional[Component] = None
         self._previous_focus: Optional[Component] = None
+        self._overlay: Optional[MenuPanelController] = None
 
-        # 外点关闭并消费该次点击：与原生菜单 / Flutter barrier 一致，
-        # 避免“关菜单的同一次点击又触发下层交互”。
-        self.overlay_dismiss_on_outside_click = True
+        super().__init__(
+            host=self,
+            items=list(items),
+            parent_item=None,
+            level=0,
+            placement=self._default_placement(),
+            dismiss_on_outside_click=True,
+        )
         self.overlay_consume_outside_press = True
 
-        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel)
+        self._overlay = MenuPanelController(self, dispose_root=False)
+        self._overlay.attach_root_panel(self)
+
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.CONTEXT_MENU, self._handle_context_menu)
         self.on(EventType.FOCUS_OUT, self._handle_focus_out)
 
     # ==================== 配置 ====================
-
-    @property
-    def items(self) -> List[MenuItem]:
-        return self._items
 
     @property
     def on_select(self) -> Optional[Callable[[str], None]]:
@@ -106,101 +96,77 @@ class ContextMenu(OverlayComponent):
 
     def place_at(self, x: float, y: float) -> None:
         """以窗口客户区坐标点 ``(x, y)`` 为锚点设置放置描述（show 前调用）。"""
-        point_x = float(x)
-        point_y = float(y)
+        self.overlay_placement = _point_placement(x, y, self.VIEWPORT_MARGIN)
 
-        def _point_rect() -> Tuple[float, float, float, float]:
-            return (point_x, point_y, 0.0, 0.0)
+    def _default_placement(self) -> OverlayPlacement:
+        return _point_placement(0.0, 0.0, self.VIEWPORT_MARGIN)
 
-        self.overlay_placement = OverlayPlacement(
-            anchor=None,
-            anchor_rect_provider=_point_rect,
-            preferred_side=OverlaySide.BOTTOM,
-            offset=(0.0, 0.0),
-            margin=self.VIEWPORT_MARGIN,
-            cross_axis_align="start",
-        )
+    # ==================== MenuPanelHost 协议 ====================
 
-    # ==================== 尺寸 ====================
+    def menu_is_open(self) -> bool:
+        return self.visible
 
-    def _item_height(self) -> float:
+    def menu_item_height(self) -> float:
         return float(context_menu_metrics()["item_height"])
 
-    def _row_height(self, item: MenuItem) -> float:
-        return DIVIDER_HEIGHT if is_divider_item(item) else self._item_height()
-
-    def _label_width(self, label: str) -> float:
-        return estimate_text_width(label, theme_manager.current_theme.font_size_base)
-
-    def _has_icon_column(self) -> bool:
-        return any(item.icon for item in self._items)
-
-    def get_preferred_size(self) -> Tuple[float, float]:
+    def menu_panel_width(self, items: List[MenuItem]) -> float:
         metrics = context_menu_metrics()
         font_size = theme_manager.current_theme.font_size_base
-        label_width = max((self._label_width(item.label) for item in self._items), default=0.0)
+        label_width = max((self.menu_label_width(item.label) for item in items), default=0.0)
         width = float(metrics["padding_x"]) * 2 + label_width + _LABEL_TRAILING
-        if self._has_icon_column():
+        if any(item.icon for item in items):
             width += font_size + _ICON_SLOT_EXTRA + _ICON_GAP
-        width = max(width, float(metrics["min_width"]))
-        height = sum(self._row_height(item) for item in self._items)
-        return (width, height)
+        return max(width, float(metrics["min_width"]))
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-        self.width, self.height = constraints.constrain(pref_w, pref_h)
-        return (self.width, self.height)
+    def menu_label_width(self, label: str) -> float:
+        return estimate_text_width(label, theme_manager.current_theme.font_size_base)
 
-    # ==================== 命中 ====================
+    def menu_show_icon(self) -> bool:
+        return True
 
-    def _row_at(self, local_y: float) -> int:
-        if local_y < 0 or local_y >= self.height:
-            return -1
-        top = 0.0
-        for index, item in enumerate(self._items):
-            row_height = self._row_height(item)
-            if top <= local_y < top + row_height:
-                return index
-            top += row_height
-        return -1
+    def menu_active_key(self) -> str:
+        return ""
 
-    @staticmethod
-    def _is_selectable(item: MenuItem) -> bool:
-        return not item.disabled and not is_divider_item(item)
+    def menu_controller(self) -> Optional[MenuPanelController]:
+        return self._overlay
 
-    # ==================== 输入 ====================
-
-    def _handle_mouse_move(self, event) -> None:
-        if not hasattr(event, "mouse") or not event.mouse:
-            return
-        index = self._row_at(event.local_y)
-        item = self._items[index] if index >= 0 else None
-        hovered = index if item is not None and self._is_selectable(item) else -1
-        if hovered != self._hovered_index:
-            self._hovered_index = hovered
+    def menu_on_panel_hover(self, panel: MenuPanel, item: Optional[MenuItem]) -> None:
+        controller = self._overlay
+        if controller is not None and controller.sync_subpanels(panel, item):
             self.request_repaint()
-        self.set_cursor(CursorType.HAND if hovered >= 0 else CursorType.ARROW)
 
-    def _handle_mouse_leave(self, event) -> None:
-        if self._hovered_index >= 0:
-            self._hovered_index = -1
-            self.request_repaint()
-        self.set_cursor(CursorType.ARROW)
+    def menu_on_panel_leave(self, panel: MenuPanel, x: float, y: float) -> None:
+        # 原生右键菜单：鼠标移出面板不自动关闭
+        pass
 
-    def _handle_mouse_down(self, event) -> None:
-        # 面板内按下由面板消费，避免冒泡到下层内容
-        event.stop_propagation()
-        if not hasattr(event, "mouse") or not event.mouse:
-            return
-        if getattr(event.mouse, "button", "left") != "left":
-            return
-        index = self._row_at(event.local_y)
-        if index < 0:
-            return
-        self._activate(index)
+    def menu_select_leaf(self, key: str) -> None:
+        self._select_leaf(key)
 
-    def _handle_focus_out(self, event) -> None:
-        # Tab / 程序化焦点转移：菜单失去焦点即关闭，避免“可见但键盘失效”的僵尸菜单
+    def menu_close_panels(self) -> None:
+        self._close_popup()
+
+    def menu_outside_press(self, x: float, y: float) -> None:
+        self.hide()
+
+    def menu_point_in_trigger(self, x: float, y: float) -> bool:
+        return False
+
+    def menu_panel_owner(self) -> Component:
+        return self
+
+    # ==================== 选择 / 关闭 ====================
+
+    def _select_leaf(self, key: str) -> None:
+        callback = self._on_select
+        # 先关菜单再执行动作：动作可能打开对话框 / 销毁声明组件
+        self._close_popup()
+        if callback is not None:
+            callback(key)
+
+    def _close_popup(self) -> None:
+        controller = self._overlay
+        if controller is not None:
+            controller.close_all()
         self.hide()
 
     def _handle_context_menu(self, event) -> None:
@@ -208,10 +174,16 @@ class ContextMenu(OverlayComponent):
         self.hide()
         event.stop_propagation()
 
-    def _handle_mouse_wheel(self, event) -> None:
-        if self.visible:
-            self.hide()
-            event.stop_propagation()
+    def _handle_focus_out(self, event) -> None:
+        # Tab / 程序化焦点转移：菜单失去焦点即关闭，避免“可见但键盘失效”的僵尸菜单
+        self.hide()
+
+    # ==================== 键盘导航 ====================
+
+    def _active_panel(self) -> MenuPanel:
+        controller = self._overlay
+        deepest = controller.deepest_panel if controller is not None else None
+        return deepest if deepest is not None else self
 
     def _handle_key_down(self, event) -> None:
         if not self.visible:
@@ -221,52 +193,84 @@ class ContextMenu(OverlayComponent):
         if key_name in ("ArrowDown", "ArrowUp"):
             self._move_hover(1 if key_name == "ArrowDown" else -1)
             event.stop_propagation()
+        elif key_name == "ArrowRight":
+            self._open_hovered_submenu()
+            event.stop_propagation()
+        elif key_name == "ArrowLeft":
+            self._close_deepest_panel()
+            event.stop_propagation()
         elif key_name == "Enter":
-            if self._hovered_index >= 0:
-                self._activate(self._hovered_index)
+            self._activate_hovered()
             event.stop_propagation()
         elif key_name == "Escape":
-            self.hide()
+            self._close_popup()
             event.stop_propagation()
 
-    def _handle_global_wheel(self, event) -> None:
-        if not self.visible:
-            return
-        self.hide()
-        event.stop_propagation()
-
     def _move_hover(self, delta: int) -> None:
-        if not self._items:
+        panel = self._active_panel()
+        if not panel.items:
             return
-        count = len(self._items)
-        index = self._hovered_index
+        count = len(panel.items)
+        index = panel.hovered_index
         for _ in range(count):
             if index < 0:
                 index = 0 if delta > 0 else count - 1
             else:
                 index = (index + delta) % count
-            if self._is_selectable(self._items[index]):
-                self._hovered_index = index
-                self.request_repaint()
+            item = panel.items[index]
+            if not item.disabled and not is_divider_item(item):
+                panel.hovered_index = index
+                panel.request_repaint()
                 return
 
-    def _activate(self, index: int) -> None:
-        if not (0 <= index < len(self._items)):
+    def _activate_hovered(self) -> None:
+        panel = self._active_panel()
+        index = panel.hovered_index
+        if index < 0 or index >= len(panel.items):
             return
-        item = self._items[index]
-        if not self._is_selectable(item):
+        item = panel.items[index]
+        if item.disabled or is_divider_item(item):
             return
-        callback = self._on_select
-        # 先关菜单再执行动作：动作可能打开对话框 / 销毁声明组件
-        self.hide()
-        if callback is not None:
-            callback(item.key)
+        if item.children:
+            self._open_hovered_submenu()
+        else:
+            self._select_leaf(item.key)
+
+    def _open_hovered_submenu(self) -> None:
+        panel = self._active_panel()
+        index = panel.hovered_index
+        if index < 0 or index >= len(panel.items):
+            return
+        item = panel.items[index]
+        if item.disabled or not item.children:
+            return
+        controller = self._overlay
+        if controller is None:
+            return
+        controller.sync_subpanels(panel, item)
+        subpanel = controller.deepest_panel
+        if subpanel is not None and subpanel is not panel:
+            self._focus_first(subpanel)
+
+    def _focus_first(self, panel: MenuPanel) -> None:
+        for index, item in enumerate(panel.items):
+            if not item.disabled and not is_divider_item(item):
+                panel.hovered_index = index
+                panel.request_repaint()
+                return
+
+    def _close_deepest_panel(self) -> None:
+        controller = self._overlay
+        if controller is not None:
+            controller.close_deepest()
 
     # ==================== 生命周期 ====================
 
     def on_unmount(self):
         self._unregister_global_wheel()
         self._restore_focus()
+        if self._overlay is not None:
+            self._overlay.close_all()
         super().on_unmount()
 
     def _global_input_target(self) -> Optional[Component]:
@@ -274,12 +278,13 @@ class ContextMenu(OverlayComponent):
         return getattr(root, "overlay_host", None) if root is not None else None
 
     def _register_global_wheel(self) -> None:
-        """滚轮在任意内容上滚动都收起菜单（键盘由菜单自身焦点接管）。"""
+        """窗口级捕获：滚轮收起菜单；未接管焦点时键盘导航也走这里。"""
         target = self._global_input_target()
         if target is None or self._input_target is target:
             return
         self._unregister_global_wheel()
         target.on(EventType.MOUSE_WHEEL, self._handle_global_wheel, capture=True)
+        target.on(EventType.KEY_DOWN, self._handle_key_down, capture=True)
         self._input_target = target
 
     def _unregister_global_wheel(self) -> None:
@@ -287,9 +292,16 @@ class ContextMenu(OverlayComponent):
         if target is None:
             return
         target.off(EventType.MOUSE_WHEEL, self._handle_global_wheel, capture=True)
+        target.off(EventType.KEY_DOWN, self._handle_key_down, capture=True)
         self._input_target = None
 
-    def _take_focus(self) -> None:
+    def _handle_global_wheel(self, event) -> None:
+        if not self.visible:
+            return
+        self._close_popup()
+        event.stop_propagation()
+
+    def _take_over_focus(self) -> None:
         """菜单打开时接管焦点（原生菜单语义），关闭后归还。"""
         root = self.get_root_window()
         focus_manager = getattr(root, "focus_manager", None) if root is not None else None
@@ -314,106 +326,41 @@ class ContextMenu(OverlayComponent):
 
     def _on_show(self):
         self._closed = False
+        if self._overlay is not None and not self._overlay.panels:
+            self._overlay.attach_root_panel(self)
         self._register_global_wheel()
-        self._take_focus()
+        if self._take_focus:
+            self._take_over_focus()
 
     def _on_hide(self):
         if self._closed:
             return
         self._closed = True
+        if self._overlay is not None:
+            self._overlay.close_all()
         self._unregister_global_wheel()
         self._restore_focus()
-        self._hovered_index = -1
         self.set_cursor(CursorType.ARROW)
         callback = self._on_close
         if callback is not None:
             callback()
 
-    # ==================== 渲染 ====================
 
-    def render(self, context: IGraphicsContext):
-        t = theme_manager.current_theme
-        font_size = t.font_size_base
-        font = Font(size=font_size)
-        metrics = context_menu_metrics()
-        padding_x = float(metrics["padding_x"])
-        panel_radius = t.border_radius_sm
+def _point_placement(x: float, y: float, margin: float) -> OverlayPlacement:
+    point_x = float(x)
+    point_y = float(y)
 
-        context.draw_rectangle(
-            Rect(0, 0, self.width, self.height),
-            fill_color=t.bg_elevated,
-            border_color=t.border_secondary,
-            border_width=1,
-            radius=panel_radius,
-        )
+    def _point_rect() -> Tuple[float, float, float, float]:
+        return (point_x, point_y, 0.0, 0.0)
 
-        has_icon_column = self._has_icon_column()
-        row_y = 0.0
-        for index, item in enumerate(self._items):
-            if row_y >= self.height:
-                break
-            row_height = self._row_height(item)
-
-            # 独立分割项（空标签 + divided）：整行就是一根线
-            if is_divider_item(item):
-                context.draw_rectangle(
-                    Rect(8, row_y + (row_height - 1) / 2, self.width - 16, 1),
-                    fill_color=t.border_secondary,
-                )
-                row_y += row_height
-                continue
-
-            # 分割线（divided 项顶部，首行不画）
-            if item.divided and index > 0:
-                context.draw_rectangle(
-                    Rect(8, row_y, self.width - 16, 1),
-                    fill_color=t.border_secondary,
-                )
-
-            is_hovered = index == self._hovered_index and self._is_selectable(item)
-            if is_hovered:
-                context.draw_rectangle(
-                    Rect(4, row_y + 1, self.width - 8, row_height - 2),
-                    fill_color=t.fill_tertiary,
-                    radius=panel_radius,
-                )
-
-            if item.disabled:
-                text_color = t.text_disabled
-            elif is_hovered:
-                text_color = t.primary
-            else:
-                text_color = t.text
-
-            content_x = padding_x
-            if item.icon:
-                icon_size = font_size + _ICON_SLOT_EXTRA
-                render_menu_icon(
-                    context,
-                    item.icon,
-                    content_x,
-                    row_y + (row_height - icon_size) / 2,
-                    icon_size,
-                    icon_size,
-                    font,
-                    text_color,
-                    host=self,
-                )
-            if has_icon_column:
-                content_x += font_size + _ICON_SLOT_EXTRA + _ICON_GAP
-
-            context.draw_text(
-                item.label,
-                Rect(
-                    content_x,
-                    row_y + (row_height - font_size) / 2,
-                    max(0.0, self.width - content_x - padding_x),
-                    font_size,
-                ),
-                font,
-                text_color,
-            )
-            row_y += row_height
+    return OverlayPlacement(
+        anchor=None,
+        anchor_rect_provider=_point_rect,
+        preferred_side=OverlaySide.BOTTOM,
+        offset=(0.0, 0.0),
+        margin=margin,
+        cross_axis_align="start",
+    )
 
 
 __all__ = ["ContextMenu"]

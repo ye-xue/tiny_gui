@@ -26,8 +26,7 @@ from ..display.icon import Icon
 from ..display.icons import ClockCircle
 from ..enums import ComponentSize
 from ..layouts import Container
-from ..overlay.component import OverlayComponent
-from ..overlay.placement import OverlayPlacement, OverlaySide
+from ..overlay.anchored_panel import AnchoredPanel
 from ._trigger import ThemeListenerMixin
 from .input import Input
 
@@ -84,26 +83,22 @@ def parse_with_format(text: str, fmt: str, fallbacks: Sequence[str] = ()) -> Opt
     return None
 
 
-class _PickerOverlay(OverlayComponent):
+class _PickerOverlay(AnchoredPanel):
     """选择器锚定浮层：面板参与正常 layout pass，点击面板外关闭。
 
     面板尺寸由内容 + 约束决定（不再读取 root 尺寸手工定位）；
     翻转 / 夹取 / resize 跟随由 ``OverlayPlacement`` 统一解析。
     """
 
-    # 选择器显式 adopt/release（与触发器焦点/面板显隐联动），不使用默认层
-    default_layer = None
-
     def __init__(self, picker: "_BasePicker"):
-        super().__init__()
-        self._picker = picker
-        self.overlay_placement = OverlayPlacement(
+        super().__init__(
+            picker,
             anchor=picker,
-            preferred_side=OverlaySide.BOTTOM,
-            offset=(0.0, float(picker.GAP)),
+            gap=float(picker.GAP),
             margin=float(picker.PANEL_MARGIN),
+            dismiss_on_outside_click=True,
         )
-        self.overlay_dismiss_on_outside_click = True
+        self._picker = picker
 
     def _on_overlay_outside_press(self, x: float, y: float):
         self._picker._handle_outside_press(x, y)
@@ -490,17 +485,10 @@ class _BasePicker(ThemeListenerMixin):
         self._panel_visible = True
         overlay = self._ensure_overlay()
         self._rebuild_panel()
+        overlay.open_panel()
         root = self.get_root_window()
-        if root is not None:
-            root.overlay_host.adopt(
-                overlay,
-                layer="popover",
-                owner=self,
-                placement=overlay.overlay_placement,
-                dismiss_on_outside_click=True,
-            )
-            if self._trigger_input is not None:
-                root.focus_manager.request_focus(self._trigger_input)
+        if root is not None and self._trigger_input is not None:
+            root.focus_manager.request_focus(self._trigger_input)
         self.request_repaint()
 
     def _hide_panel(self):
@@ -510,9 +498,8 @@ class _BasePicker(ThemeListenerMixin):
         # 先落值再出层：提交时不再重建即将 release 的面板
         self._commit_edit()
         self.set_cursor(CursorType.ARROW)
-        root = self.get_root_window()
-        if root is not None and self._overlay is not None:
-            root.overlay_host.release(self._overlay)
+        if self._overlay is not None:
+            self._overlay.close()
         self._on_panel_closed()
         self.request_repaint()
 
@@ -578,9 +565,7 @@ class _BasePicker(ThemeListenerMixin):
             host.off(EventType.MOUSE_DOWN, self._handle_global_mouse_down, capture=True)
         overlay = self._overlay
         if overlay is not None:
-            root = self.get_root_window()
-            if root is not None:
-                root.overlay_host.dispose(overlay)
+            overlay.dispose_panel()
             self._overlay = None
         self._panel_visible = False
         super().on_unmount()

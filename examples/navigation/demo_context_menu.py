@@ -6,7 +6,7 @@ ContextMenu 右键菜单演示
 演示内容：
 1. 区域右键 - 在区域内任意位置右键，菜单以鼠标点为锚弹出
 2. 指定位置 - 按钮在自身下方 / 窗口右下角打开菜单（边缘自动翻转、夹取）
-3. 菜单项状态 - 图标、禁用项、分割线（当前版本仅支持单层菜单）
+3. 菜单项状态 - 图标、禁用项、分割线、级联子菜单
 4. 交互关闭 - 点击外部 / 滚轮 / Esc 关闭，↑ ↓ + Enter 键盘选择
 """
 
@@ -27,6 +27,15 @@ from tiny_gui.ui import (
 MENU_ITEMS = [
     MenuItem("view", "查看详情", icon="🔍"),
     MenuItem("copy", "复制", icon="📋"),
+    MenuItem(
+        "export",
+        "导出",
+        icon="📤",
+        children=[
+            MenuItem("export_csv", "导出 CSV"),
+            MenuItem("export_json", "导出 JSON"),
+        ],
+    ),
     MenuItem("rename", "重命名", icon="✏"),
     MenuItem("", "", divided=True),
     MenuItem("archive", "归档（禁用项）", disabled=True),
@@ -36,6 +45,9 @@ MENU_ITEMS = [
 ITEM_LABELS = {
     "view": "查看详情",
     "copy": "复制",
+    "export": "导出",
+    "export_csv": "导出 CSV",
+    "export_json": "导出 JSON",
     "rename": "重命名",
     "delete": "删除",
 }
@@ -85,7 +97,7 @@ def create_demo_window():
                     font_size=12,
                 ),
                 Text(
-                    text="点击外部 / 滚轮 / Esc 关闭，支持 ↑ ↓ + Enter",
+                    text="点击外部 / 滚轮 / Esc 关闭；↑ ↓ 选择，→ 展开子菜单",
                     type="info",
                     font_size=12,
                 ),
@@ -119,7 +131,7 @@ def create_demo_window():
             Row(children=[btn_near, SizedBox(width=12), btn_corner]),
             SizedBox(height=4),
             Text(text="2  菜单项状态", font_size=18, bold=True),
-            Text(text="支持图标、禁用项、分割线；当前版本仅支持单层菜单", type="info", font_size=12),
+            Text(text="支持图标、禁用项、分割线，以及悬停 / → 展开的级联子菜单", type="info", font_size=12),
             SizedBox(height=8),
             Text(text=create_memo(lambda: f"最近选择：{last_selected()}"), type="success", font_size=13),
         ],
@@ -137,8 +149,8 @@ if __name__ == "__main__":
     print("演示内容：")
     print("  1. 区域内右键：菜单以鼠标点为锚弹出")
     print("  2. 按钮下方 / 窗口右下角打开：边缘自动翻转与夹取")
-    print("  3. 菜单项：图标 / 禁用项 / 分割线")
-    print("  4. 关闭与键盘：外点 / 滚轮 / Esc 关闭，↑ ↓ + Enter 选择")
+    print("  3. 菜单项：图标 / 禁用项 / 分割线 / 级联子菜单")
+    print("  4. 关闭与键盘：外点 / 滚轮 / Esc 关闭，↑ ↓ 选择，→ 展开子菜单")
     print()
     print("=" * 70)
     print()

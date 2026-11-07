@@ -18,6 +18,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._semantic_colors import resolve_type_color
+from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType, ScrollbarMode, ScrollDirection
@@ -191,6 +192,7 @@ class Console(Component):
             self.on(EventType.MOUSE_DOUBLE_CLICK, self._on_double_click)
             self.on(EventType.MOUSE_TRIPLE_CLICK, self._on_triple_click)
             self.on(EventType.KEY_DOWN, self._on_key_down)
+            self.on(EventType.CONTEXT_MENU, self._on_context_menu)
 
         window = self.get_root_window()
         if window is not None:
@@ -426,10 +428,7 @@ class Console(Component):
         self._auto_scroll = False
         self._user_scrolled = True
 
-        if button == "right":
-            if self.has_selection():
-                self._copy_to_clipboard()
-        else:
+        if button != "right":
             pos = self._get_char_index_from_xy(lx, ly)
             self._is_dragging = True
             self.selection_start = pos
@@ -440,6 +439,22 @@ class Console(Component):
             if window:
                 window.focus_manager.request_mouse_capture(self)
             event.stop_propagation()
+
+    def _on_context_menu(self, event):
+        """右键菜单：复制 / 全选（保持当前选区，不抢焦点）。"""
+        if not self.selectable or not self._hit_test_event(event):
+            return
+        show_text_context_menu(
+            self,
+            event.mouse.x,
+            event.mouse.y,
+            TextContextMenuActions(
+                copy=self._copy_to_clipboard,
+                has_selection=self.has_selection,
+                select_all=self._select_all,
+            ),
+        )
+        event.stop_propagation()
 
     def _on_mouse_move(self, event):
         if not self._is_dragging or not self.selectable:
@@ -531,6 +546,14 @@ class Console(Component):
             from ...platform import get_system
 
             get_system().clipboard.set_text(selected_text)
+
+    def _select_all(self):
+        """全选控制台文本。"""
+        text_len = len(self._get_flat_text())
+        if text_len > 0:
+            self.selection_start = 0
+            self.selection_end = text_len
+            self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300.0, 200.0)

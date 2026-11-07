@@ -19,8 +19,8 @@ from ..display.icon import Icon
 from ..display.icons import Down, Up
 from ..enums import ComponentSize, ScrollbarMode, ScrollPhysics, TooltipPosition
 from ..layouts import Align, Column, Container, Expanded, ListView, SizedBox
-from ..overlay.component import OverlayComponent
-from ..overlay.placement import OverlayPlacement, OverlaySide
+from ..overlay.anchored_panel import AnchoredPanel
+from ..overlay.placement import OverlaySide
 from ._trigger import ThemeListenerMixin, build_trigger
 
 if TYPE_CHECKING:
@@ -46,7 +46,7 @@ class SelectOption:
         return f"SelectOption(label={self.label!r}, value={self.value!r})"
 
 
-class _SelectOverlay(OverlayComponent):
+class _SelectOverlay(AnchoredPanel):
     """
     下拉覆盖层组件（锚定面板）
 
@@ -67,11 +67,15 @@ class _SelectOverlay(OverlayComponent):
             └── ...
     """
 
-    # Select 显式 adopt/release（需要与焦点/过滤框生命周期联动），不使用默认层
-    default_layer = None
-
     def __init__(self, select: "Select"):
-        super().__init__()
+        super().__init__(
+            select,
+            anchor=select,
+            preferred_side=OverlaySide.BOTTOM,
+            gap=float(select.GAP),
+            match_anchor_width=True,
+            dismiss_on_outside_click=True,
+        )
         self._select = select
         self._dropdown_panel: Optional[Container] = None
         self._options_list: Optional[ListView] = None
@@ -81,13 +85,6 @@ class _SelectOverlay(OverlayComponent):
         self._scroll_offset: float = 0.0
         self._last_mouse: Tuple[float, float] = (-1.0, -1.0)  # 窗口坐标（tooltip 锚点）
         self._last_local: Tuple[float, float] = (-1.0, -1.0)  # overlay 局部坐标
-        self.overlay_placement = OverlayPlacement(
-            anchor=select,
-            preferred_side=OverlaySide.BOTTOM,
-            offset=(0.0, float(select.GAP)),
-            match_anchor_width=True,
-        )
-        self.overlay_dismiss_on_outside_click = True
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
@@ -956,14 +953,7 @@ class Select(ThemeListenerMixin):
         self._rebuild_trigger()
         self._rebuild_overlay()
 
-        if root:
-            root.overlay_host.adopt(
-                overlay,
-                layer="popover",
-                owner=self,
-                placement=overlay.overlay_placement,
-                dismiss_on_outside_click=True,
-            )
+        overlay.open_panel()
 
         if root is not None:
             # filterable：打开即可输入过滤（antd 行为）；否则焦点留在 Select 以支持键盘导航
@@ -980,10 +970,9 @@ class Select(ThemeListenerMixin):
         self._filter_text = ""
         self._hide_tooltip()
 
-        root = self.get_root_window()
         overlay = getattr(self, "_overlay", None)
-        if root is not None and overlay is not None:
-            root.overlay_host.release(overlay)
+        if overlay is not None:
+            overlay.close()
 
         if self._filter_input:
             self._filter_input.set_focus(False)
@@ -998,9 +987,7 @@ class Select(ThemeListenerMixin):
         """卸载时销毁下拉浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
         overlay = getattr(self, "_overlay", None)
         if overlay is not None:
-            root = self.get_root_window()
-            if root is not None:
-                root.overlay_host.dispose(overlay)
+            overlay.dispose_panel()
             self._overlay = None
         self._dropdown_open = False
         super().on_unmount()

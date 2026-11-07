@@ -1,7 +1,5 @@
 """统一右键菜单（window.context_menu）行为测试。"""
 
-import pytest
-
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import Button, Column, ContextMenu, Window
 from tiny_gui.ui.navigation.menu import MenuItem
@@ -119,11 +117,11 @@ class TestContextMenuInteraction:
         _handle, menu = _show(window, runner, on_select=selected.append)
 
         runner.press_key(40)  # ArrowDown -> 第一项
-        assert menu._hovered_index == 0
+        assert menu.hovered_index == 0
         runner.press_key(40)  # ArrowDown -> 第二项
-        assert menu._hovered_index == 1
+        assert menu.hovered_index == 1
         runner.press_key(38)  # ArrowUp -> 第一项
-        assert menu._hovered_index == 0
+        assert menu.hovered_index == 0
         runner.press_key(13)  # Enter
 
         assert selected == ["copy"]
@@ -199,10 +197,44 @@ class TestContextMenuLifecycle:
         assert menu.visible is False
         assert getattr(menu, "_overlay_disposed", False) is True
 
-    def test_nested_items_rejected(self, headless_runner):
+    def test_hover_parent_opens_submenu(self, headless_runner):
+        selected = []
+        parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child")])
+        items = [parent, MenuItem("other", "Other")]
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=items, on_select=selected.append)
+
+        px, py = menu.get_absolute_position()
+        runner.move_mouse(px + 10, py + 16)
+        runner.pump_frame()
+
+        sub = menu._overlay.deepest_panel
+        assert sub is not None and sub is not menu
+        assert sub.parent_item is parent
+
+        sx, sy = sub.get_absolute_position()
+        runner.click(sx + 10, sy + 16)
+
+        assert selected == ["child"]
+        assert menu.visible is False
+
+    def test_keyboard_opens_submenu_and_selects(self, headless_runner):
+        selected = []
         parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child")])
         window = Window(title="T", width=400, height=300)
-        headless_runner(window)
+        runner = headless_runner(window)
+        _handle, menu = _show(
+            window,
+            runner,
+            items=[parent, MenuItem("other", "Other")],
+            on_select=selected.append,
+        )
 
-        with pytest.raises(ValueError, match="nested"):
-            window.context_menu.show([parent], x=10, y=10)
+        runner.press_key(40)  # ArrowDown -> parent
+        runner.press_key(39)  # ArrowRight -> 展开子菜单并聚焦首项
+        assert menu._overlay.deepest_panel is not menu
+        runner.press_key(13)  # Enter -> 选中子项
+
+        assert selected == ["child"]
+        assert menu.visible is False
