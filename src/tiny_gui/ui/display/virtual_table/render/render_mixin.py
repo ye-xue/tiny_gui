@@ -1513,6 +1513,8 @@ class VirtualTableRenderMixin:
 
             # 排序指示器
             self._render_sort_indicator(context, col, cx, col_widths[i], header_y, row_height)
+            # 筛选图标（排在排序图标左侧）
+            self._render_filter_indicator(context, col, cx, col_widths[i], header_y, row_height)
 
             cx += col_widths[i]
 
@@ -1524,7 +1526,8 @@ class VirtualTableRenderMixin:
         """获取标题文本（如需省略号截断）"""
         title = col.title
         if self._ellipsis:
-            title = self._truncate_to_width(title, col_width - self._ELLIPSIS_PADDING)
+            padding = self._ELLIPSIS_PADDING + (16.0 if col.filterable else 0.0)
+            title = self._truncate_to_width(title, col_width - padding)
         return title
 
     def _render_single_col_title(
@@ -1557,10 +1560,11 @@ class VirtualTableRenderMixin:
             return
 
         title_text = self._get_title_text(col, col_width)
+        trailing = self._ELLIPSIS_PADDING + (16.0 if col.filterable else 0.0)
         cell_rect = Rect(
             cx + 12,
             header_y + (row_height - theme_manager.current_theme.font_size_base) / 2,
-            col_width - self._ELLIPSIS_PADDING,
+            col_width - trailing,
             theme_manager.current_theme.font_size_base,
         )
         context.draw_text(title_text, cell_rect, font, text_color)
@@ -1631,6 +1635,54 @@ class VirtualTableRenderMixin:
                 num_font,
                 primary,
             )
+
+    def _filter_icon_rect(
+        self: "VirtualTableHost",
+        col: TableColumn,
+        cx: float,
+        col_width: float,
+        header_y: float,
+        row_height: float,
+    ) -> Optional[Tuple[float, float, float, float]]:
+        """表头筛选图标槽位（逻辑像素；与命中测试同源）。"""
+        if not col.filterable:
+            return None
+        size = 16.0
+        right = cx + col_width - 4.0
+        if col.sortable:
+            right -= size
+        x = right - size
+        y = header_y + (row_height - size) / 2
+        return (x, y, size, size)
+
+    def _render_filter_indicator(
+        self: "VirtualTableHost",
+        context: IGraphicsContext,
+        col: TableColumn,
+        cx: float,
+        col_width: float,
+        header_y: float,
+        row_height: float,
+    ):
+        """渲染筛选图标（有筛选值时高亮）。"""
+        rect = self._filter_icon_rect(col, cx, col_width, header_y, row_height)
+        if rect is None:
+            return
+        t = theme_manager.current_theme
+        active = col.key in self._filter_states
+        x, y, width, height = rect
+        if active:
+            context.draw_rectangle(
+                Rect(x, y, width, height),
+                fill_color=t.primary_bg,
+                radius=2,
+            )
+        context.draw_text(
+            "▾",
+            Rect(x, y + 1, width, height - 2),
+            Font(size=t.font_size_xs),
+            t.primary if active else t.text_quaternary,
+        )
 
     def _render_rows(
         self: "VirtualTableHost",

@@ -1223,7 +1223,8 @@ class TestVT17DeadCodeCleanup:
 
         src = inspect.getsource(table_mod)
         assert "当前不支持的能力" in src
-        assert "筛选面板 UI" in src and "frozen_row_count" in src
+        assert "frozen_row_count" in src
+        assert "列筛选" in src and "FilterDropdown" in src
 
 
 # ==================== VT18 · 其余状态一致性 ====================

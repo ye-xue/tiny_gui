@@ -14,7 +14,7 @@ VirtualTable 虚拟滚动表格完整演示
 6. 提示与空数据 - tooltip(超长省略提示) + empty_tip(空数据提示)
 7. 自定义渲染 - field_format + custom_style + custom_render
 8. 单元格编辑 - 双击编辑 + 校验 + 撤销/重做
-9. 列筛选 - filterable + filter_options + filter_func
+9. 列筛选 - 表头筛选图标 + filterable + filter_options + filter_func
 10. 条件格式化 - 数据条/色阶/图标集
 11. 表尾汇总 - summary auto_sum
 12. 密度切换 - compact/comfortable/spacious
@@ -1064,7 +1064,7 @@ if __name__ == "__main__":
     print()
     print("  6. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总")
     print("     - 双击编辑 + 校验 + 撤销/重做")
-    print("     - 列筛选 filterable + filter_options")
+    print("     - 点击表头筛选图标：filterable + filter_options + filter_func")
     print("     - 条件格式化: 数据条/色阶/图标集")
     print("     - 表尾汇总 summary auto_sum")
     print()

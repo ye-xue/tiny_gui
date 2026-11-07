@@ -5,9 +5,11 @@
 
 当前不支持的能力（VT17 明确标注，本轮不扩范围）：
 - ``frozen_row_count``：冻结数据行未实现，传非 0 会打 warning 并强制置 0；
-- 筛选面板 UI：``_filter_panel_open`` 仅为状态占位，无面板交互，
-  筛选请直接调用 ``set_filter`` / ``clear_filter``；
 - 多级分组表头：仅支持 2 级（分组行 + 列标题行），更深嵌套钳制到 2 级。
+
+列筛选：``filterable`` 列在表头显示筛选图标，点击打开 ``FilterDropdown``
+（有 ``filter_options`` 时选项单选，否则包含匹配输入）；也可直接调用
+``set_filter`` / ``clear_filter``。
 """
 
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, cast
@@ -239,7 +241,8 @@ class VirtualTable(
         # 筛选状态
         self._filter_states: Dict[str, Any] = {}  # {col_key: filter_value}
         self._filtered_indices: Optional[List[int]] = None  # 筛选后的行索引映射
-        self._filter_panel_open: Optional[int] = None  # 筛选面板 UI 未实现（VT17，仅状态占位）
+        self._filter_panel_open: Optional[int] = None  # 当前打开的筛选面板列索引
+        self._filter_dropdown = None  # FilterDropdown 实例
 
         # 右键菜单状态（window.context_menu 返回的浮层句柄）
         self._context_menu = None
@@ -316,6 +319,7 @@ class VirtualTable(
         self._dragging_col_idx = None
         self._drag_pending_col = None
         self._edit_error = None
+        self.close_filter_dropdown()
         self._filter_panel_open = None
         self.request_repaint()
 

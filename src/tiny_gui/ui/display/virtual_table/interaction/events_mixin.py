@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from ....navigation.menu import MenuItem
     from ....overlay import OverlayHandle
     from .._typing import VirtualTableHost
+    from ..filter_dropdown import FilterDropdown
 
 
 class VirtualTableEventsMixin:
@@ -16,6 +17,8 @@ class VirtualTableEventsMixin:
 
     # 宿主属性类型声明：可空状态由运行时赋值决定
     _context_menu: Optional["OverlayHandle"]
+    _filter_dropdown: Optional["FilterDropdown"]
+    _filter_panel_open: Optional[int]
     _drag_pending_col: Optional[int]
     _dragging_col_idx: Optional[int]
     _focused_cell: Optional[Tuple[int, int]]
@@ -173,6 +176,12 @@ class VirtualTableEventsMixin:
         clicked_col = self._hit_test_col(local_x)
 
         if local_y < self._header_height:
+            # 表头点击 - 筛选图标优先于排序 / 拖拽 / 全选
+            filter_col = self._hit_filter_icon(local_x, local_y, col_widths)
+            if filter_col >= 0:
+                self._open_filter_dropdown(filter_col)
+                event.stop_propagation()
+                return
             # 表头点击 - 排序 / 全选复选框 / 列拖拽
             if clicked_col >= 0 and clicked_col < len(self._columns):
                 col = self._columns[clicked_col]
@@ -508,6 +517,98 @@ class VirtualTableEventsMixin:
         self._context_menu = None
         handle.close()
 
+    # ===== 列筛选面板 =====
+
+    def _filter_header_row(self: "VirtualTableHost") -> Tuple[float, float]:
+        """叶子表头行相对表头顶部的 (y, height)。"""
+        levels = max(1, self._header_levels)
+        leaf_height = self._header_height / levels
+        return (self._header_height - leaf_height, leaf_height)
+
+    def _hit_filter_icon(
+        self: "VirtualTableHost", local_x: float, local_y: float, col_widths: List[float]
+    ) -> int:
+        """命中表头筛选图标，返回列索引（未命中 -1）。"""
+        leaf_y, leaf_height = self._filter_header_row()
+        if not (leaf_y <= local_y < leaf_y + leaf_height):
+            return -1
+        for col_idx, col in enumerate(self._columns):
+            if not col.visible or not col.filterable or col_idx >= len(col_widths):
+                continue
+            cx = self._col_x_start(col_idx, col_widths)
+            rect = self._filter_icon_rect(col, cx, col_widths[col_idx], 0.0, leaf_height)
+            if rect is None:
+                continue
+            x, y, width, height = rect
+            y += leaf_y
+            if x <= local_x < x + width and y <= local_y < y + height:
+                return col_idx
+        return -1
+
+    def _filter_anchor_rect(
+        self: "VirtualTableHost", col_idx: int
+    ) -> Optional[Tuple[float, float, float, float]]:
+        """筛选面板锚点：表头叶子行中该列的矩形（窗口坐标）。"""
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
+        if not (0 <= col_idx < len(col_widths)):
+            return None
+        col = self._columns[col_idx]
+        if not col.visible:
+            return None
+        start = self._col_x_start(col_idx, col_widths)
+        abs_x, abs_y = self.get_absolute_position()
+        leaf_y, leaf_height = self._filter_header_row()
+        return (abs_x + start, abs_y + leaf_y, col_widths[col_idx], leaf_height)
+
+    def _open_filter_dropdown(self: "VirtualTableHost", col_idx: int):
+        """打开/切换列筛选面板。"""
+        if self._filter_panel_open == col_idx:
+            self.close_filter_dropdown()
+            return
+        self.close_filter_dropdown()
+        if self.get_root_window() is None:
+            return
+        from ..filter_dropdown import FilterDropdown
+
+        col = self._columns[col_idx]
+        dropdown = FilterDropdown(
+            self,
+            col,
+            lambda: self._filter_anchor_rect(col_idx),
+            on_close=self._on_filter_closed,
+        )
+        self._filter_dropdown = dropdown
+        self._filter_panel_open = col_idx
+        dropdown.open_panel()
+
+    def _on_filter_closed(self: "VirtualTableHost"):
+        self._filter_panel_open = None
+        dropdown = self._filter_dropdown
+        self._filter_dropdown = None
+        if dropdown is None:
+            return
+        window = self.get_root_window()
+        if window is not None:
+            from ....overlay.component import schedule_overlay_destroy
+
+            schedule_overlay_destroy(window, dropdown)
+
+    def close_filter_dropdown(self: "VirtualTableHost"):
+        """关闭筛选面板（外点 / 滚动 / 数据变化 / 卸载时调用）。"""
+        dropdown = self._filter_dropdown
+        if dropdown is None:
+            return
+        dropdown.hide()
+        if self._filter_dropdown is dropdown:
+            # hide() 未触发 on_close（已隐藏）时兜底清理
+            self._filter_dropdown = None
+            self._filter_panel_open = None
+            window = self.get_root_window()
+            if window is not None:
+                from ....overlay.component import schedule_overlay_destroy
+
+                schedule_overlay_destroy(window, dropdown)
+
     def _on_viewport_changed(self: "VirtualTableHost"):
         """视口 / 数据变化统一清理交互锚点（VT15）。
 
@@ -523,6 +624,7 @@ class VirtualTableEventsMixin:
         self._hide_tooltip()
         self._hide_header_tooltip()
         self.close_context_menu()
+        self.close_filter_dropdown()
         # VT16：有 custom_render 列时，视口变化需要重跑 layout 阶段以重布局可见组件
         if any(getattr(col, "custom_render", None) is not None for col in self._columns):
             self.request_layout()

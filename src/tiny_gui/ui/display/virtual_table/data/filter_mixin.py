@@ -109,6 +109,10 @@ class VirtualTableFilterMixin:
         self._clamp_focused_cell()  # VT12：筛选结果变化后钳制焦点
         self._on_viewport_changed()  # VT15：筛选结果变化关闭旧右键菜单与 tooltip
 
+    def get_filter(self: "VirtualTableHost", col_key: str) -> Any:
+        """获取列当前筛选值（未筛选返回 None）。"""
+        return self._filter_states.get(col_key)
+
     def get_filtered_count(self: "VirtualTableHost") -> int:
         """获取筛选后的行数"""
         if self._filtered_indices is not None:
