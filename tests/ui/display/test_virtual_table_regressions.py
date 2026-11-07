@@ -440,7 +440,6 @@ class TestVT5FrozenColumnCoordinates:
         for i in range(frozen):
             assert starts[i] == i * 100, f"frozen={frozen} offset={offset} 列{i} x={starts[i]}"
             assert t._get_col_at(starts[i] + 50) == i
-            assert t._hit_test_col(starts[i] + 50) == i, "排序点击须与命中同源"
 
     @pytest.mark.parametrize("frozen", [0, 1, 2])
     @pytest.mark.parametrize("offset", [0, 60, 300])

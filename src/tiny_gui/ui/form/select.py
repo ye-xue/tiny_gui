@@ -782,6 +782,7 @@ class Select(ThemeListenerMixin):
             self._trigger_text,
             [SizedBox(width=10), self._trigger_arrow],
             height=self.effective_height,
+            padding_x=select_metrics(self.size)["padding_x"],
             bg_color=trigger_bg,
             border_color=trigger_border,
             border_radius=t.border_radius_sm,

@@ -1,8 +1,8 @@
 """
-日历面板（DateTimePicker 内部组件）
+日历面板（DatePicker / DateTimePicker / 公开 Calendar 共享）
 
 结构：
-CalendarPanel
+Calendar
 ├── DoubleLeft / Left / Right / DoubleRight（年月切换）
 ├── Text（标题：YYYY年MM月）
 ├── 7 × Text（星期表头）
@@ -17,16 +17,17 @@ from ...core.events import Event, EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
-from ..core import BoxConstraints, Component
+from ..core import BoxConstraints
 from ..display import Text
 from ..display.icons import DoubleLeft, DoubleRight, Left, Right
 from ..layouts import Container
+from ._trigger import ThemeListenerMixin
 
 _WEEKDAY_LABELS = ["日", "一", "二", "三", "四", "五", "六"]
 
 
-class CalendarPanel(Component):
-    """月历面板：年月切换、日期选中、今天标记、hover 高亮。"""
+class Calendar(ThemeListenerMixin):
+    """月历面板：年月切换、日期选中、今天标记、hover 高亮、可选日期范围。"""
 
     WIDTH = 240
     HEIGHT = 240
@@ -40,20 +41,29 @@ class CalendarPanel(Component):
 
     def __init__(
         self,
-        year: int,
-        month: int,
-        selected: Optional[date] = None,
-        on_select: Optional[Callable[[date], None]] = None,
+        value: Optional[date] = None,
+        *,
+        year: Optional[int] = None,
+        month: Optional[int] = None,
+        on_change: Optional[Callable[[date], None]] = None,
+        min_date: Optional[date] = None,
+        max_date: Optional[date] = None,
         today: Optional[date] = None,
         on_view_change: Optional[Callable[[int, int], None]] = None,
+        key=None,
     ):
-        super().__init__()
+        if min_date is not None and max_date is not None and min_date > max_date:
+            raise ValueError("min_date must be <= max_date")
+        super().__init__(key=key)
         t = theme_manager.current_theme
-        self._view_year = year
-        self._view_month = month
-        self._selected = selected
-        self._on_select = on_select
+        base = value or today or date.today()
+        self._view_year = base.year if year is None else year
+        self._view_month = base.month if month is None else month
+        self._selected = value
+        self._on_change = on_change
         self._on_view_change = on_view_change
+        self._min_date = min_date
+        self._max_date = max_date
         self._today = today if today is not None else date.today()
         self._hovered: Optional[date] = None
         self._cell_dates: List[Optional[date]] = [None] * 42
@@ -122,6 +132,48 @@ class CalendarPanel(Component):
     def selected(self) -> Optional[date]:
         return self._selected
 
+    @property
+    def value(self) -> Optional[date]:
+        return self._selected
+
+    @value.setter
+    def value(self, value: Optional[date]):
+        self.set_selected(value)
+        if value is not None and (value.year, value.month) != (self._view_year, self._view_month):
+            self.set_view(value.year, value.month)
+
+    @property
+    def min_date(self) -> Optional[date]:
+        return self._min_date
+
+    @min_date.setter
+    def min_date(self, value: Optional[date]):
+        if value == self._min_date:
+            return
+        self._min_date = value
+        self._refresh_cell_styles()
+
+    @property
+    def max_date(self) -> Optional[date]:
+        return self._max_date
+
+    @max_date.setter
+    def max_date(self, value: Optional[date]):
+        if value == self._max_date:
+            return
+        self._max_date = value
+        self._refresh_cell_styles()
+
+    def _is_disabled(self, cell_date: date) -> bool:
+        return (self._min_date is not None and cell_date < self._min_date) or (
+            self._max_date is not None and cell_date > self._max_date
+        )
+
+    def _refresh_cell_styles(self):
+        for index in range(42):
+            self._apply_cell_style(index)
+        self.request_repaint()
+
     def set_selected(self, value: Optional[date]):
         if value == self._selected:
             return
@@ -131,6 +183,7 @@ class CalendarPanel(Component):
             self._apply_cell_style(self._cell_index[old])
         if value is not None and value in self._cell_index:
             self._apply_cell_style(self._cell_index[value])
+        self.request_repaint()
 
     def set_view(self, year: int, month: int):
         if (year, month) == (self._view_year, self._view_month):
@@ -193,6 +246,10 @@ class CalendarPanel(Component):
             cell.bg_color = t.primary
             cell.border_width = 0
             text.color = t.white
+        elif self._is_disabled(cell_date):
+            cell.bg_color = None
+            cell.border_width = 0
+            text.color = t.text_disabled
         elif cell_date == self._today:
             cell.bg_color = None
             cell.border_color = t.primary
@@ -211,12 +268,17 @@ class CalendarPanel(Component):
 
     def _handle_cell_click(self, index: int):
         cell_date = self._cell_dates[index]
-        if cell_date is not None and self._on_select is not None:
-            self._on_select(cell_date)
+        if cell_date is None or self._is_disabled(cell_date):
+            return
+        if self._on_change is not None:
+            self._on_change(cell_date)
 
     def _handle_cell_enter(self, index: int):
         cell_date = self._cell_dates[index]
         if cell_date is None or cell_date == self._hovered:
+            return
+        if self._is_disabled(cell_date):
+            self.set_cursor(CursorType.ARROW)
             return
         old = self._hovered
         self._hovered = cell_date
@@ -234,7 +296,20 @@ class CalendarPanel(Component):
             self._apply_cell_style(index)
         self.set_cursor(CursorType.ARROW)
 
-    # ==================== 布局与渲染 ====================
+    # ==================== 主题 / 布局与渲染 ====================
+
+    def _on_theme_changed(self, theme_name: str):
+        t = theme_manager.current_theme
+        self._title.font_size = t.font_size_lg
+        for icon in (self._nav_prev_year, self._nav_prev_month, self._nav_next_month, self._nav_next_year):
+            icon.color = t.text_secondary
+        for label in self._weekday_labels:
+            label.font_size = t.font_size_xs
+            label.color = t.text_tertiary
+        for text in self._cell_texts:
+            text.font_size = t.font_size_lg
+        self._refresh_cell_styles()
+        self.request_layout()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (float(self.WIDTH), float(self.HEIGHT))
@@ -287,3 +362,6 @@ class CalendarPanel(Component):
         for child in self._children:
             if child.visible:
                 child.paint(context)
+
+
+__all__ = ["Calendar"]

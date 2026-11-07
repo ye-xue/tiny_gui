@@ -1299,7 +1299,15 @@ class Chart(Component):
         每次调用从 ``theme_manager.current_theme`` 动态读取，切主题后字号
         随种子派生值更新（禁止在类属性中缓存）。
         """
-        return Font(size=getattr(theme_manager.current_theme, f"font_size_{tier}"), weight=weight)
+        theme = theme_manager.current_theme
+        sizes = {
+            "xs": theme.font_size_xs,
+            "sm": theme.font_size_sm,
+            "base": theme.font_size_base,
+            "lg": theme.font_size_lg,
+            "xl": theme.font_size_xl,
+        }
+        return Font(size=sizes[tier], weight=weight)
 
     # ==================== 布局计算 ====================
 

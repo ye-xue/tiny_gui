@@ -151,7 +151,7 @@ class TestVirtualScrollContainerBase:
         )
         table.layout(BoxConstraints(0, 400, 0, 400))
         table.scroll_offset = 99999
-        table._clamp_scroll_offset()
+        table.layout(BoxConstraints(0, 400, 0, 400))
         assert table.scroll_offset == table.max_scroll
 
     def test_scrollbar_created_by_default(self):
@@ -308,5 +308,5 @@ class TestMouseWheelScrolling:
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         table.scroll_offset = -1000
-        table._clamp_scroll_offset()
+        table.layout(BoxConstraints(0, 400, 0, 400))
         assert table.scroll_offset == 0

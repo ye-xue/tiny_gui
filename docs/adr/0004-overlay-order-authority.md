@@ -509,7 +509,7 @@ L 解决了「顺序权威」，但仍有三个缺口，本 ADR 一并收口：
 
 - [ADR 0002：浮层职责与入口收敛](0002-overlay-consolidation.md)（已被本 ADR 取代）
 - [ADR 0003：渲染器接口](0003-renderer-interface.md)
-- [GUIDE_content_stack.md](../GUIDE_content_stack.md)（v0.7.0 宿主模型，O6 后重定向到 `GUIDE_overlay.md`）
+- [GUIDE_overlay.md](../GUIDE_overlay.md)（当前宿主模型与 API）
 - [分层渲染](../GUIDE_rendering.md)
 - `TODO.md`（O0–O7 实施拆解，已随 0.8 完成移除，见 git 历史）
 - `src/tiny_gui/core/content_stack.py`、`src/tiny_gui/ui/overlay/overlay_manager.py`、

@@ -29,6 +29,7 @@ from .chart import (
     Chart,
     ChartType,
 )
+from .command import Command, CommandSet
 
 # 控制流 Switch/Match 不在此 re-export：Switch 与表单开关（form.Switch）重名；
 # 控制流版本从 tiny_gui.ui.control_flow 导入（或 tiny_gui 顶层导出）
@@ -44,6 +45,7 @@ from .display import (
     Collapse,
     CollapseItem,
     Divider,
+    EmptyState,
     Icon,
     Image,
     Progress,
@@ -119,6 +121,7 @@ from .feedback import (
     Tooltip,
 )
 from .form import (
+    Calendar,
     Checkbox,
     CheckboxGroup,
     DatePicker,
@@ -131,6 +134,7 @@ from .form import (
     SelectOption,
     Slider,
     Switch,
+    TimePanel,
     TimePicker,
     Transfer,
     TransferItem,
@@ -265,6 +269,8 @@ __all__ = [
     "DatePicker",
     "DateTimePicker",
     "TimePicker",
+    "Calendar",
+    "TimePanel",
     "Rate",
     "Transfer",
     "TransferItem",
@@ -272,6 +278,7 @@ __all__ = [
     "Button",
     "Text",
     "Divider",
+    "EmptyState",
     "Progress",
     "Image",
     "Tag",
@@ -336,6 +343,8 @@ __all__ = [
     # 图表组件
     "Chart",
     "ChartType",
+    "Command",
+    "CommandSet",
     "CHART_LINE",
     "CHART_BAR",
     "CHART_PIE",

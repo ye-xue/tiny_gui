@@ -402,16 +402,6 @@ class VirtualTableRenderMixin:
                 return i
         return -1
 
-    def _hit_test_col(self: "VirtualTableHost", local_x: float) -> int:
-        """根据相对坐标定位列索引（_get_col_at 的语义别名，供事件处理使用）
-
-        Args:
-            local_x: 相对组件左上角的 x 坐标（event.mouse.x - abs_x）
-        Returns:
-            列索引，未命中返回 -1
-        """
-        return self._get_col_at(local_x)
-
     def _truncate_to_width(self: "VirtualTableHost", text: str, max_width: float, ellipsis: str = "…") -> str:
         """截断文本到指定宽度，超出加省略号（优先使用精确测量）
 

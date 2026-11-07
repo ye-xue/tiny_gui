@@ -9,12 +9,12 @@ TimePicker 时间选择器组件
 from datetime import date as dt_date
 from datetime import datetime
 from datetime import time as dt_time
-from typing import Callable, Dict, List, Optional, Tuple, Union, cast
+from typing import Callable, Optional, Tuple, Union, cast
 
 from ..core import Component
 from ..enums import ComponentSize
 from ._picker_base import _BasePicker
-from ._time_panel import TimeColumnSpec, TimePanel
+from ._time_panel import TimePanel
 
 _TIME_ANCHOR = dt_date(2000, 1, 1)
 
@@ -23,9 +23,6 @@ class _TimePickerBase(_BasePicker):
     """时间部分共享基类：格式列标志 / 步长 / 面板列构建与取值。"""
 
     # 在 _TimePickerBase.__init__ 中、super() 之后初始化（setter 赋值前）
-    _show_seconds: bool
-    _use_12h: bool
-    _show_period: bool
     _hour_step: int
     _minute_step: int
     _second_step: int
@@ -47,13 +44,9 @@ class _TimePickerBase(_BasePicker):
     ):
         super().__init__(size=size, height=height, font_size=font_size, enabled=enabled, **kwargs)
 
-        # 手写 property 依赖字段（super 后、第一次 setter 赋值前初始化）：
-        # format setter 有相等性守卫，并据 _strftime 计算时间列标志；步长 setter 有相等性守卫
+        # 步长/格式 setter 有相等性守卫，super 后、第一次 setter 赋值前初始化
         self._format = "HH:mm:ss"
         self._strftime = "%H:%M:%S"
-        self._show_seconds = True
-        self._use_12h = False
-        self._show_period = False
         self._hour_step = 1
         self._minute_step = 1
         self._second_step = 1
@@ -68,13 +61,6 @@ class _TimePickerBase(_BasePicker):
         self.value = value
 
     # ==================== 格式与步长 ====================
-
-    def _on_format_changed(self):
-        """format 变化后重算时间列组成标志（由 _BasePicker.format setter 调用）。"""
-        self._show_seconds = "%S" in self._strftime
-        self._use_12h = "%I" in self._strftime
-        self._show_period = "%p" in self._strftime
-
     @property
     def hour_step(self) -> int:
         return self._hour_step
@@ -116,51 +102,23 @@ class _TimePickerBase(_BasePicker):
 
     # ==================== 时间面板共享逻辑 ====================
 
-    def _build_time_columns(self, base: datetime) -> List[TimeColumnSpec]:
-        columns: List[TimeColumnSpec] = []
-        if self._use_12h:
-            columns.append(
-                TimeColumnSpec("hour", list(range(1, 13, self._hour_step)), base.hour % 12 or 12)
-            )
-        else:
-            columns.append(TimeColumnSpec("hour", list(range(0, 24, self._hour_step)), base.hour))
-        columns.append(TimeColumnSpec("minute", list(range(0, 60, self._minute_step)), base.minute))
-        if self._show_seconds:
-            columns.append(TimeColumnSpec("second", list(range(0, 60, self._second_step)), base.second))
-        if self._show_period:
-            columns.append(
-                TimeColumnSpec("period", [0, 1], 0 if base.hour < 12 else 1, labels={0: "AM", 1: "PM"})
-            )
-        return columns
+    def _make_time_panel(
+        self,
+        base: datetime,
+        on_change: Callable[[dt_time], None],
+        viewport_height: float,
+    ) -> TimePanel:
+        return TimePanel(
+            value=base.time(),
+            format=self.format,
+            on_change=on_change,
+            hour_step=self._hour_step,
+            minute_step=self._minute_step,
+            second_step=self._second_step,
+            size=self.size,
+            viewport_height=viewport_height,
+        )
 
-    def _apply_time_pick(self, base: datetime, unit: str, picked: int) -> datetime:
-        if unit == "hour":
-            if self._use_12h:
-                period = 1 if base.hour >= 12 else 0
-                hour = (picked % 12) + (12 if period else 0)
-            else:
-                hour = picked
-            return base.replace(hour=hour)
-        if unit == "minute":
-            return base.replace(minute=picked)
-        if unit == "second":
-            return base.replace(second=picked)
-        if unit == "period":
-            hour12 = base.hour % 12
-            return base.replace(hour=hour12 + (12 if picked == 1 else 0))
-        return base
-
-    def _time_selection(self, base: datetime) -> Dict[str, int]:
-        selection: Dict[str, int] = {"minute": base.minute}
-        if self._use_12h:
-            selection["hour"] = base.hour % 12 or 12
-        else:
-            selection["hour"] = base.hour
-        if self._show_seconds:
-            selection["second"] = base.second
-        if self._show_period:
-            selection["period"] = 0 if base.hour < 12 else 1
-        return selection
 
 class TimePicker(_TimePickerBase):
     """时间选择器组件。
@@ -263,7 +221,7 @@ class TimePicker(_TimePickerBase):
         """把键入值实时同步到已打开时间列（选中项 + 滚动到可见）。"""
         if self._time_panel is None:
             return
-        self._time_panel.set_selection(self._time_selection(self._current_base()))
+        self._time_panel.value = self._current_base().time()
 
     # ==================== 面板钩子 ====================
 
@@ -279,27 +237,21 @@ class TimePicker(_TimePickerBase):
 
     def _build_panel(self) -> Component:
         base = self._current_base()
-        self._time_panel = TimePanel(
-            columns=self._build_time_columns(base),
-            on_pick=self._on_time_pick,
-            item_height=self.effective_item_height,
-            column_width=self.effective_column_width,
-            font_size=self.effective_font_size,
-            viewport_height=self._panel_viewport_height(),
+        self._time_panel = self._make_time_panel(
+            base,
+            self._on_time_change,
+            self._panel_viewport_height(),
         )
         return self._time_panel
 
     def _on_panel_closed(self):
         self._time_panel = None
 
-    def _on_time_pick(self, unit: str, picked: int):
-        updated = self._apply_time_pick(self._current_base(), unit, picked)
-        self._draft_time = updated.time()
-        self._selected_time = updated.time()
+    def _on_time_change(self, value: dt_time):
+        self._draft_time = value
+        self._selected_time = value
         # 面板选择覆盖未提交的键入草稿
         self._sync_trigger(force_text=True)
-        if self._time_panel is not None:
-            self._time_panel.set_selection(self._time_selection(updated))
         self.request_layout()
         self.request_repaint()
         if self._on_change is not None:

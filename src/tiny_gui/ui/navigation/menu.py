@@ -37,9 +37,6 @@ from ._menu_items import (
 )
 from ._menu_panel import MenuPanel, MenuPanelController
 
-# 兼容内部/测试引用的私有别名
-_DIVIDER_HEIGHT = DIVIDER_HEIGHT
-
 # 菜单栏布局常量（逻辑像素）
 _BAR_PAD_X = 8.0
 _BAR_GAP = 4.0
@@ -258,7 +255,7 @@ class Menu(Component):
 
     def _row_height(self, item: MenuItem, depth: int = 0) -> float:
         if self._is_divider_item(item):
-            return _DIVIDER_HEIGHT
+            return DIVIDER_HEIGHT
         return self._get_sub_item_height() if depth > 0 else self._get_item_height()
 
     def _get_total_height(self) -> float:
@@ -281,14 +278,6 @@ class Menu(Component):
         if not self.active_key or not item.children:
             return False
         return self._find_item_by_key(item.children, self.active_key) is not None
-
-    @staticmethod
-    def _get_icon_display(icon) -> str:
-        if not icon:
-            return ""
-        if hasattr(icon, "_text") and hasattr(icon, "_path"):
-            return getattr(icon, "_text", "")
-        return str(icon)
 
     def _render_menu_icon(
         self,
@@ -435,22 +424,34 @@ class Menu(Component):
     def on_mount(self):
         super().on_mount()
         # 弹出期间滚轮任意位置都应收起面板（旧全屏浮层行为）；捕获阶段拦截，
-        # 避免滚轮先滚动下层内容。
+        # 避免滚轮先滚动下层内容。键盘导航同样走宿主捕获阶段（不依赖焦点）。
         target = self._global_wheel_target()
         if target is not None:
             target.on(EventType.MOUSE_WHEEL, self._handle_global_wheel, capture=True)
+            # 捕获阶段覆盖“有焦点”的派发路径；普通监听覆盖无焦点时的树遍历路径
+            target.on(EventType.KEY_DOWN, self._handle_key_down, capture=True)
+            target.on(EventType.KEY_DOWN, self._handle_key_down)
 
     def _handle_global_wheel(self, event):
         if self.mode == MenuMode.HORIZONTAL and self._popup_open:
             self._close_popup()
             event.stop_propagation()
 
+    def _handle_key_down(self, event):
+        if self.mode != MenuMode.HORIZONTAL or not self._popup_open:
+            return
+        controller = self._overlay
+        if controller is not None and controller.handle_key(event):
+            event.stop_propagation()
+
     def on_unmount(self):
-        """卸载时关闭全部子菜单面板并移除窗口级滚轮监听。"""
+        """卸载时关闭全部子菜单面板并移除窗口级滚轮/键盘监听。"""
         self._close_popup()
         target = self._global_wheel_target()
         if target is not None:
             target.off(EventType.MOUSE_WHEEL, self._handle_global_wheel, capture=True)
+            target.off(EventType.KEY_DOWN, self._handle_key_down, capture=True)
+            target.off(EventType.KEY_DOWN, self._handle_key_down)
         self._overlay = None
         super().on_unmount()
 
@@ -526,14 +527,27 @@ class Menu(Component):
         return 0.0
 
     def _get_popup_width(self, items: List[MenuItem]) -> float:
-        """计算弹出面板宽度（容纳最长标签 + 可选图标列 + 可选箭头列）"""
-        font_size = theme_manager.current_theme.font_size_base
-        has_icon = self._show_icon and any(item.icon for item in items)
+        """计算弹出面板宽度（容纳最长标签 + 可选图标列 + 可选快捷键 + 可选箭头列）"""
+        theme = theme_manager.current_theme
+        font_size = theme.font_size_base
+        has_icon = any(item.checked is not None for item in items) or (
+            self._show_icon and any(item.icon for item in items)
+        )
         has_arrow = any(item.children for item in items)
         label_w = max((self._label_width(item.label) for item in items), default=0.0)
         width = _BAR_ITEM_PAD_X * 2 + label_w
         if has_icon:
             width += font_size + 4 + 6
+        shortcut_w = max(
+            (
+                estimate_text_width(item.shortcut, theme.font_size_sm)
+                for item in items
+                if item.shortcut
+            ),
+            default=0.0,
+        )
+        if shortcut_w:
+            width += shortcut_w + 16
         if has_arrow:
             width += _ARROW_SIZE + 8
         return max(width, 120.0)

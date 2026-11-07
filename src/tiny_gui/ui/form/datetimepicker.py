@@ -8,12 +8,13 @@ DateTimePicker 日期时间选择器组件
 
 from datetime import date as dt_date
 from datetime import datetime
+from datetime import time as dt_time
 from typing import Callable, Optional, Tuple, Union, cast
 
 from ..core import Component
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisSize
 from ..layouts import Row
-from ._calendar_panel import CalendarPanel
+from ._calendar_panel import Calendar
 from ._time_panel import TimePanel
 from .timepicker import _TimePickerBase
 
@@ -35,7 +36,7 @@ class DateTimePicker(_TimePickerBase):
 
     _selected: Optional[datetime]
     _draft: Optional[datetime]
-    _calendar_panel: Optional[CalendarPanel]
+    _calendar_panel: Optional[Calendar]
     _time_panel: Optional[TimePanel]
     _view_year: int
     _view_month: int
@@ -133,7 +134,7 @@ class DateTimePicker(_TimePickerBase):
                 self._calendar_panel.set_view(self._view_year, self._view_month)
             self._calendar_panel.set_selected(self._draft.date() if self._draft is not None else None)
         if self._time_panel is not None:
-            self._time_panel.set_selection(self._time_selection(self._current_base()))
+            self._time_panel.value = self._current_base().time()
 
     # ==================== 面板钩子 ====================
 
@@ -144,24 +145,21 @@ class DateTimePicker(_TimePickerBase):
         return self._draft or self._selected or datetime.now()
 
     def _panel_viewport_height(self) -> float:
-        return float(CalendarPanel.HEIGHT - 2 * CalendarPanel.PAD)
+        return float(Calendar.HEIGHT - 2 * Calendar.PAD)
 
     def _build_panel(self) -> Component:
         base = self._current_base()
-        self._calendar_panel = CalendarPanel(
+        self._calendar_panel = Calendar(
+            value=self._draft.date() if self._draft is not None else None,
             year=self._view_year,
             month=self._view_month,
-            selected=self._draft.date() if self._draft is not None else None,
-            on_select=self._on_date_pick,
+            on_change=self._on_date_pick,
             on_view_change=self._on_view_change,
         )
-        self._time_panel = TimePanel(
-            columns=self._build_time_columns(base),
-            on_pick=self._on_time_pick,
-            item_height=self.effective_item_height,
-            column_width=self.effective_column_width,
-            font_size=self.effective_font_size,
-            viewport_height=self._panel_viewport_height(),
+        self._time_panel = self._make_time_panel(
+            base,
+            self._on_time_change,
+            self._panel_viewport_height(),
         )
         return Row(
             children=[self._calendar_panel, self._time_panel],
@@ -199,10 +197,8 @@ class DateTimePicker(_TimePickerBase):
             self._calendar_panel.set_selected(day)
         self._notify_change()
 
-    def _on_time_pick(self, unit: str, picked: int):
-        updated = self._apply_time_pick(self._current_base(), unit, picked)
+    def _on_time_change(self, value: dt_time):
+        updated = datetime.combine(self._current_base().date(), value)
         self._draft = updated
         self._selected = updated
-        if self._time_panel is not None:
-            self._time_panel.set_selection(self._time_selection(updated))
         self._notify_change()

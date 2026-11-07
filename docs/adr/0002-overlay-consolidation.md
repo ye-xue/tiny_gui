@@ -154,7 +154,7 @@ Component.unmount()
 | `_SelectOverlay.hit_test() -> True` | 删除 | 面板矩形命中 + outside-press 钩子 | T2.3 |
 | `_MenuPopupOverlay` / `_PickerOverlay` 手工窗口坐标定位 | 迁移到 placement | T2.3 样板验证 | T2.4 |
 | `_TooltipOverlay` / `_PopoverOverlay._compute_bubble_rect` 手工 flip/clamp | 收敛到 placement 解析 | T2.4 | T2.4 |
-| `docs/GUIDE_content_stack.md` 旧架构图 | 更新 | 迁移完成 | T2.5 |
+| `docs/GUIDE_overlay.md` 旧架构图 | 更新 | 迁移完成 | T2.5 |
 
 > `_detach_from_old_parent` 不能只删不改：`Component.detach_child` 目前只清 `_children`/`parent`，单子组件包装器（`Opacity`/`Transform`/`ClipRect`）的 `_child` 仍指向被摘组件，会出现"旧父继续绘制已转移子树"。T2.5 必须同步修复并加测试。
 
@@ -201,6 +201,6 @@ Component.unmount()
 ## 参考
 
 - `docs/adr/0001-reactive-ownership.md`（ADR 格式与决策风格）
-- `docs/GUIDE_content_stack.md`（当前宿主模型与 API）
+- `docs/GUIDE_overlay.md`（当前宿主模型与 API）
 - `CHANGELOG.md` v0.7.0「浮层宿主（OverlayHost / C 方案）」
 - TODO T2.1–T2.6

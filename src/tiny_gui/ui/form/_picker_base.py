@@ -9,12 +9,10 @@
 - antd/Java 风格格式 token 与 Python strftime 的双向转换工具
 """
 
-import re
-import unicodedata
 from datetime import date as dt_date
 from datetime import datetime
 from datetime import time as dt_time
-from typing import Callable, Dict, Optional, Sequence, Tuple, Union
+from typing import Callable, Optional, Sequence, Tuple, Union
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
@@ -27,60 +25,9 @@ from ..display.icons import ClockCircle
 from ..enums import ComponentSize
 from ..layouts import Container
 from ..overlay.anchored_panel import AnchoredPanel
+from ._format import format_to_strftime, parse_with_format
 from ._trigger import ThemeListenerMixin
 from .input import Input
-
-# ==================== 格式 token 工具（antd/Java 风格） ====================
-
-_FORMAT_TOKEN_RE = re.compile(r"YYYY|YY|MM|DD|HH|hh|mm|ss|A|a|H|h|m|s|M|D")
-
-_TOKEN_TO_STRFTIME: Dict[str, str] = {
-    "YYYY": "%Y",
-    "YY": "%y",
-    "MM": "%m",
-    "M": "%m",
-    "DD": "%d",
-    "D": "%d",
-    "HH": "%H",
-    "H": "%H",
-    "hh": "%I",
-    "h": "%I",
-    "mm": "%M",
-    "m": "%M",
-    "ss": "%S",
-    "s": "%S",
-    "A": "%p",
-    "a": "%p",
-}
-
-
-def format_to_strftime(fmt: str) -> str:
-    """antd 风格日期时间格式 → Python strftime 格式。
-
-    已含 ``%`` 的格式视为 strftime 原生格式直接返回（兼容旧用法）；
-    未识别的字符（分隔符、字面文本）原样保留。单次正则替换避免
-    ``MM`` → ``%m`` 后被再次匹配为 ``m`` 的二次转换问题。
-    """
-    if "%" in fmt:
-        return fmt
-    return _FORMAT_TOKEN_RE.sub(lambda match: _TOKEN_TO_STRFTIME[match.group()], fmt)
-
-
-def parse_with_format(text: str, fmt: str, fallbacks: Sequence[str] = ()) -> Optional[datetime]:
-    """按 format（含回退格式）解析日期时间字符串，全部失败返回 None。
-
-    解析前做 NFKC 归一化，使中文输入法下的全角数字 / 冒号 / 短横线等
-    可直接参与解析（如 ``２０２４－０６－１５``）。
-    """
-    value = unicodedata.normalize("NFKC", text).strip()
-    if not value:
-        return None
-    for pattern in (format_to_strftime(fmt), *fallbacks):
-        try:
-            return datetime.strptime(value, pattern)
-        except ValueError:
-            continue
-    return None
 
 
 class _PickerOverlay(AnchoredPanel):
@@ -535,10 +482,9 @@ class _BasePicker(ThemeListenerMixin):
         self._clear_trigger_focus()
 
     def _handle_outside_press(self, x: float, y: float):
-        """浮层外点关闭：关闭面板；点击不在触发框内时同时移除输入焦点。"""
+        """浮层外点关闭：关闭面板并移除输入焦点（宿主已保证点击在锚点外）。"""
         self._hide_panel()
-        if not self.hit_test(x, y):
-            self._clear_trigger_focus()
+        self._clear_trigger_focus()
 
     def _is_trigger_focused(self) -> bool:
         root = self.get_root_window()
@@ -553,10 +499,9 @@ class _BasePicker(ThemeListenerMixin):
 
     def _point_in_panel(self, x: float, y: float) -> bool:
         panel = self._panel
-        if not self._panel_visible or panel is None or not panel.visible:
+        if not self._panel_visible or panel is None:
             return False
-        panel_x, panel_y = panel.get_absolute_position()
-        return 0 <= x - panel_x <= panel.width and 0 <= y - panel_y <= panel.height
+        return panel.hit_test(x, y)
 
     def on_unmount(self):
         """卸载时移除窗口级焦点监听并销毁浮层面板（stack-only 浮层需显式移除）。"""

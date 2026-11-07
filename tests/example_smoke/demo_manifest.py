@@ -1,12 +1,12 @@
-"""示例清单（E10 后）：85 个演示模块，按能否 headless 构建分类。
+"""示例清单（E10 后）：87 个演示模块，按能否 headless 构建分类。
 
-- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（79）；构建矩阵逐个 mount/卸载。
+- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（81）；构建矩阵逐个 mount/卸载。
 - ``CONSOLE_DEMOS``：纯控制台演示（2），只做导入。
 - ``PLATFORM_DEMOS``：依赖真实桌面的平台演示（4），只做导入。
-- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（85）。
+- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（87）。
 """
 
-WINDOW_DEMOS = [  # 窗口型演示（78）
+WINDOW_DEMOS = [  # 窗口型演示（81）
     "examples.chart.demo_chart",
     "examples.control_flow.demo_for",
     "examples.control_flow.demo_index",
@@ -34,6 +34,7 @@ WINDOW_DEMOS = [  # 窗口型演示（78）
     "examples.display.demo_carousel",
     "examples.display.demo_collapse",
     "examples.display.demo_divider",
+    "examples.display.demo_empty_state",
     "examples.display.demo_icon",
     "examples.display.demo_icons",
     "examples.display.demo_image",
@@ -57,6 +58,7 @@ WINDOW_DEMOS = [  # 窗口型演示（78）
     "examples.feedback.demo_message",
     "examples.feedback.demo_notification",
     "examples.feedback.demo_overlay_host",
+    "examples.form.demo_calendar",
     "examples.form.demo_checkbox",
     "examples.form.demo_datepicker",
     "examples.form.demo_datetimepicker",

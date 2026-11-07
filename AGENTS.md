@@ -986,12 +986,12 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（220 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 7209 passed, 18 skipped（约 47s） | headless 默认（2026-11-03，0.9.0 + ADR 0006，含示例冒烟矩阵 351 用例）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（230 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 7443 passed, 18 skipped（约 55s） | headless 默认（2026-11-07，0.9.0 + ADR 0006，含示例冒烟矩阵）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
-- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：85 个模块导入、79 个窗口型演示 headless 构建、78 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：87 个模块导入、81 个窗口型演示 headless 构建、80 个演示逐按钮点击（`demo_click_smoke` 标记）。
 - 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
 - 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
 - 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。
@@ -1049,6 +1049,9 @@ uv run pytest
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |
 | [docs/GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 组件生命周期 |
 | [docs/GUIDE_router.md](docs/GUIDE_router.md) | 路由系统 |
+| [docs/GUIDE_control_flow.md](docs/GUIDE_control_flow.md) | 控制流组件（Show / For / Switch / Match / Index / Provider） |
+| [docs/GUIDE_cursor.md](docs/GUIDE_cursor.md) | 鼠标光标与命中 |
+| [docs/GUIDE_windows_gdi_emoji.md](docs/GUIDE_windows_gdi_emoji.md) | Windows GDI emoji 渲染说明 |
 | [docs/GUIDE_solid_style.md](docs/GUIDE_solid_style.md) | Solid 风格用法 |
 | [docs/CHEATSHEET_*.md](docs/) | 速查表 |
 | [docs/adr/](docs/adr/) | 架构决策记录（ADR 0003 渲染接口 / 0004 浮层宿主 / 0005 条目插入序 / 0006 主题 token 四层模型） |

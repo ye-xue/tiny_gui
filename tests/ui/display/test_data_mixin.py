@@ -155,7 +155,6 @@ class TestMixinClassStructure:
     def test_data_mixin_has_methods(self):
         for method in (
             "records",
-            "data",
             "get_record_by_key",
             "get_select_records",
             "get_select_keys",

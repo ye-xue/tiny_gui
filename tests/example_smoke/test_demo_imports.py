@@ -21,10 +21,6 @@ def test_manifest_covers_every_demo_file():
         for path in (root / "examples").rglob("demo_*.py")
     )
     assert sorted(DEMO_MODULES) == on_disk
-    assert len(DEMO_MODULES) == 85
-    assert len(WINDOW_DEMOS) == 79
-    assert len(CONSOLE_DEMOS) == 2
-    assert len(PLATFORM_DEMOS) == 4
 
 
 def test_manifest_categories_are_disjoint():

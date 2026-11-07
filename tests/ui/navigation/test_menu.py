@@ -12,9 +12,9 @@ from tiny_gui.ui import (
 )
 from tiny_gui.ui.display.icon import Icon
 from tiny_gui.ui.enums import MenuMode
+from tiny_gui.ui.navigation._menu_items import DIVIDER_HEIGHT
 from tiny_gui.ui.navigation.menu import (
     _AUTO_CLOSE_DELAY_MS,
-    _DIVIDER_HEIGHT,
     _POPUP_GAP,
     _WINDOW_MARGIN,
     MenuItem,
@@ -348,7 +348,7 @@ class TestMenuDivider:
     def test_divider_row_is_thin(self):
         menu = self._make_menu()
         item_h = menu._get_item_height()
-        assert menu._get_total_height() == 2 * item_h + _DIVIDER_HEIGHT
+        assert menu._get_total_height() == 2 * item_h + DIVIDER_HEIGHT
 
     def test_labeled_divided_item_keeps_full_row(self):
         menu = Menu(items=[MenuItem(key="a", label="A"), MenuItem(key="b", label="B", divided=True)])
@@ -357,8 +357,8 @@ class TestMenuDivider:
     def test_divider_row_not_hittable(self):
         menu = self._make_menu()
         item_h = menu._get_item_height()
-        assert menu._find_item_at_y(item_h + _DIVIDER_HEIGHT / 2) == (None, None)
-        item, depth = menu._find_item_at_y(item_h + _DIVIDER_HEIGHT + 1)
+        assert menu._find_item_at_y(item_h + DIVIDER_HEIGHT / 2) == (None, None)
+        item, depth = menu._find_item_at_y(item_h + DIVIDER_HEIGHT + 1)
         assert item is not None and item.key == "delete" and depth == 0
 
     def test_divider_renders_single_line(self):
@@ -371,7 +371,7 @@ class TestMenuDivider:
         lines = [c["rect"] for c in ctx.calls if c["method"] == "draw_rectangle" and c["rect"].height == 1]
         assert len(lines) == 1
         assert lines[0].x == 8
-        assert lines[0].y == item_h + (_DIVIDER_HEIGHT - 1) / 2
+        assert lines[0].y == item_h + (DIVIDER_HEIGHT - 1) / 2
         assert lines[0].width == menu.width - 16
         # 分割项只画线，不画文字
         assert ctx.texts() == ["编辑", "删除"]
@@ -385,7 +385,7 @@ class TestMenuDivider:
 
         mx, my = menu.get_absolute_position()
         item_h = menu._get_item_height()
-        runner.click(int(mx + 20), int(my + item_h + _DIVIDER_HEIGHT / 2))
+        runner.click(int(mx + 20), int(my + item_h + DIVIDER_HEIGHT / 2))
 
         assert menu.active_key == ""
         assert selected == []
@@ -413,14 +413,14 @@ class TestMenuDivider:
 
         panel = menu._overlay.root_panel
         item_h = menu._get_item_height()
-        assert panel.height == 2 * item_h + _DIVIDER_HEIGHT
+        assert panel.height == 2 * item_h + DIVIDER_HEIGHT
 
         ax, ay = panel.get_absolute_position()
         assert panel.index_at(ax + 1, ay + item_h + 1) == 1
         assert panel._item_at_local(1, item_h + 1) == (None, -1)
 
         # 分割线下方叶子仍可点击选中（行偏移按细线行累计）
-        runner.click(int(ax + panel.width / 2), int(ay + item_h + _DIVIDER_HEIGHT + item_h / 2))
+        runner.click(int(ax + panel.width / 2), int(ay + item_h + DIVIDER_HEIGHT + item_h / 2))
         assert menu.active_key == "p2"
 
 
@@ -927,3 +927,59 @@ class TestMenuHorizontal:
 
         assert controller._panels == []
         assert window.overlay_host._entries == []
+
+    # ==================== 键盘导航 ====================
+
+    def test_keyboard_moves_and_skips_disabled(self, headless_runner):
+        menu = self._make_menu()
+        _window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+
+        runner.press_key(40)  # ArrowDown -> p-web
+        assert panel.hovered_index == 0
+        runner.press_key(40)  # p-mobile
+        assert panel.hovered_index == 1
+        runner.press_key(40)  # 跳过 disabled，落到 p-divided（带分割线的普通项）
+        assert panel.hovered_index == 3
+        runner.press_key(40)  # 回绕到 p-web
+        assert panel.hovered_index == 0
+        runner.press_key(38)  # ArrowUp -> 回绕到 p-divided
+        assert panel.hovered_index == 3
+
+    def test_keyboard_submenu_and_select(self, headless_runner):
+        selected = []
+        menu = self._make_menu(on_select=selected.append)
+        _window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+
+        runner.press_key(40)
+        runner.press_key(40)
+        assert panel.hovered_index == 1
+        runner.press_key(39)  # ArrowRight -> 展开 p-mobile 子菜单
+        sub = menu._overlay.deepest_panel
+        assert sub is not panel
+        assert sub.hovered_index == 0
+        assert len(menu._overlay.panels) == 2
+
+        runner.press_key(13)  # Enter -> 选中子项 p-ios
+        assert selected == ["p-ios"]
+        assert menu.popup_open is False
+        assert menu._overlay.panels == ()
+
+    def test_keyboard_escape_and_close_deepest(self, headless_runner):
+        menu = self._make_menu()
+        _window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+
+        runner.press_key(40)
+        runner.press_key(40)
+        runner.press_key(13)  # Enter -> 展开父项子菜单
+        assert len(menu._overlay.panels) == 2
+
+        runner.press_key(37)  # ArrowLeft -> 收起子菜单，保留根面板
+        assert len(menu._overlay.panels) == 1
+        assert menu._overlay.deepest_panel is panel
+
+        runner.press_key(27)  # Escape -> 关闭全部
+        assert menu.popup_open is False
+        assert menu._overlay.panels == ()

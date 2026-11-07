@@ -120,10 +120,6 @@ class _VirtualScrollContainer(Component):
 
     # ===== 滚动处理 =====
 
-    def _clamp_scroll_offset(self):
-        if self.physics == ScrollPhysics.CLAMPING:
-            self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
-
     def _handle_mouse_wheel(self, event):
         if hasattr(event, "mouse") and event.mouse:
             is_vertical = self._scroll_direction == "vertical" or (

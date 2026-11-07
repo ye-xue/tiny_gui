@@ -32,6 +32,7 @@ from typing import Callable, Dict, Optional
 
 from ..core.events import EventType, KeyInputEvent, MouseInputEvent
 from ..core.logger import logger
+from .command import CommandSet
 from .core import BoxConstraints, Component
 
 # 支持的鼠标按钮
@@ -388,6 +389,11 @@ class Actions(Component):
         if self._child:
             self._child.parent = self
             self._children.append(self._child)
+
+    @classmethod
+    def from_commands(cls, commands: CommandSet) -> "Actions":
+        """由命令集构建 action 映射（禁用命令执行时静默跳过）。"""
+        return cls(actions={command.key: command.run for command in commands})
 
     def get_preferred_size(self):
         if self._child:

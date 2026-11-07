@@ -12,6 +12,7 @@ from .card import Card
 from .carousel import Carousel
 from .collapse import Collapse, CollapseItem
 from .divider import Divider
+from .empty import EmptyState
 from .icon import Icon
 from .image import Image
 from .progress import Progress
@@ -26,6 +27,7 @@ __all__ = [
     "Button",
     "Text",
     "Divider",
+    "EmptyState",
     "Progress",
     "Image",
     "Icon",

@@ -21,7 +21,7 @@ from ...theme import theme_manager
 from .._metrics import context_menu_metrics
 from ..core import Component
 from ..overlay.placement import OverlayPlacement, OverlaySide
-from ._menu_items import MenuItem, is_divider_item
+from ._menu_items import MenuItem
 from ._menu_panel import MenuPanel, MenuPanelController
 
 # 图标槽位 = 字号 + 4（与 Menu 行布局一致）
@@ -114,8 +114,18 @@ class ContextMenu(MenuPanel):
         font_size = theme_manager.current_theme.font_size_base
         label_width = max((self.menu_label_width(item.label) for item in items), default=0.0)
         width = float(metrics["padding_x"]) * 2 + label_width + _LABEL_TRAILING
-        if any(item.icon for item in items):
+        if any(item.icon for item in items) or any(item.checked is not None for item in items):
             width += font_size + _ICON_SLOT_EXTRA + _ICON_GAP
+        shortcut_width = max(
+            (
+                estimate_text_width(item.shortcut, theme_manager.current_theme.font_size_sm)
+                for item in items
+                if item.shortcut
+            ),
+            default=0.0,
+        )
+        if shortcut_width:
+            width += shortcut_width + 16
         return max(width, float(metrics["min_width"]))
 
     def menu_label_width(self, label: str) -> float:
@@ -180,89 +190,10 @@ class ContextMenu(MenuPanel):
 
     # ==================== 键盘导航 ====================
 
-    def _active_panel(self) -> MenuPanel:
-        controller = self._overlay
-        deepest = controller.deepest_panel if controller is not None else None
-        return deepest if deepest is not None else self
-
     def _handle_key_down(self, event) -> None:
-        if not self.visible:
-            return
-        key = getattr(event, "key", None)
-        key_name = getattr(key, "key_name", "")
-        if key_name in ("ArrowDown", "ArrowUp"):
-            self._move_hover(1 if key_name == "ArrowDown" else -1)
-            event.stop_propagation()
-        elif key_name == "ArrowRight":
-            self._open_hovered_submenu()
-            event.stop_propagation()
-        elif key_name == "ArrowLeft":
-            self._close_deepest_panel()
-            event.stop_propagation()
-        elif key_name == "Enter":
-            self._activate_hovered()
-            event.stop_propagation()
-        elif key_name == "Escape":
-            self._close_popup()
-            event.stop_propagation()
-
-    def _move_hover(self, delta: int) -> None:
-        panel = self._active_panel()
-        if not panel.items:
-            return
-        count = len(panel.items)
-        index = panel.hovered_index
-        for _ in range(count):
-            if index < 0:
-                index = 0 if delta > 0 else count - 1
-            else:
-                index = (index + delta) % count
-            item = panel.items[index]
-            if not item.disabled and not is_divider_item(item):
-                panel.hovered_index = index
-                panel.request_repaint()
-                return
-
-    def _activate_hovered(self) -> None:
-        panel = self._active_panel()
-        index = panel.hovered_index
-        if index < 0 or index >= len(panel.items):
-            return
-        item = panel.items[index]
-        if item.disabled or is_divider_item(item):
-            return
-        if item.children:
-            self._open_hovered_submenu()
-        else:
-            self._select_leaf(item.key)
-
-    def _open_hovered_submenu(self) -> None:
-        panel = self._active_panel()
-        index = panel.hovered_index
-        if index < 0 or index >= len(panel.items):
-            return
-        item = panel.items[index]
-        if item.disabled or not item.children:
-            return
         controller = self._overlay
-        if controller is None:
-            return
-        controller.sync_subpanels(panel, item)
-        subpanel = controller.deepest_panel
-        if subpanel is not None and subpanel is not panel:
-            self._focus_first(subpanel)
-
-    def _focus_first(self, panel: MenuPanel) -> None:
-        for index, item in enumerate(panel.items):
-            if not item.disabled and not is_divider_item(item):
-                panel.hovered_index = index
-                panel.request_repaint()
-                return
-
-    def _close_deepest_panel(self) -> None:
-        controller = self._overlay
-        if controller is not None:
-            controller.close_deepest()
+        if controller is not None and controller.handle_key(event):
+            event.stop_propagation()
 
     # ==================== 生命周期 ====================
 
@@ -284,7 +215,9 @@ class ContextMenu(MenuPanel):
             return
         self._unregister_global_wheel()
         target.on(EventType.MOUSE_WHEEL, self._handle_global_wheel, capture=True)
+        # 捕获阶段覆盖“有焦点”的派发路径；普通监听覆盖无焦点时的树遍历路径
         target.on(EventType.KEY_DOWN, self._handle_key_down, capture=True)
+        target.on(EventType.KEY_DOWN, self._handle_key_down)
         self._input_target = target
 
     def _unregister_global_wheel(self) -> None:
@@ -293,6 +226,7 @@ class ContextMenu(MenuPanel):
             return
         target.off(EventType.MOUSE_WHEEL, self._handle_global_wheel, capture=True)
         target.off(EventType.KEY_DOWN, self._handle_key_down, capture=True)
+        target.off(EventType.KEY_DOWN, self._handle_key_down)
         self._input_target = None
 
     def _handle_global_wheel(self, event) -> None:

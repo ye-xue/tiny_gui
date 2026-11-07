@@ -1,3 +1,5 @@
+from datetime import time as dt_time
+
 from tiny_gui import create_signal
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import BoxConstraints, TimePicker, Window
@@ -170,7 +172,7 @@ class TestTimePickerPanel:
 
     def test_wheel_scrolls_column_and_relayouts(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="00:00:00")
-        picker._on_time_pick("minute", 0)
+        picker._on_time_change(dt_time(0, 0, 0))
         panel = picker._panel.children[0]
         hour_list = panel.columns[0]._list
         assert hour_list.max_scroll > 0

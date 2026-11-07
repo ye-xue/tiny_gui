@@ -10,6 +10,7 @@
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+from .command import Command, CommandSet
 from .core import Component
 
 
@@ -27,6 +28,65 @@ class TextContextMenuActions:
     can_cut: Optional[Callable[[], bool]] = None
     can_paste: Optional[Callable[[], bool]] = None
 
+    def to_command_set(self) -> CommandSet:
+        """构建文本菜单命令集（启用态在菜单打开时求值）。"""
+
+        def _noop() -> None:
+            return None
+
+        commands = []
+        if self.cut is not None:
+            commands.append(
+                Command(
+                    "cut",
+                    "剪切",
+                    self.cut,
+                    shortcut="Ctrl+X",
+                    enabled=lambda: bool(self.has_selection())
+                    and (self.can_cut is None or bool(self.can_cut())),
+                )
+            )
+        commands.append(
+            Command(
+                "copy",
+                "复制",
+                self.copy,
+                shortcut="Ctrl+C",
+                enabled=lambda: bool(self.has_selection()),
+            )
+        )
+        if self.paste is not None:
+            commands.append(
+                Command(
+                    "paste",
+                    "粘贴",
+                    self.paste,
+                    shortcut="Ctrl+V",
+                    enabled=lambda: self.can_paste is None or bool(self.can_paste()),
+                )
+            )
+        commands.append(Command("select_all", "全选", self.select_all, shortcut="Ctrl+A"))
+        if self.undo is not None or self.redo is not None:
+            commands.append(
+                Command(
+                    "undo",
+                    "撤销",
+                    self.undo or _noop,
+                    shortcut="Ctrl+Z",
+                    enabled=self.undo is not None,
+                )
+            )
+            commands.append(
+                Command(
+                    "redo",
+                    "重做",
+                    self.redo or _noop,
+                    shortcut="Ctrl+Y",
+                    enabled=self.redo is not None,
+                )
+            )
+        return CommandSet(commands)
+
 
 def show_text_context_menu(
     owner: Component,
@@ -41,36 +101,25 @@ def show_text_context_menu(
 
     from .navigation.menu import MenuItem
 
-    selected = bool(actions.has_selection())
-    can_cut = selected and (actions.can_cut is None or bool(actions.can_cut()))
-    can_paste = actions.can_paste is None or bool(actions.can_paste())
-
+    commands = actions.to_command_set()
     items = []
-    if actions.cut is not None:
-        items.append(MenuItem("cut", "剪切 (Ctrl+X)", disabled=not can_cut))
-    items.append(MenuItem("copy", "复制 (Ctrl+C)", disabled=not selected))
-    if actions.paste is not None:
-        items.append(MenuItem("paste", "粘贴 (Ctrl+V)", disabled=not can_paste))
+    for key in ("cut", "copy", "paste"):
+        command = commands.get(key)
+        if command is not None:
+            items.append(MenuItem.from_command(command))
     items.append(MenuItem("", "", divided=True))
-    items.append(MenuItem("select_all", "全选 (Ctrl+A)"))
-    if actions.undo is not None or actions.redo is not None:
+    command = commands.get("select_all")
+    if command is not None:
+        items.append(MenuItem.from_command(command))
+    if "undo" in commands or "redo" in commands:
         items.append(MenuItem("", "", divided=True))
-        items.append(MenuItem("undo", "撤销 (Ctrl+Z)", disabled=actions.undo is None))
-        items.append(MenuItem("redo", "重做 (Ctrl+Y)", disabled=actions.redo is None))
+        for key in ("undo", "redo"):
+            command = commands.get(key)
+            if command is not None:
+                items.append(MenuItem.from_command(command))
 
     def _on_select(key: str) -> None:
-        if key == "copy":
-            actions.copy()
-        elif key == "cut" and actions.cut is not None:
-            actions.cut()
-        elif key == "paste" and actions.paste is not None:
-            actions.paste()
-        elif key == "select_all":
-            actions.select_all()
-        elif key == "undo" and actions.undo is not None:
-            actions.undo()
-        elif key == "redo" and actions.redo is not None:
-            actions.redo()
+        commands.execute(key)
 
     window.context_menu.show(
         items,

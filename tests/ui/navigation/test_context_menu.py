@@ -11,13 +11,14 @@ ITEMS = [
 ]
 
 
-def _show(window, runner, *, x=40, y=50, items=None, on_select=None, owner=None):
+def _show(window, runner, *, x=40, y=50, items=None, on_select=None, owner=None, take_focus=True):
     handle = window.context_menu.show(
         items if items is not None else ITEMS,
         x=x,
         y=y,
         on_select=on_select,
         owner=owner,
+        take_focus=take_focus,
     )
     runner.pump_frame()
     return handle, handle.component
@@ -134,6 +135,24 @@ class TestContextMenuInteraction:
 
         runner.press_key(27)  # Escape
 
+        assert menu.visible is False
+
+    def test_keyboard_without_focus_when_take_focus_false(self, headless_runner):
+        """未聚焦的文本组件打开菜单时，键盘导航仍走宿主树遍历路径。"""
+        from tiny_gui.ui import Text
+
+        selected = []
+        window = Window(title="T", width=400, height=300, child=Text(text="未聚焦文本"))
+        runner = headless_runner(window)
+        runner.pump_frame()
+        _handle, menu = _show(window, runner, on_select=selected.append, take_focus=False)
+
+        assert window.focus_manager.get_focused() is None
+        runner.press_key(40)  # ArrowDown -> 第一项
+        assert menu.hovered_index == 0
+        runner.press_key(13)  # Enter
+
+        assert selected == ["copy"]
         assert menu.visible is False
 
     def test_right_button_does_not_activate_item(self, headless_runner):

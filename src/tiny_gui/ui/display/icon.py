@@ -283,10 +283,6 @@ class Icon(Component):
             return ("bmp", hash(w.svg), self.icon_size, self.effective_color)
         return ("bmp", 0, self.icon_size, self.effective_color)
 
-    @staticmethod
-    def _tokenize(data: str) -> List[str]:
-        return Svg._tokenize(data)
-
     # ==================== 命中测试 ====================
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

@@ -75,7 +75,6 @@ class VirtualTable(
         self,
         columns: Optional[List[TableColumn]] = None,
         records: Optional[List[Dict]] = None,
-        data: Optional[List[Dict]] = None,
         row_count: Optional[int] = None,
         row_builder: Optional[Callable[[int], Dict]] = None,
         stripe: bool = True,
@@ -107,8 +106,7 @@ class VirtualTable(
         Args:
             columns: 列定义列表（TableColumn 列表）
             records: 数据行（普通 dict 列表 / Signal getter）
-            data: 兼容旧版别名（与 records 等效，records 优先）
-            row_count: 数据行总数，与 records/data 二选一（延迟构建模式）
+            row_count: 数据行总数，与 records 二选一（延迟构建模式）
             row_builder: 行数据构建器，接收索引返回字典
             stripe: 是否显示斑马纹
             border: 是否显示边框
@@ -262,13 +260,11 @@ class VirtualTable(
 
         self.columns = columns or []
 
-        # 数据初始化: records/data 优先（支持 Signal getter / 普通 list），
+        # 数据初始化: records 优先（支持 Signal getter / 普通 list），
         # 其次 row_count + row_builder 懒构建模式
         self._row_count = 0  # _set_data 依赖，先初始化
         if records is not None:
             self.records = records
-        elif data is not None:
-            self.data = data
         elif row_count is not None:
             self._data = []
             self._row_count = row_count

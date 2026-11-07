@@ -83,6 +83,7 @@ class Tree(Component):
         on_select: Optional[Callable[[TreeNode], None]] = None,
         on_expand: Optional[Callable[[TreeNode], None]] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
+        empty: Optional[Component] = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -97,6 +98,7 @@ class Tree(Component):
         self._content_size: float = 0
         self._on_select = on_select
         self._on_expand = on_expand
+        self._empty = empty
 
         # property 参数走 setter
         self.nodes = nodes or []
@@ -110,6 +112,10 @@ class Tree(Component):
                 orientation="vertical", mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
             )
             self.add_child(self.scrollbar)
+
+        if empty is not None:
+            empty.visible = False
+            self.add_child(empty)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -199,10 +205,20 @@ class Tree(Component):
         self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        total_height = len(self._flatten_visible_nodes()) * self.effective_row_height
+        visible = self._flatten_visible_nodes()
+        if not visible and self._empty is not None:
+            pref_w, pref_h = self._empty.get_preferred_size()
+            return (max(200.0, pref_w), max(120.0, pref_h))
+        total_height = len(visible) * self.effective_row_height
         return (200, total_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        visible = self._flatten_visible_nodes()
+        if self._empty is not None:
+            self._empty.visible = not visible
+            if not visible:
+                return self._layout_empty(constraints)
+
         pref_w, pref_h = self.get_preferred_size()
 
         scrollbar_width = 0
@@ -225,7 +241,31 @@ class Tree(Component):
 
         return (self.width, self.height)
 
+    def _layout_empty(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        empty = self._empty
+        assert empty is not None
+        pref_w, pref_h = empty.get_preferred_size()
+        width = int(constraints.max_width) if constraints.max_width != float("inf") else int(max(pref_w, 200))
+        height = int(constraints.max_height) if constraints.max_height != float("inf") else int(max(pref_h, 120))
+        self.width, self.height = constraints.constrain(width, height)
+
+        empty.layout(BoxConstraints.tight(self.width, self.height))
+        empty.set_bounds_internal(0, 0, self.width, self.height)
+        self._content_size = float(self.height)
+        self.max_scroll = 0.0
+        self.scroll_offset = 0.0
+        if self.scrollbar:
+            scrollbar_width = self.scrollbar.fixed_size
+            self.scrollbar.update_scroll_state(0, 0, int(self.height), int(self.height))
+            self.scrollbar.set_bounds_internal(
+                self.width - scrollbar_width, 0, scrollbar_width, self.height
+            )
+        return (self.width, self.height)
+
     def render(self, context: IGraphicsContext):
+        if self._empty is not None and self._empty.visible:
+            self._empty.paint(context)
+            return
         visible = self._flatten_visible_nodes()
         font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
 
@@ -298,6 +338,10 @@ class Tree(Component):
             result = self.scrollbar.find_component_at(child_x, child_y)
             if result:
                 return result
+
+        if self._empty is not None and self._empty.visible:
+            result = self._empty.find_component_at(x, y)
+            return result if result is not None else self
 
         return self
 

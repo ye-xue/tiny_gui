@@ -14,12 +14,18 @@ def build_trigger(
     end_children: Iterable[Component],
     *,
     height: int,
+    padding_x: int,
     bg_color: Color,
     border_color: Color,
     border_radius: int,
 ) -> Container:
-    """构建触发器容器：10px 前缀 + 伸缩文本 + 尾部内容 + 10px 后缀。"""
-    children = [SizedBox(width=10), Expanded(child=text), *end_children, SizedBox(width=10)]
+    """构建触发器容器：padding_x 前缀 + 伸缩文本 + 尾部内容 + padding_x 后缀。"""
+    children = [
+        SizedBox(width=padding_x),
+        Expanded(child=text),
+        *end_children,
+        SizedBox(width=padding_x),
+    ]
     return Container(
         child=Row(children=children, spacing=0, padding=0),
         height=height,

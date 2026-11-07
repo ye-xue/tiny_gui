@@ -1,4 +1,4 @@
-"""E9b 构建矩阵：79 个窗口型演示 headless 构建、2 帧渲染、事件处理与清理。
+"""E9b 构建矩阵：窗口型演示 headless 构建、2 帧渲染、事件处理与清理。
 
 每例执行：``create_demo_window()`` / ``create_app()`` → ``HeadlessRunner.setup()``
 → 2 帧 → ``event_loop.process_events()`` → teardown → 清空浮层 → unmount。

@@ -9,21 +9,24 @@ TimePanel
         └── ...
 """
 
-from typing import Callable, Dict, List, Optional, Tuple
+from datetime import date as dt_date
+from datetime import datetime
+from datetime import time as dt_time
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from ...core.events import Event, EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
 from ..display import Text
-from ..enums import ScrollbarMode
+from ..enums import ComponentSize, ScrollbarMode
 from ..layouts import Container, ListView
+from ._format import format_to_strftime
+from ._trigger import ThemeListenerMixin
 
-_UNIT_HOUR = "hour"
-_UNIT_MINUTE = "minute"
-_UNIT_SECOND = "second"
-_UNIT_PERIOD = "period"
+_ANCHOR_DATE = dt_date(2000, 1, 1)
 
 
 class TimeColumnSpec:
@@ -189,8 +192,8 @@ class _TimeColumn(Container):
             self._on_scroll()
 
 
-class TimePanel(Component):
-    """时间列面板：Row 语义的多列组合（手动定位，浮层内使用）。"""
+class _TimeColumnsPanel(Component):
+    """低层多列组合面板（公开 TimePanel 的内部实现）。"""
 
     def __init__(
         self,
@@ -249,3 +252,172 @@ class TimePanel(Component):
         for child in self._children:
             if child.visible:
                 child.paint(context)
+
+
+class TimePanel(ThemeListenerMixin):
+    """公开时间列面板：``value`` / ``on_change`` / ``format`` 友好 API。
+
+    用法::
+
+        TimePanel(value=time(13, 45), on_change=lambda t: print(t))
+        TimePanel(value=time(13, 45, 30), format="HH:mm:ss")
+        TimePanel(value=time(1, 45), format="hh:mm A")  # 12 小时制 + AM/PM
+    """
+
+    VISIBLE_ITEMS = 6
+
+    def __init__(
+        self,
+        value: Optional[dt_time] = None,
+        *,
+        format: str = "HH:mm:ss",
+        show_seconds: Optional[bool] = None,
+        on_change: Optional[Callable[[dt_time], None]] = None,
+        hour_step: int = 1,
+        minute_step: int = 1,
+        second_step: int = 1,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        viewport_height: Optional[float] = None,
+        item_height: Optional[int] = None,
+        column_width: Optional[int] = None,
+        font_size: Optional[int] = None,
+        on_scroll: Optional[Callable[[], None]] = None,
+        key=None,
+    ):
+        super().__init__(key=key)
+        self._format = format
+        self._strftime = format_to_strftime(format)
+        self._show_seconds = "%S" in self._strftime if show_seconds is None else bool(show_seconds)
+        self._use_12h = "%I" in self._strftime
+        self._show_period = "%p" in self._strftime
+        self._hour_step = max(1, int(hour_step))
+        self._minute_step = max(1, int(minute_step))
+        self._second_step = max(1, int(second_step))
+        self._size = self.convert_enum(size, ComponentSize)
+        metrics = picker_metrics(self._size)
+        self._item_height = int(item_height if item_height is not None else metrics["option_height"])
+        self._column_width = int(column_width if column_width is not None else metrics["column_width"])
+        self._font_size = int(font_size if font_size is not None else metrics["font_size"])
+        self._viewport_height = float(
+            viewport_height if viewport_height is not None else self._item_height * self.VISIBLE_ITEMS
+        )
+        self._on_scroll = on_scroll
+        self._value = value
+        self._on_change = on_change
+        self._inner = self._make_inner()
+        self.add_child(self._inner)
+
+    # ==================== 值 ====================
+
+    @property
+    def columns(self) -> List[_TimeColumn]:
+        return self._inner.columns
+
+    @property
+    def value(self) -> Optional[dt_time]:
+        return self._value
+
+    @value.setter
+    def value(self, value: Optional[dt_time]):
+        if value == self._value:
+            return
+        self._value = value
+        self._inner.set_selection(self._selection_for(self._base_time()))
+        self.request_repaint()
+
+    def _base_time(self) -> dt_time:
+        return self._value or datetime.now().time()
+
+    def _selection_for(self, base_time: dt_time) -> Dict[str, int]:
+        base = datetime.combine(_ANCHOR_DATE, base_time)
+        selection = {"minute": base.minute}
+        if self._use_12h:
+            selection["hour"] = base.hour % 12 or 12
+        else:
+            selection["hour"] = base.hour
+        if self._show_seconds:
+            selection["second"] = base.second
+        if self._show_period:
+            selection["period"] = 0 if base.hour < 12 else 1
+        return selection
+
+    # ==================== 列构建 / 选择 ====================
+
+    def _build_columns(self, base_time: dt_time) -> List[TimeColumnSpec]:
+        base = datetime.combine(_ANCHOR_DATE, base_time)
+        columns: List[TimeColumnSpec] = []
+        if self._use_12h:
+            columns.append(
+                TimeColumnSpec("hour", list(range(1, 13, self._hour_step)), base.hour % 12 or 12)
+            )
+        else:
+            columns.append(TimeColumnSpec("hour", list(range(0, 24, self._hour_step)), base.hour))
+        columns.append(TimeColumnSpec("minute", list(range(0, 60, self._minute_step)), base.minute))
+        if self._show_seconds:
+            columns.append(TimeColumnSpec("second", list(range(0, 60, self._second_step)), base.second))
+        if self._show_period:
+            columns.append(
+                TimeColumnSpec("period", [0, 1], 0 if base.hour < 12 else 1, labels={0: "AM", 1: "PM"})
+            )
+        return columns
+
+    def _make_inner(self) -> _TimeColumnsPanel:
+        return _TimeColumnsPanel(
+            columns=self._build_columns(self._base_time()),
+            on_pick=self._handle_pick,
+            item_height=self._item_height,
+            column_width=self._column_width,
+            font_size=self._font_size,
+            viewport_height=self._viewport_height,
+            on_scroll=self._on_scroll,
+        )
+
+    def _handle_pick(self, unit: str, picked: int):
+        base = datetime.combine(_ANCHOR_DATE, self._base_time())
+        if unit == "hour":
+            if self._use_12h:
+                period = 1 if base.hour >= 12 else 0
+                hour = (picked % 12) + (12 if period else 0)
+            else:
+                hour = picked
+            updated = base.replace(hour=hour)
+        elif unit == "minute":
+            updated = base.replace(minute=picked)
+        elif unit == "second":
+            updated = base.replace(second=picked)
+        elif unit == "period":
+            hour12 = base.hour % 12
+            updated = base.replace(hour=hour12 + (12 if picked == 1 else 0))
+        else:
+            return
+        self._value = updated.time()
+        self._inner.set_selection(self._selection_for(self._value))
+        if self._on_change is not None:
+            self._on_change(self._value)
+
+    # ==================== 主题 / 布局 / 渲染 ====================
+
+    def _on_theme_changed(self, theme_name: str):
+        old_inner = self._inner
+        self._inner = self._make_inner()
+        if old_inner in self._children:
+            self.replace_child(old_inner, self._inner)
+        else:
+            self.add_child(self._inner)
+        self.request_layout()
+        self.request_repaint()
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return self._inner.get_preferred_size()
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        width, height = self._inner.layout(constraints)
+        self.width, self.height = width, height
+        self._inner.set_bounds_internal(0, 0, width, height)
+        return (width, height)
+
+    def render(self, context: IGraphicsContext):
+        self._inner.paint(context)
+
+
+__all__ = ["TimePanel"]

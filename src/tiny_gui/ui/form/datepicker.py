@@ -1,7 +1,7 @@
 """
 DatePicker 日期选择器组件
 
-- 触发器 + 浮层月历面板（复用内部 CalendarPanel，年月切换 / 选中 / today 标记）
+- 触发器 + 浮层月历面板（复用公开 Calendar，年月切换 / 选中 / today 标记）
 - 支持 format 参数（YYYY-MM-DD / YYYY/MM/DD 等，兼容 strftime 原生格式）
 - 选中日期即时提交并关闭面板；点击面板外 / Esc / 失焦关闭
 """
@@ -13,9 +13,9 @@ from typing import Callable, Optional, Tuple, Union, cast
 from ...theme import theme_manager
 from ..core import Component
 from ..display.icon import Icon
-from ..display.icons import Calendar
+from ..display.icons import Calendar as CalendarIcon
 from ..enums import ComponentSize
-from ._calendar_panel import CalendarPanel
+from ._calendar_panel import Calendar
 from ._picker_base import _BasePicker
 
 
@@ -34,7 +34,7 @@ class DatePicker(_BasePicker):
     """
 
     _selected_date: Optional[dt_date]
-    _calendar_panel: Optional[CalendarPanel]
+    _calendar_panel: Optional[Calendar]
     _view_year: int
     _view_month: int
 
@@ -120,14 +120,14 @@ class DatePicker(_BasePicker):
         return 240.0
 
     def _build_trigger_icon(self) -> Icon:
-        return Calendar(size=14, color=theme_manager.current_theme.text_quaternary)
+        return CalendarIcon(size=14, color=theme_manager.current_theme.text_quaternary)
 
     def _build_panel(self) -> Component:
-        self._calendar_panel = CalendarPanel(
+        self._calendar_panel = Calendar(
+            value=self._selected_date,
             year=self._view_year,
             month=self._view_month,
-            selected=self._selected_date,
-            on_select=self._on_date_pick,
+            on_change=self._on_date_pick,
             on_view_change=self._on_view_change,
         )
         return self._calendar_panel

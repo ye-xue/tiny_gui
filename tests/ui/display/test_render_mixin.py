@@ -255,13 +255,6 @@ class TestGetColAt:
         total_width = sum(col_widths)
         assert t._get_col_at(total_width + 100) == -1
 
-    def test_hit_test_col_alias(self):
-        """_hit_test_col 是 _get_col_at 的语义别名"""
-        t = _make_table()
-        t._h_max_scroll = 0
-        t._h_scroll_offset = 0
-        assert t._hit_test_col(50) == t._get_col_at(50)
-
 
 # ============================================================================
 # _get_row_idx_at_y (固定行高)

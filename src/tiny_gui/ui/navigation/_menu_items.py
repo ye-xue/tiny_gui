@@ -1,10 +1,13 @@
 """菜单项数据模型与共享绘制辅助（Menu / ContextMenu）。"""
 
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
+
+if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
+    from ..command import Command
 
 # 共享布局常量（逻辑像素）
 DIVIDER_HEIGHT = 9.0
@@ -25,6 +28,8 @@ class MenuItem:
         children: Optional[List["MenuItem"]] = None,
         disabled: bool = False,
         divided: bool = False,
+        shortcut: str = "",
+        checked: Optional[bool] = None,
         **extra,
     ):
         self.key = key
@@ -33,8 +38,22 @@ class MenuItem:
         self.children = children
         self.disabled = disabled
         self.divided = divided
+        self.shortcut = shortcut
+        self.checked = checked
         self.expanded = False
         self.extra = extra
+
+    @classmethod
+    def from_command(cls, command: "Command") -> "MenuItem":
+        """在菜单打开时快照命令的启用态 / 勾选态 / 快捷键。"""
+        return cls(
+            key=command.key,
+            label=command.label,
+            icon=command.icon or "",
+            disabled=not command.is_enabled(),
+            shortcut=command.shortcut,
+            checked=command.is_checked(),
+        )
 
     @classmethod
     def from_dict(
@@ -47,7 +66,16 @@ class MenuItem:
         disabled_field: str = "disabled",
         divided_field: str = "divided",
     ) -> "MenuItem":
-        known_fields = {key_field, label_field, icon_field, children_field, disabled_field, divided_field}
+        known_fields = {
+            key_field,
+            label_field,
+            icon_field,
+            children_field,
+            disabled_field,
+            divided_field,
+            "shortcut",
+            "checked",
+        }
         extra = {k: v for k, v in data.items() if k not in known_fields}
 
         children = None
@@ -73,6 +101,8 @@ class MenuItem:
             children=children,
             disabled=bool(data.get(disabled_field, False)),
             divided=bool(data.get(divided_field, False)),
+            shortcut=str(data.get("shortcut", "")),
+            checked=data.get("checked"),
             **extra,
         )
 

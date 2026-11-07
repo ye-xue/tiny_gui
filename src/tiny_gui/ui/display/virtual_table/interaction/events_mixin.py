@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
 from .....platform.window import CursorType
+from ....command import Command, CommandSet
 from ....enums import TableCellType, TableSelectMode
 
 if TYPE_CHECKING:
@@ -53,7 +54,7 @@ class VirtualTableEventsMixin:
 
         # 处理列拖拽排序：拖动中实时将列移动到光标命中的位置
         if self._dragging_col_idx is not None:
-            target = self._hit_test_col(local_x)
+            target = self._get_col_at(local_x)
             if 0 <= target < len(self._columns) and target != self._dragging_col_idx:
                 self.move_column(self._dragging_col_idx, target)
                 self._dragging_col_idx = target
@@ -68,7 +69,7 @@ class VirtualTableEventsMixin:
                 self._dragging_col_idx = self._drag_pending_col
                 self._drag_pending_col = None
                 self.set_cursor(CursorType.MOVE)
-                target = self._hit_test_col(local_x)
+                target = self._get_col_at(local_x)
                 if 0 <= target < len(self._columns) and target != self._dragging_col_idx:
                     self.move_column(self._dragging_col_idx, target)
                     self._dragging_col_idx = target
@@ -173,7 +174,7 @@ class VirtualTableEventsMixin:
             return
 
         col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
-        clicked_col = self._hit_test_col(local_x)
+        clicked_col = self._get_col_at(local_x)
 
         if local_y < self._header_height:
             # 表头点击 - 筛选图标优先于排序 / 拖拽 / 全选
@@ -325,7 +326,7 @@ class VirtualTableEventsMixin:
             return
 
         # 使用统一的列命中方法（考虑水平滚动偏移，相对坐标基准）
-        clicked_col = self._hit_test_col(local_x)
+        clicked_col = self._get_col_at(local_x)
 
         if clicked_col < 0 or clicked_col >= len(self._columns):
             return
@@ -454,18 +455,42 @@ class VirtualTableEventsMixin:
 
     # ===== 右键菜单 =====
 
+    def _build_context_menu_commands(self: "VirtualTableHost") -> CommandSet:
+        """右键菜单命令集（状态在菜单打开时快照）。"""
+        return CommandSet(
+            [
+                Command("copy", "复制", self._copy_selection, shortcut="Ctrl+C"),
+                Command("paste", "粘贴", self._paste_clipboard, shortcut="Ctrl+V"),
+                Command(
+                    "edit",
+                    "编辑",
+                    self._edit_focused_cell,
+                    shortcut="F2",
+                    enabled=self._can_edit_focused,
+                ),
+                Command("undo", "撤销", self.undo_edit, shortcut="Ctrl+Z"),
+                Command("redo", "重做", self.redo_edit, shortcut="Ctrl+Y"),
+                Command("export", "导出 CSV", self.export_csv),
+            ]
+        )
+
+    def _can_edit_focused(self: "VirtualTableHost") -> bool:
+        if self._focused_cell is None:
+            return False
+        _, col = self._focused_cell
+        return 0 <= col < len(self._columns) and self._columns[col].editable
+
+    def _edit_focused_cell(self: "VirtualTableHost"):
+        if self._focused_cell is None or not self._can_edit_focused():
+            return
+        row, col = self._focused_cell
+        self._start_editing(row, col)
+
     def _build_context_menu_items(self: "VirtualTableHost") -> List["MenuItem"]:
         """右键菜单项（统一 ContextMenu 数据模型）。"""
         from ....navigation.menu import MenuItem
 
-        return [
-            MenuItem("copy", "复制 (Ctrl+C)"),
-            MenuItem("paste", "粘贴 (Ctrl+V)"),
-            MenuItem("edit", "编辑 (F2)"),
-            MenuItem("undo", "撤销 (Ctrl+Z)"),
-            MenuItem("redo", "重做 (Ctrl+Y)"),
-            MenuItem("export", "导出 CSV"),
-        ]
+        return [MenuItem.from_command(command) for command in self._build_context_menu_commands()]
 
     def _handle_right_click(self: Any, event):
         """右键点击显示上下文菜单（window.context_menu 统一入口）"""
@@ -483,7 +508,7 @@ class VirtualTableEventsMixin:
             return
 
         # 使用统一的列命中方法（考虑水平滚动偏移，相对坐标基准）
-        clicked_col = self._hit_test_col(local_x)
+        clicked_col = self._get_col_at(local_x)
 
         row_idx = self._get_row_idx_at_y(local_y)
         total = self._get_total_row_count()
@@ -497,11 +522,18 @@ class VirtualTableEventsMixin:
 
         self._focused_cell = (row_idx, max(0, clicked_col))
         self.request_repaint()
+        from ....navigation.menu import MenuItem
+
+        commands = self._build_context_menu_commands()
+
+        def _on_select(key: str) -> None:
+            commands.execute(key)
+
         self._context_menu = window.context_menu.show(
-            self._build_context_menu_items(),
+            [MenuItem.from_command(command) for command in commands],
             x=float(event.mouse.x),
             y=float(event.mouse.y),
-            on_select=self._execute_context_menu_action,
+            on_select=_on_select,
             on_close=self._on_context_menu_closed,
             owner=self,
         )
@@ -629,24 +661,6 @@ class VirtualTableEventsMixin:
         if any(getattr(col, "custom_render", None) is not None for col in self._columns):
             self.request_layout()
         self.request_repaint()
-
-    def _execute_context_menu_action(self: "VirtualTableHost", action: str):
-        """执行右键菜单 action"""
-        if action == "copy":
-            self._copy_selection()
-        elif action == "paste":
-            self._paste_clipboard()
-        elif action == "edit":
-            if self._focused_cell is not None:
-                row, col = self._focused_cell
-                if 0 <= col < len(self._columns) and self._columns[col].editable:
-                    self._start_editing(row, col)
-        elif action == "undo":
-            self.undo_edit()
-        elif action == "redo":
-            self.redo_edit()
-        elif action == "export":
-            self.export_csv()
 
     # ===== 复制粘贴 =====
 

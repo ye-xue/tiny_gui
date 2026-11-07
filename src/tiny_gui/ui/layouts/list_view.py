@@ -140,6 +140,7 @@ class ListView(Component):
         controller: Optional[ScrollController] = None,
         item_extent: Optional[int] = None,
         overscan_count: int = 3,
+        empty: Optional[Component] = None,
         child: Optional[Component] = None,
         children: Optional[List[Component]] = None,
         key=None,
@@ -180,11 +181,16 @@ class ListView(Component):
             )
             self.add_child(self.scrollbar)
 
+        self._empty = empty
+
         if children:
             for c in children:
                 self.add_child(c)
         if child is not None:
             self.add_child(child)
+        if empty is not None:
+            empty.visible = False
+            self.add_child(empty)
 
         from ...core.events import EventType
 
@@ -256,10 +262,17 @@ class ListView(Component):
         self.request_layout()
 
     def _items(self) -> List[Component]:
-        """可见的非滚动条子项（虚拟化索引基于此列表）"""
-        return [c for c in self._children if c is not self.scrollbar and c.visible]
+        """可见的非滚动条/空状态子项（虚拟化索引基于此列表）"""
+        return [
+            c
+            for c in self._children
+            if c is not self.scrollbar and c is not self._empty and c.visible
+        ]
 
     def get_preferred_size(self) -> Tuple[float, float]:
+        if self._empty is not None and not self._items():
+            pref_w, pref_h = self._empty.get_preferred_size()
+            return (max(pref_w, 0.0), max(pref_h, 120.0))
         # 忽略隐藏的子组件：只对可见元素计算尺寸
         children = [c for c in self._children if c.visible]
         if not children:
@@ -289,6 +302,12 @@ class ListView(Component):
             return (total_width, max_height + self.padding * 2)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        items = self._items()
+        if self._empty is not None:
+            self._empty.visible = not items
+            if not items:
+                return self._layout_empty(constraints)
+
         if not self._children:
             result = constraints.constrain(0, 0)
             self.width, self.height = result
@@ -306,6 +325,35 @@ class ListView(Component):
             return self._layout_vertical(constraints)
         else:
             return self._layout_horizontal(constraints)
+
+    def _layout_empty(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        empty = self._empty
+        assert empty is not None
+        pref_w, pref_h = empty.get_preferred_size()
+        width = int(constraints.max_width) if constraints.max_width != float("inf") else int(max(pref_w, 0))
+        height = int(constraints.max_height) if constraints.max_height != float("inf") else int(max(pref_h, 120))
+        self.width, self.height = constraints.constrain(width, height)
+
+        avail_w = max(0.0, self.width - 2 * self.padding)
+        avail_h = max(0.0, self.height - 2 * self.padding)
+        empty.layout(BoxConstraints.tight(avail_w, avail_h))
+        empty.set_bounds_internal(self.padding, self.padding, avail_w, avail_h)
+
+        self._content_size = float(self.height)
+        self.max_scroll = 0.0
+        self.scroll_offset = 0.0
+        if self.scrollbar:
+            self.scrollbar.update_scroll_state(0, 0, int(self.height), int(self.height))
+            scrollbar_size = self.scrollbar.fixed_size
+            if self.scroll_direction == ScrollDirection.VERTICAL:
+                self.scrollbar.set_bounds_internal(
+                    self.width - scrollbar_size, 0, scrollbar_size, self.height
+                )
+            else:
+                self.scrollbar.set_bounds_internal(
+                    0, self.height - scrollbar_size, self.width, scrollbar_size
+                )
+        return (self.width, self.height)
 
     # ---- 固定尺寸虚拟化布局 ----
 

@@ -83,7 +83,7 @@ class FilterDropdown(AnchoredPanel):
                     Container(
                         height=30,
                         padding=(8, 0, 8, 0),
-                        border_radius=4,
+                        border_radius=t.border_radius_sm,
                         on_click=self._clear,
                         child=Text(text="清除筛选", font_size=12, type="info"),
                     )
@@ -137,7 +137,7 @@ class FilterDropdown(AnchoredPanel):
         return Container(
             height=30,
             padding=(8, 0, 8, 0),
-            border_radius=4,
+            border_radius=t.border_radius_sm,
             color=t.primary_bg if selected else None,
             on_click=lambda opt=value: self._apply(opt),
             child=Row(

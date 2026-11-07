@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, List, Optional, Protocol, Tuple
 
 from ...core import Font, Rect
 from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
@@ -233,7 +234,9 @@ class MenuPanel(OverlayComponent):
             radius=panel_radius,
         )
 
-        has_icon_col = show_icon and any(it.icon for it in self.items)
+        has_icon_col = any(it.checked is not None for it in self.items) or (
+            show_icon and any(it.icon for it in self.items)
+        )
 
         row_y = 0.0
         for i, item in enumerate(self.items):
@@ -276,21 +279,28 @@ class MenuPanel(OverlayComponent):
                 color_obj = t.text
 
             content_x = ITEM_PAD_X
-            if item.icon and show_icon:
-                render_menu_icon(
-                    context,
-                    item.icon,
-                    content_x,
-                    row_y + (row_h - font_size) / 2,
-                    font_size + 4,
-                    font_size,
-                    font,
-                    color_obj,
-                    host=self,
-                )
             if has_icon_col:
-                # 有图标列时无图标项对齐文字（与垂直模式一致）
-                content_x += font_size + 4 + 6
+                slot_w = font_size + 4
+                if item.checked:
+                    context.draw_text(
+                        "✓",
+                        Rect(content_x, row_y + (row_h - font_size) / 2, slot_w, font_size),
+                        font,
+                        color_obj,
+                    )
+                elif item.icon and show_icon:
+                    render_menu_icon(
+                        context,
+                        item.icon,
+                        content_x,
+                        row_y + (row_h - font_size) / 2,
+                        slot_w,
+                        font_size,
+                        font,
+                        color_obj,
+                        host=self,
+                    )
+                content_x += slot_w + 6
 
             context.draw_text(
                 item.label,
@@ -303,6 +313,25 @@ class MenuPanel(OverlayComponent):
                 active_font if is_active else font,
                 color_obj,
             )
+
+            if item.shortcut:
+                shortcut_size = t.font_size_sm
+                shortcut_w = estimate_text_width(item.shortcut, shortcut_size)
+                shortcut_right = self.width - ITEM_PAD_X
+                if item.children:
+                    shortcut_right -= ARROW_SIZE + 8
+                shortcut_color = t.text_disabled if item.disabled else t.text_tertiary
+                context.draw_text(
+                    item.shortcut,
+                    Rect(
+                        shortcut_right - shortcut_w,
+                        row_y + (row_h - shortcut_size) / 2,
+                        shortcut_w,
+                        shortcut_size,
+                    ),
+                    Font(size=shortcut_size),
+                    shortcut_color,
+                )
 
             if item.children:
                 from ..display.icons import Right
@@ -419,6 +448,95 @@ class MenuPanelController:
         panel = self._panels.pop()
         self._dispose_panel(panel)
         return panel
+
+    # ==================== 键盘导航 ====================
+
+    def active_panel(self) -> Optional[MenuPanel]:
+        """当前接收键盘导航的面板（最深层）。"""
+        return self.deepest_panel or self._root
+
+    def move_hover(self, delta: int) -> bool:
+        """在当前面板内移动高亮项（跳过禁用项与分割线）。"""
+        panel = self.active_panel()
+        if panel is None or not panel.items:
+            return False
+        count = len(panel.items)
+        index = panel.hovered_index
+        for _ in range(count):
+            if index < 0:
+                index = 0 if delta > 0 else count - 1
+            else:
+                index = (index + delta) % count
+            item = panel.items[index]
+            if not item.disabled and not is_divider_item(item):
+                panel.hovered_index = index
+                panel.request_repaint()
+                return True
+        return False
+
+    def focus_first(self, panel: MenuPanel) -> None:
+        """把面板高亮定位到第一个可用项。"""
+        for index, item in enumerate(panel.items):
+            if not item.disabled and not is_divider_item(item):
+                panel.hovered_index = index
+                panel.request_repaint()
+                return
+
+    def activate_hovered(self) -> bool:
+        """Enter：有子菜单则展开，叶子项交给宿主选择。"""
+        panel = self.active_panel()
+        if panel is None:
+            return False
+        index = panel.hovered_index
+        if index < 0 or index >= len(panel.items):
+            return False
+        item = panel.items[index]
+        if item.disabled or is_divider_item(item):
+            return False
+        if item.children:
+            return self.open_hovered_submenu()
+        self._host.menu_select_leaf(item.key)
+        return True
+
+    def open_hovered_submenu(self) -> bool:
+        """→：展开当前高亮项的子菜单并聚焦首项。"""
+        panel = self.active_panel()
+        if panel is None:
+            return False
+        index = panel.hovered_index
+        if index < 0 or index >= len(panel.items):
+            return False
+        item = panel.items[index]
+        if item.disabled or not item.children:
+            return False
+        self.sync_subpanels(panel, item)
+        subpanel = self.deepest_panel
+        if subpanel is not None and subpanel is not panel:
+            self.focus_first(subpanel)
+            return True
+        return False
+
+    def handle_key(self, event) -> bool:
+        """处理菜单键盘事件；返回是否已消费。"""
+        if not self._host.menu_is_open():
+            return False
+        key_name = getattr(getattr(event, "key", None), "key_name", "")
+        if key_name in ("ArrowDown", "ArrowUp"):
+            self.move_hover(1 if key_name == "ArrowDown" else -1)
+            return True
+        if key_name == "ArrowRight":
+            self.open_hovered_submenu()
+            return True
+        if key_name == "ArrowLeft":
+            self.close_deepest()
+            return True
+        if key_name == "Enter":
+            self.activate_hovered()
+            return True
+        if key_name == "Escape":
+            self._host.menu_close_panels()
+            return True
+        return False
 
     def _push(self, panel: MenuPanel):
         root = self._host.get_root_window()

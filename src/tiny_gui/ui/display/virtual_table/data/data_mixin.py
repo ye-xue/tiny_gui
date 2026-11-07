@@ -1,7 +1,7 @@
 """VirtualTable 数据访问 + key 索引 Mixin
 
 从原 __init__.py 拆分而来。负责：
-- records/data 属性访问与 setter
+- records 属性访问与 setter
 - row_key 索引懒构建与失效
 - 显示行索引 → 数据行索引映射（筛选+排序）
 
@@ -38,15 +38,6 @@ class VirtualTableDataMixin:
 
     @records.setter
     def records(self: Any, value: List[Dict]):
-        self._set_data(value)
-
-    @property
-    def data(self: Any) -> List[Dict]:
-        """兼容旧版: 等同于 records"""
-        return list(self._data)
-
-    @data.setter
-    def data(self: Any, value: List[Dict]):
         self._set_data(value)
 
     @property

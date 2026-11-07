@@ -3,6 +3,8 @@
 包含所有用于数据输入的表单组件
 """
 
+from ._calendar_panel import Calendar
+from ._time_panel import TimePanel
 from .checkbox import Checkbox, CheckboxGroup
 from .datepicker import DatePicker
 from .datetimepicker import DateTimePicker
@@ -28,6 +30,8 @@ __all__ = [
     "DatePicker",
     "DateTimePicker",
     "TimePicker",
+    "Calendar",
+    "TimePanel",
     "Rate",
     "Transfer",
     "TransferItem",

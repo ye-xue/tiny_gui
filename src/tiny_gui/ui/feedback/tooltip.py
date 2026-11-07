@@ -101,8 +101,6 @@ class Tooltip(Component):
     padding_h: Optional[int] = reactive_attr(default=None, invalidates="layout")
     padding_v: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
-    # padding 保留手写 property：兼容旧 API，同时联动 padding_h/padding_v 两个字段
-
     def __init__(
         self,
         content: str = "",
@@ -112,7 +110,6 @@ class Tooltip(Component):
         color: Optional[Color] = None,
         text_color: Optional[Color] = None,
         font_size: Optional[int] = None,
-        padding: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -124,7 +121,6 @@ class Tooltip(Component):
             color: 提示框背景色，None 使用默认值
             text_color: 提示文字颜色，None 使用默认值
             font_size: 字体大小
-            padding: 内边距（兼容旧 API，设置水平 padding；垂直 padding 固定为 5px）
         """
         super().__init__(**kwargs)
 
@@ -149,8 +145,6 @@ class Tooltip(Component):
         self.bg_color = color
         self.text_color = text_color
         self.font_size = font_size
-        # padding 兼容：None 时使用 metrics 默认值 padding_h / padding_v
-        self.padding = padding
 
         if self._child:
             self._child.parent = self
@@ -172,19 +166,6 @@ class Tooltip(Component):
         if self._visible_tooltip and self._overlay is not None:
             self._push_overlay()
         self._request_bubble_repaint()
-
-    @property
-    def padding(self):
-        """水平 padding（兼容旧 API）"""
-        return self.padding_h
-
-    @padding.setter
-    def padding(self, value):
-        # 兼容旧 API：padding 同时设置水平和垂直（若调用方传入单值）
-        # 新行为：仅设置水平 padding，垂直 padding 回退 metrics 默认值 padding_v
-        self.padding_h = value
-        self.padding_v = None
-        self.request_layout()
 
     @property
     def effective_color(self) -> Color:
