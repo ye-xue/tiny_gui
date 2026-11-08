@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    name: Quality gates (headless)
+    # 匹配唯一生产后端所在的 OS；测试统一以 headless 运行（见 tests/conftest.py）。
+    runs-on: windows-latest
+    env:
+      TINY_GUI_BACKEND: headless
+      UV_LINK_MODE: copy
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies (locked)
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: uv run ruff check src tests examples
+
+      - name: Type check (mypy)
+        run: uv run mypy src
+
+      - name: Test (pytest, headless)
+        run: uv run pytest

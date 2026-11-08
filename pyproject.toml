@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tiny_gui"
 version = "0.9.0"
-description = "A lightweight, Flutter-style GUI framework for Windows using pure ctypes (no third-party dependencies)"
+description = "A lightweight, Flutter-style GUI framework with a platform-abstracted core (native Windows backend + headless), pure ctypes, no third-party dependencies"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.8"
@@ -16,6 +16,7 @@ keywords = [
     "ctypes",
     "flutter",
     "native",
+    "headless",
     "ui-framework",
     "tiny",
     "element",

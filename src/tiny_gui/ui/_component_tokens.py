@@ -186,11 +186,10 @@ def _button_matrix(
     only_text: bool,
 ) -> ButtonColors:
     is_default = component_type is ComponentType.DEFAULT
-    variants = None if is_default else _variant_colors(theme, component_type, custom_color)
 
     if only_text:
         # AntD text 按钮：默认色用 colorText；悬停 fillTertiary、按下 fillSecondary
-        text = theme.text if is_default else variants["base"]  # type: ignore[index]
+        text = theme.text if is_default else _variant_colors(theme, component_type, custom_color)["base"]
         return ButtonColors(
             bg=None,
             border=None,
@@ -206,39 +205,42 @@ def _button_matrix(
             text_disabled=theme.text_disabled,
         )
 
-    if plain or is_default:
-        # AntD default 按钮（plain=DEFAULT 与实底 DEFAULT 同规格）；
-        # 非 DEFAULT 的 plain 为 tiny_gui 扩展。
-        if is_default:
-            return _default_button_matrix(theme)
+    # AntD default 按钮（plain=DEFAULT 与实底 DEFAULT 同规格）
+    if is_default:
+        return _default_button_matrix(theme)
+
+    # 非 DEFAULT：variants 必非 None；plain 为 tiny_gui 扩展，其余走 AntD solid
+    variants = _variant_colors(theme, component_type, custom_color)
+
+    if plain:
         return ButtonColors(
-            bg=variants["bg"],  # type: ignore[index]
-            border=variants["border"],  # type: ignore[index]
-            text=variants["base"],  # type: ignore[index]
-            bg_hover=variants["base"],  # type: ignore[index]
-            border_hover=variants["base"],  # type: ignore[index]
+            bg=variants["bg"],
+            border=variants["border"],
+            text=variants["base"],
+            bg_hover=variants["base"],
+            border_hover=variants["base"],
             text_hover=theme.white,
-            bg_active=variants["active"],  # type: ignore[index]
-            border_active=variants["active"],  # type: ignore[index]
+            bg_active=variants["active"],
+            border_active=variants["active"],
             text_active=theme.white,
-            bg_disabled=variants["bg"],  # type: ignore[index]
-            border_disabled=variants["border"],  # type: ignore[index]
+            bg_disabled=variants["bg"],
+            border_disabled=variants["border"],
             text_disabled=theme.text_disabled,
         )
 
     # AntD solid：hover=colorXHover、active=colorXActive、disabled=colorXBorder
     return ButtonColors(
-        bg=variants["base"],  # type: ignore[index]
-        border=variants["base"],  # type: ignore[index]
+        bg=variants["base"],
+        border=variants["base"],
         text=theme.white,
-        bg_hover=variants["hover"],  # type: ignore[index]
-        border_hover=variants["hover"],  # type: ignore[index]
+        bg_hover=variants["hover"],
+        border_hover=variants["hover"],
         text_hover=theme.white,
-        bg_active=variants["active"],  # type: ignore[index]
-        border_active=variants["active"],  # type: ignore[index]
+        bg_active=variants["active"],
+        border_active=variants["active"],
         text_active=theme.white,
-        bg_disabled=variants["border"],  # type: ignore[index]
-        border_disabled=variants["border"],  # type: ignore[index]
+        bg_disabled=variants["border"],
+        border_disabled=variants["border"],
         text_disabled=theme.white,
     )
 

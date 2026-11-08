@@ -477,9 +477,9 @@ def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[T], None
         return node.get_value()
 
     # ✅ 添加标识，方便识别这是 Signal getter
-    getter._is_reactive_getter = True  # type: ignore
+    getter._is_reactive_getter = True  # type: ignore[attr-defined]
     # 诊断用私有元数据（测试/泄漏排查可观察订阅者数量）
-    getter._signal_node = node  # type: ignore
+    getter._signal_node = node  # type: ignore[attr-defined]
 
     def setter(new_value: T):
         node.set_value(new_value)
@@ -496,7 +496,7 @@ def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[T], None
         node.set_value(updater(node.get_value()))
 
     # ✅ 附挂 .update 方法到 setter，保持 (getter, setter) 元组接口不变
-    setter.update = update  # type: ignore
+    setter.update = update  # type: ignore[attr-defined]
 
     return getter, setter
 
@@ -545,7 +545,7 @@ class MemoNode(Owner, Generic[T]):
 
         if self._dirty:
             self._recompute()
-        return self._value  # type: ignore
+        return self._value  # type: ignore[return-value]
 
     def _recompute(self):
         """重新计算值，并建立依赖关系"""
@@ -607,11 +607,11 @@ def create_memo(compute_fn: Callable[[], T]) -> Callable[[], T]:
         return node.get_value()
 
     # ✅ 添加标识，方便识别这是 Memo getter
-    getter._is_reactive_getter = True  # type: ignore
+    getter._is_reactive_getter = True  # type: ignore[attr-defined]
     # 私有元数据：绑定层据此识别 memo 并在 owner 销毁后按 compute_fn 重建
     # （remount 语义，见 ADR 0001）。不改变 getter 的可调用公开接口。
-    getter._memo_node = node  # type: ignore
-    getter._memo_compute_fn = compute_fn  # type: ignore
+    getter._memo_node = node  # type: ignore[attr-defined]
+    getter._memo_compute_fn = compute_fn  # type: ignore[attr-defined]
 
     return getter
 

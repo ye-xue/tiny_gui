@@ -13,14 +13,14 @@ from typing import Any, Callable, List, Optional
 
 from ...core import Rect
 from ...core.events import ImePurpose
-from ...platform import CursorType, MonitorInfo, TaskbarProgressState, WindowState, get_system
+from ...platform import CursorType, IWindow, MonitorInfo, TaskbarProgressState, WindowState, get_system
 
 
 class WindowPlatformFacade:
     """平台窗口能力转发（由 ``Window`` 继承，方法内只使用下列窗口状态）。"""
 
     # 由 Window.__init__ 提供（仅类型声明，不产生运行时属性）
-    _platform_window: Optional[Any]
+    _platform_window: Optional[IWindow]
     _renderer: Any
     _close_handler: Optional[Callable[[], bool]]
     _scale_factor: float
@@ -50,7 +50,7 @@ class WindowPlatformFacade:
         if self._platform_window is None:
             return (0, 0)
 
-        return self._platform_window.get_position()  # type: ignore[no-any-return]
+        return self._platform_window.get_position()
 
     def get_cursor_position(self) -> tuple:
         """
@@ -95,13 +95,13 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.set_opacity(opacity)  # type: ignore[no-any-return]
+        return self._platform_window.set_opacity(opacity)
 
     def get_opacity(self) -> float:
         """获取窗口透明度"""
         if self._platform_window is None:
             return 1.0
-        return self._platform_window.get_opacity()  # type: ignore[no-any-return]
+        return self._platform_window.get_opacity()
 
     def set_topmost(self, topmost: bool = True):
         """设置窗口置顶"""
@@ -112,7 +112,7 @@ class WindowPlatformFacade:
         """检查窗口是否置顶"""
         if self._platform_window is None:
             return False
-        return self._platform_window.is_topmost()  # type: ignore[no-any-return]
+        return self._platform_window.is_topmost()
 
     # ==================== 标题栏 ====================
 
@@ -136,7 +136,7 @@ class WindowPlatformFacade:
         """检查窗口标题栏是否可见"""
         if self._platform_window is None:
             return True
-        return self._platform_window.is_title_bar_visible()  # type: ignore[no-any-return]
+        return self._platform_window.is_title_bar_visible()
 
     # ==================== 尺寸约束 / 关闭处理器 ====================
 
@@ -185,7 +185,7 @@ class WindowPlatformFacade:
         """检查窗口是否有焦点"""
         if self._platform_window is None:
             return False
-        return self._platform_window.has_focus()  # type: ignore[no-any-return]
+        return self._platform_window.has_focus()
 
     def minimize(self):
         """
@@ -227,7 +227,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.is_visible()  # type: ignore[no-any-return]
+        return self._platform_window.is_visible()
 
     def is_minimized(self) -> bool:
         """
@@ -238,7 +238,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.is_minimized()  # type: ignore[no-any-return]
+        return self._platform_window.is_minimized()
 
     def is_maximized(self) -> bool:
         """
@@ -249,7 +249,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.is_maximized()  # type: ignore[no-any-return]
+        return self._platform_window.is_maximized()
 
     # ==================== 全屏 ====================
 
@@ -286,7 +286,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.is_fullscreen()  # type: ignore[no-any-return]
+        return self._platform_window.is_fullscreen()
 
     # ==================== 任务栏状态控制 ====================
     # 这些方法是 IWindow 任务栏接口的薄包装，
@@ -305,7 +305,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.set_taskbar_progress(current, total)  # type: ignore[no-any-return]
+        return self._platform_window.set_taskbar_progress(current, total)
 
     def set_taskbar_progress_state(self, state: TaskbarProgressState) -> bool:
         """
@@ -319,7 +319,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.set_taskbar_progress_state(state)  # type: ignore[no-any-return]
+        return self._platform_window.set_taskbar_progress_state(state)
 
     def clear_taskbar_progress(self) -> bool:
         """
@@ -330,7 +330,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.clear_taskbar_progress()  # type: ignore[no-any-return]
+        return self._platform_window.clear_taskbar_progress()
 
     def flash_taskbar(self, count: int = 3, timeout_ms: int = 0) -> bool:
         """
@@ -345,7 +345,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.flash_taskbar(count, timeout_ms)  # type: ignore[no-any-return]
+        return self._platform_window.flash_taskbar(count, timeout_ms)
 
     def stop_flash_taskbar(self) -> bool:
         """
@@ -356,19 +356,19 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.stop_flash_taskbar()  # type: ignore[no-any-return]
+        return self._platform_window.stop_flash_taskbar()
 
     def supports_taskbar_progress(self) -> bool:
         """当前平台/窗口是否支持任务栏进度显示"""
         if self._platform_window is None:
             return False
-        return self._platform_window.supports_taskbar_progress()  # type: ignore[no-any-return]
+        return self._platform_window.supports_taskbar_progress()
 
     def supports_taskbar_flash(self) -> bool:
         """当前平台/窗口是否支持任务栏闪烁"""
         if self._platform_window is None:
             return False
-        return self._platform_window.supports_taskbar_flash()  # type: ignore[no-any-return]
+        return self._platform_window.supports_taskbar_flash()
 
     # ==================== 绘制与刷新 ====================
 
@@ -409,7 +409,7 @@ class WindowPlatformFacade:
             客户区 Rect，未就绪返回 None
         """
         if self._platform_window is not None:
-            return self._platform_window.get_client_rect()  # type: ignore[no-any-return]
+            return self._platform_window.get_client_rect()
         return None
 
     def get_refresh_rate(self) -> int:
@@ -420,7 +420,7 @@ class WindowPlatformFacade:
             刷新率（Hz），未就绪返回 0
         """
         if self._platform_window is not None:
-            return self._platform_window.get_monitor_refresh_rate()  # type: ignore[no-any-return]
+            return self._platform_window.get_monitor_refresh_rate()
         return 0
 
     # ==================== 显示器 ====================
@@ -433,7 +433,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return None
-        return self._platform_window.get_monitor()  # type: ignore[no-any-return]
+        return self._platform_window.get_monitor()
 
     def move_to_monitor(self, monitor_id: int) -> bool:
         """将窗口移动到指定显示器
@@ -462,7 +462,7 @@ class WindowPlatformFacade:
         """
         if self._platform_window is None:
             return None
-        return self._platform_window.save_state()  # type: ignore[no-any-return]
+        return self._platform_window.save_state()
 
     def restore_state(self, state: WindowState) -> bool:
         """恢复 ``save_state()`` 保存的窗口状态

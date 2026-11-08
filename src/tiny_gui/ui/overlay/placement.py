@@ -1,6 +1,6 @@
 """锚定浮层放置协议（OverlayPlacement / OverlaySide）
 
-设计目标（TODO T2.2）：
+设计目标（T2.2，已实现）：
 
 - 浮层面板参与正常 layout pass：面板尺寸由内容 + 约束决定，不再由浮层组件
   读取 root 尺寸后写死；
