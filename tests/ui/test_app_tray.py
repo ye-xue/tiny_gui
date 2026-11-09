@@ -26,6 +26,9 @@ class _FakeTray:
         self.visible = False
         self.hide_calls += 1
 
+    def is_visible(self):
+        return self.visible
+
     def set_menu(self, items):
         self.menu_items = list(items)
 
@@ -115,5 +118,52 @@ def test_pump_once_processes_app_queue(fake_platform):
         assert calls == ["event"]
     finally:
         win.close()
+        runner.teardown()
+        app.shutdown()
+
+
+def test_title_change_refreshes_tray_menu(fake_platform):
+    app = App(quit_on_last_window_closed=False, message_loop=HeadlessMessageLoop())
+    win_a, runner_a = _attach_window(app, "A")
+    win_b, runner_b = _attach_window(app, "B")
+    tray = fake_platform.tray
+
+    try:
+        assert win_a.bind_tray() is True
+        assert [item.text for item in tray.menu_items if not item.separator] == ["A", "B", "退出"]
+
+        win_a.title = "A2"
+
+        assert [item.text for item in tray.menu_items if not item.separator] == ["A2", "B", "退出"]
+    finally:
+        runner_a.teardown()
+        runner_b.teardown()
+        app.shutdown()
+
+
+def test_show_hide_tray_entry_points(fake_platform):
+    app = App(quit_on_last_window_closed=False, message_loop=HeadlessMessageLoop())
+    win, runner = _attach_window(app, "A")
+    tray = fake_platform.tray
+
+    try:
+        assert app.show_tray() is False
+        assert app.hide_tray() is False
+
+        assert app.bind_tray(show=False) is True
+        assert tray.visible is False
+
+        assert app.show_tray() is True
+        assert tray.visible is True
+        assert app.show_tray() is True  # 幂等
+
+        assert app.hide_tray() is True
+        assert tray.visible is False
+        assert app.hide_tray() is True  # 幂等
+
+        # App 托盘已配置但未显示时，Window.bind_tray 按需显示
+        assert win.bind_tray() is True
+        assert tray.visible is True
+    finally:
         runner.teardown()
         app.shutdown()

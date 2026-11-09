@@ -29,6 +29,12 @@ from ..platform.system import TrayMenuItem
 if TYPE_CHECKING:
     from .window import Window
 
+# 自动级联起点与步长（逻辑像素，屏幕坐标）：多窗口未显式指定位置时避免完全重叠。
+_DEFAULT_WINDOW_X = 100
+_DEFAULT_WINDOW_Y = 100
+_CASCADE_STEP = 30
+_CASCADE_SLOTS = 10
+
 
 class App:
     """进程内 UI 运行时：一个 EventLoop + 一个平台消息循环 + 窗口注册表。"""
@@ -45,7 +51,9 @@ class App:
         self._message_loop = message_loop
         self._message_loop_stopped = False
         self._windows: List["Window"] = []
+        self._mru: List["Window"] = []
         self._active_window: Optional["Window"] = None
+        self._cascade_index = 0
         self._quit_on_last_window_closed = bool(quit_on_last_window_closed)
         self._running = False
         self._quit_requested = False
@@ -67,7 +75,10 @@ class App:
 
         previous = get_current_app()
         if previous is not None and previous is not self and not previous._shutdown_done:
-            logger.warning("Multiple App instances are active; the latest one becomes current")
+            raise RuntimeError(
+                "Multiple active App instances are not supported; "
+                "shut down the previous App before creating a new one"
+            )
         set_current_app(self)
 
     # ==================== 基本属性 ====================
@@ -105,14 +116,31 @@ class App:
     # ==================== 窗口注册 ====================
 
     def create_window(self, *, open: bool = True, **window_kwargs: Any) -> "Window":
-        """构造窗口并默认立即打开；``open=False`` 供先配置托盘再手动 open。"""
+        """构造窗口并默认立即打开；``open=False`` 供先配置托盘再手动 open。
+
+        未显式指定 ``x`` / ``y`` 时按创建序自动级联（30px 步长），避免多窗口完全重叠。
+        """
         self._assert_ui_thread("create_window")
+        self._assert_not_shutdown("create_window")
         from .window import Window
+
+        x = window_kwargs.get("x")
+        y = window_kwargs.get("y")
+        if x is None or y is None:
+            cascade_x, cascade_y = self._next_window_position()
+            window_kwargs["x"] = cascade_x if x is None else x
+            window_kwargs["y"] = cascade_y if y is None else y
 
         window = Window(app=self, **window_kwargs)
         if open:
             window.open()
         return window
+
+    def _next_window_position(self) -> Tuple[int, int]:
+        index = self._cascade_index % _CASCADE_SLOTS
+        self._cascade_index += 1
+        offset = index * _CASCADE_STEP
+        return (_DEFAULT_WINDOW_X + offset, _DEFAULT_WINDOW_Y + offset)
 
     def attach_window(self, window: "Window") -> "Window":
         """登记一个已由宿主 attach/mount 的窗口，不创建平台窗口。
@@ -121,6 +149,7 @@ class App:
         EventLoop 且队列非空，拒绝登记以避免静默丢任务。
         """
         self._assert_ui_thread("attach_window")
+        self._assert_not_shutdown("attach_window")
         if window._closed:
             raise RuntimeError("cannot attach a closed Window")
         if window in self._windows:
@@ -147,6 +176,8 @@ class App:
         if window in self._windows:
             return
         self._windows.append(window)
+        if window not in self._mru:
+            self._mru.append(window)
         if self._active_window is None:
             self._set_active_window(window)
         if self._tray_configured:
@@ -156,8 +187,10 @@ class App:
         if window not in self._windows:
             return False
         self._windows.remove(window)
+        if window in self._mru:
+            self._mru.remove(window)
         if self._active_window is window:
-            next_window = self._windows[-1] if self._windows else None
+            next_window = self._mru[0] if self._mru else None
             self._set_active_window(next_window)
         if self._tray_configured:
             self.refresh_tray_menu()
@@ -165,6 +198,10 @@ class App:
 
     def _set_active_window(self, window: Optional["Window"]) -> None:
         self._active_window = window
+        if window is not None:
+            if window in self._mru:
+                self._mru.remove(window)
+            self._mru.insert(0, window)
         set_active_window(window)
 
     def _on_window_closed(self, window: "Window") -> None:
@@ -228,7 +265,12 @@ class App:
         self._shutdown_once()
 
     def close_all(self) -> None:
-        """关闭全部已登记窗口（快照遍历，幂等，可重入）。"""
+        """关闭全部已登记窗口（快照遍历，幂等，可重入）。
+
+        运行中调用与逐个关闭窗口语义一致：``quit_on_last_window_closed=True``
+        会停止事件循环并走正常退出；``False`` 时事件循环继续驻留，需显式
+        ``quit()``。
+        """
         self._assert_ui_thread("close_all")
         if self._closing_all:
             return
@@ -240,9 +282,12 @@ class App:
                 except Exception:
                     logger.exception("[APP] Error closing window %r", window)
             self._windows.clear()
+            self._mru.clear()
             self._set_active_window(None)
         finally:
             self._closing_all = False
+        if self._running and self._quit_on_last_window_closed:
+            self.quit()
 
     def _shutdown_once(self) -> None:
         if self._shutdown_done:
@@ -289,8 +334,10 @@ class App:
 
         ``menu_items=None`` 时使用动态默认菜单（每个窗口一项 + 退出）。
         多次调用会更新配置；隐藏/关闭单个窗口不会销毁图标。
+        ``show=False`` 时只配置不显示，之后用 ``show_tray()`` 显示。
         """
         self._assert_ui_thread("bind_tray")
+        self._assert_not_shutdown("bind_tray")
         from ..platform import get_capabilities, get_system
 
         if not get_capabilities().tray:
@@ -329,6 +376,24 @@ class App:
         menu = self._tray_menu_items if self._tray_menu_items is not None else self._build_tray_menu()
         self._tray_system.tray.set_menu(menu)
 
+    def show_tray(self) -> bool:
+        """显示应用托盘图标（需已 ``bind_tray``；幂等）。未配置时返回 False。"""
+        self._assert_ui_thread("show_tray")
+        self._assert_not_shutdown("show_tray")
+        if not self._tray_configured or self._tray_system is None:
+            return False
+        self._tray_system.tray.show()
+        return True
+
+    def hide_tray(self) -> bool:
+        """隐藏应用托盘图标（保留配置；幂等）。未配置时返回 False。"""
+        self._assert_ui_thread("hide_tray")
+        self._assert_not_shutdown("hide_tray")
+        if not self._tray_configured or self._tray_system is None:
+            return False
+        self._tray_system.tray.hide()
+        return True
+
     def _build_tray_menu(self) -> List[TrayMenuItem]:
         items: List[TrayMenuItem] = []
         for window in self._windows:
@@ -353,8 +418,11 @@ class App:
             self._activate_window(target)
 
     def _activate_window(self, window: "Window") -> None:
+        """激活窗口（托盘菜单 / 双击回调）：恢复 → 显示 → 聚焦。"""
         if window._closed:
             return
+        if window.is_minimized():
+            window.restore()
         if window.is_hidden_to_tray():
             window.show_from_tray()
         else:
@@ -377,6 +445,8 @@ class App:
         """Window.bind_tray 的应用级适配：首次绑定配置图标，后续窗口共享。"""
         if self._tray_configured:
             self.refresh_tray_menu()
+            if self._tray_system is not None and not self._tray_system.tray.is_visible():
+                self._tray_system.tray.show()
             return True
         ok = self.bind_tray(
             tooltip=tooltip or window.title,
@@ -424,6 +494,12 @@ class App:
             raise RuntimeError(
                 f"App.{action} must run on the UI thread "
                 f"(app thread={self._ui_thread_id})"
+            )
+
+    def _assert_not_shutdown(self, action: str) -> None:
+        if self._shutdown_done:
+            raise RuntimeError(
+                f"App.{action} cannot be used after the App has been shut down"
             )
 
 

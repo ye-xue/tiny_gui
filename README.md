@@ -201,9 +201,11 @@ if __name__ == "__main__":
 ```
 
 - `App.create_window(...)` 默认立即打开；`open=False` 用于先 `bind_tray` / 配置再手动 `open()`。
-- 最后一个窗口关闭时默认退出；托盘/后台驻留应用设置 `App(quit_on_last_window_closed=False)`。
+- `App.create_window(x=..., y=...)` 指定窗口初始屏幕位置；未指定时按 30px 步长自动级联，避免多窗口完全重叠。
+- 一个进程只允许一个活动 `App`（未 shutdown）；构造第二个会抛 `RuntimeError`。前一个 `App` 退出后可创建新实例。
+- 最后一个窗口关闭时默认退出；托盘/后台驻留应用设置 `App(quit_on_last_window_closed=False)`。运行中调用 `app.close_all()` 等同关闭所有窗口（同样遵循该策略）。
 - 单窗口仍可用 `render()` / `Window.run()`（内部创建隐式 App，行为与 0.9 一致）。
-- 应用级托盘：`app.bind_tray()` 管理单图标与多窗口菜单；`Window.bind_tray()` 在 App 内复用同一图标。
+- 应用级托盘：`app.bind_tray()` 管理单图标与多窗口菜单；`Window.bind_tray()` 在 App 内复用同一图标；`bind_tray(show=False)` 后用 `app.show_tray()` / `app.hide_tray()` 控制图标显示。
 - 完整示例：[examples/platform/demo_multi_window.py](https://github.com/ye-xue/tiny_gui/blob/main/examples/platform/demo_multi_window.py)
 
 ### Solid 风格入口（推荐）

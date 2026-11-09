@@ -5,11 +5,15 @@
 - 关闭非最后窗口不影响其他窗口；最后窗口关闭才停止循环
 - quit_on_last_window_closed=False 的驻留模式
 - 组件归属由树解析，跨窗口 reparent 报错
+- active window 关闭后按 MRU 回退
+- 托盘激活恢复最小化窗口
+- shutdown 后 API 守卫与单活动 App 约束
 """
 
 import pytest
 
 from tiny_gui import App, Column, Text
+from tiny_gui.core import get_active_window
 from tiny_gui.platform.headless import HeadlessAppRunner, HeadlessMessageLoop, HeadlessRunner
 
 
@@ -191,6 +195,9 @@ def test_create_window_opens_and_closes_without_process_loop(monkeypatch):
         def set_title_bar_visible(self, visible):
             pass
 
+        def set_position(self, x, y):
+            self.position = (x, y)
+
         def show(self):
             self.show_calls += 1
 
@@ -215,5 +222,241 @@ def test_create_window_opens_and_closes_without_process_loop(monkeypatch):
         win_b.close()
         assert app.windows == ()
         assert app._shutdown_done is True
+    finally:
+        app.shutdown()
+
+
+# ==================== active window（MRU）====================
+
+
+def test_active_window_uses_mru_after_close():
+    app = _make_app(quit_on_last=False)
+    win_a, runner_a = _attach_window(app, "A")
+    win_b, runner_b = _attach_window(app, "B")
+    win_c, runner_c = _attach_window(app, "C")
+
+    try:
+        app._set_active_window(win_b)
+        assert app.active_window is win_b
+
+        win_b.close()
+
+        assert app.active_window is win_a
+        assert get_active_window() is win_a
+    finally:
+        for runner in (runner_a, runner_b, runner_c):
+            runner.teardown()
+        app.shutdown()
+
+
+def test_closing_non_active_window_keeps_active():
+    app = _make_app(quit_on_last=False)
+    win_a, runner_a = _attach_window(app, "A")
+    win_b, runner_b = _attach_window(app, "B")
+
+    try:
+        app._set_active_window(win_b)
+        win_a.close()
+
+        assert app.active_window is win_b
+    finally:
+        runner_a.teardown()
+        runner_b.teardown()
+        app.shutdown()
+
+
+def test_active_window_cleared_when_all_windows_close():
+    app = _make_app(quit_on_last=False)
+    win_a, runner_a = _attach_window(app, "A")
+    win_b, runner_b = _attach_window(app, "B")
+
+    try:
+        win_a.close()
+        win_b.close()
+
+        assert app.active_window is None
+        assert get_active_window() is None
+    finally:
+        runner_a.teardown()
+        runner_b.teardown()
+        app.shutdown()
+
+
+# ==================== 托盘激活 ====================
+
+
+def test_tray_activation_restores_minimized_window():
+    app = _make_app()
+    win, runner = _attach_window(app, "A")
+
+    try:
+        win.minimize()
+        assert win.is_minimized() is True
+
+        start = len(runner.headless_window.calls)
+        app._activate_window(win)
+        methods = [call["method"] for call in runner.headless_window.calls[start:]]
+
+        assert methods.index("restore") < methods.index("show") < methods.index("focus")
+        assert win.is_minimized() is False
+        assert win.is_visible() is True
+    finally:
+        runner.teardown()
+        app.shutdown()
+
+
+def test_tray_activation_restores_minimized_window_hidden_to_tray():
+    app = _make_app(quit_on_last=False)
+    win, runner = _attach_window(app, "A")
+
+    try:
+        win.hide_to_tray()
+        win.minimize()
+        assert win.is_hidden_to_tray() is True
+        assert win.is_minimized() is True
+
+        start = len(runner.headless_window.calls)
+        app._activate_window(win)
+        methods = [call["method"] for call in runner.headless_window.calls[start:]]
+
+        assert methods.index("restore") < methods.index("show") < methods.index("focus")
+        assert win.is_minimized() is False
+        assert win.is_hidden_to_tray() is False
+        assert win.is_visible() is True
+    finally:
+        runner.teardown()
+        app.shutdown()
+
+
+# ==================== shutdown 守卫 / 单活动 App ====================
+
+
+def test_app_rejects_api_after_shutdown():
+    app = _make_app()
+    win, runner = _attach_window(app, "A")
+    win.close()
+    assert app.is_shutdown is True
+
+    try:
+        with pytest.raises(RuntimeError, match="shut down"):
+            app.create_window(title="B")
+        with pytest.raises(RuntimeError, match="shut down"):
+            app.attach_window(win)
+        with pytest.raises(RuntimeError, match="shut down"):
+            app.bind_tray()
+        with pytest.raises(RuntimeError, match="shut down"):
+            app.show_tray()
+        with pytest.raises(RuntimeError, match="shut down"):
+            app.hide_tray()
+    finally:
+        runner.teardown()
+
+
+def test_second_active_app_is_rejected():
+    app = _make_app(quit_on_last=False)
+
+    try:
+        with pytest.raises(RuntimeError, match="Multiple active App"):
+            App(message_loop=HeadlessMessageLoop())
+    finally:
+        app.shutdown()
+
+    # 前一个 App shutdown 后允许创建新 App
+    second = App(message_loop=HeadlessMessageLoop())
+    second.shutdown()
+
+
+# ==================== close_all 退出语义 ====================
+
+
+def test_close_all_while_running_stops_loop_when_last_window_closed():
+    app = _make_app()
+    win, runner = _attach_window(app, "A")
+
+    try:
+        app.event_loop.post_event(app.close_all)
+        code = app.run()
+
+        assert code == 0
+        assert win._closed is True
+        assert app.windows == ()
+        assert app.is_shutdown is True
+        assert app._message_loop.is_stopped is True
+    finally:
+        runner.teardown()
+
+
+def test_close_all_while_running_keeps_loop_when_quit_disabled():
+    app = _make_app(quit_on_last=False)
+    win, runner = _attach_window(app, "A")
+    after_close_all = []
+
+    try:
+        app.event_loop.post_event(app.close_all)
+        app.event_loop.post_event(lambda: (after_close_all.append(len(app.windows)), app.quit()))
+        app.run()
+
+        assert after_close_all == [0]
+        assert win._closed is True
+        assert app.is_shutdown is True
+    finally:
+        runner.teardown()
+
+
+# ==================== 窗口位置 ====================
+
+
+class _PositionRecordingPlatformWindow:
+    instances = []
+
+    def __init__(self, *args, **kwargs):
+        self.handle = len(_PositionRecordingPlatformWindow.instances) + 9500
+        self.position = None
+        self.show_calls = 0
+        self.destroy_calls = 0
+        _PositionRecordingPlatformWindow.instances.append(self)
+
+    def register_root_component(self, component):
+        pass
+
+    def set_icon(self, icon, width=0, height=0):
+        return True
+
+    def set_title_bar_visible(self, visible):
+        pass
+
+    def set_position(self, x, y):
+        self.position = (x, y)
+
+    def show(self):
+        self.show_calls += 1
+
+    def destroy(self):
+        self.destroy_calls += 1
+
+
+def test_create_window_cascades_positions_and_honors_explicit_xy(monkeypatch):
+    import tiny_gui.ui.window.window as window_mod
+
+    _PositionRecordingPlatformWindow.instances = []
+    monkeypatch.setattr(
+        window_mod,
+        "PlatformWindow",
+        lambda *a, **k: _PositionRecordingPlatformWindow(),
+    )
+    app = _make_app(quit_on_last=False)
+
+    try:
+        win_a = app.create_window(title="A", width=120, height=80)
+        win_b = app.create_window(title="B", width=120, height=80)
+        win_c = app.create_window(title="C", width=120, height=80, x=400, y=300)
+
+        instances = _PositionRecordingPlatformWindow.instances
+        assert instances[0].position == (100, 100)
+        assert instances[1].position == (130, 130)
+        assert instances[2].position == (400, 300)
+        assert instances[0].position != instances[1].position
+
+        assert win_a.is_open and win_b.is_open and win_c.is_open
     finally:
         app.shutdown()

@@ -130,6 +130,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         title: str = "Window",
         width: int = 800,
         height: int = 600,
+        x: Optional[int] = None,
+        y: Optional[int] = None,
         child: Optional[Component] = None,
         children: Optional[list] = None,
         icon_path: Optional[str] = None,
@@ -156,6 +158,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             title: 窗口标题
             width: 窗口宽度（逻辑像素）
             height: 窗口高度（逻辑像素）
+            x: 窗口初始屏幕 X 坐标（逻辑像素；与 y 同时提供时生效）
+            y: 窗口初始屏幕 Y 坐标（逻辑像素；与 x 同时提供时生效）
             child: 单个子组件
             children: 多个子组件列表
             icon_path: 窗口图标文件路径（None 使用默认图标）
@@ -199,6 +203,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._renderer_shutdown = False
         self._renderer: Any = renderer if renderer is not None else PlatformRenderer()
         self._app: Optional["App"] = app
+        # 初始屏幕位置（open() 时应用；None = 平台默认位置）
+        self._initial_x: Optional[int] = int(x) if x is not None else None
+        self._initial_y: Optional[int] = int(y) if y is not None else None
 
         # ✅ 多窗口架构：事件循环归 App；单窗口兼容路径保留本地 loop。
         # 无 App 的窗口把自身设为 active window，保证 Window.run() 之前的
@@ -369,9 +376,14 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     @title.setter
     def title(self, value: str):
+        if getattr(self, "_title", None) == value:
+            return
         self._title = value
         if self._platform_window is not None:
             self._platform_window.set_title(value)
+        app = self._app
+        if app is not None and app._tray_configured:
+            app.refresh_tray_menu()
 
     @property  # type: ignore[override]
     def width(self) -> int:
@@ -515,6 +527,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             int(self.height),  # 逻辑像素
             icon_path=self.icon_path,
         )
+        if self._initial_x is not None and self._initial_y is not None:
+            platform_window.set_position(self._initial_x, self._initial_y)
 
         try:
             # 公开接入点：绑定平台窗口 + 注册根组件/事件 + 挂载组件树

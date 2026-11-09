@@ -15,10 +15,15 @@ app.run()
 ```
 
 - `App` 持有唯一 `EventLoop` 与平台 `IMessageLoop`；
+- **一个进程/线程只允许一个活动 `App`**：未 `shutdown` 时构造第二个 `App` 会抛
+  `RuntimeError`；`shutdown()` 之后可重新创建；
 - `app.create_window()` 默认立即打开，`open=False` 可先配置（如 `bind_tray`）再 `open()`；
+- `app.create_window(x=..., y=...)` 指定窗口初始屏幕位置；未指定时按 30px 步长自动级联；
 - `app.attach_window(window)` 用于嵌入式宿主 / headless 测试；
-- `app.quit()` 关闭所有窗口并退出；
+- `app.quit()` 关闭所有窗口并退出；运行中 `app.close_all()` 同样遵循「最后窗口关闭」退出策略；
 - `App(quit_on_last_window_closed=False)` 支持托盘 / 后台驻留。
+- App shutdown 后，`create_window` / `attach_window` / `bind_tray` / `show_tray` /
+  `hide_tray` 均抛 `RuntimeError`。
 
 ## 2. Window 生命周期
 
@@ -74,7 +79,9 @@ window = get_active_window()
 
 - `App.bind_tray()`：应用级单图标 + 多窗口菜单；
 - `Window.bind_tray()` 在 App 内复用同一图标（第二个窗口不再返回 False）；
-- 关闭非最后绑定窗口不隐藏图标；显式 `App.bind_tray()` 配置的图标不随窗口关闭隐藏。
+- 关闭非最后绑定窗口不隐藏图标；显式 `App.bind_tray()` 配置的图标不随窗口关闭隐藏；
+- `App.bind_tray(show=False)` 只配置不显示，之后用 `App.show_tray()` / `App.hide_tray()` 控制图标（幂等）；
+- 托盘激活最小化窗口时先 `restore()` 再显示聚焦；`Window.title` 变化会立即刷新托盘菜单。
 
 ## 6. headless 测试
 

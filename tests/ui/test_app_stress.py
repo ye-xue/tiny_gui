@@ -31,6 +31,9 @@ class _FakePlatformWindow:
     def set_title_bar_visible(self, visible):
         pass
 
+    def set_position(self, x, y):
+        self.position = (x, y)
+
     def show(self):
         self.show_calls += 1
 

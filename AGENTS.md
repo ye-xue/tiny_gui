@@ -815,13 +815,15 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 1. **循环上提**：`App` 独占唯一 `EventLoop` 与线程级 `IMessageLoop`。`Window` 不得创建/启动/停止进程循环；`Window.close()` 只注销与清理自身。
 2. **单 UI 线程**：所有窗口在同一线程创建、布局、绘制、收发事件；跨线程统一 `event_loop.post_event`。
 3. **窗口注册表**：`App.create_window()` 默认立即 `open()`；`Window.open()` 建平台窗口 + mount + on_ready + show + 登记；`Window.run()` 是单窗口兼容入口（隐式 App，不弃用）。
-4. **退出策略**：默认最后窗口关闭退出；托盘/后台应用 `App(quit_on_last_window_closed=False)` + 显式 `app.quit()`。`shutdown_system()` 由 App 退出路径调用一次。
-5. **组件归属**：`Component.get_root_window()` 只走 mount 缓存 + `parent` / `logical_parent` 链；未挂载返回 `None`。禁止读取 active/current window 全局。
-6. **active window**：`get_active_window()` 只服务应用级命令（托盘恢复、未声明归属的命令式浮层）；不得用于组件归属。
-7. **兼容 API**：0.10 已删除 `get_current_window()` / `set_current_window()`；迁移见 [MIGRATION_0.10.md](docs/MIGRATION_0.10.md)。
-8. **跨窗口 reparent**：已挂载组件跨窗口 `add_child` / `insert_child` 抛 `ValueError`，需卸载后重建。
-9. **资源所有权**：renderer 默认归 Window（注入归调用方）；close 顺序 `cleanup(hwnd)` → 平台窗口销毁 → 自有 renderer `shutdown()`；D2D 工厂引用计数、DComp 设备链/system 由 App 退出统一释放。
-10. **托盘**：应用级单图标（`App.bind_tray()`）；`Window.bind_tray()` 复用同一图标；多窗口菜单默认按插入序恢复窗口。
+4. **退出策略**：默认最后窗口关闭退出；托盘/后台应用 `App(quit_on_last_window_closed=False)` + 显式 `app.quit()`。`shutdown_system()` 由 App 退出路径调用一次。运行中 `App.close_all()` 与逐个关闭窗口语义一致（同样触发退出策略）。
+5. **单活动 App**：一个进程/线程只允许一个未 `shutdown` 的 `App`；构造第二个抛 `RuntimeError`。shutdown 后的 `create_window` / `attach_window` / `bind_tray` / `show_tray` / `hide_tray` 均拒绝调用。
+6. **组件归属**：`Component.get_root_window()` 只走 mount 缓存 + `parent` / `logical_parent` 链；未挂载返回 `None`。禁止读取 active/current window 全局。
+7. **active window**：`get_active_window()` 只服务应用级命令（托盘恢复、未声明归属的命令式浮层）；不得用于组件归属。窗口关闭后 active 按 MRU 选择下一个存活窗口（不是最后注册窗口）。
+8. **兼容 API**：0.10 已删除 `get_current_window()` / `set_current_window()`；迁移见 [MIGRATION_0.10.md](docs/MIGRATION_0.10.md)。
+9. **跨窗口 reparent**：已挂载组件跨窗口 `add_child` / `insert_child` 抛 `ValueError`，需卸载后重建。
+10. **资源所有权**：renderer 默认归 Window（注入归调用方）；close 顺序 `cleanup(hwnd)` → 平台窗口销毁 → 自有 renderer `shutdown()`；D2D 工厂引用计数、DComp 设备链/system 由 App 退出统一释放。
+11. **托盘**：应用级单图标（`App.bind_tray()`）；`Window.bind_tray()` 复用同一图标；多窗口菜单默认按插入序恢复窗口；`bind_tray(show=False)` 后用 `show_tray()` / `hide_tray()` 控制图标，激活最小化窗口先 `restore()`。
+12. **窗口位置**：`App.create_window(x=..., y=...)` 指定初始位置；未指定按级联策略放置（30px 步长）。
 
 **测试约定**：headless 多窗口用 `App(message_loop=HeadlessMessageLoop())` + `Window.open=False` + `HeadlessRunner` + `App.attach_window()`；用 `pump_once()` / `pump_frame()` 步进，不对 headless 调 `App.run()`。
 

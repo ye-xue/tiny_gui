@@ -25,6 +25,19 @@
 
 （O6 文档 / O7 发布检查进行中）
 
+### 多窗口复审整改（2026-11-09）
+
+- **托盘激活恢复最小化窗口**：`App._activate_window()` 统一「恢复 → 显示 → 聚焦」流程；最小化窗口经托盘菜单 / 双击图标激活后不再保持最小化（`SW_SHOW` 本身不恢复最小化状态）。
+- **active window 按 MRU 回退**：`App` 维护最近使用顺序（窗口获得焦点时更新，注册 / 注销时清理）；关闭 active window 后选择 MRU 中下一个存活窗口，而不是最后注册窗口。全部关闭后 `active_window` / `get_active_window()` 同步为 `None`。
+- **shutdown 后 API 守卫**：`App.create_window()` / `attach_window()` / `bind_tray()` / `show_tray()` / `hide_tray()` 在 App 已 shutdown 时抛 `RuntimeError`，避免产生“窗口已显示但消息循环已停止”的僵尸窗口。
+- **单活动 App 约束（行为变更）**：一个进程 / 线程只允许一个未 `shutdown` 的 `App`；构造第二个 `App` 抛 `RuntimeError`（原为 warning 后覆盖 current app）。前一个 App shutdown 后允许重建。
+- **窗口初始位置 / 自动级联**：`Window` 与 `App.create_window()` 新增 `x` / `y` 参数，`open()` 时应用平台窗口位置；未指定时按 30px 步长自动级联，避免多窗口完全重叠。
+- **托盘菜单标题刷新**：`Window.title` 变化时，若 App 已配置托盘，立即调用 `refresh_tray_menu()`，菜单不再显示旧标题。
+- **托盘显示 / 隐藏入口**：新增 `App.show_tray()` / `App.hide_tray()`（幂等，未配置返回 `False`）；`App.bind_tray(show=False)` 之后 `Window.bind_tray()` 会在图标未显示时按需显示。
+- **`close_all()` 运行中退出语义**：运行中调用 `App.close_all()` 与逐个关闭窗口语义一致——`quit_on_last_window_closed=True` 时停止事件循环并走正常退出；`False` 时保持驻留，需显式 `quit()`。
+- **测试**：新增 `tests/ui/test_app_window_isolation.py`（双窗口浮层 / 服务 / 主题 / 焦点隔离）、`tests/platform/windows_gui/test_tray_activation.py`（真实后端恢复最小化）、`tests/platform/windows_gui/test_frame_isolation.py`（真实双窗口帧调度 / 最小化隔离）；补充 MRU 回退、shutdown 守卫、位置级联、托盘标题刷新与显示入口、`close_all()` 退出策略用例。
+- **文档与清理**：README / AGENTS §24 / `docs/MIGRATION_0.10.md` 同步上述约束与入口；删除已完成的复审任务清单 `TODO.md`。
+
 ### 新增
 
 - **选择器支持直接键入（含输入法，面板实时联动）**：`DatePicker` / `TimePicker` / `DateTimePicker` 的触发器改为可编辑 `Input`，可聚焦后按 `format` 直接键入日期时间（中文输入法组合与全角数字 / 标点经 NFKC 归一化）。键入过程中合法值实时写回并联动面板（月历切换浏览月份与选中高亮、时间列选中与滚动），与 AntD 行为一致；Enter / 失焦规范化显示，非法输入回退到上次有效值；Esc 回滚到编辑前的值与面板状态。点击输入框/面板之外的任意区域会移除输入焦点（面板打开时经浮层外点路径同效），点击面板本身保持焦点；面板打开时点击输入框不会关闭面板，光标移动到点击位置（浮层锚点点击放行）。面板选择行为不变，且会覆盖未提交草稿。
