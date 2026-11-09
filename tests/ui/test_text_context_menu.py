@@ -1,7 +1,7 @@
 """Text / Input / Console 统一文本右键菜单测试。"""
 
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import Console, Input, Text, Window
+from tiny_gui.ui import Column, Console, Input, Text, Window
 from tiny_gui.ui.navigation.context_menu import ContextMenu
 
 
@@ -61,6 +61,41 @@ class TestTextContextMenu:
         assert _keys(menu) == ["copy", "select_all"]
         assert menu.items[0].disabled is True
         assert menu.items[2].disabled is False
+
+
+class TestTextContextMenuSelectionFocus:
+    def test_right_click_other_text_clears_previous_selection(self, headless_runner):
+        text_a = Text(text="aaaaaa")
+        text_b = Text(text="bbbbbb")
+        window = Window(title="T", width=400, height=300, child=Column(children=[text_a, text_b], spacing=10))
+        runner = headless_runner(window)
+        runner.pump_frame()
+
+        # 模拟在 A 上左键拖拽选择：选区 + 焦点
+        text_a._select_all()
+        text_a.request_focus()
+        assert text_a.has_selection()
+        assert window.focus_manager.get_focused() is text_a
+
+        _open_menu(runner, window, text_b)
+
+        assert window.focus_manager.get_focused() is text_b
+        assert not text_a.has_selection(), "右键其他文本应清空原文本选区"
+
+    def test_right_click_same_text_keeps_selection(self, headless_runner):
+        text = Text(text="hello world")
+        window = Window(title="T", width=400, height=300, child=text)
+        runner = headless_runner(window)
+        runner.pump_frame()
+
+        text._select_all()
+        text.request_focus()
+        assert text.has_selection()
+
+        _open_menu(runner, window, text)
+
+        assert window.focus_manager.get_focused() is text
+        assert text.has_selection(), "右键同一已选中文本应保留选区"
 
 
 class TestInputContextMenu:

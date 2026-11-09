@@ -725,11 +725,14 @@ class Text(Component):
                 window.focus_manager.release_mouse_capture(self)
 
     def _handle_context_menu(self, event):
-        """右键菜单：复制 / 全选（保持当前选区，不抢焦点）。"""
+        """右键菜单：复制 / 全选（菜单不接管焦点，保留本组件选区）。"""
         if not self.selectable or not hasattr(event, "mouse") or not event.mouse:
             return
         if not self.hit_test(event.mouse.x, event.mouse.y):
             return
+        # 先聚焦自身：右键其他文本时把焦点从旧选区组件移走，触发其 FOCUS_OUT 清空残留选区；
+        # 右键同一已聚焦文本时 request_focus 为 no-op，选区保留。菜单本身 take_focus=False。
+        self.request_focus()
         show_text_context_menu(
             self,
             event.mouse.x,
