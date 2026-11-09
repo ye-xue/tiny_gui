@@ -200,6 +200,7 @@ class WindowEventRouter:
             return
 
         elif event.type == EventType.APP_FOREGROUND:
+            window._notify_activation()
             if window.on_app_foreground:
                 window.on_app_foreground()
             event.stop_propagation()
@@ -212,6 +213,7 @@ class WindowEventRouter:
             return
 
         elif event.type == EventType.WINDOW_FOCUS:
+            window._notify_activation()
             if window.on_window_focus:
                 window.on_window_focus()
             event.stop_propagation()

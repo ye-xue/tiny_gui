@@ -17,6 +17,7 @@ UI组件系统
 
 from ..theme import theme_manager as _theme_manager
 from ._component_overrides import validate_component_overrides as _validate_component_overrides
+from .application import App
 from .chart import (
     CHART_BAR,
     CHART_BUBBLE,
@@ -363,6 +364,7 @@ __all__ = [
     "LayoutBuilder",
     # 窗口组件
     "Window",
+    "App",
     "Overlay",
     "OverlayComponent",
     "OverlayHandle",

@@ -114,7 +114,8 @@ class TestDisposeTerminal:
         assert win.overlay_host.layer_for(modal) is None
         assert modal._is_mounted is False
         assert modal._anim_ctrl.is_animation_active() is False
-        assert not modal.get_root_window().animation_manager.has_active_animations()
+        assert modal.get_root_window() is None  # unmount 后归属缓存清除
+        assert not win.animation_manager.has_active_animations()
 
     def test_reopen_requires_new_instance(self, headless_runner):
         win, runner = _make_window(headless_runner)

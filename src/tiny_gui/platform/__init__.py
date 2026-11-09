@@ -18,7 +18,7 @@
       window_manager.py（WindowsWindowManager）、renderer_factory.py（PlatformRenderer 工厂）、
       d2d_renderer.py、font_fallback.py
 
-Windows 后端（单窗口设计，P2-3 定调方案 A）：
+Windows 后端（多窗口：每窗口 WindowsWindow + 进程级 hwnd 路由）：
 - WindowsWindow 实现 IWindow：构造即建窗，直接调用 Win32 API，持有全部每窗口
   状态（标量属性）。UI 层通过 PlatformWindow 别名使用。
 - WindowsWindowManager 为内部助手：窗口类注册、WndProc 路由（hwnd→WindowsWindow）、
@@ -27,9 +27,8 @@ Windows 后端（单窗口设计，P2-3 定调方案 A）：
   UI 层通过 ``get_message_loop()`` 获取进程内单例。
 - WindowsSystem 实现 ISystem：聚合系统服务子模块 + 委托 WindowsWindowManager 的
   进程级窗口无关方法。
-- **当前仅支持单窗口**：全局当前窗口引用（``core.current_window``）、进程级
-  WindowsWindowManager/消息循环、模块级 Direct2D 共享工厂均按单窗口设计；
-  多窗口需要引入 ``WindowContext`` 隔离这些全局状态（当前未实现）。
+- **多窗口**：App 持有唯一 EventLoop / 线程级消息循环；WindowsWindowManager
+  通过 hwnd 路由表支持多 HWND，D2D 工厂按 renderer 引用计数共享。
 
 UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名，
 以及 ``get_message_loop()`` 返回的 ``IMessageLoop``。

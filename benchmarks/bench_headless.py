@@ -22,7 +22,7 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 
-from tiny_gui.core import set_current_window
+from tiny_gui.core import set_active_window
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import Window
 
@@ -125,7 +125,7 @@ def run_scenario(
         }
     finally:
         runner.teardown()
-        set_current_window(None)
+        set_active_window(None)
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:

@@ -12,7 +12,15 @@ feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 # window_pipeline / window_tray，Window 只做生命周期、公开 API 与依赖组装。
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, cast
 
-from ...core import Color, Event, EventLoop, FocusManager, TimerManager, set_current_window
+from ...core import (
+    Color,
+    Event,
+    EventLoop,
+    FocusManager,
+    TimerManager,
+    get_active_window,
+    set_active_window,
+)
 from ...core.logger import logger
 from ...core.scheduler import SchedulerBinding
 from ...platform import IRootHost
@@ -40,8 +48,8 @@ from .window_tray import WindowTrayController
 if TYPE_CHECKING:
     from ...core.animation import AnimationManager
     from ...core.perf_stats import PerfStats
-    from ...platform.message_loop import IMessageLoop
     from ...platform.system import ISystem
+    from ..application import App
     from ..media_query import MediaQueryData
 
 
@@ -141,6 +149,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         key=None,
         title_bar: bool = True,
         router=None,
+        app: "Optional[App]" = None,
     ):
         """
         Args:
@@ -169,6 +178,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             key: 组件标识键
             title_bar: 是否显示窗口标题栏
             router: Router 实例，子组件可通过 get_router() 获取
+            app: 所属 App（多窗口运行时；通常由 App.create_window 注入）
 
         Note:
             托盘功能请通过 ``bind_tray()`` 方法绑定：绑定后关闭窗口将隐藏到托盘
@@ -177,17 +187,25 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # 例外（合法）：super().__init__() 的 kwargs 循环会通过 title/width/height/icon_path
         # setter 写属性，而这些 setter 读取 _platform_window / _width / _height，必须前置初始化。
         self.hwnd = None
-        self._platform_window: Optional[Any] = None  # 由 run() 创建，对应 self.hwnd 的每窗口抽象
+        self._platform_window: Optional[Any] = None  # 由 run()/open() 创建，对应 self.hwnd 的每窗口抽象
         self._platform_binding: Optional[tuple] = None  # attach_platform 前的绑定备份（headless 接入）
         self._children = []
         self._width = 0
         self._height = 0
         self._router = router
         # ✅ 初始化渲染器（Window 持有 renderer 实例，子组件通过 renderer 属性从 Window 获取）
+        # 默认实例由窗口拥有（close 时 shutdown）；显式注入的实例归调用方。
+        self._owns_renderer = renderer is None
+        self._renderer_shutdown = False
         self._renderer: Any = renderer if renderer is not None else PlatformRenderer()
+        self._app: Optional["App"] = app
 
-        # ✅ 单窗口架构：注册为当前窗口，使所有组件的 get_root_window() 能 O(1) 查找到本实例
-        set_current_window(self)
+        # ✅ 多窗口架构：事件循环归 App；单窗口兼容路径保留本地 loop。
+        # 无 App 的窗口把自身设为 active window，保证 Window.run() 之前的
+        # run_in_background 仍能拿到 loop（组件归属不再读取该全局）。
+        self.event_loop = app.event_loop if app is not None else EventLoop()
+        if app is None:
+            set_active_window(self)
 
         super().__init__(
             key=key,
@@ -235,9 +253,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # ✅ 帧调度绑定（参考 Flutter SchedulerBinding）
         self.scheduler = SchedulerBinding()
 
-        # ✅ 事件循环与定时器管理器（构造即创建，run() 只负责启动）
-        # 创建时立即生效：run_in_background 等核心 API 在窗口构建后即可投递任务
-        self.event_loop = EventLoop()
+        # ✅ 事件循环与定时器管理器（构造即创建，run()/open() 只负责启动）
+        # App 管理共享 EventLoop；单窗口兼容路径使用本地 EventLoop。
         self.timer_manager = TimerManager()
         self.timer_manager.set_scheduler(self.event_loop.post_event)
 
@@ -282,7 +299,6 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # ✅ 托盘功能：绑定状态由 WindowTrayController 持有（bind_tray 后启用）
         self._system: Optional["ISystem"] = None  # 全局 system 单例的引用（bind_tray 时获取，便于内部同步状态）
-        self._message_loop: Optional["IMessageLoop"] = None  # run() 绑定的平台消息循环
 
         # ✅ 标题栏控制
         self._title_bar = title_bar  # 标题栏是否可见
@@ -293,6 +309,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # ✅ 销毁状态（close() 为唯一销毁入口；_closed/_destroyed 保证幂等）
         self._closed = False
         self._destroyed = False
+        self._resources_disposed = False
+        self._close_in_progress = False
 
         # ✅ resize 回调（用户可通过 Window(on_resize=fn) 设置）
         self.on_resize: Optional[Callable] = on_resize
@@ -465,74 +483,81 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         else:
             self.perf_stats = None
 
-    def run(self, enable_perf_stats: bool = False):
+    @property
+    def app(self) -> Optional["App"]:
+        """所属 App（单窗口兼容路径在 run() 后才有值）。"""
+        return self._app
+
+    @property
+    def is_open(self) -> bool:
+        """平台窗口是否已创建且未关闭。"""
+        return self._platform_window is not None and not self._closed
+
+    def open(self) -> None:
+        """创建平台窗口、挂载组件树并登记到 App（不启动消息循环）。
+
+        幂等：已打开时直接返回；关闭后的窗口不可重新打开（需要新建实例）。
+        多窗口应用请通过 ``app.create_window()`` 创建窗口；单窗口兼容入口
+        ``run()`` 会在内部创建隐式 App 后调用本方法。
         """
-        运行窗口应用
+        if self._closed:
+            raise RuntimeError("cannot open a closed Window; create a new Window instead")
+        if self._platform_window is not None:
+            return
+        if self._app is None:
+            raise RuntimeError(
+                "Window.open() requires an App; use App.create_window() or Window.run()"
+            )
 
-        Args:
-            enable_perf_stats: 是否启用性能统计输出（默认False）。
-                仅传入 True 时启用；已在外部通过 ``enable_perf_stats()`` 启用时保持启用。
-        """
-        # ✅ 每个窗口有自己独立的事件循环和定时器管理器
-        # （EventLoop / TimerManager 已在 __init__ 中创建，此处仅启动）
-
-        # ✅ 性能统计：仅在启用时创建统计实例（不主动关闭外部已启用的统计）
-        if enable_perf_stats:
-            self.enable_perf_stats(True)
-
-        # ✅ 创建平台窗口（构造即建窗，使用逻辑像素大小，平台层负责 DPI 转换）
         platform_window = PlatformWindow(
             self.title,
             int(self.width),  # 逻辑像素
             int(self.height),  # 逻辑像素
-            icon_path=self.icon_path,  # 传递图标路径
+            icon_path=self.icon_path,
         )
 
-        # ✅ 公开接入点：绑定平台窗口 + 注册根组件/事件 + 挂载组件树
-        self.attach_platform(platform_window)
-
-        # ✅ 平台消息循环是进程/线程级资源；提前绑定，保证 on_ready 中
-        # event_loop.post_event() 能唤醒随后启动的阻塞 pump
-        from ...platform import get_message_loop
-
-        message_loop = get_message_loop()
-        self._message_loop = message_loop
-        self.event_loop.set_platform_message_loop(message_loop)
-
-        # ✅ 注意：不需要在这里调用_ensure_running()
-        # register 会在窗口准备好后自动启动动画
-
-        # ✅ 平台窗口附加后的通用配置（默认图标 / 标题栏 / 文件拖放 / 托盘宿主）
-        self._finalize_platform_setup()
-
-        # ✅ 调用 on_ready 回调（窗口和托盘已创建，可设置图标等）
-        if self._on_ready:
-            self._on_ready(self)
-
-        # ✅ 启动模式：根据 start_minimized 决定是否显示窗口
-        if self._tray.bound and self._tray.start_minimized:
-            # 启动时最小化到托盘，不显示窗口
-            self._tray.hidden = True
-            # 窗口已创建但未 show_window，保持隐藏状态
-        else:
-            # 显示窗口
-            platform_window.show()
-
-        # ✅ 平台消息循环已随 on_ready / 定时器绑定，直接启动事件循环
         try:
-            self.event_loop.run()
-        finally:
-            # ✅ 事件循环退出即应用退出：收敛到唯一销毁入口 close()
-            if not self._closed:
-                self.close()
-            # ✅ 进程级渲染资源（Direct2D 共享工厂/全局缓存）在应用退出时释放一次
-            if self._renderer is not None:
-                self._renderer.shutdown()
-            # ✅ 进程级 system 单例与消息循环在应用退出时统一清理
-            from ...platform import shutdown_system
+            # 公开接入点：绑定平台窗口 + 注册根组件/事件 + 挂载组件树
+            self.attach_platform(platform_window)
+            # 登记后组件 / 后台任务共享 App 的唯一 EventLoop；active window 在首次登记时设置
+            self._app.attach_window(self)
+            # 平台窗口附加后的通用配置（默认图标 / 标题栏 / 文件拖放）
+            self._finalize_platform_setup()
+            # on_ready 在窗口已就绪、尚未 show 时调用（可设置图标 / 托盘等）
+            if self._on_ready:
+                self._on_ready(self)
+            # 启动模式：start_minimized 时保持隐藏，托盘由 bind_tray 负责显示
+            if self._tray.bound and self._tray.start_minimized:
+                self._tray.hidden = True
+            else:
+                platform_window.show()
+        except Exception:
+            logger.exception("[WINDOW OPEN] Error opening window")
+            self.close()
+            raise
 
-            shutdown_system()
-            self._message_loop = None
+    def run(self, enable_perf_stats: bool = False):
+        """运行单窗口应用（兼容入口，内部创建隐式 App）。
+
+        多窗口请使用 ``App.create_window()`` + ``App.run()``；本方法保持
+        0.9 的单窗口行为：最后一个窗口关闭即退出。
+
+        Args:
+            enable_perf_stats: 是否启用性能统计输出（默认 False）。
+        """
+        if enable_perf_stats:
+            self.enable_perf_stats(True)
+
+        if self._app is None:
+            from ..application import App
+
+            self._app = App(event_loop=self.event_loop)
+
+        if self._app.is_running:
+            raise RuntimeError("App is already running; create a second window via App.create_window()")
+
+        self.open()
+        self._app.run()
 
     def resize(self, width: int, height: int):
         """
@@ -952,6 +977,13 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """鼠标捕获被系统夺走（WM_CAPTURECHANGED）：投递到事件循环"""
         self.event_loop.post_event(self.handle_capture_lost)
 
+    def _notify_activation(self) -> None:
+        """平台焦点/前台事件：更新 App 的 active window（组件归属不依赖它）。"""
+        if self._app is not None:
+            self._app._set_active_window(self)
+        else:
+            set_active_window(self)
+
     # ==================== 平台绑定（headless / 嵌入式宿主公开接入点） ====================
 
     def attach_platform(self, platform_window, renderer=None):
@@ -994,7 +1026,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             self.hwnd = None
 
     def _finalize_platform_setup(self):
-        """附加平台窗口后的通用配置（``run()`` 自动调用；嵌入式宿主可复用）
+        """附加平台窗口后的通用配置（``open()`` 自动调用；嵌入式宿主可复用）
 
         - 默认图标（未指定 ``icon_path`` 时使用内置图标）
         - 标题栏可见性（构造 ``title_bar=False`` 时隐藏系统标题栏）
@@ -1147,46 +1179,26 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
     def close(self):
         """
-        关闭窗口并清理所有相关资源（幂等，唯一销毁入口）
+        关闭窗口并清理所有窗口级资源（幂等）
 
-        此方法会执行以下操作：
-        1. 触发组件卸载生命周期
-        2. 清理动画、焦点、定时器、浮层等管理器
-        3. 释放窗口级渲染资源（``renderer.cleanup(hwnd)``）
-        4. 销毁窗口句柄并请求退出平台消息循环
+        多窗口架构下 close() **只关闭自身**：
+        - 注销 App 窗口注册与 active window；
+        - 清理服务 / 组件树 / 动画 / 焦点 / 定时器 / 浮层 / 主题监听；
+        - 释放窗口级 renderer 资源（自有实例 shutdown）；
+        - 销毁平台窗口。
 
-        进程级资源（Direct2D 共享工厂、全局 system 单例、消息循环实例）不在此处释放，
-        由 ``run()`` 退出路径统一负责（单窗口应用只释放一次）。
-        重复调用是安全的 no-op。
+        进程级 EventLoop / IMessageLoop / system / D2D 共享工厂由 App 统一
+        在最后一个窗口关闭或显式 quit() 时释放。关闭后的窗口不可重新打开。
         """
         if self._closed:
             return
         self._closed = True
+        self._close_in_progress = True
 
+        app = self._app
         platform_window = self._platform_window
-        message_loop = self._message_loop
 
-        # ✅ 隐藏托盘图标（单例生命周期由 platform 模块管理，不在此销毁）
-        self._tray.release()
-
-        # ✅ 释放窗口级运行时资源（组件树 / 动画 / 焦点 / 渲染器窗口资源，幂等）
-        self._teardown_window_runtime()
-
-        # ✅ 清理定时器管理器
-        timer_manager = getattr(self, "timer_manager", None)
-        if timer_manager is not None:
-            timer_manager.clear_all_timers()
-
-        # ✅ 清理性能统计
-        perf_stats = getattr(self, "perf_stats", None)
-        if perf_stats is not None:
-            perf_stats.reset()
-
-        # ✅ 移除主题切换监听
-        theme_manager.remove_listener(self._on_theme_changed)
-
-        # 清理窗口浮层栈
-        self.overlay_host.clear()
+        self._dispose_window_resources()
 
         # ✅ 销毁窗口
         if platform_window is not None:
@@ -1195,30 +1207,54 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             except Exception as e:
                 logger.error("[WINDOW CLOSE] Error destroying window: %s", e)
 
-        # ✅ 请求退出平台消息循环（与窗口句柄生命周期独立）
-        if message_loop is not None:
-            try:
-                message_loop.stop()
-            except Exception as e:
-                logger.error("[WINDOW CLOSE] Error stopping message loop: %s", e)
+        # 平台窗口销毁后再释放自有 renderer 实例（DComp/D2D 表面先于工厂）
+        self._shutdown_owned_renderer()
 
-        # ✅ 停止事件循环（在请求退出消息循环之后）
-        event_loop = getattr(self, "event_loop", None)
-        if event_loop is not None:
-            event_loop.stop()
+        removed = app._unregister(self) if app is not None else False
+        if app is not None and removed:
+            app._on_window_closed(self)
+        elif app is None and get_active_window() is self:
+            set_active_window(None)
 
         # ✅ 重置窗口状态
         self.hwnd = None
         self._platform_window = None
         self._platform_binding = None
-        self._message_loop = None
+        self._close_in_progress = False
+
+    def _dispose_window_resources(self) -> None:
+        """释放窗口级运行时资源（close / 平台销毁路径共用，幂等）。"""
+        if self._resources_disposed:
+            return
+        self._resources_disposed = True
+
+        # 托盘只在当前窗口绑定/owner 时释放；App 级托盘由 App 维护
+        self._tray.release()
+
+        # 组件树 / 服务 / 动画 / 焦点 / renderer 窗口资源
+        self._teardown_window_runtime()
+
+        timer_manager = getattr(self, "timer_manager", None)
+        if timer_manager is not None:
+            timer_manager.clear_all_timers()
+
+        perf_stats = getattr(self, "perf_stats", None)
+        if perf_stats is not None:
+            perf_stats.reset()
+
+        theme_manager.remove_listener(self._on_theme_changed)
+
+        self.overlay_host.clear()
 
     def _teardown_window_runtime(self):
-        """释放窗口级运行时资源（``close()`` 与平台销毁路径共用，幂等）
+        """释放窗口级运行时资源（close / 平台销毁路径共用，幂等）
 
         - 卸载组件树与浮层（订阅 / 生命周期钩子）
         - 清理动画管理器 / 焦点管理器
         - 释放窗口级渲染资源（``renderer.cleanup(hwnd)``，内部 pop，重复调用为 no-op）
+
+        自有 renderer 的 ``shutdown()`` 不在这里执行：必须等平台窗口销毁后
+        再释放工厂/合成设备（见 ``close`` / ``_on_destroy``）。
         """
         self.unmount()
         if hasattr(self, "animation_manager"):
@@ -1227,31 +1263,46 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         if self._renderer is not None and self.hwnd:
             self._renderer.cleanup(self.hwnd)
 
+    def _shutdown_owned_renderer(self) -> None:
+        """释放自有 renderer 实例（注入实例归调用方；幂等）。"""
+        if self._owns_renderer and self._renderer is not None and not self._renderer_shutdown:
+            try:
+                self._renderer.shutdown()
+            finally:
+                self._renderer_shutdown = True
+
     def _on_destroy(self):
         """平台销毁事件处理（幂等）
 
-        唯一销毁入口是 ``close()``。本方法由 WINDOW_DESTROY 事件触发，可能在
-        ``close()`` 之后异步到达，因此必须幂等，且不重复释放进程级资源
-        （Direct2D 工厂 / 全局 system 单例由 ``run()`` 退出路径负责）。
+        与 close() 共用窗口级清理段；只注销自身，不停止进程循环。
+        最后一个窗口由 App 的退出策略处理。
         """
         if self._destroyed:
             return
         self._destroyed = True
+        self._closed = True
 
         # ✅ 打印性能报告（如果启用了性能统计）
         perf_stats = getattr(self, "perf_stats", None)
         if perf_stats is not None:
             perf_stats.print_full_report()
 
-        # ✅ 释放窗口级运行时资源（幂等；close() 已释放时为空操作）
-        self._teardown_window_runtime()
+        app = self._app
+        self._dispose_window_resources()
+        # 平台窗口已销毁（WM_DESTROY 路径），此时再释放自有 renderer；
+        # close() 正在销毁时跳过，由 close() 在 destroy 返回后统一释放。
+        if not self._close_in_progress:
+            self._shutdown_owned_renderer()
 
-        # ✅ 非 close() 路径（平台直接销毁）：通知事件循环退出
-        if not self._closed and self._message_loop is not None:
-            try:
-                self._message_loop.stop()
-            except Exception as e:
-                logger.error("[WINDOW DESTROY] Error stopping message loop: %s", e)
+        removed = app._unregister(self) if app is not None else False
+        if app is not None and removed:
+            app._on_window_closed(self)
+        elif app is None and get_active_window() is self:
+            set_active_window(None)
+
+        self.hwnd = None
+        self._platform_window = None
+        self._platform_binding = None
 
     # ==================== 托盘功能（委托 WindowTrayController） ====================
 

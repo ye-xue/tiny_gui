@@ -669,9 +669,11 @@ class WindowsWindowManager:
         return ptr
 
     def cleanup(self):
-        """进程退出清理（幂等）：Release 任务栏 COM 实例 + 归还 COM 套间
+        """进程退出清理（幂等）：注销窗口类 + Release 任务栏 COM + 归还 COM 套间
 
         由 ``shutdown_system()`` 与 ``atexit`` 兜底调用；重复调用安全。
+        窗口类必须在所有 HWND 销毁后注销，否则下一次 App 会复用已释放的
+        WndProc 回调（Python 回调对象被 GC → 原生调用访问冲突）。
         COM 对象与 CoUninitialize 只在初始化套间的线程执行；错误线程调用
         只记录 warning 并跳过（跨线程直接调用 COM vtable / CoUninitialize
         都是未定义行为）。
@@ -695,6 +697,27 @@ class WindowsWindowManager:
                     current_thread_id(),
                 )
             self._com_initialized = False
+
+        # 注销窗口类：仅在没有存活窗口时执行；失败时保留类名与 WNDPROC 引用，
+        # 保证回调对象不会被 GC（宁可泄漏一次直到进程退出，也不能悬空）。
+        windows = getattr(self, "_windows", None)
+        if windows:
+            logger.warning(
+                "WindowsWindowManager.cleanup with %d live window(s); window classes kept alive",
+                len(windows),
+            )
+            return
+        class_names = getattr(self, "_class_names", None)
+        window_procs = getattr(self, "_window_procs", None)
+        if not class_names or window_procs is None:
+            return
+        hinstance = kernel32.GetModuleHandleW(None)
+        for class_name in list(class_names):
+            if user32.UnregisterClassW(class_name, hinstance):
+                class_names.discard(class_name)
+                window_procs.pop(class_name, None)
+            else:
+                logger.warning("UnregisterClassW failed for %s; keeping WNDPROC alive", class_name)
 
     # ==================== WndProc 路由 ====================
 

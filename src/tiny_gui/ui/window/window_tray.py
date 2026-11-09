@@ -51,8 +51,7 @@ class WindowTrayController:
         window = self._window
         system = get_system()
         window._system = system
-        self.bound = True
-        self.start_minimized = start_minimized
+        app = getattr(window, "_app", None)
 
         # 解析默认值
         if tooltip is None:
@@ -65,6 +64,25 @@ class WindowTrayController:
                 icon = type(window)._default_icon_data
                 icon_width = icon_width or type(window)._default_icon_size
                 icon_height = icon_height or type(window)._default_icon_size
+
+        if app is not None:
+            # 应用级托盘：一个图标 + 动态多窗口菜单；后续窗口共享同一图标
+            if on_double_click is None:
+                on_double_click = window.show_from_tray
+            ok = app._ensure_tray_for_window(
+                window,
+                tooltip=tooltip,
+                icon=icon,
+                icon_width=icon_width,
+                icon_height=icon_height,
+                on_double_click=on_double_click,
+                on_activate=on_activate,
+                menu_items=menu_items,
+            )
+            if ok:
+                self.bound = True
+                self.start_minimized = start_minimized
+            return bool(ok)
 
         if menu_items is None:
             menu_items = [
@@ -88,6 +106,8 @@ class WindowTrayController:
         )
         system.tray.show()
 
+        self.bound = True
+        self.start_minimized = start_minimized
         return True
 
     def hide_to_tray(self) -> None:
@@ -113,12 +133,27 @@ class WindowTrayController:
         return self.hidden
 
     def release(self) -> None:
-        """关闭流程：隐藏托盘图标并清理绑定状态（system 单例由平台模块管理）"""
+        """关闭流程：解除本窗口的托盘绑定。
+
+        - 单窗口（无 App）：隐藏图标并清理绑定；
+        - 多窗口（App 级托盘）：只解除本窗口；没有其他绑定窗口时才隐藏图标。
+        """
         window = self._window
-        if self.bound and window._system:
-            window._system.tray.hide()
+        app = getattr(window, "_app", None)
+        was_bound = self.bound
+        system = window._system
+
         self.bound = False
         self.hidden = False
+
+        if app is not None:
+            window._system = None
+            if was_bound:
+                app._on_tray_window_released(window)
+            return
+
+        if was_bound and system is not None:
+            system.tray.hide()
         window._system = None
 
 

@@ -160,8 +160,16 @@ def shutdown_window_manager():
     """
     global _window_manager_instance
     if _window_manager_instance is not None:
-        _window_manager_instance.cleanup()
-        _window_manager_instance = None
+        manager = _window_manager_instance
+        manager.cleanup()
+        # 仅在窗口类已全部注销、没有存活 HWND 时丢弃单例；
+        # 否则保留实例与 WNDPROC 引用，避免原生回调悬空。
+        live_windows = getattr(manager, "_windows", None)
+        live_classes = getattr(manager, "_class_names", None)
+        if not live_windows and not live_classes:
+            _window_manager_instance = None
+        else:
+            logger.warning("Keeping WindowsWindowManager alive: live windows or window classes remain")
 
     # 进程级共享 DComp 设备链（懒加载；未使用 DComp 后端时为零开销）
     try:

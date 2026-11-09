@@ -39,9 +39,8 @@ uv run python -m benchmarks.compare --current benchmarks/results/headless_XXXX.j
 uv run python -m benchmarks.compare --current benchmarks/results/e2e_XXXX.json --threshold 0.15
 ```
 
-> **注意**：框架为单窗口架构（进程级图形资源在首个 `run()` 退出时释放），
-> 因此 Tier 2 指定多个场景时，`bench_e2e` 会**自动为每个场景启动独立子进程**
-> 并在父进程合并结果。单场景则在当前进程内直接运行。
+> **注意**：Tier 2 每个场景启动独立子进程，隔离进程级图形资源与消息循环；
+> 单场景则在当前进程内直接运行。多窗口能力（0.10+）不改变该基准隔离策略。
 
 ## 场景一览（Tier 1）
 

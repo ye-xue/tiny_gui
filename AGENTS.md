@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-03（tiny_gui 0.9.0；主题 token 四层模型 + AntD v6）
+> 最后校验：2026-11-09（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -33,6 +33,7 @@
   - [§21 store 使用规范](#21-store-使用规范)
   - [§22 `on` 双语义与事件注册](#22-on-双语义与事件注册)
   - [§23 Context 注入与 create_selector 规范](#23-context-注入与-create_selector-规范)
+  - [§24 多窗口与 App 运行时](#24-多窗口与-app-运行时)
 - [开发规范检查清单](#开发规范检查清单)
 - [常见陷阱速查](#常见陷阱速查)
 - [Enum 使用规范](#enum-使用规范)
@@ -620,7 +621,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
   on_close=...)` 在条目真正移除后回调一次。`window.message.close(id 或 MessageItem)`
   返回是否命中，`close_message(id)` 是它的按 id 兼容入口。
 - 条目服务（`message` / `notification` / `loading`）固定窗口级，不提供 `owner`；
-  页面级浮层用 `owner=page`；可复用组件内部**禁止** `get_current_window().message` 等。
+  页面级浮层用 `owner=page`；可复用组件内部**禁止**取窗口级服务（`window.message` 等）。
 - **命令式浮层统一返回 `OverlayHandle`**：`window.dialog.*`、`window.modal.show`、
   `window.drawer.open` 均返回句柄；组件用 `handle.component`，关闭用 `handle.close()`
   或 `component.hide()`（均触发延迟自动销毁）。`window.fullscreen.enter` 返回
@@ -632,7 +633,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
   `push` / `pop` / `_overlay_layer_name` 自注册）；0.8 已删除。
 - 禁止依赖层名 / 层顺序推导 z 序（层序不参与 z）：需要调整顺序用 `to_front` / `to_back`。
 - 禁止在浮层内直接读 `get_root_window()` 做手工定位（用 `placement=`）。
-- 禁止把服务当全局单例或在可复用组件内取 `get_current_window().<service>`。
+- 禁止把服务当全局单例或在可复用组件内取 `window.<service>`。
 
 > 基类模式、宿主表、生命周期契约全文见
 > [GUIDE_overlay.md](docs/GUIDE_overlay.md) 与
@@ -807,6 +808,23 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 
 > 示例见 [GUIDE_implementation_patterns.md §23](docs/GUIDE_implementation_patterns.md#23-context-与-create_selector)。
 
+### 24. 多窗口与 App 运行时
+
+**所有权规则（0.10+，ADR 0007）：**
+
+1. **循环上提**：`App` 独占唯一 `EventLoop` 与线程级 `IMessageLoop`。`Window` 不得创建/启动/停止进程循环；`Window.close()` 只注销与清理自身。
+2. **单 UI 线程**：所有窗口在同一线程创建、布局、绘制、收发事件；跨线程统一 `event_loop.post_event`。
+3. **窗口注册表**：`App.create_window()` 默认立即 `open()`；`Window.open()` 建平台窗口 + mount + on_ready + show + 登记；`Window.run()` 是单窗口兼容入口（隐式 App，不弃用）。
+4. **退出策略**：默认最后窗口关闭退出；托盘/后台应用 `App(quit_on_last_window_closed=False)` + 显式 `app.quit()`。`shutdown_system()` 由 App 退出路径调用一次。
+5. **组件归属**：`Component.get_root_window()` 只走 mount 缓存 + `parent` / `logical_parent` 链；未挂载返回 `None`。禁止读取 active/current window 全局。
+6. **active window**：`get_active_window()` 只服务应用级命令（托盘恢复、未声明归属的命令式浮层）；不得用于组件归属。
+7. **兼容 API**：0.10 已删除 `get_current_window()` / `set_current_window()`；迁移见 [MIGRATION_0.10.md](docs/MIGRATION_0.10.md)。
+8. **跨窗口 reparent**：已挂载组件跨窗口 `add_child` / `insert_child` 抛 `ValueError`，需卸载后重建。
+9. **资源所有权**：renderer 默认归 Window（注入归调用方）；close 顺序 `cleanup(hwnd)` → 平台窗口销毁 → 自有 renderer `shutdown()`；D2D 工厂引用计数、DComp 设备链/system 由 App 退出统一释放。
+10. **托盘**：应用级单图标（`App.bind_tray()`）；`Window.bind_tray()` 复用同一图标；多窗口菜单默认按插入序恢复窗口。
+
+**测试约定**：headless 多窗口用 `App(message_loop=HeadlessMessageLoop())` + `Window.open=False` + `HeadlessRunner` + `App.attach_window()`；用 `pump_once()` / `pump_frame()` 步进，不对 headless 调 `App.run()`。
+
 ---
 
 ## 开发规范检查清单
@@ -836,7 +854,8 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
 | 窗口内容 | 基础内容走 `add_child`/`insert_child`/`replace_child`（落在 `BaseLayer`，无条目）；浮层用 `default_layer` / `layer=` / `Overlay` / `Window.show_overlay()`；z 序 = 条目插入序（后显示者在上），层只提供预设 | §13 |
-| 浮层服务 | 全局反馈用 `window.message` / `notification` / `loading` / `dialog`；页面级浮层传 `owner=page`；可复用组件内禁止 `get_current_window().<service>` | §13 |
+| 浮层服务 | 全局反馈用 `window.message` / `notification` / `loading` / `dialog`；页面级浮层传 `owner=page`；可复用组件内禁止取窗口级服务 | §13 |
+| 多窗口归属 | 组件归属只走 mount 缓存 + 父链；禁止 active/current window 全局；跨窗口 reparent 报错 | §24 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入 | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
 | 语义色纪律 | 语义色只表达状态与意图：主操作唯一（其余 default）、红色仅破坏性操作、同级指标统一字号颜色、禁止装饰性多色 | §6 |
@@ -869,7 +888,8 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | 值类型从 platform.rendering 导入 | `Rect`/`Color`/`Font` 必须从 `core` 导入；`platform.rendering` 运行时 `ImportError` | §20 |
 | 手工浮层入栈 | 禁止 `content_stack.push/pop`、`_overlay_layer_name`、`overlay_manager`；用 `layer=` / `adopt/release/dispose` / `show_overlay` | §13 |
 | 依赖层名推导 z 序 | 层序不参与 z；z 序 = 条目插入序，调整顺序用 `to_front` / `to_back` | §13 |
-| 服务当全局单例 | `window.message` 等是 per-window；可复用组件内禁止 `get_current_window().message` | §13 |
+| 服务当全局单例 | `window.message` 等是 per-window；可复用组件内禁止取 `window.<service>` | §13 |
+| 组件归属读全局窗口 | `get_current_window` 已删除；组件必须走 `get_root_window()` 树解析 | §24 |
 
 ---
 
@@ -986,8 +1006,8 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（230 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 7443 passed, 18 skipped（约 55s） | headless 默认（2026-11-07，0.9.0 + ADR 0006，含示例冒烟矩阵）；`windows_gui` 真实后端 7 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（232 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 7468 passed, 20 skipped（约 52s） | headless 默认（2026-11-09，0.10.0 + ADR 0007，含示例冒烟矩阵）；`windows_gui` 真实后端 9 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1045,6 +1065,7 @@ uv run pytest
 | [docs/GUIDE_overlay.md](docs/GUIDE_overlay.md) | 浮层（命名层 / 句柄 / 服务 / 内部模型）完整指南 |
 | [docs/MIGRATION_0.8.md](docs/MIGRATION_0.8.md) | 0.7 → 0.8 破坏性变更与迁移对照 |
 | [docs/MIGRATION_0.9.md](docs/MIGRATION_0.9.md) | 0.8 → 0.9 主题 token 四层模型与 AntD v6 迁移 |
+| [docs/MIGRATION_0.10.md](docs/MIGRATION_0.10.md) | 0.9 → 0.10 App 多窗口运行时与 current_window 删除 |
 | [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引与状态 |
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |
 | [docs/GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 组件生命周期 |
@@ -1054,8 +1075,8 @@ uv run pytest
 | [docs/GUIDE_windows_gdi_emoji.md](docs/GUIDE_windows_gdi_emoji.md) | Windows GDI emoji 渲染说明 |
 | [docs/GUIDE_solid_style.md](docs/GUIDE_solid_style.md) | Solid 风格用法 |
 | [docs/CHEATSHEET_*.md](docs/) | 速查表 |
-| [docs/adr/](docs/adr/) | 架构决策记录（ADR 0003 渲染接口 / 0004 浮层宿主 / 0005 条目插入序 / 0006 主题 token 四层模型） |
+| [docs/adr/](docs/adr/) | 架构决策记录（ADR 0003 渲染接口 / 0004 浮层宿主 / 0005 条目插入序 / 0006 主题 token 四层模型 / 0007 App 多窗口运行时） |
 
 ---
 
-**最后校验：** 2026-11-03（tiny_gui 0.9.0；主题 token 四层模型 + AntD v6）
+**最后校验：** 2026-11-09（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）

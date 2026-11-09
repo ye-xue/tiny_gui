@@ -192,7 +192,7 @@ window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
   的条目；它们是「应用级反馈」。
 - **页面级浮层用 owner**：`window.show_overlay(..., owner=page)` /
   `window.dialog.confirm(..., owner=page)`；页面卸载时级联销毁。
-- **可复用组件内部禁止** `get_current_window().message`（或 `notification` / `loading` /
+- **可复用组件内部禁止**取 `window.<service>`（`message` / `notification` / `loading` /
   `dialog` / `modal` / `fullscreen` / `drawer`）：组件只能通过参数/回调把反馈需求交给
   页面，由页面决定使用服务还是组件。
 - 服务随窗口销毁：定时器、视图条目、层内实例统一清理；窗口关闭后再访问
@@ -329,7 +329,7 @@ OverlayPlacement(
 | 为全局提示把 `Message()` 塞进树 | `window.message.success(...)` |
 | 页面级浮层不带 owner | `owner=page`（或声明在页面内） |
 | 同一实例既 inline 又 overlay | 先 `dispose()` 再以另一种方式创建 |
-| 在可复用组件内 `get_current_window().message` | 服务放在页面/窗口层，不进入可复用组件 |
+| 在可复用组件内取 `window.<service>` | 服务放在页面/窗口层，不进入可复用组件 |
 
 ## 内部模型：为什么宿主是组件
 

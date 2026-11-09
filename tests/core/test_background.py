@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from tiny_gui.core import EventLoop, TaskPriority, set_current_window
+from tiny_gui.core import EventLoop, TaskPriority, set_active_window
 from tiny_gui.core.background import BackgroundTask, run_in_background
 
 
@@ -425,22 +425,22 @@ def test_no_event_loop_raises():
         run_in_background(fn=lambda: "fallback")
 
 
-def test_default_event_loop_uses_current_window():
-    """单窗口架构：不传 event_loop 时默认使用当前 Window 的 event_loop。"""
+def test_default_event_loop_uses_active_window():
+    """单窗口兼容路径：无 App 时默认使用 active Window 的 event_loop。"""
     loop = EventLoop()
     results = []
 
     class FakeWindow:
         event_loop = loop
 
-    set_current_window(FakeWindow())
+    set_active_window(FakeWindow())
     try:
         task = run_in_background(
             fn=lambda: "ok",
             on_complete=lambda r: results.append(r),
         )
     finally:
-        set_current_window(None)
+        set_active_window(None)
 
     _join(task)
     assert task.state == BackgroundTask.COMPLETED

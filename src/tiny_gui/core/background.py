@@ -103,7 +103,7 @@ def run_in_background(
         on_complete: 成功回调，在主线程执行，接收 fn 的返回值
         on_error: 错误回调，在主线程执行，接收异常对象
         event_loop: 目标事件循环。None 时默认使用当前 Window 的 event_loop
-                    （单窗口架构，见 core.current_window）。尚未创建 Window 时
+                    （多窗口架构见 core.app_context）。尚未创建 App/Window 时
                     必须显式传入
         priority: 回调在事件循环中的优先级，默认 NORMAL
         pass_task: 是否将 BackgroundTask 传递给 fn，用于支持取消检查
@@ -155,16 +155,21 @@ def run_in_background(
     """
     loop = event_loop
     if loop is None:
-        # ✅ 单窗口架构：默认使用当前 Window 的 event_loop
-        from .current_window import get_current_window
+        # 多窗口架构：优先使用当前 App 的共享 EventLoop；
+        # 兼容尚未创建 App 的单窗口预运行阶段，回退到活动窗口的 loop。
+        from .app_context import get_active_window, get_current_app
 
-        window = get_current_window()
-        if window is not None:
-            loop = getattr(window, "event_loop", None)
+        app = get_current_app()
+        if app is not None:
+            loop = getattr(app, "event_loop", None)
+        if loop is None:
+            window = get_active_window()
+            if window is not None:
+                loop = getattr(window, "event_loop", None)
     if loop is None:
         raise RuntimeError(
             "no event_loop available; pass event_loop= explicitly "
-            "or create a Window first (its event_loop is used by default)"
+            "or create an App/Window first (their event_loop is used by default)"
         )
     task = BackgroundTask()
 

@@ -13,7 +13,8 @@ INTERNAL_WIRING = (
     "TimerManager",
     "AnimationManager",
     "Animatable",
-    "set_current_window",
+    "set_active_window",
+    "set_current_app",
 )
 
 
@@ -50,8 +51,9 @@ def test_internal_wiring_still_explicitly_importable():
         SchedulerPhase,
         TimerManager,
         bind,
-        set_current_window,
+        set_active_window,
     )
 
     assert core.FocusManager is FocusManager
     assert core.bind is bind
+    assert core.set_active_window is set_active_window

@@ -56,6 +56,7 @@ from .core import (
 )
 from .theme import SeedTokens, Theme, theme_manager
 from .ui import (
+    App,
     Button,
     Center,
     Checkbox,
@@ -171,6 +172,7 @@ __all__ = [
     "Provider",
     "ErrorBoundary",
     # 核心组件
+    "App",
     "Window",
     "Overlay",
     "OverlayHandle",

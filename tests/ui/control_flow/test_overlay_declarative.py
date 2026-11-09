@@ -23,7 +23,7 @@ class _ContextProbe(Container):
 
 
 def _make_window():
-    # Window 构造即注册 current_window（无需启动平台窗口）
+    # Window 构造后作为独立单窗口根组件（无需启动平台窗口）
     return Window(title="overlay-declarative", width=400, height=300)
 
 

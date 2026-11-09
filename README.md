@@ -1,12 +1,13 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.9.0<br>
-> **最后校验：** 2026-11-02（tiny_gui 0.9.0；主题 token 四层模型 + AntD v6）
+> **版本：** 0.10.0<br>
+> **最后校验：** 2026-11-09（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）
 
-> 🚨 **0.8 / 0.9 是破坏性版本**：
+> 🚨 **0.8 / 0.9 / 0.10 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
 > - **0.9**：默认视觉切换到 Ant Design v6，主题 token 改为四层模型（Seed → Map → Alias → Component）。升级前请阅读 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)。
+> - **0.10**：新增 `App` 多窗口运行时；`Window.close()` 不再停止进程循环；删除 `get_current_window()` / `set_current_window()`。升级前请阅读 [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（Windows 8.1+ 默认 DirectComposition 分层合成，Win7 回退 Direct2D 硬件加速）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -15,6 +16,7 @@
 - 🎨 **Ant Design v6 设计** - 默认种子与 AntD v6 对齐，现代化 UI 风格
 - 📐 **Flutter 风格布局** - 约束布局系统，逻辑像素自适应
 - 🎯 **四层设计令牌** - Seed → Map → Alias → Component，支持组件级颜色/尺寸覆盖
+- 🪟 **多窗口运行时（0.10+）** - `App` 独占事件循环，窗口只是注册项；组件归属由树解析
 - ⚡ **SolidJS 风格响应式** - 函数式 API，细粒度更新，自动依赖追踪
 - 🔧 **响应式组件** - 直接传入 Signal getter，自动订阅和更新
 - 🌱 **生命周期管理** - before_mount/on_mount/on_unmount，资源自动清理
@@ -101,6 +103,9 @@ python examples/core/demo_background.py
 python examples/core/demo_animation_declarative.py  # 声明式：AnimatedProps 隐式动画 + 过渡 + 合成层
 python examples/core/demo_animation_explicit.py     # 显式：AnimationController + 动画组 + TweenSequence
 
+# 多窗口（0.10+）：一个 App 管理多个顶层窗口
+python examples/platform/demo_multi_window.py
+
 # 综合示例（多组件集成）
 python examples/demo_complete.py
 
@@ -160,6 +165,46 @@ window = Window(
 
 window.run()
 ```
+
+### 多窗口（0.10+）
+
+多窗口使用 `App`：App 持有唯一的 `EventLoop` 与平台消息循环，窗口只是注册项。组件归属由组件树解析，关闭一个窗口不影响其他窗口。
+
+```python
+from tiny_gui import App, Button, Column, Text, create_memo, create_signal
+
+
+def main():
+    app = App()
+    count, set_count = create_signal(0)
+
+    def make_window(title):
+        return app.create_window(
+            title=title,
+            width=360,
+            height=220,
+            child=Column(
+                children=[
+                    Text(text=create_memo(lambda: f"{title}：共享计数 {count()}")),
+                    Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
+                ]
+            ),
+        )
+
+    make_window("窗口 A")
+    make_window("窗口 B")
+    app.run()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+- `App.create_window(...)` 默认立即打开；`open=False` 用于先 `bind_tray` / 配置再手动 `open()`。
+- 最后一个窗口关闭时默认退出；托盘/后台驻留应用设置 `App(quit_on_last_window_closed=False)`。
+- 单窗口仍可用 `render()` / `Window.run()`（内部创建隐式 App，行为与 0.9 一致）。
+- 应用级托盘：`app.bind_tray()` 管理单图标与多窗口菜单；`Window.bind_tray()` 在 App 内复用同一图标。
+- 完整示例：[examples/platform/demo_multi_window.py](https://github.com/ye-xue/tiny_gui/blob/main/examples/platform/demo_multi_window.py)
 
 ### Solid 风格入口（推荐）
 
@@ -1081,6 +1126,7 @@ tiny_gui/
 │   ├── CHEATSHEET_*.md    # 速查表（快速参考）
 │   ├── MIGRATION_0.8.md   # 0.7 → 0.8 迁移指南
 │   ├── MIGRATION_0.9.md   # 0.8 → 0.9 主题迁移指南
+│   ├── MIGRATION_0.10.md  # 0.9 → 0.10 App 多窗口迁移指南
 │   └── adr/README.md      # 架构决策记录索引
 └── tests/                 # 单元测试
 ```
@@ -1089,7 +1135,7 @@ tiny_gui/
 
 - 完整教程：`docs/GUIDE_*.md`
 - 速查表：`docs/CHEATSHEET_*.md`
-- 迁移指南：[MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md) / [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)
+- 迁移指南：[MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md) / [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md) / [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)
 - 架构决策：[docs/adr/](https://github.com/ye-xue/tiny_gui/blob/main/docs/adr/README.md)
 
 ---
@@ -1144,9 +1190,11 @@ Windows 后端提供 `DCompRenderer`（DirectComposition 分层合成，Win8.1+�
 TINY_GUI_RENDERER=d2d python app.py
 ```
 
-### 单窗口限制（P2-3 定调方案 A）
+### 多窗口运行时
 
-框架**当前只支持单窗口应用**：进程级当前窗口引用、`WindowsWindowManager`、平台消息循环、Direct2D 共享工厂均按单窗口设计。一个进程同时创建多个 `Window` 实例不受支持；需要多窗口时需引入 `WindowContext` 隔离全局状态（当前未实现）。
+0.10 起由 `App` 持有唯一 `EventLoop` 与线程级平台消息循环；窗口只是注册项。组件归属由组件树解析（mount 缓存 + 父链），`active_window` 仅用于应用级命令。平台层通过 hwnd 路由表支持多 HWND，D2D 共享工厂按 renderer 引用计数、DComp 设备链进程级共享。
+
+单窗口兼容入口 `render()` / `Window.run()` 保留，内部委托隐式 `App`。`get_current_window()` / `set_current_window()` 已删除，迁移见 [docs/MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)。
 
 ### 抽象层设计
 

@@ -172,6 +172,23 @@ on_unmount() 执行 ← 清理副作用
 组件销毁
 ```
 
+## 🪟 窗口与 App 生命周期（0.10+）
+
+多窗口由 `App` 统一管理：App 持有唯一 `EventLoop` 与平台消息循环，窗口只是注册项。
+
+| 阶段 | 入口 | 行为 |
+|:---|:---|:---|
+| 创建 | `app.create_window(...)` | 构造窗口；默认立即 `open()` |
+| 打开 | `Window.open()` | 创建平台窗口、attach/mount、`on_ready`、show、登记到 App |
+| 运行 | `App.run()` | 启动唯一消息循环；阻塞直到 `quit()` 或退出策略触发 |
+| 关闭 | `Window.close()` | 只注销/清理自身；不停止进程循环；关闭后不可重开 |
+| 退出 | `App.quit()` | 关闭所有窗口、停止循环、`shutdown_system()` 一次 |
+
+- 默认最后窗口关闭即退出；托盘/后台应用用 `App(quit_on_last_window_closed=False)`。
+- 单窗口兼容：`Window.run()` 内部创建隐式 App，行为与 0.9 一致。
+- 组件生命周期不因多窗口改变；`Window.close()` 会卸载窗口组件树并 dispose 窗口服务。
+- headless 测试用 `HeadlessRunner` + `App.attach_window()`，不要直接 `App.run()`。
+
 ## ⚠️ 注意事项
 
 1. **`on_mount()` 只会被调用一次** - 即使组件重新渲染也不会再次调用

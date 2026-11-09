@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence,
 
 from ..core.binding import get_attr_setter
 from ..core.context import ContextNode, context_scope, current_context_node
-from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
 from ..core.logger import logger
 from ..core.reactive import Owner, create_owner, is_reactive, owner_scope, untrack
@@ -380,6 +379,9 @@ class Component:
         self._position_dirty: bool = True
 
         self._is_mounted = False
+        # 所属 Window 缓存：mount 时由父组件推导，卸载完成后清空。
+        # 组件归属必须由树解析；不得读取 active/current window 全局。
+        self._owner_window: "Optional[Window]" = None
 
         self._event_callbacks = {}
 
@@ -653,8 +655,10 @@ class Component:
         """
         获取所属的 Window 实例
 
-        单窗口架构下优先返回全局 ``get_current_window()`` 引用（O(1)），
-        回退到父链遍历（兼容多窗口或测试场景中组件尚未注册的情况）。
+        多窗口架构下按树解析：mount 时缓存的 owner → parent 链 →
+        logical_parent 链。未挂载且不在树中的组件返回 None。
+        不得回退到 active/current window 全局（那会把 A 窗口的组件
+        错误归属到后创建的 B 窗口）。
 
         Returns:
             Window 实例，如果找不到则返回 None
@@ -662,16 +666,29 @@ class Component:
         if getattr(self, "_is_window", False):
             return cast("Window", self)
 
-        # 单窗口架构：优先使用全局引用
-        if get_current_window() is not None:
-            return get_current_window()
+        owner = getattr(self, "_owner_window", None)
+        if owner is not None:
+            return cast("Window", owner)
 
-        # 回退到父链遍历
+        # 回退到父链遍历（覆盖动态挂载 / 尚未写入缓存的情况）
         parent = getattr(self, "parent", None)
         while parent:
             if getattr(parent, "_is_window", False):
                 return cast("Window", parent)
+            owner = getattr(parent, "_owner_window", None)
+            if owner is not None:
+                return cast("Window", owner)
             parent = getattr(parent, "parent", None)
+
+        # 浮层被宿主 adopt 后 parent 是层；声明归属仍沿 logical_parent
+        logical = getattr(self, "_logical_parent", None)
+        while logical:
+            if getattr(logical, "_is_window", False):
+                return cast("Window", logical)
+            owner = getattr(logical, "_owner_window", None)
+            if owner is not None:
+                return cast("Window", owner)
+            logical = getattr(logical, "_logical_parent", None)
 
         return None
 
@@ -1079,7 +1096,20 @@ class Component:
         实例可以安全地"移除→重新加入"组件树并继续响应数据变化。
         """
         if not self._is_mounted:
-            # 0. 捕获挂载时的 context 作用域节点（供晚到的 builder 重建恢复），
+            # 0. 捕获所属 Window（父组件已挂载时其缓存已就绪；Window 自身返回自身）
+            if getattr(self, "_is_window", False):
+                self._owner_window = cast("Window", self)
+            else:
+                parent = getattr(self, "parent", None)
+                if parent is None:
+                    self._owner_window = None
+                elif getattr(parent, "_is_window", False):
+                    self._owner_window = cast("Window", parent)
+                else:
+                    resolver = getattr(parent, "get_root_window", None)
+                    self._owner_window = resolver() if callable(resolver) else None
+
+            # 1. 捕获挂载时的 context 作用域节点（供晚到的 builder 重建恢复），
             #    整个挂载遍历在该作用域内执行（子树沿组件树继承 context）
             self._context_node = current_context_node()
             with context_scope(self._context_node):
@@ -1335,6 +1365,20 @@ class Component:
                 self._stop_animation()
             except Exception as e:
                 logger.warning("Error stopping animation: %s", e)
+        # 卸载完成后清空归属缓存（_detach_from_window 已在上方使用过它）
+        self._owner_window = None
+
+    def _validate_child_owner(self, child: "Component") -> None:
+        """挂载组件不得跨窗口 reparent（0.10 明确报错，文档给重建路径）。"""
+        if not self._is_mounted or not getattr(child, "_is_mounted", False):
+            return
+        parent_window = self.get_root_window()
+        child_window = child.get_root_window()
+        if parent_window is not None and child_window is not None and parent_window is not child_window:
+            raise ValueError(
+                "cannot reparent a mounted component across windows; "
+                "unmount/remove it first, then create or remount it in the target window"
+            )
 
     def create_effect(self, fn) -> Callable[[], None]:
         """
@@ -1623,6 +1667,7 @@ class Component:
         unmount 对称），保证运行期动态新增子树（浮层重建、懒加载组件等）
         的 request_repaint/request_layout 不被 _is_mounted 守卫吞掉。
         """
+        self._validate_child_owner(child)
         child.parent = self
         self._children.append(child)
         self._mount_child(child)
@@ -1674,6 +1719,7 @@ class Component:
 
         挂载传播：父组件已挂载时子组件立即挂载（同 add_child）。
         """
+        self._validate_child_owner(child)
         child.parent = self
         self._children.insert(index, child)
         self._mount_child(child)
@@ -1702,6 +1748,7 @@ class Component:
         旧组件若已挂载则卸载（unmount 为终态，勿复用）；父组件已挂载时
         新组件立即挂载（挂载传播，同 add_child）。
         """
+        self._validate_child_owner(new_child)
         index = self._children.index(old_child)
         if hasattr(old_child, "unmount") and getattr(old_child, "_is_mounted", False):
             old_child.unmount()

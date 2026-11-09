@@ -40,15 +40,25 @@ def pytest_collection_modifyitems(config, items):
 def _reset_global_state():
     """每个测试前后清理进程级全局状态，避免测试间泄漏。
 
-    - 单窗口全局引用 ``_current_window``；
+    - 当前活动窗口 / 当前 App；
     - 后端 system 单例（托盘/隐藏窗口/COM 套间）及其进程级资源；
     - Direct2D 文本测量缓存（DPI/字体配置变化后防止跨测试命中旧值）。
     """
-    from tiny_gui.core import set_current_window
+    from tiny_gui.core import get_current_app, set_active_window, set_current_app
 
-    set_current_window(None)
+    def _reset_runtime_context():
+        app = get_current_app()
+        set_active_window(None)
+        set_current_app(None)
+        if app is not None and not app.is_shutdown:
+            try:
+                app.shutdown()
+            except Exception:
+                pass
+
+    _reset_runtime_context()
     yield
-    set_current_window(None)
+    _reset_runtime_context()
 
     # 释放测试期间创建的 system 单例（cleanup 幂等；未解析后端时零开销）
     try:

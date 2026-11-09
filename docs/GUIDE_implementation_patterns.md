@@ -1490,27 +1490,38 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
 - **窗口销毁统一卸载**：浮层是树子组件，`Window.unmount()` 通过组件树统一卸载
   （含隐藏层）；`Window.close()` 清理宿主条目。不存在"扫描栈外组件"的兜底路径。
 
-### 单窗口架构：get_root_window O(1)
+### 多窗口与组件归属（0.10+）
 
-**框架当前只支持单窗口**：`Window.__init__` 通过 `set_current_window(self)` 注册
-进程级全局引用（实现于 `core/current_window.py`，为保持 "core < ui" 依赖方向放在核心层）。
-`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历
-（测试/嵌入式场景）。进程级 `WindowsWindowManager`、平台消息循环、模块级 Direct2D
-共享工厂均按单窗口设计；多窗口需引入 `WindowContext` 隔离全局状态（当前未实现）。
+`App` 持有唯一 `EventLoop` 与线程级 `IMessageLoop`；窗口只是注册项（ADR 0007）。
+组件归属由树解析：
 
-```python
-# core/current_window.py
-_current_window = None
-
-def set_current_window(window):
-    global _current_window
-    _current_window = window
-
-# ui/core.py 的 Component.get_root_window() 优先使用 _current_window
+```text
+Component.get_root_window()
+  → mount 时缓存的 _owner_window
+  → parent 链
+  → logical_parent 链
+  → None（未挂载）
 ```
 
-测试中通过 `conftest.py` 的 autouse fixture 在每个测试前后清理 `_current_window`，
-避免测试间泄漏。
+- `Window.__init__` 不再注册进程级 current window；`get_current_window()` /
+  `set_current_window()` 在 0.10 删除。
+- 未挂载组件返回 `None`；测量/渲染在挂载后执行。
+- `active_window` / `get_active_window()` 只用于应用级命令（托盘恢复、未声明归属的
+  命令式浮层），不参与组件归属。
+- 已挂载组件跨窗口 reparent 抛 `ValueError`，需卸载后重建。
+- 单窗口兼容：`Window.run()` 内部创建隐式 `App`，行为与 0.9 一致。
+
+```python
+from tiny_gui import App
+
+app = App()
+a = app.create_window(title="A", child=page_a)
+b = app.create_window(title="B", child=page_b)
+app.run()  # 关闭任一窗口不影响其他窗口；最后窗口关闭退出
+```
+
+测试通过 `conftest.py` 的 autouse fixture 清理 active window / current app；
+headless 多窗口用 `App.attach_window()` + `HeadlessRunner`，不要对 headless 调 `App.run()`。
 
 ### 响应式状态统一管理
 

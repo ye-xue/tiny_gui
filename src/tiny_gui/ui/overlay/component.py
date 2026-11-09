@@ -153,7 +153,14 @@ class OverlayComponent(Component):
             # 多窗口场景下必须归到实际所在窗口（否则会产生幽灵条目）。
             host = self._host_from_parent_chain()
         if host is None:
+            # 组件尚未挂载（命令式 Dialog(...).show() 的兼容路径）时，
+            # 树中没有归属可解析；回退到 active window（最近焦点窗口）。
+            # 多窗口下这是显式的应用级目标，不是「最后创建窗口」全局。
             root = self.get_root_window()
+            if root is None:
+                from ...core.app_context import get_active_window
+
+                root = get_active_window()
             host = getattr(root, "overlay_host", None)
         if host is None:
             # 未挂载的组件（单元测试 / 预挂载 show）没有宿主可归：只切可见性。

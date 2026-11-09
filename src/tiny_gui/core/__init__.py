@@ -33,11 +33,12 @@ from .animation import (
 from .animation import (
     AnimationManager as AnimationManager,
 )
+from .app_context import get_active_window, get_current_app
+from .app_context import set_active_window as set_active_window
+from .app_context import set_current_app as set_current_app
 from .background import BackgroundTask, run_in_background
 from .binding import bind as bind
 from .context import Context, create_context, use_context
-from .current_window import get_current_window
-from .current_window import set_current_window as set_current_window
 from .event_loop import EventLoop as EventLoop
 from .event_loop import PriorityTask as PriorityTask
 from .event_loop import TaskPriority
@@ -179,5 +180,6 @@ __all__ = [
     # ✅ 后台任务
     "run_in_background",  # 在后台线程执行耗时函数，结果回主线程
     "BackgroundTask",  # 后台任务句柄（取消/状态查询）
-    "get_current_window",  # 获取当前窗口实例（O(1)）
+    "get_active_window",  # 最近获得焦点的窗口（MRU）
+    "get_current_app",  # 当前活动的 App
 ]

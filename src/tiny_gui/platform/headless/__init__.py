@@ -47,6 +47,7 @@
 """
 
 from ..capabilities import BackendCapabilities
+from .app_runner import HeadlessAppRunner
 from .context import HeadlessGraphicsContext, HeadlessPath
 from .message_loop import HeadlessMessageLoop
 from .renderer import HeadlessLayeredRenderer, HeadlessRenderer
@@ -118,4 +119,5 @@ __all__ = [
     "HeadlessHotkeys",
     "HeadlessTheme",
     "HeadlessRunner",
+    "HeadlessAppRunner",
 ]

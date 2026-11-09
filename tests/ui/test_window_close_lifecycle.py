@@ -85,7 +85,6 @@ def _make_window():
     win._platform_window = fake_pw
     win.hwnd = fake_pw.handle
     win._renderer = fake_renderer
-    win._message_loop = _FakeMessageLoop()
     return win, fake_pw, fake_renderer
 
 
@@ -96,20 +95,30 @@ def _close_event():
 class TestCloseIdempotent:
     def test_close_twice_destroys_once(self):
         win, fake_pw, fake_renderer = _make_window()
-        message_loop = win._message_loop
         win.close()
         win.close()
 
         assert fake_pw.destroy_calls == 1
-        assert message_loop.stop_calls == 1
         assert fake_renderer.cleanup_calls == [4242]
         assert win._platform_window is None
         assert win.hwnd is None
 
-    def test_close_only_releases_window_level_renderer_resources(self):
-        """窗口级 close 不释放进程级 renderer.shutdown（由 run() 退出路径负责）"""
+    def test_close_releases_owned_renderer_once(self):
+        """窗口 close 只释放自有 renderer；进程级 system 由 App 负责"""
         win, fake_pw, fake_renderer = _make_window()
         win.close()
+        assert fake_renderer.shutdown_calls == 1
+
+    def test_close_does_not_shutdown_injected_renderer(self):
+        fake_renderer = _FakeRenderer()
+        win = Window(title="Injected", width=200, height=150, renderer=fake_renderer)
+        fake_pw = _FakePlatformWindow()
+        win._platform_window = fake_pw
+        win.hwnd = fake_pw.handle
+
+        win.close()
+
+        assert fake_renderer.cleanup_calls == [4242]
         assert fake_renderer.shutdown_calls == 0
 
 
@@ -193,15 +202,15 @@ class TestRunShutdownPath:
 
 
 class TestOnDestroyPath:
-    def test_on_destroy_idempotent_and_no_renderer_shutdown(self):
+    def test_on_destroy_idempotent_and_releases_owned_renderer(self):
         win, fake_pw, fake_renderer = _make_window()
 
         win._on_destroy()
         win._on_destroy()
 
         assert fake_renderer.cleanup_calls == [4242]
-        assert fake_renderer.shutdown_calls == 0
-        assert fake_pw.destroy_calls == 0  # _on_destroy 不做销毁（owner 是 close）
+        assert fake_renderer.shutdown_calls == 1
+        assert fake_pw.destroy_calls == 0  # _on_destroy 不做窗口销毁（平台已销毁）
 
     def test_on_destroy_does_not_shutdown_global_system(self, monkeypatch):
         import tiny_gui.platform as platform_mod

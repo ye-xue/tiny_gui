@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.10.0 - 2026-11-09
+
+### 新增
+
+- **`App` 多窗口运行时（ADR 0007）**：`App` 独占唯一 `EventLoop` 与线程级 `IMessageLoop`，窗口只是注册项；`App.create_window()` 默认立即打开，`App.run()` 驱动所有窗口，`App.quit()` 统一退出。
+- **应用级托盘**：`App.bind_tray()` 单图标 + 多窗口菜单；`Window.bind_tray()` 在 App 内复用同一图标，关闭非最后绑定窗口不隐藏。
+- **`Window.open()` / `Window.is_open`**：打开窗口但不启动消息循环；`Window.run()` 保留为单窗口兼容入口（隐式 App）。
+- **`App.attach_window()`**：嵌入式宿主 / headless 测试登记已 attach 的窗口，不创建平台窗口。
+
+### 变更
+
+- **`Window.close()` 只清理自身**：不再停止进程消息循环；最后一个窗口的退出由 `App` 的 `quit_on_last_window_closed` 策略处理。
+- **组件归属改为树解析**：`Component.get_root_window()` 使用 mount 缓存 + `parent` / `logical_parent`；未挂载返回 `None`。
+- **renderer 所有权**：默认 renderer 归窗口，close 顺序为 `cleanup(hwnd)` → 平台窗口销毁 → 自有 renderer `shutdown()`；注入 renderer 归调用方。
+- **Windows 窗口类生命周期**：`WindowsWindowManager.cleanup()` 在无存活窗口时注销窗口类，避免下一轮复用已释放的 WndProc。
+
+### 移除（0.10 破坏性）
+
+- 删除 `get_current_window()` / `set_current_window()` 与 `core/current_window.py`；使用 `get_active_window()` / `get_current_app()`，组件归属走树解析。迁移见 `docs/MIGRATION_0.10.md`。
+- 已挂载组件跨窗口 `add_child` / `insert_child` 抛 `ValueError`（需卸载后重建）。
+
 ## Unreleased
 
 （O6 文档 / O7 发布检查进行中）

@@ -37,6 +37,8 @@
    而是 **UI 层可以直接读取并向渲染器透传句柄**。
 2. **单窗口架构**：`Window` 是唯一的 UI 根，`IRenderer` 的句柄参数在同一进程内
    恒等于 `Window.hwnd`。为它引入一层间接寻址在当前形态下没有消除任何真实复杂度。
+   （注：ADR 0007 起支持多窗口；每个 Window 仍持有自己的 renderer 实例，句柄仍是
+   每个渲染器的不透明 token，本 ADR 关于去 hwnd 化的结论不变。）
 3. **分层协议**：`mark_layer_dirty` / `begin_layered_frame` 等同样以句柄寻址，
    token（`BASE_LAYER` / 浮层组件对象）本身已是不透明句柄；分层状态完全在渲染器
    内部。去 hwnd 化必须同时覆盖这套协议，否则会留下两套寻址方式。
