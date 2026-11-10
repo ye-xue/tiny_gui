@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._glyph_cache import paint_glyph_cached
 from .._metrics import tree_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -302,15 +303,18 @@ class Tree(Component):
                 arrow_s = 12
                 arrow_x = depth * self.effective_indent + 4
                 arrow_y = i * self.effective_row_height - self.scroll_offset + (self.effective_row_height - arrow_s) / 2
-                if node.expanded:
-                    icon = Down(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
-                else:
-                    icon = Right(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
-                icon.parent = self
-                icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
-                icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
-                icon.update_absolute_position()
-                icon.paint(context)
+                arrow_color = theme_manager.current_theme.text_tertiary
+                arrow_factory = Down if node.expanded else Right
+                paint_glyph_cached(
+                    context,
+                    self,
+                    ("arrow", node.expanded),
+                    lambda: arrow_factory(size=arrow_s, color=arrow_color),
+                    arrow_x,
+                    arrow_y,
+                    arrow_s,
+                    color=arrow_color,
+                )
                 text_x = indent_x + 20
             else:
                 text_x = indent_x + 20

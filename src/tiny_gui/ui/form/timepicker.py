@@ -117,6 +117,7 @@ class _TimePickerBase(_BasePicker):
             second_step=self._second_step,
             size=self.size,
             viewport_height=viewport_height,
+            metrics_component=self._metrics_component,
         )
 
 
@@ -136,6 +137,8 @@ class TimePicker(_TimePickerBase):
     """
 
     VISIBLE_ITEMS = 6
+
+    _metrics_component = "TimePicker"
 
     _selected_time: Optional[dt_time]
     _draft_time: Optional[dt_time]

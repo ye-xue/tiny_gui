@@ -80,6 +80,13 @@ _batched_signals: Set["SignalNode"] = set()
 # 避免同步递归通知导致栈溢出或兄弟 effect 重复执行（SolidJS 的 "write during update" 处理）。
 _notifying: bool = False
 
+# effect 执行深度：首次执行（不经通知循环）期间的写入同样必须延迟入队，
+# 否则会同步重入当前 effect（store 写入经 batch 退出触发排空的路径）。
+_execution_depth: int = 0
+
+# 排空重入守卫：排空期间不得再次进入排空循环（否则迭代计数被重置、反馈循环防护失效）。
+_draining: bool = False
+
 # 反馈循环防护：effect 写入信号→触发通知→effect 再次执行→再写入... 的最大迭代次数。
 # 超过此值时抛出 RuntimeError，避免无限循环耗尽资源。
 _MAX_UPDATE_ITERATIONS: int = 100
@@ -108,7 +115,9 @@ def batch():
         yield
     finally:
         _batch_depth -= 1
-        if _batch_depth == 0:
+        # 通知期 / effect 执行期内的写入已入队，由外层通知循环统一排空；
+        # 此处立即排空会重入正在执行的 effect 并绕过反馈循环计数。
+        if _batch_depth == 0 and not _notifying and _execution_depth == 0:
             _drain_pending()
 
 
@@ -163,19 +172,49 @@ def _safe_execute(effect: "EffectNode") -> None:
         logger.error("Error executing effect: %s", e)
 
 
+def _execute_affected(owners: Iterable["Owner"]) -> None:
+    """统一通知执行路径：标记 memo 脏 → 收集 → 执行受影响 effects。
+
+    批量排空与单信号立即通知共用本函数（通知语义唯一实现）。
+    快路径：全部订阅者均为 EffectNode（无 MemoNode 中间层）时直接执行，
+    跳过 _collect_effects 的递归收集与 set 分配（动画等高频场景）。
+    """
+    owner_list = list(owners)
+    has_memo = False
+    for owner in owner_list:
+        if isinstance(owner, MemoNode):
+            has_memo = True
+            break
+
+    if not has_memo:
+        for owner in owner_list:
+            if isinstance(owner, EffectNode):
+                _safe_execute(owner)
+        return
+
+    # 第一阶段：标记所有 MemoNode 为脏（递归传播）
+    for owner in owner_list:
+        if isinstance(owner, MemoNode):
+            owner.mark_dirty()
+    # 第二阶段：递归收集并执行所有受影响的 EffectNode（含 memo 间接依赖）
+    for effect in _collect_effects(set(owner_list)):
+        _safe_execute(effect)
+
+
 def _drain_pending() -> None:
     """处理所有待处理的信号变更，循环直到稳定。
 
     effect 执行期间产生的新的 signal 写入会被延迟（_notifying=True 时写入入队），
     在当前批次处理完成后继续处理。通过迭代计数器防止反馈循环导致无限循环。
     """
-    global _notifying
+    global _notifying, _draining
 
-    if not _batched_signals:
+    if _draining or not _batched_signals:
         return
 
     prev_notifying = _notifying
     _notifying = True
+    _draining = True
     iterations = 0
     try:
         while _batched_signals:
@@ -198,17 +237,14 @@ def _drain_pending() -> None:
                 for owner in signal._owned:
                     all_owners[owner] = None
 
-            # 先标记所有 MemoNode 为脏（递归传播）
-            for owner in all_owners:
-                if isinstance(owner, MemoNode):
-                    owner.mark_dirty()
-
-            # 递归收集所有受影响的 EffectNode（包括通过 MemoNode 间接依赖的）
-            effects = _collect_effects(set(all_owners.keys()))
-
-            for effect in effects:
-                _safe_execute(effect)
+            _execute_affected(all_owners)
+    except BaseException:
+        # 反馈循环等异常中断排空：清空待处理队列。否则残留信号会在后续任意
+        # 无关写入时被排空并再次触发同一异常（毒化态，无法恢复）。
+        _batched_signals.clear()
+        raise
     finally:
+        _draining = False
         _notifying = prev_notifying
 
 
@@ -389,9 +425,9 @@ class SignalNode(Generic[T]):
     def _notify(self):
         """通知所有订阅者"""
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
-        # 批量中或在 effect 通知期间：延迟到当前批/通知结束统一处理，
+        # 批量中、effect 通知期间或 effect 执行期间：延迟到当前批/通知结束统一处理，
         # 避免同步递归通知导致栈溢出或兄弟 effect 重复执行
-        if _batch_depth > 0 or _notifying:
+        if _batch_depth > 0 or _notifying or _execution_depth > 0:
             _batched_signals.add(self)
             return
 
@@ -401,39 +437,16 @@ class SignalNode(Generic[T]):
             _drain_pending()
 
     def _notify_immediate(self):
-        """立即通知所有订阅者（单信号快速路径）"""
+        """立即通知所有订阅者（单信号路径）"""
         global _notifying
 
         # 插入序拷贝，避免迭代期间被修改
         all_owners = list(self._owned.keys())
 
-        # 快速路径：如果所有订阅者都是 EffectNode（无 MemoNode 中间层），
-        # 直接执行，跳过 _collect_effects 的递归收集 + set 分配。
-        # 这覆盖了动画等高频场景（signal → effect 直接订阅）。
-        has_memo = False
-        for owner in all_owners:
-            if isinstance(owner, MemoNode):
-                has_memo = True
-                break
-
         prev_notifying = _notifying
         _notifying = True
         try:
-            if not has_memo:
-                # 快速路径
-                for effect in all_owners:
-                    if isinstance(effect, EffectNode):
-                        _safe_execute(effect)
-            else:
-                # 慢速路径：有 MemoNode 中间层，需要递归收集
-                # 第一阶段：标记所有 MemoNode 为脏（递归传播）
-                for owner in all_owners:
-                    if isinstance(owner, MemoNode):
-                        owner.mark_dirty()
-                # 第二阶段：递归收集并执行所有受影响的 EffectNode
-                effects = _collect_effects(set(all_owners))
-                for effect in effects:
-                    _safe_execute(effect)
+            _execute_affected(all_owners)
         finally:
             _notifying = prev_notifying
 
@@ -678,6 +691,8 @@ class EffectNode(Owner):
 
     def execute(self):
         """执行副作用函数"""
+        global _execution_depth
+
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
 
         if self._disposed:
@@ -700,9 +715,18 @@ class EffectNode(Owner):
         # 执行上一轮 on_cleanup 注册的清理函数
         self._run_cleanups()
 
-        result = self._track(self._fn)
+        _execution_depth += 1
+        try:
+            result = self._track(self._fn)
+        finally:
+            _execution_depth -= 1
         if callable(result):
             self._cleanup_fn = result
+
+        # 顶层执行（create_effect 首跑）期间的写入已入队：结束后统一排空，
+        # 避免在 effect 自身执行中途同步重入
+        if _execution_depth == 0 and not _notifying and _batch_depth == 0 and _batched_signals:
+            _drain_pending()
 
 
 def create_effect(fn: Callable[[], None], *, detached: bool = False) -> Callable[[], None]:

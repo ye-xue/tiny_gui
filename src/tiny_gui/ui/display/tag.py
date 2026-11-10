@@ -45,7 +45,7 @@ class Tag(Component):
     light = reactive_attr(default=False, invalidates="repaint")
     dark = reactive_attr(default=False, invalidates="repaint")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
     close_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 

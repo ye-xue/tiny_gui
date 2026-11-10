@@ -41,7 +41,7 @@ class RadioGroup(Column):
 
     # ── 声明式属性（reactive_attr）──
     dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
     # value 保留手写 property：setter 含子项同步 + on_change 回调
@@ -169,7 +169,7 @@ class Radio(Component):
     checked = reactive_attr(default=False, invalidates="repaint")
     label = reactive_attr(default="", invalidates="layout")
     dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
     # size 保留手写 property：Optional 枚举（None = 从 RadioGroup 继承），

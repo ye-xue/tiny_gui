@@ -282,6 +282,7 @@ class TimePanel(ThemeListenerMixin):
         column_width: Optional[int] = None,
         font_size: Optional[int] = None,
         on_scroll: Optional[Callable[[], None]] = None,
+        metrics_component: str = "Picker",
         key=None,
     ):
         super().__init__(key=key)
@@ -294,7 +295,7 @@ class TimePanel(ThemeListenerMixin):
         self._minute_step = max(1, int(minute_step))
         self._second_step = max(1, int(second_step))
         self._size = self.convert_enum(size, ComponentSize)
-        metrics = picker_metrics(self._size)
+        metrics = picker_metrics(self._size, component=metrics_component)
         self._item_height = int(item_height if item_height is not None else metrics["option_height"])
         self._column_width = int(column_width if column_width is not None else metrics["column_width"])
         self._font_size = int(font_size if font_size is not None else metrics["font_size"])

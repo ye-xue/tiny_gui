@@ -78,6 +78,9 @@ class _BasePicker(ThemeListenerMixin):
     GAP = 4
     PANEL_MARGIN = 4
 
+    # 组件级覆盖解析名（子类覆盖为 DatePicker / TimePicker / DateTimePicker）
+    _metrics_component = "Picker"
+
     # 手写 property / 方法依赖的字段（类级注解供 mypy 推断）
     _size: ComponentSize
     _font_size: Optional[int]
@@ -132,24 +135,24 @@ class _BasePicker(ThemeListenerMixin):
         """最终生效的触发器高度（用户值优先于 size 档位默认值，§17）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return picker_metrics(self._size)["height"]
+        return picker_metrics(self._size, component=self._metrics_component)["height"]
 
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return picker_metrics(self._size)["font_size"]
+        return picker_metrics(self._size, component=self._metrics_component)["font_size"]
 
     @property
     def effective_item_height(self) -> int:
         """最终生效的面板行高（size 档位默认值）。"""
-        return picker_metrics(self._size)["option_height"]
+        return picker_metrics(self._size, component=self._metrics_component)["option_height"]
 
     @property
     def effective_column_width(self) -> int:
         """最终生效的时间列宽（size 档位默认值）。"""
-        return picker_metrics(self._size)["column_width"]
+        return picker_metrics(self._size, component=self._metrics_component)["column_width"]
 
     @property
     def panel_visible(self) -> bool:
@@ -320,7 +323,7 @@ class _BasePicker(ThemeListenerMixin):
         inp.enabled = self._enabled
         inp.preferred_height = self.effective_height
         inp.font_size = self.effective_font_size
-        inp.padding_x = picker_metrics(self._size)["padding_x"]
+        inp.padding_x = picker_metrics(self._size, component=self._metrics_component)["padding_x"]
         inp.placeholder = self._placeholder
         if not self._edit_dirty:
             inp.value = self._format_state() if self._has_value() else ""

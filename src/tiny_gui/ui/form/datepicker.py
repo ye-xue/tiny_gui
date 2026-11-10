@@ -33,6 +33,8 @@ class DatePicker(_BasePicker):
         DatePicker(value="2024-06-15", on_change=lambda d: print(d))
     """
 
+    _metrics_component = "DatePicker"
+
     _selected_date: Optional[dt_date]
     _calendar_panel: Optional[Calendar]
     _view_year: int

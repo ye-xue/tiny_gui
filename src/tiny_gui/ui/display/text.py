@@ -23,7 +23,7 @@ class Text(Component):
 
     # ── 声明式属性（reactive_attr）──
     type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
-    bold = reactive_attr(default=False, invalidates="repaint")
+    bold = reactive_attr(default=False, invalidates="layout")
     max_width: Optional[int] = reactive_attr(default=None, invalidates="layout")
     wrap = reactive_attr(default=False, invalidates="layout")
     selectable = reactive_attr(default=True, invalidates="repaint")
@@ -269,10 +269,12 @@ class Text(Component):
         with self.measure_context() as renderer:
             if renderer:
                 try:
-                    # 计算最大可用宽度（考虑 padding）
+                    # 计算最大可用宽度（考虑 padding 与用户 max_width）
                     max_content_width = (
                         constraints.max_width - padding_x * 2 if constraints.max_width != float("inf") else float("inf")
                     )
+                    if self.max_width is not None and self.max_width > 0:
+                        max_content_width = min(max_content_width, float(self.max_width) - padding_x * 2)
 
                     # 如果需要换行且有宽度限制，进行分行处理
                     if self.wrap and max_content_width != float("inf"):
@@ -340,6 +342,10 @@ class Text(Component):
             lh = float(self.line_height)
             self._line_heights = [lh] * len(self._line_heights)
             measured_height = lh * len(self._line_heights) + padding_y * 2
+
+        # 用户 max_width 是组件总宽上限（父约束宽松时同样生效）
+        if self.max_width is not None:
+            measured_width = min(measured_width, float(self.max_width))
 
         # 根据约束调整尺寸（layout 返回值必须落在父约束内）
         final_width, final_height = constraints.constrain(measured_width, measured_height)
@@ -561,6 +567,8 @@ class Text(Component):
 
         estimated_width = estimate_text_width(text_str, self.effective_font_size)
         width = max(self.effective_font_size, estimated_width)
+        if self.max_width is not None:
+            width = min(width, float(self.max_width))
         height = self.effective_font_size + 6
 
         return (float(width), float(height))

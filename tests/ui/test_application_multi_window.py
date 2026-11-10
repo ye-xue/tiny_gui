@@ -61,6 +61,27 @@ def test_two_windows_share_loop_and_close_one_keeps_other():
         app.shutdown()
 
 
+def test_cross_window_overlay_adopt_rejected():
+    """A 窗已采用的浮层不得被 B 窗宿主 adopt（§24 跨窗口 reparent 守卫）"""
+    from tiny_gui.ui import Container
+
+    app = _make_app()
+    win_a, runner_a = _attach_window(app, "A")
+    win_b, runner_b = _attach_window(app, "B")
+
+    try:
+        panel = Container(width=80, height=60)
+        win_a.show_overlay(panel, layer="popover")
+        runner_a.pump_frame()
+
+        with pytest.raises(ValueError, match="across windows"):
+            win_b.overlay_host.adopt(panel)
+    finally:
+        runner_a.teardown()
+        runner_b.teardown()
+        app.shutdown()
+
+
 def test_last_window_close_stops_loop_once():
     app = _make_app()
     win_a, runner_a = _attach_window(app, "A")

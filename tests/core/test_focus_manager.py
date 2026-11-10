@@ -254,3 +254,34 @@ class TestFocusManager:
         assert fm.get_focused() is None
         fm.request_focus(c2)
         assert fm.get_focused() is c2
+
+
+class TestFocusVisibility:
+    """隐藏组件不接收焦点（2026-11-10 架构审查修复）"""
+
+    def test_request_focus_rejects_hidden_component(self):
+        fm = FocusManager()
+        comp = _MockComponent()
+        comp.visible = False
+        fm.request_focus(comp)
+        assert fm.get_focused() is None
+
+    def test_request_focus_rejects_hidden_ancestor(self):
+        fm = FocusManager()
+        parent = _MockComponent("parent")
+        parent.visible = False
+        child = _MockComponent("child")
+        child.visible = True
+        child.parent = parent
+        fm.request_focus(child)
+        assert fm.get_focused() is None
+
+    def test_request_focus_allows_visible_chain(self):
+        fm = FocusManager()
+        parent = _MockComponent("parent")
+        parent.visible = True
+        child = _MockComponent("child")
+        child.visible = True
+        child.parent = parent
+        fm.request_focus(child)
+        assert fm.get_focused() is child

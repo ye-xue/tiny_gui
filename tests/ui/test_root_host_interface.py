@@ -163,6 +163,22 @@ class TestAttachPlatform:
         win.detach_platform()
         assert win._platform_window is None
 
+    def test_attach_with_injected_renderer_keeps_caller_ownership(self):
+        """注入 renderer 归调用方：attach 后窗口不得 shutdown 它，detach 恢复原所有权"""
+        win = Window(title="Attach", width=200, height=150)
+        original_renderer = win.renderer
+        fake = _FakePlatformWindow()
+        injected = object()
+
+        win.attach_platform(fake, injected)
+        assert win._owns_renderer is False
+        # object 没有 shutdown：若窗口误判所有权会在此抛 AttributeError
+        win._shutdown_owned_renderer()
+
+        win.detach_platform()
+        assert win.renderer is original_renderer
+        assert win._owns_renderer is True
+
 
 class TestHeadlessUsesPublicApi:
     def test_runner_setup_and_teardown_via_public_api(self):

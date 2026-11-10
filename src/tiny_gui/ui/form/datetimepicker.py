@@ -34,6 +34,8 @@ class DateTimePicker(_TimePickerBase):
         DateTimePicker(format="YYYY-MM-DD HH:mm", value="2024-06-15 13:45")
     """
 
+    _metrics_component = "DateTimePicker"
+
     _selected: Optional[datetime]
     _draft: Optional[datetime]
     _calendar_panel: Optional[Calendar]

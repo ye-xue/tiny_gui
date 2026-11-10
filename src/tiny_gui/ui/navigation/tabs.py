@@ -8,13 +8,13 @@ from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import tabs_metrics
 from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..display import Text
 from ..enums import ComponentSize
 
 
@@ -75,14 +75,9 @@ class _TabTitle(Component):
             self._tabs_ref._on_tab_click(self._idx)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        # 文字测量
-        text = Text(
-            text=self._label,
-            font_size=self._font_size,
-            bold=self._is_active,
-        )
-        w, h = text.get_preferred_size()
-        return (max(w, 40), h)
+        # 文字宽度用估算工具（与 Text 非渲染测量口径一致，避免每次构造 Text 组件）
+        w = max(self._font_size, estimate_text_width(self._label, self._font_size))
+        return (max(w, 40), self._font_size + 6)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = constraints.max_width if constraints.max_width != float("inf") else 100

@@ -35,7 +35,7 @@ class _LoadingBase(Component, Animatable):
 
     # ── 声明式属性（reactive_attr，子类共享）──
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     # loading/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
 

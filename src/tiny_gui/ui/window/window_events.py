@@ -365,6 +365,9 @@ class WindowEventRouter:
         manager = window.overlay_host
         node: Optional["Component"] = component
         while node is not None and node is not manager:
+            # 祖先不可见（隐藏浮层 / keep_alive 子树）同样不可交互
+            if not getattr(node, "visible", True):
+                return False
             node = getattr(node, "parent", None)
         if node is None:
             return False

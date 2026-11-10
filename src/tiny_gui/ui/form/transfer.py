@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._glyph_cache import paint_glyph_cached
 from .._metrics import transfer_metrics
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
@@ -576,9 +577,13 @@ class Transfer(Component):
             arrow_s = 14
             arrow_x = panel_w + self._GAP_W / 2 - arrow_s / 2
             arrow_y = self.height / 2 - 32 + i * 36 + (btn_h - arrow_s) / 2
-            icon = icon_class(size=arrow_s, color=icon_color)
-            icon.parent = self
-            icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
-            icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
-            icon.update_absolute_position()
-            icon.paint(context)
+            paint_glyph_cached(
+                context,
+                self,
+                ("transfer-arrow", i),
+                lambda: icon_class(size=arrow_s, color=icon_color),
+                arrow_x,
+                arrow_y,
+                arrow_s,
+                color=icon_color,
+            )

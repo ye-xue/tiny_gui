@@ -83,9 +83,10 @@ class Disabled(Component):
         self.spacing = 0
 
         if child:
-            self._children.append(child)
+            self.add_child(child)
         if children:
-            self._children.extend(children)
+            for item in children:
+                self.add_child(item)
 
         # property 参数走 setter，触发响应式绑定和子组件状态更新
         # Color 实例直接持有，渲染层无需再做 Color.from_hex 转换
@@ -180,19 +181,10 @@ class Disabled(Component):
                 self.set_cursor(CursorType.ARROW)
 
     def mount(self):
-        for child in self._children:
-            child.parent = self
-            if hasattr(child, "mount"):
-                child.mount()
-
-        # mount 时确保子组件状态与当前 disabled 一致
-        self._update_children_enabled()
-
-    def unmount(self):
-        for child in self._children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-        super().unmount()
+        super().mount()
+        if self._is_mounted:
+            # mount 时确保子组件状态与当前 disabled 一致
+            self._update_children_enabled()
 
     def layout(self, constraints):
         visible_children = [child for child in self._children if child.visible]

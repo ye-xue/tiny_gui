@@ -170,6 +170,32 @@ class TestDisabledLayout:
         assert h1 == h2
 
 
+class TestDisabledLifecycle:
+    """挂载生命周期（绑定可重建）"""
+
+    def test_mount_sets_mounted_state(self):
+        """mount 走基类生命周期：自身与子组件都标记为已挂载"""
+        child = Text(text="内容")
+        d = Disabled(disabled=True, child=child)
+        d.mount()
+        assert d._is_mounted is True
+        assert child._is_mounted is True
+
+    def test_remount_rebuilds_reactive_binding(self):
+        """unmount → 重新 mount 后，响应式 disabled 绑定自动重建"""
+        is_disabled, set_disabled = create_signal(True)
+        child = Text(text="内容")
+        d = Disabled(disabled=is_disabled, child=child)
+        d.mount()
+        d.unmount()
+        d.mount()
+
+        assert d._is_mounted is True
+        set_disabled(False)
+        assert not d.disabled
+        assert child.enabled
+
+
 class TestDisabledOverlay:
     """遮罩相关测试"""
 

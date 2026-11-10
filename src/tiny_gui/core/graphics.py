@@ -388,6 +388,21 @@ DEFAULT_FALLBACK_FAMILIES = (
 )
 
 
+# 新建 Font 的默认字体族：由主题层在激活主题时通过
+# ``set_default_font_family`` 写入（core 不反向依赖 theme）。
+_default_font_family: str = "Microsoft YaHei"
+
+
+def set_default_font_family(family: str) -> None:
+    """设置新建 Font 的默认字体族（空值回退 Microsoft YaHei）。
+
+    主题层在激活主题时调用；组件按 render/layout 动态构造 Font，主题切换后
+    自动使用新族。显式传入 ``family`` 的 Font 不受影响。
+    """
+    global _default_font_family
+    _default_font_family = (family or "").strip() or "Microsoft YaHei"
+
+
 @final
 class Font:
     """字体"""
@@ -406,7 +421,7 @@ class Font:
 
     def __init__(
         self,
-        family: str = "Microsoft YaHei",
+        family: Optional[str] = None,
         size: int = 14,
         weight: int = 400,
         italic: bool = False,
@@ -414,7 +429,8 @@ class Font:
         strikeout: bool = False,
         fallback_families: tuple = (),
     ):
-        object.__setattr__(self, "family", family)
+        # None/空串 = 使用活动主题的默认字体族（由 theme 层在激活主题时写入）
+        object.__setattr__(self, "family", family if family else _default_font_family)
         object.__setattr__(self, "size", size)
         object.__setattr__(self, "weight", weight)  # 400=normal, 700=bold
         object.__setattr__(self, "italic", italic)

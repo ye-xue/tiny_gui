@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 from tiny_gui.core.text_utils import get_cluster_boundaries, split_into_clusters
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import BoxConstraints, SizedBox, Window
+from tiny_gui.ui import BoxConstraints, Row, SizedBox, Window
 from tiny_gui.ui.display.text import Text
 from tiny_gui.ui.enums import ComponentType
 
@@ -402,6 +402,36 @@ class TestCursorPosWithEmoji:
         up.current_target = t
         t._handle_mouse_up(up)
         assert not t._is_dragging
+
+
+class TestTextMaxWidth:
+    """max_width 参与测量、换行与首选尺寸（2026-11-10 架构审查修复）"""
+
+    LONG = "这是一段很长的中文测试文本用于验证最大宽度限制"
+
+    def test_wrap_uses_max_width(self, headless_runner):
+        """父约束宽松时 max_width 仍限制换行宽度"""
+        t = Text(text=self.LONG, wrap=True, max_width=60)
+        window = Window(title="T", width=400, height=300, child=Row(children=[t]))
+        runner = headless_runner(window)
+        runner.pump_frame()
+        assert t.width <= 60
+        assert len(t._lines) > 1
+
+    def test_ellipsis_uses_max_width(self, headless_runner):
+        """父约束宽松时 max_width 仍触发省略号截断"""
+        t = Text(text=self.LONG, ellipsis=True, max_width=80)
+        window = Window(title="T", width=400, height=300, child=Row(children=[t]))
+        runner = headless_runner(window)
+        runner.pump_frame()
+        assert t.width <= 80
+        assert t.is_truncated is True
+
+    def test_preferred_size_clamped(self):
+        """get_preferred_size 估算值同样受 max_width 约束"""
+        t = Text(text=self.LONG, max_width=50)
+        pref = t.get_preferred_size()
+        assert pref[0] <= 50
 
 
 class TestTextEllipsis:

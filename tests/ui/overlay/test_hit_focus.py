@@ -182,6 +182,37 @@ class TestTabTraversal:
         assert win.focus_manager.get_focused().name == "c1"  # 环绕，不逃逸
 
 
+class TestHiddenFocus:
+    """隐藏浮层 / 隐藏祖先子树不参与焦点（2026-11-10 架构审查修复）"""
+
+    def test_hidden_overlay_excluded_from_focus(self, headless_runner):
+        win, runner = _make_window(headless_runner, Text("content"))
+        inner = _Focusable("p1")
+        panel = Column(children=[inner])
+        win.show_overlay(panel, layer="tooltip")
+        runner.pump_frame()
+
+        assert inner in win.focus_manager.focus_order()
+
+        panel.visible = False
+        runner.pump_frame()
+        assert win.focus_manager.focus_order() == []
+        win.focus_manager.request_focus(inner)
+        assert win.focus_manager.get_focused() is None
+
+    def test_hidden_content_ancestor_excluded_from_focus(self, headless_runner):
+        inner = _Focusable("a")
+        box = Column(children=[inner])
+        win, runner = _make_window(headless_runner, box)
+        assert win.focus_manager.focus_order() == [inner]
+
+        box.visible = False
+        runner.pump_frame()
+        assert win.focus_manager.focus_order() == []
+        win.focus_manager.request_focus(inner)
+        assert win.focus_manager.get_focused() is None
+
+
 class TestInteractionRefresh:
     def test_focus_and_mouse_capture_released_when_blocked(self, headless_runner):
         inner = _Focusable("a")

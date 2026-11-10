@@ -52,7 +52,7 @@ class CheckboxGroup(Column):
 
     # ── 声明式属性（reactive_attr）──
     box_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
     # value 保留手写 property：setter 含子项同步 + on_change 回调
@@ -262,7 +262,7 @@ class Checkbox(Component):
     check_state = reactive_attr(default=CheckState.UNCHECKED, invalidates="repaint", enum=CheckState)
     label = reactive_attr(default="", invalidates="layout")
     value = reactive_attr(default="", invalidates="repaint")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     box_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 

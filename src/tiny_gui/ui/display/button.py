@@ -27,7 +27,7 @@ class Button(Component):
     padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_radius: Optional[int] = reactive_attr(default=None, invalidates="repaint")
-    only_text = reactive_attr(default=False, invalidates="repaint")
+    only_text = reactive_attr(default=False, invalidates="layout")
     round = reactive_attr(default=False, invalidates="repaint")
     plain = reactive_attr(default=False, invalidates="repaint")
 

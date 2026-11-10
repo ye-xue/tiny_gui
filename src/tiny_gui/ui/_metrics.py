@@ -370,10 +370,13 @@ def select_metrics(size: ComponentSize) -> Dict[str, int]:
     return _table("select", "Select")[size]
 
 
-def picker_metrics(size: ComponentSize) -> Dict[str, int]:
+def picker_metrics(size: ComponentSize, *, component: str = "Picker") -> Dict[str, int]:
     """日期/时间选择器三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` /
-    ``option_height`` / ``column_width``。"""
-    return _table("picker", "Picker")[size]
+    ``option_height`` / ``column_width``。
+
+    ``component`` 用于应用组件级覆盖（``DatePicker`` / ``TimePicker`` / ``DateTimePicker``）。
+    """
+    return _table("picker", component)[size]
 
 
 def checkbox_metrics(size: ComponentSize) -> Dict[str, int]:

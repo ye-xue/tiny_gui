@@ -203,6 +203,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._owns_renderer = renderer is None
         self._renderer_shutdown = False
         self._renderer: Any = renderer if renderer is not None else PlatformRenderer()
+        # attach_platform 注入 renderer 时记录此前的所有权标记，detach 恢复
+        self._platform_binding_owns_renderer: Optional[bool] = None
         self._app: Optional["App"] = app
         # 初始屏幕位置（open() 时应用；None = 平台默认位置）
         self._initial_x: Optional[int] = int(x) if x is not None else None
@@ -1028,23 +1030,31 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             之前的 (platform_window, hwnd, renderer) 绑定，``detach_platform`` 会恢复它
         """
         previous = (self._platform_window, self.hwnd, self._renderer)
+        previous_owns = self._owns_renderer
         self._platform_window = platform_window
         self.hwnd = platform_window.handle
-        if renderer is not None:
+        if renderer is not None and renderer is not self._renderer:
+            # 注入实例归调用方：窗口不得在 close 时 shutdown 它
             self._renderer = renderer
+            self._owns_renderer = False
         platform_window.register_root_component(self)
         self._register_all_events(platform_window)
         self.mount()
         self._platform_binding = previous
+        self._platform_binding_owns_renderer = previous_owns
         return previous
 
     def detach_platform(self):
         """卸载组件树并恢复 ``attach_platform`` 之前的平台绑定"""
         self.unmount()
         previous = self._platform_binding
+        previous_owns = self._platform_binding_owns_renderer
         self._platform_binding = None
+        self._platform_binding_owns_renderer = None
         if previous is not None:
             self._platform_window, self.hwnd, self._renderer = previous
+            if previous_owns is not None:
+                self._owns_renderer = previous_owns
         else:
             self._platform_window = None
             self.hwnd = None

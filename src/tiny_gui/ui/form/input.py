@@ -123,7 +123,7 @@ class Input(Component):
             return self._resize_height
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return control_metrics(self.size)["height"]
+        return control_metrics(self.size, component="Input")["height"]
 
     @property
     def border_radius(self) -> int:
@@ -178,14 +178,14 @@ class Input(Component):
         """最终字号（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return control_metrics(self.size)["font_size"]
+        return control_metrics(self.size, component="Input")["font_size"]
 
     @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
         if self._padding_x is not None:
             return int(self._padding_x)
-        return control_metrics(self.size)["padding_x"]
+        return control_metrics(self.size, component="Input")["padding_x"]
 
     @property
     def effective_padding_y(self) -> int:

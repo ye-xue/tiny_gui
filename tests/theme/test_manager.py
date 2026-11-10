@@ -73,6 +73,21 @@ class TestTheme:
         assert theme.border_radius_xl == 16  # antd 5.x: xl = 16
         assert theme.border_radius_full == 9999
 
+    def test_border_radius_lg_xl_follow_seed(self):
+        """lg/xl 随种子派生：自定义 base 时档位保持单调，不硬编码 8/16"""
+        theme = Theme(SeedTokens(border_radius=12))
+        assert theme.border_radius_sm == 10
+        assert theme.border_radius_xs == 8
+        assert theme.border_radius_lg == 14
+        assert theme.border_radius_xl == 22
+        assert (
+            theme.border_radius_xs
+            < theme.border_radius_sm
+            < theme.border_radius
+            < theme.border_radius_lg
+            < theme.border_radius_xl
+        )
+
     def test_dark_theme_different(self):
         light = Theme(SeedTokens(name="light", is_dark=False))
         dark = Theme(SeedTokens(
@@ -201,3 +216,36 @@ class TestThemeManager:
         assert tm.current_theme.name == "dark"
         tm.set_theme("light")
         assert tm.current_theme.name == "light"
+
+
+class TestFontFamilySeed:
+    """font_family 种子 → Font 默认族（架构审查：seed 此前无消费者）"""
+
+    def test_css_stack_resolution(self):
+        from tiny_gui.theme.theme import resolve_primary_font_family
+
+        assert (
+            resolve_primary_font_family(
+                "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+            )
+            == "Microsoft YaHei"
+        )
+        assert resolve_primary_font_family("'Segoe UI', sans-serif") == "Segoe UI"
+        assert resolve_primary_font_family("Inter, -apple-system, sans-serif") == "Inter"
+        assert resolve_primary_font_family("Consolas") == "Consolas"
+        assert resolve_primary_font_family("") == "Microsoft YaHei"
+
+    def test_single_family_seed_flows_to_font_default(self):
+        from tiny_gui.core import Font
+        from tiny_gui.theme import theme_manager
+
+        tm = ThemeManager()
+        tm.register(Theme(SeedTokens(name="mono", font_family="Consolas")))
+        try:
+            assert tm.current_theme.name == "mono"
+            assert Font().family == "Consolas"
+            # 显式 family 优先于主题默认
+            assert Font(family="Arial").family == "Arial"
+        finally:
+            theme_manager.set_theme("light")
+        assert Font().family == "Microsoft YaHei"

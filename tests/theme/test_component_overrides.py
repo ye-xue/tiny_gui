@@ -196,6 +196,28 @@ def test_tag_size_override(make_theme):
     assert tag.effective_close_size == 12
 
 
+def test_input_size_override(make_theme):
+    """Input 组件级覆盖生效（此前 control_metrics 未传组件名，覆盖静默失效）"""
+    from tiny_gui.ui import Input
+
+    make_theme({"Input": {"height": 40, "font_size": 15}})
+    inp = Input()
+    assert inp.effective_height == 40
+    assert inp.effective_font_size == 15
+
+
+def test_picker_size_override(make_theme):
+    """DatePicker/TimePicker 组件级覆盖生效（映射到 picker schema）"""
+    from tiny_gui.ui import DatePicker, TimePicker
+
+    make_theme({"DatePicker": {"height": 48, "font_size": 16}, "TimePicker": {"height": 44}})
+    date_picker = DatePicker()
+    assert date_picker.effective_height == 48
+    assert date_picker.effective_font_size == 16
+    time_picker = TimePicker()
+    assert time_picker.effective_height == 44
+
+
 def test_alert_padding_override(make_theme):
     make_theme({"Alert": {"padding_v": 4, "padding_h": 6}})
     assert alert_metrics() == {"padding_v": 4, "padding_h": 6}

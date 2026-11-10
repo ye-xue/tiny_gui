@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-09（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）
+> 最后校验：2026-11-10（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -1008,8 +1008,8 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（232 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 7468 passed, 20 skipped（约 52s） | headless 默认（2026-11-09，0.10.0 + ADR 0007，含示例冒烟矩阵）；`windows_gui` 真实后端 9 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（233 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 7520 passed, 22 skipped（约 43s） | headless 默认（2026-11-10，0.10.0 + ADR 0007，含示例冒烟矩阵）；`windows_gui` 真实后端 9 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1081,4 +1081,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-11-09（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）
+**最后校验：** 2026-11-10（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）

@@ -804,17 +804,18 @@ class WindowsWindowManager:
 
         # MONITORINFOF_PRIMARY = 1
         is_primary = (mi.dwFlags & 1) != 0
+        # RECT 是 (left, top, right, bottom)；Rect 是 (x, y, width, height)
         monitor_rect = Rect(
             mi.rcMonitor.left,
             mi.rcMonitor.top,
-            mi.rcMonitor.right,
-            mi.rcMonitor.bottom,
+            mi.rcMonitor.right - mi.rcMonitor.left,
+            mi.rcMonitor.bottom - mi.rcMonitor.top,
         )
         work_rect = Rect(
             mi.rcWork.left,
             mi.rcWork.top,
-            mi.rcWork.right,
-            mi.rcWork.bottom,
+            mi.rcWork.right - mi.rcWork.left,
+            mi.rcWork.bottom - mi.rcWork.top,
         )
 
         # DPI（shcore 可用则查 Per-Monitor DPI）

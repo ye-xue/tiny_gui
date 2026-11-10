@@ -16,6 +16,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._glyph_cache import paint_glyph
 from .._metrics import notification_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
@@ -244,18 +245,18 @@ class Notification(OverlayComponent):
             icon = icon_factory(size=self._ICON_SIZE)
             item.icon = icon
             item.icon_type = msg_type
-        icon.color = resolve_type_color(msg_type, default_token="info")
-        icon_size = self._ICON_SIZE
-        icon_x = self._PADDING_LEFT
-        icon_y_center = y_offset + self._PADDING_TOP + icon_size / 2
-        icon.parent = self
-        icon.layout(BoxConstraints.tight(icon_size, icon_size))
-        icon.set_bounds_internal(icon_x, icon_y_center - icon_size / 2, icon_size, icon_size)
-        icon.update_absolute_position()
-        icon.paint(context)
+        paint_glyph(
+            context,
+            self,
+            icon,
+            self._PADDING_LEFT,
+            y_offset + self._PADDING_TOP,
+            self._ICON_SIZE,
+            color=resolve_type_color(msg_type, default_token="info"),
+        )
 
         # 标题与内容组
-        group_x = self._PADDING_LEFT + icon_size + self._GROUP_MARGIN_LEFT
+        group_x = self._PADDING_LEFT + self._ICON_SIZE + self._GROUP_MARGIN_LEFT
         group_right = self._PADDING_RIGHT + self._CLOSE_SIZE
         group_w = self.width - group_x - group_right
 

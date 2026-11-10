@@ -12,6 +12,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._glyph_cache import paint_glyph_cached
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from .icons import Down, Right
@@ -288,15 +289,18 @@ class Collapse(Component):
         arrow_s = 12
         arrow_x = self.width - 20
         arrow_y = y_offset + (header_h - arrow_s) / 2
-        if item.expanded:
-            icon = Down(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
-        else:
-            icon = Right(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
-        icon.parent = self
-        icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
-        icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
-        icon.update_absolute_position()
-        icon.paint(context)
+        arrow_color = theme_manager.current_theme.text_tertiary
+        arrow_factory = Down if item.expanded else Right
+        paint_glyph_cached(
+            context,
+            self,
+            ("arrow", item.expanded),
+            lambda: arrow_factory(size=arrow_s, color=arrow_color),
+            arrow_x,
+            arrow_y,
+            arrow_s,
+            color=arrow_color,
+        )
 
         context.draw_line(
             0,

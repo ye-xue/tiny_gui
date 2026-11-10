@@ -477,6 +477,61 @@ def test_effect_execution_order():
 
 
 # ============================================================
+# store 写入重入与毒化态恢复（2026-11-10 架构审查修复）
+# ============================================================
+
+
+def test_store_write_during_effect_deferred():
+    """effect 内写 store（内部 batch 路径）不得同步重入通知循环"""
+    from tiny_gui import create_store
+
+    store, _set_store = create_store({"n": 0})
+    s, set_s = create_signal(0)
+    order = []
+
+    create_effect(lambda: order.append(("store", store.n)))
+
+    def writer():
+        order.append(("start", s()))
+        if s():
+            store.n = 1
+        order.append(("end", s()))
+
+    create_effect(writer)
+    order.clear()
+    set_s(1)
+
+    # store effect 必须在 writer 执行结束之后才运行（写入延迟入队，不同步重入）
+    assert order == [("start", 1), ("end", 1), ("store", 1)], f"执行顺序错误: {order}"
+
+
+def test_feedback_loop_recovery_clears_queue():
+    """反馈循环 RuntimeError 后，无关信号的写入仍可正常通知（队列不毒化）"""
+    a, set_a = create_signal(0)
+    mode = [False]
+
+    def eff():
+        v = a()
+        if mode[0]:
+            set_a(v + 1)
+
+    create_effect(eff)
+    mode[0] = True
+    try:
+        set_a(1)
+        assert False, "应抛出 RuntimeError"
+    except RuntimeError:
+        pass
+
+    b, set_b = create_signal(0)
+    hits = []
+    create_effect(lambda: hits.append(b()))
+    hits.clear()
+    set_b(1)
+    assert hits == [1], f"无关信号写入应正常通知，实际 {hits}"
+
+
+# ============================================================
 # setter API（❻）
 # ============================================================
 

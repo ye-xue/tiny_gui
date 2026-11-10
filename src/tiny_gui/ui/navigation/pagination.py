@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._glyph_cache import paint_glyph_cached
 from .._metrics import pagination_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -43,7 +44,7 @@ class Pagination(Component):
     pager_count = reactive_attr(default=7, invalidates="layout")
     btn_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     gap = reactive_attr(default=DEFAULT_GAP, invalidates="layout")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     # current/total/page_size 保留手写 property：setter 含值钳制
 
@@ -366,15 +367,17 @@ class Pagination(Component):
                         else (theme_manager.current_theme.text_tertiary if is_disabled else theme_manager.current_theme.text)
                     )
                 )
-                if key == "prev":
-                    icon = Left(size=arrow_s, color=icon_color)
-                else:
-                    icon = Right(size=arrow_s, color=icon_color)
-                icon.parent = self
-                icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
-                icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
-                icon.update_absolute_position()
-                icon.paint(context)
+                icon_factory = Left if key == "prev" else Right
+                paint_glyph_cached(
+                    context,
+                    self,
+                    ("arrow", key),
+                    lambda: icon_factory(size=arrow_s, color=icon_color),
+                    arrow_x,
+                    arrow_y,
+                    arrow_s,
+                    color=icon_color,
+                )
             else:
                 if isinstance(key, str):
                     label = "..."

@@ -16,6 +16,42 @@ from typing import Any, Dict, Mapping, Optional
 from ..core import Color
 from .palette import alpha, generate_neutral_palette, generate_palette, mix
 
+_GENERIC_FONT_FAMILIES = {
+    "sans-serif",
+    "serif",
+    "monospace",
+    "cursive",
+    "fantasy",
+    "ui-sans-serif",
+    "ui-serif",
+    "ui-monospace",
+}
+_SYSTEM_FONT_ALIASES = {"-apple-system", "blinkmacsystemfont", "system-ui"}
+
+
+def resolve_primary_font_family(font_family: str) -> str:
+    """把 ``font_family`` 种子解析为原生渲染可用的主字体族。
+
+    - 单一族名：原样返回；
+    - CSS 栈：按顺序取第一个具体族名（忽略通用关键字）；
+    - 系统 UI 别名（-apple-system / BlinkMacSystemFont / system-ui）：
+      沿用 Windows 中文默认 ``Microsoft YaHei``，保持历史渲染基线。
+    """
+    raw = (font_family or "").strip()
+    if not raw:
+        return "Microsoft YaHei"
+    for part in raw.split(","):
+        name = part.strip().strip("'\"")
+        if not name:
+            continue
+        lower = name.lower()
+        if lower in _SYSTEM_FONT_ALIASES:
+            return "Microsoft YaHei"
+        if lower in _GENERIC_FONT_FAMILIES:
+            continue
+        return name
+    return "Microsoft YaHei"
+
 
 @dataclass
 class SeedTokens:
@@ -299,9 +335,10 @@ class Theme:
 
         # 组件专属尺寸/间距已全部归位 ui/_metrics.py（T12c–T12d）
 
-        # === 修正 radius 派生（对齐 antd：lg=8, xl=16）===
-        self.border_radius_lg = 8
-        self.border_radius_xl = 16
+        # === 修正 radius 派生（对齐 antd 默认：base 6 → sm 4 / xs 2 / lg 8 / xl 16）===
+        # lg/xl 随种子平移而非硬编码，避免自定义 border_radius 时大小档倒挂
+        self.border_radius_lg = seeds.border_radius + 2
+        self.border_radius_xl = seeds.border_radius + 10
 
         # === 色板缓存（供 Chart 动态派生默认色）===
         self._primary_palette = primary

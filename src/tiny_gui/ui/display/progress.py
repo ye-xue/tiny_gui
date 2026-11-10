@@ -37,7 +37,7 @@ class Progress(Component):
     max_value: float = reactive_attr(default=100, invalidates="repaint")
     indeterminate = reactive_attr(default=False, invalidates="repaint")
     circle = reactive_attr(default=False, invalidates="layout")
-    show_text = reactive_attr(default=False, invalidates="repaint")
+    show_text = reactive_attr(default=False, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     track_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     stroke_width: Optional[int] = reactive_attr(default=None, invalidates="repaint")

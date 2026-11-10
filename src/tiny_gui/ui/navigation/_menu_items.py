@@ -4,7 +4,8 @@ from typing import TYPE_CHECKING, List, Optional
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ..core import BoxConstraints, Component
+from .._glyph_cache import paint_glyph
+from ..core import Component
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     from ..command import Command
@@ -150,13 +151,15 @@ def render_menu_icon(
         # 组件形态图标（Icon / Svg 组件实例，如 ui.display.icons 库）：
         # 取槽位内最大正方形居中布局后绘制；颜色跟随菜单项状态。
         icon_size = min(w, h)
-        if hasattr(icon, "color"):
-            icon.color = color
-        icon.parent = host
-        icon.layout(BoxConstraints.tight(icon_size, icon_size))
-        icon.set_bounds_internal(x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, icon_size)
-        icon.update_absolute_position()
-        icon.paint(context)
+        paint_glyph(
+            context,
+            host,
+            icon,
+            x + (w - icon_size) / 2,
+            y + (h - icon_size) / 2,
+            icon_size,
+            color=color,
+        )
 
 
 __all__ = [

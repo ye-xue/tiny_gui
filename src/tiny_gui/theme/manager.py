@@ -8,8 +8,14 @@
 
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
+from ..core.graphics import set_default_font_family
 from ..core.logger import logger
-from .theme import SeedTokens, Theme
+from .theme import SeedTokens, Theme, resolve_primary_font_family
+
+
+def _apply_font_default(theme: Theme) -> None:
+    """把活动主题的 font_family 解析为 Font 默认族（进程级）。"""
+    set_default_font_family(resolve_primary_font_family(theme.font_family))
 
 
 class ThemeManager:
@@ -36,6 +42,7 @@ class ThemeManager:
         self._themes[theme.name] = theme
         if self._current_theme is None:
             self._current_theme = theme
+            _apply_font_default(theme)
 
     def set_theme(self, name: str):
         """切换主题。
@@ -48,6 +55,7 @@ class ThemeManager:
                 f"Theme '{name}' not registered. Available: {list(self._themes.keys())}"
             )
         self._current_theme = self._themes[name]
+        _apply_font_default(self._current_theme)
         self._notify(name)
 
     @property

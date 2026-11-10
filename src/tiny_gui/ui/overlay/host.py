@@ -530,6 +530,11 @@ class OverlayHost(Component):
             )
 
         current_layer = self.layer_for(component)
+        if current_layer is not None and current_layer not in self.layers:
+            # 层属于其他宿主：不能当作"本宿主已采用"复用（否则组件物理留在
+            # 原宿主层内、记录却进入本宿主）。跨窗口由 _validate_adopt_window
+            # 拦截；同窗跨宿主按全新采用重新挂层。
+            current_layer = None
         if current_layer is None:
             self._validate_adopt_window(component)
         entry = self._records.get_entry(component)
@@ -908,6 +913,9 @@ class OverlayHost(Component):
             key_prefix: Tuple[int, ...],
             entry_index: Optional[int],
         ) -> None:
+            # 隐藏节点及其子树不参与焦点顺序（隐藏浮层 / keep_alive 子树）
+            if not getattr(node, "visible", True):
+                return
             if node in candidates:
                 order[node] = key_prefix + prefix
                 if entry_index is not None:

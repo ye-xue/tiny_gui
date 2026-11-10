@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._glyph_cache import paint_glyph_cached
 from .._metrics import menu_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -785,12 +786,17 @@ class Menu(Component):
 
             # 有子菜单的顶级项： Down 箭头提示浮层（独立空间，紧随文字之后）
             if item.children:
-                arrow = Down(size=_ARROW_SIZE, color=color_obj)
-                arrow.parent = self
-                arrow.layout(BoxConstraints.tight(_ARROW_SIZE, _ARROW_SIZE))
-                arrow.set_bounds_internal(content_x + 2, (item_h - _ARROW_SIZE) / 2, _ARROW_SIZE, _ARROW_SIZE)
-                arrow.update_absolute_position()
-                arrow.paint(context)
+                arrow_color = color_obj
+                paint_glyph_cached(
+                    context,
+                    self,
+                    "submenu-arrow",
+                    lambda: Down(size=_ARROW_SIZE, color=arrow_color),
+                    content_x + 2,
+                    (item_h - _ARROW_SIZE) / 2,
+                    _ARROW_SIZE,
+                    color=arrow_color,
+                )
 
     def _render_vertical(self, context: IGraphicsContext):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
@@ -912,16 +918,17 @@ class Menu(Component):
 
                 if item.children and self.mode == MenuMode.INLINE:
                     arrow_s = 12
-                    arrow_x = self.width - 20
-                    arrow_y = y_offset + (item_h - arrow_s) / 2
-                    if item.expanded:
-                        icon = Down(size=arrow_s, color=theme_manager.current_theme.text)
-                    else:
-                        icon = Right(size=arrow_s, color=theme_manager.current_theme.text)
-                    icon.parent = self
-                    icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
-                    icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
-                    icon.update_absolute_position()
-                    icon.paint(context)
+                    arrow_color = theme_manager.current_theme.text
+                    arrow_factory = Down if item.expanded else Right
+                    paint_glyph_cached(
+                        context,
+                        self,
+                        ("inline-arrow", item.expanded),
+                        lambda: arrow_factory(size=arrow_s, color=arrow_color),
+                        self.width - 20,
+                        y_offset + (item_h - arrow_s) / 2,
+                        arrow_s,
+                        color=arrow_color,
+                    )
 
             y_offset += item_h
