@@ -78,7 +78,10 @@ window = get_active_window()
 ## 5. 托盘
 
 - `App.bind_tray()`：应用级单图标 + 多窗口菜单；
-- `Window.bind_tray()` 在 App 内复用同一图标（第二个窗口不再返回 False）；
+- `Window.bind_tray()` 在 App 内复用同一图标（第二个窗口不再返回 False）；App 内的
+  双击默认激活当前窗口（不钉死首个绑定窗口）；
+- App 创建前调用 `Window.bind_tray()`（如 `Window.run()` 之前）：图标由该窗口独立
+  配置，窗口关闭时隐藏；多窗口应用请先 `app.create_window(open=False)` 再绑定；
 - 关闭非最后绑定窗口不隐藏图标；显式 `App.bind_tray()` 配置的图标不随窗口关闭隐藏；
 - `App.bind_tray(show=False)` 只配置不显示，之后用 `App.show_tray()` / `App.hide_tray()` 控制图标（幂等）；
 - 托盘激活最小化窗口时先 `restore()` 再显示聚焦；`Window.title` 变化会立即刷新托盘菜单。

@@ -224,8 +224,8 @@ class IWindow(ABC):
         """设置窗口位置
 
         Args:
-            x: X坐标
-            y: Y坐标
+            x: X坐标（逻辑像素，屏幕坐标；平台负责 DPI 换算）
+            y: Y坐标（逻辑像素，屏幕坐标；平台负责 DPI 换算）
         """
         pass
 
@@ -244,7 +244,7 @@ class IWindow(ABC):
         """获取窗口位置
 
         Returns:
-            (x, y) 元组，表示窗口左上角坐标
+            (x, y) 元组，窗口左上角屏幕坐标（逻辑像素）
         """
         pass
 

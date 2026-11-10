@@ -530,6 +530,8 @@ class OverlayHost(Component):
             )
 
         current_layer = self.layer_for(component)
+        if current_layer is None:
+            self._validate_adopt_window(component)
         entry = self._records.get_entry(component)
         if current_layer is not None and entry is None:
             # release 后再次采用：复用层内实例，只重新入栈（不重新 mount）
@@ -569,6 +571,26 @@ class OverlayHost(Component):
             show=show,
         )
         return OverlayHandle(self, component)
+
+    def _validate_adopt_window(self, component: Component) -> None:
+        """已挂载组件不得跨窗口采用（与 add_child 的 reparent 守卫语义一致）。
+
+        ``_attach_overlay_entry`` 会先 detach 再挂层；若不预检，跨窗口 adopt
+        会静默搬移组件，导致渲染在目标窗口而 owner 缓存仍指向源窗口。
+        """
+        if not getattr(component, "_is_mounted", False):
+            return
+        target_window = self.get_root_window()
+        component_window = component.get_root_window()
+        if (
+            target_window is not None
+            and component_window is not None
+            and target_window is not component_window
+        ):
+            raise ValueError(
+                "cannot adopt a mounted component across windows; "
+                "remove or unmount it in the source window first"
+            )
 
     def _update_entry_metadata(
         self,

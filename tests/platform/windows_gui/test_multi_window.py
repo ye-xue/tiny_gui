@@ -15,13 +15,20 @@ def test_two_hwnd_close_one_keeps_other_then_last_quits():
     from tiny_gui.platform.windows import window as win_mod
 
     app = App()
-    win_a = app.create_window(title="tiny_gui multi A", width=260, height=180, child=Text("A"))
+    win_a = app.create_window(
+        title="tiny_gui multi A", width=260, height=180, x=120, y=80, child=Text("A")
+    )
     win_b = app.create_window(title="tiny_gui multi B", width=260, height=180, child=Text("B"))
 
     try:
         assert win_a.hwnd and win_b.hwnd
         assert win_a.hwnd != win_b.hwnd
         assert app.windows == (win_a, win_b)
+
+        # 位置口径为逻辑像素：set_position 换算物理，get_position 换算回逻辑
+        gx, gy = win_a.get_position()
+        assert abs(gx - 120) <= 2
+        assert abs(gy - 80) <= 2
 
         hwnd_b = win_b.hwnd
         win_b.close()

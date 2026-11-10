@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tiny_gui import App, Column, Text
+from tiny_gui import App, Column, Text, Window
 from tiny_gui.platform.headless import HeadlessMessageLoop, HeadlessRunner
 
 
@@ -14,10 +14,12 @@ class _FakeTray:
         self.menu_items = []
         self.visible = False
         self.hide_calls = 0
+        self.on_double_click = None
 
     def init(self, tooltip="", icon=None, icon_width=0, icon_height=0, on_double_click=None, on_activate=None, menu_items=None):
         self.init_calls.append(tooltip)
         self.menu_items = list(menu_items or [])
+        self.on_double_click = on_double_click
 
     def show(self):
         self.visible = True
@@ -166,4 +168,51 @@ def test_show_hide_tray_entry_points(fake_platform):
         assert tray.visible is True
     finally:
         runner.teardown()
+        app.shutdown()
+
+
+def test_window_tray_bound_before_app_is_hidden_on_close(fake_platform):
+    # Window.run() 之前绑定（App 尚不存在）：图标由窗口独立管理，关闭时隐藏
+    win = Window(title="solo", width=200, height=120, child=Column(children=[Text("solo")]))
+    tray = fake_platform.tray
+    assert win.bind_tray() is True
+    assert tray.visible is True
+
+    app = App(message_loop=HeadlessMessageLoop())
+    runner = HeadlessRunner(win)
+    runner.setup()
+    app.attach_window(win)
+
+    try:
+        win.close()
+        assert tray.visible is False
+        assert tray.hide_calls >= 1
+    finally:
+        runner.teardown()
+        app.shutdown()
+
+
+def test_tray_double_click_activates_current_window_after_first_bound_closes(fake_platform):
+    app = App(message_loop=HeadlessMessageLoop())
+    win_a, runner_a = _attach_window(app, "A")
+    win_b, runner_b = _attach_window(app, "B")
+    tray = fake_platform.tray
+
+    try:
+        assert win_a.bind_tray() is True
+        double_click = tray.on_double_click
+        assert double_click is not None
+
+        # 首个绑定窗口关闭后，双击仍应激活当前窗口（而不是钉死在已关闭窗口）
+        win_a.close()
+        win_b._platform_window.calls.clear()
+        double_click()
+
+        assert app.active_window is win_b
+        methods = [call["method"] for call in win_b._platform_window.calls]
+        assert "show" in methods
+        assert "focus" in methods
+    finally:
+        runner_a.teardown()
+        runner_b.teardown()
         app.shutdown()

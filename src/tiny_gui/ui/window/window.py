@@ -19,6 +19,7 @@ from ...core import (
     FocusManager,
     TimerManager,
     get_active_window,
+    get_current_app,
     set_active_window,
 )
 from ...core.logger import logger
@@ -208,10 +209,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._initial_y: Optional[int] = int(y) if y is not None else None
 
         # ✅ 多窗口架构：事件循环归 App；单窗口兼容路径保留本地 loop。
-        # 无 App 的窗口把自身设为 active window，保证 Window.run() 之前的
-        # run_in_background 仍能拿到 loop（组件归属不再读取该全局）。
+        # 无 App 的窗口仅在尚无活动 App 时把自身设为 active window，保证
+        # Window.run() 之前的 run_in_background 仍能拿到 loop；已有 App 时
+        # 不抢占其 MRU（未登记窗口不参与应用级命令目标）。
         self.event_loop = app.event_loop if app is not None else EventLoop()
-        if app is None:
+        if app is None and get_current_app() is None:
             set_active_window(self)
 
         super().__init__(
@@ -318,6 +320,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._destroyed = False
         self._resources_disposed = False
         self._close_in_progress = False
+        # on_window_destroy 只触发一次（close 与平台销毁两条路径共用）
+        self._destroy_notified = False
 
         # ✅ resize 回调（用户可通过 Window(on_resize=fn) 设置）
         self.on_resize: Optional[Callable] = on_resize
@@ -752,6 +756,12 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         declaring_host = self._declaring_host(component)
         if declaring_host is not None and declaring_host is not self.overlay_host:
+            declaring_window = declaring_host.get_root_window()
+            if declaring_window is not None and declaring_window is not self:
+                raise ValueError(
+                    "cannot show a component declared in another window; "
+                    "remove or unmount it there first, then create or remount it in this window"
+                )
             raise ValueError(
                 "Component is declared inside a nested OverlayHost; "
                 "use Overlay.of(component).adopt(...) or declare it in the root host"
@@ -1235,6 +1245,22 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._platform_window = None
         self._platform_binding = None
         self._close_in_progress = False
+        self._fire_window_destroy_callback()
+
+    def _fire_window_destroy_callback(self) -> None:
+        """触发 on_window_destroy（close / 平台销毁两条路径共用，仅一次）。
+
+        平台 WM_DESTROY 以事件形式异步入队，quit/shutdown 路径下队列可能
+        不再被处理；由 close() 在清理完成后兜底触发，保证回调不丢失。
+        """
+        if self._destroy_notified:
+            return
+        self._destroy_notified = True
+        if self.on_window_destroy:
+            try:
+                self.on_window_destroy()
+            except Exception:
+                logger.exception("[WINDOW] on_window_destroy callback error")
 
     def _dispose_window_resources(self) -> None:
         """释放窗口级运行时资源（close / 平台销毁路径共用，幂等）。"""
@@ -1317,6 +1343,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self.hwnd = None
         self._platform_window = None
         self._platform_binding = None
+        self._fire_window_destroy_callback()
 
     # ==================== 托盘功能（委托 WindowTrayController） ====================
 
@@ -1348,7 +1375,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     ) -> bool:
         """绑定系统托盘，启用「关闭窗口隐藏到托盘」流程（详见 WindowTrayController.bind）
 
-        应在 ``run()`` 之前调用。绑定成功返回 True；当前后端不支持托盘时返回 False。
+        应在 ``run()`` / ``open()`` 之前调用。App 已存在时复用应用级单图标与
+        多窗口菜单；App 尚未创建（如 ``Window.run()`` 之前）时图标由本窗口
+        独立管理，窗口关闭时隐藏。绑定成功返回 True；当前后端不支持托盘时返回 False。
         """
         return self._tray.bind(
             tooltip=tooltip,

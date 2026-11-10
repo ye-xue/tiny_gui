@@ -129,11 +129,9 @@ class WindowEventRouter:
             return
 
         elif event.type == EventType.WINDOW_DESTROY:
+            # 用户销毁回调由 _on_destroy 统一触发（close / 平台销毁两条路径仅一次）
             if hasattr(window, "_on_destroy"):
                 window._on_destroy()
-            if window.on_window_destroy:
-                # ✅ 用户销毁回调（在内部清理之后调用）
-                window.on_window_destroy()
             event.stop_propagation()
             return
 

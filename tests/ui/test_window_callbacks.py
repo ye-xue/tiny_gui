@@ -5,7 +5,7 @@
 - 回调属性可读取、可后赋值
 - handle_event 在收到对应事件时调用回调（参数签名正确）
 - DPI_CHANGED 触发自动重布局（标记 _needs_layout/_force_remeasure）
-- WINDOW_DESTROY 调用 _on_destroy 后再调用 on_window_destroy
+- WINDOW_DESTROY 经 _on_destroy 内部清理后触发 on_window_destroy（仅一次）
 """
 
 from typing import List
@@ -225,34 +225,21 @@ def test_handle_event_window_move_invokes_callback(monkeypatch):
     assert ev.is_stopped is True
 
 
-def test_handle_event_window_destroy_invokes_callback(monkeypatch):
-    """WINDOW_DESTROY 应同时调用 _on_destroy（若存在）和 on_window_destroy"""
-    called: List[str] = []
-
-    win = _make_window_no_hwnd(monkeypatch)
-    # _on_destroy 内部会访问 self.wm 等（无 hwnd 时不可用）；本测试聚焦回调分发
-    monkeypatch.setattr(win, "_on_destroy", lambda: None, raising=False)
-    win.on_window_destroy = lambda: called.append("user")
-
-    # 直接构造事件并处理
-    ev = WindowInputEvent(EventType.WINDOW_DESTROY, WindowEvent())
-    win.handle_event(ev)
-
-    assert "user" in called
-
-
-def test_handle_event_window_destroy_calls_on_destroy_first(monkeypatch):
-    """_on_destroy 应在 on_window_destroy 之前调用（先内部清理再通知用户）"""
+def test_handle_event_window_destroy_runs_cleanup_before_callback(monkeypatch):
+    """WINDOW_DESTROY 先做内部清理，再触发 on_window_destroy（仅一次）"""
     order: List[str] = []
 
     win = _make_window_no_hwnd(monkeypatch)
-    # 注册内部清理
-    win._on_destroy = lambda: order.append("internal")
+    win._dispose_window_resources = lambda: order.append("internal")
     win.on_window_destroy = lambda: order.append("user")
 
     ev = WindowInputEvent(EventType.WINDOW_DESTROY, WindowEvent())
     win.handle_event(ev)
 
+    assert order == ["internal", "user"]
+
+    # 平台销毁与 close() 双路径共用一次性守卫
+    win._fire_window_destroy_callback()
     assert order == ["internal", "user"]
 
 

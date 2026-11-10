@@ -453,7 +453,8 @@ class App:
             icon=icon,
             icon_width=icon_width,
             icon_height=icon_height,
-            on_double_click=on_double_click or (lambda: self._activate_window(window)),
+            # 双击默认激活当前窗口（不绑定首个窗口：该窗口关闭后双击会失效）
+            on_double_click=on_double_click or self._default_tray_double_click,
             on_activate=on_activate,
             menu_items=menu_items,
         )

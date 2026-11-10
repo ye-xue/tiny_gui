@@ -12,7 +12,7 @@
 
 import pytest
 
-from tiny_gui import App, Column, Text
+from tiny_gui import App, Column, Text, Window
 from tiny_gui.core import get_active_window
 from tiny_gui.platform.headless import HeadlessAppRunner, HeadlessMessageLoop, HeadlessRunner
 
@@ -74,6 +74,38 @@ def test_last_window_close_stops_loop_once():
         assert loop.is_stopped is True
     finally:
         runner_a.teardown()
+        app.shutdown()
+
+
+def test_on_window_destroy_fires_once_on_close_and_late_destroy():
+    calls = []
+    app = _make_app()
+    win, runner = _attach_window(app, "A")
+    win.on_window_destroy = lambda: calls.append("destroyed")
+
+    try:
+        win.close()
+        assert calls == ["destroyed"]
+
+        # 平台 WM_DESTROY 迟到（事件队列已不再处理）时不得重复触发
+        win._on_destroy()
+        assert calls == ["destroyed"]
+    finally:
+        runner.teardown()
+        app.shutdown()
+
+
+def test_on_window_destroy_fires_on_app_quit():
+    calls = []
+    app = _make_app()
+    win, runner = _attach_window(app, "A")
+    win.on_window_destroy = lambda: calls.append("destroyed")
+
+    try:
+        app.quit()
+        assert calls == ["destroyed"]
+    finally:
+        runner.teardown()
         app.shutdown()
 
 
@@ -146,6 +178,44 @@ def test_cross_window_reparent_raises():
     finally:
         runner_a.teardown()
         runner_b.teardown()
+        app.shutdown()
+
+
+def test_cross_window_adopt_raises_without_mutation():
+    app = _make_app()
+    win_a, runner_a = _attach_window(app, "A")
+    win_b, runner_b = _attach_window(app, "B")
+    child = Text("owned-by-A")
+    win_a.add_child(child)
+
+    try:
+        with pytest.raises(ValueError, match="across windows"):
+            win_b.overlay_host.adopt(child, layer="popover")
+
+        # 预检先于 detach：源窗口树与归属保持不变
+        assert child.get_root_window() is win_a
+        assert child in win_a.children
+
+        with pytest.raises(ValueError, match="another window"):
+            win_b.show_overlay(child, layer="popover")
+    finally:
+        runner_a.teardown()
+        runner_b.teardown()
+        app.shutdown()
+
+
+def test_standalone_window_does_not_steal_active_window():
+    app = _make_app()
+    win_a, runner_a = _attach_window(app, "A")
+
+    solo = Window(title="solo", width=120, height=80)
+    try:
+        # 未登记到 App 的窗口不参与应用级命令目标（active window / MRU）
+        assert get_active_window() is win_a
+        assert app.active_window is win_a
+    finally:
+        solo.close()
+        runner_a.teardown()
         app.shutdown()
 
 

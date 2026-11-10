@@ -236,6 +236,31 @@ class TestWindowGeometryScale:
         win.set_size(200, 100)
         assert captured["size"] == (600, 300)  # 200×(2.0×1.5), 100×(2.0×1.5)
 
+    def test_set_position_uses_total_scale(self, monkeypatch):
+        win, win_mod = self._make_window(monkeypatch, dpi_scale=2.0, scale_factor=1.5)
+        captured = {}
+
+        def fake_set_window_pos(hwnd, insert_after, x, y, w, h, flags):
+            captured["position"] = (x, y)
+            return 1
+
+        monkeypatch.setattr(win_mod.user32, "SetWindowPos", fake_set_window_pos)
+        win.set_position(10, 20)
+        assert captured["position"] == (30, 60)  # 10×(2.0×1.5), 20×(2.0×1.5)
+
+    def test_get_position_divides_by_total_scale(self, monkeypatch):
+        win, win_mod = self._make_window(monkeypatch, dpi_scale=2.0, scale_factor=1.5)
+
+        def fake_get_window_rect(hwnd, ref):
+            ref._obj.left = 300
+            ref._obj.top = 150
+            ref._obj.right = 900
+            ref._obj.bottom = 450
+            return 1
+
+        monkeypatch.setattr(win_mod.user32, "GetWindowRect", fake_get_window_rect)
+        assert win.get_position() == (100, 50)  # 300/(2.0×1.5), 150/(2.0×1.5)
+
     def test_set_bounds_uses_total_scale(self, monkeypatch):
         win, win_mod = self._make_window(monkeypatch, dpi_scale=1.0, scale_factor=2.0)
         captured = {}
@@ -246,7 +271,7 @@ class TestWindowGeometryScale:
 
         monkeypatch.setattr(win_mod.user32, "SetWindowPos", fake_set_window_pos)
         win.set_bounds(10, 20, 300, 150)
-        assert captured["bounds"] == (10, 20, 600, 300)
+        assert captured["bounds"] == (20, 40, 600, 300)  # 位置与尺寸同用总缩放
 
     def test_get_client_rect_divides_by_total_scale(self, monkeypatch):
         from tiny_gui.core import Rect

@@ -363,18 +363,22 @@ class WindowsWindow(IWindow):
         设置窗口位置
 
         Args:
-            x: 新的 x 坐标（屏幕坐标）
-            y: 新的 y 坐标（屏幕坐标）
+            x: 新的 x 坐标（逻辑像素，屏幕坐标）
+            y: 新的 y 坐标（逻辑像素，屏幕坐标）
         """
         assert_ui_thread(self, "set_position")
+        # 逻辑像素 → 物理像素（口径与 set_size 一致：系统 DPI × 自定义缩放）
+        total_scale = self.get_total_scale()
+        physical_x = int(x * total_scale)
+        physical_y = int(y * total_scale)
         flags = 0x0010  # SWP_NOACTIVATE - 不激活窗口
         flags |= 0x0001  # SWP_NOSIZE - 不改变大小
         flags |= 0x0004  # SWP_NOZORDER - 不改变 Z 顺序
 
-        result = user32.SetWindowPos(self._hwnd, None, x, y, 0, 0, flags)
+        result = user32.SetWindowPos(self._hwnd, None, physical_x, physical_y, 0, 0, flags)
 
         if not result:
-            logger.error("Failed to set window position to (%s, %s)", x, y)
+            logger.error("Failed to set window position to (%s, %s) (logical)", x, y)
 
     def set_size(self, width: int, height: int):
         """
@@ -406,21 +410,23 @@ class WindowsWindow(IWindow):
         同时设置窗口位置和大小
 
         Args:
-            x: 新的 x 坐标（屏幕坐标）
-            y: 新的 y 坐标（屏幕坐标）
+            x: 新的 x 坐标（逻辑像素，屏幕坐标）
+            y: 新的 y 坐标（逻辑像素，屏幕坐标）
             width: 新的宽度（逻辑像素，含系统 DPI 与自定义缩放）
             height: 新的高度（逻辑像素，含系统 DPI 与自定义缩放）
         """
         assert_ui_thread(self, "set_bounds")
         # ✅ 逻辑像素 → 物理像素（口径与 set_size 一致：系统 DPI × 自定义缩放）
         total_scale = self.get_total_scale()
+        physical_x = int(x * total_scale)
+        physical_y = int(y * total_scale)
         physical_width = int(width * total_scale)
         physical_height = int(height * total_scale)
 
         flags = 0x0010  # SWP_NOACTIVATE - 不激活窗口
         flags |= 0x0004  # SWP_NOZORDER - 不改变 Z 顺序
 
-        result = user32.SetWindowPos(self._hwnd, None, x, y, physical_width, physical_height, flags)
+        result = user32.SetWindowPos(self._hwnd, None, physical_x, physical_y, physical_width, physical_height, flags)
 
         if not result:
             logger.error("Failed to set window bounds to (%s, %s, %sx%s) (logical)", x, y, width, height)
@@ -431,8 +437,8 @@ class WindowsWindow(IWindow):
                 y,
                 width,
                 height,
-                x,
-                y,
+                physical_x,
+                physical_y,
                 physical_width,
                 physical_height,
             )
@@ -442,11 +448,12 @@ class WindowsWindow(IWindow):
         获取窗口位置
 
         Returns:
-            (x, y) 元组，表示窗口的左上角坐标
+            (x, y) 元组，窗口左上角的屏幕坐标（逻辑像素）
         """
         rect = wintypes.RECT()
         if user32.GetWindowRect(self._hwnd, byref(rect)):
-            return (rect.left, rect.top)
+            total_scale = self.get_total_scale()
+            return (int(rect.left / total_scale), int(rect.top / total_scale))
         else:
             logger.error("Failed to get window position")
             return (0, 0)

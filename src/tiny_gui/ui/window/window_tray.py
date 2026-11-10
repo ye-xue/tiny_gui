@@ -37,10 +37,13 @@ class WindowTrayController:
     ) -> bool:
         """绑定系统托盘，启用「关闭窗口隐藏到托盘」流程
 
-        应在 ``run()`` 之前调用。绑定后：
+        应在 ``run()`` / ``open()`` 之前调用。绑定后：
         - 关闭窗口（WINDOW_CLOSE 事件）将隐藏到托盘而非退出程序
         - 托盘图标立即显示（除非 start_minimized，此时窗口隐藏、托盘可见）
         - 双击托盘图标默认恢复窗口（on_double_click 为 None 时）
+
+        App 已存在时走应用级托盘（单图标 + 多窗口菜单，双击激活当前窗口）；
+        App 尚未创建时由本窗口独立配置，窗口关闭时隐藏图标。
         """
         from ...platform import get_capabilities, get_system
 
@@ -66,9 +69,8 @@ class WindowTrayController:
                 icon_height = icon_height or type(window)._default_icon_size
 
         if app is not None:
-            # 应用级托盘：一个图标 + 动态多窗口菜单；后续窗口共享同一图标
-            if on_double_click is None:
-                on_double_click = window.show_from_tray
+            # 应用级托盘：一个图标 + 动态多窗口菜单；后续窗口共享同一图标。
+            # 双击默认交给 App（激活当前窗口），不钉死在本窗口。
             ok = app._ensure_tray_for_window(
                 window,
                 tooltip=tooltip,
@@ -136,7 +138,9 @@ class WindowTrayController:
         """关闭流程：解除本窗口的托盘绑定。
 
         - 单窗口（无 App）：隐藏图标并清理绑定；
-        - 多窗口（App 级托盘）：只解除本窗口；没有其他绑定窗口时才隐藏图标。
+        - 多窗口（App 级托盘）：只解除本窗口；没有其他绑定窗口时才隐藏图标；
+        - App 创建前绑定的窗口（App 未配置托盘）：图标由本窗口独立配置，
+          App 不知情，释放时直接隐藏，避免孤儿图标与失效菜单。
         """
         window = self._window
         app = getattr(window, "_app", None)
@@ -149,7 +153,10 @@ class WindowTrayController:
         if app is not None:
             window._system = None
             if was_bound:
-                app._on_tray_window_released(window)
+                if app._tray_configured:
+                    app._on_tray_window_released(window)
+                elif system is not None:
+                    system.tray.hide()
             return
 
         if was_bound and system is not None:

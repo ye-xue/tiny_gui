@@ -130,6 +130,7 @@ class HeadlessWindow(IWindow):
         return self._title
 
     def set_position(self, x: int, y: int):
+        """设置窗口位置（逻辑像素，屏幕坐标；headless 无 DPI 换算）"""
         self._x = x
         self._y = y
         self._record("set_position", x=x, y=y)
@@ -143,6 +144,7 @@ class HeadlessWindow(IWindow):
             self._on_resized(self._width, self._height)
 
     def get_position(self) -> tuple:
+        """获取窗口位置（逻辑像素，屏幕坐标）"""
         return (self._x, self._y)
 
     def get_size(self) -> tuple:
