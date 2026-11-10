@@ -53,7 +53,10 @@ def test_repeated_window_close_returns_factory_references(monkeypatch):
     if not d2d.DIRECT2D_AVAILABLE:
         pytest.skip("Direct2D / DirectWrite 不可用")
 
+    # 强制真实 D2D 渲染器：CI 以 TINY_GUI_BACKEND=headless 运行，默认
+    # PlatformRenderer 会解析为 headless 渲染器，不持有 D2D 工厂引用。
     monkeypatch.setattr(window_mod, "PlatformWindow", lambda *a, **k: _FakePlatformWindow())
+    monkeypatch.setattr(window_mod, "PlatformRenderer", d2d.D2DRenderer)
 
     before = d2d._d2d_factory_refcount
     app = App(quit_on_last_window_closed=False, message_loop=HeadlessMessageLoop())
