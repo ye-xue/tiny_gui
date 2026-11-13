@@ -31,11 +31,10 @@ from tiny_gui.ui import (
     Row,
     SimpleLoading,
     SizedBox,
-    Spinner,
+    Spin,
     Text,
     Window,
 )
-from tiny_gui.ui.enums import ComponentType
 
 
 def create_demo_window():
@@ -43,7 +42,7 @@ def create_demo_window():
     status1, set_status1 = create_signal("就绪")
     result1, set_result1 = create_signal("")
 
-    def on_fetch():
+    def on_fetch(event):
         set_status1("加载中...")
         set_result1("")
 
@@ -64,7 +63,7 @@ def create_demo_window():
     progress2, set_progress2 = create_signal(0)
     _task_holder = [None]
 
-    def on_start():
+    def on_start(event):
         set_status2("处理中...")
         set_progress2(0)
 
@@ -98,7 +97,7 @@ def create_demo_window():
 
         update_progress()
 
-    def on_cancel():
+    def on_cancel(event):
         if _task_holder[0]:
             _task_holder[0].cancel()
             set_status2("正在取消...")
@@ -109,7 +108,7 @@ def create_demo_window():
     status3, set_status3 = create_signal("就绪")
     error3, set_error3 = create_signal("")
 
-    def on_success():
+    def on_success(event):
         set_status3("执行中...")
         set_error3("")
         run_in_background(
@@ -118,7 +117,7 @@ def create_demo_window():
             on_error=lambda e: (set_status3("失败"), set_error3(str(e))),
         )
 
-    def on_fail():
+    def on_fail(event):
         set_status3("执行中...")
         set_error3("")
         run_in_background(
@@ -127,7 +126,7 @@ def create_demo_window():
             on_error=lambda e: (set_status3("失败"), set_error3(f"错误: {e}")),
         )
 
-    def on_random():
+    def on_random(event):
         set_status3("执行中...")
         set_error3("")
 
@@ -150,7 +149,7 @@ def create_demo_window():
     is_running4, set_running4 = create_signal(False)
     _task_holder2 = [None]
 
-    def on_start_state():
+    def on_start_state(event):
         set_status4("任务运行中...")
         set_running4(True)
         _task_holder2[0] = run_in_background(
@@ -159,7 +158,7 @@ def create_demo_window():
             on_error=lambda e: (set_status4(f"失败: {e}"), set_running4(False)),
         )
 
-    def on_check_state():
+    def on_check_state(event):
         task = _task_holder2[0]
         if task is None:
             set_status4("还没有创建任务")
@@ -195,7 +194,7 @@ def create_demo_window():
                 return False
         return True
 
-    def on_start_cpu():
+    def on_start_cpu(event):
         set_status5("计算中...")
         set_cpu_progress(0)
         set_cpu_result("")
@@ -240,30 +239,30 @@ def create_demo_window():
     # ==================== 构建 UI ====================
     content = Column(
         children=[
-            Text(text="run_in_background 后台任务完整演示", font_size=24, bold=True),
+            Text(text="run_in_background 后台任务完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示基本用法、取消任务、错误处理、状态查询、CPU 密集计算", type="info", font_size=14),
+            Text(text="展示基本用法、取消任务、错误处理、状态查询、CPU 密集计算", color="info", font_size=14),
             SizedBox(height=30),
             # ========== 示例 1：基本用法 ==========
-            Text(text="1  基本用法 — 后台执行，结果回主线程", font_size=18, bold=True),
+            Text(text="1  基本用法 — 后台执行，结果回主线程", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="点击按钮模拟 2 秒的异步数据获取，完成后结果自动回主线程更新 UI", type="info", font_size=12),
+            Text(text="点击按钮模拟 2 秒的异步数据获取，完成后结果自动回主线程更新 UI", color="info", font_size=12),
             SizedBox(height=12),
             Row(
                 children=[
-                    Spinner(
+                    Spin(
                         child=Button(
                             text="获取数据（模拟 2 秒）",
-                            type=ComponentType.PRIMARY,
+                            type="primary",
                             on_click=on_fetch,
                         ),
-                        loading=loading1,
+                        spinning=loading1,
                         size=20,
                     ),
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text=status1, font_size=14, bold=True),
+                            Text(text=status1, font_size=14, strong=True),
                             SizedBox(height=4),
                             Text(text=result1, font_size=14),
                         ],
@@ -276,16 +275,16 @@ def create_demo_window():
             Divider(),
             SizedBox(height=30),
             # ========== 示例 2：取消任务 ==========
-            Text(text="2  取消任务 — 协作式取消 + 实时进度", font_size=18, bold=True),
+            Text(text="2  取消任务 — 协作式取消 + 实时进度", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="后台任务通过 task.is_cancelled() 检查取消标志，主动退出", type="info", font_size=12),
+            Text(text="后台任务通过 task.is_cancelled() 检查取消标志，主动退出", color="info", font_size=12),
             SizedBox(height=12),
             Column(
                 children=[
                     Row(
                         children=[
                             Text(text="任务状态：", font_size=14),
-                            Text(text=status2, font_size=14, bold=True),
+                            Text(text=status2, font_size=14, strong=True),
                         ],
                         spacing=4,
                         cross_axis_align="center",
@@ -294,31 +293,27 @@ def create_demo_window():
                     Row(
                         children=[
                             Text(text="进度：", font_size=14),
-                            Text(text=create_memo(lambda: f"{progress2():.0f}%"), font_size=14, bold=True),
+                            Text(text=create_memo(lambda: f"{progress2():.0f}%"), font_size=14, strong=True),
                         ],
                         spacing=4,
                         cross_axis_align="center",
                     ),
                     SizedBox(height=4),
-                    Progress(value=progress2, color=Color.from_hex("#409EFF")),
+                    Progress(percent=progress2, stroke_color=Color.from_hex("#409EFF")),
                     SizedBox(height=12),
                     Row(
                         spacing=12,
                         children=[
-                            Spinner(
+                            Spin(
                                 child=Button(
                                     text="开始任务（5 秒）",
-                                    type=ComponentType.PRIMARY,
+                                    type="primary",
                                     on_click=on_start,
                                 ),
-                                loading=loading2,
+                                spinning=loading2,
                                 size=18,
                             ),
-                            Button(
-                                text="取消",
-                                type=ComponentType.ERROR,
-                                on_click=on_cancel,
-                            ),
+                            Button(color='danger', variant='solid', text="取消", on_click=on_cancel),
                         ],
                     ),
                 ],
@@ -328,9 +323,9 @@ def create_demo_window():
             Divider(),
             SizedBox(height=30),
             # ========== 示例 3：错误处理 ==========
-            Text(text="3  错误处理 — on_complete / on_error 分支", font_size=18, bold=True),
+            Text(text="3  错误处理 — on_complete / on_error 分支", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="后台任务抛出的异常通过 on_error 回调安全地回到主线程", type="info", font_size=12),
+            Text(text="后台任务抛出的异常通过 on_error 回调安全地回到主线程", color="info", font_size=12),
             SizedBox(height=12),
             Row(
                 spacing=12,
@@ -339,7 +334,7 @@ def create_demo_window():
                         children=[
                             Text(text="当前状态：", font_size=14),
                             SizedBox(height=4),
-                            Text(text=status3, font_size=14, bold=True),
+                            Text(text=status3, font_size=14, strong=True),
                             SizedBox(height=4),
                             Text(text=error3, font_size=12),
                         ],
@@ -351,31 +346,19 @@ def create_demo_window():
             Row(
                 spacing=12,
                 children=[
-                    Spinner(
-                        child=Button(
-                            text="成功任务",
-                            type=ComponentType.SUCCESS,
-                            on_click=on_success,
-                        ),
-                        loading=loading3,
+                    Spin(
+                        child=Button(color='success', variant='solid', text="成功任务", on_click=on_success),
+                        spinning=loading3,
                         size=16,
                     ),
-                    Spinner(
-                        child=Button(
-                            text="失败任务",
-                            type=ComponentType.ERROR,
-                            on_click=on_fail,
-                        ),
-                        loading=loading3,
+                    Spin(
+                        child=Button(color='danger', variant='solid', text="失败任务", on_click=on_fail),
+                        spinning=loading3,
                         size=16,
                     ),
-                    Spinner(
-                        child=Button(
-                            text="随机结果",
-                            type=ComponentType.WARNING,
-                            on_click=on_random,
-                        ),
-                        loading=loading3,
+                    Spin(
+                        child=Button(color='warning', variant='solid', text="随机结果", on_click=on_random),
+                        spinning=loading3,
                         size=16,
                     ),
                 ],
@@ -384,27 +367,23 @@ def create_demo_window():
             Divider(),
             SizedBox(height=30),
             # ========== 示例 4：任务状态查询 ==========
-            Text(text="4  任务状态查询 — BackgroundTask 生命周期", font_size=18, bold=True),
+            Text(text="4  任务状态查询 — BackgroundTask 生命周期", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="PENDING → RUNNING → COMPLETED / CANCELLED / FAILED", type="info", font_size=12),
+            Text(text="PENDING → RUNNING → COMPLETED / CANCELLED / FAILED", color="info", font_size=12),
             SizedBox(height=12),
             Row(
                 spacing=12,
                 children=[
-                    Spinner(
+                    Spin(
                         child=Button(
                             text="启动任务（3 秒）",
-                            type=ComponentType.PRIMARY,
+                            type="primary",
                             on_click=on_start_state,
                         ),
-                        loading=loading4,
+                        spinning=loading4,
                         size=18,
                     ),
-                    Button(
-                        text="查询状态",
-                        type=ComponentType.INFO,
-                        on_click=on_check_state,
-                    ),
+                    Button(color='info', variant='solid', text="查询状态", on_click=on_check_state),
                 ],
             ),
             SizedBox(height=8),
@@ -413,10 +392,10 @@ def create_demo_window():
             Divider(),
             SizedBox(height=30),
             # ========== 示例 5：CPU 密集型任务与 UI 响应性 ==========
-            Text(text="5  CPU 密集型任务与 UI 响应性", font_size=18, bold=True),
+            Text(text="5  CPU 密集型任务与 UI 响应性", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="后台计算 500000 以内的所有质数。右侧 Spinner 持续旋转，", type="info", font_size=12),
-            Text(text="证明后台 CPU 密集计算不会阻塞 UI 渲染。", type="info", font_size=12),
+            Text(text="后台计算 500000 以内的所有质数。右侧 Spin 持续旋转，", color="info", font_size=12),
+            Text(text="证明后台 CPU 密集计算不会阻塞 UI 渲染。", color="info", font_size=12),
             SizedBox(height=12),
             Row(
                 children=[
@@ -425,7 +404,7 @@ def create_demo_window():
                             Row(
                                 children=[
                                     Text(text="状态：", font_size=14),
-                                    Text(text=status5, font_size=14, bold=True),
+                                    Text(text=status5, font_size=14, strong=True),
                                 ],
                                 spacing=4,
                                 cross_axis_align="center",
@@ -434,28 +413,26 @@ def create_demo_window():
                             Row(
                                 children=[
                                     Text(text="进度：", font_size=14),
-                                    Text(
-                                        text=create_memo(lambda: f"{cpu_progress():.0f}%"), font_size=14, bold=True
-                                    ),
+                                    Text(text=create_memo(lambda: f"{cpu_progress():.0f}%"), font_size=14, strong=True),
                                 ],
                                 spacing=4,
                                 cross_axis_align="center",
                             ),
                             SizedBox(height=4),
-                            Progress(value=cpu_progress, color=Color.from_hex("#E6A23C")),
+                            Progress(percent=cpu_progress, stroke_color=Color.from_hex("#E6A23C")),
                             SizedBox(height=8),
                             Text(text=cpu_result, font_size=12),
                             SizedBox(height=10),
                             Row(
                                 spacing=12,
                                 children=[
-                                    Spinner(
+                                    Spin(
                                         child=Button(
                                             text="开始质数计算",
-                                            type=ComponentType.PRIMARY,
+                                            type="primary",
                                             on_click=on_start_cpu,
                                         ),
-                                        loading=loading5,
+                                        spinning=loading5,
                                         size=18,
                                     ),
                                 ],
@@ -466,10 +443,10 @@ def create_demo_window():
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text="UI 响应性", font_size=12, bold=True),
+                            Text(text="UI 响应性", font_size=12, strong=True),
                             SizedBox(height=4),
-                            Text(text="这些加载指示器用于", font_size=12, type="info"),
-                            Text(text="验证 UI 不卡顿：", font_size=12, type="info"),
+                            Text(text="这些加载指示器用于", font_size=12, color="info"),
+                            Text(text="验证 UI 不卡顿：", font_size=12, color="info"),
                             SizedBox(height=6),
                             Row(
                                 spacing=12,
@@ -477,9 +454,9 @@ def create_demo_window():
                                 children=[
                                     Column(
                                         children=[
-                                            Text(text="Spinner", font_size=10),
+                                            Text(text="Spin", font_size=10),
                                             SizedBox(height=4),
-                                            SizedBox(width=24, height=24, child=Spinner(color=Color.from_hex("#409EFF"))),
+                                            SizedBox(width=24, height=24, child=Spin(color=Color.from_hex("#409EFF"))),
                                         ],
                                         spacing=0,
                                         cross_axis_align="center",
@@ -505,9 +482,9 @@ def create_demo_window():
                                 ],
                             ),
                             SizedBox(height=8),
-                            Text(text="点击上方按钮后", font_size=12, type="info"),
-                            Text(text="观察加载动画是否", font_size=12, type="info"),
-                            Text(text="仍在流畅运行", font_size=12, type="info"),
+                            Text(text="点击上方按钮后", font_size=12, color="info"),
+                            Text(text="观察加载动画是否", font_size=12, color="info"),
+                            Text(text="仍在流畅运行", font_size=12, color="info"),
                         ],
                         spacing=1,
                         cross_axis_align="center",

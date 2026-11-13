@@ -12,7 +12,7 @@ from .._metrics import progress_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize
+from ..enums import ComponentSize, ProgressType
 
 
 class Progress(Component):
@@ -27,46 +27,65 @@ class Progress(Component):
     - 支持显示百分比文字
 
     用法：
-        progress = Progress(value=60)
-        progress = Progress(value=0.8, type="circle")
+        progress = Progress(percent=60)
+        progress = Progress(percent=80, type="circle")
         progress = Progress(indeterminate=True)
     """
 
     # ── 声明式属性（reactive_attr）──
-    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
-    max_value: float = reactive_attr(default=100, invalidates="repaint")
-    indeterminate = reactive_attr(default=False, invalidates="repaint")
-    circle = reactive_attr(default=False, invalidates="layout")
-    show_text = reactive_attr(default=False, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    track_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
+    type = reactive_attr(default=ProgressType.LINE, invalidates="layout", enum=ProgressType)
+    show_info = reactive_attr(default=True, invalidates="layout")
+    stroke_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    rail_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     stroke_width: Optional[int] = reactive_attr(default=None, invalidates="repaint")
     bar_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     circle_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
 
-    # value 保留手写 property：setter 含范围钳制（0~100）逻辑
-    _value: float
+    # percent/indeterminate 保留手写 property：percent 钳制 0~100；圆形不确定组合明确拒绝
+    _percent: float
+    _indeterminate: bool
 
     @property
-    def value(self) -> float:
-        return self._value
+    def percent(self) -> float:
+        """进度百分比（0–100，AntD 语义；默认 0）。"""
+        return self._percent
 
-    @value.setter
-    def value(self, val: float):
-        self._value = max(0, min(100, val))
+    @percent.setter
+    def percent(self, val: float):
+        converted = max(0.0, min(100.0, float(val)))
+        if self._percent == converted:
+            return
+        self._percent = converted
+        self.request_repaint()
+
+    @property
+    def indeterminate(self) -> bool:
+        """线性不确定进度（原生扩展；不支持环形）。"""
+        return self._indeterminate
+
+    @indeterminate.setter
+    def indeterminate(self, value: bool):
+        value = bool(value)
+        if value and self.type is ProgressType.CIRCLE:
+            raise ValueError("Progress 不支持 type=circle 与 indeterminate=True 的组合")
+        if self._indeterminate == value:
+            return
+        self._indeterminate = value
+        if self._is_mounted:
+            self._start_animation() if value else self._stop_animation()
         self.request_repaint()
 
     def __init__(
         self,
-        value: float = 0,
-        max_value: float = 100,
+        percent: float = 0,
+        type: Union[ProgressType, str] = ProgressType.LINE,
         indeterminate: bool = False,
-        circle: bool = False,
-        show_text: bool = False,
-        color: Optional[Color] = None,
-        track_color: Optional[Color] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        show_info: bool = True,
+        stroke_color: Optional[Color] = None,
+        rail_color: Optional[Color] = None,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         stroke_width: Optional[int] = None,
         bar_height: Optional[int] = None,
         circle_size: Optional[int] = None,
@@ -75,13 +94,12 @@ class Progress(Component):
     ):
         """
         Args:
-            value: 当前进度值
-            max_value: 最大值
-            indeterminate: 是否为不确定进度模式（动画）
-            circle: 是否为环形进度条
-            show_text: 是否显示百分比文字
-            color: 进度条颜色（None 时使用主题主色）
-            track_color: 轨道颜色（None 时使用主题 fill_secondary）
+            percent: 进度百分比（0–100）
+            type: 形态（line/circle）
+            indeterminate: 是否为不确定进度模式（仅线性；圆形不支持）
+            show_info: 是否显示百分比文字
+            stroke_color: 进度条颜色（None 时使用主题主色）
+            rail_color: 轨道颜色（None 时使用主题 fill_secondary）
             stroke_width: 环形进度条的线条宽度（None 自动计算）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定条高/环形尺寸的默认值
             bar_height: 线性进度条高度（None 使用 size 档位默认值）
@@ -90,13 +108,14 @@ class Progress(Component):
         """
         super().__init__(**kwargs)
 
-        self.value = value
+        self._percent = 0.0
+        self._indeterminate = False
+        self.type = self.convert_enum(type, ProgressType)
+        self.percent = percent
         self.indeterminate = indeterminate
-        self.circle = circle
-        self.show_text = show_text
-        self.color = color
-        self.max_value = max_value
-        self.track_color = track_color
+        self.show_info = show_info
+        self.stroke_color = stroke_color
+        self.rail_color = rail_color
         self.size = self.convert_enum(size, ComponentSize)
         self.stroke_width = stroke_width
         self.bar_height = bar_height
@@ -108,12 +127,12 @@ class Progress(Component):
     @property
     def effective_color(self) -> Color:
         """最终生效的进度条颜色（用户值优先于默认主色）。"""
-        return resolve_color(self.color, default_token="primary")
+        return resolve_color(self.stroke_color, default_token="primary")
 
     @property
     def effective_track_color(self) -> Color:
         """最终生效的轨道颜色（用户值优先于默认值，antd 语义为 fill 系列）。"""
-        return resolve_color(self.track_color, default_token="fill_secondary")
+        return resolve_color(self.rail_color, default_token="fill_secondary")
 
     @property
     def effective_bar_height(self) -> int:
@@ -135,12 +154,6 @@ class Progress(Component):
         if self.font_size is not None:
             return self.font_size
         return theme_manager.current_theme.font_size_base
-
-    @property
-    def percentage(self) -> float:
-        if self.max_value <= 0:
-            return 0
-        return (self._value / self.max_value) * 100
 
     def mount(self):
         super().mount()
@@ -176,13 +189,13 @@ class Progress(Component):
         return self._animation_active and self.visible
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self.circle:
+        if self.type is ProgressType.CIRCLE:
             s = self.effective_circle_size
             return (s, s)
         else:
             w = 200
             h = self.effective_bar_height
-            if self.show_text:
+            if self.show_info:
                 h = max(h, self.effective_font_size + 4)
             return (w, h)
 
@@ -193,7 +206,7 @@ class Progress(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self.circle:
+        if self.type is ProgressType.CIRCLE:
             self._render_circle(context)
         else:
             self._render_bar(context)
@@ -223,7 +236,7 @@ class Progress(Component):
                 radius=r,
             )
         else:
-            pct = self.percentage / 100
+            pct = self.percent / 100
             fill_width = max(0, self.width * pct)
             if fill_width > 0:
                 fill_rect = Rect(0, bar_y, fill_width, bar_h)
@@ -234,8 +247,8 @@ class Progress(Component):
                     radius=r,
                 )
 
-        if self.show_text and not self.indeterminate:
-            pct_text = f"{self.percentage:.0f}%"
+        if self.show_info and not self.indeterminate:
+            pct_text = f"{self.percent:.0f}%"
             font = Font(size=self.effective_font_size, weight=400)
             text_color = theme_manager.current_theme.text
 
@@ -264,7 +277,7 @@ class Progress(Component):
         )
 
         if not self.indeterminate:
-            pct = self.percentage / 100
+            pct = self.percent / 100
             start_angle = -90
             sweep_angle = 360 * pct
 
@@ -277,8 +290,8 @@ class Progress(Component):
                 stroke,
             )
 
-        if self.show_text and not self.indeterminate:
-            pct_text = f"{self.percentage:.0f}%"
+        if self.show_info and not self.indeterminate:
+            pct_text = f"{self.percent:.0f}%"
             font = Font(size=max(10, size // 5), weight=700)
             text_color = theme_manager.current_theme.text
 

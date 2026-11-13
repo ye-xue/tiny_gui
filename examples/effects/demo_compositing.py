@@ -73,18 +73,14 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="静态效果包装器演示", font_size=24, bold=True),
+            Text(text="静态效果包装器演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text="Opacity / Transform / ClipRect 在渲染层应用效果，子组件无需改动",
-                type="info",
-                font_size=14,
-            ),
+            Text(text="Opacity / Transform / ClipRect 在渲染层应用效果，子组件无需改动", color="info", font_size=14),
             SizedBox(height=30),
             # ═══ 节 1: Opacity ═══
-            Text(text="1  Opacity 透明度", font_size=18, bold=True),
+            Text(text="1  Opacity 透明度", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="对子组件应用统一透明度（0.0 完全透明 ~ 1.0 完全不透明）", type="info", font_size=12),
+            Text(text="对子组件应用统一透明度（0.0 完全透明 ~ 1.0 完全不透明）", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -100,20 +96,20 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="降低透明度", on_click=lambda: adjust_opacity(-0.1)),
+                    Button(text="降低透明度", on_click=lambda e: adjust_opacity(-0.1)),
                     SizedBox(width=10),
-                    Button(text="提高透明度", on_click=lambda: adjust_opacity(0.1)),
+                    Button(text="提高透明度", on_click=lambda e: adjust_opacity(0.1)),
                     SizedBox(width=10),
-                    Text(text=opacity_label, type="primary", font_size=14),
+                    Text(text=opacity_label, color="primary", font_size=14),
                 ]
             ),
             SizedBox(height=10),
             opacity_box,
             SizedBox(height=30),
             # ═══ 节 2: Transform ═══
-            Text(text="2  Transform 变换", font_size=18, bold=True),
+            Text(text="2  Transform 变换", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="平移 / 旋转 / 缩放，变换原点为组件中心", type="info", font_size=12),
+            Text(text="平移 / 旋转 / 缩放，变换原点为组件中心", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -127,18 +123,18 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="旋转 -15°", on_click=lambda: spin(-15)),
+                    Button(text="旋转 -15°", on_click=lambda e: spin(-15)),
                     SizedBox(width=10),
-                    Button(text="旋转 +15°", on_click=lambda: spin(15)),
+                    Button(text="旋转 +15°", on_click=lambda e: spin(15)),
                     SizedBox(width=10),
-                    Text(text=rotation_label, type="primary", font_size=14),
+                    Text(text=rotation_label, color="primary", font_size=14),
                 ]
             ),
             SizedBox(height=30),
             # ═══ 节 3: ClipRect ═══
-            Text(text="3  ClipRect 裁剪", font_size=18, bold=True),
+            Text(text="3  ClipRect 裁剪", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="将超出自身边界的内容裁剪掉（下方固定高度容器内有 6 行内容，超出部分被裁剪）", type="info", font_size=12),
+            Text(text="将超出自身边界的内容裁剪掉（下方固定高度容器内有 6 行内容，超出部分被裁剪）", color="info", font_size=12),
             SizedBox(height=15),
             SizedBox(
                 width=320,
@@ -156,7 +152,7 @@ def create_demo_window():
                             SizedBox(height=4),
                             Text(text="第 5 行 - 可能被裁剪", type="warning", font_size=14),
                             SizedBox(height=4),
-                            Text(text="第 6 行 - 通常被裁剪", type="error", font_size=14),
+                            Text(text="第 6 行 - 通常被裁剪", color="danger", font_size=14),
                         ],
                     ),
                 ),

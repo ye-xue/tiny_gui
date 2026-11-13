@@ -6,104 +6,99 @@ Tag 标签组件完整功能演示
 """
 
 from tiny_gui.ui import Column, ComponentSize, ListView, Row, SizedBox, Tag, Text, Window
-from tiny_gui.ui.enums import ComponentType
 
 
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Tag 标签组件完整演示", font_size=24, bold=True),
+            Text(text="Tag 标签组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示多种类型、尺寸、可关闭、自定义颜色等效果", type="info", font_size=14),
+            Text(text="展示多种类型、尺寸、可关闭、自定义颜色等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础标签类型", font_size=18, bold=True),
+            Text(text="1  基础标签类型", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="六种预设类型", type="info", font_size=12),
+            Text(text="六种预设类型", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Tag(text="Default", type=ComponentType.DEFAULT),
+                    Tag(text="Default", color=None),
                     SizedBox(width=10),
-                    Tag(text="Primary", type=ComponentType.PRIMARY),
+                    Tag(text="Primary", color="primary"),
                     SizedBox(width=10),
-                    Tag(text="Success", type=ComponentType.SUCCESS),
+                    Tag(text="Success", color="success"),
                     SizedBox(width=10),
-                    Tag(text="Warning", type=ComponentType.WARNING),
+                    Tag(text="Warning", color="warning"),
                     SizedBox(width=10),
-                    Tag(text="Error", type=ComponentType.ERROR),
+                    Tag(text="Error", color="danger"),
                     SizedBox(width=10),
-                    Tag(text="Info", type=ComponentType.INFO),
+                    Tag(text="Info", color="info"),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  不同尺寸（size 参数）", font_size=18, bold=True),
+            Text(text="2  不同尺寸（size 参数）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="size 三档尺寸由主题 token 驱动（tag_height/font_size/padding_x）；具体值优先于 size",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="size 三档尺寸由主题 token 驱动（tag_height/font_size/padding_x）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Tag(text="Small", type=ComponentType.PRIMARY, size="small"),
+                    Tag(text="Small", color="primary", size="small"),
                     SizedBox(width=10),
-                    Tag(text="Default", type=ComponentType.PRIMARY),
+                    Tag(text="Default", color="primary"),
                     SizedBox(width=10),
-                    Tag(text="Large", type=ComponentType.PRIMARY, size=ComponentSize.LARGE),
+                    Tag(text="Large", color="primary", size=ComponentSize.LARGE),
                     SizedBox(width=10),
                     # 具体值优先于 size 档位（§17）：档位 large 的字号 + 覆盖高度
-                    Tag(text="Large + height=32", type=ComponentType.PRIMARY, size="large", height=32),
+                    Tag(text="Large + height=32", color="primary", size="large", height=32),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="3  可关闭标签", font_size=18, bold=True),
+            Text(text="3  可关闭标签", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="closable=True 显示关闭按钮", type="info", font_size=12),
+            Text(text="closable=True 显示关闭按钮", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Tag(text="可关闭", type=ComponentType.PRIMARY, closable=True),
+                    Tag(text="可关闭", color="primary", closable=True),
                     SizedBox(width=10),
-                    Tag(text="可关闭", type=ComponentType.SUCCESS, closable=True),
+                    Tag(text="可关闭", color="success", closable=True),
                     SizedBox(width=10),
-                    Tag(text="可关闭", type=ComponentType.WARNING, closable=True),
+                    Tag(text="可关闭", color="warning", closable=True),
                     SizedBox(width=10),
-                    Tag(text="可关闭", type=ComponentType.ERROR, closable=True),
+                    Tag(text="可关闭", color="danger", closable=True),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="4  标签组合场景", font_size=18, bold=True),
+            Text(text="4  标签组合场景", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="常见使用场景", type="info", font_size=12),
+            Text(text="常见使用场景", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="文章标签：", font_size=14, bold=True),
+                    Text(text="文章标签：", font_size=14, strong=True),
                     SizedBox(height=8),
                     Row(
                         children=[
-                            Tag(text="Python", type=ComponentType.PRIMARY),
+                            Tag(text="Python", color="primary"),
                             SizedBox(width=6),
-                            Tag(text="GUI", type=ComponentType.SUCCESS),
+                            Tag(text="GUI", color="success"),
                             SizedBox(width=6),
-                            Tag(text="教程", type=ComponentType.WARNING),
+                            Tag(text="教程", color="warning"),
                             SizedBox(width=6),
-                            Tag(text="开源", type=ComponentType.INFO),
+                            Tag(text="开源", color="info"),
                         ]
                     ),
                     SizedBox(height=15),
-                    Text(text="状态标签：", font_size=14, bold=True),
+                    Text(text="状态标签：", font_size=14, strong=True),
                     SizedBox(height=8),
                     Row(
                         children=[
-                            Tag(text="进行中", type=ComponentType.PRIMARY),
+                            Tag(text="进行中", color="primary"),
                             SizedBox(width=6),
-                            Tag(text="已完成", type=ComponentType.SUCCESS),
+                            Tag(text="已完成", color="success"),
                             SizedBox(width=6),
-                            Tag(text="待审核", type=ComponentType.WARNING),
+                            Tag(text="待审核", color="warning"),
                             SizedBox(width=6),
-                            Tag(text="已拒绝", type=ComponentType.ERROR),
+                            Tag(text="已拒绝", color="danger"),
                         ]
                     ),
                 ],

@@ -1,6 +1,6 @@
-"""VirtualTable 组合场景回归测试基线（TODO VT0–VT18）
+"""Table 组合场景回归测试基线（TODO VT0–VT18）
 
-本文件固化 VirtualTable 只读代码审查中发现的缺陷，覆盖审查时单功能测试
+本文件固化 Table 只读代码审查中发现的缺陷，覆盖审查时单功能测试
 触及不到的组合场景：筛选×排序、真实事件分发、冻结列×水平滚动、可见列区间、
 带 summary 的 layout、动态行高×编辑、AUTO 列宽×编辑、Enter 提交事件链。
 
@@ -15,7 +15,7 @@ import pytest
 
 from tiny_gui.core.events import EventType, KeyEvent, MouseEvent, MouseInputEvent
 from tiny_gui.ui import BoxConstraints
-from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
+from tiny_gui.ui.display.virtual_table import Table, TableColumn
 from tiny_gui.ui.enums import ScrollbarMode, TableColumnWidthMode, TableSelectMode
 
 VT_FIXED = {
@@ -46,7 +46,7 @@ def pending(vt):
 
 
 def _cols(n, width=100, **kwargs):
-    return [TableColumn(key=f"c{i}", title=f"c{i}", width=width, **kwargs) for i in range(n)]
+    return [TableColumn(data_index=f"c{i}", title=f"c{i}", width=width, **kwargs) for i in range(n)]
 
 
 def _rows(n, n_cols=1, value="x"):
@@ -60,8 +60,8 @@ class TestVT0Regressions:
     @pending("VT1")
     def test_vt0_1_filter_with_sort_uses_single_mapping(self):
         """VT1：降序 + 筛选后显示行仍应是通过筛选的记录"""
-        cols = [TableColumn(key="n", title="n", width=100)]
-        t = VirtualTable(columns=cols, records=[{"n": c} for c in "ABCD"])
+        cols = [TableColumn(data_index="n", title="n", width=100)]
+        t = Table(columns=cols, data_source=[{"n": c} for c in "ABCD"])
         t._toggle_sort("n")  # asc
         t._toggle_sort("n")  # desc -> [3, 2, 1, 0]
         assert t._sorted_indices == [3, 2, 1, 0]
@@ -74,19 +74,21 @@ class TestVT0Regressions:
     @pending("VT3")
     def test_vt0_2_wheel_event_registered_once(self):
         """VT3：真实事件分发下一次滚轮只走一格（40）"""
-        t = VirtualTable(columns=_cols(3), records=_rows(100, 3), scrollbar_mode=ScrollbarMode.NEVER)
+        t = Table(columns=_cols(3), data_source=_rows(100, 3), scrollbar_mode=ScrollbarMode.NEVER)
         t.layout(BoxConstraints.tight(500, 300))
         assert t.max_scroll > 40
         evt = MouseInputEvent(EventType.MOUSE_WHEEL, MouseEvent(x=200, y=150, wheel_delta=-120))
         t.handle_event(evt)
-        cb_count = len(t._event_callbacks.get(EventType.MOUSE_WHEEL, []))
+        cb_count = len(
+            [cb for cb in t._event_callbacks.get(EventType.MOUSE_WHEEL, []) if not getattr(cb, "_is_convenience_handler", False)]
+        )
         assert cb_count == 1, f"MOUSE_WHEEL 回调数={cb_count}，期望 1"
         assert t.scroll_offset == 40, f"实际 scroll_offset={t.scroll_offset}，期望 40"
 
     @pending("VT5")
     def test_vt0_3_frozen_col_hit_after_horizontal_scroll(self):
         """VT5：水平滚动后点击冻结列区域应命中冻结列"""
-        t = VirtualTable(columns=_cols(20), records=_rows(10, 20), frozen_col_count=1)
+        t = Table(columns=_cols(20), data_source=_rows(10, 20), frozen_col_count=1)
         t.layout(BoxConstraints.tight(500, 300))
         t._h_max_scroll = 1500
         t._h_scroll_offset = 60
@@ -95,8 +97,8 @@ class TestVT0Regressions:
     @pending("VT6")
     def test_vt0_4_visible_col_range_uses_absolute_baseline(self):
         """VT6：水平偏移 500 时可见列区间应约为 (3, 11)（含 overscan=2）"""
-        t = VirtualTable(
-            columns=_cols(20), records=_rows(10, 20), overscan_count=2, scrollbar_mode=ScrollbarMode.NEVER
+        t = Table(
+            columns=_cols(20), data_source=_rows(10, 20), overscan_count=2, scrollbar_mode=ScrollbarMode.NEVER
         )
         t.layout(BoxConstraints.tight(500, 300))
         t._h_max_scroll = 1500
@@ -108,9 +110,9 @@ class TestVT0Regressions:
     @pending("VT7")
     def test_vt0_5_summary_height_counts_in_preferred_size(self):
         """VT7：带汇总行时不应凭空产生垂直滚动，3 行应全部可见"""
-        t = VirtualTable(
+        t = Table(
             columns=_cols(1),
-            records=_rows(3),
+            data_source=_rows(3),
             summary={"height": 40, "cells": {}},
             scrollbar_mode=ScrollbarMode.NEVER,
         )
@@ -122,9 +124,9 @@ class TestVT0Regressions:
     @pending("VT8")
     def test_vt0_6_dynamic_row_height_invalidated_by_edit(self):
         """VT8：依赖单元格内容的动态行高在写入后应重算"""
-        t = VirtualTable(
+        t = Table(
             columns=_cols(1),
-            records=[{"c0": "x"}],
+            data_source=[{"c0": "x"}],
             row_height_func=lambda r, i: 40.0 if r["c0"] == "x" else 100.0,
         )
         assert t._get_row_height_at(0) == 40.0
@@ -135,8 +137,8 @@ class TestVT0Regressions:
     @pending("VT9")
     def test_vt0_7_auto_col_width_invalidated_by_edit(self):
         """VT9：AUTO 列内容变长后内容宽应重新估算"""
-        col = TableColumn(key="c0", title="c0", width_mode=TableColumnWidthMode.AUTO)
-        t = VirtualTable(columns=[col], records=[{"c0": "x"} for _ in range(5)])
+        col = TableColumn(data_index="c0", title="c0", width_mode=TableColumnWidthMode.AUTO)
+        t = Table(columns=[col], data_source=[{"c0": "x"} for _ in range(5)])
         before = t._estimate_content_width(col)
         assert before == 60, f"初始内容宽={before}，期望 60"
         t.set_cell_value(0, 0, "A" * 200)
@@ -146,8 +148,8 @@ class TestVT0Regressions:
     @pending("VT4")
     def test_vt0_8_enter_submit_does_not_reopen_editor(self):
         """VT4：编辑器 on_submit 后同一 KEY_DOWN 冒泡不应重开编辑器"""
-        col = TableColumn(key="c0", title="c0", width=100, editable=True)
-        t = VirtualTable(columns=[col], records=[{"c0": "x"}])
+        col = TableColumn(data_index="c0", title="c0", width=100, editable=True)
+        t = Table(columns=[col], data_source=[{"c0": "x"}])
         t.layout(BoxConstraints.tight(300, 200))
         t._focused_cell = (0, 0)
         t._start_editing(0, 0)
@@ -172,9 +174,9 @@ class TestVT0Regressions:
 class TestVT1SingleMapping:
     def _table(self, **kwargs):
         cols = [
-            TableColumn(key="id", title="id", width=60),
-            TableColumn(key="n", title="n", width=100, sortable=True),
-            TableColumn(key="v", title="v", width=80, sortable=True, filter_func=lambda val, f: val >= f),
+            TableColumn(data_index="id", title="id", width=60),
+            TableColumn(data_index="n", title="n", width=100, sorter=True),
+            TableColumn(data_index="v", title="v", width=80, sorter=True, on_filter=lambda filter_val, record: record["v"] >= filter_val),
         ]
         data = [
             {"id": 1, "n": "A", "v": 3},
@@ -182,7 +184,7 @@ class TestVT1SingleMapping:
             {"id": 3, "n": "C", "v": 2},
             {"id": 4, "n": "D", "v": 4},
         ]
-        return VirtualTable(columns=cols, records=data, row_key="id", **kwargs)
+        return Table(columns=cols, data_source=data, row_key="id", **kwargs)
 
     @staticmethod
     def _names(t):
@@ -232,7 +234,7 @@ class TestVT1SingleMapping:
 
     def test_row_builder_mode_keeps_identity_mapping(self):
         """懒构建模式下排序/筛选不可用，但不应改变恒等映射"""
-        t = VirtualTable(columns=_cols(1), row_count=3, row_builder=lambda i: {"c0": i})
+        t = Table(columns=_cols(1), row_count=3, row_builder=lambda i: {"c0": i})
         assert t._get_total_row_count() == 3
         assert [t._get_row_data(i)["c0"] for i in range(3)] == [0, 1, 2]
         t._toggle_sort("c0")
@@ -248,8 +250,8 @@ class TestVT1SingleMapping:
 class TestVT2NonStringFilterValue:
     def _table(self, **kwargs):
         cols = [
-            TableColumn(key="n", title="n", width=80),
-            TableColumn(key="v", title="v", width=100),
+            TableColumn(data_index="n", title="n", width=80),
+            TableColumn(data_index="v", title="v", width=100),
         ]
         data = [
             {"n": "a", "v": 9},
@@ -258,7 +260,7 @@ class TestVT2NonStringFilterValue:
             {"n": "d", "v": None},
             {"n": "e", "v": 0},
         ]
-        return VirtualTable(columns=cols, records=data, **kwargs)
+        return Table(columns=cols, data_source=data, **kwargs)
 
     @staticmethod
     def _names(t):
@@ -303,11 +305,12 @@ class TestVT2NonStringFilterValue:
         """filter_func 分支必须透传原始筛选值（不做 str 转换）"""
         received = []
         col = TableColumn(
-            key="v",
+            data_index="v",
             title="v",
-            filter_func=lambda val, f: received.append(type(f)) or (isinstance(val, (int, float)) and val >= f),
+            on_filter=lambda filter_val, record: received.append(type(filter_val))
+            or (isinstance(record.get("v"), (int, float)) and record["v"] >= filter_val),
         )
-        t = VirtualTable(columns=[col], records=[{"v": 1}, {"v": 3}, {"v": 5}])
+        t = Table(columns=[col], data_source=[{"v": 1}, {"v": 3}, {"v": 5}], row_key=None)
         t.set_filter("v", 3)
         assert t._get_total_row_count() == 2
         assert received and received[0] is int, f"filter_func 收到的类型={received[:1]}"
@@ -319,7 +322,7 @@ class TestVT2NonStringFilterValue:
 class TestVT3WheelSingleRegistration:
     @staticmethod
     def _table():
-        t = VirtualTable(columns=_cols(3), records=_rows(100, 3), scrollbar_mode=ScrollbarMode.NEVER)
+        t = Table(columns=_cols(3), data_source=_rows(100, 3), scrollbar_mode=ScrollbarMode.NEVER)
         t.layout(BoxConstraints.tight(500, 300))
         return t
 
@@ -329,7 +332,11 @@ class TestVT3WheelSingleRegistration:
 
     def test_vertical_wheel_advances_one_notch(self):
         t = self._table()
-        callbacks = t._event_callbacks.get(EventType.MOUSE_WHEEL, [])
+        callbacks = [
+            cb
+            for cb in t._event_callbacks.get(EventType.MOUSE_WHEEL, [])
+            if not getattr(cb, "_is_convenience_handler", False)
+        ]
         assert len(callbacks) == 1, f"MOUSE_WHEEL 回调数={len(callbacks)}，期望 1"
         t.handle_event(self._wheel(wheel_delta=-120))
         assert t.scroll_offset == 40, f"一次滚轮 scroll_offset={t.scroll_offset}，期望 40"
@@ -373,8 +380,8 @@ class _KeyEvt:
 
 
 def _editable_table():
-    col = TableColumn(key="c0", title="c0", width=100, editable=True)
-    t = VirtualTable(columns=[col], records=[{"c0": "x"}])
+    col = TableColumn(data_index="c0", title="c0", width=100, editable=True)
+    t = Table(columns=[col], data_source=[{"c0": "x"}])
     t.layout(BoxConstraints.tight(300, 200))
     t._focused_cell = (0, 0)
     return t
@@ -425,7 +432,7 @@ class _MoveEvt:
 class TestVT5FrozenColumnCoordinates:
     @staticmethod
     def _table(frozen, offset, cols=6):
-        t = VirtualTable(columns=_cols(cols), records=_rows(3, cols), frozen_col_count=frozen)
+        t = Table(columns=_cols(cols), data_source=_rows(3, cols), frozen_col_count=frozen)
         t.layout(BoxConstraints.tight(500, 300))
         t._h_max_scroll = (cols - 3) * 100
         t._h_scroll_offset = offset
@@ -484,10 +491,10 @@ class TestVT6VisibleColRange:
     def _table(widths, h_offset, overscan=2, viewport=500, hidden=()):
         cols = []
         for i, w in enumerate(widths):
-            cols.append(TableColumn(key=f"c{i}", title=f"c{i}", width=w, visible=i not in hidden))
-        t = VirtualTable(
+            cols.append(TableColumn(data_index=f"c{i}", title=f"c{i}", width=w, visible=i not in hidden))
+        t = Table(
             columns=cols,
-            records=[{f"c{i}": "x" for i in range(len(cols))}],
+            data_source=[{f"c{i}": "x" for i in range(len(cols))}],
             overscan_count=overscan,
             scrollbar_mode=ScrollbarMode.NEVER,
         )
@@ -538,8 +545,8 @@ class TestVT6VisibleColRange:
 
     def test_frozen_range_starts_after_frozen_columns(self):
         widths = [100] * 20
-        t = VirtualTable(
-            columns=_cols(20), records=_rows(3, 20), frozen_col_count=2, overscan_count=2
+        t = Table(
+            columns=_cols(20), data_source=_rows(3, 20), frozen_col_count=2, overscan_count=2
         )
         t.layout(BoxConstraints.tight(500, 300))
         t._h_max_scroll = 1500
@@ -555,7 +562,7 @@ class TestVT6VisibleColRange:
 class TestVT7SummaryHeight:
     @staticmethod
     def _table(summary, cols=1, rows=3, **kwargs):
-        t = VirtualTable(columns=_cols(cols), records=_rows(rows, cols), summary=summary, **kwargs)
+        t = Table(columns=_cols(cols), data_source=_rows(rows, cols), summary=summary, **kwargs)
         t.layout(BoxConstraints.loose(500, 600))
         return t
 
@@ -588,9 +595,9 @@ class TestVT7SummaryHeight:
         self._assert_summary_not_overlapped(t)
 
     def test_summary_with_dynamic_row_height(self):
-        t = VirtualTable(
+        t = Table(
             columns=_cols(1),
-            records=[{"c0": "x"} for _ in range(3)],
+            data_source=[{"c0": "x"} for _ in range(3)],
             summary={"height": 40, "cells": {}},
             row_height_func=lambda r, i: 30.0 + i * 10,
             scrollbar_mode=ScrollbarMode.NEVER,
@@ -607,12 +614,13 @@ class TestVT7SummaryHeight:
 class TestVT8DynamicRowHeightInvalidation:
     @staticmethod
     def _table(rows=3):
-        col = TableColumn(key="c0", title="c0", width=100, editable=True)
-        return VirtualTable(
+        col = TableColumn(data_index="c0", title="c0", width=100, editable=True)
+        return Table(
             columns=[col],
-            records=[{"c0": "x"} for _ in range(rows)],
+            data_source=[{"c0": "x"} for _ in range(rows)],
             row_height_func=lambda r, i: 40.0 if r["c0"] == "x" else 100.0,
             scrollbar_mode=ScrollbarMode.NEVER,
+            row_key=None,
         )
 
     @staticmethod
@@ -677,8 +685,8 @@ class TestVT8DynamicRowHeightInvalidation:
 class TestVT9ContentWidthInvalidation:
     @staticmethod
     def _table(rows=5, **kwargs):
-        col = TableColumn(key="c0", title="c0", width_mode=TableColumnWidthMode.AUTO, editable=True)
-        t = VirtualTable(columns=[col], records=[{"c0": "x"} for _ in range(rows)], **kwargs)
+        col = TableColumn(data_index="c0", title="c0", width_mode=TableColumnWidthMode.AUTO, editable=True)
+        t = Table(columns=[col], data_source=[{"c0": "x"} for _ in range(rows)], **kwargs)
         t.layout(BoxConstraints.tight(500, 300))
         return t
 
@@ -695,7 +703,7 @@ class TestVT9ContentWidthInvalidation:
     def test_data_replacement_recomputes_width(self):
         t = self._table()
         assert self._width(t) == 60
-        t.records = [{"c0": "A" * 200} for _ in range(5)]
+        t.data_source = [{"c0": "A" * 200} for _ in range(5)]
         assert self._width(t) > 60
 
     def test_paste_recomputes_width(self, monkeypatch):
@@ -720,7 +728,7 @@ class TestVT9ContentWidthInvalidation:
         self._width(t)
         assert t._col_content_width_cache
         version = t._content_version
-        t.columns = [TableColumn(key="c0", title="c0", width_mode=TableColumnWidthMode.AUTO)]
+        t.columns = [TableColumn(data_index="c0", title="c0", width_mode=TableColumnWidthMode.AUTO)]
         assert t._content_version > version
         assert not t._col_content_width_cache
         self._width(t)
@@ -769,9 +777,9 @@ def _use_internal_clipboard(monkeypatch):
 class TestVT10AtomicPasteUndo:
     @staticmethod
     def _table():
-        cols = [TableColumn(key=f"c{i}", title=f"c{i}", width=80, editable=True) for i in range(3)]
+        cols = [TableColumn(data_index=f"c{i}", title=f"c{i}", width=80, editable=True) for i in range(3)]
         data = [{f"c{i}": f"r{r}c{i}" for i in range(3)} for r in range(4)]
-        t = VirtualTable(columns=cols, records=data, select_mode=TableSelectMode.CELL)
+        t = Table(columns=cols, data_source=data, select_mode=TableSelectMode.CELL, row_key=None)
         t.layout(BoxConstraints.tight(500, 300))
         t._focused_cell = (0, 0)
         return t
@@ -818,9 +826,9 @@ class TestVT10AtomicPasteUndo:
 class TestVT11EditorReentry:
     @staticmethod
     def _table():
-        cols = [TableColumn(key=f"c{i}", title=f"c{i}", width=80, editable=True) for i in range(3)]
+        cols = [TableColumn(data_index=f"c{i}", title=f"c{i}", width=80, editable=True) for i in range(3)]
         data = [{f"c{i}": f"v{i}" for i in range(3)}]
-        t = VirtualTable(columns=cols, records=data, select_mode=TableSelectMode.CELL)
+        t = Table(columns=cols, data_source=data, select_mode=TableSelectMode.CELL, row_key=None)
         t.layout(BoxConstraints.tight(400, 200))
         return t
 
@@ -869,11 +877,11 @@ class TestVT11EditorReentry:
 
 class TestVT12NoneSortAndEmptyNavigation:
     @staticmethod
-    def _table(records=None):
-        col = TableColumn(key="v", title="v", width=100, sortable=True)
-        if records is None:
-            records = [{"v": None}, {"v": 3}, {"v": 1}]
-        return VirtualTable(columns=[col], records=records)
+    def _table(data_source=None):
+        col = TableColumn(data_index="v", title="v", width=100, sorter=True)
+        if data_source is None:
+            data_source = [{"v": None}, {"v": 3}, {"v": 1}]
+        return Table(columns=[col], data_source=data_source, row_key=None)
 
     @staticmethod
     def _values(t):
@@ -887,13 +895,13 @@ class TestVT12NoneSortAndEmptyNavigation:
         assert self._values(t) == expected, f"实际={self._values(t)}"
 
     def test_empty_table_navigation_clears_focus(self):
-        t = self._table(records=[])
+        t = self._table(data_source=[])
         t._focused_cell = (0, 0)
         t._handle_key_down(_KeyEvt(40, t))
         assert t._focused_cell is None, f"空表焦点实际={t._focused_cell}"
 
     def test_focus_clamped_after_filter_sort_and_clear(self):
-        t = self._table(records=[{"v": i} for i in range(5)])
+        t = self._table(data_source=[{"v": i} for i in range(5)])
         t._focused_cell = (4, 0)
         t.set_filter("v", "1")
         assert t._get_total_row_count() == 1
@@ -906,7 +914,7 @@ class TestVT12NoneSortAndEmptyNavigation:
         assert t._focused_cell is None or 0 <= t._focused_cell[0] < t._get_total_row_count()
 
         t._focused_cell = (0, 0)
-        t.records = []
+        t.data_source = []
         assert t._focused_cell is None, f"清空数据后焦点={t._focused_cell}"
 
 
@@ -917,12 +925,12 @@ class TestVT13SelectionKeyConsistency:
     @staticmethod
     def _table(row_key="id", select_mode=TableSelectMode.ROW):
         cols = [
-            TableColumn(key="id", title="id", width=60),
-            TableColumn(key="code", title="code", width=80),
-            TableColumn(key="n", title="n", width=80),
+            TableColumn(data_index="id", title="id", width=60),
+            TableColumn(data_index="code", title="code", width=80),
+            TableColumn(data_index="n", title="n", width=80),
         ]
         data = [{"id": i, "code": f"k{i}", "n": f"r{i}"} for i in range(3)]
-        return VirtualTable(columns=cols, records=data, row_key=row_key, select_mode=select_mode)
+        return Table(columns=cols, data_source=data, row_key=row_key, select_mode=select_mode)
 
     def test_row_key_change_invalidates_index_and_clears_selection(self):
         t = self._table()
@@ -950,13 +958,13 @@ class TestVT13SelectionKeyConsistency:
         t = self._table(row_key="")
         t.select_cell(0, 0)
         assert t._selected_keys == {0}
-        t.records = [{"id": 99, "code": "new", "n": "NEW"}] + [dict(r) for r in t.records]
+        t.data_source = [{"id": 99, "code": "new", "n": "NEW"}] + [dict(r) for r in t.data_source]
         assert not t._selected_keys, "无稳定 key 时整体替换必须清空选择，避免按位置漂移"
 
     def test_stable_row_key_keeps_selection_after_reorder(self):
         t = self._table()
         t.select_cell(1, 0)
-        t.records = [dict(r) for r in reversed(t.records)]
+        t.data_source = [dict(r) for r in reversed(t.data_source)]
         assert t.get_select_records()[0]["id"] == 1, "有稳定 row_key 时选择应跟随记录"
 
 
@@ -967,11 +975,11 @@ class TestVT14TsvRoundTrip:
     @staticmethod
     def _table(hidden=(), select_mode=TableSelectMode.NONE):
         cols = [
-            TableColumn(key=f"c{i}", title=f"c{i}", width=80, editable=True, visible=i not in hidden)
+            TableColumn(data_index=f"c{i}", title=f"c{i}", width=80, editable=True, visible=i not in hidden)
             for i in range(3)
         ]
         data = [{f"c{i}": f"r{r}c{i}" for i in range(3)} for r in range(3)]
-        return VirtualTable(columns=cols, records=data, select_mode=select_mode)
+        return Table(columns=cols, data_source=data, select_mode=select_mode, row_key=None)
 
     def test_special_characters_survive_copy_paste(self, monkeypatch):
         _use_internal_clipboard(monkeypatch)
@@ -1037,7 +1045,7 @@ class _FakeContextMenuHandle:
 class TestVT15InteractionStateCleanup:
     @staticmethod
     def _table():
-        t = VirtualTable(columns=_cols(3), records=_rows(20, 3), scrollbar_mode=ScrollbarMode.NEVER)
+        t = Table(columns=_cols(3), data_source=_rows(20, 3), scrollbar_mode=ScrollbarMode.NEVER)
         t.layout(BoxConstraints.tight(500, 300))
         return t
 
@@ -1083,7 +1091,7 @@ class TestVT15InteractionStateCleanup:
         elif action == "sort":
             t._toggle_sort("c0")
         elif action == "data":
-            t.records = _rows(10, 3)
+            t.data_source = _rows(10, 3)
         else:
             t.move_column(0, 2)
         self._assert_clean(t)
@@ -1142,8 +1150,8 @@ class TestVT16LayoutDiscipline:
             return original_layout(constraints)
 
         monkeypatch.setattr(component, "layout", spy_layout)
-        col = TableColumn(key="c0", title="c0", width=100, custom_render=lambda v, r, i: component)
-        t = VirtualTable(columns=[col], records=[{"c0": "x"}])
+        col = TableColumn(data_index="c0", title="c0", width=100, render=lambda v, r, i: component)
+        t = Table(columns=[col], data_source=[{"c0": "x"}])
         t.layout(BoxConstraints.tight(300, 200))
         assert layout_calls, "custom_render 组件应在 layout() 阶段布局"
         assert component in t._children
@@ -1151,7 +1159,7 @@ class TestVT16LayoutDiscipline:
         assert t._custom_render_cache[(0, "c0")] is component
 
     def test_layout_exit_is_constrained(self):
-        t = VirtualTable(columns=_cols(3), records=_rows(50, 3))
+        t = Table(columns=_cols(3), data_source=_rows(50, 3))
         c = BoxConstraints.tight(250, 120)
         result = t.layout(c)
         assert result == c.constrain(*result) == (250, 120)
@@ -1162,7 +1170,7 @@ class TestVT16LayoutDiscipline:
         assert h == 90
 
     def test_scrollbars_go_through_layout(self):
-        t = VirtualTable(columns=_cols(10), records=_rows(100, 10))
+        t = Table(columns=_cols(10), data_source=_rows(100, 10))
         t.layout(BoxConstraints.tight(300, 200))
         assert t.max_scroll > 0 and t._h_max_scroll > 0
         assert t.scrollbar.width == t.scrollbar.fixed_size
@@ -1180,7 +1188,7 @@ class TestVT16LayoutDiscipline:
             def measure_text(self, text, font):
                 return (len(text) * font.size * self.dpi_scale + font.weight, 10)
 
-        t = VirtualTable(columns=_cols(1), records=_rows(2, 1))
+        t = Table(columns=_cols(1), data_source=_rows(2, 1))
         t._set_measure_context(_Ctx(1.0))
         normal = t._measure_text_precise("abc", Font(size=14))
         bold = t._measure_text_precise("abc", Font(size=14, weight=700))
@@ -1195,20 +1203,20 @@ class TestVT16LayoutDiscipline:
 
 class TestVT17DeadCodeCleanup:
     def test_dead_symbols_removed(self):
-        t = VirtualTable(columns=_cols(1), records=_rows(1, 1))
+        t = Table(columns=_cols(1), data_source=_rows(1, 1))
         for name in ("_last_visible_range", "_calc_header_levels", "_update_single_row_height"):
             assert not hasattr(t, name), f"死代码 {name} 仍存在"
 
     def test_header_levels_are_clamped_to_two_and_used(self):
         from unittest.mock import MagicMock
 
-        cols = [TableColumn(key="a", title="a", width=100), TableColumn(key="b", title="b", width=100)]
+        cols = [TableColumn(data_index="a", title="a", width=100), TableColumn(data_index="b", title="b", width=100)]
         deep = [{"title": "L1", "groups": [{"title": "L2", "groups": [{"title": "L3", "cols": ["a"]}]}]}]
-        t = VirtualTable(columns=cols, records=[{"a": 1, "b": 2}], header_groups=deep)
+        t = Table(columns=cols, data_source=[{"a": 1, "b": 2}], header_groups=deep)
         assert t._header_levels == 2, "更深嵌套应钳制到 2 级（文档化约束）"
 
         nested = [{"title": "一级", "groups": [{"title": "二级", "cols": ["a", "b"]}]}]
-        t2 = VirtualTable(columns=cols, records=[{"a": 1, "b": 2}], header_groups=nested)
+        t2 = Table(columns=cols, data_source=[{"a": 1, "b": 2}], header_groups=nested)
         assert t2._header_levels == 2
         ctx = MagicMock()
         t2._render_header(ctx, t2._get_col_widths(300))
@@ -1222,7 +1230,7 @@ class TestVT17DeadCodeCleanup:
 
         src = inspect.getsource(table_mod)
         assert "当前不支持的能力" in src
-        assert "frozen_row_count" in src
+        assert "frozen_row_count" not in src
         assert "列筛选" in src and "FilterDropdown" in src
 
 
@@ -1231,14 +1239,14 @@ class TestVT17DeadCodeCleanup:
 
 class TestVT18StateConsistency:
     def test_set_data_same_row_count_still_requests_layout(self, monkeypatch):
-        t = VirtualTable(columns=_cols(1), records=_rows(3, 1))
+        t = Table(columns=_cols(1), data_source=_rows(3, 1))
         calls = []
         monkeypatch.setattr(t, "request_layout", lambda: calls.append(True))
-        t.records = _rows(3, 1, value="LONG")
+        t.data_source = _rows(3, 1, value="LONG")
         assert calls, "行数不变的原地替换也必须触发重布局"
 
     def test_row_count_and_row_builder_setters_run_full_invalidation(self, monkeypatch):
-        t = VirtualTable(columns=_cols(1), records=_rows(3, 1))
+        t = Table(columns=_cols(1), data_source=_rows(3, 1))
         seen = []
         names = ("_apply_filter", "_prune_selected_state", "_invalidate_key_index", "_invalidate_sort")
         for name in names:
@@ -1250,9 +1258,9 @@ class TestVT18StateConsistency:
 
     def test_filtered_paste_does_not_drift(self, monkeypatch):
         _use_internal_clipboard(monkeypatch)
-        col = TableColumn(key="c0", title="c0", width=100, editable=True)
-        t = VirtualTable(
-            columns=[col], records=[{"c0": v} for v in ("A1", "B1", "A2", "B2")]
+        col = TableColumn(data_index="c0", title="c0", width=100, editable=True)
+        t = Table(
+            columns=[col], data_source=[{"c0": v} for v in ("A1", "B1", "A2", "B2")]
         )
         t.set_filter("c0", "A")
         assert t._get_total_row_count() == 2
@@ -1265,8 +1273,8 @@ class TestVT18StateConsistency:
         assert len(t._edit_history) == 1, "整次粘贴仍应是一个原子撤销动作"
 
     def test_right_click_commits_pending_edit(self):
-        col = TableColumn(key="c0", title="c0", width=100, editable=True)
-        t = VirtualTable(columns=[col], records=[{"c0": "x"}])
+        col = TableColumn(data_index="c0", title="c0", width=100, editable=True)
+        t = Table(columns=[col], data_source=[{"c0": "x"}])
         t.layout(BoxConstraints.tight(300, 200))
         t._start_editing(0, 0)
         t._editing_value = "NEW"

@@ -43,7 +43,7 @@ class HomePage(Column):
         super().__init__(
             children=[
                 Text(text="首页", font_size=24),
-                Button(text="去关于页", on_click=lambda: router.push('/about'))
+                Button(text="去关于页", on_click=lambda e=None: router.push('/about'))
             ],
             spacing=20,
             padding=40
@@ -54,7 +54,7 @@ class AboutPage(Column):
         super().__init__(
             children=[
                 Text(text="关于页面", font_size=24),
-                Button(text="返回首页", on_click=lambda: router.push('/home'))
+                Button(text="返回首页", on_click=lambda e=None: router.push('/home'))
             ],
             spacing=20,
             padding=40
@@ -147,7 +147,7 @@ class UserProfilePage(Column):
         super().__init__(
             children=[
                 Text(text=f"用户ID: {self.user_id}", font_size=20),
-                Button(text="返回", on_click=lambda: self.get_router().back())
+                Button(text="返回", on_click=lambda e=None: self.get_router().back())
             ],
             spacing=20,
             padding=40
@@ -387,8 +387,8 @@ class AppLayout(Column):
     def create_sidebar(self):
         return Column(
             children=[
-                Button(text="首页", on_click=lambda: self.router.push('/home')),
-                Button(text="关于", on_click=lambda: self.router.push('/about')),
+                Button(text="首页", on_click=lambda e=None: self.router.push('/home')),
+                Button(text="关于", on_click=lambda e=None: self.router.push('/about')),
             ],
             spacing=10,
             padding=20
@@ -471,13 +471,13 @@ class UserPage(Column):
                     children=[
                         Button(
                             text="Profile",
-                            on_click=lambda: self.get_router().push(
+                            on_click=lambda e=None: self.get_router().push(
                                 f'/user/{id}/profile'
                             )
                         ),
                         Button(
                             text="Settings",
-                            on_click=lambda: self.get_router().push(
+                            on_click=lambda e=None: self.get_router().push(
                                 f'/user/{id}/settings'
                             )
                         ),
@@ -533,7 +533,7 @@ class NotFoundPage(Column):
         super().__init__(
             children=[
                 Text(text="404 - 页面未找到", font_size=24, type="error"),
-                Button(text="返回首页", on_click=lambda: router.push('/home'))
+                Button(text="返回首页", on_click=lambda e=None: router.push('/home'))
             ],
             spacing=20,
             padding=40

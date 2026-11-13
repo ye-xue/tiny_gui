@@ -29,10 +29,10 @@ def create_demo_window():
     btn_shadow = create_memo(lambda: "关闭阴影" if shadow_on() else "开启阴影")
     btn_clip = create_memo(lambda: "切换为椭圆" if not clip_circle() else "切换为圆角矩形")
 
-    def toggle_shadow():
+    def toggle_shadow(event):
         set_shadow_on(not shadow_on())
 
-    def toggle_clip():
+    def toggle_clip(event):
         set_clip_circle(not clip_circle())
 
     def round_rect_clip(ctx, path):
@@ -64,14 +64,14 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="绘制型效果器完整演示", font_size=24, bold=True),
+            Text(text="绘制型效果器完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="Background / Border / Shadow / ClipPath", type="info", font_size=14),
+            Text(text="Background / Border / Shadow / ClipPath", color="info", font_size=14),
             SizedBox(height=30),
             # 1. Background
-            Text(text="1  Background 背景填充", font_size=18, bold=True),
+            Text(text="1  Background 背景填充", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="在子组件后方绘制背景，支持圆角与可选描边", type="info", font_size=12),
+            Text(text="在子组件后方绘制背景，支持圆角与可选描边", color="info", font_size=12),
             SizedBox(height=15),
             Background(
                 color=Color(230, 243, 255, 255),
@@ -80,9 +80,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # 2. Border
-            Text(text="2  Border 描边", font_size=18, bold=True),
+            Text(text="2  Border 描边", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="在子组件内容之上绘制描边，适合给任意内容加边框", type="info", font_size=12),
+            Text(text="在子组件内容之上绘制描边，适合给任意内容加边框", color="info", font_size=12),
             SizedBox(height=15),
             Border(
                 color=Color(64, 158, 255, 255),
@@ -92,15 +92,15 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # 3. Shadow
-            Text(text="3  Shadow 阴影", font_size=18, bold=True),
+            Text(text="3  Shadow 阴影", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="在子组件后方绘制阴影，支持偏移与模糊半径", type="info", font_size=12),
+            Text(text="在子组件后方绘制阴影，支持偏移与模糊半径", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Button(text=btn_shadow, on_click=toggle_shadow),
                     SizedBox(width=10),
-                    Text(text="按钮控制阴影开关（Show 切换）", type="info", font_size=12),
+                    Text(text="按钮控制阴影开关（Show 切换）", color="info", font_size=12),
                 ]
             ),
             SizedBox(height=15),
@@ -120,9 +120,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # 4. ClipPath
-            Text(text="4  ClipPath 任意形状裁剪", font_size=18, bold=True),
+            Text(text="4  ClipPath 任意形状裁剪", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="将子组件裁剪到任意路径形状，builder 在渲染时构建路径", type="info", font_size=12),
+            Text(text="将子组件裁剪到任意路径形状，builder 在渲染时构建路径", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -139,9 +139,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # 5. 组合
-            Text(text="5  组合：Background + Border + Shadow 卡片", font_size=18, bold=True),
+            Text(text="5  组合：Background + Border + Shadow 卡片", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="效果器可以任意嵌套组合", type="info", font_size=12),
+            Text(text="效果器可以任意嵌套组合", color="info", font_size=12),
             SizedBox(height=15),
             shadow,
         ],

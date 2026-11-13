@@ -6,7 +6,6 @@ Notification 通知提醒框组件完整功能演示
 """
 
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
-from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback import NotificationItem
 
 
@@ -16,135 +15,105 @@ def create_demo_window():
     last_item = {}
 
     # ---- 服务式创建：notify 一行创建条目，close / clear 由服务管理 ----
-    def notify_success():
-        last_item["item"] = notif.notify(
+    def notify_success(event):
+        last_item["item"] = notif.open(
             title="构建完成",
-            body="产物已写入 dist/",
-            type=ComponentType.SUCCESS,
+            description="产物已写入 dist/",
+            type="success",
             duration=5,
             on_close=lambda: print("notify on_close: 通知已移除"),
         )
 
-    def notify_warning():
-        last_item["item"] = notif.notify(
+    def notify_warning(event):
+        last_item["item"] = notif.open(
             title="磁盘空间不足",
-            body="剩余空间低于 10%，请及时清理",
-            type=ComponentType.WARNING,
+            description="剩余空间低于 10%，请及时清理",
+            type="warning",
             duration=8,
         )
 
-    def close_last_notification():
+    def close_last_notification(event):
         item = last_item.pop("item", None)
         if item is not None:
-            notif.close(item)
+            notif.destroy(item)
 
-    def clear_notifications():
+    def clear_notifications(event):
         last_item.clear()
-        notif.clear()
+        notif.destroy()
 
     content = Column(
         children=[
-            Text(text="Notification 通知提醒框组件完整演示", font_size=24, bold=True),
+            Text(text="Notification 通知提醒框组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示四种类型、标题描述、自动关闭等效果", type="info", font_size=14),
+            Text(text="展示四种类型、标题描述、自动关闭等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础通知类型", font_size=18, bold=True),
+            Text(text="1  基础通知类型", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="四种预设类型的通知", type="info", font_size=12),
+            Text(text="四种预设类型的通知", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(
-                        text="成功",
-                        type="success",
-                        on_click=lambda: notif.add_item(
-                            NotificationItem("成功通知", "操作已成功完成", type=ComponentType.SUCCESS)
-                        ),
-                    ),
+                    Button(color='success', variant='solid', text="成功", on_click=lambda e: notif.add_item(
+                            NotificationItem("成功通知", "操作已成功完成", type="success")
+                        )),
                     SizedBox(width=10),
-                    Button(
-                        text="警告",
-                        type="warning",
-                        on_click=lambda: notif.add_item(
-                            NotificationItem("警告通知", "请注意此项操作的风险", type=ComponentType.WARNING)
-                        ),
-                    ),
+                    Button(color='warning', variant='solid', text="警告", on_click=lambda e: notif.add_item(
+                            NotificationItem("警告通知", "请注意此项操作的风险", type="warning")
+                        )),
                     SizedBox(width=10),
-                    Button(
-                        text="错误",
-                        type="error",
-                        on_click=lambda: notif.add_item(
-                            NotificationItem("错误通知", "操作执行失败，请重试", type=ComponentType.ERROR)
-                        ),
-                    ),
+                    Button(color='danger', variant='solid', text="错误", on_click=lambda e: notif.add_item(
+                            NotificationItem("错误通知", "操作执行失败，请重试", type="error")
+                        )),
                     SizedBox(width=10),
-                    Button(
-                        text="信息",
-                        type="info",
-                        on_click=lambda: notif.add_item(
-                            NotificationItem("信息通知", "这是一条信息通知", type=ComponentType.INFO)
-                        ),
-                    ),
+                    Button(color='info', variant='solid', text="信息", on_click=lambda e: notif.add_item(
+                            NotificationItem("信息通知", "这是一条信息通知", type="info")
+                        )),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  自定义时长", font_size=18, bold=True),
+            Text(text="2  自定义时长", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 duration 控制显示时长（秒）", type="info", font_size=12),
+            Text(text="通过 duration 控制显示时长（秒）", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(
-                        text="3秒",
-                        type="primary",
-                        plain=True,
-                        on_click=lambda: notif.add_item(NotificationItem("短时通知", "3 秒后自动关闭", duration=3)),
-                    ),
+                    Button(type='primary', variant='filled', text="3秒", on_click=lambda e: notif.add_item(NotificationItem("短时通知", "3 秒后自动关闭", duration=3))),
                     SizedBox(width=10),
-                    Button(
-                        text="8秒",
-                        type="primary",
-                        plain=True,
-                        on_click=lambda: notif.add_item(NotificationItem("长时通知", "8 秒后自动关闭", duration=8)),
-                    ),
+                    Button(type='primary', variant='filled', text="8秒", on_click=lambda e: notif.add_item(NotificationItem("长时通知", "8 秒后自动关闭", duration=8))),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="3  批量通知", font_size=18, bold=True),
+            Text(text="3  批量通知", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="连续添加多条通知", type="info", font_size=12),
+            Text(text="连续添加多条通知", color="info", font_size=12),
             SizedBox(height=15),
             Button(
                 text="发送批量通知",
                 type="primary",
-                on_click=lambda: [
-                    notif.add_item(NotificationItem("消息 1", "第一条通知", type=ComponentType.SUCCESS)),
-                    notif.add_item(NotificationItem("消息 2", "第二条通知", type=ComponentType.WARNING)),
-                    notif.add_item(NotificationItem("消息 3", "第三条通知", type=ComponentType.INFO)),
+                on_click=lambda e: [
+                    notif.add_item(NotificationItem("消息 1", "第一条通知", type="success")),
+                    notif.add_item(NotificationItem("消息 2", "第二条通知", type="warning")),
+                    notif.add_item(NotificationItem("消息 3", "第三条通知", type="info")),
                 ],
             ),
             SizedBox(height=30),
-            Text(text="4  服务式创建（window.notification.notify）", font_size=18, bold=True),
+            Text(text="4  服务式创建（window.notification.notify）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="notify(title, body, type, duration) 一行创建并返回条目；close(item) / clear() 管理生命周期",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="notify(title, body, type, duration) 一行创建并返回条目；close(item) / clear() 管理生命周期", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="notify 成功", type="success", on_click=notify_success),
+                    Button(color='success', variant='solid', text="notify 成功", on_click=notify_success),
                     SizedBox(width=10),
-                    Button(text="notify 警告", type="warning", on_click=notify_warning),
+                    Button(color='warning', variant='solid', text="notify 警告", on_click=notify_warning),
                     SizedBox(width=10),
                     Button(text="close 最近一条", on_click=close_last_notification),
                     SizedBox(width=10),
-                    Button(text="clear 全部", type="primary", plain=True, on_click=clear_notifications),
+                    Button(type='primary', variant='filled', text="clear 全部", on_click=clear_notifications),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="💡 提示：点击按钮体验通知弹出效果", type="info", font_size=12),
+            Text(text="💡 提示：点击按钮体验通知弹出效果", color="info", font_size=12),
             SizedBox(height=10),
         ],
         spacing=10,

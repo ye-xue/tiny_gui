@@ -14,7 +14,7 @@ from .._component_tokens import tag_close_hover_bg, tag_colors
 from .._metrics import tag_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize, ComponentType
+from ..enums import ButtonColor, ComponentSize, TagVariant
 from .icon import Icon
 from .icons import Close
 
@@ -40,11 +40,9 @@ class Tag(Component):
 
     # ── 声明式属性（reactive_attr）：相等守卫/枚举转换/失效通知由 descriptor 承担 ──
     text = reactive_attr(default="", invalidates="layout")
-    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
-    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
-    light = reactive_attr(default=False, invalidates="repaint")
-    dark = reactive_attr(default=False, invalidates="repaint")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    variant = reactive_attr(default=TagVariant.FILLED, invalidates="repaint", enum=TagVariant)
+    color_token = reactive_attr(default=None, invalidates="repaint")
+    size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
     close_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
@@ -52,18 +50,40 @@ class Tag(Component):
     # closable 保留手写 property：setter 含关闭图标条件构造的特殊逻辑
     _closable: bool
     _close_icon: Optional[Icon]
+    _custom_color: Optional[Color]
+
+    @property
+    def color(self) -> Optional[object]:
+        return self._custom_color if self._custom_color is not None else self.color_token
+
+    @color.setter
+    def color(self, value):
+        if isinstance(value, str) and value.strip().startswith("#"):
+            value = Color.from_hex(value)
+        custom = value if isinstance(value, Color) else None
+        token = None if custom is not None else (None if value is None else self.convert_enum(value, ButtonColor))
+        if self._custom_color == custom and self.color_token == token:
+            return
+        self._custom_color = custom
+        self.color_token = token
+        self.request_repaint()
+
+    @property
+    def on_close(self) -> Optional[Callable]:
+        """关闭回调（接收 Event；``event.prevent_default()`` 可阻止关闭）。"""
+        return self._on_close
+
+    @on_close.setter
+    def on_close(self, value: Optional[Callable]):
+        self._on_close = value
 
     def _get_colors(self) -> dict:
-        """按效果（默认=light / light=True=plain / dark=True=dark）解析配色。
-
-        颜色映射统一由 ``tag_colors`` 承担；主题切换安全（render 时实时解析）。
-        """
+        """解析 color × variant 配色（主题切换安全：render 时实时解析）。"""
         colors = tag_colors(
             theme_manager.current_theme,
-            self.type,
-            custom_color=self.color,
-            light=self.light,
-            dark=self.dark,
+            self.color_token,
+            self.variant.value,
+            custom_color=self._custom_color,
         )
         return {"bg": colors.bg, "border": colors.border, "text": colors.text}
 
@@ -90,34 +110,30 @@ class Tag(Component):
     def __init__(
         self,
         text: str = "",
-        type: Union[ComponentType, str] = ComponentType.DEFAULT,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        color: Optional[Union[Color, ButtonColor, str]] = None,
+        variant: Union[TagVariant, str] = TagVariant.FILLED,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         closable: bool = False,
         on_close: Optional[Callable] = None,
-        light: bool = False,
-        dark: bool = False,
         font_size: Optional[int] = None,
         padding_x: Optional[int] = None,
         height: Optional[int] = None,
         close_size: Optional[int] = None,
-        color: Optional[Color] = None,
         **kwargs,
     ):
         """
         Args:
             text: 标签文本
-            type: 标签类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/error/info）
-            size: 组件尺寸（ComponentSize 或字符串 small/default/large），
-                决定高度/字号/水平内边距的默认值（来自主题三档 token）
+            color: 语义颜色（default/primary/danger/success/warning/info）或具体 Color/十六进制；
+                None 为中性标签
+            variant: 外观（filled/outlined/solid，默认 filled）
+            size: 组件尺寸（small/medium/large），决定高度/字号/水平内边距的默认值
             closable: 是否可关闭
-            on_close: 关闭回调函数
-            light: 是否为 plain 效果（白底 + 浅边框，对齐 EP plain）
-            dark: 是否为实底效果（类型色底 + 白色文字，对齐 EP dark；优先于 light）
+            on_close: 关闭回调函数（接收 Event；prevent_default 可阻止关闭）
             font_size: 字体大小（None 使用 size 档位默认值）
             padding_x: 文字左右内边距（None 使用 size 档位默认值）
             height: 标签高度（None 使用 size 档位默认值，遵循 §17 effective_height）
             close_size: 关闭按钮大小
-            color: 自定义文字颜色（None 使用 type 派生颜色）
         """
         super().__init__(**kwargs)
 
@@ -127,6 +143,7 @@ class Tag(Component):
 
         # 纯内部状态（无 property）
         self._on_close = on_close
+        self._custom_color = None
         self._close_rect: Tuple[float, float, float, float] = (0, 0, 0, 0)
         self._close_pressed = False
         self._close_hovered = False
@@ -134,11 +151,9 @@ class Tag(Component):
         # property 参数走 descriptor setter（close_size 先于 closable：closable setter 依赖它）
         self.close_size = close_size
         self.text = text
-        self.type = self.convert_enum(type, ComponentType)
+        self.variant = self.convert_enum(variant, TagVariant)
         self.size = self.convert_enum(size, ComponentSize)
         self.closable = closable
-        self.light = light
-        self.dark = dark
         self.font_size = font_size
         self.padding_x = padding_x
         # 使用基类 preferred_height 统一尺寸管理（替代与 Component.height 实例属性冲突的 _height）
@@ -158,8 +173,6 @@ class Tag(Component):
 
     @property
     def effective_color(self) -> Color:
-        if self.color is not None:
-            return self.color
         colors = self._get_colors()
         return cast(Color, colors["text"])
 
@@ -184,9 +197,11 @@ class Tag(Component):
             return int(self.padding_x)
         return tag_metrics(self.size)["padding_x"]
 
-    def _handle_close(self):
+    def _handle_close(self, event=None):
         if self._on_close is not None:
-            self._on_close()
+            self._on_close(event)
+        if event is not None and event.is_handled:
+            return
         self.visible = False
 
     def _get_local_pos(self, event) -> Tuple[float, float]:
@@ -212,7 +227,7 @@ class Tag(Component):
         self._close_pressed = False
         local_x, local_y = self._get_local_pos(event)
         if self._is_in_close_area(local_x, local_y):
-            self._handle_close()
+            self._handle_close(event)
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
@@ -253,16 +268,16 @@ class Tag(Component):
         """关闭钮悬停圆底（light/plain 为类型色，dark 为深一档变体）。"""
         return tag_close_hover_bg(
             theme_manager.current_theme,
-            self.type,
-            custom_color=self.color,
-            dark=self.dark,
+            self.color_token,
+            self.variant.value,
+            custom_color=self._custom_color,
         )
 
     def render(self, context: IGraphicsContext):
         colors = self._get_colors()
         bg_color = colors["bg"]
         border_color = colors["border"]
-        text_color = self.effective_color  # 用户 color 优先于 type 派生 text 色
+        text_color = self.effective_color
         theme = theme_manager.current_theme
 
         font_size = self.effective_font_size

@@ -1,6 +1,6 @@
 """可记录绘制调用的 IGraphicsContext 实现，用于渲染断言
 
-用于 VirtualTable 渲染输出正确性测试（TODO #29）。
+用于 Table 渲染输出正确性测试（TODO #29）。
 记录所有 draw_* / clip_* 调用，便于测试断言渲染次数、文本内容、矩形位置等。
 """
 
@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Tuple
 class SpyContext:
     """记录所有绘制调用，供测试断言。
 
-    实现了 VirtualTable.render 所需的 IGraphicsContext 子集方法。
+    实现了 Table.render 所需的 IGraphicsContext 子集方法。
     不继承 IGraphicsContext 是为了保持测试轻量（避免实现全部抽象方法）。
     """
 

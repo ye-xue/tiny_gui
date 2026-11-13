@@ -1,24 +1,27 @@
 """Message / Notification / Dialog 共享的类型 → 图标映射。"""
 
-from typing import Callable, Dict, Optional
+from enum import Enum
+from typing import Callable, Dict, Optional, Union
 
 from ..display.icon import Icon
 from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
-from ..enums import ComponentType
 
-_TYPE_ICONS: Dict[ComponentType, Callable[..., Icon]] = {
-    ComponentType.SUCCESS: CheckCircle,
-    ComponentType.WARNING: ExclamationCircle,
-    ComponentType.ERROR: CloseCircle,
-    ComponentType.INFO: InfoCircle,
-    ComponentType.CONFIRM: QuestionCircle,
+# 按状态字面值索引：MessageType / AlertType / ModalType 等不同领域枚举的
+# 同名状态共享同一图标，不做跨枚举类型转换。
+_TYPE_ICONS: Dict[str, Callable[..., Icon]] = {
+    "success": CheckCircle,
+    "warning": ExclamationCircle,
+    "error": CloseCircle,
+    "info": InfoCircle,
+    "confirm": QuestionCircle,
 }
 
 
 def icon_for_type(
-    component_type: ComponentType,
+    component_type: Union[Enum, str],
     *,
     default: Optional[Callable[..., Icon]] = InfoCircle,
 ) -> Optional[Callable[..., Icon]]:
     """类型 → 图标工厂；未识别类型返回 ``default``（默认 InfoCircle）。"""
-    return _TYPE_ICONS.get(component_type, default)
+    key = component_type.value if isinstance(component_type, Enum) else str(component_type)
+    return _TYPE_ICONS.get(key, default)

@@ -7,19 +7,19 @@ Divider 分割线组件完整功能演示
 
 from tiny_gui.core import Color
 from tiny_gui.ui import Column, Divider, ListView, Row, SizedBox, Text, Window
-from tiny_gui.ui.enums import DividerDirection
+from tiny_gui.ui.enums import DividerOrientation
 
 
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Divider 分割线组件完整演示", font_size=24, bold=True),
+            Text(text="Divider 分割线组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示水平分割线、垂直分割线、带文字分割线等效果", type="info", font_size=14),
+            Text(text="展示水平分割线、垂直分割线、带文字分割线等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础分割线", font_size=18, bold=True),
+            Text(text="1  基础分割线", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="默认的水平分割线", type="info", font_size=12),
+            Text(text="默认的水平分割线", color="info", font_size=12),
             SizedBox(height=15),
             Text(text="上方内容"),
             SizedBox(height=5),
@@ -27,29 +27,29 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="下方内容"),
             SizedBox(height=30),
-            Text(text="2  带文字的分割线", font_size=18, bold=True),
+            Text(text="2  带文字的分割线", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 text 参数添加文字标签", type="info", font_size=12),
+            Text(text="通过 text 参数添加文字标签", color="info", font_size=12),
             SizedBox(height=15),
             Text(text="第一部分内容"),
-            Divider(text="分割线"),
+            Divider(title="分割线"),
             Text(text="第二部分内容"),
-            Divider(text="更多信息"),
+            Divider(title="更多信息"),
             Text(text="第三部分内容"),
             SizedBox(height=30),
-            Text(text="3  虚线分割线", font_size=18, bold=True),
+            Text(text="3  虚线分割线", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="dashed=True 显示虚线效果", type="info", font_size=12),
+            Text(text='variant="dashed" 显示虚线效果', color="info", font_size=12),
             SizedBox(height=15),
             Text(text="上方内容"),
-            Divider(dashed=True),
+            Divider(variant="dashed"),
             Text(text="中间内容"),
-            Divider(text="虚线带文字", dashed=True),
+            Divider(title="虚线带文字", variant="dashed"),
             Text(text="下方内容"),
             SizedBox(height=30),
-            Text(text="4  垂直分割线", font_size=18, bold=True),
+            Text(text="4  垂直分割线", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="direction=VERTICAL 在 Row 中使用", type="info", font_size=12),
+            Text(text="direction=VERTICAL 在 Row 中使用", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,
@@ -58,19 +58,19 @@ def create_demo_window():
                 child=Row(
                     children=[
                         Text(text="首页"),
-                        Divider(direction=DividerDirection.VERTICAL),
+                        Divider(orientation=DividerOrientation.VERTICAL),
                         Text(text="关于我们"),
-                        Divider(direction=DividerDirection.VERTICAL),
+                        Divider(orientation=DividerOrientation.VERTICAL),
                         Text(text="产品中心"),
-                        Divider(direction=DividerDirection.VERTICAL),
+                        Divider(orientation=DividerOrientation.VERTICAL),
                         Text(text="联系我们"),
                     ]
                 ),
             ),
             SizedBox(height=30),
-            Text(text="5  垂直分割线带文字", font_size=18, bold=True),
+            Text(text="5  垂直分割线带文字", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="垂直分割线支持 text 参数，文字竖直排列", type="info", font_size=12),
+            Text(text="垂直分割线支持 text 参数，文字竖直排列", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,
@@ -86,7 +86,7 @@ def create_demo_window():
                             ],
                             spacing=6,
                         ),
-                        Divider(direction=DividerDirection.VERTICAL, text="分割"),
+                        Divider(orientation=DividerOrientation.VERTICAL, title="分割"),
                         Column(
                             children=[
                                 Text(text="选项 A"),
@@ -114,7 +114,7 @@ def create_demo_window():
                             ],
                             spacing=6,
                         ),
-                        Divider(direction=DividerDirection.VERTICAL, text="间隔", dashed=True),
+                        Divider(orientation=DividerOrientation.VERTICAL, title="间隔", variant="dashed"),
                         Column(
                             children=[
                                 Text(text="设置 1"),
@@ -128,9 +128,9 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-            Text(text="6  自定义分割线粗细", font_size=18, bold=True),
+            Text(text="6  自定义分割线粗细", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 line_width 控制粗细", type="info", font_size=12),
+            Text(text="通过 line_width 控制粗细", color="info", font_size=12),
             SizedBox(height=15),
             Text(text="细分割线 (1px)"),
             Divider(line_width=1),

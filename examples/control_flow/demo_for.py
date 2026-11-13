@@ -66,18 +66,18 @@ def create_demo_window():
         lambda: f"显示 {len(filtered_items())} / {len(items())} 项 (过滤: {filter_type()})"
     )
 
-    def add_fruit():
+    def add_fruit(event):
         fruit_pool = ["Durian", "Elderberry", "Fig", "Grape", "Honeydew"]
         current = fruits()
         remaining = [f for f in fruit_pool if f not in current]
         set_fruits(current + [remaining[0] if remaining else f"Fruit {len(current) + 1}"])
 
-    def remove_last_fruit():
+    def remove_last_fruit(event):
         current = fruits()
         if len(current) > 0:
             set_fruits(current[:-1])
 
-    def add_todo():
+    def add_todo(event):
         current = todos()
         new_id = max([t["id"] for t in current], default=0) + 1
         set_todos(current + [{"id": new_id, "text": f"新任务 {new_id}", "done": False}])
@@ -90,22 +90,22 @@ def create_demo_window():
     def remove_todo(todo):
         set_todos([x for x in todos() if x != todo])
 
-    def remove_completed():
+    def remove_completed(event):
         set_todos([t for t in todos() if not t["done"]])
 
-    def add_item():
+    def add_item(event):
         new_id = max([i["id"] for i in items()], default=0) + 1
         set_items(items() + [{"id": new_id, "name": f"Item {new_id}", "done": False}])
 
     content = Column(
         children=[
-            Text(text="For 列表渲染组件完整演示", font_size=24, bold=True),
+            Text(text="For 列表渲染组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="类似 Vue 的 v-for，根据列表动态渲染子组件", type="info", font_size=14),
+            Text(text="类似 Vue 的 v-for，根据列表动态渲染子组件", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础列表渲染 + 空状态占位", font_size=18, bold=True),
+            Text(text="1  基础列表渲染 + 空状态占位", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="create_signal 命令式增删，清空列表后 Show 显示占位", type="info", font_size=12),
+            Text(text="create_signal 命令式增删，清空列表后 Show 显示占位", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -121,18 +121,14 @@ def create_demo_window():
             ),
             Show(
                 when=fruits_empty,
-                builder=lambda: Text(text="列表为空，点击添加水果", type="info", font_size=14),
+                builder=lambda: Text(text="列表为空，点击添加水果", color="info", font_size=14),
             ),
             SizedBox(height=10),
-            Text(text=fruits_count, font_size=14, type="info"),
+            Text(text=fruits_count, font_size=14, color="info"),
             SizedBox(height=30),
-            Text(text="2  Todo 列表 - 命令式增删改", font_size=18, bold=True),
+            Text(text="2  Todo 列表 - 命令式增删改", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="set_todos(todos() + [item]) / set_todos([x for x in todos() if ...]) / 整体替换",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="set_todos(todos() + [item]) / set_todos([x for x in todos() if ...]) / 整体替换", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -154,35 +150,31 @@ def create_demo_window():
                         SizedBox(width=10),
                         Button(
                             text="切换",
-                            on_click=lambda: toggle_todo(item),
+                            on_click=lambda e: toggle_todo(item),
                         ),
                         SizedBox(width=5),
-                        Button(
-                            text="删除",
-                            type="error",
-                            on_click=lambda: remove_todo(item),
-                        ),
+                        Button(color='danger', variant='solid', text="删除", on_click=lambda e: remove_todo(item)),
                     ]
                 ),
             ),
             Show(
                 when=todos_empty,
-                builder=lambda: Text(text="暂无任务，点击添加", type="info", font_size=14),
+                builder=lambda: Text(text="暂无任务，点击添加", color="info", font_size=14),
             ),
             SizedBox(height=10),
-            Text(text=todos_count, font_size=14, type="info"),
+            Text(text=todos_count, font_size=14, color="info"),
             SizedBox(height=30),
-            Text(text="3  配合 create_memo 过滤", font_size=18, bold=True),
+            Text(text="3  配合 create_memo 过滤", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="使用 Memo 派生过滤列表，For 自动响应变化", type="info", font_size=12),
+            Text(text="使用 Memo 派生过滤列表，For 自动响应变化", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="全部", on_click=lambda: set_filter_type("all")),
+                    Button(text="全部", on_click=lambda e: set_filter_type("all")),
                     SizedBox(width=5),
-                    Button(text="未完成", on_click=lambda: set_filter_type("active")),
+                    Button(text="未完成", on_click=lambda e: set_filter_type("active")),
                     SizedBox(width=5),
-                    Button(text="已完成", on_click=lambda: set_filter_type("completed")),
+                    Button(text="已完成", on_click=lambda e: set_filter_type("completed")),
                     SizedBox(width=15),
                     Button(text="添加", on_click=add_item),
                 ]
@@ -197,7 +189,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text=filtered_count, font_size=14, type="info"),
+            Text(text=filtered_count, font_size=14, color="info"),
         ],
         spacing=10,
     )

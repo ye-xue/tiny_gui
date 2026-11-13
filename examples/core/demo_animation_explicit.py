@@ -377,44 +377,36 @@ def create_demo_window():
     btn_toggle = Button(
         text="播放 / 反转",
         type="primary",
-        on_click=lambda: [box1.toggle(), box2.toggle(), box3.toggle()],
+        on_click=lambda e: [box1.toggle(), box2.toggle(), box3.toggle()],
     )
 
     group_demo = GroupDemo()
 
-    btn_parallel = Button(
-        text="并行",
-        type="success",
-        on_click=lambda: group_demo.start_parallel(),
-    )
-    btn_sequential = Button(
-        text="顺序",
-        type="warning",
-        on_click=lambda: group_demo.start_sequential(),
-    )
+    btn_parallel = Button(color='success', variant='solid', text="并行", on_click=lambda e: group_demo.start_parallel())
+    btn_sequential = Button(color='warning', variant='solid', text="顺序", on_click=lambda e: group_demo.start_sequential())
 
     seq_demo = TweenSequenceDemo()
     btn_seq = Button(
         text="播放 / 反转",
         type="primary",
-        on_click=lambda: seq_demo.toggle(),
+        on_click=lambda e: seq_demo.toggle(),
     )
 
     content = Column(
         children=[
-            Text(text="Part 1: AnimationController 三层架构", font_size=14, bold=True),
+            Text(text="Part 1: AnimationController 三层架构", font_size=14, strong=True),
             SizedBox(height=5),
             btn_toggle,
             box1,
             box2,
             box3,
             SizedBox(height=30),
-            Text(text="Part 2: AnimationGroup 动画组", font_size=14, bold=True),
+            Text(text="Part 2: AnimationGroup 动画组", font_size=14, strong=True),
             SizedBox(height=5),
             Row(children=[btn_parallel, btn_sequential], spacing=8),
             group_demo,
             SizedBox(height=30),
-            Text(text="Part 3: TweenSequence 多段补间", font_size=14, bold=True),
+            Text(text="Part 3: TweenSequence 多段补间", font_size=14, strong=True),
             SizedBox(height=5),
             btn_seq,
             seq_demo,

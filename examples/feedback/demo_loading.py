@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 加载动画组件完整功能演示
-展示 Spinner、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸，
+展示 Spin、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸，
 以及 window.loading 窗口级 Loading 服务（引用计数 / 整窗遮罩）等效果
 """
 
@@ -17,7 +17,7 @@ from tiny_gui.ui import (
     Row,
     SimpleLoading,
     SizedBox,
-    Spinner,
+    Spin,
     Text,
     Window,
 )
@@ -48,31 +48,31 @@ def create_demo_window():
         show_loading(text)
         window.timer_manager.set_timer(hide_loading, 1500)
 
-    def hide_loading():
+    def hide_loading(event=None):
         window_loading.hide()
         _sync_loading_status()
 
-    def demo_reference_count():
+    def demo_reference_count(event):
         # 计数演示用非阻塞，保证后续 hide 按钮仍可点击
         window_loading.show("第一次 show", blocking=False)
         window_loading.show("第二次 show", blocking=False)
         window_loading.hide()
         _sync_loading_status()
 
-    def hide_all_loading():
+    def hide_all_loading(event):
         while window_loading.count > 0:
             window_loading.hide()
         _sync_loading_status()
 
     content = Column(
         children=[
-            Text(text="Spinner 加载动画组件完整演示", font_size=24, bold=True),
+            Text(text="Spin 加载动画组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示独立使用、包裹子组件、不同尺寸等效果", type="info", font_size=14),
+            Text(text="展示独立使用、包裹子组件、不同尺寸等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  独立 Spinner", font_size=18, bold=True),
+            Text(text="1  独立 Spin", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="独立使用的加载动画", type="info", font_size=12),
+            Text(text="独立使用的加载动画", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -80,7 +80,7 @@ def create_demo_window():
                         children=[
                             Text(text="size=20", font_size=12),
                             SizedBox(height=5),
-                            Spinner(size=20),
+                            Spin(size=20),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -90,7 +90,7 @@ def create_demo_window():
                         children=[
                             Text(text="size=30", font_size=12),
                             SizedBox(height=5),
-                            Spinner(size=30),
+                            Spin(size=30),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -100,7 +100,7 @@ def create_demo_window():
                         children=[
                             Text(text="size=40", font_size=12),
                             SizedBox(height=5),
-                            Spinner(size=40),
+                            Spin(size=40),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -108,9 +108,9 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  包裹子组件", font_size=18, bold=True),
+            Text(text="2  包裹子组件", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="Spinner 包裹按钮，loading 时显示遮罩", type="info", font_size=12),
+            Text(text="Spin 包裹按钮，loading 时显示遮罩", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -118,9 +118,9 @@ def create_demo_window():
                         children=[
                             Text(text="加载中状态：", font_size=12),
                             SizedBox(height=8),
-                            Spinner(
+                            Spin(
                                 child=Button(text="提交", type="primary"),
-                                loading=True,
+                                spinning=True,
                             ),
                         ],
                         spacing=0,
@@ -130,9 +130,9 @@ def create_demo_window():
                         children=[
                             Text(text="正常状态：", font_size=12),
                             SizedBox(height=8),
-                            Spinner(
+                            Spin(
                                 child=Button(text="提交", type="primary"),
-                                loading=False,
+                                spinning=False,
                             ),
                         ],
                         spacing=0,
@@ -140,25 +140,25 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="3  自定义颜色", font_size=18, bold=True),
+            Text(text="3  自定义颜色", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 color 参数自定义动画颜色", type="info", font_size=12),
+            Text(text="通过 color 参数自定义动画颜色", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Spinner(size=30, color=Color.from_hex("#409EFF")),
+                    Spin(size=30, color=Color.from_hex("#409EFF")),
                     SizedBox(width=20),
-                    Spinner(size=30, color=Color.from_hex("#67C23A")),
+                    Spin(size=30, color=Color.from_hex("#67C23A")),
                     SizedBox(width=20),
-                    Spinner(size=30, color=Color.from_hex("#E6A23C")),
+                    Spin(size=30, color=Color.from_hex("#E6A23C")),
                     SizedBox(width=20),
-                    Spinner(size=30, color=Color.from_hex("#F56C6C")),
+                    Spin(size=30, color=Color.from_hex("#F56C6C")),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="4  不同透明度遮罩", font_size=18, bold=True),
+            Text(text="4  不同透明度遮罩", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="overlay_opacity 控制遮罩透明度", type="info", font_size=12),
+            Text(text="overlay_opacity 控制遮罩透明度", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -166,9 +166,9 @@ def create_demo_window():
                         children=[
                             Text(text="opacity=0.3", font_size=12),
                             SizedBox(height=5),
-                            Spinner(
+                            Spin(
                                 child=Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
-                                loading=True,
+                                spinning=True,
                                 overlay_opacity=0.3,
                             ),
                         ],
@@ -180,9 +180,9 @@ def create_demo_window():
                         children=[
                             Text(text="opacity=0.5", font_size=12),
                             SizedBox(height=5),
-                            Spinner(
+                            Spin(
                                 child=Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
-                                loading=True,
+                                spinning=True,
                                 overlay_opacity=0.5,
                             ),
                         ],
@@ -194,9 +194,9 @@ def create_demo_window():
                         children=[
                             Text(text="opacity=0.8", font_size=12),
                             SizedBox(height=5),
-                            Spinner(
+                            Spin(
                                 child=Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
-                                loading=True,
+                                spinning=True,
                                 overlay_opacity=0.8,
                             ),
                         ],
@@ -206,28 +206,24 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="5  响应式切换 loading 状态", font_size=18, bold=True),
+            Text(text="5  响应式切换 loading 状态", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="点击按钮切换 loading，演示响应式数据绑定", type="info", font_size=12),
+            Text(text="点击按钮切换 loading，演示响应式数据绑定", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Spinner(
+                    Spin(
                         child=Button(
-                            text="点击切换加载状态", type="primary", on_click=lambda: set_loading(not loading_signal())
+                            text="点击切换加载状态", type="primary", on_click=lambda e: set_loading(not loading_signal())
                         ),
-                        loading=loading_signal,
+                        spinning=loading_signal,
                     ),
                     SizedBox(width=30),
                     Column(
                         children=[
                             Text(text="当前状态：", font_size=12),
                             SizedBox(height=4),
-                            Text(
-                                text=create_memo(lambda: f"{' 加载中' if loading_signal() else ' 正常'}"),
-                                font_size=12,
-                                bold=True,
-                            ),
+                            Text(text=create_memo(lambda: f"{' 加载中' if loading_signal() else ' 正常'}"), font_size=12, strong=True),
                         ],
                         spacing=2,
                     ),
@@ -235,19 +231,19 @@ def create_demo_window():
                 cross_axis_align="center",
             ),
             SizedBox(height=30),
-            Text(text="6  不同加载指示器", font_size=18, bold=True),
+            Text(text="6  不同加载指示器", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="Spinner / SimpleLoading / DotLoading 三种风格对比", type="info", font_size=12),
+            Text(text="Spin / SimpleLoading / DotLoading 三种风格对比", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Column(
                         children=[
-                            Text(text="Spinner", font_size=14, bold=True),
+                            Text(text="Spin", font_size=14, strong=True),
                             SizedBox(height=4),
-                            Text(text="旋转圆弧", font_size=12, type="info"),
+                            Text(text="旋转圆弧", font_size=12, color="info"),
                             SizedBox(height=8),
-                            Spinner(size=30, color=Color.from_hex("#409EFF")),
+                            Spin(size=30, color=Color.from_hex("#409EFF")),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -255,9 +251,9 @@ def create_demo_window():
                     SizedBox(width=40),
                     Column(
                         children=[
-                            Text(text="SimpleLoading", font_size=14, bold=True),
+                            Text(text="SimpleLoading", font_size=14, strong=True),
                             SizedBox(height=4),
-                            Text(text="闪烁方块", font_size=12, type="info"),
+                            Text(text="闪烁方块", font_size=12, color="info"),
                             SizedBox(height=8),
                             SimpleLoading(size=30, color=Color.from_hex("#67C23A")),
                         ],
@@ -267,9 +263,9 @@ def create_demo_window():
                     SizedBox(width=40),
                     Column(
                         children=[
-                            Text(text="DotLoading", font_size=14, bold=True),
+                            Text(text="DotLoading", font_size=14, strong=True),
                             SizedBox(height=4),
-                            Text(text="点阵闪烁", font_size=12, type="info"),
+                            Text(text="点阵闪烁", font_size=12, color="info"),
                             SizedBox(height=8),
                             DotLoading(size=48, color=Color.from_hex("#E6A23C")),
                         ],
@@ -279,21 +275,21 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=20),
-            Text(text="不同颜色", font_size=14, bold=True),
+            Text(text="不同颜色", font_size=14, strong=True),
             SizedBox(height=10),
             Row(
                 children=[
                     Column(
                         children=[
-                            Text(text="Spinner", font_size=12),
+                            Text(text="Spin", font_size=12),
                             SizedBox(height=5),
                             Row(
                                 children=[
-                                    Spinner(size=20, color=Color.from_hex("#409EFF")),
+                                    Spin(size=20, color=Color.from_hex("#409EFF")),
                                     SizedBox(width=8),
-                                    Spinner(size=20, color=Color.from_hex("#67C23A")),
+                                    Spin(size=20, color=Color.from_hex("#67C23A")),
                                     SizedBox(width=8),
-                                    Spinner(size=20, color=Color.from_hex("#F56C6C")),
+                                    Spin(size=20, color=Color.from_hex("#F56C6C")),
                                 ]
                             ),
                         ],
@@ -339,13 +335,11 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="7  SimpleLoading & DotLoading 包裹子组件", font_size=18, bold=True),
+            Text(text="7  SimpleLoading & DotLoading 包裹子组件", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="SimpleLoading 和 DotLoading 支持与 Spinner 一致的 child + loading 模式", type="info", font_size=12
-            ),
+            Text(text="SimpleLoading 和 DotLoading 支持与 Spin 一致的 child + loading 模式", color="info", font_size=12),
             SizedBox(height=15),
-            Text(text="SimpleLoading 包裹容器", font_size=14, bold=True),
+            Text(text="SimpleLoading 包裹容器", font_size=14, strong=True),
             SizedBox(height=10),
             Row(
                 children=[
@@ -355,7 +349,7 @@ def create_demo_window():
                             SizedBox(height=8),
                             SimpleLoading(
                                 child=Container(width=80, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
-                                loading=True,
+                                spinning=True,
                                 size=20,
                             ),
                         ],
@@ -368,7 +362,7 @@ def create_demo_window():
                             SizedBox(height=8),
                             SimpleLoading(
                                 child=Container(width=80, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
-                                loading=False,
+                                spinning=False,
                                 size=20,
                             ),
                         ],
@@ -381,7 +375,7 @@ def create_demo_window():
                             SizedBox(height=8),
                             SimpleLoading(
                                 child=Container(width=80, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
-                                loading=True,
+                                spinning=True,
                                 overlay_opacity=0.3,
                                 size=20,
                             ),
@@ -391,7 +385,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=20),
-            Text(text="DotLoading 包裹按钮", font_size=14, bold=True),
+            Text(text="DotLoading 包裹按钮", font_size=14, strong=True),
             SizedBox(height=10),
             Row(
                 children=[
@@ -401,7 +395,7 @@ def create_demo_window():
                             SizedBox(height=8),
                             DotLoading(
                                 child=Button(text="提交", type="primary"),
-                                loading=True,
+                                spinning=True,
                                 color=Color.from_hex("#E6A23C"),
                                 size=40,
                             ),
@@ -415,7 +409,7 @@ def create_demo_window():
                             SizedBox(height=8),
                             DotLoading(
                                 child=Button(text="提交", type="primary"),
-                                loading=False,
+                                spinning=False,
                                 color=Color.from_hex("#E6A23C"),
                                 size=40,
                             ),
@@ -429,7 +423,7 @@ def create_demo_window():
                             SizedBox(height=8),
                             DotLoading(
                                 child=Button(text="提交", type="primary"),
-                                loading=True,
+                                spinning=True,
                                 overlay_opacity=0.7,
                                 color=Color.from_hex("#E6A23C"),
                                 size=40,
@@ -440,29 +434,21 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="8  窗口 Loading 服务（window.loading，默认阻塞）", font_size=18, bold=True),
+            Text(text="8  窗口 Loading 服务（window.loading，默认阻塞）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="服务是窗口级 facade：引用计数，多次 show 需同样次数 hide；默认阻塞交互（遮罩拦截鼠标/焦点），blocking=False 可放行",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="服务是窗口级 facade：引用计数，多次 show 需同样次数 hide；默认阻塞交互（遮罩拦截鼠标/焦点），blocking=False 可放行", color="info", font_size=12),
             SizedBox(height=8),
-            Text(
-                text="局部加载直接用上方 Spinner / SimpleLoading / DotLoading；整窗遮罩用 window.loading",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="局部加载直接用上方 Spin / SimpleLoading / DotLoading；整窗遮罩用 window.loading", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Button(
                         text="show 加载中…（阻塞 1.5s）",
                         type="primary",
-                        on_click=lambda: show_loading_briefly("加载中…"),
+                        on_click=lambda e: show_loading_briefly("加载中…"),
                     ),
                     SizedBox(width=10),
-                    Button(text="show 无文本（阻塞 1.5s）", type="primary", plain=True, on_click=show_loading_briefly),
+                    Button(type='primary', variant='filled', text="show 无文本（阻塞 1.5s）", on_click=show_loading_briefly),
                     SizedBox(width=10),
                     Button(text="hide", on_click=hide_loading),
                 ]
@@ -470,7 +456,7 @@ def create_demo_window():
             SizedBox(height=10),
             Row(
                 children=[
-                    Button(text="show 非阻塞（可点击底层）", on_click=lambda: show_loading(blocking=False)),
+                    Button(text="show 非阻塞（可点击底层）", on_click=lambda e: show_loading(blocking=False)),
                     SizedBox(width=10),
                     Button(text="show×2 → hide×1（仍显示）", on_click=demo_reference_count),
                     SizedBox(width=10),
@@ -478,7 +464,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            Text(text=service_status, type="info", font_size=12),
+            Text(text=service_status, color="info", font_size=12),
             SizedBox(height=30),
         ],
         spacing=10,
@@ -502,12 +488,12 @@ if __name__ == "__main__":
     print("=" * 70)
     print()
     print("演示内容：")
-    print("  1. 独立 Spinner - 不同尺寸")
+    print("  1. 独立 Spin - 不同尺寸")
     print("  2. 包裹子组件 - 加载遮罩")
     print("  3. 自定义颜色")
     print("  4. 不同透明度遮罩")
     print("  5. 响应式切换 loading 状态")
-    print("  6. 不同加载指示器 - Spinner / SimpleLoading / DotLoading")
+    print("  6. 不同加载指示器 - Spin / SimpleLoading / DotLoading")
     print("  7. SimpleLoading & DotLoading 包裹子组件")
     print("  8. 窗口 Loading 服务 - window.loading.show/hide（引用计数，默认阻塞）")
     print()

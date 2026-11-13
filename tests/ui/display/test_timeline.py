@@ -1,6 +1,5 @@
 from tiny_gui.ui import BoxConstraints, Timeline
 from tiny_gui.ui.display.timeline import TimelineItem
-from tiny_gui.ui.enums import ComponentType
 
 
 class TestTimelineItem:
@@ -9,7 +8,7 @@ class TestTimelineItem:
         assert item.title == "事件"
         assert item.content == ""
         assert item.timestamp == ""
-        assert item.type == ComponentType.PRIMARY
+        assert item.color == "primary"
 
     def test_with_content(self):
         item = TimelineItem(title="事件", content="详细内容")
@@ -19,9 +18,9 @@ class TestTimelineItem:
         item = TimelineItem(title="事件", timestamp="2024-01-01")
         assert item.timestamp == "2024-01-01"
 
-    def test_type(self):
-        item = TimelineItem(title="事件", type="success")
-        assert item.type == ComponentType.SUCCESS
+    def test_color(self):
+        item = TimelineItem(title="事件", color="success")
+        assert item.color == "success"
 
 
 class TestTimeline:

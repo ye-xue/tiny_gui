@@ -204,7 +204,7 @@ class TestTimePickerPanel:
         assert picker.panel_visible is True
 
     def test_disabled_cannot_open(self, headless_runner):
-        picker, _, _ = self._open(headless_runner, enabled=False)
+        picker, _, _ = self._open(headless_runner, disabled=True)
         assert picker.panel_visible is False
 
     def test_format_change_while_open_rebuilds_panel(self, headless_runner):

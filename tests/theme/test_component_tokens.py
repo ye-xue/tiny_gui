@@ -24,7 +24,7 @@ from tiny_gui.ui._component_tokens import (
     tag_colors,
 )
 from tiny_gui.ui._semantic_colors import make_variants
-from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.enums import AlertType, ComponentType
 
 CUSTOM = Color.from_hex("#123456")
 TYPES = (
@@ -51,61 +51,67 @@ def theme_name(request):
 
 def _apply_state(btn: Button, state: str) -> None:
     if state == "disabled":
-        btn.enabled = False
+        btn.disabled = True
     elif state == "active":
         btn._pressed = True
     elif state == "hover":
         btn._hovered = True
 
 
-@pytest.mark.parametrize("ctype", TYPES)
+_BUTTON_COLORS = ("default", "primary", "danger", "success", "warning", "info")
+_BUTTON_VARIANTS = ("outlined", "solid", "filled", "text")
+
+
+@pytest.mark.parametrize("color", _BUTTON_COLORS)
+@pytest.mark.parametrize("variant", _BUTTON_VARIANTS)
 @pytest.mark.parametrize("state", STATES)
-@pytest.mark.parametrize("plain", (False, True))
-@pytest.mark.parametrize("only_text", (False, True))
 @pytest.mark.parametrize("use_custom", (False, True))
-def test_button_resolver_matches_component(theme_name, ctype, state, plain, only_text, use_custom):
+def test_button_resolver_matches_component(theme_name, color, variant, state, use_custom):
     theme = theme_manager.current_theme
     custom = CUSTOM if use_custom else None
-    btn = Button(text="x", type=ctype, plain=plain, only_text=only_text, color=custom)
+    btn = Button(text="x", color=color if custom is None else custom, variant=variant)
     _apply_state(btn, state)
 
     resolved = button_colors(
         theme,
-        ctype,
+        color if custom is None else "primary",
+        variant,
         custom_color=custom,
-        plain=plain,
-        only_text=only_text,
         state=state,
     )
     assert isinstance(resolved, StateColors)
     assert (resolved.bg, resolved.border, resolved.text) == btn._get_state_colors()
 
 
-@pytest.mark.parametrize("ctype", TYPES)
-@pytest.mark.parametrize("effect", ("default", "light", "dark"))
+@pytest.mark.parametrize("color", ("default", "primary", "danger", "success", "warning", "info"))
+@pytest.mark.parametrize("variant", ("filled", "outlined", "solid"))
 @pytest.mark.parametrize("use_custom", (False, True))
-def test_tag_resolver_matches_component(theme_name, ctype, effect, use_custom):
+def test_tag_resolver_matches_component(theme_name, color, variant, use_custom):
     theme = theme_manager.current_theme
     custom = CUSTOM if use_custom else None
-    tag = Tag(text="x", type=ctype, light=effect == "light", dark=effect == "dark", color=custom)
+    tag = Tag(text="x", color=color if custom is None else custom, variant=variant)
 
     resolved = tag_colors(
         theme,
-        ctype,
+        color if custom is None else "primary",
+        variant,
         custom_color=custom,
-        light=effect == "light",
-        dark=effect == "dark",
     )
     assert isinstance(resolved, TagColors)
     assert {"bg": resolved.bg, "border": resolved.border, "text": resolved.text} == tag._get_colors()
     assert resolved.close_hover_bg == tag._get_close_hover_bg()
     assert (
-        tag_close_hover_bg(theme, ctype, custom_color=custom, dark=effect == "dark")
+        tag_close_hover_bg(
+            theme,
+            color if custom is None else "primary",
+            variant,
+            custom_color=custom,
+        )
         == tag._get_close_hover_bg()
     )
 
 
-@pytest.mark.parametrize("ctype", TYPES)
+@pytest.mark.parametrize("ctype", tuple(AlertType))
 @pytest.mark.parametrize("use_custom", (False, True))
 def test_alert_resolver_matches_component(theme_name, ctype, use_custom):
     theme = theme_manager.current_theme
@@ -141,13 +147,17 @@ def test_resolver_uses_explicit_theme_not_global():
     )
     assert other.primary != current.primary
 
-    colors = button_colors(other, ComponentType.PRIMARY, state="normal")
+    colors = button_colors(other, "primary", "solid", state="normal")
     assert colors.bg == Color.from_hex("#111111")
 
-    tag = tag_colors(other, ComponentType.DEFAULT)
+    tag = tag_colors(other, "primary")
     assert tag.bg == Color.from_hex("#222222")
-    assert tag.border == Color.from_hex("#333333")
+    assert tag.border == Color.from_hex("#222222")
     assert tag.text == Color.from_hex("#111111")
+
+    neutral = tag_colors(other, None)
+    assert neutral.bg == other.fill_tertiary
+    assert neutral.text == other.text
 
     alert = alert_colors(other, ComponentType.DEFAULT)
     assert alert.bg == Color.from_hex("#777777")
@@ -175,7 +185,7 @@ def test_make_variants_accepts_explicit_theme():
 def test_invalid_state_raises():
     theme = theme_manager.current_theme
     with pytest.raises(ValueError, match="Unknown button state"):
-        button_colors(theme, ComponentType.PRIMARY, state="unknown")
+        button_colors(theme, "primary", "solid", state="unknown")
 
 
 def test_color_schemas_cover_component_fields():

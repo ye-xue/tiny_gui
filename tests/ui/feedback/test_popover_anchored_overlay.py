@@ -14,7 +14,7 @@ def _make(headless_runner, popover, *, width=400, height=300, x=0, y=0):
 
 class TestPopoverAnchoredOverlay:
     def test_bottom_placement_centers_below_anchor(self, headless_runner):
-        popover = Popover(title="标题", content="内容", child=Container(width=80, height=24))
+        popover = Popover(title="标题", content="内容", child=Container(width=80, height=24), placement="bottom")
         window, runner = _make(headless_runner, popover, x=160, y=100)
         host_x, host_y = popover.get_absolute_position()
 
@@ -71,7 +71,7 @@ class TestPopoverAnchoredOverlay:
         assert bubble.offset_x + bubble.width <= 200 - popover.VIEWPORT_MARGIN + 1e-6
 
     def test_outside_click_closes_popover(self, headless_runner):
-        popover = Popover(content="内容", child=Container(width=80, height=24))
+        popover = Popover(content="内容", child=Container(width=80, height=24), trigger="click")
         window, runner = _make(headless_runner, popover, x=20, y=20)
         popover._show_popover()
         runner.pump_frame()
@@ -85,7 +85,7 @@ class TestPopoverAnchoredOverlay:
         assert bubble.visible is False
 
     def test_click_inside_bubble_does_not_close(self, headless_runner):
-        popover = Popover(content="内容", child=Container(width=80, height=24))
+        popover = Popover(content="内容", child=Container(width=80, height=24), trigger="click")
         window, runner = _make(headless_runner, popover, x=20, y=20)
         popover._show_popover()
         runner.pump_frame()
@@ -101,7 +101,7 @@ class TestPopoverAnchoredOverlay:
         assert popover.popover_visible is True
 
     def test_click_trigger_toggles(self, headless_runner):
-        popover = Popover(content="内容", child=Container(width=80, height=24))
+        popover = Popover(content="内容", child=Container(width=80, height=24), trigger="click")
         window, runner = _make(headless_runner, popover, x=20, y=20)
         host_x, host_y = popover.get_absolute_position()
 
@@ -162,7 +162,7 @@ class TestPopoverAnchoredOverlay:
         assert window.find_component_at(cx, cy) is content
 
     def test_position_change_while_visible_reanchors(self, headless_runner):
-        popover = Popover(content="内容", child=Container(width=80, height=24))
+        popover = Popover(content="内容", child=Container(width=80, height=24), placement="bottom")
         window, runner = _make(headless_runner, popover, x=100, y=100)
         host_x, host_y = popover.get_absolute_position()
 
@@ -171,7 +171,7 @@ class TestPopoverAnchoredOverlay:
         bubble = popover._overlay
         assert bubble.offset_y > host_y
 
-        popover.position = "top"
+        popover.placement = "top"
         runner.pump_frame()
 
         assert bubble.offset_y + bubble.height <= host_y

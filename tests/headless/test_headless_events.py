@@ -47,7 +47,7 @@ def _spy_window_events(win):
 class TestMouseClick:
     def test_button_on_click_fires(self, headless_runner):
         clicks = []
-        btn = Button("Click Me", on_click=lambda: clicks.append(1))
+        btn = Button("Click Me", on_click=lambda e=None: clicks.append(1))
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -56,7 +56,7 @@ class TestMouseClick:
 
     def test_click_outside_button_does_not_fire(self, headless_runner):
         clicks = []
-        btn = Button("Click Me", on_click=lambda: clicks.append(1))
+        btn = Button("Click Me", on_click=lambda e=None: clicks.append(1))
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()

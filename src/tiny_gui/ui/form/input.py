@@ -16,7 +16,7 @@ from .._metrics import control_metrics
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize, InputType
+from ..enums import ComponentSize, InputType, InputVariant
 from .input_history import InputHistory
 from .input_ime import InputImeController
 from .input_text_model import InputTextModel
@@ -36,18 +36,15 @@ class Input(Component):
     _blink_timer_id: Optional[int]
 
     # ── 声明式属性（reactive_attr）：相等守卫/枚举转换/失效通知由 descriptor 承担 ──
-    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
-    show_password = reactive_attr(default=False, invalidates="repaint")
-    readonly = reactive_attr(default=False, invalidates="repaint")
-    max_length = reactive_attr(default=0, invalidates="repaint")
-    max_lines = reactive_attr(default=0, invalidates="layout")
-    min_lines = reactive_attr(default=1, invalidates="layout")
+    size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
+    password_visible = reactive_attr(default=False, invalidates="repaint")
+    read_only = reactive_attr(default=False, invalidates="repaint")
+    max_length: Optional[int] = reactive_attr(default=None, invalidates="repaint")
     resizable = reactive_attr(default=False, invalidates="layout")
-    clearable = reactive_attr(default=False, invalidates="repaint")
-    password_toggle = reactive_attr(default=False, invalidates="repaint")
-    borderless = reactive_attr(default=False, invalidates="repaint")
-    show_word_limit = reactive_attr(default=False, invalidates="layout")
-    autosize = reactive_attr(default=False, invalidates="layout")
+    allow_clear = reactive_attr(default=False, invalidates="repaint")
+    visibility_toggle = reactive_attr(default=False, invalidates="repaint")
+    variant = reactive_attr(default=InputVariant.OUTLINED, invalidates="repaint", enum=InputVariant)
+    show_count = reactive_attr(default=False, invalidates="layout")
 
     # 手写 property 依赖的私有字段类型声明（类级注解供 mypy 推断）
     _text_model: InputTextModel
@@ -63,6 +60,9 @@ class Input(Component):
     _placeholder: str
     _prefix: Optional[Component]
     _suffix: Optional[Component]
+    _auto_size: Union[bool, Dict[str, Optional[int]]]
+    _min_rows: int
+    _max_rows: Optional[int]
 
     @property
     def value(self) -> str:
@@ -103,11 +103,11 @@ class Input(Component):
         self._text_model.selection_end = value
 
     @property
-    def input_type(self) -> InputType:
+    def type(self) -> InputType:
         return self._input_type
 
-    @input_type.setter
-    def input_type(self, value: Union[InputType, str]):
+    @type.setter
+    def type(self, value: Union[InputType, str]):
         converted = self.convert_enum(value, InputType)
         if self._input_type == converted:
             return
@@ -115,6 +115,74 @@ class Input(Component):
         self.password = self._input_type == InputType.PASSWORD
         self.multiline = self._input_type == InputType.TEXTAREA
         self.request_repaint()
+
+    @property
+    def auto_size(self) -> Union[bool, Dict[str, Optional[int]]]:
+        """多行高度自适应配置：False / True / {"min_rows": n, "max_rows": m}。
+
+        ``max_rows`` 为 ``None`` 或省略表示不限；行数约束同时用于拖拽调整高度。
+        """
+        return self._auto_size
+
+    @auto_size.setter
+    def auto_size(self, value: Union[bool, Dict[str, Optional[int]]]):
+        normalized, min_rows, max_rows = self._normalize_auto_size(value)
+        if self._auto_size == normalized:
+            return
+        self._auto_size = normalized
+        self._min_rows = min_rows
+        self._max_rows = max_rows
+        self.request_layout()
+
+    @property
+    def on_change(self) -> Optional[Callable[[str], None]]:
+        """文本变化回调（接收字符串；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[str], None]]):
+        self._on_change = value
+
+    @property
+    def on_press_enter(self) -> Optional[Callable]:
+        """回车提交回调（接收 Event；可运行时替换/置 None）。"""
+        return self._on_press_enter
+
+    @on_press_enter.setter
+    def on_press_enter(self, value: Optional[Callable]):
+        self._on_press_enter = value
+
+    @property
+    def on_clear(self) -> Optional[Callable[[], None]]:
+        """清空按钮回调（无参；可运行时替换/置 None）。"""
+        return self._on_clear
+
+    @on_clear.setter
+    def on_clear(self, value: Optional[Callable[[], None]]):
+        self._on_clear = value
+
+    @staticmethod
+    def _normalize_auto_size(
+        value: Union[bool, Dict[str, Optional[int]]]
+    ) -> Tuple[Union[bool, Dict[str, Optional[int]]], int, Optional[int]]:
+        if isinstance(value, bool):
+            return value, 1, None
+        if not isinstance(value, dict):
+            raise TypeError(f"auto_size 必须是 bool 或 {{'min_rows', 'max_rows'}} 字典，收到 {value!r}")
+        unknown = set(value) - {"min_rows", "max_rows"}
+        if unknown:
+            raise ValueError(f"auto_size 不支持键: {sorted(unknown)}")
+        min_rows = value.get("min_rows", 1)
+        max_rows = value.get("max_rows")
+        if min_rows is not None and (isinstance(min_rows, bool) or not isinstance(min_rows, int) or min_rows < 1):
+            raise ValueError(f"auto_size.min_rows 必须是 >= 1 的整数或 None，收到 {min_rows!r}")
+        if max_rows is not None and (
+            isinstance(max_rows, bool) or not isinstance(max_rows, int) or max_rows < 1
+        ):
+            raise ValueError(f"auto_size.max_rows 必须是 >= 1 的整数或 None，收到 {max_rows!r}")
+        if min_rows is not None and max_rows is not None and min_rows > max_rows:
+            raise ValueError(f"auto_size.min_rows ({min_rows}) 不能大于 max_rows ({max_rows})")
+        return dict(value), int(min_rows or 1), max_rows
 
     @property
     def effective_height(self) -> int:
@@ -261,29 +329,27 @@ class Input(Component):
     def __init__(
         self,
         value: str = "",
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         placeholder: str = "",
         font_size: Optional[int] = None,
-        max_length: int = 0,
-        max_lines: int = 0,
-        min_lines: int = 1,
+        max_length: Optional[int] = None,
+        auto_size: Union[bool, Dict[str, Optional[int]]] = False,
         resizable: bool = False,
         on_change: Optional[Callable] = None,
-        input_type: Union[InputType, str] = InputType.TEXT,
+        type: Union[InputType, str] = InputType.TEXT,
         padding_x: Optional[int] = None,
         padding_y: Optional[int] = None,
         border_radius: Optional[int] = None,
         height: Optional[int] = None,
-        readonly: bool = False,
-        enabled: bool = True,
-        clearable: bool = False,
-        show_password: bool = False,
-        password_toggle: bool = False,
-        on_submit: Optional[Callable] = None,
+        read_only: bool = False,
+        disabled: bool = False,
+        allow_clear: bool = False,
+        password_visible: bool = False,
+        visibility_toggle: Optional[bool] = None,
+        on_press_enter: Optional[Callable] = None,
         on_clear: Optional[Callable] = None,
-        borderless: bool = False,
-        show_word_limit: bool = False,
-        autosize: bool = False,
+        variant: Union[InputVariant, str] = InputVariant.OUTLINED,
+        show_count: bool = False,
         ime_allowed: bool = True,
         ime_purpose: ImePurpose = ImePurpose.NORMAL,
         prefix: Optional[Component] = None,
@@ -293,29 +359,27 @@ class Input(Component):
         """
         Args:
             value: 输入框文本（绑定值）
-            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定高度/字号/水平内边距的默认值
+            size: 组件尺寸（ComponentSize 或字符串 small/medium/large），决定高度/字号/水平内边距的默认值
             placeholder: 占位提示文本
             font_size: 字体大小（None 使用 size 档位默认值）
-            max_length: 最大字符长度（0 表示不限制）
-            max_lines: 最大行数（多行模式，0 表示不限制）
-            min_lines: 最小行数（多行模式）
+            max_length: 最大字符长度（None 表示不限制；0 表示最多 0 个字符）
+            auto_size: 多行高度自适应——False 固定、True 自动、{"min_rows": n, "max_rows": m} 指定范围
             resizable: 是否允许拖拽调整高度（多行模式）
-            on_change: 文本变化回调函数
-            input_type: 输入类型，可选 InputType.TEXT / InputType.PASSWORD / InputType.TEXTAREA
+            on_change: 文本变化回调函数，参数为新文本（仅用户操作触发）
+            type: 输入类型，可选 InputType.TEXT / PASSWORD / TEXTAREA
             padding_x: 水平内边距（None 时使用 size 档位默认值）
             padding_y: 垂直内边距（None 时使用主题 control_padding_vertical）
             border_radius: 边框圆角（None 使用默认值）
             height: 显式高度（None 使用 size 档位默认值；textarea 拖拽结果优先于此值）
-            readonly: 是否只读
-            enabled: 是否启用
-            clearable: 是否显示清空按钮
-            show_password: 是否显示密码明文
-            password_toggle: 是否显示密码切换按钮
-            on_submit: 回车提交回调函数
-            on_clear: 清空按钮触发后的回调函数
-            borderless: 是否无边框
-            show_word_limit: 是否显示字数统计（max_length > 0 时生效）
-            autosize: 多行模式高度随内容自适应（受 min_lines/max_lines 约束）
+            read_only: 是否只读
+            disabled: 是否禁用
+            allow_clear: 是否显示清空按钮
+            password_visible: 密码类型是否显示明文
+            visibility_toggle: 是否显示密码明文切换按钮
+            on_press_enter: 单行模式回车提交回调，接收原生 Event
+            on_clear: 清空按钮触发后的回调函数（无参）
+            variant: 外观变体（InputVariant.OUTLINED / BORDERLESS）
+            show_count: 是否显示字数统计（max_length 不为 None 时生效）
             ime_allowed: 是否允许输入法输入
             ime_purpose: 输入法用途（ImePurpose 枚举）
             prefix: 前缀组件（显示在文本左侧，可交互）
@@ -333,10 +397,10 @@ class Input(Component):
         self._resize_start_height: float = 0
         self._resize_start_mouse_y: float = 0
         self._resize_height: Optional[int] = None
-        self.on_change = on_change
-        self.on_submit = on_submit
-        self.on_clear = on_clear
-        # password/multiline 是 input_type setter 维护的派生标志，先给默认值
+        self._on_change = on_change
+        self._on_press_enter = on_press_enter
+        self._on_clear = on_clear
+        # password/multiline 是 type setter 维护的派生标志，先给默认值
         self.password = False
         self.multiline = False
         # 手写 property 依赖字段（super 后、第一次 setter 赋值前初始化）：
@@ -351,25 +415,25 @@ class Input(Component):
         self._placeholder = ""
         self._prefix = None
         self._suffix = None
+        self._auto_size = False
+        self._min_rows = 1
+        self._max_rows = None
 
         # property 参数走 setter
-        self.enabled = enabled
-        self.readonly = readonly
+        self.disabled = disabled
+        self.read_only = read_only
         self.placeholder = placeholder
         self.max_length = max_length
-        self.max_lines = max_lines
-        self.min_lines = min_lines
+        self.auto_size = auto_size
         self.resizable = resizable
-        self.clearable = clearable
-        self.password_toggle = password_toggle
-        self.borderless = borderless
-        self.show_word_limit = show_word_limit
-        self.autosize = autosize
+        self.allow_clear = allow_clear
+        self.variant = self.convert_enum(variant, InputVariant)
+        self.show_count = show_count
         self.ime_allowed = ime_allowed
         self.ime_purpose = ime_purpose
         self.value = value
         self.size = self.convert_enum(size, ComponentSize)
-        self.input_type = self.convert_enum(input_type, InputType)  # setter 会同步设置 password/multiline
+        self.type = self.convert_enum(type, InputType)  # setter 会同步设置 password/multiline
         self.padding_x = padding_x
         self.padding_y = padding_y
         self.font_size = font_size
@@ -377,7 +441,7 @@ class Input(Component):
         self._border_radius = border_radius
         # 显式高度走基类 preferred_height 通道（避免与布局结果 self.height 冲突，§17）
         self.preferred_height = height
-        self.show_password = show_password
+        self.password_visible = password_visible
 
         self.cursor_pos = len(str(self.value))
         self.cursor_visible = True
@@ -425,8 +489,11 @@ class Input(Component):
         self.prefix = prefix
         self.suffix = suffix
 
-        if self.password_toggle and self.password and not show_password:
-            self.show_password = False
+        if visibility_toggle is None:
+            # 密码类型默认显示切换按钮（C02）；显式 False 可关闭
+            self.visibility_toggle = self.password
+        else:
+            self.visibility_toggle = visibility_toggle
         self._clear_btn_hovered = False
         self._toggle_btn_hovered = False
         self._resize_handle_hovered = False
@@ -589,7 +656,7 @@ class Input(Component):
         """获取显示文本（密码模式下按行返回掩码，保持换行结构与原文 1:1）"""
         actual_text = self._get_text()
 
-        if self.password and not self.show_password:
+        if self.password and not self.password_visible:
             return "\n".join("•" * len(line) for line in actual_text.split("\n"))
 
         return actual_text
@@ -600,9 +667,9 @@ class Input(Component):
     def _calc_display_lines(self) -> int:
         lines = self._get_text().split("\n") if self._get_text() else [""]
         line_count = len(lines)
-        if self.max_lines > 0:
-            line_count = min(line_count, self.max_lines)
-        return max(line_count, self.min_lines)
+        if self._max_rows is not None:
+            line_count = min(line_count, self._max_rows)
+        return max(line_count, self._min_rows)
 
     def _calc_autosize_lines(self) -> int:
         """autosize：按自动换行计算显示行数（无测量上下文时退回逻辑行数）。"""
@@ -615,18 +682,18 @@ class Input(Component):
                 count = len(self._get_wrapped_lines(text, visible_width, font, context))
         if count <= 0:
             count = len(text.split("\n")) if text else 1
-        count = max(count, self.min_lines)
-        if self.max_lines > 0:
-            count = min(count, self.max_lines)
+        count = max(count, self._min_rows)
+        if self._max_rows is not None:
+            count = min(count, self._max_rows)
         return count
 
     def get_preferred_size(self) -> Tuple[float, float]:
         width = self.width if hasattr(self, "width") and self.width > 0 else 200
         if self.multiline:
             line_height = self._calc_line_height()
-            display_lines = self._calc_autosize_lines() if self.autosize else self._calc_display_lines()
+            display_lines = self._calc_autosize_lines() if bool(self._auto_size) else self._calc_display_lines()
             auto_height = display_lines * line_height + self.effective_padding_y * 2
-            if not self.autosize and (self.preferred_height is not None or self._resize_height is not None):
+            if not bool(self._auto_size) and (self.preferred_height is not None or self._resize_height is not None):
                 auto_height = max(auto_height, self.effective_height)
             return (width, auto_height)
         return (width, self.effective_height)
@@ -669,7 +736,7 @@ class Input(Component):
                         window = self.get_root_window()
                         if window:
                             window.focus_manager.request_focus(self)
-                        self.show_password = not self.show_password
+                        self.password_visible = not self.password_visible
                         self.request_repaint()
                         event.stop_propagation()
                         return
@@ -707,8 +774,8 @@ class Input(Component):
                         focus_manager.request_focus(self)
                 else:
                     window = self.get_root_window()
-                    self._is_dragging = not self.readonly
-                    if not self.readonly:
+                    self._is_dragging = not self.read_only
+                    if not self.read_only:
                         focus_manager = window.focus_manager if window else None
                         if focus_manager:
                             focus_manager.request_mouse_capture(self)
@@ -762,8 +829,8 @@ class Input(Component):
                 paste=self._paste_from_clipboard,
                 undo=self._undo,
                 redo=self._redo,
-                can_cut=lambda: not self.readonly,
-                can_paste=lambda: not self.readonly,
+                can_cut=lambda: not self.read_only,
+                can_paste=lambda: not self.read_only,
             ),
         )
         event.stop_propagation()
@@ -772,8 +839,8 @@ class Input(Component):
         if hasattr(event, "mouse") and event.mouse:
             rel_x, rel_y = event.local_x, event.local_y
 
-            clear_hovered = bool(self.clearable and self._get_text() and self._hit_clear_button(rel_x, rel_y))
-            toggle_hovered = bool(self.password_toggle and self.password and self._hit_toggle_button(rel_x, rel_y))
+            clear_hovered = bool(self.allow_clear and self._get_text() and self._hit_clear_button(rel_x, rel_y))
+            toggle_hovered = bool(self.visibility_toggle and self.password and self._hit_toggle_button(rel_x, rel_y))
             resize_hovered = bool(self.multiline and self.resizable and self._hit_resize_handle(rel_x, rel_y))
             sb_hovered = bool(self.multiline and self._scrollbar and self._hit_scrollbar(rel_x, rel_y))
             # 逐标志比较，避免"从一个悬停区滑到另一个"时汇总值不变导致状态卡死
@@ -945,7 +1012,7 @@ class Input(Component):
 
     def _word_limit_text(self) -> str:
         """字数统计文本（show_word_limit 且 max_length > 0 时非空）。"""
-        if not (self.show_word_limit and self.max_length > 0):
+        if not (self.show_count and self.max_length is not None):
             return ""
         return f"{len(self._get_text())}/{self.max_length}"
 
@@ -986,7 +1053,7 @@ class Input(Component):
                 right -= counter_w + self._CONTROL_GAP
 
         # 密码切换按钮
-        if self.password_toggle and self.password:
+        if self.visibility_toggle and self.password:
             size = float(self._btn_size())
             placed["toggle"] = (right - size, size)
             right -= size + self._CONTROL_GAP
@@ -998,7 +1065,7 @@ class Input(Component):
             right -= suffix_w + self._CONTROL_GAP
 
         # 清除按钮槽位（始终预留；可见性由 _clear_btn_rect 判断）
-        if self.clearable:
+        if self.allow_clear:
             size = float(self._btn_size())
             placed["clear"] = (right - size, size)
 
@@ -1006,7 +1073,7 @@ class Input(Component):
 
     def _clear_btn_rect(self) -> Optional[Tuple[float, float, float]]:
         """清空按钮矩形 (x, y, size)，不可见时返回 None（槽位仍预留）。"""
-        if not (self.clearable and self._get_text()):
+        if not (self.allow_clear and self._get_text()):
             return None
         for kind, x, w in self._right_slots():
             if kind == "clear":
@@ -1015,7 +1082,7 @@ class Input(Component):
 
     def _toggle_btn_rect(self) -> Optional[Tuple[float, float, float]]:
         """密码切换按钮矩形 (x, y, size)，不可见时返回 None。"""
-        if not (self.password_toggle and self.password):
+        if not (self.visibility_toggle and self.password):
             return None
         for kind, x, w in self._right_slots():
             if kind == "toggle":
@@ -1077,7 +1144,7 @@ class Input(Component):
         child.set_bounds_internal(x, y, w, h)
 
     def _clear_text(self):
-        if self.readonly:
+        if self.read_only:
             return
         if not self._get_text():
             return
@@ -1087,14 +1154,14 @@ class Input(Component):
         self.selection_start = -1
         self.selection_end = -1
         self._cached_content_height = 0
-        if self.on_change:
+        if self._on_change:
             try:
-                self.on_change("")
+                self._on_change("")
             except Exception:
                 logger.warning("[Input] on_change('') 回调异常", exc_info=True)
-        if self.on_clear:
+        if self._on_clear:
             try:
-                self.on_clear()
+                self._on_clear()
             except Exception:
                 logger.warning("[Input] on_clear 回调异常", exc_info=True)
         self.request_layout()
@@ -1199,13 +1266,13 @@ class Input(Component):
         elif key_name == "Y" and ctrl:  # Ctrl+Y 重做
             self._redo()
         elif key_name == "Enter":
-            if self.multiline and not self.readonly:
+            if self.multiline and not self.read_only:
                 self._insert_text("\n")
-            elif not self.multiline and self.on_submit:
+            elif not self.multiline and self._on_press_enter is not None:
                 try:
-                    self.on_submit(self._get_text())
+                    self._on_press_enter(event)
                 except Exception:
-                    logger.warning("[Input] on_submit 回调异常", exc_info=True)
+                    logger.warning("[Input] on_press_enter 回调异常", exc_info=True)
 
         # 更新 IME 窗口位置
         self._set_ime_window_position()
@@ -1226,7 +1293,7 @@ class Input(Component):
 
     def _insert_text(self, text: str):
         """插入文本（统一方法，用于单个字符和IME）"""
-        if self.readonly or not self.enabled:
+        if self.read_only or not self.enabled:
             return
 
         if not text:
@@ -1235,7 +1302,7 @@ class Input(Component):
         current_text = self._get_text()
 
         # 检查长度限制
-        if self.max_length > 0 and len(current_text) + len(text) > self.max_length:
+        if self.max_length is not None and len(current_text) + len(text) > self.max_length:
             room = max(0, self.max_length - len(current_text))
             text = text[:room]
             if not text:
@@ -1271,7 +1338,7 @@ class Input(Component):
             return False
 
         # ✅ 只读模式下不允许输入
-        if self.readonly:
+        if self.read_only:
             return False
 
         # 如果正在 IME 组合，忽略 WM_CHAR 消息（由 IME 完成事件处理）
@@ -1296,9 +1363,9 @@ class Input(Component):
     def _notify_change_and_repaint(self, new_text: str):
         """通知文本变化并触发重绘（统一方法）"""
         # 触发回调
-        if self.on_change:
+        if self._on_change:
             try:
-                self.on_change(new_text)
+                self._on_change(new_text)
             except Exception:
                 logger.warning("[Input] on_change 回调异常", exc_info=True)
 
@@ -1315,7 +1382,7 @@ class Input(Component):
 
     def _handle_backspace(self):
         """处理退格键（按簇删除）"""
-        if self.readonly:
+        if self.read_only:
             return
 
         if self._text_model.has_selection():
@@ -1329,7 +1396,7 @@ class Input(Component):
 
     def _handle_delete(self):
         """处理删除键（按簇删除）"""
-        if self.readonly:
+        if self.read_only:
             return
 
         if self._text_model.has_selection():
@@ -1344,7 +1411,7 @@ class Input(Component):
     def _delete_selection(self):
         """删除选中文本（委托 InputTextModel）"""
         # ✅ 只读模式下不允许修改
-        if self.readonly:
+        if self.read_only:
             return
 
         new_text = self._text_model.delete_selection()
@@ -1501,7 +1568,7 @@ class Input(Component):
     def _paste_from_clipboard(self):
         """从剪贴板粘贴文本"""
         # ✅ 只读模式下不允许修改
-        if self.readonly:
+        if self.read_only:
             return
 
         from ...platform import get_system
@@ -1518,7 +1585,7 @@ class Input(Component):
             end = max(self.selection_start, self.selection_end)
             current_text = current_text[:start] + current_text[end:]
 
-        if self.max_length > 0:
+        if self.max_length is not None:
             room = max(0, self.max_length - len(current_text))
             text = text[:room]
         if not text:
@@ -1538,7 +1605,7 @@ class Input(Component):
     def _cut_to_clipboard(self):
         """剪切选中文本到剪贴板"""
         # ✅ 只读模式下不允许修改（但可以复制）
-        if self.readonly:
+        if self.read_only:
             # 只读模式下，剪切退化为复制
             self._copy_to_clipboard()
             return
@@ -1952,10 +2019,10 @@ class Input(Component):
             return
         delta_y = event.mouse.y - self._resize_start_mouse_y
         line_height = self._calc_line_height()
-        min_h = self.min_lines * line_height + self.effective_padding_y * 2
+        min_h = self._min_rows * line_height + self.effective_padding_y * 2
         new_height = max(min_h, self._resize_start_height + delta_y)
-        if self.max_lines > 0:
-            max_h = self.max_lines * line_height + self.effective_padding_y * 2
+        if self._max_rows is not None:
+            max_h = self._max_rows * line_height + self.effective_padding_y * 2
             new_height = min(new_height, max_h)
         # 只更新偏好值，最终尺寸由 layout 在约束内决定（§5），不直写布局结果
         if new_height != self._resize_height:
@@ -2067,7 +2134,7 @@ class Input(Component):
                 int(self.scroll_offset_y), int(max_scroll_y), int(visible_height), int(content_height)
             )
 
-        if self.focused and self.cursor_visible and not self.readonly and not self.has_selection():
+        if self.focused and self.cursor_visible and not self.read_only and not self.has_selection():
             visual_line_idx = min(cursor_line_index, len(wrapped_lines) - 1) if wrapped_lines else 0
             current_line = wrapped_lines[visual_line_idx]["text"] if visual_line_idx < len(wrapped_lines) else ""
             text_before_cursor = current_line[:cursor_col_index]
@@ -2133,7 +2200,7 @@ class Input(Component):
             rect,
             fill_color=bg_color,
             border_color=border_color,
-            border_width=0 if self.borderless else 1,
+            border_width=0 if (self.variant == InputVariant.BORDERLESS) else 1,
             radius=self.border_radius,
         )
 
@@ -2162,9 +2229,9 @@ class Input(Component):
             context.restore_clip()
             if self._scrollbar:
                 self._render_scrollbar(context)
-            if self.clearable and self._get_text():
+            if self.allow_clear and self._get_text():
                 self._draw_clear_button(context)
-            if self.password_toggle and self.password:
+            if self.visibility_toggle and self.password:
                 self._draw_toggle_button(context)
             if self.resizable:
                 self._draw_resize_handle(context)
@@ -2203,12 +2270,12 @@ class Input(Component):
             if self._ime_composing and self._ime_composition_text:
                 display_before = (
                     "•" * len(full_text[: self.cursor_pos])
-                    if self.password and not self.show_password
+                    if self.password and not self.password_visible
                     else full_text[: self.cursor_pos]
                 )
                 display_after = (
                     "•" * len(full_text[self.cursor_pos :])
-                    if self.password and not self.show_password
+                    if self.password and not self.password_visible
                     else full_text[self.cursor_pos :]
                 )
                 full_text = display_before + self._ime_composition_text + display_after
@@ -2274,7 +2341,7 @@ class Input(Component):
 
             context.draw_text(visible_text, text_rect, font, text_color)
 
-        if self.focused and self.cursor_visible and not self.readonly and not self.has_selection():
+        if self.focused and self.cursor_visible and not self.read_only and not self.has_selection():
             try:
                 cursor_in_visible_text = max(0, self.cursor_pos - visible_start_index)
 
@@ -2302,10 +2369,10 @@ class Input(Component):
 
         context.restore_clip()
 
-        if self.clearable and self._get_text():
+        if self.allow_clear and self._get_text():
             self._draw_clear_button(context)
 
-        if self.password_toggle and self.password:
+        if self.visibility_toggle and self.password:
             self._draw_toggle_button(context)
 
         self._draw_word_limit(context, font)
@@ -2367,13 +2434,13 @@ class Input(Component):
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
         icon_color = (
-            theme_manager.current_theme.primary if self.show_password else theme_manager.current_theme.text_tertiary
+            theme_manager.current_theme.primary if self.password_visible else theme_manager.current_theme.text_tertiary
         )
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
         eye_r = btn_size // 2 - 3
 
-        if self.show_password:
+        if self.password_visible:
             eye_points = [
                 (cx - eye_r, cy),
                 (cx - eye_r // 2, cy - eye_r // 2),

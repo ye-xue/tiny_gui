@@ -31,12 +31,12 @@ from ..core import BoxConstraints, Component
 from ..overlay import OverlayHandle, OverlayHost, OverlayPlacement
 from ..services.base import WindowServices
 from ..services.context_menu import ContextMenuService
-from ..services.dialog import DialogService
+from ..services.dialog import ModalService
 from ..services.drawer import DrawerService
 from ..services.fullscreen import FullscreenService
 from ..services.loading import LoadingService
 from ..services.message import MessageService
-from ..services.modal import ModalService
+from ..services.modal import ModalMaskService
 from ..services.notification import NotificationService
 from .click_synthesizer import ClickSynthesizer
 from .event_dispatcher import EventDispatcher
@@ -242,8 +242,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._services.register_factory("message", MessageService)
         self._services.register_factory("notification", NotificationService)
         self._services.register_factory("loading", LoadingService)
-        self._services.register_factory("dialog", DialogService)
         self._services.register_factory("modal", ModalService)
+        self._services.register_factory("modal_mask", ModalMaskService)
         self._services.register_factory("fullscreen", FullscreenService)
         self._services.register_factory("drawer", DrawerService)
         self._services.register_factory("context_menu", ContextMenuService)
@@ -375,6 +375,15 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     def system_dialogs(self) -> WindowSystemDialogs:
         """按当前窗口绑定 owner 的系统对话框门面（文件/文件夹/确认框）"""
         return WindowSystemDialogs(self)
+
+    @property
+    def on_ready(self) -> Optional[Callable]:
+        """窗口创建完成回调（接收 window 实例；可运行时替换/置 None）。"""
+        return self._on_ready
+
+    @on_ready.setter
+    def on_ready(self, value: Optional[Callable]):
+        self._on_ready = value
 
     @property
     def title(self) -> str:
@@ -817,14 +826,14 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         return cast(LoadingService, self._get_service("loading"))
 
     @property
-    def dialog(self) -> DialogService:
-        """简单确认/提示对话框服务（与自定义 Dialog 共用 modal 层）。"""
-        return cast(DialogService, self._get_service("dialog"))
+    def modal(self) -> ModalService:
+        """完整模态服务（与自定义 Modal 共用 modal 层）。"""
+        return cast(ModalService, self._get_service("modal"))
 
     @property
-    def modal(self) -> ModalService:
-        """裸模态命令式入口（无对话框外壳，内容由 child 决定）。"""
-        return cast(ModalService, self._get_service("modal"))
+    def modal_mask(self) -> ModalMaskService:
+        """裸遮罩命令式入口（无标题/按钮，内容由 child 决定）。"""
+        return cast(ModalMaskService, self._get_service("modal_mask"))
 
     @property
     def fullscreen(self) -> FullscreenService:

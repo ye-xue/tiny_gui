@@ -12,13 +12,13 @@ from tiny_gui.ui import Avatar, Column, ComponentSize, ListView, Row, SizedBox, 
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Avatar 头像组件完整演示", font_size=24, bold=True),
+            Text(text="Avatar 头像组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示文字头像、尺寸和样式效果", type="info", font_size=14),
+            Text(text="展示文字头像、尺寸和样式效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础文字头像", font_size=18, bold=True),
+            Text(text="1  基础文字头像", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="显示文字首字作为头像", type="info", font_size=12),
+            Text(text="显示文字首字作为头像", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -34,9 +34,9 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  头像尺寸", font_size=18, bold=True),
+            Text(text="2  头像尺寸", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 size 参数控制头像大小", type="info", font_size=12),
+            Text(text="通过 size 参数控制头像大小", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -48,25 +48,25 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="3  方形头像", font_size=18, bold=True),
+            Text(text="3  方形头像", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 circle=False 设置为方形", type="info", font_size=12),
+            Text(text='通过 shape="square" 设置为方形', color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Avatar(text="方", circle=False),
+                    Avatar(text="方", shape="square"),
                     SizedBox(width=15),
-                    Avatar(text="形", color=Color.from_hex("#67C23A"), circle=False),
+                    Avatar(text="形", color=Color.from_hex("#67C23A"), shape="square"),
                     SizedBox(width=15),
-                    Avatar(text="头", color=Color.from_hex("#E6A23C"), circle=False),
+                    Avatar(text="头", color=Color.from_hex("#E6A23C"), shape="square"),
                     SizedBox(width=15),
-                    Avatar(text="像", color=Color.from_hex("#F56C6C"), circle=False),
+                    Avatar(text="像", color=Color.from_hex("#F56C6C"), shape="square"),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="4  自定义颜色", font_size=18, bold=True),
+            Text(text="4  自定义颜色", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="自定义背景色和文字颜色", type="info", font_size=12),
+            Text(text="自定义背景色和文字颜色", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -80,13 +80,9 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="5  不同尺寸（size 参数）", font_size=18, bold=True),
+            Text(text="5  不同尺寸（size 参数）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="数值 size 为像素尺寸（具体值优先）；size 三档由主题 token 驱动（avatar_size 24/40/56）",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="数值 size 为像素尺寸（具体值优先）；size 三档由主题 token 驱动（avatar_size 24/40/56）", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -101,23 +97,23 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="6  组合展示", font_size=18, bold=True),
+            Text(text="6  组合展示", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="不同尺寸和样式的组合", type="info", font_size=12),
+            Text(text="不同尺寸和样式的组合", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Avatar(text="U", color=Color.from_hex("#409EFF"), size=32),
                     SizedBox(width=10),
-                    Avatar(text="S", color=Color.from_hex("#67C23A"), circle=False, size=32),
+                    Avatar(text="S", color=Color.from_hex("#67C23A"), shape="square", size=32),
                     SizedBox(width=10),
                     Avatar(text="E", color=Color.from_hex("#E6A23C")),
                     SizedBox(width=10),
-                    Avatar(text="R", color=Color.from_hex("#F56C6C"), circle=False),
+                    Avatar(text="R", color=Color.from_hex("#F56C6C"), shape="square"),
                     SizedBox(width=10),
                     Avatar(text="小", color=Color.from_hex("#909399"), size=48),
                     SizedBox(width=10),
-                    Avatar(text="大", color=Color.from_hex("#9B59B6"), circle=False, size=48),
+                    Avatar(text="大", color=Color.from_hex("#9B59B6"), shape="square", size=48),
                 ]
             ),
             SizedBox(height=30),

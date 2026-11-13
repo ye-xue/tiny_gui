@@ -107,7 +107,7 @@ class TestDirtyAttribution:
         renderer = LayeredHeadlessRenderer(width=400, height=300)
         win, runner = _make_window(headless_runner, content=Text("base"), renderer=renderer)
 
-        win.message.show("hello", duration=100.0)
+        win.message.open("hello", duration=100.0)
         runner.pump_frame()
         message_view = win.message.view
 

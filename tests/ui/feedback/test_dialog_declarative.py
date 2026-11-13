@@ -1,6 +1,6 @@
-"""Dialog 单组件模型（O4.1）
+"""Modal 单组件模型（O4.1）
 
-- ``Dialog(layer="modal", open=signal)`` 可声明在页面里，signal 驱动显隐；
+- ``Modal(layer="modal", open=signal)`` 可声明在页面里，signal 驱动显隐；
 - ``layer=None`` 内联渲染（无遮罩/无浮层栈），面板参与正常布局；
 - 自定义 child / 按钮 / ESC / 遮罩点击 / close 回调行为不回退；
 - 无需 ``add_child(dialog)`` 即可 show。
@@ -8,7 +8,7 @@
 
 from tiny_gui.core import create_signal
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import Column, Container, Dialog, Text, Window
+from tiny_gui.ui import Column, Container, Modal, Text, Window
 
 
 def _make_window(headless_runner, content=None):
@@ -21,7 +21,7 @@ def _make_window(headless_runner, content=None):
 class TestDeclarativeOpen:
     def test_open_signal_drives_adoption_and_hide(self, headless_runner):
         open_sig, set_open = create_signal(False)
-        dialog = Dialog(layer="modal", open=open_sig, title="提示", content="内容")
+        dialog = Modal(layer="modal", open=open_sig, title="提示", content="内容")
         page = Column(children=[Text("page"), dialog])
         win, runner = _make_window(headless_runner, page)
         runner.pump_frame()
@@ -41,7 +41,7 @@ class TestDeclarativeOpen:
 
     def test_show_without_add_child(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        dialog = Dialog(title="提示", content="内容")
+        dialog = Modal(title="提示", content="内容")
         assert dialog.parent is None
 
         dialog.show()
@@ -54,7 +54,7 @@ class TestDeclarativeOpen:
 
 class TestInlineMode:
     def test_layer_none_renders_inline_without_mask(self, headless_runner):
-        dialog = Dialog(layer=None, title="内联", content="内联内容")
+        dialog = Modal(layer=None, title="内联", content="内联内容")
         page = Column(children=[Text("page"), dialog])
         win, runner = _make_window(headless_runner, page)
 
@@ -65,7 +65,7 @@ class TestInlineMode:
         assert win.overlay_host.layer_for(dialog) is None
         assert dialog.visible is True
         assert dialog.width > 0 and dialog.height > 0
-        container = dialog._dialog_container
+        container = dialog._modal_container
         assert container is not None and container.parent is dialog
         assert win.find_component_at(
             int(container.offset_x + container.width / 2),
@@ -74,19 +74,19 @@ class TestInlineMode:
 
     def test_inline_dialog_does_not_block_lower_content(self, headless_runner):
         content = Container(width=400, height=300)
-        dialog = Dialog(layer=None, title="内联", content="内容")
+        dialog = Modal(layer=None, title="内联", content="内容")
         page = Column(children=[content, dialog])
         win, runner = _make_window(headless_runner, page)
         dialog.show()
         runner.pump_frame()
 
-        # 内联 Dialog 不进层；被点击区域外仍命中内容区
+        # 内联 Modal 不进层；被点击区域外仍命中内容区
         assert win.find_component_at(380, 280) is content
 
 
 class TestInteractions:
     def test_escape_closes(self, headless_runner):
-        dialog = Dialog(title="ESC", content="内容")
+        dialog = Modal(title="ESC", content="内容")
         win, runner = _make_window(headless_runner)
         dialog.show()
         runner.pump_frame()
@@ -97,8 +97,8 @@ class TestInteractions:
 
         assert dialog.visible is False
 
-    def test_close_on_escape_disabled(self, headless_runner):
-        dialog = Dialog(title="ESC", content="内容", close_on_esc=False)
+    def test_keyboardape_disabled(self, headless_runner):
+        dialog = Modal(title="ESC", content="内容", keyboard=False)
         win, runner = _make_window(headless_runner)
         dialog.show()
         runner.pump_frame()
@@ -110,17 +110,17 @@ class TestInteractions:
 
     def test_mask_click_closes_only_when_configured(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        dialog = Dialog(title="遮罩", content="内容")
+        dialog = Modal(title="遮罩", content="内容")
         dialog.show()
         runner.pump_frame()
 
-        # close_on_click_mask=False：遮罩点击不关闭，但事件被消费
+        # mask_closable=False：遮罩点击不关闭，但事件被消费
         runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)
         runner.pump_frame()
         assert dialog.visible is True
 
         win.overlay_host.dispose(dialog)
-        dialog2 = Dialog(title="遮罩", content="内容", close_on_click_mask=True)
+        dialog2 = Modal(title="遮罩", content="内容", mask_closable=True)
         dialog2.show()
         runner.pump_frame()
         runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)
@@ -133,12 +133,12 @@ class TestInteractions:
         calls = []
         page.on(EventType.MOUSE_DOWN, lambda event: calls.append("page"))
 
-        dialog = Dialog(title="面板", content="内容")
+        dialog = Modal(title="面板", content="内容")
         page.add_child(dialog)
         dialog.show()
         runner.pump_frame()
 
-        container = dialog._dialog_container
+        container = dialog._modal_container
         x = int(container.offset_x + container.width / 2)
         y = int(container.offset_y + container.height / 2)
         runner.dispatch_mouse(EventType.MOUSE_DOWN, x, y)
@@ -148,7 +148,7 @@ class TestInteractions:
 
     def test_close_callback_fires_once(self, headless_runner):
         closed = []
-        dialog = Dialog(title="回调", content="内容", on_close=lambda: closed.append("closed"))
+        dialog = Modal(title="回调", content="内容", after_open_change=lambda is_open: closed.append("closed") if not is_open else None)
         win, runner = _make_window(headless_runner)
         dialog.show()
         runner.pump_frame()
@@ -161,20 +161,19 @@ class TestInteractions:
 
     def test_custom_child_and_buttons(self, headless_runner):
         result = []
-        dialog = Dialog(
+        dialog = Modal(
             title="自定义",
             child=Text("自定义内容"),
-            on_confirm=lambda: result.append("ok"),
-            on_cancel=lambda: result.append("cancel"),
+            on_ok=lambda e=None: result.append("ok"),
+            on_cancel=lambda e=None: result.append("cancel"),
         )
         win, runner = _make_window(headless_runner)
         dialog.show()
         runner.pump_frame()
 
-        dialog._handle_confirm()
-        runner.pump_frame()
+        dialog._handle_ok()
         assert result == ["ok"]
-        assert dialog.visible is False
+        assert dialog._visible is False
 
         dialog.show()
         runner.pump_frame()

@@ -276,7 +276,7 @@ class TimePanel(ThemeListenerMixin):
         hour_step: int = 1,
         minute_step: int = 1,
         second_step: int = 1,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         viewport_height: Optional[float] = None,
         item_height: Optional[int] = None,
         column_width: Optional[int] = None,
@@ -313,6 +313,29 @@ class TimePanel(ThemeListenerMixin):
     @property
     def columns(self) -> List[_TimeColumn]:
         return self._inner.columns
+
+    @property
+    def on_change(self) -> Optional[Callable[[dt_time], None]]:
+        """用户选择时间回调（程序 value 赋值静默；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[dt_time], None]]):
+        self._on_change = value
+
+    @property
+    def on_scroll(self) -> Optional[Callable[[], None]]:
+        """列滚动回调（无参；可运行时替换/置 None）。"""
+        return self._on_scroll
+
+    @on_scroll.setter
+    def on_scroll(self, value: Optional[Callable[[], None]]):
+        self._on_scroll = value
+
+    @property
+    def format(self) -> str:
+        """构造期格式配置（只读查询；变更需重建面板）。"""
+        return self._format
 
     @property
     def value(self) -> Optional[dt_time]:

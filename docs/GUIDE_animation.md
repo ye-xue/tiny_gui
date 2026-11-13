@@ -14,7 +14,7 @@
 ```python
 from tiny_gui.core.animation import AnimationController, CurvedAnimation, Curves, Tween
 
-class Spinner(Component, Animatable):
+class Spin(Component, Animatable):
     def __init__(self):
         self.controller = AnimationController(duration=1.0)
         self.curved = CurvedAnimation(self.controller, Curves.linear)
@@ -189,7 +189,7 @@ AnimatedProps.update(opacity=0.3)
 
 `AnimationManager` 帧循环（`schedule_repaint` → WM_TIMER → `invalidate_rect`）只驱动 WM_PAINT。**DComp 分层渲染下绘制完全由脏标记驱动**：渲染器经 `should_paint_layer` 跳过干净视觉组，脏标记只能由组件调用 `request_repaint()` / `request_layout()` 上报（`mark_layer_dirty`）。因此：
 
-- **直接实现 `Animatable` 的组件**（`Spinner` / `SimpleLoading` / `DotLoading` / `Progress(indeterminate)` 等）：必须在 `on_animation_frame` 中对变化的可视区域调用 `self.request_repaint()`。
+- **直接实现 `Animatable` 的组件**（`Spin` / `SimpleLoading` / `DotLoading` / `Progress(indeterminate)` 等）：必须在 `on_animation_frame` 中对变化的可视区域调用 `self.request_repaint()`。
 - **controller + listener 模式**（`Message` 入场动画 / `Collapse` 等）：在 listener 中调用 `request_repaint()`（或经子组件 setter 间接失效）。
 - **`AnimatedProps` 路径**：无需额外处理——逐帧 `setattr` 子组件属性，子组件 setter 已自动失效。
 

@@ -13,7 +13,7 @@ from tiny_gui.theme import SeedTokens, Theme, generate_palette, theme_manager
 from tiny_gui.ui import Alert, Button, Tag
 from tiny_gui.ui._component_tokens import alert_colors, button_colors, tag_colors
 from tiny_gui.ui._metrics import alert_metrics, control_metrics, tag_metrics
-from tiny_gui.ui.enums import ComponentSize, ComponentType
+from tiny_gui.ui.enums import ButtonType, ComponentSize, ComponentType
 
 CUSTOM = Color.from_hex("#010203")
 _seq = itertools.count()
@@ -79,26 +79,26 @@ def test_direct_theme_resolver_validation_fallback():
         SeedTokens(name=f"_direct_invalid_{next(_seq)}", components={"Button": {"nope": 1}})
     )
     with pytest.raises(ValueError, match="Unknown token"):
-        button_colors(theme, ComponentType.PRIMARY)
+        button_colors(theme, "primary", "solid")
 
 
 def test_button_color_override(make_theme):
     theme = make_theme(
         {"Button": {"bg": "#123456", "bg_hover": "#654321", "text": "#ABCDEF"}}
     )
-    normal = button_colors(theme, ComponentType.PRIMARY, state="normal")
+    normal = button_colors(theme, "primary", "solid", state="normal")
     assert normal.bg == Color.from_hex("#123456")
     assert normal.border == theme.primary
     assert normal.text == Color.from_hex("#ABCDEF")
 
-    hover = button_colors(theme, ComponentType.PRIMARY, state="hover")
+    hover = button_colors(theme, "primary", "solid", state="hover")
     assert hover.bg == Color.from_hex("#654321")
     assert hover.text == theme.white
 
-    active = button_colors(theme, ComponentType.PRIMARY, state="active")
+    active = button_colors(theme, "primary", "solid", state="active")
     assert active.bg == theme.primary_active
 
-    btn = Button(text="x", type=ComponentType.PRIMARY)
+    btn = Button(text="x", type=ButtonType.PRIMARY)
     assert btn._get_state_colors() == (
         Color.from_hex("#123456"),
         theme.primary,
@@ -110,14 +110,15 @@ def test_button_instance_color_beats_component_override(make_theme):
     theme = make_theme({"Button": {"bg": "#123456"}})
     resolved = button_colors(
         theme,
-        ComponentType.PRIMARY,
+        "primary",
+        "solid",
         custom_color=CUSTOM,
         state="normal",
     )
     assert resolved.bg == CUSTOM
     assert resolved.bg != Color.from_hex("#123456")
 
-    btn = Button(text="x", type=ComponentType.PRIMARY, color=CUSTOM)
+    btn = Button(text="x", color=CUSTOM, variant="solid")
     assert btn._get_state_colors()[0] == CUSTOM
 
 
@@ -132,13 +133,13 @@ def test_tag_color_override(make_theme):
             }
         }
     )
-    colors = tag_colors(theme, ComponentType.PRIMARY)
+    colors = tag_colors(theme, "primary", "filled")
     assert colors.bg == Color.from_hex("#123456")
     assert colors.border == Color.from_hex("#234567")
     assert colors.text == Color.from_hex("#345678")
     assert colors.close_hover_bg == Color.from_hex("#456789")
 
-    tag = Tag(text="x", type=ComponentType.PRIMARY)
+    tag = Tag(text="x", color="primary")
     assert tag._get_colors() == {
         "bg": Color.from_hex("#123456"),
         "border": Color.from_hex("#234567"),
@@ -149,7 +150,7 @@ def test_tag_color_override(make_theme):
 
 def test_tag_instance_color_beats_component_override(make_theme):
     theme = make_theme({"Tag": {"bg": "#123456"}})
-    colors = tag_colors(theme, ComponentType.PRIMARY, custom_color=CUSTOM)
+    colors = tag_colors(theme, "primary", "filled", custom_color=CUSTOM)
     assert colors.bg == generate_palette(CUSTOM.to_hex(), is_dark=theme.is_dark)[1]
     assert colors.bg != Color.from_hex("#123456")
 
@@ -171,7 +172,7 @@ def test_alert_color_override(make_theme):
 
 def test_button_size_override(make_theme):
     make_theme({"Button": {"height": 44, "padding_x": 20, "font_size": 15}})
-    metrics = control_metrics(ComponentSize.DEFAULT, component="Button")
+    metrics = control_metrics(ComponentSize.MEDIUM, component="Button")
     assert metrics["height"] == 44
     assert metrics["padding_x"] == 20
     assert metrics["font_size"] == 15
@@ -182,12 +183,12 @@ def test_button_size_override(make_theme):
     assert btn.effective_font_size == 15
 
     # 其他组件不受 Button 覆盖影响
-    assert control_metrics(ComponentSize.DEFAULT, component="Input")["height"] == 32
+    assert control_metrics(ComponentSize.MEDIUM, component="Input")["height"] == 32
 
 
 def test_tag_size_override(make_theme):
     make_theme({"Tag": {"height": 30, "close_size": 12}})
-    metrics = tag_metrics(ComponentSize.DEFAULT)
+    metrics = tag_metrics(ComponentSize.MEDIUM)
     assert metrics["height"] == 30
     assert metrics["close_size"] == 12
 
@@ -228,24 +229,24 @@ def test_alert_padding_override(make_theme):
 
 def test_color_and_size_overrides_coexist(make_theme):
     theme = make_theme({"Button": {"bg": "#123456", "height": 44}})
-    normal = button_colors(theme, ComponentType.PRIMARY, state="normal")
+    normal = button_colors(theme, "primary", "solid", state="normal")
     assert normal.bg == Color.from_hex("#123456")
     assert Button(text="x").effective_height == 44
 
 
 def test_theme_switch_reapplies_overrides(make_theme):
     make_theme({"Button": {"bg": "#111111"}})
-    first = button_colors(theme_manager.current_theme, ComponentType.PRIMARY, state="normal")
+    first = button_colors(theme_manager.current_theme, "primary", "solid", state="normal")
     assert first.bg == Color.from_hex("#111111")
 
     make_theme({"Button": {"bg": "#222222"}})
-    second = button_colors(theme_manager.current_theme, ComponentType.PRIMARY, state="normal")
+    second = button_colors(theme_manager.current_theme, "primary", "solid", state="normal")
     assert second.bg == Color.from_hex("#222222")
 
 
 def test_no_overrides_matches_default(make_theme):
     theme = make_theme(None)
-    colors = button_colors(theme, ComponentType.PRIMARY, state="normal")
+    colors = button_colors(theme, "primary", "solid", state="normal")
     assert colors.bg == theme.primary
-    assert tag_colors(theme, ComponentType.PRIMARY).bg == theme.primary_bg
+    assert tag_colors(theme, "primary").bg == theme.primary_bg
     assert alert_colors(theme, ComponentType.INFO).bg == theme.info_bg

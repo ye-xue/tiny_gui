@@ -12,8 +12,8 @@ class TestPopover:
         assert p.content == "弹出内容"
 
     def test_position(self):
-        p = Popover(content="弹出", position="bottom")
-        assert p.position is not None
+        p = Popover(content="弹出", placement="bottom")
+        assert p.placement is not None
 
     def test_layout(self):
         target = Button(text="点击")

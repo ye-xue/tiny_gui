@@ -259,6 +259,10 @@ class OverlayComponent(Component):
         """子类扩展钩子：显示时调用（默认空实现）。"""
         pass
 
+    def _on_animation_settled(self, is_open: bool):
+        """显隐动画结束后调用（无动画环境立即调用）。"""
+        pass
+
     def _on_hide(self):
         """子类扩展钩子：隐藏时调用（默认空实现）。"""
         pass
@@ -346,6 +350,7 @@ class _AnimatedOverlayBase(OverlayComponent):
             self._anim_ctrl._active = False
             self._anim_ctrl._completed = True
             self._anim_ctrl._elapsed = self._anim_ctrl._duration if forward else 0.0
+            self._on_animation_settled(forward)
             return
         if forward:
             self._anim_ctrl.reset()
@@ -364,6 +369,7 @@ class _AnimatedOverlayBase(OverlayComponent):
         if not self._anim_ctrl.is_animation_active():
             # 退出动画收尾：此时 visible 代理已转为 False，校正被遮挡的交互态
             self._refresh_window_interaction()
+            self._on_animation_settled(self._visible)
 
     def on_unmount(self):
         self._anim_ctrl.stop()

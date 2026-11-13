@@ -19,7 +19,7 @@ def _make_window(headless_runner, content=None):
 
 class TestSelect:
     def test_open_uses_popover_layer_and_release_keeps_it(self, headless_runner):
-        select = Select(options=["A", "B", "C"])
+        select = Select(options=[{"label": 'A', "value": 'A'}, {"label": 'B', "value": 'B'}, {"label": 'C', "value": 'C'}])
         win, runner = _make_window(headless_runner, select)
         runner.pump_frame()
 
@@ -42,7 +42,7 @@ class TestSelect:
         assert win.overlay_host.contains(overlay) is True
 
     def test_unmount_disposes_dropdown(self, headless_runner):
-        select = Select(options=["A"])
+        select = Select(options=[{"label": 'A', "value": 'A'}])
         win, runner = _make_window(headless_runner, select)
         select._open_dropdown()
         runner.pump_frame()
@@ -55,7 +55,7 @@ class TestSelect:
         assert select._overlay is None
 
     def test_outside_click_closes(self, headless_runner):
-        select = Select(options=["A", "B"])
+        select = Select(options=[{"label": 'A', "value": 'A'}, {"label": 'B', "value": 'B'}])
         win, runner = _make_window(headless_runner, select)
         select._open_dropdown()
         runner.pump_frame()

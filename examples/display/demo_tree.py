@@ -8,111 +8,115 @@ Tree 树形控件组件完整功能演示
 from tiny_gui.ui import Column, ListView, SizedBox, Text, Tree, TreeNode, Window
 
 
+def N(title, children=None, disabled=False):
+    return TreeNode(title, key=title, children=children, disabled=disabled)
+
+
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Tree 树形控件组件完整演示", font_size=24, bold=True),
+            Text(text="Tree 树形控件组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示基础树、展开折叠、节点选中等效果", type="info", font_size=14),
+            Text(text="展示基础树、展开折叠、节点选中等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础树形结构", font_size=18, bold=True),
+            Text(text="1  基础树形结构", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="展示层级结构数据", type="info", font_size=12),
+            Text(text="展示层级结构数据", color="info", font_size=12),
             SizedBox(height=15),
             Tree(
-                nodes=[
-                    TreeNode(
+                tree_data=[
+                    N(
                         "根节点 1",
                         children=[
-                            TreeNode("子节点 1-1"),
-                            TreeNode(
+                            N("子节点 1-1"),
+                            N(
                                 "子节点 1-2",
                                 children=[
-                                    TreeNode("子节点 1-2-1"),
-                                    TreeNode("子节点 1-2-2"),
+                                    N("子节点 1-2-1"),
+                                    N("子节点 1-2-2"),
                                 ],
                             ),
-                            TreeNode("子节点 1-3"),
+                            N("子节点 1-3"),
                         ],
                     ),
-                    TreeNode(
+                    N(
                         "根节点 2",
                         children=[
-                            TreeNode("子节点 2-1"),
-                            TreeNode("子节点 2-2"),
+                            N("子节点 2-1"),
+                            N("子节点 2-2"),
                         ],
                     ),
-                    TreeNode("根节点 3"),
+                    N("根节点 3"),
                 ],
             ),
             SizedBox(height=30),
-            Text(text="2  带禁用节点的树", font_size=18, bold=True),
+            Text(text="2  带禁用节点的树", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="disabled=True 禁用指定节点", type="info", font_size=12),
+            Text(text="disabled=True 禁用指定节点", color="info", font_size=12),
             SizedBox(height=15),
             Tree(
-                nodes=[
-                    TreeNode(
+                tree_data=[
+                    N(
                         "可用节点",
                         children=[
-                            TreeNode("子节点 A"),
-                            TreeNode("禁用节点", disabled=True),
-                            TreeNode("子节点 B"),
+                            N("子节点 A"),
+                            N("禁用节点", disabled=True),
+                            N("子节点 B"),
                         ],
                     ),
-                    TreeNode("另一个可用节点"),
+                    N("另一个可用节点"),
                 ],
             ),
             SizedBox(height=30),
-            Text(text="3  大数据量树", font_size=18, bold=True),
+            Text(text="3  大数据量树", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="支持虚拟滚动，高效渲染大数据量", type="info", font_size=12),
+            Text(text="支持虚拟滚动，高效渲染大数据量", color="info", font_size=12),
             SizedBox(height=15),
             Tree(
-                nodes=[
-                    TreeNode("部门 A", children=[TreeNode(f"员工 {i}") for i in range(1, 6)]),
-                    TreeNode("部门 B", children=[TreeNode(f"员工 {i}") for i in range(6, 11)]),
-                    TreeNode("部门 C", children=[TreeNode(f"员工 {i}") for i in range(11, 16)]),
+                tree_data=[
+                    N("部门 A", children=[N(f"员工 {i}") for i in range(1, 6)]),
+                    N("部门 B", children=[N(f"员工 {i}") for i in range(6, 11)]),
+                    N("部门 C", children=[N(f"员工 {i}") for i in range(11, 16)]),
                 ],
             ),
             SizedBox(height=30),
-            Text(text="4  文件目录结构示例", font_size=18, bold=True),
+            Text(text="4  文件目录结构示例", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="模拟文件目录", type="info", font_size=12),
+            Text(text="模拟文件目录", color="info", font_size=12),
             SizedBox(height=15),
             Tree(
                 indent=24,
-                nodes=[
-                    TreeNode(
+                tree_data=[
+                    N(
                         "src",
                         children=[
-                            TreeNode(
+                            N(
                                 "components",
                                 children=[
-                                    TreeNode("Button.tsx"),
-                                    TreeNode("Card.tsx"),
-                                    TreeNode("Table.tsx"),
+                                    N("Button.tsx"),
+                                    N("Card.tsx"),
+                                    N("Table.tsx"),
                                 ],
                             ),
-                            TreeNode(
+                            N(
                                 "utils",
                                 children=[
-                                    TreeNode("helpers.ts"),
-                                    TreeNode("validators.ts"),
+                                    N("helpers.ts"),
+                                    N("validators.ts"),
                                 ],
                             ),
-                            TreeNode("App.tsx"),
-                            TreeNode("main.tsx"),
+                            N("App.tsx"),
+                            N("main.tsx"),
                         ],
                     ),
-                    TreeNode(
+                    N(
                         "public",
                         children=[
-                            TreeNode("index.html"),
-                            TreeNode("favicon.ico"),
+                            N("index.html"),
+                            N("favicon.ico"),
                         ],
                     ),
-                    TreeNode("package.json"),
+                    N("package.json"),
                 ],
             ),
             SizedBox(height=30),

@@ -53,7 +53,7 @@ def create_demo_window():
         children=[
             Row(
                 children=[
-                    Text(text="Svg 组件演示", font_size=24, bold=True),
+                    Text(text="Svg 组件演示", font_size=24, strong=True),
                     SizedBox(width=20),
                     Text(scale_text, font_size=14, color=Color.from_hex("#999")),
                     SizedBox(width=10),
@@ -62,13 +62,9 @@ def create_demo_window():
                 spacing=0,
             ),
             SizedBox(height=5),
-            Text(
-                text="支持完整 SVG 渲染：viewBox、多路径、每路径 fill/stroke 样式、transform 变换",
-                type="info",
-                font_size=14,
-            ),
+            Text(text="支持完整 SVG 渲染：viewBox、多路径、每路径 fill/stroke 样式、transform 变换", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  简单 SVG 路径", font_size=18, bold=True),
+            Text(text="1  简单 SVG 路径", font_size=18, strong=True),
             SizedBox(height=10),
             Row(
                 children=[
@@ -98,9 +94,9 @@ def create_demo_window():
                 spacing=16,
             ),
             SizedBox(height=30),
-            Text(text="2  多路径 + 独立样式", font_size=18, bold=True),
+            Text(text="2  多路径 + 独立样式", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="每个 <path> 可从 <g> 继承不同的 fill/stroke 样式", type="info", font_size=12),
+            Text(text="每个 <path> 可从 <g> 继承不同的 fill/stroke 样式", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -140,13 +136,9 @@ def create_demo_window():
                 spacing=16,
             ),
             SizedBox(height=30),
-            Text(text="3  经典 Ghostscript Tiger", font_size=18, bold=True),
+            Text(text="3  经典 Ghostscript Tiger", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text='使用 <g transform="matrix(...)"> 变换 + 每路径独立 fill/stroke 样式，共 200+ 路径',
-                type="info",
-                font_size=12,
-            ),
+            Text(text='使用 <g transform="matrix(...)"> 变换 + 每路径独立 fill/stroke 样式，共 200+ 路径', color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -154,7 +146,7 @@ def create_demo_window():
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text="Tiger SVG 特性：", font_size=14, bold=True),
+                            Text(text="Tiger SVG 特性：", font_size=14, strong=True),
                             SizedBox(height=8),
                             Text(text="- viewBox: 0 0 900 900", font_size=12),
                             Text(text="- 200+ 独立路径", font_size=12),
@@ -162,7 +154,7 @@ def create_demo_window():
                             Text(text="- matrix() 变换", font_size=12),
                             Text(text="- Bezier 曲线", font_size=12),
                             SizedBox(height=15),
-                            Text(text="作为 Icon 子组件：", font_size=14, bold=True),
+                            Text(text="作为 Icon 子组件：", font_size=14, strong=True),
                             SizedBox(height=8),
                             Icon(svg=tiger_svg, size=48, color=Color.from_hex("#ff7d00")),
                             SizedBox(height=8),

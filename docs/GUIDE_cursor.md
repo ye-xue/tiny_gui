@@ -131,7 +131,7 @@ from tiny_gui.ui import Button, Input, Window, Column
 btn = Button(
     text="点击我",
     type="primary",
-    on_click=lambda: print("按钮被点击")
+    on_click=lambda e=None: print("按钮被点击")
 )
 
 # 输入框自动显示 I型光标

@@ -5,25 +5,25 @@ class TestRate:
     def test_default(self):
         r = Rate()
         assert r.value == 0
-        assert r.max_count == 5
+        assert r.count == 5
         assert r.allow_half is False
-        assert r.readonly is False
+        assert r.read_only is False
 
     def test_with_value(self):
         r = Rate(value=3)
         assert r.value == 3
 
     def test_max_count(self):
-        r = Rate(max_count=10)
-        assert r.max_count == 10
+        r = Rate(count=10)
+        assert r.count == 10
 
     def test_allow_half(self):
         r = Rate(allow_half=True)
         assert r.allow_half is True
 
     def test_readonly(self):
-        r = Rate(readonly=True)
-        assert r.readonly is True
+        r = Rate(read_only=True)
+        assert r.read_only is True
 
     def test_default_star_size(self):
         r = Rate()

@@ -5,7 +5,7 @@ class TestSwitch:
     def test_default(self):
         s = Switch()
         assert s.checked is False
-        assert s.label == ""
+        assert s.text == ""
         assert s.enabled is True
 
     def test_with_value(self):
@@ -13,19 +13,19 @@ class TestSwitch:
         assert s.checked is True
 
     def test_with_label(self):
-        s = Switch(label="开关")
-        assert s.label == "开关"
+        s = Switch(text="开关")
+        assert s.text == "开关"
 
     def test_active_text(self):
-        s = Switch(active_text="开")
-        assert s.active_text == "开"
+        s = Switch(checked_children="开")
+        assert s.checked_children == "开"
 
     def test_inactive_text(self):
-        s = Switch(inactive_text="关")
-        assert s.inactive_text == "关"
+        s = Switch(un_checked_children="关")
+        assert s.un_checked_children == "关"
 
     def test_disabled(self):
-        s = Switch(enabled=False)
+        s = Switch(disabled=True)
         assert s.enabled is False
 
     def test_custom_thumb_size(self):
@@ -37,7 +37,7 @@ class TestSwitch:
         assert s.font_size == 14
 
     def test_layout(self):
-        s = Switch(label="开关")
+        s = Switch(text="开关")
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = s.layout(constraints)
         assert w > 0

@@ -12,73 +12,73 @@ from tiny_gui.ui import Badge, Button, Column, ListView, Row, SizedBox, Text, Wi
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Badge 徽标组件完整演示", font_size=24, bold=True),
+            Text(text="Badge 徽标组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示数字徽标、小红点、自定义颜色等效果", type="info", font_size=14),
+            Text(text="展示数字徽标、小红点、自定义颜色等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  数字徽标", font_size=18, bold=True),
+            Text(text="1  数字徽标", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="在子组件右上角显示数字", type="info", font_size=12),
+            Text(text="在子组件右上角显示数字", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Badge(value=5, child=Button(text="消息", type="primary", plain=True)),
+                    Badge(count=5, child=Button(type='primary', variant='filled', text="消息")),
                     SizedBox(width=30),
-                    Badge(value=12, child=Button(text="评论", type="success", plain=True)),
+                    Badge(count=12, child=Button(color='success', variant='filled', text="评论")),
                     SizedBox(width=30),
-                    Badge(value=99, child=Button(text="通知", type="warning", plain=True)),
+                    Badge(count=99, child=Button(color='warning', variant='filled', text="通知")),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  数字上限", font_size=18, bold=True),
+            Text(text="2  数字上限", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="超过 max 值显示为 max+", type="info", font_size=12),
+            Text(text="超过 max 值显示为 max+", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Badge(value=100, max=99, child=Button(text="邮件", type="primary", plain=True)),
+                    Badge(count=100, overflow_count=99, child=Button(type='primary', variant='filled', text="邮件")),
                     SizedBox(width=30),
-                    Badge(value=200, max=99, child=Button(text="待办", type="error", plain=True)),
+                    Badge(count=200, overflow_count=99, child=Button(color='danger', variant='filled', text="待办")),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="3  小红点模式", font_size=18, bold=True),
+            Text(text="3  小红点模式", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="dot=True 仅显示小红点，不显示数字", type="info", font_size=12),
+            Text(text="dot=True 仅显示小红点，不显示数字", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Badge(dot=True, child=Button(text="首页", type="primary", only_text=True)),
+                    Badge(dot=True, child=Button(type='primary', variant='text', text="首页")),
                     SizedBox(width=30),
-                    Badge(dot=True, child=Button(text="动态", type="primary", only_text=True)),
+                    Badge(dot=True, child=Button(type='primary', variant='text', text="动态")),
                     SizedBox(width=30),
-                    Badge(dot=True, child=Button(text="设置", type="primary", only_text=True)),
+                    Badge(dot=True, child=Button(type='primary', variant='text', text="设置")),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="4  隐藏徽标", font_size=18, bold=True),
+            Text(text="4  隐藏徽标", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="hidden=True 隐藏徽标", type="info", font_size=12),
+            Text(text="hidden=True 隐藏徽标", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Badge(value=5, child=Button(text="显示", type="primary", plain=True)),
+                    Badge(count=5, child=Button(type='primary', variant='filled', text="显示")),
                     SizedBox(width=30),
-                    Badge(value=5, hidden=True, child=Button(text="隐藏", type="info", plain=True)),
+                    Badge(count=5, hidden=True, child=Button(color='info', variant='filled', text="隐藏")),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="5  自定义颜色", font_size=18, bold=True),
+            Text(text="5  自定义颜色", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="自定义徽标背景色", type="info", font_size=12),
+            Text(text="自定义徽标背景色", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Badge(value=5, color=Color.from_hex("#409EFF"), child=Button(text="蓝色", type="primary", plain=True)),
+                    Badge(count=5, color=Color.from_hex("#409EFF"), child=Button(type='primary', variant='filled', text="蓝色")),
                     SizedBox(width=30),
-                    Badge(value=5, color=Color.from_hex("#67C23A"), child=Button(text="绿色", type="success", plain=True)),
+                    Badge(count=5, color=Color.from_hex("#67C23A"), child=Button(color='success', variant='filled', text="绿色")),
                     SizedBox(width=30),
-                    Badge(value=5, color=Color.from_hex("#E6A23C"), child=Button(text="橙色", type="warning", plain=True)),
+                    Badge(count=5, color=Color.from_hex("#E6A23C"), child=Button(color='warning', variant='filled', text="橙色")),
                 ]
             ),
             SizedBox(height=30),

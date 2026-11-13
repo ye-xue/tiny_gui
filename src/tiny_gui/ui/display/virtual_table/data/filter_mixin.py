@@ -3,7 +3,7 @@
 从原 __init__.py 拆分而来。负责：
 - 列筛选状态管理（_filter_states）
 - 筛选索引映射生成（_filtered_indices）
-- 自定义筛选函数支持（col.filter_func）
+- 自定义筛选函数支持（col.on_filter）
 
 参考 VTable 的筛选逻辑：筛选不修改原始数据顺序，
 而是生成 filtered_indices 映射，渲染时通过映射访问。
@@ -36,6 +36,7 @@ class VirtualTableFilterMixin:
         self._apply_filter()
         self.request_layout()
         self.request_repaint()
+        self._emit_table_change("filter")
 
     def clear_filter(self: "VirtualTableHost", col_key: Optional[str] = None):
         """清除筛选条件"""
@@ -46,6 +47,7 @@ class VirtualTableFilterMixin:
         self._apply_filter()
         self.request_layout()
         self.request_repaint()
+        self._emit_table_change("filter")
 
     def _apply_filter(self: "VirtualTableHost"):
         """重建 ``display -> data`` 单一索引映射（VT1）
@@ -89,9 +91,10 @@ class VirtualTableFilterMixin:
             match = True
             for col_key, filter_value in self._filter_states.items():
                 col = col_map.get(col_key)
-                cell_value = row_data.get(col_key, "")
-                if col and col.filter_func:
-                    if not col.filter_func(cell_value, filter_value):
+                field = col.data_index if col is not None else col_key
+                cell_value = row_data.get(field, "")
+                if col and col.on_filter:
+                    if not col.on_filter(filter_value, row_data):
                         match = False
                         break
                 else:

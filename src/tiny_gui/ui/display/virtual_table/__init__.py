@@ -1,7 +1,7 @@
-"""VirtualTable 虚拟滚动数据表格组件包。
+"""Table 虚拟滚动数据表格组件包。
 
 模块拆分（参考 VTable 架构）:
-  - table.py: VirtualTable 主类（Mixin 组装 + 生命周期）
+  - table.py: Table 主类（Mixin 组装 + 生命周期）
   - column.py: TableColumn 列定义
   - data/: 数据 CRUD / 排序 / 筛选 / 剪贴板 Mixin
   - interaction/: 选择 / 编辑 / 事件处理 Mixin
@@ -29,4 +29,4 @@ from .render import (  # noqa: F401
     VirtualTableRenderMixin,
 )
 from .render.theme_cache import ThemeCacheMixin  # noqa: F401
-from .table import VirtualTable as VirtualTable
+from .table import Table as Table

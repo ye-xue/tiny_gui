@@ -7,7 +7,7 @@
 4. 缓存失效（_invalidate_text_measure_cache / _invalidate_theme_cache）
 5. 无 context 时回退到估算
 
-使用最小宿主类测试 Mixin，避免依赖完整 VirtualTable 初始化。
+使用最小宿主类测试 Mixin，避免依赖完整 Table 初始化。
 """
 
 import pytest

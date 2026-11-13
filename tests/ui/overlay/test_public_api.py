@@ -131,11 +131,11 @@ class TestOverlayEntryPoints:
         assert Overlay.of(child) is host
 
     def test_dialog_accepts_layer_keyword(self):
-        from tiny_gui.ui import Dialog
+        from tiny_gui.ui import Modal
 
-        dialog = Dialog(layer="modal", title="提示", content="内容")
+        dialog = Modal(layer="modal", title="提示", content="内容")
         assert dialog.layer == "modal"
-        assert Dialog(layer=None, title="内联").effective_layer is None
+        assert Modal(layer=None, title="内联").effective_layer is None
 
 
 class TestOverlayHostComponent:
@@ -259,7 +259,7 @@ class TestWindowServices:
 
     def test_window_notification_service(self):
         win = _make_window()
-        win.notification.notify(title="构建完成", body="产物已写入 dist/")
+        win.notification.open(title="构建完成", description="产物已写入 dist/")
 
     def test_window_loading_service(self):
         win = _make_window()
@@ -268,7 +268,7 @@ class TestWindowServices:
 
     def test_window_dialog_service(self):
         win = _make_window()
-        handle = win.dialog.confirm("确认删除？", on_confirm=lambda: None, on_cancel=lambda: None)
+        handle = win.modal.confirm("确认删除？", on_ok=lambda: None, on_cancel=lambda: None)
         assert handle.component is not None
         handle.close()
 
@@ -276,7 +276,7 @@ class TestWindowServices:
         win_a = _make_window()
         win_b = _make_window()
         assert win_a.message is not win_b.message
-        assert win_a.dialog is not win_b.dialog
+        assert win_a.modal is not win_b.modal
         assert win_a.notification is not win_b.notification
         assert win_a.loading is not win_b.loading
 

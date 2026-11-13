@@ -61,7 +61,7 @@ def app():
             theme = use_context(ThemeContext)  # store 代理：memo 内字段级订阅
             lang_ctx = use_context(LangContext)  # 容器：getter 持续响应
             self.add_child(
-                Text(text=create_memo(lambda: f"主题：{theme['name']}"), font_size=18, bold=True)
+                Text(text=create_memo(lambda: f"主题：{theme['name']}"), font_size=18, strong=True)
             )
             self.add_child(
                 Text(
@@ -118,19 +118,19 @@ def app():
                 children=[
                     Button(
                         text="切换主题",
-                        on_click=lambda: set_theme_store(
+                        on_click=lambda e: set_theme_store(
                             "name", "深色" if theme_store["name"] == "浅色" else "浅色"
                         ),
                     ),
                     SizedBox(width=6),
                     Button(
                         text="切换语言",
-                        on_click=lambda: set_lang("en" if lang() == "zh" else "zh"),
+                        on_click=lambda e: set_lang("en" if lang() == "zh" else "zh"),
                     ),
                 ]
             ),
             SizedBox(height=16),
-            Text(text="createSelector：选中切换只更新旧/新两行", font_size=16, bold=True),
+            Text(text="createSelector：选中切换只更新旧/新两行", font_size=16, strong=True),
             SizedBox(height=6),
             ItemList(),
             SizedBox(height=8),
@@ -138,12 +138,12 @@ def app():
                 children=[
                     Button(
                         text="选中下一项",
-                        on_click=lambda: set_selected_id.update(lambda i: i % 3 + 1),
+                        on_click=lambda e: set_selected_id.update(lambda i: i % 3 + 1),
                     ),
                 ]
             ),
             SizedBox(height=16),
-            Text(text="嵌套 Provider（内层覆盖外层）", font_size=16, bold=True),
+            Text(text="嵌套 Provider（内层覆盖外层）", font_size=16, strong=True),
             SizedBox(height=6),
             LocalSection(),
         ],

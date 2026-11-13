@@ -12,11 +12,12 @@ ITEMS = [
 
 
 def _show(window, runner, *, x=40, y=50, items=None, on_select=None, owner=None, take_focus=True):
+    callback = (lambda info: on_select(info["key"])) if on_select is not None else None
     handle = window.context_menu.show(
         items if items is not None else ITEMS,
         x=x,
         y=y,
-        on_select=on_select,
+        on_select=callback,
         owner=owner,
         take_focus=take_focus,
     )
@@ -88,7 +89,7 @@ class TestContextMenuInteraction:
 
     def test_outside_click_closes_and_is_consumed(self, headless_runner):
         clicks = []
-        button = Button(text="B", on_click=lambda: clicks.append(1))
+        button = Button(text="B", on_click=lambda e=None: clicks.append(1))
         window = Window(title="T", width=400, height=300, child=button)
         runner = headless_runner(window)
         runner.pump_frame()

@@ -14,6 +14,7 @@ T10 切换为 AntD map token 后，组件无需改动。角色命名按 AntD map
 """
 
 from dataclasses import dataclass, fields, replace
+from enum import Enum
 from typing import Any, Dict, Optional, Type, TypeVar
 
 from ..core import Color
@@ -25,12 +26,14 @@ from .enums import ComponentType
 _BUTTON_STATES = ("normal", "hover", "active", "disabled")
 
 _ALERT_PREFIX = {
-    ComponentType.DEFAULT: "info",
-    ComponentType.PRIMARY: "info",
-    ComponentType.SUCCESS: "success",
-    ComponentType.WARNING: "warning",
-    ComponentType.ERROR: "error",
-    ComponentType.INFO: "info",
+    "default": "info",
+    "primary": "info",
+    "success": "success",
+    "warning": "warning",
+    "error": "error",
+    "danger": "error",
+    "info": "info",
+    "confirm": "warning",
 }
 
 
@@ -127,8 +130,15 @@ def _semantic_prefix(component_type: ComponentType, *, default_token: str = "pri
     return type_token(component_type, default_token=default_token)
 
 
-def _variant_colors(theme: Theme, component_type: ComponentType, custom_color: Optional[Color]) -> Dict[str, Color]:
-    """类型或自定义基色的 AntD map roles。"""
+def _color_key(color: Any) -> str:
+    """把语义颜色参数归一为字面值（``Color`` 走自定义派生路径）。"""
+    if isinstance(color, Enum):
+        return str(color.value)
+    return str(color).lower()
+
+
+def _variant_colors(theme: Theme, color_key: str, custom_color: Optional[Color]) -> Dict[str, Color]:
+    """颜色键或自定义基色的 AntD map roles。"""
     if custom_color is not None:
         variants = make_variants(custom_color, theme=theme)
         return {
@@ -144,7 +154,26 @@ def _variant_colors(theme: Theme, component_type: ComponentType, custom_color: O
             "text_active": variants.text_active,
         }
 
-    prefix = _semantic_prefix(component_type)
+    if color_key == "default":
+        return {
+            "base": theme.text,
+            "bg": theme.fill_tertiary,
+            "bg_hover": theme.fill_secondary,
+            "border": theme.border,
+            "border_hover": theme.primary_hover,
+            "hover": theme.fill_secondary,
+            "active": theme.fill_tertiary,
+            "text_hover": theme.primary_hover,
+            "text": theme.text,
+            "text_active": theme.primary_active,
+        }
+
+    # danger 是 AntD 颜色名，内部 token 前缀为 error
+    prefix = "error" if color_key == "danger" else color_key
+    if prefix not in ("primary", "success", "warning", "info", "error"):
+        raise ValueError(
+            f"未知 Button 颜色 {color_key!r}，可用值: default / primary / danger / success / warning / info"
+        )
     return {
         "base": getattr(theme, prefix),
         "bg": getattr(theme, f"{prefix}_bg"),
@@ -160,7 +189,7 @@ def _variant_colors(theme: Theme, component_type: ComponentType, custom_color: O
 
 
 def _default_button_matrix(theme: Theme) -> ButtonColors:
-    """AntD default 按钮默认值（原 Theme.default_* 归位到 ButtonColors）。"""
+    """AntD default outlined 按钮默认值。"""
     return ButtonColors(
         bg=theme.bg_container,
         border=theme.border,
@@ -179,17 +208,24 @@ def _default_button_matrix(theme: Theme) -> ButtonColors:
 
 def _button_matrix(
     theme: Theme,
-    component_type: ComponentType,
+    color: Any,
+    variant: str,
     *,
     custom_color: Optional[Color],
-    plain: bool,
-    only_text: bool,
 ) -> ButtonColors:
-    is_default = component_type is ComponentType.DEFAULT
+    """按 (color, variant) 生成 AntD 状态矩阵；variant ∈ outlined/solid/filled/text。"""
+    color_key = "default" if color is None else _color_key(color)
+    if color_key not in ("default", "primary", "danger", "success", "warning", "info"):
+        raise ValueError(
+            f"未知 Button 颜色 {color_key!r}，可用值: default / primary / danger / success / warning / info"
+        )
+    if variant not in ("outlined", "solid", "filled", "text"):
+        raise ValueError(f"未知 Button variant {variant!r}，可用值: outlined / solid / filled / text")
 
-    if only_text:
-        # AntD text 按钮：默认色用 colorText；悬停 fillTertiary、按下 fillSecondary
-        text = theme.text if is_default else _variant_colors(theme, component_type, custom_color)["base"]
+    variants = _variant_colors(theme, color_key, custom_color)
+
+    if variant == "text":
+        text = theme.text if color_key == "default" else variants["base"]
         return ButtonColors(
             bg=None,
             border=None,
@@ -205,30 +241,44 @@ def _button_matrix(
             text_disabled=theme.text_disabled,
         )
 
-    # AntD default 按钮（plain=DEFAULT 与实底 DEFAULT 同规格）
-    if is_default:
-        return _default_button_matrix(theme)
-
-    # 非 DEFAULT：variants 必非 None；plain 为 tiny_gui 扩展，其余走 AntD solid
-    variants = _variant_colors(theme, component_type, custom_color)
-
-    if plain:
+    if variant == "filled":
         return ButtonColors(
             bg=variants["bg"],
-            border=variants["border"],
+            border=variants["bg"],
             text=variants["base"],
-            bg_hover=variants["base"],
-            border_hover=variants["base"],
-            text_hover=theme.white,
-            bg_active=variants["active"],
-            border_active=variants["active"],
-            text_active=theme.white,
-            bg_disabled=variants["bg"],
-            border_disabled=variants["border"],
+            bg_hover=variants["bg_hover"],
+            border_hover=variants["bg_hover"],
+            text_hover=variants["base"],
+            bg_active=variants["bg_hover"],
+            border_active=variants["bg_hover"],
+            text_active=variants["base"],
+            bg_disabled=theme.fill_tertiary,
+            border_disabled=theme.fill_tertiary,
             text_disabled=theme.text_disabled,
         )
 
-    # AntD solid：hover=colorXHover、active=colorXActive、disabled=colorXBorder
+    if variant == "outlined":
+        if color_key == "default":
+            return _default_button_matrix(theme)
+        return ButtonColors(
+            bg=theme.bg_container,
+            border=variants["border"],
+            text=variants["base"],
+            bg_hover=theme.bg_container,
+            border_hover=variants["border_hover"],
+            text_hover=variants["text_hover"],
+            bg_active=theme.bg_container,
+            border_active=variants["text_active"],
+            text_active=variants["text_active"],
+            bg_disabled=theme.fill_tertiary,
+            border_disabled=theme.border_disabled,
+            text_disabled=theme.text_disabled,
+        )
+
+    # solid
+    if color_key == "default":
+        matrix = _default_button_matrix(theme)
+        return matrix
     return ButtonColors(
         bg=variants["base"],
         border=variants["base"],
@@ -247,25 +297,18 @@ def _button_matrix(
 
 def button_colors(
     theme: Theme,
-    component_type: ComponentType,
+    color: Any,
+    variant: str = "outlined",
     *,
     custom_color: Optional[Color] = None,
-    plain: bool = False,
-    only_text: bool = False,
     state: str = "normal",
 ) -> StateColors:
     """解析 Button 当前状态的三色。
 
-    状态优先级由调用方决定（disabled > active > hover > normal），
-    ``state`` 只接受 ``normal / hover / active / disabled``。
+    ``color`` 接受 ``ButtonColor`` / 字符串 / ``None``（default）；自定义
+    ``Color`` 通过 ``custom_color`` 传入并按 AntD 色板派生。
     """
-    matrix = _button_matrix(
-        theme,
-        component_type,
-        custom_color=custom_color,
-        plain=plain,
-        only_text=only_text,
-    )
+    matrix = _button_matrix(theme, color, variant, custom_color=custom_color)
     if custom_color is None:
         matrix = _apply_color_overrides(theme, "Button", matrix)
     return matrix.state_colors(state)
@@ -273,43 +316,68 @@ def button_colors(
 
 def tag_colors(
     theme: Theme,
-    component_type: ComponentType,
+    color: Any,
+    variant: str = "filled",
     *,
     custom_color: Optional[Color] = None,
-    light: bool = False,
-    dark: bool = False,
 ) -> TagColors:
-    """解析 Tag 三效果配色（dark 优先于 light，对齐组件现有语义）。
+    """解析 Tag 配色：color（语义/None=中性）× variant（filled/outlined/solid）。"""
+    if variant not in ("filled", "outlined", "solid"):
+        raise ValueError(f"未知 Tag variant {variant!r}，可用值: filled / outlined / solid")
 
-    AntD 预设 Tag：bg=X_bg / border=X_border / text=X；
-    ``light=True``（plain）与 ``dark=True`` 为 tiny_gui 扩展。
-    """
-    if custom_color is not None:
-        variants = make_variants(custom_color, theme=theme)
-        base = custom_color
-        bg = variants.bg
-        border = variants.border
-        border_hover = variants.border_hover
-        hover = variants.hover
-    else:
-        prefix = _semantic_prefix(component_type, default_token="primary")
-        base = getattr(theme, prefix)
-        bg = getattr(theme, f"{prefix}_bg")
-        border = getattr(theme, f"{prefix}_border")
-        border_hover = getattr(theme, f"{prefix}_border_hover")
-        hover = getattr(theme, f"{prefix}_hover")
-
-    if dark:
-        colors = TagColors(bg=base, border=base, text=theme.white, close_hover_bg=hover)
-    elif light:
-        colors = TagColors(
-            bg=theme.bg_container,
-            border=border_hover,
-            text=base,
-            close_hover_bg=base,
+    color_key = "default" if color is None else _color_key(color)
+    if color_key not in ("default", "primary", "danger", "success", "warning", "info"):
+        raise ValueError(
+            f"未知 Tag 颜色 {color_key!r}，可用值: default / primary / danger / success / warning / info"
         )
+
+    if custom_color is not None or color_key != "default":
+        variants = _variant_colors(theme, color_key, custom_color)
+        base = variants["base"]
+        if variant == "solid":
+            colors = TagColors(
+                bg=base,
+                border=base,
+                text=theme.white,
+                close_hover_bg=variants["active"],
+            )
+        elif variant == "outlined":
+            colors = TagColors(
+                bg=theme.bg_container,
+                border=variants["border"],
+                text=base,
+                close_hover_bg=base,
+            )
+        else:
+            colors = TagColors(
+                bg=variants["bg"],
+                border=variants["bg"],
+                text=base,
+                close_hover_bg=base,
+            )
     else:
-        colors = TagColors(bg=bg, border=border, text=base, close_hover_bg=base)
+        # 中性标签：无 color 时不再默认主色蓝
+        if variant == "solid":
+            colors = TagColors(
+                bg=theme.fill,
+                border=theme.fill,
+                text=theme.white,
+                close_hover_bg=theme.text_tertiary,
+            )
+        elif variant == "outlined":
+            colors = TagColors(
+                bg=theme.bg_container,
+                border=theme.border,
+                text=theme.text,
+                close_hover_bg=theme.fill_tertiary,
+            )
+        else:
+            colors = TagColors(
+                bg=theme.fill_tertiary,
+                border=theme.border_secondary,
+                text=theme.text,
+                close_hover_bg=theme.fill_secondary,
+            )
 
     if custom_color is None:
         colors = _apply_color_overrides(theme, "Tag", colors)
@@ -318,28 +386,24 @@ def tag_colors(
 
 def tag_close_hover_bg(
     theme: Theme,
-    component_type: ComponentType,
+    color: Any,
+    variant: str = "filled",
     *,
     custom_color: Optional[Color] = None,
-    dark: bool = False,
 ) -> Color:
-    """关闭钮悬停圆底：light/plain 为类型色，dark 为 colorXHover。"""
-    return tag_colors(
-        theme,
-        component_type,
-        custom_color=custom_color,
-        dark=dark,
-    ).close_hover_bg
+    """关闭钮悬停圆底（随 color × variant 解析）。"""
+    return tag_colors(theme, color, variant, custom_color=custom_color).close_hover_bg
 
 
 def alert_colors(
     theme: Theme,
-    component_type: ComponentType,
+    component_type: Any,
     *,
     custom_color: Optional[Color] = None,
 ) -> AlertColors:
     """解析 Alert 类型配色；PRIMARY / DEFAULT 回退 info，CONFIRM 使用 warning。"""
-    prefix = _ALERT_PREFIX.get(component_type)
+    key = _color_key(component_type)
+    prefix = _ALERT_PREFIX.get(key)
     if prefix is None:
         prefix = _semantic_prefix(component_type, default_token="info")
     colors = AlertColors(

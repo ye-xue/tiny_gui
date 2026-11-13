@@ -90,17 +90,9 @@ def create_demo_window():
         child=Column(
             spacing=8,
             children=[
-                Text(text="在这个区域内点击右键", font_size=18, bold=True),
-                Text(
-                    text="菜单以鼠标位置为锚点；靠近窗口边缘会自动翻转 / 夹取",
-                    type="info",
-                    font_size=12,
-                ),
-                Text(
-                    text="点击外部 / 滚轮 / Esc 关闭；↑ ↓ 选择，→ 展开子菜单",
-                    type="info",
-                    font_size=12,
-                ),
+                Text(text="在这个区域内点击右键", font_size=18, strong=True),
+                Text(text="菜单以鼠标位置为锚点；靠近窗口边缘会自动翻转 / 夹取", color="info", font_size=12),
+                Text(text="点击外部 / 滚轮 / Esc 关闭；↑ ↓ 选择，→ 展开子菜单", color="info", font_size=12),
             ],
         ),
     )
@@ -109,29 +101,25 @@ def create_demo_window():
         ax, ay = button.get_absolute_position()
         show_at(ax + button.width / 2, ay + button.height + 4)
 
-    btn_near = Button(text="在按钮下方打开", type="primary", on_click=lambda: open_near(btn_near))
+    btn_near = Button(text="在按钮下方打开", type="primary", on_click=lambda e: open_near(btn_near))
     btn_corner = Button(
         text="窗口右下角打开（翻转）",
-        on_click=lambda: show_at(window.width - 12, window.height - 12),
+        on_click=lambda e: show_at(window.width - 12, window.height - 12),
     )
 
     content = Column(
         spacing=18,
         children=[
-            Text(text="ContextMenu 右键菜单组件演示", font_size=24, bold=True),
-            Text(
-                text="统一入口：window.context_menu.show(items, x=..., y=..., on_select=...)",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="ContextMenu 右键菜单组件演示", font_size=24, strong=True),
+            Text(text="统一入口：window.context_menu.show(items, x=..., y=..., on_select=...)", color="info", font_size=12),
             SizedBox(height=4),
             area,
-            Text(text="1  指定位置打开", font_size=18, bold=True),
-            Text(text="按钮下方打开；窗口右下角打开时菜单自动上翻并左移", type="info", font_size=12),
+            Text(text="1  指定位置打开", font_size=18, strong=True),
+            Text(text="按钮下方打开；窗口右下角打开时菜单自动上翻并左移", color="info", font_size=12),
             Row(children=[btn_near, SizedBox(width=12), btn_corner]),
             SizedBox(height=4),
-            Text(text="2  菜单项状态", font_size=18, bold=True),
-            Text(text="支持图标、禁用项、分割线，以及悬停 / → 展开的级联子菜单", type="info", font_size=12),
+            Text(text="2  菜单项状态", font_size=18, strong=True),
+            Text(text="支持图标、禁用项、分割线，以及悬停 / → 展开的级联子菜单", color="info", font_size=12),
             SizedBox(height=8),
             Text(text=create_memo(lambda: f"最近选择：{last_selected()}"), type="success", font_size=13),
         ],

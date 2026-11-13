@@ -44,7 +44,7 @@ def create_demo_window():
     is_perfect = create_memo(lambda: score() == 100)
     is_zero = create_memo(lambda: score() == 0)
 
-    def simulate_loading():
+    def simulate_loading(event=None):
         set_status("loading")
 
         def load():
@@ -58,94 +58,94 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="Switch / Match 多分支条件渲染组件完整演示", font_size=24, bold=True),
+            Text(text="Switch / Match 多分支条件渲染组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="类似 Vue 的 v-if/v-elif/v-else，多条件分支选择", type="info", font_size=14),
+            Text(text="类似 Vue 的 v-if/v-elif/v-else，多条件分支选择", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  模拟加载状态", font_size=18, bold=True),
+            Text(text="1  模拟加载状态", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="根据 loading/success/error 状态显示不同内容", type="info", font_size=12),
+            Text(text="根据 loading/success/error 状态显示不同内容", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Button(text="模拟加载", on_click=simulate_loading),
                     SizedBox(width=10),
-                    Button(text="设为成功", on_click=lambda: set_status("success")),
+                    Button(text="设为成功", on_click=lambda e: set_status("success")),
                     SizedBox(width=10),
-                    Button(text="设为失败", on_click=lambda: set_status("error")),
+                    Button(text="设为失败", on_click=lambda e: set_status("error")),
                 ]
             ),
             SizedBox(height=10),
             Switch(
                 cases=[
-                    Match(when=is_loading, builder=lambda: Text(text="加载中，请稍候...", type="info", font_size=18)),
+                    Match(when=is_loading, builder=lambda: Text(text="加载中，请稍候...", color="info", font_size=18)),
                     Match(when=is_success, builder=lambda: Text(text="加载成功！", type="success", font_size=18)),
-                    Match(when=is_error, builder=lambda: Text(text="加载失败，请重试", type="error", font_size=18)),
+                    Match(when=is_error, builder=lambda: Text(text="加载失败，请重试", color="danger", font_size=18)),
                 ],
-                fallback=lambda: Text(text="未知状态", type="info", font_size=18),
+                fallback=lambda: Text(text="未知状态", color="info", font_size=18),
             ),
             SizedBox(height=10),
-            Text(text=status_text, font_size=14, type="info"),
+            Text(text=status_text, font_size=14, color="info"),
             SizedBox(height=30),
-            Text(text="2  主题切换", font_size=18, bold=True),
+            Text(text="2  主题切换", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="根据选择的主题显示不同提示", type="info", font_size=12),
+            Text(text="根据选择的主题显示不同提示", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="浅色", on_click=lambda: set_theme("light")),
+                    Button(text="浅色", on_click=lambda e: set_theme("light")),
                     SizedBox(width=10),
-                    Button(text="深色", on_click=lambda: set_theme("dark")),
+                    Button(text="深色", on_click=lambda e: set_theme("dark")),
                     SizedBox(width=10),
-                    Button(text="自动", on_click=lambda: set_theme("auto")),
+                    Button(text="自动", on_click=lambda e: set_theme("auto")),
                 ]
             ),
             SizedBox(height=10),
             Switch(
                 cases=[
-                    Match(when=is_light, builder=lambda: Text(text="浅色模式 - 适合明亮环境", type="info", font_size=16)),
+                    Match(when=is_light, builder=lambda: Text(text="浅色模式 - 适合明亮环境", color="info", font_size=16)),
                     Match(when=is_dark, builder=lambda: Text(text="深色模式 - 适合暗光环境", type="success", font_size=16)),
                     Match(when=is_auto, builder=lambda: Text(text="自动模式 - 跟随系统设置", type="warning", font_size=16)),
                 ]
             ),
             SizedBox(height=10),
-            Text(text=theme_text, font_size=14, type="info"),
+            Text(text=theme_text, font_size=14, color="info"),
             SizedBox(height=30),
-            Text(text="3  成绩等级", font_size=18, bold=True),
+            Text(text="3  成绩等级", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="四个分支 + else 默认分支", type="info", font_size=12),
+            Text(text="四个分支 + else 默认分支", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="-10", on_click=lambda: set_score(max(0, score() - 10))),
+                    Button(text="-10", on_click=lambda e: set_score(max(0, score() - 10))),
                     SizedBox(width=10),
-                    Text(text=score_text, font_size=18, bold=True),
+                    Text(text=score_text, font_size=18, strong=True),
                     SizedBox(width=10),
-                    Button(text="+10", on_click=lambda: set_score(min(100, score() + 10))),
+                    Button(text="+10", on_click=lambda e: set_score(min(100, score() + 10))),
                     SizedBox(width=10),
-                    Button(text="随机", on_click=lambda: set_score(__import__("random").randint(0, 100))),
+                    Button(text="随机", on_click=lambda e: set_score(__import__("random").randint(0, 100))),
                 ]
             ),
             SizedBox(height=10),
             Switch(
                 cases=[
-                    Match(when=is_excellent, builder=lambda: Text(text="优秀 (>=90)", type="success", font_size=18, bold=True)),
-                    Match(when=is_good, builder=lambda: Text(text="良好 (80-89)", type="primary", font_size=18, bold=True)),
-                    Match(when=is_pass, builder=lambda: Text(text="及格 (60-79)", type="warning", font_size=18, bold=True)),
-                    Match(when=is_low, builder=lambda: Text(text="不及格 (<60)", type="error", font_size=18, bold=True)),
-                    Match(when=None, builder=lambda: Text(text="未知等级", type="info", font_size=18)),
+                    Match(when=is_excellent, builder=lambda: Text(text="优秀 (>=90)", type="success", font_size=18, strong=True)),
+                    Match(when=is_good, builder=lambda: Text(text="良好 (80-89)", color="primary", font_size=18, strong=True)),
+                    Match(when=is_pass, builder=lambda: Text(text="及格 (60-79)", type="warning", font_size=18, strong=True)),
+                    Match(when=is_low, builder=lambda: Text(text="不及格 (<60)", color="danger", font_size=18, strong=True)),
+                    Match(when=None, builder=lambda: Text(text="未知等级", color="info", font_size=18)),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="4  else 默认分支", font_size=18, bold=True),
+            Text(text="4  else 默认分支", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="使用 None 作为条件表示 else 分支，当其他条件都不满足时显示", type="info", font_size=12),
+            Text(text="使用 None 作为条件表示 else 分支，当其他条件都不满足时显示", color="info", font_size=12),
             SizedBox(height=15),
             Switch(
                 cases=[
-                    Match(when=is_perfect, builder=lambda: Text(text="满分！太厉害了！", type="success", font_size=18, bold=True)),
-                    Match(when=is_zero, builder=lambda: Text(text="零分...需要努力！", type="error", font_size=18, bold=True)),
-                    Match(when=None, builder=lambda: Text(text="既不是满分也不是零分", type="info", font_size=16)),
+                    Match(when=is_perfect, builder=lambda: Text(text="满分！太厉害了！", type="success", font_size=18, strong=True)),
+                    Match(when=is_zero, builder=lambda: Text(text="零分...需要努力！", color="danger", font_size=18, strong=True)),
+                    Match(when=None, builder=lambda: Text(text="既不是满分也不是零分", color="info", font_size=16)),
                 ]
             ),
         ],

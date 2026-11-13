@@ -6,8 +6,8 @@ class TestSlider:
     def test_default(self):
         s = Slider()
         assert s.value == 0
-        assert s.min_val == 0
-        assert s.max_val == 100
+        assert s.min == 0
+        assert s.max == 100
         assert s.step == 1
         assert s.show_value is False
         assert s.enabled is True
@@ -17,9 +17,9 @@ class TestSlider:
         assert s.value == 50
 
     def test_range(self):
-        s = Slider(min_val=10, max_val=200)
-        assert s.min_val == 10
-        assert s.max_val == 200
+        s = Slider(min=10, max=200)
+        assert s.min == 10
+        assert s.max == 200
 
     def test_step(self):
         s = Slider(step=5)
@@ -30,7 +30,7 @@ class TestSlider:
         assert s.show_value is True
 
     def test_disabled(self):
-        s = Slider(enabled=False)
+        s = Slider(disabled=True)
         assert s.enabled is False
 
     def test_style_enum(self):
@@ -69,12 +69,12 @@ class TestSlider:
         assert h > 0
 
     def test_clamp_value(self):
-        s = Slider(min_val=0, max_val=100, step=1)
+        s = Slider(min=0, max=100, step=1)
         assert s._clamp_value(150) == 100
         assert s._clamp_value(-10) == 0
         assert s._clamp_value(50) == 50
 
     def test_clamp_value_step(self):
-        s = Slider(min_val=0, max_val=100, step=10)
+        s = Slider(min=0, max=100, step=10)
         assert s._clamp_value(25) == 20
         assert s._clamp_value(35) == 30

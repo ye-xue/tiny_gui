@@ -15,12 +15,12 @@ def create_multi_window_app() -> App:
     def make_window(title: str):
         holder = {}
 
-        def open_new_window():
+        def open_new_window(event):
             index = next_index[0]
             next_index[0] += 1
             make_window(f"窗口 {index}")
 
-        def close_self():
+        def close_self(event):
             holder["window"].close()
 
         holder["window"] = app.create_window(
@@ -33,8 +33,8 @@ def create_multi_window_app() -> App:
                     Text(text=create_memo(lambda: f"共享计数：{count()}")),
                     Row(
                         children=[
-                            Button(text="-1", on_click=lambda: set_count.update(lambda c: c - 1)),
-                            Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
+                            Button(text="-1", on_click=lambda e: set_count.update(lambda c: c - 1)),
+                            Button(text="+1", on_click=lambda e: set_count.update(lambda c: c + 1)),
                         ]
                     ),
                     Row(

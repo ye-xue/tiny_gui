@@ -1,53 +1,35 @@
 from tiny_gui.core import Color
 from tiny_gui.theme import generate_palette, theme_manager
 from tiny_gui.ui import BoxConstraints, Button
-from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.enums import ButtonColor, ButtonShape, ButtonType, ButtonVariant
 
 
 def test_button_default():
     btn = Button()
     assert btn.text == "Button"
-    assert btn.type == ComponentType.DEFAULT
-    assert btn.only_text is False
+    assert btn.type == ButtonType.DEFAULT
+    assert btn.effective_variant == ButtonVariant.OUTLINED
+    assert btn.shape == ButtonShape.DEFAULT
 
 
-def test_button_with_enum():
-    buttons = [
-        Button(text="默认", type=ComponentType.DEFAULT),
-        Button(text="主要", type=ComponentType.PRIMARY),
-        Button(text="成功", type=ComponentType.SUCCESS),
-        Button(text="警告", type=ComponentType.WARNING),
-        Button(text="危险", type=ComponentType.ERROR),
-        Button(text="信息", type=ComponentType.INFO),
-    ]
-    expected = [
-        ComponentType.DEFAULT,
-        ComponentType.PRIMARY,
-        ComponentType.SUCCESS,
-        ComponentType.WARNING,
-        ComponentType.ERROR,
-        ComponentType.INFO,
-    ]
-    for btn, exp in zip(buttons, expected):
-        assert btn.type == exp
-
-
-def test_button_with_string():
-    btn = Button(text="主要", type="primary")
-    assert btn.type == ComponentType.PRIMARY
+def test_button_type_shorthand():
+    assert Button(text="默认", type=ButtonType.DEFAULT).effective_variant == ButtonVariant.OUTLINED
+    assert Button(text="主要", type=ButtonType.PRIMARY).effective_variant == ButtonVariant.SOLID
+    assert Button(text="文字", type=ButtonType.TEXT).effective_variant == ButtonVariant.TEXT
+    assert Button(text="主要", type="primary").type == ButtonType.PRIMARY
 
 
 def test_button_type_setter():
-    btn = Button(text="按钮", type=ComponentType.DEFAULT)
-    assert btn.type == ComponentType.DEFAULT
-    btn.type = ComponentType.ERROR
-    assert btn.type == ComponentType.ERROR
+    btn = Button(text="按钮", type=ButtonType.DEFAULT)
+    assert btn.type == ButtonType.DEFAULT
+    btn.type = ButtonType.PRIMARY
+    assert btn.type == ButtonType.PRIMARY
 
 
 def test_button_internal_storage():
-    btn = Button(text="Enum类型", type=ComponentType.ERROR)
-    assert btn.type == ComponentType.ERROR
-    assert isinstance(btn.type, ComponentType)
+    btn = Button(text="Enum类型", type=ButtonType.PRIMARY)
+    assert btn.type == ButtonType.PRIMARY
+    assert isinstance(btn.type, ButtonType)
 
 
 def test_button_text_setter():
@@ -72,18 +54,17 @@ def test_button_height_with_sized_box():
     assert btn.height == 60
 
 
-def test_button_only_text_preferred_size():
-    btn = Button(text="测试", only_text=True)
+def test_button_text_variant_preferred_size():
+    btn = Button(text="测试", variant="text")
     pw, ph = btn.get_preferred_size()
     assert pw > 0
     assert ph == btn.effective_font_size + 4
 
 
-def test_button_plain_default():
-    btn = Button(text="朴素")
-    assert btn.plain is False
-    btn2 = Button(text="朴素", plain=True)
-    assert btn2.plain is True
+def test_button_variant_override():
+    btn = Button(text="x", type=ButtonType.PRIMARY, variant="filled")
+    assert btn.effective_variant == ButtonVariant.FILLED
+    assert btn.effective_color_token == ButtonColor.PRIMARY
 
 
 def test_button_effective_xxx_defaults():
@@ -115,10 +96,9 @@ def test_button_effective_height_override():
 
 
 def test_button_effective_border_radius_round():
-    """§17: round=True 时 effective_border_radius 覆盖用户值；getter 无副作用"""
-    btn_round = Button(text="x", round=True, border_radius=4)
+    """§17: shape=round 时 effective_border_radius 覆盖用户值；getter 无副作用"""
+    btn_round = Button(text="x", shape="round", border_radius=4)
     assert btn_round.effective_border_radius == theme_manager.current_theme.height_default // 2
-    # getter 无副作用：读取 border_radius 不应改变存储值
     assert btn_round.border_radius == 4
 
     btn_normal = Button(text="x", border_radius=8)
@@ -127,23 +107,35 @@ def test_button_effective_border_radius_round():
 
 def test_button_color_override():
     """color 参数覆盖 type 派生色"""
+    theme = theme_manager.current_theme
     btn_default = Button(text="x")
     assert btn_default.color is None
-    assert btn_default.effective_color == theme_manager.current_theme.bg_container
+    assert btn_default.effective_color == theme.text
 
-    btn_primary = Button(text="x", type=ComponentType.PRIMARY)
-    assert btn_primary.effective_color == theme_manager.current_theme.primary
+    btn_primary = Button(text="x", type=ButtonType.PRIMARY)
+    assert btn_primary.effective_color == theme.primary
 
-    btn_override = Button(text="x", type=ComponentType.PRIMARY, color=Color.from_hex("#123456"))
-    assert btn_override.color == Color.from_hex("#123456")
-    assert btn_override.effective_color == Color.from_hex("#123456")
+    custom = Color.from_hex("#123456")
+    btn_override = Button(text="x", type=ButtonType.PRIMARY, color=custom)
+    assert btn_override.color == custom
+    assert btn_override.effective_color == custom
+
+    btn_hex = Button(text="x", color="#123456")
+    assert btn_hex.effective_color == custom
+
+
+def test_button_unknown_color_rejected():
+    import pytest
+
+    with pytest.raises(ValueError):
+        Button(text="x", color="purple")
 
 
 # ==================== AntD 状态矩阵（_get_state_colors）====================
 
 
-def test_button_state_colors_solid_default():
-    """DEFAULT 实底按钮：AntD default 规格（容器底 + primary 状态）"""
+def test_button_state_colors_outlined_default():
+    """DEFAULT outlined：AntD default 规格（容器底 + primary 状态）"""
     theme = theme_manager.current_theme
     btn = Button(text="x")
     assert btn._get_state_colors() == (theme.bg_container, theme.border, theme.text)
@@ -153,14 +145,14 @@ def test_button_state_colors_solid_default():
     btn._pressed = True
     assert btn._get_state_colors() == (theme.bg_container, theme.primary_active, theme.primary_active)
     btn._pressed = False
-    btn.enabled = False
+    btn.disabled = True
     assert btn._get_state_colors() == (theme.fill_tertiary, theme.border_disabled, theme.text_disabled)
 
 
 def test_button_state_colors_solid_primary():
-    """类型实底按钮：X / hover=X_hover / active=X_active / disabled=X_border"""
+    """primary solid：X / hover=X_hover / active=X_active / disabled=X_border"""
     theme = theme_manager.current_theme
-    btn = Button(text="x", type=ComponentType.PRIMARY)
+    btn = Button(text="x", type=ButtonType.PRIMARY)
     assert btn._get_state_colors() == (theme.primary, theme.primary, theme.white)
     btn._hovered = True
     assert btn._get_state_colors() == (theme.primary_hover, theme.primary_hover, theme.white)
@@ -168,41 +160,26 @@ def test_button_state_colors_solid_primary():
     btn._pressed = True
     assert btn._get_state_colors() == (theme.primary_active, theme.primary_active, theme.white)
     btn._pressed = False
-    btn.enabled = False
+    btn.disabled = True
     assert btn._get_state_colors() == (theme.primary_border, theme.primary_border, theme.white)
 
 
-def test_button_state_colors_plain_primary():
-    """plain 类型按钮：bg=colorPrimaryBg / border=colorPrimaryBorder / 文字=primary。"""
+def test_button_state_colors_filled_primary():
+    """filled：bg=colorPrimaryBg / border 同底 / 文字=primary。"""
     theme = theme_manager.current_theme
-    btn = Button(text="x", type=ComponentType.PRIMARY, plain=True)
-    assert btn._get_state_colors() == (theme.primary_bg, theme.primary_border, theme.primary)
+    btn = Button(text="x", type=ButtonType.PRIMARY, variant="filled")
+    assert btn._get_state_colors() == (theme.primary_bg, theme.primary_bg, theme.primary)
     btn._hovered = True
-    assert btn._get_state_colors() == (theme.primary, theme.primary, theme.white)
+    assert btn._get_state_colors() == (theme.primary_bg_hover, theme.primary_bg_hover, theme.primary)
     btn._hovered = False
-    btn._pressed = True
-    assert btn._get_state_colors() == (theme.primary_active, theme.primary_active, theme.white)
-    btn._pressed = False
-    btn.enabled = False
-    assert btn._get_state_colors() == (theme.primary_bg, theme.primary_border, theme.text_disabled)
+    btn.disabled = True
+    assert btn._get_state_colors() == (theme.fill_tertiary, theme.fill_tertiary, theme.text_disabled)
 
 
-def test_button_state_colors_plain_default():
-    """plain DEFAULT：AntD default 按钮矩阵（容器底 + primary hover/active）。"""
+def test_button_state_colors_text_variant():
+    """text：文字恒为颜色基色，悬停/按下仅显示灰底"""
     theme = theme_manager.current_theme
-    btn = Button(text="x", plain=True)
-    assert btn._get_state_colors() == (theme.bg_container, theme.border, theme.text)
-    btn._hovered = True
-    assert btn._get_state_colors() == (theme.bg_container, theme.primary_hover, theme.primary_hover)
-    btn._hovered = False
-    btn._pressed = True
-    assert btn._get_state_colors() == (theme.bg_container, theme.primary_active, theme.primary_active)
-
-
-def test_button_state_colors_only_text():
-    """only_text = EP is-text：文字恒为类型色，悬停/按下仅显示灰底"""
-    theme = theme_manager.current_theme
-    btn = Button(text="x", type=ComponentType.PRIMARY, only_text=True)
+    btn = Button(text="x", type=ButtonType.PRIMARY, variant="text")
     assert btn._get_state_colors() == (None, None, theme.primary)
     btn._hovered = True
     bg, border, text = btn._get_state_colors()
@@ -212,7 +189,7 @@ def test_button_state_colors_only_text():
     bg, border, text = btn._get_state_colors()
     assert bg == theme.fill_secondary and border is None and text == theme.primary
     btn._pressed = False
-    btn.enabled = False
+    btn.disabled = True
     assert btn._get_state_colors() == (None, None, theme.text_disabled)
 
 
@@ -221,7 +198,7 @@ def test_button_state_colors_custom_color_uses_antd_algorithm():
     theme = theme_manager.current_theme
     c = Color.from_hex("#123456")
     palette = generate_palette(c.to_hex(), is_dark=theme.is_dark)
-    btn = Button(text="x", type=ComponentType.PRIMARY, color=c)
+    btn = Button(text="x", type=ButtonType.PRIMARY, color=c)
     assert btn._get_state_colors() == (c, c, theme.white)
     btn._hovered = True
     assert btn._get_state_colors() == (palette[5], palette[5], theme.white)
@@ -230,13 +207,13 @@ def test_button_state_colors_custom_color_uses_antd_algorithm():
     assert btn._get_state_colors() == (palette[7], palette[7], theme.white)
 
 
-def test_button_state_colors_all_semantic_types():
-    """全部语义类型都有独立的 hover/active 变体"""
-    for ctype in (ComponentType.PRIMARY, ComponentType.SUCCESS, ComponentType.WARNING, ComponentType.ERROR, ComponentType.INFO):
-        btn = Button(text="x", type=ctype)
+def test_button_state_colors_all_semantic_colors():
+    """全部语义颜色都有独立的 hover/active 变体"""
+    for color in (ButtonColor.PRIMARY, ButtonColor.DANGER, ButtonColor.SUCCESS, ButtonColor.WARNING, ButtonColor.INFO):
+        btn = Button(text="x", color=color, variant="solid")
         btn._hovered = True
         bg, _, _ = btn._get_state_colors()
-        assert bg != btn.effective_color, f"{ctype} 悬停色应不同于基色"
+        assert bg != btn.effective_color, f"{color} 悬停色应不同于基色"
         assert isinstance(bg, Color)
 
 
@@ -244,14 +221,14 @@ def test_button_state_colors_all_semantic_types():
 
 
 def test_button_render_all_states_no_crash(headless_runner):
-    """实底/plain/only_text × 常规/悬停/点击/禁用 渲染不崩溃"""
+    """outlined/solid/filled/text × 常规/悬停/点击/禁用 渲染不崩溃"""
     from tiny_gui.ui import Column, Window
 
     buttons = [
         Button(text="默认"),
-        Button(text="主色", type=ComponentType.PRIMARY),
-        Button(text="朴素", type=ComponentType.PRIMARY, plain=True),
-        Button(text="文字", type=ComponentType.PRIMARY, only_text=True),
+        Button(text="主色", type=ButtonType.PRIMARY),
+        Button(text="填充", type=ButtonType.PRIMARY, variant="filled"),
+        Button(text="文字", type=ButtonType.PRIMARY, variant="text"),
     ]
     win = Window(title="T", width=500, height=400, child=Column(children=buttons))
     runner = headless_runner(win)
@@ -262,9 +239,9 @@ def test_button_render_all_states_no_crash(headless_runner):
             setattr(btn, attr, True)
             assert runner.pump_frame() is not None
             setattr(btn, attr, False)
-        btn.enabled = False
+        btn.disabled = True
         assert runner.pump_frame() is not None
-        btn.enabled = True
+        btn.disabled = False
 
 
 # ==================== 按压事件跟踪（EP :active 与 on_click 无关）====================
@@ -282,12 +259,11 @@ def test_button_pressed_feedback_without_on_click(headless_runner):
     from tiny_gui.core.events import EventType
     from tiny_gui.ui import Window
 
-    btn = Button(text="x", type=ComponentType.PRIMARY)
+    btn = Button(text="x", type=ButtonType.PRIMARY)
     win = Window(title="T", width=200, height=100, child=btn)
     runner = headless_runner(win)
     runner.pump_frame()
 
-    # 按压事件注册与 on_click 无关（EP：所有按钮均有 :active）
     assert EventType.MOUSE_DOWN in btn._event_callbacks
     assert EventType.MOUSE_UP in btn._event_callbacks
 
@@ -301,12 +277,12 @@ def test_button_pressed_feedback_without_on_click(headless_runner):
 
 
 def test_button_pressed_feedback_with_on_click_fires_once(headless_runner):
-    """绑定 on_click 的按钮：按压反馈正常且回调仅触发一次"""
+    """绑定 on_click 的按钮：按压反馈正常且回调仅触发一次（回调接收 Event）"""
     from tiny_gui.core.events import EventType
     from tiny_gui.ui import Window
 
     calls = []
-    btn = Button(text="x", on_click=lambda: calls.append(1))
+    btn = Button(text="x", on_click=lambda e: calls.append(1))
     win = Window(title="T", width=200, height=100, child=btn)
     runner = headless_runner(win)
     runner.pump_frame()
@@ -316,3 +292,34 @@ def test_button_pressed_feedback_with_on_click_fires_once(headless_runner):
     _dispatch_mouse(win, EventType.MOUSE_UP, btn)
     assert btn._pressed is False
     assert calls == [1]
+
+
+def test_button_callback_can_be_replaced_and_removed(headless_runner):
+    """B04：构造后赋值/替换/置 None 均生效。"""
+    from tiny_gui.core.events import EventType
+    from tiny_gui.ui import Window
+
+    calls = []
+    btn = Button(text="x")
+    win = Window(title="T", width=200, height=100, child=btn)
+    runner = headless_runner(win)
+    runner.pump_frame()
+
+    _dispatch_mouse(win, EventType.MOUSE_DOWN, btn)
+    _dispatch_mouse(win, EventType.MOUSE_UP, btn)
+    assert calls == []
+
+    btn.on_click = lambda e: calls.append("a")
+    _dispatch_mouse(win, EventType.MOUSE_DOWN, btn)
+    _dispatch_mouse(win, EventType.MOUSE_UP, btn)
+    assert calls == ["a"]
+
+    btn.on_click = lambda e: calls.append("b")
+    _dispatch_mouse(win, EventType.MOUSE_DOWN, btn)
+    _dispatch_mouse(win, EventType.MOUSE_UP, btn)
+    assert calls == ["a", "b"]
+
+    btn.on_click = None
+    _dispatch_mouse(win, EventType.MOUSE_DOWN, btn)
+    _dispatch_mouse(win, EventType.MOUSE_UP, btn)
+    assert calls == ["a", "b"]

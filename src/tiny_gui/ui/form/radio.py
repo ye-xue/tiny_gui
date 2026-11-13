@@ -24,9 +24,9 @@ class RadioGroup(Column):
 
     用法：
         group = RadioGroup(value="a", children=[
-            Radio(label="选项A", value="a"),
-            Radio(label="选项B", value="b"),
-            Radio(label="选项C", value="c"),
+            Radio(text="选项A", value="a"),
+            Radio(text="选项B", value="b"),
+            Radio(text="选项C", value="c"),
         ])
 
         # 获取当前选中值
@@ -112,11 +112,19 @@ class RadioGroup(Column):
 
     @value.setter
     def value(self, val):
+        """程序化设置选中值：同步子项，不触发用户变化回调。"""
         if self._group_value != val:
             self._group_value = val
             self._sync_children()
-            if self._on_change is not None:
-                self._on_change(val)
+
+    @property
+    def on_change(self) -> Optional[Callable]:
+        """选中值变化回调（仅用户操作触发；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable]):
+        self._on_change = value
 
     def _sync_children(self):
         for child in self._children:
@@ -124,8 +132,13 @@ class RadioGroup(Column):
                 child.checked = child.value == self._group_value
 
     def _on_radio_select(self, radio_value):
-        """由子 Radio 点击时调用"""
-        self.value = radio_value
+        """由子 Radio 用户点击时调用（此处通知一次组级回调）。"""
+        if self._group_value == radio_value:
+            return
+        self._group_value = radio_value
+        self._sync_children()
+        if self._on_change is not None:
+            self._on_change(radio_value)
 
     def add_child(self, child):
         super().add_child(child)
@@ -155,19 +168,19 @@ class Radio(Component):
     用法：
         # 使用 RadioGroup（推荐）
         RadioGroup(value="a", children=[
-            Radio(label="选项A", value="a"),
-            Radio(label="选项B", value="b"),
+            Radio(text="选项A", value="a"),
+            Radio(text="选项B", value="b"),
         ])
 
         # 独立使用（无组）
-        Radio(label="独立选项", on_change=lambda v: print(v))
+        Radio(text="独立选项", on_change=lambda v: print(v))
     """
 
 
     # ── 声明式属性（reactive_attr）──
     value = reactive_attr(default="", invalidates="repaint")
     checked = reactive_attr(default=False, invalidates="repaint")
-    label = reactive_attr(default="", invalidates="layout")
+    text = reactive_attr(default="", invalidates="layout")
     dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
@@ -176,13 +189,22 @@ class Radio(Component):
     # descriptor 的 enum 转换不支持 None
     _size: Optional[ComponentSize]
 
+    @property
+    def on_change(self) -> Optional[Callable[[bool], None]]:
+        """选中状态变化回调（仅用户操作触发；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[bool], None]]):
+        self._on_change = value
+
     def __init__(
         self,
-        label: str = "",
+        text: str = "",
         value: Optional[str] = None,
         checked: bool = False,
         on_change: Optional[Callable[[bool], None]] = None,
-        enabled: bool = True,
+        disabled: bool = False,
         color: Optional[Color] = None,
         size: Optional[Union[ComponentSize, str]] = None,
         dot_size: Optional[int] = None,
@@ -191,17 +213,17 @@ class Radio(Component):
     ):
         """
         Args:
-            label: 标签文本
-            value: 选项值（None 时使用 label）
+            text: 标签文本
+            value: 选项值（仅 None 时回退到 text；""/0/False 等假值按原值保留）
             checked: 是否选中
-            on_change: 选中状态变化回调（传入 True）
-            enabled: 是否启用
+            on_change: 选中状态变化回调（用户操作传入 True）
+            disabled: 是否禁用
             color: 主色（None 时从 RadioGroup 或默认值继承）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large；None 时从 RadioGroup 继承或 DEFAULT 档）
             dot_size: 圆形指示器尺寸（None 时按 size 档位取主题值；组级 dot_size 优先于档位）
             font_size: 标签字体大小（None 时按 size 档位取主题值；组级 font_size 优先于档位）
         """
-        super().__init__(enabled=enabled, **kwargs)
+        super().__init__(disabled=disabled, **kwargs)
 
         # 纯内部状态（无 property）
         self._hovered = False
@@ -216,9 +238,9 @@ class Radio(Component):
         self.size = self.convert_enum(size, ComponentSize) if size is not None else None
         self.dot_size = dot_size
         self.font_size = font_size
-        self.value = value or label
+        self.value = value if value is not None else text
         self.checked = checked
-        self.label = label
+        self.text = text
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -231,7 +253,7 @@ class Radio(Component):
             return self._size
         if isinstance(self.parent, RadioGroup) and self.parent._group_size is not None:
             return self.parent._group_size
-        return ComponentSize.DEFAULT
+        return ComponentSize.MEDIUM
 
     @property
     def size(self) -> Optional[ComponentSize]:
@@ -319,9 +341,9 @@ class Radio(Component):
         h: float = max(dot, fs + 4)
 
         w: float = dot
-        if self.label:
-            char_count = len(self.label)
-            chinese_chars = sum(1 for c in self.label if "\u4e00" <= c <= "\u9fff")
+        if self.text:
+            char_count = len(self.text)
+            chinese_chars = sum(1 for c in self.text if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
             label_width = chinese_chars * fs + other_chars * (fs * 0.6) + 8
             w += 8 + label_width
@@ -384,7 +406,7 @@ class Radio(Component):
                 radius=inner_size / 2,
             )
 
-        if self.label:
+        if self.text:
             # 局部坐标：label 起始 x = dot + spacing
             label_x = dot + 8
             font = Font(size=fs, weight=400)
@@ -392,7 +414,7 @@ class Radio(Component):
             text_width: float
             text_height: float
             if hasattr(context, "measure_text"):
-                text_width, text_height = context.measure_text(self.label, font)
+                text_width, text_height = context.measure_text(self.text, font)
             else:
                 text_width = self.width - dot - 8
                 text_height = float(fs)
@@ -406,7 +428,7 @@ class Radio(Component):
                 text_color = theme_manager.current_theme.text
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
-            context.draw_text(self.label, label_rect, font, text_color)
+            context.draw_text(self.text, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:

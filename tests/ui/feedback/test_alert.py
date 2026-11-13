@@ -1,12 +1,12 @@
 from tiny_gui.ui import Alert, BoxConstraints
-from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.enums import AlertType
 
 
 class TestAlert:
     def test_default(self):
         a = Alert()
         assert a.title == ""
-        assert a.type == ComponentType.DEFAULT
+        assert a.type == AlertType.INFO
 
     def test_with_title(self):
         a = Alert(title="提示信息")
@@ -14,7 +14,7 @@ class TestAlert:
 
     def test_type(self):
         a = Alert(title="成功", type="success")
-        assert a.type == ComponentType.SUCCESS
+        assert a.type == AlertType.SUCCESS
 
     def test_closable(self):
         a = Alert(title="可关闭", closable=True)
@@ -32,7 +32,7 @@ class TestAlert:
         assert h > 0
 
     def test_all_types(self):
-        for ct in ComponentType:
+        for ct in AlertType:
             a = Alert(title=ct.name, type=ct)
             assert a.type == ct
 
@@ -46,7 +46,7 @@ class TestAlertRenderLocalCoordinates:
     def test_render_translates_offset(self):
         from unittest.mock import MagicMock
 
-        alert = Alert(title="成功提示", message="操作成功", type=ComponentType.SUCCESS)
+        alert = Alert(title="成功提示", description="操作成功", type=AlertType.SUCCESS)
         alert.offset_x = 30.0
         alert.offset_y = 40.0
         alert.layout(BoxConstraints(0, 500, 0, 500))

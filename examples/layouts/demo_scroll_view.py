@@ -113,18 +113,14 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="ScrollView 单子滚动视口", font_size=24, bold=True),
+            Text(text="ScrollView 单子滚动视口", font_size=24, strong=True),
             SizedBox(height=6),
-            Text(
-                text="Window 不变：把页面内容交给 ScrollView，内容超长/超宽时自动滚动并显示滚动条",
-                type="info",
-                font_size=14,
-            ),
+            Text(text="Window 不变：把页面内容交给 ScrollView，内容超长/超宽时自动滚动并显示滚动条", color="info", font_size=14),
             SizedBox(height=24),
             # 1. 固定视口垂直滚动
-            Text(text="1  固定视口垂直滚动", font_size=18, bold=True),
+            Text(text="1  固定视口垂直滚动", font_size=18, strong=True),
             SizedBox(height=6),
-            Text(text="300px 高的视口内放 14 行内容，滚动条常显，滚轮可滚动", type="info", font_size=12),
+            Text(text="300px 高的视口内放 14 行内容，滚动条常显，滚轮可滚动", color="info", font_size=12),
             SizedBox(height=12),
             Container(
                 height=300,
@@ -139,16 +135,12 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=5),
-            Text(text="整页内容同样在根 ScrollView 中，可继续向下滚动查看后续章节", type="info", font_size=12),
+            Text(text="整页内容同样在根 ScrollView 中，可继续向下滚动查看后续章节", color="info", font_size=12),
             SizedBox(height=28),
             # 2. 水平滚动
-            Text(text="2  水平滚动（超宽内容）", font_size=18, bold=True),
+            Text(text="2  水平滚动（超宽内容）", font_size=18, strong=True),
             SizedBox(height=6),
-            Text(
-                text='scroll_direction="horizontal"：12 张卡片横向滚动；Shift+滚轮或拖动底部滚动条',
-                type="info",
-                font_size=12,
-            ),
+            Text(text='scroll_direction="horizontal"：12 张卡片横向滚动；Shift+滚轮或拖动底部滚动条', color="info", font_size=12),
             SizedBox(height=12),
             Container(
                 # 视口高度 = 上下 padding 16 + 卡片高度 80：横向滚动条覆盖在底部 padding 上，
@@ -167,9 +159,9 @@ def create_demo_window():
             ),
             SizedBox(height=28),
             # 3. 滚动条模式
-            Text(text="3  滚动条模式（scrollbar_mode）", font_size=18, bold=True),
+            Text(text="3  滚动条模式（scrollbar_mode）", font_size=18, strong=True),
             SizedBox(height=6),
-            Text(text="overlay 滚动条：覆盖在内容上，不挤占布局空间", type="info", font_size=12),
+            Text(text="overlay 滚动条：覆盖在内容上，不挤占布局空间", color="info", font_size=12),
             SizedBox(height=12),
             Row(
                 children=[
@@ -182,31 +174,31 @@ def create_demo_window():
             ),
             SizedBox(height=28),
             # 4. ScrollController
-            Text(text="4  ScrollController 程序化滚动", font_size=18, bold=True),
+            Text(text="4  ScrollController 程序化滚动", font_size=18, strong=True),
             SizedBox(height=6),
-            Text(text="jump_to / scroll_to_start / scroll_to_end / on_scroll", type="info", font_size=12),
+            Text(text="jump_to / scroll_to_start / scroll_to_end / on_scroll", color="info", font_size=12),
             SizedBox(height=12),
             Row(
                 children=[
-                    Button(text="回顶部", size="small", on_click=lambda: controller.jump_to(0)),
+                    Button(text="回顶部", size="small", on_click=lambda e: controller.jump_to(0)),
                     SizedBox(width=8),
-                    Button(text="jump_to(300)", size="small", on_click=lambda: controller.jump_to(300)),
+                    Button(text="jump_to(300)", size="small", on_click=lambda e: controller.jump_to(300)),
                     SizedBox(width=8),
-                    Button(text="滚到底部", size="small", on_click=controller.scroll_to_end),
+                    Button(text="滚到底部", size="small", on_click=lambda e: controller.scroll_to_end()),
                 ]
             ),
             SizedBox(height=8),
-            Text(text=status, type="info", font_size=12),
+            Text(text=status, color="info", font_size=12),
             SizedBox(height=28),
             # 5. 双轴滚动
-            Text(text="5  双轴滚动（scroll_direction='both'）", font_size=18, bold=True),
+            Text(text="5  双轴滚动（scroll_direction='both'）", font_size=18, strong=True),
             SizedBox(height=6),
-            Text(text="两条滚动条贴同一个视口的右缘/底缘，右下角自动让位不重叠", type="info", font_size=12),
+            Text(text="两条滚动条贴同一个视口的右缘/底缘，右下角自动让位不重叠", color="info", font_size=12),
             SizedBox(height=12),
             both_axes,
             SizedBox(height=28),
             # 6. 说明
-            Text(text="6  说明", font_size=18, bold=True),
+            Text(text="6  说明", font_size=18, strong=True),
             SizedBox(height=6),
             Container(
                 padding=14,

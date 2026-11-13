@@ -49,7 +49,7 @@ class Calendar(ThemeListenerMixin):
         min_date: Optional[date] = None,
         max_date: Optional[date] = None,
         today: Optional[date] = None,
-        on_view_change: Optional[Callable[[int, int], None]] = None,
+        on_panel_change: Optional[Callable[[date, str], None]] = None,
         key=None,
     ):
         if min_date is not None and max_date is not None and min_date > max_date:
@@ -61,7 +61,7 @@ class Calendar(ThemeListenerMixin):
         self._view_month = base.month if month is None else month
         self._selected = value
         self._on_change = on_change
-        self._on_view_change = on_view_change
+        self._on_panel_change = on_panel_change
         self._min_date = min_date
         self._max_date = max_date
         self._today = today if today is not None else date.today()
@@ -69,12 +69,7 @@ class Calendar(ThemeListenerMixin):
         self._cell_dates: List[Optional[date]] = [None] * 42
         self._cell_index: Dict[date, int] = {}
 
-        self._title = Text(
-            text="",
-            font_size=t.font_size_lg,
-            bold=True,
-            selectable=False,
-        )
+        self._title = Text(text="", font_size=t.font_size_lg, strong=True, selectable=False)
         self.add_child(self._title)
 
         nav_color = t.text_secondary
@@ -121,6 +116,24 @@ class Calendar(ThemeListenerMixin):
     # ==================== 视图与选中 ====================
 
     @property
+    def on_change(self) -> Optional[Callable[[date], None]]:
+        """用户选择日期回调（程序 set_selected/value 静默）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[date], None]]):
+        self._on_change = value
+
+    @property
+    def on_panel_change(self) -> Optional[Callable[[date, str], None]]:
+        """面板年月切换回调，载荷为 (当月首日, "month")。"""
+        return self._on_panel_change
+
+    @on_panel_change.setter
+    def on_panel_change(self, value: Optional[Callable[[date, str], None]]):
+        self._on_panel_change = value
+
+    @property
     def view_year(self) -> int:
         return self._view_year
 
@@ -140,7 +153,7 @@ class Calendar(ThemeListenerMixin):
     def value(self, value: Optional[date]):
         self.set_selected(value)
         if value is not None and (value.year, value.month) != (self._view_year, self._view_month):
-            self.set_view(value.year, value.month)
+            self.set_view(value.year, value.month, notify=False)
 
     @property
     def min_date(self) -> Optional[date]:
@@ -185,28 +198,28 @@ class Calendar(ThemeListenerMixin):
             self._apply_cell_style(self._cell_index[value])
         self.request_repaint()
 
-    def set_view(self, year: int, month: int):
+    def set_view(self, year: int, month: int, *, notify: bool = True):
         if (year, month) == (self._view_year, self._view_month):
             return
         self._view_year = year
         self._view_month = month
         self._refresh()
-        if self._on_view_change is not None:
-            self._on_view_change(year, month)
+        if notify and self._on_panel_change is not None:
+            self._on_panel_change(date(year, month, 1), "month")
 
-    def _prev_year(self):
+    def _prev_year(self, event=None):
         self.set_view(self._view_year - 1, self._view_month)
 
-    def _next_year(self):
+    def _next_year(self, event=None):
         self.set_view(self._view_year + 1, self._view_month)
 
-    def _prev_month(self):
+    def _prev_month(self, event=None):
         if self._view_month == 1:
             self.set_view(self._view_year - 1, 12)
         else:
             self.set_view(self._view_year, self._view_month - 1)
 
-    def _next_month(self):
+    def _next_month(self, event=None):
         if self._view_month == 12:
             self.set_view(self._view_year + 1, 1)
         else:
@@ -270,6 +283,8 @@ class Calendar(ThemeListenerMixin):
         cell_date = self._cell_dates[index]
         if cell_date is None or self._is_disabled(cell_date):
             return
+        # 用户点击：先提交本地选中值，再通知一次
+        self.set_selected(cell_date)
         if self._on_change is not None:
             self._on_change(cell_date)
 

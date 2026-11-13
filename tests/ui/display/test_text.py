@@ -6,17 +6,17 @@ from tiny_gui.core.text_utils import get_cluster_boundaries, split_into_clusters
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Row, SizedBox, Window
 from tiny_gui.ui.display.text import Text
-from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.enums import TextType
 
 
 class TestText:
     def test_default(self):
         t = Text()
         assert t.text == ""
-        assert t.type == ComponentType.DEFAULT
+        assert t.type is None
         assert t.font_size is None
         assert t.effective_font_size == theme_manager.current_theme.font_size_base
-        assert t.bold is False
+        assert t.strong is False
         assert t.selectable is True
         assert t.max_width is None
         assert t.wrap is False
@@ -31,20 +31,23 @@ class TestText:
         t.text = "修改后"
         assert t.text == "修改后"
 
-    def test_type_enum(self):
-        t = Text(type=ComponentType.PRIMARY)
-        assert t.type == ComponentType.PRIMARY
+    def test_explicit_primary_color(self):
+        t = Text(color="primary")
+        assert t.type is None
+        assert t.effective_color == theme_manager.current_theme.primary
 
     def test_type_string(self):
         t = Text(type="success")
-        assert t.type == ComponentType.SUCCESS
+        assert t.type == TextType.SUCCESS
 
     def test_type_setter(self):
         t = Text()
-        t.type = "error"
-        assert t.type == ComponentType.ERROR
-        t.type = ComponentType.INFO
-        assert t.type == ComponentType.INFO
+        t.type = "danger"
+        assert t.type == TextType.DANGER
+        t.type = TextType.WARNING
+        assert t.type == TextType.WARNING
+        t.type = None
+        assert t.type is None
 
     def test_font_size(self):
         t = Text(font_size=20)
@@ -61,14 +64,14 @@ class TestText:
         assert t.font_size is None
         assert t.effective_font_size == theme_manager.current_theme.font_size_base
 
-    def test_bold(self):
-        t = Text(bold=True)
-        assert t.bold is True
+    def test_strong(self):
+        t = Text(strong=True)
+        assert t.strong is True
 
-    def test_bold_setter(self):
+    def test_strong_setter(self):
         t = Text()
-        t.bold = True
-        assert t.bold is True
+        t.strong = True
+        assert t.strong is True
 
     def test_max_width(self):
         t = Text(max_width=200)
@@ -174,7 +177,7 @@ class TestText:
         assert t.font_size == 12
 
     def test_all_types(self):
-        for ct in ComponentType:
+        for ct in TextType:
             t = Text(text=ct.name, type=ct)
             assert t.type == ct
 

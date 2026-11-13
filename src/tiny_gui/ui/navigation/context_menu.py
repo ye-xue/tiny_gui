@@ -42,7 +42,7 @@ class ContextMenu(MenuPanel):
     def __init__(
         self,
         items: Sequence[MenuItem],
-        on_select: Optional[Callable[[str], None]] = None,
+        on_select: Optional[Callable] = None,
         on_close: Optional[Callable[[], None]] = None,
         take_focus: bool = True,
         **kwargs,
@@ -50,7 +50,7 @@ class ContextMenu(MenuPanel):
         """
         Args:
             items: 菜单项（``MenuItem``，支持 ``children`` 级联子菜单）。
-            on_select: 选中叶子项回调，接收 ``MenuItem.key``。
+            on_select: 选中回调，接收 info（key / selected_keys / key_path / event）。
             on_close: 菜单关闭回调（外点 / Esc / 选中项 / 主动 close 均触发一次）。
             take_focus: 打开时是否接管焦点。文本编辑类菜单传 False，避免
                 FOCUS_OUT 清空选择；键盘导航改由 OverlayHost 捕获阶段处理。
@@ -74,6 +74,7 @@ class ContextMenu(MenuPanel):
             level=0,
             placement=self._default_placement(),
             dismiss_on_outside_click=True,
+            **kwargs,
         )
         self.overlay_consume_outside_press = True
 
@@ -87,12 +88,20 @@ class ContextMenu(MenuPanel):
     # ==================== 配置 ====================
 
     @property
-    def on_select(self) -> Optional[Callable[[str], None]]:
+    def on_select(self) -> Optional[Callable]:
         return self._on_select
+
+    @on_select.setter
+    def on_select(self, value: Optional[Callable]):
+        self._on_select = value
 
     @property
     def on_close(self) -> Optional[Callable[[], None]]:
         return self._on_close
+
+    @on_close.setter
+    def on_close(self, value: Optional[Callable[[], None]]):
+        self._on_close = value
 
     def place_at(self, x: float, y: float) -> None:
         """以窗口客户区坐标点 ``(x, y)`` 为锚点设置放置描述（show 前调用）。"""
@@ -149,8 +158,8 @@ class ContextMenu(MenuPanel):
         # 原生右键菜单：鼠标移出面板不自动关闭
         pass
 
-    def menu_select_leaf(self, key: str) -> None:
-        self._select_leaf(key)
+    def menu_select_leaf(self, key: str, event=None) -> None:
+        self._select_leaf(key, event)
 
     def menu_close_panels(self) -> None:
         self._close_popup()
@@ -166,12 +175,34 @@ class ContextMenu(MenuPanel):
 
     # ==================== 选择 / 关闭 ====================
 
-    def _select_leaf(self, key: str) -> None:
+    def _select_leaf(self, key: str, event=None) -> None:
         callback = self._on_select
+        info = {
+            "key": key,
+            "selected_keys": [key],
+            "key_path": self._key_path(key),
+            "event": event,
+        }
         # 先关菜单再执行动作：动作可能打开对话框 / 销毁声明组件
         self._close_popup()
         if callback is not None:
-            callback(key)
+            callback(info)
+
+    def _key_path(self, key: str) -> List[str]:
+        path: List[str] = []
+
+        def walk(entries: List[MenuItem], trail: List[str]) -> bool:
+            for entry in entries:
+                current = trail + [entry.key]
+                if entry.key == key:
+                    path.extend(current)
+                    return True
+                if entry.children and walk(entry.children, current):
+                    return True
+            return False
+
+        walk(list(self.items), [])
+        return path
 
     def _close_popup(self) -> None:
         controller = self._overlay

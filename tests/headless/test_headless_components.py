@@ -74,7 +74,7 @@ class TestButtonRendering:
 class TestButtonInteraction:
     def test_click_fires_on_click(self, headless_runner):
         clicks = []
-        btn = Button("Click", on_click=lambda: clicks.append(1))
+        btn = Button("Click", on_click=lambda e=None: clicks.append(1))
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -84,7 +84,7 @@ class TestButtonInteraction:
 
     def test_click_outside_does_not_fire(self, headless_runner):
         clicks = []
-        btn = Button("X", on_click=lambda: clicks.append(1))
+        btn = Button("X", on_click=lambda e=None: clicks.append(1))
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -94,7 +94,7 @@ class TestButtonInteraction:
 
     def test_disabled_button_does_not_fire(self, headless_runner):
         clicks = []
-        btn = Button("Disabled", on_click=lambda: clicks.append(1), enabled=False)
+        btn = Button("Disabled", on_click=lambda e=None: clicks.append(1), disabled=True)
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -103,7 +103,7 @@ class TestButtonInteraction:
 
     def test_multiple_clicks_fire_multiple_times(self, headless_runner):
         clicks = []
-        btn = Button("Tap", on_click=lambda: clicks.append(1))
+        btn = Button("Tap", on_click=lambda e=None: clicks.append(1))
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -201,7 +201,7 @@ class TestInputInteraction:
         assert changes == ["h", "hi"]
 
     def test_password_mode_masks_display(self, headless_runner):
-        inp = Input(value="secret", input_type=InputType.PASSWORD)
+        inp = Input(value="secret", type=InputType.PASSWORD)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -261,7 +261,7 @@ class TestInputLifecycle:
 
 class TestInputWordLimitRendering:
     def test_counter_rendered(self, headless_runner):
-        inp = Input(value="ab", max_length=10, show_word_limit=True)
+        inp = Input(value="ab", max_length=10, show_count=True)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -276,7 +276,7 @@ class TestInputWordLimitAlignment:
         return ctx.find(lambda c: c["method"] == "draw_text" and c["text"] == text)
 
     def test_single_line_counter_right_aligned(self, headless_runner):
-        inp = Input(value="ab", max_length=10, show_word_limit=True, clearable=True)
+        inp = Input(value="ab", max_length=10, show_count=True, allow_clear=True)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -292,7 +292,7 @@ class TestInputWordLimitAlignment:
         assert clear_rect[0] + clear_rect[2] <= rect.x
 
     def test_textarea_counter_bottom_right(self, headless_runner):
-        inp = Input(value="a\nb", input_type=InputType.TEXTAREA, max_length=10, show_word_limit=True)
+        inp = Input(value="a\nb", type=InputType.TEXTAREA, max_length=10, show_count=True)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -306,7 +306,7 @@ class TestInputWordLimitAlignment:
 
 class TestInputClearButtonFocus:
     def test_clear_button_keeps_focus_and_clears(self, headless_runner):
-        inp = Input(value="abc", clearable=True)
+        inp = Input(value="abc", allow_clear=True)
         win = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -327,14 +327,14 @@ class TestInputClearButtonFocus:
 
 class TestCheckboxRendering:
     def test_label_rendered(self, headless_runner):
-        cb = Checkbox(label="Agree to terms")
+        cb = Checkbox(text="Agree to terms")
         win = Window(title="T", width=400, height=300, child=cb)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
         assert "Agree to terms" in ctx.texts()
 
     def test_unchecked_does_not_draw_checkmark_lines(self, headless_runner):
-        cb = Checkbox(label="x", checked=False)
+        cb = Checkbox(text="x", checked=False)
         win = Window(title="T", width=400, height=300, child=cb)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -343,7 +343,7 @@ class TestCheckboxRendering:
         assert ctx.method_count("draw_rectangle") >= 1
 
     def test_checked_draws_checkmark(self, headless_runner):
-        cb = Checkbox(label="x", checked=True)
+        cb = Checkbox(text="x", checked=True)
         win = Window(title="T", width=400, height=300, child=cb)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -353,7 +353,7 @@ class TestCheckboxRendering:
 
 class TestCheckboxInteraction:
     def test_click_toggles_checked(self, headless_runner):
-        cb = Checkbox(label="opt")
+        cb = Checkbox(text="opt")
         win = Window(title="T", width=400, height=300, child=cb)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -366,7 +366,7 @@ class TestCheckboxInteraction:
 
     def test_on_change_fires_with_new_value(self, headless_runner):
         values = []
-        cb = Checkbox(label="x", on_change=lambda v: values.append(v))
+        cb = Checkbox(text="x", on_change=lambda v: values.append(v))
         win = Window(title="T", width=400, height=300, child=cb)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -376,7 +376,7 @@ class TestCheckboxInteraction:
         assert values == [True, False]
 
     def test_indeterminate_becomes_checked_on_click(self, headless_runner):
-        cb = Checkbox(label="x", indeterminate=True)
+        cb = Checkbox(text="x", indeterminate=True)
         win = Window(title="T", width=400, height=300, child=cb)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -387,7 +387,7 @@ class TestCheckboxInteraction:
         assert cb.indeterminate is False
 
     def test_disabled_checkbox_does_not_toggle(self, headless_runner):
-        cb = Checkbox(label="x", enabled=False, checked=False)
+        cb = Checkbox(text="x", disabled=True, checked=False)
         win = Window(title="T", width=400, height=300, child=cb)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -401,8 +401,8 @@ class TestCheckboxGroupInteraction:
             value=["a"],
             show_select_all=True,
             children=[
-                Checkbox(label="Alpha", value="a"),
-                Checkbox(label="Beta", value="b"),
+                Checkbox(text="Alpha", value="a"),
+                Checkbox(text="Beta", value="b"),
             ],
         )
         win = Window(title="T", width=400, height=300, child=group)
@@ -416,8 +416,8 @@ class TestCheckboxGroupInteraction:
     def test_click_child_updates_group_value(self, headless_runner):
         group = CheckboxGroup(
             children=[
-                Checkbox(label="Alpha", value="a"),
-                Checkbox(label="Beta", value="b"),
+                Checkbox(text="Alpha", value="a"),
+                Checkbox(text="Beta", value="b"),
             ]
         )
         win = Window(title="T", width=400, height=300, child=group)
@@ -431,8 +431,8 @@ class TestCheckboxGroupInteraction:
         group = CheckboxGroup(
             show_select_all=True,
             children=[
-                Checkbox(label="Alpha", value="a"),
-                Checkbox(label="Beta", value="b"),
+                Checkbox(text="Alpha", value="a"),
+                Checkbox(text="Beta", value="b"),
             ],
         )
         win = Window(title="T", width=400, height=300, child=group)
@@ -448,7 +448,7 @@ class TestCheckboxGroupInteraction:
 
 class TestSwitchRendering:
     def test_label_rendered(self, headless_runner):
-        sw = Switch(label="Notifications")
+        sw = Switch(text="Notifications")
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -463,14 +463,14 @@ class TestSwitchRendering:
         assert ctx.method_count("draw_rectangle") >= 2
 
     def test_active_text_rendered_when_on(self, headless_runner):
-        sw = Switch(checked=True, active_text="ON", inactive_text="OFF")
+        sw = Switch(checked=True, checked_children="ON", un_checked_children="OFF")
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
         assert "ON" in ctx.texts()
 
     def test_inactive_text_rendered_when_off(self, headless_runner):
-        sw = Switch(checked=False, active_text="ON", inactive_text="OFF")
+        sw = Switch(checked=False, checked_children="ON", un_checked_children="OFF")
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -502,7 +502,7 @@ class TestSwitchInteraction:
         assert values == [True, False]
 
     def test_disabled_switch_does_not_toggle(self, headless_runner):
-        sw = Switch(checked=False, enabled=False)
+        sw = Switch(checked=False, disabled=True)
         win = Window(title="T", width=400, height=300, child=sw)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -606,7 +606,7 @@ class TestCompositeFormScene:
         """模拟一个简单表单：标签 + 输入框 + 按钮。"""
         label = Text("Username:")
         inp = Input(placeholder="enter username")
-        btn = Button("Submit", on_click=lambda: None)
+        btn = Button("Submit", on_click=lambda e=None: None)
         form = Column(children=[label, inp, btn])
         win = Window(title="T", width=400, height=300, child=form)
         runner = headless_runner(win)
@@ -618,7 +618,7 @@ class TestCompositeFormScene:
 
     def test_clicking_button_in_form(self, headless_runner):
         clicks = []
-        btn = Button("Save", on_click=lambda: clicks.append(1))
+        btn = Button("Save", on_click=lambda e=None: clicks.append(1))
         form = Column(children=[Text("Form"), Input(), btn])
         win = Window(title="T", width=400, height=300, child=form)
         runner = headless_runner(win)
@@ -631,7 +631,7 @@ class TestCompositeFormScene:
         sw_changes = []
         cb_changes = []
         sw = Switch(on_change=lambda v: sw_changes.append(v))
-        cb = Checkbox(label="opt", on_change=lambda v: cb_changes.append(v))
+        cb = Checkbox(text="opt", on_change=lambda v: cb_changes.append(v))
         col = Column(children=[sw, cb])
         win = Window(title="T", width=400, height=300, child=col)
         runner = headless_runner(win)

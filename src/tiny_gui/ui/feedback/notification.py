@@ -41,7 +41,7 @@ class Notification(OverlayComponent):
 
     用法：
         notif = Notification()
-        notif.add_item(NotificationItem(title="成功", message="操作完成", type=MessageType.SUCCESS))
+        notif.add_item(NotificationItem(title="成功", description="操作完成", type=MessageType.SUCCESS))
 
     """
 
@@ -49,7 +49,7 @@ class Notification(OverlayComponent):
     default_layer = "notification"
 
     # ── 声明式属性（reactive_attr）──
-    position = reactive_attr(
+    placement = reactive_attr(
         default=NotificationPosition.TOP_RIGHT, invalidates="layout", enum=NotificationPosition
     )
     offset: float = reactive_attr(default=16, invalidates="layout")
@@ -67,14 +67,14 @@ class Notification(OverlayComponent):
 
     def __init__(
         self,
-        position: Union[NotificationPosition, str] = NotificationPosition.TOP_RIGHT,
+        placement: Union[NotificationPosition, str] = NotificationPosition.TOP_RIGHT,
         offset: float = 16,
         item_gap: float = 12,
         **kwargs,
     ):
         """
         Args:
-            position: 通知出现位置，可选值 TOP_RIGHT/TOP_LEFT/BOTTOM_RIGHT/BOTTOM_LEFT
+            placement: 通知出现位置（topRight/topLeft/bottomRight/bottomLeft）
             offset: 距屏幕边缘的偏移量
             item_gap: 通知项之间的间距
 
@@ -95,7 +95,7 @@ class Notification(OverlayComponent):
         # property 参数走 setter
         self.offset = offset
         self.item_gap = item_gap
-        self.position = self.convert_enum(position, NotificationPosition)
+        self.placement = self.convert_enum(placement, NotificationPosition)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -169,7 +169,7 @@ class Notification(OverlayComponent):
         # Title line height = icon size (24px)
         # Content margin-top 6px, line-height 24px
         h = self._PADDING_TOP + self._ICON_SIZE + self._PADDING_BOTTOM
-        if item.message:
+        if item.description:
             h += 6 + 24  # content margin-top + line-height
         return h
 
@@ -193,12 +193,12 @@ class Notification(OverlayComponent):
     def _update_origin(self, viewport_width: float, viewport_height: float):
         """按 position/offset 计算堆叠原点（窗口坐标，层内子组件定位在 (0,0)）。"""
         margin = float(self.offset)
-        if self.position in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT):
+        if self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT):
             self._origin_x = margin
         else:
             self._origin_x = max(margin, viewport_width - margin - self.width)
 
-        if self.position in (NotificationPosition.TOP_LEFT, NotificationPosition.TOP_RIGHT):
+        if self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.TOP_RIGHT):
             self._origin_y = margin
         else:
             self._origin_y = max(margin, viewport_height - margin - self.height)
@@ -266,11 +266,11 @@ class Notification(OverlayComponent):
         context.draw_text(item.title, title_rect, font_title, theme_manager.current_theme.text)
 
         # 内容：14px colorTextSecondary
-        if item.message:
+        if item.description:
             font_msg = Font(size=theme_manager.current_theme.font_size_base, weight=400)
             msg_y = item_y + self._PADDING_TOP + self._ICON_SIZE + 6
             msg_rect = Rect(group_x, msg_y, group_w, 24)
-            context.draw_text(item.message, msg_rect, font_msg, theme_manager.current_theme.text_secondary)
+            context.draw_text(item.description, msg_rect, font_msg, theme_manager.current_theme.text_secondary)
 
         # 关闭按钮位置：右上角: 18px, right: 15px
         close_cx = self.width - 15

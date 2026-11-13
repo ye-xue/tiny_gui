@@ -44,14 +44,14 @@ def _make_tag(text: str, color: str):
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Wrap 自动换行布局完整演示", font_size=24, bold=True),
+            Text(text="Wrap 自动换行布局完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="子组件超出可用宽度时自动换行，支持对齐、间距、弹性布局", type="info", font_size=14),
+            Text(text="子组件超出可用宽度时自动换行，支持对齐、间距、弹性布局", color="info", font_size=14),
             SizedBox(height=30),
             # ===== 1. 基础换行 =====
-            Text(text="1  基础换行", font_size=18, bold=True),
+            Text(text="1  基础换行", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="默认 start 对齐，超出宽度自动换行", type="info", font_size=12),
+            Text(text="默认 start 对齐，超出宽度自动换行", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -77,9 +77,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 2. spacing / run_spacing =====
-            Text(text="2  间距控制", font_size=18, bold=True),
+            Text(text="2  间距控制", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="spacing=4, run_spacing=4（紧凑间距）", type="info", font_size=12),
+            Text(text="spacing=4, run_spacing=4（紧凑间距）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -98,7 +98,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="spacing=20, run_spacing=16（宽松间距）", type="info", font_size=12),
+            Text(text="spacing=20, run_spacing=16（宽松间距）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -118,9 +118,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 3. 主轴对齐方式 =====
-            Text(text="3  主轴对齐 (alignment)", font_size=18, bold=True),
+            Text(text="3  主轴对齐 (alignment)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="center 对齐", type="info", font_size=12),
+            Text(text="center 对齐", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 width=500,
@@ -142,7 +142,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="end 对齐", type="info", font_size=12),
+            Text(text="end 对齐", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 width=500,
@@ -164,7 +164,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="spaceEvenly 对齐", type="info", font_size=12),
+            Text(text="spaceEvenly 对齐", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 width=500,
@@ -186,9 +186,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 4. 交叉轴对齐方式 =====
-            Text(text="4  交叉轴对齐 (cross_axis_align)", font_size=18, bold=True),
+            Text(text="4  交叉轴对齐 (cross_axis_align)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="不同行高的标签组，交叉轴 center 对齐", type="info", font_size=12),
+            Text(text="不同行高的标签组，交叉轴 center 对齐", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 width=500,
@@ -212,7 +212,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="交叉轴 end 对齐", type="info", font_size=12),
+            Text(text="交叉轴 end 对齐", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 width=500,
@@ -234,9 +234,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 5. Flexible / Expanded =====
-            Text(text="5  Flexible / Expanded 弹性子组件", font_size=18, bold=True),
+            Text(text="5  Flexible / Expanded 弹性子组件", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="Expanded - 填满行内剩余空间", type="info", font_size=12),
+            Text(text="Expanded - 填满行内剩余空间", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -252,7 +252,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="固定80", font_size=12, type="primary"),
+                            child=Text(text="固定80", font_size=12, color="primary"),
                         ),
                         SizedBox(width=8),
                         Expanded(
@@ -271,7 +271,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="Flexible - 按 flex 比例分配空间 (1:2:1)", type="info", font_size=12),
+            Text(text="Flexible - 按 flex 比例分配空间 (1:2:1)", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -288,7 +288,7 @@ def create_demo_window():
                                 border_radius=4,
                                 border_color=Color.from_hex("#B3D8FF"),
                                 border_width=1,
-                                child=Text(text="flex=1", font_size=12, type="primary"),
+                                child=Text(text="flex=1", font_size=12, color="primary"),
                             ),
                         ),
                         SizedBox(width=8),
@@ -321,7 +321,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="Flexible - 比例 3:2:1", type="info", font_size=12),
+            Text(text="Flexible - 比例 3:2:1", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -338,7 +338,7 @@ def create_demo_window():
                                 border_radius=4,
                                 border_color=Color.from_hex("#FDE2E2"),
                                 border_width=1,
-                                child=Text(text="flex=3 (3/6)", font_size=12, type="error"),
+                                child=Text(text="flex=3 (3/6)", font_size=12, color="danger"),
                             ),
                         ),
                         SizedBox(width=8),
@@ -362,7 +362,7 @@ def create_demo_window():
                                 border_radius=4,
                                 border_color=Color.from_hex("#B3D8FF"),
                                 border_width=1,
-                                child=Text(text="flex=1", font_size=12, type="primary"),
+                                child=Text(text="flex=1", font_size=12, color="primary"),
                             ),
                         ),
                     ],
@@ -372,9 +372,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 6. 混合布局 =====
-            Text(text="6  混合布局：固定 + 弹性", font_size=18, bold=True),
+            Text(text="6  混合布局：固定 + 弹性", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="固定宽度子项 + Flexible 子项混合排列", type="info", font_size=12),
+            Text(text="固定宽度子项 + Flexible 子项混合排列", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -390,7 +390,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="固定100", font_size=12, type="primary"),
+                            child=Text(text="固定100", font_size=12, color="primary"),
                         ),
                         SizedBox(width=8),
                         Flexible(
@@ -422,7 +422,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="换行后 Flexible 重新分配空间：", type="info", font_size=12),
+            Text(text="换行后 Flexible 重新分配空间：", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 width=300,
@@ -438,7 +438,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#FDE2E2"),
                             border_width=1,
-                            child=Text(text="固定120", font_size=12, type="error"),
+                            child=Text(text="固定120", font_size=12, color="danger"),
                         ),
                         SizedBox(width=8),
                         Container(
@@ -459,7 +459,7 @@ def create_demo_window():
                                 border_radius=4,
                                 border_color=Color.from_hex("#B3D8FF"),
                                 border_width=1,
-                                child=Text(text="flex=1 (换行)", font_size=12, type="primary"),
+                                child=Text(text="flex=1 (换行)", font_size=12, color="primary"),
                             ),
                         ),
                         SizedBox(width=8),
@@ -481,9 +481,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 7. 垂直换行 =====
-            Text(text="7  垂直换行方向 (direction=VERTICAL)", font_size=18, bold=True),
+            Text(text="7  垂直换行方向 (direction=VERTICAL)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="direction 控制排列方向，VERTICAL 时子组件从上到下排列，超出换列", type="info", font_size=12),
+            Text(text="direction 控制排列方向，VERTICAL 时子组件从上到下排列，超出换列", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 height=300,
@@ -514,12 +514,12 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=5),
-            Text(text="子组件垂直排列，超出容器高度后自动换列，适用于纵向标签列表等场景", type="info", font_size=12),
+            Text(text="子组件垂直排列，超出容器高度后自动换列，适用于纵向标签列表等场景", color="info", font_size=12),
             SizedBox(height=30),
             # ===== 8. run_alignment 行对齐 =====
-            Text(text="8  行对齐方式 (run_alignment)", font_size=18, bold=True),
+            Text(text="8  行对齐方式 (run_alignment)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="run_alignment 控制多行/多列在交叉轴方向的对齐方式", type="info", font_size=12),
+            Text(text="run_alignment 控制多行/多列在交叉轴方向的对齐方式", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 spacing=10,
@@ -591,10 +591,10 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 9. 实际应用 =====
-            Text(text="9  实际应用", font_size=18, bold=True),
+            Text(text="9  实际应用", font_size=18, strong=True),
             SizedBox(height=10),
             # 9a. 博客标签
-            Text(text="博客文章标签", font_size=14, bold=True),
+            Text(text="博客文章标签", font_size=14, strong=True),
             SizedBox(height=8),
             Container(
                 width=500,
@@ -605,13 +605,13 @@ def create_demo_window():
                 border_width=1,
                 child=Column(
                     children=[
-                        Text(text="文章标题：Python GUI 框架开发实践", font_size=16, bold=True),
+                        Text(text="文章标题：Python GUI 框架开发实践", font_size=16, strong=True),
                         SizedBox(height=10),
-                        Text(text="发布于 2026-05-08  |  阅读 1024 次", type="info", font_size=12),
+                        Text(text="发布于 2026-05-08  |  阅读 1024 次", color="info", font_size=12),
                         SizedBox(height=15),
                         Divider(),
                         SizedBox(height=10),
-                        Text(text="标签：", font_size=14, bold=True),
+                        Text(text="标签：", font_size=14, strong=True),
                         SizedBox(height=8),
                         Wrap(
                             children=[
@@ -631,7 +631,7 @@ def create_demo_window():
             ),
             SizedBox(height=15),
             # 9b. 响应式标签栏
-            Text(text="响应式导航标签栏", font_size=14, bold=True),
+            Text(text="响应式导航标签栏", font_size=14, strong=True),
             SizedBox(height=8),
             Container(
                 width=500,
@@ -646,7 +646,7 @@ def create_demo_window():
                             padding=8,
                             color=Color.from_hex("#409EFF"),
                             border_radius=4,
-                            child=Text(text="首页", font_size=14, type="primary"),
+                            child=Text(text="首页", font_size=14, color="primary"),
                         ),
                         SizedBox(width=6),
                         Container(
@@ -668,7 +668,7 @@ def create_demo_window():
                                 padding=8,
                                 color=Color.from_hex("#F5F7FA"),
                                 border_radius=4,
-                                child=Text(text="搜索栏...", font_size=14, type="info"),
+                                child=Text(text="搜索栏...", font_size=14, color="info"),
                             ),
                         ),
                     ],

@@ -7,7 +7,7 @@
 from typing import TYPE_CHECKING, Callable, Dict, Optional, Union
 
 from ..core import Component
-from ..enums import ComponentType
+from ..enums import MessageType
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     from ...core.animation import AnimationController, CurvedAnimation
@@ -20,14 +20,14 @@ class TransientItem:
     def __init__(
         self,
         *,
-        type: Union[ComponentType, str] = ComponentType.INFO,
+        type: Union[MessageType, str] = MessageType.INFO,
         duration: float = 0,
         closable: bool = False,
         on_close: Optional[Callable[[], None]] = None,
         id: Optional[int] = None,
     ):
         self.id = id
-        self._type = Component.convert_enum(type, ComponentType)
+        self._type = Component.convert_enum(type, MessageType)
         self.duration = duration
         self.closable = closable
         self.on_close = on_close
@@ -36,12 +36,12 @@ class TransientItem:
         self.visible = True
 
     @property
-    def type(self) -> ComponentType:
+    def type(self) -> MessageType:
         return self._type
 
     @type.setter
     def type(self, value):
-        self._type = Component.convert_enum(value, ComponentType)
+        self._type = Component.convert_enum(value, MessageType)
 
     def notify_close(self) -> None:
         """触发一次 ``on_close``（幂等；服务/视图删除条目时调用）。"""
@@ -59,7 +59,7 @@ class MessageItem(TransientItem):
         self,
         content: str,
         *,
-        type: Union[ComponentType, str] = ComponentType.INFO,
+        type: Union[MessageType, str] = MessageType.INFO,
         duration: float = 3.0,
         closable: bool = False,
         on_close: Optional[Callable[[], None]] = None,
@@ -83,17 +83,17 @@ class NotificationItem(TransientItem):
     def __init__(
         self,
         title: str,
-        message: str = "",
-        type: Union[ComponentType, str] = ComponentType.INFO,
+        description: str = "",
+        type: Union[MessageType, str] = MessageType.INFO,
         duration: float = 0,
         on_close: Optional[Callable[[], None]] = None,
     ):
         super().__init__(type=type, duration=duration, on_close=on_close)
         self.title = title
-        self.message = message
+        self.description = description
         # 类型图标在 append 时惰性缓存，render 每帧只更新颜色（不重建组件）
         self.icon: Optional["Icon"] = None
-        self.icon_type: Optional[ComponentType] = None
+        self.icon_type: Optional[MessageType] = None
 
 
 __all__ = ["TransientItem", "MessageItem", "NotificationItem"]

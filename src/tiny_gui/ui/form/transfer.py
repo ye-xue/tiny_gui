@@ -22,7 +22,7 @@ class TransferItem:
     """穿梭框数据项"""
 
     key: str
-    label: str
+    title: str
     disabled: bool = False
 
 
@@ -42,22 +42,20 @@ class Transfer(Component):
     穿梭框组件
 
     特性：
-    - 支持左右双栏
-    - 支持搜索过滤
-    - 支持全选/反选
+    - 左右双栏单向移动（原生精简实现）
     - 支持禁用项
-    - 支持自定义标题
+    - 支持自定义面板标题
     - 内容溢出时自动显示滚动条
 
     用法：
         Transfer(
-            data=[
+            data_source=[
                 TransferItem("1", "选项1"),
                 TransferItem("2", "选项2"),
                 TransferItem("3", "选项3"),
             ],
-            value=["2"],
-            on_change=lambda v: print(v)
+            target_keys=["2"],
+            on_change=lambda keys, direction, moved: print(keys, direction, moved)
         )
     """
 
@@ -73,39 +71,49 @@ class Transfer(Component):
         return float(transfer_metrics()["item_height"])
 
     @property
-    def value(self) -> List[str]:
+    def target_keys(self) -> List[str]:
+        """已移动到右侧的目标键列表（程序赋值静默）。"""
         return self._value[:]
 
-    @value.setter
-    def value(self, val: List[str]):
-        self._value = val or []
+    @target_keys.setter
+    def target_keys(self, val: List[str]):
+        self._value = list(val) if val else []
         self.request_repaint()
 
     @property
-    def data(self) -> List[TransferItem]:
+    def data_source(self) -> List[TransferItem]:
         return self._data
 
-    @data.setter
-    def data(self, val: List[TransferItem]):
+    @data_source.setter
+    def data_source(self, val: List[TransferItem]):
         self._data = val or []
         self.request_layout()
 
+    @property
+    def on_change(self) -> Optional[Callable[[List[str], str, List[str]], None]]:
+        """移动回调：``(target_keys, direction, move_keys)``（direction 为 left/right）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[List[str], str, List[str]], None]]):
+        self._on_change = value
+
     def __init__(
         self,
-        data: Optional[List[TransferItem]] = None,
-        value: Optional[List[str]] = None,
+        data_source: Optional[List[TransferItem]] = None,
+        target_keys: Optional[List[str]] = None,
         titles: Tuple[str, str] = ("列表1", "列表2"),
-        on_change: Optional[Callable[[List[str]], None]] = None,
-        enabled: bool = True,
+        on_change: Optional[Callable[[List[str], str, List[str]], None]] = None,
+        disabled: bool = False,
         **kwargs,
     ):
         """
         Args:
-            data: 数据项列表
-            value: 已选中的键列表
+            data_source: 数据项列表
+            target_keys: 右侧目标键列表
             titles: 左右面板标题
-            on_change: 选中值变化回调，参数为当前选中键列表
-            enabled: 是否启用
+            on_change: 移动回调，载荷为 (target_keys, direction, move_keys)
+            disabled: 是否禁用
         """
         super().__init__(**kwargs)
 
@@ -121,9 +129,9 @@ class Transfer(Component):
         self._scrollbar_drag_start: float = 0
 
         # property 参数走 setter
-        self.enabled = enabled
-        self.data = data or []
-        self.value = value or []
+        self.disabled = disabled
+        self.data_source = data_source or []
+        self.target_keys = target_keys or []
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
@@ -333,20 +341,30 @@ class Transfer(Component):
 
         self.request_repaint()
 
+    def _ordered_keys(self, keys: Set[str]) -> List[str]:
+        """按数据源顺序输出键（move_keys 契约）。"""
+        return [item.key for item in self._data if item.key in keys]
+
+    def _emit_move(self, direction: str, move_keys: List[str]):
+        self._value = [item.key for item in self._data if item.key in set(self._value)]
+        if self._on_change is not None:
+            self._on_change(self.target_keys, direction, move_keys)
+
     def _move_to_right(self):
         if self._left_checked:
-            self._value.extend(self._left_checked)
+            move_keys = self._ordered_keys(self._left_checked)
+            self._value = list(dict.fromkeys(self._value + move_keys))
             self._left_checked.clear()
-            if self._on_change is not None:
-                self._on_change(self.value)
+            self._emit_move("right", move_keys)
             self.request_repaint()
 
     def _move_to_left(self):
         if self._right_checked:
-            self._value = [v for v in self._value if v not in self._right_checked]
+            move_keys = self._ordered_keys(self._right_checked)
+            removed = set(move_keys)
+            self._value = [v for v in self._value if v not in removed]
             self._right_checked.clear()
-            if self._on_change is not None:
-                self._on_change(self.value)
+            self._emit_move("left", move_keys)
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -492,7 +510,7 @@ class Transfer(Component):
                 panel_w_size - 42,
                 theme_manager.current_theme.font_size_lg,
             )
-            context.draw_text(item.label, label_rect, font_item, item_color)
+            context.draw_text(item.title, label_rect, font_item, item_color)
 
         context.restore_clip()
 

@@ -12,7 +12,7 @@ from .._metrics import avatar_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize
+from ..enums import AvatarShape, ComponentSize
 
 
 class Avatar(Component):
@@ -38,7 +38,7 @@ class Avatar(Component):
     src: Optional[Union[str, bytes]] = reactive_attr(default=None, invalidates="repaint")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     text_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    circle = reactive_attr(default=True, invalidates="repaint")
+    shape = reactive_attr(default=AvatarShape.CIRCLE, invalidates="repaint", enum=AvatarShape)
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
 
     # size 保留手写 property：接受「数值像素 / 枚举档位 / 字符串」三态特殊转换
@@ -49,7 +49,7 @@ class Avatar(Component):
         """最终生效的头像尺寸（数值优先；枚举/字符串按 size 档位取主题值）。"""
         if isinstance(self._size, (int, float)):
             return int(self._size)
-        tier = self._size if isinstance(self._size, ComponentSize) else ComponentSize.DEFAULT
+        tier = self._size if isinstance(self._size, ComponentSize) else ComponentSize.MEDIUM
         return avatar_metrics(tier)["size"]
 
     def __init__(
@@ -58,19 +58,19 @@ class Avatar(Component):
         src: Optional[Union[str, bytes]] = None,
         color: Optional[Color] = None,
         text_color: Optional[Color] = None,
-        circle: bool = True,
+        shape: Union[AvatarShape, str] = AvatarShape.CIRCLE,
         size: Optional[Union[int, ComponentSize, str]] = None,
         font_size: Optional[int] = None,
         **kwargs,
     ):
         """
         Args:
-            text: 显示的文字（取首字作为头像内容）
+            text: 显示的文字（仅取第一个字符作为头像内容）
             src: 图片路径或字节流（None 表示使用文字模式）
             color: 背景颜色（None 时使用主题主色），接受 Color / str / tuple
             text_color: 文字颜色（None 时使用白色），接受 Color / str / tuple
-            circle: 是否为圆形
-            size: 头像尺寸——数值为像素尺寸（具体值优先）；ComponentSize 或字符串 small/default/large
+            shape: 形状（circle/square）
+            size: 头像尺寸——数值为像素尺寸（具体值优先）；ComponentSize 或字符串 small/medium/large（24/32/40）
                 走 metrics 三档（24/40/56）；None 使用 DEFAULT 档
             font_size: 字体大小（None 时使用默认 FONT_SIZE_BASE）
         """
@@ -83,7 +83,7 @@ class Avatar(Component):
         self.src = src
         self.color = color
         self.text_color = text_color
-        self.circle = circle
+        self.shape = self.convert_enum(shape, AvatarShape)
         self.size = self.convert_enum(size, ComponentSize) if isinstance(size, str) else size
         self.font_size = font_size
 
@@ -134,10 +134,10 @@ class Avatar(Component):
 
     def render(self, context: IGraphicsContext):
         s = min(self.width, self.height)
-        radius = s / 2 if self.circle else theme_manager.current_theme.border_radius_sm
+        radius = s / 2 if self.shape is AvatarShape.CIRCLE else theme_manager.current_theme.border_radius_sm
 
         if self.src:
-            if self.circle:
+            if self.shape is AvatarShape.CIRCLE:
                 context.save_clip()
                 path = context.create_path()
                 # 局部坐标：圆心即 (s/2, s/2)

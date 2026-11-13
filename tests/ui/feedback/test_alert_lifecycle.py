@@ -4,7 +4,7 @@ from tiny_gui.ui import Alert
 
 
 def test_rebuild_swaps_root_lifecycle():
-    alert = Alert(message="提示")
+    alert = Alert(description="提示")
     alert.mount()
 
     old_root = alert._root

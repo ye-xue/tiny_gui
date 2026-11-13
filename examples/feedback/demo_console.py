@@ -7,7 +7,7 @@ Console 控制台组件完整功能演示
 
 from tiny_gui.core import Color
 from tiny_gui.ui import Button, Column, Console, Container, Divider, Row, SizedBox, Text, Window
-from tiny_gui.ui.enums import ComponentType, ScrollbarMode
+from tiny_gui.ui.enums import ScrollbarMode
 
 
 def create_demo_window():
@@ -59,33 +59,33 @@ def create_demo_window():
             auto_writing_state["timer_id"] = None
 
     def write_success_log():
-        console.write(text="[SUCCESS] 操作执行成功！", type=ComponentType.SUCCESS, bold=True)
+        console.write(text="[SUCCESS] 操作执行成功！", type="success", bold=True)
 
     def write_warning_log():
-        console.write(text="[WARNING] 磁盘空间不足，请及时清理", type=ComponentType.WARNING)
+        console.write(text="[WARNING] 磁盘空间不足，请及时清理", type="warning")
 
     def write_error_log():
-        console.write(text="[ERROR] 连接失败：ConnectionRefusedError: [Errno 61]", type=ComponentType.ERROR, bold=True)
+        console.write(text="[ERROR] 连接失败：ConnectionRefusedError: [Errno 61]", type="error", bold=True)
 
     def write_info_log():
-        console.write(text="[INFO] 服务已启动，监听端口 8080", type=ComponentType.INFO)
+        console.write(text="[INFO] 服务已启动，监听端口 8080", type="info")
 
     def write_primary_log():
-        console.write(text="[PRIMARY] 正在加载配置...", type=ComponentType.PRIMARY, bold=True)
+        console.write(text="[PRIMARY] 正在加载配置...", type="primary", bold=True)
 
     def write_custom_color_log():
         console.write(text="[CUSTOM] 自定义紫色文字", color=Color.from_hex("#9B59B6"), bold=True, font_size=16)
 
     def write_mixed_batch():
-        console.write(text="─── 批量写入开始 ───", type=ComponentType.INFO, bold=True)
-        console.write(text="  > 正在初始化环境...", type=ComponentType.DEFAULT)
-        console.write(text="  > 检查依赖项...", type=ComponentType.DEFAULT)
-        console.write(text="  > 依赖项检查通过", type=ComponentType.SUCCESS)
-        console.write(text="  > 下载资源包 (1/3)...", type=ComponentType.PRIMARY)
-        console.write(text="  > 下载资源包 (2/3)...", type=ComponentType.PRIMARY)
-        console.write(text="  > 下载资源包 (3/3)...", type=ComponentType.PRIMARY)
-        console.write(text="  > 所有资源包下载完成", type=ComponentType.SUCCESS, bold=True)
-        console.write(text="─── 批量写入完成 ───", type=ComponentType.INFO, bold=True)
+        console.write(text="─── 批量写入开始 ───", type="info", bold=True)
+        console.write(text="  > 正在初始化环境...", type="default")
+        console.write(text="  > 检查依赖项...", type="default")
+        console.write(text="  > 依赖项检查通过", type="success")
+        console.write(text="  > 下载资源包 (1/3)...", type="primary")
+        console.write(text="  > 下载资源包 (2/3)...", type="primary")
+        console.write(text="  > 下载资源包 (3/3)...", type="primary")
+        console.write(text="  > 所有资源包下载完成", type="success", bold=True)
+        console.write(text="─── 批量写入完成 ───", type="info", bold=True)
 
     def clear_console():
         console.clear()
@@ -95,45 +95,45 @@ def create_demo_window():
 
     controls = Column(
         children=[
-            Text(text="Console 控制台组件演示", font_size=24, bold=True),
+            Text(text="Console 控制台组件演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="模拟控制台风格的文字输出 | 支持不同格式混排 | 选择复制 | 自动滚动", type="info", font_size=12),
+            Text(text="模拟控制台风格的文字输出 | 支持不同格式混排 | 选择复制 | 自动滚动", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="启动自动写入", type="primary", on_click=lambda: start_auto_write()),
+                    Button(text="启动自动写入", type="primary", on_click=lambda e: start_auto_write()),
                     SizedBox(width=8),
-                    Button(text="停止自动写入", type="warning", on_click=lambda: stop_auto_write()),
+                    Button(color='warning', variant='solid', text="停止自动写入", on_click=lambda e: stop_auto_write()),
                     SizedBox(width=20),
-                    Button(text="清空", type="error", on_click=lambda: clear_console()),
+                    Button(color='danger', variant='solid', text="清空", on_click=lambda e: clear_console()),
                     SizedBox(width=8),
-                    Button(text="滚到底部", type="info", on_click=lambda: scroll_to_end()),
+                    Button(color='info', variant='solid', text="滚到底部", on_click=lambda e: scroll_to_end()),
                 ]
             ),
             SizedBox(height=15),
             Divider(),
             SizedBox(height=12),
-            Text(text="手动写入日志（不同格式）", font_size=14, bold=True),
+            Text(text="手动写入日志（不同格式）", font_size=14, strong=True),
             SizedBox(height=8),
             Row(
                 children=[
-                    Button(text="SUCCESS", type="success", on_click=lambda: write_success_log()),
+                    Button(color='success', variant='solid', text="SUCCESS", on_click=lambda e: write_success_log()),
                     SizedBox(width=6),
-                    Button(text="WARNING", type="warning", on_click=lambda: write_warning_log()),
+                    Button(color='warning', variant='solid', text="WARNING", on_click=lambda e: write_warning_log()),
                     SizedBox(width=6),
-                    Button(text="ERROR", type="error", on_click=lambda: write_error_log()),
+                    Button(color='danger', variant='solid', text="ERROR", on_click=lambda e: write_error_log()),
                     SizedBox(width=6),
-                    Button(text="INFO", type="info", on_click=lambda: write_info_log()),
+                    Button(color='info', variant='solid', text="INFO", on_click=lambda e: write_info_log()),
                     SizedBox(width=6),
-                    Button(text="PRIMARY", type="primary", on_click=lambda: write_primary_log()),
+                    Button(text="PRIMARY", type="primary", on_click=lambda e: write_primary_log()),
                     SizedBox(width=6),
-                    Button(text="自定义颜色", type="default", on_click=lambda: write_custom_color_log()),
+                    Button(text="自定义颜色", type="default", on_click=lambda e: write_custom_color_log()),
                 ]
             ),
             SizedBox(height=10),
             Row(
                 children=[
-                    Button(text="批量写入多条日志", type="primary", on_click=lambda: write_mixed_batch()),
+                    Button(text="批量写入多条日志", type="primary", on_click=lambda e: write_mixed_batch()),
                 ]
             ),
         ],
@@ -150,11 +150,7 @@ def create_demo_window():
                 height=400,
             ),
             SizedBox(height=10),
-            Text(
-                text="提示：鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="提示：鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪", color="info", font_size=12),
         ],
         spacing=0,
         padding=20,

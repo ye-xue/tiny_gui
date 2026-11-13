@@ -1,13 +1,14 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.10.0<br>
-> **最后校验：** 2026-11-09（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）
+> **版本：** 0.11.0<br>
+> **最后校验：** 2026-11-13（tiny_gui 0.11.0；公共 API 向 Ant Design 收敛）
 
-> 🚨 **0.8 / 0.9 / 0.10 是破坏性版本**：
+> 🚨 **0.8 / 0.9 / 0.10 / 0.11 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
 > - **0.9**：默认视觉切换到 Ant Design v6，主题 token 改为四层模型（Seed → Map → Alias → Component）。升级前请阅读 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)。
 > - **0.10**：新增 `App` 多窗口运行时；`Window.close()` 不再停止进程循环；删除 `get_current_window()` / `set_current_window()`。升级前请阅读 [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)。
+> - **0.11**：公共接口向 Ant Design 语义收敛（`disabled`、`medium`、领域枚举、原生 `Event` 回调、稳定 key、`Table` / `Modal` / `ModalMask` / `Spin` / `Empty` 命名）。升级前请阅读 [MIGRATION_0.11.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.11.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（Windows 8.1+ 默认 DirectComposition 分层合成，Win7 回退 Direct2D 硬件加速）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -38,7 +39,7 @@
 - [🎨 主题系统](#-主题系统)
   - [设计令牌系统](#设计令牌系统)
   - [主题切换](#主题切换)
-  - [组件类型枚举 (ComponentType)](#组件类型枚举-componenttype-)
+  - [组件领域枚举](#组件领域枚举-)
   - [组件尺寸枚举 (ComponentSize)](#组件尺寸枚举-componentsize-)
 - [🎭 浮层与窗口服务](#-浮层与窗口服务)
 - [⚡ 响应式系统](#-响应式系统)
@@ -131,10 +132,10 @@ python examples/feedback/demo_overlay_host.py
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
 | `examples/core/` | 响应式、生命周期、主题定制、路由、动画、定时器、后台任务、快捷键、store、Solid 风格 showcase 应用（Todo/Context） | `demo_reactive.py`, `demo_store.py`, `demo_theme.py`, `demo_todo_app.py` |
-| `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg、EmptyState 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py`, `demo_empty_state.py` |
+| `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、Table、Tree、Carousel、Svg、Empty 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py`, `demo_empty_state.py` |
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Calendar、TimePanel、Rate、Transfer | `demo_input.py`, `demo_select.py`, `demo_calendar.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、ScrollView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
-| `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
+| `examples/feedback/` | Modal、ModalMask、Message、Notification、Tooltip、Popover、Drawer、Spin、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
 | `examples/navigation/` | Menu、ContextMenu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_context_menu.py`, `demo_tabs.py` |
 | `examples/control_flow/` | Show（含 keep_alive / Visible 等价写法）、Switch+Match、For、Index | `demo_show.py`, `demo_for.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled | `demo_effects.py` |
@@ -144,9 +145,9 @@ python examples/feedback/demo_overlay_host.py
 ### Hello World
 
 ```python
-from tiny_gui.ui import Window, Text, Button, Column, ComponentType
+from tiny_gui.ui import Window, Text, Button, Column
 
-def on_click():
+def on_click(event=None):
     print("按钮被点击！")
 
 window = Window(
@@ -156,7 +157,7 @@ window = Window(
     child=Column(
         children=[
             Text(text="欢迎使用 Tiny GUI！", font_size=18),
-            Button(text="点击我", on_click=on_click, type=ComponentType.PRIMARY)
+            Button(text="点击我", on_click=on_click, type="primary")
         ],
         spacing=20,
         padding=40
@@ -186,7 +187,7 @@ def main():
             child=Column(
                 children=[
                     Text(text=create_memo(lambda: f"{title}：共享计数 {count()}")),
-                    Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
+                    Button(text="+1", on_click=lambda e=None: set_count.update(lambda c: c + 1)),
                 ]
             ),
         )
@@ -225,7 +226,7 @@ class Counter(Row):
         super().__init__(
             children=[
                 Text(text=create_memo(lambda: f"{label}: {count()}")),
-                Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
+                Button(text="+1", on_click=lambda e=None: set_count.update(lambda c: c + 1)),
             ],
             **kwargs,
         )
@@ -245,8 +246,8 @@ if __name__ == "__main__":
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Provider` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
-| `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等；`ClipPath` / `Shadow` / `Border` / `Background` 从 `tiny_gui.ui.effects` 导入） | `from tiny_gui.ui import Select, ComponentSize` |
+| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Provider` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Switch`（表单） / `Modal` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
+| `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、Table、Tree 等；`ClipPath` / `Shadow` / `Border` / `Background` 从 `tiny_gui.ui.effects` 导入） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、定时器、焦点管理、响应式等） | `from tiny_gui.core import Router, create_signal` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
 | `from tiny_gui.platform import ...` | 平台抽象接口（`ISystem` / `IWindow` / `IRenderer`） | `from tiny_gui.platform import ISystem` |
@@ -263,44 +264,44 @@ if __name__ == "__main__":
 |------|------|------|
 | Button | 按钮 | `Button(text="点击", type="primary")` |
 | Text | 文本 | `Text(text="Hello", font_size=14)` |
-| Tag | 标签 | `Tag(text="标签", type="success", closable=True)` |
-| Badge | 徽章 | `Badge(value=5)` |
-| Avatar | 头像 | `Avatar(text="A", size=40)` |
-| Divider | 分割线 | `Divider(text="标题")` |
-| EmptyState | 空状态（图标 / 标题 / 描述 / 操作） | `EmptyState(text="暂无数据", description="...")` |
-| Progress | 进度条 | `Progress(value=50)` |
+| Tag | 标签 | `Tag(text="标签", color="success", closable=True)` |
+| Badge | 徽章 | `Badge(count=5)` |
+| Avatar | 头像 | `Avatar(text="A", size="large")` 或显式数值 `size=40` |
+| Divider | 分割线 | `Divider(title="标题")` |
+| Empty | 空状态（图标 / 标题 / 描述 / 操作） | `Empty(description="暂无数据", details="...")` |
+| Progress | 进度条 | `Progress(percent=50)` |
 | Icon | 图标 | `Icon(text="🏠", size=24)` |
 | Svg | SVG 图形 | `Svg(svg='<svg viewBox="0 0 24 24">...</svg>', color="#333")` |
 | Image | 图片 | `Image(src="logo.png", width=100)` |
-| Card | 卡片 | `Card(header="标题", child=Text(text="内容"))` |
-| Carousel | 轮播 | `Carousel(items=[...], autoplay=True)` |
-| Collapse | 折叠面板 | `Collapse(items=[CollapseItem(title="面板")])` |
+| Card | 卡片 | `Card(title="标题", child=Text(text="内容"))` |
+| Carousel | 轮播 | `Carousel(children=[...], autoplay=True)` |
+| Collapse | 折叠面板 | `Collapse(items=[CollapseItem(label="面板", key="p1")])` |
 | Timeline | 时间线 | `Timeline(items=[TimelineItem(title="创建", timestamp="2026-08-01")])` |
-| Tree | 树形控件 | `Tree(nodes=[TreeNode(label="节点")])` |
-| VirtualTable | 虚拟化表格 | `VirtualTable(columns=cols, records=todos, row_key="id")` |
+| Tree | 树形控件 | `Tree(tree_data=[TreeNode(title="节点", key="n1")])` |
+| Table | 虚拟化表格 | `Table(columns=cols, data_source=todos)`（`row_key` 默认 `"key"`） |
 
 > 💡 表格数据调整统一走响应式数据源（`create_signal(list)` 的 setter）：
 > `set_todos(todos() + [x])` 构造新列表后 `set_todos(...)` 触发更新；
-> 整表替换用 `set_todos(new_list)` 或 `table.records = new_list`。与 For 数据源完全一致。
+> 整表替换用 `set_todos(new_list)` 或 `table.data_source = new_list`。与 For 数据源完全一致。
 
 ### 表单组件 (form/)
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Input | 文本输入（密码/多行/清除/字数/前缀后缀/撤销重做） | `Input(value="Hello", placeholder="请输入", clearable=True, max_length=20, show_word_limit=True)` |
-| Checkbox | 复选框 | `Checkbox(label="选项", checked=True)` |
+| Input | 文本输入（密码/多行/清除/字数/前缀后缀/撤销重做） | `Input(value="Hello", placeholder="请输入", allow_clear=True, max_length=20, show_count=True)` |
+| Checkbox | 复选框 | `Checkbox(text="选项", checked=True)` |
 | CheckboxGroup | 复选框组 | `CheckboxGroup(value=["a"], children=[...], show_select_all=True)` |
-| Radio | 单选框 | `Radio(label="选项", value="a")` |
-| Slider | 滑块 | `Slider(value=50, on_change=func)` |
-| Switch | 开关 | `Switch(checked=True)`（表单开关，从 `tiny_gui.ui` 导入） |
-| Select | 下拉选择 | `Select(options=["苹果", "香蕉"], on_change=func)` |
-| Rate | 评分 | `Rate(value=3, max_count=5)` |
+| Radio | 单选框 | `Radio(text="选项", value="a")` |
+| Slider | 滑块 | `Slider(value=50, min=0, max=100, on_change=func)` |
+| Switch | 开关 | `Switch(checked=True)`（表单开关；顶层 `tiny_gui.Switch` 与 `tiny_gui.ui.Switch` 一致） |
+| Select | 下拉选择 | `Select(options=[{"label": "苹果", "value": "apple"}], on_change=func)` |
+| Rate | 评分 | `Rate(value=3, count=5)` |
 | DatePicker | 日期选择（面板选择 / 直接键入） | `DatePicker(value="2024-06-15", on_change=func)` |
 | TimePicker | 时间选择（面板选择 / 直接键入，支持输入法） | `TimePicker(value="13:45:30", format="HH:mm:ss", on_change=func)` |
 | DateTimePicker | 日期时间选择（面板选择 / 直接键入） | `DateTimePicker(value="2024-06-15 13:45:30", on_change=func)` |
 | Calendar | 内联月历（可独立使用，支持 min_date / max_date） | `Calendar(value=date(2024,6,15), on_change=func)` |
 | TimePanel | 时间列面板（可独立使用） | `TimePanel(value=time(13,45), on_change=func)` |
-| Transfer | 穿梭框 | `Transfer(data=[TransferItem(key="1", label="项")])` |
+| Transfer | 穿梭框 | `Transfer(data_source=[TransferItem(key="1", title="项")], target_keys=["1"])` |
 
 ### 布局组件 (layouts/)
 
@@ -326,16 +327,15 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Dialog | 对话框 | `Dialog(title="确认", content="...")`；命令式：`window.dialog.info("内容", title="提示")` 返回 `OverlayHandle`（另有 success/warning/error/confirm/create，组件用 `handle.component`，关闭后自动销毁） |
+| Modal | 完整对话框 | `Modal(title="确认", content="...")`；命令式：`window.modal.info("内容", title="提示")` 返回 `OverlayHandle`（另有 success/warning/error/confirm/create，组件用 `handle.component`，关闭后自动销毁） |
 | Message | 消息提示 | `window.message.success("成功")`；直接使用视图：`Message().append_item(MessageItem("成功"))` |
-| Notification | 通知 | `window.notification.notify(title="成功", body="操作完成")`；底层：`Notification().add_item(NotificationItem(...))` |
-| Tooltip | 文字提示 | `Tooltip(content="提示", child=Button(text="悬停查看"))` |
+| Notification | 通知 | `window.notification.open(title="成功", description="操作完成")`；底层：`Notification().add_item(NotificationItem(...))` |
+| Tooltip | 文字提示 | `Tooltip(title="提示", child=Button(text="悬停查看"))` |
 | Popover | 气泡卡片 | `Popover(title="标题", content="内容", child=Button(text="点击查看"))` |
-| Modal | 模态框 | `Modal(child=Text(text="内容"))`；命令式：`window.modal.show(child=...)` 返回 `OverlayHandle`（关闭后自动销毁） |
-| Drawer | 抽屉 | `Drawer(title="标题", child=Text(text="内容"))`；命令式：`window.drawer.open(child=..., direction="right")` |
-| Alert | 警告提示 | `Alert(title="提示", message="内容", type="warning")` |
-| Loading | 加载包装 | `Loading(loading=True, child=Button(...))` |
-| Spinner | 旋转加载 | `Spinner(size=20)` |
+| ModalMask | 裸模态遮罩（原生扩展） | `ModalMask(child=Text(text="内容"))`；命令式：`window.modal_mask.show(child=...)` 返回 `OverlayHandle`（关闭后自动销毁） |
+| Drawer | 抽屉 | `Drawer(title="标题", child=Text(text="内容"))`；命令式：`window.drawer.open(child=..., placement="right")` |
+| Alert | 警告提示 | `Alert(title="提示", description="内容", type="warning")` |
+| Spin | 旋转加载 / 包裹内容 | `Spin(size=20)`；`Spin(spinning=True, child=Button(...))` |
 | Fullscreen | 全屏覆盖 | `Fullscreen(child=Text(text="内容"))`；命令式：`window.fullscreen.enter(child=...)` / `exit()` |
 | Console | 控制台 | `Console().info("日志")` |
 
@@ -343,11 +343,11 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Tabs | 选项卡 | `Tabs(items=[TabItem(label="标签1", child=...)], active_index=0, on_change=func)` |
+| Tabs | 选项卡 | `Tabs(items=[TabItem(key="t1", label="标签1", child=...)], active_key="t1", on_change=func)` |
 | Menu | 菜单 | `Menu(items=[MenuItem(key="home", label="首页")], mode="inline", on_select=func)` |
-| Breadcrumb | 面包屑 | `Breadcrumb(items=[BreadcrumbItem(text="首页", path="/")])` |
-| Pagination | 分页 | `Pagination(total=100, page_size=10, current=1, on_change=func)` |
-| Steps | 步骤条 | `Steps(items=[StepItem(title="第一步")], current=0)` |
+| Breadcrumb | 面包屑 | `Breadcrumb(items=[BreadcrumbItem(title="首页", path="/")])` |
+| Pagination | 分页 | `Pagination(total=100, page_size=10, current=1, on_change=lambda page, size: ...)` |
+| Steps | 步骤条 | `Steps(items=[StepItem(title="第一步", content="说明")], current=0)` |
 
 ### 图表组件 (chart/)
 
@@ -380,9 +380,8 @@ if __name__ == "__main__":
 | Switch + Match | 多分支 | `Switch(cases=[Match(when=cond, builder=lambda: Text(text="A")), Match(when=None, builder=lambda: Text(text="else"))])` |
 
 > 💡 配合 `create_signal(list)` 使用：`set_todos(todos() + [item])` 构造新列表触发更新。For 自动响应信号变化。
-> Switch 与 Match 从 `tiny_gui.ui.control_flow` 导入（`tiny_gui.ui.Switch` 是表单开关；
-> 顶层 `tiny_gui.Switch` 是控制流组件。需要表单开关时显式导入
-> `from tiny_gui.ui import Switch as FormSwitch`）。
+> 控制流 `Switch` 与 `Match` 从 `tiny_gui.ui.control_flow` 导入；顶层 `tiny_gui.Switch`
+> 与 `tiny_gui.ui.Switch` 都是表单开关（0.11 起）。
 
 ---
 
@@ -463,17 +462,24 @@ theme_manager.set_theme('my_theme')
 优先级：**实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**。
 `components` 的未知组件 / key / 类型会抛 `ValueError`。
 
-### 组件类型枚举 (ComponentType) ⭐
+### 组件领域枚举 ⭐
+
+0.11 起组件按语义使用领域枚举，不再共用一个 `ComponentType`：
 
 ```python
-from tiny_gui.ui import Button, ComponentType
+from tiny_gui.ui import Button, Tag, Text, ButtonType, ButtonColor, TextType
 
-Button(text="确认", type=ComponentType.PRIMARY)
-Button(text="删除", type=ComponentType.ERROR)
-Button(text="取消", type=ComponentType.DEFAULT)
+Button(text="确认", type=ButtonType.PRIMARY)
+Button(text="删除", color=ButtonColor.DANGER)
+Button(text="取消", type="default")
+Tag(text="成功", color="success")
+Text(text="注意", type=TextType.WARNING)
 ```
 
-**可用值：** `DEFAULT` | `PRIMARY` | `SUCCESS` | `WARNING` | `ERROR` | `INFO` | `CONFIRM`
+常用枚举：`ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape`、
+`TagVariant`、`TextType`、`AlertType`、`ProgressType`、`InputVariant`、
+`ModalType`、`MessageType`、`DividerOrientation` / `DividerVariant`、
+`DrawerPlacement`、`StepsOrientation`、`AvatarShape`、`NotificationPosition`、`SortOrder`。
 
 ### 组件尺寸枚举 (ComponentSize) ⭐
 
@@ -481,13 +487,14 @@ Button(text="取消", type=ComponentType.DEFAULT)
 from tiny_gui.ui import Button, ComponentSize
 
 Button(text="小按钮", size=ComponentSize.SMALL)
-Button(text="默认按钮", size=ComponentSize.DEFAULT)
+Button(text="默认按钮", size=ComponentSize.MEDIUM)
 Button(text="大按钮", size=ComponentSize.LARGE)
 ```
 
-**可用值：** `SMALL` | `DEFAULT` | `LARGE`
+**可用值：** `SMALL` | `MEDIUM` | `LARGE`（`small` / `medium` / `large`）
 
-> 💡 也支持传字符串（自动转换）：`type="primary"`、`size="small"`
+> 💡 也支持传字符串（自动转换）：`type="primary"`、`size="small"`。
+> 枚举字符串按小写、忽略 `_`/`-` 匹配（`"topRight"` / `"top_right"` 等价）。
 
 ---
 
@@ -515,7 +522,7 @@ window.overlays    # 当前活动浮层组件（插入序，底 → 顶，只读
 | layer | barrier | 说明 |
 |:---|:---|:---|
 | `loading` | 是（LoadingService 默认阻塞，`blocking=False` 放行） | 加载遮罩 |
-| `modal` | True | 模态框 / Dialog |
+| `modal` | True | 模态框 / Modal / ModalMask / Drawer |
 | `fullscreen` | True | 全屏覆盖 / Fullscreen |
 | `message` | False | 消息提示 |
 | `notification` | False | 通知 |
@@ -532,13 +539,13 @@ window.overlays    # 当前活动浮层组件（插入序，底 → 顶，只读
 ```python
 window.message.success("操作成功！")
 window.message.warning("请注意！")
-window.notification.notify(title="构建完成", body="产物已写入 dist/")
+window.notification.open(title="构建完成", description="产物已写入 dist/")
 window.loading.show("加载中"); window.loading.hide()
 ```
 
 > `message` / `notification` 的 `duration` 单位为秒（`0` = 不自动关闭）；消息关闭用
-> `window.message.close(id 或 MessageItem)`（`close_message(id)` 为按 id 兼容入口），
-> `on_close` 在条目真正移除后回调一次。
+> `window.message.destroy(id 或 MessageItem)`（无参数清空全部），`on_close` 在条目
+> 真正移除后回调一次。
 
 > 高级：需要作用域隔离（嵌套宿主）或自定义层集合时，可直接使用 `OverlayHost`
 > 组件；普通应用无需关心——`Window` 已自带默认根宿主。详见
@@ -674,7 +681,7 @@ window = Window(
                 # ✅ 普通按钮
                 Button(
                     text="+1",
-                    on_click=lambda: set_count(count() + 1)
+                    on_click=lambda e=None: set_count(count() + 1)
                 )
             ]
         )
@@ -782,7 +789,7 @@ class HomePage(Column):
         super().__init__(
             children=[
                 Text(text="首页", font_size=24),
-                Button(text="去关于页", on_click=lambda: self.get_router().push('/about'))
+                Button(text="去关于页", on_click=lambda e=None: self.get_router().push('/about'))
             ],
             spacing=20,
             padding=40
@@ -793,7 +800,7 @@ class AboutPage(Column):
         super().__init__(
             children=[
                 Text(text="关于页面", font_size=24),
-                Button(text="返回首页", on_click=lambda: self.get_router().back())
+                Button(text="返回首页", on_click=lambda e=None: self.get_router().back())
             ],
             spacing=20,
             padding=40
@@ -1113,10 +1120,10 @@ tiny_gui/
 │       └── router_view.py # 路由视图组件
 ├── examples/              # 示例代码（按模块分类）
 │   ├── core/             # 响应式、生命周期、路由、动画、后台任务、快捷键
-│   ├── display/          # Button、Text、Tag、VirtualTable、Tree、Carousel、Svg 等
+│   ├── display/          # Button、Text、Tag、Table、Tree、Carousel、Svg 等
 │   ├── form/             # Input、Checkbox、Radio、Select、Slider、Switch 等
 │   ├── layouts/          # Column、Row、Stack、Container、GridView、ListView 等
-│   ├── feedback/         # Dialog、Message、Notification、Tooltip、Drawer 等
+│   ├── feedback/         # Modal、ModalMask、Message、Notification、Tooltip、Drawer、Spin 等
 │   ├── navigation/       # Menu、Tabs、Breadcrumb、Steps、Pagination
 │   ├── control_flow/     # Show、Switch+Match、For、Index
 │   ├── effects/          # Opacity、Transform、ClipRect、Shadow、Visible、Disabled 等
@@ -1129,6 +1136,7 @@ tiny_gui/
 │   ├── MIGRATION_0.8.md   # 0.7 → 0.8 迁移指南
 │   ├── MIGRATION_0.9.md   # 0.8 → 0.9 主题迁移指南
 │   ├── MIGRATION_0.10.md  # 0.9 → 0.10 App 多窗口迁移指南
+│   ├── MIGRATION_0.11.md  # 0.10 → 0.11 Ant Design 语义迁移指南
 │   └── adr/README.md      # 架构决策记录索引
 └── tests/                 # 单元测试
 ```

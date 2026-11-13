@@ -1,6 +1,6 @@
-"""VirtualTable 列筛选下拉面板测试。"""
+"""Table 列筛选下拉面板测试。"""
 
-from tiny_gui.ui import BoxConstraints, Button, Input, Text, VirtualTable, Window
+from tiny_gui.ui import BoxConstraints, Button, Input, Table, Text, Window
 from tiny_gui.ui.display.virtual_table import TableColumn
 from tiny_gui.ui.display.virtual_table.filter_dropdown import FilterDropdown
 
@@ -23,16 +23,16 @@ def _click_widget(runner, widget):
 def _make_table(options=None):
     columns = [
         TableColumn(
-            key="name",
+            data_index="name",
             title="名称",
             width=140,
             filterable=True,
-            filter_options=options,
+            filters=options,
         ),
-        TableColumn(key="value", title="值", width=100),
+        TableColumn(data_index="value", title="值", width=100),
     ]
     records = [{"name": "A", "value": 1}, {"name": "B", "value": 2}, {"name": "A", "value": 3}]
-    return VirtualTable(columns=columns, records=records)
+    return Table(columns=columns, data_source=records)
 
 
 def _open_filter(headless_runner, table):
@@ -130,18 +130,18 @@ class TestFilterDropdownDictOptions:
     def test_label_value_options_use_filter_func(self, headless_runner):
         columns = [
             TableColumn(
-                key="age",
+                data_index="age",
                 title="年龄",
                 width=120,
                 filterable=True,
-                filter_options=[
+                filters=[
                     {"label": "青年", "value": "young"},
                     {"label": "中年", "value": "middle"},
                 ],
-                filter_func=lambda value, f: (f == "young" and value < 30) or (f == "middle" and value >= 30),
+                on_filter=lambda filter_value, record: (filter_value == "young" and record["age"] < 30) or (filter_value == "middle" and record["age"] >= 30),
             )
         ]
-        table = VirtualTable(columns=columns, records=[{"age": 20}, {"age": 40}, {"age": 25}])
+        table = Table(columns=columns, data_source=[{"age": 20}, {"age": 40}, {"age": 25}], row_key=None)
         _window, _runner = _open_filter(headless_runner, table)
         dropdown = table._filter_dropdown
 

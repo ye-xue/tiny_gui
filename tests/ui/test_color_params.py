@@ -12,7 +12,7 @@
 from tiny_gui.core import Color
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Container
-from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.enums import AlertType
 from tiny_gui.ui.feedback import Alert
 from tiny_gui.ui.form import Checkbox, CheckboxGroup, Radio, Rate, Slider, Switch
 from tiny_gui.ui.layouts import LinearGradient
@@ -47,24 +47,24 @@ class TestAlertColor:
         assert a.effective_color is custom
 
     def test_effective_color_falls_back_to_type_default(self):
-        a = Alert(title="test", type=ComponentType.SUCCESS)
+        a = Alert(title="test", type=AlertType.SUCCESS)
         expected = theme_manager.current_theme.success
         assert a.effective_color == expected
 
     def test_effective_color_falls_back_to_default_type(self):
-        a = Alert(title="test", type=ComponentType.DEFAULT)
+        a = Alert(title="test", type=AlertType.INFO)
         # DEFAULT 类型回退到 info 色（antd 默认 Alert 语义）
         assert a.effective_color == theme_manager.current_theme.info
 
     def test_effective_color_changes_with_type(self):
-        a_success = Alert(title="t", type=ComponentType.SUCCESS)
-        a_warning = Alert(title="t", type=ComponentType.WARNING)
+        a_success = Alert(title="t", type=AlertType.SUCCESS)
+        a_warning = Alert(title="t", type=AlertType.WARNING)
         assert a_success.effective_color != a_warning.effective_color
 
     def test_color_overrides_only_title_not_bg(self):
         """color 仅覆盖 title 颜色，不影响背景/边框"""
         custom = Color.from_hex("#FF0000")
-        a = Alert(title="t", type=ComponentType.SUCCESS, color=custom)
+        a = Alert(title="t", type=AlertType.SUCCESS, color=custom)
         colors = a._get_colors()
         assert colors["title"] is custom
         # 背景仍为 SUCCESS 类型的 bg（AntD colorSuccessBg）
@@ -245,7 +245,7 @@ class TestFormComponentColorParams:
     """验证表单组件接受 Color 对象作为颜色参数"""
 
     def test_checkbox_default_color(self):
-        cb = Checkbox(label="test")
+        cb = Checkbox(text="test")
         # color 默认 None，effective_color 动态解析主题色
         assert cb.color is None
         assert cb.effective_color == theme_manager.current_theme.primary
@@ -253,18 +253,18 @@ class TestFormComponentColorParams:
 
     def test_checkbox_custom_color(self):
         c = Color.from_hex("#FF0000")
-        cb = Checkbox(label="test", color=c)
+        cb = Checkbox(text="test", color=c)
         assert cb.color is c
 
     def test_checkbox_color_setter(self):
-        cb = Checkbox(label="test")
+        cb = Checkbox(text="test")
         c = Color.from_hex("#00FF00")
         cb.color = c
         assert cb.color is c
 
     def test_checkbox_group_effective_color_cascade(self):
         success = theme_manager.current_theme.success
-        group = CheckboxGroup(color=success, children=[Checkbox(label="A", value="a")])
+        group = CheckboxGroup(color=success, children=[Checkbox(text="A", value="a")])
         child = group._value_children()[0]
         assert child.effective_color == success
 
@@ -272,7 +272,7 @@ class TestFormComponentColorParams:
         custom = Color.from_hex("#123456")
         group = CheckboxGroup(
             color=theme_manager.current_theme.success,
-            children=[Checkbox(label="A", value="a", color=custom)],
+            children=[Checkbox(text="A", value="a", color=custom)],
         )
         child = group._value_children()[0]
         assert child.effective_color is custom
@@ -285,22 +285,22 @@ class TestFormComponentColorParams:
         assert group.color is custom
 
     def test_radio_default_color_is_none(self):
-        r = Radio(label="test", value="a")
+        r = Radio(text="test", value="a")
         # Radio 默认 color=None，通过 effective_color 回退到主题色
         assert r.color is None
 
     def test_radio_custom_color(self):
         c = Color.from_hex("#FF0000")
-        r = Radio(label="test", value="a", color=c)
+        r = Radio(text="test", value="a", color=c)
         assert r.color is c
 
     def test_radio_effective_color_uses_custom(self):
         c = Color.from_hex("#123456")
-        r = Radio(label="test", value="a", color=c)
+        r = Radio(text="test", value="a", color=c)
         assert r.effective_color is c
 
     def test_radio_effective_color_falls_back(self):
-        r = Radio(label="test", value="a")
+        r = Radio(text="test", value="a")
         assert r.effective_color == theme_manager.current_theme.primary
 
     def test_rate_default_colors(self):
@@ -354,43 +354,43 @@ class TestFeedbackComponentColorParams:
     """验证反馈组件接受 Color 对象作为颜色参数"""
 
     def test_spinner_default_color_uses_theme(self):
-        from tiny_gui.ui.feedback import Spinner
+        from tiny_gui.ui.feedback import Spin
 
-        s = Spinner()
+        s = Spin()
         # color 默认 None，effective_color 动态解析主题色（主题切换安全）
         assert s.color is None
         assert s.effective_color == theme_manager.current_theme.primary
         assert isinstance(s.effective_color, Color)
 
     def test_spinner_custom_color(self):
-        from tiny_gui.ui.feedback import Spinner
+        from tiny_gui.ui.feedback import Spin
 
         c = Color.from_hex("#FF0000")
-        s = Spinner(color=c)
+        s = Spin(color=c)
         assert s.color is c
 
     def test_spinner_color_setter_falls_back_to_theme(self):
-        from tiny_gui.ui.feedback import Spinner
+        from tiny_gui.ui.feedback import Spin
 
-        s = Spinner(color=Color.from_hex("#FF0000"))
+        s = Spin(color=Color.from_hex("#FF0000"))
         s.color = None
         assert s.color is None
         assert s.effective_color == theme_manager.current_theme.primary
 
     def test_modal_default_mask_color(self):
-        from tiny_gui.ui.feedback import Modal
+        from tiny_gui.ui.feedback import ModalMask
 
-        m = Modal(child=None)
+        m = ModalMask(child=None)
         # antd 语义：默认遮罩 colorBgMask
         assert m.mask_color is None
         assert m.effective_mask_color == theme_manager.current_theme.bg_mask
         assert isinstance(m.effective_mask_color, Color)
 
     def test_modal_custom_mask_color(self):
-        from tiny_gui.ui.feedback import Modal
+        from tiny_gui.ui.feedback import ModalMask
 
         c = Color.from_hex("#000000")
-        m = Modal(child=None, mask_color=c)
+        m = ModalMask(child=None, mask_color=c)
         assert m.mask_color is c
 
     def test_tooltip_accepts_color_params(self):
@@ -398,14 +398,14 @@ class TestFeedbackComponentColorParams:
 
         bg = Color.from_hex("#333333")
         text_c = Color.from_hex("#FFFFFF")
-        t = Tooltip(content="hello", color=bg, text_color=text_c)
+        t = Tooltip(title="hello", color=bg, text_color=text_c)
         assert t.bg_color is bg
         assert t.text_color is text_c
 
     def test_tooltip_default_colors_are_none(self):
         from tiny_gui.ui.feedback import Tooltip
 
-        t = Tooltip(content="hello")
+        t = Tooltip(title="hello")
         assert t.bg_color is None
         assert t.text_color is None
 

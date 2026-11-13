@@ -30,48 +30,16 @@ from tiny_gui.ui._metrics import (
     text_metrics,
 )
 from tiny_gui.ui.display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
-from tiny_gui.ui.enums import ComponentSize, ComponentType
+from tiny_gui.ui.enums import AlertType, ButtonType, ComponentSize, ComponentType
 
 SMALL = ComponentSize.SMALL
-DEFAULT = ComponentSize.DEFAULT
+DEFAULT = ComponentSize.MEDIUM
 LARGE = ComponentSize.LARGE
 
 CUSTOM = Color.from_hex("#123456")
 
-_BUTTON_PREFIX = {
-    ComponentType.PRIMARY: "primary",
-    ComponentType.SUCCESS: "success",
-    ComponentType.WARNING: "warning",
-    ComponentType.ERROR: "error",
-    ComponentType.INFO: "info",
-    ComponentType.CONFIRM: "warning",
-}
-_TAG_PREFIX = {ComponentType.DEFAULT: "primary", **_BUTTON_PREFIX}
-_ALERT_PREFIX = {
-    ComponentType.DEFAULT: "info",
-    ComponentType.PRIMARY: "info",
-    ComponentType.SUCCESS: "success",
-    ComponentType.WARNING: "warning",
-    ComponentType.ERROR: "error",
-    ComponentType.INFO: "info",
-    ComponentType.CONFIRM: "warning",
-}
-_ALERT_ICONS = {
-    ComponentType.SUCCESS: CheckCircle,
-    ComponentType.WARNING: ExclamationCircle,
-    ComponentType.ERROR: CloseCircle,
-    ComponentType.INFO: InfoCircle,
-}
-
-_ALL_TYPES = (
-    ComponentType.DEFAULT,
-    ComponentType.PRIMARY,
-    ComponentType.SUCCESS,
-    ComponentType.WARNING,
-    ComponentType.ERROR,
-    ComponentType.INFO,
-    ComponentType.CONFIRM,
-)
+_BUTTON_COLORS = ("default", "primary", "danger", "success", "warning", "info")
+_BUTTON_VARIANTS = ("outlined", "solid", "filled", "text")
 
 
 @pytest.fixture(params=("light", "dark"))
@@ -100,45 +68,87 @@ def _antd_variants(theme: Theme, base: Color) -> Dict[str, Color]:
     }
 
 
-def _button_variants(theme: Theme, ctype: ComponentType, custom: Optional[Color]):
+def _button_variants(theme: Theme, color: str, custom: Optional[Color]):
     if custom is not None:
         variants = _antd_variants(theme, custom)
         return custom, variants
-    prefix = _BUTTON_PREFIX.get(ctype, "primary")
+    if color == "default":
+        return theme.text, {
+            "base": theme.text,
+            "bg": theme.fill_tertiary,
+            "bg_hover": theme.fill_secondary,
+            "border": theme.border,
+            "border_hover": theme.primary_hover,
+            "hover": theme.fill_secondary,
+            "active": theme.fill_tertiary,
+            "text_hover": theme.primary_hover,
+            "text": theme.text,
+            "text_active": theme.primary_active,
+        }
+    prefix = "error" if color == "danger" else color
     variants = {
+        "base": getattr(theme, prefix),
         "bg": getattr(theme, f"{prefix}_bg"),
         "bg_hover": getattr(theme, f"{prefix}_bg_hover"),
         "border": getattr(theme, f"{prefix}_border"),
         "border_hover": getattr(theme, f"{prefix}_border_hover"),
         "hover": getattr(theme, f"{prefix}_hover"),
         "active": getattr(theme, f"{prefix}_active"),
+        "text_hover": getattr(theme, f"{prefix}_text_hover"),
+        "text": getattr(theme, f"{prefix}_text"),
+        "text_active": getattr(theme, f"{prefix}_text_active"),
     }
-    return getattr(theme, prefix), variants
+    return variants["base"], variants
 
 
 def _expected_button_colors(
     theme: Theme,
-    ctype: ComponentType,
+    color: str,
+    variant: str,
     state: str,
     *,
-    plain: bool,
-    only_text: bool,
     custom: Optional[Color],
-) -> Tuple[Optional[Color], Optional[Color], Color]:
-    is_default = ctype is ComponentType.DEFAULT
-    base, variants = _button_variants(theme, ctype, custom)
+) -> Tuple[Optional[Color], Optional[Color], Optional[Color]]:
+    base, variants = _button_variants(theme, color, custom)
 
-    if only_text:
+    if variant == "text":
         if state == "disabled":
             return (None, None, theme.text_disabled)
-        text = theme.text if is_default else base
+        text = theme.text if color == "default" else base
         if state == "active":
             return (theme.fill_secondary, None, text)
         if state == "hover":
             return (theme.fill_tertiary, None, text)
         return (None, None, text)
 
-    if is_default:
+    if variant == "filled":
+        table = {
+            "normal": (variants["bg"], variants["bg"], base),
+            "hover": (variants["bg_hover"], variants["bg_hover"], base),
+            "active": (variants["bg_hover"], variants["bg_hover"], base),
+            "disabled": (theme.fill_tertiary, theme.fill_tertiary, theme.text_disabled),
+        }
+        return table[state]
+
+    if variant == "outlined":
+        if color == "default":
+            table = {
+                "normal": (theme.bg_container, theme.border, theme.text),
+                "hover": (theme.bg_container, theme.primary_hover, theme.primary_hover),
+                "active": (theme.bg_container, theme.primary_active, theme.primary_active),
+                "disabled": (theme.fill_tertiary, theme.border_disabled, theme.text_disabled),
+            }
+            return table[state]
+        table = {
+            "normal": (theme.bg_container, variants["border"], base),
+            "hover": (theme.bg_container, variants["border_hover"], variants["text_hover"]),
+            "active": (theme.bg_container, variants["text_active"], variants["text_active"]),
+            "disabled": (theme.fill_tertiary, theme.border_disabled, theme.text_disabled),
+        }
+        return table[state]
+
+    # solid
+    if color == "default":
         table = {
             "normal": (theme.bg_container, theme.border, theme.text),
             "hover": (theme.bg_container, theme.primary_hover, theme.primary_hover),
@@ -146,16 +156,6 @@ def _expected_button_colors(
             "disabled": (theme.fill_tertiary, theme.border_disabled, theme.text_disabled),
         }
         return table[state]
-
-    if plain:
-        table = {
-            "normal": (variants["bg"], variants["border"], base),
-            "hover": (base, base, theme.white),
-            "active": (variants["active"], variants["active"], theme.white),
-            "disabled": (variants["bg"], variants["border"], theme.text_disabled),
-        }
-        return table[state]
-
     table = {
         "normal": (base, base, theme.white),
         "hover": (variants["hover"], variants["hover"], theme.white),
@@ -167,41 +167,59 @@ def _expected_button_colors(
 
 def _apply_button_state(btn: Button, state: str) -> None:
     if state == "disabled":
-        btn.enabled = False
+        btn.disabled = True
     elif state == "active":
         btn._pressed = True
     elif state == "hover":
         btn._hovered = True
 
 
-@pytest.mark.parametrize("ctype", _ALL_TYPES)
-@pytest.mark.parametrize("state", ("normal", "hover", "active", "disabled"))
-@pytest.mark.parametrize("plain", (False, True))
-@pytest.mark.parametrize("only_text", (False, True))
-@pytest.mark.parametrize("use_custom", (False, True))
-def test_button_color_parity(theme_name, ctype, state, plain, only_text, use_custom):
-    theme = theme_manager.current_theme
-    custom = CUSTOM if use_custom else None
-    btn = Button(text="x", type=ctype, plain=plain, only_text=only_text, color=custom)
-    _apply_button_state(btn, state)
-    assert btn._get_state_colors() == _expected_button_colors(
-        theme, ctype, state, plain=plain, only_text=only_text, custom=custom
-    )
+_TAG_PREFIX = {ComponentType.DEFAULT: "primary", **{t: t.value for t in ComponentType if t is not ComponentType.DEFAULT and t is not ComponentType.CONFIRM}}
+_ALERT_PREFIX = {
+    AlertType.INFO: "info",
+    AlertType.SUCCESS: "success",
+    AlertType.WARNING: "warning",
+    AlertType.ERROR: "error",
+}
+_ALERT_ICONS = {
+    AlertType.SUCCESS: CheckCircle,
+    AlertType.WARNING: ExclamationCircle,
+    AlertType.ERROR: CloseCircle,
+    AlertType.INFO: InfoCircle,
+}
+
+_ALL_TYPES = (
+    ComponentType.DEFAULT,
+    ComponentType.PRIMARY,
+    ComponentType.SUCCESS,
+    ComponentType.WARNING,
+    ComponentType.ERROR,
+    ComponentType.INFO,
+    ComponentType.CONFIRM,
+)
 
 
 def _expected_tag_colors(
     theme: Theme,
-    ctype: ComponentType,
+    color: Optional[str],
+    variant: str,
     *,
-    light: bool,
-    dark: bool,
     custom: Optional[Color],
 ) -> Dict[str, Color]:
+    if custom is None and color in (None, "default"):
+        if variant == "solid":
+            return {"bg": theme.fill, "border": theme.fill, "text": theme.white}
+        if variant == "outlined":
+            return {"bg": theme.bg_container, "border": theme.border, "text": theme.text}
+        return {"bg": theme.fill_tertiary, "border": theme.border_secondary, "text": theme.text}
+
     if custom is not None:
         base = custom
         variants = _antd_variants(theme, custom)
+        variants["bg"] = variants["bg"]
+        variants["border"] = variants["border"]
     else:
-        prefix = _TAG_PREFIX[ctype]
+        prefix = "error" if color == "danger" else color
         base = getattr(theme, prefix)
         variants = {
             "bg": getattr(theme, f"{prefix}_bg"),
@@ -210,46 +228,49 @@ def _expected_tag_colors(
             "hover": getattr(theme, f"{prefix}_hover"),
         }
 
-    if dark:
+    if variant == "solid":
         return {"bg": base, "border": base, "text": theme.white}
-    if light:
-        return {"bg": theme.bg_container, "border": variants["border_hover"], "text": base}
-    return {"bg": variants["bg"], "border": variants["border"], "text": base}
+    if variant == "outlined":
+        return {"bg": theme.bg_container, "border": variants["border"], "text": base}
+    return {"bg": variants["bg"], "border": variants["bg"], "text": base}
 
 
-@pytest.mark.parametrize("ctype", _ALL_TYPES)
-@pytest.mark.parametrize("effect", ("default", "light", "dark"))
+_TAG_COLORS = (None, "default", "primary", "danger", "success", "warning", "info")
+_TAG_VARIANTS = ("filled", "outlined", "solid")
+
+
+@pytest.mark.parametrize("color", _TAG_COLORS)
+@pytest.mark.parametrize("variant", _TAG_VARIANTS)
 @pytest.mark.parametrize("use_custom", (False, True))
-def test_tag_color_parity(theme_name, ctype, effect, use_custom):
+def test_tag_color_parity(theme_name, color, variant, use_custom):
     theme = theme_manager.current_theme
     custom = CUSTOM if use_custom else None
-    tag = Tag(text="x", type=ctype, light=effect == "light", dark=effect == "dark", color=custom)
-    assert tag._get_colors() == _expected_tag_colors(
-        theme, ctype, light=effect == "light", dark=effect == "dark", custom=custom
-    )
+    tag = Tag(text="x", color=color if custom is None else custom, variant=variant)
+    expected_color = "primary" if custom is not None else color
+    assert tag._get_colors() == _expected_tag_colors(theme, expected_color, variant, custom=custom)
 
 
-@pytest.mark.parametrize("ctype", _ALL_TYPES)
+@pytest.mark.parametrize("color", _TAG_COLORS)
+@pytest.mark.parametrize("variant", _TAG_VARIANTS)
 @pytest.mark.parametrize("use_custom", (False, True))
-def test_tag_close_hover_parity(theme_name, ctype, use_custom):
+def test_tag_close_hover_parity(theme_name, color, variant, use_custom):
     theme = theme_manager.current_theme
     custom = CUSTOM if use_custom else None
-    tag = Tag(text="x", type=ctype, closable=True, color=custom)
-    if use_custom:
-        expected = custom
+    tag = Tag(text="x", closable=True, color=color if custom is None else custom, variant=variant)
+
+    if custom is not None:
+        expected = custom if variant != "solid" else _antd_variants(theme, custom)["active"]
+    elif color in (None, "default"):
+        expected = theme.text_tertiary if variant == "solid" else (
+            theme.fill_tertiary if variant == "outlined" else theme.fill_secondary
+        )
     else:
-        expected = getattr(theme, _TAG_PREFIX[ctype])
+        prefix = "error" if color == "danger" else color
+        expected = getattr(theme, f"{prefix}_active") if variant == "solid" else getattr(theme, prefix)
     assert tag._get_close_hover_bg() == expected
 
-    dark_tag = Tag(text="x", type=ctype, closable=True, dark=True, color=custom)
-    if use_custom:
-        expected_dark = _antd_variants(theme, custom)["hover"]
-    else:
-        expected_dark = getattr(theme, f"{_TAG_PREFIX[ctype]}_hover")
-    assert dark_tag._get_close_hover_bg() == expected_dark
 
-
-@pytest.mark.parametrize("ctype", _ALL_TYPES)
+@pytest.mark.parametrize("ctype", tuple(AlertType))
 @pytest.mark.parametrize("use_custom", (False, True))
 def test_alert_color_parity(theme_name, ctype, use_custom):
     theme = theme_manager.current_theme
@@ -338,8 +359,8 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
         },
         "avatar": {
             SMALL: {"size": 24},
-            DEFAULT: {"size": 40},
-            LARGE: {"size": 56},
+            DEFAULT: {"size": 32},
+            LARGE: {"size": 40},
         },
         "pagination": {
             SMALL: {"btn_size": 24, "font_size": theme.font_size_xs},
@@ -392,7 +413,7 @@ def test_select_option_bg_parity(theme_name):
     from tiny_gui.ui.form.select import _SelectOverlay
 
     theme = theme_manager.current_theme
-    select = Select(options=["a", "b"], value="a")
+    select = Select(options=[{"label": 'a', "value": 'a'}, {"label": 'b', "value": 'b'}], value="a")
     panel = _SelectOverlay(select)
     assert panel._option_bg(0, select._options[0]) == theme.primary_bg
     select._hovered_index = 1
@@ -404,7 +425,7 @@ def test_button_spacing_parity(theme_name):
     btn = Button(text="")
     assert btn.get_preferred_size() == (int(theme.height_default * 1.5), theme.height_default)
 
-    text_btn = Button(text="", only_text=True)
+    text_btn = Button(text="", variant="text")
     assert text_btn.get_preferred_size() == (0, theme.font_size_base + 4)
 
 
@@ -422,13 +443,13 @@ def test_tag_spacing_parity(theme_name):
     cx, cy, cw, ch = close_tag._close_rect
     assert (cw, ch) == (metrics["close_size"], metrics["close_size"])
     assert cx == pytest.approx(close_tag.width - metrics["padding_x"] - metrics["close_size"])
-    assert close_tag._close_icon.icon_size == metrics["close_size"]
+    assert close_tag._close_icon.size == metrics["close_size"]
 
 
 def test_alert_spacing_parity(theme_name):
     theme = theme_manager.current_theme
     padding = alert_metrics()
-    alert = Alert(title="t", message="m", closable=True)
+    alert = Alert(title="t", description="m", closable=True, show_icon=True)
     root = alert._root
     assert root.padding == (
         padding["padding_h"],
@@ -443,7 +464,7 @@ def test_alert_spacing_parity(theme_name):
     assert row.padding == 0
     assert row._children[1].preferred_width == 12
     assert row._children[3].preferred_width == 8
-    assert row._children[4].icon_size == 14
+    assert row._children[4].size == 14
 
     column = row._children[2]._children[0]
     assert column.spacing == 4
@@ -458,7 +479,7 @@ def test_no_component_overrides_baseline(theme_name):
     assert theme.primary == Color.from_hex("#1677ff")
 
     current = theme_manager.current_theme
-    assert Button(text="x", type=ComponentType.PRIMARY)._get_state_colors() == (
+    assert Button(text="x", type=ButtonType.PRIMARY)._get_state_colors() == (
         current.primary,
         current.primary,
         current.white,

@@ -25,8 +25,8 @@ from tiny_gui.ui import (
     Window,
 )
 
-SECTION = {"font_size": 18, "bold": True}
-HINT = {"type": "info", "font_size": 12}
+SECTION = {"font_size": 18, "strong": True}
+HINT = {"color": "info", "font_size": 12}
 GAP = 10
 
 
@@ -35,13 +35,9 @@ def demo():
     return Column(
         children=[
             # ========== 标题 ==========
-            Text(text="Chart 参数演示", font_size=24, bold=True),
+            Text(text="Chart 参数演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text="覆盖全部 23 个构造参数 + datasets 子参数",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="覆盖全部 23 个构造参数 + datasets 子参数", color="info", font_size=12),
             SizedBox(height=30),
             # ========== 1. type: 8 种图表类型 ==========
             Text(text="1. type — 8 种图表类型", **SECTION),

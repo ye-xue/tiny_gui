@@ -6,7 +6,7 @@ Drawer 抽屉面板组件完整功能演示
 """
 
 from tiny_gui.ui import Button, Column, Drawer, ListView, Row, SizedBox, Text, Window
-from tiny_gui.ui.enums import DrawerDirection
+from tiny_gui.ui.enums import DrawerPlacement
 
 
 def create_demo_window():
@@ -16,13 +16,13 @@ def create_demo_window():
             children=[
                 Text(text="这是右侧抽屉的内容区域"),
                 SizedBox(height=15),
-                Text(text="可以放置任意组件", type="info"),
+                Text(text="可以放置任意组件", color="info"),
                 SizedBox(height=15),
-                Button(text="关闭", type="primary", on_click=lambda: drawer_right.hide()),
+                Button(text="关闭", type="primary", on_click=lambda e: drawer_right.hide()),
             ],
             spacing=0,
         ),
-        direction=DrawerDirection.RIGHT,
+        placement=DrawerPlacement.RIGHT,
         on_close=lambda: print("右侧抽屉已关闭"),
     )
 
@@ -32,13 +32,13 @@ def create_demo_window():
             children=[
                 Text(text="这是左侧抽屉的内容"),
                 SizedBox(height=15),
-                Text(text="可以放置导航菜单等", type="info"),
+                Text(text="可以放置导航菜单等", color="info"),
                 SizedBox(height=15),
-                Button(text="关闭", type="primary", on_click=lambda: drawer_left.hide()),
+                Button(text="关闭", type="primary", on_click=lambda e: drawer_left.hide()),
             ],
             spacing=0,
         ),
-        direction=DrawerDirection.LEFT,
+        placement=DrawerPlacement.LEFT,
     )
 
     drawer_top = Drawer(
@@ -47,11 +47,11 @@ def create_demo_window():
             children=[
                 Text(text="这是顶部滑出的抽屉"),
                 SizedBox(height=15),
-                Button(text="关闭", type="primary", on_click=lambda: drawer_top.hide()),
+                Button(text="关闭", type="primary", on_click=lambda e: drawer_top.hide()),
             ],
             spacing=0,
         ),
-        direction=DrawerDirection.TOP,
+        placement=DrawerPlacement.TOP,
     )
 
     drawer_bottom = Drawer(
@@ -60,11 +60,11 @@ def create_demo_window():
             children=[
                 Text(text="这是底部滑出的抽屉"),
                 SizedBox(height=15),
-                Button(text="关闭", type="primary", on_click=lambda: drawer_bottom.hide()),
+                Button(text="关闭", type="primary", on_click=lambda e: drawer_bottom.hide()),
             ],
             spacing=0,
         ),
-        direction=DrawerDirection.BOTTOM,
+        placement=DrawerPlacement.BOTTOM,
     )
 
     drawer_narrow = Drawer(
@@ -73,7 +73,7 @@ def create_demo_window():
             children=[
                 Text(text="宽度为 300px 的抽屉"),
                 SizedBox(height=10),
-                Text(text="适合简单的设置面板", type="info"),
+                Text(text="适合简单的设置面板", color="info"),
             ],
             spacing=0,
         ),
@@ -82,20 +82,20 @@ def create_demo_window():
 
     service_holder = {}
 
-    def close_service_drawer():
+    def close_service_drawer(event):
         handle = service_holder.get("handle")
         if handle is not None and handle.is_open:
             handle.close()
 
-    def open_service_drawer():
+    def open_service_drawer(event):
         service_holder["handle"] = window.drawer.open(
             title="命令式抽屉",
-            direction="right",
+            placement="right",
             child=Column(
                 children=[
                     Text(text="window.drawer.open 打开的抽屉"),
                     SizedBox(height=15),
-                    Text(text="每次调用新建实例，关闭后自动销毁", type="info"),
+                    Text(text="每次调用新建实例，关闭后自动销毁", color="info"),
                     SizedBox(height=15),
                     Button(text="关闭", type="primary", on_click=close_service_drawer),
                 ],
@@ -105,49 +105,39 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="Drawer 抽屉面板组件完整演示", font_size=24, bold=True),
+            Text(text="Drawer 抽屉面板组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示四个方向滑出、标题、自定义内容等效果", type="info", font_size=14),
+            Text(text="展示四个方向滑出、标题、自定义内容等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  四个方向", font_size=18, bold=True),
+            Text(text="1  四个方向", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 direction 控制滑出方向", type="info", font_size=12),
+            Text(text="通过 direction 控制滑出方向", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="右侧抽屉", type="primary", on_click=lambda: drawer_right.show()),
+                    Button(text="右侧抽屉", type="primary", on_click=lambda e: drawer_right.show()),
                     SizedBox(width=10),
-                    Button(text="左侧抽屉", type="primary", on_click=lambda: drawer_left.show()),
+                    Button(text="左侧抽屉", type="primary", on_click=lambda e: drawer_left.show()),
                     SizedBox(width=10),
-                    Button(text="顶部抽屉", type="primary", on_click=lambda: drawer_top.show()),
+                    Button(text="顶部抽屉", type="primary", on_click=lambda e: drawer_top.show()),
                     SizedBox(width=10),
-                    Button(text="底部抽屉", type="primary", on_click=lambda: drawer_bottom.show()),
+                    Button(text="底部抽屉", type="primary", on_click=lambda e: drawer_bottom.show()),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  自定义尺寸", font_size=18, bold=True),
+            Text(text="2  自定义尺寸", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 width/height 自定义抽屉大小", type="info", font_size=12),
+            Text(text="通过 width/height 自定义抽屉大小", color="info", font_size=12),
             SizedBox(height=15),
-            Button(
-                text="窄抽屉 (300px)",
-                type="primary",
-                plain=True,
-                on_click=lambda: drawer_narrow.show(),
-            ),
+            Button(type='primary', variant='filled', text="窄抽屉 (300px)", on_click=lambda e: drawer_narrow.show()),
             SizedBox(height=30),
-            Text(text="3  命令式（window.drawer.open）", font_size=18, bold=True),
+            Text(text="3  命令式（window.drawer.open）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="无需预先创建组件；每次调用新建实例，关闭后自动销毁", type="info", font_size=12),
+            Text(text="无需预先创建组件；每次调用新建实例，关闭后自动销毁", color="info", font_size=12),
             SizedBox(height=15),
-            Button(
-                text="window.drawer.open 打开抽屉",
-                type="primary",
-                plain=True,
-                on_click=open_service_drawer,
-            ),
+            Button(type='primary', variant='filled', text="window.drawer.open 打开抽屉", on_click=open_service_drawer),
             SizedBox(height=30),
-            Text(text="💡 提示：点击按钮体验抽屉滑出效果", type="info", font_size=12),
+            Text(text="💡 提示：点击按钮体验抽屉滑出效果", color="info", font_size=12),
             SizedBox(height=10),
         ],
         spacing=10,

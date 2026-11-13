@@ -357,7 +357,7 @@ class Chart(Component):
             self._hit_test_nearest(mx, my, self._cached_points, self._series_point_label)
 
         if self._tooltip_visible and self._tooltip_text:
-            self._chart_tooltip.content = self._tooltip_text
+            self._chart_tooltip.title = self._tooltip_text
             # 提示随鼠标移动：Tooltip.show 需要窗口绝对坐标，直接用指针位置
             self._chart_tooltip.show(event.mouse.x, event.mouse.y)
         elif not self._tooltip_visible and self._chart_tooltip._visible_tooltip:

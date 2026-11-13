@@ -61,7 +61,7 @@ class Counter(Row):
         super().__init__(
             children=[
                 Text(text=create_memo(lambda: f"{label}: {count()}")),
-                Button(text="+1", on_click=lambda: set_count.update(lambda c: c + 1)),
+                Button(text="+1", on_click=lambda e=None: set_count.update(lambda c: c + 1)),
             ],
             **kwargs,
         )
@@ -289,7 +289,7 @@ Column(children=[
         key=lambda item: item["id"],
         builder=lambda item: Row(children=[
             Text(text=create_memo(lambda: f"{'✓' if item['done'] else '○'} {item['text']}")),
-            Button(text="切换", on_click=lambda: item.__setitem__("done", not item["done"])),
+            Button(text="切换", on_click=lambda e=None: item.__setitem__("done", not item["done"])),
         ]),
     ),
     Text(text=create_memo(lambda: f"共 {len(todos)} 项")),
@@ -336,8 +336,9 @@ boundary.reset()   # 清除错误并重建 child
 | `<ErrorBoundary fallback={}>` | `ErrorBoundary(child=..., fallback=lambda e: ...)` | 错误边界，`reset()` 恢复 |
 
 ```python
-from tiny_gui import For, Index, Match, Overlay, Show, Switch
+from tiny_gui import For, Index, Match, Overlay, Show
 from tiny_gui.ui import Modal  # 具体组件按层级导入
+from tiny_gui.ui.control_flow import Switch  # 顶层 Switch 是表单开关
 
 # For：keyed 复用
 For(each=todos, key=lambda t: t["id"], builder=lambda t: Text(text=t["text"]))

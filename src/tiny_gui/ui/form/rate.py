@@ -31,20 +31,20 @@ class Rate(Component):
 
     用法：
         Rate(value=3, on_change=lambda v: print(v))
-        Rate(value=3.5, allow_half=True, max=10)
+        Rate(value=3.5, allow_half=True, count=10)
     """
 
     # ── 声明式属性（reactive_attr）──
-    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     allow_half = reactive_attr(default=False, invalidates="repaint")
-    readonly = reactive_attr(default=False, invalidates="repaint")
+    read_only = reactive_attr(default=False, invalidates="repaint")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     void_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     star_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     gap: Optional[int] = reactive_attr(default=None, invalidates="layout")
     icon = reactive_attr(default="★", invalidates="repaint")
 
-    # value / max_count 保留手写 property：setter 含范围钳制（value → [0, max]，max_count → >= 1）
+    # value / count 保留手写 property：setter 含范围钳制（value → [0, count]，count → >= 1）
     _value: float
 
     @property
@@ -71,26 +71,35 @@ class Rate(Component):
         self.request_repaint()
 
     @property
-    def max(self) -> int:
+    def count(self) -> int:
         return self._max
 
-    @max.setter
-    def max(self, val: int):
-        self._max = builtins.max(1, val)
+    @count.setter
+    def count(self, value: int):
+        self._max = builtins.max(1, int(value))
         self.request_layout()
+
+    @property
+    def on_change(self) -> Optional[Callable[[float], None]]:
+        """评分变化回调（仅用户操作触发；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[float], None]]):
+        self._on_change = value
 
     def __init__(
         self,
         value: float = 0,
-        max_count: int = 5,
+        count: int = 5,
         allow_half: bool = False,
-        readonly: bool = False,
-        enabled: bool = True,
+        read_only: bool = False,
+        disabled: bool = False,
         color: Optional[Color] = None,
         void_color: Optional[Color] = None,
-        icon: str = "★",
+        character: str = "★",
         on_change: Optional[Callable[[float], None]] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         star_size: Optional[int] = None,
         gap: Optional[int] = None,
         **kwargs,
@@ -98,15 +107,15 @@ class Rate(Component):
         """
         Args:
             value: 当前评分值
-            max_count: 最大分值（星星数量）
+            count: 最大分值（星星数量）
             allow_half: 是否允许半星
-            readonly: 是否只读
-            enabled: 是否启用
+            read_only: 是否只读
+            disabled: 是否禁用
             color: 星星颜色（None 时使用主题 warning，antd colorWarning）
             void_color: 未选中星星颜色（None 时使用主题 fill）
-            icon: 星星图标字符
+            character: 星星图标字符
             on_change: 评分变化回调，参数为当前评分值
-            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定星星尺寸/间距的默认值
+            size: 组件尺寸（ComponentSize 或字符串 small/medium/large），决定星星尺寸/间距的默认值
             star_size: 星星尺寸（None 使用 size 档位默认值）
             gap: 星星间距（None 使用 size 档位默认值）
         """
@@ -117,32 +126,23 @@ class Rate(Component):
         self._on_change = on_change
 
         # property/descriptor 参数走 setter
-        self.enabled = enabled
-        self.max_count = max_count
+        self.disabled = disabled
+        self.count = count
         self.allow_half = allow_half
-        self.readonly = readonly
+        self.read_only = read_only
         self.value = value
         self.color = color
         self.size = self.convert_enum(size, ComponentSize)
         self.star_size = star_size
         self.gap = gap
         self.void_color = void_color
-        self.icon = icon
+        self.character = character
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        if not self.readonly:
-            self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-
-    @property
-    def max_count(self) -> int:
-        return self._max
-
-    @max_count.setter
-    def max_count(self, value: int):
-        self._max = builtins.max(1, value)
-        self.request_layout()
+        # 始终注册点击：read_only 在运行时切换也必须立即生效（R07）
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
     @property
     def effective_color(self) -> Color:
@@ -170,7 +170,7 @@ class Rate(Component):
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
-            if self.readonly:
+            if self.read_only:
                 self.set_cursor(CursorType.NO)
             else:
                 self.set_cursor(CursorType.HAND)
@@ -184,7 +184,7 @@ class Rate(Component):
         new_val = self._value_from_x(local_x)
         if new_val != self._hovered_value:
             self._hovered_value = new_val
-            if self.readonly:
+            if self.read_only:
                 self.set_cursor(CursorType.NO)
             else:
                 self.set_cursor(CursorType.HAND)
@@ -197,7 +197,7 @@ class Rate(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
+        if not self.enabled or self.read_only or not hasattr(event, "mouse") or not event.mouse:
             return
         local_x = event.local_x
         new_val = self._value_from_x(local_x)
@@ -220,7 +220,7 @@ class Rate(Component):
 
     def render(self, context: IGraphicsContext):
         active_val = (
-            self._value if self.readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
+            self._value if self.read_only else (self._hovered_value if self._hovered_value >= 0 else self._value)
         )
         step_w = self.effective_star_size + self.effective_gap
         star_size = self.effective_star_size
@@ -243,16 +243,16 @@ class Rate(Component):
 
             if i < int(active_val):
                 star_rect = Rect(star_x, star_y, star_size, star_size)
-                context.draw_text(self.icon, star_rect, font, active_color)
+                context.draw_text(self.character, star_rect, font, active_color)
             elif i == int(active_val) and active_val > int(active_val) and self.allow_half:
                 half_w = star_size / 2
                 star_rect = Rect(star_x, star_y, star_size, star_size)
-                context.draw_text(self.icon, star_rect, font, void_color)
+                context.draw_text(self.character, star_rect, font, void_color)
 
                 context.save_clip()
                 context.clip_rect(star_x, star_y, half_w, star_size)
-                context.draw_text(self.icon, star_rect, font, active_color)
+                context.draw_text(self.character, star_rect, font, active_color)
                 context.restore_clip()
             else:
                 star_rect = Rect(star_x, star_y, star_size, star_size)
-                context.draw_text(self.icon, star_rect, font, void_color)
+                context.draw_text(self.character, star_rect, font, void_color)

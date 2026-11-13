@@ -38,9 +38,9 @@ def _make_card(title, desc, color):
             children=[
                 Container(width=20, height=6, color=color, border_radius=3),
                 SizedBox(height=10),
-                Text(text=title, font_size=14, bold=True),
+                Text(text=title, font_size=14, strong=True),
                 SizedBox(height=5),
-                Text(text=desc, font_size=12, type="info"),
+                Text(text=desc, font_size=12, color="info"),
             ],
             spacing=0,
         ),
@@ -69,14 +69,14 @@ def _make_color_block(color, height=60):
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="GridView 网格布局完整演示", font_size=24, bold=True),
+            Text(text="GridView 网格布局完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="将子组件按网格排列，支持固定列数和自适应列数", type="info", font_size=14),
+            Text(text="将子组件按网格排列，支持固定列数和自适应列数", color="info", font_size=14),
             SizedBox(height=30),
             # ===== 1. 固定列数 =====
-            Text(text="1  固定列数 (columns)", font_size=18, bold=True),
+            Text(text="1  固定列数 (columns)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="columns=2", type="info", font_size=12),
+            Text(text="columns=2", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -94,7 +94,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="columns=3", type="info", font_size=12),
+            Text(text="columns=3", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -116,7 +116,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="columns=4", type="info", font_size=12),
+            Text(text="columns=4", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -141,13 +141,13 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 2. 自适应列数 =====
-            Text(text="2  自适应列数 (max_cross_axis_extent)", font_size=18, bold=True),
+            Text(text="2  自适应列数 (max_cross_axis_extent)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="列数 = (可用宽度 + spacing) / (max_cross_axis_extent + spacing)", type="info", font_size=12),
+            Text(text="列数 = (可用宽度 + spacing) / (max_cross_axis_extent + spacing)", color="info", font_size=12),
             SizedBox(height=5),
-            Text(text="拖拽窗口边缘观察列数自动变化", type="info", font_size=12),
+            Text(text="拖拽窗口边缘观察列数自动变化", color="info", font_size=12),
             SizedBox(height=15),
-            Text(text="max_cross_axis_extent=200（每格最大200px）", type="info", font_size=12),
+            Text(text="max_cross_axis_extent=200（每格最大200px）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -177,7 +177,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="max_cross_axis_extent=120（每格最大120px，列数更多）", type="info", font_size=12),
+            Text(text="max_cross_axis_extent=120（每格最大120px，列数更多）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -207,9 +207,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 3. 间距控制 =====
-            Text(text="3  间距控制 (spacing / run_spacing)", font_size=18, bold=True),
+            Text(text="3  间距控制 (spacing / run_spacing)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="spacing=4, run_spacing=4（紧凑间距）", type="info", font_size=12),
+            Text(text="spacing=4, run_spacing=4（紧凑间距）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -236,7 +236,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="spacing=20, run_spacing=16（宽松间距）", type="info", font_size=12),
+            Text(text="spacing=20, run_spacing=16（宽松间距）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -255,9 +255,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 4. main_axis_align 主轴对齐 =====
-            Text(text="4  主轴对齐 (main_axis_align)", font_size=18, bold=True),
+            Text(text="4  主轴对齐 (main_axis_align)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="main_axis_align 控制每行内子组件的水平排列方式", type="info", font_size=12),
+            Text(text="main_axis_align 控制每行内子组件的水平排列方式", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -328,9 +328,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 5. cross_axis_align 交叉轴对齐 =====
-            Text(text="5  交叉轴对齐 (cross_axis_align)", font_size=18, bold=True),
+            Text(text="5  交叉轴对齐 (cross_axis_align)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="cross_axis_align='start'（顶部对齐，默认）", type="info", font_size=12),
+            Text(text="cross_axis_align='start'（顶部对齐，默认）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -349,7 +349,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="h=40", font_size=12, type="primary"),
+                            child=Text(text="h=40", font_size=12, color="primary"),
                         ),
                         Container(
                             height=60,
@@ -371,7 +371,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="cross_axis_align='center'（不同高度子组件垂直居中）", type="info", font_size=12),
+            Text(text="cross_axis_align='center'（不同高度子组件垂直居中）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -390,7 +390,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="h=40", font_size=12, type="primary"),
+                            child=Text(text="h=40", font_size=12, color="primary"),
                         ),
                         Container(
                             height=60,
@@ -414,7 +414,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#FDE2E2"),
                             border_width=1,
-                            child=Text(text="h=50", font_size=12, type="error"),
+                            child=Text(text="h=50", font_size=12, color="danger"),
                         ),
                         Container(
                             height=35,
@@ -430,13 +430,13 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="h=55", font_size=12, type="primary"),
+                            child=Text(text="h=55", font_size=12, color="primary"),
                         ),
                     ],
                 ),
             ),
             SizedBox(height=10),
-            Text(text="cross_axis_align='end'（底部对齐）", type="info", font_size=12),
+            Text(text="cross_axis_align='end'（底部对齐）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -455,7 +455,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="h=40", font_size=12, type="primary"),
+                            child=Text(text="h=40", font_size=12, color="primary"),
                         ),
                         Container(
                             height=60,
@@ -477,7 +477,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="cross_axis_align='stretch'（拉伸填满交叉轴高度）", type="info", font_size=12),
+            Text(text="cross_axis_align='stretch'（拉伸填满交叉轴高度）", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -495,7 +495,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Text(text="stretch 1", font_size=12, type="primary"),
+                            child=Text(text="stretch 1", font_size=12, color="primary"),
                         ),
                         Container(
                             color=Color.from_hex("#F0F9EB"),
@@ -516,9 +516,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 6. LayoutBuilder + GridView 响应式 =====
-            Text(text="6  LayoutBuilder + GridView 响应式", font_size=18, bold=True),
+            Text(text="6  LayoutBuilder + GridView 响应式", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="根据窗口宽度动态调整 max_cross_axis_extent，拖拽窗口观察变化", type="info", font_size=12),
+            Text(text="根据窗口宽度动态调整 max_cross_axis_extent，拖拽窗口观察变化", color="info", font_size=12),
             SizedBox(height=15),
             LayoutBuilder(
                 builder=lambda constraints: Container(
@@ -549,9 +549,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 7. 实际应用 - 卡片网格 =====
-            Text(text="7  实际应用 - 卡片网格", font_size=18, bold=True),
+            Text(text="7  实际应用 - 卡片网格", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="max_cross_axis_extent=160，自适应列数的卡片布局", type="info", font_size=12),
+            Text(text="max_cross_axis_extent=160，自适应列数的卡片布局", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 width=500,
@@ -574,7 +574,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 参数总结 =====
-            Text(text="参数总结", font_size=18, bold=True),
+            Text(text="参数总结", font_size=18, strong=True),
             SizedBox(height=10),
             Container(
                 padding=15,

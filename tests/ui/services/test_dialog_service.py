@@ -1,18 +1,18 @@
-"""Dialog 服务（O3.4）
+"""Modal 服务（O3.4）
 
-- ``window.dialog.confirm/info/alert`` 返回 ``OverlayHandle``，结果走回调；
-- 与自定义 ``Dialog`` 共用 ``"modal"`` 层与 z 序；
+- ``window.modal.confirm/info/alert`` 返回 ``OverlayHandle``，结果走回调；
+- 与自定义 ``Modal`` 共用 ``"modal"`` 层与 z 序；
 - ``owner`` 页面级：页面卸载即销毁；默认 Window 级；
 - 窗口关闭清理未关闭对话框。
 """
 
 import pytest
 
-from tiny_gui.ui import Column, Dialog, Text, Window
-from tiny_gui.ui.enums import DialogType
+from tiny_gui.ui import Column, Modal, Text, Window
+from tiny_gui.ui.enums import ModalType
 from tiny_gui.ui.overlay import OverlayHandle
 from tiny_gui.ui.overlay.component import COMMAND_DESTROY_DELAY_MS, destroy_component_from_window
-from tiny_gui.ui.services.dialog import DialogService
+from tiny_gui.ui.services.dialog import ModalService
 
 
 def _make_window(headless_runner, content=None):
@@ -26,13 +26,13 @@ class TestConfirm:
     def test_confirm_opens_in_modal_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
 
-        handle = win.dialog.confirm("确认删除？", on_confirm=lambda: None)
+        handle = win.modal.confirm("确认删除？", on_ok=lambda e=None: None)
         runner.pump_frame()
 
         assert isinstance(handle, OverlayHandle)
         assert handle.is_open is True
         dialog = handle.component
-        assert isinstance(dialog, Dialog)
+        assert isinstance(dialog, Modal)
         layer = win.overlay_host.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
         assert dialog.visible is True
@@ -40,16 +40,16 @@ class TestConfirm:
     def test_confirm_callbacks_and_close(self, headless_runner):
         win, runner = _make_window(headless_runner)
         events = []
-        handle = win.dialog.confirm(
+        handle = win.modal.confirm(
             "确认？",
-            on_confirm=lambda: events.append("confirm"),
-            on_cancel=lambda: events.append("cancel"),
-            on_close=lambda: events.append("close"),
+            on_ok=lambda e=None: events.append("confirm"),
+            on_cancel=lambda e=None: events.append("cancel"),
+            after_open_change=lambda is_open: events.append("close") if not is_open else None,
         )
         runner.pump_frame()
         dialog = handle.component
 
-        dialog._handle_confirm()
+        dialog._handle_ok()
         runner.pump_frame()
 
         assert events == ["confirm", "close"]
@@ -58,10 +58,10 @@ class TestConfirm:
     def test_cancel_callback(self, headless_runner):
         win, runner = _make_window(headless_runner)
         events = []
-        handle = win.dialog.confirm(
+        handle = win.modal.confirm(
             "确认？",
-            on_cancel=lambda: events.append("cancel"),
-            on_close=lambda: events.append("close"),
+            on_cancel=lambda e=None: events.append("cancel"),
+            after_open_change=lambda is_open: events.append("close") if not is_open else None,
         )
         runner.pump_frame()
 
@@ -75,11 +75,11 @@ class TestInfoAndAlert:
     def test_info_single_button(self, headless_runner):
         win, runner = _make_window(headless_runner)
         events = []
-        handle = win.dialog.info("保存成功", on_confirm=lambda: events.append("ok"))
+        handle = win.modal.info("保存成功", on_ok=lambda e=None: events.append("ok"))
         runner.pump_frame()
 
         assert handle.is_open is True
-        handle.component._handle_confirm()
+        handle.component._handle_ok()
         runner.pump_frame()
 
         assert events == ["ok"]
@@ -87,19 +87,19 @@ class TestInfoAndAlert:
 
     def test_alert_uses_info_semantics(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        handle = win.dialog.alert("注意")
+        handle = win.modal.info("注意", ok_text="知道了")
         runner.pump_frame()
 
         dialog = handle.component
         assert win.overlay_host.layer_for(dialog).name == "modal"
-        assert dialog.confirm_text == "知道了"
+        assert dialog.ok_text == "知道了"
 
 
 class TestModalLayerSharing:
     def test_service_dialog_and_custom_dialog_share_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        service_handle = win.dialog.info("服务框")
-        custom = Dialog(title="自定义", content="内容")
+        service_handle = win.modal.info("服务框")
+        custom = Modal(title="自定义", content="内容")
         custom.show()
         runner.pump_frame()
 
@@ -115,7 +115,7 @@ class TestOwnership:
         page = Column(children=[Text("page")])
         win, runner = _make_window(headless_runner, page)
 
-        handle = win.dialog.confirm("页面级", owner=page)
+        handle = win.modal.confirm("页面级", owner=page)
         runner.pump_frame()
         dialog = handle.component
         assert dialog.logical_parent is page
@@ -128,14 +128,14 @@ class TestOwnership:
 
     def test_default_owner_is_window(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        handle = win.dialog.info("窗口级")
+        handle = win.modal.info("窗口级")
         runner.pump_frame()
         assert handle.component.logical_parent is win
 
     def test_window_close_disposes_open_dialogs(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        first = win.dialog.info("一")
-        second = win.dialog.confirm("二")
+        first = win.modal.info("一")
+        second = win.modal.confirm("二")
         runner.pump_frame()
         dialogs = [first.component, second.component]
 
@@ -145,16 +145,16 @@ class TestOwnership:
             assert win.overlay_host.layer_for(dialog) is None
             assert dialog._is_mounted is False
         with pytest.raises(RuntimeError):
-            win.dialog.info("关闭后")
+            win.modal.info("关闭后")
 
     def test_two_windows_isolated(self, headless_runner):
         win_a, runner_a = _make_window(headless_runner)
         win_b, runner_b = _make_window(headless_runner)
-        win_a.dialog.info("A")
+        win_a.modal.info("A")
         runner_a.pump_frame()
         runner_b.pump_frame()
 
-        assert win_a.dialog is not win_b.dialog
+        assert win_a.modal is not win_b.modal
         assert win_b.overlays == ()
         win_a.close()
         win_b.close()
@@ -163,8 +163,8 @@ class TestOwnership:
 class TestServiceRegistration:
     def test_service_is_per_window(self, headless_runner):
         win, _runner = _make_window(headless_runner)
-        service = win._services.get("dialog")
-        assert isinstance(service, DialogService)
+        service = win._services.get("modal")
+        assert isinstance(service, ModalService)
         assert service.window is win
 
 
@@ -172,51 +172,51 @@ class TestTypedConvenience:
     @pytest.mark.parametrize(
         "method,expected_type,expected_title",
         [
-            ("success", DialogType.SUCCESS, "成功"),
-            ("warning", DialogType.WARNING, "警告"),
-            ("error", DialogType.ERROR, "错误"),
+            ("success", ModalType.SUCCESS, "成功"),
+            ("warning", ModalType.WARNING, "警告"),
+            ("error", ModalType.ERROR, "错误"),
         ],
     )
     def test_typed_dialog_defaults_to_modal(
         self, headless_runner, method, expected_type, expected_title
     ):
         win, runner = _make_window(headless_runner)
-        handle = getattr(win.dialog, method)("内容")
+        handle = getattr(win.modal, method)("内容")
         runner.pump_frame()
 
         dialog = handle.component
-        assert isinstance(dialog, Dialog)
-        assert dialog.dialog_type is expected_type
+        assert isinstance(dialog, Modal)
+        assert dialog.type is expected_type
         assert dialog.title == expected_title
         assert win.overlay_host.layer_for(dialog).name == "modal"
 
     def test_typed_dialog_accepts_dialog_kwargs(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        handle = win.dialog.success(
+        handle = win.modal.success(
             "完成",
             title="已保存",
-            dialog_width=420,
-            close_on_click_mask=True,
+            panel_width=420,
+            mask_closable=True,
         )
         runner.pump_frame()
 
         dialog = handle.component
         assert dialog.title == "已保存"
-        assert dialog.effective_dialog_width == 420
-        assert dialog.close_on_click_mask is True
+        assert dialog.effective_panel_width == 420
+        assert dialog.mask_closable is True
 
     def test_confirm_accepts_dialog_kwargs(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        handle = win.dialog.confirm("确认？", dialog_width=460)
+        handle = win.modal.confirm("确认？", panel_width=460)
         runner.pump_frame()
-        assert handle.component.effective_dialog_width == 460
+        assert handle.component.effective_panel_width == 460
 
 
 class TestCreate:
     def test_create_uses_child_over_content(self, headless_runner):
         win, runner = _make_window(headless_runner)
         child = Text(text="自定义内容")
-        handle = win.dialog.create(child, title="自定义")
+        handle = win.modal.create(child, title="自定义")
         runner.pump_frame()
 
         dialog = handle.component
@@ -227,16 +227,16 @@ class TestCreate:
 
     def test_create_forwards_dialog_kwargs(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        handle = win.dialog.create(
+        handle = win.modal.create(
             Text(text="内容"),
-            dialog_width=500,
-            show_close_button=False,
+            panel_width=500,
+            closable=False,
         )
         runner.pump_frame()
 
         dialog = handle.component
-        assert dialog.effective_dialog_width == 500
-        assert dialog.show_close_button is False
+        assert dialog.effective_panel_width == 500
+        assert dialog.closable is False
 
 
 class TestAutoDestroy:
@@ -250,7 +250,7 @@ class TestAutoDestroy:
             return 1
 
         monkeypatch.setattr(win.timer_manager, "set_timer", fake_set_timer)
-        handle = win.dialog.success("完成")
+        handle = win.modal.success("完成")
         runner.pump_frame()
 
         dialog = handle.component
@@ -268,7 +268,7 @@ class TestCommandParity:
 
     def test_info_auto_mounts_into_modal_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        handle = win.dialog.info("内容", title="提示")
+        handle = win.modal.info("内容", title="提示")
         runner.pump_frame()
 
         dialog = handle.component
@@ -284,23 +284,24 @@ class TestCommandParity:
     @pytest.mark.parametrize(
         "method,expected",
         [
-            ("info", DialogType.INFO),
-            ("confirm", DialogType.CONFIRM),
+            ("info", ModalType.INFO),
+            ("confirm", ModalType.CONFIRM),
         ],
     )
     def test_command_types(self, headless_runner, method, expected):
         win, runner = _make_window(headless_runner)
-        handle = getattr(win.dialog, method)("c", title="t")
+        handle = getattr(win.modal, method)("c", title="t")
         runner.pump_frame()
-        assert handle.component.dialog_type is expected
+        assert handle.component.type is expected
 
     def test_on_close_fires_on_hide(self, headless_runner):
         win, runner = _make_window(headless_runner)
         closed = []
-        dialog = win.dialog.info("c", title="t", on_close=lambda: closed.append(1)).component
+        dialog = win.modal.info("c", title="t", after_open_change=lambda is_open: closed.append(1) if not is_open else None).component
         runner.pump_frame()
 
         dialog.hide()
+        dialog._on_animation_settled(False)
         assert closed == [1]
         assert dialog._visible is False
 
@@ -314,11 +315,12 @@ class TestCommandParity:
             return 1
 
         monkeypatch.setattr(win.timer_manager, "set_timer", fake_set_timer)
-        handle = win.dialog.info("c", title="t")
+        handle = win.modal.info("c", title="t")
         dialog = handle.component
         runner.pump_frame()
 
         handle.close()
+        dialog._on_animation_settled(False)
         assert dialog._visible is False
         assert handle.is_adopted is False
         assert captured["interval_ms"] == COMMAND_DESTROY_DELAY_MS
@@ -336,10 +338,11 @@ class TestCommandParity:
             return 1
 
         monkeypatch.setattr(win.timer_manager, "set_timer", fake_set_timer)
-        dialog = win.dialog.info("c", title="t").component
+        dialog = win.modal.info("c", title="t").component
         runner.pump_frame()
 
         dialog.hide()
+        dialog._on_animation_settled(False)
         dialog.show()
         captured["callback"]()
 
@@ -349,7 +352,7 @@ class TestCommandParity:
 
     def test_destroy_is_idempotent(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        dialog = win.dialog.info("c", title="t").component
+        dialog = win.modal.info("c", title="t").component
         runner.pump_frame()
 
         dialog.hide()

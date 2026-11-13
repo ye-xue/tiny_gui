@@ -8,7 +8,7 @@
   * 布局帧由渲染器全量标记（mark_all_layers_dirty）
   * 结构变化（浮层增/删）由声明列表驱动渲染器收敛
   * 绘制期间（_painting）的请求挂起且脏标记仍上报渲染器
-- 动画帧逐帧失效：直接 Animatable 组件（Spinner/Progress/Message/Modal 淡入淡出/
+- 动画帧逐帧失效：直接 Animatable 组件（Spin/Progress/Message/Modal 淡入淡出/
   Scrollbar 淡出）必须在 on_animation_frame / 动画 listener 中调用 request_repaint()
   标脏所在视觉组，否则帧循环空转、视觉冻结（回归：demo_loading 仅在滚动时动画、
   dialog 只在悬浮划过的位置显示碎片）
@@ -29,7 +29,7 @@ from tiny_gui.ui import (
     Select,
     SimpleLoading,
     SizedBox,
-    Spinner,
+    Spin,
     Text,
     Tooltip,
     Transform,
@@ -322,7 +322,7 @@ class TestAnimationFrameInvalidation:
     @pytest.mark.parametrize(
         "factory",
         [
-            pytest.param(lambda: Spinner(size=30), id="spinner"),
+            pytest.param(lambda: Spin(size=30), id="spinner"),
             pytest.param(lambda: SimpleLoading(size=30), id="simple-loading"),
             pytest.param(lambda: DotLoading(size=30), id="dot-loading"),
         ],
@@ -361,7 +361,7 @@ class TestAnimationFrameInvalidation:
         runner = headless_runner(win)
         runner.pump_frame()
 
-        win.message.show("hello", duration=100.0)
+        win.message.open("hello", duration=100.0)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
         layer = _token_of(win, win.message.view)
         assert layer is not None
@@ -384,7 +384,7 @@ class TestAnimationFrameInvalidation:
         runner = headless_runner(win)
         runner.pump_frame()
 
-        win.message.show("hello", duration=100.0)
+        win.message.open("hello", duration=100.0)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
         layer = _token_of(win, win.message.view)
 
@@ -409,14 +409,14 @@ class TestAnimationFrameInvalidation:
         runner = headless_runner(win)
         runner.pump_frame()
 
-        win.message.show("hello", duration=100.0)
+        win.message.open("hello", duration=100.0)
         runner.pump_frame()  # 布局帧：创建消息 + 启动入场动画
         msg = win.message.active_messages[0]
         layer = _token_of(win, win.message.view)
         # 入场动画直接置为完成态（聚焦退出动画本身，reverse 从当前进度反向）
         msg.anim_ctrl._elapsed = msg.anim_ctrl._duration
 
-        win.message.close_message(msg.id)
+        win.message.destroy(msg.id)
         assert msg in win.message.active_messages  # 退出动画期间保留，不立即消失
 
         renderer.dirty_marks.clear()
@@ -521,7 +521,7 @@ class TestTooltipBubbleLayerInvalidation:
 
     def test_show_update_marks_and_paints_bubble_layer(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=320, height=240)
-        tooltip = Tooltip(content="第一条提示文字")
+        tooltip = Tooltip(title="第一条提示文字")
         win = Window(title="tip", width=320, height=240, child=tooltip, renderer=renderer)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -534,7 +534,7 @@ class TestTooltipBubbleLayerInvalidation:
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()
-        tooltip.content = "第二条提示文字"
+        tooltip.title = "第二条提示文字"
         tooltip.show(140, 160)  # 可见期间更新：必须标脏气泡浮层
         runner.pump_frame()
 
@@ -544,7 +544,7 @@ class TestTooltipBubbleLayerInvalidation:
 
     def test_hide_removes_bubble_layer(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=320, height=240)
-        tooltip = Tooltip(content="提示文字")
+        tooltip = Tooltip(title="提示文字")
         win = Window(title="tip", width=320, height=240, child=tooltip, renderer=renderer)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -564,7 +564,7 @@ class TestTooltipBubbleLayerInvalidation:
         long1 = "中华人民共和国北京市海淀区中关村大街一号院"
         long2 = "上海市浦东新区世纪大道某某某某号大厦"
         renderer = LayeredHeadlessRenderer(width=400, height=300)
-        select = Select(options=[long1, long2, "短选项"])
+        select = Select(options=[{"label": long1, "value": long1}, {"label": long2, "value": long2}, {"label": '短选项', "value": '短选项'}])
         win = Window(title="select", width=400, height=300, children=[select], renderer=renderer)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -582,7 +582,7 @@ class TestTooltipBubbleLayerInvalidation:
         )
         tooltip = select._option_tooltip
         assert tooltip._visible_tooltip is True
-        assert tooltip.content == long1
+        assert tooltip.title == long1
         runner.pump_frame()
         bubble = tooltip._overlay
         assert bubble is not None
@@ -597,7 +597,7 @@ class TestTooltipBubbleLayerInvalidation:
             int(panel.y + list_view.offset_y + item_height + item_height // 2),
         )
         assert select._hovered_index == 1
-        assert tooltip.content == long2
+        assert tooltip.title == long2
         runner.pump_frame()
 
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
@@ -633,7 +633,7 @@ class TestOverlayProxyDirtyBounds:
 
     def test_tooltip_move_marks_dirty_rect_covering_old_and_new_bubble(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=400, height=300)
-        tooltip = Tooltip(content="提示文字")
+        tooltip = Tooltip(title="提示文字")
         win = Window(title="tip", width=400, height=300, child=tooltip, renderer=renderer)
         runner = headless_runner(win)
         runner.pump_frame()

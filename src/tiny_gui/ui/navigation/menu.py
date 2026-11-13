@@ -101,14 +101,82 @@ class Menu(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    mode = reactive_attr(default=MenuMode.VERTICAL, invalidates="layout", enum=MenuMode)
-    active_key = reactive_attr(default="", invalidates="repaint")
-    collapsed = reactive_attr(default=False, invalidates="layout")
-    label = reactive_attr(default="", invalidates=None)
-    icon = reactive_attr(default="", invalidates=None)
-    disabled = reactive_attr(default=False, invalidates=None)
-    divided = reactive_attr(default=False, invalidates=None)
-    collapsed_width: float = reactive_attr(default=64, invalidates="layout")
+    mode = reactive_attr(default=MenuMode.INLINE, invalidates="layout", enum=MenuMode)
+    inline_collapsed = reactive_attr(default=False, invalidates="layout")
+    # selected_keys/open_keys 保留手写 property：单选取限制 / 稳定 key 校验 / 用户通知
+    _selected_keys: List[str]
+    _open_keys: List[str]
+    _collapsed_width: float
+
+    @property
+    def selected_keys(self) -> List[str]:
+        """选中 key 列表（最多 1 项）。"""
+        return list(self._selected_keys)
+
+    @selected_keys.setter
+    def selected_keys(self, value: Optional[List[str]]):
+        keys = list(dict.fromkeys(value or []))
+        if len(keys) > 1:
+            raise ValueError("Menu.selected_keys 最多只能包含 1 个 key")
+        known = {item.key for item in self._all_items(self._items)}
+        unknown = [key for key in keys if key not in known]
+        if unknown:
+            raise ValueError(f"Menu.selected_keys 包含未知 key: {unknown}")
+        self._selected_keys = keys
+        self.request_repaint()
+
+    @property
+    def open_keys(self) -> List[str]:
+        """展开的子菜单 key 列表。"""
+        return list(self._open_keys)
+
+    @open_keys.setter
+    def open_keys(self, value: Optional[List[str]]):
+        keys = list(dict.fromkeys(value or []))
+        known = {item.key for item in self._all_items(self._items)}
+        unknown = [key for key in keys if key not in known]
+        if unknown:
+            raise ValueError(f"Menu.open_keys 包含未知 key: {unknown}")
+        self._open_keys = keys
+        self.request_layout()
+
+    @property
+    def on_select(self):
+        return self._on_select
+
+    @on_select.setter
+    def on_select(self, value):
+        self._on_select = value
+
+    @property
+    def on_open_change(self):
+        return self._on_open_change
+
+    @on_open_change.setter
+    def on_open_change(self, value):
+        self._on_open_change = value
+
+    @property
+    def collapsed_width(self) -> float:
+        return self._collapsed_width
+
+    @collapsed_width.setter
+    def collapsed_width(self, value: float):
+        self._collapsed_width = float(value)
+        self.request_layout()
+
+    def _all_items(self, items: Optional[List[MenuItem]] = None, depth: int = 0, path: Tuple[str, ...] = ()) -> List[MenuItem]:
+        result = []
+        for item in items or []:
+            result.append(item)
+            if item.children:
+                result.extend(self._all_items(item.children, depth + 1))
+        return result
+
+    @property
+    def active_key(self) -> str:
+        """兼容只读查询：当前选中 key 或空串。"""
+        return self._selected_keys[0] if self._selected_keys else ""
 
     # items/data/show_icon 保留手写 property：
     # setter 含列表归一化（value or []）/ bool() 归一化
@@ -147,100 +215,76 @@ class Menu(Component):
 
     def __init__(
         self,
-        label: str = "",
-        icon: str = "",
-        key: str = "",
-        children: Optional[List["Menu"]] = None,
         items: Optional[List[MenuItem]] = None,
-        data: Optional[List[dict]] = None,
-        disabled: bool = False,
-        divided: bool = False,
-        mode: Union[MenuMode, str] = MenuMode.VERTICAL,
-        active_key: str = "",
-        collapsed: bool = False,
+        mode: Union[MenuMode, str] = MenuMode.INLINE,
+        selected_keys: Optional[List[str]] = None,
+        open_keys: Optional[List[str]] = None,
+        inline_collapsed: bool = False,
         collapsed_width: float = 64,
         show_icon: bool = True,
-        on_select: Optional[Callable[[str], None]] = None,
-        on_open_change: Optional[Callable[[str, bool], None]] = None,
+        on_select: Optional[Callable] = None,
+        on_open_change: Optional[Callable] = None,
         **kwargs,
     ):
         """
         Args:
-            label: 菜单项标签文字
-            icon: 菜单项图标（字符串 emoji/unicode，或 Icon / Svg 组件实例——
-                组件图标按槽位正方形布局绘制，颜色随菜单项状态：选中/悬停 primary、
-                正常 text、禁用 text_disabled）
-            key: 菜单项唯一标识
-            children: 子菜单列表（Menu 嵌套）
-            items: MenuItem 对象列表
-            data: 字典数据列表（自动转换为 MenuItem）
-            disabled: 是否禁用
-            divided: 是否显示分割线
-            mode: 菜单模式（MenuMode.VERTICAL / HORIZONTAL / INLINE）
-            active_key: 当前激活项的 key
-            collapsed: 是否折叠（仅垂直模式有效）
-            collapsed_width: 折叠后的宽度
-            show_icon: 是否显示菜单项图标（False 时不渲染图标，布局按纯文字计算，不为图标预留空间）
-            on_select: 选中菜单项的回调，接收 key
-            on_open_change: 展开/折叠子菜单的回调，接收 key 和展开状态
-            **kwargs: 基类 Component 参数（如 key, id, on_click 等）
+            items: MenuItem 列表（仅此一种数据入口；字典用 MenuItem.from_list 转换）
+            mode: 菜单模式（horizontal / inline）
+            selected_keys: 选中 key 列表（最多 1 项）
+            open_keys: 展开的子菜单 key 列表
+            inline_collapsed: inline 模式是否收起为图标栏
+            collapsed_width: 收起后的宽度
+            show_icon: 是否显示菜单项图标
+            on_select: 选中回调，接收 info（key / selected_keys / key_path / event）
+            on_open_change: 展开回调，接收最新 open_keys 列表
+            **kwargs: 基类 Component 参数
         """
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._hovered_key: Optional[str] = None
-        self._menu_key = key
         self._on_select = on_select
         self._on_open_change = on_open_change
+        self._selected_keys = []
+        self._open_keys = []
+        self._collapsed_width = float(collapsed_width)
+        self._items = []
         # 水平模式弹出子菜单浮层状态
         self._popup_open = False
         self._overlay: Optional[MenuPanelController] = None
 
-        # _children 覆盖基类实例属性（组合式子组件管理，与基类 _children 冲突故直接赋值）
-        self._children = list(children) if children else []
-
         # property 参数走 setter
-        self.label = label
-        self.icon = icon
-        self.disabled = disabled
-        self.divided = divided
-        self.collapsed_width = collapsed_width
         self.show_icon = show_icon
+        self.inline_collapsed_width = collapsed_width
         self.mode = self.convert_enum(mode, MenuMode)
-        self.active_key = active_key
-        self.collapsed = collapsed
+        self.inline_collapsed = inline_collapsed
 
-        if items is not None:
-            self._items = items
-        elif data is not None:
-            self._items = MenuItem.from_list(data)
-        elif self._children:
-            self._items = [c._to_menu_item() for c in self._children if isinstance(c, Menu)]
-        else:
-            self._items = []
+        seen = set()
+
+        def validate(entries: List[MenuItem]):
+            for entry in entries:
+                if not entry.key:
+                    raise ValueError("MenuItem 必须提供非空 key")
+                if entry.key in seen:
+                    raise ValueError(f"MenuItem key 重复: {entry.key!r}")
+                seen.add(entry.key)
+                if entry.children:
+                    validate(entry.children)
+
+        validate(items or [])
+        self._items = items or []
+        self.selected_keys = selected_keys or []
+        self.open_keys = open_keys or []
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
-    def _to_menu_item(self) -> MenuItem:
-        child_items = None
-        if self._children:
-            child_items = [c._to_menu_item() for c in self._children if isinstance(c, Menu)]
-        return MenuItem(
-            key=self._menu_key,
-            label=self.label,
-            icon=self.icon,
-            children=child_items,
-            disabled=self.disabled,
-            divided=self.divided,
-        )
-
     def _flatten_visible_items(self, items: Optional[List[MenuItem]] = None, depth: int = 0) -> List[Tuple[MenuItem, int]]:
         result = []
         for item in items or self._items:
             result.append((item, depth))
-            if self.mode == MenuMode.INLINE and item.expanded and item.children:
+            if self.mode == MenuMode.INLINE and item.key in self._open_keys and item.children:
                 result.extend(self._flatten_visible_items(item.children, depth + 1))
         return result
 
@@ -401,15 +445,9 @@ class Menu(Component):
             return
 
         if item.children and self.mode == MenuMode.INLINE:
-            item.expanded = not item.expanded
-            if self._on_open_change:
-                self._on_open_change(item.key, item.expanded)
-            self.request_layout()
-            self.request_repaint()
+            self._toggle_open_key(item.key)
         else:
-            self.active_key = item.key
-            if self._on_select:
-                self._on_select(item.key)
+            self._select_key(item.key, event)
             self.request_repaint()
 
     def _global_wheel_target(self) -> Optional[Component]:
@@ -464,8 +502,8 @@ class Menu(Component):
             else:
                 total_w = _BAR_PAD_X * 2
             return (total_w, self._get_item_height())
-        if self.collapsed:
-            return (self.collapsed_width, self._get_total_height())
+        if self.inline_collapsed:
+            return (self.inline_collapsed_width, self._get_total_height())
         else:
             return (240, self._get_total_height())
 
@@ -584,8 +622,10 @@ class Menu(Component):
             placement,
             dismiss_on_outside_click=True,
         )
+        if item.key not in self._open_keys:
+            self._open_keys.append(item.key)
         if self._on_open_change:
-            self._on_open_change(item.key, True)
+            self._on_open_change(list(self._open_keys))
         self.request_repaint()
 
     def _close_popup(self):
@@ -604,8 +644,10 @@ class Menu(Component):
         if controller is not None:
             controller.close_all()
         self._hovered_key = None
-        if root_item_key and self._on_open_change:
-            self._on_open_change(root_item_key, False)
+        if root_item_key and root_item_key in self._open_keys:
+            self._open_keys.remove(root_item_key)
+            if self._on_open_change:
+                self._on_open_change(list(self._open_keys))
         self.request_repaint()
 
     # ==================== MenuPanelHost 协议 ====================
@@ -637,8 +679,8 @@ class Menu(Component):
     def menu_on_panel_leave(self, panel: "MenuPanel", x: float, y: float) -> None:
         self._on_panel_leave(panel, x, y)
 
-    def menu_select_leaf(self, key: str) -> None:
-        self._select_leaf(key)
+    def menu_select_leaf(self, key: str, event=None) -> None:
+        self._select_key(key, event)
 
     def menu_close_panels(self) -> None:
         self._close_popup()
@@ -706,13 +748,51 @@ class Menu(Component):
             return
         self._close_popup()
 
-    def _select_leaf(self, key: str):
-        """选中叶子项（水平菜单栏与弹层面板通用）"""
-        self.active_key = key
-        self._close_popup()
+    def _select_key(self, key: str, event=None):
+        if self._selected_keys == [key]:
+            return
+        self._selected_keys = [key]
         if self._on_select:
-            self._on_select(key)
+            self._on_select(
+                {
+                    "key": key,
+                    "selected_keys": [key],
+                    "key_path": self._key_path(key),
+                    "event": event,
+                }
+            )
+        self._close_popup()
         self.request_repaint()
+
+    def _key_path(self, key: str) -> List[str]:
+        path: List[str] = []
+
+        def walk(entries: List[MenuItem], trail: List[str]) -> bool:
+            for entry in entries:
+                current = trail + [entry.key]
+                if entry.key == key:
+                    path.extend(current)
+                    return True
+                if entry.children and walk(entry.children, current):
+                    return True
+            return False
+
+        walk(self._items, [])
+        return path
+
+    def _toggle_open_key(self, key: str):
+        if key in self._open_keys:
+            self._open_keys = [k for k in self._open_keys if k != key]
+        else:
+            self._open_keys = self._open_keys + [key]
+        if self._on_open_change:
+            self._on_open_change(list(self._open_keys))
+        self.request_layout()
+        self.request_repaint()
+
+    def _select_leaf(self, key: str, event=None):
+        """选中叶子项（水平菜单栏与弹层面板通用）"""
+        self._select_key(key, event)
 
     def _render_horizontal(self, context: IGraphicsContext):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
@@ -732,7 +812,7 @@ class Menu(Component):
         active_font = Font(size=font_size, weight=500)
 
         for item, bx, bw in self._get_bar_layout():
-            is_active = item.key == self.active_key or self._is_ancestor_of_active(item)
+            is_active = item.key in self._selected_keys or self._is_ancestor_of_active(item)
             controller = self._overlay
             root_panel = controller.root_panel if controller is not None else None
             is_open = (
@@ -828,7 +908,7 @@ class Menu(Component):
                 y_offset += item_h
                 continue
 
-            is_active = item.key == self.active_key
+            is_active = item.key in self._selected_keys
             is_ancestor_active = not is_active and self._is_ancestor_of_active(item)
             is_hovered = item.key == self._hovered_key
 
@@ -863,15 +943,15 @@ class Menu(Component):
 
             # 缩进：base-level-padding=20, level-padding=20
             indent: float = depth * 20 + 20
-            if self.collapsed:
-                indent = (self.collapsed_width - 16) / 2
+            if self.inline_collapsed:
+                indent = (self.inline_collapsed_width - 16) / 2
 
             if is_active:
                 use_font = active_font
             else:
                 use_font = font
 
-            if self.collapsed and item.icon and self._show_icon:
+            if self.inline_collapsed and item.icon and self._show_icon:
                 self._render_menu_icon(
                     context,
                     item.icon,
@@ -882,7 +962,7 @@ class Menu(Component):
                     use_font,
                     color_obj,
                 )
-            elif self.collapsed:
+            elif self.inline_collapsed:
                 label_rect = Rect(
                     indent - 4,
                     iy + (item_h - theme_manager.current_theme.font_size_base) / 2,
@@ -919,11 +999,11 @@ class Menu(Component):
                 if item.children and self.mode == MenuMode.INLINE:
                     arrow_s = 12
                     arrow_color = theme_manager.current_theme.text
-                    arrow_factory = Down if item.expanded else Right
+                    arrow_factory = Down if item.key in self._open_keys else Right
                     paint_glyph_cached(
                         context,
                         self,
-                        ("inline-arrow", item.expanded),
+                        ("inline-arrow", item.key in self._open_keys),
                         lambda: arrow_factory(size=arrow_s, color=arrow_color),
                         self.width - 20,
                         y_offset + (item_h - arrow_s) / 2,

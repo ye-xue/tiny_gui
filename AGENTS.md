@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-10（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）
+> 最后校验：2026-11-13（tiny_gui 0.11.0；公共 API 向 Ant Design 收敛 + disabled/Event 回调契约）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -194,7 +194,7 @@
 #### 状态色与语义色纪律
 
 - **AntD map roles**：每个语义色 X 使用 `X` / `X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`；`primary_bg` = AntD `colorPrimaryBg`（暗色 = `primary_border`）。自定义 `color=` 用 `make_variants(base, theme=...)` 按同一 AntD 色板派生。
-- **组件状态矩阵**（Button/Tag/Alert/Select/Menu/Tree/Tabs/Pagination/Checkbox/Radio/Switch/Slider/Input/DatePicker/Message/Notification/Dialog）见 [GUIDE §6.3](docs/GUIDE_implementation_patterns.md#63-组件状态矩阵新增改组件必须遵循) 与 ADR 0006；**新增/改组件必须遵循**。Button 状态色统一走 `button_colors`，Tag/Alert 同理，组件内不拼 token 名。
+- **组件状态矩阵**（Button/Tag/Alert/Select/Menu/Tree/Tabs/Pagination/Checkbox/Radio/Switch/Slider/Input/DatePicker/Message/Notification/Modal）见 [GUIDE §6.3](docs/GUIDE_implementation_patterns.md#63-组件状态矩阵新增改组件必须遵循) 与 ADR 0006；**新增/改组件必须遵循**。Button 状态色统一走 `button_colors`，Tag/Alert 同理，组件内不拼 token 名。
 - **语义色只表达状态与意图**：一屏主操作至多一个 `primary`（其余 `default`/`plain`）；红色仅表达危险/破坏性操作；同级指标统一字号与颜色；多色只用于「类型展示」或由数据状态决定；中性文本用默认 `Text`（`text`），`type="info"` 留给信息提示。
 
 #### 排版令牌
@@ -321,7 +321,7 @@ AnimationController.forward() → AnimationManager.register()
 - 属性 setter 驱动的动画（`AnimatedProps` / `Collapse` 等）不受此约束：子组件 setter 已自动失效。
 - 时序保证（无自激循环）：TRANSIENT 阶段 `_painting=True` → `request_repaint_from` 只 `mark_layer_dirty` + `_pending_repaint=True`，不立即 invalidate；下一帧仍由 WM_TIMER 单通道驱动。
 - 淡出收尾帧：最后一帧 `visible` 已转 False，但 `paint_layers` 对「隐藏但 `should_paint_layer` 为真」的浮层组仍绘制一次——这是清空表面、避免残影的收尾帧，不能跳过。
-- 已接入：`Spinner` / `SimpleLoading` / `DotLoading`、`Progress`（indeterminate）、`Message` 入场、`_AnimatedOverlayBase`（Modal/Dialog/Drawer）、`Scrollbar` 自动隐藏淡出。
+- 已接入：`Spin` / `SimpleLoading` / `DotLoading`、`Progress`（indeterminate）、`Message` 入场、`_AnimatedOverlayBase`（ModalMask/Modal/Drawer）、`Scrollbar` 自动隐藏淡出。
 
 > 分层渲染与脏区细节见 [GUIDE_rendering.md](docs/GUIDE_rendering.md)；动画教程见 [GUIDE_animation.md](docs/GUIDE_animation.md)。
 
@@ -382,7 +382,7 @@ Windows 消息循环 → window_proc(hwnd, msg, ...)
 
 | 层面 | 机制 | 适用场景 |
 |:---|:---|:---|
-| **hit-testing** | 重写 `find_component_at` 返回自身 | Loading 遮罩、Modal 蒙层、禁用区域 |
+| **hit-testing** | 重写 `find_component_at` 返回自身 | Spin 遮罩、Modal 蒙层、禁用区域 |
 | **事件传播** | `on(capture=True)` + `stop_propagation()` | 全局快捷键、事件委托、条件性拦截 |
 
 **关键规则：**
@@ -421,7 +421,7 @@ Windows 消息循环 → window_proc(hwnd, msg, ...)
 ```python
 # 浮层内部事件沿 logical_parent 冒泡回页面
 page.on(EventType.MOUSE_DOWN, handler)      # 页面声明处
-page.add_child(Dialog(...))                 # 声明在 page 里
+page.add_child(Modal(...))                  # 声明在 page 里
 dialog.show()                               # adopt 后 parent=modal 层，logical_parent=page
 ```
 
@@ -430,10 +430,10 @@ dialog.show()                               # adopt 后 parent=modal 层，logic
 判断标准：**框架代码是否需要读取该属性？**
 "框架读 → 基类管；框架不读但多组件共享 → 通用规范；框架不读且组件独有 → 私有参数"。
 
-- **Layer 1（基类管理）**：`key` / `id` / `renderer` / `offset_x, offset_y` / `x, y` / `width, height` / `visible` / `enabled` / `parent, _children` / `_position_dirty` / `on_click` 等事件回调。基类参数必须精简，只放框架需要读取的属性。
+- **Layer 1（基类管理）**：`key` / `id` / `renderer` / `offset_x, offset_y` / `x, y` / `width, height` / `visible` / `disabled` / `parent, _children` / `_position_dirty` / `on_click` 等事件回调。基类参数必须精简，只放框架需要读取的属性。
 - **Layer 2（子类管理，统一规范）**：
   - 样式覆盖参数：`type` / `size` / `color` / `font_size` / `border_radius` / `height`，默认 `None`（= 用主题 token 或共享 metrics）。
-  - 行为参数：`on_change` / `on_close` / `child` / `children` / `items`，有明确默认值。
+  - 行为参数：`on_change` / `on_close` / `child` / `children` / `items`，有明确默认值；所有回调参数在运行期可赋值、替换、置 `None`（内部始终读取当前值）。
 - **Layer 3（组件私有）**：布局私有（`padding`/`spacing`/`margin`/对齐等）、内容私有（`text`/`placeholder`/`checked`/`value` 等）、外观私有（`only_text`/`round`/`plain` 等）。
 
 **关键规则：**
@@ -442,8 +442,8 @@ dialog.show()                               # adopt 后 parent=modal 层，logic
 - 子类通过 `super().__init__(**kwargs)` 调用基类，**禁止将业务参数传给基类**。
 - 构造器参数顺序：基类参数（`key`/`id`）→ 通用参数（`text`/`type`/`size`）→ 样式覆盖 → 私有 → 行为 → 子组件（`child`/`children`/`items` 最后）。
 - 样式参数默认值一律 `None`，由 property 从主题 token / 共享 metrics 取；禁止硬编码。
-- `enabled` 用基类属性，子类不重复定义 `_enabled`；同理不重复定义 `visible`。
-- **表单绑定值命名**：任意值绑定统一 `value`（`Input` / `Select` / `CheckboxGroup` / `RadioGroup` / `Slider` / `Rate` / `DatePicker` / `TimePicker` / `DateTimePicker` / `Transfer`）；布尔勾选状态统一 `checked`（`Checkbox` / `Radio` / `Switch`）；纯展示文本用 `text`（`Text` / `Button` / `Tag` 等）。禁止组件自造 `text` / `value` 混用名。
+- `disabled` 用基类属性（默认 `False`），`enabled` 是只读取反查询；子类不重复定义 `_disabled`/`_enabled`；同理不重复定义 `visible`。
+- **表单绑定值命名**：任意值绑定统一 `value`（`Input` / `Select` / `CheckboxGroup` / `RadioGroup` / `Slider` / `Rate` / `DatePicker` / `TimePicker` / `DateTimePicker`）；布尔勾选状态统一 `checked`（`Checkbox` / `Radio` / `Switch`）；纯展示文本用 `text`（`Text` / `Button` / `Tag` 等）。明确语义的子集参数可自描述命名（`Transfer.target_keys` / `Progress.percent` / `Badge.count` / 表格 `data_source`），但不得为同一语义另造 `text`/`value` 混用名。
 
 > 三层参数完整表、`Button` 构造器示例见
 > [GUIDE_implementation_patterns.md §10](docs/GUIDE_implementation_patterns.md#10-参数三层定义示例)。
@@ -453,13 +453,13 @@ dialog.show()                               # adopt 后 parent=modal 层，logic
 组件属性分两类：**声明式属性**（`reactive_attr`，首选）与**手写 property**（含额外逻辑时保留）。两类都由框架统一处理响应式绑定，构造器中直接赋值即可。
 
 - **声明式属性**：`ui/attributes.py` 的 `reactive_attr` 把「相等守卫 / 枚举转换 / 失效通知 / 响应式绑定」移进 descriptor；构造器在 `super().__init__()` 之后直接赋值，**无需前置字段初始化**。惰性存储、响应式绑定、运行时静态值 ⇄ getter 切换语义与手写 property 一致。
-- **手写 property 保留场景**：setter 含缓存清理（`Text.text`）、子组件重建/条件构造（`Tag.closable`、`Select.value`）、钳制/校验（`Progress.value`）、回调/多字段联动（`Carousel.interval`）、getter 为计算默认值（`effective_xxx`）、只读派生/代理（`Text.is_truncated`、`Dialog.visible`）。
+- **手写 property 保留场景**：setter 含缓存清理（`Text.text`）、子组件重建/条件构造（`Tag.closable`、`Select.value`）、钳制/校验（`Progress.percent`）、回调/多字段联动（`Carousel.interval`）、getter 为计算默认值（`effective_xxx`）、只读派生/代理（`Text.is_truncated`、`Modal.visible`）。
 
 **手写 property 的依赖字段初始化位置：**
 
 - 若 setter 在相等守卫中读取私有字段（`if self._x == value`），该字段必须在**第一次 setter 调用之前**初始化。
 - **禁止 `super().__init__()` 之前初始化**；统一放在 `super().__init__()` 之后、相关 setter 调用之前，并注释说明哪个 setter 依赖它。
-- **唯一例外**：基类 `Component.__init__` 的 kwargs 循环会在 `super().__init__()` 期间调用同名 property setter（如 `Window` 的 `title/width/height`、`Dialog` 的 `visible`、picker 虚拟钩子），此时必须前置初始化并注释原因。
+- **唯一例外**：基类 `Component.__init__` 的 kwargs 循环会在 `super().__init__()` 期间调用同名 property setter（如 `Window` 的 `title/width/height`、`Modal` 的 `visible`、picker 虚拟钩子），此时必须前置初始化并注释原因。
 
 **赋值顺序与合法例外：**
 
@@ -572,7 +572,7 @@ handle = window.show_overlay(panel2, layer="popover", owner=page)
 | 宿主/句柄 | `release`（= `handle.close()`） | 出层并隐藏，实例与层保留 |
 | 宿主/句柄 | `dispose`（= `handle.dispose()`） | 摘层 + 卸载（终态） |
 | 状态 | `handle.is_open` / `handle.is_adopted` | 组件可见（含退出动画帧）/ 仍在宿主层内 |
-| Message | `window.message.close(id 或 MessageItem)` / `close_message(id)` | 移除一条消息（不是出层；视图不提供该策略方法；`close_message` 为按 id 兼容入口） |
+| Message | `window.message.destroy(id 或 MessageItem)` / `destroy()` | 移除指定条目 / 清空全部（不是出层；视图不提供该策略方法） |
 
 - **组件级 `hide()` ≠ 句柄级 `close()`**：前者只切可见性，条目仍在层内（`is_adopted=True`）；
   后者 release，出层但保留实例与层。
@@ -596,13 +596,13 @@ handle = window.show_overlay(panel2, layer="popover", owner=page)
 #### 13.4 服务（window 级）
 
 ```python
-window.message.success("保存成功")          # message（队列/时长/上限）
-window.notification.notify(title="完成")     # notification（角落堆叠）
+window.message.success("保存成功")          # message（时长/上限策略）
+window.notification.open(title="完成")       # notification（角落堆叠）
 window.loading.show("加载中"); window.loading.hide()   # 引用计数，默认阻塞交互（blocking=False 穿透）
-window.dialog.confirm("确认删除？", on_confirm=fn)      # modal 层 + 回调
-window.dialog.success("保存成功")                       # info/success/warning/error/create
-window.modal.show(child=panel)                          # 裸模态（关闭后自动销毁）
-window.drawer.open(child=panel, direction="right")      # 抽屉（modal 层）
+window.modal.confirm("确认删除？", on_ok=fn)            # modal 层完整确认框
+window.modal.success("保存成功")                        # info/success/warning/error/create
+window.modal_mask.show(child=panel)                     # 裸模态遮罩（关闭后自动销毁）
+window.drawer.open(child=panel, placement="right")      # 抽屉（modal 层）
 window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复用
 ```
 
@@ -610,19 +610,19 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 - 服务创建的条目就是宿主命名层里的普通组件，与自定义浮层共享插入序 z 序
   （后触发的服务条目在上，message / notification 可互相覆盖）。
 - **三族返回/关闭契约**：条目族（`message` / `notification`）打开返回 id / 条目，
-  关闭用 `close(...)` / `clear()`；单例族（`loading` / `fullscreen`）打开返回服务 /
-  组件，关闭用 `hide()` / `exit()`；一次性浮层族（`dialog` / `modal` / `drawer`）
+  关闭用 `destroy(...)` / `destroy()`；单例族（`loading` / `fullscreen`）打开返回服务 /
+  组件，关闭用 `hide()` / `exit()`；一次性浮层族（`modal` / `modal_mask` / `drawer`）
   返回 `OverlayHandle`，关闭后延迟自动销毁。
 - **Message / Notification 采用 service/view 分工**：服务持有队列 / 上限 / 自动关闭定时器
   策略；组件是纯视图（`Message.append_item` / `Notification.add_item` 只做低层增删，
   不调度定时器）。直接使用视图时需自行管理关闭时机。
 - **时长与关闭回调**：`message` / `notification` 的 `duration` 单位为**秒**，`0` 表示
-  不自动关闭；`message.show(..., on_close=...)` 与 `notification.notify(...,
-  on_close=...)` 在条目真正移除后回调一次。`window.message.close(id 或 MessageItem)`
-  返回是否命中，`close_message(id)` 是它的按 id 兼容入口。
+  不自动关闭；`message.open(..., on_close=...)` 与 `notification.open(...,
+  on_close=...)` 在条目真正移除后回调一次。`window.message.destroy(id 或 MessageItem)`
+  返回是否命中；无参数 `destroy()` 清空全部。
 - 条目服务（`message` / `notification` / `loading`）固定窗口级，不提供 `owner`；
   页面级浮层用 `owner=page`；可复用组件内部**禁止**取窗口级服务（`window.message` 等）。
-- **命令式浮层统一返回 `OverlayHandle`**：`window.dialog.*`、`window.modal.show`、
+- **命令式浮层统一返回 `OverlayHandle`**：`window.modal.*`、`window.modal_mask.show`、
   `window.drawer.open` 均返回句柄；组件用 `handle.component`，关闭用 `handle.close()`
   或 `component.hide()`（均触发延迟自动销毁）。`window.fullscreen.enter` 返回
   `Fullscreen` 实例（单实例复用，`exit()` 不销毁）。
@@ -648,13 +648,16 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 
 ### 15. `convert_enum` 字符串转换规则
 
-`convert_enum` 自动把字符串转为枚举值：
+`convert_enum` 自动把字符串转为枚举值，匹配前统一规范化（小写、去 `_`/`-`），因此同一枚举值的大小写与分隔符写法都可用：
 
-| 格式 | 示例 | 说明 |
+| 写法 | 示例（value=`topRight`） | 说明 |
 |:---|:---|:---|
-| 枚举值原样 | `"primary"` | 直接匹配 value |
-| kebab-case | `"top-right"` | 自动转 `top_right` 再匹配 |
-| 大写 | `"PRIMARY"` | 转小写后匹配 |
+| 枚举值原样 | `"topRight"` | 直接匹配 value（AntD 风格 camelCase） |
+| snake_case | `"top_right"` | 去分隔符后匹配 |
+| kebab-case | `"top-right"` | 去分隔符后匹配 |
+| 大写 | `"TOPRIGHT"` / `"TOP_RIGHT"` | 统一小写后匹配 |
+
+组件内的枚举成员仍用 Python 大写命名（`NotificationPosition.TOP_RIGHT`），**不在组件中各写一套转换**。
 
 ### 16. 颜色转换工具方法
 
@@ -681,6 +684,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 - render/layout **只使用 `effective_xxx`**，禁止直接访问枚举映射或私有字段。
 - 具体值 setter 变化时 `request_repaint()` 或 `request_layout()`；具体值 getter 返回 `Optional`，`effective_xxx` 返回确定类型。
 - **禁止定义与基类同名的 `height`/`width` property**；需要用户可配置尺寸时用 `preferred_height` / `preferred_width` 或 `effective_xxx`。
+- **`size` 三档**为 `ComponentSize.SMALL/MEDIUM/LARGE`（值 `small`/`medium`/`large`），默认档是 `MEDIUM`；不保留 `DEFAULT`。`type` 的 `default` 字面值（如 `ButtonType.DEFAULT`）与尺寸档位无关，不得混用。
 
 > 完整示例（Tag 改造前后）与适用范围表见
 > [GUIDE_implementation_patterns.md §17](docs/GUIDE_implementation_patterns.md#17-effective_xxx-完整示例)。
@@ -787,9 +791,11 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 **规则：**
 
 1. **事件注册**优先用构造参数（`on_click=`、`on_change=` 等）或 `component.on(EventType.X, cb)`；捕获阶段拦截用 `capture=True`。
-2. **响应式监听**用模块函数 `on()`：`self.create_effect(on(count, self._on_count_changed, defer=True))`。
-3. 两者互不影响；文档/注释中必须写清指代哪一个。
-4. 事件回调中的异常**不**被 `ErrorBoundary` 捕获（与 Solid 一致），需业务自行处理。
+2. **便捷事件回调统一接收原生 `Event`**：`on_click(event)` / `on_focus(event)` / `on_blur(event)` / `on_hover_enter(event)` 等由基类统一注册转发；业务回调（`on_change` 等）载荷由各组件定义（值是值，不回传 DOM 式 event.target.value）。
+3. **所有回调可更新**：构造时可为 `None`，运行期赋值、替换、再置 `None` 均生效；内部只在触发时读取当前属性，不得缓存旧函数。未识别的 `on_*` 参数在公开边界报 `ValueError`，不得静默忽略。
+4. **响应式监听**用模块函数 `on()`：`self.create_effect(on(count, self._on_count_changed, defer=True))`。
+5. 两者互不影响；文档/注释中必须写清指代哪一个。
+6. 事件回调中的异常**不**被 `ErrorBoundary` 捕获（与 Solid 一致），需业务自行处理。
 
 ### 23. Context 注入与 create_selector 规范
 
@@ -844,19 +850,22 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | 动画逐帧失效 | 直接 `Animatable` 的 `on_animation_frame`（或动画 listener）必须调用 `request_repaint()` 标脏所在视觉组 | §8.5 |
 | 时间单位 | UI 公开参数用秒（无后缀、docstring 标注）；TimerManager/平台用毫秒（`_ms`）；调度边界显式 ×1000 | §8.6 |
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
-| Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 |
-| 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |
-| 表单绑定值命名 | 值绑定统一 `value`，布尔勾选态统一 `checked`，展示文本用 `text` | §10 |
+| Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举；`size` 三档为 `small`/`medium`/`large` | §15、§17 |
+| 禁用状态 | 公开参数是 `disabled=False`（基类唯一状态源），`enabled` 只读取反；子类不另建禁用字段 | §10 |
+| 事件回调 | 便捷事件回调统一接收原生 `Event`；业务 `on_change` 载荷是值；未识别 `on_*` 参数报错 | §22 |
+| 回调可更新 | 回调可构造时为 None、运行期赋值/替换/置 None；内部读取当前值，不缓存旧函数 | §10、§22 |
+| 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`disabled` 用基类属性；样式默认 `None` | §10 |
+| 表单绑定值命名 | 值绑定统一 `value`，布尔勾选态统一 `checked`，展示文本用 `text`；语义子集参数用自描述名（`target_keys`/`percent`/`count`/`data_source`） | §10 |
 | 属性赋值 | 声明式属性直接赋值；手写 property 的依赖字段 super 后初始化（禁 super 前置）；有依赖/条件判断/内建同名的参数直接赋值私有字段 | §11 |
 | Property 定义 | 机械样板属性用 `reactive_attr`（枚举带 `enum=`、Optional/float 显式注解）；含额外逻辑保留手写 property | §12 |
-| 尺寸参数命名 | 用户可配置尺寸用 `preferred_width` / `preferred_height` 或专用名（如 `Dialog(dialog_width=...)`），禁止与基类 `width`/`height` 同名 | §11、§17 |
+| 尺寸参数命名 | 用户可配置尺寸用 `preferred_width` / `preferred_height` 或专用名（如 `Modal(panel_width=...)`），禁止与基类 `width`/`height` 同名 | §11、§17 |
 | 颜色转换 | 用 `Color.from_hex()` / `Color.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
 | 子组件布局 | `layout()` 中必须用 `child.set_bounds_internal(x, y, w, h)`，禁止只设 `offset_x`/`offset_y` | §19 |
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
 | 窗口内容 | 基础内容走 `add_child`/`insert_child`/`replace_child`（落在 `BaseLayer`，无条目）；浮层用 `default_layer` / `layer=` / `Overlay` / `Window.show_overlay()`；z 序 = 条目插入序（后显示者在上），层只提供预设 | §13 |
-| 浮层服务 | 全局反馈用 `window.message` / `notification` / `loading` / `dialog`；页面级浮层传 `owner=page`；可复用组件内禁止取窗口级服务 | §13 |
+| 浮层服务 | 全局反馈用 `window.message` / `notification` / `loading` / `modal` / `modal_mask` / `drawer`；页面级浮层传 `owner=page`；可复用组件内禁止取窗口级服务 | §13 |
 | 多窗口归属 | 组件归属只走 mount 缓存 + 父链；禁止 active/current window 全局；跨窗口 reparent 报错 | §24 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入 | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
@@ -902,21 +911,24 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 **统一导入路径：**
 
 ```python
-from tiny_gui.ui.enums import ComponentType, ComponentSize, DividerDirection
-from tiny_gui.ui import ComponentType, ComponentSize   # 已 re-export
+from tiny_gui.ui.enums import ComponentSize, DividerOrientation, ButtonType
+from tiny_gui.ui import ComponentSize, DividerOrientation, ButtonType   # 已 re-export
 
 # ❌ 已移除：from tiny_gui.theme import ComponentType
 # ❌ 已移除：from tiny_gui.theme.tokens import ComponentSize
+# ❌ 已移除（0.11）：DividerDirection / DialogType / DrawerDirection / StepsDirection 别名
 ```
 
-**重名组件**：顶层 `tiny_gui.Switch` 是控制流组件；需要表单开关时显式导入
-`from tiny_gui.ui import Switch as FormSwitch`（D5：本轮不改名、不做别名迁移）。
+**重名组件**：顶层 `tiny_gui.Switch` 是**表单开关**（与 `tiny_gui.ui.Switch` 相同）；
+控制流 `Switch` 只从 `tiny_gui.ui.control_flow` 导入。
 
 **使用方式：** 组件接受 `Union[Enum, str]`，既支持直接传 Enum（类型安全、IDE 补全），也支持字符串（自动转换）；**避免拼写错误的字符串**。
 
-**内部存储：** 组件内部统一用枚举比较（`self._type == ComponentType.PRIMARY`），**不得用字符串比较**。
+**内部存储：** 组件内部统一用枚举比较（如 `self._type == ButtonType.PRIMARY`），**不得用字符串比较**。
 
-**状态枚举唯一来源：** 状态词（`success` / `warning` / `error` / `info` / `confirm`）统一使用 `ComponentType`；`MessageType` / `DialogType` / `TooltipPosition` / `PopoverPosition` 等旧名只是类型别名（0.8 收敛），新代码直接用 `ComponentType` / `OverlaySide`。
+**状态枚举按领域拆分（0.11）：** 不再用一个 `ComponentType` 兼表所有语义，组件公开参数使用各自领域枚举：
+`ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape`、`TagVariant`、`TextType`、`AlertType`、`ProgressType`、`InputVariant`、`ModalType`、`MessageType`、`AvatarShape`、`DividerOrientation` / `DividerVariant`、`DrawerPlacement`、`StepsOrientation`、`NotificationPosition`、`SortOrder`。
+`ComponentType` 仅为原生扩展（如 `Console`）保留，不得用于新组件参数。枚举成员全部对应已实现能力，不预留未实现取值（如 `MenuMode` 只有 `horizontal`/`inline`，`TriggerMode` 只有 `click`/`hover`）。
 
 **扩展新枚举：**
 
@@ -929,10 +941,10 @@ from tiny_gui.ui import ComponentType, ComponentSize   # 已 re-export
 **尺寸与语义色解析：**
 
 - 尺寸映射统一在 `ui/_metrics.py`（`control_metrics` / `text_metrics` / `tag_metrics` 等，按当前 `Theme` 实例缓存）；组件**不得**维护私有 `_SIZE_CONFIG`。
-- 组件颜色统一在 `ui/_component_tokens.py`（`button_colors` / `tag_colors` / `alert_colors` 等 resolver）；`ui/_semantic_colors.py` 只负责基色 / 类型 / 自定义色变体解析（`resolve_color` / `type_token` / `make_variants`）。组件**不得**维护 `_TYPE_PREFIX`、`ComponentType → 颜色` 映射表，也不得直接读取 Map token。
+- 组件颜色统一在 `ui/_component_tokens.py`（`button_colors(theme, color, variant, custom_color)` / `tag_colors(...)` / `alert_colors(...)` 等 resolver）；`ui/_semantic_colors.py` 只负责基色 / 类型 / 自定义色变体解析（`resolve_color` / `type_token` / `make_variants`，接受枚举或字符串）。组件**不得**维护 `_TYPE_PREFIX`、`枚举 → 颜色` 映射表，也不得直接读取 Map token。
 - `size` 生效优先级：具体值参数 → 组件覆盖 → `size` 档位 / 组件 schema 默认（`control_metrics` / `tag_metrics` / 标量 metrics）。
 - 具体值参数与基类冲突时用 `preferred_height` 通道，**禁止**定义 `height` property。
-- Radio / Checkbox 继承链：自身 size > Group 组级 size > DEFAULT 档；具体值仍优先于档位。
+- Radio / Checkbox 继承链：自身 size > Group 组级 size > MEDIUM 档；具体值仍优先于档位。
 - 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox/CheckboxGroup、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination、DatePicker/TimePicker/DateTimePicker。
 
 > 全部枚举一览、控件三档映射值、token 家族与 `metrics` 函数表见
@@ -1009,7 +1021,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误（233 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 7520 passed, 22 skipped（约 43s） | headless 默认（2026-11-10，0.10.0 + ADR 0007，含示例冒烟矩阵）；`windows_gui` 真实后端 9 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `pytest` | 7105 passed, 22 skipped（约 58s） | headless 默认（2026-11-13，0.11.0，含示例冒烟矩阵）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1081,4 +1093,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-11-10（tiny_gui 0.10.0；App 多窗口运行时 + ADR 0007）
+**最后校验：** 2026-11-13（tiny_gui 0.11.0；公共 API 向 Ant Design 收敛 + disabled/Event 回调契约）

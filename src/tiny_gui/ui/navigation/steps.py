@@ -13,7 +13,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import StepsDirection
+from ..enums import StepsOrientation
 
 
 @dataclass
@@ -21,7 +21,7 @@ class StepItem:
     """步骤项"""
 
     title: str
-    description: str = ""
+    content: str = ""
     icon: str = ""
 
 
@@ -48,7 +48,7 @@ class Steps(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    direction = reactive_attr(default=StepsDirection.HORIZONTAL, invalidates="layout", enum=StepsDirection)
+    orientation = reactive_attr(default=StepsOrientation.HORIZONTAL, invalidates="layout", enum=StepsOrientation)
 
     # items/current 保留手写 property：setter 含列表归一化 / 值钳制
 
@@ -60,6 +60,14 @@ class Steps(Component):
     def items(self, value):
         self._items = value or []
         self.request_layout()
+
+    @property
+    def on_change(self):
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value):
+        self._on_change = value
 
     @property
     def current(self) -> int:
@@ -77,7 +85,7 @@ class Steps(Component):
         self,
         items: Optional[List[StepItem]] = None,
         current: int = 0,
-        direction: Union[StepsDirection, str] = StepsDirection.HORIZONTAL,
+        orientation: Union[StepsOrientation, str] = StepsOrientation.HORIZONTAL,
         on_change: Optional[Callable[[int], None]] = None,
         **kwargs,
     ):
@@ -85,8 +93,8 @@ class Steps(Component):
         Args:
             items: 步骤项列表（None 表示空列表）
             current: 当前步骤索引
-            direction: 步骤条方向（StepsDirection.HORIZONTAL / VERTICAL）
-            on_change: 步骤变化时的回调，接收当前索引
+            orientation: 步骤条方向（horizontal / vertical）
+            on_change: 用户/命令切换且实际变化时的回调，接收当前索引
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
@@ -97,7 +105,7 @@ class Steps(Component):
         self._on_change = on_change
 
         self.current = current
-        self.direction = self.convert_enum(direction, StepsDirection)
+        self.orientation = self.convert_enum(orientation, StepsOrientation)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -115,10 +123,10 @@ class Steps(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
-        step_w = self.width / max(len(self._items), 1) if self.direction == StepsDirection.HORIZONTAL else self.width
-        step_h = 80 if self.direction == StepsDirection.VERTICAL else self.height
+        step_w = self.width / max(len(self._items), 1) if self.orientation == StepsOrientation.HORIZONTAL else self.width
+        step_h = 80 if self.orientation == StepsOrientation.VERTICAL else self.height
         found = -1
-        if self.direction == StepsDirection.HORIZONTAL:
+        if self.orientation == StepsOrientation.HORIZONTAL:
             idx = int(local_x / step_w)
             if 0 <= idx < len(self._items):
                 found = idx
@@ -141,43 +149,45 @@ class Steps(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
-        if self.direction == StepsDirection.HORIZONTAL:
+        if self.orientation == StepsOrientation.HORIZONTAL:
             step_w = self.width / max(len(self._items), 1)
             idx = int(local_x / step_w)
         else:
             step_h = 80
             idx = int(local_y / step_h)
         if 0 <= idx < len(self._items):
-            self.current = idx
-            if self._on_change:
-                self._on_change(idx)
+            self._set_current(idx)
 
     def next(self):
         """切换到下一步"""
         n = len(self._items)
         if n == 0:
             return
-        idx = min(self._current + 1, n - 1)
-        self.current = idx
-        if self._on_change:
-            self._on_change(idx)
+        self._set_current(min(self._current + 1, n - 1))
 
     def prev(self):
         """切换到上一步"""
         if self._current > 0:
             idx = self._current - 1
-            self.current = idx
-            if self._on_change:
-                self._on_change(idx)
+            self._set_current(idx)
 
     def reset(self):
         """重置到第 0 步"""
-        self.current = 0
+        self._set_current(0)
+
+    def _set_current(self, index: int):
+        if self._items:
+            index = max(0, min(index, len(self._items) - 1))
+        else:
+            index = max(0, index)
+        if index == self._current:
+            return
+        self.current = index
         if self._on_change:
-            self._on_change(0)
+            self._on_change(index)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self.direction == StepsDirection.HORIZONTAL:
+        if self.orientation == StepsOrientation.HORIZONTAL:
             return (len(self._items) * 160, 60)
         else:
             return (200, len(self._items) * 80)
@@ -189,7 +199,7 @@ class Steps(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self.direction == StepsDirection.HORIZONTAL:
+        if self.orientation == StepsOrientation.HORIZONTAL:
             self._render_horizontal(context)
         else:
             self._render_vertical(context)
@@ -229,7 +239,10 @@ class Steps(Component):
             circle_rect = Rect(cx - circle_r, cy - circle_r, circle_r * 2, circle_r * 2)
             context.draw_ellipse(circle_rect, fill_color=circle_color)
 
-            if status == "finished":
+            if item.icon:
+                icon_rect = Rect(cx - 10, cy - theme_manager.current_theme.font_size_sm / 2, 20, theme_manager.current_theme.font_size_sm)
+                context.draw_text(item.icon, icon_rect, font_num, num_color)
+            elif status == "finished":
                 check_s = 4
                 context.draw_line(cx - check_s, cy, cx - 1, cy + check_s, white_color, 2)
                 context.draw_line(cx - 1, cy + check_s, cx + check_s, cy - check_s, white_color, 2)
@@ -246,10 +259,10 @@ class Steps(Component):
             title_rect = Rect(cx - title_w / 2, cy + circle_r + 6, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
 
-            if item.description:
-                desc_w, desc_h = context.measure_text(item.description, font_desc)
+            if item.content:
+                desc_w, desc_h = context.measure_text(item.content, font_desc)
                 desc_rect = Rect(cx - desc_w / 2, cy + circle_r + 6 + title_h + 2, desc_w, desc_h)
-                context.draw_text(item.description, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
+                context.draw_text(item.content, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
 
             if i < n - 1:
                 line_y = cy
@@ -293,7 +306,10 @@ class Steps(Component):
             circle_rect = Rect(cx - circle_r, cy - circle_r, circle_r * 2, circle_r * 2)
             context.draw_ellipse(circle_rect, fill_color=circle_color)
 
-            if status == "finished":
+            if item.icon:
+                icon_rect = Rect(cx - 10, cy - theme_manager.current_theme.font_size_sm / 2, 20, theme_manager.current_theme.font_size_sm)
+                context.draw_text(item.icon, icon_rect, font_num, num_color)
+            elif status == "finished":
                 check_s = 4
                 context.draw_line(cx - check_s, cy, cx - 1, cy + check_s, white_color, 2)
                 context.draw_line(cx - 1, cy + check_s, cx + check_s, cy - check_s, white_color, 2)
@@ -310,10 +326,10 @@ class Steps(Component):
             title_rect = Rect(cx + circle_r + 10, cy - title_h / 2 - 2, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
 
-            if item.description:
-                desc_w, desc_h = context.measure_text(item.description, font_desc)
+            if item.content:
+                desc_w, desc_h = context.measure_text(item.content, font_desc)
                 desc_rect = Rect(cx + circle_r + 10, cy + title_h / 2 + 2, desc_w, desc_h)
-                context.draw_text(item.description, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
+                context.draw_text(item.content, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
 
             if i < n - 1:
                 line_x = cx

@@ -1,34 +1,38 @@
+from tiny_gui.core import Color
+from tiny_gui.theme import generate_palette, theme_manager
 from tiny_gui.ui import BoxConstraints, Tag
-from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.enums import ButtonColor, TagVariant
 
 
 class TestTag:
     def test_default(self):
         t = Tag()
         assert t.text == ""
-        assert t.type == ComponentType.DEFAULT
+        assert t.color is None
+        assert t.variant == TagVariant.FILLED
         assert t.closable is False
-        assert t.light is False
 
     def test_with_text(self):
         t = Tag(text="标签")
         assert t.text == "标签"
 
-    def test_type_enum(self):
-        t = Tag(text="主要", type=ComponentType.PRIMARY)
-        assert t.type == ComponentType.PRIMARY
+    def test_color_enum(self):
+        t = Tag(text="主要", color=ButtonColor.PRIMARY)
+        assert t.color == ButtonColor.PRIMARY
 
-    def test_type_string(self):
-        t = Tag(text="成功", type="success")
-        assert t.type == ComponentType.SUCCESS
+    def test_color_string(self):
+        t = Tag(text="成功", color="success")
+        assert t.color == ButtonColor.SUCCESS
 
     def test_closable(self):
         t = Tag(text="可关闭", closable=True)
         assert t.closable is True
 
-    def test_light(self):
-        t = Tag(text="浅色", light=True)
-        assert t.light is True
+    def test_variant_setter(self):
+        t = Tag(text="x", variant="outlined")
+        assert t.variant == TagVariant.OUTLINED
+        t.variant = TagVariant.SOLID
+        assert t.variant == TagVariant.SOLID
 
     def test_custom_font_size(self):
         t = Tag(text="标签", font_size=14)
@@ -53,104 +57,82 @@ class TestTag:
         t.text = "新文本"
         assert t.text == "新文本"
 
-    def test_type_setter(self):
-        t = Tag(text="标签", type="default")
-        t.type = ComponentType.ERROR
-        assert t.type == ComponentType.ERROR
+    def test_all_colors_all_variants_have_colors(self):
+        for color in (None, "default", "primary", "danger", "success", "warning", "info"):
+            for variant in ("filled", "outlined", "solid"):
+                t = Tag(text="x", color=color, variant=variant)
+                colors = t._get_colors()
+                assert colors["bg"] is not None
+                assert colors["border"] is not None
+                assert colors["text"] is not None
 
-    def test_all_types(self):
-        for ct in ComponentType:
-            t = Tag(text=ct.name, type=ct)
-            assert t.type == ct
+    def test_on_close_receives_event_and_is_replaceable(self):
+        calls = []
+        t = Tag(text="x", closable=True, on_close=lambda e: calls.append(e is not None))
+        t._handle_close(None)
+        t.on_close = lambda e: calls.append("replaced")
+        t._handle_close(None)
+        assert calls == [False, "replaced"]
 
 
-# ==================== EP 三效果（light/plain/dark）与关闭钮状态 ====================
+class TestTagVariants:
+    def test_neutral_tag_is_not_primary(self):
+        """D03/AntD：无 color 的标签是中性色，不再默认蓝色。"""
+        t = Tag(text="x")
+        colors = t._get_colors()
+        theme = theme_manager.current_theme
+        assert colors["text"] == theme.text
+        assert colors["bg"] != theme.primary_bg
 
-
-class TestTagEffects:
-    def test_light_effect_colors(self):
-        """默认效果 = AntD 预设 Tag：bg=X_bg / border=X_border / text=X。"""
-        from tiny_gui.theme import theme_manager
-
-        t = Tag(text="x", type=ComponentType.PRIMARY)
+    def test_filled_primary_colors(self):
+        t = Tag(text="x", color="primary")
         colors = t._get_colors()
         theme = theme_manager.current_theme
         assert colors["bg"] == theme.primary_bg
-        assert colors["border"] == theme.primary_border
+        assert colors["border"] == theme.primary_bg
         assert colors["text"] == theme.primary
 
-    def test_default_type_follows_primary(self):
-        """DEFAULT 跟随主色：未指定类型的 tag 即主色浅色样式"""
-        t_default = Tag(text="x")
-        t_primary = Tag(text="x", type=ComponentType.PRIMARY)
-        assert t_default._get_colors() == t_primary._get_colors()
-
-    def test_plain_effect_colors(self):
-        """light=True（plain 扩展）：白底 / 浅边框 / X 文字。"""
-        from tiny_gui.theme import theme_manager
-
-        t = Tag(text="x", type=ComponentType.PRIMARY, light=True)
+    def test_outlined_primary_colors(self):
+        t = Tag(text="x", color="primary", variant="outlined")
         colors = t._get_colors()
         theme = theme_manager.current_theme
         assert colors["bg"] == theme.bg_container
-        assert colors["border"] == theme.primary_border_hover
+        assert colors["border"] == theme.primary_border
         assert colors["text"] == theme.primary
 
-    def test_dark_effect_colors(self):
-        """dark=True（tiny_gui 扩展）：实底 X / 白色文字。"""
-        from tiny_gui.theme import theme_manager
-
-        t = Tag(text="x", type=ComponentType.PRIMARY, dark=True)
+    def test_solid_primary_colors(self):
+        t = Tag(text="x", color="primary", variant="solid")
         colors = t._get_colors()
         theme = theme_manager.current_theme
         assert colors["bg"] == theme.primary
         assert colors["text"] == theme.white
 
-    def test_dark_takes_precedence_over_light(self):
-        """dark=True 优先于 light=True（effect 单选语义）"""
-        from tiny_gui.theme import theme_manager
-
-        t = Tag(text="x", type=ComponentType.PRIMARY, light=True, dark=True)
-        colors = t._get_colors()
-        assert colors["bg"] == theme_manager.current_theme.primary
-        assert colors["text"] == theme_manager.current_theme.white
-
-    def test_custom_color_antd_palette(self):
-        """自定义 color 按 AntD 色板派生：bg=palette[1] / border=palette[3]"""
-        from tiny_gui.core import Color
-        from tiny_gui.theme import generate_palette, theme_manager
-
+    def test_custom_color_filled_uses_antd_palette(self):
         c = Color.from_hex("#123456")
         theme = theme_manager.current_theme
         palette = generate_palette(c.to_hex(), is_dark=theme.is_dark)
         t = Tag(text="x", color=c)
         colors = t._get_colors()
         assert colors["bg"] == palette[1]
-        assert colors["border"] == palette[3]
+        assert colors["border"] == palette[1]
         assert colors["text"] == c
 
+    def test_custom_color_solid_text_is_white(self):
+        """修复：自定义 color 的实底标签文字必须是白色，不能被基色覆盖。"""
+        t = Tag(text="x", color=Color.from_hex("#123456"), variant="solid")
+        colors = t._get_colors()
+        assert colors["text"] == theme_manager.current_theme.white
+
     def test_close_hover_bg(self):
-        """关闭钮悬停圆底：light 效果 = 类型色，dark = colorXHover。"""
-        from tiny_gui.theme import theme_manager
-
-        t = Tag(text="x", type=ComponentType.PRIMARY, closable=True)
-        assert t._get_close_hover_bg() == theme_manager.current_theme.primary
-        t_dark = Tag(text="x", type=ComponentType.PRIMARY, closable=True, dark=True)
-        assert t_dark._get_close_hover_bg() == theme_manager.current_theme.primary_hover
-
-    def test_all_types_all_effects_have_colors(self):
-        for ct in ComponentType:
-            for kwargs in ({}, {"light": True}, {"dark": True}):
-                t = Tag(text="x", type=ct, **kwargs)
-                colors = t._get_colors()
-                assert colors["bg"] is not None
-                assert colors["border"] is not None
-                assert colors["text"] is not None
+        theme = theme_manager.current_theme
+        t = Tag(text="x", color="primary", closable=True, variant="filled")
+        assert t._get_close_hover_bg() == theme.primary
+        t_solid = Tag(text="x", color="primary", closable=True, variant="solid")
+        assert t_solid._get_close_hover_bg() == theme.primary_active
 
 
 class TestTagRender:
     def test_closable_hover_render_no_crash(self, headless_runner):
-        """关闭钮悬停/按下圆底渲染不崩溃"""
         from tiny_gui.ui import Window
 
         t = Tag(text="可关闭", closable=True)
@@ -164,9 +146,9 @@ class TestTagRender:
         t._close_pressed = True
         assert runner.pump_frame() is not None
 
-    def test_dark_tag_render_no_crash(self, headless_runner):
+    def test_solid_tag_render_no_crash(self, headless_runner):
         from tiny_gui.ui import Window
 
-        win = Window(title="T", width=200, height=80, child=Tag(text="深色", dark=True))
+        win = Window(title="T", width=200, height=80, child=Tag(text="实底", color="primary", variant="solid"))
         runner = headless_runner(win)
         assert runner.pump_frame() is not None

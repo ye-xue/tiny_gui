@@ -32,21 +32,47 @@ class Pagination(Component):
     - 支持页码省略
 
     用法：
-        Pagination(total=100, page_size=10, on_change=lambda p: print(p))
+        Pagination(total=100, page_size=10, on_change=lambda page, size: print(page, size))
 
     """
 
     DEFAULT_GAP = 4
 
     # ── 声明式属性（reactive_attr）──
-    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
-    show_total = reactive_attr(default=True, invalidates="repaint")
+    size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     pager_count = reactive_attr(default=7, invalidates="layout")
     btn_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     gap = reactive_attr(default=DEFAULT_GAP, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     # current/total/page_size 保留手写 property：setter 含值钳制
+    _current: int
+    _total: int
+    _page_size: int
+    _show_total: Optional[Callable[[int, Tuple[int, int]], str]]
+
+    @property
+    def show_total(self) -> Optional[Callable[[int, Tuple[int, int]], str]]:
+        """总条数文本格式化函数 ``fn(total, range) -> str``；None 不显示。"""
+        return self._show_total
+
+    @show_total.setter
+    def show_total(self, value: Optional[Callable[[int, Tuple[int, int]], str]]):
+        if value is not None and not callable(value):
+            raise TypeError("Pagination.show_total 必须是 None 或 (total, range) -> str 函数")
+        self._show_total = value
+        self.request_layout()
+
+    def _total_range(self) -> Tuple[int, int]:
+        if self._total <= 0:
+            return (0, 0)
+        start = (self._current - 1) * self._page_size + 1
+        return (start, min(self._total, start + self._page_size - 1))
+
+    def _total_text(self) -> Optional[str]:
+        if self._show_total is None:
+            return None
+        return self._show_total(self._total, self._total_range())
 
     @property
     def effective_btn_size(self) -> int:
@@ -71,6 +97,7 @@ class Pagination(Component):
     @total.setter
     def total(self, value: int):
         self._total = max(0, value)
+        self._current = max(1, min(self._current, self._total_pages))
         self.request_layout()
 
     @property
@@ -80,6 +107,7 @@ class Pagination(Component):
     @page_size.setter
     def page_size(self, value: int):
         self._page_size = max(1, value)
+        self._current = max(1, min(self._current, self._total_pages))
         self.request_layout()
 
     @property
@@ -88,6 +116,14 @@ class Pagination(Component):
         if self.font_size is not None:
             return int(self.font_size)
         return pagination_metrics(self.size)["font_size"]
+
+    @property
+    def on_change(self):
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value):
+        self._on_change = value
 
     @property
     def _total_pages(self) -> int:
@@ -100,10 +136,10 @@ class Pagination(Component):
         total: int = 0,
         page_size: int = 10,
         current: int = 1,
-        on_change: Optional[Callable[[int], None]] = None,
-        show_total: bool = True,
+        on_change: Optional[Callable[[int, int], None]] = None,
+        show_total: Optional[Callable[[int, Tuple[int, int]], str]] = None,
         pager_count: int = 7,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         btn_size: Optional[int] = None,
         gap: int = DEFAULT_GAP,
         font_size: Optional[int] = None,
@@ -114,8 +150,8 @@ class Pagination(Component):
             total: 数据总条数
             page_size: 每页显示条数
             current: 当前页码
-            on_change: 页码变化时的回调，接收当前页码
-            show_total: 是否显示总条数文本
+            on_change: 用户翻页回调，接收 (page, page_size)
+            show_total: None 不显示总数；或 fn(total, range) -> str
             pager_count: 显示的页码按钮数量（含省略号）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定按钮尺寸/字号的默认值
             btn_size: 页码按钮尺寸（None 使用 size 档位默认值）
@@ -128,6 +164,10 @@ class Pagination(Component):
         # 纯内部状态（无 property）
         self._hovered_pager = -1
         self._on_change = on_change
+        self._current = 1
+        self._total = 0
+        self._page_size = 10
+        self._show_total = None
 
         self.total = total
         self.page_size = page_size
@@ -247,7 +287,7 @@ class Pagination(Component):
                 if new_page != self._current and 1 <= new_page <= self._total_pages:
                     self._current = new_page
                     if self._on_change:
-                        self._on_change(new_page)
+                        self._on_change(new_page, self._page_size)
                     self.request_repaint()
                 break
 
@@ -261,7 +301,7 @@ class Pagination(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self.show_total:
+        if self._total_text() is not None:
             self._render_total(context)
         self._render_pagers(context)
 
@@ -269,7 +309,7 @@ class Pagination(Component):
         font = Font(size=self.effective_font_size, weight=400)
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text_secondary
-        text = f"共 {self._total} 条"
+        text = self._total_text() or ""
         tw = self._measure_text_width(text, self.effective_font_size)
         text_rect = Rect(0, 4, tw, self.effective_font_size)
         context.draw_text(text, text_rect, font, text_color)
@@ -294,9 +334,10 @@ class Pagination(Component):
 
     def _get_offset_x(self) -> float:
         """获取总条数文本区域的宽度偏移"""
-        if not self.show_total:
+        text = self._total_text()
+        if text is None:
             return 0.0
-        return self._measure_text_width(f"共 {self._total} 条", self.effective_font_size) + 16
+        return self._measure_text_width(text, self.effective_font_size) + 16
 
     def _render_pagers(self, context: IGraphicsContext):
         rects = self._get_pager_rects()

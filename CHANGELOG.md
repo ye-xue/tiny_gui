@@ -1,5 +1,98 @@
 # Changelog
 
+## 0.11.0 - 2026-11-13
+
+> 公共接口向 Ant Design 语义收敛（破坏性升级）。完整旧 → 新映射、原生差异与
+> 「旧行为的新写法」见 [docs/MIGRATION_0.11.md](docs/MIGRATION_0.11.md)。
+
+### 破坏性变更 — 全局契约
+
+- **禁用参数统一**：UI 组件 `enabled=True` → `disabled=False`；`enabled` 变为只读取反查询。`enabled=getter` 迁移为取反 Memo。
+- **三档尺寸**：`ComponentSize.DEFAULT`（`"default"`）→ `ComponentSize.MEDIUM`（`"medium"`）；组件覆盖键同步改为 `"medium"`。
+- **原生事件回调**：`on_click` / `on_focus` / `on_blur` / `on_hover_enter|leave` 等便捷回调统一接收原生 `Event`；`Input.on_press_enter` 接收 `Event`；`Tag` / `Alert` / `Drawer` 关闭回调、`Modal.on_ok|on_cancel`、`Breadcrumb.on_click` 亦按各自契约接收 `Event`/`(item, event)`。
+- **回调可更新**：所有回调支持构造时为 `None`、运行期赋值/替换/置 `None`，内部始终读取当前值；此前 `Input.on_change|on_press_enter|on_clear`、`Modal/ModalMask/Drawer.after_open_change`、`Modal.on_ok|on_cancel`、`ModalMask.on_mask_click`、`Popover.on_open_change`、`Alert.on_close`、`Tree.on_select|on_expand`、`Window.on_ready`、`TimePanel.on_scroll`、`Fullscreen.on_enter|on_exit` 只有构造期生效。
+- **未知参数报错**：未知构造参数（包括拼写错误的 `on_*`）在公开边界抛 `ValueError` / `TypeError`，不再静默忽略。
+- **枚举拆分**：`ComponentType` 不再承担所有语义，改为领域枚举 `ButtonType/ButtonVariant/ButtonColor/ButtonShape`、`TagVariant`、`TextType`、`AlertType`、`ProgressType`、`InputVariant`、`ModalType`、`MessageType`、`AvatarShape`、`DividerOrientation/DividerVariant`、`DrawerPlacement`、`StepsOrientation`、`NotificationPosition`、`SortOrder`；删除别名 `DividerDirection` / `DialogType` / `DrawerDirection` / `StepsDirection`。`convert_enum` 统一大小写与 `_`/`-` 容错。
+
+### 破坏性变更 — 组件命名与导入
+
+- `EmptyState` → `Empty`；`VirtualTable` → `Table`；`Dialog` → `Modal`；旧裸遮罩 `Modal` → `ModalMask`；`Spinner` → `Spin`；删除 `Loading`（用 `Spin(spinning=True, ...)`）。
+- 顶层 `tiny_gui.Switch` 改为**表单开关**（与 `tiny_gui.ui.Switch` 一致）；控制流 `Switch` 只从 `tiny_gui.ui.control_flow` 导入。
+
+### 破坏性变更 — 组件参数/默认值
+
+- **Input**：`input_type→type`、`readonly→read_only`、`clearable→allow_clear`、`show_word_limit→show_count`、`on_submit(text)→on_press_enter(event)`、`borderless→variant`、`autosize/min_lines/max_lines→auto_size`、不限长度改为 `max_length=None`、`show_password→password_visible`、`password_toggle→visibility_toggle`。
+- **Checkbox/Radio**：`label→text`；`checked`/`indeterminate` 独立；`value` 仅在 `None` 时回退文本，`0`/`""`/`False` 保真。
+- **Switch**：`active_text/inactive_text→checked_children/un_checked_children`，外侧标签 `label→text`。
+- **Slider**：`min_val/max_val→min/max`；修复 `min=1, step=2` 量化越界；`step` 必须为正有限值。
+- **Select**：`filterable→show_search`；选项只接受字典/`SelectOption`；`on_change(value, option)`。
+- **Rate**：`max_count→count`、`icon→character`、`readonly→read_only`。
+- **Calendar**：`on_view_change(year,month)→on_panel_change(date, mode)`（`mode="month"`）。
+- **Transfer**：`data→data_source`、`value→target_keys`、`Item.label→title`、`on_change(target_keys, direction, move_keys)`。
+- **Button**：`type` 仅 `default/primary/text`；彩色语义改 `color` + `variant="solid"`；`plain→fill`、`only_text→text`、`round→shape="round"`；`error→danger`。
+- **Tag**：`type/light/dark→color+variant`（`filled` 默认）；无 color 为中性；不再默认蓝色。
+- **Text**：`bold→strong`、`type="error"→"danger"`、默认 `type=None`。
+- **Divider**：`direction→orientation`、`text→title`、`dashed→variant`、线色统一 `color`。
+- **Empty**：主文本 `description`、旧描述 `details`、`icon→image`、`action→children`。
+- **Progress**：`value/max_value/percentage→percent`（0–100）；`circle→type`、`show_text→show_info`、`color→stroke_color`、`track_color→rail_color`；圆形 + indeterminate 明确拒绝。
+- **Badge**：`value→count`、`max→overflow_count`。
+- **Avatar**：`circle→shape`；档位 `small/medium/large`=24/32/40。
+- **Card**：`header→title`、`sub_header→subtitle`。
+- **Collapse**：`Item.title→label` + 显式 `key`；`on_change(index, expanded)→on_change(active_keys)`。
+- **Timeline**：`Item.type→color`。
+- **Tree**：`nodes→tree_data`、`Node.label→title`、选择/展开收敛到 `selected_keys` / `expanded_keys`，回调 `(keys, info)`。
+- **Carousel**：`items→children`、`show_arrows/show_indicators→arrows/dots`、`on_change→after_change`、`current_index` 写入 → `go_to()`。
+- **Icon**：运行时 `icon_size→size`。
+- **Menu/ContextMenu**：`active_key→selected_keys`、`Item.expanded→open_keys`、`on_select(info)`、`on_open_change(open_keys)`、`collapsed→inline_collapsed`；旧 `vertical` 平铺迁移为 `inline`。
+- **Tabs**：`active_index→active_key`、`TabItem.key` 必填、`on_change(key)`。
+- **Breadcrumb**：`Item.text→title`、`on_navigate→on_click(item, event)`。
+- **Steps**：`direction→orientation`、`Item.description→content`；修复 `icon` 未渲染。
+- **Pagination**：`on_change(page, page_size)`、`show_total` 改为 `None` 或 `callback(total, range)`。
+- **Splitter**：`Panel.min_size/max_size→min/max`。
+- **Table**：`records→data_source`、列字段 `key→data_index`（key 成为独立列身份）、`field_format/custom_render→render(value, record, index)`、`custom_style→cell_style`、`resizeable→resizable`、`sortable→sorter`（callable 为 `(a,b)->int` 比较器）、`asc/desc→ascend/descend`、`filter_options→filters`、`filter_func→on_filter(filter_value, record)`、`on_sort→on_change(pagination, filters, sorter, extra)`；删除 `frozen_row_count`；`scroll_to_cell→scroll_to_row`。
+- **Modal/ModalMask/Drawer**：`Modal` 使用 `on_ok/on_cancel(event)`、`ok_text/cancel_text/closable/mask_closable/keyboard/panel_width`、`after_open_change(open)`（实际动画完成后）；`ModalMask` 使用 `mask_closable/on_mask_click(event)`；`Drawer` 使用 `placement/mask/mask_closable/on_close(event)`。
+- **Tooltip/Popover**：`content→title`、`position→placement`、`delay→mouse_enter_delay`；Popover `on_open_change(open)`，click 触发改为合成点击。
+- **Alert**：`message→description`、`show_icon` 默认 `False`、`on_close(event)` 可取消。
+- **Spin**：`loading→spinning`（默认 `True`）；独立使用时 `spinning=False` 隐藏且不占位。
+- **窗口服务**：`window.dialog.*→window.modal.*`（`alert→info`）、裸模态 `window.modal.show→window.modal_mask.show`、`message.show→open`、`message.close/close_message/clear→destroy`、`notification.notify→open`、`notification.close/clear→destroy`；`drawer.open(placement=...)`。
+
+### 新增
+
+- **A01 公共 API 契约测试**：`tests/test_public_api_contract.py` 固化新组件名/枚举/默认值/回调可替换性/旧参数失败行为。
+- **迁移指南**：`docs/MIGRATION_0.11.md`（全量映射、载荷、时间单位、原生差异冻结、旧行为新写法）。
+- `Spin` 独立模式下可见性跟随 `spinning`（不占位）；`TimePanel.on_scroll`、`Fullscreen.on_enter/on_exit`、`Window.on_ready` 公开可替换属性。
+
+### 修复
+
+- `Modal` / `ModalMask` / `Drawer` 构造 `open=True` 被初始化覆盖；`Tooltip/Popover(open=True)` 访问未初始化字段。
+- Slider 最小值/步长量化越界；Radio `""`/`0` 被文本替换；Checkbox 三态互相清除；Select 字典选项被字符串化。
+- Rate `read_only`、Select `show_search` 运行期双向切换失效。
+- Image `fit` 四种值未参与绘制；`StepItem.icon` 未渲染。
+- Progress `value/max_value` 语义矛盾；Tree 隐藏子树遗留选中态；Pagination 数据变化后当前页越界；Table 取消最后排序不通知。
+- ContextMenu 构造 kwargs 未透传；Empty 内容属性假更新；Carousel 悬停暂停未真正停止定时器。
+- Table 内置排序未按 `data_index` 取值（key ≠ data_index 时排序无效）；单元格 `render` 返回的字符串/样式字典未传给文本单元；编辑器回车提交参数名错误（`on_submit` 从未生效）。
+- 表格 `on_change` 的 `sorter.field` 使用列身份而非 `data_index`（现同时提供 `column_key` 与 `field`）。
+- `Spin` 独立 `spinning=False` 仍占位渲染。
+
+### 保留能力与原生差异
+
+- 保留：Component 组合、Signal/Memo 单向绑定、单次约束布局、逻辑像素、虚拟表格、OverlayHost 插入序 z 序、窗口级服务、原生扩展组件（Console/Fullscreen/Chart/Svg/TimePanel/ContextMenu/ModalMask/SimpleLoading/DotLoading）。
+- 明确不补齐：Form/InputNumber/Cascader/Upload 等新组件，Select 多选、Tree 勾选、日期范围、Table 分页/树形行、Image 预览、Button loading/icon/link、Promise 确认等（详见迁移指南第 10 节）。
+
+### 测试
+
+- `uv run ruff check src tests examples`：0 错误。
+- `uv run mypy src`：0 错误（233 文件）。
+- `uv run pytest`：**7105 passed, 22 skipped**（headless 默认，含示例构建/按钮点击冒烟与新增契约测试）。
+- `uv run pytest --windows-gui tests/platform/windows_gui tests/platform/test_real_backend.py`：**11 passed**（真实窗口生命周期、DComp 分层/脏层、设备丢失恢复、DPI、资源释放、多窗口/托盘/帧隔离）。
+- **未实际验证**（需人工交互，不以 headless 通过替代）：真实桌面下的主题切换视觉效果、真实 IME 候选窗跟随、托盘图标人工点击、D2D 与 DComp 视觉一致性逐项截图核对。CI/本机自动化仅覆盖上述用例。
+
+### 性能与资源回归
+
+- 布局仍为单次约束遍历，本次改名/属性拆分未引入二次布局或每帧轮询；`Spin` 的可见性跟随只在 `spinning` 变化时请求一次布局。
+- 虚拟表格保持索引映射 + 虚拟化渲染，未退化为全量组件（`tests/ui/display/test_virtual_table_optimizations.py`、回归套件通过）。
+- 动画/定时器仍走 `AnimationManager` / `timer_manager`；DComp 脏层局部重绘、浮层表面回收与卸载订阅由现有真实窗口用例覆盖通过。
+
 ## 0.10.0 - 2026-11-09
 
 ### 新增

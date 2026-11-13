@@ -5,13 +5,12 @@ Timeline 时间线组件
 
 from typing import List, Optional, Tuple, Union
 
-from ...core import Font, Rect
+from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentType
 
 
 class TimelineItem:
@@ -22,27 +21,34 @@ class TimelineItem:
         title: str,
         content: str = "",
         timestamp: str = "",
-        type: Union[ComponentType, str] = ComponentType.PRIMARY,
+        color: Optional[Union[Color, str]] = "primary",
     ):
         """
         Args:
             title: 标题
             content: 内容描述
             timestamp: 时间戳文本
-            type: 节点颜色类型，可选值为 ComponentType 枚举或字符串（primary/success/warning/error/info/default）
+            color: 节点颜色（语义色 primary/success/warning/danger/info 或具体 Color/十六进制）
         """
         self.title = title
         self.content = content
         self.timestamp = timestamp
-        self._type = Component.convert_enum(type, ComponentType)
+        self.color = color
 
     @property
-    def type(self) -> ComponentType:
-        return self._type
+    def color(self) -> Optional[Union[Color, str]]:
+        return self._color
 
-    @type.setter
-    def type(self, value):
-        self._type = Component.convert_enum(value, ComponentType)
+    @color.setter
+    def color(self, value: Optional[Union[Color, str]]):
+        if isinstance(value, str) and value.strip().startswith("#"):
+            value = Color.from_hex(value)
+        elif isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized not in ("primary", "success", "warning", "danger", "info", "error", "default"):
+                raise ValueError(f"未知 TimelineItem 颜色 {value!r}")
+            value = normalized
+        self._color = value
 
 
 class Timeline(Component):
@@ -57,14 +63,19 @@ class Timeline(Component):
     用法：
         Timeline(items=[
             TimelineItem("创建项目", "初始化项目结构", "2024-01-01"),
-            TimelineItem("开发功能", "完成核心模块", "2024-01-15", type=ComponentType.SUCCESS),
-            TimelineItem("发布上线", "v1.0 正式发布", "2024-02-01", type=ComponentType.ERROR),
+            TimelineItem("开发功能", "完成核心模块", "2024-01-15", color="success"),
+            TimelineItem("发布上线", "v1.0 正式发布", "2024-02-01", color="danger"),
         ])
     """
 
-    def _get_type_color(self, item_type: ComponentType):
-        """按类型从当前主题动态解析节点颜色（主题切换安全）。"""
-        return resolve_type_color(item_type, default_token="primary")
+    def _get_item_color(self, item: TimelineItem):
+        """按 color 从当前主题动态解析节点颜色（主题切换安全）。"""
+        color = item.color
+        if isinstance(color, Color):
+            return color
+        if color in (None, "default", "primary"):
+            return theme_manager.current_theme.primary
+        return resolve_type_color(color, default_token="primary")
 
     # ── 声明式属性（reactive_attr）──
     show_timestamp = reactive_attr(default=True, invalidates="layout")
@@ -129,9 +140,8 @@ class Timeline(Component):
         time_color = theme_manager.current_theme.text_tertiary
 
         for i, item in enumerate(self._items):
-            item_type = self.convert_enum(item.type, ComponentType)
             # 动态解析节点颜色（当前主题）
-            dot_color = self._get_type_color(item_type)
+            dot_color = self._get_item_color(item)
 
             dot_rect = Rect(line_x - dot_r, y + 2, dot_r * 2, dot_r * 2)
             context.draw_ellipse(dot_rect, fill_color=dot_color)

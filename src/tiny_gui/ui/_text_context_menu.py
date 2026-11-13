@@ -118,8 +118,8 @@ def show_text_context_menu(
             if command is not None:
                 items.append(MenuItem.from_command(command))
 
-    def _on_select(key: str) -> None:
-        commands.execute(key)
+    def _on_select(info) -> None:
+        commands.execute(info["key"])
 
     window.context_menu.show(
         items,

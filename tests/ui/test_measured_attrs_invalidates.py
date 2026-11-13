@@ -16,14 +16,14 @@ from tiny_gui.ui.feedback._loading_base import _LoadingBase
 @pytest.mark.parametrize(
     "cls, attr",
     [
-        (Text, "bold"),
+        (Text, "strong"),
         (Tag, "font_size"),
         (Checkbox, "font_size"),
         (Radio, "font_size"),
-        (Progress, "show_text"),
+        (Progress, "show_info"),
         (Pagination, "font_size"),
         (_LoadingBase, "size"),
-        (Button, "only_text"),
+        (Button, "padding_x"),
     ],
 )
 def test_measured_attr_invalidates_layout(cls, attr):

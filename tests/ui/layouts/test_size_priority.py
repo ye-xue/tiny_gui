@@ -24,7 +24,7 @@ from tiny_gui.ui import (
     Component,
     Container,
     Divider,
-    DividerDirection,
+    DividerOrientation,
     MainAxisSize,
     Row,
     SizedBox,
@@ -182,7 +182,7 @@ class TestDividerLayout:
         assert h == pref_h
 
     def test_vertical_divider_layout(self):
-        div = Divider(direction=DividerDirection.VERTICAL)
+        div = Divider(orientation=DividerOrientation.VERTICAL)
         w, h = div.layout(BoxConstraints(0, 500, 0, 500))
         pref_w, pref_h = div.get_preferred_size()
         assert w == pref_w
@@ -197,7 +197,7 @@ class TestDividerLayout:
         assert div.height == pref_h
 
     def test_vertical_divider_in_row(self):
-        div = Divider(direction=DividerDirection.VERTICAL)
+        div = Divider(orientation=DividerOrientation.VERTICAL)
         row = Row(children=[Text(text="左"), div, Text(text="右")], spacing=4, padding=0)
         result_w, result_h = row.layout(BoxConstraints(0, 500, 0, 500))
         row.set_bounds_internal(0, 0, result_w, result_h)

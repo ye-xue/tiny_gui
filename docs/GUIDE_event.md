@@ -98,20 +98,20 @@ container.off(EventType.MOUSE_DOWN, capture=True)
 
 ## 实战示例
 
-### 示例1：Loading 组件拦截子组件交互
+### 示例1：Spin 组件拦截子组件交互
 
-Spinner 组件在 loading 时通过重写 `find_component_at`（hit-testing 层面）拦截子组件交互，与 CSS `pointer-events`、Flutter `AbsorbPointer` 做法一致：
+Spin 组件在 spinning 时通过重写 `find_component_at`（hit-testing 层面）拦截子组件交互，与 CSS `pointer-events`、Flutter `AbsorbPointer` 做法一致：
 
 ```python
-from tiny_gui.ui import Spinner, Button
+from tiny_gui.ui import Button
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.window import CursorType
 
-class Spinner(Component):
-    def __init__(self, child=None, loading=False, **kwargs):
+class Spin(Component):
+    def __init__(self, child=None, spinning=False, **kwargs):
         super().__init__(**kwargs)
         self._child = child
-        self._loading = loading
+        self._spinning = spinning
 
         self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE],
                 lambda e: self._handle_cursor(e))
@@ -119,7 +119,7 @@ class Spinner(Component):
     def find_component_at(self, x, y):
         if not self.visible or not self.contains_point(x, y):
             return None
-        if self._loading and self._child:
+        if self._spinning and self._child:
             return self
         if self._child:
             child_x = x - self._child.x
@@ -143,9 +143,9 @@ from tiny_gui.ui import Column, Button
 from tiny_gui.core.events import EventType
 
 toolbar = Column(children=[
-    Button(text="新建", on_click=lambda: None),
-    Button(text="打开", on_click=lambda: None),
-    Button(text="保存", on_click=lambda: None),
+    Button(text="新建", on_click=lambda e=None: None),
+    Button(text="打开", on_click=lambda e=None: None),
+    Button(text="保存", on_click=lambda e=None: None),
 ])
 
 # on() 注册的回调在冒泡阶段也会触发，所以父容器可以监听到子组件的点击
@@ -211,9 +211,9 @@ Shortcuts(
 
 ```python
 page.on(EventType.MOUSE_DOWN, lambda e: print("page 收到"))
-page.add_child(Dialog(title="提示", content="内容"))
-dialog.show()                 # parent = modal 层，logical_parent = page
-# 点击 dialog 面板内部 → target 在 dialog 子树 → 冒泡经过 dialog → page
+page.add_child(Modal(title="提示", content="内容"))
+modal.show()                  # parent = modal 层，logical_parent = page
+# 点击 modal 面板内部 → target 在 modal 子树 → 冒泡经过 modal → page
 ```
 
 **焦点与 Tab**：

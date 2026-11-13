@@ -65,7 +65,7 @@ window = Window(
                 ),
                 Button(
                     text="切换",
-                    on_click=lambda: set_show(not show_details()),
+                    on_click=lambda e=None: set_show(not show_details()),
                 ),
             ]
         )

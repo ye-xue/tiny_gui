@@ -60,7 +60,7 @@ class _SelectOverlay(AnchoredPanel):
     结构：
     _SelectOverlay (面板尺寸)
     └── _dropdown_panel (Container: 下拉面板，铺满 overlay)
-        ├── Input (搜索过滤框, filterable=True 时)
+        ├── Input (搜索过滤框, show_search=True 时)
         └── Expanded → ListView (可滚动选项列表 + 常驻滚动条)
             ├── Container(Text(选项0))
             ├── Container(Text(选项1))
@@ -137,15 +137,9 @@ class _SelectOverlay(AnchoredPanel):
         font_size = select.font_size or theme_manager.current_theme.font_size_base
         item_height = select.effective_item_height
 
-        if select.filterable and select._filter_text and len(visible_options) == 0:
+        if select.show_search and select._filter_text and len(visible_options) == 0:
             no_result = Container(
-                child=Text(
-                    text="无匹配结果",
-                    font_size=font_size,
-                    type="default",
-                    color=theme_manager.current_theme.text_secondary,
-                    selectable=False,
-                ),
+                child=Text(text="无匹配结果", font_size=font_size, color=theme_manager.current_theme.text_secondary, selectable=False),
                 height=item_height,
                 color=None,
                 alignment="center_left",
@@ -154,15 +148,7 @@ class _SelectOverlay(AnchoredPanel):
             option_widgets.append(no_result)
         else:
             for idx, opt in enumerate(visible_options):
-                opt_text = Text(
-                    text=opt.label,
-                    font_size=font_size,
-                    type="default",
-                    bold=opt.value == select._value,
-                    selectable=False,
-                    ellipsis=True,
-                    color=theme_manager.current_theme.text_disabled if opt.disabled else None,
-                )
+                opt_text = Text(text=opt.label, font_size=font_size, strong=opt.value == select._value, selectable=False, ellipsis=True, color=theme_manager.current_theme.text_disabled if opt.disabled else None)
                 opt_container = Container(
                     # ListView 给子项 loose 交叉轴约束：行容器保持无 alignment 才能
                     # 铺满面板宽度（hover/选中背景整行），文本居中由内部 Align 负责
@@ -191,7 +177,7 @@ class _SelectOverlay(AnchoredPanel):
         self._options_list = list_view
 
         dropdown_children: List[Component] = []
-        if select.filterable and select._filter_input:
+        if select.show_search and select._filter_input:
             # 过滤框跨面板复用：先从旧面板树摘除（不卸载，保留文本/焦点/绑定），
             # 避免旧面板整体卸载时把它一起销毁；随后挂到新面板。
             filter_input = select._filter_input
@@ -426,7 +412,7 @@ class Select(ThemeListenerMixin):
     │       └── Down/Up 箭头图标
     └── _SelectOverlay (通过 z-index 覆盖层渲染下拉面板)
         └── _dropdown_panel (Container: 下拉面板)
-            ├── Input (搜索过滤框, filterable=True 时)
+            ├── Input (搜索过滤框, show_search=True 时)
             └── SizedBox → ListView (可滚动选项列表 + 常驻滚动条)
 
     特性：
@@ -440,7 +426,7 @@ class Select(ThemeListenerMixin):
 
     用法：
         Select(options=["苹果", "香蕉", "橘子"],
-               on_change=lambda v: print(f"选中: {v}"))
+               on_change=lambda v, opt: print(f"选中: {v}"))
     """
 
     DEFAULT_MAX_VISIBLE_ITEMS = 6
@@ -450,11 +436,59 @@ class Select(ThemeListenerMixin):
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     item_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    filterable = reactive_attr(default=False, invalidates="repaint")
+    # show_search 保留手写 property：setter 负责创建/移除搜索框
+    _show_search: bool
+
+    @property
+    def show_search(self) -> bool:
+        """是否显示搜索过滤框（运行时切换会创建/移除现有搜索框）。"""
+        return self._show_search
+
+    @show_search.setter
+    def show_search(self, value: bool):
+        value = bool(value)
+        if self._show_search == value:
+            return
+        self._show_search = value
+        if value:
+            self._ensure_filter_input()
+        else:
+            self._filter_text = ""
+            if self._filter_input is not None and self._filter_input.parent is not None:
+                # 从下拉面板摘除并卸载；实例保留供再次开启
+                parent = self._filter_input.parent
+                if hasattr(parent, "remove_child"):
+                    parent.remove_child(self._filter_input)
+        self.request_layout()
+        if self._dropdown_open:
+            self._rebuild_overlay()
+
+    def _ensure_filter_input(self) -> None:
+        if self._filter_input is not None:
+            return
+        from .input import Input
+
+        self._filter_input = Input(
+            value="",
+            placeholder="输入关键字过滤...",
+            variant="borderless",
+            on_change=self._on_filter_input_change,
+        )
+        # 过滤框聚焦时仍可 Esc 关闭 / ↑↓ 导航 / Enter 选中（对齐 antd 搜索选择）
+        self._filter_input.on(EventType.KEY_DOWN, self._handle_key_down_nav)
+
+    @property
+    def on_change(self) -> Optional[Callable[[Any, "SelectOption"], None]]:
+        """选中值变化回调（用户选择触发，载荷为 value 与归一化 SelectOption）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[Any, "SelectOption"], None]]):
+        self._on_change = value
 
     # 手写 property 依赖的私有字段类型声明（类级注解供 mypy 推断）
     _options: List[SelectOption]
-    _options_source: Optional[List[Union[SelectOption, str, tuple]]]
+    _options_source: Optional[List[Union[SelectOption, dict]]]
     _value: Any
     _selected_label: str
     _placeholder: str
@@ -523,14 +557,15 @@ class Select(ThemeListenerMixin):
                 break
 
     @property
-    def enabled(self) -> bool:
-        return self._enabled
+    def disabled(self) -> bool:
+        return self._disabled
 
-    @enabled.setter
-    def enabled(self, value: bool):
-        if self._enabled == value:
+    @disabled.setter
+    def disabled(self, value: bool):
+        value = bool(value)
+        if self._disabled == value:
             return
-        self._enabled = value
+        self._disabled = value
         self._rebuild_trigger()
 
     @property
@@ -553,7 +588,7 @@ class Select(ThemeListenerMixin):
         return self._options
 
     @options.setter
-    def options(self, val: Optional[List[Union[SelectOption, str, tuple]]]):
+    def options(self, val: Optional[List[Union[SelectOption, dict]]]):
         # 输入引用短路：同一列表对象重复赋值不触发重建（列表项深比较不可靠）
         if val is self._options_source:
             return
@@ -566,15 +601,15 @@ class Select(ThemeListenerMixin):
 
     def __init__(
         self,
-        options: Optional[List[Union[SelectOption, str, tuple]]] = None,
+        options: Optional[List[Union[SelectOption, dict]]] = None,
         value: Any = None,
         placeholder: str = "请选择",
-        on_change: Optional[Callable[[Any], None]] = None,
-        enabled: bool = True,
+        on_change: Optional[Callable[[Any, "SelectOption"], None]] = None,
+        disabled: bool = False,
         color: Optional[Color] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
-        filterable: bool = False,
+        show_search: bool = False,
         font_size: Optional[int] = None,
         item_height: Optional[int] = None,
         max_visible_items: int = 6,
@@ -585,13 +620,13 @@ class Select(ThemeListenerMixin):
             options: 选项列表，支持 SelectOption 对象、字符串、或 (label, value) 元组
             value: 当前选中值
             placeholder: 占位提示文本
-            on_change: 选中值变化回调，参数为选中值
-            enabled: 是否启用
+            on_change: 选中值变化回调，参数为 (value, SelectOption)（仅用户选择触发）
+            disabled: 是否禁用
             color: 主色（None 时使用主题 primary）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），
                 决定触发框高度/字号/选项行高的默认值
             height: 触发框高度（None 使用 size 档位默认值，遵循 §17）
-            filterable: 是否可搜索过滤
+            show_search: 是否显示搜索过滤框
             font_size: 字体大小（None 使用 size 档位默认值）
             item_height: 选项行高（None 使用 size 档位默认值）
             max_visible_items: 下拉视口最多显示的选项数（超出部分滚动查看，默认 6）
@@ -614,7 +649,7 @@ class Select(ThemeListenerMixin):
         # 各 setter 有相等性/引用守卫（守卫会先读字段）
         self._value = None
         self._placeholder = ""
-        self._size = ComponentSize.DEFAULT
+        self._size = ComponentSize.MEDIUM
         self._max_visible_items = self.DEFAULT_MAX_VISIBLE_ITEMS
         self._options_source = None
 
@@ -623,11 +658,12 @@ class Select(ThemeListenerMixin):
         self._pressed = False
         self._hovered_index = -1
         self._on_change = on_change
+        self._show_search = False
 
         # property 参数走 setter（font_size/placeholder 需在 options/value 之前，_rebuild_trigger 依赖）
         self.font_size = font_size
         self.placeholder = placeholder
-        self.enabled = enabled
+        self.disabled = disabled
         self.options = options  # type: ignore[assignment]
         self.value = value
         self.color = color
@@ -636,19 +672,7 @@ class Select(ThemeListenerMixin):
         self.preferred_height = height
         self.item_height = item_height
         self.max_visible_items = max_visible_items
-        self.filterable = filterable
-
-        if self.filterable:
-            from .input import Input
-
-            self._filter_input = Input(
-                value="",
-                placeholder="输入关键字过滤...",
-                borderless=True,
-                on_change=self._on_filter_input_change,
-            )
-            # 过滤框聚焦时仍可 Esc 关闭 / ↑↓ 导航 / Enter 选中（对齐 antd 搜索选择）
-            self._filter_input.on(EventType.KEY_DOWN, self._handle_key_down_nav)
+        self.show_search = show_search
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -658,17 +682,25 @@ class Select(ThemeListenerMixin):
         self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_internal())
 
     @staticmethod
-    def _normalize_options(options: List) -> List[SelectOption]:
+    def _normalize_options(options: List[Union[SelectOption, dict]]) -> List[SelectOption]:
         result = []
         for opt in options:
             if isinstance(opt, SelectOption):
                 result.append(opt)
-            elif isinstance(opt, str):
-                result.append(SelectOption(opt))
-            elif isinstance(opt, (list, tuple)) and len(opt) >= 2:
-                result.append(SelectOption(opt[0], opt[1]))
+            elif isinstance(opt, dict):
+                unknown = set(opt) - {"label", "value", "disabled"}
+                if unknown:
+                    raise ValueError(f"Select options 字典不支持键: {sorted(unknown)}")
+                if "label" not in opt:
+                    raise ValueError("Select options 字典必须包含 'label'")
+                result.append(
+                    SelectOption(opt["label"], opt.get("value"), bool(opt.get("disabled", False)))
+                )
             else:
-                result.append(SelectOption(str(opt)))
+                raise TypeError(
+                    "Select options 只接受 SelectOption 或 {label, value, disabled} 字典，"
+                    f"收到 {type(opt).__name__}"
+                )
         return result
 
     @property
@@ -691,13 +723,13 @@ class Select(ThemeListenerMixin):
             self._rebuild_overlay()
 
     def _get_visible_options(self) -> List[SelectOption]:
-        if self.filterable and self._filter_text:
+        if self._show_search and self._filter_text:
             ft = self._filter_text.lower()
             return [opt for opt in self._options if ft in opt.label.lower()]
         return self._options
 
     def _get_filter_height(self) -> float:
-        if not self.filterable:
+        if not self._show_search:
             return 0.0
         if self._filter_input:
             _, pref_h = self._filter_input.get_preferred_size()
@@ -708,7 +740,7 @@ class Select(ThemeListenerMixin):
         filter_h = self._get_filter_height()
         visible_options = self._get_visible_options()
         visible = min(len(visible_options), self.max_visible_items)
-        if self.filterable and self._filter_text and len(visible_options) == 0:
+        if self._show_search and self._filter_text and len(visible_options) == 0:
             visible = 1
         return filter_h + visible * self.effective_item_height
 
@@ -727,15 +759,15 @@ class Select(ThemeListenerMixin):
         if self._option_tooltip is None:
             from ..feedback.tooltip import Tooltip
 
-            self._option_tooltip = Tooltip(content="", position=TooltipPosition.TOP)
+            self._option_tooltip = Tooltip(title="", placement=TooltipPosition.TOP)
             self.add_child(self._option_tooltip)
         return self._option_tooltip
 
     def _show_tooltip(self, text: str, x: float, y: float, position: TooltipPosition):
         """显示完整文本提示（长文本被截断时使用）。"""
         tooltip = self._ensure_tooltip()
-        tooltip.content = text
-        tooltip.position = position
+        tooltip.title = text
+        tooltip.placement = position
         tooltip.show(x, y)
         self.request_repaint()
 
@@ -768,14 +800,7 @@ class Select(ThemeListenerMixin):
         elif not self._selected_label:
             text_color = t.text_placeholder
 
-        self._trigger_text = Text(
-            text=display_text,
-            font_size=self.effective_font_size,
-            type="default",
-            selectable=False,
-            ellipsis=True,
-            color=text_color,
-        )
+        self._trigger_text = Text(text=display_text, font_size=self.effective_font_size, selectable=False, ellipsis=True, color=text_color)
 
         trigger_bg, trigger_border = self._trigger_colors()
         self._trigger = build_trigger(
@@ -822,7 +847,7 @@ class Select(ThemeListenerMixin):
         if self._dropdown_open:
             self._ensure_overlay()._scroll_offset = 0.0
             self._rebuild_overlay()
-            if self.filterable and self._filter_input:
+            if self._show_search and self._filter_input:
                 self._filter_input.set_focus(True)
 
     def _handle_mouse_enter(self, event):
@@ -879,7 +904,7 @@ class Select(ThemeListenerMixin):
             if not self._dropdown_open:
                 self._open_dropdown()
         elif key == "Backspace":
-            if self._dropdown_open and self.filterable and self._filter_input:
+            if self._dropdown_open and self._show_search and self._filter_input:
                 self._filter_input._handle_backspace()
 
     def _handle_key_down_nav(self, event):
@@ -927,7 +952,7 @@ class Select(ThemeListenerMixin):
         self._selected_label = opt.label
         self._close_dropdown()
         if self._on_change:
-            self._on_change(opt.value)
+            self._on_change(opt.value, opt)
         self._sync_trigger()
 
     def _open_dropdown(self):
@@ -939,7 +964,7 @@ class Select(ThemeListenerMixin):
         overlay._scroll_offset = 0.0
 
         root = self.get_root_window()
-        if self.filterable and self._filter_input:
+        if self._show_search and self._filter_input:
             # 必须在重建前恢复可见：Flex 布局会跳过不可见子组件，
             # 否则选项列表占据过滤框位置（二次打开时布局错位）
             self._filter_input.value = ""
@@ -957,8 +982,8 @@ class Select(ThemeListenerMixin):
         overlay.open_panel()
 
         if root is not None:
-            # filterable：打开即可输入过滤（antd 行为）；否则焦点留在 Select 以支持键盘导航
-            if self.filterable and self._filter_input:
+            # show_search：打开即可输入过滤（antd 行为）；否则焦点留在 Select 以支持键盘导航
+            if self._show_search and self._filter_input:
                 root.focus_manager.request_focus(self._filter_input)
             else:
                 root.focus_manager.request_focus(self)

@@ -211,14 +211,12 @@ class Message(OverlayComponent):
         parts = {
             "icon": icon,
             # antd 语义：内容文字 colorText，类型色只出现在图标
-            "content": Text(
-                text=msg.content, font_size=theme_manager.current_theme.font_size_base, type="default", wrap=True
-            ),
+            "content": Text(text=msg.content, font_size=theme_manager.current_theme.font_size_base, wrap=True),
         }
 
         if msg.closable:
             btn = Close(
-                size=14, color=theme_manager.current_theme.text_tertiary, on_click=lambda m=msg: self._handle_close_click(m)
+                size=14, color=theme_manager.current_theme.text_tertiary, on_click=lambda event, m=msg: self._handle_close_click(m)
             )
             parts["close"] = btn
 

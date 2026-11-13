@@ -3,16 +3,16 @@
 
 覆盖 Ant Design 化改造的关键修复：
 1. Window 注册 theme_manager 监听，set_theme 后强制重绘（主题切换响应）
-2. VirtualTable 单元格渲染不再崩溃（border_secondaryer 拼写修复）
-3. Dialog ERROR 图标颜色 = error（类型 token 映射修复）
+2. Table 单元格渲染不再崩溃（border_secondaryer 拼写修复）
+3. Modal ERROR 图标颜色 = error（类型 token 映射修复）
 4. 组件默认色随主题切换动态解析（effective_xxx）
 """
 
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Text, Window
 from tiny_gui.ui.display import Tag
-from tiny_gui.ui.enums import ComponentType
-from tiny_gui.ui.feedback.dialog import DialogType
+from tiny_gui.ui.enums import ButtonType
+from tiny_gui.ui.feedback.dialog import ModalType
 from tiny_gui.ui.form import Checkbox, Rate, Slider, Switch
 
 
@@ -57,7 +57,7 @@ class TestEffectiveColorDynamic:
     """默认色随主题切换动态解析（不再冻结在 import 时）"""
 
     def test_button_effective_color_follows_theme(self):
-        btn = Button(text="x", type=ComponentType.PRIMARY)
+        btn = Button(text="x", type=ButtonType.PRIMARY)
         assert btn.effective_color == theme_manager.current_theme.primary
 
     def test_text_default_color_is_text_token(self):
@@ -66,15 +66,15 @@ class TestEffectiveColorDynamic:
         assert t.effective_color == theme_manager.current_theme.text
 
     def test_tag_preset_uses_antd_map_tokens(self):
-        tag = Tag(text="x", type=ComponentType.PRIMARY)
+        tag = Tag(text="x", color="primary")
         colors = tag._get_colors()
-        # 预设 Tag：bg = colorPrimaryBg、border = colorPrimaryBorder、text = colorPrimary
-        assert colors["border"] == theme_manager.current_theme.primary_border
+        # filled Tag：bg = colorPrimaryBg、border 同底、text = colorPrimary
+        assert colors["border"] == theme_manager.current_theme.primary_bg
         assert colors["bg"] == theme_manager.current_theme.primary_bg
         assert colors["text"] == theme_manager.current_theme.primary
 
     def test_checkbox_effective_color_follows_theme(self):
-        cb = Checkbox(label="x")
+        cb = Checkbox(text="x")
         assert cb.color is None
         assert cb.effective_color == theme_manager.current_theme.primary
 
@@ -99,34 +99,34 @@ class TestEffectiveColorDynamic:
         assert icon.effective_color == theme_manager.current_theme.text
 
 
-class TestDialogErrorIcon:
+class TestModalErrorIcon:
     """回归：ERROR 对话框图标颜色 = error（共享类型 → 语义色解析）"""
 
     def test_error_type_maps_to_error_token(self):
         from tiny_gui.ui._semantic_colors import resolve_type_color
 
         theme = theme_manager.current_theme
-        assert resolve_type_color(DialogType.ERROR, default_token="info") == theme.error
-        assert resolve_type_color(DialogType.SUCCESS, default_token="info") == theme.success
-        assert resolve_type_color(DialogType.WARNING, default_token="info") == theme.warning
-        assert resolve_type_color(DialogType.INFO, default_token="info") == theme.info
-        # CONFIRM 使用 warning 语义色（Dialog 确认类交互）
-        assert resolve_type_color(DialogType.CONFIRM, default_token="info") == theme.warning
+        assert resolve_type_color(ModalType.ERROR, default_token="info") == theme.error
+        assert resolve_type_color(ModalType.SUCCESS, default_token="info") == theme.success
+        assert resolve_type_color(ModalType.WARNING, default_token="info") == theme.warning
+        assert resolve_type_color(ModalType.INFO, default_token="info") == theme.info
+        # CONFIRM 使用 warning 语义色（Modal 确认类交互）
+        assert resolve_type_color(ModalType.CONFIRM, default_token="info") == theme.warning
 
 
-class TestVirtualTableCellRender:
+class TestTableCellRender:
     """回归：cells_mixin border_secondaryer 拼写（渲染 checkbox/radio 单元格不再 AttributeError）"""
 
     def test_checkbox_cell_render_no_crash(self, headless_runner):
         from tiny_gui.ui import Window
-        from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
+        from tiny_gui.ui.display.virtual_table import Table, TableColumn
 
         win = Window(
             width=400,
             height=300,
-            child=VirtualTable(
-                columns=[TableColumn(key="check", title="勾选", cell_type="checkbox")],
-                records=[{"check": True}, {"check": False}],
+            child=Table(
+                columns=[TableColumn(data_index="check", title="勾选", cell_type="checkbox")],
+                data_source=[{"check": True}, {"check": False}],
             ),
         )
         runner = headless_runner(win)
@@ -135,14 +135,14 @@ class TestVirtualTableCellRender:
 
     def test_radio_cell_render_no_crash(self, headless_runner):
         from tiny_gui.ui import Window
-        from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
+        from tiny_gui.ui.display.virtual_table import Table, TableColumn
 
         win = Window(
             width=400,
             height=300,
-            child=VirtualTable(
-                columns=[TableColumn(key="radio", title="单选", cell_type="radio")],
-                records=[{"radio": "a"}, {"radio": "b"}],
+            child=Table(
+                columns=[TableColumn(data_index="radio", title="单选", cell_type="radio")],
+                data_source=[{"radio": "a"}, {"radio": "b"}],
             ),
         )
         runner = headless_runner(win)

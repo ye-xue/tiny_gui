@@ -89,7 +89,6 @@ if TYPE_CHECKING:
         _filtered_indices: Optional[List[int]]
         _focused_cell: Optional[Tuple[int, int]]
         _frozen_col_count: int
-        _frozen_row_count: int
         _h_max_scroll: float
         _h_scroll_offset: float
         _h_scrollbar: Optional[Scrollbar]
@@ -109,7 +108,6 @@ if TYPE_CHECKING:
         _on_cell_edit: Optional[Callable]
         _on_row_click: Optional[Callable]
         _on_select: Optional[Callable]
-        _on_sort: Optional[Callable]
         _overscan_count: int
         _prev_row_count: int
         _redo_history: List[Dict]
@@ -121,7 +119,7 @@ if TYPE_CHECKING:
         _row_height: float
         _row_height_func: Optional[Callable[[Dict, int], float]]
         _row_heights_cache: Optional[List[float]]
-        _row_key: str
+        _row_key: Optional[str]
         _row_offsets_cache: Optional[List[float]]
         _select_mode: TableSelectMode
         _selected_cells: Set[Tuple[Any, int]]
@@ -161,8 +159,6 @@ if TYPE_CHECKING:
         @property
         def on_select(self) -> Optional[Callable]: ...
         @property
-        def on_sort(self) -> Optional[Callable]: ...
-        @property
         def sort_state(self) -> List[Dict]: ...
 
         # ===== 可读写属性 =====
@@ -172,16 +168,15 @@ if TYPE_CHECKING:
         ellipsis: bool
         empty_tip: Any
         frozen_col_count: int
-        frozen_row_count: int
         header_groups: Optional[List[Dict]]
         header_height: float
         multiple_sort: bool
-        records: List[Dict]
+        data_source: List[Dict]
         row_builder: Optional[Callable[[int], Dict]]
         row_count: int
         row_height: float
         row_height_func: Optional[Callable[[Dict, int], float]]
-        row_key: str
+        row_key: Optional[str]
         select_mode: TableSelectMode
         stripe: bool
         summary: Any
@@ -203,6 +198,7 @@ if TYPE_CHECKING:
         def _compute_fixed_widths(self, available_width: float) -> List[float]: ...
         def _copy_selection(self): ...
         def _create_editor_component(self, col: TableColumn, old_value: Any): ...
+        def _emit_table_change(self, action: str): ...
         @staticmethod
         def _csv_escape(value: str) -> str: ...
         def _do_check_tooltip(
@@ -511,6 +507,8 @@ if TYPE_CHECKING:
             row_data: Optional[Dict] = None,
             row_idx: int = 0,
             cell_height: Optional[float] = None,
+            style_override: Optional[Dict] = None,
+            display_override: Optional[str] = None,
         ): ...
         def _resolve_row_index(self, display_index: int) -> int: ...
         def _set_data(self, value: List[Dict]): ...
@@ -563,7 +561,7 @@ if TYPE_CHECKING:
         def request_layout(self): ...
         def request_repaint(self): ...
         def reset_column_widths(self): ...
-        def scroll_to_cell(self, col: int, row: int): ...
+        def scroll_to_row(self, row: int): ...
         def select_cell(self, row: int, col: int): ...
         def select_cells(self, ranges: List[Dict]): ...
         def set_cell_value(

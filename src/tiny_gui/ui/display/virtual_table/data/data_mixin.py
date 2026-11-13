@@ -32,12 +32,12 @@ class VirtualTableDataMixin:
     scroll_offset: float
 
     @property
-    def records(self: Any) -> List[Dict]:
-        """当前表全部数据（普通 list）"""
+    def data_source(self: Any) -> List[Dict]:
+        """当前表全部数据（普通 list）。"""
         return list(self._data)
 
-    @records.setter
-    def records(self: Any, value: List[Dict]):
+    @data_source.setter
+    def data_source(self: Any, value: List[Dict]):
         self._set_data(value)
 
     @property
@@ -82,12 +82,12 @@ class VirtualTableDataMixin:
         self.request_layout()
 
     @property
-    def row_key(self: "VirtualTableHost") -> str:
+    def row_key(self: "VirtualTableHost") -> Optional[str]:
         return self._row_key
 
     @row_key.setter
-    def row_key(self: "VirtualTableHost", value: str):
-        new_key = value or ""
+    def row_key(self: "VirtualTableHost", value: Optional[str]):
+        new_key = value
         if self._row_key != new_key:
             self._row_key = new_key
             # 选择态以旧 key 编码，换 key 后旧值已无法解析：失效懒索引并清空，

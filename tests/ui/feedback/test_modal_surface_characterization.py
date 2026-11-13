@@ -16,7 +16,7 @@ import pytest
 
 from tiny_gui.core import Color
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import BoxConstraints, Dialog, Modal
+from tiny_gui.ui import BoxConstraints, Modal, ModalMask
 from tiny_gui.ui.core import Component
 
 pytestmark = pytest.mark.characterization
@@ -47,6 +47,13 @@ class _Event:
         self.local_x, self.local_y = x, y
         self.stopped = False
 
+    @property
+    def is_handled(self):
+        return False
+
+    def prevent_default(self):
+        pass
+
     def stop_propagation(self):
         self.stopped = True
 
@@ -69,7 +76,7 @@ def _mask_alpha(ctx, width: float, height: float) -> int:
 
 class TestMaskAlpha:
     def test_dialog_mask_scales_with_animation_progress(self):
-        dialog = Dialog(title="t", content="c")
+        dialog = Modal(title="t", content="c")
         dialog.show()
         dialog.width, dialog.height = 400, 300
         bg_mask = theme_manager.current_theme.bg_mask
@@ -81,7 +88,7 @@ class TestMaskAlpha:
             assert _mask_alpha(ctx, 400, 300) == int(bg_mask.a * progress)
 
     def test_modal_default_mask_scales_with_animation_progress(self):
-        modal = Modal(child=_Fixed())
+        modal = ModalMask(child=_Fixed())
         modal.show()
         modal.width, modal.height = 400, 300
         bg_mask = theme_manager.current_theme.bg_mask
@@ -93,7 +100,7 @@ class TestMaskAlpha:
             assert _mask_alpha(ctx, 400, 300) == int(bg_mask.a * progress)
 
     def test_modal_custom_mask_uses_opacity_times_progress(self):
-        modal = Modal(child=_Fixed(), mask_color=Color.from_rgb(0, 0, 0), mask_opacity=0.6)
+        modal = ModalMask(child=_Fixed(), mask_color=Color.from_rgb(0, 0, 0), mask_opacity=0.6)
         modal.show()
         modal.width, modal.height = 400, 300
         modal._anim_tween = SimpleNamespace(value=0.5)
@@ -102,7 +109,7 @@ class TestMaskAlpha:
         assert _mask_alpha(ctx, 400, 300) == int(0.6 * 255 * 0.5)
 
     def test_modal_fades_child_with_progress(self):
-        modal = Modal(child=_Fixed())
+        modal = ModalMask(child=_Fixed())
         modal.show()
         modal.width, modal.height = 400, 300
         modal._anim_tween = SimpleNamespace(value=0.5)
@@ -114,7 +121,7 @@ class TestMaskAlpha:
 class TestCenteredPanel:
     def test_modal_centers_child_and_recenters_on_resize(self):
         child = _Fixed(100, 60)
-        modal = Modal(child=child)
+        modal = ModalMask(child=child)
         modal.show()
 
         modal.layout(BoxConstraints.loose(400, 300))
@@ -125,11 +132,11 @@ class TestCenteredPanel:
         assert (child.offset_x, child.offset_y) == (250, 220)
 
     def test_dialog_centers_panel_and_recenters_on_resize(self):
-        dialog = Dialog(title="t", content="c")
+        dialog = Modal(title="t", content="c")
         dialog.show()
 
         dialog.layout(BoxConstraints.loose(400, 300))
-        container = dialog._dialog_container
+        container = dialog._modal_container
         assert (dialog.width, dialog.height) == (400, 300)
         assert abs(container.offset_x - (400 - container.width) / 2) < 1e-6
         assert abs(container.offset_y - (300 - container.height) / 2) < 1e-6
@@ -142,7 +149,7 @@ class TestCenteredPanel:
 class TestPanelHit:
     def test_modal_mask_returns_self_panel_returns_child(self):
         child = _Fixed(80, 40)
-        modal = Modal(child=child)
+        modal = ModalMask(child=child)
         modal.show()  # 无窗口环境：直接可见
         modal.layout(BoxConstraints.loose(400, 300))
 
@@ -152,10 +159,10 @@ class TestPanelHit:
         )
 
     def test_dialog_mask_returns_self_panel_returns_descendant(self):
-        dialog = Dialog(title="t", content="c")
+        dialog = Modal(title="t", content="c")
         dialog.show()
         dialog.layout(BoxConstraints.loose(400, 300))
-        container = dialog._dialog_container
+        container = dialog._modal_container
 
         assert dialog.find_component_at(2, 2) is dialog
         hit = dialog.find_component_at(
@@ -165,12 +172,12 @@ class TestPanelHit:
         assert hit is not None and hit is not dialog
 
     def test_hit_test_semantics(self):
-        modal = Modal()
+        modal = ModalMask()
         assert modal.hit_test(1, 1) is False
         modal.show()
         assert modal.hit_test(1, 1) is True
 
-        dialog = Dialog(title="t")
+        dialog = Modal(title="t")
         assert dialog.hit_test(1, 1) is False
         dialog.hide()
         assert dialog.hit_test(1, 1) is False
@@ -178,14 +185,14 @@ class TestPanelHit:
 
 class TestMaskPress:
     def test_modal_mask_press_consumes_and_honors_close_config(self):
-        modal = Modal()
+        modal = ModalMask()
         modal.show()
         event = _Event(5, 5)
         modal._handle_mouse_down(event)
         assert event.stopped is True
         assert modal.visible is True
 
-        closing = Modal(close_on_click=True)
+        closing = ModalMask(mask_closable=True)
         closing.show()
         event = _Event(5, 5)
         closing._handle_mouse_down(event)
@@ -193,7 +200,7 @@ class TestMaskPress:
         assert closing.visible is False
 
         clicked = []
-        callback_modal = Modal(close_on_click=True, on_click_mask=lambda: clicked.append(1))
+        callback_modal = ModalMask(mask_closable=True, on_mask_click=lambda event: clicked.append(1))
         callback_modal.show()
         callback_modal._handle_mouse_down(_Event(5, 5))
         assert clicked == [1]
@@ -201,7 +208,7 @@ class TestMaskPress:
 
     def test_modal_panel_press_is_not_consumed(self):
         child = _Fixed(80, 40)
-        modal = Modal(child=child)
+        modal = ModalMask(child=child)
         modal.show()
         modal.layout(BoxConstraints.loose(400, 300))
 
@@ -210,7 +217,7 @@ class TestMaskPress:
         assert event.stopped is False
 
     def test_dialog_mask_press_consumes_and_honors_close_config(self):
-        dialog = Dialog(title="t", content="c")
+        dialog = Modal(title="t", content="c")
         dialog.show()
         dialog.layout(BoxConstraints.loose(400, 300))
         event = _Event(2, 2)
@@ -218,7 +225,7 @@ class TestMaskPress:
         assert event.stopped is True
         assert dialog.visible is True
 
-        closing = Dialog(title="t", content="c", close_on_click_mask=True)
+        closing = Modal(title="t", content="c", mask_closable=True)
         closing.show()
         closing.layout(BoxConstraints.loose(400, 300))
         event = _Event(2, 2)
@@ -227,17 +234,17 @@ class TestMaskPress:
         assert closing.visible is False
 
     def test_dialog_panel_press_is_not_consumed(self):
-        dialog = Dialog(title="t", content="c")
+        dialog = Modal(title="t", content="c")
         dialog.show()
         dialog.layout(BoxConstraints.loose(400, 300))
-        container = dialog._dialog_container
+        container = dialog._modal_container
 
         event = _Event(container.offset_x + 5, container.offset_y + 5)
         dialog._handle_mouse_down(event)
         assert event.stopped is False
 
     def test_inline_dialog_ignores_mask_press(self):
-        dialog = Dialog(layer=None, title="内联", content="内容")
+        dialog = Modal(layer=None, title="内联", content="内容")
         dialog.show()
         dialog.layout(BoxConstraints.loose(400, 300))
 

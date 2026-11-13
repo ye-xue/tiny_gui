@@ -30,12 +30,12 @@ class Slider(Component):
     - 支持自定义颜色
 
     用法：
-        slider = Slider(min_val=0, max_val=100, value=50, on_change=lambda v: print(v))
-        slider = Slider(min_val=0, max_val=1, step=0.1, value=0.5)
+        slider = Slider(min=0, max=100, value=50, on_change=lambda v: print(v))
+        slider = Slider(min=0, max=1, step=0.1, value=0.5)
     """
 
     # ── 声明式属性（reactive_attr）──
-    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     show_value = reactive_attr(default=False, invalidates="repaint")
     style = reactive_attr(default=SliderStyle.DEFAULT, invalidates="layout", enum=SliderStyle)
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
@@ -43,10 +43,10 @@ class Slider(Component):
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
     track_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
-    # value/min_val/max_val/step 保留手写 property：setter 含 _clamp_value 钳制与联动
+    # value/min/max/step 保留手写 property：setter 含 _clamp_value 钳制与联动
     _value: float
-    _min_val: float
-    _max_val: float
+    _min: float
+    _max: float
     _step: float
 
     @property
@@ -73,22 +73,32 @@ class Slider(Component):
         self.request_repaint()
 
     @property
-    def min_val(self) -> float:
-        return self._min_val
+    def min(self) -> float:
+        return self._min
 
-    @min_val.setter
-    def min_val(self, val: float):
-        self._min_val = val
+    @min.setter
+    def min(self, val: float):
+        val = float(val)
+        if not math.isfinite(val):
+            raise ValueError(f"min 必须是有限数值，收到 {val!r}")
+        if val > self._max:
+            raise ValueError(f"min ({val}) 不能大于 max ({self._max})")
+        self._min = val
         self._value = self._clamp_value(self._value)
         self.request_layout()
 
     @property
-    def max_val(self) -> float:
-        return self._max_val
+    def max(self) -> float:
+        return self._max
 
-    @max_val.setter
-    def max_val(self, val: float):
-        self._max_val = val
+    @max.setter
+    def max(self, val: float):
+        val = float(val)
+        if not math.isfinite(val):
+            raise ValueError(f"max 必须是有限数值，收到 {val!r}")
+        if val < self._min:
+            raise ValueError(f"max ({val}) 不能小于 min ({self._min})")
+        self._max = val
         self._value = self._clamp_value(self._value)
         self.request_layout()
 
@@ -98,22 +108,34 @@ class Slider(Component):
 
     @step.setter
     def step(self, val: float):
+        val = float(val)
+        if not math.isfinite(val) or val <= 0:
+            raise ValueError(f"step 必须是正有限数值，收到 {val!r}")
         self._step = val
         self._value = self._clamp_value(self._value)
         self.request_repaint()
 
+    @property
+    def on_change(self) -> Optional[Callable[[float], None]]:
+        """值变化回调（仅用户操作触发；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[float], None]]):
+        self._on_change = value
+
     def __init__(
         self,
         value: float = 0,
-        min_val: float = 0,
-        max_val: float = 100,
+        min: float = 0,
+        max: float = 100,
         step: float = 1,
         on_change: Optional[Callable[[float], None]] = None,
         show_value: bool = False,
         style: Union[SliderStyle, str] = SliderStyle.DEFAULT,
-        enabled: bool = True,
+        disabled: bool = False,
         color: Optional[Color] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         track_height: Optional[int] = None,
         thumb_size: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -122,13 +144,13 @@ class Slider(Component):
         """
         Args:
             value: 当前值
-            min_val: 最小值
-            max_val: 最大值
-            step: 步长
+            min: 最小值
+            max: 最大值
+            step: 步长（必须为正有限数值）
             on_change: 值变化回调，参数为当前值
             show_value: 是否显示当前值文字
             style: 滑块样式，可选 SliderStyle.DEFAULT 或对应字符串
-            enabled: 是否启用
+            disabled: 是否禁用
             color: 主色（None 时使用主题 primary）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定轨道/滑块默认尺寸
             track_height: 轨道高度（None 使用 size 档位默认值）
@@ -144,14 +166,14 @@ class Slider(Component):
         # value/min_val/max_val/step 保留手写 property：_clamp_value 依赖这四个字段，
         # 必须在首次 setter 赋值前初始化
         self._value = 0
-        self._min_val = 0
-        self._max_val = 100
-        self._step = 1
+        self._min = 0.0
+        self._max = 100.0
+        self._step = 1.0
 
         # property/descriptor 参数走 setter
-        self.enabled = enabled
-        self.min_val = min_val
-        self.max_val = max_val
+        self.disabled = disabled
+        self.min = min
+        self.max = max
         self.step = step
         self.show_value = show_value
         self.style = self.convert_enum(style, SliderStyle)
@@ -169,10 +191,10 @@ class Slider(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
     def _clamp_value(self, val: float) -> float:
-        val = max(self._min_val, min(self._max_val, val))
-        if self._step > 0:
-            val = math.floor(val / self._step) * self._step
-        return val
+        """按 min 起点量化到 step，并在出口钳制到 [min, max]。"""
+        value = max(self._min, min(self._max, float(val)))
+        steps = math.floor((value - self._min) / self._step)
+        return max(self._min, min(self._max, self._min + steps * self._step))
 
     @property
     def effective_color(self) -> Color:
@@ -195,10 +217,10 @@ class Slider(Component):
         return Rect(padding, track_y, self.width - thumb_size, track_height)
 
     def _get_thumb_x(self) -> float:
-        if self._max_val == self._min_val:
+        if self._max == self._min:
             ratio = 0.0
         else:
-            ratio = (self._value - self._min_val) / (self._max_val - self._min_val)
+            ratio = (self._value - self._min) / (self._max - self._min)
         # 局部坐标：thumb x 基于 padding
         thumb_size = self.effective_thumb_size
         padding = thumb_size / 2
@@ -209,10 +231,10 @@ class Slider(Component):
         padding = thumb_size / 2
         track_width = self.width - thumb_size
         if track_width <= 0:
-            return self._min_val
+            return self._min
         ratio = (mouse_x - padding) / track_width
         ratio = max(0.0, min(1.0, ratio))
-        return self._min_val + ratio * (self._max_val - self._min_val)
+        return self._min + ratio * (self._max - self._min)
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -323,8 +345,8 @@ class Slider(Component):
             radius=track_radius,
         )
 
-        if self._max_val > self._min_val:
-            ratio = (self._value - self._min_val) / (self._max_val - self._min_val)
+        if self._max > self._min:
+            ratio = (self._value - self._min) / (self._max - self._min)
             fill_width = ratio * track_rect.width
             if fill_width > 0:
                 context.save_clip()

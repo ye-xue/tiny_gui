@@ -162,7 +162,7 @@ class TestDateTimePickerPanel:
         assert picker.panel_visible is False
 
     def test_disabled_cannot_open(self, headless_runner):
-        picker, _, _ = self._open(headless_runner, value="2024-06-15 13:45:30", enabled=False)
+        picker, _, _ = self._open(headless_runner, value="2024-06-15 13:45:30", disabled=True)
         assert picker.panel_visible is False
 
     def test_month_view_persists_after_time_pick(self, headless_runner):

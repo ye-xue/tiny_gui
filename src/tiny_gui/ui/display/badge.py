@@ -25,23 +25,52 @@ class Badge(Component):
     - 数字超过阈值显示 "99+"
 
     用法：
-        Badge(value=5, child=Text(text="消息"))
+        Badge(count=5, child=Text(text="消息"))
         Badge(dot=True, child=Text(text="通知"))
-        Badge(value=100, max=99, child=Text(text="邮件"))
+        Badge(count=100, overflow_count=99, child=Text(text="邮件"))
     """
 
     # ── 声明式属性（reactive_attr）──
-    value = reactive_attr(default=0, invalidates="repaint")
-    max = reactive_attr(default=99, invalidates="repaint")
     dot = reactive_attr(default=False, invalidates="repaint")
     hidden = reactive_attr(default=False, invalidates="repaint")
+
+    # count/overflow_count 保留手写 property：count 仅接受数值，overflow_count 为正整数
+    _count: int
+    _overflow_count: int
+
+    @property
+    def count(self) -> int:
+        return self._count
+
+    @count.setter
+    def count(self, value: int):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"Badge.count 仅支持数值，收到 {type(value).__name__}")
+        value = int(value)
+        if self._count == value:
+            return
+        self._count = value
+        self.request_repaint()
+
+    @property
+    def overflow_count(self) -> int:
+        return self._overflow_count
+
+    @overflow_count.setter
+    def overflow_count(self, value: int):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"Badge.overflow_count 必须是 >= 0 的整数，收到 {value!r}")
+        if self._overflow_count == value:
+            return
+        self._overflow_count = value
+        self.request_repaint()
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
 
     def __init__(
         self,
-        value: int = 0,
-        max: int = 99,
+        count: int = 0,
+        overflow_count: int = 99,
         dot: bool = False,
         hidden: bool = False,
         child: Optional[Component] = None,
@@ -51,8 +80,8 @@ class Badge(Component):
     ):
         """
         Args:
-            value: 徽标显示的数字
-            max: 最大值，超过时显示 "N+"
+            count: 徽标显示的数字
+            overflow_count: 溢出阈值，超过时显示 "N+"
             dot: 是否显示为小红点模式
             hidden: 是否隐藏徽标
             child: 子组件
@@ -61,10 +90,12 @@ class Badge(Component):
         """
         super().__init__(**kwargs)
 
-        self.max = max
+        self._count = 0
+        self._overflow_count = 99
         self.color = color
         self.font_size = font_size
-        self.value = value
+        self.count = count
+        self.overflow_count = overflow_count
         self.dot = dot
         self.hidden = hidden
         self._child = child
@@ -87,9 +118,9 @@ class Badge(Component):
     def _get_display_text(self) -> str:
         if self.dot:
             return ""
-        if self.value > self.max:
-            return f"{self.max}+"
-        return str(self.value)
+        if self.count > self.overflow_count:
+            return f"{self.overflow_count}+"
+        return str(self.count)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
@@ -121,7 +152,7 @@ class Badge(Component):
         角标宽高由文本测量决定；此处用 `字符数 × 字号` 作为保守上界，避免
         在 render 之外调用 context.measure_text（视口剔除必须零渲染上下文依赖）。
         """
-        if self.hidden or self.dot or self.value <= 0:
+        if self.hidden or self.dot or self.count <= 0:
             return super().paint_bounds()
         text = self._get_display_text()
         font_size = self.effective_font_size
@@ -139,7 +170,7 @@ class Badge(Component):
         if self._child:
             self._child.paint(context)
 
-        if not self.hidden and (self.dot or self.value > 0):
+        if not self.hidden and (self.dot or self.count > 0):
             self._render_badge(context)
 
     def _render_badge(self, context: IGraphicsContext):

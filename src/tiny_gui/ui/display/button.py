@@ -16,20 +16,51 @@ from .._metrics import control_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import Component
-from ..enums import ComponentSize, ComponentType
+from ..enums import ButtonColor, ButtonShape, ButtonType, ButtonVariant, ComponentSize
 
 
 class Button(Component):
     """按钮组件 - Element Plus 风格状态色（类型 × 常规/悬停/点击/禁用）"""
 
     # ── 声明式属性（reactive_attr）──
-    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+    type = reactive_attr(default=ButtonType.DEFAULT, invalidates="repaint", enum=ButtonType)
+    # variant 保留手写 property：None 表示由 type 派生，descriptor 的 enum 转换不支持 None
+    _variant: Optional[ButtonVariant]
+
+    @property
+    def variant(self) -> Optional[ButtonVariant]:
+        return self._variant
+
+    @variant.setter
+    def variant(self, value: Optional[Union[ButtonVariant, str]]):
+        converted = self.convert_enum(value, ButtonVariant) if value is not None else None
+        if self._variant == converted:
+            return
+        self._variant = converted
+        self.request_repaint()
+    shape = reactive_attr(default=ButtonShape.DEFAULT, invalidates="repaint", enum=ButtonShape)
+    color_token = reactive_attr(default=None, invalidates="repaint")
     padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_radius: Optional[int] = reactive_attr(default=None, invalidates="repaint")
-    only_text = reactive_attr(default=False, invalidates="layout")
-    round = reactive_attr(default=False, invalidates="repaint")
-    plain = reactive_attr(default=False, invalidates="repaint")
+
+    # color 接受语义颜色 / 十六进制字符串 / Color；Color 走自定义色板派生
+    _custom_color: Optional[Color]
+
+    @property
+    def color(self) -> Optional[object]:
+        return self._custom_color if self._custom_color is not None else self.color_token
+
+    @color.setter
+    def color(self, value):
+        if isinstance(value, str) and value.strip().startswith("#"):
+            value = Color.from_hex(value)
+        custom = value if isinstance(value, Color) else None
+        token = None if custom is not None else (None if value is None else self.convert_enum(value, ButtonColor))
+        if self._custom_color == custom and self.color_token == token:
+            return
+        self._custom_color = custom
+        self.color_token = token
+        self.request_repaint()
 
     # text/size/font_size 保留手写 property：setter 含文本测量缓存清理逻辑
     _text: str
@@ -96,14 +127,38 @@ class Button(Component):
         return control_metrics(self._size, component="Button")["height"]
 
     @property
+    def effective_variant(self) -> ButtonVariant:
+        """最终外观变体：显式 variant > type 派生（default→outlined / primary→solid / text→text）。"""
+        if self.variant is not None:
+            return self.variant
+        return {
+            ButtonType.DEFAULT: ButtonVariant.OUTLINED,
+            ButtonType.PRIMARY: ButtonVariant.SOLID,
+            ButtonType.TEXT: ButtonVariant.TEXT,
+        }[self.type]
+
+    @property
+    def effective_color_token(self) -> ButtonColor:
+        """最终语义颜色：显式 color > type 派生。"""
+        if self._custom_color is not None:
+            return ButtonColor.PRIMARY
+        if self.color_token is not None:
+            return self.color_token
+        return ButtonColor.PRIMARY if self.type is ButtonType.PRIMARY else ButtonColor.DEFAULT
+
+    @property
     def effective_color(self) -> Color:
-        """最终生效的主题色（用户值优先于 type 派生值，动态解析当前主题）。"""
-        return resolve_color(self.color, self.type, default_token="bg_container")
+        """最终生效的基色（用户 Color 优先，其次语义色，动态解析当前主题）。"""
+        if self._custom_color is not None:
+            return self._custom_color
+        if self.effective_color_token is ButtonColor.DEFAULT:
+            return theme_manager.current_theme.text
+        return resolve_color(None, self.effective_color_token)
 
     @property
     def effective_border_radius(self) -> int:
-        """最终生效的边框圆角（round 优先于用户设置的 border_radius，遵循 §17）。"""
-        if self.round:
+        """最终生效的边框圆角（shape=round 优先于用户设置的 border_radius，遵循 §17）。"""
+        if self.shape is ButtonShape.ROUND:
             return self.effective_height // 2
         if self.border_radius is not None:
             return self.border_radius
@@ -112,36 +167,33 @@ class Button(Component):
     def __init__(
         self,
         text: str = "Button",
-        type: Union[ComponentType, str] = ComponentType.DEFAULT,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        enabled: bool = True,
-        only_text: bool = False,
-        round: bool = False,
-        plain: bool = False,
+        type: Union[ButtonType, str] = ButtonType.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
+        disabled: bool = False,
+        variant: Optional[Union[ButtonVariant, str]] = None,
+        shape: Union[ButtonShape, str] = ButtonShape.DEFAULT,
         padding_x: Optional[int] = None,
         font_size: Optional[int] = None,
         height: Optional[int] = None,
         border_radius: Optional[int] = None,
-        color: Optional[Color] = None,
+        color: Optional[Union[Color, ButtonColor, str]] = None,
         on_click: Optional[Callable] = None,
         **kwargs,
     ):
         """
         Args:
             text: 按钮文本
-            type: 按钮类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/error/info）
-            size: 组件尺寸（ComponentSize.SMALL/DEFAULT/LARGE 或字符串 small/default/large），
-                决定高度/字号/水平内边距的默认值（来自主题三档 token）
-            enabled: 是否启用
-            only_text: 是否仅显示文本（无背景和边框）
-            round: 是否圆角按钮
-            plain: 是否为朴素按钮（浅色背景）
+            type: 语义简写（ButtonType.DEFAULT / PRIMARY / TEXT），派生 color + variant
+            size: 组件尺寸（small/medium/large），决定高度/字号/水平内边距的默认值
+            disabled: 是否禁用
+            variant: 外观变体（outlined/solid/filled/text；None 时由 type 派生）
+            shape: 形状（default/round）
             padding_x: 文字左右内边距（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
             height: 按钮高度（None 使用 size 档位默认值，遵循 §17 effective_height）
-            border_radius: 边框圆角半径（None 时使用主题 border_radius；round=True 时被覆盖为 effective_height//2）
-            color: 主色覆盖（None 时按 type 派生）
-            on_click: 点击回调函数
+            border_radius: 边框圆角半径（None 时使用主题 border_radius；shape=round 时被覆盖为 effective_height//2）
+            color: 语义颜色（default/primary/danger/success/warning/info）或具体 Color/十六进制
+            on_click: 点击回调函数（接收 Event）
         """
         super().__init__(on_click=on_click, **kwargs)
 
@@ -149,25 +201,26 @@ class Button(Component):
         self._pressed = False
         self._hovered = False
         self._text_size = None  # 布局阶段缓存的文本尺寸（render 只读）
+        self._custom_color = None
+        self._variant = None
         # text/size/font_size setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._text = ""
-        self._size = ComponentSize.DEFAULT
+        self._size = ComponentSize.MEDIUM
         self._font_size = None
 
         # property 参数走 setter/descriptor（init 阶段 request_repaint/request_layout 有 _is_mounted 守卫，是 no-op）
         self.text = text
-        self.type = self.convert_enum(type, ComponentType)
+        self.type = self.convert_enum(type, ButtonType)
         self.size = self.convert_enum(size, ComponentSize)
-        self.enabled = enabled
+        self.disabled = disabled
+        self.variant = self.convert_enum(variant, ButtonVariant) if variant is not None else None
+        self.shape = self.convert_enum(shape, ButtonShape)
         self.color = color
         # 使用基类 preferred_height 统一尺寸管理（替代与 Component.height 实例属性冲突的 _height）
         self.preferred_height = height
         self.padding_x = padding_x
         self.font_size = font_size
         self.border_radius = border_radius
-        self.only_text = only_text
-        self.round = round
-        self.plain = plain
 
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
@@ -229,7 +282,7 @@ class Button(Component):
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
 
-        if self.only_text:
+        if self.effective_variant is ButtonVariant.TEXT:
             padding_y = control_metrics(self._size, component="Button")["padding_y"]
             return (text_width, font_size + padding_y)
 
@@ -306,10 +359,9 @@ class Button(Component):
 
         colors = button_colors(
             theme_manager.current_theme,
-            self.type,
-            custom_color=self.color,
-            plain=self.plain,
-            only_text=self.only_text,
+            self.effective_color_token,
+            self.effective_variant.value,
+            custom_color=self._custom_color,
             state=state,
         )
         return (colors.bg, colors.border, colors.text)
@@ -323,7 +375,7 @@ class Button(Component):
 
         # 绘制按钮背景（仅当有背景色时）
         if bg_color is not None:
-            if self.only_text:
+            if self.effective_variant is ButtonVariant.TEXT:
                 # 纯文本按钮：悬停/按下显示灰色圆角底，无边框
                 context.draw_rectangle(
                     rect,

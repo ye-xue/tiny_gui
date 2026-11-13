@@ -33,6 +33,7 @@ from tiny_gui.ui import (
     Input,
     ListView,
     Menu,
+    MenuItem,
     Padding,
     Progress,
     Radio,
@@ -45,6 +46,7 @@ from tiny_gui.ui import (
     SizedBox,
     Slider,
     Switch,
+    Table,
     TableColumn,
     Tag,
     Text,
@@ -53,7 +55,6 @@ from tiny_gui.ui import (
     TimePicker,
     Transfer,
     TransferItem,
-    VirtualTable,
     Window,
 )
 from tiny_gui.ui.display.icons import (
@@ -67,7 +68,7 @@ from tiny_gui.ui.display.icons import (
     Team,
     Thunderbolt,
 )
-from tiny_gui.ui.enums import ComponentType, CrossAxisAlignment, MenuMode, ScrollbarMode
+from tiny_gui.ui.enums import CrossAxisAlignment, MenuMode, ScrollbarMode
 
 
 def _timestamp():
@@ -93,7 +94,7 @@ def _page_title(icon, title: str) -> Row:
         children=[
             icon,
             SizedBox(width=8),
-            Text(text=title, font_size=20, bold=True),
+            Text(text=title, font_size=20, strong=True),
         ],
     )
 
@@ -134,23 +135,23 @@ class HomePage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="快速导航", font_size=16, bold=True),
+                                        Text(text="快速导航", font_size=16, strong=True),
                                         SizedBox(height=12),
                                         Row(
                                             children=[
                                                 Button(
                                                     text="仪表盘",
                                                     type="primary",
-                                                    on_click=lambda: self._nav("/dashboard"),
+                                                    on_click=lambda e: self._nav("/dashboard"),
                                                 ),
                                                 SizedBox(width=10),
-                                                Button(text="用户管理", on_click=lambda: self._nav("/users")),
+                                                Button(text="用户管理", on_click=lambda e: self._nav("/users")),
                                                 SizedBox(width=10),
-                                                Button(text="系统设置", on_click=lambda: self._nav("/settings")),
+                                                Button(text="系统设置", on_click=lambda e: self._nav("/settings")),
                                                 SizedBox(width=10),
-                                                Button(text="表单组件", on_click=lambda: self._nav("/form")),
+                                                Button(text="表单组件", on_click=lambda e: self._nav("/form")),
                                                 SizedBox(width=10),
-                                                Button(text="关于", on_click=lambda: self._nav("/about")),
+                                                Button(text="关于", on_click=lambda e: self._nav("/about")),
                                             ],
                                         ),
                                     ],
@@ -173,7 +174,7 @@ class HomePage(Column):
                 children=[
                     Row(children=[icon, SizedBox(width=6), Text(text=label, font_size=14)]),
                     SizedBox(height=8),
-                    Text(text=value, font_size=24, bold=True, type="primary"),
+                    Text(text=value, font_size=24, strong=True, color="primary"),
                     SizedBox(height=4),
                     Text(text=caption, font_size=12),
                 ],
@@ -185,7 +186,7 @@ class HomePage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [导航] 从首页前往 {path}",
-                type=ComponentType.INFO,
+                type="info",
             )
         router = self.get_router()
         if router:
@@ -219,11 +220,9 @@ class DashboardPage(Column):
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(
-                                                                text="12,846", font_size=24, bold=True, type="primary"
-                                                            ),
+                                                            Text(text="12,846", font_size=24, strong=True, color="primary"),
                                                             SizedBox(width=8),
-                                                            Tag(text="+12%", type="success"),
+                                                            Tag(text="+12%", color="success"),
                                                         ],
                                                     ),
                                                 ],
@@ -242,9 +241,9 @@ class DashboardPage(Column):
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(text="3,421", font_size=24, bold=True, type="primary"),
+                                                            Text(text="3,421", font_size=24, strong=True, color="primary"),
                                                             SizedBox(width=8),
-                                                            Tag(text="+5%", type="success"),
+                                                            Tag(text="+5%", color="success"),
                                                         ],
                                                     ),
                                                 ],
@@ -263,9 +262,9 @@ class DashboardPage(Column):
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(text="42%", font_size=24, bold=True, type="primary"),
+                                                            Text(text="42%", font_size=24, strong=True, color="primary"),
                                                             SizedBox(width=8),
-                                                            Tag(text="正常", type="success"),
+                                                            Tag(text="正常", color="success"),
                                                         ],
                                                     ),
                                                 ],
@@ -281,20 +280,17 @@ class DashboardPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="项目进度", font_size=16, bold=True),
+                                        Text(text="项目进度", font_size=16, strong=True),
                                         SizedBox(height=14),
                                         Row(
                                             children=[
                                                 Text(text="核心模块", font_size=14),
                                                 SizedBox(width=8),
                                                 Expanded(
-                                                    child=Progress(
-                                                        value=92,
-                                                        stroke_width=16,
-                                                    ),
+                                                    child=Progress(percent=92, stroke_width=16),
                                                 ),
                                                 SizedBox(width=8),
-                                                Text(text="92%", font_size=14, bold=True),
+                                                Text(text="92%", font_size=14, strong=True),
                                             ],
                                         ),
                                         SizedBox(height=10),
@@ -303,13 +299,10 @@ class DashboardPage(Column):
                                                 Text(text="路由系统", font_size=14),
                                                 SizedBox(width=8),
                                                 Expanded(
-                                                    child=Progress(
-                                                        value=85,
-                                                        stroke_width=16,
-                                                    ),
+                                                    child=Progress(percent=85, stroke_width=16),
                                                 ),
                                                 SizedBox(width=8),
-                                                Text(text="85%", font_size=14, bold=True),
+                                                Text(text="85%", font_size=14, strong=True),
                                             ],
                                         ),
                                         SizedBox(height=10),
@@ -318,13 +311,10 @@ class DashboardPage(Column):
                                                 Text(text="UI 组件库", font_size=14),
                                                 SizedBox(width=8),
                                                 Expanded(
-                                                    child=Progress(
-                                                        value=self._progress_val,
-                                                        stroke_width=16,
-                                                    ),
+                                                    child=Progress(percent=self._progress_val, stroke_width=16),
                                                 ),
                                                 SizedBox(width=8),
-                                                Text(text=f"{self._progress_val}%", font_size=14, bold=True),
+                                                Text(text=f"{self._progress_val}%", font_size=14, strong=True),
                                             ],
                                         ),
                                     ],
@@ -336,19 +326,19 @@ class DashboardPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="系统标签", font_size=16, bold=True),
+                                        Text(text="系统标签", font_size=16, strong=True),
                                         SizedBox(height=12),
                                         Row(
                                             children=[
-                                                Tag(text="响应式", type="primary"),
+                                                Tag(text="响应式", color="primary"),
                                                 SizedBox(width=8),
-                                                Tag(text="Router", type="success"),
+                                                Tag(text="Router", color="success"),
                                                 SizedBox(width=8),
-                                                Tag(text="Win32", type="warning"),
+                                                Tag(text="Win32", color="warning"),
                                                 SizedBox(width=8),
-                                                Tag(text="无依赖", type="error"),
+                                                Tag(text="无依赖", color="danger"),
                                                 SizedBox(width=8),
-                                                Tag(text="Flutter 风格", type="info"),
+                                                Tag(text="Flutter 风格", color="info"),
                                             ],
                                         ),
                                     ],
@@ -361,7 +351,7 @@ class DashboardPage(Column):
                                     Button(
                                         text="← 返回首页",
                                         type="default",
-                                        on_click=lambda: self._nav("/"),
+                                        on_click=lambda e: self._nav("/"),
                                     ),
                                     SizedBox(width=10),
                                     Button(
@@ -383,7 +373,7 @@ class DashboardPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [导航] 从仪表盘前往 {path}",
-                type=ComponentType.INFO,
+                type="info",
             )
         router = self.get_router()
         if router:
@@ -394,7 +384,7 @@ class DashboardPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [仪表盘] 数据已刷新，UI 组件库进度: {self._progress_val}%",
-                type=ComponentType.SUCCESS,
+                type="success",
                 bold=True,
             )
 
@@ -433,11 +423,7 @@ class UsersPage(Column):
                                     on_click=self._add_user,
                                 ),
                                 SizedBox(width=8),
-                                Button(
-                                    text="删除最后一个",
-                                    type="error",
-                                    on_click=self._remove_last,
-                                ),
+                                Button(color='danger', variant='solid', text="删除最后一个", on_click=self._remove_last),
                                 SizedBox(width=8),
                                 Button(
                                     text="重置列表",
@@ -448,21 +434,21 @@ class UsersPage(Column):
                                 Button(
                                     text="← 返回首页",
                                     type="default",
-                                    on_click=lambda: self._nav("/"),
+                                    on_click=lambda e: self._nav("/"),
                                 ),
                             ],
                         ),
                         SizedBox(height=16),
-                        VirtualTable(
+                        Table(
                             columns=[
-                                TableColumn(key="id", title="ID", width=50),
-                                TableColumn(key="name", title="姓名", width=100),
-                                TableColumn(key="email", title="邮箱", width=180),
-                                TableColumn(key="role", title="角色", width=80),
-                                TableColumn(key="status", title="状态", width=70),
-                                TableColumn(key="action", title="操作", width=160),
+                                TableColumn(data_index="id", title="ID", width=50),
+                                TableColumn(data_index="name", title="姓名", width=100),
+                                TableColumn(data_index="email", title="邮箱", width=180),
+                                TableColumn(data_index="role", title="角色", width=80),
+                                TableColumn(data_index="status", title="状态", width=70),
+                                TableColumn(data_index="action", title="操作", width=160),
                             ],
-                            records=[
+                            data_source=[
                                 {
                                     "id": u["id"],
                                     "name": u["name"],
@@ -486,7 +472,7 @@ class UsersPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [导航] 从用户管理前往 {path}",
-                type=ComponentType.INFO,
+                type="info",
             )
         router = self.get_router()
         if router:
@@ -508,7 +494,7 @@ class UsersPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [用户] 添加 {new_user['name']} (ID: {new_user['id']})",
-                type=ComponentType.SUCCESS,
+                type="success",
                 bold=True,
             )
 
@@ -517,7 +503,7 @@ class UsersPage(Column):
             if self.console:
                 self.console.write(
                     text=f"[{_timestamp()}] [警告] 用户列表为空，无法删除",
-                    type=ComponentType.WARNING,
+                    type="warning",
                 )
             return
         removed = self._users.pop()
@@ -525,7 +511,7 @@ class UsersPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [用户] 删除 {removed['name']} (ID: {removed['id']})",
-                type=ComponentType.ERROR,
+                type="error",
                 bold=True,
             )
 
@@ -542,7 +528,7 @@ class UsersPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [用户] 列表已重置为默认数据",
-                type=ComponentType.WARNING,
+                type="warning",
                 bold=True,
             )
 
@@ -570,7 +556,7 @@ class SettingsPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="外观", font_size=16, bold=True),
+                                        Text(text="外观", font_size=16, strong=True),
                                         SizedBox(height=14),
                                         Row(
                                             children=[
@@ -591,7 +577,7 @@ class SettingsPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="通知设置", font_size=16, bold=True),
+                                        Text(text="通知设置", font_size=16, strong=True),
                                         SizedBox(height=14),
                                         Row(
                                             children=[
@@ -623,7 +609,7 @@ class SettingsPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="语言与区域", font_size=16, bold=True),
+                                        Text(text="语言与区域", font_size=16, strong=True),
                                         SizedBox(height=14),
                                         Row(
                                             children=[
@@ -653,14 +639,14 @@ class SettingsPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="偏好设置", font_size=16, bold=True),
+                                        Text(text="偏好设置", font_size=16, strong=True),
                                         SizedBox(height=14),
                                         Text(text="字体大小", font_size=14),
                                         SizedBox(height=6),
                                         Slider(
                                             value=14,
-                                            min_val=10,
-                                            max_val=24,
+                                            min=10,
+                                            max=24,
                                             step=1,
                                             on_change=self._on_font_size_change,
                                         ),
@@ -669,8 +655,8 @@ class SettingsPage(Column):
                                         SizedBox(height=6),
                                         Slider(
                                             value=90,
-                                            min_val=30,
-                                            max_val=100,
+                                            min=30,
+                                            max=100,
                                             step=5,
                                             on_change=self._on_opacity_change,
                                         ),
@@ -683,7 +669,7 @@ class SettingsPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="用户信息", font_size=16, bold=True),
+                                        Text(text="用户信息", font_size=16, strong=True),
                                         SizedBox(height=14),
                                         SizedBox(
                                             width=260,
@@ -710,7 +696,7 @@ class SettingsPage(Column):
                                     Button(
                                         text="← 返回首页",
                                         type="default",
-                                        on_click=lambda: self._nav("/"),
+                                        on_click=lambda e: self._nav("/"),
                                     ),
                                     SizedBox(width=10),
                                     Button(
@@ -732,7 +718,7 @@ class SettingsPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [导航] 从设置前往 {path}",
-                type=ComponentType.INFO,
+                type="info",
             )
         router = self.get_router()
         if router:
@@ -745,7 +731,7 @@ class SettingsPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [主题] 已切换为{'暗色' if value else '亮色'}主题",
-                type=ComponentType.PRIMARY,
+                type="primary",
                 bold=True,
             )
 
@@ -754,7 +740,7 @@ class SettingsPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [设置] 通知已{'开启' if value else '关闭'}",
-                type=ComponentType.SUCCESS if value else ComponentType.WARNING,
+                type="success" if value else "warning",
             )
 
     def _on_sound_change(self, value):
@@ -762,7 +748,7 @@ class SettingsPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [设置] 声音提醒已{'开启' if value else '关闭'}",
-                type=ComponentType.SUCCESS if value else ComponentType.WARNING,
+                type="success" if value else "warning",
             )
 
     def _on_lang_change(self, value):
@@ -771,7 +757,7 @@ class SettingsPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [设置] 界面语言切换为: {lang_map.get(value, value)}",
-                type=ComponentType.PRIMARY,
+                type="primary",
                 bold=True,
             )
 
@@ -779,28 +765,28 @@ class SettingsPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [设置] 字体大小调整为: {value}px",
-                type=ComponentType.INFO,
+                type="info",
             )
 
     def _on_opacity_change(self, value):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [设置] 透明度调整为: {value}%",
-                type=ComponentType.INFO,
+                type="info",
             )
 
     def _on_name_input(self, value):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [输入] 用户名: {value}",
-                type=ComponentType.INFO,
+                type="info",
             )
 
     def _log(self, label, value):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [输入] {label}: {value}",
-                type=ComponentType.INFO,
+                type="info",
             )
 
     def _save_settings(self):
@@ -808,7 +794,7 @@ class SettingsPage(Column):
             self.console.write(
                 text=f"[{_timestamp()}] [设置] 保存成功！通知:{'开' if self._notify_on else '关'} "
                 f"声音:{'开' if self._sound_on else '关'} 语言:{self._lang}",
-                type=ComponentType.SUCCESS,
+                type="success",
                 bold=True,
             )
 
@@ -832,11 +818,11 @@ class FormPage(Column):
 
         self._username_input = Input(
             placeholder="请输入用户名...",
-            clearable=True,
+            allow_clear=True,
             on_change=self._on_username,
         )
         self._city_select = Select(
-            options=["北京", "上海", "广州", "深圳", "杭州"],
+            options=[{"label": '北京', "value": '北京'}, {"label": '上海', "value": '上海'}, {"label": '广州', "value": '广州'}, {"label": '深圳', "value": '深圳'}, {"label": '杭州', "value": '杭州'}],
             placeholder="请选择城市",
             on_change=self._on_city,
         )
@@ -845,30 +831,30 @@ class FormPage(Column):
             show_select_all=True,
             on_change=self._on_hobbies,
             children=[
-                Checkbox(label="阅读", value="阅读"),
-                Checkbox(label="音乐", value="音乐"),
-                Checkbox(label="运动", value="运动"),
-                Checkbox(label="旅行", value="旅行"),
+                Checkbox(text="阅读", value="阅读"),
+                Checkbox(text="音乐", value="音乐"),
+                Checkbox(text="运动", value="运动"),
+                Checkbox(text="旅行", value="旅行"),
             ],
         )
         self._gender_group = RadioGroup(
             value="male",
             children=[
-                Radio(label="男", value="male"),
+                Radio(text="男", value="male"),
                 SizedBox(height=8),
-                Radio(label="女", value="female"),
+                Radio(text="女", value="female"),
             ],
             on_change=self._on_gender,
         )
         self._notify_switch = Switch(
             checked=True,
-            label="启用通知",
+            text="启用通知",
             on_change=self._on_notify,
         )
         self._volume_slider = Slider(
             value=60,
-            min_val=0,
-            max_val=100,
+            min=0,
+            max=100,
             step=5,
             show_value=True,
             on_change=self._on_volume,
@@ -879,14 +865,14 @@ class FormPage(Column):
             on_change=self._on_birthday,
         )
         self._permission_transfer = Transfer(
-            data=[
+            data_source=[
                 TransferItem("read", "查看权限"),
                 TransferItem("write", "编辑权限"),
                 TransferItem("delete", "删除权限"),
                 TransferItem("admin", "管理权限", disabled=True),
                 TransferItem("export", "导出权限"),
             ],
-            value=["read"],
+            target_keys=["read"],
             titles=("可选权限", "已选权限"),
             on_change=self._on_permissions,
         )
@@ -910,7 +896,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="文本输入 Input", font_size=16, bold=True),
+                                            Text(text="文本输入 Input", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -932,8 +918,8 @@ class FormPage(Column):
                                                         width=280,
                                                         child=Input(
                                                             placeholder="请输入密码...",
-                                                            input_type="password",
-                                                            password_toggle=True,
+                                                            type="password",
+                                                            visibility_toggle=True,
                                                             on_change=lambda t: self._log("密码输入", "*" * len(t)),
                                                         ),
                                                     ),
@@ -950,9 +936,8 @@ class FormPage(Column):
                                                         width=280,
                                                         child=Input(
                                                             placeholder="请输入多行备注...",
-                                                            input_type="textarea",
-                                                            min_lines=2,
-                                                            max_lines=4,
+                                                            type="textarea",
+                                                            auto_size={"min_rows": 2, "max_rows": 4},
                                                             on_change=lambda t: self._log(
                                                                 "备注输入", f"{len(t)} 个字符"
                                                             ),
@@ -971,7 +956,7 @@ class FormPage(Column):
                                                         width=280,
                                                         child=Input(
                                                             placeholder="输入后按 Enter 提交...",
-                                                            on_submit=lambda t: self._log("回车提交", t),
+                                                            on_press_enter=lambda e: self._log("回车提交", e.current_target.value),
                                                         ),
                                                     ),
                                                 ],
@@ -986,7 +971,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="下拉选择 Select", font_size=16, bold=True),
+                                            Text(text="下拉选择 Select", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -1007,18 +992,9 @@ class FormPage(Column):
                                                     SizedBox(
                                                         width=280,
                                                         child=Select(
-                                                            options=[
-                                                                "北京",
-                                                                "上海",
-                                                                "广州",
-                                                                "深圳",
-                                                                "杭州",
-                                                                "南京",
-                                                                "成都",
-                                                                "武汉",
-                                                            ],
+                                                            options=[{"label": '北京', "value": '北京'}, {"label": '上海', "value": '上海'}, {"label": '广州', "value": '广州'}, {"label": '深圳', "value": '深圳'}, {"label": '杭州', "value": '杭州'}, {"label": '南京', "value": '南京'}, {"label": '成都', "value": '成都'}, {"label": '武汉', "value": '武汉'}],
                                                             placeholder="输入关键字过滤城市...",
-                                                            filterable=True,
+                                                            show_search=True,
                                                             on_change=lambda v: self._log("搜索选择", v),
                                                         ),
                                                     ),
@@ -1034,7 +1010,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="复选框 Checkbox / CheckboxGroup", font_size=16, bold=True),
+                                            Text(text="复选框 Checkbox / CheckboxGroup", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Text(text="兴趣爱好（可多选，组自动管理全选/半选联动）", font_size=14),
                                             SizedBox(height=8),
@@ -1042,7 +1018,7 @@ class FormPage(Column):
                                             SizedBox(height=12),
                                             Row(
                                                 children=[
-                                                    Checkbox(label="禁用选项", checked=True, enabled=False),
+                                                    Checkbox(text="禁用选项", checked=True, disabled=True),
                                                 ],
                                             ),
                                         ],
@@ -1055,7 +1031,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="单选框 Radio", font_size=16, bold=True),
+                                            Text(text="单选框 Radio", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Text(text="性别", font_size=14),
                                             SizedBox(height=8),
@@ -1066,11 +1042,11 @@ class FormPage(Column):
                                             RadioGroup(
                                                 value="wxpay",
                                                 children=[
-                                                    Radio(label="微信支付", value="wxpay"),
+                                                    Radio(text="微信支付", value="wxpay"),
                                                     SizedBox(height=8),
-                                                    Radio(label="支付宝", value="alipay"),
+                                                    Radio(text="支付宝", value="alipay"),
                                                     SizedBox(height=8),
-                                                    Radio(label="银行卡", value="card", enabled=False),
+                                                    Radio(text="银行卡", value="card", disabled=True),
                                                 ],
                                                 on_change=lambda v: self._log("支付方式", v),
                                             ),
@@ -1084,7 +1060,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="开关 Switch", font_size=16, bold=True),
+                                            Text(text="开关 Switch", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -1092,15 +1068,15 @@ class FormPage(Column):
                                                     SizedBox(width=24),
                                                     Switch(
                                                         checked=False,
-                                                        label="声音提醒",
-                                                        active_text="开",
-                                                        inactive_text="关",
+                                                        text="声音提醒",
+                                                        checked_children="开",
+                                                        un_checked_children="关",
                                                         on_change=lambda v: self._log(
                                                             "声音提醒", "开启" if v else "关闭"
                                                         ),
                                                     ),
                                                     SizedBox(width=24),
-                                                    Switch(checked=True, label="禁用开关", enabled=False),
+                                                    Switch(checked=True, text="禁用开关", disabled=True),
                                                 ],
                                             ),
                                         ],
@@ -1113,7 +1089,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="滑块 Slider", font_size=16, bold=True),
+                                            Text(text="滑块 Slider", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Text(text="音量（0-100，步长 5）", font_size=14),
                                             SizedBox(height=6),
@@ -1123,8 +1099,8 @@ class FormPage(Column):
                                             SizedBox(height=6),
                                             Slider(
                                                 value=3,
-                                                min_val=0,
-                                                max_val=5,
+                                                min=0,
+                                                max=5,
                                                 step=0.5,
                                                 show_value=True,
                                                 on_change=lambda v: self._log("评分系数", v),
@@ -1139,7 +1115,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="评分 Rate", font_size=16, bold=True),
+                                            Text(text="评分 Rate", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -1165,11 +1141,11 @@ class FormPage(Column):
                                                 children=[
                                                     Text(text="只读评分", font_size=14),
                                                     SizedBox(width=12),
-                                                    Rate(value=4, readonly=True),
+                                                    Rate(value=4, read_only=True),
                                                     SizedBox(width=24),
                                                     Text(text="满分 10 星", font_size=14),
                                                     SizedBox(width=12),
-                                                    Rate(value=7, max_count=10, on_change=lambda v: self._log("十分制", v)),
+                                                    Rate(value=7, count=10, on_change=lambda v: self._log("十分制", v)),
                                                 ],
                                             ),
                                         ],
@@ -1182,7 +1158,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="日期选择 DatePicker", font_size=16, bold=True),
+                                            Text(text="日期选择 DatePicker", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -1192,7 +1168,7 @@ class FormPage(Column):
                                                     ),
                                                     SizedBox(width=200, child=self._birthday_picker),
                                                     SizedBox(width=24),
-                                                    DatePicker(placeholder="禁用日期选择", enabled=False),
+                                                    DatePicker(placeholder="禁用日期选择", disabled=True),
                                                 ],
                                             ),
                                         ],
@@ -1205,7 +1181,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="时间选择 TimePicker / DateTimePicker", font_size=16, bold=True),
+                                            Text(text="时间选择 TimePicker / DateTimePicker", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -1238,7 +1214,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="穿梭框 Transfer", font_size=16, bold=True),
+                                            Text(text="穿梭框 Transfer", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             self._permission_transfer,
                                         ],
@@ -1253,7 +1229,7 @@ class FormPage(Column):
                                         SizedBox(width=10),
                                         Button(text="重置表单", type="default", on_click=self._reset_form),
                                         SizedBox(width=10),
-                                        Button(text="← 返回首页", type="default", on_click=lambda: self._nav("/")),
+                                        Button(text="← 返回首页", type="default", on_click=lambda e: self._nav("/")),
                                     ],
                                 ),
                             ],
@@ -1269,7 +1245,7 @@ class FormPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [导航] 从表单页面前往 {path}",
-                type=ComponentType.INFO,
+                type="info",
             )
         router = self.get_router()
         if router:
@@ -1279,7 +1255,7 @@ class FormPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [表单] {label}: {value}",
-                type=ComponentType.INFO,
+                type="info",
             )
 
     def _on_username(self, text):
@@ -1310,9 +1286,9 @@ class FormPage(Column):
         self._form_data["birthday"] = value
         self._log("出生日期", value)
 
-    def _on_permissions(self, value):
-        self._form_data["permissions"] = value
-        self._log("权限变更", "、".join(value) or "(无)")
+    def _on_permissions(self, keys, direction, moved):
+        self._form_data["permissions"] = keys
+        self._log("权限变更", "、".join(keys) or "(无)")
 
     def _on_hobbies(self, values):
         self._form_data["hobbies"] = list(values)
@@ -1323,19 +1299,19 @@ class FormPage(Column):
             data = self._form_data
             self.console.write(
                 text=f"[{_timestamp()}] [表单] 保存成功",
-                type=ComponentType.SUCCESS,
+                type="success",
                 bold=True,
             )
             self.console.write(
                 text=f"    用户名:{data['username'] or '(空)'} 城市:{data['city'] or '(未选)'} "
                 f"爱好:{'、'.join(data['hobbies']) or '(无)'} 性别:{data['gender']}",
-                type=ComponentType.INFO,
+                type="info",
             )
             self.console.write(
                 text=f"    通知:{'开' if data['notify'] else '关'} 音量:{data['volume']} "
                 f"评分:{data['score']} 生日:{data['birthday'] or '(未选)'} "
                 f"权限:{'、'.join(data['permissions']) or '(无)'}",
-                type=ComponentType.INFO,
+                type="info",
             )
 
     def _reset_form(self):
@@ -1363,7 +1339,7 @@ class FormPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [表单] 已重置为默认值",
-                type=ComponentType.WARNING,
+                type="warning",
                 bold=True,
             )
 
@@ -1387,16 +1363,12 @@ class AboutPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="Tiny GUI", font_size=20, bold=True, type="primary"),
+                                        Text(text="Tiny GUI", font_size=20, strong=True, color="primary"),
                                         SizedBox(height=6),
                                         Text(text="版本 v0.2.0", font_size=14),
                                         SizedBox(height=6),
-                                        Text(
-                                            text="基于 ctypes 的 Windows 原生 GUI 框架，"
-                                            "提供 Element Plus 风格 + Flutter 风格的现代化组件系统。",
-                                            font_size=14,
-                                            type="info",
-                                        ),
+                                        Text(text="基于 ctypes 的 Windows 原生 GUI 框架，"
+                                            "提供 Element Plus 风格 + Flutter 风格的现代化组件系统。", font_size=14, color="info"),
                                     ],
                                     padding=16,
                                 ),
@@ -1406,7 +1378,7 @@ class AboutPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="开发历程", font_size=16, bold=True),
+                                        Text(text="开发历程", font_size=16, strong=True),
                                         SizedBox(height=12),
                                         Timeline(
                                             items=[
@@ -1445,29 +1417,29 @@ class AboutPage(Column):
                                 child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
-                                        Text(text="技术特性", font_size=16, bold=True),
+                                        Text(text="技术特性", font_size=16, strong=True),
                                         SizedBox(height=12),
                                         Row(
                                             children=[
-                                                Tag(text="纯 Python", type="primary"),
+                                                Tag(text="纯 Python", color="primary"),
                                                 SizedBox(width=8),
-                                                Tag(text="零第三方依赖", type="success"),
+                                                Tag(text="零第三方依赖", color="success"),
                                                 SizedBox(width=8),
-                                                Tag(text="Windows 原生", type="warning"),
+                                                Tag(text="Windows 原生", color="warning"),
                                                 SizedBox(width=8),
-                                                Tag(text="响应式数据", type="error"),
+                                                Tag(text="响应式数据", color="danger"),
                                             ],
                                         ),
                                         SizedBox(height=8),
                                         Row(
                                             children=[
-                                                Tag(text="Flutter 布局", type="info"),
+                                                Tag(text="Flutter 布局", color="info"),
                                                 SizedBox(width=8),
-                                                Tag(text="设计令牌", type="primary"),
+                                                Tag(text="设计令牌", color="primary"),
                                                 SizedBox(width=8),
-                                                Tag(text="路由系统", type="success"),
+                                                Tag(text="路由系统", color="success"),
                                                 SizedBox(width=8),
-                                                Tag(text="事件驱动", type="warning"),
+                                                Tag(text="事件驱动", color="warning"),
                                             ],
                                         ),
                                     ],
@@ -1480,7 +1452,7 @@ class AboutPage(Column):
                                     Button(
                                         text="← 返回首页",
                                         type="default",
-                                        on_click=lambda: self._nav("/"),
+                                        on_click=lambda e: self._nav("/"),
                                     ),
                                     SizedBox(width=10),
                                     Button(
@@ -1502,7 +1474,7 @@ class AboutPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [导航] 从关于页面前往 {path}",
-                type=ComponentType.INFO,
+                type="info",
             )
         router = self.get_router()
         if router:
@@ -1512,7 +1484,7 @@ class AboutPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [关于] 打开 GitHub 仓库链接",
-                type=ComponentType.PRIMARY,
+                type="primary",
                 bold=True,
             )
 
@@ -1534,7 +1506,7 @@ def create_app():
         route_path = route_record.path
         console.write(
             text=f"[{_timestamp()}] [路由] 切换: {route_path}",
-            type=ComponentType.PRIMARY,
+            type="primary",
             bold=True,
         )
         router_view.update_route(route_record)
@@ -1542,19 +1514,19 @@ def create_app():
     router.on_navigate(on_navigate)
 
     menu = Menu(
-        children=[
-            Menu(label="首页", icon=Home(size=16), key="/"),
-            Menu(label="仪表盘", icon=Dashboard(size=16), key="/dashboard"),
-            Menu(label="用户管理", icon=Team(size=16), key="/users"),
-            Menu(label="系统设置", icon=Setting(size=16), key="/settings"),
-            Menu(label="表单组件", icon=Form(size=16), key="/form"),
-            Menu(label="关于", icon=InfoCircle(size=16), key="/about"),
+        items=[
+            MenuItem("/", "首页", icon=Home(size=16)),
+            MenuItem("/dashboard", "仪表盘", icon=Dashboard(size=16)),
+            MenuItem("/users", "用户管理", icon=Team(size=16)),
+            MenuItem("/settings", "系统设置", icon=Setting(size=16)),
+            MenuItem("/form", "表单组件", icon=Form(size=16)),
+            MenuItem("/about", "关于", icon=InfoCircle(size=16)),
         ],
-        mode=MenuMode.VERTICAL,
-        active_key="/",
-        on_select=lambda key: router.push(key),
+        mode=MenuMode.INLINE,
+        selected_keys=["/"],
+        on_select=lambda info: router.push(info["key"]),
     )
-    router.bind_active_key(menu)
+    router.bind_active_key(menu, attr="selected_keys")
 
     menu_container = Container(
         child=Padding(padding=8, child=menu),
@@ -1586,12 +1558,7 @@ def create_app():
                     children=[
                         Padding(
                             padding=12,
-                            child=Text(
-                                text="Tiny GUI",
-                                font_size=18,
-                                bold=True,
-                                type="primary",
-                            ),
+                            child=Text(text="Tiny GUI", font_size=18, strong=True, color="primary"),
                         ),
                         Divider(),
                         Expanded(child=menu_container),
@@ -1602,7 +1569,7 @@ def create_app():
                 color=None,
             ),
             Container(
-                child=Divider(direction="vertical"),
+                child=Divider(orientation="vertical"),
                 width=1,
             ),
             Expanded(child=right_area),
@@ -1616,16 +1583,16 @@ def create_app():
 
     console.write(
         text="Tiny GUI 综合演示已启动",
-        type=ComponentType.PRIMARY,
+        type="primary",
         bold=True,
     )
     console.write(
         text="  左侧菜单导航 → 右侧页面切换 → 底部控制台输出日志",
-        type=ComponentType.INFO,
+        type="info",
     )
     console.write(
         text="  表单页面演示 Input / Select / Checkbox / Radio / Switch / Slider / Rate / DatePicker / TimePicker / DateTimePicker / Transfer",
-        type=ComponentType.INFO,
+        type="info",
     )
 
     router.push("/")

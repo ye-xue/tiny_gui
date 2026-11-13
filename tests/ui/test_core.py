@@ -137,10 +137,12 @@ def test_component_enabled_default_true():
     assert c.enabled is True
 
 
-def test_component_enabled_setter():
+def test_component_disabled_setter():
     c = SimpleComponent()
-    c.enabled = False
+    assert c.disabled is False
+    c.disabled = True
     assert c.enabled is False
+    assert c.disabled is True
 
 
 # ==================== Children Management ====================
@@ -667,7 +669,7 @@ def test_request_layout_no_window():
 
 def test_on_click_callback():
     calls = []
-    c = SimpleComponent(on_click=lambda: calls.append("click"))
+    c = SimpleComponent(on_click=lambda e=None: calls.append("click"))
     event = CustomEvent("test")
     event.type = EventType.MOUSE_CLICK
     event.event_phase = Event.AT_TARGET
@@ -677,7 +679,7 @@ def test_on_click_callback():
 
 def test_on_click_disabled_no_callback():
     calls = []
-    c = SimpleComponent(on_click=lambda: calls.append("click"), enabled=False)
+    c = SimpleComponent(on_click=lambda e=None: calls.append("click"), disabled=True)
     event = CustomEvent("test")
     event.type = EventType.MOUSE_CLICK
     event.event_phase = Event.AT_TARGET

@@ -400,18 +400,24 @@ class Router:
 
         Args:
             component: 目标组件
-            attr: 要同步的属性名，默认 'active_key'
+            attr: 要同步的属性名，默认 'active_key'（Menu 传 'selected_keys'）
         """
 
         def _sync_active(route_record: RouteRecord):
             if route_record and hasattr(component, attr):
-                setattr(component, attr, route_record.path)
+                value = [route_record.path] if attr.endswith("_keys") else route_record.path
+                try:
+                    setattr(component, attr, value)
+                except ValueError:
+                    # 路由不在该组件的 key 集合中（如动态子路由）：跳过同步
+                    pass
 
         self.on_navigate(_sync_active)
 
         # 如果当前已有路由，立即同步
         if self._current_route and hasattr(component, attr):
-            setattr(component, attr, self._current_route.path)
+            value = [self._current_route.path] if attr.endswith("_keys") else self._current_route.path
+            setattr(component, attr, value)
 
     def _match_routes(self, path: str, query: Dict[str, str]) -> List[RouteRecord]:
         """

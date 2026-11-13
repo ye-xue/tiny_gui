@@ -44,22 +44,21 @@ class NotificationService(OverlayService["Notification"]):
 
     # ==================== 通知 API ====================
 
-    def notify(
+    def open(
         self,
         title: str = "",
-        message: str = "",
+        description: str = "",
         *,
-        body: Optional[str] = None,
         type: Union[MessageType, str] = MessageType.INFO,
-        duration: float = 0,
+        duration: float = 4.5,
         on_close=None,
     ) -> "NotificationItem":
-        """添加一条通知（``body`` 是 ``message`` 的别名，便于服务式调用）。"""
+        """打开一条通知（默认 4.5 秒后自动关闭；duration=0 常驻）。"""
         from ..feedback.notification import NotificationItem
 
         item = NotificationItem(
             title=title,
-            message=body if body is not None else message,
+            description=description,
             type=type,
             duration=duration,
             on_close=on_close,
@@ -74,24 +73,21 @@ class NotificationService(OverlayService["Notification"]):
             self._start_timer(item, int(item.duration * 1000))
         self._trim_to_limit()
 
-    def close(self, item: "NotificationItem") -> bool:
-        """按条目对象关闭通知；返回是否命中。"""
+    def destroy(self, item: Optional["NotificationItem"] = None) -> bool:
+        """关闭指定条目；无参数清空全部。返回是否命中。"""
         view = self._view
         if view is None:
             return False
+        if item is None:
+            had_any = bool(view.items)
+            while view.items:
+                self._remove_at(0)
+            return had_any
         for index, current in enumerate(view.items):
             if current is item:
                 self._remove_at(index)
                 return True
         return False
-
-    def clear(self) -> None:
-        """关闭全部通知。"""
-        view = self._view
-        if view is None:
-            return
-        while view.items:
-            self._remove_at(0)
 
     @property
     def items(self) -> List["NotificationItem"]:

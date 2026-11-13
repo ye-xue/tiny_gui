@@ -55,7 +55,7 @@ class _PageWithOverlay(Column):
 
 class _PageWithSelect(Column):
     def __init__(self, **kwargs):
-        self.select = Select(options=["A", "B"])
+        self.select = Select(options=[{"label": 'A', "value": 'A'}, {"label": 'B', "value": 'B'}])
         super().__init__(children=[Text(text="select-page"), self.select], **kwargs)
 
 

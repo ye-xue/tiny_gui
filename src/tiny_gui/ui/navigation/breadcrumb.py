@@ -6,6 +6,7 @@ Breadcrumb 面包屑导航组件
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
+from ...core.events import EventType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
@@ -14,9 +15,9 @@ from ..layouts import Container, Row
 
 @dataclass
 class BreadcrumbItem:
-    """面包屑项"""
+    """面包屑项（``title`` 为显示文本，``path`` 为应用路由标识）。"""
 
-    text: str
+    title: str
     path: Optional[str] = None
 
 
@@ -57,6 +58,15 @@ class Breadcrumb(Component):
         self._rebuild()
 
     @property
+    def on_click(self):
+        """点击可导航项回调（接收 item 与原生 Event）。"""
+        return self._on_item_click
+
+    @on_click.setter
+    def on_click(self, value):
+        self._on_item_click = value
+
+    @property
     def separator(self) -> str:
         return self._separator
 
@@ -69,15 +79,15 @@ class Breadcrumb(Component):
         self,
         items: Optional[List[BreadcrumbItem]] = None,
         separator: str = "/",
-        on_navigate: Optional[Callable[[str], None]] = None,
+        on_click: Optional[Callable] = None,
         **kwargs,
     ):
         """
         Args:
             items: 面包屑项列表（None 表示空列表）
             separator: 分隔符字符串
-            on_navigate: 点击可导航项时的回调，接收 path
-            **kwargs: 基类 Component 参数（如 key, id, on_click 等）
+            on_click: 点击可导航项回调，接收 (item, event)
+            **kwargs: 基类 Component 参数
         """
         super().__init__(**kwargs)
 
@@ -86,7 +96,9 @@ class Breadcrumb(Component):
         self._items = items or []
         self._separator = separator
         self._root: Optional[Row] = None
-        self._on_navigate = on_navigate
+        self._on_item_click = on_click
+        # Breadcrumb 的 on_click 是条目回调，不参与基类便捷事件转发
+        self._event_callbacks.pop(EventType.MOUSE_CLICK, None)
 
         # 初次重建（_items/_separator/_root 已就绪）
         self._rebuild()
@@ -98,32 +110,18 @@ class Breadcrumb(Component):
             is_last = i == len(self._items) - 1
 
             if is_last or not item.path:
-                item_text = Text(
-                    text=item.text,
-                    font_size=theme_manager.current_theme.font_size_base,
-                    type="default",
-                )
+                item_text = Text(text=item.title, font_size=theme_manager.current_theme.font_size_base)
                 row_children.append(item_text)
             else:
-                nav_text = Text(
-                    text=item.text,
-                    font_size=theme_manager.current_theme.font_size_base,
-                    type="default",
-                    color=theme_manager.current_theme.text_secondary,
-                )
+                nav_text = Text(text=item.title, font_size=theme_manager.current_theme.font_size_base, color=theme_manager.current_theme.text_secondary)
                 clickable = Container(
                     child=nav_text,
-                    on_click=lambda p=item.path: self._on_navigate(p) if self._on_navigate is not None else None,
+                    on_click=lambda event, it=item: self._handle_item_click(it, event),
                 )
                 row_children.append(clickable)
 
             if not is_last:
-                sep_text = Text(
-                    text=f" {self._separator} ",
-                    font_size=theme_manager.current_theme.font_size_base,
-                    type="default",
-                    color=theme_manager.current_theme.text_placeholder,
-                )
+                sep_text = Text(text=f" {self._separator} ", font_size=theme_manager.current_theme.font_size_base, color=theme_manager.current_theme.text_placeholder)
                 row_children.append(sep_text)
 
         old_root = self._root
@@ -137,6 +135,11 @@ class Breadcrumb(Component):
 
         if self.is_mounted:
             self.request_layout()
+
+    def _handle_item_click(self, item: BreadcrumbItem, event):
+        if self._on_item_click is not None:
+            self._on_item_click(item, event)
+        event.stop_propagation()
 
     def on_mount(self):
         """挂载时注册主题监听：子 Text 的颜色是构建时快照。"""

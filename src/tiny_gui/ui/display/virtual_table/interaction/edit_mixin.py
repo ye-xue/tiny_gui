@@ -1,6 +1,6 @@
 """编辑器 + 撤销重做 mixin for VirtualTable"""
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 from .....core import Font, Rect
 from .....core.logger import logger
@@ -36,7 +36,7 @@ class VirtualTableEditMixin:
         row_data = self._get_row_data(row)
         if row_data is None:
             return None
-        return row_data.get(self._columns[col].key)
+        return row_data.get(self._columns[col].data_index)
 
     def set_cell_value(
         self: "VirtualTableHost",
@@ -59,8 +59,9 @@ class VirtualTableEditMixin:
         if 0 <= real_index < len(self._data) and 0 <= col < len(self._columns):
             col_def = self._columns[col]
             col_key = col_def.key
-            old_val = self._data[real_index].get(col_key)
-            self._data[real_index][col_key] = value
+            field = col_def.data_index
+            old_val = self._data[real_index].get(field)
+            self._data[real_index][field] = value
             # 内容版本号递增：AUTO/MAX 列宽缓存随之失效（VT9），
             # 原地修改不再被旧签名（行数 / 数据 id）漏掉。
             self._invalidate_content_cache()
@@ -78,8 +79,8 @@ class VirtualTableEditMixin:
             if not _suppress_repaint:
                 self.request_repaint()
 
-    def scroll_to_cell(self: "VirtualTableHost", col: int, row: int):
-        """滚动到指定单元格位置（支持动态行高）"""
+    def scroll_to_row(self: "VirtualTableHost", row: int):
+        """滚动到指定行（真实纵向定位；不实现横向滚动定位）。"""
         total = self._get_total_row_count()
         if row < 0 or row >= total:
             return
@@ -118,7 +119,7 @@ class VirtualTableEditMixin:
         row_data = self._get_row_data(row_idx)
         if row_data is None:
             return
-        old_value = row_data.get(col.key, "")
+        old_value = row_data.get(col.data_index, "")
         self._editing_cell = (row_idx, col_idx)
         self._editing_value = "" if old_value is None else str(old_value)
         self._edit_error = None
@@ -142,7 +143,7 @@ class VirtualTableEditMixin:
         支持的 editor 类型:
         - text: Input 文本输入框（默认）
         - number: Input 文本输入框（数字校验）
-        - select: Select 下拉选择（需配合 filter_options）
+        - select: Select 下拉选择（需配合 filters）
         - date: Input 文本输入框（日期字符串）
         """
         from ....form.input import Input
@@ -151,10 +152,10 @@ class VirtualTableEditMixin:
         editor_type = col.editor or "text"
         old_str = "" if old_value is None else str(old_value)
 
-        if editor_type == "select" and col.filter_options:
+        if editor_type == "select" and col.filters:
             # 下拉选择编辑器
-            options: List[Union[SelectOption, str, Tuple[Any, ...]]] = []
-            for opt in col.filter_options:
+            options: List[Any] = []
+            for opt in col.filters:
                 if isinstance(opt, (tuple, list)):
                     options.append(SelectOption(label=str(opt[0]), value=opt[1]))
                 elif isinstance(opt, dict):
@@ -164,7 +165,7 @@ class VirtualTableEditMixin:
                 else:
                     options.append(SelectOption(label=str(opt), value=opt))
 
-            def on_select_change(value):
+            def on_select_change(value, option=None):
                 self._editing_value = "" if value is None else str(value)
                 self._commit_edit()
 
@@ -173,7 +174,7 @@ class VirtualTableEditMixin:
                 value=old_value,
                 on_change=on_select_change,
                 on_blur=self._on_editor_focus_out,  # VT11：失焦提交
-                borderless=True,
+                variant="borderless",
             )
             return editor
         else:
@@ -182,15 +183,14 @@ class VirtualTableEditMixin:
                 self._editing_value = text
                 self._edit_error = None
 
-            def on_input_submit(text):
-                self._editing_value = text
+            def on_input_submit(event):
                 self._commit_edit()
 
             return Input(
                 value=old_str,
-                borderless=True,
+                variant="borderless",
                 on_change=on_input_change,
-                on_submit=on_input_submit,
+                on_press_enter=on_input_submit,
                 on_blur=self._on_editor_focus_out,  # VT11：失焦提交
             )
 
@@ -242,7 +242,7 @@ class VirtualTableEditMixin:
         if editor in self._children:
             self.remove_child(editor)
 
-    def _on_editor_focus_out(self: "VirtualTableHost"):
+    def _on_editor_focus_out(self: "VirtualTableHost", event=None):
         """编辑器失焦 → 提交编辑（VT11）；拆除过程触发的失焦被状态判空吞掉。"""
         if self._editing_cell is None:
             return
@@ -261,7 +261,7 @@ class VirtualTableEditMixin:
 
         data_idx = self._resolve_row_index(row_idx)
         row_key = self._get_row_key(data_idx)
-        old_value = row_data.get(col.key, "")
+        old_value = row_data.get(col.data_index, "")
 
         # 类型转换 + 校验（复用统一入口）
         ok, new_value, err = self._validate_cell_input(col, self._editing_value, row_data, row_idx)
@@ -275,6 +275,7 @@ class VirtualTableEditMixin:
             {
                 "row_key": row_key,
                 "col_key": col.key,
+                "data_index": col.data_index,
                 "old_value": old_value,
                 "new_value": new_value,
             }
@@ -285,7 +286,7 @@ class VirtualTableEditMixin:
         self._teardown_editor()
 
         # 更新数据
-        row_data[col.key] = new_value
+        row_data[col.data_index] = new_value
         self._invalidate_sort()
         self._apply_filter()  # 值变化可能影响筛选匹配
         self._invalidate_content_cache()  # VT9：编辑器提交同样改变内容
@@ -342,14 +343,21 @@ class VirtualTableEditMixin:
         for entry in entries:
             row_key = entry["row_key"]
             col_key = entry["col_key"]
+            field = entry.get("data_index", col_key)
             old_value = entry["old_value"]
             new_value = entry["new_value"]
             data_idx = self._get_data_index_by_key(row_key)
             if 0 <= data_idx < len(self._data):
-                current_value = self._data[data_idx].get(col_key)
-                self._data[data_idx][col_key] = old_value
+                current_value = self._data[data_idx].get(field)
+                self._data[data_idx][field] = old_value
                 redo_entries.append(
-                    {"row_key": row_key, "col_key": col_key, "old_value": old_value, "new_value": current_value}
+                    {
+                        "row_key": row_key,
+                        "col_key": col_key,
+                        "data_index": field,
+                        "old_value": old_value,
+                        "new_value": current_value,
+                    }
                 )
                 any_changed = True
                 if self._on_cell_edit:
@@ -375,14 +383,21 @@ class VirtualTableEditMixin:
         for entry in entries:
             row_key = entry["row_key"]
             col_key = entry["col_key"]
+            field = entry.get("data_index", col_key)
             old_value = entry["old_value"]
             new_value = entry["new_value"]
             data_idx = self._get_data_index_by_key(row_key)
             if 0 <= data_idx < len(self._data):
-                current_value = self._data[data_idx].get(col_key)
-                self._data[data_idx][col_key] = new_value
+                current_value = self._data[data_idx].get(field)
+                self._data[data_idx][field] = new_value
                 undo_entries.append(
-                    {"row_key": row_key, "col_key": col_key, "old_value": current_value, "new_value": new_value}
+                    {
+                        "row_key": row_key,
+                        "col_key": col_key,
+                        "data_index": field,
+                        "old_value": current_value,
+                        "new_value": new_value,
+                    }
                 )
                 any_changed = True
                 if self._on_cell_edit:

@@ -34,7 +34,7 @@ class ContextMenuService(OverlayService):
         *,
         x: float,
         y: float,
-        on_select: Optional[Callable[[str], None]] = None,
+        on_select: Optional[Callable] = None,
         on_close: Optional[Callable[[], None]] = None,
         owner: Optional["Component"] = None,
         take_focus: bool = True,
@@ -44,7 +44,7 @@ class ContextMenuService(OverlayService):
         Args:
             items: 菜单项（``MenuItem``，支持 ``children`` 级联子菜单）。
             x / y: 请求点（窗口客户区逻辑像素，通常是 ``event.mouse.x/y``）。
-            on_select: 选中项回调，接收 ``MenuItem.key``。
+            on_select: 选中回调，接收 info（key / selected_keys / key_path / event）。
             on_close: 菜单关闭回调（外点 / Esc / 选中项 / 新菜单替换均触发一次）。
             owner: 生命周期所有者（默认 Window）；页面内菜单传声明组件。
             take_focus: 是否接管焦点（文本编辑菜单传 False，避免清空选区）。

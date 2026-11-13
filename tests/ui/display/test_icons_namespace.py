@@ -16,9 +16,15 @@ def test_icons_submodule_accessible():
 
 
 def test_icon_names_not_exported_from_display():
-    for name in ("Home", "Alert", "Calendar", "Close", "Select", "Table"):
+    for name in ("Home", "Alert", "Calendar", "Close", "Select"):
         assert not hasattr(display, name), f"display 不应再导出图标 {name}"
         assert name not in display.__all__
+
+
+def test_display_table_is_component_not_icon():
+    from tiny_gui.ui.display.virtual_table.table import Table as TableComponent
+
+    assert display.Table is TableComponent
 
 
 def test_display_tag_is_component_not_icon():

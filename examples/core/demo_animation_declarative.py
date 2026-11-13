@@ -100,7 +100,7 @@ class ImplicitAnimDemo(Column):
                 height=40,
                 color=Color(64, 158, 255),
                 alignment="center",
-                child=Text("Container", font_size=10, bold=True),
+                child=Text("Container", font_size=10, strong=True),
             ),
         )
         self._anim_align = AnimatedProps(
@@ -366,52 +366,31 @@ def create_demo_window():
     transition_demo = TransitionDemo()
     compositing_demo = CompositingDemo()
 
-    btn_implicit = Button(
-        text="切换属性",
-        type="info",
-        height=24,
-        font_size=12,
-        padding_x=8,
-        on_click=lambda: implicit_demo.toggle_animations(),
-    )
-    btn_transition = Button(
-        text="显示 / 隐藏",
-        type="error",
-        height=24,
-        font_size=12,
-        padding_x=8,
-        on_click=lambda: transition_demo.toggle(),
-    )
+    btn_implicit = Button(color='info', variant='solid', text="切换属性", height=24, font_size=12, padding_x=8, on_click=lambda e: implicit_demo.toggle_animations())
+    btn_transition = Button(color='danger', variant='solid', text="显示 / 隐藏", height=24, font_size=12, padding_x=8, on_click=lambda e: transition_demo.toggle())
     btn_compositing = Button(
         text="旋转 / 揭示",
         type="primary",
         height=24,
         font_size=12,
         padding_x=8,
-        on_click=lambda: compositing_demo.toggle(),
+        on_click=lambda e: compositing_demo.toggle(),
     )
-    btn_stop = Button(
-        text="停止呼吸",
-        type="error",
-        height=24,
-        font_size=12,
-        padding_x=8,
-        on_click=lambda: compositing_demo.stop_breath(),
-    )
+    btn_stop = Button(color='danger', variant='solid', text="停止呼吸", height=24, font_size=12, padding_x=8, on_click=lambda e: compositing_demo.stop_breath())
 
     content = Column(
         children=[
-            Text(text="Part 1: AnimatedProps 隐式动画", font_size=14, bold=True),
+            Text(text="Part 1: AnimatedProps 隐式动画", font_size=14, strong=True),
             SizedBox(height=5),
             btn_implicit,
             implicit_demo,
             SizedBox(height=20),
-            Text(text="Part 2: Transition 过渡动画", font_size=14, bold=True),
+            Text(text="Part 2: Transition 过渡动画", font_size=14, strong=True),
             SizedBox(height=5),
             btn_transition,
             transition_demo,
             SizedBox(height=20),
-            Text(text="Part 3: 合成层动画", font_size=14, bold=True),
+            Text(text="Part 3: 合成层动画", font_size=14, strong=True),
             SizedBox(height=5),
             Row(children=[btn_compositing, btn_stop], spacing=8),
             compositing_demo,

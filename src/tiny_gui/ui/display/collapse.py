@@ -1,7 +1,4 @@
-"""
-Collapse 折叠面板组件
-通过折叠/展开内容区域来节省空间
-"""
+"""Collapse 折叠面板组件（active_key 数据源 + 稳定 key）。"""
 
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
@@ -20,71 +17,52 @@ from .icons import Down, Right
 
 @dataclass
 class CollapseItem:
-    """折叠面板项"""
+    """折叠面板项（``key`` 为显式稳定身份）。"""
 
-    title: str
+    label: str
+    key: str
     child: Optional[Component] = None
     disabled: bool = False
-    expanded: bool = False
     # 展开动画进度（0~1，由 Collapse 驱动，不属于用户配置）
     _progress: float = field(default=0.0, init=False, repr=False)
     _anim_from: float = field(default=0.0, init=False, repr=False)
 
 
 class Collapse(Component):
-    """
-    折叠面板组件
+    """折叠面板组件（active_key 为唯一展开状态源）。"""
 
-    特性：
-    - 支持多个面板项
-    - 支持手风琴模式（同时只展开一个）
-    - 支持禁用面板
-    - 展开/折叠动画
-
-    用法：
-        Collapse(
-            items=[
-                CollapseItem("标题1", child=Text(text="内容1")),
-                CollapseItem("标题2", child=Text(text="内容2")),
-            ]
-        )
-
-        # 手风琴模式
-        Collapse(items=[...], accordion=True)
-    """
-
-    # ── 声明式属性（reactive_attr）──
-    accordion = reactive_attr(default=False, invalidates=None)
+    accordion = reactive_attr(default=False, invalidates="layout")
 
     def __init__(
         self,
         items: Optional[List[CollapseItem]] = None,
+        active_key: Optional[List[str]] = None,
         accordion: bool = False,
-        on_change: Optional[Callable[[int, bool], None]] = None,
+        on_change: Optional[Callable[[List[str]], None]] = None,
         **kwargs,
     ):
         """
         Args:
-            items: 面板项列表（CollapseItem 列表）
-            accordion: 是否为手风琴模式（同时只展开一个）
-            on_change: 展开/折叠回调，接收面板索引和展开状态
+            items: 面板项列表（每项必须有显式唯一 key）
+            active_key: 当前展开项 key 列表（accordion 时最多 1 项）
+            accordion: 是否为手风琴模式
+            on_change: 用户展开/折叠回调，载荷为最新 active_key 列表
         """
         super().__init__(**kwargs)
 
-        # 纯内部状态（无 property）
         self._hovered_index = -1
         self._on_change = on_change
+        self._active_keys: List[str] = []
+        self._items: List[CollapseItem] = []
 
-        # 展开/收起动画（单 controller，进度 0→1 映射到各 item）
         self._anim_ctrl = AnimationController(duration=0.3)
         self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
-        # 初始置为已完成，避免首帧误触发动画
         self._anim_ctrl._elapsed = self._anim_ctrl._duration
         self._anim_ctrl.add_listener(self._on_anim_changed)
 
-        # property 参数走 setter
         self.items = items or []
         self.accordion = accordion
+        self.active_key = active_key or []
 
         for item in self._items:
             if item.child:
@@ -95,24 +73,65 @@ class Collapse(Component):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
     @property
+    def on_change(self) -> Optional[Callable[[List[str]], None]]:
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[List[str]], None]]):
+        self._on_change = value
+
+    @property
     def items(self) -> List[CollapseItem]:
         return self._items
 
     @items.setter
     def items(self, value: List[CollapseItem]):
+        seen = set()
+        for item in value:
+            if not item.key:
+                raise ValueError("CollapseItem 必须提供非空 key")
+            if item.key in seen:
+                raise ValueError(f"CollapseItem key 重复: {item.key!r}")
+            seen.add(item.key)
         self._items = value
         for item in self._items:
-            item._progress = 1.0 if item.expanded else 0.0
+            item._progress = 1.0 if item.key in self._active_keys else 0.0
+            item._anim_from = item._progress
+        if self._active_keys:
+            self.active_key = self._active_keys
+        self.request_layout()
+
+    @property
+    def active_key(self) -> List[str]:
+        """当前展开项 key 列表（唯一展开状态源）。"""
+        return list(self._active_keys)
+
+    @active_key.setter
+    def active_key(self, value: Optional[List[str]]):
+        keys = list(dict.fromkeys(value or []))
+        known = {item.key for item in self._items}
+        unknown = [key for key in keys if key not in known]
+        if unknown:
+            raise ValueError(f"Collapse.active_key 包含未知 key: {unknown}")
+        if self.accordion and len(keys) > 1:
+            raise ValueError("accordion 模式只允许最多 1 个展开项")
+        if self._active_keys == keys:
+            return
+        self._active_keys = keys
+        for item in self._items:
+            item._progress = 1.0 if item.key in keys else 0.0
             item._anim_from = item._progress
         self.request_layout()
 
+    def _is_expanded(self, item: CollapseItem) -> bool:
+        return item.key in self._active_keys
+
     def _start_toggle_anim(self):
-        """展开/收起切换动画；无动画环境时直接跳变。"""
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window else None
         if am is None:
             for item in self._items:
-                item._progress = 1.0 if item.expanded else 0.0
+                item._progress = 1.0 if self._is_expanded(item) else 0.0
             return
         for item in self._items:
             item._anim_from = item._progress
@@ -123,7 +142,7 @@ class Collapse(Component):
     def _on_anim_changed(self):
         v = self._anim_curved.value
         for item in self._items:
-            target = 1.0 if item.expanded else 0.0
+            target = 1.0 if self._is_expanded(item) else 0.0
             item._progress = item._anim_from + (target - item._anim_from) * v
         self.request_layout()
 
@@ -175,21 +194,26 @@ class Collapse(Component):
         for i, item in enumerate(self._items):
             if y_offset <= local_y < y_offset + header_h:
                 if not item.disabled:
-                    if self.accordion and item.expanded:
-                        item.expanded = False
-                    elif self.accordion:
-                        for other in self._items:
-                            other.expanded = False
-                        item.expanded = True
-                    else:
-                        item.expanded = not item.expanded
-                    if self._on_change is not None:
-                        self._on_change(i, item.expanded)
-                    self._start_toggle_anim()
+                    self._toggle_key(item.key)
                 break
             y_offset += header_h
             if item.child:
                 y_offset += item.child.get_preferred_size()[1] * item._progress
+
+    def _toggle_key(self, key: str):
+        expanded = key in self._active_keys
+        if expanded:
+            new_keys = [k for k in self._active_keys if k != key]
+        elif self.accordion:
+            new_keys = [key]
+        else:
+            new_keys = self._active_keys + [key]
+        if new_keys == self._active_keys:
+            return
+        self._active_keys = new_keys
+        if self._on_change is not None:
+            self._on_change(list(new_keys))
+        self._start_toggle_anim()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         header_h = self._get_header_height()
@@ -242,7 +266,6 @@ class Collapse(Component):
             self._render_header(context, i, item, y_offset, header_h)
             y_offset += header_h
             if item.child and item._progress > 0 and item.child.visible:
-                # 展开动画：内容区按 progress 高度裁剪揭示
                 child_h = item.child.height
                 context.save_clip()
                 context.clip_rect(0, y_offset, self.width, child_h * item._progress)
@@ -253,18 +276,15 @@ class Collapse(Component):
     def _render_header(
         self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float
     ):
-        # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
         header_y = y_offset
         header_rect = Rect(0, header_y, self.width, header_h)
 
         is_hovered = index == self._hovered_index
 
-        # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
         if item.disabled:
             bg_color = theme_manager.current_theme.fill_quaternary
             text_color = theme_manager.current_theme.text_disabled
         elif is_hovered:
-            # antd 悬停填充语义：colorFillTertiary
             bg_color = theme_manager.current_theme.fill_tertiary
             text_color = theme_manager.current_theme.text
         else:
@@ -284,17 +304,18 @@ class Collapse(Component):
             self.width - 40,
             theme_manager.current_theme.font_size_base,
         )
-        context.draw_text(item.title, text_rect, font, text_color)
+        context.draw_text(item.label, text_rect, font, text_color)
 
         arrow_s = 12
         arrow_x = self.width - 20
         arrow_y = y_offset + (header_h - arrow_s) / 2
         arrow_color = theme_manager.current_theme.text_tertiary
-        arrow_factory = Down if item.expanded else Right
+        expanded = self._is_expanded(item)
+        arrow_factory = Down if expanded else Right
         paint_glyph_cached(
             context,
             self,
-            ("arrow", item.expanded),
+            ("arrow", expanded),
             lambda: arrow_factory(size=arrow_s, color=arrow_color),
             arrow_x,
             arrow_y,

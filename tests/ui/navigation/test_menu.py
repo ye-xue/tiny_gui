@@ -45,7 +45,7 @@ class TestMenuItem:
 class TestMenu:
     def test_default(self):
         m = Menu()
-        assert m.mode == MenuMode.VERTICAL
+        assert m.mode == MenuMode.INLINE
         assert m.active_key == ""
 
     def test_with_items(self):
@@ -57,20 +57,21 @@ class TestMenu:
         assert len(m._items) == 2
 
     def test_mode_string(self):
-        m = Menu(mode="vertical")
-        assert m.mode == MenuMode.VERTICAL
+        m = Menu(mode="inline")
+        assert m.mode == MenuMode.INLINE
 
     def test_mode_inline(self):
         m = Menu(mode=MenuMode.INLINE)
         assert m.mode == MenuMode.INLINE
 
-    def test_active_key(self):
-        m = Menu(active_key="1")
+    def test_selected_keys(self):
+        m = Menu(items=[MenuItem(key="1", label="A")], selected_keys=["1"])
+        assert m.selected_keys == ["1"]
         assert m.active_key == "1"
 
     def test_collapsed(self):
-        m = Menu(collapsed=True)
-        assert m.collapsed is True
+        m = Menu(inline_collapsed=True)
+        assert m.inline_collapsed is True
 
     def test_show_icon_default(self):
         m = Menu()
@@ -100,17 +101,17 @@ class TestMenu:
 
     def test_children_nested(self):
         m = Menu(
-            children=[
-                Menu(label="首页", key="home"),
-                Menu(
-                    label="用户管理",
+            items=[
+                MenuItem(key="home", label="首页"),
+                MenuItem(
                     key="user",
+                    label="用户管理",
                     children=[
-                        Menu(label="用户列表", key="user-list"),
-                        Menu(label="角色管理", key="user-role"),
+                        MenuItem(key="user-list", label="用户列表"),
+                        MenuItem(key="user-role", label="角色管理"),
                     ],
                 ),
-                Menu(label="系统设置", key="settings"),
+                MenuItem(key="settings", label="系统设置"),
             ],
             mode=MenuMode.INLINE,
         )
@@ -130,14 +131,12 @@ class TestMenu:
 
     def test_children_flatten_collapsed(self):
         m = Menu(
-            children=[
-                Menu(label="首页", key="home"),
-                Menu(
-                    label="用户管理",
+            items=[
+                MenuItem(key="home", label="首页"),
+                MenuItem(
                     key="user",
-                    children=[
-                        Menu(label="用户列表", key="user-list"),
-                    ],
+                    label="用户管理",
+                    children=[MenuItem(key="user-list", label="用户列表")],
                 ),
             ],
             mode=MenuMode.INLINE,
@@ -149,19 +148,17 @@ class TestMenu:
 
     def test_children_flatten_expanded(self):
         m = Menu(
-            children=[
-                Menu(label="首页", key="home"),
-                Menu(
-                    label="用户管理",
+            items=[
+                MenuItem(key="home", label="首页"),
+                MenuItem(
                     key="user",
-                    children=[
-                        Menu(label="用户列表", key="user-list"),
-                    ],
+                    label="用户管理",
+                    children=[MenuItem(key="user-list", label="用户列表")],
                 ),
             ],
             mode=MenuMode.INLINE,
         )
-        m._items[1].expanded = True
+        m.open_keys = ["user"]
         visible = m._flatten_visible_items()
         assert len(visible) == 3
         assert visible[0][0].key == "home"
@@ -173,7 +170,7 @@ class TestMenu:
 
     def test_data_with_label_key(self):
         m = Menu(
-            data=[
+            items=MenuItem.from_list([
                 {
                     "label": "计划管理",
                     "key": "plan",
@@ -184,7 +181,7 @@ class TestMenu:
                     ],
                 },
                 {"label": "系统设置", "key": "settings"},
-            ],
+            ]),
             mode=MenuMode.INLINE,
         )
         assert len(m._items) == 2
@@ -200,10 +197,10 @@ class TestMenu:
     def test_data_with_icon_component_text(self):
         icon = Icon(text="X")
         m = Menu(
-            data=[
+            items=MenuItem.from_list([
                 {"label": "测试", "key": "test", "icon": icon},
-            ],
-            mode=MenuMode.VERTICAL,
+            ]),
+            mode=MenuMode.INLINE,
         )
         item = m._items[0]
         assert hasattr(item.icon, "_text")
@@ -212,56 +209,48 @@ class TestMenu:
     def test_on_select_callback(self):
         selected_keys = []
 
-        def on_select(key):
-            selected_keys.append(key)
+        def on_select(info):
+            selected_keys.append(info["key"])
 
         m = Menu(
-            children=[
-                Menu(label="首页", key="home"),
-            ],
-            mode=MenuMode.VERTICAL,
+            items=[MenuItem(key="home", label="首页")],
+            mode=MenuMode.INLINE,
             on_select=on_select,
         )
-        m.active_key = "home"
-        m._on_select(m.active_key)
+        m._select_key("home")
         assert selected_keys == ["home"]
 
     def test_on_open_change_callback(self):
         events = []
 
-        def on_open_change(key, expanded):
-            events.append((key, expanded))
+        def on_open_change(keys):
+            events.append((keys,))
 
         m = Menu(
-            children=[
-                Menu(
-                    label="用户管理",
+            items=[
+                MenuItem(
                     key="user",
-                    children=[
-                        Menu(label="用户列表", key="user-list"),
-                    ],
+                    label="用户管理",
+                    children=[MenuItem(key="user-list", label="用户列表")],
                 ),
             ],
             mode=MenuMode.INLINE,
             on_open_change=on_open_change,
         )
-        m._items[0].expanded = True
-        m._on_open_change("user", True)
-        assert events == [("user", True)]
+        m._toggle_open_key("user")
+        assert events == [(["user"],)]
 
     def test_nested_deep(self):
         m = Menu(
-            children=[
-                Menu(
-                    label="A",
+            items=[
+                MenuItem(
                     key="a",
+                    label="A",
                     children=[
-                        Menu(
-                            label="A1",
+                        MenuItem(
                             key="a1",
-                            children=[
-                                Menu(label="A1a", key="a1a"),
-                            ],
+                            label="A1",
+                            children=[MenuItem(key="a1a", label="A1a")],
                         ),
                     ],
                 ),
@@ -271,8 +260,7 @@ class TestMenu:
         assert len(m._items) == 1
         assert m._items[0].children[0].children[0].key == "a1a"
 
-        m._items[0].expanded = True
-        m._items[0].children[0].expanded = True
+        m.open_keys = ["a", "a1"]
         visible = m._flatten_visible_items()
         assert len(visible) == 3
         assert visible[0][1] == 0
@@ -283,13 +271,13 @@ class TestMenu:
 class TestMenuIconComponent:
     """组件形态图标（Icon / Svg 组件实例）：布局到菜单槽位并绘制，颜色跟随项状态。"""
 
-    def _make_window(self, headless_runner, icon, active_key):
+    def _make_window(self, headless_runner, icon, selected_keys):
         from tiny_gui.ui import Window
 
         menu = Menu(
-            children=[Menu(label="首页", icon=icon, key="/")],
-            mode=MenuMode.VERTICAL,
-            active_key=active_key,
+            items=[MenuItem(key="/", label="首页", icon=icon)],
+            mode=MenuMode.INLINE,
+            selected_keys=selected_keys,
         )
         win = Window(title="T", width=400, height=300, child=menu)
         runner = headless_runner(win)
@@ -300,7 +288,7 @@ class TestMenuIconComponent:
         from tiny_gui.theme import theme_manager
         from tiny_gui.ui.display.icons import Home
 
-        icon = self._make_window(headless_runner, Home(size=16), active_key="/")
+        icon = self._make_window(headless_runner, Home(size=16), selected_keys=["/"])
         # 图标按菜单槽位内最大正方形布局（槽位高 = font_size_base）
         assert icon.width == icon.height > 0
         # 选中项：图标颜色由菜单状态接管（primary）
@@ -310,7 +298,7 @@ class TestMenuIconComponent:
         from tiny_gui.theme import theme_manager
         from tiny_gui.ui.display.icons import Home
 
-        icon = self._make_window(headless_runner, Home(size=16), active_key="")
+        icon = self._make_window(headless_runner, Home(size=16), selected_keys=[])
         assert icon.color == theme_manager.current_theme.text
 
     def test_disabled_item_icon_color_is_text_disabled(self, headless_runner):
@@ -319,9 +307,9 @@ class TestMenuIconComponent:
 
         icon = Home(size=16)
         menu = Menu(
-            children=[Menu(label="禁用项", icon=icon, key="/disabled", disabled=True)],
-            mode=MenuMode.VERTICAL,
-            active_key="",
+            items=[MenuItem(key="/disabled", label="禁用项", icon=icon, disabled=True)],
+            mode=MenuMode.INLINE,
+            selected_keys=[],
         )
         from tiny_gui.ui import Window
 
@@ -378,7 +366,7 @@ class TestMenuDivider:
 
     def test_click_divider_does_not_select(self, headless_runner):
         selected = []
-        menu = self._make_menu(on_select=selected.append)
+        menu = self._make_menu(on_select=lambda info: selected.append(info["key"]))
         window = Window(title="T", width=300, height=200, child=menu)
         runner = headless_runner(window)
         runner.pump_frame()
@@ -515,7 +503,7 @@ class TestMenuHorizontal:
 
     def test_select_leaf(self):
         selected = []
-        m = self._make_menu(on_select=selected.append)
+        m = self._make_menu(on_select=lambda info: selected.append(info["key"]))
         m._select_leaf("p-web")
         assert m.active_key == "p-web"
         assert selected == ["p-web"]
@@ -529,10 +517,10 @@ class TestMenuHorizontal:
 
     def test_open_change_callback(self):
         events = []
-        m = self._make_menu(on_open_change=lambda k, v: events.append((k, v)))
+        m = self._make_menu(on_open_change=events.append)
         m._open_popup(m._items[1])
         m._close_popup()
-        assert events == [("products", True), ("products", False)]
+        assert events == [["products"], []]
 
     def test_popup_width_respects_show_icon(self):
         m = self._make_menu()
@@ -667,7 +655,7 @@ class TestMenuHorizontal:
 
     def test_panel_click_selects_leaf(self, headless_runner):
         selected = []
-        menu = self._make_menu(on_select=selected.append)
+        menu = self._make_menu(on_select=lambda info: selected.append(info["key"]))
         _window, runner = self._open(headless_runner, menu)
         panel = menu._overlay.root_panel
 
@@ -680,7 +668,7 @@ class TestMenuHorizontal:
 
     def test_subpanel_click_selects_leaf(self, headless_runner):
         selected = []
-        menu = self._make_menu(on_select=selected.append)
+        menu = self._make_menu(on_select=lambda info: selected.append(info["key"]))
         _window, runner = self._open(headless_runner, menu)
         root_panel = menu._overlay.root_panel
 
@@ -695,7 +683,7 @@ class TestMenuHorizontal:
 
     def test_outside_click_closes_and_passes_to_underlying(self, headless_runner):
         clicks = []
-        button = Button(text="B", on_click=lambda: clicks.append(1))
+        button = Button(text="B", on_click=lambda e=None: clicks.append(1))
         menu = self._make_menu()
         window = Window(
             title="T",
@@ -718,7 +706,7 @@ class TestMenuHorizontal:
 
     def test_bar_leaf_click_while_popup_open(self, headless_runner):
         selected = []
-        menu = self._make_menu(on_select=selected.append)
+        menu = self._make_menu(on_select=lambda info: selected.append(info["key"]))
         _window, runner = self._open(headless_runner, menu)
         _item, bx, bw = menu._get_bar_layout()[0]
 
@@ -758,10 +746,10 @@ class TestMenuHorizontal:
         menu = Menu(
             items=items,
             mode=MenuMode.HORIZONTAL,
-            on_open_change=lambda k, v: events.append((k, v)),
+            on_open_change=events.append,
         )
         _window, runner = self._open(headless_runner, menu)
-        assert events == [("products", True)]
+        assert events == [["products"]]
 
         _item, bx, bw = menu._get_bar_layout()[2]
         runner.move_mouse(int(bx + bw / 2), int(menu.height / 2))
@@ -769,9 +757,9 @@ class TestMenuHorizontal:
 
         assert menu._overlay.root_panel.parent_item.key == "services"
         assert events == [
-            ("products", True),
-            ("products", False),
-            ("services", True),
+            ["products"],
+            [],
+            ["services"],
         ]
 
     def test_wheel_closes_popup_from_content(self, headless_runner):
@@ -948,7 +936,7 @@ class TestMenuHorizontal:
 
     def test_keyboard_submenu_and_select(self, headless_runner):
         selected = []
-        menu = self._make_menu(on_select=selected.append)
+        menu = self._make_menu(on_select=lambda info: selected.append(info["key"]))
         _window, runner = self._open(headless_runner, menu)
         panel = menu._overlay.root_panel
 

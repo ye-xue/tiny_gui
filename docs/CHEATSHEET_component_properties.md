@@ -35,17 +35,17 @@ class Button(Component):
     only_text = reactive_attr(default=False, invalidates="repaint")
 
     # 枚举：enum= 参数（赋值时自动 convert_enum）
-    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
-    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    type = reactive_attr(default=ButtonType.DEFAULT, invalidates="repaint", enum=ButtonType)
+    size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
 
     # Optional 具体值 / int 默认值赋 float：必须显式注解
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     radius: float = reactive_attr(default=0, invalidates="repaint")
 
-    def __init__(self, text="Button", type=ComponentType.DEFAULT, color=None, radius=0, **kwargs):
+    def __init__(self, text="Button", type=ButtonType.DEFAULT, color=None, radius=0, **kwargs):
         super().__init__(**kwargs)          # 必须先 super
         self.text = text                    # 直接赋值；无需前置初始化
-        self.type = self.convert_enum(type, ComponentType)  # 静态值转枚举；响应式 getter 原样透传（descriptor 绑定）
+        self.type = self.convert_enum(type, ButtonType)  # 静态值转枚举；响应式 getter 原样透传（descriptor 绑定）
         self.color = color
         self.radius = radius
 ```
@@ -96,10 +96,10 @@ label.text = other_sig            # 再切响应式 → 自动重建订阅
 |:---|:---|
 | setter 含缓存清理 | `Text.text`（清分行/测量缓存） |
 | setter 含子组件重建 / 条件构造 | `Tag.closable`、`Select.value`（`_rebuild_trigger`） |
-| setter 含钳制 / 校验 | `Progress.value`（0~100 钳制） |
+| setter 含钳制 / 校验 | `Progress.percent`（0~100 钳制） |
 | setter 含回调 / 多字段联动 | `Carousel.interval`（重启定时器） |
 | getter 为计算默认值（`effective_xxx` 层，见 §17） | `Button.effective_font_size`、`Divider.line_width` |
-| 只读派生 / 代理属性 | `Text.is_truncated`、`Dialog.visible`（代理 `_modal`） |
+| 只读派生 / 代理属性 | `Text.is_truncated`、`Modal.visible` |
 
 ### setter 模板
 
@@ -125,7 +125,7 @@ def __init__(self, bar="", **kwargs):
 ```
 
 - **禁止 `super().__init__()` 之前初始化**（无合法理由时）。
-- **唯一例外**：基类 kwargs 循环会在 `super().__init__()` 期间调用同名 property setter（如 `Window.title/width/height`、`Dialog.visible`、picker 虚拟钩子），此时必须前置初始化并注释说明原因。
+- **唯一例外**：基类 kwargs 循环会在 `super().__init__()` 期间调用同名 property setter（如 `Window.title/width/height`、`Modal.visible`、picker 虚拟钩子），此时必须前置初始化并注释说明原因。
 
 ### 计算默认值（effective_xxx 出口）
 
@@ -166,7 +166,7 @@ self.size = size
 
 | 例外 | 说明 |
 |:---|:---|
-| setter 有条件判断且 init 阶段条件不满足 | 如 `Tabs.active_index`（items 为空时拒绝） |
+| setter 有条件判断且 init 阶段条件不满足 | 如 `Tabs.active_key`（items 为空时拒绝） |
 | 与 Python 内建同名 | `max`/`min`（用 `builtins.max`，property 名不取内建名） |
 | 与基类实例属性冲突 | `width`/`height` 是布局结果；用户尺寸走 `preferred_width/height` 或 `effective_xxx` |
 | 纯内部状态无 property | `_pressed` / `_hovered` / `_drag_start_pos` |

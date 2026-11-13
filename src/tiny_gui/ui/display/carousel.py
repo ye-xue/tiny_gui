@@ -28,7 +28,7 @@ class Carousel(Component):
 
     用法：
         Carousel(
-            items=[
+            children=[
                 Image(src="1.png"),
                 Image(src="2.png"),
                 Image(src="3.png"),
@@ -39,23 +39,25 @@ class Carousel(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    show_arrows = reactive_attr(default=True, invalidates="repaint")
-    show_indicators = reactive_attr(default=True, invalidates="repaint")
+    arrows = reactive_attr(default=False, invalidates="repaint")
+    dots = reactive_attr(default=True, invalidates="repaint")
 
     _current_index: int
     _autoplay: bool
 
     @property
     def current_index(self) -> int:
+        """当前显示项索引（只读查询；切换请用 go_to/next/prev）。"""
         return self._current_index
 
-    @current_index.setter
-    def current_index(self, value: int):
-        n = len(self._items)
-        if n == 0:
-            return
-        self._current_index = value % n
-        self.request_repaint()
+    @property
+    def after_change(self) -> Optional[Callable[[int], None]]:
+        """切换完成回调（仅实际索引变化时触发；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @after_change.setter
+    def after_change(self, value: Optional[Callable[[int], None]]):
+        self._on_change = value
 
     @property
     def autoplay(self) -> bool:
@@ -83,48 +85,64 @@ class Carousel(Component):
             self._stop_autoplay()
             self._start_autoplay()
 
+    _items: List[Component]
+
     @property
     def items(self):
+        """轮播项只读查询（构造时通过 ``children=`` 传入）。"""
         return self._items
 
-    @items.setter
-    def items(self, value):
+    def set_children(self, value: Optional[List[Component]]):
+        """替换轮播项（保留箭头等内部子组件）。"""
+        for item in self._items:
+            if item in self._children:
+                self._children.remove(item)
         self._items = value or []
+        for item in self._items:
+            item.parent = self
+            self._children.append(item)
+        if self._items:
+            self._current_index = min(self._current_index, len(self._items) - 1)
+        else:
+            self._current_index = 0
         self.request_layout()
 
     def __init__(
         self,
-        items: Optional[List[Component]] = None,
+        children: Optional[List[Component]] = None,
         current_index: int = 0,
-        autoplay: bool = True,
+        autoplay: bool = False,
         interval: float = 3.0,
-        show_arrows: bool = True,
-        show_indicators: bool = True,
-        on_change: Optional[Callable[[int], None]] = None,
+        arrows: bool = False,
+        dots: bool = True,
+        after_change: Optional[Callable[[int], None]] = None,
         **kwargs,
     ):
         """
         Args:
-            items: 轮播项列表（Component 列表）
-            current_index: 当前显示项的索引
-            autoplay: 是否自动播放
+            children: 轮播项列表（Component 列表）
+            current_index: 初始显示项索引（后续切换用 go_to/next/prev）
+            autoplay: 是否自动播放（默认 False）
             interval: 自动播放间隔（秒）
-            show_arrows: 是否显示切换箭头
-            show_indicators: 是否显示指示器
-            on_change: 切换回调，接收当前索引参数
+            arrows: 是否显示切换箭头（默认 False）
+            dots: 是否显示指示器（默认 True）
+            after_change: 切换完成回调，接收当前索引
         """
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._hovered_arrow: Optional[str] = None
         self._hovered_indicator = -1
+        self._hovered = False
         self._autoplay = False
         self._autoplay_timer_id: Optional[int] = None
         # 箭头颜色由 _render_arrows 每帧从当前主题解析，构造期不缓存主题值
         self._arrow_left = Left(size=24)
         self._arrow_right = Right(size=24)
+        self._items = []
+        self._current_index = 0
 
-        self.items = items or []
+        self.set_children(children or [])
         self._children.append(self._arrow_left)
         self._children.append(self._arrow_right)
         self._arrow_left.parent = self
@@ -133,13 +151,9 @@ class Carousel(Component):
         # interval 必须先于 autoplay 赋值：autoplay setter 会读取 _interval
         self.interval = interval
         self.autoplay = autoplay
-        self.show_arrows = show_arrows
-        self.show_indicators = show_indicators
-        self._on_change = on_change
-
-        for item in self._items:
-            item.parent = self
-            self._children.append(item)
+        self.arrows = arrows
+        self.dots = dots
+        self._on_change = after_change
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -183,12 +197,16 @@ class Carousel(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        if not self._hovered:
+            self._hovered = True
+            if self._autoplay_timer_id is not None:
+                self._stop_autoplay()
         local_x, local_y = event.local_x, event.local_y
 
         old_arrow = self._hovered_arrow
         self._hovered_arrow = None
 
-        if self.show_arrows and self._items:
+        if self.arrows and self._items:
             arrow_size = 30
             if local_x < arrow_size and abs(local_y - self.height / 2) < arrow_size:
                 self._hovered_arrow = "left"
@@ -198,7 +216,7 @@ class Carousel(Component):
         old_ind = self._hovered_indicator
         self._hovered_indicator = -1
 
-        if self.show_indicators and self._items:
+        if self.dots and self._items:
             indicator_y = self.height - 16
             n = len(self._items)
             dot_size_active = 10
@@ -220,7 +238,10 @@ class Carousel(Component):
     def _handle_mouse_leave(self, event):
         self._hovered_arrow = None
         self._hovered_indicator = -1
+        self._hovered = False
         self.set_cursor(CursorType.ARROW)
+        if self._autoplay:
+            self._start_autoplay()
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
@@ -232,9 +253,9 @@ class Carousel(Component):
         elif self._hovered_arrow == "right":
             self.next()
         elif self._hovered_indicator >= 0:
-            self._go_to(self._hovered_indicator)
+            self.go_to(self._hovered_indicator)
 
-    def _go_to(self, index: int):
+    def go_to(self, index: int):
         n = len(self._items)
         if n == 0:
             return
@@ -249,13 +270,13 @@ class Carousel(Component):
         n = len(self._items)
         if n == 0:
             return
-        self._go_to((self._current_index + 1) % n)
+        self.go_to((self._current_index + 1) % n)
 
     def prev(self):
         n = len(self._items)
         if n == 0:
             return
-        self._go_to((self._current_index - 1) % n)
+        self.go_to((self._current_index - 1) % n)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (400, 200)
@@ -271,7 +292,7 @@ class Carousel(Component):
             current.layout(child_constraints)
             current.set_bounds_internal(0, 0, self.width, self.height)
 
-        if self.show_arrows:
+        if self.arrows:
             arrow_s = 24
             arrow_y = (self.height - arrow_s) / 2
             self._arrow_left.layout(BoxConstraints.tight(arrow_s, arrow_s))
@@ -289,10 +310,10 @@ class Carousel(Component):
         # current 已通过 set_bounds_internal(0,0,...) 定位
         current.paint(context)
 
-        if self.show_arrows and self._items:
+        if self.arrows and self._items:
             self._render_arrows(context)
 
-        if self.show_indicators and self._items:
+        if self.dots and self._items:
             self._render_indicators(context)
 
     def _render_arrows(self, context: IGraphicsContext):

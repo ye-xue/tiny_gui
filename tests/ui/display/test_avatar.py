@@ -5,7 +5,7 @@ class TestAvatar:
     def test_default(self):
         a = Avatar()
         assert a.text == ""
-        assert a.circle is True
+        assert a.shape.value == "circle"
 
     def test_with_text(self):
         a = Avatar(text="U")
@@ -21,15 +21,15 @@ class TestAvatar:
 
         a = Avatar(text="U")
         assert a.size is None  # size is None by default, effective_avatar_size uses metrics
-        assert a.effective_avatar_size == avatar_metrics(ComponentSize.DEFAULT)["size"]
+        assert a.effective_avatar_size == avatar_metrics(ComponentSize.MEDIUM)["size"]
 
     def test_circle(self):
-        a = Avatar(text="U", circle=True)
-        assert a.circle is True
+        a = Avatar(text="U", shape="circle")
+        assert a.shape.value == "circle"
 
     def test_square(self):
-        a = Avatar(text="U", circle=False)
-        assert a.circle is False
+        a = Avatar(text="U", shape="square")
+        assert a.shape.value == "square"
 
     def test_layout(self):
         a = Avatar(text="U")

@@ -179,7 +179,7 @@ def demo_window_features():
     # ==================== 1. 窗口信息 ====================
     info_section = Column(
         children=[
-            Text("窗口信息（get_*）", font_size=18, bold=True),
+            Text("窗口信息（get_*）", font_size=18, strong=True),
             Text(title_text, font_size=14),
             Text(pos_text, font_size=14),
             Text(size_text, font_size=14),
@@ -197,11 +197,11 @@ def demo_window_features():
             Text(mouse_btn_text, font_size=14),
             Row(
                 children=[
-                    Button(text="刷新信息", on_click=lambda: update_info()),
+                    Button(text="刷新信息", on_click=lambda e: update_info()),
                     Button(text="强制重绘(invalidate_rect)",
-                           on_click=lambda: (win.invalidate(), set_status("已调用 invalidate_rect"))),
+                           on_click=lambda e: (win.invalidate(), set_status("已调用 invalidate_rect"))),
                     Button(text="立即更新(update_window)",
-                           on_click=lambda: (win.update(), set_status("已调用 update_window"))),
+                           on_click=lambda e: (win.update(), set_status("已调用 update_window"))),
                 ],
                 spacing=8,
             ),
@@ -211,19 +211,19 @@ def demo_window_features():
     )
 
     # ==================== 2. 标题控制 ====================
-    def change_title():
+    def change_title(event):
         win.title = "新标题 " + str(__import__("time").strftime("%H%M%S"))
         update_info()
         set_status(f"标题已修改: {win.title}")
 
     title_section = Column(
         children=[
-            Text("标题控制（set/get_window_title）", font_size=18, bold=True),
+            Text("标题控制（set/get_window_title）", font_size=18, strong=True),
             Row(
                 children=[
                     Button(text="修改标题", on_click=change_title),
                     Button(text="恢复默认标题",
-                           on_click=lambda: (setattr(win, "title", "Platform Window Features Demo"), update_info(),
+                           on_click=lambda e: (setattr(win, "title", "Platform Window Features Demo"), update_info(),
                                              set_status("标题已恢复"))),
                 ],
                 spacing=8,
@@ -236,22 +236,22 @@ def demo_window_features():
     # ==================== 3. 窗口大小 ====================
     size_section = Column(
         children=[
-            Text("窗口大小（set_window_size / 约束）", font_size=18, bold=True),
+            Text("窗口大小（set_window_size / 约束）", font_size=18, strong=True),
             Row(
                 children=[
-                    Button(text="500x350", on_click=lambda: win.resize(500, 350)),
-                    Button(text="700x500", on_click=lambda: win.resize(700, 500)),
-                    Button(text="900x650", on_click=lambda: win.resize(900, 650)),
+                    Button(text="500x350", on_click=lambda e: win.resize(500, 350)),
+                    Button(text="700x500", on_click=lambda e: win.resize(700, 500)),
+                    Button(text="900x650", on_click=lambda e: win.resize(900, 650)),
                 ],
                 spacing=8,
             ),
             Button(
                 text="设置大小约束 (400,300)-(1000,700)",
-                on_click=lambda: (win.set_size_constraints(400, 300, 1000, 700), set_status("已设置大小约束")),
+                on_click=lambda e: (win.set_size_constraints(400, 300, 1000, 700), set_status("已设置大小约束")),
             ),
             Button(
                 text="清除大小约束",
-                on_click=lambda: (win.clear_size_constraints(), set_status("已清除大小约束")),
+                on_click=lambda e: (win.clear_size_constraints(), set_status("已清除大小约束")),
             ),
         ],
         spacing=8,
@@ -261,11 +261,11 @@ def demo_window_features():
     # ==================== 4. 窗口位置 ====================
     pos_section = Column(
         children=[
-            Text("窗口位置（set_window_position）", font_size=18, bold=True),
+            Text("窗口位置（set_window_position）", font_size=18, strong=True),
             Row(
                 children=[
-                    Button(text="移到 (100,100)", on_click=lambda: win.move_to(100, 100)),
-                    Button(text="移到 (300,200)", on_click=lambda: win.move_to(300, 200)),
+                    Button(text="移到 (100,100)", on_click=lambda e: win.move_to(100, 100)),
+                    Button(text="移到 (300,200)", on_click=lambda e: win.move_to(300, 200)),
                 ],
                 spacing=8,
             ),
@@ -278,11 +278,11 @@ def demo_window_features():
     # ==================== 5. 窗口边界（set_window_bounds） ====================
     bounds_section = Column(
         children=[
-            Text("窗口边界（set_window_bounds 一次设置位置+大小）", font_size=18, bold=True),
+            Text("窗口边界（set_window_bounds 一次设置位置+大小）", font_size=18, strong=True),
             Row(
                 children=[
-                    Button(text="(100,100,600,400)", on_click=lambda: win.set_bounds(100, 100, 600, 400)),
-                    Button(text="(200,150,800,550)", on_click=lambda: win.set_bounds(200, 150, 800, 550)),
+                    Button(text="(100,100,600,400)", on_click=lambda e: win.set_bounds(100, 100, 600, 400)),
+                    Button(text="(200,150,800,550)", on_click=lambda e: win.set_bounds(200, 150, 800, 550)),
                 ],
                 spacing=8,
             ),
@@ -294,20 +294,20 @@ def demo_window_features():
     # ==================== 6. 窗口状态 ====================
     state_section = Column(
         children=[
-            Text("窗口状态（minimize/maximize/restore/fullscreen）", font_size=18, bold=True),
+            Text("窗口状态（minimize/maximize/restore/fullscreen）", font_size=18, strong=True),
             Row(
                 children=[
-                    Button(text="最小化", on_click=lambda: win.minimize()),
-                    Button(text="最大化", on_click=lambda: win.maximize()),
-                    Button(text="恢复", on_click=lambda: win.restore()),
+                    Button(text="最小化", on_click=lambda e: win.minimize()),
+                    Button(text="最大化", on_click=lambda e: win.maximize()),
+                    Button(text="恢复", on_click=lambda e: win.restore()),
                 ],
                 spacing=8,
             ),
             Row(
                 children=[
-                    Button(text="进入全屏", on_click=lambda: win.enter_fullscreen()),
-                    Button(text="退出全屏", on_click=lambda: win.exit_fullscreen()),
-                    Button(text="切换全屏", on_click=lambda: win.toggle_fullscreen()),
+                    Button(text="进入全屏", on_click=lambda e: win.enter_fullscreen()),
+                    Button(text="退出全屏", on_click=lambda e: win.exit_fullscreen()),
+                    Button(text="切换全屏", on_click=lambda e: win.toggle_fullscreen()),
                 ],
                 spacing=8,
             ),
@@ -317,7 +317,7 @@ def demo_window_features():
     )
 
     # ==================== 7. 显示控制（show/hide_window + is_window_visible） ====================
-    def hide_then_show():
+    def hide_then_show(event):
         if not win.hwnd:
             return
         set_status("窗口将隐藏 1 秒后自动显示")
@@ -329,11 +329,11 @@ def demo_window_features():
 
     display_section = Column(
         children=[
-            Text("显示控制（show/hide_window + is_window_visible）", font_size=18, bold=True),
+            Text("显示控制（show/hide_window + is_window_visible）", font_size=18, strong=True),
             Row(
                 children=[
                     Button(text="隐藏 1 秒后自动显示", on_click=hide_then_show),
-                    Button(text="show_window", on_click=lambda: (win.show(), update_info(),
+                    Button(text="show_window", on_click=lambda e: (win.show(), update_info(),
                                                                  set_status("已调用 show_window"))),
                 ],
                 spacing=8,
@@ -346,15 +346,15 @@ def demo_window_features():
     # ==================== 8. 标题栏控制 ====================
     titlebar_section = Column(
         children=[
-            Text("标题栏控制（set/is_title_bar_visible）", font_size=18, bold=True),
+            Text("标题栏控制（set/is_title_bar_visible）", font_size=18, strong=True),
             Row(
                 children=[
                     Button(text="显示标题栏",
-                           on_click=lambda: (win.show_title_bar(), update_info(), set_status("标题栏已显示"))),
+                           on_click=lambda e: (win.show_title_bar(), update_info(), set_status("标题栏已显示"))),
                     Button(text="隐藏标题栏",
-                           on_click=lambda: (win.hide_title_bar(), update_info(), set_status("标题栏已隐藏"))),
+                           on_click=lambda e: (win.hide_title_bar(), update_info(), set_status("标题栏已隐藏"))),
                     Button(text="切换标题栏",
-                           on_click=lambda: (win.toggle_title_bar(), update_info(), set_status("标题栏已切换"))),
+                           on_click=lambda e: (win.toggle_title_bar(), update_info(), set_status("标题栏已切换"))),
                 ],
                 spacing=8,
             ),
@@ -366,12 +366,12 @@ def demo_window_features():
     # ==================== 9. 焦点控制 ====================
     focus_section = Column(
         children=[
-            Text("焦点控制（focus_window / has_focus）", font_size=18, bold=True),
+            Text("焦点控制（focus_window / has_focus）", font_size=18, strong=True),
             Row(
                 children=[
                     Button(text="请求焦点",
-                           on_click=lambda: (win.focus(), update_info(), set_status("已调用 focus_window"))),
-                    Button(text="查询焦点状态", on_click=lambda: set_status(f"has_focus = {win.has_focus()}")),
+                           on_click=lambda e: (win.focus(), update_info(), set_status("已调用 focus_window"))),
+                    Button(text="查询焦点状态", on_click=lambda e: set_status(f"has_focus = {win.has_focus()}")),
                 ],
                 spacing=8,
             ),
@@ -383,21 +383,21 @@ def demo_window_features():
     # ==================== 10. 外观控制（透明度 + 置顶） ====================
     appearance_section = Column(
         children=[
-            Text("外观控制（set_window_opacity / set_window_topmost）", font_size=18, bold=True),
+            Text("外观控制（set_window_opacity / set_window_topmost）", font_size=18, strong=True),
             Row(
                 children=[
                     Button(text="置顶 ON",
-                           on_click=lambda: (win.set_topmost(True), update_info(), set_status("已置顶"))),
+                           on_click=lambda e: (win.set_topmost(True), update_info(), set_status("已置顶"))),
                     Button(text="置顶 OFF",
-                           on_click=lambda: (win.set_topmost(False), update_info(), set_status("已取消置顶"))),
+                           on_click=lambda e: (win.set_topmost(False), update_info(), set_status("已取消置顶"))),
                 ],
                 spacing=8,
             ),
             Row(
                 children=[
-                    Button(text="透明度 1.0", on_click=lambda: (win.set_opacity(1.0), update_info())),
-                    Button(text="透明度 0.7", on_click=lambda: (win.set_opacity(0.7), update_info())),
-                    Button(text="透明度 0.4", on_click=lambda: (win.set_opacity(0.4), update_info())),
+                    Button(text="透明度 1.0", on_click=lambda e: (win.set_opacity(1.0), update_info())),
+                    Button(text="透明度 0.7", on_click=lambda e: (win.set_opacity(0.7), update_info())),
+                    Button(text="透明度 0.4", on_click=lambda e: (win.set_opacity(0.4), update_info())),
                 ],
                 spacing=8,
             ),
@@ -417,7 +417,7 @@ def demo_window_features():
 
     cursor_section = Column(
         children=[
-            Text("鼠标光标（set_cursor）", font_size=18, bold=True),
+            Text("鼠标光标（set_cursor）", font_size=18, strong=True),
             Row(
                 children=[
                     make_cursor_text(CursorType.ARROW),
@@ -457,13 +457,13 @@ def demo_window_features():
 
     scale_section = Column(
         children=[
-            Text("缩放控制（set/get_scale_factor）", font_size=18, bold=True),
+            Text("缩放控制（set/get_scale_factor）", font_size=18, strong=True),
             Row(
                 children=[
-                    Button(text="1.0", on_click=lambda: set_scale(1.0)),
-                    Button(text="1.25", on_click=lambda: set_scale(1.25)),
-                    Button(text="1.5", on_click=lambda: set_scale(1.5)),
-                    Button(text="0.8", on_click=lambda: set_scale(0.8)),
+                    Button(text="1.0", on_click=lambda e: set_scale(1.0)),
+                    Button(text="1.25", on_click=lambda e: set_scale(1.25)),
+                    Button(text="1.5", on_click=lambda e: set_scale(1.5)),
+                    Button(text="0.8", on_click=lambda e: set_scale(0.8)),
                 ],
                 spacing=8,
             ),
@@ -499,7 +499,7 @@ def demo_window_features():
                     data[idx + 3] = 255
         return bytes(data)
 
-    def change_icon():
+    def change_icon(event):
         _icon_color_idx[0] = (_icon_color_idx[0] + 1) % len(_icon_colors)
         idx = _icon_color_idx[0]
         data = _gen_icon(32, idx)
@@ -509,11 +509,11 @@ def demo_window_features():
 
     icon_section = Column(
         children=[
-            Text("图标设置（set_icon）", font_size=18, bold=True),
+            Text("图标设置（set_icon）", font_size=18, strong=True),
             Row(
                 children=[
                     Button(text="切换图标颜色", on_click=change_icon),
-                    Button(text="恢复默认 L 图标", on_click=lambda: (
+                    Button(text="恢复默认 L 图标", on_click=lambda e: (
                         win.set_icon(Window._generate_default_icon(Window._default_icon_size),
                                      Window._default_icon_size, Window._default_icon_size),
                         set_status("已恢复默认图标"))),
@@ -586,14 +586,14 @@ def demo_window_features():
 
     taskbar_progress_section = Column(
         children=[
-            Text("任务栏进度（set_taskbar_progress / state / clear）", font_size=18, bold=True),
+            Text("任务栏进度（set_taskbar_progress / state / clear）", font_size=18, strong=True),
             Row(
                 children=[
-                    Button(text="开始进度", on_click=lambda: on_tb_start_progress()),
-                    Button(text="暂停", on_click=lambda: on_tb_pause_progress()),
-                    Button(text="错误", on_click=lambda: on_tb_error_progress()),
-                    Button(text="不确定", on_click=lambda: on_tb_indeterminate()),
-                    Button(text="清除", on_click=lambda: on_tb_clear_progress()),
+                    Button(text="开始进度", on_click=lambda e: on_tb_start_progress()),
+                    Button(text="暂停", on_click=lambda e: on_tb_pause_progress()),
+                    Button(text="错误", on_click=lambda e: on_tb_error_progress()),
+                    Button(text="不确定", on_click=lambda e: on_tb_indeterminate()),
+                    Button(text="清除", on_click=lambda e: on_tb_clear_progress()),
                 ],
                 spacing=8,
             ),
@@ -642,12 +642,12 @@ def demo_window_features():
 
     taskbar_flash_section = Column(
         children=[
-            Text("任务栏闪烁（flash_taskbar / stop_flash_taskbar）", font_size=18, bold=True),
+            Text("任务栏闪烁（flash_taskbar / stop_flash_taskbar）", font_size=18, strong=True),
             Row(
                 children=[
-                    Button(text="闪烁 3 次", on_click=lambda: on_tb_flash_3()),
-                    Button(text="持续闪烁", on_click=lambda: on_tb_flash_continuous()),
-                    Button(text="停止", on_click=lambda: on_tb_stop_flash()),
+                    Button(text="闪烁 3 次", on_click=lambda e: on_tb_flash_3()),
+                    Button(text="持续闪烁", on_click=lambda e: on_tb_flash_continuous()),
+                    Button(text="停止", on_click=lambda e: on_tb_stop_flash()),
                 ],
                 spacing=8,
             ),
@@ -669,7 +669,7 @@ def demo_window_features():
         win.set_ime_cursor_area(ime_input.offset_x, ime_input.offset_y + 30, 100, 20)
         set_status(f"IME 已启用，purpose={purpose.value}")
 
-    def disable_ime():
+    def disable_ime(event):
         if not win.hwnd:
             return
         win.set_ime_allowed(False)
@@ -677,13 +677,13 @@ def demo_window_features():
 
     ime_section = Column(
         children=[
-            Text("IME 控制（set_ime_allowed/purpose/cursor_area）", font_size=18, bold=True),
+            Text("IME 控制（set_ime_allowed/purpose/cursor_area）", font_size=18, strong=True),
             ime_input,
             Row(
                 children=[
-                    Button(text="NORMAL", on_click=lambda: set_ime(ImePurpose.NORMAL)),
-                    Button(text="PASSWORD", on_click=lambda: set_ime(ImePurpose.PASSWORD)),
-                    Button(text="TERMINAL", on_click=lambda: set_ime(ImePurpose.TERMINAL)),
+                    Button(text="NORMAL", on_click=lambda e: set_ime(ImePurpose.NORMAL)),
+                    Button(text="PASSWORD", on_click=lambda e: set_ime(ImePurpose.PASSWORD)),
+                    Button(text="TERMINAL", on_click=lambda e: set_ime(ImePurpose.TERMINAL)),
                     Button(text="禁用 IME", on_click=disable_ime),
                 ],
                 spacing=8,
@@ -702,12 +702,12 @@ def demo_window_features():
             return False
         return True
 
-    def enable_close_guard():
+    def enable_close_guard(event):
         _close_guard["enabled"] = True
         win.on_close(close_handler)
         set_status("已设置关闭拦截：关闭按钮将被拦截")
 
-    def disable_close_guard():
+    def disable_close_guard(event):
         _close_guard["enabled"] = False
         if win.hwnd:
             win.remove_close_handler()
@@ -715,7 +715,7 @@ def demo_window_features():
 
     close_section = Column(
         children=[
-            Text("关闭处理（on_close/remove_close_handler）", font_size=18, bold=True),
+            Text("关闭处理（on_close/remove_close_handler）", font_size=18, strong=True),
             Row(
                 children=[
                     Button(text="拦截关闭", on_click=enable_close_guard),
@@ -731,15 +731,15 @@ def demo_window_features():
     # ==================== 16. 窗口控制 ====================
     control_section = Column(
         children=[
-            Text("窗口控制（Window.close）", font_size=18, bold=True),
-            Button(text="关闭窗口", on_click=lambda: win.close()),
+            Text("窗口控制（Window.close）", font_size=18, strong=True),
+            Button(text="关闭窗口", on_click=lambda e: win.close()),
         ],
         spacing=8,
         padding=16,
     )
 
     # -- 状态栏 --
-    status_bar = Text(status_text, font_size=12, type="info")
+    status_bar = Text(status_text, font_size=12, color="info")
 
     content = ListView(
         children=[

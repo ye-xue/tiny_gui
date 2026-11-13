@@ -40,10 +40,10 @@ class TodoRow(Row):
         self._item = item
         self._on_remove = on_remove
 
-        def toggle():
+        def toggle(event):
             self._item["done"] = not self._item["done"]
 
-        def remove():
+        def remove(event):
             self._on_remove(self._item)
 
         # 行内 memo：字段突变只更新文本，不重建行
@@ -58,7 +58,7 @@ class TodoRow(Row):
         self.add_child(SizedBox(width=10))
         self.add_child(Button(text="切换", on_click=toggle))
         self.add_child(SizedBox(width=5))
-        self.add_child(Button(text="删除", type="error", on_click=remove))
+        self.add_child(Button(color='danger', variant='solid', text="删除", on_click=remove))
 
 
 def app():
@@ -87,39 +87,35 @@ def app():
 
     raw_debug = create_memo(_raw_debug)
 
-    def add_todo():
+    def add_todo(event):
         new_id = max((t["id"] for t in todos), default=0) + 1
         todos.append({"id": new_id, "text": f"新任务 {new_id}", "done": False})
 
     def remove_todo(item):
         todos.remove(item)
 
-    def mark_all_done():
+    def mark_all_done(event):
         # produce：draft 批量突变，结束后统一 diff 落盘
         set_todos(produce(lambda draft: [t.update({"done": True}) for t in draft]))
 
-    def clear_completed():
+    def clear_completed(event):
         for item in [t for t in todos if t["done"]]:
             todos.remove(item)
 
-    def reset():
+    def reset(event):
         # reconcile：按 id 对齐，引用保留式整体替换
         set_todos(reconcile([dict(t) for t in _SEED]))
 
-    def toggle_second():
+    def toggle_second(event):
         # 路径 setter：set_todos(index, key, value)
         if len(todos) > 1:
             set_todos(1, "done", not todos[1]["done"])
 
     return Column(
         children=[
-            Text(text="Solid 风格 Todo（createStore）", font_size=24, bold=True),
+            Text(text="Solid 风格 Todo（createStore）", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text="就地更新：todos.append / todos.remove / item['done'] = ...（无不可变样板）",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="就地更新：todos.append / todos.remove / item['done'] = ...（无不可变样板）", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -137,11 +133,11 @@ def app():
             SizedBox(height=10),
             Row(
                 children=[
-                    Button(text="全部", on_click=lambda: set_filter_type("all")),
+                    Button(text="全部", on_click=lambda e: set_filter_type("all")),
                     SizedBox(width=5),
-                    Button(text="未完成", on_click=lambda: set_filter_type("active")),
+                    Button(text="未完成", on_click=lambda e: set_filter_type("active")),
                     SizedBox(width=5),
-                    Button(text="已完成", on_click=lambda: set_filter_type("completed")),
+                    Button(text="已完成", on_click=lambda e: set_filter_type("completed")),
                 ]
             ),
             SizedBox(height=12),
@@ -150,11 +146,11 @@ def app():
                 key=lambda item: item["id"],
                 builder=lambda item: TodoRow(item=item, on_remove=remove_todo),
             ),
-            Show(when=is_empty, builder=lambda: Text(text="（没有匹配的任务）", type="info", font_size=14)),
+            Show(when=is_empty, builder=lambda: Text(text="（没有匹配的任务）", color="info", font_size=14)),
             SizedBox(height=10),
-            Text(text=summary, font_size=12, type="info"),
+            Text(text=summary, font_size=12, color="info"),
             SizedBox(height=6),
-            Text(text=raw_debug, font_size=12, type="info"),
+            Text(text=raw_debug, font_size=12, color="info"),
         ],
         spacing=8,
     )

@@ -156,15 +156,15 @@ def demo_system_tray():
     set_icon_status_text("图标: 默认 (白底蓝L)")
 
     # ---- 确认对话框 ----
-    def show_confirm_info():
+    def show_confirm_info(event):
         result = win.system_dialogs.show_confirm("确认操作", "这是一个信息确认框，是否继续？", NotificationIcon.INFORMATION)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
-    def show_confirm_warning():
+    def show_confirm_warning(event):
         result = win.system_dialogs.show_confirm("警告", "此操作有风险，是否继续？", NotificationIcon.WARNING)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
-    def show_confirm_error():
+    def show_confirm_error(event):
         result = win.system_dialogs.show_confirm("严重错误", "数据可能丢失，是否继续？", NotificationIcon.CRITICAL)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
@@ -187,7 +187,7 @@ def demo_system_tray():
         set_tray_status_text(f"托盘状态: {'已隐藏' if hidden else '窗口可见'}")
 
     # ---- 发送通知 ----
-    def send_info_notification():
+    def send_info_notification(event=None):
         count = notification_count() + 1
         set_notification_count(count)
         win.system.tray.show_notification(
@@ -196,14 +196,14 @@ def demo_system_tray():
             icon=NotificationIcon.INFORMATION,
         )
 
-    def send_warning_notification():
+    def send_warning_notification(event):
         win.system.tray.show_notification(
             title="警告通知",
             message="这是一条警告通知",
             icon=NotificationIcon.WARNING,
         )
 
-    def send_error_notification():
+    def send_error_notification(event):
         win.system.tray.show_notification(
             title="错误通知",
             message="这是一条错误通知",
@@ -219,17 +219,17 @@ def demo_system_tray():
         update_autostart_status()
 
     # ---- 内存图标切换 ----
-    def set_icon_red():
+    def set_icon_red(event=None):
         data = generate_icon_red(32)
         win.set_icon(data, 32, 32)
         set_icon_status_text("图标: 红色圆形 (内存)")
 
-    def set_icon_green():
+    def set_icon_green(event=None):
         data = generate_icon_green(32)
         win.set_icon(data, 32, 32)
         set_icon_status_text("图标: 绿色圆形 (内存)")
 
-    def set_icon_star():
+    def set_icon_star(event=None):
         data = generate_icon_star(32)
         win.set_icon(data, 32, 32)
         set_icon_status_text("图标: 蓝色五角星 (内存)")
@@ -266,13 +266,13 @@ def demo_system_tray():
     # ---- 构建界面 ----
     tray_section = Column(
         children=[
-            Text("系统托盘", font_size=18, bold=True),
+            Text("系统托盘", font_size=18, strong=True),
             Text(tray_status_text, font_size=14),
             Text("关闭窗口将隐藏到托盘，双击托盘图标恢复", font_size=12),
             Row(
                 children=[
-                    Button(text="隐藏到托盘", on_click=lambda: (win.hide_to_tray(), update_tray_status())),
-                    Button(text="从托盘恢复", on_click=lambda: (win.show_from_tray(), update_tray_status())),
+                    Button(text="隐藏到托盘", on_click=lambda e: (win.hide_to_tray(), update_tray_status())),
+                    Button(text="从托盘恢复", on_click=lambda e: (win.show_from_tray(), update_tray_status())),
                 ],
                 spacing=8,
             ),
@@ -283,7 +283,7 @@ def demo_system_tray():
 
     icon_section = Column(
         children=[
-            Text("内存图标 (无需 .ico 文件)", font_size=18, bold=True),
+            Text("内存图标 (无需 .ico 文件)", font_size=18, strong=True),
             Text(icon_status_text, font_size=14),
             Text("使用 set_icon_from_data 从 BGRA 像素数据创建图标", font_size=12),
             Row(
@@ -301,7 +301,7 @@ def demo_system_tray():
 
     notification_section = Column(
         children=[
-            Text("气泡通知", font_size=18, bold=True),
+            Text("气泡通知", font_size=18, strong=True),
             Row(
                 children=[
                     Button(text="信息通知", on_click=send_info_notification),
@@ -317,7 +317,7 @@ def demo_system_tray():
 
     confirm_section = Column(
         children=[
-            Text("确认对话框", font_size=18, bold=True),
+            Text("确认对话框", font_size=18, strong=True),
             Text(tray_status_text, font_size=14),
             Row(
                 children=[
@@ -334,18 +334,18 @@ def demo_system_tray():
 
     autostart_section = Column(
         children=[
-            Text("开机自启动", font_size=18, bold=True),
+            Text("开机自启动", font_size=18, strong=True),
             Text(autostart_text, font_size=14),
             Text("启用后系统启动时自动运行程序并最小化到托盘", font_size=12),
             Row(
                 children=[
                     Button(
                         text="启用自启动",
-                        on_click=lambda: (enable_autostart(), update_autostart_status(), update_tray_menu()),
+                        on_click=lambda e: (enable_autostart(), update_autostart_status(), update_tray_menu()),
                     ),
                     Button(
                         text="禁用自启动",
-                        on_click=lambda: (win.system.autostart.disable(win.title), update_autostart_status(), update_tray_menu()),
+                        on_click=lambda e: (win.system.autostart.disable(win.title), update_autostart_status(), update_tray_menu()),
                     ),
                 ],
                 spacing=8,
@@ -357,7 +357,7 @@ def demo_system_tray():
 
     help_section = Column(
         children=[
-            Text("使用说明", font_size=18, bold=True),
+            Text("使用说明", font_size=18, strong=True),
             Text("1. 点击关闭按钮 → 窗口隐藏到托盘", font_size=12),
             Text("2. 双击托盘图标 → 恢复窗口", font_size=12),
             Text("3. 右键托盘图标 → 显示菜单（含图标切换）", font_size=12),

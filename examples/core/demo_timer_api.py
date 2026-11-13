@@ -19,7 +19,7 @@ class TimerDemoComponent(Column):
         self.interval_timer_id = None
 
         # 创建UI组件
-        self.title_text = Text("定时器 API 演示", font_size=20, bold=True)
+        self.title_text = Text("定时器 API 演示", font_size=20, strong=True)
         self.oneshot_text = Text("一次性定时器: 等待中...")
         self.interval_text = Text("重复定时器: 0 次")
         self.cancel_btn = Button("取消重复定时器", on_click=self._on_cancel_click)
@@ -62,7 +62,7 @@ class TimerDemoComponent(Column):
         print(f"[TimerDemo] Interval timer triggered (count: {self.interval_count})")
         self.interval_text.text = f"重复定时器: {self.interval_count} 次"
 
-    def _on_cancel_click(self, event=None):
+    def _on_cancel_click(self, event):
         """取消按钮点击"""
         if self.interval_timer_id:
             window = self.get_root_window()

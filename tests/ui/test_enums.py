@@ -5,9 +5,8 @@ from tiny_gui.ui.enums import (
     ComponentSize,
     ComponentType,
     CrossAxisAlignment,
-    DialogType,
-    DividerDirection,
-    DrawerDirection,
+    DividerOrientation,
+    DrawerPlacement,
     ImageFit,
     InputType,
     MainAxisAlignment,
@@ -15,6 +14,7 @@ from tiny_gui.ui.enums import (
     MenuMode,
     MessagePosition,
     MessageType,
+    ModalType,
     NotificationPosition,
     PopoverPosition,
     ScrollbarMode,
@@ -23,7 +23,7 @@ from tiny_gui.ui.enums import (
     SliderStyle,
     SortOrder,
     StackFit,
-    StepsDirection,
+    StepsOrientation,
     TableColumnAlign,
     TooltipPosition,
     TriggerMode,
@@ -41,13 +41,13 @@ def test_component_type_values():
 
 def test_component_size_values():
     assert ComponentSize.SMALL.value == "small"
-    assert ComponentSize.DEFAULT.value == "default"
+    assert ComponentSize.MEDIUM.value == "medium"
     assert ComponentSize.LARGE.value == "large"
 
 
 def test_divider_direction_values():
-    assert DividerDirection.HORIZONTAL.value == "horizontal"
-    assert DividerDirection.VERTICAL.value == "vertical"
+    assert DividerOrientation.HORIZONTAL.value == "horizontal"
+    assert DividerOrientation.VERTICAL.value == "vertical"
 
 
 def test_message_type_values():
@@ -104,11 +104,11 @@ def test_scroll_physics_values():
 
 
 def test_dialog_type_values():
-    assert DialogType.INFO.value == "info"
-    assert DialogType.SUCCESS.value == "success"
-    assert DialogType.WARNING.value == "warning"
-    assert DialogType.ERROR.value == "error"
-    assert DialogType.CONFIRM.value == "confirm"
+    assert ModalType.INFO.value == "info"
+    assert ModalType.SUCCESS.value == "success"
+    assert ModalType.WARNING.value == "warning"
+    assert ModalType.ERROR.value == "error"
+    assert ModalType.CONFIRM.value == "confirm"
 
 
 def test_check_state_values():
@@ -118,10 +118,10 @@ def test_check_state_values():
 
 
 def test_drawer_direction_values():
-    assert DrawerDirection.LEFT.value == "left"
-    assert DrawerDirection.RIGHT.value == "right"
-    assert DrawerDirection.TOP.value == "top"
-    assert DrawerDirection.BOTTOM.value == "bottom"
+    assert DrawerPlacement.LEFT.value == "left"
+    assert DrawerPlacement.RIGHT.value == "right"
+    assert DrawerPlacement.TOP.value == "top"
+    assert DrawerPlacement.BOTTOM.value == "bottom"
 
 
 def test_tooltip_position_values():
@@ -132,14 +132,13 @@ def test_tooltip_position_values():
 
 
 def test_notification_position_values():
-    assert NotificationPosition.TOP_LEFT.value == "top_left"
-    assert NotificationPosition.TOP_RIGHT.value == "top_right"
-    assert NotificationPosition.BOTTOM_LEFT.value == "bottom_left"
-    assert NotificationPosition.BOTTOM_RIGHT.value == "bottom_right"
+    assert NotificationPosition.TOP_LEFT.value == "topLeft"
+    assert NotificationPosition.TOP_RIGHT.value == "topRight"
+    assert NotificationPosition.BOTTOM_LEFT.value == "bottomLeft"
+    assert NotificationPosition.BOTTOM_RIGHT.value == "bottomRight"
 
 
 def test_menu_mode_values():
-    assert MenuMode.VERTICAL.value == "vertical"
     assert MenuMode.HORIZONTAL.value == "horizontal"
     assert MenuMode.INLINE.value == "inline"
 
@@ -156,13 +155,13 @@ def test_table_column_align_values():
 
 
 def test_sort_order_values():
-    assert SortOrder.ASC.value == "asc"
-    assert SortOrder.DESC.value == "desc"
+    assert SortOrder.ASCEND.value == "ascend"
+    assert SortOrder.DESCEND.value == "descend"
 
 
 def test_steps_direction_values():
-    assert StepsDirection.HORIZONTAL.value == "horizontal"
-    assert StepsDirection.VERTICAL.value == "vertical"
+    assert StepsOrientation.HORIZONTAL.value == "horizontal"
+    assert StepsOrientation.VERTICAL.value == "vertical"
 
 
 def test_image_fit_values():

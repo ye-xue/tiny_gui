@@ -26,17 +26,13 @@ from tiny_gui.ui.enums import (
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Column 垂直布局组件完整演示", font_size=24, bold=True),
+            Text(text="Column 垂直布局组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text="展示垂直排列、主轴对齐、交叉轴对齐等效果",
-                type="info",
-                font_size=14,
-            ),
+            Text(text="展示垂直排列、主轴对齐、交叉轴对齐等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础垂直排列", font_size=18, bold=True),
+            Text(text="1  基础垂直排列", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="子组件从上到下垂直排列", type="info", font_size=12),
+            Text(text="子组件从上到下垂直排列", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,
@@ -53,13 +49,9 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-            Text(text="2  主轴对齐方式", font_size=18, bold=True),
+            Text(text="2  主轴对齐方式", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="main_axis_align 控制垂直方向对齐，需配合 Container(height=...) 提供固定高度空间",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="main_axis_align 控制垂直方向对齐，需配合 Container(height=...) 提供固定高度空间", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -285,9 +277,9 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="3  交叉轴对齐", font_size=18, bold=True),
+            Text(text="3  交叉轴对齐", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="cross_axis_align 控制水平方向对齐", type="info", font_size=12),
+            Text(text="cross_axis_align 控制水平方向对齐", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -406,9 +398,9 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="4  间距控制", font_size=18, bold=True),
+            Text(text="4  间距控制", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 spacing 控制子组件间距", type="info", font_size=12),
+            Text(text="通过 spacing 控制子组件间距", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,
@@ -424,13 +416,9 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-            Text(text="5  主轴尺寸策略 (main_axis_size)", font_size=18, bold=True),
+            Text(text="5  主轴尺寸策略 (main_axis_size)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="main_axis_size 控制Column在垂直方向是否占满可用空间",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="main_axis_size 控制Column在垂直方向是否占满可用空间", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -515,18 +503,14 @@ def create_demo_window():
                         ),
                     ),
                     SizedBox(height=5),
-                    Text(
-                        text="蓝色区域为 Column 实际大小：MAX 填满（280px），MIN 仅包裹子组件（70px）",
-                        type="info",
-                        font_size=12,
-                    ),
+                    Text(text="蓝色区域为 Column 实际大小：MAX 填满（280px），MIN 仅包裹子组件（70px）", color="info", font_size=12),
                 ],
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="6  内边距 (padding)", font_size=18, bold=True),
+            Text(text="6  内边距 (padding)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="padding 为 Column 内部添加统一的内边距", type="info", font_size=12),
+            Text(text="padding 为 Column 内部添加统一的内边距", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[

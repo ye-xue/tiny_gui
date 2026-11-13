@@ -107,8 +107,8 @@ class TestClickTargetConsistency:
     def test_drag_between_buttons_no_click(self, headless_runner):
         """A 上按下、B 上释放 → 两个按钮都不产生 CLICK"""
         clicks = []
-        btn_a = _button("A", on_click=lambda: clicks.append("a"))
-        btn_b = _button("B", on_click=lambda: clicks.append("b"))
+        btn_a = _button("A", on_click=lambda e=None: clicks.append("a"))
+        btn_b = _button("B", on_click=lambda e=None: clicks.append("b"))
         row = Row(spacing=0, children=[btn_a, btn_b])
         win = Window(title="T", width=400, height=300, child=row)
         runner = headless_runner(win)
@@ -121,7 +121,7 @@ class TestClickTargetConsistency:
     def test_down_on_empty_up_on_button_no_click(self, headless_runner):
         """空白处按下、按钮上释放 → 不产生 CLICK"""
         clicks = []
-        btn = _button("A", on_click=lambda: clicks.append("click"))
+        btn = _button("A", on_click=lambda e=None: clicks.append("click"))
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -133,7 +133,7 @@ class TestClickTargetConsistency:
     def test_same_target_click_fires(self, headless_runner):
         """同一目标按下/释放 → CLICK 正常触发（回归保障）"""
         clicks = []
-        btn = _button("A", on_click=lambda: clicks.append("click"))
+        btn = _button("A", on_click=lambda e=None: clicks.append("click"))
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -143,7 +143,7 @@ class TestClickTargetConsistency:
     def test_down_on_empty_after_previous_click_no_click(self, headless_runner):
         """上次点击后，再在空白处按下、按钮上释放 → 不产生 CLICK（残留记录不误判）"""
         clicks = []
-        btn = _button("A", on_click=lambda: clicks.append("click"))
+        btn = _button("A", on_click=lambda e=None: clicks.append("click"))
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -286,7 +286,7 @@ class TestMultipleCallbacks:
                 super().__init__(text, **kwargs)
                 self.on(EventType.MOUSE_DOWN, lambda e: pressed.append(1))
 
-        btn = TrackingButton("A", on_click=lambda: None)  # on_click 存在时 Button 注册内部 DOWN/UP 处理
+        btn = TrackingButton("A", on_click=lambda e=None: None)  # on_click 存在时 Button 注册内部 DOWN/UP 处理
         win = Window(title="T", width=400, height=300, child=btn)
         runner = headless_runner(win)
         runner.pump_frame()

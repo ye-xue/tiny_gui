@@ -38,7 +38,7 @@ class InputImeController:
 
     def composition(self, owner: "Input", text: str) -> None:
         """组合更新：记录预编辑文本并刷新候选窗口位置。"""
-        if owner.readonly or not owner.enabled:
+        if owner.read_only or not owner.enabled:
             return
         self.composing = True
         self.composition_text = text

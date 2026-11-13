@@ -9,7 +9,7 @@
 from unittest.mock import MagicMock
 
 from tiny_gui.ui import BoxConstraints, Button, Divider, Text, Window
-from tiny_gui.ui.enums import DividerDirection
+from tiny_gui.ui.enums import DividerOrientation
 
 
 class TestRenderDoesNotMeasure:
@@ -45,7 +45,7 @@ class TestRenderDoesNotMeasure:
         assert ctx.draw_text.call_count == 1
 
     def test_divider_horizontal_render_no_measure(self):
-        divider = Divider(text="分割")
+        divider = Divider(title="分割")
         divider.layout(BoxConstraints(0, 300, 0, 100))
 
         ctx = MagicMock()
@@ -54,7 +54,7 @@ class TestRenderDoesNotMeasure:
         assert ctx.measure_text.call_count == 0
 
     def test_divider_vertical_render_no_measure(self):
-        divider = Divider(direction=DividerDirection.VERTICAL, text="分割")
+        divider = Divider(orientation=DividerOrientation.VERTICAL, title="分割")
         divider.layout(BoxConstraints(0, 300, 0, 100))
 
         ctx = MagicMock()
@@ -79,7 +79,7 @@ class TestMeasureCacheBuiltInLayout:
         assert button._text_size[0] > 0
 
     def test_divider_text_metrics_cached(self):
-        divider = Divider(text="x")
+        divider = Divider(title="x")
         divider.layout(BoxConstraints(0, 300, 0, 100))
 
         assert divider._text_metrics is not None

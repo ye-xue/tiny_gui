@@ -59,32 +59,32 @@ def create_demo_window():
 
     raw_summary = create_memo(_raw_snapshot)
 
-    def add_todo():
+    def add_todo(event):
         new_id = max([t["id"] for t in todos], default=0) + 1
         # 就地追加：仅新增行构建，现有行实例保留
         todos.append({"id": new_id, "text": f"新任务 {new_id}", "done": False})
 
-    def toggle_first():
+    def toggle_first(event):
         if len(todos) == 0:
             return
         # 就地字段更新：不重建任何行，行内 memo 自动更新
         todos[0]["done"] = not todos[0]["done"]
 
-    def mark_second_done():
+    def mark_second_done(event):
         # 路径 setter：set_todos(index, key, value)
         if len(todos) > 1:
             set_todos(1, "done", True)
 
-    def rename_third():
+    def rename_third(event):
         # 浅合并写：set_todos(index, {...})
         if len(todos) > 2:
             set_todos(2, {"text": "发布 v2.0（已合并写）"})
 
-    def complete_all():
+    def complete_all(event):
         # produce：draft 可写快照上批量突变，结束后统一浅 diff 落盘
         set_todos(produce(lambda draft: [item.update({"done": True}) for item in draft]))
 
-    def reset_todos():
+    def reset_todos(event):
         # reconcile：按 key 对齐做引用保留式整体替换（未变项保留代理）
         set_todos(
             reconcile(
@@ -96,7 +96,7 @@ def create_demo_window():
             )
         )
 
-    def remove_completed():
+    def remove_completed(event):
         for item in [t for t in todos if t["done"]]:
             todos.remove(item)
 
@@ -108,17 +108,13 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="createStore 细粒度响应式 store 演示", font_size=24, bold=True),
+            Text(text="createStore 细粒度响应式 store 演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="对齐 SolidJS createStore：就地更新，无需构造新列表", type="info", font_size=14),
+            Text(text="对齐 SolidJS createStore：就地更新，无需构造新列表", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  Todo 列表 - 就地增删勾选", font_size=18, bold=True),
+            Text(text="1  Todo 列表 - 就地增删勾选", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="todos.append(...) / todos.remove(item) / item['done'] = not item['done']",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="todos.append(...) / todos.remove(item) / item['done'] = not item['done']", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -143,26 +139,22 @@ def create_demo_window():
                             font_size=16,
                         ),
                         SizedBox(width=10),
-                        Button(text="切换", on_click=lambda: toggle_todo(item)),
+                        Button(text="切换", on_click=lambda e: toggle_todo(item)),
                         SizedBox(width=5),
-                        Button(text="删除", type="error", on_click=lambda: remove_todo(item)),
+                        Button(color='danger', variant='solid', text="删除", on_click=lambda e: remove_todo(item)),
                     ]
                 ),
             ),
             Show(
                 when=todos_empty,
-                builder=lambda: Text(text="暂无任务，点击添加", type="info", font_size=14),
+                builder=lambda: Text(text="暂无任务，点击添加", color="info", font_size=14),
             ),
             SizedBox(height=10),
-            Text(text=todos_count, font_size=14, type="info"),
+            Text(text=todos_count, font_size=14, color="info"),
             SizedBox(height=30),
-            Text(text="2  路径 setter / 合并写 / produce", font_size=18, bold=True),
+            Text(text="2  路径 setter / 合并写 / produce", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="set_todos(1, 'done', True) / set_todos(2, {'text': ...})",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="set_todos(1, 'done', True) / set_todos(2, {'text': ...})", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -174,29 +166,29 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="3  reconcile 整体替换（引用保留）", font_size=18, bold=True),
+            Text(text="3  reconcile 整体替换（引用保留）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="按 id 对齐 diff：未变项保留子代理，变化字段原地更新", type="info", font_size=12),
+            Text(text="按 id 对齐 diff：未变项保留子代理，变化字段原地更新", color="info", font_size=12),
             SizedBox(height=15),
             Button(text="重置为初始数据 (reconcile)", on_click=reset_todos),
             SizedBox(height=30),
-            Text(text="4  过滤列表 + unwrap", font_size=18, bold=True),
+            Text(text="4  过滤列表 + unwrap", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="过滤 memo 直接迭代 store；unwrap 返回原始数据（调试）", type="info", font_size=12),
+            Text(text="过滤 memo 直接迭代 store；unwrap 返回原始数据（调试）", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="全部", on_click=lambda: set_filter_type("all")),
+                    Button(text="全部", on_click=lambda e: set_filter_type("all")),
                     SizedBox(width=5),
-                    Button(text="未完成", on_click=lambda: set_filter_type("active")),
+                    Button(text="未完成", on_click=lambda e: set_filter_type("active")),
                     SizedBox(width=5),
-                    Button(text="已完成", on_click=lambda: set_filter_type("completed")),
+                    Button(text="已完成", on_click=lambda e: set_filter_type("completed")),
                 ]
             ),
             SizedBox(height=10),
-            Text(text=filtered_count, font_size=14, type="info"),
+            Text(text=filtered_count, font_size=14, color="info"),
             SizedBox(height=10),
-            Text(text=raw_summary, font_size=12, type="info"),
+            Text(text=raw_summary, font_size=12, color="info"),
         ],
         spacing=10,
     )

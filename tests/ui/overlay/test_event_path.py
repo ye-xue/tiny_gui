@@ -2,7 +2,7 @@
 
 验收面（TODO O1.4）：
 
-- 在页面里声明的 Dialog，其内部点击冒泡到页面 handler（可 stop）；
+- 在页面里声明的 Modal，其内部点击冒泡到页面 handler（可 stop）；
 - ``local_x/local_y`` 相对 ``current_target`` 在跨采用路径上正确；
 - 捕获阶段顺序：声明者（页面）先于目标；
 - 嵌套宿主：内层浮层事件冒泡到内层声明者，局部坐标按当前 target 换算。
@@ -14,7 +14,7 @@ from tiny_gui.ui import (
     Button,
     Column,
     Component,
-    Dialog,
+    Modal,
     OverlayComponent,
     Padding,
     SizedBox,
@@ -62,7 +62,7 @@ def _make_window(headless_runner, content=None):
     return win, runner
 
 
-class TestDialogDeclaredInPage:
+class TestModalDeclaredInPage:
     def test_click_inside_dialog_bubbles_to_page_handler(self, headless_runner):
         page = Column(children=[Text("page")])
         win, runner = _make_window(headless_runner, page)
@@ -70,7 +70,7 @@ class TestDialogDeclaredInPage:
         events = []
         page.on(EventType.MOUSE_DOWN, lambda event: events.append(("page", event.local_x, event.local_y)))
 
-        dialog = Dialog(title="提示", content="内容")
+        dialog = Modal(title="提示", content="内容")
         page.add_child(dialog)
         dialog.show()
         runner.pump_frame()
@@ -78,11 +78,11 @@ class TestDialogDeclaredInPage:
         target = win.find_component_at(200, 150)
         assert target is not None and target is not win
 
-        box = dialog._dialog_container.get_absolute_position()
+        box = dialog._modal_container.get_absolute_position()
         runner.dispatch_mouse(
             EventType.MOUSE_DOWN,
-            int(box[0] + dialog._dialog_container.width / 2),
-            int(box[1] + dialog._dialog_container.height / 2),
+            int(box[0] + dialog._modal_container.width / 2),
+            int(box[1] + dialog._modal_container.height / 2),
         )
 
         assert [name for name, _x, _y in events] == ["page"]
@@ -102,16 +102,16 @@ class TestDialogDeclaredInPage:
         holder.on(EventType.MOUSE_DOWN, lambda event: wrapper_calls.append("wrapper"))
         win, runner = _make_window(headless_runner, holder)
 
-        dialog = Dialog(title="提示", content="内容")
+        dialog = Modal(title="提示", content="内容")
         page.add_child(dialog)
         dialog.show()
         runner.pump_frame()
 
-        box = dialog._dialog_container.get_absolute_position()
+        box = dialog._modal_container.get_absolute_position()
         runner.dispatch_mouse(
             EventType.MOUSE_DOWN,
-            int(box[0] + dialog._dialog_container.width / 2),
-            int(box[1] + dialog._dialog_container.height / 2),
+            int(box[0] + dialog._modal_container.width / 2),
+            int(box[1] + dialog._modal_container.height / 2),
         )
 
         assert outer_calls == ["page"]
@@ -189,7 +189,7 @@ class TestNestedHostEventPath:
 
     def test_window_level_button_click_unaffected(self, headless_runner):
         clicks = []
-        button = Button(text="ok", on_click=lambda: clicks.append("click"))
+        button = Button(text="ok", on_click=lambda e=None: clicks.append("click"))
         win, runner = _make_window(headless_runner, Column(children=[button]))
         runner.pump_frame()
 

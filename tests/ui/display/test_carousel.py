@@ -20,15 +20,15 @@ class _MockRoot:
 class TestCarousel:
     def test_default(self):
         c = Carousel()
-        assert c.autoplay is True
+        assert c.autoplay is False
         assert c.interval == 3.0
-        assert c.show_arrows is True
-        assert c.show_indicators is True
+        assert c.arrows is False
+        assert c.dots is True
         assert c.current_index == 0
 
     def test_with_items(self):
         items = [Text(text=f"页面{i}") for i in range(3)]
-        c = Carousel(items=items)
+        c = Carousel(children=items)
         assert c.current_index == 0
 
     def test_autoplay_false(self):
@@ -42,7 +42,7 @@ class TestCarousel:
     def test_autoplay_uses_timer_not_frame_loop(self):
         root = _MockRoot()
         items = [Text(text="1"), Text(text="2")]
-        c = Carousel(items=items, autoplay=True, interval=2.0)
+        c = Carousel(children=items, autoplay=True, interval=2.0)
         c.parent = root
         c.mount()
         root.timer_manager.set_interval.assert_called()
@@ -52,7 +52,7 @@ class TestCarousel:
 
     def test_autoplay_tick_advances(self):
         items = [Text(text="1"), Text(text="2")]
-        c = Carousel(items=items, autoplay=True)
+        c = Carousel(children=items, autoplay=True)
         assert c.current_index == 0
         c._on_autoplay_tick()
         assert c.current_index == 1
@@ -62,23 +62,23 @@ class TestCarousel:
     def test_unmount_kills_timer(self):
         root = _MockRoot()
         items = [Text(text="1"), Text(text="2")]
-        c = Carousel(items=items, autoplay=True)
+        c = Carousel(children=items, autoplay=True)
         c.parent = root
         c.mount()
         c.unmount()
         root.timer_manager.kill_timer.assert_called()
 
     def test_no_arrows(self):
-        c = Carousel(show_arrows=False)
-        assert c.show_arrows is False
+        c = Carousel(arrows=False)
+        assert c.arrows is False
 
     def test_no_indicators(self):
-        c = Carousel(show_indicators=False)
-        assert c.show_indicators is False
+        c = Carousel(dots=False)
+        assert c.dots is False
 
     def test_layout(self):
         items = [Text(text=f"页面{i}") for i in range(3)]
-        c = Carousel(items=items)
+        c = Carousel(children=items)
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = c.layout(constraints)
         assert w > 0
@@ -91,23 +91,32 @@ class TestCarousel:
         assert w >= 0
         assert h >= 0
 
-    def test_current_index_setter(self):
+    def test_go_to(self):
         items = [Text(text=f"页面{i}") for i in range(3)]
-        c = Carousel(items=items)
-        c.current_index = 2
+        c = Carousel(children=items)
+        c.go_to(2)
         assert c.current_index == 2
 
-    def test_current_index_wraps(self):
+    def test_go_to_wraps(self):
         items = [Text(text=f"页面{i}") for i in range(3)]
-        c = Carousel(items=items)
-        c.current_index = 10
+        c = Carousel(children=items)
+        c.go_to(10)
         assert c.current_index == 10 % 3
+
+    def test_after_change_only_on_actual_change(self):
+        calls = []
+        items = [Text(text=f"页面{i}") for i in range(3)]
+        c = Carousel(children=items, after_change=calls.append)
+        c.go_to(0)
+        assert calls == []
+        c.go_to(1)
+        assert calls == [1]
 
     def test_construct_with_active_window_does_not_start_timer(self):
         root = _MockRoot()
 
         items = [Text(text="1"), Text(text="2")]
-        c = Carousel(items=items, autoplay=True, interval=2.0)
+        c = Carousel(children=items, autoplay=True, interval=2.0)
 
         assert c.autoplay is True
         assert c.interval == 2.0

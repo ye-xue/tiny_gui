@@ -70,15 +70,15 @@ class TestAutoSetterBinding:
         text_signal, set_text = create_signal("Hello")
         bold_signal, set_bold = create_signal(False)
 
-        text_comp = Text(text=text_signal, bold=bold_signal)
+        text_comp = Text(text=text_signal, strong=bold_signal)
         assert text_comp.text == "Hello"
-        assert text_comp.bold is False
+        assert text_comp.strong is False
 
         set_text("World")
         assert text_comp.text == "World"
 
         set_bold(True)
-        assert text_comp.bold is True
+        assert text_comp.strong is True
 
     def test_memo_binding(self):
         """Memo getter 也能自动绑定"""
@@ -94,11 +94,11 @@ class TestAutoSetterBinding:
     def test_mixed_reactive_and_plain(self):
         """构造时混合传入 Signal 和普通值"""
         text_signal, set_text = create_signal("Hello")
-        text_comp = Text(text=text_signal, font_size=20, bold=True)
+        text_comp = Text(text=text_signal, font_size=20, strong=True)
 
         assert text_comp.text == "Hello"
         assert text_comp.font_size == 20
-        assert text_comp.bold is True
+        assert text_comp.strong is True
 
         set_text("World")
         assert text_comp.text == "World"
@@ -257,20 +257,20 @@ class TestComponentSpecificBinding:
     def test_progress_value_signal(self):
         """Progress.value 支持 Signal"""
         value_signal, set_value = create_signal(30)
-        progress = Progress(value=value_signal)
+        progress = Progress(percent=value_signal)
 
-        assert progress.value == 30
+        assert progress.percent == 30
         set_value(80)
-        assert progress.value == 80
+        assert progress.percent == 80
 
     def test_progress_color_signal(self):
         """Progress.color 支持 Signal"""
         color_signal, set_color = create_signal(Color.from_hex("#409EFF"))
-        progress = Progress(color=color_signal)
+        progress = Progress(stroke_color=color_signal)
 
-        assert progress.color == Color.from_hex("#409EFF")
+        assert progress.stroke_color == Color.from_hex("#409EFF")
         set_color(Color.from_hex("#67C23A"))
-        assert progress.color == Color.from_hex("#67C23A")
+        assert progress.stroke_color == Color.from_hex("#67C23A")
 
     def test_slider_value_signal(self):
         """Slider.value 支持 Signal"""
@@ -290,7 +290,7 @@ class TestCleanupOnUnmount:
         text_signal, set_text = create_signal("Hello")
         bold_signal, set_bold = create_signal(False)
 
-        text_comp = Text(text=text_signal, bold=bold_signal)
+        text_comp = Text(text=text_signal, strong=bold_signal)
         assert len(text_comp._reactive_bindings) > 0
 
         text_comp.unmount()
@@ -304,10 +304,10 @@ class TestNewPropSetters:
     def test_progress_track_color_signal(self):
         """Progress.track_color 支持 Signal"""
         color_signal, set_color = create_signal(Color.from_hex("#E6A23C"))
-        progress = Progress(track_color=color_signal)
-        assert progress.track_color == Color.from_hex("#E6A23C")
+        progress = Progress(rail_color=color_signal)
+        assert progress.rail_color == Color.from_hex("#E6A23C")
         set_color(Color.from_hex("#67C23A"))
-        assert progress.track_color == Color.from_hex("#67C23A")
+        assert progress.rail_color == Color.from_hex("#67C23A")
 
     def test_progress_stroke_width_signal(self):
         """Progress.stroke_width 支持 Signal"""
@@ -362,7 +362,7 @@ class TestNewPropSetters:
         from tiny_gui.ui.display.badge import Badge
 
         color_signal, set_color = create_signal(Color.from_hex("#409EFF"))
-        badge = Badge(color=color_signal, value=5)
+        badge = Badge(color=color_signal, count=5)
         assert badge.color == Color.from_hex("#409EFF")
         set_color(Color.from_hex("#E6A23C"))
         assert badge.color == Color.from_hex("#E6A23C")
@@ -372,7 +372,7 @@ class TestNewPropSetters:
         from tiny_gui.ui.display.badge import Badge
 
         size_signal, set_size = create_signal(12)
-        badge = Badge(font_size=size_signal, value=5)
+        badge = Badge(font_size=size_signal, count=5)
         assert badge.font_size == 12
         set_size(18)
         assert badge.font_size == 18
@@ -397,21 +397,15 @@ class TestNewPropSetters:
         set_size(18)
         assert inp.font_size == 18
 
-    def test_button_only_text_signal(self):
-        """Button.only_text 支持 Signal"""
-        flag_signal, set_flag = create_signal(False)
-        btn = Button(only_text=flag_signal)
-        assert btn.only_text is False
-        set_flag(True)
-        assert btn.only_text is True
+    def test_button_variant_signal(self):
+        """Button.variant 支持 Signal"""
+        from tiny_gui.ui.enums import ButtonVariant
 
-    def test_button_plain_signal(self):
-        """Button.plain 支持 Signal"""
-        flag_signal, set_flag = create_signal(False)
-        btn = Button(plain=flag_signal)
-        assert btn.plain is False
-        set_flag(True)
-        assert btn.plain is True
+        variant_signal, set_variant = create_signal("outlined")
+        btn = Button(variant=variant_signal)
+        assert btn.variant == ButtonVariant.OUTLINED
+        set_variant("text")
+        assert btn.variant == ButtonVariant.TEXT
 
     def test_positioned_top_signal(self):
         """Positioned.top 支持 Signal"""
@@ -435,10 +429,10 @@ class TestNewPropSetters:
 
     def test_loading_overlay_opacity_signal(self):
         """Loading.overlay_opacity 支持 Signal"""
-        from tiny_gui.ui.feedback.loading import Loading
+        from tiny_gui.ui.feedback.loading import Spin
 
         opacity_signal, set_opacity = create_signal(0.3)
-        loading = Loading(overlay_opacity=opacity_signal)
+        loading = Spin(overlay_opacity=opacity_signal)
         assert loading.overlay_opacity == 0.3
         set_opacity(0.8)
         assert loading.overlay_opacity == 0.8
@@ -458,7 +452,7 @@ class TestNewPropSetters:
         from tiny_gui.ui.feedback.tooltip import Tooltip
 
         color_signal, set_color = create_signal(Color.from_hex("#303133"))
-        tooltip = Tooltip(content="tip", color=color_signal)
+        tooltip = Tooltip(title="tip", color=color_signal)
         assert tooltip.bg_color == Color.from_hex("#303133")
         set_color(Color.from_hex("#409EFF"))
         assert tooltip.bg_color == Color.from_hex("#409EFF")

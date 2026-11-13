@@ -1,8 +1,7 @@
-"""VirtualTable 列定义
+"""Table 列定义
 
-参考 VTable 列配置，支持列宽模式、排序、单元格类型、格式化、自定义渲染等。
-
-从原 __init__.py 拆分而来，保持 API 完全兼容。
+``data_index`` 是数据字段（当前仅支持平面字符串字段）；``key`` 是列身份，
+省略时使用 ``data_index``。排序/筛选/列宽等状态按列身份 key 记录。
 """
 
 from typing import Any, Callable, Dict, List, Optional, Union, cast
@@ -16,102 +15,83 @@ from ...enums import (
 
 
 class TableColumn:
-    """表格列定义
+    """表格列定义。"""
 
-    参考 VTable 列配置，支持：
-    - 列宽模式 width_mode: fixed/auto/min/max（结合 width/min_width/max_width）
-    - 排序 sortable: True/False（三态切换：asc → desc → 取消）
-    - 单元格类型 cell_type: text/link/progress/checkbox/radio/sequence/image
-    - 内容格式化 field_format: (value, row_data, row_idx) -> str
-    - 自定义样式 custom_style: (value, row_data, row_idx) -> dict（颜色/对齐等）
-    - 自定义渲染 custom_render: (value, row_data, row_idx) -> Component|str|dict
-    - 列宽手动调整 resizeable: True/False
-    - 列可见性 visible: True/False（运行时切换）
-    - 单元格编辑 editable: True/False + editor: text/number/select/date + validator
-    - 列筛选 filterable: True/False + filter_options + filter_func
-    - 列拖拽排序 draggable: True/False
-    - 条件格式化 conditional_format: 数据条/色阶/图标集
-    """
-
-    # 公开属性声明：避免 mypy 在跨模块（mixin/Protocol）引用时无法推导类型
     editable: bool
-    filter_func: Optional[Callable[[Any, Any], bool]]
-    sortable: Union[bool, Callable]
+    on_filter: Optional[Callable[[Any, Dict], bool]]
+    sorter: Union[bool, Callable[[Dict, Dict], int]]
     visible: bool
 
     def __init__(
         self,
-        key: str,
+        data_index: str,
         title: str,
+        key: Optional[str] = None,
         width: Optional[float] = None,
         width_mode: Union[TableColumnWidthMode, str] = TableColumnWidthMode.FIXED,
         min_width: Optional[float] = None,
         max_width: Optional[float] = None,
         align: Union[TableColumnAlign, str] = TableColumnAlign.LEFT,
-        sortable: Union[bool, Callable] = False,
+        sorter: Union[bool, Callable[[Dict, Dict], int]] = False,
         cell_type: Optional[Union["TableCellType", str]] = None,
-        cell_format: Optional[Callable[[Any], str]] = None,
-        field_format: Optional[Callable[..., str]] = None,
-        custom_style: Optional[Callable[[Any, Dict, int], Dict]] = None,
-        custom_render: Optional[Callable[[Any, Dict, int], "Component"]] = None,
-        resizeable: bool = True,
+        render: Optional[Callable[[Any, Dict, int], Any]] = None,
+        cell_style: Optional[Callable[[Any, Dict, int], Dict]] = None,
+        resizable: bool = True,
         visible: bool = True,
         editable: bool = False,
         editor: str = "text",
         validator: Optional[Callable[[Any, Dict, int], Union[bool, str]]] = None,
         filterable: bool = False,
-        filter_options: Optional[List] = None,
-        filter_func: Optional[Callable[[Any, Any], bool]] = None,
+        filters: Optional[List] = None,
+        on_filter: Optional[Callable[[Any, Dict], bool]] = None,
         draggable: bool = False,
         conditional_format: Optional[Dict] = None,
     ) -> None:
         """
         Args:
-            key: 字段名
+            data_index: 数据字段名（当前仅支持平面字符串字段）
             title: 列标题
+            key: 列身份（省略时使用 data_index）
             width: 列宽
             width_mode: 列宽模式 fixed/auto/min/max
             min_width: 最小宽度约束
             max_width: 最大宽度约束
             align: 对齐方式 left/center/right
-            sortable: 是否可排序
+            sorter: True 使用内置排序；callable 为 (record_a, record_b) -> int 比较器
             cell_type: 单元格类型 text/link/progress/checkbox/radio/sequence/image
-            cell_format: 单元格内容格式化 (value) -> str
-            field_format: 字段格式化 (value, row_data, row_idx) -> str
-            custom_style: 自定义样式，返回 dict
-            custom_render: 自定义渲染，返回 Component 实例
-            resizeable: 是否允许手动调整列宽
+            render: 单元格渲染 (value, record, index) -> str/Component/样式字典
+            cell_style: 原生样式字典回调 (value, record, index) -> dict
+            resizable: 是否允许手动调整列宽
             visible: 列是否可见
             editable: 单元格是否可编辑
             editor: 编辑器类型 text/number/select/date
             validator: 校验函数
-            filterable: 是否可筛选
-            filter_options: 筛选选项列表
-            filter_func: 自定义筛选函数
+            filterable: 是否可筛选（原生开关）
+            filters: 单值筛选选项
+            on_filter: 自定义筛选 (filter_value, record) -> bool
             draggable: 是否允许拖拽列标题
             conditional_format: 条件格式化配置
         """
-        self.key = key
+        self.data_index = data_index
+        self.key = key or data_index
         self.title = title
         self.width = width
         self.width_mode = cast(TableColumnWidthMode, width_mode)
         self.min_width = min_width
         self.max_width = max_width
         self.align = cast(TableColumnAlign, align)
-        self.sortable = sortable
+        self.sorter = sorter
         self.cell_type = cell_type
-        self.cell_format = cell_format
-        self.field_format = field_format
-        self.custom_style = custom_style
-        self.custom_render = custom_render
-        self.resizeable = resizeable
+        self.render = render
+        self.cell_style = cell_style
+        self.resizable = resizable
         self.visible = visible
         self.editable = editable
         self.editor = editor
         self.validator = validator
         self.filterable = filterable
-        self.filter_options = filter_options
-        self.filter_func = filter_func
+        self.filters = filters
+        self.on_filter = on_filter
         self.draggable = draggable
         self.conditional_format = conditional_format
 
@@ -137,22 +117,13 @@ class TableColumn:
 
     @cell_type.setter
     def cell_type(self, value):
-        if value is None:
-            from ...enums import TableCellType
+        from ...enums import TableCellType
 
-            self._cell_type = TableCellType.TEXT
-        else:
-            from ...enums import TableCellType
-
-            self._cell_type = Component.convert_enum(value, TableCellType)
+        self._cell_type = TableCellType.TEXT if value is None else Component.convert_enum(value, TableCellType)
 
     def format_value(self, value: Any, row_data: Dict, row_idx: int) -> str:
-        """统一格式化入口：优先 field_format，其次 cell_format，最后 str(value)"""
-        if self.field_format is not None:
-            try:
-                return self.field_format(value, row_data, row_idx)
-            except TypeError:
-                return self.field_format(value)
-        if self.cell_format is not None:
-            return self.cell_format(value)
+        """文本格式化入口：``render`` 返回字符串时使用，其余结果由渲染层消费。"""
+        if self.render is not None:
+            result = self.render(value, row_data, row_idx)
+            return result if isinstance(result, str) else ""
         return "" if value is None else str(value)

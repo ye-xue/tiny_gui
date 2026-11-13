@@ -47,14 +47,14 @@ def _make_row_demo(label: str, **row_kwargs):
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Row 水平布局组件完整演示", font_size=24, bold=True),
+            Text(text="Row 水平布局组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示水平排列、主轴对齐、交叉轴对齐、主轴尺寸、间距、内边距等效果", type="info", font_size=14),
+            Text(text="展示水平排列、主轴对齐、交叉轴对齐、主轴尺寸、间距、内边距等效果", color="info", font_size=14),
             SizedBox(height=30),
             # =============================================================
-            Text(text="1  基础水平排列", font_size=18, bold=True),
+            Text(text="1  基础水平排列", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="子组件从左到右水平排列", type="info", font_size=12),
+            Text(text="子组件从左到右水平排列", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,
@@ -70,9 +70,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # =============================================================
-            Text(text="2  主轴对齐方式（6种）", font_size=18, bold=True),
+            Text(text="2  主轴对齐方式（6种）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="main_axis_align 控制水平方向对齐，需配合 main_axis_size=MAX", type="info", font_size=12),
+            Text(text="main_axis_align 控制水平方向对齐，需配合 main_axis_size=MAX", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 spacing=5,
@@ -100,9 +100,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # =============================================================
-            Text(text="3  交叉轴对齐（4种）", font_size=18, bold=True),
+            Text(text="3  交叉轴对齐（4种）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="cross_axis_align 控制垂直方向对齐（子组件高度不同时效果明显）", type="info", font_size=12),
+            Text(text="cross_axis_align 控制垂直方向对齐（子组件高度不同时效果明显）", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 spacing=5,
@@ -174,9 +174,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # =============================================================
-            Text(text="4  主轴尺寸策略", font_size=18, bold=True),
+            Text(text="4  主轴尺寸策略", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="main_axis_size 控制 Row 是否填满父容器宽度", type="info", font_size=12),
+            Text(text="main_axis_size 控制 Row 是否填满父容器宽度", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 spacing=5,
@@ -227,18 +227,14 @@ def create_demo_window():
                         ),
                     ),
                     SizedBox(height=5),
-                    Text(
-                        text="蓝色区域为 Row 实际大小：MAX 填满父容器宽度，MIN 仅包裹子组件",
-                        type="info",
-                        font_size=12,
-                    ),
+                    Text(text="蓝色区域为 Row 实际大小：MAX 填满父容器宽度，MIN 仅包裹子组件", color="info", font_size=12),
                 ],
             ),
             SizedBox(height=30),
             # =============================================================
-            Text(text="5  间距控制", font_size=18, bold=True),
+            Text(text="5  间距控制", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="spacing 控制子组件之间的间距", type="info", font_size=12),
+            Text(text="spacing 控制子组件之间的间距", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 spacing=5,
@@ -297,9 +293,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # =============================================================
-            Text(text="6  内边距控制", font_size=18, bold=True),
+            Text(text="6  内边距控制", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="padding 控制 Row 内部内容与边界的距离", type="info", font_size=12),
+            Text(text="padding 控制 Row 内部内容与边界的距离", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 spacing=5,
@@ -352,9 +348,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # =============================================================
-            Text(text="7  实际应用 - 按钮工具栏", font_size=18, bold=True),
+            Text(text="7  实际应用 - 按钮工具栏", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="模拟编辑器工具栏，组合多种对齐和间距", type="info", font_size=12),
+            Text(text="模拟编辑器工具栏，组合多种对齐和间距", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=15,
@@ -365,7 +361,7 @@ def create_demo_window():
                 child=Column(
                     spacing=10,
                     children=[
-                        Text(text="文本编辑器 - document.txt", font_size=14, bold=True),
+                        Text(text="文本编辑器 - document.txt", font_size=14, strong=True),
                         SizedBox(height=5),
                         Container(
                             padding=8,
@@ -375,7 +371,7 @@ def create_demo_window():
                                 children=[
                                     SizedBox(height=28, child=Button(text="新建", type="primary")),
                                     SizedBox(height=28, child=Button(text="打开")),
-                                    SizedBox(height=28, child=Button(text="保存", type="success")),
+                                    SizedBox(height=28, child=Button(color='success', variant='solid', text="保存")),
                                 ],
                                 spacing=6,
                             ),

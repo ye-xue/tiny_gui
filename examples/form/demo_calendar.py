@@ -37,19 +37,15 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="Calendar / TimePanel 公开组件演示", font_size=24, bold=True),
+            Text(text="Calendar / TimePanel 公开组件演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text="两者都可独立使用：Calendar 支持 min_date / max_date，TimePanel 支持 format 与步长",
-                type="info",
-                font_size=14,
-            ),
+            Text(text="两者都可独立使用：Calendar 支持 min_date / max_date，TimePanel 支持 format 与步长", color="info", font_size=14),
             SizedBox(height=20),
             Row(
                 children=[
                     Column(
                         children=[
-                            Text(text="1  内联月历", font_size=18, bold=True),
+                            Text(text="1  内联月历", font_size=18, strong=True),
                             SizedBox(height=10),
                             calendar,
                             SizedBox(height=8),
@@ -59,7 +55,7 @@ def create_demo_window():
                     SizedBox(width=40),
                     Column(
                         children=[
-                            Text(text="2  时间列", font_size=18, bold=True),
+                            Text(text="2  时间列", font_size=18, strong=True),
                             SizedBox(height=10),
                             time_panel,
                             SizedBox(height=8),

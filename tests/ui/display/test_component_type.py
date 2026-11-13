@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-from tiny_gui.ui.enums import ComponentType, DialogType, MessageType
+from tiny_gui.ui.enums import ComponentType, MessageType, ModalType
 
 
 def test_component_type_values():
@@ -32,9 +32,10 @@ def test_component_type_name():
     assert ComponentType.DEFAULT.name == "DEFAULT"
 
 
-def test_status_aliases_share_component_type_identity():
-    """A5：MessageType / DialogType 是 ComponentType 的类型别名。"""
-    assert MessageType is ComponentType
-    assert DialogType is ComponentType
-    assert MessageType.SUCCESS is ComponentType.SUCCESS
-    assert DialogType.CONFIRM is ComponentType.CONFIRM
+def test_status_enums_are_domain_specific():
+    """B08：反馈状态使用领域枚举，成员值一致但不是同一类型。"""
+    assert MessageType is not ComponentType
+    assert ModalType is not ComponentType
+    assert MessageType.SUCCESS.value == "success"
+    assert ModalType.CONFIRM.value == "confirm"
+    assert {t.value for t in MessageType} == {"success", "info", "warning", "error"}

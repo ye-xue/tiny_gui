@@ -19,7 +19,7 @@ import pytest
 
 from tiny_gui.core import Rect
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
+from tiny_gui.ui.display.virtual_table import Table, TableColumn
 from tiny_gui.ui.display.virtual_table.render import (
     VirtualTableCellsMixin,
     VirtualTableRenderMixin,
@@ -32,29 +32,30 @@ from tiny_gui.ui.enums import (
 
 def _make_table(
     columns: Optional[List[TableColumn]] = None,
-    records: Optional[List[dict]] = None,
+    data_source: Optional[List[dict]] = None,
     width: float = 800,
     height: float = 400,
     row_height: float = 40,
     header_height: float = 44,
     overscan_count: int = 2,
-) -> VirtualTable:
-    """构造一个可用于测试 render 逻辑的最小 VirtualTable 实例"""
+) -> Table:
+    """构造一个可用于测试 render 逻辑的最小 Table 实例"""
     if columns is None:
         columns = [
-            TableColumn(key="id", title="ID", width=100),
-            TableColumn(key="name", title="Name", width=200),
-            TableColumn(key="age", title="Age", width=100),
+            TableColumn(data_index="id", title="ID", width=100),
+            TableColumn(data_index="name", title="Name", width=200),
+            TableColumn(data_index="age", title="Age", width=100),
         ]
-    if records is None:
-        records = [{"id": i, "name": f"user{i}", "age": 20 + i} for i in range(50)]
+    if data_source is None:
+        data_source = [{"id": i, "name": f"user{i}", "age": 20 + i} for i in range(50)]
 
-    t = VirtualTable(
+    t = Table(
         columns=columns,
-        records=records,
+        data_source=data_source,
         row_height=row_height,
         header_height=header_height,
         overscan_count=overscan_count,
+        row_key=None,
     )
     t.width = width
     t.height = height
@@ -181,13 +182,13 @@ class TestGetVisibleRowRange:
 
     def test_zero_total_returns_zero_zero(self):
         """无数据时返回 (0, 0)"""
-        t = _make_table(records=[])
+        t = _make_table(data_source=[])
         start, end = t._get_visible_row_range()
         assert (start, end) == (0, 0)
 
     def test_top_view_starts_at_zero(self):
         """顶部视图起始行为 0"""
-        t = _make_table(records=[{"id": i} for i in range(100)], row_height=40, header_height=44)
+        t = _make_table(data_source=[{"id": i} for i in range(100)], row_height=40, header_height=44)
         t.height = 400
         t.scroll_offset = 0
         start, end = t._get_visible_row_range()
@@ -196,7 +197,7 @@ class TestGetVisibleRowRange:
 
     def test_scrolled_down_increases_start_row(self):
         """向下滚动后起始行增加"""
-        t = _make_table(records=[{"id": i} for i in range(100)], row_height=40, header_height=44)
+        t = _make_table(data_source=[{"id": i} for i in range(100)], row_height=40, header_height=44)
         t.height = 400
         t.scroll_offset = 0
         start_top, _ = t._get_visible_row_range()
@@ -209,7 +210,7 @@ class TestGetVisibleRowRange:
         """结束行不超过总行数 - 1"""
         total = 20
         t = _make_table(
-            records=[{"id": i} for i in range(total)],
+            data_source=[{"id": i} for i in range(total)],
             row_height=40,
             header_height=44,
         )
@@ -505,9 +506,9 @@ class TestMixinStructure:
         assert isinstance(VirtualTableCellsMixin, type)
 
     def test_virtual_table_inherits_render_mixins(self):
-        """VirtualTable 继承自两个 render mixin"""
-        assert issubclass(VirtualTable, VirtualTableRenderMixin)
-        assert issubclass(VirtualTable, VirtualTableCellsMixin)
+        """Table 继承自两个 render mixin"""
+        assert issubclass(Table, VirtualTableRenderMixin)
+        assert issubclass(Table, VirtualTableCellsMixin)
 
     def test_render_mixin_has_layout_method(self):
         """VirtualTableRenderMixin 定义了 layout 方法"""
@@ -526,7 +527,7 @@ class TestRenderRowBackgroundStatePrecedence:
     """行背景状态优先级：选中 > 悬停 > 斑马纹；悬停与斑马纹必须可区分"""
 
     @staticmethod
-    def _bg_color(t: VirtualTable, row_idx: int):
+    def _bg_color(t: Table, row_idx: int):
         ctx = MagicMock()
         t._render_row_background(ctx, row_idx, Rect(0, 0, t.width, 40))
         assert ctx.draw_rectangle.called

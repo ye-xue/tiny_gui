@@ -26,7 +26,7 @@ def demo_window():
     def click(text):
         button = _find_button(window, text)
         assert button is not None, f"button {text!r} not found"
-        button.on_click()
+        button.on_click(None)
         runner.pump_frame()
 
     yield window, runner, click

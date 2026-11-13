@@ -13,20 +13,23 @@
 所有函数都在调用时读取 ``theme_manager.current_theme``，主题切换即时生效。
 """
 
-from typing import NamedTuple, Optional, cast
+from enum import Enum
+from typing import NamedTuple, Optional, Union, cast
 
 from ..core import Color
 from ..theme import Theme, generate_palette, theme_manager
-from .enums import ComponentType
 
+# 按状态字面值索引：ButtonType / TextType / AlertType / ModalType 等领域枚举
+# 共享同一语义色映射，避免跨枚举类型转换。
 _TYPE_TOKEN = {
-    ComponentType.PRIMARY: "primary",
-    ComponentType.SUCCESS: "success",
-    ComponentType.WARNING: "warning",
-    ComponentType.ERROR: "error",
-    ComponentType.INFO: "info",
-    # 确认类交互（如 Dialog CONFIRM）使用 warning 语义色
-    ComponentType.CONFIRM: "warning",
+    "primary": "primary",
+    "success": "success",
+    "warning": "warning",
+    "error": "error",
+    "danger": "error",
+    "info": "info",
+    # 确认类交互（如 Modal CONFIRM）使用 warning 语义色
+    "confirm": "warning",
 }
 
 
@@ -45,19 +48,28 @@ class SemanticVariants(NamedTuple):
     text_active: Color
 
 
-def type_token(component_type: ComponentType, *, default_token: str = "primary") -> str:
-    """将 ``ComponentType`` 解析为当前主题的 token 名。
+def _type_value(component_type: Union[Enum, str, None]) -> Optional[str]:
+    if isinstance(component_type, Enum):
+        return str(component_type.value)
+    if component_type is None:
+        return None
+    return str(component_type)
+
+
+def type_token(component_type: Union[Enum, str, None], *, default_token: str = "primary") -> str:
+    """将领域状态枚举（按字面值）解析为当前主题的 token 名。
 
     Args:
-        component_type: 组件类型；``DEFAULT`` 使用 ``default_token``。
-        default_token: 组件对 ``DEFAULT`` 的语义选择（如 Button 用 ``bg_container``）。
+        component_type: 组件类型；``None`` 或 ``default`` 使用 ``default_token``。
+        default_token: 组件对默认态/缺省类型的语义选择（如 Button 用 ``bg_container``）。
     """
-    if component_type is ComponentType.DEFAULT:
+    value = _type_value(component_type)
+    if value is None or value == "default":
         return default_token
-    return _TYPE_TOKEN.get(component_type, default_token)
+    return _TYPE_TOKEN.get(value, default_token)
 
 
-def resolve_type_color(component_type: ComponentType, *, default_token: str = "primary") -> Color:
+def resolve_type_color(component_type: Union[Enum, str, None], *, default_token: str = "primary") -> Color:
     """按类型取当前主题的基色（不处理实例 ``color`` 覆盖）。"""
     token = type_token(component_type, default_token=default_token)
     return cast(Color, getattr(theme_manager.current_theme, token))
@@ -65,7 +77,7 @@ def resolve_type_color(component_type: ComponentType, *, default_token: str = "p
 
 def resolve_color(
     color: Optional[Color],
-    component_type: Optional[ComponentType] = None,
+    component_type: Optional[Union[Enum, str]] = None,
     *,
     default_token: str = "primary",
 ) -> Color:

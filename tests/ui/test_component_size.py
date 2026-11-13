@@ -75,28 +75,28 @@ class TestInputSize:
         assert i.effective_padding_x == 24
 
     def test_textarea_resize_wins(self):
-        i = Input(size="large", input_type="textarea")
+        i = Input(size="large", type="textarea")
         i._resize_height = 120
         assert i.effective_height == 120
 
 
 class TestSelectSize:
     def test_tiers(self):
-        s = Select(options=["a"], size="small")
+        s = Select(options=[{"label": 'a', "value": 'a'}], size="small")
         assert s.effective_height == 24
         assert s.effective_item_height == 24
         assert s.effective_font_size == 12
-        assert Select(options=["a"]).effective_height == 32
-        s2 = Select(options=["a"], size="large")
+        assert Select(options=[{"label": 'a', "value": 'a'}]).effective_height == 32
+        s2 = Select(options=[{"label": 'a', "value": 'a'}], size="large")
         assert s2.effective_height == 40
         assert s2.effective_item_height == 40
 
     def test_height_concrete_override(self):
-        s = Select(options=["a"], size="large", height=48)
+        s = Select(options=[{"label": 'a', "value": 'a'}], size="large", height=48)
         assert s.effective_height == 48
 
     def test_item_height_concrete_override(self):
-        s = Select(options=["a"], size="large", item_height=50)
+        s = Select(options=[{"label": 'a', "value": 'a'}], size="large", item_height=50)
         assert s.effective_item_height == 50
 
 
@@ -140,23 +140,23 @@ class TestCheckboxSize:
 
 class TestCheckboxGroupSize:
     def test_group_size_inherited(self):
-        group = CheckboxGroup(size="large", children=[Checkbox(label="a", value="a")])
+        group = CheckboxGroup(size="large", children=[Checkbox(text="a", value="a")])
         child = group._value_children()[0]
         assert child.effective_box_size == 20
         assert child.effective_font_size == 16
 
     def test_child_size_overrides_group(self):
-        group = CheckboxGroup(size="large", children=[Checkbox(label="a", value="a", size="small")])
+        group = CheckboxGroup(size="large", children=[Checkbox(text="a", value="a", size="small")])
         child = group._value_children()[0]
         assert child.effective_box_size == 14
 
     def test_group_concrete_wins_over_tier(self):
-        group = CheckboxGroup(size="large", box_size=26, children=[Checkbox(label="a", value="a")])
+        group = CheckboxGroup(size="large", box_size=26, children=[Checkbox(text="a", value="a")])
         child = group._value_children()[0]
         assert child.effective_box_size == 26
 
     def test_child_concrete_beats_group_concrete(self):
-        group = CheckboxGroup(box_size=26, children=[Checkbox(label="a", value="a", box_size=18)])
+        group = CheckboxGroup(box_size=26, children=[Checkbox(text="a", value="a", box_size=18)])
         child = group._value_children()[0]
         assert child.effective_box_size == 18
 
@@ -172,18 +172,18 @@ class TestRadioGroupSize:
         assert Radio(size="large").effective_dot_size == 20
 
     def test_group_size_inherited(self):
-        group = RadioGroup(size="large", children=[Radio(label="a", value="a")])
+        group = RadioGroup(size="large", children=[Radio(text="a", value="a")])
         child = next(c for c in group._children if isinstance(c, Radio))
         assert child.effective_dot_size == 20
         assert child.effective_font_size == 16
 
     def test_child_size_overrides_group(self):
-        group = RadioGroup(size="large", children=[Radio(label="a", value="a", size="small")])
+        group = RadioGroup(size="large", children=[Radio(text="a", value="a", size="small")])
         child = next(c for c in group._children if isinstance(c, Radio))
         assert child.effective_dot_size == 14
 
     def test_group_concrete_wins_over_tier(self):
-        group = RadioGroup(size="large", dot_size=26, children=[Radio(label="a", value="a")])
+        group = RadioGroup(size="large", dot_size=26, children=[Radio(text="a", value="a")])
         child = next(c for c in group._children if isinstance(c, Radio))
         assert child.effective_dot_size == 26
 
@@ -242,9 +242,9 @@ class TestProgressSize:
         assert Progress(size="large").effective_bar_height == 12
 
     def test_circle_tiers(self):
-        assert Progress(circle=True, size="small").effective_circle_size == 80
-        assert Progress(circle=True).effective_circle_size == 120
-        assert Progress(circle=True, size="large").effective_circle_size == 160
+        assert Progress(type="circle", size="small").effective_circle_size == 80
+        assert Progress(type="circle").effective_circle_size == 120
+        assert Progress(type="circle", size="large").effective_circle_size == 160
 
     def test_concrete_overrides_size(self):
         p = Progress(size="large", bar_height=14, circle_size=200)
@@ -255,8 +255,8 @@ class TestProgressSize:
 class TestAvatarSize:
     def test_tiers(self):
         assert Avatar(size="small").effective_avatar_size == 24
-        assert Avatar().effective_avatar_size == 40
-        assert Avatar(size="large").effective_avatar_size == 56
+        assert Avatar().effective_avatar_size == 32
+        assert Avatar(size="large").effective_avatar_size == 40
 
     def test_int_is_concrete(self):
         assert Avatar(size=48).effective_avatar_size == 48
@@ -270,16 +270,16 @@ class TestAvatarSize:
 
 class TestTabsSize:
     def test_tiers(self):
-        assert Tabs(items=[TabItem("A")], size="small").effective_tab_height == 32
-        assert Tabs(items=[TabItem("A")]).effective_tab_height == 40
-        assert Tabs(items=[TabItem("A")], size="large").effective_tab_height == 48
+        assert Tabs(items=[TabItem("A", "A")], size="small").effective_tab_height == 32
+        assert Tabs(items=[TabItem("A", "A")]).effective_tab_height == 40
+        assert Tabs(items=[TabItem("A", "A")], size="large").effective_tab_height == 48
 
     def test_font_tiers(self):
-        assert Tabs(items=[TabItem("A")], size="small").effective_font_size == 12
-        assert Tabs(items=[TabItem("A")], size="large").effective_font_size == 16
+        assert Tabs(items=[TabItem("A", "A")], size="small").effective_font_size == 12
+        assert Tabs(items=[TabItem("A", "A")], size="large").effective_font_size == 16
 
     def test_concrete_overrides_size(self):
-        t = Tabs(items=[TabItem("A")], size="large", tab_height=56)
+        t = Tabs(items=[TabItem("A", "A")], size="large", tab_height=56)
         assert t.effective_tab_height == 56
 
 
@@ -312,6 +312,6 @@ class TestLayoutIntegration:
         assert h2 == 40
 
     def test_progress_layout_respects_tier(self):
-        p = Progress(size="large")
+        p = Progress(size="large", show_info=False)
         w, h = p.layout(BoxConstraints(0, 500, 0, 500))
         assert h == 12

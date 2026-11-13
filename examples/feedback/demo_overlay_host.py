@@ -73,9 +73,9 @@ class DemoOverlay(Component):
             padding=24,
             child=Column(
                 children=[
-                    Text(text=title, font_size=18, bold=True),
+                    Text(text=title, font_size=18, strong=True),
                     SizedBox(height=10),
-                    Text(text=message, type="info", font_size=14),
+                    Text(text=message, color="info", font_size=14),
                     SizedBox(height=20),
                     Button(text="关闭", type="primary", on_click=on_close),
                 ],
@@ -148,7 +148,7 @@ def create_demo_window():
             holder[kind] = over
         return over
 
-    def close_overlay():
+    def close_overlay(event):
         handle = holder.get("handle")
         if handle is not None and handle.is_open:
             handle.close()
@@ -159,7 +159,7 @@ def create_demo_window():
         if handle is not None and handle.is_open:
             handle.close()
 
-    def dispose_overlay():
+    def dispose_overlay(event):
         handle = holder.get("handle")
         if handle is not None:
             handle.dispose()
@@ -168,13 +168,13 @@ def create_demo_window():
             holder.pop("tip", None)
             set_status("浮层已销毁（终态；下次显示会创建新实例）")
 
-    def open_modal_layer():
+    def open_modal_layer(event):
         # 入栈即为该条目创建/复用 OverlayLayer；再次调用会把条目移到栈顶
         _hide_current()
         holder["handle"] = window.show_overlay(_overlay_for("notice"), layer="modal", barrier=True)
         set_status("已显示 modal：barrier=True，阻止下层交互")
 
-    def show_tip():
+    def show_tip(event):
         _hide_current()
         holder["handle"] = window.show_overlay(_overlay_for("tip"), layer="tooltip", barrier=False)
         set_status("已显示 tooltip：barrier=False，卡片外可穿透")
@@ -182,7 +182,7 @@ def create_demo_window():
     # ── 嵌套宿主：内层浮层只在内层 host 作用域绘制/命中 ──
     inner_host = OverlayHost(layers=["popover", "tooltip"])
 
-    def show_inner():
+    def show_inner(event):
         inner_host.adopt(
             Container(
                 width=240,
@@ -200,7 +200,7 @@ def create_demo_window():
     # ── 声明式 Overlay：Show 控制创建/销毁 ──
     decl_open, set_decl_open = create_signal(False)
 
-    def toggle_declarative():
+    def toggle_declarative(event):
         set_decl_open(not decl_open())
 
     # ── 高级：锚定浮层（placement）+ 外部点击关闭 + 全局 z 序 ──
@@ -224,9 +224,9 @@ def create_demo_window():
                 padding=10,
                 child=Column(
                     children=[
-                        Text(text=f"锚定浮层 {key.upper()}", font_size=13, bold=True),
+                        Text(text=f"锚定浮层 {key.upper()}", font_size=13, strong=True),
                         SizedBox(height=4),
-                        Text(text="点击面板外任意位置自动关闭", type="info", font_size=12),
+                        Text(text="点击面板外任意位置自动关闭", color="info", font_size=12),
                     ],
                     spacing=0,
                 ),
@@ -255,7 +255,7 @@ def create_demo_window():
             f"锚定浮层 {key.upper()} 已显示（side={_side_label()}，flip/clamp 生效；点击面板外关闭）"
         )
 
-    def cycle_side():
+    def cycle_side(event):
         sides = [OverlaySide.BOTTOM, OverlaySide.TOP, OverlaySide.RIGHT, OverlaySide.LEFT]
         set_side(sides[(sides.index(side()) + 1) % len(sides)])
         # 已显示时按新方向重新解析 placement；未显示则等下次 show 生效
@@ -279,23 +279,23 @@ def create_demo_window():
     anchor_btn = Button(
         text="显示锚定浮层 A（placement）",
         type="primary",
-        on_click=lambda: show_anchored("a"),
+        on_click=lambda e: show_anchored("a"),
     )
 
     # ── 窗口服务：与自定义浮层共享同一宿主与插入序 z 序 ──
-    def show_service_message():
+    def show_service_message(event):
         window.message.success("来自 window.message 的服务提示")
 
-    def show_service_notification():
-        window.notification.notify(title="构建完成", body="产物已写入 dist/")
+    def show_service_notification(event):
+        window.notification.open(title="构建完成", description="产物已写入 dist/")
 
-    def show_service_dialog():
-        window.dialog.confirm(
+    def show_service_dialog(event):
+        window.modal.confirm(
             "确认删除这条记录？",
-            on_confirm=lambda: window.message.info("已删除"),
+            on_ok=lambda event: window.message.info("已删除"),
         )
 
-    def toggle_loading():
+    def toggle_loading(event):
         if holder.get("loading"):
             window.loading.hide()
             holder.pop("loading", None)
@@ -306,56 +306,44 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="OverlayHost 浮层宿主演示", font_size=24, bold=True),
+            Text(text="OverlayHost 浮层宿主演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text="浮层由命名语义层承载（层只提供预设）；show_overlay 返回 OverlayHandle",
-                type="info",
-                font_size=14,
-            ),
+            Text(text="浮层由命名语义层承载（层只提供预设）；show_overlay 返回 OverlayHandle", color="info", font_size=14),
             SizedBox(height=24),
-            Text(text="1  命令式浮层", font_size=18, bold=True),
+            Text(text="1  命令式浮层", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="close() 隐藏复用；dispose() 是终态，再次显示会创建新实例", type="info", font_size=12),
+            Text(text="close() 隐藏复用；dispose() 是终态，再次显示会创建新实例", color="info", font_size=12),
             SizedBox(height=12),
             Button(text="显示模态浮层（barrier=True）", type="primary", on_click=open_modal_layer),
             SizedBox(height=10),
-            Button(text="显示非模态提示（barrier=False）", type="primary", plain=True, on_click=show_tip),
+            Button(type='primary', variant='filled', text="显示非模态提示（barrier=False）", on_click=show_tip),
             SizedBox(height=10),
             Button(text="关闭当前浮层（close）", on_click=close_overlay),
             SizedBox(height=10),
-            Button(text="销毁当前浮层（dispose）", type="error", plain=True, on_click=dispose_overlay),
+            Button(color='danger', variant='filled', text="销毁当前浮层（dispose）", on_click=dispose_overlay),
             SizedBox(height=16),
-            Text(text=status, type="info"),
+            Text(text=status, color="info"),
             SizedBox(height=28),
-            Text(text="2  内置浮层共存", font_size=18, bold=True),
+            Text(text="2  内置浮层共存", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="Select 下拉、Dialog、Tooltip 等仍走同一浮层宿主", type="info", font_size=12),
+            Text(text="Select 下拉、Modal、Tooltip 等仍走同一浮层宿主", color="info", font_size=12),
             SizedBox(height=12),
             Select(
-                options=["选项 A", "选项 B", "选项 C"],
+                options=[{"label": "选项 A", "value": "选项 A"}, {"label": "选项 B", "value": "选项 B"}, {"label": "选项 C", "value": "选项 C"}],
                 placeholder="展开 Select 下拉（dropdown 浮层）",
             ),
             SizedBox(height=28),
-            Text(text="3  生命周期", font_size=18, bold=True),
+            Text(text="3  生命周期", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(
-                text="show → close（隐藏保留）→ show（同一实例）→ dispose（终态，下次显示重建）",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="show → close（隐藏保留）→ show（同一实例）→ dispose（终态，下次显示重建）", color="info", font_size=12),
             SizedBox(height=28),
-            Text(text="4  窗口服务（共享宿主与 z 序）", font_size=18, bold=True),
+            Text(text="4  窗口服务（共享宿主与 z 序）", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(
-                text="服务是 per-window facade，条目落到对应命名层；后触发的浮层在上（message / notification 可互相覆盖）",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="服务是 per-window facade，条目落到对应命名层；后触发的浮层在上（message / notification 可互相覆盖）", color="info", font_size=12),
             SizedBox(height=12),
             Row(
                 children=[
-                    Button(text="message.success", type="success", on_click=show_service_message),
+                    Button(color='success', variant='solid', text="message.success", on_click=show_service_message),
                     SizedBox(width=10),
                     Button(text="notification.notify", on_click=show_service_notification),
                 ]
@@ -369,9 +357,9 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=28),
-            Text(text="5  嵌套宿主与声明式 Overlay", font_size=18, bold=True),
+            Text(text="5  嵌套宿主与声明式 Overlay", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="内层 host 的浮层只在内层范围命中；Show 控制 Overlay 生命周期", type="info", font_size=12),
+            Text(text="内层 host 的浮层只在内层范围命中；Show 控制 Overlay 生命周期", color="info", font_size=12),
             SizedBox(height=12),
             SizedBox(width=520, height=150, child=inner_host),
             SizedBox(height=10),
@@ -399,19 +387,15 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=28),
-            Text(text="6  锚定浮层 / 外部点击关闭 / 全局 z 序", font_size=18, bold=True),
+            Text(text="6  锚定浮层 / 外部点击关闭 / 全局 z 序", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(
-                text="OverlayPlacement(anchor=...) 按锚点解析：空间不足 flip 翻转、clamp 夹取",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="OverlayPlacement(anchor=...) 按锚点解析：空间不足 flip 翻转、clamp 夹取", color="info", font_size=12),
             SizedBox(height=12),
             anchor_btn,
             SizedBox(height=10),
             Row(
                 children=[
-                    Button(text="显示锚定浮层 B（偏移叠加）", on_click=lambda: show_anchored("b")),
+                    Button(text="显示锚定浮层 B（偏移叠加）", on_click=lambda e: show_anchored("b")),
                     SizedBox(width=10),
                     Button(text="切换锚定方向（top/right/bottom/left）", on_click=cycle_side),
                 ]
@@ -419,17 +403,13 @@ def create_demo_window():
             SizedBox(height=10),
             Row(
                 children=[
-                    Button(text="浮层 A 置顶（to_front）", on_click=lambda: move_anchored("a", True)),
+                    Button(text="浮层 A 置顶（to_front）", on_click=lambda e: move_anchored("a", True)),
                     SizedBox(width=10),
-                    Button(text="浮层 A 置底（to_back）", on_click=lambda: move_anchored("a", False)),
+                    Button(text="浮层 A 置底（to_back）", on_click=lambda e: move_anchored("a", False)),
                 ]
             ),
             SizedBox(height=8),
-            Text(
-                text="两块面板锚定同一按钮、偏移叠加，便于观察 z 序；点击面板外自动关闭（dismiss_on_outside_click=True）",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="两块面板锚定同一按钮、偏移叠加，便于观察 z 序；点击面板外自动关闭（dismiss_on_outside_click=True）", color="info", font_size=12),
             SizedBox(height=20),
         ],
         spacing=0,

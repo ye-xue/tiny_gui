@@ -25,8 +25,8 @@ def _section(title: str, lines, bg: str) -> Container:
         child=Column(
             cross_axis_align="start",
             spacing=6,
-            children=[Text(text=title, bold=True, font_size=16)]
-            + [Text(text=line, type="info", font_size=12) for line in lines],
+            children=[Text(text=title, strong=True, font_size=16)]
+            + [Text(text=line, color="info", font_size=12) for line in lines],
         ),
     )
 
@@ -47,8 +47,8 @@ def create_demo_window():
             "#FAFAFA",
         ),
         default_size=220,
-        min_size=160,
-        max_size=340,
+        min=160,
+        max=340,
         collapsible=True,
         show_collapsible_icon=True,
     )
@@ -60,8 +60,8 @@ def create_demo_window():
             "#F0F5FF",
         ),
         default_size=160,
-        min_size=80,
-        max_size=280,
+        min=80,
+        max=280,
         collapsible=True,
     )
 
@@ -83,12 +83,12 @@ def create_demo_window():
     right_panel = SplitterPanel(
         child=_section(
             "属性",
-            ["右侧面板初始 230px", "max_size=360，最小 180px", "折叠按钮默认悬停显示"],
+            ["右侧面板初始 230px", "max=360，最小 180px", "折叠按钮默认悬停显示"],
             "#FAFAFA",
         ),
         default_size=230,
-        min_size=180,
-        max_size=360,
+        min=180,
+        max=360,
         collapsible=True,
     )
 
@@ -111,8 +111,8 @@ def create_demo_window():
             cross_axis_align="start",
             spacing=3,
             children=[
-                Text(text="Splitter 分割面板演示", font_size=20, bold=True),
-                Text(text=status, type="info", font_size=12),
+                Text(text="Splitter 分割面板演示", font_size=20, strong=True),
+                Text(text=status, color="info", font_size=12),
             ],
         ),
     )

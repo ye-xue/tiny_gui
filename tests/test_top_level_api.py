@@ -62,7 +62,7 @@ def test_specific_widgets_not_reexported():
     import tiny_gui
     import tiny_gui.ui as ui
 
-    for name in ("Tag", "Select", "Tabs", "Tree", "VirtualTable", "Slider", "Spinner", "Progress"):
+    for name in ("Tag", "Select", "Tabs", "Tree", "Table", "Slider", "Spin", "Progress"):
         assert name not in tiny_gui.__all__, f"具体组件 {name} 不应在顶层 __all__"
         assert not hasattr(tiny_gui, name), f"具体组件 {name} 不应在顶层可访问"
         assert hasattr(ui, name), f"{name} 应在 tiny_gui.ui 中提供"
@@ -79,17 +79,17 @@ def test_top_level_overlay_and_portal_removed():
     assert "Portal" not in tiny_gui.__all__
 
 
-def test_top_level_switch_is_control_flow():
-    """顶层 Switch 是控制流组件（表单开关需从 tiny_gui.ui 显式导入）"""
+def test_top_level_switch_is_form_switch():
+    """顶层 Switch 与 tiny_gui.ui.Switch 一致（表单开关）；控制流 Switch 单独导入"""
     import tiny_gui
     import tiny_gui.ui as ui
-    from tiny_gui.ui import Switch as FormSwitch
+    from tiny_gui.ui.control_flow import Switch as ControlFlowSwitch
 
-    assert tiny_gui.Switch is not ui.Switch
-    assert tiny_gui.Switch is not FormSwitch
-    assert FormSwitch is ui.Switch
-    assert tiny_gui.Switch.__module__.endswith("control_flow.switch")
-    assert ui.Switch.__module__.endswith("form.switch")
+    assert tiny_gui.Switch is ui.Switch
+    assert tiny_gui.Switch.__module__.endswith("form.switch")
+    assert ControlFlowSwitch is not tiny_gui.Switch
+    assert ControlFlowSwitch.__module__.endswith("control_flow.switch")
+    assert "Switch" in tiny_gui.__all__
 
 
 def test_top_level_import_in_subprocess_has_no_cycle():

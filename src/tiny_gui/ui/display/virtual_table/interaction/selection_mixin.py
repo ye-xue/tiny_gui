@@ -29,20 +29,6 @@ class VirtualTableSelectionMixin:
         self.request_layout()
 
     @property
-    def frozen_row_count(self: "VirtualTableHost") -> int:
-        return self._frozen_row_count
-
-    @frozen_row_count.setter
-    def frozen_row_count(self: "VirtualTableHost", value: int):
-        if value > 0:
-            from .....core.logger import logger
-
-            logger.warning("frozen_row_count 暂未实现，已自动置为 0")
-            value = 0
-        self._frozen_row_count = max(0, value)
-        self.request_layout()
-
-    @property
     def select_mode(self: "VirtualTableHost") -> TableSelectMode:
         return self._select_mode
 
@@ -190,7 +176,7 @@ class VirtualTableSelectionMixin:
         )
         if self._checkbox_cache_signature != sig or col.key not in self._checkbox_counts_cache:
             # 重算该列
-            checked = sum(1 for i in range(total) if (rd := self._get_row_data(i)) is not None and rd.get(col.key))
+            checked = sum(1 for i in range(total) if (rd := self._get_row_data(i)) is not None and rd.get(col.data_index))
             # 整体签名变化时清空全部列缓存
             if self._checkbox_cache_signature != sig:
                 self._checkbox_counts_cache.clear()
@@ -209,7 +195,7 @@ class VirtualTableSelectionMixin:
     ):
         """渲染表头全选复选框"""
         checked_count, total = self._get_checkbox_col_state(col)
-        box_size = checkbox_metrics(ComponentSize.DEFAULT)["box_size"]
+        box_size = checkbox_metrics(ComponentSize.MEDIUM)["box_size"]
         box_x = cx + (col_width - box_size) / 2
         box_y = header_y + (row_height - box_size) / 2
 
@@ -258,7 +244,7 @@ class VirtualTableSelectionMixin:
         for i in range(self._get_total_row_count()):
             row_data = self._get_row_data(i)
             if row_data is not None:
-                old_val = row_data.get(col.key, False)
+                old_val = row_data.get(col.data_index, False)
                 if old_val != new_val:
                     self.set_cell_value(col_idx, i, new_val, _suppress_repaint=True)
                     data_idx = self._resolve_row_index(i)

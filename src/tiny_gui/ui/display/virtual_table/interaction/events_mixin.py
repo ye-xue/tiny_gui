@@ -95,7 +95,7 @@ class VirtualTableEventsMixin:
                 divider_x = starts[i] + w
                 if abs(local_x - divider_x) <= self._RESIZE_HIT_RADIUS and i < len(self._columns):
                     col = self._columns[i]
-                    if col.resizeable:
+                    if col.resizable:
                         self._hovered_divider = i
                         break
 
@@ -199,7 +199,7 @@ class VirtualTableEventsMixin:
                     if window:
                         window.focus_manager.request_mouse_capture(self)
                     return
-                if col.sortable:
+                if col.sorter:
                     self._toggle_sort(col.key)
             return
 
@@ -233,7 +233,7 @@ class VirtualTableEventsMixin:
             if cell_type == TableCellType.CHECKBOX:
                 row_data = self._get_row_data(row_idx)
                 if row_data is not None:
-                    current = row_data.get(col.key, False)
+                    current = row_data.get(col.data_index, False)
                     new_val = not current if isinstance(current, bool) else True
                     self.set_cell_value(clicked_col, row_idx, new_val)
                     # 添加编辑历史（用于撤销/重做），并清空 redo 栈
@@ -257,8 +257,8 @@ class VirtualTableEventsMixin:
                         if i == row_idx:
                             continue
                         rd = self._get_row_data(i)
-                        if rd is not None and rd.get(col.key):
-                            old_val = rd[col.key]
+                        if rd is not None and rd.get(col.data_index):
+                            old_val = rd[col.data_index]
                             self.set_cell_value(clicked_col, i, False, _suppress_repaint=True)
                             cleared_data_idx = self._resolve_row_index(i)
                             batch_entries.append(
@@ -312,7 +312,7 @@ class VirtualTableEventsMixin:
             if window:
                 window.focus_manager.release_mouse_capture(self)
             col = self._columns[pending]
-            if col.sortable:
+            if col.sorter:
                 self._toggle_sort(col.key)
             return
 
@@ -430,7 +430,7 @@ class VirtualTableEventsMixin:
         self._focused_cell = (row, col)
 
         # 滚动到焦点单元格
-        self.scroll_to_cell(col, row)
+        self.scroll_to_row(row)
 
         # 更新选择
         if self._select_mode == TableSelectMode.ROW:

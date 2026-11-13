@@ -16,15 +16,16 @@ from tiny_gui import (
     create_context, use_context,
     # store
     create_store, produce, reconcile, unwrap,
-    # 控制流
-    Show, Switch, Match, For, Index, ErrorBoundary,
+    # 控制流（Switch 见下方：顶层 Switch 是表单开关）
+    Show, Match, For, Index, ErrorBoundary,
     Provider,
     # 常用组件
     Window, Text, Button, Row, Column, Input, ListView,
 )
 
-# 具体组件按层级导入（Tag / Select / Tabs / Spinner / VirtualTable ...）
-from tiny_gui.ui import Select, Spinner, Tag
+# 具体组件按层级导入（Tag / Select / Tabs / Spin / Table ...）
+from tiny_gui.ui import Select, Spin, Tag
+from tiny_gui.ui.control_flow import Switch   # 控制流 Switch
 
 render(lambda: App(), title="App", width=800, height=600)   # 一行启动
 ```
@@ -114,7 +115,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item_id) else ""))
 | `on_cleanup` 在无 owner 处调用 | `RuntimeError` | 放进 `create_effect`/`create_memo`/`create_root`/`on_mount` |
 | resource 在 Window 前创建 | `no event_loop available` | 在 `render` 的 root 工厂内创建（Window 先建） |
 | `set_count(fn)` 想走更新函数 | 存入了函数对象 | 用 `set_count.update(fn)` |
-| 表单开关 vs 控制流 Switch | 拿到错误的 Switch | `tiny_gui.ui.Switch` = 表单开关；`tiny_gui.Switch` = 控制流 |
+| 表单开关 vs 控制流 Switch | 拿到错误的 Switch | `tiny_gui.Switch` / `tiny_gui.ui.Switch` = 表单开关；控制流用 `tiny_gui.ui.control_flow.Switch` |
 | store 里用 `keys`/`items`/`get` 作为 key | 方法遮蔽 key | 改用 `store["keys"]` 访问（`__getitem__` 不走方法查找） |
 | effect 内写自身依赖的信号 | `RuntimeError: 反馈循环` | 用 `untrack` 包裹读取或调整写入时机 |
 | `use_context` 在 render / 事件回调里调用 | 拿到 `default`，不是 Provider 值 | 在 setup 阶段调用（fn / `on_mount` / builder），把结果存起来用 |

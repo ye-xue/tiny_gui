@@ -44,7 +44,7 @@ class Icon(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    icon_size: float = reactive_attr(default=16.0, invalidates="layout")
+    size: float = reactive_attr(default=16.0, invalidates="layout")
 
     def __init__(
         self,
@@ -73,7 +73,7 @@ class Icon(Component):
 
         # property 参数走 setter
         self.text = text
-        self.icon_size = size
+        self.size = size
         self.color = color
 
         # svg 参数快捷方式：自动创建 Svg 子组件
@@ -222,11 +222,11 @@ class Icon(Component):
     # ==================== 布局与渲染 ====================
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (self.icon_size, self.icon_size)
+        return (self.size, self.size)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self.width = max(constraints.min_width, min(self.icon_size, constraints.max_width))
-        self.height = max(constraints.min_height, min(self.icon_size, constraints.max_height))
+        self.width = max(constraints.min_width, min(self.size, constraints.max_width))
+        self.height = max(constraints.min_height, min(self.size, constraints.max_height))
 
         # 布局 Svg 子组件
         for child in self._children:
@@ -256,7 +256,7 @@ class Icon(Component):
                     child.paint(context)
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
-        font_size = int(self.icon_size)
+        font_size = int(self.size)
         font = Font(size=font_size, weight=400)
 
         # 测量文本宽度，自动缩小字体以适配图标边界
@@ -280,8 +280,8 @@ class Icon(Component):
     def _cache_id(self) -> tuple:
         w = self._get_svg_widget()
         if w:
-            return ("bmp", hash(w.svg), self.icon_size, self.effective_color)
-        return ("bmp", 0, self.icon_size, self.effective_color)
+            return ("bmp", hash(w.svg), self.size, self.effective_color)
+        return ("bmp", 0, self.size, self.effective_color)
 
     # ==================== 命中测试 ====================
 

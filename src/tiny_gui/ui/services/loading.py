@@ -9,7 +9,7 @@
   场景用 ``show(blocking=False)`` 放行穿透；
 - 窗口销毁时自动清理视图与计数。
 
-局部 loading 请直接用 ``Spinner`` / ``Loading`` 组件（内联），不要用本服务。
+局部 loading 请直接用 ``Spin`` 组件（内联），不要用本服务。
 """
 
 from typing import TYPE_CHECKING, Optional
@@ -27,7 +27,7 @@ _GAP = 8.0
 
 
 class _LoadingView(Component):
-    """全窗 loading 视图：半透明遮罩 + 居中 Spinner + 可选文本。
+    """全窗 loading 视图：半透明遮罩 + 居中 Spin + 可选文本。
 
     主题色/字号在 render/layout 时动态读取（切主题无需重建）。
     """
@@ -35,10 +35,10 @@ class _LoadingView(Component):
     def __init__(self, text: Optional[str] = None, blocking: bool = True, **kwargs):
         super().__init__(**kwargs)
         from ..display import Text
-        from ..feedback.loading import Spinner
+        from ..feedback.loading import Spin
 
         self._blocking = bool(blocking)
-        self._spinner = Spinner(size=int(_SPINNER_SIZE))
+        self._spinner = Spin(size=int(_SPINNER_SIZE))
         # 白色在两套主题下都由同一常量 token 提供，不属于随主题变化的缓存
         self._label = Text("", color=theme_manager.current_theme.white)
         self.add_child(self._spinner)

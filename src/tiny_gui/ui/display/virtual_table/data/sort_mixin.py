@@ -4,12 +4,13 @@
 - 多列排序状态管理（_sort_states）
 - 三态切换（asc → desc → 取消）
 - 排序索引映射生成（_sorted_indices）
-- 自定义排序函数支持（col.sortable 为 callable 时）
+- 自定义排序函数支持（col.sorter 为 callable 时）
 
 参考 VTable 的排序逻辑：排序不修改原始数据顺序，
 而是生成 sorted_indices 映射，渲染时通过映射访问。
 """
 
+from functools import cmp_to_key
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 
 from .....core.logger import logger
@@ -46,15 +47,19 @@ class VirtualTableSortMixin:
 
     @property
     def sort_state(self: "VirtualTableHost") -> List[Dict]:
-        """获取当前排序状态，返回 [{'field': key, 'order': 'asc'|'desc'}, ...]"""
+        """当前排序状态：[{'column_key', 'field', 'order'}, ...]。"""
+        col_map = {c.key: c for c in self._columns}
         result = []
         for key, order in self._sort_states:
-            result.append({"field": key, "order": order})
+            col = col_map.get(key)
+            result.append(
+                {
+                    "column_key": key,
+                    "field": col.data_index if col is not None else key,
+                    "order": order,
+                }
+            )
         return result
-
-    @property
-    def on_sort(self: "VirtualTableHost") -> Optional[Callable]:
-        return self._on_sort
 
     @property
     def multiple_sort(self: "VirtualTableHost") -> bool:
@@ -103,15 +108,21 @@ class VirtualTableSortMixin:
         # 多列排序：从最后一个排序条件开始（优先级最低），逐层排序
         for sort_key, sort_order in reversed(self._sort_states):
             col_def = col_map.get(sort_key)
-            reverse = sort_order == "desc"
+            reverse = sort_order == "descend"
 
-            # 支持自定义排序函数：sortable 为 callable（且非 bool）时用作 sort key
-            if col_def and callable(col_def.sortable) and not isinstance(col_def.sortable, bool):
-                sort_fn = col_def.sortable
-                self._sorted_indices.sort(key=lambda i: _sort_key_safe(sort_fn(self._data[i])), reverse=reverse)
+            # 自定义比较器：sorter 为 callable（且非 bool）时按 (record_a, record_b) -> int 使用
+            if col_def and callable(col_def.sorter) and not isinstance(col_def.sorter, bool):
+                sort_fn = col_def.sorter
+
+                def _compare(i: int, j: int, _fn: Callable[[Dict, Dict], int] = sort_fn) -> int:
+                    return _fn(self._data[i], self._data[j])
+
+                self._sorted_indices.sort(key=cmp_to_key(_compare), reverse=reverse)
             else:
+                # 内置排序按列字段（data_index）取值；列身份 key 只用于状态记录（F02）
+                field = col_def.data_index if col_def is not None else sort_key
                 self._sorted_indices.sort(
-                    key=lambda i: _sort_key_safe(self._data[i].get(sort_key, "")), reverse=reverse
+                    key=lambda i: _sort_key_safe(self._data[i].get(field, "")), reverse=reverse
                 )
 
         # VT12：主键为 None 的行恒定后置（升序/降序皆然）。
@@ -119,8 +130,10 @@ class VirtualTableSortMixin:
         # (2, "") 会被翻到最前；排序完成后做一次稳定分组，None 组内部保持
         # 其余排序键决定的相对顺序。
         primary_key = self._sort_states[0][0]
-        non_none = [i for i in self._sorted_indices if self._data[i].get(primary_key, "") is not None]
-        none_rows = [i for i in self._sorted_indices if self._data[i].get(primary_key, "") is None]
+        primary_col = col_map.get(primary_key)
+        primary_field = primary_col.data_index if primary_col is not None else primary_key
+        non_none = [i for i in self._sorted_indices if self._data[i].get(primary_field, "") is not None]
+        none_rows = [i for i in self._sorted_indices if self._data[i].get(primary_field, "") is None]
         self._sorted_indices = non_none + none_rows
 
         # 排序改变了基准顺序，重建「排序后顺序上的筛选结果」为单一映射（VT1）
@@ -136,21 +149,19 @@ class VirtualTableSortMixin:
 
         if existing is not None:
             key, order = self._sort_states[existing]
-            if order == "asc":
-                self._sort_states[existing] = (key, "desc")
+            if order == "ascend":
+                self._sort_states[existing] = (key, "descend")
             else:
-                # 三态循环：asc → desc → 取消
+                # 三态循环：ascend → descend → 取消
                 self._sort_states.pop(existing)
         else:
             if not self._multiple_sort:
                 self._sort_states.clear()
-            self._sort_states.append((col_key, "asc"))
+            self._sort_states.append((col_key, "ascend"))
 
         self._apply_sort()
         self.scroll_offset = 0.0
         self.request_layout()
         self.request_repaint()
 
-        if self._on_sort and self._sort_states:
-            last_key, last_order = self._sort_states[-1]
-            self._on_sort(last_key, last_order)
+        self._emit_table_change("sort")

@@ -108,6 +108,24 @@ class Fullscreen(OverlayComponent):
         self.request_layout()
 
     @property
+    def on_enter(self) -> Optional[Callable]:
+        """进入全屏回调（无参；可运行时替换/置 None）。"""
+        return self._on_enter
+
+    @on_enter.setter
+    def on_enter(self, value: Optional[Callable]):
+        self._on_enter = value
+
+    @property
+    def on_exit(self) -> Optional[Callable]:
+        """退出全屏回调（无参；可运行时替换/置 None）。"""
+        return self._on_exit
+
+    @on_exit.setter
+    def on_exit(self, value: Optional[Callable]):
+        self._on_exit = value
+
+    @property
     def effective_background_color(self) -> Color:
         """最终生效的背景色（未指定时使用主题 bg_layout）。"""
         if self.background_color is not None:

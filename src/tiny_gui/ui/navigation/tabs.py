@@ -20,8 +20,9 @@ from ..enums import ComponentSize
 
 @dataclass
 class TabItem:
-    """选项卡项"""
+    """选项卡项（``key`` 为显式稳定身份）。"""
 
+    key: str
     label: str
     child: Optional[Component] = None
     disabled: bool = False
@@ -70,7 +71,7 @@ class _TabTitle(Component):
         self._hovered = False
         self.request_repaint()
 
-    def _handle_click(self):
+    def _handle_click(self, event=None):
         if not self._disabled:
             self._tabs_ref._on_tab_click(self._idx)
 
@@ -140,21 +141,48 @@ class Tabs(Component):
     tab_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     indicator_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
-    # active_index/items/size/font_size 保留手写 property：
+    # active_key/items/size/font_size 保留手写 property：
     # setter 含条件校验、子组件重建（_rebuild_tab_titles）
-    _active_index: int
+    _active_key: str
 
     @property
-    def active_index(self) -> int:
-        return self._active_index
+    def active_key(self) -> str:
+        """当前激活 key（程序赋值静默；用户切换才触发 on_change）。"""
+        return self._active_key
 
-    @active_index.setter
-    def active_index(self, idx: int):
-        if 0 <= idx < len(self._items) and not self._items[idx].disabled:
-            self._active_index = idx
-            self._update_child_visibility()
-            self._rebuild_tab_titles()
-            self.request_layout()
+    @active_key.setter
+    def active_key(self, key: str):
+        if key == self._active_key:
+            return
+        item = self._item_by_key(key)
+        if item is None:
+            raise ValueError(f"Tabs.active_key 包含未知 key: {key!r}")
+        if item.disabled:
+            raise ValueError(f"Tabs 不能选中禁用项: {key!r}")
+        self._active_key = key
+        self._update_child_visibility()
+        self._rebuild_tab_titles()
+        self.request_layout()
+
+    @property
+    def on_change(self) -> Optional[Callable[[str], None]]:
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[str], None]]):
+        self._on_change = value
+
+    def _item_by_key(self, key: str) -> Optional[TabItem]:
+        for item in self._items:
+            if item.key == key:
+                return item
+        return None
+
+    def _active_index_of(self) -> int:
+        for index, item in enumerate(self._items):
+            if item.key == self._active_key:
+                return index
+        return -1
 
     @property
     def items(self) -> List[TabItem]:
@@ -162,11 +190,25 @@ class Tabs(Component):
 
     @items.setter
     def items(self, value: List[TabItem]):
+        seen = set()
+        for item in value or []:
+            if not item.key:
+                raise ValueError("TabItem 必须提供非空 key")
+            if item.key in seen:
+                raise ValueError(f"TabItem key 重复: {item.key!r}")
+            seen.add(item.key)
         self._items = value or []
+        if self._active_key not in seen:
+            self._active_key = ""
         self._rebuild_tab_titles()
         for item in self._items:
             if item.child and item.child not in self._children:
                 self.add_child(item.child)
+        if not self._active_key:
+            for item in self._items:
+                if not item.disabled:
+                    self._active_key = item.key
+                    break
         self._update_child_visibility()
         self.request_layout()
 
@@ -233,10 +275,10 @@ class Tabs(Component):
     def __init__(
         self,
         items: Optional[List[TabItem]] = None,
-        active_index: int = 0,
-        on_change: Optional[Callable[[int], None]] = None,
+        active_key: Optional[str] = None,
+        on_change: Optional[Callable[[str], None]] = None,
         color: Optional[Color] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         tab_height: Optional[int] = None,
         font_size: Optional[int] = None,
         indicator_height: Optional[int] = None,
@@ -244,9 +286,9 @@ class Tabs(Component):
     ):
         """
         Args:
-            items: 选项卡项列表（None 表示空列表）
-            active_index: 当前激活的选项卡索引
-            on_change: 选项卡切换时的回调，接收当前索引
+            items: 选项卡项列表（每项必须有显式唯一 key）
+            active_key: 当前激活 key（None 时选择首个可用项）
+            on_change: 用户切换回调，接收激活 key
             color: 主题色（指示条颜色）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定选项卡高度/字号的默认值
             tab_height: 选项卡高度（None 使用 size 档位默认值）
@@ -258,9 +300,9 @@ class Tabs(Component):
 
         # 纯内部状态（无 property）
         self._on_change = on_change
-        self._active_index = 0
+        self._active_key = ""
         # size setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
-        self._size = ComponentSize.DEFAULT
+        self._size = ComponentSize.MEDIUM
         self._items = items or []
         self._tab_titles: List[_TabTitle] = []
 
@@ -272,8 +314,10 @@ class Tabs(Component):
         self.indicator_height = indicator_height
         self.size = self.convert_enum(size, ComponentSize)
 
-        self._rebuild_tab_titles()
-        self.active_index = active_index
+        self.items = items or []
+
+        if active_key is not None:
+            self.active_key = active_key
 
         for item in self._items:
             if item.child:
@@ -294,16 +338,14 @@ class Tabs(Component):
         self.request_layout()
 
     def _on_tab_click(self, idx: int):
-        if idx == self._active_index:
-            return
         item = self._items[idx]
-        if item.disabled:
+        if item.disabled or item.key == self._active_key:
             return
-        self._active_index = idx
+        self._active_key = item.key
         self._update_child_visibility()
         self._rebuild_tab_titles()
         if self._on_change:
-            self._on_change(idx)
+            self._on_change(item.key)
         self.request_layout()
 
     def _rebuild_tab_titles(self):
@@ -316,7 +358,7 @@ class Tabs(Component):
 
         # 创建新的 tab titles：插回子组件列表前部（与内容 child 的树序一致）
         for i, item in enumerate(self._items):
-            is_active = i == self._active_index
+            is_active = item.key == self._active_key
             title = _TabTitle(
                 label=item.label,
                 idx=i,
@@ -331,7 +373,7 @@ class Tabs(Component):
     def _update_child_visibility(self):
         for i, item in enumerate(self._items):
             if item.child:
-                item.child.visible = i == self._active_index
+                item.child.visible = item.key == self._active_key
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300, self.effective_tab_height + 100)
@@ -343,8 +385,8 @@ class Tabs(Component):
 
         # 布局内容区域
         content_height = 0.0
-        if self._items and 0 <= self._active_index < len(self._items):
-            active_child = self._items[self._active_index].child
+        if self._items and 0 <= self._active_index_of() < len(self._items):
+            active_child = self._items[self._active_index_of()].child
             if active_child:
                 content_constraints = BoxConstraints(
                     min_width=0,
@@ -397,7 +439,7 @@ class Tabs(Component):
         )
 
         # 渲染指示条（self.color 已归一化为 Color 实例）
-        indicator_x = self._active_index * tab_width
+        indicator_x = max(0, self._active_index_of()) * tab_width
         indicator_y = tab_height - indicator_height
         context.draw_rectangle(
             Rect(indicator_x, indicator_y, tab_width, indicator_height),
@@ -405,8 +447,8 @@ class Tabs(Component):
         )
 
         # 渲染内容区域
-        if self._items and 0 <= self._active_index < len(self._items):
-            active_child = self._items[self._active_index].child
+        if self._items and 0 <= self._active_index_of() < len(self._items):
+            active_child = self._items[self._active_index_of()].child
             if active_child:
                 active_child.paint(context)
 
@@ -431,8 +473,8 @@ class Tabs(Component):
             return self
 
         # 内容区域
-        if self._items and 0 <= self._active_index < len(self._items):
-            active_child = self._items[self._active_index].child
+        if self._items and 0 <= self._active_index_of() < len(self._items):
+            active_child = self._items[self._active_index_of()].child
             if active_child and active_child.visible:
                 child_x = x - active_child.offset_x
                 child_y = y - active_child.offset_y

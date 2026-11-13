@@ -1,7 +1,7 @@
 """
-Dialog 对话框组件（单组件模型，O4.1）
+Modal 模态框组件（单组件模型，O4.1）
 
-遮罩由 Dialog 自身绘制，面板是它的子组件；浮层模式下 Dialog 本身就是
+遮罩由 Modal 自身绘制，面板是它的子组件；浮层模式下 Modal 本身就是
 ``"modal"`` 命名层里的条目（``layer=None`` 时内联渲染，无遮罩）。
 """
 
@@ -15,17 +15,17 @@ from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Close
-from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
+from ..enums import ButtonColor, MainAxisAlignment, MainAxisSize, ModalType
 from ..overlay.component import _AnimatedOverlayBase
 from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
 from ._type_style import icon_for_type
 
 
-class Dialog(_AnimatedOverlayBase):
+class Modal(_AnimatedOverlayBase):
     """
     对话框组件（单组件模型）
 
-    浮层模式（默认 ``layer="modal"``）：Dialog 自身是 modal 层条目，绘制全窗
+    浮层模式（默认 ``layer="modal"``）：Modal 自身是 modal 层条目，绘制全窗
     遮罩并把面板居中；点击遮罩 / ESC / 关闭按钮走组件内部处理。
     内联模式（显式 ``layer=None``）：只渲染面板，无遮罩、不进浮层栈。
 
@@ -37,37 +37,37 @@ class Dialog(_AnimatedOverlayBase):
     - 声明式开关 ``open=``（Signal getter 自动订阅）
     """
 
-    # 单组件模型（O4.1）：Dialog 自身以默认层 "modal" 采用；
+    # 单组件模型（O4.1）：Modal 自身以默认层 "modal" 采用；
     # 显式 ``layer=None`` 时内联渲染（O2.1）
     default_layer = "modal"
 
     # ── 声明式属性（reactive_attr）──
     close_on_esc = reactive_attr(default=True, invalidates=None)
 
-    # type/title/content/show_close_button/dialog_width/confirm_text/cancel_text 保留手写 property：
+    # type/title/content/closable/panel_width/ok_text/cancel_text 保留手写 property：
     # setter 触发 _build_dialog_content() 子组件重建；
-    # visible/close_on_click_mask/dialog_type 为代理 / 多字段联动
+    # visible/mask_closable/keyboard 为代理 / 多字段联动
 
-    #: 面板容器 / 面板内容（单组件模型：均为 Dialog 的子组件）
-    _dialog_container: Optional[Component]
-    _dialog_body: Optional[Component]
+    #: 面板容器 / 面板内容（单组件模型：均为 Modal 的子组件）
+    _modal_container: Optional[Component]
+    _modal_body: Optional[Component]
 
     def __init__(
         self,
         title: str = "",
         content: str = "",
         child: Optional[Component] = None,
-        type: Union[DialogType, str] = DialogType.INFO,
-        dialog_type: Optional[Union[DialogType, str]] = None,
-        close_on_click_mask: bool = False,
-        close_on_esc: bool = True,
-        show_close_button: bool = True,
-        dialog_width: Optional[int] = None,
-        on_confirm: Optional[Callable] = None,
+        type: Union[ModalType, str] = ModalType.INFO,
+        mask_closable: bool = False,
+        keyboard: bool = True,
+        closable: bool = True,
+        panel_width: Optional[int] = None,
+        on_ok: Optional[Callable] = None,
         on_cancel: Optional[Callable] = None,
-        on_close: Optional[Callable] = None,
-        confirm_text: str = "确定",
+        after_open_change: Optional[Callable[[bool], None]] = None,
+        ok_text: str = "确定",
         cancel_text: str = "取消",
+        open: bool = False,
         **kwargs,
     ):
         """
@@ -75,20 +75,20 @@ class Dialog(_AnimatedOverlayBase):
             title: 标题文字
             content: 内容文字
             child: 自定义内容组件，优先级高于 content
-            type: 对话框类型，可选值 INFO/SUCCESS/WARNING/ERROR/CONFIRM
-            dialog_type: 等价于 ``type``（旧别名，新代码用 ``type``），优先于 type
-            close_on_click_mask: 点击遮罩是否关闭
-            close_on_esc: 是否支持 ESC 键关闭
-            show_close_button: 是否显示关闭按钮
-            dialog_width: 对话框宽度，None 时使用 metrics 默认值
-            on_confirm: 确认按钮回调
-            on_cancel: 取消按钮回调
-            on_close: 关闭回调
-            confirm_text: 确认按钮文字
+            type: 模态框语义（info/success/warning/error/confirm/create）
+            mask_closable: 点击遮罩是否关闭
+            keyboard: 是否支持 ESC 键关闭
+            closable: 是否显示关闭按钮
+            panel_width: 面板宽度，None 时使用 metrics 默认值
+            on_ok: 确认按钮回调（接收 Event）
+            on_cancel: 取消/关闭/X/Esc/遮罩关闭请求回调（接收 Event；prevent_default 可阻止关闭）
+            after_open_change: 开合动画完成回调，接收 open 布尔值
+            ok_text: 确认按钮文字
             cancel_text: 取消按钮文字
+            open: 初始是否显示
         """
         if "width" in kwargs:
-            raise TypeError("Dialog(width=...) 已移除，请改用 dialog_width=...")
+            raise TypeError("Modal(width=...) 已移除，请改用 panel_width=...")
         # 例外（§11）：Component.__init__ 的 kwargs 循环会在 super() 期间触发
         # open setter（响应式绑定立即执行一次）；此时 _anim_ctrl/_on_close 尚未就绪，
         # 用就绪标记把初始赋值降级为「只记可见性」，挂载后再走 show/hide 语义。
@@ -99,49 +99,46 @@ class Dialog(_AnimatedOverlayBase):
         # 例外：type/title/content/show_close_button/dialog_width/confirm_text/cancel_text 的 setter
         # 均触发 _build_dialog_content()（依赖 _type/_title/_show_close_button 等字段已初始化），
         # init 阶段直接赋私有字段，末尾统一调用一次 _build_dialog_content()。
-        actual_type = dialog_type if dialog_type is not None else type
-        self._type = self.convert_enum(actual_type, DialogType)
+        self._type = self.convert_enum(type, ModalType)
         self._title = title
         self._content = content
-        self._show_close_button = show_close_button
-        self._close_on_click_mask = close_on_click_mask
-        self._dialog_width = dialog_width
-        self._confirm_text = confirm_text
+        self._closable = closable
+        self._mask_closable = mask_closable
+        self._panel_width = panel_width
+        self._ok_text = ok_text
         self._cancel_text = cancel_text
         self._custom_child = child
-        self._on_confirm = on_confirm
+        self._on_ok = on_ok
         self._on_cancel = on_cancel
-        self._on_close = on_close
+        self._after_open_change = after_open_change
 
-        self._dialog_container = None
-        self._dialog_body = None
+        self._modal_container = None
+        self._modal_body = None
 
         # property 参数走 setter（visible 由 _AnimatedOverlayBase 提供）
         self._visible = False
-        self.close_on_esc = close_on_esc
+        self.keyboard = keyboard
 
-        self._build_dialog_content()
-        # ESC 与遮罩点击（单组件模型：Dialog 自身即 modal 层条目）
+        self._build_modal_content()
+        # ESC 与遮罩点击（单组件模型：Modal 自身即 modal 层条目）
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self._dialog_ready = True
+        from ...core.reactive import is_reactive
+
+        if is_reactive(open):
+            self.open = open
+        elif open is True:
+            self.open = True
 
     @property
-    def type(self) -> DialogType:
+    def type(self) -> ModalType:
         return self._type
 
     @type.setter
-    def type(self, value: DialogType):
-        self._type = self.convert_enum(value, DialogType)
+    def type(self, value: ModalType):
+        self._type = self.convert_enum(value, ModalType)
         self._rebuild_modal()
-
-    @property
-    def dialog_type(self) -> DialogType:
-        return self._type
-
-    @dialog_type.setter
-    def dialog_type(self, value):
-        self.type = value
 
     @property
     def open(self) -> bool:
@@ -178,46 +175,46 @@ class Dialog(_AnimatedOverlayBase):
         self._rebuild_modal()
 
     @property
-    def close_on_click_mask(self) -> bool:
-        return self._close_on_click_mask
+    def mask_closable(self) -> bool:
+        return self._mask_closable
 
-    @close_on_click_mask.setter
-    def close_on_click_mask(self, value: bool):
-        self._close_on_click_mask = value
+    @mask_closable.setter
+    def mask_closable(self, value: bool):
+        self._mask_closable = value
         self.request_layout()
 
     @property
-    def show_close_button(self) -> bool:
-        return self._show_close_button
+    def closable(self) -> bool:
+        return self._closable
 
-    @show_close_button.setter
-    def show_close_button(self, value: bool):
-        self._show_close_button = value
+    @closable.setter
+    def closable(self, value: bool):
+        self._closable = value
         self._rebuild_modal()
 
     @property
-    def dialog_width(self) -> Optional[int]:
-        return self._dialog_width
+    def panel_width(self) -> Optional[int]:
+        return self._panel_width
 
-    @dialog_width.setter
-    def dialog_width(self, value: Optional[int]):
-        self._dialog_width = value
+    @panel_width.setter
+    def panel_width(self, value: Optional[int]):
+        self._panel_width = value
         self._rebuild_modal()
 
     @property
-    def effective_dialog_width(self) -> int:
-        """最终生效的对话框宽度（用户值优先于 metrics 默认值）。"""
-        if self._dialog_width is not None:
-            return self._dialog_width
+    def effective_panel_width(self) -> int:
+        """最终生效的面板宽度（用户值优先于 metrics 默认值）。"""
+        if self._panel_width is not None:
+            return self._panel_width
         return modal_metrics()["width"]
 
     @property
-    def confirm_text(self) -> str:
-        return self._confirm_text
+    def ok_text(self) -> str:
+        return self._ok_text
 
-    @confirm_text.setter
-    def confirm_text(self, value: str):
-        self._confirm_text = value
+    @ok_text.setter
+    def ok_text(self, value: str):
+        self._ok_text = value
         self._rebuild_modal()
 
     @property
@@ -229,7 +226,36 @@ class Dialog(_AnimatedOverlayBase):
         self._cancel_text = value
         self._rebuild_modal()
 
-    def _build_dialog_content(self):
+    @property
+    def on_ok(self) -> Optional[Callable]:
+        """确认按钮回调（接收 Event；可运行时替换/置 None）。"""
+        return self._on_ok
+
+    @on_ok.setter
+    def on_ok(self, value: Optional[Callable]):
+        self._on_ok = value
+
+    @property
+    def on_cancel(self) -> Optional[Callable]:
+        """取消请求回调（接收 Event；可运行时替换/置 None）。"""
+        return self._on_cancel
+
+    @on_cancel.setter
+    def on_cancel(self, value: Optional[Callable]):
+        # 取消回调是否为空决定 footer 是否出现取消按钮
+        self._on_cancel = value
+        self._rebuild_modal()
+
+    @property
+    def after_open_change(self) -> Optional[Callable[[bool], None]]:
+        """开合动画完成回调（接收 open 布尔值；可运行时替换/置 None）。"""
+        return self._after_open_change
+
+    @after_open_change.setter
+    def after_open_change(self, value: Optional[Callable[[bool], None]]):
+        self._after_open_change = value
+
+    def _build_modal_content(self):
         from ..display import Text
         from ..display.button import Button
         from ..layouts import Column, Row, SizedBox
@@ -245,16 +271,12 @@ class Dialog(_AnimatedOverlayBase):
             header_children.append(SizedBox(width=8))
 
         header_children.append(
-            Text(
-                text=self._title or "提示",
-                font_size=theme_manager.current_theme.font_size_lg,
-                bold=True,
-            )
+            Text(text=self._title or "提示", font_size=theme_manager.current_theme.font_size_lg, strong=True)
         )
 
         header = Row(children=header_children, spacing=0)
 
-        if self._show_close_button:
+        if self._closable:
             close_btn = Close(size=14, color=theme_manager.current_theme.text_tertiary, on_click=self._handle_close)
             header = Row(
                 children=[header, close_btn],
@@ -269,19 +291,14 @@ class Dialog(_AnimatedOverlayBase):
         if self._custom_child:
             children.append(self._custom_child)
         elif self._content:
-            content_text = Text(
-                text=self._content,
-                font_size=theme_manager.current_theme.font_size_base,
-                type=ComponentType.DEFAULT,
-                wrap=True,
-            )
+            content_text = Text(text=self._content, font_size=theme_manager.current_theme.font_size_base, wrap=True)
             children.append(content_text)
 
         children.append(SizedBox(height=16))
 
         footer_children: List[Component] = []
 
-        if self._type == DialogType.CONFIRM or self._on_cancel:
+        if self._type == ModalType.CONFIRM or self._on_cancel:
             footer_children.append(
                 Button(
                     text=self._cancel_text,
@@ -290,19 +307,20 @@ class Dialog(_AnimatedOverlayBase):
             )
             footer_children.append(SizedBox(width=8))
 
-        btn_type = ComponentType.PRIMARY
-        if self._type == DialogType.SUCCESS:
-            btn_type = ComponentType.SUCCESS
-        elif self._type == DialogType.WARNING:
-            btn_type = ComponentType.WARNING
-        elif self._type == DialogType.ERROR:
-            btn_type = ComponentType.ERROR
+        btn_color = ButtonColor.PRIMARY
+        if self._type == ModalType.SUCCESS:
+            btn_color = ButtonColor.SUCCESS
+        elif self._type == ModalType.WARNING:
+            btn_color = ButtonColor.WARNING
+        elif self._type == ModalType.ERROR:
+            btn_color = ButtonColor.DANGER
 
         footer_children.append(
             Button(
-                text=self._confirm_text,
-                type=btn_type,
-                on_click=self._handle_confirm,
+                text=self._ok_text,
+                color=btn_color,
+                variant="solid",
+                on_click=self._handle_ok,
             )
         )
 
@@ -313,8 +331,8 @@ class Dialog(_AnimatedOverlayBase):
         )
         children.append(footer)
 
-        old_container = self._dialog_container
-        self._dialog_body = Column(
+        old_container = self._modal_container
+        self._modal_body = Column(
             children=children,
             spacing=0,
             padding=20,
@@ -322,13 +340,13 @@ class Dialog(_AnimatedOverlayBase):
         )
 
         container = Container(
-            child=self._dialog_body,
-            width=self.effective_dialog_width,
+            child=self._modal_body,
+            width=self.effective_panel_width,
             color=theme_manager.current_theme.bg_elevated,
             border_radius=theme_manager.current_theme.border_radius,
         )
-        self._dialog_container = container
-        # 单组件模型（O4.1）：面板是 Dialog 的子组件，遮罩由 Dialog 自身绘制
+        self._modal_container = container
+        # 单组件模型（O4.1）：面板是 Modal 的子组件，遮罩由 Modal 自身绘制
         if old_container is not None and old_container is not container and old_container.parent is self:
             self.remove_child(old_container)
         if container.parent is not self:
@@ -341,14 +359,12 @@ class Dialog(_AnimatedOverlayBase):
         return self.effective_layer is None
 
     def _on_layer_changed(self):
-        # 层策略变化只影响遮罩/尺寸：请求重布局即可（条目由 adopt 换层处理）
-        if getattr(self, "_is_mounted", False):
-            self.request_layout()
+        super()._on_layer_changed()
 
     def _rebuild_modal(self):
         """重建对话框内容（属性/主题变化，方法名沿用）：保留显示状态。"""
         was_visible = self.visible
-        self._build_dialog_content()
+        self._build_modal_content()
         if was_visible and not self.visible:
             self.show()
         if getattr(self, "_is_mounted", False):
@@ -365,55 +381,52 @@ class Dialog(_AnimatedOverlayBase):
     def _on_theme_changed(self, theme_name: str):
         self._rebuild_modal()
 
-    def _on_show(self):
-        pass
+    def _on_animation_settled(self, is_open: bool):
+        if self._after_open_change is not None:
+            self._after_open_change(is_open)
 
-    def _on_hide(self):
-        """隐藏完成（含退出动画启动）时触发 on_close（与 0.7 控制器行为一致）。"""
-        if self._on_close:
-            self._on_close()
-
-    def _handle_confirm(self):
-        if self._on_confirm:
-            self._on_confirm()
+    def _handle_ok(self, event=None):
+        if self._on_ok:
+            self._on_ok(event)
         self.hide()
 
-    def _handle_cancel(self):
+    def _handle_cancel(self, event=None):
         if self._on_cancel:
-            self._on_cancel()
-        self.hide()
-
-    def _handle_close(self):
+            self._on_cancel(event)
+        if event is not None and event.is_handled:
+            return
         if self._visible:
             self.hide()
 
-    def _handle_mask_click(self):
-        if self._visible:
-            self.hide()
+    def _handle_close(self, event=None):
+        self._handle_cancel(event)
+
+    def _handle_mask_click(self, event=None):
+        self._handle_cancel(event)
 
     def _handle_mouse_down(self, event):
         """遮罩点击：面板内不消费（事件沿逻辑树冒泡）；遮罩消费并按配置关闭。"""
         if self._is_inline() or not hasattr(event, "mouse") or not event.mouse:
             return
-        container = self._dialog_container
+        container = self._modal_container
         if container is None:
             return
         if point_in_panel(container, event.local_x, event.local_y):
             return
-        if self._close_on_click_mask:
-            self._handle_mask_click()
+        if self._mask_closable:
+            self._handle_mask_click(event)
         event.stop_propagation()
 
     def _handle_key_down(self, event):
-        if self.close_on_esc and hasattr(event, "key") and event.key:
+        if self.keyboard and hasattr(event, "key") and event.key:
             if event.key.key_name == "Escape":
-                self._handle_cancel()
+                self._handle_cancel(event)
                 event.stop_propagation()
 
     # ==================== 布局 / 绘制 / 命中 ====================
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        container = self._dialog_container
+        container = self._modal_container
         if container is None or not self.visible:
             self.width = 0
             self.height = 0
@@ -444,7 +457,7 @@ class Dialog(_AnimatedOverlayBase):
                 child.paint(context)
 
     def find_component_at(self, x: float, y: float):
-        container = self._dialog_container
+        container = self._modal_container
         if not self.visible or container is None:
             return None
         local_x = x - container.offset_x
@@ -453,7 +466,7 @@ class Dialog(_AnimatedOverlayBase):
             return container.find_component_at(local_x, local_y)
         if point_in_panel(container, x, y):
             return container.find_component_at(local_x, local_y)
-        # 遮罩命中：返回 Dialog 自身，让遮罩点击/外点关闭由本组件处理
+        # 遮罩命中：返回 Modal 自身，让遮罩点击/外点关闭由本组件处理
         return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

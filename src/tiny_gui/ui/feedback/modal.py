@@ -1,5 +1,5 @@
 """
-Modal 模态遮罩组件（组合式架构）
+ModalMask 模态遮罩组件（组合式架构）
 提供全屏半透明遮罩层，阻止用户与底层内容交互
 作为 Dialog、Drawer 等覆盖层组件的基础
 """
@@ -16,12 +16,12 @@ from ..overlay.component import _AnimatedOverlayBase
 from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
 
 
-class Modal(_AnimatedOverlayBase):
+class ModalMask(_AnimatedOverlayBase):
     """
     模态遮罩组件
 
     组合式架构：
-    Modal
+    ModalMask
     └── _child (用户传入的内容组件，居中放置)
     （遮罩层由 Modal 自绘，因需要全屏覆盖 + 动态透明度）
 
@@ -38,16 +38,16 @@ class Modal(_AnimatedOverlayBase):
     - 默认放置到 ``modal`` 命名层（``OverlayComponent`` 惰性 adopt）
 
     用法：
-        modal = Modal(child=MyContent())
-        modal.show()
-        modal.hide()
+        mask = ModalMask(child=MyContent())
+        mask.show()
+        mask.hide()
 
     """
 
     default_layer = "modal"
 
     # ── 声明式属性（reactive_attr）──
-    close_on_click = reactive_attr(default=False, invalidates=None)
+    mask_closable = reactive_attr(default=False, invalidates=None)
     mask_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
     # visible/mask_opacity 保留手写 property：visible 代理动画状态，mask_opacity 含值钳制
@@ -55,38 +55,36 @@ class Modal(_AnimatedOverlayBase):
     def __init__(
         self,
         child: Optional[Component] = None,
-        close_on_click: bool = False,
+        mask_closable: bool = False,
         mask_color: Optional[Color] = None,
         mask_opacity: Optional[float] = None,
-        on_close: Optional[Callable] = None,
-        on_open: Optional[Callable] = None,
-        on_click_mask: Optional[Callable] = None,
+        on_mask_click: Optional[Callable] = None,
+        after_open_change: Optional[Callable[[bool], None]] = None,
+        open: bool = False,
         **kwargs,
     ):
         """
         Args:
             child: 子组件
-            close_on_click: 点击遮罩是否关闭
+            mask_closable: 点击遮罩是否关闭
             mask_color: 遮罩颜色（None 时使用主题 bg_mask，antd colorBgMask）
             mask_opacity: 遮罩透明度，None 使用默认值 0.5
-            on_close: 关闭回调
-            on_open: 打开回调
-            on_click_mask: 点击遮罩回调，优先级高于 close_on_click
+            on_mask_click: 点击遮罩回调（接收 Event；prevent_default 可阻止自动关闭）
+            after_open_change: 开合动画完成回调，接收 open 布尔值
+            open: 初始是否显示
         """
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._child = child
-        self._on_close = on_close
-        self._on_open = on_open
-        self._on_click_mask = on_click_mask
+        self._on_mask_click = on_mask_click
+        self._after_open_change = after_open_change
 
         # 淡入淡出动画（_anim_ctrl / _anim_tween）由 _AnimatedOverlayBase 创建
 
         # property 参数走 setter
         # Modal 默认不可见（覆盖基类 _visible = True）
-        self.visible = False
-        self.close_on_click = close_on_click
+        self.mask_closable = mask_closable
         # mask_opacity setter 有 max/min 钳制，传参时处理 None 默认值
         self.mask_opacity = mask_opacity if mask_opacity is not None else 0.5
         self.mask_color = mask_color
@@ -95,14 +93,36 @@ class Modal(_AnimatedOverlayBase):
             self.add_child(child)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        from ...core.reactive import is_reactive
 
-    def _on_show(self):
-        if self._on_open is not None:
-            self._on_open()
+        if is_reactive(open):
+            self.open = open
+        elif open is True:
+            self.show()
+        elif open is False:
+            self._visible = False
 
-    def _on_hide(self):
-        if self._on_close is not None:
-            self._on_close()
+    def _on_animation_settled(self, is_open: bool):
+        if self._after_open_change is not None:
+            self._after_open_change(is_open)
+
+    @property
+    def on_mask_click(self) -> Optional[Callable]:
+        """遮罩点击回调（接收 Event；可运行时替换/置 None）。"""
+        return self._on_mask_click
+
+    @on_mask_click.setter
+    def on_mask_click(self, value: Optional[Callable]):
+        self._on_mask_click = value
+
+    @property
+    def after_open_change(self) -> Optional[Callable[[bool], None]]:
+        """开合动画完成回调（接收 open 布尔值；可运行时替换/置 None）。"""
+        return self._after_open_change
+
+    @after_open_change.setter
+    def after_open_change(self, value: Optional[Callable[[bool], None]]):
+        self._after_open_change = value
 
     @property
     def mask_opacity(self) -> float:
@@ -129,15 +149,11 @@ class Modal(_AnimatedOverlayBase):
             # 内部点击可被页面 handler 捕获，O1.4）
             return
 
-        if not self.close_on_click:
-            # 遮罩点击：屏障消费事件（不穿透到下层/声明者）
-            event.stop_propagation()
-            return
-
-        if self._on_click_mask is not None:
-            self._on_click_mask()
-        else:
+        if self._on_mask_click is not None:
+            self._on_mask_click(event)
+        elif not event.is_handled and self.mask_closable:
             self.hide()
+        # 遮罩点击：屏障消费事件（不穿透到下层/声明者）
         event.stop_propagation()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:

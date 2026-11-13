@@ -326,19 +326,20 @@ class Component:
             **kwargs: 基类参数，支持：
                 - key: 组件标识键
                 - id: 组件标识字符串
-                - on_click: 点击事件回调
-                - on_hover_enter: 鼠标移入事件回调
-                - on_hover_leave: 鼠标移出事件回调
-                - on_key_down: 键盘按下事件回调
-                - on_key_up: 键盘释放事件回调
-                - on_mouse_down: 鼠标按下事件回调
-                - on_mouse_up: 鼠标释放事件回调
-                - on_mouse_move: 鼠标移动事件回调
-                - on_mouse_wheel: 鼠标滚轮事件回调
-                - on_double_click: 双击事件回调
-                - on_context_menu: 右键菜单事件回调
-                - on_focus: 获得焦点事件回调
-                - on_blur: 失去焦点事件回调
+                - disabled: 是否禁用（默认 False）
+                - on_click: 点击事件回调（接收 Event）
+                - on_hover_enter: 鼠标移入事件回调（接收 Event）
+                - on_hover_leave: 鼠标移出事件回调（接收 Event）
+                - on_key_down: 键盘按下事件回调（接收 Event）
+                - on_key_up: 键盘释放事件回调（接收 Event）
+                - on_mouse_down: 鼠标按下事件回调（接收 Event）
+                - on_mouse_up: 鼠标释放事件回调（接收 Event）
+                - on_mouse_move: 鼠标移动事件回调（接收 Event）
+                - on_mouse_wheel: 鼠标滚轮事件回调（接收 Event）
+                - on_double_click: 双击事件回调（接收 Event）
+                - on_context_menu: 右键菜单事件回调（接收 Event）
+                - on_focus: 获得焦点事件回调（接收 Event）
+                - on_blur: 失去焦点事件回调（接收 Event）
         """
         # 响应式属性绑定：{prop_name: ReactiveBinding(cleanup, getter)}
         self._reactive_bindings: Dict[str, ReactiveBinding] = {}
@@ -368,7 +369,7 @@ class Component:
         self.width: float = 0
         self.height: float = 0
         self._visible = True
-        self._enabled = True
+        self._disabled = False
         # 首选尺寸：None 表示自适应（由子组件/约束决定），数值表示固定尺寸
         self._preferred_width: Optional[float] = None
         self._preferred_height: Optional[float] = None
@@ -395,8 +396,10 @@ class Component:
             key_arg = Key(str(key_arg))
         self._key: Optional[Key] = key_arg
 
+        # 便捷回调统一在下方按固定名单接入；其余未知 on_* 参数不得静默吞掉
+        known_callback_attrs = {attr for attr, _ in self._CONVENIENCE_EVENT_HANDLERS}
         for prop_name, value in kwargs.items():
-            if prop_name.startswith("on_") or prop_name in ("id", "key"):
+            if prop_name in ("id", "key") or prop_name in known_callback_attrs:
                 continue
             # property（含包装 setter）与 reactive_attr 共用同一识别通道（T4.5）
             if get_attr_setter(type(self), prop_name) is None:
@@ -433,13 +436,24 @@ class Component:
 
     @property
     def enabled(self) -> bool:
-        return self._enabled
+        """只读查询：组件是否启用（``not disabled``）。
 
-    @enabled.setter
-    def enabled(self, value: bool):
-        if self._enabled == value:
+        公开的禁用状态源是 ``disabled``（与 Ant Design 一致）；``enabled``
+        仅供内部/测试读取，禁止赋值（构造参数同样使用 ``disabled=``）。
+        """
+        return not self._disabled
+
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一的公开禁用状态源，默认 False）。"""
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        value = bool(value)
+        if self._disabled == value:
             return
-        self._enabled = value
+        self._disabled = value
         self.request_repaint()
 
     @property
@@ -1063,18 +1077,13 @@ class Component:
         if isinstance(value, enum_class):
             return value
         if isinstance(value, str):
-            try:
-                return enum_class(value)
-            except (ValueError, AttributeError):
-                pass
-            try:
-                return enum_class(value.lower())
-            except (ValueError, AttributeError):
-                pass
-            try:
-                return enum_class(value.lower().replace("-", "_"))
-            except (ValueError, AttributeError):
-                pass
+            # 统一容错：大小写、kebab-case、snake_case 与 camelCase 视为等价
+            # （AntD 字面值如 ``topRight`` 与 Python 常用 ``top_right`` 均可）
+            normalized = value.strip().replace("-", "").replace("_", "").lower()
+            for member in enum_class:
+                candidate = str(member.value).replace("-", "").replace("_", "").lower()
+                if candidate == normalized or member.name.lower() == normalized:
+                    return member
         valid_values = [e.value for e in enum_class]
         raise ValueError(f"'{value}' 不是有效的 {enum_class.__name__} 值。 可用值: {valid_values}")
 
@@ -1436,40 +1445,42 @@ class Component:
                 except Exception as e:
                     logger.error("Error in event handler for %s: %s", type(self).__name__, e)
 
-    #: 便捷事件回调注册表：(回调属性名, 事件类型, 是否把事件对象传给回调)
+    #: 便捷事件回调注册表：(回调属性名, 事件类型)
+    #: 所有便捷回调统一接收原生 ``Event``；业务回调（on_change 等）载荷由各组件定义。
     _CONVENIENCE_EVENT_HANDLERS = (
-        ("on_click", EventType.MOUSE_CLICK, False),
-        ("on_hover_enter", EventType.MOUSE_ENTER, False),
-        ("on_hover_leave", EventType.MOUSE_LEAVE, False),
-        ("on_key_down", EventType.KEY_DOWN, True),
-        ("on_key_up", EventType.KEY_UP, True),
-        ("on_focus", EventType.FOCUS_IN, False),
-        ("on_blur", EventType.FOCUS_OUT, False),
-        ("on_mouse_down", EventType.MOUSE_DOWN, True),
-        ("on_mouse_up", EventType.MOUSE_UP, True),
-        ("on_mouse_move", EventType.MOUSE_MOVE, True),
-        ("on_mouse_wheel", EventType.MOUSE_WHEEL, True),
-        ("on_double_click", EventType.MOUSE_DOUBLE_CLICK, True),
-        ("on_context_menu", EventType.CONTEXT_MENU, True),
+        ("on_click", EventType.MOUSE_CLICK),
+        ("on_hover_enter", EventType.MOUSE_ENTER),
+        ("on_hover_leave", EventType.MOUSE_LEAVE),
+        ("on_key_down", EventType.KEY_DOWN),
+        ("on_key_up", EventType.KEY_UP),
+        ("on_focus", EventType.FOCUS_IN),
+        ("on_blur", EventType.FOCUS_OUT),
+        ("on_mouse_down", EventType.MOUSE_DOWN),
+        ("on_mouse_up", EventType.MOUSE_UP),
+        ("on_mouse_move", EventType.MOUSE_MOVE),
+        ("on_mouse_wheel", EventType.MOUSE_WHEEL),
+        ("on_double_click", EventType.MOUSE_DOUBLE_CLICK),
+        ("on_context_menu", EventType.CONTEXT_MENU),
     )
 
     def _auto_register_convenience_callbacks(self):
-        """按注册表把构造参数回调接入事件系统（禁用时不再触发）。"""
-        for attr, event_type, receives_event in self._CONVENIENCE_EVENT_HANDLERS:
-            if getattr(self, attr):
-                self.on(event_type, self._make_convenience_handler(attr, receives_event))
+        """把便捷事件回调接入事件系统。
 
-    def _make_convenience_handler(self, attr: str, receives_event: bool):
+        无论构造时回调是否为 None 都注册转发器：回调可在运行期赋值、替换或
+        重置为 None（始终读取当前属性值）；禁用状态统一由 ``disabled`` 判定。
+        """
+        for attr, event_type in self._CONVENIENCE_EVENT_HANDLERS:
+            self.on(event_type, self._make_convenience_handler(attr))
+
+    def _make_convenience_handler(self, attr: str):
         def handler(event):
-            if not self._enabled:
+            if self._disabled:
                 return
-            callback = getattr(self, attr)
+            callback = getattr(self, attr, None)
             if callback:
-                if receives_event:
-                    callback(event)
-                else:
-                    callback()
+                callback(event)
 
+        setattr(handler, "_is_convenience_handler", True)
         return handler
 
     def on(

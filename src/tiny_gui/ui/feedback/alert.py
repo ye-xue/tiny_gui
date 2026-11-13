@@ -13,16 +13,16 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
-from ..enums import ComponentType
+from ..enums import AlertType
 from ..layouts import Column, Container, Expanded, Row, SizedBox
 
 # Alert 只支持 success / warning / error / info 四种语义；
 # PRIMARY 与 DEFAULT 一样回退 info（保持历史行为）。
 _TYPE_ICON = {
-    ComponentType.SUCCESS: CheckCircle,
-    ComponentType.WARNING: ExclamationCircle,
-    ComponentType.ERROR: CloseCircle,
-    ComponentType.INFO: InfoCircle,
+    AlertType.SUCCESS: CheckCircle,
+    AlertType.WARNING: ExclamationCircle,
+    AlertType.ERROR: CloseCircle,
+    AlertType.INFO: InfoCircle,
 }
 
 
@@ -38,7 +38,7 @@ class Alert(Component):
             ├── SizedBox
             ├── Expanded(Column
             │       ├── Text(title, bold)
-            │       └── Text(message)
+            │       └── Text(description)
             │   )
             └── Close 按钮 (closable 时)
 
@@ -49,8 +49,8 @@ class Alert(Component):
     - 支持居中显示
 
     用法：
-        Alert(title="成功", message="操作已完成", type=ComponentType.SUCCESS)
-        Alert(title="警告", message="请注意风险", type=ComponentType.WARNING, closable=True)
+        Alert(title="成功", description="操作已完成", type=AlertType.SUCCESS)
+        Alert(title="警告", description="请注意风险", type=AlertType.WARNING, closable=True)
 
     """
 
@@ -59,9 +59,9 @@ class Alert(Component):
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
     # type/title/message/closable/show_icon 保留手写 property：setter 触发 _rebuild() 子组件重建
-    _type: ComponentType
+    _type: AlertType
     _title: str
-    _message: str
+    _description: str
     _closable: bool
     _show_icon: bool
 
@@ -87,30 +87,30 @@ class Alert(Component):
         self._rebuild()
 
     @property
-    def message(self) -> str:
-        return self._message
+    def description(self) -> str:
+        return self._description
 
-    @message.setter
-    def message(self, value: str):
-        if self._message == value:
+    @description.setter
+    def description(self, value: str):
+        if self._description == value:
             return
-        self._message = value
+        self._description = value
         self._rebuild()
 
     @property
-    def type(self) -> ComponentType:
+    def type(self) -> AlertType:
         return self._type
 
     @type.setter
     def type(self, value):
-        converted = self.convert_enum(value, ComponentType)
+        converted = self.convert_enum(value, AlertType)
         if self._type == converted:
             return
         self._type = converted
         self._rebuild()
 
     @property
-    def alert_type(self) -> ComponentType:
+    def alert_type(self) -> AlertType:
         return self._type
 
     @alert_type.setter
@@ -139,13 +139,22 @@ class Alert(Component):
         self._show_icon = value
         self._rebuild()
 
+    @property
+    def on_close(self) -> Optional[Callable]:
+        """关闭回调（接收 Event；``event.prevent_default()`` 可阻止关闭）。"""
+        return self._on_close
+
+    @on_close.setter
+    def on_close(self, value: Optional[Callable]):
+        self._on_close = value
+
     def __init__(
         self,
         title: str = "",
-        message: str = "",
-        type: Union[ComponentType, str] = ComponentType.DEFAULT,
+        description: str = "",
+        type: Union[AlertType, str] = AlertType.INFO,
         closable: bool = False,
-        show_icon: bool = True,
+        show_icon: bool = False,
         center: bool = False,
         on_close: Optional[Callable] = None,
         color: Optional[Color] = None,
@@ -154,10 +163,10 @@ class Alert(Component):
         """
         Args:
             title: 标题文字
-            message: 描述信息
+            description: 描述信息
             type: 类型，可选值 DEFAULT/SUCCESS/WARNING/ERROR/INFO
             closable: 是否显示关闭按钮
-            show_icon: 是否显示图标
+            show_icon: 是否显示图标（默认 False）
             center: 是否居中显示
             on_close: 关闭回调，None 表示无回调
             color: 自定义图标/标题颜色（Color 对象），None 使用 type 默认颜色
@@ -167,10 +176,10 @@ class Alert(Component):
         # 例外：type/closable/show_icon 的 setter 均触发 _rebuild()（依赖多字段已初始化）。
         # init 阶段直接赋私有字段，末尾统一调用一次 _rebuild()。
         self._root: Optional[Container] = None
-        self._type = self.convert_enum(type, ComponentType)
+        self._type = self.convert_enum(type, AlertType)
         self._on_close = on_close
         self._title = title
-        self._message = message
+        self._description = description
         self._closable = closable
         self._show_icon = show_icon
 
@@ -196,10 +205,12 @@ class Alert(Component):
         colors = self._get_type_colors()
         return cast(Color, colors["title"])
 
-    def _handle_close(self):
-        self.visible = False
+    def _handle_close(self, event=None):
         if self._on_close is not None:
-            self._on_close()
+            self._on_close(event)
+        if event is not None and event.is_handled:
+            return
+        self.visible = False
 
     def _rebuild(self):
         colors = self._get_colors()
@@ -215,18 +226,10 @@ class Alert(Component):
 
         column_children: List[Component] = []
         if self._title:
-            title_text = Text(
-                text=self._title,
-                font_size=theme.font_size_base,
-                bold=True,
-            )
+            title_text = Text(text=self._title, font_size=theme.font_size_base, strong=True)
             column_children.append(title_text)
-        if self._message:
-            msg_text = Text(
-                text=self._message,
-                font_size=theme.font_size_sm,
-                type="default",
-            )
+        if self._description:
+            msg_text = Text(text=self._description, font_size=theme.font_size_sm)
             column_children.append(msg_text)
 
         content_column = Column(
@@ -277,7 +280,7 @@ class Alert(Component):
         h = padding["padding_v"]
         if self._title:
             h += theme.font_size_base + theme.spacing_xxs
-        if self._message:
+        if self._description:
             h += theme.font_size_sm + theme.spacing_xxs
         h += padding["padding_v"]
         return (400, float(max(h, 36)))

@@ -436,7 +436,7 @@ def _make_icon_grid(class_names, icon_size=18, spacing=4):
                     children=[
                         fn(size=icon_size, color=Color.from_hex("#333333")),
                         SizedBox(height=2),
-                        Text(text=name, font_size=10, type="info"),
+                        Text(text=name, font_size=10, color="info"),
                     ],
                     spacing=0,
                 )
@@ -446,7 +446,7 @@ def _make_icon_grid(class_names, icon_size=18, spacing=4):
 
 def _section(title, icons):
     return [
-        Text(text=title, font_size=18, bold=True),
+        Text(text=title, font_size=18, strong=True),
         SizedBox(height=10),
         _make_icon_grid(icons),
         SizedBox(height=25),
@@ -458,13 +458,9 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="Ant Design Outlined 图标库", font_size=24, bold=True),
+            Text(text="Ant Design Outlined 图标库", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text=f"共 {icon_count} 个线框风格图标  |  基于 @ant-design/icons-svg",
-                type="info",
-                font_size=14,
-            ),
+            Text(text=f"共 {icon_count} 个线框风格图标  |  基于 @ant-design/icons-svg", color="info", font_size=14),
             SizedBox(height=20),
         ]
         + _section(f"1  方向性图标 ({len(DIRECTIONAL)} 个)", DIRECTIONAL)

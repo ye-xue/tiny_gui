@@ -3,12 +3,11 @@
 数据 / 交互 / 渲染行为分别位于 ``data`` / ``interaction`` / ``render`` 子包；
 本模块只保留主类，不承担包级 re-export。
 
-当前不支持的能力（VT17 明确标注，本轮不扩范围）：
-- ``frozen_row_count``：冻结数据行未实现，传非 0 会打 warning 并强制置 0；
+当前不支持的能力（明确标注，本轮不扩范围）：
 - 多级分组表头：仅支持 2 级（分组行 + 列标题行），更深嵌套钳制到 2 级。
 
 列筛选：``filterable`` 列在表头显示筛选图标，点击打开 ``FilterDropdown``
-（有 ``filter_options`` 时选项单选，否则包含匹配输入）；也可直接调用
+（有 ``filters`` 时选项单选，否则包含匹配输入）；也可直接调用
 ``set_filter`` / ``clear_filter``。
 """
 
@@ -16,7 +15,6 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, cast
 
 from ....core import Color
 from ....core.events import EventType
-from ....core.logger import logger
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
 from ...enums import ScrollbarMode, TableSelectMode, TableWidthMode
@@ -43,7 +41,7 @@ from .render.theme_cache import ThemeCacheMixin
 # ===== VirtualTable =====
 
 
-class VirtualTable(
+class Table(
     ThemeCacheMixin,
     VirtualTableDataMixin,
     VirtualTableSortMixin,
@@ -74,7 +72,7 @@ class VirtualTable(
     def __init__(
         self,
         columns: Optional[List[TableColumn]] = None,
-        records: Optional[List[Dict]] = None,
+        data_source: Optional[List[Dict]] = None,
         row_count: Optional[int] = None,
         row_builder: Optional[Callable[[int], Dict]] = None,
         stripe: bool = True,
@@ -82,16 +80,15 @@ class VirtualTable(
         row_height: float = 40,
         header_height: float = 44,
         default_column_width: float = 120,
-        row_key: str = "",
+        row_key: Optional[str] = "key",
         empty_tip: Optional[Union[str, Dict]] = None,
         tooltip_enabled: bool = True,
         on_row_click: Optional[Callable[[int, Dict], None]] = None,
-        on_sort: Optional[Callable[[str, str], None]] = None,
+        on_change: Optional[Callable] = None,
         on_select: Optional[Callable[[Any], None]] = None,
         on_cell_click: Optional[Callable[[int, int, Any], None]] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         frozen_col_count: int = 0,
-        frozen_row_count: int = 0,
         width_mode: Union[TableWidthMode, str] = TableWidthMode.FIXED,
         select_mode: Union[TableSelectMode, str] = TableSelectMode.NONE,
         multiple_sort: bool = False,
@@ -105,25 +102,23 @@ class VirtualTable(
 
         Args:
             columns: 列定义列表（TableColumn 列表）
-            records: 数据行（普通 dict 列表 / Signal getter）
-            row_count: 数据行总数，与 records 二选一（延迟构建模式）
+            data_source: 数据行（普通 dict 列表 / Signal getter）
+            row_count: 数据行总数，与 data_source 二选一（延迟构建模式）
             row_builder: 行数据构建器，接收索引返回字典
             stripe: 是否显示斑马纹
             border: 是否显示边框
             row_height: 行高
             header_height: 表头高度
             default_column_width: 默认列宽（列未指定 width 时使用）
-            row_key: 行唯一键字段名，为空则使用索引作为 key；重排/增删数据时
-                     必须提供稳定 row_key，否则选择态会在数据替换时被清空（VT13）
+            row_key: 行唯一键字段名，默认 "key"；显式 None 才使用索引身份（不稳定）
             empty_tip: 空数据提示，可为字符串或 {'text': str, 'icon': str}
             tooltip_enabled: 是否启用单元格超长省略提示
             on_row_click: 行点击回调 (row_idx, row_data)
-            on_sort: 排序回调 (field, order)
+            on_change: 用户排序/筛选后统一回调 (pagination, filters, sorter, extra)
             on_select: 选择变更回调 (selected_info)
             on_cell_click: 单元格点击回调 (row_idx, col_idx, cell_value)
             scrollbar_mode: 滚动条模式
             frozen_col_count: 冻结列数（左侧固定列数）
-            frozen_row_count: 冻结行数（未实现，非 0 会强制置 0，见模块文档「当前不支持的能力」）
             width_mode: 容器级列宽模式 fixed/adaptive/auto
             select_mode: 选择模式 none/cell/row/multi_row
             multiple_sort: 是否支持多列排序
@@ -150,9 +145,6 @@ class VirtualTable(
         self._selected_cells: Set[Tuple[Any, int]] = set()
         self._col_widths_cache = None
         self._frozen_col_count = frozen_col_count
-        if frozen_row_count > 0:
-            logger.warning("frozen_row_count 暂未实现，已自动置为 0")
-        self._frozen_row_count = 0  # 强制为 0（暂未实现）
         self._width_mode = self.convert_enum(width_mode, TableWidthMode)
         self._select_mode = self.convert_enum(select_mode, TableSelectMode)
         self._multiple_sort = multiple_sort
@@ -195,7 +187,7 @@ class VirtualTable(
         self._measure_dpi_scale = 1.0  # VT16：DPI 变化时失效文本测量缓存
         # VTable 新增属性
         self._default_column_width = default_column_width
-        self._row_key = row_key or ""
+        self._row_key = row_key
         self._empty_tip = empty_tip
         self._tooltip_enabled = tooltip_enabled
         self._manual_widths: Dict[str, float] = {}  # 手动调整后的列宽 {col_key: width}
@@ -260,11 +252,11 @@ class VirtualTable(
 
         self.columns = columns or []
 
-        # 数据初始化: records 优先（支持 Signal getter / 普通 list），
+        # 数据初始化: data_source 优先（支持 Signal getter / 普通 list），
         # 其次 row_count + row_builder 懒构建模式
         self._row_count = 0  # _set_data 依赖，先初始化
-        if records is not None:
-            self.records = records
+        if data_source is not None:
+            self.data_source = data_source
         elif row_count is not None:
             self._data = []
             self._row_count = row_count
@@ -279,7 +271,7 @@ class VirtualTable(
         self.row_height = row_height
         self.header_height = header_height
         self._on_row_click = on_row_click
-        self._on_sort = on_sort
+        self._on_change = on_change
         self._on_select = on_select
         self._on_cell_click = on_cell_click
 
@@ -295,6 +287,28 @@ class VirtualTable(
         # 滚轮由 _VirtualScrollContainer 统一注册 _handle_mouse_wheel_event（VT3）：
         # 包装器完成 MouseInputEvent 类型检查 + hit_test 后动态分派到本类覆盖的
         # _handle_mouse_wheel，此处不得重复注册，否则一次滚轮会走两遍（80 而非 40）。
+
+    @property
+    def on_change(self):
+        """用户排序/筛选后的统一回调（可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value):
+        self._on_change = value
+
+    def _emit_table_change(self, action: str):
+        if self._on_change is None:
+            return
+        col_map = {col.key: col for col in self._columns}
+        filters: Dict[str, List] = {}
+        for column_key, filter_value in self._filter_states.items():
+            col = col_map.get(column_key)
+            field = col.data_index if col is not None else column_key
+            filters[field] = [filter_value]
+        sorter_items = self.sort_state
+        sorter: Any = None if not sorter_items else (sorter_items[0] if len(sorter_items) == 1 else sorter_items)
+        self._on_change(None, filters, sorter, {"action": action})
 
     def _reset_interaction_state(self):
         """卸载 / 重挂载时重置所有瞬时交互状态（VT15）。

@@ -16,7 +16,6 @@ from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import (
-    CheckState,
     ComponentSize,
     CrossAxisAlignment,
     MainAxisAlignment,
@@ -31,8 +30,8 @@ class CheckboxGroup(Column):
 
     用法：
         group = CheckboxGroup(value=["a"], children=[
-            Checkbox(label="选项A", value="a"),
-            Checkbox(label="选项B", value="b"),
+            Checkbox(text="选项A", value="a"),
+            Checkbox(text="选项B", value="b"),
         ])
 
         # 获取当前选中值列表（按子项顺序）
@@ -100,7 +99,7 @@ class CheckboxGroup(Column):
 
         all_children: List[Component] = list(children) if children else []
         if show_select_all:
-            self._select_all = Checkbox(label=select_all_label, on_change=self._on_select_all_change)
+            self._select_all = Checkbox(text=select_all_label, on_change=self._on_select_all_change)
             all_children.insert(0, self._select_all)
 
         super().__init__(
@@ -132,13 +131,25 @@ class CheckboxGroup(Column):
 
     @value.setter
     def value(self, val: Optional[List[str]]):
+        """程序化设置选中值：同步子项，不触发用户变化回调。"""
         new_value = list(val) if val is not None else []
         if self._group_value == new_value:
             return
         self._group_value = new_value
         self._sync_children()
+
+    @property
+    def on_change(self) -> Optional[Callable[[List[str]], None]]:
+        """选中值变化回调（仅用户操作触发；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[List[str]], None]]):
+        self._on_change = value
+
+    def _emit_change(self):
         if self._on_change is not None:
-            self._on_change(list(new_value))
+            self._on_change(list(self._group_value))
 
     @property
     def size(self) -> Optional[ComponentSize]:
@@ -196,26 +207,33 @@ class CheckboxGroup(Column):
         self._sync_select_all_state()
 
     def _sync_select_all_state(self):
-        """按当前选中数量更新托管全选复选框的三态。"""
+        """按当前选中数量更新托管全选复选框的三态（两个独立布尔值）。"""
         if self._select_all is None:
             return
         count = self._checked_count()
         total = len(self._value_children())
-        if total > 0 and count == total:
-            self._select_all.check_state = CheckState.CHECKED
-        elif count > 0:
-            self._select_all.check_state = CheckState.INDETERMINATE
-        else:
-            self._select_all.check_state = CheckState.UNCHECKED
+        self._select_all.checked = total > 0 and count == total
+        self._select_all.indeterminate = 0 < count < total
 
     def _on_checkbox_toggle(self, child: "Checkbox"):
-        """由子 Checkbox 点击切换时调用（托管全选复选框由其自身回调处理）。"""
+        """由子 Checkbox 用户点击切换时调用（仅此处触发用户变化回调）。"""
         if child is self._select_all:
             return
-        self.value = [c.value for c in self._value_children() if c.checked]
+        new_value = [c.value for c in self._value_children() if c.checked]
+        if new_value == self._group_value:
+            return
+        self._group_value = new_value
+        self._sync_select_all_state()
+        self._emit_change()
 
     def _on_select_all_change(self, checked: bool):
-        self.check_all = checked
+        """托管全选复选框用户点击：批量同步子项并按新组值通知一次。"""
+        new_value = [c.value for c in self._value_children()] if checked else []
+        if new_value == self._group_value:
+            return
+        self._group_value = new_value
+        self._sync_children()
+        self._emit_change()
 
     def add_child(self, child: Component):
         super().add_child(child)
@@ -247,57 +265,46 @@ class Checkbox(Component):
     - 作为 CheckboxGroup 直接子组件时，value 参与组值管理，样式可继承组级配置
 
     用法：
-        checkbox = Checkbox(label="同意协议", on_change=lambda v: print(v))
-        checkbox = Checkbox(checked=True, label="默认选中")
-        checkbox = Checkbox(indeterminate=True, label="半选状态")
+        checkbox = Checkbox(text="同意协议", on_change=lambda v: print(v))
+        checkbox = Checkbox(checked=True, text="默认选中")
+        checkbox = Checkbox(indeterminate=True, text="半选状态")
 
         # 配合 CheckboxGroup（推荐）
         CheckboxGroup(value=["a"], children=[
-            Checkbox(label="选项A", value="a"),
-            Checkbox(label="选项B", value="b"),
+            Checkbox(text="选项A", value="a"),
+            Checkbox(text="选项B", value="b"),
         ])
     """
 
     # ── 声明式属性（reactive_attr）──
-    check_state = reactive_attr(default=CheckState.UNCHECKED, invalidates="repaint", enum=CheckState)
-    label = reactive_attr(default="", invalidates="layout")
+    checked = reactive_attr(default=False, invalidates="repaint")
+    indeterminate = reactive_attr(default=False, invalidates="repaint")
+    text = reactive_attr(default="", invalidates="layout")
     value = reactive_attr(default="", invalidates="repaint")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     box_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
-    # checked / indeterminate 保留手写 property：check_state 的布尔视图
     # size 保留手写 property：Optional 枚举（None = 从 CheckboxGroup 继承）
     _size: Optional[ComponentSize]
 
     @property
-    def checked(self) -> bool:
-        return self.check_state == CheckState.CHECKED
+    def on_change(self) -> Optional[Callable[[bool], None]]:
+        """选中状态变化回调（用户操作触发；可运行时替换/置 None）。"""
+        return self._on_change
 
-    @checked.setter
-    def checked(self, value: bool):
-        self.check_state = CheckState.CHECKED if value else CheckState.UNCHECKED
-
-    @property
-    def indeterminate(self) -> bool:
-        return self.check_state == CheckState.INDETERMINATE
-
-    @indeterminate.setter
-    def indeterminate(self, value: bool):
-        if value:
-            self.check_state = CheckState.INDETERMINATE
-        elif self.check_state == CheckState.INDETERMINATE:
-            self.check_state = CheckState.UNCHECKED
-        self.request_repaint()
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[bool], None]]):
+        self._on_change = value
 
     def __init__(
         self,
-        label: str = "",
+        text: str = "",
         value: Optional[str] = None,
         checked: bool = False,
         indeterminate: bool = False,
         on_change: Optional[Callable[[bool], None]] = None,
-        enabled: bool = True,
+        disabled: bool = False,
         color: Optional[Color] = None,
         size: Optional[Union[ComponentSize, str]] = None,
         box_size: Optional[int] = None,
@@ -306,14 +313,14 @@ class Checkbox(Component):
     ):
         """
         Args:
-            label: 标签文本
-            value: 选项值（None 时使用 label；作为 CheckboxGroup 子项时用于标识选中项）
+            text: 标签文本
+            value: 选项值（None 时使用 text；作为 CheckboxGroup 子项时用于标识选中项）
             checked: 是否选中
-            indeterminate: 是否半选状态
-            on_change: 选中状态变化回调，参数为当前是否选中
-            enabled: 是否启用
+            indeterminate: 是否半选状态（与 checked 相互独立）
+            on_change: 选中状态变化回调，参数为当前是否选中（仅用户操作触发）
+            disabled: 是否禁用
             color: 主色（None 时从 CheckboxGroup 或主题 primary 继承）
-            size: 组件尺寸（ComponentSize 或字符串 small/default/large；None 时从 CheckboxGroup 继承或 DEFAULT 档）
+            size: 组件尺寸（ComponentSize 或字符串 small/medium/large；None 时从 CheckboxGroup 继承或 medium 档）
             box_size: 复选框方框尺寸（None 时按 size 档位取主题值；组级 box_size 优先于档位）
             font_size: 标签字体大小（None 时按 size 档位取主题值；组级 font_size 优先于档位）
         """
@@ -327,14 +334,12 @@ class Checkbox(Component):
         # super 后、首次 setter 赋值前初始化（None = 从 CheckboxGroup 继承）
         self._size = None
 
-        # property/descriptor 参数走 setter
-        if indeterminate:
-            self.check_state = self.convert_enum("indeterminate", CheckState)
-        else:
-            self.checked = checked
-        self.value = value if value is not None else label
-        self.label = label
-        self.enabled = enabled
+        # property/descriptor 参数走 setter（两个布尔值独立保留）
+        self.checked = checked
+        self.indeterminate = indeterminate
+        self.value = value if value is not None else text
+        self.text = text
+        self.disabled = disabled
         self.color = color
         self.size = self.convert_enum(size, ComponentSize) if size is not None else None
         self.box_size = box_size
@@ -364,7 +369,7 @@ class Checkbox(Component):
             return self._size
         if isinstance(self.parent, CheckboxGroup) and self.parent._group_size is not None:
             return self.parent._group_size
-        return ComponentSize.DEFAULT
+        return ComponentSize.MEDIUM
 
     @property
     def effective_font_size(self) -> int:
@@ -429,12 +434,12 @@ class Checkbox(Component):
             self.request_repaint()
 
     def _toggle(self):
-        if self.check_state == CheckState.UNCHECKED:
-            self.check_state = CheckState.CHECKED
-        elif self.check_state == CheckState.CHECKED:
-            self.check_state = CheckState.UNCHECKED
-        elif self.check_state == CheckState.INDETERMINATE:
-            self.check_state = CheckState.CHECKED
+        if self.indeterminate:
+            # 半选态点击：提交为选中，并清理独立半选标记
+            self.checked = True
+            self.indeterminate = False
+        else:
+            self.checked = not self.checked
 
         parent = self.parent
         if isinstance(parent, CheckboxGroup):
@@ -448,9 +453,9 @@ class Checkbox(Component):
         h: float = max(box, self.effective_font_size + 4)
 
         w: float = box
-        if self.label:
-            char_count = len(self.label)
-            chinese_chars = sum(1 for c in self.label if "\u4e00" <= c <= "\u9fff")
+        if self.text:
+            char_count = len(self.text)
+            chinese_chars = sum(1 for c in self.text if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
             label_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + 8
             w += 8 + label_width
@@ -480,12 +485,12 @@ class Checkbox(Component):
             bg_color = theme.fill_tertiary
             border_color = theme.text_disabled
             check_color = theme.text_disabled
-        elif self.check_state == CheckState.CHECKED:
+        elif self.indeterminate:
             color = self.effective_hover_color if self._hovered else theme_color
             bg_color = color
             border_color = color
             check_color = white
-        elif self.check_state == CheckState.INDETERMINATE:
+        elif self.checked:
             color = self.effective_hover_color if self._hovered else theme_color
             bg_color = color
             border_color = color
@@ -508,14 +513,14 @@ class Checkbox(Component):
             radius=border_radius,
         )
 
-        if self.check_state == CheckState.CHECKED:
-            self._draw_checkmark(context, box_rect, check_color)
-        elif self.check_state == CheckState.INDETERMINATE:
+        if self.indeterminate:
             self._draw_indeterminate(context, box_rect, check_color)
+        elif self.checked:
+            self._draw_checkmark(context, box_rect, check_color)
 
-        if self.label:
+        if self.text:
             font = Font(size=self.effective_font_size, weight=400)
-            _, text_height = context.measure_text(self.label, font)
+            _, text_height = context.measure_text(self.text, font)
 
             # 局部坐标：label 起始 x = box + spacing，y 居中
             label_x = box + 8
@@ -528,7 +533,7 @@ class Checkbox(Component):
                 text_color = theme.text
 
             label_rect = Rect(label_x, label_y, self.width - box - 8, text_height)
-            context.draw_text(self.label, label_rect, font, text_color)
+            context.draw_text(self.text, label_rect, font, text_color)
 
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color):
         """绘制勾选标记"""

@@ -174,20 +174,14 @@ class RootScopePanel(Column):
         self._set_count = None
         self._dispose_root = None
         self._root_disposed = False
-        self.status_text = Text(text="root scope 尚未创建", font_size=12, type="info")
-        self.add_child(Text(text="create_root / on_cleanup", font_size=14, bold=True))
+        self.status_text = Text(text="root scope 尚未创建", font_size=12, color="info")
+        self.add_child(Text(text="create_root / on_cleanup", font_size=14, strong=True))
         self.add_child(
             Row(
                 children=[
                     Button(text="更新全局 count", size="small", on_click=self._bump),
                     SizedBox(width=8),
-                    Button(
-                        text="dispose_root()（模拟离开页面）",
-                        size="small",
-                        type="error",
-                        plain=True,
-                        on_click=self._dispose,
-                    ),
+                    Button(color='danger', variant='filled', text="dispose_root()（模拟离开页面）", size="small", on_click=self._dispose),
                 ]
             )
         )
@@ -214,13 +208,13 @@ class RootScopePanel(Column):
         self._dispose_root = create_root(setup)
         self._root_disposed = False
 
-    def _bump(self):
+    def _bump(self, event):
         if self._count is None:
             self._setup_root()
             return
         self._set_count(self._count() + 1)
 
-    def _dispose(self):
+    def _dispose(self, event):
         if self._dispose_root is not None and not self._root_disposed:
             self._dispose_root()
             self._root_disposed = True
@@ -246,58 +240,38 @@ def create_demo_window():
         children=[
             Column(
                 children=[
-                    Text(text="组件生命周期管理", font_size=24, bold=True),
+                    Text(text="组件生命周期管理", font_size=24, strong=True),
                     SizedBox(height=30),
                     Row(
                         children=[
                             Button(
                                 text="显示/隐藏 Timer",
-                                on_click=lambda: set_show_timer(not show_timer()),
+                                on_click=lambda e: set_show_timer(not show_timer()),
                                 type="primary",
                             ),
                             SizedBox(width=15),
-                            Button(
-                                text="显示/隐藏 Connection",
-                                on_click=lambda: set_show_connection(not show_connection()),
-                                type="info",
-                            ),
+                            Button(color='info', variant='solid', text="显示/隐藏 Connection", on_click=lambda e: set_show_connection(not show_connection())),
                             SizedBox(width=15),
-                            Button(
-                                text="显示/隐藏 Effect",
-                                on_click=lambda: (
+                            Button(color='warning', variant='solid', text="显示/隐藏 Effect", on_click=lambda e: (
                                     set_show_effect(not show_effect()),
                                     effect_comp.set_count(effect_comp.count() + 1),
-                                ),
-                                type="warning",
-                            ),
+                                )),
                         ]
                     ),
                     SizedBox(height=30),
                     Column(
                         children=[
-                            Text(
-                                text=create_memo(lambda: "Timer组件已挂载" if show_timer() else "Timer组件未挂载"),
-                                font_size=14,
-                                type="success",
-                            ),
-                            Show(when=show_timer, builder=lambda: TimerComponent(font_size=14, type="primary")),
+                            Text(text=create_memo(lambda: "Timer组件已挂载" if show_timer() else "Timer组件未挂载"), font_size=14, type="success"),
+                            Show(when=show_timer, builder=lambda: TimerComponent(font_size=14, color="primary")),
                             SizedBox(height=10),
-                            Text(
-                                text=create_memo(
+                            Text(text=create_memo(
                                     lambda: "Connection组件已挂载" if show_connection() else "Connection组件未挂载"
-                                ),
-                                font_size=14,
-                                type="success",
-                            ),
+                                ), font_size=14, type="success"),
                             Show(when=show_connection, builder=lambda: ConnectionComponent(font_size=14)),
                             SizedBox(height=10),
-                            Text(
-                                text=create_memo(
+                            Text(text=create_memo(
                                     lambda: "Effect组件已挂载" if show_effect() else "Effect组件未挂载"
-                                ),
-                                font_size=14,
-                                type="success",
-                            ),
+                                ), font_size=14, type="success"),
                             Show(when=show_effect, builder=lambda: effect_comp),
                         ],
                         padding=20,
@@ -305,9 +279,9 @@ def create_demo_window():
                     SizedBox(height=20),
                     RootScopePanel(),
                     SizedBox(height=20),
-                    Text(text="观察控制台输出，查看生命周期调用", font_size=12, type="info"),
+                    Text(text="观察控制台输出，查看生命周期调用", font_size=12, color="info"),
                     SizedBox(height=5),
-                    Text(text="关闭窗口时会自动调用所有组件的 cleanup()", font_size=12, type="info"),
+                    Text(text="关闭窗口时会自动调用所有组件的 cleanup()", font_size=12, color="info"),
                 ],
                 padding=30,
             )

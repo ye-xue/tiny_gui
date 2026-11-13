@@ -81,7 +81,7 @@ class TestTooltipPlacement:
     )
     def test_four_directions(self, headless_runner, position, side, relation):
         tooltip = Tooltip(
-            content="提示", child=Container(width=60, height=20), position=position
+            title="提示", child=Container(width=60, height=20), placement=position
         )
         win, runner = _make_window(headless_runner, tooltip)
         tooltip.show()
@@ -103,7 +103,7 @@ class TestTooltipPlacement:
 
     def test_flip_at_top_edge(self, headless_runner):
         tooltip = Tooltip(
-            content="提示", child=Container(width=60, height=20), position="top"
+            title="提示", child=Container(width=60, height=20), placement="top"
         )
         win, runner = _make_window(headless_runner, tooltip, top=0)
         tooltip.show()
@@ -120,7 +120,7 @@ class TestTooltipPlacement:
 
     def test_flip_at_right_edge(self, headless_runner):
         tooltip = Tooltip(
-            content="提示", child=Container(width=60, height=20), position="right"
+            title="提示", child=Container(width=60, height=20), placement="right"
         )
         win, runner = _make_window(headless_runner, tooltip, left=340)
         tooltip.show()
@@ -146,7 +146,7 @@ class TestPopoverPlacement:
             title="标题",
             content="内容",
             child=Container(width=60, height=20),
-            position=position,
+            placement=position,
             width=120,
         )
         win, runner = _make_window(headless_runner, popover)
@@ -173,7 +173,7 @@ class TestPopoverPlacement:
             title="标题",
             content="内容",
             child=Container(width=60, height=20),
-            position="right",
+            placement="right",
             width=120,
         )
         win, runner = _make_window(headless_runner, popover, left=340, top=260)
@@ -214,7 +214,7 @@ class TestPopoverPlacement:
 class TestReactiveOpen:
     def test_tooltip_open_signal(self, headless_runner):
         open_sig, set_open = create_signal(False)
-        tooltip = Tooltip(content="提示", child=Container(width=60, height=20))
+        tooltip = Tooltip(title="提示", child=Container(width=60, height=20))
         setattr(tooltip, "open", open_sig)
         win, runner = _make_window(headless_runner, tooltip)
         runner.pump_frame()

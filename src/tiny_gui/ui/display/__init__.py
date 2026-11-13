@@ -12,7 +12,7 @@ from .card import Card
 from .carousel import Carousel
 from .collapse import Collapse, CollapseItem
 from .divider import Divider
-from .empty import EmptyState
+from .empty import Empty
 from .icon import Icon
 from .image import Image
 from .progress import Progress
@@ -21,13 +21,13 @@ from .tag import Tag
 from .text import Text
 from .timeline import Timeline, TimelineItem
 from .tree import Tree, TreeNode
-from .virtual_table import TableColumn, VirtualTable
+from .virtual_table import Table, TableColumn
 
 __all__ = [
     "Button",
     "Text",
     "Divider",
-    "EmptyState",
+    "Empty",
     "Progress",
     "Image",
     "Icon",
@@ -45,5 +45,5 @@ __all__ = [
     "TreeNode",
     "Carousel",
     "AnimatedProps",
-    "VirtualTable",
+    "Table",
 ]

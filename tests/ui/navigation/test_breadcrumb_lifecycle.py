@@ -5,7 +5,7 @@ from tiny_gui.ui.navigation.breadcrumb import BreadcrumbItem
 
 
 def test_rebuild_swaps_root_lifecycle():
-    crumb = Breadcrumb(items=[BreadcrumbItem(text="首页", path="/")])
+    crumb = Breadcrumb(items=[BreadcrumbItem(title="首页", path="/")])
     crumb.mount()
 
     old_root = crumb._root

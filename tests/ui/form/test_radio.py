@@ -21,8 +21,8 @@ class TestRadioGroup:
         rg = RadioGroup(
             value="a",
             children=[
-                Radio(label="A", value="a"),
-                Radio(label="B", value="b"),
+                Radio(text="A", value="a"),
+                Radio(text="B", value="b"),
             ],
         )
         children = rg.children
@@ -30,29 +30,29 @@ class TestRadioGroup:
         assert children[1].checked is False
 
     def test_change_value_syncs_children(self):
-        r1 = Radio(label="A", value="a")
-        r2 = Radio(label="B", value="b")
+        r1 = Radio(text="A", value="a")
+        r2 = Radio(text="B", value="b")
         rg = RadioGroup(value="a", children=[r1, r2])
         rg.value = "b"
         assert r1.checked is False
         assert r2.checked is True
 
-    def test_on_change_callback(self):
+    def test_programmatic_value_is_silent(self):
         calls = []
         rg = RadioGroup(
             value="a",
             on_change=lambda v: calls.append(v),
-            children=[Radio(label="A", value="a"), Radio(label="B", value="b")],
+            children=[Radio(text="A", value="a"), Radio(text="B", value="b")],
         )
         rg.value = "b"
-        assert calls == ["b"]
+        assert calls == []
 
     def test_add_child_sync(self):
         rg = RadioGroup(value="a")
-        r = Radio(label="B", value="b")
+        r = Radio(text="B", value="b")
         rg.add_child(r)
         assert r.checked is False
-        r2 = Radio(label="A", value="a")
+        r2 = Radio(text="A", value="a")
         rg.add_child(r2)
         assert r2.checked is True
 
@@ -60,20 +60,20 @@ class TestRadioGroup:
 class TestRadio:
     def test_default(self):
         r = Radio()
-        assert r.label == ""
+        assert r.text == ""
         assert r.checked is False
         assert r.enabled is True
 
     def test_with_label(self):
-        r = Radio(label="选项A")
-        assert r.label == "选项A"
+        r = Radio(text="选项A")
+        assert r.text == "选项A"
 
     def test_with_value(self):
-        r = Radio(label="选项", value="opt_a")
+        r = Radio(text="选项", value="opt_a")
         assert r.value == "opt_a"
 
     def test_value_defaults_to_label(self):
-        r = Radio(label="选项A")
+        r = Radio(text="选项A")
         assert r.value == "选项A"
 
     def test_checked(self):
@@ -81,7 +81,7 @@ class TestRadio:
         assert r.checked is True
 
     def test_disabled(self):
-        r = Radio(enabled=False)
+        r = Radio(disabled=True)
         assert r.enabled is False
 
     def test_custom_font_size(self):
@@ -98,7 +98,7 @@ class TestRadio:
         from tiny_gui.ui.enums import ComponentSize
 
         r = Radio()
-        assert r.effective_dot_size == radio_metrics(ComponentSize.DEFAULT)["dot_size"]
+        assert r.effective_dot_size == radio_metrics(ComponentSize.MEDIUM)["dot_size"]
 
     def test_effective_color_default(self):
         r = Radio()
@@ -110,7 +110,7 @@ class TestRadio:
         rg = RadioGroup(
             font_size=20,
             children=[
-                Radio(label="A", value="a"),
+                Radio(text="A", value="a"),
             ],
         )
         child = rg.children[0]
@@ -120,7 +120,7 @@ class TestRadio:
         rg = RadioGroup(
             dot_size=24,
             children=[
-                Radio(label="A", value="a"),
+                Radio(text="A", value="a"),
             ],
         )
         child = rg.children[0]
@@ -132,7 +132,7 @@ class TestRadio:
         rg = RadioGroup(
             color=theme_manager.current_theme.success,
             children=[
-                Radio(label="A", value="a"),
+                Radio(text="A", value="a"),
             ],
         )
         child = rg.children[0]
@@ -143,7 +143,7 @@ class TestRadio:
             font_size=20,
             dot_size=24,
             children=[
-                Radio(label="A", value="a", font_size=14, dot_size=16),
+                Radio(text="A", value="a", font_size=14, dot_size=16),
             ],
         )
         child = rg.children[0]
@@ -151,15 +151,15 @@ class TestRadio:
         assert child.effective_dot_size == 16
 
     def test_layout(self):
-        r = Radio(label="选项")
+        r = Radio(text="选项")
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = r.layout(constraints)
         assert w > 0
         assert h > 0
 
     def test_in_radio_group_click_selects(self):
-        r1 = Radio(label="A", value="a")
-        r2 = Radio(label="B", value="b")
+        r1 = Radio(text="A", value="a")
+        r2 = Radio(text="B", value="b")
         RadioGroup(value="a", children=[r1, r2])
 
         # simulate mouse up to select r2

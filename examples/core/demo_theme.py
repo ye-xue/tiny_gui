@@ -53,7 +53,7 @@ def create_demo_window():
             f"bg_container={theme.bg_container.to_hex()}"
         )
 
-    def apply_custom():
+    def apply_custom(event):
         theme_manager.register(Theme(_custom_seeds()))
         theme_manager.set_theme(CUSTOM_THEME_NAME)
         _sync_labels()
@@ -79,17 +79,13 @@ def create_demo_window():
                 padding=24,
                 spacing=14,
                 children=[
-                    Text(text="主题与自定义主题", font_size=24, bold=True),
-                    Text(
-                        text="组件在 render/layout 时读取 theme_manager.current_theme；切换主题即整窗重布局 + 重绘",
-                        type="info",
-                        font_size=13,
-                    ),
+                    Text(text="主题与自定义主题", font_size=24, strong=True),
+                    Text(text="组件在 render/layout 时读取 theme_manager.current_theme；切换主题即整窗重布局 + 重绘", color="info", font_size=13),
                     Row(
                         children=[
-                            Button(text="内置 light", on_click=lambda: use_builtin("light")),
+                            Button(text="内置 light", on_click=lambda e: use_builtin("light")),
                             SizedBox(width=8),
-                            Button(text="内置 dark", on_click=lambda: use_builtin("dark")),
+                            Button(text="内置 dark", on_click=lambda e: use_builtin("dark")),
                             SizedBox(width=8),
                             Button(
                                 text="自定义主题（SeedTokens + components）",
@@ -99,21 +95,21 @@ def create_demo_window():
                         ]
                     ),
                     Divider(),
-                    Text(text=current, font_size=14, bold=True),
-                    Text(text=info, type="info", font_size=12),
+                    Text(text=current, font_size=14, strong=True),
+                    Text(text=info, color="info", font_size=12),
                     SizedBox(height=8),
                     Text(text="状态色随主题派生（按钮阅读当前主题 token）", font_size=13),
                     Row(
                         children=[
                             Button(text="primary", type="primary"),
                             SizedBox(width=8),
-                            Button(text="success", type="success"),
+                            Button(color='success', variant='solid', text="success"),
                             SizedBox(width=8),
-                            Button(text="warning", type="warning"),
+                            Button(color='warning', variant='solid', text="warning"),
                             SizedBox(width=8),
-                            Button(text="error", type="error"),
+                            Button(color='danger', variant='solid', text="error"),
                             SizedBox(width=8),
-                            Button(text="info", type="info"),
+                            Button(color='info', variant='solid', text="info"),
                         ]
                     ),
                     SizedBox(height=8),
@@ -121,18 +117,14 @@ def create_demo_window():
                         children=[
                             Tag(text="Tag height=24", closable=True),
                             SizedBox(width=8),
-                            Tag(text="success", type="success"),
+                            Tag(text="success", color="success"),
                             SizedBox(width=8),
-                            Tag(text="warning", type="warning"),
+                            Tag(text="warning", color="warning"),
                         ]
                     ),
                     SizedBox(height=8),
-                    Text(
-                        text="SeedTokens 表达种子；overrides 做派生后的 token 级最终覆盖；"
-                        "components 按组件覆盖颜色与尺寸（未知 key 会抛 ValueError）",
-                        type="info",
-                        font_size=12,
-                    ),
+                    Text(text="SeedTokens 表达种子；overrides 做派生后的 token 级最终覆盖；"
+                        "components 按组件覆盖颜色与尺寸（未知 key 会抛 ValueError）", color="info", font_size=12),
                 ],
                 cross_axis_align="start",
             )

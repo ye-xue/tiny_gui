@@ -15,13 +15,13 @@ from tiny_gui.ui.enums import ImageFit
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Image 图片组件完整演示", font_size=24, bold=True),
+            Text(text="Image 图片组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示图片加载、填充模式、圆角等效果", type="info", font_size=14),
+            Text(text="展示图片加载、填充模式、圆角等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  图片占位效果", font_size=18, bold=True),
+            Text(text="1  图片占位效果", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="设置固定尺寸的图片占位", type="info", font_size=12),
+            Text(text="设置固定尺寸的图片占位", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -32,7 +32,7 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="图片占位\n150x150", type="info", font_size=12)),
+                        child=Center(child=Text(text="图片占位\n150x150", color="info", font_size=12)),
                     ),
                     SizedBox(width=20),
                     Container(
@@ -42,14 +42,14 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="图片占位\n200x150", type="info", font_size=12)),
+                        child=Center(child=Text(text="图片占位\n200x150", color="info", font_size=12)),
                     ),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  不同填充模式", font_size=18, bold=True),
+            Text(text="2  不同填充模式", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="ImageFit 控制图片在容器中的填充方式", type="info", font_size=12),
+            Text(text="ImageFit 控制图片在容器中的填充方式", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -60,7 +60,7 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="fill 模式", type="info", font_size=12)),
+                        child=Center(child=Text(text="fill 模式", color="info", font_size=12)),
                     ),
                     SizedBox(width=15),
                     Container(
@@ -70,7 +70,7 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="contain 模式", type="info", font_size=12)),
+                        child=Center(child=Text(text="contain 模式", color="info", font_size=12)),
                     ),
                     SizedBox(width=15),
                     Container(
@@ -80,16 +80,16 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="cover 模式", type="info", font_size=12)),
+                        child=Center(child=Text(text="cover 模式", color="info", font_size=12)),
                     ),
                 ]
             ),
             SizedBox(height=10),
             Text(text="说明：请使用实际图片路径替换 src 参数来测试", type="warning", font_size=12),
             SizedBox(height=30),
-            Text(text="3  圆角图片", font_size=18, bold=True),
+            Text(text="3  圆角图片", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 radius 参数设置圆角", type="info", font_size=12),
+            Text(text="通过 radius 参数设置圆角", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -100,7 +100,7 @@ def create_demo_window():
                         border_radius=75,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="圆形\nradius=75", type="info", font_size=12)),
+                        child=Center(child=Text(text="圆形\nradius=75", color="info", font_size=12)),
                     ),
                     SizedBox(width=20),
                     Container(
@@ -110,7 +110,7 @@ def create_demo_window():
                         border_radius=16,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="圆角\nradius=16", type="info", font_size=12)),
+                        child=Center(child=Text(text="圆角\nradius=16", color="info", font_size=12)),
                     ),
                     SizedBox(width=20),
                     Container(
@@ -120,14 +120,14 @@ def create_demo_window():
                         border_radius=4,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="小圆角\nradius=4", type="info", font_size=12)),
+                        child=Center(child=Text(text="小圆角\nradius=4", color="info", font_size=12)),
                     ),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="4  图片透明度", font_size=18, bold=True),
+            Text(text="4  图片透明度", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 opacity 控制图片透明度", type="info", font_size=12),
+            Text(text="通过 opacity 控制图片透明度", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -138,7 +138,7 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="opacity=1.0", type="info", font_size=12)),
+                        child=Center(child=Text(text="opacity=1.0", color="info", font_size=12)),
                     ),
                     SizedBox(width=15),
                     Container(
@@ -148,7 +148,7 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="opacity=0.7", type="info", font_size=12)),
+                        child=Center(child=Text(text="opacity=0.7", color="info", font_size=12)),
                     ),
                     SizedBox(width=15),
                     Container(
@@ -158,14 +158,14 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
-                        child=Center(child=Text(text="opacity=0.4", type="info", font_size=12)),
+                        child=Center(child=Text(text="opacity=0.4", color="info", font_size=12)),
                     ),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="5  字节流数据加载", font_size=18, bold=True),
+            Text(text="5  字节流数据加载", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 bytes 类型数据直接加载图片，无需文件路径", type="info", font_size=12),
+            Text(text="通过 bytes 类型数据直接加载图片，无需文件路径", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -195,11 +195,11 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            Text(text="说明：棋盘格与渐变色图片完全由字节流生成，无需外部文件", type="info", font_size=12),
+            Text(text="说明：棋盘格与渐变色图片完全由字节流生成，无需外部文件", color="info", font_size=12),
             SizedBox(height=30),
-            Text(text="6  字节流 + 圆角/透明度", font_size=18, bold=True),
+            Text(text="6  字节流 + 圆角/透明度", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="字节流图片与圆角、透明度组合使用", type="info", font_size=12),
+            Text(text="字节流图片与圆角、透明度组合使用", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[

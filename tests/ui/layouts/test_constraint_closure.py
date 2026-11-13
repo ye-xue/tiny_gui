@@ -15,7 +15,7 @@ from tiny_gui.ui import (
     Tag,
     Text,
 )
-from tiny_gui.ui.enums import DividerDirection
+from tiny_gui.ui.enums import DividerOrientation
 from tiny_gui.ui.layouts.scrollbar import Scrollbar
 
 
@@ -25,7 +25,7 @@ def _make_components():
         Button(text="OK"),
         Tag(text="tag"),
         Divider(),
-        Divider(direction=DividerDirection.VERTICAL, text="中"),
+        Divider(orientation=DividerOrientation.VERTICAL, title="中"),
         SizedBox(width=400, height=300),
         SizedBox(width=400, height=300, child=Text(text="x")),
         Stack(children=[Text(text="x")]),

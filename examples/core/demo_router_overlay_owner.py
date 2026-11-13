@@ -23,7 +23,7 @@ from tiny_gui.ui import (
     Column,
     Container,
     Expanded,
-    Modal,
+    ModalMask,
     Notification,
     NotificationItem,
     RouterView,
@@ -33,7 +33,6 @@ from tiny_gui.ui import (
     Text,
     Window,
 )
-from tiny_gui.ui.enums import ComponentType
 
 
 class _Surface(Container):
@@ -51,23 +50,20 @@ class _Surface(Container):
         )
 
 
-class _PageModal(Modal):
+class _PageModal(ModalMask):
     """页面内声明的 Modal（default_layer="modal"，owner = 声明父组件）。"""
 
     def __init__(self, **kwargs):
         super().__init__(
-            close_on_click=True,
+            mask_closable=True,
             child=_Surface(
                 Column(
                     children=[
-                        Text(text="页面级 Modal", font_size=18, bold=True),
+                        Text(text="页面级 Modal", font_size=18, strong=True),
                         SizedBox(height=8),
-                        Text(
-                            text="它由页面 A 声明：切换到页面 B 时自动销毁",
-                            type="info",
-                        ),
+                        Text(text="它由页面 A 声明：切换到页面 B 时自动销毁", color="info"),
                         SizedBox(height=16),
-                        Button(text="关闭", type="primary", on_click=lambda: self.hide()),
+                        Button(text="关闭", type="primary", on_click=lambda e: self.hide()),
                     ],
                     spacing=0,
                 )
@@ -76,24 +72,21 @@ class _PageModal(Modal):
         )
 
 
-class _ImperativeModal(Modal):
+class _ImperativeModal(ModalMask):
     """命令式页面浮层：show_overlay(owner=页面) 显式声明归属。"""
 
     def __init__(self, **kwargs):
         super().__init__(
-            close_on_click=True,
+            mask_closable=True,
             child=_Surface(
                 Column(
                     children=[
-                        Text(text="命令式浮层", font_size=18, bold=True),
+                        Text(text="命令式浮层", font_size=18, strong=True),
                         SizedBox(height=8),
-                        Text(
-                            text="window.show_overlay(modal, owner=self)\n"
-                            "owner 卸载时随页面一起销毁",
-                            type="info",
-                        ),
+                        Text(text="window.show_overlay(modal, owner=self)\n"
+                            "owner 卸载时随页面一起销毁", color="info"),
                         SizedBox(height=16),
-                        Button(text="关闭", type="primary", on_click=lambda: self.hide()),
+                        Button(text="关闭", type="primary", on_click=lambda e: self.hide()),
                     ],
                     spacing=0,
                 )
@@ -108,19 +101,16 @@ class PageA(Column):
     def __init__(self, **kwargs):
         self.page_modal = _PageModal()
         self.imperative_modal = _ImperativeModal()
-        self.select = Select(options=["选项一", "选项二", "选项三"])
+        self.select = Select(options=[{"label": '选项一', "value": '选项一'}, {"label": '选项二', "value": '选项二'}, {"label": '选项三', "value": '选项三'}])
         super().__init__(
             children=[
-                Text(text="页面 A", font_size=24, bold=True),
+                Text(text="页面 A", font_size=24, strong=True),
                 SizedBox(height=8),
-                Text(
-                    text="以下浮层都属于本页面：路由切换后不会残留",
-                    type="info",
-                ),
+                Text(text="以下浮层都属于本页面：路由切换后不会残留", color="info"),
                 SizedBox(height=20),
                 Row(
                     children=[
-                        Button(text="打开页面 Modal", type="primary", on_click=self.page_modal.show),
+                        Button(text="打开页面 Modal", type="primary", on_click=lambda e: self.page_modal.show()),
                         SizedBox(width=10),
                         Button(
                             text="打开命令式浮层",
@@ -134,10 +124,7 @@ class PageA(Column):
                 SizedBox(height=8),
                 self.select,
                 SizedBox(height=24),
-                Text(
-                    text="点击顶部导航切换到页面 B，再回到本页观察浮层已被清理。",
-                    type="info",
-                ),
+                Text(text="点击顶部导航切换到页面 B，再回到本页观察浮层已被清理。", color="info"),
                 # Modal 作为普通子组件声明：show() 时惰性 adopt 到 modal 层（初始不可见）
                 self.page_modal,
             ],
@@ -145,7 +132,7 @@ class PageA(Column):
             spacing=10,
         )
 
-    def _show_imperative_overlay(self):
+    def _show_imperative_overlay(self, event):
         window = self.get_root_window()
         if window is not None:
             window.show_overlay(self.imperative_modal, layer="modal", owner=self)
@@ -157,13 +144,10 @@ class PageB(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="页面 B", font_size=24, bold=True),
+                Text(text="页面 B", font_size=24, strong=True),
                 SizedBox(height=8),
-                Text(
-                    text="页面 A 的 Modal、下拉框、命令式浮层已在切换时自动销毁；\n"
-                    "顶部的全局通知（shell 拥有）不受影响。",
-                    type="info",
-                ),
+                Text(text="页面 A 的 Modal、下拉框、命令式浮层已在切换时自动销毁；\n"
+                    "顶部的全局通知（shell 拥有）不受影响。", color="info"),
             ],
             padding=30,
             spacing=10,
@@ -180,21 +164,17 @@ class Shell(Column):
             children=[
                 Row(
                     children=[
-                        Button(text="页面 A", on_click=lambda: router.push("/a")),
+                        Button(text="页面 A", on_click=lambda e: router.push("/a")),
                         SizedBox(width=8),
-                        Button(text="页面 B", on_click=lambda: router.push("/b")),
+                        Button(text="页面 B", on_click=lambda e: router.push("/b")),
                         SizedBox(width=24),
-                        Button(
-                            text="全局通知",
-                            type="success",
-                            on_click=lambda: self.notification.add_item(
+                        Button(color='success', variant='solid', text="全局通知", on_click=lambda e: self.notification.add_item(
                                 NotificationItem(
                                     "全局通知",
                                     "由 shell 声明，切换页面后仍然存在",
-                                    type=ComponentType.SUCCESS,
+                                    type="success",
                                 )
-                            ),
-                        ),
+                            )),
                     ]
                 ),
                 Expanded(child=Container(padding=0, child=RouterView())),

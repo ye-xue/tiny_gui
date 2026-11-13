@@ -134,7 +134,7 @@ class TestPaintBounds:
         assert x0 < 0.0 and y0 < 0.0
 
     def test_badge_numeric_expands_up_and_right(self):
-        badge = Badge(value=5)
+        badge = Badge(count=5)
         badge.width, badge.height = 24.0, 24.0
 
         x0, y0, w, h = badge.paint_bounds()
@@ -143,7 +143,7 @@ class TestPaintBounds:
         assert x0 + w > 24.0  # 向右溢出
 
     def test_badge_dot_stays_within_bounds(self):
-        badge = Badge(value=0, dot=True)
+        badge = Badge(count=0, dot=True)
         badge.width, badge.height = 24.0, 24.0
         assert badge.paint_bounds() == (0.0, 0.0, 24.0, 24.0)
 

@@ -6,70 +6,69 @@ Alert 警告横幅组件完整功能演示
 """
 
 from tiny_gui.ui import Alert, Column, ListView, SizedBox, Text, Window
-from tiny_gui.ui.enums import ComponentType
 
 
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Alert 警告横幅组件完整演示", font_size=24, bold=True),
+            Text(text="Alert 警告横幅组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示成功/警告/危险/信息四种类型", type="info", font_size=14),
+            Text(text="展示成功/警告/危险/信息四种类型", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础警告", font_size=18, bold=True),
+            Text(text="1  基础警告", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="四种预设类型的警告横幅", type="info", font_size=12),
+            Text(text="四种预设类型的警告横幅", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Alert(title="成功提示", message="操作已成功完成", type=ComponentType.SUCCESS),
-                    Alert(title="警告提示", message="请注意此项操作的风险", type=ComponentType.WARNING),
-                    Alert(title="错误提示", message="操作执行失败，请重试", type=ComponentType.ERROR),
-                    Alert(title="信息提示", message="这是一条信息说明", type=ComponentType.INFO),
+                    Alert(title="成功提示", description="操作已成功完成", type="success"),
+                    Alert(title="警告提示", description="请注意此项操作的风险", type="warning"),
+                    Alert(title="错误提示", description="操作执行失败，请重试", type="error"),
+                    Alert(title="信息提示", description="这是一条信息说明", type="info"),
                 ],
                 spacing=20,
             ),
             SizedBox(height=30),
-            Text(text="2  可关闭的警告", font_size=18, bold=True),
+            Text(text="2  可关闭的警告", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="closable=True 显示关闭按钮", type="info", font_size=12),
+            Text(text="closable=True 显示关闭按钮", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
                     Alert(
-                        title="可关闭的成功提示", message="点击右侧 × 关闭", type=ComponentType.SUCCESS, closable=True
+                        title="可关闭的成功提示", description="点击右侧 × 关闭", type="success", closable=True
                     ),
                     Alert(
-                        title="可关闭的警告提示", message="点击右侧 × 关闭", type=ComponentType.WARNING, closable=True
+                        title="可关闭的警告提示", description="点击右侧 × 关闭", type="warning", closable=True
                     ),
                     Alert(
-                        title="可关闭的错误提示", message="点击右侧 × 关闭", type=ComponentType.ERROR, closable=True
+                        title="可关闭的错误提示", description="点击右侧 × 关闭", type="error", closable=True
                     ),
                 ],
                 spacing=20,
             ),
             SizedBox(height=30),
-            Text(text="3  仅标题的警告", font_size=18, bold=True),
+            Text(text="3  仅标题的警告", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="不设置 message 仅显示标题", type="info", font_size=12),
+            Text(text="不设置 message 仅显示标题", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Alert(title="仅标题 - 成功", type=ComponentType.SUCCESS),
-                    Alert(title="仅标题 - 警告", type=ComponentType.WARNING),
-                    Alert(title="仅标题 - 危险", type=ComponentType.ERROR),
-                    Alert(title="仅标题 - 信息", type=ComponentType.INFO),
+                    Alert(title="仅标题 - 成功", type="success"),
+                    Alert(title="仅标题 - 警告", type="warning"),
+                    Alert(title="仅标题 - 危险", type="error"),
+                    Alert(title="仅标题 - 信息", type="info"),
                 ],
                 spacing=20,
             ),
             SizedBox(height=30),
-            Text(text="4  居中显示", font_size=18, bold=True),
+            Text(text="4  居中显示", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="center=True 居中文字", type="info", font_size=12),
+            Text(text="center=True 居中文字", color="info", font_size=12),
             SizedBox(height=15),
-            Alert(title="居中显示的成功提示", message="文字居中显示效果", type=ComponentType.SUCCESS, center=True),
+            Alert(title="居中显示的成功提示", description="文字居中显示效果", type="success", center=True),
             SizedBox(height=10),
-            Alert(title="居中警告信息", message="请谨慎操作", type=ComponentType.WARNING, center=True),
+            Alert(title="居中警告信息", description="请谨慎操作", type="warning", center=True),
             SizedBox(height=30),
         ],
         spacing=10,

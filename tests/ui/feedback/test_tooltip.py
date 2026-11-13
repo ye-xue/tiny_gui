@@ -4,27 +4,27 @@ from tiny_gui.ui import BoxConstraints, Button, Tooltip
 class TestTooltip:
     def test_default(self):
         t = Tooltip()
-        assert t.content == ""
+        assert t.title == ""
 
     def test_with_content(self):
         target = Button(text="悬停")
-        t = Tooltip(content="提示文字", child=target)
-        assert t.content == "提示文字"
+        t = Tooltip(title="提示文字", child=target)
+        assert t.title == "提示文字"
 
     def test_position(self):
-        t = Tooltip(content="提示", position="top")
-        assert t.position is not None
+        t = Tooltip(title="提示", placement="top")
+        assert t.placement is not None
 
     def test_layout(self):
         target = Button(text="悬停")
-        t = Tooltip(content="提示文字", child=target)
+        t = Tooltip(title="提示文字", child=target)
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = t.layout(constraints)
         assert w >= 0
         assert h >= 0
 
     def test_show_hide(self):
-        t = Tooltip(content="提示")
+        t = Tooltip(title="提示")
         assert t._visible_tooltip is False
         t.show(100, 100)
         assert t._visible_tooltip is True
@@ -34,7 +34,7 @@ class TestTooltip:
         assert t._visible_tooltip is False
 
     def test_show_without_position(self):
-        t = Tooltip(content="提示")
+        t = Tooltip(title="提示")
         t.show()
         assert t._visible_tooltip is True
         assert t._arrow_target_x is None
@@ -42,14 +42,14 @@ class TestTooltip:
         t.hide()
 
     def test_close(self):
-        t = Tooltip(content="提示")
+        t = Tooltip(title="提示")
         t.show()
         assert t._visible_tooltip is True
         t.hide()
         assert t._visible_tooltip is False
 
     def test_without_child(self):
-        t = Tooltip(content="纯文字提示")
+        t = Tooltip(title="纯文字提示")
         assert t._child is None
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = t.layout(constraints)
@@ -57,7 +57,7 @@ class TestTooltip:
         assert h == 0
 
     def test_manual_line_breaks(self):
-        t = Tooltip(content="第一行\n第二行\n第三行")
+        t = Tooltip(title="第一行\n第二行\n第三行")
         t.font_size = 14
         t.padding_h = 11
         t.padding_v = 5
@@ -68,7 +68,7 @@ class TestTooltip:
         assert t._tooltip_lines[2] == "第三行"
 
     def test_manual_line_breaks_blank_line(self):
-        t = Tooltip(content="第一行\n\n第三行")
+        t = Tooltip(title="第一行\n\n第三行")
         t.font_size = 14
         t.padding_h = 11
         t.padding_v = 5
@@ -79,7 +79,7 @@ class TestTooltip:
         assert t._tooltip_lines[2] == "第三行"
 
     def test_manual_line_breaks_crlf(self):
-        t = Tooltip(content="第一行\r\n第二行")
+        t = Tooltip(title="第一行\r\n第二行")
         t.font_size = 14
         t.padding_h = 11
         t.padding_v = 5
@@ -98,7 +98,7 @@ class TestTooltipRenderLocalCoordinates:
     def test_render_translates_offset(self):
         from unittest.mock import MagicMock
 
-        t = Tooltip(content="提示文字", child=Button(text="悬停"))
+        t = Tooltip(title="提示文字", child=Button(text="悬停"))
         t.offset_x = 30.0
         t.offset_y = 40.0
         t.layout(BoxConstraints(0, 500, 0, 500))
@@ -125,12 +125,12 @@ class TestTooltipHoverOverlay:
         root.width = 800
         root.height = 600
 
-        t = Tooltip(content="悬停提示", child=Button(text="悬停"))
+        t = Tooltip(title="悬停提示", child=Button(text="悬停"))
         t._is_mounted = True
         t.mount()
         t.get_root_window = lambda: root
 
-        t.delay = 0.0
+        t.mouse_enter_delay = 0.0
         t._on_show_timer()
 
         assert t._visible_tooltip is True
@@ -148,12 +148,12 @@ class TestTooltipHoverOverlay:
         root.width = 800
         root.height = 600
 
-        t = Tooltip(content="悬停提示", child=Button(text="悬停"))
+        t = Tooltip(title="悬停提示", child=Button(text="悬停"))
         t._is_mounted = True
         t.mount()
         t.get_root_window = lambda: root
 
-        t.delay = 0.0
+        t.mouse_enter_delay = 0.0
         t._on_show_timer()
         t._handle_mouse_leave(MagicMock())
 

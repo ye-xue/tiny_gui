@@ -19,15 +19,13 @@ from .icons import Down, Right
 
 
 class TreeNode:
-    """树节点"""
+    """树节点（``key`` 为显式稳定身份；展开/选中状态由 Tree 持有）。"""
 
-    def __init__(self, label: str, key: Optional[str] = None, children: Optional[List["TreeNode"]] = None, disabled: bool = False):
-        self.label = label
-        self.key = key or label
+    def __init__(self, title: str, key: str, children: Optional[List["TreeNode"]] = None, disabled: bool = False):
+        self.title = title
+        self.key = key
         self.children = children
         self.disabled = disabled
-        self.expanded = False
-        self.selected = False
 
 
 class Tree(Component):
@@ -42,15 +40,94 @@ class Tree(Component):
     - 支持滚动条
     """
 
+    # 展开/选中状态由 Tree 持有
+    _selected_keys: List[str]
+    _expanded_keys: List[str]
+    scroll_offset: float
+
     @property
-    def nodes(self) -> List[TreeNode]:
+    def tree_data(self) -> List[TreeNode]:
         return self._nodes
 
-    @nodes.setter
-    def nodes(self, value: List[TreeNode]):
-        self._nodes = value or []
-        self.scroll_offset: float = 0
+    @tree_data.setter
+    def tree_data(self, value: List[TreeNode]):
+        roots = value or []
+        seen = set()
+
+        def validate(nodes: List[TreeNode]):
+            for node in nodes:
+                if not node.key:
+                    raise ValueError("TreeNode 必须提供非空 key")
+                if node.key in seen:
+                    raise ValueError(f"TreeNode key 重复: {node.key!r}")
+                seen.add(node.key)
+                if node.children:
+                    validate(node.children)
+
+        validate(roots)
+        self._nodes = roots
+        self._selected_keys = [k for k in self._selected_keys if k in seen][:1]
+        self._expanded_keys = [k for k in self._expanded_keys if k in seen]
+        self.scroll_offset = 0
         self.request_layout()
+
+    @property
+    def selected_keys(self) -> List[str]:
+        """选中 key（最多 1 项）。"""
+        return list(self._selected_keys)
+
+    @selected_keys.setter
+    def selected_keys(self, value: Optional[List[str]]):
+        keys = list(dict.fromkeys(value or []))
+        if len(keys) > 1:
+            raise ValueError("Tree.selected_keys 最多只能包含 1 个 key")
+        known = {node.key for node, _ in self._all_nodes()}
+        unknown = [k for k in keys if k not in known]
+        if unknown:
+            raise ValueError(f"Tree.selected_keys 包含未知 key: {unknown}")
+        self._selected_keys = keys
+        self.request_repaint()
+
+    @property
+    def expanded_keys(self) -> List[str]:
+        """展开 key 列表（可多项）。"""
+        return list(self._expanded_keys)
+
+    @expanded_keys.setter
+    def expanded_keys(self, value: Optional[List[str]]):
+        keys = list(dict.fromkeys(value or []))
+        known = {node.key for node, _ in self._all_nodes()}
+        unknown = [k for k in keys if k not in known]
+        if unknown:
+            raise ValueError(f"Tree.expanded_keys 包含未知 key: {unknown}")
+        self._expanded_keys = keys
+        self.request_layout()
+
+    def _all_nodes(self, nodes: Optional[List[TreeNode]] = None, depth: int = 0) -> List[Tuple[TreeNode, int]]:
+        result = []
+        for node in nodes or self._nodes:
+            result.append((node, depth))
+            if node.children:
+                result.extend(self._all_nodes(node.children, depth + 1))
+        return result
+
+    @property
+    def on_select(self) -> Optional[Callable]:
+        """选中变化回调 ``(keys, info)``（仅用户操作触发；可运行时替换/置 None）。"""
+        return self._on_select
+
+    @on_select.setter
+    def on_select(self, value: Optional[Callable]):
+        self._on_select = value
+
+    @property
+    def on_expand(self) -> Optional[Callable]:
+        """展开变化回调 ``(keys, info)``（仅用户操作触发；可运行时替换/置 None）。"""
+        return self._on_expand
+
+    @on_expand.setter
+    def on_expand(self, value: Optional[Callable]):
+        self._on_expand = value
 
     # ── 声明式属性（reactive_attr）──
     indent: Optional[float] = reactive_attr(default=None, invalidates="layout")
@@ -79,10 +156,12 @@ class Tree(Component):
 
     def __init__(
         self,
-        nodes: Optional[List[TreeNode]] = None,
+        tree_data: Optional[List[TreeNode]] = None,
+        selected_keys: Optional[List[str]] = None,
+        expanded_keys: Optional[List[str]] = None,
         indent: Optional[float] = None,
-        on_select: Optional[Callable[[TreeNode], None]] = None,
-        on_expand: Optional[Callable[[TreeNode], None]] = None,
+        on_select: Optional[Callable] = None,
+        on_expand: Optional[Callable] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         empty: Optional[Component] = None,
         **kwargs,
@@ -93,6 +172,8 @@ class Tree(Component):
         self.scrollbar = None
 
         # 纯内部状态（无 property）
+        self._selected_keys = []
+        self._expanded_keys = []
         self._hovered_node: Optional[TreeNode] = None
         self.scroll_offset = 0
         self.max_scroll: float = 0
@@ -102,7 +183,9 @@ class Tree(Component):
         self._empty = empty
 
         # property 参数走 setter
-        self.nodes = nodes or []
+        self.tree_data = tree_data or []
+        self.selected_keys = selected_keys or []
+        self.expanded_keys = expanded_keys or []
         self.indent = indent
         self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
 
@@ -127,7 +210,7 @@ class Tree(Component):
         result = []
         for node in nodes or self._nodes:
             result.append((node, depth))
-            if node.expanded and node.children:
+            if node.key in self._expanded_keys and node.children:
                 result.extend(self._flatten_visible_nodes(node.children, depth + 1))
         return result
 
@@ -166,16 +249,24 @@ class Tree(Component):
 
             arrow_x = depth * self.effective_indent
             if node.children and arrow_x <= local_x < arrow_x + 20:
-                node.expanded = not node.expanded
+                expanded = node.key not in self._expanded_keys
+                if expanded:
+                    self._expanded_keys = self._expanded_keys + [node.key]
+                else:
+                    self._expanded_keys = [k for k in self._expanded_keys if k != node.key]
                 if self._on_expand is not None:
-                    self._on_expand(node)
+                    self._on_expand(
+                        list(self._expanded_keys),
+                        {"node": node, "expanded": expanded, "event": event},
+                    )
                 self.request_layout()
             else:
-                for n, _ in visible:
-                    n.selected = False
-                node.selected = True
+                self._selected_keys = [node.key]
                 if self._on_select is not None:
-                    self._on_select(node)
+                    self._on_select(
+                        list(self._selected_keys),
+                        {"node": node, "selected": True, "event": event},
+                    )
                 self.request_repaint()
 
     def _handle_mouse_wheel(self, event):
@@ -290,7 +381,7 @@ class Tree(Component):
             if row_y > self.height:
                 break
 
-            if node.selected:
+            if node.key in self._selected_keys:
                 sel_rect = Rect(0, row_y, self.width, self.effective_row_height)
                 context.draw_rectangle(sel_rect, fill_color=selected_bg_color)
             elif node == self._hovered_node:
@@ -304,11 +395,11 @@ class Tree(Component):
                 arrow_x = depth * self.effective_indent + 4
                 arrow_y = i * self.effective_row_height - self.scroll_offset + (self.effective_row_height - arrow_s) / 2
                 arrow_color = theme_manager.current_theme.text_tertiary
-                arrow_factory = Down if node.expanded else Right
+                arrow_factory = Down if node.key in self._expanded_keys else Right
                 paint_glyph_cached(
                     context,
                     self,
-                    ("arrow", node.expanded),
+                    ("arrow", node.key in self._expanded_keys),
                     lambda: arrow_factory(size=arrow_s, color=arrow_color),
                     arrow_x,
                     arrow_y,
@@ -320,12 +411,12 @@ class Tree(Component):
                 text_x = indent_x + 20
 
             label_color = (
-                primary_color if node.selected else (disabled_color if node.disabled else text_color)
+                primary_color if node.key in self._selected_keys else (disabled_color if node.disabled else text_color)
             )
-            _, text_height = context.measure_text(node.label, font)
+            _, text_height = context.measure_text(node.title, font)
             text_y = row_y + (self.effective_row_height - text_height) / 2
             label_rect = Rect(text_x, text_y, self.width - text_x, text_height)
-            context.draw_text(node.label, label_rect, font, label_color)
+            context.draw_text(node.title, label_rect, font, label_color)
 
         context.restore_clip()
 

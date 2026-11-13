@@ -20,7 +20,7 @@ from tiny_gui.ui import (
     Button,
     Column,
     Container,
-    Dialog,
+    Modal,
     Overlay,
     OverlayHost,
     RouterView,
@@ -167,13 +167,13 @@ class TestWindowClose:
         message = win.message
         notification = win.notification
         loading = win.loading
-        dialog_service = win.dialog
+        dialog_service = win.modal
         timer_manager = win.timer_manager
 
         win.message.success("msg")
-        win.notification.notify(title="n", duration=100.0)
+        win.notification.open(title="n", duration=100.0)
         win.loading.show("loading")
-        win.dialog.info("dialog")
+        win.modal.info("dialog")
         runner.pump_frame()
         assert win.overlay_host._entry_count >= 3
 
@@ -203,7 +203,7 @@ class TestWindowClose:
         runner.pump_frame()
         assert len(win.message.active_messages) == 2
         for message_id in [m.id for m in win.message.active_messages]:
-            win.message.close_message(message_id)
+            win.message.destroy(message_id)
         _pump_animation_frames(runner, win)
         assert win.message.active_messages == []
 
@@ -278,7 +278,7 @@ class TestOwnerCascade:
 class TestGarbageCollection:
     def test_disposed_dialog_can_be_collected(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        dialog = Dialog(title="gc", content="collect me")
+        dialog = Modal(title="gc", content="collect me")
         dialog.show()
         runner.pump_frame()
         ref = weakref.ref(dialog)

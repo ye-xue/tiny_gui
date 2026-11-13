@@ -22,71 +22,75 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import DividerDirection
+from ..enums import DividerOrientation, DividerVariant
 
 
 class Divider(Component):
     """分割线组件 - Ant Design风格"""
 
     # ── 声明式属性（reactive_attr）──
-    dashed = reactive_attr(default=False, invalidates="repaint")
-    custom_line_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    variant = reactive_attr(default=DividerVariant.SOLID, invalidates="repaint", enum=DividerVariant)
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
     def __init__(
         self,
-        text: str = "",
-        direction: Union[DividerDirection, str] = DividerDirection.HORIZONTAL,
-        dashed: bool = False,
+        title: str = "",
+        orientation: Union[DividerOrientation, str] = DividerOrientation.HORIZONTAL,
+        variant: Union[DividerVariant, str] = DividerVariant.SOLID,
         line_width: Optional[int] = None,
         margin_vertical: Optional[int] = None,
         margin_horizontal: Optional[int] = None,
-        text_padding: Optional[int] = None,
-        line_color: Optional[Color] = None,
+        title_padding: Optional[int] = None,
+        color: Optional[Color] = None,
         **kwargs,
     ):
         """
         Args:
-            text: 分割线文字（空字符串表示无文字）
-            direction: 分割线方向，可选值为 DividerDirection 枚举或字符串（horizontal/vertical）
-            dashed: 是否为虚线
+            title: 居中标题文字（空字符串表示无文字）
+            orientation: 分割线方向（horizontal/vertical）
+            variant: 线型（solid/dashed）
             line_width: 线条宽度（None 使用默认值 1px）
-            margin_vertical: 上下间距（None 表示根据是否有文字自动选择）
-            margin_horizontal: 左右间距（None 表示根据是否有文字自动选择）
-            text_padding: 文字与线条之间的间距（None 使用默认值 4px）
-            line_color: 自定义线条颜色（None 使用主题默认颜色）
+            margin_vertical: 上下间距（None 表示根据是否有标题自动选择）
+            margin_horizontal: 左右间距（None 表示根据是否有标题自动选择）
+            title_padding: 标题与线条之间的间距（None 使用默认值 4px）
+            color: 线条颜色（None 使用主题默认颜色）
         """
         super().__init__(**kwargs)
 
-        self.text = text
-        self.direction = self.convert_enum(direction, DividerDirection)
-        self.dashed = dashed
+        self.title = title
+        self.orientation = self.convert_enum(orientation, DividerOrientation)
+        self.variant = self.convert_enum(variant, DividerVariant)
         self._line_width = line_width
         self._margin_vertical = margin_vertical
         self._margin_horizontal = margin_horizontal
-        self._text_padding = text_padding
-        self.custom_line_color = line_color
+        self._text_padding = title_padding
+        self.color = color
         # 布局阶段缓存的文字测量结果（render 只读缓存，不逐帧测量平台）
         self._text_metrics: Optional[Tuple[float, float]] = None
 
     @property
-    def text(self) -> str:
+    def title(self) -> str:
         return self._text
 
-    @text.setter
-    def text(self, value: str):
+    @title.setter
+    def title(self, value: str):
         self._text = value
         self._text_metrics = None
         self.request_layout()
 
     @property
-    def direction(self) -> DividerDirection:
+    def orientation(self) -> DividerOrientation:
         return self._direction
 
-    @direction.setter
-    def direction(self, value: Union[DividerDirection, str]):
-        self._direction = self.convert_enum(value, DividerDirection)
+    @orientation.setter
+    def orientation(self, value: Union[DividerOrientation, str]):
+        self._direction = self.convert_enum(value, DividerOrientation)
         self._text_metrics = None
         self.request_layout()
+
+    @property
+    def _is_dashed(self) -> bool:
+        return self.variant is DividerVariant.DASHED
 
     @property
     def line_width(self) -> int:
@@ -104,7 +108,7 @@ class Divider(Component):
         """上下间距 - 有文字时更小，因为文字本身占据空间提供视觉间隔"""
         if self._margin_vertical is not None:
             return self._margin_vertical
-        if self.text:
+        if self.title:
             return 8  # 8px - 有文字
         return 12  # 12px - 无文字
 
@@ -118,7 +122,7 @@ class Divider(Component):
         """左右间距 - 无文字时不加margin，由Row的spacing控制间距；有文字时给文字留空间"""
         if self._margin_horizontal is not None:
             return self._margin_horizontal
-        if self.text:
+        if self.title:
             return 4  # 4px - 有文字时需要给文字留空间
         return 0  # 无文字时不加margin，由Row的spacing控制间距
 
@@ -128,33 +132,33 @@ class Divider(Component):
         self.request_layout()
 
     @property
-    def text_padding(self) -> int:
-        """文字与线条之间的间距（类似 Ant Design 的 padding: 0 1em）"""
+    def title_padding(self) -> int:
+        """标题与线条之间的间距（类似 Ant Design 的 padding: 0 1em）"""
         if self._text_padding is not None:
             return self._text_padding
         return 4  # 4px
 
-    @text_padding.setter
-    def text_padding(self, value: int):
+    @title_padding.setter
+    def title_padding(self, value: int):
         self._text_padding = value
         self.request_layout()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         """分割线首选大小 - 将 margin 和内容尺寸纳入计算"""
-        if self._direction == DividerDirection.HORIZONTAL:
+        if self._direction == DividerOrientation.HORIZONTAL:
             # 水平分割线：宽度自适应，高度 = margin + 内容 + margin
             margin = self.margin_vertical
-            if not self.text:
+            if not self.title:
                 content_height = self.line_width
             else:
                 font_height = theme_manager.current_theme.font_size_base
-                content_height = self.text_padding * 2 + font_height
+                content_height = self.title_padding * 2 + font_height
             height = margin * 2 + content_height
             return (200.0, float(height))
         else:
             # 垂直分割线：宽度 = margin + 内容 + margin
             margin = self.margin_horizontal
-            if not self.text:
+            if not self.title:
                 content_width = float(self.line_width)
                 # 交叉轴无界时退化为此占位高度（antd 垂直分割线约 1em 的语义）
                 min_height = float(theme_manager.current_theme.line_height_base)
@@ -164,10 +168,10 @@ class Divider(Component):
                 else:
                     font_size = float(theme_manager.current_theme.font_size_base)
                     char_width = char_height = font_size
-                content_width = float(self.text_padding * 2) + char_width
-                text_height = len(self.text) * char_height + self.text_padding * 2
+                content_width = float(self.title_padding * 2) + char_width
+                text_height = len(self.title) * char_height + self.title_padding * 2
                 # 文字上下各留一段最小线长；默认高度恰等于文字总高时线条长度为 0
-                min_line_length = float(self.text_padding * 2)
+                min_line_length = float(self.title_padding * 2)
                 min_height = text_height + min_line_length * 2
             width = float(margin * 2) + content_width
             return (width, min_height)
@@ -175,7 +179,7 @@ class Divider(Component):
     def _measure_text_metrics(self):
         """布局阶段测量文字并缓存；render 只读缓存（无渲染上下文时估算）"""
         font_size = theme_manager.current_theme.font_size_base
-        if not self.text:
+        if not self.title:
             self._text_metrics = None
             return
 
@@ -183,8 +187,8 @@ class Divider(Component):
             if renderer:
                 try:
                     font = Font(size=font_size, weight=400)
-                    if self._direction == DividerDirection.HORIZONTAL:
-                        mw, mh = renderer.measure_text(str(self.text), font)
+                    if self._direction == DividerOrientation.HORIZONTAL:
+                        mw, mh = renderer.measure_text(str(self.title), font)
                     else:
                         mw, mh = renderer.measure_text("字", font)
                     self._text_metrics = (float(mw), float(mh))
@@ -192,15 +196,15 @@ class Divider(Component):
                 except Exception:
                     logger.warning("Divider 文字测量失败，回退到估算", exc_info=True)
 
-        if self._direction == DividerDirection.HORIZONTAL:
-            self._text_metrics = (float(estimate_text_width(str(self.text), font_size)), float(font_size))
+        if self._direction == DividerOrientation.HORIZONTAL:
+            self._text_metrics = (float(estimate_text_width(str(self.title), font_size)), float(font_size))
         else:
             self._text_metrics = (float(font_size), float(font_size))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self._measure_text_metrics()
         pref_w, pref_h = self.get_preferred_size()
-        if self._direction == DividerDirection.HORIZONTAL:
+        if self._direction == DividerOrientation.HORIZONTAL:
             # 水平分割线：高度用首选值，宽度撑满父容器
             width = constraints.max_width if constraints.max_width != float("inf") else pref_w
             height = pref_h
@@ -220,9 +224,9 @@ class Divider(Component):
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
         # antd Divider 使用 colorSplit (即 border) 级颜色
-        line_color = self.custom_line_color if self.custom_line_color is not None else theme_manager.current_theme.border
+        line_color = self.color if self.color is not None else theme_manager.current_theme.border
 
-        if self._direction == DividerDirection.HORIZONTAL:
+        if self._direction == DividerOrientation.HORIZONTAL:
             self._render_horizontal(context, line_color)
         else:
             self._render_vertical(context, line_color)
@@ -242,9 +246,9 @@ class Divider(Component):
         content_height = self.height - margin * 2
         center_y = content_y + content_height // 2
 
-        if not self.text:
+        if not self.title:
             # 无文字：在内容区域中心画线
-            if self.dashed:
+            if self._is_dashed:
                 self._draw_dashed_line(
                     context,
                     0,
@@ -263,10 +267,10 @@ class Divider(Component):
             if self._text_metrics is not None:
                 text_width, text_height = self._text_metrics
             else:
-                text_width = float(estimate_text_width(str(self.text), theme_manager.current_theme.font_size_base))
+                text_width = float(estimate_text_width(str(self.title), theme_manager.current_theme.font_size_base))
                 text_height = float(theme_manager.current_theme.font_size_base)
 
-            text_gap = self.text_padding
+            text_gap = self.title_padding
             total_text_width = text_width + text_gap * 2
 
             left_width = (self.width - total_text_width) / 2
@@ -274,7 +278,7 @@ class Divider(Component):
 
             # 绘制左侧线条
             if left_width > 0:
-                if self.dashed:
+                if self._is_dashed:
                     self._draw_dashed_line(
                         context,
                         0,
@@ -294,12 +298,12 @@ class Divider(Component):
             text_x = int(left_width + text_gap)
             text_y = int(center_y - text_height // 2)
             text_rect = Rect(text_x, text_y, int(text_width), int(text_height))
-            context.draw_text(str(self.text), text_rect, font, text_color)
+            context.draw_text(str(self.title), text_rect, font, text_color)
 
             # 绘制右侧线条
             if right_width > 0:
                 right_x = left_width + total_text_width
-                if self.dashed:
+                if self._is_dashed:
                     self._draw_dashed_line(
                         context,
                         int(right_x),
@@ -328,9 +332,9 @@ class Divider(Component):
         content_width = self.width - margin * 2
         center_x = content_x + content_width // 2
 
-        if not self.text:
+        if not self.title:
             # 无文字：在内容区域中心画线
-            if self.dashed:
+            if self._is_dashed:
                 self._draw_dashed_line(
                     context,
                     int(center_x),
@@ -352,15 +356,15 @@ class Divider(Component):
                 char_width = float(theme_manager.current_theme.font_size_base)
                 char_height = float(theme_manager.current_theme.font_size_base)
 
-            text_gap = self.text_padding
-            total_text_height = len(self.text) * char_height + text_gap * 2
+            text_gap = self.title_padding
+            total_text_height = len(self.title) * char_height + text_gap * 2
 
             top_height = (self.height - total_text_height) / 2
             bottom_height = top_height
 
             # 绘制上方线条
             if top_height > 0:
-                if self.dashed:
+                if self._is_dashed:
                     self._draw_dashed_line(
                         context,
                         int(center_x),
@@ -378,7 +382,7 @@ class Divider(Component):
             text_color = theme_manager.current_theme.text
 
             text_start_y = int(top_height + text_gap)
-            for i, ch in enumerate(self.text):
+            for i, ch in enumerate(self.title):
                 ch_x = int(center_x - char_width // 2)
                 ch_y = int(text_start_y + i * char_height)
                 text_rect = Rect(ch_x, ch_y, int(char_width), int(char_height))
@@ -387,7 +391,7 @@ class Divider(Component):
             # 绘制下方线条
             if bottom_height > 0:
                 bottom_y = top_height + total_text_height
-                if self.dashed:
+                if self._is_dashed:
                     self._draw_dashed_line(
                         context,
                         int(center_x),

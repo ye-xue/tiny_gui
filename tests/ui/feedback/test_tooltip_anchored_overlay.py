@@ -18,7 +18,7 @@ def _make(headless_runner, tooltip, *, width=400, height=300, x=0, y=0):
 
 class TestTooltipAnchoredOverlay:
     def test_auto_mode_anchors_above_host_and_centers(self, headless_runner):
-        tooltip = Tooltip(content="提示文字", child=Container(width=80, height=24))
+        tooltip = Tooltip(title="提示文字", child=Container(width=80, height=24))
         window, runner = _make(headless_runner, tooltip, x=160, y=120)
         host_x, host_y = tooltip.get_absolute_position()
 
@@ -35,7 +35,7 @@ class TestTooltipAnchoredOverlay:
         assert bubble.height == tooltip._tooltip_height
 
     def test_manual_mode_anchors_to_point(self, headless_runner):
-        tooltip = Tooltip(content="提示文字")
+        tooltip = Tooltip(title="提示文字")
         window, runner = _make(headless_runner, tooltip)
 
         tooltip.show(200, 150)
@@ -54,7 +54,7 @@ class TestTooltipAnchoredOverlay:
 
     def test_flip_when_no_space_on_preferred_side(self, headless_runner):
         tooltip = Tooltip(
-            content="提示文字", child=Container(width=80, height=24), position="bottom"
+            title="提示文字", child=Container(width=80, height=24), placement="bottom"
         )
         window, runner = _make(headless_runner, tooltip, width=400, height=120, x=100, y=90)
         host_x, host_y = tooltip.get_absolute_position()
@@ -71,7 +71,7 @@ class TestTooltipAnchoredOverlay:
         assert layer.resolved_side.value == "top"
 
     def test_resize_repositions_bubble(self, headless_runner):
-        tooltip = Tooltip(content="提示文字", child=Container(width=80, height=24))
+        tooltip = Tooltip(title="提示文字", child=Container(width=80, height=24))
         window, runner = _make(headless_runner, tooltip, x=280, y=120)
         tooltip.show()
         runner.pump_frame()
@@ -88,7 +88,7 @@ class TestTooltipAnchoredOverlay:
 
     def test_bubble_is_not_interactive_and_does_not_block_content(self, headless_runner):
         content = Container(width=400, height=300)
-        tooltip = Tooltip(content="提示文字")
+        tooltip = Tooltip(title="提示文字")
         window = Window(title="tooltip", width=400, height=300, children=[content, tooltip])
         runner = headless_runner(window)
         runner.pump_frame()
@@ -103,7 +103,7 @@ class TestTooltipAnchoredOverlay:
         assert window.find_component_at(cx, cy) is content
 
     def test_paint_bounds_cover_arrow_overhang(self, headless_runner):
-        tooltip = Tooltip(content="提示文字", child=Container(width=80, height=24))
+        tooltip = Tooltip(title="提示文字", child=Container(width=80, height=24))
         window, runner = _make(headless_runner, tooltip, x=100, y=100)
         tooltip.show()
         runner.pump_frame()
@@ -117,7 +117,7 @@ class TestTooltipAnchoredOverlay:
         assert bx <= 0 and bx + bw >= bubble.width
 
     def test_hide_removes_overlay_and_reopens(self, headless_runner):
-        tooltip = Tooltip(content="提示文字", child=Container(width=80, height=24))
+        tooltip = Tooltip(title="提示文字", child=Container(width=80, height=24))
         window, runner = _make(headless_runner, tooltip)
 
         tooltip.show()
@@ -139,7 +139,7 @@ class TestTooltipAnchoredOverlay:
         handled = []
         content = Container(width=400, height=300)
         content.on(EventType.MOUSE_DOWN, lambda event: handled.append("down"))
-        tooltip = Tooltip(content="提示文字", child=Container(width=80, height=24))
+        tooltip = Tooltip(title="提示文字", child=Container(width=80, height=24))
         window = Window(title="tooltip", width=400, height=300, children=[content, tooltip])
         runner = headless_runner(window)
         runner.pump_frame()
@@ -156,7 +156,7 @@ class TestTooltipAnchoredOverlay:
     def test_width_follows_renderer_measured_text(self, headless_runner):
         """气泡宽度取真实字体度量，而非估算值（估算偏差会让单行文字偏左）。"""
         content = "hello world"
-        tooltip = Tooltip(content=content, child=Container(width=80, height=24))
+        tooltip = Tooltip(title=content, child=Container(width=80, height=24))
         _window, runner = _make(headless_runner, tooltip, x=100, y=120)
         tooltip.show()
         runner.pump_frame()
@@ -173,7 +173,7 @@ class TestTooltipAnchoredOverlay:
 
     def test_text_uses_full_line_box(self, headless_runner):
         """文本矩形取整行行高：draw_text 在矩形内垂直居中，否则文字偏上。"""
-        tooltip = Tooltip(content="提示", child=Container(width=60, height=20))
+        tooltip = Tooltip(title="提示", child=Container(width=60, height=20))
         _window, runner = _make(headless_runner, tooltip, x=100, y=120)
         tooltip.show()
         ctx = runner.pump_frame()
@@ -191,7 +191,7 @@ class TestTooltipAnchoredOverlay:
 
     def test_long_content_wraps_within_viewport(self, headless_runner):
         text = "这是一段很长很长的提示文字" * 6
-        tooltip = Tooltip(content=text, child=Container(width=80, height=24))
+        tooltip = Tooltip(title=text, child=Container(width=80, height=24))
         window, runner = _make(headless_runner, tooltip, width=240, height=300, x=40, y=120)
         tooltip.show()
         runner.pump_frame()

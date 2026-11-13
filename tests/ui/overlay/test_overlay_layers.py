@@ -6,7 +6,7 @@
 - z 序 = 条目插入序（层名只提供预设）；
 - barrier 三态命中与按插入序的焦点遮挡；
 - 隐藏条目复用、窗口 resize 重布局、全树卸载；
-- Dialog 单组件 modal 条目单 token。
+- Modal 单组件 modal 条目单 token。
 """
 
 import pytest
@@ -322,14 +322,14 @@ class TestOverlayVisibilitySemantics:
 
 
 @pytest.mark.characterization
-class TestDialogModalSingleLayer:
+class TestModalModalSingleLayer:
     def test_dialog_modal_has_exactly_one_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        dialog = win.dialog.info("内容", title="提示").component
+        dialog = win.modal.info("内容", title="提示").component
         runner.pump_frame()
 
         manager = win.overlay_host
-        # O4.1 单组件：Dialog 自身就是 modal 条目，只占一个视觉组 token
+        # O4.1 单组件：Modal 自身就是 modal 条目，只占一个视觉组 token
         layer = manager.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
         tokens = [token for token, _component in manager._visual_layers()]

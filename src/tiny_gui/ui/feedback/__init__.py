@@ -22,12 +22,12 @@ from ..overlay.component import OverlayComponent
 from ._items import MessageItem
 from .alert import Alert
 from .console import Console, ConsoleLine
-from .dialog import Dialog
+from .dialog import Modal
 from .drawer import Drawer
 from .fullscreen import Fullscreen
-from .loading import Loading, Spinner
+from .loading import Spin
 from .message import Message
-from .modal import Modal
+from .modal import ModalMask
 from .notification import Notification, NotificationItem
 from .popover import Popover
 from .simple_loading import DotLoading, SimpleLoading
@@ -37,13 +37,12 @@ __all__ = [
     "OverlayComponent",
     "Message",
     "MessageItem",
-    "Spinner",
-    "Loading",
-    "SimpleLoading",
+    "Spin",
+        "SimpleLoading",
     "DotLoading",
     "Modal",
-    "Dialog",
-    "Tooltip",
+    "ModalMask",
+        "Tooltip",
     "Popover",
     "Drawer",
     "Notification",

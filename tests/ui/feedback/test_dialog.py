@@ -1,48 +1,48 @@
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import BoxConstraints, Dialog, Window
-from tiny_gui.ui.enums import DialogType
+from tiny_gui.ui import BoxConstraints, Modal, Window
+from tiny_gui.ui.enums import ModalType
 
 
-class TestDialog:
+class TestModal:
     def test_default(self):
-        d = Dialog()
+        d = Modal()
         assert d.title == ""
         assert d.visible is False
 
     def test_with_title(self):
-        d = Dialog(title="确认操作")
+        d = Modal(title="确认操作")
         assert d.title == "确认操作"
 
     def test_with_content(self):
-        d = Dialog(title="提示", content="确认继续吗？")
+        d = Modal(title="提示", content="确认继续吗？")
         assert d.content == "确认继续吗？"
 
     def test_dialog_type(self):
-        d = Dialog(title="提示", dialog_type="confirm")
-        assert d.dialog_type == DialogType.CONFIRM
+        d = Modal(title="提示", type="confirm")
+        assert d.type == ModalType.CONFIRM
 
     def test_show(self):
-        d = Dialog(title="测试")
+        d = Modal(title="测试")
         d.show()
         assert d.visible is True
 
     def test_close(self):
-        d = Dialog(title="测试")
+        d = Modal(title="测试")
         d.show()
         d.hide()
         assert d.visible is False
 
     def test_layout(self):
-        d = Dialog(title="测试", content="内容")
+        d = Modal(title="测试", content="内容")
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = d.layout(constraints)
         assert w >= 0
         assert h >= 0
 
     def test_modal_painted_once_when_registered_in_overlay(self, headless_runner):
-        """回归（O4.1 单组件）：Dialog 自身是 modal 层条目，内容只绘制一次。"""
+        """回归（O4.1 单组件）：Modal 自身是 modal 层条目，内容只绘制一次。"""
         win = Window(title="t", width=400, height=300)
-        dialog = Dialog(title="提示", content="内容")
+        dialog = Modal(title="提示", content="内容")
         win.add_child(dialog)
 
         runner = headless_runner(win)
@@ -64,7 +64,7 @@ class TestDialog:
         from types import SimpleNamespace
 
         win = Window(title="mask", width=400, height=300)
-        dialog = Dialog(title="提示", content="内容")
+        dialog = Modal(title="提示", content="内容")
         dialog.show()
 
         runner = headless_runner(win)
@@ -83,7 +83,7 @@ class TestDialog:
             and call["rect"].width >= win.width
             and call["rect"].height >= win.height
         ]
-        assert mask_rects, "Dialog 应绘制全窗遮罩"
+        assert mask_rects, "Modal 应绘制全窗遮罩"
         expected_alpha = theme_manager.current_theme.bg_mask.a
         assert mask_rects[0]["fill"].a == expected_alpha
         assert mask_rects[0]["fill"].a < 255

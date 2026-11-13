@@ -19,7 +19,11 @@ from typing import Union
 
 
 class ComponentType(Enum):
-    """组件类型枚举 - 用于按钮、标签等组件的类型定义"""
+    """通用状态词（过渡期保留）。
+
+    0.11 起组件改用各自的领域枚举（``ButtonType`` / ``TextType`` / ``AlertType``
+    / ``MessageType`` / ``ProgressType`` 等）；本枚举不再作为组件公开参数类型。
+    """
 
     DEFAULT = "default"
     PRIMARY = "primary"
@@ -28,6 +32,84 @@ class ComponentType(Enum):
     ERROR = "error"
     INFO = "info"
     CONFIRM = "confirm"
+
+
+# ==================== 组件领域枚举 ====================
+
+
+class ButtonType(Enum):
+    """Button 的语义简写（派生 color + variant）。"""
+
+    DEFAULT = "default"
+    PRIMARY = "primary"
+    TEXT = "text"
+
+
+class ButtonVariant(Enum):
+    """Button 外观变体。"""
+
+    OUTLINED = "outlined"
+    SOLID = "solid"
+    FILLED = "filled"
+    TEXT = "text"
+
+
+class ButtonColor(Enum):
+    """Button 语义颜色（``color=`` 参数；也接受 ``Color`` / 十六进制）。"""
+
+    DEFAULT = "default"
+    PRIMARY = "primary"
+    DANGER = "danger"
+    SUCCESS = "success"
+    WARNING = "warning"
+    INFO = "info"
+
+
+class ButtonShape(Enum):
+    """Button 形状。"""
+
+    DEFAULT = "default"
+    ROUND = "round"
+
+
+class AvatarShape(Enum):
+    """Avatar 形状。"""
+
+    CIRCLE = "circle"
+    SQUARE = "square"
+
+
+class TagVariant(Enum):
+    """Tag 外观变体。"""
+
+    FILLED = "filled"
+    OUTLINED = "outlined"
+    SOLID = "solid"
+
+
+class TextType(Enum):
+    """Text 语义类型（默认无类型 = 常规正文）。"""
+
+    SECONDARY = "secondary"
+    SUCCESS = "success"
+    WARNING = "warning"
+    DANGER = "danger"
+
+
+class AlertType(Enum):
+    """Alert 状态类型。"""
+
+    SUCCESS = "success"
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+class ProgressType(Enum):
+    """Progress 形态。"""
+
+    LINE = "line"
+    CIRCLE = "circle"
 
 
 # ==================== 图表类型枚举 ====================
@@ -50,21 +132,31 @@ class ChartType(Enum):
 
 
 class ComponentSize(Enum):
-    """组件尺寸枚举 - 用于按钮、输入框等组件的尺寸定义"""
+    """组件尺寸枚举 - 用于按钮、输入框等组件的尺寸定义
+
+    三档取值对齐 Ant Design：``small`` / ``medium`` / ``large``。
+    """
 
     SMALL = "small"
-    DEFAULT = "default"
+    MEDIUM = "medium"
     LARGE = "large"
 
 
 # ==================== 分割线方向枚举 ====================
 
 
-class DividerDirection(Enum):
+class DividerOrientation(Enum):
     """分割线方向枚举 - 用于 Divider 组件的方向定义"""
 
     HORIZONTAL = "horizontal"
     VERTICAL = "vertical"
+
+
+class DividerVariant(Enum):
+    """分割线线型。"""
+
+    SOLID = "solid"
+    DASHED = "dashed"
 
 
 class SplitterOrientation(Enum):
@@ -79,8 +171,14 @@ class SplitterOrientation(Enum):
 
 # ==================== 消息类型枚举 ====================
 
-# 旧名兼容（A5）：状态词统一为 ComponentType，成员值不变
-MessageType = ComponentType
+
+class MessageType(Enum):
+    """消息提示状态（窗口 message 服务 / Message 视图）。"""
+
+    SUCCESS = "success"
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
 
 
 # ==================== 消息位置枚举 ====================
@@ -102,6 +200,13 @@ class InputType(Enum):
     TEXT = "text"
     PASSWORD = "password"
     TEXTAREA = "textarea"
+
+
+class InputVariant(Enum):
+    """Input 外观变体。"""
+
+    OUTLINED = "outlined"
+    BORDERLESS = "borderless"
 
 
 # ==================== 布局相关枚举 ====================
@@ -242,8 +347,16 @@ class ScrollbarMode(Enum):
 
 # ==================== 对话框相关枚举 ====================
 
-# 旧名兼容（A5）：状态词统一为 ComponentType（含 CONFIRM），成员值不变
-DialogType = ComponentType
+
+class ModalType(Enum):
+    """反馈模态框语义（Modal 服务 / Modal 组件）。"""
+
+    INFO = "info"
+    CONFIRM = "confirm"
+    SUCCESS = "success"
+    WARNING = "warning"
+    ERROR = "error"
+    CREATE = "create"
 
 
 # ==================== 复选框/单选框/开关相关枚举 ====================
@@ -273,8 +386,8 @@ class SliderStyle(Enum):
 # ==================== 抽屉方向枚举 ====================
 
 
-class DrawerDirection(Enum):
-    """抽屉方向枚举"""
+class DrawerPlacement(Enum):
+    """Drawer 放置方向（AntD placement）。"""
 
     LEFT = "left"
     RIGHT = "right"
@@ -285,8 +398,8 @@ class DrawerDirection(Enum):
 # ==================== 步骤条方向枚举 ====================
 
 
-class StepsDirection(Enum):
-    """步骤条方向枚举"""
+class StepsOrientation(Enum):
+    """步骤条方向。"""
 
     HORIZONTAL = "horizontal"
     VERTICAL = "vertical"
@@ -347,9 +460,12 @@ PopoverPosition = OverlaySide
 
 
 class MenuMode(Enum):
-    """菜单模式枚举"""
+    """菜单模式（仅保留已实现的行为）
 
-    VERTICAL = "vertical"
+    ``HORIZONTAL``：水平菜单；``INLINE``：纵向内联展开。旧 ``vertical`` 平铺
+    列表在 0.11 迁移为 ``inline`` + ``open_keys=[]``。
+    """
+
     HORIZONTAL = "horizontal"
     INLINE = "inline"
 
@@ -358,11 +474,10 @@ class MenuMode(Enum):
 
 
 class TriggerMode(Enum):
-    """触发方式枚举 - 用于 Popover 等组件"""
+    """触发方式枚举 - 用于 Popover 等组件（仅实现 click / hover）"""
 
     CLICK = "click"
     HOVER = "hover"
-    FOCUS = "focus"
 
 
 # ==================== 表格列对齐枚举 ====================
@@ -433,19 +548,19 @@ class TableSelectMode(Enum):
 
 
 class NotificationPosition(Enum):
-    """通知位置枚举"""
+    """通知位置枚举（取值对齐 Ant Design placement）"""
 
-    TOP_RIGHT = "top_right"
-    TOP_LEFT = "top_left"
-    BOTTOM_RIGHT = "bottom_right"
-    BOTTOM_LEFT = "bottom_left"
+    TOP_RIGHT = "topRight"
+    TOP_LEFT = "topLeft"
+    BOTTOM_RIGHT = "bottomRight"
+    BOTTOM_LEFT = "bottomLeft"
 
 
 # ==================== 排序方向枚举 ====================
 
 
 class SortOrder(Enum):
-    """排序方向枚举"""
+    """排序方向枚举（取值对齐 Ant Design sorter order）"""
 
-    ASC = "asc"
-    DESC = "desc"
+    ASCEND = "ascend"
+    DESCEND = "descend"

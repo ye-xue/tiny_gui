@@ -19,22 +19,22 @@ def create_demo_window():
     items, set_items = create_signal(["A", "B", "C", "D"])
     update_seq = 0
 
-    def rotate_left():
+    def rotate_left(event):
         current = items()
         set_items(current[1:] + current[:1])
 
-    def update_first():
+    def update_first(event):
         # 写入新字符串对象：For 以 item 身份作 key，该行重建；Index 原地更新文本
         nonlocal update_seq
         update_seq += 1
         current = items()
         set_items([f"★ 更新 #{update_seq}", *current[1:]])
 
-    def append():
+    def append(event):
         current = items()
         set_items([*current, f"新项 {len(current) + 1}"])
 
-    def remove_last():
+    def remove_last(event):
         current = items()
         if current:
             set_items(current[:-1])
@@ -68,13 +68,9 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="Index 按索引复用演示", font_size=24, bold=True),
+            Text(text="Index 按索引复用演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text="Index 按索引复用行；For 按 item 身份复用行（key 或序号变化时重建）",
-                type="info",
-                font_size=14,
-            ),
+            Text(text="Index 按索引复用行；For 按 item 身份复用行（key 或序号变化时重建）", color="info", font_size=14),
             SizedBox(height=20),
             Row(
                 children=[
@@ -88,31 +84,23 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=8),
-            Text(text=count_text, type="info", font_size=12),
+            Text(text=count_text, color="info", font_size=12),
             SizedBox(height=20),
-            Text(text="1  Index：移动不重建行（item getter 原地更新）", font_size=18, bold=True),
+            Text(text="1  Index：移动不重建行（item getter 原地更新）", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text=index_builds, type="info", font_size=12),
+            Text(text=index_builds, color="info", font_size=12),
             SizedBox(height=8),
             Index(each=items, builder=build_index_row),
             SizedBox(height=25),
-            Text(text="2  For 对照：按 item 身份复用行（key 变则重建）", font_size=18, bold=True),
+            Text(text="2  For 对照：按 item 身份复用行（key 变则重建）", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text=for_builds, type="info", font_size=12),
+            Text(text=for_builds, color="info", font_size=12),
             SizedBox(height=8),
             For(each=items, builder=build_for_row),
             SizedBox(height=10),
-            Text(
-                text="提示：点击「左移一位」——Index 行实例全部保留、内容原地更新；For 的 builder 读取 index，移动后序号变化会重建各行",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="提示：点击「左移一位」——Index 行实例全部保留、内容原地更新；For 的 builder 读取 index，移动后序号变化会重建各行", color="info", font_size=12),
             SizedBox(height=4),
-            Text(
-                text="注意：「修改第一项」写入新对象 → For 因 key 变化重建该行，Index 原地更新文本",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="注意：「修改第一项」写入新对象 → For 因 key 变化重建该行，Index 原地更新文本", color="info", font_size=12),
         ],
         spacing=8,
     )

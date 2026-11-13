@@ -122,7 +122,7 @@ class TestInsertionOrder:
 class TestServiceOrdering:
     def test_notification_then_message_puts_message_on_top(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        win.notification.notify(title="n")
+        win.notification.open(title="n")
         runner.pump_frame()
         win.message.success("m")
         runner.pump_frame()
@@ -136,7 +136,7 @@ class TestServiceOrdering:
         win, runner = _make_window(headless_runner)
         win.message.success("m")
         runner.pump_frame()
-        win.notification.notify(title="n")
+        win.notification.open(title="n")
         runner.pump_frame()
 
         notification_view = win.notification.view
@@ -146,7 +146,7 @@ class TestServiceOrdering:
 
     def test_repeated_service_item_promotes_its_view(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        win.notification.notify(title="n1")
+        win.notification.open(title="n1")
         runner.pump_frame()
         win.message.success("m")
         runner.pump_frame()
@@ -155,14 +155,14 @@ class TestServiceOrdering:
         assert win.overlays == (notification_view, message_view)
 
         # 同一视图追加新条目 → 视图重新置顶（不重复抖动）
-        win.notification.notify(title="n2")
+        win.notification.open(title="n2")
         runner.pump_frame()
         assert win.overlays == (message_view, notification_view)
         assert _tokens(win)[-1] is notification_view
 
     def test_loading_after_modal_is_on_top_and_blocks_modal(self, headless_runner):
         win, runner = _make_window(headless_runner, Text("content"))
-        dialog = win.dialog.info("内容").component
+        dialog = win.modal.info("内容").component
         runner.pump_frame()
         win.loading.show("加载中")
         runner.pump_frame()
@@ -177,7 +177,7 @@ class TestServiceOrdering:
         runner.pump_frame()
         dialog.hide()
         runner.pump_frame()
-        win.dialog.info("新内容")
+        win.modal.info("新内容")
         runner.pump_frame()
         win.loading.show("再次加载")
         runner.pump_frame()
@@ -189,7 +189,7 @@ class TestServiceOrdering:
         win.show_overlay(bubble, layer="tooltip")
         runner.pump_frame()
 
-        dialog = win.dialog.info("内容").component
+        dialog = win.modal.info("内容").component
         runner.pump_frame()
 
         assert win.overlays == (bubble, dialog)
@@ -198,11 +198,11 @@ class TestServiceOrdering:
 
     def test_service_stack_order(self, headless_runner):
         win, runner = _make_window(headless_runner, Text("content"))
-        win.notification.notify(title="n")
+        win.notification.open(title="n")
         runner.pump_frame()
         win.message.success("m")
         runner.pump_frame()
-        dialog = win.dialog.info("d").component
+        dialog = win.modal.info("d").component
         runner.pump_frame()
 
         win.loading.show()

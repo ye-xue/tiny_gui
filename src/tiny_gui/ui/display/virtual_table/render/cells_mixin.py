@@ -43,24 +43,28 @@ class VirtualTableCellsMixin:
         if col.conditional_format is not None:
             self._render_conditional_format(context, col, cell_value, cx, row_y, col_width, cell_height)
 
-        # 优先使用自定义渲染（VT16：结果由 layout 阶段物化到缓存，此处只消费）
-        if col.custom_render is not None:
+        # 单元格 render：字符串作为显示值，字典作为原生样式，Component 由渲染缓存绘制
+        style_override = None
+        display_override = None
+        if col.render is not None:
             key = (row_idx, col.key)
             if key in self._custom_render_cache:
-                custom_component = self._custom_render_cache[key]
+                rendered = self._custom_render_cache[key]
             else:
-                # 未经 layout 直接 render 的兼容路径（如外部单测）：惰性求值，
-                # Component 结果仍由 layout 阶段负责布局，这里只 paint。
                 try:
-                    custom_component = col.custom_render(cell_value, row_data or {}, row_idx)
+                    rendered = col.render(cell_value, row_data or {}, row_idx)
                 except Exception as e:
-                    logger.warning(f"custom_render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
+                    logger.warning(f"render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
                     error_color = theme_manager.current_theme.error
                     context.draw_text("[渲染错误]", Rect(cx + 8, row_y, col_width - 16, cell_height), font, error_color)
                     return
-            if custom_component is not None:
-                self._render_custom_component(context, custom_component, cx, row_y, col_width, cell_height)
+            if hasattr(rendered, "paint") and hasattr(rendered, "layout"):
+                self._render_custom_component(context, rendered, cx, row_y, col_width, cell_height)
                 return
+            if isinstance(rendered, dict):
+                style_override = rendered
+            elif isinstance(rendered, str):
+                display_override = rendered
 
         cell_type = col.cell_type
 
@@ -80,7 +84,19 @@ class VirtualTableCellsMixin:
             self._render_image_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         else:
             self._render_text_cell(
-                context, col, cell_value, cx, row_y, col_width, font, text_color, row_data, row_idx, cell_height
+                context,
+                col,
+                cell_value,
+                cx,
+                row_y,
+                col_width,
+                font,
+                text_color,
+                row_data,
+                row_idx,
+                cell_height,
+                style_override,
+                display_override,
             )
 
     def _render_conditional_format(
@@ -310,23 +326,24 @@ class VirtualTableCellsMixin:
         row_data: Optional[Dict] = None,
         row_idx: int = 0,
         cell_height: Optional[float] = None,
+        style_override: Optional[Dict] = None,
+        display_override: Optional[str] = None,
     ):
         """渲染文本单元格"""
         if cell_height is None:
             cell_height = self._row_height
-        # 使用 format_value 统一处理 field_format/cell_format
-        display_value = col.format_value(cell_value, row_data or {}, row_idx)
+        display_value = display_override if display_override is not None else col.format_value(cell_value, row_data or {}, row_idx)
 
         # 应用自定义样式
         actual_text_color = text_color
-        if col.custom_style is not None:
+        style = style_override
+        if style is None and col.cell_style is not None:
             try:
-                style = col.custom_style(cell_value, row_data or {}, row_idx)
-                if style and "color" in style:
-                    # 用户回调返回的颜色（str / tuple / list / Color），统一走 Color.from_hex
-                    actual_text_color = Color.from_hex(style["color"])
+                style = col.cell_style(cell_value, row_data or {}, row_idx)
             except Exception:
-                pass
+                style = None
+        if style and "color" in style:
+            actual_text_color = Color.from_hex(style["color"])
 
         padding = 12
         content_w = col_width - padding * 2
@@ -378,8 +395,6 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
         display_value = str(cell_value) if cell_value is not None else ""
-        if col.cell_format:
-            display_value = col.cell_format(cell_value)
 
         link_color = theme_manager.current_theme.primary
 
@@ -472,7 +487,7 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
         checked = bool(cell_value)
-        box_size = checkbox_metrics(ComponentSize.DEFAULT)["box_size"]
+        box_size = checkbox_metrics(ComponentSize.MEDIUM)["box_size"]
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
@@ -511,7 +526,7 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
         checked = bool(cell_value)
-        size = radio_metrics(ComponentSize.DEFAULT)["dot_size"]
+        size = radio_metrics(ComponentSize.MEDIUM)["dot_size"]
         x = cx + (col_width - size) / 2
         y = row_y + (cell_height - size) / 2
 

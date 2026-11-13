@@ -173,14 +173,14 @@ class HomePage(Column):
     def __init__(self):
         super().__init__(children=[
             Text(text="首页"),
-            Button(text="去用户页", on_click=lambda: router.push('/user'))
+            Button(text="去用户页", on_click=lambda e=None: router.push('/user'))
         ])
 
 class UserPage(Column):
     def __init__(self):
         super().__init__(children=[
             Text(text="用户页"),
-            Button(text="回首页", on_click=lambda: router.push('/'))
+            Button(text="回首页", on_click=lambda e=None: router.push('/'))
         ])
 
 # 路由设置
@@ -208,7 +208,7 @@ class UserProfilePage(Column):
         self.user_id = user_id
         self.children = [
             Text(text=f"用户ID: {user_id}"),
-            Button(text="返回", on_click=lambda: self.get_router().back())
+            Button(text="返回", on_click=lambda e=None: self.get_router().back())
         ]
 
 # 注册带参数的路由

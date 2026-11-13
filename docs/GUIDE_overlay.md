@@ -1,7 +1,8 @@
-# 浮层指南（Overlay）—— 0.8 API
+# 浮层指南（Overlay）—— 0.11 API
 
-> **状态：实现已落地（O1–O5，2026-10-25）；z 序语义更新（ADR 0005，2026-10-31）。**
-> 本文是 0.8 浮层 API 的使用契约与内部模型说明。0.7 的栈/管理器公开面已删除，
+> **状态：实现已落地（O1–O5，2026-10-25）；z 序语义更新（ADR 0005，2026-10-31）；
+> 0.11 组件/服务命名已同步（Modal / ModalMask / destroy / open）。**
+> 本文是当前浮层 API 的使用契约与内部模型说明。0.7 的栈/管理器公开面已删除，
 > 旧指南改为迁移重定向页。
 >
 > 决策依据：[ADR 0004](adr/0004-overlay-order-authority.md)（宿主/声明关系）与
@@ -30,7 +31,7 @@ Window
 | 场景 | 选型 |
 |:---|:---|
 | 全局反馈、fire-and-forget | 服务（`window.message` / `notification` / `loading`） |
-| 简单确认/提示 | 服务（`window.dialog.*` / `window.modal.show`） |
+| 简单确认/提示 | 服务（`window.modal.*` / `window.modal_mask.show`） |
 | 命令式抽屉 / 全屏 | 服务（`window.drawer.open` / `window.fullscreen.enter`） |
 | 内容依赖局部 state/context | 组件 + `layer=` |
 | 锚定到触发器 | 组件 + `layer=` + `placement=` |
@@ -38,27 +39,27 @@ Window
 
 ## 快速开始
 
-### 1. 声明式 Dialog（内容依赖页面 state）
+### 1. 声明式 Modal（内容依赖页面 state）
 
 ```python
-from tiny_gui.ui import Button, Dialog, Text
+from tiny_gui.ui import Button, Modal, Text
 from tiny_gui.core import create_signal
 
 open_signal, set_open = create_signal(False)
 
 page = Button(
     text="删除",
-    on_click=lambda: set_open(True),
+    on_click=lambda e=None: set_open(True),
 )
 
-dialog = Dialog(
+modal = Modal(
     layer="modal",                 # 放置策略；默认 "modal"
     open=open_signal,              # 声明式开关（Signal getter）
     title="确认删除",
     content="此操作不可撤销。",
     type="confirm",
-    on_confirm=lambda: delete_item(),
-    on_close=lambda: set_open(False),
+    on_ok=lambda event=None: delete_item(),
+    after_open_change=lambda opened: set_open(opened),
     child=Text("也可以放任意子树"),
 )
 ```
@@ -109,12 +110,12 @@ handle.component               # 组件引用
 window.overlays                # 只读 tuple，当前活动浮层组件
 ```
 
-命令式 Dialog / 裸模态服务同属这一返回值契约：
+命令式 Modal / 裸遮罩服务同属这一返回值契约：
 
 ```python
-handle = window.dialog.info("内容", title="提示")   # 也返回 OverlayHandle
-dialog = handle.component                          # 需要组件方法/字段时取 component
-handle = window.modal.show(child=panel)            # 裸模态同理
+handle = window.modal.info("内容", title="提示")      # 也返回 OverlayHandle
+modal = handle.component                              # 需要组件方法/字段时取 component
+handle = window.modal_mask.show(child=panel)          # 裸遮罩同理
 ```
 
 关闭（`handle.close()` 或 `component.hide()`）后经 `COMMAND_DESTROY_DELAY_MS`
@@ -125,45 +126,45 @@ handle = window.modal.show(child=panel)            # 裸模态同理
 ```python
 window.message.success("保存成功")
 window.message.warning("网络较慢")
-window.notification.notify(title="构建完成", body="产物已写入 dist/")
+window.notification.open(title="构建完成", description="产物已写入 dist/")
 window.loading.show(); window.loading.hide()          # 引用计数
-window.dialog.info("这是一条提示")
-window.dialog.success("保存成功")
-window.dialog.confirm("确认删除？", on_confirm=..., on_cancel=...)
-window.dialog.create(child=Panel(), title="自定义")    # child 优先于 content
-window.modal.show(child=Panel())                       # 裸模态（无对话框外壳）
+window.modal.info("这是一条提示")
+window.modal.success("保存成功")
+window.modal.confirm("确认删除？", on_ok=..., on_cancel=...)
+window.modal.create(child=Panel(), title="自定义")     # child 优先于 content
+window.modal_mask.show(child=Panel())                  # 裸遮罩（无对话框外壳）
 window.fullscreen.enter(child=Player())                # 全屏（单实例复用）
 window.fullscreen.exit()
-window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
+window.drawer.open(child=Panel(), placement="right")   # 抽屉（modal 层）
 ```
 
 命令式服务按语义分为三族，返回值与关闭方式随族固定：
 
 | 族 | 服务 | 打开 | 返回 | 关闭 |
 |:---|:---|:---|:---|:---|
-| 条目（可多条） | `message` | `show` / `success` / `warning` / `error` / `info` | `int`（消息 id） | `close(id 或 MessageItem)` / `close_message(id)` / `clear()` |
-| 条目（可多条） | `notification` | `notify` | `NotificationItem` | `close(item)` / `clear()` |
+| 条目（可多条） | `message` | `open` / `success` / `warning` / `error` / `info` | `int`（消息 id） | `destroy(id 或 MessageItem)` / `destroy()` |
+| 条目（可多条） | `notification` | `open` | `NotificationItem` | `destroy(item)` / `destroy()` |
 | 单例 | `loading` | `show` | `LoadingService`（可链式） | `hide()`（引用计数） |
 | 单例 | `fullscreen` | `enter` | `Fullscreen` | `exit()` / `toggle()` |
-| 一次性浮层 | `dialog` | `confirm` / `info` / `alert` / `success` / `warning` / `error` / `create` | `OverlayHandle` | `handle.close()` / `component.hide()`（关闭后延迟销毁） |
-| 一次性浮层 | `modal` | `show` | `OverlayHandle` | 同上 |
+| 一次性浮层 | `modal` | `confirm` / `info` / `success` / `warning` / `error` / `create` | `OverlayHandle` | `handle.close()` / `component.hide()`（关闭后延迟销毁） |
+| 一次性浮层 | `modal_mask` | `show` | `OverlayHandle` | 同上 |
 | 一次性浮层 | `drawer` | `open` | `OverlayHandle` | 同上 |
 
 `message` / `notification` 的 `duration` 单位为**秒**，`0` 表示不自动关闭；
-`message.show(..., on_close=...)` 与 `notification.notify(..., on_close=...)` 均在
-条目真正移除后回调一次（自动关闭、手动关闭、`clear()`、等待队列移除都会触发）。
-`message.close()` 返回是否命中，`close_message(id)` 是它的按 id 兼容入口。
+`message.open(..., on_close=...)` 与 `notification.open(..., on_close=...)` 均在
+条目真正移除后回调一次（自动关闭、手动关闭、`destroy()` 都会触发）。
+`message.destroy()` 返回是否命中；无参数 `destroy()` 清空全部。
 
 条目服务（`message` / `notification` / `loading`）固定为窗口级、不提供 `owner`；
-需要页面级生命周期的反馈请使用 `dialog` / `modal` / `drawer` 的 `owner=page`，
+需要页面级生命周期的反馈请使用 `modal` / `modal_mask` / `drawer` 的 `owner=page`，
 或自定义浮层 + `window.show_overlay(..., owner=page)`。
 `loading.show()` 默认阻塞命中/焦点（遮罩拦截鼠标与键盘），仅视觉提示时传
 `blocking=False`。
 
-`window.dialog` 的 `info` / `success` / `warning` / `error` / `confirm` / `create`
-均返回 `OverlayHandle`，其余 `Dialog` 构造参数（`dialog_width` /
-`close_on_click_mask` / `close_on_esc` 等）原样透传；关闭后延迟自动销毁。
-`window.modal.show(child=..., close_on_click=..., mask_opacity=...)` 同样返回
+`window.modal` 的 `info` / `success` / `warning` / `error` / `confirm` / `create`
+均返回 `OverlayHandle`，其余 `Modal` 构造参数（`panel_width` /
+`mask_closable` / `keyboard` 等）原样透传；关闭后延迟自动销毁。
+`window.modal_mask.show(child=..., mask_closable=..., mask_opacity=...)` 同样返回
 `OverlayHandle`，内容完全由 `child` 决定。
 
 `window.fullscreen.enter(child=...)` 首次创建 `Fullscreen` 并采用到 `fullscreen`
@@ -171,7 +172,7 @@ window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
 可直接恢复，传入不同 `child` 时替换子树。
 
 `window.drawer.open(child=...)` 每次新建 `Drawer` 并采用到 `modal` 层
-（barrier + focus trap 预设），关闭后延迟自动销毁。`close_on_mask=False` 时点击
+（barrier + focus trap 预设），关闭后延迟自动销毁。`mask_closable=False` 时点击
 抽屉外部会被遮罩消费而非穿透；声明式 `Drawer` 的 `default_layer` 仍为
 `None`，内联/父容器承载用法不受影响。
 
@@ -181,7 +182,7 @@ window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
 消息与通知条目使用统一数据模型：`MessageItem` / `NotificationItem` 共同继承
 `TransientItem`（`type` / `duration` / `timer_id` / `visible` / `on_close`）。
 条目只承载状态；`window.message` 持有 id 计数、`max_count` / `duration` /
-`default_closable` 配置、等待队列与自动关闭定时器，`Message` 视图只提供
+`default_closable` 配置与自动关闭定时器，`Message` 视图只提供
 `append_item` / `remove_item` / `clear` 与渲染（直接使用视图时需自行调度关闭时机）。
 `window.notification` 持有 `max_count` 与自动关闭定时器，`Notification` 视图只负责
 渲染、hover/关闭按钮命中与布局（`add_item` / `remove_item` 为低层操作）。
@@ -191,9 +192,9 @@ window.drawer.open(child=Panel(), direction="right")   # 抽屉（modal 层）
 - 服务是 **window 级、跨页面**：路由切换不会销毁 `window.message` / `notification`
   的条目；它们是「应用级反馈」。
 - **页面级浮层用 owner**：`window.show_overlay(..., owner=page)` /
-  `window.dialog.confirm(..., owner=page)`；页面卸载时级联销毁。
+  `window.modal.confirm(..., owner=page)`；页面卸载时级联销毁。
 - **可复用组件内部禁止**取 `window.<service>`（`message` / `notification` / `loading` /
-  `dialog` / `modal` / `fullscreen` / `drawer`）：组件只能通过参数/回调把反馈需求交给
+  `modal` / `modal_mask` / `fullscreen` / `drawer`）：组件只能通过参数/回调把反馈需求交给
   页面，由页面决定使用服务还是组件。
 - 服务随窗口销毁：定时器、视图条目、层内实例统一清理；窗口关闭后再访问
   `window.message` 会抛 `RuntimeError`。
@@ -222,7 +223,7 @@ Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
 | 层 | 典型内容 | 默认 barrier | 默认 focus_trap |
 |:---|:---|:---|:---|
 | `loading` | 全局 loading（默认阻塞交互，`blocking=False` 放行穿透） | 是 | 是 |
-| `modal` | Dialog / Modal / Drawer | 是 | 是 |
+| `modal` | Modal / ModalMask / Drawer | 是 | 是 |
 | `message` | Message 服务条目 | 否 | 否 |
 | `notification` | Notification 服务条目 | 否 | 否 |
 | `popover` | Popover / Select / Menu / Picker | 否 | 否 |
@@ -246,10 +247,10 @@ Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
   已打开的 modal；tooltip / popover 不再"永远最上"，后显示的浮层会盖过它们。
 - 每个活动条目一个视觉组（`BASE_LAYER` 除外），隐藏 / release 条目立即回收表面。
 
-**Dialog / Modal 遮罩基座**：两者 UX 不同（Dialog 自带标题/按钮/面板，Modal 只有
+**Modal / ModalMask 遮罩基座**：两者 UX 不同（Modal 自带标题/按钮/面板，ModalMask 只有
 遮罩 + 任意 child），但遮罩绘制、面板居中（含 resize 重新居中）与面板命中共享
 `ui/feedback/_modal_surface.py`，alpha 均随动画进度缩放；遮罩按下的关闭策略保留在
-各自组件（Dialog 无 `on_click_mask`，Modal 支持）。
+各自组件（Modal 用 `on_cancel`，ModalMask 支持 `on_mask_click`）。
 - **惰性 adopt**：首次 `show()` / `open=True` 才建层；声明但从未显示不占层。
 - **显示即置顶**：`show()` / 重复 adopt / 服务新增条目都会把条目提到全局栈顶。
 - 隐藏/release 的条目不参与绘制、命中、视觉组（表面回收），但保留实例可再次打开；
@@ -272,8 +273,7 @@ dispose()              摘层 + unmount（终态）
   句柄 `close()` 只 release、保留实例与层。
 - **组件级 `hide()` ≠ 句柄级 `close()`**：前者不出层（`component.open` / `handle.is_open`
   只看可见性）；后者 release（`handle.is_adopted` 变为 False）。
-- `window.message` 的「关掉一条消息」用 `close(id 或 MessageItem)`（`close_message(id)`
-  为按 id 兼容入口），与浮层出层无关。
+- `window.message` 的「关掉一条消息」用 `destroy(id 或 MessageItem)`，与浮层出层无关。
 - 关闭后再次 `show()` 复用同一实例与层，不重新 mount。
 - `dispose()` 后再打开抛明确错误，必须重新创建实例。
 
@@ -281,7 +281,7 @@ dispose()              摘层 + unmount（终态）
 
 - **命中自顶向下（条目插入序反向）**：浮层优先于内容；barrier 条目未命中返回
   `None`（不穿透到其下方条目与内容）。
-- **捕获/冒泡沿逻辑树**：在页面里声明的 Dialog，其内部点击会冒泡到页面 handler（可 stop）。
+- **捕获/冒泡沿逻辑树**：在页面里声明的 Modal，其内部点击会冒泡到页面 handler（可 stop）。
 - `event.local_x / local_y` 相对 `current_target`。
 - 焦点遮挡：内容组件受所有可见 barrier 条目阻挡；条目内的组件只看其上方条目；
   `focus_trap` 条目（modal / loading / fullscreen 预设）把 Tab 限制在该条目及其

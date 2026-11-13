@@ -30,12 +30,12 @@ class _MockRoot:
 class TestNotificationView:
     def test_default(self):
         n = Notification()
-        assert n.position == NotificationPosition.TOP_RIGHT
+        assert n.placement == NotificationPosition.TOP_RIGHT
         assert n.items == []
 
     def test_position_string(self):
-        n = Notification(position="top-right")
-        assert n.position == NotificationPosition.TOP_RIGHT
+        n = Notification(placement="top-right")
+        assert n.placement == NotificationPosition.TOP_RIGHT
 
     def test_add_item_appends_without_policy(self):
         root = _MockRoot()
@@ -119,16 +119,16 @@ class TestNotificationPositioning:
         assert (n._origin_x, n._origin_y) == (800 - 16 - width, 16)
 
     def test_top_left(self):
-        n = self._layout(Notification(position="top-left"))
+        n = self._layout(Notification(placement="top-left"))
         assert (n._origin_x, n._origin_y) == (16, 16)
 
     def test_bottom_right_anchors_stack_height(self):
-        n = self._layout(Notification(position=NotificationPosition.BOTTOM_RIGHT))
+        n = self._layout(Notification(placement=NotificationPosition.BOTTOM_RIGHT))
         assert n._origin_x == 800 - 16 - n.width
         assert n._origin_y == 600 - 16 - n.height
 
     def test_bottom_left_custom_offset(self):
-        n = self._layout(Notification(position="bottom-left", offset=40))
+        n = self._layout(Notification(placement="bottom-left", offset=40))
         assert n._origin_x == 40
         assert n._origin_y == 600 - 40 - n.height
 

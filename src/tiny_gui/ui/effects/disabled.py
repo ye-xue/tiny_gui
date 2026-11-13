@@ -145,15 +145,15 @@ class Disabled(Component):
         self.request_repaint()
 
     def _update_children_enabled(self):
-        enabled = not self._disabled
+        disabled = self._disabled
         for child in self._children:
-            child.enabled = enabled
-            self._propagate_enabled(child, enabled)
+            child.disabled = disabled
+            self._propagate_disabled(child, disabled)
 
-    def _propagate_enabled(self, component: Component, enabled: bool):
+    def _propagate_disabled(self, component: Component, disabled: bool):
         for child in component._children:
-            child.enabled = enabled
-            self._propagate_enabled(child, enabled)
+            child.disabled = disabled
+            self._propagate_disabled(child, disabled)
 
     def _capture_mouse_event(self, event):
         """捕获阶段拦截鼠标事件

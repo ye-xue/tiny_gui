@@ -1,6 +1,6 @@
-"""EmptyState 组件与 ListView / Tree 空状态接入测试。"""
+"""Empty 组件与 ListView / Tree 空状态接入测试。"""
 
-from tiny_gui.ui import Button, EmptyState, ListView, Text, Tree, TreeNode, Window
+from tiny_gui.ui import Button, Empty, ListView, Text, Tree, TreeNode, Window
 
 
 def _mount(headless_runner, child, width=400, height=300):
@@ -13,7 +13,7 @@ def _mount(headless_runner, child, width=400, height=300):
 def test_empty_state_renders_icon_text_and_description(headless_runner):
     _runner, ctx = _mount(
         headless_runner,
-        EmptyState(text="没有数据", description="试试调整筛选条件"),
+        Empty(description="没有数据", details="试试调整筛选条件"),
     )
     texts = ctx.texts()
     assert "没有数据" in texts
@@ -21,7 +21,7 @@ def test_empty_state_renders_icon_text_and_description(headless_runner):
 
 
 def test_list_view_shows_empty_state_without_children(headless_runner):
-    empty = EmptyState(text="列表为空")
+    empty = Empty(description="列表为空")
     list_view = ListView(empty=empty)
     _runner, ctx = _mount(headless_runner, list_view)
 
@@ -31,7 +31,7 @@ def test_list_view_shows_empty_state_without_children(headless_runner):
 
 
 def test_list_view_hides_empty_state_with_children(headless_runner):
-    empty = EmptyState(text="列表为空")
+    empty = Empty(description="列表为空")
     list_view = ListView(children=[Text(text="内容")], empty=empty)
     _runner, ctx = _mount(headless_runner, list_view)
 
@@ -41,8 +41,8 @@ def test_list_view_hides_empty_state_with_children(headless_runner):
 
 def test_list_view_empty_action_is_clickable(headless_runner):
     clicks = []
-    action = Button(text="新建", on_click=lambda: clicks.append(1))
-    list_view = ListView(empty=EmptyState(text="列表为空", action=action))
+    action = Button(text="新建", on_click=lambda e=None: clicks.append(1))
+    list_view = ListView(empty=Empty(description="列表为空", children=[action]))
     runner, _ctx = _mount(headless_runner, list_view)
 
     x, y = action.get_absolute_position()
@@ -52,8 +52,8 @@ def test_list_view_empty_action_is_clickable(headless_runner):
 
 
 def test_tree_shows_empty_state_without_nodes(headless_runner):
-    empty = EmptyState(text="树为空")
-    tree = Tree(nodes=[], empty=empty)
+    empty = Empty(description="树为空")
+    tree = Tree(tree_data=[], empty=empty)
     _runner, ctx = _mount(headless_runner, tree)
 
     assert empty.visible is True
@@ -61,8 +61,8 @@ def test_tree_shows_empty_state_without_nodes(headless_runner):
 
 
 def test_tree_hides_empty_state_with_nodes(headless_runner):
-    empty = EmptyState(text="树为空")
-    tree = Tree(nodes=[TreeNode("根节点")], empty=empty)
+    empty = Empty(description="树为空")
+    tree = Tree(tree_data=[TreeNode("根节点", "root")], empty=empty)
     _runner, ctx = _mount(headless_runner, tree)
 
     assert empty.visible is False

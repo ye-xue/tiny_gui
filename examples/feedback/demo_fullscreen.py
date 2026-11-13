@@ -15,11 +15,11 @@ def create_demo_window():
     basic_fs = Fullscreen(
         child=Column(
             children=[
-                Text(text="全屏模式", font_size=24, bold=True),
+                Text(text="全屏模式", font_size=24, strong=True),
                 SizedBox(height=20),
                 Text(text="按 ESC 或点击下方按钮退出全屏", font_size=16),
                 SizedBox(height=30),
-                Button(text="退出全屏", type="primary", on_click=lambda: basic_fs.exit()),
+                Button(text="退出全屏", type="primary", on_click=lambda e: basic_fs.exit()),
             ],
             cross_axis_align="center",
         ),
@@ -31,11 +31,11 @@ def create_demo_window():
     reactive_fs = Fullscreen(
         child=Column(
             children=[
-                Text(text="响应式全屏", font_size=24, bold=True),
+                Text(text="响应式全屏", font_size=24, strong=True),
                 SizedBox(height=20),
                 Text(text=active_text),
                 SizedBox(height=30),
-                Button(text="退出全屏", type="primary", on_click=lambda: set_active(False)),
+                Button(text="退出全屏", type="primary", on_click=lambda e: set_active(False)),
             ],
             cross_axis_align="center",
         ),
@@ -46,11 +46,11 @@ def create_demo_window():
     callback_fs = Fullscreen(
         child=Column(
             children=[
-                Text(text="回调全屏", font_size=24, bold=True),
+                Text(text="回调全屏", font_size=24, strong=True),
                 SizedBox(height=20),
                 Text(text="查看控制台输出", font_size=16),
                 SizedBox(height=30),
-                Button(text="退出全屏", type="primary", on_click=lambda: callback_fs.exit()),
+                Button(text="退出全屏", type="primary", on_click=lambda e: callback_fs.exit()),
             ],
             cross_axis_align="center",
         ),
@@ -61,57 +61,52 @@ def create_demo_window():
     def service_content():
         return Column(
             children=[
-                Text(text="window.fullscreen 服务全屏", font_size=24, bold=True),
+                Text(text="window.fullscreen 服务全屏", font_size=24, strong=True),
                 SizedBox(height=20),
                 Text(text="单实例复用；exit() 后可再次 enter()", font_size=16),
                 SizedBox(height=30),
-                Button(text="退出全屏", type="primary", on_click=lambda: window.fullscreen.exit()),
+                Button(text="退出全屏", type="primary", on_click=lambda e: window.fullscreen.exit()),
             ],
             cross_axis_align="center",
         )
 
     content = Column(
         children=[
-            Text(text="Fullscreen 全屏组件完整演示", font_size=24, bold=True),
+            Text(text="Fullscreen 全屏组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示全屏功能、响应式绑定和回调", type="info", font_size=14),
+            Text(text="展示全屏功能、响应式绑定和回调", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础全屏", font_size=18, bold=True),
+            Text(text="1  基础全屏", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="点击按钮进入全屏，按 ESC 退出", type="info", font_size=12),
+            Text(text="点击按钮进入全屏，按 ESC 退出", color="info", font_size=12),
             SizedBox(height=15),
-            Button(text="进入全屏", type="primary", on_click=lambda: basic_fs.enter()),
+            Button(text="进入全屏", type="primary", on_click=lambda e: basic_fs.enter()),
             SizedBox(height=30),
-            Text(text="2  响应式绑定", font_size=18, bold=True),
+            Text(text="2  响应式绑定", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="active 参数支持 Signal 响应式绑定", type="info", font_size=12),
+            Text(text="active 参数支持 Signal 响应式绑定", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="激活全屏", type="primary", on_click=lambda: set_active(True)),
+                    Button(text="激活全屏", type="primary", on_click=lambda e: set_active(True)),
                     SizedBox(width=10),
-                    Button(text="退出全屏", type="default", on_click=lambda: set_active(False)),
+                    Button(text="退出全屏", type="default", on_click=lambda e: set_active(False)),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="3  回调钩子", font_size=18, bold=True),
+            Text(text="3  回调钩子", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="on_enter / on_exit 回调（查看控制台输出）", type="info", font_size=12),
+            Text(text="on_enter / on_exit 回调（查看控制台输出）", color="info", font_size=12),
             SizedBox(height=15),
-            Button(text="进入全屏 (带回调)", type="primary", on_click=lambda: callback_fs.enter()),
+            Button(text="进入全屏 (带回调)", type="primary", on_click=lambda e: callback_fs.enter()),
             SizedBox(height=30),
-            Text(text="4  窗口服务", font_size=18, bold=True),
+            Text(text="4  窗口服务", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="window.fullscreen.enter/exit：单实例复用，无需预先创建组件", type="info", font_size=12),
+            Text(text="window.fullscreen.enter/exit：单实例复用，无需预先创建组件", color="info", font_size=12),
             SizedBox(height=15),
-            Button(
-                text="通过服务进入全屏",
-                type="primary",
-                plain=True,
-                on_click=lambda: window.fullscreen.enter(child=service_content()),
-            ),
+            Button(type='primary', variant='filled', text="通过服务进入全屏", on_click=lambda e: window.fullscreen.enter(child=service_content())),
             SizedBox(height=30),
-            Text(text="💡 提示：点击按钮体验全屏效果，按 ESC 退出", type="info", font_size=12),
+            Text(text="💡 提示：点击按钮体验全屏效果，按 ESC 退出", color="info", font_size=12),
             SizedBox(height=10),
         ],
         spacing=10,

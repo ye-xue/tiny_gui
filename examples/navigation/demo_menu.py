@@ -9,16 +9,20 @@ from tiny_gui.ui import Column, ListView, Menu, MenuItem, SizedBox, Text, Window
 from tiny_gui.ui.enums import MenuMode
 
 
+def MI(label, key=None, icon="", children=None, disabled=False):
+    return MenuItem(key=key or label, label=label, icon=icon, children=children, disabled=disabled)
+
+
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Menu 菜单组件完整演示", font_size=24, bold=True),
+            Text(text="Menu 菜单组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示垂直/内联模式、多级嵌套、Menu嵌套Menu等效果", type="info", font_size=14),
+            Text(text="展示垂直/内联模式、多级嵌套、Menu嵌套Menu等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  垂直菜单", font_size=18, bold=True),
+            Text(text="1  垂直菜单", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="mode=VERTICAL 显示垂直菜单", type="info", font_size=12),
+            Text(text="mode=VERTICAL 显示垂直菜单", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
                 items=[
@@ -26,16 +30,12 @@ def create_demo_window():
                     MenuItem("user", "用户管理", icon="👤"),
                     MenuItem("settings", "系统设置", icon="⚙"),
                 ],
-                mode=MenuMode.VERTICAL,
+                mode=MenuMode.INLINE,
             ),
             SizedBox(height=30),
-            Text(text="2  水平菜单（浮层子菜单）", font_size=18, bold=True),
+            Text(text="2  水平菜单（浮层子菜单）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="mode=HORIZONTAL 悬停含子菜单的顶级项弹出浮层，支持多级级联；移出浮层区域自动收起",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="mode=HORIZONTAL 悬停含子菜单的顶级项弹出浮层，支持多级级联；移出浮层区域自动收起", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
                 items=[
@@ -61,138 +61,134 @@ def create_demo_window():
                     MenuItem("about", "关于", icon="ℹ"),
                 ],
                 mode=MenuMode.HORIZONTAL,
-                on_select=lambda key: print(f"[on_select] 选中: {key}"),
-                on_open_change=lambda key, opened: print(f"[on_open_change] {key} -> {'打开' if opened else '关闭'}"),
+                on_select=lambda info: print(f"[on_select] 选中: {info['key']}"),
+                on_open_change=lambda keys: print(f"[on_open_change] {keys}"),
             ),
             SizedBox(height=30),
-            Text(text="3  Menu 嵌套 Menu（内联可折叠，推荐方式）", font_size=18, bold=True),
+            Text(text="3  Menu 嵌套 Menu（内联可折叠，推荐方式）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="children= 使用 Menu 嵌套 Menu，结构统一一致", type="info", font_size=12),
+            Text(text="items= 使用 MenuItem 嵌套，结构统一一致", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
-                children=[
-                    Menu(label="首页", icon="🏠", key="home"),
-                    Menu(
+                items=[
+                    MI(label="首页", icon="🏠", key="home"),
+                    MI(
                         label="用户管理",
                         icon="👤",
                         key="user",
                         children=[
-                            Menu(label="用户列表", key="user-list"),
-                            Menu(label="角色管理", key="user-role"),
-                            Menu(label="权限设置", key="user-auth"),
+                            MI(label="用户列表", key="user-list"),
+                            MI(label="角色管理", key="user-role"),
+                            MI(label="权限设置", key="user-auth"),
                         ],
                     ),
-                    Menu(
+                    MI(
                         label="产品管理",
                         icon="📦",
                         key="products",
                         children=[
-                            Menu(label="产品列表", key="prod-list"),
-                            Menu(label="添加产品", key="prod-add"),
-                            Menu(label="产品分类", key="prod-cat"),
+                            MI(label="产品列表", key="prod-list"),
+                            MI(label="添加产品", key="prod-add"),
+                            MI(label="产品分类", key="prod-cat"),
                         ],
                     ),
-                    Menu(label="系统设置", icon="⚙", key="settings"),
+                    MI(label="系统设置", icon="⚙", key="settings"),
                 ],
                 mode=MenuMode.INLINE,
-                on_select=lambda key: print(f"[on_select] 选中: {key}"),
-                on_open_change=lambda key, expanded: print(
-                    f"[on_open_change] {key} -> {'展开' if expanded else '折叠'}"
-                ),
+                on_select=lambda info: print(f"[on_select] 选中: {info['key']}"),
+                on_open_change=lambda keys: print(f"[on_open_change] {keys}"),
             ),
             SizedBox(height=30),
-            Text(text="3  带禁用项和分割线的菜单", font_size=18, bold=True),
+            Text(text="3  带禁用项和分割线的菜单", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="disabled 和 divided 控制禁用和分割线", type="info", font_size=12),
+            Text(text="disabled 和 divided 控制禁用和分割线", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
                 items=[
                     MenuItem("edit", "编辑"),
                     MenuItem("copy", "复制"),
                     MenuItem("paste", "粘贴", disabled=True),
-                    MenuItem("", "", divided=True),
+                    MenuItem("divider-1", "", divided=True),
                     MenuItem("delete", "删除"),
                     MenuItem("rename", "重命名"),
                 ],
-                mode=MenuMode.VERTICAL,
+                mode=MenuMode.INLINE,
             ),
             SizedBox(height=30),
-            Text(text="4  Menu 嵌套 Menu（多层级深度）", font_size=18, bold=True),
+            Text(text="4  Menu 嵌套 Menu（多层级深度）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="Menu 嵌套 Menu 支持任意层级深度", type="info", font_size=12),
+            Text(text="Menu 嵌套 Menu 支持任意层级深度", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
-                children=[
-                    Menu(
+                items=[
+                    MI(
                         label="计划管理",
                         icon="📅",
                         key="plan_manage",
                         children=[
-                            Menu(
+                            MI(
                                 label="OTIS排产",
                                 icon="📊",
                                 key="otis_scheduling",
                                 children=[
-                                    Menu(label="客户序号", icon="📋", key="client_serial_number"),
-                                    Menu(label="排产明细", icon="📝", key="schedule_detail"),
-                                    Menu(label="主件配置", icon="⚙", key="master_config"),
-                                    Menu(label="件号配置", icon="🔩", key="part_number_config"),
-                                    Menu(label="主类型排产配置", icon="🔧", key="master_type_schedule_config"),
+                                    MI(label="客户序号", icon="📋", key="client_serial_number"),
+                                    MI(label="排产明细", icon="📝", key="schedule_detail"),
+                                    MI(label="主件配置", icon="⚙", key="master_config"),
+                                    MI(label="件号配置", icon="🔩", key="part_number_config"),
+                                    MI(label="主类型排产配置", icon="🔧", key="master_type_schedule_config"),
                                 ],
                             ),
-                            Menu(
+                            MI(
                                 label="OTIS装箱完工",
                                 icon="📦",
                                 key="otis_packing_finished",
                                 children=[
-                                    Menu(label="扫描", icon="�", key="scan"),
-                                    Menu(label="明细", icon="📄", key="detail"),
+                                    MI(label="扫描", icon="�", key="scan"),
+                                    MI(label="明细", icon="📄", key="detail"),
                                 ],
                             ),
                         ],
                     ),
-                    Menu(
+                    MI(
                         label="生产管理",
                         icon="🏭",
                         key="production_manage",
                         children=[
-                            Menu(label="工单管理", icon="📑", key="work_order"),
-                            Menu(label="报工记录", icon="✅", key="report_record"),
+                            MI(label="工单管理", icon="📑", key="work_order"),
+                            MI(label="报工记录", icon="✅", key="report_record"),
                         ],
                     ),
-                    Menu(label="系统设置", icon="⚙", key="system_settings"),
+                    MI(label="系统设置", icon="⚙", key="system_settings"),
                 ],
                 mode=MenuMode.INLINE,
-                on_select=lambda key: print(f"[on_select] 选中: {key}"),
-                on_open_change=lambda key, expanded: print(
-                    f"[on_open_change] {key} -> {'展开' if expanded else '折叠'}"
-                ),
+                on_select=lambda info: print(f"[on_select] 选中: {info['key']}"),
+                on_open_change=lambda keys: print(f"[on_open_change] {keys}"),
             ),
             SizedBox(height=30),
-            Text(text="5  Menu 嵌套 Menu（带禁用和分割线）", font_size=18, bold=True),
+            Text(text="5  Menu 嵌套 Menu（带禁用和分割线）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="使用 disabled 和 divided 参数控制", type="info", font_size=12),
+            Text(text="使用 disabled 和 divided 参数控制", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
-                children=[
-                    Menu(
+                items=[
+                    MI(
                         label="数据管理",
                         icon="💾",
                         key="data_manage",
                         children=[
-                            Menu(label="数据导入", key="import"),
-                            Menu(label="数据导出", key="export"),
-                            Menu(label="数据备份", key="backup", disabled=True),
+                            MI(label="数据导入", key="import"),
+                            MI(label="数据导出", key="export"),
+                            MI(label="数据备份", key="backup", disabled=True),
                         ],
                     ),
                 ],
                 mode=MenuMode.INLINE,
-                on_select=lambda key: print(f"[on_select] 选中: {key}"),
+                on_select=lambda info: print(f"[on_select] 选中: {info['key']}"),
             ),
             SizedBox(height=30),
-            Text(text="6  兼容方式：items= 和 data=（向后兼容）", font_size=18, bold=True),
+            Text(text="6  兼容方式：items= 和 data=（向后兼容）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="旧的 MenuItem 和 dict 方式仍然可用", type="info", font_size=12),
+            Text(text="旧的 MenuItem 和 dict 方式仍然可用", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
                 data=[
@@ -215,34 +211,34 @@ def create_demo_window():
                 on_select=lambda key: print(f"选中: {key}"),
             ),
             SizedBox(height=30),
-            Text(text="8  纯文字菜单（隐藏图标）", font_size=18, bold=True),
+            Text(text="8  纯文字菜单（隐藏图标）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="show_icon=False 不渲染图标，布局按纯文字计算，不为图标预留空间", type="info", font_size=12),
+            Text(text="show_icon=False 不渲染图标，布局按纯文字计算，不为图标预留空间", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
-                children=[
-                    Menu(
+                items=[
+                    MI(
                         label="首页",
                         icon="🏠",
                         key="plain_home",
                     ),
-                    Menu(
+                    MI(
                         label="用户管理",
                         icon="👤",
                         key="plain_user",
                         children=[
-                            Menu(label="用户列表", key="plain_user_list"),
-                            Menu(
+                            MI(label="用户列表", key="plain_user_list"),
+                            MI(
                                 label="角色管理",
                                 key="plain_user_role",
                                 children=[
-                                    Menu(label="角色列表", key="plain_user_role_list"),
-                                    Menu(label="角色编辑", key="plain_user_role_edit"),
+                                    MI(label="角色列表", key="plain_user_role_list"),
+                                    MI(label="角色编辑", key="plain_user_role_edit"),
                                 ],
                             ),
                         ],
                     ),
-                    Menu(label="系统设置", icon="⚙", key="plain_settings"),
+                    MI(label="系统设置", icon="⚙", key="plain_settings"),
                 ],
                 mode=MenuMode.INLINE,
                 show_icon=False,

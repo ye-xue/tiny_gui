@@ -18,13 +18,11 @@ def _svg(d, **attrs):
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Icon 图标组件演示", font_size=24, bold=True),
+            Text(text="Icon 图标组件演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(
-                text="支持文本图标（emoji）和标准 SVG 内容，自动解析 viewBox 及 stroke 属性", type="info", font_size=14
-            ),
+            Text(text="支持文本图标（emoji）和标准 SVG 内容，自动解析 viewBox 及 stroke 属性", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  文本图标", font_size=18, bold=True),
+            Text(text="1  文本图标", font_size=18, strong=True),
             SizedBox(height=10),
             Row(
                 children=[
@@ -40,9 +38,9 @@ def create_demo_window():
                 spacing=12,
             ),
             SizedBox(height=30),
-            Text(text="2  标准 SVG 内容", font_size=18, bold=True),
+            Text(text="2  标准 SVG 内容", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="传入 SVG 字符串，自动解析 viewBox、path 及 stroke 属性", type="info", font_size=12),
+            Text(text="传入 SVG 字符串，自动解析 viewBox、path 及 stroke 属性", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -54,9 +52,9 @@ def create_demo_window():
                 spacing=12,
             ),
             SizedBox(height=30),
-            Text(text="3  图标库", font_size=18, bold=True),
+            Text(text="3  图标库", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="447 个 Ant Design Outlined 图标，按类名直接导入使用", type="info", font_size=12),
+            Text(text="447 个 Ant Design Outlined 图标，按类名直接导入使用", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -72,7 +70,7 @@ def create_demo_window():
                 spacing=12,
             ),
             SizedBox(height=30),
-            Text(text="4  不同尺寸与颜色", font_size=18, bold=True),
+            Text(text="4  不同尺寸与颜色", font_size=18, strong=True),
             SizedBox(height=15),
             Row(
                 children=[
@@ -98,9 +96,9 @@ def create_demo_window():
                 spacing=8,
             ),
             SizedBox(height=30),
-            Text(text="5  SVG 带 stroke 属性", font_size=18, bold=True),
+            Text(text="5  SVG 带 stroke 属性", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="SVG 中的 stroke-width/linecap/linejoin 自动解析", type="info", font_size=12),
+            Text(text="SVG 中的 stroke-width/linecap/linejoin 自动解析", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[

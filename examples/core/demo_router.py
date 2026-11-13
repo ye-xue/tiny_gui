@@ -26,11 +26,11 @@ class HomePage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="🏠 首页", font_size=24, bold=True),
+                Text(text="🏠 首页", font_size=24, strong=True),
                 SizedBox(height=20),
                 Text(text="欢迎使用 Tiny GUI 路由系统！", font_size=16),
                 SizedBox(height=30),
-                Text(text="功能演示：", font_size=18, bold=True),
+                Text(text="功能演示：", font_size=18, strong=True),
                 SizedBox(height=10),
                 # 导航按钮组
                 Column(
@@ -39,36 +39,21 @@ class HomePage(Column):
                             text="📄 关于页面",
                             type="primary",
                             height=40,
-                            on_click=lambda: self.get_router().push("/about"),
+                            on_click=lambda e: self.get_router().push("/about"),
                         ),
                         SizedBox(height=10),
-                        Button(
-                            text="👤 用户列表",
-                            type="success",
-                            height=40,
-                            on_click=lambda: self.get_router().push("/users"),
-                        ),
+                        Button(color='success', variant='solid', text="👤 用户列表", height=40, on_click=lambda e: self.get_router().push("/users")),
                         SizedBox(height=10),
-                        Button(
-                            text="🔍 搜索页面（带查询参数）",
-                            type="info",
-                            height=40,
-                            on_click=lambda: self.get_router().push("/search?q=tiny+gui&page=1"),
-                        ),
+                        Button(color='info', variant='solid', text="🔍 搜索页面（带查询参数）", height=40, on_click=lambda e: self.get_router().push("/search?q=tiny+gui&page=1")),
                         SizedBox(height=10),
                         Button(
                             text="🪆 嵌套路由（RouterView 嵌套）",
                             type="primary",
                             height=40,
-                            on_click=lambda: self.get_router().push("/nested/1"),
+                            on_click=lambda e: self.get_router().push("/nested/1"),
                         ),
                         SizedBox(height=10),
-                        Button(
-                            text="🔐 受保护页面（需要登录）",
-                            type="warning",
-                            height=40,
-                            on_click=lambda: self.get_router().push("/protected"),
-                        ),
+                        Button(color='warning', variant='solid', text="🔐 受保护页面（需要登录）", height=40, on_click=lambda e: self.get_router().push("/protected")),
                         SizedBox(height=10),
                         Button(text="🎨 主题切换", height=40, on_click=self.toggle_theme),
                     ],
@@ -79,7 +64,7 @@ class HomePage(Column):
             padding=40,
         )
 
-    def toggle_theme(self):
+    def toggle_theme(self, event):
         from tiny_gui.theme import theme_manager
 
         theme_manager.set_theme(
@@ -93,13 +78,13 @@ class AboutPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="ℹ️ 关于页面", font_size=24, bold=True),
+                Text(text="ℹ️ 关于页面", font_size=24, strong=True),
                 SizedBox(height=20),
                 Text(text="Tiny GUI v0.2.0", font_size=18),
                 SizedBox(height=10),
                 Text(text="一个基于 Ant Design 风格与种子色主题的现代化 Python GUI 框架"),
                 SizedBox(height=30),
-                Text(text="特性：", font_size=16, bold=True),
+                Text(text="特性：", font_size=16, strong=True),
                 SizedBox(height=10),
                 Column(
                     children=[
@@ -113,7 +98,7 @@ class AboutPage(Column):
                     spacing=8,
                 ),
                 SizedBox(height=30),
-                Button(text="← 返回首页", type="default", height=40, on_click=lambda: self.get_router().back()),
+                Button(text="← 返回首页", type="default", height=40, on_click=lambda e: self.get_router().back()),
             ],
             spacing=20,
             padding=40,
@@ -144,13 +129,13 @@ class UsersPage(Column):
 
         super().__init__(
             children=[
-                Text(text="👥 用户列表", font_size=24, bold=True),
+                Text(text="👥 用户列表", font_size=24, strong=True),
                 SizedBox(height=20),
                 Text(text="点击用户查看详情：", font_size=16),
                 SizedBox(height=20),
                 Column(children=user_buttons, spacing=0),
                 SizedBox(height=30),
-                Button(text="← 返回首页", type="default", height=40, on_click=lambda: self.get_router().back()),
+                Button(text="← 返回首页", type="default", height=40, on_click=lambda e: self.get_router().back()),
             ],
             spacing=20,
             padding=40,
@@ -175,7 +160,7 @@ class UserNestedPage(Column):
 
         super().__init__(
             children=[
-                Text(text=f"🪆 嵌套路由 - 用户 {id}", font_size=24, bold=True),
+                Text(text=f"🪆 嵌套路由 - 用户 {id}", font_size=24, strong=True),
                 SizedBox(height=6),
                 Text(text="下方为嵌套 RouterView（深度=1）渲染的子页面", font_size=12),
                 SizedBox(height=16),
@@ -185,19 +170,14 @@ class UserNestedPage(Column):
                             text="资料",
                             type="primary",
                             height=32,
-                            on_click=lambda: self.get_router().push(f"/nested/{id}/profile"),
+                            on_click=lambda e: self.get_router().push(f"/nested/{id}/profile"),
                         ),
                         SizedBox(width=8),
                         Button(
-                            text="设置", height=32, on_click=lambda: self.get_router().push(f"/nested/{id}/settings")
+                            text="设置", height=32, on_click=lambda e: self.get_router().push(f"/nested/{id}/settings")
                         ),
                         SizedBox(width=8),
-                        Button(
-                            text="文章",
-                            type="success",
-                            height=32,
-                            on_click=lambda: self.get_router().push(f"/nested/{id}/posts"),
-                        ),
+                        Button(color='success', variant='solid', text="文章", height=32, on_click=lambda e: self.get_router().push(f"/nested/{id}/posts")),
                     ]
                 ),
                 SizedBox(height=12),
@@ -220,10 +200,10 @@ class UserNestedPage(Column):
                 SizedBox(height=8),
                 Row(
                     children=[
-                        Button(text="← 返回首页", height=32, on_click=lambda: self.get_router().push("/")),
+                        Button(text="← 返回首页", height=32, on_click=lambda e: self.get_router().push("/")),
                         SizedBox(width=8),
                         Button(
-                            text="订阅", height=32, on_click=lambda: self.get_router().push(f"/nested/{id}/profile")
+                            text="订阅", height=32, on_click=lambda e: self.get_router().push(f"/nested/{id}/profile")
                         ),
                     ]
                 ),
@@ -239,7 +219,7 @@ class UserNestedProfilePage(Column):
     def __init__(self, id=None, **kwargs):
         super().__init__(
             children=[
-                Text(text=f"👤 用户 {id} 的资料", font_size=18, bold=True, type="primary"),
+                Text(text=f"👤 用户 {id} 的资料", font_size=18, strong=True, color="primary"),
                 SizedBox(height=12),
                 Text(text=f"  姓名: User{id}", font_size=14),
                 Text(text=f"  邮箱: user{id}@example.com", font_size=14),
@@ -258,7 +238,7 @@ class UserNestedSettingsPage(Column):
     def __init__(self, id=None, **kwargs):
         super().__init__(
             children=[
-                Text(text=f"⚙ 用户 {id} 的设置", font_size=18, bold=True, type="warning"),
+                Text(text=f"⚙ 用户 {id} 的设置", font_size=18, strong=True, type="warning"),
                 SizedBox(height=12),
                 Text(text="  主题: 暗色", font_size=14),
                 Text(text="  通知: 开启", font_size=14),
@@ -277,7 +257,7 @@ class UserNestedPostsPage(Column):
     def __init__(self, id=None, **kwargs):
         super().__init__(
             children=[
-                Text(text=f"📝 用户 {id} 的文章", font_size=18, bold=True, type="success"),
+                Text(text=f"📝 用户 {id} 的文章", font_size=18, strong=True, type="success"),
                 SizedBox(height=12),
                 Text(text="  • 文章 1: Python GUI 开发指南", font_size=14),
                 Text(text="  • 文章 2: 响应式布局入门", font_size=14),
@@ -310,7 +290,7 @@ class UserProfilePage(Column):
 
         super().__init__(
             children=[
-                Text(text="👤 用户详情", font_size=24, bold=True),
+                Text(text="👤 用户详情", font_size=24, strong=True),
                 SizedBox(height=20),
                 Container(
                     child=Column(
@@ -331,11 +311,11 @@ class UserProfilePage(Column):
                 Row(
                     children=[
                         Button(
-                            text="← 返回用户列表", type="default", height=40, on_click=lambda: self.get_router().back()
+                            text="← 返回用户列表", type="default", height=40, on_click=lambda e: self.get_router().back()
                         ),
                         SizedBox(width=10),
                         Button(
-                            text="🏠 返回首页", type="primary", height=40, on_click=lambda: self.get_router().push("/")
+                            text="🏠 返回首页", type="primary", height=40, on_click=lambda e: self.get_router().push("/")
                         ),
                     ]
                 ),
@@ -354,13 +334,13 @@ class SearchPage(Column):
 
         super().__init__(
             children=[
-                Text(text="🔍 搜索结果", font_size=24, bold=True),
+                Text(text="🔍 搜索结果", font_size=24, strong=True),
                 SizedBox(height=20),
-                Text(text=f"搜索关键词: {search_query}", font_size=18, bold=True),
+                Text(text=f"搜索关键词: {search_query}", font_size=18, strong=True),
                 SizedBox(height=10),
                 Text(text=f"当前页码: {page_num}", font_size=16),
                 SizedBox(height=30),
-                Text(text="模拟搜索结果：", font_size=16, bold=True),
+                Text(text="模拟搜索结果：", font_size=16, strong=True),
                 SizedBox(height=10),
                 Column(
                     children=[
@@ -377,17 +357,17 @@ class SearchPage(Column):
                             text="上一页",
                             type="default" if int(page_num) <= 1 else "primary",
                             height=40,
-                            enabled=int(page_num) > 1,
-                            on_click=lambda: self._change_page(int(page_num) - 1) if int(page_num) > 1 else None,
+                            disabled=int(page_num) <= 1,
+                            on_click=lambda e: self._change_page(int(page_num) - 1) if int(page_num) > 1 else None,
                         ),
                         SizedBox(width=10),
-                        Button(text=f"第 {page_num} 页", type="default", height=40, enabled=False),
+                        Button(text=f"第 {page_num} 页", type="default", height=40, disabled=True),
                         SizedBox(width=10),
                         Button(
                             text="下一页",
                             type="primary",
                             height=40,
-                            on_click=lambda: self._change_page(int(page_num) + 1),
+                            on_click=lambda e: self._change_page(int(page_num) + 1),
                         ),
                     ]
                 ),
@@ -396,7 +376,7 @@ class SearchPage(Column):
                     text="← 返回上一页",
                     type="default",
                     height=40,
-                    on_click=lambda: self.get_router().back() if self.get_router() else None,
+                    on_click=lambda e: self.get_router().back() if self.get_router() else None,
                 ),
             ],
             spacing=20,
@@ -423,14 +403,14 @@ class ProtectedPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="🔐 受保护页面", font_size=24, bold=True, type="success"),
+                Text(text="🔐 受保护页面", font_size=24, strong=True, type="success"),
                 SizedBox(height=20),
                 Text(text="✅ 您已成功通过身份验证！", font_size=18),
                 SizedBox(height=20),
                 Text(text="这是一个需要登录才能访问的页面。"),
                 Text(text="路由守卫在导航前进行了权限检查。"),
                 SizedBox(height=30),
-                Button(text="← 返回首页", type="default", height=40, on_click=lambda: self.get_router().back()),
+                Button(text="← 返回首页", type="default", height=40, on_click=lambda e: self.get_router().back()),
             ],
             spacing=20,
             padding=40,
@@ -443,13 +423,13 @@ class LoginPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="🔑 登录页面", font_size=24, bold=True),
+                Text(text="🔑 登录页面", font_size=24, strong=True),
                 SizedBox(height=20),
                 Text(text="模拟登录界面"),
                 SizedBox(height=30),
                 Button(text="登录（模拟）", type="primary", height=40, on_click=self.login),
                 SizedBox(height=10),
-                Button(text="取消", type="default", height=40, on_click=lambda: self.get_router().back()),
+                Button(text="取消", type="default", height=40, on_click=lambda e: self.get_router().back()),
             ],
             spacing=20,
             padding=40,
@@ -471,11 +451,11 @@ class NotFoundPage(Column):
 
         super().__init__(
             children=[
-                Text(text="❌ 404 - 页面未找到", font_size=24, bold=True, type="error"),
+                Text(text="❌ 404 - 页面未找到", font_size=24, strong=True, color="danger"),
                 SizedBox(height=20),
                 Text(text=f"请求的路径: {path}", font_size=16),
                 SizedBox(height=30),
-                Button(text="🏠 返回首页", type="primary", height=40, on_click=lambda: self.get_router().push("/")),
+                Button(text="🏠 返回首页", type="primary", height=40, on_click=lambda e: self.get_router().push("/")),
             ],
             spacing=20,
             padding=40,

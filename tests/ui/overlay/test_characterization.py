@@ -15,7 +15,7 @@
 | owner 级联销毁 | ``TestOwnerCascadeBaseline``、``tests/ui/test_overlay_owner_lifecycle.py`` |
 | placement 四方向 / 翻转 / 夹取 | ``test_overlay_placement.TestResolvePosition`` / ``TestPlacementLayout`` |
 | 出栈复用 / dispose | ``TestRetainedLayerBaseline``、``test_overlay_layers.TestHiddenLayerLifecycle`` |
-| Message / Notification / Dialog 生命周期 | ``TestLifecycleBaseline``、``tests/ui/feedback/test_message.py`` 等 |
+| Message / Notification / Modal 生命周期 | ``TestLifecycleBaseline``、``tests/ui/feedback/test_message.py`` 等 |
 | DComp 视觉组与脏区归因 | ``tests/ui/test_window_layers.py``（类标记 characterization） |
 | 声明即占层（现状） | ``TestDeclaredOverlayBaseline``（O1.3 改为惰性 adopt，此用例将翻转） |
 
@@ -306,7 +306,7 @@ class TestOutsideDismissBaseline:
         assert panel.visible is True
 
 
-# ==================== Message / Notification / Dialog 生命周期 ====================
+# ==================== Message / Notification / Modal 生命周期 ====================
 
 
 class TestLifecycleBaseline:
@@ -320,18 +320,19 @@ class TestLifecycleBaseline:
         layer = win.overlay_host.layer_for(view)
         assert layer is not None and layer.name == "message"
 
-        first_id = win.message.show("第一条")
-        win.message.show("第二条")
-        third_id = win.message.show("第三条")
+        first_id = win.message.open("第一条")
+        win.message.open("第二条")
+        third_id = win.message.open("第三条")
         runner.pump_frame()
 
-        # 队列语义：max_count=2，第三条进入等待队列
+        # 上限语义：max_count=2，第三条到达时移除最旧条目不排队
         assert len(win.message.active_messages) == 2
-        assert len(win.message.pending_messages) == 1
-        assert win.message.pending_messages[0].id == third_id
+        remaining_ids = [m.id for m in win.message.active_messages]
+        assert first_id not in remaining_ids
+        assert remaining_ids[-1] == third_id
         assert win.overlay_host.contains(view) is True
 
-        win.message.close_message(first_id)
+        win.message.destroy(third_id)
         view.hide()  # 宿主隐藏：层保留、实例复用
         runner.pump_frame()
 
@@ -344,14 +345,14 @@ class TestLifecycleBaseline:
     def test_dialog_is_single_modal_layer_component(self, headless_runner):
         win, runner = _make_window(headless_runner)
 
-        dialog = win.dialog.info("内容", title="提示").component
+        dialog = win.modal.info("内容", title="提示").component
         runner.pump_frame()
 
         layer = win.overlay_host.layer_for(dialog)
         assert layer is not None and layer.name == "modal"
         assert _entries_in_visual_order(win) == [dialog]
         assert dialog.visible is True
-        # 遮罩命中由 Dialog 自身处理（barrier 层）
+        # 遮罩命中由 Modal 自身处理（barrier 层）
         assert win.find_component_at(5, 5) is dialog
 
         dialog.hide()

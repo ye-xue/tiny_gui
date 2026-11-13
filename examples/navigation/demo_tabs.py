@@ -11,29 +11,30 @@ from tiny_gui.ui import Column, ComponentSize, ListView, SizedBox, TabItem, Tabs
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Tabs 选项卡组件完整演示", font_size=24, bold=True),
+            Text(text="Tabs 选项卡组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示多个标签页切换、禁用标签、自定义大小等效果", type="info", font_size=14),
+            Text(text="展示多个标签页切换、禁用标签、自定义大小等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础选项卡", font_size=18, bold=True),
+            Text(text="1  基础选项卡", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="点击标签切换内容", type="info", font_size=12),
+            Text(text="点击标签切换内容", color="info", font_size=12),
             SizedBox(height=15),
             Tabs(
                 items=[
-                    TabItem("首页", child=Text(text="首页内容区域")),
-                    TabItem("设置", child=Text(text="设置内容区域")),
-                    TabItem("关于", child=Text(text="关于内容区域")),
+                    TabItem("首页", "首页", child=Text(text="首页内容区域")),
+                    TabItem("设置", "设置", child=Text(text="设置内容区域")),
+                    TabItem("关于", "关于", child=Text(text="关于内容区域")),
                 ],
             ),
             SizedBox(height=30),
-            Text(text="2  丰富内容选项卡", font_size=18, bold=True),
+            Text(text="2  丰富内容选项卡", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="标签页内容可以是任意组件", type="info", font_size=12),
+            Text(text="标签页内容可以是任意组件", color="info", font_size=12),
             SizedBox(height=15),
             Tabs(
                 items=[
                     TabItem(
+                        "个人信息",
                         "个人信息",
                         child=Column(
                             children=[
@@ -45,6 +46,7 @@ def create_demo_window():
                         ),
                     ),
                     TabItem(
+                        "统计信息",
                         "统计信息",
                         child=Column(
                             children=[
@@ -58,25 +60,21 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-            Text(text="3  禁用标签", font_size=18, bold=True),
+            Text(text="3  禁用标签", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="disabled=True 禁用标签点击", type="info", font_size=12),
+            Text(text="disabled=True 禁用标签点击", color="info", font_size=12),
             SizedBox(height=15),
             Tabs(
                 items=[
-                    TabItem("可用标签", child=Text(text="这个标签可用")),
-                    TabItem("禁用标签", child=Text(text="这个标签不可用"), disabled=True),
-                    TabItem("另一个可用", child=Text(text="这个标签也可用")),
+                    TabItem("可用标签", "可用标签", child=Text(text="这个标签可用")),
+                    TabItem("禁用标签", "禁用标签", child=Text(text="这个标签不可用"), disabled=True),
+                    TabItem("另一个可用", "另一个可用", child=Text(text="这个标签也可用")),
                 ],
             ),
             SizedBox(height=30),
-            Text(text="4  不同尺寸（size 参数）", font_size=18, bold=True),
+            Text(text="4  不同尺寸（size 参数）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="size 三档尺寸由主题 token 驱动（tabs_tab_height/font_size）；具体值优先于 size",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="size 三档尺寸由主题 token 驱动（tabs_tab_height/font_size）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -84,9 +82,9 @@ def create_demo_window():
                     SizedBox(height=8),
                     Tabs(
                         items=[
-                            TabItem("标签 A", child=Text(text="内容 A")),
-                            TabItem("标签 B", child=Text(text="内容 B")),
-                            TabItem("标签 C", child=Text(text="内容 C")),
+                            TabItem("标签 A", "标签 A", child=Text(text="内容 A")),
+                            TabItem("标签 B", "标签 B", child=Text(text="内容 B")),
+                            TabItem("标签 C", "标签 C", child=Text(text="内容 C")),
                         ],
                         size="small",
                     ),
@@ -95,9 +93,9 @@ def create_demo_window():
                     SizedBox(height=8),
                     Tabs(
                         items=[
-                            TabItem("标签 A", child=Text(text="内容 A")),
-                            TabItem("标签 B", child=Text(text="内容 B")),
-                            TabItem("标签 C", child=Text(text="内容 C")),
+                            TabItem("标签 A", "标签 A", child=Text(text="内容 A")),
+                            TabItem("标签 B", "标签 B", child=Text(text="内容 B")),
+                            TabItem("标签 C", "标签 C", child=Text(text="内容 C")),
                         ],
                     ),
                     SizedBox(height=15),
@@ -105,9 +103,9 @@ def create_demo_window():
                     SizedBox(height=8),
                     Tabs(
                         items=[
-                            TabItem("标签 A", child=Text(text="内容 A")),
-                            TabItem("标签 B", child=Text(text="内容 B")),
-                            TabItem("标签 C", child=Text(text="内容 C")),
+                            TabItem("标签 A", "标签 A", child=Text(text="内容 A")),
+                            TabItem("标签 B", "标签 B", child=Text(text="内容 B")),
+                            TabItem("标签 C", "标签 C", child=Text(text="内容 C")),
                         ],
                         size=ComponentSize.LARGE,
                     ),

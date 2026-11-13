@@ -31,27 +31,19 @@ def test_message_transparent_container():
                 children=[
                     Text(text="反馈组件测试", font_size=20),
                     SizedBox(height=20),
-                    Text(text="1. Message 消息提示", font_size=16, type="primary"),
+                    Text(text="1. Message 消息提示", font_size=16, color="primary"),
                     SizedBox(height=15),
                     Row(
                         children=[
-                            Button(text="成功消息", on_click=show_messages, type="success"),
+                            Button(color='success', variant='solid', text="成功消息", on_click=show_messages),
                             SizedBox(width=15),
-                            Button(
-                                text="警告消息",
-                                on_click=lambda: message.append_item(MessageItem("操作警告！", type="warning")),
-                                type="warning",
-                            ),
+                            Button(color='warning', variant='solid', text="警告消息", on_click=lambda e=None: message.append_item(MessageItem("操作警告！", type="warning"))),
                             SizedBox(width=15),
-                            Button(
-                                text="错误消息",
-                                on_click=lambda: message.append_item(MessageItem("操作失败！", type="error")),
-                                type="error",
-                            ),
+                            Button(color='danger', variant='solid', text="错误消息", on_click=lambda e=None: message.append_item(MessageItem("操作失败！", type="error"))),
                             SizedBox(width=15),
                             Button(
                                 text="信息消息",
-                                on_click=lambda: message.append_item(MessageItem("操作信息！")),
+                                on_click=lambda e=None: message.append_item(MessageItem("操作信息！")),
                                 type="primary",
                             ),
                         ]

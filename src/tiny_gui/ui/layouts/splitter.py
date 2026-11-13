@@ -223,8 +223,8 @@ class SplitterPanel(Component):
         child: 面板内容（单个子组件）。
         default_size: 初始尺寸（数字=逻辑像素，``"40%"``=百分比）；仅首次布局生效。
         size: 显式尺寸规格；设置后每次布局按该规格解析（百分比随容器缩放）。
-        min_size: 最小尺寸规格（拖拽 / 布局时生效，折叠时忽略）。
-        max_size: 最大尺寸规格。
+        min: 最小尺寸规格（拖拽 / 布局时生效，折叠时忽略）。
+        max: 最大尺寸规格。
         collapsible: 是否允许快速折叠（分割条上显示折叠箭头）。
         resizable: 是否允许通过拖拽分割条调整尺寸；相邻面板任一为 False 时分割条不可拖拽。
         show_collapsible_icon: 折叠箭头的显示模式：``True`` 常显 / ``False`` 隐藏 /
@@ -238,8 +238,8 @@ class SplitterPanel(Component):
         child: Optional[Component] = None,
         default_size: Optional[SizeSpec] = None,
         size: Optional[SizeSpec] = None,
-        min_size: Optional[SizeSpec] = None,
-        max_size: Optional[SizeSpec] = None,
+        min: Optional[SizeSpec] = None,
+        max: Optional[SizeSpec] = None,
         collapsible: bool = False,
         resizable: bool = True,
         show_collapsible_icon: IconMode = "auto",
@@ -263,8 +263,8 @@ class SplitterPanel(Component):
         self.resizable = resizable
         self.collapsible = collapsible
         self.show_collapsible_icon = show_collapsible_icon
-        self.min_size = min_size
-        self.max_size = max_size
+        self.min = min
+        self.max = max
         self.default_size = default_size
         # getter 返回当前像素尺寸，setter 接受尺寸规格；构造期仍需走 setter 以支持响应式绑定
         self.size = size  # type: ignore[assignment]
@@ -314,12 +314,12 @@ class SplitterPanel(Component):
         self._invalidate_sizes()
 
     @property
-    def min_size(self) -> Optional[Union[float, str]]:
+    def min(self) -> Optional[Union[float, str]]:
         return self._min_size
 
-    @min_size.setter
-    def min_size(self, value: Optional[SizeSpec]):
-        spec = _coerce_size_spec(value, name="min_size")
+    @min.setter
+    def min(self, value: Optional[SizeSpec]):
+        spec = _coerce_size_spec(value, name="min")
         _validate_range(spec, self._max_size)
         if spec == self._min_size:
             return
@@ -327,12 +327,12 @@ class SplitterPanel(Component):
         self._invalidate_sizes()
 
     @property
-    def max_size(self) -> Optional[Union[float, str]]:
+    def max(self) -> Optional[Union[float, str]]:
         return self._max_size
 
-    @max_size.setter
-    def max_size(self, value: Optional[SizeSpec]):
-        spec = _coerce_size_spec(value, name="max_size")
+    @max.setter
+    def max(self, value: Optional[SizeSpec]):
+        spec = _coerce_size_spec(value, name="max")
         _validate_range(self._min_size, spec)
         if spec == self._max_size:
             return

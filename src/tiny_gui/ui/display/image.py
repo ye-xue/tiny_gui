@@ -169,9 +169,31 @@ class Image(Component):
             radius=self.radius,
         )
 
+    def _image_draw_rect(self) -> Rect:
+        """按 fit 计算图像绘制矩形（相对组件局部坐标）。"""
+        self._ensure_natural_size()
+        w, h = self.width, self.height
+        nw, nh = self._natural_width, self._natural_height
+        if nw <= 0 or nh <= 0 or self.fit is ImageFit.FILL:
+            return Rect(0, 0, w, h)
+        if self.fit is ImageFit.NONE:
+            return Rect((w - nw) / 2, (h - nh) / 2, nw, nh)
+        if self.fit is ImageFit.CONTAIN:
+            scale = min(w / nw, h / nh)
+        else:  # COVER
+            scale = max(w / nw, h / nh)
+        dw, dh = nw * scale, nh * scale
+        return Rect((w - dw) / 2, (h - dh) / 2, dw, dh)
+
     def _render_image(self, context: IGraphicsContext):
-        rect = Rect(0, 0, self.width, self.height)
+        rect = self._image_draw_rect()
+        needs_clip = rect.x < 0 or rect.y < 0 or rect.x + rect.width > self.width or rect.y + rect.height > self.height
+        if needs_clip:
+            context.save_clip()
+            context.clip_rect(0, 0, self.width, self.height)
         context.draw_image(self._src, rect, opacity=self.opacity)
+        if needs_clip:
+            context.restore_clip()
 
     def _render_with_radius(self, context: IGraphicsContext):
         context.save_clip()
@@ -191,6 +213,5 @@ class Image(Component):
         path.close()
 
         context.clip_path(path)
-        rect = Rect(0, 0, self.width, self.height)
-        context.draw_image(self._src, rect, opacity=self.opacity)
+        context.draw_image(self._src, self._image_draw_rect(), opacity=self.opacity)
         context.restore_clip()

@@ -32,7 +32,7 @@ def test_window_with_reactive_components():
         width=400,
         height=300,
         children=[
-            Column(padding=20, children=[Text(text=count), Button(text="+1", on_click=lambda: set_count(count() + 1))])
+            Column(padding=20, children=[Text(text=count), Button(text="+1", on_click=lambda e=None: set_count(count() + 1))])
         ],
     )
 

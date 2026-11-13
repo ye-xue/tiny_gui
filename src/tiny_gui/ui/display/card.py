@@ -23,8 +23,8 @@ class Card(Component):
     Card
     └── _root (Container, 白色背景 + 圆角 + 边框)
         └── Column
-            ├── Container (header: 标题 + 副标题)
-            ├── Divider (header 存在时)
+            ├── Container (title: 标题 + 副标题)
+            ├── Divider (title 存在时)
             └── Container (child 内容)
 
     特性：
@@ -36,13 +36,13 @@ class Card(Component):
 
     用法：
         Card(
-            header="卡片标题",
+            title="卡片标题",
             child=Text(text="卡片内容")
         )
 
         Card(
-            header="用户信息",
-            sub_header="基本信息",
+            title="用户信息",
+            subtitle="基本信息",
             children=[Text(text="姓名：张三"), Text(text="年龄：25")]
         )
     """
@@ -50,24 +50,24 @@ class Card(Component):
     # ── 声明式属性（reactive_attr）──
     shadow = reactive_attr(default=True, invalidates="repaint")
 
-    # header/sub_header/padding/header_padding/border_radius 保留手写 property：setter 触发 _rebuild()
+    # title/subtitle/padding/header_padding/border_radius 保留手写 property：setter 触发 _rebuild()
 
     @property
-    def header(self) -> str:
-        return self._header
+    def title(self) -> str:
+        return self._title
 
-    @header.setter
-    def header(self, value: str):
-        self._header = value
+    @title.setter
+    def title(self, value: str):
+        self._title = value
         self._rebuild()
 
     @property
-    def sub_header(self) -> str:
-        return self._sub_header
+    def subtitle(self) -> str:
+        return self._subtitle
 
-    @sub_header.setter
-    def sub_header(self, value: str):
-        self._sub_header = value
+    @subtitle.setter
+    def subtitle(self, value: str):
+        self._subtitle = value
         self._rebuild()
 
     @property
@@ -81,11 +81,11 @@ class Card(Component):
 
     @property
     def header_padding(self) -> int:
-        return self._header_padding
+        return self._title_padding
 
     @header_padding.setter
     def header_padding(self, value: int):
-        self._header_padding = value
+        self._title_padding = value
         self._rebuild()
 
     _border_radius: Optional[int]
@@ -110,8 +110,8 @@ class Card(Component):
 
     def __init__(
         self,
-        header: str = "",
-        sub_header: str = "",
+        title: str = "",
+        subtitle: str = "",
         child: Optional[Component] = None,
         shadow: bool = True,
         padding: int = 16,
@@ -121,8 +121,8 @@ class Card(Component):
     ):
         """
         Args:
-            header: 卡片标题
-            sub_header: 卡片副标题
+            title: 卡片标题
+            subtitle: 卡片副标题
             child: 卡片内容子组件
             shadow: 是否显示阴影
             padding: 内容区域内边距
@@ -131,15 +131,15 @@ class Card(Component):
         """
         super().__init__(**kwargs)
 
-        # 例外：header/sub_header/padding/header_padding/border_radius 的 setter
+        # 例外：title/subtitle/padding/header_padding/border_radius 的 setter
         # 均触发 _rebuild() → _build()，而 _build 依赖所有字段已初始化。
         # init 阶段直接赋私有字段，末尾统一调用一次 _build()，避免重复重建及字段未初始化报错。
         self._root: Optional[Container] = None
-        self._header = header
-        self._sub_header = sub_header
+        self._title = title
+        self._subtitle = subtitle
         self.shadow = shadow
         self._padding = padding
-        self._header_padding = header_padding
+        self._title_padding = header_padding
         self._border_radius = border_radius
         self._child = child
         # 当前子树烘焙时的主题实例（切主题后需重建，见 on_mount/_on_theme_changed）
@@ -162,22 +162,13 @@ class Card(Component):
     def _build(self):
         column_children: List[Component] = []
 
-        if self._header or self._sub_header:
+        if self._title or self._subtitle:
             header_texts: List[Component] = []
-            if self._header:
-                header_text = Text(
-                    text=self._header,
-                    font_size=theme_manager.current_theme.font_size_lg,
-                    bold=True,
-                    type="default",
-                )
+            if self._title:
+                header_text = Text(text=self._title, font_size=theme_manager.current_theme.font_size_lg, strong=True)
                 header_texts.append(header_text)
-            if self._sub_header:
-                sub_text = Text(
-                    text=self._sub_header,
-                    font_size=theme_manager.current_theme.font_size_sm,
-                    type="default",
-                )
+            if self._subtitle:
+                sub_text = Text(text=self._subtitle, font_size=theme_manager.current_theme.font_size_sm)
                 header_texts.append(sub_text)
 
             header_container = Container(
@@ -186,7 +177,7 @@ class Card(Component):
                     spacing=4,
                     padding=0,
                 ),
-                padding=self._header_padding,
+                padding=self._title_padding,
             )
             column_children.append(header_container)
             column_children.append(Divider())
@@ -221,10 +212,10 @@ class Card(Component):
             self.request_layout()
 
     def _get_header_height(self) -> float:
-        if not self._header and not self._sub_header:
+        if not self._title and not self._subtitle:
             return 0
-        h = theme_manager.current_theme.font_size_lg + self._header_padding * 2
-        if self._sub_header:
+        h = theme_manager.current_theme.font_size_lg + self._title_padding * 2
+        if self._subtitle:
             h += theme_manager.current_theme.font_size_sm + 4
         return h
 

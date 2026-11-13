@@ -401,7 +401,7 @@ Component tokens（ui/_component_tokens.py 颜色 + ui/_metrics.py 尺寸/间距
 | Switch | 开 `primary` / 悬停 `primary_hover`；关 `text_quaternary` / 悬停 `text_tertiary`；禁用 65% alpha | | | |
 | Slider | rail `fill_tertiary`；handle `primary`（静止 `bg_container`） | | | |
 | Input / DatePicker | hover border `primary_hover`；focus border `primary`；禁用 `fill_tertiary` + `text_disabled` | | | |
-| Message / Notification / Dialog | 语义 icon `X`；表面 `bg_elevated`；边框 `border_secondary` / `border` | | | |
+| Message / Notification / Modal | 语义 icon `X`；表面 `bg_elevated`；边框 `border_secondary` / `border` | | | |
 
 按钮/标签/警告的状态色统一由 `ui/_component_tokens.py` 解析；自定义 `color`
 按同一 AntD 色板现算，不在组件内拼 token 名。
@@ -901,9 +901,9 @@ def on_animation_frame(self, frame: AnimationFrame):
 - 淡出收尾清屏：动画最后一帧 `visible` 已转为 False，但其脏标记驱动的那次绘制
   **不能跳过**（`paint_layers` 对「隐藏但 `should_paint_layer` 为真」的浮层组仍绘制
   一次）——这正是清空表面、避免残影的收尾帧。
-- 已按本规范接入：`Spinner` / `SimpleLoading` / `DotLoading`（`_LoadingBase` 子类）、
+- 已按本规范接入：`Spin` / `SimpleLoading` / `DotLoading`（`_LoadingBase` 子类）、
   `Progress`（indeterminate）、`Message` 入场动画（controller listener）、
-  `_AnimatedOverlayBase`（Modal/Dialog/Drawer 淡入淡出 listener）、
+  `_AnimatedOverlayBase`（ModalMask/Modal/Drawer 淡入淡出 listener）、
   `Scrollbar` 自动隐藏淡出（listener）。
 
 ---
@@ -961,11 +961,11 @@ def on_animation_frame(self, frame: AnimationFrame):
 ```
 用户点击 Button
        ↓
-① 捕获阶段：Window → Container → Spinner → Button
+① 捕获阶段：Window → Container → Spin → Button
        ↓ (每层执行 capture=True 注册的回调，可 stop_propagation 拦截)
 ② 目标阶段：Button → 执行 on() 注册的回调
        ↓ (如果未 stop_propagation)
-③ 冒泡阶段：Button → Spinner → Container → Window
+③ 冒泡阶段：Button → Spin → Container → Window
        (每层执行 on() 注册的回调，与 Web addEventListener 一致)
 ```
 
@@ -1076,7 +1076,7 @@ rel_x = event.mouse.x - self.offset_x
 | `x, y` | `float` | 窗口绝对坐标，`update_absolute_position()` 计算 |
 | `width, height` | `float` | 布局引擎写入，渲染管线读取 |
 | `visible` | `bool` | 渲染管线跳过不可见组件 |
-| `enabled` | `bool` | 事件分发器跳过禁用组件 |
+| `disabled` | `bool` | 事件分发器跳过禁用组件（`enabled` 为只读取反） |
 | `parent, _children` | — | 树遍历用 |
 | `_position_dirty` | `bool` | 绝对坐标缓存脏标记 |
 | `on_click` | `Callable` | on() 注册的回调 |
@@ -1093,7 +1093,7 @@ rel_x = event.mouse.x - self.offset_x
 
 | 参数 | 适用组件 | 统一规范 |
 | :--- | :--- | :--- |
-| `type` | Button, Text, Tag, Steps | `Union[ComponentType, str]`，`self._type = self.convert_enum(type, ComponentType)` |
+| `type` | Button, Text, Tag | 领域枚举（`ButtonType` / `TextType` / `TagVariant`），`Union[枚举, str]`，`self._type = self.convert_enum(type, 对应枚举)` |
 | `size` | Button, Text, Tag, Avatar, Checkbox, Radio, Switch, Select, Slider, Rate, Progress, Tabs, Input, Pagination, DatePicker/TimePicker/DateTimePicker | `Union[ComponentSize, str]`，`self._size = self.convert_enum(size, ComponentSize)` |
 | `color` | Badge, Avatar, Button, Checkbox, Radio, Select, Slider, Progress, Tag, Text, Alert, Tabs | 主色，`None` 时从 `type` 或主题 token 推导（统一走 `ui/_semantic_colors.resolve_color`） |
 | `font_size` | Button, Text, Input, Tag, Avatar, Checkbox, Radio | `None` 时从共享 metrics（`ui/_metrics.py`）取 |
@@ -1105,18 +1105,18 @@ rel_x = event.mouse.x - self.offset_x
 | 参数 | 适用组件 | 统一规范 |
 | :--- | :--- | :--- |
 | `on_change` | Input, Checkbox, Radio, Switch, Select, Slider, Rate | 值变化回调，`None` |
-| `on_close` | Tag, Modal, Drawer | 关闭回调，`None` |
-| `child` | Badge, Card, Collapse, Carousel, Modal, Drawer, Container | 单子组件 |
+| `on_close` | Tag, Alert, Drawer | 关闭/取消请求回调（接收 Event），`None`；Modal 用 `on_cancel`，开合完成用 `after_open_change` |
+| `child` | Badge, Card, CollapseItem, Spin, Modal, ModalMask, Drawer, Container | 单子组件 |
 | `children` | Row, Column, Wrap, Stack | 多子组件 |
-| `items` | Collapse, Carousel, Table, Tree, Menu, Tabs, Steps, Breadcrumb, Pagination | 数据列表 |
+| `items` | Collapse, Timeline, Menu, Tabs, Steps, Breadcrumb | 数据列表；Carousel 用 `children`、Table 用 `columns` / `data_source`、Tree 用 `tree_data` |
 
 ### Layer 3：组件私有参数（子类独有）
 
 | 类别 | 示例参数 | 适用组件 |
 | :--- | :--- | :--- |
 | 布局私有 | `padding`, `spacing`, `margin`, `main_axis_align`, `cross_axis_align`, `alignment` | Row, Column, Container, Stack |
-| 内容私有 | `text`, `placeholder`, `checked`, `value`, `max_length`, `input_type` | Button, Text, Input, Checkbox, Radio, Switch |
-| 外观私有 | `only_text`, `round`, `plain`, `bold`, `wrap`, `closable`, `light`, `dot`, `circle` | Button, Text, Tag, Badge, Avatar |
+| 内容私有 | `text`, `placeholder`, `checked`, `value`, `max_length`, `type` | Button, Text, Input, Checkbox, Radio, Switch |
+| 外观私有 | `variant`, `shape`, `strong`, `wrap`, `closable`, `dot`, `size` | Button, Text, Tag, Badge, Avatar |
 
 ### 参数定义示例
 
@@ -1126,17 +1126,17 @@ class Button(Component):
         self,
         # Layer 2: 通用参数
         text: str = "Button",
-        type: Union[ComponentType, str] = ComponentType.DEFAULT,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        type: Union[ButtonType, str] = ButtonType.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         # Layer 2A: 样式覆盖参数（None = 使用默认值）
         color: str = None,
         font_size: int = None,
         border_radius: int = None,
         height: int = None,
         # Layer 3: 私有参数
-        only_text: bool = False,
-        round: bool = False,
-        plain: bool = False,
+        variant: Optional[Union[ButtonVariant, str]] = None,
+        shape: Union[ButtonShape, str] = ButtonShape.DEFAULT,
+        disabled: bool = False,
         # Layer 2B: 行为参数
         on_click: Optional[Callable] = None,
         **kwargs,
@@ -1145,15 +1145,15 @@ class Button(Component):
         super().__init__(**kwargs)
 
         self._text = text
-        self._type = self.convert_enum(type, ComponentType)
+        self._type = self.convert_enum(type, ButtonType)
         self._size = self.convert_enum(size, ComponentSize)
         self._color = color
         self._font_size = font_size
         self._border_radius = border_radius
         self._height = height
-        self._only_text = only_text
-        self._round = round
-        self._plain = plain
+        self._variant = variant
+        self._shape = shape
+        self.disabled = disabled
         self._on_click = on_click
 ```
 
@@ -1184,20 +1184,20 @@ def font_size(self):
 def __init__(self, font_size: int = 14):
 ```
 
-### `super().__init__()` 与 `enabled`
+### `super().__init__()` 与 `disabled`
 
 ```python
 # ✅ 正确：只传基类参数
 super().__init__(**kwargs)
 
 # ❌ 错误：把业务参数传给基类
-super().__init__(text=text, type=type, size=size, enabled=enabled, height=height)
+super().__init__(text=text, type=type, size=size, disabled=disabled, height=height)
 
-# ✅ 正确：使用基类属性
-self.enabled = enabled
+# ✅ 正确：使用基类属性（disabled 由基类持有，enabled 是只读取反）
+self.disabled = disabled
 
-# ❌ 错误：子类重复定义
-self._enabled = enabled
+# ❌ 错误：子类重复定义禁用字段
+self._enabled = disabled
 ```
 
 ---
@@ -1214,13 +1214,13 @@ from ..attributes import reactive_attr
 
 class Tag(Component):
     text = reactive_attr(default="", invalidates="layout")
-    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+    type = reactive_attr(default=None, invalidates="repaint", enum=TextType)
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
 
-    def __init__(self, text="", type=ComponentType.DEFAULT, color=None, **kwargs):
+    def __init__(self, text="", type=None, color=None, **kwargs):
         super().__init__(**kwargs)
         self.text = text
-        self.type = self.convert_enum(type, ComponentType)
+        self.type = type
         self.color = color
 ```
 
@@ -1235,10 +1235,10 @@ class Tag(Component):
 |:---|:---|
 | setter 含缓存清理 | `Text.text`（清分行/测量缓存） |
 | setter 含子组件重建 / 条件构造 | `Tag.closable`、`Select.value`（`_rebuild_trigger`） |
-| setter 含钳制 / 校验 | `Progress.value`（0~100 钳制） |
+| setter 含钳制 / 校验 | `Progress.percent`（0~100 钳制） |
 | setter 含回调 / 多字段联动 | `Carousel.interval`（重启定时器） |
 | getter 为计算默认值（`effective_xxx` 层） | `Button.effective_font_size`、`Divider.line_width` |
-| 只读派生 / 代理属性 | `Text.is_truncated`、`Dialog.visible`（代理 `_modal`） |
+| 只读派生 / 代理属性 | `Text.is_truncated`、`Modal.visible` |
 
 ### 手写 property 的依赖字段初始化位置
 
@@ -1248,7 +1248,7 @@ class Tag(Component):
 - **禁止 `super().__init__()` 之前初始化**；统一放在 `super().__init__()` 之后、
   相关 setter 调用之前，并注释说明哪个 setter 依赖它。
 - **唯一例外**：基类 `Component.__init__` 的 kwargs 循环会在 `super().__init__()`
-  期间调用同名 property setter（如 `Window` 的 `title/width/height`、`Dialog` 的
+  期间调用同名 property setter（如 `Window` 的 `title/width/height`、`Modal` 的
   `visible`，以及 picker 的虚拟钩子读取字段），此时必须前置初始化并注释原因。
 
 ```python
@@ -1274,8 +1274,8 @@ self.size = size
 **2. setter 有条件判断且 init 阶段条件不满足时，直接赋值私有字段：**
 
 ```python
-# ✅ items 为空时 active_index setter 会拒绝，直接写私有字段
-self._active_index = active_index
+# ✅ items 为空时 active_key setter 会拒绝，直接写私有字段
+self._active_key = active_key
 self.size = size
 ```
 
@@ -1310,9 +1310,9 @@ self._max = builtins.max(1, max_count)   # ✅
 from ..attributes import reactive_attr
 
 class Button(Component):
-    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+    type = reactive_attr(default=ButtonType.DEFAULT, invalidates="repaint", enum=ButtonType)
     padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    only_text = reactive_attr(default=False, invalidates="repaint")
+    variant: Optional[ButtonVariant] = reactive_attr(default=None, invalidates="repaint", enum=ButtonVariant)
 ```
 
 | 参数 | 说明 |
@@ -1382,7 +1382,7 @@ setter 需要做什么？
 ```
 
 > 存量 widget 已按本规范全量迁移（M5-2 结束态：无**违规**的「super 前置字段初始化」
-> ——仅存 §11 明确允许的例外（Window / Dialog / Fullscreen / CheckboxGroup /
+> ——仅存 §11 明确允许的例外（Window / Modal / Fullscreen / CheckboxGroup /
 > RadioGroup / picker 等，因基类初始化期触发同名 setter 或虚拟钩子所需，代码均带注释
 > 说明）；`virtual_table` mixins 待专项重构）。
 
@@ -1464,7 +1464,7 @@ Window（平台根：平台窗口 / 事件 / 焦点 / 渲染器 / 定时器 / �
   （`Window._layer_dirty_reports` 沿父链归因）。
 - **公开 API**：`Window.add_child` / `children`（仅内容区）/ `insert_child` /
   `remove_child` / `replace_child` / `show_overlay` / `overlays` / `window.overlay_host`；
-  `Dialog` 是**单组件**（自身 modal 层条目，遮罩自绘），不是控制器。
+  `Modal` / `ModalMask` 是**单组件**（自身 modal 层条目，遮罩自绘），不是控制器。
 
 ### 浮层生命周期契约
 
@@ -1629,8 +1629,8 @@ def _hex_to_rgb(hex_color: str) -> tuple:
 ```python
 def __init__(
     self,
-    type: Union[ComponentType, str] = ComponentType.DEFAULT,
-    size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+    type: Union[ButtonType, str] = ButtonType.DEFAULT,
+    size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
     color: str = None,
     height: int = None,
     font_size: int = None,
@@ -1683,7 +1683,7 @@ def render(self, context):
 
 # ❌ 错误：render/layout 中直接访问枚举映射或私有字段
 def render(self, context):
-    color_map = {ComponentType.PRIMARY: theme_manager.current_theme.primary, ...}
+    color_map = {ButtonType.PRIMARY: theme_manager.current_theme.primary, ...}
     color_hex = color_map.get(self.type, ...)  # 忽略了 self._color
     h = control_metrics(self.size)['height']  # 忽略了 self._height
 ```
@@ -1752,7 +1752,7 @@ def font_size(self) -> int:
 **改造后**（具体值优先 + effective_xxx）：
 
 ```python
-def __init__(self, text="", type=ComponentType.DEFAULT, size=ComponentSize.DEFAULT,
+def __init__(self, text="", type=ButtonType.DEFAULT, size=ComponentSize.MEDIUM,
              color: str = None, height: int = None, font_size: int = None, ...):
     self._color = color
     self._height = height
@@ -2124,7 +2124,7 @@ width, height = inflate_size(child_w, child_h, padding)
 
 | 文件 | 组件 |
 |:---|:---|
-| `ui/feedback/loading.py` | `Spinner` |
+| `ui/feedback/loading.py` | `Spin` |
 | `ui/feedback/simple_loading.py` | `SimpleLoading`, `DotLoading` |
 | `ui/effects/opacity.py`, `ui/effects/transform.py`, `ui/effects/clip_rect.py` | `Opacity`, `Transform`, `ClipRect` |
 | `ui/display/animated_props.py` | `AnimatedProps` |
@@ -2338,12 +2338,12 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 ### 统一导入路径
 
 ```python
-from tiny_gui.ui.enums import ComponentType, ComponentSize, DividerDirection
+from tiny_gui.ui.enums import ButtonType, ComponentSize, DividerOrientation
 from tiny_gui.ui.enums import MainAxisAlignment, CrossAxisAlignment, ScrollDirection
-from tiny_gui.ui.enums import MessageType, MessagePosition, InputType
+from tiny_gui.ui.enums import MessageType, NotificationPosition, InputType
 
 # 或者通过 tiny_gui.ui 导入（已 re-export）
-from tiny_gui.ui import ComponentType, ComponentSize
+from tiny_gui.ui import ButtonType, ComponentSize
 
 # ❌ 错误路径（已移除）
 # from tiny_gui.theme import ComponentType
@@ -2354,11 +2354,14 @@ from tiny_gui.ui import ComponentType, ComponentSize
 
 | 类别 | 枚举 | 取值 | 适用组件 |
 |:---|:---|:---|:---|
-| 组件类型 | `ComponentType` | `DEFAULT`, `PRIMARY`, `SUCCESS`, `WARNING`, `ERROR`, `INFO`, `CONFIRM` | Button, Text, Message, Dialog 等 |
-| 组件尺寸 | `ComponentSize` | `SMALL`, `DEFAULT`, `LARGE` | Button, Input, Text 等 |
-| 分割线方向 | `DividerDirection` | `HORIZONTAL`, `VERTICAL` | Divider |
+| Button 语义 / 外观 / 颜色 / 形状 | `ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape` | `default/primary/text`、`outlined/solid/filled/text`、`default/primary/danger`(+success/warning/info)、`default/round` | Button |
+| Tag 外观 | `TagVariant` | `FILLED`, `OUTLINED`, `SOLID` | Tag |
+| Text 语义 | `TextType` | `SECONDARY`, `SUCCESS`, `WARNING`, `DANGER` | Text |
+| 反馈类型 | `AlertType` / `MessageType` / `ModalType` | `success/info/warning/error(/confirm/create)` | Alert / Message / Modal |
+| 组件尺寸 | `ComponentSize` | `SMALL`, `MEDIUM`, `LARGE` | Button, Input, Text 等 |
+| 分割线 | `DividerOrientation` / `DividerVariant` | `HORIZONTAL/VERTICAL`、`SOLID/DASHED` | Divider |
 | 分割面板方向 | `SplitterOrientation` | `HORIZONTAL`, `VERTICAL` | Splitter |
-| 消息类型 | `MessageType`（= `ComponentType` 别名） | 同 `ComponentType` | Message |
+| 通知位置 | `NotificationPosition` | `topRight` / `topLeft` / `bottomRight` / `bottomLeft` | Notification |
 | 消息位置 | `MessagePosition` | `TOP`, `BOTTOM` | Message |
 | 输入类型 | `InputType` | `TEXT`, `PASSWORD`, `TEXTAREA` | Input |
 | 主轴对齐 | `MainAxisAlignment` | `START`, `CENTER`, `END`, `SPACE_BETWEEN`, `SPACE_AROUND`, `SPACE_EVENLY` | Row, Column |
@@ -2375,18 +2378,19 @@ from tiny_gui.ui import ComponentType, ComponentSize
 ### 使用方式
 
 ```python
-from tiny_gui.ui.enums import ComponentType, ComponentSize, DividerDirection, InputType
+from tiny_gui.ui.enums import ButtonType, ComponentSize, DividerOrientation, InputType
 
 # ✅ 推荐：直接传 Enum（类型安全，IDE 自动补全）
-Button(text="确认", type=ComponentType.PRIMARY)
+Button(text="确认", type=ButtonType.PRIMARY)
 Button(text="小按钮", size=ComponentSize.SMALL)
-Divider(direction=DividerDirection.VERTICAL)
-Input(input_type=InputType.PASSWORD)
+Divider(orientation=DividerOrientation.VERTICAL)
+Input(type=InputType.PASSWORD)
 
-# ✅ 兼容：传字符串（自动转换）
+# ✅ 兼容：传字符串（自动转换；大小写/分隔符容错）
 Button(text="确认", type="primary")
-Divider(direction="vertical")
-Input(input_type="password")
+Divider(orientation="vertical")
+Input(type="password")
+Divider(variant="dashed")
 
 # ❌ 避免：传拼写错误的字符串
 Button(text="确认", type="primay")  # 拼写错误！
@@ -2396,14 +2400,19 @@ Button(text="确认", type="primay")  # 拼写错误！
 
 ```python
 # ✅ 正确：组件内部用枚举比较
-self._type = self.convert_enum(type, ComponentType)
-if self._type == ComponentType.PRIMARY:
+self._type = self.convert_enum(type, ButtonType)
+if self._type == ButtonType.PRIMARY:
     ...
 
 # ❌ 错误：组件内部用字符串比较
 if type == 'primary':
     ...
 ```
+
+**领域枚举约束（0.11）：** 组件公开参数使用各自领域枚举，不再共用 `ComponentType`；
+枚举成员必须对应已实现能力（不预留占位值）。`ComponentType` 仅为原生扩展
+（如 `Console`）保留。旧别名 `DividerDirection` / `DialogType` / `DrawerDirection` /
+`StepsDirection` 已删除。
 
 **新增枚举的规则：**
 

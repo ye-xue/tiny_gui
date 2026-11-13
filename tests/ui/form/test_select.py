@@ -14,6 +14,10 @@ from tiny_gui.ui import (
 from tiny_gui.ui.form.select import SelectOption
 
 
+def _opts(*labels):
+    return [{"label": label, "value": label} for label in labels]
+
+
 class TestSelectOption:
     def test_default(self):
         opt = SelectOption(label="选项")
@@ -46,7 +50,7 @@ class TestSelect:
         assert len(s._options) == 2
 
     def test_with_string_options(self):
-        s = Select(options=["选项1", "选项2", "选项3"])
+        s = Select(options=_opts('选项1', '选项2', '选项3'))
         assert len(s._options) == 3
 
     def test_with_value(self):
@@ -58,7 +62,7 @@ class TestSelect:
         assert s.value == "opt1"
 
     def test_disabled(self):
-        s = Select(enabled=False)
+        s = Select(disabled=True)
         assert s.enabled is False
 
     def test_layout(self):
@@ -78,7 +82,7 @@ class TestSelectScroll:
 
     @staticmethod
     def _open_select(headless_runner, options=None, **kwargs):
-        options = options if options is not None else [f"选项{i}" for i in range(20)]
+        options = options if options is not None else [{"label": f"选项{i}", "value": f"选项{i}"} for i in range(20)]
         select = Select(options=options, **kwargs)
         window = Window(title="T", width=400, height=300, children=[select])
         runner = headless_runner(window)
@@ -199,7 +203,7 @@ class TestSelectScroll:
         assert select.dropdown_open is False
 
     def test_arrow_down_opens_dropdown(self, headless_runner):
-        select = Select(options=["a", "b"])
+        select = Select(options=_opts('a', 'b'))
         window = Window(title="T", width=400, height=300, children=[select])
         runner = headless_runner(window)
         runner.pump_frame()
@@ -208,7 +212,7 @@ class TestSelectScroll:
         assert select.dropdown_open is True
 
     def test_filter_resets_scroll_and_no_match_single_row(self, headless_runner):
-        select, runner = self._open_select(headless_runner, filterable=True)
+        select, runner = self._open_select(headless_runner, show_search=True)
         overlay = select._overlay
         list_view = overlay._options_list
         list_view.scroll_offset = 64
@@ -225,12 +229,12 @@ class TestSelectScroll:
 
 
 class TestSelectFilterInput:
-    """filterable：过滤框点击/输入/键盘导航/tooltip 锚点（回归坐标映射错误）"""
+    """show_search：过滤框点击/输入/键盘导航/tooltip 锚点（回归坐标映射错误）"""
 
     @staticmethod
-    def _open_select(headless_runner, options=None, filterable=True):
-        options = options if options is not None else ["apple", "banana", "cherry"]
-        select = Select(options=options, filterable=filterable)
+    def _open_select(headless_runner, options=None, show_search=True):
+        options = options if options is not None else _opts("apple", "banana", "cherry")
+        select = Select(options=options, show_search=show_search)
         window = Window(title="T", width=400, height=300, children=[select])
         runner = headless_runner(window)
         runner.pump_frame()
@@ -285,7 +289,7 @@ class TestSelectFilterInput:
         assert select._filter_input.value == "a"
 
     def test_open_keeps_focus_on_select_when_not_filterable(self, headless_runner):
-        select, window, _ = self._open_select(headless_runner, filterable=False)
+        select, window, _ = self._open_select(headless_runner, show_search=False)
         assert select.dropdown_open is True
         assert window.focus_manager.get_focused() is select
 
@@ -362,7 +366,7 @@ class TestSelectFilterInput:
 
     def test_option_tooltip_anchored_at_row_top(self, headless_runner):
         long_label = "long-label-" + "x" * 60
-        select, _, runner = self._open_select(headless_runner, options=[(long_label, "long"), "short"])
+        select, _, runner = self._open_select(headless_runner, options=[{"label": long_label, "value": "long"}, {"label": "short", "value": "short"}])
         overlay = select._overlay
         list_view = overlay._options_list
         item_height = select.effective_item_height
@@ -393,7 +397,7 @@ class TestSelectLongText:
 
     def test_long_option_truncated_and_tooltip_shown(self, headless_runner):
         select, runner = self._open_select(
-            headless_runner, [SelectOption(self.LONG_LABEL, "long"), "短选项"]
+            headless_runner, [SelectOption(self.LONG_LABEL, "long"), {"label": "短选项", "value": "短选项"}]
         )
         overlay = select._overlay
         list_view = overlay._options_list
@@ -409,7 +413,7 @@ class TestSelectLongText:
         tooltip = select._option_tooltip
         assert tooltip is not None
         assert tooltip._visible_tooltip is True
-        assert tooltip.content == self.LONG_LABEL
+        assert tooltip.title == self.LONG_LABEL
 
         # 移到未截断的选项 → tooltip 隐藏
         runner.dispatch_mouse(
@@ -420,7 +424,7 @@ class TestSelectLongText:
     def test_tooltip_switches_between_truncated_options(self, headless_runner):
         """长选项 → 长选项：提示内容随悬停行切换（回归：提示冻结在首个选项）。"""
         long2 = "另一条同样很长的选项文本用于验证悬停提示文本会随选项切换更新"
-        select, runner = self._open_select(headless_runner, [SelectOption(self.LONG_LABEL, "long"), long2])
+        select, runner = self._open_select(headless_runner, [SelectOption(self.LONG_LABEL, "long"), {"label": long2, "value": long2}])
         overlay = select._overlay
         list_view = overlay._options_list
         item_height = select.effective_item_height
@@ -431,18 +435,18 @@ class TestSelectLongText:
         runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my0)
         tooltip = select._option_tooltip
         assert tooltip._visible_tooltip is True
-        assert tooltip.content == self.LONG_LABEL
+        assert tooltip.title == self.LONG_LABEL
 
         # 移到第二个（同样截断的）选项 → 提示应切换为新选项文本
         my1 = int(lv_y + item_height + item_height // 2)
         runner.dispatch_mouse(EventType.MOUSE_MOVE, mx, my1)
         assert select._hovered_index == 1
         assert tooltip._visible_tooltip is True
-        assert tooltip.content == long2
+        assert tooltip.title == long2
 
     def test_tooltip_hidden_on_leave_and_close(self, headless_runner):
         select, runner = self._open_select(
-            headless_runner, [SelectOption(self.LONG_LABEL, "long"), "短选项"]
+            headless_runner, [SelectOption(self.LONG_LABEL, "long"), {"label": "短选项", "value": "短选项"}]
         )
         overlay = select._overlay
         list_view = overlay._options_list
@@ -474,13 +478,13 @@ class TestSelectLongText:
         tooltip = select._option_tooltip
         assert tooltip is not None
         assert tooltip._visible_tooltip is True
-        assert tooltip.content == self.LONG_LABEL
+        assert tooltip.title == self.LONG_LABEL
 
         select._handle_mouse_leave(None)
         assert tooltip._visible_tooltip is False
 
     def test_trigger_tooltip_not_shown_for_short_value(self, headless_runner):
-        select, runner = self._open_select(headless_runner, ["短值", "另一个"])
+        select, runner = self._open_select(headless_runner, _opts("短值", "另一个"))
         select._select_option(select._options[0])
         runner.pump_frame()
         assert select._trigger_text.is_truncated is False
@@ -493,16 +497,16 @@ class TestSelectReactiveOptions:
     """options 响应式绑定：构造器走 setter 自动绑定（§4/§11）+ 选中 label 重算"""
 
     def test_constructor_reactive_options_binds(self):
-        options, set_options = create_signal(["a", "b"])
+        options, set_options = create_signal(_opts("a", "b"))
         s = Select(options=options)
         assert "options" in s._reactive_bindings
         assert [opt.label for opt in s.options] == ["a", "b"]
 
-        set_options(["c", "d"])
+        set_options(_opts("c", "d"))
         assert [opt.label for opt in s.options] == ["c", "d"]
 
     def test_constructor_reactive_options_resolves_value_label(self):
-        options, _ = create_signal([("A", "a"), ("B", "b")])
+        options, _ = create_signal([{"label": "A", "value": "a"}, {"label": "B", "value": "b"}])
         s = Select(options=options, value="b")
         assert s.value == "b"
         assert s._selected_label == "B"
@@ -526,11 +530,11 @@ class TestSelectReactiveOptions:
         assert s._trigger_text.text == s.placeholder
 
     def test_options_reactive_to_static_clears_binding(self):
-        options, _ = create_signal(["a"])
+        options, _ = create_signal(_opts("a"))
         s = Select(options=options)
         assert "options" in s._reactive_bindings
 
-        s.options = ["x", "y"]
+        s.options = _opts("x", "y")
         assert "options" not in s._reactive_bindings
         assert [opt.label for opt in s.options] == ["x", "y"]
 
@@ -547,7 +551,7 @@ class TestSelectTriggerTheme:
     def test_colors_follow_theme_after_switch(self):
         from tiny_gui.theme import theme_manager
 
-        s = Select(options=["A"])
+        s = Select(options=_opts('A'))
         s.mount()
         original = theme_manager.current_theme.name
         try:
@@ -563,7 +567,7 @@ class TestSelectTriggerTheme:
     def test_hover_border_is_primary(self):
         from tiny_gui.theme import theme_manager
 
-        s = Select(options=["A"])
+        s = Select(options=_opts('A'))
         assert s._trigger.border_color == theme_manager.current_theme.border
         s._hovered = True
         s._rebuild_trigger()
@@ -573,7 +577,7 @@ class TestSelectTriggerTheme:
         """悬停只同步颜色/文本，不重建 trigger 整棵子树"""
         from tiny_gui.theme import theme_manager
 
-        s = Select(options=["A"])
+        s = Select(options=_opts('A'))
         trigger_before = s._trigger
         text_before = s._trigger_text
 
@@ -590,7 +594,7 @@ class TestSelectTriggerTheme:
     def test_listener_removed_on_unmount(self):
         from tiny_gui.theme import theme_manager
 
-        s = Select(options=["A"])
+        s = Select(options=_opts('A'))
         s.mount()
         assert s._on_theme_changed in theme_manager._listeners
         s.unmount()
@@ -610,7 +614,7 @@ class TestSelectAnchoredOverlay:
 
     @staticmethod
     def _options(count=20):
-        return [f"选项{i}" for i in range(count)]
+        return [{"label": f"选项{i}", "value": f"选项{i}"} for i in range(count)]
 
     def test_panel_anchored_below_trigger(self, headless_runner):
         select = Select(options=self._options())
@@ -634,7 +638,7 @@ class TestSelectAnchoredOverlay:
         """选项行铺满面板宽度：hover/选中背景横向覆盖整行，不随文字长度收缩。"""
         from tiny_gui.theme import theme_manager
 
-        select = Select(options=["A", "选项 B", "选项 C"], value="A")
+        select = Select(options=_opts('A', '选项 B', '选项 C'), value="A")
         window = Window(title="T", width=400, height=300, children=[select])
         self._open(headless_runner, window, select)
 
@@ -725,8 +729,8 @@ class TestSelectAnchoredOverlay:
 
     def test_outside_click_closes_and_passes_to_underlying(self, headless_runner):
         clicks = []
-        button = Button(text="B", on_click=lambda: clicks.append(1))
-        select = Select(options=["a", "b"])
+        button = Button(text="B", on_click=lambda e=None: clicks.append(1))
+        select = Select(options=_opts('a', 'b'))
         window = Window(
             title="T",
             width=400,
@@ -744,7 +748,7 @@ class TestSelectAnchoredOverlay:
         assert clicks == [1]
 
     def test_click_trigger_closes_dropdown(self, headless_runner):
-        select = Select(options=["a", "b"])
+        select = Select(options=_opts('a', 'b'))
         window = Window(title="T", width=400, height=300, children=[select])
         runner = self._open(headless_runner, window, select)
         assert select.dropdown_open is True

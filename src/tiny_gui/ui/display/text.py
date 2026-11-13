@@ -11,24 +11,62 @@ from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import text_metrics
-from .._semantic_colors import resolve_color
+from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize, ComponentType
+from ..enums import ComponentSize, TextType
 
 
 class Text(Component):
     """文本组件 - 支持选择复制"""
 
     # ── 声明式属性（reactive_attr）──
-    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
-    bold = reactive_attr(default=False, invalidates="layout")
+    strong = reactive_attr(default=False, invalidates="layout")
     max_width: Optional[int] = reactive_attr(default=None, invalidates="layout")
     wrap = reactive_attr(default=False, invalidates="layout")
     selectable = reactive_attr(default=True, invalidates="repaint")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     line_height: Optional[float] = reactive_attr(default=None, invalidates="layout")
+
+    # type/color 保留手写 property：type 默认 None（无类型），color 支持 Color/十六进制/语义字符串
+    _type: Optional[TextType]
+    _color: Optional[Color]
+    _color_token: Optional[str]
+
+    @property
+    def type(self) -> Optional[TextType]:
+        """文本语义类型（None = 常规正文）。"""
+        return self._type
+
+    @type.setter
+    def type(self, value: Optional[Union[TextType, str]]):
+        converted = self.convert_enum(value, TextType) if value is not None else None
+        if self._type == converted:
+            return
+        self._type = converted
+        self.request_repaint()
+
+    @property
+    def color(self) -> Optional[object]:
+        return self._color if self._color is not None else self._color_token
+
+    @color.setter
+    def color(self, value: Optional[Union[Color, str]]):
+        if isinstance(value, str) and value.strip().startswith("#"):
+            value = Color.from_hex(value)
+        if isinstance(value, Color):
+            custom, token = value, None
+        elif value is None:
+            custom, token = None, None
+        elif isinstance(value, str) and value.strip().lower() in ("primary", "info", "secondary", "success", "warning", "danger", "error"):
+            custom, token = None, value.strip().lower()
+        else:
+            raise ValueError(f"未知 Text 颜色 {value!r}")
+        if self._color == custom and self._color_token == token:
+            return
+        self._color = custom
+        self._color_token = token
+        self.request_repaint()
 
     # text/size/font_size/ellipsis 保留手写 property：setter 含测量缓存/分行缓存清理逻辑
     _text: str
@@ -143,19 +181,31 @@ class Text(Component):
 
     @property
     def effective_color(self) -> Color:
-        """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取。
+        """最终文字颜色：自定义 color > type 语义 > 常规正文 colorText。
 
-        DEFAULT 使用 AntD colorText。
+        旧 ``type=primary/info`` 迁移为显式 ``color="primary"/"info"``，
+        不会被误映射成灰色 secondary。
         """
-        return resolve_color(self.color, self.type, default_token="text")
+        if self._color is not None:
+            return self._color
+        if self._color_token is not None:
+            token = "error" if self._color_token == "danger" else self._color_token
+            if token == "secondary":
+                return theme_manager.current_theme.text_secondary
+            return resolve_type_color(token)
+        if self.type is None:
+            return theme_manager.current_theme.text
+        if self.type is TextType.SECONDARY:
+            return theme_manager.current_theme.text_secondary
+        return resolve_type_color(self.type)
 
     def __init__(
         self,
         text: str = "",
-        type: Union[ComponentType, str] = ComponentType.DEFAULT,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        type: Optional[Union[TextType, str]] = None,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         font_size: Optional[int] = None,
-        bold: bool = False,
+        strong: bool = False,
         max_width: Optional[int] = None,
         wrap: bool = False,
         ellipsis: bool = False,
@@ -167,15 +217,15 @@ class Text(Component):
         """
         Args:
             text: 文本内容
-            type: 文本类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/error/info）
-            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定默认字号
+            type: 文本语义（secondary/success/warning/danger；None = 常规正文）
+            size: 组件尺寸（small/medium/large），决定默认字号
             font_size: 字体大小（None 使用 size 档位默认值）
-            bold: 是否加粗
+            strong: 是否加粗
             max_width: 最大宽度（None 表示不限制）
             wrap: 是否自动换行
             ellipsis: 是否单行省略号截断（约束宽度有限时超出部分显示 "…"，wrap=True 时不生效）
             selectable: 是否可选择复制
-            color: 自定义文本颜色（None 表示根据 type 从主题获取）
+            color: 自定义文本颜色（Color / 十六进制 / primary/info/secondary/success/warning/danger）
             line_height: 行高（None 使用实测行高；显式指定时统一各行高度，多行节奏可控。
                 字号配对取值见主题令牌 line_height_sm/base/lg/xl）
             key: 组件标识
@@ -184,12 +234,15 @@ class Text(Component):
 
         # text/size/font_size/ellipsis setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._text = ""
-        self._size = ComponentSize.DEFAULT
+        self._size = ComponentSize.MEDIUM
         self._font_size = None
         self._ellipsis = False
 
         # 纯内部状态（无 property）
         self._measured_size = None
+        self._type = None
+        self._color = None
+        self._color_token = None
         self._lines = []
         self._line_prefix_sums = [0]
         self._line_heights = []  # 布局阶段缓存的行高（render 只读缓存）
@@ -200,10 +253,10 @@ class Text(Component):
         self.selectable = selectable
         self.color = color
         self.text = text
-        self.type = self.convert_enum(type, ComponentType)
+        self.type = self.convert_enum(type, TextType) if type is not None else None
         self.size = self.convert_enum(size, ComponentSize)
         self.font_size = font_size
-        self.bold = bold
+        self.strong = strong
         self.max_width = max_width
         self.wrap = wrap
         self.ellipsis = ellipsis
@@ -246,7 +299,7 @@ class Text(Component):
         cache_key = (
             self._text,
             self.effective_font_size,
-            self.bold,
+            self.strong,
             self.wrap,
             self._ellipsis,
             self.max_width,
@@ -438,7 +491,7 @@ class Text(Component):
 
     def _get_font(self) -> Font:
         """获取 Font 对象"""
-        return Font(size=self.effective_font_size, weight=700 if self.bold else 400)
+        return Font(size=self.effective_font_size, weight=700 if self.strong else 400)
 
     @staticmethod
     def _truncate_line(renderer, line: str, max_width: float, font: Font) -> str:
@@ -634,7 +687,7 @@ class Text(Component):
                 renderer = root_window.renderer
 
                 # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
-                font = Font(size=self.effective_font_size, weight=700 if self.bold else 400)
+                font = Font(size=self.effective_font_size, weight=700 if self.strong else 400)
 
                 # 确定点击的是哪一行
                 line_height = 0
@@ -957,7 +1010,7 @@ class Text(Component):
         color_obj = self.effective_color
 
         # ✅ 直接使用逻辑像素，渲染层自动缩放
-        font = Font(size=self.effective_font_size, weight=700 if self.bold else 400)
+        font = Font(size=self.effective_font_size, weight=700 if self.strong else 400)
 
         # ✅ 仿照 Flutter：文本渲染不添加硬编码的 padding
         # padding 应该由外部容器（如 Container、SizedBox）控制

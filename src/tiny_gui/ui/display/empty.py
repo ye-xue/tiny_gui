@@ -11,54 +11,51 @@ from .text import Text
 _ICON_SIZE = 48
 
 
-class EmptyState(Column):
+class Empty(Column):
     """居中的空状态提示，可放在 ListView / Tree / Container 中。
 
     用法::
 
-        EmptyState()
-        EmptyState(text="没有匹配结果", description="试试调整筛选条件")
-        EmptyState(text="暂无数据", action=Button(text="新建", type="primary"))
+        Empty()
+        Empty(description="没有匹配结果", details="试试调整筛选条件")
+        Empty(description="暂无数据", children=[Button(text="新建", type="primary")])
     """
 
     def __init__(
         self,
-        text: str = "暂无数据",
-        description: Optional[str] = None,
-        icon: Optional[Union[str, Component]] = "📭",
-        action: Optional[Component] = None,
+        description: str = "暂无数据",
+        details: Optional[str] = None,
+        image: Optional[Union[str, Component]] = "📭",
         children: Optional[List[Component]] = None,
         key=None,
         **kwargs,
     ):
         t = theme_manager.current_theme
-        self._icon_widget: Optional[Icon] = None
-        self._text_widget = Text(
-            text=text,
+        self._image: Optional[Union[str, Component]] = image
+        self._image_widget: Optional[Component] = None
+        self._details = details
+        self._description_widget = Text(
+            text=description,
             font_size=t.font_size_lg,
             color=t.text_secondary,
             selectable=False,
         )
-        self._desc_widget: Optional[Text] = None
+        self._details_widget: Optional[Text] = None
 
         parts: List[Component] = []
-        if icon is not None:
-            if isinstance(icon, Component):
-                parts.append(icon)
-            else:
-                self._icon_widget = Icon(text=str(icon), size=_ICON_SIZE, color=t.text_quaternary)
-                parts.append(self._icon_widget)
-        parts.append(self._text_widget)
-        if description:
-            self._desc_widget = Text(
-                text=description,
+        self._rebuild_image_widget()
+        image_widget: Optional[Component] = self._image_widget
+        if image_widget is not None:
+            parts.append(image_widget)
+        parts.append(self._description_widget)
+        if details:
+            self._details_widget = Text(
+                text=details,
                 font_size=t.font_size_sm,
                 color=t.text_tertiary,
                 selectable=False,
             )
-            parts.append(self._desc_widget)
-        if action is not None:
-            parts.append(action)
+            parts.append(self._details_widget)
         if children:
             parts.extend(children)
 
@@ -73,17 +70,84 @@ class EmptyState(Column):
             **kwargs,
         )
 
+    # ==================== 内容属性 ====================
+
+    @property
+    def description(self) -> str:
+        return str(self._description_widget.text)
+
+    @description.setter
+    def description(self, value: str):
+        self._description_widget.text = value
+        self.request_layout()
+
+    @property
+    def details(self) -> Optional[str]:
+        """次级说明（原生扩展，非 AntD 参数）。"""
+        return self._details
+
+    @details.setter
+    def details(self, value: Optional[str]):
+        if self._details == value:
+            return
+        self._details = value
+        t = theme_manager.current_theme
+        if value:
+            if self._details_widget is None:
+                self._details_widget = Text(
+                    text=value,
+                    font_size=t.font_size_sm,
+                    color=t.text_tertiary,
+                    selectable=False,
+                )
+                index = self._children.index(self._description_widget) + 1
+                self.insert_child(index, self._details_widget)
+            else:
+                self._details_widget.text = value
+        elif self._details_widget is not None:
+            self.remove_child(self._details_widget)
+            self._details_widget = None
+        self.request_layout()
+
+    @property
+    def image(self) -> Optional[Union[str, Component]]:
+        return self._image
+
+    @image.setter
+    def image(self, value: Optional[Union[str, Component]]):
+        if self._image is value:
+            return
+        self._image = value
+        old = self._image_widget
+        self._rebuild_image_widget()
+        if old is not None:
+            self.remove_child(old)
+        if self._image_widget is not None:
+            self.insert_child(0, self._image_widget)
+        self.request_layout()
+
+    def _rebuild_image_widget(self) -> None:
+        t = theme_manager.current_theme
+        if self._image is None:
+            self._image_widget = None
+        elif isinstance(self._image, Component):
+            self._image_widget = self._image
+        else:
+            self._image_widget = Icon(text=str(self._image), size=_ICON_SIZE, color=t.text_quaternary)
+
+    # ==================== 主题 ====================
+
     def _apply_theme(self):
         t = theme_manager.current_theme
         self.spacing = t.spacing_xs
         self.padding = t.spacing_md
-        if self._icon_widget is not None:
-            self._icon_widget.color = t.text_quaternary
-        self._text_widget.font_size = t.font_size_lg
-        self._text_widget.color = t.text_secondary
-        if self._desc_widget is not None:
-            self._desc_widget.font_size = t.font_size_sm
-            self._desc_widget.color = t.text_tertiary
+        if isinstance(self._image_widget, Icon):
+            self._image_widget.color = t.text_quaternary
+        self._description_widget.font_size = t.font_size_lg
+        self._description_widget.color = t.text_secondary
+        if self._details_widget is not None:
+            self._details_widget.font_size = t.font_size_sm
+            self._details_widget.color = t.text_tertiary
         self.request_layout()
         self.request_repaint()
 
@@ -99,4 +163,4 @@ class EmptyState(Column):
         super().on_unmount()
 
 
-__all__ = ["EmptyState"]
+__all__ = ["Empty"]

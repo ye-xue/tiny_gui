@@ -143,7 +143,7 @@ def example_5_auto_bind():
     level_display = create_memo(lambda: f"等级: {'⭐' * level()}")
 
     # signal / memo 的 getter 直接赋给组件属性，框架自动创建订阅
-    name_label = Text(text=name, font_size=20, bold=True)
+    name_label = Text(text=name, font_size=20, strong=True)
     level_label = Text(text=level_display, font_size=14)
     static_label = Text(text="我是静态文本", font_size=14)  # 静态值不订阅
 
@@ -390,13 +390,13 @@ def create_demo_window():
                 padding=24,
                 spacing=16,
                 children=[
-                    Text(text="计数器示例", font_size=24, bold=True),
+                    Text(text="计数器示例", font_size=24, strong=True),
                     Text(text=count, font_size=24),  # signal 绑定：点击自动更新
-                    Text(text=double, type="info", font_size=16),  # memo 派生
+                    Text(text=double, color="info", font_size=16),  # memo 派生
                     Button(
                         text="+1",
                         type="primary",
-                        on_click=lambda: set_count(count() + 1),
+                        on_click=lambda e: set_count(count() + 1),
                     ),
                 ],
             )

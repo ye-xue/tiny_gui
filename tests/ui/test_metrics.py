@@ -37,7 +37,7 @@ from tiny_gui.ui._metrics import (
 from tiny_gui.ui.enums import ComponentSize
 
 SMALL = ComponentSize.SMALL
-DEFAULT = ComponentSize.DEFAULT
+DEFAULT = ComponentSize.MEDIUM
 LARGE = ComponentSize.LARGE
 
 
@@ -155,8 +155,8 @@ class TestDisplayMetrics:
 
     def test_avatar(self):
         assert avatar_metrics(SMALL) == {"size": 24}
-        assert avatar_metrics(DEFAULT) == {"size": 40}
-        assert avatar_metrics(LARGE) == {"size": 56}
+        assert avatar_metrics(DEFAULT) == {"size": 32}
+        assert avatar_metrics(LARGE) == {"size": 40}
 
 
 class TestNavigationMetrics:

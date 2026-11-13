@@ -29,7 +29,7 @@ class SimpleLoading(_LoadingBase):
     包裹子组件（有 child 时大小由子组件决定，加载指示器呼吸动画）：
         SimpleLoading(
             child=Button(text="提交"),
-            loading=True,
+            spinning=True,
         )
 
     """
@@ -39,7 +39,7 @@ class SimpleLoading(_LoadingBase):
         color: Optional[Color] = None,
         size: Optional[int] = None,
         child: Optional[Component] = None,
-        loading: bool = False,
+        spinning: bool = True,
         overlay_opacity: float = 0.5,
         key=None,
     ):
@@ -48,14 +48,14 @@ class SimpleLoading(_LoadingBase):
             color: 圆点颜色
             size: 加载图标尺寸，None 使用主题 height_small
             child: 子组件
-            loading: 是否处于加载状态
+            spinning: 是否处于加载状态
             overlay_opacity: 加载遮罩透明度
         """
         super().__init__(
             color=color,
             size=size,
             child=child,
-            loading=loading,
+            spinning=spinning,
             overlay_opacity=overlay_opacity,
             key=key,
         )
@@ -88,7 +88,7 @@ class SimpleLoading(_LoadingBase):
         if self._child:
             self._child.paint(context)
 
-        if self._loading and self._child:
+        if self._spinning and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
             overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
@@ -126,7 +126,7 @@ class DotLoading(_LoadingBase):
     包裹子组件（有 child 时大小由子组件决定，加载指示器呼吸动画）：
         DotLoading(
             child=Button(text="提交"),
-            loading=True,
+            spinning=True,
         )
 
     """
@@ -140,7 +140,7 @@ class DotLoading(_LoadingBase):
         dot_count: int = 3,
         size: Optional[int] = None,
         child: Optional[Component] = None,
-        loading: bool = False,
+        spinning: bool = True,
         overlay_opacity: float = 0.5,
         key=None,
     ):
@@ -150,14 +150,14 @@ class DotLoading(_LoadingBase):
             dot_count: 圆点数量
             size: 加载图标尺寸，None 使用主题 height_small
             child: 子组件
-            loading: 是否处于加载状态
+            spinning: 是否处于加载状态
             overlay_opacity: 加载遮罩透明度
         """
         super().__init__(
             color=color,
             size=size,
             child=child,
-            loading=loading,
+            spinning=spinning,
             overlay_opacity=overlay_opacity,
             key=key,
         )
@@ -218,7 +218,7 @@ class DotLoading(_LoadingBase):
         if self._child:
             self._child.paint(context)
 
-        if self._loading and self._child:
+        if self._spinning and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
             overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)

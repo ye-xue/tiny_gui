@@ -7,11 +7,11 @@ class TestInput:
         inp = Input()
         assert inp.value == ""
         assert inp.placeholder == ""
-        assert inp.max_length == 0
-        assert inp.input_type == InputType.TEXT
+        assert inp.max_length is None
+        assert inp.type == InputType.TEXT
         assert inp.password is False
         assert inp.multiline is False
-        assert inp.readonly is False
+        assert inp.read_only is False
 
     def test_with_text(self):
         inp = Input(value="hello")
@@ -22,18 +22,18 @@ class TestInput:
         assert inp.placeholder == "请输入"
 
     def test_password_type(self):
-        inp = Input(input_type=InputType.PASSWORD)
-        assert inp.input_type == InputType.PASSWORD
+        inp = Input(type=InputType.PASSWORD)
+        assert inp.type == InputType.PASSWORD
         assert inp.password is True
 
     def test_password_type_string(self):
-        inp = Input(input_type="password")
-        assert inp.input_type == InputType.PASSWORD
+        inp = Input(type="password")
+        assert inp.type == InputType.PASSWORD
         assert inp.password is True
 
     def test_textarea_type(self):
-        inp = Input(input_type=InputType.TEXTAREA)
-        assert inp.input_type == InputType.TEXTAREA
+        inp = Input(type=InputType.TEXTAREA)
+        assert inp.type == InputType.TEXTAREA
         assert inp.multiline is True
 
     def test_default_height(self):
@@ -79,9 +79,9 @@ class TestInput:
 
     def test_input_type_setter(self):
         inp = Input()
-        assert inp.input_type == InputType.TEXT
-        inp.input_type = InputType.PASSWORD
-        assert inp.input_type == InputType.PASSWORD
+        assert inp.type == InputType.TEXT
+        inp.type = InputType.PASSWORD
+        assert inp.type == InputType.PASSWORD
         assert inp.password is True
 
     def test_layout(self):
@@ -161,7 +161,7 @@ class TestInputImePosition:
     def test_multiline_wrapped_uses_visual_line(self):
         root = self._FakeRoot()
         long_text = "一二三四五六七八九十" * 20  # 200 汉字，必换行
-        inp = Input(value=long_text, input_type=InputType.TEXTAREA, font_size=14)
+        inp = Input(value=long_text, type=InputType.TEXTAREA, font_size=14)
         inp._padding_x = 11
         inp._padding_y = 5
         inp.width = 200
@@ -191,7 +191,7 @@ class TestInputTextareaScrollbar:
     def _make_textarea(text, height=100, font_size=14, padding_y=5):
         from tiny_gui.ui.layouts.scrollbar import Scrollbar
 
-        inp = Input(value=text, input_type=InputType.TEXTAREA, font_size=font_size)
+        inp = Input(value=text, type=InputType.TEXTAREA, font_size=font_size)
         inp._padding_x = 11
         inp._padding_y = padding_y
         inp.width = 760
@@ -270,21 +270,21 @@ class TestInputPasswordMask:
     """
 
     def test_textarea_password_mask_preserves_newlines(self):
-        inp = Input(value="ab\ncd", input_type=InputType.TEXTAREA)
+        inp = Input(value="ab\ncd", type=InputType.TEXTAREA)
         inp.password = True
-        inp.show_password = False
+        inp.password_visible = False
         assert inp._get_display_text() == "••\n••"
 
     def test_textarea_password_mask_keeps_length(self):
-        inp = Input(value="hello\nworld", input_type=InputType.TEXTAREA)
+        inp = Input(value="hello\nworld", type=InputType.TEXTAREA)
         inp.password = True
-        inp.show_password = False
+        inp.password_visible = False
         assert len(inp._get_display_text()) == len(inp.value)
 
     def test_show_password_unmasks_textarea(self):
-        inp = Input(value="ab\ncd", input_type=InputType.TEXTAREA)
+        inp = Input(value="ab\ncd", type=InputType.TEXTAREA)
         inp.password = True
-        inp.show_password = True
+        inp.password_visible = True
         assert inp._get_display_text() == "ab\ncd"
 
 
@@ -312,7 +312,7 @@ class TestInputFocusCallbacks:
     def test_on_focus_and_blur_called_once(self):
         root = self._FakeRoot()
         calls = []
-        inp = Input(on_focus=lambda: calls.append("focus"), on_blur=lambda: calls.append("blur"))
+        inp = Input(on_focus=lambda e=None: calls.append("focus"), on_blur=lambda e=None: calls.append("blur"))
         self._attach(inp, root)
 
         inp.set_focus(True)
@@ -333,7 +333,7 @@ class TestInputFocusCallbacks:
         """FocusManager 直接派发 FOCUS_IN 时也只触发一次。"""
         root = self._FakeRoot()
         calls = []
-        inp = Input(on_focus=lambda: calls.append("focus"))
+        inp = Input(on_focus=lambda e=None: calls.append("focus"))
         self._attach(inp, root)
 
         root.focus_manager.request_focus(inp)
@@ -351,7 +351,7 @@ class TestInputHoverButtons:
         inp._handle_mouse_move(SimpleNamespace(mouse=SimpleNamespace(x=x, y=y), local_x=x, local_y=y))
 
     def _make(self):
-        inp = Input(value="secret", input_type=InputType.PASSWORD, clearable=True, password_toggle=True)
+        inp = Input(value="secret", type=InputType.PASSWORD, allow_clear=True, visibility_toggle=True)
         inp.width = 200
         inp.height = 32
         return inp
@@ -444,12 +444,12 @@ class TestInputHeightOverride:
         assert h == 30
 
     def test_textarea_respects_max_height_constraint(self):
-        inp = Input(value="a\nb\nc\nd", input_type="textarea", resizable=True, min_lines=4)
+        inp = Input(value="a\nb\nc\nd", type="textarea", resizable=True, auto_size={"min_rows": 4})
         _, h = inp.layout(BoxConstraints(0, 500, 0, 50))
         assert h <= 50
 
     def test_textarea_explicit_height_is_floor(self):
-        inp = Input(value="a", input_type="textarea", height=100)
+        inp = Input(value="a", type="textarea", height=100)
         _, h = inp.layout(BoxConstraints(0, 500, 0, 500))
         assert h == 100
 
@@ -458,7 +458,7 @@ class TestInputScrollbarLayout:
     """回归：滚动条子组件在 layout 阶段完成定位（render 不再 set_bounds）"""
 
     def test_scrollbar_bounds_set_in_layout(self):
-        inp = Input(value="a\nb\nc", input_type="textarea")
+        inp = Input(value="a\nb\nc", type="textarea")
         inp.width = 200
         inp.height = 100
         inp.layout(BoxConstraints(0, 200, 0, 100))
@@ -471,7 +471,7 @@ class TestInputScrollbarLayout:
         assert sb.height == inp.height - margin * 2
 
     def test_hit_scrollbar_matches_layout_bounds(self):
-        inp = Input(value="a\nb\nc", input_type="textarea")
+        inp = Input(value="a\nb\nc", type="textarea")
         inp.width = 200
         inp.height = 100
         inp.layout(BoxConstraints(0, 200, 0, 100))
@@ -569,7 +569,7 @@ class TestInputWordAndLineNavigation:
         assert inp.cursor_pos == 4
 
     def test_shift_up_down_extends_selection(self):
-        inp = Input(value="ab\ncd", input_type=InputType.TEXTAREA)
+        inp = Input(value="ab\ncd", type=InputType.TEXTAREA)
         inp.cursor_pos = 4
         inp._move_cursor_up(shift=True)
         assert inp.cursor_pos == 1
@@ -582,7 +582,7 @@ class TestInputWordAndLineNavigation:
         assert inp.selection_end == 4
 
     def test_textarea_home_end_are_line_scoped(self):
-        inp = Input(value="ab\ncd", input_type=InputType.TEXTAREA)
+        inp = Input(value="ab\ncd", type=InputType.TEXTAREA)
         inp.cursor_pos = 4
         inp._move_cursor_home()
         assert inp.cursor_pos == 3
@@ -590,7 +590,7 @@ class TestInputWordAndLineNavigation:
         assert inp.cursor_pos == 5
 
     def test_textarea_ctrl_home_end_are_document_scoped(self):
-        inp = Input(value="ab\ncd", input_type=InputType.TEXTAREA)
+        inp = Input(value="ab\ncd", type=InputType.TEXTAREA)
         inp.cursor_pos = 4
         inp._move_cursor_home(ctrl=True)
         assert inp.cursor_pos == 0
@@ -610,15 +610,15 @@ class TestInputWordLimit:
     """回归：show_word_limit 字数统计"""
 
     def test_word_limit_text(self):
-        inp = Input(value="ab", max_length=10, show_word_limit=True)
+        inp = Input(value="ab", max_length=10, show_count=True)
         assert inp._word_limit_text() == "2/10"
 
     def test_word_limit_disabled_or_unlimited(self):
         assert Input(value="ab", max_length=10)._word_limit_text() == ""
-        assert Input(value="ab", show_word_limit=True)._word_limit_text() == ""
+        assert Input(value="ab", show_count=True)._word_limit_text() == ""
 
     def test_word_limit_reserves_text_width(self):
-        inp = Input(value="ab", max_length=10, show_word_limit=True)
+        inp = Input(value="ab", max_length=10, show_count=True)
         inp.width = 200
         inp.height = 32
         inp.layout(BoxConstraints(0, 200, 0, 32))
@@ -634,11 +634,11 @@ class TestInputRightSlotOrder:
 
         inp = Input(
             value="secret",
-            input_type=InputType.PASSWORD,
-            clearable=True,
-            password_toggle=True,
+            type=InputType.PASSWORD,
+            allow_clear=True,
+            visibility_toggle=True,
             max_length=20,
-            show_word_limit=True,
+            show_count=True,
             suffix=Text("kg"),
         )
         inp.width = 320
@@ -666,7 +666,7 @@ class TestInputRightSlotOrder:
         assert abs((count_x + count_w) - (inp.width - inp.effective_padding_x)) < 1e-6
 
     def test_clear_slot_reserved_when_empty(self):
-        inp = Input(clearable=True)
+        inp = Input(allow_clear=True)
         inp.width = 200
         inp.height = 32
         inp.layout(BoxConstraints(0, 200, 0, 32))
@@ -682,7 +682,7 @@ class TestInputRightSlotOrder:
         assert inp._text_right() == right_before
 
     def test_toggle_is_right_of_clear(self):
-        inp = Input(value="secret", input_type=InputType.PASSWORD, clearable=True, password_toggle=True)
+        inp = Input(value="secret", type=InputType.PASSWORD, allow_clear=True, visibility_toggle=True)
         inp.width = 200
         inp.height = 32
         clear_rect = inp._clear_btn_rect()
@@ -709,16 +709,16 @@ class TestInputOnClear:
 
 
 class TestInputAutosize:
-    """回归：autosize 高度随内容自适应（受 min_lines/max_lines 约束）"""
+    """回归：auto_size 高度随内容自适应（受 min_rows/max_rows 约束）"""
 
     @staticmethod
     def _layout_height(**kwargs):
-        inp = Input(input_type=InputType.TEXTAREA, **kwargs)
+        inp = Input(type=InputType.TEXTAREA, **kwargs)
         _, h = inp.layout(BoxConstraints(0, 500, 0, 500))
         return h
 
     def test_autosize_grows_with_lines(self):
-        inp = Input(input_type=InputType.TEXTAREA, autosize=True, value="a")
+        inp = Input(type=InputType.TEXTAREA, auto_size=True, value="a")
         _, h1 = inp.layout(BoxConstraints(0, 500, 0, 500))
         line_h = inp._calc_line_height()
 
@@ -727,13 +727,13 @@ class TestInputAutosize:
         assert h3 == h1 + 2 * line_h
 
     def test_autosize_respects_min_and_max_lines(self):
-        h_min = self._layout_height(value="a", autosize=True, min_lines=3)
-        assert h_min == self._layout_height(value="a\nb\nc", autosize=True)
-        h_max = self._layout_height(value="a\nb\nc\nd", autosize=True, max_lines=2)
-        assert h_max == self._layout_height(value="a\nb", autosize=True)
+        h_min = self._layout_height(value="a", auto_size={"min_rows": 3})
+        assert h_min == self._layout_height(value="a\nb\nc", auto_size=True)
+        h_max = self._layout_height(value="a\nb\nc\nd", auto_size={"max_rows": 2})
+        assert h_max == self._layout_height(value="a\nb", auto_size=True)
 
     def test_autosize_ignores_explicit_height(self):
-        h_auto = self._layout_height(value="a", autosize=True)
+        h_auto = self._layout_height(value="a", auto_size=True)
         h_fixed = self._layout_height(value="a", height=100)
         assert h_auto < h_fixed
 
@@ -769,7 +769,7 @@ class TestInputPrefixSuffix:
     def test_suffix_avoids_right_buttons(self):
         from tiny_gui.ui import Text
 
-        inp = Input(value="secret", input_type=InputType.PASSWORD, password_toggle=True, suffix=Text("kg"))
+        inp = Input(value="secret", type=InputType.PASSWORD, visibility_toggle=True, suffix=Text("kg"))
         inp.width = 240
         inp.height = 32
         inp.layout(BoxConstraints(0, 240, 0, 32))

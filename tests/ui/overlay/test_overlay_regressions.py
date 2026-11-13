@@ -178,7 +178,7 @@ class TestMultiOverlayStacking:
 class TestOwnerCascadeOnParentUnmount:
     def test_select_dropdown_disposed_with_select(self, headless_runner):
         win, runner = _window(headless_runner)
-        select = Select(options=["a", "b", "c"])
+        select = Select(options=[{"label": 'a', "value": 'a'}, {"label": 'b', "value": 'b'}, {"label": 'c', "value": 'c'}])
         win.add_child(select)
         runner.pump_frame()
         select._open_dropdown()
@@ -209,7 +209,7 @@ class TestOwnerCascadeOnParentUnmount:
 
     def test_tooltip_bubble_disposed_with_host(self, headless_runner):
         win, runner = _window(headless_runner)
-        tooltip = Tooltip(content="提示", child=Container(width=80, height=24))
+        tooltip = Tooltip(title="提示", child=Container(width=80, height=24))
         win.add_child(tooltip)
         runner.pump_frame()
         tooltip.show()

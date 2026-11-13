@@ -18,11 +18,11 @@ from tiny_gui.ui.enums import StackFit
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Stack + Positioned 堆叠布局演示", font_size=24, bold=True),
+            Text(text="Stack + Positioned 堆叠布局演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="Z 轴堆叠子组件，精确控制每个组件的位置", type="info", font_size=14),
+            Text(text="Z 轴堆叠子组件，精确控制每个组件的位置", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础堆叠 - 多个子组件叠放", font_size=18, bold=True),
+            Text(text="1  基础堆叠 - 多个子组件叠放", font_size=18, strong=True),
             SizedBox(height=10),
             Stack(
                 children=[
@@ -33,9 +33,9 @@ def create_demo_window():
                 alignment="center",
             ),
             SizedBox(height=10),
-            Text(text="三个彩色方块依次叠加，后添加的在上层", type="info", font_size=12),
+            Text(text="三个彩色方块依次叠加，后添加的在上层", color="info", font_size=12),
             SizedBox(height=30),
-            Text(text="2  Positioned 精确定位", font_size=18, bold=True),
+            Text(text="2  Positioned 精确定位", font_size=18, strong=True),
             SizedBox(height=10),
             Stack(
                 children=[
@@ -68,7 +68,7 @@ def create_demo_window():
                             height=40,
                             color=Color.from_hex("#909399"),
                             border_radius=4,
-                            child=Text(text="居中", font_size=14, type="primary"),
+                            child=Text(text="居中", font_size=14, color="primary"),
                         ),
                         top=80,
                         left=110,
@@ -77,11 +77,11 @@ def create_demo_window():
                 alignment="top_left",
             ),
             SizedBox(height=10),
-            Text(text="Positioned 通过 top/left/right/bottom 精确控制每个角的位置", type="info", font_size=12),
+            Text(text="Positioned 通过 top/left/right/bottom 精确控制每个角的位置", color="info", font_size=12),
             SizedBox(height=30),
-            Text(text="3  对齐方式演示", font_size=18, bold=True),
+            Text(text="3  对齐方式演示", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="9 种对齐方式控制非定位子组件的排列", type="info", font_size=12),
+            Text(text="9 种对齐方式控制非定位子组件的排列", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -118,9 +118,9 @@ def create_demo_window():
                 spacing=0,
             ),
             SizedBox(height=30),
-            Text(text="4  实际应用场景", font_size=18, bold=True),
+            Text(text="4  实际应用场景", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="徽标（Badge）效果 - 右上角小红点", type="info", font_size=12),
+            Text(text="徽标（Badge）效果 - 右上角小红点", color="info", font_size=12),
             SizedBox(height=15),
             Stack(
                 children=[
@@ -134,17 +134,17 @@ def create_demo_window():
                 alignment="center",
             ),
             SizedBox(height=20),
-            Text(text="自定义 Tooltip 效果", type="info", font_size=12),
+            Text(text="自定义 Tooltip 效果", color="info", font_size=12),
             SizedBox(height=15),
             Stack(
                 children=[
-                    Button(text="Hover 我", type="success"),
+                    Button(color='success', variant='solid', text="Hover 我"),
                     Positioned(
                         child=Container(
                             padding=8,
                             color=Color.from_hex("#303133"),
                             border_radius=4,
-                            child=Text(text="Tooltip 提示文字", font_size=12, type="primary"),
+                            child=Text(text="Tooltip 提示文字", font_size=12, color="primary"),
                         ),
                         top=-40,
                         left=10,
@@ -154,9 +154,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 5. fit 参数 =====
-            Text(text="5  fit 尺寸策略", font_size=18, bold=True),
+            Text(text="5  fit 尺寸策略", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="fit 控制非定位子组件的尺寸约束方式", type="info", font_size=12),
+            Text(text="fit 控制非定位子组件的尺寸约束方式", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -180,7 +180,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="子组件保持自身尺寸", type="info", font_size=12),
+                            Text(text="子组件保持自身尺寸", color="info", font_size=12),
                         ],
                         spacing=0,
                     ),
@@ -205,7 +205,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="子组件强制填满 Stack", type="info", font_size=12),
+                            Text(text="子组件强制填满 Stack", color="info", font_size=12),
                         ],
                         spacing=0,
                     ),
@@ -213,9 +213,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 6. clip_behavior 裁剪行为 =====
-            Text(text="6  clip_behavior 裁剪行为", font_size=18, bold=True),
+            Text(text="6  clip_behavior 裁剪行为", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="clip_behavior=True 时裁剪超出 Stack 边界的子组件", type="info", font_size=12),
+            Text(text="clip_behavior=True 时裁剪超出 Stack 边界的子组件", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -242,7 +242,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="超出部分可见", type="info", font_size=12),
+                            Text(text="超出部分可见", color="info", font_size=12),
                         ],
                         spacing=0,
                     ),
@@ -270,7 +270,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="超出部分被裁剪", type="info", font_size=12),
+                            Text(text="超出部分被裁剪", color="info", font_size=12),
                         ],
                         spacing=0,
                     ),
@@ -278,9 +278,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 7. Positioned width/height =====
-            Text(text="7  Positioned 固定尺寸", font_size=18, bold=True),
+            Text(text="7  Positioned 固定尺寸", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="Positioned 的 width/height 参数可强制指定子组件尺寸", type="info", font_size=12),
+            Text(text="Positioned 的 width/height 参数可强制指定子组件尺寸", color="info", font_size=12),
             SizedBox(height=15),
             Stack(
                 children=[
@@ -291,7 +291,7 @@ def create_demo_window():
                         child=Container(
                             color=Color.from_hex("#409EFF"),
                             border_radius=4,
-                            child=Text(text="w=100 h=40", font_size=12, type="primary"),
+                            child=Text(text="w=100 h=40", font_size=12, color="primary"),
                         ),
                         top=10,
                         left=10,
@@ -302,7 +302,7 @@ def create_demo_window():
                         child=Container(
                             color=Color.from_hex("#67C23A"),
                             border_radius=4,
-                            child=Text(text="w=150 h=50", font_size=12, type="primary"),
+                            child=Text(text="w=150 h=50", font_size=12, color="primary"),
                         ),
                         top=60,
                         left=80,
@@ -311,7 +311,7 @@ def create_demo_window():
                     ),
                     Positioned(
                         child=Container(
-                            color=Color.from_hex("#E6A23C"), border_radius=4, child=Text(text="w=80 h=30", font_size=12, type="primary")
+                            color=Color.from_hex("#E6A23C"), border_radius=4, child=Text(text="w=80 h=30", font_size=12, color="primary")
                         ),
                         bottom=10,
                         right=10,

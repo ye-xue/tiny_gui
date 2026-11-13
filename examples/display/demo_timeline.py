@@ -6,19 +6,18 @@ Timeline 时间线组件完整功能演示
 """
 
 from tiny_gui.ui import Column, ListView, SizedBox, Text, Timeline, TimelineItem, Window
-from tiny_gui.ui.enums import ComponentType
 
 
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Timeline 时间线组件完整演示", font_size=24, bold=True),
+            Text(text="Timeline 时间线组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示基础时间线、自定义类型、时间戳等效果", type="info", font_size=14),
+            Text(text="展示基础时间线、自定义类型、时间戳等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础时间线", font_size=18, bold=True),
+            Text(text="1  基础时间线", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="按时间顺序展示事件流", type="info", font_size=12),
+            Text(text="按时间顺序展示事件流", color="info", font_size=12),
             SizedBox(height=15),
             Timeline(
                 items=[
@@ -29,22 +28,22 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-            Text(text="2  自定义节点类型", font_size=18, bold=True),
+            Text(text="2  自定义节点类型", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 type 控制节点颜色", type="info", font_size=12),
+            Text(text="通过 type 控制节点颜色", color="info", font_size=12),
             SizedBox(height=15),
             Timeline(
                 items=[
-                    TimelineItem("订单已创建", "您的订单已成功提交", "2024-03-01 10:00", type=ComponentType.PRIMARY),
-                    TimelineItem("订单已确认", "商家已确认订单", "2024-03-01 11:30", type=ComponentType.SUCCESS),
-                    TimelineItem("配送中", "订单正在配送途中", "2024-03-01 14:00", type=ComponentType.WARNING),
-                    TimelineItem("已签收", "订单已被签收", "2024-03-01 16:30", type=ComponentType.ERROR),
+                    TimelineItem("订单已创建", "您的订单已成功提交", "2024-03-01 10:00", color="primary"),
+                    TimelineItem("订单已确认", "商家已确认订单", "2024-03-01 11:30", color="success"),
+                    TimelineItem("配送中", "订单正在配送途中", "2024-03-01 14:00", color="warning"),
+                    TimelineItem("已签收", "订单已被签收", "2024-03-01 16:30", color="danger"),
                 ],
             ),
             SizedBox(height=30),
-            Text(text="3  隐藏时间戳", font_size=18, bold=True),
+            Text(text="3  隐藏时间戳", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="show_timestamp=False 隐藏时间", type="info", font_size=12),
+            Text(text="show_timestamp=False 隐藏时间", color="info", font_size=12),
             SizedBox(height=15),
             Timeline(
                 items=[
@@ -56,16 +55,16 @@ def create_demo_window():
                 show_timestamp=False,
             ),
             SizedBox(height=30),
-            Text(text="4  混合类型时间线", font_size=18, bold=True),
+            Text(text="4  混合类型时间线", font_size=18, strong=True),
             SizedBox(height=10),
             SizedBox(height=15),
             Timeline(
                 items=[
-                    TimelineItem("注册账号", "成功注册新用户", type=ComponentType.SUCCESS),
-                    TimelineItem("实名认证", "等待用户提交资料", type=ComponentType.WARNING),
-                    TimelineItem("审核不通过", "资料不符合要求", type=ComponentType.ERROR),
-                    TimelineItem("重新提交", "已重新提交审核", type=ComponentType.INFO),
-                    TimelineItem("认证通过", "实名认证已完成", type=ComponentType.SUCCESS),
+                    TimelineItem("注册账号", "成功注册新用户", color="success"),
+                    TimelineItem("实名认证", "等待用户提交资料", color="warning"),
+                    TimelineItem("审核不通过", "资料不符合要求", color="danger"),
+                    TimelineItem("重新提交", "已重新提交审核", color="info"),
+                    TimelineItem("认证通过", "实名认证已完成", color="success"),
                 ],
             ),
             SizedBox(height=30),

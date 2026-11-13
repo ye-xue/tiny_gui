@@ -3,12 +3,12 @@
 Spinner / SimpleLoading / DotLoading 遵循相同的包装器协议：
 
 - 可选 ``child``：包裹时尺寸跟随 child，加载指示器叠加在遮罩之上
-- ``loading`` 遮罩激活时拦截命中测试（阻止事件穿透到被遮罩的 child），光标为等待样式
+- ``spinning`` 遮罩激活时拦截命中测试（阻止事件穿透到被遮罩的 child），光标为等待样式
 - 动画经 ``AnimationManager`` 注册/注销（实现 ``Animatable`` 接口）
 - 无 child 时按指示器占位尺寸在约束内取尺寸（``_indicator_extent()``）
 
 提取此基类以消除三个组件中逐字重复的包装器协议样板
-（loading / overlay_opacity 属性、动画注册、命中拦截、光标与布局）。
+（spinning / overlay_opacity 属性、动画注册、命中拦截、光标与布局）。
 
 子类实现：
 - ``on_animation_frame(frame)``：每帧动画推进（旋转 / 呼吸）
@@ -37,14 +37,14 @@ class _LoadingBase(Component, Animatable):
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
-    # loading/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
+    # spinning/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
 
     def __init__(
         self,
         color: Optional[Color] = None,
         size: Optional[int] = None,
         child: Optional[Component] = None,
-        loading: bool = False,
+        spinning: bool = False,
         overlay_opacity: float = 0.5,
         key=None,
     ):
@@ -53,7 +53,7 @@ class _LoadingBase(Component, Animatable):
             color: 指示器颜色，None 使用主题色
             size: 指示器尺寸，None 使用主题 height_small（渲染时经 effective_size 解析）
             child: 子组件
-            loading: 是否处于加载状态
+            spinning: 是否处于加载状态
             overlay_opacity: 加载遮罩透明度
         """
         super().__init__(key=key)
@@ -67,12 +67,12 @@ class _LoadingBase(Component, Animatable):
 
         self.overlay_opacity = overlay_opacity
 
-        self._loading = False
+        self._spinning = False
         self._animation_active = False
 
         self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE], lambda e: self._handle_cursor(e))
 
-        self.loading = loading
+        self.spinning = spinning
 
     # ==================== 属性 ====================
 
@@ -101,17 +101,32 @@ class _LoadingBase(Component, Animatable):
         return []
 
     @property
-    def loading(self) -> bool:
-        return self._loading
+    def visible(self) -> bool:
+        """独立使用时可见性跟随 spinning（spinning=False 即不占位、不绘制）。"""
+        if self._child is None:
+            return bool(self._visible and getattr(self, "_spinning", False))
+        return self._visible
 
-    @loading.setter
-    def loading(self, value: bool):
-        if self._loading != value:
-            self._loading = value
+    @visible.setter
+    def visible(self, value: bool):
+        self._visible = bool(value)
+
+    @property
+    def spinning(self) -> bool:
+        return self._spinning
+
+    @spinning.setter
+    def spinning(self, value: bool):
+        if self._spinning != value:
+            self._spinning = value
             if value and self._child:
                 self._start_animation()
             elif not value:
                 self._stop_animation()
+            if self._child is None:
+                # 独立指示器的显隐由 spinning 决定，切换到不可见时需要父容器重排
+                self.request_layout()
+                return
             self.request_repaint()
 
     @property
@@ -126,8 +141,8 @@ class _LoadingBase(Component, Animatable):
     # ==================== 动画注册（Animatable 接口） ====================
 
     def on_mount(self):
-        """挂载时按需启动动画：包裹 child 时跟随 loading，独立使用时始终动画。"""
-        should_animate = self._loading if self._child else True
+        """挂载时按需启动动画：包裹 child 时跟随 spinning，独立使用时始终动画。"""
+        should_animate = self._spinning
         if should_animate:
             self._start_animation()
 
@@ -163,8 +178,8 @@ class _LoadingBase(Component, Animatable):
         if not self.visible or not self.contains_point(x, y):
             return None
 
-        if self._loading and self._child:
-            return self  # loading 遮罩拦截：阻止事件穿透到被遮罩的 child
+        if self._spinning and self._child:
+            return self  # spinning 遮罩拦截：阻止事件穿透到被遮罩的 child
 
         if self._child:
             child_x = x - self._child.offset_x
@@ -178,7 +193,7 @@ class _LoadingBase(Component, Animatable):
     def _handle_cursor(self, event):
         if event.type == EventType.MOUSE_LEAVE:
             self.set_cursor(CursorType.ARROW)
-        elif self._loading or (not self._child and self._animation_active):
+        elif self._spinning or (not self._child and self._animation_active):
             self.set_cursor(CursorType.WAIT)
 
     # ==================== 布局 ====================

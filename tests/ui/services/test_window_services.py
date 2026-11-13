@@ -8,7 +8,7 @@
 import pytest
 
 from tiny_gui.ui import Text, Window
-from tiny_gui.ui.services.dialog import DialogService
+from tiny_gui.ui.services.dialog import ModalService
 from tiny_gui.ui.services.loading import LoadingService
 from tiny_gui.ui.services.message import MessageService
 from tiny_gui.ui.services.notification import NotificationService
@@ -28,21 +28,21 @@ class TestServiceProperties:
         assert isinstance(win.message, MessageService)
         assert isinstance(win.notification, NotificationService)
         assert isinstance(win.loading, LoadingService)
-        assert isinstance(win.dialog, DialogService)
+        assert isinstance(win.modal, ModalService)
         # 懒创建后同一实例
         assert win.message is win.message
-        assert win.dialog is win.dialog
+        assert win.modal is win.modal
 
     def test_services_share_window_and_host(self, headless_runner):
         win, _runner = _make_window(headless_runner)
-        for service in (win.message, win.notification, win.loading, win.dialog):
+        for service in (win.message, win.notification, win.loading, win.modal):
             assert service.window is win
 
     def test_services_are_per_window(self, headless_runner):
         win_a, runner_a = _make_window(headless_runner)
         win_b, runner_b = _make_window(headless_runner)
 
-        names = ("message", "notification", "loading", "dialog")
+        names = ("message", "notification", "loading", "modal")
         for name in names:
             assert getattr(win_a, name) is not getattr(win_b, name)
 
@@ -50,12 +50,12 @@ class TestServiceProperties:
 class TestTeardown:
     def test_window_close_disposes_all_services_without_residue(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        services = (win.message, win.notification, win.loading, win.dialog)
+        services = (win.message, win.notification, win.loading, win.modal)
 
         win.message.success("msg")  # timer
-        win.notification.notify(title="n", duration=100.0)  # timer
+        win.notification.open(title="n", duration=100.0)  # timer
         win.loading.show("loading")  # layer entry
-        win.dialog.info("dialog")  # modal layer entry
+        win.modal.info("modal")  # modal layer entry
         runner.pump_frame()
         assert win.timer_manager.get_active_timer_count() >= 2
 

@@ -32,7 +32,7 @@ from tiny_gui.ui import (
     Spacer,
     Text,
 )
-from tiny_gui.ui.enums import DividerDirection
+from tiny_gui.ui.enums import DividerOrientation
 
 
 class _FixedChild(Component):
@@ -401,7 +401,7 @@ class TestRowCrossAxisAlignment:
         row = Row(
             children=[
                 Text(text="左"),
-                Divider(direction=DividerDirection.VERTICAL),
+                Divider(orientation=DividerOrientation.VERTICAL),
                 Text(text="右"),
             ],
             spacing=4,
@@ -415,7 +415,7 @@ class TestRowCrossAxisAlignment:
 
     def test_vertical_divider_unbounded_uses_own_height(self):
         """无限交叉轴下垂直 Divider 使用首选可见占位高度（不再依赖二次布局兜底）"""
-        row = Row(children=[Divider(direction=DividerDirection.VERTICAL)], padding=0)
+        row = Row(children=[Divider(orientation=DividerOrientation.VERTICAL)], padding=0)
         row.layout(BoxConstraints(0, 500, 0, float("inf")))
 
         divider = row._children[0]

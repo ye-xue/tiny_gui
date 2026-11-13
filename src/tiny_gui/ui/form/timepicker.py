@@ -33,8 +33,8 @@ class _TimePickerBase(_BasePicker):
         placeholder: str = "",
         format: str = "HH:mm:ss",
         on_change: Optional[Callable[[str], None]] = None,
-        enabled: bool = True,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        disabled: bool = False,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         font_size: Optional[int] = None,
         hour_step: int = 1,
@@ -42,7 +42,7 @@ class _TimePickerBase(_BasePicker):
         second_step: int = 1,
         **kwargs,
     ):
-        super().__init__(size=size, height=height, font_size=font_size, enabled=enabled, **kwargs)
+        super().__init__(size=size, height=height, font_size=font_size, disabled=disabled, **kwargs)
 
         # 步长/格式 setter 有相等性守卫，super 后、第一次 setter 赋值前初始化
         self._format = "HH:mm:ss"
@@ -150,8 +150,8 @@ class TimePicker(_TimePickerBase):
         placeholder: str = "选择时间",
         format: str = "HH:mm:ss",
         on_change: Optional[Callable[[str], None]] = None,
-        enabled: bool = True,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        disabled: bool = False,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         font_size: Optional[int] = None,
         hour_step: int = 1,
@@ -165,7 +165,7 @@ class TimePicker(_TimePickerBase):
             placeholder: 占位提示文本
             format: 显示格式（antd 风格 token：HH/hh/mm/ss/A），决定面板显示哪些列
             on_change: 时间变化回调，参数为格式化后的时间字符串
-            enabled: 是否启用
+            disabled: 是否禁用
             size: 组件尺寸（ComponentSize 或 small/default/large）
             height: 触发器高度（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
@@ -183,7 +183,7 @@ class TimePicker(_TimePickerBase):
             placeholder=placeholder,
             format=format,
             on_change=on_change,
-            enabled=enabled,
+            disabled=disabled,
             size=size,
             height=height,
             font_size=font_size,

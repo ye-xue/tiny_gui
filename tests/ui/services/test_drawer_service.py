@@ -8,7 +8,7 @@
 import pytest
 
 from tiny_gui.ui import Drawer, Text, Window
-from tiny_gui.ui.enums import DrawerDirection
+from tiny_gui.ui.enums import DrawerPlacement
 from tiny_gui.ui.overlay import OverlayHandle
 from tiny_gui.ui.overlay.component import COMMAND_DESTROY_DELAY_MS
 from tiny_gui.ui.services.drawer import DrawerService
@@ -61,27 +61,27 @@ class TestOpen:
         assert entry.barrier is True
 
     @pytest.mark.parametrize(
-        "direction,expected",
+        "placement,expected",
         [
-            ("left", DrawerDirection.LEFT),
-            ("right", DrawerDirection.RIGHT),
-            ("top", DrawerDirection.TOP),
-            ("bottom", DrawerDirection.BOTTOM),
+            ("left", DrawerPlacement.LEFT),
+            ("right", DrawerPlacement.RIGHT),
+            ("top", DrawerPlacement.TOP),
+            ("bottom", DrawerPlacement.BOTTOM),
         ],
     )
-    def test_direction_forwarded(self, win, direction, expected):
-        handle = win.drawer.open(child=Text(text="内容"), direction=direction)
-        assert handle.component.direction is expected
+    def test_placement_forwarded(self, win, placement, expected):
+        handle = win.drawer.open(child=Text(text="内容"), placement=placement)
+        assert handle.component.placement is expected
 
     def test_mask_options_forwarded(self, win):
         handle = win.drawer.open(
             child=Text(text="内容"),
-            show_mask=False,
-            close_on_mask=False,
+            mask=False,
+            mask_closable=False,
         )
         drawer = handle.component
-        assert drawer.show_mask is False
-        assert drawer.close_on_mask is False
+        assert drawer.mask is False
+        assert drawer.mask_closable is False
 
     def test_declarative_default_layer_unchanged(self):
         assert Drawer.default_layer is None
@@ -92,11 +92,12 @@ class TestCloseAndDestroy:
         closed = []
         handle = win.drawer.open(
             child=Text(text="内容"),
-            on_close=lambda: closed.append(1),
+            after_open_change=lambda is_open: closed.append(1) if not is_open else None,
         )
         drawer = handle.component
 
         drawer.hide()
+        drawer._on_animation_settled(False)
         assert closed == [1]
         assert capture_timer["interval_ms"] == COMMAND_DESTROY_DELAY_MS
 
@@ -110,6 +111,7 @@ class TestCloseAndDestroy:
         drawer = handle.component
 
         handle.close()
+        drawer._on_animation_settled(False)
         assert drawer._visible is False
         assert handle.is_adopted is False
 
@@ -121,7 +123,7 @@ class TestLifecycle:
     def test_window_close_disposes_open_drawers(self, headless_runner):
         win, _runner = _make_window(headless_runner)
         first = win.drawer.open(child=Text(text="一"))
-        second = win.drawer.open(child=Text(text="二"), direction="left")
+        second = win.drawer.open(child=Text(text="二"), placement="left")
         drawers = [first.component, second.component]
 
         win.close()

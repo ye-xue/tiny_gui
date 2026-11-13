@@ -11,26 +11,26 @@ from tiny_gui.ui import Button, Card, Column, ListView, Row, SizedBox, Text, Win
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Card 卡片组件完整演示", font_size=24, bold=True),
+            Text(text="Card 卡片组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示标题、阴影、自定义内容等效果", type="info", font_size=14),
+            Text(text="展示标题、阴影、自定义内容等效果", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础卡片", font_size=18, bold=True),
+            Text(text="1  基础卡片", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="带标题和内容的简单卡片", type="info", font_size=12),
+            Text(text="带标题和内容的简单卡片", color="info", font_size=12),
             SizedBox(height=15),
             Card(
-                header="基础卡片",
+                title="基础卡片",
                 child=Text(text="这是卡片内容区域，可以放置任意组件"),
             ),
             SizedBox(height=30),
-            Text(text="2  带副标题的卡片", font_size=18, bold=True),
+            Text(text="2  带副标题的卡片", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 sub_header 添加副标题", type="info", font_size=12),
+            Text(text="通过 sub_header 添加副标题", color="info", font_size=12),
             SizedBox(height=15),
             Card(
-                header="用户信息",
-                sub_header="基本信息",
+                title="用户信息",
+                subtitle="基本信息",
                 child=Column(
                     children=[
                         Text(text="姓名：张三"),
@@ -41,41 +41,41 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-            Text(text="3  无阴影卡片", font_size=18, bold=True),
+            Text(text="3  无阴影卡片", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="shadow=False 去除阴影效果", type="info", font_size=12),
+            Text(text="shadow=False 去除阴影效果", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Card(
-                        header="有阴影",
+                        title="有阴影",
                         shadow=True,
                         child=Text(text="带阴影的卡片"),
                     ),
                     SizedBox(width=20),
                     Card(
-                        header="无阴影",
+                        title="无阴影",
                         shadow=False,
                         child=Text(text="无阴影的卡片"),
                     ),
                 ]
             ),
             SizedBox(height=30),
-            Text(text="4  卡片内容区域", font_size=18, bold=True),
+            Text(text="4  卡片内容区域", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="卡片中可以放置任意组件", type="info", font_size=12),
+            Text(text="卡片中可以放置任意组件", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Card(
-                        header="操作卡片",
+                        title="操作卡片",
                         child=Column(
                             children=[
                                 Text(text="确认执行此操作吗？"),
                                 SizedBox(height=15),
                                 Row(
                                     children=[
-                                        Button(text="取消", type="default", plain=True),
+                                        Button(type='default', variant='filled', text="取消"),
                                         SizedBox(width=10),
                                         Button(text="确认", type="primary"),
                                     ]
@@ -86,12 +86,12 @@ def create_demo_window():
                     ),
                     SizedBox(width=20),
                     Card(
-                        header="统计卡片",
+                        title="统计卡片",
                         child=Column(
                             children=[
-                                Text(text="今日访问", type="info", font_size=12),
+                                Text(text="今日访问", color="info", font_size=12),
                                 SizedBox(height=5),
-                                Text(text="1,234", font_size=24, bold=True, type="primary"),
+                                Text(text="1,234", font_size=24, strong=True, color="primary"),
                                 SizedBox(height=5),
                                 Text(text="较昨日增长 12%", type="success", font_size=12),
                             ],

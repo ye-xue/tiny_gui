@@ -7,7 +7,7 @@ class TestPagination:
         assert p.total == 0
         assert p.page_size == 10
         assert p.current == 1
-        assert p.show_total is True
+        assert p.show_total is None
 
     def test_with_total(self):
         p = Pagination(total=100)

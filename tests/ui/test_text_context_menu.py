@@ -113,7 +113,7 @@ class TestInputContextMenu:
         assert inp.has_selection()
 
     def test_readonly_disables_cut_and_paste(self, headless_runner):
-        inp = Input(value="hello", readonly=True)
+        inp = Input(value="hello", read_only=True)
         window = Window(title="T", width=400, height=300, child=inp)
         runner = headless_runner(window)
         runner.pump_frame()

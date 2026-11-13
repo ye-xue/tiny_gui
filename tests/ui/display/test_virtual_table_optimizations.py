@@ -12,29 +12,30 @@
 
 
 from tiny_gui.ui import BoxConstraints
-from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
+from tiny_gui.ui.display.virtual_table import Table, TableColumn
 from tiny_gui.ui.enums import TableCellType, TableSelectMode
 
 
 def _make_table(**kwargs):
     columns = [
-        TableColumn(key="id", title="ID", width=60),
-        TableColumn(key="name", title="姓名", width=100),
-        TableColumn(key="score", title="分数", width=80, sortable=True),
+        TableColumn(data_index="id", title="ID", width=60),
+        TableColumn(data_index="name", title="姓名", width=100),
+        TableColumn(data_index="score", title="分数", width=80, sorter=True),
     ]
     data = [
         {"id": "1", "name": "张三", "score": "85"},
         {"id": "2", "name": "李四", "score": "92"},
         {"id": "3", "name": "王五", "score": "78"},
     ]
-    return VirtualTable(columns=columns, records=data, **kwargs)
+    kwargs.setdefault("row_key", None)
+    return Table(columns=columns, data_source=data, **kwargs)
 
 
 def _make_checkbox_table(**kwargs):
     columns = [
-        TableColumn(key="id", title="ID", width=60),
-        TableColumn(key="active", title="激活", width=80, cell_type=TableCellType.CHECKBOX),
-        TableColumn(key="name", title="姓名", width=100),
+        TableColumn(data_index="id", title="ID", width=60),
+        TableColumn(data_index="active", title="激活", width=80, cell_type=TableCellType.CHECKBOX),
+        TableColumn(data_index="name", title="姓名", width=100),
     ]
     data = [
         {"id": "1", "active": False, "name": "张三"},
@@ -43,7 +44,7 @@ def _make_checkbox_table(**kwargs):
     ]
     # 使用 id 作为 row_key，使 _get_data_index_by_key 能查找
     kwargs.setdefault("row_key", "id")
-    return VirtualTable(columns=columns, records=data, **kwargs)
+    return Table(columns=columns, data_source=data, **kwargs)
 
 
 # ==================== _validate_cell_input ====================
@@ -298,7 +299,7 @@ class TestCheckboxColStateCache:
         _, total = t._get_checkbox_col_state(col)
         assert total == 3
 
-        t.records = t.records + [{"id": "4", "active": False, "name": "赵六"}]
+        t.data_source = t.data_source + [{"id": "4", "active": False, "name": "赵六"}]
         _, total2 = t._get_checkbox_col_state(col)
         assert total2 == 4
 
@@ -404,14 +405,15 @@ class TestCellModeSelection:
     def test_select_cell_fires_event(self):
         """select_cell 应触发 on_select 回调"""
         events = []
-        t = VirtualTable(
+        t = Table(
             columns=[
-                TableColumn(key="id", title="ID", width=60),
-                TableColumn(key="name", title="N", width=100),
+                TableColumn(data_index="id", title="ID", width=60),
+                TableColumn(data_index="name", title="N", width=100),
             ],
-            records=[{"id": "1", "name": "a"}, {"id": "2", "name": "b"}],
+            data_source=[{"id": "1", "name": "a"}, {"id": "2", "name": "b"}],
             select_mode=TableSelectMode.CELL,
             on_select=lambda info: events.append(info),
+            row_key=None,
         )
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.select_cell(0, 0)
@@ -443,9 +445,9 @@ class TestDynamicRowHeightPreferredSize:
 
     def test_dynamic_row_height_with_many_rows(self):
         """多行动态行高应正确累加"""
-        cols = [TableColumn(key="c", title="C", width=100)]
+        cols = [TableColumn(data_index="c", title="C", width=100)]
         data = [{"c": str(i)} for i in range(10)]
-        t = VirtualTable(columns=cols, records=data, row_height_func=lambda r, i: 20 + i * 5)
+        t = Table(columns=cols, data_source=data, row_height_func=lambda r, i: 20 + i * 5)
         t.layout(BoxConstraints(0, 500, 0, 500))
         _, h = t.get_preferred_size()
         # sum(20+i*5 for i in range(10)) = 425 + header_height

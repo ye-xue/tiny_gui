@@ -54,8 +54,8 @@ class TestSplitterPanel:
         assert panel.collapsible is False
         assert panel.show_collapsible_icon == "auto"
         assert panel.resizable is True
-        assert panel.min_size is None
-        assert panel.max_size is None
+        assert panel.min is None
+        assert panel.max is None
 
     def test_child_setter_replaces(self):
         first = Text(text="first")
@@ -90,9 +90,9 @@ class TestSplitterPanel:
 
     def test_min_max_validation(self):
         with pytest.raises(ValueError):
-            SplitterPanel(min_size=300, max_size=200)
+            SplitterPanel(min=300, max=200)
         with pytest.raises(ValueError):
-            SplitterPanel(min_size="60%", max_size="40%")
+            SplitterPanel(min="60%", max="40%")
 
     def test_standalone_collapse_expand(self):
         panel = SplitterPanel(collapsible=True)
@@ -169,7 +169,7 @@ class TestSplitterLayout:
         assert splitter.panels[0].size == pytest.approx(100)
 
     def test_min_max_constraints(self):
-        splitter = Splitter(children=[SplitterPanel(min_size=200, max_size=250), SplitterPanel()])
+        splitter = Splitter(children=[SplitterPanel(min=200, max=250), SplitterPanel()])
         _layout(splitter, 500, 300)
         assert [p.size for p in splitter.panels] == pytest.approx([250, 250])
         _layout(splitter, 300, 300)
@@ -253,7 +253,7 @@ class TestSplitterDrag:
     def test_drag_resizes_and_reports_callbacks(self):
         events = []
         splitter = Splitter(
-            children=[SplitterPanel(default_size=200, min_size=50), SplitterPanel(max_size=300)],
+            children=[SplitterPanel(default_size=200, min=50), SplitterPanel(max=300)],
             on_resize_start=lambda sizes: events.append(("start", list(sizes))),
             on_resize=lambda sizes: events.append(("move", list(sizes))),
             on_resize_end=lambda sizes: events.append(("end", list(sizes))),
@@ -270,7 +270,7 @@ class TestSplitterDrag:
         assert events[2][1] == pytest.approx([250, 250])
 
     def test_drag_clamps_to_min_max(self):
-        splitter = Splitter(children=[SplitterPanel(min_size=100), SplitterPanel(max_size=300)])
+        splitter = Splitter(children=[SplitterPanel(min=100), SplitterPanel(max=300)])
         _layout(splitter)
         bar = splitter._bar_widgets[0]
         _drag(bar, bar.offset_x + 3, -500)
@@ -382,7 +382,7 @@ class TestSplitterCollapse:
         assert collapses[-1][1] == pytest.approx([500, 0])
 
     def test_collapse_ignores_min_size(self):
-        splitter = Splitter(children=[SplitterPanel(collapsible=True, min_size=100), SplitterPanel()])
+        splitter = Splitter(children=[SplitterPanel(collapsible=True, min=100), SplitterPanel()])
         _layout(splitter)
         splitter.panels[0].collapse()
         _layout(splitter)
@@ -410,7 +410,7 @@ class TestSplitterCollapse:
     def test_disabled_splitter_ignores_collapse(self):
         splitter = Splitter(children=[SplitterPanel(collapsible=True), SplitterPanel()])
         _layout(splitter)
-        splitter.enabled = False
+        splitter.disabled = True
         bar = splitter._bar_widgets[0]
         _click_bar(bar, -8, bar.height / 2)
         assert splitter.panels[0].collapsed is False

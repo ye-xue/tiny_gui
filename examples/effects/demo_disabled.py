@@ -23,40 +23,40 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="Disabled 禁用包装组件演示", font_size=24, bold=True),
+            Text(text="Disabled 禁用包装组件演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="禁用时鼠标移入显示禁止光标，子组件上方有灰色半透明遮罩", type="info", font_size=14),
+            Text(text="禁用时鼠标移入显示禁止光标，子组件上方有灰色半透明遮罩", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  静态禁用", font_size=18, bold=True),
+            Text(text="1  静态禁用", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="直接设置 disabled=True，子组件始终处于禁用状态", type="info", font_size=12),
+            Text(text="直接设置 disabled=True，子组件始终处于禁用状态", color="info", font_size=12),
             SizedBox(height=15),
             Disabled(
                 disabled=True,
-                child=Button(text="这个按钮被禁用了", on_click=lambda: print("不会触发")),
+                child=Button(text="这个按钮被禁用了", on_click=lambda e: print("不会触发")),
             ),
             SizedBox(height=30),
-            Text(text="2  响应式禁用", font_size=18, bold=True),
+            Text(text="2  响应式禁用", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 Signal 动态切换启用/禁用状态", type="info", font_size=12),
+            Text(text="通过 Signal 动态切换启用/禁用状态", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Button(
                         text=btn_text,
-                        on_click=lambda: set_disabled(not is_disabled()),
+                        on_click=lambda e: set_disabled(not is_disabled()),
                     ),
                 ]
             ),
             SizedBox(height=10),
             Disabled(
                 disabled=is_disabled,
-                child=Button(text="响应式禁用按钮", on_click=lambda: print("按钮被点击了！")),
+                child=Button(text="响应式禁用按钮", on_click=lambda e: print("按钮被点击了！")),
             ),
             SizedBox(height=30),
-            Text(text="3  包裹不同组件", font_size=18, bold=True),
+            Text(text="3  包裹不同组件", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="Disabled 可以包裹任何组件", type="info", font_size=12),
+            Text(text="Disabled 可以包裹任何组件", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[

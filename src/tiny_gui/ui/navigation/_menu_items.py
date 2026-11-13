@@ -41,7 +41,6 @@ class MenuItem:
         self.divided = divided
         self.shortcut = shortcut
         self.checked = checked
-        self.expanded = False
         self.extra = extra
 
     @classmethod
@@ -88,7 +87,7 @@ class MenuItem:
             ]
 
         raw_icon = data.get(icon_field, "")
-        if hasattr(raw_icon, "_text") and hasattr(raw_icon, "icon_size"):
+        if hasattr(raw_icon, "_text") and hasattr(raw_icon, "size"):
             icon = raw_icon
         elif raw_icon:
             icon = str(raw_icon)

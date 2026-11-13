@@ -10,7 +10,7 @@ def _click(window, runner, text):
     while stack:
         node = stack.pop()
         if isinstance(node, Button) and node.text == text:
-            node.on_click()
+            node.on_click(None)
             runner.pump_frame()
             return
         stack.extend(getattr(node, "_children", []))

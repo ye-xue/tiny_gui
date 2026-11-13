@@ -66,7 +66,7 @@ class VirtualTableClipboardMixin:
             for row_idx in rows:
                 row_data = self._get_row_data(row_idx)
                 if row_data:
-                    matrix.append([str(row_data.get(self._columns[i].key, "")) for i in cols])
+                    matrix.append([str(row_data.get(self._columns[i].data_index, "")) for i in cols])
         elif self._select_mode == TableSelectMode.CELL:
             cells = self.get_selected_cells()
             if not cells:
@@ -84,7 +84,7 @@ class VirtualTableClipboardMixin:
                 line: List[str] = []
                 for c_offset, i in enumerate(cols):
                     if (row_idx, i) in selected:
-                        line.append(str(row_data.get(self._columns[i].key, "")))
+                        line.append(str(row_data.get(self._columns[i].data_index, "")))
                     else:
                         line.append("")
                         placeholders.add((len(matrix), c_offset))
@@ -93,7 +93,7 @@ class VirtualTableClipboardMixin:
             row, col = self._focused_cell
             row_data = self._get_row_data(row)
             if row_data and col < len(self._columns):
-                matrix = [[str(row_data.get(self._columns[col].key, ""))]]
+                matrix = [[str(row_data.get(self._columns[col].data_index, ""))]]
         if not matrix:
             return
         self._clipboard = _tsv_encode(matrix)
@@ -153,7 +153,7 @@ class VirtualTableClipboardMixin:
                     continue
                 data_idx = self._resolve_row_index(target_row)
                 row_key = self._get_row_key(data_idx)
-                old_value = row_data.get(col_def.key)
+                old_value = row_data.get(col_def.data_index)
                 # 校验 + 类型转换（复用编辑器逻辑）
                 ok, converted_value, _err = self._validate_cell_input(col_def, cell_value, row_data, target_row)
                 if not ok:
@@ -205,7 +205,7 @@ class VirtualTableClipboardMixin:
             cells = []
             for col in self._columns:
                 if col.visible:
-                    value = row_data.get(col.key, "")
+                    value = row_data.get(col.data_index, "")
                     cells.append(self._csv_escape(str(value)))
             lines.append(",".join(cells))
         return "\n".join(lines)

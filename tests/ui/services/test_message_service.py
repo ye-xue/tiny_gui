@@ -60,7 +60,7 @@ class TestMessageServiceBasics:
     def test_show_returns_id_and_schedules_timer(self, headless_runner):
         win, runner = _make_window(headless_runner)
         win.message.max_count = 0
-        message_id = win.message.show("带时长", duration=100.0)
+        message_id = win.message.open("带时长", duration=100.0)
         runner.pump_frame()
 
         msg = win.message.active_messages[0]
@@ -74,8 +74,8 @@ class TestMessageServiceBasics:
         win.message.duration = 5.0
         win.message.default_closable = True
 
-        win.message.show("默认配置")
-        win.message.show("覆盖配置", duration=0.8, closable=False)
+        win.message.open("默认配置")
+        win.message.open("覆盖配置", duration=0.8, closable=False)
         runner.pump_frame()
 
         first, second = win.message.active_messages
@@ -93,57 +93,38 @@ class TestMessageServiceBasics:
 
 
 class TestQueueSemantics:
-    def test_max_count_queue_and_pending(self, headless_runner):
+    def test_max_count_removes_oldest_instead_of_queueing(self, headless_runner):
         win, runner = _make_window(headless_runner)
         win.message.max_count = 2
 
-        first = win.message.show("第一条")
-        second = win.message.show("第二条")
-        third = win.message.show("第三条")
+        first = win.message.open("第一条")
+        second = win.message.open("第二条")
+        third = win.message.open("第三条")
         runner.pump_frame()
 
-        assert len(win.message.active_messages) == 2
-        assert len(win.message.pending_messages) == 1
-        assert win.message.pending_messages[0].id == third
-
-        win.message.close_message(first)
-        view = win.message.view
-        closing = next(item for item in win.message.active_messages if item.id == first)
-        view._finish_close_item(closing)
-        runner.pump_frame()
-
-        # 关闭第一条（退出动画结束）后才允许排队项进入活跃列表
-        assert all(msg.id != first for msg in win.message.active_messages)
         assert [item.id for item in win.message.active_messages] == [second, third]
-        assert win.message.pending_messages == []
+        assert win.message.destroy(first) is False
 
-    def test_pending_promoted_after_exit_animation(self, headless_runner):
+    def test_unlimited_when_none_or_zero(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        win.message.max_count = 1
-        first = win.message.show("第一条")
-        third = win.message.show("第二条")
-        runner.pump_frame()
-
-        view = win.message.view
-        msg = next(item for item in win.message.active_messages if item.id == first)
-        win.message.close_message(first)
-        # 模拟退出动画结束
-        view._finish_close_item(msg)
-        runner.pump_frame()
-
-        assert [item.id for item in win.message.active_messages] == [third]
-        assert win.message.pending_messages == []
+        win.message.max_count = None
+        for index in range(6):
+            win.message.open(f"m{index}")
+        assert len(win.message.active_messages) == 6
+        win.message.max_count = 0
+        win.message.open("extra")
+        assert len(win.message.active_messages) == 7
 
 
 class TestManualClose:
     def test_close_removes_message_after_exit(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        message_id = win.message.show("手动关闭", duration=100.0)
+        message_id = win.message.open("手动关闭", duration=100.0)
         runner.pump_frame()
         msg = win.message.active_messages[0]
         view = win.message.view
 
-        win.message.close_message(message_id)
+        win.message.destroy(message_id)
         # 退出动画期间保留
         assert msg.closing is True
         assert msg in win.message.active_messages
@@ -156,66 +137,70 @@ class TestManualClose:
 
     def test_close_unknown_id_is_silent(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        assert win.message.close_message(999999) is False
+        assert win.message.destroy(999999) is False
         runner.pump_frame()
         assert win.message.active_messages == []
 
-    def test_close_pending_removes_from_queue(self, headless_runner):
+    def test_destroy_newest_message(self, headless_runner):
         win, runner = _make_window(headless_runner)
         win.message.max_count = 1
-        win.message.show("活跃")
-        pending_id = win.message.show("等待")
+        win.message.open("活跃")
+        newest_id = win.message.open("等待")
         runner.pump_frame()
-        assert len(win.message.pending_messages) == 1
+        assert [m.id for m in win.message.active_messages] == [newest_id]
 
-        assert win.message.close(pending_id) is True
-
-        assert win.message.pending_messages == []
+        assert win.message.destroy(newest_id) is True
+        msg = win.message.active_messages[0]
+        win.message.view._finish_close_item(msg)
+        runner.pump_frame()
+        assert win.message.active_messages == []
 
     def test_close_accepts_item_or_id(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        first_id = win.message.show("第一条", duration=100.0)
-        second_id = win.message.show("第二条", duration=100.0)
+        first_id = win.message.open("第一条", duration=100.0)
+        second_id = win.message.open("第二条", duration=100.0)
         runner.pump_frame()
         first = next(item for item in win.message.active_messages if item.id == first_id)
 
-        assert win.message.close(first) is True
-        assert win.message.close(999999) is False
-        assert win.message.close_message(second_id) is True
+        assert win.message.destroy(first) is True
+        assert win.message.destroy(999999) is False
+        assert win.message.destroy(second_id) is True
 
-    def test_close_pending_fires_on_close(self, headless_runner):
+    def test_destroy_fires_on_close_after_exit(self, headless_runner):
         win, runner = _make_window(headless_runner)
         closed = []
         win.message.max_count = 1
-        win.message.show("活跃")
-        pending_id = win.message.show("等待", duration=0, on_close=lambda: closed.append("pending"))
+        win.message.open("活跃")
+        newest_id = win.message.open("等待", duration=0, on_close=lambda: closed.append("pending"))
         runner.pump_frame()
 
-        assert win.message.close(pending_id) is True
+        assert win.message.destroy(newest_id) is True
+        msg = next(m for m in win.message.active_messages if m.id == newest_id)
+        win.message.view._finish_close_item(msg)
 
         assert closed == ["pending"]
-        assert win.message.pending_messages == []
+        assert win.message.active_messages == []
 
     def test_on_close_fires_after_exit_animation(self, headless_runner):
         win, runner = _make_window(headless_runner)
         closed = []
-        message_id = win.message.show("退出回调", duration=0, on_close=lambda: closed.append("closed"))
+        message_id = win.message.open("退出回调", duration=0, on_close=lambda: closed.append("closed"))
         runner.pump_frame()
         msg = win.message.active_messages[0]
         view = win.message.view
 
-        assert win.message.close(message_id) is True
+        assert win.message.destroy(message_id) is True
         assert closed == []  # 退出动画期间尚未移除
 
         view._finish_close_item(msg)
         assert closed == ["closed"]
 
-        win.message.clear()
+        win.message.destroy()
         assert closed == ["closed"]  # 同一条目不会重复回调
 
     def test_zero_duration_does_not_schedule_timer(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        win.message.show("常驻", duration=0)
+        win.message.open("常驻", duration=0)
         runner.pump_frame()
 
         assert win.message.active_messages[0].timer_id is None
@@ -232,7 +217,7 @@ class TestManualClose:
 
         monkeypatch.setattr(win.timer_manager, "set_timer", fake_set_timer)
 
-        message_id = win.message.show("自动关闭", duration=1.2)
+        message_id = win.message.open("自动关闭", duration=1.2)
         runner.pump_frame()
         msg = win.message.active_messages[0]
         assert captured["interval_ms"] == 1200
@@ -248,39 +233,39 @@ class TestClear:
     def test_clear_removes_active_and_pending(self, headless_runner):
         win, runner = _make_window(headless_runner)
         win.message.max_count = 1
-        win.message.show("活跃")
-        win.message.show("等待")
+        win.message.open("活跃")
+        win.message.open("等待")
         runner.pump_frame()
-        assert win.message.pending_messages
+        assert win.message.active_messages
 
-        win.message.clear()
+        win.message.destroy()
         runner.pump_frame()
 
         assert win.message.active_messages == []
-        assert win.message.pending_messages == []
+        assert win.message.active_messages == []
         assert win.message.view.items == []
 
     def test_clear_fires_on_close_once_for_active_and_pending(self, headless_runner):
         win, runner = _make_window(headless_runner)
         closed = []
         win.message.max_count = 1
-        win.message.show("活跃", duration=0, on_close=lambda: closed.append("active"))
-        win.message.show("等待", duration=0, on_close=lambda: closed.append("pending"))
+        win.message.open("活跃", duration=0, on_close=lambda: closed.append("active"))
+        win.message.open("等待", duration=0, on_close=lambda: closed.append("pending"))
         runner.pump_frame()
 
-        win.message.clear()
+        win.message.destroy()
         runner.pump_frame()
 
         assert closed == ["active", "pending"]
         assert win.message.active_messages == []
-        assert win.message.pending_messages == []
+        assert win.message.active_messages == []
 
 
 class TestWindowLifecycle:
     def test_window_close_disposes_service_and_timers(self, headless_runner):
         win, runner = _make_window(headless_runner)
         win.message.max_count = 0
-        win.message.show("关窗口", duration=100.0)
+        win.message.open("关窗口", duration=100.0)
         runner.pump_frame()
         assert win.timer_manager.get_active_timer_count() >= 1
         view = win.message.view
@@ -295,7 +280,7 @@ class TestWindowLifecycle:
     def test_window_close_does_not_fire_on_close(self, headless_runner):
         win, runner = _make_window(headless_runner)
         closed = []
-        win.message.show("关窗口", duration=0, on_close=lambda: closed.append("closed"))
+        win.message.open("关窗口", duration=0, on_close=lambda: closed.append("closed"))
         runner.pump_frame()
 
         win.close()

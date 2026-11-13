@@ -1,7 +1,7 @@
 """VirtualTable 列筛选下拉面板（FilterDropdown）。
 
 - 独立 ``AnchoredPanel``：锚定表头筛选图标，边缘自动翻转 / 夹取；
-- 有 ``filter_options`` 时显示选项列表（单选，点击即应用）；
+- 有 ``filters`` 时显示选项列表（单选，点击即应用）；
 - 无选项时显示包含匹配输入框 + 清除 / 应用按钮；
 - 外点关闭并消费点击（避免同一次点击继续触发表头排序）。
 """
@@ -64,10 +64,10 @@ class FilterDropdown(AnchoredPanel):
     def _build_content(self) -> Container:
         t = theme_manager.current_theme
         current = self._table.get_filter(self._column.key)
-        header = Text(text=f"筛选：{self._column.title}", font_size=12, type="info")
+        header = Text(text=f"筛选：{self._column.title}", font_size=12, color=theme_manager.current_theme.text_secondary)
 
         rows: List[Any] = [header, SizedBox(height=2)]
-        options = self._column.filter_options or []
+        options = self._column.filters or []
         if options:
             option_rows: List[Component] = [self._option_row(option, current) for option in options]
             list_height = int(min(240.0, max(30.0, len(option_rows) * 30.0 + max(0, len(option_rows) - 1) * 2)))
@@ -85,14 +85,14 @@ class FilterDropdown(AnchoredPanel):
                         padding=(8, 0, 8, 0),
                         border_radius=t.border_radius_sm,
                         on_click=self._clear,
-                        child=Text(text="清除筛选", font_size=12, type="info"),
+                        child=Text(text="清除筛选", font_size=12, color=theme_manager.current_theme.text_secondary),
                     )
                 )
         else:
             self._input = Input(
                 value="" if current is None else str(current),
                 placeholder="输入包含的值",
-                on_submit=self._apply_input,
+                on_press_enter=self._apply_input,
             )
             rows.extend(
                 [
@@ -139,7 +139,7 @@ class FilterDropdown(AnchoredPanel):
             padding=(8, 0, 8, 0),
             border_radius=t.border_radius_sm,
             color=t.primary_bg if selected else None,
-            on_click=lambda opt=value: self._apply(opt),
+            on_click=lambda event, opt=value: self._apply(opt),
             child=Row(
                 children=[
                     SizedBox(
@@ -165,16 +165,17 @@ class FilterDropdown(AnchoredPanel):
         self.hide()
         self._table.set_filter(self._column.key, value)
 
-    def _apply_input(self, text: str = "") -> None:
+    def _apply_input(self, event=None) -> None:
+        text = self._input.value if self._input is not None else ""
         if text:
             self._apply(text)
         else:
             self._clear()
 
-    def _submit_input(self) -> None:
-        self._apply_input(self._input.value if self._input is not None else "")
+    def _submit_input(self, event=None) -> None:
+        self._apply_input()
 
-    def _clear(self) -> None:
+    def _clear(self, event=None) -> None:
         self.hide()
         self._table.clear_filter(self._column.key)
 

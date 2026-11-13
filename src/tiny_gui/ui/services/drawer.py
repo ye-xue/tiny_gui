@@ -5,13 +5,13 @@
 - ``open(child=...)``：每次新建 ``Drawer`` 并采用到 ``modal`` 层，返回
   ``OverlayHandle``；关闭后延迟自动销毁；
 - 使用 ``modal`` 层（barrier + focus trap 预设）：遮罩点击默认关闭，
-  ``close_on_mask=False`` 时点击外部被消费而非穿透；
+  ``mask_closable=False`` 时点击外部被消费而非穿透；
 - 声明式 ``Drawer(...).show()` 用法不受影响（``Drawer.default_layer`` 仍为 None）。
 """
 
 from typing import TYPE_CHECKING, Callable, List, Optional, Union
 
-from ..enums import DrawerDirection
+from ..enums import DrawerPlacement
 from .base import OverlayService
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -34,10 +34,10 @@ class DrawerService(OverlayService):
         child: Optional["Component"] = None,
         *,
         title: str = "",
-        direction: Union[DrawerDirection, str] = DrawerDirection.RIGHT,
-        show_mask: bool = True,
-        close_on_mask: bool = True,
-        on_close: Optional[Callable] = None,
+        placement: Union[DrawerPlacement, str] = DrawerPlacement.RIGHT,
+        mask: bool = True,
+        mask_closable: bool = True,
+        after_open_change: Optional[Callable] = None,
         owner=None,
         **kwargs,
     ) -> "OverlayHandle":
@@ -46,12 +46,12 @@ class DrawerService(OverlayService):
         Args:
             child: 抽屉内容组件
             title: 标题文字
-            direction: 滑出方向（left/right/top/bottom）
-            show_mask: 是否显示遮罩
-            close_on_mask: 点击遮罩是否关闭
-            on_close: 关闭回调（在延迟自动销毁前执行）
+            placement: 滑出方向（left/right/top/bottom）
+            mask: 是否显示遮罩
+            mask_closable: 点击遮罩是否关闭
+            after_open_change: 开合动画完成回调
             owner: 生命周期所有者（默认 Window）
-            **kwargs: 其余 Drawer 构造参数（``on_open`` 等）
+            **kwargs: 其余 Drawer 构造参数（``keyboard`` 等）
 
         Returns:
             ``OverlayHandle``（组件用 ``handle.component``；关闭后自动销毁，勿复用）。
@@ -63,19 +63,21 @@ class DrawerService(OverlayService):
 
         service = self
 
-        def _wrapped_close() -> None:
-            if on_close is not None:
-                on_close()
+        def _wrapped_after_open_change(is_open: bool) -> None:
+            if is_open:
+                return
+            if after_open_change is not None:
+                after_open_change(False)
             service._forget(drawer)
             schedule_overlay_destroy(self.window, drawer)
 
         drawer = Drawer(
             title=title,
             child=child,
-            direction=direction,
-            show_mask=show_mask,
-            close_on_mask=close_on_mask,
-            on_close=_wrapped_close,
+            placement=placement,
+            mask=mask,
+            mask_closable=mask_closable,
+            after_open_change=_wrapped_after_open_change,
             **kwargs,
         )
         self._drawers.append(drawer)

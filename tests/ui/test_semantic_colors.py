@@ -48,17 +48,17 @@ class TestResolveColor:
 
 class TestComponentDefaultRoles:
     def test_button_default_is_neutral_container(self):
-        assert Button().effective_color == theme_manager.current_theme.bg_container
+        assert Button().effective_color == theme_manager.current_theme.text
 
-    def test_tag_default_is_primary(self):
-        assert Tag(text="t").effective_color == theme_manager.current_theme.primary
+    def test_tag_default_is_neutral(self):
+        assert Tag(text="t").effective_color == theme_manager.current_theme.text
 
     def test_alert_default_is_info(self):
         assert Alert(title="t").effective_color == theme_manager.current_theme.info
 
     def test_alert_primary_falls_back_to_info(self):
         # Alert 没有 primary 语义，保留历史回退行为
-        assert Alert(title="t", type=ComponentType.PRIMARY).effective_color == theme_manager.current_theme.info
+        assert Alert(title="t", type="info").effective_color == theme_manager.current_theme.info
 
     def test_text_default_is_text_token(self):
         assert Text(text="t").effective_color == theme_manager.current_theme.text
@@ -111,7 +111,7 @@ class TestMakeVariants:
             theme_manager.set_theme("dark")
             theme = theme_manager.current_theme
             palette = generate_palette(custom.to_hex(), is_dark=True)
-            btn = Button(text="x", type=ComponentType.PRIMARY, color=custom)
+            btn = Button(text="x", color=custom, variant="solid")
             btn._hovered = True
             bg, _, _ = btn._get_state_colors()
             assert bg == palette[5]

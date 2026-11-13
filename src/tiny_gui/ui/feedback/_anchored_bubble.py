@@ -30,7 +30,7 @@ class _BubbleOwner(Protocol):
     ARROW_SIZE: int
 
     @property
-    def position(self) -> OverlaySide: ...
+    def placement(self) -> OverlaySide: ...
 
     def _make_placement(self) -> OverlayPlacement: ...
 
@@ -45,7 +45,7 @@ class _AnchoredBubbleBase(OverlayComponent):
     def __init__(self, owner: _BubbleOwner):
         super().__init__()
         self._owner = owner
-        self._resolved_side = owner.position
+        self._resolved_side = owner.placement
         self.overlay_placement = owner._make_placement()
 
     def on_overlay_side_resolved(self, side: OverlaySide):

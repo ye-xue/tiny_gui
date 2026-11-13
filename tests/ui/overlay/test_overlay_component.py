@@ -114,7 +114,7 @@ class TestVisibilitySemantics:
         from tiny_gui.ui.services.message import MessageService
 
         # C1b：关闭消息是服务策略；视图不再提供 close_message
-        assert hasattr(MessageService, "close_message")
+        assert hasattr(MessageService, "destroy")
         assert not hasattr(Message, "close_message")
         assert not hasattr(Message, "close")
 

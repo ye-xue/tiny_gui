@@ -54,17 +54,17 @@ def _make_align_demo(alignment: str, label: str):
 def create_demo_window():
     content = Column(
         children=[
-            Text(text="Align 对齐布局组件完整演示", font_size=24, bold=True),
+            Text(text="Align 对齐布局组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="将子组件按指定方式对齐到可用空间中", type="info", font_size=14),
+            Text(text="将子组件按指定方式对齐到可用空间中", color="info", font_size=14),
             SizedBox(height=30),
             # ===== 1. 9种对齐方式 =====
-            Text(text="1  9种对齐方式", font_size=18, bold=True),
+            Text(text="1  9种对齐方式", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="alignment 参数控制子组件在可用空间中的位置", type="info", font_size=12),
+            Text(text="alignment 参数控制子组件在可用空间中的位置", color="info", font_size=12),
             SizedBox(height=15),
             # 第一行：top
-            Text(text="顶部对齐", font_size=14, bold=True),
+            Text(text="顶部对齐", font_size=14, strong=True),
             SizedBox(height=8),
             Row(
                 children=[
@@ -77,7 +77,7 @@ def create_demo_window():
             ),
             SizedBox(height=15),
             # 第二行：center
-            Text(text="居中对齐", font_size=14, bold=True),
+            Text(text="居中对齐", font_size=14, strong=True),
             SizedBox(height=8),
             Row(
                 children=[
@@ -90,7 +90,7 @@ def create_demo_window():
             ),
             SizedBox(height=15),
             # 第三行：bottom
-            Text(text="底部对齐", font_size=14, bold=True),
+            Text(text="底部对齐", font_size=14, strong=True),
             SizedBox(height=8),
             Row(
                 children=[
@@ -103,9 +103,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 2. 与 Container 对比 =====
-            Text(text="2  Align vs Container(alignment=...)", font_size=18, bold=True),
+            Text(text="2  Align vs Container(alignment=...)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="Align 是专用对齐组件，Container 也有 alignment 参数，效果类似", type="info", font_size=12),
+            Text(text="Align 是专用对齐组件，Container 也有 alignment 参数，效果类似", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -149,15 +149,13 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=10),
-            Text(
-                text="Align 更轻量，适合仅需对齐的场景；Container 功能更全（背景色、边框等）", type="info", font_size=12
-            ),
+            Text(text="Align 更轻量，适合仅需对齐的场景；Container 功能更全（背景色、边框等）", color="info", font_size=12),
             SizedBox(height=30),
             # ===== 3. 实际应用 =====
-            Text(text="3  实际应用", font_size=18, bold=True),
+            Text(text="3  实际应用", font_size=18, strong=True),
             SizedBox(height=10),
             # 3a. 页面居中
-            Text(text="页面内容居中", font_size=14, bold=True),
+            Text(text="页面内容居中", font_size=14, strong=True),
             SizedBox(height=8),
             Container(
                 width=500,
@@ -177,9 +175,9 @@ def create_demo_window():
                         alignment=ContainerAlignment.TOP_LEFT,
                         child=Column(
                             children=[
-                                Text(text="登录页面", font_size=18, bold=True),
+                                Text(text="登录页面", font_size=18, strong=True),
                                 SizedBox(height=10),
-                                Text(text="使用 Align 将登录框居中显示", type="info", font_size=12),
+                                Text(text="使用 Align 将登录框居中显示", color="info", font_size=12),
                             ],
                             spacing=0,
                         ),
@@ -188,7 +186,7 @@ def create_demo_window():
             ),
             SizedBox(height=15),
             # 3b. 右下角按钮
-            Text(text="右下角操作按钮", font_size=14, bold=True),
+            Text(text="右下角操作按钮", font_size=14, strong=True),
             SizedBox(height=8),
             Container(
                 width=500,
@@ -205,13 +203,13 @@ def create_demo_window():
                         color=Color.from_hex("#409EFF"),
                         border_radius=4,
                         alignment=ContainerAlignment.TOP_LEFT,
-                        child=Text(text="下一步", font_size=14, type="primary"),
+                        child=Text(text="下一步", font_size=14, color="primary"),
                     ),
                 ),
             ),
             SizedBox(height=15),
             # 3c. 左上角标题
-            Text(text="左上角标题 + 右下角状态", font_size=14, bold=True),
+            Text(text="左上角标题 + 右下角状态", font_size=14, strong=True),
             SizedBox(height=8),
             Container(
                 width=500,
@@ -229,7 +227,7 @@ def create_demo_window():
                                 color=Color.from_hex("#67C23A"),
                                 border_radius=4,
                                 alignment=ContainerAlignment.TOP_LEFT,
-                                child=Text(text="标题", font_size=14, bold=True, type="primary"),
+                                child=Text(text="标题", font_size=14, strong=True, color="primary"),
                             ),
                         ),
                         Expanded(
@@ -240,7 +238,7 @@ def create_demo_window():
                                     color=Color.from_hex("#E6A23C"),
                                     border_radius=4,
                                     alignment=ContainerAlignment.TOP_LEFT,
-                                    child=Text(text="在线", font_size=12, type="primary"),
+                                    child=Text(text="在线", font_size=12, color="primary"),
                                 ),
                             ),
                         ),
@@ -251,9 +249,9 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ===== 4. width_factor / height_factor =====
-            Text(text="4  width_factor / height_factor", font_size=18, bold=True),
+            Text(text="4  width_factor / height_factor", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="width_factor/height_factor 控制 Align 自身的尺寸为子组件尺寸的倍数", type="info", font_size=12),
+            Text(text="width_factor/height_factor 控制 Align 自身的尺寸为子组件尺寸的倍数", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -274,7 +272,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="Align 尺寸 = 120×60", type="info", font_size=12),
+                            Text(text="Align 尺寸 = 120×60", color="info", font_size=12),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -296,7 +294,7 @@ def create_demo_window():
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="Align 尺寸 = 160×40", type="info", font_size=12),
+                            Text(text="Align 尺寸 = 160×40", color="info", font_size=12),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -304,20 +302,12 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=5),
-            Text(
-                text="注意：使用 width_factor/height_factor 时，Align 的父容器不能限制其尺寸（如包裹在 Column 中）",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="注意：使用 width_factor/height_factor 时，Align 的父容器不能限制其尺寸（如包裹在 Column 中）", color="info", font_size=12),
             SizedBox(height=30),
             # ===== 5. Center =====
-            Text(text="5  Center（Align 的居中便捷子类）", font_size=18, bold=True),
+            Text(text="5  Center（Align 的居中便捷子类）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(
-                text="Center(child=...) 等价于 Align(alignment='center')，在水平和垂直方向同时居中",
-                type="info",
-                font_size=12,
-            ),
+            Text(text="Center(child=...) 等价于 Align(alignment='center')，在水平和垂直方向同时居中", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -376,9 +366,9 @@ def create_demo_window():
                                 child=Center(
                                     child=Column(
                                         children=[
-                                            Text(text="标题文本", font_size=14, bold=True),
+                                            Text(text="标题文本", font_size=14, strong=True),
                                             SizedBox(height=5),
-                                            Text(text="描述文本内容", type="info", font_size=12),
+                                            Text(text="描述文本内容", color="info", font_size=12),
                                         ],
                                         spacing=0,
                                         cross_axis_align="center",
@@ -391,7 +381,7 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=15),
-            Text(text="Center 在 Row/Column 中混合使用：只影响 Center 自己的子组件", font_size=14, bold=True),
+            Text(text="Center 在 Row/Column 中混合使用：只影响 Center 自己的子组件", font_size=14, strong=True),
             SizedBox(height=8),
             Container(
                 padding=10,
@@ -410,7 +400,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="绿色方块在 Row 的交叉轴方向居中，其他方块顶部对齐", type="info", font_size=12),
+            Text(text="绿色方块在 Row 的交叉轴方向居中，其他方块顶部对齐", color="info", font_size=12),
             SizedBox(height=30),
         ],
         spacing=0,

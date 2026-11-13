@@ -23,32 +23,37 @@ class _MockRoot:
 
 class TestCollapseItem:
     def test_default(self):
-        item = CollapseItem(title="标题")
-        assert item.title == "标题"
+        item = CollapseItem(label="标题", key="a")
+        assert item.label == "标题"
+        assert item.key == "a"
         assert item.child is None
         assert item.disabled is False
-        assert item.expanded is False
 
     def test_with_child(self):
         child = Text(text="内容")
-        item = CollapseItem(title="标题", child=child)
+        item = CollapseItem(label="标题", key="a", child=child)
         assert item.child is not None
 
     def test_disabled(self):
-        item = CollapseItem(title="禁用", disabled=True)
+        item = CollapseItem(label="禁用", key="a", disabled=True)
         assert item.disabled is True
+
+    def test_key_required(self):
+        with pytest.raises(ValueError):
+            Collapse(items=[CollapseItem(label="A", key="")])
 
 
 class TestCollapse:
     def test_default(self):
         c = Collapse()
         assert c.accordion is False
-        assert c.items is None or c.items == []
+        assert c.items == []
+        assert c.active_key == []
 
     def test_with_items(self):
         items = [
-            CollapseItem(title="项目1"),
-            CollapseItem(title="项目2"),
+            CollapseItem(label="项目1", key="1"),
+            CollapseItem(label="项目2", key="2"),
         ]
         c = Collapse(items=items)
         assert len(c.items) == 2
@@ -59,8 +64,8 @@ class TestCollapse:
 
     def test_layout(self):
         items = [
-            CollapseItem(title="项目1", child=Text(text="内容1")),
-            CollapseItem(title="项目2", child=Text(text="内容2")),
+            CollapseItem(label="项目1", key="1", child=Text(text="内容1")),
+            CollapseItem(label="项目2", key="2", child=Text(text="内容2")),
         ]
         c = Collapse(items=items)
         constraints = BoxConstraints(0, 500, 0, 500)
@@ -75,48 +80,68 @@ class TestCollapse:
         assert w >= 0
         assert h >= 0
 
-    def test_toggle_without_window_snaps_progress(self):
-        items = [CollapseItem(title="A", child=Text(text="内容"))]
+    def test_active_key_toggle_without_window_snaps_progress(self):
+        items = [CollapseItem(label="A", key="a", child=Text(text="内容"))]
         c = Collapse(items=items)
         item = items[0]
         assert item._progress == 0.0
-        item.expanded = True
+        c._toggle_key("a")
         c._start_toggle_anim()
+        assert c.active_key == ["a"]
         assert item._progress == 1.0
+
+    def test_programmatic_active_key_is_silent(self):
+        calls = []
+        items = [CollapseItem(label="A", key="a")]
+        c = Collapse(items=items, on_change=calls.append)
+        c.active_key = ["a"]
+        assert calls == []
+        assert c.active_key == ["a"]
+
+    def test_unknown_key_rejected(self):
+        c = Collapse(items=[CollapseItem(label="A", key="a")])
+        with pytest.raises(ValueError):
+            c.active_key = ["nope"]
+
+    def test_accordion_rejects_multiple_keys(self):
+        c = Collapse(
+            items=[CollapseItem(label="A", key="a"), CollapseItem(label="B", key="b")],
+            accordion=True,
+        )
+        with pytest.raises(ValueError):
+            c.active_key = ["a", "b"]
 
     def test_toggle_animates_progress_with_window(self):
         root = _MockRoot()
-        items = [CollapseItem(title="A", child=Text(text="内容"))]
+        items = [CollapseItem(label="A", key="a", child=Text(text="内容"))]
         c = Collapse(items=items)
         c.parent = root
         item = items[0]
-        item.expanded = True
+        c._toggle_key("a")
         c._start_toggle_anim()
         assert c._anim_ctrl.is_running is True
         assert root.animation_manager.register.called
         assert 0.0 <= item._progress <= 1.0
-        # 推进到一半：进度从 0 开始上升
         c._anim_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.15))
         assert 0.0 < item._progress < 1.0
-        # 完成：到达目标 1.0
         c._anim_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.15))
         assert item._progress == pytest.approx(1.0)
 
     def test_toggle_off_animates_to_zero(self):
         root = _MockRoot()
-        items = [CollapseItem(title="A", child=Text(text="内容"), expanded=True)]
-        c = Collapse(items=items)
+        items = [CollapseItem(label="A", key="a", child=Text(text="内容"))]
+        c = Collapse(items=items, active_key=["a"])
         c.parent = root
         item = items[0]
         assert item._progress == 1.0
-        item.expanded = False
+        c._toggle_key("a")
         c._start_toggle_anim()
         c._anim_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.3))
         assert item._progress == pytest.approx(0.0)
 
     def test_layout_uses_progress_height(self):
         child = Text(text="内容")
-        items = [CollapseItem(title="A", child=child)]
+        items = [CollapseItem(label="A", key="a", child=child)]
         c = Collapse(items=items)
         item = items[0]
         item._progress = 0.5

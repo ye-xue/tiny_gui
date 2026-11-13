@@ -21,14 +21,14 @@ class TestIcon:
         i = Icon()
         assert i.text == ""
         assert i.paths == []
-        assert i.icon_size == 16
+        assert i.size == 16
         assert i.view_box_size == 24.0
 
     def test_text_icon(self):
         i = Icon(text="🏠", size=32, color=Color.from_hex("#1890ff"))
         assert i.text == "🏠"
         assert i.paths == []
-        assert i.icon_size == 32
+        assert i.size == 32
 
     def test_svg_shortcut_creates_svg_widget(self):
         i = Icon(svg=_svg("M12 2L2 22h20L12 2z"), size=20, color=Color.from_hex("#666"))
@@ -50,7 +50,7 @@ class TestIcon:
         assert i.view_box_size == 512.0
         assert i.view_box_x == 0.0
         assert i.view_box_y == 0.0
-        assert i.icon_size == 48
+        assert i.size == 48
 
     def test_svg_view_box_with_offset(self):
         i = Icon(svg='<svg viewBox="64 64 896 896"><path d="M946.5 505z"/></svg>', size=24)
@@ -117,9 +117,9 @@ class TestIcon:
 class TestIconPropertyReactivity:
     def test_set_icon_size(self):
         i = Icon(size=16)
-        assert i.icon_size == 16
-        i.icon_size = 32
-        assert i.icon_size == 32
+        assert i.size == 16
+        i.size = 32
+        assert i.size == 32
 
     def test_set_color(self):
         i = Icon(color=Color.from_hex("#ff0000"))
@@ -133,18 +133,18 @@ class TestIconPropertyReactivity:
 
     def test_size_0(self):
         i = Icon(size=0)
-        assert i.icon_size == 0
+        assert i.size == 0
         pref = i.get_preferred_size()
         assert pref == (0, 0)
 
     def test_large_size(self):
         i = Icon(size=512)
-        assert i.icon_size == 512
+        assert i.size == 512
 
     def test_viewbox_larger_than_size(self):
         i = Icon(svg='<svg viewBox="0 0 512 512"><path d="M128 64z"/></svg>', size=16)
         assert i.view_box_size == 512.0
-        assert i.icon_size == 16
+        assert i.size == 16
 
 
 class TestIconCacheId:

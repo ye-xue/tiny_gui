@@ -37,7 +37,7 @@ class _TooltipBubble(_AnchoredBubbleBase):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         tooltip = self._tooltip
-        if not tooltip.content:
+        if not tooltip.title:
             self.width = 0.0
             self.height = 0.0
             return (0.0, 0.0)
@@ -48,7 +48,7 @@ class _TooltipBubble(_AnchoredBubbleBase):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if not self._tooltip.content:
+        if not self._tooltip.title:
             return
         self._tooltip._render_bubble(context, self.width, self.height, self._resolved_side)
 
@@ -70,12 +70,12 @@ class Tooltip(Component):
     用法：
         # 自动模式（鼠标悬停显示）
         Tooltip(
-            content="这是一段提示文字",
+            title="这是一段提示文字",
             child=Text(text="悬停查看")
         )
 
         # 手动模式
-        tooltip = Tooltip(content="提示内容")
+        tooltip = Tooltip(title="提示内容")
         tooltip.show(x=100, y=200)
 
     """
@@ -93,8 +93,8 @@ class Tooltip(Component):
     _position: TooltipPosition
 
     # ── 声明式属性（reactive_attr）──
-    content = reactive_attr(default="", invalidates="layout")
-    delay = reactive_attr(default=0.3, invalidates=None)
+    title = reactive_attr(default="", invalidates="layout")
+    mouse_enter_delay = reactive_attr(default=0.1, invalidates=None)
     bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     text_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
@@ -103,24 +103,26 @@ class Tooltip(Component):
 
     def __init__(
         self,
-        content: str = "",
+        title: str = "",
         child: Optional[Component] = None,
-        position: Union[TooltipPosition, str] = TooltipPosition.TOP,
-        delay: float = 0.3,
+        placement: Union[TooltipPosition, str] = TooltipPosition.TOP,
+        mouse_enter_delay: float = 0.1,
         color: Optional[Color] = None,
         text_color: Optional[Color] = None,
         font_size: Optional[int] = None,
+        open: bool = False,
         **kwargs,
     ):
         """
         Args:
-            content: 提示文字内容
+            title: 提示文字内容
             child: 触发提示的子组件（None 则为手动模式）
-            position: 提示框位置，可选值 TOP/BOTTOM/LEFT/RIGHT
-            delay: 悬停延迟显示时间（秒）
+            placement: 提示框位置（top/bottom/left/right）
+            mouse_enter_delay: 悬停延迟显示时间（秒，默认 0.1）
             color: 提示框背景色，None 使用默认值
             text_color: 提示文字颜色，None 使用默认值
             font_size: 字体大小
+            open: 初始是否显示（构造 open=True 必须保留）
         """
         super().__init__(**kwargs)
 
@@ -138,9 +140,11 @@ class Tooltip(Component):
         self._arrow_target_x: Optional[float] = None
         self._arrow_target_y: Optional[float] = None
 
-        self.content = content
-        self.position = self.convert_enum(position, TooltipPosition)
-        self.delay = delay
+        self.title = title
+        self.placement = self.convert_enum(placement, TooltipPosition)
+        self.mouse_enter_delay = mouse_enter_delay
+        if open:
+            self.open = True
         self._child = child
         self.bg_color = color
         self.text_color = text_color
@@ -154,11 +158,11 @@ class Tooltip(Component):
             self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
 
     @property
-    def position(self) -> TooltipPosition:
+    def placement(self) -> TooltipPosition:
         return self._position
 
-    @position.setter
-    def position(self, value: Union[TooltipPosition, str]):
+    @placement.setter
+    def placement(self, value: Union[TooltipPosition, str]):
         position = self.convert_enum(value, TooltipPosition)
         if self._position == position:
             return
@@ -209,7 +213,7 @@ class Tooltip(Component):
         - 自动模式：锚定 Tooltip 组件自身（其矩形 = 触发子组件区域）；
         - 手动模式（show(x, y)）：锚定窗口坐标点（零尺寸锚点矩形）。
         """
-        side = self.position
+        side = self.placement
         offset = outward_offset(side, self.BUBBLE_GAP)
         if self._arrow_target_x is not None and self._arrow_target_y is not None:
             point_x = float(self._arrow_target_x)
@@ -328,13 +332,13 @@ class Tooltip(Component):
         self._schedule_show()
 
     def _schedule_show(self):
-        if self._visible_tooltip or not self.content:
+        if self._visible_tooltip or not self.title:
             return
 
         window = self.get_root_window()
         timer_manager = getattr(window, "timer_manager", None)
         if window is not None and timer_manager is not None:
-            delay_ms = int(self.delay * 1000)
+            delay_ms = int(self.mouse_enter_delay * 1000)
             self._show_timer_id = timer_manager.set_timer(self._on_show_timer, delay_ms)
 
     def _on_show_timer(self):
@@ -421,7 +425,7 @@ class Tooltip(Component):
         if max_content_width < 10:
             max_content_width = 10
 
-        raw_segments = self.content.replace("\r\n", "\n").split("\n")
+        raw_segments = self.title.replace("\r\n", "\n").split("\n")
         all_lines: List[str] = []
         max_line_width = 0.0
 
@@ -496,7 +500,7 @@ class Tooltip(Component):
         path.dispose()
 
         font = Font(size=self.effective_font_size, weight=400)
-        lines = self._tooltip_lines if self._tooltip_lines else [self.content]
+        lines = self._tooltip_lines if self._tooltip_lines else [self.title]
         # 行高与 _measure_tooltip 保持一致
         font_size = self.effective_font_size
         line_height = max(font_size * 1.5, font_size + 6)

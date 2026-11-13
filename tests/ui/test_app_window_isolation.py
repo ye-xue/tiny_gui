@@ -1,7 +1,7 @@
 """Phase 3.6: 多窗口浮层 / 服务 / 主题 / 焦点隔离（headless）。
 
 覆盖：
-- A/B 各自的 Tooltip、Popover、Dialog、Message 归属正确，互不串扰
+- A/B 各自的 Tooltip、Popover、Modal、Message 归属正确，互不串扰
 - theme_manager.set_theme() 后两个窗口各重绘一次；关闭 A 后监听器不泄漏
 - 焦点与字符输入按窗口隔离；A 的焦点组件不影响 B
 """
@@ -39,7 +39,7 @@ def app():
 
 
 def test_overlays_and_services_are_isolated_per_window(app):
-    tip_a = Tooltip(content="tip-a", child=Text("hover-a"))
+    tip_a = Tooltip(title="tip-a", child=Text("hover-a"))
     pop_a = Popover(title="pop-a", content="content-a", child=Text("click-a"))
     win_a, runner_a = _make_window(
         app, "A", Column(children=[Text("A"), tip_a, pop_a])
@@ -50,7 +50,7 @@ def test_overlays_and_services_are_isolated_per_window(app):
     try:
         tip_a.show(10, 10)
         pop_a.open = True
-        dialog_handle = win_a.dialog.confirm("delete-a")
+        dialog_handle = win_a.modal.confirm("delete-a")
         win_a.message.info("msg-a", duration=0)
         win_b.message.success("msg-b", duration=0)
 

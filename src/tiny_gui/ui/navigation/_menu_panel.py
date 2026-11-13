@@ -54,7 +54,7 @@ class MenuPanelHost(Protocol):
 
     def menu_on_panel_leave(self, panel: "MenuPanel", x: float, y: float) -> None: ...
 
-    def menu_select_leaf(self, key: str) -> None: ...
+    def menu_select_leaf(self, key: str, event=None) -> None: ...
 
     def menu_close_panels(self) -> None: ...
 
@@ -81,8 +81,9 @@ class MenuPanel(OverlayComponent):
         level: int,
         placement: OverlayPlacement,
         dismiss_on_outside_click: bool = False,
+        **kwargs,
     ):
-        super().__init__()
+        super().__init__(**kwargs)
         self._host = host
         self.items = items
         self.parent_item = parent_item
@@ -192,7 +193,7 @@ class MenuPanel(OverlayComponent):
             if controller is not None:
                 controller.sync_subpanels(self, item)
         else:
-            host.menu_select_leaf(item.key)
+            host.menu_select_leaf(item.key, event)
 
     def _handle_mouse_leave(self, event):
         if not self._host.menu_is_open():
@@ -482,7 +483,7 @@ class MenuPanelController:
                 panel.request_repaint()
                 return
 
-    def activate_hovered(self) -> bool:
+    def activate_hovered(self, event=None) -> bool:
         """Enter：有子菜单则展开，叶子项交给宿主选择。"""
         panel = self.active_panel()
         if panel is None:
@@ -495,7 +496,7 @@ class MenuPanelController:
             return False
         if item.children:
             return self.open_hovered_submenu()
-        self._host.menu_select_leaf(item.key)
+        self._host.menu_select_leaf(item.key, event)
         return True
 
     def open_hovered_submenu(self) -> bool:
@@ -531,7 +532,7 @@ class MenuPanelController:
             self.close_deepest()
             return True
         if key_name == "Enter":
-            self.activate_hovered()
+            self.activate_hovered(event)
             return True
         if key_name == "Escape":
             self._host.menu_close_panels()

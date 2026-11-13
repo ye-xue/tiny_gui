@@ -26,7 +26,7 @@ from .enums import ComponentSize
 _Metrics = Dict[ComponentSize, Dict[str, int]]
 
 _SMALL = ComponentSize.SMALL
-_DEFAULT = ComponentSize.DEFAULT
+_MEDIUM = ComponentSize.MEDIUM
 _LARGE = ComponentSize.LARGE
 
 _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
@@ -60,38 +60,38 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
 }
 
 # 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
-_TAG_HEIGHTS = {_SMALL: 20, _DEFAULT: 22, _LARGE: 28}
+_TAG_HEIGHTS = {_SMALL: 20, _MEDIUM: 22, _LARGE: 28}
 _TAG_CLOSE_SIZE = 10
 _ALERT_PADDING = {"padding_v": 8, "padding_h": 12}
 
-_CHECKBOX_SIZE = {_SMALL: 14, _DEFAULT: 16, _LARGE: 20}
-_RADIO_SIZE = {_SMALL: 14, _DEFAULT: 16, _LARGE: 20}
+_CHECKBOX_SIZE = {_SMALL: 14, _MEDIUM: 16, _LARGE: 20}
+_RADIO_SIZE = {_SMALL: 14, _MEDIUM: 16, _LARGE: 20}
 _SWITCH_SIZE = {
     _SMALL: {"width": 32, "height": 16, "thumb_size": 12},
-    _DEFAULT: {"width": 44, "height": 22, "thumb_size": 18},
+    _MEDIUM: {"width": 44, "height": 22, "thumb_size": 18},
     _LARGE: {"width": 56, "height": 28, "thumb_size": 24},
 }
 _SLIDER_SIZE = {
     _SMALL: {"rail": 3, "handle": 12},
-    _DEFAULT: {"rail": 4, "handle": 14},
+    _MEDIUM: {"rail": 4, "handle": 14},
     _LARGE: {"rail": 6, "handle": 16},
 }
 _RATE_SIZE = {
     _SMALL: {"star": 16, "gap": 4},
-    _DEFAULT: {"star": 20, "gap": 8},
+    _MEDIUM: {"star": 20, "gap": 8},
     _LARGE: {"star": 24, "gap": 12},
 }
 _PROGRESS_SIZE = {
     _SMALL: {"bar": 6, "circle": 80},
-    _DEFAULT: {"bar": 8, "circle": 120},
+    _MEDIUM: {"bar": 8, "circle": 120},
     _LARGE: {"bar": 12, "circle": 160},
 }
-_AVATAR_SIZE = {_SMALL: 24, _DEFAULT: 40, _LARGE: 56}
-_PAGINATION_SIZE = {_SMALL: 24, _DEFAULT: 32, _LARGE: 40}
-_TABS_HEIGHT = {_SMALL: 32, _DEFAULT: 40, _LARGE: 48}
+_AVATAR_SIZE = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
+_PAGINATION_SIZE = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
+_TABS_HEIGHT = {_SMALL: 32, _MEDIUM: 40, _LARGE: 48}
 _TABS_INDICATOR_HEIGHT = 2
-_OPTION_HEIGHT = {_SMALL: 24, _DEFAULT: 32, _LARGE: 40}
-_TIME_COLUMN_WIDTH = {_SMALL: 48, _DEFAULT: 56, _LARGE: 64}
+_OPTION_HEIGHT = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
+_TIME_COLUMN_WIDTH = {_SMALL: 48, _MEDIUM: 56, _LARGE: 64}
 _MENU_ITEM_HEIGHT = 40
 _CONTEXT_MENU_ITEM_HEIGHT = 32
 _CONTEXT_MENU_PADDING_X = 12
@@ -154,7 +154,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
 METRICS_SCHEMAS: Dict[str, Dict[ComponentSize, Dict[str, Type[int]]]] = {
     name: {
         size: {key: int for key in keys}
-        for size in (_SMALL, _DEFAULT, _LARGE)
+        for size in (_SMALL, _MEDIUM, _LARGE)
     }
     for name, keys in _SCHEMA_KEYS.items()
 }
@@ -168,7 +168,7 @@ _cache_tables: Optional[Dict[str, _Metrics]] = None
 def _build(theme: Theme) -> Dict[str, _Metrics]:
     """从当前主题一次性构建全部组件的三档度量。"""
     small = _SMALL
-    default = _DEFAULT
+    medium = _MEDIUM
     large = _LARGE
 
     control: _Metrics = {
@@ -178,7 +178,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "padding_x": theme.control_padding_horizontal_sm,
             "padding_y": theme.control_padding_vertical,
         },
-        default: {
+        medium: {
             "height": theme.height_default,
             "font_size": theme.font_size_base,
             "padding_x": theme.control_padding_horizontal,
@@ -196,18 +196,18 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "control": control,
         "text": {
             small: {"font_size": theme.font_size_sm},
-            default: {"font_size": theme.font_size_base},
+            medium: {"font_size": theme.font_size_base},
             large: {"font_size": theme.font_size_lg},
         },
         "tag": {
             small: {**control[small], "height": _TAG_HEIGHTS[small], "close_size": _TAG_CLOSE_SIZE},
-            default: {**control[default], "height": _TAG_HEIGHTS[default], "close_size": _TAG_CLOSE_SIZE},
+            medium: {**control[medium], "height": _TAG_HEIGHTS[medium], "close_size": _TAG_CLOSE_SIZE},
             large: {**control[large], "height": _TAG_HEIGHTS[large], "close_size": _TAG_CLOSE_SIZE},
         },
-        "alert": {default: dict(_ALERT_PADDING)},
+        "alert": {medium: dict(_ALERT_PADDING)},
         "select": {
             small: {**control[small], "item_height": _OPTION_HEIGHT[small]},
-            default: {**control[default], "item_height": _OPTION_HEIGHT[default]},
+            medium: {**control[medium], "item_height": _OPTION_HEIGHT[medium]},
             large: {**control[large], "item_height": _OPTION_HEIGHT[large]},
         },
         "picker": {
@@ -216,10 +216,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "option_height": _OPTION_HEIGHT[small],
                 "column_width": _TIME_COLUMN_WIDTH[small],
             },
-            default: {
-                **control[default],
-                "option_height": _OPTION_HEIGHT[default],
-                "column_width": _TIME_COLUMN_WIDTH[default],
+            medium: {
+                **control[medium],
+                "option_height": _OPTION_HEIGHT[medium],
+                "column_width": _TIME_COLUMN_WIDTH[medium],
             },
             large: {
                 **control[large],
@@ -229,72 +229,72 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "checkbox": {
             small: {"box_size": _CHECKBOX_SIZE[small], "font_size": theme.font_size_sm},
-            default: {"box_size": _CHECKBOX_SIZE[default], "font_size": theme.font_size_base},
+            medium: {"box_size": _CHECKBOX_SIZE[medium], "font_size": theme.font_size_base},
             large: {"box_size": _CHECKBOX_SIZE[large], "font_size": theme.font_size_lg},
         },
         "radio": {
             small: {"dot_size": _RADIO_SIZE[small], "font_size": theme.font_size_sm},
-            default: {"dot_size": _RADIO_SIZE[default], "font_size": theme.font_size_base},
+            medium: {"dot_size": _RADIO_SIZE[medium], "font_size": theme.font_size_base},
             large: {"dot_size": _RADIO_SIZE[large], "font_size": theme.font_size_lg},
         },
         "switch": {
             small: {**_SWITCH_SIZE[small], "font_size": theme.font_size_sm},
-            default: {**_SWITCH_SIZE[default], "font_size": theme.font_size_base},
+            medium: {**_SWITCH_SIZE[medium], "font_size": theme.font_size_base},
             large: {**_SWITCH_SIZE[large], "font_size": theme.font_size_lg},
         },
         "slider": {
             small: {"thumb_size": _SLIDER_SIZE[small]["handle"], "track_height": _SLIDER_SIZE[small]["rail"]},
-            default: {"thumb_size": _SLIDER_SIZE[default]["handle"], "track_height": _SLIDER_SIZE[default]["rail"]},
+            medium: {"thumb_size": _SLIDER_SIZE[medium]["handle"], "track_height": _SLIDER_SIZE[medium]["rail"]},
             large: {"thumb_size": _SLIDER_SIZE[large]["handle"], "track_height": _SLIDER_SIZE[large]["rail"]},
         },
         "rate": {
             small: {"star_size": _RATE_SIZE[small]["star"], "gap": _RATE_SIZE[small]["gap"]},
-            default: {"star_size": _RATE_SIZE[default]["star"], "gap": _RATE_SIZE[default]["gap"]},
+            medium: {"star_size": _RATE_SIZE[medium]["star"], "gap": _RATE_SIZE[medium]["gap"]},
             large: {"star_size": _RATE_SIZE[large]["star"], "gap": _RATE_SIZE[large]["gap"]},
         },
         "progress": {
             small: {"bar_height": _PROGRESS_SIZE[small]["bar"], "circle_size": _PROGRESS_SIZE[small]["circle"]},
-            default: {"bar_height": _PROGRESS_SIZE[default]["bar"], "circle_size": _PROGRESS_SIZE[default]["circle"]},
+            medium: {"bar_height": _PROGRESS_SIZE[medium]["bar"], "circle_size": _PROGRESS_SIZE[medium]["circle"]},
             large: {"bar_height": _PROGRESS_SIZE[large]["bar"], "circle_size": _PROGRESS_SIZE[large]["circle"]},
         },
         "avatar": {
             small: {"size": _AVATAR_SIZE[small]},
-            default: {"size": _AVATAR_SIZE[default]},
+            medium: {"size": _AVATAR_SIZE[medium]},
             large: {"size": _AVATAR_SIZE[large]},
         },
         "pagination": {
             small: {"btn_size": _PAGINATION_SIZE[small], "font_size": theme.font_size_xs},
-            default: {"btn_size": _PAGINATION_SIZE[default], "font_size": theme.font_size_sm},
+            medium: {"btn_size": _PAGINATION_SIZE[medium], "font_size": theme.font_size_sm},
             large: {"btn_size": _PAGINATION_SIZE[large], "font_size": theme.font_size_base},
         },
         "tabs": {
             small: {"tab_height": _TABS_HEIGHT[small], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_sm},
-            default: {"tab_height": _TABS_HEIGHT[default], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_base},
+            medium: {"tab_height": _TABS_HEIGHT[medium], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_base},
             large: {"tab_height": _TABS_HEIGHT[large], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_lg},
         },
-        "menu": {default: {"item_height": _MENU_ITEM_HEIGHT}},
+        "menu": {medium: {"item_height": _MENU_ITEM_HEIGHT}},
         "context_menu": {
-            default: {
+            medium: {
                 "item_height": _CONTEXT_MENU_ITEM_HEIGHT,
                 "padding_x": _CONTEXT_MENU_PADDING_X,
                 "min_width": _CONTEXT_MENU_MIN_WIDTH,
             }
         },
-        "tree": {default: {"indent": _TREE_INDENT}},
-        "badge": {default: {"dot_size": _BADGE_DOT_SIZE}},
+        "tree": {medium: {"indent": _TREE_INDENT}},
+        "badge": {medium: {"dot_size": _BADGE_DOT_SIZE}},
         "transfer": {
-            default: {
+            medium: {
                 "header_height": _TRANSFER_HEADER_HEIGHT,
                 "item_height": _TRANSFER_ITEM_HEIGHT,
             }
         },
-        "modal": {default: {"width": _MODAL_WIDTH}},
-        "drawer": {default: {"width": _DRAWER_WIDTH}},
-        "notification": {default: {"width": _NOTIFICATION_WIDTH}},
-        "message": {default: {"top": _MESSAGE_TOP}},
-        "tooltip": {default: dict(_TOOLTIP_PADDING)},
-        "popover": {default: dict(_POPOVER_PADDING)},
-        "splitter": {default: dict(_SPLITTER_METRICS)},
+        "modal": {medium: {"width": _MODAL_WIDTH}},
+        "drawer": {medium: {"width": _DRAWER_WIDTH}},
+        "notification": {medium: {"width": _NOTIFICATION_WIDTH}},
+        "message": {medium: {"top": _MESSAGE_TOP}},
+        "tooltip": {medium: dict(_TOOLTIP_PADDING)},
+        "popover": {medium: dict(_POPOVER_PADDING)},
+        "splitter": {medium: dict(_SPLITTER_METRICS)},
     }
 
 
@@ -362,7 +362,7 @@ def tag_metrics(size: ComponentSize) -> Dict[str, int]:
 
 def alert_metrics() -> Dict[str, int]:
     """Alert 默认间距：``padding_v`` / ``padding_h``（无 size 档位）。"""
-    return _table("alert", "Alert")[_DEFAULT]
+    return _table("alert", "Alert")[_MEDIUM]
 
 
 def select_metrics(size: ComponentSize) -> Dict[str, int]:
@@ -426,63 +426,63 @@ def tabs_metrics(size: ComponentSize) -> Dict[str, int]:
 
 def menu_metrics() -> Dict[str, int]:
     """Menu 默认：``item_height``（无 size 档位）。"""
-    return _table("menu", "Menu")[_DEFAULT]
+    return _table("menu", "Menu")[_MEDIUM]
 
 
 def context_menu_metrics() -> Dict[str, int]:
     """ContextMenu 默认：``item_height`` / ``padding_x`` / ``min_width``（无 size 档位）。"""
-    return _table("context_menu", "ContextMenu")[_DEFAULT]
+    return _table("context_menu", "ContextMenu")[_MEDIUM]
 
 
 def tree_metrics() -> Dict[str, int]:
     """Tree 默认：``indent``（无 size 档位）。"""
-    return _table("tree", "Tree")[_DEFAULT]
+    return _table("tree", "Tree")[_MEDIUM]
 
 
 def badge_metrics() -> Dict[str, int]:
     """Badge 默认：``dot_size``（无 size 档位）。"""
-    return _table("badge", "Badge")[_DEFAULT]
+    return _table("badge", "Badge")[_MEDIUM]
 
 
 def transfer_metrics() -> Dict[str, int]:
     """Transfer 默认：``header_height`` / ``item_height``（无 size 档位）。"""
-    return _table("transfer", "Transfer")[_DEFAULT]
+    return _table("transfer", "Transfer")[_MEDIUM]
 
 
 def modal_metrics() -> Dict[str, int]:
     """Modal 默认：``width``（无 size 档位）。"""
-    return _table("modal", "Modal")[_DEFAULT]
+    return _table("modal", "Modal")[_MEDIUM]
 
 
 def drawer_metrics() -> Dict[str, int]:
     """Drawer 默认：``width``（无 size 档位）。"""
-    return _table("drawer", "Drawer")[_DEFAULT]
+    return _table("drawer", "Drawer")[_MEDIUM]
 
 
 def notification_metrics() -> Dict[str, int]:
     """Notification 默认：``width``（无 size 档位）。"""
-    return _table("notification", "Notification")[_DEFAULT]
+    return _table("notification", "Notification")[_MEDIUM]
 
 
 def message_metrics() -> Dict[str, int]:
     """Message 默认：``top``（无 size 档位）。"""
-    return _table("message", "Message")[_DEFAULT]
+    return _table("message", "Message")[_MEDIUM]
 
 
 def tooltip_metrics() -> Dict[str, int]:
     """Tooltip 默认：``padding_v`` / ``padding_h``（无 size 档位）。"""
-    return _table("tooltip", "Tooltip")[_DEFAULT]
+    return _table("tooltip", "Tooltip")[_MEDIUM]
 
 
 def popover_metrics() -> Dict[str, int]:
     """Popover 默认：``padding_v`` / ``padding_h``（无 size 档位）。"""
-    return _table("popover", "Popover")[_DEFAULT]
+    return _table("popover", "Popover")[_MEDIUM]
 
 
 def splitter_metrics() -> Dict[str, int]:
     """Splitter 默认：``bar_size`` / ``handle_size`` / ``handle_thickness`` / ``icon_size`` /
     ``button_size``。"""
-    return _table("splitter", "Splitter")[_DEFAULT]
+    return _table("splitter", "Splitter")[_MEDIUM]
 
 
 __all__ = [

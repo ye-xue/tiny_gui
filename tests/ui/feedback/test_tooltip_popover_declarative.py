@@ -19,7 +19,7 @@ def _make_window(headless_runner):
 class TestTooltipComponent:
     def test_open_uses_tooltip_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        tooltip = Tooltip(content="提示")
+        tooltip = Tooltip(title="提示")
         win.add_child(tooltip)
         runner.pump_frame()
 
@@ -35,7 +35,7 @@ class TestTooltipComponent:
 
     def test_close_releases_entry_but_keeps_bubble(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        tooltip = Tooltip(content="提示")
+        tooltip = Tooltip(title="提示")
         win.add_child(tooltip)
         tooltip.show(100, 100)
         runner.pump_frame()
@@ -52,7 +52,7 @@ class TestTooltipComponent:
 
     def test_reopen_reuses_bubble(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        tooltip = Tooltip(content="提示")
+        tooltip = Tooltip(title="提示")
         win.add_child(tooltip)
         tooltip.show(80, 80)
         runner.pump_frame()
@@ -68,7 +68,7 @@ class TestTooltipComponent:
 
     def test_unmount_disposes_bubble(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        tooltip = Tooltip(content="提示")
+        tooltip = Tooltip(title="提示")
         win.add_child(tooltip)
         tooltip.show(100, 100)
         runner.pump_frame()
@@ -114,16 +114,16 @@ class TestPopoverComponent:
     def test_trigger_click_toggles_popover(self, headless_runner):
         """锚点属于“内部”：点击触发器由组件自身切换，而不是被浮层消费。"""
         win, runner = _make_window(headless_runner)
-        popover = Popover(title="标题", content="内容", child=Text("trigger"))
+        popover = Popover(title="标题", content="内容", child=Text("trigger"), trigger="click")
         win.add_child(popover)
         popover.open = True
         runner.pump_frame()
 
-        runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)  # 触发器内
+        runner.dispatch_mouse(EventType.MOUSE_CLICK, 5, 5)  # 触发器内
         runner.pump_frame()
         assert popover.open is False
 
-        runner.dispatch_mouse(EventType.MOUSE_DOWN, 5, 5)
+        runner.dispatch_mouse(EventType.MOUSE_CLICK, 5, 5)
         runner.pump_frame()
         assert popover.open is True
 

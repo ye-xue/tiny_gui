@@ -31,15 +31,54 @@ class Switch(Component):
 
     用法：
         switch = Switch(checked=True, on_change=lambda v: print(v))
-        switch = Switch(label="启用通知", active_text="开", inactive_text="关")
+        switch = Switch(text="启用通知", checked_children="开", un_checked_children="关")
     """
 
     # ── 声明式属性（reactive_attr）──
-    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     checked = reactive_attr(default=False, invalidates="repaint")
-    label = reactive_attr(default="", invalidates="layout")
-    active_text = reactive_attr(default="", invalidates="repaint")
-    inactive_text = reactive_attr(default="", invalidates="repaint")
+    text = reactive_attr(default="", invalidates="layout")
+
+    # checked_children / un_checked_children 保留手写 property：仅接受字符串
+    _checked_children: str
+    _un_checked_children: str
+
+    @property
+    def checked_children(self) -> str:
+        """开启时内部显示文字（仅字符串）。"""
+        return self._checked_children
+
+    @checked_children.setter
+    def checked_children(self, value: str):
+        if not isinstance(value, str):
+            raise TypeError(f"checked_children 仅支持字符串，收到 {type(value).__name__}")
+        if self._checked_children == value:
+            return
+        self._checked_children = value
+        self.request_repaint()
+
+    @property
+    def un_checked_children(self) -> str:
+        """关闭时内部显示文字（仅字符串）。"""
+        return self._un_checked_children
+
+    @un_checked_children.setter
+    def un_checked_children(self, value: str):
+        if not isinstance(value, str):
+            raise TypeError(f"un_checked_children 仅支持字符串，收到 {type(value).__name__}")
+        if self._un_checked_children == value:
+            return
+        self._un_checked_children = value
+        self.request_repaint()
+
+    @property
+    def on_change(self) -> Optional[Callable[[bool], None]]:
+        """状态变化回调（仅用户操作触发；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[bool], None]]):
+        self._on_change = value
     active_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     inactive_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     thumb_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
@@ -65,14 +104,14 @@ class Switch(Component):
     def __init__(
         self,
         checked: bool = False,
-        label: str = "",
-        active_text: str = "",
-        inactive_text: str = "",
+        text: str = "",
+        checked_children: str = "",
+        un_checked_children: str = "",
         on_change: Optional[Callable[[bool], None]] = None,
-        enabled: bool = True,
+        disabled: bool = False,
         active_color: Optional[Color] = None,
         inactive_color: Optional[Color] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         thumb_size: Optional[int] = None,
         font_size: Optional[int] = None,
         **kwargs,
@@ -80,11 +119,11 @@ class Switch(Component):
         """
         Args:
             checked: 开关状态
-            label: 标签文本
-            active_text: 开启时内部显示文字
-            inactive_text: 关闭时内部显示文字
+            text: 外侧标签文本
+            checked_children: 开启时内部显示文字（仅字符串）
+            un_checked_children: 关闭时内部显示文字（仅字符串）
             on_change: 状态变化回调，参数为当前是否开启
-            enabled: 是否启用
+            disabled: 是否禁用
             active_color: 开启状态颜色（None 时使用主题 primary）
             inactive_color: 关闭状态颜色（None 时使用主题 text_quaternary，antd colorTextQuaternary）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），
@@ -98,13 +137,15 @@ class Switch(Component):
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
+        self._checked_children = ""
+        self._un_checked_children = ""
 
         # property/descriptor 参数走 setter
-        self.enabled = enabled
+        self.disabled = disabled
         self.checked = checked
-        self.label = label
-        self.active_text = active_text
-        self.inactive_text = inactive_text
+        self.text = text
+        self.checked_children = checked_children
+        self.un_checked_children = un_checked_children
         self.active_color = active_color
         self.inactive_color = inactive_color
         self.size = self.convert_enum(size, ComponentSize)
@@ -164,11 +205,11 @@ class Switch(Component):
         return estimate_text_width(text, font_size)
 
     def _calculate_inner_text_switch_width(self) -> float:
-        if not self.active_text and not self.inactive_text:
+        if not self.checked_children and not self.un_checked_children:
             return 0
 
         inner_font_size = max(9, (self.effective_font_size) - 4)
-        max_text = max(self.active_text, self.inactive_text, key=len)
+        max_text = max(self.checked_children, self.un_checked_children, key=len)
         text_w = self._estimate_text_width(max_text, inner_font_size)
 
         thumb = self.effective_thumb_size
@@ -190,8 +231,8 @@ class Switch(Component):
         h = max(sh, (self.effective_font_size) + 4)
 
         w = sw
-        if self.label:
-            label_width = self._estimate_text_width(self.label, self.effective_font_size) + 8
+        if self.text:
+            label_width = self._estimate_text_width(self.text, self.effective_font_size) + 8
             w += 8 + label_width
 
         return (w, float(h))
@@ -261,7 +302,7 @@ class Switch(Component):
             radius=thumb / 2,
         )
 
-        inner_text = self.active_text if self.checked else self.inactive_text
+        inner_text = self.checked_children if self.checked else self.un_checked_children
         if inner_text:
             inner_font_size = max(9, self.effective_font_size - 4)
             font = Font(size=inner_font_size, weight=400)
@@ -282,7 +323,7 @@ class Switch(Component):
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(inner_text, text_rect, font, white)
 
-        if self.label:
+        if self.text:
             # 局部坐标：label 起始 x = sw + spacing
             label_x = sw + 8
             font = Font(size=self.effective_font_size, weight=400)
@@ -294,16 +335,16 @@ class Switch(Component):
                 text_color = theme_manager.current_theme.text
 
             tw, th = (
-                context.measure_text(self.label, font)
+                context.measure_text(self.text, font)
                 if hasattr(context, "measure_text")
                 else (
-                    len(self.label) * self.effective_font_size * 0.6,
+                    len(self.text) * self.effective_font_size * 0.6,
                     float(self.effective_font_size),
                 )
             )
             label_y = (self.height - th) / 2
             label_rect = Rect(label_x, label_y, self.width - sw - 8, th)
-            context.draw_text(self.label, label_rect, font, text_color)
+            context.draw_text(self.text, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:

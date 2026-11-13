@@ -25,8 +25,8 @@
 - 主题令牌: from tiny_gui.theme import ...
 - 功能/内部 API: from tiny_gui.core import ...
 - 平台接口: from tiny_gui.platform import ...
-- 重名说明: 顶层 Switch 是控制流组件；需要表单开关时显式导入：
-  from tiny_gui.ui import Switch as FormSwitch
+- 重名说明: 顶层 Switch 是表单开关组件（与 tiny_gui.ui.Switch 一致）；
+  控制流 Switch 仅从 tiny_gui.ui.control_flow 导入
 """
 
 from typing import Any, Callable, Union
@@ -63,11 +63,11 @@ from .ui import (
     Column,
     Component,
     Container,
-    Dialog,
     Expanded,
     Input,
     ListView,
     Message,
+    Modal,
     Overlay,
     OverlayHandle,
     OverlayHost,
@@ -79,6 +79,7 @@ from .ui import (
     Splitter,
     SplitterPanel,
     Stack,
+    Switch,
     Text,
     Window,
 )
@@ -89,7 +90,6 @@ from .ui.control_flow import (
     Match,
     Provider,
     Show,
-    Switch,
 )
 
 
@@ -165,7 +165,6 @@ __all__ = [
     "Color",
     # 控制流组件
     "Show",
-    "Switch",
     "Match",
     "For",
     "Index",
@@ -197,8 +196,9 @@ __all__ = [
     # 常用表单组件
     "Input",
     "Checkbox",
+    "Switch",
     # 常用反馈组件
-    "Dialog",
+    "Modal",
     "Message",
     # 路由视图
     "RouterView",

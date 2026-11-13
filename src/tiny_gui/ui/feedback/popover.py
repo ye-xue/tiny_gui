@@ -101,7 +101,7 @@ class Popover(Component):
     SHADOW_OFFSET_Y = 3
 
     # ── 声明式属性（reactive_attr）──
-    trigger = reactive_attr(default=TriggerMode.CLICK, invalidates=None, enum=TriggerMode)
+    trigger = reactive_attr(default=TriggerMode.HOVER, invalidates=None, enum=TriggerMode)
     # 可见性由 show/hide 驱动，仅作为浮层绘制开关（气泡不在宿主所在的 base 组）
     popover_visible = reactive_attr(default=False, invalidates=None)
 
@@ -132,11 +132,11 @@ class Popover(Component):
         self._request_bubble_update(layout=True)
 
     @property
-    def position(self) -> PopoverPosition:
+    def placement(self) -> PopoverPosition:
         return self._position
 
-    @position.setter
-    def position(self, value: Union[PopoverPosition, str]):
+    @placement.setter
+    def placement(self, value: Union[PopoverPosition, str]):
         position = self.convert_enum(value, PopoverPosition)
         if self._position == position:
             return
@@ -150,11 +150,11 @@ class Popover(Component):
         title: str = "",
         content: str = "",
         child: Optional[Component] = None,
-        position: Union[PopoverPosition, str] = PopoverPosition.BOTTOM,
-        trigger: Union[TriggerMode, str] = TriggerMode.CLICK,
+        placement: Union[PopoverPosition, str] = PopoverPosition.TOP,
+        trigger: Union[TriggerMode, str] = TriggerMode.HOVER,
         width: float = 200,
-        on_show: Optional[Callable] = None,
-        on_hide: Optional[Callable] = None,
+        on_open_change: Optional[Callable[[bool], None]] = None,
+        open: bool = False,
         **kwargs,
     ):
         """
@@ -162,29 +162,28 @@ class Popover(Component):
             title: 卡片标题
             content: 卡片内容文字
             child: 触发气泡的子组件
-            position: 气泡弹出位置，可选值 TOP/BOTTOM/LEFT/RIGHT
-            trigger: 触发模式，可选值 CLICK/HOVER
+            placement: 气泡弹出位置（top/bottom/left/right，默认 top）
+            trigger: 触发模式（hover/click，默认 hover）
             width: 气泡卡片宽度
-            on_show: 显示回调
-            on_hide: 隐藏回调
+            on_open_change: 开合变化回调，接收 open 布尔值
+            open: 初始是否显示
         """
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._child = child
-        self._on_show = on_show
-        self._on_hide = on_hide
+        self._on_open_change = on_open_change
         self._overlay: Optional[_PopoverBubble] = None
 
         # title/content/position 的 setter 有相等守卫（先读字段），super 后、赋值前初始化
         self._title = ""
         self._content = ""
-        self._position = PopoverPosition.BOTTOM
+        self._position = PopoverPosition.TOP
 
         # property 参数走 setter
         self.title = title
         self.content = content
-        self.position = self.convert_enum(position, PopoverPosition)
+        self.placement = self.convert_enum(placement, PopoverPosition)
         self.trigger = self.convert_enum(trigger, TriggerMode)
         self._popover_width = width
 
@@ -196,15 +195,17 @@ class Popover(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         # 捕获阶段：子组件（如可选文本）可能 stop_propagation，触发器的
         # 开合必须在子组件处理前完成（与锚点“点击即内部”语义配套）。
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down, capture=True)
+        self.on(EventType.MOUSE_CLICK, self._handle_mouse_click, capture=True)
+        if open:
+            self._show_popover()
 
     # ==================== 放置描述 ====================
 
     def _make_placement(self) -> OverlayPlacement:
         return OverlayPlacement(
             anchor=self,
-            preferred_side=self.position,
-            offset=outward_offset(self.position, self.BUBBLE_GAP),
+            preferred_side=self.placement,
+            offset=outward_offset(self.placement, self.BUBBLE_GAP),
             margin=float(self.VIEWPORT_MARGIN),
             cross_axis_align="center",
         )
@@ -238,6 +239,15 @@ class Popover(Component):
         else:
             self._hide_popover()
 
+    @property
+    def on_open_change(self) -> Optional[Callable[[bool], None]]:
+        """开合变化回调（接收 open 布尔值；可运行时替换/置 None）。"""
+        return self._on_open_change
+
+    @on_open_change.setter
+    def on_open_change(self, value: Optional[Callable[[bool], None]]):
+        self._on_open_change = value
+
     def _request_bubble_update(self, layout: bool = False):
         """标脏气泡所在视觉组（内容/尺寸变化需重布局，颜色变化只需重绘）。
 
@@ -263,7 +273,7 @@ class Popover(Component):
         if self.trigger == TriggerMode.HOVER:
             self._hide_popover()
 
-    def _handle_mouse_down(self, event):
+    def _handle_mouse_click(self, event):
         if self.trigger == TriggerMode.CLICK:
             if self.popover_visible:
                 self._hide_popover()
@@ -274,8 +284,8 @@ class Popover(Component):
         if not self.popover_visible:
             self.popover_visible = True
             self._push_overlay()
-            if self._on_show is not None:
-                self._on_show()
+            if self._on_open_change is not None:
+                self._on_open_change(True)
             self._request_bubble_update(layout=True)
 
     def _hide_popover(self):
@@ -284,8 +294,8 @@ class Popover(Component):
             root = self.get_root_window()
             if root and self._overlay is not None:
                 root.overlay_host.release(self._overlay)
-            if self._on_hide is not None:
-                self._on_hide()
+            if self._on_open_change is not None:
+                self._on_open_change(False)
             self._request_bubble_update()
 
     def on_unmount(self):

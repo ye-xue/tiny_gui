@@ -6,12 +6,12 @@ from tiny_gui.ui.navigation.breadcrumb import BreadcrumbItem
 
 class TestBreadcrumbItem:
     def test_default(self):
-        item = BreadcrumbItem(text="首页")
-        assert item.text == "首页"
+        item = BreadcrumbItem(title="首页")
+        assert item.title == "首页"
         assert item.path is None
 
     def test_with_path(self):
-        item = BreadcrumbItem(text="首页", path="/home")
+        item = BreadcrumbItem(title="首页", path="/home")
         assert item.path == "/home"
 
 
@@ -22,9 +22,9 @@ class TestBreadcrumb:
 
     def test_with_items(self):
         items = [
-            BreadcrumbItem(text="首页", path="/home"),
-            BreadcrumbItem(text="产品", path="/products"),
-            BreadcrumbItem(text="详情"),
+            BreadcrumbItem(title="首页", path="/home"),
+            BreadcrumbItem(title="产品", path="/products"),
+            BreadcrumbItem(title="详情"),
         ]
         b = Breadcrumb(items=items)
         assert len(b.items) == 3
@@ -35,8 +35,8 @@ class TestBreadcrumb:
 
     def test_layout(self):
         items = [
-            BreadcrumbItem(text="首页", path="/home"),
-            BreadcrumbItem(text="详情"),
+            BreadcrumbItem(title="首页", path="/home"),
+            BreadcrumbItem(title="详情"),
         ]
         b = Breadcrumb(items=items)
         constraints = BoxConstraints(0, 500, 0, 500)
@@ -52,8 +52,8 @@ class TestBreadcrumbRenderLocalCoordinates:
         from unittest.mock import MagicMock
 
         items = [
-            BreadcrumbItem(text="首页", path="/home"),
-            BreadcrumbItem(text="详情"),
+            BreadcrumbItem(title="首页", path="/home"),
+            BreadcrumbItem(title="详情"),
         ]
         b = Breadcrumb(items=items)
         b.offset_x = 30.0
@@ -80,7 +80,7 @@ class TestBreadcrumbThemeSwitch:
     """子 Text 的颜色是构建时快照：切主题后必须重建，不能沿用旧色"""
 
     def test_colors_follow_theme_after_switch(self):
-        items = [BreadcrumbItem(text="首页", path="/home"), BreadcrumbItem(text="详情")]
+        items = [BreadcrumbItem(title="首页", path="/home"), BreadcrumbItem(title="详情")]
         b = Breadcrumb(items=items)
         b.mount()
         original = theme_manager.current_theme.name
@@ -95,7 +95,7 @@ class TestBreadcrumbThemeSwitch:
             b.unmount()
 
     def test_listener_removed_on_unmount(self):
-        b = Breadcrumb(items=[BreadcrumbItem(text="首页")])
+        b = Breadcrumb(items=[BreadcrumbItem(title="首页")])
         b.mount()
         assert b._on_theme_changed in theme_manager._listeners
         b.unmount()

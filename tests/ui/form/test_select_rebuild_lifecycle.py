@@ -3,8 +3,12 @@
 from tiny_gui.ui import Select, Window
 
 
+def _opts(*labels):
+    return [{"label": label, "value": label} for label in labels]
+
+
 def test_trigger_rebuild_swaps_lifecycle():
-    select = Select(options=["a", "b"])
+    select = Select(options=_opts('a', 'b'))
     select.mount()
 
     old_trigger = select._trigger
@@ -21,7 +25,7 @@ def test_trigger_rebuild_swaps_lifecycle():
 
 
 def test_overlay_rebuild_unmounts_old_panel_and_keeps_filter_input(headless_runner):
-    select = Select(options=[f"选项{i}" for i in range(5)], filterable=True)
+    select = Select(options=[{"label": f"选项{i}", "value": f"选项{i}"} for i in range(5)], show_search=True)
     window = Window(title="T", width=400, height=300, children=[select])
     runner = headless_runner(window)
     runner.pump_frame()

@@ -480,7 +480,7 @@ class VirtualTableRenderMixin:
             for i in indices:
                 rd = self._get_row_data(i)
                 if rd:
-                    val_w = self._measure_text_precise(str(rd.get(col.key, "")), font)
+                    val_w = self._measure_text_precise(str(rd.get(col.data_index, "")), font)
                     if val_w > max_w:
                         max_w = val_w
 
@@ -717,7 +717,7 @@ class VirtualTableRenderMixin:
             self._hide_tooltip()
             return
 
-        value = row_data.get(col.key, "")
+        value = row_data.get(col.data_index, "")
         # tooltip 显示原始完整值（format_value 可能截断文本，不适合 tooltip）
         text = "" if value is None else str(value)
         # format_value 结果用于单元格显示和截断检测
@@ -753,14 +753,14 @@ class VirtualTableRenderMixin:
             try:
                 from ....feedback.tooltip import Tooltip
 
-                self._cell_tooltip = Tooltip(content=text, position=TooltipPosition.TOP)
+                self._cell_tooltip = Tooltip(title=text, placement=TooltipPosition.TOP)
                 if hasattr(self, "add_child"):
                     self.add_child(self._cell_tooltip)
             except Exception as e:
                 logger.warning(f"Tooltip 创建失败: {e}")
                 return
         else:
-            self._cell_tooltip.content = text
+            self._cell_tooltip.title = text
 
         # 使用 show/hide 方法（通过 overlay 栈渲染，需要窗口绝对坐标）
         # tooltip 宽度由 Tooltip 组件根据视口自动计算（内容驱动 + 视口约束换行）
@@ -1021,7 +1021,7 @@ class VirtualTableRenderMixin:
         ``set_bounds_internal()``：本方法是唯一的布局入口，组件作为表格子
         组件加入组件树，render 阶段从缓存取结果只做 ``paint``。
         """
-        if not col_widths or not any(col.custom_render is not None for col in self._columns):
+        if not col_widths or not any(col.render is not None for col in self._columns):
             self._custom_render_cache.clear()
             self._drop_custom_component_children(set())
             return
@@ -1039,12 +1039,12 @@ class VirtualTableRenderMixin:
             row_h = self._get_row_height_at(row_idx)
             for col_idx in range(vis_start, min(vis_end, len(self._columns) - 1) + 1):
                 col = self._columns[col_idx]
-                if col.custom_render is None:
+                if col.render is None:
                     continue
                 key = (row_idx, col.key)
                 live.add(key)
                 try:
-                    result = col.custom_render(row_data.get(col.key, ""), row_data, row_idx)
+                    result = col.render(row_data.get(col.data_index, ""), row_data, row_idx)
                 except Exception as e:
                     logger.warning("custom_render 失败 (row=%s, col=%s): %s", row_idx, col.key, e)
                     result = None
@@ -1197,7 +1197,7 @@ class VirtualTableRenderMixin:
             try:
                 values = []
                 for row_data in self._data:
-                    v = row_data.get(col.key)
+                    v = row_data.get(col.data_index)
                     if v is not None:
                         values.append(float(v))
                 if values:
@@ -1575,7 +1575,7 @@ class VirtualTableRenderMixin:
                 sort_info = (si, so)
                 break
 
-        if not col.sortable:
+        if not col.sorter:
             return
 
         # 三角形定位（列右侧）
@@ -1590,8 +1590,8 @@ class VirtualTableRenderMixin:
         order = sort_info[1] if sort_info is not None else ""
         primary = theme_manager.current_theme.primary
         disabled = theme_manager.current_theme.text_disabled
-        up_color = primary if is_sorted and order == "asc" else disabled
-        down_color = primary if is_sorted and order == "desc" else disabled
+        up_color = primary if is_sorted and order == "ascend" else disabled
+        down_color = primary if is_sorted and order == "descend" else disabled
 
         t = 3  # 三角形半宽
 
@@ -1639,7 +1639,7 @@ class VirtualTableRenderMixin:
             return None
         size = 16.0
         right = cx + col_width - 4.0
-        if col.sortable:
+        if col.sorter:
             right -= size
         x = right - size
         y = header_y + (row_height - size) / 2
@@ -1727,7 +1727,7 @@ class VirtualTableRenderMixin:
                     cx += col_widths[i]
                     continue
 
-                cell_value = row_data.get(col.key, "")
+                cell_value = row_data.get(col.data_index, "")
                 cell_width = col_widths[i]
                 cell_height = row_h
 

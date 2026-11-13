@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock
 
 from tiny_gui.ui import BoxConstraints, Drawer
-from tiny_gui.ui.enums import DrawerDirection
+from tiny_gui.ui.enums import DrawerPlacement
 
 
 class _MockRoot:
@@ -22,11 +22,11 @@ class TestDrawer:
     def test_default(self):
         d = Drawer()
         assert d.visible is False
-        assert d.direction == DrawerDirection.RIGHT
+        assert d.placement == DrawerPlacement.RIGHT
 
     def test_direction(self):
-        d = Drawer(direction="left")
-        assert d.direction == DrawerDirection.LEFT
+        d = Drawer(placement="left")
+        assert d.placement == DrawerPlacement.LEFT
 
     def test_with_title(self):
         d = Drawer(title="抽屉")
@@ -52,7 +52,7 @@ class TestDrawer:
 
     def test_show_starts_slide_in_animation(self):
         root = _MockRoot()
-        d = Drawer(title="测试", direction="right")
+        d = Drawer(title="测试", placement="right")
         d.parent = root
         d.show()
         assert d._anim_ctrl.is_running is True

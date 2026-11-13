@@ -46,8 +46,8 @@ class DatePicker(_BasePicker):
         placeholder: str = "选择日期",
         format: str = "YYYY-MM-DD",
         on_change: Optional[Callable[[str], None]] = None,
-        enabled: bool = True,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        disabled: bool = False,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         font_size: Optional[int] = None,
         **kwargs,
@@ -58,7 +58,7 @@ class DatePicker(_BasePicker):
             placeholder: 占位提示文本
             format: 显示格式（antd 风格 token：YYYY/MM/DD，兼容 strftime 原生格式）
             on_change: 日期变化回调，参数为格式化后的日期字符串
-            enabled: 是否启用
+            disabled: 是否禁用
             size: 组件尺寸（ComponentSize 或 small/default/large）
             height: 触发器高度（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
@@ -70,7 +70,7 @@ class DatePicker(_BasePicker):
         self._view_year = today.year
         self._view_month = today.month
 
-        super().__init__(size=size, height=height, font_size=font_size, enabled=enabled, **kwargs)
+        super().__init__(size=size, height=height, font_size=font_size, disabled=disabled, **kwargs)
 
         # 面板引用（纯内部状态）
         self._calendar_panel = None
@@ -130,17 +130,17 @@ class DatePicker(_BasePicker):
             year=self._view_year,
             month=self._view_month,
             on_change=self._on_date_pick,
-            on_view_change=self._on_view_change,
+            on_panel_change=self._on_panel_change,
         )
         return self._calendar_panel
 
     def _on_panel_closed(self):
         self._calendar_panel = None
 
-    def _on_view_change(self, year: int, month: int):
+    def _on_panel_change(self, view_date, mode: str):
         """记忆面板浏览的年月（关闭再打开时保持，与旧版行为一致）。"""
-        self._view_year = year
-        self._view_month = month
+        self._view_year = view_date.year
+        self._view_month = view_date.month
 
     def _on_date_pick(self, day: dt_date):
         self._selected_date = day

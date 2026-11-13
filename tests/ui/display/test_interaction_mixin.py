@@ -50,7 +50,6 @@ class TestMixinClassStructure:
     def test_selection_mixin_has_methods(self):
         for method in (
             "frozen_col_count",
-            "frozen_row_count",
             "select_mode",
             "on_select",
             "select_cell",
@@ -73,7 +72,7 @@ class TestMixinClassStructure:
             "on_cell_edit",
             "get_cell_value",
             "set_cell_value",
-            "scroll_to_cell",
+            "scroll_to_row",
             "_start_editing",
             "_create_editor_component",
             "_commit_edit",

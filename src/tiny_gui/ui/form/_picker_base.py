@@ -97,6 +97,15 @@ class _BasePicker(ThemeListenerMixin):
     _on_change: Optional[Callable[[str], None]]
 
     @property
+    def on_change(self) -> Optional[Callable[[str], None]]:
+        """值变化回调（仅用户键入提交/面板选择触发；程序赋值静默）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[str], None]]):
+        self._on_change = value
+
+    @property
     def size(self) -> ComponentSize:
         return self._size
 
@@ -120,14 +129,15 @@ class _BasePicker(ThemeListenerMixin):
         self._sync_trigger()
 
     @property
-    def enabled(self) -> bool:
-        return self._enabled
+    def disabled(self) -> bool:
+        return self._disabled
 
-    @enabled.setter
-    def enabled(self, value: bool):
-        if self._enabled == value:
+    @disabled.setter
+    def disabled(self, value: bool):
+        value = bool(value)
+        if self._disabled == value:
             return
-        self._enabled = value
+        self._disabled = value
         self._sync_trigger()
 
     @property
@@ -208,17 +218,17 @@ class _BasePicker(ThemeListenerMixin):
 
     def __init__(
         self,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         font_size: Optional[int] = None,
-        enabled: bool = True,
+        disabled: bool = False,
         **kwargs,
     ):
         super().__init__(**kwargs)
 
         # 手写 property 依赖字段（super 后、第一次 setter 赋值前初始化）：
         # size/font_size setter 有相等性守卫，且 _build_trigger → effective_* 会读取
-        self._size = ComponentSize.DEFAULT
+        self._size = ComponentSize.MEDIUM
         self._font_size = None
         # placeholder setter 有相等性守卫，_build_trigger → _sync_trigger 会读取
         self._placeholder = ""
@@ -238,7 +248,7 @@ class _BasePicker(ThemeListenerMixin):
         self.size = self.convert_enum(size, ComponentSize)
         self.font_size = font_size
         self.preferred_height = height
-        self.enabled = enabled
+        self.disabled = disabled
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
@@ -301,7 +311,7 @@ class _BasePicker(ThemeListenerMixin):
             height=self.effective_height,
             suffix=self._trigger_icon,
             on_change=self._on_edit_changed,
-            on_submit=self._on_edit_submitted,
+            on_press_enter=self._on_edit_submitted,
         )
         # 焦点事件不冒泡（FocusManager 直接分发给目标），需注册在 Input 上
         self._trigger_input.on(EventType.FOCUS_OUT, self._handle_focus_out)
@@ -320,7 +330,7 @@ class _BasePicker(ThemeListenerMixin):
             self._edit_dirty = False
             self._edit_snapshot = None
         inp = self._trigger_input
-        inp.enabled = self._enabled
+        inp.disabled = self._disabled
         inp.preferred_height = self.effective_height
         inp.font_size = self.effective_font_size
         inp.padding_x = picker_metrics(self._size, component=self._metrics_component)["padding_x"]
@@ -340,7 +350,7 @@ class _BasePicker(ThemeListenerMixin):
         self._edit_dirty = True
         self._sync_state_from_text(text)
 
-    def _on_edit_submitted(self, text: str):
+    def _on_edit_submitted(self, event):
         """Enter 提交：规范化显示并收起面板。"""
         self._commit_edit()
         if self._panel_visible:
@@ -430,7 +440,7 @@ class _BasePicker(ThemeListenerMixin):
         return self._overlay
 
     def _show_panel(self):
-        if not self._enabled or self._panel_visible:
+        if self._disabled or self._panel_visible:
             return
         self._panel_visible = True
         overlay = self._ensure_overlay()
@@ -541,7 +551,7 @@ class _BasePicker(ThemeListenerMixin):
     # ==================== 事件处理 ====================
 
     def _handle_mouse_down(self, event):
-        if not self._enabled:
+        if self._disabled:
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
@@ -550,7 +560,7 @@ class _BasePicker(ThemeListenerMixin):
             self._show_panel()
 
     def _handle_key_down(self, event):
-        if not self._enabled:
+        if self._disabled:
             return
         key_data = getattr(event, "key", None)
         if not key_data:

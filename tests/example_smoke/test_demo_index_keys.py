@@ -37,7 +37,7 @@ def test_update_first_keeps_keys_unique(caplog):
             def click(text):
                 button = _find_button(window, text)
                 assert button is not None, f"button {text!r} not found"
-                button.on_click()
+                button.on_click(None)
                 runner.pump_frame()
 
             click("修改第一项")
