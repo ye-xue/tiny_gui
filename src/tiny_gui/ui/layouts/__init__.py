@@ -9,12 +9,14 @@ from .column import Column
 from .container import Container, LinearGradient, RadialGradient
 from .flexible import Expanded, Flexible
 from .grid_view import GridView
+from .layout import Content, Footer, Header, Layout, Sider
 from .list_view import ListView, ScrollController
 from .padding import Padding
 from .row import Row
 from .scroll_view import ScrollView
 from .scrollbar import Scrollbar
 from .sized_box import SizedBox
+from .space import Space
 from .spacer import Spacer
 from .splitter import Splitter, SplitterPanel
 from .stack import Positioned, Stack
@@ -40,6 +42,12 @@ __all__ = [
     "Scrollbar",
     "Padding",
     "GridView",
+    "Space",
+    "Layout",
+    "Header",
+    "Footer",
+    "Content",
+    "Sider",
     "Align",
     "Alignment",
     "LinearGradient",

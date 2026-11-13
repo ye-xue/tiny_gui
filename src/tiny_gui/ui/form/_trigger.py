@@ -5,12 +5,11 @@ from typing import Iterable
 from ...core import Color
 from ...theme import theme_manager
 from ..core import Component
-from ..display import Text
 from ..layouts import Container, Expanded, Row, SizedBox
 
 
 def build_trigger(
-    text: Text,
+    content: Component,
     end_children: Iterable[Component],
     *,
     height: int,
@@ -19,10 +18,10 @@ def build_trigger(
     border_color: Color,
     border_radius: int,
 ) -> Container:
-    """构建触发器容器：padding_x 前缀 + 伸缩文本 + 尾部内容 + padding_x 后缀。"""
+    """构建触发器容器：padding_x 前缀 + 伸缩内容 + 尾部内容 + padding_x 后缀。"""
     children = [
         SizedBox(width=padding_x),
-        Expanded(child=text),
+        Expanded(child=content),
         *end_children,
         SizedBox(width=padding_x),
     ]

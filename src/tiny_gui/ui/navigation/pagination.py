@@ -45,11 +45,48 @@ class Pagination(Component):
     gap = reactive_attr(default=DEFAULT_GAP, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
+    simple = reactive_attr(default=False, invalidates="layout")
+
     # current/total/page_size 保留手写 property：setter 含值钳制
     _current: int
     _total: int
     _page_size: int
     _show_total: Optional[Callable[[int, Tuple[int, int]], str]]
+    _show_size_changer: bool
+    _quick_jumper: bool
+    _size_select: Optional[Component]
+    _jump_input: Optional[Component]
+    _size_rect: Optional[Tuple[float, float, float, float]]
+    _jump_rect: Optional[Tuple[float, float, float, float]]
+    _jump_prefix_rect: Optional[Tuple[float, float, float, float]]
+    _jump_suffix_rect: Optional[Tuple[float, float, float, float]]
+    _size_inner: Optional[Component]
+
+    @property
+    def show_size_changer(self) -> bool:
+        return self._show_size_changer
+
+    @show_size_changer.setter
+    def show_size_changer(self, value: bool):
+        value = bool(value)
+        if self._show_size_changer == value:
+            return
+        self._show_size_changer = value
+        self._sync_widgets()
+        self.request_layout()
+
+    @property
+    def quick_jumper(self) -> bool:
+        return self._quick_jumper
+
+    @quick_jumper.setter
+    def quick_jumper(self, value: bool):
+        value = bool(value)
+        if self._quick_jumper == value:
+            return
+        self._quick_jumper = value
+        self._sync_widgets()
+        self.request_layout()
 
     @property
     def show_total(self) -> Optional[Callable[[int, Tuple[int, int]], str]]:
@@ -108,7 +145,22 @@ class Pagination(Component):
     def page_size(self, value: int):
         self._page_size = max(1, value)
         self._current = max(1, min(self._current, self._total_pages))
+        if self._size_inner is not None:
+            self._size_inner.value = str(self._page_size)  # type: ignore[attr-defined]
         self.request_layout()
+
+    @property
+    def disabled(self) -> bool:
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        value = bool(value)
+        if self._disabled == value:
+            return
+        self._disabled = value
+        self._sync_widgets()
+        self.request_repaint()
 
     @property
     def effective_font_size(self) -> int:
@@ -143,6 +195,11 @@ class Pagination(Component):
         btn_size: Optional[int] = None,
         gap: int = DEFAULT_GAP,
         font_size: Optional[int] = None,
+        show_size_changer: bool = False,
+        quick_jumper: bool = False,
+        simple: bool = False,
+        page_size_options: Optional[List[int]] = None,
+        disabled: bool = False,
         **kwargs,
     ):
         """
@@ -157,6 +214,11 @@ class Pagination(Component):
             btn_size: 页码按钮尺寸（None 使用 size 档位默认值）
             gap: 按钮之间的间距
             font_size: 字体大小
+            show_size_changer: 显示每页条数选择器
+            quick_jumper: 显示快速跳页输入框
+            simple: 简洁模式（仅上一页 / 页码 / 下一页）
+            page_size_options: 每页条数候选（默认 10/20/50/100）
+            disabled: 是否禁用
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
@@ -168,6 +230,16 @@ class Pagination(Component):
         self._total = 0
         self._page_size = 10
         self._show_total = None
+        self._show_size_changer = False
+        self._quick_jumper = False
+        self._size_select: Optional[Component] = None
+        self._size_inner: Optional[Component] = None
+        self._jump_input: Optional[Component] = None
+        self._size_rect: Optional[Tuple[float, float, float, float]] = None
+        self._jump_rect: Optional[Tuple[float, float, float, float]] = None
+        self.page_size_options = list(page_size_options or [10, 20, 50, 100])
+        self.simple = simple
+        self.disabled = disabled
 
         self.total = total
         self.page_size = page_size
@@ -178,6 +250,9 @@ class Pagination(Component):
         self.btn_size = btn_size
         self.gap = gap
         self.font_size = font_size
+        self.show_size_changer = show_size_changer
+        self.quick_jumper = quick_jumper
+        self._sync_widgets()
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -208,13 +283,13 @@ class Pagination(Component):
 
     def _get_pager_rects(self) -> List[Tuple]:
         """返回按钮的本地坐标矩形列表（相对于组件左上角）"""
-        pagers = self._get_pagers()
+        pagers = [self._current] if self.simple else self._get_pagers()
         btn_size = self.effective_btn_size
         gap = self.gap
         x = 0.0
         y = 0.0
 
-        rects = []
+        rects: List[Tuple] = []
         prev_w = btn_size
         rects.append(("prev", x, y, prev_w, btn_size))
         x += prev_w + gap
@@ -236,14 +311,93 @@ class Pagination(Component):
     def _get_total_width(self) -> float:
         btn_size = self.effective_btn_size
         gap = self.gap
-        pagers = self._get_pagers()
+        pagers = [self._current] if self.simple else self._get_pagers()
         total_text_w = self._get_offset_x()
 
         pager_w = (len(pagers) + 2) * btn_size + (len(pagers) + 1) * gap
-        return total_text_w + pager_w
+        extra_w = 0.0
+        if not self.simple and self._show_size_changer:
+            extra_w += gap + 92
+        if not self.simple and self._quick_jumper:
+            extra_w += gap + self._jump_label_width("跳至") + 6 + 48 + 6 + self._jump_label_width("页")
+        return total_text_w + pager_w + extra_w
+
+    def _jump_label_width(self, text: str) -> float:
+        return self._measure_text_width(text, self.effective_font_size)
+
+    def _sync_widgets(self) -> None:
+        """按 show_size_changer / quick_jumper 创建或移除附加控件。"""
+        from ..form.input import Input
+        from ..form.select import Select
+        from ..layouts.sized_box import SizedBox
+
+        if self._show_size_changer and self._size_select is None:
+            inner = Select(
+                options=[{"label": f"{size} 条/页", "value": str(size)} for size in self.page_size_options],
+                value=str(self._page_size),
+                size="small",
+                height=24,
+                on_change=self._on_size_changed,
+            )
+            self._size_inner = inner
+            self._size_select = SizedBox(width=92, height=24, child=inner)
+            self.add_child(self._size_select)
+        elif not self._show_size_changer and self._size_select is not None:
+            self.remove_child(self._size_select)
+            self._size_select = None
+            self._size_inner = None
+
+        if self._quick_jumper and self._jump_input is None:
+            inner_input = Input(size="small", height=24, placeholder="", on_press_enter=self._on_jump_submit)
+            self._jump_input = SizedBox(width=48, height=24, child=inner_input)
+            self.add_child(self._jump_input)
+        elif not self._quick_jumper and self._jump_input is not None:
+            self.remove_child(self._jump_input)
+            self._jump_input = None
+
+        for widget in (self._size_select, self._jump_input):
+            if widget is not None:
+                widget.visible = not self.simple
+                child = widget._children[0] if getattr(widget, "_children", None) else None
+                if child is not None and hasattr(child, "disabled"):
+                    child.disabled = self.disabled
+
+    def _on_size_changed(self, value, option=None):
+        try:
+            size = int(value)
+        except (TypeError, ValueError):
+            return
+        size = max(1, size)
+        if size == self._page_size:
+            return
+        self._page_size = size
+        self._current = 1
+        if self._size_inner is not None:
+            self._size_inner.value = str(size)  # type: ignore[attr-defined]
+        self.request_layout()
+        self.request_repaint()
+        if self._on_change:
+            self._on_change(self._current, self._page_size)
+
+    def _on_jump_submit(self, event=None):
+        inner = self._jump_input._children[0] if self._jump_input is not None else None
+        if inner is None:
+            return
+        try:
+            page = int(str(getattr(inner, "value", "")).strip())
+        except (TypeError, ValueError):
+            setattr(inner, "value", "")
+            return
+        page = max(1, min(page, self._total_pages))
+        setattr(inner, "value", "")
+        if page != self._current:
+            self._current = page
+            if self._on_change:
+                self._on_change(page, self._page_size)
+            self.request_repaint()
 
     def _handle_mouse_move(self, event):
-        if not hasattr(event, "mouse") or not event.mouse:
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
         offset_x = self._get_offset_x()
@@ -270,7 +424,7 @@ class Pagination(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, "mouse") or not event.mouse:
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
         offset_x = self._get_offset_x()
@@ -298,12 +452,71 @@ class Pagination(Component):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        self._layout_widgets()
         return (self.width, self.height)
+
+    def _layout_widgets(self) -> None:
+        self._size_rect = None
+        self._jump_rect = None
+        self._jump_prefix_rect = None
+        self._jump_suffix_rect = None
+        if self.simple:
+            return
+        offset_x = self._get_offset_x()
+        btn = self.effective_btn_size
+        pagers = self._get_pagers()
+        pager_w = (len(pagers) + 2) * btn + (len(pagers) + 1) * self.gap
+        x = offset_x + pager_w + self.gap
+        if self._size_select is not None:
+            w, h = self._size_select.layout(BoxConstraints.tight(92.0, 24.0))
+            self._size_select.set_bounds_internal(x, (self.height - h) / 2, w, h)
+            self._size_rect = (x, (self.height - h) / 2, w, h)
+            x += w + self.gap
+        if self._jump_input is not None:
+            prefix = "跳至"
+            prefix_w = self._jump_label_width(prefix)
+            self._jump_prefix_rect = (x, 4.0, prefix_w, self.effective_font_size)
+            x += prefix_w + 6
+            w, h = self._jump_input.layout(BoxConstraints.tight(48.0, 24.0))
+            self._jump_input.set_bounds_internal(x, (self.height - h) / 2, w, h)
+            self._jump_rect = (x, (self.height - h) / 2, w, h)
+            x += w + 6
+            suffix_w = self._jump_label_width("页")
+            self._jump_suffix_rect = (x, 4.0, suffix_w, self.effective_font_size)
 
     def render(self, context: IGraphicsContext):
         if self._total_text() is not None:
             self._render_total(context)
+        if self.simple:
+            self._render_simple(context)
+            return
         self._render_pagers(context)
+        self._render_widgets(context)
+
+    def _render_simple(self, context: IGraphicsContext):
+        font = Font(size=self.effective_font_size, weight=400)
+        color = theme_manager.current_theme.text if self.enabled else theme_manager.current_theme.text_disabled
+        for x, text in (
+            (0.0, "‹"),
+            (self.effective_btn_size + self.gap, f"{self._current} / {self._total_pages}"),
+            (2 * (self.effective_btn_size + self.gap), "›"),
+        ):
+            offset = self._get_offset_x() + x
+            context.draw_text(text, Rect(offset, 4, self.effective_btn_size, self.effective_font_size), font, color)
+
+    def _render_widgets(self, context: IGraphicsContext):
+        font = Font(size=self.effective_font_size, weight=400)
+        color = theme_manager.current_theme.text_secondary
+        if self._jump_prefix_rect is not None:
+            x, y, w, h = self._jump_prefix_rect
+            context.draw_text("跳至", Rect(x, y, w, h), font, color)
+        if self._jump_suffix_rect is not None:
+            x, y, w, h = self._jump_suffix_rect
+            context.draw_text("页", Rect(x, y, w, h), font, color)
+        if self._size_select is not None and self._size_select.visible:
+            self._size_select.paint(context)
+        if self._jump_input is not None and self._jump_input.visible:
+            self._jump_input.paint(context)
 
     def _render_total(self, context: IGraphicsContext):
         font = Font(size=self.effective_font_size, weight=400)
@@ -358,11 +571,11 @@ class Pagination(Component):
             ry_abs = ry
             is_active = isinstance(key, int) and key == self._current
             is_hovered = i == self._hovered_pager
-            is_disabled = (key == "prev" and self._current <= 1) or (
+            is_disabled = (not self.enabled) or (key == "prev" and self._current <= 1) or (
                 key == "next" and self._current >= self._total_pages
             )
 
-            if is_active:
+            if is_active and self.enabled:
                 # EP 语义：激活 = 文字主色 + 加粗，无实底
                 bg_color = transparent
                 text_color = primary_color

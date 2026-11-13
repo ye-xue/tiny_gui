@@ -15,6 +15,86 @@ UI 组件枚举定义
 from enum import Enum
 from typing import Union
 
+# ==================== 校验状态枚举 ====================
+
+
+class ValidateStatus(Enum):
+    """校验状态（对齐 Ant Design ``validateStatus``）。
+
+    控件 ``status`` 只消费 ``warning`` / ``error``（其余回退默认边框）；
+    ``FormItem`` 用完整四态控制帮助文本与反馈色。
+    """
+
+    SUCCESS = "success"
+    WARNING = "warning"
+    ERROR = "error"
+    VALIDATING = "validating"
+
+
+# ==================== Radio 外观枚举 ====================
+
+
+class RadioVariant(Enum):
+    """Radio 外观（对齐 Ant Design Radio.Button）"""
+
+    DEFAULT = "default"
+    BUTTON = "button"
+
+
+# ==================== 选择模式枚举 ====================
+
+
+class SelectMode(Enum):
+    """Select 选择模式（对齐 Ant Design ``mode``）"""
+
+    SINGLE = "single"
+    MULTIPLE = "multiple"
+    TAGS = "tags"
+
+
+# ==================== Tabs 样式 / 位置枚举 ====================
+
+
+class TabVariant(Enum):
+    """Tabs 外观（对齐 Ant Design ``type``）"""
+
+    LINE = "line"
+    CARD = "card"
+
+
+class TabPosition(Enum):
+    """Tabs 位置（对齐 Ant Design ``tabPosition``）"""
+
+    TOP = "top"
+    BOTTOM = "bottom"
+    LEFT = "left"
+    RIGHT = "right"
+
+
+# ==================== 表单布局枚举 ====================
+
+
+class FormLayout(Enum):
+    """表单布局（对齐 Ant Design ``layout``）"""
+
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
+    INLINE = "inline"
+
+
+# ==================== Badge 状态枚举 ====================
+
+
+class BadgeStatus(Enum):
+    """Badge 状态点（对齐 Ant Design ``status``）"""
+
+    SUCCESS = "success"
+    PROCESSING = "processing"
+    DEFAULT = "default"
+    ERROR = "error"
+    WARNING = "warning"
+
+
 # ==================== 组件类型枚举 ====================
 
 
@@ -105,6 +185,14 @@ class AlertType(Enum):
     ERROR = "error"
 
 
+class ProgressStatus(Enum):
+    """进度状态（对齐 Ant Design ``status``）"""
+
+    NORMAL = "normal"
+    SUCCESS = "success"
+    EXCEPTION = "exception"
+
+
 class ProgressType(Enum):
     """Progress 形态。"""
 
@@ -179,6 +267,7 @@ class MessageType(Enum):
     INFO = "info"
     WARNING = "warning"
     ERROR = "error"
+    LOADING = "loading"
 
 
 # ==================== 消息位置枚举 ====================
@@ -474,10 +563,11 @@ class MenuMode(Enum):
 
 
 class TriggerMode(Enum):
-    """触发方式枚举 - 用于 Popover 等组件（仅实现 click / hover）"""
+    """触发方式枚举 - 用于 Popover / Tooltip（click / hover / focus）"""
 
     CLICK = "click"
     HOVER = "hover"
+    FOCUS = "focus"
 
 
 # ==================== 表格列对齐枚举 ====================

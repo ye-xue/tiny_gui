@@ -14,7 +14,7 @@ from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Close
-from ..enums import MessagePosition
+from ..enums import MessagePosition, MessageType
 from ..overlay.component import OverlayComponent
 from ._items import MessageItem
 from ._type_style import icon_for_type
@@ -103,6 +103,19 @@ class Message(OverlayComponent):
         """移除全部消息。"""
         for item in list(self._items):
             self.remove_item(item)
+
+    def update_item(self, item: MessageItem):
+        """原地更新条目内容/类型（key 复用时 loading → success / error）。"""
+        if item not in self._items:
+            return
+        for comp in list(item.parts.values()):
+            if comp.parent is self:
+                self.remove_child(comp)
+        item.parts = {}
+        for comp in self._create_message_parts(item):
+            self.add_child(comp)
+        self.request_layout()
+        self.request_repaint()
 
     def close_item(self, item: MessageItem):
         """关闭一条消息：先播放退出动画，结束后移除并通知服务（内部）。"""
@@ -201,12 +214,18 @@ class Message(OverlayComponent):
         from ..display import Text
 
         msg_type = msg.type
-        icon_fn = icon_for_type(msg_type)
-        assert icon_fn is not None
-        icon = icon_fn(
-            size=theme_manager.current_theme.font_size_xl,
-            color=resolve_type_color(msg_type, default_token="info"),
-        )
+        icon: Component
+        if msg_type == MessageType.LOADING:
+            from .loading import Spin
+
+            icon = Spin(size=theme_manager.current_theme.font_size_xl, color=theme_manager.current_theme.primary)
+        else:
+            icon_fn = icon_for_type(msg_type)
+            assert icon_fn is not None
+            icon = icon_fn(
+                size=theme_manager.current_theme.font_size_xl,
+                color=resolve_type_color(msg_type, default_token="info"),
+            )
 
         parts = {
             "icon": icon,

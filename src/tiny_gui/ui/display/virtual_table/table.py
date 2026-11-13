@@ -17,7 +17,9 @@ from ....core import Color
 from ....core.events import EventType
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
-from ...enums import ScrollbarMode, TableSelectMode, TableWidthMode
+from ....theme import theme_manager
+from ...core import BoxConstraints, Component
+from ...enums import ComponentSize, ScrollbarMode, TableSelectMode, TableWidthMode
 from ...layouts._virtual_scroll_container import _VirtualScrollContainer
 from ...layouts.scrollbar import Scrollbar
 from .column import TableColumn
@@ -25,6 +27,7 @@ from .data import (
     VirtualTableClipboardMixin,
     VirtualTableDataMixin,
     VirtualTableFilterMixin,
+    VirtualTablePaginationMixin,
     VirtualTableSortMixin,
 )
 from .interaction import (
@@ -46,6 +49,7 @@ class Table(
     VirtualTableDataMixin,
     VirtualTableSortMixin,
     VirtualTableFilterMixin,
+    VirtualTablePaginationMixin,
     VirtualTableSelectionMixin,
     VirtualTableEditMixin,
     VirtualTableClipboardMixin,
@@ -77,8 +81,8 @@ class Table(
         row_builder: Optional[Callable[[int], Dict]] = None,
         stripe: bool = True,
         border: bool = True,
-        row_height: float = 40,
-        header_height: float = 44,
+        row_height: Optional[float] = None,
+        header_height: Optional[float] = None,
         default_column_width: float = 120,
         row_key: Optional[str] = "key",
         empty_tip: Optional[Union[str, Dict]] = None,
@@ -89,6 +93,7 @@ class Table(
         on_cell_click: Optional[Callable[[int, int, Any], None]] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         frozen_col_count: int = 0,
+        right_frozen_col_count: int = 0,
         width_mode: Union[TableWidthMode, str] = TableWidthMode.FIXED,
         select_mode: Union[TableSelectMode, str] = TableSelectMode.NONE,
         multiple_sort: bool = False,
@@ -96,6 +101,18 @@ class Table(
         row_height_func: Optional[Callable[[Dict, int], float]] = None,
         header_groups: Optional[List[Dict]] = None,
         ellipsis: bool = True,
+        pagination: Optional[Union[bool, Dict]] = None,
+        loading: bool = False,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
+        expandable: bool = False,
+        expand_render: Optional[Callable[[Dict, int], Optional[Component]]] = None,
+        expand_height: float = 120.0,
+        expanded_row_keys: Optional[Set[Any]] = None,
+        on_expand: Optional[Callable[[bool, Dict], None]] = None,
+        expand_on_row_click: bool = True,
+        row_class_name: Optional[Callable[[Dict, int], Optional[Union[str, Dict]]]] = None,
+        row_classes: Optional[Dict[str, Dict]] = None,
+        on_row: Optional[Callable[[Dict, int], Optional[Dict[str, Callable]]]] = None,
         **kwargs,
     ) -> None:
         """Initialize VirtualTable.
@@ -108,7 +125,9 @@ class Table(
             stripe: 是否显示斑马纹
             border: 是否显示边框
             row_height: 行高
-            header_height: 表头高度
+            row_height: 行高（None 按 size 档位：small 32 / medium 40 / large 48）
+            header_height: 表头高度（None 按 size 档位：small 36 / medium 44 / large 52）
+            size: 表格密度档位（small / medium / large）
             default_column_width: 默认列宽（列未指定 width 时使用）
             row_key: 行唯一键字段名，默认 "key"；显式 None 才使用索引身份（不稳定）
             empty_tip: 空数据提示，可为字符串或 {'text': str, 'icon': str}
@@ -127,6 +146,9 @@ class Table(
             row_height_func: 动态行高计算函数 (row_data, row_idx) -> height，为 None 则使用固定行高
             header_groups: 列分组表头配置
             ellipsis: 内容超出宽度时显示省略号，鼠标悬停显示 tooltip
+            pagination: 分页配置（None/False 关闭；True 默认每页 10；字典支持
+                current / page_size / total），翻页沿用 on_change(pagination, filters, sorter, extra) 契约
+            loading: 是否显示 loading 遮罩（分页栏保持可交互）
         """
         # 从 kwargs 中提取（必须在 super 前 pop，避免透传给父类）
         cell_edit_cb = kwargs.pop("on_cell_edit", None)
@@ -145,6 +167,20 @@ class Table(
         self._selected_cells: Set[Tuple[Any, int]] = set()
         self._col_widths_cache = None
         self._frozen_col_count = frozen_col_count
+        self._right_frozen_col_count = max(0, int(right_frozen_col_count))
+        self._size = self.convert_enum(size, ComponentSize)
+        # ===== 扩展行 / 行样式 / 行事件 =====
+        self._expandable = bool(expandable)
+        self._expand_render = expand_render
+        self._expand_height = max(1.0, float(expand_height))
+        self._expanded_row_keys: Set[Any] = set(expanded_row_keys or [])
+        self._on_expand = on_expand
+        self._expand_on_row_click = bool(expand_on_row_click)
+        self._expand_components: Dict[Any, Component] = {}
+        self._row_class_name = row_class_name
+        self._row_classes = dict(row_classes or {})
+        self._on_row = on_row
+        self._user_row_height_func = row_height_func
         self._width_mode = self.convert_enum(width_mode, TableWidthMode)
         self._select_mode = self.convert_enum(select_mode, TableSelectMode)
         self._multiple_sort = multiple_sort
@@ -252,6 +288,9 @@ class Table(
 
         self.columns = columns or []
 
+        # 分页 / loading 状态必须早于数据初始化（_apply_filter 会重建分页切片）
+        self._init_pagination_state()
+
         # 数据初始化: data_source 优先（支持 Signal getter / 普通 list），
         # 其次 row_count + row_builder 懒构建模式
         self._row_count = 0  # _set_data 依赖，先初始化
@@ -268,12 +307,23 @@ class Table(
 
         self.stripe = stripe
         self.border = border
-        self.row_height = row_height
-        self.header_height = header_height
+        preset = {"small": (32.0, 36.0), "medium": (40.0, 44.0), "large": (48.0, 52.0)}[self._size.value]
+        self._row_height_explicit = row_height is not None
+        self._header_height_explicit = header_height is not None
+        self.row_height = preset[0] if row_height is None else float(row_height)
+        self.header_height = preset[1] if header_height is None else float(header_height)
+        if self._expandable:
+            self._row_height_func = self._combined_row_height
         self._on_row_click = on_row_click
         self._on_change = on_change
         self._on_select = on_select
         self._on_cell_click = on_cell_click
+
+        # 分页 / loading（放在数据与列初始化之后：分页栏需要读取行数）
+        if pagination is not None and pagination is not False:
+            self.pagination = cast(Any, pagination)
+        if loading:
+            self.loading = True
 
         # 事件回调的 self 类型为宿主 Protocol；注册时收窄为普通 Callable，
         # 避免 mypy 因 VirtualTable 与 Protocol 的结构性检查产生误报。
@@ -308,7 +358,7 @@ class Table(
             filters[field] = [filter_value]
         sorter_items = self.sort_state
         sorter: Any = None if not sorter_items else (sorter_items[0] if len(sorter_items) == 1 else sorter_items)
-        self._on_change(None, filters, sorter, {"action": action})
+        self._on_change(self.pagination, filters, sorter, {"action": action})
 
     def _reset_interaction_state(self):
         """卸载 / 重挂载时重置所有瞬时交互状态（VT15）。
@@ -332,6 +382,193 @@ class Table(
         self.close_filter_dropdown()
         self._filter_panel_open = None
         self.request_repaint()
+
+    # ==================== P1：size / 行样式 / onRow / 展开行 ====================
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        preset = {"small": (32.0, 36.0), "medium": (40.0, 44.0), "large": (48.0, 52.0)}[converted.value]
+        if not self._row_height_explicit:
+            self.row_height = preset[0]
+        if not self._header_height_explicit:
+            self.header_height = preset[1]
+        self.request_layout()
+
+    @property
+    def right_frozen_col_count(self) -> int:
+        return self._right_frozen_col_count
+
+    @right_frozen_col_count.setter
+    def right_frozen_col_count(self, value: int):
+        normalized = max(0, int(value))
+        if self._right_frozen_col_count == normalized:
+            return
+        self._right_frozen_col_count = normalized
+        self._invalidate_col_widths()
+        self.request_layout()
+
+    @property
+    def expandable(self) -> bool:
+        return self._expandable
+
+    @property
+    def expanded_row_keys(self) -> Set[Any]:
+        return set(self._expanded_row_keys)
+
+    @expanded_row_keys.setter
+    def expanded_row_keys(self, value: Optional[Set[Any]]):
+        self._expanded_row_keys = set(value or set())
+        self._invalidate_row_heights()
+        self.request_layout()
+
+    def _get_row_base_height(self, row_idx: int) -> float:
+        data = self._get_row_data(row_idx)
+        if data is not None and self._user_row_height_func is not None:
+            try:
+                return max(self._row_height * 0.5, float(self._user_row_height_func(data, row_idx)))
+            except Exception:
+                return self._row_height
+        return self._row_height
+
+    def _combined_row_height(self, row_data: Dict, row_idx: int) -> float:
+        base = self._get_row_base_height(row_idx)
+        key = self._get_row_key(self._resolve_row_index(row_idx))
+        if self._expandable and key in self._expanded_row_keys:
+            return base + self._expand_height
+        return base
+
+    def _is_row_expanded_at(self, row_idx: int) -> bool:
+        if not self._expandable:
+            return False
+        key = self._get_row_key(self._resolve_row_index(row_idx))
+        return key in self._expanded_row_keys
+
+    def toggle_row_expand(self, row_key: Any) -> None:
+        """切换指定行 key 的展开状态。"""
+        if not self._expandable:
+            return
+        expanded = row_key not in self._expanded_row_keys
+        if expanded:
+            self._expanded_row_keys.add(row_key)
+        else:
+            self._expanded_row_keys.discard(row_key)
+        self._invalidate_row_heights()
+        self._clamp_focused_cell()
+        self.request_layout()
+        self.request_repaint()
+        if self._on_expand is not None:
+            record = self.get_record_by_key(row_key) if self._row_key else None
+            if record is None:
+                data_idx = self._resolve_row_index(int(row_key)) if isinstance(row_key, int) else -1
+                record = self._get_row_data(data_idx) if data_idx >= 0 else {}
+            self._on_expand(expanded, record or {})
+
+    def toggle_row_expand_at(self, display_index: int) -> None:
+        """按显示行索引切换展开状态。"""
+        data_idx = self._resolve_row_index(display_index)
+        if data_idx < 0:
+            return
+        self.toggle_row_expand(self._get_row_key(data_idx))
+
+    def _row_style(self, row_idx: int, row_data: Dict) -> Dict:
+        if self._row_class_name is None:
+            return {}
+        try:
+            result = self._row_class_name(row_data, row_idx)
+        except Exception:
+            return {}
+        if result is None:
+            return {}
+        if isinstance(result, str):
+            return dict(self._row_classes.get(result, {}))
+        if isinstance(result, dict):
+            return dict(result)
+
+    def _row_event_handlers(self, row_data: Dict, row_idx: int) -> Dict:
+        if self._on_row is None:
+            return {}
+        try:
+            return dict(self._on_row(row_data, row_idx) or {})
+        except Exception:
+            return {}
+
+    def _layout_expand_components(self) -> None:
+        if not self._expandable or self._expand_render is None:
+            return
+        start_row, end_row = self._get_visible_row_range()
+        live: Set[Any] = set()
+        for row_idx in range(start_row, end_row + 1):
+            if row_idx < 0 or row_idx >= self._get_total_row_count():
+                continue
+            if not self._is_row_expanded_at(row_idx):
+                continue
+            data_idx = self._resolve_row_index(row_idx)
+            key = self._get_row_key(data_idx)
+            record = self._get_row_data(row_idx)
+            if record is None:
+                continue
+            live.add(key)
+            component = self._expand_components.get(key)
+            if component is None:
+                component = self._expand_render(record, row_idx)
+                if component is None:
+                    continue
+                self._expand_components[key] = component
+                self.add_child(component)
+            base_h = self._get_row_base_height(row_idx)
+            row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset + base_h
+            width = max(0.0, self.width - self._v_scrollbar_width)
+            component.layout(BoxConstraints.tight(width, self._expand_height))
+            component.set_bounds_internal(0, row_y, width, self._expand_height)
+        for key in list(self._expand_components):
+            if key in live:
+                continue
+            component = self._expand_components.pop(key)
+            if component.parent is self:
+                self.remove_child(component)
+
+    def _render_expand_details(self, context: IGraphicsContext) -> None:
+        if not self._expandable:
+            return
+        body = self._body_clip()
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
+        left = sum(col_widths[: max(0, min(self._frozen_col_count, len(col_widths)))])
+        right_count = max(0, min(self._right_frozen_col_count, len(col_widths) - self._frozen_col_count))
+        right = sum(col_widths[len(col_widths) - right_count :]) if right_count else 0.0
+        clip_width = max(0.0, self.width - self._v_scrollbar_width - right - left)
+        context.save_clip()
+        context.clip_rect(left, body[1], clip_width, body[3])
+        for component in self._expand_components.values():
+            if component.visible:
+                component.paint(context)
+        context.restore_clip()
+
+    def _render_expand_carets(self, context: IGraphicsContext) -> None:
+        """首列左侧绘制展开指示三角（点击 x < 14 切换）。"""
+        if not self._expandable:
+            return
+        start_row, end_row = self._get_visible_row_range()
+        color = theme_manager.current_theme.text_secondary
+        for row_idx in range(start_row, end_row + 1):
+            if row_idx >= self._get_total_row_count():
+                break
+            row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+            base_h = self._get_row_base_height(row_idx)
+            cy = row_y + base_h / 2
+            expanded = self._is_row_expanded_at(row_idx)
+            if expanded:
+                points = [(4, cy - 2), (12, cy - 2), (8, cy + 3)]
+            else:
+                points = [(4, cy - 3), (12, cy - 3), (8, cy + 2)]
+            context.draw_polygon(points, fill_color=color)
 
     def unmount(self):
         """卸载时清理资源"""

@@ -5,7 +5,7 @@ Pagination 分页器组件完整功能演示
 展示页码导航、上一页/下一页、每页条数等效果
 """
 
-from tiny_gui.ui import Column, ComponentSize, ListView, Pagination, SizedBox, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Pagination, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -62,6 +62,28 @@ def create_demo_window():
                     Pagination(total=100, page_size=10, size="large", btn_size=36),
                 ],
                 spacing=5,
+            ),
+            SizedBox(height=30),
+            Text(text="6  每页条数 + 快速跳页", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="show_size_changer 切换每页条数；quick_jumper 输入页码回车跳转", color="info", font_size=12),
+            SizedBox(height=15),
+            Pagination(
+                total=200,
+                page_size=10,
+                show_size_changer=True,
+                quick_jumper=True,
+                on_change=lambda page, size: print(f"分页: page={page}, size={size}"),
+            ),
+            SizedBox(height=30),
+            Text(text="7  简洁模式 / 禁用", font_size=18, strong=True),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Pagination(total=100, page_size=10, current=2, simple=True),
+                    SizedBox(width=24),
+                    Pagination(total=100, page_size=10, disabled=True),
+                ]
             ),
             SizedBox(height=30),
         ],

@@ -14,6 +14,7 @@ from datetime import date
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ...core.events import Event, EventType
+from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
@@ -48,6 +49,7 @@ class Calendar(ThemeListenerMixin):
         on_change: Optional[Callable[[date], None]] = None,
         min_date: Optional[date] = None,
         max_date: Optional[date] = None,
+        disabled_date: Optional[Callable[[date], bool]] = None,
         today: Optional[date] = None,
         on_panel_change: Optional[Callable[[date, str], None]] = None,
         key=None,
@@ -64,6 +66,9 @@ class Calendar(ThemeListenerMixin):
         self._on_panel_change = on_panel_change
         self._min_date = min_date
         self._max_date = max_date
+        self._disabled_date = disabled_date
+        self._range_start: Optional[date] = None
+        self._range_end: Optional[date] = None
         self._today = today if today is not None else date.today()
         self._hovered: Optional[date] = None
         self._cell_dates: List[Optional[date]] = [None] * 42
@@ -177,7 +182,38 @@ class Calendar(ThemeListenerMixin):
         self._max_date = value
         self._refresh_cell_styles()
 
+    @property
+    def disabled_date(self) -> Optional[Callable[[date], bool]]:
+        """额外禁用日期谓词（RangePicker 的 disabledDate）。"""
+        return self._disabled_date
+
+    @disabled_date.setter
+    def disabled_date(self, value: Optional[Callable[[date], bool]]):
+        if value == self._disabled_date:
+            return
+        self._disabled_date = value
+        self._refresh_cell_styles()
+
+    def set_range(self, start: Optional[date], end: Optional[date]) -> None:
+        """设置区间高亮端点（start/end 之间用浅色底，端点用主色）。"""
+        if (start, end) == (self._range_start, self._range_end):
+            return
+        self._range_start = start
+        self._range_end = end
+        self._refresh_cell_styles()
+
+    def _in_range(self, cell_date: date) -> bool:
+        if self._range_start is None or self._range_end is None:
+            return False
+        return self._range_start < cell_date < self._range_end
+
     def _is_disabled(self, cell_date: date) -> bool:
+        if self._disabled_date is not None:
+            try:
+                if self._disabled_date(cell_date):
+                    return True
+            except Exception:
+                logger.warning("[Calendar] disabled_date 谓词异常", exc_info=True)
         return (self._min_date is not None and cell_date < self._min_date) or (
             self._max_date is not None and cell_date > self._max_date
         )
@@ -263,6 +299,14 @@ class Calendar(ThemeListenerMixin):
             cell.bg_color = None
             cell.border_width = 0
             text.color = t.text_disabled
+        elif cell_date == self._range_start or cell_date == self._range_end:
+            cell.bg_color = t.primary
+            cell.border_width = 0
+            text.color = t.white
+        elif self._in_range(cell_date):
+            cell.bg_color = t.primary_bg
+            cell.border_width = 0
+            text.color = t.text
         elif cell_date == self._today:
             cell.bg_color = None
             cell.border_color = t.primary

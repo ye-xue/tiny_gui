@@ -7,6 +7,7 @@ Modal 对话框组件完整功能演示
 三、ModalMask：组件直用与 window.modal_mask.show 裸模态遮罩（含 mask_opacity）
 """
 
+import asyncio
 from typing import Optional
 
 from tiny_gui.theme import theme_manager
@@ -87,6 +88,17 @@ def create_demo_window():
             "这个特性对于显示详细说明、错误信息、操作提示等场景非常实用。"
         ),
         type="info",
+    )
+
+    async def submit_order(event=None):
+        await asyncio.sleep(0.8)
+
+    dialog_async = Modal(
+        title="异步提交",
+        content="点击确定后模拟 0.8 秒网络请求：确认按钮显示 loading，成功后自动关闭；取消仍可用。",
+        type="confirm",
+        ok_text="提交订单",
+        on_ok=submit_order,
     )
 
     # ==================== Modal 直用：mask_opacity 控制遮罩透明度 ====================
@@ -246,6 +258,12 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            Text(text="11  异步确认（on_ok 返回 awaitable）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="异步期间 confirm_loading 显示在确认按钮上，重复点击被去重；失败保持打开，取消始终可用", color="info", font_size=12),
+            SizedBox(height=15),
+            Button(text="异步提交订单", type="primary", on_click=lambda e: dialog_async.show()),
+            SizedBox(height=30),
             Text(text="💡 声明式对话框需预先创建；命令式对话框关闭后延迟自动销毁，无需手动管理生命周期", color="info", font_size=12),
             SizedBox(height=10),
         ],
@@ -284,6 +302,9 @@ if __name__ == "__main__":
     print("三、Modal（遮罩组件）：")
     print("  9. 裸模态 - window.modal_mask.show(child=...)")
     print("  10. Modal 组件直用 + mask_opacity（0.2 / 0.8）")
+    print()
+    print("四、异步确认：")
+    print("  11. on_ok 返回 awaitable：confirmLoading / 防重复点击 / 失败保持打开")
     print()
     print("=" * 70)
     print()

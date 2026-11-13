@@ -10,12 +10,13 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import tabs_metrics
 from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize
+from ..enums import ComponentSize, TabPosition, TabVariant
 
 
 @dataclass
@@ -26,6 +27,8 @@ class TabItem:
     label: str
     child: Optional[Component] = None
     disabled: bool = False
+    icon: Optional[Component] = None
+    closable: bool = False
 
 
 class _TabTitle(Component):
@@ -39,6 +42,8 @@ class _TabTitle(Component):
         disabled: bool = False,
         is_active: bool = False,
         font_size: int = 14,
+        icon: Optional[Component] = None,
+        closable: bool = False,
         **kwargs,
     ):
         # 注册点击回调
@@ -53,6 +58,11 @@ class _TabTitle(Component):
         self._font_size = font_size
         self._tab_width: float = 0
         self._hovered = False
+        self._icon = icon
+        self._closable = closable
+        self._close_hovered = False
+        if icon is not None:
+            self.add_child(icon)
 
         # 设置光标
         if not disabled:
@@ -61,6 +71,7 @@ class _TabTitle(Component):
         # 悬停态跟踪（EP：悬停文字 = 主色）
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
 
     def _handle_mouse_enter(self, event):
         if not self._disabled:
@@ -69,21 +80,73 @@ class _TabTitle(Component):
 
     def _handle_mouse_leave(self, event):
         self._hovered = False
+        self._close_hovered = False
         self.request_repaint()
 
+    def _icon_size(self) -> Tuple[float, float]:
+        if self._icon is None:
+            return (0.0, 0.0)
+        raw = getattr(self._icon, "size", None)
+        size = float(raw) if isinstance(raw, (int, float)) else float(self._font_size)
+        return (size, size)
+
+    def _close_rect(self) -> Optional[Tuple[float, float, float, float]]:
+        if not self._closable:
+            return None
+        size = 14.0
+        return (self.width - size - 8, (self.height - size) / 2, size, size)
+
+    def _handle_mouse_move(self, event):
+        rect = self._close_rect()
+        hovered = False
+        if rect is not None and hasattr(event, "mouse") and event.mouse:
+            x, y, w, h = rect
+            hovered = x <= event.local_x <= x + w and y <= event.local_y <= y + h
+        if hovered != self._close_hovered:
+            self._close_hovered = hovered
+            self.request_repaint()
+        if hovered:
+            self.set_cursor(CursorType.HAND)
+
     def _handle_click(self, event=None):
-        if not self._disabled:
-            self._tabs_ref._on_tab_click(self._idx)
+        if self._disabled:
+            return
+        rect = self._close_rect()
+        hit_close = self._close_hovered
+        if rect is not None and event is not None:
+            x, y, w, h = rect
+            local_x = getattr(event, "local_x", -1)
+            local_y = getattr(event, "local_y", -1)
+            hit_close = hit_close or (x <= local_x <= x + w and y <= local_y <= y + h)
+        if hit_close:
+            self._tabs_ref._on_tab_close(self._idx)
+            return
+        self._tabs_ref._on_tab_click(self._idx)
+
+    def _label_width(self) -> float:
+        return max(float(self._font_size), estimate_text_width(self._label, self._font_size))
 
     def get_preferred_size(self) -> Tuple[float, float]:
         # 文字宽度用估算工具（与 Text 非渲染测量口径一致，避免每次构造 Text 组件）
-        w = max(self._font_size, estimate_text_width(self._label, self._font_size))
-        return (max(w, 40), self._font_size + 6)
+        w = self._label_width()
+        icon_w = self._icon_size()[0]
+        extra = (icon_w + 6) if icon_w > 0 else 0
+        if self._closable:
+            extra += 20
+        return (max(w + extra, 40), self._font_size + 6)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = constraints.max_width if constraints.max_width != float("inf") else 100
         self.height = constraints.max_height if constraints.max_height != float("inf") else 40
         self._tab_width = self.width
+        icon_w, icon_h = self._icon_size()
+        close_w = 20.0 if self._closable else 0.0
+        composite = icon_w + (6 if icon_w else 0) + self._label_width()
+        start = max(4.0, (self.width - close_w - composite) / 2)
+        if self._icon is not None:
+            icon_y = (self.height - icon_h) / 2
+            self._icon.layout(BoxConstraints.tight(icon_w, icon_h))
+            self._icon.set_bounds_internal(start, icon_y, icon_w, icon_h)
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -95,24 +158,42 @@ class _TabTitle(Component):
         indicator_height = self._tabs_ref.effective_indicator_height
         content_height = tab_height - indicator_height
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-        context.draw_rectangle(
-            Rect(0, 0, self.width, tab_height),
-            fill_color=theme_manager.current_theme.bg_container,
-        )
+        t = theme_manager.current_theme
+        variant = self._tabs_ref.variant
+        if variant is TabVariant.CARD:
+            bg = t.bg_container if self._is_active else t.fill_secondary
+            context.draw_rectangle(
+                Rect(0, 0, self.width, tab_height),
+                fill_color=bg,
+                border_color=t.border_secondary,
+                border_width=1,
+                radius=t.border_radius_sm,
+            )
+        else:
+            context.draw_rectangle(Rect(0, 0, self.width, tab_height), fill_color=t.bg_container)
 
-        # 渲染文字（居中）
+        # 渲染图标 + 文字（整体居中；关闭按钮占右侧）
         if self._disabled:
-            color = theme_manager.current_theme.text_disabled
+            color = t.text_disabled
         elif self._is_active:
             color = self._tabs_ref.effective_color
         elif self._hovered:
             color = self._tabs_ref.effective_hover_color
         else:
-            color = theme_manager.current_theme.text
+            color = t.text
 
-        text_w, text_h = self.get_preferred_size()
-        text_x = (self.width - text_w) / 2
+        text_w = self._label_width()
+        _, text_h = self.get_preferred_size()
+        icon_w = 0.0
+        close_w = 20.0 if self._closable else 0.0
+        composite = text_w
+        if self._icon is not None:
+            icon_w = self._icon_size()[0]
+            composite += icon_w + 6
+            self._icon.color = color  # type: ignore[attr-defined]
+            self._icon.paint(context)
+        start = max(4.0, (self.width - close_w - composite) / 2)
+        text_x = start + (icon_w + 6 if icon_w else 0)
         text_y = (content_height - text_h) / 2
 
         from ...core import Font
@@ -124,6 +205,18 @@ class _TabTitle(Component):
             font,
             color,
         )
+
+        rect = self._close_rect()
+        if rect is not None:
+            x, y, size, h = rect
+            if self._close_hovered:
+                context.draw_rectangle(
+                    Rect(x - 1, y - 1, size + 2, size + 2), fill_color=t.fill_tertiary, radius=size // 2
+                )
+            cx, cy = x + size / 2, y + size / 2
+            half = size / 2 - 4
+            context.draw_line(cx - half, cy - half, cx + half, cy + half, t.text_secondary, 1.2)
+            context.draw_line(cx + half, cy - half, cx - half, cy + half, t.text_secondary, 1.2)
 
 
 class Tabs(Component):
@@ -140,10 +233,27 @@ class Tabs(Component):
     color: Optional[Color] = reactive_attr(default=None, invalidates="layout")
     tab_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     indicator_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    variant = reactive_attr(default=TabVariant.LINE, invalidates="repaint", enum=TabVariant)
+    tab_position = reactive_attr(default=TabPosition.TOP, invalidates="layout", enum=TabPosition)
 
-    # active_key/items/size/font_size 保留手写 property：
+    # active_key/items/size/font_size/closable 保留手写 property：
     # setter 含条件校验、子组件重建（_rebuild_tab_titles）
     _active_key: str
+    _global_closable: bool
+    _extra: Optional[Component]
+
+    @property
+    def closable(self) -> bool:
+        return self._global_closable
+
+    @closable.setter
+    def closable(self, value: bool):
+        value = bool(value)
+        if self._global_closable == value:
+            return
+        self._global_closable = value
+        self._rebuild_tab_titles()
+        self.request_layout()
 
     @property
     def active_key(self) -> str:
@@ -171,6 +281,32 @@ class Tabs(Component):
     @on_change.setter
     def on_change(self, value: Optional[Callable[[str], None]]):
         self._on_change = value
+
+    @property
+    def on_close(self) -> Optional[Callable[[str], None]]:
+        """关闭回调（接收被关闭的 key；条目移除由调用方更新 items）。"""
+        return self._on_close
+
+    @on_close.setter
+    def on_close(self, value: Optional[Callable[[str], None]]):
+        self._on_close = value
+
+    @property
+    def extra(self) -> Optional[Component]:
+        """选项卡栏右侧（top/bottom）或底部（left/right）的额外内容。"""
+        return self._extra
+
+    @extra.setter
+    def extra(self, value: Optional[Component]):
+        if self._extra is value:
+            return
+        old = self._extra
+        if old is not None:
+            self.remove_child(old)
+        self._extra = value
+        if value is not None:
+            self.add_child(value)
+        self.request_layout()
 
     def _item_by_key(self, key: str) -> Optional[TabItem]:
         for item in self._items:
@@ -282,6 +418,11 @@ class Tabs(Component):
         tab_height: Optional[int] = None,
         font_size: Optional[int] = None,
         indicator_height: Optional[int] = None,
+        variant: Union[TabVariant, str] = TabVariant.LINE,
+        tab_position: Union[TabPosition, str] = TabPosition.TOP,
+        closable: bool = False,
+        on_close: Optional[Callable[[str], None]] = None,
+        extra: Optional[Component] = None,
         **kwargs,
     ):
         """
@@ -294,6 +435,11 @@ class Tabs(Component):
             tab_height: 选项卡高度（None 使用 size 档位默认值）
             font_size: 标题字体大小（None 使用 size 档位默认值）
             indicator_height: 底部指示条高度（None 时使用 metrics 默认值）
+            variant: 外观（line / card）
+            tab_position: 标签栏位置（top / bottom / left / right）
+            closable: 全部标签可关闭（TabItem.closable 可单条开启）
+            on_close: 关闭回调（接收 key）
+            extra: 标签栏附加内容（Component）
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
@@ -305,6 +451,11 @@ class Tabs(Component):
         self._size = ComponentSize.MEDIUM
         self._items = items or []
         self._tab_titles: List[_TabTitle] = []
+        self._title_rects: dict = {}
+        self._content_rect: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+        self._on_close = on_close
+        self._extra: Optional[Component] = None
+        self._global_closable = False
 
         # property 参数走 setter（color/tab_height/font_size/indicator_height 需在 _rebuild_tab_titles 之前赋值；
         # size setter 会触发 _rebuild_tab_titles，须在其后）
@@ -312,6 +463,9 @@ class Tabs(Component):
         self.tab_height = tab_height
         self.font_size = font_size
         self.indicator_height = indicator_height
+        self.variant = self.convert_enum(variant, TabVariant)
+        self.tab_position = self.convert_enum(tab_position, TabPosition)
+        self.closable = closable
         self.size = self.convert_enum(size, ComponentSize)
 
         self.items = items or []
@@ -323,6 +477,7 @@ class Tabs(Component):
             if item.child:
                 self.add_child(item.child)
         self._update_child_visibility()
+        self.extra = extra
 
     def on_mount(self):
         """挂载时注册主题监听：主题切换时重建 tab 标题（标题组件快照了主题字号）。"""
@@ -336,6 +491,13 @@ class Tabs(Component):
     def _on_theme_changed(self, theme_name: str):
         self._rebuild_tab_titles()
         self.request_layout()
+
+    def _on_tab_close(self, idx: int):
+        """关闭按钮：仅回调，不自动移除条目（由调用方更新 items）。"""
+        if not 0 <= idx < len(self._items):
+            return
+        if self._on_close is not None:
+            self._on_close(self._items[idx].key)
 
     def _on_tab_click(self, idx: int):
         item = self._items[idx]
@@ -366,6 +528,8 @@ class Tabs(Component):
                 disabled=item.disabled,
                 is_active=is_active,
                 font_size=self.effective_font_size,
+                icon=item.icon,
+                closable=item.closable or self._global_closable,
             )
             self._tab_titles.append(title)
             self.insert_child(i, title)
@@ -380,38 +544,99 @@ class Tabs(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = constraints.max_width if constraints.max_width != float("inf") else max(constraints.min_width, 300)
+        bar = float(self.effective_tab_height)
+        n = len(self._items)
+        position = self.tab_position
+        horizontal_bar = position in (TabPosition.TOP, TabPosition.BOTTOM)
 
-        tab_height = self.effective_tab_height
+        extra_w = extra_h = 0.0
+        if self._extra is not None:
+            if horizontal_bar:
+                extra_w, extra_h = self._extra.layout(
+                    BoxConstraints.loose(max(60.0, self.width * 0.4), bar)
+                )
+            else:
+                extra_w, extra_h = self._extra.get_preferred_size()
+
+        if horizontal_bar:
+            title_w = max(40.0, (self.width - extra_w - (8 if extra_w else 0)) / max(1, n))
+            bar_y = 0.0 if position is TabPosition.TOP else None  # 高度确定后再定
+            for i, title in enumerate(self._tab_titles):
+                title.layout(BoxConstraints.tight(title_w, bar))
+                self._title_rects = getattr(self, "_title_rects", {})
+                self._title_rects[i] = (i * title_w, bar_y or 0.0, title_w, bar)
+            content_max_h = constraints.max_height - bar if constraints.max_height != float("inf") else float("inf")
+            content_max_w = self.width
+            content_x = 0.0
+            content_y = bar
+        else:
+            bar_w = min(160.0, max(80.0, self.width * 0.3))
+            title_h = bar
+            for i, title in enumerate(self._tab_titles):
+                title.layout(BoxConstraints.tight(bar_w, title_h))
+                title_x = 0.0 if position is TabPosition.LEFT else self.width - bar_w
+                title.set_bounds_internal(title_x, i * title_h, bar_w, title_h)
+                self._title_rects[i] = (title_x, i * title_h, bar_w, title_h)
+            content_max_h = constraints.max_height
+            content_max_w = self.width - bar_w
+            content_x = bar_w if position is TabPosition.LEFT else 0.0
+            content_y = 0.0
 
         # 布局内容区域
         content_height = 0.0
-        if self._items and 0 <= self._active_index_of() < len(self._items):
-            active_child = self._items[self._active_index_of()].child
+        active_idx = self._active_index_of()
+        if 0 <= active_idx < n:
+            active_child = self._items[active_idx].child
             if active_child:
                 content_constraints = BoxConstraints(
                     min_width=0,
-                    max_width=self.width,
+                    max_width=max(0.0, content_max_w),
                     min_height=0,
-                    max_height=constraints.max_height - tab_height,
+                    max_height=max(0.0, content_max_h) if content_max_h != float("inf") else float("inf"),
                 )
                 child_w, child_h = active_child.layout(content_constraints)
-                active_child.set_bounds_internal(0, tab_height, child_w, child_h)
+                active_child.set_bounds_internal(content_x, content_y, child_w, child_h)
                 content_height = child_h
 
-        self.height = tab_height + max(content_height, 50)
+        if horizontal_bar:
+            desired_h = bar + max(content_height, 50)
+        else:
+            desired_h = max(bar * max(1, n) + extra_h, content_height, 80)
         if constraints.max_height != float("inf"):
-            self.height = min(self.height, constraints.max_height)
-        if constraints.min_height > self.height:
-            self.height = constraints.min_height
+            desired_h = min(desired_h, constraints.max_height)
+        self.height = max(constraints.min_height, desired_h)
 
-        # 布局 tab 标题（等宽排列）
-        n = len(self._items)
-        if n > 0:
-            tab_width = self.width / n
+        # 位置/额外内容/内容区重新定位（高度确定后）
+        if horizontal_bar:
+            bar_y = 0.0 if position is TabPosition.TOP else self.height - bar
             for i, title in enumerate(self._tab_titles):
-                title_constraints = BoxConstraints.tight(tab_width, tab_height)
-                title.layout(title_constraints)
-                title.set_bounds_internal(i * tab_width, 0, tab_width, tab_height)
+                x, _y, w, h = self._title_rects[i]
+                title.set_bounds_internal(x, bar_y, w, h)
+                self._title_rects[i] = (x, bar_y, w, h)
+            if self._extra is not None:
+                ew, eh = self._extra.layout(BoxConstraints.loose(max(60.0, self.width * 0.4), bar))
+                self._extra.set_bounds_internal(
+                    max(0.0, self.width - ew - 8), bar_y + (bar - eh) / 2, ew, eh
+                )
+            content_h = max(0.0, self.height - bar)
+            self._content_rect = (0.0, bar_y + bar if position is TabPosition.TOP else 0.0, self.width, content_h)
+            if position is TabPosition.BOTTOM and 0 <= active_idx < n and self._items[active_idx].child:
+                child = self._items[active_idx].child
+                assert child is not None
+                child.set_bounds_internal(0.0, 0.0, child.width, child.height)
+        else:
+            if self._extra is not None:
+                bar_w_est = self._title_rects[0][2] if self._title_rects else 120.0
+                ew, eh = self._extra.layout(BoxConstraints.loose(bar_w_est, 40))
+                x = 0.0 if position is TabPosition.LEFT else self.width - bar_w_est
+                self._extra.set_bounds_internal(x, n * bar, ew, eh)
+            content_w = max(0.0, self.width - (self._title_rects[0][2] if self._title_rects else 120))
+            content_x = self._title_rects[0][2] if (self._title_rects and position is TabPosition.LEFT) else 0.0
+            self._content_rect = (content_x, 0.0, content_w, self.height)
+            if 0 <= active_idx < n and self._items[active_idx].child:
+                child = self._items[active_idx].child
+                assert child is not None
+                child.set_bounds_internal(content_x, 0.0, child.width, child.height)
 
         return (self.width, self.height)
 
@@ -419,67 +644,65 @@ class Tabs(Component):
         n = len(self._items)
         if n == 0:
             return
+        bar = float(self.effective_tab_height)
+        position = self.tab_position
+        t = theme_manager.current_theme
 
-        tab_width = self.width / n
-
-        # 渲染 tab 标题
         for title in self._tab_titles:
             title.paint(context)
 
-        # 渲染底部横线（theme_manager.current_theme.border_secondary 已是 Color 实例）
-        tab_height = self.effective_tab_height
-        indicator_height = self.effective_indicator_height
-        context.draw_line(
-            0,
-            tab_height,
-            self.width,
-            tab_height,
-            theme_manager.current_theme.border_secondary,
-            1,
-        )
+        # 分隔线
+        if position in (TabPosition.TOP, TabPosition.BOTTOM):
+            line_y = bar if position is TabPosition.TOP else self.height - bar
+            context.draw_line(0, line_y, self.width, line_y, t.border_secondary, 1)
+        else:
+            bar_w = self._title_rects[0][2] if self._title_rects else 120
+            line_x = bar_w if position is TabPosition.LEFT else self.width - bar_w
+            context.draw_line(line_x, 0, line_x, self.height, t.border_secondary, 1)
 
-        # 渲染指示条（self.color 已归一化为 Color 实例）
-        indicator_x = max(0, self._active_index_of()) * tab_width
-        indicator_y = tab_height - indicator_height
-        context.draw_rectangle(
-            Rect(indicator_x, indicator_y, tab_width, indicator_height),
-            fill_color=self.effective_color,
-        )
+        # 指示条（line 外观）
+        active_idx = self._active_index_of()
+        if self.variant is TabVariant.LINE and 0 <= active_idx < n and active_idx in self._title_rects:
+            x, y, w, h = self._title_rects[active_idx]
+            ind = float(self.effective_indicator_height)
+            if position is TabPosition.TOP:
+                rect = Rect(x, y + h - ind, w, ind)
+            elif position is TabPosition.BOTTOM:
+                rect = Rect(x, y, w, ind)
+            elif position is TabPosition.LEFT:
+                rect = Rect(x + w - ind, y, ind, h)
+            else:
+                rect = Rect(x, y, ind, h)
+            context.draw_rectangle(rect, fill_color=self.effective_color)
 
-        # 渲染内容区域
-        if self._items and 0 <= self._active_index_of() < len(self._items):
-            active_child = self._items[self._active_index_of()].child
+        if self._extra is not None and self._extra.visible:
+            self._extra.paint(context)
+
+        if 0 <= active_idx < n:
+            active_child = self._items[active_idx].child
             if active_child:
                 active_child.paint(context)
 
     def find_component_at(self, x, y):
-        """tab bar 区域查找 _TabTitle，内容区域查找 active child
-
-        使用局部坐标：x/y 为相对 Tabs 原点的坐标。
-        """
-        # 先检查是否在组件内
+        """标题按实际矩形命中；内容区 / extra 递归查找。"""
         if not self.contains_point(x, y):
             return None
 
-        # tab bar 区域：局部 y 在 tab bar 高度内
-        if 0 <= y < self.effective_tab_height:
-            n = len(self._items)
-            if n > 0:
-                tab_width = self.width / n
-                idx = int(x / tab_width)
+        for idx, (tx, ty, tw, th) in getattr(self, "_title_rects", {}).items():
+            if tx <= x < tx + tw and ty <= y < ty + th:
                 if 0 <= idx < len(self._tab_titles):
-                    title = self._tab_titles[idx]
-                    return title
-            return self
+                    return self._tab_titles[idx]
+        if self._extra is not None and self._extra.visible:
+            ex, ey = self._extra.offset_x, self._extra.offset_y
+            result = self._extra.find_component_at(x - ex, y - ey)
+            if result is not None:
+                return result
 
-        # 内容区域
-        if self._items and 0 <= self._active_index_of() < len(self._items):
-            active_child = self._items[self._active_index_of()].child
+        active_idx = self._active_index_of()
+        if 0 <= active_idx < len(self._items):
+            active_child = self._items[active_idx].child
             if active_child and active_child.visible:
-                child_x = x - active_child.offset_x
-                child_y = y - active_child.offset_y
-                result = active_child.find_component_at(child_x, child_y)
+                result = active_child.find_component_at(x - active_child.offset_x, y - active_child.offset_y)
                 if result:
                     return result
-
         return self

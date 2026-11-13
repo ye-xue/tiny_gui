@@ -50,6 +50,7 @@ class DatePicker(_BasePicker):
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         font_size: Optional[int] = None,
+        disabled_date: Optional[Callable[[dt_date], bool]] = None,
         **kwargs,
     ):
         """
@@ -62,6 +63,7 @@ class DatePicker(_BasePicker):
             size: 组件尺寸（ComponentSize 或 small/default/large）
             height: 触发器高度（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
+            disabled_date: 禁用日期谓词 ``fn(date) -> bool``（None 不禁用）
         """
         # 例外：_selected_date/_view_year/_view_month 在 super() 期间由基类 _build_trigger → _state_value
         # 与 value setter → _set_parsed 读写（虚拟钩子在基类初始化中被调用），必须前置初始化
@@ -74,6 +76,7 @@ class DatePicker(_BasePicker):
 
         # 面板引用（纯内部状态）
         self._calendar_panel = None
+        self._disabled_date = disabled_date
         # format setter 依赖字段（相等性守卫读取 _format），super 后、setter 前初始化
         self._format = "YYYY-MM-DD"
         self._strftime = "%Y-%m-%d"
@@ -131,8 +134,22 @@ class DatePicker(_BasePicker):
             month=self._view_month,
             on_change=self._on_date_pick,
             on_panel_change=self._on_panel_change,
+            disabled_date=self._disabled_date,
         )
         return self._calendar_panel
+
+    @property
+    def disabled_date(self) -> Optional[Callable[[dt_date], bool]]:
+        """禁用日期谓词（None 不禁用）。"""
+        return self._disabled_date
+
+    @disabled_date.setter
+    def disabled_date(self, value: Optional[Callable[[dt_date], bool]]):
+        if self._disabled_date == value:
+            return
+        self._disabled_date = value
+        if self._calendar_panel is not None:
+            self._calendar_panel.disabled_date = value
 
     def _on_panel_closed(self):
         self._calendar_panel = None

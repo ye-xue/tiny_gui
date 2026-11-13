@@ -5,7 +5,7 @@ Radio 单选按钮组件完整功能演示
 展示 RadioGroup 互斥选择、禁用、自定义颜色等效果
 """
 
-from tiny_gui.ui import Column, ComponentSize, ListView, Radio, RadioGroup, SizedBox, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Radio, RadioButton, RadioGroup, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -166,6 +166,27 @@ def create_demo_window():
                     ),
                 ],
                 spacing=5,
+            ),
+            SizedBox(height=30),
+            Text(text="options 数组 + 按钮式单选", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="RadioGroup(options=[...])；variant=\"button\" 或 RadioButton 呈现分段按钮", color="info", font_size=12),
+            SizedBox(height=12),
+            RadioGroup(
+                value="b",
+                options=[
+                    {"label": "选项 A", "value": "a"},
+                    {"label": "选项 B", "value": "b"},
+                    {"label": "选项 C", "value": "c", "disabled": True},
+                ],
+            ),
+            SizedBox(height=12),
+            RadioGroup(value="a", variant="button", spacing=0, options=["按钮 A", "按钮 B", "按钮 C"]),
+            SizedBox(height=12),
+            RadioGroup(
+                value="x",
+                spacing=0,
+                children=[RadioButton(text="自定义 X", value="x"), RadioButton(text="自定义 Y", value="y")],
             ),
             SizedBox(height=30),
         ],

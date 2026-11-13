@@ -3,10 +3,14 @@ Tree 树形控件组件
 用于展示层级结构数据
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+import asyncio
+import inspect
+from typing import Any, Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
+from ...core.background import run_in_background
 from ...core.events import EventType
+from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
@@ -43,6 +47,7 @@ class Tree(Component):
     # 展开/选中状态由 Tree 持有
     _selected_keys: List[str]
     _expanded_keys: List[str]
+    _search_value: str
     scroll_offset: float
 
     @property
@@ -102,6 +107,51 @@ class Tree(Component):
             raise ValueError(f"Tree.expanded_keys 包含未知 key: {unknown}")
         self._expanded_keys = keys
         self.request_layout()
+
+    @property
+    def checked_keys(self) -> List[str]:
+        """勾选 key 列表（父子联动写入；父节点全选时包含父 key）。"""
+        return list(self._checked_keys)
+
+    @checked_keys.setter
+    def checked_keys(self, value: Optional[List[str]]):
+        keys = list(dict.fromkeys(value or []))
+        known = {node.key for node, _ in self._all_nodes()}
+        unknown = [k for k in keys if k not in known]
+        if unknown:
+            raise ValueError(f"Tree.checked_keys 包含未知 key: {unknown}")
+        # 父 key 视为整棵子树勾选
+        expanded: List[str] = list(keys)
+        key_set = set(keys)
+        for node, _depth in self._all_nodes():
+            if node.key in key_set and node.children:
+                expanded.extend(entry.key for entry in self._descendants(node) if entry.key not in key_set)
+        self._checked_keys = list(dict.fromkeys(expanded))
+        self.request_repaint()
+
+    @property
+    def search_value(self) -> str:
+        return self._search_value
+
+    @search_value.setter
+    def search_value(self, value: str):
+        value = str(value or "")
+        if self._search_value == value:
+            return
+        self._search_value = value
+        self.scroll_offset = 0
+        if self._search_input is not None:
+            setattr(self._search_input, "value", value)
+        self.request_layout()
+        self.request_repaint()
+
+    @property
+    def on_check(self) -> Optional[Callable]:
+        return self._on_check
+
+    @on_check.setter
+    def on_check(self, value: Optional[Callable]):
+        self._on_check = value
 
     def _all_nodes(self, nodes: Optional[List[TreeNode]] = None, depth: int = 0) -> List[Tuple[TreeNode, int]]:
         result = []
@@ -164,6 +214,12 @@ class Tree(Component):
         on_expand: Optional[Callable] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         empty: Optional[Component] = None,
+        checkable: bool = False,
+        checked_keys: Optional[List[str]] = None,
+        on_check: Optional[Callable] = None,
+        show_search: bool = False,
+        search_value: str = "",
+        load_data: Optional[Callable[[TreeNode], Any]] = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -181,6 +237,15 @@ class Tree(Component):
         self._on_select = on_select
         self._on_expand = on_expand
         self._empty = empty
+        self._checkable = bool(checkable)
+        self._checked_keys = []
+        self._on_check = on_check
+        self._search_value = ""
+        self._show_search = bool(show_search)
+        self._search_input: Optional[Component] = None
+        self._loading_keys: set = set()
+        self._load_data = load_data
+        self._search_height = 0.0
 
         # property 参数走 setter
         self.tree_data = tree_data or []
@@ -201,6 +266,11 @@ class Tree(Component):
             empty.visible = False
             self.add_child(empty)
 
+        if self._show_search:
+            self._ensure_search_input()
+        self.checked_keys = checked_keys or []
+        self.search_value = search_value
+
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
@@ -214,12 +284,175 @@ class Tree(Component):
                 result.extend(self._flatten_visible_nodes(node.children, depth + 1))
         return result
 
+    def _visible_nodes(self) -> List[Tuple[TreeNode, int]]:
+        """当前可见节点：搜索时过滤（保留匹配节点的祖先路径）。"""
+        query = self._search_value.strip().lower()
+        if not query:
+            return self._flatten_visible_nodes()
+
+        def walk(nodes: List[TreeNode], depth: int) -> Tuple[List[Tuple[TreeNode, int]], bool]:
+            out: List[Tuple[TreeNode, int]] = []
+            matched_any = False
+            for node in nodes:
+                child_out, child_match = walk(node.children or [], depth + 1)
+                self_match = query in node.title.lower()
+                if self_match:
+                    out.append((node, depth))
+                    out.extend(child_out)
+                    matched_any = True
+                elif child_match:
+                    out.append((node, depth))
+                    out.extend(child_out)
+                    matched_any = True
+            return out, matched_any
+
+        result, _ = walk(self._nodes, 0)
+        return result
+
+    # ==================== 勾选（父子联动） ====================
+
+    @property
+    def checkable(self) -> bool:
+        return self._checkable
+
+    @checkable.setter
+    def checkable(self, value: bool):
+        value = bool(value)
+        if self._checkable == value:
+            return
+        self._checkable = value
+        self.request_layout()
+
+    @property
+    def show_search(self) -> bool:
+        return self._show_search
+
+    @show_search.setter
+    def show_search(self, value: bool):
+        value = bool(value)
+        if self._show_search == value:
+            return
+        self._show_search = value
+        if value:
+            self._ensure_search_input()
+        elif self._search_input is not None:
+            self.remove_child(self._search_input)
+            self._search_input = None
+        self.request_layout()
+
+    def _ensure_search_input(self):
+        if self._search_input is not None:
+            return
+        from ..form.input import Input
+
+        self._search_input = Input(
+            value=self._search_value,
+            placeholder="搜索",
+            size="small",
+            height=28,
+            allow_clear=True,
+            on_change=lambda text: setattr(self, "search_value", text),
+        )
+        self.add_child(self._search_input)
+
+    def _descendants(self, node: TreeNode) -> List[TreeNode]:
+        result = [node]
+        for child in node.children or []:
+            result.extend(self._descendants(child))
+        return result
+
+    def _node_check_state(self, node: TreeNode) -> Optional[bool]:
+        """True=全选 / False=未选 / None=半选。"""
+        if not node.children:
+            return node.key in self._checked_keys
+        states = [self._node_check_state(child) for child in node.children]
+        if all(state is True for state in states):
+            return True
+        if all(state is False for state in states):
+            return False
+        return None
+
+    def _toggle_check(self, node: TreeNode, event=None):
+        state = self._node_check_state(node)
+        targets = self._descendants(node)
+        if state is True:
+            remove = {entry.key for entry in targets}
+            self._checked_keys = [key for key in self._checked_keys if key not in remove]
+            checked = False
+        else:
+            existing = set(self._checked_keys)
+            self._checked_keys.extend(entry.key for entry in targets if entry.key not in existing)
+            checked = True
+        self.request_repaint()
+        if self._on_check is not None:
+            self._on_check(
+                list(self._checked_keys),
+                {"node": node, "checked": checked, "event": event},
+            )
+
+    # ==================== 异步加载 ====================
+
+    def _start_load(self, node: TreeNode):
+        if self._load_data is None or node.key in self._loading_keys:
+            return
+        self._loading_keys.add(node.key)
+        self.request_repaint()
+        try:
+            result = self._load_data(node)
+        except Exception:
+            logger.exception("[Tree] load_data 同步调用失败")
+            self._loading_keys.discard(node.key)
+            return
+
+        def apply(children):
+            if isinstance(children, tuple):
+                children = list(children)
+            node.children = list(children or [])
+            self._loading_keys.discard(node.key)
+            if node.children and node.key not in self._expanded_keys:
+                self._expanded_keys.append(node.key)
+            self.request_layout()
+            self.request_repaint()
+
+        def fail(exc):
+            logger.error("[Tree] load_data 异步失败: %s", exc)
+            self._loading_keys.discard(node.key)
+            self.request_repaint()
+
+        if inspect.isawaitable(result):
+            window = self.get_root_window()
+            loop = getattr(window, "event_loop", None) if window is not None else None
+            if loop is None:
+                try:
+                    apply(asyncio.run(result))  # type: ignore[arg-type]
+                except Exception as exc:
+                    fail(exc)
+                return
+
+            def _run_loader():
+                return asyncio.run(result)  # type: ignore[arg-type]
+
+            run_in_background(
+                _run_loader,
+                on_complete=apply,
+                on_error=fail,
+                event_loop=loop,
+            )
+        elif isinstance(result, (list, tuple)):
+            apply(result)
+        else:
+            # 同步返回 None：由调用方稍后设置 children，这里先展开
+            self._loading_keys.discard(node.key)
+            if node.key not in self._expanded_keys:
+                self._expanded_keys.append(node.key)
+            self.request_layout()
+
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_y = event.local_y
-        visible = self._flatten_visible_nodes()
-        idx = int((local_y + self.scroll_offset) / self.effective_row_height)
+        visible = self._visible_nodes()
+        idx = int((local_y - self._search_height + self.scroll_offset) / self.effective_row_height)
         found = None
         if 0 <= idx < len(visible):
             node, _ = visible[idx]
@@ -240,15 +473,19 @@ class Tree(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
-        visible = self._flatten_visible_nodes()
-        idx = int((local_y + self.scroll_offset) / self.effective_row_height)
+        visible = self._visible_nodes()
+        idx = int((local_y - self._search_height + self.scroll_offset) / self.effective_row_height)
         if 0 <= idx < len(visible):
             node, depth = visible[idx]
             if node.disabled:
                 return
 
             arrow_x = depth * self.effective_indent
-            if node.children and arrow_x <= local_x < arrow_x + 20:
+            has_arrow = bool(node.children) or (node.children is None and self._load_data is not None)
+            if has_arrow and arrow_x <= local_x < arrow_x + 20:
+                if node.children is None and self._load_data is not None:
+                    self._start_load(node)
+                    return
                 expanded = node.key not in self._expanded_keys
                 if expanded:
                     self._expanded_keys = self._expanded_keys + [node.key]
@@ -260,6 +497,8 @@ class Tree(Component):
                         {"node": node, "expanded": expanded, "event": event},
                     )
                 self.request_layout()
+            elif self._checkable and (arrow_x + 20) <= local_x < (arrow_x + 40):
+                self._toggle_check(node, event)
             else:
                 self._selected_keys = [node.key]
                 if self._on_select is not None:
@@ -296,16 +535,19 @@ class Tree(Component):
         self.request_layout()
         self.request_repaint()
 
+    def _search_bar_height(self) -> float:
+        return 36.0 if self._search_input is not None and self._search_input.visible else 0.0
+
     def get_preferred_size(self) -> Tuple[float, float]:
-        visible = self._flatten_visible_nodes()
+        visible = self._visible_nodes()
         if not visible and self._empty is not None:
             pref_w, pref_h = self._empty.get_preferred_size()
             return (max(200.0, pref_w), max(120.0, pref_h))
         total_height = len(visible) * self.effective_row_height
-        return (200, total_height)
+        return (200, self._search_bar_height() + total_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        visible = self._flatten_visible_nodes()
+        visible = self._visible_nodes()
         if self._empty is not None:
             self._empty.visible = not visible
             if not visible:
@@ -320,16 +562,26 @@ class Tree(Component):
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
-        total_height = len(self._flatten_visible_nodes()) * self.effective_row_height
+        search_h = self._search_bar_height()
+        self._search_height = search_h
+        if self._search_input is not None:
+            search_w = max(0.0, self.width - scrollbar_width)
+            self._search_input.layout(BoxConstraints.tight(search_w, 28.0))
+            self._search_input.set_bounds_internal(0, 4, search_w, 28)
+
+        total_height = len(self._visible_nodes()) * self.effective_row_height
+        viewport_height = max(0.0, self.height - search_h)
         self._content_size = total_height
-        self.max_scroll = max(0.0, total_height - self.height)
+        self.max_scroll = max(0.0, total_height - viewport_height)
         self.scroll_offset = max(0.0, min(self.scroll_offset, self.max_scroll))
 
         if self.scrollbar:
             self.scrollbar.update_scroll_state(
-                int(self.scroll_offset), int(self.max_scroll), int(self.height), int(total_height)
+                int(self.scroll_offset), int(self.max_scroll), int(viewport_height), int(total_height)
             )
-            self.scrollbar.set_bounds_internal(self.width - scrollbar_width, 0, scrollbar_width, self.height)
+            self.scrollbar.set_bounds_internal(
+                self.width - scrollbar_width, search_h, scrollbar_width, viewport_height
+            )
 
         return (self.width, self.height)
 
@@ -340,9 +592,13 @@ class Tree(Component):
         width = int(constraints.max_width) if constraints.max_width != float("inf") else int(max(pref_w, 200))
         height = int(constraints.max_height) if constraints.max_height != float("inf") else int(max(pref_h, 120))
         self.width, self.height = constraints.constrain(width, height)
-
-        empty.layout(BoxConstraints.tight(self.width, self.height))
-        empty.set_bounds_internal(0, 0, self.width, self.height)
+        search_h = self._search_bar_height()
+        self._search_height = search_h
+        if self._search_input is not None:
+            self._search_input.layout(BoxConstraints.tight(max(0.0, self.width), 28.0))
+            self._search_input.set_bounds_internal(0, 4, self.width, 28)
+        empty.layout(BoxConstraints.tight(self.width, max(0.0, self.height - search_h)))
+        empty.set_bounds_internal(0, search_h, self.width, max(0.0, self.height - search_h))
         self._content_size = float(self.height)
         self.max_scroll = 0.0
         self.scroll_offset = 0.0
@@ -355,10 +611,13 @@ class Tree(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        search_h = self._search_bar_height()
+        if self._search_input is not None and self._search_input.visible:
+            self._search_input.paint(context)
         if self._empty is not None and self._empty.visible:
             self._empty.paint(context)
             return
-        visible = self._flatten_visible_nodes()
+        visible = self._visible_nodes()
         font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
 
         # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
@@ -370,10 +629,10 @@ class Tree(Component):
         selected_bg_color = theme_manager.current_theme.primary_bg
 
         context.save_clip()
-        context.clip_rect(0, 0, self.width, self.height)
+        context.clip_rect(0, search_h, self.width, max(0.0, self.height - search_h))
 
         for i, (node, depth) in enumerate(visible):
-            row_y = i * self.effective_row_height - self.scroll_offset
+            row_y = search_h + i * self.effective_row_height - self.scroll_offset
 
             # 跳过不可见行
             if row_y + self.effective_row_height < 0:
@@ -389,12 +648,21 @@ class Tree(Component):
                 context.draw_rectangle(hov_rect, fill_color=hover_bg_color)
 
             indent_x = depth * self.effective_indent
-
-            if node.children:
+            has_arrow = bool(node.children) or (node.children is None and self._load_data is not None)
+            arrow_color = theme_manager.current_theme.text_tertiary
+            if node.key in self._loading_keys:
                 arrow_s = 12
-                arrow_x = depth * self.effective_indent + 4
-                arrow_y = i * self.effective_row_height - self.scroll_offset + (self.effective_row_height - arrow_s) / 2
-                arrow_color = theme_manager.current_theme.text_tertiary
+                _, arrow_h = context.measure_text("…", font)
+                context.draw_text(
+                    "…",
+                    Rect(indent_x + 2, row_y + (self.effective_row_height - arrow_h) / 2, 16, arrow_h),
+                    font,
+                    arrow_color,
+                )
+            elif has_arrow:
+                arrow_s = 12
+                arrow_x = indent_x + 4
+                arrow_y = row_y + (self.effective_row_height - arrow_s) / 2
                 arrow_factory = Down if node.key in self._expanded_keys else Right
                 paint_glyph_cached(
                     context,
@@ -406,9 +674,11 @@ class Tree(Component):
                     arrow_s,
                     color=arrow_color,
                 )
-                text_x = indent_x + 20
-            else:
-                text_x = indent_x + 20
+
+            text_x = indent_x + 20
+            if self._checkable:
+                self._draw_checkbox(context, node, text_x, row_y)
+                text_x += 20
 
             label_color = (
                 primary_color if node.key in self._selected_keys else (disabled_color if node.disabled else text_color)
@@ -423,9 +693,43 @@ class Tree(Component):
         if self.scrollbar and self.scrollbar.visible:
             self.scrollbar.paint(context)
 
+    def _draw_checkbox(self, context: IGraphicsContext, node: TreeNode, x: float, row_y: float):
+        t = theme_manager.current_theme
+        size = 14.0
+        y = row_y + (self.effective_row_height - size) / 2
+        state = self._node_check_state(node)
+        if node.disabled:
+            border = t.border_disabled
+        elif state is None or state is True:
+            border = t.primary
+        else:
+            border = t.border
+        fill = t.primary if state is True else None
+        context.draw_rectangle(
+            Rect(x, y, size, size),
+            fill_color=fill,
+            border_color=border,
+            border_width=1,
+            radius=2,
+        )
+        if state is True:
+            cy = y + size / 2
+            context.draw_line(x + 3, cy, x + 6, y + size - 4, t.white, 1.6)
+            context.draw_line(x + 6, y + size - 4, x + size - 3, y + 4, t.white, 1.6)
+        elif state is None:
+            context.draw_rectangle(
+                Rect(x + 3, y + size / 2 - 1, size - 6, 2), fill_color=t.primary, radius=1
+            )
+
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
             return None
+
+        if self._search_input is not None and self._search_input.visible:
+            sx, sy = self._search_input.offset_x, self._search_input.offset_y
+            result = self._search_input.find_component_at(x - sx, y - sy)
+            if result is not None:
+                return result
 
         if self.scrollbar and self.scrollbar.visible:
             child_x = x - self.scrollbar.offset_x

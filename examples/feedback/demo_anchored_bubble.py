@@ -20,7 +20,20 @@ Tooltip 与 Popover 共享同一套锚定浮层放置协议：四方向 + 自动
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Button, Center, Column, Container, ListView, Popover, Row, SizedBox, Text, Tooltip, Window
+from tiny_gui.ui import (
+    Button,
+    Center,
+    Column,
+    Container,
+    Input,
+    ListView,
+    Popover,
+    Row,
+    SizedBox,
+    Text,
+    Tooltip,
+    Window,
+)
 from tiny_gui.ui.enums import OverlaySide, TriggerMode
 
 
@@ -308,6 +321,45 @@ def create_demo_window():
                         content="确定要执行此操作吗？",
                         placement=OverlaySide.TOP,
                         child=Button(color='danger', variant='text', text="删除"),
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="8  组件内容与 focus / click 触发", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="Tooltip/Popover 内容支持任意组件；trigger=FOCUS 聚焦显示、失焦关闭", color="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Popover(
+                        title="组件内容",
+                        content=Column(
+                            children=[
+                                Text(text="标题与说明", strong=True),
+                                Text(text="Popover 内可放任意组件", color="info", font_size=12),
+                                Button(text="操作", size="small", type="primary"),
+                            ],
+                            spacing=6,
+                            cross_axis_align="start",
+                        ),
+                        child=Button(text="点击查看组件内容"),
+                    ),
+                    SizedBox(width=20),
+                    Tooltip(
+                        component=Column(
+                            children=[Text(text="组件提示", strong=True), Text(text="第二行说明", color="info", font_size=12)],
+                            spacing=4,
+                            cross_axis_align="start",
+                        ),
+                        trigger="click",
+                        child=Button(text="点击显示组件提示"),
+                    ),
+                    SizedBox(width=20),
+                    Popover(
+                        title="聚焦显示",
+                        content="聚焦输入框时显示，失焦关闭",
+                        trigger="focus",
+                        child=Input(placeholder="聚焦我"),
                     ),
                 ]
             ),

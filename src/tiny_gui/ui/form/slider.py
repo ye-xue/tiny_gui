@@ -4,7 +4,7 @@ Slider 滑块组件
 """
 
 import math
-from typing import Callable, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -44,10 +44,13 @@ class Slider(Component):
     track_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     # value/min/max/step 保留手写 property：setter 含 _clamp_value 钳制与联动
-    _value: float
+    _value: Union[float, Tuple[float, float]]
     _min: float
     _max: float
     _step: float
+    _range: bool
+    _active_thumb: int
+    _marks: Dict[float, str]
 
     @property
     def effective_thumb_size(self) -> int:
@@ -64,12 +67,46 @@ class Slider(Component):
         return slider_metrics(self.size)["track_height"]
 
     @property
-    def value(self) -> float:
+    def value(self) -> Union[float, Tuple[float, float]]:
         return self._value
 
     @value.setter
-    def value(self, val: float):
-        self._value = self._clamp_value(val)
+    def value(self, val):
+        if self._range:
+            self._value = self._clamp_pair(val)
+        else:
+            self._value = self._clamp_value(float(val))
+        self.request_repaint()
+
+    @property
+    def range(self) -> bool:
+        """是否双滑块区间模式。"""
+        return self._range
+
+    @range.setter
+    def range(self, value: bool):
+        value = bool(value)
+        if self._range == value:
+            return
+        self._range = value
+        if value:
+            if not isinstance(self._value, tuple):
+                current = self._single()
+                self._value = self._clamp_pair((current, current))
+        else:
+            if isinstance(self._value, tuple):
+                self._value = self._value[0]
+        self.request_layout()
+        self.request_repaint()
+
+    @property
+    def marks(self) -> Dict[float, str]:
+        return dict(self._marks)
+
+    @marks.setter
+    def marks(self, value: Optional[Dict[float, str]]):
+        self._marks = dict(value or {})
+        self.request_layout()
         self.request_repaint()
 
     @property
@@ -84,7 +121,7 @@ class Slider(Component):
         if val > self._max:
             raise ValueError(f"min ({val}) 不能大于 max ({self._max})")
         self._min = val
-        self._value = self._clamp_value(self._value)
+        self._value = self._clamp_pair(self._value) if self._range else self._clamp_value(self._single())
         self.request_layout()
 
     @property
@@ -99,7 +136,7 @@ class Slider(Component):
         if val < self._min:
             raise ValueError(f"max ({val}) 不能小于 min ({self._min})")
         self._max = val
-        self._value = self._clamp_value(self._value)
+        self._value = self._clamp_pair(self._value) if self._range else self._clamp_value(self._single())
         self.request_layout()
 
     @property
@@ -112,16 +149,16 @@ class Slider(Component):
         if not math.isfinite(val) or val <= 0:
             raise ValueError(f"step 必须是正有限数值，收到 {val!r}")
         self._step = val
-        self._value = self._clamp_value(self._value)
+        self._value = self._clamp_pair(self._value) if self._range else self._clamp_value(self._single())
         self.request_repaint()
 
     @property
-    def on_change(self) -> Optional[Callable[[float], None]]:
-        """值变化回调（仅用户操作触发；可运行时替换/置 None）。"""
+    def on_change(self) -> Optional[Callable[[Any], None]]:
+        """值变化回调（仅用户操作触发；range 模式载荷为 (start, end)）。"""
         return self._on_change
 
     @on_change.setter
-    def on_change(self, value: Optional[Callable[[float], None]]):
+    def on_change(self, value: Optional[Callable[[Any], None]]):
         self._on_change = value
 
     def __init__(
@@ -139,6 +176,8 @@ class Slider(Component):
         track_height: Optional[int] = None,
         thumb_size: Optional[int] = None,
         font_size: Optional[int] = None,
+        range: bool = False,
+        marks: Optional[Dict[float, str]] = None,
         **kwargs,
     ):
         """
@@ -156,6 +195,8 @@ class Slider(Component):
             track_height: 轨道高度（None 使用 size 档位默认值）
             thumb_size: 滑块尺寸（None 使用 size 档位默认值）
             font_size: 值显示字体大小（None 使用 size 档位默认值）
+            range: 是否双滑块区间模式（value 使用 (start, end)）
+            marks: 刻度标记 {数值: 标签}
         """
         super().__init__(**kwargs)
 
@@ -165,6 +206,9 @@ class Slider(Component):
         self._on_change = on_change
         # value/min_val/max_val/step 保留手写 property：_clamp_value 依赖这四个字段，
         # 必须在首次 setter 赋值前初始化
+        self._range = False
+        self._active_thumb = 0
+        self._marks = {}
         self._value = 0
         self._min = 0.0
         self._max = 100.0
@@ -177,6 +221,10 @@ class Slider(Component):
         self.step = step
         self.show_value = show_value
         self.style = self.convert_enum(style, SliderStyle)
+        self._range = False
+        self.range = range
+        if marks is not None:
+            self.marks = marks
         self.value = value
         self.color = color
         self.size = self.convert_enum(size, ComponentSize)
@@ -196,6 +244,15 @@ class Slider(Component):
         steps = math.floor((value - self._min) / self._step)
         return max(self._min, min(self._max, self._min + steps * self._step))
 
+    def _clamp_pair(self, pair) -> Tuple[float, float]:
+        try:
+            first, second = float(pair[0]), float(pair[1])
+        except (TypeError, ValueError, IndexError):
+            first = second = float(self._min)
+        low = self._clamp_value(first)
+        high = self._clamp_value(second)
+        return (low, high) if low <= high else (high, low)
+
     @property
     def effective_color(self) -> Color:
         """最终生效的主色（用户值优先于主题 primary）。"""
@@ -208,23 +265,31 @@ class Slider(Component):
             return int(self.font_size)
         return theme_manager.current_theme.font_size_base
 
+    def _marks_height(self) -> float:
+        return 18.0 if self._marks else 0.0
+
+    def _content_height(self) -> float:
+        return max(1.0, self.height - self._marks_height())
+
     def _get_track_rect(self) -> Rect:
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
         thumb_size = self.effective_thumb_size
         track_height = self.effective_track_height
         padding = thumb_size / 2
-        track_y = (self.height - track_height) / 2
+        track_y = (self._content_height() - track_height) / 2
         return Rect(padding, track_y, self.width - thumb_size, track_height)
 
-    def _get_thumb_x(self) -> float:
+    def _thumb_x_for(self, value: float) -> float:
         if self._max == self._min:
             ratio = 0.0
         else:
-            ratio = (self._value - self._min) / (self._max - self._min)
-        # 局部坐标：thumb x 基于 padding
+            ratio = (value - self._min) / (self._max - self._min)
         thumb_size = self.effective_thumb_size
         padding = thumb_size / 2
         return padding + ratio * (self.width - thumb_size)
+
+    def _get_thumb_x(self) -> float:
+        return self._thumb_x_for(self._single())
 
     def _value_from_x(self, mouse_x: float) -> float:
         thumb_size = self.effective_thumb_size
@@ -256,11 +321,21 @@ class Slider(Component):
 
         local_x = event.local_x
 
-        new_val = self._value_from_x(local_x)
-        new_val = self._clamp_value(new_val)
+        new_val = self._clamp_value(self._value_from_x(local_x))
 
-        if new_val != self._value:
-            self._value = new_val
+        if self._range:
+            low, high = self._value if isinstance(self._value, tuple) else (self._single(), self._single())
+            self._active_thumb = 0 if abs(new_val - low) <= abs(new_val - high) else 1
+            if self._active_thumb == 0:
+                low = min(new_val, high)
+            else:
+                high = max(new_val, low)
+            new_value: Union[float, Tuple[float, float]] = (low, high)
+        else:
+            new_value = new_val
+
+        if new_value != self._value:
+            self._value = new_value
             if self._on_change is not None:
                 self._on_change(self._value)
 
@@ -278,11 +353,19 @@ class Slider(Component):
 
         local_x = event.local_x
 
-        new_val = self._value_from_x(local_x)
-        new_val = self._clamp_value(new_val)
+        new_val = self._clamp_value(self._value_from_x(local_x))
+        if self._range and isinstance(self._value, tuple):
+            low, high = self._value
+            if self._active_thumb == 0:
+                low = min(new_val, high)
+            else:
+                high = max(new_val, low)
+            new_value: Union[float, Tuple[float, float]] = (low, high)
+        else:
+            new_value = new_val
 
-        if new_val != self._value:
-            self._value = new_val
+        if new_value != self._value:
+            self._value = new_value
             if self._on_change is not None:
                 self._on_change(self._value)
             self.request_repaint()
@@ -296,7 +379,7 @@ class Slider(Component):
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        h = self.effective_thumb_size + 10
+        h = self.effective_thumb_size + 10 + self._marks_height()
         w = 200
         if self.show_value:
             w += 40
@@ -310,91 +393,99 @@ class Slider(Component):
 
     def render(self, context: IGraphicsContext):
         track_rect = self._get_track_rect()
-        thumb_x = self._get_thumb_x()
-        # 局部坐标：thumb y 居中
-        thumb_y = self.height / 2
         thumb = self.effective_thumb_size
         track_height = self.effective_track_height
         font_size = self.effective_font_size
+        thumb_y = self._content_height() / 2
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例；effective_color 已归一化为 Color
         theme = theme_manager.current_theme
         theme_color = self.effective_color
         if not self.enabled:
-            # antd 禁用态：轨道用 fill_tertiary，手柄用 fill
             track_bg_color = theme.fill_tertiary
             track_fill_color = theme.fill_tertiary
             thumb_fill = theme.fill
         else:
-            # antd 语义：rail = colorFillTertiary
             track_bg_color = theme.fill_tertiary
             track_fill_color = theme_color
-            if self._hovered or self._dragging:
-                thumb_fill = theme_color
-            else:
-                # antd 手柄填充 = colorBgContainer
-                thumb_fill = theme.bg_container
+            thumb_fill = theme_color if (self._hovered or self._dragging) else theme.bg_container
 
         track_radius = track_height / 2
-
         bg_track = Rect(track_rect.x, track_rect.y, track_rect.width, track_rect.height)
-        context.draw_rectangle(
-            bg_track,
-            fill_color=track_bg_color,
-            border_color=None,
-            radius=track_radius,
-        )
+        context.draw_rectangle(bg_track, fill_color=track_bg_color, border_color=None, radius=track_radius)
 
         if self._max > self._min:
-            ratio = (self._value - self._min) / (self._max - self._min)
-            fill_width = ratio * track_rect.width
+            if self._range and isinstance(self._value, tuple):
+                low = self._thumb_x_for(self._value[0])
+                high = self._thumb_x_for(self._value[1])
+            else:
+                low = track_rect.x
+                high = self._thumb_x_for(self._single())
+            fill_width = max(0.0, high - low)
             if fill_width > 0:
                 context.save_clip()
                 try:
-                    context.clip_rect(
-                        track_rect.x,
-                        track_rect.y - 1,
-                        fill_width,
-                        track_rect.height + 2,
-                    )
-                    context.draw_rectangle(
-                        bg_track,
-                        fill_color=track_fill_color,
-                        border_color=None,
-                        radius=track_radius,
-                    )
+                    context.clip_rect(low, track_rect.y - 1, fill_width, track_rect.height + 2)
+                    context.draw_rectangle(bg_track, fill_color=track_fill_color, border_color=None, radius=track_radius)
                 finally:
                     context.restore_clip()
 
-        thumb_radius = thumb / 2
+        # 刻度标记
+        if self._marks:
+            mark_font = Font(size=theme.font_size_sm, weight=400)
+            mark_y = self._content_height() + 2
+            for value, label in sorted(self._marks.items()):
+                if not (self._min <= float(value) <= self._max):
+                    continue
+                x = self._thumb_x_for(float(value))
+                context.draw_rectangle(Rect(x - 1, mark_y, 2, 3), fill_color=theme.text_quaternary)
+                text = str(label)
+                tw, th = context.measure_text(text, mark_font)
+                context.draw_text(
+                    text,
+                    Rect(x - tw / 2, mark_y + 3, tw, th),
+                    mark_font,
+                    theme.text_secondary,
+                )
 
-        thumb_rect = Rect(thumb_x - thumb / 2, thumb_y - thumb / 2, thumb, thumb)
-        if self.enabled and not self._dragging and not self._hovered:
-            context.draw_rectangle(
-                thumb_rect,
-                fill_color=thumb_fill,
-                border_color=theme_color,
-                border_width=2,
-                radius=thumb_radius,
-            )
-        else:
-            context.draw_rectangle(
-                thumb_rect,
-                fill_color=thumb_fill,
-                border_color=None,
-                radius=thumb_radius,
-            )
+        values: List[float] = (
+            list(self._value) if self._range and isinstance(self._value, tuple) else [self._single()]
+        )
+        for value in values:
+            thumb_x = self._thumb_x_for(value)
+            thumb_rect = Rect(thumb_x - thumb / 2, thumb_y - thumb / 2, thumb, thumb)
+            if self.enabled and not self._dragging and not self._hovered:
+                context.draw_rectangle(
+                    thumb_rect,
+                    fill_color=thumb_fill,
+                    border_color=theme_color,
+                    border_width=2,
+                    radius=thumb / 2,
+                )
+            else:
+                context.draw_rectangle(
+                    thumb_rect,
+                    fill_color=thumb_fill,
+                    border_color=None,
+                    radius=thumb / 2,
+                )
 
         if self.show_value:
-            val_text = f"{self._value:.0f}" if self._step >= 1 else f"{self._value:.1f}"
+            if self._range and isinstance(self._value, tuple):
+                val_text = self._format_value(self._value[0]) + " - " + self._format_value(self._value[1])
+            else:
+                val_text = self._format_value(self._single())
             font = Font(size=font_size, weight=400)
-            text_color = theme_manager.current_theme.text
-
-            # 局部坐标：值文本 x = width + spacing，y 居中
+            text_color = theme.text
             val_x = self.width + 8
-            val_y = (self.height - font_size) / 2
-            val_rect = Rect(val_x, val_y, 40, font_size)
-            context.draw_text(val_text, val_rect, font, text_color)
+            val_y = (self._content_height() - font_size) / 2
+            context.draw_text(val_text, Rect(val_x, val_y, 80, font_size), font, text_color)
+
+    def _single(self) -> float:
+        value = self._value
+        return float(value[0]) if isinstance(value, tuple) else float(value)
+
+    def _format_value(self, value: float) -> str:
+        return f"{value:.0f}" if self._step >= 1 else f"{value:.1f}"
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled and not self._dragging:

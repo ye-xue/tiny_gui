@@ -38,4 +38,4 @@ def test_status_enums_are_domain_specific():
     assert ModalType is not ComponentType
     assert MessageType.SUCCESS.value == "success"
     assert ModalType.CONFIRM.value == "confirm"
-    assert {t.value for t in MessageType} == {"success", "info", "warning", "error"}
+    assert {t.value for t in MessageType} == {"success", "info", "warning", "error", "loading"}

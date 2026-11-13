@@ -5,7 +5,8 @@ Tabs 选项卡组件完整功能演示
 展示多个标签页切换、禁用标签、自定义大小等效果
 """
 
-from tiny_gui.ui import Column, ComponentSize, ListView, SizedBox, TabItem, Tabs, Text, Window
+from tiny_gui.ui import Button, Column, ComponentSize, Container, ListView, Row, SizedBox, TabItem, Tabs, Text, Window
+from tiny_gui.ui.display.icons import Search, Setting
 
 
 def create_demo_window():
@@ -113,6 +114,57 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+            Text(text="5  可关闭标签（closable / on_close）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Tabs(
+                items=[
+                    TabItem("one", "标签一", child=Text(text="标签一内容"), closable=True),
+                    TabItem("two", "标签二", child=Text(text="标签二内容"), closable=True),
+                    TabItem("three", "标签三（不可关闭）", child=Text(text="标签三内容")),
+                ],
+                closable=False,
+                on_close=lambda key: print(f"关闭标签: {key}"),
+            ),
+            SizedBox(height=30),
+            Text(text="6  图标 + 卡片式（TabItem.icon / variant=card / extra）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Tabs(
+                variant="card",
+                items=[
+                    TabItem("search", "搜索", child=Text(text="搜索内容"), icon=Search(size=14)),
+                    TabItem("settings", "设置", child=Text(text="设置内容"), icon=Setting(size=14)),
+                ],
+                extra=Row(
+                    children=[
+                        Button(text="操作", size="small", variant="text"),
+                    ]
+                ),
+            ),
+            SizedBox(height=30),
+            Text(text="7  竖向标签（tab_position=left / right / bottom）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Container(
+                height=180,
+                child=Tabs(
+                    tab_position="left",
+                    items=[
+                        TabItem("a", "左侧 A", child=Text(text="左侧内容 A")),
+                        TabItem("b", "左侧 B", child=Text(text="左侧内容 B")),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Container(
+                height=180,
+                child=Tabs(
+                    tab_position="right",
+                    items=[
+                        TabItem("a", "右侧 A", child=Text(text="右侧内容 A")),
+                        TabItem("b", "右侧 B", child=Text(text="右侧内容 B")),
+                    ],
+                ),
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -138,6 +190,9 @@ if __name__ == "__main__":
     print("  2. 丰富内容选项卡")
     print("  3. 禁用标签")
     print("  4. 不同尺寸")
+    print("  5. 可关闭标签 - closable / TabItem.closable / on_close")
+    print("  6. 图标 + 卡片式 + extra")
+    print("  7. 竖向标签 - tab_position=left / right / bottom")
     print()
     print("=" * 70)
     print()

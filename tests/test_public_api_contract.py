@@ -66,7 +66,7 @@ class TestEnumContract:
 
     def test_menu_and_trigger_limited_members(self):
         assert {m.value for m in enums.MenuMode} == {"horizontal", "inline"}
-        assert {m.value for m in enums.TriggerMode} == {"click", "hover"}
+        assert {m.value for m in enums.TriggerMode} == {"click", "hover", "focus"}
 
     def test_sort_order_values(self):
         assert enums.SortOrder.ASCEND.value == "ascend"

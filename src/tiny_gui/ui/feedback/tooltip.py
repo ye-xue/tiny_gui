@@ -13,7 +13,7 @@ from ...theme import theme_manager
 from .._metrics import tooltip_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import TooltipPosition
+from ..enums import TooltipPosition, TriggerMode
 from ..overlay.placement import AnchorRect, OverlayPlacement, OverlaySide
 from ._anchored_bubble import (
     _AnchoredBubbleBase,
@@ -35,9 +35,19 @@ class _TooltipBubble(_AnchoredBubbleBase):
         super().__init__(tooltip)
         self._tooltip = tooltip
 
+    def _sync_component(self) -> None:
+        component = self._tooltip.component
+        if isinstance(component, Component):
+            if component.parent is not self:
+                self.add_child(component)
+        else:
+            for child in list(self._children):
+                self.remove_child(child)
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         tooltip = self._tooltip
-        if not tooltip.title:
+        self._sync_component()
+        if not tooltip.title and tooltip.component is None:
             self.width = 0.0
             self.height = 0.0
             return (0.0, 0.0)
@@ -45,10 +55,23 @@ class _TooltipBubble(_AnchoredBubbleBase):
         self.width, self.height = constraints.constrain(
             tooltip._tooltip_width, tooltip._tooltip_height
         )
+        component = tooltip.component
+        if isinstance(component, Component):
+            padding_h = tooltip.effective_padding_h
+            padding_v = tooltip.effective_padding_v
+            component.layout(
+                BoxConstraints.tight(
+                    max(0.0, self.width - padding_h * 2), max(0.0, self.height - padding_v * 2)
+                )
+            )
+            component.set_bounds_internal(
+                float(padding_h), float(padding_v), max(0.0, self.width - padding_h * 2),
+                max(0.0, self.height - padding_v * 2),
+            )
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if not self._tooltip.title:
+        if not self._tooltip.title and self._tooltip.component is None:
             return
         self._tooltip._render_bubble(context, self.width, self.height, self._resolved_side)
 
@@ -91,6 +114,7 @@ class Tooltip(Component):
 
     _visible_tooltip: bool
     _position: TooltipPosition
+    _component: Optional[Component]
 
     # ── 声明式属性（reactive_attr）──
     title = reactive_attr(default="", invalidates="layout")
@@ -111,6 +135,8 @@ class Tooltip(Component):
         text_color: Optional[Color] = None,
         font_size: Optional[int] = None,
         open: bool = False,
+        component: Optional[Component] = None,
+        trigger: Union[TriggerMode, str] = TriggerMode.HOVER,
         **kwargs,
     ):
         """
@@ -123,6 +149,8 @@ class Tooltip(Component):
             text_color: 提示文字颜色，None 使用默认值
             font_size: 字体大小
             open: 初始是否显示（构造 open=True 必须保留）
+            component: 自定义提示内容组件（优先级高于 title）
+            trigger: 触发方式（hover / click / focus）
         """
         super().__init__(**kwargs)
 
@@ -136,11 +164,14 @@ class Tooltip(Component):
         self._tooltip_lines: List[str] = []
         # 最大宽度由视口动态决定（_measure_tooltip 时计算），不再硬编码
         self._max_width = float("inf")
+        self._component: Optional[Component] = None
+        self.trigger = self.convert_enum(trigger, TriggerMode)
         self._show_timer_id: Optional[int] = None
         self._arrow_target_x: Optional[float] = None
         self._arrow_target_y: Optional[float] = None
 
         self.title = title
+        self.component = component
         self.placement = self.convert_enum(placement, TooltipPosition)
         self.mouse_enter_delay = mouse_enter_delay
         if open:
@@ -156,6 +187,21 @@ class Tooltip(Component):
 
             self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
             self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+            self.on(EventType.MOUSE_CLICK, self._handle_mouse_click)
+            self._child.on(EventType.FOCUS_IN, self._handle_focus_in)
+            self._child.on(EventType.FOCUS_OUT, self._handle_focus_out)
+
+    @property
+    def component(self) -> Optional[Component]:
+        """自定义提示内容组件（优先级高于 title）。"""
+        return self._component
+
+    @component.setter
+    def component(self, value: Optional[Component]):
+        if self._component is value:
+            return
+        self._component = value
+        self._request_bubble_repaint()
 
     @property
     def placement(self) -> TooltipPosition:
@@ -267,6 +313,11 @@ class Tooltip(Component):
         else:
             self.hide()
 
+    def on_mount(self):
+        super().on_mount()
+        if self._visible_tooltip:
+            self._push_overlay()
+
     # ==================== 显示 / 隐藏 ====================
 
     def show(self, x: Optional[float] = None, y: Optional[float] = None):
@@ -329,10 +380,27 @@ class Tooltip(Component):
     # ==================== 悬停触发 ====================
 
     def _handle_mouse_enter(self, event):
-        self._schedule_show()
+        if self.trigger == TriggerMode.HOVER:
+            self._schedule_show()
+
+    def _handle_mouse_click(self, event):
+        if self.trigger == TriggerMode.CLICK:
+            if self._visible_tooltip:
+                self.hide()
+            else:
+                self.show()
+
+    def _handle_focus_in(self, event):
+        if self.trigger == TriggerMode.FOCUS:
+            self._schedule_show()
+
+    def _handle_focus_out(self, event):
+        if self.trigger == TriggerMode.FOCUS:
+            self._cancel_show_timer()
+            self.hide()
 
     def _schedule_show(self):
-        if self._visible_tooltip or not self.title:
+        if self._visible_tooltip or not (self.title or self.component is not None):
             return
 
         window = self.get_root_window()
@@ -425,6 +493,13 @@ class Tooltip(Component):
         if max_content_width < 10:
             max_content_width = 10
 
+        if self.component is not None:
+            self.component.layout(BoxConstraints(0, max_content_width, 0, float("inf")))
+            self._tooltip_width = max(self.component.width + padding_h * 2, self.MIN_WIDTH)
+            self._tooltip_height = self.component.height + padding_v * 2
+            self._tooltip_lines = []
+            return
+
         raw_segments = self.title.replace("\r\n", "\n").split("\n")
         all_lines: List[str] = []
         max_line_width = 0.0
@@ -499,6 +574,9 @@ class Tooltip(Component):
         context.draw_path(path, fill_color=bg_color)
         path.dispose()
 
+        if self.component is not None:
+            self.component.paint(context)
+            return
         font = Font(size=self.effective_font_size, weight=400)
         lines = self._tooltip_lines if self._tooltip_lines else [self.title]
         # 行高与 _measure_tooltip 保持一致

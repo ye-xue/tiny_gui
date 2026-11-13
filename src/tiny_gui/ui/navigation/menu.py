@@ -924,14 +924,18 @@ class Menu(Component):
                 active_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
                 context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)
 
-            # hover：fill_tertiary 圆角背景
+            # hover：fill_tertiary 圆角背景；danger 项使用 error_bg
+            danger = bool(item.extra.get("danger"))
             if is_hovered and not is_active and not item.disabled:
                 hover_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
-                context.draw_rectangle(hover_rect, fill_color=hover_bg, radius=item_radius)
+                hover_fill = theme_manager.current_theme.error_bg if danger else hover_bg
+                context.draw_rectangle(hover_rect, fill_color=hover_fill, radius=item_radius)
 
-            # disabled：text_disabled
+            # disabled：text_disabled；danger：error
             if item.disabled:
                 color_obj = theme_manager.current_theme.text_disabled
+            elif danger:
+                color_obj = theme_manager.current_theme.error
             elif is_active:
                 color_obj = primary_color
             elif is_ancestor_active:

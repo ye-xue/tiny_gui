@@ -5,6 +5,9 @@ Message 消息提示组件完整功能演示
 展示成功/警告/错误/信息四种类型、自动消失、自定义时长、关闭按钮、手动关闭等效果
 """
 
+import asyncio
+
+from tiny_gui import create_signal
 from tiny_gui.core import run_in_background
 from tiny_gui.ui import Button, Column, Divider, ListView, Row, SizedBox, Text, Window
 
@@ -12,6 +15,34 @@ from tiny_gui.ui import Button, Column, Divider, ListView, Row, SizedBox, Text, 
 def create_demo_window():
     # 0.8：全局消息用窗口服务（免挂树、跨页面）；闭包在点击时读取 window
     msg = None
+
+    loading, set_loading = create_signal(False)
+    submit_button = Button(text="提交订单", type="primary", loading=loading)
+
+    async def fake_request(fail: bool):
+        await asyncio.sleep(0.9)
+        if fail:
+            raise RuntimeError("模拟网络错误")
+
+    def finish(win, success: bool):
+        set_loading(False)
+        if success:
+            win.message.success("提交成功", key="submit", duration=2)
+        else:
+            win.message.error("提交失败，请重试", key="submit", duration=3)
+
+    def submit(event, fail: bool = False):
+        win = submit_button.get_root_window()
+        if win is None or loading():
+            return
+        set_loading(True)
+        win.message.loading("正在提交订单...", key="submit", duration=0)
+        run_in_background(
+            fn=lambda: asyncio.run(fake_request(fail)),
+            on_complete=lambda _result: finish(win, True),
+            on_error=lambda _exc: finish(win, False),
+            event_loop=win.event_loop,
+        )
 
     def test_manual_close(event):
         """测试手动关闭消息：显示10秒但在2秒后通过代码关闭"""
@@ -163,6 +194,23 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            Text(text="7  请求态：Message.loading + key 原地更新", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="loading() 返回的条目用 key 更新为 success/error（不新增条目）；按钮 loading 期间禁用点击", color="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="提交订单", type="primary", loading=loading, on_click=lambda e: submit(e)),
+                    SizedBox(width=10),
+                    Button(
+                        text="提交订单（失败）",
+                        variant="filled",
+                        loading=loading,
+                        on_click=lambda e: submit(e, fail=True),
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
             Divider(),
             SizedBox(height=10),
             Text(text="💡 提示：消息显示在窗口顶部中央，最多同时显示5条", color="info", font_size=12),
@@ -196,6 +244,7 @@ if __name__ == "__main__":
     print("  5. 自定义时长 + 关闭按钮 - 同时使用两个特性")
     print("  6. 代码手动关闭 - 通过 close() / close_message(msg_id) 手动关闭")
     print("  7. 超长文本与换行 - 支持 \\n 换行和自动换行")
+    print("  8. 请求态 - Message.loading + key 更新为 success/error，Button.loading 防重复提交")
     print()
     print("=" * 70)
     print()

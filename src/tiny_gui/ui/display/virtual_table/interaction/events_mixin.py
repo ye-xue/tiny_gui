@@ -150,6 +150,9 @@ class VirtualTableEventsMixin:
     def _handle_mouse_down(self: Any, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        # loading 遮罩期间数据区交互（选择 / 排序 / 拖拽 / 编辑）全部挂起
+        if self._loading:
+            return
 
         # 编辑模式下：点击编辑器区域由 Input 自身处理；点击别处先提交再走选择 /
         # 表头排序 / 列宽拖拽，避免编辑态悬挂（VT11）。
@@ -207,6 +210,24 @@ class VirtualTableEventsMixin:
         total = self._get_total_row_count()
         if row_idx < 0 or row_idx >= total:
             return
+
+        clicked_row_data = self._get_row_data(row_idx)
+        if clicked_row_data is None:
+            return
+
+        # 展开行：首列左侧三角热区（x < 14）切换展开
+        if getattr(self, "_expandable", False) and getattr(self, "_expand_on_row_click", True) and local_x < 14:
+            self.toggle_row_expand_at(row_idx)
+            event.stop_propagation()
+            return
+
+        # on_row 行事件（AntD 风格：返回 {"on_click": fn, ...}）
+        row_handlers = self._row_event_handlers(clicked_row_data, row_idx)
+        if "on_click" in row_handlers:
+            try:
+                row_handlers["on_click"](event)
+            except Exception:
+                pass
 
         # 设置焦点单元格
         if clicked_col >= 0:
@@ -318,6 +339,8 @@ class VirtualTableEventsMixin:
 
     def _handle_double_click(self: Any, event):
         """双击进入编辑模式"""
+        if self._loading:
+            return
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
@@ -340,10 +363,21 @@ class VirtualTableEventsMixin:
         if row_idx < 0 or row_idx >= total:
             return
 
+        row_data = self._get_row_data(row_idx)
+        if row_data is not None:
+            handlers = self._row_event_handlers(row_data, row_idx)
+            if "on_double_click" in handlers:
+                try:
+                    handlers["on_double_click"](event)
+                except Exception:
+                    pass
+
         self._start_editing(row_idx, clicked_col)
 
     def _handle_key_down(self: Any, event):
         """键盘事件处理：编辑、导航、复制粘贴、撤销重做"""
+        if self._loading:
+            return
         if not hasattr(event, "key") or not event.key:
             return
 
@@ -713,7 +747,13 @@ class VirtualTableEventsMixin:
     def _update_scroll_thumbs(self: "VirtualTableHost"):
         """轻量级更新滚动条滑块位置（避免 request_layout 的开销）"""
         if self.scrollbar and self.max_scroll > 0:
-            viewport_body_height = self.height - self._header_height - self._h_scrollbar_height - self._summary_height
+            viewport_body_height = (
+                self.height
+                - self._header_height
+                - self._h_scrollbar_height
+                - self._summary_height
+                - self._pagination_height
+            )
             self.scrollbar.update_scroll_state(
                 self.scroll_offset, self.max_scroll, viewport_body_height, self._content_size
             )
@@ -748,6 +788,14 @@ class VirtualTableEventsMixin:
     def find_component_at(self: "VirtualTableHost", x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
             return None
+
+        # 分页栏是独立交互组件（页码 hover / 点击由 Pagination 自身处理）
+        pagination = getattr(self, "_pagination_widget", None)
+        if pagination is not None and pagination.visible:
+            px = x - pagination.offset_x
+            py = y - pagination.offset_y
+            if pagination.contains_point(px, py):
+                return pagination
 
         if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
             child_x = x - self.scrollbar.offset_x

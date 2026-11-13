@@ -679,6 +679,71 @@ def create_demo_window():
         {"name": "郑十", "age": 26, "city": "南京", "score": 89, "grade": "B"},
     ]
 
+    # ===== 分页 + loading 示例 =====
+    paged_columns = [
+        TableColumn(data_index="name", title="员工"),
+        TableColumn(data_index="department", title="部门"),
+        TableColumn(data_index="score", title="绩效", align=TableColumnAlign.CENTER, sorter=True),
+    ]
+    paged_data = [
+        {
+            "name": f"员工{i + 1:02d}",
+            "department": ["研发", "设计", "运营", "市场"][i % 4],
+            "score": 60 + (i * 7) % 40,
+        }
+        for i in range(23)
+    ]
+    paged_table = Table(
+        columns=paged_columns,
+        data_source=paged_data,
+        pagination={"current": 1, "page_size": 5},
+        row_height=38,
+        header_height=40,
+    )
+    loading_table = Table(
+        columns=paged_columns,
+        data_source=paged_data[:6],
+        loading=True,
+        row_height=38,
+        header_height=40,
+    )
+    p1_columns = [
+        TableColumn(data_index="name", title="员工"),
+        TableColumn(data_index="department", title="部门"),
+        TableColumn(data_index="score", title="绩效", align=TableColumnAlign.CENTER, sorter=True),
+        TableColumn(data_index="level", title="等级", align=TableColumnAlign.CENTER),
+    ]
+    p1_data = [
+        {
+            "key": str(i),
+            "name": f"员工{i + 1:02d}",
+            "department": ["研发", "设计", "运营", "市场"][i % 4],
+            "score": 60 + (i * 7) % 40,
+            "level": "A" if (60 + (i * 7) % 40) >= 85 else "B",
+        }
+        for i in range(10)
+    ]
+    p1_table = Table(
+        columns=p1_columns,
+        data_source=p1_data,
+        size="small",
+        expandable=True,
+        expand_render=lambda record, index: Container(
+            padding=12,
+            color=Color.from_hex("#F6FFED"),
+            child=Text(
+                text=f"{record['name']} 的详情：部门 {record['department']}，绩效 {record['score']} 分",
+                font_size=12,
+                color="success",
+            ),
+        ),
+        expand_height=48,
+        row_class_name=lambda record, index: {"bg_color": "#FFF7E6"} if record["level"] == "A" else None,
+        on_row=lambda record, index: {"on_click": lambda event: print(f"onRow click: {record['name']}")},
+        right_frozen_col_count=1,
+        on_change=lambda pagination, filters, sorter, extra: print(f"table change: {extra}"),
+    )
+
     # ===== 构建界面 =====
     content = Column(
         children=[
@@ -982,6 +1047,59 @@ def create_demo_window():
             ),
             SizedBox(height=6),
             Text(text="500行数据仅通过 row_builder 按需构建, 内存占用极低", color="info", font_size=12),
+            Divider(),
+            SizedBox(height=10),
+            # ===== 13. 分页 =====
+            Text(text="13  分页 pagination（与虚拟滚动共存）", font_size=18, strong=True),
+            SizedBox(height=8),
+            Text(text="pagination={current, page_size, total}；翻页沿用 on_change(pagination, filters, sorter, extra)", color="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=360,
+                color=Color.from_hex("#FFFFFF"),
+                border_radius=8,
+                border_color=Color.from_hex("#DCDFE6"),
+                border_width=1,
+                child=paged_table,
+            ),
+            SizedBox(height=10),
+            # ===== 14. loading =====
+            Text(text="14  loading 遮罩", font_size=18, strong=True),
+            SizedBox(height=8),
+            Text(text="loading=True 显示半透明遮罩 + 呼吸指示器；数据区交互挂起，分页栏保持可交互", color="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=280,
+                color=Color.from_hex("#FFFFFF"),
+                border_radius=8,
+                border_color=Color.from_hex("#DCDFE6"),
+                border_width=1,
+                child=loading_table,
+            ),
+            SizedBox(height=8),
+            Button(
+                text="切换 loading",
+                on_click=lambda e: setattr(loading_table, "loading", not loading_table.loading),
+            ),
+            Divider(),
+            SizedBox(height=10),
+            # ===== 15. 展开行 + 行样式 + 右侧冻结 =====
+            Text(text="15  展开行 + 行样式 + 右侧冻结 + size", font_size=18, strong=True),
+            SizedBox(height=8),
+            Text(
+                text="点击首列左侧三角展开详情；row_class_name 高亮 A 级行；最后一列冻结在右侧；size=small 紧凑密度",
+                color="info",
+                font_size=12,
+            ),
+            SizedBox(height=10),
+            Container(
+                height=360,
+                color=Color.from_hex("#FFFFFF"),
+                border_radius=8,
+                border_color=Color.from_hex("#DCDFE6"),
+                border_width=1,
+                child=p1_table,
+            ),
         ],
         spacing=0,
     )
@@ -1055,6 +1173,12 @@ if __name__ == "__main__":
     print("  12. row_count + row_builder 延迟构建")
     print("     - row_count=500 row_builder 按需构建")
     print("     - 超大数据集虚拟滚动")
+    print()
+    print("  13. 分页 pagination")
+    print("     - current / page_size / total，与虚拟滚动共存")
+    print()
+    print("  14. loading 遮罩")
+    print("     - 半透明遮罩 + 呼吸指示器，分页栏保持可交互")
     print()
     print("=" * 60)
 

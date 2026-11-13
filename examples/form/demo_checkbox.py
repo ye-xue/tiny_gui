@@ -175,6 +175,20 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+            Text(text="options 数组快速构建", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="CheckboxGroup(options=[...])：字符串或 {label, value, checked, disabled} 字典", color="info", font_size=12),
+            SizedBox(height=12),
+            CheckboxGroup(value=["b"], options=["选项 A", "选项 B", "选项 C"]),
+            SizedBox(height=12),
+            CheckboxGroup(
+                options=[
+                    {"label": "已选中", "value": "checked", "checked": True},
+                    {"label": "普通", "value": "normal"},
+                    {"label": "禁用", "value": "disabled", "disabled": True},
+                ]
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )

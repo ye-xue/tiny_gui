@@ -3,14 +3,18 @@ Image 图片组件
 支持从文件路径或字节流加载图片，支持多种填充模式
 """
 
-from typing import Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Rect
+from ...core.events import EventType
+from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ImageFit
+from ..layouts import Column, Row, Wrap
 
 
 class Image(Component):
@@ -45,6 +49,61 @@ class Image(Component):
     # src/opacity 保留手写 property：src 含自然尺寸缓存清理，opacity 含 0~1 钳制
     _src: Optional[Union[str, bytes]]
     _opacity: float
+    _fallback_src: Optional[Union[str, bytes]]
+    _fallback_component: Optional[Component]
+    _on_error: Optional[Callable]
+    _load_failed: bool
+    _error_reported: bool
+    _preview: bool
+    _preview_hovered: bool
+    _natural_width: float
+    _natural_height: float
+    _natural_src: Optional[Union[str, bytes]]
+
+    @property
+    def preview(self) -> bool:
+        """点击是否打开图片预览（全屏遮罩 + 关闭按钮）。"""
+        return self._preview
+
+    @preview.setter
+    def preview(self, value: bool):
+        value = bool(value)
+        if self._preview == value:
+            return
+        self._preview = value
+        self.request_repaint()
+
+    @property
+    def fallback(self) -> Optional[Union[str, bytes, Component]]:
+        """加载失败回退（图片路径/字节流或 Component）。"""
+        if self._fallback_component is not None:
+            return self._fallback_component
+        return self._fallback_src
+
+    @fallback.setter
+    def fallback(self, value: Optional[Union[str, bytes, Component]]):
+        if value is not None and not isinstance(value, (str, bytes, Component)):
+            raise TypeError(f"Image.fallback 必须是路径/字节流/Component，收到 {type(value).__name__}")
+        old_component = self._fallback_component
+        if old_component is not None:
+            self.remove_child(old_component)
+        if isinstance(value, Component):
+            self._fallback_component = value
+            self._fallback_src = None
+            self.add_child(value)
+        else:
+            self._fallback_component = None
+            self._fallback_src = value
+        self._natural_src = None
+        self.request_layout()
+
+    @property
+    def on_error(self) -> Optional[Callable]:
+        return self._on_error
+
+    @on_error.setter
+    def on_error(self, value: Optional[Callable]):
+        self._on_error = value
 
     @property
     def src(self):
@@ -56,6 +115,8 @@ class Image(Component):
         self._natural_width = 0.0
         self._natural_height = 0.0
         self._natural_src = None
+        self._load_failed = False
+        self._error_reported = False
         self.request_layout()
 
     @property
@@ -83,6 +144,9 @@ class Image(Component):
         opacity: float = 1.0,
         radius: float = 0,
         placeholder_color: Optional[Color] = None,
+        preview: bool = False,
+        fallback: Optional[Union[str, bytes, Component]] = None,
+        on_error: Optional[Callable] = None,
         **kwargs,
     ):
         """
@@ -94,10 +158,31 @@ class Image(Component):
             opacity: 透明度（0.0 ~ 1.0）
             radius: 圆角半径
             placeholder_color: 无图片时的占位颜色（None 时使用主题 bg_layout）
+            preview: 点击是否打开图片预览
+            fallback: 加载失败回退（图片路径/字节流或 Component）
+            on_error: 加载失败回调（接收 src）
         """
         super().__init__(**kwargs)
 
+        self._fallback_src = None
+        self._fallback_component = None
+        self._on_error = None
+        self._load_failed = False
+        self._error_reported = False
+        self._preview = False
+        self._preview_hovered = False
+        self._natural_width = 0.0
+        self._natural_height = 0.0
+        self._natural_src = None
+
         self.src = src
+        self._on_error = on_error
+        self.preview = preview
+        if fallback is not None:
+            self.fallback = fallback
+        self.on(EventType.MOUSE_CLICK, self._handle_preview_click)
+        self.on(EventType.MOUSE_ENTER, self._handle_preview_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_preview_leave)
         self.fit = self.convert_enum(fit, ImageFit)
         self.opacity = opacity
         self.radius = radius
@@ -118,13 +203,31 @@ class Image(Component):
         renderer = self.renderer
         if renderer is None:
             return
+        self._natural_src = self._src
         try:
             measured = renderer.measure_image(self._src)
         except Exception:
-            return
+            measured = None
         if measured and measured[0] > 0 and measured[1] > 0:
             self._natural_width, self._natural_height = measured
-        self._natural_src = self._src
+            self._load_failed = False
+            return
+        # 加载失败：回退占位/fallback，并回调一次 on_error
+        self._load_failed = True
+        if not self._error_reported:
+            self._error_reported = True
+            if self._on_error is not None:
+                try:
+                    self._on_error(self._src)
+                except Exception:
+                    logger.exception("[Image] on_error 回调异常")
+        if self._fallback_src is not None:
+            try:
+                fb = renderer.measure_image(self._fallback_src)
+                if fb and fb[0] > 0 and fb[1] > 0:
+                    self._natural_width, self._natural_height = fb
+            except Exception:
+                pass
 
     def get_preferred_size(self) -> Tuple[float, float]:
         self._ensure_natural_size()
@@ -149,15 +252,30 @@ class Image(Component):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        if self._load_failed and self._fallback_component is not None:
+            self._fallback_component.layout(BoxConstraints.tight(self.width, self.height))
+            self._fallback_component.set_bounds_internal(0, 0, self.width, self.height)
         return (self.width, self.height)
 
+    def _active_src(self) -> Optional[Union[str, bytes]]:
+        if self._src and not self._load_failed:
+            return self._src
+        if self._load_failed and self._fallback_src is not None:
+            return self._fallback_src
+        return None
+
     def render(self, context: IGraphicsContext):
-        if not self._src:
-            self._render_placeholder(context)
-        elif self.radius > 0:
-            self._render_with_radius(context)
+        active = self._active_src()
+        if active is None:
+            if self._load_failed and self._fallback_component is not None:
+                self._fallback_component.paint(context)
+            else:
+                self._render_placeholder(context)
+            return
+        if self.radius > 0:
+            self._render_with_radius(context, active)
         else:
-            self._render_image(context)
+            self._render_image(context, active)
 
     def _render_placeholder(self, context: IGraphicsContext):
         rect = Rect(0, 0, self.width, self.height)
@@ -185,17 +303,33 @@ class Image(Component):
         dw, dh = nw * scale, nh * scale
         return Rect((w - dw) / 2, (h - dh) / 2, dw, dh)
 
-    def _render_image(self, context: IGraphicsContext):
+    def _render_image(self, context: IGraphicsContext, src: Union[str, bytes]):
         rect = self._image_draw_rect()
         needs_clip = rect.x < 0 or rect.y < 0 or rect.x + rect.width > self.width or rect.y + rect.height > self.height
         if needs_clip:
             context.save_clip()
             context.clip_rect(0, 0, self.width, self.height)
-        context.draw_image(self._src, rect, opacity=self.opacity)
+        context.draw_image(src, rect, opacity=self.opacity)
         if needs_clip:
             context.restore_clip()
 
-    def _render_with_radius(self, context: IGraphicsContext):
+    def _handle_preview_click(self, event):
+        if not self._preview or not self.visible:
+            return
+        sources = [self._src] if self._src and not self._load_failed else ([self._fallback_src] if self._fallback_src else [])
+        if not sources:
+            return
+        _show_image_preview(self.get_root_window(), sources, 0)
+
+    def _handle_preview_enter(self, event):
+        if self._preview and self._active_src() is not None:
+            self.set_cursor(CursorType.HAND)
+
+    def _handle_preview_leave(self, event):
+        if self._preview:
+            self.set_cursor(CursorType.ARROW)
+
+    def _render_with_radius(self, context: IGraphicsContext, src: Union[str, bytes]):
         context.save_clip()
         path = context.create_path()
         r = self.radius
@@ -213,5 +347,136 @@ class Image(Component):
         path.close()
 
         context.clip_path(path)
-        context.draw_image(self._src, self._image_draw_rect(), opacity=self.opacity)
+        context.draw_image(src, self._image_draw_rect(), opacity=self.opacity)
         context.restore_clip()
+
+
+class PreviewGroup(Component):
+    """多图预览组：缩略图列表 + 全屏预览（上一张 / 下一张）。
+
+    用法::
+
+        PreviewGroup(sources=["a.png", "b.png"], width=120, height=90)
+    """
+
+    def __init__(
+        self,
+        sources: Optional[List[Union[str, bytes]]] = None,
+        width: float = 120,
+        height: float = 90,
+        spacing: int = 8,
+        key=None,
+    ):
+        super().__init__(key=key)
+        self._sources = list(sources or [])
+        self._thumb_width = width
+        self._thumb_height = height
+        self._spacing = int(spacing)
+        self._root: Optional[Component] = None
+        self._rebuild()
+
+    @property
+    def sources(self) -> List[Union[str, bytes]]:
+        return list(self._sources)
+
+    @sources.setter
+    def sources(self, value: Optional[List[Union[str, bytes]]]):
+        self._sources = list(value or [])
+        self._rebuild()
+
+    def _rebuild(self):
+        old = self._root
+        thumbs: List[Component] = []
+        for index, src in enumerate(self._sources):
+            thumb = Image(
+                src=src,
+                width=self._thumb_width,
+                height=self._thumb_height,
+                fit="cover",
+                radius=4,
+            )
+            thumb.on(EventType.MOUSE_CLICK, self._thumb_handler(index))
+            thumbs.append(thumb)
+        self._root = Wrap(children=thumbs, spacing=self._spacing, run_spacing=self._spacing)
+        if old is not None and old in self._children:
+            self.replace_child(old, self._root)
+        else:
+            self.add_child(self._root)
+        self.request_layout()
+
+    def _thumb_handler(self, index: int):
+        def handler(event):
+            self._open(index)
+
+        return handler
+
+    def _open(self, index: int):
+        _show_image_preview(self.get_root_window(), self._sources, index)
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return self._root.get_preferred_size() if self._root is not None else (0.0, 0.0)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        if self._root is None:
+            return (0.0, 0.0)
+        width, height = self._root.layout(constraints)
+        self._root.set_bounds_internal(0, 0, width, height)
+        self.width, self.height = constraints.constrain(width, height)
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        if self._root is not None:
+            self._root.paint(context)
+
+
+def _show_image_preview(window, sources: List[Union[str, bytes]], start_index: int = 0) -> None:
+    """打开全屏图片预览（ModalMask + 上一张/下一张 + 关闭）。"""
+    if window is None or not sources:
+        return
+    from .button import Button
+    from .text import Text
+
+    max_width = max(200.0, float(window.width) * 0.75)
+    max_height = max(150.0, float(window.height) * 0.75)
+    state = {"index": max(0, min(start_index, len(sources) - 1))}
+
+    image = Image(src=sources[state["index"]], width=max_width, height=max_height, fit="contain")
+    counter = Text(text=f"{state['index'] + 1} / {len(sources)}", color=Color(255, 255, 255))
+
+    def apply(index: int):
+        state["index"] = max(0, min(index, len(sources) - 1))
+        image.src = sources[state["index"]]
+        counter.text = f"{state['index'] + 1} / {len(sources)}"
+        prev_btn.disabled = state["index"] == 0
+        next_btn.disabled = state["index"] == len(sources) - 1
+
+    prev_btn = Button(text="‹", variant="text", on_click=lambda e: apply(state["index"] - 1))
+    next_btn = Button(text="›", variant="text", on_click=lambda e: apply(state["index"] + 1))
+    handle_holder: dict = {}
+    close_btn = Button(
+        text="✕",
+        variant="text",
+        on_click=lambda e: handle_holder["handle"].close() if handle_holder.get("handle") else None,
+    )
+    viewer = Column(
+        children=[
+            Row(
+                children=[prev_btn, image, next_btn],
+                spacing=8,
+                main_axis_align="center",
+                cross_axis_align="center",
+            ),
+            Row(children=[counter, close_btn], spacing=16, main_axis_align="center"),
+        ],
+        spacing=8,
+        cross_axis_align="center",
+    )
+    if len(sources) == 1:
+        prev_btn.visible = False
+        next_btn.visible = False
+    else:
+        prev_btn.disabled = state["index"] == 0
+        next_btn.disabled = state["index"] == len(sources) - 1
+
+    handle = window.modal_mask.show(child=viewer, mask_closable=True, mask_opacity=0.85)
+    handle_holder["handle"] = handle

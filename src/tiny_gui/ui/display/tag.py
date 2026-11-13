@@ -46,6 +46,8 @@ class Tag(Component):
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
     close_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    checkable = reactive_attr(default=False, invalidates="repaint")
+    checked = reactive_attr(default=False, invalidates="repaint")
 
     # closable 保留手写 property：setter 含关闭图标条件构造的特殊逻辑
     _closable: bool
@@ -119,6 +121,9 @@ class Tag(Component):
         padding_x: Optional[int] = None,
         height: Optional[int] = None,
         close_size: Optional[int] = None,
+        checkable: bool = False,
+        checked: bool = False,
+        on_change: Optional[Callable[[bool], None]] = None,
         **kwargs,
     ):
         """
@@ -147,6 +152,7 @@ class Tag(Component):
         self._close_rect: Tuple[float, float, float, float] = (0, 0, 0, 0)
         self._close_pressed = False
         self._close_hovered = False
+        self._on_change = on_change
 
         # property 参数走 descriptor setter（close_size 先于 closable：closable setter 依赖它）
         self.close_size = close_size
@@ -160,9 +166,12 @@ class Tag(Component):
         self.preferred_height = height
         self.color = color
 
+        self.checkable = checkable
+        self.checked = checked
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_CLICK, self._handle_check_click)
 
     @property
     def effective_close_size(self) -> int:
@@ -264,6 +273,13 @@ class Tag(Component):
 
         return (self.width, self.height)
 
+    def _handle_check_click(self, event):
+        if not self.checkable:
+            return
+        self.checked = not self.checked
+        if self._on_change is not None:
+            self._on_change(self.checked)
+
     def _get_close_hover_bg(self) -> Color:
         """关闭钮悬停圆底（light/plain 为类型色，dark 为深一档变体）。"""
         return tag_close_hover_bg(
@@ -279,6 +295,10 @@ class Tag(Component):
         border_color = colors["border"]
         text_color = self.effective_color
         theme = theme_manager.current_theme
+        if self.checkable and self.checked:
+            bg_color = theme.primary
+            border_color = theme.primary
+            text_color = theme.white
 
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
@@ -331,3 +351,10 @@ class Tag(Component):
                     )
                 self._close_icon.color = icon_color
                 self._close_icon.paint(context)
+
+
+class CheckableTag(Tag):
+    """可选中标签（对齐 Ant Design ``Tag.CheckableTag``）。"""
+
+    def __init__(self, text: str = "", checked: bool = False, on_change=None, **kwargs):
+        super().__init__(text=text, checked=checked, checkable=True, on_change=on_change, **kwargs)

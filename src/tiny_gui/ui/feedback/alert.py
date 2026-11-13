@@ -156,6 +156,8 @@ class Alert(Component):
         closable: bool = False,
         show_icon: bool = False,
         center: bool = False,
+        banner: bool = False,
+        action: Optional[Component] = None,
         on_close: Optional[Callable] = None,
         color: Optional[Color] = None,
         **kwargs,
@@ -168,6 +170,8 @@ class Alert(Component):
             closable: 是否显示关闭按钮
             show_icon: 是否显示图标（默认 False）
             center: 是否居中显示
+            banner: 横幅模式（无圆角/边框，铺满宽度）
+            action: 右侧操作组件
             on_close: 关闭回调，None 表示无回调
             color: 自定义图标/标题颜色（Color 对象），None 使用 type 默认颜色
         """
@@ -182,6 +186,8 @@ class Alert(Component):
         self._description = description
         self._closable = closable
         self._show_icon = show_icon
+        self._banner = bool(banner)
+        self._action = action
 
         # property 参数走 setter（descriptor 无重建副作用，可安全在 _rebuild 前赋值）
         self.color = color
@@ -239,6 +245,10 @@ class Alert(Component):
         )
         row_children.append(Expanded(child=content_column))
 
+        if self._action is not None:
+            row_children.append(SizedBox(width=theme.spacing_xs))
+            row_children.append(self._action)
+
         if self._closable:
             close_btn = Close(
                 size=theme.font_size_base,
@@ -261,8 +271,8 @@ class Alert(Component):
             padding=(padding["padding_h"], padding["padding_v"], padding["padding_h"], padding["padding_v"]),
             color=colors["bg"],
             border_color=colors["border"],
-            border_width=1,
-            border_radius=theme.border_radius_sm,
+            border_width=0 if self._banner else 1,
+            border_radius=0 if self._banner else theme.border_radius_sm,
         )
         if old_root is not None and old_root in self._children:
             # 运行期重建：旧 root 走卸载（on_unmount / 绑定清理），新 root 立即挂载

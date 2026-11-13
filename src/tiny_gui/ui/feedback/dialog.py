@@ -5,9 +5,13 @@ Modal 模态框组件（单组件模型，O4.1）
 ``"modal"`` 命名层里的条目（``layer=None`` 时内联渲染，无遮罩）。
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+import asyncio
+import inspect
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
+from ...core.background import run_in_background
 from ...core.events import EventType
+from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import modal_metrics
@@ -19,6 +23,9 @@ from ..enums import ButtonColor, MainAxisAlignment, MainAxisSize, ModalType
 from ..overlay.component import _AnimatedOverlayBase
 from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
 from ._type_style import icon_for_type
+
+#: footer 未显式传入（使用默认按钮组）
+_DEFAULT_FOOTER: Any = object()
 
 
 class Modal(_AnimatedOverlayBase):
@@ -68,6 +75,10 @@ class Modal(_AnimatedOverlayBase):
         ok_text: str = "确定",
         cancel_text: str = "取消",
         open: bool = False,
+        footer: Any = _DEFAULT_FOOTER,
+        ok_button_props: Optional[Dict[str, Any]] = None,
+        cancel_button_props: Optional[Dict[str, Any]] = None,
+        confirm_loading: bool = False,
         **kwargs,
     ):
         """
@@ -86,6 +97,11 @@ class Modal(_AnimatedOverlayBase):
             ok_text: 确认按钮文字
             cancel_text: 取消按钮文字
             open: 初始是否显示
+            footer: 自定义底部内容。缺省使用默认按钮组；``footer=None`` 隐藏底部；
+                传入 Component 则替换整个按钮组
+            ok_button_props: 确认按钮额外参数（如 disabled / loading / color）
+            cancel_button_props: 取消按钮额外参数
+            confirm_loading: 确认中 loading（确认按钮显示加载态，取消仍可用）
         """
         if "width" in kwargs:
             raise TypeError("Modal(width=...) 已移除，请改用 panel_width=...")
@@ -111,6 +127,14 @@ class Modal(_AnimatedOverlayBase):
         self._on_ok = on_ok
         self._on_cancel = on_cancel
         self._after_open_change = after_open_change
+        self._footer = footer
+        self._ok_button_props: Dict[str, Any] = dict(ok_button_props or {})
+        self._cancel_button_props: Dict[str, Any] = dict(cancel_button_props or {})
+        self._confirm_loading = bool(confirm_loading)
+        self._ok_pending = False
+        self._ok_generation = 0
+        self._ok_button = None
+        self._cancel_button = None
 
         self._modal_container = None
         self._modal_body = None
@@ -255,6 +279,57 @@ class Modal(_AnimatedOverlayBase):
     def after_open_change(self, value: Optional[Callable[[bool], None]]):
         self._after_open_change = value
 
+    @property
+    def footer(self) -> Optional[Component]:
+        """自定义 footer 组件（None = 隐藏底部 / 默认按钮组由构造缺省决定）。"""
+        return self._footer if isinstance(self._footer, Component) else None
+
+    @footer.setter
+    def footer(self, value: Optional[Component]):
+        if value is not None and not isinstance(value, Component):
+            raise TypeError(f"footer 必须是 Component 或 None，收到 {type(value).__name__}")
+        self._footer = value
+        self._rebuild_modal()
+
+    @property
+    def ok_button_props(self) -> Dict[str, Any]:
+        return dict(self._ok_button_props)
+
+    @ok_button_props.setter
+    def ok_button_props(self, value: Optional[Dict[str, Any]]):
+        props = dict(value or {})
+        if "on_click" in props:
+            raise ValueError("ok_button_props 不支持 on_click（确认语义由 Modal 管理）")
+        self._ok_button_props = props
+        self._rebuild_modal()
+
+    @property
+    def cancel_button_props(self) -> Dict[str, Any]:
+        return dict(self._cancel_button_props)
+
+    @cancel_button_props.setter
+    def cancel_button_props(self, value: Optional[Dict[str, Any]]):
+        props = dict(value or {})
+        if "on_click" in props:
+            raise ValueError("cancel_button_props 不支持 on_click（取消语义由 Modal 管理）")
+        self._cancel_button_props = props
+        self._rebuild_modal()
+
+    @property
+    def confirm_loading(self) -> bool:
+        """确认中 loading（确认按钮显示加载态；取消仍可用）。"""
+        return self._confirm_loading
+
+    @confirm_loading.setter
+    def confirm_loading(self, value: bool):
+        self._set_confirm_loading(bool(value))
+
+    def _set_confirm_loading(self, value: bool) -> None:
+        self._confirm_loading = value
+        button = self._ok_button
+        if button is not None:
+            button.loading = value
+
     def _build_modal_content(self):
         from ..display import Text
         from ..display.button import Button
@@ -296,40 +371,55 @@ class Modal(_AnimatedOverlayBase):
 
         children.append(SizedBox(height=16))
 
-        footer_children: List[Component] = []
+        self._ok_button = None
+        self._cancel_button = None
+        if self._footer is None:
+            pass  # footer=None：隐藏底部
+        elif isinstance(self._footer, Component):
+            custom_footer = self._footer
+            if custom_footer.parent is not None:
+                custom_footer.parent.detach_child(custom_footer)
+            children.append(custom_footer)
+        else:
+            footer_children: List[Component] = []
 
-        if self._type == ModalType.CONFIRM or self._on_cancel:
-            footer_children.append(
-                Button(
-                    text=self._cancel_text,
-                    on_click=self._handle_cancel,
-                )
+            if self._type == ModalType.CONFIRM or self._on_cancel:
+                cancel_kwargs: Dict[str, Any] = {
+                    "text": self._cancel_text,
+                    "on_click": self._handle_cancel,
+                }
+                cancel_kwargs.update(self._cancel_button_props)
+                self._cancel_button = Button(**cancel_kwargs)
+                footer_children.append(self._cancel_button)
+                footer_children.append(SizedBox(width=8))
+
+            btn_color = ButtonColor.PRIMARY
+            if self._type == ModalType.SUCCESS:
+                btn_color = ButtonColor.SUCCESS
+            elif self._type == ModalType.WARNING:
+                btn_color = ButtonColor.WARNING
+            elif self._type == ModalType.ERROR:
+                btn_color = ButtonColor.DANGER
+
+            ok_kwargs: Dict[str, Any] = {
+                "text": self._ok_text,
+                "color": btn_color,
+                "variant": "solid",
+                "on_click": self._handle_ok,
+            }
+            ok_kwargs.update(self._ok_button_props)
+            self._ok_button = Button(**ok_kwargs)
+            footer_children.append(self._ok_button)
+
+            footer = Row(
+                children=footer_children,
+                spacing=0,
+                main_axis_align=MainAxisAlignment.END,
             )
-            footer_children.append(SizedBox(width=8))
+            children.append(footer)
 
-        btn_color = ButtonColor.PRIMARY
-        if self._type == ModalType.SUCCESS:
-            btn_color = ButtonColor.SUCCESS
-        elif self._type == ModalType.WARNING:
-            btn_color = ButtonColor.WARNING
-        elif self._type == ModalType.ERROR:
-            btn_color = ButtonColor.DANGER
-
-        footer_children.append(
-            Button(
-                text=self._ok_text,
-                color=btn_color,
-                variant="solid",
-                on_click=self._handle_ok,
-            )
-        )
-
-        footer = Row(
-            children=footer_children,
-            spacing=0,
-            main_axis_align=MainAxisAlignment.END,
-        )
-        children.append(footer)
+        if self._ok_button is not None and self._confirm_loading:
+            self._ok_button.loading = True
 
         old_container = self._modal_container
         self._modal_body = Column(
@@ -386,15 +476,64 @@ class Modal(_AnimatedOverlayBase):
             self._after_open_change(is_open)
 
     def _handle_ok(self, event=None):
-        if self._on_ok:
-            self._on_ok(event)
+        """确认：同步回调后立即关闭；返回 awaitable 时挂起关闭并显示 confirmLoading。
+
+        异步期间重复点击被去重；失败（异常）时保持打开并复位 loading。
+        """
+        if self._ok_pending or self._confirm_loading:
+            return
+        if self._on_ok is None:
+            self.hide()
+            return
+        result = self._on_ok(event)
+        if inspect.isawaitable(result):
+            self._start_async_ok(result)
+            return
         self.hide()
+
+    def _start_async_ok(self, awaitable: Any) -> None:
+        self._ok_pending = True
+        self._set_confirm_loading(True)
+        generation = self._ok_generation
+
+        def done(_result: Any) -> None:
+            self._finish_async_ok(generation, success=True)
+
+        def failed(exc: BaseException) -> None:
+            logger.error("[Modal] on_ok 异步确认失败: %s", exc)
+            self._finish_async_ok(generation, success=False)
+
+        window = self.get_root_window()
+        loop = getattr(window, "event_loop", None) if window is not None else None
+
+        def worker() -> Any:
+            return asyncio.run(awaitable)
+
+        if loop is None:
+            try:
+                done(asyncio.run(awaitable))
+            except Exception as exc:  # noqa: BLE001 - 异步校验/确认失败统一保持打开
+                failed(exc)
+            return
+        run_in_background(worker, on_complete=done, on_error=failed, event_loop=loop)
+
+    def _finish_async_ok(self, generation: int, success: bool) -> None:
+        if generation != self._ok_generation:
+            return  # 已取消 / 已重新打开：忽略过期完成
+        self._ok_pending = False
+        self._set_confirm_loading(False)
+        if success and self._visible:
+            self.hide()
 
     def _handle_cancel(self, event=None):
         if self._on_cancel:
             self._on_cancel(event)
         if event is not None and event.is_handled:
             return
+        # 取消始终可用：使挂起中的异步确认失效
+        self._ok_generation += 1
+        self._ok_pending = False
+        self._set_confirm_loading(False)
         if self._visible:
             self.hide()
 

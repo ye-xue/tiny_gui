@@ -69,6 +69,8 @@ class VirtualTableFilterMixin:
             if self._filter_states and self._row_count > 0 and self._row_builder is not None:
                 logger.warning("筛选在 row_builder 模式下不可用（数据按需构建，无法预筛选）")
             self._filtered_indices = None
+            # 分页切片基于筛选结果，筛选变化后必须重建
+            self._rebuild_page_indices()
             # 无筛选态也属于「显示顺序变化」，行高缓存必须失效（VT8）
             self._invalidate_row_heights()
             self._clamp_focused_cell()  # VT12：显示行数变化后钳制焦点
@@ -107,6 +109,8 @@ class VirtualTableFilterMixin:
                 display_indices.append(data_idx)
 
         self._filtered_indices = display_indices
+        # 分页切片基于筛选结果，筛选变化后必须重建
+        self._rebuild_page_indices()
         # 显示顺序/行数变化，按显示行计算的行高缓存必须失效
         self._invalidate_row_heights()
         self._clamp_focused_cell()  # VT12：筛选结果变化后钳制焦点

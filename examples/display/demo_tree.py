@@ -5,11 +5,18 @@ Tree 树形控件组件完整功能演示
 展示基础树、展开折叠、节点选中等效果
 """
 
-from tiny_gui.ui import Column, ListView, SizedBox, Text, Tree, TreeNode, Window
+import asyncio
+
+from tiny_gui.ui import Column, Container, ListView, SizedBox, Text, Tree, TreeNode, Window
 
 
 def N(title, children=None, disabled=False):
     return TreeNode(title, key=title, children=children, disabled=disabled)
+
+
+async def _load_remote_children(node):
+    await asyncio.sleep(0.4)
+    return [N("远程子项 A"), N("远程子项 B")]
 
 
 def create_demo_window():
@@ -118,6 +125,37 @@ def create_demo_window():
                     ),
                     N("package.json"),
                 ],
+            ),
+            SizedBox(height=30),
+            Text(text="5  勾选 + 搜索（checkable / show_search）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="父子联动勾选（父节点半选），搜索时保留匹配节点的祖先路径", color="info", font_size=12),
+            SizedBox(height=12),
+            Container(
+                height=240,
+                child=Tree(
+                    checkable=True,
+                    show_search=True,
+                    expanded_keys=["水果"],
+                    tree_data=[
+                        N("水果", children=[N("苹果"), N("香蕉"), N("橘子")]),
+                        N("蔬菜", children=[N("白菜"), N("萝卜")]),
+                    ],
+                    on_check=lambda keys, info: print(f"勾选: {keys}"),
+                ),
+            ),
+            SizedBox(height=30),
+            Text(text="6  异步加载（load_data）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="首次展开无子节点的条目时调用 load_data（支持返回列表或 awaitable）", color="info", font_size=12),
+            SizedBox(height=12),
+            Container(
+                height=200,
+                child=Tree(
+                    tree_data=[N("远程数据"), N("本地数据", children=[N("子项")])],
+                    load_data=_load_remote_children,
+                    expanded_keys=["本地数据"],
+                ),
             ),
             SizedBox(height=30),
         ],

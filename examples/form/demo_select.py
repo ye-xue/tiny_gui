@@ -5,7 +5,39 @@ Select 下拉选择组件完整功能演示
 展示基础选择、禁用选项、占位文本、不同尺寸等效果
 """
 
-from tiny_gui.ui import Column, ComponentSize, ListView, Row, Select, SelectOption, SizedBox, Text, Window
+from tiny_gui import create_signal
+from tiny_gui.ui import Button, Column, ComponentSize, ListView, Row, Select, SelectOption, SizedBox, Text, Window
+
+
+def _build_remote_select(remote_users):
+    user_select = Select(options=[], show_search=True, placeholder="输入姓名搜索")
+
+    def search(query: str):
+        matched = [name for name in remote_users if query.lower() in name.lower()]
+        user_select.options = [SelectOption(name, name) for name in matched] if query else []
+
+    user_select.on_search = search
+    return user_select
+
+
+def _build_controlled_select():
+    open_state, set_open = create_signal(False)
+    select = Select(
+        options=[{"label": '选项 A', "value": 'a'}, {"label": '选项 B', "value": 'b'}],
+        open=open_state,
+        on_open_change=set_open,
+        placeholder="受控开关",
+    )
+    return Row(
+        children=[
+            select,
+            SizedBox(width=12),
+            Button(text="打开", on_click=lambda e: set_open(True)),
+            SizedBox(width=8),
+            Button(text="关闭", on_click=lambda e: set_open(False)),
+        ],
+        spacing=0,
+    )
 
 
 def create_demo_window():
@@ -177,6 +209,85 @@ def create_demo_window():
                 placeholder="悬停查看完整文本",
             ),
             SizedBox(height=30),
+            Text(text="10  多选（mode=\"multiple\"）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="选中值以标签展示；再次点击选项取消选中；退格删除最后一个标签；max_tag_count 限制标签数", color="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=[{"label": '苹果', "value": 'apple'}, {"label": '香蕉', "value": 'banana'}, {"label": '橘子', "value": 'orange'}, {"label": '西瓜', "value": 'watermelon'}, {"label": '草莓', "value": 'strawberry'}],
+                value=["apple", "banana"],
+                mode="multiple",
+                placeholder="请选择水果（可多选）",
+                max_tag_count=3,
+                allow_clear=True,
+            ),
+            SizedBox(height=30),
+            Text(text="11  标签模式（mode=\"tags\"，可搜索创建）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="输入关键字后回车创建新标签；已有选项直接选择", color="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=[{"label": 'Python', "value": 'Python'}, {"label": 'Rust', "value": 'Rust'}, {"label": 'Go', "value": 'Go'}],
+                mode="tags",
+                show_search=True,
+                allow_clear=True,
+                placeholder="选择或输入标签",
+            ),
+            SizedBox(height=30),
+            Text(text="12  单选清空（allow_clear）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="有值时悬停显示清空按钮", color="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=[{"label": '选项 A', "value": 'a'}, {"label": '选项 B', "value": 'b'}],
+                value="a",
+                allow_clear=True,
+            ),
+            SizedBox(height=30),
+            Text(text="13  选项分组（group）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="同一 group 的连续选项自动插入不可选组标题；键盘导航自动跳过", color="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=[
+                    {"label": '苹果', "value": 'apple', "group": "水果"},
+                    {"label": '香蕉', "value": 'banana', "group": "水果"},
+                    {"label": '白菜', "value": 'cabbage', "group": "蔬菜"},
+                    {"label": '萝卜', "value": 'radish', "group": "蔬菜"},
+                ],
+                placeholder="按分组选择",
+            ),
+            SizedBox(height=30),
+            Text(text="14  远程搜索（on_search）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="输入关键字后 250ms 防抖触发 on_search，外部更新 options", color="info", font_size=12),
+            SizedBox(height=15),
+            _build_remote_select(remote_users=[f"用户{i:02d}" for i in range(1, 21)]),
+            SizedBox(height=30),
+            Text(text="15  自定义选项渲染（render_option）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="render_option(option, selected) 返回任意组件", color="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=[{"label": '标准版', "value": 'basic'}, {"label": '专业版', "value": 'pro'}, {"label": '企业版', "value": 'enterprise'}],
+                placeholder="选择版本",
+                render_option=lambda option, selected: Row(
+                    children=[
+                        Text(text="★" if selected else "·", color="primary" if selected else "info"),
+                        SizedBox(width=6),
+                        Text(text=option.label),
+                    ],
+                    spacing=0,
+                    main_axis_size="min",
+                ),
+            ),
+            SizedBox(height=30),
+            Text(text="16  受控 open", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="open=signal + on_open_change：开合由外部状态驱动", color="info", font_size=12),
+            SizedBox(height=15),
+            _build_controlled_select(),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -207,6 +318,9 @@ if __name__ == "__main__":
     print("  7. 禁用状态 - disabled=True 整体禁用")
     print("  8. 长列表滚动选择 - 滚动条 / 滚轮 / 键盘上下键")
     print("  9. 长文本选项 - 省略号截断 + 悬停显示完整文本")
+    print(" 10. 多选 mode=multiple - 标签展示 / 退格删除 / max_tag_count")
+    print(" 11. 标签模式 mode=tags - 搜索并回车创建标签")
+    print(" 12. 单选清空 allow_clear")
     print()
     print("=" * 70)
     print()

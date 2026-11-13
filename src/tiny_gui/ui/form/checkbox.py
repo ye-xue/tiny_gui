@@ -73,6 +73,7 @@ class CheckboxGroup(Column):
         color: Optional[Color] = None,
         show_select_all: bool = False,
         select_all_label: str = "全选",
+        options: Optional[List[Union[str, dict]]] = None,
         spacing: int = 8,
         children: Optional[List[Component]] = None,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
@@ -97,7 +98,14 @@ class CheckboxGroup(Column):
         self._group_value = list(value) if value is not None else []
         self._select_all = None
 
-        all_children: List[Component] = list(children) if children else []
+        all_children: List[Component] = self._options_to_checkboxes(options)
+        if children:
+            all_children.extend(children)
+        if value is None:
+            # options / children 的 checked=True 作为组的初始值
+            derived = [child.value for child in all_children if isinstance(child, Checkbox) and child.checked]
+            if derived:
+                self._group_value = derived
         if show_select_all:
             self._select_all = Checkbox(text=select_all_label, on_change=self._on_select_all_change)
             all_children.insert(0, self._select_all)
@@ -150,6 +158,33 @@ class CheckboxGroup(Column):
     def _emit_change(self):
         if self._on_change is not None:
             self._on_change(list(self._group_value))
+
+    @staticmethod
+    def _options_to_checkboxes(options: Optional[List[Union[str, dict]]]) -> List[Component]:
+        children: List[Component] = []
+        for option in options or []:
+            if isinstance(option, str):
+                children.append(Checkbox(text=option, value=option))
+            elif isinstance(option, dict):
+                unknown = set(option) - {"label", "value", "disabled", "checked"}
+                if unknown:
+                    raise ValueError(f"CheckboxGroup options 字典不支持键: {sorted(unknown)}")
+                if "label" not in option:
+                    raise ValueError("CheckboxGroup options 字典必须包含 'label'")
+                children.append(
+                    Checkbox(
+                        text=str(option["label"]),
+                        value=option.get("value", option["label"]),
+                        checked=bool(option.get("checked", False)),
+                        disabled=bool(option.get("disabled", False)),
+                    )
+                )
+            else:
+                raise TypeError(
+                    f"CheckboxGroup options 只接受 str 或 {{label, value, checked, disabled}} 字典，"
+                    f"收到 {type(option).__name__}"
+                )
+        return children
 
     @property
     def size(self) -> Optional[ComponentSize]:

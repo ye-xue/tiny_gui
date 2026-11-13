@@ -8,8 +8,11 @@ from ._time_panel import TimePanel
 from .checkbox import Checkbox, CheckboxGroup
 from .datepicker import DatePicker
 from .datetimepicker import DateTimePicker
+from .form import Form, FormInstance, FormItem, use_form
 from .input import Input
-from .radio import Radio, RadioGroup
+from .input_number import InputNumber
+from .radio import Radio, RadioButton, RadioGroup
+from .range_picker import RangePicker
 from .rate import Rate
 from .select import Select, SelectOption
 from .slider import Slider
@@ -18,16 +21,23 @@ from .timepicker import TimePicker
 from .transfer import Transfer, TransferItem
 
 __all__ = [
+    "Form",
+    "FormItem",
+    "FormInstance",
+    "use_form",
     "Input",
+    "InputNumber",
     "Checkbox",
     "CheckboxGroup",
     "Radio",
+    "RadioButton",
     "RadioGroup",
     "Switch",
     "Slider",
     "Select",
     "SelectOption",
     "DatePicker",
+    "RangePicker",
     "DateTimePicker",
     "TimePicker",
     "Calendar",

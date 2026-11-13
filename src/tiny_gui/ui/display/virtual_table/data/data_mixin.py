@@ -229,6 +229,7 @@ class VirtualTableDataMixin:
         """将显示行索引转换为实际数据索引（单一映射，只查一次表）
 
         映射来源（按优先级）：
+        - ``_page_indices``：分页切片（display -> 筛选/排序后位置）；
         - ``_filtered_indices``：有筛选时的最终 ``display -> data`` 映射
           （由 ``_apply_filter`` 在排序后的顺序上生成，已包含排序结果）；
         - ``_sorted_indices``：仅排序时的 ``display -> data`` 映射；
@@ -237,6 +238,11 @@ class VirtualTableDataMixin:
         严禁把筛选结果再喂给排序数组做二次查表：两者存的都是原始数据下标，
         级联会把显示行解析到完全无关的记录。
         """
+        page = getattr(self, "_page_indices", None)
+        if page is not None:
+            if not (0 <= display_index < len(page)):
+                return -1
+            display_index = page[display_index]
         indices = self._filtered_indices
         if indices is None:
             indices = self._sorted_indices
@@ -247,7 +253,10 @@ class VirtualTableDataMixin:
         return -1
 
     def _get_total_row_count(self: "VirtualTableHost") -> int:
-        """获取总行数（考虑筛选）"""
+        """获取总行数（考虑筛选与分页切片）"""
+        page = getattr(self, "_page_indices", None)
+        if page is not None:
+            return len(page)
         if self._filtered_indices is not None:
             return len(self._filtered_indices)
         return self._row_count

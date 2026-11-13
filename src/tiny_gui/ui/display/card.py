@@ -6,6 +6,7 @@ Card 卡片组件
 from typing import List, Optional, Tuple
 
 from ...core import Rect
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import Theme, theme_manager
 from ..attributes import reactive_attr
@@ -49,6 +50,72 @@ class Card(Component):
 
     # ── 声明式属性（reactive_attr）──
     shadow = reactive_attr(default=True, invalidates="repaint")
+    hoverable = reactive_attr(default=False, invalidates="repaint")
+    _loading: bool
+    _loading_view: Optional[Component]
+    _hovered: bool
+    _cover: Optional[Component]
+    _extra: Optional[Component]
+    _actions: List[Component]
+
+    @property
+    def loading(self) -> bool:
+        """loading 遮罩（半透明覆盖 + 旋转指示器）。"""
+        return self._loading
+
+    @loading.setter
+    def loading(self, value: bool):
+        value = bool(value)
+        if self._loading == value:
+            return
+        self._loading = value
+        if value:
+            self._ensure_loading_view()
+        if self._loading_view is not None:
+            self._loading_view.spinning = value  # type: ignore[attr-defined]
+        self.request_layout()
+
+    def _ensure_loading_view(self) -> Component:
+        if self._loading_view is None:
+            from ..feedback.loading import Spin
+
+            view = Spin(size=24)
+            self._loading_view = view
+            self.add_child(view)
+        return self._loading_view
+
+    @property
+    def extra(self) -> Optional[Component]:
+        """标题栏右侧额外内容。"""
+        return self._extra
+
+    @extra.setter
+    def extra(self, value: Optional[Component]):
+        if self._extra is value:
+            return
+        self._extra = value
+        self._rebuild()
+
+    @property
+    def cover(self) -> Optional[Component]:
+        """卡片封面（显示在标题上方）。"""
+        return self._cover
+
+    @cover.setter
+    def cover(self, value: Optional[Component]):
+        if self._cover is value:
+            return
+        self._cover = value
+        self._rebuild()
+
+    @property
+    def actions(self) -> List[Component]:
+        return list(self._actions)
+
+    @actions.setter
+    def actions(self, value: Optional[List[Component]]):
+        self._actions = list(value or [])
+        self._rebuild()
 
     # title/subtitle/padding/header_padding/border_radius 保留手写 property：setter 触发 _rebuild()
 
@@ -117,6 +184,12 @@ class Card(Component):
         padding: int = 16,
         header_padding: int = 16,
         border_radius: Optional[int] = None,
+        cover: Optional[Component] = None,
+        extra: Optional[Component] = None,
+        actions: Optional[List[Component]] = None,
+        children: Optional[List[Component]] = None,
+        hoverable: bool = False,
+        loading: bool = False,
         **kwargs,
     ):
         """
@@ -128,6 +201,12 @@ class Card(Component):
             padding: 内容区域内边距
             header_padding: 标题区域内边距
             border_radius: 边框圆角半径（None 时使用主题 border_radius）
+            cover: 封面组件（标题上方，撑满卡片宽度）
+            extra: 标题栏右侧额外内容
+            actions: 底部操作区组件列表
+            children: 内容子组件列表（与 child 二选一；children 纵向排列）
+            hoverable: 悬停时高亮边框
+            loading: loading 遮罩态
         """
         super().__init__(**kwargs)
 
@@ -142,10 +221,22 @@ class Card(Component):
         self._title_padding = header_padding
         self._border_radius = border_radius
         self._child = child
+        self._cover = cover
+        self._extra = extra
+        self._actions = list(actions or [])
+        self._content_children = list(children or [])
+        self._loading = False
+        self._loading_view = None
+        self._hovered = False
         # 当前子树烘焙时的主题实例（切主题后需重建，见 on_mount/_on_theme_changed）
         self._built_theme: Optional[Theme] = None
 
         self._build()
+        self.hoverable = hoverable
+        self.on(EventType.MOUSE_ENTER, self._handle_hover_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_hover_leave)
+        if loading:
+            self.loading = True
 
     def on_mount(self):
         """挂载时注册主题监听，并补建主题快照（构造后/卸载期间切主题也能生效）。"""
@@ -162,7 +253,10 @@ class Card(Component):
     def _build(self):
         column_children: List[Component] = []
 
-        if self._title or self._subtitle:
+        if self._cover is not None:
+            column_children.append(self._cover)
+
+        if self._title or self._subtitle or self._extra is not None:
             header_texts: List[Component] = []
             if self._title:
                 header_text = Text(text=self._title, font_size=theme_manager.current_theme.font_size_lg, strong=True)
@@ -171,14 +265,17 @@ class Card(Component):
                 sub_text = Text(text=self._subtitle, font_size=theme_manager.current_theme.font_size_sm)
                 header_texts.append(sub_text)
 
-            header_container = Container(
-                child=Column(
-                    children=header_texts,
-                    spacing=4,
-                    padding=0,
-                ),
-                padding=self._title_padding,
-            )
+            header_body: Component = Column(children=header_texts, spacing=4, padding=0)
+            if self._extra is not None:
+                from ..layouts import Expanded, Row
+
+                header_body = Row(
+                    children=[Expanded(child=header_body), self._extra],
+                    spacing=8,
+                    main_axis_size="max",
+                    cross_axis_align="center",
+                )
+            header_container = Container(child=header_body, padding=self._title_padding)
             column_children.append(header_container)
             column_children.append(Divider())
 
@@ -188,10 +285,37 @@ class Card(Component):
                 padding=self._padding,
             )
             column_children.append(content_container)
+        elif self._content_children:
+            content_container = Container(
+                child=Column(children=list(self._content_children), spacing=8, padding=0),
+                padding=self._padding,
+            )
+            column_children.append(content_container)
+
+        if self._actions:
+            from ..layouts import Row
+
+            column_children.append(Divider())
+            column_children.append(
+                Container(
+                    child=Row(
+                        children=list(self._actions),
+                        spacing=16,
+                        main_axis_align="center",
+                        main_axis_size="max",
+                    ),
+                    padding=8,
+                )
+            )
 
         old_root = self._root
         new_root = Container(
-            child=Column(children=column_children, spacing=0, padding=0),
+            child=Column(
+                children=column_children,
+                spacing=0,
+                padding=0,
+                cross_axis_align="stretch",
+            ),
             color=theme_manager.current_theme.bg_container,
             border_radius=self.effective_border_radius,
             border_color=theme_manager.current_theme.border_secondary,
@@ -210,6 +334,16 @@ class Card(Component):
         self._build()
         if self.is_mounted:
             self.request_layout()
+
+    def _handle_hover_enter(self, event):
+        if self.hoverable and not self._loading and not self._hovered:
+            self._hovered = True
+            self.request_repaint()
+
+    def _handle_hover_leave(self, event):
+        if self._hovered:
+            self._hovered = False
+            self.request_repaint()
 
     def _get_header_height(self) -> float:
         if not self._title and not self._subtitle:
@@ -232,6 +366,11 @@ class Card(Component):
         self._root.set_bounds_internal(0, 0, w, h)
         self.width = w
         self.height = h
+        if self._loading_view is not None and self._loading_view.visible:
+            spin_w, spin_h = self._loading_view.layout(BoxConstraints.tight(24.0, 24.0))
+            self._loading_view.set_bounds_internal(
+                (self.width - spin_w) / 2, (self.height - spin_h) / 2, spin_w, spin_h
+            )
         return (w, h)
 
     def render(self, context: IGraphicsContext):
@@ -251,6 +390,24 @@ class Card(Component):
             )
 
         self._root.paint(context)
+
+        if self.hoverable and self._hovered and not self._loading:
+            context.draw_rectangle(
+                Rect(0, 0, self.width, self.height),
+                fill_color=None,
+                border_color=theme_manager.current_theme.primary_hover,
+                border_width=1,
+                radius=self.effective_border_radius,
+            )
+
+        if self._loading:
+            context.draw_rectangle(
+                Rect(0, 0, self.width, self.height),
+                fill_color=theme_manager.current_theme.bg_container.with_alpha(200),
+                radius=self.effective_border_radius,
+            )
+            if self._loading_view is not None and self._loading_view.visible:
+                self._loading_view.paint(context)
 
     def _on_theme_changed(self, theme_name: str):
         """主题切换：重建内部子树（复用用户 child，不丢用户组件状态）。"""

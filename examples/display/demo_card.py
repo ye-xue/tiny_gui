@@ -5,7 +5,8 @@ Card 卡片组件完整功能演示
 展示标题、副标题、阴影、自定义内容等效果
 """
 
-from tiny_gui.ui import Button, Card, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.core import Color
+from tiny_gui.ui import Button, Card, Column, Container, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -97,6 +98,46 @@ def create_demo_window():
                             ],
                             spacing=0,
                         ),
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="5  封面 / extra / actions / hoverable / loading", font_size=18, strong=True),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Container(
+                        width=360,
+                        child=Card(
+                            cover=Container(
+                                height=80,
+                                color=Color.from_hex("#E6F4FF"),
+                                alignment="center",
+                                child=Text(text="封面区域", color="primary", strong=True),
+                            ),
+                            title="完整卡片",
+                            subtitle="cover + extra + actions",
+                            extra=Button(text="更多", size="small", variant="text"),
+                            children=[Text(text="卡片内容第一行"), Text(text="卡片内容第二行", color="info", font_size=12)],
+                            actions=[Button(text="编辑", variant="text", size="small"), Button(text="删除", variant="text", size="small")],
+                        ),
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Card(
+                                title="悬停高亮",
+                                child=Text(text="hoverable=True"),
+                                hoverable=True,
+                            ),
+                            SizedBox(height=16),
+                            Card(
+                                title="加载中",
+                                child=Text(text="loading=True 显示遮罩"),
+                                loading=True,
+                            ),
+                        ],
+                        spacing=0,
                     ),
                 ]
             ),

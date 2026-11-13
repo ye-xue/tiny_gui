@@ -37,6 +37,7 @@ class Switch(Component):
     # ── 声明式属性（reactive_attr）──
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     checked = reactive_attr(default=False, invalidates="repaint")
+    loading = reactive_attr(default=False, invalidates="repaint")
     text = reactive_attr(default="", invalidates="layout")
 
     # checked_children / un_checked_children 保留手写 property：仅接受字符串
@@ -174,8 +175,13 @@ class Switch(Component):
             return int(self.font_size)
         return switch_metrics(self.size)["font_size"]
 
+    def _is_interaction_blocked(self) -> bool:
+        return self._disabled or self.loading
+
     def _handle_mouse_enter(self, event):
-        if self.enabled:
+        if self.loading:
+            self.set_cursor(CursorType.WAIT)
+        elif self.enabled:
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
@@ -189,12 +195,12 @@ class Switch(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if self.enabled:
+        if self.enabled and not self.loading:
             self._pressed = True
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
-        if self.enabled and self._pressed:
+        if self.enabled and not self.loading and self._pressed:
             self._pressed = False
             self.checked = not self.checked
             if self._on_change is not None:

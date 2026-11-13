@@ -1,12 +1,12 @@
-"""示例清单（E10 后）：88 个演示模块，按能否 headless 构建分类。
+"""示例清单（E10 后）：95 个演示模块，按能否 headless 构建分类。
 
-- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（81）；构建矩阵逐个 mount/卸载。
+- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（88）；构建矩阵逐个 mount/卸载。
 - ``CONSOLE_DEMOS``：纯控制台演示（2），只做导入。
 - ``PLATFORM_DEMOS``：依赖真实桌面的平台演示（5），只做导入。
-- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（88）。
+- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（95）。
 """
 
-WINDOW_DEMOS = [  # 窗口型演示（81）
+WINDOW_DEMOS = [  # 窗口型演示（88）
     "examples.chart.demo_chart",
     "examples.control_flow.demo_for",
     "examples.control_flow.demo_index",
@@ -39,11 +39,13 @@ WINDOW_DEMOS = [  # 窗口型演示（81）
     "examples.display.demo_icons",
     "examples.display.demo_image",
     "examples.display.demo_progress",
+    "examples.display.demo_status_states",
     "examples.display.demo_svg",
     "examples.display.demo_tag",
     "examples.display.demo_text",
     "examples.display.demo_timeline",
     "examples.display.demo_tree",
+    "examples.display.demo_upload",
     "examples.display.demo_virtual_table",
     "examples.effects.demo_compositing",
     "examples.effects.demo_disabled",
@@ -62,8 +64,11 @@ WINDOW_DEMOS = [  # 窗口型演示（81）
     "examples.form.demo_checkbox",
     "examples.form.demo_datepicker",
     "examples.form.demo_datetimepicker",
+    "examples.form.demo_form",
     "examples.form.demo_input",
+    "examples.form.demo_input_number",
     "examples.form.demo_radio",
+    "examples.form.demo_range_picker",
     "examples.form.demo_rate",
     "examples.form.demo_select",
     "examples.form.demo_slider",
@@ -78,12 +83,14 @@ WINDOW_DEMOS = [  # 窗口型演示（81）
     "examples.layouts.demo_list_view",
     "examples.layouts.demo_responsive",
     "examples.layouts.demo_row",
+    "examples.layouts.demo_space_layout",
     "examples.layouts.demo_scroll_view",
     "examples.layouts.demo_splitter",
     "examples.layouts.demo_stack",
     "examples.layouts.demo_wrap",
     "examples.navigation.demo_breadcrumb",
     "examples.navigation.demo_context_menu",
+    "examples.navigation.demo_dropdown",
     "examples.navigation.demo_menu",
     "examples.navigation.demo_pagination",
     "examples.navigation.demo_steps",

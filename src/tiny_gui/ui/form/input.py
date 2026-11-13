@@ -8,7 +8,7 @@ from typing import Callable, Dict, List, Optional, Tuple, Union
 from ...core import Font, Rect
 from ...core.events import EventType, ImePurpose
 from ...core.logger import logger
-from ...core.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
+from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap_to_cluster_boundary
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
@@ -16,7 +16,7 @@ from .._metrics import control_metrics
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize, InputType, InputVariant
+from ..enums import ComponentSize, InputType, InputVariant, ValidateStatus
 from .input_history import InputHistory
 from .input_ime import InputImeController
 from .input_text_model import InputTextModel
@@ -63,6 +63,63 @@ class Input(Component):
     _auto_size: Union[bool, Dict[str, Optional[int]]]
     _min_rows: int
     _max_rows: Optional[int]
+    _status: Optional[ValidateStatus]
+    _addon_before_value: Optional[Union[str, Component]]
+    _addon_after_value: Optional[Union[str, Component]]
+    _addon_before_component: Optional[Component]
+    _addon_after_component: Optional[Component]
+    _addon_left_w: float
+    _addon_right_w: float
+
+    _ADDON_PAD_X = 8
+
+    @property
+    def addon_before(self) -> Optional[Union[str, Component]]:
+        """前置附加区（字符串或组件），显示在输入框左侧。"""
+        return self._addon_before_value
+
+    @addon_before.setter
+    def addon_before(self, value: Optional[Union[str, Component]]):
+        self._set_addon("before", value)
+
+    @property
+    def addon_after(self) -> Optional[Union[str, Component]]:
+        """后置附加区（字符串或组件），显示在输入框右侧。"""
+        return self._addon_after_value
+
+    @addon_after.setter
+    def addon_after(self, value: Optional[Union[str, Component]]):
+        self._set_addon("after", value)
+
+    def _set_addon(self, side: str, value: Optional[Union[str, Component]]):
+        if value is not None and not isinstance(value, (str, Component)):
+            raise TypeError(f"Input addon 必须是 str / Component / None，收到 {type(value).__name__}")
+        value_attr = f"_addon_{side}_value"
+        comp_attr = f"_addon_{side}_component"
+        if getattr(self, value_attr) == value:
+            return
+        old = getattr(self, comp_attr)
+        if old is not None:
+            self.remove_child(old)
+        component = value if isinstance(value, Component) else None
+        setattr(self, value_attr, value)
+        setattr(self, comp_attr, component)
+        if component is not None:
+            self.add_child(component)
+        self.request_layout()
+
+    @property
+    def status(self) -> Optional[ValidateStatus]:
+        """校验反馈状态（``error`` / ``warning`` 改变边框色；None 使用默认状态色）。"""
+        return self._status
+
+    @status.setter
+    def status(self, value: Optional[Union[ValidateStatus, str]]):
+        converted = self.convert_enum(value, ValidateStatus) if value is not None else None
+        if self._status == converted:
+            return
+        self._status = converted
+        self.request_repaint()
 
     @property
     def value(self) -> str:
@@ -349,11 +406,14 @@ class Input(Component):
         on_press_enter: Optional[Callable] = None,
         on_clear: Optional[Callable] = None,
         variant: Union[InputVariant, str] = InputVariant.OUTLINED,
+        status: Optional[Union[ValidateStatus, str]] = None,
         show_count: bool = False,
         ime_allowed: bool = True,
         ime_purpose: ImePurpose = ImePurpose.NORMAL,
         prefix: Optional[Component] = None,
         suffix: Optional[Component] = None,
+        addon_before: Optional[Union[str, Component]] = None,
+        addon_after: Optional[Union[str, Component]] = None,
         **kwargs,
     ):
         """
@@ -379,11 +439,14 @@ class Input(Component):
             on_press_enter: 单行模式回车提交回调，接收原生 Event
             on_clear: 清空按钮触发后的回调函数（无参）
             variant: 外观变体（InputVariant.OUTLINED / BORDERLESS）
+            status: 校验反馈状态（error / warning 改变边框色；None 使用默认状态色）
             show_count: 是否显示字数统计（max_length 不为 None 时生效）
             ime_allowed: 是否允许输入法输入
             ime_purpose: 输入法用途（ImePurpose 枚举）
             prefix: 前缀组件（显示在文本左侧，可交互）
             suffix: 后缀组件（显示在文本右侧，可交互）
+            addon_before: 前置附加区（字符串或组件，灰底紧贴输入框左侧）
+            addon_after: 后置附加区（字符串或组件，灰底紧贴输入框右侧）
         """
         super().__init__(**kwargs)
 
@@ -418,6 +481,15 @@ class Input(Component):
         self._auto_size = False
         self._min_rows = 1
         self._max_rows = None
+        # status setter 有相等性守卫（守卫会先读字段）
+        self._status = None
+        # addon setter 有相等性守卫（守卫会先读字段）
+        self._addon_before_value = None
+        self._addon_after_value = None
+        self._addon_before_component = None
+        self._addon_after_component = None
+        self._addon_left_w = 0.0
+        self._addon_right_w = 0.0
 
         # property 参数走 setter
         self.disabled = disabled
@@ -428,6 +500,7 @@ class Input(Component):
         self.resizable = resizable
         self.allow_clear = allow_clear
         self.variant = self.convert_enum(variant, InputVariant)
+        self.status = self.convert_enum(status, ValidateStatus) if status is not None else None
         self.show_count = show_count
         self.ime_allowed = ime_allowed
         self.ime_purpose = ime_purpose
@@ -488,6 +561,8 @@ class Input(Component):
         # 前缀/后缀组件（layout 显式定位，render 显式绘制）
         self.prefix = prefix
         self.suffix = suffix
+        self.addon_before = addon_before
+        self.addon_after = addon_after
 
         if visibility_toggle is None:
             # 密码类型默认显示切换按钮（C02）；显式 False 可关闭
@@ -689,6 +764,13 @@ class Input(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         width = self.width if hasattr(self, "width") and self.width > 0 else 200
+        if self._addon_before_value is not None or self._addon_after_value is not None:
+            core_width = width - self._addon_left_w - self._addon_right_w
+            if core_width <= 0:
+                core_width = 200.0
+            width = core_width + self._addon_width_estimate(self._addon_before_value) + self._addon_width_estimate(
+                self._addon_after_value
+            )
         if self.multiline:
             line_height = self._calc_line_height()
             display_lines = self._calc_autosize_lines() if bool(self._auto_size) else self._calc_display_lines()
@@ -707,18 +789,100 @@ class Input(Component):
             sb_x, sb_y, sb_w, sb_h = self._get_scrollbar_bounds()
             self._scrollbar.layout(BoxConstraints.tight(sb_w, sb_h))
             self._scrollbar.set_bounds_internal(sb_x, sb_y, sb_w, sb_h)
+        # addon 先行测量：文本区/槽位几何全部依赖 addon 宽度
+        self._layout_addons()
         # prefix/suffix 组件布局
-        self._layout_accessory(self._prefix, float(self.effective_padding_x))
+        self._layout_accessory(self._prefix, self._addon_left_w + float(self.effective_padding_x))
         if self._suffix is not None:
-            suffix_size = self._suffix.layout(BoxConstraints.loose(self.width, self.height))
+            suffix_size = self._suffix.layout(BoxConstraints.loose(self._core_right(), self.height))
             self._layout_accessory(self._suffix, self._suffix_x(), suffix_size)
         return (self.width, self.height)
+
+    def _addon_text_width(self, text: str) -> float:
+        font = Font(size=self.effective_font_size, weight=400)
+        with self.measure_context() as ctx:
+            if ctx is not None:
+                try:
+                    width, _ = ctx.measure_text(text, font)
+                    return float(width)
+                except Exception:
+                    pass
+        return estimate_text_width(text, self.effective_font_size)
+
+    def _addon_width_estimate(self, value: Optional[Union[str, Component]]) -> float:
+        if value is None:
+            return 0.0
+        if isinstance(value, str):
+            content_w = self._addon_text_width(value)
+        else:
+            content_w = float(value.get_preferred_size()[0])
+            if content_w <= 0:
+                content_w = 40.0
+        return max(32.0, content_w + self._ADDON_PAD_X * 2)
+
+    def _layout_addons(self):
+        self._addon_left_w = self._addon_width_estimate(self._addon_before_value)
+        self._addon_right_w = self._addon_width_estimate(self._addon_after_value)
+        for value, component, x, width in (
+            (self._addon_before_value, self._addon_before_component, 0.0, self._addon_left_w),
+            (
+                self._addon_after_value,
+                self._addon_after_component,
+                max(0.0, self.width - self._addon_right_w),
+                self._addon_right_w,
+            ),
+        ):
+            if value is None or component is None:
+                continue
+            component.layout(BoxConstraints.tight(width, self.height))
+            component.set_bounds_internal(x, 0, width, self.height)
+
+    def _render_addons(self, context: IGraphicsContext, border_color) -> None:
+        """绘制前置/后置附加区（灰底 + 与输入框同色边框 + 居中文本/组件）。"""
+        if self._addon_before_value is None and self._addon_after_value is None:
+            return
+        t = theme_manager.current_theme
+        border_width = 0 if self.variant == InputVariant.BORDERLESS else 1
+        font = Font(size=self.effective_font_size, weight=400)
+        for value, component, x, width in (
+            (self._addon_before_value, self._addon_before_component, 0.0, self._addon_left_w),
+            (
+                self._addon_after_value,
+                self._addon_after_component,
+                max(0.0, self.width - self._addon_right_w),
+                self._addon_right_w,
+            ),
+        ):
+            if value is None:
+                continue
+            context.draw_rectangle(
+                Rect(x, 0, width, self.height),
+                fill_color=t.fill_tertiary,
+                border_color=border_color,
+                border_width=border_width,
+                radius=self.border_radius,
+            )
+            if component is not None:
+                component.paint(context)
+                continue
+            text = str(value)
+            text_w, text_h = context.measure_text(text, font)
+            color = t.text_disabled if not self.enabled else t.text
+            context.draw_text(
+                text,
+                Rect(x + (width - text_w) / 2, (self.height - text_h) / 2, text_w, text_h),
+                font,
+                color,
+            )
 
     def _handle_mouse_down(self, event):
         if hasattr(event, "mouse") and event.mouse:
             if not self.enabled:
                 return
             if self.hit_test(event.mouse.x, event.mouse.y):
+                # 附加区不参与文本光标定位
+                if event.local_x < self._addon_left_w or event.local_x > self._core_right():
+                    return
                 button = event.mouse.button if hasattr(event.mouse, "button") else "left"
                 shift = event.mouse.shift if hasattr(event.mouse, "shift") else False
 
@@ -1035,6 +1199,10 @@ class Input(Component):
         self._word_limit_width_cached = width
         return width
 
+    def _core_right(self) -> float:
+        """输入框核心区右边界（扣除后置附加区）。"""
+        return max(0.0, float(self.width) - self._addon_right_w)
+
     def _right_slots(self) -> List[Tuple[str, float, float]]:
         """右侧元素标准排列（对齐 Element Plus，从左到右）：clear → suffix → toggle → count。
 
@@ -1042,7 +1210,7 @@ class Input(Component):
         clearable=True 时始终预留（对齐 EP visibility:hidden，输入首字符时不跳动）。
         layout 定位、命中测试、渲染与文本边界均以本方法为唯一几何来源。
         """
-        right = float(self.width) - self.effective_padding_x
+        right = self._core_right() - self.effective_padding_x
         placed: Dict[str, Tuple[float, float]] = {}
 
         # 计数最右（多行计数固定在右下角，不参与横向排列）
@@ -1110,17 +1278,21 @@ class Input(Component):
         for kind, x, _w in self._right_slots():
             if kind == "suffix":
                 return x
-        return max(float(self.effective_padding_x), float(self.width) - self.effective_padding_x - self._suffix.width)
+        return max(
+            float(self.effective_padding_x + self._addon_left_w),
+            self._core_right() - self.effective_padding_x - self._suffix.width,
+        )
 
     def _text_left(self) -> float:
-        """文本绘制/光标原点 x（含 prefix 偏移）。"""
+        """文本绘制/光标原点 x（含前置附加区与 prefix 偏移）。"""
+        base = float(self._addon_left_w + self.effective_padding_x)
         if self._prefix is not None:
-            return float(self.effective_padding_x + self._prefix.width + self._CONTROL_GAP)
-        return float(self.effective_padding_x)
+            return base + self._prefix.width + self._CONTROL_GAP
+        return base
 
     def _text_right(self) -> float:
         """文本可视区右边界：最左槽位 − gap（多行再避让右下角计数）。"""
-        right = float(self.width) - self.effective_padding_x
+        right = self._core_right() - self.effective_padding_x
         slots = self._right_slots()
         if slots:
             right = slots[0][1] - self._CONTROL_GAP
@@ -1928,7 +2100,7 @@ class Input(Component):
     def _get_scrollbar_bounds(self) -> Tuple[float, float, float, float]:
         """滚动条的布局矩形 (x, y, w, h)：layout 定位 / 命中测试 / 渲染共用。"""
         sb_size = self._scrollbar.fixed_size if self._scrollbar else 0
-        sb_x = self.width - sb_size - 3
+        sb_x = self._core_right() - sb_size - 3
         sb_y = float(self.effective_padding_y)
         sb_h = max(0.0, self.height - self.effective_padding_y * 2)
         return sb_x, sb_y, float(sb_size), sb_h
@@ -2186,13 +2358,18 @@ class Input(Component):
         else:
             # readonly 保持正常视觉（与 Element Plus 一致），仅禁止编辑
             bg_color = theme_manager.current_theme.bg_container
-            if self.focused:
-                border_color = theme_manager.current_theme.primary
+            theme = theme_manager.current_theme
+            if self._status == ValidateStatus.ERROR:
+                border_color = theme.error
+            elif self._status == ValidateStatus.WARNING:
+                border_color = theme.warning
+            elif self.focused:
+                border_color = theme.primary
             elif self._hovered:
-                border_color = theme_manager.current_theme.primary_hover
+                border_color = theme.primary_hover
             else:
-                border_color = theme_manager.current_theme.border
-            text_color = theme_manager.current_theme.text
+                border_color = theme.border
+            text_color = theme.text
 
         rect = Rect(0, 0, self.width, self.height)
 
@@ -2203,6 +2380,8 @@ class Input(Component):
             border_width=0 if (self.variant == InputVariant.BORDERLESS) else 1,
             radius=self.border_radius,
         )
+
+        self._render_addons(context, border_color)
 
         # prefix/suffix 组件独立绘制（不受文本裁剪区限制）
         if self._prefix is not None and self._prefix.visible:
@@ -2388,7 +2567,7 @@ class Input(Component):
         w = self._word_limit_width()
         h = float(font.size)
         # 计数为最右元素：右边缘固定在内边距处（不再基于 _text_right 二次扣除）
-        right = float(self.width) - self.effective_padding_x
+        right = self._core_right() - self.effective_padding_x
         if self.multiline and self.resizable:
             right -= self.RESIZE_HANDLE_SIZE
         x = right - w

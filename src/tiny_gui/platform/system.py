@@ -680,6 +680,22 @@ class ISystem(ABC):
         """
         pass
 
+    def open_url(self, url: str) -> bool:
+        """用系统默认浏览器打开 URL（非抽象：所有后端共享 webbrowser 实现）。
+
+        Returns:
+            True 表示已成功发起打开请求。
+        """
+        import webbrowser
+
+        try:
+            return bool(webbrowser.open(url))
+        except Exception:
+            from ..core.logger import logger
+
+            logger.warning("[System] open_url 失败: %s", url, exc_info=True)
+            return False
+
     @abstractmethod
     def cleanup(self):
         """清理所有子模块资源（程序退出时由 shutdown_system() 调用）"""

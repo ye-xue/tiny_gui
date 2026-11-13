@@ -324,6 +324,17 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            # ========== 22. 附加区 (addon_before / addon_after) ==========
+            Text(text="22 附加区 (addon_before / addon_after)", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="灰底紧贴输入框的协议/域名/单位；支持字符串或组件", color="info", font_size=12),
+            SizedBox(height=15),
+            Input(value="example", addon_before="https://", addon_after=".com"),
+            SizedBox(height=10),
+            Input(value="100", addon_before="金额", addon_after="元"),
+            SizedBox(height=10),
+            Input(placeholder="搜索关键字", addon_after=Button(text="搜索", type="primary")),
+            SizedBox(height=30),
             Divider(),
             SizedBox(height=10),
             Text(text="提示：尝试在不同输入框中输入文本，体验各种交互效果", color="info", font_size=12),

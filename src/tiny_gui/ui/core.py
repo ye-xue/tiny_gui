@@ -1472,9 +1472,16 @@ class Component:
         for attr, event_type in self._CONVENIENCE_EVENT_HANDLERS:
             self.on(event_type, self._make_convenience_handler(attr))
 
+    def _is_interaction_blocked(self) -> bool:
+        """便捷事件回调的交互拦截钩子（默认只看 ``disabled``）。
+
+        加载态等临时阻塞可重写（如 ``Button.loading``），不改变 ``disabled`` 状态源。
+        """
+        return self._disabled
+
     def _make_convenience_handler(self, attr: str):
         def handler(event):
-            if self._disabled:
+            if self._is_interaction_blocked():
                 return
             callback = getattr(self, attr, None)
             if callback:

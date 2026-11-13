@@ -22,7 +22,7 @@ from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
 from ..display.icon import Icon
 from ..display.icons import ClockCircle
-from ..enums import ComponentSize
+from ..enums import ComponentSize, ValidateStatus
 from ..layouts import Container
 from ..overlay.anchored_panel import AnchoredPanel
 from ._format import format_to_strftime, parse_with_format
@@ -95,6 +95,7 @@ class _BasePicker(ThemeListenerMixin):
     _edit_dirty: bool
     _edit_snapshot: object
     _on_change: Optional[Callable[[str], None]]
+    _status: Optional[ValidateStatus]
 
     @property
     def on_change(self) -> Optional[Callable[[str], None]]:
@@ -139,6 +140,20 @@ class _BasePicker(ThemeListenerMixin):
             return
         self._disabled = value
         self._sync_trigger()
+
+    @property
+    def status(self) -> Optional[ValidateStatus]:
+        """校验反馈状态（``error`` / ``warning`` 同步到触发器边框）。"""
+        return self._status
+
+    @status.setter
+    def status(self, value: Optional[Union[ValidateStatus, str]]):
+        converted = self.convert_enum(value, ValidateStatus) if value is not None else None
+        if self._status == converted:
+            return
+        self._status = converted
+        if self._trigger_input is not None:
+            self._trigger_input.status = converted
 
     @property
     def effective_height(self) -> int:
@@ -222,6 +237,7 @@ class _BasePicker(ThemeListenerMixin):
         height: Optional[int] = None,
         font_size: Optional[int] = None,
         disabled: bool = False,
+        status: Optional[Union[ValidateStatus, str]] = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -242,6 +258,8 @@ class _BasePicker(ThemeListenerMixin):
         self._edit_snapshot = None
         # 子类构造末尾写入业务回调；键入提交由基类统一触发 on_change
         self._on_change = None
+        # status setter 有相等性守卫（守卫会先读字段）
+        self._status = None
 
         # property 参数走 setter
         self._build_trigger()
@@ -249,6 +267,7 @@ class _BasePicker(ThemeListenerMixin):
         self.font_size = font_size
         self.preferred_height = height
         self.disabled = disabled
+        self.status = self.convert_enum(status, ValidateStatus) if status is not None else None
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
@@ -331,6 +350,7 @@ class _BasePicker(ThemeListenerMixin):
             self._edit_snapshot = None
         inp = self._trigger_input
         inp.disabled = self._disabled
+        inp.status = self._status
         inp.preferred_height = self.effective_height
         inp.font_size = self.effective_font_size
         inp.padding_x = picker_metrics(self._size, component=self._metrics_component)["padding_x"]

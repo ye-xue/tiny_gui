@@ -3,10 +3,11 @@ Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
 
-from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, Union, cast
 
-from ...core import Color
+from ...core import Color, Font, Rect
 from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
@@ -17,7 +18,14 @@ from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icon import Icon
 from ..display.icons import Down, Up
-from ..enums import ComponentSize, ScrollbarMode, ScrollPhysics, TooltipPosition
+from ..enums import (
+    ComponentSize,
+    ScrollbarMode,
+    ScrollPhysics,
+    SelectMode,
+    TooltipPosition,
+    ValidateStatus,
+)
 from ..layouts import Align, Column, Container, Expanded, ListView, SizedBox
 from ..overlay.anchored_panel import AnchoredPanel
 from ..overlay.placement import OverlaySide
@@ -31,19 +39,154 @@ if TYPE_CHECKING:
 class SelectOption:
     """下拉选项"""
 
-    def __init__(self, label: str, value: Any = None, disabled: bool = False):
+    def __init__(
+        self,
+        label: str,
+        value: Any = None,
+        disabled: bool = False,
+        group: Optional[str] = None,
+    ):
         """
         Args:
             label: 选项显示文本
             value: 选项值（None 时使用 label）
             disabled: 是否禁用
+            group: 分组名（同组选项前渲染不可选的组标题）
         """
         self.label = label
         self.value = value if value is not None else label
         self.disabled = disabled
+        self.group = group
+        self.group_header = False
 
     def __repr__(self):
         return f"SelectOption(label={self.label!r}, value={self.value!r})"
+
+
+_GROUP_HEADER_VALUE = object()
+
+
+class _MultiValueView(Component):
+    """多选触发器内的标签行（单行、溢出显示 +N、支持 max_tag_count）。
+
+    标签在 ``layout`` 阶段测量并缓存矩形，``render`` 只按缓存绘制（§18）。
+    标签只做展示；删除由 Select 的退格键与 allowClear 完成。
+    """
+
+    _CHIP_PAD_X = 6
+    _CHIP_GAP = 4
+    _PLUS_WIDTH = 30
+
+    def __init__(self, select: "Select"):
+        super().__init__()
+        self._select = select
+        self._chips: List[Tuple[str, float, float, float, float]] = []
+        self._plus_text = ""
+        self._plus_rect: Optional[Tuple[float, float, float, float]] = None
+        self._font: Optional[Font] = None
+
+    def _measure(self, text: str, font: Font) -> float:
+        with self.measure_context() as ctx:
+            if ctx is not None:
+                try:
+                    width, _ = ctx.measure_text(text, font)
+                    return float(width)
+                except Exception:
+                    pass
+        return estimate_text_width(text, font.size)
+
+    def _truncate(self, text: str, max_width: float, font: Font) -> str:
+        if max_width <= 0:
+            return ""
+        if self._measure(text, font) <= max_width:
+            return text
+        ellipsis = "…"
+        result = text
+        while result and self._measure(result + ellipsis, font) > max_width:
+            result = result[:-1]
+        return result + ellipsis if result else ""
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        self.width = constraints.max_width if constraints.max_width != float("inf") else constraints.min_width
+        self.height = min(
+            constraints.max_height if constraints.max_height != float("inf") else self._select.effective_height,
+            float(self._select.effective_height),
+        )
+        font = Font(size=self._select.effective_font_size, weight=400)
+        self._font = font
+        labels = self._select.selected_labels()
+        self._chips = []
+        self._plus_text = ""
+        self._plus_rect = None
+        if not labels:
+            return (self.width, self.height)
+
+        max_count = self._select.max_tag_count
+        limit = len(labels) if max_count is None else max(0, min(max_count, len(labels)))
+        footer = len(labels) > limit
+        available = self.width
+        chip_h = max(16.0, min(24.0, self.height - 10.0))
+        y = (self.height - chip_h) / 2
+        x = 0.0
+        for index, label in enumerate(labels[:limit]):
+            reserve = self._PLUS_WIDTH + self._CHIP_GAP if (footer or index < limit - 1) else 0.0
+            max_chip_w = max(0.0, available - x - reserve)
+            text_w = self._measure(label, font)
+            chip_w = min(text_w + self._CHIP_PAD_X * 2, max_chip_w)
+            display = label if chip_w >= text_w + self._CHIP_PAD_X * 2 else self._truncate(
+                label, max(0.0, chip_w - self._CHIP_PAD_X * 2), font
+            )
+            if chip_w <= self._CHIP_PAD_X * 2:
+                # 剩余宽度不足以放下一个标签：后续全部计入 +N
+                footer = True
+                limit = index
+                break
+            self._chips.append((display, x, y, chip_w, chip_h))
+            x += chip_w + self._CHIP_GAP
+
+        hidden = len(labels) - len(self._chips)
+        if hidden > 0:
+            self._plus_text = f"+{hidden}"
+            plus_w = min(available - x, self._PLUS_WIDTH + 4)
+            if plus_w > 6:
+                self._plus_rect = (x, y, plus_w, chip_h)
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        t = theme_manager.current_theme
+        font = self._font or Font(size=self._select.effective_font_size, weight=400)
+        if not self._chips and self._plus_rect is None:
+            if self._select._value:
+                return
+            placeholder_color = t.text_disabled if not self._select.enabled else t.text_placeholder
+            text = self._select.placeholder
+            _, text_h = context.measure_text(text, font)
+            context.draw_text(text, Rect(0, (self.height - text_h) / 2, self.width, text_h), font, placeholder_color)
+            return
+
+        for display, x, y, w, h in self._chips:
+            context.draw_rectangle(
+                Rect(x, y, w, h),
+                fill_color=t.fill_secondary,
+                radius=t.border_radius_sm,
+            )
+            _, text_h = context.measure_text(display, font)
+            context.draw_text(
+                display,
+                Rect(x + self._CHIP_PAD_X, y + (h - text_h) / 2, w - self._CHIP_PAD_X * 2, text_h),
+                font,
+                t.text,
+            )
+        if self._plus_rect is not None:
+            x, y, w, h = self._plus_rect
+            context.draw_rectangle(Rect(x, y, w, h), fill_color=t.fill_secondary, radius=t.border_radius_sm)
+            _, text_h = context.measure_text(self._plus_text, font)
+            context.draw_text(
+                self._plus_text,
+                Rect(x + 4, y + (h - text_h) / 2, w - 8, text_h),
+                font,
+                t.text_secondary,
+            )
 
 
 class _SelectOverlay(AnchoredPanel):
@@ -80,7 +223,7 @@ class _SelectOverlay(AnchoredPanel):
         self._dropdown_panel: Optional[Container] = None
         self._options_list: Optional[ListView] = None
         self._option_rows: List[Container] = []
-        self._option_texts: List[Text] = []
+        self._option_texts: List[Optional[Text]] = []
         self._option_values: List[SelectOption] = []
         self._scroll_offset: float = 0.0
         self._last_mouse: Tuple[float, float] = (-1.0, -1.0)  # 窗口坐标（tooltip 锚点）
@@ -148,11 +291,31 @@ class _SelectOverlay(AnchoredPanel):
             option_widgets.append(no_result)
         else:
             for idx, opt in enumerate(visible_options):
-                opt_text = Text(text=opt.label, font_size=font_size, strong=opt.value == select._value, selectable=False, ellipsis=True, color=theme_manager.current_theme.text_disabled if opt.disabled else None)
+                opt_text: Optional[Text]
+                if opt.group_header:
+                    opt_text = Text(
+                        text=opt.label,
+                        font_size=font_size,
+                        strong=True,
+                        selectable=False,
+                        color=theme_manager.current_theme.text_secondary,
+                    )
+                    row_child: Component = Align(child=opt_text, alignment="center_left")
+                elif select.render_option is not None:
+                    custom = select.render_option(opt, select._is_value_selected(opt.value))
+                    if custom is not None:
+                        opt_text = None
+                        row_child = Align(child=custom, alignment="center_left")
+                    else:
+                        opt_text = self._build_option_text(opt, font_size, select._is_value_selected(opt.value))
+                        row_child = Align(child=opt_text, alignment="center_left")
+                else:
+                    opt_text = self._build_option_text(opt, font_size, select._is_value_selected(opt.value))
+                    row_child = Align(child=opt_text, alignment="center_left")
                 opt_container = Container(
                     # ListView 给子项 loose 交叉轴约束：行容器保持无 alignment 才能
                     # 铺满面板宽度（hover/选中背景整行），文本居中由内部 Align 负责
-                    child=Align(child=opt_text, alignment="center_left"),
+                    child=row_child,
                     height=item_height,
                     color=self._option_bg(idx, opt),
                     padding=(10, 0, 10, 0),
@@ -213,11 +376,22 @@ class _SelectOverlay(AnchoredPanel):
         # 面板尺寸由 OverlayLayer 的约束决定；这里只请求下一次 layout pass
         self.request_layout()
 
+    @staticmethod
+    def _build_option_text(opt: SelectOption, font_size: int, selected: bool) -> Text:
+        return Text(
+            text=opt.label,
+            font_size=font_size,
+            strong=selected,
+            selectable=False,
+            ellipsis=True,
+            color=theme_manager.current_theme.text_disabled if opt.disabled else None,
+        )
+
     def _option_bg(self, index: int, opt: SelectOption):
-        """选项背景色优先级：禁用 > 选中 > hover > 无。"""
-        if opt.disabled:
+        """选项背景色优先级：分组标题/禁用 > 选中 > hover > 无。"""
+        if opt.group_header or opt.disabled:
             return None
-        if opt.value == self._select._value:
+        if self._select._is_value_selected(opt.value):
             # 选中面统一走 primary_bg（T10 后 = AntD colorPrimaryBg）
             return theme_manager.current_theme.primary_bg
         if index == self._select._hovered_index:
@@ -274,12 +448,14 @@ class _SelectOverlay(AnchoredPanel):
         select = self._select
         list_view = self._options_list
         panel = self._dropdown_panel
+        option_text = self._option_texts[index] if 0 <= index < len(self._option_texts) else None
         if (
             list_view is None
             or panel is None
             or index < 0
             or index >= len(self._option_values)
-            or not self._option_texts[index].is_truncated
+            or option_text is None
+            or not option_text.is_truncated
         ):
             select._hide_tooltip()
             return
@@ -315,8 +491,8 @@ class _SelectOverlay(AnchoredPanel):
             self._dropdown_panel.paint(context)
 
     def _on_overlay_outside_press(self, x: float, y: float):
-        """点击面板外：关闭下拉（含过滤框/焦点清理）。"""
-        self._select._close_dropdown()
+        """点击面板外：请求关闭下拉（受控模式交给 on_open_change）。"""
+        self._select._request_open(False)
 
     def _handle_mouse_move(self, event):
         if not self._select._dropdown_open:
@@ -416,7 +592,9 @@ class Select(ThemeListenerMixin):
             └── SizedBox → ListView (可滚动选项列表 + 常驻滚动条)
 
     特性：
-    - 支持单选
+    - 单选 / 多选（multiple）/ 标签（tags，可键入创建）
+    - 多选标签展示、退格删除、max_tag_count、+N 溢出提示
+    - allow_clear 清空按钮
     - 支持禁用选项
     - 支持占位文本
     - 下拉面板通过 Z-index overlay 层叠，不受父容器裁剪和滚动影响
@@ -431,6 +609,8 @@ class Select(ThemeListenerMixin):
 
     DEFAULT_MAX_VISIBLE_ITEMS = 6
     GAP = 4
+    _CLEAR_SLOT_WIDTH = 18
+    _CLEAR_ICON_SIZE = 14
 
     # ── 声明式属性（reactive_attr）：相等守卫/失效通知由 descriptor 承担 ──
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
@@ -478,12 +658,16 @@ class Select(ThemeListenerMixin):
         self._filter_input.on(EventType.KEY_DOWN, self._handle_key_down_nav)
 
     @property
-    def on_change(self) -> Optional[Callable[[Any, "SelectOption"], None]]:
-        """选中值变化回调（用户选择触发，载荷为 value 与归一化 SelectOption）。"""
+    def on_change(self) -> Optional[Callable[[Any, Any], None]]:
+        """值变化回调（用户选择触发）。
+
+        单选载荷为 ``(value, SelectOption)``；多选 / tags 模式为
+        ``(values, 选中 SelectOption 列表)``；清空时为 ``(None 或 [], None 或 [])``。
+        """
         return self._on_change
 
     @on_change.setter
-    def on_change(self, value: Optional[Callable[[Any, "SelectOption"], None]]):
+    def on_change(self, value: Optional[Callable[[Any, Any], None]]):
         self._on_change = value
 
     # 手写 property 依赖的私有字段类型声明（类级注解供 mypy 推断）
@@ -501,6 +685,96 @@ class Select(ThemeListenerMixin):
     _dropdown: Optional[Container]
     _option_tooltip: Optional["Tooltip"]
     _hovered_index: int
+    _status: Optional[ValidateStatus]
+    _multi_view: Optional[_MultiValueView]
+    _mode: SelectMode
+    _allow_clear: bool
+    _max_tag_count: Optional[int]
+    _clear_hovered: bool
+    _on_clear: Optional[Callable[[], None]]
+    _on_search: Optional[Callable[[str], None]]
+    _filter_option: Optional[Callable[[str, "SelectOption"], bool]]
+    _render_option: Optional[Callable[["SelectOption", bool], Optional[Component]]]
+    _open_setting: Optional[bool]
+    _on_open_change: Optional[Callable[[bool], None]]
+    _search_timer_id: Optional[int]
+
+    @property
+    def on_search(self) -> Optional[Callable[[str], None]]:
+        """远程搜索回调（输入时调用，配合外部更新 options）。"""
+        return self._on_search
+
+    @on_search.setter
+    def on_search(self, value: Optional[Callable[[str], None]]):
+        self._on_search = value
+
+    @property
+    def filter_option(self) -> Optional[Callable[[str, "SelectOption"], bool]]:
+        """本地过滤谓词 ``fn(query, option) -> bool``（None 使用包含匹配）。"""
+        return self._filter_option
+
+    @filter_option.setter
+    def filter_option(self, value: Optional[Callable[[str, "SelectOption"], bool]]):
+        self._filter_option = value
+        if self._dropdown_open:
+            self._rebuild_overlay()
+
+    @property
+    def render_option(self) -> Optional[Callable[["SelectOption", bool], Optional[Component]]]:
+        """自定义选项渲染 ``fn(option, selected) -> Component | None``。"""
+        return self._render_option
+
+    @render_option.setter
+    def render_option(self, value: Optional[Callable[["SelectOption", bool], Optional[Component]]]):
+        self._render_option = value
+        if self._dropdown_open:
+            self._rebuild_overlay()
+
+    @property
+    def open(self) -> bool:
+        """下拉开关：None 非受控；True/False 受控（配合 ``on_open_change``）。"""
+        if self._open_setting is not None:
+            return bool(self._open_setting)
+        return self._dropdown_open
+
+    @open.setter
+    def open(self, value: Optional[bool]):
+        self._open_setting = value
+        if value is not None and getattr(self, "_is_mounted", False):
+            self._apply_open(bool(value))
+
+    def on_mount(self):
+        super().on_mount()
+        if self._open_setting is not None:
+            self._apply_open(bool(self._open_setting))
+
+    @property
+    def on_open_change(self) -> Optional[Callable[[bool], None]]:
+        return self._on_open_change
+
+    @on_open_change.setter
+    def on_open_change(self, value: Optional[Callable[[bool], None]]):
+        self._on_open_change = value
+
+    def _request_open(self, next_open: bool) -> None:
+        if self._disabled:
+            return
+        if self._open_setting is not None:
+            if self._on_open_change is not None and next_open != self.open:
+                self._on_open_change(next_open)
+            return
+        self._apply_open(next_open)
+
+    def _apply_open(self, next_open: bool) -> None:
+        if next_open:
+            if not self._dropdown_open:
+                self._open_dropdown()
+            else:
+                overlay = getattr(self, "_overlay", None)
+                if overlay is not None:
+                    overlay.open_panel()
+        elif self._dropdown_open:
+            self._close_dropdown()
 
     @property
     def size(self) -> ComponentSize:
@@ -514,6 +788,100 @@ class Select(ThemeListenerMixin):
         self._size = converted
         # 触发框 Text 的 font_size 是构建时快照，size 变化需重建
         self._rebuild_trigger()
+
+    @property
+    def status(self) -> Optional[ValidateStatus]:
+        """校验反馈状态（``error`` / ``warning`` 改变触发器边框色）。"""
+        return self._status
+
+    @status.setter
+    def status(self, value: Optional[Union[ValidateStatus, str]]):
+        converted = self.convert_enum(value, ValidateStatus) if value is not None else None
+        if self._status == converted:
+            return
+        self._status = converted
+        self._sync_trigger()
+
+    @property
+    def mode(self) -> SelectMode:
+        """选择模式：single / multiple / tags。"""
+        return self._mode
+
+    @mode.setter
+    def mode(self, value: Union[SelectMode, str]):
+        converted = self.convert_enum(value, SelectMode)
+        if self._mode == converted:
+            return
+        self._mode = converted
+        if converted == SelectMode.SINGLE:
+            if isinstance(self._value, (list, tuple)):
+                self._value = self._value[0] if self._value else None
+        else:
+            if not isinstance(self._value, (list, tuple)):
+                self._value = [] if self._value is None else [self._value]
+            else:
+                self._value = list(self._value)
+        self._resolve_selected_label()
+        self._rebuild_trigger()
+
+    @property
+    def allow_clear(self) -> bool:
+        return self._allow_clear
+
+    @allow_clear.setter
+    def allow_clear(self, value: bool):
+        value = bool(value)
+        if self._allow_clear == value:
+            return
+        self._allow_clear = value
+        self._rebuild_trigger()
+
+    @property
+    def max_tag_count(self) -> Optional[int]:
+        """多选标签最多展示数量（None = 按宽度自适应，溢出显示 +N）。"""
+        return self._max_tag_count
+
+    @max_tag_count.setter
+    def max_tag_count(self, value: Optional[int]):
+        normalized = None if value is None else max(0, int(value))
+        if self._max_tag_count == normalized:
+            return
+        self._max_tag_count = normalized
+        if self._multi_view is not None:
+            self._multi_view.request_layout()
+        self.request_repaint()
+
+    @property
+    def on_clear(self) -> Optional[Callable[[], None]]:
+        return self._on_clear
+
+    @on_clear.setter
+    def on_clear(self, value: Optional[Callable[[], None]]):
+        self._on_clear = value
+
+    def has_value(self) -> bool:
+        if self._mode == SelectMode.SINGLE:
+            return self._value is not None
+        return bool(self._value)
+
+    def selected_labels(self) -> List[str]:
+        """当前选中值对应的标签列表（多选/标签模式下用于标签渲染）。"""
+        if self._mode == SelectMode.SINGLE:
+            return [self._selected_label] if self._selected_label else []
+        labels = []
+        for value in self._value or []:
+            label = str(value)
+            for opt in self._options:
+                if opt.value == value:
+                    label = opt.label
+                    break
+            labels.append(label)
+        return labels
+
+    def _is_value_selected(self, value: Any) -> bool:
+        if self._mode == SelectMode.SINGLE:
+            return bool(value == self._value)
+        return bool(value in (self._value or []))
 
     @property
     def effective_item_height(self) -> int:
@@ -542,6 +910,13 @@ class Select(ThemeListenerMixin):
 
     @value.setter
     def value(self, val: Any):
+        if self._mode != SelectMode.SINGLE:
+            if isinstance(val, (list, tuple, set)):
+                val = list(val)
+            elif val is None:
+                val = []
+            else:
+                val = [val]
         if self._value == val:
             return
         self._value = val
@@ -551,6 +926,8 @@ class Select(ThemeListenerMixin):
     def _resolve_selected_label(self):
         """按当前 _value 在 _options 中重查选中项 label（value/options 变化后调用）。"""
         self._selected_label = ""
+        if self._mode != SelectMode.SINGLE:
+            return
         for opt in self._options:
             if opt.value == self._value:
                 self._selected_label = opt.label
@@ -604,7 +981,7 @@ class Select(ThemeListenerMixin):
         options: Optional[List[Union[SelectOption, dict]]] = None,
         value: Any = None,
         placeholder: str = "请选择",
-        on_change: Optional[Callable[[Any, "SelectOption"], None]] = None,
+        on_change: Optional[Callable[[Any, Any], None]] = None,
         disabled: bool = False,
         color: Optional[Color] = None,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
@@ -613,6 +990,16 @@ class Select(ThemeListenerMixin):
         font_size: Optional[int] = None,
         item_height: Optional[int] = None,
         max_visible_items: int = 6,
+        mode: Union[SelectMode, str] = SelectMode.SINGLE,
+        allow_clear: bool = False,
+        max_tag_count: Optional[int] = None,
+        on_clear: Optional[Callable[[], None]] = None,
+        on_search: Optional[Callable[[str], None]] = None,
+        filter_option: Optional[Callable[[str, "SelectOption"], bool]] = None,
+        render_option: Optional[Callable[["SelectOption", bool], Optional[Component]]] = None,
+        open: Optional[bool] = None,
+        on_open_change: Optional[Callable[[bool], None]] = None,
+        status: Optional[Union[ValidateStatus, str]] = None,
         **kwargs,
     ):
         """
@@ -630,6 +1017,16 @@ class Select(ThemeListenerMixin):
             font_size: 字体大小（None 使用 size 档位默认值）
             item_height: 选项行高（None 使用 size 档位默认值）
             max_visible_items: 下拉视口最多显示的选项数（超出部分滚动查看，默认 6）
+            mode: 选择模式（single / multiple / tags）
+            allow_clear: 是否显示清空按钮（悬停/展开且有值时出现）
+            max_tag_count: 多选标签最多展示数量（None = 按宽度自适应，溢出显示 +N）
+            on_clear: 清空按钮回调（无参）
+            on_search: 远程搜索回调（输入时调用；配合外部更新 options）
+            filter_option: 本地过滤谓词 ``fn(query, option) -> bool``
+            render_option: 自定义选项渲染 ``fn(option, selected) -> Component``
+            open: 受控开关（None 非受控）
+            on_open_change: 受控模式下开合请求回调
+            status: 校验反馈状态（error / warning 改变触发器边框色）
         """
         super().__init__(**kwargs)
 
@@ -652,20 +1049,37 @@ class Select(ThemeListenerMixin):
         self._size = ComponentSize.MEDIUM
         self._max_visible_items = self.DEFAULT_MAX_VISIBLE_ITEMS
         self._options_source = None
+        # status setter 有相等性守卫（守卫会先读字段）
+        self._status = None
 
         # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
         self._hovered_index = -1
         self._on_change = on_change
+        self._on_clear = on_clear
+        self._on_search = on_search
+        self._filter_option = filter_option
+        self._render_option = render_option
+        self._open_setting = None
+        self._on_open_change = on_open_change
+        self._search_timer_id = None
         self._show_search = False
+        self._multi_view = None
+        self._mode = SelectMode.SINGLE
+        self._allow_clear = False
+        self._max_tag_count = None
+        self._clear_hovered = False
 
         # property 参数走 setter（font_size/placeholder 需在 options/value 之前，_rebuild_trigger 依赖）
         self.font_size = font_size
         self.placeholder = placeholder
         self.disabled = disabled
         self.options = options  # type: ignore[assignment]
+        self.mode = self.convert_enum(mode, SelectMode)
         self.value = value
+        self.allow_clear = allow_clear
+        self.max_tag_count = max_tag_count
         self.color = color
         self.size = self.convert_enum(size, ComponentSize)
         # 使用基类 preferred_height 统一尺寸管理（避免与 Component.height 实例属性冲突，§17）
@@ -673,12 +1087,16 @@ class Select(ThemeListenerMixin):
         self.item_height = item_height
         self.max_visible_items = max_visible_items
         self.show_search = show_search
+        self.open = cast(Any, open)
+        self.status = self.convert_enum(status, ValidateStatus) if status is not None else None
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down_nav, capture=True)
+        self.on(EventType.KEY_DOWN, self._handle_multi_backspace_capture, capture=True)
         self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_internal())
 
     @staticmethod
@@ -688,20 +1106,25 @@ class Select(ThemeListenerMixin):
             if isinstance(opt, SelectOption):
                 result.append(opt)
             elif isinstance(opt, dict):
-                unknown = set(opt) - {"label", "value", "disabled"}
+                unknown = set(opt) - {"label", "value", "disabled", "group"}
                 if unknown:
                     raise ValueError(f"Select options 字典不支持键: {sorted(unknown)}")
                 if "label" not in opt:
                     raise ValueError("Select options 字典必须包含 'label'")
                 result.append(
-                    SelectOption(opt["label"], opt.get("value"), bool(opt.get("disabled", False)))
+                    SelectOption(
+                        opt["label"],
+                        opt.get("value"),
+                        bool(opt.get("disabled", False)),
+                        group=opt.get("group"),
+                    )
                 )
             else:
                 raise TypeError(
-                    "Select options 只接受 SelectOption 或 {label, value, disabled} 字典，"
+                    "Select options 只接受 SelectOption 或 {label, value, disabled, group} 字典，"
                     f"收到 {type(opt).__name__}"
                 )
-        return result
+        return _insert_group_headers(result)
 
     @property
     def effective_color(self) -> Color:
@@ -724,8 +1147,18 @@ class Select(ThemeListenerMixin):
 
     def _get_visible_options(self) -> List[SelectOption]:
         if self._show_search and self._filter_text:
-            ft = self._filter_text.lower()
-            return [opt for opt in self._options if ft in opt.label.lower()]
+            query = self._filter_text
+            if self._filter_option is not None:
+                return [
+                    opt
+                    for opt in self._options
+                    if not opt.group_header and self._filter_option(query, opt)
+                ]
+            if self._on_search is not None:
+                # 远程搜索：options 由外部更新，不在本地二次过滤
+                return [opt for opt in self._options if not opt.group_header]
+            ft = query.lower()
+            return [opt for opt in self._options if not opt.group_header and ft in opt.label.lower()]
         return self._options
 
     def _get_filter_height(self) -> float:
@@ -777,10 +1210,14 @@ class Select(ThemeListenerMixin):
             self.request_repaint()
 
     def _trigger_colors(self):
-        """触发器 (背景色, 边框色)：禁用 / 悬停或展开 / 常规。"""
+        """触发器 (背景色, 边框色)：禁用 / 校验状态 / 悬停或展开 / 常规。"""
         t = theme_manager.current_theme
         if not self.enabled:
             return t.fill_quaternary, t.border_disabled
+        if self._status == ValidateStatus.ERROR:
+            return t.bg_container, t.error
+        if self._status == ValidateStatus.WARNING:
+            return t.bg_container, t.warning
         border = t.primary if (self._hovered or self._dropdown_open) else t.border
         return t.bg_container, border
 
@@ -792,20 +1229,40 @@ class Select(ThemeListenerMixin):
             Up(size=12, color=t.text_quaternary) if self._dropdown_open else Down(size=12, color=t.text_quaternary)
         )
 
-        display_text = self._selected_label or self._placeholder
-        # antd 语义：禁用时 colorTextDisabled；启用占位符时 colorTextPlaceholder
-        text_color = None
-        if not self.enabled:
-            text_color = t.text_disabled
-        elif not self._selected_label:
-            text_color = t.text_placeholder
+        if self._mode == SelectMode.SINGLE:
+            display_text = self._selected_label or self._placeholder
+            # antd 语义：禁用时 colorTextDisabled；启用占位符时 colorTextPlaceholder
+            text_color = None
+            if not self.enabled:
+                text_color = t.text_disabled
+            elif not self._selected_label:
+                text_color = t.text_placeholder
+            single_text = Text(
+                text=display_text,
+                font_size=self.effective_font_size,
+                selectable=False,
+                ellipsis=True,
+                color=text_color,
+            )
+            self._trigger_text = single_text
+            self._multi_view = None
+            content: Component = single_text
+        else:
+            self._trigger_text = None
+            self._multi_view = _MultiValueView(self)
+            content = self._multi_view
 
-        self._trigger_text = Text(text=display_text, font_size=self.effective_font_size, selectable=False, ellipsis=True, color=text_color)
+        end_children: List[Component] = []
+        if self._allow_clear:
+            # 预留 clear 图标槽位（绘制与命中在 Select 层，触发器结构保持稳定）
+            end_children.append(SizedBox(width=self._CLEAR_SLOT_WIDTH))
+        end_children.append(SizedBox(width=6 if self._allow_clear else 10))
+        end_children.append(self._trigger_arrow)
 
         trigger_bg, trigger_border = self._trigger_colors()
         self._trigger = build_trigger(
-            self._trigger_text,
-            [SizedBox(width=10), self._trigger_arrow],
+            content,
+            end_children,
             height=self.effective_height,
             padding_x=select_metrics(self.size)["padding_x"],
             bg_color=trigger_bg,
@@ -824,17 +1281,20 @@ class Select(ThemeListenerMixin):
 
     def _sync_trigger(self):
         """原地同步触发器文本与颜色（悬停/主题切换不重建整棵子树）。"""
-        if self._trigger is None or self._trigger_text is None:
+        if self._trigger is None:
             return
         t = theme_manager.current_theme
-        self._trigger_text.text = self._selected_label or self._placeholder
-        self._trigger_text.font_size = self.effective_font_size
-        if not self.enabled:
-            self._trigger_text.color = t.text_disabled
-        elif not self._selected_label:
-            self._trigger_text.color = t.text_placeholder
-        else:
-            self._trigger_text.color = None
+        if self._trigger_text is not None:
+            self._trigger_text.text = self._selected_label or self._placeholder
+            self._trigger_text.font_size = self.effective_font_size
+            if not self.enabled:
+                self._trigger_text.color = t.text_disabled
+            elif not self._selected_label:
+                self._trigger_text.color = t.text_placeholder
+            else:
+                self._trigger_text.color = None
+        if self._multi_view is not None:
+            self._multi_view.request_layout()
         if self._trigger_arrow is not None:
             self._trigger_arrow.color = t.text_quaternary
         self._trigger.preferred_height = self.effective_height
@@ -844,11 +1304,42 @@ class Select(ThemeListenerMixin):
     def _on_filter_input_change(self, text: str):
         self._filter_text = text
         self._hovered_index = -1
+        if self._on_search is not None:
+            self._schedule_search(text)
         if self._dropdown_open:
             self._ensure_overlay()._scroll_offset = 0.0
             self._rebuild_overlay()
             if self._show_search and self._filter_input:
                 self._filter_input.set_focus(True)
+
+    def _schedule_search(self, text: str) -> None:
+        """远程搜索防抖（250ms；无 timer_manager 时立即调用）。"""
+        root = self.get_root_window()
+        timer_manager = getattr(root, "timer_manager", None) if root is not None else None
+        if self._search_timer_id is not None and timer_manager is not None:
+            timer_manager.kill_timer(self._search_timer_id)
+            self._search_timer_id = None
+        callback = self._on_search
+        if callback is None:
+            return
+        if timer_manager is None:
+            callback(text)
+            return
+        self._search_timer_id = timer_manager.set_timer(lambda: self._emit_search(text), 250)
+
+    def _emit_search(self, text: str) -> None:
+        self._search_timer_id = None
+        if self._on_search is not None and self._filter_text == text:
+            self._on_search(text)
+
+    def _cancel_search_timer(self) -> None:
+        if self._search_timer_id is None:
+            return
+        root = self.get_root_window()
+        timer_manager = getattr(root, "timer_manager", None) if root is not None else None
+        if timer_manager is not None:
+            timer_manager.kill_timer(self._search_timer_id)
+        self._search_timer_id = None
 
     def _handle_mouse_enter(self, event):
         # 必须在 _sync_trigger() 前读取（新文本布局前 is_truncated 未就绪）
@@ -872,8 +1363,68 @@ class Select(ThemeListenerMixin):
     def _handle_mouse_leave(self, event):
         self._hide_tooltip()
         self._hovered = False
+        self._clear_hovered = False
         self.set_cursor(CursorType.ARROW)
         self._sync_trigger()
+        self.request_repaint()
+
+    # ==================== allowClear ====================
+
+    def _clear_icon_visible(self) -> bool:
+        return self._allow_clear and self.has_value() and (self._hovered or self._dropdown_open or self._clear_hovered)
+
+    def _clear_icon_rect(self) -> Tuple[float, float, float]:
+        """clear 图标局部矩形 (x, y, size)；槽位在箭头左侧。"""
+        padding = select_metrics(self.size)["padding_x"]
+        size = self._CLEAR_ICON_SIZE
+        slot_left = self.width - padding - 12 - 6 - self._CLEAR_SLOT_WIDTH
+        x = slot_left + (self._CLEAR_SLOT_WIDTH - size) / 2
+        y = (self.effective_height - size) / 2
+        return (x, y, float(size))
+
+    def _hit_clear_icon(self, lx: float, ly: float) -> bool:
+        if not self._clear_icon_visible():
+            return False
+        x, y, size = self._clear_icon_rect()
+        return x - 2 <= lx <= x + size + 2 and y - 2 <= ly <= y + size + 2
+
+    def _clear_value(self) -> None:
+        if not self.has_value():
+            return
+        self._value = None if self._mode == SelectMode.SINGLE else []
+        self._selected_label = ""
+        self._rebuild_trigger()
+        if self._on_change:
+            option: Any = None if self._mode == SelectMode.SINGLE else []
+            self._on_change(self._value, option)
+        if self._on_clear:
+            self._on_clear()
+        self.request_repaint()
+
+    def _draw_clear_icon(self, context: IGraphicsContext) -> None:
+        if not self._clear_icon_visible():
+            return
+        x, y, size = self._clear_icon_rect()
+        t = theme_manager.current_theme
+        if self._clear_hovered:
+            context.draw_rectangle(
+                Rect(x - 2, y - 2, size + 4, size + 4),
+                fill_color=t.fill_tertiary,
+                radius=int(size // 2 + 2),
+            )
+        icon_color = t.text_tertiary
+        cx, cy = x + size / 2, y + size / 2
+        half = size / 2 - 3
+        context.draw_line(cx - half, cy - half, cx + half, cy + half, icon_color, 1.5)
+        context.draw_line(cx + half, cy - half, cx - half, cy + half, icon_color, 1.5)
+
+    def _handle_mouse_move(self, event):
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        hovered = self._hit_clear_icon(event.local_x, event.local_y)
+        if hovered != self._clear_hovered:
+            self._clear_hovered = hovered
+            self.request_repaint()
 
     def _handle_mouse_down(self, event):
         if not self.enabled:
@@ -883,12 +1434,13 @@ class Select(ThemeListenerMixin):
 
         local_y = event.local_y
 
-        if self._dropdown_open:
-            if 0 <= local_y < self.effective_height:
-                self._close_dropdown()
-        else:
-            if 0 <= local_y < self.effective_height:
-                self._open_dropdown()
+        if self._hit_clear_icon(event.local_x, local_y):
+            self._clear_value()
+            event.stop_propagation()
+            return
+
+        if 0 <= local_y < self.effective_height:
+            self._request_open(not self.open)
 
         self._pressed = True
         self.request_repaint()
@@ -901,11 +1453,8 @@ class Select(ThemeListenerMixin):
             return
         key = key_data.key_name
         if key in ("ArrowDown", "Down"):
-            if not self._dropdown_open:
-                self._open_dropdown()
-        elif key == "Backspace":
-            if self._dropdown_open and self._show_search and self._filter_input:
-                self._filter_input._handle_backspace()
+            if not self.open:
+                self._request_open(True)
 
     def _handle_key_down_nav(self, event):
         if not self._dropdown_open or not self.enabled:
@@ -915,27 +1464,39 @@ class Select(ThemeListenerMixin):
             return
         key = key_data.key_name
         if key in ("Escape", "Esc"):
-            self._close_dropdown()
+            self._request_open(False)
             event.stop_propagation()
         elif key in ("ArrowDown", "Down"):
-            visible_options = self._get_visible_options()
-            if visible_options:
-                old = self._hovered_index
-                self._hovered_index = min(self._hovered_index + 1, len(visible_options) - 1)
-                self._refresh_dropdown_hover(old, self._hovered_index)
+            self._move_hover(1)
             event.stop_propagation()
         elif key in ("ArrowUp", "Up"):
-            old = self._hovered_index
-            self._hovered_index = max(self._hovered_index - 1, 0)
-            self._refresh_dropdown_hover(old, self._hovered_index)
+            self._move_hover(-1)
             event.stop_propagation()
         elif key in ("Enter", "Return"):
             visible_options = self._get_visible_options()
             if 0 <= self._hovered_index < len(visible_options):
                 opt = visible_options[self._hovered_index]
-                if not opt.disabled:
+                if not opt.disabled and not opt.group_header:
                     self._select_option(opt)
+            elif self._mode == SelectMode.TAGS and self._filter_text.strip():
+                # tags：无高亮项时把键入文本创建为标签
+                self._create_tag(self._filter_text)
             event.stop_propagation()
+
+    def _move_hover(self, direction: int) -> None:
+        """键盘导航：跳过分组标题与禁用项。"""
+        visible = self._get_visible_options()
+        candidates = [i for i, opt in enumerate(visible) if not opt.disabled and not opt.group_header]
+        if not candidates:
+            return
+        old = self._hovered_index
+        if direction > 0:
+            next_index = next((i for i in candidates if i > old), candidates[0])
+        else:
+            next_index = next((i for i in reversed(candidates) if i < old), candidates[-1])
+        if next_index != old:
+            self._hovered_index = next_index
+            self._refresh_dropdown_hover(old, next_index)
 
     def _refresh_dropdown_hover(self, old_index: int, new_index: int):
         """原地刷新下拉 hover 高亮并确保目标行可见（避免整体重建丢失滚动）。"""
@@ -948,12 +1509,73 @@ class Select(ThemeListenerMixin):
         self.request_repaint()
 
     def _select_option(self, opt: SelectOption):
+        if opt.group_header or opt.disabled:
+            return
+        if self._mode != SelectMode.SINGLE:
+            values = list(self._value or [])
+            if opt.value in values:
+                values.remove(opt.value)
+            else:
+                values.append(opt.value)
+            self._value = values
+            self._selected_label = ""
+            if self._show_search and self._filter_input is not None:
+                self._filter_text = ""
+                self._filter_input.value = ""
+                self._filter_input.cursor_pos = 0
+            self._rebuild_trigger()
+            if self._on_change:
+                selected = [option for option in self._options if option.value in values]
+                self._on_change(list(values), selected)
+            self._sync_trigger()
+            return
         self._value = opt.value
         self._selected_label = opt.label
-        self._close_dropdown()
+        self._request_open(False)
         if self._on_change:
             self._on_change(opt.value, opt)
         self._sync_trigger()
+
+    def _remove_last_tag(self) -> None:
+        values = list(self._value or [])
+        if not values:
+            return
+        values.pop()
+        self._value = values
+        self._rebuild_trigger()
+        if self._on_change:
+            selected = [option for option in self._options if option.value in values]
+            self._on_change(list(values), selected)
+        self._sync_trigger()
+
+    def _create_tag(self, text: str) -> None:
+        """tags 模式：把键入文本创建为标签（已存在则切换选中）。"""
+        text = text.strip()
+        if not text:
+            return
+        for option in self._options:
+            if str(option.value) == text:
+                if not self._is_value_selected(option.value):
+                    self._select_option(option)
+                return
+        option = SelectOption(text, text)
+        self._options.append(option)
+        self._select_option(option)
+
+    def _handle_multi_backspace_capture(self, event):
+        """捕获阶段：多选退格删最后一个标签（过滤框有文本时留给输入框删字符）。
+
+        捕获阶段先于目标（过滤框 / Input）执行，读到的是按键前的过滤文本。
+        """
+        if self._mode == SelectMode.SINGLE or not self._value:
+            return
+        key_data = getattr(event, "key", None)
+        if not key_data or key_data.key_name != "Backspace":
+            return
+        if self._show_search and self._filter_text:
+            return
+        self._remove_last_tag()
+        event.stop_propagation()
 
     def _open_dropdown(self):
         self._dropdown_open = True
@@ -991,6 +1613,7 @@ class Select(ThemeListenerMixin):
     def _close_dropdown(self):
         if not self._dropdown_open:
             return
+        self._cancel_search_timer()
         self._dropdown_open = False
         self._hovered_index = -1
         self._filter_text = ""
@@ -1011,6 +1634,7 @@ class Select(ThemeListenerMixin):
 
     def on_unmount(self):
         """卸载时销毁下拉浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        self._cancel_search_timer()
         overlay = getattr(self, "_overlay", None)
         if overlay is not None:
             overlay.dispose_panel()
@@ -1037,6 +1661,7 @@ class Select(ThemeListenerMixin):
         if self._trigger:
             # _trigger 已通过 set_bounds_internal(0,0,...) 定位
             self._trigger.paint(context)
+        self._draw_clear_icon(context)
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
@@ -1055,5 +1680,21 @@ class Select(ThemeListenerMixin):
                 focused = root.focus_manager.get_focused_component()
                 if focused is self._filter_input:
                     return
-            self._close_dropdown()
+            self._request_open(False)
             self.request_repaint()
+
+
+def _insert_group_headers(options: List[SelectOption]) -> List[SelectOption]:
+    """在组切换处插入不可选的分组标题行（group_header=True）。"""
+    result: List[SelectOption] = []
+    last_group: Optional[str] = None
+    for option in options:
+        if option.group != last_group:
+            if option.group is not None:
+                header = SelectOption(str(option.group), value=None, disabled=True)
+                header.value = _GROUP_HEADER_VALUE
+                header.group_header = True
+                result.append(header)
+            last_group = option.group
+        result.append(option)
+    return result

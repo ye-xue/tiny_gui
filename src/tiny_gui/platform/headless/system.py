@@ -422,6 +422,11 @@ class HeadlessSystem(ISystem):
     def is_mouse_button_pressed(self, button: str = "left") -> bool:
         return bool(self._mouse_buttons_pressed.get(button, False))
 
+    def open_url(self, url: str) -> bool:
+        """headless 不启动外部程序：仅记录调用并返回 True。"""
+        self.calls.append({"method": "open_url", "url": url})
+        return True
+
     def get_monitors(self) -> List[MonitorInfo]:
         return list(self._monitors)
 

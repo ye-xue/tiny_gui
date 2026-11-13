@@ -168,9 +168,15 @@ class WindowEventRouter:
 
         elif event.type == EventType.DROP_FILES:
             data = event.drop
-            if data and window.on_drop_files:
+            if data:
+                # 先派发给落点组件（Upload 等）；未消费时回退到窗口级回调。
                 # 回调签名：(files: List[str], x: int, y: int) 客户区逻辑像素坐标
-                window.on_drop_files(data.files, data.x, data.y)
+                target = window.find_component_at(data.x, data.y)
+                if target is not None and target is not window:
+                    event.target = target
+                    self.dispatch_event(event, target)
+                if not event.is_stopped and window.on_drop_files:
+                    window.on_drop_files(data.files, data.x, data.y)
             event.stop_propagation()
             return
 

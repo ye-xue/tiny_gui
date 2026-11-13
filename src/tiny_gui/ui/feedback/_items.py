@@ -25,8 +25,10 @@ class TransientItem:
         closable: bool = False,
         on_close: Optional[Callable[[], None]] = None,
         id: Optional[int] = None,
+        key: Optional[str] = None,
     ):
         self.id = id
+        self.key = key
         self._type = Component.convert_enum(type, MessageType)
         self.duration = duration
         self.closable = closable
@@ -64,8 +66,9 @@ class MessageItem(TransientItem):
         closable: bool = False,
         on_close: Optional[Callable[[], None]] = None,
         id: Optional[int] = None,
+        key: Optional[str] = None,
     ):
-        super().__init__(type=type, duration=duration, closable=closable, on_close=on_close, id=id)
+        super().__init__(type=type, duration=duration, closable=closable, on_close=on_close, id=id, key=key)
         self.content = content
         self.anim_ctrl: Optional["AnimationController"] = None
         self.anim_curved: Optional["CurvedAnimation"] = None

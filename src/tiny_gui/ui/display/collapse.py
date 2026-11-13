@@ -32,6 +32,8 @@ class Collapse(Component):
     """折叠面板组件（active_key 为唯一展开状态源）。"""
 
     accordion = reactive_attr(default=False, invalidates="layout")
+    _expand_icon: Optional[Callable[[bool], Component]]
+    _expand_icon_cache: dict
 
     def __init__(
         self,
@@ -39,6 +41,7 @@ class Collapse(Component):
         active_key: Optional[List[str]] = None,
         accordion: bool = False,
         on_change: Optional[Callable[[List[str]], None]] = None,
+        expand_icon: Optional[Callable[[bool], Component]] = None,
         **kwargs,
     ):
         """
@@ -47,11 +50,14 @@ class Collapse(Component):
             active_key: 当前展开项 key 列表（accordion 时最多 1 项）
             accordion: 是否为手风琴模式
             on_change: 用户展开/折叠回调，载荷为最新 active_key 列表
+            expand_icon: 自定义展开图标 ``fn(expanded) -> Component``
         """
         super().__init__(**kwargs)
 
         self._hovered_index = -1
         self._on_change = on_change
+        self._expand_icon = expand_icon
+        self._expand_icon_cache = {}
         self._active_keys: List[str] = []
         self._items: List[CollapseItem] = []
 
@@ -311,17 +317,26 @@ class Collapse(Component):
         arrow_y = y_offset + (header_h - arrow_s) / 2
         arrow_color = theme_manager.current_theme.text_tertiary
         expanded = self._is_expanded(item)
-        arrow_factory = Down if expanded else Right
-        paint_glyph_cached(
-            context,
-            self,
-            ("arrow", expanded),
-            lambda: arrow_factory(size=arrow_s, color=arrow_color),
-            arrow_x,
-            arrow_y,
-            arrow_s,
-            color=arrow_color,
-        )
+        if self._expand_icon is not None:
+            icon = self._expand_icon_cache.get(expanded)
+            if icon is None:
+                icon = self._expand_icon(expanded)
+                self._expand_icon_cache[expanded] = icon
+            icon.layout(BoxConstraints.tight(float(arrow_s), float(arrow_s)))
+            icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
+            icon.paint(context)
+        else:
+            arrow_factory = Down if expanded else Right
+            paint_glyph_cached(
+                context,
+                self,
+                ("arrow", expanded),
+                lambda: arrow_factory(size=arrow_s, color=arrow_color),
+                arrow_x,
+                arrow_y,
+                arrow_s,
+                color=arrow_color,
+            )
 
         context.draw_line(
             0,

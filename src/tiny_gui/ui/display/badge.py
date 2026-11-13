@@ -3,7 +3,7 @@ Badge 徽标组件
 出现在图标或文字右上角的徽标数字
 """
 
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
@@ -11,6 +11,7 @@ from ...theme import theme_manager
 from .._metrics import badge_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
+from ..enums import BadgeStatus
 
 
 class Badge(Component):
@@ -33,10 +34,26 @@ class Badge(Component):
     # ── 声明式属性（reactive_attr）──
     dot = reactive_attr(default=False, invalidates="repaint")
     hidden = reactive_attr(default=False, invalidates="repaint")
+    status_text = reactive_attr(default="", invalidates="layout")
+    _status: Optional[BadgeStatus]
 
     # count/overflow_count 保留手写 property：count 仅接受数值，overflow_count 为正整数
     _count: int
     _overflow_count: int
+
+    @property
+    def status(self) -> Optional[BadgeStatus]:
+        """状态点模式（success / processing / default / error / warning）。"""
+        return self._status
+
+    @status.setter
+    def status(self, value: Optional[Union[BadgeStatus, str]]):
+        converted = self.convert_enum(value, BadgeStatus) if value is not None else None
+        if self._status == converted:
+            return
+        self._status = converted
+        self.request_layout()
+        self.request_repaint()
 
     @property
     def count(self) -> int:
@@ -76,6 +93,8 @@ class Badge(Component):
         child: Optional[Component] = None,
         color: Optional[Color] = None,
         font_size: Optional[int] = None,
+        status: Optional[Union[BadgeStatus, str]] = None,
+        text: str = "",
         **kwargs,
     ):
         """
@@ -87,17 +106,22 @@ class Badge(Component):
             child: 子组件
             color: 徽标颜色，None 时使用主题 error（antd colorError）
             font_size: 字体大小（None 时使用主题 font_size_sm）
+            status: 状态点模式（success / processing / default / error / warning）
+            text: 状态点文本
         """
         super().__init__(**kwargs)
 
         self._count = 0
         self._overflow_count = 99
+        self._status = None
         self.color = color
         self.font_size = font_size
         self.count = count
         self.overflow_count = overflow_count
         self.dot = dot
         self.hidden = hidden
+        self.status = self.convert_enum(status, BadgeStatus) if status is not None else None
+        self.status_text = text
         self._child = child
 
         if self._child:
@@ -125,6 +149,10 @@ class Badge(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
             return self._child.get_preferred_size()
+        if self._status is not None:
+            font_size = self.effective_font_size
+            text_w = len(self.status_text) * font_size * 0.7 if self.status_text else 0
+            return (float(6 + (6 + text_w if self.status_text else 0)), float(font_size + 6))
         side = self.effective_font_size + 8
         return (side, side)
 
@@ -141,9 +169,13 @@ class Badge(Component):
             self.width = child_w
             self.height = child_h
         else:
-            side = self.effective_font_size + 8
-            self.width = side
-            self.height = side
+            if self._status is not None:
+                self.width, self.height = self.get_preferred_size()
+                self.width, self.height = constraints.constrain(self.width, self.height)
+            else:
+                side = self.effective_font_size + 8
+                self.width = side
+                self.height = side
         return (self.width, self.height)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -170,8 +202,38 @@ class Badge(Component):
         if self._child:
             self._child.paint(context)
 
+        if self._status is not None:
+            self._render_status(context)
+            return
+
         if not self.hidden and (self.dot or self.count > 0):
             self._render_badge(context)
+
+    def _render_status(self, context: IGraphicsContext):
+        assert self._status is not None
+        t = theme_manager.current_theme
+        color = {
+            BadgeStatus.SUCCESS: t.success,
+            BadgeStatus.PROCESSING: t.primary,
+            BadgeStatus.DEFAULT: t.text_quaternary,
+            BadgeStatus.ERROR: t.error,
+            BadgeStatus.WARNING: t.warning,
+        }.get(self._status, t.text_quaternary)
+        font_size = self.effective_font_size
+        dot_size = 6.0
+        cy = self.height / 2
+        context.draw_rectangle(
+            Rect(0, cy - dot_size / 2, dot_size, dot_size), fill_color=color, radius=dot_size / 2
+        )
+        if self.status_text:
+            font = Font(size=font_size, weight=400)
+            _, text_h = context.measure_text(self.status_text, font)
+            context.draw_text(
+                self.status_text,
+                Rect(dot_size + 6, (self.height - text_h) / 2, self.width - dot_size - 6, text_h),
+                font,
+                t.text,
+            )
 
     def _render_badge(self, context: IGraphicsContext):
         badge_color = self.effective_color

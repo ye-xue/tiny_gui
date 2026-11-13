@@ -14,13 +14,14 @@ from .collapse import Collapse, CollapseItem
 from .divider import Divider
 from .empty import Empty
 from .icon import Icon
-from .image import Image
+from .image import Image, PreviewGroup
 from .progress import Progress
 from .svg import Svg
-from .tag import Tag
+from .tag import CheckableTag, Tag
 from .text import Text
 from .timeline import Timeline, TimelineItem
 from .tree import Tree, TreeNode
+from .upload import Upload, UploadFile
 from .virtual_table import Table, TableColumn
 
 __all__ = [
@@ -30,9 +31,11 @@ __all__ = [
     "Empty",
     "Progress",
     "Image",
+    "PreviewGroup",
     "Icon",
     "Svg",
     "Tag",
+    "CheckableTag",
     "Badge",
     "Avatar",
     "Card",
@@ -43,6 +46,8 @@ __all__ = [
     "TimelineItem",
     "Tree",
     "TreeNode",
+    "Upload",
+    "UploadFile",
     "Carousel",
     "AnimatedProps",
     "Table",

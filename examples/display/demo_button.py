@@ -8,7 +8,8 @@ Button 组件完整功能演示
 
 # 添加src目录到路径
 
-from tiny_gui.ui import Button, Column, ComponentSize, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, ComponentSize, Container, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui.display.icons import Download, Search
 
 
 def create_demo_window():
@@ -238,6 +239,23 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            # ========== 9. 图标 / 块级 / 链接 ==========
+            Text(text="9  图标 / 块级 / 链接按钮", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="icon 插槽、block 撑满宽度、href 链接按钮（点击用默认浏览器打开）", color="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="搜索", icon=Search(size=14), type="primary"),
+                    SizedBox(width=10),
+                    Button(text="下载", icon=Download(size=14), variant="filled"),
+                    SizedBox(width=10),
+                    Button(text="访问官网", href="https://example.com"),
+                ]
+            ),
+            SizedBox(height=10),
+            Container(width=420, child=Button(text="块级按钮（block=True）", block=True, type="primary")),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -269,6 +287,7 @@ if __name__ == "__main__":
     print("  6. 禁用状态 - 不可用时的视觉反馈")
     print("  7. 组合使用 - 多参数组合创造丰富效果")
     print("  8. 实际应用场景 - 对话框、工具栏、表单等")
+    print("  9. 图标 / 块级 / 链接按钮 - icon / block / href")
     print()
     print("-> 交互说明：")
     print("  * 鼠标悬停：查看悬停效果")

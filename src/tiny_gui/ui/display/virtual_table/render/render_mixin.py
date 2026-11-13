@@ -367,10 +367,21 @@ class VirtualTableRenderMixin:
         """
         h_offset = self._get_h_scroll_offset()
         frozen = max(0, min(self._frozen_col_count, len(col_widths)))
+        right_count = max(
+            0, min(getattr(self, "_right_frozen_col_count", 0), len(col_widths) - frozen)
+        )
+        n = len(col_widths)
+        right_prefix = sum(col_widths[: n - right_count]) if right_count else 0.0
+        right_anchor = self.width - self._v_scrollbar_width - sum(col_widths[n - right_count :]) if right_count else 0.0
         starts: List[float] = []
         prefix = 0.0
         for i, w in enumerate(col_widths):
-            starts.append(prefix if i < frozen else prefix - h_offset)
+            if i < frozen:
+                starts.append(prefix)
+            elif right_count and i >= n - right_count:
+                starts.append(right_anchor + (prefix - right_prefix))
+            else:
+                starts.append(prefix - h_offset)
             prefix += w
         return starts
 
@@ -501,7 +512,13 @@ class VirtualTableRenderMixin:
         if total == 0:
             return (0, 0)
 
-        body_height = self.height - self._header_height - self._summary_height - self._h_scrollbar_height
+        body_height = (
+            self.height
+            - self._header_height
+            - self._summary_height
+            - self._h_scrollbar_height
+            - self._pagination_height
+        )
         if body_height <= 0:
             return (0, 0)
 
@@ -908,7 +925,7 @@ class VirtualTableRenderMixin:
             body_height = total * self._row_height
         # 汇总行是表格自身的一部分，必须计入首选高度（VT7）；否则 layout 的
         # viewport_body_height 扣掉 summary 后会凭空算出垂直滚动，末行被挤出。
-        h = self._header_height + body_height + self._summary_height
+        h = self._header_height + body_height + self._summary_height + self._pagination_height
         # 所有模式都希望占满父容器宽度，返回 inf 由约束截断
         # 列宽分配由 _get_col_widths 根据实际 self.width 处理：
         #   - MIN 列吸收剩余空间
@@ -947,7 +964,13 @@ class VirtualTableRenderMixin:
         col_widths = []
         total_cols_width = 0.0
         for _ in range(3):
-            viewport_body_height = self.height - self._header_height - scrollbar_height - self._summary_height
+            viewport_body_height = (
+                self.height
+                - self._header_height
+                - scrollbar_height
+                - self._summary_height
+                - self._pagination_height
+            )
             self.max_scroll = max(0.0, body_height - viewport_body_height)
             if self.max_scroll <= _SCROLL_EPS:
                 self.max_scroll = 0
@@ -956,7 +979,10 @@ class VirtualTableRenderMixin:
             viewport_width = self.width - scrollbar_width
             col_widths = self._get_col_widths(viewport_width)
             total_cols_width = sum(col_widths)
-            self._h_max_scroll = max(0, total_cols_width - viewport_width)
+            # 右侧冻结列不参与水平滚动：滚动范围 = 非冻结宽度 - 非冻结视口宽度
+            right_count = max(0, min(getattr(self, "_right_frozen_col_count", 0), len(col_widths)))
+            right_width = sum(col_widths[len(col_widths) - right_count :]) if right_count else 0.0
+            self._h_max_scroll = max(0, (total_cols_width - right_width) - (viewport_width - right_width))
             if self._h_max_scroll <= _SCROLL_EPS:
                 self._h_max_scroll = 0
             scrollbar_height = h_sb_size if self._h_max_scroll > 0 else 0
@@ -993,7 +1019,7 @@ class VirtualTableRenderMixin:
                 )
                 self._h_scrollbar.set_bounds_internal(
                     0,
-                    self.height - scrollbar_height,
+                    self.height - self._pagination_height - scrollbar_height,
                     self._h_scrollbar.width,
                     self._h_scrollbar.height,
                 )
@@ -1001,6 +1027,9 @@ class VirtualTableRenderMixin:
         # 自定义单元格组件 / 编辑器在 layout 阶段布局，render 只 paint（VT16）
         self._layout_custom_components(col_widths)
         self._layout_editor_component()
+        self._layout_pagination()
+        self._layout_loading_view()
+        self._layout_expand_components()
 
         # 唯一尺寸出口：所有中间改写都必须回到约束闭合
         self.width, self.height = constraints.constrain(self.width, self.height)
@@ -1080,7 +1109,11 @@ class VirtualTableRenderMixin:
             self.width - self._v_scrollbar_width,
             max(
                 0.0,
-                self.height - self._header_height - self._summary_height - self._h_scrollbar_height,
+                self.height
+                - self._header_height
+                - self._summary_height
+                - self._h_scrollbar_height
+                - self._pagination_height,
             ),
         )
 
@@ -1098,7 +1131,7 @@ class VirtualTableRenderMixin:
         v_sb_w = self._v_scrollbar_width
 
         # 1. 渲染冻结列区域（如果有）
-        if self._frozen_col_count > 0:
+        if self._frozen_col_count > 0 or getattr(self, "_right_frozen_col_count", 0) > 0:
             self._render_frozen_cols(context, col_widths)
         else:
             # 普通表头（应用水平偏移 + 可见列范围）
@@ -1110,7 +1143,14 @@ class VirtualTableRenderMixin:
             # 普通数据行（应用水平偏移 + 可见列范围），裁剪统一用 body 矩形
             context.save_clip()
             context.clip_rect(*self._body_clip())
-            self._render_rows(context, col_widths, start_col=vis_start, end_col=vis_end + 1, offset_x=-h_offset)
+            self._render_rows(
+                context,
+                col_widths,
+                start_col=vis_start,
+                end_col=vis_end + 1,
+                offset_x=-h_offset,
+                with_expand=True,
+            )
             # 渲染焦点单元格边框 / 编辑器（列坐标由 _col_x_start 统一给出）
             self._render_focus_cell(context, col_widths)
             self._render_editor_overlay(context, col_widths)
@@ -1136,14 +1176,24 @@ class VirtualTableRenderMixin:
         if self._h_scrollbar and self._h_scrollbar.visible and self._h_max_scroll > 0:
             self._h_scrollbar.paint(context)
 
+        # 6.1 展开行详情 + 展开指示三角
+        self._render_expand_details(context)
+        self._render_expand_carets(context)
+
+        # 7. 分页栏（遮罩不含分页区，loading 时分页仍可交互）
+        self._paint_pagination(context)
+
+        # 8. loading 遮罩（最后绘制，覆盖表头与数据区）
+        self._render_loading_overlay(context)
+
     def _render_summary(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染表尾汇总行"""
         if not self._summary_config:
             return
 
         summary_y = (
-            0
-            + self.height
+            self.height
+            - self._pagination_height
             - self._summary_height
             - (self._h_scrollbar.fixed_size if self._h_scrollbar and self._h_max_scroll > 0 else 0)
         )
@@ -1283,10 +1333,13 @@ class VirtualTableRenderMixin:
         # body 矩形（含表头之外的所有数据区），汇总行不落在任何裁剪区内
         body = self._body_clip()
         body_bottom = body[1] + body[3]
+        right_count = max(0, min(getattr(self, "_right_frozen_col_count", 0), len(col_widths)))
+        right_width = sum(col_widths[len(col_widths) - right_count :]) if right_count else 0.0
+        non_frozen_clip_right = max(frozen_width, self.width - self._v_scrollbar_width - right_width)
 
         # --- 非冻结区域（可滚动） ---
         context.save_clip()
-        context.clip_rect(frozen_width, 0, self.width - frozen_width, body_bottom)
+        context.clip_rect(frozen_width, 0, max(0.0, non_frozen_clip_right - frozen_width), body_bottom)
         # 非冻结表头：应用水平偏移 + 可见列范围
         self._render_header(
             context,
@@ -1297,13 +1350,16 @@ class VirtualTableRenderMixin:
         )
         # 非冻结数据行
         context.save_clip()
-        context.clip_rect(frozen_width, body[1], self.width - frozen_width, body[3])
+        context.clip_rect(
+            frozen_width, body[1], max(0.0, non_frozen_clip_right - frozen_width), body[3]
+        )
         self._render_rows(
             context,
             col_widths,
             start_col=non_frozen_start,
             end_col=non_frozen_end + 1,
             offset_x=-h_offset,
+            with_expand=True,
         )
         context.restore_clip()
         context.restore_clip()
@@ -1345,6 +1401,51 @@ class VirtualTableRenderMixin:
             else:
                 self._render_editor_overlay(context, col_widths)
             context.restore_clip()
+
+        self._render_right_frozen_cols(context, col_widths)
+
+    def _render_right_frozen_cols(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
+        """右侧冻结列：固定贴住视口右缘，不随水平滚动。"""
+        count = max(0, min(getattr(self, "_right_frozen_col_count", 0), len(col_widths)))
+        if count <= 0:
+            return
+        n = len(col_widths)
+        start = n - count
+        right_width = sum(col_widths[start:])
+        x0 = max(0.0, self.width - self._v_scrollbar_width - right_width)
+        prefix = sum(col_widths[:start])
+        offset_x = x0 - prefix
+        body = self._body_clip()
+        body_bottom = body[1] + body[3]
+
+        context.save_clip()
+        context.clip_rect(x0, 0, right_width, body_bottom)
+        self._render_header(context, col_widths, start_col=start, end_col=n, offset_x=offset_x)
+        context.save_clip()
+        context.clip_rect(x0, body[1], right_width, body[3])
+        self._render_rows(context, col_widths, start_col=start, end_col=n, offset_x=offset_x)
+        context.restore_clip()
+
+        frozen = max(0, min(self._frozen_col_count, n))
+        overlays = []
+        if self._focused_cell is not None and self._editing_cell is None:
+            overlays.append(("focus", self._focused_cell[1]))
+        if self._editing_cell is not None:
+            overlays.append(("editor", self._editing_cell[1]))
+        for kind, col_idx in overlays:
+            if not start <= col_idx < n or col_idx < frozen:
+                continue
+            context.save_clip()
+            context.clip_rect(x0, body[1], right_width, body[3])
+            if kind == "focus":
+                self._render_focus_cell(context, col_widths)
+            else:
+                self._render_editor_overlay(context, col_widths)
+            context.restore_clip()
+        context.restore_clip()
+
+        border_color = theme_manager.current_theme.border_secondary
+        context.draw_line(x0, 0, x0, self.height, border_color, 2)
 
     def _render_header(
         self: "VirtualTableHost",
@@ -1681,6 +1782,7 @@ class VirtualTableRenderMixin:
         start_col: int = 0,
         end_col: Optional[int] = None,
         offset_x: float = 0,
+        with_expand: bool = False,
     ):
         """渲染数据行（P0 优化：缓存 Font/Color，避免每帧重复创建）"""
         font = self._get_body_font()
@@ -1729,7 +1831,8 @@ class VirtualTableRenderMixin:
 
                 cell_value = row_data.get(col.data_index, "")
                 cell_width = col_widths[i]
-                cell_height = row_h
+                # 展开行：单元格仍以基础行高垂直居中，详情区在基础行下方绘制
+                cell_height = self._get_row_base_height(row_idx)
 
                 # 选中高亮：仅 CELL 模式绘制单元格级高亮
                 # ROW/MULTI_ROW 模式已由 _render_row_background 绘制整行选中背景，此处跳过避免双重绘制
@@ -1760,6 +1863,16 @@ class VirtualTableRenderMixin:
             stripe_color = theme_manager.current_theme.fill_quaternary
             context.draw_rectangle(row_rect, fill_color=stripe_color)
 
+        # row_class_name 样式覆盖（当前支持 bg_color；选中行保持选中色优先）
+        if not row_selected:
+            row_data = self._get_row_data(row_idx)
+            style = self._row_style(row_idx, row_data or {})
+            bg = style.get("bg_color")
+            if bg is not None:
+                if isinstance(bg, str) and bg.startswith("#"):
+                    bg = Color.from_hex(bg)
+                context.draw_rectangle(row_rect, fill_color=bg)
+
     def _render_empty_tip(self: "VirtualTableHost", context: IGraphicsContext):
         """渲染空数据提示"""
         if self._empty_tip is None:
@@ -1777,7 +1890,7 @@ class VirtualTableRenderMixin:
             icon = None
 
         center_x = self.width / 2
-        center_y = self.height / 2
+        center_y = (self._header_height + self.height - self._pagination_height) / 2
 
         text_color = theme_manager.current_theme.text_tertiary
 
@@ -1819,7 +1932,9 @@ class VirtualTableRenderMixin:
 
         body_top = self._header_height
         # 扣除表尾汇总行与水平滚动条占用的高度，防止行/列分隔线画进汇总行区域
-        body_bottom = self.height - self._summary_height - self._h_scrollbar_height
+        body_bottom = (
+            self.height - self._pagination_height - self._summary_height - self._h_scrollbar_height
+        )
 
         # 数据为空时不绘制列分割线和行分割线
         if self._get_total_row_count() == 0:

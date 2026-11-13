@@ -5,7 +5,7 @@ Spin - 加载动画组件
 
 from typing import Optional
 
-from ...core import Color, Rect
+from ...core import Color, Font, Rect
 from ...core.animation import AnimationFrame
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
@@ -46,6 +46,7 @@ class Spin(_LoadingBase):
 
     # ── 声明式属性（reactive_attr）──
     line_width = reactive_attr(default=2, invalidates="repaint")
+    tip = reactive_attr(default="", invalidates="layout")
 
     def __init__(
         self,
@@ -55,6 +56,8 @@ class Spin(_LoadingBase):
         child: Optional[Component] = None,
         spinning: bool = True,
         overlay_opacity: float = 0.5,
+        tip: str = "",
+        delay: float = 0.0,
         key=None,
     ):
         """
@@ -65,6 +68,8 @@ class Spin(_LoadingBase):
             child: 子组件
             spinning: 是否处于加载状态（默认 True）
             overlay_opacity: 加载遮罩透明度
+            tip: 加载提示文本（显示在指示器右侧）
+            delay: 延迟显示秒数（0 = 立即显示）
         """
         super().__init__(
             color=color,
@@ -76,9 +81,45 @@ class Spin(_LoadingBase):
         )
 
         self.line_width = line_width
+        self.tip = tip
+        self.delay = max(0.0, float(delay))
 
         self._animation_frame: float = 0
         self._rotation_speed = 360.0
+        self._delay_timer_id: Optional[int] = None
+        self._delay_pending = False
+
+    def on_mount(self):
+        if self._spinning and self.delay > 0 and self._child is None and not self._delay_pending:
+            window = self.get_root_window()
+            timer_manager = getattr(window, "timer_manager", None)
+            if timer_manager is not None:
+                self._delay_pending = True
+                self._delay_timer_id = timer_manager.set_timer(self._delay_elapsed, int(self.delay * 1000))
+                self.request_layout()
+                return
+        super().on_mount()
+
+    def on_unmount(self):
+        self._cancel_delay()
+        super().on_unmount()
+
+    def _delay_elapsed(self):
+        self._delay_timer_id = None
+        self._delay_pending = False
+        if self._spinning:
+            self._start_animation()
+        self.request_layout()
+        self.request_repaint()
+
+    def _cancel_delay(self):
+        if self._delay_timer_id is not None:
+            window = self.get_root_window()
+            timer_manager = getattr(window, "timer_manager", None)
+            if timer_manager is not None:
+                timer_manager.kill_timer(self._delay_timer_id)
+            self._delay_timer_id = None
+        self._delay_pending = False
 
     @property
     def animation_frame(self) -> float:
@@ -92,6 +133,13 @@ class Spin(_LoadingBase):
         # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
         # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
         self.request_repaint()
+
+    def _indicator_extent(self):
+        base = super()._indicator_extent()
+        if not self.tip:
+            return base
+        width = base[0] + 8 + len(self.tip) * (theme_manager.current_theme.font_size_base * 0.6)
+        return (width, max(base[1], float(theme_manager.current_theme.font_size_base)))
 
     def _render_spinner(self, context, center_x, center_y, display_size):
         """绘制旋转弧线（几何体由 D2D 层缓存，start_angle 由平台旋转处理）"""
@@ -113,7 +161,17 @@ class Spin(_LoadingBase):
             center_y = self.height / 2
             self._render_spinner(context, center_x, center_y, self.effective_size)
         elif not self._child and self._spinning:
-            center_x = self.width / 2
+            display_size = min(self.height, self.width)
+            center_x = display_size / 2
             center_y = self.height / 2
-            display_size = min(self.width, self.height)
             self._render_spinner(context, center_x, center_y, display_size)
+            if self.tip:
+                font_size = theme_manager.current_theme.font_size_base
+                font = Font(size=font_size, weight=400)
+                _, text_h = context.measure_text(self.tip, font)
+                context.draw_text(
+                    self.tip,
+                    Rect(display_size + 8, (self.height - text_h) / 2, self.width - display_size - 8, text_h),
+                    font,
+                    theme_manager.current_theme.text_secondary,
+                )

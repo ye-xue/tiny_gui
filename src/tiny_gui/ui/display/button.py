@@ -15,7 +15,7 @@ from .._component_tokens import button_colors
 from .._metrics import control_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
-from ..core import Component
+from ..core import BoxConstraints, Component
 from ..enums import ButtonColor, ButtonShape, ButtonType, ButtonVariant, ComponentSize
 
 
@@ -24,6 +24,43 @@ class Button(Component):
 
     # ── 声明式属性（reactive_attr）──
     type = reactive_attr(default=ButtonType.DEFAULT, invalidates="repaint", enum=ButtonType)
+    block = reactive_attr(default=False, invalidates="layout")
+    _icon: Optional[Component]
+    _href: Optional[str]
+
+    _ICON_GAP = 4
+
+    @property
+    def icon(self) -> Optional[Component]:
+        """左侧图标插槽（Component；loading 时被旋转指示器替代）。"""
+        return self._icon
+
+    @icon.setter
+    def icon(self, value: Optional[Component]):
+        if value is not None and not isinstance(value, Component):
+            raise TypeError(f"Button.icon 必须是 Component 或 None，收到 {type(value).__name__}")
+        if self._icon is value:
+            return
+        old = self._icon
+        if old is not None:
+            self.remove_child(old)
+        self._icon = value
+        if value is not None:
+            self.add_child(value)
+        self.request_layout()
+
+    @property
+    def href(self) -> Optional[str]:
+        """链接地址：点击时用系统默认浏览器打开（同时保持普通 on_click 回调可用）。"""
+        return self._href
+
+    @href.setter
+    def href(self, value: Optional[str]):
+        value = str(value) if value is not None else None
+        if self._href == value:
+            return
+        self._href = value
+        self.request_repaint()
     # variant 保留手写 property：None 表示由 type 派生，descriptor 的 enum 转换不支持 None
     _variant: Optional[ButtonVariant]
 
@@ -67,6 +104,45 @@ class Button(Component):
     _size: ComponentSize
     _font_size: Optional[int]
     _text_size: Optional[Tuple[int, int]]
+    _loading: bool
+    _loading_icon: Optional[Component]
+
+    _LOADING_ICON_SIZE = 12
+    _LOADING_GAP = 6
+
+    @property
+    def loading(self) -> bool:
+        """加载态：显示旋转指示器、禁用点击，按钮宽度在加载期间保持稳定。"""
+        return self._loading
+
+    @loading.setter
+    def loading(self, value: bool):
+        value = bool(value)
+        if self._loading == value:
+            return
+        self._loading = value
+        icon = self._ensure_loading_icon() if value else self._loading_icon
+        if icon is not None:
+            icon.spinning = value  # type: ignore[attr-defined]
+        self.request_layout()
+
+    def _ensure_loading_icon(self) -> Component:
+        if self._loading_icon is None:
+            from ..feedback.loading import Spin
+
+            icon = Spin(size=self._LOADING_ICON_SIZE)
+            self._loading_icon = icon
+            self.add_child(icon)
+        return self._loading_icon
+
+    def _is_interaction_blocked(self) -> bool:
+        return self._disabled or self._loading
+
+    def find_component_at(self, x: float, y: float):
+        """按钮整体命中（loading 指示器不拦截点击）。"""
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        return self
 
     @property
     def effective_padding_x(self) -> int:
@@ -128,9 +204,11 @@ class Button(Component):
 
     @property
     def effective_variant(self) -> ButtonVariant:
-        """最终外观变体：显式 variant > type 派生（default→outlined / primary→solid / text→text）。"""
+        """最终外观变体：显式 variant > href 链接 > type 派生。"""
         if self.variant is not None:
             return self.variant
+        if self._href is not None:
+            return ButtonVariant.TEXT
         return {
             ButtonType.DEFAULT: ButtonVariant.OUTLINED,
             ButtonType.PRIMARY: ButtonVariant.SOLID,
@@ -139,12 +217,14 @@ class Button(Component):
 
     @property
     def effective_color_token(self) -> ButtonColor:
-        """最终语义颜色：显式 color > type 派生。"""
+        """最终语义颜色：显式 color > type 派生（href 链接默认 primary）。"""
         if self._custom_color is not None:
             return ButtonColor.PRIMARY
         if self.color_token is not None:
             return self.color_token
-        return ButtonColor.PRIMARY if self.type is ButtonType.PRIMARY else ButtonColor.DEFAULT
+        if self.type is ButtonType.PRIMARY or self._href is not None:
+            return ButtonColor.PRIMARY
+        return ButtonColor.DEFAULT
 
     @property
     def effective_color(self) -> Color:
@@ -177,6 +257,10 @@ class Button(Component):
         height: Optional[int] = None,
         border_radius: Optional[int] = None,
         color: Optional[Union[Color, ButtonColor, str]] = None,
+        loading: bool = False,
+        icon: Optional[Component] = None,
+        block: bool = False,
+        href: Optional[str] = None,
         on_click: Optional[Callable] = None,
         **kwargs,
     ):
@@ -193,6 +277,10 @@ class Button(Component):
             height: 按钮高度（None 使用 size 档位默认值，遵循 §17 effective_height）
             border_radius: 边框圆角半径（None 时使用主题 border_radius；shape=round 时被覆盖为 effective_height//2）
             color: 语义颜色（default/primary/danger/success/warning/info）或具体 Color/十六进制
+            loading: 加载态（旋转指示器 + 禁用点击；加载期间宽度稳定）
+            icon: 左侧图标组件（loading 时被旋转指示器替代）
+            block: 是否撑满父容器宽度
+            href: 链接地址（点击用默认浏览器打开；外观为链接按钮）
             on_click: 点击回调函数（接收 Event）
         """
         super().__init__(on_click=on_click, **kwargs)
@@ -203,6 +291,10 @@ class Button(Component):
         self._text_size = None  # 布局阶段缓存的文本尺寸（render 只读）
         self._custom_color = None
         self._variant = None
+        self._loading = False
+        self._loading_icon = None
+        self._icon = None
+        self._href = None
         # text/size/font_size setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._text = ""
         self._size = ComponentSize.MEDIUM
@@ -221,6 +313,10 @@ class Button(Component):
         self.padding_x = padding_x
         self.font_size = font_size
         self.border_radius = border_radius
+        self.loading = loading
+        self.icon = icon
+        self.block = block
+        self.href = href
 
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
@@ -230,10 +326,20 @@ class Button(Component):
         # 注册按压视觉反馈（对齐 EP：所有按钮按压均有 :active 反馈，与是否绑定 on_click 无关）
         self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
         self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
+        self.on(EventType.MOUSE_CLICK, self._handle_href_click)
+
+    def _handle_href_click(self, event):
+        if self._href is None or self._is_interaction_blocked():
+            return
+        from ...platform import get_system
+
+        get_system().open_url(self._href)
 
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
-        if self.enabled:
+        if self._loading:
+            self.set_cursor(CursorType.WAIT)
+        elif self.enabled:
             # ✅ 启用状态：显示手型光标
             self._hovered = True
             self.set_cursor(CursorType.HAND)
@@ -252,7 +358,7 @@ class Button(Component):
     def _handle_mouse_down(self, event):
         """处理鼠标按下事件"""
         if hasattr(event, "mouse") and event.mouse:
-            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled:
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self._loading:
                 self._pressed = True
                 self.request_repaint()
 
@@ -260,7 +366,7 @@ class Button(Component):
         """处理鼠标释放事件"""
         if hasattr(event, "mouse") and event.mouse:
             # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
-            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and self._pressed:
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self._loading and self._pressed:
                 # ✅ 点击按钮时清除焦点
                 window = self.get_root_window()
                 if window is not None:
@@ -282,14 +388,19 @@ class Button(Component):
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
 
+        extra = 0
+        if self._loading:
+            extra = self._LOADING_ICON_SIZE + self._LOADING_GAP
+        elif self._icon is not None:
+            extra = self._icon_size()[0] + self._ICON_GAP
         if self.effective_variant is ButtonVariant.TEXT:
             padding_y = control_metrics(self._size, component="Button")["padding_y"]
-            return (text_width, font_size + padding_y)
+            return (text_width + extra, font_size + padding_y)
 
-        button_width = text_width + padding_x * 2
+        button_width = text_width + padding_x * 2 + extra
 
         # 最小宽度随 size 档位缩放（DEFAULT 档 = height_default * 1.5，与历史行为一致）
-        min_width = int(self.effective_height * 1.5)
+        min_width = int(self.effective_height * 1.5) + extra
         button_width = max(button_width, min_width)
 
         return (button_width, self.effective_height)
@@ -334,13 +445,42 @@ class Button(Component):
 
         # ✅ 关键修复：按钮宽度取首选宽度和约束最小宽度的最大值
         # 但不超过约束最大宽度
-        final_width = max(constraints.min_width, min(pref_width, constraints.max_width))
+        if self.block and constraints.max_width != float("inf"):
+            final_width = constraints.max_width
+        else:
+            final_width = max(constraints.min_width, min(pref_width, constraints.max_width))
         final_height = max(constraints.min_height, min(pref_height, constraints.max_height))
 
         self.width = int(final_width)
         self.height = int(final_height)
 
+        if self._loading:
+            icon = self._ensure_loading_icon()
+            icon_size = self._LOADING_ICON_SIZE
+            composite = icon_size + self._LOADING_GAP + self._text_size[0]
+            icon_x = max(0.0, (self.width - composite) / 2)
+            icon_y = (self.height - icon_size) / 2
+            icon.layout(BoxConstraints.tight(icon_size, icon_size))
+            icon.set_bounds_internal(icon_x, icon_y, icon_size, icon_size)
+        elif self._icon is not None:
+            icon_w, icon_h = self._icon_size()
+            composite = icon_w + self._ICON_GAP + self._text_size[0]
+            icon_x = max(0.0, (self.width - composite) / 2)
+            icon_y = (self.height - icon_h) / 2
+            self._icon.layout(BoxConstraints.tight(float(icon_w), float(icon_h)))
+            self._icon.set_bounds_internal(icon_x, icon_y, icon_w, icon_h)
+
         return (self.width, self.height)
+
+    def _icon_size(self) -> Tuple[int, int]:
+        icon = self._icon
+        if icon is None:
+            return (0, 0)
+        raw_size = getattr(icon, "size", None)
+        if not isinstance(raw_size, (int, float)):
+            raw_size = self.effective_font_size
+        size = max(0, int(raw_size))
+        return (size, size)
 
     def _get_state_colors(self):
         """按状态解析当前颜色 (bg, border, text)，bg/border 可为 None。
@@ -404,8 +544,32 @@ class Button(Component):
         else:
             text_width, text_height = int(estimate_text_width(text_str, font_size)), font_size
 
-        # ✅ 绘制文本（居中，局部坐标）
-        text_x = (self.width - text_width) // 2
+        # ✅ 绘制文本（居中；loading 指示器 / icon 与文本组成整体居中）
+        if self._loading:
+            lead_w = self._LOADING_ICON_SIZE + self._LOADING_GAP
+        elif self._icon is not None:
+            lead_w = self._icon_size()[0] + self._ICON_GAP
+        else:
+            lead_w = 0
+        content_width = text_width + lead_w
+        text_x = (self.width - content_width) // 2 + lead_w
         text_y = (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
+
+        if self._loading and self._loading_icon is not None:
+            self._loading_icon.color = text_color  # type: ignore[attr-defined]
+            self._loading_icon.paint(context)
+        elif self._icon is not None:
+            self._icon.paint(context)
+
         context.draw_text(text_str, text_rect, font, text_color)
+
+        if self._href is not None and self._hovered and self.enabled:
+            context.draw_line(
+                text_x,
+                text_y + text_height + 1,
+                text_x + text_width,
+                text_y + text_height + 1,
+                text_color,
+                1,
+            )

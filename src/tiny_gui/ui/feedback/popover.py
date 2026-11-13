@@ -38,8 +38,20 @@ class _PopoverBubble(_AnchoredBubbleBase):
 
     # ==================== 尺寸测量 ====================
 
+    def _sync_content(self) -> None:
+        content = self._popover.content
+        if isinstance(content, Component):
+            if content.parent is not self:
+                self.add_child(content)
+        else:
+            for child in list(self._children):
+                if child is not self._popover._child:
+                    self.remove_child(child)
+        self._popover._content_child = content if isinstance(content, Component) else None
+
     def _measure(self, max_width: float) -> Tuple[float, float]:
         popover = self._popover
+        self._sync_content()
         if not popover.title and not popover.content:
             # 无标题/正文时不占位（旧实现同样不绘制空气泡）
             return (0.0, 0.0)
@@ -47,16 +59,39 @@ class _PopoverBubble(_AnchoredBubbleBase):
         padding = popover_metrics()
         width = min(float(popover._popover_width), max_width)
         title_h = (t.font_size_lg + 8 + 4) if popover.title else 0
-        lines = wrap_text(
-            popover.content, max(10.0, width - padding["padding_h"] * 2), t.font_size_base
-        )
-        content_h = len(lines) * (t.font_size_base + 4)
+        if isinstance(popover.content, Component):
+            content_width = max(10.0, width - padding["padding_h"] * 2)
+            _, content_h = popover.content.layout(
+                BoxConstraints(0, content_width, 0, float("inf"))
+            )
+        else:
+            lines = wrap_text(
+                popover.content, max(10.0, width - padding["padding_h"] * 2), t.font_size_base
+            )
+            content_h = len(lines) * (t.font_size_base + 4)
         height = title_h + content_h + padding["padding_v"] * 2
         return (width, height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self._measure(constraints.max_width)
         self.width, self.height = constraints.constrain(pref_w, pref_h)
+        content = self._popover.content
+        if isinstance(content, Component):
+            padding = popover_metrics()
+            t = theme_manager.current_theme
+            y = float(padding["padding_v"])
+            if self._popover.title:
+                y += t.font_size_lg + 8
+            content_width = max(10.0, self.width - padding["padding_h"] * 2)
+            content.layout(
+                BoxConstraints.tight(content_width, max(0.0, self.height - y - padding["padding_v"]))
+            )
+            content.set_bounds_internal(
+                float(padding["padding_h"]),
+                y,
+                content_width,
+                max(0.0, self.height - y - padding["padding_v"]),
+            )
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -106,7 +141,8 @@ class Popover(Component):
     popover_visible = reactive_attr(default=False, invalidates=None)
 
     _title: str
-    _content: str
+    _content: Union[str, Component]
+    _content_child: Optional[Component]
     _position: PopoverPosition
 
     @property
@@ -121,12 +157,12 @@ class Popover(Component):
         self._request_bubble_update(layout=True)
 
     @property
-    def content(self) -> str:
+    def content(self) -> Union[str, Component]:
         return self._content
 
     @content.setter
-    def content(self, value: str):
-        if self._content == value:
+    def content(self, value: Union[str, Component]):
+        if self._content is value or self._content == value:
             return
         self._content = value
         self._request_bubble_update(layout=True)
@@ -148,7 +184,7 @@ class Popover(Component):
     def __init__(
         self,
         title: str = "",
-        content: str = "",
+        content: Union[str, Component] = "",
         child: Optional[Component] = None,
         placement: Union[PopoverPosition, str] = PopoverPosition.TOP,
         trigger: Union[TriggerMode, str] = TriggerMode.HOVER,
@@ -177,7 +213,8 @@ class Popover(Component):
 
         # title/content/position 的 setter 有相等守卫（先读字段），super 后、赋值前初始化
         self._title = ""
-        self._content = ""
+        self._content: Union[str, Component] = ""
+        self._content_child = None
         self._position = PopoverPosition.TOP
 
         # property 参数走 setter
@@ -193,11 +230,20 @@ class Popover(Component):
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        if self._child is not None:
+            self._child.on(EventType.FOCUS_IN, self._handle_focus_in)
+            self._child.on(EventType.FOCUS_OUT, self._handle_focus_out)
         # 捕获阶段：子组件（如可选文本）可能 stop_propagation，触发器的
         # 开合必须在子组件处理前完成（与锚点“点击即内部”语义配套）。
         self.on(EventType.MOUSE_CLICK, self._handle_mouse_click, capture=True)
         if open:
             self._show_popover()
+
+    def on_mount(self):
+        super().on_mount()
+        if self.popover_visible:
+            self._push_overlay()
+            self._request_bubble_update(layout=True)
 
     # ==================== 放置描述 ====================
 
@@ -271,6 +317,16 @@ class Popover(Component):
 
     def _handle_mouse_leave(self, event):
         if self.trigger == TriggerMode.HOVER:
+            self._hide_popover()
+
+    def _handle_focus_in(self, event):
+        if self.trigger == TriggerMode.FOCUS:
+            self._show_popover()
+
+    def _handle_focus_out(self, event):
+        if self.trigger == TriggerMode.FOCUS and not self.popover_visible:
+            return
+        if self.trigger == TriggerMode.FOCUS:
             self._hide_popover()
 
     def _handle_mouse_click(self, event):
@@ -395,10 +451,13 @@ class Popover(Component):
                 padding_h, y_cursor - 4, pw - padding_h, y_cursor - 4, divider_color, 1
             )
 
-        content_font = Font(size=content_font_size, weight=400)
-        lines = wrap_text(self.content, pw - padding_h * 2, content_font_size)
-        line_height = content_font_size + 4
-        for line in lines:
-            line_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, line_height)
-            context.draw_text(line, line_rect, content_font, text_color)
-            y_cursor += line_height
+        if isinstance(self.content, Component):
+            self.content.paint(context)
+        else:
+            content_font = Font(size=content_font_size, weight=400)
+            lines = wrap_text(self.content, pw - padding_h * 2, content_font_size)
+            line_height = content_font_size + 4
+            for line in lines:
+                line_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, line_height)
+                context.draw_text(line, line_rect, content_font, text_color)
+                y_cursor += line_height

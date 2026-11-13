@@ -11,7 +11,7 @@
   （``append_item`` / ``remove_item`` / ``clear``）。
 """
 
-from typing import TYPE_CHECKING, Callable, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Union, cast
 
 from ..enums import MessageType
 from .base import OverlayService
@@ -60,15 +60,23 @@ class MessageService(OverlayService["Message"]):
         duration: Optional[float] = None,
         closable: Optional[bool] = None,
         on_close: Optional[Callable[[], None]] = None,
+        key: Optional[str] = None,
     ) -> int:
         """打开一条消息，返回消息 id。
 
         ``duration`` 单位为秒；``None`` 使用服务配置，``0`` 表示不自动关闭。
         ``on_close`` 在消息真正移除（退出动画结束 / 等待队列条目被移除）时回调一次。
+        ``key`` 非空且命中活动条目时原地更新（loading → success / error），
+        返回原 id 并重置自动关闭计时。
         """
         from ..feedback._items import MessageItem
 
         self._ensure_view()
+        existing = self._find_by_key(key) if key is not None else None
+        if existing is not None:
+            self._update_item(existing, content, type, duration, closable)
+            return existing.id or 0
+
         self._message_id_counter += 1
         item = MessageItem(
             content,
@@ -77,6 +85,7 @@ class MessageService(OverlayService["Message"]):
             closable=closable if closable is not None else self.default_closable,
             on_close=on_close,
             id=self._message_id_counter,
+            key=key,
         )
 
         limit = self.max_count
@@ -94,8 +103,11 @@ class MessageService(OverlayService["Message"]):
         duration: Optional[float] = None,
         closable: Optional[bool] = None,
         on_close: Optional[Callable[[], None]] = None,
+        key: Optional[str] = None,
     ) -> int:
-        return self.open(content, type=MessageType.SUCCESS, duration=duration, closable=closable, on_close=on_close)
+        return self.open(
+            content, type=MessageType.SUCCESS, duration=duration, closable=closable, on_close=on_close, key=key
+        )
 
     def warning(
         self,
@@ -103,8 +115,11 @@ class MessageService(OverlayService["Message"]):
         duration: Optional[float] = None,
         closable: Optional[bool] = None,
         on_close: Optional[Callable[[], None]] = None,
+        key: Optional[str] = None,
     ) -> int:
-        return self.open(content, type=MessageType.WARNING, duration=duration, closable=closable, on_close=on_close)
+        return self.open(
+            content, type=MessageType.WARNING, duration=duration, closable=closable, on_close=on_close, key=key
+        )
 
     def error(
         self,
@@ -112,8 +127,11 @@ class MessageService(OverlayService["Message"]):
         duration: Optional[float] = None,
         closable: Optional[bool] = None,
         on_close: Optional[Callable[[], None]] = None,
+        key: Optional[str] = None,
     ) -> int:
-        return self.open(content, type=MessageType.ERROR, duration=duration, closable=closable, on_close=on_close)
+        return self.open(
+            content, type=MessageType.ERROR, duration=duration, closable=closable, on_close=on_close, key=key
+        )
 
     def info(
         self,
@@ -121,8 +139,24 @@ class MessageService(OverlayService["Message"]):
         duration: Optional[float] = None,
         closable: Optional[bool] = None,
         on_close: Optional[Callable[[], None]] = None,
+        key: Optional[str] = None,
     ) -> int:
-        return self.open(content, type=MessageType.INFO, duration=duration, closable=closable, on_close=on_close)
+        return self.open(
+            content, type=MessageType.INFO, duration=duration, closable=closable, on_close=on_close, key=key
+        )
+
+    def loading(
+        self,
+        content: str,
+        duration: Optional[float] = 0.0,
+        closable: Optional[bool] = None,
+        on_close: Optional[Callable[[], None]] = None,
+        key: Optional[str] = None,
+    ) -> int:
+        """加载中消息（默认不自动关闭）；配合 ``key`` 原地更新为 success / error。"""
+        return self.open(
+            content, type=MessageType.LOADING, duration=duration, closable=closable, on_close=on_close, key=key
+        )
 
     def destroy(self, target: Optional[Union[int, "MessageItem"]] = None) -> bool:
         """删除指定条目（id/Item）；无参数清空全部。返回是否命中。"""
@@ -165,6 +199,32 @@ class MessageService(OverlayService["Message"]):
             if item is target:
                 return item
         return None
+
+    def _find_by_key(self, key: str) -> "Optional[MessageItem]":
+        for item in self._active:
+            if item.key == key and not item.closing:
+                return item
+        return None
+
+    def _update_item(
+        self,
+        item: "MessageItem",
+        content: str,
+        type: Union[MessageType, str],
+        duration: Optional[float],
+        closable: Optional[bool],
+    ) -> None:
+        """key 命中：原地更新内容/类型/时长并重置自动关闭计时。"""
+        self._stop_timer(item)
+        item.content = content
+        item.type = cast(Any, type)
+        item.closable = item.closable if closable is None else bool(closable)
+        item.duration = duration if duration is not None else self.duration
+        view = self._view
+        if view is not None:
+            view.update_item(item)
+        if item.duration > 0:
+            self._start_timer(item, int(item.duration * 1000))
 
     def _activate(self, item: "MessageItem") -> None:
         self._active.append(item)

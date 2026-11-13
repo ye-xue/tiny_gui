@@ -12,7 +12,7 @@ from .._metrics import progress_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize, ProgressType
+from ..enums import ComponentSize, ProgressStatus, ProgressType
 
 
 class Progress(Component):
@@ -42,6 +42,7 @@ class Progress(Component):
     bar_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     circle_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    status = reactive_attr(default=ProgressStatus.NORMAL, invalidates="repaint", enum=ProgressStatus)
 
     # percent/indeterminate 保留手写 property：percent 钳制 0~100；圆形不确定组合明确拒绝
     _percent: float
@@ -90,6 +91,7 @@ class Progress(Component):
         bar_height: Optional[int] = None,
         circle_size: Optional[int] = None,
         font_size: Optional[int] = None,
+        status: Union[ProgressStatus, str] = ProgressStatus.NORMAL,
         **kwargs,
     ):
         """
@@ -105,6 +107,7 @@ class Progress(Component):
             bar_height: 线性进度条高度（None 使用 size 档位默认值）
             circle_size: 环形进度条尺寸（None 使用 size 档位默认值）
             font_size: 百分比文字字体大小（None 使用 size 档位默认值）
+            status: 进度状态（normal / success / exception）
         """
         super().__init__(**kwargs)
 
@@ -121,13 +124,20 @@ class Progress(Component):
         self.bar_height = bar_height
         self.circle_size = circle_size
         self.font_size = font_size
+        self.status = self.convert_enum(status, ProgressStatus)
         self._anim_offset = 0.0
         self._animation_active = False
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的进度条颜色（用户值优先于默认主色）。"""
-        return resolve_color(self.stroke_color, default_token="primary")
+        """最终生效的进度条颜色（用户值 > status > 主题主色）。"""
+        if self.stroke_color is not None:
+            return resolve_color(self.stroke_color, default_token="primary")
+        if self.status is ProgressStatus.SUCCESS:
+            return theme_manager.current_theme.success
+        if self.status is ProgressStatus.EXCEPTION:
+            return theme_manager.current_theme.error
+        return resolve_color(None, default_token="primary")
 
     @property
     def effective_track_color(self) -> Color:

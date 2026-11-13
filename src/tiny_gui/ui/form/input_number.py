@@ -1,0 +1,514 @@
+"""InputNumber 数字输入框（步进器 + min/max/step/precision + formatter/parser）。
+
+组合式实现：内部复用 Input（文本编辑 / IME / 前缀后缀 / size / variant），
+InputNumber 在其右侧绘制步进按钮并在捕获阶段拦截按钮点击。
+"""
+
+from typing import Any, Callable, Optional, Tuple, Union
+
+from ...core import Rect
+from ...core.events import EventType
+from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
+from ...theme import theme_manager
+from ..core import BoxConstraints, Component
+from ..enums import ComponentSize, InputVariant, ValidateStatus
+from ..layouts import Row, SizedBox
+from .input import Input
+
+__all__ = ["InputNumber"]
+
+_STEPPER_WIDTH = 22
+
+
+class InputNumber(Component):
+    """数字输入框。
+
+    用法::
+
+        InputNumber(value=3, min=0, max=10, step=1, precision=0)
+        InputNumber(value=1234.5, formatter=lambda s: f"{float(s):,.2f}", parser=lambda s: s.replace(",", ""))
+    """
+
+    def __init__(
+        self,
+        value: Optional[float] = None,
+        min: Optional[float] = None,
+        max: Optional[float] = None,
+        step: float = 1,
+        precision: Optional[int] = None,
+        formatter: Optional[Callable[[str], str]] = None,
+        parser: Optional[Callable[[str], Any]] = None,
+        placeholder: str = "",
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
+        variant: Union[InputVariant, str] = InputVariant.OUTLINED,
+        height: Optional[int] = None,
+        font_size: Optional[int] = None,
+        status: Optional[Union[ValidateStatus, str]] = None,
+        disabled: bool = False,
+        read_only: bool = False,
+        controls: bool = True,
+        prefix: Optional[Component] = None,
+        suffix: Optional[Component] = None,
+        on_change: Optional[Callable[[Optional[float]], None]] = None,
+        **kwargs,
+    ):
+        """
+        Args:
+            value: 当前数值（None 表示空）
+            min: 最小值（None 不限制）
+            max: 最大值（None 不限制）
+            step: 步进（> 0）
+            precision: 小数位数（None 保留输入精度）
+            formatter: 显示格式化 ``fn(numeric_str) -> display_str``（如千分位/金额）
+            parser: 输入解析 ``fn(input_str) -> numeric_str``（与 formatter 配对）
+            placeholder: 占位文本
+            size: 尺寸档位（与 Input 一致）
+            variant: 外观变体（与 Input 一致）
+            height: 高度（None 使用 size 档位）
+            font_size: 字号（None 使用 size 档位）
+            status: 校验反馈状态（error / warning）
+            disabled: 是否禁用
+            read_only: 是否只读
+            controls: 是否显示步进按钮
+            prefix: 前缀组件（与 Input 一致）
+            suffix: 后缀组件（显示在步进按钮左侧）
+            on_change: 数值变化回调（用户输入/步进触发）
+        """
+        super().__init__(**kwargs)
+
+        if step <= 0:
+            raise ValueError("InputNumber.step 必须大于 0")
+        if min is not None and max is not None and min > max:
+            raise ValueError("InputNumber.min 不能大于 max")
+        if precision is not None and precision < 0:
+            raise ValueError("InputNumber.precision 不能小于 0")
+
+        self._min = min
+        self._max = max
+        self._step = float(step)
+        self._precision = precision
+        self._formatter = formatter
+        self._parser = parser
+        self._controls = bool(controls)
+        self._value: Optional[float] = self._normalize(value)
+        self._on_change = on_change
+        self._stepper_hovered = -1  # -1 none / 0 up / 1 down
+        self._suffix_component = suffix
+
+        self._input = Input(
+            placeholder=placeholder,
+            size=self.convert_enum(size, ComponentSize),
+            variant=self.convert_enum(variant, InputVariant),
+            height=height,
+            font_size=font_size,
+            status=self.convert_enum(status, ValidateStatus) if status is not None else None,
+            disabled=disabled,
+            read_only=read_only,
+            prefix=prefix,
+            on_change=self._handle_text_change,
+            on_press_enter=self._commit,
+            on_blur=self._commit,
+        )
+        self.add_child(self._input)
+        self._sync_suffix()
+        self._sync_display()
+
+        # 捕获阶段拦截步进按钮点击（阻止 Input 定位光标/抢焦点）
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down_capture, capture=True)
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave, capture=True)
+
+    # ==================== 公开属性 ====================
+
+    @property
+    def value(self) -> Optional[float]:
+        return self._value
+
+    @value.setter
+    def value(self, value: Optional[float]):
+        normalized = self._normalize(value)
+        if normalized == self._value:
+            self._sync_display()
+            return
+        self._value = normalized
+        self._sync_display()
+
+    @property
+    def min(self) -> Optional[float]:
+        return self._min
+
+    @min.setter
+    def min(self, value: Optional[float]):
+        if value is not None and self._max is not None and value > self._max:
+            raise ValueError("InputNumber.min 不能大于 max")
+        self._min = value
+        self.value = self._value
+
+    @property
+    def max(self) -> Optional[float]:
+        return self._max
+
+    @max.setter
+    def max(self, value: Optional[float]):
+        if value is not None and self._min is not None and value < self._min:
+            raise ValueError("InputNumber.max 不能小于 min")
+        self._max = value
+        self.value = self._value
+
+    @property
+    def step(self) -> float:
+        return self._step
+
+    @step.setter
+    def step(self, value: float):
+        if value <= 0:
+            raise ValueError("InputNumber.step 必须大于 0")
+        self._step = float(value)
+
+    @property
+    def precision(self) -> Optional[int]:
+        return self._precision
+
+    @precision.setter
+    def precision(self, value: Optional[int]):
+        if value is not None and value < 0:
+            raise ValueError("InputNumber.precision 不能小于 0")
+        self._precision = value
+        self.value = self._value
+
+    @property
+    def formatter(self) -> Optional[Callable[[str], str]]:
+        return self._formatter
+
+    @formatter.setter
+    def formatter(self, value: Optional[Callable[[str], str]]):
+        self._formatter = value
+        self._sync_display()
+
+    @property
+    def parser(self) -> Optional[Callable[[str], object]]:
+        return self._parser
+
+    @parser.setter
+    def parser(self, value: Optional[Callable[[str], object]]):
+        self._parser = value
+
+    @property
+    def on_change(self) -> Optional[Callable[[Optional[float]], None]]:
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[Optional[float]], None]]):
+        self._on_change = value
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._input.size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        self._input.size = self.convert_enum(value, ComponentSize)
+        self.request_layout()
+
+    @property
+    def variant(self) -> InputVariant:
+        return self._input.variant
+
+    @variant.setter
+    def variant(self, value: Union[InputVariant, str]):
+        self._input.variant = self.convert_enum(value, InputVariant)
+        self.request_repaint()
+
+    @property
+    def status(self) -> Optional[ValidateStatus]:
+        return self._input.status
+
+    @status.setter
+    def status(self, value: Optional[Union[ValidateStatus, str]]):
+        self._input.status = self.convert_enum(value, ValidateStatus) if value is not None else None
+
+    @property
+    def disabled(self) -> bool:
+        return self._input.disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        self._input.disabled = value
+        self.request_repaint()
+
+    @property
+    def read_only(self) -> bool:
+        return self._input.read_only
+
+    @read_only.setter
+    def read_only(self, value: bool):
+        self._input.read_only = value
+
+    @property
+    def controls(self) -> bool:
+        return self._controls
+
+    @controls.setter
+    def controls(self, value: bool):
+        value = bool(value)
+        if self._controls == value:
+            return
+        self._controls = value
+        self._stepper_hovered = -1
+        self._sync_suffix()
+        self.request_layout()
+
+    @property
+    def prefix(self) -> Optional[Component]:
+        return self._input.prefix
+
+    @prefix.setter
+    def prefix(self, value: Optional[Component]):
+        self._input.prefix = value
+
+    @property
+    def suffix(self) -> Optional[Component]:
+        return self._suffix_component
+
+    @suffix.setter
+    def suffix(self, value: Optional[Component]):
+        self._suffix_component = value
+        self._sync_suffix()
+
+    @property
+    def effective_height(self) -> int:
+        return self._input.effective_height
+
+    # ==================== 数值处理 ====================
+
+    def _normalize(self, value: Optional[float]) -> Optional[float]:
+        if value is None:
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"InputNumber.value 必须是数字，收到 {value!r}") from None
+        if number != number or number in (float("inf"), float("-inf")):
+            raise ValueError("InputNumber.value 必须是有限数字")
+        if self._precision is not None:
+            number = round(number, self._precision)
+        if self._min is not None:
+            number = max(number, self._min)
+        if self._max is not None:
+            number = min(number, self._max)
+        return number
+
+    def _numeric_text(self, value: float) -> str:
+        if self._precision is not None:
+            return f"{value:.{self._precision}f}"
+        if float(value).is_integer():
+            return str(int(value))
+        return f"{value:.10g}"
+
+    def _display_text(self, value: Optional[float]) -> str:
+        if value is None:
+            return ""
+        text = self._numeric_text(value)
+        if self._formatter is not None:
+            try:
+                return str(self._formatter(text))
+            except Exception:
+                from ...core.logger import logger
+
+                logger.warning("[InputNumber] formatter 异常", exc_info=True)
+        return text
+
+    def _sync_display(self) -> None:
+        text = self._display_text(self._value)
+        if self._input.value != text:
+            self._input.value = text
+        self.request_repaint()
+
+    def _parse_text(self, text: str) -> Optional[float]:
+        raw: object = text.strip()
+        if not raw:
+            return None
+        if self._parser is not None:
+            try:
+                raw = self._parser(str(raw))
+            except Exception:
+                from ...core.logger import logger
+
+                logger.warning("[InputNumber] parser 异常", exc_info=True)
+                return None
+        if raw is None or str(raw).strip() == "":
+            return None
+        try:
+            number = float(str(raw))
+        except ValueError:
+            return None
+        if number != number or number in (float("inf"), float("-inf")):
+            return None
+        return number
+
+    def _handle_text_change(self, text: str):
+        parsed = self._parse_text(text)
+        if parsed is None:
+            if not text.strip():
+                if self._value is not None:
+                    self._value = None
+                    self._emit_change()
+            return
+        if self._precision is not None:
+            parsed = round(parsed, self._precision)
+        if parsed != self._value:
+            self._value = parsed
+            self._emit_change()
+
+    def _commit(self, event=None):
+        if self._value is None:
+            self._input.value = ""
+            return
+        clamped = self._normalize(self._value)
+        changed = clamped != self._value
+        self._value = clamped
+        self._sync_display()
+        if changed:
+            self._emit_change()
+
+    def _emit_change(self):
+        if self._on_change is not None:
+            self._on_change(self._value)
+        self.request_repaint()
+
+    def step_up(self):
+        self._step_by(1)
+
+    def step_down(self):
+        self._step_by(-1)
+
+    def _step_by(self, direction: int):
+        if self.disabled or self.read_only:
+            return
+        base = self._value if self._value is not None else 0.0
+        next_value = base + direction * self._step
+        next_value = round(next_value, 10)
+        if self._precision is not None:
+            next_value = round(next_value, self._precision)
+        if self._min is not None:
+            next_value = max(next_value, self._min)
+        if self._max is not None:
+            next_value = min(next_value, self._max)
+        if next_value == self._value:
+            return
+        self._value = next_value
+        self._sync_display()
+        self._emit_change()
+
+    def _can_step(self, direction: int) -> bool:
+        if self.disabled or self.read_only:
+            return False
+        if direction > 0 and self._max is not None and self._value is not None:
+            return self._value < self._max
+        if direction < 0 and self._min is not None and self._value is not None:
+            return self._value > self._min
+        return True
+
+    # ==================== 步进按钮 ====================
+
+    def _sync_suffix(self) -> None:
+        suffix = self._suffix_component
+        if not self._controls:
+            self._input.suffix = suffix
+            return
+        children = []
+        if suffix is not None:
+            children.append(suffix)
+            children.append(SizedBox(width=4))
+        children.append(SizedBox(width=_STEPPER_WIDTH))
+        self._input.suffix = Row(children=children, spacing=0, main_axis_size="min", cross_axis_align="center")
+
+    def _stepper_rects(self) -> Tuple[Tuple[float, float, float, float], Tuple[float, float, float, float]]:
+        padding = self._input.effective_padding_x
+        x = self.width - padding - _STEPPER_WIDTH
+        top = 2.0
+        half = (self.height - 4) / 2
+        return ((x, top, _STEPPER_WIDTH, half), (x, top + half, _STEPPER_WIDTH, half))
+
+    def _hit_stepper(self, lx: float, ly: float) -> int:
+        if not self._controls:
+            return -1
+        for index, (x, y, w, h) in enumerate(self._stepper_rects()):
+            if x <= lx <= x + w and y <= ly <= y + h:
+                return index
+        return -1
+
+    def _handle_mouse_down_capture(self, event):
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        index = self._hit_stepper(event.local_x, event.local_y)
+        if index < 0:
+            return
+        if index == 0:
+            self.step_up()
+        else:
+            self.step_down()
+        event.stop_propagation()
+
+    def _handle_mouse_move(self, event):
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        index = self._hit_stepper(event.local_x, event.local_y)
+        if index != self._stepper_hovered:
+            self._stepper_hovered = index
+            self.request_repaint()
+        if index >= 0:
+            self.set_cursor(CursorType.HAND if self._can_step(1 if index == 0 else -1) else CursorType.NO)
+
+    def _handle_mouse_leave(self, event):
+        if self._stepper_hovered != -1:
+            self._stepper_hovered = -1
+            self.request_repaint()
+
+    # ==================== 布局 / 渲染 ====================
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return (160.0, float(self._input.effective_height))
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        self._input.layout(BoxConstraints.tight(self.width, self.height))
+        self._input.set_bounds_internal(0, 0, self.width, self.height)
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        self._input.paint(context)
+        if not self._controls:
+            return
+        t = theme_manager.current_theme
+        for index, (x, y, w, h) in enumerate(self._stepper_rects()):
+            enabled = self._can_step(1 if index == 0 else -1)
+            if index == self._stepper_hovered and enabled:
+                context.draw_rectangle(
+                    Rect(x + 2, y + 1, w - 4, h - 2),
+                    fill_color=t.fill_tertiary,
+                    radius=t.border_radius_sm,
+                )
+            color = t.text_secondary if enabled else t.text_disabled
+            cx = x + w / 2
+            cy = y + h / 2
+            half = 4.0
+            if index == 0:
+                points = [(cx - half, cy + 2), (cx + half, cy + 2), (cx, cy - 2)]
+            else:
+                points = [(cx - half, cy - 2), (cx + half, cy - 2), (cx, cy + 2)]
+            context.draw_polygon(points, fill_color=color)
+
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        # Input 仍是文本编辑目标；步进按钮通过捕获阶段拦截
+        child = self._input
+        if child.contains_point(x, y):
+            result = child.find_component_at(x, y)
+            if result is not None:
+                return result
+        return self

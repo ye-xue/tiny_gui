@@ -8,7 +8,7 @@ Image 图片组件完整功能演示
 import struct
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Column, Container, Image, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Column, Container, Image, ListView, PreviewGroup, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import ImageFit
 
 
@@ -228,6 +228,48 @@ def create_demo_window():
                         radius=8,
                     ),
                 ]
+            ),
+            SizedBox(height=30),
+            Text(text="7  预览 / 多图预览 / 加载失败回退", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="点击预览大图；PreviewGroup 支持上一张/下一张；fallback 在加载失败时显示", color="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Image(
+                        src=_make_checkerboard(120, 90, 12),
+                        width=120,
+                        height=90,
+                        fit=ImageFit.COVER,
+                        radius=8,
+                        preview=True,
+                    ),
+                    SizedBox(width=15),
+                    Image(
+                        src=_make_gradient(120, 90),
+                        width=120,
+                        height=90,
+                        fit=ImageFit.COVER,
+                        radius=8,
+                        preview=True,
+                    ),
+                    SizedBox(width=15),
+                    Image(
+                        src=b"broken-image",
+                        fallback=_make_gradient(120, 90),
+                        width=120,
+                        height=90,
+                        radius=8,
+                        on_error=lambda src: None,
+                    ),
+                ]
+            ),
+            SizedBox(height=20),
+            PreviewGroup(
+                sources=[_make_checkerboard(120, 90, 12), _make_gradient(120, 90), _make_checkerboard(90, 90, 9)],
+                width=120,
+                height=90,
+                spacing=10,
             ),
             SizedBox(height=30),
         ],
