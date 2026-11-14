@@ -136,9 +136,9 @@ class TestOwnerDefault:
         assert panel.logical_parent is win
 
     def test_explicit_owner_used(self, headless_runner):
-        from tiny_gui.ui import Column, Text
+        from tiny_gui.ui import Text, VBox
 
-        page = Column(children=[Text("page")])
+        page = VBox(children=[Text("page")])
         win, runner = _make_window(headless_runner, page)
         service = _FakeService(win)
         panel = Container(width=10, height=10)

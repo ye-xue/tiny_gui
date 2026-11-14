@@ -1,8 +1,8 @@
 """
-Flex 布局基类 - Column / Row 的公共逻辑
+Flex 布局基类 - VBox / HBox 的公共逻辑
 
 将主轴/交叉轴对称的布局计算统一到 _FlexContainer 中，
-Column 和 Row 只需指定方向即可复用全部布局逻辑。
+VBox 和 HBox 只需指定方向即可复用全部布局逻辑。
 """
 
 from typing import List, Optional, Tuple, Union
@@ -26,10 +26,10 @@ def _safe_int(value, fallback, available=None):
 
 
 class _FlexContainer(Component):
-    """Column / Row 的公共基类
+    """VBox / HBox 的公共基类
 
     子类只需设置:
-        _is_horizontal: True = Row(水平), False = Column(垂直)
+        _is_horizontal: True = HBox(水平), False = VBox(垂直)
         _default_main_axis_size: 默认主轴尺寸策略
         _default_cross_axis_align: 默认交叉轴对齐方式
 
@@ -64,7 +64,7 @@ class _FlexContainer(Component):
         Args:
             children: 子组件列表
             main_axis_align: 主轴对齐方式
-            cross_axis_align: 交叉轴对齐方式（Row 默认为 START，Column 默认为 CENTER）
+            cross_axis_align: 交叉轴对齐方式（HBox 默认为 START，VBox 默认为 CENTER）
             main_axis_size: 主轴尺寸策略（默认为 MAX）
             spacing: 子组件间距
             padding: 内边距
@@ -94,7 +94,8 @@ class _FlexContainer(Component):
 
     @staticmethod
     def _is_flexible(child: Component) -> bool:
-        return isinstance(child, Flexible)
+        # Flex(flex>0) 不带 Flexible 包装也应参与剩余空间分配
+        return isinstance(child, Flexible) or getattr(child, "flex", 0) > 0
 
     def _to_main_cross(self, w, h):
         """将 layout 返回的 (width, height) 转为 (main, cross)"""

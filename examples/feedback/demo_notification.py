@@ -5,7 +5,7 @@ Notification 通知提醒框组件完整功能演示
 展示四种类型、标题描述、自动关闭，以及 window.notification.notify 服务式创建等效果
 """
 
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.feedback import NotificationItem
 
 
@@ -41,7 +41,7 @@ def create_demo_window():
         last_item.clear()
         notif.destroy()
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Notification 通知提醒框组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -51,7 +51,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="四种预设类型的通知", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(color='success', variant='solid', text="成功", on_click=lambda e: notif.add_item(
                             NotificationItem("成功通知", "操作已成功完成", type="success")
@@ -75,7 +75,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 duration 控制显示时长（秒）", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(type='primary', variant='filled', text="3秒", on_click=lambda e: notif.add_item(NotificationItem("短时通知", "3 秒后自动关闭", duration=3))),
                     SizedBox(width=10),
@@ -101,7 +101,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="notify(title, body, type, duration) 一行创建并返回条目；close(item) / clear() 管理生命周期", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(color='success', variant='solid', text="notify 成功", on_click=notify_success),
                     SizedBox(width=10),

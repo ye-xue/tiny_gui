@@ -13,7 +13,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputVariant, ValidateStatus
-from ..layouts import Row, SizedBox
+from ..layouts import HBox, SizedBox
 from .input import Input
 
 __all__ = ["InputNumber"]
@@ -422,7 +422,7 @@ class InputNumber(Component):
             children.append(suffix)
             children.append(SizedBox(width=4))
         children.append(SizedBox(width=_STEPPER_WIDTH))
-        self._input.suffix = Row(children=children, spacing=0, main_axis_size="min", cross_axis_align="center")
+        self._input.suffix = HBox(children=children, spacing=0, main_axis_size="min", cross_axis_align="center")
 
     def _stepper_rects(self) -> Tuple[Tuple[float, float, float, float], Tuple[float, float, float, float]]:
         padding = self._input.effective_padding_x

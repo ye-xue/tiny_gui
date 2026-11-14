@@ -1,7 +1,7 @@
 """测试 Disabled 禁用包装组件"""
 
 from tiny_gui import create_signal
-from tiny_gui.ui import Button, Column, Text
+from tiny_gui.ui import Button, Text, VBox
 from tiny_gui.ui.core import BoxConstraints
 from tiny_gui.ui.effects import Disabled
 
@@ -72,7 +72,7 @@ class TestDisabledReactive:
         """响应式更新传播到嵌套子组件"""
         is_disabled, set_disabled = create_signal(True)
         inner_btn = Button(text="按钮")
-        col = Column(children=[inner_btn])
+        col = VBox(children=[inner_btn])
         d = Disabled(disabled=is_disabled, child=col)
         d.mount()
 
@@ -121,7 +121,7 @@ class TestDisabledProperty:
     def test_setter_propagates_to_nested(self):
         """修改 disabled property 传播到嵌套子组件"""
         inner = Text(text="内部")
-        col = Column(children=[inner])
+        col = VBox(children=[inner])
         d = Disabled(disabled=True, child=col)
         d.mount()
 

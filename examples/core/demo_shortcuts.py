@@ -17,16 +17,16 @@ from tiny_gui.core import Color, create_signal
 from tiny_gui.ui import (
     Actions,
     Button,
-    Column,
     Console,
     Container,
     Divider,
+    HBox,
     ListView,
-    Row,
     Shortcut,
     Shortcuts,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 from tiny_gui.ui.enums import ScrollbarMode
@@ -150,7 +150,7 @@ def create_demo_window():
             _log("[按钮] 取消了保存", "warning")
             set_result_text("取消了保存")
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Shortcut / Shortcuts / Actions 快捷键系统演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -169,11 +169,11 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     children=[
                         Text(text="可用快捷键：", font_size=14, strong=True),
                         SizedBox(height=10),
-                        Row(
+                        HBox(
                             children=[
                                 Container(
                                     padding=6,
@@ -186,7 +186,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(
                                     padding=6,
@@ -199,7 +199,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(
                                     padding=6,
@@ -212,7 +212,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(
                                     padding=6,
@@ -225,7 +225,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(
                                     padding=6,
@@ -253,7 +253,7 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     children=[
                         Text(text="结构化写法：", font_size=14, strong=True),
                         SizedBox(height=5),
@@ -284,7 +284,7 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     children=[
                         Text(text="操作日志：", font_size=14, strong=True),
                         SizedBox(height=10),
@@ -294,7 +294,7 @@ def create_demo_window():
                             child=_console,
                         ),
                         SizedBox(height=10),
-                        Row(
+                        HBox(
                             children=[
                                 Container(
                                     padding=6,
@@ -340,9 +340,9 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     children=[
-                        Row(
+                        HBox(
                             children=[
                                 Button(text="打开文件 (Ctrl+O)", on_click=_on_open_file_btn, type="primary"),
                                 SizedBox(width=10),
@@ -351,7 +351,7 @@ def create_demo_window():
                             spacing=10,
                         ),
                         SizedBox(height=10),
-                        Row(
+                        HBox(
                             children=[
                                 Button(color='info', variant='solid', text="选择文件夹 (Ctrl+D)", on_click=_on_open_folder_btn),
                                 SizedBox(width=10),
@@ -377,9 +377,9 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     children=[
-                        Row(
+                        HBox(
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
@@ -387,7 +387,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),
@@ -395,7 +395,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),

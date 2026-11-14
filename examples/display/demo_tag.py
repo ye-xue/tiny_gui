@@ -5,11 +5,11 @@ Tag 标签组件完整功能演示
 展示多种类型、尺寸、可关闭、自定义颜色等效果
 """
 
-from tiny_gui.ui import Column, ComponentSize, ListView, Row, SizedBox, Tag, Text, Window
+from tiny_gui.ui import ComponentSize, HBox, ListView, SizedBox, Tag, Text, VBox, Window
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Tag 标签组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -19,7 +19,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="六种预设类型", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Tag(text="Default", color=None),
                     SizedBox(width=10),
@@ -39,7 +39,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（tag_height/font_size/padding_x）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Tag(text="Small", color="primary", size="small"),
                     SizedBox(width=10),
@@ -56,7 +56,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="closable=True 显示关闭按钮", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Tag(text="可关闭", color="primary", closable=True),
                     SizedBox(width=10),
@@ -72,11 +72,11 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="常见使用场景", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="文章标签：", font_size=14, strong=True),
                     SizedBox(height=8),
-                    Row(
+                    HBox(
                         children=[
                             Tag(text="Python", color="primary"),
                             SizedBox(width=6),
@@ -90,7 +90,7 @@ def create_demo_window():
                     SizedBox(height=15),
                     Text(text="状态标签：", font_size=14, strong=True),
                     SizedBox(height=8),
-                    Row(
+                    HBox(
                         children=[
                             Tag(text="进行中", color="primary"),
                             SizedBox(width=6),

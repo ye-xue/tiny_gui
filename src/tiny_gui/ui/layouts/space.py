@@ -1,7 +1,7 @@
 """Space 间距容器（Ant Design ``Space``）。
 
 水平/垂直排列子组件并统一间距；``wrap=True`` 时水平方向自动换行。
-内部复用 Row / Column / Wrap，Space 本身只负责根容器重建与布局代理。
+内部复用 HBox / VBox / Wrap，Space 本身只负责根容器重建与布局代理。
 """
 
 from typing import List, Optional, Tuple, Union
@@ -9,8 +9,7 @@ from typing import List, Optional, Tuple, Union
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, CrossAxisAlignment
-from .column import Column
-from .row import Row
+from .primitives import HBox, VBox
 from .wrap import Wrap
 
 __all__ = ["Space"]
@@ -147,7 +146,7 @@ class Space(Component):
                         item.parent.detach_child(item)
             gap = self._spacing_px()
             if self._direction == "vertical":
-                root: Component = Column(
+                root: Component = VBox(
                     children=list(self._space_items),
                     spacing=gap,
                     padding=self._padding,
@@ -162,7 +161,7 @@ class Space(Component):
                     cross_axis_align="start",
                 )
             else:
-                root = Row(
+                root = HBox(
                     children=list(self._space_items),
                     spacing=gap,
                     padding=self._padding,

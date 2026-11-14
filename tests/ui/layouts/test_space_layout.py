@@ -2,8 +2,7 @@
 
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import Content, Footer, Header, Layout, Sider, Space, Text, Window
-from tiny_gui.ui.layouts.column import Column
-from tiny_gui.ui.layouts.row import Row
+from tiny_gui.ui.layouts import HBox, VBox
 from tiny_gui.ui.layouts.wrap import Wrap
 
 
@@ -21,7 +20,7 @@ class TestSpace:
         space = Space(children=[a, b], size=12)
         _, runner = _mount(space)
         try:
-            assert isinstance(space._root, Row)
+            assert isinstance(space._root, HBox)
             assert b.offset_x == a.width + 12
             assert space._spacing_px() == 12
         finally:
@@ -32,7 +31,7 @@ class TestSpace:
         space = Space(children=[a, b], direction="vertical", size="medium")
         _, runner = _mount(space)
         try:
-            assert isinstance(space._root, Column)
+            assert isinstance(space._root, VBox)
             assert b.offset_y == a.height + 16
         finally:
             runner.teardown()

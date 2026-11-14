@@ -13,7 +13,7 @@ Container 通用容器布局组件独立测试
 9. tuple 形式的 padding 和 margin
 """
 
-from tiny_gui.ui import BoxConstraints, Column, Component, Container
+from tiny_gui.ui import BoxConstraints, Component, Container, VBox
 from tiny_gui.ui.enums import ContainerAlignment
 
 
@@ -346,14 +346,14 @@ class TestContainerAlignmentPositionSync:
     布局期间 child.layout() 先于 child.set_bounds_internal() 运行，导致孙组件基于
     child 旧位置定位 → stale。首帧后 root._position_dirty=False，
     update_absolute_position()（不带 force）在根节点提前返回，无法到达 stale 孙组件。
-    布局树：root → Container(width=200, height=200, alignment=X) → Column → [box1, box2]
+    布局树：root → Container(width=200, height=200, alignment=X) → VBox → [box1, box2]
     """
 
     def _make_tree(self, alignment=ContainerAlignment.CENTER):
-        """构建 root → Container(200x200, alignment) → Column([box1, box2]) 结构"""
+        """构建 root → Container(200x200, alignment) → VBox([box1, box2]) 结构"""
         box1 = _FixedChild(100, 60, "box1")
         box2 = _FixedChild(100, 60, "box2")
-        col = Column(
+        col = VBox(
             children=[box1, box2],
             cross_axis_align="start",
             main_axis_align="start",
@@ -382,7 +382,7 @@ class TestContainerAlignmentPositionSync:
         self._layout_root(root, constraints)
         root.update_absolute_position(force=True)
 
-        # Container(0,0) → Column(50,40) → box1(50,40), box2(50,100)
+        # Container(0,0) → VBox(50,40) → box1(50,40), box2(50,100)
         assert box1.x == 50
         assert box1.y == 40
         assert box2.x == 50
@@ -403,7 +403,7 @@ class TestContainerAlignmentPositionSync:
 
         # layout 后未触发更新：col.x 仍为旧缓存 50（stale）
         assert col.x == 50
-        # 但 box1.x 仍为 50（stale：基于 Column 旧 x=50）
+        # 但 box1.x 仍为 50（stale：基于 VBox 旧 x=50）
         assert box1.x == 50
 
         # 不带 force：根节点 clean → 提前返回 → 深层子组件不更新
@@ -425,10 +425,10 @@ class TestContainerAlignmentPositionSync:
 
         # 带 force=True：强制遍历整棵树 → 深层子组件正确同步
         root.update_absolute_position(force=True)
-        # Column(100,80) + box1(0,0) = (100,80)
+        # VBox(100,80) + box1(0,0) = (100,80)
         assert box1.x == 100
         assert box1.y == 80
-        # Column(100,80) + box2(0,60) = (100,140)
+        # VBox(100,80) + box2(0,60) = (100,140)
         assert box2.x == 100
         assert box2.y == 140
 

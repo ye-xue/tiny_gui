@@ -504,7 +504,7 @@ For(each=todos, builder=lambda item: Text(text=item["text"]))
 
 ```python
 from tiny_gui.core import create_signal, create_memo, create_effect
-from tiny_gui.ui import Window, Column, Row, Button, Text
+from tiny_gui.ui import Window, VBox, HBox, Button, Text
 
 class TodoItem:
     def __init__(self, text: str):

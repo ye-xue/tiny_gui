@@ -2,12 +2,12 @@ from tiny_gui.core.events import EventType
 from tiny_gui.ui import (
     BoxConstraints,
     Button,
-    Column,
+    HBox,
     ListView,
     Menu,
     Padding,
-    Row,
     SizedBox,
+    VBox,
     Window,
 )
 from tiny_gui.ui.display.icon import Icon
@@ -582,7 +582,7 @@ class TestMenuHorizontal:
             title="T",
             width=400,
             height=300,
-            children=[Column(children=[SizedBox(height=200), menu])],
+            children=[VBox(children=[SizedBox(height=200), menu])],
         )
         runner = headless_runner(window)
         runner.pump_frame()
@@ -689,7 +689,7 @@ class TestMenuHorizontal:
             title="T",
             width=400,
             height=300,
-            children=[Row(children=[menu, SizedBox(width=100), button])],
+            children=[HBox(children=[menu, SizedBox(width=100), button])],
         )
         runner = headless_runner(window)
         runner.pump_frame()
@@ -770,7 +770,7 @@ class TestMenuHorizontal:
             title="T",
             width=400,
             height=300,
-            children=[Row(children=[menu, SizedBox(width=100), button])],
+            children=[HBox(children=[menu, SizedBox(width=100), button])],
         )
         runner = headless_runner(window)
         runner.pump_frame()

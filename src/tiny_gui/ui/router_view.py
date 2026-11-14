@@ -49,7 +49,7 @@ class RouterView(Component):
         window.run()
 
     嵌套路由：
-        class UserPage(Column):
+        class UserPage(VBox):
             def __init__(self, **kwargs):
                 self.child_view = RouterView()
                 super().__init__(children=[

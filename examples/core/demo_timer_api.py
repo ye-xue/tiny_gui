@@ -4,10 +4,10 @@
 展示如何使用 set_timer 和 set_interval
 """
 
-from tiny_gui import Button, Column, Text, Window
+from tiny_gui import Button, Text, VBox, Window
 
 
-class TimerDemoComponent(Column):
+class TimerDemoComponent(VBox):
     """定时器演示组件"""
 
     def __init__(self):

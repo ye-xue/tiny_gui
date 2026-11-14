@@ -8,7 +8,7 @@
 
 import pytest
 
-from tiny_gui import App, Column, Text
+from tiny_gui import App, Text, VBox
 from tiny_gui.platform.headless import HeadlessMessageLoop, HeadlessRenderer, HeadlessRunner
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Input, Popover, Tooltip
@@ -42,9 +42,9 @@ def test_overlays_and_services_are_isolated_per_window(app):
     tip_a = Tooltip(title="tip-a", child=Text("hover-a"))
     pop_a = Popover(title="pop-a", content="content-a", child=Text("click-a"))
     win_a, runner_a = _make_window(
-        app, "A", Column(children=[Text("A"), tip_a, pop_a])
+        app, "A", VBox(children=[Text("A"), tip_a, pop_a])
     )
-    win_b, runner_b = _make_window(app, "B", Column(children=[Text("B")]))
+    win_b, runner_b = _make_window(app, "B", VBox(children=[Text("B")]))
     dialog_handle = None
 
     try:
@@ -131,8 +131,8 @@ def test_theme_change_repaints_both_windows_and_closing_one_removes_listener(app
 def test_focus_and_char_input_are_isolated_per_window(app):
     input_a = Input(placeholder="A")
     input_b = Input(placeholder="B")
-    win_a, runner_a = _make_window(app, "A", Column(children=[input_a]))
-    win_b, runner_b = _make_window(app, "B", Column(children=[input_b]))
+    win_a, runner_a = _make_window(app, "A", VBox(children=[input_a]))
+    win_b, runner_b = _make_window(app, "B", VBox(children=[input_b]))
 
     try:
         win_a.focus_manager.request_focus(input_a)

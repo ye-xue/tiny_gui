@@ -8,12 +8,12 @@ Splitter 分割面板组件演示
 
 from tiny_gui.core import Color, create_signal
 from tiny_gui.ui import (
-    Column,
     Container,
     Expanded,
     Splitter,
     SplitterPanel,
     Text,
+    VBox,
     Window,
 )
 
@@ -22,7 +22,7 @@ def _section(title: str, lines, bg: str) -> Container:
     return Container(
         color=Color.from_hex(bg),
         padding=14,
-        child=Column(
+        child=VBox(
             cross_axis_align="start",
             spacing=6,
             children=[Text(text=title, strong=True, font_size=16)]
@@ -107,7 +107,7 @@ def create_demo_window():
     header = Container(
         color=Color.from_hex("#F5F5F5"),
         padding=(14, 10, 14, 10),
-        child=Column(
+        child=VBox(
             cross_axis_align="start",
             spacing=3,
             children=[
@@ -117,7 +117,7 @@ def create_demo_window():
         ),
     )
 
-    root = Column(
+    root = VBox(
         cross_axis_align="stretch",
         spacing=0,
         children=[

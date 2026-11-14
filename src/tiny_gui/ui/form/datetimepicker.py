@@ -13,7 +13,7 @@ from typing import Callable, Optional, Tuple, Union, cast
 
 from ..core import Component
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisSize
-from ..layouts import Row
+from ..layouts import HBox
 from ._calendar_panel import Calendar
 from ._time_panel import TimePanel
 from .timepicker import _TimePickerBase
@@ -163,7 +163,7 @@ class DateTimePicker(_TimePickerBase):
             self._on_time_change,
             self._panel_viewport_height(),
         )
-        return Row(
+        return HBox(
             children=[self._calendar_panel, self._time_panel],
             spacing=0,
             padding=0,

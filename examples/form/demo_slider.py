@@ -6,7 +6,7 @@ Slider 滑块组件完整功能演示
 """
 
 from tiny_gui.core import create_memo, create_signal
-from tiny_gui.ui import Column, ComponentSize, ListView, SizedBox, Slider, Text, Window
+from tiny_gui.ui import ComponentSize, ListView, SizedBox, Slider, Text, VBox, Window
 
 
 def create_demo_window():
@@ -28,7 +28,7 @@ def create_demo_window():
     stepped1_text = create_memo(lambda: f"步长 10 (0-100)，值: {stepped1():.0f}")
     stepped2_text = create_memo(lambda: f"步长 0.1 (0-1)，值: {stepped2():.1f}")
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Slider 滑块组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -38,7 +38,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="拖拽或点击调整数值，下方文本实时显示当前值", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text=basic1_text),
                     Slider(min=0, max=100, value=basic1, on_change=set_basic1),
@@ -53,7 +53,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="自定义最小值和最大值", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text=ranged1_text),
                     Slider(min=0, max=200, value=ranged1, on_change=set_ranged1),
@@ -68,7 +68,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="step 控制最小变化单位", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text=stepped1_text),
                     Slider(min=0, max=100, value=stepped1, step=10, on_change=set_stepped1),
@@ -83,7 +83,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用滑块（拖动无响应）", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="已禁用"),
                     Slider(min=0, max=100, value=60, disabled=True),
@@ -98,7 +98,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（slider_rail_size/slider_handle_size）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="Small (size=small)"),
                     Slider(min=0, max=100, value=50, size="small"),

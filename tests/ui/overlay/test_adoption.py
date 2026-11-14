@@ -12,7 +12,7 @@
 
 import pytest
 
-from tiny_gui.ui import BoxConstraints, Column, Container, Message, OverlayComponent, Text, Window
+from tiny_gui.ui import BoxConstraints, Container, Message, OverlayComponent, Text, VBox, Window
 from tiny_gui.ui.overlay import OverlayHost
 
 
@@ -63,7 +63,7 @@ def _make_window(headless_runner, content=None):
 class TestLazyAdoption:
     def test_declared_panel_does_not_occupy_layer_until_show(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         runner.pump_frame()
 
@@ -93,7 +93,7 @@ class TestLazyAdoption:
 
     def test_show_is_idempotent(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
 
         panel.show()
@@ -110,7 +110,7 @@ class TestLazyAdoption:
 class TestAdoptReleaseDispose:
     def test_release_keeps_layer_and_instance_and_readopt_reuses(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -136,7 +136,7 @@ class TestAdoptReleaseDispose:
 
     def test_dispose_unmounts_once_and_clears_relations(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -156,7 +156,7 @@ class TestAdoptReleaseDispose:
 
     def test_dispose_after_release_is_allowed(self, headless_runner):
         panel = _Panel()
-        win, runner = _make_window(headless_runner, Column(children=[Text("page"), panel]))
+        win, runner = _make_window(headless_runner, VBox(children=[Text("page"), panel]))
         panel.show()
         runner.pump_frame()
         win.overlay_host.release(panel)
@@ -168,7 +168,7 @@ class TestAdoptReleaseDispose:
 
     def test_adopt_updates_placement_and_layer(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -214,7 +214,7 @@ class TestAdoptReleaseDispose:
 class TestReentrantAdopt:
     def test_reentrant_adopt_does_not_duplicate_layer_or_entry(self, headless_runner):
         panel = _ReentrantPanel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
 
         panel.show()
@@ -243,7 +243,7 @@ class TestOwnerCascade:
     def test_declarer_unmount_disposes_visible_and_released(self, headless_runner):
         visible = _Panel()
         released = _Panel()
-        page = Column(children=[Text("page"), visible, released])
+        page = VBox(children=[Text("page"), visible, released])
         win, runner = _make_window(headless_runner, page)
         visible.show()
         released.show()
@@ -260,7 +260,7 @@ class TestOwnerCascade:
 
     def test_window_close_disposes_all_once(self, headless_runner):
         first = _Panel()
-        page = Column(children=[Text("page"), first])
+        page = VBox(children=[Text("page"), first])
         win, runner = _make_window(headless_runner, page)
         first.show()
         second_container = Container(width=20, height=20)

@@ -6,10 +6,10 @@ UI 组件枚举定义
 使用方式：
     直接传 Enum（推荐）：
         Button(text="确认", type=ComponentType.PRIMARY)
-        Column(main_axis_align=MainAxisAlignment.CENTER)
+        VBox(main_axis_align=MainAxisAlignment.CENTER)
     传字符串（自动转换）：
         Button(text="确认", type="primary")
-        Column(main_axis_align='center')
+        VBox(main_axis_align='center')
 """
 
 from enum import Enum
@@ -302,7 +302,7 @@ class InputVariant(Enum):
 
 
 class MainAxisAlignment(Enum):
-    """主轴对齐方式 - Row(水平) / Column(垂直)"""
+    """主轴对齐方式 - HBox(水平) / VBox(垂直)"""
 
     START = "start"
     CENTER = "center"
@@ -313,7 +313,7 @@ class MainAxisAlignment(Enum):
 
 
 class CrossAxisAlignment(Enum):
-    """交叉轴对齐方式 - Row(垂直) / Column(水平)"""
+    """交叉轴对齐方式 - HBox(垂直) / VBox(水平)"""
 
     START = "start"
     CENTER = "center"

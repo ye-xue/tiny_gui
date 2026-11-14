@@ -5,7 +5,7 @@
 from tiny_gui.ui import MessageItem, Window
 from tiny_gui.ui.display import Button, Text
 from tiny_gui.ui.feedback import Message
-from tiny_gui.ui.layouts import Column, Row, SizedBox
+from tiny_gui.ui.layouts import HBox, SizedBox, VBox
 
 
 def test_message_transparent_container():
@@ -27,13 +27,13 @@ def test_message_transparent_container():
         width=1200,
         height=700,
         children=[
-            Column(
+            VBox(
                 children=[
                     Text(text="反馈组件测试", font_size=20),
                     SizedBox(height=20),
                     Text(text="1. Message 消息提示", font_size=16, color="primary"),
                     SizedBox(height=15),
-                    Row(
+                    HBox(
                         children=[
                             Button(color='success', variant='solid', text="成功消息", on_click=show_messages),
                             SizedBox(width=15),

@@ -6,7 +6,7 @@ Ant Design Outlined 图标库完整展示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Column, ListView, SizedBox, Text, Window, Wrap
+from tiny_gui.ui import ListView, SizedBox, Text, VBox, Window, Wrap
 from tiny_gui.ui.display import icons as _icons
 
 DIRECTIONAL = [
@@ -432,7 +432,7 @@ def _make_icon_grid(class_names, icon_size=18, spacing=4):
         fn = getattr(_icons, name, None)
         if fn:
             children.append(
-                Column(
+                VBox(
                     children=[
                         fn(size=icon_size, color=Color.from_hex("#333333")),
                         SizedBox(height=2),
@@ -456,7 +456,7 @@ def _section(title, icons):
 def create_demo_window():
     icon_count = len(_icons.__all__)
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Ant Design Outlined 图标库", font_size=24, strong=True),
             SizedBox(height=5),

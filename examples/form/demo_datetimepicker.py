@@ -5,11 +5,11 @@ DateTimePicker 日期时间选择器组件完整功能演示
 展示左日历 + 右时间列的组合选择、格式定制、不同尺寸等效果
 """
 
-from tiny_gui.ui import Column, ComponentSize, DateTimePicker, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import ComponentSize, DateTimePicker, HBox, ListView, SizedBox, Text, VBox, Window
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
             Text(text="DateTimePicker 日期时间选择器组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -31,9 +31,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text='format="YYYY-MM-DD HH:mm" 不显示秒列；含 A 时显示 AM/PM 列', color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
-                    Row(
+                    HBox(
                         children=[
                             Text(text="到分钟:", font_size=12),
                             SizedBox(width=10),
@@ -41,7 +41,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    Row(
+                    HBox(
                         children=[
                             Text(text="12 小时制:", font_size=12),
                             SizedBox(width=10),
@@ -55,9 +55,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（height/font_size/列宽/行高）", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
-                    Row(
+                    HBox(
                         children=[
                             Text(text="Small:", font_size=12),
                             SizedBox(width=10),
@@ -65,7 +65,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    Row(
+                    HBox(
                         children=[
                             Text(text="Default:"),
                             SizedBox(width=10),
@@ -73,7 +73,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    Row(
+                    HBox(
                         children=[
                             Text(text="Large:"),
                             SizedBox(width=10),
@@ -87,7 +87,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="活动开始时间 / 定时任务 / 预约时间", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="活动开始：", font_size=14, strong=True),
                     SizedBox(height=8),
@@ -104,7 +104,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用日期时间选择器，无法打开面板", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="禁用的日期时间选择器："),
                     SizedBox(height=8),

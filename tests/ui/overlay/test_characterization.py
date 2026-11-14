@@ -27,7 +27,7 @@ import pytest
 
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import BoxConstraints, Column, Component, Container, OverlayComponent, Text, Window
+from tiny_gui.ui import BoxConstraints, Component, Container, OverlayComponent, Text, VBox, Window
 
 pytestmark = pytest.mark.characterization
 
@@ -198,7 +198,7 @@ class TestRetainedLayerBaseline:
 class TestOwnerCascadeBaseline:
     def test_owner_unmount_disposes_active_and_retained_overlays(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        page = Column(children=[Text("page")])
+        page = VBox(children=[Text("page")])
         win.add_child(page)
         runner.pump_frame()
 
@@ -233,7 +233,7 @@ class TestDeclaredOverlayBaseline:
         声明但从未显示的浮层不占层、不参与栈/命中；show 后才出现在层内。
         """
         win, runner = _make_window(headless_runner)
-        page = Column(children=[Text("page")])
+        page = VBox(children=[Text("page")])
         win.add_child(page)
         runner.pump_frame()
 

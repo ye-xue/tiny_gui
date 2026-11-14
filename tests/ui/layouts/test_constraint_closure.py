@@ -5,15 +5,15 @@ import pytest
 from tiny_gui.ui import (
     BoxConstraints,
     Button,
-    Column,
     Component,
     Container,
     Divider,
-    Row,
+    HBox,
     SizedBox,
     Stack,
     Tag,
     Text,
+    VBox,
 )
 from tiny_gui.ui.enums import DividerOrientation
 from tiny_gui.ui.layouts.scrollbar import Scrollbar
@@ -29,8 +29,8 @@ def _make_components():
         SizedBox(width=400, height=300),
         SizedBox(width=400, height=300, child=Text(text="x")),
         Stack(children=[Text(text="x")]),
-        Row(children=[Text(text="a"), Text(text="b")]),
-        Column(children=[Text(text="a"), Text(text="b")]),
+        HBox(children=[Text(text="a"), Text(text="b")]),
+        VBox(children=[Text(text="a"), Text(text="b")]),
         Container(padding=4, child=Text(text="c")),
         Scrollbar(content_size=100, viewport_size=50, max_scroll=50),
     ]

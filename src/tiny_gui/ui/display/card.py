@@ -11,7 +11,7 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import Theme, theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..layouts import Column, Container
+from ..layouts import Container, VBox
 from .divider import Divider
 from .text import Text
 
@@ -23,7 +23,7 @@ class Card(Component):
     组合式架构：
     Card
     └── _root (Container, 白色背景 + 圆角 + 边框)
-        └── Column
+        └── VBox
             ├── Container (title: 标题 + 副标题)
             ├── Divider (title 存在时)
             └── Container (child 内容)
@@ -265,11 +265,11 @@ class Card(Component):
                 sub_text = Text(text=self._subtitle, font_size=theme_manager.current_theme.font_size_sm)
                 header_texts.append(sub_text)
 
-            header_body: Component = Column(children=header_texts, spacing=4, padding=0)
+            header_body: Component = VBox(children=header_texts, spacing=4, padding=0)
             if self._extra is not None:
-                from ..layouts import Expanded, Row
+                from ..layouts import Expanded, HBox
 
-                header_body = Row(
+                header_body = HBox(
                     children=[Expanded(child=header_body), self._extra],
                     spacing=8,
                     main_axis_size="max",
@@ -287,18 +287,18 @@ class Card(Component):
             column_children.append(content_container)
         elif self._content_children:
             content_container = Container(
-                child=Column(children=list(self._content_children), spacing=8, padding=0),
+                child=VBox(children=list(self._content_children), spacing=8, padding=0),
                 padding=self._padding,
             )
             column_children.append(content_container)
 
         if self._actions:
-            from ..layouts import Row
+            from ..layouts import HBox
 
             column_children.append(Divider())
             column_children.append(
                 Container(
-                    child=Row(
+                    child=HBox(
                         children=list(self._actions),
                         spacing=16,
                         main_axis_align="center",
@@ -310,7 +310,7 @@ class Card(Component):
 
         old_root = self._root
         new_root = Container(
-            child=Column(
+            child=VBox(
                 children=column_children,
                 spacing=0,
                 padding=0,

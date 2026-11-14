@@ -5,11 +5,11 @@ Timeline 时间线组件完整功能演示
 展示基础时间线、自定义类型、时间戳等效果
 """
 
-from tiny_gui.ui import Column, ListView, SizedBox, Text, Timeline, TimelineItem, Window
+from tiny_gui.ui import ListView, SizedBox, Text, Timeline, TimelineItem, VBox, Window
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Timeline 时间线组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),

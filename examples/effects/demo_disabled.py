@@ -13,7 +13,7 @@ Disabled 组件将子组件包裹在禁用状态中：
 """
 
 from tiny_gui.core import create_memo, create_signal
-from tiny_gui.ui import Button, Column, Input, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, Input, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.effects import Disabled
 
 
@@ -21,7 +21,7 @@ def create_demo_window():
     is_disabled, set_disabled = create_signal(True)
     btn_text = create_memo(lambda: "启用组件" if is_disabled() else "禁用组件")
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Disabled 禁用包装组件演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -40,7 +40,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 Signal 动态切换启用/禁用状态", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(
                         text=btn_text,
@@ -58,7 +58,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Disabled 可以包裹任何组件", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Disabled(
                         disabled=True,
@@ -74,7 +74,7 @@ def create_demo_window():
             SizedBox(height=10),
             Disabled(
                 disabled=True,
-                child=Column(
+                child=VBox(
                     children=[
                         Text(text="整块内容被禁用", font_size=16),
                         SizedBox(height=5),

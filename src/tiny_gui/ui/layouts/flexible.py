@@ -1,8 +1,8 @@
 """
 Flexible / Expanded 弹性布局组件（Flutter Flexible / Expanded）
 
-这些组件必须在 Row 或 Column 内部使用。
-它们告诉 Row/Column 在主轴方向上按比例分配剩余空间。
+这些组件必须在 HBox 或 VBox 内部使用。
+它们告诉 HBox/VBox 在主轴方向上按比例分配剩余空间。
 
 Flexible: 子组件可以在分配的空间内保持自身尺寸
 Expanded: 子组件必须填满分配的空间（Flexible + fit='fill'）
@@ -19,7 +19,7 @@ from ..enums import FlexFit
 class Flexible(Component):
     """弹性布局组件（Flutter Flexible）
 
-    按 flex 比例占据 Row/Column 主轴方向的剩余空间。
+    按 flex 比例占据 HBox/VBox 主轴方向的剩余空间。
     fit='loose' 时，子组件可以在分配的空间内保持自身尺寸（不强制填满）。
     """
 
@@ -64,9 +64,9 @@ class Flexible(Component):
             self.width, self.height = result
             return result
 
-        # fit=FILL 时，主轴保持 tight（已由 Row/Column 传入），交叉轴保持宽松
-        # Row 传入的约束：width=alloc_main (tight), height=0..available (loose)
-        # Column 传入的约束：width=0..available (loose), height=alloc_main (tight)
+        # fit=FILL 时，主轴保持 tight（已由 HBox/VBox 传入），交叉轴保持宽松
+        # HBox 传入的约束：width=alloc_main (tight), height=0..available (loose)
+        # VBox 传入的约束：width=0..available (loose), height=alloc_main (tight)
         # Expanded 不需要额外收紧交叉轴，否则子组件（如 Text）会被强制撑满
         child_w, child_h = child.layout(constraints)
         child.set_bounds_internal(0, 0, child_w, child_h)

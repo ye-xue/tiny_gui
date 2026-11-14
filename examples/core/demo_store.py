@@ -19,7 +19,7 @@ createStore 细粒度响应式 store 完整演示
 """
 
 from tiny_gui.core import create_memo, create_signal, create_store, produce, reconcile, unwrap
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.control_flow import For, Show
 
 
@@ -106,7 +106,7 @@ def create_demo_window():
     def toggle_todo(item):
         item["done"] = not item["done"]
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="createStore 细粒度响应式 store 演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -116,7 +116,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="todos.append(...) / todos.remove(item) / item['done'] = not item['done']", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="添加任务", on_click=add_todo),
                     SizedBox(width=10),
@@ -129,7 +129,7 @@ def create_demo_window():
             For(
                 each=filtered_items,
                 key=lambda item: item["id"],
-                builder=lambda item: Row(
+                builder=lambda item: HBox(
                     children=[
                         # 行内 memo：字段突变时只更新文本，不重建行
                         Text(
@@ -156,7 +156,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="set_todos(1, 'done', True) / set_todos(2, {'text': ...})", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="完成第二个", on_click=mark_second_done),
                     SizedBox(width=10),
@@ -176,7 +176,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="过滤 memo 直接迭代 store；unwrap 返回原始数据（调试）", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="全部", on_click=lambda e: set_filter_type("all")),
                     SizedBox(width=5),

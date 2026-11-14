@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tiny_gui import App, Column, Text, Window
+from tiny_gui import App, Text, VBox, Window
 from tiny_gui.platform.headless import HeadlessMessageLoop, HeadlessRunner
 
 
@@ -50,7 +50,7 @@ def fake_platform(monkeypatch):
 
 
 def _attach_window(app, title):
-    win = app.create_window(open=False, title=title, width=200, height=120, child=Column(children=[Text(title)]))
+    win = app.create_window(open=False, title=title, width=200, height=120, child=VBox(children=[Text(title)]))
     runner = HeadlessRunner(win)
     runner.setup()
     app.attach_window(win)
@@ -173,7 +173,7 @@ def test_show_hide_tray_entry_points(fake_platform):
 
 def test_window_tray_bound_before_app_is_hidden_on_close(fake_platform):
     # Window.run() 之前绑定（App 尚不存在）：图标由窗口独立管理，关闭时隐藏
-    win = Window(title="solo", width=200, height=120, child=Column(children=[Text("solo")]))
+    win = Window(title="solo", width=200, height=120, child=VBox(children=[Text("solo")]))
     tray = fake_platform.tray
     assert win.bind_tray() is True
     assert tray.visible is True

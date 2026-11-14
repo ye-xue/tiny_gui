@@ -22,12 +22,12 @@ Positioned:
 
 from tiny_gui.ui import (
     BoxConstraints,
-    Column,
     Component,
     Positioned,
     Stack,
     StackAlignment,
     StackFit,
+    VBox,
 )
 
 
@@ -324,20 +324,20 @@ class TestStackPositionSync:
     """Stack 中 Positioned 重定位后深层子组件绝对位置同步的回归测试
 
     回归场景：当容器（Stack）重新定位其子组件（Positioned，改变其 offset）时，
-    Positioned 的孙组件（Column 内的 box1/box2）会得到 stale 的绝对位置。
-    根因：布局期间 Positioned.layout() 先运行 child.layout()（即 Column.layout，
-    在此期间 box1/box2 被 set_bounds_internal 基于 Column 的旧位置定位），
-    之后才运行 child.set_bounds_internal()（更新 Column 自身位置）。
+    Positioned 的孙组件（VBox 内的 box1/box2）会得到 stale 的绝对位置。
+    根因：布局期间 Positioned.layout() 先运行 child.layout()（即 VBox.layout，
+    在此期间 box1/box2 被 set_bounds_internal 基于 VBox 的旧位置定位），
+    之后才运行 child.set_bounds_internal()（更新 VBox 自身位置）。
     首帧后根节点 _position_dirty=False，update_absolute_position()（不带 force）
     在根节点提前返回，永远到达不了位置 stale 的深层子组件。
     force=True 强制遍历整棵子树以修正该问题。
     """
 
     def _make_tree(self, left=10, top=10):
-        """构建 root → Stack → Positioned(left, top) → Column([box1, box2]) 结构"""
+        """构建 root → Stack → Positioned(left, top) → VBox([box1, box2]) 结构"""
         box1 = _FixedChild(100, 60, "box1")
         box2 = _FixedChild(100, 60, "box2")
-        col = Column(
+        col = VBox(
             children=[box1, box2],
             cross_axis_align="start",
             main_axis_align="start",
@@ -364,7 +364,7 @@ class TestStackPositionSync:
         self._layout_root(root, constraints)
         root.update_absolute_position(force=True)
 
-        # root(0,0) → Stack(0,0) → Positioned(10,10) → Column(10,10) → box1(10,10)
+        # root(0,0) → Stack(0,0) → Positioned(10,10) → VBox(10,10) → box1(10,10)
         assert box1.x == 10
         assert box1.y == 10
 
@@ -385,7 +385,7 @@ class TestStackPositionSync:
 
         # layout 后未触发更新：pos_child.x 仍为旧缓存 10（stale）
         assert pos_child.x == 10
-        # box1.x 同样 stale（基于 Column 旧 x=10）
+        # box1.x 同样 stale（基于 VBox 旧 x=10）
         assert box1.x == 10
 
         # 不带 force：根节点 clean → 提前返回 → 深层子组件不更新

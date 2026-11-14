@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import BoxConstraints, Column, Component, Window
+from tiny_gui.ui import BoxConstraints, Component, VBox, Window
 from tiny_gui.ui.services.loading import LoadingService
 
 
@@ -112,7 +112,7 @@ class TestReferenceCounting:
 class TestBlockingSemantics:
     def test_default_blocks_hit_and_clears_focus(self, headless_runner):
         focusable = _Focusable()
-        win, runner = _make_window(headless_runner, Column(children=[focusable]))
+        win, runner = _make_window(headless_runner, VBox(children=[focusable]))
         win.focus_manager.request_focus(focusable)
 
         win.loading.show()
@@ -127,7 +127,7 @@ class TestBlockingSemantics:
 
     def test_non_blocking_opt_out_passes_hit_and_focus(self, headless_runner):
         focusable = _Focusable()
-        win, runner = _make_window(headless_runner, Column(children=[focusable]))
+        win, runner = _make_window(headless_runner, VBox(children=[focusable]))
         win.focus_manager.request_focus(focusable)
 
         win.loading.show("视觉提示", blocking=False)
@@ -141,7 +141,7 @@ class TestBlockingSemantics:
         assert win.find_component_at(10, 10) is focusable
 
     def test_switch_between_blocking_modes(self, headless_runner):
-        win, runner = _make_window(headless_runner, Column(children=[_Focusable()]))
+        win, runner = _make_window(headless_runner, VBox(children=[_Focusable()]))
 
         win.loading.show("a")
         runner.pump_frame()

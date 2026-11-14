@@ -139,10 +139,10 @@ class Spin(Component):
 ### 示例2：事件委托 — 父容器监听子组件点击
 
 ```python
-from tiny_gui.ui import Column, Button
+from tiny_gui.ui import VBox, Button
 from tiny_gui.core.events import EventType
 
-toolbar = Column(children=[
+toolbar = VBox(children=[
     Button(text="新建", on_click=lambda e=None: None),
     Button(text="打开", on_click=lambda e=None: None),
     Button(text="保存", on_click=lambda e=None: None),

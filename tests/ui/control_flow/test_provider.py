@@ -8,7 +8,7 @@ Overlay 浮层子树继承、无 Provider 回落 default、参数校验。
 import pytest
 
 from tiny_gui import create_context, create_memo, create_signal, use_context
-from tiny_gui.ui import Column, Overlay, Text, Window
+from tiny_gui.ui import Overlay, Text, VBox, Window
 from tiny_gui.ui.control_flow import (
     For,
     Match,
@@ -210,7 +210,7 @@ def test_add_child_inherits_context():
     Theme = create_context("light")
     seen = {}
 
-    column = Column(children=[])
+    column = VBox(children=[])
     Provider(context=Theme, value="dark", child=lambda: column).mount()
 
     column.add_child(ContextProbe(Theme, lambda v: seen.__setitem__("v", v)))  # 挂载传播：子组件立即挂载

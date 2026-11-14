@@ -6,11 +6,11 @@ Progress 进度条组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Column, ComponentSize, ListView, Progress, Row, SizedBox, Text, Window
+from tiny_gui.ui import ComponentSize, HBox, ListView, Progress, SizedBox, Text, VBox, Window
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Progress 进度条组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -20,7 +20,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="显示百分比进度", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="完成度 0%"),
                     Progress(percent=0),
@@ -44,7 +44,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="show_text=True 显示百分比文字", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Progress(percent=30, show_info=True),
                     SizedBox(height=10),
@@ -59,7 +59,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（progress_bar_height/progress_circle_size）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="Small (size=small)", font_size=12),
                     Progress(percent=50, size="small"),
@@ -80,7 +80,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 color 和 track_color 自定义颜色", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Progress(percent=60, stroke_color=Color.from_hex("#409EFF"), show_info=True),
                     SizedBox(height=10),
@@ -97,7 +97,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="circle=True 切换为环形模式", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Progress(percent=25, type="circle", show_info=True),
                     SizedBox(width=20),
@@ -113,7 +113,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档联动环形尺寸；circle_size 具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Progress(percent=60, type="circle", show_info=True, size="small", stroke_color=Color.from_hex("#409EFF")),
                     SizedBox(width=20),

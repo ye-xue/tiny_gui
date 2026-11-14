@@ -23,15 +23,15 @@ from tiny_gui.core import Color
 from tiny_gui.ui import (
     Button,
     Center,
-    Column,
     Container,
+    HBox,
     Input,
     ListView,
     Popover,
-    Row,
     SizedBox,
     Text,
     Tooltip,
+    VBox,
     Window,
 )
 from tiny_gui.ui.enums import OverlaySide, TriggerMode
@@ -70,8 +70,8 @@ def create_demo_window():
     )
     btn_custom = Button(color='warning', variant='solid', text="弹到指定位置", on_click=lambda e: tooltip_custom.show(400, 300))
 
-    def manual_row(button: Button, tooltip: Tooltip) -> Row:
-        return Row(
+    def manual_row(button: Button, tooltip: Tooltip) -> HBox:
+        return HBox(
             children=[
                 button,
                 SizedBox(width=10),
@@ -79,7 +79,7 @@ def create_demo_window():
             ]
         )
 
-    content = Column(
+    content = VBox(
         children=[
             # 手动模式 Tooltip 的零尺寸挂载点
             SizedBox(width=0, height=0, child=tooltip_top),
@@ -99,7 +99,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 position 控制弹出方向，悬停延迟显示", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Tooltip(title="顶部提示", placement=OverlaySide.TOP, child=Button(text="上", type="primary")),
                     SizedBox(width=20),
@@ -115,7 +115,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="提示内容支持长文本；可包裹各种组件作为触发目标", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Tooltip(
                         title="这是一段较长的提示文字，用于测试 Tooltip 组件在处理长文本时的显示效果",
@@ -126,7 +126,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Tooltip(title="返回首页", child=Button(type='primary', variant='text', text="首页")),
                     SizedBox(width=15),
@@ -138,7 +138,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Tooltip(
                         title="这是一个带图标的按钮提示",
@@ -153,7 +153,7 @@ def create_demo_window():
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=Row(
+                child=HBox(
                     children=[
                         Container(
                             width=80,
@@ -190,7 +190,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="color/text_color/font_size 调整气泡样式，delay 控制悬停显示延迟", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Tooltip(
                         title="绿色气泡 + 白色文字",
@@ -225,7 +225,7 @@ def create_demo_window():
             SizedBox(height=10),
             manual_row(btn_left, tooltip_left),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     btn_custom,
                     SizedBox(width=10),
@@ -242,7 +242,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 position 控制弹出方向，默认 click 触发", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Popover(
                         title="顶部提示",
@@ -278,7 +278,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="trigger=HOVER 悬停显示；trigger=CLICK（默认）点击切换显示", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Popover(
                         title="悬停提示",
@@ -306,7 +306,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="气泡卡片在常见场景中的使用", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Popover(
                         title="帮助",
@@ -329,11 +329,11 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Tooltip/Popover 内容支持任意组件；trigger=FOCUS 聚焦显示、失焦关闭", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Popover(
                         title="组件内容",
-                        content=Column(
+                        content=VBox(
                             children=[
                                 Text(text="标题与说明", strong=True),
                                 Text(text="Popover 内可放任意组件", color="info", font_size=12),
@@ -346,7 +346,7 @@ def create_demo_window():
                     ),
                     SizedBox(width=20),
                     Tooltip(
-                        component=Column(
+                        component=VBox(
                             children=[Text(text="组件提示", strong=True), Text(text="第二行说明", color="info", font_size=12)],
                             spacing=4,
                             cross_axis_align="start",

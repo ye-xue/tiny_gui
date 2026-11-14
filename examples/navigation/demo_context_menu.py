@@ -14,13 +14,13 @@ from tiny_gui import create_memo, create_signal
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
     Button,
-    Column,
     Container,
+    HBox,
     ListView,
     MenuItem,
-    Row,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 
@@ -87,7 +87,7 @@ def create_demo_window():
         border_radius=theme.border_radius,
         alignment="center",
         on_context_menu=handle_area_context,
-        child=Column(
+        child=VBox(
             spacing=8,
             children=[
                 Text(text="在这个区域内点击右键", font_size=18, strong=True),
@@ -107,7 +107,7 @@ def create_demo_window():
         on_click=lambda e: show_at(window.width - 12, window.height - 12),
     )
 
-    content = Column(
+    content = VBox(
         spacing=18,
         children=[
             Text(text="ContextMenu 右键菜单组件演示", font_size=24, strong=True),
@@ -116,7 +116,7 @@ def create_demo_window():
             area,
             Text(text="1  指定位置打开", font_size=18, strong=True),
             Text(text="按钮下方打开；窗口右下角打开时菜单自动上翻并左移", color="info", font_size=12),
-            Row(children=[btn_near, SizedBox(width=12), btn_corner]),
+            HBox(children=[btn_near, SizedBox(width=12), btn_corner]),
             SizedBox(height=4),
             Text(text="2  菜单项状态", font_size=18, strong=True),
             Text(text="支持图标、禁用项、分割线，以及悬停 / → 展开的级联子菜单", color="info", font_size=12),

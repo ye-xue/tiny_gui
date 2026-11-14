@@ -13,7 +13,7 @@ ADR 0004 §5 不变量 1/2/6：每个组件有 ``logical_parent``（声明关系
 
 from tiny_gui.core import create_context, use_context
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import BoxConstraints, Column, Component, OverlayComponent, Padding, Provider, Text, Window
+from tiny_gui.ui import BoxConstraints, Component, OverlayComponent, Padding, Provider, Text, VBox, Window
 
 CTX = create_context("default")
 
@@ -70,7 +70,7 @@ def _make_window(headless_runner, content=None):
 
 class TestLogicalParentBasics:
     def test_inline_component_logical_parent_is_parent(self, headless_runner):
-        page = Column(children=[Text("a"), Text("b")])
+        page = VBox(children=[Text("a"), Text("b")])
         _win, _runner = _make_window(headless_runner, page)
 
         assert page.logical_parent is page.parent
@@ -81,7 +81,7 @@ class TestLogicalParentBasics:
 
     def test_adopted_component_keeps_declarer_as_logical_parent(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
 
         panel.show()
@@ -98,8 +98,8 @@ class TestLogicalParentBasics:
 
     def test_nested_declaration_keeps_nearest_declarer(self, headless_runner):
         panel = _Panel()
-        inner = Column(children=[Text("inner"), panel])
-        outer = Column(children=[Text("outer"), inner])
+        inner = VBox(children=[Text("inner"), panel])
+        outer = VBox(children=[Text("outer"), inner])
         win, runner = _make_window(headless_runner, outer)
 
         panel.show()
@@ -123,7 +123,7 @@ class TestLogicalParentBasics:
 
     def test_internal_layers_are_not_logical_children(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -145,7 +145,7 @@ class TestEventPath:
         probe = _Box(preferred=(50, 50))
         panel.add_child(probe)
 
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         # 页面偏移到 (20, 10)：用于验证 local 坐标相对 current_target
         holder = Padding(padding=(20, 10, 0, 0), child=page)
         win, runner = _make_window(headless_runner, holder)
@@ -176,7 +176,7 @@ class TestEventPath:
 
     def test_stop_propagation_at_declarer_handler(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
 
         calls = []
@@ -203,7 +203,7 @@ class TestEventPath:
 
 class TestContextAcrossAdoption:
     def test_late_child_reads_provider_at_declaration_site(self, headless_runner):
-        page = Column(children=[Text("page")])
+        page = VBox(children=[Text("page")])
         provider = Provider(context=CTX, value="provided", child=lambda: page)
         win, runner = _make_window(headless_runner, provider)
 
@@ -226,7 +226,7 @@ class TestContextAcrossAdoption:
 class TestOwnershipCascade:
     def test_declarer_unmount_disposes_overlay_once(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -255,7 +255,7 @@ class TestOwnershipCascade:
 
     def test_dispose_clears_logical_parent(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -268,7 +268,7 @@ class TestOwnershipCascade:
 
     def test_hidden_retained_overlay_is_still_logical_child(self, headless_runner):
         panel = _Panel()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -286,7 +286,7 @@ class TestOwnershipCascade:
 class TestLogicalChildrenDoNotDriveLayout:
     def test_logical_children_does_not_relayout_adopted_child(self, headless_runner):
         panel = _Panel(preferred=(90, 40))
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -299,12 +299,12 @@ class TestLogicalChildrenDoNotDriveLayout:
 
     def test_layout_and_hit_test_follow_host_parent(self, headless_runner):
         panel = _Panel(preferred=(60, 30))
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
 
-        # 视觉/命中在窗口层 (0,0)，不在页面内流的 Column 位置
+        # 视觉/命中在窗口层 (0,0)，不在页面内流的 VBox 位置
         assert win.find_component_at(5, 5) is panel
         assert panel.get_absolute_position() == (0.0, 0.0)
         assert panel.parent is win.overlay_host.layer_for(panel)

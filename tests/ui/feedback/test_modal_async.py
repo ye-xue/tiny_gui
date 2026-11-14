@@ -3,7 +3,7 @@
 import time
 
 from tiny_gui.platform.headless import HeadlessRunner
-from tiny_gui.ui import Button, Modal, Row, Window
+from tiny_gui.ui import Button, HBox, Modal, Window
 
 
 def _pump_until(win, predicate, timeout=2.0):
@@ -118,7 +118,7 @@ class TestModalFooter:
             runner.teardown()
 
     def test_custom_footer_component(self):
-        custom = Row(children=[Button(text="自定义操作")])
+        custom = HBox(children=[Button(text="自定义操作")])
         modal = Modal(layer=None, title="T", content="C", footer=custom)
         _, runner = _mount_modal(modal)
         try:

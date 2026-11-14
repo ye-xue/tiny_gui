@@ -23,7 +23,7 @@ Part 3 — 合成层动画
   - ClipRect：水平揭示（reveal）
 """
 
-from tiny_gui import Button, Column, Container, ListView, Padding, Row, SizedBox, Text, Window
+from tiny_gui import Button, Container, HBox, ListView, Padding, SizedBox, Text, VBox, Window
 from tiny_gui.core import Color, Font, Rect
 from tiny_gui.ui.core import BoxConstraints
 from tiny_gui.ui.display.animated_props import AnimatedProps
@@ -40,7 +40,7 @@ def _hex_color(hex_str: str) -> Color:
     )
 
 
-class _ColorBox(Column):
+class _ColorBox(VBox):
     def __init__(self, color, text, width=100, height=40, font_size=10):
         super().__init__()
         self._box_color = color
@@ -70,7 +70,7 @@ class _ColorBox(Column):
 # ═══════════════════════════════════════════════════════════
 
 
-class ImplicitAnimDemo(Column):
+class ImplicitAnimDemo(VBox):
     def __init__(self):
         super().__init__()
         self._anim_opacity = AnimatedProps(
@@ -207,7 +207,7 @@ class ImplicitAnimDemo(Column):
 # ═══════════════════════════════════════════════════════════
 
 
-class TransitionDemo(Column):
+class TransitionDemo(VBox):
     """出现/消失过渡：AnimatedProps 组合驱动 Opacity / Transform（替代已废弃的 *Transition）。"""
 
     def __init__(self):
@@ -293,7 +293,7 @@ class TransitionDemo(Column):
 # ═══════════════════════════════════════════════════════════
 
 
-class CompositingDemo(Column):
+class CompositingDemo(VBox):
     def __init__(self):
         super().__init__()
         self._animating = False
@@ -378,7 +378,7 @@ def create_demo_window():
     )
     btn_stop = Button(color='danger', variant='solid', text="停止呼吸", height=24, font_size=12, padding_x=8, on_click=lambda e: compositing_demo.stop_breath())
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Part 1: AnimatedProps 隐式动画", font_size=14, strong=True),
             SizedBox(height=5),
@@ -392,7 +392,7 @@ def create_demo_window():
             SizedBox(height=20),
             Text(text="Part 3: 合成层动画", font_size=14, strong=True),
             SizedBox(height=5),
-            Row(children=[btn_compositing, btn_stop], spacing=8),
+            HBox(children=[btn_compositing, btn_stop], spacing=8),
             compositing_demo,
         ],
         spacing=10,

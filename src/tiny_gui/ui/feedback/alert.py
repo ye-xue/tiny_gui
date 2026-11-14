@@ -14,7 +14,7 @@ from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import AlertType
-from ..layouts import Column, Container, Expanded, Row, SizedBox
+from ..layouts import Container, Expanded, HBox, SizedBox, VBox
 
 # Alert 只支持 success / warning / error / info 四种语义；
 # PRIMARY 与 DEFAULT 一样回退 info（保持历史行为）。
@@ -33,10 +33,10 @@ class Alert(Component):
     组合式架构：
     Alert
     └── _root (Container: 类型对应背景色 + 边框 + 圆角)
-        └── Row(padding)
+        └── HBox(padding)
             ├── Icon (类型对应图标 + 颜色)
             ├── SizedBox
-            ├── Expanded(Column
+            ├── Expanded(VBox
             │       ├── Text(title, bold)
             │       └── Text(description)
             │   )
@@ -238,7 +238,7 @@ class Alert(Component):
             msg_text = Text(text=self._description, font_size=theme.font_size_sm)
             column_children.append(msg_text)
 
-        content_column = Column(
+        content_column = VBox(
             children=column_children,
             spacing=theme.spacing_xxs,
             padding=0,
@@ -258,7 +258,7 @@ class Alert(Component):
             row_children.append(SizedBox(width=theme.spacing_xs))
             row_children.append(close_btn)
 
-        content_row = Row(
+        content_row = HBox(
             children=row_children,
             spacing=0,
             padding=0,

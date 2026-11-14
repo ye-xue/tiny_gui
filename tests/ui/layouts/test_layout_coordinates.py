@@ -7,7 +7,7 @@
 3. 嵌套组件的绝对坐标正确累加
 4. 滚动容器将 scroll_offset 烤进子组件的 offset_y，update_absolute_position
    通过 parent.x + offset_x 直接得到正确的绝对坐标
-5. 各布局组件（Column, Row, Stack, Center, Padding, Align, SizedBox, Container, Wrap, GridView）
+5. 各布局组件（VBox, HBox, Stack, Center, Padding, Align, SizedBox, Container, Wrap, GridView）
    正确设置子组件的 offset_x/offset_y
 """
 
@@ -15,18 +15,18 @@ from tiny_gui.ui import (
     Align,
     BoxConstraints,
     Center,
-    Column,
     Component,
     Container,
     ContainerAlignment,
     CrossAxisAlignment,
+    HBox,
     ListView,
     Padding,
     Positioned,
-    Row,
     ScrollDirection,
     SizedBox,
     Stack,
+    VBox,
 )
 
 
@@ -134,7 +134,7 @@ class TestUpdateAbsolutePosition:
 class TestColumnCoordinates:
     def test_single_child_offset(self):
         c = _FixedChild(100, 50)
-        col = Column(children=[c], padding=0, spacing=0)
+        col = VBox(children=[c], padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 500))
         col.set_bounds_internal(0, 0, col.width, col.height)
         col.update_absolute_position()
@@ -145,7 +145,7 @@ class TestColumnCoordinates:
     def test_multiple_children_offsets(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(80, 40)
-        col = Column(children=[c1, c2], spacing=10, padding=0)
+        col = VBox(children=[c1, c2], spacing=10, padding=0)
         col.layout(BoxConstraints(0, 500, 0, 500))
         col.set_bounds_internal(0, 0, col.width, col.height)
         col.update_absolute_position()
@@ -156,7 +156,7 @@ class TestColumnCoordinates:
     def test_absolute_coordinates_with_offset(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(80, 40)
-        col = Column(children=[c1, c2], spacing=10, padding=0, cross_axis_align=CrossAxisAlignment.START)
+        col = VBox(children=[c1, c2], spacing=10, padding=0, cross_axis_align=CrossAxisAlignment.START)
         col.layout(BoxConstraints(0, 500, 0, 500))
         col.set_bounds_internal(100, 50, col.width, col.height)
         col.update_absolute_position()
@@ -168,7 +168,7 @@ class TestColumnCoordinates:
 
     def test_padding_affects_offset(self):
         c = _FixedChild(50, 30)
-        col = Column(children=[c], padding=20, spacing=0)
+        col = VBox(children=[c], padding=20, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 500))
         col.set_bounds_internal(0, 0, col.width, col.height)
         col.update_absolute_position()
@@ -181,7 +181,7 @@ class TestRowCoordinates:
     def test_multiple_children_offsets(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(80, 40)
-        row = Row(children=[c1, c2], spacing=10, padding=0)
+        row = HBox(children=[c1, c2], spacing=10, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 500))
         row.set_bounds_internal(0, 0, row.width, row.height)
         row.update_absolute_position()
@@ -192,7 +192,7 @@ class TestRowCoordinates:
     def test_absolute_coordinates_with_offset(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(80, 40)
-        row = Row(children=[c1, c2], spacing=10, padding=0)
+        row = HBox(children=[c1, c2], spacing=10, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 500))
         row.set_bounds_internal(200, 100, row.width, row.height)
         row.update_absolute_position()
@@ -355,8 +355,8 @@ class TestNestedCoordinates:
     def test_column_in_row(self):
         c1 = _FixedChild(50, 30)
         c2 = _FixedChild(30, 20)
-        col = Column(children=[c1, c2], spacing=5, padding=0)
-        row = Row(children=[col], padding=0)
+        col = VBox(children=[c1, c2], spacing=5, padding=0)
+        row = HBox(children=[col], padding=0)
         row.layout(BoxConstraints(0, 500, 0, 500))
         row.set_bounds_internal(100, 50, row.width, row.height)
         row.update_absolute_position()
@@ -389,7 +389,7 @@ class TestNestedCoordinates:
         p1 = Padding(padding=5, child=leaf)
         c1 = Center(child=p1)
         p2 = Padding(padding=10, child=c1)
-        col = Column(children=[p2], padding=0, spacing=0)
+        col = VBox(children=[p2], padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 500))
         col.set_bounds_internal(0, 0, col.width, col.height)
         col.update_absolute_position()

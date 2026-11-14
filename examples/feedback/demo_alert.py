@@ -5,11 +5,11 @@ Alert 警告横幅组件完整功能演示
 展示成功/警告/危险/信息四种类型、标题描述、可关闭等效果
 """
 
-from tiny_gui.ui import Alert, Column, ListView, SizedBox, Text, Window
+from tiny_gui.ui import Alert, ListView, SizedBox, Text, VBox, Window
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Alert 警告横幅组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -19,7 +19,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="四种预设类型的警告横幅", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Alert(title="成功提示", description="操作已成功完成", type="success"),
                     Alert(title="警告提示", description="请注意此项操作的风险", type="warning"),
@@ -33,7 +33,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="closable=True 显示关闭按钮", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Alert(
                         title="可关闭的成功提示", description="点击右侧 × 关闭", type="success", closable=True
@@ -52,7 +52,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="不设置 message 仅显示标题", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Alert(title="仅标题 - 成功", type="success"),
                     Alert(title="仅标题 - 警告", type="warning"),

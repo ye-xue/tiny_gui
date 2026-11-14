@@ -32,7 +32,7 @@ from ..enums import (
     MainAxisSize,
     ValidateStatus,
 )
-from ..layouts import Column, Container, Expanded, Row
+from ..layouts import Container, Expanded, HBox, VBox
 from ..layouts.container import ContainerAlignment
 
 __all__ = ["Form", "FormItem", "FormInstance", "use_form"]
@@ -724,7 +724,7 @@ class FormItem(Component):
 
         self._label_text.text = self._label or ""
         self._required_mark.visible = self.required and self._label is not None
-        label_row = Row(
+        label_row = HBox(
             children=[self._required_mark, self._label_text],
             spacing=theme_manager.current_theme.spacing_xxs,
             main_axis_size=MainAxisSize.MIN,
@@ -732,7 +732,7 @@ class FormItem(Component):
         )
         label_row.visible = self._label is not None
 
-        self._body = Column(
+        self._body = VBox(
             children=[child for child in (self._control, self._help_text, self._extra_text) if child is not None],
             spacing=theme_manager.current_theme.spacing_xxs,
             cross_axis_align=CrossAxisAlignment.STRETCH,
@@ -740,7 +740,7 @@ class FormItem(Component):
         )
 
         if layout == FormLayout.VERTICAL:
-            return Column(
+            return VBox(
                 children=[label_row, self._body],
                 spacing=theme_manager.current_theme.spacing_xs,
                 cross_axis_align=CrossAxisAlignment.STRETCH,
@@ -748,7 +748,7 @@ class FormItem(Component):
             )
 
         if layout == FormLayout.INLINE:
-            return Row(
+            return HBox(
                 children=[label_row, self._body],
                 spacing=theme_manager.current_theme.spacing_sm,
                 cross_axis_align=CrossAxisAlignment.START,
@@ -760,7 +760,7 @@ class FormItem(Component):
             width=label_width,
             alignment=ContainerAlignment.TOP_RIGHT,
         )
-        return Row(
+        return HBox(
             children=[label_box, Expanded(child=self._body)],
             spacing=theme_manager.current_theme.spacing_sm,
             cross_axis_align=CrossAxisAlignment.START,
@@ -857,7 +857,7 @@ class FormItem(Component):
         self.request_layout()
 
 
-class Form(Column):
+class Form(VBox):
     """表单容器：值收集 / 校验 / 联动（对齐 Ant Design Form）。
 
     用法::

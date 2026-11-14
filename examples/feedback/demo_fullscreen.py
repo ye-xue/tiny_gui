@@ -6,14 +6,14 @@ Fullscreen 全屏组件完整功能演示
 """
 
 from tiny_gui import create_memo, create_signal
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.feedback.fullscreen import Fullscreen
 
 
 def create_demo_window():
     # ---- 1. 基础用法 ----
     basic_fs = Fullscreen(
-        child=Column(
+        child=VBox(
             children=[
                 Text(text="全屏模式", font_size=24, strong=True),
                 SizedBox(height=20),
@@ -29,7 +29,7 @@ def create_demo_window():
     active, set_active = create_signal(False)
     active_text = create_memo(lambda: f"全屏状态: {'激活' if active() else '未激活'}")
     reactive_fs = Fullscreen(
-        child=Column(
+        child=VBox(
             children=[
                 Text(text="响应式全屏", font_size=24, strong=True),
                 SizedBox(height=20),
@@ -44,7 +44,7 @@ def create_demo_window():
 
     # ---- 3. 回调演示 ----
     callback_fs = Fullscreen(
-        child=Column(
+        child=VBox(
             children=[
                 Text(text="回调全屏", font_size=24, strong=True),
                 SizedBox(height=20),
@@ -59,7 +59,7 @@ def create_demo_window():
     )
 
     def service_content():
-        return Column(
+        return VBox(
             children=[
                 Text(text="window.fullscreen 服务全屏", font_size=24, strong=True),
                 SizedBox(height=20),
@@ -70,7 +70,7 @@ def create_demo_window():
             cross_axis_align="center",
         )
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Fullscreen 全屏组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -86,7 +86,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="active 参数支持 Signal 响应式绑定", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="激活全屏", type="primary", on_click=lambda e: set_active(True)),
                     SizedBox(width=10),

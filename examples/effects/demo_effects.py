@@ -16,7 +16,7 @@ ClipPath / Shadow / Border / Background 绘制型效果器完整演示
 """
 
 from tiny_gui.core import Color, Rect, create_memo, create_signal
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.control_flow import Show
 from tiny_gui.ui.effects import Background, Border, ClipPath, Shadow
 
@@ -62,7 +62,7 @@ def create_demo_window():
         ),
     )
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="绘制型效果器完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -96,7 +96,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="在子组件后方绘制阴影，支持偏移与模糊半径", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text=btn_shadow, on_click=toggle_shadow),
                     SizedBox(width=10),
@@ -124,7 +124,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="将子组件裁剪到任意路径形状，builder 在渲染时构建路径", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text=btn_clip, on_click=toggle_clip),
                 ]

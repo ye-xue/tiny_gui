@@ -20,17 +20,17 @@ from tiny_gui.core.logger import logger
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
     Button,
-    Column,
     Container,
     Expanded,
+    HBox,
     ModalMask,
     Notification,
     NotificationItem,
     RouterView,
-    Row,
     Select,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 
@@ -57,7 +57,7 @@ class _PageModal(ModalMask):
         super().__init__(
             mask_closable=True,
             child=_Surface(
-                Column(
+                VBox(
                     children=[
                         Text(text="页面级 Modal", font_size=18, strong=True),
                         SizedBox(height=8),
@@ -79,7 +79,7 @@ class _ImperativeModal(ModalMask):
         super().__init__(
             mask_closable=True,
             child=_Surface(
-                Column(
+                VBox(
                     children=[
                         Text(text="命令式浮层", font_size=18, strong=True),
                         SizedBox(height=8),
@@ -95,7 +95,7 @@ class _ImperativeModal(ModalMask):
         )
 
 
-class PageA(Column):
+class PageA(VBox):
     """页面 A：持有三种页面级浮层。"""
 
     def __init__(self, **kwargs):
@@ -108,7 +108,7 @@ class PageA(Column):
                 SizedBox(height=8),
                 Text(text="以下浮层都属于本页面：路由切换后不会残留", color="info"),
                 SizedBox(height=20),
-                Row(
+                HBox(
                     children=[
                         Button(text="打开页面 Modal", type="primary", on_click=lambda e: self.page_modal.show()),
                         SizedBox(width=10),
@@ -138,7 +138,7 @@ class PageA(Column):
             window.show_overlay(self.imperative_modal, layer="modal", owner=self)
 
 
-class PageB(Column):
+class PageB(VBox):
     """页面 B：无页面级浮层，用于观察页面 A 的浮层已被销毁。"""
 
     def __init__(self, **kwargs):
@@ -154,7 +154,7 @@ class PageB(Column):
         )
 
 
-class Shell(Column):
+class Shell(VBox):
     """应用外壳：导航与全局通知由 shell 声明，跨路由存活。"""
 
     def __init__(self, router, **kwargs):
@@ -162,7 +162,7 @@ class Shell(Column):
         self.notification = Notification()
         super().__init__(
             children=[
-                Row(
+                HBox(
                     children=[
                         Button(text="页面 A", on_click=lambda e: router.push("/a")),
                         SizedBox(width=8),

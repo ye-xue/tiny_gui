@@ -9,7 +9,6 @@ Space / Layout 演示
 from tiny_gui.core import Color
 from tiny_gui.ui import (
     Button,
-    Column,
     Container,
     Content,
     Footer,
@@ -20,12 +19,13 @@ from tiny_gui.ui import (
     SizedBox,
     Space,
     Text,
+    VBox,
     Window,
 )
 
 
 def create_demo_window():
-    space_section = Column(
+    space_section = VBox(
         children=[
             Text(text="1  Space 间距容器", font_size=18, strong=True),
             SizedBox(height=10),
@@ -72,13 +72,13 @@ def create_demo_window():
                 children=[
                     Sider(
                         width=180,
-                        child=Column(
+                        child=VBox(
                             children=[Text(text="Sider"), Text(text="导航项 A"), Text(text="导航项 B")],
                             spacing=8,
                         ),
                     ),
                     Content(
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Text(text="Content", strong=True),
                                 Text(text="Header 固定 64px，Footer 固定 64px，Content 自动填满剩余空间。", color="info", font_size=12),
@@ -93,7 +93,7 @@ def create_demo_window():
         ]
     )
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Space / Layout", font_size=24, strong=True),
             SizedBox(height=5),

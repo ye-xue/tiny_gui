@@ -11,7 +11,7 @@
 
 import pytest
 
-from tiny_gui.ui import Badge, Column, Container, SizedBox, Text, Transform, Window
+from tiny_gui.ui import Badge, Container, SizedBox, Text, Transform, VBox, Window
 from tiny_gui.ui.effects import Shadow
 
 
@@ -21,7 +21,7 @@ class TestLeafCulling:
             title="T",
             width=200,
             height=100,
-            child=Column(
+            child=VBox(
                 children=[
                     Text(text="visible-leaf"),
                     SizedBox(height=500),
@@ -41,7 +41,7 @@ class TestLeafCulling:
             title="T",
             width=200,
             height=100,
-            child=Column(children=[SizedBox(height=140), Text(text="margin-leaf")]),
+            child=VBox(children=[SizedBox(height=140), Text(text="margin-leaf")]),
         )
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -53,7 +53,7 @@ class TestLeafCulling:
             title="T",
             width=200,
             height=100,
-            child=Column(children=[Text(text=f"row{i}") for i in range(50)]),
+            child=VBox(children=[Text(text=f"row{i}") for i in range(50)]),
         )
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -70,7 +70,7 @@ class TestLeafCulling:
             title="T",
             width=200,
             height=100,
-            child=Column(
+            child=VBox(
                 children=[
                     SizedBox(height=2000),
                     Transform(dy=-1960, child=Container(child=Text(text="transformed-visible"))),

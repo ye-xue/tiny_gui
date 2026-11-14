@@ -9,7 +9,7 @@ Index 语义（SolidJS Index）：
 """
 
 from tiny_gui.core import create_memo, create_signal
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.control_flow import For, Index
 
 
@@ -47,7 +47,7 @@ def create_demo_window():
 
     def build_index_row(item, index):
         # item 是响应式 getter：直接传给组件属性自动绑定（内容变化不重建行）
-        row = Row(
+        row = HBox(
             children=[
                 Text(text=create_memo(lambda: f"{index}. {item()}"), font_size=16),
             ]
@@ -57,7 +57,7 @@ def create_demo_window():
         return row
 
     def build_for_row(item, index):
-        row = Row(children=[Text(text=f"{index}. {item}", font_size=16)])
+        row = HBox(children=[Text(text=f"{index}. {item}", font_size=16)])
         for_rows.append(row)
         set_for_build_count(len(for_rows))
         return row
@@ -66,13 +66,13 @@ def create_demo_window():
     index_builds = create_memo(lambda: f"Index builder 调用次数: {index_build_count()}")
     for_builds = create_memo(lambda: f"For builder 调用次数: {for_build_count()}")
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Index 按索引复用演示", font_size=24, strong=True),
             SizedBox(height=5),
             Text(text="Index 按索引复用行；For 按 item 身份复用行（key 或序号变化时重建）", color="info", font_size=14),
             SizedBox(height=20),
-            Row(
+            HBox(
                 children=[
                     Button(text="左移一位（移动）", on_click=rotate_left),
                     SizedBox(width=8),

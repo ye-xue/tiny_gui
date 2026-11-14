@@ -8,12 +8,12 @@ Image 图片组件完整功能演示
 import struct
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Column, Container, Image, ListView, PreviewGroup, Row, SizedBox, Text, Window
+from tiny_gui.ui import Container, HBox, Image, ListView, PreviewGroup, SizedBox, Text, VBox, Window
 from tiny_gui.ui.enums import ImageFit
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Image 图片组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -23,7 +23,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="设置固定尺寸的图片占位", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Container(
                         width=150,
@@ -51,7 +51,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="ImageFit 控制图片在容器中的填充方式", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Container(
                         width=150,
@@ -91,7 +91,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 radius 参数设置圆角", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Container(
                         width=150,
@@ -129,7 +129,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 opacity 控制图片透明度", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Container(
                         width=120,
@@ -167,7 +167,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 bytes 类型数据直接加载图片，无需文件路径", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Image(
                         src=_make_checkerboard(150, 150, 15),
@@ -201,7 +201,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="字节流图片与圆角、透明度组合使用", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Image(
                         src=_make_checkerboard(120, 120, 12),
@@ -234,7 +234,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="点击预览大图；PreviewGroup 支持上一张/下一张；fallback 在加载失败时显示", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Image(
                         src=_make_checkerboard(120, 90, 12),

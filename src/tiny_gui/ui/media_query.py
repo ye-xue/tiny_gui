@@ -13,8 +13,8 @@ MediaQuery 上下文感知机制（Flutter MediaQuery）
     # 使用 LayoutBuilder 根据约束条件构建不同布局
     LayoutBuilder(
         builder=lambda constraints: (
-            Row(children=[...]) if constraints.max_width >= 768
-            else Column(children=[...])
+            HBox(children=[...]) if constraints.max_width >= 768
+            else VBox(children=[...])
         )
     )
 """
@@ -167,9 +167,9 @@ class LayoutBuilder(Component):
     Example:
         LayoutBuilder(
             builder=lambda constraints: (
-                Row(children=[nav, Expanded(child=content)])
+                HBox(children=[nav, Expanded(child=content)])
                 if constraints.max_width >= 768
-                else Column(children=[nav, content])
+                else VBox(children=[nav, content])
             )
         )
     """

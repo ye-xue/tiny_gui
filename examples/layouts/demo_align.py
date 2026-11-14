@@ -16,13 +16,13 @@ from tiny_gui.ui import (
     Align,
     Button,
     Center,
-    Column,
     Container,
     Expanded,
+    HBox,
     ListView,
-    Row,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 from tiny_gui.ui.enums import ContainerAlignment
@@ -30,7 +30,7 @@ from tiny_gui.ui.enums import ContainerAlignment
 
 def _make_align_demo(alignment: str, label: str):
     """创建一个对齐演示块"""
-    return Column(
+    return VBox(
         children=[
             Text(text=label, font_size=12),
             SizedBox(height=5),
@@ -52,7 +52,7 @@ def _make_align_demo(alignment: str, label: str):
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Align 对齐布局组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -66,7 +66,7 @@ def create_demo_window():
             # 第一行：top
             Text(text="顶部对齐", font_size=14, strong=True),
             SizedBox(height=8),
-            Row(
+            HBox(
                 children=[
                     _make_align_demo("top_left", "top_left"),
                     SizedBox(width=10),
@@ -79,7 +79,7 @@ def create_demo_window():
             # 第二行：center
             Text(text="居中对齐", font_size=14, strong=True),
             SizedBox(height=8),
-            Row(
+            HBox(
                 children=[
                     _make_align_demo("center_left", "center_left"),
                     SizedBox(width=10),
@@ -92,7 +92,7 @@ def create_demo_window():
             # 第三行：bottom
             Text(text="底部对齐", font_size=14, strong=True),
             SizedBox(height=8),
-            Row(
+            HBox(
                 children=[
                     _make_align_demo("bottom_left", "bottom_left"),
                     SizedBox(width=10),
@@ -107,9 +107,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Align 是专用对齐组件，Container 也有 alignment 参数，效果类似", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="Align(alignment='center')", font_size=12),
                             SizedBox(height=5),
@@ -129,7 +129,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=20),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="Container(alignment='center')", font_size=12),
                             SizedBox(height=5),
@@ -173,7 +173,7 @@ def create_demo_window():
                         border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         alignment=ContainerAlignment.TOP_LEFT,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Text(text="登录页面", font_size=18, strong=True),
                                 SizedBox(height=10),
@@ -218,7 +218,7 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     children=[
                         Align(
                             alignment="top_left",
@@ -253,9 +253,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="width_factor/height_factor 控制 Align 自身的尺寸为子组件尺寸的倍数", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="width_factor=1.5，height_factor=1.5", font_size=12),
                             SizedBox(height=5),
@@ -278,7 +278,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=20),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="width_factor=2，height_factor=1", font_size=12),
                             SizedBox(height=5),
@@ -302,16 +302,16 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=5),
-            Text(text="注意：使用 width_factor/height_factor 时，Align 的父容器不能限制其尺寸（如包裹在 Column 中）", color="info", font_size=12),
+            Text(text="注意：使用 width_factor/height_factor 时，Align 的父容器不能限制其尺寸（如包裹在 VBox 中）", color="info", font_size=12),
             SizedBox(height=30),
             # ===== 5. Center =====
             Text(text="5  Center（Align 的居中便捷子类）", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="Center(child=...) 等价于 Align(alignment='center')，在水平和垂直方向同时居中", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="基础居中", font_size=12),
                             SizedBox(height=5),
@@ -335,7 +335,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=20),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="居中按钮", font_size=12),
                             SizedBox(height=5),
@@ -352,7 +352,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=20),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="整体居中一组组件", font_size=12),
                             SizedBox(height=5),
@@ -364,7 +364,7 @@ def create_demo_window():
                                 border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=Center(
-                                    child=Column(
+                                    child=VBox(
                                         children=[
                                             Text(text="标题文本", font_size=14, strong=True),
                                             SizedBox(height=5),
@@ -381,13 +381,13 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=15),
-            Text(text="Center 在 Row/Column 中混合使用：只影响 Center 自己的子组件", font_size=14, strong=True),
+            Text(text="Center 在 HBox/VBox 中混合使用：只影响 Center 自己的子组件", font_size=14, strong=True),
             SizedBox(height=8),
             Container(
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=Row(
+                child=HBox(
                     children=[
                         Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
                         SizedBox(width=10),
@@ -400,7 +400,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=10),
-            Text(text="绿色方块在 Row 的交叉轴方向居中，其他方块顶部对齐", color="info", font_size=12),
+            Text(text="绿色方块在 HBox 的交叉轴方向居中，其他方块顶部对齐", color="info", font_size=12),
             SizedBox(height=30),
         ],
         spacing=0,

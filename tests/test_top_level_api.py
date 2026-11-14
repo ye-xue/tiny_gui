@@ -126,12 +126,12 @@ def test_render_validates_root():
 
 def test_top_level_demo_style_usage():
     """顶层 API 组合冒烟（memo + For + Show 构造，不启动窗口）"""
-    from tiny_gui import For, Row, Show, Text, create_memo, create_signal
+    from tiny_gui import For, HBox, Show, Text, create_memo, create_signal
 
     items, set_items = create_signal(["A", "B"])
     is_empty = create_memo(lambda: len(items()) == 0)
 
-    root = Row(
+    root = HBox(
         children=[
             For(each=items, builder=lambda item: Text(text=item)),
             Show(when=is_empty, builder=lambda: Text(text="空")),

@@ -10,12 +10,12 @@ For 集成 store（行内 memo 细粒度更新）
 
 from tiny_gui import (
     Button,
-    Column,
     For,
-    Row,
+    HBox,
     Show,
     SizedBox,
     Text,
+    VBox,
     Window,
     create_memo,
     create_signal,
@@ -32,7 +32,7 @@ _SEED = [
 ]
 
 
-class TodoRow(Row):
+class TodoRow(HBox):
     """行组件：item 捕获到 self._item，字段级更新用 D5 memo 模式（不重建行）"""
 
     def __init__(self, item, on_remove, **kwargs):
@@ -111,13 +111,13 @@ def app():
         if len(todos) > 1:
             set_todos(1, "done", not todos[1]["done"])
 
-    return Column(
+    return VBox(
         children=[
             Text(text="Solid 风格 Todo（createStore）", font_size=24, strong=True),
             SizedBox(height=5),
             Text(text="就地更新：todos.append / todos.remove / item['done'] = ...（无不可变样板）", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="添加", on_click=add_todo),
                     SizedBox(width=8),
@@ -131,7 +131,7 @@ def app():
                 ]
             ),
             SizedBox(height=10),
-            Row(
+            HBox(
                 children=[
                     Button(text="全部", on_click=lambda e: set_filter_type("all")),
                     SizedBox(width=5),

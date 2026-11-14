@@ -7,7 +7,7 @@
 import pytest
 
 from tiny_gui import create_signal
-from tiny_gui.ui import BoxConstraints, Column, Row
+from tiny_gui.ui import BoxConstraints, HBox, VBox
 from tiny_gui.ui.control_flow import Index
 from tiny_gui.ui.display.text import Text
 
@@ -19,7 +19,7 @@ def test_index_initial_render_with_item_binding():
 
     def render(item, index):
         created.append(index)
-        return Row(children=[Text(text=item), Text(text=f"@{index}")])
+        return HBox(children=[Text(text=item), Text(text=f"@{index}")])
 
     f = Index(each=items, builder=render)
     f.mount()
@@ -130,9 +130,9 @@ def test_index_layout_and_builder_update():
 
 
 def test_index_composes_in_column():
-    """Index 可作为 Column 子组件参与布局"""
+    """Index 可作为 VBox 子组件参与布局"""
     items, _ = create_signal(["A", "B"])
-    col = Column(children=[Index(each=items, builder=lambda item, index: Text(text=item))])
+    col = VBox(children=[Index(each=items, builder=lambda item, index: Text(text=item))])
     col.mount()
     col.layout(BoxConstraints(0, 500, 0, 500))
     assert col._children[0].width > 0

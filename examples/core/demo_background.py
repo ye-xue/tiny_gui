@@ -23,16 +23,16 @@ from tiny_gui import BackgroundTask, create_memo, create_signal, run_in_backgrou
 from tiny_gui.core import Color
 from tiny_gui.ui import (
     Button,
-    Column,
     Divider,
     DotLoading,
+    HBox,
     ListView,
     Progress,
-    Row,
     SimpleLoading,
     SizedBox,
     Spin,
     Text,
+    VBox,
     Window,
 )
 
@@ -237,7 +237,7 @@ def create_demo_window():
     loading5 = create_memo(lambda: status5() == "计算中...")
 
     # ==================== 构建 UI ====================
-    content = Column(
+    content = VBox(
         children=[
             Text(text="run_in_background 后台任务完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -248,7 +248,7 @@ def create_demo_window():
             SizedBox(height=8),
             Text(text="点击按钮模拟 2 秒的异步数据获取，完成后结果自动回主线程更新 UI", color="info", font_size=12),
             SizedBox(height=12),
-            Row(
+            HBox(
                 children=[
                     Spin(
                         child=Button(
@@ -260,7 +260,7 @@ def create_demo_window():
                         size=20,
                     ),
                     SizedBox(width=20),
-                    Column(
+                    VBox(
                         children=[
                             Text(text=status1, font_size=14, strong=True),
                             SizedBox(height=4),
@@ -279,9 +279,9 @@ def create_demo_window():
             SizedBox(height=8),
             Text(text="后台任务通过 task.is_cancelled() 检查取消标志，主动退出", color="info", font_size=12),
             SizedBox(height=12),
-            Column(
+            VBox(
                 children=[
-                    Row(
+                    HBox(
                         children=[
                             Text(text="任务状态：", font_size=14),
                             Text(text=status2, font_size=14, strong=True),
@@ -290,7 +290,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(height=8),
-                    Row(
+                    HBox(
                         children=[
                             Text(text="进度：", font_size=14),
                             Text(text=create_memo(lambda: f"{progress2():.0f}%"), font_size=14, strong=True),
@@ -301,7 +301,7 @@ def create_demo_window():
                     SizedBox(height=4),
                     Progress(percent=progress2, stroke_color=Color.from_hex("#409EFF")),
                     SizedBox(height=12),
-                    Row(
+                    HBox(
                         spacing=12,
                         children=[
                             Spin(
@@ -327,10 +327,10 @@ def create_demo_window():
             SizedBox(height=8),
             Text(text="后台任务抛出的异常通过 on_error 回调安全地回到主线程", color="info", font_size=12),
             SizedBox(height=12),
-            Row(
+            HBox(
                 spacing=12,
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="当前状态：", font_size=14),
                             SizedBox(height=4),
@@ -343,7 +343,7 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=10),
-            Row(
+            HBox(
                 spacing=12,
                 children=[
                     Spin(
@@ -371,7 +371,7 @@ def create_demo_window():
             SizedBox(height=8),
             Text(text="PENDING → RUNNING → COMPLETED / CANCELLED / FAILED", color="info", font_size=12),
             SizedBox(height=12),
-            Row(
+            HBox(
                 spacing=12,
                 children=[
                     Spin(
@@ -397,11 +397,11 @@ def create_demo_window():
             Text(text="后台计算 500000 以内的所有质数。右侧 Spin 持续旋转，", color="info", font_size=12),
             Text(text="证明后台 CPU 密集计算不会阻塞 UI 渲染。", color="info", font_size=12),
             SizedBox(height=12),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
-                            Row(
+                            HBox(
                                 children=[
                                     Text(text="状态：", font_size=14),
                                     Text(text=status5, font_size=14, strong=True),
@@ -410,7 +410,7 @@ def create_demo_window():
                                 cross_axis_align="center",
                             ),
                             SizedBox(height=6),
-                            Row(
+                            HBox(
                                 children=[
                                     Text(text="进度：", font_size=14),
                                     Text(text=create_memo(lambda: f"{cpu_progress():.0f}%"), font_size=14, strong=True),
@@ -423,7 +423,7 @@ def create_demo_window():
                             SizedBox(height=8),
                             Text(text=cpu_result, font_size=12),
                             SizedBox(height=10),
-                            Row(
+                            HBox(
                                 spacing=12,
                                 children=[
                                     Spin(
@@ -441,18 +441,18 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=20),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="UI 响应性", font_size=12, strong=True),
                             SizedBox(height=4),
                             Text(text="这些加载指示器用于", font_size=12, color="info"),
                             Text(text="验证 UI 不卡顿：", font_size=12, color="info"),
                             SizedBox(height=6),
-                            Row(
+                            HBox(
                                 spacing=12,
                                 cross_axis_align="center",
                                 children=[
-                                    Column(
+                                    VBox(
                                         children=[
                                             Text(text="Spin", font_size=10),
                                             SizedBox(height=4),
@@ -461,7 +461,7 @@ def create_demo_window():
                                         spacing=0,
                                         cross_axis_align="center",
                                     ),
-                                    Column(
+                                    VBox(
                                         children=[
                                             Text(text="Simple", font_size=10),
                                             SizedBox(height=4),
@@ -470,7 +470,7 @@ def create_demo_window():
                                         spacing=0,
                                         cross_axis_align="center",
                                     ),
-                                    Column(
+                                    VBox(
                                         children=[
                                             Text(text="Dot", font_size=10),
                                             SizedBox(height=4),

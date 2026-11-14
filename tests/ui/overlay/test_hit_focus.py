@@ -10,7 +10,7 @@
 """
 
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import BoxConstraints, Column, Component, Container, Modal, Text, Window
+from tiny_gui.ui import BoxConstraints, Component, Container, Modal, Text, VBox, Window
 
 
 class _Focusable(Component):
@@ -49,7 +49,7 @@ def _make_window(headless_runner, content=None):
 
 
 def _modal_with(*names):
-    return Modal(child=Column(children=[_Focusable(name) for name in names]))
+    return Modal(child=VBox(children=[_Focusable(name) for name in names]))
 
 
 class TestBarrierTriState:
@@ -87,7 +87,7 @@ class TestFocusOcclusion:
     def test_content_focus_blocked_by_visible_barrier(self, headless_runner):
         """barrier 条目遮挡其下方内容（内容区 = 插入序下方）。"""
         inner = _Focusable("a")
-        win, runner = _make_window(headless_runner, Column(children=[inner]))
+        win, runner = _make_window(headless_runner, VBox(children=[inner]))
         modal = _modal_with("c1")
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
@@ -121,7 +121,7 @@ class TestFocusOcclusion:
 
     def test_hidden_barrier_restores_focusability(self, headless_runner):
         inner = _Focusable("a")
-        win, runner = _make_window(headless_runner, Column(children=[inner]))
+        win, runner = _make_window(headless_runner, VBox(children=[inner]))
         modal = _modal_with("c1")
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
@@ -139,7 +139,7 @@ class TestTabTraversal:
     def test_tab_cycles_content_in_tree_order(self, headless_runner):
         a = _Focusable("a")
         b = _Focusable("b")
-        win, runner = _make_window(headless_runner, Column(children=[a, b]))
+        win, runner = _make_window(headless_runner, VBox(children=[a, b]))
 
         win.focus_manager.focus_next()
         assert win.focus_manager.get_focused() is a
@@ -153,7 +153,7 @@ class TestTabTraversal:
     def test_tab_key_moves_focus_and_is_consumed(self, headless_runner):
         a = _Focusable("a")
         b = _Focusable("b")
-        win, runner = _make_window(headless_runner, Column(children=[a, b]))
+        win, runner = _make_window(headless_runner, VBox(children=[a, b]))
 
         runner.dispatch_key(EventType.KEY_DOWN, key_code=9)  # Tab
         assert win.focus_manager.get_focused() is a
@@ -165,7 +165,7 @@ class TestTabTraversal:
     def test_modal_focus_trap_keeps_tab_inside(self, headless_runner):
         a = _Focusable("a")
         b = _Focusable("b")
-        win, runner = _make_window(headless_runner, Column(children=[a, b]))
+        win, runner = _make_window(headless_runner, VBox(children=[a, b]))
         modal = _modal_with("c1", "c2")
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
@@ -188,7 +188,7 @@ class TestHiddenFocus:
     def test_hidden_overlay_excluded_from_focus(self, headless_runner):
         win, runner = _make_window(headless_runner, Text("content"))
         inner = _Focusable("p1")
-        panel = Column(children=[inner])
+        panel = VBox(children=[inner])
         win.show_overlay(panel, layer="tooltip")
         runner.pump_frame()
 
@@ -202,7 +202,7 @@ class TestHiddenFocus:
 
     def test_hidden_content_ancestor_excluded_from_focus(self, headless_runner):
         inner = _Focusable("a")
-        box = Column(children=[inner])
+        box = VBox(children=[inner])
         win, runner = _make_window(headless_runner, box)
         assert win.focus_manager.focus_order() == [inner]
 
@@ -216,7 +216,7 @@ class TestHiddenFocus:
 class TestInteractionRefresh:
     def test_focus_and_mouse_capture_released_when_blocked(self, headless_runner):
         inner = _Focusable("a")
-        win, runner = _make_window(headless_runner, Column(children=[inner]))
+        win, runner = _make_window(headless_runner, VBox(children=[inner]))
         win.focus_manager.request_focus(inner)
         win.focus_manager.request_mouse_capture(inner)
         assert win.focus_manager.get_focused() is inner

@@ -15,12 +15,12 @@ ListView 普通模式独立测试
 from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.ui import (
     BoxConstraints,
-    Column,
     Component,
     ListView,
     ScrollbarMode,
     ScrollDirection,
     ScrollPhysics,
+    VBox,
 )
 
 
@@ -263,18 +263,18 @@ class TestScrollDeepPositionSync:
     """滚动后深层子组件绝对位置同步测试
 
     回归 demo_icons.py 中滚动鼠标滚轮时内容重叠的问题。
-    根因：ListView 滚动后 Column.set_bounds_internal 更新 Column.offset_y，
-    但 Column 的子组件在 Column.layout 期间已基于 Column 旧 y 定位（layout 顺序：
+    根因：ListView 滚动后 VBox.set_bounds_internal 更新 VBox.offset_y，
+    但 VBox 的子组件在 VBox.layout 期间已基于 VBox 旧 y 定位（layout 顺序：
     child.layout → child.set_bounds_internal → parent.set_bounds_internal）。
     首帧后根节点 _position_dirty=False，update_absolute_position() 提前返回，
     无法到达位置 stale 的深层子组件。force=True 强制遍历修复之。
     """
 
     def _make_tree(self):
-        """构建 root → ListView → Column → [box1, box2] 结构"""
+        """构建 root → ListView → VBox → [box1, box2] 结构"""
         box1 = _FixedChild(100, 60, "box1")
         box2 = _FixedChild(100, 60, "box2")
-        col = Column(children=[box1, box2], cross_axis_align="start", main_axis_align="start", spacing=0)
+        col = VBox(children=[box1, box2], cross_axis_align="start", main_axis_align="start", spacing=0)
         lv = ListView(children=[col], spacing=0, padding=0, scrollbar_mode="never")
         # root 作为根组件，模拟 Window 角色
         root = Component()
@@ -353,10 +353,10 @@ class TestHorizontalScrollDeepPositionSync:
     """
 
     def _make_tree(self):
-        """构建 root → ListView(水平) → Column → [box1, box2] 结构"""
+        """构建 root → ListView(水平) → VBox → [box1, box2] 结构"""
         box1 = _FixedChild(100, 60, "box1")
         box2 = _FixedChild(100, 60, "box2")
-        col = Column(children=[box1, box2], cross_axis_align="start", main_axis_align="start", spacing=0)
+        col = VBox(children=[box1, box2], cross_axis_align="start", main_axis_align="start", spacing=0)
         lv = ListView(
             children=[col], spacing=0, padding=0, scrollbar_mode="never",
             scroll_direction="horizontal",
@@ -380,7 +380,7 @@ class TestHorizontalScrollDeepPositionSync:
         self._layout_root(root, constraints)
         root.update_absolute_position(force=True)
         assert box1.x == 0
-        assert box2.x == 0  # Column 交叉轴 START，box2.x = col.x + 0
+        assert box2.x == 0  # VBox 交叉轴 START，box2.x = col.x + 0
 
         # 水平滚动
         lv.scroll_offset = 50

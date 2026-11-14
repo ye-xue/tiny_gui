@@ -6,7 +6,7 @@ InputNumber 数字输入框演示
 """
 
 from tiny_gui import create_signal
-from tiny_gui.ui import Column, InputNumber, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import HBox, InputNumber, ListView, SizedBox, Text, VBox, Window
 
 
 def create_demo_window():
@@ -18,7 +18,7 @@ def create_demo_window():
 
         return handler
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="InputNumber 数字输入框", font_size=24, strong=True),
             SizedBox(height=5),
@@ -49,7 +49,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="4  尺寸与外观（对齐 Input 的 size / variant）", font_size=18, strong=True),
             SizedBox(height=12),
-            Row(
+            HBox(
                 children=[
                     InputNumber(value=1, size="small"),
                     SizedBox(width=12),
@@ -64,7 +64,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="5  禁用 / 只读 / 无步进按钮", font_size=18, strong=True),
             SizedBox(height=12),
-            Row(
+            HBox(
                 children=[
                     InputNumber(value=5, disabled=True),
                     SizedBox(width=12),

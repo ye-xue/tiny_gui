@@ -1,12 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Row 水平布局组件完整功能演示
+HBox 水平布局组件完整功能演示
 展示水平排列、主轴对齐（6种）、交叉轴对齐（4种）、主轴尺寸策略、间距、内边距等效果
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Button, Column, Container, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Container, HBox, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.enums import ContainerAlignment, CrossAxisAlignment, MainAxisAlignment, MainAxisSize
 
 
@@ -15,9 +15,9 @@ def _make_block(width: int, height: int, color: str):
     return Container(width=width, height=height, color=color, border_radius=4)
 
 
-def _make_row_demo(label: str, **row_kwargs):
-    """辅助：创建带标签的 Row 演示块"""
-    children = row_kwargs.pop(
+def _make_hbox_demo(label: str, **hbox_kwargs):
+    """辅助：创建带标签的 HBox 演示块"""
+    children = hbox_kwargs.pop(
         "children",
         [
             _make_block(50, 30, Color.from_hex("#409EFF")),
@@ -25,7 +25,7 @@ def _make_row_demo(label: str, **row_kwargs):
             _make_block(50, 30, Color.from_hex("#E6A23C")),
         ],
     )
-    return Column(
+    return VBox(
         children=[
             Text(text=label, font_size=12),
             SizedBox(height=5),
@@ -33,10 +33,10 @@ def _make_row_demo(label: str, **row_kwargs):
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=Row(
+                child=HBox(
                     children=children,
                     main_axis_size=MainAxisSize.MAX,
-                    **row_kwargs,
+                    **hbox_kwargs,
                 ),
             ),
         ],
@@ -45,9 +45,9 @@ def _make_row_demo(label: str, **row_kwargs):
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
-            Text(text="Row 水平布局组件完整演示", font_size=24, strong=True),
+            Text(text="HBox 水平布局组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
             Text(text="展示水平排列、主轴对齐、交叉轴对齐、主轴尺寸、间距、内边距等效果", color="info", font_size=14),
             SizedBox(height=30),
@@ -60,7 +60,7 @@ def create_demo_window():
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=Row(
+                child=HBox(
                     children=[
                         _make_block(60, 40, Color.from_hex("#409EFF")),
                         _make_block(80, 40, Color.from_hex("#67C23A")),
@@ -74,26 +74,26 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="main_axis_align 控制水平方向对齐，需配合 main_axis_size=MAX", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 spacing=5,
                 children=[
-                    _make_row_demo("MainAxisAlignment.START（默认）", main_axis_align=MainAxisAlignment.START),
+                    _make_hbox_demo("MainAxisAlignment.START（默认）", main_axis_align=MainAxisAlignment.START),
                     SizedBox(height=5),
-                    _make_row_demo("MainAxisAlignment.CENTER", main_axis_align=MainAxisAlignment.CENTER),
+                    _make_hbox_demo("MainAxisAlignment.CENTER", main_axis_align=MainAxisAlignment.CENTER),
                     SizedBox(height=5),
-                    _make_row_demo("MainAxisAlignment.END", main_axis_align=MainAxisAlignment.END),
+                    _make_hbox_demo("MainAxisAlignment.END", main_axis_align=MainAxisAlignment.END),
                     SizedBox(height=5),
-                    _make_row_demo(
+                    _make_hbox_demo(
                         "MainAxisAlignment.SPACE_BETWEEN（两端对齐，中间均分）",
                         main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     SizedBox(height=5),
-                    _make_row_demo(
+                    _make_hbox_demo(
                         "MainAxisAlignment.SPACE_AROUND（每个子组件两侧间距相等）",
                         main_axis_align=MainAxisAlignment.SPACE_AROUND,
                     ),
                     SizedBox(height=5),
-                    _make_row_demo(
+                    _make_hbox_demo(
                         "MainAxisAlignment.SPACE_EVENLY（所有间隙均等）", main_axis_align=MainAxisAlignment.SPACE_EVENLY
                     ),
                 ],
@@ -104,7 +104,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="cross_axis_align 控制垂直方向对齐（子组件高度不同时效果明显）", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 spacing=5,
                 children=[
                     Text(text="CrossAxisAlignment.START（顶部对齐）", font_size=12),
@@ -113,7 +113,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(50, 50, Color.from_hex("#409EFF")),
                                 _make_block(50, 30, Color.from_hex("#67C23A")),
@@ -129,7 +129,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(50, 50, Color.from_hex("#409EFF")),
                                 _make_block(50, 30, Color.from_hex("#67C23A")),
@@ -145,7 +145,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(50, 50, Color.from_hex("#409EFF")),
                                 _make_block(50, 30, Color.from_hex("#67C23A")),
@@ -161,7 +161,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(50, 30, Color.from_hex("#409EFF")),
                                 _make_block(50, 20, Color.from_hex("#67C23A")),
@@ -176,9 +176,9 @@ def create_demo_window():
             # =============================================================
             Text(text="4  主轴尺寸策略", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="main_axis_size 控制 Row 是否填满父容器宽度", color="info", font_size=12),
+            Text(text="main_axis_size 控制 HBox 是否填满父容器宽度", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 spacing=5,
                 children=[
                     Text(text="MainAxisSize.MAX（填满父容器，默认）", font_size=12),
@@ -192,7 +192,7 @@ def create_demo_window():
                             color=Color.from_hex("#E8F4FD"),
                             border_radius=4,
                             alignment=ContainerAlignment.TOP_LEFT,
-                            child=Row(
+                            child=HBox(
                                 children=[
                                     _make_block(50, 30, Color.from_hex("#409EFF")),
                                     _make_block(50, 30, Color.from_hex("#67C23A")),
@@ -215,7 +215,7 @@ def create_demo_window():
                             color=Color.from_hex("#E8F4FD"),
                             border_radius=4,
                             alignment=ContainerAlignment.TOP_LEFT,
-                            child=Row(
+                            child=HBox(
                                 children=[
                                     _make_block(50, 30, Color.from_hex("#409EFF")),
                                     _make_block(50, 30, Color.from_hex("#67C23A")),
@@ -227,7 +227,7 @@ def create_demo_window():
                         ),
                     ),
                     SizedBox(height=5),
-                    Text(text="蓝色区域为 Row 实际大小：MAX 填满父容器宽度，MIN 仅包裹子组件", color="info", font_size=12),
+                    Text(text="蓝色区域为 HBox 实际大小：MAX 填满父容器宽度，MIN 仅包裹子组件", color="info", font_size=12),
                 ],
             ),
             SizedBox(height=30),
@@ -236,7 +236,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="spacing 控制子组件之间的间距", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 spacing=5,
                 children=[
                     Text(text="spacing=0（无间距）", font_size=12),
@@ -245,7 +245,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(40, 30, Color.from_hex("#409EFF")),
                                 _make_block(40, 30, Color.from_hex("#67C23A")),
@@ -262,7 +262,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(40, 30, Color.from_hex("#409EFF")),
                                 _make_block(40, 30, Color.from_hex("#67C23A")),
@@ -279,7 +279,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(40, 30, Color.from_hex("#409EFF")),
                                 _make_block(40, 30, Color.from_hex("#67C23A")),
@@ -295,9 +295,9 @@ def create_demo_window():
             # =============================================================
             Text(text="6  内边距控制", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="padding 控制 Row 内部内容与边界的距离", color="info", font_size=12),
+            Text(text="padding 控制 HBox 内部内容与边界的距离", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 spacing=5,
                 children=[
                     Text(text="padding=0（无内边距）", font_size=12),
@@ -305,7 +305,7 @@ def create_demo_window():
                     Container(
                         color=Color.from_hex("#E8E8E8"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(40, 30, Color.from_hex("#409EFF")),
                                 _make_block(40, 30, Color.from_hex("#67C23A")),
@@ -320,7 +320,7 @@ def create_demo_window():
                     Container(
                         color=Color.from_hex("#E8E8E8"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(40, 30, Color.from_hex("#409EFF")),
                                 _make_block(40, 30, Color.from_hex("#67C23A")),
@@ -335,7 +335,7 @@ def create_demo_window():
                     Container(
                         color=Color.from_hex("#E8E8E8"),
                         border_radius=4,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 _make_block(40, 30, Color.from_hex("#409EFF")),
                                 _make_block(40, 30, Color.from_hex("#67C23A")),
@@ -358,7 +358,7 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     spacing=10,
                     children=[
                         Text(text="文本编辑器 - document.txt", font_size=14, strong=True),
@@ -367,7 +367,7 @@ def create_demo_window():
                             padding=8,
                             color=Color.from_hex("#F5F7FA"),
                             border_radius=4,
-                            child=Row(
+                            child=HBox(
                                 children=[
                                     SizedBox(height=28, child=Button(text="新建", type="primary")),
                                     SizedBox(height=28, child=Button(text="打开")),
@@ -380,7 +380,7 @@ def create_demo_window():
                             padding=8,
                             color=Color.from_hex("#F5F7FA"),
                             border_radius=4,
-                            child=Row(
+                            child=HBox(
                                 children=[
                                     SizedBox(height=28, child=Button(text="撤销")),
                                     SizedBox(height=28, child=Button(text="重做")),
@@ -392,7 +392,7 @@ def create_demo_window():
                             padding=8,
                             color=Color.from_hex("#F5F7FA"),
                             border_radius=4,
-                            child=Row(
+                            child=HBox(
                                 children=[
                                     SizedBox(height=28, child=Button(text="加粗")),
                                     SizedBox(height=28, child=Button(text="斜体")),
@@ -414,7 +414,7 @@ def create_demo_window():
     )
 
     window = Window(
-        title="Row 水平布局组件完整演示",
+        title="HBox 水平布局组件完整演示",
         width=800,
         height=1200,
         children=[
@@ -426,7 +426,7 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("Row 水平布局组件完整演示")
+    print("HBox 水平布局组件完整演示")
     print("=" * 70)
     print()
     print("演示内容：")

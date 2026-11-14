@@ -8,7 +8,7 @@
 """
 
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import Column, Text, Window
+from tiny_gui.ui import Text, VBox, Window
 
 
 class TestEnablePerfStats:
@@ -44,7 +44,7 @@ class TestHeadlessPerfCollection:
             title="T",
             width=300,
             height=200,
-            child=Column(children=[Text(text=f"row {i}") for i in range(20)]),
+            child=VBox(children=[Text(text=f"row {i}") for i in range(20)]),
         )
         win.enable_perf_stats(True)
         runner = headless_runner(win)

@@ -13,12 +13,12 @@ Solid 风格 Context + createSelector showcase
 
 from tiny_gui import (
     Button,
-    Column,
     For,
+    HBox,
     Provider,
-    Row,
     SizedBox,
     Text,
+    VBox,
     Window,
     create_context,
     create_memo,
@@ -51,7 +51,7 @@ def app():
     # key 提取器：条目 dict → 可哈希 id
     is_selected = create_selector(selected_id, key_of=lambda item: item["id"])
 
-    class Header(Column):
+    class Header(VBox):
         """on_mount（setup 阶段）捕获注入值，memo 绑定到子 Text"""
 
         def __init__(self, **kwargs):
@@ -79,7 +79,7 @@ def app():
             super().__init__(
                 context=ThemeContext,
                 value=local_store,
-                child=lambda: Column(
+                child=lambda: VBox(
                     children=[
                         Header(),
                         Text(text="↑ 该 Header 读到内层主题（外层切换不影响）", font_size=12),
@@ -89,7 +89,7 @@ def app():
                 **kwargs,
             )
 
-    class ItemList(Column):
+    class ItemList(VBox):
         def __init__(self, **kwargs):
             super().__init__(
                 children=[
@@ -110,11 +110,11 @@ def app():
                 **kwargs,
             )
 
-    content = Column(
+    content = VBox(
         children=[
             Header(),
             SizedBox(height=8),
-            Row(
+            HBox(
                 children=[
                     Button(
                         text="切换主题",
@@ -134,7 +134,7 @@ def app():
             SizedBox(height=6),
             ItemList(),
             SizedBox(height=8),
-            Row(
+            HBox(
                 children=[
                     Button(
                         text="选中下一项",

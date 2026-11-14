@@ -224,14 +224,14 @@ class TestTimePickerPanel:
         assert hour_col._hovered_value == 10
 
     def test_panel_flips_above_when_near_window_bottom(self, headless_runner):
-        from tiny_gui.ui import Column, SizedBox
+        from tiny_gui.ui import SizedBox, VBox
 
         picker = TimePicker(value="08:00:30")
         window = Window(
             title="T",
             width=500,
             height=260,
-            children=[Column(children=[SizedBox(height=200), picker])],
+            children=[VBox(children=[SizedBox(height=200), picker])],
         )
         runner = headless_runner(window)
         runner.pump_frame()

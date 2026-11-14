@@ -8,16 +8,16 @@ Form 表单体系演示
 from tiny_gui import create_signal
 from tiny_gui.ui import (
     Button,
-    Column,
     DatePicker,
     Form,
     FormItem,
+    HBox,
     Input,
     ListView,
-    Row,
     Select,
     SizedBox,
     Text,
+    VBox,
     Window,
     use_form,
 )
@@ -92,7 +92,7 @@ def create_demo_window():
                 label="生日",
                 child=DatePicker(placeholder="选择日期"),
             ),
-            Row(
+            HBox(
                 children=[
                     Button(text="提交", type="primary", on_click=lambda e: login_form.submit()),
                     SizedBox(width=8),
@@ -131,7 +131,7 @@ def create_demo_window():
         ],
     )
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Form 表单体系演示", font_size=24, strong=True),
             SizedBox(height=5),

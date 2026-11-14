@@ -13,9 +13,9 @@ class TestRadioGroup:
 
     def test_is_column(self):
         rg = RadioGroup()
-        from tiny_gui.ui.layouts.column import Column
+        from tiny_gui.ui.layouts import VBox
 
-        assert isinstance(rg, Column)
+        assert isinstance(rg, VBox)
 
     def test_mutual_exclusion(self):
         rg = RadioGroup(

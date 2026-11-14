@@ -1,7 +1,7 @@
 """Tabs P1：closable / card / tabPosition / extra / icon 测试。"""
 
 from tiny_gui.platform.headless import HeadlessRunner
-from tiny_gui.ui import Row, TabItem, Tabs, Text, Window
+from tiny_gui.ui import HBox, TabItem, Tabs, Text, Window
 from tiny_gui.ui.display.icons import Search
 
 
@@ -131,7 +131,7 @@ class TestTabsPositions:
 
 class TestTabsExtra:
     def test_extra_layout_and_hit(self):
-        extra = Row(children=[Text("额外内容")])
+        extra = HBox(children=[Text("额外内容")])
         tabs = Tabs(items=_items(), extra=extra)
         _, runner = _mount(tabs)
         try:

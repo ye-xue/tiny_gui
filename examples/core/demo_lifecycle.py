@@ -9,7 +9,7 @@
 
 from tiny_gui.core import create_effect, create_memo, create_root, create_signal, on_cleanup, run_in_background
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import Button, Column, Row, Show, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, Show, SizedBox, Text, VBox, Window
 
 
 class TimerComponent(Text):
@@ -110,7 +110,7 @@ class ConnectionComponent(Text):
             print("[ConnectionComponent] 连接已断开")
 
 
-class EffectCounterComponent(Column):
+class EffectCounterComponent(VBox):
     """
     响应式 + 生命周期集成组件
 
@@ -160,7 +160,7 @@ class EffectCounterComponent(Column):
         super().render(context)
 
 
-class RootScopePanel(Column):
+class RootScopePanel(VBox):
     """create_root + on_cleanup：脱离组件树的生命周期入口
 
     - root 内创建的 effect / on_cleanup 全部归属独立的 root owner；
@@ -177,7 +177,7 @@ class RootScopePanel(Column):
         self.status_text = Text(text="root scope 尚未创建", font_size=12, color="info")
         self.add_child(Text(text="create_root / on_cleanup", font_size=14, strong=True))
         self.add_child(
-            Row(
+            HBox(
                 children=[
                     Button(text="更新全局 count", size="small", on_click=self._bump),
                     SizedBox(width=8),
@@ -238,11 +238,11 @@ def create_demo_window():
         width=500,
         height=500,
         children=[
-            Column(
+            VBox(
                 children=[
                     Text(text="组件生命周期管理", font_size=24, strong=True),
                     SizedBox(height=30),
-                    Row(
+                    HBox(
                         children=[
                             Button(
                                 text="显示/隐藏 Timer",
@@ -259,7 +259,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=30),
-                    Column(
+                    VBox(
                         children=[
                             Text(text=create_memo(lambda: "Timer组件已挂载" if show_timer() else "Timer组件未挂载"), font_size=14, type="success"),
                             Show(when=show_timer, builder=lambda: TimerComponent(font_size=14, color="primary")),

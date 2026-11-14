@@ -57,7 +57,7 @@ window = Window(
     width=400,
     height=300,
     children=[
-        Column(
+        VBox(
             children=[
                 Show(
                     when=show_details,             # 直接传 Signal getter
@@ -148,12 +148,12 @@ Show(
 ### 多个子组件
 
 Show 只返回**单个 Component**（控制流组件不承担布局职责）。
-需要多子组件时用 Column/Row 包裹：
+需要多子组件时用 VBox/HBox 包裹：
 
 ```python
 Show(
     when=show_details,
-    builder=lambda: Column(
+    builder=lambda: VBox(
         children=[
             Text(text="第一条"),
             Text(text="第二条"),
@@ -302,7 +302,7 @@ from tiny_gui.core import create_memo
 
 is_empty = create_memo(lambda: len(todos) == 0)
 
-Column(
+VBox(
     children=[
         For(
             each=todos,
@@ -446,7 +446,7 @@ A: 控制流组件基于响应式系统细粒度更新，For 通过 key + 引用
 
 ### Q: 为什么 Match 内部没有 `Switch` 组件自动注册浮层？
 
-A: `Switch` 是纯控制流组件，不承担布局与浮层职责；直接透传父约束给子组件。若需分支内多个子组件，请在 builder 内用 Column/Row 包裹。
+A: `Switch` 是纯控制流组件，不承担布局与浮层职责；直接透传父约束给子组件。若需分支内多个子组件，请在 builder 内用 VBox/HBox 包裹。
 
 ---
 

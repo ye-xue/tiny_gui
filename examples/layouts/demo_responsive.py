@@ -12,16 +12,16 @@
 
 from tiny_gui.core import Color, create_signal
 from tiny_gui.ui import (
-    Column,
     Container,
     Expanded,
+    HBox,
     LayoutBuilder,
     ListView,
     MediaQuery,
     MediaQueryData,
-    Row,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 
@@ -52,11 +52,11 @@ def create_demo_window():
         border_radius=8,
         border_color=Color.from_hex("#E1F3D8"),
         border_width=1,
-        child=Column(
+        child=VBox(
             children=[
                 Text(text="窗口尺寸信息", font_size=16, strong=True),
                 SizedBox(height=10),
-                Row(
+                HBox(
                     children=[
                         Text(text="宽度：", font_size=14),
                         Text(text=width_text, font_size=14, strong=True, color="primary"),
@@ -68,7 +68,7 @@ def create_demo_window():
                     ],
                 ),
                 SizedBox(height=8),
-                Row(
+                HBox(
                     children=[
                         Text(text="当前断点：", font_size=14),
                         Text(text=breakpoint_text, font_size=14, strong=True, type="success"),
@@ -91,7 +91,7 @@ def create_demo_window():
 
         if w >= 768:
             # 桌面布局：三列
-            return Row(
+            return HBox(
                 children=[
                     Expanded(
                         child=Container(
@@ -101,7 +101,7 @@ def create_demo_window():
                             border_radius=8,
                             border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
-                            child=Column(
+                            child=VBox(
                                 children=[
                                     Text(text="桌面布局", font_size=16, strong=True, color="primary"),
                                     SizedBox(height=5),
@@ -122,7 +122,7 @@ def create_demo_window():
                             border_radius=8,
                             border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
-                            child=Column(
+                            child=VBox(
                                 children=[
                                     Text(text="LayoutBuilder", font_size=16, strong=True, type="success"),
                                     SizedBox(height=5),
@@ -143,7 +143,7 @@ def create_demo_window():
                             border_radius=8,
                             border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
-                            child=Column(
+                            child=VBox(
                                 children=[
                                     Text(text="响应式", font_size=16, strong=True, type="warning"),
                                     SizedBox(height=5),
@@ -159,9 +159,9 @@ def create_demo_window():
             )
         elif w >= 500:
             # 平板布局：两列
-            return Column(
+            return VBox(
                 children=[
-                    Row(
+                    HBox(
                         children=[
                             Expanded(
                                 child=Container(
@@ -171,7 +171,7 @@ def create_demo_window():
                                     border_radius=8,
                                     border_color=Color.from_hex("#B3D8FF"),
                                     border_width=1,
-                                    child=Column(
+                                    child=VBox(
                                         children=[
                                             Text(text="平板布局", font_size=16, strong=True, color="primary"),
                                             SizedBox(height=5),
@@ -190,7 +190,7 @@ def create_demo_window():
                                     border_radius=8,
                                     border_color=Color.from_hex("#C2E7B0"),
                                     border_width=1,
-                                    child=Column(
+                                    child=VBox(
                                         children=[
                                             Text(text="LayoutBuilder", font_size=16, strong=True, type="success"),
                                             SizedBox(height=5),
@@ -217,7 +217,7 @@ def create_demo_window():
             )
         else:
             # 手机布局：单列
-            return Column(
+            return VBox(
                 children=[
                     Container(
                         height=80,
@@ -226,7 +226,7 @@ def create_demo_window():
                         border_radius=8,
                         border_color=Color.from_hex("#B3D8FF"),
                         border_width=1,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Text(text="手机布局", font_size=16, strong=True, color="primary"),
                                 SizedBox(height=3),
@@ -275,7 +275,7 @@ def create_demo_window():
         set_mq_size_text(f"{data.width} × {data.height} px")
         set_device_label(_device_label(data))
 
-    class MediaQueryPanel(Column):
+    class MediaQueryPanel(VBox):
         """演示 on_window_resize 钩子 + MediaQuery.of()"""
 
         def on_mount(self):
@@ -290,7 +290,7 @@ def create_demo_window():
         children=[
             Text(text="MediaQuery 查询", font_size=18, strong=True),
             SizedBox(height=10),
-            Row(
+            HBox(
                 children=[
                     Container(
                         padding=8,
@@ -298,7 +298,7 @@ def create_demo_window():
                         border_radius=4,
                         border_color=Color.from_hex("#FAECD8"),
                         border_width=1,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 Text(text="设备类型：", font_size=14),
                                 Text(text=device_label, font_size=14, strong=True, type="warning"),
@@ -312,7 +312,7 @@ def create_demo_window():
                         border_radius=4,
                         border_color=Color.from_hex("#E1F3D8"),
                         border_width=1,
-                        child=Row(
+                        child=HBox(
                             children=[
                                 Text(text="MediaQuery 尺寸：", font_size=14),
                                 Text(text=mq_size_text, font_size=14, strong=True, type="success"),
@@ -334,7 +334,7 @@ def create_demo_window():
     )
 
     # ===== 组装 =====
-    content = Column(
+    content = VBox(
         children=[
             Text(text="响应式设计综合演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -364,9 +364,9 @@ def create_demo_window():
                 padding=12,
                 color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
-                child=Column(
+                child=VBox(
                     children=[
-                        Row(
+                        HBox(
                             children=[
                                 Container(width=16, height=16, color=Color.from_hex("#F56C6C"), border_radius=2),
                                 SizedBox(width=8),
@@ -374,7 +374,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(width=16, height=16, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),
@@ -382,7 +382,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(width=16, height=16, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
@@ -390,7 +390,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        Row(
+                        HBox(
                             children=[
                                 Container(width=16, height=16, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),

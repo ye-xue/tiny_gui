@@ -23,7 +23,7 @@
   - 重绘调度：invalidate_rect/schedule_repaint/update_window（通过 request_repaint 间接触发）
 """
 
-from tiny_gui import Button, Column, Input, ListView, Row, Text, Window, create_signal
+from tiny_gui import Button, HBox, Input, ListView, Text, VBox, Window, create_signal
 from tiny_gui.core.events import EventType, ImePurpose
 from tiny_gui.platform import get_system
 from tiny_gui.platform.window import CursorType, TaskbarProgressState
@@ -177,7 +177,7 @@ def demo_window_features():
         set_mouse_btn_text(f"鼠标按键: {'+'.join(parts) if parts else '无'}")
 
     # ==================== 1. 窗口信息 ====================
-    info_section = Column(
+    info_section = VBox(
         children=[
             Text("窗口信息（get_*）", font_size=18, strong=True),
             Text(title_text, font_size=14),
@@ -195,7 +195,7 @@ def demo_window_features():
             Text(scale_text, font_size=14),
             Text(cursor_pos_text, font_size=14),
             Text(mouse_btn_text, font_size=14),
-            Row(
+            HBox(
                 children=[
                     Button(text="刷新信息", on_click=lambda e: update_info()),
                     Button(text="强制重绘(invalidate_rect)",
@@ -216,10 +216,10 @@ def demo_window_features():
         update_info()
         set_status(f"标题已修改: {win.title}")
 
-    title_section = Column(
+    title_section = VBox(
         children=[
             Text("标题控制（set/get_window_title）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="修改标题", on_click=change_title),
                     Button(text="恢复默认标题",
@@ -234,10 +234,10 @@ def demo_window_features():
     )
 
     # ==================== 3. 窗口大小 ====================
-    size_section = Column(
+    size_section = VBox(
         children=[
             Text("窗口大小（set_window_size / 约束）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="500x350", on_click=lambda e: win.resize(500, 350)),
                     Button(text="700x500", on_click=lambda e: win.resize(700, 500)),
@@ -259,10 +259,10 @@ def demo_window_features():
     )
 
     # ==================== 4. 窗口位置 ====================
-    pos_section = Column(
+    pos_section = VBox(
         children=[
             Text("窗口位置（set_window_position）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="移到 (100,100)", on_click=lambda e: win.move_to(100, 100)),
                     Button(text="移到 (300,200)", on_click=lambda e: win.move_to(300, 200)),
@@ -276,10 +276,10 @@ def demo_window_features():
     )
 
     # ==================== 5. 窗口边界（set_window_bounds） ====================
-    bounds_section = Column(
+    bounds_section = VBox(
         children=[
             Text("窗口边界（set_window_bounds 一次设置位置+大小）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="(100,100,600,400)", on_click=lambda e: win.set_bounds(100, 100, 600, 400)),
                     Button(text="(200,150,800,550)", on_click=lambda e: win.set_bounds(200, 150, 800, 550)),
@@ -292,10 +292,10 @@ def demo_window_features():
     )
 
     # ==================== 6. 窗口状态 ====================
-    state_section = Column(
+    state_section = VBox(
         children=[
             Text("窗口状态（minimize/maximize/restore/fullscreen）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="最小化", on_click=lambda e: win.minimize()),
                     Button(text="最大化", on_click=lambda e: win.maximize()),
@@ -303,7 +303,7 @@ def demo_window_features():
                 ],
                 spacing=8,
             ),
-            Row(
+            HBox(
                 children=[
                     Button(text="进入全屏", on_click=lambda e: win.enter_fullscreen()),
                     Button(text="退出全屏", on_click=lambda e: win.exit_fullscreen()),
@@ -327,10 +327,10 @@ def demo_window_features():
         win.timer_manager.set_timer(
             lambda: (win.show(), win.focus(), update_info(), set_status("窗口已自动恢复显示")), 1000)
 
-    display_section = Column(
+    display_section = VBox(
         children=[
             Text("显示控制（show/hide_window + is_window_visible）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="隐藏 1 秒后自动显示", on_click=hide_then_show),
                     Button(text="show_window", on_click=lambda e: (win.show(), update_info(),
@@ -344,10 +344,10 @@ def demo_window_features():
     )
 
     # ==================== 8. 标题栏控制 ====================
-    titlebar_section = Column(
+    titlebar_section = VBox(
         children=[
             Text("标题栏控制（set/is_title_bar_visible）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="显示标题栏",
                            on_click=lambda e: (win.show_title_bar(), update_info(), set_status("标题栏已显示"))),
@@ -364,10 +364,10 @@ def demo_window_features():
     )
 
     # ==================== 9. 焦点控制 ====================
-    focus_section = Column(
+    focus_section = VBox(
         children=[
             Text("焦点控制（focus_window / has_focus）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="请求焦点",
                            on_click=lambda e: (win.focus(), update_info(), set_status("已调用 focus_window"))),
@@ -381,10 +381,10 @@ def demo_window_features():
     )
 
     # ==================== 10. 外观控制（透明度 + 置顶） ====================
-    appearance_section = Column(
+    appearance_section = VBox(
         children=[
             Text("外观控制（set_window_opacity / set_window_topmost）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="置顶 ON",
                            on_click=lambda e: (win.set_topmost(True), update_info(), set_status("已置顶"))),
@@ -393,7 +393,7 @@ def demo_window_features():
                 ],
                 spacing=8,
             ),
-            Row(
+            HBox(
                 children=[
                     Button(text="透明度 1.0", on_click=lambda e: (win.set_opacity(1.0), update_info())),
                     Button(text="透明度 0.7", on_click=lambda e: (win.set_opacity(0.7), update_info())),
@@ -415,10 +415,10 @@ def demo_window_features():
                                                            set_status("已恢复光标")))
         return text
 
-    cursor_section = Column(
+    cursor_section = VBox(
         children=[
             Text("鼠标光标（set_cursor）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     make_cursor_text(CursorType.ARROW),
                     make_cursor_text(CursorType.IBEAM),
@@ -427,7 +427,7 @@ def demo_window_features():
                 ],
                 spacing=8,
             ),
-            Row(
+            HBox(
                 children=[
                     make_cursor_text(CursorType.CROSS),
                     make_cursor_text(CursorType.NO),
@@ -435,7 +435,7 @@ def demo_window_features():
                 ],
                 spacing=8,
             ),
-            Row(
+            HBox(
                 children=[
                     make_cursor_text(CursorType.SIZE_NS),
                     make_cursor_text(CursorType.SIZE_WE),
@@ -455,10 +455,10 @@ def demo_window_features():
         update_info()
         set_status(f"缩放因子已设置为 {v}")
 
-    scale_section = Column(
+    scale_section = VBox(
         children=[
             Text("缩放控制（set/get_scale_factor）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="1.0", on_click=lambda e: set_scale(1.0)),
                     Button(text="1.25", on_click=lambda e: set_scale(1.25)),
@@ -507,10 +507,10 @@ def demo_window_features():
         _, _, _, name = _icon_colors[idx]
         set_status(f"图标已切换为 {name}色 (set_icon 返回 {ok})")
 
-    icon_section = Column(
+    icon_section = VBox(
         children=[
             Text("图标设置（set_icon）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="切换图标颜色", on_click=change_icon),
                     Button(text="恢复默认 L 图标", on_click=lambda e: (
@@ -584,10 +584,10 @@ def demo_window_features():
         set_taskbar_state_text("任务栏进度状态: 已清除")
         set_status("任务栏进度已清除")
 
-    taskbar_progress_section = Column(
+    taskbar_progress_section = VBox(
         children=[
             Text("任务栏进度（set_taskbar_progress / state / clear）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="开始进度", on_click=lambda e: on_tb_start_progress()),
                     Button(text="暂停", on_click=lambda e: on_tb_pause_progress()),
@@ -640,10 +640,10 @@ def demo_window_features():
     # 不会进入 _dispatch_event，因此 win.on() 注册的监听器不会被调用）
     win.on_window_focus = on_win_focus
 
-    taskbar_flash_section = Column(
+    taskbar_flash_section = VBox(
         children=[
             Text("任务栏闪烁（flash_taskbar / stop_flash_taskbar）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="闪烁 3 次", on_click=lambda e: on_tb_flash_3()),
                     Button(text="持续闪烁", on_click=lambda e: on_tb_flash_continuous()),
@@ -675,11 +675,11 @@ def demo_window_features():
         win.set_ime_allowed(False)
         set_status("IME 已禁用")
 
-    ime_section = Column(
+    ime_section = VBox(
         children=[
             Text("IME 控制（set_ime_allowed/purpose/cursor_area）", font_size=18, strong=True),
             ime_input,
-            Row(
+            HBox(
                 children=[
                     Button(text="NORMAL", on_click=lambda e: set_ime(ImePurpose.NORMAL)),
                     Button(text="PASSWORD", on_click=lambda e: set_ime(ImePurpose.PASSWORD)),
@@ -713,10 +713,10 @@ def demo_window_features():
             win.remove_close_handler()
         set_status("已移除关闭拦截：可正常关闭")
 
-    close_section = Column(
+    close_section = VBox(
         children=[
             Text("关闭处理（on_close/remove_close_handler）", font_size=18, strong=True),
-            Row(
+            HBox(
                 children=[
                     Button(text="拦截关闭", on_click=enable_close_guard),
                     Button(text="允许关闭", on_click=disable_close_guard),
@@ -729,7 +729,7 @@ def demo_window_features():
     )
 
     # ==================== 16. 窗口控制 ====================
-    control_section = Column(
+    control_section = VBox(
         children=[
             Text("窗口控制（Window.close）", font_size=18, strong=True),
             Button(text="关闭窗口", on_click=lambda e: win.close()),

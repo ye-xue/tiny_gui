@@ -1,18 +1,18 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Column 垂直布局组件完整功能演示
+VBox 垂直布局组件完整功能演示
 展示垂直排列、主轴对齐、交叉轴对齐、间距等效果
 """
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Column,
     Container,
+    HBox,
     ListView,
-    Row,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 from tiny_gui.ui.enums import (
@@ -24,9 +24,9 @@ from tiny_gui.ui.enums import (
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
-            Text(text="Column 垂直布局组件完整演示", font_size=24, strong=True),
+            Text(text="VBox 垂直布局组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
             Text(text="展示垂直排列、主轴对齐、交叉轴对齐等效果", color="info", font_size=14),
             SizedBox(height=30),
@@ -38,7 +38,7 @@ def create_demo_window():
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=Column(
+                child=VBox(
                     children=[
                         Container(width=200, height=30, color=Color.from_hex("#409EFF"), border_radius=4),
                         SizedBox(height=8),
@@ -53,7 +53,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="main_axis_align 控制垂直方向对齐，需配合 Container(height=...) 提供固定高度空间", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="MainAxisAlignment.START（默认）—— 顶部对齐", font_size=12),
                     SizedBox(height=5),
@@ -62,7 +62,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -97,7 +97,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -132,7 +132,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -170,7 +170,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -208,7 +208,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -246,7 +246,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -281,7 +281,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="cross_axis_align 控制水平方向对齐", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="CrossAxisAlignment.START（左对齐）", font_size=12),
                     SizedBox(height=5),
@@ -289,7 +289,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -320,7 +320,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -351,7 +351,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(
                                     width=150,
@@ -385,7 +385,7 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
+                        child=VBox(
                             children=[
                                 Container(height=30, color=Color.from_hex("#409EFF"), border_radius=4),
                                 Container(height=30, color=Color.from_hex("#67C23A"), border_radius=4),
@@ -406,7 +406,7 @@ def create_demo_window():
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=Column(
+                child=VBox(
                     children=[
                         Container(width=150, height=25, color=Color.from_hex("#409EFF"), border_radius=4),
                         Container(width=150, height=25, color=Color.from_hex("#67C23A"), border_radius=4),
@@ -420,7 +420,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="main_axis_size 控制Column在垂直方向是否占满可用空间", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(
                         text="MainAxisSize.MAX（默认）—— 占满垂直方向所有可用空间",
@@ -439,7 +439,7 @@ def create_demo_window():
                             color=Color.from_hex("#E8F4FD"),
                             border_radius=4,
                             alignment=ContainerAlignment.TOP_LEFT,
-                            child=Column(
+                            child=VBox(
                                 children=[
                                     Container(
                                         width=150,
@@ -480,7 +480,7 @@ def create_demo_window():
                             color=Color.from_hex("#E8F4FD"),
                             border_radius=4,
                             alignment=ContainerAlignment.TOP_LEFT,
-                            child=Column(
+                            child=VBox(
                                 children=[
                                     Container(
                                         width=150,
@@ -503,18 +503,18 @@ def create_demo_window():
                         ),
                     ),
                     SizedBox(height=5),
-                    Text(text="蓝色区域为 Column 实际大小：MAX 填满（280px），MIN 仅包裹子组件（70px）", color="info", font_size=12),
+                    Text(text="蓝色区域为 VBox 实际大小：MAX 填满（280px），MIN 仅包裹子组件（70px）", color="info", font_size=12),
                 ],
                 spacing=5,
             ),
             SizedBox(height=30),
             Text(text="6  内边距 (padding)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="padding 为 Column 内部添加统一的内边距", color="info", font_size=12),
+            Text(text="padding 为 VBox 内部添加统一的内边距", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="padding=0（默认）", font_size=12),
                             SizedBox(height=5),
@@ -523,7 +523,7 @@ def create_demo_window():
                                 border_radius=4,
                                 border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
-                                child=Column(
+                                child=VBox(
                                     children=[
                                         Container(
                                             width=120,
@@ -546,7 +546,7 @@ def create_demo_window():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="padding=20", font_size=12),
                             SizedBox(height=5),
@@ -555,7 +555,7 @@ def create_demo_window():
                                 border_radius=4,
                                 border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
-                                child=Column(
+                                child=VBox(
                                     children=[
                                         Container(
                                             width=120,
@@ -585,7 +585,7 @@ def create_demo_window():
     )
 
     window = Window(
-        title="Column 垂直布局组件完整演示",
+        title="VBox 垂直布局组件完整演示",
         width=800,
         height=1600,
         children=[
@@ -597,7 +597,7 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("Column 垂直布局组件完整演示")
+    print("VBox 垂直布局组件完整演示")
     print("=" * 70)
     print()
     print("演示内容：")

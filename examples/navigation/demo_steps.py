@@ -5,7 +5,7 @@ Steps 步骤条组件完整功能演示
 展示水平/垂直方向、当前步骤、各种状态等效果
 """
 
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, StepItem, Steps, Text, Window
+from tiny_gui.ui import Button, HBox, ListView, SizedBox, StepItem, Steps, Text, VBox, Window
 
 
 def create_demo_window():
@@ -20,7 +20,7 @@ def create_demo_window():
         current=0,
     )
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Steps 步骤条组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -43,7 +43,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 current 控制当前进度", color="info", font_size=12),
             SizedBox(height=15),
-            Column(
+            VBox(
                 children=[
                     Text(text="current=0（初始状态）：", font_size=14, strong=True),
                     SizedBox(height=8),
@@ -105,7 +105,7 @@ def create_demo_window():
             SizedBox(height=15),
             interactive_steps,
             SizedBox(height=10),
-            Row(
+            HBox(
                 children=[
                     Button(type='default', variant='filled', text="上一步", on_click=lambda e: interactive_steps.prev()),
                     SizedBox(width=10),

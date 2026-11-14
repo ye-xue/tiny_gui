@@ -6,7 +6,7 @@ Console 控制台组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Button, Column, Console, Container, Divider, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Console, Container, Divider, HBox, SizedBox, Text, VBox, Window
 from tiny_gui.ui.enums import ScrollbarMode
 
 
@@ -93,13 +93,13 @@ def create_demo_window():
     def scroll_to_end():
         console.scroll_to_bottom()
 
-    controls = Column(
+    controls = VBox(
         children=[
             Text(text="Console 控制台组件演示", font_size=24, strong=True),
             SizedBox(height=5),
             Text(text="模拟控制台风格的文字输出 | 支持不同格式混排 | 选择复制 | 自动滚动", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="启动自动写入", type="primary", on_click=lambda e: start_auto_write()),
                     SizedBox(width=8),
@@ -115,7 +115,7 @@ def create_demo_window():
             SizedBox(height=12),
             Text(text="手动写入日志（不同格式）", font_size=14, strong=True),
             SizedBox(height=8),
-            Row(
+            HBox(
                 children=[
                     Button(color='success', variant='solid', text="SUCCESS", on_click=lambda e: write_success_log()),
                     SizedBox(width=6),
@@ -131,7 +131,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            Row(
+            HBox(
                 children=[
                     Button(text="批量写入多条日志", type="primary", on_click=lambda e: write_mixed_batch()),
                 ]
@@ -140,7 +140,7 @@ def create_demo_window():
         spacing=0,
     )
 
-    content = Column(
+    content = VBox(
         children=[
             controls,
             SizedBox(height=15),

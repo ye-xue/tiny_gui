@@ -15,10 +15,10 @@ from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisAlignment, MainAxisSize, RadioVariant
-from ..layouts.column import Column
+from ..layouts import VBox
 
 
-class RadioGroup(Column):
+class RadioGroup(VBox):
     """
     单选按钮组容器 - 管理一组 Radio 的互斥选中状态
 

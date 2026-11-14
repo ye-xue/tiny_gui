@@ -8,7 +8,7 @@ RangePicker 日期区间选择演示
 from datetime import date, timedelta
 
 from tiny_gui import create_signal
-from tiny_gui.ui import Button, Column, Form, FormItem, ListView, RangePicker, SizedBox, Text, Window
+from tiny_gui.ui import Button, Form, FormItem, ListView, RangePicker, SizedBox, Text, VBox, Window
 
 
 def create_demo_window():
@@ -55,7 +55,7 @@ def create_demo_window():
         ],
     )
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="RangePicker 日期区间选择", font_size=24, strong=True),
             SizedBox(height=5),

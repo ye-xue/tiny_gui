@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.12.0 - 2026-11-14
+
+> 布局公共词汇向 Ant Design 收敛（破坏性升级）。完整映射与升级步骤见
+> [docs/MIGRATION_0.12.md](docs/MIGRATION_0.12.md)。
+
+### 破坏性变更 — 布局词汇
+
+- **`Row` / `Col` 改为 Ant Design 24 栅格**：`Row` 支持 `gutter` / `justify` / `align` / `wrap`，`Col` 支持 `span` / `offset` / `xs`–`xxl` 响应式取值；`Row` 默认 `wrap=True`、`justify="start"`、`align="top"`，`Col` 默认 `span=24`、`offset=0`。
+- **删除兼容别名**：删除 `row.py` / `column.py`；`Column` 不再导出（`ImportError`），Flutter 语义改用 `HBox` / `VBox`。
+- **公开面补齐**：`Col` 从 `tiny_gui` / `tiny_gui.ui` 导出；`HBox` / `VBox` / `Flexible` / `Expanded` / `Spacer` / `Wrap` / `Stack` / `Align` 继续作为低层原语公开。
+- **参数校验**：`span` / `offset` 限 0..24，`span + offset > 24` 时截断；`gutter` 只接受非负有限值或二元组；`wrap` 只接受布尔值；`align="stretch"` / 未知响应式键 / CSS `flex` 简写等未支持参数抛 `ValueError`。
+- **无限宽约束**：`Row` 无法解析 24 等分时 span 退化为内容宽度，并记录一次 debug 日志。
+
+### 新增
+
+- 示例 `examples/layouts/demo_grid.py`（24 栅格 / gutter / offset / 响应式）、`examples/layouts/demo_flex.py`（justify / align / gap / vertical / wrap）。
+- 栅格契约测试覆盖公开导出、默认值、越界校验、响应式回退与无限宽日志。
+
+### 文档
+
+- 更新 [docs/MIGRATION_0.12.md](docs/MIGRATION_0.12.md)、[docs/GUIDE_layout.md](docs/GUIDE_layout.md)；README 组件表补充 `Row` / `Col`。
+
 ## 0.11.0 - 2026-11-13
 
 > 公共接口向 Ant Design 语义收敛（破坏性升级）。完整旧 → 新映射、原生差异与

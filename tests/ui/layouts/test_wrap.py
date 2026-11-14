@@ -15,10 +15,10 @@ Wrap 自动换行布局组件独立测试
 
 from tiny_gui.ui import (
     BoxConstraints,
-    Column,
     Component,
     FlexFit,
     RunAlignment,
+    VBox,
     Wrap,
     WrapAlignment,
     WrapCrossAlignment,
@@ -509,8 +509,8 @@ class TestWrapEdgeCases:
 class TestWrapPositionSync:
     """回归测试：Wrap 重新定位子组件后，孙组件的绝对位置可能过期。
 
-    Bug：当 Wrap 在布局中改变子组件（Column）的 offset 时，
-    Column 的孙组件（box1/box2）会基于 Column 的旧位置计算绝对坐标，
+    Bug：当 Wrap 在布局中改变子组件（VBox）的 offset 时，
+    VBox 的孙组件（box1/box2）会基于 VBox 的旧位置计算绝对坐标，
     因为 child.layout() 先于 child.set_bounds_internal() 执行。
     首帧后 root._position_dirty 为 False，update_absolute_position()
     不带 force=True 时会在 root 处提前返回，无法到达过期的孙组件。
@@ -527,7 +527,7 @@ class TestWrapPositionSync:
     def _build_tree(spacing=0):
         box1 = _FixedChild(100, 60, "box1")
         box2 = _FixedChild(100, 60, "box2")
-        col = Column(
+        col = VBox(
             children=[box1, box2],
             spacing=0,
             cross_axis_align="start",

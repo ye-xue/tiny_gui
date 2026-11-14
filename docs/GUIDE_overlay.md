@@ -69,7 +69,7 @@ modal = Modal(
 ### 2. 任意子树的 `Overlay`
 
 ```python
-from tiny_gui.ui import Column, Container, Overlay, Text
+from tiny_gui.ui import VBox, Container, Overlay, Text
 
 Overlay(
     layer="popover",
@@ -79,7 +79,7 @@ Overlay(
     consume_outside_press=True,        # 外点关闭后吞掉该击（默认 False = 放行到下层）
     child=Container(
         padding=12,
-        child=Column(children=[Text("任意子树")]),
+        child=VBox(children=[Text("任意子树")]),
     ),
 )
 ```

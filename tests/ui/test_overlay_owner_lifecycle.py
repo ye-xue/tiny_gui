@@ -14,7 +14,7 @@
 import pytest
 
 from tiny_gui.core import Router
-from tiny_gui.ui import Column, Container, Overlay, OverlayComponent, RouterView, Select, Text, Window
+from tiny_gui.ui import Container, Overlay, OverlayComponent, RouterView, Select, Text, VBox, Window
 
 # O0.2 行为基线：owner 级联语义（迁移到新 API 时改写，不绕过）
 pytestmark = pytest.mark.characterization
@@ -26,13 +26,13 @@ class _Panel(OverlayComponent):
     default_layer = "modal"
 
 
-class _PageWithPanel(Column):
+class _PageWithPanel(VBox):
     def __init__(self, **kwargs):
         self.panel = _Panel()
         super().__init__(children=[Text(text="page"), self.panel], **kwargs)
 
 
-class _PageWithTwoPanels(Column):
+class _PageWithTwoPanels(VBox):
     def __init__(self, **kwargs):
         self.panel_a = _Panel()
         self.panel_b = _Panel()
@@ -42,18 +42,18 @@ class _PageWithTwoPanels(Column):
         )
 
 
-class _PlainPage(Column):
+class _PlainPage(VBox):
     def __init__(self, **kwargs):
         super().__init__(children=[Text(text="plain")], **kwargs)
 
 
-class _PageWithOverlay(Column):
+class _PageWithOverlay(VBox):
     def __init__(self, **kwargs):
         self.overlay = Overlay(child=Container(width=20, height=20), layer="tooltip")
         super().__init__(children=[Text(text="overlay-page"), self.overlay], **kwargs)
 
 
-class _PageWithSelect(Column):
+class _PageWithSelect(VBox):
     def __init__(self, **kwargs):
         self.select = Select(options=[{"label": 'A', "value": 'A'}, {"label": 'B', "value": 'B'}])
         super().__init__(children=[Text(text="select-page"), self.select], **kwargs)
@@ -175,7 +175,7 @@ class TestShellOwnedOverlay:
         holder = {}
 
         def shell(router_view):
-            column = Column(children=[Text(text="shell"), shell_panel, router_view])
+            column = VBox(children=[Text(text="shell"), shell_panel, router_view])
             holder["column"] = column
             return column
 

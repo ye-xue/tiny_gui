@@ -20,7 +20,7 @@ from tiny_gui import (
     Show, Match, For, Index, ErrorBoundary,
     Provider,
     # 常用组件
-    Window, Text, Button, Row, Column, Input, ListView,
+    Window, Text, Button, HBox, VBox, Input, ListView,
 )
 
 # 具体组件按层级导入（Tag / Select / Tabs / Spin / Table ...）

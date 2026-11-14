@@ -4,7 +4,7 @@ Flexible / Expanded 弹性布局组件独立测试
 测试范围：
 1. Flexible：基本属性 flex、fit
 2. Flexible：LOOSE vs FILL fit 模式
-3. Flexible：在 Column/Row 中的空间分配
+3. Flexible：在 VBox/HBox 中的空间分配
 4. Flexible：枚举 setter
 5. Flexible：get_preferred_size
 6. Expanded：继承自 Flexible，fit=FILL
@@ -14,13 +14,13 @@ Flexible / Expanded 弹性布局组件独立测试
 
 from tiny_gui.ui import (
     BoxConstraints,
-    Column,
     Component,
     Expanded,
     FlexFit,
     Flexible,
+    HBox,
     MainAxisSize,
-    Row,
+    VBox,
 )
 
 
@@ -103,12 +103,12 @@ class TestFlexibleBasic:
 
 
 class TestFlexibleInColumn:
-    """测试 Flexible 在 Column 中的行为"""
+    """测试 Flexible 在 VBox 中的行为"""
 
     def test_single_flex_fills_remaining(self):
         c1 = _FixedChild(100, 30)
         f1 = _FlexFill(50, 20, flex=1)
-        col = Column(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 300))
         f1_child = f1.children[0]
         assert f1_child.height == 300 - 30
@@ -117,7 +117,7 @@ class TestFlexibleInColumn:
         c1 = _FixedChild(100, 30)
         f1 = _FlexFill(50, 20, flex=1)
         f2 = _FlexFill(50, 20, flex=1)
-        col = Column(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 300))
         remaining = 300 - 30
         half = remaining // 2
@@ -130,7 +130,7 @@ class TestFlexibleInColumn:
         c1 = _FixedChild(100, 30)
         f1 = _FlexFill(50, 20, flex=1)
         f2 = _FlexFill(50, 20, flex=3)
-        col = Column(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 300))
         remaining = 300 - 30
         f1_child = f1.children[0]
@@ -143,7 +143,7 @@ class TestFlexibleInColumn:
     def test_no_remaining_space(self):
         c1 = _FixedChild(100, 200)
         f1 = _FlexFill(50, 20, flex=1)
-        col = Column(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 100))
         assert f1.children[0].height >= 0
 
@@ -152,7 +152,7 @@ class TestFlexibleInColumn:
         f1 = _FlexFill(50, 10, flex=1)
         c2 = _FixedChild(100, 20)
         f2 = _FlexFill(50, 10, flex=2)
-        col = Column(children=[c1, f1, c2, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[c1, f1, c2, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 300))
         remaining = 300 - 20 - 20
         f1_child = f1.children[0]
@@ -164,12 +164,12 @@ class TestFlexibleInColumn:
 
 
 class TestFlexibleInRow:
-    """测试 Flexible 在 Row 中的行为"""
+    """测试 Flexible 在 HBox 中的行为"""
 
     def test_single_flex_fills_remaining(self):
         c1 = _FixedChild(30, 50)
         f1 = _FlexFill(10, 50, flex=1)
-        row = Row(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = HBox(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         f1_child = f1.children[0]
         assert f1_child.width == 300 - 30
@@ -178,7 +178,7 @@ class TestFlexibleInRow:
         c1 = _FixedChild(30, 50)
         f1 = _FlexFill(10, 50, flex=1)
         f2 = _FlexFill(10, 50, flex=2)
-        row = Row(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = HBox(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         remaining = 300 - 30
         f1_child = f1.children[0]
@@ -207,7 +207,7 @@ class TestExpanded:
     def test_in_row_fills_remaining(self):
         c1 = _FixedChild(30, 50)
         e = Expanded(child=_FixedChild(10, 50), flex=1)
-        row = Row(children=[c1, e], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = HBox(children=[c1, e], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         e_child = e.children[0]
         assert e_child.width == 300 - 30
@@ -215,7 +215,7 @@ class TestExpanded:
     def test_in_column_fills_remaining(self):
         c1 = _FixedChild(100, 30)
         e = Expanded(child=_FixedChild(50, 10), flex=1)
-        col = Column(children=[c1, e], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[c1, e], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         e_child = e.children[0]
         assert e_child.height == 200 - 30
@@ -224,17 +224,17 @@ class TestExpanded:
 class TestFlexibleCrossAxisFill:
     """测试 Flexible(fit=FILL) 在交叉轴方向也强制填满父组件
 
-    核心场景：Column 中 Flexible(fit='fill') 的子组件宽度应填满父组件，
-    Row 中 Flexible(fit='fill') 的子组件高度应填满父组件。
+    核心场景：VBox 中 Flexible(fit='fill') 的子组件宽度应填满父组件，
+    HBox 中 Flexible(fit='fill') 的子组件高度应填满父组件。
     这是之前的一个 bug：Flexible.layout() 中 FILL 逻辑要求 constraints.is_tight()，
-    但 Column/Row 只在主轴方向给 tight 约束，交叉轴是 loose 的，导致 FILL 被跳过。
+    但 VBox/HBox 只在主轴方向给 tight 约束，交叉轴是 loose 的，导致 FILL 被跳过。
     """
 
     def test_column_fill_main_axis_tight_cross_loose(self):
-        """Column + Flexible(fit='fill'): 主轴(tight) 填满, 交叉轴(loose) 保持首选"""
+        """VBox + Flexible(fit='fill'): 主轴(tight) 填满, 交叉轴(loose) 保持首选"""
         child = _FixedChild(100, 30)
         f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
-        col = Column(
+        col = VBox(
             children=[f1],
             main_axis_size=MainAxisSize.MAX,
             padding=0,
@@ -246,10 +246,10 @@ class TestFlexibleCrossAxisFill:
         assert child.height == 300
 
     def test_column_fill_main_axis_tight_cross_loose_with_padding(self):
-        """Column + FILL + padding: 交叉轴不受 padding 影响"""
+        """VBox + FILL + padding: 交叉轴不受 padding 影响"""
         child = _FixedChild(100, 30)
         f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
-        col = Column(
+        col = VBox(
             children=[f1],
             main_axis_size=MainAxisSize.MAX,
             padding=10,
@@ -262,11 +262,11 @@ class TestFlexibleCrossAxisFill:
         assert child.height == 280
 
     def test_column_fill_with_non_flex_sibling_cross_loose(self):
-        """Column + FILL + 非弹性兄弟: 交叉轴保持首选，主轴填满剩余"""
+        """VBox + FILL + 非弹性兄弟: 交叉轴保持首选，主轴填满剩余"""
         c1 = _FixedChild(100, 50)
         child = _FixedChild(80, 30)
         f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
-        col = Column(
+        col = VBox(
             children=[c1, f1],
             main_axis_size=MainAxisSize.MAX,
             padding=0,
@@ -279,10 +279,10 @@ class TestFlexibleCrossAxisFill:
         assert child.height == 250
 
     def test_row_fill_main_axis_tight_cross_loose(self):
-        """Row + Flexible(fit='fill'): 主轴(tight) 填满, 交叉轴(loose) 保持首选"""
+        """HBox + Flexible(fit='fill'): 主轴(tight) 填满, 交叉轴(loose) 保持首选"""
         child = _FixedChild(30, 100)
         f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
-        row = Row(
+        row = HBox(
             children=[f1],
             main_axis_size=MainAxisSize.MAX,
             padding=0,
@@ -294,10 +294,10 @@ class TestFlexibleCrossAxisFill:
         assert child.height == 100
 
     def test_row_fill_main_axis_tight_cross_loose_with_padding(self):
-        """Row + FILL + padding: 交叉轴不受 padding 影响"""
+        """HBox + FILL + padding: 交叉轴不受 padding 影响"""
         child = _FixedChild(30, 100)
         f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
-        row = Row(
+        row = HBox(
             children=[f1],
             main_axis_size=MainAxisSize.MAX,
             padding=10,
@@ -309,11 +309,11 @@ class TestFlexibleCrossAxisFill:
         assert child.height == 100
 
     def test_row_fill_with_non_flex_sibling_cross_loose(self):
-        """Row + FILL + 非弹性兄弟: 交叉轴保持首选，主轴填满剩余"""
+        """HBox + FILL + 非弹性兄弟: 交叉轴保持首选，主轴填满剩余"""
         c1 = _FixedChild(50, 100)
         child = _FixedChild(30, 80)
         f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
-        row = Row(
+        row = HBox(
             children=[c1, f1],
             main_axis_size=MainAxisSize.MAX,
             padding=0,
@@ -326,10 +326,10 @@ class TestFlexibleCrossAxisFill:
         assert child.width == 250
 
     def test_column_loose_keeps_child_preferred_width(self):
-        """对比：Column 中 Flexible(fit='loose') 的子组件宽度保持首选尺寸"""
+        """对比：VBox 中 Flexible(fit='loose') 的子组件宽度保持首选尺寸"""
         child = _FixedChild(100, 30)
         f1 = Flexible(child=child, flex=1, fit=FlexFit.LOOSE)
-        col = Column(
+        col = VBox(
             children=[f1],
             main_axis_size=MainAxisSize.MAX,
             padding=0,
@@ -342,10 +342,10 @@ class TestFlexibleCrossAxisFill:
         assert child.height == 30
 
     def test_row_loose_keeps_child_preferred_height(self):
-        """对比：Row 中 Flexible(fit='loose') 的子组件高度保持首选尺寸"""
+        """对比：HBox 中 Flexible(fit='loose') 的子组件高度保持首选尺寸"""
         child = _FixedChild(30, 100)
         f1 = Flexible(child=child, flex=1, fit=FlexFit.LOOSE)
-        row = Row(
+        row = HBox(
             children=[f1],
             main_axis_size=MainAxisSize.MAX,
             padding=0,
@@ -358,10 +358,10 @@ class TestFlexibleCrossAxisFill:
         assert child.width == 30
 
     def test_expanded_in_column_main_axis_fill_cross_loose(self):
-        """Expanded 在 Column 中只填满主轴(高度)，交叉轴(宽度)保持首选"""
+        """Expanded 在 VBox 中只填满主轴(高度)，交叉轴(宽度)保持首选"""
         child = _FixedChild(100, 30)
         e = Expanded(child=child, flex=1)
-        col = Column(
+        col = VBox(
             children=[e],
             main_axis_size=MainAxisSize.MAX,
             padding=0,
@@ -372,10 +372,10 @@ class TestFlexibleCrossAxisFill:
         assert child.height == 300
 
     def test_expanded_in_row_main_axis_fill_cross_loose(self):
-        """Expanded 在 Row 中只填满主轴(宽度)，交叉轴(高度)保持首选"""
+        """Expanded 在 HBox 中只填满主轴(宽度)，交叉轴(高度)保持首选"""
         child = _FixedChild(30, 100)
         e = Expanded(child=child, flex=1)
-        row = Row(
+        row = HBox(
             children=[e],
             main_axis_size=MainAxisSize.MAX,
             padding=0,
@@ -392,28 +392,28 @@ class TestFlexibleEdgeCases:
     def test_flex_zero(self):
         c1 = _FixedChild(100, 50)
         f1 = _FlexFill(50, 20, flex=0)
-        col = Column(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 300))
         assert f1.children[0].height >= 0
 
     def test_infinite_constraints_column(self):
         c1 = _FixedChild(100, 30)
         f1 = _FlexFill(50, 20, flex=1)
-        col = Column(children=[c1, f1], main_axis_size=MainAxisSize.MIN, padding=0, spacing=0)
+        col = VBox(children=[c1, f1], main_axis_size=MainAxisSize.MIN, padding=0, spacing=0)
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.height == 30
         assert f1.children[0].height >= 0
 
     def test_no_children_in_column_row(self):
         f = _FlexFill(50, 20, flex=1)
-        col = Column(children=[f], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[f], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 300))
         assert f.children[0].height == 300
 
     def test_loose_vs_fill_in_column(self):
         c1 = _FixedChild(100, 30)
         f_loose = Flexible(child=_FixedChild(50, 20), flex=1, fit=FlexFit.LOOSE)
-        col = Column(children=[c1, f_loose], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = VBox(children=[c1, f_loose], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 300))
         child = f_loose.children[0]
         assert child.height == 20
@@ -421,7 +421,7 @@ class TestFlexibleEdgeCases:
     def test_loose_vs_fill_in_row(self):
         c1 = _FixedChild(30, 50)
         f_loose = Flexible(child=_FixedChild(20, 50), flex=1, fit=FlexFit.LOOSE)
-        row = Row(children=[c1, f_loose], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = HBox(children=[c1, f_loose], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         child = f_loose.children[0]
         assert child.width == 20
@@ -433,7 +433,7 @@ class TestFlexibleSpacing:
     def test_column_spacing_with_flex_in_tight_constraints(self):
         c1 = _FixedChild(100, 30)
         f1 = _FlexFill(50, 20, flex=1)
-        col = Column(
+        col = VBox(
             children=[c1, f1],
             spacing=10,
             padding=10,
@@ -454,7 +454,7 @@ class TestFlexibleSpacing:
     def test_column_spacing_with_two_flex_in_tight_constraints(self):
         f1 = _FlexFill(50, 20, flex=1)
         f2 = _FlexFill(50, 20, flex=1)
-        col = Column(
+        col = VBox(
             children=[f1, f2],
             spacing=10,
             padding=10,
@@ -472,7 +472,7 @@ class TestFlexibleSpacing:
         c1 = _FixedChild(100, 30)
         f1 = _FlexFill(50, 20, flex=1)
         f2 = _FlexFill(50, 20, flex=1)
-        col = Column(
+        col = VBox(
             children=[c1, f1, f2],
             spacing=10,
             padding=10,
@@ -493,7 +493,7 @@ class TestFlexibleSpacing:
     def test_row_spacing_with_flex_in_tight_constraints(self):
         c1 = _FixedChild(30, 50)
         f1 = _FlexFill(20, 50, flex=1)
-        row = Row(
+        row = HBox(
             children=[c1, f1],
             spacing=10,
             padding=10,
@@ -512,7 +512,7 @@ class TestFlexibleSpacing:
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 50)
         f1 = _FlexFill(50, 20, flex=1)
-        col = Column(
+        col = VBox(
             children=[c1, f1, c2],
             spacing=10,
             padding=10,
@@ -528,7 +528,7 @@ class TestFlexibleSpacing:
     def test_column_spacing_in_infinite_height_falls_back_to_min(self):
         c1 = _FixedChild(100, 30)
         f1 = _FlexFill(50, 20, flex=1)
-        col = Column(
+        col = VBox(
             children=[c1, f1],
             spacing=10,
             padding=10,

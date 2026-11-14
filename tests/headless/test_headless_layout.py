@@ -4,7 +4,7 @@
 - ``BoxConstraints`` 的 constrain / tighten / loosen / is_tight 等方法
 - ``Window`` 将客户区约束传递给子组件
 - ``SizedBox`` 强制固定尺寸
-- ``Column`` / ``Row`` 的线性布局
+- ``VBox`` / ``HBox`` 的线性布局
 - ``Padding`` 添加内边距
 - ``Center`` 居中子组件
 - ``Container`` 的显式尺寸与背景
@@ -15,12 +15,12 @@
 from tiny_gui.ui import (
     BoxConstraints,
     Center,
-    Column,
     Container,
+    HBox,
     Padding,
-    Row,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 from tiny_gui.ui.core import Component
@@ -178,18 +178,18 @@ class TestSizedBox:
         assert sb.height == 50
 
 
-# ==================== Column / Row ====================
+# ==================== VBox / HBox ====================
 
 
 class TestLinearLayout:
     def test_column_lays_out_children_vertically(self, headless_runner):
         c1 = SizedBox(width=100, height=30)
         c2 = SizedBox(width=100, height=40)
-        col = Column(children=[c1, c2])
+        col = VBox(children=[c1, c2])
         win = Window(title="T", width=400, height=300, child=col)
         runner = headless_runner(win)
         runner.pump_frame()
-        # Column 自身高度 = 30 + 40 = 70
+        # VBox 自身高度 = 30 + 40 = 70
         assert col.height >= 70
         # 第二个孩子在第一个下方
         assert c2.offset_y >= c1.offset_y + c1.height
@@ -197,11 +197,11 @@ class TestLinearLayout:
     def test_row_lays_out_children_horizontally(self, headless_runner):
         c1 = SizedBox(width=50, height=30)
         c2 = SizedBox(width=60, height=30)
-        row = Row(children=[c1, c2])
+        row = HBox(children=[c1, c2])
         win = Window(title="T", width=400, height=300, child=row)
         runner = headless_runner(win)
         runner.pump_frame()
-        # Row 自身宽度 = 50 + 60 = 110
+        # HBox 自身宽度 = 50 + 60 = 110
         assert row.width >= 110
         # 第二个孩子在第一个右侧
         assert c2.offset_x >= c1.offset_x + c1.width

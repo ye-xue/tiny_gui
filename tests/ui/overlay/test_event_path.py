@@ -12,13 +12,13 @@ from tiny_gui.core.events import EventType
 from tiny_gui.ui import (
     BoxConstraints,
     Button,
-    Column,
     Component,
     Modal,
     OverlayComponent,
     Padding,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 from tiny_gui.ui.overlay import OverlayHost
@@ -64,7 +64,7 @@ def _make_window(headless_runner, content=None):
 
 class TestModalDeclaredInPage:
     def test_click_inside_dialog_bubbles_to_page_handler(self, headless_runner):
-        page = Column(children=[Text("page")])
+        page = VBox(children=[Text("page")])
         win, runner = _make_window(headless_runner, page)
 
         events = []
@@ -88,7 +88,7 @@ class TestModalDeclaredInPage:
         assert [name for name, _x, _y in events] == ["page"]
 
     def test_page_handler_can_stop_dialog_bubbling(self, headless_runner):
-        page = Column(children=[Text("page")])
+        page = VBox(children=[Text("page")])
         outer_calls = []
 
         def on_page(event):
@@ -121,7 +121,7 @@ class TestModalDeclaredInPage:
 class TestLocalCoordinatesAcrossAdoption:
     def test_local_coordinates_follow_current_target(self, headless_runner):
         panel = _OverlayProbe()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         holder = Padding(padding=(20, 30, 0, 0), child=page)
         win, runner = _make_window(headless_runner, holder)
 
@@ -146,7 +146,7 @@ class TestLocalCoordinatesAcrossAdoption:
 
     def test_capture_handler_runs_before_target(self, headless_runner):
         panel = _OverlayProbe()
-        page = Column(children=[Text("page"), panel])
+        page = VBox(children=[Text("page"), panel])
         holder = Padding(padding=(20, 30, 0, 0), child=page)
         win, runner = _make_window(headless_runner, holder)
 
@@ -164,10 +164,10 @@ class TestLocalCoordinatesAcrossAdoption:
 
 class TestNestedHostEventPath:
     def test_inner_overlay_bubbles_to_inner_declarer(self, headless_runner):
-        inner_page = Column(children=[Text("inner")])
+        inner_page = VBox(children=[Text("inner")])
         inner_host = OverlayHost(layers=["modal", "tooltip"])
         inner_page.add_child(SizedBox(width=200, height=150, child=inner_host))
-        outer_page = Column(children=[inner_page])
+        outer_page = VBox(children=[inner_page])
         win, runner = _make_window(headless_runner, outer_page)
 
         calls = []
@@ -179,7 +179,7 @@ class TestNestedHostEventPath:
         runner.pump_frame()
 
         assert panel.logical_parent is inner_page
-        # 内层宿主在 Column 中位于 Text 之后 (0, 20)；浮层面板在宿主 (0, 0)
+        # 内层宿主在 VBox 中位于 Text 之后 (0, 20)；浮层面板在宿主 (0, 0)
         assert win.find_component_at(10, 30) is panel
         runner.dispatch_mouse(EventType.MOUSE_DOWN, 10, 30)
 
@@ -190,7 +190,7 @@ class TestNestedHostEventPath:
     def test_window_level_button_click_unaffected(self, headless_runner):
         clicks = []
         button = Button(text="ok", on_click=lambda e=None: clicks.append("click"))
-        win, runner = _make_window(headless_runner, Column(children=[button]))
+        win, runner = _make_window(headless_runner, VBox(children=[button]))
         runner.pump_frame()
 
         box = button.get_absolute_position()

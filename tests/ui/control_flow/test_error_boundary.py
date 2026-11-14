@@ -7,7 +7,7 @@
 import logging
 
 from tiny_gui import create_effect, create_signal
-from tiny_gui.ui import Column
+from tiny_gui.ui import VBox
 from tiny_gui.ui.control_flow import ErrorBoundary
 from tiny_gui.ui.display.text import Text
 
@@ -122,7 +122,7 @@ def test_nested_boundaries_nearest_first():
     inner = ErrorBoundary(fallback=lambda e: Text(text=f"inner-fb:{e}"), child=inner_child)
     outer = ErrorBoundary(
         fallback=lambda e: Text(text=f"outer-fb:{e}"),
-        child=lambda: Column(children=[Text(text="outer-ok"), inner]),
+        child=lambda: VBox(children=[Text(text="outer-ok"), inner]),
     )
     outer.mount()
     assert inner.children[0].text == "inner-ok"

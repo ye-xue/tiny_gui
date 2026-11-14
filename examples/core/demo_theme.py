@@ -12,7 +12,7 @@
 
 from tiny_gui.core import create_signal
 from tiny_gui.theme import SeedTokens, Theme, theme_manager
-from tiny_gui.ui import Button, Column, Divider, Row, SizedBox, Tag, Text, Window
+from tiny_gui.ui import Button, Divider, HBox, SizedBox, Tag, Text, VBox, Window
 
 CUSTOM_THEME_NAME = "demo-ocean"
 
@@ -75,13 +75,13 @@ def create_demo_window():
         width=720,
         height=560,
         children=[
-            Column(
+            VBox(
                 padding=24,
                 spacing=14,
                 children=[
                     Text(text="主题与自定义主题", font_size=24, strong=True),
                     Text(text="组件在 render/layout 时读取 theme_manager.current_theme；切换主题即整窗重布局 + 重绘", color="info", font_size=13),
-                    Row(
+                    HBox(
                         children=[
                             Button(text="内置 light", on_click=lambda e: use_builtin("light")),
                             SizedBox(width=8),
@@ -99,7 +99,7 @@ def create_demo_window():
                     Text(text=info, color="info", font_size=12),
                     SizedBox(height=8),
                     Text(text="状态色随主题派生（按钮阅读当前主题 token）", font_size=13),
-                    Row(
+                    HBox(
                         children=[
                             Button(text="primary", type="primary"),
                             SizedBox(width=8),
@@ -113,7 +113,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=8),
-                    Row(
+                    HBox(
                         children=[
                             Tag(text="Tag height=24", closable=True),
                             SizedBox(width=8),

@@ -20,7 +20,7 @@ from ..core import BoxConstraints, Component
 from ..display.button import Button
 from ..display.icons import Calendar as CalendarIcon
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisSize, ValidateStatus
-from ..layouts import Column, Container, Row
+from ..layouts import Container, HBox, VBox
 from ..overlay.anchored_panel import AnchoredPanel
 from ..overlay.placement import OverlaySide
 from ._calendar_panel import Calendar
@@ -619,7 +619,7 @@ class RangePicker(ThemeListenerMixin):
             panel_children.append(
                 Container(
                     width=96,
-                    child=Column(
+                    child=VBox(
                         children=preset_buttons,
                         spacing=2,
                         main_axis_size=MainAxisSize.MIN,
@@ -629,7 +629,7 @@ class RangePicker(ThemeListenerMixin):
             )
         panel_children.extend([left, right])
         panel = Container(
-            child=Row(
+            child=HBox(
                 children=panel_children,
                 spacing=8,
                 main_axis_size=MainAxisSize.MIN,

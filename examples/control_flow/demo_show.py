@@ -15,7 +15,7 @@ Show 组件类似 Vue 的 v-if，根据条件动态显示/隐藏子组件。
 """
 
 from tiny_gui.core import create_memo, create_signal
-from tiny_gui.ui import Button, Column, Input, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, Input, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.control_flow import Show
 
 
@@ -43,7 +43,7 @@ def create_demo_window():
     btn_inner_flag = create_memo(lambda: "隐藏内层" if inner_flag() else "显示内层")
     btn_state_visible = create_memo(lambda: "隐藏两者" if state_visible() else "显示两者")
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Show 条件渲染组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -53,7 +53,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过按钮切换 Show 的 when 条件，观察内容出现/消失", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(
                         text=btn_show_flag,
@@ -77,7 +77,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Show 绑定 Signal getter，数据变化时自动更新 UI", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="+1", on_click=lambda e: set_count(count() + 1)),
                     SizedBox(width=10),
@@ -111,7 +111,7 @@ def create_demo_window():
             SizedBox(height=10),
             Show(
                 when=show_details,
-                builder=lambda: Column(
+                builder=lambda: VBox(
                     children=[
                         Text(text="第一条详细信息", type="success", font_size=16),
                         SizedBox(height=5),
@@ -126,7 +126,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Show 可以嵌套使用，实现多层条件渲染", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(
                         text=btn_show_nested,
@@ -142,7 +142,7 @@ def create_demo_window():
             SizedBox(height=10),
             Show(
                 when=show_nested,
-                builder=lambda: Column(
+                builder=lambda: VBox(
                     children=[
                         Text(text="外层 Show 内容", color="info", font_size=16),
                         SizedBox(height=5),
@@ -158,7 +158,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="配合多个 Show 实现内容切换效果", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="显示 A", on_click=lambda e: set_toggle_text(True)),
                     SizedBox(width=10),
@@ -181,9 +181,9 @@ def create_demo_window():
             SizedBox(height=15),
             Button(text=btn_state_visible, on_click=lambda e: set_state_visible(not state_visible())),
             SizedBox(height=10),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="Show（默认）", font_size=14, strong=True),
                             SizedBox(height=5),
@@ -200,7 +200,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=20),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="Show(keep_alive=True)", font_size=14, strong=True),
                             SizedBox(height=5),

@@ -10,12 +10,12 @@ from datetime import date, time
 
 from tiny_gui.ui import (
     Calendar,
-    Column,
+    HBox,
     ListView,
-    Row,
     SizedBox,
     Text,
     TimePanel,
+    VBox,
     Window,
 )
 
@@ -35,15 +35,15 @@ def create_demo_window():
 
     time_panel = TimePanel(value=time(13, 45, 0), format="HH:mm:ss", on_change=on_time_change)
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Calendar / TimePanel 公开组件演示", font_size=24, strong=True),
             SizedBox(height=5),
             Text(text="两者都可独立使用：Calendar 支持 min_date / max_date，TimePanel 支持 format 与步长", color="info", font_size=14),
             SizedBox(height=20),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="1  内联月历", font_size=18, strong=True),
                             SizedBox(height=10),
@@ -53,7 +53,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(width=40),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="2  时间列", font_size=18, strong=True),
                             SizedBox(height=10),

@@ -74,13 +74,13 @@ For(each=todos, builder=lambda item: Text(text=item["text"]))
 
 ```python
 from tiny_gui.core import create_memo, create_signal
-from tiny_gui.ui import Button, Column, Text
+from tiny_gui.ui import Button, VBox, Text
 
 count, set_count = create_signal(0)
 label = create_memo(lambda: f"计数：{count()}")   # 派生展示用 memo
 
 # ✅ getter（signal/memo）作为属性值，自动订阅
-layout = Column(children=[
+layout = VBox(children=[
     Text(text=label),                                 # count 变化时自动更新文字
     Button(text="+1", on_click=lambda e: set_count(count() + 1)),
 ])
@@ -126,7 +126,7 @@ self.text = text
 
 ```python
 # ✅ 正确：on_mount 中创建生命周期副作用
-class CounterComponent(Column):
+class CounterComponent(VBox):
     def on_mount(self):
         self.create_effect(lambda: self._on_count_change())
 ```

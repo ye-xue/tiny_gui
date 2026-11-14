@@ -6,11 +6,11 @@ Carousel 轮播图组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Carousel, Column, Container, ListView, SizedBox, Text, Window
+from tiny_gui.ui import Carousel, Container, ListView, SizedBox, Text, VBox, Window
 
 
 def create_demo_window():
-    content = Column(
+    content = VBox(
         children=[
             Text(text="Carousel 轮播图组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),

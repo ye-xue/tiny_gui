@@ -19,15 +19,15 @@ ListView / Scrollbar 列表与滚动条组件完整功能演示
 from tiny_gui.core import Color, EventType, create_signal
 from tiny_gui.ui import (
     Button,
-    Column,
     Container,
     Divider,
+    HBox,
     ListView,
-    Row,
     Scrollbar,
     ScrollController,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 from tiny_gui.ui.enums import ScrollbarMode, ScrollDirection, ScrollPhysics
@@ -40,7 +40,7 @@ def CenterText(text):
 
 
 def _make_mode_demo(mode: str, label: str, description: str):
-    return Column(
+    return VBox(
         children=[
             Text(text=label, font_size=12),
             SizedBox(height=5),
@@ -74,7 +74,7 @@ def _make_mode_demo(mode: str, label: str, description: str):
 
 
 def _make_horizontal_mode_demo(mode: str, label: str):
-    return Column(
+    return VBox(
         children=[
             Text(text=label, font_size=12),
             SizedBox(height=5),
@@ -177,7 +177,7 @@ def create_demo_window():
     manual_list.on(EventType.SCROLL, on_manual_scroll)
     manual_ctl.on_scroll(lambda offset: sync_manual_bar())
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="ListView 列表布局组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -217,7 +217,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="ScrollbarMode: ALWAYS | AUTO | HOVER | THUMB_ONLY | NEVER", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     _make_mode_demo(ScrollbarMode.ALWAYS, "ALWAYS", "始终显示滑块和轨道"),
                     SizedBox(width=15),
@@ -227,7 +227,7 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     _make_mode_demo(ScrollbarMode.THUMB_ONLY, "THUMB_ONLY（默认）", "只显示滑块，无轨道"),
                     SizedBox(width=15),
@@ -240,9 +240,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="spacing 控制子组件之间的间距，无需手动 SizedBox", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="spacing=0", font_size=12),
                             SizedBox(height=5),
@@ -273,7 +273,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=15),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="spacing=10", font_size=12),
                             SizedBox(height=5),
@@ -311,9 +311,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="padding 控制列表内容区域与边界的距离", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="padding=0", font_size=12),
                             SizedBox(height=5),
@@ -344,7 +344,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=15),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="padding=20", font_size=12),
                             SizedBox(height=5),
@@ -382,9 +382,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="shrink_wrap=True 时 ListView 高度 = 子内容高度；False（默认）时填满父容器约束", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
-                    Column(
+                    VBox(
                         children=[
                             Text(text="shrink_wrap=False（填满父容器）", font_size=12),
                             SizedBox(height=5),
@@ -414,7 +414,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=15),
-                    Column(
+                    VBox(
                         children=[
                             Text(text="shrink_wrap=True（包裹内容）", font_size=12),
                             SizedBox(height=5),
@@ -479,7 +479,7 @@ def create_demo_window():
             SizedBox(height=20),
             Text(text="水平方向同样支持全部滚动条模式", font_size=14, strong=True),
             SizedBox(height=8),
-            Row(
+            HBox(
                 children=[
                     _make_horizontal_mode_demo(ScrollbarMode.ALWAYS, "ALWAYS"),
                     SizedBox(width=15),
@@ -525,7 +525,7 @@ def create_demo_window():
                 border_radius=4,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     children=[
                         Text(text="鼠标操作", font_size=14, strong=True),
                         SizedBox(height=8),
@@ -569,7 +569,7 @@ def create_demo_window():
                 child=scroll_list,
             ),
             SizedBox(height=10),
-            Row(
+            HBox(
                 children=[
                     Button(text="jump_to(0)", size="small", on_click=lambda e: scroll_ctl.jump_to(0)),
                     SizedBox(width=8),
@@ -588,7 +588,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text='ListView(scrollbar_mode="never") + 独立 Scrollbar：手动同步 scroll_offset / max_scroll / viewport_size / content_size', color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Container(
                         width=360,
@@ -604,7 +604,7 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=10),
-            Row(
+            HBox(
                 children=[
                     Button(
                         text="独立滚动条：滚到 120",

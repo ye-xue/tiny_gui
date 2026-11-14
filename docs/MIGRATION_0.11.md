@@ -635,6 +635,9 @@ extra       # {"action": "sort"} 或 {"action": "filter"}
   Window/App/RouterView/Provider/For/Show/Switch/Match/Index/ErrorBoundary、
   AnimatedProps、Opacity/Transform/ClipRect/Visible/Disabled、MediaQuery/LayoutBuilder、
   Command/Shortcuts/Actions 保持架构与职责，不改名为 AntD Grid/Flex/Layout。
+
+> 0.12 起布局公共词汇改为向 Ant Design 收敛（`Row` / `Col` 栅格、`Flex`、`Space`），
+> `Row` / `Column` 更名 `HBox` / `VBox`；见 [MIGRATION_0.12.md](MIGRATION_0.12.md)。
 - **原生专用组件保留**：Console、Fullscreen、Chart、Svg、TimePanel、ContextMenu、
   ModalMask、SimpleLoading/DotLoading。
 

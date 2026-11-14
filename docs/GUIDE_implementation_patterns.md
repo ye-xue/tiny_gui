@@ -167,7 +167,7 @@ class Select(Component):
 
 ```python
 # ✅ 正确：on_mount 中创建生命周期副作用
-class CounterComponent(Column):
+class CounterComponent(VBox):
     def on_mount(self):
         self.create_effect(lambda: self._on_count_change())
 ```
@@ -185,7 +185,7 @@ class CounterComponent(Column):
 > 黄金规则：**Constraints go down. Sizes go up. Parent sets position.**
 > 完整布局教程见 [GUIDE_layout.md](GUIDE_layout.md)。
 
-### 5.1 单次布局（Row / Column）
+### 5.1 单次布局（HBox / VBox）
 
 ```
 ┌─ Phase 1: 测量（Measure）────────────────────────────┐
@@ -219,7 +219,7 @@ class CounterComponent(Column):
 
 | 分类 | 典型组件 | 布局策略 |
 |:---|:---|:---|
-| **Flex 容器** | Row, Column | 单次：测量 → flex 分配 → 定位 |
+| **Flex 容器** | HBox, VBox | 单次：测量 → flex 分配 → 定位 |
 | **约束传递** | Container, Padding | 减少约束 → 布局子组件 → 加回 margin/padding |
 | **叠加布局** | Stack | 统一约束 → 先布局非 Positioned → 再布局 Positioned；LOOSE 尺寸取子组件最大值，EXPAND 填满约束 |
 | **流式布局** | Wrap | 单阶段：测量子组件 → 分行 → 定位 |
@@ -242,7 +242,7 @@ class BoxConstraints:
 Window._on_paint()
   → window.layout(BoxConstraints.tight(window_w, window_h))
     → child.layout(child_constraints)
-      → Row.layout()                        ← Phase 1/2: 每个子组件 layout 一次
+      → HBox.layout()                        ← Phase 1/2: 每个子组件 layout 一次
       → child.set_bounds_internal(x,y,w,h)  ← Phase 3: 定位（尺寸 = layout 返回值）
     → update_absolute_position(force=True)
     → render()
@@ -282,7 +282,7 @@ def set_bounds_internal(self, offset_x, offset_y, width, height):
 
 子组件修改 `set_bounds_internal` 参数的后果：
 
-1. 父组件的布局计算失效（如 Row/Column 的对齐逻辑）；
+1. 父组件的布局计算失效（如 HBox/VBox 的对齐逻辑）；
 2. 组件无法被 SizedBox 等容器强制约束；
 3. 嵌套布局中的尺寸不一致。
 
@@ -1107,14 +1107,14 @@ rel_x = event.mouse.x - self.offset_x
 | `on_change` | Input, Checkbox, Radio, Switch, Select, Slider, Rate | 值变化回调，`None` |
 | `on_close` | Tag, Alert, Drawer | 关闭/取消请求回调（接收 Event），`None`；Modal 用 `on_cancel`，开合完成用 `after_open_change` |
 | `child` | Badge, Card, CollapseItem, Spin, Modal, ModalMask, Drawer, Container | 单子组件 |
-| `children` | Row, Column, Wrap, Stack | 多子组件 |
+| `children` | HBox, VBox, Wrap, Stack | 多子组件 |
 | `items` | Collapse, Timeline, Menu, Tabs, Steps, Breadcrumb | 数据列表；Carousel 用 `children`、Table 用 `columns` / `data_source`、Tree 用 `tree_data` |
 
 ### Layer 3：组件私有参数（子类独有）
 
 | 类别 | 示例参数 | 适用组件 |
 | :--- | :--- | :--- |
-| 布局私有 | `padding`, `spacing`, `margin`, `main_axis_align`, `cross_axis_align`, `alignment` | Row, Column, Container, Stack |
+| 布局私有 | `padding`, `spacing`, `margin`, `main_axis_align`, `cross_axis_align`, `alignment` | HBox, VBox, Container, Stack |
 | 内容私有 | `text`, `placeholder`, `checked`, `value`, `max_length`, `type` | Button, Text, Input, Checkbox, Radio, Switch |
 | 外观私有 | `variant`, `shape`, `strong`, `wrap`, `closable`, `dot`, `size` | Button, Text, Tag, Badge, Avatar |
 
@@ -2029,7 +2029,7 @@ def render(self, context):
 ### 适用范围
 
 叶子组件（Button / Text / Icon / Image / Avatar / Tag / Progress / Divider / Switch /
-Slider / Rate / Radio / Checkbox / Select / Transfer / Input）、布局组件（Column / Row /
+Slider / Rate / Radio / Checkbox / Select / Transfer / Input）、布局组件（VBox / HBox /
 ListView / Wrap / Stack / GridView / Align / Padding / Center / SizedBox / Flexible /
 Scrollbar / Splitter）、显示组件（Card / Badge / Collapse / Carousel / Tree / Table / Timeline）、
 反馈组件（Tooltip / Popover / Alert / Loading / Notification / Drawer / Console）、
@@ -2364,9 +2364,9 @@ from tiny_gui.ui import ButtonType, ComponentSize
 | 通知位置 | `NotificationPosition` | `topRight` / `topLeft` / `bottomRight` / `bottomLeft` | Notification |
 | 消息位置 | `MessagePosition` | `TOP`, `BOTTOM` | Message |
 | 输入类型 | `InputType` | `TEXT`, `PASSWORD`, `TEXTAREA` | Input |
-| 主轴对齐 | `MainAxisAlignment` | `START`, `CENTER`, `END`, `SPACE_BETWEEN`, `SPACE_AROUND`, `SPACE_EVENLY` | Row, Column |
-| 交叉轴对齐 | `CrossAxisAlignment` | `START`, `CENTER`, `END`, `STRETCH` | Row, Column, Wrap |
-| 主轴尺寸 | `MainAxisSize` | `MIN`, `MAX` | Row, Column |
+| 主轴对齐 | `MainAxisAlignment` | `START`, `CENTER`, `END`, `SPACE_BETWEEN`, `SPACE_AROUND`, `SPACE_EVENLY` | HBox, VBox |
+| 交叉轴对齐 | `CrossAxisAlignment` | `START`, `CENTER`, `END`, `STRETCH` | HBox, VBox, Wrap |
+| 主轴尺寸 | `MainAxisSize` | `MIN`, `MAX` | HBox, VBox |
 | Stack 适配 | `StackFit` | `LOOSE`, `EXPAND` | Stack |
 | Stack 对齐 | `StackAlignment` | 九宫格方向 | Stack |
 | Wrap 对齐 | `WrapAlignment` | `START`, `CENTER`, `END`, `SPACE_BETWEEN`, `SPACE_AROUND`, `SPACE_EVENLY` | Wrap |

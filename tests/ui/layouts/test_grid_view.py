@@ -13,14 +13,13 @@ GridView 网格布局组件独立测试
 9. 主轴对齐不支持的值报错
 10. get_preferred_size
 11. 边界条件：0列、单行、单列、大量子组件
-12. 嵌套 Container + Column 在 inf max_height 下高度正常（回归测试）
+12. 嵌套 Container + VBox 在 inf max_height 下高度正常（回归测试）
 """
 
 import pytest
 
 from tiny_gui.ui import (
     BoxConstraints,
-    Column,
     Component,
     Container,
     CrossAxisAlignment,
@@ -28,6 +27,7 @@ from tiny_gui.ui import (
     MainAxisAlignment,
     SizedBox,
     Text,
+    VBox,
 )
 
 
@@ -381,13 +381,13 @@ class TestGridViewCrossAxisAlignmentStretch:
 
 
 class TestGridViewCardHeightWithInf:
-    """测试嵌套 Container (padding + Column) 在 inf max_height 下不会
+    """测试嵌套 Container (padding + VBox) 在 inf max_height 下不会
     被 GridView 钳位 ~10000px 导致卡片过高（回归测试）"""
 
     def _make_card(self, title="card"):
         return Container(
             padding=10,
-            child=Column(
+            child=VBox(
                 children=[
                     SizedBox(height=5),
                     Text(text=title, font_size=14),
@@ -425,8 +425,8 @@ def cell_width(child, gv, available):
 class TestGridViewPositionSync:
     """回归测试：GridView 重新定位子组件后，孙组件的绝对位置可能过期。
 
-    Bug：当 GridView 在布局中改变子组件（Column）的 offset 时，
-    Column 的孙组件（box1/box2）会基于 Column 的旧位置计算绝对坐标，
+    Bug：当 GridView 在布局中改变子组件（VBox）的 offset 时，
+    VBox 的孙组件（box1/box2）会基于 VBox 的旧位置计算绝对坐标，
     因为 child.layout() 先于 child.set_bounds_internal() 执行。
     首帧后 root._position_dirty 为 False，update_absolute_position()
     不带 force=True 时会在 root 处提前返回，无法到达过期的孙组件。
@@ -443,7 +443,7 @@ class TestGridViewPositionSync:
     def _build_tree(columns=2):
         box1 = _FixedChild(100, 60, "box1")
         box2 = _FixedChild(100, 60, "box2")
-        col = Column(
+        col = VBox(
             children=[box1, box2],
             spacing=0,
             cross_axis_align="start",

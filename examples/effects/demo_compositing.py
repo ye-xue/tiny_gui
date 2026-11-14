@@ -11,7 +11,7 @@ Opacity / Transform / ClipRect 静态效果包装器演示
 """
 
 from tiny_gui.core import Color, Font, Rect, create_memo, create_signal
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window
 from tiny_gui.ui.effects import ClipRect, Opacity, Transform
 
 
@@ -20,7 +20,7 @@ def _hex_color(hex_str: str) -> Color:
     return Color.from_rgb(int(hex_str[0:2], 16), int(hex_str[2:4], 16), int(hex_str[4:6], 16))
 
 
-class _ColorBox(Column):
+class _ColorBox(VBox):
     """带颜色背景和文字标签的色块，用作效果组件的子组件。"""
 
     def __init__(self, color, text, width=110, height=44, font_size=12):
@@ -71,7 +71,7 @@ def create_demo_window():
         # Transform.rotation 是普通实例属性（非 property），赋值不触发重绘，需手动请求
         transform_box.request_repaint()
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="静态效果包装器演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -82,7 +82,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="对子组件应用统一透明度（0.0 完全透明 ~ 1.0 完全不透明）", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Opacity(opacity=0.25, child=_ColorBox("#409eff", "0.25")),
                     SizedBox(width=10),
@@ -94,7 +94,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="降低透明度", on_click=lambda e: adjust_opacity(-0.1)),
                     SizedBox(width=10),
@@ -111,7 +111,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="平移 / 旋转 / 缩放，变换原点为组件中心", color="info", font_size=12),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Transform(dx=15, dy=8, child=_ColorBox("#67c23a", "Translate")),
                     SizedBox(width=20),
@@ -121,7 +121,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=15),
-            Row(
+            HBox(
                 children=[
                     Button(text="旋转 -15°", on_click=lambda e: spin(-15)),
                     SizedBox(width=10),
@@ -140,7 +140,7 @@ def create_demo_window():
                 width=320,
                 height=70,
                 child=ClipRect(
-                    child=Column(
+                    child=VBox(
                         children=[
                             Text(text="第 1 行 - 在裁剪区内", type="success", font_size=14),
                             SizedBox(height=4),

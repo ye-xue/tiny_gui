@@ -10,7 +10,7 @@
 import pytest
 
 from tiny_gui.core import Router
-from tiny_gui.ui import Column, RouterView, Text, Window
+from tiny_gui.ui import RouterView, Text, VBox, Window
 from tiny_gui.ui.enums import MessageType
 
 
@@ -306,8 +306,8 @@ class TestRouteSwitch:
     def test_window_level_message_survives_route_change(self, headless_runner):
         router = Router(
             routes=[
-                {"path": "/a", "component": lambda: Column(children=[Text("A")])},
-                {"path": "/b", "component": lambda: Column(children=[Text("B")])},
+                {"path": "/a", "component": lambda: VBox(children=[Text("A")])},
+                {"path": "/b", "component": lambda: VBox(children=[Text("B")])},
             ],
             initial="/a",
         )

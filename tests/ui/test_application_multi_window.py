@@ -12,7 +12,7 @@
 
 import pytest
 
-from tiny_gui import App, Column, Text, Window
+from tiny_gui import App, Text, VBox, Window
 from tiny_gui.core import get_active_window
 from tiny_gui.platform.headless import HeadlessAppRunner, HeadlessMessageLoop, HeadlessRunner
 
@@ -27,7 +27,7 @@ def _attach_window(app, title):
         title=title,
         width=240,
         height=160,
-        child=Column(children=[Text(title)]),
+        child=VBox(children=[Text(title)]),
     )
     runner = HeadlessRunner(win)
     runner.setup()

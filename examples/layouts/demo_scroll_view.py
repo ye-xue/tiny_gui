@@ -16,15 +16,15 @@ from tiny_gui.core import Color, create_signal
 from tiny_gui.ui import (
     Button,
     Center,
-    Column,
     Container,
-    Row,
+    HBox,
     ScrollbarMode,
     ScrollController,
     ScrollDirection,
     ScrollView,
     SizedBox,
     Text,
+    VBox,
     Window,
 )
 
@@ -42,7 +42,7 @@ def _block(text, color, width=None, height=40):
 
 
 def _mode_demo(mode, title):
-    return Column(
+    return VBox(
         children=[
             Text(text=title, font_size=12),
             SizedBox(height=6),
@@ -56,7 +56,7 @@ def _mode_demo(mode, title):
                 child=ScrollView(
                     padding=8,
                     scrollbar_mode=mode,
-                    child=Column(
+                    child=VBox(
                         children=[_block(f"行 {i + 1}", PALETTE[i % len(PALETTE)], height=32) for i in range(10)],
                         spacing=6,
                     ),
@@ -73,14 +73,14 @@ def create_demo_window():
     controller = ScrollController()
     controller.on_scroll(lambda offset: set_status(f"ScrollController 收到 offset = {offset:.0f}"))
 
-    # ===== 1. 页面内容：远超窗口高度的 Column =====
-    long_rows = Column(
+    # ===== 1. 页面内容：远超窗口高度的 VBox =====
+    long_rows = VBox(
         children=[_block(f"页面内容第 {i + 1} 行", PALETTE[i % len(PALETTE)], height=36) for i in range(14)],
         spacing=6,
     )
 
-    # ===== 2. 水平滚动：超宽 Row =====
-    wide_cards = Row(
+    # ===== 2. 水平滚动：超宽 HBox =====
+    wide_cards = HBox(
         children=[_block(f"卡片 {i + 1}", PALETTE[i % len(PALETTE)], width=120, height=80) for i in range(12)],
         spacing=10,
     )
@@ -111,7 +111,7 @@ def create_demo_window():
         ),
     )
 
-    content = Column(
+    content = VBox(
         children=[
             Text(text="ScrollView 单子滚动视口", font_size=24, strong=True),
             SizedBox(height=6),
@@ -163,7 +163,7 @@ def create_demo_window():
             SizedBox(height=6),
             Text(text="overlay 滚动条：覆盖在内容上，不挤占布局空间", color="info", font_size=12),
             SizedBox(height=12),
-            Row(
+            HBox(
                 children=[
                     _mode_demo(ScrollbarMode.ALWAYS, "ALWAYS 始终显示"),
                     SizedBox(width=16),
@@ -178,7 +178,7 @@ def create_demo_window():
             SizedBox(height=6),
             Text(text="jump_to / scroll_to_start / scroll_to_end / on_scroll", color="info", font_size=12),
             SizedBox(height=12),
-            Row(
+            HBox(
                 children=[
                     Button(text="回顶部", size="small", on_click=lambda e: controller.jump_to(0)),
                     SizedBox(width=8),
@@ -206,7 +206,7 @@ def create_demo_window():
                 border_radius=4,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=Column(
+                child=VBox(
                     children=[
                         Text(text="• 视口填满父约束的有限轴；主轴无界时收缩为内容尺寸", font_size=12),
                         SizedBox(height=4),
