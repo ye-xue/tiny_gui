@@ -90,6 +90,23 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+            Text(text="6  清空按钮（allow_clear）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="有值时 hover / 展开面板显示清空按钮；点击写回空字符串并触发 on_change", color="info", font_size=12),
+            SizedBox(height=15),
+            VBox(
+                children=[
+                    Text(text="allow_clear=True（默认）"),
+                    SizedBox(height=8),
+                    DatePicker(value="2024-06-15", allow_clear=True),
+                    SizedBox(height=15),
+                    Text(text="allow_clear=False"),
+                    SizedBox(height=8),
+                    DatePicker(value="2024-06-15", allow_clear=False),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -116,6 +133,7 @@ if __name__ == "__main__":
     print("  3. 自定义占位文本")
     print("  4. 实际应用场景")
     print("  5. 禁用状态 - 不可点击选择")
+    print("  6. 清空按钮 - allow_clear")
     print()
     print("=" * 70)
     print()

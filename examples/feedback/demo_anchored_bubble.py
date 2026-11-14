@@ -149,6 +149,24 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=15),
+            Text(text="多触发方式：trigger 接受单值或序列（hover / click / focus 任意组合）", color="info", font_size=12),
+            SizedBox(height=10),
+            HBox(
+                children=[
+                    Tooltip(
+                        title="hover 或 click 都能显示",
+                        trigger=["hover", "click"],
+                        child=Button(type='primary', variant='filled', text="hover + click"),
+                    ),
+                    SizedBox(width=15),
+                    Tooltip(
+                        title="获得焦点或悬停时显示",
+                        trigger=["hover", "focus"],
+                        child=Button(type='primary', variant='filled', text="hover + focus"),
+                    ),
+                ]
+            ),
+            SizedBox(height=15),
             Container(
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),

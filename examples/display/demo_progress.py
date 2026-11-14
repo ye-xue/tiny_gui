@@ -123,6 +123,27 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            Text(text="7  Dashboard 与 format", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="type='dashboard' 缺口圆环；format 自定义文案，line/circle/dashboard 通用", color="info", font_size=12),
+            SizedBox(height=15),
+            HBox(
+                children=[
+                    Progress(percent=70, type="dashboard", show_info=True),
+                    SizedBox(width=20),
+                    Progress(
+                        percent=45,
+                        type="dashboard",
+                        status="success",
+                        format=lambda p: f"{p:.0f} 分",
+                    ),
+                    SizedBox(width=20),
+                    Progress(percent=60, type="circle", format=lambda p: f"{p:.0f} 分"),
+                    SizedBox(width=20),
+                    Progress(percent=80, format=lambda p: "进行中"),
+                ]
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -130,7 +151,7 @@ def create_demo_window():
     window = Window(
         title="Progress 进度条组件完整演示",
         width=800,
-        height=1000,
+        height=1100,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -150,6 +171,7 @@ if __name__ == "__main__":
     print("  4. 自定义颜色")
     print("  5. 环形进度条")
     print("  6. 环形进度条 - 尺寸和颜色")
+    print("  7. Dashboard 与 format 自定义文案")
     print()
     print("=" * 70)
     print()

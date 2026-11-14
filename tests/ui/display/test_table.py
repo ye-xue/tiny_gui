@@ -9,7 +9,6 @@ from tiny_gui.ui.display.virtual_table import Table, TableColumn
 from tiny_gui.ui.enums import (
     TableCellType,
     TableColumnAlign,
-    TableSelectMode,
     TableWidthMode,
 )
 
@@ -77,7 +76,9 @@ class TestTable:
         t = self._make_table()
         assert t.frozen_col_count == 0
         assert t.width_mode == TableWidthMode.FIXED
-        assert t.select_mode == TableSelectMode.NONE
+        assert t.row_selection is None
+        assert t.bordered is False
+        assert t.stripe is False
 
     def test_frozen_col_count(self):
         t = self._make_table(frozen_col_count=1)
@@ -91,11 +92,27 @@ class TestTable:
         t.width_mode = TableWidthMode.AUTO
         assert t.width_mode == TableWidthMode.AUTO
 
-    def test_select_mode(self):
-        t = self._make_table(select_mode="row")
-        assert t.select_mode == TableSelectMode.ROW
-        t.select_mode = TableSelectMode.MULTI_ROW
-        assert t.select_mode == TableSelectMode.MULTI_ROW
+    def test_row_selection_config(self):
+        t = self._make_table(row_selection={"type": "checkbox"})
+        assert t.row_selection is not None
+        assert t.row_selection.type == "checkbox"
+        assert len(t.columns) == 3
+        assert t._columns[0].key == t._SELECTION_COLUMN_KEY
+        t.row_selection = {"type": "radio", "column_width": 60}
+        assert t.row_selection.type == "radio"
+        assert t._columns[0].width == 60
+        t.row_selection = None
+        assert t.row_selection is None
+        assert len(t._columns) == 3
+
+    def test_old_params_removed(self):
+        for kwargs in ({"select_mode": "row"}, {"on_select": lambda info: None}, {"border": True}):
+            try:
+                Table(columns=[TableColumn(data_index="a", title="A")], data_source=[], **kwargs)
+            except (ValueError, TypeError):
+                pass
+            else:  # pragma: no cover
+                raise AssertionError(f"旧参数 {sorted(kwargs)} 应报错")
 
     def test_layout(self):
         t = self._make_table()
@@ -114,17 +131,18 @@ class TestTable:
         t.set_cell_value(1, 0, "赵六")
         assert t.get_cell_value(1, 0) == "赵六"
 
-    def test_select_cell(self):
-        t = self._make_table(select_mode=TableSelectMode.CELL)
+    def test_select_row(self):
+        t = self._make_table(row_selection={"type": "checkbox"})
         t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 1)
-        cells = t.get_selected_cells()
-        assert (0, 1) in cells
+        t.select_row(0)
+        assert t.get_selected_rows() == [0]
+        t.deselect_row(0)
+        assert t.get_selected_rows() == []
 
     def test_clear_selected(self):
-        t = self._make_table(select_mode=TableSelectMode.ROW)
+        t = self._make_table(row_selection={"type": "checkbox"})
         t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)
+        t.select_row(0)
         t.clear_selected()
         assert len(t.get_selected_rows()) == 0
 
@@ -183,10 +201,10 @@ class TestTable:
         assert abs(total - 500) < 1
 
     def test_get_selected_rows(self):
-        t = self._make_table(select_mode=TableSelectMode.MULTI_ROW)
+        t = self._make_table(row_selection={"type": "checkbox"})
         t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)
-        t.select_cell(1, 0)
+        t.select_row(0)
+        t.select_row(1)
         rows = t.get_selected_rows()
         assert 0 in rows
         assert 1 in rows
@@ -386,11 +404,11 @@ class TestTable:
         source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
-        t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
+        t = self._make_table(row_key="id", row_selection={"type": "checkbox"})
         t.data_source = source
         t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)  # 选中 id='1'
-        t.select_cell(1, 0)  # 选中 id='2'
+        t.select_row(0)  # 选中 id='1'
+        t.select_row(1)  # 选中 id='2'
         assert len(t.get_select_keys()) == 2
 
         set_source([r for r in source() if r != {"id": "1", "name": "张三", "score": "85"}])
@@ -412,10 +430,10 @@ class TestTable:
 
     def test_get_select_records(self):
         """get_select_records 获取选中记录"""
-        t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
+        t = self._make_table(row_key="id", row_selection={"type": "checkbox"})
         t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)
-        t.select_cell(2, 0)
+        t.select_row(0)
+        t.select_row(2)
         records = t.get_select_records()
         assert len(records) == 2
         ids = [r["id"] for r in records]
@@ -424,9 +442,9 @@ class TestTable:
 
     def test_get_select_keys(self):
         """get_select_keys 获取选中键"""
-        t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
+        t = self._make_table(row_key="id", row_selection={"type": "checkbox"})
         t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)
+        t.select_row(0)
         keys = t.get_select_keys()
         assert "1" in keys
 
@@ -476,11 +494,11 @@ class TestTable:
                 {"id": "3", "name": "王五", "score": "78"},
             ]
         )
-        t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
+        t = self._make_table(row_key="id", row_selection={"type": "checkbox"})
         t.data_source = source
         t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)  # 选中 id='1'
-        t.select_cell(1, 0)  # 选中 id='2'
+        t.select_row(0)  # 选中 id='1'
+        t.select_row(1)  # 选中 id='2'
         assert len(t.get_select_keys()) == 2
         # 数据源删除 id='1'
         set_source([r for r in source() if r != {"id": "1", "name": "张三", "score": "85"}])
@@ -956,33 +974,45 @@ class TestTableExtras:
 
     def test_mouse_down_on_header_toggles_sort(self):
         """点击表头应触发排序"""
-        t = self._make_table(select_mode=TableSelectMode.CELL)
+        t = self._make_table()
         # 表头高度约 44，点击第一列表头中心
         evt = self._make_mouse_event(x=50, y=22)
         t._handle_mouse_down(evt)
         assert len(t.sort_state) == 1, "点击表头应触发排序"
         assert t.sort_state[0]["field"] == "c0"
 
-    def test_mouse_down_on_row_selects_cell(self):
-        """点击数据行应选中单元格（CELL 模式）"""
-        t = self._make_table(select_mode=TableSelectMode.CELL)
-        # 第一行数据 y ≈ header_height + row_height/2 ≈ 44 + 20 = 64
-        evt = self._make_mouse_event(x=50, y=64)
+    def test_mouse_down_on_selection_column_selects_row(self):
+        """点击选择列单元格应切换行选择"""
+        t = self._make_table(row_selection={"type": "checkbox"})
+        evt = self._make_mouse_event(x=20, y=64)
         t._handle_mouse_down(evt)
-        cells = t.get_selected_cells()
-        assert len(cells) >= 1, "点击数据行应选中单元格"
+        assert t.get_selected_rows() == [0]
+        t._handle_mouse_down(self._make_mouse_event(x=20, y=64))
+        assert t.get_selected_rows() == []
 
-    def test_mouse_down_on_row_selects_row(self):
-        """点击数据行应选中行（ROW 模式）"""
-        t = self._make_table(select_mode=TableSelectMode.ROW)
-        evt = self._make_mouse_event(x=50, y=64)
+    def test_mouse_down_on_data_cell_does_not_select(self):
+        """未点击选择列时点击数据单元格不改变行选择（AntD 行为）"""
+        t = self._make_table(row_selection={"type": "checkbox"})
+        evt = self._make_mouse_event(x=100, y=64)
         t._handle_mouse_down(evt)
-        rows = t.get_selected_rows()
-        assert len(rows) >= 1, "点击数据行应选中行"
+        assert t.get_selected_rows() == []
+
+    def test_header_select_all_and_partial(self):
+        t = self._make_table(row_selection={"type": "checkbox"})
+        assert t._selection_check_state() == "none"
+        t._toggle_select_all()
+        assert t.get_selected_rows() == list(range(20))
+        assert t._selection_check_state() == "all"
+        t.deselect_row(1)
+        assert t._selection_check_state() == "partial"
+        t.select_row(1)
+        assert t._selection_check_state() == "all"
+        t._toggle_select_all()
+        assert t.get_selected_rows() == []
 
     def test_double_click_does_not_throw(self):
         """双击数据单元格不应抛异常"""
-        t = self._make_table(select_mode=TableSelectMode.CELL)
+        t = self._make_table()
         evt = self._make_mouse_event(x=50, y=64, click_count=2)
         t._handle_double_click(evt)
         # 编辑模式可能因列类型/可编辑性而未启用，但不应抛异常
@@ -1010,8 +1040,8 @@ class TestTableExtras:
 
     def test_key_down_navigation_arrow_down(self):
         """方向键 Down 应移动焦点行（CELL 模式）"""
-        t = self._make_table(select_mode=TableSelectMode.CELL)
-        t.select_cell(0, 0)
+        t = self._make_table()
+        t.select_row(0)
         # 确保 focused_cell 已设置
         t._focused_cell = (0, 0)
 
@@ -1040,7 +1070,7 @@ class TestTableExtras:
 
     def test_right_click_without_window_is_noop(self):
         """未挂载时没有浮层宿主，右键不打开菜单也不抛异常"""
-        t = self._make_table(select_mode=TableSelectMode.CELL)
+        t = self._make_table()
         evt = self._make_mouse_event(x=50, y=64, button="right")
         t._handle_right_click(evt)
         assert t._context_menu is None
@@ -1049,7 +1079,7 @@ class TestTableExtras:
         """右键通过 window.context_menu 打开统一菜单（点锚定到请求位置）"""
         from tiny_gui.ui import ContextMenu, Window
 
-        t = self._make_table(select_mode=TableSelectMode.CELL)
+        t = self._make_table()
         window = Window(title="T", width=500, height=300, child=t)
         runner = headless_runner(window)
         runner.pump_frame()
@@ -1191,7 +1221,7 @@ class TestTableEditIntegration:
     def _make_editable_table(self, rows=5, cols=2):
         columns = [TableColumn(data_index=f"c{i}", title=f"列{i}", width=100) for i in range(cols)]
         data = [{f"c{i}": f"v{j}{i}" for i in range(cols)} for j in range(rows)]
-        t = Table(columns=columns, data_source=data, select_mode=TableSelectMode.CELL, row_key=None)
+        t = Table(columns=columns, data_source=data, row_key=None)
         t.layout(BoxConstraints.tight(400, 300))
         return t
 
@@ -1433,3 +1463,87 @@ class TestScrollbarFlicker:
         # 高度 = 844 + 8 = 852, viewport_body = 852 - 44 - 8 = 800 = body → 无 v-scrollbar
         assert t.max_scroll == 0
         assert t.height == 852
+
+
+class TestTableRowSelectionColumn:
+    def _render_table(self, **kwargs):
+        columns = [
+            TableColumn(data_index="id", title="ID", width=60),
+            TableColumn(data_index="name", title="姓名", width=100),
+        ]
+        data = [{"id": "1", "name": "a"}, {"id": "2", "name": "b"}]
+        t = Table(columns=columns, data_source=data, row_key="id", **kwargs)
+        t.layout(BoxConstraints.tight(300, 200))
+        ctx = SpyContext()
+        t.render(ctx)
+        return t, ctx
+
+    def test_selection_column_default_width_and_header(self):
+        t, ctx = self._render_table(row_selection={"type": "checkbox"})
+        assert t._columns[0].key == t._SELECTION_COLUMN_KEY
+        assert t._columns[0].width == 48
+        widths = t._get_col_widths(300)
+        assert widths[0] == 48
+        # 渲染不抛异常且绘制了复选框
+        assert any(call["method"] in ("draw_rectangle", "draw_line") for call in ctx.calls)
+
+    def test_radio_type_uses_radio_cell(self):
+        t, ctx = self._render_table(row_selection={"type": "radio"})
+        assert t._columns[0].cell_type == TableCellType.RADIO
+        t.select_row(0)
+        assert t.get_selected_rows() == [0]
+
+    def test_click_header_select_all_with_pagination(self):
+        columns = [TableColumn(data_index="id", title="ID", width=60)]
+        data = [{"id": str(i)} for i in range(5)]
+        t = Table(
+            columns=columns,
+            data_source=data,
+            row_key="id",
+            row_selection={"type": "checkbox"},
+            pagination={"page_size": 2, "current": 1},
+        )
+        t.layout(BoxConstraints.tight(300, 200))
+        # 第一页两行全选不应选中第二页的行
+        t._toggle_select_all()
+        keys = set(t.get_select_keys())
+        assert keys == {"0", "1"}
+        t.pagination = {"page_size": 2, "current": 2}
+        t._toggle_select_all()
+        assert set(t.get_select_keys()) == {"0", "1", "2", "3"}
+        assert t._selection_check_state() == "all"
+
+    def test_row_selection_dict_validates(self):
+        for bad in (
+            {"type": "nonsense"},
+            {"type": "checkbox", "column_width": 0},
+            {"type": "checkbox", "unknown": 1},
+            {"type": "checkbox", "on_change": 1},
+        ):
+            try:
+                Table(columns=[TableColumn(data_index="a", title="A")], data_source=[], row_selection=bad)
+            except (ValueError, TypeError):
+                pass
+            else:  # pragma: no cover
+                raise AssertionError(f"非法 row_selection {bad} 应报错")
+
+    def test_controlled_update_via_property(self):
+        columns = [TableColumn(data_index="id", title="ID", width=60)]
+        data = [{"id": "1"}, {"id": "2"}]
+        t = Table(
+            columns=columns,
+            data_source=data,
+            row_key="id",
+            row_selection={"type": "checkbox", "selected_row_keys": ["1"]},
+        )
+        t.layout(BoxConstraints.tight(300, 200))
+        assert t.get_selected_rows() == [0]
+        t.row_selection = {"type": "checkbox", "selected_row_keys": ["2"]}
+        assert t.get_selected_rows() == [1]
+
+    def test_bordered_default_and_toggle(self):
+        t = Table(columns=[TableColumn(data_index="a", title="A")], data_source=[])
+        assert t.bordered is False
+        t.bordered = True
+        assert t.bordered is True
+        assert t._border is True

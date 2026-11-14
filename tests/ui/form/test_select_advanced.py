@@ -1,7 +1,7 @@
 """Select 分组 / 远程搜索 / 自定义渲染 / 受控 open 测试。"""
 
 from tiny_gui.platform.headless import HeadlessRunner
-from tiny_gui.ui import Select, SelectOption, Text, Window
+from tiny_gui.ui import Select, SelectOption, SelectOptionGroup, Text, Window
 
 
 def _mount(select, width=420, height=320):
@@ -14,10 +14,14 @@ def _mount(select, width=420, height=320):
 
 def _grouped():
     return [
-        SelectOption("苹果", "apple", group="水果"),
-        SelectOption("香蕉", "banana", group="水果"),
-        SelectOption("白菜", "cabbage", group="蔬菜"),
-        SelectOption("萝卜", "radish", group="蔬菜"),
+        {"label": "水果", "options": [
+            SelectOption("苹果", "apple"),
+            SelectOption("香蕉", "banana"),
+        ]},
+        SelectOptionGroup("蔬菜", [
+            SelectOption("白菜", "cabbage"),
+            SelectOption("萝卜", "radish"),
+        ]),
     ]
 
 
@@ -58,7 +62,7 @@ class TestSelectGrouping:
         finally:
             runner.teardown()
 
-    def test_search_hides_group_headers(self):
+    def test_search_keeps_matching_group_header_and_hides_empty_group(self):
         select = Select(options=_grouped(), show_search=True)
         _, runner = _mount(select)
         try:
@@ -67,10 +71,30 @@ class TestSelectGrouping:
             select._filter_input.on_change("苹")
             runner.pump_frame()
             visible = select._get_visible_options()
-            assert [opt.label for opt in visible] == ["苹果"]
-            assert all(not opt.group_header for opt in visible)
+            assert [opt.label for opt in visible] == ["水果", "苹果"]
+            assert visible[0].group_header is True
         finally:
             runner.teardown()
+
+    def test_empty_group_not_rendered(self):
+        select = Select(options=[{"label": "空组", "options": []}, SelectOption("A", "a")])
+        assert [opt.label for opt in select.options] == ["A"]
+
+    def test_nested_group_rejected(self):
+        try:
+            Select(options=[{"label": "外层", "options": [{"label": "内层", "options": []}]}])
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("嵌套分组应抛 ValueError")
+
+    def test_old_group_field_rejected(self):
+        try:
+            Select(options=[{"label": "A", "value": "a", "group": "G"}])
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("SelectOption group 字段已移除，应抛 ValueError")
 
 
 class TestSelectSearch:
@@ -116,7 +140,7 @@ class TestSelectRenderOption:
         select = Select(
             options=[SelectOption("alpha", "alpha"), SelectOption("beta", "beta")],
             value="alpha",
-            render_option=lambda option, selected: Text(text=f"{'*' if selected else ''}{option.label}"),
+            option_render=lambda option, selected: Text(text=f"{'*' if selected else ''}{option.label}"),
         )
         _, runner = _mount(select)
         try:
@@ -129,7 +153,7 @@ class TestSelectRenderOption:
             runner.teardown()
 
     def test_custom_render_fallback_on_none(self):
-        select = Select(options=[SelectOption("alpha", "alpha")], render_option=lambda option, selected: None)
+        select = Select(options=[SelectOption("alpha", "alpha")], option_render=lambda option, selected: None)
         _, runner = _mount(select)
         try:
             select._open_dropdown()
@@ -171,5 +195,37 @@ class TestSelectControlledOpen:
             assert select._dropdown_open is True
             select.open = False
             assert select._dropdown_open is False
+        finally:
+            runner.teardown()
+
+
+class TestSelectGroupedModes:
+    def test_grouped_multiple_mode_selection(self):
+        select = Select(options=_grouped(), mode="multiple", value=["apple"])
+        assert select.value == ["apple"]
+        select.value = ["apple", "cabbage"]
+        assert select.value == ["apple", "cabbage"]
+        # 组标题不进入值集合
+        assert all(not opt.group_header for opt in select._options if opt.value in select.value)
+
+    def test_grouped_tags_mode(self):
+        select = Select(options=_grouped(), mode="tags", value=["apple"])
+        assert select.value == ["apple"]
+
+    def test_grouped_option_render_only_for_leaves(self):
+        calls = []
+
+        def render(option, selected):
+            calls.append((option.label, selected))
+            return Text(option.label.upper())
+
+        select = Select(options=_grouped(), option_render=render)
+        _, runner = _mount(select)
+        try:
+            select._open_dropdown()
+            runner.pump_frame()
+            labels = [label for label, _ in calls]
+            assert "水果" not in labels
+            assert "苹果" in labels
         finally:
             runner.teardown()

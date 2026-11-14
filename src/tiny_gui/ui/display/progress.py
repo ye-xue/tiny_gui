@@ -3,7 +3,7 @@ Progress 进度条组件
 操作进度反馈，支持线性和环形两种模式
 """
 
-from typing import Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
@@ -22,13 +22,15 @@ class Progress(Component):
     特性：
     - 支持线性进度条（默认）
     - 支持环形进度条
+    - 支持仪表盘（dashboard，缺口圆环）
     - 支持不确定进度（动画）
     - 支持自定义颜色
-    - 支持显示百分比文字
+    - 支持 format 自定义文案
 
     用法：
         progress = Progress(percent=60)
         progress = Progress(percent=80, type="circle")
+        progress = Progress(percent=75, type="dashboard", format=lambda p: f"{p:.1f}%")
         progress = Progress(indeterminate=True)
     """
 
@@ -44,9 +46,23 @@ class Progress(Component):
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
     status = reactive_attr(default=ProgressStatus.NORMAL, invalidates="repaint", enum=ProgressStatus)
 
-    # percent/indeterminate 保留手写 property：percent 钳制 0~100；圆形不确定组合明确拒绝
+    # percent/indeterminate/format 保留手写 property：
+    # percent 钳制 0~100；圆形不确定组合明确拒绝；format 需要可调用校验
     _percent: float
     _indeterminate: bool
+    _format: Optional[Callable[[float], str]]
+
+    @property
+    def format(self) -> Optional[Callable[[float], str]]:
+        """自定义文案回调 ``fn(percent) -> str``（None 使用默认百分比）。"""
+        return self._format
+
+    @format.setter
+    def format(self, value: Optional[Callable[[float], str]]):
+        if value is not None and not callable(value):
+            raise ValueError(f"Progress.format 只接受可调用对象或 None，收到 {type(value).__name__}")
+        self._format = value
+        self.request_repaint()
 
     @property
     def percent(self) -> float:
@@ -69,8 +85,8 @@ class Progress(Component):
     @indeterminate.setter
     def indeterminate(self, value: bool):
         value = bool(value)
-        if value and self.type is ProgressType.CIRCLE:
-            raise ValueError("Progress 不支持 type=circle 与 indeterminate=True 的组合")
+        if value and self.type in (ProgressType.CIRCLE, ProgressType.DASHBOARD):
+            raise ValueError("Progress 不支持环形/仪表盘与 indeterminate=True 的组合")
         if self._indeterminate == value:
             return
         self._indeterminate = value
@@ -92,27 +108,30 @@ class Progress(Component):
         circle_size: Optional[int] = None,
         font_size: Optional[int] = None,
         status: Union[ProgressStatus, str] = ProgressStatus.NORMAL,
+        format: Optional[Callable[[float], str]] = None,
         **kwargs,
     ):
         """
         Args:
             percent: 进度百分比（0–100）
-            type: 形态（line/circle）
-            indeterminate: 是否为不确定进度模式（仅线性；圆形不支持）
-            show_info: 是否显示百分比文字
+            type: 形态（line/circle/dashboard）
+            indeterminate: 是否为不确定进度模式（仅线性；环形/仪表盘不支持）
+            show_info: 是否显示进度文案
             stroke_color: 进度条颜色（None 时使用主题主色）
             rail_color: 轨道颜色（None 时使用主题 fill_secondary）
-            stroke_width: 环形进度条的线条宽度（None 自动计算）
+            stroke_width: 环形/Dashboard 的线条宽度（None 自动计算）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定条高/环形尺寸的默认值
             bar_height: 线性进度条高度（None 使用 size 档位默认值）
-            circle_size: 环形进度条尺寸（None 使用 size 档位默认值）
+            circle_size: 环形/Dashboard 尺寸（None 使用 size 档位默认值）
             font_size: 百分比文字字体大小（None 使用 size 档位默认值）
             status: 进度状态（normal / success / exception）
+            format: 自定义文案 ``fn(percent) -> str``（None 显示 ``{percent}%``）
         """
         super().__init__(**kwargs)
 
         self._percent = 0.0
         self._indeterminate = False
+        self._format = None
         self.type = self.convert_enum(type, ProgressType)
         self.percent = percent
         self.indeterminate = indeterminate
@@ -125,6 +144,7 @@ class Progress(Component):
         self.circle_size = circle_size
         self.font_size = font_size
         self.status = self.convert_enum(status, ProgressStatus)
+        self.format = format
         self._anim_offset = 0.0
         self._animation_active = False
 
@@ -199,7 +219,7 @@ class Progress(Component):
         return self._animation_active and self.visible
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self.type is ProgressType.CIRCLE:
+        if self.type in (ProgressType.CIRCLE, ProgressType.DASHBOARD):
             s = self.effective_circle_size
             return (s, s)
         else:
@@ -218,8 +238,15 @@ class Progress(Component):
     def render(self, context: IGraphicsContext):
         if self.type is ProgressType.CIRCLE:
             self._render_circle(context)
+        elif self.type is ProgressType.DASHBOARD:
+            self._render_dashboard(context)
         else:
             self._render_bar(context)
+
+    def _info_text(self) -> str:
+        if self._format is not None:
+            return str(self._format(self.percent))
+        return f"{self.percent:.0f}%"
 
     def _render_bar(self, context: IGraphicsContext):
         bar_h = self.effective_bar_height
@@ -258,7 +285,7 @@ class Progress(Component):
                 )
 
         if self.show_info and not self.indeterminate:
-            pct_text = f"{self.percent:.0f}%"
+            pct_text = self._info_text()
             font = Font(size=self.effective_font_size, weight=400)
             text_color = theme_manager.current_theme.text
 
@@ -301,7 +328,7 @@ class Progress(Component):
             )
 
         if self.show_info and not self.indeterminate:
-            pct_text = f"{self.percent:.0f}%"
+            pct_text = self._info_text()
             font = Font(size=max(10, size // 5), weight=700)
             text_color = theme_manager.current_theme.text
 
@@ -313,4 +340,35 @@ class Progress(Component):
             text_x = cx - tw / 2
             text_y = cy - th / 2
             text_rect = Rect(text_x, text_y, tw, th)
+            context.draw_text(pct_text, text_rect, font, text_color)
+
+    def _render_dashboard(self, context: IGraphicsContext):
+        """仪表盘（缺口圆环）：底部留 90° 缺口，进度从 135° 顺时针推进。"""
+        size = self.effective_circle_size
+        stroke = self.stroke_width or max(4, size // 10)
+        cx = size / 2
+        cy = size / 2
+        radius = (size - stroke) / 2
+        arc_rect = Rect(cx - radius, cy - radius, radius * 2, radius * 2)
+
+        context.draw_arc(arc_rect, 135, 270, self.effective_track_color, stroke)
+        if not self.indeterminate and self.percent > 0:
+            context.draw_arc(
+                arc_rect,
+                135,
+                270 * self.percent / 100,
+                self.effective_color,
+                stroke,
+            )
+
+        if self.show_info and not self.indeterminate:
+            pct_text = self._info_text()
+            font = Font(size=max(10, size // 5), weight=700)
+            text_color = theme_manager.current_theme.text
+            tw, th = (
+                context.measure_text(pct_text, font)
+                if hasattr(context, "measure_text")
+                else (len(pct_text) * 8, size // 5)
+            )
+            text_rect = Rect(cx - tw / 2, cy - th / 2, tw, th)
             context.draw_text(pct_text, text_rect, font, text_color)

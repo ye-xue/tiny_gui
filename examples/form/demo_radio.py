@@ -170,7 +170,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="options 数组 + 按钮式单选", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="RadioGroup(options=[...])；variant=\"button\" 或 RadioButton 呈现分段按钮", color="info", font_size=12),
+            Text(text="RadioGroup(options=[...])；option_type=button 或 RadioButton 呈现分段按钮", color="info", font_size=12),
             SizedBox(height=12),
             RadioGroup(
                 value="b",
@@ -181,7 +181,7 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=12),
-            RadioGroup(value="a", variant="button", spacing=0, options=["按钮 A", "按钮 B", "按钮 C"]),
+            RadioGroup(value="a", option_type="button", spacing=0, options=["按钮 A", "按钮 B", "按钮 C"]),
             SizedBox(height=12),
             RadioGroup(
                 value="x",

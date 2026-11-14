@@ -9,7 +9,7 @@
 import pytest
 
 from tiny_gui.ui import Modal, Text, VBox, Window
-from tiny_gui.ui.enums import ModalType
+from tiny_gui.ui.enums import ButtonColor, ModalType
 from tiny_gui.ui.overlay import OverlayHandle
 from tiny_gui.ui.overlay.component import COMMAND_DESTROY_DELAY_MS, destroy_component_from_window
 from tiny_gui.ui.services.dialog import ModalService
@@ -361,3 +361,69 @@ class TestCommandParity:
 
         assert dialog.parent is None
         assert dialog._is_mounted is False
+
+
+class TestConfigObject:
+    def test_confirm_accepts_config_dict(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        events = []
+        handle = win.modal.confirm(
+            {
+                "title": "删除",
+                "content": "确认删除？",
+                "ok_text": "删除",
+                "ok_type": "danger",
+                "on_ok": lambda e=None: events.append("ok"),
+                "on_cancel": lambda e=None: events.append("cancel"),
+            }
+        )
+        runner.pump_frame()
+        dialog = handle.component
+        assert dialog.title == "删除"
+        assert dialog.content == "确认删除？"
+        assert dialog.ok_text == "删除"
+        assert dialog.ok_type == ButtonColor.DANGER
+        dialog._handle_ok()
+        assert events == ["ok"]
+
+    def test_confirm_dict_and_kwargs_merge(self, headless_runner):
+        win, _ = _make_window(headless_runner)
+        handle = win.modal.confirm({"content": "内容", "title": "标题"}, ok_text="好的")
+        assert handle.component.title == "标题"
+        assert handle.component.ok_text == "好的"
+
+    def test_info_success_warning_error_accept_config(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        for method, title in (("info", "提示"), ("success", "成功"), ("warning", "警告"), ("error", "错误")):
+            handle = getattr(win.modal, method)({"content": "内容"})
+            runner.pump_frame()
+            assert handle.component.title == title
+    def test_unknown_config_key_rejected(self, headless_runner):
+        win, _ = _make_window(headless_runner)
+        try:
+            win.modal.confirm({"context": "x"})
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("未知 config 键应抛 ValueError")
+
+    def test_position_and_keyword_content_conflict(self, headless_runner):
+        win, _ = _make_window(headless_runner)
+        try:
+            win.modal.confirm("位置内容", content="关键字内容")
+        except TypeError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("content 重复提供应抛 TypeError")
+
+    def test_modal_component_ok_type_danger(self):
+        dialog = Modal(title="T", content="C", type="confirm", ok_type="danger")
+        assert dialog.ok_type == ButtonColor.DANGER
+        dialog.ok_type = "primary"
+        assert dialog.ok_type == ButtonColor.PRIMARY
+        try:
+            dialog.ok_type = "nonsense"
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("非法 ok_type 应抛 ValueError")

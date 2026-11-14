@@ -51,7 +51,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "badge": ("dot_size",),
     "transfer": ("header_height", "item_height"),
     "modal": ("width",),
-    "drawer": ("width",),
+    "drawer": ("width", "large_width"),
     "notification": ("width",),
     "message": ("top",),
     "tooltip": ("padding_v", "padding_h"),
@@ -102,6 +102,7 @@ _TRANSFER_HEADER_HEIGHT = 36
 _TRANSFER_ITEM_HEIGHT = 28
 _MODAL_WIDTH = 520
 _DRAWER_WIDTH = 378
+_DRAWER_LARGE_WIDTH = 736
 _NOTIFICATION_WIDTH = 384
 _MESSAGE_TOP = 8
 _TOOLTIP_PADDING = {"padding_v": 6, "padding_h": 8}
@@ -289,7 +290,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "modal": {medium: {"width": _MODAL_WIDTH}},
-        "drawer": {medium: {"width": _DRAWER_WIDTH}},
+        "drawer": {medium: {"width": _DRAWER_WIDTH, "large_width": _DRAWER_LARGE_WIDTH}},
         "notification": {medium: {"width": _NOTIFICATION_WIDTH}},
         "message": {medium: {"top": _MESSAGE_TOP}},
         "tooltip": {medium: dict(_TOOLTIP_PADDING)},
@@ -455,7 +456,7 @@ def modal_metrics() -> Dict[str, int]:
 
 
 def drawer_metrics() -> Dict[str, int]:
-    """Drawer 默认：``width``（无 size 档位）。"""
+    """Drawer 默认：``width`` / ``large_width``（无 size 档位）。"""
     return _table("drawer", "Drawer")[_MEDIUM]
 
 

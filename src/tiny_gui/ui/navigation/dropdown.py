@@ -1,16 +1,18 @@
 """Dropdown 下拉菜单（触发器 + 复用 Menu 的内联菜单浮层）。
 
-- trigger_mode: click / hover
+- child: 触发器组件；menu: 菜单项列表（或 ``{"items": [...]}``）
+- trigger: 触发方式，接受 ``"click"`` / ``"hover"`` 或其序列（多触发）
 - menu items: MenuItem（danger / disabled / divided）
 - 受控 open（``open=True/False`` + ``on_open_change``），placement 支持
   bottomLeft / bottom / bottomRight / topLeft / top / topRight
 """
 
-from typing import Any, Callable, List, Optional, Tuple, Union, cast
+from typing import Any, Callable, FrozenSet, List, Optional, Tuple, Union, cast
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..core import BoxConstraints, Component
 from ..enums import TriggerMode
 from ..layouts import Container
@@ -30,6 +32,8 @@ _PLACEMENTS = {
     "topRight": (OverlaySide.TOP, "end"),
 }
 
+_DROPDOWN_TRIGGERS = frozenset({TriggerMode.CLICK, TriggerMode.HOVER})
+
 _CLOSE_DELAY_MS = 140
 
 
@@ -46,7 +50,7 @@ class _DropdownPanel(AnchoredPanel):
         )
         self._dropdown = dropdown
         self.menu = Menu(
-            items=list(dropdown._items),
+            items=list(dropdown._menu_items),
             mode="inline",
             on_select=dropdown._on_menu_select,
         )
@@ -85,20 +89,21 @@ class Dropdown(Component):
     用法::
 
         Dropdown(
-            trigger=Button(text="操作"),
-            items=[
+            child=Button(text="操作"),
+            menu=[
                 MenuItem("edit", "编辑"),
                 MenuItem("delete", "删除", divided=True, **{"danger": True}),
             ],
+            trigger="click",
             on_select=lambda key, item: print(key),
         )
     """
 
     def __init__(
         self,
-        trigger: Component,
-        items: Optional[List[Union[MenuItem, dict]]] = None,
-        trigger_mode: Union[TriggerMode, str] = TriggerMode.CLICK,
+        child: Component,
+        menu: Optional[Union[List[Union[MenuItem, dict]], dict]] = None,
+        trigger: TriggerSelection = "click",
         placement: str = "bottomLeft",
         open: Optional[bool] = None,
         on_open_change: Optional[Callable[[bool], None]] = None,
@@ -109,9 +114,10 @@ class Dropdown(Component):
     ):
         """
         Args:
-            trigger: 触发器组件（Button / Text / 任意组件）
-            items: 菜单项（MenuItem 或 {label, key, disabled, divided, danger} 字典）
-            trigger_mode: 触发方式（click / hover）
+            child: 触发器组件（Button / Text / 任意组件）
+            menu: 菜单项列表（MenuItem 或 {label, key, disabled, divided, danger} 字典），
+                也接受 ``{"items": [...]}``
+            trigger: 触发方式（``"click"`` / ``"hover"`` 或其序列）
             placement: 弹出位置（bottomLeft / bottom / bottomRight / topLeft / top / topRight）
             open: 受控开关（None 非受控；True/False 受控）
             on_open_change: 开合请求回调（受控模式必须自行更新 open）
@@ -120,15 +126,17 @@ class Dropdown(Component):
             disabled: 是否禁用
         """
         super().__init__(**kwargs)
-        if not isinstance(trigger, Component):
-            raise TypeError("Dropdown.trigger 必须是 Component")
+        if not isinstance(child, Component):
+            raise TypeError("Dropdown.child 必须是 Component")
         if placement not in _PLACEMENTS:
             raise ValueError(f"未知 placement {placement!r}，可用: {sorted(_PLACEMENTS)}")
 
-        self._trigger = trigger
-        self.add_child(trigger)
-        self._items: List[MenuItem] = self._normalize_items(items)
-        self._trigger_mode = self.convert_enum(trigger_mode, TriggerMode)
+        self._child: Component = child
+        self.add_child(child)
+        self._menu_items: List[MenuItem] = self._normalize_menu(menu)
+        self._triggers = normalize_trigger_modes(
+            trigger, allowed=_DROPDOWN_TRIGGERS, param_name="Dropdown.trigger"
+        )
         self._placement = placement
         self._open_setting: Optional[bool] = None
         self._open_state = False
@@ -150,9 +158,25 @@ class Dropdown(Component):
     # ==================== 配置 ====================
 
     @staticmethod
-    def _normalize_items(items: Optional[List[Union[MenuItem, dict]]]) -> List[MenuItem]:
+    def _normalize_menu(
+        menu: Optional[Union[List[Union[MenuItem, dict]], dict]],
+    ) -> List[MenuItem]:
+        if menu is None:
+            raw_items: List[Union[MenuItem, dict]] = []
+        elif isinstance(menu, dict):
+            unknown = set(menu) - {"items"}
+            if unknown:
+                raise ValueError(f"Dropdown.menu 不支持键 {sorted(unknown)}，仅支持 'items'")
+            raw_items = list(menu.get("items") or [])
+        elif isinstance(menu, (list, tuple)):
+            raw_items = list(menu)
+        else:
+            raise TypeError(
+                f"Dropdown.menu 只接受列表或 {{'items': [...]}}，收到 {type(menu).__name__}"
+            )
+
         normalized: List[MenuItem] = []
-        for item in items or []:
+        for item in raw_items:
             if isinstance(item, MenuItem):
                 normalized.append(item)
             elif isinstance(item, dict):
@@ -163,34 +187,51 @@ class Dropdown(Component):
                     entry.extra["danger"] = True
                 normalized.append(entry)
             else:
-                raise TypeError(f"Dropdown items 只接受 MenuItem 或字典，收到 {type(item).__name__}")
+                raise TypeError(
+                    f"Dropdown.menu 只接受 MenuItem 或字典，收到 {type(item).__name__}"
+                )
         return normalized
 
     @property
-    def items(self) -> List[MenuItem]:
-        return list(self._items)
+    def child(self) -> Component:
+        """触发器组件。"""
+        return self._child
 
-    @items.setter
-    def items(self, value: Optional[List[Union[MenuItem, dict]]]):
-        self._items = self._normalize_items(value)
+    @child.setter
+    def child(self, value: Component):
+        if not isinstance(value, Component):
+            raise TypeError("Dropdown.child 必须是 Component")
+        if value is self._child:
+            return
+        previous = self._child
+        self._child = value
+        self.replace_child(previous, value)
+
+    @property
+    def menu(self) -> List[MenuItem]:
+        return list(self._menu_items)
+
+    @menu.setter
+    def menu(self, value: Optional[Union[List[Union[MenuItem, dict]], dict]]):
+        self._menu_items = self._normalize_menu(value)
         if self._panel is not None:
-            self._panel.menu.items = list(self._items)
+            self._panel.menu.items = list(self._menu_items)
         self.request_repaint()
 
     @property
-    def trigger(self) -> Component:
-        return self._trigger
+    def trigger(self) -> FrozenSet[TriggerMode]:
+        return self._triggers
 
-    @property
-    def trigger_mode(self) -> TriggerMode:
-        return self._trigger_mode
-
-    @trigger_mode.setter
-    def trigger_mode(self, value: Union[TriggerMode, str]):
-        converted = self.convert_enum(value, TriggerMode)
-        if self._trigger_mode == converted:
+    @trigger.setter
+    def trigger(self, value: TriggerSelection):
+        converted = normalize_trigger_modes(
+            value, allowed=_DROPDOWN_TRIGGERS, param_name="Dropdown.trigger"
+        )
+        if self._triggers == converted:
             return
-        self._trigger_mode = converted
+        self._triggers = converted
+        if TriggerMode.CLICK not in converted:
+            self._request_open(False)
 
     @property
     def placement(self) -> str:
@@ -301,7 +342,7 @@ class Dropdown(Component):
 
     def _on_menu_select(self, info: Any) -> None:
         key = info.get("key") if isinstance(info, dict) else None
-        item = next((entry for entry in self._items if entry.key == key), None)
+        item = next((entry for entry in self._menu_items if entry.key == key), None)
         self._request_open(False)
         if item is not None and self._on_select is not None:
             self._on_select(item.key, item)
@@ -311,17 +352,17 @@ class Dropdown(Component):
     def _handle_trigger_click(self, event):
         if self._disabled:
             return
-        if self._trigger_mode == TriggerMode.CLICK:
+        if TriggerMode.CLICK in self._triggers:
             self._request_open(not self.open)
 
     def _handle_mouse_enter(self, event):
-        if self._trigger_mode != TriggerMode.HOVER or self._disabled:
+        if TriggerMode.HOVER not in self._triggers or self._disabled:
             return
         self._cancel_pending_close()
         self._request_open(True)
 
     def _handle_mouse_leave(self, event):
-        if self._trigger_mode != TriggerMode.HOVER:
+        if TriggerMode.HOVER not in self._triggers:
             return
         if self._panel is not None and self._panel.visible:
             self._schedule_close()
@@ -336,7 +377,7 @@ class Dropdown(Component):
             event.stop_propagation()
 
     def _schedule_close(self) -> None:
-        if self._trigger_mode != TriggerMode.HOVER or self._open_setting is not None:
+        if TriggerMode.HOVER not in self._triggers or self._open_setting is not None:
             return
         root = self.get_root_window()
         timer_manager = getattr(root, "timer_manager", None) if root is not None else None
@@ -367,16 +408,16 @@ class Dropdown(Component):
             self._set_open_state(True)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return self._trigger.get_preferred_size()
+        return self._child.get_preferred_size()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        width, height = self._trigger.layout(constraints)
-        self._trigger.set_bounds_internal(0, 0, width, height)
+        width, height = self._child.layout(constraints)
+        self._child.set_bounds_internal(0, 0, width, height)
         self.width, self.height = constraints.constrain(width, height)
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        self._trigger.paint(context)
+        self._child.paint(context)
 
     def on_unmount(self):
         self._cancel_pending_close()

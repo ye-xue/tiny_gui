@@ -73,7 +73,7 @@ class TestButtonHref:
     def test_href_uses_link_style(self):
         button = Button(text="文档", href="https://example.com")
         assert button.href == "https://example.com"
-        assert button.effective_variant is ButtonVariant.TEXT
+        assert button.effective_variant is ButtonVariant.LINK
         assert button.effective_color_token.value == "primary"
 
     def test_href_click_opens_url(self, monkeypatch):

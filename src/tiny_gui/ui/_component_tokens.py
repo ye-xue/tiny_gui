@@ -213,16 +213,35 @@ def _button_matrix(
     *,
     custom_color: Optional[Color],
 ) -> ButtonColors:
-    """按 (color, variant) 生成 AntD 状态矩阵；variant ∈ outlined/solid/filled/text。"""
+    """按 (color, variant) 生成 AntD 状态矩阵；variant ∈ outlined/solid/filled/text/dashed/link。"""
     color_key = "default" if color is None else _color_key(color)
     if color_key not in ("default", "primary", "danger", "success", "warning", "info"):
         raise ValueError(
             f"未知 Button 颜色 {color_key!r}，可用值: default / primary / danger / success / warning / info"
         )
-    if variant not in ("outlined", "solid", "filled", "text"):
-        raise ValueError(f"未知 Button variant {variant!r}，可用值: outlined / solid / filled / text")
+    if variant not in ("outlined", "solid", "filled", "text", "dashed", "link"):
+        raise ValueError(
+            f"未知 Button variant {variant!r}，可用值: outlined / solid / filled / text / dashed / link"
+        )
 
     variants = _variant_colors(theme, color_key, custom_color)
+
+    if variant == "link":
+        text = variants["base"]
+        return ButtonColors(
+            bg=None,
+            border=None,
+            text=text,
+            bg_hover=None,
+            border_hover=None,
+            text_hover=variants["hover"],
+            bg_active=None,
+            border_active=None,
+            text_active=variants["active"],
+            bg_disabled=None,
+            border_disabled=None,
+            text_disabled=theme.text_disabled,
+        )
 
     if variant == "text":
         text = theme.text if color_key == "default" else variants["base"]
@@ -257,7 +276,7 @@ def _button_matrix(
             text_disabled=theme.text_disabled,
         )
 
-    if variant == "outlined":
+    if variant in ("outlined", "dashed"):
         if color_key == "default":
             return _default_button_matrix(theme)
         return ButtonColors(

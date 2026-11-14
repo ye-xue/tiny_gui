@@ -151,7 +151,7 @@ class TestProgressStatus:
 class TestCollapseExpandIcon:
     def test_custom_icon_rendered(self):
         collapse = Collapse(
-            items=[CollapseItem(key="a", label="面板", child=Text("内容"))],
+            items=[CollapseItem(key="a", label="面板", children=Text("内容"))],
             active_key=["a"],
             expand_icon=lambda expanded: Text("-" if expanded else "+"),
         )

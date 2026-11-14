@@ -2,7 +2,7 @@
 
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.headless import HeadlessRunner
-from tiny_gui.ui import Button, Dropdown, MenuItem, Window
+from tiny_gui.ui import Button, Dropdown, MenuItem, TriggerMode, Window
 
 
 def _mount(dropdown, width=500, height=320):
@@ -14,8 +14,8 @@ def _mount(dropdown, width=500, height=320):
 
 
 def _click_trigger(runner, dropdown):
-    x, y = dropdown.trigger.get_absolute_position()
-    runner.click(int(x + dropdown.trigger.width / 2), int(y + dropdown.trigger.height / 2))
+    x, y = dropdown.child.get_absolute_position()
+    runner.click(int(x + dropdown.child.width / 2), int(y + dropdown.child.height / 2))
 
 
 def _items():
@@ -29,7 +29,7 @@ def _items():
 
 class TestDropdownClick:
     def test_open_and_close_by_trigger(self):
-        dropdown = Dropdown(trigger=Button(text="操作"), items=_items())
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items())
         _, runner = _mount(dropdown)
         try:
             assert dropdown.open is False
@@ -47,8 +47,8 @@ class TestDropdownClick:
     def test_menu_select_emits_and_closes(self):
         selected = []
         dropdown = Dropdown(
-            trigger=Button(text="操作"),
-            items=_items(),
+            child=Button(text="操作"),
+            menu=_items(),
             on_select=lambda key, item: selected.append((key, item.label)),
         )
         _, runner = _mount(dropdown)
@@ -62,7 +62,7 @@ class TestDropdownClick:
             runner.teardown()
 
     def test_escape_closes(self):
-        dropdown = Dropdown(trigger=Button(text="操作"), items=_items())
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items())
         _, runner = _mount(dropdown)
         try:
             _click_trigger(runner, dropdown)
@@ -75,12 +75,12 @@ class TestDropdownClick:
             runner.teardown()
 
     def test_items_update_while_open(self):
-        dropdown = Dropdown(trigger=Button(text="操作"), items=_items())
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items())
         _, runner = _mount(dropdown)
         try:
             _click_trigger(runner, dropdown)
             runner.pump_frame()
-            dropdown.items = [MenuItem("new", "新项")]
+            dropdown.menu = [MenuItem("new", "新项")]
             assert [item.key for item in dropdown._panel.menu.items] == ["new"]
         finally:
             runner.teardown()
@@ -90,8 +90,8 @@ class TestDropdownControlled:
     def test_controlled_open(self):
         changes = []
         dropdown = Dropdown(
-            trigger=Button(text="操作"),
-            items=_items(),
+            child=Button(text="操作"),
+            menu=_items(),
             open=True,
             on_open_change=changes.append,
         )
@@ -110,7 +110,7 @@ class TestDropdownControlled:
             runner.teardown()
 
     def test_controlled_false_closes(self):
-        dropdown = Dropdown(trigger=Button(text="操作"), items=_items(), open=True)
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items(), open=True)
         _, runner = _mount(dropdown)
         try:
             dropdown.open = False
@@ -122,10 +122,10 @@ class TestDropdownControlled:
 
 class TestDropdownHover:
     def test_hover_open_and_delayed_close(self):
-        dropdown = Dropdown(trigger=Button(text="悬停"), items=_items(), trigger_mode="hover")
+        dropdown = Dropdown(child=Button(text="悬停"), menu=_items(), trigger="hover")
         _, runner = _mount(dropdown)
         try:
-            x, y = dropdown.trigger.get_absolute_position()
+            x, y = dropdown.child.get_absolute_position()
             runner.move_mouse(int(x + 2), int(y + 2))
             runner.pump_frame()
             assert dropdown.open is True
@@ -146,19 +146,19 @@ class TestDropdownHover:
 class TestDropdownOptions:
     def test_danger_item_normalized(self):
         dropdown = Dropdown(
-            trigger=Button(text="操作"),
-            items=[
+            child=Button(text="操作"),
+            menu=[
                 {"key": "delete", "label": "删除", "danger": True, "divided": True},
                 {"key": "plain", "label": "普通"},
             ],
         )
-        assert dropdown.items[0].extra.get("danger") is True
-        assert dropdown.items[0].divided is True
-        assert dropdown.items[1].extra.get("danger") is None
+        assert dropdown.menu[0].extra.get("danger") is True
+        assert dropdown.menu[0].divided is True
+        assert dropdown.menu[1].extra.get("danger") is None
 
     def test_invalid_placement_rejected(self):
         try:
-            Dropdown(trigger=Button(text="操作"), items=_items(), placement="left")
+            Dropdown(child=Button(text="操作"), menu=_items(), placement="left")
         except ValueError:
             pass
         else:  # pragma: no cover
@@ -167,7 +167,7 @@ class TestDropdownOptions:
     def test_placement_maps_to_overlay_side(self):
         from tiny_gui.ui.overlay.placement import OverlaySide
 
-        dropdown = Dropdown(trigger=Button(text="操作"), items=_items(), placement="topRight")
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items(), placement="topRight")
         _, runner = _mount(dropdown)
         try:
             _click_trigger(runner, dropdown)
@@ -178,13 +178,13 @@ class TestDropdownOptions:
             runner.teardown()
 
     def test_items_property_returns_copy(self):
-        dropdown = Dropdown(trigger=Button(text="操作"), items=_items())
-        items = dropdown.items
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items())
+        items = dropdown.menu
         items.clear()
-        assert len(dropdown.items) == 4
+        assert len(dropdown.menu) == 4
 
     def test_disabled_dropdown_does_not_open(self):
-        dropdown = Dropdown(trigger=Button(text="操作"), items=_items(), disabled=True)
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items(), disabled=True)
         _, runner = _mount(dropdown)
         try:
             _click_trigger(runner, dropdown)
@@ -192,3 +192,94 @@ class TestDropdownOptions:
             assert dropdown.open is False
         finally:
             runner.teardown()
+
+
+class TestDropdownApiSurface:
+    def test_menu_accepts_items_dict(self):
+        dropdown = Dropdown(
+            child=Button(text="操作"),
+            menu={"items": [{"key": "a", "label": "A"}]},
+        )
+        assert [item.key for item in dropdown.menu] == ["a"]
+
+    def test_menu_dict_rejects_unknown_keys(self):
+        try:
+            Dropdown(child=Button(text="操作"), menu={"children": []})
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("未知 menu 键应抛 ValueError")
+
+    def test_child_property_replaces_trigger(self):
+        dropdown = Dropdown(child=Button(text="旧"), menu=_items())
+        new_child = Button(text="新")
+        dropdown.child = new_child
+        assert dropdown.child is new_child
+        assert new_child.parent is dropdown
+        runner_win = Window(title="t", width=300, height=200, children=[dropdown])
+        runner = HeadlessRunner(runner_win)
+        runner.setup()
+        try:
+            runner.pump_frame()
+            assert new_child.width > 0
+        finally:
+            runner.teardown()
+
+    def test_trigger_accepts_multiple_modes(self):
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items(), trigger=["click", "hover"])
+        assert dropdown.trigger == frozenset({TriggerMode.CLICK, TriggerMode.HOVER})
+        dropdown.trigger = "hover"
+        assert dropdown.trigger == frozenset({TriggerMode.HOVER})
+        try:
+            dropdown.trigger = "focus"
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("Dropdown 不支持 focus 触发，应抛 ValueError")
+
+    def test_old_params_removed(self):
+        for kwargs in ({"items": []}, {"trigger_mode": "hover"}):
+            try:
+                Dropdown(child=Button(text="操作"), **kwargs)
+            except ValueError:
+                pass
+            else:  # pragma: no cover
+                raise AssertionError(f"旧参数 {sorted(kwargs)} 应抛 ValueError")
+
+
+class TestDropdownMultiTrigger:
+    def test_click_and_hover_combined(self):
+        dropdown = Dropdown(
+            child=Button(text="操作"),
+            menu=_items(),
+            trigger=["click", "hover"],
+        )
+        _, runner = _mount(dropdown)
+        try:
+            x, y = dropdown.child.get_absolute_position()
+            runner.move_mouse(int(x + 2), int(y + 2))
+            runner.pump_frame()
+            assert dropdown.open is True
+
+            runner.move_mouse(480, 300)
+            runner.pump_frame()
+            assert dropdown._close_timer_id is not None
+            dropdown._cancel_pending_close()
+
+            # hover 打开后仍可点击关闭
+            _click_trigger(runner, dropdown)
+            runner.pump_frame()
+            assert dropdown.open is False
+        finally:
+            runner.teardown()
+
+    def test_hover_only_ignores_click(self):
+        dropdown = Dropdown(child=Button(text="操作"), menu=_items(), trigger="hover")
+        _, runner = _mount(dropdown)
+        try:
+            _click_trigger(runner, dropdown)
+            runner.pump_frame()
+            assert dropdown.open is False
+        finally:
+            runner.teardown()
+

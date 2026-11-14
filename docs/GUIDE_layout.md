@@ -36,7 +36,7 @@ VBox(cross_axis_align="stretch", spacing=8, children=[header, Expanded(child=bod
 
 ```python
 Row(
-    gutter=16,                  # 非负数，或 (horizontal, vertical)
+    gutter=16,                  # 非负数 / (horizontal, vertical) / {"xs": 8, "md": 16}
     justify="start",            # start / end / center / space-between / space-around / space-evenly
     align="top",                # top / middle / bottom（stretch 暂不支持）
     wrap=True,
@@ -54,7 +54,7 @@ Row(
 |:---|:---|:---|
 | `span` | `24` | 0..24 的整数，越界抛 `ValueError`；`span + offset > 24` 时 span 截断到剩余栅格 |
 | `offset` | `0` | 左侧占位栅格数（0..24，越界抛 `ValueError`） |
-| `gutter` | `0` | 列间水平间距 + 行间垂直间距；**只做条目间距，行两端不内缩** |
+| `gutter` | `0` | 列间水平间距 + 行间垂直间距；支持断点字典，**只做条目间距，行两端不内缩** |
 | `wrap` | `True` | 放不下 24 栅格时换行；只接受布尔值 |
 | `justify` | `"start"` | 主轴对齐；整行有剩余空间时生效 |
 | `align` | `"top"` | 行内交叉轴对齐；`stretch` 未支持，抛 `ValueError` |
@@ -67,6 +67,7 @@ Row(
 - **gutter 实现**：AntD 用 Row 负 margin + Col padding 实现，列边缘与容器对齐；Tiny GUI 直接作为条目间距，行两端不内缩。视觉等价（内容整体对齐），但 `Row` 自身不产生负外边距。
 - **断点基准**：按视口宽度（`MediaQuery`）选择 `xs/sm/md/lg/xl/xxl`；无窗口上下文时回退 `constraints.max_width`。断点值为 0 / 576 / 768 / 992 / 1200 / 1600，存于主题 `grid_breakpoint_*`。
 - **响应式回退**：当前断点未定义时，回退到更小的已定义断点；仍无定义则用 `span` / `offset`。
+- **响应式 gutter**：`gutter` 可为 `int`、`(horizontal, vertical)` 或 `{"xs": 8, "md": (16, 12)}`；按当前断点取最近定义，未命中为 0。
 - **无限宽约束**：无法计算 24 等分时，span 退化为内容宽度并记录日志（不做百分比解析）。
 - **不支持**：百分比宽高、`margin`、`order`、`z-index`、CSS `flex` 简写；越界参数在公开边界抛 `ValueError`。
 
@@ -93,19 +94,24 @@ Flex(flex=1, children=[...])        # 在 HBox/VBox 中按 grow 分配剩余空�
 ### 2.3 `Space`
 
 ```python
-Space(children=[Button(text="取消"), Button(text="确定")], size="small")
+Space(children=[Button(text="取消"), Button(text="确定")], size="middle")
 Space(direction="vertical", size=12, wrap=True, align="center", children=[...])
+Space(children=[Text("编辑"), Text("复制")], separator="|")
+Space(align="baseline", children=[Text("14px"), Text("24px", font_size=24)])
 ```
 
 | 属性 | 默认值 | 说明 |
 |:---|:---|:---|
 | `direction` | `"horizontal"` | horizontal / vertical |
-| `size` | `"small"` | small(8) / medium(16) / large(24) 或非负整数 |
-| `align` | `"start"` | 交叉轴对齐（start / center / end / stretch） |
+| `size` | `"small"` | small(8) / middle(16，等价 medium) / medium(16) / large(24) 或非负整数 |
+| `align` | `"start"` | 交叉轴对齐（start / center / end / stretch / baseline） |
 | `wrap` | `False` | 仅水平方向自动换行 |
 | `padding` | `0` | 内边距 |
+| `separator` | `None` | 相邻子项之间的分隔（Component 或字符串；字符串渲染为 Text） |
 
-**与 AntD 的差异**：未实现 `split`（分隔符）；`size` 暂不支持 `[horizontal, vertical]` 数组形式（需要双向间距时用栅格 `gutter`）。
+`align="baseline"` 仅水平非换行模式生效：按首行文本基线对齐，无文本时回退 start 并记 debug 日志。
+
+**与 AntD 的差异**：`split` 对应本框架的 `separator`（AntD 默认插入 Vertical Divider，此处字符串渲染为 Text，需要 Divider 请显式传入组件）；`size` 不支持 `[horizontal, vertical]` 数组形式（需要双向间距时用栅格 `gutter`）。
 
 ### 2.4 `Layout` / `Header` / `Sider` / `Content` / `Footer`
 
@@ -119,8 +125,12 @@ Layout(children=[
 
 - `Layout` 检测到 `Sider` 自动水平布局，否则垂直堆叠；`direction="horizontal" | "vertical"` 可显式覆盖。
 - `Header` / `Footer` 固定高度 64（内边距 24）；`Sider` 固定宽度 200（内边距 16）；`Content` 填满剩余空间（内边距 24）。
+- `Sider(collapsible=True)` 启用底部触发区：`collapsed`（传入即受控）/ `default_collapsed` /
+  `collapsed_width=80` / `breakpoint="md"`（MediaQuery 自动折叠）/ `on_collapse(collapsed, type)`
+  （type 为 `click` / `responsive`）/ 自定义 `trigger` 组件；展开宽度运行时用 `expanded_width`
+  读写（基类 `width` 是布局结果，不能作为配置属性）。折叠宽度由 AnimationController 驱动。
 
-**与 AntD 的差异**：以自动检测 + `direction` 覆盖代替 `hasSider` 属性；内边距采用框架 metrics（AntD 为 Header `0 50px`、Footer `24px 50px`、Content 无默认内边距）；Sider 的 `breakpoint` / `collapsedWidth` / `trigger` 未实现。
+**与 AntD 的差异**：以自动检测 + `direction` 覆盖代替 `hasSider` 属性；内边距采用框架 metrics（AntD 为 Header `0 50px`、Footer `24px 50px`、Content 无默认内边距）。
 
 ### 2.5 `Divider`
 

@@ -26,13 +26,13 @@ class TestCollapseItem:
         item = CollapseItem(label="标题", key="a")
         assert item.label == "标题"
         assert item.key == "a"
-        assert item.child is None
+        assert item.children is None
         assert item.disabled is False
 
     def test_with_child(self):
         child = Text(text="内容")
-        item = CollapseItem(label="标题", key="a", child=child)
-        assert item.child is not None
+        item = CollapseItem(label="标题", key="a", children=child)
+        assert item.children is not None
 
     def test_disabled(self):
         item = CollapseItem(label="禁用", key="a", disabled=True)
@@ -64,8 +64,8 @@ class TestCollapse:
 
     def test_layout(self):
         items = [
-            CollapseItem(label="项目1", key="1", child=Text(text="内容1")),
-            CollapseItem(label="项目2", key="2", child=Text(text="内容2")),
+            CollapseItem(label="项目1", key="1", children=Text(text="内容1")),
+            CollapseItem(label="项目2", key="2", children=Text(text="内容2")),
         ]
         c = Collapse(items=items)
         constraints = BoxConstraints(0, 500, 0, 500)
@@ -81,7 +81,7 @@ class TestCollapse:
         assert h >= 0
 
     def test_active_key_toggle_without_window_snaps_progress(self):
-        items = [CollapseItem(label="A", key="a", child=Text(text="内容"))]
+        items = [CollapseItem(label="A", key="a", children=Text(text="内容"))]
         c = Collapse(items=items)
         item = items[0]
         assert item._progress == 0.0
@@ -113,7 +113,7 @@ class TestCollapse:
 
     def test_toggle_animates_progress_with_window(self):
         root = _MockRoot()
-        items = [CollapseItem(label="A", key="a", child=Text(text="内容"))]
+        items = [CollapseItem(label="A", key="a", children=Text(text="内容"))]
         c = Collapse(items=items)
         c.parent = root
         item = items[0]
@@ -129,7 +129,7 @@ class TestCollapse:
 
     def test_toggle_off_animates_to_zero(self):
         root = _MockRoot()
-        items = [CollapseItem(label="A", key="a", child=Text(text="内容"))]
+        items = [CollapseItem(label="A", key="a", children=Text(text="内容"))]
         c = Collapse(items=items, active_key=["a"])
         c.parent = root
         item = items[0]
@@ -141,7 +141,7 @@ class TestCollapse:
 
     def test_layout_uses_progress_height(self):
         child = Text(text="内容")
-        items = [CollapseItem(label="A", key="a", child=child)]
+        items = [CollapseItem(label="A", key="a", children=child)]
         c = Collapse(items=items)
         item = items[0]
         item._progress = 0.5
@@ -149,3 +149,60 @@ class TestCollapse:
         w, h = c.layout(constraints)
         child_h = child.get_preferred_size()[1]
         assert h == pytest.approx(40 + child_h * 0.5)
+
+
+class TestCollapseItemExtras:
+    def _mount(self, root, width=520, height=320):
+        from tiny_gui.platform.headless import HeadlessRunner
+        from tiny_gui.ui import Window
+
+        win = Window(title="t", width=width, height=height, children=[root])
+        runner = HeadlessRunner(win)
+        runner.setup()
+        runner.pump_frame()
+        return win, runner
+
+    def test_item_children_extra_and_show_arrow_defaults(self):
+        item = CollapseItem(label="A", key="a", children=Text("内容"))
+        assert item.children is not None
+        assert item.extra is None
+        assert item.show_arrow is True
+
+        item2 = CollapseItem(label="B", key="b", extra=Text("附加"), show_arrow=False)
+        assert item2.show_arrow is False
+
+    def test_old_child_param_removed(self):
+        try:
+            CollapseItem(label="A", key="a", child=Text("内容"))
+        except TypeError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("CollapseItem child 已移除，应抛 TypeError")
+
+    def test_extra_layout_and_click_independent(self):
+        extra = Text("详情")
+        item = CollapseItem(label="A", key="a", children=Text("内容"), extra=extra)
+        collapse = Collapse(items=[item])
+        _, runner = self._mount(collapse)
+        try:
+            assert extra.parent is collapse
+            assert extra.width > 0
+            assert extra.offset_x > collapse.width / 2
+            # 点击 extra 区域仍切换面板（行级命中）
+            collapse._handle_mouse_down(type("E", (), {"local_y": extra.offset_y + 2, "mouse": object()})())
+            assert collapse.active_key == ["a"]
+        finally:
+            runner.teardown()
+
+    def test_show_arrow_false_hides_arrow(self):
+        from tiny_gui.ui import BoxConstraints
+
+        from ._spy_context import SpyContext
+
+        item = CollapseItem(label="A", key="a", show_arrow=False)
+        collapse = Collapse(items=[item])
+        collapse.layout(BoxConstraints.tight(300, 200))
+        ctx = SpyContext()
+        collapse.render(ctx)
+        # 无箭头绘制：既无图标组件绘制也无三角 glyph 文本
+        assert all(call["method"] != "draw_polygon" for call in ctx.calls)

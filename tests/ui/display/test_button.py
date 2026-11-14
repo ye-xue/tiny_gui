@@ -323,3 +323,64 @@ def test_button_callback_can_be_replaced_and_removed(headless_runner):
     _dispatch_mouse(win, EventType.MOUSE_DOWN, btn)
     _dispatch_mouse(win, EventType.MOUSE_UP, btn)
     assert calls == ["a", "b"]
+
+
+class TestButtonAntdTypes:
+    def test_dashed_type_variant_and_dash_flag(self):
+        from ._spy_context import SpyContext
+
+        button = Button(text="虚线", type="dashed")
+        assert button.effective_variant is ButtonVariant.DASHED
+        button.layout(BoxConstraints.tight(120, 32))
+        ctx = SpyContext()
+        button.render(ctx)
+        rects = [call for call in ctx.calls if call["method"] == "draw_rectangle"]
+        assert rects and rects[0]["dash"] is True
+
+    def test_link_type_and_variant(self):
+        button = Button(text="链接", type="link")
+        assert button.effective_variant is ButtonVariant.LINK
+        assert button.effective_color_token is ButtonColor.PRIMARY
+        button2 = Button(text="链接", variant="link")
+        assert button2.effective_variant is ButtonVariant.LINK
+
+    def test_danger_flag(self):
+        button = Button(text="删除", type="primary", danger=True)
+        assert button.effective_color_token is ButtonColor.DANGER
+        assert button.effective_variant is ButtonVariant.SOLID
+        button.danger = False
+        assert button.effective_color_token is ButtonColor.PRIMARY
+
+    def test_danger_conflicts_with_color(self):
+        try:
+            Button(text="x", danger=True, color="success")
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("danger 与 color 同时设置应抛 ValueError")
+        button = Button(text="x", color="success")
+        try:
+            button.danger = True
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("danger 与已有 color 冲突应抛 ValueError")
+        danger_button = Button(text="x", danger=True)
+        try:
+            danger_button.color = "success"
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("已有 danger 时设置 color 应抛 ValueError")
+
+    def test_circle_shape_is_square(self):
+        button = Button(text="+", shape="circle")
+        button.layout(BoxConstraints(0, 200, 0, 200))
+        assert button.width == button.height
+        assert button.effective_border_radius == button.effective_height // 2
+
+    def test_explicit_type_wins_over_href(self):
+        button = Button(text="x", href="https://example.com", type="primary")
+        assert button.effective_variant is ButtonVariant.SOLID
+        link = Button(text="x", href="https://example.com", variant="link")
+        assert link.effective_variant is ButtonVariant.LINK

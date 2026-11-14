@@ -112,8 +112,8 @@ def create_demo_window():
                 active_key=["a"],
                 expand_icon=lambda expanded: Text("-" if expanded else "+", color="primary"),
                 items=[
-                    CollapseItem(key="a", label="自定义展开图标", child=Text("当前是展开状态")),
-                    CollapseItem(key="b", label="第二个面板", child=Text("面板内容")),
+                    CollapseItem(key="a", label="自定义展开图标", children=Text("当前是展开状态")),
+                    CollapseItem(key="b", label="第二个面板", children=Text("面板内容")),
                 ],
             ),
             SizedBox(height=30),

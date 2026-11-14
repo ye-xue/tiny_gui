@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-14（tiny_gui 0.12.0；布局词汇向 Ant Design 收敛 + Row/Col 24 栅格 + disabled/Event 回调契约）
+> 最后校验：2026-11-14（tiny_gui 0.13.0；AntD 6 公共 API 收口：Dropdown/Form/Table/Tabs/Modal/Select/Radio/Card/Collapse/Button + Upload/Sider/Drawer/Progress/Notification）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -1028,8 +1028,8 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（242 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 7458 passed, 22 skipped（约 58s） | headless 默认（2026-11-14，0.12.0 + 布局词汇收敛，含示例冒烟矩阵）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（244 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 7629 passed, 22 skipped（约 59s） | headless 默认（2026-11-14，0.13.0 + AntD 6 公共 API 收口，含示例冒烟矩阵与 `tests/ui/test_antd_api_surface.py`）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1089,6 +1089,7 @@ uv run pytest
 | [docs/MIGRATION_0.9.md](docs/MIGRATION_0.9.md) | 0.8 → 0.9 主题 token 四层模型与 AntD v6 迁移 |
 | [docs/MIGRATION_0.10.md](docs/MIGRATION_0.10.md) | 0.9 → 0.10 App 多窗口运行时与 current_window 删除 |
 | [docs/MIGRATION_0.12.md](docs/MIGRATION_0.12.md) | 0.11 → 0.12 布局词汇收敛（Row/Column → HBox/VBox、Row/Col 栅格） |
+| [docs/MIGRATION_0.13.md](docs/MIGRATION_0.13.md) | 0.12 → 0.13 AntD 6 公共 API 收口（A1–A10 / B1–B9） |
 | [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引与状态 |
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |
 | [docs/GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 组件生命周期 |
@@ -1102,4 +1103,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-11-14（tiny_gui 0.12.0；布局词汇向 Ant Design 收敛 + Row/Col 24 栅格 + disabled/Event 回调契约）
+**最后校验：** 2026-11-14（tiny_gui 0.13.0；AntD 6 公共 API 收口 + Row/Col 24 栅格 + disabled/Event 回调契约）

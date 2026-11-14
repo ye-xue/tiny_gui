@@ -1,6 +1,6 @@
 # 实现细节与示例（AGENTS.md 配套）
 
-> 最后校验：2026-10-25（tiny_gui 0.7.0）
+> 最后校验：2026-11-14（tiny_gui 0.13.0）
 > 本文承接从 `agents.md` 移出的**代码示例、实现细节与对照表**。
 > **规则以 [AGENTS.md](../agents.md) 为准**；本文只解释"怎么做"和"为什么"。
 > 相关教程：[GUIDE_layout.md](GUIDE_layout.md)、[GUIDE_animation.md](GUIDE_animation.md)、
@@ -29,6 +29,7 @@
 - [21. store 与 resource](#21-store-与-resource)
 - [22. on 双语义](#22-on-双语义)
 - [23. Context 与 create_selector](#23-context-与-create_selector)
+- [0.13 公共 API 收口](#013-公共-api-收口antd-6)
 - [Enum 全量与尺寸/语义色解析](#enum-全量与尺寸语义色解析)
 - [日志使用示例](#日志使用示例)
 
@@ -2333,6 +2334,54 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 
 ---
 
+## 0.13 公共 API 收口（AntD 6）
+
+0.13 只改公共词汇与常用能力，引擎/浮层/主题模型不变。完整旧 → 新映射与搜索替换命令见
+[MIGRATION_0.13.md](MIGRATION_0.13.md)。
+
+### 结构/命名对齐
+
+| 组件 | 0.13 公共面 |
+|:---|:---|
+| Dropdown | `child`（触发器）+ `menu`（列表或 `{"items": [...]}`）+ `trigger`（单值或序列） |
+| Form / FormItem | `Form(form=)`；`label_col` / `wrapper_col`（`int` span 或 `{"span", "offset"}`，24 栅格） |
+| Table | `bordered=False` 默认；`row_selection`（dict / `TableRowSelection`，受控 `selected_row_keys`） |
+| Tabs | `type`（line / card / editable-card）、`tab_bar_extra_content`、`TabItem.children`、`on_edit(key, action)` |
+| Modal | `window.modal.confirm({...})` 配置对象 + 关键字调用；`ok_type` / `ok_button_props` / `cancel_button_props` / `confirm_loading` / `footer` |
+| Select | 嵌套分组 `{"label": "组名", "options": [...]}` / `SelectOptionGroup`；`option_render` |
+| Radio | `option_type`（default / button）+ `button_style`（outline / solid）；`RadioButton` |
+| Card | `variant`（outlined 默认 / borderless）；`hoverable` 悬停阴影走主题 token |
+| Collapse | `CollapseItem.children` / `extra` / `show_arrow` |
+| Button | `ButtonType.DASHED/LINK`、`ButtonVariant.DASHED/LINK`、`danger`、`ButtonShape.CIRCLE` |
+
+### 能力补齐
+
+| 组件 | 0.13 新增 |
+|:---|:---|
+| DatePicker / TimePicker / DateTimePicker | `allow_clear=True`（有值 hover / 展开显示清空；清空写回 `""`） |
+| Space | `size="middle"`（= medium 16）、`align="baseline"`、`separator`（Component / str） |
+| Row | `gutter` 支持断点字典 `{"xs": 8, "md": (16, 12)}` |
+| Tooltip / Popover | `trigger` 支持单值或序列（hover / click / focus 任意组合） |
+| Notification 服务 | `success` / `info` / `warning` / `error` severity 方法（与 `open` 共用策略） |
+| Upload | `file_list` / `accept` / `before_upload` / `max_count` / `show_upload_list` |
+| Sider | `collapsible` / `collapsed` / `default_collapsed` / `collapsed_width` / `breakpoint` / `on_collapse` / `trigger` |
+| Progress | `type="dashboard"`、`format`（`fn(percent) -> str`） |
+| Drawer | `size`（default / large / 数值）、`closable` / `extra` / `footer` |
+
+### 扩展项与 AntD 6 差异
+
+- **保留扩展**：Table `stripe`（AntD 无）、`row_selection.column_title`；Modal `panel_width`
+  （AntD `width`，本框架 `width` 是布局结果）；Upload `max_size` / `on_reject`；
+  Progress `indeterminate`（仅线性）。
+- **替代关系**：Modal / Drawer 的 `getContainer` / `zIndex` 由 OverlayHost 命名层与条目插入序
+  替代；Sider 展开宽度构造用 `width=`、运行时用 `expanded_width`。
+- **原生差异**：Carousel 时间参数用秒（AntD 毫秒）；Picker `value` 为字符串（AntD dayjs）；
+  Row gutter 只做条目间距、无负 margin。
+- **未支持**：Drawer `resizable` 拖拽边缘未实现；Tabs / Select / Table 的其余 AntD 高级项
+  （如虚拟列表外的树形行）不在 0.13 范围。
+
+---
+
 ## Enum 全量与尺寸/语义色解析
 
 ### 统一导入路径
@@ -2513,7 +2562,7 @@ Theme 只保留跨组件 Alias（`height_*` / `font_size_*` / `control_padding_*
 | Badge | dot_size 6 | `{"Badge": {"dot_size": ...}}` |
 | Transfer | header_height 36 / item_height 28 | `{"Transfer": {...}}` |
 | Modal | width 520 | `{"Modal": {"width": ...}}` |
-| Drawer | width 378 | `{"Drawer": {"width": ...}}` |
+| Drawer | width 378，large_width 736 | `{"Drawer": {"width": ..., "large_width": ...}}` |
 | Notification | width 384 | `{"Notification": {"width": ...}}` |
 | Message | top 8 | `{"Message": {"top": ...}}` |
 | Tooltip | padding_v 6 / padding_h 8 | `{"Tooltip": {...}}` |
@@ -2605,4 +2654,4 @@ logging.warning("something happened")
 
 ---
 
-**最后校验：** 2026-10-25（tiny_gui 0.7.0）
+**最后校验：** 2026-11-14（tiny_gui 0.13.0）

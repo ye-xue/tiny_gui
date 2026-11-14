@@ -16,19 +16,23 @@ from .._metrics import tabs_metrics
 from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize, TabPosition, TabVariant
+from ..enums import ComponentSize, TabPosition, TabType
 
 
 @dataclass
 class TabItem:
-    """选项卡项（``key`` 为显式稳定身份）。"""
+    """选项卡项（``key`` 为显式稳定身份）。
+
+    ``closable``：None 时跟随 Tabs 类型（``editable-card`` 默认可关闭，
+    其余类型默认不可关闭），显式 True/False 覆盖。
+    """
 
     key: str
     label: str
-    child: Optional[Component] = None
+    children: Optional[Component] = None
     disabled: bool = False
     icon: Optional[Component] = None
-    closable: bool = False
+    closable: Optional[bool] = None
 
 
 class _TabTitle(Component):
@@ -159,8 +163,8 @@ class _TabTitle(Component):
         content_height = tab_height - indicator_height
 
         t = theme_manager.current_theme
-        variant = self._tabs_ref.variant
-        if variant is TabVariant.CARD:
+        tab_type = self._tabs_ref.type
+        if tab_type in (TabType.CARD, TabType.EDITABLE_CARD):
             bg = t.bg_container if self._is_active else t.fill_secondary
             context.draw_rectangle(
                 Rect(0, 0, self.width, tab_height),
@@ -219,13 +223,64 @@ class _TabTitle(Component):
             context.draw_line(cx + half, cy - half, cx - half, cy + half, t.text_secondary, 1.2)
 
 
+class _TabAddButton(Component):
+    """``editable-card`` 的“+”新增按钮。"""
+
+    def __init__(self, tabs_ref: "Tabs"):
+        super().__init__()
+        self._tabs_ref = tabs_ref
+        self._hovered = False
+        self.cursor = "hand"
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        self.on(EventType.MOUSE_CLICK, self._handle_click)
+
+    def _handle_mouse_enter(self, event):
+        self._hovered = True
+        self.request_repaint()
+
+    def _handle_mouse_leave(self, event):
+        self._hovered = False
+        self.request_repaint()
+
+    def _handle_click(self, event=None):
+        self._tabs_ref._on_add_click()
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return (40.0, float(self._tabs_ref.effective_tab_height))
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        bar = float(self._tabs_ref.effective_tab_height)
+        width = min(40.0, constraints.max_width) if constraints.max_width != float("inf") else 40.0
+        self.width, self.height = constraints.constrain(width, bar)
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        t = theme_manager.current_theme
+        if self._tabs_ref.type is TabType.EDITABLE_CARD:
+            context.draw_rectangle(
+                Rect(0, 0, self.width, self.height),
+                fill_color=t.fill_secondary if not self._hovered else t.fill_tertiary,
+                border_color=t.border_secondary,
+                border_width=1,
+                radius=t.border_radius_sm,
+            )
+        elif self._hovered:
+            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=t.fill_secondary)
+        color = t.primary if self._hovered else t.text_secondary
+        cx, cy = self.width / 2, self.height / 2
+        half = 5.0
+        context.draw_line(cx - half, cy, cx + half, cy, color, 1.5)
+        context.draw_line(cx, cy - half, cx, cy + half, color, 1.5)
+
+
 class Tabs(Component):
     """
     选项卡组件
 
     Tabs
     ├── _tab_titles (多个 _TabTitle 子组件，等宽排列)
-    └── content children (TabItem.child 子组件)
+    └── content children (TabItem.children 子组件)
 
     """
 
@@ -233,25 +288,25 @@ class Tabs(Component):
     color: Optional[Color] = reactive_attr(default=None, invalidates="layout")
     tab_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     indicator_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    variant = reactive_attr(default=TabVariant.LINE, invalidates="repaint", enum=TabVariant)
     tab_position = reactive_attr(default=TabPosition.TOP, invalidates="layout", enum=TabPosition)
 
-    # active_key/items/size/font_size/closable 保留手写 property：
+    # active_key/items/size/font_size/type 保留手写 property：
     # setter 含条件校验、子组件重建（_rebuild_tab_titles）
     _active_key: str
-    _global_closable: bool
-    _extra: Optional[Component]
+    _type: TabType
+    _tab_bar_extra_content: Optional[Component]
 
     @property
-    def closable(self) -> bool:
-        return self._global_closable
+    def type(self) -> TabType:
+        """选项卡样式（line / card / editable-card）。"""
+        return self._type
 
-    @closable.setter
-    def closable(self, value: bool):
-        value = bool(value)
-        if self._global_closable == value:
+    @type.setter
+    def type(self, value: Union[TabType, str]):
+        converted = self.convert_enum(value, TabType)
+        if self._type == converted:
             return
-        self._global_closable = value
+        self._type = converted
         self._rebuild_tab_titles()
         self.request_layout()
 
@@ -283,27 +338,30 @@ class Tabs(Component):
         self._on_change = value
 
     @property
-    def on_close(self) -> Optional[Callable[[str], None]]:
-        """关闭回调（接收被关闭的 key；条目移除由调用方更新 items）。"""
-        return self._on_close
+    def on_edit(self) -> Optional[Callable[[Optional[str], str], None]]:
+        """编辑回调 ``(key, action)``：``action`` 为 ``"add"`` / ``"remove"``。
 
-    @on_close.setter
-    def on_close(self, value: Optional[Callable[[str], None]]):
-        self._on_close = value
+        add 时 key 为 None；remove 为被关闭标签的 key（条目移除由调用方更新 items）。
+        """
+        return self._on_edit
+
+    @on_edit.setter
+    def on_edit(self, value: Optional[Callable[[Optional[str], str], None]]):
+        self._on_edit = value
 
     @property
-    def extra(self) -> Optional[Component]:
+    def tab_bar_extra_content(self) -> Optional[Component]:
         """选项卡栏右侧（top/bottom）或底部（left/right）的额外内容。"""
-        return self._extra
+        return self._tab_bar_extra_content
 
-    @extra.setter
-    def extra(self, value: Optional[Component]):
-        if self._extra is value:
+    @tab_bar_extra_content.setter
+    def tab_bar_extra_content(self, value: Optional[Component]):
+        if self._tab_bar_extra_content is value:
             return
-        old = self._extra
+        old = self._tab_bar_extra_content
         if old is not None:
             self.remove_child(old)
-        self._extra = value
+        self._tab_bar_extra_content = value
         if value is not None:
             self.add_child(value)
         self.request_layout()
@@ -338,8 +396,8 @@ class Tabs(Component):
             self._active_key = ""
         self._rebuild_tab_titles()
         for item in self._items:
-            if item.child and item.child not in self._children:
-                self.add_child(item.child)
+            if item.children and item.children not in self._children:
+                self.add_child(item.children)
         if not self._active_key:
             for item in self._items:
                 if not item.disabled:
@@ -418,11 +476,10 @@ class Tabs(Component):
         tab_height: Optional[int] = None,
         font_size: Optional[int] = None,
         indicator_height: Optional[int] = None,
-        variant: Union[TabVariant, str] = TabVariant.LINE,
+        type: Union[TabType, str] = TabType.LINE,
         tab_position: Union[TabPosition, str] = TabPosition.TOP,
-        closable: bool = False,
-        on_close: Optional[Callable[[str], None]] = None,
-        extra: Optional[Component] = None,
+        on_edit: Optional[Callable[[Optional[str], str], None]] = None,
+        tab_bar_extra_content: Optional[Component] = None,
         **kwargs,
     ):
         """
@@ -435,11 +492,11 @@ class Tabs(Component):
             tab_height: 选项卡高度（None 使用 size 档位默认值）
             font_size: 标题字体大小（None 使用 size 档位默认值）
             indicator_height: 底部指示条高度（None 时使用 metrics 默认值）
-            variant: 外观（line / card）
+            type: 外观（line / card / editable-card）
             tab_position: 标签栏位置（top / bottom / left / right）
-            closable: 全部标签可关闭（TabItem.closable 可单条开启）
-            on_close: 关闭回调（接收 key）
-            extra: 标签栏附加内容（Component）
+            on_edit: 编辑回调 ``(key, action)``：action 为 "add"（key=None）/ "remove"
+                （editable-card 的“+”与关闭按钮触发；条目增删由调用方更新 items）
+            tab_bar_extra_content: 标签栏附加内容（Component）
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
@@ -449,13 +506,14 @@ class Tabs(Component):
         self._active_key = ""
         # size setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._size = ComponentSize.MEDIUM
+        self._type = TabType.LINE
         self._items = items or []
         self._tab_titles: List[_TabTitle] = []
         self._title_rects: dict = {}
         self._content_rect: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
-        self._on_close = on_close
-        self._extra: Optional[Component] = None
-        self._global_closable = False
+        self._on_edit = on_edit
+        self._tab_bar_extra_content: Optional[Component] = None
+        self._add_button: Optional[_TabAddButton] = None
 
         # property 参数走 setter（color/tab_height/font_size/indicator_height 需在 _rebuild_tab_titles 之前赋值；
         # size setter 会触发 _rebuild_tab_titles，须在其后）
@@ -463,9 +521,8 @@ class Tabs(Component):
         self.tab_height = tab_height
         self.font_size = font_size
         self.indicator_height = indicator_height
-        self.variant = self.convert_enum(variant, TabVariant)
+        self.type = self.convert_enum(type, TabType)
         self.tab_position = self.convert_enum(tab_position, TabPosition)
-        self.closable = closable
         self.size = self.convert_enum(size, ComponentSize)
 
         self.items = items or []
@@ -474,10 +531,10 @@ class Tabs(Component):
             self.active_key = active_key
 
         for item in self._items:
-            if item.child:
-                self.add_child(item.child)
+            if item.children:
+                self.add_child(item.children)
         self._update_child_visibility()
-        self.extra = extra
+        self.tab_bar_extra_content = tab_bar_extra_content
 
     def on_mount(self):
         """挂载时注册主题监听：主题切换时重建 tab 标题（标题组件快照了主题字号）。"""
@@ -493,11 +550,19 @@ class Tabs(Component):
         self.request_layout()
 
     def _on_tab_close(self, idx: int):
-        """关闭按钮：仅回调，不自动移除条目（由调用方更新 items）。"""
+        """关闭按钮：回调 on_edit(key, "remove")，不自动移除条目（由调用方更新 items）。"""
         if not 0 <= idx < len(self._items):
             return
-        if self._on_close is not None:
-            self._on_close(self._items[idx].key)
+        item = self._items[idx]
+        if item.key == "__add__":
+            return
+        if self._on_edit is not None:
+            self._on_edit(item.key, "remove")
+
+    def _on_add_click(self):
+        """“+”按钮：回调 on_edit(None, "add")，条目增删由调用方更新 items。"""
+        if self._on_edit is not None:
+            self._on_edit(None, "add")
 
     def _on_tab_click(self, idx: int):
         item = self._items[idx]
@@ -509,6 +574,11 @@ class Tabs(Component):
         if self._on_change:
             self._on_change(item.key)
         self.request_layout()
+
+    def _is_item_closable(self, item: TabItem) -> bool:
+        if item.closable is not None:
+            return bool(item.closable)
+        return self._type is TabType.EDITABLE_CARD
 
     def _rebuild_tab_titles(self):
         """重建 tab 标题子组件"""
@@ -529,15 +599,27 @@ class Tabs(Component):
                 is_active=is_active,
                 font_size=self.effective_font_size,
                 icon=item.icon,
-                closable=item.closable or self._global_closable,
+                closable=self._is_item_closable(item),
             )
             self._tab_titles.append(title)
             self.insert_child(i, title)
 
+        self._rebuild_add_button(len(self._items))
+
+    def _rebuild_add_button(self, insert_at: int) -> None:
+        if self._add_button is not None:
+            if self._add_button in self._children:
+                self.remove_child(self._add_button)
+            self._add_button = None
+        if self._type is not TabType.EDITABLE_CARD:
+            return
+        self._add_button = _TabAddButton(self)
+        self.insert_child(insert_at, self._add_button)
+
     def _update_child_visibility(self):
         for i, item in enumerate(self._items):
-            if item.child:
-                item.child.visible = item.key == self._active_key
+            if item.children:
+                item.children.visible = item.key == self._active_key
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300, self.effective_tab_height + 100)
@@ -550,21 +632,26 @@ class Tabs(Component):
         horizontal_bar = position in (TabPosition.TOP, TabPosition.BOTTOM)
 
         extra_w = extra_h = 0.0
-        if self._extra is not None:
+        if self._tab_bar_extra_content is not None:
             if horizontal_bar:
-                extra_w, extra_h = self._extra.layout(
+                extra_w, extra_h = self._tab_bar_extra_content.layout(
                     BoxConstraints.loose(max(60.0, self.width * 0.4), bar)
                 )
             else:
-                extra_w, extra_h = self._extra.get_preferred_size()
+                extra_w, extra_h = self._tab_bar_extra_content.get_preferred_size()
 
+        add_w = 40.0 if self._add_button is not None else 0.0
         if horizontal_bar:
-            title_w = max(40.0, (self.width - extra_w - (8 if extra_w else 0)) / max(1, n))
+            title_w = max(
+                40.0, (self.width - extra_w - add_w - (8 if extra_w else 0)) / max(1, n)
+            )
             bar_y = 0.0 if position is TabPosition.TOP else None  # 高度确定后再定
             for i, title in enumerate(self._tab_titles):
                 title.layout(BoxConstraints.tight(title_w, bar))
                 self._title_rects = getattr(self, "_title_rects", {})
                 self._title_rects[i] = (i * title_w, bar_y or 0.0, title_w, bar)
+            if self._add_button is not None:
+                self._add_button.layout(BoxConstraints.tight(add_w, bar))
             content_max_h = constraints.max_height - bar if constraints.max_height != float("inf") else float("inf")
             content_max_w = self.width
             content_x = 0.0
@@ -577,6 +664,8 @@ class Tabs(Component):
                 title_x = 0.0 if position is TabPosition.LEFT else self.width - bar_w
                 title.set_bounds_internal(title_x, i * title_h, bar_w, title_h)
                 self._title_rects[i] = (title_x, i * title_h, bar_w, title_h)
+            if self._add_button is not None:
+                self._add_button.layout(BoxConstraints.tight(bar_w, bar))
             content_max_h = constraints.max_height
             content_max_w = self.width - bar_w
             content_x = bar_w if position is TabPosition.LEFT else 0.0
@@ -586,7 +675,7 @@ class Tabs(Component):
         content_height = 0.0
         active_idx = self._active_index_of()
         if 0 <= active_idx < n:
-            active_child = self._items[active_idx].child
+            active_child = self._items[active_idx].children
             if active_child:
                 content_constraints = BoxConstraints(
                     min_width=0,
@@ -613,28 +702,38 @@ class Tabs(Component):
                 x, _y, w, h = self._title_rects[i]
                 title.set_bounds_internal(x, bar_y, w, h)
                 self._title_rects[i] = (x, bar_y, w, h)
-            if self._extra is not None:
-                ew, eh = self._extra.layout(BoxConstraints.loose(max(60.0, self.width * 0.4), bar))
-                self._extra.set_bounds_internal(
+            if self._tab_bar_extra_content is not None:
+                ew, eh = self._tab_bar_extra_content.layout(
+                    BoxConstraints.loose(max(60.0, self.width * 0.4), bar)
+                )
+                self._tab_bar_extra_content.set_bounds_internal(
                     max(0.0, self.width - ew - 8), bar_y + (bar - eh) / 2, ew, eh
+                )
+            if self._add_button is not None:
+                self._add_button.set_bounds_internal(
+                    n * title_w, bar_y, self._add_button.width, bar
                 )
             content_h = max(0.0, self.height - bar)
             self._content_rect = (0.0, bar_y + bar if position is TabPosition.TOP else 0.0, self.width, content_h)
-            if position is TabPosition.BOTTOM and 0 <= active_idx < n and self._items[active_idx].child:
-                child = self._items[active_idx].child
+            if position is TabPosition.BOTTOM and 0 <= active_idx < n and self._items[active_idx].children:
+                child = self._items[active_idx].children
                 assert child is not None
                 child.set_bounds_internal(0.0, 0.0, child.width, child.height)
         else:
-            if self._extra is not None:
+            if self._tab_bar_extra_content is not None:
                 bar_w_est = self._title_rects[0][2] if self._title_rects else 120.0
-                ew, eh = self._extra.layout(BoxConstraints.loose(bar_w_est, 40))
+                ew, eh = self._tab_bar_extra_content.layout(BoxConstraints.loose(bar_w_est, 40))
                 x = 0.0 if position is TabPosition.LEFT else self.width - bar_w_est
-                self._extra.set_bounds_internal(x, n * bar, ew, eh)
+                self._tab_bar_extra_content.set_bounds_internal(x, n * bar, ew, eh)
+            if self._add_button is not None:
+                add_y = (n + (1 if self._tab_bar_extra_content is not None else 0)) * bar
+                add_x = 0.0 if position is TabPosition.LEFT else self.width - self._add_button.width
+                self._add_button.set_bounds_internal(add_x, add_y, self._add_button.width, bar)
             content_w = max(0.0, self.width - (self._title_rects[0][2] if self._title_rects else 120))
             content_x = self._title_rects[0][2] if (self._title_rects and position is TabPosition.LEFT) else 0.0
             self._content_rect = (content_x, 0.0, content_w, self.height)
-            if 0 <= active_idx < n and self._items[active_idx].child:
-                child = self._items[active_idx].child
+            if 0 <= active_idx < n and self._items[active_idx].children:
+                child = self._items[active_idx].children
                 assert child is not None
                 child.set_bounds_internal(content_x, 0.0, child.width, child.height)
 
@@ -662,7 +761,7 @@ class Tabs(Component):
 
         # 指示条（line 外观）
         active_idx = self._active_index_of()
-        if self.variant is TabVariant.LINE and 0 <= active_idx < n and active_idx in self._title_rects:
+        if self.type is TabType.LINE and 0 <= active_idx < n and active_idx in self._title_rects:
             x, y, w, h = self._title_rects[active_idx]
             ind = float(self.effective_indicator_height)
             if position is TabPosition.TOP:
@@ -675,11 +774,14 @@ class Tabs(Component):
                 rect = Rect(x, y, ind, h)
             context.draw_rectangle(rect, fill_color=self.effective_color)
 
-        if self._extra is not None and self._extra.visible:
-            self._extra.paint(context)
+        if self._add_button is not None and self._add_button.visible:
+            self._add_button.paint(context)
+
+        if self._tab_bar_extra_content is not None and self._tab_bar_extra_content.visible:
+            self._tab_bar_extra_content.paint(context)
 
         if 0 <= active_idx < n:
-            active_child = self._items[active_idx].child
+            active_child = self._items[active_idx].children
             if active_child:
                 active_child.paint(context)
 
@@ -692,15 +794,19 @@ class Tabs(Component):
             if tx <= x < tx + tw and ty <= y < ty + th:
                 if 0 <= idx < len(self._tab_titles):
                     return self._tab_titles[idx]
-        if self._extra is not None and self._extra.visible:
-            ex, ey = self._extra.offset_x, self._extra.offset_y
-            result = self._extra.find_component_at(x - ex, y - ey)
+        if self._add_button is not None and self._add_button.visible:
+            bx, by = self._add_button.offset_x, self._add_button.offset_y
+            if self._add_button.find_component_at(x - bx, y - by) is not None:
+                return self._add_button
+        if self._tab_bar_extra_content is not None and self._tab_bar_extra_content.visible:
+            ex, ey = self._tab_bar_extra_content.offset_x, self._tab_bar_extra_content.offset_y
+            result = self._tab_bar_extra_content.find_component_at(x - ex, y - ey)
             if result is not None:
                 return result
 
         active_idx = self._active_index_of()
         if 0 <= active_idx < len(self._items):
-            active_child = self._items[active_idx].child
+            active_child = self._items[active_idx].children
             if active_child and active_child.visible:
                 result = active_child.find_component_at(x - active_child.offset_x, y - active_child.offset_y)
                 if result:

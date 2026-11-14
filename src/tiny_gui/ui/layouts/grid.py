@@ -7,6 +7,8 @@
 
 - gutter 直接作为列间 / 行间间距实现，行两端不内缩（AntD 用负 margin + Col padding）。
 - 响应式断点按视口宽度（``MediaQuery``）选择；无窗口上下文时回退约束宽度。
+- ``gutter`` 支持断点字典（``{"md": 16, "lg": (24, 8)}``）：取当前断点及更小断点中
+  最近的定义；当前断点无可匹配项时为 0。
 - 无限宽约束无法解析 24 等分时，span 退化为内容宽度并记 debug 日志。
 - ``align="stretch"``、百分比宽高、margin、order、z-index、float、CSS flex 简写
   未实现；越界参数在公开边界抛 ``ValueError``。
@@ -65,6 +67,21 @@ def _normalize_gutter(value) -> Tuple[int, int]:
         return _px("水平分量", value[0]), _px("垂直分量", value[1])
     px = _px("", value)
     return px, px
+
+
+def _normalize_gutter_spec(
+    value,
+) -> Union[Tuple[int, int], Dict[str, Tuple[int, int]]]:
+    """规范 gutter：标量 / (h, v) / 断点字典 → 像素元组或断点映射。"""
+    if isinstance(value, dict):
+        if not value:
+            raise ValueError("Row.gutter 断点字典至少需要一个断点")
+        unknown = set(value) - set(_BREAKPOINT_ORDER)
+        if unknown:
+            pretty = ", ".join(sorted(str(key) for key in unknown))
+            raise ValueError(f"Row.gutter 不支持的断点 {pretty}；可用: {', '.join(_BREAKPOINT_ORDER)}")
+        return {name: _normalize_gutter(item) for name, item in value.items()}
+    return _normalize_gutter(value)
 
 
 def _normalize_responsive(name: str, value) -> Optional[Union[int, Dict[str, int]]]:
@@ -296,7 +313,8 @@ class Col(Component):
 class Row(Component):
     """24 栅格行（Ant Design ``Row``）。
 
-    - ``gutter``：非负数（横纵相同）或 ``(horizontal, vertical)``
+    - ``gutter``：非负数（横纵相同）｜ ``(horizontal, vertical)`` ｜
+      断点字典 ``{"xs": 8, "md": (16, 12)}``（按当前断点取最近定义）
     - ``justify``：start / end / center / space-between / space-around / space-evenly
     - ``align``：top / middle / bottom（``stretch`` 未支持，抛 ``ValueError``）
     - ``wrap``：默认 True；放不下 24 栅格时换行
@@ -310,7 +328,7 @@ class Row(Component):
     def __init__(
         self,
         children: Optional[List[Component]] = None,
-        gutter: Union[int, float, Tuple[int, int]] = 0,
+        gutter: Union[int, float, Tuple[int, int], Dict[str, Union[int, float, Tuple[int, int]]]] = 0,
         justify: Union[MainAxisAlignment, str] = "start",
         align: Union[CrossAxisAlignment, str] = "top",
         wrap: bool = True,
@@ -319,12 +337,12 @@ class Row(Component):
     ):
         super().__init__(key=key)
         # 手写 property 的相等守卫依赖这些字段（§11）：super 之后、setter 之前初始化
-        self._gutter: Tuple[int, int] = (0, 0)
+        self._gutter_spec: Union[Tuple[int, int], Dict[str, Tuple[int, int]]] = (0, 0)
         self._justify = MainAxisAlignment.START
         self._align = CrossAxisAlignment.START
         self._infinite_width_logged = False
 
-        self.gutter = cast(Tuple[int, int], gutter)
+        self.gutter = cast(Union[Tuple[int, int], Dict[str, Tuple[int, int]]], gutter)
         self.justify = cast(MainAxisAlignment, justify)
         self.align = cast(CrossAxisAlignment, align)
         self.wrap = wrap
@@ -337,16 +355,28 @@ class Row(Component):
     # ==================== 配置 ====================
 
     @property
-    def gutter(self) -> Tuple[int, int]:
-        return self._gutter
+    def gutter(self) -> Union[Tuple[int, int], Dict[str, Tuple[int, int]]]:
+        """gutter 规范：像素元组或断点 → 像素元组映射（只读归一化结果）。"""
+        return self._gutter_spec
 
     @gutter.setter
-    def gutter(self, value: Union[int, float, Tuple[int, int]]):
-        converted = _normalize_gutter(value)
-        if self._gutter == converted:
+    def gutter(self, value):
+        converted = _normalize_gutter_spec(value)
+        if self._gutter_spec == converted:
             return
-        self._gutter = converted
+        self._gutter_spec = converted
         self.request_layout()
+
+    def _resolved_gutter(self, breakpoint: str) -> Tuple[int, int]:
+        """当前断点的 (horizontal, vertical)：取最近定义，未命中为 0。"""
+        spec = self._gutter_spec
+        if not isinstance(spec, dict):
+            return spec
+        index = _BREAKPOINT_ORDER.index(breakpoint)
+        for name in reversed(_BREAKPOINT_ORDER[: index + 1]):
+            if name in spec:
+                return spec[name]
+        return (0, 0)
 
     @property
     def justify(self) -> MainAxisAlignment:
@@ -393,10 +423,15 @@ class Row(Component):
         children = [c for c in self._children if c.visible]
         if not children:
             return (0.0, 0.0)
-        gutter, _ = self._gutter
+        gutter, _ = self._resolved_gutter(self._current_breakpoint())
         width = sum(c.get_preferred_size()[0] for c in children) + gutter * (len(children) - 1)
         height = max(c.get_preferred_size()[1] for c in children)
         return (width, height)
+
+    def _current_breakpoint(self) -> str:
+        """当前断点：视口优先，无窗口上下文回退 xs（布局阶段用约束宽度）。"""
+        viewport_width = MediaQuery.of(self).width
+        return resolve_breakpoint(float(viewport_width)) if viewport_width > 0 else "xs"
 
     def _resolve_items(self, width: float, breakpoint: str) -> List[Tuple[Component, int, int]]:
         items: List[Tuple[Component, int, int]] = []
@@ -453,8 +488,8 @@ class Row(Component):
         width: float,
         y: float,
         constraints: BoxConstraints,
+        horizontal_gutter: float,
     ) -> float:
-        horizontal_gutter, _ = self._gutter
         count = len(line)
         usable = max(0.0, width - horizontal_gutter * (count - 1))
         unit = usable / _GRID_COLUMNS
@@ -501,12 +536,10 @@ class Row(Component):
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
 
-        horizontal_gutter, vertical_gutter = self._gutter
         if math.isfinite(constraints.max_width):
             width = constraints.max_width
         else:
             width = sum(c.get_preferred_size()[0] for c in children)
-            width += horizontal_gutter * (len(children) - 1)
             if not math.isfinite(width):
                 width = 0.0
             if not self._infinite_width_logged:
@@ -516,12 +549,14 @@ class Row(Component):
 
         viewport_width = MediaQuery.of(self).width
         breakpoint_width = float(viewport_width) if viewport_width > 0 else width
-        items = self._resolve_items(width, resolve_breakpoint(breakpoint_width))
+        breakpoint = resolve_breakpoint(breakpoint_width)
+        horizontal_gutter, vertical_gutter = self._resolved_gutter(breakpoint)
+        items = self._resolve_items(width, breakpoint)
         lines = self._split_lines(items) if self.wrap else [items]
 
         y = 0.0
         for line in lines:
-            line_height = self._layout_line(line, width, y, constraints)
+            line_height = self._layout_line(line, width, y, constraints, horizontal_gutter)
             y += line_height + vertical_gutter
         total_height = max(0.0, y - vertical_gutter) if lines else 0.0
 

@@ -2,7 +2,7 @@
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
 > **版本：** 0.12.0<br>
-> **最后校验：** 2026-11-14（tiny_gui 0.12.0；布局词汇向 Ant Design 收敛）
+> **最后校验：** 2026-11-14（tiny_gui 0.13.0；AntD 6 公共 API 收口）
 
 > 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
@@ -10,6 +10,7 @@
 > - **0.10**：新增 `App` 多窗口运行时；`Window.close()` 不再停止进程循环；删除 `get_current_window()` / `set_current_window()`。升级前请阅读 [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)。
 > - **0.11**：公共接口向 Ant Design 语义收敛（`disabled`、`medium`、领域枚举、原生 `Event` 回调、稳定 key、`Table` / `Modal` / `ModalMask` / `Spin` / `Empty` 命名）。升级前请阅读 [MIGRATION_0.11.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.11.md)。
 > - **0.12**：布局词汇向 Ant Design 收敛：`Row` / `Col` 改为 24 栅格，`Column` 删除（改用 `HBox` / `VBox`），新增 `gutter` / `span` / `offset` / 响应式断点。升级前请阅读 [MIGRATION_0.12.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.12.md)。
+> - **0.13**：AntD 6 公共 API 收口：Dropdown / Form / Table / Tabs / Modal / Select / Radio / Card / Collapse / Button 的命名与结构对齐，补齐 Upload / Sider / Drawer / Progress / Notification 等常用能力。升级前请阅读 [MIGRATION_0.13.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.13.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（Windows 8.1+ 默认 DirectComposition 分层合成，Win7 回退 Direct2D 硬件加速）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -270,17 +271,17 @@ if __name__ == "__main__":
 | Avatar | 头像 | `Avatar(text="A", size="large")` 或显式数值 `size=40` |
 | Divider | 分割线 | `Divider(title="标题")` |
 | Empty | 空状态（图标 / 标题 / 描述 / 操作） | `Empty(description="暂无数据", details="...")` |
-| Progress | 进度条（status） | `Progress(percent=50)`；`Progress(percent=100, status="success")` |
+| Progress | 进度条（line / circle / dashboard / format） | `Progress(percent=50)`；`Progress(percent=100, status="success")`；`Progress(percent=75, type="dashboard", format=lambda p: f"{p:.0f} 分")` |
 | Icon | 图标 | `Icon(text="🏠", size=24)` |
 | Svg | SVG 图形 | `Svg(svg='<svg viewBox="0 0 24 24">...</svg>', color="#333")` |
 | Image | 图片（预览 / 多图预览 / 加载失败回退） | `Image(src="logo.png", width=100)`；`Image(..., preview=True)`；`PreviewGroup(sources=[...])` |
-| Upload | 文件上传（选择 / 拖放 / 类型与大小限制 / 文件列表 / 进度） | `Upload(file_types=[".png"], max_size=5*1024*1024, on_change=func)`；`upload.set_progress(file, 50)` |
-| Card | 卡片（cover / extra / actions / hoverable / loading） | `Card(title="标题", child=Text("内容"))`；`Card(cover=..., extra=Button(...), actions=[...], hoverable=True, loading=True)` |
+| Upload | 文件上传（accept / before_upload / max_count / 文件列表 / 进度） | `Upload(accept=".png", before_upload=fn, max_count=5, max_size=5*1024*1024, on_change=func)`；`upload.file_list` / `upload.set_progress(file, 50)` |
+| Card | 卡片（variant / cover / extra / actions / hoverable / loading） | `Card(title="标题", child=Text("内容"))`；`Card(variant="borderless")`；`Card(cover=..., extra=Button(...), actions=[...], hoverable=True, loading=True)` |
 | Carousel | 轮播 | `Carousel(children=[...], autoplay=True)` |
-| Collapse | 折叠面板（expand_icon） | `Collapse(items=[CollapseItem(label="面板", key="p1")], expand_icon=lambda expanded: Text("−" if expanded else "+"))` |
+| Collapse | 折叠面板（children / extra / show_arrow / expand_icon） | `Collapse(items=[CollapseItem(label="面板", key="p1", children=VBox(...), extra=Button(...))], expand_icon=lambda expanded: Text("−" if expanded else "+"))` |
 | Timeline | 时间线 | `Timeline(items=[TimelineItem(title="创建", timestamp="2026-08-01")])` |
 | Tree | 树形控件（勾选联动 / 搜索 / 异步加载） | `Tree(tree_data=[TreeNode(title="节点", key="n1")])`；`Tree(..., checkable=True, show_search=True, load_data=fn)` |
-| Table | 虚拟化表格（分页 / loading / 展开行 / 左右冻结 / 行样式 / size / 筛选 / 排序 / 编辑） | `Table(columns=cols, data_source=todos)`（`row_key` 默认 `"key"`）；`Table(..., pagination={"page_size": 10}, loading=True)`；`Table(..., expandable=True, expand_render=fn, right_frozen_col_count=1, size="small")` |
+| Table | 虚拟化表格（分页 / loading / 展开行 / 行选择 / 左右冻结 / 行样式 / size / 筛选 / 排序 / 编辑） | `Table(columns=cols, data_source=todos)`（`row_key` 默认 `"key"`）；`Table(..., pagination={"page_size": 10}, loading=True)`；`Table(..., row_selection={"type": "checkbox", "on_change": fn}, bordered=True)`；`Table(..., expandable=True, expand_render=fn, right_frozen_col_count=1, size="small")` |
 
 > 💡 表格数据调整统一走响应式数据源（`create_signal(list)` 的 setter）：
 > `set_todos(todos() + [x])` 构造新列表后 `set_todos(...)` 触发更新；
@@ -290,9 +291,9 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Form | 表单容器（值收集 / 校验 / 联动 / 提交） | `Form(initial_values={...}, on_finish=func, children=[FormItem(name="user", label="用户名", rules=[{"required": True}], child=Input())])` |
-| FormItem | 表单项（label / rules / help / extra / validate_status） | `FormItem(name="email", label="邮箱", rules=[{"type": "email"}], child=Input())` |
-| use_form | 表单实例（`reset_fields` / `validate_fields` / `set_fields_value`） | `form = use_form(); Form(instance=form, ...)` |
+| Form | 表单容器（值收集 / 校验 / 联动 / 提交 / 24 栅格布局） | `Form(initial_values={...}, on_finish=func, children=[FormItem(name="user", label="用户名", rules=[{"required": True}], child=Input())])`；`Form(layout="horizontal", label_col=6, wrapper_col=18)` |
+| FormItem | 表单项（label / rules / help / extra / validate_status / 栅格列） | `FormItem(name="email", label="邮箱", rules=[{"type": "email"}], child=Input())`；`FormItem(..., label_col=4, wrapper_col=8)` |
+| use_form | 表单实例（`reset_fields` / `validate_fields` / `set_fields_value`） | `form = use_form(); Form(form=form, ...)` |
 | Input | 文本输入（密码/多行/清除/字数/前缀后缀/附加区/撤销重做/校验态） | `Input(value="Hello", placeholder="请输入", allow_clear=True, max_length=20, show_count=True, status="error")`；`Input(addon_before="https://", addon_after=".com")` |
 | InputNumber | 数字输入（步进器 / min / max / step / precision / formatter / parser） | `InputNumber(value=3, min=0, max=10, step=1)`；`InputNumber(formatter=lambda s: f"{float(s):,.2f}", parser=lambda s: s.replace(",", ""))` |
 | Checkbox | 复选框（Group options 数组） | `Checkbox(text="选项", checked=True)`；`CheckboxGroup(options=[{"label": "A", "value": "a"}])` |
@@ -302,7 +303,7 @@ if __name__ == "__main__":
 | Switch | 开关（loading） | `Switch(checked=True)`；`Switch(checked=True, loading=True)`（表单开关；顶层 `tiny_gui.Switch` 与 `tiny_gui.ui.Switch` 一致） |
 | Select | 下拉选择（单选 / multiple / tags / 分组 / 远程搜索 / 自定义选项 / 受控 open） | `Select(options=[{"label": "苹果", "value": "apple"}], on_change=func)`；`Select(mode="multiple", value=["a"], max_tag_count=3, allow_clear=True)`；`Select(show_search=True, on_search=func)`；`Select(open=signal, on_open_change=setter)` |
 | Rate | 评分 | `Rate(value=3, count=5)` |
-| DatePicker | 日期选择（面板选择 / 直接键入 / disabled_date） | `DatePicker(value="2024-06-15", on_change=func)`；`DatePicker(disabled_date=lambda d: d.weekday() >= 5)` |
+| DatePicker | 日期选择（面板选择 / 直接键入 / disabled_date / allow_clear） | `DatePicker(value="2024-06-15", on_change=func)`；`DatePicker(disabled_date=lambda d: d.weekday() >= 5)`；`DatePicker(allow_clear=False)` |
 | RangePicker | 日期区间选择（双月历同面板 / presets / disabled_date / allow_clear） | `RangePicker(value=("2024-06-01", "2024-06-15"), presets=[{"label": "最近 7 天", "value": (...)}])` |
 | TimePicker | 时间选择（面板选择 / 直接键入，支持输入法） | `TimePicker(value="13:45:30", format="HH:mm:ss", on_change=func)` |
 | DateTimePicker | 日期时间选择（面板选择 / 直接键入） | `DateTimePicker(value="2024-06-15 13:45:30", on_change=func)` |
@@ -314,7 +315,7 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Row | 24 栅格行（AntD：gutter / justify / align / wrap） | `Row(gutter=16, children=[Col(span=12, child=a), Col(span=12, child=b)])` |
+| Row | 24 栅格行（AntD：gutter / justify / align / wrap） | `Row(gutter=16, children=[Col(span=12, child=a), Col(span=12, child=b)])`；`Row(gutter={"xs": 8, "md": 16}, ...)` |
 | Col | 24 栅格列（span / offset / xs–xxl 响应式） | `Col(span=8, offset=4, child=panel)`；`Col(xs=24, md=12, lg=8, child=card)` |
 | HBox | 水平布局原语（Flutter 语义） | `HBox(children=[...], spacing=10)` |
 | VBox | 垂直布局原语（Flutter 语义） | `VBox(children=[...], spacing=10)` |
@@ -332,8 +333,8 @@ if __name__ == "__main__":
 | Padding | 内边距 | `Padding(child=..., padding=20)` |
 | SizedBox | 固定尺寸 | `SizedBox(width=100, height=50)` |
 | Expanded | 扩展 | `Expanded(child=..., flex=1)` |
-| Space | 间距容器（水平/垂直/换行） | `Space(children=[...], size="small")`；`Space(direction="vertical", size=12, wrap=True)` |
-| Layout | 页面骨架 | `Layout(children=[Header(...), Layout(children=[Sider(...), Content(...)]), Footer(...)])` |
+| Space | 间距容器（水平/垂直/换行 / baseline / separator） | `Space(children=[...], size="middle", separator="|")`；`Space(align="baseline", children=[Text("14"), Text("24", font_size=24)])` |
+| Layout / Sider | 页面骨架 / 可折叠侧边栏 | `Layout(children=[Header(...), Layout(children=[Sider(collapsible=True, breakpoint="md", on_collapse=fn), Content(...)]), Footer(...)])` |
 
 > 0.12 起 `Row` / `Col` 指向 Ant Design 24 栅格；`Column` 已删除，Flutter 语义使用 `HBox` / `VBox`（见 [MIGRATION_0.12.md](docs/MIGRATION_0.12.md)）。
 
@@ -344,11 +345,11 @@ if __name__ == "__main__":
 | Modal | 完整对话框（异步确认 / 自定义 footer / 按钮参数） | `Modal(title="确认", content="...")`；`Modal(on_ok=async_fn)` 异步确认（confirmLoading + 防重复点击）；命令式：`window.modal.info("内容", title="提示")` 返回 `OverlayHandle`（另有 success/warning/error/confirm/create） |
 | Button | 按钮（loading / icon / block / href 链接） | `Button(text="提交", type="primary", loading=True)`；`Button(text="搜索", icon=Search(size=14))`；`Button(text="块级", block=True)`；`Button(text="官网", href="https://example.com")` |
 | Message | 消息提示（loading / key 原地更新） | `window.message.success("成功")`；`window.message.loading("提交中", key="submit")` → `window.message.success("完成", key="submit")`（同一条目更新） |
-| Notification | 通知 | `window.notification.open(title="成功", description="操作完成")`；底层：`Notification().add_item(NotificationItem(...))` |
-| Tooltip | 文字提示（组件内容 / click·focus 触发） | `Tooltip(title="提示", child=Button(text="悬停查看"))`；`Tooltip(component=VBox(...), trigger="click", child=...)` |
-| Popover | 气泡卡片（组件内容 / hover·click·focus 触发） | `Popover(title="标题", content="内容", child=Button(text="点击查看"))`；`Popover(content=VBox(...), trigger="focus", child=Input(...))` |
+| Notification | 通知（severity 方法 / open） | `window.notification.success("成功", "操作完成")`；`window.notification.open(title="标题", description="内容")`；底层：`Notification().add_item(NotificationItem(...))` |
+| Tooltip | 文字提示（组件内容 / 多触发方式） | `Tooltip(title="提示", child=Button(text="悬停查看"))`；`Tooltip(component=VBox(...), trigger=["hover", "click"], child=...)` |
+| Popover | 气泡卡片（组件内容 / 多触发方式） | `Popover(title="标题", content="内容", child=Button(text="点击查看"))`；`Popover(content=VBox(...), trigger=["hover", "focus"], child=Input(...))` |
 | ModalMask | 裸模态遮罩（原生扩展） | `ModalMask(child=Text(text="内容"))`；命令式：`window.modal_mask.show(child=...)` 返回 `OverlayHandle`（关闭后自动销毁） |
-| Drawer | 抽屉 | `Drawer(title="标题", child=Text(text="内容"))`；命令式：`window.drawer.open(child=..., placement="right")` |
+| Drawer | 抽屉（size / closable / extra / footer） | `Drawer(title="标题", size="large", footer=Button(text="确定"), child=Text(text="内容"))`；命令式：`window.drawer.open(child=..., placement="right", size=520)` |
 | Alert | 警告提示（banner / action） | `Alert(title="提示", description="内容", type="warning", banner=True, action=Button(...))` |
 | Spin | 旋转加载 / 包裹内容（tip / delay） | `Spin(size=20)`；`Spin(tip="加载中...", delay=2.0)` |
 | Fullscreen | 全屏覆盖 | `Fullscreen(child=Text(text="内容"))`；命令式：`window.fullscreen.enter(child=...)` / `exit()` |
@@ -358,9 +359,9 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Tabs | 选项卡（可关闭 / 卡片式 / 竖向 / extra / icon） | `Tabs(items=[TabItem(key="t1", label="标签1", child=..., icon=Search(size=14), closable=True)], active_key="t1", variant="card", tab_position="left", extra=HBox(...), on_close=func)` |
+| Tabs | 选项卡（line / card / editable-card / 竖向 / 附加内容 / icon） | `Tabs(items=[TabItem(key="t1", label="标签1", children=..., icon=Search(size=14), closable=True)], active_key="t1", type="card", tab_position="left", tab_bar_extra_content=HBox(...), on_edit=lambda key, action: ...)` |
 | Menu | 菜单 | `Menu(items=[MenuItem(key="home", label="首页")], mode="inline", on_select=func)` |
-| Dropdown | 下拉菜单（click/hover / danger / disabled / divided / 受控 open） | `Dropdown(trigger=Button(text="操作"), items=[MenuItem("edit", "编辑"), MenuItem("delete", "删除", danger=True)], on_select=func)` |
+| Dropdown | 下拉菜单（click/hover 或多触发 / danger / disabled / divided / 受控 open） | `Dropdown(child=Button(text="操作"), menu=[MenuItem("edit", "编辑"), MenuItem("delete", "删除", danger=True)], trigger="click", on_select=func)`；`Dropdown(child=..., menu={...}, trigger=["click", "hover"])` |
 | Breadcrumb | 面包屑 | `Breadcrumb(items=[BreadcrumbItem(title="首页", path="/")])` |
 | Pagination | 分页 | `Pagination(total=100, page_size=10, current=1, on_change=lambda page, size: ...)` |
 | Steps | 步骤条 | `Steps(items=[StepItem(title="第一步", content="说明")], current=0)` |
@@ -1154,6 +1155,7 @@ tiny_gui/
 │   ├── MIGRATION_0.10.md  # 0.9 → 0.10 App 多窗口迁移指南
 │   ├── MIGRATION_0.11.md  # 0.10 → 0.11 Ant Design 语义迁移指南
 │   ├── MIGRATION_0.12.md  # 0.11 → 0.12 布局词汇收敛（Row/Col 栅格）
+│   ├── MIGRATION_0.13.md  # 0.12 → 0.13 AntD 6 公共 API 收口
 │   └── adr/README.md      # 架构决策记录索引
 └── tests/                 # 单元测试
 ```
@@ -1162,7 +1164,7 @@ tiny_gui/
 
 - 完整教程：`docs/GUIDE_*.md`
 - 速查表：`docs/CHEATSHEET_*.md`
-- 迁移指南：[MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md) / [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md) / [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md) / [MIGRATION_0.12.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.12.md)
+- 迁移指南：[MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md) / [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md) / [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md) / [MIGRATION_0.12.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.12.md) / [MIGRATION_0.13.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.13.md)
 - 架构决策：[docs/adr/](https://github.com/ye-xue/tiny_gui/blob/main/docs/adr/README.md)
 
 ---

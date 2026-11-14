@@ -11,7 +11,7 @@
 ``set_filter`` / ``clear_filter``。
 """
 
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, cast
+from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union, cast
 
 from ....core import Color
 from ....core.events import EventType
@@ -19,7 +19,7 @@ from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
 from ....theme import theme_manager
 from ...core import BoxConstraints, Component
-from ...enums import ComponentSize, ScrollbarMode, TableSelectMode, TableWidthMode
+from ...enums import ComponentSize, ScrollbarMode, TableCellType, TableColumnAlign, TableWidthMode
 from ...layouts._virtual_scroll_container import _VirtualScrollContainer
 from ...layouts.scrollbar import Scrollbar
 from .column import TableColumn
@@ -40,6 +40,7 @@ from .render import (
     VirtualTableRenderMixin,
 )
 from .render.theme_cache import ThemeCacheMixin
+from .row_selection import TableRowSelection
 
 # ===== VirtualTable =====
 
@@ -72,6 +73,8 @@ class Table(
     _WHEEL_STEP = 40  # 滚轮步长
     _RESIZE_HIT_RADIUS = 4  # 列宽拖拽热区半径
     _DRAG_THRESHOLD = 4  # 列拖拽触发位移阈值（超过才判定为拖拽，否则视为点击排序）
+    #: row_selection 选择列的列 key（内部列，不出现在 ``table.columns`` 中）
+    _SELECTION_COLUMN_KEY = "__table_row_selection__"
 
     def __init__(
         self,
@@ -79,8 +82,8 @@ class Table(
         data_source: Optional[List[Dict]] = None,
         row_count: Optional[int] = None,
         row_builder: Optional[Callable[[int], Dict]] = None,
-        stripe: bool = True,
-        border: bool = True,
+        stripe: bool = False,
+        bordered: bool = False,
         row_height: Optional[float] = None,
         header_height: Optional[float] = None,
         default_column_width: float = 120,
@@ -89,13 +92,12 @@ class Table(
         tooltip_enabled: bool = True,
         on_row_click: Optional[Callable[[int, Dict], None]] = None,
         on_change: Optional[Callable] = None,
-        on_select: Optional[Callable[[Any], None]] = None,
+        row_selection: Optional[Union[Mapping[str, Any], TableRowSelection]] = None,
         on_cell_click: Optional[Callable[[int, int, Any], None]] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         frozen_col_count: int = 0,
         right_frozen_col_count: int = 0,
         width_mode: Union[TableWidthMode, str] = TableWidthMode.FIXED,
-        select_mode: Union[TableSelectMode, str] = TableSelectMode.NONE,
         multiple_sort: bool = False,
         summary: Optional[Dict] = None,
         row_height_func: Optional[Callable[[Dict, int], float]] = None,
@@ -122,8 +124,8 @@ class Table(
             data_source: 数据行（普通 dict 列表 / Signal getter）
             row_count: 数据行总数，与 data_source 二选一（延迟构建模式）
             row_builder: 行数据构建器，接收索引返回字典
-            stripe: 是否显示斑马纹
-            border: 是否显示边框
+            stripe: 是否显示斑马纹（tiny_gui 扩展，非 AntD 参数）
+            bordered: 是否显示边框与列分割线（AntD ``bordered``，默认 False）
             row_height: 行高
             row_height: 行高（None 按 size 档位：small 32 / medium 40 / large 48）
             header_height: 表头高度（None 按 size 档位：small 36 / medium 44 / large 52）
@@ -134,12 +136,13 @@ class Table(
             tooltip_enabled: 是否启用单元格超长省略提示
             on_row_click: 行点击回调 (row_idx, row_data)
             on_change: 用户排序/筛选后统一回调 (pagination, filters, sorter, extra)
-            on_select: 选择变更回调 (selected_info)
+            row_selection: 行选择配置（dict 或 TableRowSelection）：type（checkbox/radio）、
+                selected_row_keys（受控）、on_change(selected_keys, rows)、
+                get_check_box_props(record)、column_width
             on_cell_click: 单元格点击回调 (row_idx, col_idx, cell_value)
             scrollbar_mode: 滚动条模式
             frozen_col_count: 冻结列数（左侧固定列数）
             width_mode: 容器级列宽模式 fixed/adaptive/auto
-            select_mode: 选择模式 none/cell/row/multi_row
             multiple_sort: 是否支持多列排序
             summary: 表尾汇总配置 {'height': float, 'cells': {col_key: {'text': str, 'align': str, 'bg': str, 'color': str}}}
                      或 {'height': float, 'auto_sum': True} 自动求和数值列
@@ -164,7 +167,9 @@ class Table(
         self._hovered_col = -1
         self._sort_states: List[Tuple[str, str]] = []  # [(key, 'asc'|'desc'), ...]
         self._selected_keys: Set[Any] = set()
-        self._selected_cells: Set[Tuple[Any, int]] = set()
+        self._row_selection: Optional[TableRowSelection] = None
+        self._selection_column: Optional[TableColumn] = None
+        self._selection_defaults_applied = False
         self._col_widths_cache = None
         self._frozen_col_count = frozen_col_count
         self._right_frozen_col_count = max(0, int(right_frozen_col_count))
@@ -182,7 +187,6 @@ class Table(
         self._on_row = on_row
         self._user_row_height_func = row_height_func
         self._width_mode = self.convert_enum(width_mode, TableWidthMode)
-        self._select_mode = self.convert_enum(select_mode, TableSelectMode)
         self._multiple_sort = multiple_sort
         self._sorted_indices = None  # 排序后的行索引映射
         self._summary_config = summary  # 表尾汇总配置
@@ -306,7 +310,8 @@ class Table(
             self._row_builder = None
 
         self.stripe = stripe
-        self.border = border
+        self.bordered = bordered
+        self.row_selection = cast(Any, row_selection)
         preset = {"small": (32.0, 36.0), "medium": (40.0, 44.0), "large": (48.0, 52.0)}[self._size.value]
         self._row_height_explicit = row_height is not None
         self._header_height_explicit = header_height is not None
@@ -316,7 +321,6 @@ class Table(
             self._row_height_func = self._combined_row_height
         self._on_row_click = on_row_click
         self._on_change = on_change
-        self._on_select = on_select
         self._on_cell_click = on_cell_click
 
         # 分页 / loading（放在数据与列初始化之后：分页栏需要读取行数）
@@ -414,6 +418,58 @@ class Table(
         self._right_frozen_col_count = normalized
         self._invalidate_col_widths()
         self.request_layout()
+
+    @property
+    def row_selection(self) -> Optional[TableRowSelection]:
+        """行选择配置（None = 不显示选择列）。"""
+        return self._row_selection
+
+    @row_selection.setter
+    def row_selection(self, value: Optional[Union[Mapping[str, Any], TableRowSelection]]):
+        selection = TableRowSelection.from_value(value)
+        previous = self._row_selection
+        self._row_selection = selection
+        if selection is None:
+            self._selected_keys.clear()
+            self._remove_selection_column()
+        else:
+            if selection.controlled:
+                self._selected_keys = set(selection.selected_row_keys or [])
+            elif previous is None and not self._selection_defaults_applied:
+                self._selected_keys = set(selection.default_selected_row_keys or [])
+                self._selection_defaults_applied = True
+            self._sync_selection_column(selection)
+        self._invalidate_col_widths()
+        self.request_layout()
+        self.request_repaint()
+
+    def _sync_selection_column(self, selection: TableRowSelection) -> None:
+        column = TableColumn(
+            key=self._SELECTION_COLUMN_KEY,
+            data_index=self._SELECTION_COLUMN_KEY,
+            title=selection.column_title,
+            width=selection.column_width if selection.column_width is not None else 48,
+            align=TableColumnAlign.CENTER,
+            cell_type=TableCellType.RADIO if selection.is_radio else TableCellType.CHECKBOX,
+            resizable=False,
+        )
+        self._selection_column = column
+        columns = list(self._columns)
+        if columns and columns[0] is not None and columns[0].key == self._SELECTION_COLUMN_KEY:
+            columns[0] = column
+        else:
+            columns.insert(0, column)
+        self._columns = columns
+
+    def _remove_selection_column(self) -> None:
+        self._selection_column = None
+        self._columns = [
+            col for col in self._columns if col.key != self._SELECTION_COLUMN_KEY
+        ]
+
+    def _visible_user_columns(self) -> List[TableColumn]:
+        """用户列（不含表格自建的 row_selection 选择列）。"""
+        return [col for col in self._columns if col is not self._selection_column]
 
     @property
     def expandable(self) -> bool:

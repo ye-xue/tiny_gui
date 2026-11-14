@@ -3,13 +3,14 @@ Popover 气泡卡片组件
 鼠标点击/悬停时弹出气泡式卡片
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, FrozenSet, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import popover_metrics
+from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
@@ -136,14 +137,29 @@ class Popover(Component):
     SHADOW_OFFSET_Y = 3
 
     # ── 声明式属性（reactive_attr）──
-    trigger = reactive_attr(default=TriggerMode.HOVER, invalidates=None, enum=TriggerMode)
     # 可见性由 show/hide 驱动，仅作为浮层绘制开关（气泡不在宿主所在的 base 组）
     popover_visible = reactive_attr(default=False, invalidates=None)
 
+    _triggers: FrozenSet[TriggerMode]
     _title: str
     _content: Union[str, Component]
     _content_child: Optional[Component]
     _position: PopoverPosition
+
+    @property
+    def trigger(self) -> FrozenSet[TriggerMode]:
+        """触发方式集合（hover / click / focus 的任意组合）。"""
+        return self._triggers
+
+    @trigger.setter
+    def trigger(self, value: TriggerSelection):
+        converted = normalize_trigger_modes(
+            value, allowed=(TriggerMode.HOVER, TriggerMode.CLICK, TriggerMode.FOCUS),
+            param_name="Popover.trigger",
+        )
+        if self._triggers == converted:
+            return
+        self._triggers = converted
 
     @property
     def title(self) -> str:
@@ -187,7 +203,7 @@ class Popover(Component):
         content: Union[str, Component] = "",
         child: Optional[Component] = None,
         placement: Union[PopoverPosition, str] = PopoverPosition.TOP,
-        trigger: Union[TriggerMode, str] = TriggerMode.HOVER,
+        trigger: TriggerSelection = TriggerMode.HOVER,
         width: float = 200,
         on_open_change: Optional[Callable[[bool], None]] = None,
         open: bool = False,
@@ -216,12 +232,16 @@ class Popover(Component):
         self._content: Union[str, Component] = ""
         self._content_child = None
         self._position = PopoverPosition.TOP
+        self._triggers: FrozenSet[TriggerMode] = normalize_trigger_modes(
+            trigger,
+            allowed=(TriggerMode.HOVER, TriggerMode.CLICK, TriggerMode.FOCUS),
+            param_name="Popover.trigger",
+        )
 
         # property 参数走 setter
         self.title = title
         self.content = content
         self.placement = self.convert_enum(placement, PopoverPosition)
-        self.trigger = self.convert_enum(trigger, TriggerMode)
         self._popover_width = width
 
         if self._child:
@@ -312,29 +332,28 @@ class Popover(Component):
     # ==================== 触发与显隐 ====================
 
     def _handle_mouse_enter(self, event):
-        if self.trigger == TriggerMode.HOVER:
+        if TriggerMode.HOVER in self._triggers:
             self._show_popover()
 
     def _handle_mouse_leave(self, event):
-        if self.trigger == TriggerMode.HOVER:
+        if TriggerMode.HOVER in self._triggers:
             self._hide_popover()
 
     def _handle_focus_in(self, event):
-        if self.trigger == TriggerMode.FOCUS:
+        if TriggerMode.FOCUS in self._triggers:
             self._show_popover()
 
     def _handle_focus_out(self, event):
-        if self.trigger == TriggerMode.FOCUS and not self.popover_visible:
-            return
-        if self.trigger == TriggerMode.FOCUS:
+        if TriggerMode.FOCUS in self._triggers and self.popover_visible:
             self._hide_popover()
 
     def _handle_mouse_click(self, event):
-        if self.trigger == TriggerMode.CLICK:
-            if self.popover_visible:
-                self._hide_popover()
-            else:
-                self._show_popover()
+        if TriggerMode.CLICK not in self._triggers:
+            return
+        if self.popover_visible:
+            self._hide_popover()
+        else:
+            self._show_popover()
 
     def _show_popover(self):
         if not self.popover_visible:

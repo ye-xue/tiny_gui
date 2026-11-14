@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
 from .....platform.window import CursorType
 from ....command import Command, CommandSet
-from ....enums import TableCellType, TableSelectMode
+from ....enums import TableCellType
 
 if TYPE_CHECKING:
     from ....navigation.menu import MenuItem
@@ -189,6 +189,9 @@ class VirtualTableEventsMixin:
             # 表头点击 - 排序 / 全选复选框 / 列拖拽
             if clicked_col >= 0 and clicked_col < len(self._columns):
                 col = self._columns[clicked_col]
+                if self._is_selection_column(col):
+                    self._toggle_select_all()
+                    return
                 if col.cell_type == TableCellType.CHECKBOX:
                     self._toggle_checkbox_all(col)
                     return
@@ -215,6 +218,14 @@ class VirtualTableEventsMixin:
         if clicked_row_data is None:
             return
 
+        # row_selection 选择列：切换行选择并消费点击
+        if clicked_col >= 0 and clicked_col < len(self._columns) and self._is_selection_column(
+            self._columns[clicked_col]
+        ):
+            self._toggle_row_selection(row_idx)
+            self.request_repaint()
+            return
+
         # 展开行：首列左侧三角热区（x < 14）切换展开
         if getattr(self, "_expandable", False) and getattr(self, "_expand_on_row_click", True) and local_x < 14:
             self.toggle_row_expand_at(row_idx)
@@ -232,10 +243,6 @@ class VirtualTableEventsMixin:
         # 设置焦点单元格
         if clicked_col >= 0:
             self._focused_cell = (row_idx, clicked_col)
-
-        # 选择处理
-        if self._select_mode != TableSelectMode.NONE:
-            self._handle_selection(row_idx, clicked_col)
 
         # 单元格点击回调
         if clicked_col >= 0 and self._on_cell_click:
@@ -449,9 +456,10 @@ class VirtualTableEventsMixin:
                 self._start_editing(row, col)
                 return
         elif key == " " or key == "space":
-            # Space 切换选择
-            if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
-                self._handle_selection(row, col)
+            # Space 切换行选择
+            if self._row_selection is not None:
+                self._toggle_row_selection(row)
+                self.request_repaint()
             return
         elif key == "f2":
             # F2 进入编辑
@@ -465,15 +473,6 @@ class VirtualTableEventsMixin:
 
         # 滚动到焦点单元格
         self.scroll_to_row(row)
-
-        # 更新选择
-        if self._select_mode == TableSelectMode.ROW:
-            self._selected_keys.clear()
-            data_idx = self._resolve_row_index(row)
-            key_val = self._get_row_key(data_idx)
-            if key_val is not None:
-                self._selected_keys.add(key_val)
-            self._fire_select_event()
 
         self.request_repaint()
 

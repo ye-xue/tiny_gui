@@ -47,6 +47,8 @@ class DatePicker(_BasePicker):
         format: str = "YYYY-MM-DD",
         on_change: Optional[Callable[[str], None]] = None,
         disabled: bool = False,
+        read_only: bool = False,
+        allow_clear: bool = True,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -60,6 +62,8 @@ class DatePicker(_BasePicker):
             format: 显示格式（antd 风格 token：YYYY/MM/DD，兼容 strftime 原生格式）
             on_change: 日期变化回调，参数为格式化后的日期字符串
             disabled: 是否禁用
+            read_only: 触发器只读（禁止键入；仍可通过面板选择）
+            allow_clear: 有值时 hover / 面板展开显示清空按钮（默认 True）
             size: 组件尺寸（ComponentSize 或 small/default/large）
             height: 触发器高度（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
@@ -72,7 +76,7 @@ class DatePicker(_BasePicker):
         self._view_year = today.year
         self._view_month = today.month
 
-        super().__init__(size=size, height=height, font_size=font_size, disabled=disabled, **kwargs)
+        super().__init__(size=size, height=height, font_size=font_size, disabled=disabled, read_only=read_only, allow_clear=allow_clear, **kwargs)
 
         # 面板引用（纯内部状态）
         self._calendar_panel = None

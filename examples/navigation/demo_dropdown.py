@@ -35,8 +35,8 @@ def create_demo_window():
 
     controlled, set_controlled = create_signal(False)
     controlled_dropdown = Dropdown(
-        trigger=Button(text="受控 Dropdown"),
-        items=[
+        child=Button(text="受控 Dropdown"),
+        menu=[
             MenuItem("profile", "个人资料"),
             MenuItem("settings", "设置"),
             MenuItem("logout", "退出登录", divided=True, danger=True),
@@ -58,15 +58,15 @@ def create_demo_window():
             HBox(
                 children=[
                     Dropdown(
-                        trigger=Button(text="更多操作"),
-                        items=items,
+                        child=Button(text="更多操作"),
+                        menu=items,
                         placement="bottomLeft",
                         on_select=lambda key, item: report(key),
                     ),
                     SizedBox(width=12),
                     Dropdown(
-                        trigger=Button(text="右对齐弹出", variant="filled"),
-                        items=items,
+                        child=Button(text="右对齐弹出", variant="filled"),
+                        menu=items,
                         placement="bottomRight",
                         on_select=lambda key, item: report(key),
                     ),
@@ -77,9 +77,9 @@ def create_demo_window():
             Text(text="2  悬停触发", font_size=18, strong=True),
             SizedBox(height=12),
             Dropdown(
-                trigger=Button(text="悬停展开菜单"),
-                items=items,
-                trigger_mode="hover",
+                child=Button(text="悬停展开菜单"),
+                menu=items,
+                trigger="hover",
                 placement="bottom",
                 on_select=lambda key, item: report(key),
             ),

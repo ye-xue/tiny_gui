@@ -3,11 +3,13 @@ Drawer 抽屉面板组件
 从屏幕边缘滑出的面板
 """
 
+import math
 from typing import Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import drawer_metrics
 from ..attributes import reactive_attr
@@ -23,19 +25,20 @@ class Drawer(_AnimatedOverlayBase):
     特性：
     - 支持四个方向滑出
     - 支持遮罩层
-    - 支持标题
+    - 支持标题 / 右上角附加内容 / 底部页脚
+    - 支持 size（default / large / 自定义像素）
+    - 支持关闭按钮（closable）
     - 点击遮罩关闭
     - 滑入/滑出过渡动画（无动画环境时直接跳变）
-
-    面板尺寸通过 SizedBox 包裹控制（Flutter 风格）：
-        SizedBox(width=300, child=Drawer(placement=DrawerPlacement.RIGHT, child=...))
 
     用法：
         Drawer(
             title="设置",
             child=Text(text="内容"),
             placement=DrawerPlacement.RIGHT,
-            on_close=lambda: print("closed")
+            size="large",
+            footer=Button(text="确定"),
+            on_close=lambda e: print("closed")
         )
 
     """
@@ -46,23 +49,124 @@ class Drawer(_AnimatedOverlayBase):
     # 滑入/滑出动画时长（秒），由 _AnimatedOverlayBase 使用
     _anim_duration = 0.3
 
+    # 头部 / 内边距尺寸（AntD Drawer：header 48，body padding 24）
+    HEADER_HEIGHT = 48
+    PADDING_H = 24
+    PADDING_V = 12
+    FOOTER_PADDING_V = 12
+    CLOSE_SIZE = 16
+
     # ── 声明式属性（reactive_attr）──
     placement = reactive_attr(default=DrawerPlacement.RIGHT, invalidates="layout", enum=DrawerPlacement)
     title = reactive_attr(default="", invalidates="repaint")
     mask = reactive_attr(default=True, invalidates=None)
     mask_closable = reactive_attr(default=True, invalidates=None)
 
+    _size: Union[str, float]
+    _closable: bool
+    _extra: Optional[Component]
+    _footer: Optional[Component]
+
+    @property
+    def size(self) -> Union[str, float]:
+        """面板尺寸：``"default"`` / ``"large"`` 或自定义像素（AntD 6 取代 width）。"""
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[int, float, str]):
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized not in ("default", "large"):
+                raise ValueError(f"Drawer.size 只接受 default / large 或非负数值，收到 {value!r}")
+            converted: Union[str, float] = normalized
+        else:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"Drawer.size 只接受 default / large 或非负数值，收到 {value!r}")
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"Drawer.size 只接受非负有限数值，收到 {value!r}")
+            converted = float(value)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+        self.request_repaint()
+
+    @property
+    def effective_size(self) -> float:
+        """最终生效的面板宽度 / 高度（预设走 metrics）。"""
+        metrics = drawer_metrics()
+        if self._size == "large":
+            return float(metrics["large_width"])
+        if self._size == "default":
+            return float(metrics["width"])
+        return float(self._size)
+
+    @property
+    def closable(self) -> bool:
+        return self._closable
+
+    @closable.setter
+    def closable(self, value: bool):
+        value = bool(value)
+        if self._closable == value:
+            return
+        self._closable = value
+        self.request_layout()
+        self.request_repaint()
+
+    @property
+    def extra(self) -> Optional[Component]:
+        """头部右上角附加内容（位于关闭按钮左侧）。"""
+        return self._extra
+
+    @extra.setter
+    def extra(self, value: Optional[Component]):
+        if self._extra is value:
+            return
+        if self._extra is not None:
+            self.remove_child(self._extra)
+        self._extra = value
+        if value is not None:
+            self.add_child(value)
+        self.request_layout()
+
+    @property
+    def footer(self) -> Optional[Component]:
+        """底部页脚内容（固定在面板底部，上方带分隔线）。"""
+        return self._footer
+
+    @footer.setter
+    def footer(self, value: Optional[Component]):
+        if self._footer is value:
+            return
+        if self._footer is not None:
+            self.remove_child(self._footer)
+        self._footer = value
+        if value is not None:
+            self.add_child(value)
+        self.request_layout()
+
     @property
     def _panel_width(self) -> float:
         if self.placement in (DrawerPlacement.LEFT, DrawerPlacement.RIGHT):
-            return min(self.width, drawer_metrics()["width"])
+            return min(self.width, self.effective_size)
         return self.width
 
     @property
     def _panel_height(self) -> float:
         if self.placement in (DrawerPlacement.TOP, DrawerPlacement.BOTTOM):
-            return min(self.height, drawer_metrics()["width"])
+            return min(self.height, self.effective_size)
         return self.height
+
+    def _header_height(self) -> float:
+        if self.title or self._extra is not None or self._closable:
+            return float(self.HEADER_HEIGHT)
+        return 0.0
+
+    def _footer_area_height(self) -> float:
+        if self._footer is None:
+            return 0.0
+        return float(self._footer.get_preferred_size()[1]) + self.FOOTER_PADDING_V * 2
 
     def __init__(
         self,
@@ -71,6 +175,10 @@ class Drawer(_AnimatedOverlayBase):
         placement: Union[DrawerPlacement, str] = DrawerPlacement.RIGHT,
         mask: bool = True,
         mask_closable: bool = True,
+        size: Union[int, float, str] = "default",
+        closable: bool = True,
+        extra: Optional[Component] = None,
+        footer: Optional[Component] = None,
         on_close: Optional[Callable] = None,
         after_open_change: Optional[Callable[[bool], None]] = None,
         open: bool = False,
@@ -83,7 +191,11 @@ class Drawer(_AnimatedOverlayBase):
             placement: 抽屉滑出方向（left/right/top/bottom）
             mask: 是否显示遮罩层
             mask_closable: 点击遮罩是否关闭
-            on_close: 用户遮罩关闭请求回调（接收 Event；prevent_default 可阻止关闭）
+            size: 面板尺寸（default / large / 像素值；左右为宽、上下为高）
+            closable: 是否显示右上角关闭按钮
+            extra: 头部右上角附加内容
+            footer: 底部页脚内容
+            on_close: 用户遮罩 / 关闭按钮关闭请求回调（接收 Event；prevent_default 可阻止关闭）
             after_open_change: 开合动画完成回调，接收 open 布尔值
             open: 初始是否显示
         """
@@ -93,22 +205,35 @@ class Drawer(_AnimatedOverlayBase):
         self._child = child
         self._on_close = on_close
         self._after_open_change = after_open_change
+        self._extra = None
+        self._footer = None
+        self._close_hovered = False
 
         # 滑入/滑出动画（_anim_ctrl / _anim_tween）由 _AnimatedOverlayBase 创建
 
         # property 参数走 setter
         # Drawer 默认不可见（覆盖基类 _visible = True）
         self.visible = False
+        self._size = "default"
+        self._closable = True
         self.title = title
         self.placement = self.convert_enum(placement, DrawerPlacement)
         self.mask = mask
         self.mask_closable = mask_closable
+        self.size = size
+        self.closable = closable
 
         if self._child:
             self._child.parent = self
             self._children.append(self._child)
+        if extra is not None:
+            self.extra = extra
+        if footer is not None:
+            self.footer = footer
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         from ...core.reactive import is_reactive
 
         if is_reactive(open):
@@ -140,10 +265,39 @@ class Drawer(_AnimatedOverlayBase):
     def after_open_change(self, value: Optional[Callable[[bool], None]]):
         self._after_open_change = value
 
+    def _panel_bounds_local(self) -> Tuple[float, float, float, float]:
+        """面板在 Drawer 本地坐标系中的矩形（不含入场动画偏移）。"""
+        if self.placement == DrawerPlacement.RIGHT:
+            return (self.width - self._panel_width, 0.0, self._panel_width, self.height)
+        if self.placement == DrawerPlacement.LEFT:
+            return (0.0, 0.0, self._panel_width, self.height)
+        if self.placement == DrawerPlacement.BOTTOM:
+            return (0.0, self.height - self._panel_height, self.width, self._panel_height)
+        return (0.0, 0.0, self.width, self._panel_height)
+
+    def _close_button_rect(self) -> Tuple[float, float, float]:
+        """关闭按钮矩形 (x, y, size)，本地坐标。"""
+        panel_x, panel_y, panel_w, _ = self._panel_bounds_local()
+        size = 20.0
+        cx = panel_x + panel_w - self.PADDING_H - self.CLOSE_SIZE / 2
+        cy = panel_y + self.HEADER_HEIGHT / 2
+        return (cx - size / 2, cy - size / 2, size)
+
+    def _hit_close(self, local_x: float, local_y: float) -> bool:
+        if not self._closable:
+            return False
+        x, y, size = self._close_button_rect()
+        return x <= local_x <= x + size and y <= local_y <= y + size
+
     def _handle_mouse_down(self, event):
         if not self.visible or not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
+
+        if self._hit_close(local_x, local_y):
+            self._request_close(event)
+            event.stop_propagation()
+            return
 
         if self.placement == DrawerPlacement.RIGHT:
             drawer_x = self.width - self._panel_width
@@ -160,6 +314,22 @@ class Drawer(_AnimatedOverlayBase):
             if local_y > self._panel_height and self.mask_closable:
                 self._request_close(event)
 
+    def _handle_mouse_move(self, event):
+        if not self.visible or not hasattr(event, "mouse") or not event.mouse:
+            return
+        hovered = self._hit_close(event.local_x, event.local_y)
+        if hovered != self._close_hovered:
+            self._close_hovered = hovered
+            self.request_repaint()
+        if hovered:
+            self.set_cursor(CursorType.HAND)
+
+    def _handle_mouse_leave(self, event):
+        if self._close_hovered:
+            self._close_hovered = False
+            self.request_repaint()
+        self.set_cursor(CursorType.ARROW)
+
     def _request_close(self, event=None):
         if self._on_close is not None:
             self._on_close(event)
@@ -171,36 +341,77 @@ class Drawer(_AnimatedOverlayBase):
         self.width = constraints.max_width if constraints.max_width != float("inf") else 800
         self.height = constraints.max_height if constraints.max_height != float("inf") else 600
 
-        if self._child and self.visible:
-            content_pad_h = 12
-            title_area_h = 48
+        if self.visible:
+            panel_x, panel_y, panel_w, panel_h = self._panel_bounds_local()
+            header_h = self._header_height()
+            footer_area = self._footer_area_height()
+            inner_w = max(0.0, panel_w - self.PADDING_H * 2)
+            content_h = max(0.0, panel_h - header_h - footer_area - self.PADDING_V)
 
-            if self.placement in (DrawerPlacement.LEFT, DrawerPlacement.RIGHT):
-                panel_w = self._panel_width
-                panel_h = self.height
-                child_constraints = BoxConstraints(
-                    min_width=0,
-                    max_width=panel_w - content_pad_h * 2,
-                    min_height=0,
-                    max_height=panel_h - title_area_h - content_pad_h,
+            if self._child and content_h > 0:
+                child_w, child_h = self._child.layout(BoxConstraints(0, inner_w, 0, content_h))
+                self._child.set_bounds_internal(
+                    panel_x + self.PADDING_H, panel_y + header_h, child_w, child_h
                 )
-                child_w, child_h = self._child.layout(child_constraints)
-                panel_x = 0 if self.placement == DrawerPlacement.LEFT else self.width - panel_w
-                self._child.set_bounds_internal(panel_x + content_pad_h, title_area_h, child_w, child_h)
-            else:
-                panel_w = self.width
-                panel_h = self._panel_height
-                child_constraints = BoxConstraints(
-                    min_width=0,
-                    max_width=panel_w - content_pad_h * 2,
-                    min_height=0,
-                    max_height=panel_h - title_area_h - content_pad_h,
+
+            if self._extra is not None:
+                close_space = self.CLOSE_SIZE + 12 if self._closable else 0.0
+                extra_w, extra_h = self._extra.layout(
+                    BoxConstraints(
+                        0,
+                        max(0.0, inner_w - close_space),
+                        0,
+                        float(self.HEADER_HEIGHT),
+                    )
                 )
-                child_w, child_h = self._child.layout(child_constraints)
-                panel_y = 0 if self.placement == DrawerPlacement.TOP else self.height - panel_h
-                self._child.set_bounds_internal(content_pad_h, panel_y + title_area_h, child_w, child_h)
+                self._extra.set_bounds_internal(
+                    panel_x + panel_w - self.PADDING_H - close_space - extra_w,
+                    panel_y + (self.HEADER_HEIGHT - extra_h) / 2,
+                    extra_w,
+                    extra_h,
+                )
+
+            if self._footer is not None:
+                footer_h = max(0.0, footer_area - self.FOOTER_PADDING_V * 2)
+                footer_w, footer_real_h = self._footer.layout(
+                    BoxConstraints(0, inner_w, 0, footer_h)
+                )
+                self._footer.set_bounds_internal(
+                    panel_x + self.PADDING_H,
+                    panel_y + panel_h - footer_area + self.FOOTER_PADDING_V,
+                    footer_w,
+                    footer_real_h,
+                )
 
         return (self.width, self.height)
+
+    def _render_header(
+        self, context: IGraphicsContext, px: float, py: float, pw: float
+    ):
+        t = theme_manager.current_theme
+        if self.title:
+            font_size = t.font_size_lg
+            close_space = self.CLOSE_SIZE + 12 if self._closable else 0.0
+            title_rect = Rect(
+                px + self.PADDING_H,
+                py + (self.HEADER_HEIGHT - font_size) / 2,
+                max(0.0, pw - self.PADDING_H * 2 - close_space),
+                float(font_size),
+            )
+            context.draw_text(self.title, title_rect, Font(size=font_size, weight=700), t.text)
+
+        if self._closable:
+            cx = px + pw - self.PADDING_H - self.CLOSE_SIZE / 2
+            cy = py + self.HEADER_HEIGHT / 2
+            color = t.text_secondary if self._close_hovered else t.text_placeholder
+            half = self.CLOSE_SIZE / 2 - 2
+            context.draw_line(cx - half, cy - half, cx + half, cy + half, color, 1.5)
+            context.draw_line(cx + half, cy - half, cx - half, cy + half, color, 1.5)
+
+        context.draw_line(
+            px, py + self.HEADER_HEIGHT, px + pw, py + self.HEADER_HEIGHT,
+            t.border_secondary, 1,
+        )
 
     def render(self, context: IGraphicsContext):
         if not self.visible:
@@ -230,31 +441,11 @@ class Drawer(_AnimatedOverlayBase):
             mask_color = theme_manager.current_theme.bg_mask
             context.draw_rectangle(mask_rect, fill_color=mask_color.with_alpha(int(mask_color.a * progress)))
 
-        if self.placement == DrawerPlacement.RIGHT:
-            dx: float = self.width - self._panel_width
-            dy: float = 0
-            dw = self._panel_width
-            dh = self.height
-        elif self.placement == DrawerPlacement.LEFT:
-            dx = 0
-            dy = 0
-            dw = self._panel_width
-            dh = self.height
-        elif self.placement == DrawerPlacement.BOTTOM:
-            dx = 0
-            dy = self.height - self._panel_height
-            dw = self.width
-            dh = self._panel_height
-        else:
-            dx = 0
-            dy = 0
-            dw = self.width
-            dh = self._panel_height
+        panel_x, panel_y, panel_w, panel_h = self._panel_bounds_local()
+        px = panel_x + anim_dx
+        py = panel_y + anim_dy
 
-        dx += anim_dx
-        dy += anim_dy
-
-        drawer_rect = Rect(dx, dy, dw, dh)
+        drawer_rect = Rect(px, py, panel_w, panel_h)
         context.draw_rectangle(
             drawer_rect,
             fill_color=theme_manager.current_theme.bg_elevated,
@@ -262,18 +453,29 @@ class Drawer(_AnimatedOverlayBase):
             radius=0,
         )
 
-        if self.title:
-            font = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
-            title_rect = Rect(dx + 16, dy + 14, dw - 32, theme_manager.current_theme.font_size_lg)
-            context.draw_text(self.title, title_rect, font, theme_manager.current_theme.text)
+        header_h = self._header_height()
+        if header_h > 0:
+            self._render_header(context, px, py, panel_w)
 
-            context.draw_line(dx, dy + 44, dx + dw, dy + 44, theme_manager.current_theme.border_secondary, 1)
+        footer_area = self._footer_area_height()
+        if self._footer is not None and footer_area > 0:
+            t = theme_manager.current_theme
+            footer_top = py + panel_h - footer_area
+            context.draw_line(
+                px, footer_top, px + panel_w, footer_top, t.border_secondary, 1
+            )
 
-        if self._child:
-            if anim_dx != 0 or anim_dy != 0:
-                context.save()
-                context.translate(anim_dx, anim_dy)
-            self._child.paint(context)
+        if anim_dx != 0 or anim_dy != 0:
+            context.save()
+            context.translate(anim_dx, anim_dy)
+        try:
+            if self._child:
+                self._child.paint(context)
+            if self._extra is not None:
+                self._extra.paint(context)
+            if self._footer is not None:
+                self._footer.paint(context)
+        finally:
             if anim_dx != 0 or anim_dy != 0:
                 context.restore()
 

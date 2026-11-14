@@ -42,22 +42,21 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-            Text(text="3  无阴影卡片", font_size=18, strong=True),
+            Text(text="3  卡片外观（variant）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="shadow=False 去除阴影效果", color="info", font_size=12),
+            Text(text="variant=outlined 画边框（默认）/ borderless 不画边框", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
                     Card(
-                        title="有阴影",
-                        shadow=True,
-                        child=Text(text="带阴影的卡片"),
+                        title="outlined",
+                        child=Text(text="带边框的卡片"),
                     ),
                     SizedBox(width=20),
                     Card(
-                        title="无阴影",
-                        shadow=False,
-                        child=Text(text="无阴影的卡片"),
+                        title="borderless",
+                        variant="borderless",
+                        child=Text(text="无边框的卡片"),
                     ),
                 ]
             ),

@@ -37,6 +37,10 @@ class DrawerService(OverlayService):
         placement: Union[DrawerPlacement, str] = DrawerPlacement.RIGHT,
         mask: bool = True,
         mask_closable: bool = True,
+        size: Union[int, float, str] = "default",
+        closable: bool = True,
+        extra: Optional["Component"] = None,
+        footer: Optional["Component"] = None,
         after_open_change: Optional[Callable] = None,
         owner=None,
         **kwargs,
@@ -49,6 +53,10 @@ class DrawerService(OverlayService):
             placement: 滑出方向（left/right/top/bottom）
             mask: 是否显示遮罩
             mask_closable: 点击遮罩是否关闭
+            size: 面板尺寸（default / large / 像素值）
+            closable: 是否显示关闭按钮
+            extra: 头部右上角附加内容
+            footer: 底部页脚内容
             after_open_change: 开合动画完成回调
             owner: 生命周期所有者（默认 Window）
             **kwargs: 其余 Drawer 构造参数（``keyboard`` 等）
@@ -77,6 +85,10 @@ class DrawerService(OverlayService):
             placement=placement,
             mask=mask,
             mask_closable=mask_closable,
+            size=size,
+            closable=closable,
+            extra=extra,
+            footer=footer,
             after_open_change=_wrapped_after_open_change,
             **kwargs,
         )

@@ -14,6 +14,7 @@ from datetime import datetime
 from datetime import time as dt_time
 from typing import Callable, Optional, Sequence, Tuple, Union
 
+from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -96,6 +97,41 @@ class _BasePicker(ThemeListenerMixin):
     _edit_snapshot: object
     _on_change: Optional[Callable[[str], None]]
     _status: Optional[ValidateStatus]
+    _allow_clear: bool
+    _read_only: bool
+    _trigger_hovered: bool
+    _clear_hovered: bool
+
+    # 清空按钮尺寸（与触发器后缀图标同档）
+    _CLEAR_SIZE = 14
+
+    @property
+    def allow_clear(self) -> bool:
+        """有值时 hover / 面板展开是否显示清空按钮（AntD 默认 True）。"""
+        return self._allow_clear
+
+    @allow_clear.setter
+    def allow_clear(self, value: bool):
+        value = bool(value)
+        if self._allow_clear == value:
+            return
+        self._allow_clear = value
+        self._sync_clear_button()
+        self.request_repaint()
+
+    @property
+    def read_only(self) -> bool:
+        """触发器只读（禁止键入；仍可通过面板选择）。"""
+        return self._read_only
+
+    @read_only.setter
+    def read_only(self, value: bool):
+        value = bool(value)
+        if self._read_only == value:
+            return
+        self._read_only = value
+        self._sync_trigger()
+        self.request_repaint()
 
     @property
     def on_change(self) -> Optional[Callable[[str], None]]:
@@ -237,6 +273,8 @@ class _BasePicker(ThemeListenerMixin):
         height: Optional[int] = None,
         font_size: Optional[int] = None,
         disabled: bool = False,
+        read_only: bool = False,
+        allow_clear: bool = True,
         status: Optional[Union[ValidateStatus, str]] = None,
         **kwargs,
     ):
@@ -256,6 +294,11 @@ class _BasePicker(ThemeListenerMixin):
         self._trigger_icon = None
         self._edit_dirty = False
         self._edit_snapshot = None
+        # allow_clear/read_only setter 有相等性守卫（守卫会先读字段）
+        self._allow_clear = True
+        self._read_only = False
+        self._trigger_hovered = False
+        self._clear_hovered = False
         # 子类构造末尾写入业务回调；键入提交由基类统一触发 on_change
         self._on_change = None
         # status setter 有相等性守卫（守卫会先读字段）
@@ -267,10 +310,15 @@ class _BasePicker(ThemeListenerMixin):
         self.font_size = font_size
         self.preferred_height = height
         self.disabled = disabled
+        self.read_only = read_only
+        self.allow_clear = allow_clear
         self.status = self.convert_enum(status, ValidateStatus) if status is not None else None
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.MOUSE_ENTER, self._handle_picker_mouse_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_picker_mouse_leave)
+        self.on(EventType.MOUSE_MOVE, self._handle_picker_mouse_move)
 
     # ==================== 值处理（统一解析/格式化管线） ====================
 
@@ -350,6 +398,7 @@ class _BasePicker(ThemeListenerMixin):
             self._edit_snapshot = None
         inp = self._trigger_input
         inp.disabled = self._disabled
+        inp.read_only = self._read_only
         inp.status = self._status
         inp.preferred_height = self.effective_height
         inp.font_size = self.effective_font_size
@@ -359,7 +408,73 @@ class _BasePicker(ThemeListenerMixin):
             inp.value = self._format_state() if self._has_value() else ""
         if self._trigger_icon is not None:
             self._trigger_icon.color = theme_manager.current_theme.text_quaternary
+        self._sync_clear_button()
         self.request_layout()
+
+    # ==================== 清空按钮 ====================
+
+    def _clear_visible(self) -> bool:
+        """清空按钮当前是否可见（有值 + hover / 面板展开 + 未禁用）。"""
+        return (
+            self._allow_clear
+            and not self._disabled
+            and not self._read_only
+            and self._has_value()
+            and (self._trigger_hovered or self._panel_visible)
+        )
+
+    def _clear_button_rect(self) -> Tuple[float, float, float]:
+        """清空按钮矩形 (x, y, size)，局部坐标。"""
+        size = float(self._CLEAR_SIZE)
+        padding = float(picker_metrics(self._size, component=self._metrics_component)["padding_x"])
+        return (self.width - padding - size, (self.effective_height - size) / 2, size)
+
+    def _hit_clear_button(self, local_x: float, local_y: float) -> bool:
+        x, y, size = self._clear_button_rect()
+        return x <= local_x <= x + size and y <= local_y <= y + size
+
+    def _sync_clear_button(self):
+        """同步后缀图标与清空按钮的互斥显示（有值时 hover/展开替换图标）。"""
+        icon = self._trigger_icon
+        if icon is None:
+            return
+        show_clear = self._clear_visible()
+        desired_icon_visible = not show_clear
+        if icon.visible != desired_icon_visible:
+            icon.visible = desired_icon_visible
+            if self._trigger_input is not None:
+                self._trigger_input.request_layout()
+            self.request_repaint()
+
+    def _clear_value(self):
+        """清空选中值并写回空字符串（用户动作，触发 on_change）。"""
+        had_value = self._has_value()
+        self._edit_dirty = False
+        self._edit_snapshot = None
+        self._clear_state()
+        self._sync_panel_state()
+        self._sync_trigger(force_text=True)
+        if had_value:
+            self._emit_change()
+        self.request_repaint()
+
+    def _render_clear_button(self, context: IGraphicsContext):
+        if not self._clear_visible():
+            return
+        t = theme_manager.current_theme
+        x, y, size = self._clear_button_rect()
+        if self._clear_hovered:
+            context.draw_rectangle(
+                Rect(x - 2, y - 2, size + 4, size + 4),
+                fill_color=t.fill_tertiary,
+                radius=(size + 4) / 2,
+            )
+        color = t.text_tertiary if self._clear_hovered else t.text_placeholder
+        cx = x + size / 2
+        cy = y + size / 2
+        half = size / 2 - 2
+        context.draw_line(cx - half, cy - half, cx + half, cy + half, color, 1.5)
+        context.draw_line(cx + half, cy - half, cx - half, cy + half, color, 1.5)
 
     # ==================== 键入联动与提交 ====================
 
@@ -449,6 +564,7 @@ class _BasePicker(ThemeListenerMixin):
         """
 
     def _emit_change(self):
+        self._sync_clear_button()
         if self._on_change is not None:
             self._on_change(self.value)
 
@@ -466,6 +582,7 @@ class _BasePicker(ThemeListenerMixin):
         overlay = self._ensure_overlay()
         self._rebuild_panel()
         overlay.open_panel()
+        self._sync_clear_button()
         root = self.get_root_window()
         if root is not None and self._trigger_input is not None:
             root.focus_manager.request_focus(self._trigger_input)
@@ -477,6 +594,7 @@ class _BasePicker(ThemeListenerMixin):
         self._panel_visible = False
         # 先落值再出层：提交时不再重建即将 release 的面板
         self._commit_edit()
+        self._sync_clear_button()
         self.set_cursor(CursorType.ARROW)
         if self._overlay is not None:
             self._overlay.close()
@@ -570,10 +688,35 @@ class _BasePicker(ThemeListenerMixin):
 
     # ==================== 事件处理 ====================
 
+    def _handle_picker_mouse_enter(self, event):
+        if self._trigger_hovered:
+            return
+        self._trigger_hovered = True
+        self._sync_clear_button()
+        self.request_repaint()
+
+    def _handle_picker_mouse_leave(self, event):
+        self._trigger_hovered = False
+        self._clear_hovered = False
+        self._sync_clear_button()
+        self.request_repaint()
+
+    def _handle_picker_mouse_move(self, event):
+        hovered = self._clear_visible() and self._hit_clear_button(event.local_x, event.local_y)
+        if hovered != self._clear_hovered:
+            self._clear_hovered = hovered
+            self.request_repaint()
+        if hovered:
+            self.set_cursor(CursorType.HAND)
+
     def _handle_mouse_down(self, event):
         if self._disabled:
             return
         if not hasattr(event, "mouse") or not event.mouse:
+            return
+        if self._clear_visible() and self._hit_clear_button(event.local_x, event.local_y):
+            self._clear_value()
+            event.stop_propagation()
             return
         if 0 <= event.local_y < self.effective_height:
             # 点击触发框保持面板打开（光标定位由 Input 处理）；关闭走外点 / Esc
@@ -628,6 +771,7 @@ class _BasePicker(ThemeListenerMixin):
     def render(self, context: IGraphicsContext):
         if self._trigger_input is not None:
             self._trigger_input.paint(context)
+        self._render_clear_button(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

@@ -22,9 +22,9 @@ def create_demo_window():
             SizedBox(height=15),
             Tabs(
                 items=[
-                    TabItem("首页", "首页", child=Text(text="首页内容区域")),
-                    TabItem("设置", "设置", child=Text(text="设置内容区域")),
-                    TabItem("关于", "关于", child=Text(text="关于内容区域")),
+                    TabItem("首页", "首页", children=Text(text="首页内容区域")),
+                    TabItem("设置", "设置", children=Text(text="设置内容区域")),
+                    TabItem("关于", "关于", children=Text(text="关于内容区域")),
                 ],
             ),
             SizedBox(height=30),
@@ -37,7 +37,7 @@ def create_demo_window():
                     TabItem(
                         "个人信息",
                         "个人信息",
-                        child=VBox(
+                        children=VBox(
                             children=[
                                 Text(text="姓名：张三"),
                                 Text(text="年龄：25"),
@@ -49,7 +49,7 @@ def create_demo_window():
                     TabItem(
                         "统计信息",
                         "统计信息",
-                        child=VBox(
+                        children=VBox(
                             children=[
                                 Text(text="访问量：1,234"),
                                 Text(text="下载量：567"),
@@ -67,9 +67,9 @@ def create_demo_window():
             SizedBox(height=15),
             Tabs(
                 items=[
-                    TabItem("可用标签", "可用标签", child=Text(text="这个标签可用")),
-                    TabItem("禁用标签", "禁用标签", child=Text(text="这个标签不可用"), disabled=True),
-                    TabItem("另一个可用", "另一个可用", child=Text(text="这个标签也可用")),
+                    TabItem("可用标签", "可用标签", children=Text(text="这个标签可用")),
+                    TabItem("禁用标签", "禁用标签", children=Text(text="这个标签不可用"), disabled=True),
+                    TabItem("另一个可用", "另一个可用", children=Text(text="这个标签也可用")),
                 ],
             ),
             SizedBox(height=30),
@@ -83,9 +83,9 @@ def create_demo_window():
                     SizedBox(height=8),
                     Tabs(
                         items=[
-                            TabItem("标签 A", "标签 A", child=Text(text="内容 A")),
-                            TabItem("标签 B", "标签 B", child=Text(text="内容 B")),
-                            TabItem("标签 C", "标签 C", child=Text(text="内容 C")),
+                            TabItem("标签 A", "标签 A", children=Text(text="内容 A")),
+                            TabItem("标签 B", "标签 B", children=Text(text="内容 B")),
+                            TabItem("标签 C", "标签 C", children=Text(text="内容 C")),
                         ],
                         size="small",
                     ),
@@ -94,9 +94,9 @@ def create_demo_window():
                     SizedBox(height=8),
                     Tabs(
                         items=[
-                            TabItem("标签 A", "标签 A", child=Text(text="内容 A")),
-                            TabItem("标签 B", "标签 B", child=Text(text="内容 B")),
-                            TabItem("标签 C", "标签 C", child=Text(text="内容 C")),
+                            TabItem("标签 A", "标签 A", children=Text(text="内容 A")),
+                            TabItem("标签 B", "标签 B", children=Text(text="内容 B")),
+                            TabItem("标签 C", "标签 C", children=Text(text="内容 C")),
                         ],
                     ),
                     SizedBox(height=15),
@@ -104,9 +104,9 @@ def create_demo_window():
                     SizedBox(height=8),
                     Tabs(
                         items=[
-                            TabItem("标签 A", "标签 A", child=Text(text="内容 A")),
-                            TabItem("标签 B", "标签 B", child=Text(text="内容 B")),
-                            TabItem("标签 C", "标签 C", child=Text(text="内容 C")),
+                            TabItem("标签 A", "标签 A", children=Text(text="内容 A")),
+                            TabItem("标签 B", "标签 B", children=Text(text="内容 B")),
+                            TabItem("标签 C", "标签 C", children=Text(text="内容 C")),
                         ],
                         size=ComponentSize.LARGE,
                     ),
@@ -114,27 +114,26 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="5  可关闭标签（closable / on_close）", font_size=18, strong=True),
+            Text(text="5  可关闭标签（TabItem.closable / on_edit）", font_size=18, strong=True),
             SizedBox(height=10),
             Tabs(
                 items=[
-                    TabItem("one", "标签一", child=Text(text="标签一内容"), closable=True),
-                    TabItem("two", "标签二", child=Text(text="标签二内容"), closable=True),
-                    TabItem("three", "标签三（不可关闭）", child=Text(text="标签三内容")),
+                    TabItem("one", "标签一", children=Text(text="标签一内容"), closable=True),
+                    TabItem("two", "标签二", children=Text(text="标签二内容"), closable=True),
+                    TabItem("three", "标签三（不可关闭）", children=Text(text="标签三内容")),
                 ],
-                closable=False,
-                on_close=lambda key: print(f"关闭标签: {key}"),
+                on_edit=lambda key, action: print(f"编辑标签: {action} / {key}"),
             ),
             SizedBox(height=30),
-            Text(text="6  图标 + 卡片式（TabItem.icon / variant=card / extra）", font_size=18, strong=True),
+            Text(text="6  图标 + 卡片式（TabItem.icon / type=card / tab_bar_extra_content）", font_size=18, strong=True),
             SizedBox(height=10),
             Tabs(
-                variant="card",
+                type="card",
                 items=[
-                    TabItem("search", "搜索", child=Text(text="搜索内容"), icon=Search(size=14)),
-                    TabItem("settings", "设置", child=Text(text="设置内容"), icon=Setting(size=14)),
+                    TabItem("search", "搜索", children=Text(text="搜索内容"), icon=Search(size=14)),
+                    TabItem("settings", "设置", children=Text(text="设置内容"), icon=Setting(size=14)),
                 ],
-                extra=HBox(
+                tab_bar_extra_content=HBox(
                     children=[
                         Button(text="操作", size="small", variant="text"),
                     ]
@@ -148,8 +147,8 @@ def create_demo_window():
                 child=Tabs(
                     tab_position="left",
                     items=[
-                        TabItem("a", "左侧 A", child=Text(text="左侧内容 A")),
-                        TabItem("b", "左侧 B", child=Text(text="左侧内容 B")),
+                        TabItem("a", "左侧 A", children=Text(text="左侧内容 A")),
+                        TabItem("b", "左侧 B", children=Text(text="左侧内容 B")),
                     ],
                 ),
             ),
@@ -159,8 +158,8 @@ def create_demo_window():
                 child=Tabs(
                     tab_position="right",
                     items=[
-                        TabItem("a", "右侧 A", child=Text(text="右侧内容 A")),
-                        TabItem("b", "右侧 B", child=Text(text="右侧内容 B")),
+                        TabItem("a", "右侧 A", children=Text(text="右侧内容 A")),
+                        TabItem("b", "右侧 B", children=Text(text="右侧内容 B")),
                     ],
                 ),
             ),
@@ -190,8 +189,8 @@ if __name__ == "__main__":
     print("  2. 丰富内容选项卡")
     print("  3. 禁用标签")
     print("  4. 不同尺寸")
-    print("  5. 可关闭标签 - closable / TabItem.closable / on_close")
-    print("  6. 图标 + 卡片式 + extra")
+    print("  5. 可关闭标签 - TabItem.closable / on_edit")
+    print("  6. 图标 + 卡片式 + tab_bar_extra_content")
     print("  7. 竖向标签 - tab_position=left / right / bottom")
     print()
     print("=" * 70)

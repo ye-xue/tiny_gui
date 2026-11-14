@@ -11,7 +11,6 @@ from ....enums import (
     TableCellType,
     TableColumnAlign,
     TableColumnWidthMode,
-    TableSelectMode,
     TableWidthMode,
     TooltipPosition,
 )
@@ -51,11 +50,11 @@ class VirtualTableRenderMixin:
         self.request_repaint()
 
     @property
-    def border(self: Any) -> bool:
+    def bordered(self: Any) -> bool:
         return bool(self._border)
 
-    @border.setter
-    def border(self: Any, value: bool):
+    @bordered.setter
+    def bordered(self: Any, value: bool):
         self._border = value
         self.request_repaint()
 
@@ -195,6 +194,12 @@ class VirtualTableRenderMixin:
         for i, col in enumerate(self._columns):
             if col.key in self._manual_widths:
                 widths[i] = self._manual_widths[col.key]
+
+        # row_selection 选择列保持固定宽度（不参与剩余空间分配）
+        if self._selection_column is not None:
+            for i, col in enumerate(self._columns):
+                if col is self._selection_column:
+                    widths[i] = float(col.width or 48)
 
         # 隐藏列宽度置 0，使渲染循环统一用 cx += col_widths[i] 推进坐标
         for i, col in enumerate(self._columns):
@@ -847,7 +852,7 @@ class VirtualTableRenderMixin:
         widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         result = {}
         for i, col in enumerate(self._columns):
-            if i < len(widths):
+            if i < len(widths) and not self._is_selection_column(col):
                 result[col.key] = widths[i]
         return result
 
@@ -875,7 +880,7 @@ class VirtualTableRenderMixin:
         Returns:
             List[col_key] 按当前显示顺序的列 key 列表
         """
-        return [col.key for col in self._columns]
+        return [col.key for col in self._visible_user_columns()]
 
     def set_column_order(self: "VirtualTableHost", order: List[str]):
         """恢复列顺序（从持久化存储加载）
@@ -883,13 +888,15 @@ class VirtualTableRenderMixin:
         Args:
             order: List[col_key] 按期望顺序的列 key 列表
         """
-        col_map = {col.key: col for col in self._columns}
+        col_map = {col.key: col for col in self._visible_user_columns()}
         new_columns = []
         for key in order:
             if key in col_map:
                 new_columns.append(col_map.pop(key))
         # 添加未在 order 中的列
         new_columns.extend(col_map.values())
+        if self._selection_column is not None:
+            new_columns.insert(0, self._selection_column)
         self._columns = new_columns
         self._invalidate_col_widths()
         self.request_layout()
@@ -898,7 +905,11 @@ class VirtualTableRenderMixin:
     # ===== 列拖拽排序 =====
 
     def move_column(self: "VirtualTableHost", from_idx: int, to_idx: int):
-        """移动列到新位置"""
+        """移动列到新位置（row_selection 选择列固定在列首，不参与移动）"""
+        if self._selection_column is not None:
+            if from_idx == 0:
+                return
+            to_idx = max(1, to_idx)
         if (
             from_idx < 0
             or from_idx >= len(self._columns)
@@ -1646,6 +1657,10 @@ class VirtualTableRenderMixin:
                 radius=2,
             )
 
+        if self._is_selection_column(col):
+            self._render_selection_header(context, cx, header_y, col_width, row_height)
+            return
+
         if col.cell_type == TableCellType.CHECKBOX:
             self._render_header_checkbox(context, col, cx, header_y, col_width, row_height)
             return
@@ -1798,9 +1813,6 @@ class VirtualTableRenderMixin:
         total_content_w = sum(col_widths)
         row_bg_width = max(self.width, total_content_w)
 
-        # 预解析单元格选区高亮色（循环外计算）
-        cell_sel_color = theme_manager.current_theme.text_selection_bg
-
         for row_idx in range(start_row, end_row + 1):
             if row_idx >= total:
                 break
@@ -1834,12 +1846,6 @@ class VirtualTableRenderMixin:
                 # 展开行：单元格仍以基础行高垂直居中，详情区在基础行下方绘制
                 cell_height = self._get_row_base_height(row_idx)
 
-                # 选中高亮：仅 CELL 模式绘制单元格级高亮
-                # ROW/MULTI_ROW 模式已由 _render_row_background 绘制整行选中背景，此处跳过避免双重绘制
-                if self._select_mode == TableSelectMode.CELL and self._is_cell_selected(row_idx, i):
-                    cell_rect = Rect(cx, row_y, cell_width, cell_height)
-                    context.draw_rectangle(cell_rect, fill_color=cell_sel_color)
-
                 self._render_cell(
                     context, col, cell_value, cx, row_y, cell_width, font, text_color, row_data, row_idx, cell_height
                 )
@@ -1850,7 +1856,7 @@ class VirtualTableRenderMixin:
         """渲染行背景（选中、悬停、斑马纹）- P0 优化：使用主题色缓存"""
         data_idx = self._resolve_row_index(row_idx)
         key = self._get_row_key(data_idx)
-        row_selected = self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW) and key in self._selected_keys
+        row_selected = self._row_selection is not None and key in self._selected_keys
 
         # 选中优先于悬停；悬停须与斑马纹可区分（斑马纹用更弱一档的填充）
         if row_selected:

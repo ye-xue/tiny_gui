@@ -83,6 +83,23 @@ class TestOpen:
         assert drawer.mask is False
         assert drawer.mask_closable is False
 
+    def test_size_and_slots_forwarded(self, win):
+        extra = Text(text="EXTRA")
+        footer = Text(text="FOOTER")
+        handle = win.drawer.open(
+            child=Text(text="内容"),
+            size="large",
+            closable=False,
+            extra=extra,
+            footer=footer,
+        )
+        drawer = handle.component
+        assert drawer.size == "large"
+        assert drawer.effective_size == 736
+        assert drawer.closable is False
+        assert drawer.extra is extra
+        assert drawer.footer is footer
+
     def test_declarative_default_layer_unchanged(self):
         assert Drawer.default_layer is None
 

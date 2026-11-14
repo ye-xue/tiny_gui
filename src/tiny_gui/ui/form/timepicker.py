@@ -34,6 +34,8 @@ class _TimePickerBase(_BasePicker):
         format: str = "HH:mm:ss",
         on_change: Optional[Callable[[str], None]] = None,
         disabled: bool = False,
+        read_only: bool = False,
+        allow_clear: bool = True,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -42,7 +44,7 @@ class _TimePickerBase(_BasePicker):
         second_step: int = 1,
         **kwargs,
     ):
-        super().__init__(size=size, height=height, font_size=font_size, disabled=disabled, **kwargs)
+        super().__init__(size=size, height=height, font_size=font_size, disabled=disabled, read_only=read_only, allow_clear=allow_clear, **kwargs)
 
         # 步长/格式 setter 有相等性守卫，super 后、第一次 setter 赋值前初始化
         self._format = "HH:mm:ss"
@@ -151,6 +153,8 @@ class TimePicker(_TimePickerBase):
         format: str = "HH:mm:ss",
         on_change: Optional[Callable[[str], None]] = None,
         disabled: bool = False,
+        read_only: bool = False,
+        allow_clear: bool = True,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -166,6 +170,8 @@ class TimePicker(_TimePickerBase):
             format: 显示格式（antd 风格 token：HH/hh/mm/ss/A），决定面板显示哪些列
             on_change: 时间变化回调，参数为格式化后的时间字符串
             disabled: 是否禁用
+            read_only: 触发器只读（禁止键入；仍可通过面板选择）
+            allow_clear: 有值时 hover / 面板展开显示清空按钮（默认 True）
             size: 组件尺寸（ComponentSize 或 small/default/large）
             height: 触发器高度（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
@@ -184,6 +190,8 @@ class TimePicker(_TimePickerBase):
             format=format,
             on_change=on_change,
             disabled=disabled,
+            read_only=read_only,
+            allow_clear=allow_clear,
             size=size,
             height=height,
             font_size=font_size,

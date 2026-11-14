@@ -34,11 +34,18 @@ class ValidateStatus(Enum):
 # ==================== Radio 外观枚举 ====================
 
 
-class RadioVariant(Enum):
-    """Radio 外观（对齐 Ant Design Radio.Button）"""
+class RadioOptionType(Enum):
+    """RadioGroup 外观（对齐 Ant Design ``optionType``）"""
 
     DEFAULT = "default"
     BUTTON = "button"
+
+
+class RadioButtonStyle(Enum):
+    """RadioGroup 按钮式选中样式（对齐 Ant Design ``buttonStyle``）"""
+
+    OUTLINE = "outline"
+    SOLID = "solid"
 
 
 # ==================== 选择模式枚举 ====================
@@ -55,11 +62,12 @@ class SelectMode(Enum):
 # ==================== Tabs 样式 / 位置枚举 ====================
 
 
-class TabVariant(Enum):
+class TabType(Enum):
     """Tabs 外观（对齐 Ant Design ``type``）"""
 
     LINE = "line"
     CARD = "card"
+    EDITABLE_CARD = "editable-card"
 
 
 class TabPosition(Enum):
@@ -123,6 +131,8 @@ class ButtonType(Enum):
     DEFAULT = "default"
     PRIMARY = "primary"
     TEXT = "text"
+    DASHED = "dashed"
+    LINK = "link"
 
 
 class ButtonVariant(Enum):
@@ -132,6 +142,8 @@ class ButtonVariant(Enum):
     SOLID = "solid"
     FILLED = "filled"
     TEXT = "text"
+    DASHED = "dashed"
+    LINK = "link"
 
 
 class ButtonColor(Enum):
@@ -150,6 +162,14 @@ class ButtonShape(Enum):
 
     DEFAULT = "default"
     ROUND = "round"
+    CIRCLE = "circle"
+
+
+class CardVariant(Enum):
+    """Card 外观变体（对齐 Ant Design ``variant``）"""
+
+    OUTLINED = "outlined"
+    BORDERLESS = "borderless"
 
 
 class AvatarShape(Enum):
@@ -198,6 +218,7 @@ class ProgressType(Enum):
 
     LINE = "line"
     CIRCLE = "circle"
+    DASHBOARD = "dashboard"
 
 
 # ==================== 图表类型枚举 ====================
@@ -623,15 +644,6 @@ class TableColumnWidthMode(Enum):
 
 
 # ==================== 表格选择模式枚举 ====================
-
-
-class TableSelectMode(Enum):
-    """表格选择模式枚举"""
-
-    NONE = "none"  # 不可选择
-    CELL = "cell"  # 单元格选择
-    ROW = "row"  # 行选择
-    MULTI_ROW = "multi_row"  # 多行选择
 
 
 # ==================== 通知位置枚举 ====================

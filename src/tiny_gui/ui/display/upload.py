@@ -2,11 +2,15 @@
 
 组件只负责文件收集、校验、列表展示与进度绘制；真正的网络上传由业务层完成，
 通过 ``set_progress`` 回写进度与状态。
+
+参数对齐 AntD 6：``file_list`` / ``accept`` / ``before_upload`` / ``max_count`` /
+``show_upload_list``；``max_size`` / ``on_reject`` 为 tiny_gui 扩展。
 """
 
+import mimetypes
 import os
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -30,18 +34,27 @@ class UploadFile:
     error: str = ""
 
 
+def _normalize_accept(accept: Union[str, Sequence[str], None]) -> List[str]:
+    """accept 归一化为小写 token 列表（.ext / mime/type / type/*）。"""
+    if accept is None:
+        return []
+    tokens = accept.split(",") if isinstance(accept, str) else list(accept)
+    return [str(token).strip().lower() for token in tokens if str(token).strip()]
+
+
 class Upload(Component):
     """文件上传组件。
 
     用法::
 
         upload = Upload(
-            file_types=[".png", ".jpg"],
+            accept=".png,.jpg",
             max_size=5 * 1024 * 1024,
+            before_upload=lambda file: file.size > 0,
             on_change=lambda files: ...,
         )
         upload.add_files(["C:/tmp/a.png"])
-        upload.set_progress(upload.files[0], 50)
+        upload.set_progress(upload.file_list[0], 50)
     """
 
     _DROP_HEIGHT = 84
@@ -50,8 +63,11 @@ class Upload(Component):
 
     def __init__(
         self,
-        files: Optional[List[UploadFile]] = None,
-        file_types: Optional[Sequence[str]] = None,
+        file_list: Optional[List[UploadFile]] = None,
+        accept: Union[str, Sequence[str]] = "",
+        before_upload: Optional[Callable[[UploadFile], Optional[bool]]] = None,
+        max_count: Optional[int] = None,
+        show_upload_list: bool = True,
         max_size: Optional[int] = None,
         multiple: bool = True,
         on_change: Optional[Callable[[List[UploadFile]], None]] = None,
@@ -61,17 +77,23 @@ class Upload(Component):
     ):
         """
         Args:
-            files: 初始文件列表
-            file_types: 允许的扩展名（如 [".png", ".jpg"]；None 不限制）
-            max_size: 单文件最大字节数（None 不限制）
+            file_list: 初始文件列表（AntD fileList）
+            accept: 允许的类型（AntD accept；逗号分隔的扩展名 / MIME，如 ".png,image/*"）
+            before_upload: 添加前钩子 ``fn(file) -> bool | None``；返回 False 拒绝该文件
+            max_count: 文件数量上限（None 不限制）
+            show_upload_list: 是否显示文件列表（False 时仅保留拖放区）
+            max_size: 单文件最大字节数（tiny_gui 扩展；None 不限制）
             multiple: 是否允许多选
-            on_change: 文件列表变化回调（添加/删除/清空）
-            on_reject: 校验失败回调 ``(path, reason)``
+            on_change: 文件列表变化回调（添加/删除/清空；载荷为文件列表）
+            on_reject: 校验失败回调 ``(path, reason)``（tiny_gui 扩展）
             button_text: 拖放区提示文本
         """
         super().__init__(key=key)
-        self._files: List[UploadFile] = list(files or [])
-        self.file_types = [str(ext).lower() for ext in (file_types or [])]
+        self._files: List[UploadFile] = list(file_list or [])
+        self.accept = _normalize_accept(accept)
+        self.before_upload = before_upload
+        self.max_count = max_count
+        self.show_upload_list = bool(show_upload_list)
         self.max_size = max_size
         self.multiple = bool(multiple)
         self.on_change = on_change
@@ -90,17 +112,28 @@ class Upload(Component):
     # ==================== 文件 API ====================
 
     @property
-    def files(self) -> List[UploadFile]:
+    def file_list(self) -> List[UploadFile]:
+        """当前文件列表（只读副本）。"""
         return list(self._files)
 
+    @file_list.setter
+    def file_list(self, value: Optional[List[UploadFile]]):
+        self._files = list(value or [])
+        self._remove_hovered = None
+        self.request_layout()
+        self.request_repaint()
+
     def add_files(self, paths: Sequence[str]) -> List[UploadFile]:
-        """添加文件（按类型/大小校验；返回成功添加的条目）。"""
+        """添加文件（按 accept / 大小 / before_upload / 数量校验；返回成功条目）。"""
         added: List[UploadFile] = []
         existing = {entry.path for entry in self._files}
         for path in paths:
             if not self.multiple and (self._files or added):
                 self._reject(path, "仅允许单个文件")
                 break
+            if self.max_count is not None and len(self._files) >= self.max_count:
+                self._reject(path, f"超过文件数量上限（{self.max_count}）")
+                continue
             if path in existing:
                 continue
             reason = self._validate(path)
@@ -112,6 +145,9 @@ class Upload(Component):
             except OSError:
                 size = 0
             entry = UploadFile(name=os.path.basename(path) or path, path=path, size=size)
+            if self.before_upload is not None and self.before_upload(entry) is False:
+                self._reject(path, "before_upload 拒绝")
+                continue
             self._files.append(entry)
             added.append(entry)
             existing.add(path)
@@ -161,10 +197,9 @@ class Upload(Component):
         return None
 
     def _validate(self, path: str) -> Optional[str]:
-        if self.file_types:
+        if self.accept and not self._matches_accept(path):
             suffix = os.path.splitext(path)[1].lower()
-            if suffix not in self.file_types:
-                return f"不支持的文件类型：{suffix or '无扩展名'}"
+            return f"不支持的文件类型：{suffix or '无扩展名'}"
         if self.max_size is not None:
             try:
                 size = os.path.getsize(path)
@@ -174,13 +209,30 @@ class Upload(Component):
                 return f"文件超过大小限制（{self.max_size} 字节）"
         return None
 
+    def _matches_accept(self, path: str) -> bool:
+        suffix = os.path.splitext(path)[1].lower()
+        mime = (mimetypes.guess_type(path)[0] or "").lower()
+        for token in self.accept:
+            if token.startswith("."):
+                if suffix == token:
+                    return True
+            elif "/" in token:
+                if token.endswith("/*"):
+                    if mime.startswith(token[:-1]):
+                        return True
+                elif mime == token:
+                    return True
+            elif suffix == f".{token}":
+                return True
+        return False
+
     def _reject(self, path: str, reason: str) -> None:
         if self.on_reject is not None:
             self.on_reject(path, reason)
 
     def _emit_change(self) -> None:
         if self.on_change is not None:
-            self.on_change(self.files)
+            self.on_change(self.file_list)
 
     # ==================== 选择 / 拖放 ====================
 
@@ -189,7 +241,8 @@ class Upload(Component):
         if window is None:
             return
         try:
-            filters = [("允许的文件", " ".join(f"*{ext}" for ext in self.file_types))] if self.file_types else None
+            extensions = [token for token in self.accept if token.startswith(".")]
+            filters = [("允许的文件", " ".join(f"*{ext}" for ext in extensions))] if extensions else None
             result = window.system_dialogs.open_file(
                 title="选择文件",
                 filters=filters,
@@ -254,7 +307,7 @@ class Upload(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         height = self._DROP_HEIGHT + self._PAD
-        if self._files:
+        if self.show_upload_list and self._files:
             height += len(self._files) * self._ROW_HEIGHT + self._PAD
         return (320.0, float(height))
 
@@ -263,9 +316,10 @@ class Upload(Component):
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
         self._remove_rects = []
-        for index in range(len(self._files)):
-            y = self._DROP_HEIGHT + self._PAD + index * self._ROW_HEIGHT
-            self._remove_rects.append((self.width - 22, y + 5, 16, 16))
+        if self.show_upload_list:
+            for index in range(len(self._files)):
+                y = self._DROP_HEIGHT + self._PAD + index * self._ROW_HEIGHT
+                self._remove_rects.append((self.width - 22, y + 5, 16, 16))
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -295,7 +349,7 @@ class Upload(Component):
 
         # 文件列表
         row_font = Font(size=t.font_size_sm, weight=400)
-        for index, entry in enumerate(self._files):
+        for index, entry in enumerate(self._files if self.show_upload_list else []):
             y = self._DROP_HEIGHT + self._PAD + index * self._ROW_HEIGHT
             context.draw_rectangle(
                 Rect(0, y, self.width, self._ROW_HEIGHT - 2), fill_color=t.fill_quaternary, radius=4

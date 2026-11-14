@@ -21,9 +21,9 @@ def create_demo_window():
             SizedBox(height=15),
             Collapse(
                 items=[
-                    CollapseItem("面板标题 1", "p1", child=Text(text="这是面板 1 的内容区域")),
-                    CollapseItem("面板标题 2", "p2", child=Text(text="这是面板 2 的内容区域")),
-                    CollapseItem("面板标题 3", "p3", child=Text(text="这是面板 3 的内容区域")),
+                    CollapseItem("面板标题 1", "p1", children=Text(text="这是面板 1 的内容区域")),
+                    CollapseItem("面板标题 2", "p2", children=Text(text="这是面板 2 的内容区域")),
+                    CollapseItem("面板标题 3", "p3", children=Text(text="这是面板 3 的内容区域")),
                 ],
             ),
             SizedBox(height=30),
@@ -33,9 +33,9 @@ def create_demo_window():
             SizedBox(height=15),
             Collapse(
                 items=[
-                    CollapseItem("步骤 1", "s1", child=Text(text="第一步的内容说明")),
-                    CollapseItem("步骤 2", "s2", child=Text(text="第二步的内容说明")),
-                    CollapseItem("步骤 3", "s3", child=Text(text="第三步的内容说明")),
+                    CollapseItem("步骤 1", "s1", children=Text(text="第一步的内容说明")),
+                    CollapseItem("步骤 2", "s2", children=Text(text="第二步的内容说明")),
+                    CollapseItem("步骤 3", "s3", children=Text(text="第三步的内容说明")),
                 ],
                 accordion=True,
             ),
@@ -46,9 +46,9 @@ def create_demo_window():
             SizedBox(height=15),
             Collapse(
                 items=[
-                    CollapseItem("可用面板", "d1", child=Text(text="这个面板可以正常展开")),
-                    CollapseItem("禁用面板", "d2", child=Text(text="这个面板不可用"), disabled=True),
-                    CollapseItem("另一个可用面板", "d3", child=Text(text="这个面板也可以正常展开")),
+                    CollapseItem("可用面板", "d1", children=Text(text="这个面板可以正常展开")),
+                    CollapseItem("禁用面板", "d2", children=Text(text="这个面板不可用"), disabled=True),
+                    CollapseItem("另一个可用面板", "d3", children=Text(text="这个面板也可以正常展开")),
                 ],
             ),
             SizedBox(height=30),

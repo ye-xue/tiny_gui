@@ -14,7 +14,7 @@ from .input_number import InputNumber
 from .radio import Radio, RadioButton, RadioGroup
 from .range_picker import RangePicker
 from .rate import Rate
-from .select import Select, SelectOption
+from .select import Select, SelectOption, SelectOptionGroup
 from .slider import Slider
 from .switch import Switch
 from .timepicker import TimePicker
@@ -36,6 +36,7 @@ __all__ = [
     "Slider",
     "Select",
     "SelectOption",
+    "SelectOptionGroup",
     "DatePicker",
     "RangePicker",
     "DateTimePicker",

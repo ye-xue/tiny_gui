@@ -28,7 +28,7 @@ def create_demo_window():
     result, set_result = create_signal("尚未提交")
 
     login_form = Form(
-        instance=form,
+        form=form,
         initial_values={"username": "admin", "role": "admin"},
         on_finish=lambda values: set_result(f"提交成功：{values['username']} / {values['role']}"),
         on_finish_failed=lambda errors: set_result(f"校验失败：{errors}"),
@@ -107,7 +107,8 @@ def create_demo_window():
 
     horizontal_form = Form(
         layout="horizontal",
-        label_width=88,
+        label_col=4,
+        wrapper_col=20,
         initial_values={"name": "张三"},
         children=[
             FormItem(
@@ -141,7 +142,7 @@ def create_demo_window():
             SizedBox(height=12),
             login_form,
             SizedBox(height=36),
-            Text(text="2  水平布局（label_width / validate_status）", font_size=18, strong=True),
+            Text(text="2  水平布局（label_col / wrapper_col 栅格 + validate_status）", font_size=18, strong=True),
             SizedBox(height=12),
             horizontal_form,
             SizedBox(height=36),
@@ -165,7 +166,7 @@ if __name__ == "__main__":
     print("=" * 70)
     print("演示内容：")
     print("  1. 垂直表单：必填 / 正则 / 长度 / 跨字段校验")
-    print("  2. 水平布局：label_width 与 validate_status")
+    print("  2. 水平布局：label_col / wrapper_col 栅格与 validate_status")
     print("  3. 值收集、resetFields、submit 回调")
     print("=" * 70)
     create_demo_window().run()

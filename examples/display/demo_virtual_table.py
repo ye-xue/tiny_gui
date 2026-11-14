@@ -40,7 +40,6 @@ from tiny_gui.ui.enums import (
     TableCellType,
     TableColumnAlign,
     TableColumnWidthMode,
-    TableSelectMode,
 )
 
 
@@ -165,20 +164,11 @@ def create_demo_window():
     ]
 
     # ===== 回调 =====
-    def on_select(info):
-        if "rows" in info:
-            rows = info["rows"]
-            keys = info.get("keys", [])
-            if rows:
-                set_select_info(f"已选中 {len(rows)} 行, keys: {keys[:3]}{'...' if len(keys) > 3 else ''}")
-            else:
-                set_select_info("未选择")
-        elif "cells" in info:
-            cells = info["cells"]
-            if cells:
-                set_select_info(f"已选中 {len(cells)} 个单元格")
-            else:
-                set_select_info("未选择")
+    def on_select(keys, rows):
+        if rows:
+            set_select_info(f"已选中 {len(rows)} 行, keys: {list(keys)[:3]}{'...' if len(keys) > 3 else ''}")
+        else:
+            set_select_info("未选择")
 
     def on_table_change(pagination, filters, sorter, extra):
         if extra.get("action") != "sort":
@@ -197,14 +187,13 @@ def create_demo_window():
         data_source=data,
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
         default_column_width=100,
         empty_tip={"text": "暂无数据", "icon": "📭"},
         tooltip_enabled=True,
-        select_mode=TableSelectMode.MULTI_ROW,
-        on_select=on_select,
+        row_selection={"type": "checkbox", "on_change": lambda keys, rows: on_select(keys, rows)},
         on_change=on_table_change,
     )
 
@@ -225,7 +214,7 @@ def create_demo_window():
         data_source=data[:50],
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
         default_column_width=100,
@@ -249,11 +238,10 @@ def create_demo_window():
         data_source=table3_records,
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
-        select_mode=TableSelectMode.MULTI_ROW,
-        on_select=on_select,
+        row_selection={"type": "checkbox", "on_change": lambda keys, rows: on_select(keys, rows)},
         empty_tip={"text": "点击按钮添加数据", "icon": "📋"},
     )
 
@@ -268,7 +256,7 @@ def create_demo_window():
         data_source=table4_records,
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
         empty_tip={"text": "暂无数据，请点击下方按钮添加", "icon": "🗂️"},
@@ -345,7 +333,7 @@ def create_demo_window():
         data_source=data[:100].copy(),
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
         summary={"height": 40, "auto_sum": True, "cells": {"name": {"text": "合计"}}},
@@ -385,7 +373,7 @@ def create_demo_window():
         data_source=score_data,
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=80,  # 双层表头需要更高
         header_groups=header_groups,
@@ -406,7 +394,7 @@ def create_demo_window():
         header_height=40,
         row_height_func=lambda r, i: 30 if i % 3 == 0 else (50 if i % 3 == 1 else 40),
         stripe=True,
-        border=True,
+        bordered=True,
     )
 
     # ===== 7. 列拖拽 + 列显示隐藏 + CSV (独立表格，不复用 table3) =====
@@ -426,7 +414,7 @@ def create_demo_window():
         data_source=data[:20].copy(),
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
         empty_tip={"text": "点击按钮操作", "icon": "📋"},
@@ -471,7 +459,7 @@ def create_demo_window():
         data_source=custom_data,
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
         frozen_col_count=2,  # 冻结前2列
@@ -506,7 +494,7 @@ def create_demo_window():
         data_source=page_data,
         row_key="id",
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
         on_row_click=row_click_handler,
@@ -539,7 +527,7 @@ def create_demo_window():
         row_count=500,  # 总共500行
         row_builder=lazy_row_builder,  # 延迟构建
         stripe=True,
-        border=True,
+        bordered=True,
         row_height=36,
         header_height=40,
         empty_tip={"text": "演示 row_count + row_builder 延迟构建"},
@@ -764,14 +752,14 @@ def create_demo_window():
             SizedBox(height=10),
             Table(columns=basic_columns, data_source=basic_data, stripe=True, row_height=36, header_height=40),
             SizedBox(height=20),
-            Text(text="border=True 显示单元格边框", color="info", font_size=12),
+            Text(text="bordered=True 显示单元格边框", color="info", font_size=12),
             SizedBox(height=10),
-            Table(columns=basic_columns, data_source=basic_data, border=True, row_height=36, header_height=40),
+            Table(columns=basic_columns, data_source=basic_data, bordered=True, row_height=36, header_height=40),
             SizedBox(height=20),
             Text(text="组合使用：斑马纹 + 边框 + 更多数据（虚拟滚动）", color="info", font_size=12),
             SizedBox(height=10),
             Table(
-                columns=basic_columns, data_source=basic_more_data, stripe=True, border=True, row_height=36, header_height=40
+                columns=basic_columns, data_source=basic_more_data, stripe=True, bordered=True, row_height=36, header_height=40
             ),
             SizedBox(height=25),
             Divider(),

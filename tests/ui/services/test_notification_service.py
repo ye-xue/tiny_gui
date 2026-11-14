@@ -89,6 +89,54 @@ class TestNotificationServiceBasics:
         assert win.timer_manager.get_active_timer_count() == 0
 
 
+class TestSeverityMethods:
+    @pytest.mark.parametrize(
+        "method, expected_type",
+        [
+            ("success", MessageType.SUCCESS),
+            ("info", MessageType.INFO),
+            ("warning", MessageType.WARNING),
+            ("error", MessageType.ERROR),
+        ],
+    )
+    def test_severity_methods_set_type(self, headless_runner, method, expected_type):
+        win, runner = _make_window(headless_runner)
+        item = getattr(win.notification, method)("标题", "描述")
+        runner.pump_frame()
+
+        assert item.type is expected_type
+        assert item.title == "标题"
+        assert item.description == "描述"
+        assert win.notification.items == [item]
+
+    def test_severity_methods_share_queue_and_limits(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        win.notification.max_count = 2
+        win.notification.success("1")
+        win.notification.warning("2")
+        win.notification.error("3")
+        runner.pump_frame()
+
+        assert [item.title for item in win.notification.items] == ["2", "3"]
+        assert [item.type for item in win.notification.items] == [
+            MessageType.WARNING,
+            MessageType.ERROR,
+        ]
+
+    def test_duration_zero_means_sticky(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        item = win.notification.info("常驻", duration=0)
+        runner.pump_frame()
+        assert item.timer_id is None
+
+    def test_destroy_after_severity_method(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        item = win.notification.success("完成", duration=100.0)
+        runner.pump_frame()
+        assert win.notification.destroy(item) is True
+        assert win.notification.items == []
+
+
 class TestTimersAndLifecycle:
     def test_duration_schedules_timer(self, headless_runner):
         win, runner = _make_window(headless_runner)

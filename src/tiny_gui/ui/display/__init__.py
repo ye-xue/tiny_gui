@@ -22,7 +22,7 @@ from .text import Text
 from .timeline import Timeline, TimelineItem
 from .tree import Tree, TreeNode
 from .upload import Upload, UploadFile
-from .virtual_table import Table, TableColumn
+from .virtual_table import Table, TableColumn, TableRowSelection
 
 __all__ = [
     "Button",
@@ -42,6 +42,7 @@ __all__ = [
     "Collapse",
     "CollapseItem",
     "TableColumn",
+    "TableRowSelection",
     "Timeline",
     "TimelineItem",
     "Tree",

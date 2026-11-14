@@ -1,3 +1,5 @@
+import pytest
+
 from tiny_gui.ui import BoxConstraints, Progress
 
 
@@ -84,3 +86,57 @@ class TestProgress:
         p = Progress(percent=0)
         p.percent = 200
         assert p.percent == 100
+
+
+class TestProgressDashboardAndFormat:
+    def test_dashboard_type(self):
+        p = Progress(percent=60, type="dashboard")
+        assert p.type.value == "dashboard"
+        assert p.get_preferred_size() == (p.effective_circle_size, p.effective_circle_size)
+
+    def test_dashboard_rejects_indeterminate(self):
+        with pytest.raises(ValueError):
+            Progress(type="dashboard", indeterminate=True)
+
+    def test_format_validation(self):
+        with pytest.raises(ValueError):
+            Progress(format="not-callable")
+
+    @pytest.mark.parametrize("progress_type", ["line", "circle", "dashboard"])
+    def test_format_text_rendered(self, headless_runner, progress_type):
+        from tiny_gui.ui import Window
+
+        p = Progress(percent=37.5, type=progress_type, format=lambda v: f"{v:.1f} 分")
+        win = Window(title="progress", width=400, height=300, child=p)
+        runner = headless_runner(win)
+        try:
+            ctx = runner.pump_frame()
+            assert "37.5 分" in ctx.texts()
+        finally:
+            runner.teardown()
+
+    def test_default_text_without_format(self, headless_runner):
+        from tiny_gui.ui import Window
+
+        p = Progress(percent=75)
+        win = Window(title="progress", width=400, height=300, child=p)
+        runner = headless_runner(win)
+        try:
+            ctx = runner.pump_frame()
+            assert "75%" in ctx.texts()
+        finally:
+            runner.teardown()
+
+    def test_format_runtime_update(self, headless_runner):
+        from tiny_gui.ui import Window
+
+        p = Progress(percent=20)
+        win = Window(title="progress", width=400, height=300, child=p)
+        runner = headless_runner(win)
+        try:
+            runner.pump_frame()
+            p.format = lambda v: "完成"
+            ctx = runner.pump_frame()
+            assert "完成" in ctx.texts()
+        finally:
+            runner.teardown()

@@ -14,7 +14,14 @@ from .._metrics import radio_metrics
 from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize, CrossAxisAlignment, MainAxisAlignment, MainAxisSize, RadioVariant
+from ..enums import (
+    ComponentSize,
+    CrossAxisAlignment,
+    MainAxisAlignment,
+    MainAxisSize,
+    RadioButtonStyle,
+    RadioOptionType,
+)
 from ..layouts import VBox
 
 
@@ -63,7 +70,8 @@ class RadioGroup(VBox):
         spacing: int = 8,
         children: Optional[List[Component]] = None,
         options: Optional[List[Union[str, dict]]] = None,
-        variant: Union[RadioVariant, str] = RadioVariant.DEFAULT,
+        option_type: Union[RadioOptionType, str] = RadioOptionType.DEFAULT,
+        button_style: Union[RadioButtonStyle, str] = RadioButtonStyle.OUTLINE,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
         cross_axis_align: Optional[Union[CrossAxisAlignment, str]] = None,
         main_axis_size: Optional[Union[MainAxisSize, str]] = None,
@@ -73,9 +81,9 @@ class RadioGroup(VBox):
         # 例外：super().__init__() 内 _FlexContainer 会调用重写的 self.add_child()，
         # 其读取 _group_value 同步子项选中态，必须前置初始化
         self._group_value = value
-        group_variant = self.convert_enum(variant, RadioVariant)
-        self._group_variant = group_variant
-        all_children: List[Component] = self._options_to_children(options, group_variant) + list(children or [])
+        self._group_option_type = self.convert_enum(option_type, RadioOptionType)
+        self._group_button_style = self.convert_enum(button_style, RadioButtonStyle)
+        all_children: List[Component] = self._options_to_children(options) + list(children or [])
 
         super().__init__(
             children=all_children,
@@ -98,26 +106,23 @@ class RadioGroup(VBox):
         self.color = color
 
     @staticmethod
-    def _options_to_children(
-        options: Optional[List[Union[str, dict]]], variant: RadioVariant
-    ) -> List[Component]:
+    def _options_to_children(options: Optional[List[Union[str, dict]]]) -> List[Component]:
         children: List[Component] = []
         for option in options or []:
             if isinstance(option, str):
-                children.append(Radio(text=option, value=option, variant=variant))
+                children.append(Radio(text=option, value=option))
             elif isinstance(option, dict):
                 unknown = set(option) - {"label", "value", "disabled", "button"}
                 if unknown:
                     raise ValueError(f"RadioGroup options 字典不支持键: {sorted(unknown)}")
                 if "label" not in option:
                     raise ValueError("RadioGroup options 字典必须包含 'label'")
-                option_variant = RadioVariant.BUTTON if option.get("button") else variant
+                radio_cls = RadioButton if option.get("button") else Radio
                 children.append(
-                    Radio(
+                    radio_cls(
                         text=str(option["label"]),
                         value=option.get("value", option["label"]),
                         disabled=bool(option.get("disabled", False)),
-                        variant=option_variant,
                     )
                 )
             else:
@@ -125,6 +130,33 @@ class RadioGroup(VBox):
                     f"RadioGroup options 只接受 str 或 {{label, value, disabled}} 字典，收到 {type(option).__name__}"
                 )
         return children
+
+    @property
+    def option_type(self) -> RadioOptionType:
+        """组级外观（default 圆点 / button 按钮式）。"""
+        return self._group_option_type
+
+    @option_type.setter
+    def option_type(self, value: Union[RadioOptionType, str]):
+        converted = self.convert_enum(value, RadioOptionType)
+        if self._group_option_type == converted:
+            return
+        self._group_option_type = converted
+        self.request_layout()
+        self.request_repaint()
+
+    @property
+    def button_style(self) -> RadioButtonStyle:
+        """按钮式的选中样式（outline / solid）。"""
+        return self._group_button_style
+
+    @button_style.setter
+    def button_style(self, value: Union[RadioButtonStyle, str]):
+        converted = self.convert_enum(value, RadioButtonStyle)
+        if self._group_button_style == converted:
+            return
+        self._group_button_style = converted
+        self.request_repaint()
 
     @property
     def size(self) -> Optional[ComponentSize]:
@@ -215,7 +247,6 @@ class Radio(Component):
     value = reactive_attr(default="", invalidates="repaint")
     checked = reactive_attr(default=False, invalidates="repaint")
     text = reactive_attr(default="", invalidates="layout")
-    variant = reactive_attr(default=RadioVariant.DEFAULT, invalidates="layout", enum=RadioVariant)
     dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
@@ -244,7 +275,7 @@ class Radio(Component):
         size: Optional[Union[ComponentSize, str]] = None,
         dot_size: Optional[int] = None,
         font_size: Optional[int] = None,
-        variant: Union[RadioVariant, str] = RadioVariant.DEFAULT,
+        button_style: Optional[Union[RadioButtonStyle, str]] = None,
         **kwargs,
     ):
         """
@@ -258,7 +289,7 @@ class Radio(Component):
             size: 组件尺寸（ComponentSize 或字符串 small/default/large；None 时从 RadioGroup 继承或 DEFAULT 档）
             dot_size: 圆形指示器尺寸（None 时按 size 档位取主题值；组级 dot_size 优先于档位）
             font_size: 标签字体大小（None 时按 size 档位取主题值；组级 font_size 优先于档位）
-            variant: 外观（default 圆点 / button 按钮式，对齐 Radio.Button）
+            button_style: 按钮式外观（None 时继承 RadioGroup.button_style，默认 outline）
         """
         super().__init__(disabled=disabled, **kwargs)
 
@@ -266,6 +297,10 @@ class Radio(Component):
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
+        self._button = False
+        self._button_style = (
+            self.convert_enum(button_style, RadioButtonStyle) if button_style is not None else None
+        )
         # size 保留手写 property：setter 有相等性守卫（守卫会先读字段），
         # super 后、首次 setter 赋值前初始化（None = 从组继承）
         self._size = None
@@ -278,12 +313,27 @@ class Radio(Component):
         self.value = value if value is not None else text
         self.checked = checked
         self.text = text
-        self.variant = self.convert_enum(variant, RadioVariant)
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+
+    def _effective_button(self) -> bool:
+        """按钮式外观：RadioButton 自身或 RadioGroup.option_type="button"。"""
+        if self._button:
+            return True
+        return isinstance(self.parent, RadioGroup) and (
+            self.parent.option_type is RadioOptionType.BUTTON
+        )
+
+    def effective_button_style(self) -> RadioButtonStyle:
+        """按钮选中样式：自身 > RadioGroup > outline。"""
+        if self._button_style is not None:
+            return self._button_style
+        if isinstance(self.parent, RadioGroup):
+            return self.parent.button_style
+        return RadioButtonStyle.OUTLINE
 
     def _resolve_size(self) -> ComponentSize:
         """解析生效的 size 档位：自身 size > RadioGroup 组级 size > DEFAULT。"""
@@ -382,7 +432,7 @@ class Radio(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         fs = self.effective_font_size
-        if self.variant == RadioVariant.BUTTON:
+        if self._effective_button():
             return (self._label_width(fs) + 24, float(max(fs + 12, 28)))
         dot = self.effective_dot_size
         h: float = max(dot, fs + 4)
@@ -400,17 +450,25 @@ class Radio(Component):
     def render(self, context: IGraphicsContext):
         theme = theme_manager.current_theme
         fs = self.effective_font_size
-        if self.variant == RadioVariant.BUTTON:
+        if self._effective_button():
             color = self.effective_color
+            variants = make_variants(color, theme=theme) if self.color is not None else None
+            active_color = variants.active if variants is not None else theme.primary_active
+            solid = self.effective_button_style() is RadioButtonStyle.SOLID
             if not self.enabled:
                 bg = theme.fill_tertiary
                 border = theme.border_disabled
                 text_color = theme.text_disabled
             elif self.checked:
-                bg = color
-                border = color
-                text_color = theme.white
-            elif self._hovered:
+                if solid:
+                    bg = active_color if self._pressed else color
+                    border = bg
+                    text_color = theme.white
+                else:
+                    bg = theme.fill_tertiary if self._pressed else theme.bg_container
+                    border = color
+                    text_color = color
+            elif self._hovered or self._pressed:
                 bg = theme.fill_tertiary
                 border = color
                 text_color = color
@@ -523,5 +581,5 @@ class RadioButton(Radio):
     """按钮式单选（对齐 Ant Design ``Radio.Button``）。"""
 
     def __init__(self, text: str = "", value: Optional[str] = None, **kwargs):
-        kwargs.setdefault("variant", RadioVariant.BUTTON)
         super().__init__(text=text, value=value, **kwargs)
+        self._button = True

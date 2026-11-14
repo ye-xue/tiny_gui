@@ -524,7 +524,7 @@ class TestOverlayComponentContract:
     def test_popover_defaults(self):
         popover = ui.Popover(title="标题", content="内容")
         assert popover.placement == enums.OverlaySide.TOP
-        assert popover.trigger == enums.TriggerMode.HOVER
+        assert popover.trigger == frozenset({enums.TriggerMode.HOVER})
 
     def test_alert_defaults(self):
         alert = ui.Alert(title="标题")

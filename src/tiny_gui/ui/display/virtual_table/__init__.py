@@ -29,4 +29,5 @@ from .render import (  # noqa: F401
     VirtualTableRenderMixin,
 )
 from .render.theme_cache import ThemeCacheMixin  # noqa: F401
+from .row_selection import TableRowSelection as TableRowSelection  # noqa: F401
 from .table import Table as Table

@@ -29,14 +29,14 @@ class TestUploadFiles:
             b = _make_file(tmp_path, "b.txt")
             added = upload.add_files([a, b])
             assert len(added) == 2
-            assert [f.name for f in upload.files] == ["a.txt", "b.txt"]
+            assert [f.name for f in upload.file_list] == ["a.txt", "b.txt"]
             assert changes[-1][0].path == a
         finally:
             runner.teardown()
 
     def test_type_filter(self, tmp_path):
         rejected = []
-        upload = Upload(file_types=[".png"], on_reject=lambda path, reason: rejected.append(reason))
+        upload = Upload(accept=".png", on_reject=lambda path, reason: rejected.append(reason))
         _, runner = _mount(upload)
         try:
             ok = _make_file(tmp_path, "a.png")
@@ -55,7 +55,7 @@ class TestUploadFiles:
             small = _make_file(tmp_path, "small.bin", b"123")
             big = _make_file(tmp_path, "big.bin", b"123456")
             upload.add_files([small, big])
-            assert [f.name for f in upload.files] == ["small.bin"]
+            assert [f.name for f in upload.file_list] == ["small.bin"]
             assert len(rejected) == 1 and "大小" in rejected[0]
         finally:
             runner.teardown()
@@ -66,7 +66,7 @@ class TestUploadFiles:
         try:
             upload.add_files(["C:/a.txt"])
             upload.add_files(["C:/b.txt"])
-            assert [f.name for f in upload.files] == ["a.txt"]
+            assert [f.name for f in upload.file_list] == ["a.txt"]
         finally:
             runner.teardown()
 
@@ -77,7 +77,7 @@ class TestUploadFiles:
             path = _make_file(tmp_path, "a.txt")
             upload.add_files([path])
             upload.add_files([path])
-            assert len(upload.files) == 1
+            assert len(upload.file_list) == 1
         finally:
             runner.teardown()
 
@@ -90,9 +90,9 @@ class TestUploadFiles:
             b = _make_file(tmp_path, "b.txt")
             upload.add_files([a, b])
             assert upload.remove_file("a.txt") is True
-            assert [f.name for f in upload.files] == ["b.txt"]
+            assert [f.name for f in upload.file_list] == ["b.txt"]
             upload.clear()
-            assert upload.files == []
+            assert upload.file_list == []
             assert changes[-1] == 0
             assert upload.remove_file("missing") is False
         finally:
@@ -101,11 +101,11 @@ class TestUploadFiles:
 
 class TestUploadProgress:
     def test_progress_and_status(self):
-        upload = Upload(files=[])
+        upload = Upload(file_list=[])
         _, runner = _mount(upload)
         try:
             upload.add_files(["C:/a.bin"])
-            entry = upload.files[0]
+            entry = upload.file_list[0]
             upload.set_progress(entry, 40)
             assert entry.progress == 40
             assert entry.status == "uploading"
@@ -130,7 +130,7 @@ class TestUploadDrop:
             )
             win.handle_event(event)
             runner.pump_frame()
-            assert [f.name for f in upload.files] == ["drop.txt"]
+            assert [f.name for f in upload.file_list] == ["drop.txt"]
         finally:
             runner.teardown()
 
@@ -145,7 +145,100 @@ class TestUploadDrop:
                 source=win.hwnd,
             )
             win.handle_event(event)
-            assert upload.files == []
+            assert upload.file_list == []
+        finally:
+            runner.teardown()
+
+
+class TestUploadAcceptAndHooks:
+    def test_accept_mime_wildcard(self, tmp_path):
+        rejected = []
+        upload = Upload(accept="image/*", on_reject=lambda path, reason: rejected.append(reason))
+        _, runner = _mount(upload)
+        try:
+            image = _make_file(tmp_path, "a.png")
+            text = _make_file(tmp_path, "b.txt")
+            added = upload.add_files([image, text])
+            assert [f.name for f in added] == ["a.png"]
+            assert len(rejected) == 1 and "类型" in rejected[0]
+        finally:
+            runner.teardown()
+
+    def test_accept_multiple_tokens(self, tmp_path):
+        upload = Upload(accept=".png, .jpg")
+        _, runner = _mount(upload)
+        try:
+            png = _make_file(tmp_path, "a.png")
+            jpg = _make_file(tmp_path, "b.jpg")
+            txt = _make_file(tmp_path, "c.txt")
+            added = upload.add_files([png, jpg, txt])
+            assert [f.name for f in added] == ["a.png", "b.jpg"]
+        finally:
+            runner.teardown()
+
+    def test_before_upload_rejection(self, tmp_path):
+        rejected = []
+        seen = []
+
+        def before_upload(file):
+            seen.append(file.name)
+            return file.name != "block.txt"
+
+        upload = Upload(before_upload=before_upload, on_reject=lambda path, reason: rejected.append(reason))
+        _, runner = _mount(upload)
+        try:
+            ok = _make_file(tmp_path, "pass.txt")
+            bad = _make_file(tmp_path, "block.txt")
+            added = upload.add_files([ok, bad])
+            assert [f.name for f in added] == ["pass.txt"]
+            assert seen == ["pass.txt", "block.txt"]
+            assert len(rejected) == 1 and "before_upload" in rejected[0]
+        finally:
+            runner.teardown()
+
+    def test_before_upload_none_accepts(self, tmp_path):
+        upload = Upload(before_upload=lambda file: None)
+        _, runner = _mount(upload)
+        try:
+            path = _make_file(tmp_path, "a.txt")
+            assert upload.add_files([path])
+        finally:
+            runner.teardown()
+
+    def test_max_count_limits_files(self, tmp_path):
+        rejected = []
+        upload = Upload(max_count=2, on_reject=lambda path, reason: rejected.append(reason))
+        _, runner = _mount(upload)
+        try:
+            paths = [_make_file(tmp_path, f"{i}.txt") for i in range(3)]
+            upload.add_files(paths)
+            assert [f.name for f in upload.file_list] == ["0.txt", "1.txt"]
+            assert len(rejected) == 1 and "数量上限" in rejected[0]
+        finally:
+            runner.teardown()
+
+    def test_file_list_initial_and_replacement(self, tmp_path):
+        from tiny_gui.ui import UploadFile
+
+        initial = [UploadFile(name="a.txt", path=_make_file(tmp_path, "a.txt"))]
+        upload = Upload(file_list=initial)
+        _, runner = _mount(upload)
+        try:
+            assert [f.name for f in upload.file_list] == ["a.txt"]
+            upload.file_list = []
+            assert upload.file_list == []
+        finally:
+            runner.teardown()
+
+    def test_show_upload_list_false_hides_rows(self, tmp_path):
+        upload = Upload(show_upload_list=False)
+        _, runner = _mount(upload)
+        try:
+            path = _make_file(tmp_path, "hidden.txt")
+            upload.add_files([path])
+            ctx = runner.pump_frame()
+            assert "hidden.txt" not in ctx.texts()
+            assert upload.get_preferred_size()[1] == upload._DROP_HEIGHT + upload._PAD
         finally:
             runner.teardown()
 
@@ -172,6 +265,6 @@ class TestUploadRender:
             runner.pump_frame()
             x, y, w, h = upload._remove_rects[0]
             runner.click(int(x + w / 2), int(y + h / 2))
-            assert upload.files == []
+            assert upload.file_list == []
         finally:
             runner.teardown()

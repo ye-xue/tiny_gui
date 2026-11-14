@@ -64,3 +64,110 @@ class TestDrawer:
         d.show()
         d.hide()
         assert d.visible is False
+
+
+class TestDrawerSizeAndHeader:
+    def test_default_size(self):
+        d = Drawer()
+        assert d.size == "default"
+        assert d.effective_size == 378
+
+    def test_large_size(self):
+        d = Drawer(size="large")
+        assert d.effective_size == 736
+
+    def test_custom_size(self):
+        d = Drawer(size=520)
+        assert d.size == 520.0
+        assert d.effective_size == 520.0
+
+    def test_invalid_size_rejected(self):
+        import pytest
+
+        with pytest.raises(ValueError):
+            Drawer(size="huge")
+        with pytest.raises(ValueError):
+            Drawer(size=-1)
+
+    def test_layout_uses_size_for_horizontal_drawer(self):
+        d = Drawer(size="large", open=True)
+        d.layout(BoxConstraints(0, 1000, 0, 800))
+        assert d._panel_width == 736
+        assert d._panel_height == 800
+
+    def test_layout_uses_size_for_vertical_drawer(self):
+        d = Drawer(size=300, placement="top", open=True)
+        d.layout(BoxConstraints(0, 1000, 0, 800))
+        assert d._panel_height == 300
+        assert d._panel_width == 1000
+
+    def test_closable_false_removes_close_hit(self):
+        d = Drawer(closable=False, open=True)
+        d.layout(BoxConstraints(0, 500, 0, 500))
+        assert d._close_button_rect()  # 几何仍可计算
+        d.closable = False
+        assert d._hit_close(0, 0) is False
+
+    def test_size_runtime_update(self):
+        d = Drawer(open=True)
+        d.layout(BoxConstraints(0, 1000, 0, 800))
+        assert d._panel_width == 378
+        d.size = "large"
+        d.layout(BoxConstraints(0, 1000, 0, 800))
+        assert d._panel_width == 736
+
+
+class TestDrawerCloseButtonAndSlots:
+    @staticmethod
+    def _mount(headless_runner, drawer, width=600, height=400):
+        from tiny_gui.ui import Window
+
+        win = Window(title="drawer", width=width, height=height, child=drawer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        return win, runner
+
+    def test_close_button_click_hides(self, headless_runner):
+        d = Drawer(title="设置", open=True)
+        win, runner = self._mount(headless_runner, d)
+        try:
+            ax, ay = d.get_absolute_position()
+            bx, by, size = d._close_button_rect()
+            runner.click(int(ax + bx + size / 2), int(ay + by + size / 2))
+            assert d._visible is False
+        finally:
+            runner.teardown()
+
+    def test_extra_and_footer_rendered(self, headless_runner):
+        from tiny_gui.ui import Text
+
+        d = Drawer(
+            title="设置",
+            child=Text("BODY"),
+            extra=Text("EXTRA"),
+            footer=Text("FOOTER"),
+            open=True,
+        )
+        win, runner = self._mount(headless_runner, d)
+        try:
+            ctx = runner.pump_frame()
+            texts = ctx.texts()
+            assert "设置" in texts
+            assert "EXTRA" in texts
+            assert "BODY" in texts
+            assert "FOOTER" in texts
+        finally:
+            runner.teardown()
+
+    def test_footer_reduces_content_height(self, headless_runner):
+        from tiny_gui.ui import Text
+
+        body = Text("BODY")
+        d = Drawer(child=body, footer=Text("FOOTER"), open=True)
+        win, runner = self._mount(headless_runner, d)
+        try:
+            without_footer = d._panel_height - d.HEADER_HEIGHT - d.PADDING_V
+            assert body.height <= without_footer
+            assert d._footer_area_height() > 0
+        finally:
+            runner.teardown()

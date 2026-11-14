@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.13.0 - 2026-11-14
+
+> AntD 6 公共 API 收口（破坏性升级）。完整旧 → 新映射、载荷变化与搜索替换命令见
+> [docs/MIGRATION_0.13.md](docs/MIGRATION_0.13.md)。
+
+### 破坏性变更 — P0 命名/结构（A1–A10）
+
+- **Dropdown**：`trigger=<组件>` + `items=` + `trigger_mode=` → `child=` + `menu=` + `trigger=`（单值或序列）；`menu` 接受列表或 `{"items": [...]}`。
+- **Form / FormItem**：`instance=` → `form=`；`label_width=` → `label_col` / `wrapper_col`（24 栅格，`int` span 或 `{"span", "offset"}`，`horizontal` / `inline` 生效）。
+- **Table**：`border=True` 默认 → `bordered=False` 默认；`select_mode=` / `on_select=` 删除，改用 `row_selection`（dict 或 `TableRowSelection`，`type` / `selected_row_keys` / `on_change(selected_keys, rows)` / `get_check_box_props` / `column_width`）；`TableSelectMode` 删除；`stripe` 保留为扩展。
+- **Tabs**：`variant=` → `type=`（line / card / editable-card）；`extra=` → `tab_bar_extra_content=`；`TabItem.child` → `children`；Tabs 级 `closable` / `on_close` 删除，`editable-card` 用 `on_edit(key, "add" / "remove")`。
+- **Modal**：`window.modal.confirm({...})` 支持配置对象（`title` / `content` / `on_ok` / `on_cancel` / `ok_text` / `cancel_text` / `ok_type` / `ok_button_props` / `cancel_button_props` / `after_open_change` / `owner`）；`Modal` 新增 `ok_type` / `ok_button_props` / `cancel_button_props` / `confirm_loading` / `footer`，异步 `on_ok` 自动 confirm loading。
+- **Select**：`SelectOption.group=` 删除，改用嵌套 `{"label": "组名", "options": [...]}` 或 `SelectOptionGroup`；`render_option=` → `option_render=`；空组不渲染。
+- **Radio**：`RadioVariant` 拆为 `RadioOptionType`（default / button）+ `RadioButtonStyle`（outline / solid）；`Radio.variant` 删除，按钮样式用 `RadioButton` 或组级 `option_type`。
+- **Card**：`shadow=` → `variant`（`outlined` 默认 / `borderless`）；`hoverable` 悬停阴影走主题 token。
+- **Collapse**：`CollapseItem.child` → `children`，新增 `extra` / `show_arrow`。
+- **Button**：`ButtonType` / `ButtonVariant` 增加 `DASHED` / `LINK`；新增 `danger`（与显式 `color` 冲突抛 `ValueError`）与 `ButtonShape.CIRCLE`。
+
+### 新增 — P1 常用能力（B1–B9）
+
+- **Picker**：`DatePicker` / `TimePicker` / `DateTimePicker` 新增 `allow_clear=True`；有值时 hover / 展开显示清空按钮，清空写回 `""` 并触发 `on_change`。
+- **Space**：`size="middle"`（= medium 16）、`align="baseline"`、`separator`（Component / str）。
+- **Row**：`gutter` 支持断点字典 `{"xs": 8, "md": (16, 12)}`（按 MediaQuery 当前断点解析）。
+- **Tooltip / Popover**：`trigger` 支持单值或序列（hover / click / focus 任意组合），与 Dropdown 共用解析工具。
+- **Notification 服务**：新增 `success` / `info` / `warning` / `error` severity 方法，与 `open` 共用队列 / 上限 / 自动关闭策略。
+- **Upload**：`files=` → `file_list=`、`file_types=` → `accept=`；新增 `before_upload` / `max_count` / `show_upload_list`；`max_size` / `on_reject` 保留为扩展。
+- **Sider**：新增 `collapsible` / `collapsed`（受控）/ `default_collapsed` / `collapsed_width=80` / `breakpoint` / `on_collapse(collapsed, type)` / 自定义 `trigger`；折叠宽度由 AnimationController 驱动，运行时展开宽度用 `expanded_width`。
+- **Progress**：新增 `ProgressType.DASHBOARD` 与 `format`（`fn(percent) -> str`），line / circle / dashboard 同步支持。
+- **Drawer**：新增 `size`（default / large / 数值）、`closable` / `extra` / `footer`，命令式 `window.drawer.open` 同步透传；`resizable` 保留为后续子项。
+
+### 文档
+
+- 新增 [docs/MIGRATION_0.13.md](docs/MIGRATION_0.13.md)：A1–A10 / B1–B9 旧 → 新映射、载荷变化、搜索替换命令、扩展项与 AntD 6 差异。
+- 同步 README 组件表与版本说明、GUIDE_implementation_patterns（0.13 公共 API 收口速览）、GUIDE_layout / GUIDE_overlay、AGENTS 文档索引与门禁基线、CHEATSHEET 交叉链接。
+
+### 测试
+
+- 新增 `tests/ui/test_antd_api_surface.py`：断言 P0/P1 新签名可用、旧名明确失败（`TypeError` / `ValueError`）、载荷契约与已删除枚举。
+- `uv run ruff check src tests examples`：0 错误。
+- `uv run mypy src`：0 错误（244 文件）。
+- `uv run pytest`：**7629 passed, 22 skipped**（headless 默认，约 59s，含示例构建/按钮点击冒烟与新增 API 面契约测试）。
+- `windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1`；本次发布面检查未运行（无真实桌面交互验证）。
+
+### 性能与资源回归
+
+- 仅公共词汇/参数与组件能力补齐，未引入二次布局、逐帧轮询或新的渲染路径；单趟约束布局与 OverlayHost 插入序 z 序不变。
+- Sider 折叠动画走 `AnimationController`，Picker 清空按钮与 Upload 校验均为事件驱动；未新增常驻定时器。
+
 ## 0.12.0 - 2026-11-14
 
 > 布局公共词汇向 Ant Design 收敛（破坏性升级）。完整映射与升级步骤见

@@ -3,7 +3,7 @@ Card 卡片组件
 将信息聚合在卡片容器中展示（组合式架构）
 """
 
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Union
 
 from ...core import Rect
 from ...core.events import EventType
@@ -11,6 +11,7 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import Theme, theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
+from ..enums import CardVariant
 from ..layouts import Container, VBox
 from .divider import Divider
 from .text import Text
@@ -31,7 +32,8 @@ class Card(Component):
     特性：
     - 支持标题和副标题
     - 支持卡片头部和内容区域
-    - 支持阴影效果
+    - 支持 outlined（边框）/ borderless 外观
+    - hoverable 悬停阴影
     - 支持自定义内边距
     - 支持圆角
 
@@ -49,8 +51,8 @@ class Card(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    shadow = reactive_attr(default=True, invalidates="repaint")
     hoverable = reactive_attr(default=False, invalidates="repaint")
+    _variant: CardVariant
     _loading: bool
     _loading_view: Optional[Component]
     _hovered: bool
@@ -117,6 +119,19 @@ class Card(Component):
         self._actions = list(value or [])
         self._rebuild()
 
+    @property
+    def variant(self) -> CardVariant:
+        """卡片外观：outlined（默认，画边框）/ borderless（不画边框）。"""
+        return self._variant
+
+    @variant.setter
+    def variant(self, value: Union[CardVariant, str]):
+        converted = self.convert_enum(value, CardVariant)
+        if self._variant == converted:
+            return
+        self._variant = converted
+        self._rebuild()
+
     # title/subtitle/padding/header_padding/border_radius 保留手写 property：setter 触发 _rebuild()
 
     @property
@@ -180,7 +195,7 @@ class Card(Component):
         title: str = "",
         subtitle: str = "",
         child: Optional[Component] = None,
-        shadow: bool = True,
+        variant: Union[CardVariant, str] = CardVariant.OUTLINED,
         padding: int = 16,
         header_padding: int = 16,
         border_radius: Optional[int] = None,
@@ -197,7 +212,7 @@ class Card(Component):
             title: 卡片标题
             subtitle: 卡片副标题
             child: 卡片内容子组件
-            shadow: 是否显示阴影
+            variant: 卡片外观（outlined 默认画边框 / borderless 不画边框）
             padding: 内容区域内边距
             header_padding: 标题区域内边距
             border_radius: 边框圆角半径（None 时使用主题 border_radius）
@@ -216,7 +231,7 @@ class Card(Component):
         self._root: Optional[Container] = None
         self._title = title
         self._subtitle = subtitle
-        self.shadow = shadow
+        self._variant = self.convert_enum(variant, CardVariant)
         self._padding = padding
         self._title_padding = header_padding
         self._border_radius = border_radius
@@ -309,6 +324,7 @@ class Card(Component):
             )
 
         old_root = self._root
+        outlined = self._variant is CardVariant.OUTLINED
         new_root = Container(
             child=VBox(
                 children=column_children,
@@ -318,8 +334,8 @@ class Card(Component):
             ),
             color=theme_manager.current_theme.bg_container,
             border_radius=self.effective_border_radius,
-            border_color=theme_manager.current_theme.border_secondary,
-            border_width=1,
+            border_color=theme_manager.current_theme.border_secondary if outlined else None,
+            border_width=1 if outlined else 0,
         )
         if old_root is not None and old_root in self._children:
             # 运行期重建：卸载旧 root（含 on_unmount 与绑定清理），新 root
@@ -377,11 +393,12 @@ class Card(Component):
         if not self._root:
             return
 
-        if self.shadow:
-            # ✅ 阴影使用主题 shadow_light_color token（antd boxShadowTertiary 语义）
-            shadow_color = theme_manager.current_theme.shadow_light_color
-            # 局部坐标：阴影偏移 (2, 2)
-            shadow_rect = Rect(2, 2, self.width, self.height)
+        hover_shadow = self.hoverable and self._hovered and not self._loading
+        if hover_shadow:
+            theme = theme_manager.current_theme
+            # hover 阴影使用主题 shadow_medium token（antd boxShadowCardHover 语义）
+            shadow_color = theme.shadow_medium_color
+            shadow_rect = Rect(0, theme.shadow_medium_offset_y, self.width, self.height)
             context.draw_rectangle(
                 shadow_rect,
                 fill_color=shadow_color,
@@ -391,7 +408,7 @@ class Card(Component):
 
         self._root.paint(context)
 
-        if self.hoverable and self._hovered and not self._loading:
+        if hover_shadow and self._variant is CardVariant.OUTLINED:
             context.draw_rectangle(
                 Rect(0, 0, self.width, self.height),
                 fill_color=None,

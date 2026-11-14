@@ -126,6 +126,7 @@ handle = window.modal_mask.show(child=panel)          # 裸遮罩同理
 ```python
 window.message.success("保存成功")
 window.message.warning("网络较慢")
+window.notification.success("构建完成", "产物已写入 dist/")   # info / warning / error 同签名
 window.notification.open(title="构建完成", description="产物已写入 dist/")
 window.loading.show(); window.loading.hide()          # 引用计数
 window.modal.info("这是一条提示")
@@ -135,7 +136,8 @@ window.modal.create(child=Panel(), title="自定义")     # child 优先于 cont
 window.modal_mask.show(child=Panel())                  # 裸遮罩（无对话框外壳）
 window.fullscreen.enter(child=Player())                # 全屏（单实例复用）
 window.fullscreen.exit()
-window.drawer.open(child=Panel(), placement="right")   # 抽屉（modal 层）
+window.drawer.open(child=Panel(), placement="right", size="large")   # 抽屉（modal 层）
+# size: default / large / 像素值；另支持 closable / extra / footer
 ```
 
 命令式服务按语义分为三族，返回值与关闭方式随族固定：
@@ -172,7 +174,8 @@ window.drawer.open(child=Panel(), placement="right")   # 抽屉（modal 层）
 可直接恢复，传入不同 `child` 时替换子树。
 
 `window.drawer.open(child=...)` 每次新建 `Drawer` 并采用到 `modal` 层
-（barrier + focus trap 预设），关闭后延迟自动销毁。`mask_closable=False` 时点击
+（barrier + focus trap 预设），关闭后延迟自动销毁；`size` / `closable` /
+`extra` / `footer` 与声明式 `Drawer` 同义。`mask_closable=False` 时点击
 抽屉外部会被遮罩消费而非穿透；声明式 `Drawer` 的 `default_layer` 仍为
 `None`，内联/父容器承载用法不受影响。
 

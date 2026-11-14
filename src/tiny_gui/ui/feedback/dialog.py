@@ -74,6 +74,7 @@ class Modal(_AnimatedOverlayBase):
         after_open_change: Optional[Callable[[bool], None]] = None,
         ok_text: str = "确定",
         cancel_text: str = "取消",
+        ok_type: Union[ButtonColor, str] = ButtonColor.PRIMARY,
         open: bool = False,
         footer: Any = _DEFAULT_FOOTER,
         ok_button_props: Optional[Dict[str, Any]] = None,
@@ -96,6 +97,7 @@ class Modal(_AnimatedOverlayBase):
             after_open_change: 开合动画完成回调，接收 open 布尔值
             ok_text: 确认按钮文字
             cancel_text: 取消按钮文字
+            ok_type: 确认按钮语义色（默认 primary；支持 danger 等 ButtonColor）
             open: 初始是否显示
             footer: 自定义底部内容。缺省使用默认按钮组；``footer=None`` 隐藏底部；
                 传入 Component 则替换整个按钮组
@@ -123,6 +125,7 @@ class Modal(_AnimatedOverlayBase):
         self._panel_width = panel_width
         self._ok_text = ok_text
         self._cancel_text = cancel_text
+        self._ok_type = self.convert_enum(ok_type, ButtonColor)
         self._custom_child = child
         self._on_ok = on_ok
         self._on_cancel = on_cancel
@@ -239,6 +242,19 @@ class Modal(_AnimatedOverlayBase):
     @ok_text.setter
     def ok_text(self, value: str):
         self._ok_text = value
+        self._rebuild_modal()
+
+    @property
+    def ok_type(self) -> ButtonColor:
+        """确认按钮语义色（默认 primary，支持 danger）。"""
+        return self._ok_type
+
+    @ok_type.setter
+    def ok_type(self, value: Union[ButtonColor, str]):
+        converted = self.convert_enum(value, ButtonColor)
+        if self._ok_type == converted:
+            return
+        self._ok_type = converted
         self._rebuild_modal()
 
     @property
@@ -393,17 +409,9 @@ class Modal(_AnimatedOverlayBase):
                 footer_children.append(self._cancel_button)
                 footer_children.append(SizedBox(width=8))
 
-            btn_color = ButtonColor.PRIMARY
-            if self._type == ModalType.SUCCESS:
-                btn_color = ButtonColor.SUCCESS
-            elif self._type == ModalType.WARNING:
-                btn_color = ButtonColor.WARNING
-            elif self._type == ModalType.ERROR:
-                btn_color = ButtonColor.DANGER
-
             ok_kwargs: Dict[str, Any] = {
                 "text": self._ok_text,
-                "color": btn_color,
+                "color": self._ok_type,
                 "variant": "solid",
                 "on_click": self._handle_ok,
             }

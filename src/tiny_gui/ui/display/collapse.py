@@ -21,7 +21,9 @@ class CollapseItem:
 
     label: str
     key: str
-    child: Optional[Component] = None
+    children: Optional[Component] = None
+    extra: Optional[Component] = None
+    show_arrow: bool = True
     disabled: bool = False
     # 展开动画进度（0~1，由 Collapse 驱动，不属于用户配置）
     _progress: float = field(default=0.0, init=False, repr=False)
@@ -70,13 +72,19 @@ class Collapse(Component):
         self.accordion = accordion
         self.active_key = active_key or []
 
-        for item in self._items:
-            if item.child:
-                item.child.parent = self
+        self._adopt_item_components()
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    def _adopt_item_components(self) -> None:
+        """内容 / extra 组件由 Collapse 手动布局绘制（不入 _children，仅设置父链）。"""
+        for item in self._items:
+            if item.children is not None:
+                item.children.parent = self
+            if item.extra is not None:
+                item.extra.parent = self
 
     @property
     def on_change(self) -> Optional[Callable[[List[str]], None]]:
@@ -100,6 +108,7 @@ class Collapse(Component):
                 raise ValueError(f"CollapseItem key 重复: {item.key!r}")
             seen.add(item.key)
         self._items = value
+        self._adopt_item_components()
         for item in self._items:
             item._progress = 1.0 if item.key in self._active_keys else 0.0
             item._anim_from = item._progress
@@ -175,8 +184,8 @@ class Collapse(Component):
                 idx = i
                 break
             y_offset += header_h
-            if item.child:
-                y_offset += item.child.get_preferred_size()[1] * item._progress
+            if item.children:
+                y_offset += item.children.get_preferred_size()[1] * item._progress
         if idx != self._hovered_index:
             self._hovered_index = idx
             if idx >= 0 and not self._items[idx].disabled:
@@ -203,8 +212,8 @@ class Collapse(Component):
                     self._toggle_key(item.key)
                 break
             y_offset += header_h
-            if item.child:
-                y_offset += item.child.get_preferred_size()[1] * item._progress
+            if item.children:
+                y_offset += item.children.get_preferred_size()[1] * item._progress
 
     def _toggle_key(self, key: str):
         expanded = key in self._active_keys
@@ -226,8 +235,8 @@ class Collapse(Component):
         total_h = header_h * len(self._items)
         max_w = 300.0
         for item in self._items:
-            if item.child:
-                child_w, child_h = item.child.get_preferred_size()
+            if item.children:
+                child_w, child_h = item.children.get_preferred_size()
                 total_h += child_h * item._progress
                 max_w = max(max_w, child_w)
         return (max_w, total_h)
@@ -239,15 +248,15 @@ class Collapse(Component):
 
         for item in self._items:
             total_h += header_h
-            if item.child:
+            if item.children:
                 child_constraints = BoxConstraints(
                     min_width=0,
                     max_width=constraints.max_width,
                     min_height=0,
                     max_height=float("inf"),
                 )
-                child_w, child_h = item.child.layout(child_constraints)
-                item.child.set_bounds_internal(0, total_h, child_w, child_h)
+                child_w, child_h = item.children.layout(child_constraints)
+                item.children.set_bounds_internal(0, total_h, child_w, child_h)
                 total_h += child_h * item._progress
                 max_child_w = max(max_child_w, child_w)
 
@@ -256,9 +265,20 @@ class Collapse(Component):
 
         y_offset = 0.0
         for item in self._items:
-            if item.child:
-                item.child.set_bounds_internal(0, y_offset + header_h, item.child.width, item.child.height)
-                y_offset += header_h + item.child.height * item._progress
+            if item.extra is not None:
+                extra_w, extra_h = item.extra.get_preferred_size()
+                arrow_reserve = 28.0 if item.show_arrow else 16.0
+                extra_w = min(float(extra_w), max(0.0, self.width * 0.4))
+                item.extra.layout(BoxConstraints.loose(extra_w, header_h))
+                extra_x = max(8.0, self.width - arrow_reserve - extra_w)
+                item.extra.set_bounds_internal(
+                    extra_x, y_offset + (header_h - extra_h) / 2, extra_w, extra_h
+                )
+            if item.children:
+                item.children.set_bounds_internal(
+                    0, y_offset + header_h, item.children.width, item.children.height
+                )
+                y_offset += header_h + item.children.height * item._progress
             else:
                 y_offset += header_h
 
@@ -271,11 +291,11 @@ class Collapse(Component):
         for i, item in enumerate(self._items):
             self._render_header(context, i, item, y_offset, header_h)
             y_offset += header_h
-            if item.child and item._progress > 0 and item.child.visible:
-                child_h = item.child.height
+            if item.children and item._progress > 0 and item.children.visible:
+                child_h = item.children.height
                 context.save_clip()
                 context.clip_rect(0, y_offset, self.width, child_h * item._progress)
-                item.child.paint(context)
+                item.children.paint(context)
                 context.restore_clip()
                 y_offset += child_h * item._progress
 
@@ -304,10 +324,15 @@ class Collapse(Component):
         )
 
         font = Font(size=theme_manager.current_theme.font_size_base, weight=600)
+        arrow_reserve = 40.0 if item.show_arrow else 20.0
+        extra_w = 0.0
+        if item.extra is not None and item.extra.visible:
+            extra_w = item.extra.width + 8
+            item.extra.paint(context)
         text_rect = Rect(
             16,
             header_y + (header_h - theme_manager.current_theme.font_size_base) / 2,
-            self.width - 40,
+            max(0.0, self.width - arrow_reserve - extra_w - 16),
             theme_manager.current_theme.font_size_base,
         )
         context.draw_text(item.label, text_rect, font, text_color)
@@ -317,7 +342,7 @@ class Collapse(Component):
         arrow_y = y_offset + (header_h - arrow_s) / 2
         arrow_color = theme_manager.current_theme.text_tertiary
         expanded = self._is_expanded(item)
-        if self._expand_icon is not None:
+        if item.show_arrow and self._expand_icon is not None:
             icon = self._expand_icon_cache.get(expanded)
             if icon is None:
                 icon = self._expand_icon(expanded)
@@ -325,7 +350,7 @@ class Collapse(Component):
             icon.layout(BoxConstraints.tight(float(arrow_s), float(arrow_s)))
             icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
             icon.paint(context)
-        else:
+        elif item.show_arrow:
             arrow_factory = Down if expanded else Right
             paint_glyph_cached(
                 context,

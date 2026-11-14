@@ -2,7 +2,7 @@
 
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import CheckboxGroup, Radio, RadioButton, RadioGroup, Window
-from tiny_gui.ui.enums import RadioVariant
+from tiny_gui.ui.enums import RadioButtonStyle, RadioOptionType
 
 
 def _mount(root, width=520, height=260):
@@ -62,20 +62,43 @@ class TestRadioGroupOptions:
                 {"label": "C", "value": "c", "disabled": True},
             ]
         )
-        assert group._children[0].variant is RadioVariant.DEFAULT
-        assert group._children[1].variant is RadioVariant.BUTTON
+        assert group.option_type is RadioOptionType.DEFAULT
+        assert isinstance(group._children[1], RadioButton)
         assert group._children[2].disabled is True
 
-    def test_group_variant_cascade(self):
-        group = RadioGroup(options=["a", "b"], variant="button")
-        assert all(child.variant is RadioVariant.BUTTON for child in group._children)
+    def test_group_option_type_cascade(self):
+        group = RadioGroup(options=["a", "b"], option_type="button", button_style="solid")
+        assert group.option_type is RadioOptionType.BUTTON
+        assert group.button_style is RadioButtonStyle.SOLID
+        group.option_type = "default"
+        assert group.option_type is RadioOptionType.DEFAULT
+        try:
+            group.option_type = "nonsense"
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("非法 option_type 应抛 ValueError")
 
 
 class TestRadioButton:
-    def test_defaults_to_button_variant(self):
+    def test_defaults_to_button_render(self):
         radio = RadioButton(text="按钮", value="btn")
-        assert radio.variant is RadioVariant.BUTTON
+        assert radio._effective_button() is True
+        assert radio.effective_button_style() is RadioButtonStyle.OUTLINE
         assert radio.value == "btn"
+
+    def test_outline_and_solid_style(self):
+        outline = RadioGroup(value="a", children=[RadioButton(text="A", value="a")])
+        solid = RadioGroup(
+            value="a", button_style="solid", children=[RadioButton(text="A", value="a")]
+        )
+        assert outline._children[0].effective_button_style() is RadioButtonStyle.OUTLINE
+        assert solid._children[0].effective_button_style() is RadioButtonStyle.SOLID
+
+    def test_plain_radio_promoted_by_group(self):
+        plain = Radio(text="A", value="a")
+        RadioGroup(value="a", option_type="button", children=[plain])
+        assert plain._effective_button() is True
 
     def test_layout_and_render(self):
         group = RadioGroup(value="a", children=[RadioButton(text="A", value="a"), RadioButton(text="B", value="b")])

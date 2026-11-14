@@ -19,7 +19,6 @@ import io
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
 
 from .....core.logger import logger
-from ....enums import TableSelectMode
 
 if TYPE_CHECKING:
     from .._typing import VirtualTableHost
@@ -54,45 +53,31 @@ class VirtualTableClipboardMixin:
     _clipboard: Optional[str]
     _clipboard_placeholders: Set[Tuple[int, int]]
 
+    def _writable_col_indices(self: "VirtualTableHost") -> List[int]:
+        """可复制 / 可写的用户列序号（跳过 row_selection 自建选择列）。"""
+        return [
+            i
+            for i, col in enumerate(self._columns)
+            if col.visible and not self._is_selection_column(col)
+        ]
+
     def _copy_selection(self: "VirtualTableHost"):
         """复制选中内容到剪贴板（同步到系统剪贴板）"""
         matrix: List[List[str]] = []
         placeholders: Set[Tuple[int, int]] = set()
-        if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
-            rows = self.get_selected_rows()
-            if not rows:
-                return
-            cols = _visible_col_indices(self._columns)
+        rows = self.get_selected_rows()
+        if rows:
+            cols = self._writable_col_indices()
             for row_idx in rows:
                 row_data = self._get_row_data(row_idx)
                 if row_data:
                     matrix.append([str(row_data.get(self._columns[i].data_index, "")) for i in cols])
-        elif self._select_mode == TableSelectMode.CELL:
-            cells = self.get_selected_cells()
-            if not cells:
-                return
-            selected = set(cells)
-            min_col = min(c for _, c in cells)
-            max_col = max(c for _, c in cells)
-            # 不连续选中的列不再被压成连续列：按可见列序号补齐中间列（空占位），
-            # 列号相对关系保留；占位坐标随内部剪贴板一起保存，粘贴时跳过。
-            cols = [i for i in _visible_col_indices(self._columns) if min_col <= i <= max_col]
-            for row_idx in sorted({r for r, _ in cells}):
-                row_data = self._get_row_data(row_idx)
-                if not row_data:
-                    continue
-                line: List[str] = []
-                for c_offset, i in enumerate(cols):
-                    if (row_idx, i) in selected:
-                        line.append(str(row_data.get(self._columns[i].data_index, "")))
-                    else:
-                        line.append("")
-                        placeholders.add((len(matrix), c_offset))
-                matrix.append(line)
         elif self._focused_cell is not None:
             row, col = self._focused_cell
             row_data = self._get_row_data(row)
-            if row_data and col < len(self._columns):
+            if row_data and col < len(self._columns) and not self._is_selection_column(
+                self._columns[col]
+            ):
                 matrix = [[str(row_data.get(self._columns[col].data_index, ""))]]
         if not matrix:
             return
@@ -124,8 +109,8 @@ class VirtualTableClipboardMixin:
         matrix = _tsv_decode(clipboard_text)
         # 只有内部复制的占位信息可信；外部 TSV 的所有字段都是真实值
         placeholders = self._clipboard_placeholders if clipboard_text == self._clipboard else set()
-        # 统一列口径：从焦点列开始的可见列序列（跳过隐藏列），而非 col + c_offset
-        visible = _visible_col_indices(self._columns)
+        # 统一列口径：从焦点列开始的可见用户列序列（跳过隐藏列与选择列），而非 col + c_offset
+        visible = self._writable_col_indices()
         start = next((k for k, i in enumerate(visible) if i >= col), len(visible))
         col_indices = visible[start:]
 
@@ -193,7 +178,7 @@ class VirtualTableClipboardMixin:
         lines = []
         if include_header:
             headers = []
-            for col in self._columns:
+            for col in self._visible_user_columns():
                 if col.visible:
                     headers.append(self._csv_escape(col.title))
             lines.append(",".join(headers))
@@ -203,7 +188,7 @@ class VirtualTableClipboardMixin:
             if not row_data:
                 continue
             cells = []
-            for col in self._columns:
+            for col in self._visible_user_columns():
                 if col.visible:
                     value = row_data.get(col.data_index, "")
                     cells.append(self._csv_escape(str(value)))

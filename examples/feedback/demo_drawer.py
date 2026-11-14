@@ -23,6 +23,8 @@ def create_demo_window():
             spacing=0,
         ),
         placement=DrawerPlacement.RIGHT,
+        extra=Text(text="附加操作", color="info"),
+        footer=Button(text="完成", type="primary", on_click=lambda e: drawer_right.hide()),
         on_close=lambda: print("右侧抽屉已关闭"),
     )
 
@@ -69,15 +71,22 @@ def create_demo_window():
 
     drawer_narrow = Drawer(
         title="窄抽屉",
+        size=300,
         child=VBox(
             children=[
-                Text(text="宽度为 300px 的抽屉"),
+                Text(text="size=300 的抽屉"),
                 SizedBox(height=10),
                 Text(text="适合简单的设置面板", color="info"),
             ],
             spacing=0,
         ),
         on_close=lambda: print("窄抽屉已关闭"),
+    )
+
+    drawer_large = Drawer(
+        title="大抽屉",
+        size="large",
+        child=Text(text="size=\"large\"（736px）的大尺寸抽屉"),
     )
 
     service_holder = {}
@@ -127,9 +136,15 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="2  自定义尺寸", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 width/height 自定义抽屉大小", color="info", font_size=12),
+            Text(text="通过 size 自定义：default / large / 像素值；支持 extra / footer", color="info", font_size=12),
             SizedBox(height=15),
-            Button(type='primary', variant='filled', text="窄抽屉 (300px)", on_click=lambda e: drawer_narrow.show()),
+            HBox(
+                children=[
+                    Button(type='primary', variant='filled', text="窄抽屉 (size=300)", on_click=lambda e: drawer_narrow.show()),
+                    SizedBox(width=10),
+                    Button(type='primary', variant='filled', text="大抽屉 (size=large)", on_click=lambda e: drawer_large.show()),
+                ]
+            ),
             SizedBox(height=30),
             Text(text="3  命令式（window.drawer.open）", font_size=18, strong=True),
             SizedBox(height=10),
@@ -156,6 +171,7 @@ def create_demo_window():
     window.add_child(drawer_top)
     window.add_child(drawer_bottom)
     window.add_child(drawer_narrow)
+    window.add_child(drawer_large)
     return window
 
 

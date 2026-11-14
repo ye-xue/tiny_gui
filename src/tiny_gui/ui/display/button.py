@@ -82,6 +82,7 @@ class Button(Component):
 
     # color 接受语义颜色 / 十六进制字符串 / Color；Color 走自定义色板派生
     _custom_color: Optional[Color]
+    _danger: bool
 
     @property
     def color(self) -> Optional[object]:
@@ -91,8 +92,12 @@ class Button(Component):
     def color(self, value):
         if isinstance(value, str) and value.strip().startswith("#"):
             value = Color.from_hex(value)
+        if value is not None and self._danger:
+            raise ValueError("Button color 与 danger=True 不能同时设置")
         custom = value if isinstance(value, Color) else None
-        token = None if custom is not None else (None if value is None else self.convert_enum(value, ButtonColor))
+        token: Optional[ButtonColor] = (
+            None if custom is not None else (None if value is None else self.convert_enum(value, ButtonColor))
+        )
         if self._custom_color == custom and self.color_token == token:
             return
         self._custom_color = custom
@@ -204,25 +209,34 @@ class Button(Component):
 
     @property
     def effective_variant(self) -> ButtonVariant:
-        """最终外观变体：显式 variant > href 链接 > type 派生。"""
+        """最终外观变体：显式 variant > type 派生 > href 链接 > outlined。"""
         if self.variant is not None:
             return self.variant
-        if self._href is not None:
-            return ButtonVariant.TEXT
-        return {
-            ButtonType.DEFAULT: ButtonVariant.OUTLINED,
+        derived = {
+            ButtonType.DEFAULT: None,
             ButtonType.PRIMARY: ButtonVariant.SOLID,
             ButtonType.TEXT: ButtonVariant.TEXT,
+            ButtonType.DASHED: ButtonVariant.DASHED,
+            ButtonType.LINK: ButtonVariant.LINK,
         }[self.type]
+        if derived is not None:
+            return derived
+        if self._href is not None:
+            return ButtonVariant.LINK
+        return ButtonVariant.OUTLINED
 
     @property
     def effective_color_token(self) -> ButtonColor:
-        """最终语义颜色：显式 color > type 派生（href 链接默认 primary）。"""
+        """最终语义颜色：danger > 显式 color > type / 链接派生。"""
         if self._custom_color is not None:
             return ButtonColor.PRIMARY
         if self.color_token is not None:
             return self.color_token
-        if self.type is ButtonType.PRIMARY or self._href is not None:
+        if self._danger:
+            return ButtonColor.DANGER
+        if self.type is ButtonType.PRIMARY or self.type is ButtonType.LINK:
+            return ButtonColor.PRIMARY
+        if self.effective_variant is ButtonVariant.LINK:
             return ButtonColor.PRIMARY
         return ButtonColor.DEFAULT
 
@@ -237,12 +251,27 @@ class Button(Component):
 
     @property
     def effective_border_radius(self) -> int:
-        """最终生效的边框圆角（shape=round 优先于用户设置的 border_radius，遵循 §17）。"""
-        if self.shape is ButtonShape.ROUND:
+        """最终生效的边框圆角（circle / round 优先于 border_radius，遵循 §17）。"""
+        if self.shape in (ButtonShape.ROUND, ButtonShape.CIRCLE):
             return self.effective_height // 2
         if self.border_radius is not None:
             return self.border_radius
         return theme_manager.current_theme.border_radius
+
+    @property
+    def danger(self) -> bool:
+        """危险按钮（红色语义；与显式 color 互斥）。"""
+        return self._danger
+
+    @danger.setter
+    def danger(self, value: bool):
+        value = bool(value)
+        if self._danger == value:
+            return
+        if value and self.color is not None:
+            raise ValueError("Button danger 与显式 color 不能同时设置")
+        self._danger = value
+        self.request_repaint()
 
     def __init__(
         self,
@@ -251,6 +280,7 @@ class Button(Component):
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         disabled: bool = False,
         variant: Optional[Union[ButtonVariant, str]] = None,
+        danger: bool = False,
         shape: Union[ButtonShape, str] = ButtonShape.DEFAULT,
         padding_x: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -270,8 +300,9 @@ class Button(Component):
             type: 语义简写（ButtonType.DEFAULT / PRIMARY / TEXT），派生 color + variant
             size: 组件尺寸（small/medium/large），决定高度/字号/水平内边距的默认值
             disabled: 是否禁用
-            variant: 外观变体（outlined/solid/filled/text；None 时由 type 派生）
-            shape: 形状（default/round）
+            variant: 外观变体（outlined/solid/filled/text/dashed/link；None 时由 type 派生）
+            danger: 危险按钮（红色；与显式 color 不能同时设置）
+            shape: 形状（default/round/circle）
             padding_x: 文字左右内边距（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
             height: 按钮高度（None 使用 size 档位默认值，遵循 §17 effective_height）
@@ -288,6 +319,7 @@ class Button(Component):
         # 纯内部状态（无 property）
         self._pressed = False
         self._hovered = False
+        self._danger = False
         self._text_size = None  # 布局阶段缓存的文本尺寸（render 只读）
         self._custom_color = None
         self._variant = None
@@ -308,6 +340,7 @@ class Button(Component):
         self.variant = self.convert_enum(variant, ButtonVariant) if variant is not None else None
         self.shape = self.convert_enum(shape, ButtonShape)
         self.color = color
+        self.danger = danger
         # 使用基类 preferred_height 统一尺寸管理（替代与 Component.height 实例属性冲突的 _height）
         self.preferred_height = height
         self.padding_x = padding_x
@@ -393,7 +426,10 @@ class Button(Component):
             extra = self._LOADING_ICON_SIZE + self._LOADING_GAP
         elif self._icon is not None:
             extra = self._icon_size()[0] + self._ICON_GAP
-        if self.effective_variant is ButtonVariant.TEXT:
+        if self.shape is ButtonShape.CIRCLE:
+            size = self.effective_height
+            return (size, size)
+        if self.effective_variant in (ButtonVariant.TEXT, ButtonVariant.LINK):
             padding_y = control_metrics(self._size, component="Button")["padding_y"]
             return (text_width + extra, font_size + padding_y)
 
@@ -445,7 +481,9 @@ class Button(Component):
 
         # ✅ 关键修复：按钮宽度取首选宽度和约束最小宽度的最大值
         # 但不超过约束最大宽度
-        if self.block and constraints.max_width != float("inf"):
+        if self.shape is ButtonShape.CIRCLE:
+            final_width = min(pref_width, constraints.max_width)
+        elif self.block and constraints.max_width != float("inf"):
             final_width = constraints.max_width
         else:
             final_width = max(constraints.min_width, min(pref_width, constraints.max_width))
@@ -515,7 +553,7 @@ class Button(Component):
 
         # 绘制按钮背景（仅当有背景色时）
         if bg_color is not None:
-            if self.effective_variant is ButtonVariant.TEXT:
+            if self.effective_variant in (ButtonVariant.TEXT, ButtonVariant.LINK):
                 # 纯文本按钮：悬停/按下显示灰色圆角底，无边框
                 context.draw_rectangle(
                     rect,
@@ -532,6 +570,7 @@ class Button(Component):
                     border_color=border_color,
                     border_width=1,
                     radius=self.effective_border_radius,  # ✅ §17: 使用 effective 统一出口
+                    dash=self.effective_variant is ButtonVariant.DASHED,
                 )
 
         # 绘制文本（尺寸来自布局缓存；未经过布局时用估算，render 不做平台测量）

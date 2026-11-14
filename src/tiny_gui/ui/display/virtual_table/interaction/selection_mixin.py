@@ -1,12 +1,12 @@
-"""选择 + checkbox mixin for VirtualTable"""
+"""行选择 + checkbox mixin for VirtualTable（对齐 Ant Design ``rowSelection``）"""
 
-from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Set, Tuple
 
 from .....core import Rect
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
-from ...._metrics import checkbox_metrics
-from ....enums import ComponentSize, TableSelectMode
+from ...._metrics import checkbox_metrics, radio_metrics
+from ....enums import ComponentSize
 from ..column import TableColumn
 
 if TYPE_CHECKING:
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class VirtualTableSelectionMixin:
-    """选择 + checkbox mixin for VirtualTable"""
+    """行选择 + checkbox mixin for VirtualTable"""
 
     # 宿主属性类型声明：缓存签名可为 None（尚未计算）
     _checkbox_cache_signature: Optional[Tuple[int, int, int, int]]
@@ -28,137 +28,256 @@ class VirtualTableSelectionMixin:
         self._frozen_col_count = max(0, value)
         self.request_layout()
 
-    @property
-    def select_mode(self: "VirtualTableHost") -> TableSelectMode:
-        return self._select_mode
+    # ==================== 公开 API ====================
 
-    @select_mode.setter
-    def select_mode(self: "VirtualTableHost", value: Union[TableSelectMode, str]):
-        self._select_mode = self.convert_enum(value, TableSelectMode)
-        self._selected_keys.clear()
-        self._selected_cells.clear()
-        self.request_repaint()
-
-    @property
-    def on_select(self: "VirtualTableHost") -> Optional[Callable]:
-        return self._on_select
-
-    def select_cell(self: "VirtualTableHost", row: int, col: int):
-        """编程式选中单元格/行（row/col 为显示索引）"""
-        if self._select_mode == TableSelectMode.NONE:
+    def select_row(self: "VirtualTableHost", display_index: int) -> None:
+        """选中指定显示行（radio 会替换原选择）。"""
+        if self._row_selection is None:
             return
-        data_idx = self._resolve_row_index(row)
-        key = self._get_row_key(data_idx)
+        key = self._row_key_at(display_index)
+        if key is None or self._is_row_select_disabled(display_index):
+            return
+        if self._row_selection.is_radio:
+            self._apply_row_selection([key])
+        elif key not in self._selected_keys:
+            self._apply_row_selection(self._ordered_keys(self._selected_keys | {key}))
+
+    def deselect_row(self: "VirtualTableHost", display_index: int) -> None:
+        """取消选中指定显示行。"""
+        if self._row_selection is None:
+            return
+        key = self._row_key_at(display_index)
         if key is None:
             return
-        if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
-            self._selected_keys.add(key)
-        else:
-            self._selected_cells.add((key, col))
-        self.request_repaint()
-        self._fire_select_event()
+        self._apply_row_selection([k for k in self._ordered_keys(self._selected_keys) if k != key])
 
-    def select_cells(self: "VirtualTableHost", ranges: List[Dict]):
-        """编程式范围选中"""
-        if self._select_mode == TableSelectMode.NONE:
-            return
-        for r in ranges:
-            sr, er = r["start"]["row"], r["end"]["row"]
-            sc, ec = r["start"]["col"], r["end"]["col"]
-            for row in range(min(sr, er), max(sr, er) + 1):
-                data_idx = self._resolve_row_index(row)
-                key = self._get_row_key(data_idx)
-                if key is None:
-                    continue
-                if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
-                    self._selected_keys.add(key)
-                else:
-                    for col in range(min(sc, ec), max(sc, ec) + 1):
-                        self._selected_cells.add((key, col))
-        self.request_repaint()
-        self._fire_select_event()
-
-    def clear_selected(self: "VirtualTableHost"):
-        """清除所有选中"""
-        self._selected_keys.clear()
-        self._selected_cells.clear()
-        self.request_repaint()
-        self._fire_select_event()
-
-    def get_selected_cells(self: "VirtualTableHost") -> List[Tuple[int, int]]:
-        """获取选中的单元格列表（返回显示索引）"""
-        result = []
-        for display_idx in range(self._get_total_row_count()):
-            data_idx = self._resolve_row_index(display_idx)
-            key = self._get_row_key(data_idx)
-            if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
-                if key in self._selected_keys:
-                    for col in range(len(self._columns)):
-                        result.append((display_idx, col))
-            elif self._select_mode == TableSelectMode.CELL:
-                for col in range(len(self._columns)):
-                    if (key, col) in self._selected_cells:
-                        result.append((display_idx, col))
-        return result
+    def clear_selected(self: "VirtualTableHost") -> None:
+        """清除所有选中行。"""
+        self._apply_row_selection([])
 
     def get_selected_rows(self: "VirtualTableHost") -> List[int]:
         """获取选中的行索引列表（返回显示索引）"""
         result = []
         for display_idx in range(self._get_total_row_count()):
-            data_idx = self._resolve_row_index(display_idx)
-            key = self._get_row_key(data_idx)
+            key = self._row_key_at(display_idx)
             if key in self._selected_keys:
                 result.append(display_idx)
         return result
 
-    def _fire_select_event(self: "VirtualTableHost"):
-        if self._on_select:
-            if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
-                self._on_select({"rows": self.get_selected_rows(), "keys": list(self._selected_keys)})
-            else:
-                self._on_select({"cells": self.get_selected_cells()})
+    # ==================== 内部状态 ====================
 
-    # ===== 分页 =====
+    def _row_key_at(self: "VirtualTableHost", display_index: int) -> Any:
+        data_idx = self._resolve_row_index(display_index)
+        return self._get_row_key(data_idx)
 
-    def _handle_selection(self: "VirtualTableHost", row_idx: int, col_idx: int):
-        """处理选择逻辑（基于行 key）"""
-        data_idx = self._resolve_row_index(row_idx)
-        key = self._get_row_key(data_idx)
+    def _is_row_select_disabled(self: "VirtualTableHost", display_index: int) -> bool:
+        selection = self._row_selection
+        if selection is None:
+            return True
+        return selection.is_row_disabled(self._get_row_data(display_index))
+
+    def _ordered_keys(self: "VirtualTableHost", keys: Set[Any]) -> List[Any]:
+        """按数据顺序排列 key 列表（选择回调载荷稳定）。"""
+        def sort_key(key: Any) -> Tuple[int, Any]:
+            index = self._get_data_index_by_key(key)
+            return (index if index >= 0 else 1 << 30, key)
+
+        return sorted(keys, key=sort_key)
+
+    def _apply_row_selection(self: "VirtualTableHost", keys: Sequence[Any]) -> None:
+        """应用新的选择并按受控语义派发。"""
+        selection = self._row_selection
+        if selection is None:
+            return
+        ordered = self._ordered_keys(set(keys))
+        if not selection.controlled:
+            self._selected_keys = set(ordered)
+            self.request_repaint()
+        if selection.on_change is not None:
+            rows = [record for key in ordered if (record := self.get_record_by_key(key)) is not None]
+            selection.on_change(ordered, rows)
+
+    def _toggle_row_selection(self: "VirtualTableHost", display_index: int) -> None:
+        selection = self._row_selection
+        if selection is None or self._is_row_select_disabled(display_index):
+            return
+        key = self._row_key_at(display_index)
         if key is None:
             return
+        if selection.is_radio:
+            self._apply_row_selection([key])
+            return
+        selected = set(self._selected_keys)
+        if key in selected:
+            selected.discard(key)
+        else:
+            selected.add(key)
+        self._apply_row_selection(self._ordered_keys(selected))
 
-        if self._select_mode == TableSelectMode.CELL:
-            self._selected_cells.clear()
-            self._selected_cells.add((key, col_idx))
-        elif self._select_mode == TableSelectMode.ROW:
-            self._selected_keys.clear()
-            self._selected_keys.add(key)
-        elif self._select_mode == TableSelectMode.MULTI_ROW:
-            if key in self._selected_keys:
-                self._selected_keys.discard(key)
-            else:
-                self._selected_keys.add(key)
+    def _selectable_row_keys(self: "VirtualTableHost") -> List[Any]:
+        keys: List[Any] = []
+        for display_idx in range(self._get_total_row_count()):
+            if self._is_row_select_disabled(display_idx):
+                continue
+            key = self._row_key_at(display_idx)
+            if key is not None:
+                keys.append(key)
+        return keys
 
-        self.request_repaint()
-        self._fire_select_event()
+    def _toggle_select_all(self: "VirtualTableHost") -> None:
+        """表头全选 / 全不选（radio 无表头选择框）。"""
+        selection = self._row_selection
+        if selection is None or selection.is_radio:
+            return
+        selectable = self._selectable_row_keys()
+        if not selectable:
+            return
+        selected = set(self._selected_keys)
+        if all(key in selected for key in selectable):
+            for key in selectable:
+                selected.discard(key)
+        else:
+            selected.update(selectable)
+        self._apply_row_selection(self._ordered_keys(selected))
 
-    # ===== 单元格编辑 =====
+    def _selection_check_state(self: "VirtualTableHost") -> str:
+        """表头选择框状态：none / partial / all。"""
+        selectable = self._selectable_row_keys()
+        if not selectable:
+            return "none"
+        checked = sum(1 for key in selectable if key in self._selected_keys)
+        if checked == 0:
+            return "none"
+        if checked == len(selectable):
+            return "all"
+        return "partial"
+
+    # ==================== 渲染（自建选择列） ====================
+
+    def _is_selection_column(self: "VirtualTableHost", col: TableColumn) -> bool:
+        return self._selection_column is not None and col is self._selection_column
+
+    def _render_selection_header(
+        self: "VirtualTableHost",
+        context: IGraphicsContext,
+        cx: float,
+        header_y: float,
+        col_width: float,
+        row_height: float,
+    ):
+        selection = self._row_selection
+        if selection is None or selection.is_radio:
+            return
+        state = self._selection_check_state()
+        box_size = checkbox_metrics(ComponentSize.MEDIUM)["box_size"]
+        box_x = cx + (col_width - box_size) / 2
+        box_y = header_y + (row_height - box_size) / 2
+        self._draw_selection_checkbox(context, box_x, box_y, box_size, state)
+
+    def _render_selection_cell(
+        self: "VirtualTableHost",
+        context: IGraphicsContext,
+        row_idx: int,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float,
+    ):
+        selection = self._row_selection
+        if selection is None:
+            return
+        key = self._row_key_at(row_idx)
+        checked = key is not None and key in self._selected_keys
+        disabled = selection.is_row_disabled(self._get_row_data(row_idx))
+        if selection.is_radio:
+            size = radio_metrics(ComponentSize.MEDIUM)["dot_size"]
+            box_x = cx + (col_width - size) / 2
+            box_y = row_y + (cell_height - size) / 2
+            theme = theme_manager.current_theme
+            border_color = theme.text_disabled if disabled else theme.border_secondary
+            context.draw_rectangle(
+                Rect(box_x, box_y, size, size),
+                fill_color=None,
+                border_color=border_color,
+                border_width=1,
+                radius=size / 2,
+            )
+            if checked:
+                inner_size = size - 6
+                context.draw_rectangle(
+                    Rect(box_x + 3, box_y + 3, inner_size, inner_size),
+                    fill_color=theme.text_disabled if disabled else theme.primary,
+                    radius=inner_size / 2,
+                )
+        else:
+            box_size = checkbox_metrics(ComponentSize.MEDIUM)["box_size"]
+            box_x = cx + (col_width - box_size) / 2
+            box_y = row_y + (cell_height - box_size) / 2
+            self._draw_selection_checkbox(
+                context,
+                box_x,
+                box_y,
+                box_size,
+                "all" if checked else "none",
+                disabled=disabled,
+            )
+
+    def _draw_selection_checkbox(
+        self: "VirtualTableHost",
+        context: IGraphicsContext,
+        box_x: float,
+        box_y: float,
+        box_size: float,
+        state: str,
+        *,
+        disabled: bool = False,
+    ):
+        theme = theme_manager.current_theme
+        if disabled:
+            fill_color = theme.fill_tertiary
+            border_color = theme.border_secondary
+            mark_color = theme.text_disabled
+            active_fill = fill_color
+        else:
+            fill_color = theme.white
+            border_color = theme.border_secondary
+            mark_color = theme.white
+            active_fill = theme.primary
+
+        if state == "all":
+            context.draw_rectangle(
+                Rect(box_x, box_y, box_size, box_size), fill_color=active_fill, radius=3
+            )
+            s = 3
+            mid_x = box_x + box_size / 2
+            mid_y = box_y + box_size / 2
+            context.draw_line(mid_x - s, mid_y, mid_x - 1, mid_y + s, mark_color, 2)
+            context.draw_line(mid_x - 1, mid_y + s, mid_x + s, mid_y - s + 1, mark_color, 2)
+        elif state == "partial":
+            context.draw_rectangle(
+                Rect(box_x, box_y, box_size, box_size), fill_color=active_fill, radius=3
+            )
+            mid_y = box_y + box_size / 2
+            context.draw_line(box_x + 4, mid_y, box_x + box_size - 4, mid_y, mark_color, 2)
+        else:
+            context.draw_rectangle(
+                Rect(box_x, box_y, box_size, box_size),
+                fill_color=fill_color,
+                border_color=border_color,
+                border_width=1,
+                radius=3,
+            )
+
+    # ===== 用户数据 checkbox 列 =====
 
     def get_visible_columns(self: "VirtualTableHost") -> List:
-        """获取可见列列表"""
-        return [col for col in self._columns if col.visible]
-
-    # ===== 密度切换 =====
+        """获取可见用户列（不含 row_selection 选择列）"""
+        return [col for col in self._columns if col.visible and not self._is_selection_column(col)]
 
     def _is_cell_selected(self: "VirtualTableHost", row: int, col: int) -> bool:
-        """判断单元格是否被选中"""
-        data_idx = self._resolve_row_index(row)
-        key = self._get_row_key(data_idx)
-        if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
-            return key in self._selected_keys
-        if self._select_mode == TableSelectMode.CELL:
-            return (key, col) in self._selected_cells
-        return False
+        """判断单元格所在行是否被 row_selection 选中。"""
+        key = self._row_key_at(row)
+        return key is not None and key in self._selected_keys
 
     def _get_checkbox_col_state(self: "VirtualTableHost", col: TableColumn) -> Tuple[int, int]:
         """获取 checkbox 列的选择状态（带缓存，O(1) 命中）
@@ -193,7 +312,7 @@ class VirtualTableSelectionMixin:
         col_width: float,
         row_height: float,
     ):
-        """渲染表头全选复选框"""
+        """渲染用户数据 checkbox 列的表头全选复选框"""
         checked_count, total = self._get_checkbox_col_state(col)
         box_size = checkbox_metrics(ComponentSize.MEDIUM)["box_size"]
         box_x = cx + (col_width - box_size) / 2
@@ -235,7 +354,7 @@ class VirtualTableSelectionMixin:
             )
 
     def _toggle_checkbox_all(self: "VirtualTableHost", col: TableColumn):
-        """表头 checkbox 点击：全选或全不选（作为单个原子编辑动作记录）"""
+        """用户数据 checkbox 列的表头点击：全选或全不选（作为单个原子编辑动作记录）"""
         checked_count, total = self._get_checkbox_col_state(col)
         # 如果全部选中则取消全选，否则全选
         new_val = checked_count < total

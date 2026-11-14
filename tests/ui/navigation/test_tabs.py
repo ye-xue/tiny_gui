@@ -6,13 +6,13 @@ class TestTabItem:
     def test_default(self):
         item = TabItem("标签", "标签")
         assert item.label == "标签"
-        assert item.child is None
+        assert item.children is None
         assert item.disabled is False
 
     def test_with_child(self):
         child = Text(text="内容")
-        item = TabItem("标签", "标签", child=child)
-        assert item.child is not None
+        item = TabItem("标签", "标签", children=child)
+        assert item.children is not None
 
     def test_disabled(self):
         item = TabItem("禁用", "禁用", disabled=True)
@@ -28,16 +28,16 @@ class TestTabs:
 
     def test_with_items(self):
         items = [
-            TabItem("标签1", "标签1", child=Text(text="内容1")),
-            TabItem("标签2", "标签2", child=Text(text="内容2")),
+            TabItem("标签1", "标签1", children=Text(text="内容1")),
+            TabItem("标签2", "标签2", children=Text(text="内容2")),
         ]
         t = Tabs(items=items)
         assert len(t.items) == 2
 
     def test_active_key(self):
         items = [
-            TabItem("k1", "标签1", child=Text(text="内容1")),
-            TabItem("k2", "标签2", child=Text(text="内容2")),
+            TabItem("k1", "标签1", children=Text(text="内容1")),
+            TabItem("k2", "标签2", children=Text(text="内容2")),
         ]
         t = Tabs(items=items, active_key="k2")
         assert t.active_key == "k2"
@@ -48,8 +48,8 @@ class TestTabs:
 
     def test_layout(self):
         items = [
-            TabItem("标签1", "标签1", child=Text(text="内容1")),
-            TabItem("标签2", "标签2", child=Text(text="内容2")),
+            TabItem("标签1", "标签1", children=Text(text="内容1")),
+            TabItem("标签2", "标签2", children=Text(text="内容2")),
         ]
         t = Tabs(items=items)
         constraints = BoxConstraints(0, 500, 0, 500)

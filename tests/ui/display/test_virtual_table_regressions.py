@@ -16,7 +16,7 @@ import pytest
 from tiny_gui.core.events import EventType, KeyEvent, MouseEvent, MouseInputEvent
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.virtual_table import Table, TableColumn
-from tiny_gui.ui.enums import ScrollbarMode, TableColumnWidthMode, TableSelectMode
+from tiny_gui.ui.enums import ScrollbarMode, TableColumnWidthMode
 
 VT_FIXED = {
     "VT1": True,
@@ -217,7 +217,7 @@ class TestVT1SingleMapping:
     @pending("VT1")
     def test_edit_selection_clipboard_share_single_mapping(self):
         """编辑 / 选择 / 复制均解析到同一原始数据行"""
-        t = self._table(select_mode=TableSelectMode.CELL)
+        t = self._table()
         t._toggle_sort("n")
         t._toggle_sort("n")  # desc: D, C, B, A
         t.set_filter("n", "B")
@@ -225,12 +225,12 @@ class TestVT1SingleMapping:
         t.set_cell_value(1, 0, "B2")  # col=1 (n), display row=0
         assert t._data[1]["n"] == "B2"
         assert t._data[0]["n"] == "A", "写入污染了其他数据行"
-        t.select_cell(0, 1)
-        assert t._selected_cells == {(2, 1)}, f"选择 key 实际={t._selected_cells}"
-        assert t.get_selected_cells() == [(0, 1)]
-        t._focused_cell = (0, 1)
+        t.row_selection = {"type": "checkbox"}
+        t.select_row(0)
+        assert t._selected_keys == {2}, f"选择 key 实际={t._selected_keys}"
+        assert t.get_selected_rows() == [0]
         t._copy_selection()
-        assert t._clipboard == "B2", f"复制内容实际={t._clipboard!r}"
+        assert t._clipboard == "2	B2	1", f"复制内容实际={t._clipboard!r}"
 
     def test_row_builder_mode_keeps_identity_mapping(self):
         """懒构建模式下排序/筛选不可用，但不应改变恒等映射"""
@@ -779,7 +779,7 @@ class TestVT10AtomicPasteUndo:
     def _table():
         cols = [TableColumn(data_index=f"c{i}", title=f"c{i}", width=80, editable=True) for i in range(3)]
         data = [{f"c{i}": f"r{r}c{i}" for i in range(3)} for r in range(4)]
-        t = Table(columns=cols, data_source=data, select_mode=TableSelectMode.CELL, row_key=None)
+        t = Table(columns=cols, data_source=data, row_key=None)
         t.layout(BoxConstraints.tight(500, 300))
         t._focused_cell = (0, 0)
         return t
@@ -828,7 +828,7 @@ class TestVT11EditorReentry:
     def _table():
         cols = [TableColumn(data_index=f"c{i}", title=f"c{i}", width=80, editable=True) for i in range(3)]
         data = [{f"c{i}": f"v{i}" for i in range(3)}]
-        t = Table(columns=cols, data_source=data, select_mode=TableSelectMode.CELL, row_key=None)
+        t = Table(columns=cols, data_source=data, row_key=None)
         t.layout(BoxConstraints.tight(400, 200))
         return t
 
@@ -923,18 +923,18 @@ class TestVT12NoneSortAndEmptyNavigation:
 
 class TestVT13SelectionKeyConsistency:
     @staticmethod
-    def _table(row_key="id", select_mode=TableSelectMode.ROW):
+    def _table(row_key="id", row_selection={"type": "checkbox"}):
         cols = [
             TableColumn(data_index="id", title="id", width=60),
             TableColumn(data_index="code", title="code", width=80),
             TableColumn(data_index="n", title="n", width=80),
         ]
         data = [{"id": i, "code": f"k{i}", "n": f"r{i}"} for i in range(3)]
-        return Table(columns=cols, data_source=data, row_key=row_key, select_mode=select_mode)
+        return Table(columns=cols, data_source=data, row_key=row_key, row_selection=row_selection)
 
     def test_row_key_change_invalidates_index_and_clears_selection(self):
         t = self._table()
-        t.select_cell(1, 0)
+        t.select_row(1)
         assert len(t.get_select_records()) == 1
         assert t._get_data_index_by_key(1) == 1
         assert t._key_index_cache is not None
@@ -944,26 +944,19 @@ class TestVT13SelectionKeyConsistency:
         assert not t._selected_keys
         assert t.get_select_records() == []
         # 换 key 后按新 key 重新选择仍然正常
-        t.select_cell(2, 0)
+        t.select_row(2)
         assert t.get_select_records()[0]["code"] == "k2"
-
-    def test_row_key_change_clears_selected_cells(self):
-        t = self._table(select_mode=TableSelectMode.CELL)
-        t.select_cell(1, 1)
-        assert t._selected_cells
-        t.row_key = "code"
-        assert not t._selected_cells
 
     def test_no_row_key_replacement_clears_selection(self):
         t = self._table(row_key="")
-        t.select_cell(0, 0)
+        t.select_row(0)
         assert t._selected_keys == {0}
         t.data_source = [{"id": 99, "code": "new", "n": "NEW"}] + [dict(r) for r in t.data_source]
         assert not t._selected_keys, "无稳定 key 时整体替换必须清空选择，避免按位置漂移"
 
     def test_stable_row_key_keeps_selection_after_reorder(self):
         t = self._table()
-        t.select_cell(1, 0)
+        t.select_row(1)
         t.data_source = [dict(r) for r in reversed(t.data_source)]
         assert t.get_select_records()[0]["id"] == 1, "有稳定 row_key 时选择应跟随记录"
 
@@ -973,13 +966,13 @@ class TestVT13SelectionKeyConsistency:
 
 class TestVT14TsvRoundTrip:
     @staticmethod
-    def _table(hidden=(), select_mode=TableSelectMode.NONE):
+    def _table(hidden=()):
         cols = [
             TableColumn(data_index=f"c{i}", title=f"c{i}", width=80, editable=True, visible=i not in hidden)
             for i in range(3)
         ]
         data = [{f"c{i}": f"r{r}c{i}" for i in range(3)} for r in range(3)]
-        return Table(columns=cols, data_source=data, select_mode=select_mode, row_key=None)
+        return Table(columns=cols, data_source=data, row_key=None)
 
     def test_special_characters_survive_copy_paste(self, monkeypatch):
         _use_internal_clipboard(monkeypatch)
@@ -1015,18 +1008,13 @@ class TestVT14TsvRoundTrip:
         assert t._data[0]["c1"] == "r0c1", "隐藏列不应接收粘贴"
         assert t._data[0]["c2"] == "B", "第二列应落到下一个可见列"
 
-    def test_cell_copy_preserves_column_numbers(self, monkeypatch):
+    def test_row_copy_includes_all_visible_columns(self, monkeypatch):
         _use_internal_clipboard(monkeypatch)
-        t = self._table(select_mode=TableSelectMode.CELL)
-        t.select_cell(0, 0)
-        t.select_cell(0, 2)
+        t = self._table()
+        t.row_selection = {"type": "checkbox"}
+        t.select_row(0)
         t._copy_selection()
-        assert t._clipboard == "r0c0\t\tr0c2", f"CELL 复制实际={t._clipboard!r}"
-        t._focused_cell = (1, 0)
-        t._paste_clipboard()
-        assert t._data[1]["c0"] == "r0c0"
-        assert t._data[1]["c1"] == "r1c1", "占位列不应被写入"
-        assert t._data[1]["c2"] == "r0c2"
+        assert t._clipboard == "r0c0	r0c1	r0c2", f"行复制实际={t._clipboard!r}"
 
 
 # ==================== VT15 · 滚动 / 卸载时交互状态清理 ====================

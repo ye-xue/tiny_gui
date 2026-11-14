@@ -3,7 +3,7 @@ Tooltip 文字提示组件
 鼠标悬停时显示提示信息
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import FrozenSet, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import tooltip_metrics
+from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import TooltipPosition, TriggerMode
@@ -136,7 +137,7 @@ class Tooltip(Component):
         font_size: Optional[int] = None,
         open: bool = False,
         component: Optional[Component] = None,
-        trigger: Union[TriggerMode, str] = TriggerMode.HOVER,
+        trigger: TriggerSelection = TriggerMode.HOVER,
         **kwargs,
     ):
         """
@@ -150,7 +151,7 @@ class Tooltip(Component):
             font_size: 字体大小
             open: 初始是否显示（构造 open=True 必须保留）
             component: 自定义提示内容组件（优先级高于 title）
-            trigger: 触发方式（hover / click / focus）
+            trigger: 触发方式（hover / click / focus，可传序列组合）
         """
         super().__init__(**kwargs)
 
@@ -165,7 +166,11 @@ class Tooltip(Component):
         # 最大宽度由视口动态决定（_measure_tooltip 时计算），不再硬编码
         self._max_width = float("inf")
         self._component: Optional[Component] = None
-        self.trigger = self.convert_enum(trigger, TriggerMode)
+        self._triggers: FrozenSet[TriggerMode] = normalize_trigger_modes(
+            trigger,
+            allowed=(TriggerMode.HOVER, TriggerMode.CLICK, TriggerMode.FOCUS),
+            param_name="Tooltip.trigger",
+        )
         self._show_timer_id: Optional[int] = None
         self._arrow_target_x: Optional[float] = None
         self._arrow_target_y: Optional[float] = None
@@ -202,6 +207,21 @@ class Tooltip(Component):
             return
         self._component = value
         self._request_bubble_repaint()
+
+    @property
+    def trigger(self) -> FrozenSet[TriggerMode]:
+        """触发方式集合（hover / click / focus 的任意组合）。"""
+        return self._triggers
+
+    @trigger.setter
+    def trigger(self, value: TriggerSelection):
+        converted = normalize_trigger_modes(
+            value, allowed=(TriggerMode.HOVER, TriggerMode.CLICK, TriggerMode.FOCUS),
+            param_name="Tooltip.trigger",
+        )
+        if self._triggers == converted:
+            return
+        self._triggers = converted
 
     @property
     def placement(self) -> TooltipPosition:
@@ -380,22 +400,22 @@ class Tooltip(Component):
     # ==================== 悬停触发 ====================
 
     def _handle_mouse_enter(self, event):
-        if self.trigger == TriggerMode.HOVER:
+        if TriggerMode.HOVER in self._triggers:
             self._schedule_show()
 
     def _handle_mouse_click(self, event):
-        if self.trigger == TriggerMode.CLICK:
+        if TriggerMode.CLICK in self._triggers:
             if self._visible_tooltip:
                 self.hide()
             else:
                 self.show()
 
     def _handle_focus_in(self, event):
-        if self.trigger == TriggerMode.FOCUS:
+        if TriggerMode.FOCUS in self._triggers:
             self._schedule_show()
 
     def _handle_focus_out(self, event):
-        if self.trigger == TriggerMode.FOCUS:
+        if TriggerMode.FOCUS in self._triggers:
             self._cancel_show_timer()
             self.hide()
 
@@ -423,6 +443,8 @@ class Tooltip(Component):
             self._show_timer_id = None
 
     def _handle_mouse_leave(self, event):
+        if TriggerMode.HOVER not in self._triggers:
+            return
         self._cancel_show_timer()
         if self._visible_tooltip:
             self._visible_tooltip = False

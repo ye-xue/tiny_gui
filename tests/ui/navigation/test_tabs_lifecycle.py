@@ -7,8 +7,8 @@ from tiny_gui.ui.navigation.tabs import TabItem
 def test_title_rebuild_swaps_lifecycle():
     tabs = Tabs(
         items=[
-            TabItem("标签1", "标签1", child=Text(text="内容1")),
-            TabItem("标签2", "标签2", child=Text(text="内容2")),
+            TabItem("标签1", "标签1", children=Text(text="内容1")),
+            TabItem("标签2", "标签2", children=Text(text="内容2")),
         ]
     )
     tabs.mount()

@@ -26,7 +26,6 @@ from tiny_gui.ui.display.virtual_table.render import (
 )
 from tiny_gui.ui.enums import (
     TableColumnAlign,
-    TableSelectMode,
 )
 
 
@@ -535,7 +534,7 @@ class TestRenderRowBackgroundStatePrecedence:
 
     def test_selected_beats_hover(self):
         t = _make_table()
-        t._select_mode = TableSelectMode.ROW
+        t.row_selection = {"type": "checkbox"}
         t._selected_keys = {0}
         t._hovered_row = 0
         assert self._bg_color(t, 0) == theme_manager.current_theme.primary_bg

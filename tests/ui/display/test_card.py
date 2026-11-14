@@ -1,4 +1,4 @@
-from tiny_gui.ui import BoxConstraints, Card, Text
+from tiny_gui.ui import BoxConstraints, Card, CardVariant, Text
 
 
 class TestCard:
@@ -6,7 +6,7 @@ class TestCard:
         c = Card()
         assert c.title == ""
         assert c.subtitle == ""
-        assert c.shadow is True
+        assert c.variant is CardVariant.OUTLINED
 
     def test_with_header(self):
         c = Card(title="卡片标题")
@@ -21,9 +21,10 @@ class TestCard:
         c = Card(title="标题", child=child)
         assert len(c.children) > 0
 
-    def test_no_shadow(self):
-        c = Card(shadow=False)
-        assert c.shadow is False
+    def test_borderless_variant(self):
+        c = Card(variant="borderless")
+        assert c.variant is CardVariant.BORDERLESS
+        assert c._root.border_width == 0
 
     def test_layout_with_child(self):
         child = Text(text="内容")
@@ -45,10 +46,21 @@ class TestCard:
         c.title = "新标题"
         assert c.title == "新标题"
 
-    def test_shadow_setter(self):
-        c = Card(shadow=True)
-        c.shadow = False
-        assert c.shadow is False
+    def test_variant_setter(self):
+        c = Card()
+        c.variant = "borderless"
+        assert c.variant is CardVariant.BORDERLESS
+        assert c._root.border_width == 0
+        c.variant = "outlined"
+        assert c._root.border_width == 1
+
+    def test_old_shadow_param_removed(self):
+        try:
+            Card(shadow=False)
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("Card shadow 已移除，应抛 ValueError")
 
 
 class TestCardThemeSnapshot:
@@ -109,3 +121,37 @@ class TestCardThemeSnapshot:
         finally:
             c.unmount()
             theme_manager.set_theme(original)
+
+
+class TestCardVariantRendering:
+    def test_outlined_draws_border_borderless_does_not(self):
+        from ._spy_context import SpyContext
+
+        outlined = Card(child=Text("x"))
+        outlined.layout(BoxConstraints.tight(200, 120))
+        ctx = SpyContext()
+        outlined.render(ctx)
+        assert outlined._root.border_width == 1
+        assert ctx.calls
+
+        borderless = Card(child=Text("x"), variant="borderless")
+        borderless.layout(BoxConstraints.tight(200, 120))
+        assert borderless._root.border_width == 0
+
+    def test_hoverable_hover_draws_shadow(self):
+        from tiny_gui.theme import theme_manager
+
+        from ._spy_context import SpyContext
+
+        card = Card(child=Text("x"), hoverable=True)
+        card.layout(BoxConstraints.tight(200, 120))
+        card._hovered = True
+        ctx = SpyContext()
+        card.render(ctx)
+        shadow_calls = [
+            call
+            for call in ctx.calls
+            if call["method"] == "draw_rectangle"
+            and call.get("fill") == theme_manager.current_theme.shadow_medium_color
+        ]
+        assert shadow_calls, "hoverable 悬停应绘制主题阴影"

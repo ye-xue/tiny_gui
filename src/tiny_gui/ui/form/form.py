@@ -16,6 +16,7 @@
 import asyncio
 import copy
 import inspect
+import math
 import re
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
@@ -32,15 +33,153 @@ from ..enums import (
     MainAxisSize,
     ValidateStatus,
 )
-from ..layouts import Container, Expanded, HBox, VBox
-from ..layouts.container import ContainerAlignment
+from ..layouts import HBox, VBox
 
-__all__ = ["Form", "FormItem", "FormInstance", "use_form"]
+__all__ = ["Form", "FormItem", "FormInstance", "use_form", "GridCol"]
 
 Rule = Union[Mapping[str, Any], Callable[[Any], Any]]
 
+#: 栅格列声明：``int`` span，或 ``{"span": n, "offset": n}``（24 栅格）
+GridCol = Union[int, Mapping[str, int]]
+
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _URL_RE = re.compile(r"^(https?|ftp)://[^\s/$.?#].[^\s]*$", re.IGNORECASE)
+
+_GRID_SPAN = 24
+
+
+def _normalize_grid_col(value: Optional[GridCol], param_name: str) -> Optional[Tuple[int, int]]:
+    """规范化栅格列声明为 ``(span, offset)``；None 表示未设置。"""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise TypeError(f"{param_name} 必须是 int span 或 {{'span': n, 'offset': n}}")
+    if isinstance(value, int):
+        span, offset = value, 0
+    elif isinstance(value, Mapping):
+        unknown = set(value) - {"span", "offset"}
+        if unknown:
+            raise ValueError(f"{param_name} 不支持键 {sorted(unknown)}，仅支持 span / offset")
+        if "span" not in value:
+            raise ValueError(f"{param_name} 必须提供 span")
+        span = value["span"]
+        offset = value.get("offset", 0)
+        for item in (span, offset):
+            if isinstance(item, bool) or not isinstance(item, int):
+                raise TypeError(f"{param_name} 的 span / offset 必须是 int")
+    else:
+        raise TypeError(
+            f"{param_name} 必须是 int span 或 {{'span': n, 'offset': n}}，收到 {type(value).__name__}"
+        )
+    if not 0 <= span <= _GRID_SPAN:
+        raise ValueError(f"{param_name} 的 span 必须在 0..{_GRID_SPAN} 之间")
+    if not 0 <= offset <= _GRID_SPAN:
+        raise ValueError(f"{param_name} 的 offset 必须在 0..{_GRID_SPAN} 之间")
+    if span + offset > _GRID_SPAN:
+        raise ValueError(f"{param_name} 的 span + offset 不能超过 {_GRID_SPAN}")
+    return (span, offset)
+
+
+def _validate_col_pair(
+    label_col: Optional[Tuple[int, int]],
+    wrapper_col: Optional[Tuple[int, int]],
+    where: str,
+) -> None:
+    if label_col is None or wrapper_col is None:
+        return
+    total = label_col[0] + label_col[1] + wrapper_col[0] + wrapper_col[1]
+    if total > _GRID_SPAN:
+        raise ValueError(f"{where} 的 label_col + wrapper_col 跨度之和为 {total}，超过 {_GRID_SPAN} 栅格")
+
+
+class _FormItemRow(Component):
+    """FormItem 的 horizontal / inline 行布局（24 栅格，布局期按可用宽解析）。"""
+
+    def __init__(
+        self,
+        label: Component,
+        body: Component,
+        *,
+        inline: bool,
+        label_col: Optional[Tuple[int, int]],
+        wrapper_col: Optional[Tuple[int, int]],
+        gap: float,
+    ):
+        super().__init__()
+        self._label = label
+        self._body = body
+        self._inline = inline
+        self._label_col = label_col
+        self._wrapper_col = wrapper_col
+        self._gap = gap
+        self.add_child(label)
+        self.add_child(body)
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        label_w, label_h = self._label.get_preferred_size()
+        body_w, body_h = self._body.get_preferred_size()
+        width = label_w + (self._gap if label_w > 0 and body_w > 0 else 0) + body_w
+        return (width, max(label_h, body_h))
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        max_w, max_h = constraints.max_width, constraints.max_height
+        finite_w = math.isfinite(max_w)
+        label_col, wrapper_col = self._label_col, self._wrapper_col
+        uses_grid = label_col is not None or wrapper_col is not None
+
+        if not uses_grid:
+            label_w, label_h = self._label.layout(BoxConstraints.loose(max_w, max_h))
+            body_x = label_w + (self._gap if label_w > 0 else 0)
+            if self._inline or not finite_w:
+                body_w, body_h = self._body.layout(BoxConstraints.loose(max_w, max_h))
+                total_w = body_x + body_w
+            else:
+                body_w, body_h = self._body.layout(
+                    BoxConstraints(
+                        max(0.0, max_w - body_x), max(0.0, max_w - body_x), 0.0, max_h
+                    )
+                )
+                total_w = max_w
+            label_x = 0.0
+        else:
+            total_w = max_w if finite_w else self.get_preferred_size()[0]
+            label_span, label_off = label_col or (0, 0)
+            wrap_span, wrap_off = wrapper_col or (0, 0)
+            if label_col is not None:
+                label_x = total_w * label_off / _GRID_SPAN
+                label_slot_w = total_w * label_span / _GRID_SPAN
+                label_w, label_h = self._label.layout(
+                    BoxConstraints(label_slot_w, label_slot_w, 0.0, max_h)
+                )
+                if not self._inline:
+                    label_x += max(0.0, label_slot_w - label_w)  # 水平布局右对齐标签
+            else:
+                label_x = 0.0
+                label_w, label_h = self._label.layout(BoxConstraints.loose(total_w, max_h))
+
+            if wrapper_col is not None:
+                body_x = total_w * (label_off + label_span + wrap_off) / _GRID_SPAN
+                body_w = total_w * wrap_span / _GRID_SPAN
+                body_w = max(0.0, min(body_w, total_w - body_x))
+                body_w, body_h = self._body.layout(
+                    BoxConstraints(body_w, body_w, 0.0, max_h)
+                )
+            else:
+                body_x = label_x + label_w + (self._gap if label_w > 0 else 0)
+                body_w = max(0.0, total_w - body_x)
+                body_w, body_h = self._body.layout(
+                    BoxConstraints(body_w, body_w, 0.0, max_h)
+                )
+
+        height = max(label_h, body_h)
+        self._label.set_bounds_internal(label_x, 0, label_w, label_h)
+        self._body.set_bounds_internal(body_x, 0, body_w, body_h)
+        self.width, self.height = constraints.constrain(total_w, height)
+        return (self.width, self.height)
+
+    def render(self, context) -> None:
+        self._label.paint(context)
+        self._body.paint(context)
 
 def cast_optional_str(value: Any) -> Optional[str]:
     return None if value is None else str(value)
@@ -300,7 +439,7 @@ class FormInstance:
 
 
 def use_form() -> FormInstance:
-    """创建一个可传给 ``Form(instance=...)`` 的表单实例。"""
+    """创建一个可传给 ``Form(form=...)`` 的表单实例。"""
     return FormInstance()
 
 
@@ -330,7 +469,8 @@ class FormItem(Component):
         dependencies: Optional[Sequence[str]] = None,
         should_update: Optional[Callable[[Dict[str, Any]], bool]] = None,
         layout: Optional[Union[FormLayout, str]] = None,
-        label_width: Optional[int] = None,
+        label_col: Optional[GridCol] = None,
+        wrapper_col: Optional[GridCol] = None,
         value_prop: Optional[str] = None,
         validate_on_change: bool = False,
         **kwargs,
@@ -348,7 +488,9 @@ class FormItem(Component):
             dependencies: 依赖字段名列表（依赖变化时重新校验本项）
             should_update: 值变化后的刷新谓词；返回 True 时刷新本项反馈
             layout: 布局（None 时继承 Form.form_layout）
-            label_width: 水平布局标签宽度（None 时继承 Form.label_width）
+            label_col: 标签栅格列（int span 或 ``{"span": n, "offset": n}``；
+                None 时继承 Form.label_col；horizontal / inline 生效，vertical 忽略）
+            wrapper_col: 控件栅格列（同上）
             value_prop: 控件值属性名（None 自动识别 value / checked）
             validate_on_change: 用户修改后是否立即校验（默认 False，提交时校验）
         """
@@ -365,7 +507,8 @@ class FormItem(Component):
         self._dependencies: List[str] = []
         self._should_update: Optional[Callable[[Dict[str, Any]], bool]] = None
         self._layout: Optional[FormLayout] = None
-        self._label_width: Optional[int] = None
+        self._label_col: Optional[Tuple[int, int]] = None
+        self._wrapper_col: Optional[Tuple[int, int]] = None
         self._value_prop = value_prop
         self._validate_on_change = bool(validate_on_change)
 
@@ -404,7 +547,8 @@ class FormItem(Component):
         self.dependencies = list(dependencies) if dependencies else []
         self.should_update = should_update
         self.form_layout = self.convert_enum(layout, FormLayout) if layout is not None else None
-        self.label_width = label_width
+        self.label_col = label_col
+        self.wrapper_col = wrapper_col
         self.rules = list(rules) if rules else []
 
         self._root = self._build_root()
@@ -538,15 +682,37 @@ class FormItem(Component):
         self._rebuild_root_if_needed()
 
     @property
-    def label_width(self) -> Optional[int]:
-        return self._label_width
+    def label_col(self) -> Optional[GridCol]:
+        """标签栅格列（None 时继承 Form.label_col）。"""
+        if self._label_col is None:
+            return None
+        span, offset = self._label_col
+        return span if offset == 0 else {"span": span, "offset": offset}
 
-    @label_width.setter
-    def label_width(self, value: Optional[int]):
-        normalized = int(value) if value is not None else None
-        if self._label_width == normalized:
+    @label_col.setter
+    def label_col(self, value: Optional[GridCol]):
+        normalized = _normalize_grid_col(value, "FormItem.label_col")
+        if self._label_col == normalized:
             return
-        self._label_width = normalized
+        _validate_col_pair(normalized, self._wrapper_col, "FormItem")
+        self._label_col = normalized
+        self._rebuild_root_if_needed()
+
+    @property
+    def wrapper_col(self) -> Optional[GridCol]:
+        """控件栅格列（None 时继承 Form.wrapper_col）。"""
+        if self._wrapper_col is None:
+            return None
+        span, offset = self._wrapper_col
+        return span if offset == 0 else {"span": span, "offset": offset}
+
+    @wrapper_col.setter
+    def wrapper_col(self, value: Optional[GridCol]):
+        normalized = _normalize_grid_col(value, "FormItem.wrapper_col")
+        if self._wrapper_col == normalized:
+            return
+        _validate_col_pair(self._label_col, normalized, "FormItem")
+        self._wrapper_col = normalized
         self._rebuild_root_if_needed()
 
     @property
@@ -707,20 +873,32 @@ class FormItem(Component):
             return self._form.form_layout
         return FormLayout.VERTICAL
 
-    def _current_label_width(self) -> int:
-        if self._label_width is not None:
-            return self._label_width
+    def _current_cols(self) -> Tuple[Optional[Tuple[int, int]], Optional[Tuple[int, int]]]:
+        label_col = self._label_col
+        wrapper_col = self._wrapper_col
         if self._form is not None:
-            return self._form.label_width
-        return 96
+            if label_col is None:
+                label_col = self._form._label_col  # noqa: SLF001 - 同一模块协作
+            if wrapper_col is None:
+                wrapper_col = self._form._wrapper_col  # noqa: SLF001
+        if label_col is not None and wrapper_col is not None:
+            total = label_col[0] + label_col[1] + wrapper_col[0] + wrapper_col[1]
+            if total > _GRID_SPAN:
+                raise ValueError(
+                    f"FormItem label_col + wrapper_col 跨度之和为 {total}，超过 {_GRID_SPAN} 栅格"
+                )
+        return label_col, wrapper_col
 
     def _structure_signature(self) -> Tuple[Any, ...]:
-        return (self._current_layout(), self._current_label_width())
+        layout = self._current_layout()
+        if layout == FormLayout.VERTICAL:
+            return (layout, (None, None))
+        return (layout, self._current_cols())
 
     def _build_root(self) -> Component:
         signature = self._structure_signature()
         self._built_signature = signature
-        layout, label_width = signature
+        layout, (label_col, wrapper_col) = signature
 
         self._label_text.text = self._label or ""
         self._required_mark.visible = self.required and self._label is not None
@@ -747,24 +925,13 @@ class FormItem(Component):
                 main_axis_size=MainAxisSize.MIN,
             )
 
-        if layout == FormLayout.INLINE:
-            return HBox(
-                children=[label_row, self._body],
-                spacing=theme_manager.current_theme.spacing_sm,
-                cross_axis_align=CrossAxisAlignment.START,
-                main_axis_size=MainAxisSize.MIN,
-            )
-
-        label_box = Container(
-            child=label_row,
-            width=label_width,
-            alignment=ContainerAlignment.TOP_RIGHT,
-        )
-        return HBox(
-            children=[label_box, Expanded(child=self._body)],
-            spacing=theme_manager.current_theme.spacing_sm,
-            cross_axis_align=CrossAxisAlignment.START,
-            main_axis_size=MainAxisSize.MAX,
+        return _FormItemRow(
+            label_row,
+            self._body,
+            inline=layout == FormLayout.INLINE,
+            label_col=label_col,
+            wrapper_col=wrapper_col,
+            gap=theme_manager.current_theme.spacing_sm,
         )
 
     def _rebuild_root_if_needed(self) -> None:
@@ -879,12 +1046,13 @@ class Form(VBox):
         children: Optional[List[Component]] = None,
         initial_values: Optional[Mapping[str, Any]] = None,
         layout: Union[FormLayout, str] = FormLayout.VERTICAL,
-        label_width: int = 96,
+        label_col: Optional[GridCol] = None,
+        wrapper_col: Optional[GridCol] = None,
         required_mark: bool = True,
         on_values_change: Optional[Callable[[Dict[str, Any], Dict[str, Any]], None]] = None,
         on_finish: Optional[Callable[[Dict[str, Any]], None]] = None,
         on_finish_failed: Optional[Callable[[Dict[str, str]], None]] = None,
-        instance: Optional[FormInstance] = None,
+        form: Optional[FormInstance] = None,
         spacing: Optional[int] = None,
         padding: int = 0,
         key=None,
@@ -894,12 +1062,14 @@ class Form(VBox):
             children: FormItem 列表
             initial_values: 字段初始值（首次注册时写入对应控件）
             layout: 表单布局（vertical / horizontal / inline）
-            label_width: horizontal 布局的标签宽度
+            label_col: 标签栅格列（int span 或 ``{"span": n, "offset": n}``；
+                horizontal / inline 生效，vertical 忽略）
+            wrapper_col: 控件栅格列（同上）
             required_mark: 是否显示必填星号
             on_values_change: 用户修改字段后的回调，参数为 (changed, all_values)
             on_finish: ``submit()`` 校验通过后的回调，参数为 values
             on_finish_failed: ``submit()`` 校验失败后的回调，参数为 {name: message}
-            instance: use_form() 创建的表单实例（None 时自动创建）
+            form: use_form() 创建的表单实例（None 时自动创建）
             spacing: 表单项间距（None 使用主题 spacing_lg）
             padding: 内边距
             key: 组件标识
@@ -918,14 +1088,16 @@ class Form(VBox):
         self._fields: Dict[str, FormItem] = {}
         self._initial_values: Dict[str, Any] = dict(initial_values) if initial_values else {}
         self._layout = self.convert_enum(layout, FormLayout)
-        self._label_width = int(label_width)
+        self._label_col = _normalize_grid_col(label_col, "Form.label_col")
+        self._wrapper_col = _normalize_grid_col(wrapper_col, "Form.wrapper_col")
+        _validate_col_pair(self._label_col, self._wrapper_col, "Form")
         self._required_mark = bool(required_mark)
         self._on_values_change = on_values_change
         self._on_finish = on_finish
         self._on_finish_failed = on_finish_failed
 
-        self._instance = instance if instance is not None else FormInstance()
-        self._instance._attach(self)  # noqa: SLF001 - 同一模块协作
+        self._form_instance = form if form is not None else FormInstance()
+        self._form_instance._attach(self)  # noqa: SLF001 - 同一模块协作
 
         if children:
             for child in children:
@@ -934,8 +1106,8 @@ class Form(VBox):
     # ==================== 配置 ====================
 
     @property
-    def instance(self) -> FormInstance:
-        return self._instance
+    def form(self) -> FormInstance:
+        return self._form_instance
 
     @property
     def form_layout(self) -> FormLayout:
@@ -953,18 +1125,48 @@ class Form(VBox):
         self.request_layout()
 
     @property
-    def label_width(self) -> int:
-        return self._label_width
+    def label_col(self) -> Optional[GridCol]:
+        """标签栅格列（24 栅格；vertical 布局下忽略）。"""
+        if self._label_col is None:
+            return None
+        span, offset = self._label_col
+        return span if offset == 0 else {"span": span, "offset": offset}
 
-    @label_width.setter
-    def label_width(self, value: int):
-        normalized = int(value)
-        if self._label_width == normalized:
+    @label_col.setter
+    def label_col(self, value: Optional[GridCol]):
+        normalized = _normalize_grid_col(value, "Form.label_col")
+        if self._label_col == normalized:
             return
-        self._label_width = normalized
+        _validate_col_pair(normalized, self._wrapper_col, "Form")
+        self._label_col = normalized
         for item in self._items:
             item._on_form_defaults_changed()  # noqa: SLF001
         self.request_layout()
+
+    @property
+    def wrapper_col(self) -> Optional[GridCol]:
+        """控件栅格列（24 栅格；vertical 布局下忽略）。"""
+        if self._wrapper_col is None:
+            return None
+        span, offset = self._wrapper_col
+        return span if offset == 0 else {"span": span, "offset": offset}
+
+    @wrapper_col.setter
+    def wrapper_col(self, value: Optional[GridCol]):
+        normalized = _normalize_grid_col(value, "Form.wrapper_col")
+        if self._wrapper_col == normalized:
+            return
+        _validate_col_pair(self._label_col, normalized, "Form")
+        self._wrapper_col = normalized
+        for item in self._items:
+            item._on_form_defaults_changed()  # noqa: SLF001
+        self.request_layout()
+
+    @staticmethod
+    def _validate_cols(
+        label_col: Optional[Tuple[int, int]], wrapper_col: Optional[Tuple[int, int]]
+    ) -> None:
+        _validate_col_pair(label_col, wrapper_col, "Form")
 
     @property
     def required_mark(self) -> bool:
@@ -1143,7 +1345,7 @@ class Form(VBox):
 
     def on_mount(self) -> None:
         super().on_mount()
-        self._instance._attach(self)  # noqa: SLF001 - 重新挂载时恢复实例绑定
+        self._form_instance._attach(self)  # noqa: SLF001 - 重新挂载时恢复实例绑定
 
     def _on_field_value_changed(self, item: FormItem) -> None:
         changed = {item.name: item.value} if item.name is not None else {}
@@ -1170,4 +1372,4 @@ class Form(VBox):
 
     def unmount(self) -> None:
         super().unmount()
-        self._instance._detach(self)  # noqa: SLF001
+        self._form_instance._detach(self)  # noqa: SLF001

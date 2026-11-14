@@ -39,6 +39,10 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
 
+        if self._is_selection_column(col):
+            self._render_selection_cell(context, row_idx, cx, row_y, col_width, cell_height)
+            return
+
         # 条件格式化（在自定义渲染和类型渲染之前绘制背景/数据条）
         if col.conditional_format is not None:
             self._render_conditional_format(context, col, cell_value, cx, row_y, col_width, cell_height)

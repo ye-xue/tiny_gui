@@ -3,7 +3,7 @@ Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
 
-from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Sequence, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -37,30 +37,40 @@ if TYPE_CHECKING:
 
 
 class SelectOption:
-    """下拉选项"""
+    """下拉选项（叶子项，不可嵌套分组）。"""
 
     def __init__(
         self,
         label: str,
         value: Any = None,
         disabled: bool = False,
-        group: Optional[str] = None,
     ):
         """
         Args:
             label: 选项显示文本
             value: 选项值（None 时使用 label）
             disabled: 是否禁用
-            group: 分组名（同组选项前渲染不可选的组标题）
         """
         self.label = label
         self.value = value if value is not None else label
         self.disabled = disabled
-        self.group = group
         self.group_header = False
+        # 内部字段：所属分组名（由 options 中的分组结构写入，不作为公开参数）
+        self._group_label: Optional[str] = None
 
     def __repr__(self):
         return f"SelectOption(label={self.label!r}, value={self.value!r})"
+
+
+class SelectOptionGroup:
+    """选项分组（对齐 Ant Design options 嵌套 ``{label, options}``）。"""
+
+    def __init__(self, label: str, options: Optional[List[Union["SelectOption", dict]]] = None):
+        self.label = label
+        self.options = list(options or [])
+
+    def __repr__(self):
+        return f"SelectOptionGroup(label={self.label!r}, options={self.options!r})"
 
 
 _GROUP_HEADER_VALUE = object()
@@ -301,8 +311,8 @@ class _SelectOverlay(AnchoredPanel):
                         color=theme_manager.current_theme.text_secondary,
                     )
                     row_child: Component = Align(child=opt_text, alignment="center_left")
-                elif select.render_option is not None:
-                    custom = select.render_option(opt, select._is_value_selected(opt.value))
+                elif select.option_render is not None:
+                    custom = select.option_render(opt, select._is_value_selected(opt.value))
                     if custom is not None:
                         opt_text = None
                         row_child = Align(child=custom, alignment="center_left")
@@ -672,7 +682,7 @@ class Select(ThemeListenerMixin):
 
     # 手写 property 依赖的私有字段类型声明（类级注解供 mypy 推断）
     _options: List[SelectOption]
-    _options_source: Optional[List[Union[SelectOption, dict]]]
+    _options_source: Optional[Sequence[Union[SelectOption, "SelectOptionGroup", dict]]]
     _value: Any
     _selected_label: str
     _placeholder: str
@@ -694,7 +704,7 @@ class Select(ThemeListenerMixin):
     _on_clear: Optional[Callable[[], None]]
     _on_search: Optional[Callable[[str], None]]
     _filter_option: Optional[Callable[[str, "SelectOption"], bool]]
-    _render_option: Optional[Callable[["SelectOption", bool], Optional[Component]]]
+    _option_render: Optional[Callable[["SelectOption", bool], Optional[Component]]]
     _open_setting: Optional[bool]
     _on_open_change: Optional[Callable[[bool], None]]
     _search_timer_id: Optional[int]
@@ -720,13 +730,13 @@ class Select(ThemeListenerMixin):
             self._rebuild_overlay()
 
     @property
-    def render_option(self) -> Optional[Callable[["SelectOption", bool], Optional[Component]]]:
-        """自定义选项渲染 ``fn(option, selected) -> Component | None``。"""
-        return self._render_option
+    def option_render(self) -> Optional[Callable[["SelectOption", bool], Optional[Component]]]:
+        """自定义选项渲染 ``fn(option, selected) -> Component | None``（AntD optionRender）。"""
+        return self._option_render
 
-    @render_option.setter
-    def render_option(self, value: Optional[Callable[["SelectOption", bool], Optional[Component]]]):
-        self._render_option = value
+    @option_render.setter
+    def option_render(self, value: Optional[Callable[["SelectOption", bool], Optional[Component]]]):
+        self._option_render = value
         if self._dropdown_open:
             self._rebuild_overlay()
 
@@ -965,7 +975,7 @@ class Select(ThemeListenerMixin):
         return self._options
 
     @options.setter
-    def options(self, val: Optional[List[Union[SelectOption, dict]]]):
+    def options(self, val: Optional[Sequence[Union[SelectOption, "SelectOptionGroup", dict]]]):
         # 输入引用短路：同一列表对象重复赋值不触发重建（列表项深比较不可靠）
         if val is self._options_source:
             return
@@ -978,7 +988,7 @@ class Select(ThemeListenerMixin):
 
     def __init__(
         self,
-        options: Optional[List[Union[SelectOption, dict]]] = None,
+        options: Optional[Sequence[Union[SelectOption, SelectOptionGroup, dict]]] = None,
         value: Any = None,
         placeholder: str = "请选择",
         on_change: Optional[Callable[[Any, Any], None]] = None,
@@ -996,7 +1006,7 @@ class Select(ThemeListenerMixin):
         on_clear: Optional[Callable[[], None]] = None,
         on_search: Optional[Callable[[str], None]] = None,
         filter_option: Optional[Callable[[str, "SelectOption"], bool]] = None,
-        render_option: Optional[Callable[["SelectOption", bool], Optional[Component]]] = None,
+        option_render: Optional[Callable[["SelectOption", bool], Optional[Component]]] = None,
         open: Optional[bool] = None,
         on_open_change: Optional[Callable[[bool], None]] = None,
         status: Optional[Union[ValidateStatus, str]] = None,
@@ -1004,7 +1014,8 @@ class Select(ThemeListenerMixin):
     ):
         """
         Args:
-            options: 选项列表，支持 SelectOption 对象、字符串、或 (label, value) 元组
+            options: 选项列表，支持 SelectOption / SelectOptionGroup /
+                {label, value, disabled} 叶子字典 / {label, options} 分组字典
             value: 当前选中值
             placeholder: 占位提示文本
             on_change: 选中值变化回调，参数为 (value, SelectOption)（仅用户选择触发）
@@ -1023,7 +1034,7 @@ class Select(ThemeListenerMixin):
             on_clear: 清空按钮回调（无参）
             on_search: 远程搜索回调（输入时调用；配合外部更新 options）
             filter_option: 本地过滤谓词 ``fn(query, option) -> bool``
-            render_option: 自定义选项渲染 ``fn(option, selected) -> Component``
+            option_render: 自定义选项渲染 ``fn(option, selected) -> Component``（AntD optionRender）
             open: 受控开关（None 非受控）
             on_open_change: 受控模式下开合请求回调
             status: 校验反馈状态（error / warning 改变触发器边框色）
@@ -1060,7 +1071,7 @@ class Select(ThemeListenerMixin):
         self._on_clear = on_clear
         self._on_search = on_search
         self._filter_option = filter_option
-        self._render_option = render_option
+        self._option_render = option_render
         self._open_setting = None
         self._on_open_change = on_open_change
         self._search_timer_id = None
@@ -1100,30 +1111,58 @@ class Select(ThemeListenerMixin):
         self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_internal())
 
     @staticmethod
-    def _normalize_options(options: List[Union[SelectOption, dict]]) -> List[SelectOption]:
-        result = []
-        for opt in options:
-            if isinstance(opt, SelectOption):
-                result.append(opt)
-            elif isinstance(opt, dict):
-                unknown = set(opt) - {"label", "value", "disabled", "group"}
+    def _normalize_options(
+        options: Sequence[Union[SelectOption, "SelectOptionGroup", dict]],
+    ) -> List[SelectOption]:
+        result: List[SelectOption] = []
+
+        def _append(entry, group_label: Optional[str]) -> None:
+            if isinstance(entry, SelectOption):
+                entry._group_label = group_label
+                result.append(entry)
+            elif isinstance(entry, SelectOptionGroup):
+                _append_group(entry.label, entry.options)
+            elif isinstance(entry, dict):
+                if "options" in entry:
+                    unknown = set(entry) - {"label", "options"}
+                    if unknown:
+                        raise ValueError(f"Select 分组字典不支持键: {sorted(unknown)}")
+                    if "label" not in entry:
+                        raise ValueError("Select 分组字典必须包含 'label'")
+                    _append_group(entry["label"], entry.get("options") or [])
+                    return
+                unknown = set(entry) - {"label", "value", "disabled"}
                 if unknown:
                     raise ValueError(f"Select options 字典不支持键: {sorted(unknown)}")
-                if "label" not in opt:
+                if "label" not in entry:
                     raise ValueError("Select options 字典必须包含 'label'")
-                result.append(
-                    SelectOption(
-                        opt["label"],
-                        opt.get("value"),
-                        bool(opt.get("disabled", False)),
-                        group=opt.get("group"),
-                    )
+                option = SelectOption(
+                    entry["label"],
+                    entry.get("value"),
+                    bool(entry.get("disabled", False)),
                 )
+                option._group_label = group_label
+                result.append(option)
             else:
                 raise TypeError(
-                    "Select options 只接受 SelectOption 或 {label, value, disabled, group} 字典，"
-                    f"收到 {type(opt).__name__}"
+                    "Select options 只接受 SelectOption / SelectOptionGroup / "
+                    "{label, value, disabled} 或 {label, options} 字典，"
+                    f"收到 {type(entry).__name__}"
                 )
+
+        def _append_group(label, entries) -> None:
+            if not isinstance(entries, (list, tuple)):
+                raise TypeError(f"Select 分组 {label!r} 的 options 必须是列表")
+            group_label = str(label)
+            for entry in entries:
+                if isinstance(entry, SelectOptionGroup) or (
+                    isinstance(entry, dict) and "options" in entry
+                ):
+                    raise ValueError("Select 不支持嵌套分组（仅一层分组）")
+                _append(entry, group_label)
+
+        for opt in options:
+            _append(opt, None)
         return _insert_group_headers(result)
 
     @property
@@ -1149,16 +1188,24 @@ class Select(ThemeListenerMixin):
         if self._show_search and self._filter_text:
             query = self._filter_text
             if self._filter_option is not None:
-                return [
-                    opt
-                    for opt in self._options
-                    if not opt.group_header and self._filter_option(query, opt)
-                ]
+                return _insert_group_headers(
+                    [
+                        opt
+                        for opt in self._options
+                        if not opt.group_header and self._filter_option(query, opt)
+                    ]
+                )
             if self._on_search is not None:
                 # 远程搜索：options 由外部更新，不在本地二次过滤
                 return [opt for opt in self._options if not opt.group_header]
             ft = query.lower()
-            return [opt for opt in self._options if not opt.group_header and ft in opt.label.lower()]
+            return _insert_group_headers(
+                [
+                    opt
+                    for opt in self._options
+                    if not opt.group_header and ft in opt.label.lower()
+                ]
+            )
         return self._options
 
     def _get_filter_height(self) -> float:
@@ -1685,16 +1732,20 @@ class Select(ThemeListenerMixin):
 
 
 def _insert_group_headers(options: List[SelectOption]) -> List[SelectOption]:
-    """在组切换处插入不可选的分组标题行（group_header=True）。"""
+    """在组切换处插入不可选的分组标题行（group_header=True）。
+
+    传入选项为过滤后的叶子项时同样适用：空组不会产生标题。
+    """
     result: List[SelectOption] = []
     last_group: Optional[str] = None
     for option in options:
-        if option.group != last_group:
-            if option.group is not None:
-                header = SelectOption(str(option.group), value=None, disabled=True)
+        group = option._group_label
+        if group != last_group:
+            if group is not None:
+                header = SelectOption(str(group), value=None, disabled=True)
                 header.value = _GROUP_HEADER_VALUE
                 header.group_header = True
                 result.append(header)
-            last_group = option.group
+            last_group = group
         result.append(option)
     return result

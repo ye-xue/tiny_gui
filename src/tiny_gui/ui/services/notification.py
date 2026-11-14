@@ -66,6 +66,74 @@ class NotificationService(OverlayService["Notification"]):
         self.add_item(item)
         return item
 
+    def success(
+        self,
+        title: str,
+        description: str = "",
+        *,
+        duration: float = 4.5,
+        on_close=None,
+    ) -> "NotificationItem":
+        """成功通知（与 ``open`` 共用队列 / 上限 / 自动关闭策略）。"""
+        return self.open(
+            title=title,
+            description=description,
+            type=MessageType.SUCCESS,
+            duration=duration,
+            on_close=on_close,
+        )
+
+    def info(
+        self,
+        title: str,
+        description: str = "",
+        *,
+        duration: float = 4.5,
+        on_close=None,
+    ) -> "NotificationItem":
+        """信息通知（与 ``open`` 共用队列 / 上限 / 自动关闭策略）。"""
+        return self.open(
+            title=title,
+            description=description,
+            type=MessageType.INFO,
+            duration=duration,
+            on_close=on_close,
+        )
+
+    def warning(
+        self,
+        title: str,
+        description: str = "",
+        *,
+        duration: float = 4.5,
+        on_close=None,
+    ) -> "NotificationItem":
+        """警告通知（与 ``open`` 共用队列 / 上限 / 自动关闭策略）。"""
+        return self.open(
+            title=title,
+            description=description,
+            type=MessageType.WARNING,
+            duration=duration,
+            on_close=on_close,
+        )
+
+    def error(
+        self,
+        title: str,
+        description: str = "",
+        *,
+        duration: float = 4.5,
+        on_close=None,
+    ) -> "NotificationItem":
+        """错误通知（与 ``open`` 共用队列 / 上限 / 自动关闭策略）。"""
+        return self.open(
+            title=title,
+            description=description,
+            type=MessageType.ERROR,
+            duration=duration,
+            on_close=on_close,
+        )
+
     def add_item(self, item: "NotificationItem") -> None:
         view = self.view
         view.add_item(item)

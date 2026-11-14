@@ -269,7 +269,7 @@ class TestFormInstance:
     def test_use_form_delegates(self):
         instance = use_form()
         item = FormItem(name="username", rules=[{"required": True, "message": "必填"}], child=Input())
-        form = Form(instance=instance, initial_values={"username": "admin"}, children=[item])
+        form = Form(form=instance, initial_values={"username": "admin"}, children=[item])
         _, runner = _mount(form)
         try:
             runner.pump_frame()
@@ -313,3 +313,95 @@ class TestControlStatus:
             pass
         else:  # pragma: no cover
             raise AssertionError("非法 status 应抛 ValueError")
+
+
+class TestFormGridColumns:
+    def test_form_form_instance_param(self):
+        instance = use_form()
+        form = Form(form=instance, children=[FormItem(name="a", child=Input())])
+        _, runner = _mount(form)
+        try:
+            runner.pump_frame()
+            assert form.form is instance
+            assert instance.is_attached
+        finally:
+            runner.teardown()
+
+    def test_old_form_params_removed(self):
+        for kwargs in ({"instance": use_form()}, {"label_width": 96}):
+            try:
+                Form(**kwargs)
+            except (ValueError, TypeError):
+                pass
+            else:  # pragma: no cover
+                raise AssertionError(f"旧参数 {sorted(kwargs)} 应报错")
+
+    def test_label_col_int_and_dict(self):
+        item = FormItem(name="a", label="A", label_col=4, wrapper_col={"span": 18, "offset": 2})
+        assert item.label_col == 4
+        assert item.wrapper_col == {"span": 18, "offset": 2}
+
+    def test_invalid_cols_rejected(self):
+        for kwargs in ({"label_col": 25}, {"label_col": {"span": 20, "offset": 10}}, {"label_col": {"offset": 2}}, {"label_col": True}):
+            try:
+                FormItem(name="a", label="A", **kwargs)
+            except (ValueError, TypeError):
+                pass
+            else:  # pragma: no cover
+                raise AssertionError(f"非法栅格 {kwargs} 应报错")
+        try:
+            FormItem(name="a", label="A", label_col=16, wrapper_col=16)
+        except ValueError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("label_col + wrapper_col 超过 24 栅格应抛 ValueError")
+
+    def test_horizontal_grid_widths(self):
+        item = FormItem(name="a", label="标签", label_col=6, wrapper_col=18, child=Input())
+        form = Form(layout="horizontal", children=[item])
+        _, runner = _mount(form)
+        try:
+            runner.pump_frame()
+            root = item._root
+            label_box = root._label
+            body = root._body
+            assert root.width > 0
+            assert abs(label_box.width - root.width * 6 / 24) < 1
+            assert abs(body.width - root.width * 18 / 24) < 1
+            assert body.offset_x >= label_box.offset_x + label_box.width - 0.5
+        finally:
+            runner.teardown()
+
+    def test_form_level_cols_inherited(self):
+        item = FormItem(name="a", label="标签", child=Input())
+        form = Form(layout="horizontal", label_col=8, wrapper_col=16, children=[item])
+        _, runner = _mount(form)
+        try:
+            runner.pump_frame()
+            assert abs(item._root._label.width - item._root.width * 8 / 24) < 1
+        finally:
+            runner.teardown()
+
+    def test_vertical_ignores_cols(self):
+        item = FormItem(name="a", label="标签", label_col=6, wrapper_col=18, child=Input())
+        form = Form(layout="vertical", children=[item])
+        _, runner = _mount(form)
+        try:
+            runner.pump_frame()
+            root = item._root
+            # vertical 结构的根是 VBox（非栅格行），控件占满整行
+            assert item._body.width == root.width
+        finally:
+            runner.teardown()
+
+    def test_inline_layout_applies_grid(self):
+        item = FormItem(name="a", label="标签", label_col=4, wrapper_col=12, child=Input())
+        form = Form(layout="inline", children=[item])
+        _, runner = _mount(form)
+        try:
+            runner.pump_frame()
+            root = item._root
+            assert abs(root._label.width - root.width * 4 / 24) < 1
+            assert abs(root._body.width - root.width * 12 / 24) < 1
+        finally:
+            runner.teardown()

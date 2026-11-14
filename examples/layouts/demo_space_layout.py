@@ -29,7 +29,7 @@ def create_demo_window():
         children=[
             Text(text="1  Space 间距容器", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="size 支持 small/medium/large（8/16/24）或整数像素", color="info", font_size=12),
+            Text(text="size 支持 small/middle/medium/large（8/16/16/24）或整数像素", color="info", font_size=12),
             SizedBox(height=10),
             Space(
                 size="small",
@@ -38,6 +38,33 @@ def create_demo_window():
                     Button(text="保存草稿", variant="filled"),
                     Button(text="提交", type="primary"),
                 ],
+            ),
+            SizedBox(height=14),
+            Text(text="size=middle（等价 medium=16）", color="info", font_size=12),
+            SizedBox(height=8),
+            Space(
+                size="middle",
+                children=[Button(text="上一页"), Button(text="下一页", type="primary")],
+            ),
+            SizedBox(height=14),
+            Text(text="align=baseline：按首行文本基线对齐", color="info", font_size=12),
+            SizedBox(height=8),
+            Space(
+                align="baseline",
+                size=12,
+                children=[
+                    Text("14px 文本"),
+                    Text("24px 文本", font_size=24),
+                    Button(text="按钮"),
+                ],
+            ),
+            SizedBox(height=14),
+            Text(text="separator：相邻项之间插入分隔（组件或字符串）", color="info", font_size=12),
+            SizedBox(height=8),
+            Space(
+                size=8,
+                separator="|",
+                children=[Text("编辑"), Text("复制"), Text("删除")],
             ),
             SizedBox(height=14),
             Text(text="垂直间距（direction=vertical, size=12）", color="info", font_size=12),
@@ -72,6 +99,8 @@ def create_demo_window():
                 children=[
                     Sider(
                         width=180,
+                        collapsible=True,
+                        collapsed_width=64,
                         child=VBox(
                             children=[Text(text="Sider"), Text(text="导航项 A"), Text(text="导航项 B")],
                             spacing=8,
@@ -83,6 +112,7 @@ def create_demo_window():
                                 Text(text="Content", strong=True),
                                 Text(text="Header 固定 64px，Footer 固定 64px，Content 自动填满剩余空间。", color="info", font_size=12),
                                 Text(text="Sider 固定宽度，右侧嵌套 Layout 自动占用剩余宽度。", color="info", font_size=12),
+                                Text(text="Sider collapsible：点击底部触发区折叠/展开（宽度带动画），支持 breakpoint 自动折叠。", color="info", font_size=12),
                             ],
                             spacing=8,
                         )

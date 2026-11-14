@@ -71,11 +71,14 @@ class VirtualTableDataMixin:
 
     @property
     def columns(self: Any) -> List:
-        return list(self._columns)
+        return list(self._visible_user_columns())
 
     @columns.setter
     def columns(self: Any, value):
-        self._columns = value or []
+        self._columns = list(value or [])
+        # row_selection 选择列由表格自建，始终保持在列首
+        if getattr(self, "_row_selection", None) is not None:
+            self._sync_selection_column(self._row_selection)
         self._invalidate_content_cache()  # VT9：列定义变化必须重采样 AUTO/MAX 宽度
         if hasattr(self, "_clipboard_placeholders"):
             self._clipboard_placeholders.clear()  # VT14：列变化后旧占位坐标失效
@@ -94,7 +97,6 @@ class VirtualTableDataMixin:
             # 避免 get_select_records() 静默返回空 / 错记录（VT13）。
             self._invalidate_key_index()
             self._selected_keys.clear()
-            self._selected_cells.clear()
         self.request_repaint()
 
     @property
@@ -128,7 +130,6 @@ class VirtualTableDataMixin:
             # 无稳定 row_key 时选择以数组下标编码，头部插入/删除行会让选择
             # 静默漂移到别的记录；整体替换一律清空（VT13，见模块 docstring）。
             self._selected_keys.clear()
-            self._selected_cells.clear()
         self._prune_selected_state()
         self._invalidate_sort()
         self._invalidate_key_index()
@@ -140,7 +141,7 @@ class VirtualTableDataMixin:
         self.request_layout()
 
     def _prune_selected_state(self: "VirtualTableHost"):
-        """修剪已不存在的选中行/单元格（数据源删除行后）"""
+        """修剪已不存在的选中行（数据源删除行后）"""
         if self._selected_keys:
             if self._row_key:
                 self._selected_keys = {
@@ -148,17 +149,6 @@ class VirtualTableDataMixin:
                 }
             else:
                 self._selected_keys = {key for key in self._selected_keys if 0 <= key < len(self._data)}
-        if self._selected_cells:
-            if self._row_key:
-                self._selected_cells = {
-                    (key, col)
-                    for key, col in self._selected_cells
-                    if self._get_data_index_by_key(key) >= 0
-                }
-            else:
-                self._selected_cells = {
-                    (key, col) for key, col in self._selected_cells if 0 <= key < len(self._data)
-                }
 
     def _clamp_focused_cell(self: "VirtualTableHost"):
         """数据 / 筛选 / 排序变化后钳制焦点单元格（VT12）。

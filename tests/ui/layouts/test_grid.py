@@ -167,6 +167,55 @@ class TestWrapAndAlign:
         assert Row(gutter=(12.9, 8.2)).gutter == (12, 8)
 
 
+class TestResponsiveGutter:
+    def test_six_breakpoints(self):
+        row = Row(
+            gutter={"xs": 4, "sm": 8, "md": (12, 6), "lg": 16, "xl": 20, "xxl": 24}
+        )
+        assert row._resolved_gutter("xs") == (4, 4)
+        assert row._resolved_gutter("sm") == (8, 8)
+        assert row._resolved_gutter("md") == (12, 6)
+        assert row._resolved_gutter("lg") == (16, 16)
+        assert row._resolved_gutter("xl") == (20, 20)
+        assert row._resolved_gutter("xxl") == (24, 24)
+
+    def test_falls_back_to_smaller_breakpoint(self):
+        row = Row(gutter={"sm": 8, "lg": (16, 10)})
+        assert row._resolved_gutter("xs") == (0, 0)
+        assert row._resolved_gutter("md") == (8, 8)
+        assert row._resolved_gutter("xl") == (16, 10)
+
+    def test_gutter_property_returns_normalized_spec(self):
+        assert Row(gutter=8).gutter == (8, 8)
+        assert Row(gutter={"md": 8}).gutter == {"md": (8, 8)}
+
+    def test_invalid_breakpoint_rejected(self):
+        with pytest.raises(ValueError):
+            Row(gutter={"xxs": 4})
+        with pytest.raises(ValueError):
+            Row(gutter={})
+        with pytest.raises(ValueError):
+            Row(gutter={"md": -1})
+
+    def test_layout_uses_window_breakpoint(self, headless_runner):
+        from tiny_gui.ui import Window
+
+        left = Col(span=12, child=_FixedChild())
+        right = Col(span=12, child=_FixedChild())
+        row = Row(children=[left, right], gutter={"xs": 0, "md": 20})
+        window = Window(title="grid-responsive", width=500, height=300, child=row)
+        runner = headless_runner(window)
+        try:
+            runner.pump_frame()
+            assert left.width == 250
+            runner.resize(800, 300)
+            runner.pump_frame()
+            assert left.width == 390
+            assert right.offset_x == 410
+        finally:
+            runner.teardown()
+
+
 class TestResponsive:
     def test_breakpoint_thresholds(self):
         assert resolve_breakpoint(575) == "xs"

@@ -14,23 +14,27 @@ def create_demo_window():
     notif = None
     last_item = {}
 
-    # ---- 服务式创建：notify 一行创建条目，close / clear 由服务管理 ----
+    # ---- 服务式创建：success/info/warning/error 一行创建条目，destroy 管理生命周期 ----
     def notify_success(event):
-        last_item["item"] = notif.open(
-            title="构建完成",
-            description="产物已写入 dist/",
-            type="success",
+        last_item["item"] = notif.success(
+            "构建完成",
+            "产物已写入 dist/",
             duration=5,
-            on_close=lambda: print("notify on_close: 通知已移除"),
+            on_close=lambda: print("notification on_close: 通知已移除"),
         )
 
     def notify_warning(event):
-        last_item["item"] = notif.open(
-            title="磁盘空间不足",
-            description="剩余空间低于 10%，请及时清理",
-            type="warning",
+        last_item["item"] = notif.warning(
+            "磁盘空间不足",
+            "剩余空间低于 10%，请及时清理",
             duration=8,
         )
+
+    def notify_info(event):
+        last_item["item"] = notif.info("提示", "四类 severity 方法共享队列与自动关闭策略")
+
+    def notify_error(event):
+        last_item["item"] = notif.error("发布失败", "构建产物校验未通过，请查看日志")
 
     def close_last_notification(event):
         item = last_item.pop("item", None)
@@ -97,19 +101,23 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-            Text(text="4  服务式创建（window.notification.notify）", font_size=18, strong=True),
+            Text(text="4  服务式创建（window.notification.success/info/warning/error）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="notify(title, body, type, duration) 一行创建并返回条目；close(item) / clear() 管理生命周期", color="info", font_size=12),
+            Text(text="severity 方法一行创建并返回条目；destroy(item) / destroy() 管理生命周期", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
-                    Button(color='success', variant='solid', text="notify 成功", on_click=notify_success),
+                    Button(color='success', variant='solid', text="success", on_click=notify_success),
                     SizedBox(width=10),
-                    Button(color='warning', variant='solid', text="notify 警告", on_click=notify_warning),
+                    Button(color='warning', variant='solid', text="warning", on_click=notify_warning),
                     SizedBox(width=10),
-                    Button(text="close 最近一条", on_click=close_last_notification),
+                    Button(color='info', variant='solid', text="info", on_click=notify_info),
                     SizedBox(width=10),
-                    Button(type='primary', variant='filled', text="clear 全部", on_click=clear_notifications),
+                    Button(color='danger', variant='solid', text="error", on_click=notify_error),
+                    SizedBox(width=10),
+                    Button(text="destroy 最近一条", on_click=close_last_notification),
+                    SizedBox(width=10),
+                    Button(type='primary', variant='filled', text="destroy 全部", on_click=clear_notifications),
                 ]
             ),
             SizedBox(height=30),
@@ -140,7 +148,7 @@ if __name__ == "__main__":
     print("  1. 基础通知类型 - success/warning/error/info")
     print("  2. 自定义时长")
     print("  3. 批量通知")
-    print("  4. 服务式创建 - window.notification.notify / close / clear")
+    print("  4. 服务式创建 - success/info/warning/error / destroy")
     print()
     print("=" * 70)
     print()

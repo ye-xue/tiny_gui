@@ -350,7 +350,8 @@ class _AnimatedOverlayBase(OverlayComponent):
             self._anim_ctrl._active = False
             self._anim_ctrl._completed = True
             self._anim_ctrl._elapsed = self._anim_ctrl._duration if forward else 0.0
-            self._on_animation_settled(forward)
+            # 通知监听器同步 tween 缓存（否则 open=True 构造后首帧仍是进度 0）
+            self._anim_ctrl._notify_listeners()
             return
         if forward:
             self._anim_ctrl.reset()

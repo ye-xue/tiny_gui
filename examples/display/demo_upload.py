@@ -25,7 +25,7 @@ def create_demo_window():
                 timer_id = timers.pop(entry.path, None)
                 if timer_id is not None:
                     window.timer_manager.kill_timer(timer_id)
-                if all(item.status == "done" for item in upload.files):
+                if all(item.status == "done" for item in upload.file_list):
                     set_status("全部上传完成")
                 return
             upload.set_progress(entry, next_progress, status="uploading")
@@ -43,7 +43,7 @@ def create_demo_window():
         set_status(f"已拒绝 {path}：{reason}")
 
     upload = Upload(
-        file_types=[".png", ".jpg", ".jpeg", ".pdf", ".txt"],
+        accept=".png,.jpg,.jpeg,.pdf,.txt",
         max_size=5 * 1024 * 1024,
         button_text="点击选择文件，或将文件拖拽到此处",
         on_change=on_change,

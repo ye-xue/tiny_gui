@@ -244,16 +244,20 @@ def create_demo_window():
                 allow_clear=True,
             ),
             SizedBox(height=30),
-            Text(text="13  选项分组（group）", font_size=18, strong=True),
+            Text(text="13  选项分组（嵌套 options）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="同一 group 的连续选项自动插入不可选组标题；键盘导航自动跳过", color="info", font_size=12),
+            Text(text="{label, options} 嵌套分组：组标题不可选、键盘导航跳过、空组不渲染", color="info", font_size=12),
             SizedBox(height=15),
             Select(
                 options=[
-                    {"label": '苹果', "value": 'apple', "group": "水果"},
-                    {"label": '香蕉', "value": 'banana', "group": "水果"},
-                    {"label": '白菜', "value": 'cabbage', "group": "蔬菜"},
-                    {"label": '萝卜', "value": 'radish', "group": "蔬菜"},
+                    {"label": "水果", "options": [
+                        {"label": '苹果', "value": 'apple'},
+                        {"label": '香蕉', "value": 'banana'},
+                    ]},
+                    {"label": "蔬菜", "options": [
+                        {"label": '白菜', "value": 'cabbage'},
+                        {"label": '萝卜', "value": 'radish'},
+                    ]},
                 ],
                 placeholder="按分组选择",
             ),
@@ -264,14 +268,14 @@ def create_demo_window():
             SizedBox(height=15),
             _build_remote_select(remote_users=[f"用户{i:02d}" for i in range(1, 21)]),
             SizedBox(height=30),
-            Text(text="15  自定义选项渲染（render_option）", font_size=18, strong=True),
+            Text(text="15  自定义选项渲染（option_render）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="render_option(option, selected) 返回任意组件", color="info", font_size=12),
+            Text(text="option_render(option, selected) 返回任意组件", color="info", font_size=12),
             SizedBox(height=15),
             Select(
                 options=[{"label": '标准版', "value": 'basic'}, {"label": '专业版', "value": 'pro'}, {"label": '企业版', "value": 'enterprise'}],
                 placeholder="选择版本",
-                render_option=lambda option, selected: HBox(
+                option_render=lambda option, selected: HBox(
                     children=[
                         Text(text="★" if selected else "·", color="primary" if selected else "info"),
                         SizedBox(width=6),

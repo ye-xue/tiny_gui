@@ -8,7 +8,8 @@ Ant Design 24 栅格演示（Row / Col）
 2. offset 占位与 span+offset 截断
 3. gutter 水平/垂直间距
 4. 响应式断点：xs / md / lg（拖动窗口宽度观察）
-5. justify 与 align
+5. 响应式 gutter：断点字典按视口解析
+6. justify 与 align
 """
 
 from tiny_gui.core import Color
@@ -160,7 +161,19 @@ def create_demo_window():
                 ),
             ),
             _panel(
-                "5  justify 与 align",
+                "5  响应式 gutter",
+                "gutter 接受断点字典：{xs: 8, md: 16, lg: 24}；拖动窗口观察列间距变化",
+                Row(
+                    gutter={"xs": 8, "md": 16, "lg": 24},
+                    children=[
+                        Col(span=8, child=_cell("xs=8 / md=16 / lg=24", _BLUE, _BLUE_BORDER, 56)),
+                        Col(span=8, child=_cell("gutter 响应式", _GREEN, "#B7EB8F", 56)),
+                        Col(span=8, child=_cell("按视口断点解析", _ORANGE, "#FFD591", 56)),
+                    ],
+                ),
+            ),
+            _panel(
+                "6  justify 与 align",
                 "justify 控制整行剩余空间分配；align 控制行内交叉轴对齐",
                 VBox(
                     spacing=12,
@@ -211,7 +224,8 @@ def main():
     print("2. offset 占位与截断")
     print("3. gutter 水平/垂直间距")
     print("4. 响应式断点：xs / md / lg")
-    print("5. justify 与 align")
+    print("5. 响应式 gutter（断点字典）")
+    print("6. justify 与 align")
     print()
     create_demo_window().run()
 

@@ -4,16 +4,15 @@
 - _validate_cell_input 校验与类型转换
 - undo_edit / redo_edit 支持批量动作（batch）
 - _toggle_checkbox_all 表头 checkbox 全选/全不选（批量 undo/redo）
-- select_cells 范围选择
+- row_selection 行选择
 - _get_checkbox_col_state 缓存
-- CELL 模式选择高亮
 - 动态行高 get_preferred_size
 """
 
 
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.virtual_table import Table, TableColumn
-from tiny_gui.ui.enums import TableCellType, TableSelectMode
+from tiny_gui.ui.enums import TableCellType
 
 
 def _make_table(**kwargs):
@@ -304,121 +303,50 @@ class TestCheckboxColStateCache:
         assert total2 == 4
 
 
-# ==================== select_cells 范围选择 ====================
+# ==================== row_selection 行选择 ====================
 
 
-class TestSelectCellsRange:
-    def test_select_cells_range_cell_mode(self):
-        t = _make_table(select_mode=TableSelectMode.CELL)
+class TestRowSelection:
+    def test_select_row_and_clear(self):
+        t = _make_table(row_selection={"type": "checkbox"})
         t.layout(BoxConstraints(0, 500, 0, 500))
-
-        t.select_cells([
-            {"start": {"row": 0, "col": 0}, "end": {"row": 1, "col": 1}}
-        ])
-        cells = t.get_selected_cells()
-        # 应选中 (0,0), (0,1), (1,0), (1,1)
-        assert (0, 0) in cells
-        assert (0, 1) in cells
-        assert (1, 0) in cells
-        assert (1, 1) in cells
-
-    def test_select_cells_range_row_mode(self):
-        """ROW 模式下范围选择应选中涉及的行"""
-        t = _make_table(select_mode=TableSelectMode.MULTI_ROW)
-        t.layout(BoxConstraints(0, 500, 0, 500))
-
-        t.select_cells([
-            {"start": {"row": 0, "col": 0}, "end": {"row": 1, "col": 2}}
-        ])
-        rows = t.get_selected_rows()
-        assert 0 in rows
-        assert 1 in rows
-
-    def test_select_cells_none_mode_is_noop(self):
-        """NONE 模式下 select_cells 不应选中任何内容"""
-        t = _make_table(select_mode=TableSelectMode.NONE)
-        t.layout(BoxConstraints(0, 500, 0, 500))
-
-        t.select_cells([
-            {"start": {"row": 0, "col": 0}, "end": {"row": 2, "col": 2}}
-        ])
-        assert len(t.get_selected_cells()) == 0
-        assert len(t.get_selected_rows()) == 0
-
-    def test_select_cells_single_cell(self):
-        """单格范围（start==end）应选中一个单元格"""
-        t = _make_table(select_mode=TableSelectMode.CELL)
-        t.layout(BoxConstraints(0, 500, 0, 500))
-
-        t.select_cells([
-            {"start": {"row": 1, "col": 2}, "end": {"row": 1, "col": 2}}
-        ])
-        cells = t.get_selected_cells()
-        assert (1, 2) in cells
-
-    def test_select_cells_reversed_range(self):
-        """start > end 时应正常处理（min/max 交换）"""
-        t = _make_table(select_mode=TableSelectMode.CELL)
-        t.layout(BoxConstraints(0, 500, 0, 500))
-
-        t.select_cells([
-            {"start": {"row": 2, "col": 2}, "end": {"row": 0, "col": 0}}
-        ])
-        cells = t.get_selected_cells()
-        assert (0, 0) in cells
-        assert (2, 2) in cells
-
-
-# ==================== CELL 模式选择高亮 ====================
-
-
-class TestCellModeSelection:
-    def test_select_cell_in_cell_mode(self):
-        t = _make_table(select_mode=TableSelectMode.CELL)
-        t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(1, 1)
-        cells = t.get_selected_cells()
-        assert (1, 1) in cells
-
-    def test_select_cell_none_mode_is_noop(self):
-        t = _make_table(select_mode=TableSelectMode.NONE)
-        t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)
-        assert len(t.get_selected_cells()) == 0
-
-    def test_select_cell_row_mode_selects_row(self):
-        """ROW 模式下 select_cell 应选中整行"""
-        t = _make_table(select_mode=TableSelectMode.ROW)
-        t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(1, 0)
-        rows = t.get_selected_rows()
-        assert 1 in rows
-
-    def test_clear_selected_removes_all(self):
-        t = _make_table(select_mode=TableSelectMode.CELL)
-        t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)
-        t.select_cell(1, 1)
+        t.select_row(0)
+        t.select_row(2)
+        assert t.get_selected_rows() == [0, 2]
         t.clear_selected()
-        assert len(t.get_selected_cells()) == 0
+        assert t.get_selected_rows() == []
 
-    def test_select_cell_fires_event(self):
-        """select_cell 应触发 on_select 回调"""
-        events = []
-        t = Table(
-            columns=[
-                TableColumn(data_index="id", title="ID", width=60),
-                TableColumn(data_index="name", title="N", width=100),
-            ],
-            data_source=[{"id": "1", "name": "a"}, {"id": "2", "name": "b"}],
-            select_mode=TableSelectMode.CELL,
-            on_select=lambda info: events.append(info),
-            row_key=None,
-        )
+    def test_radio_replaces_selection(self):
+        t = _make_table(row_selection={"type": "radio"})
         t.layout(BoxConstraints(0, 500, 0, 500))
-        t.select_cell(0, 0)
-        assert len(events) == 1
-        assert "cells" in events[0]
+        t.select_row(0)
+        t.select_row(2)
+        assert t.get_selected_rows() == [2]
+
+    def test_on_change_receives_keys_and_rows(self):
+        events = []
+        t = _make_table(row_selection={"type": "checkbox", "on_change": lambda keys, rows: events.append((keys, rows))})
+        t.layout(BoxConstraints(0, 500, 0, 500))
+        t.select_row(1)
+        assert events[-1][0] == [1]
+        assert events[-1][1][0]["name"] == "李四"
+
+    def test_disabled_row_ignored(self):
+        t = _make_table(row_selection={"type": "checkbox", "get_check_box_props": lambda r: {"disabled": r["id"] == "2"}})
+        t.layout(BoxConstraints(0, 500, 0, 500))
+        t.select_row(1)
+        assert t.get_selected_rows() == []
+        t._toggle_select_all()
+        assert t.get_selected_rows() == [0, 2]
+
+    def test_controlled_selection_emits_without_mutating(self):
+        captured = []
+        selection = {"type": "checkbox", "selected_row_keys": ["1"], "on_change": lambda keys, rows: captured.append(keys)}
+        t = _make_table(row_key="id", row_selection=selection)
+        t.layout(BoxConstraints(0, 500, 0, 500))
+        t.select_row(1)
+        assert captured[-1] == ["1", "2"]
+        assert t.get_selected_rows() == [0]
 
 
 # ==================== 动态行高 get_preferred_size ====================

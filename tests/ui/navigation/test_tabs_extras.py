@@ -1,4 +1,4 @@
-"""Tabs P1：closable / card / tabPosition / extra / icon 测试。"""
+"""Tabs P1：closable / type / tabPosition / tab_bar_extra_content / icon 测试。"""
 
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import HBox, TabItem, Tabs, Text, Window
@@ -7,9 +7,9 @@ from tiny_gui.ui.display.icons import Search
 
 def _items():
     return [
-        TabItem("a", "标签 A", child=Text("内容 A")),
-        TabItem("b", "标签 B", child=Text("内容 B")),
-        TabItem("c", "标签 C", child=Text("内容 C"), disabled=True),
+        TabItem("a", "标签 A", children=Text("内容 A")),
+        TabItem("b", "标签 B", children=Text("内容 B")),
+        TabItem("c", "标签 C", children=Text("内容 C"), disabled=True),
     ]
 
 
@@ -24,7 +24,7 @@ def _mount(tabs, width=520, height=360):
 class TestTabsIcon:
     def test_icon_is_child_and_rendered(self):
         icon = Search(size=12)
-        tabs = Tabs(items=[TabItem("a", "搜索", child=Text("x"), icon=icon)])
+        tabs = Tabs(items=[TabItem("a", "搜索", children=Text("x"), icon=icon)])
         _, runner = _mount(tabs)
         try:
             title = tabs._tab_titles[0]
@@ -36,20 +36,28 @@ class TestTabsIcon:
 
 
 class TestTabsClosable:
-    def test_global_closable_marks_titles(self):
-        tabs = Tabs(items=_items(), closable=True, on_close=lambda key: None)
+    def test_editable_card_marks_titles_closable(self):
+        tabs = Tabs(items=_items(), type="editable-card")
         assert all(title._closable for title in tabs._tab_titles)
-        tabs.closable = False
+        tabs.type = "line"
         assert not any(title._closable for title in tabs._tab_titles)
 
-    def test_item_closable(self):
-        tabs = Tabs(items=[TabItem("a", "A", child=Text("a"), closable=True), TabItem("b", "B")])
+    def test_item_closable_overrides_type(self):
+        tabs = Tabs(
+            items=[
+                TabItem("a", "A", children=Text("a"), closable=True),
+                TabItem("b", "B"),
+                TabItem("c", "C", children=Text("c"), closable=False),
+            ],
+            type="editable-card",
+        )
         assert tabs._tab_titles[0]._closable is True
-        assert tabs._tab_titles[1]._closable is False
+        assert tabs._tab_titles[1]._closable is True
+        assert tabs._tab_titles[2]._closable is False
 
     def test_close_click_callback(self):
         closed = []
-        tabs = Tabs(items=_items(), closable=True, on_close=closed.append)
+        tabs = Tabs(items=_items(), type="editable-card", on_edit=lambda key, action: closed.append((key, action)))
         _, runner = _mount(tabs)
         try:
             title = tabs._tab_titles[0]
@@ -60,21 +68,35 @@ class TestTabsClosable:
                 local_y = y + h / 2
 
             title._handle_click(FakeEvent())
-            assert closed == ["a"]
+            assert closed == [("a", "remove")]
             # 关闭不自动移除条目不切换激活项
             assert [item.key for item in tabs.items] == ["a", "b", "c"]
         finally:
             runner.teardown()
 
 
-class TestTabsVariant:
-    def test_card_variant_renders(self):
-        tabs = Tabs(items=_items(), variant="card")
+class TestTabsType:
+    def test_card_type_renders(self):
+        tabs = Tabs(items=_items(), type="card")
         _, runner = _mount(tabs)
         try:
             ctx = runner.pump_frame()
             assert "标签 A" in ctx.texts()
-            assert tabs.variant.value == "card"
+            assert tabs.type.value == "card"
+        finally:
+            runner.teardown()
+
+    def test_editable_card_add_button(self):
+        edits = []
+        tabs = Tabs(items=_items(), type="editable-card", on_edit=lambda key, action: edits.append((key, action)))
+        _, runner = _mount(tabs)
+        try:
+            assert tabs._add_button is not None
+            assert tabs._add_button.offset_x >= sum(t.width for t in tabs._tab_titles) - 0.5
+            tabs._add_button._handle_click()
+            assert edits == [(None, "add")]
+            tabs.type = "line"
+            assert tabs._add_button is None
         finally:
             runner.teardown()
 
@@ -86,7 +108,7 @@ class TestTabsPositions:
         try:
             titles = tabs._tab_titles
             assert titles[0].offset_y > 0
-            content = tabs.items[0].child
+            content = tabs.items[0].children
             assert content is not None
             assert content.offset_y == 0
         finally:
@@ -98,7 +120,7 @@ class TestTabsPositions:
         try:
             title = tabs._tab_titles[0]
             assert title.offset_x == 0
-            content = tabs.items[0].child
+            content = tabs.items[0].children
             assert content is not None
             assert content.offset_x > 0
         finally:
@@ -110,7 +132,7 @@ class TestTabsPositions:
         try:
             title = tabs._tab_titles[0]
             assert title.offset_x > 0
-            content = tabs.items[0].child
+            content = tabs.items[0].children
             assert content is not None
             assert content.offset_x == 0
         finally:
@@ -132,7 +154,7 @@ class TestTabsPositions:
 class TestTabsExtra:
     def test_extra_layout_and_hit(self):
         extra = HBox(children=[Text("额外内容")])
-        tabs = Tabs(items=_items(), extra=extra)
+        tabs = Tabs(items=_items(), tab_bar_extra_content=extra)
         _, runner = _mount(tabs)
         try:
             assert extra.parent is tabs
