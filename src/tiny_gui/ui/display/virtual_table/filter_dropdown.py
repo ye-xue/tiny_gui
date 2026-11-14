@@ -10,6 +10,7 @@ from typing import Any, Callable, List, Optional, Protocol, Tuple
 
 from ....core.events import EventType
 from ....theme import theme_manager
+from ..._component_tokens import surface_colors
 from ...core import BoxConstraints, Component
 from ...form import Input
 from ...layouts import Container, HBox, ListView, SizedBox, VBox
@@ -138,7 +139,7 @@ class FilterDropdown(AnchoredPanel):
             height=30,
             padding=(8, 0, 8, 0),
             border_radius=t.border_radius_sm,
-            color=t.primary_bg if selected else None,
+            color=surface_colors(t).bg if selected else None,
             on_click=lambda event, opt=value: self._apply(opt),
             child=HBox(
                 children=[

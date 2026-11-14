@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import switch_metrics
 from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
@@ -271,7 +272,7 @@ class Switch(Component):
                 track_color = (
                     make_variants(self.active_color, theme=theme).hover
                     if self.active_color is not None
-                    else theme.primary_hover
+                    else surface_colors(theme).border_hover
                 )
             else:
                 track_color = active_color

@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import tabs_metrics
 from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
@@ -417,7 +418,7 @@ class Tabs(Component):
         theme = theme_manager.current_theme
         if self.color is not None:
             return make_variants(self.color, theme=theme).hover
-        return theme.primary_hover
+        return surface_colors(theme).border_hover
 
     @property
     def effective_font_size(self) -> int:

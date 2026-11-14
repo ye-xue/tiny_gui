@@ -234,14 +234,7 @@ class Drawer(_AnimatedOverlayBase):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        from ...core.reactive import is_reactive
-
-        if is_reactive(open):
-            self.open = open
-        elif open is True:
-            self.show()
-        elif open is False:
-            self._visible = False
+        self.open = open
 
     def _on_animation_settled(self, is_open: bool):
         if self._after_open_change is not None:

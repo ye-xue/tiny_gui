@@ -93,14 +93,7 @@ class ModalMask(_AnimatedOverlayBase):
             self.add_child(child)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        from ...core.reactive import is_reactive
-
-        if is_reactive(open):
-            self.open = open
-        elif open is True:
-            self.show()
-        elif open is False:
-            self._visible = False
+        self.open = open
 
     def _on_animation_settled(self, is_open: bool):
         if self._after_open_change is not None:

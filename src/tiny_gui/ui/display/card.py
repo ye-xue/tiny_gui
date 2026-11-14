@@ -9,6 +9,7 @@ from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import Theme, theme_manager
+from .._component_tokens import surface_colors
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CardVariant
@@ -412,7 +413,7 @@ class Card(Component):
             context.draw_rectangle(
                 Rect(0, 0, self.width, self.height),
                 fill_color=None,
-                border_color=theme_manager.current_theme.primary_hover,
+                border_color=surface_colors(theme_manager.current_theme).border_hover,
                 border_width=1,
                 radius=self.effective_border_radius,
             )

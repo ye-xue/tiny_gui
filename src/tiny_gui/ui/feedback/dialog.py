@@ -151,12 +151,7 @@ class Modal(_AnimatedOverlayBase):
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self._dialog_ready = True
-        from ...core.reactive import is_reactive
-
-        if is_reactive(open):
-            self.open = open
-        elif open is True:
-            self.open = True
+        self.open = open
 
     @property
     def type(self) -> ModalType:

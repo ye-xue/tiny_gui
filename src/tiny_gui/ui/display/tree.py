@@ -14,6 +14,7 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import tree_metrics
 from ..attributes import reactive_attr
@@ -626,7 +627,7 @@ class Tree(Component):
         disabled_color = theme_manager.current_theme.text_disabled
         # 行状态：hover 用 fill 系列（colorFillTertiary），选中用 primary_bg
         hover_bg_color = theme_manager.current_theme.fill_tertiary
-        selected_bg_color = theme_manager.current_theme.primary_bg
+        selected_bg_color = surface_colors(theme_manager.current_theme).bg
 
         context.save_clip()
         context.clip_rect(0, search_h, self.width, max(0.0, self.height - search_h))

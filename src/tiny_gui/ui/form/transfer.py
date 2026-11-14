@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import transfer_metrics
 from ..core import BoxConstraints, Component
@@ -459,7 +460,7 @@ class Transfer(Component):
         # item 文字 colorText，disabled colorTextDisabled；选中行 = 选中面 + primary 文字
         text_color = theme_manager.current_theme.text
         disabled_color = theme_manager.current_theme.text_disabled
-        sel_bg_color = theme_manager.current_theme.primary_bg
+        sel_bg_color = surface_colors(theme_manager.current_theme).bg
         hover_bg_color = theme_manager.current_theme.fill_tertiary
 
         for i in range(first_visible, last_visible):

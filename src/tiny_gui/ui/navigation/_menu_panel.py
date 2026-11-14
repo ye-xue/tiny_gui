@@ -13,6 +13,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from ..core import BoxConstraints, Component
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
@@ -268,7 +269,7 @@ class MenuPanel(OverlayComponent):
             if is_active or is_hovered:
                 context.draw_rectangle(
                     Rect(4, row_y + 1, self.width - 8, row_h - 2),
-                    fill_color=t.primary_bg if is_active else t.fill_tertiary,
+                    fill_color=surface_colors(t).bg if is_active else t.fill_tertiary,
                     radius=panel_radius,
                 )
 

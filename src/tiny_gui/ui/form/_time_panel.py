@@ -18,6 +18,7 @@ from ...core.events import Event, EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
 from ..display import Text
@@ -143,7 +144,7 @@ class _TimeColumn(Container):
             return
         t = theme_manager.current_theme
         if value == self._selected:
-            row.bg_color = t.primary_bg
+            row.bg_color = surface_colors(t).bg
             text.color = t.primary
         elif value == self._hovered_value:
             row.bg_color = t.fill_tertiary

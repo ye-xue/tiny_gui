@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import checkbox_metrics
 from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
@@ -432,7 +433,7 @@ class Checkbox(Component):
             isinstance(self.parent, CheckboxGroup) and self.parent.color is not None
         ):
             return make_variants(self.effective_color, theme=theme).hover
-        return theme.primary_hover
+        return surface_colors(theme).border_hover
 
     @property
     def effective_box_size(self) -> int:

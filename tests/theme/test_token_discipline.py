@@ -74,10 +74,10 @@ def test_selection_surface_uses_primary_bg():
     assert not violations, "选中面必须使用 primary_bg:\n" + "\n".join(violations)
 
 
-def test_selection_surface_consumers_use_primary_bg():
+def test_selection_surface_consumers_use_surface_resolver():
     for relative in _SELECTION_FILES:
         source = (_UI_ROOT / relative).read_text(encoding="utf-8")
-        assert "primary_bg" in source, f"{relative} 应消费 primary_bg"
+        assert "surface_colors" in source, f"{relative} 应通过 surface_colors 消费选中面"
 
 
 def test_migrated_components_have_no_hardcoded_spacing():

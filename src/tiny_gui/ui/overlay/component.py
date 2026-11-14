@@ -319,6 +319,24 @@ class _AnimatedOverlayBase(OverlayComponent):
         self._visible = value
         self.request_layout()
 
+    @property
+    def open(self) -> bool:
+        """声明式开关（``open=signal``）：True 显示、False 隐藏。"""
+        return self.visible
+
+    @open.setter
+    def open(self, value: bool):
+        if not getattr(self, "_is_mounted", False):
+            # 初始化阶段只记录目标可见性；同步动画进度，避免首帧停在 0。
+            self._visible = bool(value)
+            if self._visible:
+                self._start_anim(forward=True)
+            return
+        if bool(value):
+            self.show()
+        else:
+            self.hide()
+
     def show(self):
         """显示浮层（显示动画；无动画环境时直接显示；显示即置顶）。"""
         if self._visible:

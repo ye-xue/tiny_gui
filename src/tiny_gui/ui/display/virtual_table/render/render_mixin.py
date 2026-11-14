@@ -6,6 +6,7 @@ from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
+from ...._component_tokens import surface_colors
 from ....core import BoxConstraints
 from ....enums import (
     TableCellType,
@@ -1780,7 +1781,7 @@ class VirtualTableRenderMixin:
         if active:
             context.draw_rectangle(
                 Rect(x, y, width, height),
-                fill_color=t.primary_bg,
+                fill_color=surface_colors(t).bg,
                 radius=2,
             )
         context.draw_text(
@@ -1860,7 +1861,7 @@ class VirtualTableRenderMixin:
 
         # 选中优先于悬停；悬停须与斑马纹可区分（斑马纹用更弱一档的填充）
         if row_selected:
-            sel_color = theme_manager.current_theme.primary_bg
+            sel_color = surface_colors(theme_manager.current_theme).bg
             context.draw_rectangle(row_rect, fill_color=sel_color)
         elif row_idx == self._hovered_row:
             hover_color = theme_manager.current_theme.fill_tertiary

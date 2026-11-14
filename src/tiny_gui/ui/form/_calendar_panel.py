@@ -18,6 +18,7 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from ..core import BoxConstraints
 from ..display import Text
 from ..display.icons import DoubleLeft, DoubleRight, Left, Right
@@ -304,7 +305,7 @@ class Calendar(ThemeListenerMixin):
             cell.border_width = 0
             text.color = t.white
         elif self._in_range(cell_date):
-            cell.bg_color = t.primary_bg
+            cell.bg_color = surface_colors(t).bg
             cell.border_width = 0
             text.color = t.text
         elif cell_date == self._today:

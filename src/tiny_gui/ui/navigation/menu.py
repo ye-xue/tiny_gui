@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import menu_metrics
 from ..attributes import reactive_attr
@@ -883,7 +884,7 @@ class Menu(Component):
         # 激活背景用 primary_bg（T10 后 = AntD colorPrimaryBg）
         bg_color = theme_manager.current_theme.bg_container
         primary_color = theme_manager.current_theme.primary
-        active_bg = theme_manager.current_theme.primary_bg
+        active_bg = surface_colors(theme_manager.current_theme).bg
         hover_bg = theme_manager.current_theme.fill_tertiary
         item_radius = theme_manager.current_theme.border_radius_sm
 
@@ -928,7 +929,9 @@ class Menu(Component):
             danger = bool(item.extra.get("danger"))
             if is_hovered and not is_active and not item.disabled:
                 hover_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
-                hover_fill = theme_manager.current_theme.error_bg if danger else hover_bg
+                hover_fill = (
+                    surface_colors(theme_manager.current_theme, role="error").bg if danger else hover_bg
+                )
                 context.draw_rectangle(hover_rect, fill_color=hover_fill, radius=item_radius)
 
             # disabled：text_disabled；danger：error

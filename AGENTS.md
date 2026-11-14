@@ -553,7 +553,7 @@ Window
 | `OverlayComponent` | 浮层组件基类：显隐语义 + `default_layer`，不负责排序/布局/命中 |
 | `window.overlays` | 活动浮层组件（插入序元组，底 → 顶） |
 | `window.overlay_host.contains / layer_for / active_overlay_components` | 宿主查询（用户面；`window.overlays` 即 `active_overlay_components`）。条目/视觉组等调试查询为下划线内部方法 |
-| `window.message / notification / loading / dialog / modal / fullscreen / drawer` | 窗口级服务（懒创建；跨页面） |
+| `window.message / notification / loading / modal / modal_mask / drawer / fullscreen` | 窗口级服务（懒创建；跨页面） |
 
 放置声明：
 
@@ -745,6 +745,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 - `set_bounds_internal()` 同时设置 `offset_x/offset_y/width/height` 并递归更新绝对坐标；只设 offset 会让依赖父组件指定尺寸的组件（如 `Container`）以 0×0 渲染。
 - 标准流程：创建子约束 → `child.layout(child_constraints)` → `child.set_bounds_internal(x, y, child_w, child_h)` → 更新自身尺寸 → 返回尺寸。
 - **新增组件必须遵守：布局子组件 → `set_bounds_internal()`。**
+- **唯一例外（虚拟滚动视口外条目）**：`ListView` / `GridView` 等虚拟滚动容器对**当前帧未布局的视口外条目**只更新主轴 `offset_x` / `offset_y`，尺寸沿用上一帧，避免为不可见条目调用 `layout()`。该例外不得用于视口内条目或需要重新测量的条目；条目进入视口后必须走标准 `layout()` → `set_bounds_internal()` 流程。
 - 检查方法：搜索只设 offset 不设 bounds 的模式（`rg "_child\.offset_x = 0"` 等）。
 
 > 正确/错误示例与已修复组件清单见
@@ -800,7 +801,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 
 1. **事件注册**优先用构造参数（`on_click=`、`on_change=` 等）或 `component.on(EventType.X, cb)`；捕获阶段拦截用 `capture=True`。
 2. **便捷事件回调统一接收原生 `Event`**：`on_click(event)` / `on_focus(event)` / `on_blur(event)` / `on_hover_enter(event)` 等由基类统一注册转发；业务回调（`on_change` 等）载荷由各组件定义（值是值，不回传 DOM 式 event.target.value）。
-3. **所有回调可更新**：构造时可为 `None`，运行期赋值、替换、再置 `None` 均生效；内部只在触发时读取当前属性，不得缓存旧函数。未识别的 `on_*` 参数在公开边界报 `ValueError`，不得静默忽略。
+3. **所有回调可更新**：构造时可为 `None`，运行期赋值、替换、再置 `None` 均生效；内部只在触发时读取当前属性，不得缓存旧函数。未识别的 `on_*` 参数在公开边界必须报错（走 `**kwargs` 校验的组件抛 `ValueError`；不接受 `**kwargs` 的组件由 Python 抛 `TypeError`），不得静默忽略。
 4. **响应式监听**用模块函数 `on()`：`self.create_effect(on(count, self._on_count_changed, defer=True))`。
 5. 两者互不影响；文档/注释中必须写清指代哪一个。
 6. 事件回调中的异常**不**被 `ErrorBoundary` 捕获（与 Solid 一致），需业务自行处理。
@@ -839,7 +840,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 11. **托盘**：应用级单图标（`App.bind_tray()`）；`Window.bind_tray()` 复用同一图标；多窗口菜单默认按插入序恢复窗口；`bind_tray(show=False)` 后用 `show_tray()` / `hide_tray()` 控制图标，激活最小化窗口先 `restore()`。
 12. **窗口位置**：`App.create_window(x=..., y=...)` 指定初始位置；未指定按级联策略放置（30px 步长）。
 
-**测试约定**：headless 多窗口用 `App(message_loop=HeadlessMessageLoop())` + `Window.open=False` + `HeadlessRunner` + `App.attach_window()`；用 `pump_once()` / `pump_frame()` 步进，不对 headless 调 `App.run()`。
+**测试约定**：headless 多窗口用 `App(message_loop=HeadlessMessageLoop())` + `App.create_window(open=False)` + `HeadlessRunner` + `App.attach_window()`；用 `pump_once()` / `pump_frame()` 步进，不对 headless 调 `App.run()`。
 
 ---
 
@@ -868,7 +869,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | Property 定义 | 机械样板属性用 `reactive_attr`（枚举带 `enum=`、Optional/float 显式注解）；含额外逻辑保留手写 property | §12 |
 | 尺寸参数命名 | 用户可配置尺寸用 `preferred_width` / `preferred_height` 或专用名（如 `Modal(panel_width=...)`），禁止与基类 `width`/`height` 同名 | §11、§17 |
 | 颜色转换 | 用 `Color.from_hex()` / `Color.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
-| 子组件布局 | `layout()` 中必须用 `child.set_bounds_internal(x, y, w, h)`，禁止只设 `offset_x`/`offset_y` | §19 |
+| 子组件布局 | `layout()` 中必须用 `child.set_bounds_internal(x, y, w, h)`，禁止只设 `offset_x`/`offset_y`（虚拟滚动视口外未布局条目例外，见 §19） | §19 |
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
@@ -936,7 +937,7 @@ from tiny_gui.ui import ComponentSize, DividerOrientation, ButtonType   # 已 re
 
 **状态枚举按领域拆分（0.11）：** 不再用一个 `ComponentType` 兼表所有语义，组件公开参数使用各自领域枚举：
 `ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape`、`TagVariant`、`TextType`、`AlertType`、`ProgressType`、`InputVariant`、`ModalType`、`MessageType`、`AvatarShape`、`DividerOrientation` / `DividerVariant`、`DrawerPlacement`、`StepsOrientation`、`NotificationPosition`、`SortOrder`。
-`ComponentType` 仅为原生扩展（如 `Console`）保留，不得用于新组件参数。枚举成员全部对应已实现能力，不预留未实现取值（如 `MenuMode` 只有 `horizontal`/`inline`，`TriggerMode` 只有 `click`/`hover`）。
+`ComponentType` 仅为原生扩展（如 `Console`）保留，不得用于新组件参数。枚举成员全部对应已实现能力，不预留未实现取值（如 `MenuMode` 只有 `horizontal`/`inline`，`TriggerMode` 只有 `click`/`hover`/`focus`）。
 
 **扩展新枚举：**
 

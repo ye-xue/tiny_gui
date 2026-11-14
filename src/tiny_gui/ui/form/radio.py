@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import radio_metrics
 from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
@@ -390,7 +391,7 @@ class Radio(Component):
             isinstance(self.parent, RadioGroup) and self.parent.color is not None
         ):
             return make_variants(self.effective_color, theme=theme).hover
-        return theme.primary_hover
+        return surface_colors(theme).border_hover
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -453,7 +454,7 @@ class Radio(Component):
         if self._effective_button():
             color = self.effective_color
             variants = make_variants(color, theme=theme) if self.color is not None else None
-            active_color = variants.active if variants is not None else theme.primary_active
+            active_color = variants.active if variants is not None else surface_colors(theme).active
             solid = self.effective_button_style() is RadioButtonStyle.SOLID
             if not self.enabled:
                 bg = theme.fill_tertiary

@@ -15,6 +15,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
 from ..display.button import Button
@@ -166,7 +167,7 @@ class _RangeTrigger(Component):
         if picker._panel_visible:
             return t.bg_container, t.primary
         if picker._hovered:
-            return t.bg_container, t.primary_hover
+            return t.bg_container, surface_colors(t).border_hover
         return t.bg_container, t.border
 
     def clear_rect(self) -> Tuple[float, float, float]:

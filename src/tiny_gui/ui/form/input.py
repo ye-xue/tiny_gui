@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import control_metrics
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
@@ -2366,7 +2367,7 @@ class Input(Component):
             elif self.focused:
                 border_color = theme.primary
             elif self._hovered:
-                border_color = theme.primary_hover
+                border_color = surface_colors(theme).border_hover
             else:
                 border_color = theme.border
             text_color = theme.text

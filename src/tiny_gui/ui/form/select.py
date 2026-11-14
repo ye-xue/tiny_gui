@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import select_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
@@ -403,7 +404,7 @@ class _SelectOverlay(AnchoredPanel):
             return None
         if self._select._is_value_selected(opt.value):
             # 选中面统一走 primary_bg（T10 后 = AntD colorPrimaryBg）
-            return theme_manager.current_theme.primary_bg
+            return surface_colors(theme_manager.current_theme).bg
         if index == self._select._hovered_index:
             # antd 语义：hover 用 colorFillTertiary
             return theme_manager.current_theme.fill_tertiary

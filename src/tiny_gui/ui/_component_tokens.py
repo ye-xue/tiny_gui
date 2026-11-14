@@ -94,6 +94,18 @@ class AlertColors:
     title: Color
 
 
+@dataclass(frozen=True)
+class SurfaceColors:
+    """跨组件状态面（选中背景 / 悬停边框 / 激活色）的 Map token 解析结果。"""
+
+    bg: Color
+    border_hover: Color
+    active: Color
+
+
+_SURFACE_ROLES = ("primary", "success", "warning", "error", "info")
+
+
 def _schema(cls: type) -> Dict[str, Type[Color]]:
     return {field.name: Color for field in fields(cls)}
 
@@ -436,14 +448,32 @@ def alert_colors(
     return colors
 
 
+def surface_colors(theme: Theme, role: str = "primary") -> SurfaceColors:
+    """跨组件选中 / 悬停状态面的 Map token 统一出口。
+
+    ``role`` 取 AntD 语义角色；组件不得自行拼接 ``X_bg`` / ``X_hover`` token 名。
+    """
+    if role not in _SURFACE_ROLES:
+        raise ValueError(
+            f"Unknown surface role {role!r}; expected one of {list(_SURFACE_ROLES)}"
+        )
+    return SurfaceColors(
+        bg=getattr(theme, f"{role}_bg"),
+        border_hover=getattr(theme, f"{role}_hover"),
+        active=getattr(theme, f"{role}_active"),
+    )
+
+
 __all__ = [
     "StateColors",
     "ButtonColors",
     "TagColors",
     "AlertColors",
+    "SurfaceColors",
     "COLOR_SCHEMAS",
     "button_colors",
     "tag_colors",
     "tag_close_hover_bg",
     "alert_colors",
+    "surface_colors",
 ]

@@ -1,7 +1,7 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.12.0<br>
+> **版本：** 0.13.0<br>
 > **最后校验：** 2026-11-14（tiny_gui 0.13.0；AntD 6 公共 API 收口）
 
 > 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 是破坏性版本**：
@@ -980,11 +980,11 @@ window.close()  # 手动关闭窗口，清理所有相关资源
 **Window.close() 方法功能：**
 - 触发组件卸载生命周期 (`unmount`)
 - 清理动画管理器、焦点管理器等内部资源
-- 停止事件循环和定时器
+- 清理窗口级定时器（不停止进程事件循环；循环由 App 统一管理）
 - 销毁窗口句柄
 - 释放渲染器资源
 
-**注意：** 点击窗口标题栏的关闭按钮（X）也会自动调用 `close()` 方法，确保资源被正确清理。
+**注意：** 未绑定托盘时，点击窗口标题栏的关闭按钮（X）会自动调用 `close()`；绑定托盘后该操作会隐藏到托盘，不触发窗口销毁。
 
 #### BoxConstraints（布局约束）
 
@@ -1164,7 +1164,7 @@ tiny_gui/
 
 - 完整教程：`docs/GUIDE_*.md`
 - 速查表：`docs/CHEATSHEET_*.md`
-- 迁移指南：[MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md) / [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md) / [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md) / [MIGRATION_0.12.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.12.md) / [MIGRATION_0.13.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.13.md)
+- 迁移指南：[MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md) / [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md) / [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md) / [MIGRATION_0.11.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.11.md) / [MIGRATION_0.12.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.12.md) / [MIGRATION_0.13.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.13.md)
 - 架构决策：[docs/adr/](https://github.com/ye-xue/tiny_gui/blob/main/docs/adr/README.md)
 
 ---
