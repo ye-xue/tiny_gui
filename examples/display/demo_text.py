@@ -19,38 +19,56 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示所有文本类型、尺寸和交互效果", color="info", font_size=14),
             SizedBox(height=30),
-            # ========== 第一部分：基础文本类型 ==========
-            Text(text="1️⃣  基础文本类型", font_size=18, strong=True),
+            # ========== 第一部分：语义类型 ==========
+            Text(text="1️⃣  语义类型（type）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="六种预设类型，使用不同颜色表达语义", color="info", font_size=12),
+            Text(text="TextType 四种语义 + 默认正文：default / secondary / success / warning / danger", color="info", font_size=12),
             SizedBox(height=15),
             VBox(
                 children=[
-                    Text(text="Default - 默认文本样式"),
+                    Text(text="Default - 默认正文"),
                     SizedBox(height=8),
-                    Text(text="Primary - 主要信息文本", color="primary"),
+                    Text(text="Secondary - 次要说明文本", type="secondary"),
                     SizedBox(height=8),
                     Text(text="Success - 成功状态文本", type="success"),
                     SizedBox(height=8),
                     Text(text="Warning - 警告提示文本", type="warning"),
                     SizedBox(height=8),
-                    Text(text="Error - 危险错误文本", color="danger"),
-                    SizedBox(height=8),
-                    Text(text="Info - 信息说明文本", color="info"),
+                    Text(text="Danger - 危险错误文本", type="danger"),
                 ],
                 spacing=5,
             ),
             SizedBox(height=30),
-            # ========== 第二部分：文本尺寸 ==========
-            Text(text="2️⃣  文本尺寸（size）", font_size=18, strong=True),
+            # ========== 第二部分：自定义颜色 ==========
+            Text(text="2️⃣  自定义颜色（color）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="size 三档字号由主题 token 驱动（font_size_sm/base/lg）；具体值 font_size 优先于 size", color="info", font_size=12),
+            Text(text="color 参数支持 primary / info / success / warning / danger 或自定义 Color", color="info", font_size=12),
+            SizedBox(height=15),
+            VBox(
+                children=[
+                    Text(text="Primary - 主要信息文本", color="primary"),
+                    SizedBox(height=8),
+                    Text(text="Info - 信息说明文本", color="info"),
+                    SizedBox(height=8),
+                    Text(text="Success - 成功状态文本", color="success"),
+                    SizedBox(height=8),
+                    Text(text="Warning - 警告提示文本", color="warning"),
+                    SizedBox(height=8),
+                    Text(text="Danger - 危险错误文本", color="danger"),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+            # ========== 第三部分：文本尺寸 ==========
+            Text(text="3️⃣  文本尺寸（size）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="size 三档字号由主题 token 驱动（font_size_sm/base/lg），medium 为默认档；具体值 font_size 优先于 size", color="info", font_size=12),
             SizedBox(height=15),
             VBox(
                 children=[
                     Text(text="Small 文本 (size=small)", size="small"),
                     SizedBox(height=8),
-                    Text(text="Default 文本（默认档）"),
+                    Text(text="Medium 文本（默认档）"),
                     SizedBox(height=8),
                     Text(text="Large 文本 (size=large)", size=ComponentSize.LARGE),
                     SizedBox(height=8),
@@ -59,10 +77,10 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            # ========== 第三部分：粗体文本 ==========
-            Text(text="3️⃣  粗体文本", font_size=18, strong=True),
+            # ========== 第四部分：粗体文本 ==========
+            Text(text="4️⃣  粗体文本", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 bold 参数控制文本粗细", color="info", font_size=12),
+            Text(text="通过 strong 参数控制文本粗细", color="info", font_size=12),
             SizedBox(height=15),
             VBox(
                 children=[
@@ -77,16 +95,16 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            # ========== 第四部分：组合使用 ==========
-            Text(text="4️⃣  类型与尺寸组合", font_size=18, strong=True),
+            # ========== 第五部分：组合使用 ==========
+            Text(text="5️⃣  类型与尺寸组合", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="可以同时指定 type 和 size 参数", color="info", font_size=12),
+            Text(text="可以同时指定语义类型（type）或自定义颜色（color）与 size 参数", color="info", font_size=12),
             SizedBox(height=15),
             VBox(
                 children=[
                     Text(text="小号主要文本", color="primary", font_size=12),
                     SizedBox(height=8),
-                    Text(text="默认成功文本", type="success", font_size=14),
+                    Text(text="中等成功文本", type="success", font_size=14),
                     SizedBox(height=8),
                     Text(text="大号警告文本", type="warning", font_size=16, strong=True),
                     SizedBox(height=8),
@@ -95,8 +113,8 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            # ========== 第五部分：实际应用场景 ==========
-            Text(text="5️⃣  实际应用场景", font_size=18, strong=True),
+            # ========== 第六部分：实际应用场景 ==========
+            Text(text="6️⃣  实际应用场景", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="在实际界面中的文本使用示例", color="info", font_size=12),
             SizedBox(height=15),
@@ -154,8 +172,8 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            # ========== 第六部分：长文本与自动换行 ==========
-            Text(text="6️⃣  长文本与自动换行", font_size=18, strong=True),
+            # ========== 第七部分：长文本与自动换行 ==========
+            Text(text="7️⃣  长文本与自动换行", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="测试长文本的自动换行和显示效果", color="info", font_size=12),
             SizedBox(height=15),
@@ -167,8 +185,8 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="这是一段较长的文本内容，用于测试Text组件在不换行模式下的表现。Text组件会保持单行显示。", type="warning", max_width=800, wrap=False, selectable=True),
             SizedBox(height=30),
-            # ========== 第七部分：手动换行符支持 ==========
-            Text(text="7️⃣  手动换行符（\\n）支持", font_size=18, strong=True),
+            # ========== 第八部分：手动换行符支持 ==========
+            Text(text="8️⃣  手动换行符（\\n）支持", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="使用 \\n 在文本中插入换行符，支持空行", color="info", font_size=12),
             SizedBox(height=15),
@@ -187,8 +205,8 @@ def create_demo_window():
             SizedBox(height=8),
             Text(text="床前明月光，\n疑是地上霜。\n举头望明月，\n低头思故乡。", color="info", max_width=600, wrap=True, strong=True, selectable=True),
             SizedBox(height=30),
-            # ========== 第八部分：自定义字体大小 ==========
-            Text(text="8️⃣  自定义字体大小", font_size=18, strong=True),
+            # ========== 第九部分：自定义字体大小 ==========
+            Text(text="9️⃣  自定义字体大小", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="通过 font_size 参数覆盖默认尺寸", color="info", font_size=12),
             SizedBox(height=15),
@@ -205,8 +223,8 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            # ========== 第九部分：禁用选择 ==========
-            Text(text="9️⃣  禁用文本选择", font_size=18, strong=True),
+            # ========== 第十部分：禁用选择 ==========
+            Text(text="🔟  禁用文本选择", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="通过 selectable=False 禁用选择功能", color="info", font_size=12),
             SizedBox(height=15),
@@ -218,15 +236,33 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            # ========== 第十一部分：省略与行高 ==========
+            Text(text="11  省略与行高（ellipsis / line_height）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="ellipsis=True 在有限宽度下单行截断并显示 …；line_height 统一多行行高", color="info", font_size=12),
+            SizedBox(height=15),
+            Text(text="这是一段用于演示省略号截断的很长文本，超出宽度后会在末尾显示省略号。", max_width=220, ellipsis=True),
+            SizedBox(height=15),
+            Text(
+                text="这是一段用于演示行高控制的多行文本。通过 line_height 显式指定行高，"
+                     "可以让多行正文的节奏保持一致，便于与相邻组件对齐。",
+                max_width=360,
+                wrap=True,
+                line_height=28,
+            ),
+            SizedBox(height=30),
             # ========== 底部说明 ==========
             Divider(),
             SizedBox(height=15),
             Text(text="💡 完整功能说明:", color="info", strong=True, font_size=12),
             SizedBox(height=8),
-            Text(text="• 类型：6种预设颜色（default/primary/success/warning/error/info）", font_size=12),
-            Text(text="• 尺寸：3种标准尺寸（small/default/large）+ 自定义font_size", font_size=12),
-            Text(text="• 样式：bold参数控制粗体，type参数控制颜色", font_size=12),
+            Text(text="• 类型：TextType 四种语义（secondary/success/warning/danger），默认无类型为正文", font_size=12),
+            Text(text="• 颜色：color 参数支持 primary/info/success/warning/danger 或自定义 Color", font_size=12),
+            Text(text="• 尺寸：3种标准尺寸（small/medium/large）+ 自定义font_size", font_size=12),
+            Text(text="• 样式：strong参数控制粗体；type控制语义色，color控制颜色", font_size=12),
             Text(text="• 换行：wrap=True启用自动换行，max_width控制换行宽度", font_size=12),
+            Text(text="• 省略：ellipsis=True在有限宽度下单行截断并显示 …", font_size=12),
+            Text(text="• 行高：line_height显式指定多行文本行高", font_size=12),
             Text(text="• 换行符：使用\\n手动换行，连续\\n创建空行", font_size=12),
             Text(text="• 选择：selectable=True启用选择（默认），左键拖拽选择", font_size=12),
             Text(text="• 复制：右键点击 或 Ctrl+C 复制选中文本到剪贴板", font_size=12),
@@ -238,7 +274,7 @@ def create_demo_window():
 
     # 创建窗口
     window = Window(
-        title="Text 组件完整功能演示", width=950, height=900, child=ListView(child=content, scrollbar_mode="thumb_only")
+        title="Text 组件完整功能演示", width=950, height=1000, child=ListView(child=content, scrollbar_mode="thumb_only")
     )
 
     return window
@@ -250,11 +286,13 @@ if __name__ == "__main__":
     print("=" * 60)
     print()
     print("功能特性：")
-    print("  * 6种文本类型（default, primary, success, warning, error, info）")
-    print("  * 3种文本尺寸（small, default, large）")
-    print("  * 粗体/常规文本切换")
+    print("  * TextType 四种语义（secondary, success, warning, danger）+ 默认正文")
+    print("  * color 自定义颜色（primary, info, success, warning, danger, Color）")
+    print("  * 3种文本尺寸（small, medium, large）")
+    print("  * 粗体/常规文本切换（strong）")
     print("  * 自定义字体大小（font_size参数）")
     print("  * 自动换行（wrap + max_width）")
+    print("  * 省略号截断（ellipsis）与行高控制（line_height）")
     print("  * 手动换行符（\\n）支持")
     print("  * 空行支持（连续\\n）")
     print("  * 文本选择与复制功能")

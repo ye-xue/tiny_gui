@@ -82,6 +82,24 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            Text(text="6  状态点（status）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="无子组件时显示状态点 + 文本：success / processing / default / error / warning", color="info", font_size=12),
+            SizedBox(height=15),
+            HBox(
+                children=[
+                    Badge(status="success", text="成功"),
+                    SizedBox(width=24),
+                    Badge(status="processing", text="进行中"),
+                    SizedBox(width=24),
+                    Badge(status="default", text="默认"),
+                    SizedBox(width=24),
+                    Badge(status="error", text="错误"),
+                    SizedBox(width=24),
+                    Badge(status="warning", text="警告"),
+                ]
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -89,7 +107,7 @@ def create_demo_window():
     window = Window(
         title="Badge 徽标组件完整演示",
         width=800,
-        height=600,
+        height=750,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -108,6 +126,7 @@ if __name__ == "__main__":
     print("  3. 小红点模式 - 仅显示小圆点")
     print("  4. 隐藏徽标 - 控制显示隐藏")
     print("  5. 自定义颜色 - 徽标背景色")
+    print("  6. 状态点 - Badge.status + text")
     print()
     print("=" * 70)
     print()

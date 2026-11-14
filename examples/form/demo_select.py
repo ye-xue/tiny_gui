@@ -99,7 +99,7 @@ def create_demo_window():
                     SizedBox(height=10),
                     HBox(
                         children=[
-                            Text(text="Default:"),
+                            Text(text="Medium:"),
                             SizedBox(width=10),
                             Select(options=[{"label": '默认尺寸', "value": '默认尺寸'}]),
                         ]
@@ -318,13 +318,17 @@ if __name__ == "__main__":
     print("  3. 禁用选项")
     print("  4. 不同尺寸")
     print("  5. 实际应用场景")
-    print("  6. 可搜索过滤（filterable）")
+    print("  6. 可搜索过滤（show_search=True）")
     print("  7. 禁用状态 - disabled=True 整体禁用")
     print("  8. 长列表滚动选择 - 滚动条 / 滚轮 / 键盘上下键")
     print("  9. 长文本选项 - 省略号截断 + 悬停显示完整文本")
     print(" 10. 多选 mode=multiple - 标签展示 / 退格删除 / max_tag_count")
     print(" 11. 标签模式 mode=tags - 搜索并回车创建标签")
     print(" 12. 单选清空 allow_clear")
+    print(" 13. 选项分组（嵌套 options）")
+    print(" 14. 远程搜索 on_search（250ms 防抖）")
+    print(" 15. 自定义选项渲染 option_render")
+    print(" 16. 受控 open（open / on_open_change）")
     print()
     print("=" * 70)
     print()

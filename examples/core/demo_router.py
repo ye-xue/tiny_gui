@@ -565,7 +565,7 @@ def create_app():
     print("\n提示：")
     print("- 点击按钮体验各种路由功能")
     print("- 查看控制台输出的路由日志")
-    print("- 尝试浏览器的前进/后退按钮（如果支持）")
+    print("- 使用 router.back() 返回上一页，查看历史记录管理")
     print("=" * 60)
 
     return window

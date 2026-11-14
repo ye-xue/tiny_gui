@@ -64,7 +64,7 @@ def create_demo_window():
                     Text(text="Small (size=small)", font_size=12),
                     Progress(percent=50, size="small"),
                     SizedBox(height=10),
-                    Text(text="Default（默认档）", font_size=12),
+                    Text(text="Medium（默认档）", font_size=12),
                     Progress(percent=50),
                     SizedBox(height=10),
                     Text(text="Large (size=large)", font_size=12),
@@ -95,7 +95,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="5  环形进度条", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="circle=True 切换为环形模式", color="info", font_size=12),
+            Text(text="type=\"circle\" 切换为环形模式", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
@@ -144,6 +144,19 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            Text(text="8  indeterminate 不确定进度", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="indeterminate=True 循环动画表示进行中（仅线性模式）", color="info", font_size=12),
+            SizedBox(height=15),
+            VBox(
+                children=[
+                    Progress(indeterminate=True, show_info=False),
+                    SizedBox(height=10),
+                    Progress(indeterminate=True, show_info=False, size="large"),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -151,7 +164,7 @@ def create_demo_window():
     window = Window(
         title="Progress 进度条组件完整演示",
         width=800,
-        height=1100,
+        height=1250,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -172,6 +185,7 @@ if __name__ == "__main__":
     print("  5. 环形进度条")
     print("  6. 环形进度条 - 尺寸和颜色")
     print("  7. Dashboard 与 format 自定义文案")
+    print("  8. indeterminate 不确定进度")
     print()
     print("=" * 70)
     print()

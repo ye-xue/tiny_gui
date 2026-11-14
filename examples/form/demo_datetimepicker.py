@@ -67,7 +67,7 @@ def create_demo_window():
                     SizedBox(height=10),
                     HBox(
                         children=[
-                            Text(text="Default:"),
+                            Text(text="Medium:"),
                             SizedBox(width=10),
                             DateTimePicker(value="2024-06-15 09:00:00"),
                         ]
@@ -141,7 +141,7 @@ if __name__ == "__main__":
     print("  1. 基础日期时间选择 - 日历 + 时间列")
     print("  2. 带默认值的日期时间选择")
     print("  3. 格式定制 - 不显示秒 / 12 小时制")
-    print("  4. 不同尺寸 - small/default/large")
+    print("  4. 不同尺寸 - small/medium/large")
     print("  5. 实际应用场景")
     print("  6. 禁用状态 - 不可打开面板")
     print()

@@ -167,6 +167,6 @@ if __name__ == "__main__":
     print("演示内容：")
     print("  1. 垂直表单：必填 / 正则 / 长度 / 跨字段校验")
     print("  2. 水平布局：label_col / wrapper_col 栅格与 validate_status")
-    print("  3. 值收集、resetFields、submit 回调")
+    print("  3. 表单实例 API：值收集、reset_fields、submit 回调（在上方表单内演示）")
     print("=" * 70)
     create_demo_window().run()

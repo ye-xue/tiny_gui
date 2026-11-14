@@ -6,7 +6,7 @@ Wrap 自动换行布局完整演示
 演示内容：
 1. 基础换行 - 子组件超出宽度自动换行
 2. spacing / run_spacing - 水平与垂直间距
-3. 主轴对齐 - alignment (start/center/end/spaceBetween/spaceEvenly)
+3. 主轴对齐 - alignment (start/center/end/spaceBetween/spaceAround/spaceEvenly)
 4. 交叉轴对齐 - cross_axis_align (start/center/end)
 5. Flexible / Expanded - 弹性子组件按比例分配空间
 6. 混合布局 - 固定宽度 + 弹性宽度子项

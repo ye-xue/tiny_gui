@@ -103,7 +103,7 @@ def create_demo_window():
                     Text(text="Small (size=small)"),
                     Slider(min=0, max=100, value=50, size="small"),
                     SizedBox(height=15),
-                    Text(text="Default（默认档）"),
+                    Text(text="Medium（默认档）"),
                     Slider(min=0, max=100, value=50),
                     SizedBox(height=15),
                     Text(text="Large (size=large)"),
@@ -115,7 +115,7 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="4  区间双滑块 + 刻度标记", font_size=18, strong=True),
+            Text(text="6  区间双滑块 + 刻度标记", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="range=True 使用 (start, end) 值；marks 显示刻度与标签", color="info", font_size=12),
             SizedBox(height=15),
@@ -159,6 +159,7 @@ if __name__ == "__main__":
     print("  3. 带步长的滑块")
     print("  4. 禁用状态")
     print("  5. 不同尺寸")
+    print("  6. 区间双滑块 + 刻度标记 - range / marks")
     print()
     print("=" * 70)
     print()

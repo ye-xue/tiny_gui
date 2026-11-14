@@ -90,7 +90,7 @@ def create_demo_window():
                     Text(text="Small (size=small)"),
                     Rate(value=3, size="small"),
                     SizedBox(height=15),
-                    Text(text="Default（默认档）"),
+                    Text(text="Medium（默认档）"),
                     Rate(value=3),
                     SizedBox(height=15),
                     Text(text="Large (size=large)"),

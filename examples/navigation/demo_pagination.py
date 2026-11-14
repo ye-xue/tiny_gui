@@ -49,7 +49,7 @@ def create_demo_window():
                     SizedBox(height=8),
                     Pagination(total=100, page_size=10, size="small"),
                     SizedBox(height=15),
-                    Text(text="Default（默认档）"),
+                    Text(text="Medium（默认档）"),
                     SizedBox(height=8),
                     Pagination(total=100, page_size=10),
                     SizedBox(height=15),
@@ -112,6 +112,8 @@ if __name__ == "__main__":
     print("  3. 当前页码高亮")
     print("  4. 不显示总条数")
     print("  5. 不同尺寸")
+    print("  6. 每页条数 + 快速跳页 - show_size_changer / quick_jumper")
+    print("  7. 简洁模式 / 禁用 - simple / disabled")
     print()
     print("=" * 70)
     print()

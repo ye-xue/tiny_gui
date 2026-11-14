@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Notification 通知提醒框组件完整功能演示
-展示四种类型、标题描述、自动关闭，以及 window.notification.notify 服务式创建等效果
+展示四种类型、标题描述、自动关闭，以及 window.notification.open/success/info/warning/error 服务式创建等效果
 """
 
 from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window

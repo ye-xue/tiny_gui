@@ -57,7 +57,7 @@ def create_demo_window():
 
         run_in_background(
             fn=lambda: time.sleep(2),
-            on_complete=lambda _: msg.close(msg_id),
+            on_complete=lambda _: msg.destroy(msg_id),
         )
 
     content = VBox(
@@ -148,7 +148,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="6  代码手动关闭消息", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 show() 返回的 msg_id 调用 close() / close_message() 手动关闭；on_close 在移除后回调", color="info", font_size=12),
+            Text(text="通过 open() 返回的 msg_id 调用 destroy(msg_id) 手动关闭；on_close 在移除后回调", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
@@ -194,7 +194,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="7  请求态：Message.loading + key 原地更新", font_size=18, strong=True),
+            Text(text="8  请求态：window.message.loading + key 原地更新", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="loading() 返回的条目用 key 更新为 success/error（不新增条目）；按钮 loading 期间禁用点击", color="info", font_size=12),
             SizedBox(height=15),
@@ -242,9 +242,9 @@ if __name__ == "__main__":
     print("  3. 自定义时长 - 每条消息独立设置销毁时间")
     print("  4. 带关闭按钮 - closable=True 显示独立关闭按钮")
     print("  5. 自定义时长 + 关闭按钮 - 同时使用两个特性")
-    print("  6. 代码手动关闭 - 通过 close() / close_message(msg_id) 手动关闭")
+    print("  6. 代码手动关闭 - 通过 destroy(msg_id) 手动关闭")
     print("  7. 超长文本与换行 - 支持 \\n 换行和自动换行")
-    print("  8. 请求态 - Message.loading + key 更新为 success/error，Button.loading 防重复提交")
+    print("  8. 请求态 - window.message.loading + key 更新为 success/error，Button.loading 防重复提交")
     print()
     print("=" * 70)
     print()

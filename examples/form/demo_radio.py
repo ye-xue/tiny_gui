@@ -58,7 +58,7 @@ def create_demo_window():
                         children=[
                             Radio(text="小字号 (Small)", value="s", font_size=12),
                             SizedBox(height=5),
-                            Radio(text="默认字号 (Default)", value="d"),
+                            Radio(text="默认字号", value="d"),
                             SizedBox(height=5),
                             Radio(text="大字号 (Large)", value="l", font_size=18),
                         ],
@@ -71,7 +71,7 @@ def create_demo_window():
                         children=[
                             Radio(text="小圆点 (Small)", value="ss", dot_size=12),
                             SizedBox(height=5),
-                            Radio(text="默认圆点 (Default)", value="dd"),
+                            Radio(text="默认圆点", value="dd"),
                             SizedBox(height=5),
                             Radio(text="大圆点 (Large)", value="ll", dot_size=24),
                         ],
@@ -84,7 +84,7 @@ def create_demo_window():
                         children=[
                             Radio(text="迷你组合 (Mini)", value="mini", font_size=12, dot_size=10),
                             SizedBox(height=5),
-                            Radio(text="默认组合 (Default)", value="def"),
+                            Radio(text="默认组合", value="def"),
                             SizedBox(height=5),
                             Radio(text="超大组合 (Large)", value="big", font_size=20, dot_size=28),
                         ],
@@ -111,7 +111,7 @@ def create_demo_window():
                         children=[
                             Radio(text="Small (size=small)", value="sz_s", size="small"),
                             SizedBox(height=5),
-                            Radio(text="Default（默认档）", value="sz_d"),
+                            Radio(text="Medium（默认档）", value="sz_d"),
                             SizedBox(height=5),
                             Radio(text="Large (size=large)", value="sz_l", size=ComponentSize.LARGE),
                         ],

@@ -281,7 +281,7 @@ def create_demo_window():
                     SizedBox(height=20),
                     Text(text="观察控制台输出，查看生命周期调用", font_size=12, color="info"),
                     SizedBox(height=5),
-                    Text(text="关闭窗口时会自动调用所有组件的 cleanup()", font_size=12, color="info"),
+                    Text(text="关闭窗口时会卸载组件树并触发所有组件的 on_unmount", font_size=12, color="info"),
                 ],
                 padding=30,
             )

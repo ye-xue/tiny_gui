@@ -82,13 +82,13 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="5  不同尺寸（size 参数）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="数值 size 为像素尺寸（具体值优先）；size 三档由主题 token 驱动（avatar_size 24/40/56）", color="info", font_size=12),
+            Text(text="数值 size 为像素尺寸（具体值优先）；size 三档由主题 token 驱动（avatar_size 24/32/40）", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
                     Avatar(text="S", size="small"),
                     SizedBox(width=15),
-                    Avatar(text="D"),
+                    Avatar(text="M"),
                     SizedBox(width=15),
                     Avatar(text="L", size=ComponentSize.LARGE),
                     SizedBox(width=15),
@@ -139,10 +139,11 @@ if __name__ == "__main__":
     print()
     print("演示内容：")
     print("  1. 基础文字头像 - 显示文字首字")
-    print("  2. 头像尺寸 - 三种标准尺寸")
-    print("  3. 方形头像 - 非圆形模式")
+    print("  2. 头像尺寸 - 数值 size（像素尺寸）")
+    print("  3. 方形头像 - shape=square")
     print("  4. 自定义颜色 - 背景色和文字颜色")
-    print("  5. 组合展示 - 不同样式组合")
+    print("  5. 不同尺寸 - size 三档（small/medium/large）")
+    print("  6. 组合展示 - 不同样式组合")
     print()
     print("=" * 70)
     print()

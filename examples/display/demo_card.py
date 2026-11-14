@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Card 卡片组件完整功能演示
-展示标题、副标题、阴影、自定义内容等效果
+展示标题、副标题、外观变体、自定义内容等效果
 """
 
 from tiny_gui.core import Color
@@ -14,7 +14,7 @@ def create_demo_window():
         children=[
             Text(text="Card 卡片组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示标题、阴影、自定义内容等效果", color="info", font_size=14),
+            Text(text="展示标题、副标题、外观变体、自定义内容等效果", color="info", font_size=14),
             SizedBox(height=30),
             Text(text="1  基础卡片", font_size=18, strong=True),
             SizedBox(height=10),
@@ -27,7 +27,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="2  带副标题的卡片", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 sub_header 添加副标题", color="info", font_size=12),
+            Text(text="通过 subtitle 添加副标题", color="info", font_size=12),
             SizedBox(height=15),
             Card(
                 title="用户信息",
@@ -163,9 +163,10 @@ if __name__ == "__main__":
     print()
     print("演示内容：")
     print("  1. 基础卡片 - 标题和内容")
-    print("  2. 带副标题的卡片")
-    print("  3. 无阴影卡片")
+    print("  2. 带副标题的卡片 - subtitle")
+    print("  3. 卡片外观 - variant=outlined / borderless")
     print("  4. 卡片内容区域 - 放置任意组件")
+    print("  5. 封面 / extra / actions / hoverable / loading")
     print()
     print("=" * 70)
     print()

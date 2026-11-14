@@ -49,7 +49,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="4  垂直分割线", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="direction=VERTICAL 在 HBox 中使用", color="info", font_size=12),
+            Text(text="orientation=VERTICAL 在 HBox 中使用", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,
@@ -70,7 +70,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="5  垂直分割线带文字", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="垂直分割线支持 text 参数，文字竖直排列", color="info", font_size=12),
+            Text(text="垂直分割线支持 title 参数，文字竖直排列", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,

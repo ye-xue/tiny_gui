@@ -99,7 +99,7 @@ def create_demo_window():
                         children=[
                             Switch(checked=True),
                             SizedBox(width=15),
-                            Text(text="Default"),
+                            Text(text="Medium"),
                         ]
                     ),
                     SizedBox(height=15),

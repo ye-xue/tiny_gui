@@ -11,8 +11,8 @@
 6. 内存图标（无需 .ico 文件）
 
 用法：
-  python demo_system_tray.py              # 正常启动，显示窗口
-  python demo_system_tray.py --minimized  # 启动后最小化到托盘
+  python demo_system.py              # 正常启动，显示窗口
+  python demo_system.py --minimized  # 启动后最小化到托盘
 """
 
 import sys

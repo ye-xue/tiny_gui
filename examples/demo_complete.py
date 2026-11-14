@@ -119,7 +119,7 @@ class HomePage(VBox):
                                     SizedBox(width=12),
                                     Expanded(
                                         child=self._feature_card(
-                                            BgColors(size=15), "主题系统", "亮色/暗色", "设计令牌 + Element Plus 风格"
+                                            BgColors(size=15), "主题系统", "亮色/暗色", "设计令牌 + Ant Design 风格"
                                         )
                                     ),
                                     SizedBox(width=12),
@@ -1365,10 +1365,10 @@ class AboutPage(VBox):
                                     children=[
                                         Text(text="Tiny GUI", font_size=20, strong=True, color="primary"),
                                         SizedBox(height=6),
-                                        Text(text="版本 v0.2.0", font_size=14),
+                                        Text(text="版本 v0.13.0", font_size=14),
                                         SizedBox(height=6),
-                                        Text(text="基于 ctypes 的 Windows 原生 GUI 框架，"
-                                            "提供 Element Plus 风格 + Flutter 风格的现代化组件系统。", font_size=14, color="info"),
+                                        Text(text="基于 Python + Windows 原生后端的 GUI 框架，"
+                                            "提供 Ant Design v6 主题与 Flutter 约束布局内核。", font_size=14, color="info"),
                                     ],
                                     padding=16,
                                 ),
@@ -1402,9 +1402,15 @@ class AboutPage(VBox):
                                                 ),
                                                 TimelineItem(
                                                     title="v0.3.0",
-                                                    content="表单组件完善、动画系统（规划中）",
+                                                    content="表单组件完善、动画系统",
                                                     timestamp="2025 Q4",
                                                     type="info",
+                                                ),
+                                                TimelineItem(
+                                                    title="v0.13.0",
+                                                    content="Ant Design 6 公共 API 收口、App 多窗口运行时",
+                                                    timestamp="2026 Q4",
+                                                    type="success",
                                                 ),
                                             ],
                                         ),

@@ -102,7 +102,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="3  多个子组件", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="Show 可以同时控制多个子组件的显示/隐藏", color="info", font_size=12),
+            Text(text="用 VBox/HBox 包裹后，Show 可同时控制多个子组件的显示/隐藏", color="info", font_size=12),
             SizedBox(height=15),
             Button(
                 text=btn_show_details,

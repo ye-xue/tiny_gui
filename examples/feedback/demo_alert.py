@@ -5,7 +5,7 @@ Alert 警告横幅组件完整功能演示
 展示成功/警告/危险/信息四种类型、标题描述、可关闭等效果
 """
 
-from tiny_gui.ui import Alert, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Alert, Button, ListView, SizedBox, Text, VBox, Window
 
 
 def create_demo_window():
@@ -50,7 +50,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="3  仅标题的警告", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="不设置 message 仅显示标题", color="info", font_size=12),
+            Text(text="不设置 description 仅显示标题", color="info", font_size=12),
             SizedBox(height=15),
             VBox(
                 children=[
@@ -70,6 +70,24 @@ def create_demo_window():
             SizedBox(height=10),
             Alert(title="居中警告信息", description="请谨慎操作", type="warning", center=True),
             SizedBox(height=30),
+            Text(text="5  图标 / 横幅 / 操作", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="show_icon 显示类型图标；banner 铺满宽度；action 放右侧操作组件", color="info", font_size=12),
+            SizedBox(height=15),
+            VBox(
+                children=[
+                    Alert(title="带图标的提示", description="show_icon=True 显示类型图标", type="info", show_icon=True),
+                    Alert(title="横幅模式", description="banner=True 无圆角、铺满宽度", type="warning", banner=True),
+                    Alert(
+                        title="带操作的提示",
+                        description="action 在右侧放置操作组件",
+                        type="success",
+                        action=Button(text="查看", variant="text", size="small"),
+                    ),
+                ],
+                spacing=20,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -77,7 +95,7 @@ def create_demo_window():
     window = Window(
         title="Alert 警告横幅组件完整演示",
         width=800,
-        height=900,
+        height=1100,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -95,6 +113,7 @@ if __name__ == "__main__":
     print("  2. 可关闭的警告")
     print("  3. 仅标题的警告")
     print("  4. 居中显示")
+    print("  5. 图标 / 横幅 / 操作 - show_icon / banner / action")
     print()
     print("=" * 70)
     print()

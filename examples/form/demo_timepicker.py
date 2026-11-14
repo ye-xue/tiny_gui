@@ -73,7 +73,7 @@ def create_demo_window():
                     SizedBox(height=10),
                     HBox(
                         children=[
-                            Text(text="Default:"),
+                            Text(text="Medium:"),
                             SizedBox(width=10),
                             TimePicker(value="08:00:00"),
                         ]
@@ -152,7 +152,7 @@ if __name__ == "__main__":
     print("  2. 带默认值的时间选择")
     print("  3. 仅时分 / 12 小时制")
     print("  4. 步长（hour_step / minute_step）")
-    print("  5. 不同尺寸 - small/default/large")
+    print("  5. 不同尺寸 - small/medium/large")
     print("  6. 实际应用场景")
     print("  7. 禁用状态 - 不可打开面板")
     print()

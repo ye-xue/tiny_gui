@@ -1168,6 +1168,9 @@ if __name__ == "__main__":
     print("  14. loading 遮罩")
     print("     - 半透明遮罩 + 呼吸指示器，分页栏保持可交互")
     print()
+    print("  15. 展开行 + 行样式 + 右侧冻结 + size")
+    print("     - 展开行 / row_class_name / 右侧冻结列 / size=small")
+    print()
     print("=" * 60)
 
     window = create_demo_window()

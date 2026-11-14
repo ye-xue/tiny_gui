@@ -256,7 +256,7 @@ def create_demo_window():
                         ),
                     ),
                     SizedBox(height=5),
-                    Text(text="spacing=10（默认间距）", font_size=12),
+                    Text(text="spacing=10（常用间距）", font_size=12),
                     SizedBox(height=5),
                     Container(
                         padding=10,
@@ -315,7 +315,7 @@ def create_demo_window():
                         ),
                     ),
                     SizedBox(height=5),
-                    Text(text="padding=10（默认内边距）", font_size=12),
+                    Text(text="padding=10（常用内边距）", font_size=12),
                     SizedBox(height=5),
                     Container(
                         color=Color.from_hex("#E8E8E8"),

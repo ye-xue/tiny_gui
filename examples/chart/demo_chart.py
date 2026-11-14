@@ -37,7 +37,7 @@ def demo():
             # ========== 标题 ==========
             Text(text="Chart 参数演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="覆盖全部 23 个构造参数 + datasets 子参数", color="info", font_size=12),
+            Text(text="覆盖全部 25 个构造参数 + datasets 子参数", color="info", font_size=12),
             SizedBox(height=30),
             # ========== 1. type: 8 种图表类型 ==========
             Text(text="1. type — 8 种图表类型", **SECTION),
@@ -1048,7 +1048,7 @@ def demo():
 
 def create_demo_window():
     window = Window(
-        title="Chart 参数演示 — 覆盖全部 24 个构造参数",
+        title="Chart 参数演示 — 覆盖全部 25 个构造参数",
         width=1000,
         height=2000,
         children=[ListView(padding=20, child=demo())],
@@ -1058,7 +1058,7 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("Chart 参数演示 — 全部 24 个构造参数覆盖")
+    print("Chart 参数演示 — 全部 25 个构造参数覆盖")
     print("=" * 70)
     print()
     print("参数列表:")

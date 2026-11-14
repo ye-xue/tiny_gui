@@ -51,7 +51,7 @@ def create_demo_window():
                 children=[
                     Checkbox(text="Small (size=small)", checked=True, size="small"),
                     SizedBox(height=8),
-                    Checkbox(text="Default（默认档）", checked=True),
+                    Checkbox(text="Medium（默认档）", checked=True),
                     SizedBox(height=8),
                     Checkbox(text="Large (size=large)", checked=True, size=ComponentSize.LARGE),
                     SizedBox(height=8),

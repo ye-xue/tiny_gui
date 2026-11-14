@@ -97,7 +97,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="1  四个方向", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 position 控制弹出方向，悬停延迟显示", color="info", font_size=12),
+            Text(text="通过 placement 控制弹出方向，悬停延迟显示", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
@@ -258,7 +258,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="5  四个方向", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 position 控制弹出方向，默认 click 触发", color="info", font_size=12),
+            Text(text="通过 placement 控制弹出方向，默认 click 触发", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
@@ -412,6 +412,7 @@ if __name__ == "__main__":
     print("  5. 四个方向 - top/bottom/left/right")
     print("  6. 悬停触发 vs 点击触发")
     print("  7. 应用场景 - 帮助 / 操作确认")
+    print("  8. 组件内容与 focus / click 触发")
     print()
     print("=" * 70)
     print()

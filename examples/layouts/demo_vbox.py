@@ -418,7 +418,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="5  主轴尺寸策略 (main_axis_size)", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="main_axis_size 控制Column在垂直方向是否占满可用空间", color="info", font_size=12),
+            Text(text="main_axis_size 控制 VBox 在垂直方向是否占满可用空间", color="info", font_size=12),
             SizedBox(height=15),
             VBox(
                 children=[

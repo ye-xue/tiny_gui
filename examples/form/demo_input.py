@@ -198,7 +198,7 @@ def create_demo_window():
                 children=[
                     Input(placeholder="Small 尺寸输入框", size="small"),
                     SizedBox(height=10),
-                    Input(placeholder="Default 尺寸输入框"),
+                    Input(placeholder="Medium 尺寸输入框"),
                     SizedBox(height=10),
                     Input(placeholder="Large 尺寸输入框", size=ComponentSize.LARGE),
                     SizedBox(height=10),
@@ -379,10 +379,15 @@ if __name__ == "__main__":
     print("  11. 最大显示行数 - auto_size max_rows 限制")
     print("  12. 最小显示行数 - auto_size min_rows 设置")
     print("  13. 可拖动调整高度 - resizable")
-    print("  14. 不同尺寸的输入框 - 高度可调")
+    print("  14. 不同尺寸的输入框 - small/medium/large")
     print("  15. 自定义样式的输入框 - 自定义内边距和圆角")
     print("  16. 禁用输入框 - disabled=True 无法编辑")
     print("  17. 实际应用场景 - 登录表单、搜索框等")
+    print("  18. 编辑增强 - 撤销重做 / 按词移动")
+    print("  19. 字数统计 + 清空回调 - show_word_limit / on_clear")
+    print("  20. 自动高度 - auto_size min_rows / max_rows")
+    print("  21. 前缀 / 后缀组件 - prefix / suffix")
+    print("  22. 附加区 - addon_before / addon_after")
     print()
     print("交互说明：")
     print("  - 点击输入框获得焦点并输入文本")

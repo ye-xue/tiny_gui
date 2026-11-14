@@ -345,7 +345,7 @@ def create_demo_window():
                 children=[
                     Button(color='success', variant='solid', text="message.success", on_click=show_service_message),
                     SizedBox(width=10),
-                    Button(text="notification.notify", on_click=show_service_notification),
+                    Button(text="notification.open", on_click=show_service_notification),
                 ]
             ),
             SizedBox(height=10),

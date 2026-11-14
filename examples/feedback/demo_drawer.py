@@ -120,7 +120,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="1  四个方向", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 direction 控制滑出方向", color="info", font_size=12),
+            Text(text="通过 placement 控制滑出方向（left / right / top / bottom）", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[

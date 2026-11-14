@@ -90,7 +90,7 @@ def create_demo_window():
                         size="small",
                     ),
                     SizedBox(height=15),
-                    Text(text="Default（默认档）"),
+                    Text(text="Medium（默认档）"),
                     SizedBox(height=8),
                     Tabs(
                         items=[

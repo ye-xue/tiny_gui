@@ -77,7 +77,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="3  大数据量树", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="支持虚拟滚动，高效渲染大数据量", color="info", font_size=12),
+            Text(text="支持滚动浏览与展开折叠，适合较大规模的层级数据", color="info", font_size=12),
             SizedBox(height=15),
             Tree(
                 tree_data=[
@@ -181,8 +181,10 @@ if __name__ == "__main__":
     print("演示内容：")
     print("  1. 基础树形结构")
     print("  2. 带禁用节点的树")
-    print("  3. 大数据量树")
+    print("  3. 大数据量树 - 滚动浏览")
     print("  4. 文件目录结构示例")
+    print("  5. 勾选 + 搜索 - checkable / show_search")
+    print("  6. 异步加载 - load_data")
     print()
     print("=" * 70)
     print()

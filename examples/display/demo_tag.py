@@ -2,10 +2,11 @@
 # -*- coding: utf-8 -*-
 """
 Tag 标签组件完整功能演示
-展示多种类型、尺寸、可关闭、自定义颜色等效果
+展示预设颜色、外观变体、尺寸、可关闭与组合场景
 """
 
-from tiny_gui.ui import ComponentSize, HBox, ListView, SizedBox, Tag, Text, VBox, Window
+from tiny_gui.core import Color
+from tiny_gui.ui import CheckableTag, ComponentSize, HBox, ListView, SizedBox, Tag, Text, VBox, Window
 
 
 def create_demo_window():
@@ -13,11 +14,11 @@ def create_demo_window():
         children=[
             Text(text="Tag 标签组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示多种类型、尺寸、可关闭、自定义颜色等效果", color="info", font_size=14),
+            Text(text="展示预设颜色、外观变体、尺寸、可关闭与组合场景", color="info", font_size=14),
             SizedBox(height=30),
-            Text(text="1  基础标签类型", font_size=18, strong=True),
+            Text(text="1  基础标签颜色", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="六种预设类型", color="info", font_size=12),
+            Text(text="六种预设颜色（通过 color 参数）：default / primary / success / warning / danger / info", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
@@ -35,15 +36,67 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  不同尺寸（size 参数）", font_size=18, strong=True),
+            Text(text="2  外观变体（variant）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="size 三档尺寸由主题 token 驱动（tag_height/font_size/padding_x）；具体值优先于 size", color="info", font_size=12),
+            Text(text="TagVariant 三种外观：filled（默认）/ outlined / solid", color="info", font_size=12),
+            SizedBox(height=15),
+            HBox(
+                children=[
+                    Tag(text="Filled", color="primary", variant="filled"),
+                    SizedBox(width=10),
+                    Tag(text="Outlined", color="primary", variant="outlined"),
+                    SizedBox(width=10),
+                    Tag(text="Solid", color="primary", variant="solid"),
+                    SizedBox(width=10),
+                    Tag(text="Filled", color="danger", variant="filled"),
+                    SizedBox(width=10),
+                    Tag(text="Outlined", color="danger", variant="outlined"),
+                    SizedBox(width=10),
+                    Tag(text="Solid", color="danger", variant="solid"),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="3  可勾选标签（CheckableTag）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="checkable / checked 实现复选标签，点击切换选中态并触发 on_change", color="info", font_size=12),
+            SizedBox(height=15),
+            HBox(
+                children=[
+                    CheckableTag(text="React", checked=True),
+                    SizedBox(width=10),
+                    CheckableTag(text="Vue"),
+                    SizedBox(width=10),
+                    CheckableTag(text="Angular"),
+                    SizedBox(width=10),
+                    CheckableTag(text="Svelte", on_change=lambda checked: print(f"勾选: {checked}")),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="4  自定义颜色（Color / 十六进制）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="color 参数也接受 Color 对象或十六进制字符串", color="info", font_size=12),
+            SizedBox(height=15),
+            HBox(
+                children=[
+                    Tag(text="#FF5500", color=Color.from_hex("#FF5500")),
+                    SizedBox(width=10),
+                    Tag(text="#2DB7F5", color=Color.from_hex("#2DB7F5")),
+                    SizedBox(width=10),
+                    Tag(text="#87D068", color=Color.from_hex("#87D068")),
+                    SizedBox(width=10),
+                    Tag(text="#108EE9", color=Color.from_hex("#108EE9")),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="5  不同尺寸（size 参数）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="size 三档尺寸由主题 token 驱动（tag_height/font_size/padding_x），medium 为默认档；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
             HBox(
                 children=[
                     Tag(text="Small", color="primary", size="small"),
                     SizedBox(width=10),
-                    Tag(text="Default", color="primary"),
+                    Tag(text="Medium", color="primary"),
                     SizedBox(width=10),
                     Tag(text="Large", color="primary", size=ComponentSize.LARGE),
                     SizedBox(width=10),
@@ -52,7 +105,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="3  可关闭标签", font_size=18, strong=True),
+            Text(text="6  可关闭标签", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="closable=True 显示关闭按钮", color="info", font_size=12),
             SizedBox(height=15),
@@ -68,7 +121,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="4  标签组合场景", font_size=18, strong=True),
+            Text(text="7  标签组合场景", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="常见使用场景", color="info", font_size=12),
             SizedBox(height=15),
@@ -112,7 +165,7 @@ def create_demo_window():
     window = Window(
         title="Tag 标签组件完整演示",
         width=800,
-        height=700,
+        height=950,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -126,10 +179,13 @@ if __name__ == "__main__":
     print("=" * 70)
     print()
     print("演示内容：")
-    print("  1. 基础标签类型 - 六种预设类型")
-    print("  2. 不同尺寸 - Small/Default/Large")
-    print("  3. 可关闭标签")
-    print("  4. 标签组合场景")
+    print("  1. 基础标签颜色 - 六种预设语义颜色")
+    print("  2. 外观变体 - filled / outlined / solid")
+    print("  3. 可勾选标签 - CheckableTag")
+    print("  4. 自定义颜色 - Color / 十六进制")
+    print("  5. 不同尺寸 - Small/Medium/Large")
+    print("  6. 可关闭标签")
+    print("  7. 标签组合场景")
     print()
     print("=" * 70)
     print()

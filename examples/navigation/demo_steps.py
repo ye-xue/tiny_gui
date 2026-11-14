@@ -72,7 +72,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="3  垂直步骤条", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="direction=VERTICAL 垂直排列", color="info", font_size=12),
+            Text(text="orientation=VERTICAL 垂直排列", color="info", font_size=12),
             SizedBox(height=15),
             Steps(
                 items=[
