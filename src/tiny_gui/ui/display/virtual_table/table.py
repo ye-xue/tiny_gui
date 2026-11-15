@@ -30,6 +30,7 @@ from .data import (
     VirtualTablePaginationMixin,
     VirtualTableSortMixin,
 )
+from .data.tree_mixin import VirtualTableTreeMixin
 from .interaction import (
     VirtualTableEditMixin,
     VirtualTableEventsMixin,
@@ -47,6 +48,7 @@ from .row_selection import TableRowSelection
 
 class Table(
     ThemeCacheMixin,
+    VirtualTableTreeMixin,
     VirtualTableDataMixin,
     VirtualTableSortMixin,
     VirtualTableFilterMixin,
@@ -115,6 +117,13 @@ class Table(
         row_class_name: Optional[Callable[[Dict, int], Optional[Union[str, Dict]]]] = None,
         row_classes: Optional[Dict[str, Dict]] = None,
         on_row: Optional[Callable[[Dict, int], Optional[Dict[str, Callable]]]] = None,
+        children_column_name: str = "children",
+        default_expand_all_rows: bool = False,
+        default_expanded_row_keys: Optional[List[Any]] = None,
+        tree_expanded_row_keys: Optional[Set[Any]] = None,
+        on_tree_expand: Optional[Callable[[List[Any], Dict, bool], None]] = None,
+        indent_size: Optional[float] = None,
+        tree_expand_on_row_click: bool = False,
         **kwargs,
     ) -> None:
         """Initialize VirtualTable.
@@ -294,6 +303,23 @@ class Table(
 
         # 分页 / loading 状态必须早于数据初始化（_apply_filter 会重建分页切片）
         self._init_pagination_state()
+        # 树形数据状态必须早于数据初始化（首个 _apply_filter 就要能识别树形）
+        self._init_tree_state()
+        self._children_column_name = str(children_column_name)
+        self._default_expand_all_rows = bool(default_expand_all_rows)
+        self._default_expanded_row_keys = list(default_expanded_row_keys or [])
+        self._tree_expanded_row_keys_setting = (
+            set(tree_expanded_row_keys) if tree_expanded_row_keys is not None else None
+        )
+        self._tree_on_expand = on_tree_expand
+        if indent_size is not None and (
+            isinstance(indent_size, bool)
+            or not isinstance(indent_size, (int, float))
+            or indent_size < 0
+        ):
+            raise ValueError(f"Table.indent_size 必须是非负数值或 None，收到 {indent_size!r}")
+        self._tree_indent_size = None if indent_size is None else float(indent_size)
+        self._tree_expand_on_row_click = bool(tree_expand_on_row_click)
 
         # 数据初始化: data_source 优先（支持 Signal getter / 普通 list），
         # 其次 row_count + row_builder 懒构建模式

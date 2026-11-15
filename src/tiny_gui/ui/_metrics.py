@@ -57,6 +57,45 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "tooltip": ("padding_v", "padding_h"),
     "popover": ("padding_v", "padding_h"),
     "splitter": ("bar_size", "handle_size", "handle_thickness", "icon_size", "button_size"),
+    "skeleton": ("title_height", "row_height", "row_gap", "avatar_size", "block_radius"),
+    "descriptions": (
+        "padding_v",
+        "padding_h",
+        "title_font_size",
+        "label_font_size",
+        "content_font_size",
+        "row_gap",
+    ),
+    "statistic": ("title_font_size", "value_font_size", "suffix_font_size", "gap"),
+    "result": (
+        "icon_size",
+        "padding_v",
+        "padding_h",
+        "title_font_size",
+        "sub_title_font_size",
+        "gap",
+    ),
+    "segmented": ("height", "padding", "item_padding_x"),
+    "popconfirm": (
+        "padding_v",
+        "padding_h",
+        "min_width",
+        "max_width",
+        "button_gap",
+        "arrow_size",
+    ),
+    "cascader": (
+        "height",
+        "font_size",
+        "padding_x",
+        "padding_y",
+        "item_height",
+        "menu_width",
+        "max_height",
+        "checkbox_size",
+    ),
+    "tree_select": ("max_height", "panel_padding", "min_width"),
+    "table": ("tree_indent", "expand_icon_size", "expand_column_padding"),
 }
 
 # 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
@@ -149,6 +188,15 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Tooltip": "tooltip",
     "Popover": "popover",
     "Splitter": "splitter",
+    "Skeleton": "skeleton",
+    "Descriptions": "descriptions",
+    "Statistic": "statistic",
+    "Result": "result",
+    "Segmented": "segmented",
+    "Popconfirm": "popconfirm",
+    "Cascader": "cascader",
+    "TreeSelect": "tree_select",
+    "Table": "table",
 }
 
 # 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
@@ -193,7 +241,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
     }
 
-    return {
+    tables = {
         "control": control,
         "text": {
             small: {"font_size": theme.font_size_sm},
@@ -296,6 +344,237 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "tooltip": {medium: dict(_TOOLTIP_PADDING)},
         "popover": {medium: dict(_POPOVER_PADDING)},
         "splitter": {medium: dict(_SPLITTER_METRICS)},
+        "skeleton": {
+            medium: {
+                "title_height": 16,
+                "row_height": 16,
+                "row_gap": 8,
+                "avatar_size": 48,
+                "block_radius": theme.border_radius_sm,
+            }
+        },
+        "statistic": {
+            medium: {
+                "title_font_size": theme.font_size_sm,
+                "value_font_size": theme.font_size_xxl,
+                "suffix_font_size": theme.font_size_base,
+                "gap": theme.spacing_xxs,
+            }
+        },
+        "result": {
+            medium: {
+                "icon_size": 64,
+                "padding_v": 48,
+                "padding_h": 32,
+                "title_font_size": theme.font_size_xxl,
+                "sub_title_font_size": theme.font_size_base,
+                "gap": 12,
+            }
+        },
+        "segmented": {
+            small: {"height": 24, "padding": 2, "item_padding_x": 8},
+            medium: {"height": theme.height_default, "padding": 2, "item_padding_x": 11},
+            large: {"height": 40, "padding": 2, "item_padding_x": 14},
+        },
+        "popconfirm": {
+            medium: {
+                "padding_v": 12,
+                "padding_h": 16,
+                "min_width": 180,
+                "max_width": 320,
+                "button_gap": 8,
+                "arrow_size": 6,
+            }
+        },
+        "tree_select": {
+            medium: {"max_height": 320, "panel_padding": 4, "min_width": 200}
+        },
+        "table": {
+            medium: {
+                "tree_indent": 15,
+                "expand_icon_size": 12,
+                "expand_column_padding": 4,
+            }
+        },
+        "cascader": {
+            small: {
+                **control[small],
+                "item_height": _OPTION_HEIGHT[small],
+                "menu_width": 180,
+                "max_height": 320,
+                "checkbox_size": 16,
+            },
+            medium: {
+                **control[medium],
+                "item_height": _OPTION_HEIGHT[medium],
+                "menu_width": 180,
+                "max_height": 320,
+                "checkbox_size": 16,
+            },
+            large: {
+                **control[large],
+                "item_height": _OPTION_HEIGHT[large],
+                "menu_width": 180,
+                "max_height": 320,
+                "checkbox_size": 16,
+            },
+        },
+        "descriptions": {
+            small: {
+                "padding_v": 8,
+                "padding_h": 8,
+                "title_font_size": theme.font_size_base,
+                "label_font_size": theme.font_size_sm,
+                "content_font_size": theme.font_size_sm,
+                "row_gap": 0,
+            },
+            medium: {
+                "padding_v": 12,
+                "padding_h": 12,
+                "title_font_size": theme.font_size_lg,
+                "label_font_size": theme.font_size_base,
+                "content_font_size": theme.font_size_base,
+                "row_gap": 0,
+            },
+            large: {
+                "padding_v": 16,
+                "padding_h": 16,
+                "title_font_size": theme.font_size_xl,
+                "label_font_size": theme.font_size_lg,
+                "content_font_size": theme.font_size_lg,
+                "row_gap": 0,
+            },
+        },
+    }
+
+    if theme.compact:
+        _apply_compact_tables(tables, theme)
+    return tables
+
+
+def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
+    """AntD compactAlgorithm 的组件 metrics 映射（按 size map 收缩比例推导）。"""
+    small = _SMALL
+    medium = _MEDIUM
+    large = _LARGE
+    control_h = {
+        small: theme.height_small,
+        medium: theme.height_default,
+        large: theme.height_large,
+    }
+    tag_h = {small: 18, medium: 20, large: 24}
+    tabs_h = {small: 28, medium: 34, large: 40}
+
+    for size in (small, medium, large):
+        tables["tag"][size] = {**tables["tag"][size], "height": tag_h[size]}
+        tables["select"][size] = {
+            **tables["select"][size],
+            "item_height": control_h[size],
+        }
+        tables["picker"][size] = {
+            **tables["picker"][size],
+            "option_height": control_h[size],
+        }
+        tables["tabs"][size] = {
+            **tables["tabs"][size],
+            "tab_height": tabs_h[size],
+        }
+        tables["segmented"][size] = {
+            **tables["segmented"][size],
+            "height": control_h[size],
+        }
+        tables["cascader"][size] = {
+            **tables["cascader"][size],
+            "item_height": control_h[size],
+        }
+    tables["menu"] = {medium: {"item_height": 32}}
+    tables["context_menu"] = {
+        medium: {"item_height": 28, "padding_x": 10, "min_width": 140}
+    }
+    tables["tree"] = {medium: {"indent": 20}}
+    tables["transfer"] = {medium: {"header_height": 32, "item_height": 24}}
+    tables["tooltip"] = {medium: {"padding_v": 4, "padding_h": 6}}
+    tables["popover"] = {medium: {"padding_v": 10, "padding_h": 12}}
+    tables["alert"] = {medium: {"padding_v": 6, "padding_h": 10}}
+    tables["skeleton"] = {
+        medium: {
+            "title_height": 14,
+            "row_height": 14,
+            "row_gap": 6,
+            "avatar_size": 40,
+            "block_radius": theme.border_radius_sm,
+        }
+    }
+    tables["descriptions"] = {
+        small: {
+            "padding_v": 6,
+            "padding_h": 6,
+            "title_font_size": theme.font_size_sm,
+            "label_font_size": theme.font_size_xs,
+            "content_font_size": theme.font_size_xs,
+            "row_gap": 0,
+        },
+        medium: {
+            "padding_v": 8,
+            "padding_h": 8,
+            "title_font_size": theme.font_size_base,
+            "label_font_size": theme.font_size_sm,
+            "content_font_size": theme.font_size_sm,
+            "row_gap": 0,
+        },
+        large: {
+            "padding_v": 12,
+            "padding_h": 12,
+            "title_font_size": theme.font_size_lg,
+            "label_font_size": theme.font_size_base,
+            "content_font_size": theme.font_size_base,
+            "row_gap": 0,
+        },
+    }
+    tables["statistic"] = {
+        medium: {
+            "title_font_size": theme.font_size_xs,
+            "value_font_size": theme.font_size_xxl,
+            "suffix_font_size": theme.font_size_base,
+            "gap": theme.spacing_xxs,
+        }
+    }
+    tables["result"] = {
+        medium: {
+            "icon_size": 56,
+            "padding_v": 40,
+            "padding_h": 24,
+            "title_font_size": theme.font_size_xxl,
+            "sub_title_font_size": theme.font_size_base,
+            "gap": 10,
+        }
+    }
+    tables["segmented"] = {
+        small: {"height": control_h[small], "padding": 2, "item_padding_x": 7},
+        medium: {"height": control_h[medium], "padding": 2, "item_padding_x": 9},
+        large: {"height": control_h[large], "padding": 2, "item_padding_x": 12},
+    }
+    tables["popconfirm"] = {
+        medium: {
+            "padding_v": 10,
+            "padding_h": 12,
+            "min_width": 160,
+            "max_width": 300,
+            "button_gap": 6,
+            "arrow_size": 6,
+        }
+    }
+    tables["cascader"] = {
+        size: {
+            **tables["cascader"][size],
+            "menu_width": 160,
+            "max_height": 280,
+            "checkbox_size": 16,
+        }
+        for size in (small, medium, large)
+    }
+    tables["tree_select"] = {
+        medium: {"max_height": 280, "panel_padding": 4, "min_width": 180}
     }
 
 
@@ -486,6 +765,57 @@ def splitter_metrics() -> Dict[str, int]:
     return _table("splitter", "Splitter")[_MEDIUM]
 
 
+def skeleton_metrics() -> Dict[str, int]:
+    """Skeleton 默认：``title_height`` / ``row_height`` / ``row_gap`` / ``avatar_size`` /
+    ``block_radius``（无 size 档位）。"""
+    return _table("skeleton", "Skeleton")[_MEDIUM]
+
+
+def descriptions_metrics(size: ComponentSize) -> Dict[str, int]:
+    """Descriptions 三档：``padding_v`` / ``padding_h`` / ``title_font_size`` /
+    ``label_font_size`` / ``content_font_size`` / ``row_gap``。"""
+    return _table("descriptions", "Descriptions")[size]
+
+
+def statistic_metrics() -> Dict[str, int]:
+    """Statistic 默认：``title_font_size`` / ``value_font_size`` / ``suffix_font_size`` /
+    ``gap``（无 size 档位）。"""
+    return _table("statistic", "Statistic")[_MEDIUM]
+
+
+def result_metrics() -> Dict[str, int]:
+    """Result 默认：``icon_size`` / ``padding_v`` / ``padding_h`` / ``title_font_size`` /
+    ``sub_title_font_size`` / ``gap``（无 size 档位）。"""
+    return _table("result", "Result")[_MEDIUM]
+
+
+def segmented_metrics(size: ComponentSize) -> Dict[str, int]:
+    """Segmented 三档：``height`` / ``padding`` / ``item_padding_x``。"""
+    return _table("segmented", "Segmented")[size]
+
+
+def popconfirm_metrics() -> Dict[str, int]:
+    """Popconfirm 默认：``padding_v`` / ``padding_h`` / ``min_width`` / ``max_width`` /
+    ``button_gap`` / ``arrow_size``（无 size 档位）。"""
+    return _table("popconfirm", "Popconfirm")[_MEDIUM]
+
+
+def table_metrics() -> Dict[str, int]:
+    """Table 默认：``tree_indent`` / ``expand_icon_size`` / ``expand_column_padding``。"""
+    return _table("table", "Table")[_MEDIUM]
+
+
+def tree_select_metrics() -> Dict[str, int]:
+    """TreeSelect 默认：``max_height`` / ``panel_padding`` / ``min_width``（无 size 档位）。"""
+    return _table("tree_select", "TreeSelect")[_MEDIUM]
+
+
+def cascader_metrics(size: ComponentSize) -> Dict[str, int]:
+    """Cascader 三档：触发器 ``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` /
+    ``item_height``，面板 ``menu_width`` / ``max_height`` / ``checkbox_size``。"""
+    return _table("cascader", "Cascader")[size]
+
+
 __all__ = [
     "COMPONENT_METRICS_SCHEMA",
     "METRICS_SCHEMAS",
@@ -515,4 +845,13 @@ __all__ = [
     "tooltip_metrics",
     "popover_metrics",
     "splitter_metrics",
+    "skeleton_metrics",
+    "descriptions_metrics",
+    "statistic_metrics",
+    "result_metrics",
+    "segmented_metrics",
+    "popconfirm_metrics",
+    "cascader_metrics",
+    "tree_select_metrics",
+    "table_metrics",
 ]

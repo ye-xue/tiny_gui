@@ -200,3 +200,83 @@ self.size = size
 - 绑定管道：`src/tiny_gui/core/binding.py`、`ui/core.py` 的 `_wrap_property_setter`
 - 测试：`tests/ui/test_attributes.py`（descriptor 行为基线）、`tests/ui/test_metrics.py`、`tests/ui/test_semantic_colors.py`
 - 迁移参考样例：`ui/display/tag.py`、`ui/display/progress.py`、`ui/display/avatar.py`、`ui/display/divider.py`
+
+---
+
+## 🆕 0.15 新增组件 API 速查
+
+> 完整规则见 `GUIDE_implementation_patterns.md §25–§27`；示例见 `examples/` 对应 `demo_*.py`。
+
+### Skeleton（feedback/）
+
+| 参数 | 说明 |
+|:---|:---|
+| `active` | 脉冲动画（透明度 1.0 ↔ 0.4，1.4s 往返） |
+| `loading` / `child` | `False` 时渲染 child（无 child 不占位） |
+| `avatar` / `title` / `paragraph` | bool / dict / `SkeletonAvatarConfig` / `SkeletonTitleConfig` / `SkeletonParagraphConfig` |
+| `round` | 全圆角占位 |
+
+子组件：`SkeletonButton(active, block, size, shape)` / `SkeletonAvatar(active, size, shape)` /
+`SkeletonInput(active, size)` / `SkeletonImage(active)` / `SkeletonNode(child, active, width, height)`。
+
+### Descriptions（display/）
+
+`Descriptions(items, title, extra, bordered, column, size, layout, colon, label_style, content_style)`；
+`DescriptionsItem(key, label, children, span, label_style, content_style)`；`column` 支持 dict 断点
+（xs/sm/md/lg/xl）；属性名 `layout_mode`（构造参数 `layout`）。
+
+### Statistic / StatisticCountdown（display/）
+
+`Statistic(title, value, precision, prefix, suffix, formatter, group_separator, decimal_separator,
+value_color, value_font_size, loading)`；
+`StatisticCountdown(deadline, format, on_finish, title, prefix, suffix)`（deadline 为 Unix 秒或 datetime）。
+
+### Result（feedback/）
+
+`Result(status, title, sub_title, icon, extra, children)`；status：success / error / info / warning /
+403 / 404 / 500；`extra` 支持单组件或序列；属性 `content_children`（构造参数 `children`）。
+
+### Segmented（form/）
+
+`Segmented(options, value, on_change, block, size, disabled)`；
+`SegmentedOption(label, value, icon, disabled)`。
+
+### Popconfirm（feedback/）
+
+`Popconfirm(title, description, ok_text, cancel_text, ok_type, ok_button_props, cancel_button_props,
+show_cancel, icon, placement, trigger, open, on_open_change, on_confirm, on_cancel, confirm_loading, child)`；
+`on_confirm` 返回 awaitable 时自动 loading，成功后关闭。
+
+### Cascader（form/）
+
+`Cascader(options, value, on_change, change_on_select, display_render, allow_clear, show_search,
+filter_option, load_data, multiple, max_tag_count, expand_trigger, separator, placement, open,
+on_open_change, placeholder, size, status, field_names)`；`CascaderOption(value, label, children, disabled, is_leaf)`。
+
+### TreeSelect（form/）
+
+`TreeSelect(tree_data, value, on_change, multiple, checkable, default_expand_all, default_expanded_keys,
+expanded_keys, on_expand, show_search, load_data, allow_clear, max_tag_count, placeholder, size, status,
+disabled, open, on_open_change, placement)`。
+
+### FormList（form/）
+
+`FormList(name, builder, initial_value, rules, help, extra)`；`builder(fields, operations)`；
+行字段 `FormItem(name=field.name_path + ("field",), ...)`；
+operations：`add(initial_value, index)` / `remove(index)` / `move(from, to)` / `clear()`。
+
+### Table 树形数据行（display/virtual_table/）
+
+| 参数 | 说明 |
+|:---|:---|
+| `children_column_name` | 子节点字段（默认 `"children"`） |
+| `default_expand_all_rows` / `default_expanded_row_keys` | 初始展开 |
+| `tree_expanded_row_keys` | 受控展开 key（属性同名；避免与明细行 `expanded_row_keys` 冲突） |
+| `on_tree_expand(keys, record, expanded)` | 树展开回调 |
+| `indent_size` / `tree_expand_on_row_click` | 缩进（默认 metrics 15）/ 行点击展开 |
+| `row_selection={"check_strictly": False}` | 父子级联 + 半选 |
+
+### compact 主题
+
+`SeedTokens(compact=True)` + `Theme.compact`；字号 10/12/14/16，三档高度 21/28/35；
+`compact` 与 `is_dark` 正交；`overrides` 不允许修改 `compact`。

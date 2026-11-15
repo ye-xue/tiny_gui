@@ -5,7 +5,7 @@ Tree 树形控件组件
 
 import asyncio
 import inspect
-from typing import Any, Callable, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.background import run_in_background
@@ -21,6 +21,9 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode
 from .icons import Down, Right
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..layouts.scrollbar import Scrollbar
 
 
 class TreeNode:
@@ -49,6 +52,8 @@ class Tree(Component):
     _selected_keys: List[str]
     _expanded_keys: List[str]
     _search_value: str
+    _multiple: bool
+    scrollbar: Optional["Scrollbar"]
     scroll_offset: float
 
     @property
@@ -72,21 +77,37 @@ class Tree(Component):
 
         validate(roots)
         self._nodes = roots
-        self._selected_keys = [k for k in self._selected_keys if k in seen][:1]
+        kept = [k for k in self._selected_keys if k in seen]
+        self._selected_keys = kept if self._multiple else kept[:1]
         self._expanded_keys = [k for k in self._expanded_keys if k in seen]
         self.scroll_offset = 0
         self.request_layout()
 
     @property
+    def multiple(self) -> bool:
+        """多选模式：``selected_keys`` 允许任意长度，点击节点切换选中。"""
+        return self._multiple
+
+    @multiple.setter
+    def multiple(self, value: bool):
+        value = bool(value)
+        if self._multiple == value:
+            return
+        self._multiple = value
+        if not value and len(self._selected_keys) > 1:
+            self._selected_keys = self._selected_keys[:1]
+        self.request_repaint()
+
+    @property
     def selected_keys(self) -> List[str]:
-        """选中 key（最多 1 项）。"""
+        """选中 key（单选模式最多 1 项；``multiple=True`` 时允许多项）。"""
         return list(self._selected_keys)
 
     @selected_keys.setter
     def selected_keys(self, value: Optional[List[str]]):
         keys = list(dict.fromkeys(value or []))
-        if len(keys) > 1:
-            raise ValueError("Tree.selected_keys 最多只能包含 1 个 key")
+        if len(keys) > 1 and not self._multiple:
+            raise ValueError("Tree.selected_keys 最多只能包含 1 个 key（multiple=True 除外）")
         known = {node.key for node, _ in self._all_nodes()}
         unknown = [k for k in keys if k not in known]
         if unknown:
@@ -221,9 +242,13 @@ class Tree(Component):
         show_search: bool = False,
         search_value: str = "",
         load_data: Optional[Callable[[TreeNode], Any]] = None,
+        multiple: bool = False,
         **kwargs,
     ):
         super().__init__(**kwargs)
+
+        # multiple 需在 tree_data/selected_keys setter 之前就绪
+        self._multiple = bool(multiple)
 
         # scrollbar_mode setter 访问 self.scrollbar，setter 调用前初始化
         self.scrollbar = None
@@ -501,11 +526,20 @@ class Tree(Component):
             elif self._checkable and (arrow_x + 20) <= local_x < (arrow_x + 40):
                 self._toggle_check(node, event)
             else:
-                self._selected_keys = [node.key]
+                if self._multiple:
+                    if node.key in self._selected_keys:
+                        self._selected_keys = [k for k in self._selected_keys if k != node.key]
+                        selected = False
+                    else:
+                        self._selected_keys = self._selected_keys + [node.key]
+                        selected = True
+                else:
+                    self._selected_keys = [node.key]
+                    selected = True
                 if self._on_select is not None:
                     self._on_select(
                         list(self._selected_keys),
-                        {"node": node, "selected": True, "event": event},
+                        {"node": node, "selected": selected, "event": event},
                     )
                 self.request_repaint()
 

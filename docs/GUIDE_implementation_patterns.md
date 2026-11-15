@@ -465,11 +465,40 @@ SeedTokens(
 
 ### 6.6 排版令牌
 
-- 字号家族：`font_size_xs/sm/base/lg/xl`（10/12/14/16/18，由 `font_size_base` 派生）。
-  界面只用 5-6 档，**不要为单个页面发明一次性字号**（如 11px 低于最小档，禁止使用）。
-- 行高家族：`line_height_sm/base/lg/xl`（20/22/24/26，与字号配对，比例对齐 antd）。
+- 字号家族：`font_size_xs/sm/base/lg/xl/xxl`（10/12/14/16/18/24，由 `font_size_base` 派生）。
+  界面只用 5-6 档，**不要为单个页面发明一次性字号**（如 11px 低于最小档，禁止使用）；
+  `xxl` 用于 Statistic 值、Result 标题等大数字 / 大标题。
+- 行高家族：`line_height_sm/base/lg/xl/xxl`（20/22/24/26/32，与字号配对，比例对齐 antd）。
   多行文本用 `Text(line_height=...)` 显式控制节奏；未指定时使用渲染器实测行高。
 - 代码/终端表面：`bg_code`（两个主题下均为深色表面，Console / 代码块消费）。
+
+### 6.7 compact 紧凑主题（AntD compactAlgorithm 等价）
+
+```python
+theme_manager.register(Theme(SeedTokens(name="light-compact", compact=True)))
+theme_manager.register(Theme(SeedTokens(name="dark-compact", is_dark=True, compact=True)))
+theme_manager.set_theme("light-compact")
+```
+
+派生规则（`Theme._derive()`）：
+
+| Token | 默认 | compact | 说明 |
+|:---|:---|:---|:---|
+| `font_size_base` | 14 | 12 | 以默认 `font_size_sm` 作为新基准 |
+| `font_size_xs` | 10 | 10 | 原生扩展档，钳到 10 避免 8px |
+| `font_size_sm` / `lg` / `xl` / `xxl` | 12 / 16 / 18 / 24 | 10 / 14 / 16 / 22 | 按基准 ±2 / ±4 派生 |
+| `line_height_*` | 20/22/24/26/32 | 18/20/22/24/30 | 字号 + 8 |
+| `height_small/default/large` | 24/32/40 | 21/28/35 | `controlHeight - 4`，小/大档 0.75x/1.25x |
+| `control_padding_*` | 12/8/16/4 | 不变 | 对齐 AntD alias |
+| `spacing_*` / `border_radius_*` | 4 基数 / 6 | 不变 | 页面布局 token 与圆角不缩 |
+
+- `compact` 与 `is_dark` 正交；`overrides` 仍为最终覆盖，但 `compact` 本身不允许被 overrides 修改。
+- 组件尺寸只走 `ui/_metrics.py`：`_build(theme)` 在 `theme.compact` 时应用紧凑 schema 表
+  （control / tag / select / picker / tabs / menu / context_menu / tree / transfer / tooltip /
+  popover / alert，以及 T1–T10 新增组件的 skeleton / descriptions / statistic / result /
+  segmented / popconfirm / cascader / tree_select）。`table tree_indent` 属于固定尺寸，保持 15。
+- **组件零改动原则**：组件只读 `theme.height_*` / `font_size_*` / metrics；严禁硬编码尺寸，
+  否则 compact 切主题不会生效。
 
 ---
 
@@ -2652,4 +2681,41 @@ logging.warning("something happened")
 
 ---
 
-**最后校验：** 2026-11-14（tiny_gui 0.13.0）
+## 25. FormList 与 NamePath
+
+- **NamePath**：`FormItem(name=("users", 0, "name"))`；`FormInstance.get_field_value / set_field_value /
+  reset_fields / validate_fields` 全部接受 str 或序列路径，错误 key 统一格式化为 `users[0].name`。
+- **装配**：`Form.values` 按「Form.List 占位 → 注册字段 → 未注册路径写入（`_extra_values`）」三层
+  `set_in` 组装；列表占位保证空列表 / 无字段行也出现在 values 中。
+- **冲突检测**：字段路径不得互为前缀；字段路径不得等于 / 吞并 Form.List 路径（列表祖先 → 行字段合法）。
+- **FormList**：`builder(fields, operations)` 在 `_run_builder` 的作用域内执行（builder 内 `use_context` 可用）；
+  行 key 为稳定 int，增删 / 移动后按 key 快照恢复未删除行的控件值，避免按索引错位串值。
+  行字段命名为 `field.name_path + ("field",)`，挂载时注册、卸载时注销，不产生重复字段。
+- **列表级规则**：`rules=[{"required": True}, {"min": 1}, {"max": 10}, validator]` 由
+  `Form.validate_fields()` 汇总；空列表也参与 min/max/len 比较（独立于字段规则的空值跳过语义）。
+
+## 26. Table 树形行模型
+
+- 识别：任一记录在 `children_column_name`（默认 `"children"`）下存在非空 list → 树形模式；
+  `row_builder` 与树形数据互斥（同时出现抛 `ValueError`）。
+- 视图构建（`data/tree_mixin.py`）：逐兄弟层递归排序 / 筛选 → 顶层行按分页切片 → 深度优先展开
+  （仅展开节点）得到页内扁平行；`_tree_depth` / `_tree_has_children` 供渲染缩进与箭头使用。
+- 筛选：父行必须自身命中才保留子树；子行独立筛选，筛选后的空 children 视为叶子。
+- 分页：总数 = 筛选后顶层行数；子行不单独分页；展开状态（`tree_expanded_row_keys`）跨页保持。
+- 选择：默认 `check_strictly=True` 父子独立；`False` 时 conduct-check 级联 + 半选；
+  表头全选作用于当前页全部层级（含折叠子行）。
+- 命名：明细行展开沿用 `expanded_row_keys` / `on_expand`；树形展开使用
+  `tree_expanded_row_keys` / `on_tree_expand`，两者互不影响。
+
+## 27. 0.15 新增组件要点
+
+- 新组件一律通过 `ui/_component_tokens.py` / `ui/_metrics.py` 取色与尺寸，并在 `SeedTokens(components=...)`
+  的 schema 中登记（未知 key 抛 `ValueError`）。
+- 异步确认 / 加载（Popconfirm `on_confirm`、Cascader `load_data`）复用 `run_in_background`；
+  卸载时重置 generation / 定时器，迟到的完成结果直接丢弃。
+- 动画（Skeleton `active`、Segmented 滑块）用 `AnimationController` 并在动画 listener 中
+  `request_repaint()`；倒计时（StatisticCountdown）走 `timer_manager`，不占用动画帧循环。
+
+---
+
+**最后校验：** 2026-11-15（tiny_gui 0.15.0）

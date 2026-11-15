@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.15.0 - 2026-11-15
+
+> 组件库缺口补齐（全部为新增能力，无破坏性变更）。范围：S 档 6 项 + A 档 5 项。
+
+### 新增组件
+
+- **Skeleton / SkeletonButton / SkeletonAvatar / SkeletonInput / SkeletonImage / SkeletonNode**：
+  骨架屏与子组件；`active` 脉冲动画、`loading` 切换包裹内容、配置对象（dict / dataclass）。
+- **Descriptions / DescriptionsItem**：描述列表（bordered / 响应式 column / span / 纵向 / size）。
+- **Statistic / StatisticCountdown**：统计数值（precision / 千分位 / 前后缀 / loading 骨架）与倒计时
+  （每秒刷新、归零回调一次、卸载清理）；新增 `font_size_xxl` / `line_height_xxl` 排版令牌。
+- **Result**：结果页（success / error / info / warning / 403 / 404 / 500），`result_colors` 状态配色。
+- **Segmented / SegmentedOption**：分段控制器（滑块动画 / 键盘导航 / block / size / 禁用项）。
+- **Popconfirm**：气泡确认框（异步确认 loading、四方向、hover/focus/click 触发、ESC / 外点关闭）。
+- **Cascader / CascaderOption**：级联选择（多选 / 搜索 / 懒加载同步与异步 / change_on_select / field_names）。
+- **TreeSelect**：树选择（单选 / 多选 / checkable 级联 / 搜索 / 懒加载 / 展开受控）。
+- **FormList / FormListField / FormListFields / FormListOperations**：动态字段（增删 / 移动 / 清空、
+  行 key 稳定、列表级规则、值按 key 保持）。
+
+### 新增功能
+
+- **NamePath**：`FormItem(name=("users", 0, "name"))` 等嵌套路径；`FormInstance` 读写 / 校验 / 重置
+  支持前缀路径；错误 key 统一格式化 `users[0].name`；未注册路径写入参与 `values` 装配。
+- **Table 树形数据行**：`children_column_name` / `default_expand_all_rows` / `default_expanded_row_keys` /
+  `tree_expanded_row_keys` / `on_tree_expand` / `indent_size` / `tree_expand_on_row_click`；
+  逐兄弟层递归排序筛选、顶层分页、全选含折叠子行、`check_strictly=False` 级联 + 半选。
+- **compact 紧凑主题**：`SeedTokens(compact=True)` + `Theme.compact`；字号 10/12/14/16、三档高度
+  21/28/35、`_metrics.py` 全部 schema 紧凑值；`compact` 与 `is_dark` 正交。
+
+### 命名说明
+
+- Table 既有 `expanded_row_keys` / `on_expand` 属于**明细行展开**；树形展开使用
+  `tree_expanded_row_keys` / `on_tree_expand`（避免语义冲突）。
+- `Descriptions.layout` 构造参数对应属性名 `layout_mode`（基类 `layout()` 为布局入口）。
+- `Result.children` 构造参数对应属性名 `content_children`（基类 `children` 返回全部管理子组件）。
+
 ## 0.14.0 - 2026-11-15
 
 > 布局词汇恢复 Flutter 语义（破坏性升级）。完整旧 → 新映射与搜索替换命令见

@@ -103,6 +103,14 @@ class SurfaceColors:
     active: Color
 
 
+@dataclass(frozen=True)
+class ResultColors:
+    """Result 状态配色：状态图标色与标题色。"""
+
+    icon_color: Color
+    title_color: Color
+
+
 _SURFACE_ROLES = ("primary", "success", "warning", "error", "info")
 
 
@@ -115,9 +123,10 @@ COLOR_SCHEMAS: Dict[str, Dict[str, Type[Color]]] = {
     "Button": _schema(ButtonColors),
     "Tag": _schema(TagColors),
     "Alert": _schema(AlertColors),
+    "Result": _schema(ResultColors),
 }
 
-_ColorsT = TypeVar("_ColorsT", ButtonColors, TagColors, AlertColors)
+_ColorsT = TypeVar("_ColorsT", ButtonColors, TagColors, AlertColors, ResultColors)
 
 
 def _coerce_color(value: Any) -> Color:
@@ -448,6 +457,25 @@ def alert_colors(
     return colors
 
 
+_RESULT_PREFIX = {
+    "success": "success",
+    "error": "error",
+    "info": "info",
+    "warning": "warning",
+}
+
+
+def result_colors(theme: Theme, status: Any) -> ResultColors:
+    """解析 Result 状态配色（HTTP 状态码使用中性 quaternary 色）。"""
+    key = _color_key(status)
+    if key in ("403", "404", "500"):
+        colors = ResultColors(icon_color=theme.text_quaternary, title_color=theme.text)
+    else:
+        prefix = _RESULT_PREFIX.get(key, "info")
+        colors = ResultColors(icon_color=getattr(theme, prefix), title_color=theme.text)
+    return _apply_color_overrides(theme, "Result", colors)
+
+
 def surface_colors(theme: Theme, role: str = "primary") -> SurfaceColors:
     """跨组件选中 / 悬停状态面的 Map token 统一出口。
 
@@ -469,11 +497,13 @@ __all__ = [
     "ButtonColors",
     "TagColors",
     "AlertColors",
+    "ResultColors",
     "SurfaceColors",
     "COLOR_SCHEMAS",
     "button_colors",
     "tag_colors",
     "tag_close_hover_bg",
     "alert_colors",
+    "result_colors",
     "surface_colors",
 ]

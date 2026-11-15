@@ -1,8 +1,8 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.14.0<br>
-> **最后校验：** 2026-11-15（tiny_gui 0.14.0；布局词汇恢复 Flutter 语义）
+> **版本：** 0.15.0<br>
+> **最后校验：** 2026-11-15（tiny_gui 0.15.0；组件库缺口补齐：Skeleton / Descriptions / Statistic / Result / Segmented / Popconfirm / Cascader / TreeSelect / Form.List / 树形表格 / compact 主题）
 
 > 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
@@ -272,6 +272,8 @@ if __name__ == "__main__":
 | Avatar | 头像 | `Avatar(text="A", size="large")` 或显式数值 `size=40` |
 | Divider | 分割线 | `Divider(title="标题")` |
 | Empty | 空状态（图标 / 标题 / 描述 / 操作） | `Empty(description="暂无数据", details="...")` |
+| Descriptions | 描述列表（items / bordered / 响应式列数 / span / 纵向） | `Descriptions(items=[DescriptionsItem("name", "姓名", "张三")])`；`Descriptions(bordered=True, column={"xs": 1, "md": 3}, layout="vertical")` |
+| Statistic | 统计数值 / 倒计时（precision / 千分位 / 前后缀 / loading） | `Statistic(title="销售额", value=126560, prefix="¥", precision=2)`；`StatisticCountdown(deadline=timestamp, format="HH:mm:ss", on_finish=fn)` |
 | Progress | 进度条（line / circle / dashboard / format） | `Progress(percent=50)`；`Progress(percent=100, status="success")`；`Progress(percent=75, type="dashboard", format=lambda p: f"{p:.0f} 分")` |
 | Icon | 图标 | `Icon(text="🏠", size=24)` |
 | Svg | SVG 图形 | `Svg(svg='<svg viewBox="0 0 24 24">...</svg>', color="#333")` |
@@ -282,7 +284,7 @@ if __name__ == "__main__":
 | Collapse | 折叠面板（children / extra / show_arrow / expand_icon） | `Collapse(items=[CollapseItem(label="面板", key="p1", children=Column(...), extra=Button(...))], expand_icon=lambda expanded: Text("−" if expanded else "+"))` |
 | Timeline | 时间线 | `Timeline(items=[TimelineItem(title="创建", timestamp="2026-08-01")])` |
 | Tree | 树形控件（勾选联动 / 搜索 / 异步加载） | `Tree(tree_data=[TreeNode(title="节点", key="n1")])`；`Tree(..., checkable=True, show_search=True, load_data=fn)` |
-| Table | 虚拟化表格（分页 / loading / 展开行 / 行选择 / 左右冻结 / 行样式 / size / 筛选 / 排序 / 编辑） | `Table(columns=cols, data_source=todos)`（`row_key` 默认 `"key"`）；`Table(..., pagination={"page_size": 10}, loading=True)`；`Table(..., row_selection={"type": "checkbox", "on_change": fn}, bordered=True)`；`Table(..., expandable=True, expand_render=fn, right_frozen_col_count=1, size="small")` |
+| Table | 虚拟化表格（树形数据 / 分页 / loading / 展开行 / 行选择 / 左右冻结 / 行样式 / size / 筛选 / 排序 / 编辑） | `Table(columns=cols, data_source=todos)`（`row_key` 默认 `"key"`）；`Table(..., pagination={"page_size": 10}, loading=True)`；`Table(..., row_selection={"type": "checkbox", "check_strictly": False}, bordered=True)`；`Table(..., expandable=True, expand_render=fn, right_frozen_col_count=1, size="small")`；树形：`Table(data_source=tree, children_column_name="children", default_expand_all_rows=True, tree_expanded_row_keys=keys, on_tree_expand=fn, indent_size=15, tree_expand_on_row_click=False)` |
 
 > 💡 表格数据调整统一走响应式数据源（`create_signal(list)` 的 setter）：
 > `set_todos(todos() + [x])` 构造新列表后 `set_todos(...)` 触发更新；
@@ -295,6 +297,7 @@ if __name__ == "__main__":
 | Form | 表单容器（值收集 / 校验 / 联动 / 提交 / Flutter 布局：label 默认在上，`label_width` 固定宽度） | `Form(initial_values={...}, on_finish=func, children=[FormItem(name="user", label="用户名", rules=[{"required": True}], child=Input())])`；`Form(label_width=96)` |
 | FormItem | 表单项（label / rules / help / extra / validate_status / label_width） | `FormItem(name="email", label="邮箱", rules=[{"type": "email"}], child=Input())`；`FormItem(..., label_width=80)` |
 | use_form | 表单实例（`reset_fields` / `validate_fields` / `set_fields_value`） | `form = use_form(); Form(form=form, ...)` |
+| FormList | 动态字段列表（增删 / 移动 / 清空 / 列表级规则 / NamePath） | `FormList(name="users", builder=lambda fields, ops: Column(children=[FormItem(name=f.name_path + ("name",), child=Input()) for f in fields]), rules=[{"min": 1}])`；`FormItem(name=("users", 0, "name"), ...)` |
 | Input | 文本输入（密码/多行/清除/字数/前缀后缀/附加区/撤销重做/校验态） | `Input(value="Hello", placeholder="请输入", allow_clear=True, max_length=20, show_count=True, status="error")`；`Input(addon_before="https://", addon_after=".com")` |
 | InputNumber | 数字输入（步进器 / min / max / step / precision / formatter / parser） | `InputNumber(value=3, min=0, max=10, step=1)`；`InputNumber(formatter=lambda s: f"{float(s):,.2f}", parser=lambda s: s.replace(",", ""))` |
 | Checkbox | 复选框（Group options 数组） | `Checkbox(text="选项", checked=True)`；`CheckboxGroup(options=[{"label": "A", "value": "a"}])` |
@@ -311,6 +314,9 @@ if __name__ == "__main__":
 | Calendar | 内联月历（可独立使用，支持 min_date / max_date） | `Calendar(value=date(2024,6,15), on_change=func)` |
 | TimePanel | 时间列面板（可独立使用） | `TimePanel(value=time(13,45), on_change=func)` |
 | Transfer | 穿梭框 | `Transfer(data_source=[TransferItem(key="1", title="项")], target_keys=["1"])` |
+| Segmented | 分段控制器（block / size / 图标 / 禁用项） | `Segmented(options=["日", "周", "月"], value="周", on_change=fn)`；`Segmented(options=[SegmentedOption(label="列表", value="list", icon=...)], block=True)` |
+| Cascader | 级联选择（多选 / 搜索 / 懒加载 / change_on_select） | `Cascader(options=[{"value": "zj", "label": "浙江", "children": [...]}], on_change=fn)`；`Cascader(multiple=True, max_tag_count=2, show_search=True, load_data=fn)` |
+| TreeSelect | 树选择（单选 / 多选 / 复选框级联 / 搜索 / 懒加载） | `TreeSelect(tree_data=[TreeNode(title="根", key="root", children=[...])], on_change=fn)`；`TreeSelect(multiple=True, max_tag_count=2, show_search=True)`；`TreeSelect(checkable=True)` |
 
 ### 布局组件 (layouts/)
 
@@ -344,10 +350,13 @@ if __name__ == "__main__":
 | Notification | 通知（severity 方法 / open） | `window.notification.success("成功", "操作完成")`；`window.notification.open(title="标题", description="内容")`；底层：`Notification().add_item(NotificationItem(...))` |
 | Tooltip | 文字提示（组件内容 / 多触发方式） | `Tooltip(title="提示", child=Button(text="悬停查看"))`；`Tooltip(component=Column(...), trigger=["hover", "click"], child=...)` |
 | Popover | 气泡卡片（组件内容 / 多触发方式） | `Popover(title="标题", content="内容", child=Button(text="点击查看"))`；`Popover(content=Column(...), trigger=["hover", "focus"], child=Input(...))` |
+| Popconfirm | 气泡确认框（确认 / 取消 / 异步 loading / 四方向） | `Popconfirm(title="确认删除？", ok_type="danger", child=Button(text="删除"), on_confirm=fn)`；`Popconfirm(..., description="不可恢复", trigger="hover")` |
 | ModalMask | 裸模态遮罩（原生扩展） | `ModalMask(child=Text(text="内容"))`；命令式：`window.modal_mask.show(child=...)` 返回 `OverlayHandle`（关闭后自动销毁） |
 | Drawer | 抽屉（size / closable / extra / footer） | `Drawer(title="标题", size="large", footer=Button(text="确定"), child=Text(text="内容"))`；命令式：`window.drawer.open(child=..., placement="right", size=520)` |
 | Alert | 警告提示（banner / action） | `Alert(title="提示", description="内容", type="warning", banner=True, action=Button(...))` |
+| Result | 结果页（success / error / info / warning / 403 / 404 / 500） | `Result(status="success", title="提交成功", extra=[Button(text="返回")])`；`Result(status="404", sub_title="页面不存在")` |
 | Spin | 旋转加载 / 包裹内容（tip / delay） | `Spin(size=20)`；`Spin(tip="加载中...", delay=2.0)` |
+| Skeleton | 骨架屏（头像 / 标题 / 段落 / 脉冲动画 / 子组件） | `Skeleton()`；`Skeleton(avatar=True, active=True)`；`Skeleton(loading=loaded, child=content)`；`SkeletonButton(block=True)` / `SkeletonAvatar(size="large")` |
 | Fullscreen | 全屏覆盖 | `Fullscreen(child=Text(text="内容"))`；命令式：`window.fullscreen.enter(child=...)` / `exit()` |
 | Console | 控制台 | `Console().info("日志")` |
 
@@ -470,6 +479,11 @@ theme_manager.register(Theme(SeedTokens(
     },
 )))
 theme_manager.set_theme('my_theme')
+
+# 紧凑主题（AntD compactAlgorithm 等价：字号 10/12/14/16，三档高度 21/28/35）
+theme_manager.register(Theme(SeedTokens(name='light-compact', compact=True)))
+theme_manager.register(Theme(SeedTokens(name='dark-compact', is_dark=True, compact=True)))
+theme_manager.set_theme('light-compact')
 ```
 
 优先级：**实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**。

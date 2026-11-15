@@ -1,0 +1,515 @@
+"""Segmented 分段控制器：轻量的互斥视图切换控件。
+
+对齐 AntD ``Segmented``（options / value / block / size / disabled）：
+选中态由滑块背景表示，切换时滑块用 ``AnimationController`` 滑动（0.2 秒），
+左右方向键移动选中（跳过禁用项）。
+"""
+
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+
+from ...core import Rect
+from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
+from ...core.events import EventType
+from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
+from ...theme import theme_manager
+from .._metrics import control_metrics, segmented_metrics
+from ..attributes import reactive_attr
+from ..core import BoxConstraints, Component
+from ..display.text import Text
+from ..enums import ComponentSize
+
+_ITEM_GAP = 4
+_ANIM_DURATION = 0.2
+
+
+class SegmentedOption:
+    """分段选项。
+
+    Args:
+        label: 展示内容（字符串或组件）
+        value: 唯一值（用于选中比较）
+        icon: 前置图标组件
+        disabled: 单项禁用
+    """
+
+    def __init__(
+        self,
+        label: Union[str, int, Component],
+        value: Any,
+        icon: Optional[Component] = None,
+        disabled: bool = False,
+    ):
+        if value is None:
+            raise ValueError("SegmentedOption.value 不能为 None")
+        self.label = label
+        self.value = value
+        self.icon = icon
+        self.disabled = bool(disabled)
+
+
+def _normalize_option(raw: Any, index: int) -> SegmentedOption:
+    if isinstance(raw, SegmentedOption):
+        return raw
+    if isinstance(raw, (str, int)) and not isinstance(raw, bool):
+        return SegmentedOption(label=raw, value=raw)
+    if isinstance(raw, dict):
+        unknown = set(raw) - {"label", "value", "icon", "disabled"}
+        if unknown:
+            raise ValueError(f"Segmented option[{index}] 含不支持的 key: {sorted(unknown)}")
+        if "label" not in raw:
+            raise ValueError(f"Segmented option[{index}] 缺少 label")
+        label = raw["label"]
+        return SegmentedOption(
+            label=label,
+            value=raw.get("value", label),
+            icon=raw.get("icon"),
+            disabled=raw.get("disabled", False),
+        )
+    raise ValueError(
+        f"Segmented options 只接受 str / int / dict / SegmentedOption，收到 {type(raw).__name__}"
+    )
+
+
+class Segmented(Component):
+    """分段控制器。
+
+    用法::
+
+        Segmented(options=["日", "周", "月"], value="日", on_change=fn)
+        Segmented(options=[{"label": "列表", "value": "list"}, {"label": "卡片", "value": "card"}], block=True)
+    """
+
+    block = reactive_attr(default=False, invalidates="layout")
+
+    def __init__(
+        self,
+        options: Sequence[Any] = (),
+        value: Optional[Any] = None,
+        on_change: Optional[Any] = None,
+        block: bool = False,
+        size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
+        disabled: bool = False,
+        **kwargs,
+    ):
+        """
+        Args:
+            options: 选项（str / int / dict / SegmentedOption）
+            value: 当前选中值（None 表示未选中）
+            on_change: 选中项变化回调 ``fn(value)``
+            block: 是否撑满可用宽度且各项等宽
+            size: 三档（small / medium / large）
+            disabled: 整体禁用
+        """
+        super().__init__(disabled=disabled, **kwargs)
+
+        self._options: List[SegmentedOption] = []
+        self._items: List[Dict[str, Any]] = []
+        self._value: Optional[Any] = None
+        self._on_change = on_change
+        self._size = ComponentSize.MEDIUM
+        self._item_rects: List[Tuple[float, float, float, float]] = []
+        self._hover_index = -1
+        self._thumb_from = (0.0, 0.0)
+        self._thumb_target: Optional[Tuple[float, float]] = None
+        self._slide_x: Optional[Any] = None
+        self._slide_w: Optional[Any] = None
+
+        self._ctrl = AnimationController(duration=theme_manager.current_theme.duration_base)
+        self._curved = CurvedAnimation(self._ctrl, EaseOutCurve())
+        self._ctrl.add_listener(self._on_anim_frame)
+
+        self.size = self.convert_enum(size, ComponentSize)
+        self.block = block
+        self.options = list(options)
+        self.value = value
+
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.on(EventType.MOUSE_CLICK, self._handle_mouse_click)
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+
+    # ==================== 属性 ====================
+
+    @property
+    def options(self) -> List[SegmentedOption]:
+        return list(self._options)
+
+    @options.setter
+    def options(self, value: Sequence[Any]):
+        normalized = [_normalize_option(raw, i) for i, raw in enumerate(value)]
+        seen = set()
+        for option in normalized:
+            try:
+                if option.value in seen:
+                    raise ValueError(f"Segmented options 值重复: {option.value!r}")
+                seen.add(option.value)
+            except TypeError:
+                raise ValueError(f"Segmented option.value 必须可哈希，收到 {option.value!r}")
+        self._options = normalized
+        if self._value is not None and self._value not in seen:
+            self._value = None
+        self._rebuild_labels()
+        self._apply_colors()
+        self._thumb_target = None
+        self.request_layout()
+
+    @property
+    def value(self) -> Optional[Any]:
+        return self._value
+
+    @value.setter
+    def value(self, new_value: Optional[Any]):
+        if new_value is not None and new_value not in [opt.value for opt in self._options]:
+            raise ValueError(f"Segmented.value {new_value!r} 不在 options 中")
+        if self._value == new_value and type(self._value) is type(new_value):
+            return
+        self._value = new_value
+        self._apply_colors()
+        self._start_thumb_animation()
+        self.request_repaint()
+
+    @property
+    def on_change(self):
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value):
+        self._on_change = value
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self._apply_colors()
+        self.request_layout()
+
+    # ==================== 构建 ====================
+
+    def _rebuild_labels(self) -> None:
+        for entry in self._items:
+            for widget in (entry["label"], entry["icon"]):
+                if widget is not None and widget.parent is self:
+                    self.remove_child(widget)
+        self._items = []
+        t = theme_manager.current_theme
+        for option in self._options:
+            label_widget: Optional[Component]
+            if isinstance(option.label, Component):
+                label_widget = option.label
+            else:
+                label_widget = Text(
+                    text=str(option.label),
+                    font_size=control_metrics(self._size)["font_size"],
+                    color=t.text_secondary,
+                )
+            icon_widget = option.icon
+            for widget in (icon_widget, label_widget):
+                if widget is not None:
+                    self.add_child(widget)
+            self._items.append(
+                {"option": option, "label": label_widget, "icon": icon_widget}
+            )
+
+    def _apply_colors(self) -> None:
+        t = theme_manager.current_theme
+        font_size = control_metrics(self._size)["font_size"]
+        selected_index = self._index_of(self._value)
+        for index, entry in enumerate(self._items):
+            option: SegmentedOption = entry["option"]
+            label = entry["label"]
+            if not isinstance(label, Text):
+                continue
+            label.font_size = font_size
+            if option.disabled:
+                label.color = t.text_disabled
+            elif index == selected_index:
+                label.color = t.text
+            else:
+                label.color = t.text_secondary
+
+    def _index_of(self, value: Optional[Any]) -> int:
+        for index, option in enumerate(self._options):
+            if value is not None and option.value == value:
+                return index
+        return -1
+
+    # ==================== 主题 ====================
+
+    def _on_theme_changed(self, theme_name: str):
+        self._apply_colors()
+        self.request_layout()
+        self.request_repaint()
+
+    def on_mount(self):
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+        window = self.get_root_window()
+        if window is not None:
+            window.focus_manager.register(self)
+
+    def on_unmount(self):
+        self._stop_thumb_animation()
+        window = self.get_root_window()
+        if window is not None:
+            window.focus_manager.unregister(self)
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    # ==================== 滑块动画 ====================
+
+    def _on_anim_frame(self):
+        self.request_repaint()
+
+    def _thumb_animation_active(self) -> bool:
+        return self._slide_x is not None and self._ctrl.is_running
+
+    def _selected_rect(self) -> Optional[Tuple[float, float]]:
+        index = self._index_of(self._value)
+        if index < 0 or index >= len(self._item_rects):
+            return None
+        x, _, w, _ = self._item_rects[index]
+        return (x, w)
+
+    def _start_thumb_animation(self) -> None:
+        target = self._selected_rect()
+        if target is None:
+            self._stop_thumb_animation()
+            self._thumb_target = None
+            return
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is None or self._thumb_target is None:
+            self._thumb_target = target
+            self._slide_x = None
+            self._slide_w = None
+            return
+        self._thumb_from = self._thumb_target
+        self._thumb_target = target
+        self._slide_x = Tween(self._thumb_from[0], target[0]).animate(self._curved)
+        self._slide_w = Tween(self._thumb_from[1], target[1]).animate(self._curved)
+        self._ctrl.reset()
+        self._ctrl.forward()
+        am.register(self._ctrl)
+
+    def _stop_thumb_animation(self) -> None:
+        if self._slide_x is None:
+            return
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        self._ctrl.stop()
+        if am is not None:
+            am.unregister(self._ctrl)
+        self._slide_x = None
+        self._slide_w = None
+
+    def _current_thumb(self) -> Optional[Tuple[float, float]]:
+        if self._thumb_animation_active() and self._slide_x is not None and self._slide_w is not None:
+            return (float(self._slide_x.value), float(self._slide_w.value))
+        return self._thumb_target
+
+    # ==================== 几何 ====================
+
+    def _content_width(self, entry: Dict[str, Any]) -> float:
+        width = 0.0
+        label = entry["label"]
+        icon = entry["icon"]
+        if icon is not None:
+            width += icon.get_preferred_size()[0]
+        if label is not None:
+            width += label.get_preferred_size()[0]
+        if icon is not None and label is not None:
+            width += _ITEM_GAP
+        return width
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        metrics = segmented_metrics(self._size)
+        if not self._items:
+            return (0.0, 0.0)
+        padding = float(metrics["padding"])
+        item_pad = float(metrics["item_padding_x"])
+        width = 2 * padding + sum(
+            self._content_width(entry) + 2 * item_pad for entry in self._items
+        )
+        return (width, float(metrics["height"]))
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        metrics = segmented_metrics(self._size)
+        if not self._items:
+            self._item_rects = []
+            self._thumb_target = None
+            self.width, self.height = constraints.constrain(0, 0)
+            return (self.width, self.height)
+
+        padding = float(metrics["padding"])
+        item_pad = float(metrics["item_padding_x"])
+        track_h = float(metrics["height"])
+        item_h = track_h - 2 * padding
+
+        finite = constraints.max_width != float("inf") and constraints.max_width > 0
+        pref_w, _ = self.get_preferred_size()
+        width = (float(constraints.max_width) if (self.block and finite) else pref_w)
+        width = constraints.constrain(width, track_h)[0]
+
+        if self.block:
+            item_w = max(1.0, (width - 2 * padding) / len(self._items))
+            widths = [item_w] * len(self._items)
+        else:
+            widths = [self._content_width(entry) + 2 * item_pad for entry in self._items]
+
+        self._item_rects = []
+        x = padding
+        for entry, item_w in zip(self._items, widths):
+            self._item_rects.append((x, padding, item_w, item_h))
+            label = entry["label"]
+            icon = entry["icon"]
+            content_w = self._content_width(entry)
+            content_x = x + (item_w - content_w) / 2
+            if icon is not None:
+                iw, ih = icon.layout(BoxConstraints(0, item_w, 0, item_h))
+                icon.set_bounds_internal(content_x, padding + (item_h - ih) / 2, iw, ih)
+                content_x += iw + (_ITEM_GAP if label is not None else 0)
+            if label is not None:
+                lw, lh = label.layout(BoxConstraints(0, max(1.0, content_w), 0, item_h))
+                label.set_bounds_internal(content_x, padding + (item_h - lh) / 2, lw, lh)
+            x += item_w
+
+        if not self._thumb_animation_active():
+            # 布局变化（resize / block 切换）后滑块跟随选中项，不播放动画
+            self._thumb_target = self._selected_rect()
+        self.width, self.height = constraints.constrain(width, track_h)
+        return (self.width, self.height)
+
+    # ==================== 渲染 ====================
+
+    def render(self, context: IGraphicsContext):
+        if not self._items:
+            return
+        t = theme_manager.current_theme
+        metrics = segmented_metrics(self._size)
+        radius = float(t.border_radius_sm)
+
+        context.draw_rectangle(
+            Rect(0, 0, self.width, self.height), fill_color=t.fill_tertiary, radius=radius
+        )
+
+        if self._hover_index >= 0 and 0 <= self._hover_index < len(self._item_rects):
+            option = self._items[self._hover_index]["option"]
+            if not option.disabled and self._hover_index != self._index_of(self._value):
+                hx, hy, hw, hh = self._item_rects[self._hover_index]
+                context.draw_rectangle(
+                    Rect(hx, hy, hw, hh), fill_color=t.fill_secondary, radius=radius
+                )
+
+        thumb = self._current_thumb()
+        if thumb is not None:
+            thumb_x, thumb_w = thumb
+            py = float(metrics["padding"])
+            ph = self.height - 2 * py
+            context.draw_rectangle(
+                Rect(thumb_x, py + 1, thumb_w, ph),
+                fill_color=t.shadow_light_color,
+                radius=radius,
+            )
+            context.draw_rectangle(
+                Rect(thumb_x, py, thumb_w, ph), fill_color=t.bg_container, radius=radius
+            )
+
+        for entry in self._items:
+            for widget in (entry["icon"], entry["label"]):
+                if widget is not None:
+                    widget.paint(context)
+
+    # ==================== 交互 ====================
+
+    def _index_at(self, x: float, y: float) -> int:
+        for index, (rx, ry, rw, rh) in enumerate(self._item_rects):
+            if rx <= x < rx + rw and ry <= y < ry + rh:
+                return index
+        return -1
+
+    def _handle_mouse_move(self, event):
+        index = self._index_at(event.local_x, event.local_y)
+        if index != self._hover_index:
+            self._hover_index = index
+            self.request_repaint()
+        if self.disabled or (index >= 0 and self._items[index]["option"].disabled):
+            self.set_cursor(CursorType.NO)
+        else:
+            self.set_cursor(CursorType.HAND)
+
+    def _handle_mouse_leave(self, event):
+        if self._hover_index != -1:
+            self._hover_index = -1
+            self.request_repaint()
+        self.set_cursor(CursorType.ARROW)
+
+    def _handle_mouse_down(self, event):
+        self.request_focus()
+
+    def _handle_mouse_click(self, event):
+        if self.disabled:
+            return
+        index = self._index_at(event.local_x, event.local_y)
+        if index < 0:
+            return
+        option = self._items[index]["option"]
+        if option.disabled or option.value == self._value:
+            return
+        self._set_user_value(option.value)
+
+    def _set_user_value(self, value: Any) -> None:
+        self.value = value
+        if self._on_change is not None:
+            self._on_change(value)
+
+    def _move_selection(self, step: int) -> None:
+        if not self._options:
+            return
+        count = len(self._options)
+        start = self._index_of(self._value)
+        if start < 0:
+            indexes = range(count) if step > 0 else range(count - 1, -1, -1)
+            for index in indexes:
+                if not self._options[index].disabled:
+                    self._set_user_value(self._options[index].value)
+                    return
+            return
+        index = start
+        for _ in range(count):
+            index = (index + step) % count
+            if not self._options[index].disabled:
+                if index != start:
+                    self._set_user_value(self._options[index].value)
+                return
+
+    def _handle_key_down(self, event):
+        if self.disabled or event.target is not self:
+            return
+        name = event.key.key_name if getattr(event, "key", None) is not None else ""
+        if name == "ArrowLeft":
+            self._move_selection(-1)
+            event.stop_propagation()
+        elif name == "ArrowRight":
+            self._move_selection(1)
+            event.stop_propagation()
+        elif name in ("Enter", "Space") and self._value is None:
+            self._move_selection(1)
+            event.stop_propagation()
+
+    # ==================== 命中 ====================
+
+    def find_component_at(self, x: float, y: float):
+        if self.disabled or not self.contains_point(x, y):
+            return None
+        return self
+
+
+__all__ = ["Segmented", "SegmentedOption"]

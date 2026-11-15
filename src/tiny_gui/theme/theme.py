@@ -93,6 +93,9 @@ class SeedTokens:
     height_default: int = 32
     height_large: int = 40
 
+    # 紧凑主题（AntD compactAlgorithm 等价）：字号 10/12/14/16、三档高度 21/28/35
+    compact: bool = False
+
     # 派生后的最终覆盖（key 为派生 token 名，未知 token 抛 ValueError）
     overrides: Optional[Dict[str, Any]] = None
 
@@ -163,6 +166,7 @@ class Theme:
     def __init__(self, seeds: SeedTokens):
         self.name = seeds.name
         self.is_dark = seeds.is_dark
+        self.compact = seeds.compact
         self._seeds = seeds
         self._components: Dict[str, Dict[str, Any]] = seeds.components or {}
         self._derive()
@@ -187,6 +191,8 @@ class Theme:
             return
         known_tokens = {k for k in vars(self) if not k.startswith("_")}
         for key, value in overrides.items():
+            if key == "compact":
+                raise ValueError("Theme token 'compact' 不允许通过 overrides 修改（请设置 SeedTokens(compact=True)）")
             if key.startswith("_") or key not in known_tokens:
                 raise ValueError(
                     f"Unknown theme token '{key}' in overrides. "
@@ -292,22 +298,46 @@ class Theme:
         self.border_radius_full = 9999
 
         self.font_family = seeds.font_family
-        self.font_size_base = seeds.font_size_base
-        self.font_size_sm = seeds.font_size_base - 2
-        self.font_size_xs = seeds.font_size_base - 4
-        self.font_size_lg = seeds.font_size_base + 2
-        self.font_size_xl = seeds.font_size_base + 4
+        if seeds.compact:
+            # AntD compactAlgorithm：以默认 fontSizeSM 作为新基准字号
+            compact_base = seeds.font_size_base - 2
+            self.font_size_base = compact_base
+            self.font_size_sm = compact_base - 2
+            self.font_size_xs = max(10, compact_base - 4)
+            self.font_size_lg = compact_base + 2
+            self.font_size_xl = compact_base + 4
+            self.font_size_xxl = self.font_size_xl + 6
+            # 行高 = 字号 + 8（对齐 compact 字号阶梯）
+            self.line_height_sm = self.font_size_sm + 8
+            self.line_height_base = self.font_size_base + 8
+            self.line_height_lg = self.font_size_lg + 8
+            self.line_height_xl = self.font_size_xl + 8
+            self.line_height_xxl = self.font_size_xxl + 8
+            # controlHeight - 4；小/大档按 0.75x / 1.25x 派生
+            compact_height = seeds.height_default - 4
+            self.height_default = compact_height
+            self.height_small = int(round(compact_height * 0.75))
+            self.height_large = int(round(compact_height * 1.25))
+        else:
+            self.font_size_base = seeds.font_size_base
+            self.font_size_sm = seeds.font_size_base - 2
+            self.font_size_xs = seeds.font_size_base - 4
+            self.font_size_lg = seeds.font_size_base + 2
+            self.font_size_xl = seeds.font_size_base + 4
+            # 大数字 / 大标题（Statistic 值、Result 标题）：xl + 6（默认 24）
+            self.font_size_xxl = self.font_size_xl + 6
 
-        # 行高令牌（与 font_size_* 配对；比例对齐 antd lineHeight / lineHeightSM / lineHeightLG）
-        # 默认值（base=14）：sm 20 / base 22 / lg 24 / xl 26
-        self.line_height_sm = round(self.font_size_sm * 1.67)
-        self.line_height_base = round(self.font_size_base * 1.57)
-        self.line_height_lg = round(self.font_size_lg * 1.5)
-        self.line_height_xl = round(self.font_size_xl * 1.44)
+            # 行高令牌（与 font_size_* 配对；比例对齐 antd lineHeight / lineHeightSM / lineHeightLG）
+            # 默认值（base=14）：sm 20 / base 22 / lg 24 / xl 26 / xxl 32
+            self.line_height_sm = round(self.font_size_sm * 1.67)
+            self.line_height_base = round(self.font_size_base * 1.57)
+            self.line_height_lg = round(self.font_size_lg * 1.5)
+            self.line_height_xl = round(self.font_size_xl * 1.44)
+            self.line_height_xxl = round(self.font_size_xxl * 1.33)
 
-        self.height_small = seeds.height_small
-        self.height_default = seeds.height_default
-        self.height_large = seeds.height_large
+            self.height_small = seeds.height_small
+            self.height_default = seeds.height_default
+            self.height_large = seeds.height_large
 
         # === 阴影（从 bg/text 基色派生，可直接被组件消费）===
         self.shadow_light_color = alpha(seeds.color_text_base, 0.12)

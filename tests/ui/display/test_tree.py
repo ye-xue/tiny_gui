@@ -98,3 +98,68 @@ class TestTree:
         t.tree_data = [TreeNode(title="新", key="n")]
         assert t.selected_keys == []
         assert t.expanded_keys == []
+
+
+class TestTreeMultiple:
+    def _tree(self):
+        data = [
+            TreeNode(title="节点1", key="1"),
+            TreeNode(title="节点2", key="2"),
+            TreeNode(title="节点3", key="3"),
+        ]
+        t = Tree(tree_data=data, multiple=True)
+        t.layout(BoxConstraints(0, 300, 0, 300))
+        return t
+
+    def _click(self, tree, x, y):
+        from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
+
+        evt = MouseInputEvent(EventType.MOUSE_DOWN, MouseEvent(int(x), int(y)))
+        evt.target = tree
+        evt.current_target = tree
+        tree._handle_mouse_down(evt)
+
+    def test_multiple_selected_keys(self):
+        t = self._tree()
+        t.selected_keys = ["1", "2"]
+        assert t.selected_keys == ["1", "2"]
+
+    def test_single_mode_regression(self):
+        t = Tree(tree_data=[TreeNode(title="A", key="a"), TreeNode(title="B", key="b")])
+        assert t.multiple is False
+        with pytest.raises(ValueError):
+            t.selected_keys = ["a", "b"]
+
+    def test_click_toggles(self):
+        t = self._tree()
+        row_h = t.effective_row_height
+        self._click(t, 60, row_h * 0.5)
+        assert t.selected_keys == ["1"]
+        self._click(t, 60, row_h * 1.5)
+        assert t.selected_keys == ["1", "2"]
+        self._click(t, 60, row_h * 0.5)
+        assert t.selected_keys == ["2"]
+
+    def test_on_select_payload(self):
+        calls = []
+        t = self._tree()
+        t.on_select = lambda keys, info: calls.append((keys, info["selected"]))
+        row_h = t.effective_row_height
+        self._click(t, 60, row_h * 0.5)
+        self._click(t, 60, row_h * 0.5)
+        assert calls == [(["1"], True), ([], False)]
+
+    def test_switch_to_single_trims(self):
+        t = self._tree()
+        t.selected_keys = ["1", "2", "3"]
+        t.multiple = False
+        assert t.selected_keys == ["1"]
+
+    def test_click_does_not_expand_with_arrow_zone(self):
+        data = [TreeNode(title="父", key="p", children=[TreeNode(title="子", key="c")])]
+        t = Tree(tree_data=data, multiple=True)
+        t.layout(BoxConstraints(0, 300, 0, 300))
+        row_h = t.effective_row_height
+        self._click(t, 5, row_h * 0.5)  # 箭头区
+        assert t.expanded_keys == ["p"]
+        assert t.selected_keys == []

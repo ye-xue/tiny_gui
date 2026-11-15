@@ -17,6 +17,7 @@ from .data_mixin import VirtualTableDataMixin
 from .filter_mixin import VirtualTableFilterMixin
 from .pagination_mixin import VirtualTablePaginationMixin
 from .sort_mixin import VirtualTableSortMixin, _sort_key_safe
+from .tree_mixin import VirtualTableTreeMixin
 
 __all__ = [
     "VirtualTableDataMixin",
@@ -25,4 +26,5 @@ __all__ = [
     "VirtualTableFilterMixin",
     "VirtualTablePaginationMixin",
     "VirtualTableClipboardMixin",
+    "VirtualTableTreeMixin",
 ]

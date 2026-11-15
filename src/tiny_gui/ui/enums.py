@@ -504,6 +504,31 @@ class StepsOrientation(Enum):
     VERTICAL = "vertical"
 
 
+# ==================== 描述列表布局枚举 ====================
+
+
+class DescriptionsLayout(Enum):
+    """Descriptions 布局：标签与内容左右排列 / 上下排列。"""
+
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
+
+
+# ==================== 结果页状态枚举 ====================
+
+
+class ResultStatus(Enum):
+    """Result 状态（HTTP 状态码不显示图标，显示大字状态码）。"""
+
+    SUCCESS = "success"
+    ERROR = "error"
+    INFO = "info"
+    WARNING = "warning"
+    HTTP_403 = "403"
+    HTTP_404 = "404"
+    HTTP_500 = "500"
+
+
 # ==================== 图片填充模式枚举 ====================
 
 
@@ -567,6 +592,16 @@ class MenuMode(Enum):
 
     HORIZONTAL = "horizontal"
     INLINE = "inline"
+
+
+# ==================== 级联选择展开方式枚举 ====================
+
+
+class CascaderExpandTrigger(Enum):
+    """Cascader 子级展开方式（click / hover）。"""
+
+    CLICK = "click"
+    HOVER = "hover"
 
 
 # ==================== 触发方式枚举 ====================

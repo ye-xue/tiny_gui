@@ -18,6 +18,7 @@ _KNOWN_FIELDS = {
     "get_check_box_props",
     "column_width",
     "column_title",
+    "check_strictly",
 }
 
 
@@ -44,6 +45,7 @@ class TableRowSelection:
         get_check_box_props: Optional[Callable[[Dict], Optional[Mapping[str, Any]]]] = None,
         column_width: Optional[Union[int, float]] = None,
         column_title: Optional[str] = None,
+        check_strictly: bool = True,
     ):
         normalized_type = str(type).strip().lower()
         if normalized_type not in _SELECTION_TYPES:
@@ -68,6 +70,7 @@ class TableRowSelection:
                 raise ValueError("row_selection.column_width 必须大于 0")
         self.column_width = None if column_width is None else float(column_width)
         self.column_title = "" if column_title is None else str(column_title)
+        self.check_strictly = bool(check_strictly)
 
     # ==================== 派生 ====================
 

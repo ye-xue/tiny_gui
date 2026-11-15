@@ -1,12 +1,12 @@
-"""示例清单（E10 后）：94 个演示模块，按能否 headless 构建分类。
+"""示例清单（0.15 后）：105 个演示模块，按能否 headless 构建分类。
 
-- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（87）；构建矩阵逐个 mount/卸载。
+- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（98）；构建矩阵逐个 mount/卸载。
 - ``CONSOLE_DEMOS``：纯控制台演示（2），只做导入。
 - ``PLATFORM_DEMOS``：依赖真实桌面的平台演示（5），只做导入。
-- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（94）。
+- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（105）。
 """
 
-WINDOW_DEMOS = [  # 窗口型演示（87）
+WINDOW_DEMOS = [  # 窗口型演示（98）
     "examples.chart.demo_chart",
     "examples.control_flow.demo_for",
     "examples.control_flow.demo_index",
@@ -14,6 +14,7 @@ WINDOW_DEMOS = [  # 窗口型演示（87）
     "examples.control_flow.demo_show",
     "examples.core.demo_animation_declarative",
     "examples.core.demo_animation_explicit",
+    "examples.core.demo_compact_theme",
     "examples.core.demo_background",
     "examples.core.demo_context",
     "examples.core.demo_lifecycle",
@@ -33,13 +34,16 @@ WINDOW_DEMOS = [  # 窗口型演示（87）
     "examples.display.demo_card",
     "examples.display.demo_carousel",
     "examples.display.demo_collapse",
+    "examples.display.demo_descriptions",
     "examples.display.demo_divider",
     "examples.display.demo_empty_state",
     "examples.display.demo_icon",
     "examples.display.demo_icons",
     "examples.display.demo_image",
     "examples.display.demo_progress",
+    "examples.display.demo_statistic",
     "examples.display.demo_status_states",
+    "examples.display.demo_table_tree",
     "examples.display.demo_svg",
     "examples.display.demo_tag",
     "examples.display.demo_text",
@@ -58,23 +62,30 @@ WINDOW_DEMOS = [  # 窗口型演示（87）
     "examples.feedback.demo_fullscreen",
     "examples.feedback.demo_loading",
     "examples.feedback.demo_message",
+    "examples.feedback.demo_popconfirm",
+    "examples.feedback.demo_result",
     "examples.feedback.demo_notification",
     "examples.feedback.demo_overlay_host",
+    "examples.feedback.demo_skeleton",
     "examples.form.demo_calendar",
+    "examples.form.demo_cascader",
     "examples.form.demo_checkbox",
     "examples.form.demo_datepicker",
     "examples.form.demo_datetimepicker",
     "examples.form.demo_form",
+    "examples.form.demo_form_list",
     "examples.form.demo_input",
     "examples.form.demo_input_number",
     "examples.form.demo_radio",
     "examples.form.demo_range_picker",
     "examples.form.demo_rate",
+    "examples.form.demo_segmented",
     "examples.form.demo_select",
     "examples.form.demo_slider",
     "examples.form.demo_switch",
     "examples.form.demo_timepicker",
     "examples.form.demo_transfer",
+    "examples.form.demo_tree_select",
     "examples.layouts.demo_align",
     "examples.layouts.demo_column",
     "examples.layouts.demo_container",

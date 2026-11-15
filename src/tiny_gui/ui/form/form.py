@@ -20,7 +20,7 @@ import asyncio
 import copy
 import inspect
 import re
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union, cast
 
 from ...core.background import run_in_background
 from ...core.logger import logger
@@ -36,8 +36,23 @@ from ..enums import (
     ValidateStatus,
 )
 from ..layouts import Column, Container, Expanded, Row
+from ._name_path import (
+    NamePath,
+    NormalizedNamePath,
+    format_name_path,
+    get_in,
+    is_prefix_path,
+    normalize_name_path,
+    paths_conflict,
+    set_in,
+)
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .form_list import FormList
 
 __all__ = ["Form", "FormItem", "FormInstance", "use_form"]
+
+_MISSING = object()
 
 Rule = Union[Mapping[str, Any], Callable[[Any], Any]]
 
@@ -323,14 +338,14 @@ class FormItem(Component):
     def __init__(
         self,
         child: Optional[Component] = None,
-        name: Optional[str] = None,
+        name: Optional[NamePath] = None,
         label: Optional[str] = None,
         rules: Optional[Sequence[Rule]] = None,
         help: Optional[str] = None,
         extra: Optional[str] = None,
         validate_status: Optional[Union[ValidateStatus, str]] = None,
         required: Optional[bool] = None,
-        dependencies: Optional[Sequence[str]] = None,
+        dependencies: Optional[Sequence[NamePath]] = None,
         should_update: Optional[Callable[[Dict[str, Any]], bool]] = None,
         label_width: Optional[float] = None,
         value_prop: Optional[str] = None,
@@ -356,14 +371,15 @@ class FormItem(Component):
         super().__init__(**kwargs)
 
         # 手写 property 依赖字段（super 后、首次 setter 前初始化）
-        self._name: Optional[str] = None
+        self._name_path: Optional[NormalizedNamePath] = None
+        self._name_is_str = True
         self._label: Optional[str] = None
         self._rules: List[Rule] = []
         self._help: Optional[str] = None
         self._extra: Optional[str] = None
         self._validate_status: Optional[ValidateStatus] = None
         self._required_override: Optional[bool] = None
-        self._dependencies: List[str] = []
+        self._dependencies: List[NormalizedNamePath] = []
         self._should_update: Optional[Callable[[Dict[str, Any]], bool]] = None
         self._label_width: Optional[float] = None
         self._value_prop = value_prop
@@ -393,7 +409,12 @@ class FormItem(Component):
         self._extra_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)  # type: ignore[arg-type]
         self._extra_text.visible = False
 
-        self.name = name
+        initial_name: Optional[Union[str, NormalizedNamePath]] = (
+            None
+            if name is None
+            else (name if isinstance(name, (str, tuple)) else tuple(name))
+        )
+        self.name = initial_name
         self.label = label
         self.help = help
         self.extra = extra
@@ -401,7 +422,7 @@ class FormItem(Component):
             self.convert_enum(validate_status, ValidateStatus) if validate_status is not None else None
         )
         self._required_override = None if required is None else bool(required)
-        self.dependencies = list(dependencies) if dependencies else []
+        self.dependencies = dependencies  # type: ignore[assignment]
         self.should_update = should_update
         self.label_width = label_width
         self.rules = list(rules) if rules else []
@@ -412,18 +433,34 @@ class FormItem(Component):
     # ==================== 公开属性 ====================
 
     @property
-    def name(self) -> Optional[str]:
-        return self._name
+    def name(self) -> Optional[Union[str, NormalizedNamePath]]:
+        """字段名（输入 str 返回 str；输入序列返回 tuple；None = 纯展示）。"""
+        if self._name_path is None:
+            return None
+        if len(self._name_path) == 1 and self._name_is_str:
+            return cast(str, self._name_path[0])
+        return self._name_path
 
     @name.setter
-    def name(self, value: Optional[str]):
-        value = str(value) if value is not None else None
-        if self._name == value:
+    def name(self, value: Optional[NamePath]):
+        if value is None:
+            normalized: Optional[NormalizedNamePath] = None
+            is_str = True
+        else:
+            normalized = normalize_name_path(value)
+            is_str = isinstance(value, str)
+        if self._name_path == normalized and self._name_is_str == is_str:
             return
-        old = self._name
+        old = self._name_path
         if self._registered and self._form is not None:
-            self._form._rename_item(self, old, value)  # noqa: SLF001 - 同一模块协作
-        self._name = value
+            self._form._rename_item(self, old, normalized)  # noqa: SLF001 - 同一模块协作
+        self._name_path = normalized
+        self._name_is_str = is_str
+
+    @property
+    def name_path(self) -> Optional[NormalizedNamePath]:
+        """规范化后的字段路径（tuple；None = 未命名）。"""
+        return self._name_path
 
     @property
     def label(self) -> Optional[str]:
@@ -506,12 +543,13 @@ class FormItem(Component):
         self._refresh_required_mark()
 
     @property
-    def dependencies(self) -> List[str]:
+    def dependencies(self) -> List[NormalizedNamePath]:
+        """依赖字段路径列表（规范化 tuple；这些字段变化时重新校验本项）。"""
         return list(self._dependencies)
 
     @dependencies.setter
-    def dependencies(self, value: Optional[Sequence[str]]):
-        self._dependencies = [str(name) for name in value] if value else []
+    def dependencies(self, value: Optional[Sequence[NamePath]]):
+        self._dependencies = [normalize_name_path(path) for path in (value or [])]
 
     @property
     def should_update(self) -> Optional[Callable[[Dict[str, Any]], bool]]:
@@ -892,8 +930,13 @@ class Form(Column):
         )
 
         self._items: List[FormItem] = []
-        self._fields: Dict[str, FormItem] = {}
+        self._fields: Dict[NormalizedNamePath, FormItem] = {}
         self._initial_values: Dict[str, Any] = dict(initial_values) if initial_values else {}
+        # 未注册路径的写入（AntD 语义：仍参与 values 装配）
+        self._extra_values: Dict[NormalizedNamePath, Any] = {}
+        # Form.List 注册：路径 → 列表值占位（FormList 实例由 form_list 维护）
+        self._list_values: Dict[NormalizedNamePath, List[Any]] = {}
+        self._list_registrations: List[Tuple[NormalizedNamePath, "FormList"]] = []
         self._label_width: Optional[float] = None
         self.label_width = label_width
         self._required_mark = bool(required_mark)
@@ -970,18 +1013,37 @@ class Form(Column):
 
     # ==================== 注册 ====================
 
+    def _check_path_conflict(self, path: NormalizedNamePath, item: FormItem) -> None:
+        for existing, other in self._fields.items():
+            if other is item:
+                continue
+            if paths_conflict(existing, path):
+                raise ValueError(
+                    f"Form 字段路径冲突: {format_name_path(path)!r} 与已注册的 "
+                    f"{format_name_path(existing)!r}（路径不得互为前缀）"
+                )
+        for list_path in self._list_values:
+            # 列表路径可以是字段路径的祖先（行内字段），反向则冲突
+            if path == list_path or is_prefix_path(path, list_path):
+                raise ValueError(
+                    f"Form 字段路径冲突: {format_name_path(path)!r} 与 Form.List "
+                    f"{format_name_path(list_path)!r}"
+                )
+
     def _register_item(self, item: FormItem) -> None:
         if item._registered:  # noqa: SLF001
             return
+        path = item.name_path
+        if path is not None:
+            self._check_path_conflict(path, item)
         item._form = self  # noqa: SLF001
         item._registered = True  # noqa: SLF001
         self._items.append(item)
-        if item.name is not None:
-            if item.name in self._fields and self._fields[item.name] is not item:
-                raise ValueError(f"Form 字段名重复: {item.name!r}")
-            self._fields[item.name] = item
-            if item.name in self._initial_values and not item._initial_captured:  # noqa: SLF001
-                item.set_value(copy.deepcopy(self._initial_values[item.name]))
+        if path is not None:
+            self._fields[path] = item
+            initial = get_in(self._initial_values, path, _MISSING)
+            if initial is not _MISSING and not item._initial_captured:  # noqa: SLF001
+                item.set_value(copy.deepcopy(initial))
         if not item._initial_captured:  # noqa: SLF001
             item._initial_value = copy.deepcopy(item.value)  # noqa: SLF001
             item._initial_captured = True  # noqa: SLF001
@@ -994,76 +1056,194 @@ class Form(Column):
         item._form = None  # noqa: SLF001
         if item in self._items:
             self._items.remove(item)
-        if item.name is not None and self._fields.get(item.name) is item:
-            del self._fields[item.name]
+        path = item.name_path
+        if path is not None and self._fields.get(path) is item:
+            del self._fields[path]
 
-    def _rename_item(self, item: FormItem, old: Optional[str], new: Optional[str]) -> None:
+    def _rename_item(
+        self,
+        item: FormItem,
+        old: Optional[NormalizedNamePath],
+        new: Optional[NormalizedNamePath],
+    ) -> None:
         if old is not None and self._fields.get(old) is item:
             del self._fields[old]
         if new is not None:
-            if new in self._fields and self._fields[new] is not item:
-                raise ValueError(f"Form 字段名重复: {new!r}")
+            self._check_path_conflict(new, item)
             self._fields[new] = item
+
+    # ==================== Form.List 内部 API ====================
+
+    def _register_list(
+        self, path: NormalizedNamePath, values: List[Any], widget: "FormList"
+    ) -> None:
+        if path in self._list_values:
+            raise ValueError(f"Form.List 路径重复注册: {format_name_path(path)!r}")
+        for existing in self._fields:
+            if paths_conflict(existing, path):
+                raise ValueError(
+                    f"Form.List 路径 {format_name_path(path)!r} 与字段 "
+                    f"{format_name_path(existing)!r} 冲突"
+                )
+        self._list_values[path] = copy.deepcopy(values)
+        self._list_registrations.append((path, widget))
+
+    def _unregister_list(self, path: NormalizedNamePath) -> None:
+        self._list_values.pop(path, None)
+        self._list_registrations = [
+            entry for entry in self._list_registrations if entry[0] != path
+        ]
+
+    def _set_list_value(self, path: NormalizedNamePath, values: List[Any]) -> None:
+        self._list_values[path] = copy.deepcopy(values)
+
+    def _get_list_value(self, path: NormalizedNamePath) -> Optional[List[Any]]:
+        values = get_in(self.values, path, _MISSING)
+        if values is _MISSING:
+            return None
+        return list(values) if isinstance(values, list) else None
+
+    def _get_initial_value(self, path: NormalizedNamePath) -> Any:
+        return get_in(self._initial_values, path, None)
 
     # ==================== 值 ====================
 
     @property
     def values(self) -> Dict[str, Any]:
-        return {name: item.value for name, item in self._fields.items()}
+        root: Dict[str, Any] = {}
+        # 1) Form.List 占位（保证空列表 / 无字段行也存在）
+        for path, values in self._list_values.items():
+            set_in(root, path, copy.deepcopy(values))
+        # 2) 注册字段最终值（覆盖占位）
+        for path, item in self._fields.items():
+            set_in(root, path, item.value)
+        # 3) 未注册路径写入
+        for path, value in self._extra_values.items():
+            set_in(root, path, copy.deepcopy(value))
+        return root
 
-    def get_field_value(self, name: str) -> Any:
-        item = self._fields.get(name)
-        if item is None:
-            return None
-        return item.value
+    def get_field_value(self, name: NamePath) -> Any:
+        path = normalize_name_path(name)
+        item = self._fields.get(path)
+        if item is not None:
+            return item.value
+        assembled = self.values
+        value = get_in(assembled, path, _MISSING)
+        return None if value is _MISSING else value
 
-    def get_fields_value(self, names: Optional[Union[str, Sequence[str]]] = None) -> Dict[str, Any]:
+    def get_fields_value(
+        self, names: Optional[Union[NamePath, Sequence[NamePath]]] = None
+    ) -> Dict[str, Any]:
         if names is None:
             return self.values
         if isinstance(names, str):
-            names = [names]
-        return {name: self._fields[name].value for name in names if name in self._fields}
+            paths: List[NormalizedNamePath] = [normalize_name_path(names)]
+        else:
+            items = list(names)
+            if any(isinstance(part, (list, tuple)) for part in items):
+                paths = [normalize_name_path(part) for part in items]
+            else:
+                # 扁平字符串序列 = 多个字段名（兼容旧 API）
+                paths = [normalize_name_path(part) for part in items]
+        result: Dict[str, Any] = {}
+        for path in paths:
+            value = self.get_field_value(path)
+            if value is not None:
+                result[format_name_path(path)] = value
+        return result
 
-    def set_field_value(self, name: str, value: Any) -> None:
-        item = self._fields.get(name)
-        if item is None:
-            raise KeyError(f"Form 不存在字段 {name!r}")
-        item.set_value(value)
+    def set_field_value(self, name: NamePath, value: Any) -> None:
+        path = normalize_name_path(name)
+        item = self._fields.get(path)
+        if item is not None:
+            item.set_value(value)
+            return
+        if path in self._list_values:
+            if not isinstance(value, (list, tuple)):
+                raise ValueError(f"Form.List 路径 {format_name_path(path)!r} 的值必须是列表")
+            self._list_values[path] = copy.deepcopy(list(value))
+        else:
+            self._extra_values[path] = copy.deepcopy(value)
 
-    def set_fields_value(self, values: Mapping[str, Any]) -> None:
+    def set_fields_value(self, values: Mapping[Any, Any]) -> None:
         for name, value in values.items():
             self.set_field_value(name, value)
 
-    def reset_fields(self, names: Optional[Union[str, Sequence[str]]] = None) -> None:
+    def reset_fields(self, names: Optional[Union[NamePath, Sequence[NamePath]]] = None) -> None:
         if names is None:
             targets = list(self._fields.values())
+            self._extra_values = {}
+            for path in list(self._list_values):
+                self._reset_list(path)
         else:
-            if isinstance(names, str):
-                names = [names]
-            targets = [self._fields[name] for name in names if name in self._fields]
+            if isinstance(names, str) or isinstance(names, tuple):
+                paths = [normalize_name_path(names)]
+            elif any(isinstance(part, (list, tuple)) for part in names):
+                paths = [normalize_name_path(part) for part in names]
+            else:
+                paths = [normalize_name_path(part) for part in names]
+            targets = []
+            for path in paths:
+                targets.extend(
+                    item
+                    for item_path, item in self._fields.items()
+                    if is_prefix_path(path, item_path)
+                )
+                for extra_path in list(self._extra_values):
+                    if is_prefix_path(path, extra_path):
+                        del self._extra_values[extra_path]
+                for list_path in list(self._list_values):
+                    if is_prefix_path(path, list_path):
+                        self._reset_list(list_path)
         for item in targets:
             item.reset()
+
+    def _reset_list(self, path: NormalizedNamePath) -> None:
+        for list_path, widget in list(self._list_registrations):
+            if list_path == path:
+                widget.reset_to_initial()
+                return
 
     # ==================== 校验 ====================
 
     def validate_fields(
         self,
-        names: Optional[Union[str, Sequence[str]]] = None,
+        names: Optional[Union[NamePath, Sequence[NamePath]]] = None,
         on_complete: Optional[Callable[[Dict[str, str]], None]] = None,
     ) -> Optional[Dict[str, str]]:
-        """校验字段；同步完成时返回 {name: message}（空字典 = 通过）。
+        """校验字段；同步完成时返回 {formatted_path: message}（空字典 = 通过）。
 
-        存在异步 validator 时返回 None，结果在全部完成后通过 ``on_complete``
-        回调（``Form.submit()`` 走同一管线）。
+        名称支持前缀路径（如 ``("users", 0)`` 作用于该行全部字段）；
+        Form.List 的列表级规则一并汇总。存在异步 validator 时返回 None，
+        结果在全部完成后通过 ``on_complete`` 回调（``Form.submit()`` 走同一管线）。
         """
+        list_targets: List[Tuple[NormalizedNamePath, "FormList"]] = []
         if names is None:
-            targets = [item for item in self._fields.values() if item.name is not None]
+            targets = [item for item in self._fields.values() if item.name_path is not None]
+            list_targets = self._list_widgets()
         else:
-            if isinstance(names, str):
-                names = [names]
-            targets = [self._fields[name] for name in names if name in self._fields]
+            if isinstance(names, str) or isinstance(names, tuple):
+                paths = [normalize_name_path(names)]
+            elif any(isinstance(part, (list, tuple)) for part in names):
+                paths = [normalize_name_path(part) for part in names]
+            else:
+                paths = [normalize_name_path(part) for part in names]
+            targets = []
+            for path in paths:
+                targets.extend(
+                    item
+                    for item_path, item in self._fields.items()
+                    if is_prefix_path(path, item_path)
+                )
+                list_targets.extend(
+                    entry for entry in self._list_widgets() if is_prefix_path(path, entry[0])
+                )
 
-        state: Dict[str, Any] = {"pending": 0, "errors": {}, "finalized": False}
+        state: Dict[str, Any] = {
+            "pending": len(targets) + len(list_targets),
+            "errors": {},
+            "finalized": False,
+        }
 
         def finalize() -> None:
             if state["finalized"]:
@@ -1072,26 +1252,48 @@ class Form(Column):
             if on_complete is not None:
                 on_complete(dict(state["errors"]))
 
-        if not targets:
+        if not targets and not list_targets:
             finalize()
             return {}
 
         loop = self._form_event_loop()
         for item in targets:
-            state["pending"] += 1
 
             def done(message: Optional[str], _item: FormItem = item) -> None:
                 state["pending"] -= 1
                 if message:
-                    state["errors"][_item.name] = message
+                    item_path = _item.name_path
+                    key = format_name_path(item_path) if item_path is not None else ""
+                    state["errors"][key] = message
                 if state["pending"] == 0:
                     finalize()
 
             item._run_validation(done, loop)  # noqa: SLF001
 
+        for list_path, form_list in list_targets:
+
+            def list_done(
+                message: Optional[str],
+                _path: NormalizedNamePath = list_path,
+                _widget: "FormList" = form_list,
+            ) -> None:
+                state["pending"] -= 1
+                _widget.set_list_error(message)
+                if message:
+                    state["errors"][format_name_path(_path)] = message
+                if state["pending"] == 0:
+                    finalize()
+
+            form_list._run_list_validation(list_done, loop)  # noqa: SLF001
+
+        if state["pending"] == 0:
+            finalize()
         if state["finalized"]:
             return dict(state["errors"])
         return None
+
+    def _list_widgets(self) -> List[Tuple[NormalizedNamePath, "FormList"]]:
+        return list(self._list_registrations)
 
     def _form_event_loop(self) -> Any:
         window = self.get_root_window()
@@ -1116,7 +1318,8 @@ class Form(Column):
         self._form_instance._attach(self)  # noqa: SLF001 - 重新挂载时恢复实例绑定
 
     def _on_field_value_changed(self, item: FormItem) -> None:
-        changed = {item.name: item.value} if item.name is not None else {}
+        item_path = item.name_path
+        changed = {format_name_path(item_path): item.value} if item_path is not None else {}
         if changed and self._on_values_change is not None:
             try:
                 self._on_values_change(changed, self.values)
@@ -1127,7 +1330,11 @@ class Form(Column):
             if other is item:
                 continue
             try:
-                if item.name is not None and item.name in other.dependencies:
+                dep_hit = item_path is not None and any(
+                    is_prefix_path(dep, item_path) or is_prefix_path(item_path, dep)
+                    for dep in other._dependencies  # noqa: SLF001
+                )
+                if dep_hit:
                     if other._validated_once or other._validate_on_change:  # noqa: SLF001
                         other._run_validation(lambda _message: None, self._form_event_loop())  # noqa: SLF001
                     else:

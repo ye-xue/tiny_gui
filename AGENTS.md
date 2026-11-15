@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-15（tiny_gui 0.14.0；布局词汇恢复 Flutter 语义：Row / Column，删除 AntD 栅格 / 布局）
+> 最后校验：2026-11-15（tiny_gui 0.15.0；组件库缺口补齐：Skeleton / Descriptions / Statistic / Result / Segmented / Popconfirm / Cascader / TreeSelect / Form.List / 树形表格 / compact 主题）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -210,9 +210,10 @@
 
 #### 排版令牌
 
-- 字号家族 `font_size_xs/sm/base/lg/xl`（10/12/14/16/18），界面只用 5-6 档，**禁止为单页发明一次性字号（如 11px）**。
-- 行高家族 `line_height_sm/base/lg/xl`（20/22/24/26）；多行文本用 `Text(line_height=...)` 显式控制，未指定时用渲染器实测行高。
+- 字号家族 `font_size_xs/sm/base/lg/xl/xxl`（10/12/14/16/18/24），界面只用 5-6 档，**禁止为单页发明一次性字号（如 11px）**；`xxl` 用于 Statistic 值、Result 标题等大数字 / 大标题。
+- 行高家族 `line_height_sm/base/lg/xl/xxl`（20/22/24/26/32）；多行文本用 `Text(line_height=...)` 显式控制，未指定时用渲染器实测行高。
 - 代码/终端表面用 `bg_code`（两个主题下均为深色）。
+- **紧凑主题**：`SeedTokens(compact=True)`（与 `is_dark` 正交）派生字号 10/12/14/16、三档高度 21/28/35；组件尺寸只读 `theme.height_*` / `font_size_*` / `_metrics.py`，**禁止硬编码尺寸**，否则 compact 切换不生效。派生规则见 [GUIDE_implementation_patterns.md §6.7](docs/GUIDE_implementation_patterns.md#67-compact-紧凑主题antd-compactalgorithm-等价)。
 
 > 四层模型、AntD map token 表、状态矩阵、resolver/metrics 示例与覆盖 API 见
 > [GUIDE_implementation_patterns.md §6](docs/GUIDE_implementation_patterns.md#6-主题令牌与组件状态色)；
@@ -883,6 +884,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
 | 语义色纪律 | 语义色只表达状态与意图：主操作唯一（其余 default）、红色仅破坏性操作、同级指标统一字号颜色、禁止装饰性多色 | §6 |
 | 排版令牌 | 字号只用 5-6 档（禁 11px 等一次性字号）；多行文本行高用 `Text(line_height=...)` / `line_height_*` 令牌；深色表面用 `bg_code` | §6 |
+| 紧凑主题 | 尺寸/字号只走 `theme.height_*` / `font_size_*` / `_metrics.py`；`SeedTokens(compact=True)` 切换后组件自动收缩；禁硬编码尺寸 | §6 |
 | Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §23 |
 | 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §23 |
 | 示例冒烟 | 新增/删除 `examples/**/demo_*.py` 必须同步 `tests/example_smoke/demo_manifest.py`；窗口型演示提供 `create_demo_window()` / `create_app()`；演示 `print` 字面量须 GBK 可编码 | §测试原则 |
@@ -1032,12 +1034,12 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（241 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 7530 passed, 22 skipped（约 77s） | headless 默认（2026-11-15，0.14.0 + 布局词汇恢复 Flutter 语义，含示例冒烟矩阵与 `tests/ui/test_antd_api_surface.py`）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（253 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 7918 passed, 22 skipped（约 79s） | headless 默认（2026-11-15，0.15.0 组件补齐，含示例冒烟矩阵与 `test_antd_api_surface(_015).py`）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
-- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：94 个模块导入、87 个窗口型演示 headless 构建、86 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：105 个模块导入、98 个窗口型演示 headless 构建、97 个演示逐按钮点击（`demo_click_smoke` 标记）。
 - 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
 - 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
 - 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。
@@ -1108,4 +1110,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-11-15（tiny_gui 0.14.0；布局词汇恢复 Flutter 语义 + Row/Column + disabled/Event 回调契约）
+**最后校验：** 2026-11-15（tiny_gui 0.15.0；组件库缺口补齐 + compact 主题；质量门禁 7918 passed / 22 skipped）

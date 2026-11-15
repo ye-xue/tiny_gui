@@ -64,6 +64,7 @@ from .ui import (
     Component,
     Container,
     Expanded,
+    FormList,
     Input,
     ListView,
     Message,
@@ -72,9 +73,12 @@ from .ui import (
     OverlayHandle,
     OverlayHost,
     Padding,
+    Popconfirm,
+    Result,
     RouterView,
     Row,
     ScrollView,
+    Segmented,
     SizedBox,
     Splitter,
     SplitterPanel,
@@ -194,12 +198,16 @@ __all__ = [
     "Text",
     "Button",
     # 常用表单组件
+    "FormList",
     "Input",
     "Checkbox",
     "Switch",
+    "Segmented",
     # 常用反馈组件
     "Modal",
     "Message",
+    "Result",
+    "Popconfirm",
     # 路由视图
     "RouterView",
     # 一行启动
