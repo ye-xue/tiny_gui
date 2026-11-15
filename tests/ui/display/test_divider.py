@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock
 
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import BoxConstraints, Divider, HBox, Text
+from tiny_gui.ui import BoxConstraints, Divider, Row, Text
 from tiny_gui.ui.enums import DividerOrientation
 
 
@@ -166,10 +166,10 @@ class TestDividerLayout:
 
 
 class TestDividerVerticalVisibility:
-    """回归：HBox 处于无界高度链路时垂直分割线必须仍绘制出线条"""
+    """回归：Row 处于无界高度链路时垂直分割线必须仍绘制出线条"""
 
     def test_vertical_no_text_draws_line_in_unbounded_row(self):
-        row = HBox(children=[Text(text="左"), Divider(orientation=DividerOrientation.VERTICAL), Text(text="右")])
+        row = Row(children=[Text(text="左"), Divider(orientation=DividerOrientation.VERTICAL), Text(text="右")])
         row.layout(BoxConstraints(0, 500, 0, float("inf")))
 
         divider = row._children[1]
@@ -198,7 +198,7 @@ class TestDividerSetBounds:
 
     def test_vertical_stretches_to_parent_height(self):
         """垂直分割线在Row中自动撑满父容器高度"""
-        row = HBox(
+        row = Row(
             children=[
                 Text(text="左"),
                 Divider(orientation=DividerOrientation.VERTICAL),

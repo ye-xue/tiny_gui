@@ -25,10 +25,7 @@ from tiny_gui.ui import (
     Radio,
     RadioButton,
     RadioGroup,
-    Row,
     Select,
-    Sider,
-    Space,
     TabItem,
     Table,
     Tabs,
@@ -64,34 +61,29 @@ class TestDropdownSurface:
 
 
 class TestFormSurface:
-    def test_form_instance_and_grid_columns(self):
+    def test_form_instance_and_label_width(self):
         instance = use_form()
-        form = Form(form=instance, layout="horizontal", label_col=6, wrapper_col=18)
+        form = Form(form=instance, label_width=96)
         assert form.form is instance
-        assert form.label_col == 6
-        assert form.wrapper_col == 18
+        assert form.label_width == 96.0
 
-    def test_form_item_grid_columns(self):
-        item = FormItem(
-            name="user",
-            label="用户名",
-            label_col={"span": 4, "offset": 0},
-            wrapper_col={"span": 8, "offset": 0},
-        )
-        assert item.label_col == 4
-        assert item.wrapper_col == 8
+    def test_form_item_label_width(self):
+        item = FormItem(name="user", label="用户名", label_width=80)
+        assert item.label_width == 80.0
 
     def test_old_names_fail(self):
         with pytest.raises(TypeError):
             Form(instance=use_form())
+        with pytest.raises(TypeError):
+            Form(label_col=6)
         with pytest.raises(ValueError):
-            FormItem(name="x", label_width=80)
+            FormItem(name="x", label_col=6)
 
-    def test_grid_overflow_rejected(self):
+    def test_invalid_label_width_rejected(self):
         with pytest.raises(ValueError):
-            Form(label_col=16, wrapper_col=16)
-        with pytest.raises(ValueError):
-            Form(label_col=30)
+            Form(label_width=-1)
+        with pytest.raises(TypeError):
+            FormItem(name="x", label_width=True)
 
 
 class TestTableSurface:
@@ -290,36 +282,6 @@ class TestPickerSurface:
     def test_value_is_string(self):
         picker = DatePicker(value="2024-06-15")
         assert picker.value == "2024-06-15"
-
-
-class TestLayoutSurface:
-    def test_space_middle_baseline_separator(self):
-        assert Space(size="middle").size == enums.ComponentSize.MEDIUM
-        assert Space(align="baseline").align == "baseline"
-        assert Space(separator="|").separator == "|"
-        assert Space(separator=Text("·")).separator is not None
-        with pytest.raises(ValueError):
-            Space(separator=1)
-
-    def test_row_responsive_gutter(self):
-        row = Row(gutter={"xs": 8, "md": (16, 12)})
-        assert row.gutter["xs"] == (8, 8)
-        assert row.gutter["md"] == (16, 12)
-
-    def test_sider_collapsible(self):
-        sider = Sider(
-            collapsible=True,
-            collapsed=False,
-            collapsed_width=60,
-            breakpoint="md",
-            on_collapse=lambda collapsed, cause: None,
-        )
-        assert sider.collapsible is True
-        assert sider.collapsed is False
-        assert sider.collapsed_width == 60
-        assert sider.breakpoint == "md"
-        with pytest.raises(ValueError):
-            Sider(breakpoint="huge")
 
 
 class TestOverlayTriggerSurface:

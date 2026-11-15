@@ -1,8 +1,8 @@
 """
-Flex 布局基类 - VBox / HBox 的公共逻辑
+Flex 布局基类 - Column / Row 的公共逻辑
 
 将主轴/交叉轴对称的布局计算统一到 _FlexContainer 中，
-VBox 和 HBox 只需指定方向即可复用全部布局逻辑。
+Column 和 Row 只需指定方向即可复用全部布局逻辑。
 """
 
 from typing import List, Optional, Tuple, Union
@@ -26,10 +26,10 @@ def _safe_int(value, fallback, available=None):
 
 
 class _FlexContainer(Component):
-    """VBox / HBox 的公共基类
+    """Column / Row 的公共基类
 
     子类只需设置:
-        _is_horizontal: True = HBox(水平), False = VBox(垂直)
+        _is_horizontal: True = Row(水平), False = Column(垂直)
         _default_main_axis_size: 默认主轴尺寸策略
         _default_cross_axis_align: 默认交叉轴对齐方式
 
@@ -64,7 +64,7 @@ class _FlexContainer(Component):
         Args:
             children: 子组件列表
             main_axis_align: 主轴对齐方式
-            cross_axis_align: 交叉轴对齐方式（HBox 默认为 START，VBox 默认为 CENTER）
+            cross_axis_align: 交叉轴对齐方式（Row 默认为 START，Column 默认为 CENTER）
             main_axis_size: 主轴尺寸策略（默认为 MAX）
             spacing: 子组件间距
             padding: 内边距
@@ -194,7 +194,7 @@ class _FlexContainer(Component):
                 flex_value = int(getattr(fc, "flex", 1))
                 alloc_main = int(remaining * flex_value / total_flex) if total_flex > 0 else 0
                 child_constraints = self._make_constraints(
-                    main_min=alloc_main if getattr(fc, "fit", None) == FlexFit.FILL else 0,
+                    main_min=alloc_main if getattr(fc, "fit", None) == FlexFit.TIGHT else 0,
                     main_max=alloc_main,
                     cross_min=child_cross_min,
                     cross_max=child_cross_max,

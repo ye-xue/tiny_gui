@@ -1,7 +1,7 @@
 """Text / Input / Console 统一文本右键菜单测试。"""
 
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import Console, Input, Text, VBox, Window
+from tiny_gui.ui import Column, Console, Input, Text, Window
 from tiny_gui.ui.navigation.context_menu import ContextMenu
 
 
@@ -67,7 +67,7 @@ class TestTextContextMenuSelectionFocus:
     def test_right_click_other_text_clears_previous_selection(self, headless_runner):
         text_a = Text(text="aaaaaa")
         text_b = Text(text="bbbbbb")
-        window = Window(title="T", width=400, height=300, child=VBox(children=[text_a, text_b], spacing=10))
+        window = Window(title="T", width=400, height=300, child=Column(children=[text_a, text_b], spacing=10))
         runner = headless_runner(window)
         runner.pump_frame()
 

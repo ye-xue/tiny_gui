@@ -16,7 +16,7 @@ import random
 import time
 
 from tiny_gui.core import create_memo, create_signal, run_in_background
-from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import Match, Switch
 
 
@@ -56,7 +56,7 @@ def create_demo_window():
             on_complete=set_status,
         )
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Switch / Match 多分支条件渲染组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -66,7 +66,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="根据 loading/success/error 状态显示不同内容", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="模拟加载", on_click=simulate_loading),
                     SizedBox(width=10),
@@ -91,7 +91,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="根据选择的主题显示不同提示", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="浅色", on_click=lambda e: set_theme("light")),
                     SizedBox(width=10),
@@ -115,7 +115,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="四个分支 + else 默认分支", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="-10", on_click=lambda e: set_score(max(0, score() - 10))),
                     SizedBox(width=10),

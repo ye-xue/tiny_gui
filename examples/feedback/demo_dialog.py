@@ -11,7 +11,7 @@ import asyncio
 from typing import Optional
 
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import Button, Container, HBox, ListView, Modal, ModalMask, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, Container, ListView, Modal, ModalMask, Row, SizedBox, Text, Window
 
 
 def open_custom_modal(win: Window):
@@ -24,7 +24,7 @@ def open_custom_modal(win: Window):
             handle.close()
 
     panel = Container(
-        child=VBox(
+        child=Column(
             children=[
                 Text(text="window.modal_mask.show 打开的裸模态", font_size=16, strong=True),
                 SizedBox(height=8),
@@ -111,7 +111,7 @@ def create_demo_window():
                 height=170,
                 color=theme.bg_elevated,
                 border_radius=theme.border_radius,
-                child=VBox(
+                child=Column(
                     children=[
                         Text(text=title, font_size=16, strong=True),
                         SizedBox(height=10),
@@ -134,7 +134,7 @@ def create_demo_window():
 
     # ==================== 命令式对话框：无需预先创建，调用即弹出 ====================
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Modal 对话框组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -146,7 +146,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="点击按钮显示不同种类的对话框", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='info', variant='solid', text="信息", on_click=lambda e: dialog_info.show()),
                     SizedBox(width=10),
@@ -174,7 +174,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="将 mask_closable 设为 True，点击遮罩即可关闭对话框", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='success', variant='solid', text="点击遮罩可关闭", on_click=lambda e: dialog_click_mask.show()),
                     SizedBox(width=10),
@@ -194,7 +194,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="window.modal.info / success / warning / error 一行命令直接弹出", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='info', variant='solid', text="info", on_click=lambda e: window.modal.info("这是一条命令式弹出的信息", title="提示")),
                     SizedBox(width=10),
@@ -226,7 +226,7 @@ def create_demo_window():
             Text(text="window.modal.create(child=...) 放入任意组件组合", color="info", font_size=12),
             SizedBox(height=15),
             Button(type='primary', variant='filled', text="window.modal.create 自定义内容", on_click=lambda e: window.modal.create(
-                    child=VBox(
+                    child=Column(
                         children=[
                             Text(text="这是 window.modal.create 的自定义内容区域", font_size=14),
                             SizedBox(height=8),
@@ -248,7 +248,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Modal 是遮罩组件本身；mask_opacity 控制遮罩透明度，mask_closable 控制点遮罩关闭", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="默认遮罩", type="primary", on_click=lambda e: modal_default.show()),
                     SizedBox(width=10),

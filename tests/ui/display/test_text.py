@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 from tiny_gui.core.text_utils import get_cluster_boundaries, split_into_clusters
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import BoxConstraints, HBox, SizedBox, Window
+from tiny_gui.ui import BoxConstraints, Row, SizedBox, Window
 from tiny_gui.ui.display.text import Text
 from tiny_gui.ui.enums import TextType
 
@@ -415,7 +415,7 @@ class TestTextMaxWidth:
     def test_wrap_uses_max_width(self, headless_runner):
         """父约束宽松时 max_width 仍限制换行宽度"""
         t = Text(text=self.LONG, wrap=True, max_width=60)
-        window = Window(title="T", width=400, height=300, child=HBox(children=[t]))
+        window = Window(title="T", width=400, height=300, child=Row(children=[t]))
         runner = headless_runner(window)
         runner.pump_frame()
         assert t.width <= 60
@@ -424,7 +424,7 @@ class TestTextMaxWidth:
     def test_ellipsis_uses_max_width(self, headless_runner):
         """父约束宽松时 max_width 仍触发省略号截断"""
         t = Text(text=self.LONG, ellipsis=True, max_width=80)
-        window = Window(title="T", width=400, height=300, child=HBox(children=[t]))
+        window = Window(title="T", width=400, height=300, child=Row(children=[t]))
         runner = headless_runner(window)
         runner.pump_frame()
         assert t.width <= 80

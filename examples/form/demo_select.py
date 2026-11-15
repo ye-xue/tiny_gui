@@ -6,7 +6,7 @@ Select 下拉选择组件完整功能演示
 """
 
 from tiny_gui import create_signal
-from tiny_gui.ui import Button, ComponentSize, HBox, ListView, Select, SelectOption, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, ComponentSize, ListView, Row, Select, SelectOption, SizedBox, Text, Window
 
 
 def _build_remote_select(remote_users):
@@ -28,7 +28,7 @@ def _build_controlled_select():
         on_open_change=set_open,
         placeholder="受控开关",
     )
-    return HBox(
+    return Row(
         children=[
             select,
             SizedBox(width=12),
@@ -41,7 +41,7 @@ def _build_controlled_select():
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Select 下拉选择组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -87,9 +87,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（height/font_size/option_height）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
-                    HBox(
+                    Row(
                         children=[
                             Text(text="Small:", font_size=12),
                             SizedBox(width=10),
@@ -97,7 +97,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="Medium:"),
                             SizedBox(width=10),
@@ -105,7 +105,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="Large:"),
                             SizedBox(width=10),
@@ -113,7 +113,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="覆盖:"),
                             SizedBox(width=10),
@@ -129,7 +129,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="常见下拉选择场景", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="选择城市：", font_size=14, strong=True),
                     SizedBox(height=8),
@@ -162,7 +162,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用整个下拉选择器，无法点击展开", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="禁用的下拉选择器："),
                     SizedBox(height=8),
@@ -275,7 +275,7 @@ def create_demo_window():
             Select(
                 options=[{"label": '标准版', "value": 'basic'}, {"label": '专业版', "value": 'pro'}, {"label": '企业版', "value": 'enterprise'}],
                 placeholder="选择版本",
-                option_render=lambda option, selected: HBox(
+                option_render=lambda option, selected: Row(
                     children=[
                         Text(text="★" if selected else "·", color="primary" if selected else "info"),
                         SizedBox(width=6),

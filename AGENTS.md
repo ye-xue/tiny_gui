@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-14（tiny_gui 0.13.0；AntD 6 公共 API 收口：Dropdown/Form/Table/Tabs/Modal/Select/Radio/Card/Collapse/Button + Upload/Sider/Drawer/Progress/Notification）
+> 最后校验：2026-11-15（tiny_gui 0.14.0；布局词汇恢复 Flutter 语义：Row / Column，删除 AntD 栅格 / 布局）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -141,12 +141,13 @@
 
 > **"Constraints go down. Sizes go up. Parent sets position."**
 
-**公共词汇面向 Ant Design（0.12）**：布局声明使用 `Row` / `Col`（24 栅格：`gutter` /
-`span` / `offset` / 响应式断点）、`Flex`、`Space`、`Layout`；引擎与低层原语保持 Flutter
-约束协议，`HBox` / `VBox` / `Flexible` / `Expanded` / `Spacer` / `Wrap` / `Stack` /
-`Align` 作为低层逃生口保留公开。`Column` 已删除，Flutter 水平/垂直语义使用 `HBox` / `VBox`。
-`Row.align="stretch"`、CSS `flex` 简写、百分比 / margin / order 等未支持参数在公开边界抛 `ValueError`。
-**引擎不动**：单趟布局、`set_bounds_internal` 定位语义不变；任何「为对齐 AntD 而放宽单趟约束」
+**公共词汇为 Flutter 语义（0.14）**：布局声明使用 `Row` / `Column`（`spacing` /
+`main_axis_align` / `cross_axis_align` / `main_axis_size`）、`Flexible` / `Expanded` /
+`Spacer` / `Wrap` / `Stack` / `Align` / `Padding` / `SizedBox` / `Container`；AntD 栅格与
+布局词汇（`Row` / `Col` 24 栅格、`Flex`、`Space`、`Layout` 族）已于 0.14 删除，见
+[MIGRATION_0.14.md](docs/MIGRATION_0.14.md)。CSS 风格参数（`flex` 简写、百分比 /
+margin / order 等）在公开边界抛 `ValueError`。
+**引擎不动**：单趟布局、`set_bounds_internal` 定位语义不变；任何「为对齐外部布局词汇而放宽单趟约束」
 的提案必须先改本文。
 
 **核心原则：**
@@ -169,7 +170,7 @@
 
 - 在 `layout()` 中根据约束和内容计算尺寸，设置 `self.width` / `self.height`。
 - 所有 layout 出口 `self.width, self.height = constraints.constrain(w, h)`。
-- Flex 容器必须单次布局：STRETCH 第一遍即传 tight 交叉轴约束，子组件尺寸 = `layout()` 返回值。
+- flex 容器（`Row` / `Column`）必须单次布局：STRETCH 第一遍即传 tight 交叉轴约束，子组件尺寸 = `layout()` 返回值。
 - SizedBox 等固定尺寸组件的子约束用 `additional.enforce(constraints)` 与父约束取交集。
 - 用 `set_bounds_internal()` 设置子组件位置和尺寸。
 - 用户设定的 `width`/`height` 通过 `effective_xxx` 在 `get_preferred_size()` 返回。
@@ -1029,12 +1030,12 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（244 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 7629 passed, 22 skipped（约 59s） | headless 默认（2026-11-14，0.13.0 + AntD 6 公共 API 收口，含示例冒烟矩阵与 `tests/ui/test_antd_api_surface.py`）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（241 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 7530 passed, 22 skipped（约 77s） | headless 默认（2026-11-15，0.14.0 + 布局词汇恢复 Flutter 语义，含示例冒烟矩阵与 `tests/ui/test_antd_api_surface.py`）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
-- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：97 个模块导入、90 个窗口型演示 headless 构建、89 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：94 个模块导入、87 个窗口型演示 headless 构建、86 个演示逐按钮点击（`demo_click_smoke` 标记）。
 - 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
 - 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
 - 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。
@@ -1081,7 +1082,7 @@ uv run pytest
 | [README.md](README.md) | 使用指南、组件库、快速开始 |
 | [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md) | 从本文移出的代码示例、实现细节、对照表 |
 | [docs/GUIDE_rendering.md](docs/GUIDE_rendering.md) | 渲染管线、D2D/DComp、帧调度、设备丢失恢复 |
-| [docs/GUIDE_layout.md](docs/GUIDE_layout.md) | 布局两层叙事：AntD 公共面（Row/Col/Flex/Space/Layout）+ Flutter 约束内核 |
+| [docs/GUIDE_layout.md](docs/GUIDE_layout.md) | 布局指南：Flutter 约束协议（BoxConstraints / 单次布局 / Row / Column） |
 | [docs/GUIDE_animation.md](docs/GUIDE_animation.md) | 动画系统与逐帧失效义务 |
 | [docs/GUIDE_event.md](docs/GUIDE_event.md) | 事件处理与三阶段事件流 |
 | [docs/GUIDE_event_priority.md](docs/GUIDE_event_priority.md) | 事件循环与帧调度 |
@@ -1091,6 +1092,7 @@ uv run pytest
 | [docs/MIGRATION_0.10.md](docs/MIGRATION_0.10.md) | 0.9 → 0.10 App 多窗口运行时与 current_window 删除 |
 | [docs/MIGRATION_0.12.md](docs/MIGRATION_0.12.md) | 0.11 → 0.12 布局词汇收敛（Row/Column → HBox/VBox、Row/Col 栅格） |
 | [docs/MIGRATION_0.13.md](docs/MIGRATION_0.13.md) | 0.12 → 0.13 AntD 6 公共 API 收口（A1–A10 / B1–B9） |
+| [docs/MIGRATION_0.14.md](docs/MIGRATION_0.14.md) | 0.13 → 0.14 布局词汇恢复 Flutter 语义（Row/Column，删除 AntD 栅格 / 布局） |
 | [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引与状态 |
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |
 | [docs/GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 组件生命周期 |
@@ -1104,4 +1106,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-11-14（tiny_gui 0.13.0；AntD 6 公共 API 收口 + Row/Col 24 栅格 + disabled/Event 回调契约）
+**最后校验：** 2026-11-15（tiny_gui 0.14.0；布局词汇恢复 Flutter 语义 + Row/Column + disabled/Event 回调契约）

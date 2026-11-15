@@ -15,12 +15,12 @@
 # 添加src目录到路径
 
 from tiny_gui.core import Router, RouteRecord
-from tiny_gui.ui import Button, Container, Divider, HBox, RouterView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, Container, Divider, RouterView, Row, SizedBox, Text, Window
 
 # ==================== 页面组件定义 ====================
 
 
-class HomePage(VBox):
+class HomePage(Column):
     """首页"""
 
     def __init__(self, **kwargs):
@@ -33,7 +33,7 @@ class HomePage(VBox):
                 Text(text="功能演示：", font_size=18, strong=True),
                 SizedBox(height=10),
                 # 导航按钮组
-                VBox(
+                Column(
                     children=[
                         Button(
                             text="📄 关于页面",
@@ -72,7 +72,7 @@ class HomePage(VBox):
         )
 
 
-class AboutPage(VBox):
+class AboutPage(Column):
     """关于页面"""
 
     def __init__(self, **kwargs):
@@ -86,7 +86,7 @@ class AboutPage(VBox):
                 SizedBox(height=30),
                 Text(text="特性：", font_size=16, strong=True),
                 SizedBox(height=10),
-                VBox(
+                Column(
                     children=[
                         Text(text="✓ 响应式数据系统"),
                         Text(text="✓ Flutter 风格布局"),
@@ -105,7 +105,7 @@ class AboutPage(VBox):
         )
 
 
-class UsersPage(VBox):
+class UsersPage(Column):
     """用户列表页 - 演示参数化路由"""
 
     def __init__(self, **kwargs):
@@ -133,7 +133,7 @@ class UsersPage(VBox):
                 SizedBox(height=20),
                 Text(text="点击用户查看详情：", font_size=16),
                 SizedBox(height=20),
-                VBox(children=user_buttons, spacing=0),
+                Column(children=user_buttons, spacing=0),
                 SizedBox(height=30),
                 Button(text="← 返回首页", type="default", height=40, on_click=lambda e: self.get_router().back()),
             ],
@@ -145,7 +145,7 @@ class UsersPage(VBox):
 # ==================== 嵌套路由页面 ====================
 
 
-class UserNestedPage(VBox):
+class UserNestedPage(Column):
     """
     用户页面（嵌套路由父级 /nested/:id）
 
@@ -164,7 +164,7 @@ class UserNestedPage(VBox):
                 SizedBox(height=6),
                 Text(text="下方为嵌套 RouterView（深度=1）渲染的子页面", font_size=12),
                 SizedBox(height=16),
-                HBox(
+                Row(
                     children=[
                         Button(
                             text="资料",
@@ -186,7 +186,7 @@ class UserNestedPage(VBox):
                 # 嵌套路由视图（深度=1，渲染子路由）
                 Container(
                     padding=10,
-                    child=VBox(
+                    child=Column(
                         children=[
                             Text(text="[嵌套 RouterView 区域]", font_size=10),
                             SizedBox(height=4),
@@ -198,7 +198,7 @@ class UserNestedPage(VBox):
                 SizedBox(height=12),
                 Divider(),
                 SizedBox(height=8),
-                HBox(
+                Row(
                     children=[
                         Button(text="← 返回首页", height=32, on_click=lambda e: self.get_router().push("/")),
                         SizedBox(width=8),
@@ -213,7 +213,7 @@ class UserNestedPage(VBox):
         )
 
 
-class UserNestedProfilePage(VBox):
+class UserNestedProfilePage(Column):
     """用户资料页（子路由 /nested/:id/profile，由嵌套 RouterView 渲染）"""
 
     def __init__(self, id=None, **kwargs):
@@ -232,7 +232,7 @@ class UserNestedProfilePage(VBox):
         )
 
 
-class UserNestedSettingsPage(VBox):
+class UserNestedSettingsPage(Column):
     """用户设置页（子路由 /nested/:id/settings）"""
 
     def __init__(self, id=None, **kwargs):
@@ -251,7 +251,7 @@ class UserNestedSettingsPage(VBox):
         )
 
 
-class UserNestedPostsPage(VBox):
+class UserNestedPostsPage(Column):
     """用户文章页（子路由 /nested/:id/posts）"""
 
     def __init__(self, id=None, **kwargs):
@@ -273,7 +273,7 @@ class UserNestedPostsPage(VBox):
 # ==================== 其他页面 ====================
 
 
-class UserProfilePage(VBox):
+class UserProfilePage(Column):
     """用户详情页 - 演示路由参数"""
 
     def __init__(self, id=None, **kwargs):
@@ -293,7 +293,7 @@ class UserProfilePage(VBox):
                 Text(text="👤 用户详情", font_size=24, strong=True),
                 SizedBox(height=20),
                 Container(
-                    child=VBox(
+                    child=Column(
                         children=[
                             Text(text=f"姓名: {user['name']}", font_size=18),
                             SizedBox(height=10),
@@ -308,7 +308,7 @@ class UserProfilePage(VBox):
                     padding=20,
                 ),
                 SizedBox(height=30),
-                HBox(
+                Row(
                     children=[
                         Button(
                             text="← 返回用户列表", type="default", height=40, on_click=lambda e: self.get_router().back()
@@ -325,7 +325,7 @@ class UserProfilePage(VBox):
         )
 
 
-class SearchPage(VBox):
+class SearchPage(Column):
     """搜索页面 - 演示查询参数"""
 
     def __init__(self, q="", page="1", **kwargs):
@@ -342,7 +342,7 @@ class SearchPage(VBox):
                 SizedBox(height=30),
                 Text(text="模拟搜索结果：", font_size=16, strong=True),
                 SizedBox(height=10),
-                VBox(
+                Column(
                     children=[
                         Text(text=f"• 结果 1: 关于 '{search_query}' 的内容"),
                         Text(text=f"• 结果 2: 更多 '{search_query}' 相关信息"),
@@ -351,7 +351,7 @@ class SearchPage(VBox):
                     spacing=8,
                 ),
                 SizedBox(height=30),
-                HBox(
+                Row(
                     children=[
                         Button(
                             text="上一页",
@@ -397,7 +397,7 @@ class SearchPage(VBox):
         router.push(f"/search?q={search_query}&page={new_page}")
 
 
-class ProtectedPage(VBox):
+class ProtectedPage(Column):
     """受保护页面 - 演示路由守卫"""
 
     def __init__(self, **kwargs):
@@ -417,7 +417,7 @@ class ProtectedPage(VBox):
         )
 
 
-class LoginPage(VBox):
+class LoginPage(Column):
     """登录页面"""
 
     def __init__(self, **kwargs):
@@ -443,7 +443,7 @@ class LoginPage(VBox):
             router.replace("/protected")
 
 
-class NotFoundPage(VBox):
+class NotFoundPage(Column):
     """404 页面"""
 
     def __init__(self, path="", **kwargs):

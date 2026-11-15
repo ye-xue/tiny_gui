@@ -25,11 +25,11 @@ Table 虚拟滚动表格完整演示
 
 from tiny_gui import (
     Button,
-    HBox,
+    Column,
     ListView,
+    Row,
     SizedBox,
     Text,
-    VBox,
     Window,
     create_signal,
 )
@@ -733,7 +733,7 @@ def create_demo_window():
     )
 
     # ===== 构建界面 =====
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Table 虚拟滚动表格完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -778,7 +778,7 @@ def create_demo_window():
                 child=table1,
             ),
             SizedBox(height=6),
-            HBox(
+            Row(
                 children=[
                     Text(text="选择: ", font_size=12, strong=True),
                     Text(text=select_info, font_size=12, color="info"),
@@ -788,7 +788,7 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=5),
-            HBox(
+            Row(
                 children=[
                     Button(text="清除选择", on_click=clear_selection),
                     SizedBox(width=10),
@@ -830,13 +830,13 @@ def create_demo_window():
                 child=table3,
             ),
             SizedBox(height=6),
-            HBox(
+            Row(
                 children=[
                     Text(text=api_info, font_size=12, color="info"),
                 ],
             ),
             SizedBox(height=6),
-            HBox(
+            Row(
                 children=[
                     Button(text="append", on_click=append_records_demo),
                     SizedBox(width=8),
@@ -868,7 +868,7 @@ def create_demo_window():
                 child=table4,
             ),
             SizedBox(height=6),
-            HBox(
+            Row(
                 children=[
                     Button(text="添加/清空数据", on_click=add_to_empty_table),
                 ],
@@ -922,7 +922,7 @@ def create_demo_window():
                 child=table8,
             ),
             SizedBox(height=6),
-            HBox(
+            Row(
                 children=[
                     Button(
                         text="隐藏ID列",
@@ -1012,7 +1012,7 @@ def create_demo_window():
                 child=table10,
             ),
             SizedBox(height=6),
-            HBox(
+            Row(
                 children=[
                     Text(text=api_info, font_size=12, color="info"),
                 ],

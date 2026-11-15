@@ -315,7 +315,7 @@ class TestControlStatus:
             raise AssertionError("非法 status 应抛 ValueError")
 
 
-class TestFormGridColumns:
+class TestFormLayout:
     def test_form_form_instance_param(self):
         instance = use_form()
         form = Form(form=instance, children=[FormItem(name="a", child=Input())])
@@ -328,7 +328,7 @@ class TestFormGridColumns:
             runner.teardown()
 
     def test_old_form_params_removed(self):
-        for kwargs in ({"instance": use_form()}, {"label_width": 96}):
+        for kwargs in ({"instance": use_form()},):
             try:
                 Form(**kwargs)
             except (ValueError, TypeError):
@@ -336,72 +336,65 @@ class TestFormGridColumns:
             else:  # pragma: no cover
                 raise AssertionError(f"旧参数 {sorted(kwargs)} 应报错")
 
-    def test_label_col_int_and_dict(self):
-        item = FormItem(name="a", label="A", label_col=4, wrapper_col={"span": 18, "offset": 2})
-        assert item.label_col == 4
-        assert item.wrapper_col == {"span": 18, "offset": 2}
+    def test_label_width_property(self):
+        item = FormItem(name="a", label="A", label_width=80)
+        assert item.label_width == 80.0
 
-    def test_invalid_cols_rejected(self):
-        for kwargs in ({"label_col": 25}, {"label_col": {"span": 20, "offset": 10}}, {"label_col": {"offset": 2}}, {"label_col": True}):
+    def test_invalid_label_width_rejected(self):
+        for value in (-1, True, "96"):
             try:
-                FormItem(name="a", label="A", **kwargs)
+                FormItem(name="a", label="A", label_width=value)
             except (ValueError, TypeError):
                 pass
             else:  # pragma: no cover
-                raise AssertionError(f"非法栅格 {kwargs} 应报错")
-        try:
-            FormItem(name="a", label="A", label_col=16, wrapper_col=16)
-        except ValueError:
-            pass
-        else:  # pragma: no cover
-            raise AssertionError("label_col + wrapper_col 超过 24 栅格应抛 ValueError")
+                raise AssertionError(f"非法 label_width {value!r} 应报错")
 
-    def test_horizontal_grid_widths(self):
-        item = FormItem(name="a", label="标签", label_col=6, wrapper_col=18, child=Input())
-        form = Form(layout="horizontal", children=[item])
+    def test_horizontal_label_width_layout(self):
+        item = FormItem(name="a", label="标签", label_width=80, child=Input())
+        form = Form(children=[item])
         _, runner = _mount(form)
         try:
             runner.pump_frame()
             root = item._root
-            label_box = root._label
-            body = root._body
-            assert root.width > 0
-            assert abs(label_box.width - root.width * 6 / 24) < 1
-            assert abs(body.width - root.width * 18 / 24) < 1
-            assert body.offset_x >= label_box.offset_x + label_box.width - 0.5
+            label_box = root._children[0]
+            body_wrapper = root._children[1]
+            body = item._body
+            assert abs(label_box.width - 80) < 0.5
+            assert body_wrapper.offset_x >= label_box.width - 0.5
+            assert body.width == body_wrapper.width
+            assert root.width > 80
         finally:
             runner.teardown()
 
-    def test_form_level_cols_inherited(self):
+    def test_form_level_label_width_inherited(self):
         item = FormItem(name="a", label="标签", child=Input())
-        form = Form(layout="horizontal", label_col=8, wrapper_col=16, children=[item])
+        form = Form(label_width=100, children=[item])
         _, runner = _mount(form)
         try:
             runner.pump_frame()
-            assert abs(item._root._label.width - item._root.width * 8 / 24) < 1
+            assert abs(item._root._children[0].width - 100) < 0.5
         finally:
             runner.teardown()
 
-    def test_vertical_ignores_cols(self):
-        item = FormItem(name="a", label="标签", label_col=6, wrapper_col=18, child=Input())
-        form = Form(layout="vertical", children=[item])
+    def test_item_label_width_overrides_form(self):
+        item = FormItem(name="a", label="标签", label_width=60, child=Input())
+        form = Form(label_width=100, children=[item])
+        _, runner = _mount(form)
+        try:
+            runner.pump_frame()
+            assert abs(item._root._children[0].width - 60) < 0.5
+        finally:
+            runner.teardown()
+
+    def test_default_vertical_layout(self):
+        item = FormItem(name="a", label="标签", child=Input())
+        form = Form(children=[item])
         _, runner = _mount(form)
         try:
             runner.pump_frame()
             root = item._root
-            # vertical 结构的根是 VBox（非栅格行），控件占满整行
+            # 默认结构：label 在上、控件在下，控件占满整行
             assert item._body.width == root.width
-        finally:
-            runner.teardown()
-
-    def test_inline_layout_applies_grid(self):
-        item = FormItem(name="a", label="标签", label_col=4, wrapper_col=12, child=Input())
-        form = Form(layout="inline", children=[item])
-        _, runner = _mount(form)
-        try:
-            runner.pump_frame()
-            root = item._root
-            assert abs(root._label.width - root.width * 4 / 24) < 1
-            assert abs(root._body.width - root.width * 12 / 24) < 1
+            assert item._body.offset_y > 0
         finally:
             runner.teardown()

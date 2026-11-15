@@ -5,11 +5,11 @@ Breadcrumb 面包屑导航组件完整功能演示
 展示基础路径、自定义分隔符、点击导航等效果
 """
 
-from tiny_gui.ui import Breadcrumb, BreadcrumbItem, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Breadcrumb, BreadcrumbItem, Column, ListView, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Breadcrumb 面包屑导航组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -42,7 +42,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 separator 自定义分隔符", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="使用 > 分隔符：", font_size=14, strong=True),
                     SizedBox(height=8),

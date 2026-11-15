@@ -27,7 +27,7 @@ from ..enums import (
     TooltipPosition,
     ValidateStatus,
 )
-from ..layouts import Align, Container, Expanded, ListView, SizedBox, VBox
+from ..layouts import Align, Column, Container, Expanded, ListView, SizedBox
 from ..overlay.anchored_panel import AnchoredPanel
 from ..overlay.placement import OverlaySide
 from ._trigger import ThemeListenerMixin, build_trigger
@@ -358,13 +358,13 @@ class _SelectOverlay(AnchoredPanel):
             if filter_input.parent is not None:
                 filter_input.parent.detach_child(filter_input)
             dropdown_children.append(filter_input)
-        # VBox 撑满面板高度（OverlayLayer 传入 tight 高度），Expanded 让
+        # Column 撑满面板高度（OverlayLayer 传入 tight 高度），Expanded 让
         # ListView 视口随窗口 resize / 面板夹取自动收缩，无需手工算视口高度。
         dropdown_children.append(Expanded(child=list_view))
 
         old_panel = self._dropdown_panel
         self._dropdown_panel = Container(
-            child=VBox(
+            child=Column(
                 children=dropdown_children,
                 spacing=0,
                 padding=0,
@@ -594,7 +594,7 @@ class Select(ThemeListenerMixin):
     组合式架构：
     Select
     ├── _trigger (Container: 触发区域)
-    │   └── HBox
+    │   └── Row
     │       ├── Text(选中文本 / placeholder)
     │       └── Down/Up 箭头图标
     └── _SelectOverlay (通过 z-index 覆盖层渲染下拉面板)

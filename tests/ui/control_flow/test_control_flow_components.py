@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock
 
-from tiny_gui.ui import BoxConstraints, For, MainAxisSize, Show, Text, VBox, Visible
+from tiny_gui.ui import BoxConstraints, Column, For, MainAxisSize, Show, Text, Visible
 from tiny_gui.ui.control_flow import Match, Switch
 
 
@@ -60,7 +60,7 @@ class TestShow:
         # 模拟动态内容切换 demo：隐藏的 Show 不占位，切换后内容位置一致
         show_a = Show(when=True, builder=lambda: Text(text="内容 A"))
         show_b = Show(when=False, builder=lambda: Text(text="内容 B"))
-        col = VBox(children=[show_a, show_b], spacing=10, main_axis_size=MainAxisSize.MIN)
+        col = Column(children=[show_a, show_b], spacing=10, main_axis_size=MainAxisSize.MIN)
         show_a.mount()
         show_b.mount()
         col.layout(BoxConstraints(0, 500, 0, 500))

@@ -7,7 +7,7 @@
 
 import pytest
 
-from tiny_gui.ui import Text, VBox, Window
+from tiny_gui.ui import Column, Text, Window
 from tiny_gui.ui.feedback.fullscreen import Fullscreen
 from tiny_gui.ui.services.fullscreen import FullscreenService
 
@@ -139,7 +139,7 @@ class TestLifecycle:
 
     def test_owner_unmount_recreates_instance(self, headless_runner):
         win, runner = _make_window(headless_runner)
-        page = VBox(children=[Text(text="page")])
+        page = Column(children=[Text(text="page")])
         win.add_child(page)
 
         first = win.fullscreen.enter(child=Text(text="内容"), owner=page)

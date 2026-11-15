@@ -3,7 +3,7 @@
 from datetime import date
 
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import DatePicker, DateTimePicker, Input, TimePicker, VBox, Window
+from tiny_gui.ui import Column, DatePicker, DateTimePicker, Input, TimePicker, Window
 
 
 def _make_window(headless_runner, *children):
@@ -131,7 +131,7 @@ class TestPickerEditableTrigger:
     def test_blur_commits_valid_text(self, headless_runner):
         picker = DatePicker()
         other = Input()
-        window, runner = _make_window(headless_runner, VBox(children=[picker, other]))
+        window, runner = _make_window(headless_runner, Column(children=[picker, other]))
         _focus_trigger(runner, picker)
         runner.type_text("2024-06-15")
 
@@ -169,7 +169,7 @@ class TestPickerEditableTrigger:
 
         picker = TimePicker(value="08:00:30")
         hint = Text(text="其它区域", selectable=False)  # 非可聚焦组件
-        window, runner = _make_window(headless_runner, VBox(children=[picker, hint]))
+        window, runner = _make_window(headless_runner, Column(children=[picker, hint]))
         _focus_trigger(runner, picker)
         picker._hide_panel()
         assert window.focus_manager.get_focused() is picker._trigger_input

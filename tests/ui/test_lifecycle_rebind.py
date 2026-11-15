@@ -8,7 +8,7 @@
 """
 
 from tiny_gui import create_signal
-from tiny_gui.ui import Text, VBox, Window
+from tiny_gui.ui import Column, Text, Window
 
 
 class TestBindingRebuild:
@@ -59,7 +59,7 @@ class TestBindingRebuild:
 
     def test_multiple_unmount_mount_cycles(self):
         value, set_value = create_signal(0)
-        text = VBox(children=[Text(text=value)])
+        text = Column(children=[Text(text=value)])
 
         for i in range(1, 4):
             text.mount()

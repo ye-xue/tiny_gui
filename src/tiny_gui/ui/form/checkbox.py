@@ -22,10 +22,10 @@ from ..enums import (
     MainAxisAlignment,
     MainAxisSize,
 )
-from ..layouts import VBox
+from ..layouts import Column
 
 
-class CheckboxGroup(VBox):
+class CheckboxGroup(Column):
     """
     复选框组容器 - 管理一组 Checkbox 的选中值列表
 

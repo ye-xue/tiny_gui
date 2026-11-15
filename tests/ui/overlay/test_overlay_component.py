@@ -11,6 +11,7 @@ import pytest
 from tiny_gui.core import create_signal
 from tiny_gui.ui import (
     BoxConstraints,
+    Column,
     Container,
     Drawer,
     Fullscreen,
@@ -18,7 +19,6 @@ from tiny_gui.ui import (
     Modal,
     Notification,
     OverlayComponent,
-    VBox,
     Window,
 )
 
@@ -75,7 +75,7 @@ class TestLayerDeclaration:
 class TestVisibilitySemantics:
     def test_show_hide_and_lazy_adoption(self, headless_runner):
         panel = _Panel()
-        win, runner = _make_window(headless_runner, VBox(children=[panel]))
+        win, runner = _make_window(headless_runner, Column(children=[panel]))
         assert win.overlay_host.layer_for(panel) is None
 
         panel.show()
@@ -105,7 +105,7 @@ class TestVisibilitySemantics:
 
     def test_close_toggle_is_open_removed(self, headless_runner):
         panel = _Panel()
-        _make_window(headless_runner, VBox(children=[panel]))
+        _make_window(headless_runner, Column(children=[panel]))
         for name in ("close", "toggle", "is_open"):
             assert not hasattr(panel, name), f"OverlayComponent 不应再有 {name}"
 
@@ -130,7 +130,7 @@ class TestVisibilitySemantics:
         open_sig, set_open = create_signal(False)
         panel = _Panel()
         setattr(panel, "open", open_sig)
-        win, runner = _make_window(headless_runner, VBox(children=[panel]))
+        win, runner = _make_window(headless_runner, Column(children=[panel]))
         assert panel.visible is False
 
         set_open(True)

@@ -11,12 +11,12 @@ Stack + Positioned 堆叠布局示例
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Button, Container, HBox, ListView, Positioned, SizedBox, Stack, Text, VBox, Window
+from tiny_gui.ui import Button, Column, Container, ListView, Positioned, Row, SizedBox, Stack, Text, Window
 from tiny_gui.ui.enums import StackFit
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Stack + Positioned 堆叠布局演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -83,9 +83,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="9 种对齐方式控制非定位子组件的排列", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
-                    HBox(
+                    Row(
                         children=[
                             _make_alignment_demo("top_left"),
                             SizedBox(width=10),
@@ -95,7 +95,7 @@ def create_demo_window():
                         ],
                     ),
                     SizedBox(height=10),
-                    HBox(
+                    Row(
                         children=[
                             _make_alignment_demo("center_left"),
                             SizedBox(width=10),
@@ -105,7 +105,7 @@ def create_demo_window():
                         ],
                     ),
                     SizedBox(height=10),
-                    HBox(
+                    Row(
                         children=[
                             _make_alignment_demo("bottom_left"),
                             SizedBox(width=10),
@@ -158,9 +158,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="fit 控制非定位子组件的尺寸约束方式", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="StackFit.LOOSE（默认）", font_size=12),
                             SizedBox(height=5),
@@ -185,7 +185,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="StackFit.EXPAND", font_size=12),
                             SizedBox(height=5),
@@ -217,9 +217,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="clip_behavior=True 时裁剪超出 Stack 边界的子组件", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="clip_behavior=False（默认）", font_size=12),
                             SizedBox(height=5),
@@ -247,7 +247,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="clip_behavior=True", font_size=12),
                             SizedBox(height=5),

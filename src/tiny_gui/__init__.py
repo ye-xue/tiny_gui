@@ -6,7 +6,7 @@
 ├── ui/            - UI组件系统
 │   ├── core.py    - Component基类 + BoxConstraints
 │   ├── enums.py   - 枚举定义
-│   ├── layouts/   - 布局组件 (HBox, VBox, Flex, Stack, ListView等)
+│   ├── layouts/   - 布局组件 (Column, Row, Stack, ListView等)
 │   ├── form/      - 表单组件 (Input, Checkbox, Select等)
 │   ├── display/   - 展示组件 (Button, Text, Table等)
 │   ├── feedback/  - 反馈组件 (Dialog, Message, Tooltip等)
@@ -60,12 +60,10 @@ from .ui import (
     Button,
     Center,
     Checkbox,
-    Col,
+    Column,
     Component,
     Container,
     Expanded,
-    Flex,
-    HBox,
     Input,
     ListView,
     Message,
@@ -83,7 +81,6 @@ from .ui import (
     Stack,
     Switch,
     Text,
-    VBox,
     Window,
 )
 from .ui.control_flow import (
@@ -181,11 +178,8 @@ __all__ = [
     "OverlayHost",
     "Component",
     # 常用布局组件
-    "Col",
+    "Column",
     "Row",
-    "HBox",
-    "VBox",
-    "Flex",
     "Container",
     "Stack",
     "Center",

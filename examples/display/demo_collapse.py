@@ -5,11 +5,11 @@ Collapse 折叠面板组件完整功能演示
 展示基础折叠、手风琴模式、禁用面板等效果
 """
 
-from tiny_gui.ui import Collapse, CollapseItem, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Collapse, CollapseItem, Column, ListView, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Collapse 折叠面板组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),

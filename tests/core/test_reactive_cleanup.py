@@ -1,7 +1,7 @@
 """测试响应式组件的生命周期管理和清理机制"""
 
 from tiny_gui import create_signal
-from tiny_gui.ui import Button, Text, VBox, Window
+from tiny_gui.ui import Button, Column, Text, Window
 
 
 def test_reactive_cleanup():
@@ -32,7 +32,7 @@ def test_window_with_reactive_components():
         width=400,
         height=300,
         children=[
-            VBox(padding=20, children=[Text(text=count), Button(text="+1", on_click=lambda e=None: set_count(count() + 1))])
+            Column(padding=20, children=[Text(text=count), Button(text="+1", on_click=lambda e=None: set_count(count() + 1))])
         ],
     )
 

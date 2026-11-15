@@ -1,7 +1,7 @@
 """统一右键菜单（window.context_menu）行为测试。"""
 
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import Button, ContextMenu, VBox, Window
+from tiny_gui.ui import Button, Column, ContextMenu, Window
 from tiny_gui.ui.navigation.menu import MenuItem
 
 ITEMS = [
@@ -206,7 +206,7 @@ class TestContextMenuLifecycle:
         assert second.visible is True
 
     def test_owner_unmount_disposes_menu(self, headless_runner):
-        owner = VBox()
+        owner = Column()
         window = Window(title="T", width=400, height=300, child=owner)
         runner = headless_runner(window)
         runner.pump_frame()

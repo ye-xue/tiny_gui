@@ -3,7 +3,7 @@ UI组件系统
 包含所有用户界面组件
 模块化结构：
 - core.py: 核心基类和约束
-- layouts/: 布局组件（HBox, VBox, Flex, Space, Stack, Scrollbar等）
+- layouts/: 布局组件（Column, Row, Stack, Scrollbar等）
 - form/: 表单组件（输入框、复选框、单选框、开关、滑块、下拉选择、日期选择器、评分、穿梭框等）
 - display/: 展示组件（按钮、文本、进度条、图片、标签、头像、卡片、表格等）
 - navigation/: 导航组件（菜单、面包屑、选项卡、步骤条、分页器等）
@@ -84,7 +84,6 @@ from .enums import (
     DividerVariant,
     DrawerPlacement,
     FlexFit,
-    FormLayout,
     ImageFit,
     InputType,
     InputVariant,
@@ -176,17 +175,11 @@ from .layouts import (
     Align,
     Alignment,
     Center,
-    Col,
+    Column,
     Container,
-    Content,
     Expanded,
-    Flex,
     Flexible,
-    Footer,
     GridView,
-    HBox,
-    Header,
-    Layout,
     LinearGradient,
     ListView,
     Padding,
@@ -196,14 +189,11 @@ from .layouts import (
     Scrollbar,
     ScrollController,
     ScrollView,
-    Sider,
     SizedBox,
-    Space,
     Spacer,
     Splitter,
     SplitterPanel,
     Stack,
-    VBox,
     Wrap,
 )
 from .media_query import LayoutBuilder, MediaQuery, MediaQueryData
@@ -237,11 +227,8 @@ __all__ = [
     "BoxConstraints",
     "Key",
     # 布局组件
-    "Col",
+    "Column",
     "Row",
-    "HBox",
-    "VBox",
-    "Flex",
     "SizedBox",
     "Container",
     "ListView",
@@ -259,12 +246,6 @@ __all__ = [
     "Scrollbar",
     "Padding",
     "GridView",
-    "Space",
-    "Layout",
-    "Header",
-    "Footer",
-    "Content",
-    "Sider",
     "Align",
     "Alignment",
     "LinearGradient",
@@ -282,7 +263,6 @@ __all__ = [
     "DividerOrientation",
     "DividerVariant",
     "DrawerPlacement",
-    "FormLayout",
     "ValidateStatus",
     "InputVariant",
     "ModalType",

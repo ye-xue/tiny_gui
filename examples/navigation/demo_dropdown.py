@@ -8,13 +8,13 @@ Dropdown 下拉菜单演示
 from tiny_gui import create_signal
 from tiny_gui.ui import (
     Button,
+    Column,
     Dropdown,
-    HBox,
     ListView,
     MenuItem,
+    Row,
     SizedBox,
     Text,
-    VBox,
     Window,
 )
 
@@ -47,7 +47,7 @@ def create_demo_window():
         on_select=lambda key, item: report(key),
     )
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Dropdown 下拉菜单", font_size=24, strong=True),
             SizedBox(height=5),
@@ -55,7 +55,7 @@ def create_demo_window():
             SizedBox(height=24),
             Text(text="1  点击触发（danger / disabled / divided）", font_size=18, strong=True),
             SizedBox(height=12),
-            HBox(
+            Row(
                 children=[
                     Dropdown(
                         child=Button(text="更多操作"),
@@ -86,7 +86,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="3  受控 open（open / on_open_change）", font_size=18, strong=True),
             SizedBox(height=12),
-            HBox(
+            Row(
                 children=[
                     controlled_dropdown,
                     SizedBox(width=12),

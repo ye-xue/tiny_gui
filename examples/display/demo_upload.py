@@ -6,7 +6,7 @@ Upload 文件上传演示
 """
 
 from tiny_gui import create_signal
-from tiny_gui.ui import Button, ListView, SizedBox, Text, Upload, VBox, Window
+from tiny_gui.ui import Button, Column, ListView, SizedBox, Text, Upload, Window
 
 
 def create_demo_window():
@@ -50,7 +50,7 @@ def create_demo_window():
         on_reject=on_reject,
     )
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Upload 文件上传", font_size=24, strong=True),
             SizedBox(height=5),

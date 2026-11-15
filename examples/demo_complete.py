@@ -23,13 +23,13 @@ from tiny_gui.ui import (
     Card,
     Checkbox,
     CheckboxGroup,
+    Column,
     Console,
     Container,
     DatePicker,
     DateTimePicker,
     Divider,
     Expanded,
-    HBox,
     Input,
     ListView,
     Menu,
@@ -40,6 +40,7 @@ from tiny_gui.ui import (
     RadioGroup,
     Rate,
     RouterView,
+    Row,
     Select,
     SelectOption,
     SizedBox,
@@ -54,7 +55,6 @@ from tiny_gui.ui import (
     TimePicker,
     Transfer,
     TransferItem,
-    VBox,
     Window,
 )
 from tiny_gui.ui.display.icons import (
@@ -88,9 +88,9 @@ def create_console():
     )
 
 
-def _page_title(icon, title: str) -> HBox:
+def _page_title(icon, title: str) -> Row:
     """页面标题行：SVG 图标 + 标题文字（图标默认色随主题，行内垂直居中）。"""
-    return HBox(
+    return Row(
         children=[
             icon,
             SizedBox(width=8),
@@ -99,21 +99,21 @@ def _page_title(icon, title: str) -> HBox:
     )
 
 
-class HomePage(VBox):
+class HomePage(Column):
     def __init__(self, console=None, **kwargs):
         self.console = console
         super().__init__(
             children=[
                 Padding(
                     padding=24,
-                    child=VBox(
+                    child=Column(
                         cross_axis_align=CrossAxisAlignment.START,
                         children=[
                             _page_title(Home(size=22), "首页"),
                             SizedBox(height=8),
                             Text(text="欢迎使用 Tiny GUI 框架综合演示", font_size=14),
                             SizedBox(height=24),
-                            HBox(
+                            Row(
                                 children=[
                                     Expanded(child=self._feature_card(Appstore(size=15), "组件数量", "50+", "布局、表单、展示、导航、反馈")),
                                     SizedBox(width=12),
@@ -132,12 +132,12 @@ class HomePage(VBox):
                             ),
                             SizedBox(height=20),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="快速导航", font_size=16, strong=True),
                                         SizedBox(height=12),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Button(
                                                     text="仪表盘",
@@ -169,10 +169,10 @@ class HomePage(VBox):
     def _feature_card(icon, label: str, value: str, caption: str) -> Card:
         """框架特性卡片：图标 + 标签（次级）+ 指标值（主色）+ 说明（12px 辅助）。"""
         return Card(
-            child=VBox(
+            child=Column(
                 cross_axis_align=CrossAxisAlignment.START,
                 children=[
-                    HBox(children=[icon, SizedBox(width=6), Text(text=label, font_size=14)]),
+                    Row(children=[icon, SizedBox(width=6), Text(text=label, font_size=14)]),
                     SizedBox(height=8),
                     Text(text=value, font_size=24, strong=True, color="primary"),
                     SizedBox(height=4),
@@ -193,7 +193,7 @@ class HomePage(VBox):
             router.push(path)
 
 
-class DashboardPage(VBox):
+class DashboardPage(Column):
     def __init__(self, console=None, **kwargs):
         self.console = console
         self._progress_val = 68
@@ -202,23 +202,23 @@ class DashboardPage(VBox):
             children=[
                 Padding(
                     padding=24,
-                    child=VBox(
+                    child=Column(
                         cross_axis_align=CrossAxisAlignment.START,
                         children=[
                             _page_title(Dashboard(size=22), "仪表盘"),
                             SizedBox(height=8),
                             Text(text="数据概览与统计信息", font_size=14),
                             SizedBox(height=20),
-                            HBox(
+                            Row(
                                 children=[
                                     Expanded(
                                         child=Card(
-                                            child=VBox(
+                                            child=Column(
                                                 cross_axis_align=CrossAxisAlignment.START,
                                                 children=[
                                                     Text(text="总用户数", font_size=14),
                                                     SizedBox(height=4),
-                                                    HBox(
+                                                    Row(
                                                         children=[
                                                             Text(text="12,846", font_size=24, strong=True, color="primary"),
                                                             SizedBox(width=8),
@@ -234,12 +234,12 @@ class DashboardPage(VBox):
                                     SizedBox(width=12),
                                     Expanded(
                                         child=Card(
-                                            child=VBox(
+                                            child=Column(
                                                 cross_axis_align=CrossAxisAlignment.START,
                                                 children=[
                                                     Text(text="今日活跃", font_size=14),
                                                     SizedBox(height=4),
-                                                    HBox(
+                                                    Row(
                                                         children=[
                                                             Text(text="3,421", font_size=24, strong=True, color="primary"),
                                                             SizedBox(width=8),
@@ -255,12 +255,12 @@ class DashboardPage(VBox):
                                     SizedBox(width=12),
                                     Expanded(
                                         child=Card(
-                                            child=VBox(
+                                            child=Column(
                                                 cross_axis_align=CrossAxisAlignment.START,
                                                 children=[
                                                     Text(text="系统负载", font_size=14),
                                                     SizedBox(height=4),
-                                                    HBox(
+                                                    Row(
                                                         children=[
                                                             Text(text="42%", font_size=24, strong=True, color="primary"),
                                                             SizedBox(width=8),
@@ -277,12 +277,12 @@ class DashboardPage(VBox):
                             ),
                             SizedBox(height=20),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="项目进度", font_size=16, strong=True),
                                         SizedBox(height=14),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Text(text="核心模块", font_size=14),
                                                 SizedBox(width=8),
@@ -294,7 +294,7 @@ class DashboardPage(VBox):
                                             ],
                                         ),
                                         SizedBox(height=10),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Text(text="路由系统", font_size=14),
                                                 SizedBox(width=8),
@@ -306,7 +306,7 @@ class DashboardPage(VBox):
                                             ],
                                         ),
                                         SizedBox(height=10),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Text(text="UI 组件库", font_size=14),
                                                 SizedBox(width=8),
@@ -323,12 +323,12 @@ class DashboardPage(VBox):
                             ),
                             SizedBox(height=20),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="系统标签", font_size=16, strong=True),
                                         SizedBox(height=12),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Tag(text="响应式", color="primary"),
                                                 SizedBox(width=8),
@@ -346,7 +346,7 @@ class DashboardPage(VBox):
                                 ),
                             ),
                             SizedBox(height=16),
-                            HBox(
+                            Row(
                                 children=[
                                     Button(
                                         text="← 返回首页",
@@ -389,7 +389,7 @@ class DashboardPage(VBox):
             )
 
 
-class UsersPage(VBox):
+class UsersPage(Column):
     def __init__(self, console=None, **kwargs):
         self.console = console
         self._users = [
@@ -408,14 +408,14 @@ class UsersPage(VBox):
         self.add_child(
             Padding(
                 padding=24,
-                child=VBox(
+                child=Column(
                     cross_axis_align=CrossAxisAlignment.START,
                     children=[
                         _page_title(Team(size=22), "用户管理"),
                         SizedBox(height=8),
                         Text(text="用户列表与操作管理", font_size=14),
                         SizedBox(height=20),
-                        HBox(
+                        Row(
                             children=[
                                 Button(
                                     text="添加用户",
@@ -533,7 +533,7 @@ class UsersPage(VBox):
             )
 
 
-class SettingsPage(VBox):
+class SettingsPage(Column):
     def __init__(self, console=None, **kwargs):
         self.console = console
         self._notify_on = True
@@ -545,7 +545,7 @@ class SettingsPage(VBox):
             children=[
                 Padding(
                     padding=24,
-                    child=VBox(
+                    child=Column(
                         cross_axis_align=CrossAxisAlignment.START,
                         children=[
                             _page_title(Setting(size=22), "系统设置"),
@@ -553,12 +553,12 @@ class SettingsPage(VBox):
                             Text(text="修改系统偏好和配置", font_size=14),
                             SizedBox(height=20),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="外观", font_size=16, strong=True),
                                         SizedBox(height=14),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Text(text="暗色主题", font_size=14),
                                                 SizedBox(width=16),
@@ -574,12 +574,12 @@ class SettingsPage(VBox):
                             ),
                             SizedBox(height=16),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="通知设置", font_size=16, strong=True),
                                         SizedBox(height=14),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Text(text="启用通知", font_size=14),
                                                 SizedBox(width=16),
@@ -590,7 +590,7 @@ class SettingsPage(VBox):
                                             ],
                                         ),
                                         SizedBox(height=10),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Text(text="声音提醒", font_size=14),
                                                 SizedBox(width=16),
@@ -606,12 +606,12 @@ class SettingsPage(VBox):
                             ),
                             SizedBox(height=16),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="语言与区域", font_size=16, strong=True),
                                         SizedBox(height=14),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Text(text="界面语言", font_size=14),
                                                 SizedBox(width=12),
@@ -636,7 +636,7 @@ class SettingsPage(VBox):
                             ),
                             SizedBox(height=16),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="偏好设置", font_size=16, strong=True),
@@ -666,7 +666,7 @@ class SettingsPage(VBox):
                             ),
                             SizedBox(height=16),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="用户信息", font_size=16, strong=True),
@@ -691,7 +691,7 @@ class SettingsPage(VBox):
                                 ),
                             ),
                             SizedBox(height=16),
-                            HBox(
+                            Row(
                                 children=[
                                     Button(
                                         text="← 返回首页",
@@ -799,7 +799,7 @@ class SettingsPage(VBox):
             )
 
 
-class FormPage(VBox):
+class FormPage(Column):
     """表单功能综合页面：演示全部表单组件。"""
 
     def __init__(self, console=None, **kwargs):
@@ -882,7 +882,7 @@ class FormPage(VBox):
                 Expanded(
                     child=ListView(
                         padding=24,
-                        child=VBox(
+                        child=Column(
                             cross_axis_align=CrossAxisAlignment.START,
                             children=[
                                 _page_title(Form(size=22), "表单组件"),
@@ -893,12 +893,12 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=20),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="文本输入 Input", font_size=16, strong=True),
                                             SizedBox(height=14),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
@@ -908,7 +908,7 @@ class FormPage(VBox):
                                                 ],
                                             ),
                                             SizedBox(height=10),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
@@ -926,7 +926,7 @@ class FormPage(VBox):
                                                 ],
                                             ),
                                             SizedBox(height=10),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
@@ -946,7 +946,7 @@ class FormPage(VBox):
                                                 ],
                                             ),
                                             SizedBox(height=10),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
@@ -968,12 +968,12 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="下拉选择 Select", font_size=16, strong=True),
                                             SizedBox(height=14),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
@@ -983,7 +983,7 @@ class FormPage(VBox):
                                                 ],
                                             ),
                                             SizedBox(height=10),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
@@ -1007,7 +1007,7 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="复选框 Checkbox / CheckboxGroup", font_size=16, strong=True),
@@ -1016,7 +1016,7 @@ class FormPage(VBox):
                                             SizedBox(height=8),
                                             self._hobby_group,
                                             SizedBox(height=12),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     Checkbox(text="禁用选项", checked=True, disabled=True),
                                                 ],
@@ -1028,7 +1028,7 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="单选框 Radio", font_size=16, strong=True),
@@ -1057,12 +1057,12 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="开关 Switch", font_size=16, strong=True),
                                             SizedBox(height=14),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     self._notify_switch,
                                                     SizedBox(width=24),
@@ -1086,7 +1086,7 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="滑块 Slider", font_size=16, strong=True),
@@ -1112,12 +1112,12 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="评分 Rate", font_size=16, strong=True),
                                             SizedBox(height=14),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     Text(text="服务评分", font_size=14),
                                                     SizedBox(width=12),
@@ -1125,7 +1125,7 @@ class FormPage(VBox):
                                                 ],
                                             ),
                                             SizedBox(height=10),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     Text(text="半星评分", font_size=14),
                                                     SizedBox(width=12),
@@ -1137,7 +1137,7 @@ class FormPage(VBox):
                                                 ],
                                             ),
                                             SizedBox(height=10),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     Text(text="只读评分", font_size=14),
                                                     SizedBox(width=12),
@@ -1155,12 +1155,12 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="日期选择 DatePicker", font_size=16, strong=True),
                                             SizedBox(height=14),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
@@ -1178,12 +1178,12 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="时间选择 TimePicker / DateTimePicker", font_size=16, strong=True),
                                             SizedBox(height=14),
-                                            HBox(
+                                            Row(
                                                 children=[
                                                     SizedBox(
                                                         width=80,
@@ -1211,7 +1211,7 @@ class FormPage(VBox):
                                 ),
                                 SizedBox(height=16),
                                 Card(
-                                    child=VBox(
+                                    child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
                                             Text(text="穿梭框 Transfer", font_size=16, strong=True),
@@ -1223,7 +1223,7 @@ class FormPage(VBox):
                                     ),
                                 ),
                                 SizedBox(height=16),
-                                HBox(
+                                Row(
                                     children=[
                                         Button(text="保存表单", type="primary", on_click=self._save_form),
                                         SizedBox(width=10),
@@ -1344,7 +1344,7 @@ class FormPage(VBox):
             )
 
 
-class AboutPage(VBox):
+class AboutPage(Column):
     def __init__(self, console=None, **kwargs):
         self.console = console
 
@@ -1352,7 +1352,7 @@ class AboutPage(VBox):
             children=[
                 Padding(
                     padding=24,
-                    child=VBox(
+                    child=Column(
                         cross_axis_align=CrossAxisAlignment.START,
                         children=[
                             _page_title(InfoCircle(size=22), "关于"),
@@ -1360,7 +1360,7 @@ class AboutPage(VBox):
                             Text(text="Tiny GUI 框架信息", font_size=14),
                             SizedBox(height=20),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="Tiny GUI", font_size=20, strong=True, color="primary"),
@@ -1375,7 +1375,7 @@ class AboutPage(VBox):
                             ),
                             SizedBox(height=20),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="开发历程", font_size=16, strong=True),
@@ -1420,12 +1420,12 @@ class AboutPage(VBox):
                             ),
                             SizedBox(height=20),
                             Card(
-                                child=VBox(
+                                child=Column(
                                     cross_axis_align=CrossAxisAlignment.START,
                                     children=[
                                         Text(text="技术特性", font_size=16, strong=True),
                                         SizedBox(height=12),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Tag(text="纯 Python", color="primary"),
                                                 SizedBox(width=8),
@@ -1437,7 +1437,7 @@ class AboutPage(VBox):
                                             ],
                                         ),
                                         SizedBox(height=8),
-                                        HBox(
+                                        Row(
                                             children=[
                                                 Tag(text="Flutter 布局", color="info"),
                                                 SizedBox(width=8),
@@ -1453,7 +1453,7 @@ class AboutPage(VBox):
                                 ),
                             ),
                             SizedBox(height=16),
-                            HBox(
+                            Row(
                                 children=[
                                     Button(
                                         text="← 返回首页",
@@ -1540,7 +1540,7 @@ def create_app():
         color=None,
     )
 
-    right_area = VBox(
+    right_area = Column(
         children=[
             Expanded(
                 child=Container(
@@ -1557,10 +1557,10 @@ def create_app():
         spacing=0,
     )
 
-    main_row = HBox(
+    main_row = Row(
         children=[
             Container(
-                child=VBox(
+                child=Column(
                     children=[
                         Padding(
                             padding=12,

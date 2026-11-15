@@ -5,7 +5,7 @@ Menu 菜单组件完整功能演示
 展示内联/水平模式、多级嵌套、图标、隐藏图标(show_icon=False)、Menu嵌套Menu等效果
 """
 
-from tiny_gui.ui import ListView, Menu, MenuItem, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Column, ListView, Menu, MenuItem, SizedBox, Text, Window
 from tiny_gui.ui.enums import MenuMode
 
 
@@ -14,7 +14,7 @@ def MI(label, key=None, icon="", children=None, disabled=False):
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Menu 菜单组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),

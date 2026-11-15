@@ -6,11 +6,11 @@ Tag 标签组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import CheckableTag, ComponentSize, HBox, ListView, SizedBox, Tag, Text, VBox, Window
+from tiny_gui.ui import CheckableTag, Column, ComponentSize, ListView, Row, SizedBox, Tag, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Tag 标签组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -20,7 +20,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="六种预设颜色（通过 color 参数）：default / primary / success / warning / danger / info", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Tag(text="Default", color=None),
                     SizedBox(width=10),
@@ -40,7 +40,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="TagVariant 三种外观：filled（默认）/ outlined / solid", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Tag(text="Filled", color="primary", variant="filled"),
                     SizedBox(width=10),
@@ -60,7 +60,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="checkable / checked 实现复选标签，点击切换选中态并触发 on_change", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     CheckableTag(text="React", checked=True),
                     SizedBox(width=10),
@@ -76,7 +76,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="color 参数也接受 Color 对象或十六进制字符串", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Tag(text="#FF5500", color=Color.from_hex("#FF5500")),
                     SizedBox(width=10),
@@ -92,7 +92,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（tag_height/font_size/padding_x），medium 为默认档；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Tag(text="Small", color="primary", size="small"),
                     SizedBox(width=10),
@@ -109,7 +109,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="closable=True 显示关闭按钮", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Tag(text="可关闭", color="primary", closable=True),
                     SizedBox(width=10),
@@ -125,11 +125,11 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="常见使用场景", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="文章标签：", font_size=14, strong=True),
                     SizedBox(height=8),
-                    HBox(
+                    Row(
                         children=[
                             Tag(text="Python", color="primary"),
                             SizedBox(width=6),
@@ -143,7 +143,7 @@ def create_demo_window():
                     SizedBox(height=15),
                     Text(text="状态标签：", font_size=14, strong=True),
                     SizedBox(height=8),
-                    HBox(
+                    Row(
                         children=[
                             Tag(text="进行中", color="primary"),
                             SizedBox(width=6),

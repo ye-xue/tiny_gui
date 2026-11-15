@@ -15,15 +15,15 @@ from tiny_gui import create_signal
 from tiny_gui.core import Color
 from tiny_gui.ui import (
     Actions,
-    HBox,
+    Column,
     Icon,
     ListView,
+    Row,
     Shortcut,
     Shortcuts,
     SizedBox,
     Svg,
     Text,
-    VBox,
     Window,
 )
 
@@ -49,9 +49,9 @@ def create_demo_window():
 
     scale_text, set_scale_text = create_signal("缩放: 1.0x")
 
-    content = VBox(
+    content = Column(
         children=[
-            HBox(
+            Row(
                 children=[
                     Text(text="Svg 组件演示", font_size=24, strong=True),
                     SizedBox(width=20),
@@ -66,7 +66,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="1  简单 SVG 路径", font_size=18, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     SizedBox(width=48, height=48, child=Svg(svg=_svg("M12 2L2 22h20L12 2z"), color=Color.from_hex("#1890ff"))),
                     SizedBox(
@@ -98,7 +98,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="每个 <path> 可从 <g> 继承不同的 fill/stroke 样式", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     SizedBox(
                         width=100,
@@ -140,11 +140,11 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text='使用 <g transform="matrix(...)"> 变换 + 每路径独立 fill/stroke 样式，共 200+ 路径', color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     SizedBox(width=300, height=300, child=Svg(svg=tiger_svg)),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="Tiger SVG 特性：", font_size=14, strong=True),
                             SizedBox(height=8),

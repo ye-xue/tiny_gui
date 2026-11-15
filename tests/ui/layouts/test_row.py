@@ -1,5 +1,5 @@
 """
-HBox 水平布局组件独立测试
+Row 水平布局组件独立测试
 
 测试范围：
 1. 基本属性：spacing, padding, main_axis_align, cross_axis_align, main_axis_size
@@ -18,19 +18,19 @@ HBox 水平布局组件独立测试
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
     BoxConstraints,
+    Column,
     Component,
     CrossAxisAlignment,
     Divider,
     Expanded,
     FlexFit,
     Flexible,
-    HBox,
     MainAxisAlignment,
     MainAxisSize,
+    Row,
     SizedBox,
     Spacer,
     Text,
-    VBox,
 )
 from tiny_gui.ui.enums import DividerOrientation
 
@@ -55,7 +55,7 @@ class _FixedChild(Component):
 
 class _FlexFill(Flexible):
     def __init__(self, child_w=50, child_h=50, flex=1):
-        super().__init__(child=_FixedChild(child_w, child_h), flex=flex, fit=FlexFit.FILL)
+        super().__init__(child=_FixedChild(child_w, child_h), flex=flex, fit=FlexFit.TIGHT)
 
 
 class _CountingChild(Component):
@@ -80,10 +80,10 @@ class _CountingChild(Component):
 
 
 class TestRowBasic:
-    """测试 HBox 基本属性和默认行为"""
+    """测试 Row 基本属性和默认行为"""
 
     def test_default_values(self):
-        row = HBox()
+        row = Row()
         assert row.main_axis_align == MainAxisAlignment.START
         assert row.cross_axis_align == CrossAxisAlignment.CENTER
         assert row.main_axis_size == MainAxisSize.MAX
@@ -91,15 +91,15 @@ class TestRowBasic:
         assert row.padding == 0
 
     def test_custom_spacing(self):
-        row = HBox(spacing=20)
+        row = Row(spacing=20)
         assert row.spacing == 20
 
     def test_custom_padding(self):
-        row = HBox(padding=30)
+        row = Row(padding=30)
         assert row.padding == 30
 
     def test_enum_setters(self):
-        row = HBox()
+        row = Row()
         row.main_axis_align = "center"
         assert row.main_axis_align == MainAxisAlignment.CENTER
         row.main_axis_align = MainAxisAlignment.END
@@ -115,22 +115,22 @@ class TestRowBasic:
 
     def test_child_keyword(self):
         child = _FixedChild(100, 50)
-        row = HBox(child=child, padding=0, spacing=0)
+        row = Row(child=child, padding=0, spacing=0)
         assert len(row.children) == 1
         assert row.children[0] is child
 
 
 class TestRowEmpty:
-    """测试空 HBox"""
+    """测试空 Row"""
 
     def test_layout_empty(self):
-        row = HBox(padding=0, spacing=0)
+        row = Row(padding=0, spacing=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 0
         assert h == 0
 
     def test_preferred_size_empty(self):
-        row = HBox()
+        row = Row()
         w, h = row.get_preferred_size()
         assert w == 0
         assert h == 0
@@ -141,7 +141,7 @@ class TestRowSingleChild:
 
     def test_single_child_position(self):
         child = _FixedChild(100, 50)
-        row = HBox(children=[child], padding=0, spacing=0, main_axis_size=MainAxisSize.MIN)
+        row = Row(children=[child], padding=0, spacing=0, main_axis_size=MainAxisSize.MIN)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 0
         assert w == 100
@@ -149,7 +149,7 @@ class TestRowSingleChild:
 
     def test_single_child_with_padding(self):
         child = _FixedChild(100, 50)
-        row = HBox(children=[child], padding=20, spacing=0)
+        row = Row(children=[child], padding=20, spacing=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 20
         assert child.offset_y == 20
@@ -158,7 +158,7 @@ class TestRowSingleChild:
 
     def test_single_child_preferred_size(self):
         child = _FixedChild(100, 50)
-        row = HBox(children=[child], padding=10, spacing=0)
+        row = Row(children=[child], padding=10, spacing=0)
         w, h = row.get_preferred_size()
         assert w == 100 + 20
         assert h == 50 + 20
@@ -170,7 +170,7 @@ class TestRowMultipleChildren:
     def test_two_children_ordering(self):
         c1 = _FixedChild(30, 50, "c1")
         c2 = _FixedChild(40, 60, "c2")
-        row = HBox(children=[c1, c2], spacing=10, padding=0)
+        row = Row(children=[c1, c2], spacing=10, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_x == 0
         assert c2.offset_x == 30 + 10
@@ -179,7 +179,7 @@ class TestRowMultipleChildren:
         c1 = _FixedChild(20, 50, "c1")
         c2 = _FixedChild(30, 50, "c2")
         c3 = _FixedChild(40, 50, "c3")
-        row = HBox(children=[c1, c2, c3], spacing=5, padding=0)
+        row = Row(children=[c1, c2, c3], spacing=5, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_x == 0
         assert c2.offset_x == 20 + 5
@@ -188,21 +188,21 @@ class TestRowMultipleChildren:
     def test_spacing_between_children(self):
         c1 = _FixedChild(30, 50)
         c2 = _FixedChild(40, 50)
-        row = HBox(children=[c1, c2], spacing=15, padding=0)
+        row = Row(children=[c1, c2], spacing=15, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert c2.offset_x == 30 + 15
 
     def test_height_is_max_child_height(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 50)
-        row = HBox(children=[c1, c2], spacing=0, padding=0)
+        row = Row(children=[c1, c2], spacing=0, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert h == 50
 
     def test_preferred_size_multiple(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(50, 40)
-        row = HBox(children=[c1, c2], spacing=10, padding=5)
+        row = Row(children=[c1, c2], spacing=10, padding=5)
         pw, ph = row.get_preferred_size()
         assert pw == 100 + 10 + 50 + 10
         assert ph == 40 + 10
@@ -213,13 +213,13 @@ class TestRowMainAxisAlignment:
 
     def test_align_start(self):
         child = _FixedChild(50, 30)
-        row = HBox(children=[child], main_axis_align=MainAxisAlignment.START, main_axis_size=MainAxisSize.MAX, padding=0)
+        row = Row(children=[child], main_axis_align=MainAxisAlignment.START, main_axis_size=MainAxisSize.MAX, padding=0)
         row.layout(BoxConstraints(0, 400, 0, 100))
         assert child.offset_x == 0
 
     def test_align_center(self):
         child = _FixedChild(50, 30)
-        row = HBox(
+        row = Row(
             children=[child], main_axis_align=MainAxisAlignment.CENTER, main_axis_size=MainAxisSize.MAX, padding=0
         )
         row.layout(BoxConstraints(0, 400, 0, 100))
@@ -227,7 +227,7 @@ class TestRowMainAxisAlignment:
 
     def test_align_end(self):
         child = _FixedChild(50, 30)
-        row = HBox(children=[child], main_axis_align=MainAxisAlignment.END, main_axis_size=MainAxisSize.MAX, padding=0)
+        row = Row(children=[child], main_axis_align=MainAxisAlignment.END, main_axis_size=MainAxisSize.MAX, padding=0)
         row.layout(BoxConstraints(0, 400, 0, 100))
         assert child.offset_x == 400 - 50
 
@@ -235,7 +235,7 @@ class TestRowMainAxisAlignment:
         c1 = _FixedChild(30, 30)
         c2 = _FixedChild(30, 30)
         c3 = _FixedChild(30, 30)
-        row = HBox(
+        row = Row(
             children=[c1, c2, c3],
             main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
             main_axis_size=MainAxisSize.MAX,
@@ -250,7 +250,7 @@ class TestRowMainAxisAlignment:
     def test_align_space_around_two_children(self):
         c1 = _FixedChild(30, 30)
         c2 = _FixedChild(30, 30)
-        row = HBox(
+        row = Row(
             children=[c1, c2],
             main_axis_align=MainAxisAlignment.SPACE_AROUND,
             main_axis_size=MainAxisSize.MAX,
@@ -266,7 +266,7 @@ class TestRowMainAxisAlignment:
         c1 = _FixedChild(20, 30)
         c2 = _FixedChild(20, 30)
         c3 = _FixedChild(20, 30)
-        row = HBox(
+        row = Row(
             children=[c1, c2, c3],
             main_axis_align=MainAxisAlignment.SPACE_EVENLY,
             main_axis_size=MainAxisSize.MAX,
@@ -282,7 +282,7 @@ class TestRowMainAxisAlignment:
 
     def test_align_start_with_spacing(self):
         children = [_FixedChild(30, 30), _FixedChild(40, 30), _FixedChild(50, 30)]
-        row = HBox(
+        row = Row(
             children=children,
             main_axis_align=MainAxisAlignment.START,
             main_axis_size=MainAxisSize.MAX,
@@ -296,7 +296,7 @@ class TestRowMainAxisAlignment:
 
     def test_align_center_with_spacing(self):
         children = [_FixedChild(30, 30), _FixedChild(40, 30)]
-        row = HBox(
+        row = Row(
             children=children,
             main_axis_align=MainAxisAlignment.CENTER,
             main_axis_size=MainAxisSize.MAX,
@@ -311,7 +311,7 @@ class TestRowMainAxisAlignment:
 
     def test_align_end_with_spacing(self):
         children = [_FixedChild(30, 30), _FixedChild(40, 30)]
-        row = HBox(
+        row = Row(
             children=children,
             main_axis_align=MainAxisAlignment.END,
             main_axis_size=MainAxisSize.MAX,
@@ -326,7 +326,7 @@ class TestRowMainAxisAlignment:
     def test_align_space_between_with_spacing(self):
         """SPACE_BETWEEN + spacing：spacing 被 gap 覆盖"""
         children = [_FixedChild(30, 30), _FixedChild(30, 30), _FixedChild(30, 30)]
-        row = HBox(
+        row = Row(
             children=children,
             main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
             main_axis_size=MainAxisSize.MAX,
@@ -346,20 +346,20 @@ class TestRowCrossAxisAlignment:
 
     def test_cross_align_start(self):
         child = _FixedChild(50, 30)
-        row = HBox(children=[child], cross_axis_align=CrossAxisAlignment.START, padding=0)
+        row = Row(children=[child], cross_axis_align=CrossAxisAlignment.START, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 100))
         assert child.offset_y == 0
 
     def test_cross_align_center(self):
         child = _FixedChild(50, 20)
-        row = HBox(children=[child], cross_axis_align=CrossAxisAlignment.CENTER, padding=0)
+        row = Row(children=[child], cross_axis_align=CrossAxisAlignment.CENTER, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 100))
         max_h = max(c.height for c in row.children)
         assert child.offset_y == (max_h - 20) // 2
 
     def test_cross_align_end(self):
         child = _FixedChild(50, 20)
-        row = HBox(children=[child], cross_axis_align=CrossAxisAlignment.END, padding=0)
+        row = Row(children=[child], cross_axis_align=CrossAxisAlignment.END, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 100))
         max_h = max(c.height for c in row.children)
         assert child.offset_y == max_h - 20
@@ -367,14 +367,14 @@ class TestRowCrossAxisAlignment:
     def test_cross_align_mixed_heights(self):
         c1 = _FixedChild(50, 20)
         c2 = _FixedChild(50, 50)
-        row = HBox(children=[c1, c2], cross_axis_align=CrossAxisAlignment.CENTER, padding=0)
+        row = Row(children=[c1, c2], cross_axis_align=CrossAxisAlignment.CENTER, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 100))
         assert c1.offset_y == (50 - 20) // 2
         assert c2.offset_y == 0
 
     def test_cross_align_stretch_single_child(self):
         child = _FixedChild(50, 20)
-        row = HBox(children=[child], cross_axis_align=CrossAxisAlignment.STRETCH, padding=0)
+        row = Row(children=[child], cross_axis_align=CrossAxisAlignment.STRETCH, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 100))
         assert child.offset_y == 0
         assert child.height == 100
@@ -382,7 +382,7 @@ class TestRowCrossAxisAlignment:
     def test_cross_align_stretch_multiple_children(self):
         c1 = _FixedChild(50, 20)
         c2 = _FixedChild(50, 30)
-        row = HBox(children=[c1, c2], cross_axis_align=CrossAxisAlignment.STRETCH, padding=0)
+        row = Row(children=[c1, c2], cross_axis_align=CrossAxisAlignment.STRETCH, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 100))
         assert c1.offset_y == 0
         assert c1.height == 100
@@ -391,14 +391,14 @@ class TestRowCrossAxisAlignment:
 
     def test_cross_align_stretch_with_padding(self):
         child = _FixedChild(50, 20)
-        row = HBox(children=[child], cross_axis_align=CrossAxisAlignment.STRETCH, padding=10)
+        row = Row(children=[child], cross_axis_align=CrossAxisAlignment.STRETCH, padding=10)
         w, h = row.layout(BoxConstraints(0, 500, 0, 100))
         assert child.offset_y == 10
         assert child.height == 100 - 20
 
     def test_vertical_divider_fills_bounded_row_cross(self):
-        """单次布局：垂直 Divider 在有限交叉轴约束下自行撑满 HBox 内容区"""
-        row = HBox(
+        """单次布局：垂直 Divider 在有限交叉轴约束下自行撑满 Row 内容区"""
+        row = Row(
             children=[
                 Text(text="左"),
                 Divider(orientation=DividerOrientation.VERTICAL),
@@ -415,7 +415,7 @@ class TestRowCrossAxisAlignment:
 
     def test_vertical_divider_unbounded_uses_own_height(self):
         """无限交叉轴下垂直 Divider 使用首选可见占位高度（不再依赖二次布局兜底）"""
-        row = HBox(children=[Divider(orientation=DividerOrientation.VERTICAL)], padding=0)
+        row = Row(children=[Divider(orientation=DividerOrientation.VERTICAL)], padding=0)
         row.layout(BoxConstraints(0, 500, 0, float("inf")))
 
         divider = row._children[0]
@@ -428,24 +428,24 @@ class TestRowMainAxisSize:
 
     def test_main_axis_min(self):
         child = _FixedChild(100, 50)
-        row = HBox(children=[child], main_axis_size=MainAxisSize.MIN, padding=0, spacing=0)
+        row = Row(children=[child], main_axis_size=MainAxisSize.MIN, padding=0, spacing=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100
 
     def test_main_axis_max(self):
         child = _FixedChild(100, 50)
-        row = HBox(children=[child], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = Row(children=[child], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 500
 
 
 class TestRowFlexible:
-    """测试 Flexible/Expanded 子组件在 HBox 中"""
+    """测试 Flexible/Expanded 子组件在 Row 中"""
 
     def test_flexible_single_fills_remaining(self):
         c1 = _FixedChild(30, 50)
         f1 = _FlexFill(10, 50, flex=1)
-        row = HBox(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = Row(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         f1_child = f1.children[0]
         assert f1_child.width == 300 - 30
@@ -454,7 +454,7 @@ class TestRowFlexible:
         c1 = _FixedChild(30, 50)
         f1 = _FlexFill(10, 50, flex=1)
         f2 = _FlexFill(10, 50, flex=2)
-        row = HBox(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = Row(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         remaining = 300 - 30
         f1_expected = remaining * 1 // 3
@@ -467,7 +467,7 @@ class TestRowFlexible:
     def test_flexible_no_remaining_space(self):
         c1 = _FixedChild(200, 50)
         f1 = _FlexFill(10, 50, flex=1)
-        row = HBox(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = Row(children=[c1, f1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 200, 0, 100))
         assert f1.children[0].width >= 0
 
@@ -478,46 +478,46 @@ class TestRowEdgeCases:
     def test_zero_spacing(self):
         c1 = _FixedChild(30, 50)
         c2 = _FixedChild(40, 50)
-        row = HBox(children=[c1, c2], spacing=0, padding=0)
+        row = Row(children=[c1, c2], spacing=0, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert c2.offset_x == 30
 
     def test_narrow_constraints(self):
         child = _FixedChild(200, 50)
-        row = HBox(children=[child], padding=0, spacing=0)
+        row = Row(children=[child], padding=0, spacing=0)
         row.layout(BoxConstraints(0, 100, 0, 500))
         assert child.width <= 200
 
     def test_short_constraints_height(self):
         child = _FixedChild(100, 200)
-        row = HBox(children=[child], padding=0, spacing=0)
+        row = Row(children=[child], padding=0, spacing=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 50))
         assert h <= 50
 
     def test_infinite_constraints(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 40)
-        row = HBox(children=[c1, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
+        row = Row(children=[c1, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
         w, h = row.layout(BoxConstraints.expand())
         assert w == 100 + 10 + 100
 
     def test_main_axis_max_infinite_width(self):
         c1 = _FixedChild(100, 30)
-        row = HBox(children=[c1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = Row(children=[c1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         w, h = row.layout(BoxConstraints.expand())
         assert w == 100
 
     def test_layout_sets_self_width_height(self):
         c1 = _FixedChild(50, 30)
         c2 = _FixedChild(80, 40)
-        row = HBox(children=[c1, c2], spacing=10, padding=5)
+        row = Row(children=[c1, c2], spacing=10, padding=5)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert row.width == w
         assert row.height == h
 
     def test_layout_sets_self_width_height_max_axis(self):
         c1 = _FixedChild(50, 30)
-        row = HBox(children=[c1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = Row(children=[c1], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         w, h = row.layout(BoxConstraints(0, 300, 0, 100))
         assert row.width == w
         assert row.height == h
@@ -526,15 +526,15 @@ class TestRowEdgeCases:
         c1 = _FixedChild(30, 40)
         s = Spacer(flex=1)
         c2 = _FixedChild(30, 40)
-        row = HBox(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=8)
+        row = Row(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=8)
         row.layout(BoxConstraints(0, 300, 0, 100))
         gap = c2.offset_x - (c1.offset_x + c1.width)
         assert gap == 300 - 60
 
     def test_row_with_expanded_in_bounded_parent(self):
-        """有界父容器内 HBox(MAIN_AXIS_SIZE=MIN) + Expanded 时，HBox 应占满父容器"""
+        """有界父容器内 Row(MAIN_AXIS_SIZE=MIN) + Expanded 时，Row 应占满父容器"""
         c1 = _FixedChild(80, 30)
-        row = HBox(
+        row = Row(
             children=[
                 c1,
                 Expanded(
@@ -554,10 +554,10 @@ class TestRowEdgeCases:
         )
 
     def test_row_no_expanded_in_bounded_parent(self):
-        """有界父容器内 HBox(MAIN_AXIS_SIZE=MIN) 无 Expanded 时，HBox 应适应内容"""
+        """有界父容器内 Row(MAIN_AXIS_SIZE=MIN) 无 Expanded 时，Row 应适应内容"""
         c1 = _FixedChild(80, 30)
         c2 = _FixedChild(100, 40)
-        row = HBox(
+        row = Row(
             children=[c1, c2],
             main_axis_size=MainAxisSize.MIN,
             padding=10,
@@ -571,7 +571,7 @@ class TestRowEdgeCases:
         """非 flex 子组件已超出父容器时，Expanded 应获得 0 空间"""
         c1 = _FixedChild(200, 30)
         c2 = _FixedChild(200, 30)
-        row = HBox(
+        row = Row(
             children=[
                 c1,
                 c2,
@@ -589,7 +589,7 @@ class TestRowEdgeCases:
 
     def test_expanded_all_flex_tiny_parent(self):
         """仅 Expanded 子组件，父容器极小，按比例分配"""
-        row = HBox(
+        row = Row(
             children=[
                 Expanded(child=_FixedChild(50, 50), flex=1),
                 Expanded(child=_FixedChild(50, 50), flex=1),
@@ -607,7 +607,7 @@ class TestRowEdgeCases:
     def test_expanded_with_padding_limited_parent(self):
         """padding 挤占空间后 Expanded 仍应正确处理"""
         c1 = _FixedChild(30, 30)
-        row = HBox(
+        row = Row(
             children=[
                 c1,
                 Expanded(child=_FixedChild(50, 50)),
@@ -625,14 +625,14 @@ class TestRowEdgeCases:
 
     def test_negative_spacing(self):
         widgets = [_FixedChild(30, 30), _FixedChild(40, 30)]
-        row = HBox(children=widgets, spacing=-1)
+        row = Row(children=widgets, spacing=-1)
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert widgets[1].offset_x == 30 + (-1)
 
     def test_overconstrained_tight_both_axes(self):
         """min==max 的约束下各子组件正确分配空间"""
         children = [_FixedChild(30, 30), _FixedChild(40, 30)]
-        row = HBox(children=children, padding=0, spacing=0)
+        row = Row(children=children, padding=0, spacing=0)
         row.layout(BoxConstraints.tight(200, 100))
         assert row.width == 200
         assert row.height == 100
@@ -643,7 +643,7 @@ class TestRowEdgeCases:
     def test_min_axis_size_with_flex_and_infinite_main(self):
         """MainAxisSize.MIN + 无限主轴约束 + Flexible：Flexible 按首选尺寸"""
         f1 = Flexible(child=_FixedChild(30, 30), flex=1, fit=FlexFit.LOOSE)
-        row = HBox(
+        row = Row(
             children=[f1],
             main_axis_size=MainAxisSize.MIN,
             padding=0,
@@ -655,9 +655,9 @@ class TestRowEdgeCases:
 
 
 class TestRowSpacingPositionSync:
-    """HBox spacing 变化后孙组件绝对位置同步测试
+    """Row spacing 变化后孙组件绝对位置同步测试
 
-    回归布局位置同步 bug：当 HBox 因 spacing 变化重新排列子组件时，
+    回归布局位置同步 bug：当 Row 因 spacing 变化重新排列子组件时，
     子组件（inner_column）自身的 offset 会通过 _set_child_bounds 更新，
     但其孙组件（box1/box2）在 inner_column.layout() 期间基于 inner_column
     的旧位置定位 → stale。首帧后根节点 _position_dirty=False，
@@ -670,13 +670,13 @@ class TestRowSpacingPositionSync:
     def _make_tree(self):
         box1 = _FixedChild(100, 60, "box1")
         box2 = _FixedChild(100, 60, "box2")
-        inner_column = VBox(
+        inner_column = Column(
             children=[box1, box2],
             spacing=0,
             cross_axis_align="start",
             main_axis_align="start",
         )
-        root_row = HBox(
+        root_row = Row(
             children=[SizedBox(width=50, height=100), inner_column],
             spacing=0,
             cross_axis_align="start",
@@ -739,14 +739,14 @@ class TestRowSpacingPositionSync:
 
 
 class TestRowHiddenChildren:
-    """HBox 忽略隐藏子组件：spacing 只按可见元素计算"""
+    """Row 忽略隐藏子组件：spacing 只按可见元素计算"""
 
     def test_hidden_middle_child_does_not_occupy_space(self):
         c1 = _FixedChild(30, 50, "c1")
         hidden = _FixedChild(50, 50, "hidden")
         c2 = _FixedChild(30, 50, "c2")
         hidden.visible = False
-        row = HBox(children=[c1, hidden, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
+        row = Row(children=[c1, hidden, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 30 + 10 + 30
         assert c2.offset_x == 30 + 10
@@ -756,7 +756,7 @@ class TestRowHiddenChildren:
         c1 = _FixedChild(30, 50, "c1")
         c2 = _FixedChild(30, 50, "c2")
         hidden.visible = False
-        row = HBox(children=[hidden, c1, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
+        row = Row(children=[hidden, c1, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 30 + 10 + 30
         assert c1.offset_x == 0
@@ -766,7 +766,7 @@ class TestRowHiddenChildren:
         hidden = _FixedChild(50, 30)
         c2 = _FixedChild(30, 30)
         hidden.visible = False
-        row = HBox(
+        row = Row(
             children=[c1, hidden, c2],
             spacing=0,
             padding=0,
@@ -781,7 +781,7 @@ class TestRowHiddenChildren:
         hidden2 = _FixedChild(30, 50)
         hidden1.visible = False
         hidden2.visible = False
-        row = HBox(children=[hidden1, hidden2], spacing=10)
+        row = Row(children=[hidden1, hidden2], spacing=10)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 0
         assert h == 0
@@ -791,7 +791,7 @@ class TestRowHiddenChildren:
         hidden = _FixedChild(200, 50)
         c2 = _FixedChild(50, 40)
         hidden.visible = False
-        row = HBox(children=[c1, hidden, c2], spacing=10, padding=5)
+        row = Row(children=[c1, hidden, c2], spacing=10, padding=5)
         pw, ph = row.get_preferred_size()
         assert pw == 100 + 10 + 50 + 10
         assert ph == 40 + 10
@@ -799,7 +799,7 @@ class TestRowHiddenChildren:
     def test_preferred_size_all_hidden(self):
         hidden = _FixedChild(50, 50)
         hidden.visible = False
-        row = HBox(children=[hidden])
+        row = Row(children=[hidden])
         assert row.get_preferred_size() == (0, 0)
 
     def test_hidden_flexible_releases_space(self):
@@ -807,7 +807,7 @@ class TestRowHiddenChildren:
         f1 = _FlexFill(child_w=50, child_h=50, flex=1)
         hidden_flex = _FlexFill(child_w=50, child_h=50, flex=1)
         hidden_flex.visible = False
-        row = HBox(children=[c1, f1, hidden_flex], spacing=0, padding=0, main_axis_size=MainAxisSize.MAX)
+        row = Row(children=[c1, f1, hidden_flex], spacing=0, padding=0, main_axis_size=MainAxisSize.MAX)
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert f1.width == 300 - 30  # 剩余空间只分配给可见的 flex 子组件
 
@@ -818,15 +818,15 @@ class TestRowSinglePassLayout:
     def test_non_flex_children_layout_once(self):
         c1 = _CountingChild(30, 20)
         c2 = _CountingChild(40, 50)
-        row = HBox(children=[c1, c2], spacing=4, padding=4)
+        row = Row(children=[c1, c2], spacing=4, padding=4)
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert c1.layout_calls == 1
         assert c2.layout_calls == 1
 
     def test_flex_children_layout_once(self):
-        f1 = Flexible(child=_CountingChild(30, 20), flex=1, fit=FlexFit.FILL)
+        f1 = Flexible(child=_CountingChild(30, 20), flex=1, fit=FlexFit.TIGHT)
         c1 = _CountingChild(30, 20)
-        row = HBox(children=[c1, f1], spacing=4, padding=4)
+        row = Row(children=[c1, f1], spacing=4, padding=4)
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert c1.layout_calls == 1
         assert f1.children[0].layout_calls == 1
@@ -834,7 +834,7 @@ class TestRowSinglePassLayout:
     def test_stretch_layout_once_and_fills_cross(self):
         c1 = _CountingChild(30, 20)
         c2 = _CountingChild(40, 30)
-        row = HBox(children=[c1, c2], cross_axis_align=CrossAxisAlignment.STRETCH)
+        row = Row(children=[c1, c2], cross_axis_align=CrossAxisAlignment.STRETCH)
         w, h = row.layout(BoxConstraints(0, 500, 0, 100))
         assert c1.layout_calls == 1
         assert c2.layout_calls == 1
@@ -843,8 +843,8 @@ class TestRowSinglePassLayout:
         assert h == 100
 
     def test_stretch_with_flex_child_fills_cross(self):
-        f1 = Flexible(child=_CountingChild(30, 20), flex=1, fit=FlexFit.FILL)
-        row = HBox(children=[f1], cross_axis_align=CrossAxisAlignment.STRETCH)
+        f1 = Flexible(child=_CountingChild(30, 20), flex=1, fit=FlexFit.TIGHT)
+        row = Row(children=[f1], cross_axis_align=CrossAxisAlignment.STRETCH)
         w, h = row.layout(BoxConstraints(0, 500, 0, 100))
         assert f1.children[0].layout_calls == 1
         assert f1.children[0].height == 100
@@ -855,6 +855,6 @@ class TestRowSinglePassLayout:
         child = _CountingChild(10, 10)
         node = child
         for _ in range(6):
-            node = VBox(children=[node], padding=1)
+            node = Column(children=[node], padding=1)
         node.layout(BoxConstraints(0, 200, 0, 200))
         assert child.layout_calls == 1

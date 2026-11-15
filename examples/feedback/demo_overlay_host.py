@@ -23,19 +23,19 @@ from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
     BoxConstraints,
     Button,
+    Column,
     Component,
     Container,
-    HBox,
     ListView,
     Overlay,
     OverlayHost,
     OverlayPlacement,
     OverlaySide,
+    Row,
     Select,
     Show,
     SizedBox,
     Text,
-    VBox,
     Window,
 )
 
@@ -71,7 +71,7 @@ class DemoOverlay(Component):
             border_width=1,
             border_radius=theme_manager.current_theme.border_radius,
             padding=24,
-            child=VBox(
+            child=Column(
                 children=[
                     Text(text=title, font_size=18, strong=True),
                     SizedBox(height=10),
@@ -222,7 +222,7 @@ def create_demo_window():
                 border_width=1,
                 border_radius=theme_manager.current_theme.border_radius,
                 padding=10,
-                child=VBox(
+                child=Column(
                     children=[
                         Text(text=f"锚定浮层 {key.upper()}", font_size=13, strong=True),
                         SizedBox(height=4),
@@ -304,7 +304,7 @@ def create_demo_window():
             window.loading.show("加载中…", blocking=False)
             holder["loading"] = True
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="OverlayHost 浮层宿主演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -341,7 +341,7 @@ def create_demo_window():
             SizedBox(height=8),
             Text(text="服务是 per-window facade，条目落到对应命名层；后触发的浮层在上（message / notification 可互相覆盖）", color="info", font_size=12),
             SizedBox(height=12),
-            HBox(
+            Row(
                 children=[
                     Button(color='success', variant='solid', text="message.success", on_click=show_service_message),
                     SizedBox(width=10),
@@ -349,7 +349,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Button(text="dialog.confirm", on_click=show_service_dialog),
                     SizedBox(width=10),
@@ -363,7 +363,7 @@ def create_demo_window():
             SizedBox(height=12),
             SizedBox(width=520, height=150, child=inner_host),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Button(text="内层 host 显示浮层", on_click=show_inner),
                     SizedBox(width=10),
@@ -393,7 +393,7 @@ def create_demo_window():
             SizedBox(height=12),
             anchor_btn,
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Button(text="显示锚定浮层 B（偏移叠加）", on_click=lambda e: show_anchored("b")),
                     SizedBox(width=10),
@@ -401,7 +401,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Button(text="浮层 A 置顶（to_front）", on_click=lambda e: move_anchored("a", True)),
                     SizedBox(width=10),

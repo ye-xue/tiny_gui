@@ -5,14 +5,14 @@ Text 组件完整功能演示
 展示所有文本类型、尺寸和交互效果
 """
 
-from tiny_gui.ui import ComponentSize, Divider, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Column, ComponentSize, Divider, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
     """创建完整的文本演示窗口"""
 
     # 构建UI
-    content = VBox(
+    content = Column(
         children=[
             # ========== 标题 ==========
             Text(text="📝 Text 组件完整演示", font_size=24, strong=True),
@@ -24,7 +24,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="TextType 四种语义 + 默认正文：default / secondary / success / warning / danger", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="Default - 默认正文"),
                     SizedBox(height=8),
@@ -44,7 +44,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="color 参数支持 primary / info / success / warning / danger 或自定义 Color", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="Primary - 主要信息文本", color="primary"),
                     SizedBox(height=8),
@@ -64,7 +64,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档字号由主题 token 驱动（font_size_sm/base/lg），medium 为默认档；具体值 font_size 优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="Small 文本 (size=small)", size="small"),
                     SizedBox(height=8),
@@ -82,7 +82,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 strong 参数控制文本粗细", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="普通文本 (Regular)", strong=False),
                     SizedBox(height=8),
@@ -100,7 +100,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="可以同时指定语义类型（type）或自定义颜色（color）与 size 参数", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="小号主要文本", color="primary", font_size=12),
                     SizedBox(height=8),
@@ -118,10 +118,10 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="在实际界面中的文本使用示例", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     # 表单标签
-                    HBox(
+                    Row(
                         children=[
                             Text(text="用户名:", strong=True),
                             SizedBox(width=10),
@@ -130,21 +130,21 @@ def create_demo_window():
                     ),
                     SizedBox(height=10),
                     # 状态提示
-                    HBox(
+                    Row(
                         children=[
                             Text(text="● ", type="success", strong=True),
                             Text(text="系统运行正常", type="success"),
                         ]
                     ),
                     SizedBox(height=8),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="● ", type="warning", strong=True),
                             Text(text="磁盘空间不足", type="warning"),
                         ]
                     ),
                     SizedBox(height=8),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="● ", color="danger", strong=True),
                             Text(text="服务连接失败", color="danger"),
@@ -155,14 +155,14 @@ def create_demo_window():
                     Text(text="💡 提示：点击按钮可以查看更多详情", color="info", font_size=12),
                     SizedBox(height=10),
                     # 统计信息
-                    HBox(
+                    Row(
                         children=[
                             Text(text="总用户数: "),
                             Text(text="1,234", color="primary", strong=True, font_size=16),
                         ]
                     ),
                     SizedBox(height=8),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="今日活跃: "),
                             Text(text="567", type="success", strong=True, font_size=16),
@@ -210,7 +210,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 font_size 参数覆盖默认尺寸", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="10px 小字体", font_size=10),
                     SizedBox(height=5),
@@ -228,7 +228,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 selectable=False 禁用选择功能", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Text(text="可选择文本", selectable=True, type="success"),
                     SizedBox(width=30),

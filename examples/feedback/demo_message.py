@@ -9,7 +9,7 @@ import asyncio
 
 from tiny_gui import create_signal
 from tiny_gui.core import run_in_background
-from tiny_gui.ui import Button, Divider, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, Divider, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -60,7 +60,7 @@ def create_demo_window():
             on_complete=lambda _: msg.destroy(msg_id),
         )
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Message 消息提示组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -72,7 +72,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="点击按钮显示不同类型的消息", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='success', variant='solid', text="成功消息", on_click=lambda e: msg.open("操作成功！", type="success")),
                     SizedBox(width=10),
@@ -88,7 +88,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="使用 success/error/warning/info 快捷方法", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='success', variant='solid', text="success()", on_click=lambda e: msg.success("成功快捷方法！")),
                     SizedBox(width=10),
@@ -104,7 +104,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 duration 控制显示时长（秒，0 表示不自动关闭），每条消息可独立设置", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(type='primary', variant='filled', text="2秒消失", on_click=lambda e: msg.open("2秒后消失", duration=2)),
                     SizedBox(width=10),
@@ -118,7 +118,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="closable=True 显示手动关闭按钮，支持独立关闭", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="可关闭消息", type="primary", on_click=lambda e: msg.open("点击 × 关闭", closable=True)),
                     SizedBox(width=10),
@@ -138,7 +138,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="每条消息可同时设置独立时长和关闭按钮", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='warning', variant='solid', text="5秒 + 关闭", on_click=lambda e: msg.warning("5秒后消失，也可手动关闭", duration=5, closable=True)),
                     SizedBox(width=10),
@@ -150,7 +150,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 open() 返回的 msg_id 调用 destroy(msg_id) 手动关闭；on_close 在移除后回调", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='info', variant='solid', text="显示10秒（2秒后手动关闭）", on_click=test_manual_close),
                 ]
@@ -160,7 +160,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="支持 \\n 手动换行和超长内容自动换行", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(
                         text="手动换行(\\n)",
@@ -174,7 +174,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Button(color='success', variant='solid', text="超长内容自动换行", on_click=lambda e: msg.success(
                             "这是一段很长的消息文本用来演示自动换行功能当内容超过最大宽度限制时文本会自动折行显示不会超出消息框的边界",
@@ -184,7 +184,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Button(color='warning', variant='solid', text="换行符+超长内容", on_click=lambda e: msg.warning(
                             "手动换行第一行\n这是一段很长的消息文本用来演示手动换行和自动换行混合使用的效果当内容超过最大宽度时会自动折行",
@@ -198,7 +198,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="loading() 返回的条目用 key 更新为 success/error（不新增条目）；按钮 loading 期间禁用点击", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="提交订单", type="primary", loading=loading, on_click=lambda e: submit(e)),
                     SizedBox(width=10),

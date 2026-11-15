@@ -6,7 +6,7 @@
 """
 
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import BoxConstraints, Component, Container, Text, VBox, Window
+from tiny_gui.ui import BoxConstraints, Column, Component, Container, Text, Window
 
 
 class _Focusable(Component):
@@ -219,7 +219,7 @@ class TestServiceOrdering:
 class TestFocusOrdering:
     def test_focus_order_is_content_then_insertion(self, headless_runner):
         content_focus = _Focusable("content")
-        win, runner = _make_window(headless_runner, VBox(children=[content_focus]))
+        win, runner = _make_window(headless_runner, Column(children=[content_focus]))
         first = _Focusable("first")
         second = _Focusable("second")
         win.show_overlay(first, layer="popover")
@@ -245,7 +245,7 @@ class TestFocusOrdering:
 
     def test_focus_trap_uses_topmost_barrier_entry(self, headless_runner):
         content_focus = _Focusable("content")
-        win, runner = _make_window(headless_runner, VBox(children=[content_focus]))
+        win, runner = _make_window(headless_runner, Column(children=[content_focus]))
         modal_focus = _Focusable("modal")
         above_focus = _Focusable("above")
         win.show_overlay(modal_focus, layer="modal")

@@ -8,7 +8,7 @@
 
 from tiny_gui.core import create_signal
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import Container, Modal, Text, VBox, Window
+from tiny_gui.ui import Column, Container, Modal, Text, Window
 
 
 def _make_window(headless_runner, content=None):
@@ -22,7 +22,7 @@ class TestDeclarativeOpen:
     def test_open_signal_drives_adoption_and_hide(self, headless_runner):
         open_sig, set_open = create_signal(False)
         dialog = Modal(layer="modal", open=open_sig, title="提示", content="内容")
-        page = VBox(children=[Text("page"), dialog])
+        page = Column(children=[Text("page"), dialog])
         win, runner = _make_window(headless_runner, page)
         runner.pump_frame()
 
@@ -55,7 +55,7 @@ class TestDeclarativeOpen:
 class TestInlineMode:
     def test_layer_none_renders_inline_without_mask(self, headless_runner):
         dialog = Modal(layer=None, title="内联", content="内联内容")
-        page = VBox(children=[Text("page"), dialog])
+        page = Column(children=[Text("page"), dialog])
         win, runner = _make_window(headless_runner, page)
 
         dialog.show()
@@ -75,7 +75,7 @@ class TestInlineMode:
     def test_inline_dialog_does_not_block_lower_content(self, headless_runner):
         content = Container(width=400, height=300)
         dialog = Modal(layer=None, title="内联", content="内容")
-        page = VBox(children=[content, dialog])
+        page = Column(children=[content, dialog])
         win, runner = _make_window(headless_runner, page)
         dialog.show()
         runner.pump_frame()
@@ -128,7 +128,7 @@ class TestInteractions:
         assert dialog2.visible is False
 
     def test_panel_click_does_not_close_and_bubbles_to_page(self, headless_runner):
-        page = VBox(children=[Text("page")])
+        page = Column(children=[Text("page")])
         win, runner = _make_window(headless_runner, page)
         calls = []
         page.on(EventType.MOUSE_DOWN, lambda event: calls.append("page"))

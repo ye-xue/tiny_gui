@@ -222,7 +222,7 @@ def test_button_state_colors_all_semantic_colors():
 
 def test_button_render_all_states_no_crash(headless_runner):
     """outlined/solid/filled/text × 常规/悬停/点击/禁用 渲染不崩溃"""
-    from tiny_gui.ui import VBox, Window
+    from tiny_gui.ui import Column, Window
 
     buttons = [
         Button(text="默认"),
@@ -230,7 +230,7 @@ def test_button_render_all_states_no_crash(headless_runner):
         Button(text="填充", type=ButtonType.PRIMARY, variant="filled"),
         Button(text="文字", type=ButtonType.PRIMARY, variant="text"),
     ]
-    win = Window(title="T", width=500, height=400, child=VBox(children=buttons))
+    win = Window(title="T", width=500, height=400, child=Column(children=buttons))
     runner = headless_runner(win)
     assert runner.pump_frame() is not None
 

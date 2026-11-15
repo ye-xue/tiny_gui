@@ -13,7 +13,7 @@
 运行：uv run python examples/platform/demo_frameless.py
 """
 
-from tiny_gui import Button, Container, HBox, Text, VBox, Window, create_signal
+from tiny_gui import Button, Column, Container, Row, Text, Window, create_signal
 from tiny_gui.core.events import EventType
 from tiny_gui.theme import theme_manager
 
@@ -47,7 +47,7 @@ def demo_frameless_window():
         height=40,
         padding=(12, 0, 12, 0),
         color=theme_manager.current_theme.fill_tertiary,
-        child=HBox(
+        child=Row(
             children=[
                 Text("无边框窗口 · 拖动此区域移动窗口", font_size=14),
                 Button("✕", variant='text', on_click=lambda e: win.close()),
@@ -60,7 +60,7 @@ def demo_frameless_window():
     # -- 内容区 --
     body = Container(
         padding=24,
-        child=VBox(
+        child=Column(
             children=[
                 Text("自定义标题栏（title_bar=False）", font_size=18, strong=True),
                 Text("标题栏由组件自绘；MOUSE_DOWN 中调用 win.start_drag() 完成拖拽。", font_size=14),
@@ -72,7 +72,7 @@ def demo_frameless_window():
         ),
     )
 
-    win.add_child(VBox(children=[title_bar, body], spacing=0, cross_axis_align="stretch"))
+    win.add_child(Column(children=[title_bar, body], spacing=0, cross_axis_align="stretch"))
     win.run()
 
 

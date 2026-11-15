@@ -7,7 +7,7 @@ Tree 树形控件组件完整功能演示
 
 import asyncio
 
-from tiny_gui.ui import Container, ListView, SizedBox, Text, Tree, TreeNode, VBox, Window
+from tiny_gui.ui import Column, Container, ListView, SizedBox, Text, Tree, TreeNode, Window
 
 
 def N(title, children=None, disabled=False):
@@ -20,7 +20,7 @@ async def _load_remote_children(node):
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Tree 树形控件组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),

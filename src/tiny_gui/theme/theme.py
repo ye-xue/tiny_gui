@@ -363,14 +363,6 @@ class Theme:
         self.breakpoint_lg = 1200
         self.breakpoint_xl = 1920
 
-        # === 栅格断点（AntD Grid，独立于通用 MediaQuery 断点）===
-        self.grid_breakpoint_xs = 0
-        self.grid_breakpoint_sm = 576
-        self.grid_breakpoint_md = 768
-        self.grid_breakpoint_lg = 992
-        self.grid_breakpoint_xl = 1200
-        self.grid_breakpoint_xxl = 1600
-
     # === 色板属性（供 Chart 等动态派生默认色）===
     @property
     def primary_palette(self):

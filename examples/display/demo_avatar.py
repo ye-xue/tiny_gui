@@ -6,11 +6,11 @@ Avatar 头像组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Avatar, ComponentSize, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Avatar, Column, ComponentSize, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Avatar 头像组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -20,7 +20,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="显示文字首字作为头像", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Avatar(text="张三"),
                     SizedBox(width=15),
@@ -38,7 +38,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 size 参数控制头像大小", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Avatar(text="S", size=32),
                     SizedBox(width=15),
@@ -52,7 +52,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text='通过 shape="square" 设置为方形', color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Avatar(text="方", shape="square"),
                     SizedBox(width=15),
@@ -68,7 +68,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="自定义背景色和文字颜色", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Avatar(text="红", color=Color.from_hex("#F56C6C"), text_color=Color.from_hex("#ffffff")),
                     SizedBox(width=15),
@@ -84,7 +84,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="数值 size 为像素尺寸（具体值优先）；size 三档由主题 token 驱动（avatar_size 24/32/40）", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Avatar(text="S", size="small"),
                     SizedBox(width=15),
@@ -101,7 +101,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="不同尺寸和样式的组合", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Avatar(text="U", color=Color.from_hex("#409EFF"), size=32),
                     SizedBox(width=10),

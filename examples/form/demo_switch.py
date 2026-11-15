@@ -5,11 +5,11 @@ Switch 开关组件完整功能演示
 展示开关切换、标签、禁用、尺寸等效果
 """
 
-from tiny_gui.ui import ComponentSize, HBox, ListView, SizedBox, Switch, Text, VBox, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Row, SizedBox, Switch, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Switch 开关组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -19,9 +19,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="点击切换开/关状态", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
-                    HBox(
+                    Row(
                         children=[
                             Switch(checked=True),
                             SizedBox(width=15),
@@ -29,7 +29,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=15),
-                    HBox(
+                    Row(
                         children=[
                             Switch(checked=False),
                             SizedBox(width=15),
@@ -44,7 +44,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 label 参数添加文字标签", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Switch(checked=True, text="启用通知"),
                     SizedBox(height=15),
@@ -59,7 +59,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="active_text / inactive_text 显示状态文字", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Switch(checked=True, checked_children="开", un_checked_children="关"),
                     SizedBox(height=15),
@@ -72,7 +72,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用开关", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Switch(checked=True, text="已禁用（开启）", disabled=True),
                     SizedBox(height=15),
@@ -85,9 +85,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（switch_width/height/thumb_size）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
-                    HBox(
+                    Row(
                         children=[
                             Switch(checked=True, size="small"),
                             SizedBox(width=15),
@@ -95,7 +95,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=15),
-                    HBox(
+                    Row(
                         children=[
                             Switch(checked=True),
                             SizedBox(width=15),
@@ -103,7 +103,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=15),
-                    HBox(
+                    Row(
                         children=[
                             Switch(checked=True, size=ComponentSize.LARGE),
                             SizedBox(width=15),
@@ -111,7 +111,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=15),
-                    HBox(
+                    Row(
                         children=[
                             # 具体值优先于 size 档位（§17）：档位 large 的轨道 + 覆盖滑块
                             Switch(checked=True, size="large", thumb_size=20),

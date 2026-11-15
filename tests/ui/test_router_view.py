@@ -1,7 +1,7 @@
 """测试 RouterView 组件"""
 
 from tiny_gui import Router
-from tiny_gui.ui import BoxConstraints, Component, Padding, RouterView, Text, VBox, Window
+from tiny_gui.ui import BoxConstraints, Column, Component, Padding, RouterView, Text, Window
 
 # ==================== 测试用辅助组件 ====================
 
@@ -14,19 +14,19 @@ def _make_rv(router=None, **kwargs):
     return rv
 
 
-class HomePage(VBox):
+class HomePage(Column):
     def __init__(self, **kwargs):
         children = [Text(text="Home")]
         super().__init__(children=children, **kwargs)
 
 
-class AboutPage(VBox):
+class AboutPage(Column):
     def __init__(self, **kwargs):
         children = [Text(text="About")]
         super().__init__(children=children, **kwargs)
 
 
-class UserPage(VBox):
+class UserPage(Column):
     def __init__(self, id=None, **kwargs):
         self.user_id = id
         children = [Text(text=f"User {id}" if id else "User")]
@@ -292,7 +292,7 @@ def test_get_router_from_window_deep_hierarchy():
     router.add_route("/", HomePage)
 
     rv = RouterView()
-    col = VBox(children=[rv])
+    col = Column(children=[rv])
     Window(child=col, router=router)
 
     assert rv.get_router() is router
@@ -550,12 +550,12 @@ class _FixedBox(Component):
         return (self.width, self.height)
 
 
-class _PageA(VBox):
+class _PageA(Column):
     def __init__(self):
         super().__init__(children=[_FixedBox()], cross_axis_align="start", main_axis_align="start")
 
 
-class _PageB(VBox):
+class _PageB(Column):
     def __init__(self):
         super().__init__(children=[_FixedBox()], cross_axis_align="start", main_axis_align="start")
 

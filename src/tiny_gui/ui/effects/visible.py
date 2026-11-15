@@ -8,7 +8,7 @@ from typing import List, Optional
 from ..control_flow.show import Show
 from ..core import Component
 from ..enums import CrossAxisAlignment, MainAxisSize
-from ..layouts import VBox
+from ..layouts import Column
 
 
 class Visible(Show):
@@ -61,7 +61,7 @@ class Visible(Show):
 
         def _build_column() -> Component:
             # MIN/START 保持旧 Visible 的 shrink-wrap + 左对齐堆叠语义
-            return VBox(
+            return Column(
                 children=items,
                 spacing=0,
                 main_axis_size=MainAxisSize.MIN,

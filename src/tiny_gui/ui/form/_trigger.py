@@ -5,7 +5,7 @@ from typing import Iterable
 from ...core import Color
 from ...theme import theme_manager
 from ..core import Component
-from ..layouts import Container, Expanded, HBox, SizedBox
+from ..layouts import Container, Expanded, Row, SizedBox
 
 
 def build_trigger(
@@ -26,7 +26,7 @@ def build_trigger(
         SizedBox(width=padding_x),
     ]
     return Container(
-        child=HBox(children=children, spacing=0, padding=0),
+        child=Row(children=children, spacing=0, padding=0),
         height=height,
         color=bg_color,
         border_color=border_color,

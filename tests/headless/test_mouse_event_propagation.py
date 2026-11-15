@@ -11,7 +11,7 @@
 """
 
 from tiny_gui.core.events import CustomEvent, Event, EventType
-from tiny_gui.ui import Button, Component, HBox, VBox, Window
+from tiny_gui.ui import Button, Column, Component, Row, Window
 
 
 def _button(text, on_click=None):
@@ -23,10 +23,10 @@ def _button(text, on_click=None):
 
 class TestEnterLeaveCommonAncestor:
     def _build(self):
-        """Window → VBox(padding=10) → [ButtonA, ButtonB]，记录各组件 ENTER/LEAVE 次数"""
+        """Window → Column(padding=10) → [ButtonA, ButtonB]，记录各组件 ENTER/LEAVE 次数"""
         events = {"column_enter": 0, "column_leave": 0, "a_enter": 0, "a_leave": 0, "b_enter": 0, "b_leave": 0}
 
-        col = VBox(padding=10, spacing=0)
+        col = Column(padding=10, spacing=0)
         col.on(EventType.MOUSE_ENTER, lambda e: events.__setitem__("column_enter", events["column_enter"] + 1))
         col.on(EventType.MOUSE_LEAVE, lambda e: events.__setitem__("column_leave", events["column_leave"] + 1))
 
@@ -53,9 +53,9 @@ class TestEnterLeaveCommonAncestor:
         # 首次移动进入 ButtonA（首帧即触发 ENTER：#5）
         runner.move_mouse(20, 20)  # ButtonA 内（padding=10 偏移后）
         assert events["a_enter"] == 1
-        assert events["column_enter"] == 1  # 从窗口外进入 VBox 路径
+        assert events["column_enter"] == 1  # 从窗口外进入 Column 路径
 
-        # 移动到 ButtonB：只有 A LEAVE / B ENTER，VBox 无任何事件（悬停保持）
+        # 移动到 ButtonB：只有 A LEAVE / B ENTER，Column 无任何事件（悬停保持）
         runner.move_mouse(20, 60)
         assert events["a_leave"] == 1
         assert events["b_enter"] == 1
@@ -63,32 +63,32 @@ class TestEnterLeaveCommonAncestor:
         assert events["column_leave"] == 0
 
     def test_move_padding_to_child_no_container_leave(self, headless_runner):
-        """VBox 内边距 → ButtonA：VBox 不收到 LEAVE（鼠标仍在其内部）"""
+        """Column 内边距 → ButtonA：Column 不收到 LEAVE（鼠标仍在其内部）"""
         win, events, col, btn_a, btn_b = self._build()
         runner = headless_runner(win)
         runner.pump_frame()
 
-        runner.move_mouse(3, 60)  # VBox padding 区（x < padding=10）
+        runner.move_mouse(3, 60)  # Column padding 区（x < padding=10）
         assert events["column_enter"] == 1
 
         runner.move_mouse(20, 20)  # 移到 ButtonA
         assert events["a_enter"] == 1
-        assert events["column_leave"] == 0  # 仍悬停在 VBox 内
+        assert events["column_leave"] == 0  # 仍悬停在 Column 内
 
     def test_leave_column_to_window_background(self, headless_runner):
-        """ButtonA → 窗口空白区：VBox 与 A 都收到 LEAVE（叶子优先）"""
+        """ButtonA → 窗口空白区：Column 与 A 都收到 LEAVE（叶子优先）"""
         win, events, col, btn_a, btn_b = self._build()
         runner = headless_runner(win)
         runner.pump_frame()
 
         runner.move_mouse(20, 20)  # ButtonA
-        runner.move_mouse(300, 200)  # 窗口空白（VBox 外）
+        runner.move_mouse(300, 200)  # 窗口空白（Column 外）
         assert events["a_leave"] == 1
         assert events["column_leave"] == 1
         assert events["b_enter"] == 0
 
     def test_enter_column_from_window_background(self, headless_runner):
-        """窗口空白 → VBox padding：VBox 收到 ENTER（进入其边界）"""
+        """窗口空白 → Column padding：Column 收到 ENTER（进入其边界）"""
         win, events, col, btn_a, btn_b = self._build()
         runner = headless_runner(win)
         runner.pump_frame()
@@ -96,7 +96,7 @@ class TestEnterLeaveCommonAncestor:
         runner.move_mouse(300, 200)  # 空白
         assert events["column_enter"] == 0
 
-        runner.move_mouse(3, 60)  # VBox padding
+        runner.move_mouse(3, 60)  # Column padding
         assert events["column_enter"] == 1
 
 
@@ -109,7 +109,7 @@ class TestClickTargetConsistency:
         clicks = []
         btn_a = _button("A", on_click=lambda e=None: clicks.append("a"))
         btn_b = _button("B", on_click=lambda e=None: clicks.append("b"))
-        row = HBox(spacing=0, children=[btn_a, btn_b])
+        row = Row(spacing=0, children=[btn_a, btn_b])
         win = Window(title="T", width=400, height=300, child=row)
         runner = headless_runner(win)
         runner.pump_frame()

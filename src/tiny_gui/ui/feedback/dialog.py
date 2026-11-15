@@ -344,7 +344,7 @@ class Modal(_AnimatedOverlayBase):
     def _build_modal_content(self):
         from ..display import Text
         from ..display.button import Button
-        from ..layouts import HBox, SizedBox, VBox
+        from ..layouts import Column, Row, SizedBox
         from ..layouts.container import Container
 
         children: List[Component] = []
@@ -360,11 +360,11 @@ class Modal(_AnimatedOverlayBase):
             Text(text=self._title or "提示", font_size=theme_manager.current_theme.font_size_lg, strong=True)
         )
 
-        header = HBox(children=header_children, spacing=0)
+        header = Row(children=header_children, spacing=0)
 
         if self._closable:
             close_btn = Close(size=14, color=theme_manager.current_theme.text_tertiary, on_click=self._handle_close)
-            header = HBox(
+            header = Row(
                 children=[header, close_btn],
                 main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
                 spacing=0,
@@ -414,7 +414,7 @@ class Modal(_AnimatedOverlayBase):
             self._ok_button = Button(**ok_kwargs)
             footer_children.append(self._ok_button)
 
-            footer = HBox(
+            footer = Row(
                 children=footer_children,
                 spacing=0,
                 main_axis_align=MainAxisAlignment.END,
@@ -425,7 +425,7 @@ class Modal(_AnimatedOverlayBase):
             self._ok_button.loading = True
 
         old_container = self._modal_container
-        self._modal_body = VBox(
+        self._modal_body = Column(
             children=children,
             spacing=0,
             padding=20,

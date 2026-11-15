@@ -5,11 +5,11 @@ DatePicker 日期选择器组件完整功能演示
 展示日期选择、年月切换、选中高亮等效果
 """
 
-from tiny_gui.ui import DatePicker, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Column, DatePicker, ListView, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="DatePicker 日期选择器组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -44,7 +44,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="常见日期选择场景", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="出生日期：", font_size=14, strong=True),
                     SizedBox(height=8),
@@ -71,7 +71,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用日期选择器，无法打开面板", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="禁用的日期选择器："),
                     SizedBox(height=8),
@@ -94,7 +94,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="有值时 hover / 展开面板显示清空按钮；点击写回空字符串并触发 on_change", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="allow_clear=True（默认）"),
                     SizedBox(height=8),

@@ -224,7 +224,7 @@ class TestEffectsCompositionLayout:
 class _StrictChild(Component):
     """render 签名严格为 render(self, ctx)，不接受 bg_rect。
 
-    模拟 VBox / HBox / Button 等真实组件（基类 Component.render 就是此签名）。
+    模拟 Column / Row / Button 等真实组件（基类 Component.render 就是此签名）。
     用于验证 effects 组件 render 时不向 child 传递 bg_rect，否则会触发
     TypeError: render() takes 2 positional arguments but 3 were given。
     """
@@ -249,7 +249,7 @@ class TestEffectsRenderWithStrictChild:
     """回归测试：effects 组件 render 不得向 child 传递 bg_rect
 
     Component 基类与 FlexContainer.render 的签名都是 render(self, ctx)，
-    VBox/HBox/Button 等均不接受 bg_rect。effects 包装器调用 child.render 时
+    Column/Row/Button 等均不接受 bg_rect。effects 包装器调用 child.render 时
     若传 bg_rect 会触发 TypeError。此测试用严格签名 child 守住该约定。
     """
 

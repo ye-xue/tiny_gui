@@ -10,7 +10,7 @@ from ...core.events import EventType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
-from ..layouts import Container, HBox
+from ..layouts import Container, Row
 
 
 @dataclass
@@ -27,7 +27,7 @@ class Breadcrumb(Component):
 
     组合式架构：
     Breadcrumb
-    └── _root (HBox)
+    └── _root (Row)
         ├── Container(Text("首页", clickable))
         ├── Text(" / ")  ← 分隔符
         ├── Container(Text("产品", clickable))
@@ -95,7 +95,7 @@ class Breadcrumb(Component):
         # super 后、_rebuild（同时依赖三者）使用前初始化
         self._items = items or []
         self._separator = separator
-        self._root: Optional[HBox] = None
+        self._root: Optional[Row] = None
         self._on_item_click = on_click
         # Breadcrumb 的 on_click 是条目回调，不参与基类便捷事件转发
         self._event_callbacks.pop(EventType.MOUSE_CLICK, None)
@@ -125,7 +125,7 @@ class Breadcrumb(Component):
                 row_children.append(sep_text)
 
         old_root = self._root
-        new_root = HBox(children=row_children, spacing=0, padding=0)
+        new_root = Row(children=row_children, spacing=0, padding=0)
         if old_root is not None and old_root in self._children:
             # 运行期重建：旧 root 走卸载（on_unmount / 绑定清理），新 root 立即挂载
             self.replace_child(old_root, new_root)

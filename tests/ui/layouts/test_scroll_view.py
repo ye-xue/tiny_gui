@@ -14,6 +14,7 @@ import pytest
 from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.ui import (
     BoxConstraints,
+    Column,
     Component,
     ListView,
     Scrollbar,
@@ -22,7 +23,6 @@ from tiny_gui.ui import (
     ScrollDirection,
     ScrollPhysics,
     ScrollView,
-    VBox,
     Window,
 )
 
@@ -181,7 +181,7 @@ class TestScrollViewLayout:
         assert sv.max_scroll == 0
 
     def test_column_content_gets_unbounded_main_axis(self):
-        col = VBox(children=[_FixedChild(100, 120), _FixedChild(100, 120)])
+        col = Column(children=[_FixedChild(100, 120), _FixedChild(100, 120)])
         sv = ScrollView(child=col, scrollbar_mode="never")
         sv.layout(BoxConstraints(0, 500, 0, 200))
         assert col.height == 240

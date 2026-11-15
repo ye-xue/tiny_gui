@@ -5,7 +5,7 @@ import logging
 import pytest
 
 from tiny_gui import create_memo, create_signal
-from tiny_gui.ui import Text, VBox
+from tiny_gui.ui import Column, Text
 from tiny_gui.ui.control_flow import For, Match, Show, Switch
 
 
@@ -562,7 +562,7 @@ def test_show_reactive_prop_updates_after_hide_show_cycle():
 def test_show_nested_children_reactive_after_rebuild():
     """【嵌套回归】Show 子组件是容器时，内部子组件的响应式绑定在重建后仍应有效
 
-    builder 模式下：每次显示都重新构造整个 VBox 子树，
+    builder 模式下：每次显示都重新构造整个 Column 子树，
     内部 Text 的响应式属性在构造时建立绑定，重建后自动生效。
     """
     counter, set_counter = create_signal(0)
@@ -571,7 +571,7 @@ def test_show_nested_children_reactive_after_rebuild():
     flag, set_flag = create_signal(True)
 
     def build_column():
-        return VBox(
+        return Column(
             children=[
                 Text(text=text1),
                 Text(text=text2),

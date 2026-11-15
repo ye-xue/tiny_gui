@@ -5,11 +5,11 @@ Transfer 穿梭框组件完整功能演示
 展示双栏穿梭选择、搜索过滤、全选等效果
 """
 
-from tiny_gui.ui import ListView, SizedBox, Text, Transfer, TransferItem, VBox, Window
+from tiny_gui.ui import Column, ListView, SizedBox, Text, Transfer, TransferItem, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Transfer 穿梭框组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),

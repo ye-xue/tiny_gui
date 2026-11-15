@@ -23,7 +23,7 @@ builder 函数可直接读取 item 字段渲染（无需手动 create_memo）：
 """
 
 from tiny_gui.core import create_memo, create_signal
-from tiny_gui.ui import Button, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import For, Show
 
 
@@ -97,7 +97,7 @@ def create_demo_window():
         new_id = max([i["id"] for i in items()], default=0) + 1
         set_items(items() + [{"id": new_id, "name": f"Item {new_id}", "done": False}])
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="For 列表渲染组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -107,7 +107,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="create_signal 命令式增删，清空列表后 Show 显示占位", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="添加水果", on_click=add_fruit),
                     SizedBox(width=10),
@@ -130,7 +130,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="set_todos(todos() + [item]) / set_todos([x for x in todos() if ...]) / 整体替换", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="添加任务", on_click=add_todo),
                     SizedBox(width=10),
@@ -141,7 +141,7 @@ def create_demo_window():
             For(
                 each=todos,
                 key=lambda item: item["id"],
-                builder=lambda item, index: HBox(
+                builder=lambda item, index: Row(
                     children=[
                         Text(
                             text=f"{index + 1}. {'✓' if item['done'] else '○'} {item['text']}",
@@ -168,7 +168,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="使用 Memo 派生过滤列表，For 自动响应变化", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="全部", on_click=lambda e: set_filter_type("all")),
                     SizedBox(width=5),

@@ -5,11 +5,11 @@ Radio 单选按钮组件完整功能演示
 展示 RadioGroup 互斥选择、禁用、自定义颜色等效果
 """
 
-from tiny_gui.ui import ComponentSize, ListView, Radio, RadioButton, RadioGroup, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Radio, RadioButton, RadioGroup, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Radio 单选按钮组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -49,7 +49,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="font_size 调整文字，dot_size 调整指示器，也可从 RadioGroup 统一设置", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="仅调整 font_size：", font_size=14, strong=True),
                     SizedBox(height=5),
@@ -107,7 +107,7 @@ def create_demo_window():
                     SizedBox(height=15),
                     Text(text="size 三档（Radio 自身 size）：", font_size=14, strong=True),
                     SizedBox(height=5),
-                    VBox(
+                    Column(
                         children=[
                             Radio(text="Small (size=small)", value="sz_s", size="small"),
                             SizedBox(height=5),
@@ -139,7 +139,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="常见选择场景", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="性别选择：", font_size=14, strong=True),
                     SizedBox(height=8),

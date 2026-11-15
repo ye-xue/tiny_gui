@@ -166,17 +166,17 @@ router.on_navigate(on_navigate)
 ### 1. 基础页面导航
 
 ```python
-from tiny_gui.ui import Window, VBox, Text, Button
+from tiny_gui.ui import Window, Column, Text, Button
 from tiny_gui.core import Router, RouterView
 
-class HomePage(VBox):
+class HomePage(Column):
     def __init__(self):
         super().__init__(children=[
             Text(text="首页"),
             Button(text="去用户页", on_click=lambda e=None: router.push('/user'))
         ])
 
-class UserPage(VBox):
+class UserPage(Column):
     def __init__(self):
         super().__init__(children=[
             Text(text="用户页"),
@@ -202,7 +202,7 @@ window = Window(
 ### 2. 参数化路由
 
 ```python
-class UserProfilePage(VBox):
+class UserProfilePage(Column):
     def __init__(self, user_id, **kwargs):
         super().__init__()
         self.user_id = user_id
@@ -245,7 +245,7 @@ router.add_route('/editor', EditorPage, before_leave=unsaved_guard)
 
 ```python
 # 父路由组件
-class AppLayout(VBox):
+class AppLayout(Column):
     def __init__(self, **kwargs):
         self.header = Text(text="应用头部")
         self.router_view = RouterView()

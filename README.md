@@ -1,16 +1,17 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.13.0<br>
-> **最后校验：** 2026-11-14（tiny_gui 0.13.0；AntD 6 公共 API 收口）
+> **版本：** 0.14.0<br>
+> **最后校验：** 2026-11-15（tiny_gui 0.14.0；布局词汇恢复 Flutter 语义）
 
-> 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 是破坏性版本**：
+> 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
 > - **0.9**：默认视觉切换到 Ant Design v6，主题 token 改为四层模型（Seed → Map → Alias → Component）。升级前请阅读 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)。
 > - **0.10**：新增 `App` 多窗口运行时；`Window.close()` 不再停止进程循环；删除 `get_current_window()` / `set_current_window()`。升级前请阅读 [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)。
 > - **0.11**：公共接口向 Ant Design 语义收敛（`disabled`、`medium`、领域枚举、原生 `Event` 回调、稳定 key、`Table` / `Modal` / `ModalMask` / `Spin` / `Empty` 命名）。升级前请阅读 [MIGRATION_0.11.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.11.md)。
 > - **0.12**：布局词汇向 Ant Design 收敛：`Row` / `Col` 改为 24 栅格，`Column` 删除（改用 `HBox` / `VBox`），新增 `gutter` / `span` / `offset` / 响应式断点。升级前请阅读 [MIGRATION_0.12.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.12.md)。
 > - **0.13**：AntD 6 公共 API 收口：Dropdown / Form / Table / Tabs / Modal / Select / Radio / Card / Collapse / Button 的命名与结构对齐，补齐 Upload / Sider / Drawer / Progress / Notification 等常用能力。升级前请阅读 [MIGRATION_0.13.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.13.md)。
+> - **0.14**：布局词汇恢复 Flutter 语义：删除 AntD 栅格 / 布局（`Row` / `Col` 24 栅格、`Flex`、`Space`、`Layout` / `Header` / `Sider` / `Content` / `Footer`），`HBox` / `VBox` 改回 `Row` / `Column`；Form 的 24 栅格改为 `label_width`。升级前请阅读 [MIGRATION_0.14.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.14.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（Windows 8.1+ 默认 DirectComposition 分层合成，Win7 回退 Direct2D 硬件加速）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -136,7 +137,7 @@ python examples/feedback/demo_overlay_host.py
 | `examples/core/` | 响应式、生命周期、主题定制、路由、动画、定时器、后台任务、快捷键、store、Solid 风格 showcase 应用（Todo/Context） | `demo_reactive.py`, `demo_store.py`, `demo_theme.py`, `demo_todo_app.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、Table、Tree、Carousel、Svg、Empty 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py`, `demo_empty_state.py` |
 | `examples/form/` | Form、Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Calendar、TimePanel、Rate、Transfer | `demo_form.py`, `demo_input.py`, `demo_select.py`, `demo_calendar.py` |
-| `examples/layouts/` | Row/Col 24 栅格、HBox、VBox、Flex、Space、Stack、Container、Padding、SizedBox、GridView、ListView、ScrollView、Wrap 等 | `demo_grid.py`, `demo_flex.py`, `demo_hbox.py`, `demo_vbox.py`, `demo_stack.py` |
+| `examples/layouts/` | Row、Column、Stack、Container、Padding、SizedBox、GridView、ListView、ScrollView、Wrap、Splitter 等 | `demo_row.py`, `demo_column.py`, `demo_stack.py`, `demo_responsive.py` |
 | `examples/feedback/` | Modal、ModalMask、Message、Notification、Tooltip、Popover、Drawer、Spin、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
 | `examples/navigation/` | Menu、ContextMenu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_context_menu.py`, `demo_tabs.py` |
 | `examples/control_flow/` | Show（含 keep_alive / Visible 等价写法）、Switch+Match、For、Index | `demo_show.py`, `demo_for.py` |
@@ -147,7 +148,7 @@ python examples/feedback/demo_overlay_host.py
 ### Hello World
 
 ```python
-from tiny_gui.ui import Window, Text, Button, VBox
+from tiny_gui.ui import Window, Text, Button, Column
 
 def on_click(event=None):
     print("按钮被点击！")
@@ -156,7 +157,7 @@ window = Window(
     title="Hello World",
     width=400,
     height=300,
-    child=VBox(
+    child=Column(
         children=[
             Text(text="欢迎使用 Tiny GUI！", font_size=18),
             Button(text="点击我", on_click=on_click, type="primary")
@@ -174,7 +175,7 @@ window.run()
 多窗口使用 `App`：App 持有唯一的 `EventLoop` 与平台消息循环，窗口只是注册项。组件归属由组件树解析，关闭一个窗口不影响其他窗口。
 
 ```python
-from tiny_gui import App, Button, VBox, Text, create_memo, create_signal
+from tiny_gui import App, Button, Column, Text, create_memo, create_signal
 
 
 def main():
@@ -186,7 +187,7 @@ def main():
             title=title,
             width=360,
             height=220,
-            child=VBox(
+            child=Column(
                 children=[
                     Text(text=create_memo(lambda: f"{title}：共享计数 {count()}")),
                     Button(text="+1", on_click=lambda e=None: set_count.update(lambda c: c + 1)),
@@ -217,10 +218,10 @@ if __name__ == "__main__":
 控制流组件 + 常用组件，以及 `render()` 一行启动；具体组件按层级从 `tiny_gui.ui` 导入。
 
 ```python
-from tiny_gui import Button, HBox, Text, create_memo, create_signal, render
+from tiny_gui import Button, Row, Text, create_memo, create_signal, render
 
 
-class Counter(HBox):
+class Counter(Row):
     """组合组件：子类化现有 widget（标准复用方式），构造器只执行一次"""
 
     def __init__(self, label="计数", initial=0, **kwargs):
@@ -248,7 +249,7 @@ if __name__ == "__main__":
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Provider` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Row` / `Col`（24 栅格） / `HBox` / `VBox` / `Flex` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Switch`（表单） / `Modal` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
+| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Provider` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Row` / `Column` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Switch`（表单） / `Modal` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、Table、Tree 等；`ClipPath` / `Shadow` / `Border` / `Background` 从 `tiny_gui.ui.effects` 导入） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、定时器、焦点管理、响应式等） | `from tiny_gui.core import Router, create_signal` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
@@ -278,7 +279,7 @@ if __name__ == "__main__":
 | Upload | 文件上传（accept / before_upload / max_count / 文件列表 / 进度） | `Upload(accept=".png", before_upload=fn, max_count=5, max_size=5*1024*1024, on_change=func)`；`upload.file_list` / `upload.set_progress(file, 50)` |
 | Card | 卡片（variant / cover / extra / actions / hoverable / loading） | `Card(title="标题", child=Text("内容"))`；`Card(variant="borderless")`；`Card(cover=..., extra=Button(...), actions=[...], hoverable=True, loading=True)` |
 | Carousel | 轮播 | `Carousel(children=[...], autoplay=True)` |
-| Collapse | 折叠面板（children / extra / show_arrow / expand_icon） | `Collapse(items=[CollapseItem(label="面板", key="p1", children=VBox(...), extra=Button(...))], expand_icon=lambda expanded: Text("−" if expanded else "+"))` |
+| Collapse | 折叠面板（children / extra / show_arrow / expand_icon） | `Collapse(items=[CollapseItem(label="面板", key="p1", children=Column(...), extra=Button(...))], expand_icon=lambda expanded: Text("−" if expanded else "+"))` |
 | Timeline | 时间线 | `Timeline(items=[TimelineItem(title="创建", timestamp="2026-08-01")])` |
 | Tree | 树形控件（勾选联动 / 搜索 / 异步加载） | `Tree(tree_data=[TreeNode(title="节点", key="n1")])`；`Tree(..., checkable=True, show_search=True, load_data=fn)` |
 | Table | 虚拟化表格（分页 / loading / 展开行 / 行选择 / 左右冻结 / 行样式 / size / 筛选 / 排序 / 编辑） | `Table(columns=cols, data_source=todos)`（`row_key` 默认 `"key"`）；`Table(..., pagination={"page_size": 10}, loading=True)`；`Table(..., row_selection={"type": "checkbox", "on_change": fn}, bordered=True)`；`Table(..., expandable=True, expand_render=fn, right_frozen_col_count=1, size="small")` |
@@ -291,8 +292,8 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Form | 表单容器（值收集 / 校验 / 联动 / 提交 / 24 栅格布局） | `Form(initial_values={...}, on_finish=func, children=[FormItem(name="user", label="用户名", rules=[{"required": True}], child=Input())])`；`Form(layout="horizontal", label_col=6, wrapper_col=18)` |
-| FormItem | 表单项（label / rules / help / extra / validate_status / 栅格列） | `FormItem(name="email", label="邮箱", rules=[{"type": "email"}], child=Input())`；`FormItem(..., label_col=4, wrapper_col=8)` |
+| Form | 表单容器（值收集 / 校验 / 联动 / 提交 / Flutter 布局：label 默认在上，`label_width` 固定宽度） | `Form(initial_values={...}, on_finish=func, children=[FormItem(name="user", label="用户名", rules=[{"required": True}], child=Input())])`；`Form(label_width=96)` |
+| FormItem | 表单项（label / rules / help / extra / validate_status / label_width） | `FormItem(name="email", label="邮箱", rules=[{"type": "email"}], child=Input())`；`FormItem(..., label_width=80)` |
 | use_form | 表单实例（`reset_fields` / `validate_fields` / `set_fields_value`） | `form = use_form(); Form(form=form, ...)` |
 | Input | 文本输入（密码/多行/清除/字数/前缀后缀/附加区/撤销重做/校验态） | `Input(value="Hello", placeholder="请输入", allow_clear=True, max_length=20, show_count=True, status="error")`；`Input(addon_before="https://", addon_after=".com")` |
 | InputNumber | 数字输入（步进器 / min / max / step / precision / formatter / parser） | `InputNumber(value=3, min=0, max=10, step=1)`；`InputNumber(formatter=lambda s: f"{float(s):,.2f}", parser=lambda s: s.replace(",", ""))` |
@@ -315,11 +316,8 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Row | 24 栅格行（AntD：gutter / justify / align / wrap） | `Row(gutter=16, children=[Col(span=12, child=a), Col(span=12, child=b)])`；`Row(gutter={"xs": 8, "md": 16}, ...)` |
-| Col | 24 栅格列（span / offset / xs–xxl 响应式） | `Col(span=8, offset=4, child=panel)`；`Col(xs=24, md=12, lg=8, child=card)` |
-| HBox | 水平布局原语（Flutter 语义） | `HBox(children=[...], spacing=10)` |
-| VBox | 垂直布局原语（Flutter 语义） | `VBox(children=[...], spacing=10)` |
-| Flex | 弹性容器（AntD Flex：justify / align / gap / wrap） | `Flex(children=[...], gap="middle", justify="center")`；`Flex(vertical=True, gap=12)` |
+| Row | 水平布局（Flutter Row：spacing / main_axis_align / cross_axis_align / main_axis_size） | `Row(children=[...], spacing=10)` |
+| Column | 垂直布局（Flutter Column：spacing / main_axis_align / cross_axis_align / main_axis_size） | `Column(children=[...], spacing=10)` |
 | Container | 容器 | `Container(child=..., padding=10)` |
 | Stack | 堆叠布局 | `Stack(children=[...])` |
 | GridView | 网格布局 | `GridView(children=[...], columns=3)` |
@@ -333,10 +331,8 @@ if __name__ == "__main__":
 | Padding | 内边距 | `Padding(child=..., padding=20)` |
 | SizedBox | 固定尺寸 | `SizedBox(width=100, height=50)` |
 | Expanded | 扩展 | `Expanded(child=..., flex=1)` |
-| Space | 间距容器（水平/垂直/换行 / baseline / separator） | `Space(children=[...], size="middle", separator="|")`；`Space(align="baseline", children=[Text("14"), Text("24", font_size=24)])` |
-| Layout / Sider | 页面骨架 / 可折叠侧边栏 | `Layout(children=[Header(...), Layout(children=[Sider(collapsible=True, breakpoint="md", on_collapse=fn), Content(...)]), Footer(...)])` |
 
-> 0.12 起 `Row` / `Col` 指向 Ant Design 24 栅格；`Column` 已删除，Flutter 语义使用 `HBox` / `VBox`（见 [MIGRATION_0.12.md](docs/MIGRATION_0.12.md)）。
+> 0.14 起布局词汇为 Flutter 语义（`Row` / `Column` / `Wrap` / `Stack` / `Align` …）；AntD 栅格与布局（`Col` / `Flex` / `Space` / `Layout` 族）已删除，见 [MIGRATION_0.14.md](docs/MIGRATION_0.14.md)。
 
 ### 反馈组件 (feedback/)
 
@@ -346,8 +342,8 @@ if __name__ == "__main__":
 | Button | 按钮（loading / icon / block / href 链接） | `Button(text="提交", type="primary", loading=True)`；`Button(text="搜索", icon=Search(size=14))`；`Button(text="块级", block=True)`；`Button(text="官网", href="https://example.com")` |
 | Message | 消息提示（loading / key 原地更新） | `window.message.success("成功")`；`window.message.loading("提交中", key="submit")` → `window.message.success("完成", key="submit")`（同一条目更新） |
 | Notification | 通知（severity 方法 / open） | `window.notification.success("成功", "操作完成")`；`window.notification.open(title="标题", description="内容")`；底层：`Notification().add_item(NotificationItem(...))` |
-| Tooltip | 文字提示（组件内容 / 多触发方式） | `Tooltip(title="提示", child=Button(text="悬停查看"))`；`Tooltip(component=VBox(...), trigger=["hover", "click"], child=...)` |
-| Popover | 气泡卡片（组件内容 / 多触发方式） | `Popover(title="标题", content="内容", child=Button(text="点击查看"))`；`Popover(content=VBox(...), trigger=["hover", "focus"], child=Input(...))` |
+| Tooltip | 文字提示（组件内容 / 多触发方式） | `Tooltip(title="提示", child=Button(text="悬停查看"))`；`Tooltip(component=Column(...), trigger=["hover", "click"], child=...)` |
+| Popover | 气泡卡片（组件内容 / 多触发方式） | `Popover(title="标题", content="内容", child=Button(text="点击查看"))`；`Popover(content=Column(...), trigger=["hover", "focus"], child=Input(...))` |
 | ModalMask | 裸模态遮罩（原生扩展） | `ModalMask(child=Text(text="内容"))`；命令式：`window.modal_mask.show(child=...)` 返回 `OverlayHandle`（关闭后自动销毁） |
 | Drawer | 抽屉（size / closable / extra / footer） | `Drawer(title="标题", size="large", footer=Button(text="确定"), child=Text(text="内容"))`；命令式：`window.drawer.open(child=..., placement="right", size=520)` |
 | Alert | 警告提示（banner / action） | `Alert(title="提示", description="内容", type="warning", banner=True, action=Button(...))` |
@@ -359,7 +355,7 @@ if __name__ == "__main__":
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Tabs | 选项卡（line / card / editable-card / 竖向 / 附加内容 / icon） | `Tabs(items=[TabItem(key="t1", label="标签1", children=..., icon=Search(size=14), closable=True)], active_key="t1", type="card", tab_position="left", tab_bar_extra_content=HBox(...), on_edit=lambda key, action: ...)` |
+| Tabs | 选项卡（line / card / editable-card / 竖向 / 附加内容 / icon） | `Tabs(items=[TabItem(key="t1", label="标签1", children=..., icon=Search(size=14), closable=True)], active_key="t1", type="card", tab_position="left", tab_bar_extra_content=Row(...), on_edit=lambda key, action: ...)` |
 | Menu | 菜单 | `Menu(items=[MenuItem(key="home", label="首页")], mode="inline", on_select=func)` |
 | Dropdown | 下拉菜单（click/hover 或多触发 / danger / disabled / divided / 受控 open） | `Dropdown(child=Button(text="操作"), menu=[MenuItem("edit", "编辑"), MenuItem("delete", "删除", danger=True)], trigger="click", on_select=func)`；`Dropdown(child=..., menu={...}, trigger=["click", "hover"])` |
 | Breadcrumb | 面包屑 | `Breadcrumb(items=[BreadcrumbItem(title="首页", path="/")])` |
@@ -524,7 +520,7 @@ Button(text="大按钮", size=ComponentSize.LARGE)
 
 ```python
 # 内容
-window.add_child(VBox(children=[...]))
+window.add_child(Column(children=[...]))
 
 # 浮层：命令式放置，返回句柄
 handle = window.show_overlay(panel, layer="modal", barrier=True)
@@ -680,7 +676,7 @@ Tiny GUI 的组件**直接支持响应式属性**，只需将 Signal getter 传�
 
 ```python
 from tiny_gui import create_signal
-from tiny_gui.ui import Window, VBox, Text, Button
+from tiny_gui.ui import Window, Column, Text, Button
 
 count, set_count = create_signal(0)
 
@@ -689,7 +685,7 @@ window = Window(
     width=400,
     height=300,
     children=[
-        VBox(
+        Column(
             padding=20,
             children=[
                 # ✅ 响应式文本 - 直接传入 Signal getter
@@ -727,7 +723,7 @@ window.run()
 Tiny GUI 提供三阶段生命周期管理：
 
 ```python
-from tiny_gui.ui import Window, VBox, Text
+from tiny_gui.ui import Window, Column, Text
 
 class TimerComponent(Text):
     def __init__(self, **kwargs):
@@ -795,13 +791,13 @@ Tiny GUI 提供完整的路由系统，支持多页面应用的导航管理。
 
 ```python
 from tiny_gui.core import Router
-from tiny_gui.ui import RouterView, Window, VBox, Text, Button
+from tiny_gui.ui import RouterView, Window, Column, Text, Button
 
 # 1. 创建路由器
 router = Router()
 
 # 2. 定义页面组件
-class HomePage(VBox):
+class HomePage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
@@ -812,7 +808,7 @@ class HomePage(VBox):
             padding=40
         )
 
-class AboutPage(VBox):
+class AboutPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
@@ -861,7 +857,7 @@ router.add_route('/user/:id', UserProfilePage)
 router.push('/user/123')
 
 # 在组件中获取参数
-class UserProfilePage(VBox):
+class UserProfilePage(Column):
     def __init__(self, id=None, **kwargs):
         self.user_id = id  # 从路由参数获取
         # ...
@@ -969,7 +965,7 @@ window = Window(
     title="标题",
     width=800,
     height=600,
-    child=VBox(...)  # 或 children=[...]
+    child=Column(...)  # 或 children=[...]
 )
 window.run()  # 启动应用
 
@@ -1139,7 +1135,7 @@ tiny_gui/
 │   ├── core/             # 响应式、生命周期、路由、动画、后台任务、快捷键
 │   ├── display/          # Button、Text、Tag、Table、Tree、Carousel、Svg 等
 │   ├── form/             # Input、Checkbox、Radio、Select、Slider、Switch 等
-│   ├── layouts/          # Row/Col 24 栅格、HBox、VBox、Flex、Stack、Container、GridView、ListView 等
+│   ├── layouts/          # Row、Column、Stack、Container、GridView、ListView 等
 │   ├── feedback/         # Modal、ModalMask、Message、Notification、Tooltip、Drawer、Spin 等
 │   ├── navigation/       # Menu、Tabs、Breadcrumb、Steps、Pagination
 │   ├── control_flow/     # Show、Switch+Match、For、Index
@@ -1156,6 +1152,7 @@ tiny_gui/
 │   ├── MIGRATION_0.11.md  # 0.10 → 0.11 Ant Design 语义迁移指南
 │   ├── MIGRATION_0.12.md  # 0.11 → 0.12 布局词汇收敛（Row/Col 栅格）
 │   ├── MIGRATION_0.13.md  # 0.12 → 0.13 AntD 6 公共 API 收口
+│   ├── MIGRATION_0.14.md  # 0.13 → 0.14 布局词汇恢复 Flutter 语义
 │   └── adr/README.md      # 架构决策记录索引
 └── tests/                 # 单元测试
 ```

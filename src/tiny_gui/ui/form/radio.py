@@ -23,10 +23,10 @@ from ..enums import (
     RadioButtonStyle,
     RadioOptionType,
 )
-from ..layouts import VBox
+from ..layouts import Column
 
 
-class RadioGroup(VBox):
+class RadioGroup(Column):
     """
     单选按钮组容器 - 管理一组 Radio 的互斥选中状态
 

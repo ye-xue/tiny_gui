@@ -8,7 +8,7 @@ Button 组件完整功能演示
 
 # 添加src目录到路径
 
-from tiny_gui.ui import Button, ComponentSize, Container, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, ComponentSize, Container, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.display.icons import Download, Search
 
 
@@ -16,7 +16,7 @@ def create_demo_window():
     """创建完整的按钮演示窗口"""
 
     # 构建UI
-    content = VBox(
+    content = Column(
         children=[
             # ========== 标题 ==========
             Text(text="🎨 Button 组件完整演示", font_size=24, strong=True),
@@ -28,7 +28,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="ButtonType 五种语义简写：default / primary / dashed / text / link", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="Default", type="default"),
                     SizedBox(width=10),
@@ -52,7 +52,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="ButtonColor 六种预设颜色：default / primary / success / warning / danger / info", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='default', variant='solid', text="Default"),
                     SizedBox(width=10),
@@ -73,7 +73,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="ButtonVariant 六种外观：outlined / solid / filled / text / dashed / link", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(color='primary', variant='outlined', text="Outlined"),
                     SizedBox(width=10),
@@ -102,7 +102,7 @@ def create_demo_window():
             Text(text="Medium: height=32, font_size=14, padding_x=12", color="info", font_size=12),
             Text(text="Large: height=40, font_size=16, padding_x=16", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 spacing=10,
                 children=[
                     Button(text="Small", type="primary", size="small"),
@@ -115,7 +115,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="不同尺寸与类型的对比：", font_size=14, strong=True),
             SizedBox(height=5),
-            HBox(
+            Row(
                 spacing=5,
                 children=[
                     Button(text="S", size="small"),
@@ -140,7 +140,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="ButtonShape 三种形状：default / round（胶囊）/ circle（圆形图标按钮）", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(type='default', shape='default', text="Default"),
                     SizedBox(width=10),
@@ -163,7 +163,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="danger=True 使用错误色；与显式 color 不能同时设置", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="Default Danger", danger=True),
                     SizedBox(width=10),
@@ -180,7 +180,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="按钮不可用时的视觉反馈", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="普通禁用", type="primary", disabled=True),
                     SizedBox(width=10),
@@ -197,7 +197,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="loading=True 显示旋转指示器并禁用点击，用于避免重复提交", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="提交中", type="primary", loading=True),
                     SizedBox(width=10),
@@ -214,7 +214,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="多个参数可以组合使用，创造丰富的视觉效果", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(type='primary', variant='filled', shape='round', text="浅色+圆角"),
                     SizedBox(width=10),
@@ -234,7 +234,7 @@ def create_demo_window():
             # 对话框底部按钮
             Text(text="对话框操作：", font_size=14, strong=True),
             SizedBox(height=8),
-            HBox(
+            Row(
                 children=[
                     Button(type='default', variant='filled', text="取消"),
                     SizedBox(width=10),
@@ -245,7 +245,7 @@ def create_demo_window():
             # 工具栏
             Text(text="工具栏：", font_size=14, strong=True),
             SizedBox(height=8),
-            HBox(
+            Row(
                 children=[
                     Button(type='primary', variant='text', text="保存"),
                     SizedBox(width=5),
@@ -260,7 +260,7 @@ def create_demo_window():
             # 表单操作
             Text(text="表单操作：", font_size=14, strong=True),
             SizedBox(height=8),
-            HBox(
+            Row(
                 children=[
                     Button(type='default', variant='filled', shape='round', text="重置"),
                     SizedBox(width=10),
@@ -271,7 +271,7 @@ def create_demo_window():
             # 危险操作
             Text(text="危险操作：", font_size=14, strong=True),
             SizedBox(height=8),
-            HBox(
+            Row(
                 children=[
                     Button(type='default', variant='filled', text="取消"),
                     SizedBox(width=10),
@@ -284,7 +284,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="icon 插槽、block 撑满宽度、href 链接按钮（点击用默认浏览器打开）", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="搜索", icon=Search(size=14), type="primary"),
                     SizedBox(width=10),

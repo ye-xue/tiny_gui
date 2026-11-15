@@ -11,7 +11,7 @@
 
 from tests.ui.test_window_layers import LayeredHeadlessRenderer
 from tiny_gui.platform.rendering import BASE_LAYER
-from tiny_gui.ui import BoxConstraints, Container, Modal, OverlayComponent, Text, VBox, Window
+from tiny_gui.ui import BoxConstraints, Column, Container, Modal, OverlayComponent, Text, Window
 
 
 class _Panel(OverlayComponent):
@@ -55,7 +55,7 @@ def _make_window(headless_runner, content=None, renderer=None):
 class TestCloseReopen:
     def test_close_keeps_layer_and_instance(self, headless_runner):
         panel = _Panel()
-        page = VBox(children=[Text("page"), panel])
+        page = Column(children=[Text("page"), panel])
         win, runner = _make_window(headless_runner, page)
         panel.show()
         runner.pump_frame()
@@ -216,7 +216,7 @@ class TestAnimationAndGhostSurface:
 class TestCascadeAndWindowClose:
     def test_declarer_unmount_disposes_even_during_animation(self, headless_runner):
         modal = Modal(child=Text("content"))
-        page = VBox(children=[Text("page"), modal])
+        page = Column(children=[Text("page"), modal])
         win, runner = _make_window(headless_runner, page)
         modal.show()
         runner.pump_frame()

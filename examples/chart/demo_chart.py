@@ -16,12 +16,12 @@ from tiny_gui.ui import (
     CHART_RADAR,
     CHART_SCATTER,
     Chart,
+    Column,
     Divider,
-    HBox,
     ListView,
+    Row,
     SizedBox,
     Text,
-    VBox,
     Window,
 )
 
@@ -32,7 +32,7 @@ GAP = 10
 
 def demo():
     """演示内容 - 按参数维度组织"""
-    return VBox(
+    return Column(
         children=[
             # ========== 标题 ==========
             Text(text="Chart 参数演示", font_size=24, strong=True),
@@ -56,9 +56,9 @@ def demo():
                 labels=["React", "Vue", "Angular", "Svelte", "Solid", "Qwik"],
             ),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="pie", **HINT),
                             Chart(
@@ -70,7 +70,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="doughnut", **HINT),
                             Chart(
@@ -83,7 +83,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="radar", **HINT),
                             Chart(
@@ -100,9 +100,9 @@ def demo():
                 ]
             ),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="polarArea", **HINT),
                             Chart(
@@ -115,7 +115,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="scatter", **HINT),
                             Chart(
@@ -142,7 +142,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="bubble", **HINT),
                             Chart(
@@ -195,9 +195,9 @@ def demo():
             ),
             SizedBox(height=15),
             Text(text="labels 比 data 长 — 缺少 data 的位置不画图形", **HINT),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="折线图", **HINT),
                             Chart(type=CHART_LINE, data=[30, 50, 40], labels=["1月", "2月", "3月", "4月", "5月"]),
@@ -205,7 +205,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="柱状图", **HINT),
                             Chart(type=CHART_BAR, data=[60, 45], labels=["React", "Vue", "Angular", "Svelte"]),
@@ -213,7 +213,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="雷达图", **HINT),
                             Chart(
@@ -255,9 +255,9 @@ def demo():
             # ========== 5. fill — 填充 ==========
             Text(text="5. fill — 折线图/雷达图填充", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="fill=False", **HINT),
                             Chart(
@@ -270,7 +270,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="fill=True", **HINT),
                             Chart(
@@ -298,9 +298,9 @@ def demo():
             # ========== 6. smooth — 平滑曲线 ==========
             Text(text="6. smooth — 平滑曲线", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="smooth=False", **HINT),
                             Chart(
@@ -313,7 +313,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="smooth=True", **HINT),
                             Chart(
@@ -333,9 +333,9 @@ def demo():
             # ========== 7. show_dots — 折线图数据点 ==========
             Text(text="7. show_dots — 折线图数据点", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="show_dots=True", **HINT),
                             Chart(
@@ -348,7 +348,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="show_dots=False", **HINT),
                             Chart(
@@ -389,9 +389,9 @@ def demo():
             # ========== 9. show_grid — 网格 ==========
             Text(text="9. show_grid — 网格线", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="show_grid=True", **HINT),
                             Chart(type=CHART_LINE, data=[20, 40, 25, 55], labels=["A", "B", "C", "D"], show_grid=True),
@@ -399,7 +399,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="show_grid=False", **HINT),
                             Chart(type=CHART_LINE, data=[20, 40, 25, 55], labels=["A", "B", "C", "D"], show_grid=False),
@@ -414,9 +414,9 @@ def demo():
             # ========== 10. show_labels — 饼图标签 ==========
             Text(text="10. show_labels — 饼图/环形图标签", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="show_labels=True", **HINT),
                             Chart(
@@ -429,7 +429,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="show_labels=False", **HINT),
                             Chart(
@@ -449,9 +449,9 @@ def demo():
             # ========== 11. show_percent — 饼图百分比 ==========
             Text(text="11. show_percent — 饼图百分比显示", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="show_percent=True", **HINT),
                             Chart(
@@ -461,7 +461,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="show_percent=False", **HINT),
                             Chart(
@@ -478,9 +478,9 @@ def demo():
             # ========== 12. line_width — 线宽 ==========
             Text(text="12. line_width — 折线宽度", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="line_width=1.0", **HINT),
                             Chart(
@@ -493,7 +493,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="line_width=4.0", **HINT),
                             Chart(
@@ -513,9 +513,9 @@ def demo():
             # ========== 13. bar_radius — 柱状图圆角 ==========
             Text(text="13. bar_radius — 柱状图圆角", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="bar_radius=0", **HINT),
                             Chart(type=CHART_BAR, data=[80, 60, 90, 70], labels=["A", "B", "C", "D"], bar_radius=0),
@@ -523,7 +523,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="bar_radius=6.0", **HINT),
                             Chart(type=CHART_BAR, data=[80, 60, 90, 70], labels=["A", "B", "C", "D"], bar_radius=6.0),
@@ -538,9 +538,9 @@ def demo():
             # ========== 14. inner_radius_ratio — 环形图内径 ==========
             Text(text="14. inner_radius_ratio — 环形图内径比", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="inner_radius_ratio=0.3", **HINT),
                             Chart(
@@ -553,7 +553,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="inner_radius_ratio=0.7", **HINT),
                             Chart(
@@ -573,9 +573,9 @@ def demo():
             # ========== 15. grid_color — 网格颜色 ==========
             Text(text="15. grid_color — 网格颜色", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text='grid_color=Color.from_hex("#EBEEF5") (默认)', **HINT),
                             Chart(
@@ -588,7 +588,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text='grid_color=Color.from_hex("#E6A23C")', **HINT),
                             Chart(
@@ -653,9 +653,9 @@ def demo():
             # ========== 18. legend — 图例 ==========
             Text(text="18. legend — 图例", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="legend=True", **HINT),
                             Chart(
@@ -671,7 +671,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="legend=False", **HINT),
                             Chart(
@@ -694,9 +694,9 @@ def demo():
             # ========== 19. title / subtitle — 标题 / 副标题 ==========
             Text(text="19. title / subtitle — 标题 / 副标题", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text='title="" legend=True', **HINT),
                             Chart(type=CHART_LINE, data=[20, 40, 30, 50], labels=["A", "B", "C", "D"]),
@@ -704,7 +704,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text='title="销售趋势"', **HINT),
                             Chart(
@@ -716,9 +716,9 @@ def demo():
                 ]
             ),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="title + subtitle", **HINT),
                             Chart(
@@ -732,7 +732,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="title + legend=False", **HINT),
                             Chart(
@@ -756,9 +756,9 @@ def demo():
             # ========== 20. stacked — 堆叠柱状图 ==========
             Text(text="20. stacked — 堆叠柱状图", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="stacked=False (分组)", **HINT),
                             Chart(
@@ -774,7 +774,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="stacked=True (堆叠)", **HINT),
                             Chart(
@@ -810,9 +810,9 @@ def demo():
             # ========== 21. index_axis — 水平柱状图 ==========
             Text(text="21. index_axis — 水平柱状图", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text='index_axis="x" (垂直)', **HINT),
                             Chart(
@@ -825,7 +825,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text='index_axis="y" (水平)', **HINT),
                             Chart(
@@ -856,9 +856,9 @@ def demo():
             # ========== 22. scales — 自定义坐标轴范围 ==========
             Text(text="22. scales — 自定义坐标轴范围", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="scales 未设置 (自动)", **HINT),
                             Chart(
@@ -870,7 +870,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text='scales={"y": {"min": 0, "max": 100}}', **HINT),
                             Chart(
@@ -958,9 +958,9 @@ def demo():
             # ========== 24. background_color — 图表背景色 ==========
             Text(text="24. background_color — 图表背景色", **SECTION),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text='background_color="" (无背景)', **HINT),
                             Chart(type=CHART_LINE, data=[20, 40, 30, 50], labels=["A", "B", "C", "D"]),
@@ -968,7 +968,7 @@ def demo():
                         spacing=5,
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text='background_color=Color.from_hex("#F5F7FA")', **HINT),
                             Chart(

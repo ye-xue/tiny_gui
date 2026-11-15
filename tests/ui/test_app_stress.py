@@ -6,7 +6,7 @@
 - App.shutdown() 只停止消息循环一次，并清除 current app
 """
 
-from tiny_gui import App, Text, VBox
+from tiny_gui import App, Column, Text
 from tiny_gui.core import get_current_app
 from tiny_gui.platform.headless import HeadlessMessageLoop
 from tiny_gui.theme import theme_manager
@@ -81,7 +81,7 @@ def test_repeated_create_close_balances_resources(monkeypatch):
                 title=f"stress-{index}",
                 width=160,
                 height=120,
-                child=VBox(children=[Text(f"window {index}")]),
+                child=Column(children=[Text(f"window {index}")]),
             )
             assert win.is_open
 

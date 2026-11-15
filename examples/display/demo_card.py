@@ -6,11 +6,11 @@ Card 卡片组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Button, Card, Container, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Card, Column, Container, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Card 卡片组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -32,7 +32,7 @@ def create_demo_window():
             Card(
                 title="用户信息",
                 subtitle="基本信息",
-                child=VBox(
+                child=Column(
                     children=[
                         Text(text="姓名：张三"),
                         Text(text="年龄：25"),
@@ -46,7 +46,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="variant=outlined 画边框（默认）/ borderless 不画边框", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Card(
                         title="outlined",
@@ -65,15 +65,15 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="卡片中可以放置任意组件", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Card(
                         title="操作卡片",
-                        child=VBox(
+                        child=Column(
                             children=[
                                 Text(text="确认执行此操作吗？"),
                                 SizedBox(height=15),
-                                HBox(
+                                Row(
                                     children=[
                                         Button(type='default', variant='filled', text="取消"),
                                         SizedBox(width=10),
@@ -87,7 +87,7 @@ def create_demo_window():
                     SizedBox(width=20),
                     Card(
                         title="统计卡片",
-                        child=VBox(
+                        child=Column(
                             children=[
                                 Text(text="今日访问", color="info", font_size=12),
                                 SizedBox(height=5),
@@ -103,7 +103,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="5  封面 / extra / actions / hoverable / loading", font_size=18, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Container(
                         width=360,
@@ -122,7 +122,7 @@ def create_demo_window():
                         ),
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Card(
                                 title="悬停高亮",

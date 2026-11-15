@@ -14,14 +14,14 @@ GridView 网格布局完整演示
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
+    Column,
     Container,
     GridView,
-    HBox,
     LayoutBuilder,
     ListView,
+    Row,
     SizedBox,
     Text,
-    VBox,
     Window,
 )
 
@@ -34,7 +34,7 @@ def _make_card(title, desc, color):
         border_radius=8,
         border_color=Color.from_hex("#DCDFE6"),
         border_width=1,
-        child=VBox(
+        child=Column(
             children=[
                 Container(width=20, height=6, color=color, border_radius=3),
                 SizedBox(height=10),
@@ -67,7 +67,7 @@ def _make_color_block(color, height=60):
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="GridView 网格布局完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -259,7 +259,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="main_axis_align 控制每行内子组件的水平排列方式", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="main_axis_align='start'（默认）—— 左对齐", font_size=12),
                     SizedBox(height=5),
@@ -582,9 +582,9 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=VBox(
+                child=Column(
                     children=[
-                        HBox(
+                        Row(
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
@@ -592,7 +592,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        HBox(
+                        Row(
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),
@@ -600,7 +600,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        HBox(
+                        Row(
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),
@@ -608,7 +608,7 @@ def create_demo_window():
                             ]
                         ),
                         SizedBox(height=6),
-                        HBox(
+                        Row(
                             children=[
                                 Container(width=12, height=12, color=Color.from_hex("#F56C6C"), border_radius=2),
                                 SizedBox(width=8),

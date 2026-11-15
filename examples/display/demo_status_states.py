@@ -13,20 +13,20 @@ from tiny_gui.ui import (
     CheckableTag,
     Collapse,
     CollapseItem,
-    HBox,
+    Column,
     ListView,
     Progress,
+    Row,
     SizedBox,
     Spin,
     Switch,
     Text,
-    VBox,
     Window,
 )
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="小型状态能力演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -34,7 +34,7 @@ def create_demo_window():
             SizedBox(height=24),
             Text(text="1  Badge.status", font_size=18, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Badge(status="success", text="成功"),
                     SizedBox(width=16),
@@ -50,7 +50,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="2  Spin tip / delay", font_size=18, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Spin(tip="加载中..."),
                     SizedBox(width=24),
@@ -60,7 +60,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="3  Switch.loading（禁止切换）", font_size=18, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Switch(checked=True, loading=True),
                     SizedBox(width=16),
@@ -86,7 +86,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="5  CheckableTag", font_size=18, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     CheckableTag(text="已选中", checked=True),
                     SizedBox(width=10),
@@ -96,7 +96,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="6  Progress.status", font_size=18, strong=True),
             SizedBox(height=10),
-            VBox(
+            Column(
                 children=[
                     Progress(percent=100, status="success"),
                     Progress(percent=60, status="exception"),

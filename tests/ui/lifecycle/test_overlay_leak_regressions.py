@@ -18,13 +18,13 @@ from tiny_gui.core import Router
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import (
     Button,
+    Column,
     Container,
     Modal,
     Overlay,
     OverlayHost,
     RouterView,
     Text,
-    VBox,
     Window,
 )
 
@@ -48,7 +48,7 @@ def _pump_animation_frames(runner, window, frames: int = 8):
         runner.pump_frame()
 
 
-class _PageWithOverlay(VBox):
+class _PageWithOverlay(Column):
     """页面草稿：挂载时以页面为 owner 显示一个浮层。"""
 
     def __init__(self):
@@ -62,7 +62,7 @@ class _PageWithOverlay(VBox):
         self.handle = window.show_overlay(self.panel, layer="popover", owner=self)
 
 
-class _PlainPage(VBox):
+class _PlainPage(Column):
     def __init__(self):
         super().__init__(children=[Text("page b")])
 
@@ -108,7 +108,7 @@ class TestAdoptRelease:
     def test_overlay_wrapper_remount_readopts_child(self, headless_runner):
         child = Container(width=30, height=20)
         overlay = Overlay(child=child, layer="popover")
-        page = VBox(children=[Text("page"), overlay])
+        page = Column(children=[Text("page"), overlay])
         win, runner = _make_window(headless_runner, page)
         runner.pump_frame()
         layer = win.overlay_host.layer_for(child)
@@ -135,7 +135,7 @@ class TestRouting:
             ],
             initial="/a",
         )
-        shell = VBox(children=[])
+        shell = Column(children=[])
         router_view = RouterView()
         shell.add_child(router_view)
         win = Window(title="routing", width=400, height=300, child=shell, router=router)
@@ -211,7 +211,7 @@ class TestWindowClose:
 class TestFocusAndCapture:
     def test_modal_show_releases_content_capture_and_focus(self, headless_runner):
         button = Button(text="content")
-        page = VBox(children=[button])
+        page = Column(children=[button])
         win, runner = _make_window(headless_runner, page)
         win.focus_manager.request_focus(button)
         win.focus_manager.request_mouse_capture(button)
@@ -232,7 +232,7 @@ class TestFocusAndCapture:
 
     def test_hover_state_cleared_when_overlay_covers_target(self, headless_runner):
         button = Button(text="hover")
-        page = VBox(children=[button])
+        page = Column(children=[button])
         win, runner = _make_window(headless_runner, page)
         bx, by = button.get_absolute_position()
         runner.dispatch_mouse(EventType.MOUSE_MOVE, int(bx + 4), int(by + 4))
@@ -246,7 +246,7 @@ class TestFocusAndCapture:
 class TestOwnerCascade:
     def test_nested_host_overlay_cleaned_with_declaring_page(self, headless_runner):
         inner_host = OverlayHost(layers=["tooltip"])
-        page = VBox(children=[Text("page"), inner_host])
+        page = Column(children=[Text("page"), inner_host])
         win, runner = _make_window(headless_runner, page)
         panel = Container(width=40, height=30)
         inner_host.adopt(panel, layer="tooltip", owner=page)
@@ -260,7 +260,7 @@ class TestOwnerCascade:
         assert panel._is_mounted is False
 
     def test_owner_dispose_is_idempotent(self, headless_runner):
-        page = VBox(children=[Text("page")])
+        page = Column(children=[Text("page")])
         win, runner = _make_window(headless_runner, page)
         panel = Container(width=40, height=30)
         win.show_overlay(panel, layer="tooltip", owner=page)

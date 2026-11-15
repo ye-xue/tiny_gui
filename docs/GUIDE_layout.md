@@ -1,153 +1,37 @@
 # Tiny GUI 布局指南
 
-> 两层模型：**AntD 公共面** 负责「怎么写」，**Flutter 约束内核** 负责「怎么算」。
-> 公共词汇向 Ant Design 收敛，布局引擎保持单趟约束协议不变。
+> 布局词汇为 **Flutter 语义**：`Row` / `Column` / `Flexible` / `Expanded` / `Spacer` /
+> `Wrap` / `Stack` / `Align` 等；引擎为单趟约束协议（constraints → layout → position）。
+> 0.14 起 AntD 栅格与布局词汇（`Col` / `Flex` / `Space` / `Layout` 族）已删除，
+> 见 [MIGRATION_0.14.md](MIGRATION_0.14.md)。
 
-## 1. 两层模型
+## 1. 布局词汇（Flutter）
 
-| 层 | 面向 | 组件 | 语义 |
-|:---|:---|:---|:---|
-| **AntD 公共面** | 应用开发者 | `Row` / `Col`（24 栅格）、`Flex`、`Space`、`Layout` / `Header` / `Sider` / `Content` / `Footer`、`Divider` | Ant Design v6 词汇与默认值 |
-| **Flutter 约束内核** | 框架/组件开发者 | `HBox` / `VBox`、`Flexible` / `Expanded` / `Spacer`、`Wrap`、`Stack`、`Align`、`Center`、`SizedBox`、`Padding` | 约束向下、尺寸向上、父组件定位 |
-
-- **0.12 起**：`Row` / `Col` 是 Ant Design 24 栅格；`Column` 已删除，Flutter 语义改用 `HBox` / `VBox`（见 [MIGRATION_0.12.md](MIGRATION_0.12.md)）。
-- **原语保留公开**：`HBox` / `VBox` / `Flexible` / `Expanded` / `Spacer` / `Align` / `Wrap` / `Stack` 是低层逃生口，不私有化。
-- **引擎不动**：`layout(constraints)` 单趟约束布局、`set_bounds_internal` 定位语义不变；AntD 只是公共词汇层。
+| 组件 | 语义 |
+|:---|:---|
+| `Row` | 水平排列；`spacing` / `padding` / `main_axis_align` / `cross_axis_align` / `main_axis_size` / `flex` |
+| `Column` | 垂直排列；参数与 `Row` 对称 |
+| `Flexible` / `Expanded` | 主轴剩余空间按 `flex` 比例分配（`Expanded` = `Flexible(fit=TIGHT)`） |
+| `Spacer` | 占据剩余空间的弹性占位 |
+| `Wrap` | 流式换行布局（一组子组件放不下时换行） |
+| `Stack` / `Positioned` | 层叠布局与绝对定位 |
+| `Align` / `Center` | 对齐 / 居中 |
+| `Padding` / `SizedBox` / `Container` | 内边距 / 固定尺寸 / 通用容器（背景、边框、圆角、内边距） |
+| `ListView` / `GridView` / `ScrollView` | 虚拟列表 / 网格 / 单子滚动视口 |
 
 ```python
-# AntD 公共面（0.12）
-Row(gutter=16, children=[Col(span=12, child=panel_a), Col(span=12, child=panel_b)])
-Col(xs=24, md=12, lg=8, child=card)
-Flex(justify="space-between", align="center", gap="middle", children=[title, actions])
-
-# Flutter 约束内核（始终可用）
-HBox(spacing=12, main_axis_align="center", children=[icon, Text("标题"), Spacer()])
-VBox(cross_axis_align="stretch", spacing=8, children=[header, Expanded(child=body)])
+Row(spacing=12, main_axis_align="center", children=[icon, Text("标题"), Spacer()])
+Column(cross_axis_align="stretch", spacing=8, children=[header, Expanded(child=body)])
 ```
+
+- **单次约束协议**：`layout(constraints)` 是唯一布局入口；约束向下、尺寸向上、父组件定位。
+- **栅格替代**：等分/比例分配用 `Expanded(flex=...)`；固定宽度用 `SizedBox(width=...)` /
+  `Container(width=...)`；响应式用 `MediaQuery` / `LayoutBuilder` 自行计算。
+- **间距**：`Row` / `Column` 的 `spacing` 提供子项间距；`padding` 提供容器内边距。
 
 ---
 
-## 2. AntD 公共面（0.12）
-
-> 审计基线：Ant Design v6 文档（2026-11）。各小节只记录**已实现能力与默认值**，
-> 以及与 AntD 的差异；未列出的 AntD 属性一律视为未实现。
-
-### 2.1 栅格 `Row` / `Col`
-
-```python
-Row(
-    gutter=16,                  # 非负数 / (horizontal, vertical) / {"xs": 8, "md": 16}
-    justify="start",            # start / end / center / space-between / space-around / space-evenly
-    align="top",                # top / middle / bottom（stretch 暂不支持）
-    wrap=True,
-    children=[
-        Col(span=12, child=Text("左")),
-        Col(span=8, offset=4, child=Text("右")),
-        Col(xs=24, md=12, lg=8, child=card),   # 响应式：int 或 {"span": 12, "offset": 0}
-    ],
-)
-```
-
-**冻结契约（0.12）**：
-
-| 属性 | 默认值 | 说明 |
-|:---|:---|:---|
-| `span` | `24` | 0..24 的整数，越界抛 `ValueError`；`span + offset > 24` 时 span 截断到剩余栅格 |
-| `offset` | `0` | 左侧占位栅格数（0..24，越界抛 `ValueError`） |
-| `gutter` | `0` | 列间水平间距 + 行间垂直间距；支持断点字典，**只做条目间距，行两端不内缩** |
-| `wrap` | `True` | 放不下 24 栅格时换行；只接受布尔值 |
-| `justify` | `"start"` | 主轴对齐；整行有剩余空间时生效 |
-| `align` | `"top"` | 行内交叉轴对齐；`stretch` 未支持，抛 `ValueError` |
-
-响应式取值只支持整数（span）或 `{"span": 12, "offset": 0}`；字典中出现其他键、
-空字典、超出 0..24 的取值均在公开边界抛 `ValueError`。
-
-**与 AntD 的差异**：
-
-- **gutter 实现**：AntD 用 Row 负 margin + Col padding 实现，列边缘与容器对齐；Tiny GUI 直接作为条目间距，行两端不内缩。视觉等价（内容整体对齐），但 `Row` 自身不产生负外边距。
-- **断点基准**：按视口宽度（`MediaQuery`）选择 `xs/sm/md/lg/xl/xxl`；无窗口上下文时回退 `constraints.max_width`。断点值为 0 / 576 / 768 / 992 / 1200 / 1600，存于主题 `grid_breakpoint_*`。
-- **响应式回退**：当前断点未定义时，回退到更小的已定义断点；仍无定义则用 `span` / `offset`。
-- **响应式 gutter**：`gutter` 可为 `int`、`(horizontal, vertical)` 或 `{"xs": 8, "md": (16, 12)}`；按当前断点取最近定义，未命中为 0。
-- **无限宽约束**：无法计算 24 等分时，span 退化为内容宽度并记录日志（不做百分比解析）。
-- **不支持**：百分比宽高、`margin`、`order`、`z-index`、CSS `flex` 简写；越界参数在公开边界抛 `ValueError`。
-
-### 2.2 `Flex`
-
-```python
-Flex(children=[Button(text="取消"), Button(text="确定")], gap="middle")
-Flex(vertical=True, justify="center", gap=12, children=[...])
-Flex(wrap=True, justify="space-between", children=[...])
-Flex(flex=1, children=[...])        # 在 HBox/VBox 中按 grow 分配剩余空间
-```
-
-| 属性 | 默认值 | 说明 |
-|:---|:---|:---|
-| `vertical` | `False` | 主轴方向 |
-| `justify` | `"start"` | start / end / center / space-between / space-around / space-evenly |
-| `align` | `"start"` | start / end / center / stretch（`baseline` 暂不支持） |
-| `gap` | `8` | 非负数或 small(8) / middle·medium(16) / large(24) |
-| `wrap` | `False` | `wrap=True` 复用 `Wrap`；此时不支持 `align="stretch"` |
-| `flex` | `0` | 非负整数 grow 值（不接受 CSS `flex` 简写字符串） |
-
-内部复用 `HBox` / `VBox` / `Wrap`；`flex > 0` 时作为弹性子项参与父容器的剩余空间分配。
-
-### 2.3 `Space`
-
-```python
-Space(children=[Button(text="取消"), Button(text="确定")], size="middle")
-Space(direction="vertical", size=12, wrap=True, align="center", children=[...])
-Space(children=[Text("编辑"), Text("复制")], separator="|")
-Space(align="baseline", children=[Text("14px"), Text("24px", font_size=24)])
-```
-
-| 属性 | 默认值 | 说明 |
-|:---|:---|:---|
-| `direction` | `"horizontal"` | horizontal / vertical |
-| `size` | `"small"` | small(8) / middle(16，等价 medium) / medium(16) / large(24) 或非负整数 |
-| `align` | `"start"` | 交叉轴对齐（start / center / end / stretch / baseline） |
-| `wrap` | `False` | 仅水平方向自动换行 |
-| `padding` | `0` | 内边距 |
-| `separator` | `None` | 相邻子项之间的分隔（Component 或字符串；字符串渲染为 Text） |
-
-`align="baseline"` 仅水平非换行模式生效：按首行文本基线对齐，无文本时回退 start 并记 debug 日志。
-
-**与 AntD 的差异**：`split` 对应本框架的 `separator`（AntD 默认插入 Vertical Divider，此处字符串渲染为 Text，需要 Divider 请显式传入组件）；`size` 不支持 `[horizontal, vertical]` 数组形式（需要双向间距时用栅格 `gutter`）。
-
-### 2.4 `Layout` / `Header` / `Sider` / `Content` / `Footer`
-
-```python
-Layout(children=[
-    Header(child=...),
-    Layout(children=[Sider(child=nav), Content(child=page)]),
-    Footer(child=...),
-])
-```
-
-- `Layout` 检测到 `Sider` 自动水平布局，否则垂直堆叠；`direction="horizontal" | "vertical"` 可显式覆盖。
-- `Header` / `Footer` 固定高度 64（内边距 24）；`Sider` 固定宽度 200（内边距 16）；`Content` 填满剩余空间（内边距 24）。
-- `Sider(collapsible=True)` 启用底部触发区：`collapsed`（传入即受控）/ `default_collapsed` /
-  `collapsed_width=80` / `breakpoint="md"`（MediaQuery 自动折叠）/ `on_collapse(collapsed, type)`
-  （type 为 `click` / `responsive`）/ 自定义 `trigger` 组件；展开宽度运行时用 `expanded_width`
-  读写（基类 `width` 是布局结果，不能作为配置属性）。折叠宽度由 AnimationController 驱动。
-
-**与 AntD 的差异**：以自动检测 + `direction` 覆盖代替 `hasSider` 属性；内边距采用框架 metrics（AntD 为 Header `0 50px`、Footer `24px 50px`、Content 无默认内边距）。
-
-### 2.5 `Divider`
-
-```python
-Divider()                                       # 水平分割线
-Divider(title="分组")                            # 居中标题
-Divider(orientation="vertical")                 # 垂直分割线
-Divider(variant="dashed", title="虚线")
-```
-
-**与 AntD 的差异**：方向参数名为 `orientation`（AntD 用 `type`，`orientation` 表示标题位置）；标题固定居中（未实现 `left` / `right` 与 `orientationMargin`）；线型支持 `solid` / `dashed`（未实现 `dotted`）；未实现 `plain`。
-
----
-
-## 3. Flutter 约束内核
-
-### 3.1 BoxConstraints
+## 2. BoxConstraints
 
 ```python
 class BoxConstraints:
@@ -165,7 +49,9 @@ class BoxConstraints:
 - **松约束（Loose）**：`min == 0, max == N`，子组件最大不超过 N
 - **无限约束**：`max == inf`，子组件可以任意大
 
-### 3.2 布局入口
+---
+
+## 3. 布局入口
 
 每个组件的 `layout(constraints)` 方法是唯一布局入口。调用链从 Window 的 `_on_paint()` 启动：
 
@@ -176,9 +62,11 @@ Window._on_paint()
       → 递归布局整棵组件树
 ```
 
-### 3.3 单次布局流程（HBox / VBox）
+---
 
-Flutter 的 `RenderFlex.performLayout()` 中每个子组件只 layout 一次。Tiny GUI 的 `HBox` 和 `VBox` 采用相同的单次策略：
+## 4. 单次布局流程（Row / Column）
+
+Flutter 的 `RenderFlex.performLayout()` 中每个子组件只 layout 一次。Tiny GUI 的 `Row` 和 `Column` 采用相同的单次策略：
 
 ```
 ┌─ Phase 1: 测量（Measure）────────────────────────────┐
@@ -203,14 +91,14 @@ Flutter 的 `RenderFlex.performLayout()` 中每个子组件只 layout 一次。T
 └───────────────────────────────────────────────────────┘
 ```
 
-#### Phase 1：测量
+### Phase 1：测量
 
-以 **HBox** 为例，Phase 1 对所有非 flex 子组件调用 `layout()` 一次：
+以 **Row** 为例，Phase 1 对所有非 flex 子组件调用 `layout()` 一次：
 
 ```python
-# HBox.layout() 中 Phase 1
+# Row.layout() 中 Phase 1
 available_cross = constraints.max_height - 2 * self.padding
-# available_cross 可能是 inf（因为 HBox 的父容器可能高度无限）
+# available_cross 可能是 inf（因为 Row 的父容器可能高度无限）
 
 # STRETCH 时交叉轴 tight，其他对齐时 loose
 if cross_align == CrossAxisAlignment.STRETCH and available_cross != float('inf'):
@@ -236,17 +124,17 @@ for i in non_flex_indices:
 - 交叉轴无限（`max == inf`）时 STRETCH 退化为 loose——无法构造 tight 的无限约束
 - 需要"撑满可用交叉轴"的组件（如 `Divider`）**自行在 `layout()` 中处理约束**：有限交叉轴时填满可用空间，无限约束时使用自身首选尺寸
 
-#### Phase 2：flex 子组件分配
+### Phase 2：flex 子组件分配
 
 剩余主轴空间按 flex 比例分配，每个 flex 子组件只 layout 一次：
 
 ```python
-# HBox.layout() 中 Phase 2
+# Row.layout() 中 Phase 2
 remaining = max(0, main_max - total_non_flex_main_with_spacing)
 for idx, fc in enumerate(flex_children):
     alloc_main = int(remaining * fc.flex / total_flex)
     child_constraints = BoxConstraints(
-        min_width=alloc_main if fc.fit == FlexFit.FILL else 0,  # FILL：主轴 tight
+        min_width=alloc_main if fc.fit == FlexFit.TIGHT else 0,  # TIGHT：主轴 tight
         max_width=alloc_main,
         min_height=cross_min,
         max_height=cross_max,
@@ -255,12 +143,12 @@ for idx, fc in enumerate(flex_children):
     child_sizes[flex_indices[idx]] = (child_w, child_h)
 ```
 
-#### Phase 3：定位
+### Phase 3：定位
 
 根据 `cross_axis_align` 计算每个子组件在交叉轴上的坐标，调用 `set_bounds_internal`：
 
 ```python
-# HBox.layout() 中 Phase 3
+# Row.layout() 中 Phase 3
 for i, child in enumerate(self._children):
     child_w, child_h = child_sizes[i]
 
@@ -275,11 +163,11 @@ for i, child in enumerate(self._children):
     child.set_bounds_internal(current_x, child_y, child_w, child_h)
 ```
 
-#### VBox 的对称逻辑
+### Column 的对称逻辑
 
-`VBox` 的流程与 `HBox` 完全对称，只是主轴和交叉轴互换：
+`Column` 的流程与 `Row` 完全对称，只是主轴和交叉轴互换：
 
-| | HBox | VBox |
+| | Row | Column |
 |---|---|---|
 | 主轴 | 水平（宽度） | 垂直（高度） |
 | 交叉轴 | 垂直（高度） | 水平（宽度） |
@@ -290,7 +178,7 @@ for i, child in enumerate(self._children):
 
 ---
 
-## 4. 单个组件的布局（以 Divider 为例）
+## 5. 单个组件的布局（以 Divider 为例）
 
 组件在 `layout()` 中根据约束决定自身尺寸，不依赖父容器的已计算尺寸。
 
@@ -317,8 +205,8 @@ self.width, self.height = constraints.constrain(width, height)  # 约束闭合
 
 | 场景 | 交叉轴约束 | 返回高度 | 说明 |
 |---|---|---|---|
-| HBox 中的垂直 Divider（有限高度） | `max_height = 500` | 500 | 自行撑满可用交叉轴 |
-| HBox 中的垂直 Divider（无限高度） | `max_height = inf` | `line_height_base`（无文字）/ 文字总高 + 上下线长 | 使用可见的首选占位尺寸 |
+| Row 中的垂直 Divider（有限高度） | `max_height = 500` | 500 | 自行撑满可用交叉轴 |
+| Row 中的垂直 Divider（无限高度） | `max_height = inf` | `line_height_base`（无文字）/ 文字总高 + 上下线长 | 使用可见的首选占位尺寸 |
 | 有文字且有限高度 | `max_height = 200` | 200（不低于文字最小高度） | clamp 到约束范围 |
 
 Divider 不重写 `set_bounds_internal`，也不依赖父容器二次布局——父容器的
@@ -326,7 +214,7 @@ Divider 不重写 `set_bounds_internal`，也不依赖父容器二次布局—�
 
 ---
 
-## 5. 与 Flutter 的对比
+## 6. 与 Flutter 的对比
 
 | 维度 | Flutter | Tiny GUI |
 |---|---|---|
@@ -340,7 +228,7 @@ Divider 不重写 `set_bounds_internal`，也不依赖父容器二次布局—�
 
 ---
 
-## 6. 其他布局容器
+## 7. 其他布局容器
 
 ### Padding
 
@@ -375,10 +263,10 @@ ListView 是特殊的滚动容器，不支持 STRETCH 交叉轴对齐。子组�
 
 ```python
 # 整页滚动：Window 内容区仍然是普通组件树，滚动由 ScrollView 负责
-window.add_child(ScrollView(padding=20, child=page_vbox))
+window.add_child(ScrollView(padding=20, child=page_column))
 
 # 水平滚动
-ScrollView(scroll_direction="horizontal", child=wide_hbox)
+ScrollView(scroll_direction="horizontal", child=wide_row)
 
 # 双轴滚动：两条滚动条对齐同一视口
 ScrollView(scroll_direction="both", child=large_canvas)
@@ -394,7 +282,7 @@ ScrollView(scroll_direction="both", child=large_canvas)
 
 ---
 
-## 7. 布局生命周期
+## 8. 布局生命周期
 
 ```
 属性变化 (property.setter)
@@ -402,7 +290,7 @@ ScrollView(scroll_direction="both", child=large_canvas)
     → Window 收到 WM_PAINT
       → _on_paint()
         → window.layout(tight_constraints)   ← 根组件开始递归布局
-          → HBox/VBox.layout()               ← Phase 1/2: 每子组件 layout 一次
+          → Row/Column.layout()               ← Phase 1/2: 每子组件 layout 一次
           → child.set_bounds_internal()      ← Phase 3: 定位（尺寸 = layout 返回值）
         → update_absolute_position()         ← 更新绝对坐标缓存
         → render()                           ← 渲染
@@ -419,13 +307,16 @@ ScrollView(scroll_direction="both", child=large_canvas)
 
 ---
 
-## 8. 迁移速查
+## 9. 迁移速查（0.13 → 0.14）
 
-| 旧写法（0.11.x 及之前） | 新写法 | 说明 |
+| 0.13 写法（AntD 布局） | 0.14 写法（Flutter） | 说明 |
 |---|---|---|
-| `Row(...)` | `HBox(...)` | Flutter 语义水平布局 |
-| `Column(...)` | `VBox(...)` | Flutter 语义垂直布局 |
-| `Row(spacing=16)` | `Flex(gap=16)` 或 `HBox(spacing=16)` | AntD 公共面优先 `Flex` |
-| 手写 `HBox` + 并排容器 | `Row(gutter=..., children=[Col(span=...)])` | 0.12 起 `Row` 指向 24 栅格 |
+| `Row(gutter=..., children=[Col(span=...), ...])` | `Row(spacing=.../padding=...)` | 栅格列用 `Expanded` / 固定宽度替代 |
+| `Col(span=8, offset=4, child=...)` | `Expanded(flex=..., child=...)` / `SizedBox(width=..., child=...)` | 无 24 栅格系统 |
+| `Col(xs=24, md=12, lg=8, ...)` | `LayoutBuilder` / `MediaQuery` 自行选择尺寸 | 响应式需显式计算 |
+| `Flex(justify=..., align=..., gap=...)` | `Row` / `Column`（`main_axis_align` / `cross_axis_align` / `spacing`） | Flutter 语义 |
+| `Space(children=[...], size=...)` | `Row(spacing=...)` / `Column(spacing=...)` | 间距由容器 `spacing` 提供 |
+| `Layout` / `Header` / `Sider` / `Content` / `Footer` | `Column` / `Row` + `Container` 自行组合 | 页面骨架自行搭建 |
+| `HBox` / `VBox` | `Row` / `Column` | 恢复 Flutter 命名 |
 
-完整对照见 [MIGRATION_0.12.md](MIGRATION_0.12.md)。
+完整对照见 [MIGRATION_0.14.md](MIGRATION_0.14.md)。

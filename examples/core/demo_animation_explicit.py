@@ -17,7 +17,7 @@ Part 3 — TweenSequence 多段补间
   - ColorTween 多段颜色过渡
 """
 
-from tiny_gui import Button, HBox, SizedBox, Text, VBox, Window
+from tiny_gui import Button, Column, Row, SizedBox, Text, Window
 from tiny_gui.core import Color, Font, Rect
 from tiny_gui.core.animation import (
     AnimationController,
@@ -42,7 +42,7 @@ def _hex_color(hex_str) -> Color:
 # ═══════════════════════════════════════════════════════════
 
 
-class AnimatedBox(VBox):
+class AnimatedBox(Column):
     def __init__(self, label="Box", curve=None):
         super().__init__()
         self._label = label
@@ -88,7 +88,7 @@ class AnimatedBox(VBox):
                 window.animation_manager.start()
 
     def layout(self, constraints):
-        # 无子组件的 VBox 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
+        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
@@ -117,7 +117,7 @@ class AnimatedBox(VBox):
 # ═══════════════════════════════════════════════════════════
 
 
-class GroupDemo(VBox):
+class GroupDemo(Column):
     def __init__(self):
         super().__init__()
         self._controllers = [AnimationController(duration=0.8) for _ in range(3)]
@@ -184,7 +184,7 @@ class GroupDemo(VBox):
                 window.animation_manager.start()
 
     def layout(self, constraints):
-        # 无子组件的 VBox 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
+        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
@@ -223,7 +223,7 @@ class GroupDemo(VBox):
 # ═══════════════════════════════════════════════════════════
 
 
-class TweenSequenceDemo(VBox):
+class TweenSequenceDemo(Column):
     """
     演示 TweenSequence 的多段补间动画
 
@@ -303,7 +303,7 @@ class TweenSequenceDemo(VBox):
                 window.animation_manager.start()
 
     def layout(self, constraints):
-        # 无子组件的 VBox 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
+        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
@@ -392,7 +392,7 @@ def create_demo_window():
         on_click=lambda e: seq_demo.toggle(),
     )
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Part 1: AnimationController 三层架构", font_size=14, strong=True),
             SizedBox(height=5),
@@ -403,7 +403,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="Part 2: AnimationGroup 动画组", font_size=14, strong=True),
             SizedBox(height=5),
-            HBox(children=[btn_parallel, btn_sequential], spacing=8),
+            Row(children=[btn_parallel, btn_sequential], spacing=8),
             group_demo,
             SizedBox(height=30),
             Text(text="Part 3: TweenSequence 多段补间", font_size=14, strong=True),

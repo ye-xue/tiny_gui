@@ -5,11 +5,11 @@ Rate 评分组件完整功能演示
 展示基础评分、半星、只读、自定义数量等效果
 """
 
-from tiny_gui.ui import ComponentSize, ListView, Rate, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Rate, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Rate 评分组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -19,7 +19,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="点击星标进行评分", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="评分：3 星"),
                     Rate(value=3),
@@ -37,7 +37,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="allow_half=True 支持半星选择", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="评分：3.5 星"),
                     Rate(value=3.5, allow_half=True),
@@ -55,7 +55,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="read_only=True 仅展示不可修改", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="用户评分：4 星"),
                     Rate(value=4, read_only=True),
@@ -70,7 +70,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 max 控制星星数量", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="count=10，评分 7"),
                     Rate(value=7, count=10),
@@ -85,7 +85,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（rate_star_size/rate_gap）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="Small (size=small)"),
                     Rate(value=3, size="small"),
@@ -106,7 +106,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用评分，无法交互且颜色淡化", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="禁用评分：3 星"),
                     Rate(value=3, disabled=True),

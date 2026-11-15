@@ -30,7 +30,7 @@ class Switch(_SingleChildControlFlow):
 
     builder 只返回**单个 Component**——Switch 是控制流组件，不承担布局职责，
     layout 直接把父约束透传给子组件。若需分支内显示多个子组件，
-    请用 VBox/HBox 包裹后返回。
+    请用 Column/Row 包裹后返回。
 
     分支重建语义（对齐 SolidJS 非 keyed Switch/Match）：
     响应式模式下仅当"命中分支"变化时才销毁并重建子组件；同一分支内条件值

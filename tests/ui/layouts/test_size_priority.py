@@ -20,16 +20,16 @@ from tiny_gui.ui import (
     BoxConstraints,
     Button,
     Center,
+    Column,
     Component,
     Container,
     Divider,
     DividerOrientation,
-    HBox,
     MainAxisSize,
+    Row,
     SizedBox,
     Tag,
     Text,
-    VBox,
 )
 from tiny_gui.ui.enums import ContainerAlignment
 
@@ -189,7 +189,7 @@ class TestDividerLayout:
 
     def test_horizontal_divider_in_row(self):
         div = Divider()
-        row = HBox(children=[div], padding=0)
+        row = Row(children=[div], padding=0)
         row.layout(BoxConstraints(0, 500, 0, 500))
         row.set_bounds_internal(0, 0, row.width, row.height)
         row.update_absolute_position()
@@ -198,7 +198,7 @@ class TestDividerLayout:
 
     def test_vertical_divider_in_row(self):
         div = Divider(orientation=DividerOrientation.VERTICAL)
-        row = HBox(children=[Text(text="左"), div, Text(text="右")], spacing=4, padding=0)
+        row = Row(children=[Text(text="左"), div, Text(text="右")], spacing=4, padding=0)
         result_w, result_h = row.layout(BoxConstraints(0, 500, 0, 500))
         row.set_bounds_internal(0, 0, result_w, result_h)
         row.update_absolute_position()
@@ -272,7 +272,7 @@ class TestLayoutSizeDecisionFlow:
 
     def test_full_flow_in_column(self):
         btn = SizedBox(height=80, child=Button(text="OK"))
-        col = VBox(children=[btn], padding=0, spacing=0)
+        col = Column(children=[btn], padding=0, spacing=0)
         col.layout(BoxConstraints(0, 300, 0, 300))
         col.set_bounds_internal(0, 0, col.width, col.height)
         col.update_absolute_position()
@@ -281,7 +281,7 @@ class TestLayoutSizeDecisionFlow:
 
     def test_full_flow_in_row(self):
         btn = SizedBox(height=80, child=Button(text="OK"))
-        row = HBox(children=[btn], padding=0)
+        row = Row(children=[btn], padding=0)
         row.layout(BoxConstraints(0, 300, 0, 300))
         row.set_bounds_internal(0, 0, row.width, row.height)
         row.update_absolute_position()
@@ -290,7 +290,7 @@ class TestLayoutSizeDecisionFlow:
 
     def test_full_flow_fixed_child_in_column(self):
         c = _FixedChild(pref_width=100, pref_height=50)
-        col = VBox(children=[c], padding=0, spacing=0)
+        col = Column(children=[c], padding=0, spacing=0)
         col.layout(BoxConstraints(0, 300, 0, 300))
         col.set_bounds_internal(0, 0, col.width, col.height)
         col.update_absolute_position()
@@ -300,7 +300,7 @@ class TestLayoutSizeDecisionFlow:
 
     def test_full_flow_flexible_child_in_column(self):
         c = _FlexibleChild(pref_width=100, pref_height=50)
-        col = VBox(children=[c], padding=0, spacing=0)
+        col = Column(children=[c], padding=0, spacing=0)
         result_w, result_h = col.layout(BoxConstraints(0, 300, 0, 300))
         col.set_bounds_internal(0, 0, result_w, result_h)
         col.update_absolute_position()
@@ -334,7 +334,7 @@ class TestFixedSizeVsFlexibleSize:
     def test_fixed_size_in_row_with_extra_space(self):
         c1 = _FixedChild(pref_width=100, pref_height=50)
         c2 = _FixedChild(pref_width=80, pref_height=40)
-        row = HBox(children=[c1, c2], padding=0, spacing=0)
+        row = Row(children=[c1, c2], padding=0, spacing=0)
         row.layout(BoxConstraints(0, 500, 0, 500))
         row.set_bounds_internal(0, 0, row.width, row.height)
         row.update_absolute_position()
@@ -356,7 +356,7 @@ class TestConstraintDrivenLayoutPrinciple:
 
     def test_sizes_go_up(self):
         c = _FixedChild(pref_width=100, pref_height=50)
-        col = VBox(children=[c], padding=0, spacing=0, main_axis_size=MainAxisSize.MIN)
+        col = Column(children=[c], padding=0, spacing=0, main_axis_size=MainAxisSize.MIN)
         result_w, result_h = col.layout(BoxConstraints(0, 500, 0, 500))
 
         assert result_h == 50

@@ -5,12 +5,12 @@ Tabs 选项卡组件完整功能演示
 展示多个标签页切换、禁用标签、自定义大小等效果
 """
 
-from tiny_gui.ui import Button, ComponentSize, Container, HBox, ListView, SizedBox, TabItem, Tabs, Text, VBox, Window
+from tiny_gui.ui import Button, Column, ComponentSize, Container, ListView, Row, SizedBox, TabItem, Tabs, Text, Window
 from tiny_gui.ui.display.icons import Search, Setting
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Tabs 选项卡组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -37,7 +37,7 @@ def create_demo_window():
                     TabItem(
                         "个人信息",
                         "个人信息",
-                        children=VBox(
+                        children=Column(
                             children=[
                                 Text(text="姓名：张三"),
                                 Text(text="年龄：25"),
@@ -49,7 +49,7 @@ def create_demo_window():
                     TabItem(
                         "统计信息",
                         "统计信息",
-                        children=VBox(
+                        children=Column(
                             children=[
                                 Text(text="访问量：1,234"),
                                 Text(text="下载量：567"),
@@ -77,7 +77,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（tabs_tab_height/font_size）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="Small (size=small)"),
                     SizedBox(height=8),
@@ -133,7 +133,7 @@ def create_demo_window():
                     TabItem("search", "搜索", children=Text(text="搜索内容"), icon=Search(size=14)),
                     TabItem("settings", "设置", children=Text(text="设置内容"), icon=Setting(size=14)),
                 ],
-                tab_bar_extra_content=HBox(
+                tab_bar_extra_content=Row(
                     children=[
                         Button(text="操作", size="small", variant="text"),
                     ]

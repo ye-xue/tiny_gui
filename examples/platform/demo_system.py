@@ -17,7 +17,7 @@
 
 import sys
 
-from tiny_gui import Button, HBox, Text, VBox, Window, create_signal
+from tiny_gui import Button, Column, Row, Text, Window, create_signal
 from tiny_gui.platform.system import NotificationIcon, TrayMenuItem
 
 # ---- 状态信号 ----
@@ -264,12 +264,12 @@ def demo_system_tray():
             win.system.tray.set_menu(menu_items)
 
     # ---- 构建界面 ----
-    tray_section = VBox(
+    tray_section = Column(
         children=[
             Text("系统托盘", font_size=18, strong=True),
             Text(tray_status_text, font_size=14),
             Text("关闭窗口将隐藏到托盘，双击托盘图标恢复", font_size=12),
-            HBox(
+            Row(
                 children=[
                     Button(text="隐藏到托盘", on_click=lambda e: (win.hide_to_tray(), update_tray_status())),
                     Button(text="从托盘恢复", on_click=lambda e: (win.show_from_tray(), update_tray_status())),
@@ -281,12 +281,12 @@ def demo_system_tray():
         padding=16,
     )
 
-    icon_section = VBox(
+    icon_section = Column(
         children=[
             Text("内存图标 (无需 .ico 文件)", font_size=18, strong=True),
             Text(icon_status_text, font_size=14),
             Text("使用 set_icon_from_data 从 BGRA 像素数据创建图标", font_size=12),
-            HBox(
+            Row(
                 children=[
                     Button(text="红色圆形", on_click=set_icon_red),
                     Button(text="绿色圆形", on_click=set_icon_green),
@@ -299,10 +299,10 @@ def demo_system_tray():
         padding=16,
     )
 
-    notification_section = VBox(
+    notification_section = Column(
         children=[
             Text("气泡通知", font_size=18, strong=True),
-            HBox(
+            Row(
                 children=[
                     Button(text="信息通知", on_click=send_info_notification),
                     Button(text="警告通知", on_click=send_warning_notification),
@@ -315,11 +315,11 @@ def demo_system_tray():
         padding=16,
     )
 
-    confirm_section = VBox(
+    confirm_section = Column(
         children=[
             Text("确认对话框", font_size=18, strong=True),
             Text(tray_status_text, font_size=14),
-            HBox(
+            Row(
                 children=[
                     Button(text="信息确认", on_click=show_confirm_info),
                     Button(text="警告确认", on_click=show_confirm_warning),
@@ -332,12 +332,12 @@ def demo_system_tray():
         padding=16,
     )
 
-    autostart_section = VBox(
+    autostart_section = Column(
         children=[
             Text("开机自启动", font_size=18, strong=True),
             Text(autostart_text, font_size=14),
             Text("启用后系统启动时自动运行程序并最小化到托盘", font_size=12),
-            HBox(
+            Row(
                 children=[
                     Button(
                         text="启用自启动",
@@ -355,7 +355,7 @@ def demo_system_tray():
         padding=16,
     )
 
-    help_section = VBox(
+    help_section = Column(
         children=[
             Text("使用说明", font_size=18, strong=True),
             Text("1. 点击关闭按钮 → 窗口隐藏到托盘", font_size=12),
@@ -368,7 +368,7 @@ def demo_system_tray():
         padding=16,
     )
 
-    content = VBox(
+    content = Column(
         children=[
             tray_section,
             icon_section,

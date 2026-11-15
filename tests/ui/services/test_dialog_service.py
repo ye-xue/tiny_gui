@@ -8,7 +8,7 @@
 
 import pytest
 
-from tiny_gui.ui import Modal, Text, VBox, Window
+from tiny_gui.ui import Column, Modal, Text, Window
 from tiny_gui.ui.enums import ButtonColor, ModalType
 from tiny_gui.ui.overlay import OverlayHandle
 from tiny_gui.ui.overlay.component import COMMAND_DESTROY_DELAY_MS, destroy_component_from_window
@@ -112,7 +112,7 @@ class TestModalLayerSharing:
 
 class TestOwnership:
     def test_page_owner_disposed_on_unmount(self, headless_runner):
-        page = VBox(children=[Text("page")])
+        page = Column(children=[Text("page")])
         win, runner = _make_window(headless_runner, page)
 
         handle = win.modal.confirm("页面级", owner=page)

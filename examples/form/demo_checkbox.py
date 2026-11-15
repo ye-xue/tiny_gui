@@ -5,11 +5,11 @@ Checkbox 复选框组件完整功能演示
 展示选中/未选中、半选状态、禁用、自定义标签、CheckboxGroup 组管理与全选联动等效果
 """
 
-from tiny_gui.ui import Checkbox, CheckboxGroup, ComponentSize, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Checkbox, CheckboxGroup, Column, ComponentSize, ListView, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Checkbox 复选框组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -19,7 +19,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="选中和未选中状态", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Checkbox(text="未选中", checked=False),
                     SizedBox(height=8),
@@ -34,7 +34,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用复选框", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Checkbox(text="禁用未选中", checked=False, disabled=True),
                     SizedBox(height=8),
@@ -47,7 +47,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（checkbox_size/font_size）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Checkbox(text="Small (size=small)", checked=True, size="small"),
                     SizedBox(height=8),
@@ -65,7 +65,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="value 为选中值列表，on_change 返回列表；子 Checkbox 通过 value 标识选项", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="兴趣爱好（初始选中：阅读、运动）：", font_size=14, strong=True),
                     SizedBox(height=8),
@@ -104,7 +104,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="组自动在首位插入托管全选项，同步选中/半选/未选三态；点击全选即全选或清空", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="部分选中（全选项显示半选）：", font_size=14, strong=True),
                     SizedBox(height=8),
@@ -153,7 +153,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="常见多选场景", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="选择权限：", font_size=14, strong=True),
                     SizedBox(height=8),

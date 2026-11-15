@@ -9,7 +9,7 @@ Input 输入框组件完整功能演示
 # 添加src目录到路径
 
 from tiny_gui.core import create_memo, create_signal
-from tiny_gui.ui import Button, ComponentSize, Divider, HBox, Input, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, ComponentSize, Divider, Input, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -27,7 +27,7 @@ def create_demo_window():
     submit_display, set_submit_display = create_signal("")
     clearable_display = create_memo(lambda: f"当前值: {clearable_text()}")
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Input 输入框组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -194,7 +194,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（height/font_size/padding_x）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Input(placeholder="Small 尺寸输入框", size="small"),
                     SizedBox(height=10),
@@ -219,7 +219,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用输入框，无法编辑、灰底显示", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Input(
                         value="这是禁用的输入框，无法编辑",
@@ -247,13 +247,13 @@ def create_demo_window():
             SizedBox(height=15),
             Text(text="登录表单：", font_size=14, strong=True),
             SizedBox(height=8),
-            VBox(
+            Column(
                 children=[
                     Input(placeholder="用户名/邮箱", allow_clear=True),
                     SizedBox(height=10),
                     Input(placeholder="密码", type="password", visibility_toggle=True),
                     SizedBox(height=15),
-                    HBox(
+                    Row(
                         children=[
                             Button(text="登录", type="primary"),
                             SizedBox(width=10),
@@ -265,7 +265,7 @@ def create_demo_window():
             SizedBox(height=20),
             Text(text="搜索框：", font_size=14, strong=True),
             SizedBox(height=8),
-            HBox(
+            Row(
                 children=[
                     Input(placeholder="搜索内容...", allow_clear=True, on_press_enter=lambda e: print(f"搜索: {e.current_target.value}")),
                     SizedBox(width=10),
@@ -316,7 +316,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="prefix/suffix 可放置任意组件，可参与命中测试", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Input(value="100", prefix=Text("¥"), suffix=Text("元")),
                     SizedBox(height=10),

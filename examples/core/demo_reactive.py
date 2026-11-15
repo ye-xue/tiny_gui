@@ -24,7 +24,7 @@ from tiny_gui.core import (
     on,
     untrack,
 )
-from tiny_gui.ui import Button, Text, VBox, Window
+from tiny_gui.ui import Button, Column, Text, Window
 
 # ═══════════════════════════════════════════════════════════
 #  Part 1: 基础原语
@@ -386,7 +386,7 @@ def create_demo_window():
         width=450,
         height=280,
         children=[
-            VBox(
+            Column(
                 padding=24,
                 spacing=16,
                 children=[

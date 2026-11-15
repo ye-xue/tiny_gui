@@ -1,4 +1,4 @@
-"""E9a 导入矩阵：E10 后 97 个演示模块全部可导入。"""
+"""E9a 导入矩阵：E10 后 94 个演示模块全部可导入。"""
 
 import importlib
 import pathlib

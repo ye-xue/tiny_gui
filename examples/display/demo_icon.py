@@ -5,7 +5,7 @@ Icon 图标组件功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import HBox, Icon, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Column, Icon, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.display.icons import Bell, Heart, Home, Mail, Search, Setting, Star, User
 
 
@@ -16,7 +16,7 @@ def _svg(d, **attrs):
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Icon 图标组件演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -24,7 +24,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="1  文本图标", font_size=18, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Icon(text="🏠", size=32, color=Color.from_hex("#1890ff")),
                     Icon(text="📅", size=32, color=Color.from_hex("#ff4d4f")),
@@ -42,7 +42,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="传入 SVG 字符串，自动解析 viewBox、path 及 stroke 属性", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Icon(svg=_svg("M12 2L2 22h20L12 2z"), size=32, color=Color.from_hex("#1890ff")),
                     Icon(svg=_svg("M4 6h16M4 12h16M4 18h16"), size=32, color=Color.from_hex("#ff4d4f")),
@@ -56,7 +56,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="447 个 Ant Design Outlined 图标，按类名直接导入使用", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Home(size=32, color=Color.from_hex("#1890ff")),
                     Search(size=32, color=Color.from_hex("#722ed1")),
@@ -72,7 +72,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="4  不同尺寸与颜色", font_size=18, strong=True),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Star(size=16, color=Color.from_hex("#faad14")),
                     Star(size=20, color=Color.from_hex("#faad14")),
@@ -85,7 +85,7 @@ def create_demo_window():
                 spacing=8,
             ),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Heart(size=28, color=Color.from_hex("#ff4d4f")),
                     Heart(size=28, color=Color.from_hex("#faad14")),
@@ -100,7 +100,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="SVG 中的 stroke-width/linecap/linejoin 自动解析", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Icon(
                         svg='<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',

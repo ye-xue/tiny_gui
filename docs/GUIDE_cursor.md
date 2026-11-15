@@ -125,7 +125,7 @@ def _handle_mouse_leave(self, event):
 ### 基础用法
 
 ```python
-from tiny_gui.ui import Button, Input, Window, VBox
+from tiny_gui.ui import Button, Input, Window, Column
 
 # 按钮自动显示手型光标（启用）或禁止光标（禁用）
 btn = Button(
@@ -141,7 +141,7 @@ window = Window(
     title="光标测试",
     width=400,
     height=300,
-    child=VBox(children=[btn, input_field])
+    child=Column(children=[btn, input_field])
 )
 
 window.run()

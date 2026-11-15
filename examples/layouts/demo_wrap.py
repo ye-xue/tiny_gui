@@ -15,6 +15,7 @@ Wrap 自动换行布局完整演示
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
+    Column,
     Container,
     Divider,
     Expanded,
@@ -22,7 +23,6 @@ from tiny_gui.ui import (
     ListView,
     SizedBox,
     Text,
-    VBox,
     Window,
     Wrap,
 )
@@ -42,7 +42,7 @@ def _make_tag(text: str, color: str):
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Wrap 自动换行布局完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -521,7 +521,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="run_alignment 控制多行/多列在交叉轴方向的对齐方式", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 spacing=10,
                 children=[
                     Text(text="RunAlignment.START（默认） — 行从顶部开始排列", font_size=12),
@@ -603,7 +603,7 @@ def create_demo_window():
                 border_radius=8,
                 border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
-                child=VBox(
+                child=Column(
                     children=[
                         Text(text="文章标题：Python GUI 框架开发实践", font_size=16, strong=True),
                         SizedBox(height=10),

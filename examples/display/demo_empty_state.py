@@ -8,12 +8,12 @@ Empty 空状态组件演示
 
 from tiny_gui.ui import (
     Button,
+    Column,
     Empty,
     ListView,
     SizedBox,
     Text,
     Tree,
-    VBox,
     Window,
 )
 
@@ -30,7 +30,7 @@ def create_demo_window():
         children=[Button(text="新建项目", type="primary", on_click=on_create)],
     )
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Empty 空状态演示", font_size=24, strong=True),
             SizedBox(height=5),

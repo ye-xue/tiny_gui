@@ -6,11 +6,11 @@ Badge 徽标组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Badge, Button, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Badge, Button, Column, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Badge 徽标组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -20,7 +20,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="在子组件右上角显示数字", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Badge(count=5, child=Button(type='primary', variant='filled', text="消息")),
                     SizedBox(width=30),
@@ -34,7 +34,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="超过 max 值显示为 max+", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Badge(count=100, overflow_count=99, child=Button(type='primary', variant='filled', text="邮件")),
                     SizedBox(width=30),
@@ -46,7 +46,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="dot=True 仅显示小红点，不显示数字", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Badge(dot=True, child=Button(type='primary', variant='text', text="首页")),
                     SizedBox(width=30),
@@ -60,7 +60,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="hidden=True 隐藏徽标", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Badge(count=5, child=Button(type='primary', variant='filled', text="显示")),
                     SizedBox(width=30),
@@ -72,7 +72,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="自定义徽标背景色", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Badge(count=5, color=Color.from_hex("#409EFF"), child=Button(type='primary', variant='filled', text="蓝色")),
                     SizedBox(width=30),
@@ -86,7 +86,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="无子组件时显示状态点 + 文本：success / processing / default / error / warning", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Badge(status="success", text="成功"),
                     SizedBox(width=24),

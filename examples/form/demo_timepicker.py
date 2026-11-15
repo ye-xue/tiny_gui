@@ -5,11 +5,11 @@ TimePicker 时间选择器组件完整功能演示
 展示时间列选择、12 小时制、步长、不同尺寸等效果
 """
 
-from tiny_gui.ui import ComponentSize, HBox, ListView, SizedBox, Text, TimePicker, VBox, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Row, SizedBox, Text, TimePicker, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="TimePicker 时间选择器组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -31,9 +31,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text='format="HH:mm" 显示时/分两列；format="hh:mm A" 显示 12 小时制 + AM/PM 列', color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
-                    HBox(
+                    Row(
                         children=[
                             Text(text="HH:mm:"),
                             SizedBox(width=10),
@@ -41,7 +41,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="hh:mm A:"),
                             SizedBox(width=10),
@@ -61,9 +61,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（height/font_size/列宽/行高）", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
-                    HBox(
+                    Row(
                         children=[
                             Text(text="Small:", font_size=12),
                             SizedBox(width=10),
@@ -71,7 +71,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="Medium:"),
                             SizedBox(width=10),
@@ -79,7 +79,7 @@ def create_demo_window():
                         ]
                     ),
                     SizedBox(height=10),
-                    HBox(
+                    Row(
                         children=[
                             Text(text="Large:"),
                             SizedBox(width=10),
@@ -93,7 +93,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="上班打卡 / 会议开始时间 / 提醒时间", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="上班时间：", font_size=14, strong=True),
                     SizedBox(height=8),
@@ -114,7 +114,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="disabled=True 禁用时间选择器，无法打开面板", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="禁用的时间选择器："),
                     SizedBox(height=8),

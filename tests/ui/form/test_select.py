@@ -3,12 +3,12 @@ from tiny_gui.core.events import EventType
 from tiny_gui.ui import (
     BoxConstraints,
     Button,
-    HBox,
+    Column,
     ListView,
     Padding,
+    Row,
     Select,
     SizedBox,
-    VBox,
     Window,
 )
 from tiny_gui.ui.form.select import SelectOption
@@ -696,7 +696,7 @@ class TestSelectAnchoredOverlay:
             title="T",
             width=400,
             height=300,
-            children=[VBox(children=[SizedBox(height=240), select])],
+            children=[Column(children=[SizedBox(height=240), select])],
         )
         self._open(headless_runner, window, select)
 
@@ -735,7 +735,7 @@ class TestSelectAnchoredOverlay:
             title="T",
             width=400,
             height=300,
-            children=[HBox(children=[select, SizedBox(width=100), button])],
+            children=[Row(children=[select, SizedBox(width=100), button])],
         )
         runner = self._open(headless_runner, window, select)
         assert select.dropdown_open is True

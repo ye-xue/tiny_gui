@@ -2,7 +2,7 @@
 
 > 配套规范：`AGENTS.md` §11「属性赋值规范」/ §12「Property 定义规范」/ §17「effective_xxx」。
 > 实现源码：`src/tiny_gui/ui/attributes.py`。
-> 0.13 组件公共参数（Form 栅格列、Table `row_selection`、Tabs `type`、Drawer `size` 等）
+> 组件公共参数（Form `label_width`、Table `row_selection`、Tabs `type`、Drawer `size` 等）
 > 见 [MIGRATION_0.13.md](MIGRATION_0.13.md)。
 
 ---

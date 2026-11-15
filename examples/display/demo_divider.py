@@ -6,12 +6,12 @@ Divider 分割线组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Divider, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Column, Divider, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import DividerOrientation
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Divider 分割线组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -49,13 +49,13 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="4  垂直分割线", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="orientation=VERTICAL 在 HBox 中使用", color="info", font_size=12),
+            Text(text="orientation=VERTICAL 在 Row 中使用", color="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=HBox(
+                child=Row(
                     children=[
                         Text(text="首页"),
                         Divider(orientation=DividerOrientation.VERTICAL),
@@ -76,9 +76,9 @@ def create_demo_window():
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=HBox(
+                child=Row(
                     children=[
-                        VBox(
+                        Column(
                             children=[
                                 Text(text="菜单项 1"),
                                 Text(text="菜单项 2"),
@@ -87,7 +87,7 @@ def create_demo_window():
                             spacing=6,
                         ),
                         Divider(orientation=DividerOrientation.VERTICAL, title="分割"),
-                        VBox(
+                        Column(
                             children=[
                                 Text(text="选项 A"),
                                 Text(text="选项 B"),
@@ -104,9 +104,9 @@ def create_demo_window():
                 padding=10,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                child=HBox(
+                child=Row(
                     children=[
-                        VBox(
+                        Column(
                             children=[
                                 Text(text="功能一"),
                                 Text(text="功能二"),
@@ -115,7 +115,7 @@ def create_demo_window():
                             spacing=6,
                         ),
                         Divider(orientation=DividerOrientation.VERTICAL, title="间隔", variant="dashed"),
-                        VBox(
+                        Column(
                             children=[
                                 Text(text="设置 1"),
                                 Text(text="设置 2"),

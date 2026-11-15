@@ -4,14 +4,14 @@ from typing import List, Optional, Union
 
 from ...theme import theme_manager
 from ..core import Component
-from ..layouts import VBox
+from ..layouts import Column
 from .icon import Icon
 from .text import Text
 
 _ICON_SIZE = 48
 
 
-class Empty(VBox):
+class Empty(Column):
     """居中的空状态提示，可放在 ListView / Tree / Container 中。
 
     用法::

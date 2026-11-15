@@ -5,11 +5,11 @@ Pagination 分页器组件完整功能演示
 展示页码导航、上一页/下一页、每页条数等效果
 """
 
-from tiny_gui.ui import ComponentSize, HBox, ListView, Pagination, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Pagination, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Pagination 分页器组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -43,7 +43,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（pagination_item_size/font_size）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="Small (size=small)"),
                     SizedBox(height=8),
@@ -78,7 +78,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="7  简洁模式 / 禁用", font_size=18, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Pagination(total=100, page_size=10, current=2, simple=True),
                     SizedBox(width=24),

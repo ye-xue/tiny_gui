@@ -25,20 +25,20 @@
 
 ```python
 from tiny_gui.core import Router, RouteConfig, RouteRecord
-from tiny_gui.ui import RouterView, Window, VBox, Text, Button
+from tiny_gui.ui import RouterView, Window, Column, Text, Button
 ```
 
 ### 最简示例
 
 ```python
 from tiny_gui.core import Router
-from tiny_gui.ui import RouterView, Window, VBox, Text, Button
+from tiny_gui.ui import RouterView, Window, Column, Text, Button
 
 # 1. 创建路由器
 router = Router()
 
 # 2. 定义页面组件
-class HomePage(VBox):
+class HomePage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
@@ -49,7 +49,7 @@ class HomePage(VBox):
             padding=40
         )
 
-class AboutPage(VBox):
+class AboutPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
@@ -140,7 +140,7 @@ router.add_route('/article/:category/:id', ArticlePage)
 ### 访问路由参数
 
 ```python
-class UserProfilePage(VBox):
+class UserProfilePage(Column):
     def __init__(self, id=None, **kwargs):
         self.user_id = id  # 从路由参数获取
         
@@ -182,7 +182,7 @@ router.push('/search', query={'q': 'python', 'page': '2'})
 ### 访问查询参数
 
 ```python
-class SearchPage(VBox):
+class SearchPage(Column):
     def __init__(self, **kwargs):
         # 从当前路由获取查询参数
         router = self.get_router()
@@ -361,10 +361,10 @@ window = Window(
 ### 与布局组件结合
 
 ```python
-from tiny_gui.ui import VBox, HBox, Container
+from tiny_gui.ui import Column, Row, Container
 
 # 带侧边栏的布局
-class AppLayout(VBox):
+class AppLayout(Column):
     def __init__(self, **kwargs):
         self.router_view = RouterView()
         
@@ -375,7 +375,7 @@ class AppLayout(VBox):
         
         super().__init__(
             children=[
-                HBox(
+                Row(
                     children=[
                         sidebar,
                         Expanded(child=self.router_view)
@@ -385,7 +385,7 @@ class AppLayout(VBox):
         )
     
     def create_sidebar(self):
-        return VBox(
+        return Column(
             children=[
                 Button(text="首页", on_click=lambda e=None: self.router.push('/home')),
                 Button(text="关于", on_click=lambda e=None: self.router.push('/about')),
@@ -398,7 +398,7 @@ class AppLayout(VBox):
 ### 生命周期管理
 
 ```python
-class PageWithLifecycle(VBox):
+class PageWithLifecycle(Column):
     def on_mount(self):
         """页面挂载时执行"""
         print("页面已加载")
@@ -460,14 +460,14 @@ router.add_route('/user/:id', UserPage, children=[
 ### 父页面中放置嵌套 RouterView
 
 ```python
-class UserPage(VBox):
+class UserPage(Column):
     def __init__(self, id=None, **kwargs):
         self._child_view = RouterView()  # 不需要传 router，自动继承
 
         super().__init__(
             children=[
                 Text(text=f"用户 {id}", font_size=24),
-                HBox(
+                Row(
                     children=[
                         Button(
                             text="Profile",
@@ -528,7 +528,7 @@ router_view = RouterView(default_route='/home')
 ### 404 页面
 
 ```python
-class NotFoundPage(VBox):
+class NotFoundPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
@@ -642,7 +642,7 @@ push('/user/1/profile')
               └─ layout:
                   ├─ 顶层 RouterView.layout(constraints)
                   │   └─ UserPage.layout(constraints)
-                  │       └─ VBox 布局子组件:
+                  │       └─ Column 布局子组件:
                   │           └─ 嵌套 RouterView.layout(constraints)
                   │               └─ _sync_record() → 创建 UserProfilePage（惰性）
                   └─ render:
@@ -799,7 +799,7 @@ router.add_route('/dashboard', lazy_load_dashboard)
 A: 通过注入的router实例获取：
 
 ```python
-class MyPage(VBox):
+class MyPage(Column):
     def __init__(self, **kwargs):
         router = self.get_router()
         current_route = router.get_current_route()
@@ -853,13 +853,13 @@ def async_auth_guard(to_route, from_route):
 
 ```python
 # ❌ 错误：RouterView 创建了但没有添加到 children
-class MyPage(VBox):
+class MyPage(Column):
     def __init__(self):
         self.nested_view = RouterView()  # 创建了但不在 children 中
         super().__init__(children=[...])
 
 # ✅ 正确：RouterView 作为子组件传入
-class MyPage(VBox):
+class MyPage(Column):
     def __init__(self):
         self.nested_view = RouterView()
         super().__init__(children=[..., self.nested_view])
@@ -882,12 +882,12 @@ RouterView 创建组件时，先尝试注入参数，失败后回退到无参构
 
 ```python
 # ✅ 推荐写法
-class MyPage(VBox):
+class MyPage(Column):
     def __init__(self, id=None, **kwargs):  # id 有默认值
         super().__init__(...)
 
 # ⚠ 风险写法
-class MyPage(VBox):
+class MyPage(Column):
     def __init__(self, id, **kwargs):  # id 无默认值，回退时 TypeError
         super().__init__(...)
 ```
@@ -934,12 +934,12 @@ theme_manager.current_theme.bg_elevated   # 浮层背景
 
 ```python
 # ❌ 旧方式：构造函数注入
-class MyPage(VBox):
+class MyPage(Column):
     def __init__(self, router=None, **kwargs):
         self.router = router
 
 # ✅ 推荐：按需获取
-class MyPage(VBox):
+class MyPage(Column):
     def on_button_click(self):
         router = self.get_router()
         if router:

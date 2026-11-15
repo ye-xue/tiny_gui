@@ -1,5 +1,5 @@
 from tiny_gui.ui import BoxConstraints, Checkbox, CheckboxGroup
-from tiny_gui.ui.layouts import VBox
+from tiny_gui.ui.layouts import Column
 
 
 class _FakeEvent:
@@ -24,7 +24,7 @@ class TestCheckboxGroup:
         assert g.value == ["a", "b"]
 
     def test_is_column(self):
-        assert isinstance(CheckboxGroup(), VBox)
+        assert isinstance(CheckboxGroup(), Column)
 
     def test_value_returns_copy(self):
         g = CheckboxGroup(value=["a"])

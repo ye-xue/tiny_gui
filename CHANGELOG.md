@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.14.0 - 2026-11-15
+
+> 布局词汇恢复 Flutter 语义（破坏性升级）。完整旧 → 新映射与搜索替换命令见
+> [docs/MIGRATION_0.14.md](docs/MIGRATION_0.14.md)。
+
+### 破坏性变更
+
+- **删除 AntD 栅格 / 布局**：`Col`、`Flex`、`Space`、`Layout` / `Header` / `Sider` / `Content` /
+  `Footer` 从公开面移除；对应模块 `grid.py` / `flex.py` / `space.py` / `layout.py` 删除。
+- **恢复 Flutter 命名**：`HBox` / `VBox` 改回 `Row` / `Column`；`tiny_gui` 与
+  `tiny_gui.ui` 均导出 `Column`，`Row` 恢复为 Flutter 水平布局（`spacing` /
+  `main_axis_align` / `cross_axis_align` / `main_axis_size`）。
+- **Form / FormItem 布局**：删除 `layout`（horizontal / inline）与 24 栅格 `label_col` /
+  `wrapper_col`；改为 `label_width` 固定标签宽度（None = label 在控件上方，数值 = label
+  在左侧、控件 `Expanded`）。`FormLayout` 枚举删除。
+- **FlexFit 命名**：`FlexFit.FILL`（`"fill"`）改为 `FlexFit.TIGHT`（`"tight"`），对齐
+  Flutter `FlexFit.tight`；`Expanded` / `Spacer` 行为不变。
+- **主题令牌**：删除 `grid_breakpoint_*`（`MediaQuery` 使用的 `breakpoint_*` 保留）。
+- **示例与测试**：删除 `demo_grid` / `demo_flex` / `demo_space_layout` 与
+  `test_grid` / `test_flex` / `test_space_layout`；`demo_hbox` / `demo_vbox`、
+  `test_hbox` / `test_vbox` 改名为 `demo_row` / `demo_column`、`test_row` / `test_column`。
+
+> 引擎不变：单趟约束布局、`set_bounds_internal`、逻辑像素与主题令牌契约保持原样。
+
 ## 0.13.0 - 2026-11-14
 
 > AntD 6 公共 API 收口（破坏性升级）。完整旧 → 新映射、载荷变化与搜索替换命令见

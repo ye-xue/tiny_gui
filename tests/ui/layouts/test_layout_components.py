@@ -1,11 +1,12 @@
 """
-测试布局组件：VBox, HBox, Stack, Positioned, Container, Center,
+测试布局组件：Column, Row, Stack, Positioned, Container, Center,
 Flexible, Expanded, Wrap, SizedBox, Spacer, ListView
 """
 
 from tiny_gui.ui import (
     BoxConstraints,
     Center,
+    Column,
     Component,
     Container,
     ContainerAlignment,
@@ -13,18 +14,17 @@ from tiny_gui.ui import (
     Expanded,
     FlexFit,
     Flexible,
-    HBox,
     ListView,
     MainAxisAlignment,
     MainAxisSize,
     Positioned,
+    Row,
     ScrollDirection,
     SizedBox,
     Spacer,
     Stack,
     StackAlignment,
     StackFit,
-    VBox,
     Wrap,
     WrapAlignment,
     WrapCrossAlignment,
@@ -54,25 +54,25 @@ class _FixedChild(Component):
 
 
 class _SizedFlex(Flexible):
-    """Flexible + FILL fit + 固定子组件，用于测试弹性分配"""
+    """Flexible + TIGHT fit + 固定子组件，用于测试弹性分配"""
 
     def __init__(self, child_w=50, child_h=50, flex=1):
-        super().__init__(child=_FixedChild(child_w, child_h), flex=flex, fit=FlexFit.FILL)
+        super().__init__(child=_FixedChild(child_w, child_h), flex=flex, fit=FlexFit.TIGHT)
 
 
 # ============================================================
-# VBox
+# Column
 # ============================================================
 class TestColumn:
     def test_empty(self):
-        col = VBox()
+        col = Column()
         w, h = col.layout(BoxConstraints.expand())
         assert w == 0
         assert h == 0
         assert len(col.children) == 0
 
     def test_single_child(self):
-        col = VBox(children=[_FixedChild(100, 50)])
+        col = Column(children=[_FixedChild(100, 50)])
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
         child = col.children[0]
         assert child.offset_x == col.padding
@@ -83,7 +83,7 @@ class TestColumn:
     def test_multiple_children_vertical_ordering(self):
         c1 = _FixedChild(100, 30, "c1")
         c2 = _FixedChild(80, 40, "c2")
-        col = VBox(
+        col = Column(
             children=[c1, c2],
             spacing=10,
             padding=0,
@@ -98,7 +98,7 @@ class TestColumn:
 
     def test_padding(self):
         c = _FixedChild(50, 30)
-        col = VBox(children=[c], padding=20, spacing=0)
+        col = Column(children=[c], padding=20, spacing=0)
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
         assert c.offset_x == 20
         assert c.offset_y == 20
@@ -106,37 +106,37 @@ class TestColumn:
 
     def test_main_axis_align_start(self):
         c = _FixedChild(100, 30)
-        col = VBox(children=[c], main_axis_align=MainAxisAlignment.START, main_axis_size=MainAxisSize.MAX, padding=0)
+        col = Column(children=[c], main_axis_align=MainAxisAlignment.START, main_axis_size=MainAxisSize.MAX, padding=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert c.offset_y == 0
 
     def test_main_axis_align_center(self):
         c = _FixedChild(100, 30)
-        col = VBox(children=[c], main_axis_align=MainAxisAlignment.CENTER, main_axis_size=MainAxisSize.MAX, padding=0)
+        col = Column(children=[c], main_axis_align=MainAxisAlignment.CENTER, main_axis_size=MainAxisSize.MAX, padding=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert c.offset_y == (200 - 30) // 2
 
     def test_main_axis_align_end(self):
         c = _FixedChild(100, 30)
-        col = VBox(children=[c], main_axis_align=MainAxisAlignment.END, main_axis_size=MainAxisSize.MAX, padding=0)
+        col = Column(children=[c], main_axis_align=MainAxisAlignment.END, main_axis_size=MainAxisSize.MAX, padding=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert c.offset_y == 200 - 30
 
     def test_cross_axis_align_start(self):
         c = _FixedChild(50, 30)
-        col = VBox(children=[c], cross_axis_align=CrossAxisAlignment.START, padding=0)
+        col = Column(children=[c], cross_axis_align=CrossAxisAlignment.START, padding=0)
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
         assert c.offset_x == 0
 
     def test_cross_axis_align_center(self):
         c = _FixedChild(50, 30)
-        col = VBox(children=[c], cross_axis_align=CrossAxisAlignment.CENTER, padding=0)
+        col = Column(children=[c], cross_axis_align=CrossAxisAlignment.CENTER, padding=0)
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
         assert c.offset_x == (w - 50) // 2
 
     def test_cross_axis_align_end(self):
         c = _FixedChild(50, 30)
-        col = VBox(children=[c], cross_axis_align=CrossAxisAlignment.END, padding=0)
+        col = Column(children=[c], cross_axis_align=CrossAxisAlignment.END, padding=0)
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
         assert c.offset_x == w - 50
 
@@ -145,7 +145,7 @@ class TestColumn:
         c2 = _FixedChild(100, 30)
         f1 = _SizedFlex(50, 20, flex=1)
         f2 = _SizedFlex(50, 20, flex=2)
-        col = VBox(children=[c1, f1, c2, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = Column(children=[c1, f1, c2, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         constraints = BoxConstraints(0, 500, 0, 300)
         col.layout(constraints)
 
@@ -162,17 +162,17 @@ class TestColumn:
 
 
 # ============================================================
-# HBox
+# Row
 # ============================================================
 class TestRow:
     def test_empty(self):
-        row = HBox()
+        row = Row()
         w, h = row.layout(BoxConstraints.expand())
         assert w == 0
         assert h == 0
 
     def test_single_child(self):
-        row = HBox(children=[_FixedChild(100, 50)])
+        row = Row(children=[_FixedChild(100, 50)])
         row.layout(BoxConstraints(0, 500, 0, 500))
         child = row.children[0]
         assert child.offset_x == row.padding
@@ -181,33 +181,33 @@ class TestRow:
     def test_multiple_children_horizontal_ordering(self):
         c1 = _FixedChild(30, 50, "c1")
         c2 = _FixedChild(40, 60, "c2")
-        row = HBox(children=[c1, c2], spacing=10, padding=0)
+        row = Row(children=[c1, c2], spacing=10, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_x == 0
         assert c2.offset_x == 30 + 10
 
     def test_padding(self):
         c = _FixedChild(50, 30)
-        row = HBox(children=[c], padding=20, spacing=0)
+        row = Row(children=[c], padding=20, spacing=0)
         row.layout(BoxConstraints(0, 500, 0, 500))
         assert c.offset_x == 20
         assert c.offset_y == 20
 
     def test_main_axis_align_center(self):
         c = _FixedChild(50, 30)
-        row = HBox(children=[c], main_axis_align=MainAxisAlignment.CENTER, main_axis_size=MainAxisSize.MAX, padding=0)
+        row = Row(children=[c], main_axis_align=MainAxisAlignment.CENTER, main_axis_size=MainAxisSize.MAX, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 100))
         assert c.offset_x == (500 - 50) // 2
 
     def test_main_axis_align_end(self):
         c = _FixedChild(50, 30)
-        row = HBox(children=[c], main_axis_align=MainAxisAlignment.END, main_axis_size=MainAxisSize.MAX, padding=0)
+        row = Row(children=[c], main_axis_align=MainAxisAlignment.END, main_axis_size=MainAxisSize.MAX, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 100))
         assert c.offset_x == 500 - 50
 
     def test_cross_axis_align_center(self):
         c = _FixedChild(50, 20)
-        row = HBox(children=[c], cross_axis_align=CrossAxisAlignment.CENTER, padding=0)
+        row = Row(children=[c], cross_axis_align=CrossAxisAlignment.CENTER, padding=0)
         row.layout(BoxConstraints(0, 500, 0, 100))
         max_h = max(c.height for c in row.children)
         assert c.offset_y == (max_h - 20) // 2
@@ -216,7 +216,7 @@ class TestRow:
         c1 = _FixedChild(30, 50)
         f1 = _SizedFlex(10, 50, flex=1)
         f2 = _SizedFlex(10, 50, flex=2)
-        row = HBox(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = Row(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         constraints = BoxConstraints(0, 300, 0, 100)
         row.layout(constraints)
         remaining = 300 - 30
@@ -228,7 +228,7 @@ class TestRow:
         assert f2_child.width == f2_expected or abs(f2_child.width - f2_expected) <= 1
 
     def test_enum_setters(self):
-        row = HBox()
+        row = Row()
         row.main_axis_align = "center"
         assert row.main_axis_align == MainAxisAlignment.CENTER
         row.main_axis_align = MainAxisAlignment.END
@@ -415,8 +415,8 @@ class TestFlexible:
 
     def test_fit_setter(self):
         f = Flexible()
-        f.fit = FlexFit.FILL
-        assert f.fit == FlexFit.FILL
+        f.fit = FlexFit.TIGHT
+        assert f.fit == FlexFit.TIGHT
         f.fit = "loose"
         assert f.fit == FlexFit.LOOSE
 
@@ -432,7 +432,7 @@ class TestFlexible:
         c1 = _FixedChild(100, 30)
         f1 = _SizedFlex(50, 20, flex=1)
         f2 = _SizedFlex(50, 20, flex=2)
-        col = VBox(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        col = Column(children=[c1, f1, f2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 300))
         remaining = 300 - 30
         f1_expected = remaining * 1 // 3
@@ -447,7 +447,7 @@ class TestExpanded:
     def test_is_flexible_subclass(self):
         e = Expanded()
         assert isinstance(e, Flexible)
-        assert e.fit == FlexFit.FILL
+        assert e.fit == FlexFit.TIGHT
 
     def test_flex_param(self):
         e = Expanded(flex=2)
@@ -456,7 +456,7 @@ class TestExpanded:
     def test_in_row_fills_remaining_space(self):
         c1 = _FixedChild(30, 50)
         e = Expanded(child=_FixedChild(10, 50), flex=1)
-        row = HBox(children=[c1, e], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
+        row = Row(children=[c1, e], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         e_child = e.children[0]
         assert e_child.width == 300 - 30

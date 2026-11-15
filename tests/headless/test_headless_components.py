@@ -7,7 +7,7 @@
 - ``Checkbox``：点击切换、``on_change`` 回调、半选态、禁用态、标签渲染
 - ``CheckboxGroup``：子项渲染、点击同步值列表、全选联动
 - ``Switch``：点击切换、``on_change`` 回调、标签渲染、禁用态
-- ``VBox`` / ``HBox``：多子组件组合渲染
+- ``Column`` / ``Row``：多子组件组合渲染
 - ``Container``：背景色与子组件组合
 
 这些测试不依赖真实窗口/OS，全部通过 ``HeadlessRunner`` 驱动，断言基于
@@ -20,14 +20,14 @@ from tiny_gui.ui import (
     Button,
     Checkbox,
     CheckboxGroup,
+    Column,
     Container,
-    HBox,
     Input,
     InputType,
+    Row,
     SizedBox,
     Switch,
     Text,
-    VBox,
     Window,
 )
 
@@ -515,7 +515,7 @@ class TestSwitchInteraction:
 
 class TestColumnLayout:
     def test_column_renders_all_children(self, headless_runner):
-        col = VBox(children=[Text("First"), Text("Second"), Text("Third")])
+        col = Column(children=[Text("First"), Text("Second"), Text("Third")])
         win = Window(title="T", width=400, height=300, child=col)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -527,7 +527,7 @@ class TestColumnLayout:
     def test_column_children_stacked_vertically(self, headless_runner):
         t1 = Text("A")
         t2 = Text("B")
-        col = VBox(children=[t1, t2])
+        col = Column(children=[t1, t2])
         win = Window(title="T", width=400, height=300, child=col)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -537,7 +537,7 @@ class TestColumnLayout:
 
 class TestRowLayout:
     def test_row_renders_all_children(self, headless_runner):
-        row = HBox(children=[Text("L"), Text("M"), Text("R")])
+        row = Row(children=[Text("L"), Text("M"), Text("R")])
         win = Window(title="T", width=400, height=300, child=row)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -549,7 +549,7 @@ class TestRowLayout:
     def test_row_children_arranged_horizontally(self, headless_runner):
         t1 = Text("A")
         t2 = Text("B")
-        row = HBox(children=[t1, t2])
+        row = Row(children=[t1, t2])
         win = Window(title="T", width=400, height=300, child=row)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -607,7 +607,7 @@ class TestCompositeFormScene:
         label = Text("Username:")
         inp = Input(placeholder="enter username")
         btn = Button("Submit", on_click=lambda e=None: None)
-        form = VBox(children=[label, inp, btn])
+        form = Column(children=[label, inp, btn])
         win = Window(title="T", width=400, height=300, child=form)
         runner = headless_runner(win)
         ctx = runner.pump_frame()
@@ -619,7 +619,7 @@ class TestCompositeFormScene:
     def test_clicking_button_in_form(self, headless_runner):
         clicks = []
         btn = Button("Save", on_click=lambda e=None: clicks.append(1))
-        form = VBox(children=[Text("Form"), Input(), btn])
+        form = Column(children=[Text("Form"), Input(), btn])
         win = Window(title="T", width=400, height=300, child=form)
         runner = headless_runner(win)
         runner.pump_frame()
@@ -632,7 +632,7 @@ class TestCompositeFormScene:
         cb_changes = []
         sw = Switch(on_change=lambda v: sw_changes.append(v))
         cb = Checkbox(text="opt", on_change=lambda v: cb_changes.append(v))
-        col = VBox(children=[sw, cb])
+        col = Column(children=[sw, cb])
         win = Window(title="T", width=400, height=300, child=col)
         runner = headless_runner(win)
         runner.pump_frame()

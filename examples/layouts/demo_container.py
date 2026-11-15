@@ -9,15 +9,15 @@ Container 通用容器组件完整功能演示
 from tiny_gui.core import Color
 from tiny_gui.ui import (
     Button,
+    Column,
     Container,
-    HBox,
     LinearGradient,
     ListView,
     Padding,
     RadialGradient,
+    Row,
     SizedBox,
     Text,
-    VBox,
     Window,
 )
 from tiny_gui.ui.core import BoxConstraints
@@ -25,7 +25,7 @@ from tiny_gui.ui.enums import ContainerAlignment
 
 
 def create_demo_window():
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Container 通用容器组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -35,7 +35,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 color 设置背景颜色", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Container(width=80, height=80, color=Color.from_hex("#409EFF"), border_radius=4),
                     SizedBox(width=10),
@@ -53,7 +53,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="border_color 和 border_width 控制边框", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Container(
                         width=100, height=80, color=Color.from_hex("#F0F0F0"), border_color=Color.from_hex("#409EFF"), border_width=2, border_radius=4
@@ -73,7 +73,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="border_radius 控制圆角大小", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Container(width=80, height=80, color=Color.from_hex("#409EFF"), border_radius=4),
                     SizedBox(width=15),
@@ -140,7 +140,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="alignment 控制子组件在容器中的位置", color="info", font_size=12),
             SizedBox(height=15),
-            VBox(
+            Column(
                 children=[
                     Text(text="ContainerAlignment.CENTER（居中）", font_size=12),
                     SizedBox(height=5),
@@ -191,7 +191,7 @@ def create_demo_window():
             Container(
                 color=Color.from_hex("#E6E8EB"),
                 border_radius=4,
-                child=VBox(
+                child=Column(
                     children=[
                         Text(text="margin=0（无外边距）", font_size=12),
                         SizedBox(height=5),
@@ -231,7 +231,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="width/height 设置容器的固定宽高", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Container(
                         width=100,
@@ -264,9 +264,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="LinearGradient 水平/垂直/多色/任意角度渐变，RadialGradient 径向渐变", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="LinearGradient(水平)", font_size=12),
                             SizedBox(height=5),
@@ -284,7 +284,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=15),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="LinearGradient(垂直)", font_size=12),
                             SizedBox(height=5),
@@ -302,7 +302,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=15),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="RadialGradient", font_size=12),
                             SizedBox(height=5),
@@ -322,9 +322,9 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="LinearGradient(多色)", font_size=12),
                             SizedBox(height=5),
@@ -346,7 +346,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=15),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="LinearGradient(45°斜向)", font_size=12),
                             SizedBox(height=5),
@@ -371,9 +371,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="constraints 添加额外的 BoxConstraints 限制容器尺寸", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="无约束（自适应子组件）", font_size=12),
                             SizedBox(height=5),
@@ -389,7 +389,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=15),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="constraints=BoxConstraints(max_width=150)", font_size=12),
                             SizedBox(height=5),
@@ -417,7 +417,7 @@ def create_demo_window():
             SizedBox(height=15),
             Text(text="作为间距使用", font_size=14, strong=True),
             SizedBox(height=8),
-            HBox(
+            Row(
                 children=[
                     Container(width=50, height=50, color=Color.from_hex("#409EFF"), border_radius=4),
                     SizedBox(width=30),
@@ -431,7 +431,7 @@ def create_demo_window():
             SizedBox(height=20),
             Text(text="包裹子组件并限制尺寸", font_size=14, strong=True),
             SizedBox(height=8),
-            HBox(
+            Row(
                 children=[
                     SizedBox(
                         width=120,
@@ -470,7 +470,7 @@ def create_demo_window():
             SizedBox(height=20),
             Text(text="约束 Button 尺寸", font_size=14, strong=True),
             SizedBox(height=8),
-            HBox(
+            Row(
                 children=[
                     SizedBox(width=200, height=48, child=Button(text="200x48 宽按钮")),
                     SizedBox(width=15),
@@ -482,7 +482,7 @@ def create_demo_window():
             SizedBox(height=20),
             Text(text="仅固定单边", font_size=14, strong=True),
             SizedBox(height=8),
-            VBox(
+            Column(
                 children=[
                     Text(text="仅固定宽度：SizedBox(width=300)"),
                     SizedBox(height=8),

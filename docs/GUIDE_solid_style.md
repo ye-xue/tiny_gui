@@ -50,10 +50,10 @@
 ## 快速开始
 
 ```python
-from tiny_gui import Button, HBox, Text, create_memo, create_signal, render
+from tiny_gui import Button, Row, Text, create_memo, create_signal, render
 
 
-class Counter(HBox):
+class Counter(Row):
     """组合组件：子类化现有 widget（标准复用方式），构造器只执行一次"""
 
     def __init__(self, label="计数", initial=0, **kwargs):
@@ -152,15 +152,15 @@ Text(text=create_memo(lambda: "✓" if is_selected(item_id) else ""))
 
 ## 组合与复用（类组件）
 
-widget（Button/Text/HBox 等 60+ 内建组件）保持**类实现**，等价于 Solid 的内建 HTML
+widget（Button/Text/Row 等 60+ 内建组件）保持**类实现**，等价于 Solid 的内建 HTML
 元素；组合与复用的标准答案是**子类化现有 widget**——构造器只执行一次（setup），
 数据变化经响应式属性绑定传播，子树不重建。
 
 ```python
-from tiny_gui import VBox, Text
+from tiny_gui import Column, Text
 
 
-class Card(VBox):
+class Card(Column):
     """组合组件：子类化现有 widget，构造器只执行一次"""
 
     def __init__(self, title, **kwargs):
@@ -197,7 +197,7 @@ Card(title="标题")
 
 ```python
 from tiny_gui import (
-    VBox, Provider, Text, create_context, create_memo, create_store, use_context,
+    Column, Provider, Text, create_context, create_memo, create_store, use_context,
 )
 
 ThemeContext = create_context("light", name="Theme")
@@ -224,7 +224,7 @@ theme_store, set_theme_store = create_store({"name": "light"})
 root = Provider(
     context=ThemeContext,
     value=theme_store,
-    child=lambda: VBox(children=[Header(), ...]),
+    child=lambda: Column(children=[Header(), ...]),
 )
 ```
 
@@ -283,11 +283,11 @@ raw = unwrap(todos)                            # 原始数据引用（序列化/
 ```python
 todos, set_todos = create_store([{"id": 1, "text": "学习", "done": False}])
 
-VBox(children=[
+Column(children=[
     For(
         each=todos,
         key=lambda item: item["id"],
-        builder=lambda item: HBox(children=[
+        builder=lambda item: Row(children=[
             Text(text=create_memo(lambda: f"{'✓' if item['done'] else '○'} {item['text']}")),
             Button(text="切换", on_click=lambda e=None: item.__setitem__("done", not item["done"])),
         ]),
@@ -373,7 +373,7 @@ Overlay(child=Modal(title="浮层"), layer="modal")
 |:---|:---|
 | **setter 更新函数** | Python setter 必须允许存可调用值本身，因此基于旧值的更新用显式 `set_count.update(fn)`（Solid 为 `setCount(fn)`） |
 | **`on` 双语义** | 模块级 `on(deps, fn)`（响应式依赖包装，收窄依赖 + 新旧值）与 `Component.on(event_type, cb)`（DOM 事件注册）**共存**：一个是模块函数、一个是组件方法。事件注册请用构造参数 `on_click=` 或 `Component.on()`；响应式监听用 `on()` |
-| **无 JSX** | Python 构造树即模板（`HBox(children=[...])`）；无需编译器 |
+| **无 JSX** | Python 构造树即模板（`Row(children=[...])`）；无需编译器 |
 | **无 SSR / hydration** | 桌面原生渲染，不做服务端渲染 |
 | **Store 代理** | 基于 Python `__getattr__` / `__getitem__` 实现；`store.keys` 等方法名会优先解析为方法（避免用同名 key） |
 | **Switch 重名** | 表单开关 `Switch` 在 `tiny_gui.ui`；控制流 `Switch` 在 `tiny_gui` 顶层 / `tiny_gui.ui.control_flow` |

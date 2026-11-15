@@ -5,14 +5,14 @@ Drawer 抽屉面板组件完整功能演示
 展示四个方向滑出、标题、自定义内容等效果
 """
 
-from tiny_gui.ui import Button, Drawer, HBox, ListView, SizedBox, Text, VBox, Window
+from tiny_gui.ui import Button, Column, Drawer, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import DrawerPlacement
 
 
 def create_demo_window():
     drawer_right = Drawer(
         title="右侧抽屉",
-        child=VBox(
+        child=Column(
             children=[
                 Text(text="这是右侧抽屉的内容区域"),
                 SizedBox(height=15),
@@ -30,7 +30,7 @@ def create_demo_window():
 
     drawer_left = Drawer(
         title="左侧抽屉",
-        child=VBox(
+        child=Column(
             children=[
                 Text(text="这是左侧抽屉的内容"),
                 SizedBox(height=15),
@@ -45,7 +45,7 @@ def create_demo_window():
 
     drawer_top = Drawer(
         title="顶部抽屉",
-        child=VBox(
+        child=Column(
             children=[
                 Text(text="这是顶部滑出的抽屉"),
                 SizedBox(height=15),
@@ -58,7 +58,7 @@ def create_demo_window():
 
     drawer_bottom = Drawer(
         title="底部抽屉",
-        child=VBox(
+        child=Column(
             children=[
                 Text(text="这是底部滑出的抽屉"),
                 SizedBox(height=15),
@@ -72,7 +72,7 @@ def create_demo_window():
     drawer_narrow = Drawer(
         title="窄抽屉",
         size=300,
-        child=VBox(
+        child=Column(
             children=[
                 Text(text="size=300 的抽屉"),
                 SizedBox(height=10),
@@ -100,7 +100,7 @@ def create_demo_window():
         service_holder["handle"] = window.drawer.open(
             title="命令式抽屉",
             placement="right",
-            child=VBox(
+            child=Column(
                 children=[
                     Text(text="window.drawer.open 打开的抽屉"),
                     SizedBox(height=15),
@@ -112,7 +112,7 @@ def create_demo_window():
             ),
         )
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Drawer 抽屉面板组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -122,7 +122,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 placement 控制滑出方向（left / right / top / bottom）", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(text="右侧抽屉", type="primary", on_click=lambda e: drawer_right.show()),
                     SizedBox(width=10),
@@ -138,7 +138,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 size 自定义：default / large / 像素值；支持 extra / footer", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(type='primary', variant='filled', text="窄抽屉 (size=300)", on_click=lambda e: drawer_narrow.show()),
                     SizedBox(width=10),

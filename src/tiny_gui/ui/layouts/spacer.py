@@ -1,7 +1,7 @@
 """
 Spacer 弹性间距组件（Flutter Spacer）
 
-在 HBox/VBox 中占据弹性空间，用于在组件之间创建可自动调整的间距。
+在 Row/Column 中占据弹性空间，用于在组件之间创建可自动调整的间距。
 """
 
 from typing import Tuple
@@ -15,8 +15,8 @@ from .flexible import Expanded
 class Spacer(Expanded):
     """弹性间距组件（Flutter Spacer）
 
-    在 HBox/VBox 中，按 flex 比例占据主轴方向的剩余空间。
-    继承自 Expanded（fit='fill'），相当于 Expanded(SizedBox()) 的便捷封装。
+    在 Row/Column 中，按 flex 比例占据主轴方向的剩余空间。
+    继承自 Expanded（fit='tight'），相当于 Expanded(SizedBox()) 的便捷封装。
     """
 
     # ── 声明式属性（reactive_attr）──

@@ -10,15 +10,15 @@ from tiny_gui import create_memo, create_signal
 from tiny_gui.core import Color
 from tiny_gui.ui import (
     Button,
+    Column,
     Container,
     DotLoading,
-    HBox,
     ListView,
+    Row,
     SimpleLoading,
     SizedBox,
     Spin,
     Text,
-    VBox,
     Window,
 )
 
@@ -64,7 +64,7 @@ def create_demo_window():
             window_loading.hide()
         _sync_loading_status()
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Spin 加载动画组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -74,9 +74,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="独立使用的加载动画", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="size=20", font_size=12),
                             SizedBox(height=5),
@@ -86,7 +86,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=30),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="size=30", font_size=12),
                             SizedBox(height=5),
@@ -96,7 +96,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=30),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="size=40", font_size=12),
                             SizedBox(height=5),
@@ -112,9 +112,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Spin 包裹按钮，loading 时显示遮罩", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="加载中状态：", font_size=12),
                             SizedBox(height=8),
@@ -126,7 +126,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=40),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="正常状态：", font_size=12),
                             SizedBox(height=8),
@@ -144,7 +144,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="通过 color 参数自定义动画颜色", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Spin(size=30, color=Color.from_hex("#409EFF")),
                     SizedBox(width=20),
@@ -160,9 +160,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="overlay_opacity 控制遮罩透明度", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="opacity=0.3", font_size=12),
                             SizedBox(height=5),
@@ -176,7 +176,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="opacity=0.5", font_size=12),
                             SizedBox(height=5),
@@ -190,7 +190,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="opacity=0.8", font_size=12),
                             SizedBox(height=5),
@@ -210,7 +210,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="点击按钮切换 loading，演示响应式数据绑定", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Spin(
                         child=Button(
@@ -219,7 +219,7 @@ def create_demo_window():
                         spinning=loading_signal,
                     ),
                     SizedBox(width=30),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="当前状态：", font_size=12),
                             SizedBox(height=4),
@@ -235,9 +235,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Spin / SimpleLoading / DotLoading 三种风格对比", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="Spin", font_size=14, strong=True),
                             SizedBox(height=4),
@@ -249,7 +249,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=40),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="SimpleLoading", font_size=14, strong=True),
                             SizedBox(height=4),
@@ -261,7 +261,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=40),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="DotLoading", font_size=14, strong=True),
                             SizedBox(height=4),
@@ -277,13 +277,13 @@ def create_demo_window():
             SizedBox(height=20),
             Text(text="不同颜色", font_size=14, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="Spin", font_size=12),
                             SizedBox(height=5),
-                            HBox(
+                            Row(
                                 children=[
                                     Spin(size=20, color=Color.from_hex("#409EFF")),
                                     SizedBox(width=8),
@@ -297,11 +297,11 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="SimpleLoading", font_size=12),
                             SizedBox(height=5),
-                            HBox(
+                            Row(
                                 children=[
                                     SimpleLoading(size=20, color=Color.from_hex("#409EFF")),
                                     SizedBox(width=8),
@@ -315,11 +315,11 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(width=20),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="DotLoading", font_size=12),
                             SizedBox(height=5),
-                            HBox(
+                            Row(
                                 children=[
                                     DotLoading(size=48, color=Color.from_hex("#409EFF")),
                                     SizedBox(width=8),
@@ -341,9 +341,9 @@ def create_demo_window():
             SizedBox(height=15),
             Text(text="SimpleLoading 包裹容器", font_size=14, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="加载中：", font_size=12),
                             SizedBox(height=8),
@@ -356,7 +356,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=40),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="正常状态：", font_size=12),
                             SizedBox(height=8),
@@ -369,7 +369,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=40),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="opacity=0.3：", font_size=12),
                             SizedBox(height=8),
@@ -387,9 +387,9 @@ def create_demo_window():
             SizedBox(height=20),
             Text(text="DotLoading 包裹按钮", font_size=14, strong=True),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
-                    VBox(
+                    Column(
                         children=[
                             Text(text="加载中：", font_size=12),
                             SizedBox(height=8),
@@ -403,7 +403,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=40),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="正常状态：", font_size=12),
                             SizedBox(height=8),
@@ -417,7 +417,7 @@ def create_demo_window():
                         spacing=0,
                     ),
                     SizedBox(width=40),
-                    VBox(
+                    Column(
                         children=[
                             Text(text="opacity=0.7：", font_size=12),
                             SizedBox(height=8),
@@ -440,7 +440,7 @@ def create_demo_window():
             SizedBox(height=8),
             Text(text="局部加载直接用上方 Spin / SimpleLoading / DotLoading；整窗遮罩用 window.loading", color="info", font_size=12),
             SizedBox(height=15),
-            HBox(
+            Row(
                 children=[
                     Button(
                         text="show 加载中…（阻塞 1.5s）",
@@ -454,7 +454,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            HBox(
+            Row(
                 children=[
                     Button(text="show 非阻塞（可点击底层）", on_click=lambda e: show_loading(blocking=False)),
                     SizedBox(width=10),

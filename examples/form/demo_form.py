@@ -8,16 +8,16 @@ Form 表单体系演示
 from tiny_gui import create_signal
 from tiny_gui.ui import (
     Button,
+    Column,
     DatePicker,
     Form,
     FormItem,
-    HBox,
     Input,
     ListView,
+    Row,
     Select,
     SizedBox,
     Text,
-    VBox,
     Window,
     use_form,
 )
@@ -92,7 +92,7 @@ def create_demo_window():
                 label="生日",
                 child=DatePicker(placeholder="选择日期"),
             ),
-            HBox(
+            Row(
                 children=[
                     Button(text="提交", type="primary", on_click=lambda e: login_form.submit()),
                     SizedBox(width=8),
@@ -106,9 +106,7 @@ def create_demo_window():
     )
 
     horizontal_form = Form(
-        layout="horizontal",
-        label_col=4,
-        wrapper_col=20,
+        label_width=96,
         initial_values={"name": "张三"},
         children=[
             FormItem(
@@ -132,7 +130,7 @@ def create_demo_window():
         ],
     )
 
-    content = VBox(
+    content = Column(
         children=[
             Text(text="Form 表单体系演示", font_size=24, strong=True),
             SizedBox(height=5),
@@ -142,7 +140,7 @@ def create_demo_window():
             SizedBox(height=12),
             login_form,
             SizedBox(height=36),
-            Text(text="2  水平布局（label_col / wrapper_col 栅格 + validate_status）", font_size=18, strong=True),
+            Text(text="2  水平布局（label_width 固定标签宽度 + validate_status）", font_size=18, strong=True),
             SizedBox(height=12),
             horizontal_form,
             SizedBox(height=36),
@@ -166,7 +164,7 @@ if __name__ == "__main__":
     print("=" * 70)
     print("演示内容：")
     print("  1. 垂直表单：必填 / 正则 / 长度 / 跨字段校验")
-    print("  2. 水平布局：label_col / wrapper_col 栅格与 validate_status")
+    print("  2. 水平布局：label_width 固定标签宽度与 validate_status")
     print("  3. 表单实例 API：值收集、reset_fields、submit 回调（在上方表单内演示）")
     print("=" * 70)
     create_demo_window().run()

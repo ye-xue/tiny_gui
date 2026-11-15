@@ -215,7 +215,7 @@ class Divider(Component):
                 # 有限交叉轴：撑满父容器（不超最大约束，不低于首选高度）
                 height = max(pref_h, constraints.max_height)
             else:
-                # 无界交叉轴（如 HBox 处于无界高度链路）：使用首选占位高度
+                # 无界交叉轴（如 Row 处于无界高度链路）：使用首选占位高度
                 height = pref_h
         # 出口统一 clamp 到约束范围（layout 返回值必须落在父约束内）
         self.width, self.height = constraints.constrain(width, height)

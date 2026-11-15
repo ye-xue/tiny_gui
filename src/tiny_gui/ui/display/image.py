@@ -14,7 +14,7 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ImageFit
-from ..layouts import HBox, VBox, Wrap
+from ..layouts import Column, Row, Wrap
 
 
 class Image(Component):
@@ -458,15 +458,15 @@ def _show_image_preview(window, sources: List[Union[str, bytes]], start_index: i
         variant="text",
         on_click=lambda e: handle_holder["handle"].close() if handle_holder.get("handle") else None,
     )
-    viewer = VBox(
+    viewer = Column(
         children=[
-            HBox(
+            Row(
                 children=[prev_btn, image, next_btn],
                 spacing=8,
                 main_axis_align="center",
                 cross_axis_align="center",
             ),
-            HBox(children=[counter, close_btn], spacing=16, main_axis_align="center"),
+            Row(children=[counter, close_btn], spacing=16, main_axis_align="center"),
         ],
         spacing=8,
         cross_axis_align="center",

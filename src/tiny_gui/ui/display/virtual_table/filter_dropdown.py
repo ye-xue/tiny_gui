@@ -13,7 +13,7 @@ from ....theme import theme_manager
 from ..._component_tokens import surface_colors
 from ...core import BoxConstraints, Component
 from ...form import Input
-from ...layouts import Container, HBox, ListView, SizedBox, VBox
+from ...layouts import Column, Container, ListView, Row, SizedBox
 from ...overlay.anchored_panel import AnchoredPanel
 from ..button import Button
 from ..text import Text
@@ -99,7 +99,7 @@ class FilterDropdown(AnchoredPanel):
                 [
                     SizedBox(width=self.WIDTH - 24, child=self._input),
                     SizedBox(height=4),
-                    HBox(
+                    Row(
                         children=[
                             Button(text="清除", size="small", on_click=self._clear),
                             SizedBox(width=8),
@@ -116,7 +116,7 @@ class FilterDropdown(AnchoredPanel):
             border_color=t.border_secondary,
             border_width=1,
             border_radius=t.border_radius,
-            child=VBox(spacing=4, children=rows),
+            child=Column(spacing=4, children=rows),
         )
 
     @staticmethod
@@ -141,7 +141,7 @@ class FilterDropdown(AnchoredPanel):
             border_radius=t.border_radius_sm,
             color=surface_colors(t).bg if selected else None,
             on_click=lambda event, opt=value: self._apply(opt),
-            child=HBox(
+            child=Row(
                 children=[
                     SizedBox(
                         width=18,

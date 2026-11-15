@@ -4,7 +4,7 @@
 （或点击「退出应用」）时 App 退出并释放进程级资源。
 """
 
-from tiny_gui import App, Button, HBox, Text, VBox, create_memo, create_signal
+from tiny_gui import App, Button, Column, Row, Text, create_memo, create_signal
 
 
 def create_multi_window_app() -> App:
@@ -27,17 +27,17 @@ def create_multi_window_app() -> App:
             title=title,
             width=360,
             height=240,
-            child=VBox(
+            child=Column(
                 children=[
                     Text(text="多窗口共享同一个 App.event_loop"),
                     Text(text=create_memo(lambda: f"共享计数：{count()}")),
-                    HBox(
+                    Row(
                         children=[
                             Button(text="-1", on_click=lambda e: set_count.update(lambda c: c - 1)),
                             Button(text="+1", on_click=lambda e: set_count.update(lambda c: c + 1)),
                         ]
                     ),
-                    HBox(
+                    Row(
                         children=[
                             Button(text="打开新窗口", on_click=open_new_window),
                             Button(text="关闭本窗口", on_click=close_self),

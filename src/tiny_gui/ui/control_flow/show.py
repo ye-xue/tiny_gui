@@ -26,7 +26,7 @@ class Show(_SingleChildControlFlow):
 
     builder / fallback 只返回**单个 Component**——Show 是控制流组件，
     不承担布局职责，layout 直接把父约束透传给子组件。若需条件性显示多个
-    子组件，请用 VBox/HBox 包裹后返回。
+    子组件，请用 Column/Row 包裹后返回。
 
     支持两种用法：
     1. 普通布尔值：Show(when=True, builder=lambda: Text(...))
@@ -55,10 +55,10 @@ class Show(_SingleChildControlFlow):
             builder=lambda u: Text(text=f"你好，{u['name']}"),
         )
 
-        # 多个子组件：用 VBox 包裹
+        # 多个子组件：用 Column 包裹
         Show(
             when=show_details,
-            builder=lambda: VBox(
+            builder=lambda: Column(
                 children=[
                     Text(text="第一条"),
                     Text(text="第二条"),
@@ -187,7 +187,7 @@ class Show(_SingleChildControlFlow):
                      接收 when 的当前值。条件为真时调用以生成**单个**子组件。
                      builder 闭包内捕获的 Signal getter 每次调用都会重新求值，
                      因此响应式天然生效，无需 deepcopy 与重绑。
-                     若需多个子组件，请在 builder 内用 VBox/HBox 包裹。
+                     若需多个子组件，请在 builder 内用 Column/Row 包裹。
             fallback: 条件为假时构造占位子组件的无参函数（默认 None = 整体隐藏）。
             keyed: True 时 builder 接收 when 的当前值，且 when 值变化（即使
                    仍为真值）也会重建子组件（Solid keyed Show 语义）。
