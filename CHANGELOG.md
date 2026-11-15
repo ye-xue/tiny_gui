@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.16.0 - 2026-11-15
+
+> DatePicker / TimePicker 视觉对齐 antd，DateTimePicker 并入 DatePicker（破坏性升级）。
+> 完整旧 → 新映射与搜索替换命令见 [docs/MIGRATION_0.16.md](docs/MIGRATION_0.16.md)。
+
+### 破坏性变更
+
+- **删除 DateTimePicker**：改用 `DatePicker(show_time=True)`（默认格式 `YYYY-MM-DD HH:mm:ss`，
+  支持 `hour_step` / `minute_step` / `second_step` / `show_now` / `need_confirm`）。
+- **Calendar 面板重做**：276 宽（7×36 内容 + 12 左右内边距）、24×24 / 4px 圆角格子、
+  14px 字号、周一开头、相邻月日期可见可选；header 年/月按钮支持 date / month / year 视图切换。
+- **TimePanel 固定 antd 尺寸与列样式**：列宽 56、行高 28、列高 224（8 行）；输入框
+  `size` 不再影响面板尺寸。列内 8px 滚动条（`colorTextTertiary` 色）、非首列 1px 分隔线、
+  选中项顶端对齐 + 末尾补白（末尾值也能滚到列顶）、点选后 0.15s 平滑滚动到列顶、
+  40×28 / 4px 圆角高亮（左右各 4px 留白）、列顶/列底滚动指示三角。
+- **metrics 覆盖 key 变更**：`"Picker"` 仅保留触发器 `height` / `font_size` / `padding_x` /
+  `padding_y`；面板尺寸改用 `"Calendar"` / `"TimePanel"` schema（`date_panel_metrics` /
+  `time_panel_metrics`）。
+- **默认占位符**：DatePicker `"请选择日期"`、TimePicker `"请选择时间"`。
+- **TimePicker 默认新增 footer**：`show_now=True` 显示“此刻”；`need_confirm=True` 时显示
+  “确定”并延迟提交（默认仍为点选即提交）。
+
+### 新增 / 调整
+
+- **DatePicker**：新增 `show_time`（日期时间面板 = 月历 + 时间列）、`show_today`、`show_now`、
+  `need_confirm`（None 时 show_time=True 默认需确认）；footer“今天/此刻 + 确定”。
+- **TimePicker**：新增 `need_confirm` / `show_now`；共享 `PickerFooter` / `PickerPanel`。
+- **触发器对齐 antd**：圆角 6、水平内边距 11（small 7）、聚焦 2px 半透明光晕、后缀图标 hover
+  变三级文字色、清空按钮改为实心圆叉；面板 8px 圆角 + `shadow_secondary_*` 阴影 +
+  0.2s 淡入 / 淡出收起（淡出结束后才出层，淡出期间不可交互）。
+- **Calendar / TimePanel** 公开组件同步新视觉；RangePicker 面板圆角 / 阴影 / 触发器圆角同步。
+- 示例：删除 `demo_datetimepicker.py`，`demo_datepicker.py` / `demo_timepicker.py` /
+  `demo_complete.py` 更新；示例冒烟清单同步（104 个模块 / 97 个窗口演示 / 96 个点击演示）。
+
 ## 0.15.0 - 2026-11-15
 
 > 组件库缺口补齐（全部为新增能力，无破坏性变更）。范围：S 档 6 项 + A 档 5 项。

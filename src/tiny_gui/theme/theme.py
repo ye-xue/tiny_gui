@@ -349,6 +349,10 @@ class Theme:
         self.shadow_light_blur = 4
         self.shadow_medium_blur = 8
         self.shadow_heavy_blur = 16
+        # 浮层次级阴影（antd boxShadowSecondary 的单层近似）
+        self.shadow_secondary_color = alpha(seeds.color_text_base, 0.10)
+        self.shadow_secondary_offset_y = 6
+        self.shadow_secondary_blur = 16
 
         # === 间距 token（全局 spacing scale；组件专属间距走 ui/_metrics.py）===
         self.spacing_xxs = seeds.spacing_unit

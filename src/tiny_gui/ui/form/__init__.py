@@ -8,7 +8,6 @@ from ._time_panel import TimePanel
 from .cascader import Cascader, CascaderOption
 from .checkbox import Checkbox, CheckboxGroup
 from .datepicker import DatePicker
-from .datetimepicker import DateTimePicker
 from .form import Form, FormInstance, FormItem, use_form
 from .form_list import FormList, FormListField, FormListFields, FormListOperations
 from .input import Input
@@ -51,7 +50,6 @@ __all__ = [
     "SegmentedOption",
     "DatePicker",
     "RangePicker",
-    "DateTimePicker",
     "TimePicker",
     "Calendar",
     "TimePanel",

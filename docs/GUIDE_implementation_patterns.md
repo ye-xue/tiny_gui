@@ -1124,7 +1124,7 @@ rel_x = event.mouse.x - self.offset_x
 | 参数 | 适用组件 | 统一规范 |
 | :--- | :--- | :--- |
 | `type` | Button, Text, Tag | 领域枚举（`ButtonType` / `TextType` / `TagVariant`），`Union[枚举, str]`，`self._type = self.convert_enum(type, 对应枚举)` |
-| `size` | Button, Text, Tag, Avatar, Checkbox, Radio, Switch, Select, Slider, Rate, Progress, Tabs, Input, Pagination, DatePicker/TimePicker/DateTimePicker | `Union[ComponentSize, str]`，`self._size = self.convert_enum(size, ComponentSize)` |
+| `size` | Button, Text, Tag, Avatar, Checkbox, Radio, Switch, Select, Slider, Rate, Progress, Tabs, Input, Pagination, DatePicker/TimePicker | `Union[ComponentSize, str]`，`self._size = self.convert_enum(size, ComponentSize)` |
 | `color` | Badge, Avatar, Button, Checkbox, Radio, Select, Slider, Progress, Tag, Text, Alert, Tabs | 主色，`None` 时从 `type` 或主题 token 推导（统一走 `ui/_semantic_colors.resolve_color`） |
 | `font_size` | Button, Text, Input, Tag, Avatar, Checkbox, Radio | `None` 时从共享 metrics（`ui/_metrics.py`）取 |
 | `border_radius` | Button, Input, Card, Tag | `None` 时从主题 token 取 |
@@ -2387,7 +2387,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 
 | 组件 | 0.13 新增 |
 |:---|:---|
-| DatePicker / TimePicker / DateTimePicker | `allow_clear=True`（有值 hover / 展开显示清空；清空写回 `""`） |
+| DatePicker / TimePicker | `allow_clear=True`（有值 hover / 展开显示清空；清空写回 `""`） |
 | Tooltip / Popover | `trigger` 支持单值或序列（hover / click / focus 任意组合） |
 | Notification 服务 | `success` / `info` / `warning` / `error` severity 方法（与 `open` 共用策略） |
 | Upload | `file_list` / `accept` / `before_upload` / `max_count` / `show_upload_list` |
@@ -2520,7 +2520,8 @@ def effective_height(self) -> int:
 | `text_metrics` | Text | `font_size` |
 | `tag_metrics` | Tag | `height` / `font_size` / `padding_x` |
 | `select_metrics` | Select | `height` / `font_size` / `item_height` |
-| `picker_metrics` | DatePicker / TimePicker / DateTimePicker | `height` / `font_size` / `option_height` / `column_width` |
+| `picker_metrics` | DatePicker / TimePicker（触发器） | `height` / `font_size` / `padding_x` / `padding_y` |
+| `date_panel_metrics` / `time_panel_metrics` | Calendar / TimePanel | `width` / `cell_*` / `item_height` / `column_*`（antd 固定值） |
 | `checkbox_metrics` / `radio_metrics` | Checkbox / Radio（含 Group 继承） | `box_size` 或 `dot_size` + `font_size` |
 | `switch_metrics` | Switch | `width` / `height` / `thumb_size` / `font_size` |
 | `slider_metrics` | Slider | `thumb_size` / `track_height` |
@@ -2573,7 +2574,8 @@ Theme 只保留跨组件 Alias（`height_*` / `font_size_*` / `control_padding_*
 | Switch | width 32/44/56，height 16/22/28，thumb 12/18/24 | `{"Switch": {"width"/"height"/"thumb_size": ...}}` |
 | Avatar（`size: int` 为具体值） | 24/40/56 | `{"Avatar": {"size": ...}}` |
 | Pagination | btn_size 24/32/40 | `{"Pagination": {"btn_size": ...}}` |
-| Select / Picker | item/option_height 24/32/40，column_width 48/56/64 | `{"Select"/"Picker": {...}}` |
+| Select / Picker | item_height 24/32/40（Picker 触发器无面板档位） | `{"Select"/"DatePicker": {...}}` |
+| Calendar / TimePanel | 面板尺寸固定对齐 antd（276 宽 / 24×24 格子 / 56×28 时间列） | `{"Calendar"/"TimePanel": {...}}` |
 | Rate | star 16/20/24，gap 4/8/12 | `{"Rate": {"star_size"/"gap": ...}}` |
 | Slider | rail 3/4/6，handle 12/14/16 | `{"Slider": {"track_height"/"thumb_size": ...}}` |
 | Progress | bar 6/8/12，circle 80/120/160 | `{"Progress": {"bar_height"/"circle_size": ...}}` |
@@ -2617,7 +2619,7 @@ size 档位默认值（ui/_metrics.py 的 schema 常量）
 - **Checkbox 继承链**：自身 size > CheckboxGroup 组级 size > DEFAULT 档；具体值仍优先。
 - 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox/CheckboxGroup、
   Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination、
-  DatePicker/TimePicker/DateTimePicker。
+  DatePicker/TimePicker。
 
 ---
 
@@ -2716,6 +2718,24 @@ logging.warning("something happened")
 - 动画（Skeleton `active`、Segmented 滑块）用 `AnimationController` 并在动画 listener 中
   `request_repaint()`；倒计时（StatisticCountdown）走 `timer_manager`，不占用动画帧循环。
 
+## 28. 0.16 选择器 antd 对齐要点
+
+- **DateTimePicker 已并入 `DatePicker(show_time=True)`**：面板 = Calendar + TimePanel + Footer；
+  `need_confirm` 默认跟随 `show_time`（True = 点“确定”提交），`need_confirm=False` 时点选即时提交。
+- **面板视觉**：`Calendar` 276 宽（7×36 内容 + 左右 12 内边距）、24×24 / 4px 圆角格子、
+  周一起始、相邻月日期可见；`TimePanel` 56×28 时间列 / 224 高（8px 滚动条、列间 1px
+  分隔线、选中项顶端对齐 + 末尾补白、点选后平滑滚动到列顶、40×28 圆角高亮）；面板 8px 圆角 +
+  `shadow_secondary_*` 浮层阴影；`_PickerOverlay` 用 0.2s 透明度动画淡入 / 淡出，
+  淡出结束后才从宿主 release；header 年/月按钮切换 date / month / year 视图。
+- **触发器**：圆角 `theme.border_radius`（6）、水平内边距 11、聚焦 2px 半透明光晕
+  （`primary/error/warning.with_alpha(...)`），后缀图标 hover 变三级文字色。
+- **尺寸来源**：触发器走 `picker_metrics`；面板走 `date_panel_metrics()` /
+  `time_panel_metrics()`（antd 固定值，不随输入框 size 变化）。旧的
+  `Picker.option_height` / `column_width` 覆盖 key 已删除，改用 `TimePanel.item_height` /
+  `column_width` 等面板 schema。
+- **Footer**：`PickerFooter` 统一绘制顶部 1px 分隔线 + “今天/此刻”链接 + “确定”小按钮；
+  无内容时不创建（`show_today=False` 或 `show_now=False` 且无需确认时面板无 footer）。
+
 ---
 
-**最后校验：** 2026-11-15（tiny_gui 0.15.0）
+**最后校验：** 2026-11-15（tiny_gui 0.16.0）

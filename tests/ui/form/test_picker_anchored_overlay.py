@@ -1,7 +1,28 @@
 """Picker 锚定浮层回归（T2.4）：面板尺寸 / resize / 边缘翻转 / 外点关闭。"""
 
+import time
+
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import Container, Padding, TimePicker, Window
+
+
+def _wait_until(runner, predicate, timeout: float = 2.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        runner.pump_frame()
+        if predicate():
+            return True
+        time.sleep(0.016)
+    return predicate()
+
+
+def _settle_open(runner, picker, timeout: float = 2.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        runner.pump_frame()
+        if not picker._overlay._anim_ctrl.is_animation_active():
+            return
+        time.sleep(0.016)
 
 
 def _open(headless_runner, window, picker):
@@ -35,20 +56,20 @@ class TestPickerAnchoredOverlay:
 
     def test_resize_repositions_and_flips_panel(self, headless_runner):
         picker = TimePicker(value="08:00:30", format="HH:mm")
-        holder = Padding(padding=(20, 200, 0, 0), child=picker)
-        window = Window(title="picker", width=500, height=450, children=[holder])
+        holder = Padding(padding=(20, 300, 0, 0), child=picker)
+        window = Window(title="picker", width=500, height=700, children=[holder])
         runner = _open(headless_runner, window, picker)
 
         panel = picker._panel
         overlay = picker._overlay
-        assert overlay.offset_y == 200 + picker.effective_height + picker.GAP
+        assert overlay.offset_y == 300 + picker.effective_height + picker.GAP
 
         # 下方空间不足、上方足够 → 翻转到触发器上方
-        runner.resize(500, 400)
+        runner.resize(500, 500)
         runner.pump_frame()
 
         assert picker.panel_visible is True
-        assert overlay.offset_y + overlay.height <= 200
+        assert overlay.offset_y + overlay.height <= 300
         assert overlay.offset_x == 20
         assert panel.height == overlay.height
 
@@ -89,6 +110,7 @@ class TestPickerAnchoredOverlay:
         content.on(EventType.MOUSE_DOWN, lambda event: content_downs.append("down"))
         window = Window(title="picker", width=500, height=400, children=[content, picker])
         runner = _open(headless_runner, window, picker)
+        _settle_open(runner, picker)
 
         assert picker.panel_visible is True
         runner.dispatch_mouse(EventType.MOUSE_DOWN, 490, 390)
@@ -96,7 +118,9 @@ class TestPickerAnchoredOverlay:
         assert picker.panel_visible is False
         # 默认放行：关闭面板的同一击继续落到下层内容
         assert content_downs == ["down"]
-        runner.pump_frame()
+        # 淡出动画期间浮层仍在层内（视觉保留），结束后才 release
+        assert picker._overlay.is_closing is True
+        assert _wait_until(runner, lambda: not picker._overlay.visible)
         assert picker._overlay.visible is False
 
     def test_click_inside_panel_does_not_close(self, headless_runner):

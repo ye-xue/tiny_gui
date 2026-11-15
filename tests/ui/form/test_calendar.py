@@ -96,6 +96,56 @@ def test_theme_switch_keeps_calendar_usable(headless_runner):
     try:
         runner.pump_frame()
         assert calendar.value == date(2024, 6, 15)
-        assert calendar._title.font_size == theme_manager.current_theme.font_size_lg
+        assert calendar._title_year_label.font_size == theme_manager.current_theme.font_size_base
     finally:
         theme_manager.set_theme(original)
+
+
+def test_week_starts_monday_and_shows_adjacent_dates():
+    calendar = Calendar(year=2024, month=6)
+    assert calendar._weekday_labels[0].text == "一"
+    assert calendar._cell_dates[0] == date(2024, 5, 27)
+    assert calendar._cell_index[date(2024, 6, 1)] == 5
+    assert calendar._cell_dates[-1] == date(2024, 7, 7)
+
+
+def test_click_adjacent_date_selects_and_switches_month(headless_runner):
+    changes = []
+    calendar = Calendar(value=date(2024, 6, 15), on_change=changes.append)
+    window = Window(title="T", width=400, height=400, child=calendar)
+    runner = headless_runner(window)
+    runner.pump_frame()
+
+    x, y = _cell_center(calendar, date(2024, 7, 3))
+    runner.dispatch_mouse(EventType.MOUSE_DOWN, x, y)
+
+    assert changes == [date(2024, 7, 3)]
+    assert calendar.value == date(2024, 7, 3)
+    assert (calendar.view_year, calendar.view_month) == (2024, 7)
+
+
+def test_month_and_year_views_switch(headless_runner):
+    calendar = Calendar(value=date(2024, 6, 15))
+    window = Window(title="T", width=400, height=400, child=calendar)
+    runner = headless_runner(window)
+    runner.pump_frame()
+
+    calendar.set_view_mode("month")
+    runner.pump_frame()
+    assert calendar.view_mode == "month"
+    assert all(cell.visible for cell in calendar._month_cells)
+    assert not calendar._cells[0].visible
+
+    calendar._handle_month_click(7)  # 8 月
+    runner.pump_frame()
+    assert calendar.view_mode == "date"
+    assert calendar.view_month == 8
+    assert calendar.value == date(2024, 6, 15)
+
+    calendar.set_view_mode("year")
+    runner.pump_frame()
+    assert calendar.view_mode == "year"
+    calendar._handle_year_click(7)  # 2020 + 7
+    runner.pump_frame()
+    assert calendar.view_mode == "date"
+    assert calendar.view_year == 2027

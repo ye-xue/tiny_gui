@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-15（tiny_gui 0.15.0；组件库缺口补齐：Skeleton / Descriptions / Statistic / Result / Segmented / Popconfirm / Cascader / TreeSelect / Form.List / 树形表格 / compact 主题）
+> 最后校验：2026-11-15（tiny_gui 0.16.0；DatePicker / TimePicker 视觉对齐 antd，DateTimePicker 并入 DatePicker(show_time=True)）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -333,7 +333,7 @@ AnimationController.forward() → AnimationManager.register()
 - 属性 setter 驱动的动画（`AnimatedProps` / `Collapse` 等）不受此约束：子组件 setter 已自动失效。
 - 时序保证（无自激循环）：TRANSIENT 阶段 `_painting=True` → `request_repaint_from` 只 `mark_layer_dirty` + `_pending_repaint=True`，不立即 invalidate；下一帧仍由 WM_TIMER 单通道驱动。
 - 淡出收尾帧：最后一帧 `visible` 已转 False，但 `paint_layers` 对「隐藏但 `should_paint_layer` 为真」的浮层组仍绘制一次——这是清空表面、避免残影的收尾帧，不能跳过。
-- 已接入：`Spin` / `SimpleLoading` / `DotLoading`、`Progress`（indeterminate）、`Message` 入场、`_AnimatedOverlayBase`（ModalMask/Modal/Drawer）、`Scrollbar` 自动隐藏淡出。
+- 已接入：`Spin` / `SimpleLoading` / `DotLoading`、`Progress`（indeterminate）、`Message` 入场、`_AnimatedOverlayBase`（ModalMask/Modal/Drawer）、`Scrollbar` 自动隐藏淡出、`_PickerOverlay`（选择器面板淡入/淡出）。
 
 > 分层渲染与脏区细节见 [GUIDE_rendering.md](docs/GUIDE_rendering.md)；动画教程见 [GUIDE_animation.md](docs/GUIDE_animation.md)。
 
@@ -455,7 +455,7 @@ dialog.show()                               # adopt 后 parent=modal 层，logic
 - 构造器参数顺序：基类参数（`key`/`id`）→ 通用参数（`text`/`type`/`size`）→ 样式覆盖 → 私有 → 行为 → 子组件（`child`/`children`/`items` 最后）。
 - 样式参数默认值一律 `None`，由 property 从主题 token / 共享 metrics 取；禁止硬编码。
 - `disabled` 用基类属性（默认 `False`），`enabled` 是只读取反查询；子类不重复定义 `_disabled`/`_enabled`；同理不重复定义 `visible`。
-- **表单绑定值命名**：任意值绑定统一 `value`（`Input` / `Select` / `CheckboxGroup` / `RadioGroup` / `Slider` / `Rate` / `DatePicker` / `TimePicker` / `DateTimePicker`）；布尔勾选状态统一 `checked`（`Checkbox` / `Radio` / `Switch`）；纯展示文本用 `text`（`Text` / `Button` / `Tag` 等）。明确语义的子集参数可自描述命名（`Transfer.target_keys` / `Progress.percent` / `Badge.count` / 表格 `data_source`），但不得为同一语义另造 `text`/`value` 混用名。
+- **表单绑定值命名**：任意值绑定统一 `value`（`Input` / `Select` / `CheckboxGroup` / `RadioGroup` / `Slider` / `Rate` / `DatePicker` / `TimePicker`）；布尔勾选状态统一 `checked`（`Checkbox` / `Radio` / `Switch`）；纯展示文本用 `text`（`Text` / `Button` / `Tag` 等）。明确语义的子集参数可自描述命名（`Transfer.target_keys` / `Progress.percent` / `Badge.count` / 表格 `data_source`），但不得为同一语义另造 `text`/`value` 混用名。
 
 > 三层参数完整表、`Button` 构造器示例见
 > [GUIDE_implementation_patterns.md §10](docs/GUIDE_implementation_patterns.md#10-参数三层定义示例)。
@@ -959,7 +959,7 @@ from tiny_gui.ui import ComponentSize, DividerOrientation, ButtonType   # 已 re
 - `size` 生效优先级：具体值参数 → 组件覆盖 → `size` 档位 / 组件 schema 默认（`control_metrics` / `tag_metrics` / 标量 metrics）。
 - 具体值参数与基类冲突时用 `preferred_height` 通道，**禁止**定义 `height` property。
 - Radio / Checkbox 继承链：自身 size > Group 组级 size > MEDIUM 档；具体值仍优先于档位。
-- 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox/CheckboxGroup、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination、DatePicker/TimePicker/DateTimePicker。
+- 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox/CheckboxGroup、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination、DatePicker/TimePicker。
 
 > 全部枚举一览、控件三档映射值、token 家族与 `metrics` 函数表见
 > [GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md#enum-全量与尺寸语义色解析)。
@@ -1035,11 +1035,11 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误（253 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 7918 passed, 22 skipped（约 79s） | headless 默认（2026-11-15，0.15.0 组件补齐，含示例冒烟矩阵与 `test_antd_api_surface(_015).py`）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `pytest` | 7930 passed, 22 skipped（约 89s） | headless 默认（2026-11-15，0.16.0 选择器对齐，含示例冒烟矩阵与 `test_antd_api_surface(_015).py`）；`windows_gui` 真实后端 11 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
-- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：105 个模块导入、98 个窗口型演示 headless 构建、97 个演示逐按钮点击（`demo_click_smoke` 标记）。
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：104 个模块导入、97 个窗口型演示 headless 构建、96 个演示逐按钮点击（`demo_click_smoke` 标记）。
 - 新增/删除演示必须同步 `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 会校验清单与磁盘一致）。
 - 窗口型演示需提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在 `main()` 中内联构造。
 - 按钮点击会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到 `CLICK_EXCLUDED_DEMOS`。
@@ -1097,6 +1097,7 @@ uv run pytest
 | [docs/MIGRATION_0.12.md](docs/MIGRATION_0.12.md) | 0.11 → 0.12 布局词汇收敛（Row/Column → HBox/VBox、Row/Col 栅格） |
 | [docs/MIGRATION_0.13.md](docs/MIGRATION_0.13.md) | 0.12 → 0.13 AntD 6 公共 API 收口（A1–A10 / B1–B9） |
 | [docs/MIGRATION_0.14.md](docs/MIGRATION_0.14.md) | 0.13 → 0.14 布局词汇恢复 Flutter 语义（Row/Column，删除 AntD 栅格 / 布局） |
+| [docs/MIGRATION_0.16.md](docs/MIGRATION_0.16.md) | 0.15 → 0.16 选择器对齐 antd，DateTimePicker 并入 DatePicker(show_time=True) |
 | [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引与状态 |
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |
 | [docs/GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 组件生命周期 |
@@ -1110,4 +1111,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-11-15（tiny_gui 0.15.0；组件库缺口补齐 + compact 主题；质量门禁 7918 passed / 22 skipped）
+**最后校验：** 2026-11-15（tiny_gui 0.16.0；DatePicker / TimePicker 对齐 antd + DateTimePicker 合并；质量门禁 7930 passed / 22 skipped）

@@ -1,7 +1,7 @@
 """
 选择器组件共享基类
 
-为 DatePicker / TimePicker / DateTimePicker 提供：
+为 DatePicker / TimePicker 提供：
 - 触发器（可编辑 Input + 图标）构建与同步，支持键盘 / 输入法直接键入
 - 键入提交管线（Enter / 失焦提交、非法回退、Esc 取消）
 - 锚定浮层面板的生命周期管理（锚定放置 / 外点关闭 / Esc 关闭）
@@ -15,11 +15,12 @@ from datetime import time as dt_time
 from typing import Callable, Optional, Sequence, Tuple, Union
 
 from ...core import Rect
+from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
-from .._metrics import picker_metrics
+from .._metrics import picker_metrics, time_panel_metrics
 from ..core import BoxConstraints, Component
 from ..display.icon import Icon
 from ..display.icons import ClockCircle
@@ -36,7 +37,10 @@ class _PickerOverlay(AnchoredPanel):
 
     面板尺寸由内容 + 约束决定（不再读取 root 尺寸手工定位）；
     翻转 / 夹取 / resize 跟随由 ``OverlayPlacement`` 统一解析。
+    显隐由浮层自身的 0.2s 透明度动画驱动，淡出结束后才从宿主 release。
     """
+
+    FADE_DURATION = 0.2
 
     def __init__(self, picker: "_BasePicker"):
         super().__init__(
@@ -47,9 +51,101 @@ class _PickerOverlay(AnchoredPanel):
             dismiss_on_outside_click=True,
         )
         self._picker = picker
+        self._closing = False
+        self._close_done: Optional[Callable[[], None]] = None
+
+        self._anim_ctrl = AnimationController(duration=self.FADE_DURATION)
+        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
+        self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
+        # 初始置为已完成（进度 1），避免首帧误触发动画
+        self._anim_ctrl._elapsed = self._anim_ctrl._duration
+        self._anim_ctrl._notify_listeners()
+        self._anim_ctrl.add_listener(self._on_anim_changed)
+
+    @property
+    def is_closing(self) -> bool:
+        return self._closing
 
     def _on_overlay_outside_press(self, x: float, y: float):
         self._picker._handle_outside_press(x, y)
+
+    def open_panel(self) -> None:
+        super().open_panel()
+        self._animate_open()
+
+    def close(self) -> None:
+        """立即隐藏并出层（卸载 / 强制清理路径；正常关闭走 animate_close）。"""
+        self._closing = False
+        self._close_done = None
+        if self._anim_ctrl.is_animation_active():
+            self._anim_ctrl.stop()
+        super().close()
+
+    def animate_close(self, on_done: Callable[[], None]) -> None:
+        """淡出收起到进度 0 后回调（回调内通常调用 ``close()`` 出层）。"""
+        if self._close_done is not None:
+            # 关闭途中再次关闭：保留首个完成回调即可（幂等）
+            return
+        self._closing = True
+        self._close_done = on_done
+        if self._anim_tween.value <= 0.0:
+            self._finish_close()
+            return
+        am = self._animation_manager()
+        if am is None:
+            self._anim_ctrl.reset()
+            self._anim_ctrl._completed = True
+            self._anim_ctrl._notify_listeners()
+            return
+        self._anim_ctrl.reverse()
+        am.register(self._anim_ctrl)
+
+    def _animate_open(self) -> None:
+        self._closing = False
+        self._close_done = None
+        am = self._animation_manager()
+        self._anim_ctrl.reset()
+        if am is None:
+            self._anim_ctrl._elapsed = self._anim_ctrl._duration
+            self._anim_ctrl._completed = True
+            self._anim_ctrl._notify_listeners()
+            return
+        self._anim_ctrl.forward()
+        am.register(self._anim_ctrl)
+
+    def _animation_manager(self):
+        window = self.get_root_window()
+        return getattr(window, "animation_manager", None) if window is not None else None
+
+    def _on_anim_changed(self):
+        self.request_repaint()
+        if self._closing and not self._anim_ctrl.is_animation_active():
+            self._finish_close()
+
+    def _finish_close(self):
+        if not self._closing:
+            return
+        self._closing = False
+        callback = self._close_done
+        self._close_done = None
+        if callback is not None:
+            callback()
+
+    def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        # 淡出期间面板不可交互（视觉仍在，但点击路由到下层）
+        if self._closing:
+            return None
+        return super().find_component_at(x, y)
+
+    def on_unmount(self):
+        self._anim_ctrl.remove_listener(self._on_anim_changed)
+        self._anim_ctrl.stop()
+        am = self._animation_manager()
+        if am is not None:
+            am.unregister(self._anim_ctrl)
+        self._closing = False
+        self._close_done = None
+        super().on_unmount()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         panel = self._picker._panel
@@ -66,12 +162,26 @@ class _PickerOverlay(AnchoredPanel):
 
     def render(self, context: IGraphicsContext):
         panel = self._picker._panel
-        if panel is not None:
-            panel.paint(context)
+        if panel is None:
+            return
+        opacity = self._anim_tween.value
+        if opacity <= 0.0:
+            return
+        if opacity < 1.0:
+            context.set_opacity(opacity)
+        t = theme_manager.current_theme
+        context.draw_shadow(
+            Rect(0, 0, self.width, self.height),
+            t.shadow_secondary_color,
+            0,
+            t.shadow_secondary_offset_y,
+            t.shadow_secondary_blur,
+        )
+        panel.paint(context)
 
 
 class _BasePicker(ThemeListenerMixin):
-    """DatePicker / TimePicker / DateTimePicker 共享基类。
+    """DatePicker / TimePicker 共享基类。
 
     提供：触发器 + 浮层面板 + size 档位 + 统一的 format/value 解析管线。
     """
@@ -79,7 +189,7 @@ class _BasePicker(ThemeListenerMixin):
     GAP = 4
     PANEL_MARGIN = 4
 
-    # 组件级覆盖解析名（子类覆盖为 DatePicker / TimePicker / DateTimePicker）
+    # 组件级覆盖解析名（子类覆盖为 DatePicker / TimePicker）
     _metrics_component = "Picker"
 
     # 手写 property / 方法依赖的字段（类级注解供 mypy 推断）
@@ -89,7 +199,7 @@ class _BasePicker(ThemeListenerMixin):
     _strftime: str
     _placeholder: str
     _panel_visible: bool
-    _panel: Optional[Container]
+    _panel: Optional[Component]
     _overlay: Optional[_PickerOverlay]
     _trigger_input: Optional[Input]
     _trigger_icon: Optional[Icon]
@@ -101,9 +211,41 @@ class _BasePicker(ThemeListenerMixin):
     _read_only: bool
     _trigger_hovered: bool
     _clear_hovered: bool
+    _need_confirm: bool
+    _show_now: bool
 
     # 清空按钮尺寸（与触发器后缀图标同档）
-    _CLEAR_SIZE = 14
+    _CLEAR_SIZE = 12
+
+    @property
+    def need_confirm(self) -> bool:
+        """是否需要点击“确定”才提交面板草稿（antd needConfirm）。"""
+        return self._need_confirm
+
+    @need_confirm.setter
+    def need_confirm(self, value: bool):
+        value = bool(value)
+        if self._need_confirm == value:
+            return
+        self._need_confirm = value
+        if self._panel_visible:
+            self._rebuild_panel()
+        self.request_repaint()
+
+    @property
+    def show_now(self) -> bool:
+        """面板 footer 是否显示“此刻”快捷入口。"""
+        return self._show_now
+
+    @show_now.setter
+    def show_now(self, value: bool):
+        value = bool(value)
+        if self._show_now == value:
+            return
+        self._show_now = value
+        if self._panel_visible:
+            self._rebuild_panel()
+        self.request_repaint()
 
     @property
     def allow_clear(self) -> bool:
@@ -207,13 +349,13 @@ class _BasePicker(ThemeListenerMixin):
 
     @property
     def effective_item_height(self) -> int:
-        """最终生效的面板行高（size 档位默认值）。"""
-        return picker_metrics(self._size, component=self._metrics_component)["option_height"]
+        """最终生效的面板行高（antd timeCellHeight）。"""
+        return time_panel_metrics()["item_height"]
 
     @property
     def effective_column_width(self) -> int:
-        """最终生效的时间列宽（size 档位默认值）。"""
-        return picker_metrics(self._size, component=self._metrics_component)["column_width"]
+        """最终生效的时间列宽（antd timeColumnWidth）。"""
+        return time_panel_metrics()["column_width"]
 
     @property
     def panel_visible(self) -> bool:
@@ -236,6 +378,9 @@ class _BasePicker(ThemeListenerMixin):
 
     @format.setter
     def format(self, value: str):
+        self._apply_format(value)
+
+    def _apply_format(self, value: str):
         if self._format == value:
             return
         self._format = value
@@ -276,6 +421,8 @@ class _BasePicker(ThemeListenerMixin):
         read_only: bool = False,
         allow_clear: bool = True,
         status: Optional[Union[ValidateStatus, str]] = None,
+        need_confirm: bool = False,
+        show_now: bool = True,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -299,6 +446,9 @@ class _BasePicker(ThemeListenerMixin):
         self._read_only = False
         self._trigger_hovered = False
         self._clear_hovered = False
+        # need_confirm/show_now setter 有相等性守卫（守卫会先读字段）
+        self._need_confirm = False
+        self._show_now = True
         # 子类构造末尾写入业务回调；键入提交由基类统一触发 on_change
         self._on_change = None
         # status setter 有相等性守卫（守卫会先读字段）
@@ -313,6 +463,8 @@ class _BasePicker(ThemeListenerMixin):
         self.read_only = read_only
         self.allow_clear = allow_clear
         self.status = self.convert_enum(status, ValidateStatus) if status is not None else None
+        self.need_confirm = need_confirm
+        self.show_now = show_now
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
@@ -374,6 +526,7 @@ class _BasePicker(ThemeListenerMixin):
         self._trigger_input = Input(
             padding_x=0,
             padding_y=0,
+            border_radius=theme_manager.current_theme.border_radius,
             font_size=self.effective_font_size,
             height=self.effective_height,
             suffix=self._trigger_icon,
@@ -400,6 +553,7 @@ class _BasePicker(ThemeListenerMixin):
         inp.disabled = self._disabled
         inp.read_only = self._read_only
         inp.status = self._status
+        inp.border_radius = theme_manager.current_theme.border_radius
         inp.preferred_height = self.effective_height
         inp.font_size = self.effective_font_size
         inp.padding_x = picker_metrics(self._size, component=self._metrics_component)["padding_x"]
@@ -463,18 +617,19 @@ class _BasePicker(ThemeListenerMixin):
             return
         t = theme_manager.current_theme
         x, y, size = self._clear_button_rect()
-        if self._clear_hovered:
-            context.draw_rectangle(
-                Rect(x - 2, y - 2, size + 4, size + 4),
-                fill_color=t.fill_tertiary,
-                radius=(size + 4) / 2,
-            )
-        color = t.text_tertiary if self._clear_hovered else t.text_placeholder
+        color = t.text if self._clear_hovered else t.text_tertiary
         cx = x + size / 2
         cy = y + size / 2
-        half = size / 2 - 2
-        context.draw_line(cx - half, cy - half, cx + half, cy + half, color, 1.5)
-        context.draw_line(cx + half, cy - half, cx - half, cy + half, color, 1.5)
+        radius = size / 2
+        context.draw_rectangle(
+            Rect(x, y, size, size),
+            fill_color=color,
+            radius=radius,
+        )
+        cross = size / 2 - 4
+        cross_color = t.bg_container
+        context.draw_line(cx - cross, cy - cross, cx + cross, cy + cross, cross_color, 1.2)
+        context.draw_line(cx + cross, cy - cross, cx - cross, cy + cross, cross_color, 1.2)
 
     # ==================== 键入联动与提交 ====================
 
@@ -578,6 +733,7 @@ class _BasePicker(ThemeListenerMixin):
     def _show_panel(self):
         if self._disabled or self._panel_visible:
             return
+        self._capture_panel_snapshot()
         self._panel_visible = True
         overlay = self._ensure_overlay()
         self._rebuild_panel()
@@ -592,12 +748,22 @@ class _BasePicker(ThemeListenerMixin):
         if not self._panel_visible:
             return
         self._panel_visible = False
-        # 先落值再出层：提交时不再重建即将 release 的面板
+        # 先落值再出层：提交时不再重建即将关闭的面板
         self._commit_edit()
         self._sync_clear_button()
         self.set_cursor(CursorType.ARROW)
-        if self._overlay is not None:
-            self._overlay.close()
+        overlay = self._overlay
+        if overlay is not None:
+            overlay.animate_close(self._on_overlay_closed)
+        else:
+            self._on_panel_closed()
+        self.request_repaint()
+
+    def _on_overlay_closed(self):
+        """淡出动画结束：真正从宿主出层并清理面板引用。"""
+        overlay = self._overlay
+        if overlay is not None:
+            overlay.close()
         self._on_panel_closed()
         self.request_repaint()
 
@@ -632,8 +798,24 @@ class _BasePicker(ThemeListenerMixin):
             return
         self._clear_trigger_focus()
 
+    def _cancel_panel_draft(self):
+        """关闭面板时丢弃未确认的面板草稿（need_confirm 子类覆盖）。"""
+
+    def _capture_panel_snapshot(self):
+        """打开面板前记录已提交状态（need_confirm 子类覆盖）。"""
+
+    def _confirm_panel(self):
+        """点击“确定”：提交面板草稿（need_confirm 子类覆盖）。"""
+
+    def _footer_now(self):
+        """点击 footer “此刻”（子类覆盖）。"""
+
+    def _footer_today(self):
+        """点击 footer “今天”（子类覆盖）。"""
+
     def _handle_outside_press(self, x: float, y: float):
         """浮层外点关闭：关闭面板并移除输入焦点（宿主已保证点击在锚点外）。"""
+        self._cancel_panel_draft()
         self._hide_panel()
         self._clear_trigger_focus()
 
@@ -674,7 +856,7 @@ class _BasePicker(ThemeListenerMixin):
             color=t.bg_elevated,
             border_color=t.border_secondary,
             border_width=1,
-            border_radius=t.border_radius_sm,
+            border_radius=t.border_radius_lg,
             alignment="top_left",
         )
         old_panel = self._panel
@@ -692,12 +874,16 @@ class _BasePicker(ThemeListenerMixin):
         if self._trigger_hovered:
             return
         self._trigger_hovered = True
+        if self._trigger_icon is not None:
+            self._trigger_icon.color = theme_manager.current_theme.text_tertiary
         self._sync_clear_button()
         self.request_repaint()
 
     def _handle_picker_mouse_leave(self, event):
         self._trigger_hovered = False
         self._clear_hovered = False
+        if self._trigger_icon is not None:
+            self._trigger_icon.color = theme_manager.current_theme.text_quaternary
         self._sync_clear_button()
         self.request_repaint()
 
@@ -735,6 +921,7 @@ class _BasePicker(ThemeListenerMixin):
                 self._cancel_edit()
                 acted = True
             if self._panel_visible:
+                self._cancel_panel_draft()
                 self._hide_panel()
                 acted = True
             if acted:
@@ -749,6 +936,7 @@ class _BasePicker(ThemeListenerMixin):
 
     def _handle_focus_out(self, event):
         if self._panel_visible:
+            self._cancel_panel_draft()
             self._hide_panel()
         else:
             self._commit_edit()
@@ -768,7 +956,27 @@ class _BasePicker(ThemeListenerMixin):
             self._trigger_input.set_bounds_internal(0, 0, self.width, trigger_h)
         return (self.width, self.height)
 
+    def _render_focus_ring(self, context: IGraphicsContext):
+        """antd activeShadow：触发器聚焦时在边框外绘制 2px 半透明光晕。"""
+        inp = self._trigger_input
+        if inp is None or not inp.focused or self._disabled:
+            return
+        t = theme_manager.current_theme
+        if self._status == ValidateStatus.ERROR:
+            ring = t.error.with_alpha(15)
+        elif self._status == ValidateStatus.WARNING:
+            ring = t.warning.with_alpha(25)
+        else:
+            ring = t.primary.with_alpha(25)
+        radius = t.border_radius + 2
+        context.draw_rectangle(
+            Rect(-2, -2, self.width + 4, self.effective_height + 4),
+            fill_color=ring,
+            radius=radius,
+        )
+
     def render(self, context: IGraphicsContext):
+        self._render_focus_ring(context)
         if self._trigger_input is not None:
             self._trigger_input.paint(context)
         self._render_clear_button(context)

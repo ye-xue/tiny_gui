@@ -29,6 +29,9 @@ class Scrollbar(Component):
 
     # ── 声明式属性（reactive_attr）──
     mode = reactive_attr(default=ScrollbarMode.THUMB_ONLY, invalidates="repaint", enum=ScrollbarMode)
+    # 组件级颜色覆盖（None = antd 默认 fill_secondary / fill_tertiary）
+    thumb_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    track_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     # 逻辑像素为浮点（AGENTS §2 / VT16）：默认值显式用 0.0，避免 reactive_attr
     # 被推断成 int 后拒绝 update_scroll_state 的 float 入参。
     scroll_offset = reactive_attr(default=0.0, invalidates="repaint")
@@ -281,12 +284,16 @@ class Scrollbar(Component):
 
     def _get_thumb_color(self) -> Color:
         # antd 语义：滑块 colorFillSecondary，hover/拖拽加深为 colorFill
+        if self.thumb_color is not None:
+            return self.thumb_color
         theme = theme_manager.current_theme
         if self.is_dragging or self.hovered:
             return theme.fill
         return theme.fill_secondary
 
     def _get_track_color(self) -> Color:
+        if self.track_color is not None:
+            return self.track_color
         return theme_manager.current_theme.fill_tertiary
 
     def render(self, context: IGraphicsContext):

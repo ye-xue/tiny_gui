@@ -1,10 +1,10 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.15.0<br>
-> **最后校验：** 2026-11-15（tiny_gui 0.15.0；组件库缺口补齐：Skeleton / Descriptions / Statistic / Result / Segmented / Popconfirm / Cascader / TreeSelect / Form.List / 树形表格 / compact 主题）
+> **版本：** 0.16.0<br>
+> **最后校验：** 2026-11-15（tiny_gui 0.16.0；DatePicker / TimePicker 视觉对齐 antd，DateTimePicker 并入 `DatePicker(show_time=True)`）
 
-> 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 是破坏性版本**：
+> 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 / 0.16 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
 > - **0.9**：默认视觉切换到 Ant Design v6，主题 token 改为四层模型（Seed → Map → Alias → Component）。升级前请阅读 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)。
 > - **0.10**：新增 `App` 多窗口运行时；`Window.close()` 不再停止进程循环；删除 `get_current_window()` / `set_current_window()`。升级前请阅读 [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)。
@@ -12,6 +12,7 @@
 > - **0.12**：布局词汇向 Ant Design 收敛：`Row` / `Col` 改为 24 栅格，`Column` 删除（改用 `HBox` / `VBox`），新增 `gutter` / `span` / `offset` / 响应式断点。升级前请阅读 [MIGRATION_0.12.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.12.md)。
 > - **0.13**：AntD 6 公共 API 收口：Dropdown / Form / Table / Tabs / Modal / Select / Radio / Card / Collapse / Button 的命名与结构对齐，补齐 Upload / Sider / Drawer / Progress / Notification 等常用能力。升级前请阅读 [MIGRATION_0.13.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.13.md)。
 > - **0.14**：布局词汇恢复 Flutter 语义：删除 AntD 栅格 / 布局（`Row` / `Col` 24 栅格、`Flex`、`Space`、`Layout` / `Header` / `Sider` / `Content` / `Footer`），`HBox` / `VBox` 改回 `Row` / `Column`；Form 的 24 栅格改为 `label_width`。升级前请阅读 [MIGRATION_0.14.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.14.md)。
+> - **0.16**：`DateTimePicker` 删除，并入 `DatePicker(show_time=True)`；DatePicker / TimePicker 面板视觉对齐 antd（276 宽月历、24×24 方块格子、time 列 56×28、footer、阴影、8px 圆角）；TimePicker 新增 `need_confirm` / `show_now`。升级前请阅读 [MIGRATION_0.16.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.16.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（Windows 8.1+ 默认 DirectComposition 分层合成，Win7 回退 Direct2D 硬件加速）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -136,7 +137,7 @@ python examples/feedback/demo_overlay_host.py
 |------|------|----------|
 | `examples/core/` | 响应式、生命周期、主题定制、路由、动画、定时器、后台任务、快捷键、store、Solid 风格 showcase 应用（Todo/Context） | `demo_reactive.py`, `demo_store.py`, `demo_theme.py`, `demo_todo_app.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、Table、Tree、Carousel、Svg、Empty 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py`, `demo_empty_state.py` |
-| `examples/form/` | Form、Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Calendar、TimePanel、Rate、Transfer | `demo_form.py`, `demo_input.py`, `demo_select.py`, `demo_calendar.py` |
+| `examples/form/` | Form、Input、Checkbox、Radio、Select、Slider、Switch、DatePicker（含 show_time）、TimePicker、Calendar、TimePanel、Rate、Transfer | `demo_form.py`, `demo_input.py`, `demo_select.py`, `demo_calendar.py` |
 | `examples/layouts/` | Row、Column、Stack、Container、Padding、SizedBox、GridView、ListView、ScrollView、Wrap、Splitter 等 | `demo_row.py`, `demo_column.py`, `demo_stack.py`, `demo_responsive.py` |
 | `examples/feedback/` | Modal、ModalMask、Message、Notification、Tooltip、Popover、Drawer、Spin、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
 | `examples/navigation/` | Menu、ContextMenu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_context_menu.py`, `demo_tabs.py` |
@@ -307,11 +308,10 @@ if __name__ == "__main__":
 | Switch | 开关（loading） | `Switch(checked=True)`；`Switch(checked=True, loading=True)`（表单开关；顶层 `tiny_gui.Switch` 与 `tiny_gui.ui.Switch` 一致） |
 | Select | 下拉选择（单选 / multiple / tags / 分组 / 远程搜索 / 自定义选项 / 受控 open） | `Select(options=[{"label": "苹果", "value": "apple"}], on_change=func)`；`Select(mode="multiple", value=["a"], max_tag_count=3, allow_clear=True)`；`Select(show_search=True, on_search=func)`；`Select(open=signal, on_open_change=setter)` |
 | Rate | 评分 | `Rate(value=3, count=5)` |
-| DatePicker | 日期选择（面板选择 / 直接键入 / disabled_date / allow_clear） | `DatePicker(value="2024-06-15", on_change=func)`；`DatePicker(disabled_date=lambda d: d.weekday() >= 5)`；`DatePicker(allow_clear=False)` |
+| DatePicker | 日期 / 日期时间选择（show_time / date-month-year 视图 / disabled_date / allow_clear） | `DatePicker(value="2024-06-15", on_change=func)`；`DatePicker(show_time=True, value="2024-06-15 13:45:30")`；`DatePicker(disabled_date=lambda d: d.weekday() >= 5)` |
 | RangePicker | 日期区间选择（双月历同面板 / presets / disabled_date / allow_clear） | `RangePicker(value=("2024-06-01", "2024-06-15"), presets=[{"label": "最近 7 天", "value": (...)}])` |
-| TimePicker | 时间选择（面板选择 / 直接键入，支持输入法） | `TimePicker(value="13:45:30", format="HH:mm:ss", on_change=func)` |
-| DateTimePicker | 日期时间选择（面板选择 / 直接键入） | `DateTimePicker(value="2024-06-15 13:45:30", on_change=func)` |
-| Calendar | 内联月历（可独立使用，支持 min_date / max_date） | `Calendar(value=date(2024,6,15), on_change=func)` |
+| TimePicker | 时间选择（面板选择 / 直接键入 / need_confirm / show_now） | `TimePicker(value="13:45:30", format="HH:mm:ss", on_change=func)`；`TimePicker(need_confirm=True)` |
+| Calendar | 内联月历（date / month / year 视图，支持 min_date / max_date） | `Calendar(value=date(2024,6,15), on_change=func)` |
 | TimePanel | 时间列面板（可独立使用） | `TimePanel(value=time(13,45), on_change=func)` |
 | Transfer | 穿梭框 | `Transfer(data_source=[TransferItem(key="1", title="项")], target_keys=["1"])` |
 | Segmented | 分段控制器（block / size / 图标 / 禁用项） | `Segmented(options=["日", "周", "月"], value="周", on_change=fn)`；`Segmented(options=[SegmentedOption(label="列表", value="list", icon=...)], block=True)` |

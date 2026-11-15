@@ -1,5 +1,5 @@
 """
-时间列面板（TimePicker / DateTimePicker 共享内部组件）
+时间列面板（TimePicker / DatePicker(show_time) 共享内部组件）
 
 结构：
 TimePanel
@@ -14,12 +14,13 @@ from datetime import datetime
 from datetime import time as dt_time
 from typing import Callable, Dict, List, Optional, Tuple, Union
 
+from ...core.animation import Animation, AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import Event, EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
-from .._metrics import picker_metrics
+from .._metrics import time_panel_metrics
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..enums import ComponentSize, ScrollbarMode
@@ -47,7 +48,13 @@ class TimeColumnSpec:
 
 
 class _TimeColumn(Container):
-    """单列时间选项（时 / 分 / 秒 / AM-PM），点击选中，滚轮滚动。"""
+    """单列时间选项（时 / 分 / 秒 / AM-PM），点击选中，滚轮滚动。
+
+    antd 对齐：内容区预留 8px 滚动条、单元格左右各 4px 内边距 + 4px 圆角、
+    选中项平滑滚动到列顶并在末尾补足空白（viewport - 1 行），非首列左侧 1px 分隔线。
+    """
+
+    SCROLL_DURATION = 0.15
 
     def __init__(
         self,
@@ -61,8 +68,14 @@ class _TimeColumn(Container):
         viewport_height: float,
         font_size: int,
         labels: Optional[Dict[int, str]] = None,
+        show_separator: bool = False,
     ):
         super().__init__(width=column_width, height=int(viewport_height))
+
+        metrics = time_panel_metrics()
+        self._cell_margin = int(metrics["cell_margin"])
+        self._scrollbar_width = int(metrics["scrollbar_width"])
+        self._cell_radius = int(metrics["cell_radius"])
 
         # 纯内部状态（行构建依赖这些字段，super 后、构建行之前初始化）
         self._unit = unit
@@ -76,16 +89,32 @@ class _TimeColumn(Container):
         self._column_width = column_width
         self._viewport_height = viewport_height
         self._font_size = font_size
+        self._show_separator = show_separator
+        self._row_width = column_width - self._scrollbar_width
+        self._highlight_width = self._row_width - 2 * self._cell_margin
         self._rows: Dict[int, Container] = {}
+        self._highlights: Dict[int, Container] = {}
         self._texts: Dict[int, Text] = {}
 
+        self._scroll_ctrl = AnimationController(duration=self.SCROLL_DURATION)
+        self._scroll_curved = CurvedAnimation(self._scroll_ctrl, EaseOutCurve())
+        self._scroll_anim: Optional[Animation] = None
+        self._scroll_ctrl.add_listener(self._on_scroll_anim)
+
         rows: List[Component] = [self._make_row(value) for value in self._values]
+        # antd ::after  spacer：末尾补 (viewport - 1 行)，让末尾值也能滚到列顶
+        spacer_count = max(0, int(viewport_height // item_height) - 1)
+        rows.extend(
+            Container(width=self._row_width, height=item_height) for _ in range(spacer_count)
+        )
         self._list = ListView(
             children=rows,
             spacing=0,
             padding=0,
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
+        if self._list.scrollbar is not None:
+            self._list.scrollbar.thumb_color = theme_manager.current_theme.text_tertiary
         self.add_child(self._list)
 
         self._list.on(EventType.SCROLL, self._on_list_scroll)
@@ -106,16 +135,25 @@ class _TimeColumn(Container):
 
     def _make_row(self, value: int) -> Container:
         text = Text(text=self._label_for(value), font_size=self._font_size, selectable=False)
-        row = Container(
+        highlight = Container(
             child=text,
-            width=self._column_width,
+            width=self._highlight_width,
             height=self._item_height,
             alignment="center",
+            border_radius=self._cell_radius,
+        )
+        row = Container(
+            child=highlight,
+            width=self._row_width,
+            height=self._item_height,
+            padding=(self._cell_margin, 0, self._cell_margin, 0),
+            alignment="top_left",
         )
         row.on(EventType.MOUSE_DOWN, self._make_pick_handler(value))
         row.on(EventType.MOUSE_ENTER, self._make_hover_handler(value))
         row.on(EventType.MOUSE_LEAVE, self._make_leave_handler())
         self._rows[value] = row
+        self._highlights[value] = highlight
         self._texts[value] = text
         return row
 
@@ -138,19 +176,19 @@ class _TimeColumn(Container):
         return handler
 
     def _apply_style(self, value: int):
-        row = self._rows.get(value)
+        highlight = self._highlights.get(value)
         text = self._texts.get(value)
-        if row is None or text is None:
+        if highlight is None or text is None:
             return
         t = theme_manager.current_theme
         if value == self._selected:
-            row.bg_color = surface_colors(t).bg
-            text.color = t.primary
+            highlight.bg_color = surface_colors(t).bg
+            text.color = t.text
         elif value == self._hovered_value:
-            row.bg_color = t.fill_tertiary
+            highlight.bg_color = t.fill_tertiary
             text.color = t.text
         else:
-            row.bg_color = None
+            highlight.bg_color = None
             text.color = t.text
 
     def _set_hovered(self, value: Optional[int]):
@@ -169,28 +207,116 @@ class _TimeColumn(Container):
     def _pick(self, value: int):
         self._on_pick(self._unit, value)
 
-    def set_selected(self, value: int):
+    def set_selected(self, value: int, *, scroll: bool = True, animate: bool = True):
         if value not in self._rows or value == self._selected:
             return
         old = self._selected
         self._selected = value
         self._apply_style(old)
         self._apply_style(value)
-        self._ensure_visible()
+        if scroll:
+            self._ensure_visible(animate=animate)
 
-    def _ensure_visible(self):
+    def _ensure_visible(self, *, animate: bool = False):
+        """antd 对齐：选中项滚到列顶（末尾空白由 spacer 提供）。"""
         if self._selected not in self._rows:
             return
         index = self._values.index(self._selected)
-        item_h = float(self._item_height)
-        viewport = float(self._list.height or self._viewport_height)
-        content = len(self._values) * item_h
-        target = index * item_h - max(0.0, (viewport - item_h) / 2)
-        self._list.scroll_offset = max(0.0, min(target, max(0.0, content - viewport)))
+        target = max(0.0, index * float(self._item_height))
+        current = self._list.scroll_offset
+        if not animate or abs(target - current) < 0.5:
+            self._stop_scroll_animation()
+            self._list.scroll_offset = target
+            self._list.request_layout()
+            self._list.request_repaint()
+            return
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window is not None else None
+        if am is None:
+            self._list.scroll_offset = target
+            self._list.request_layout()
+            self._list.request_repaint()
+            return
+        self._stop_scroll_animation()
+        if self._scroll_anim is not None:
+            self._scroll_anim.dispose()
+        self._scroll_anim = Tween(current, target).animate(self._scroll_curved)
+        self._scroll_ctrl.reset()
+        self._scroll_ctrl.forward()
+        am.register(self._scroll_ctrl)
+
+    def _stop_scroll_animation(self):
+        if self._scroll_ctrl.is_animation_active():
+            self._scroll_ctrl.stop()
+
+    def _on_scroll_anim(self):
+        if self._scroll_anim is None:
+            return
+        self._list.scroll_offset = self._scroll_anim.value
+        self._list.request_layout()
+        self._list.request_repaint()
+
+    def on_unmount(self):
+        self._scroll_ctrl.remove_listener(self._on_scroll_anim)
+        self._scroll_ctrl.stop()
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window is not None else None
+        if am is not None:
+            am.unregister(self._scroll_ctrl)
+        if self._scroll_anim is not None:
+            self._scroll_anim.dispose()
+            self._scroll_anim = None
+        super().on_unmount()
 
     def _on_list_scroll(self, event):
         if self._on_scroll is not None:
             self._on_scroll()
+
+    # ==================== 渲染 ====================
+
+    def render(self, context: IGraphicsContext):
+        t = theme_manager.current_theme
+        if self._show_separator:
+            margin = float(self._cell_margin)
+            context.draw_line(
+                0.5,
+                margin,
+                0.5,
+                max(margin, self.height - margin),
+                t.border_secondary,
+                1,
+            )
+        super().render(context)
+        self._render_scroll_indicators(context)
+
+    def _render_scroll_indicators(self, context: IGraphicsContext):
+        """列顶 / 列底三角指示（antd 原生滚动条按钮的视觉等价物）。"""
+        if self._list.max_scroll <= 0:
+            return
+        color = theme_manager.current_theme.text_quaternary
+        cx = self._column_width - self._scrollbar_width / 2
+        if self._list.scroll_offset > 0.5:
+            self._draw_arrow(context, cx, 6.0, up=True, color=color)
+        if self._list.scroll_offset < self._list.max_scroll - 0.5:
+            self._draw_arrow(context, cx, self.height - 6.0, up=False, color=color)
+
+    @staticmethod
+    def _draw_arrow(context: IGraphicsContext, cx: float, cy: float, *, up: bool, color):
+        half_w = 2.5
+        half_h = 2.0
+        if up:
+            points = [
+                (cx - half_w, cy + half_h),
+                (cx + half_w, cy + half_h),
+                (cx, cy - half_h),
+            ]
+        else:
+            points = [
+                (cx - half_w, cy - half_h),
+                (cx + half_w, cy - half_h),
+                (cx, cy + half_h),
+            ]
+        context.draw_polygon(points, fill_color=color)
 
 
 class _TimeColumnsPanel(Component):
@@ -210,7 +336,7 @@ class _TimeColumnsPanel(Component):
         self._column_width = column_width
         self._viewport_height = viewport_height
         self._columns: List[_TimeColumn] = []
-        for spec in columns:
+        for index, spec in enumerate(columns):
             column = _TimeColumn(
                 unit=spec.unit,
                 values=spec.values,
@@ -222,6 +348,7 @@ class _TimeColumnsPanel(Component):
                 column_width=column_width,
                 viewport_height=viewport_height,
                 font_size=font_size,
+                show_separator=index > 0,
             )
             self._columns.append(column)
             self.add_child(column)
@@ -230,10 +357,12 @@ class _TimeColumnsPanel(Component):
     def columns(self) -> List[_TimeColumn]:
         return self._columns
 
-    def set_selection(self, selection: Dict[str, int]):
+    def set_selection(
+        self, selection: Dict[str, int], *, scroll: bool = True, animate: bool = True
+    ):
         for column in self._columns:
             if column.unit in selection:
-                column.set_selected(selection[column.unit])
+                column.set_selected(selection[column.unit], scroll=scroll, animate=animate)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (float(len(self._columns) * self._column_width), float(self._viewport_height))
@@ -265,7 +394,7 @@ class TimePanel(ThemeListenerMixin):
         TimePanel(value=time(1, 45), format="hh:mm A")  # 12 小时制 + AM/PM
     """
 
-    VISIBLE_ITEMS = 6
+    VISIBLE_ITEMS = 8
 
     def __init__(
         self,
@@ -283,7 +412,6 @@ class TimePanel(ThemeListenerMixin):
         column_width: Optional[int] = None,
         font_size: Optional[int] = None,
         on_scroll: Optional[Callable[[], None]] = None,
-        metrics_component: str = "Picker",
         key=None,
     ):
         super().__init__(key=key)
@@ -296,12 +424,12 @@ class TimePanel(ThemeListenerMixin):
         self._minute_step = max(1, int(minute_step))
         self._second_step = max(1, int(second_step))
         self._size = self.convert_enum(size, ComponentSize)
-        metrics = picker_metrics(self._size, component=metrics_component)
-        self._item_height = int(item_height if item_height is not None else metrics["option_height"])
+        metrics = time_panel_metrics()
+        self._item_height = int(item_height if item_height is not None else metrics["item_height"])
         self._column_width = int(column_width if column_width is not None else metrics["column_width"])
         self._font_size = int(font_size if font_size is not None else metrics["font_size"])
         self._viewport_height = float(
-            viewport_height if viewport_height is not None else self._item_height * self.VISIBLE_ITEMS
+            viewport_height if viewport_height is not None else metrics["column_height"]
         )
         self._on_scroll = on_scroll
         self._value = value
@@ -416,6 +544,7 @@ class TimePanel(ThemeListenerMixin):
         else:
             return
         self._value = updated.time()
+        # antd：点选后该列平滑滚动，使新选中值停在列顶
         self._inner.set_selection(self._selection_for(self._value))
         if self._on_change is not None:
             self._on_change(self._value)
@@ -423,6 +552,7 @@ class TimePanel(ThemeListenerMixin):
     # ==================== 主题 / 布局 / 渲染 ====================
 
     def _on_theme_changed(self, theme_name: str):
+        self._font_size = int(time_panel_metrics()["font_size"])
         old_inner = self._inner
         self._inner = self._make_inner()
         if old_inner in self._children:

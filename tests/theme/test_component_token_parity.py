@@ -323,9 +323,9 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {**control[LARGE], "item_height": 40},
         },
         "picker": {
-            SMALL: {**control[SMALL], "option_height": 24, "column_width": 48},
-            DEFAULT: {**control[DEFAULT], "option_height": 32, "column_width": 56},
-            LARGE: {**control[LARGE], "option_height": 40, "column_width": 64},
+            SMALL: {**control[SMALL], "font_size": theme.font_size_base, "padding_x": 7},
+            DEFAULT: {**control[DEFAULT], "font_size": theme.font_size_base, "padding_x": 11},
+            LARGE: {**control[LARGE], "font_size": theme.font_size_lg, "padding_x": 11},
         },
         "checkbox": {
             SMALL: {"box_size": 14, "font_size": theme.font_size_sm},

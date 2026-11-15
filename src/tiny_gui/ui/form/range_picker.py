@@ -70,6 +70,14 @@ class _RangeOverlay(AnchoredPanel):
 
     def render(self, context: IGraphicsContext):
         if self.panel is not None:
+            t = theme_manager.current_theme
+            context.draw_shadow(
+                Rect(0, 0, self.width, self.height),
+                t.shadow_secondary_color,
+                0,
+                t.shadow_secondary_offset_y,
+                t.shadow_secondary_blur,
+            )
             self.panel.paint(context)
 
 
@@ -191,7 +199,7 @@ class _RangeTrigger(Component):
             fill_color=bg,
             border_color=border,
             border_width=1,
-            radius=t.border_radius_sm,
+            radius=t.border_radius,
         )
         font = Font(size=picker.effective_font_size, weight=400)
         left_x, right_x, left_w, right_w = self._text_areas()
@@ -597,12 +605,14 @@ class RangePicker(ThemeListenerMixin):
             month=self._view_left[1],
             on_change=self._on_calendar_pick,
             disabled_date=self._disabled_date,
+            view_mode_switch=False,
         )
         right = Calendar(
             year=self._view_right[0],
             month=self._view_right[1],
             on_change=self._on_calendar_pick,
             disabled_date=self._disabled_date,
+            view_mode_switch=False,
         )
         self._calendars = [left, right]
         panel_children: List[Component] = []
@@ -640,7 +650,7 @@ class RangePicker(ThemeListenerMixin):
             color=t.bg_elevated,
             border_color=t.border_secondary,
             border_width=1,
-            border_radius=t.border_radius_sm,
+            border_radius=t.border_radius_lg,
             alignment="top_left",
         )
         self._sync_calendars()

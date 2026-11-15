@@ -2,7 +2,8 @@
 
 from datetime import time
 
-from tiny_gui.ui import TimePanel
+from tiny_gui.theme import theme_manager
+from tiny_gui.ui import BoxConstraints, TimePanel
 
 
 def test_time_panel_exports():
@@ -61,6 +62,54 @@ def test_steps_limit_candidates():
     panel = TimePanel(value=time(0, 0, 0), hour_step=6, minute_step=15, show_seconds=False)
     assert list(panel.columns[0]._values) == [0, 6, 12, 18]
     assert list(panel.columns[1]._values) == [0, 15, 30, 45]
+
+
+def test_selected_cells_align_to_column_top():
+    panel = TimePanel(value=time(22, 48, 45))
+    panel.layout(BoxConstraints(0, 500, 0, 500))
+    for column, selected in zip(panel.columns, (22, 48, 45)):
+        assert column._rows[selected].offset_y == 0
+
+
+def test_end_value_can_scroll_to_top_with_trailing_spacer():
+    panel = TimePanel(value=time(23, 59, 59))
+    panel.layout(BoxConstraints(0, 500, 0, 500))
+    for column in panel.columns:
+        assert column._rows[column._values[-1]].offset_y == 0
+        assert column._list.max_scroll > 0
+
+
+def test_cell_geometry_matches_antd():
+    panel = TimePanel(value=time(13, 45, 30))
+    panel.layout(BoxConstraints(0, 500, 0, 500))
+    column = panel.columns[0]
+    row = column._rows[13]
+    highlight = column._highlights[13]
+    assert column.width == 56
+    assert row.width == 48  # 56 - 8px scrollbar
+    assert highlight.width == 40  # 左右各 4px 内边距
+    assert highlight.height == 28
+    assert highlight.border_radius == 4
+    assert column._list.scrollbar.thumb_color == theme_manager.current_theme.text_tertiary
+
+
+def test_columns_after_first_have_separator():
+    panel = TimePanel(value=time(13, 45, 30))
+    assert panel.columns[0]._show_separator is False
+    assert panel.columns[1]._show_separator is True
+    assert panel.columns[2]._show_separator is True
+
+
+def test_pick_scrolls_selected_to_top():
+    panel = TimePanel(value=time(8, 0, 0))
+    panel.layout(BoxConstraints(0, 500, 0, 500))
+    column = panel.columns[0]
+    column._pick(11)
+    assert column._selected == 11
+    assert column._list.scroll_offset == 11 * 28
+    panel.layout(BoxConstraints(0, 500, 0, 500))
+    assert column._rows[11].offset_y == 0
+
 
 
 def test_theme_switch_preserves_value(headless_runner):

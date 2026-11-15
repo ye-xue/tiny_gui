@@ -12,6 +12,7 @@ from tiny_gui.ui._metrics import (
     badge_metrics,
     checkbox_metrics,
     control_metrics,
+    date_panel_metrics,
     drawer_metrics,
     menu_metrics,
     message_metrics,
@@ -30,6 +31,7 @@ from tiny_gui.ui._metrics import (
     tabs_metrics,
     tag_metrics,
     text_metrics,
+    time_panel_metrics,
     tooltip_metrics,
     transfer_metrics,
     tree_metrics,
@@ -85,28 +87,31 @@ class TestFormMetrics:
     def test_picker(self):
         assert picker_metrics(SMALL) == {
             "height": 24,
-            "font_size": 12,
-            "padding_x": 8,
+            "font_size": 14,
+            "padding_x": 7,
             "padding_y": 4,
-            "option_height": 24,
-            "column_width": 48,
         }
         assert picker_metrics(DEFAULT) == {
             "height": 32,
             "font_size": 14,
-            "padding_x": 12,
+            "padding_x": 11,
             "padding_y": 4,
-            "option_height": 32,
-            "column_width": 56,
         }
         assert picker_metrics(LARGE) == {
             "height": 40,
             "font_size": 16,
-            "padding_x": 16,
+            "padding_x": 11,
             "padding_y": 4,
-            "option_height": 40,
-            "column_width": 64,
         }
+
+    def test_picker_panels(self):
+        assert date_panel_metrics()["width"] == 276
+        assert date_panel_metrics()["cell_size"] == 24
+        assert date_panel_metrics()["cell_width"] == 36
+        assert date_panel_metrics()["footer_height"] == 38
+        assert time_panel_metrics()["item_height"] == 28
+        assert time_panel_metrics()["column_height"] == 224
+        assert time_panel_metrics()["column_width"] == 56
 
     def test_checkbox_and_radio(self):
         assert checkbox_metrics(SMALL) == {"box_size": 14, "font_size": 12}

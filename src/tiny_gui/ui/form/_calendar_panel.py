@@ -1,16 +1,14 @@
 """
-日历面板（DatePicker / DateTimePicker / 公开 Calendar 共享）
+日历面板（DatePicker / RangePicker / 公开 Calendar 共享）
 
-结构：
-Calendar
-├── DoubleLeft / Left / Right / DoubleRight（年月切换）
-├── Text（标题：YYYY年MM月）
-├── 7 × Text（星期表头）
-└── 6 × 7 × Container（日期单元格，容器内 Text）
+antd 对齐要点：
+- 面板 276 宽（7×36 内容 + 左右 12 内边距），header 40、星期行 30、日期行 30
+- 单元格 24×24、4px 圆角方块（选中/今天/hover 同形）
+- 14px 字号、周一开头、相邻月日期可见可选
+- header 年/月按钮可点：date → month → year 视图切换
 """
 
-import calendar
-from datetime import date
+from datetime import date, timedelta
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ...core.events import Event, EventType
@@ -19,27 +17,22 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
-from ..core import BoxConstraints
+from .._metrics import date_panel_metrics
+from ..core import BoxConstraints, Component
 from ..display import Text
+from ..display.icon import Icon
 from ..display.icons import DoubleLeft, DoubleRight, Left, Right
-from ..layouts import Container
+from ..layouts import Container, Row
 from ._trigger import ThemeListenerMixin
 
-_WEEKDAY_LABELS = ["日", "一", "二", "三", "四", "五", "六"]
+_WEEKDAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"]
+_VIEW_MODES = ("date", "month", "year")
 
 
 class Calendar(ThemeListenerMixin):
-    """月历面板：年月切换、日期选中、今天标记、hover 高亮、可选日期范围。"""
+    """月历面板：date / month / year 三视图、日期选中、今天标记、区间高亮。"""
 
-    WIDTH = 240
-    HEIGHT = 240
-    PAD = 8
-    HEADER_H = 32
-    WEEKDAY_H = 24
-    CELL_W = 32
-    CELL_H = 28
-    CELL_SIZE = 28
-    NAV_ICON_SIZE = 12
+    VISIBLE_WEEKS = 6
 
     def __init__(
         self,
@@ -53,15 +46,35 @@ class Calendar(ThemeListenerMixin):
         disabled_date: Optional[Callable[[date], bool]] = None,
         today: Optional[date] = None,
         on_panel_change: Optional[Callable[[date, str], None]] = None,
+        view_mode_switch: bool = True,
         key=None,
     ):
         if min_date is not None and max_date is not None and min_date > max_date:
             raise ValueError("min_date must be <= max_date")
         super().__init__(key=key)
+        metrics = date_panel_metrics()
+        self._width = metrics["width"]
+        self._pad_x = metrics["pad_x"]
+        self._pad_y = metrics["pad_y"]
+        self._header_h = metrics["header_height"]
+        self._header_pad = metrics["header_pad"]
+        self._weekday_h = metrics["weekday_height"]
+        self._cell_w = metrics["cell_width"]
+        self._cell_h = metrics["cell_height"]
+        self._cell_size = metrics["cell_size"]
+        self._cell_radius = metrics["cell_radius"]
+        self._mode_cell_h = metrics["mode_cell_height"]
+        self._nav_size = metrics["nav_size"]
+        self._nav_icon_size = metrics["nav_icon_size"]
+
         t = theme_manager.current_theme
+        self._font_size = t.font_size_base
+
         base = value or today or date.today()
         self._view_year = base.year if year is None else year
         self._view_month = base.month if month is None else month
+        self._view_mode = "date"
+        self._year_start = self._view_year - self._view_year % 10
         self._selected = value
         self._on_change = on_change
         self._on_panel_change = on_panel_change
@@ -71,37 +84,58 @@ class Calendar(ThemeListenerMixin):
         self._range_start: Optional[date] = None
         self._range_end: Optional[date] = None
         self._today = today if today is not None else date.today()
+        self._view_mode_switch = bool(view_mode_switch)
         self._hovered: Optional[date] = None
-        self._cell_dates: List[Optional[date]] = [None] * 42
+        self._hovered_month: Optional[int] = None
+        self._hovered_year: Optional[int] = None
+        self._cell_dates: List[date] = []
         self._cell_index: Dict[date, int] = {}
+        self._year_cells: List[int] = []
 
-        self._title = Text(text="", font_size=t.font_size_lg, strong=True, selectable=False)
-        self.add_child(self._title)
+        self._title_date, self._title_year_label, self._title_month_label = self._make_date_title()
+        self._title_month, self._title_month_label_single = self._make_title_button(
+            "", self._open_year_view
+        )
+        self._title_year = Text(text="", font_size=self._font_size, color=t.text, selectable=False)
+        for title in (self._title_date, self._title_month, self._title_year):
+            self.add_child(title)
 
         nav_color = t.text_secondary
-        self._nav_prev_year = DoubleLeft(size=self.NAV_ICON_SIZE, color=nav_color, on_click=self._prev_year)
-        self._nav_prev_month = Left(size=self.NAV_ICON_SIZE, color=nav_color, on_click=self._prev_month)
-        self._nav_next_month = Right(size=self.NAV_ICON_SIZE, color=nav_color, on_click=self._next_month)
-        self._nav_next_year = DoubleRight(size=self.NAV_ICON_SIZE, color=nav_color, on_click=self._next_year)
-        for icon in (self._nav_prev_year, self._nav_prev_month, self._nav_next_month, self._nav_next_year):
-            self.add_child(icon)
+        self._nav_super_prev, self._nav_super_prev_icon = self._make_nav_button(
+            DoubleLeft, self._prev_decade, nav_color
+        )
+        self._nav_prev, self._nav_prev_icon = self._make_nav_button(Left, self._prev_month, nav_color)
+        self._nav_next, self._nav_next_icon = self._make_nav_button(Right, self._next_month, nav_color)
+        self._nav_super_next, self._nav_super_next_icon = self._make_nav_button(
+            DoubleRight, self._next_decade, nav_color
+        )
+        for button in (self._nav_super_prev, self._nav_prev, self._nav_next, self._nav_super_next):
+            self.add_child(button)
+
+        self._header_line = Container(height=1, color=t.border_secondary)
+        self.add_child(self._header_line)
 
         self._weekday_labels: List[Text] = []
         for label in _WEEKDAY_LABELS:
-            text = Text(text=label, font_size=t.font_size_xs, color=t.text_tertiary, selectable=False)
+            text = Text(
+                text=label,
+                font_size=self._font_size,
+                color=t.text,
+                selectable=False,
+            )
             self._weekday_labels.append(text)
             self.add_child(text)
 
         self._cells: List[Container] = []
         self._cell_texts: List[Text] = []
-        for index in range(42):
-            cell_text = Text(text="", font_size=t.font_size_lg, selectable=False)
+        for index in range(self.VISIBLE_WEEKS * 7):
+            cell_text = Text(text="", font_size=self._font_size, selectable=False)
             cell = Container(
                 child=cell_text,
-                width=self.CELL_SIZE,
-                height=self.CELL_SIZE,
+                width=self._cell_size,
+                height=self._cell_size,
                 alignment="center",
-                border_radius=self.CELL_SIZE // 2,
+                border_radius=self._cell_radius,
             )
             cell.on(EventType.MOUSE_DOWN, self._make_cell_handler(index, self._handle_cell_click))
             cell.on(EventType.MOUSE_ENTER, self._make_cell_handler(index, self._handle_cell_enter))
@@ -110,10 +144,129 @@ class Calendar(ThemeListenerMixin):
             self._cell_texts.append(cell_text)
             self.add_child(cell)
 
+        self._mode_cell_w = (self._width - 2 * self._pad_x) // 3
+        self._month_cells: List[Container] = []
+        self._month_texts: List[Text] = []
+        self._year_cells_ui: List[Container] = []
+        self._year_texts: List[Text] = []
+        for index in range(12):
+            month_text = Text(text="", font_size=self._font_size, selectable=False)
+            month_cell = Container(
+                child=month_text,
+                width=self._mode_cell_w,
+                height=self._mode_cell_h,
+                alignment="center",
+                border_radius=self._cell_radius,
+            )
+            month_cell.on(EventType.MOUSE_DOWN, self._make_month_handler(index, self._handle_month_click))
+            month_cell.on(EventType.MOUSE_ENTER, self._make_month_handler(index, self._handle_month_enter))
+            month_cell.on(EventType.MOUSE_LEAVE, self._handle_mode_leave)
+            self._month_cells.append(month_cell)
+            self._month_texts.append(month_text)
+            self.add_child(month_cell)
+
+            year_text = Text(text="", font_size=self._font_size, selectable=False)
+            year_cell = Container(
+                child=year_text,
+                width=self._mode_cell_w,
+                height=self._mode_cell_h,
+                alignment="center",
+                border_radius=self._cell_radius,
+            )
+            year_cell.on(EventType.MOUSE_DOWN, self._make_year_handler(index, self._handle_year_click))
+            year_cell.on(EventType.MOUSE_ENTER, self._make_year_handler(index, self._handle_year_enter))
+            year_cell.on(EventType.MOUSE_LEAVE, self._handle_mode_leave)
+            self._year_cells_ui.append(year_cell)
+            self._year_texts.append(year_text)
+            self.add_child(year_cell)
+
+        self._sync_visibility()
         self._refresh()
+
+    # ==================== 标题 / 导航构建 ====================
+
+    def _make_date_title(self) -> Tuple[Row, Text, Text]:
+        year_btn, year_label = self._make_title_button("", self._open_year_view)
+        month_btn, month_label = self._make_title_button("", self._open_month_view)
+        row = Row(
+            children=[year_btn, month_btn],
+            spacing=4,
+            padding=0,
+            main_axis_size="min",
+        )
+        return row, year_label, month_label
+
+    def _make_title_button(self, text: str, handler: Callable[[Event], None]) -> Tuple[Container, Text]:
+        t = theme_manager.current_theme
+        label = Text(text=text, font_size=self._font_size, color=t.text, selectable=False)
+        button = Container(
+            child=label,
+            height=24,
+            padding=(4, 0, 4, 0),
+            alignment="center",
+            on_click=handler if self._view_mode_switch else None,
+        )
+        if self._view_mode_switch:
+            button.on(EventType.MOUSE_ENTER, self._make_title_hover_handler(label, True))
+            button.on(EventType.MOUSE_LEAVE, self._make_title_hover_handler(label, False))
+        return button, label
+
+    def _make_title_hover_handler(self, label: Text, hovered: bool) -> Callable[[Event], None]:
+        def handler(event: Event) -> None:
+            self._set_title_hover(label, hovered)
+
+        return handler
+
+    @staticmethod
+    def _set_title_hover(label: Text, hovered: bool):
+        t = theme_manager.current_theme
+        label.color = t.primary if hovered else t.text
+
+    def _make_nav_button(
+        self,
+        icon_factory: Callable[..., Icon],
+        handler: Callable[[Event], None],
+        color,
+    ) -> Tuple[Container, Icon]:
+        icon = icon_factory(size=self._nav_icon_size, color=color)
+        button = Container(
+            width=self._nav_size,
+            height=self._nav_size,
+            alignment="center",
+            child=icon,
+            on_click=handler,
+        )
+        button.on(EventType.MOUSE_ENTER, self._make_nav_hover_handler(icon, True))
+        button.on(EventType.MOUSE_LEAVE, self._make_nav_hover_handler(icon, False))
+        return button, icon
+
+    def _make_nav_hover_handler(self, icon: Icon, hovered: bool) -> Callable[[Event], None]:
+        def handler(event: Event) -> None:
+            self._set_nav_hover(icon, hovered)
+
+        return handler
+
+    @staticmethod
+    def _set_nav_hover(icon: Icon, hovered: bool):
+        t = theme_manager.current_theme
+        icon.color = t.primary if hovered else t.text_secondary
 
     @staticmethod
     def _make_cell_handler(index: int, handler: Callable[[int], None]) -> Callable[[Event], None]:
+        def wrapper(event: Event) -> None:
+            handler(index)
+
+        return wrapper
+
+    @staticmethod
+    def _make_month_handler(index: int, handler: Callable[[int], None]) -> Callable[[Event], None]:
+        def wrapper(event: Event) -> None:
+            handler(index)
+
+        return wrapper
+
+    @staticmethod
+    def _make_year_handler(index: int, handler: Callable[[int], None]) -> Callable[[Event], None]:
         def wrapper(event: Event) -> None:
             handler(index)
 
@@ -132,7 +285,7 @@ class Calendar(ThemeListenerMixin):
 
     @property
     def on_panel_change(self) -> Optional[Callable[[date, str], None]]:
-        """面板年月切换回调，载荷为 (当月首日, "month")。"""
+        """面板视图切换回调，载荷为 (当月首日, "date" / "month" / "year")。"""
         return self._on_panel_change
 
     @on_panel_change.setter
@@ -146,6 +299,11 @@ class Calendar(ThemeListenerMixin):
     @property
     def view_month(self) -> int:
         return self._view_month
+
+    @property
+    def view_mode(self) -> str:
+        """当前面板视图：``date`` / ``month`` / ``year``。"""
+        return self._view_mode
 
     @property
     def selected(self) -> Optional[date]:
@@ -219,9 +377,13 @@ class Calendar(ThemeListenerMixin):
             self._max_date is not None and cell_date > self._max_date
         )
 
+    def _is_adjacent(self, cell_date: date) -> bool:
+        return (cell_date.year, cell_date.month) != (self._view_year, self._view_month)
+
     def _refresh_cell_styles(self):
-        for index in range(42):
+        for index in range(self.VISIBLE_WEEKS * 7):
             self._apply_cell_style(index)
+        self._refresh_mode_styles()
         self.request_repaint()
 
     def set_selected(self, value: Optional[date]):
@@ -233,16 +395,53 @@ class Calendar(ThemeListenerMixin):
             self._apply_cell_style(self._cell_index[old])
         if value is not None and value in self._cell_index:
             self._apply_cell_style(self._cell_index[value])
+        self._refresh_mode_styles()
         self.request_repaint()
 
     def set_view(self, year: int, month: int, *, notify: bool = True):
+        date(year, month, 1)
         if (year, month) == (self._view_year, self._view_month):
             return
         self._view_year = year
         self._view_month = month
         self._refresh()
-        if notify and self._on_panel_change is not None:
-            self._on_panel_change(date(year, month, 1), "month")
+        if notify:
+            self._notify_panel("month")
+        self.request_layout()
+        self.request_repaint()
+
+    def set_view_mode(self, mode: str, *, notify: bool = True):
+        """切换 date / month / year 视图（antd header 年月按钮）。"""
+        if mode not in _VIEW_MODES:
+            raise ValueError(f"Unknown calendar view mode {mode!r}")
+        if mode == self._view_mode:
+            return
+        self._view_mode = mode
+        if mode == "year":
+            self._year_start = self._view_year - self._view_year % 10
+        self._hovered = None
+        self._hovered_month = None
+        self._hovered_year = None
+        self._sync_visibility()
+        self._refresh()
+        if notify:
+            self._notify_panel(mode)
+        self.request_layout()
+        self.request_repaint()
+
+    def _notify_panel(self, mode: str):
+        if self._on_panel_change is not None:
+            self._on_panel_change(date(self._view_year, self._view_month, 1), mode)
+
+    def _open_month_view(self, event=None):
+        if not self._view_mode_switch:
+            return
+        self.set_view_mode("month")
+
+    def _open_year_view(self, event=None):
+        if not self._view_mode_switch:
+            return
+        self.set_view_mode("year")
 
     def _prev_year(self, event=None):
         self.set_view(self._view_year - 1, self._view_month)
@@ -251,61 +450,89 @@ class Calendar(ThemeListenerMixin):
         self.set_view(self._view_year + 1, self._view_month)
 
     def _prev_month(self, event=None):
+        if self._view_mode == "month":
+            self._prev_year()
+            return
         if self._view_month == 1:
             self.set_view(self._view_year - 1, 12)
         else:
             self.set_view(self._view_year, self._view_month - 1)
 
     def _next_month(self, event=None):
+        if self._view_mode == "month":
+            self._next_year()
+            return
         if self._view_month == 12:
             self.set_view(self._view_year + 1, 1)
         else:
             self.set_view(self._view_year, self._view_month + 1)
 
+    def _prev_decade(self, event=None):
+        self._year_start -= 10
+        self._refresh()
+        self._notify_panel("year")
+        self.request_layout()
+        self.request_repaint()
+
+    def _next_decade(self, event=None):
+        self._year_start += 10
+        self._refresh()
+        self._notify_panel("year")
+        self.request_layout()
+        self.request_repaint()
+
     # ==================== 单元格刷新 ====================
 
     def _refresh(self):
-        weeks = calendar.Calendar(firstweekday=6).monthdayscalendar(self._view_year, self._view_month)
-        flat_days = [day for week in weeks for day in week]
-        self._cell_index = {}
-        for index in range(42):
-            day = flat_days[index] if index < len(flat_days) else 0
-            if day == 0:
-                self._cell_dates[index] = None
-                self._cells[index].visible = False
-            else:
-                cell_date = date(self._view_year, self._view_month, day)
-                self._cell_dates[index] = cell_date
-                self._cell_index[cell_date] = index
-                self._cells[index].visible = True
+        first = date(self._view_year, self._view_month, 1)
+        start = first - timedelta(days=first.weekday())
+        self._cell_dates = [start + timedelta(days=index) for index in range(self.VISIBLE_WEEKS * 7)]
+        self._cell_index = {cell_date: index for index, cell_date in enumerate(self._cell_dates)}
+        for index, cell_date in enumerate(self._cell_dates):
+            self._cell_texts[index].text = str(cell_date.day)
             self._apply_cell_style(index)
-        self._title.text = f"{self._view_year}年{self._view_month:02d}月"
+
+        self._title_year_label.text = f"{self._view_year}年"
+        self._title_month_label.text = f"{self._view_month}月"
+        self._title_month_label_single.text = f"{self._view_year}年"
+        self._title_year.text = f"{self._year_start}-{self._year_start + 9}"
+
+        for index in range(12):
+            self._month_texts[index].text = f"{index + 1}月"
+            self._year_texts[index].text = str(self._year_start + index)
+        self._refresh_mode_styles()
+        self.request_repaint()
 
     def _apply_cell_style(self, index: int):
         t = theme_manager.current_theme
         cell = self._cells[index]
         text = self._cell_texts[index]
-        cell_date = self._cell_dates[index]
+        cell_date = self._cell_dates[index] if index < len(self._cell_dates) else None
         if cell_date is None:
             text.text = ""
             cell.bg_color = None
             cell.border_width = 0
             return
+        adjacent = self._is_adjacent(cell_date)
         text.text = str(cell_date.day)
         if self._selected == cell_date:
             cell.bg_color = t.primary
+            cell.border_color = None
             cell.border_width = 0
             text.color = t.white
         elif self._is_disabled(cell_date):
             cell.bg_color = None
+            cell.border_color = None
             cell.border_width = 0
             text.color = t.text_disabled
         elif cell_date == self._range_start or cell_date == self._range_end:
             cell.bg_color = t.primary
+            cell.border_color = None
             cell.border_width = 0
             text.color = t.white
         elif self._in_range(cell_date):
             cell.bg_color = surface_colors(t).bg
+            cell.border_color = None
             cell.border_width = 0
             text.color = t.text
         elif cell_date == self._today:
@@ -315,27 +542,64 @@ class Calendar(ThemeListenerMixin):
             text.color = t.primary
         elif self._hovered == cell_date:
             cell.bg_color = t.fill_tertiary
+            cell.border_color = None
             cell.border_width = 0
+            text.color = t.text_disabled if adjacent else t.text
+        else:
+            cell.bg_color = None
+            cell.border_color = None
+            cell.border_width = 0
+            text.color = t.text_disabled if adjacent else t.text
+
+    def _apply_month_style(self, index: int):
+        t = theme_manager.current_theme
+        cell = self._month_cells[index]
+        text = self._month_texts[index]
+        if self._view_month == index + 1:
+            cell.bg_color = t.primary
+            text.color = t.white
+        elif self._hovered_month == index:
+            cell.bg_color = t.fill_tertiary
             text.color = t.text
         else:
             cell.bg_color = None
-            cell.border_width = 0
             text.color = t.text
+
+    def _apply_year_style(self, index: int):
+        t = theme_manager.current_theme
+        year = self._year_start + index
+        cell = self._year_cells_ui[index]
+        text = self._year_texts[index]
+        if self._view_year == year:
+            cell.bg_color = t.primary
+            text.color = t.white
+        elif self._hovered_year == index:
+            cell.bg_color = t.fill_tertiary
+            text.color = t.text
+        else:
+            cell.bg_color = None
+            text.color = t.text
+
+    def _refresh_mode_styles(self):
+        for index in range(12):
+            self._apply_month_style(index)
+            self._apply_year_style(index)
 
     # ==================== 事件 ====================
 
     def _handle_cell_click(self, index: int):
         cell_date = self._cell_dates[index]
-        if cell_date is None or self._is_disabled(cell_date):
+        if self._is_disabled(cell_date):
             return
-        # 用户点击：先提交本地选中值，再通知一次
         self.set_selected(cell_date)
+        if self._is_adjacent(cell_date):
+            self.set_view(cell_date.year, cell_date.month, notify=False)
         if self._on_change is not None:
             self._on_change(cell_date)
 
     def _handle_cell_enter(self, index: int):
         cell_date = self._cell_dates[index]
-        if cell_date is None or cell_date == self._hovered:
+        if cell_date == self._hovered:
             return
         if self._is_disabled(cell_date):
             self.set_cursor(CursorType.ARROW)
@@ -349,73 +613,190 @@ class Calendar(ThemeListenerMixin):
 
     def _handle_cell_leave(self, index: int):
         cell_date = self._cell_dates[index]
-        if cell_date is None:
-            return
         if self._hovered == cell_date:
             self._hovered = None
             self._apply_cell_style(index)
         self.set_cursor(CursorType.ARROW)
 
+    def _handle_month_click(self, index: int):
+        self._view_month = index + 1
+        self.set_view_mode("date", notify=False)
+        self._notify_panel("date")
+
+    def _handle_month_enter(self, index: int):
+        old = self._hovered_month
+        self._hovered_month = index
+        if old is not None:
+            self._apply_month_style(old)
+        self._apply_month_style(index)
+        self.set_cursor(CursorType.HAND)
+
+    def _handle_year_click(self, index: int):
+        self._view_year = self._year_start + index
+        self.set_view_mode("date", notify=False)
+        self._notify_panel("date")
+
+    def _handle_year_enter(self, index: int):
+        old = self._hovered_year
+        self._hovered_year = index
+        if old is not None:
+            self._apply_year_style(old)
+        self._apply_year_style(index)
+        self.set_cursor(CursorType.HAND)
+
+    def _handle_mode_leave(self, event=None):
+        self._hovered_month = None
+        self._hovered_year = None
+        self._refresh_mode_styles()
+        self.set_cursor(CursorType.ARROW)
+
     # ==================== 主题 / 布局与渲染 ====================
+
+    def _sync_visibility(self):
+        date_mode = self._view_mode == "date"
+        month_mode = self._view_mode == "month"
+        year_mode = self._view_mode == "year"
+        self._title_date.visible = date_mode
+        self._title_month.visible = month_mode
+        self._title_year.visible = year_mode
+        self._nav_super_prev.visible = not month_mode
+        self._nav_super_next.visible = not month_mode
+        self._nav_prev.visible = not year_mode
+        self._nav_next.visible = not year_mode
+        for label in self._weekday_labels:
+            label.visible = date_mode
+        for cell in self._cells:
+            cell.visible = date_mode
+        for cell in self._month_cells:
+            cell.visible = month_mode
+        for cell in self._year_cells_ui:
+            cell.visible = year_mode
 
     def _on_theme_changed(self, theme_name: str):
         t = theme_manager.current_theme
-        self._title.font_size = t.font_size_lg
-        for icon in (self._nav_prev_year, self._nav_prev_month, self._nav_next_month, self._nav_next_year):
+        self._font_size = t.font_size_base
+        for label in (self._title_year_label, self._title_month_label, self._title_month_label_single):
+            label.font_size = self._font_size
+            label.color = t.text
+        self._title_year.font_size = self._font_size
+        self._title_year.color = t.text
+        self._header_line.bg_color = t.border_secondary
+        for icon in (
+            self._nav_super_prev_icon,
+            self._nav_prev_icon,
+            self._nav_next_icon,
+            self._nav_super_next_icon,
+        ):
             icon.color = t.text_secondary
         for label in self._weekday_labels:
-            label.font_size = t.font_size_xs
-            label.color = t.text_tertiary
+            label.font_size = self._font_size
+            label.color = t.text
         for text in self._cell_texts:
-            text.font_size = t.font_size_lg
+            text.font_size = self._font_size
+        for text in self._month_texts:
+            text.font_size = self._font_size
+        for text in self._year_texts:
+            text.font_size = self._font_size
+        self._hovered = None
+        self._hovered_month = None
+        self._hovered_year = None
         self._refresh_cell_styles()
         self.request_layout()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (float(self.WIDTH), float(self.HEIGHT))
+        if self._view_mode == "date":
+            height = self._header_h + 2 * self._pad_y + self._weekday_h + self.VISIBLE_WEEKS * self._cell_h
+        else:
+            height = self._header_h + 2 * self._pad_y + 4 * self._mode_cell_h
+        return (float(self._width), float(height))
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self.width = max(constraints.min_width, min(float(self.WIDTH), constraints.max_width))
-        self.height = max(constraints.min_height, min(float(self.HEIGHT), constraints.max_height))
-
-        title_w, title_h = self._title.layout(BoxConstraints.loose(self.width - 2 * self.PAD, float(self.HEADER_H)))
-        self._title.set_bounds_internal(
-            (self.width - title_w) / 2,
-            self.PAD + (self.HEADER_H - title_h) / 2,
+    def _layout_header(self):
+        title: Component
+        if self._view_mode == "date":
+            title = self._title_date
+        elif self._view_mode == "month":
+            title = self._title_month
+        else:
+            title = self._title_year
+        title_w, title_h = title.layout(BoxConstraints.loose(float(self._width), float(self._header_h)))
+        title.set_bounds_internal(
+            (self._width - title_w) / 2,
+            (self._header_h - title_h) / 2,
             title_w,
             title_h,
         )
 
-        nav_y = self.PAD + (self.HEADER_H - self.NAV_ICON_SIZE) / 2
-        nav_size = float(self.NAV_ICON_SIZE)
-        nav_left = float(self.PAD)
-        for icon in (self._nav_prev_year, self._nav_prev_month):
-            icon.layout(BoxConstraints.tight(nav_size, nav_size))
-            icon.set_bounds_internal(nav_left, nav_y, nav_size, nav_size)
-            nav_left += nav_size + 8
-        nav_right = self.width - self.PAD - nav_size
-        for icon in (self._nav_next_year, self._nav_next_month):
-            icon.layout(BoxConstraints.tight(nav_size, nav_size))
-            icon.set_bounds_internal(nav_right, nav_y, nav_size, nav_size)
-            nav_right -= nav_size + 8
+        nav_y = (self._header_h - self._nav_size) / 2
+        if self._view_mode == "date":
+            left = float(self._header_pad)
+            for button in (self._nav_super_prev, self._nav_prev):
+                button.layout(BoxConstraints.tight(float(self._nav_size), float(self._nav_size)))
+                button.set_bounds_internal(left, nav_y, float(self._nav_size), float(self._nav_size))
+                left += self._nav_size + 8
+            right = self._width - self._header_pad - self._nav_size
+            for button in (self._nav_super_next, self._nav_next):
+                button.layout(BoxConstraints.tight(float(self._nav_size), float(self._nav_size)))
+                button.set_bounds_internal(right, nav_y, float(self._nav_size), float(self._nav_size))
+                right -= self._nav_size + 8
+        else:
+            left_button, right_button = (
+                (self._nav_prev, self._nav_next) if self._view_mode == "month" else (self._nav_super_prev, self._nav_super_next)
+            )
+            left_button.layout(BoxConstraints.tight(float(self._nav_size), float(self._nav_size)))
+            left_button.set_bounds_internal(
+                float(self._header_pad), nav_y, float(self._nav_size), float(self._nav_size)
+            )
+            right_button.layout(BoxConstraints.tight(float(self._nav_size), float(self._nav_size)))
+            right_button.set_bounds_internal(
+                self._width - self._header_pad - self._nav_size,
+                nav_y,
+                float(self._nav_size),
+                float(self._nav_size),
+            )
 
-        weekday_y = self.PAD + self.HEADER_H
+    def _layout_date_grid(self):
+        weekday_y = self._header_h + self._pad_y
         for col, label in enumerate(self._weekday_labels):
-            label_w, label_h = label.layout(BoxConstraints.loose(float(self.CELL_W), float(self.WEEKDAY_H)))
+            label_w, label_h = label.layout(BoxConstraints.loose(float(self._cell_w), float(self._weekday_h)))
             label.set_bounds_internal(
-                self.PAD + col * self.CELL_W + (self.CELL_W - label_w) / 2,
-                weekday_y + (self.WEEKDAY_H - label_h) / 2,
+                self._pad_x + col * self._cell_w + (self._cell_w - label_w) / 2,
+                weekday_y + (self._weekday_h - label_h) / 2,
                 label_w,
                 label_h,
             )
 
-        grid_y = self.PAD + self.HEADER_H + self.WEEKDAY_H
+        grid_y = weekday_y + self._weekday_h
         for index, cell in enumerate(self._cells):
-            cell_w, cell_h = cell.layout(BoxConstraints.tight(float(self.CELL_SIZE), float(self.CELL_SIZE)))
-            cell_x = self.PAD + (index % 7) * self.CELL_W + (self.CELL_W - self.CELL_SIZE) / 2
-            cell_y = grid_y + (index // 7) * self.CELL_H + (self.CELL_H - self.CELL_SIZE) / 2
+            cell_w, cell_h = cell.layout(BoxConstraints.tight(float(self._cell_size), float(self._cell_size)))
+            cell_x = self._pad_x + (index % 7) * self._cell_w + (self._cell_w - self._cell_size) / 2
+            cell_y = grid_y + (index // 7) * self._cell_h + (self._cell_h - self._cell_size) / 2
             cell.set_bounds_internal(cell_x, cell_y, cell_w, cell_h)
 
+    def _layout_mode_grid(self, cells: List[Container]):
+        grid_y = self._header_h + self._pad_y
+        for index, cell in enumerate(cells):
+            cell_w, cell_h = cell.layout(
+                BoxConstraints.tight(float(self._mode_cell_w), float(self._mode_cell_h))
+            )
+            cell_x = self._pad_x + (index % 3) * self._mode_cell_w
+            cell_y = grid_y + (index // 3) * self._mode_cell_h
+            cell.set_bounds_internal(cell_x, cell_y, cell_w, cell_h)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        self._layout_header()
+        self._header_line.layout(BoxConstraints.tight(float(self._width), 1.0))
+        self._header_line.set_bounds_internal(
+            0, float(self._header_h - 1), float(self._width), 1.0
+        )
+        if self._view_mode == "date":
+            self._layout_date_grid()
+        elif self._view_mode == "month":
+            self._layout_mode_grid(self._month_cells)
+        else:
+            self._layout_mode_grid(self._year_cells_ui)
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):

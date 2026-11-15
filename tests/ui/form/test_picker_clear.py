@@ -2,12 +2,12 @@
 
 import pytest
 
-from tiny_gui.ui import DatePicker, DateTimePicker, TimePicker, Window
+from tiny_gui.ui import DatePicker, TimePicker, Window
 
 CASES = [
     (DatePicker, {"value": "2024-06-15"}),
+    (DatePicker, {"value": "2024-06-15 13:45:30", "show_time": True}),
     (TimePicker, {"value": "13:45:30"}),
-    (DateTimePicker, {"value": "2024-06-15 13:45:30"}),
 ]
 
 
@@ -106,7 +106,8 @@ class TestPickerAllowClear:
             runner.teardown()
 
     def test_read_only_hides_clear_and_sets_trigger(self, picker_cls, kwargs):
-        picker = picker_cls(value=kwargs["value"], read_only=True)
+        extra = {key: value for key, value in kwargs.items() if key != "value"}
+        picker = picker_cls(value=kwargs["value"], read_only=True, **extra)
         assert picker.read_only is True
         assert picker._trigger_input.read_only is True
         picker._trigger_hovered = True

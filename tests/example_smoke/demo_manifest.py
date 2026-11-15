@@ -71,7 +71,6 @@ WINDOW_DEMOS = [  # 窗口型演示（98）
     "examples.form.demo_cascader",
     "examples.form.demo_checkbox",
     "examples.form.demo_datepicker",
-    "examples.form.demo_datetimepicker",
     "examples.form.demo_form",
     "examples.form.demo_form_list",
     "examples.form.demo_input",

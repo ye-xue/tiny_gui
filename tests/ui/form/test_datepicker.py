@@ -1,4 +1,6 @@
-from datetime import date
+from datetime import date, datetime
+
+import pytest
 
 from tiny_gui import create_signal
 from tiny_gui.core.events import EventType
@@ -9,9 +11,10 @@ class TestDatePicker:
     def test_default(self):
         d = DatePicker()
         assert d.value == ""
-        assert d.placeholder == "选择日期"
+        assert d.placeholder == "请选择日期"
         assert d.enabled is True
         assert d.panel_visible is False
+        assert d.show_time is False
 
     def test_with_value(self):
         d = DatePicker(value="2024-06-15")
@@ -96,8 +99,10 @@ class TestDatePickerPanel:
     def test_panel_renders_calendar(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="2024-06-15")
         ctx = runner.pump_frame()
-        assert "2024年06月" in ctx.texts()
+        assert "2024年" in ctx.texts()
+        assert "6月" in ctx.texts()
         assert "15" in ctx.texts()
+        assert "今天" in ctx.texts()
 
     def test_click_date_commits_and_closes(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="2024-06-15")
@@ -172,6 +177,189 @@ class TestDatePickerPanel:
         picker, _, _ = self._open(headless_runner, value="2024-06-15", disabled=True)
         assert picker.panel_visible is False
 
+    def test_show_today_false_hides_footer(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, value="2024-06-15", show_today=False)
+        ctx = runner.pump_frame()
+        assert "今天" not in ctx.texts()
+        assert picker._panel.height == pytest.approx(picker._calendar_panel.height)
+
+    def test_footer_today_commits_and_closes(self, headless_runner):
+        changes = []
+        picker, _, _ = self._open(headless_runner, on_change=changes.append)
+        picker._footer_today()
+        assert picker.value == date.today().strftime("%Y-%m-%d")
+        assert changes == [picker.value]
+        assert picker.panel_visible is False
+
+
+class TestDatePickerShowTime:
+    def test_default_format_and_need_confirm(self):
+        picker = DatePicker(show_time=True)
+        assert picker.format == "YYYY-MM-DD HH:mm:ss"
+        assert picker.need_confirm is True
+        assert picker.show_time is True
+
+    def test_value_parsing_and_display(self):
+        picker = DatePicker(show_time=True, value="2024-06-15 13:45:30")
+        assert picker.value == "2024-06-15 13:45:30"
+        picker.value = "2024-06-15 13:45"
+        assert picker.value == "2024-06-15 13:45:00"
+        picker.value = "2024-06-15"
+        assert picker.value == "2024-06-15 00:00:00"
+
+    def test_format_minutes_only(self):
+        picker = DatePicker(show_time=True, value="2024-06-15 13:45", format="YYYY-MM-DD HH:mm")
+        assert picker.value == "2024-06-15 13:45"
+
+    def test_need_confirm_false_commits_immediately(self):
+        picker = DatePicker(show_time=True, need_confirm=False)
+        assert picker.need_confirm is False
+
+    def test_show_time_toggle_updates_default_format(self):
+        picker = DatePicker()
+        assert picker.format == "YYYY-MM-DD"
+        picker.show_time = True
+        assert picker.format == "YYYY-MM-DD HH:mm:ss"
+        assert picker.need_confirm is True
+        picker.show_time = False
+        assert picker.format == "YYYY-MM-DD"
+
+    def test_explicit_format_is_kept(self):
+        picker = DatePicker(show_time=True, format="YYYY/MM/DD HH:mm")
+        picker.show_time = False
+        assert picker.format == "YYYY/MM/DD HH:mm"
+
+    def test_explicit_need_confirm_false_is_kept_on_show_time_toggle(self):
+        picker = DatePicker(need_confirm=False)
+        picker.show_time = True
+        assert picker.need_confirm is False
+
+    @staticmethod
+    def _open(headless_runner, **kwargs):
+        picker = DatePicker(**kwargs)
+        window = Window(title="T", width=900, height=700, children=[picker])
+        runner = headless_runner(window)
+        runner.pump_frame()
+        picker._show_panel()
+        runner.pump_frame()
+        return picker, window, runner
+
+    def test_panel_builds_calendar_and_time_panel(self, headless_runner):
+        picker, _, _ = self._open(
+            headless_runner, show_time=True, value="2024-06-15 13:45:30"
+        )
+        assert picker.panel_visible is True
+        assert picker._calendar_panel is not None
+        assert picker._time_panel is not None
+        assert picker._calendar_panel.selected == date(2024, 6, 15)
+        assert (picker._calendar_panel.view_year, picker._calendar_panel.view_month) == (2024, 6)
+        assert picker._panel._is_mounted is True
+
+    def test_panel_renders_calendar_and_time_labels(self, headless_runner):
+        picker, _, runner = self._open(
+            headless_runner, show_time=True, value="2024-06-15 13:47:39"
+        )
+        ctx = runner.pump_frame()
+        assert "2024年" in ctx.texts()
+        assert "47" in ctx.texts()
+        assert "39" in ctx.texts()
+        assert "此刻" in ctx.texts()
+        assert "确定" in ctx.texts()
+
+    def test_click_date_keeps_time_and_keeps_panel_open(self, headless_runner):
+        picker, _, runner = self._open(
+            headless_runner, show_time=True, value="2024-06-15 13:45:30"
+        )
+        calendar = picker._calendar_panel
+        cell = calendar._cells[calendar._cell_index[date(2024, 6, 20)]]
+        x, y = cell.get_absolute_position()
+        runner.click(int(x) + 5, int(y) + 5)
+        assert picker.value == "2024-06-20 13:45:30"
+        assert picker.panel_visible is True
+
+    def test_click_time_keeps_date(self, headless_runner):
+        picker, _, runner = self._open(
+            headless_runner, show_time=True, value="2024-06-15 13:45:30"
+        )
+        hour_col = picker._time_panel.columns[0]
+        row = hour_col._rows[14]
+        x, y = row.get_absolute_position()
+        runner.click(int(x) + 5, int(y) + 5)
+        assert picker.value == "2024-06-15 14:45:30"
+
+    def test_need_confirm_requires_ok(self, headless_runner):
+        changes = []
+        picker, _, runner = self._open(
+            headless_runner,
+            show_time=True,
+            value="2024-06-15 13:45:30",
+            on_change=changes.append,
+        )
+        calendar = picker._calendar_panel
+        cell = calendar._cells[calendar._cell_index[date(2024, 6, 20)]]
+        x, y = cell.get_absolute_position()
+        runner.click(int(x) + 5, int(y) + 5)
+        assert picker.value == "2024-06-20 13:45:30"
+        assert changes == []
+        picker._on_footer_ok()
+        assert picker.value == "2024-06-20 13:45:30"
+        assert changes == ["2024-06-20 13:45:30"]
+        assert picker.panel_visible is False
+
+    def test_outside_click_cancels_unconfirmed_draft(self, headless_runner):
+        changes = []
+        picker, _, runner = self._open(
+            headless_runner,
+            show_time=True,
+            value="2024-06-15 13:45:30",
+            on_change=changes.append,
+        )
+        calendar = picker._calendar_panel
+        cell = calendar._cells[calendar._cell_index[date(2024, 6, 20)]]
+        x, y = cell.get_absolute_position()
+        runner.click(int(x) + 5, int(y) + 5)
+        assert picker.value == "2024-06-20 13:45:30"
+        runner.click(890, 690)
+        assert picker.panel_visible is False
+        assert picker.value == "2024-06-15 13:45:30"
+        assert changes == []
+
+    def test_esc_cancels_unconfirmed_draft(self, headless_runner):
+        picker, _, runner = self._open(
+            headless_runner, show_time=True, value="2024-06-15 13:45:30"
+        )
+        calendar = picker._calendar_panel
+        cell = calendar._cells[calendar._cell_index[date(2024, 6, 20)]]
+        x, y = cell.get_absolute_position()
+        runner.click(int(x) + 5, int(y) + 5)
+        runner.dispatch_key(EventType.KEY_DOWN, 27)
+        assert picker.panel_visible is False
+        assert picker.value == "2024-06-15 13:45:30"
+
+    def test_footer_now_sets_current_datetime(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, show_time=True)
+        picker._footer_now()
+        assert picker.value.startswith(datetime.now().strftime("%Y-%m-%d"))
+        assert picker.panel_visible is True
+
+    def test_month_view_hides_time_panel(self, headless_runner):
+        picker, _, runner = self._open(
+            headless_runner, show_time=True, value="2024-06-15 13:45:30"
+        )
+        picker._calendar_panel.set_view_mode("month")
+        runner.pump_frame()
+        assert picker._time_panel.visible is False
+        assert picker._panel.width < 400
+        picker._calendar_panel.set_view_mode("date")
+        runner.pump_frame()
+        assert picker._time_panel.visible is True
+
+    def test_need_confirm_true_without_show_time_is_ignored(self):
+        picker = DatePicker(need_confirm=True)
+        assert picker.need_confirm is True
+        assert picker.show_time is False
+
+
 
 class TestDatePickerTriggerTheme:
     """触发器为可编辑 Input：尺寸随主题档位同步，图标颜色切主题后更新"""
@@ -186,7 +374,7 @@ class TestDatePickerTriggerTheme:
             theme_manager.set_theme("dark")
             dark = theme_manager.current_theme
             assert d._trigger_input.value == ""
-            assert d._trigger_input.placeholder == "选择日期"
+            assert d._trigger_input.placeholder == "请选择日期"
             assert d._trigger_icon.color == dark.text_quaternary
             assert d._trigger_input.effective_font_size == d.effective_font_size
             assert d._trigger_input.preferred_height == d.effective_height

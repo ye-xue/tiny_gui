@@ -3,7 +3,7 @@
 from datetime import date
 
 from tiny_gui.core.events import EventType
-from tiny_gui.ui import Column, DatePicker, DateTimePicker, Input, TimePicker, Window
+from tiny_gui.ui import Column, DatePicker, Input, TimePicker, Window
 
 
 def _make_window(headless_runner, *children):
@@ -27,7 +27,7 @@ class TestPickerEditableTrigger:
     def test_trigger_is_editable_input(self):
         assert isinstance(TimePicker()._trigger_input, Input)
         assert isinstance(DatePicker()._trigger_input, Input)
-        assert isinstance(DateTimePicker()._trigger_input, Input)
+        assert isinstance(DatePicker(show_time=True)._trigger_input, Input)
 
     def test_trigger_renders_placeholder_and_value(self, headless_runner):
         picker = TimePicker(placeholder="选择时间")
@@ -197,7 +197,7 @@ class TestPickerEditableTrigger:
         picker = TimePicker(value="08:00:30")
         window, runner = _make_window(headless_runner, picker)
         _focus_trigger(runner, picker)
-        row = picker._panel.children[0].columns[0]._rows[10]
+        row = picker._time_panel.columns[0]._rows[10]
         x, y = row.get_absolute_position()
 
         runner.click(int(x) + 5, int(y) + 5)
@@ -212,7 +212,7 @@ class TestPickerEditableTrigger:
         _select_all(runner)
         runner.type_text("10:20:30")
 
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         assert panel.columns[0]._selected == 10
         assert panel.columns[1]._selected == 20
         assert panel.columns[2]._selected == 30
@@ -234,10 +234,12 @@ class TestPickerEditableTrigger:
         assert (calendar.view_year, calendar.view_month) == (2024, 7)
         assert calendar.selected == date(2024, 7, 4)
         # 弹窗实际重绘到新月份（不只是内部状态变化）
-        assert "2024年07月" in runner.pump_frame().texts()
+        texts = runner.pump_frame().texts()
+        assert "2024年" in texts
+        assert "7月" in texts
 
     def test_datetime_panel_follows_typed_value(self, headless_runner):
-        picker = DateTimePicker(value="2024-06-15 08:00:30")
+        picker = DatePicker(show_time=True, value="2024-06-15 08:00:30")
         window, runner = _make_window(headless_runner, picker)
         _focus_trigger(runner, picker)
         _select_all(runner)
@@ -256,7 +258,7 @@ class TestPickerEditableTrigger:
 
         picker._trigger_input.cursor_pos = len(picker._trigger_input.value)
         runner.type_text("xx")
-        row = picker._panel.children[0].columns[0]._rows[10]
+        row = picker._time_panel.columns[0]._rows[10]
         x, y = row.get_absolute_position()
         runner.click(int(x) + 5, int(y) + 5)
 
@@ -265,4 +267,7 @@ class TestPickerEditableTrigger:
 
     def test_full_width_direct_value_is_accepted(self):
         assert DatePicker(value="２０２４－０６－１５").value == "2024-06-15"
-        assert DateTimePicker(value="２０２４－０６－１５　１３：４５：３０").value == "2024-06-15 13:45:30"
+        assert (
+            DatePicker(show_time=True, value="２０２４－０６－１５　１３：４５：３０").value
+            == "2024-06-15 13:45:30"
+        )

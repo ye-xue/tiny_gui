@@ -19,7 +19,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="点击打开时间列面板选择；也可聚焦后直接键入 HH:mm:ss 并回车（支持输入法），失焦自动提交", color="info", font_size=12),
             SizedBox(height=15),
-            TimePicker(placeholder="选择时间"),
+            TimePicker(placeholder="请选择时间"),
             SizedBox(height=30),
             Text(text="2  带默认值的时间选择", font_size=18, strong=True),
             SizedBox(height=10),
@@ -59,7 +59,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="5  不同尺寸（size 参数）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="size 三档尺寸由主题 token 驱动（height/font_size/列宽/行高）", color="info", font_size=12),
+            Text(text="size 三档尺寸由主题 token 驱动（height/font_size）；面板列宽/行高固定对齐 antd", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -89,7 +89,19 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="6  实际应用场景", font_size=18, strong=True),
+            Text(text="6  确认与此刻（need_confirm / show_now）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="need_confirm=True 点“确定”提交；show_now=False 隐藏“此刻”", color="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    TimePicker(value="09:30:00", need_confirm=True),
+                    SizedBox(height=10),
+                    TimePicker(value="09:30:00", show_now=False),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="7  实际应用场景", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="上班打卡 / 会议开始时间 / 提醒时间", color="info", font_size=12),
             SizedBox(height=15),
@@ -110,7 +122,7 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="7  禁用状态", font_size=18, strong=True),
+            Text(text="8  禁用状态", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="disabled=True 禁用时间选择器，无法打开面板", color="info", font_size=12),
             SizedBox(height=15),

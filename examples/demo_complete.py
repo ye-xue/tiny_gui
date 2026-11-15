@@ -13,7 +13,7 @@
 每个菜单项对应一个路由，页面包含不同的组件内容。
 所有导航和操作变化实时输出到底部控制台。
 表单页面演示全部表单组件（Input / Select / Checkbox / Radio /
-Switch / Slider / Rate / DatePicker / TimePicker / DateTimePicker / Transfer）。
+Switch / Slider / Rate / DatePicker（含 show_time）/ TimePicker / Transfer）。
 """
 
 from tiny_gui.core import Router
@@ -27,7 +27,6 @@ from tiny_gui.ui import (
     Console,
     Container,
     DatePicker,
-    DateTimePicker,
     Divider,
     Expanded,
     Input,
@@ -1181,7 +1180,7 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="时间选择 TimePicker / DateTimePicker", font_size=16, strong=True),
+                                            Text(text="时间选择 TimePicker / DatePicker(show_time)", font_size=16, strong=True),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -1198,7 +1197,8 @@ class FormPage(Column):
                                                         width=80,
                                                         child=Text(text="会议时间", font_size=14),
                                                     ),
-                                                    DateTimePicker(
+                                                    DatePicker(
+                                                        show_time=True,
                                                         value="2024-06-15 14:30:00",
                                                         on_change=lambda v: self._log("会议时间", v),
                                                     ),
@@ -1597,7 +1597,7 @@ def create_app():
         type="info",
     )
     console.write(
-        text="  表单页面演示 Input / Select / Checkbox / Radio / Switch / Slider / Rate / DatePicker / TimePicker / DateTimePicker / Transfer",
+        text="  表单页面演示 Input / Select / Checkbox / Radio / Switch / Slider / Rate / DatePicker（show_time）/ TimePicker / Transfer",
         type="info",
     )
 
@@ -1624,7 +1624,7 @@ if __name__ == "__main__":
     print("  6. 用户管理 — 表格 + 增删操作")
     print("  7. 系统设置 — Switch、Select、Slider、Input")
     print("  8. 表单组件 — 全部表单组件综合演示（Input/Select/Checkbox/Radio/")
-    print("     Switch/Slider/Rate/DatePicker/TimePicker/DateTimePicker/Transfer + 保存/重置）")
+    print("     Switch/Slider/Rate/DatePicker(show_time)/TimePicker/Transfer + 保存/重置）")
     print("  9. 关于 — 版本信息、时间线、技术标签")
     print()
     print("=" * 70)

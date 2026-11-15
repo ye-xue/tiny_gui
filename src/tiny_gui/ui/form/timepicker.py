@@ -3,7 +3,8 @@ TimePicker 时间选择器组件
 
 - 触发器 + 浮层时间列面板（时 / 分 / 秒 / AM-PM）
 - 支持 format 参数（HH:mm:ss / HH:mm / hh:mm A）决定面板列与显示格式
-- 点击列选项即时提交并触发 on_change；点击面板外 / Esc / 失焦关闭
+- 默认点选即提交；need_confirm=True 时点“确定”提交，“此刻”写入草稿
+- 点击面板外 / Esc / 失焦关闭
 """
 
 from datetime import date as dt_date
@@ -11,9 +12,11 @@ from datetime import datetime
 from datetime import time as dt_time
 from typing import Callable, Optional, Tuple, Union, cast
 
+from .._metrics import time_panel_metrics
 from ..core import Component
 from ..enums import ComponentSize
 from ._picker_base import _BasePicker
+from ._picker_panel import PickerFooter, PickerPanel
 from ._time_panel import TimePanel
 
 _TIME_ANCHOR = dt_date(2000, 1, 1)
@@ -42,9 +45,21 @@ class _TimePickerBase(_BasePicker):
         hour_step: int = 1,
         minute_step: int = 1,
         second_step: int = 1,
+        need_confirm: bool = False,
+        show_now: bool = True,
         **kwargs,
     ):
-        super().__init__(size=size, height=height, font_size=font_size, disabled=disabled, read_only=read_only, allow_clear=allow_clear, **kwargs)
+        super().__init__(
+            size=size,
+            height=height,
+            font_size=font_size,
+            disabled=disabled,
+            read_only=read_only,
+            allow_clear=allow_clear,
+            need_confirm=need_confirm,
+            show_now=show_now,
+            **kwargs,
+        )
 
         # 步长/格式 setter 有相等性守卫，super 后、第一次 setter 赋值前初始化
         self._format = "HH:mm:ss"
@@ -108,7 +123,6 @@ class _TimePickerBase(_BasePicker):
         self,
         base: datetime,
         on_change: Callable[[dt_time], None],
-        viewport_height: float,
     ) -> TimePanel:
         return TimePanel(
             value=base.time(),
@@ -118,8 +132,6 @@ class _TimePickerBase(_BasePicker):
             minute_step=self._minute_step,
             second_step=self._second_step,
             size=self.size,
-            viewport_height=viewport_height,
-            metrics_component=self._metrics_component,
         )
 
 
@@ -127,29 +139,31 @@ class TimePicker(_TimePickerBase):
     """时间选择器组件。
 
     特性：
-    - 可滚动时间列（时 / 分 / 秒 / AM-PM），点击即提交
+    - 可滚动时间列（时 / 分 / 秒 / AM-PM），点击提交
     - format 决定显示格式与面板列（HH:mm:ss / HH:mm / hh:mm A 等）
     - hour_step / minute_step / second_step 自定义候选步长
+    - 默认点选即提交；need_confirm=True 时需点“确定”
     - size 三档、placeholder、enabled
 
     用法：
         TimePicker(on_change=lambda v: print(v))
         TimePicker(value="13:45:30", format="HH:mm:ss")
         TimePicker(value="01:45 PM", format="hh:mm A")
+        TimePicker(need_confirm=True)
     """
-
-    VISIBLE_ITEMS = 6
 
     _metrics_component = "TimePicker"
 
     _selected_time: Optional[dt_time]
     _draft_time: Optional[dt_time]
+    _draft_dirty: bool
+    _panel_snapshot: object
     _time_panel: Optional[TimePanel]
 
     def __init__(
         self,
         value: str = "",
-        placeholder: str = "选择时间",
+        placeholder: str = "请选择时间",
         format: str = "HH:mm:ss",
         on_change: Optional[Callable[[str], None]] = None,
         disabled: bool = False,
@@ -161,6 +175,8 @@ class TimePicker(_TimePickerBase):
         hour_step: int = 1,
         minute_step: int = 1,
         second_step: int = 1,
+        need_confirm: bool = False,
+        show_now: bool = True,
         **kwargs,
     ):
         """
@@ -178,11 +194,15 @@ class TimePicker(_TimePickerBase):
             hour_step: 小时列步长（默认 1）
             minute_step: 分钟列步长（默认 1）
             second_step: 秒列步长（默认 1）
+            need_confirm: 是否需点“确定”提交（antd 默认 False）
+            show_now: 是否显示“此刻”快捷入口（antd 默认 True）
         """
         # 例外：_selected_time/_draft_time 在 super() 期间由基类 _build_trigger → _state_value
         # 与 value setter → _set_parsed/_clear_state 读写（虚拟钩子在基类初始化中被调用），必须前置初始化
         self._selected_time = None
         self._draft_time = None
+        self._draft_dirty = False
+        self._panel_snapshot = None
 
         super().__init__(
             value=value,
@@ -198,6 +218,8 @@ class TimePicker(_TimePickerBase):
             hour_step=hour_step,
             minute_step=minute_step,
             second_step=second_step,
+            need_confirm=need_confirm,
+            show_now=show_now,
             **kwargs,
         )
 
@@ -209,24 +231,68 @@ class TimePicker(_TimePickerBase):
     def _state_value(self) -> Optional[dt_time]:
         return self._selected_time
 
+    def _display_time(self) -> Optional[dt_time]:
+        if self._panel_visible and self._draft_dirty:
+            return self._draft_time
+        return self._selected_time
+
+    def _format_state(self) -> str:
+        state = self._display_time()
+        if state is None:
+            return ""
+        return state.strftime(self._strftime)
+
+    def _has_value(self) -> bool:
+        return self._display_time() is not None
+
     def _value_fallbacks(self) -> Tuple[str, ...]:
         return ("%H:%M:%S", "%H:%M")
 
     def _set_parsed(self, parsed: datetime):
         self._selected_time = parsed.time()
         self._draft_time = self._selected_time
+        self._draft_dirty = False
 
     def _clear_state(self):
         self._selected_time = None
         self._draft_time = None
+        self._draft_dirty = False
 
     def _capture_state(self) -> object:
-        return (self._selected_time, self._draft_time)
+        return (self._selected_time, self._draft_time, self._draft_dirty)
 
     def _restore_state(self, snapshot: object):
-        selected, draft = cast(Tuple[Optional[dt_time], Optional[dt_time]], snapshot)
+        selected, draft, dirty = cast(Tuple[Optional[dt_time], Optional[dt_time], bool], snapshot)
         self._selected_time = selected
         self._draft_time = draft
+        self._draft_dirty = dirty
+
+    def _capture_panel_snapshot(self):
+        self._panel_snapshot = (self._selected_time, self._draft_time, self._draft_dirty)
+
+    def _cancel_panel_draft(self):
+        if not self._need_confirm or self._edit_dirty:
+            return
+        if self._panel_snapshot is None:
+            return
+        self._restore_state(self._panel_snapshot)
+        self._panel_snapshot = None
+        self._sync_trigger(force_text=True)
+        self.request_layout()
+        self.request_repaint()
+
+    def _confirm_panel(self):
+        if not self._need_confirm or not self._draft_dirty:
+            self._panel_snapshot = None
+            return
+        changed = self._selected_time != self._draft_time
+        self._selected_time = self._draft_time
+        self._draft_dirty = False
+        self._panel_snapshot = None
+        self._sync_trigger(force_text=True)
+        if changed:
+            self._emit_change()
+        self.request_repaint()
 
     def _sync_panel_state(self):
         """把键入值实时同步到已打开时间列（选中项 + 滚动到可见）。"""
@@ -243,23 +309,39 @@ class TimePicker(_TimePickerBase):
         base_time = self._draft_time or self._selected_time or datetime.now().time()
         return datetime.combine(_TIME_ANCHOR, base_time)
 
-    def _panel_viewport_height(self) -> float:
-        return float(self.effective_item_height * self.VISIBLE_ITEMS)
+    def _build_footer(self) -> Optional[PickerFooter]:
+        if not self._show_now and not self._need_confirm:
+            return None
+        return PickerFooter(
+            height=time_panel_metrics()["footer_height"],
+            now_text="此刻" if self._show_now else None,
+            on_now=self._footer_now if self._show_now else None,
+            ok_text="确定" if self._need_confirm else None,
+            on_ok=self._on_footer_ok if self._need_confirm else None,
+        )
 
     def _build_panel(self) -> Component:
         base = self._current_base()
-        self._time_panel = self._make_time_panel(
-            base,
-            self._on_time_change,
-            self._panel_viewport_height(),
-        )
-        return self._time_panel
+        if self._draft_time is None:
+            self._draft_time = base.time()
+        self._time_panel = self._make_time_panel(base, self._on_time_change)
+        return PickerPanel(self._time_panel, self._build_footer())
 
     def _on_panel_closed(self):
         self._time_panel = None
+        self._panel_snapshot = None
+        if not self._draft_dirty:
+            self._draft_time = self._selected_time
 
     def _on_time_change(self, value: dt_time):
         self._draft_time = value
+        if self._need_confirm:
+            self._draft_dirty = True
+            self._sync_trigger(force_text=True)
+            self.request_layout()
+            self.request_repaint()
+            return
+        self._draft_dirty = False
         self._selected_time = value
         # 面板选择覆盖未提交的键入草稿
         self._sync_trigger(force_text=True)
@@ -267,3 +349,23 @@ class TimePicker(_TimePickerBase):
         self.request_repaint()
         if self._on_change is not None:
             self._on_change(self.value)
+
+    def _footer_now(self):
+        now = datetime.now().time()
+        self._draft_time = now
+        if self._time_panel is not None:
+            self._time_panel.value = now
+        if self._need_confirm:
+            self._draft_dirty = True
+            self._sync_trigger(force_text=True)
+        else:
+            self._draft_dirty = False
+            self._selected_time = now
+            self._sync_trigger(force_text=True)
+            self._emit_change()
+        self.request_layout()
+        self.request_repaint()
+
+    def _on_footer_ok(self, event=None):
+        self._confirm_panel()
+        self._hide_panel()

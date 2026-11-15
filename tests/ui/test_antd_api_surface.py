@@ -14,7 +14,6 @@ from tiny_gui.ui import (
     Collapse,
     CollapseItem,
     DatePicker,
-    DateTimePicker,
     Drawer,
     Dropdown,
     Form,
@@ -276,12 +275,16 @@ class TestPickerSurface:
     def test_allow_clear_defaults(self):
         assert DatePicker().allow_clear is True
         assert TimePicker().allow_clear is True
-        assert DateTimePicker().allow_clear is True
+        assert DatePicker(show_time=True).allow_clear is True
         assert DatePicker(allow_clear=False).allow_clear is False
 
     def test_value_is_string(self):
         picker = DatePicker(value="2024-06-15")
         assert picker.value == "2024-06-15"
+
+    def test_datetime_merged_into_datepicker(self):
+        assert DatePicker(show_time=True).format == "YYYY-MM-DD HH:mm:ss"
+        assert not hasattr(ui, "DateTimePicker")
 
 
 class TestOverlayTriggerSurface:

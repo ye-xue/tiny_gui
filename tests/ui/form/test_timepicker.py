@@ -1,4 +1,8 @@
+import time
+from datetime import datetime
 from datetime import time as dt_time
+
+import pytest
 
 from tiny_gui import create_signal
 from tiny_gui.core.events import EventType
@@ -9,7 +13,7 @@ class TestTimePicker:
     def test_default(self):
         p = TimePicker()
         assert p.value == ""
-        assert p.placeholder == "选择时间"
+        assert p.placeholder == "请选择时间"
         assert p.enabled is True
         assert p.panel_visible is False
 
@@ -55,7 +59,8 @@ class TestTimePicker:
         large = TimePicker(size="large")
         assert small.effective_height < large.effective_height
         assert small.effective_font_size < large.effective_font_size
-        assert small.effective_column_width < large.effective_column_width
+        # antd 面板尺寸与输入框 size 无关（timeCellHeight 28 / timeColumnWidth 56）
+        assert small.effective_column_width == large.effective_column_width == 56
 
     def test_step_validation(self):
         p = TimePicker(hour_step=0, minute_step=-5, second_step=3)
@@ -93,9 +98,8 @@ class TestTimePickerPanel:
     def test_open_builds_three_columns(self, headless_runner):
         picker, _, _ = self._open(headless_runner, value="08:00:30")
         assert picker.panel_visible is True
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         assert len(panel.columns) == 3
-        assert picker._time_panel is panel
         # 面板子树随浮层挂载（request_repaint 不被挂载守卫吞掉）
         assert picker._panel._is_mounted is True
         assert panel._is_mounted is True
@@ -110,13 +114,13 @@ class TestTimePickerPanel:
 
     def test_format_determines_columns(self, headless_runner):
         picker, _, _ = self._open(headless_runner, value="13:45", format="HH:mm")
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         assert len(panel.columns) == 2
         assert [c.unit for c in panel.columns] == ["hour", "minute"]
 
     def test_12h_columns_include_period(self, headless_runner):
         picker, _, _ = self._open(headless_runner, value="13:45", format="hh:mm A")
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         assert [c.unit for c in panel.columns] == ["hour", "minute", "period"]
         hour_col = panel.columns[0]
         assert hour_col._selected == 1  # 13:45 → 01 PM
@@ -125,7 +129,7 @@ class TestTimePickerPanel:
 
     def test_initial_selection_and_scroll(self, headless_runner):
         picker, _, _ = self._open(headless_runner, value="12:30:45")
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         assert panel.columns[0]._selected == 12
         assert panel.columns[1]._selected == 30
         assert panel.columns[2]._selected == 45
@@ -135,7 +139,7 @@ class TestTimePickerPanel:
 
     def test_click_hour_commits_value(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="08:00:30")
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         row = panel.columns[0]._rows[10]
         x, y = row.get_absolute_position()
         runner.click(int(x) + 5, int(y) + 5)
@@ -143,9 +147,21 @@ class TestTimePickerPanel:
         # 即时提交后面板保持打开
         assert picker.panel_visible is True
 
+    def test_clicked_value_scrolls_to_column_top(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, value="08:00:30")
+        column = picker._time_panel.columns[0]
+        row = column._rows[11]
+        x, y = row.get_absolute_position()
+        runner.click(int(x) + 5, int(y) + 5)
+        assert picker.value == "11:00:30"
+        assert _wait_until(
+            runner, lambda: abs(column._list.scroll_offset - 11 * 28) < 0.5
+        )
+        assert column._rows[11].offset_y == 0
+
     def test_click_period_converts_12h(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="01:00:00", format="hh:mm:ss A")
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         period_col = panel.columns[3]
         pm_row = period_col._rows[1]
         x, y = pm_row.get_absolute_position()
@@ -155,7 +171,7 @@ class TestTimePickerPanel:
     def test_on_change_fires_with_formatted_value(self, headless_runner):
         changes = []
         picker, _, runner = self._open(headless_runner, value="08:00:30", on_change=changes.append)
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         row = panel.columns[1]._rows[2]
         x, y = row.get_absolute_position()
         runner.click(int(x) + 5, int(y) + 5)
@@ -163,7 +179,7 @@ class TestTimePickerPanel:
 
     def test_selection_highlight_moves(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="08:00:30")
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         hour_col = panel.columns[0]
         row = hour_col._rows[10]
         x, y = row.get_absolute_position()
@@ -173,7 +189,7 @@ class TestTimePickerPanel:
     def test_wheel_scrolls_column_and_relayouts(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="00:00:00")
         picker._on_time_change(dt_time(0, 0, 0))
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         hour_list = panel.columns[0]._list
         assert hour_list.max_scroll > 0
         row0 = panel.columns[0]._rows[0]
@@ -211,17 +227,96 @@ class TestTimePickerPanel:
         picker, _, runner = self._open(headless_runner, value="08:00:30")
         picker.format = "hh:mm A"
         runner.pump_frame()
-        panel = picker._panel.children[0]
+        panel = picker._time_panel
         assert [c.unit for c in panel.columns] == ["hour", "minute", "period"]
         assert picker.panel_visible is True
 
     def test_hover_highlights_row(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="08:00:30")
-        hour_col = picker._panel.children[0].columns[0]
+        hour_col = picker._time_panel.columns[0]
         row = hour_col._rows[10]
         x, y = row.get_absolute_position()
         runner.dispatch_mouse(EventType.MOUSE_MOVE, int(x) + 5, int(y) + 5)
         assert hour_col._hovered_value == 10
+
+    def test_panel_shows_now_footer(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, value="08:00:30")
+        ctx = runner.pump_frame()
+        assert "此刻" in ctx.texts()
+        assert "确定" not in ctx.texts()
+        assert picker._panel.height == pytest.approx(262)
+
+    def test_show_now_false_hides_footer(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, value="08:00:30", show_now=False)
+        ctx = runner.pump_frame()
+        assert "此刻" not in ctx.texts()
+        assert picker._panel.height == pytest.approx(224)
+
+    def test_need_confirm_defers_commit(self, headless_runner):
+        changes = []
+        picker, _, runner = self._open(
+            headless_runner, value="08:00:30", need_confirm=True, on_change=changes.append
+        )
+        ctx = runner.pump_frame()
+        assert "确定" in ctx.texts()
+        row = picker._time_panel.columns[0]._rows[10]
+        x, y = row.get_absolute_position()
+        runner.click(int(x) + 5, int(y) + 5)
+        assert picker.value == "10:00:30"
+        assert changes == []
+        assert picker.panel_visible is True
+        picker._on_footer_ok()
+        assert changes == ["10:00:30"]
+        assert picker.panel_visible is False
+
+    def test_need_confirm_cancel_on_outside_click(self, headless_runner):
+        changes = []
+        picker, _, runner = self._open(
+            headless_runner, value="08:00:30", need_confirm=True, on_change=changes.append
+        )
+        row = picker._time_panel.columns[0]._rows[10]
+        x, y = row.get_absolute_position()
+        runner.click(int(x) + 5, int(y) + 5)
+        assert picker.value == "10:00:30"
+        runner.click(490, 390)
+        assert picker.panel_visible is False
+        assert picker.value == "08:00:30"
+        assert changes == []
+
+    def test_footer_now_updates_value(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, value="08:00:30")
+        picker._footer_now()
+        assert picker.value.startswith(datetime.now().strftime("%H:%M"))
+
+    def test_panel_fades_out_before_release(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, value="08:00:30")
+        _settle_open(runner, picker)
+        picker._hide_panel()
+        assert picker.panel_visible is False
+        assert picker._overlay.visible is True
+        assert picker._overlay.is_closing is True
+        assert _wait_until(runner, lambda: not picker._overlay.visible)
+        assert picker._overlay.visible is False
+
+    def test_reopen_during_fade_out_reverses_animation(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, value="08:00:30")
+        _settle_open(runner, picker)
+        picker._hide_panel()
+        assert picker._overlay.is_closing is True
+        picker._show_panel()
+        runner.pump_frame()
+        assert picker.panel_visible is True
+        assert picker._overlay.is_closing is False
+        assert picker._overlay.visible is True
+
+    def test_closing_panel_is_not_interactive(self, headless_runner):
+        picker, _, runner = self._open(headless_runner, value="08:00:30")
+        _settle_open(runner, picker)
+        row = picker._time_panel.columns[0]._rows[10]
+        x, y = row.get_absolute_position()
+        picker._hide_panel()
+        runner.click(int(x) + 5, int(y) + 5)
+        assert picker.value == "08:00:30"
 
     def test_panel_flips_above_when_near_window_bottom(self, headless_runner):
         from tiny_gui.ui import Column, SizedBox
@@ -240,3 +335,22 @@ class TestTimePickerPanel:
         assert picker.panel_visible is True
         # 下方空间不足，面板翻转到触发器上方
         assert picker._panel.offset_y < picker.get_absolute_position()[1]
+
+
+def _settle_open(runner, picker, timeout: float = 2.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        runner.pump_frame()
+        if not picker._overlay._anim_ctrl.is_animation_active():
+            return
+        time.sleep(0.016)
+
+
+def _wait_until(runner, predicate, timeout: float = 2.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        runner.pump_frame()
+        if predicate():
+            return True
+        time.sleep(0.016)
+    return predicate()

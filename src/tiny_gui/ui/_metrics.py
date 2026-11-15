@@ -35,7 +35,33 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "tag": ("height", "font_size", "padding_x", "padding_y", "close_size"),
     "alert": ("padding_v", "padding_h"),
     "select": ("height", "font_size", "padding_x", "padding_y", "item_height"),
-    "picker": ("height", "font_size", "padding_x", "padding_y", "option_height", "column_width"),
+    "picker": ("height", "font_size", "padding_x", "padding_y"),
+    "date_panel": (
+        "width",
+        "pad_x",
+        "pad_y",
+        "header_height",
+        "header_pad",
+        "weekday_height",
+        "cell_width",
+        "cell_height",
+        "cell_size",
+        "cell_radius",
+        "mode_cell_height",
+        "nav_size",
+        "nav_icon_size",
+        "footer_height",
+    ),
+    "time_panel": (
+        "item_height",
+        "column_height",
+        "column_width",
+        "font_size",
+        "footer_height",
+        "cell_margin",
+        "cell_radius",
+        "scrollbar_width",
+    ),
     "checkbox": ("box_size", "font_size"),
     "radio": ("dot_size", "font_size"),
     "switch": ("width", "height", "thumb_size", "font_size"),
@@ -130,7 +156,30 @@ _PAGINATION_SIZE = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
 _TABS_HEIGHT = {_SMALL: 32, _MEDIUM: 40, _LARGE: 48}
 _TABS_INDICATOR_HEIGHT = 2
 _OPTION_HEIGHT = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
-_TIME_COLUMN_WIDTH = {_SMALL: 48, _MEDIUM: 56, _LARGE: 64}
+_DATE_PANEL = {
+    "width": 276,
+    "pad_x": 12,
+    "pad_y": 8,
+    "header_height": 40,
+    "header_pad": 8,
+    "weekday_height": 30,
+    "cell_width": 36,
+    "cell_height": 30,
+    "cell_size": 24,
+    "cell_radius": 4,
+    "mode_cell_height": 56,
+    "nav_size": 28,
+    "nav_icon_size": 12,
+    "footer_height": 38,
+}
+_TIME_PANEL = {
+    "item_height": 28,
+    "column_height": 224,
+    "column_width": 56,
+    "footer_height": 38,
+    "cell_margin": 4,
+    "scrollbar_width": 8,
+}
 _MENU_ITEM_HEIGHT = 40
 _CONTEXT_MENU_ITEM_HEIGHT = 32
 _CONTEXT_MENU_PADDING_X = 12
@@ -166,7 +215,8 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Picker": "picker",
     "DatePicker": "picker",
     "TimePicker": "picker",
-    "DateTimePicker": "picker",
+    "Calendar": "date_panel",
+    "TimePanel": "time_panel",
     "Checkbox": "checkbox",
     "Radio": "radio",
     "Switch": "switch",
@@ -262,19 +312,27 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "picker": {
             small: {
                 **control[small],
-                "option_height": _OPTION_HEIGHT[small],
-                "column_width": _TIME_COLUMN_WIDTH[small],
+                "font_size": theme.font_size_base,
+                "padding_x": 7,
             },
             medium: {
                 **control[medium],
-                "option_height": _OPTION_HEIGHT[medium],
-                "column_width": _TIME_COLUMN_WIDTH[medium],
+                "font_size": theme.font_size_base,
+                "padding_x": 11,
             },
             large: {
                 **control[large],
-                "option_height": _OPTION_HEIGHT[large],
-                "column_width": _TIME_COLUMN_WIDTH[large],
+                "font_size": theme.font_size_lg,
+                "padding_x": 11,
             },
+        },
+        "date_panel": {medium: dict(_DATE_PANEL)},
+        "time_panel": {
+            medium: {
+                **_TIME_PANEL,
+                "font_size": theme.font_size_base,
+                "cell_radius": theme.border_radius_sm,
+            }
         },
         "checkbox": {
             small: {"box_size": _CHECKBOX_SIZE[small], "font_size": theme.font_size_sm},
@@ -471,10 +529,6 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             **tables["select"][size],
             "item_height": control_h[size],
         }
-        tables["picker"][size] = {
-            **tables["picker"][size],
-            "option_height": control_h[size],
-        }
         tables["tabs"][size] = {
             **tables["tabs"][size],
             "tab_height": tabs_h[size],
@@ -651,12 +705,21 @@ def select_metrics(size: ComponentSize) -> Dict[str, int]:
 
 
 def picker_metrics(size: ComponentSize, *, component: str = "Picker") -> Dict[str, int]:
-    """日期/时间选择器三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` /
-    ``option_height`` / ``column_width``。
+    """日期/时间选择器触发器三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y``。
 
-    ``component`` 用于应用组件级覆盖（``DatePicker`` / ``TimePicker`` / ``DateTimePicker``）。
+    ``component`` 用于应用组件级覆盖（``DatePicker`` / ``TimePicker``）。
     """
     return _table("picker", component)[size]
+
+
+def date_panel_metrics() -> Dict[str, int]:
+    """月历面板固定尺寸（antd DatePicker 默认值，与输入框 size 无关）。"""
+    return _table("date_panel", "Calendar")[_MEDIUM]
+
+
+def time_panel_metrics() -> Dict[str, int]:
+    """时间列面板固定尺寸（antd timeCellHeight 28 / timeColumnWidth 56 / 列高 224）。"""
+    return _table("time_panel", "TimePanel")[_MEDIUM]
 
 
 def checkbox_metrics(size: ComponentSize) -> Dict[str, int]:

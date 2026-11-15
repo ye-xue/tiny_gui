@@ -1,50 +1,119 @@
 """
 DatePicker 日期选择器组件
 
-- 触发器 + 浮层月历面板（复用公开 Calendar，年月切换 / 选中 / today 标记）
-- 支持 format 参数（YYYY-MM-DD / YYYY/MM/DD 等，兼容 strftime 原生格式）
-- 选中日期即时提交并关闭面板；点击面板外 / Esc / 失焦关闭
+- 触发器 + 浮层月历面板（antd 对齐：date / month / year 视图）
+- ``show_time=True`` 时并入原 DateTimePicker 能力：左侧月历 + 右侧时间列 + footer
+- format 决定显示与解析格式（默认 "YYYY-MM-DD"；show_time 时 "YYYY-MM-DD HH:mm:ss"）
+- 默认选中日期即提交；show_time 默认需点“确定”（antd needConfirm）
 """
 
 from datetime import date as dt_date
 from datetime import datetime
+from datetime import time as dt_time
 from typing import Callable, Optional, Tuple, Union, cast
 
+from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from ..core import Component
+from .._metrics import date_panel_metrics
+from ..core import BoxConstraints, Component
 from ..display.icon import Icon
 from ..display.icons import Calendar as CalendarIcon
 from ..enums import ComponentSize
+from ..layouts import Container
 from ._calendar_panel import Calendar
-from ._picker_base import _BasePicker
+from ._picker_panel import PickerFooter, PickerPanel
+from ._time_panel import TimePanel
+from .timepicker import _TimePickerBase
+
+_DEFAULT_DATE_FORMAT = "YYYY-MM-DD"
+_DEFAULT_DATETIME_FORMAT = "YYYY-MM-DD HH:mm:ss"
 
 
-class DatePicker(_BasePicker):
+class _DateTimeBody(Component):
+    """show_time 面板主体：月历 + 1px 分隔线 + 时间列（month/year 视图隐藏时间列）。"""
+
+    def __init__(self, calendar: Calendar, time_panel: TimePanel):
+        super().__init__()
+        self._calendar = calendar
+        self._time_panel = time_panel
+        t = theme_manager.current_theme
+        self._divider = Container(width=1, color=t.border_secondary)
+        self.add_child(calendar)
+        self.add_child(self._divider)
+        self.add_child(time_panel)
+
+    def _shows_time(self) -> bool:
+        return self._calendar.view_mode == "date"
+
+    def _sync_time_visibility(self):
+        show = self._shows_time()
+        self._time_panel.visible = show
+        self._divider.visible = show
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        cal_w, cal_h = self._calendar.get_preferred_size()
+        if self._shows_time():
+            w, h = self._time_panel.get_preferred_size()
+            return (cal_w + 1 + w, cal_h)
+        return (cal_w, cal_h)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        self._sync_time_visibility()
+        cal_w, cal_h = self._calendar.layout(
+            BoxConstraints.loose(constraints.max_width, constraints.max_height)
+        )
+        self._calendar.set_bounds_internal(0, 0, cal_w, cal_h)
+        width = cal_w
+        if self._shows_time():
+            time_w, time_h = self._time_panel.get_preferred_size()
+            self._time_panel.layout(BoxConstraints.tight(time_w, time_h))
+            header_h = date_panel_metrics()["header_height"]
+            x = cal_w + 1
+            self._divider.layout(BoxConstraints.tight(1.0, max(0.0, cal_h - header_h)))
+            self._divider.set_bounds_internal(x - 1, header_h, 1.0, max(0.0, cal_h - header_h))
+            self._time_panel.set_bounds_internal(x, header_h, time_w, time_h)
+            width = x + time_w
+        self.width, self.height = constraints.constrain(width, cal_h)
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        for child in self._children:
+            if child.visible:
+                child.paint(context)
+
+
+class DatePicker(_TimePickerBase):
     """日期选择器组件。
 
     特性：
-    - 月历面板（年月切换、选中高亮、今天标记、hover 反馈）
-    - format 决定显示与解析格式（默认 "YYYY-MM-DD"）
-    - size 三档、height / font_size 覆盖、placeholder、enabled
-    - 选中日期即时提交并关闭面板
+    - 月历面板（date / month / year 视图、选中高亮、今天标记、hover 反馈）
+    - ``show_time=True`` 时并入时间列与“此刻 / 确定”footer（antd showTime）
+    - format 决定显示与解析格式；未指定时按 show_time 选择默认格式
+    - size 三档、height / font_size 覆盖、placeholder、disabled
+    - show_time=False 时选中日期即时提交并关闭；show_time=True 默认需确认
 
     用法：
         DatePicker(on_change=lambda d: print(d))
         DatePicker(value="2024-06-15", on_change=lambda d: print(d))
+        DatePicker(show_time=True, value="2024-06-15 13:45:30")
     """
 
     _metrics_component = "DatePicker"
 
     _selected_date: Optional[dt_date]
+    _selected_time: Optional[dt_time]
+    _draft_dirty: bool
+    _panel_snapshot: object
     _calendar_panel: Optional[Calendar]
+    _time_panel: Optional[TimePanel]
     _view_year: int
     _view_month: int
 
     def __init__(
         self,
         value: str = "",
-        placeholder: str = "选择日期",
-        format: str = "YYYY-MM-DD",
+        placeholder: str = "请选择日期",
+        format: Optional[str] = None,
         on_change: Optional[Callable[[str], None]] = None,
         disabled: bool = False,
         read_only: bool = False,
@@ -53,14 +122,21 @@ class DatePicker(_BasePicker):
         height: Optional[int] = None,
         font_size: Optional[int] = None,
         disabled_date: Optional[Callable[[dt_date], bool]] = None,
+        show_time: bool = False,
+        show_today: bool = True,
+        show_now: bool = True,
+        need_confirm: Optional[bool] = None,
+        hour_step: int = 1,
+        minute_step: int = 1,
+        second_step: int = 1,
         **kwargs,
     ):
         """
         Args:
-            value: 日期字符串（默认格式 "YYYY-MM-DD"，空字符串表示未选择）
+            value: 日期（时间）字符串，空字符串表示未选择
             placeholder: 占位提示文本
-            format: 显示格式（antd 风格 token：YYYY/MM/DD，兼容 strftime 原生格式）
-            on_change: 日期变化回调，参数为格式化后的日期字符串
+            format: 显示格式（antd 风格 token）；None 时 show_time 决定默认值
+            on_change: 值变化回调，参数为格式化后的字符串
             disabled: 是否禁用
             read_only: 触发器只读（禁止键入；仍可通过面板选择）
             allow_clear: 有值时 hover / 面板展开显示清空按钮（默认 True）
@@ -68,60 +144,221 @@ class DatePicker(_BasePicker):
             height: 触发器高度（None 使用 size 档位默认值）
             font_size: 字体大小（None 使用 size 档位默认值）
             disabled_date: 禁用日期谓词 ``fn(date) -> bool``（None 不禁用）
+            show_time: 是否显示时间列与时间输入（antd showTime）
+            show_today: 无时间面板 footer 是否显示“今天”（antd showToday）
+            show_now: 时间面板 footer 是否显示“此刻”
+            need_confirm: 是否需点“确定”；None 时 show_time=True 默认需确认
+            hour_step / minute_step / second_step: 时间列步长
         """
-        # 例外：_selected_date/_view_year/_view_month 在 super() 期间由基类 _build_trigger → _state_value
-        # 与 value setter → _set_parsed 读写（虚拟钩子在基类初始化中被调用），必须前置初始化
+        # 例外：_selected_date/_selected_time/_view_year/_view_month/_show_time 在 super() 期间由基类
+        # _build_trigger → _state_value / _format_state 与 value setter → _set_parsed 读写，必须前置初始化
         today = dt_date.today()
         self._selected_date = None
+        self._selected_time = None
+        self._draft_dirty = False
+        self._panel_snapshot = None
         self._view_year = today.year
         self._view_month = today.month
+        self._show_time = bool(show_time)
+        self._show_today = bool(show_today)
+        self._init_done = False
+        self._format_explicit = format is not None
+        self._need_confirm_explicit = need_confirm is not None
 
-        super().__init__(size=size, height=height, font_size=font_size, disabled=disabled, read_only=read_only, allow_clear=allow_clear, **kwargs)
+        effective_need_confirm = bool(show_time) if need_confirm is None else bool(need_confirm)
+        effective_format = format if format is not None else (
+            _DEFAULT_DATETIME_FORMAT if show_time else _DEFAULT_DATE_FORMAT
+        )
 
-        # 面板引用（纯内部状态）
+        super().__init__(
+            value=value,
+            placeholder=placeholder,
+            format=effective_format,
+            on_change=on_change,
+            disabled=disabled,
+            read_only=read_only,
+            allow_clear=allow_clear,
+            size=size,
+            height=height,
+            font_size=font_size,
+            hour_step=hour_step,
+            minute_step=minute_step,
+            second_step=second_step,
+            need_confirm=effective_need_confirm,
+            show_now=show_now,
+            **kwargs,
+        )
+
         self._calendar_panel = None
+        self._time_panel = None
         self._disabled_date = disabled_date
-        # format setter 依赖字段（相等性守卫读取 _format），super 后、setter 前初始化
-        self._format = "YYYY-MM-DD"
-        self._strftime = "%Y-%m-%d"
-        self._on_change = on_change
-        self.placeholder = placeholder
-        self.format = format
-        self.value = value
+        self._init_done = True
+
+    # ==================== show_time / format ====================
+
+    @property
+    def format(self) -> str:
+        return self._format
+
+    @format.setter
+    def format(self, value: str):
+        if getattr(self, "_init_done", False):
+            self._format_explicit = True
+        self._apply_format(value)
+
+    @property
+    def need_confirm(self) -> bool:
+        return self._need_confirm
+
+    @need_confirm.setter
+    def need_confirm(self, value: bool):
+        if getattr(self, "_init_done", False):
+            self._need_confirm_explicit = True
+        value = bool(value)
+        if self._need_confirm == value:
+            return
+        self._need_confirm = value
+        if self._panel_visible:
+            self._rebuild_panel()
+        self.request_repaint()
+
+    @property
+    def show_time(self) -> bool:
+        """是否显示时间列与时间输入（antd showTime）。"""
+        return self._show_time
+
+    @show_time.setter
+    def show_time(self, value: bool):
+        value = bool(value)
+        if self._show_time == value:
+            return
+        self._show_time = value
+        if not self._format_explicit:
+            self._apply_format(_DEFAULT_DATETIME_FORMAT if value else _DEFAULT_DATE_FORMAT)
+        if value and not self._need_confirm_explicit:
+            self.need_confirm = True
+        self._sync_trigger(force_text=True)
+        if self._panel_visible:
+            self._rebuild_panel()
+        self.request_layout()
+        self.request_repaint()
+
+    @property
+    def show_today(self) -> bool:
+        """无时间面板 footer 是否显示“今天”。"""
+        return self._show_today
+
+    @show_today.setter
+    def show_today(self, value: bool):
+        value = bool(value)
+        if self._show_today == value:
+            return
+        self._show_today = value
+        if self._panel_visible:
+            self._rebuild_panel()
+        self.request_repaint()
 
     # ==================== 值处理钩子 ====================
 
-    def _state_value(self) -> Optional[dt_date]:
+    def _state_value(self) -> Optional[Union[dt_date, datetime]]:
+        if self._selected_date is None:
+            return None
+        if self._show_time:
+            return datetime.combine(self._selected_date, self._selected_time or dt_time(0))
         return self._selected_date
 
     def _value_fallbacks(self) -> Tuple[str, ...]:
+        if self._show_time:
+            return ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d")
         return ("%Y-%m-%d",)
 
     def _set_parsed(self, parsed: datetime):
         self._selected_date = parsed.date()
+        self._selected_time = parsed.time() if self._show_time else None
         self._view_year = parsed.year
         self._view_month = parsed.month
+        self._draft_dirty = False
 
     def _clear_state(self):
         self._selected_date = None
+        self._selected_time = None
+        self._draft_dirty = False
 
     def _capture_state(self) -> object:
-        return (self._selected_date, self._view_year, self._view_month)
+        return (
+            self._selected_date,
+            self._selected_time,
+            self._view_year,
+            self._view_month,
+            self._draft_dirty,
+        )
 
     def _restore_state(self, snapshot: object):
-        selected, view_year, view_month = cast(Tuple[Optional[dt_date], int, int], snapshot)
-        self._selected_date = selected
+        selected_date, selected_time, view_year, view_month, dirty = cast(
+            Tuple[Optional[dt_date], Optional[dt_time], int, int, bool], snapshot
+        )
+        self._selected_date = selected_date
+        self._selected_time = selected_time
         self._view_year = view_year
         self._view_month = view_month
+        self._draft_dirty = dirty
+
+    def _capture_panel_snapshot(self):
+        self._panel_snapshot = (
+            self._selected_date,
+            self._selected_time,
+            self._draft_dirty,
+        )
+
+    def _cancel_panel_draft(self):
+        if not self.need_confirm or not self._show_time or self._edit_dirty:
+            return
+        if self._panel_snapshot is None:
+            return
+        selected_date, selected_time, dirty = cast(
+            Tuple[Optional[dt_date], Optional[dt_time], bool], self._panel_snapshot
+        )
+        self._selected_date = selected_date
+        self._selected_time = selected_time
+        self._draft_dirty = dirty
+        self._panel_snapshot = None
+        self._sync_trigger(force_text=True)
+        self.request_layout()
+        self.request_repaint()
+
+    def _confirm_panel(self):
+        if not self.need_confirm or not self._show_time or not self._draft_dirty:
+            self._panel_snapshot = None
+            self._draft_dirty = False
+            return
+        snapshot = self._panel_snapshot
+        self._draft_dirty = False
+        self._panel_snapshot = None
+        self._sync_trigger(force_text=True)
+        if snapshot is not None:
+            previous = self._state_from_snapshot(snapshot)
+            if previous != self._state_value():
+                self._emit_change()
+        self.request_repaint()
+
+    @staticmethod
+    def _state_from_snapshot(snapshot: object) -> Optional[datetime]:
+        selected_date, selected_time, _dirty = cast(
+            Tuple[Optional[dt_date], Optional[dt_time], bool], snapshot
+        )
+        if selected_date is None:
+            return None
+        return datetime.combine(selected_date, selected_time or dt_time(0))
 
     def _sync_panel_state(self):
-        """把键入值实时同步到已打开月历（切换浏览月份 + 更新选中高亮）。"""
+        """把键入值实时同步到已打开月历与时间列。"""
         panel = self._calendar_panel
-        if panel is None:
-            return
-        if self._selected_date is not None:
-            panel.set_view(self._view_year, self._view_month)
-        panel.set_selected(self._selected_date)
+        if panel is not None:
+            if self._selected_date is not None:
+                panel.set_view(self._view_year, self._view_month)
+            panel.set_selected(self._selected_date)
+        if self._time_panel is not None and self._show_time:
+            self._time_panel.value = self._current_time()
 
     # ==================== 面板钩子 ====================
 
@@ -130,6 +367,31 @@ class DatePicker(_BasePicker):
 
     def _build_trigger_icon(self) -> Icon:
         return CalendarIcon(size=14, color=theme_manager.current_theme.text_quaternary)
+
+    def _current_time(self) -> dt_time:
+        return self._selected_time or datetime.now().time()
+
+    def _build_footer(self) -> Optional[PickerFooter]:
+        height = date_panel_metrics()["footer_height"]
+        if self._show_time:
+            now_text = "此刻" if self._show_now else None
+            ok_text = "确定" if self.need_confirm else None
+            if now_text is None and ok_text is None:
+                return None
+            return PickerFooter(
+                height=height,
+                now_text=now_text,
+                on_now=self._footer_now if now_text is not None else None,
+                ok_text=ok_text,
+                on_ok=self._on_footer_ok if ok_text is not None else None,
+            )
+        if not self._show_today:
+            return None
+        return PickerFooter(
+            height=height,
+            today_text="今天",
+            on_today=self._footer_today,
+        )
 
     def _build_panel(self) -> Component:
         self._calendar_panel = Calendar(
@@ -140,7 +402,99 @@ class DatePicker(_BasePicker):
             on_panel_change=self._on_panel_change,
             disabled_date=self._disabled_date,
         )
-        return self._calendar_panel
+        body: Component = self._calendar_panel
+        if self._show_time:
+            base = datetime.combine(self._selected_date or dt_date.today(), self._current_time())
+            self._time_panel = self._make_time_panel(base, self._on_time_change)
+            body = _DateTimeBody(self._calendar_panel, self._time_panel)
+        footer = self._build_footer()
+        return PickerPanel(body, footer)
+
+    def _on_panel_closed(self):
+        self._calendar_panel = None
+        self._time_panel = None
+        self._panel_snapshot = None
+        self._draft_dirty = False
+
+    def _on_panel_change(self, view_date, mode: str):
+        """记忆面板浏览的年月（关闭再打开时保持，与旧版行为一致）。"""
+        self._view_year = view_date.year
+        self._view_month = view_date.month
+
+    def _on_date_pick(self, day: dt_date):
+        if not self._show_time:
+            self._selected_date = day
+            self._view_year = day.year
+            self._view_month = day.month
+            # 面板选择覆盖未提交的键入草稿
+            self._sync_trigger(force_text=True)
+            self._hide_panel()
+            self.request_repaint()
+            if self._on_change is not None:
+                self._on_change(self.value)
+            return
+
+        self._selected_date = day
+        if self._selected_time is None:
+            self._selected_time = datetime.now().time()
+        self._view_year = day.year
+        self._view_month = day.month
+        if self._calendar_panel is not None:
+            self._calendar_panel.set_selected(day)
+        if self.need_confirm:
+            self._draft_dirty = True
+            self._sync_trigger(force_text=True)
+        else:
+            self._draft_dirty = False
+            self._sync_trigger(force_text=True)
+            self._emit_change()
+        self.request_layout()
+        self.request_repaint()
+
+    def _on_time_change(self, value: dt_time):
+        self._selected_date = self._selected_date or dt_date.today()
+        self._selected_time = value
+        if self.need_confirm:
+            self._draft_dirty = True
+            self._sync_trigger(force_text=True)
+        else:
+            self._draft_dirty = False
+            self._sync_trigger(force_text=True)
+            self._emit_change()
+        self.request_layout()
+        self.request_repaint()
+
+    def _footer_now(self, event=None):
+        now = datetime.now()
+        self._selected_date = now.date()
+        self._selected_time = now.time()
+        self._view_year = now.year
+        self._view_month = now.month
+        if self._calendar_panel is not None:
+            if self._calendar_panel.view_mode != "date":
+                self._calendar_panel.set_view_mode("date", notify=False)
+            self._calendar_panel.set_view(now.year, now.month, notify=False)
+            self._calendar_panel.set_selected(now.date())
+        if self._time_panel is not None:
+            self._time_panel.value = now.time()
+        if self.need_confirm:
+            self._draft_dirty = True
+            self._sync_trigger(force_text=True)
+        else:
+            self._draft_dirty = False
+            self._sync_trigger(force_text=True)
+            self._emit_change()
+        self.request_layout()
+        self.request_repaint()
+
+    def _footer_today(self, event=None):
+        self._on_date_pick(dt_date.today())
+
+    def _on_footer_ok(self, event=None):
+        self._confirm_panel()
+        self._hide_panel()
+
+    # ==================== 禁用日期 ====================
 
     @property
     def disabled_date(self) -> Optional[Callable[[dt_date], bool]]:
@@ -154,22 +508,3 @@ class DatePicker(_BasePicker):
         self._disabled_date = value
         if self._calendar_panel is not None:
             self._calendar_panel.disabled_date = value
-
-    def _on_panel_closed(self):
-        self._calendar_panel = None
-
-    def _on_panel_change(self, view_date, mode: str):
-        """记忆面板浏览的年月（关闭再打开时保持，与旧版行为一致）。"""
-        self._view_year = view_date.year
-        self._view_month = view_date.month
-
-    def _on_date_pick(self, day: dt_date):
-        self._selected_date = day
-        self._view_year = day.year
-        self._view_month = day.month
-        # 面板选择覆盖未提交的键入草稿
-        self._sync_trigger(force_text=True)
-        self._hide_panel()
-        self.request_repaint()
-        if self._on_change is not None:
-            self._on_change(self.value)
