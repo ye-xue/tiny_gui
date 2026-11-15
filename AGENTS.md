@@ -145,8 +145,10 @@
 `main_axis_align` / `cross_axis_align` / `main_axis_size`）、`Flexible` / `Expanded` /
 `Spacer` / `Wrap` / `Stack` / `Align` / `Padding` / `SizedBox` / `Container`；AntD 栅格与
 布局词汇（`Row` / `Col` 24 栅格、`Flex`、`Space`、`Layout` 族）已于 0.14 删除，见
-[MIGRATION_0.14.md](docs/MIGRATION_0.14.md)。CSS 风格参数（`flex` 简写、百分比 /
-margin / order 等）在公开边界抛 `ValueError`。
+[MIGRATION_0.14.md](docs/MIGRATION_0.14.md)。CSS 风格参数（`flex` 简写、`gutter` /
+`order` 等）不进入公开签名，传入由显式签名抛 `TypeError`；`Container(margin=...)`
+属 Flutter 语义、保留。百分比字符串仅在明确支持的组件中接受（如 `Splitter` 的
+`size="40%"`）。
 **引擎不动**：单趟布局、`set_bounds_internal` 定位语义不变；任何「为对齐外部布局词汇而放宽单趟约束」
 的提案必须先改本文。
 

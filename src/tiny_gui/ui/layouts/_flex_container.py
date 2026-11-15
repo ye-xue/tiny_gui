@@ -64,7 +64,7 @@ class _FlexContainer(Component):
         Args:
             children: 子组件列表
             main_axis_align: 主轴对齐方式
-            cross_axis_align: 交叉轴对齐方式（Row 默认为 START，Column 默认为 CENTER）
+            cross_axis_align: 交叉轴对齐方式（默认 CENTER，Flutter 语义）
             main_axis_size: 主轴尺寸策略（默认为 MAX）
             spacing: 子组件间距
             padding: 内边距
