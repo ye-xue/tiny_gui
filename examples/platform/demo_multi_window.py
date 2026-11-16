@@ -41,7 +41,7 @@ def create_multi_window_app() -> App:
                         children=[
                             Button(text="打开新窗口", on_click=open_new_window),
                             Button(text="关闭本窗口", on_click=close_self),
-                            Button(text="退出应用", on_click=app.quit),
+                            Button(text="退出应用", on_click=lambda event: app.quit()),
                         ]
                     ),
                 ]
