@@ -10,12 +10,12 @@ Show 组件类似 Vue 的 v-if，根据条件动态显示/隐藏子组件。
   3. 多个子组件的条件渲染
   4. 嵌套 Show 组件
   5. 动态内容切换
-  6. keep_alive 状态保留对比（Visible 等价写法）
+  6. Show vs Visible 状态保留对比
   7. Show vs Visible 选择指南
 """
 
 from tiny_gui.core import create_memo, create_signal
-from tiny_gui.ui import Button, Column, Input, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, Input, ListView, Row, SizedBox, Text, Visible, Window
 from tiny_gui.ui.control_flow import Show
 
 
@@ -175,9 +175,9 @@ def create_demo_window():
                 builder=lambda: Text(text="内容 B - 这是第二段内容", color="danger", font_size=18, strong=True),
             ),
             SizedBox(height=30),
-            Text(text="6  keep_alive 状态保留对比", font_size=18, strong=True),
+            Text(text="6  Show vs Visible 状态保留对比", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="左侧 Show（默认）隐藏时销毁子组件；右侧 Show(keep_alive=True) 仅隐藏，保留组件状态", color="info", font_size=12),
+            Text(text="左侧 Show（默认）隐藏时销毁子组件；右侧 Visible（等价 Show(keep_alive=True)）仅隐藏，保留组件状态", color="info", font_size=12),
             SizedBox(height=15),
             Button(text=btn_state_visible, on_click=lambda e: set_state_visible(not state_visible())),
             SizedBox(height=10),
@@ -202,12 +202,11 @@ def create_demo_window():
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text="Show(keep_alive=True)", font_size=14, strong=True),
+                            Text(text="Visible（= Show keep_alive=True）", font_size=14, strong=True),
                             SizedBox(height=5),
-                            Show(
+                            Visible(
                                 when=state_visible,
-                                keep_alive=True,
-                                builder=lambda: SizedBox(
+                                child=SizedBox(
                                     width=300,
                                     child=Input(placeholder="输入内容后隐藏再显示"),
                                 ),
@@ -226,9 +225,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="Show (v-if): 条件为 false 时销毁组件，适合条件很少变化、需要释放资源的场景", color="info", font_size=14),
             SizedBox(height=5),
-            Text(text="Show(keep_alive=True) / Visible (v-show): 条件为 false 时仅隐藏，适合频繁切换、需要保留状态的场景", type="success", font_size=14),
+            Text(text="Visible (v-show): 条件为 false 时仅隐藏，适合频繁切换、需要保留状态的场景（等价 Show(keep_alive=True)）", type="success", font_size=14),
             SizedBox(height=5),
-            Text(text="需要保留组件状态 → Show(keep_alive=True) 或 Visible", type="warning", font_size=14),
+            Text(text="需要保留组件状态 → Visible（或 Show(keep_alive=True)）", type="warning", font_size=14),
             SizedBox(height=5),
             Text(text="需要完全销毁资源 → Show（默认）", color="danger", font_size=14),
         ],
@@ -257,7 +256,7 @@ if __name__ == "__main__":
     print("  3. 多个子组件的条件渲染")
     print("  4. 嵌套 Show 组件")
     print("  5. 动态内容切换")
-    print("  6. keep_alive 状态保留对比（Visible 等价写法）")
+    print("  6. Show vs Visible 状态保留对比")
     print("  7. Show vs Visible 选择指南")
     print()
     print("提示：Show (v-if) 条件为 false 时销毁子组件")

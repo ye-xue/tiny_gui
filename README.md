@@ -95,7 +95,7 @@ python examples/display/demo_text.py
 # 输入框组件演示（支持验证、错误提示）
 python examples/form/demo_input.py
 
-# 控制流组件演示（Show/Switch+Match/For/Index；Visible/Disabled 见 examples/effects/）
+# 控制流组件演示（Show/Visible/Switch+Match/For/Index；Disabled 见 examples/effects/）
 python examples/control_flow/demo_show.py
 python examples/control_flow/demo_for.py
 python examples/control_flow/demo_index.py
@@ -141,7 +141,7 @@ python examples/feedback/demo_overlay_host.py
 | `examples/layouts/` | Row、Column、Stack、Container、Padding、SizedBox、GridView、ListView、ScrollView、Wrap、Splitter 等 | `demo_row.py`, `demo_column.py`, `demo_stack.py`, `demo_responsive.py` |
 | `examples/feedback/` | Modal、ModalMask、Message、Notification、Tooltip、Popover、Drawer、Spin、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
 | `examples/navigation/` | Menu、ContextMenu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_context_menu.py`, `demo_tabs.py` |
-| `examples/control_flow/` | Show（含 keep_alive / Visible 等价写法）、Switch+Match、For、Index | `demo_show.py`, `demo_for.py` |
+| `examples/control_flow/` | Show、Visible（含 keep_alive 对比）、Switch+Match、For、Index | `demo_show.py`, `demo_for.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled | `demo_effects.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
 | `examples/platform/` | 渲染、系统托盘/自启动、窗口特性（光标/DPI/刷新率） | `demo_rendering.py`, `demo_system.py`, `demo_window.py` |
