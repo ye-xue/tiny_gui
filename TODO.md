@@ -1191,7 +1191,7 @@ const controlHeight = mergedMapToken.controlHeight - 4; // 32 → 28
 
 ### 演示与文档
 
-- `examples/core/demo_compact_theme.py`：
+- `examples/core/demo_theme.py`（`demo_compact_theme.py` 已并入）：
   - 注册 default / compact / dark / dark-compact；
   - 运行时切换；
   - 同一页面展示 Table + Form + Tabs + Menu + Tag 的密度差异。
