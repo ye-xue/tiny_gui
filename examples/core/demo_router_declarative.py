@@ -144,7 +144,7 @@ class UsersPage(Column):
                     text=f"{u['name']} (ID: {u['id']})",
                     type="primary",
                     height=36,
-                    on_click=lambda uid=u["id"]: self.get_router().push(f"/user/{uid}"),
+                    on_click=lambda e, uid=u["id"]: self.get_router().push(f"/user/{uid}"),
                 )
             )
             user_buttons.append(SizedBox(height=8))
