@@ -37,6 +37,19 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture(autouse=True)
+def _prevent_browser_launch(monkeypatch):
+    """测试期间禁止真实拉起浏览器。
+
+    ``Button(href=...)`` 点击会经 ``ISystem.open_url`` → ``webbrowser.open``
+    打开系统默认浏览器；示例点击 smoke 会逐个点击演示按钮（如 demo_button 的
+    “访问官网”），在 Windows 后端下会弹出真实浏览器窗口。
+    """
+    import webbrowser
+
+    monkeypatch.setattr(webbrowser, "open", lambda *args, **kwargs: True)
+
+
+@pytest.fixture(autouse=True)
 def _reset_global_state():
     """每个测试前后清理进程级全局状态，避免测试间泄漏。
 
