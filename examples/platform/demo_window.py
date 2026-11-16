@@ -20,13 +20,29 @@
   - 显示器/缩放：get_refresh_rate、set/get_scale_factor
   - IME：set_ime_allowed/purpose/cursor_area（通过输入框联动演示）
   - 任务栏：set_taskbar_progress/state、clear_taskbar_progress、flash/stop_flash_taskbar
+  - 拖拽/文件拖放：start_drag、set_drag_region/clear_drag_region、enable_file_drop
+          （构造时提供 on_drop_files 自动启用；禁用时悬停显示禁止光标；
+          无边框窗口用 Window(title_bar=False) + 自绘标题栏，在标题栏
+          MOUSE_DOWN 中调用 start_drag()；Input 演示组件级 DROP_FILES）
   - 重绘调度：invalidate_rect/schedule_repaint/update_window（通过 request_repaint 间接触发）
 """
 
-from tiny_gui import Button, Column, Input, ListView, Row, Text, Window, create_signal
+from tiny_gui import (
+    Button,
+    Column,
+    Container,
+    Input,
+    ListView,
+    Row,
+    Text,
+    Window,
+    create_signal,
+)
+from tiny_gui.core import Rect
 from tiny_gui.core.events import EventType, ImePurpose
 from tiny_gui.platform import get_system
 from tiny_gui.platform.window import CursorType, TaskbarProgressState
+from tiny_gui.theme import theme_manager
 
 # ---- 状态信号 ----
 pos_text, set_pos_text = create_signal("位置: --")
@@ -47,15 +63,23 @@ client_rect_text, set_client_rect_text = create_signal("客户区: --")
 taskbar_progress_text, set_taskbar_progress_text = create_signal("任务栏进度: 0 / 100")
 taskbar_state_text, set_taskbar_state_text = create_signal("任务栏进度状态: 已清除")
 taskbar_flash_text, set_taskbar_flash_text = create_signal("任务栏闪烁: 停止")
+drop_text, set_drop_text = create_signal("文件拖放: 未收到（从资源管理器拖入文件试试）")
 status_text, set_status_text = create_signal("就绪")
 
 
 def demo_window_features():
+    def _on_drop_files(files, x, y):
+        names = "、".join(files[:3])
+        if len(files) > 3:
+            names += f" 等 {len(files)} 个文件"
+        set_drop_text(f"文件拖放: 收到 {len(files)} 个（{x}, {y}）: {names}")
+
     win = Window(
         title="Platform Window Features Demo",
         width=760,
         height=720,
         child=None,
+        on_drop_files=_on_drop_files,
     )
 
     # -- 辅助函数 --
@@ -693,6 +717,90 @@ def demo_window_features():
         padding=16,
     )
 
+    # ==================== 拖拽区与文件拖放 ====================
+    # 无边框窗口（Window(title_bar=False)）由组件自绘标题栏：
+    # 标题栏 MOUSE_DOWN 调 start_drag()；set_drag_region() 是无需回调的静态方案。
+    drop_input = Input(placeholder="将文件拖到这里，自动填入路径（组件级 DROP_FILES）")
+
+    def on_input_drop(event):
+        data = getattr(event, "drop", None)
+        if data is None or not data.files:
+            return
+        drop_input.value = data.files[0]
+        set_status(
+            f"Input 收到拖放：{data.files[0]}（local=({event.local_x:.0f}, {event.local_y:.0f})）"
+        )
+        # 组件已消费：不再触发窗口级 on_drop_files 兜底
+        event.stop_propagation()
+
+    drop_input.on(EventType.DROP_FILES, on_input_drop)
+
+    drag_handle = Container(
+        height=44,
+        color=theme_manager.current_theme.fill_tertiary,
+        border_radius=4,
+        alignment="center",
+        child=Text("按住此处拖动窗口（MOUSE_DOWN -> start_drag）", font_size=12),
+    )
+    drag_handle.on(EventType.MOUSE_DOWN, lambda event: win.start_drag())
+
+    def set_static_drag_region(event):
+        x, y = drag_handle.get_absolute_position()
+        win.set_drag_region([Rect(x, y, drag_handle.width, drag_handle.height)])
+        set_status("已设置静态拖拽区：该区域 WM_NCHITTEST 返回 HTCAPTION")
+
+    def clear_static_drag_region(event):
+        win.clear_drag_region()
+        set_status("已清除静态拖拽区")
+
+    def enable_file_drop(event):
+        win.enable_file_drop(True)
+        set_status("已启用文件拖放")
+
+    def disable_file_drop(event):
+        win.enable_file_drop(False)
+        set_status("已禁用文件拖放（拖入文件时指针显示禁止）")
+
+    drag_drop_section = Column(
+        children=[
+            Text(
+                "拖拽与文件拖放（start_drag / set_drag_region / enable_file_drop）",
+                font_size=18,
+                strong=True,
+            ),
+            Text(
+                "组件级：Input 监听 EventType.DROP_FILES，event.drop.files 为路径列表；"
+                "event.stop_propagation() 阻止窗口级 on_drop_files 兜底。",
+                font_size=12,
+                color="info",
+            ),
+            drop_input,
+            drag_handle,
+            Row(
+                children=[
+                    Button(text="设置静态拖拽区", on_click=set_static_drag_region),
+                    Button(text="清除拖拽区", on_click=clear_static_drag_region),
+                    Button(text="启用文件拖放", on_click=enable_file_drop),
+                    Button(text="关闭文件拖放", on_click=disable_file_drop),
+                ],
+                spacing=8,
+            ),
+            Text(drop_text, font_size=12, color="info"),
+            Text(
+                "无边框窗口：Window(title_bar=False) 隐藏系统标题栏，用组件自绘标题栏并在 MOUSE_DOWN 中调用 start_drag()。",
+                font_size=12,
+                color="info",
+            ),
+            Text(
+                "禁用文件拖放后，从资源管理器拖入文件时系统光标显示禁止状态。",
+                font_size=12,
+                color="info",
+            ),
+        ],
+        spacing=8,
+        padding=16,
+    )
+
     # ==================== 15. 关闭处理（on_close/remove_close_handler） ====================
     _close_guard = {"enabled": False}
 
@@ -759,6 +867,7 @@ def demo_window_features():
             taskbar_progress_section,
             taskbar_flash_section,
             ime_section,
+            drag_drop_section,
             close_section,
             control_section,
             status_bar,

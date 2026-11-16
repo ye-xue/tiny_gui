@@ -213,11 +213,15 @@ python examples/platform/demo_window.py
 2. **禁用状态**：禁用组件应显示禁止光标，提供清晰的视觉反馈
 3. **嵌套组件**：光标设置基于当前组件，子组件可以覆盖父组件的光标
 4. **跨平台**：目前仅实现 Windows 版本，其他平台需要单独实现
+5. **文件拖放禁用**：`enable_file_drop(False)` 时 Windows 后端通过 OLE
+   `IDropTarget` 返回 `DROPEFFECT_NONE`，外部拖拽文件悬停显示禁止光标；
+   启用后由 `DragAcceptFiles` 提供复制光标与 `WM_DROPFILES` 投递
 
 ## 相关文件
 
 - `src/tiny_gui/platform/window.py` - CursorType 枚举定义与抽象接口
 - `src/tiny_gui/platform/windows/window_manager.py` - Windows 实现
+- `src/tiny_gui/platform/windows/drop_target.py` - 禁用文件拖放的 OLE 拒绝目标（禁止光标）
 - `src/tiny_gui/ui/core.py` - Component 基类辅助方法
 - `src/tiny_gui/ui/display/button.py` - Button 组件集成
 - `src/tiny_gui/ui/form/input.py` - Input 组件集成

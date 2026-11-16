@@ -133,16 +133,16 @@ python examples/feedback/demo_overlay_host.py
 
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
-| `examples/core/` | 响应式、生命周期、主题定制、路由、动画、定时器、后台任务、快捷键、store、Solid 风格 showcase 应用（Context） | `demo_reactive.py`, `demo_store.py`, `demo_theme.py`, `demo_context.py` |
+| `examples/core/` | 响应式、生命周期、主题定制、路由、动画、定时器、后台任务、快捷键、store、焦点系统、事件三阶段、Solid 风格 showcase 应用（Context） | `demo_reactive.py`, `demo_store.py`, `demo_theme.py`, `demo_context.py`, `demo_focus.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、Table、Tree、Carousel、Svg、Empty 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py`, `demo_empty_state.py` |
 | `examples/form/` | Form、Input、Checkbox、Radio、Select、Slider、Switch、DatePicker（含 show_time）、TimePicker、Calendar、TimePanel、Rate、Transfer | `demo_form.py`, `demo_input.py`, `demo_select.py`, `demo_calendar.py` |
 | `examples/layouts/` | Row、Column、Stack、Container、Padding、SizedBox、GridView、ListView、ScrollView、Wrap、Splitter 等 | `demo_row.py`, `demo_column.py`, `demo_stack.py`, `demo_responsive.py` |
 | `examples/feedback/` | Modal、ModalMask、Message、Notification、Tooltip、Popover、Drawer、Spin、Alert | `demo_dialog.py`, `demo_message.py`, `demo_overlay_host.py`（嵌套宿主） |
 | `examples/navigation/` | Menu、ContextMenu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_context_menu.py`, `demo_tabs.py` |
-| `examples/control_flow/` | Show、Visible（含 keep_alive 对比）、Switch+Match、For、Index | `demo_show.py`, `demo_for.py` |
+| `examples/control_flow/` | Show、Visible（含 keep_alive 对比）、Switch+Match、For、Index、ErrorBoundary | `demo_show.py`, `demo_for.py`, `demo_error_boundary.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled | `demo_effects.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
-| `examples/platform/` | 渲染、系统托盘/自启动、窗口特性（光标/DPI/刷新率） | `demo_rendering.py`, `demo_system.py`, `demo_window.py` |
+| `examples/platform/` | 渲染、系统托盘/自启动、窗口特性（光标/DPI/刷新率/拖拽/文件拖放） | `demo_rendering.py`, `demo_system.py`, `demo_window.py` |
 
 ### Hello World
 

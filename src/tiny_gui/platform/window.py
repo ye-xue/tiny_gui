@@ -763,7 +763,9 @@ class IWindow(ABC):
     def enable_file_drop(self, enabled: bool = True):
         """启用或禁用文件拖放
 
-        启用后，从外部拖入文件会触发 DROP_FILES 事件。
+        启用后，从外部拖入文件会触发 DROP_FILES 事件，悬停显示复制光标；
+        禁用时，支持该能力的后端应让外部拖拽悬停显示禁止光标（Windows
+        后端通过 OLE IDropTarget 返回 DROPEFFECT_NONE 实现）。
 
         Args:
             enabled: True 启用，False 禁用

@@ -54,6 +54,7 @@ from .coordinates import (
     unsigned_low_word,
     wheel_delta,
 )
+from .drop_target import DropRejectTarget
 from .threading_support import assert_ui_thread, current_thread_id
 from .window_manager import (
     CW_USEDEFAULT,
@@ -236,6 +237,8 @@ class WindowsWindow(IWindow):
         self._title_bar_visible: Optional[bool] = True
         self._drag_regions: Optional[List[Rect]] = None  # 逻辑像素，客户区坐标
         self._file_drop_enabled = False
+        # 禁用拖放时的 OLE 拒绝目标：让外部拖拽悬停显示“禁止”光标
+        self._drop_reject_target: Optional[DropRejectTarget] = None
         self._current_dpi = dpi  # 当前 DPI（用于检测变化）
         self._last_monitor: Optional[int] = None  # HMONITOR 上次所在显示器
         self._tracking_mouse_leave = False  # WM_MOUSELEAVE 追踪是否已武装（TME_LEAVE 一次性）
@@ -276,6 +279,9 @@ class WindowsWindow(IWindow):
         # 注册到 WindowManager 路由表（hwnd → WindowsWindow）
         self._wm._register_window(self._hwnd, self)
 
+        # 默认禁用文件拖放：注册拒绝目标，外部拖拽悬停时显示禁止光标
+        self._install_drop_reject_target()
+
         # 如果窗口类已存在但提供了图标，在创建后设置
         if icon_path and class_name in self._wm._class_names:
             self.set_icon(icon_path)
@@ -312,7 +318,9 @@ class WindowsWindow(IWindow):
         self._hwnd = None
 
     def _release_window_resources(self):
-        """释放本窗口持有的原生资源：IME caret、自有 HICON（幂等）"""
+        """释放本窗口持有的原生资源：OLE 拖放目标、IME caret、自有 HICON（幂等）"""
+        # OLE 拖放目标必须先于 HWND 销毁注销
+        self._remove_drop_reject_target()
         # IME caret：部分 IME 依赖其定位组合窗口；窗口销毁时必须释放
         if self._ime_caret_created:
             try:
@@ -1538,15 +1546,38 @@ class WindowsWindow(IWindow):
     def enable_file_drop(self, enabled: bool = True):
         """启用或禁用文件拖放
 
-        启用后，从外部拖入文件会触发 DROP_FILES 事件。
+        启用后，从外部拖入文件会触发 DROP_FILES 事件，悬停显示复制光标；
+        禁用后注册 OLE 拒绝目标，悬停显示禁止光标（Windows 后端）。
 
         Args:
             enabled: True 启用，False 禁用
         """
         if not self._hwnd:
             return
-        shell32.DragAcceptFiles(self._hwnd, bool(enabled))
-        self._file_drop_enabled = bool(enabled)
+        enabled = bool(enabled)
+        self._file_drop_enabled = enabled
+        if enabled:
+            self._remove_drop_reject_target()
+            shell32.DragAcceptFiles(self._hwnd, True)
+        else:
+            shell32.DragAcceptFiles(self._hwnd, False)
+            self._install_drop_reject_target()
+
+    def _install_drop_reject_target(self) -> None:
+        """注册禁用拖放的 OLE 目标（幂等；注册失败时保持旧行为）。"""
+        if getattr(self, "_drop_reject_target", None) is not None or not self._hwnd:
+            return
+        target = DropRejectTarget(self._hwnd)
+        if target.register():
+            self._drop_reject_target = target
+
+    def _remove_drop_reject_target(self) -> None:
+        """注销禁用拖放的 OLE 目标（幂等）。"""
+        target = getattr(self, "_drop_reject_target", None)
+        if target is None:
+            return
+        target.revoke()
+        self._drop_reject_target = None
 
     # 消息循环已移至 WindowsMessageLoop（platform/windows/message_loop.py）；
     # 本类只负责窗口级消息转换与 WndProc 路由。
