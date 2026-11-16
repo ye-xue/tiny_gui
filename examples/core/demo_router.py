@@ -1,17 +1,17 @@
 """
-路由系统示例（命令式 API）
+路由系统示例（声明式路由表 + 命令式 API）
 
 演示内容：
-1. 基础路由导航（add_route + push / replace / back）
-2. 参数化路由（/user/:id）
-3. 查询参数（push(path, query=...)）
-4. 命名路由（push_by_name）
-5. 路由守卫（未登录重定向到登录页）
-6. 嵌套路由（父页面内嵌 RouterView）
-7. 404 回退（Router(fallback=...)）
-8. 历史记录管理
-
-声明式路由（routes=[...] / initial / bind_active_key）见 demo_router_declarative.py。
+1. 声明式路由表（routes=[...] / initial / fallback）
+2. 命令式注册（add_route）与声明式路由表混用
+3. 基础导航（push / replace / back）与历史记录管理
+4. 参数化路由（/user/:id）
+5. 查询参数（push(path, query=...)；也支持 push('/search?q=gui&page=1') 字符串形式）
+6. 命名路由（push_by_name）
+7. 路由守卫（未登录重定向到登录页）
+8. 嵌套路由（父页面内嵌 RouterView）
+9. 侧边 Menu 与 bind_active_key 激活状态同步
+10. 404 回退（Router(fallback=...)）
 """
 
 import logging
@@ -20,7 +20,21 @@ from importlib.metadata import version
 from tiny_gui.core import Router, RouteRecord
 from tiny_gui.core.logger import logger
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import Button, Column, Container, Divider, RouterView, Row, SizedBox, Text, Window
+from tiny_gui.ui import (
+    Button,
+    Column,
+    Container,
+    Divider,
+    Expanded,
+    Menu,
+    MenuItem,
+    RouterView,
+    Row,
+    SizedBox,
+    Text,
+    Window,
+)
+from tiny_gui.ui.enums import MenuMode
 
 
 class _Session:
@@ -102,6 +116,12 @@ class HomePage(Column):
                             on_click=lambda e: self.get_router().push("/missing-page"),
                         ),
                         SizedBox(height=8),
+                        Button(
+                            text="⚙ 动态注册的路由（add_route）",
+                            height=40,
+                            on_click=lambda e: self.get_router().push("/dynamic"),
+                        ),
+                        SizedBox(height=8),
                         Button(text="🎨 主题切换", height=40, on_click=self.toggle_theme),
                     ],
                     spacing=0,
@@ -139,7 +159,7 @@ class AboutPage(Column):
                         Text(text="✓ 设计令牌体系"),
                         Text(text="✓ 主题切换"),
                         Text(text="✓ 生命周期管理"),
-                        Text(text="✓ 路由系统"),
+                        Text(text="✓ 路由系统（声明式路由表 / 守卫 / 嵌套路由）"),
                     ],
                     spacing=6,
                 ),
@@ -512,6 +532,46 @@ class LoginPage(Column):
         self.get_router().replace("/protected")
 
 
+class DynamicRoutePage(Column):
+    """动态路由页 - 演示运行期 router.add_route 注册"""
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            children=[
+                Text(text="⚙ 动态注册的路由", font_size=24, strong=True),
+                SizedBox(height=16),
+                Text(
+                    text="此路由不在声明式 routes 表中，由 create_demo_window 内的 router.add_route 注册。",
+                    font_size=16,
+                ),
+                SizedBox(height=8),
+                Text(
+                    text="声明式与命令式注册共享同一个 Router：命名路由、守卫、历史记录行为一致。",
+                    font_size=16,
+                ),
+                SizedBox(height=24),
+                Row(
+                    children=[
+                        Button(
+                            text="← 返回上一页",
+                            height=40,
+                            on_click=lambda e: self.get_router().back(),
+                        ),
+                        SizedBox(width=8),
+                        Button(
+                            text="🏠 返回首页",
+                            type="primary",
+                            height=40,
+                            on_click=lambda e: self.get_router().push("/"),
+                        ),
+                    ]
+                ),
+            ],
+            spacing=0,
+            padding=40,
+        )
+
+
 class NotFoundPage(Column):
     """404 回退页面（Router(fallback=...)）"""
 
@@ -571,21 +631,36 @@ def log_guard(route_record: RouteRecord):
 
 
 def create_demo_window() -> Window:
-    """创建演示窗口（命令式注册路由）"""
-    router = Router(initial="/", fallback=NotFoundPage)
+    """创建演示窗口（声明式路由表 + 命令式 add_route 补充）"""
+    router = Router(
+        routes=[
+            # 基础路由
+            {"path": "/", "component": HomePage, "name": "home"},
+            {"path": "/about", "component": AboutPage, "name": "about"},
+            # 参数化路由
+            {"path": "/users", "component": UsersPage, "name": "users"},
+            {"path": "/user/:id", "component": UserProfilePage, "name": "user_profile"},
+            # 带查询参数的路由
+            {"path": "/search", "component": SearchPage, "name": "search"},
+            # 登录页
+            {"path": "/login", "component": LoginPage, "name": "login"},
+            # 嵌套路由（演示 RouterView 深度渲染）
+            {
+                "path": "/nested/:id",
+                "component": UserNestedPage,
+                "name": "nested_user",
+                "children": [
+                    {"path": "profile", "component": UserNestedProfilePage},
+                    {"path": "settings", "component": UserNestedSettingsPage},
+                    {"path": "posts", "component": UserNestedPostsPage},
+                ],
+            },
+        ],
+        initial="/",
+        fallback=NotFoundPage,
+    )
 
-    # 基础路由
-    router.add_route("/", HomePage, name="home")
-    router.add_route("/about", AboutPage, name="about")
-
-    # 参数化路由
-    router.add_route("/users", UsersPage, name="users")
-    router.add_route("/user/:id", UserProfilePage, name="user_profile")
-
-    # 带查询参数的路由
-    router.add_route("/search", SearchPage, name="search")
-
-    # 受保护的路由（带守卫）
+    # 命令式注册：守卫需要引用 router 实例（闭包），构造后再挂到同一路由表
     router.add_route(
         "/protected",
         ProtectedPage,
@@ -594,30 +669,49 @@ def create_demo_window() -> Window:
         before_enter=make_auth_guard(router),
     )
 
-    # 登录页
-    router.add_route("/login", LoginPage, name="login")
-
-    # 嵌套路由（演示 RouterView 深度渲染）
-    router.add_route(
-        "/nested/:id",
-        UserNestedPage,
-        name="nested_user",
-        children=[
-            ("profile", UserNestedProfilePage),
-            ("settings", UserNestedSettingsPage),
-            ("posts", UserNestedPostsPage),
-        ],
-    )
+    # 命令式注册：运行期动态添加路由
+    router.add_route("/dynamic", DynamicRoutePage, name="dynamic")
 
     # 全局导航日志
     router.on_navigate(log_guard)
 
+    # 侧边导航菜单：key 与路由路径一致，bind_active_key 让选中态自动跟随路由
+    nav_menu = Menu(
+        items=[
+            MenuItem("/", "首页", icon="🏠"),
+            MenuItem("/about", "关于", icon="ℹ️"),
+            MenuItem("/users", "用户", icon="👤"),
+            MenuItem("/search", "搜索", icon="🔍"),
+            MenuItem("/dynamic", "动态路由", icon="⚙"),
+            MenuItem("/protected", "受保护", icon="🔒"),
+        ],
+        mode=MenuMode.INLINE,
+        on_select=lambda info: router.push(info["key"]),
+    )
+    router.bind_active_key(nav_menu, attr="selected_keys")
+
     # RouterView 挂载后自动绑定 router；initial="/" 在首次布局时自动导航
     return Window(
         title="Tiny GUI 路由示例",
-        width=900,
+        width=960,
         height=700,
-        child=RouterView(),
+        child=Row(
+            children=[
+                # 左侧导航
+                Container(
+                    width=160,
+                    padding=10,
+                    child=nav_menu,
+                ),
+                # 右侧内容区
+                Expanded(
+                    child=Container(
+                        padding=10,
+                        child=RouterView(),
+                    ),
+                ),
+            ],
+        ),
         router=router,
     )
 

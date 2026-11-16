@@ -82,9 +82,8 @@ python examples/core/demo_store.py
 # 生命周期示例（推荐）
 python examples/core/demo_lifecycle.py
 
-# 路由系统示例（推荐）⭐
+# 路由系统示例（推荐）⭐ 声明式路由表 + 命令式 add_route
 python examples/core/demo_router.py
-python examples/core/demo_router_declarative.py
 
 # 按钮组件演示
 python examples/display/demo_button.py
@@ -937,8 +936,7 @@ if router.can_go_back():
 **详细文档：**
 - [路由系统完整指南](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_router.md)
 - [路由系统速查表](https://github.com/ye-xue/tiny_gui/blob/main/docs/CHEATSHEET_router.md)
-- [完整示例代码](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_router.py) ⭐
-- [声明式路由示例](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_router_declarative.py)
+- [完整示例代码（声明式路由表 + 命令式 API）](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_router.py) ⭐
 
 ---
 
