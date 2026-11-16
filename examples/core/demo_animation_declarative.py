@@ -24,45 +24,21 @@ Part 3 — 合成层动画
 """
 
 from tiny_gui import Button, Column, Container, ListView, Padding, Row, SizedBox, Text, Window
-from tiny_gui.core import Color, Font, Rect
+from tiny_gui.core import Color
 from tiny_gui.ui.core import BoxConstraints
 from tiny_gui.ui.display.animated_props import AnimatedProps
 from tiny_gui.ui.effects import ClipRect, Opacity, Transform
 from tiny_gui.ui.layouts.align import Align, Alignment
 
 
-def _hex_color(hex_str: str) -> Color:
-    hex_str = hex_str.lstrip("#")
-    return Color.from_rgb(
-        int(hex_str[0:2], 16),
-        int(hex_str[2:4], 16),
-        int(hex_str[4:6], 16),
+def _color_box(color: str, text: str, width: int = 100, height: int = 40, font_size: int = 10) -> Container:
+    return Container(
+        width=width,
+        height=height,
+        color=Color.from_hex(color),
+        alignment="center",
+        child=Text(text, font_size=font_size, strong=True, color=Color(255, 255, 255)),
     )
-
-
-class _ColorBox(Column):
-    def __init__(self, color, text, width=100, height=40, font_size=10):
-        super().__init__()
-        self._box_color = color
-        self._box_text = text
-        self._w = width
-        self._h = height
-        self._font_size = font_size
-
-    def get_preferred_size(self):
-        return (self._w, self._h)
-
-    def render(self, ctx):
-        # 局部坐标模型：paint() 已 translate 到自身位置，render 只绘制局部 (0,0)
-        c = _hex_color(self._box_color)
-        ctx.draw_rectangle(Rect(0, 0, self._w, self._h), fill_color=c)
-        font = Font("Segoe UI", self._font_size, weight=700)
-        ctx.draw_text(
-            self._box_text,
-            Rect(5, 10, self._w - 10, 22),
-            font=font,
-            color=Color.from_rgb(255, 255, 255),
-        )
 
 
 # ═══════════════════════════════════════════════════════════
@@ -76,19 +52,19 @@ class ImplicitAnimDemo(Column):
         self._anim_opacity = AnimatedProps(
             opacity=1.0,
             duration=0.5,
-            child=Opacity(child=_ColorBox("#409eff", "Opacity")),
+            child=Opacity(child=_color_box("#409eff", "Opacity")),
         )
         self._anim_position = AnimatedProps(
             dx=0,
             dy=0,
             duration=0.5,
-            child=Transform(child=_ColorBox("#67c23a", "Position")),
+            child=Transform(child=_color_box("#67c23a", "Position")),
         )
         self._anim_scale = AnimatedProps(
             scale_x=1.0,
             scale_y=1.0,
             duration=0.5,
-            child=Transform(child=_ColorBox("#e6a23c", "Scale")),
+            child=Transform(child=_color_box("#e6a23c", "Scale")),
         )
         self._anim_container = AnimatedProps(
             preferred_width=100,
@@ -216,7 +192,7 @@ class TransitionDemo(Column):
         self._fade = AnimatedProps(
             opacity=0.0,
             duration=0.5,
-            child=Opacity(opacity=0.0, child=_ColorBox("#409eff", "Fade", width=120, height=50, font_size=12)),
+            child=Opacity(opacity=0.0, child=_color_box("#409eff", "Fade", width=120, height=50, font_size=12)),
         )
         self._scale = AnimatedProps(
             scale_x=0.0,
@@ -225,23 +201,23 @@ class TransitionDemo(Column):
             child=Transform(
                 scale_x=0.0,
                 scale_y=0.0,
-                child=_ColorBox("#67c23a", "Scale", width=120, height=50, font_size=12),
+                child=_color_box("#67c23a", "Scale", width=120, height=50, font_size=12),
             ),
         )
         self._slide_left = AnimatedProps(
             dx=-120.0,
             duration=0.5,
-            child=Transform(dx=-120.0, child=_ColorBox("#e6a23c", "Slide Left", width=120, height=50, font_size=12)),
+            child=Transform(dx=-120.0, child=_color_box("#e6a23c", "Slide Left", width=120, height=50, font_size=12)),
         )
         self._slide_right = AnimatedProps(
             dx=120.0,
             duration=0.5,
-            child=Transform(dx=120.0, child=_ColorBox("#f56c6c", "Slide Right", width=120, height=50, font_size=12)),
+            child=Transform(dx=120.0, child=_color_box("#f56c6c", "Slide Right", width=120, height=50, font_size=12)),
         )
         self._slide_top = AnimatedProps(
             dy=-50.0,
             duration=0.5,
-            child=Transform(dy=-50.0, child=_ColorBox("#909399", "Slide Top", width=120, height=50, font_size=12)),
+            child=Transform(dy=-50.0, child=_color_box("#909399", "Slide Top", width=120, height=50, font_size=12)),
         )
         self._children = [self._fade, self._scale, self._slide_left, self._slide_right, self._slide_top]
         for c in self._children:
@@ -304,17 +280,17 @@ class CompositingDemo(Column):
             duration=1.2,
             repeat=0,
             auto_reverse=True,
-            child=Opacity(opacity=1.0, child=_ColorBox("#409eff", "Opacity", width=130, height=45)),
+            child=Opacity(opacity=1.0, child=_color_box("#409eff", "Opacity", width=130, height=45)),
         )
         self._transform_anim = AnimatedProps(
             rotation=0,
             duration=2.0,
-            child=Transform(rotation=0, child=_ColorBox("#67c23a", "Transform", width=130, height=45)),
+            child=Transform(rotation=0, child=_color_box("#67c23a", "Transform", width=130, height=45)),
         )
         self._clip_anim = AnimatedProps(
             reveal=1.0,
             duration=1.0,
-            child=ClipRect(reveal=1.0, child=_ColorBox("#e6a23c", "ClipRect", width=130, height=45)),
+            child=ClipRect(reveal=1.0, child=_color_box("#e6a23c", "ClipRect", width=130, height=45)),
         )
 
         self._children = [self._opacity_anim, self._transform_anim, self._clip_anim]
