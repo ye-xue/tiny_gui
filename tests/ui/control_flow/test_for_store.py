@@ -111,7 +111,7 @@ def test_store_field_mutation_does_not_rebuild_rows():
 def test_store_row_memos_survive_structural_rebuilds():
     """each 为派生 memo（每次返回新列表）时，既有行的行内 memo 保持订阅
 
-    回归（demo_todo_app）：晚到重建在 each 绑定 effect 中执行，builder 内的
+    回归（store 行内 memo）：晚到重建在 each 绑定 effect 中执行，builder 内的
     create_memo 曾被注册为该 effect 的子 owner，effect 下次重跑时被级联销毁
     ——新增行之后既有行"可见但永不更新"。
     """

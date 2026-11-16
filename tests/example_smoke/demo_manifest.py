@@ -1,12 +1,12 @@
-"""示例清单（0.15 后）：104 个演示模块，按能否 headless 构建分类。
+"""示例清单（0.15 后）：102 个演示模块，按能否 headless 构建分类。
 
-- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（97）；构建矩阵逐个 mount/卸载。
+- ``WINDOW_DEMOS``：可构造 ``Window`` 的演示（95）；构建矩阵逐个 mount/卸载。
 - ``CONSOLE_DEMOS``：纯控制台演示（2），只做导入。
 - ``PLATFORM_DEMOS``：依赖真实桌面的平台演示（5），只做导入。
-- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（104）。
+- ``DEMO_MODULES``：三者并集，等于 ``examples/**/demo_*.py`` 全集（102）。
 """
 
-WINDOW_DEMOS = [  # 窗口型演示（98）
+WINDOW_DEMOS = [  # 窗口型演示（95）
     "examples.chart.demo_chart",
     "examples.control_flow.demo_for",
     "examples.control_flow.demo_index",
@@ -25,7 +25,6 @@ WINDOW_DEMOS = [  # 窗口型演示（98）
     "examples.core.demo_store",
     "examples.core.demo_theme",
     "examples.core.demo_timer_api",
-    "examples.core.demo_todo_app",
     "examples.demo_complete",
     "examples.display.demo_avatar",
     "examples.display.demo_badge",

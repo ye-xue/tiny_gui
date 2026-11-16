@@ -114,8 +114,7 @@ python examples/platform/demo_multi_window.py
 # 综合示例（多组件集成）
 python examples/demo_complete.py
 
-# Solid 风格 showcase（推荐）⭐ store / Context
-python examples/core/demo_todo_app.py
+# Solid 风格 showcase（推荐）⭐ Context
 python examples/core/demo_context.py
 
 # 主题定制（SeedTokens + overrides → register → set_theme）
@@ -135,7 +134,7 @@ python examples/feedback/demo_overlay_host.py
 
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
-| `examples/core/` | 响应式、生命周期、主题定制、路由、动画、定时器、后台任务、快捷键、store、Solid 风格 showcase 应用（Todo/Context） | `demo_reactive.py`, `demo_store.py`, `demo_theme.py`, `demo_todo_app.py` |
+| `examples/core/` | 响应式、生命周期、主题定制、路由、动画、定时器、后台任务、快捷键、store、Solid 风格 showcase 应用（Context） | `demo_reactive.py`, `demo_store.py`, `demo_theme.py`, `demo_context.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、Table、Tree、Carousel、Svg、Empty 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py`, `demo_empty_state.py` |
 | `examples/form/` | Form、Input、Checkbox、Radio、Select、Slider、Switch、DatePicker（含 show_time）、TimePicker、Calendar、TimePanel、Rate、Transfer | `demo_form.py`, `demo_input.py`, `demo_select.py`, `demo_calendar.py` |
 | `examples/layouts/` | Row、Column、Stack、Container、Padding、SizedBox、GridView、ListView、ScrollView、Wrap、Splitter 等 | `demo_row.py`, `demo_column.py`, `demo_stack.py`, `demo_responsive.py` |
@@ -242,7 +241,7 @@ if __name__ == "__main__":
 
 - 教程：[docs/GUIDE_solid_style.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_solid_style.md)
 - 速查：[docs/CHEATSHEET_solid.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/CHEATSHEET_solid.md)
-- Showcase：[examples/core/demo_todo_app.py](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_todo_app.py) / [demo_context.py](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_context.py)
+- Showcase：[examples/core/demo_store.py](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_store.py) / [demo_context.py](https://github.com/ye-xue/tiny_gui/blob/main/examples/core/demo_context.py)
 
 ### 导入约定
 

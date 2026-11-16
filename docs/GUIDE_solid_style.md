@@ -423,8 +423,7 @@ Overlay(child=Modal(title="浮层"), layer="modal")
 
 | 主题 | 示例 |
 |:---|:---|
-| Solid 全特性 Todo（store） | `examples/core/demo_todo_app.py` |
+| store 全特性 Todo（路径 setter / produce / reconcile / unwrap） | `examples/core/demo_store.py` |
 | Context 注入 + createSelector | `examples/core/demo_context.py` |
-| store 基础 | `examples/core/demo_store.py` |
 | 控制流（Show/Switch+Match/For/Index） | `examples/control_flow/` |
 | 响应式原语深入 | `docs/GUIDE_reactive.md` |
