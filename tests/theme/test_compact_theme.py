@@ -2,6 +2,7 @@
 
 import pytest
 
+from tiny_gui.core import Color
 from tiny_gui.theme import SeedTokens, Theme, theme_manager
 from tiny_gui.ui import BoxConstraints, Tag
 from tiny_gui.ui._metrics import (
@@ -92,6 +93,17 @@ class TestCompactDerivation:
         assert t.bg_container == light_dark.bg_container
         assert t.height_default == 28
         assert t.font_size_base == 12
+
+    def test_dark_theme_derives_dark_neutrals(self):
+        """is_dark=True 未显式给中性基色时沿用 AntD darkAlgorithm 基色。"""
+        t = Theme(SeedTokens(name="c-dark-auto", is_dark=True))
+        assert t.bg_container == Color.from_hex("#141414")
+        assert t.bg_elevated == Color.from_hex("#1F1F1F")
+        assert t.text == Color(255, 255, 255, 217)  # rgba(255,255,255,0.85)
+
+    def test_dark_theme_respects_custom_neutrals(self):
+        t = Theme(SeedTokens(name="c-dark-custom", is_dark=True, color_bg_base="#101010"))
+        assert t.bg_container == Color.from_hex("#101010").mix(Color.from_hex("#FFFFFF"), 0.08)
 
 
 class TestCompactOverrides:

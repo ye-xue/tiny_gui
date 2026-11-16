@@ -103,6 +103,16 @@ class SeedTokens:
     # 校验由 theme_manager 注册的 validator（ui 层）或 resolver 兜底完成。
     components: Optional[Dict[str, Dict[str, Any]]] = None
 
+    def __post_init__(self):
+        # 暗色主题未显式给出中性基色时，沿用 AntD darkAlgorithm 默认基色
+        # （#000000 / #FFFFFF）；否则会得到"白色底 + 深色 primary"的混合色板。
+        if not self.is_dark:
+            return
+        if self.color_bg_base.strip().upper() == "#FFFFFF":
+            self.color_bg_base = "#000000"
+        if self.color_text_base.strip().upper() == "#000000":
+            self.color_text_base = "#FFFFFF"
+
 
 class Theme:
     """主题：从 seeds 生成 AntD map token + Alias token，扁平属性。"""

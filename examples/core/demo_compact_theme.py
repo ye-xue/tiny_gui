@@ -28,6 +28,7 @@ from tiny_gui.ui.display.virtual_table import TableColumn
 
 def _ensure_themes():
     theme_manager.register(Theme(SeedTokens(name="light-compact", compact=True)))
+    # 暗色中性基色（#000000 / #FFFFFF）由 SeedTokens(is_dark=True) 自动派生
     theme_manager.register(Theme(SeedTokens(name="dark-compact", is_dark=True, compact=True)))
     theme_manager.set_theme("light")
 
@@ -73,8 +74,8 @@ def create_demo_window():
             buttons,
             SizedBox(height=10),
             Text(text="当前主题：", color="info"),
-            Text(text=current()),
-            Text(text=density(), color="secondary"),
+            Text(text=current),
+            Text(text=density, color="secondary"),
             SizedBox(height=24),
             Text(text="Button / Tag / Input 密度对比", font_size=16, strong=True),
             SizedBox(height=8),

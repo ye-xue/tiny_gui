@@ -379,8 +379,10 @@ Component tokens（ui/_component_tokens.py 颜色 + ui/_metrics.py 尺寸/间距
 - 自定义种子：`SeedTokens(color_primary=...)` 仍可用，全部 map token 按同一算法派生。
 - 自定义 `color=` 路径：`make_variants(base, theme=...)` 返回
   `bg/bg_hover/border/border_hover/hover/active/text_hover/text/text_active`。
-- 暗色主题 `color_bg_base` 使用 `#000000`（AntD darkAlgorithm 默认），
-  才能得到 `bg_container #141414` / `bg_elevated #1F1F1F`。
+- 暗色主题中性基色为 AntD darkAlgorithm 默认的 `#000000` / `#FFFFFF`：
+  `SeedTokens(is_dark=True)` 未显式给出 `color_bg_base` / `color_text_base`
+  时自动派生，才能得到 `bg_container #141414` / `bg_elevated #1F1F1F`；
+  自定义暗色底/字色时显式传入即可。
 
 ### 6.3 组件状态矩阵（新增/改组件必须遵循）
 
@@ -476,6 +478,7 @@ SeedTokens(
 
 ```python
 theme_manager.register(Theme(SeedTokens(name="light-compact", compact=True)))
+# 暗色中性基色（#000000 / #FFFFFF）随 is_dark 自动派生
 theme_manager.register(Theme(SeedTokens(name="dark-compact", is_dark=True, compact=True)))
 theme_manager.set_theme("light-compact")
 ```
