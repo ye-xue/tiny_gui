@@ -220,6 +220,26 @@ class TestEffectsCompositionLayout:
         assert child.width == 100
         assert child.height == 100
 
+    def test_layout_is_transparent_to_fill_child(self):
+        """效果器不改变子组件布局：填充型子组件（Align）拿到完整可用空间。
+
+        回归：曾按子组件首选尺寸收缩自身再下传 max，Align 没有可移动余量，
+        对齐动画不可见。
+        """
+        from tiny_gui.ui.layouts.align import Align, Alignment
+
+        box = _MockChild(20, 10)
+        align = Align(alignment=Alignment.TOP_LEFT, child=box)
+        comp = ClipRect(child=Opacity(opacity=0.5, child=align))
+        w, h = comp.layout(BoxConstraints.loose(120, 50))
+        assert (w, h) == (120, 50)
+        assert (align.width, align.height) == (120, 50)
+        assert (box.offset_x, box.offset_y) == (0, 0)
+
+        align.alignment = Alignment.BOTTOM_RIGHT
+        comp.layout(BoxConstraints.loose(120, 50))
+        assert (box.offset_x, box.offset_y) == (100, 40)
+
 
 class _StrictChild(Component):
     """render 签名严格为 render(self, ctx)，不接受 bg_rect。

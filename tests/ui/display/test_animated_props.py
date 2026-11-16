@@ -378,6 +378,21 @@ class TestLayout:
         assert child.width == 150
         assert child.height == 150
 
+    def test_layout_passes_constraints_through_to_fill_child(self):
+        from tiny_gui.ui.layouts.align import Align, Alignment
+
+        box = _MockChild(pref_w=20, pref_h=10)
+        align = Align(alignment=Alignment.TOP_LEFT, child=box)
+        anim = AnimatedProps(alignment=Alignment.TOP_LEFT, child=align)
+        w, h = anim.layout(BoxConstraints.loose(120, 50))
+        assert (w, h) == (120, 50)
+        assert (align.width, align.height) == (120, 50)
+        assert (box.offset_x, box.offset_y) == (0, 0)
+
+        align.alignment = Alignment.BOTTOM_RIGHT
+        anim.layout(BoxConstraints.loose(120, 50))
+        assert (box.offset_x, box.offset_y) == (100, 40)
+
 
 class TestAnimateOnMount:
     def test_no_snapshot_and_records_begin(self):

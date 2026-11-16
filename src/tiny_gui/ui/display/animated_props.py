@@ -325,17 +325,14 @@ class AnimatedProps(Component):
         return (0, 0)
 
     def layout(self, constraints: BoxConstraints):
-        pw, ph = self.get_preferred_size()
-        self.width, self.height = constraints.constrain(pw, ph)
-        if self._child:
-            child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=self.width,
-                min_height=0,
-                max_height=self.height,
-            )
-            child_w, child_h = self._child.layout(child_constraints)
-            self._child.set_bounds_internal(0, 0, child_w, child_h)
+        # 透明代理：父约束原样下传（Align 等填充型子组件需要完整可用空间），
+        # 自身尺寸取子组件返回值，否则对齐动画没有可移动余量。
+        if self._child is None:
+            self.width, self.height = constraints.constrain(0, 0)
+            return (self.width, self.height)
+        child_w, child_h = self._child.layout(constraints)
+        self.width, self.height = constraints.constrain(child_w, child_h)
+        self._child.set_bounds_internal(0, 0, child_w, child_h)
         return (self.width, self.height)
 
     def render(self, ctx: IGraphicsContext):
