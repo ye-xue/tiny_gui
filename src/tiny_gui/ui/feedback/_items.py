@@ -10,8 +10,8 @@ from ..core import Component
 from ..enums import MessageType
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
-    from ...core.animation import AnimationController, CurvedAnimation
     from ..display.icon import Icon
+    from ._notice_motion import NoticeMotion
 
 
 class TransientItem:
@@ -35,7 +35,10 @@ class TransientItem:
         self.on_close = on_close
         # 自动关闭定时器 id（由服务层调度/清理）
         self.timer_id: Optional[int] = None
+        self.remaining_ms: Optional[int] = None
         self.visible = True
+        self.closing = False
+        self.motion: Optional["NoticeMotion"] = None
 
     @property
     def type(self) -> MessageType:
@@ -70,9 +73,6 @@ class MessageItem(TransientItem):
     ):
         super().__init__(type=type, duration=duration, closable=closable, on_close=on_close, id=id, key=key)
         self.content = content
-        self.anim_ctrl: Optional["AnimationController"] = None
-        self.anim_curved: Optional["CurvedAnimation"] = None
-        self.closing = False
         self.parts: Dict[str, Component] = {}
         self.msg_width = 0.0
         self.msg_height = 0.0

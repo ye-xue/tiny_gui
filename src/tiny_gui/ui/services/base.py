@@ -108,7 +108,12 @@ class OverlayService(Generic[V]):
         if timer_manager is None:
             logger.warning("%s: 窗口未提供 timer_manager，条目不会自动关闭", type(self).__name__)
             return
-        item.timer_id = timer_manager.set_timer(lambda it=item: self._close_item(it), delay_ms)
+        def expire():
+            if item.timer_id == timer_id:
+                self._close_item(item)
+
+        timer_id = timer_manager.set_timer(expire, delay_ms)
+        item.timer_id = timer_id
 
     def _stop_timer(self, item) -> None:
         """停止条目的自动关闭定时器（幂等）。"""
@@ -118,6 +123,19 @@ class OverlayService(Generic[V]):
         if timer_manager is not None:
             timer_manager.kill_timer(item.timer_id)
         item.timer_id = None
+
+    def _pause_timer(self, item) -> None:
+        if item.timer_id is None:
+            return
+        remaining = self.window.timer_manager.get_remaining_time_ms(item.timer_id)
+        self._stop_timer(item)
+        item.remaining_ms = remaining if remaining is not None else 0
+
+    def _resume_timer(self, item) -> None:
+        remaining = item.remaining_ms
+        item.remaining_ms = None
+        if remaining is not None and not item.closing:
+            self._start_timer(item, remaining)
 
     def _close_item(self, item) -> None:
         """定时器到点关闭条目（子类实现）。"""

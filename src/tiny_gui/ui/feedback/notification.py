@@ -1,22 +1,12 @@
-"""
-Notification 通知提醒框组件
-在页面右上角显示通知消息
+"""Ant Design 6 通知视图：四角进退场、可中断重排及悬停展开堆叠。"""
 
-Ant Design 5.x 风格：
-- 左侧类型图标（success/warning/error/info）
-- 中间标题+内容区域
-- 右上角关闭按钮
-- 圆角卡片 + 轻阴影
-"""
-
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, NamedTuple, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
-from .._glyph_cache import paint_glyph
 from .._metrics import notification_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
@@ -24,38 +14,55 @@ from ..core import BoxConstraints, Component
 from ..enums import MessageType, NotificationPosition
 from ..overlay.component import OverlayComponent
 from ._items import NotificationItem
+from ._notice_motion import NoticeMotion, NoticePose
+from ._shadow import paint_elevated_shadow
 from ._type_style import icon_for_type
 
 
+class _CardGeometry(NamedTuple):
+    """layout 生成的绘制/逆变换命中快照（坐标相对于视图）。"""
+
+    pose: NoticePose
+    width: float
+    height: float
+    bottom_origin: bool
+    paint_x: float
+    paint_y: float
+    clip_y: float
+    clip_height: float
+    shadow_clip: Rect
+
+    @property
+    def bounds(self) -> Tuple[float, float, float, float]:
+        return self.paint_x, self.paint_y, self.width * self.pose.scale, self.height * self.pose.scale
+
+
+def _union(boxes: List[Tuple[float, float, float, float]]) -> Tuple[float, float, float, float]:
+    if not boxes:
+        return (0.0, 0.0, 0.0, 0.0)
+    left = min(b[0] for b in boxes)
+    top = min(b[1] for b in boxes)
+    right = max(b[0] + b[2] for b in boxes)
+    bottom = max(b[1] + b[3] for b in boxes)
+    return left, top, right - left, bottom - top
+
+
 class Notification(OverlayComponent):
-    """
-    通知提醒框组件
+    """通知卡片视图；默认超过三条折叠，悬停整组展开。
 
-    特性：
-    - 支持多种类型（success/warning/error/info/primary）
-    - 支持自动关闭
-    - 支持手动关闭
-    - 支持堆叠显示
-    - 支持四个角落定位
-    - Ant Design 5.x 风格：左侧图标 + 中间内容 + 右上关闭
-
-    用法：
-        notif = Notification()
-        notif.add_item(NotificationItem(title="成功", description="操作完成", type=MessageType.SUCCESS))
-
+    直接使用时 add_item 追加，close_item 播放退出，remove_item 立即移除。
     """
 
-    # 默认放置到 notification 命名层（由 OverlayComponent 惰性 adopt）
     default_layer = "notification"
 
-    # ── 声明式属性（reactive_attr）──
     placement = reactive_attr(
         default=NotificationPosition.TOP_RIGHT, invalidates="layout", enum=NotificationPosition
     )
     offset: float = reactive_attr(default=16, invalidates="layout")
-    item_gap: float = reactive_attr(default=12, invalidates="layout")
+    item_gap: Optional[float] = reactive_attr(default=None, invalidates="layout")
+    stack: bool = reactive_attr(default=True, invalidates="layout")
+    stack_threshold: int = reactive_attr(default=3, invalidates="layout")
 
-    # antd notification 布局常量
     _ICON_SIZE = 24
     _PADDING_TOP = 14
     _PADDING_RIGHT = 26
@@ -69,49 +76,74 @@ class Notification(OverlayComponent):
         self,
         placement: Union[NotificationPosition, str] = NotificationPosition.TOP_RIGHT,
         offset: float = 16,
-        item_gap: float = 12,
+        item_gap: Optional[float] = None,
+        stack: bool = True,
+        stack_threshold: int = 3,
         **kwargs,
     ):
         """
         Args:
-            placement: 通知出现位置（topRight/topLeft/bottomRight/bottomLeft）
-            offset: 距屏幕边缘的偏移量
-            item_gap: 通知项之间的间距
-
-        视图只负责条目渲染与命中；``max_count`` / 自动关闭定时器由
-        ``window.notification``（NotificationService）持有。
+            placement: 四角位置（topRight/topLeft/bottomRight/bottomLeft）。
+            offset: 距窗口边缘的逻辑像素偏移。
+            item_gap: 展开时卡片间距。
+            stack: 是否启用堆叠折叠。
+            stack_threshold: 超过此活动条数时折叠，悬停时展开。
         """
         super().__init__(**kwargs)
-
-        # 纯内部状态（无 property）
-        self._hovered_close = -1
         self._items: List[NotificationItem] = []
-        # 服务在条目移除后收到通知，用于停止自动关闭定时器
+        self._layouts: Dict[NotificationItem, _CardGeometry] = {}
+        self._hovered = False
+        self._hovered_close = -1
+        self.on_hover_changed: Optional[Callable[[bool], None]] = None
+        self.on_item_closing: Optional[Callable[[NotificationItem], None]] = None
         self.on_item_removed: Optional[Callable[[NotificationItem], None]] = None
-        # 绘制原点：组件布局框由层定位在 (0, 0)，实际绘制在 position/offset 指定处
         self._origin_x = 0.0
         self._origin_y = 0.0
+        self._edge = 0.0
+        self._group_height = 0.0
+        self._hover_bounds = (0.0, 0.0, 0.0, 0.0)
+        self._paint_box = (0.0, 0.0, 0.0, 0.0)
+        self._previous_paint_box = self._paint_box
+        self._height_motion: Optional[NoticeMotion] = None
+        self._height_target: Optional[float] = None
+        self._height_timer: Optional[int] = None
 
-        # property 参数走 setter
         self.offset = offset
         self.item_gap = item_gap
         self.placement = self.convert_enum(placement, NotificationPosition)
+        self.stack = stack
+        self.stack_threshold = stack_threshold
 
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_move)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
     @property
+    def effective_item_gap(self) -> float:
+        if self.item_gap is not None:
+            return self.item_gap
+        return float(theme_manager.current_theme.spacing_md)
+
+    @property
     def items(self) -> List[NotificationItem]:
-        """当前通知条目（只读副本，自顶向下顺序）。"""
+        """追加顺序的只读副本，包含退出中条目。"""
         return list(self._items)
 
-    def add_item(self, item: NotificationItem):
-        """追加一条通知（低层视图操作；上限/定时器由服务协调）。
+    @property
+    def _top(self) -> bool:
+        return self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.TOP_RIGHT)
 
-        新通知把视图提到全局栈顶（显示即置顶）。
-        """
-        # 惰性采用（O1.3）：首次添加通知时采用到 "notification" 层
+    @property
+    def _slide(self) -> float:
+        left = self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT)
+        return -NoticeMotion.DISTANCE if left else NoticeMotion.DISTANCE
+
+    def _active_items(self) -> List[NotificationItem]:
+        return [item for item in reversed(self._items) if not item.closing and item.visible]
+
+    def add_item(self, item: NotificationItem):
+        """追加通知；低层操作不负责上限和自动关闭。"""
         host = self._ensure_adopted()
         if host is not None:
             host.move_to_front(self)
@@ -119,193 +151,350 @@ class Notification(OverlayComponent):
         self.request_layout()
 
     def remove_item(self, index: int):
-        """移除指定索引的通知并触发 ``on_close`` 回调。"""
-        if 0 <= index < len(self._items):
-            item = self._items.pop(index)
-            item.notify_close()
-            self.request_layout()
-            callback = self.on_item_removed
-            if callback is not None:
-                callback(item)
+        """立即移除并通知一次（保留低层契约，不播放退出）。"""
+        if not 0 <= index < len(self._items):
+            return
+        item = self._items.pop(index)
+        if item.motion is not None:
+            item.motion.dispose()
+            item.motion = None
+        self._layouts.pop(item, None)
+        self._set_close_hover(-1)
+        self.request_layout()
+        callback = self.on_item_removed
+        if callback is not None:
+            callback(item)
+        item.notify_close()
+
+    def close_item(self, item: NotificationItem):
+        """立即退出活动布局，停在当前 y/scale/clip，侧滑淡出后真正移除。"""
+        if item not in self._items or item.closing:
+            return
+        item.closing = True
+        self._set_close_hover(-1)
+        callback = self.on_item_closing
+        if callback is not None:
+            callback(item)
+        if item.motion is None:
+            # 首帧前关闭：不可见条目也遵循相同完成时序；未挂载则直接完成。
+            item.motion = NoticeMotion(self, NoticePose(0, 0, opacity=0))
+        pose = item.motion.value
+        item.motion.move_to(
+            pose._replace(x=pose.x + self._slide, opacity=0),
+            on_complete=lambda: self._finish_close(item),
+        )
+        self.request_layout()
+
+    def _finish_close(self, item: NotificationItem):
+        if item in self._items:
+            self.remove_item(self._items.index(item))
+
+    def _set_hovered(self, hovered: bool):
+        if self._hovered == hovered:
+            return
+        self._hovered = hovered
+        self.request_layout()
+        callback = self.on_hover_changed
+        if callback is not None:
+            callback(hovered)
+
+    def _set_close_hover(self, index: int):
+        if self._hovered_close == index:
+            return
+        self._hovered_close = index
+        self.set_cursor(CursorType.HAND if index >= 0 else CursorType.ARROW)
+        self.request_repaint()
+
+    @staticmethod
+    def _inside(box: Tuple[float, float, float, float], x: float, y: float) -> bool:
+        bx, by, w, h = box
+        return bx <= x < bx + w and by <= y < by + h
+
+    def _close_at(self, x: float, y: float) -> int:
+        self._sync_geometry()
+        for i in range(len(self._items) - 1, -1, -1):
+            item = self._items[i]
+            geometry = self._layouts.get(item)
+            if item.closing or not item.visible or geometry is None or geometry.pose.opacity <= 0:
+                continue
+            scale = geometry.pose.scale
+            if scale <= 0:
+                continue
+            local_x = (x - geometry.paint_x) / scale
+            local_y = (y - geometry.paint_y) / scale
+            if not self._inside((0, geometry.clip_y, geometry.width, geometry.clip_height), local_x, local_y):
+                continue
+            half = self._CLOSE_SIZE / 2
+            if abs(local_x - (geometry.width - 15)) <= half and abs(local_y - 18) <= half:
+                return i
+            return -1
+        return -1
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        # 事件局部坐标 -> 堆叠坐标（组件布局框在层 (0,0)，绘制原点由 position 决定）
-        local_x = event.local_x - self._origin_x
-        local_y = event.local_y - self._origin_y
-
-        y_offset = 0.0
-        found = -1
-        for i, item in enumerate(self._items):
-            item_h = self._get_item_height(item)
-            # 关闭按钮位置：右上角: 18px, right: 15px
-            close_cx = self.width - 15
-            close_cy = y_offset + 18
-            half = self._CLOSE_SIZE / 2
-            if close_cx - half <= local_x <= close_cx + half and close_cy - half <= local_y <= close_cy + half:
-                found = i
-                break
-            y_offset += item_h + self.item_gap
-
-        if found != self._hovered_close:
-            self._hovered_close = found
-            self.set_cursor(CursorType.HAND if found >= 0 else CursorType.ARROW)
-            self.request_repaint()
+        self._set_hovered(self.find_component_at(event.local_x, event.local_y) is self)
+        self._set_close_hover(self._close_at(event.local_x, event.local_y))
 
     def _handle_mouse_leave(self, event):
-        if self._hovered_close != -1:
-            self._hovered_close = -1
-            self.set_cursor(CursorType.ARROW)
-            self.request_repaint()
+        self._set_hovered(False)
+        self._set_close_hover(-1)
 
     def _handle_mouse_down(self, event):
-        if self._hovered_close >= 0:
-            self.remove_item(self._hovered_close)
-            self._hovered_close = -1
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        index = self._close_at(event.local_x, event.local_y)
+        if index >= 0:
+            self.close_item(self._items[index])
 
     def _get_item_height(self, item: NotificationItem) -> float:
-        # 内边距：上下 14px, icon size 24px
-        # Title line height = icon size (24px)
-        # Content margin-top 6px, line-height 24px
         h = self._PADDING_TOP + self._ICON_SIZE + self._PADDING_BOTTOM
         if item.description:
-            h += 6 + 24  # content margin-top + line-height
+            h += 6 + 24
         return h
 
+    def _collapsed(self, active: List[NotificationItem]) -> bool:
+        return self.stack and len(active) > self.stack_threshold and not self._hovered
+
     def get_preferred_size(self) -> Tuple[float, float]:
-        # 宽度走 metrics 默认值（antd notification 默认宽 384）
-        w = notification_metrics()["width"]
-        total_h = 0.0
-        for i, item in enumerate(self._items):
-            total_h += self._get_item_height(item)
-            if i < len(self._items) - 1:
-                total_h += self.item_gap
-        return (w, total_h)
-
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        self._update_origin(constraints.max_width, constraints.max_height)
-        return (self.width, self.height)
-
-    def _update_origin(self, viewport_width: float, viewport_height: float):
-        """按 position/offset 计算堆叠原点（窗口坐标，层内子组件定位在 (0,0)）。"""
-        margin = float(self.offset)
-        if self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT):
-            self._origin_x = margin
+        active = self._active_items()
+        if not active:
+            return notification_metrics()["width"], 0.0
+        if self._collapsed(active):
+            visible_count = min(3, self.stack_threshold, len(active))
+            height = self._get_item_height(active[0]) + max(0, visible_count - 1) * theme_manager.current_theme.spacing_xs
         else:
-            self._origin_x = max(margin, viewport_width - margin - self.width)
+            height = sum(self._get_item_height(item) for item in active) + (len(active) - 1) * self.effective_item_gap
+        return notification_metrics()["width"], height
 
-        if self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.TOP_RIGHT):
-            self._origin_y = margin
-        else:
-            self._origin_y = max(margin, viewport_height - margin - self.height)
+    def _cancel_height_timer(self):
+        if self._height_timer is not None:
+            window = self.get_root_window()
+            if window is not None:
+                window.timer_manager.kill_timer(self._height_timer)
+            self._height_timer = None
 
-    def render(self, context: IGraphicsContext):
-        if not self._items:
-            return
-        context.save()
-        context.translate(self._origin_x, self._origin_y)
-        y_offset = 0.0
-        for i, item in enumerate(self._items):
-            if not item.visible:
-                continue
-            self._render_item(context, item, y_offset, i == self._hovered_close)
-            y_offset += self._get_item_height(item) + self.item_gap
-        context.restore()
+    def _update_group_height(self, height: float) -> float:
+        """占位增长立即生效；缩短等待 0.2 秒，再用 0.6 秒过渡（仅命中区）。"""
+        if self._height_target != height:
+            self._cancel_height_timer()
+            current = self._height_motion.value.y if self._height_motion is not None else 0.0
+            if self._height_motion is not None:
+                self._height_motion.dispose()
+            self._height_target = height
+            window = self.get_root_window() if self._is_mounted else None
+            if height >= current or window is None:
+                current = height
+            motion = NoticeMotion(self, NoticePose(0, current))
+            motion.controller.duration = 0.6
+            self._height_motion = motion
+            if height < current and window is not None:
+                def shrink():
+                    if self._height_motion is motion:
+                        self._height_timer = None
+                        motion.move_to(NoticePose(0, height))
+                        self.request_repaint()
 
-    def _render_item(self, context: IGraphicsContext, item: NotificationItem, y_offset: float, close_hovered: bool):
-        item_h = self._get_item_height(item)
-        item_y = y_offset
+                self._height_timer = window.timer_manager.set_timer(shrink, int(NoticeMotion.DURATION * 1000))
+        assert self._height_motion is not None
+        return self._height_motion.value.y
 
-        # ✅ antd 语义：通知浮层 = colorBgElevated + boxShadow
-        shadow_color = theme_manager.current_theme.shadow_medium_color
-        shadow_offset_y = theme_manager.current_theme.shadow_medium_offset_y
-        shadow_rect = Rect(1, item_y + shadow_offset_y, self.width, item_h)
-        context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=theme_manager.current_theme.border_radius)
-
-        # 通知容器：bg_elevated + border_secondary
-        item_rect = Rect(0, item_y, self.width, item_h)
-        context.draw_rectangle(
-            item_rect,
-            fill_color=theme_manager.current_theme.bg_elevated,
-            border_color=theme_manager.current_theme.border_secondary,
-            border_width=1,
-            radius=theme_manager.current_theme.border_radius,
+    @staticmethod
+    def _geometry(pose: NoticePose, width: float, height: float, top: bool) -> _CardGeometry:
+        theme = theme_manager.current_theme
+        blur = max(float(theme.shadow_secondary_blur), 0.0)
+        dy = float(theme.shadow_secondary_offset_y)
+        pad_x = blur + 2
+        pad_top = max(0.0, blur - dy) + 2
+        pad_bottom = max(0.0, blur + dy) + 2
+        clip_top = -pad_top + (height / 2 + pad_top) * pose.clip * 2 if top else -pad_top
+        clip_bottom = height + pad_bottom if top else height + pad_bottom - (height / 2 + pad_bottom) * pose.clip * 2
+        visible_top = max(0.0, clip_top)
+        visible_bottom = min(height, clip_bottom)
+        return _CardGeometry(
+            pose, width, height, top,
+            pose.x + width * (1 - pose.scale) / 2,
+            pose.y + (height * (1 - pose.scale) if top else 0),
+            visible_top, max(0.0, visible_bottom - visible_top),
+            Rect(-pad_x, clip_top, width + pad_x * 2, clip_bottom - clip_top),
         )
 
-        # 类型图标（类型色只出现在图标上；图标组件缓存在条目上，每帧只更新颜色）
+    def _layout_icon(self, item: NotificationItem):
         msg_type = self.convert_enum(item.type, MessageType)
         icon = item.icon
         if icon is None or item.icon_type is not msg_type:
-            icon_factory = icon_for_type(msg_type)
-            assert icon_factory is not None
-            icon = icon_factory(size=self._ICON_SIZE)
+            factory = icon_for_type(msg_type)
+            assert factory is not None
+            icon = factory(size=self._ICON_SIZE)
             item.icon = icon
             item.icon_type = msg_type
-        paint_glyph(
-            context,
-            self,
-            icon,
-            self._PADDING_LEFT,
-            y_offset + self._PADDING_TOP,
-            self._ICON_SIZE,
-            color=resolve_type_color(msg_type, default_token="info"),
-        )
+        icon.color = resolve_type_color(msg_type, default_token="info")
+        icon.parent = self
+        w, h = icon.layout(BoxConstraints.tight(self._ICON_SIZE, self._ICON_SIZE))
+        icon.set_bounds_internal(self._PADDING_LEFT, self._PADDING_TOP, w, h)
 
-        # 标题与内容组
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width, self.height = constraints.constrain(pref_w, pref_h)
+        margin = float(self.offset)
+        left = self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT)
+        self._origin_x = margin if left else max(margin, constraints.max_width - margin - self.width)
+        self._edge = margin if self._top else constraints.max_height - margin
+        self._origin_y = margin if self._top else max(margin, self._edge - self.height)
+        self._group_height = self._update_group_height(pref_h)
+        self._retarget()
+        self._sync_geometry()
+        return self.width, self.height
+
+    def _retarget(self) -> None:
+        active = self._active_items()
+        collapsed = self._collapsed(active)
+        latest_height = self._get_item_height(active[0]) if active else 0.0
+        distance = 0.0
+        targets = {}
+        for index, item in enumerate(active):
+            height = self._get_item_height(item)
+            gap = theme_manager.current_theme.spacing_xs
+            offset = latest_height + index * gap - height if collapsed else distance
+            y = self._edge + offset if self._top else self._edge - offset - height
+            targets[item] = NoticePose(
+                self._origin_x, y,
+                opacity=0.0 if collapsed and index >= min(3, self.stack_threshold) else 1.0,
+                scale=1 - min(index, 2) * 0.06 if collapsed else 1.0,
+                clip=0.5 if collapsed and index > 0 else 0.0,
+            )
+            distance += height + self.effective_item_gap
+        for item in list(self._items):
+            target = targets.get(item)
+            if not item.visible or target is None:
+                continue
+            if item.motion is None:
+                item.motion = NoticeMotion(self, target._replace(x=target.x + self._slide, opacity=0, scale=1, clip=0))
+                self._layout_icon(item)
+            item.motion.move_to(target)
+
+    def _sync_geometry(self) -> None:
+        """动画帧同步绘制坐标/命中几何；只请求重绘，不触发整窗布局。"""
+        if self._height_motion is not None:
+            self._group_height = self._height_motion.value.y
+        group_y = self._edge if self._top else self._edge - self._group_height
+        hover_boxes = [(self._origin_x, group_y, self.width, self._group_height)]
+        boxes = []
+        for item in list(self._items):
+            if not item.visible:
+                continue
+            previous = self._layouts.get(item)
+            motion = item.motion
+            if motion is None:
+                continue
+            width = previous.width if item.closing and previous is not None else self.width
+            height = previous.height if item.closing and previous is not None else self._get_item_height(item)
+            top = previous.bottom_origin if item.closing and previous is not None else self._top
+            geometry = self._geometry(motion.value, width, height, top)
+            self._layouts[item] = geometry
+            boxes.extend([geometry.bounds, self._geometry(motion.target, width, height, top).bounds])
+            if not item.closing and geometry.pose.opacity > 0:
+                hover_boxes.append((geometry.paint_x, geometry.paint_y + geometry.clip_y * geometry.pose.scale,
+                                    width * geometry.pose.scale, geometry.clip_height * geometry.pose.scale))
+        self._previous_paint_box = self._paint_box
+        self._paint_box = _union(boxes)
+        self._hover_bounds = _union(hover_boxes) if self._active_items() else (0.0, 0.0, 0.0, 0.0)
+        if not self._active_items():
+            self._set_hovered(False)
+
+    def render(self, context: IGraphicsContext):
+        self._sync_geometry()
+        for i, item in enumerate(self._items):
+            geometry = self._layouts.get(item)
+            if not item.visible or geometry is None or geometry.pose.opacity <= 0:
+                continue
+            context.save()
+            context.translate(geometry.paint_x, geometry.paint_y)
+            if geometry.pose.scale != 1:
+                context.scale(geometry.pose.scale, geometry.pose.scale)
+            context.set_opacity(geometry.pose.opacity)
+            if geometry.pose.clip > 0:
+                context.save_clip()
+                clip = geometry.shadow_clip
+                context.clip_rect(clip.x, clip.y, clip.width, clip.height)
+            self._render_item(context, item, i == self._hovered_close and not item.closing)
+            if geometry.pose.clip > 0:
+                context.restore_clip()
+            context.restore()
+
+    def _render_item(self, context: IGraphicsContext, item: NotificationItem, close_hovered: bool):
+        geometry = self._layouts[item]
+        theme = theme_manager.current_theme
+        item_rect = Rect(0, 0, geometry.width, geometry.height)
+        paint_elevated_shadow(context, item_rect, radius=theme.border_radius_lg)
+        context.draw_rectangle(item_rect, fill_color=theme.bg_elevated, radius=theme.border_radius_lg)
+        if item.icon is not None:
+            item.icon.paint(context)
+
         group_x = self._PADDING_LEFT + self._ICON_SIZE + self._GROUP_MARGIN_LEFT
         group_right = self._PADDING_RIGHT + self._CLOSE_SIZE
-        group_w = self.width - group_x - group_right
-
-        # 标题：加粗 16px colorText
-        font_title = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
-        title_rect = Rect(group_x, item_y + self._PADDING_TOP, group_w, self._ICON_SIZE)
-        context.draw_text(item.title, title_rect, font_title, theme_manager.current_theme.text)
-
-        # 内容：14px colorTextSecondary
+        group_w = geometry.width - group_x - group_right
+        font_title = Font(size=theme.font_size_lg, weight=700)
+        title_rect = Rect(group_x, self._PADDING_TOP, group_w, self._ICON_SIZE)
+        context.draw_text(item.title, title_rect, font_title, theme.text)
         if item.description:
-            font_msg = Font(size=theme_manager.current_theme.font_size_base, weight=400)
-            msg_y = item_y + self._PADDING_TOP + self._ICON_SIZE + 6
-            msg_rect = Rect(group_x, msg_y, group_w, 24)
-            context.draw_text(item.description, msg_rect, font_msg, theme_manager.current_theme.text_secondary)
+            font_msg = Font(size=theme.font_size_base, weight=400)
+            msg_y = self._PADDING_TOP + self._ICON_SIZE + 6
+            context.draw_text(item.description, Rect(group_x, msg_y, group_w, 24), font_msg, theme.text_secondary)
 
-        # 关闭按钮位置：右上角: 18px, right: 15px
-        close_cx = self.width - 15
-        close_cy = item_y + 18
-        # 关闭按钮色：text_placeholder，hover text_tertiary
-        if close_hovered:
-            close_color = theme_manager.current_theme.text_tertiary
-        else:
-            close_color = theme_manager.current_theme.text_placeholder
+        close_cx = geometry.width - 15
+        close_cy = 18
+        close_color = theme.text_tertiary if close_hovered else theme.text_placeholder
         s = 5
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
         context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)
 
     def find_component_at(self, x: float, y: float) -> Optional[Component]:
-        """按绘制位置命中（布局框在层 (0,0)，通知实际绘制在 position/offset 原点）。"""
-        if not self.visible:
+        """整组（包括 gap 和延迟收缩占位）命中，防止展开/折叠抖动。"""
+        if not self.visible or self.disabled:
             return None
-        if not (
-            self._origin_x <= x < self._origin_x + self.width
-            and self._origin_y <= y < self._origin_y + self.height
-        ):
+        self._sync_geometry()
+        if not any(not item.closing and item.visible and g.pose.opacity > 0 for item, g in self._layouts.items()):
             return None
-        return self
+        return self if self._inside(self._hover_bounds, x, y) else None
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界（局部坐标）：通知在布局框外按 position/offset 绘制。
-
-        §18 溢出声明：render 以 ``_origin_x/_origin_y`` 为原点绘制（含右侧/下方
-        阴影），返回保守边界供视口剔除与分层渲染脏区归因使用。
-        """
-        shadow_dy = max(float(theme_manager.current_theme.shadow_medium_offset_y), 0.0)
-        return (self._origin_x, self._origin_y, self.width + 1.0, self.height + shadow_dy)
+        """覆盖前帧、当前及目标坐标和柔和阴影，包含退出/重排的扫过区域。"""
+        if self._items:
+            self._sync_geometry()
+        boxes = [b for b in (self._previous_paint_box, self._paint_box) if b[2] > 0 and b[3] > 0]
+        if not boxes:
+            return (0.0, 0.0, 0.0, 0.0)
+        x, y, w, h = _union(boxes)
+        theme = theme_manager.current_theme
+        blur = max(float(theme.shadow_secondary_blur), 0.0)
+        shadow_dy = float(theme.shadow_secondary_offset_y)
+        pad_x = blur + 2
+        pad_top = max(0.0, blur - shadow_dy) + 2
+        pad_bottom = max(0.0, blur + shadow_dy) + 2
+        return x - pad_x, y - pad_top, w + pad_x * 2, h + pad_top + pad_bottom
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        x = abs_x + self._origin_x
-        y = abs_y + self._origin_y
-        return x <= window_mouse_x < x + self.width and y <= window_mouse_y < y + self.height
+        return self.find_component_at(window_mouse_x - abs_x, window_mouse_y - abs_y) is self
+
+    def on_unmount(self):
+        self._cancel_height_timer()
+        if self._height_motion is not None:
+            self._height_motion.dispose()
+            self._height_motion = None
+        self._height_target = None
+        items = self.items
+        self._items.clear()
+        for item in items:
+            if item.motion is not None:
+                item.motion.dispose()
+                item.motion = None
+            # 卸载取消瞬时通知，不调用用户 on_close；通知服务清理其业务计时。
+            callback = self.on_item_removed
+            if callback is not None:
+                callback(item)
+        self._layouts.clear()
+        self._set_hovered(False)  # 清空后发状态，不会让服务恢复被取消的定时器
+        self._hovered_close = -1
+        super().on_unmount()

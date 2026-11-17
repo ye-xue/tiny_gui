@@ -17,7 +17,6 @@ def create_demo_window():
     msg = None
 
     loading, set_loading = create_signal(False)
-    submit_button = Button(text="提交订单", type="primary", loading=loading)
 
     async def fake_request(fail: bool):
         await asyncio.sleep(0.9)
@@ -32,7 +31,7 @@ def create_demo_window():
             win.message.error("提交失败，请重试", key="submit", duration=3)
 
     def submit(event, fail: bool = False):
-        win = submit_button.get_root_window()
+        win = event.current_target.get_root_window()
         if win is None or loading():
             return
         set_loading(True)

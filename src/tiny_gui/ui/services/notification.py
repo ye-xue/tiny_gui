@@ -27,6 +27,20 @@ class NotificationService(OverlayService["Notification"]):
 
         # 服务级配置：None 或 0 表示不限制（超出时移除最早的通知）
         self.max_count: Optional[int] = None
+        self._pause_on_hover = True
+        self._hovered = False
+
+    @property
+    def pause_on_hover(self) -> bool:
+        """悬停整组时暂停自动关闭，离开后继续剩余时长（默认 True）。"""
+        return self._pause_on_hover
+
+    @pause_on_hover.setter
+    def pause_on_hover(self, value: bool) -> None:
+        if self._pause_on_hover == value:
+            return
+        self._pause_on_hover = value
+        self._sync_hover_timers()
 
     # ==================== 视图 ====================
 
@@ -40,6 +54,8 @@ class NotificationService(OverlayService["Notification"]):
 
         view = Notification()
         view.on_item_removed = self._on_item_removed
+        view.on_item_closing = self._on_item_removed
+        view.on_hover_changed = self._on_hover_changed
         return view
 
     # ==================== 通知 API ====================
@@ -138,60 +154,59 @@ class NotificationService(OverlayService["Notification"]):
         view = self.view
         view.add_item(item)
         if item.duration > 0:
-            self._start_timer(item, int(item.duration * 1000))
+            if self.pause_on_hover and self._hovered:
+                item.remaining_ms = int(item.duration * 1000)
+            else:
+                self._start_timer(item, int(item.duration * 1000))
         self._trim_to_limit()
 
     def destroy(self, item: Optional["NotificationItem"] = None) -> bool:
         """关闭指定条目；无参数清空全部。返回是否命中。"""
-        view = self._view
-        if view is None:
-            return False
+        active = self.items
         if item is None:
-            had_any = bool(view.items)
-            while view.items:
-                self._remove_at(0)
-            return had_any
-        for index, current in enumerate(view.items):
-            if current is item:
-                self._remove_at(index)
-                return True
+            for current in active:
+                self._close_item(current)
+            return bool(active)
+        if item in active:
+            self._close_item(item)
+            return True
         return False
 
     @property
     def items(self) -> List["NotificationItem"]:
-        return list(self._view.items) if self._view is not None else []
+        """活动通知；退出动画中的条目仅保留在 view.items。"""
+        return [item for item in self._view.items if not item.closing] if self._view is not None else []
 
     # ==================== 内部策略 ====================
 
     def _trim_to_limit(self) -> None:
         limit = self.max_count
         if limit is not None and limit > 0:
-            while len(self.items) > limit:
-                self._remove_at(0)
-
-    def _remove_at(self, index: int) -> None:
-        view = self._view
-        if view is None:
-            return
-        items = view.items
-        if not (0 <= index < len(items)):
-            return
-        item = items[index]
-        self._stop_timer(item)
-        view.remove_item(index)
+            for item in self.items[:-limit]:
+                self._close_item(item)
 
     def _close_item(self, item: "NotificationItem") -> None:
         view = self._view
-        if view is None:
-            return
-        for index, current in enumerate(view.items):
-            if current is item:
-                self._remove_at(index)
-                return
+        if view is not None and not item.closing and item in view.items:
+            view.close_item(item)
 
     def _on_item_removed(self, item: "NotificationItem") -> None:
-        """视图移除条目后停止其自动关闭定时器（用户点击关闭等路径）。"""
+        """开始关闭/立即移除时停止自动关闭；最终移除时幂等兜底。"""
         self._stop_timer(item)
+        item.remaining_ms = None
+
+    def _on_hover_changed(self, hovered: bool) -> None:
+        if self._hovered == hovered:
+            return
+        self._hovered = hovered
+        self._sync_hover_timers()
+
+    def _sync_hover_timers(self) -> None:
+        for item in self.items:
+            if self.pause_on_hover and self._hovered:
+                self._pause_timer(item)
+            else:
+                self._resume_timer(item)
 
     # ==================== 生命周期 ====================
 
@@ -200,9 +215,13 @@ class NotificationService(OverlayService["Notification"]):
         if view is None:
             return
         # 先停掉自动关闭定时器（不触发 on_close 用户回调）
-        for item in list(view.items):
+        for item in view.items:
             self._stop_timer(item)
+            item.remaining_ms = None
         view.on_item_removed = None
+        view.on_item_closing = None
+        view.on_hover_changed = None
+        self._hovered = False
         self.dispose(view)
         self._view = None
 

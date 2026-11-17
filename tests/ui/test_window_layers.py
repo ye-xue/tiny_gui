@@ -16,10 +16,11 @@
 
 import pytest
 
-from tiny_gui.core.events import EventType
+from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.platform.headless import HeadlessGraphicsContext, HeadlessRenderer
 from tiny_gui.platform.rendering import BASE_LAYER
 from tiny_gui.ui import (
+    Button,
     Container,
     DotLoading,
     Modal,
@@ -341,6 +342,32 @@ class TestAnimationFrameInvalidation:
         assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
         assert renderer.frames[-1] == [BASE_LAYER]
 
+    def test_reused_button_spinner_repaints_base_layer(self, headless_runner):
+        renderer = LayeredHeadlessRenderer(width=320, height=240)
+        button = Button(text="Submit")
+        win = Window(width=320, height=240, child=button, renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        for _ in range(2):
+            button.loading = True
+            runner.pump_frame()
+            renderer.dirty_marks.clear()
+            renderer.frames.clear()
+            win.animation_manager._process_frame(1 / 60)
+            runner.pump_frame()
+
+            assert any(token == BASE_LAYER for _hwnd, token, _rect in renderer.dirty_marks)
+            assert renderer.frames[-1] == [BASE_LAYER]
+            assert renderer.layer_context(BASE_LAYER).method_count("draw_arc") == 1
+
+            button.loading = False
+            runner.pump_frame()
+            renderer.dirty_marks.clear()
+            runner.pump_frame()
+            assert renderer.dirty_marks == []
+            assert renderer.frames[-1] == []
+
     def test_indeterminate_progress_animation_marks_base_layer(self, headless_runner):
         renderer = LayeredHeadlessRenderer(width=320, height=240)
         progress = Progress(indeterminate=True)
@@ -374,7 +401,43 @@ class TestAnimationFrameInvalidation:
         assert layer in marks
         assert renderer.frames[-1] == [layer]
 
-    def test_message_animation_dirty_rect_covers_centered_box(self, headless_runner):
+    def test_notification_hover_animation_repaints_only_overlay_layer(self, headless_runner):
+        """回归：堆叠通知展开动画逐帧只重绘通知层，不能整窗布局/重绘背景。"""
+        renderer = LayeredHeadlessRenderer(width=400, height=300)
+        win = Window(title="anim", width=400, height=300, child=Text("base"), renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        for index in range(5):
+            win.notification.info(f"n{index}", duration=0)
+        for _ in range(20):
+            runner.pump_frame()
+            win.animation_manager._process_frame(1 / 60)
+        layer = _token_of(win, win.notification.view)
+        geometry = win.notification.view._layouts[win.notification.view.items[-1]]
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        view = win.notification.view
+        origin_x, origin_y = view.get_absolute_position()
+        event = MouseInputEvent(
+            EventType.MOUSE_MOVE,
+            MouseEvent(origin_x + geometry.paint_x + 50, origin_y + geometry.paint_y + 20),
+            source=win.hwnd,
+        )
+        event.current_target = view
+        view._handle_mouse_move(event)
+        for _ in range(12):
+            runner.pump_frame()
+            win.animation_manager._process_frame(1 / 60)
+
+        assert renderer.frames
+        # hover 触发布局一次（首帧含 base）；其后的展开动画帧只重绘通知层
+        assert set(renderer.frames[0]) == {BASE_LAYER, layer}
+        # 动画结束后允许干净帧（无重绘），但任何重绘都只能落在通知层
+        assert all(frame in ([layer], []) for frame in renderer.frames[1:])
+        assert any(frame == [layer] for frame in renderer.frames[1:])
+
+    def test_message_repaint_dirty_rect_covers_centered_box(self, headless_runner):
         """回归：消息在窗口内水平居中绘制（超出自身布局框），分层脏区必须覆盖
         实际绘制区域，否则部分更新落在错误位置 → 消息不可见，直到下次布局帧
         整层重绘才出现（历史症状：点击按钮只显示一个图标/消息要再点一次才出现）。
@@ -389,7 +452,8 @@ class TestAnimationFrameInvalidation:
         layer = _token_of(win, win.message.view)
 
         renderer.dirty_marks.clear()
-        runner.pump_frame()  # 动画帧：入场 listener 上报消息浮层脏区
+        runner.pump_frame()
+        win.message.view.request_repaint()
 
         marks = [(token, rect) for _hwnd, token, rect in renderer.dirty_marks if token is layer]
         assert marks
@@ -414,21 +478,24 @@ class TestAnimationFrameInvalidation:
         msg = win.message.active_messages[0]
         layer = _token_of(win, win.message.view)
         # 入场动画直接置为完成态（聚焦退出动画本身，reverse 从当前进度反向）
-        msg.anim_ctrl._elapsed = msg.anim_ctrl._duration
+        msg.motion.controller._elapsed = msg.motion.controller.duration
 
         win.message.destroy(msg.id)
         assert msg in win.message.active_messages  # 退出动画期间保留，不立即消失
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()
-        runner.pump_frame()  # 退出动画帧：仍逐帧标脏消息浮层
+        runner.pump_frame()  # 关闭触发布局：首帧整层，其后动画帧只重绘消息层
         assert msg in win.message.active_messages
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
         assert layer in marks
+        assert set(renderer.frames[0]) == {BASE_LAYER, layer}
+        renderer.frames.clear()
+        runner.pump_frame()
         assert renderer.frames[-1] == [layer]
 
         # 推进到退场动画自然完成（on_end）→ 真正移除
-        ctrl = msg.anim_ctrl
+        ctrl = msg.motion.controller
         assert ctrl is not None
         ctrl._elapsed = ctrl._duration
         runner.pump_frame()

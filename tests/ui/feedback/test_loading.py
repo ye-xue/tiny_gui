@@ -2,6 +2,7 @@
 测试 Spin 子组件功能
 """
 
+from tiny_gui.ui import Column, Window
 from tiny_gui.ui.display.button import Button
 from tiny_gui.ui.feedback.loading import Spin
 
@@ -36,6 +37,50 @@ def test_spinner_loading_state():
 
     spinner.spinning = False
     assert spinner.spinning is False
+
+
+def test_standalone_spinner_restarts_animation_after_hide(headless_runner):
+    """回归：独立 Spin 复用（如 Button.loading 图标）隐藏后再显示必须重新注册动画。
+
+    on_mount 只执行一次，若 spinning setter 不重启动画，第二次显示后角度会冻结。
+    """
+    spinner = Spin()
+    win = Window(width=200, height=120, child=spinner)
+    runner = headless_runner(win)
+    runner.pump_frame()
+    assert spinner.is_animation_active()
+
+    spinner.spinning = False
+    runner.pump_frame()
+    assert not spinner.is_animation_active()
+    frozen = spinner.animation_frame
+    win.animation_manager._process_frame(1 / 60)
+    assert spinner.animation_frame == frozen
+
+    spinner.spinning = True
+    runner.pump_frame()
+    assert spinner.is_animation_active()
+    win.animation_manager._process_frame(1 / 60)
+    assert spinner.animation_frame != frozen
+
+
+def test_standalone_spinner_stops_on_unmount_and_restarts_on_remount(headless_runner):
+    spinner = Spin()
+    column = Column(children=[spinner])
+    win = Window(width=200, height=120, child=column)
+    runner = headless_runner(win)
+    runner.pump_frame()
+    assert spinner.is_animation_active()
+
+    column.remove_child(spinner)
+    assert not spinner.is_animation_active()
+
+    column.add_child(spinner)
+    runner.pump_frame()
+    assert spinner.is_animation_active()
+    frozen = spinner.animation_frame
+    win.animation_manager._process_frame(1 / 60)
+    assert spinner.animation_frame != frozen
 
 
 def test_spinner_overlay_opacity():

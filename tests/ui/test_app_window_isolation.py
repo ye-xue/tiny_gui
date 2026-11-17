@@ -65,12 +65,16 @@ def test_overlays_and_services_are_isolated_per_window(app):
         assert win_b.message.view in overlays_b
         assert not any(component in overlays_b for component in overlays_a)
 
+        runner_b.pump_frame()
+        win_b.animation_manager._process_frame(1 / 60)
         texts_b = runner_b.pump_frame().texts()
         assert "msg-b" in texts_b
         assert "msg-a" not in texts_b
         assert "tip-a" not in texts_b
         assert "content-a" not in texts_b
 
+        runner_a.pump_frame()
+        win_a.animation_manager._process_frame(1 / 60)
         texts_a = runner_a.pump_frame().texts()
         assert "msg-a" in texts_a
         assert "tip-a" in texts_a

@@ -36,6 +36,35 @@ class MessageService(OverlayService["Message"]):
         self.max_count: Optional[int] = None
         self.duration = 3.0
         self.default_closable = False
+        self._pause_on_hover = True
+
+    @property
+    def pause_on_hover(self) -> bool:
+        return self._pause_on_hover
+
+    @pause_on_hover.setter
+    def pause_on_hover(self, value: bool) -> None:
+        if self._pause_on_hover == value:
+            return
+        self._pause_on_hover = value
+        view = self._view
+        if view is not None and view.hovered_item is not None:
+            self._on_item_hover_changed(view.hovered_item, True)
+
+    def _on_item_hover_changed(self, item: "MessageItem", hovered: bool) -> None:
+        if self._view is None or item not in self._view.items:
+            self._stop_timer(item)
+            item.remaining_ms = None
+        elif hovered and self.pause_on_hover:
+            self._pause_timer(item)
+        else:
+            self._resume_timer(item)
+
+    def _start_timer(self, item, delay_ms: int) -> None:
+        if self.pause_on_hover and self._view is not None and self._view.hovered_item is item:
+            item.remaining_ms = delay_ms
+        else:
+            super()._start_timer(item, delay_ms)
 
     # ==================== 视图 ====================
 
@@ -49,6 +78,7 @@ class MessageService(OverlayService["Message"]):
 
         view = Message()
         view.on_item_removed = self._on_item_removed
+        view.on_item_hover_changed = self._on_item_hover_changed
         return view
 
     # ==================== 消息 API ====================
@@ -91,9 +121,9 @@ class MessageService(OverlayService["Message"]):
         limit = self.max_count
         if limit is not None and limit > 0:
             while len(self._active) >= limit:
-                oldest = self._active[0]
-                self._close_item(oldest)
-                self._active.remove(oldest)
+                oldest = self._active.pop(0)
+                self._stop_timer(oldest)
+                self.view.close_item(oldest)
         self._activate(item)
         return self._message_id_counter
 
@@ -162,16 +192,8 @@ class MessageService(OverlayService["Message"]):
         """删除指定条目（id/Item）；无参数清空全部。返回是否命中。"""
         if target is None:
             had_any = bool(self._active)
-            active = list(self._active)
-            self._active.clear()
-            for item in active:
-                self._stop_timer(item)
-            view = self._view
-            if view is not None:
-                view.clear()
-            else:
-                for item in active:
-                    item.notify_close()
+            for item in list(self._active):
+                self._close_item(item)
             return had_any
 
         target_item = self._find_message(target)
@@ -216,6 +238,7 @@ class MessageService(OverlayService["Message"]):
     ) -> None:
         """key 命中：原地更新内容/类型/时长并重置自动关闭计时。"""
         self._stop_timer(item)
+        item.remaining_ms = None
         item.content = content
         item.type = cast(Any, type)
         item.closable = item.closable if closable is None else bool(closable)
@@ -258,6 +281,7 @@ class MessageService(OverlayService["Message"]):
         if view is None:
             return
         view.on_item_removed = None
+        view.on_item_hover_changed = None
         self.dispose(view)
         self._view = None
 

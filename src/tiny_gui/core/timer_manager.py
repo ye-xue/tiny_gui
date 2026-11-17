@@ -8,7 +8,9 @@
 支持优先级：如果调度器支持优先级参数，可以指定定时器回调的优先级。
 """
 
+import math
 import threading
+import time
 from typing import Callable, Dict, List, Optional
 
 from .logger import logger
@@ -40,6 +42,7 @@ class TimerManager:
 
     def __init__(self):
         self._timers: Dict[int, threading.Timer] = {}
+        self._deadlines: Dict[int, float] = {}
         self._interval_holders: Dict[int, list] = {}  # initial_timer_id -> timer_id_holder
         self._timer_id_counter = 0
         self._lock = threading.Lock()
@@ -68,12 +71,13 @@ class TimerManager:
         # 创建定时器线程
         timer = threading.Timer(interval_sec, self._on_timer_expired, args=[timer_id, callback, priority])
         timer.daemon = True  # 设置为守护线程，主程序退出时自动结束
-        timer.start()
 
-        # 保存定时器引用
+        # 先注册再启动，避免零毫秒定时器到期清理后又被插入。
         with self._lock:
             self._timers[timer_id] = timer
+            self._deadlines[timer_id] = time.monotonic() + interval_sec
 
+        timer.start()
         return timer_id
 
     def set_scheduler(self, scheduler: Callable[[Callable], None]):
@@ -131,10 +135,13 @@ class TimerManager:
                 current_timer_id = holder[0]
                 holder[0] = None  # 阻止 wrapper 调度下一次间隔
                 # 取消当前正在运行的底层定时器
-                if current_timer_id is not None and (timer := self._timers.pop(current_timer_id, None)):
-                    timer.cancel()
+                if current_timer_id is not None:
+                    self._deadlines.pop(current_timer_id, None)
+                    if timer := self._timers.pop(current_timer_id, None):
+                        timer.cancel()
             elif timer := self._timers.pop(timer_id, None):
                 timer.cancel()
+            self._deadlines.pop(timer_id, None)
 
     def _on_timer_expired(self, timer_id: int, callback: Callable, priority=None):
         """
@@ -148,6 +155,7 @@ class TimerManager:
         # 从字典中移除已触发的定时器
         with self._lock:
             self._timers.pop(timer_id, None)
+            self._deadlines.pop(timer_id, None)
 
         # 如果设置了调度器，将回调调度到主线程执行
         scheduler = self._scheduler
@@ -177,9 +185,21 @@ class TimerManager:
             for timer in self._timers.values():
                 timer.cancel()
             self._timers.clear()
+            self._deadlines.clear()
             for holder in self._interval_holders.values():
                 holder[0] = None
             self._interval_holders.clear()
+
+    def get_remaining_time_ms(self, timer_id: int) -> Optional[int]:
+        """查询剩余毫秒（向上取整）；未知或单调时钟已到期返回 None。"""
+        with self._lock:
+            deadline = self._deadlines.get(timer_id)
+            if deadline is None:
+                return None
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            return math.ceil(remaining * 1000)
 
     def get_active_timer_count(self) -> int:
         """获取活动定时器数量"""

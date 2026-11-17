@@ -119,9 +119,10 @@ class _LoadingBase(Component, Animatable):
     def spinning(self, value: bool):
         if self._spinning != value:
             self._spinning = value
-            if value and self._child:
+            if value:
+                # 已挂载的独立指示器重新显示时不会再次触发 on_mount。
                 self._start_animation()
-            elif not value:
+            else:
                 self._stop_animation()
             if self._child is None:
                 # 独立指示器的显隐由 spinning 决定，切换到不可见时需要父容器重排

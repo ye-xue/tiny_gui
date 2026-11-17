@@ -7,10 +7,81 @@ max_count / 自动关闭定时器属于 NotificationService
 
 from unittest.mock import MagicMock
 
-from tiny_gui.ui import BoxConstraints, Notification
+import pytest
+
+from tiny_gui.core.animation import AnimationFrame, Curves
+from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
+from tiny_gui.core.reactive import create_signal
+from tiny_gui.platform.headless import HeadlessGraphicsContext
+from tiny_gui.theme import theme_manager
+from tiny_gui.ui import BoxConstraints, Notification, Window
 from tiny_gui.ui._metrics import notification_metrics
 from tiny_gui.ui.enums import NotificationPosition
 from tiny_gui.ui.feedback.notification import NotificationItem
+
+_CONSTRAINTS = BoxConstraints(0, 800, 0, 600)
+
+
+def _step(view, seconds):
+    motions = [item.motion for item in view.items]
+    motions.append(view._height_motion)
+    for motion in motions:
+        if motion is not None:
+            motion.controller.on_animation_frame(AnimationFrame(seconds, seconds))
+    view.layout(_CONSTRAINTS)
+
+
+def _mouse(view, x, y, event_type=EventType.MOUSE_MOVE):
+    event = MouseInputEvent(event_type, MouseEvent(x=x, y=y))
+    event.current_target = view
+    return event
+
+
+def _close_point(view, item):
+    g = view._layouts[item]
+    return g.paint_x + (g.width - 15) * g.pose.scale, g.paint_y + 18 * g.pose.scale
+
+
+@pytest.fixture
+def mounted_notice(headless_runner, monkeypatch):
+    def make(**kwargs):
+        win = Window(width=800, height=600)
+        runner = headless_runner(win)
+        pending = {}
+        next_id = 0
+
+        def set_timer(callback, interval_ms):
+            nonlocal next_id
+            next_id += 1
+            pending[next_id] = (callback, interval_ms)
+            return next_id
+
+        monkeypatch.setattr(win.timer_manager, "set_timer", set_timer)
+        monkeypatch.setattr(win.timer_manager, "kill_timer", lambda tid: pending.pop(tid, None))
+        view = Notification(**kwargs)
+        win.show_overlay(view, layer="notification")
+        view.layout(_CONSTRAINTS)
+        return view, win, runner, pending
+    return make
+
+
+def _drawn_rectangles(context):
+    """把 headless 记录的局部矩形投影到窗口，连阴影一起检查。"""
+    state = (1.0, 1.0, 0.0, 0.0)
+    stack = []
+    for call in context.calls:
+        sx, sy, x, y = state
+        if call["method"] == "save":
+            stack.append(state)
+        elif call["method"] == "restore":
+            state = stack.pop()
+        elif call["method"] == "translate":
+            state = sx, sy, x + call["dx"] * sx, y + call["dy"] * sy
+        elif call["method"] == "scale":
+            state = sx * call["sx"], sy * call["sy"], x, y
+        elif call["method"] == "draw_rectangle":
+            rect = call["rect"]
+            yield x + rect.x * sx, y + rect.y * sy, rect.width * sx, rect.height * sy
 
 
 class _MockRoot:
@@ -78,9 +149,11 @@ class TestNotificationView:
     def test_hover_close_removes_item(self):
         n = Notification()
         n.add_item(NotificationItem(title="标题", on_close=lambda: None))
-        n._hovered_close = 0
-
-        n._handle_mouse_down(MagicMock())
+        n.layout(_CONSTRAINTS)
+        event = _mouse(n, *_close_point(n, n.items[0]), EventType.MOUSE_DOWN)
+        n._handle_mouse_move(event)
+        assert n._hovered_close == 0
+        n._handle_mouse_down(event)
 
         assert n.items == []
 
@@ -177,11 +250,32 @@ class TestNotificationPositioning:
         assert n.hit_test(1, 1) is False
 
     def test_paint_bounds_cover_drawn_rect(self):
+        """绘制边界需覆盖卡片本体与四周柔和阴影（向外扩展 blur）。"""
         n = self._layout(Notification())
         x, y, w, h = n.paint_bounds()
-        assert (x, y) == (n._origin_x, n._origin_y)
-        assert w >= n.width
-        assert h >= n.height
+        assert x < n._origin_x
+        assert y < n._origin_y
+        assert x + w >= n._origin_x + n.width
+        assert y + h >= n._origin_y + n.height
+
+    @pytest.mark.parametrize("placement", list(NotificationPosition))
+    @pytest.mark.parametrize("shadow_dy", [6, -24])
+    def test_paint_bounds_cover_every_shadow_layer(self, monkeypatch, placement, shadow_dy):
+        monkeypatch.setattr(theme_manager.current_theme, "shadow_secondary_offset_y", shadow_dy)
+        n = self._layout(Notification(placement=placement))
+        n.add_item(NotificationItem(title="Second", description="Details"))
+        n.layout(BoxConstraints(0, 800, 0, 600))
+        ctx = HeadlessGraphicsContext()
+        n.render(ctx)
+
+        x, y, w, h = n.paint_bounds()
+        rectangles = list(_drawn_rectangles(ctx))
+        assert len(rectangles) > 4
+        for rx, ry, rw, rh in rectangles:
+            assert x <= rx
+            assert y <= ry
+            assert x + w >= rx + rw
+            assert y + h >= ry + rh
 
     def test_mouse_move_close_hit_uses_drawn_rect(self):
         n = self._layout(Notification())
@@ -194,3 +288,305 @@ class TestNotificationPositioning:
         event.local_y = close_y
         n._handle_mouse_move(event)
         assert n._hovered_close == 0
+
+
+class TestNotificationMotion:
+    @pytest.mark.parametrize("placement", list(NotificationPosition))
+    def test_four_corner_entry_and_exit(self, mounted_notice, placement):
+        n, win, _, _ = mounted_notice(placement=placement)
+        closed = []
+        item = NotificationItem("Entry", on_close=lambda: closed.append("closed"))
+        n.add_item(item)
+        n.layout(_CONSTRAINTS)
+        motion = item.motion
+        assert motion is not None
+        target = motion.target
+        direction = -1 if placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT) else 1
+        assert motion.controller.duration == 0.2
+        assert motion.value.x == target.x + direction * 64
+        assert motion.value.opacity == 0
+        _step(n, 0.1)
+        eased = Curves.ease_in_out_cubic.transform(0.5)
+        assert motion.value.x == pytest.approx(target.x + direction * 64 * (1 - eased))
+        assert motion.value.opacity == pytest.approx(eased)
+        assert motion.value.y == target.y
+        _step(n, 0.1)
+        assert motion.value == target
+
+        n.close_item(item)
+        assert motion.value == target
+        assert item in n.items and item.closing
+        _step(n, 0.1)
+        assert 0 < direction * (motion.value.x - target.x) < 64
+        assert motion.value.y == target.y
+        assert 0 < motion.value.opacity < 1
+        assert closed == []
+        _step(n, 0.1)
+        assert n.items == []
+        assert closed == ["closed"]
+        n.close_item(item)
+        assert closed == ["closed"]
+        assert win.animation_manager.get_active_count() == 0
+
+    @pytest.mark.parametrize("placement", list(NotificationPosition))
+    def test_newest_at_edge_reflow_and_close_from_current_pose(self, mounted_notice, placement):
+        n, _, _, _ = mounted_notice(placement=placement, stack=False)
+        first, second = NotificationItem("Old", description="Tall"), NotificationItem("New")
+        n.add_item(first)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        old_y = first.motion.value.y
+        n.add_item(second)
+        n.layout(_CONSTRAINTS)
+        assert first.motion.value.y == old_y
+        shift = n._get_item_height(second) + n.effective_item_gap
+        direction = 1 if n._top else -1
+        assert first.motion.target.y == old_y + direction * shift
+        _step(n, 0.1)
+        assert 0 < direction * (first.motion.value.y - old_y) < shift
+        current = first.motion.value
+        exit_start = second.motion.value
+        n.close_item(second)
+        n.layout(_CONSTRAINTS)
+        assert first.motion.value == current
+        assert first.motion.target.y == old_y
+        assert second.motion.value == exit_start
+        n.close_item(second)  # 不重启退出动画
+        _step(n, 0.1)
+        assert 0 < direction * (first.motion.value.y - old_y) < direction * (current.y - old_y)
+        assert second.motion.value.y == exit_start.y
+        assert second.motion.value.opacity < exit_start.opacity
+        _step(n, 0.1)
+        assert n.items == [first]
+        assert first.motion.value.y == old_y
+
+    def test_repeated_layout_and_interrupted_add_do_not_restart(self, mounted_notice):
+        n, _, _, _ = mounted_notice(stack=False)
+        first = NotificationItem("Old")
+        n.add_item(first)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        n.add_item(NotificationItem("Second"))
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.07)
+        before = first.motion.value
+        progress = first.motion.controller.value
+        n.layout(_CONSTRAINTS)
+        assert first.motion.value == before
+        assert first.motion.controller.value == progress
+        n.add_item(NotificationItem("Third"))
+        n.layout(_CONSTRAINTS)
+        assert first.motion.value == before
+        _step(n, 0.2)
+        assert first.motion.value == first.motion.target
+
+    @pytest.mark.parametrize("placement", list(NotificationPosition))
+    def test_fold_hover_expand_and_reverse(self, mounted_notice, placement):
+        n, _, _, _ = mounted_notice(placement=placement)
+        changes = []
+        n.on_hover_changed = changes.append
+        items = [NotificationItem(str(i), description="Tall" if i % 2 else "") for i in range(5)]
+        for item in items:
+            n.add_item(item)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        latest = items[-1]
+        latest_h = n._layouts[latest].height
+        for index, item in enumerate(reversed(items)):
+            g = n._layouts[item]
+            offset = latest_h + index * theme_manager.current_theme.spacing_xs - g.height
+            expected_y = latest.motion.value.y + offset if n._top else latest.motion.value.y - index * theme_manager.current_theme.spacing_xs
+            assert g.pose.y == expected_y
+            assert g.pose.scale == 1 - min(index, 2) * 0.06
+            assert g.pose.opacity == (1 if index < 3 else 0)
+            assert g.pose.clip == (0.5 if index else 0)
+            assert g.paint_y == pytest.approx(g.pose.y + (g.height * (1 - g.pose.scale) if n._top else 0))
+            assert g.clip_y == (g.height * g.pose.clip if n._top else 0)
+        ctx = MagicMock()
+        n._render_item = MagicMock()
+        n.render(ctx)
+        assert [call.args[1] for call in n._render_item.call_args_list] == items[-3:]
+        assert ctx.scale.call_count == 2
+        assert ctx.clip_rect.call_count == 2
+
+        g = n._layouts[latest]
+        n._handle_mouse_move(_mouse(n, g.paint_x + 100, g.paint_y + 20))
+        n.layout(_CONSTRAINTS)
+        assert changes == [True]
+        _step(n, 0.1)
+        middle = items[1].motion.value
+        assert 0 < middle.clip < 0.5
+        assert 0.88 < middle.scale < 1
+        assert 0 < middle.opacity < 1
+        n._handle_mouse_leave(None)
+        n.layout(_CONSTRAINTS)
+        assert items[1].motion.value == middle
+        _step(n, 0.2)
+        assert items[1].motion.value.opacity == 0
+        assert items[1].motion.value.clip == 0.5
+
+        n._handle_mouse_move(_mouse(n, g.paint_x + 100, g.paint_y + 20))
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        assert all(item.motion.value.scale == 1 and item.motion.value.clip == 0 and item.motion.value.opacity == 1 for item in items)
+        previous = n._layouts[items[-2]]
+        newest = n._layouts[latest]
+        gap_y = newest.pose.y + newest.height + n.effective_item_gap / 2 if n._top else previous.pose.y + previous.height + n.effective_item_gap / 2
+        assert n.find_component_at(newest.pose.x + 100, gap_y) is n
+        n._handle_mouse_move(_mouse(n, newest.pose.x + 100, gap_y))
+        assert changes == [True, False, True]  # gap 内不反复触发 leave/enter
+        n._handle_mouse_leave(None)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        assert items[1].motion.value.opacity == 0
+        assert changes == [True, False, True, False]
+
+    def test_stack_configuration_is_reactive(self, mounted_notice):
+        enabled, set_enabled = create_signal(True)
+        threshold, set_threshold = create_signal(3)
+        n, _, _, _ = mounted_notice(stack=enabled, stack_threshold=threshold)
+        for i in range(4):
+            n.add_item(NotificationItem(str(i)))
+        n.layout(_CONSTRAINTS)
+        assert n.items[0].motion.target.opacity == 0
+        set_threshold(4)
+        n.layout(_CONSTRAINTS)
+        assert all(item.motion.target.clip == 0 for item in n.items)
+        set_threshold(2)
+        n.layout(_CONSTRAINTS)
+        assert n.items[0].motion.target.clip == 0.5
+        set_enabled(False)
+        n.layout(_CONSTRAINTS)
+        assert all(item.motion.target.clip == 0 for item in n.items)
+
+    def test_click_does_not_require_hover_and_ignores_stale_index(self, mounted_notice):
+        n, _, runner, _ = mounted_notice(stack=False)
+        items = [NotificationItem("Old"), NotificationItem("New")]
+        for item in items:
+            n.add_item(item)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        n._hovered_close = 0
+        newest = n._layouts[items[1]]
+        runner.click(int(newest.paint_x + 100), int(newest.paint_y + 20))
+        assert not any(item.closing for item in items)
+        n._hovered_close = -1
+        runner.click(*map(round, _close_point(n, items[1])))
+        assert items[1].closing and not items[0].closing
+        _step(n, 0.2)
+        assert n.items == [items[0]]
+
+    @pytest.mark.parametrize("placement", list(NotificationPosition))
+    def test_close_inverse_scale_and_clip(self, mounted_notice, placement):
+        n, _, _, _ = mounted_notice(placement=placement)
+        for i in range(4):
+            n.add_item(NotificationItem(str(i), description="Tall"))
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        oldest, latest = n.items[0], n.items[-1]
+        assert n._close_at(*_close_point(n, oldest)) != 0  # opacity=0
+        if n._top:
+            assert n._close_at(*_close_point(n, n.items[-2])) == -1  # 裁掉的上半部
+        n._set_hovered(True)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.15)
+        geometry = n._layouts[oldest]
+        assert 0.88 < geometry.pose.scale < 1
+        assert 0 < geometry.pose.clip < 0.5
+        point = _close_point(n, oldest)
+        n._handle_mouse_down(_mouse(n, *point, EventType.MOUSE_DOWN))
+        assert oldest.closing and not latest.closing
+        assert n._close_at(*point) != 0
+        _step(n, 0.2)
+        assert oldest not in n.items
+
+    @pytest.mark.parametrize("placement", list(NotificationPosition))
+    def test_group_height_delays_shrink_but_not_card_positions(self, mounted_notice, placement):
+        n, _, _, pending = mounted_notice(placement=placement)
+        for i in range(4):
+            n.add_item(NotificationItem(str(i)))
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        n._set_hovered(True)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        expanded_height = n._height_motion.value.y
+        n._handle_mouse_leave(None)
+        n.layout(_CONSTRAINTS)
+        timer = n._height_timer
+        shrink, delay_ms = pending.pop(timer)
+        assert delay_ms == 200
+        _step(n, 0.2)
+        assert n._height_motion.value.y == expanded_height
+        assert n.items[0].motion.value == n.items[0].motion.target
+        shrink()
+        assert n._height_motion.controller.duration == 0.6
+        _step(n, 0.3)
+        assert n._height_target < n._height_motion.value.y < expanded_height
+        # 再展开从当前范围立即增长；旧 timer/callback 不能覆盖新的占位。
+        n._set_hovered(True)
+        n.layout(_CONSTRAINTS)
+        assert n._height_motion.value.y == expanded_height
+        shrink()
+        assert not n._height_motion.controller.is_running
+        n._handle_mouse_leave(None)
+        n.layout(_CONSTRAINTS)
+        shrink, _ = pending.pop(n._height_timer)
+        shrink()
+        _step(n, 0.6)
+        assert n._height_motion.value.y == n._height_target
+
+    def test_render_never_layouts_icons_and_bounds_cover_old_and_new(self, mounted_notice, monkeypatch):
+        n, _, _, _ = mounted_notice(stack=False)
+        first = NotificationItem("One")
+        n.add_item(first)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.2)
+        icon_layout = MagicMock(wraps=first.icon.layout)
+        monkeypatch.setattr(first.icon, "layout", icon_layout)
+        n.add_item(NotificationItem("Two", description="Tall"))
+        n.layout(_CONSTRAINTS)
+        old_box = n._layouts[first].bounds
+        # 图标只在条目 motion 创建时布局一次；render/动画帧不再重复布局
+        assert icon_layout.call_count == 0
+        ctx = HeadlessGraphicsContext()
+        n.render(ctx)
+        n.render(ctx)
+        assert icon_layout.call_count == 0
+        _step(n, 0.1)
+        n.close_item(first)
+        n.layout(_CONSTRAINTS)
+        x, y, w, h = n.paint_bounds()
+        for rx, ry, rw, rh in [old_box, n._layouts[first].bounds]:
+            assert x <= rx and y <= ry and x + w >= rx + rw and y + h >= ry + rh
+        ctx.reset()
+        n.render(ctx)
+        for rx, ry, rw, rh in _drawn_rectangles(ctx):
+            assert x <= rx and y <= ry and x + w >= rx + rw and y + h >= ry + rh
+
+    @pytest.mark.parametrize("shrink_started", [False, True])
+    def test_unmount_stops_entry_exit_height_and_pending_delay(self, mounted_notice, shrink_started):
+        n, win, _, pending = mounted_notice(stack=False)
+        closed = []
+        for i in range(3):
+            n.add_item(NotificationItem(str(i), on_close=lambda: closed.append(True)))
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.1)
+        n.close_item(n.items[0])
+        n.layout(_CONSTRAINTS)
+        callbacks = [callback for callback, _ in pending.values()]
+        motions = [item.motion for item in n.items] + [n._height_motion]
+        assert pending
+        if shrink_started:
+            callback, _ = pending.pop(n._height_timer)
+            callback()
+            _step(n, 0.05)
+            assert n._height_motion.controller.is_running
+        n.unmount()
+        assert n.items == []
+        assert not pending
+        for callback in callbacks:
+            callback()  # 已派发的延迟回调也不能重新注册动画
+        assert win.animation_manager.get_active_count() == 0
+        assert all(not motion.controller.is_running for motion in motions)
+        assert closed == []

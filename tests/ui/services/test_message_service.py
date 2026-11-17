@@ -239,9 +239,11 @@ class TestClear:
         assert win.message.active_messages
 
         win.message.destroy()
-        runner.pump_frame()
+        assert all(item.closing for item in win.message.active_messages)
+        for _ in range(15):
+            win.animation_manager._process_frame(1 / 60)
+            runner.pump_frame()
 
-        assert win.message.active_messages == []
         assert win.message.active_messages == []
         assert win.message.view.items == []
 
@@ -254,10 +256,12 @@ class TestClear:
         runner.pump_frame()
 
         win.message.destroy()
-        runner.pump_frame()
+        assert closed == ["active"]
+        for _ in range(15):
+            win.animation_manager._process_frame(1 / 60)
+            runner.pump_frame()
 
         assert closed == ["active", "pending"]
-        assert win.message.active_messages == []
         assert win.message.active_messages == []
 
 

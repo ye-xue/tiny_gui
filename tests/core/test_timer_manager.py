@@ -1,18 +1,53 @@
 """测试 TimerManager 完整功能
 
 使用 ``threading.Event`` 等待定时器触发（替代固定 ``time.sleep``），
-触发即返回，避免慢测与竞态。
+触发即返回，避免慢测与竞态。剩余时间测试使用假时钟和假定时器，无真实等待。
 """
 
 import threading
 
+import pytest
+
+import tiny_gui.core.timer_manager as timer_module
 from tiny_gui.core.timer_manager import TimerManager
+
+
+@pytest.fixture
+def fake_timer_backend(monkeypatch):
+    class FakeClock:
+        now = 10.0
+
+    class FakeTimer:
+        def __init__(self, interval, function, args):
+            self.interval = interval
+            self.function = function
+            self.args = args
+            self.daemon = False
+            self.started = False
+            self.cancelled = False
+
+        def start(self):
+            self.started = True
+
+        def cancel(self):
+            self.cancelled = True
+
+        def fire(self):
+            assert self.started
+            if not self.cancelled:
+                self.function(*self.args)
+
+    clock = FakeClock()
+    monkeypatch.setattr(timer_module.time, "monotonic", lambda: clock.now)
+    monkeypatch.setattr(timer_module.threading, "Timer", FakeTimer)
+    return clock, FakeTimer
 
 
 class TestTimerManager:
     def test_default_state(self):
         tm = TimerManager()
         assert tm._timers == {}
+        assert tm._deadlines == {}
         assert tm._interval_holders == {}
         assert tm._timer_id_counter == 0
         assert tm._scheduler is None
@@ -250,3 +285,129 @@ class TestTimerManager:
         tm.kill_timer(id1)
         tm.kill_timer(id2)
         assert id2 > id1
+
+
+class TestRemainingTime:
+    def test_unknown_timer(self, fake_timer_backend):
+        tm = TimerManager()
+        assert tm.get_remaining_time_ms(999) is None
+        assert tm._timers == {}
+        assert tm._deadlines == {}
+
+    def test_countdown_rounds_up(self, fake_timer_backend):
+        clock, _ = fake_timer_backend
+        tm = TimerManager()
+        timer_id = tm.set_timer(lambda: None, 1000)
+        timer = tm._timers[timer_id]
+        assert timer.started
+        assert timer.daemon
+        assert timer.interval == 1.0
+        assert tm._deadlines[timer_id] == 11.0
+
+        for now, expected in [(10.0, 1000), (10.25, 750), (10.5005, 500), (10.9995, 1)]:
+            clock.now = now
+            remaining = tm.get_remaining_time_ms(timer_id)
+            assert isinstance(remaining, int)
+            assert remaining == expected
+            assert remaining >= 0
+
+    def test_cancel_removes_deadline(self, fake_timer_backend):
+        tm = TimerManager()
+        fired = []
+        timer_id = tm.set_timer(lambda: fired.append("tick"), 1000)
+        timer = tm._timers[timer_id]
+
+        tm.kill_timer(timer_id)
+        tm.kill_timer(timer_id)
+        assert timer.cancelled
+        assert tm.get_remaining_time_ms(timer_id) is None
+        assert tm._timers == {}
+        assert tm._deadlines == {}
+        timer.fire()
+        assert fired == []
+
+    @pytest.mark.parametrize("now", [11.0, 11.25])
+    def test_expiry_before_callback_removes_deadline(self, fake_timer_backend, now):
+        clock, _ = fake_timer_backend
+        tm = TimerManager()
+        scheduled = []
+        fired = []
+        tm.set_scheduler(scheduled.append)
+        timer_id = tm.set_timer(lambda: fired.append("tick"), 1000)
+        timer = tm._timers[timer_id]
+
+        # 后台线程尚未投递回调，单调时钟已到期时也应返回 None。
+        clock.now = now
+        assert tm.get_remaining_time_ms(timer_id) is None
+        assert tm.get_active_timer_count() == 1
+        timer.fire()
+        assert tm._timers == {}
+        assert tm._deadlines == {}
+        assert tm.get_remaining_time_ms(timer_id) is None
+        assert fired == []
+        assert len(scheduled) == 1
+        scheduled[0]()
+        assert fired == ["tick"]
+
+    def test_zero_delay_registers_before_start(self, fake_timer_backend, monkeypatch):
+        clock, timer_type = fake_timer_backend
+        tm = TimerManager()
+        fired = []
+
+        def start(timer):
+            timer.started = True
+            timer_id = timer.args[0]
+            assert tm._timers[timer_id] is timer
+            assert tm._deadlines[timer_id] == clock.now
+            assert tm.get_remaining_time_ms(timer_id) is None
+            timer.fire()
+
+        monkeypatch.setattr(timer_type, "start", start)
+        timer_id = tm.set_timer(lambda: fired.append("tick"), 0)
+        assert fired == ["tick"]
+        assert tm.get_remaining_time_ms(timer_id) is None
+        assert tm._timers == {}
+        assert tm._deadlines == {}
+
+    @pytest.mark.parametrize("fire_first", [False, True])
+    def test_cancel_interval_removes_current_deadline(self, fake_timer_backend, fire_first):
+        clock, _ = fake_timer_backend
+        tm = TimerManager()
+        initial_id = tm.set_interval(lambda: None, 1000)
+        if fire_first:
+            clock.now = 11.0
+            tm._timers[initial_id].fire()
+            assert initial_id not in tm._timers
+            assert initial_id not in tm._deadlines
+
+        current_id = tm._interval_holders[initial_id][0]
+        timer = tm._timers[current_id]
+        assert tm.get_remaining_time_ms(current_id) == 1000
+        tm.kill_timer(initial_id)
+        assert timer.cancelled
+        assert tm.get_remaining_time_ms(initial_id) is None
+        assert tm.get_remaining_time_ms(current_id) is None
+        assert tm._timers == {}
+        assert tm._deadlines == {}
+        assert tm._interval_holders == {}
+
+    def test_clear_all_removes_all_deadlines(self, fake_timer_backend):
+        tm = TimerManager()
+        fired = []
+        tm.set_timer(lambda: fired.append("single"), 1000)
+        tm.set_timer(lambda: fired.append("single"), 2000)
+        tm.set_interval(lambda: fired.append("interval"), 3000)
+        timers = dict(tm._timers)
+        assert len(tm._deadlines) == 3
+
+        tm.clear_all_timers()
+        assert tm._timers == {}
+        assert tm._deadlines == {}
+        assert tm._interval_holders == {}
+        for timer_id, timer in timers.items():
+            assert timer.cancelled
+            assert tm.get_remaining_time_ms(timer_id) is None
+            timer.fire()
+        assert fired == []
+        assert tm._timers == {}
+        assert tm._deadlines == {}
