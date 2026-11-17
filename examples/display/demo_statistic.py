@@ -84,7 +84,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="loading=True 用 Skeleton 占位，保留高度避免布局跳变", color="info", font_size=12),
             SizedBox(height=15),
-            Statistic(title="实时成交额", value=32680.25, precision=2, prefix="¥", loading=loading()),
+            Statistic(title="实时成交额", value=32680.25, precision=2, prefix="¥", loading=loading),
             SizedBox(height=12),
             Button(text="切换加载状态", on_click=toggle_loading),
         ],

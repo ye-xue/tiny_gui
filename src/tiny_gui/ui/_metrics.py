@@ -92,7 +92,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "content_font_size",
         "row_gap",
     ),
-    "statistic": ("title_font_size", "value_font_size", "suffix_font_size", "gap"),
+    "statistic": ("title_font_size", "value_font_size", "gap"),
     "result": (
         "icon_size",
         "padding_v",
@@ -415,7 +415,6 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             medium: {
                 "title_font_size": theme.font_size_sm,
                 "value_font_size": theme.font_size_xxl,
-                "suffix_font_size": theme.font_size_base,
                 "gap": theme.spacing_xxs,
             }
         },
@@ -589,7 +588,6 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
         medium: {
             "title_font_size": theme.font_size_xs,
             "value_font_size": theme.font_size_xxl,
-            "suffix_font_size": theme.font_size_base,
             "gap": theme.spacing_xxs,
         }
     }
@@ -841,8 +839,7 @@ def descriptions_metrics(size: ComponentSize) -> Dict[str, int]:
 
 
 def statistic_metrics() -> Dict[str, int]:
-    """Statistic 默认：``title_font_size`` / ``value_font_size`` / ``suffix_font_size`` /
-    ``gap``（无 size 档位）。"""
+    """Statistic 默认：``title_font_size`` / ``value_font_size`` / ``gap``（无 size 档位）。"""
     return _table("statistic", "Statistic")[_MEDIUM]
 
 

@@ -114,6 +114,32 @@ class TestStatistic:
         s = Statistic(prefix=icon, value=5)
         assert icon.parent is s
 
+    def test_affix_font_matches_value(self):
+        s = Statistic(value=126560.5, precision=2, prefix="¥", suffix="%")
+        assert s._prefix_widget.font_size == s._value_widget.font_size
+        assert s._suffix_widget.font_size == s._value_widget.font_size
+
+    def test_affix_follows_value_font_size_override(self):
+        s = Statistic(value=1, prefix="¥", suffix="%", value_font_size=40)
+        assert s._prefix_widget.font_size == 40
+        assert s._suffix_widget.font_size == 40
+        s.value_font_size = 30
+        assert s._prefix_widget.font_size == 30
+        assert s._suffix_widget.font_size == 30
+
+    def test_affix_aligned_with_value_baseline(self):
+        s = Statistic(value=126560.5, precision=2, prefix="¥", suffix="%")
+        s.layout(BoxConstraints(0, 600, 0, 600))
+        value_bottom = s._value_widget.offset_y + s._value_widget.height
+        for widget in (s._prefix_widget, s._suffix_widget):
+            assert widget.offset_y + widget.height == pytest.approx(value_bottom)
+
+    def test_user_component_affix_keeps_own_style(self):
+        prefix = Text(text="¥", font_size=10)
+        s = Statistic(value=1, prefix=prefix, value_font_size=40)
+        s.value_font_size = 50
+        assert prefix.font_size == 10
+
     def test_layout(self):
         s = Statistic(title="标题", value=100, prefix="$", suffix="USD")
         w, h = s.layout(BoxConstraints(0, 600, 0, 600))

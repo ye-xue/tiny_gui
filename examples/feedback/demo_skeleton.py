@@ -102,7 +102,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="loading=False 时渲染 child；切换时高度保持稳定", color="info", font_size=12),
             SizedBox(height=15),
-            Skeleton(loading=loading(), avatar=True, child=real_content, active=True),
+            Skeleton(loading=loading, avatar=True, child=real_content, active=True),
             SizedBox(height=10),
             Button(text="切换加载状态", on_click=toggle_loading),
         ],

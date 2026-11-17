@@ -313,6 +313,7 @@ class Statistic(Component):
         self._value_font_size = value
         if isinstance(self._value_widget, Text):
             self._value_widget.font_size = self._effective_value_font_size()
+        self._refresh_affix_font_sizes()
         self.request_layout()
 
     @property
@@ -370,6 +371,16 @@ class Statistic(Component):
         if isinstance(self._value_widget, Text):
             self._value_widget.text = self._display_value()
 
+    def _refresh_affix_font_sizes(self) -> None:
+        """自动创建的前后缀跟随数值字号（用户传入的组件保留自身样式）。"""
+        size = self._effective_value_font_size()
+        for source, widget in (
+            (self._prefix_value, self._prefix_widget),
+            (self._suffix_value, self._suffix_widget),
+        ):
+            if widget is not None and not isinstance(source, Component) and isinstance(widget, Text):
+                widget.font_size = size
+
     def _detach_managed(self) -> None:
         for widget in self._managed:
             if widget.parent is self:
@@ -384,8 +395,8 @@ class Statistic(Component):
     def _make_affix(self, value: Union[str, Component]) -> Component:
         if isinstance(value, Component):
             return value
-        metrics = statistic_metrics()
-        return Text(text=str(value), font_size=metrics["suffix_font_size"], type="secondary")
+        # AntD 的 content-prefix/-suffix 继承 content 字号与颜色：与数值同尺寸
+        return Text(text=str(value), font_size=self._effective_value_font_size())
 
     def _rebuild(self) -> None:
         self._detach_managed()
@@ -448,9 +459,7 @@ class Statistic(Component):
         if isinstance(self._value_widget, Text):
             self._value_widget.font_size = self._effective_value_font_size()
             self._value_widget.color = self._value_color
-        for widget in (self._prefix_widget, self._suffix_widget):
-            if isinstance(widget, Text):
-                widget.font_size = metrics["suffix_font_size"]
+        self._refresh_affix_font_sizes()
         self.request_layout()
         self.request_repaint()
 
