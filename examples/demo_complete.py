@@ -510,7 +510,7 @@ class UsersPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] [用户] 删除 {removed['name']} (ID: {removed['id']})",
-                type="error",
+                type="danger",
                 bold=True,
             )
 

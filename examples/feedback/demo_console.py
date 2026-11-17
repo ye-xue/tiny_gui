@@ -64,8 +64,8 @@ def create_demo_window():
     def write_warning_log():
         console.write(text="[WARNING] 磁盘空间不足，请及时清理", type="warning")
 
-    def write_error_log():
-        console.write(text="[ERROR] 连接失败：ConnectionRefusedError: [Errno 61]", type="error", bold=True)
+    def write_danger_log():
+        console.write(text="[DANGER] 连接失败：ConnectionRefusedError: [Errno 61]", type="danger", bold=True)
 
     def write_info_log():
         console.write(text="[INFO] 服务已启动，监听端口 8080", type="info")
@@ -121,7 +121,7 @@ def create_demo_window():
                     SizedBox(width=6),
                     Button(color='warning', variant='solid', text="WARNING", on_click=lambda e: write_warning_log()),
                     SizedBox(width=6),
-                    Button(color='danger', variant='solid', text="ERROR", on_click=lambda e: write_error_log()),
+                    Button(color='danger', variant='solid', text="DANGER", on_click=lambda e: write_danger_log()),
                     SizedBox(width=6),
                     Button(color='info', variant='solid', text="INFO", on_click=lambda e: write_info_log()),
                     SizedBox(width=6),
@@ -150,7 +150,7 @@ def create_demo_window():
                 height=400,
             ),
             SizedBox(height=10),
-            Text(text="提示：鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪", color="info", font_size=12),
+            Text(text="提示：INFO 与 PRIMARY 同色（AntD 默认 colorInfo = colorPrimary）| 鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪", color="info", font_size=12),
         ],
         spacing=0,
         padding=20,

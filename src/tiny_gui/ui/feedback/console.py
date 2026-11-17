@@ -21,7 +21,7 @@ from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentType, ScrollbarMode, ScrollDirection
+from ..enums import ConsoleType, ScrollbarMode, ScrollDirection
 
 
 class ConsoleLine:
@@ -31,7 +31,7 @@ class ConsoleLine:
     def __init__(
         self,
         text: str,
-        type: Optional[ComponentType] = None,
+        type: Optional[ConsoleType] = None,
         color: Optional[Color] = None,
         bold: bool = False,
         font_size: Optional[int] = None,
@@ -57,8 +57,8 @@ class ConsoleLine:
         return theme_manager.current_theme.text
 
     @staticmethod
-    def _get_type_color(t: ComponentType) -> Color:
-        """按类型从当前主题动态解析颜色（主题切换安全）。"""
+    def _get_type_color(t: ConsoleType) -> Color:
+        """按类型从当前主题动态解析颜色（主题切换安全；danger → error token）。"""
         return resolve_type_color(t, default_token="text")
 
     @property
@@ -229,7 +229,7 @@ class Console(Component):
     def write(
         self,
         text: str = "",
-        type: Optional[Union[ComponentType, str]] = None,
+        type: Optional[Union[ConsoleType, str]] = None,
         color: Optional[Color] = None,
         bold: bool = False,
         font_size: Optional[int] = None,
@@ -238,13 +238,14 @@ class Console(Component):
 
         Args:
             text: 文字内容
-            type: 组件类型（对应预设颜色）
+            type: 颜色类型（default / primary / success / warning / danger / info，
+                与 Button/Tag/Text 的颜色名一致；danger 解析为主题 error 语义色）
             color: 颜色值（Color 对象），优先级高于 type
             bold: 是否粗体
             font_size: 字体大小，None 使用默认值
         """
         if type is not None:
-            type = self.convert_enum(type, ComponentType)
+            type = self.convert_enum(type, ConsoleType)
         line = ConsoleLine(
             text=text,
             type=type,
@@ -263,27 +264,27 @@ class Console(Component):
 
     def default(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 DEFAULT 类型文字"""
-        self.write(text=text, type=ComponentType.DEFAULT, bold=bold, font_size=font_size)
+        self.write(text=text, type=ConsoleType.DEFAULT, bold=bold, font_size=font_size)
 
     def primary(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 PRIMARY 类型文字"""
-        self.write(text=text, type=ComponentType.PRIMARY, bold=bold, font_size=font_size)
+        self.write(text=text, type=ConsoleType.PRIMARY, bold=bold, font_size=font_size)
 
     def success(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 SUCCESS 类型文字"""
-        self.write(text=text, type=ComponentType.SUCCESS, bold=bold, font_size=font_size)
+        self.write(text=text, type=ConsoleType.SUCCESS, bold=bold, font_size=font_size)
 
     def warning(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 WARNING 类型文字"""
-        self.write(text=text, type=ComponentType.WARNING, bold=bold, font_size=font_size)
+        self.write(text=text, type=ConsoleType.WARNING, bold=bold, font_size=font_size)
 
-    def error(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
-        """快捷写入 ERROR 类型文字"""
-        self.write(text=text, type=ComponentType.ERROR, bold=bold, font_size=font_size)
+    def danger(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
+        """快捷写入 DANGER 类型文字（主题 error 语义色）"""
+        self.write(text=text, type=ConsoleType.DANGER, bold=bold, font_size=font_size)
 
     def info(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 INFO 类型文字"""
-        self.write(text=text, type=ComponentType.INFO, bold=bold, font_size=font_size)
+        self.write(text=text, type=ConsoleType.INFO, bold=bold, font_size=font_size)
 
     def write_lines(self, lines: List[ConsoleLine]):
         """批量写入多行
@@ -313,11 +314,12 @@ class Console(Component):
         self.request_layout()
 
     def scroll_to_bottom(self):
-        """滚动到底部"""
+        """滚动到底部并恢复自动跟随"""
         self.scroll_offset = self.max_scroll
         self._auto_scroll = True
         self._user_scrolled = False
         self._update_scrollbar()
+        self._build_layout_lines()
         self.request_repaint()
 
     def _get_renderer(self):
@@ -347,12 +349,9 @@ class Console(Component):
         if hasattr(event, "mouse") and event.mouse:
             delta = event.mouse.wheel_delta
             self.scroll_offset = max(0, min(self.scroll_offset - delta, self.max_scroll))
-            if delta < 0:
-                self._user_scrolled = True
-                self._auto_scroll = False
-            elif self.scroll_offset >= self.max_scroll:
-                self._user_scrolled = False
-                self._auto_scroll = True
+            at_bottom = self.scroll_offset >= self.max_scroll
+            self._user_scrolled = not at_bottom
+            self._auto_scroll = at_bottom
             self._update_scrollbar()
             self._build_layout_lines()
             self.request_repaint()

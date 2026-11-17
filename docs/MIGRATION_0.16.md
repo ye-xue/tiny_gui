@@ -82,6 +82,19 @@
   month / year 视图自动隐藏时间列；宽度 445（276 + 1 + 168）、高度 304（266 + footer 38）。
 - `TimePicker` 面板宽度 = 列数 × 56；高度 224 + footer。
 
+## Console 颜色类型（ConsoleType）
+
+Console 的 `type` 改用领域枚举 `ConsoleType`（`default/primary/success/warning/danger/info`，
+与 Button/Tag/Text 的 AntD 颜色名一致），不再使用 `ComponentType`：
+
+| 0.15 写法 | 0.16 写法 |
+|:---|:---|
+| `Console().error("失败")` | `Console().danger("失败")` |
+| `console.write("失败", type="error")` | `console.write("失败", type="danger")` |
+
+`danger` 解析为主题 `error` 语义色；`default`/`primary`/`success`/`warning`/`info`
+行为不变，`color=` 自定义颜色仍优先于 `type`。
+
 ## 搜索替换
 
 ```bash

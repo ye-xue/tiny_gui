@@ -84,6 +84,7 @@ from .enums import (
     CheckState,
     ComponentSize,
     ComponentType,
+    ConsoleType,
     ContainerAlignment,
     CrossAxisAlignment,
     DescriptionsLayout,
@@ -280,6 +281,7 @@ __all__ = [
     "RadialGradient",
     # UI 枚举
     "ComponentType",
+    "ConsoleType",
     "ComponentSize",
     "AlertType",
     "AvatarShape",

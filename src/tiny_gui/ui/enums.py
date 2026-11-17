@@ -96,7 +96,7 @@ class BadgeStatus(Enum):
 
 
 class ComponentType(Enum):
-    """通用状态词（过渡期保留）。
+    """通用状态词（遗留）。
 
     0.11 起组件改用各自的领域枚举（``ButtonType`` / ``TextType`` / ``AlertType``
     / ``MessageType`` / ``ProgressType`` 等）；本枚举不再作为组件公开参数类型。
@@ -109,6 +109,17 @@ class ComponentType(Enum):
     ERROR = "error"
     INFO = "info"
     CONFIRM = "confirm"
+
+
+class ConsoleType(Enum):
+    """Console 输出行的颜色类型（对齐 AntD 颜色名，``danger`` 解析为主题 error 语义色）。"""
+
+    DEFAULT = "default"
+    PRIMARY = "primary"
+    SUCCESS = "success"
+    WARNING = "warning"
+    DANGER = "danger"
+    INFO = "info"
 
 
 # ==================== 组件领域枚举 ====================

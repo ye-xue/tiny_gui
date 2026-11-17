@@ -2489,8 +2489,9 @@ if type == 'primary':
 ```
 
 **领域枚举约束（0.11）：** 组件公开参数使用各自领域枚举，不再共用 `ComponentType`；
-枚举成员必须对应已实现能力（不预留占位值）。`ComponentType` 仅为原生扩展
-（如 `Console`）保留。旧别名 `DividerDirection` / `DialogType` / `DrawerDirection` /
+枚举成员必须对应已实现能力（不预留占位值）。`Console` 使用 `ConsoleType`
+（`default/primary/success/warning/danger/info`，`danger` 解析为主题 `error` 语义色）；
+`ComponentType` 已无组件使用。旧别名 `DividerDirection` / `DialogType` / `DrawerDirection` /
 `StepsDirection` 已删除。
 
 **新增枚举的规则：**
