@@ -53,8 +53,8 @@ def create_demo_window():
         title="确认删除",
         content="确定要删除这条记录吗？此操作不可恢复！",
         type="confirm",
-        on_ok=lambda: print("确认删除"),
-        on_cancel=lambda: print("取消删除"),
+        on_ok=lambda e: print("确认删除"),
+        on_cancel=lambda e: print("取消删除"),
     )
 
     dialog_custom = Modal(
@@ -62,8 +62,8 @@ def create_demo_window():
         content="这是自定义按钮文字的对话框",
         ok_text="确定",
         cancel_text="我再想想",
-        on_ok=lambda: print("确定"),
-        on_cancel=lambda: print("取消"),
+        on_ok=lambda e: print("确定"),
+        on_cancel=lambda e: print("取消"),
     )
 
     dialog_click_mask = Modal(
@@ -128,7 +128,7 @@ def create_demo_window():
         )
         return modal
 
-    modal_default = make_modal("Modal 直用", "默认遮罩透明度（主题默认 0.5）", None)
+    modal_default = make_modal("Modal 直用", "默认遮罩透明度（主题 bg_mask 0.45）", None)
     modal_light = make_modal("浅色遮罩", "遮罩透明度 0.2", 0.2)
     modal_dark = make_modal("深色遮罩", "遮罩透明度 0.8", 0.8)
 
@@ -216,8 +216,8 @@ def create_demo_window():
                 on_click=lambda e: window.modal.confirm(
                     "确定要删除这条记录吗？此操作不可恢复！",
                     title="确认删除",
-                    on_ok=lambda: print("已确认删除"),
-                    on_cancel=lambda: print("已取消"),
+                    on_ok=lambda e: print("已确认删除"),
+                    on_cancel=lambda e: print("已取消"),
                 ),
             ),
             SizedBox(height=30),

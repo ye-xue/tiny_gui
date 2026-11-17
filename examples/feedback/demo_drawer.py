@@ -25,7 +25,7 @@ def create_demo_window():
         placement=DrawerPlacement.RIGHT,
         extra=Text(text="附加操作", color="info"),
         footer=Button(text="完成", type="primary", on_click=lambda e: drawer_right.hide()),
-        on_close=lambda: print("右侧抽屉已关闭"),
+        on_close=lambda e: print("右侧抽屉已关闭"),
     )
 
     drawer_left = Drawer(
@@ -80,7 +80,7 @@ def create_demo_window():
             ],
             spacing=0,
         ),
-        on_close=lambda: print("窄抽屉已关闭"),
+        on_close=lambda e: print("窄抽屉已关闭"),
     )
 
     drawer_large = Drawer(

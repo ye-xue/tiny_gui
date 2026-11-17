@@ -2,7 +2,7 @@
 
 先记录抽取 ``_modal_surface`` 前的行为基线：
 
-- 遮罩 alpha 随动画进度缩放（Dialog 用主题 bg_mask；Modal 支持自定义 mask_opacity）；
+- 遮罩 alpha 随动画进度缩放（Dialog 用主题 bg_mask；Modal 的 mask_opacity 为显式覆盖，None 用颜色自带 alpha）；
 - 面板居中（含窗口 resize 重新居中）；
 - 遮罩点击消费 / 关闭配置（Dialog 内联模式不处理）；
 - ``find_component_at``：面板外返回自身（遮罩）、面板内下沉到子组件；
@@ -107,6 +107,25 @@ class TestMaskAlpha:
         ctx = MagicMock()
         modal.render(ctx)
         assert _mask_alpha(ctx, 400, 300) == int(0.6 * 255 * 0.5)
+
+    def test_modal_theme_mask_opacity_override(self):
+        modal = ModalMask(child=_Fixed(), mask_opacity=0.2)
+        modal.show()
+        modal.width, modal.height = 400, 300
+        modal._anim_tween = SimpleNamespace(value=1.0)
+        ctx = MagicMock()
+        modal.render(ctx)
+        assert _mask_alpha(ctx, 400, 300) == int(0.2 * 255)
+
+    def test_modal_custom_mask_without_opacity_uses_color_alpha(self):
+        color = Color.from_rgb(0, 0, 0).with_alpha(100)
+        modal = ModalMask(child=_Fixed(), mask_color=color)
+        modal.show()
+        modal.width, modal.height = 400, 300
+        modal._anim_tween = SimpleNamespace(value=1.0)
+        ctx = MagicMock()
+        modal.render(ctx)
+        assert _mask_alpha(ctx, 400, 300) == 100
 
     def test_modal_fades_child_with_progress(self):
         modal = ModalMask(child=_Fixed())

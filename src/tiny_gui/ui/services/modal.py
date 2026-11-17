@@ -45,7 +45,7 @@ class ModalMaskService(OverlayService):
             child: 模态内容组件（居中显示）
             mask_closable: 点击遮罩是否关闭
             mask_color: 遮罩颜色（None 时使用主题 bg_mask）
-            mask_opacity: 遮罩透明度（None 使用默认值 0.5）
+            mask_opacity: 遮罩透明度覆盖（None 使用主题 bg_mask 自带 alpha）
             after_open_change: 开合动画完成回调
             owner: 生命周期所有者（默认 Window）
             **kwargs: 其余 Modal 构造参数（``on_mask_click`` 等）

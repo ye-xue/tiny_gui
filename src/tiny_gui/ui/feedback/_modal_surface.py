@@ -29,7 +29,7 @@ def render_mask(
     """绘制全窗遮罩：alpha 随动画进度缩放。
 
     ``mask_opacity`` 为 None 时使用 ``mask_color`` 自带 alpha（主题 bg_mask）；
-    传入时按 ``mask_opacity * 255`` 计算（自定义遮罩色场景）。
+    显式传入时按 ``mask_opacity * 255`` 覆盖颜色的 alpha。
     """
     if progress <= 0:
         return

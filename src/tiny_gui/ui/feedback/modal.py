@@ -68,7 +68,7 @@ class ModalMask(_AnimatedOverlayBase):
             child: 子组件
             mask_closable: 点击遮罩是否关闭
             mask_color: 遮罩颜色（None 时使用主题 bg_mask，antd colorBgMask）
-            mask_opacity: 遮罩透明度，None 使用默认值 0.5
+            mask_opacity: 遮罩透明度覆盖（None 使用遮罩颜色自带 alpha，主题 bg_mask 为 0.45）
             on_mask_click: 点击遮罩回调（接收 Event；prevent_default 可阻止自动关闭）
             after_open_change: 开合动画完成回调，接收 open 布尔值
             open: 初始是否显示
@@ -79,14 +79,15 @@ class ModalMask(_AnimatedOverlayBase):
         self._child = child
         self._on_mask_click = on_mask_click
         self._after_open_change = after_open_change
+        # mask_opacity setter 有相等守卫（守卫先读字段），super 后、setter 前初始化
+        self._mask_opacity: Optional[float] = None
 
         # 淡入淡出动画（_anim_ctrl / _anim_tween）由 _AnimatedOverlayBase 创建
 
         # property 参数走 setter
         # Modal 默认不可见（覆盖基类 _visible = True）
         self.mask_closable = mask_closable
-        # mask_opacity setter 有 max/min 钳制，传参时处理 None 默认值
-        self.mask_opacity = mask_opacity if mask_opacity is not None else 0.5
+        self.mask_opacity = mask_opacity
         self.mask_color = mask_color
 
         if child:
@@ -118,12 +119,16 @@ class ModalMask(_AnimatedOverlayBase):
         self._after_open_change = value
 
     @property
-    def mask_opacity(self) -> float:
+    def mask_opacity(self) -> Optional[float]:
+        """遮罩透明度覆盖（None 使用遮罩颜色自带 alpha）。"""
         return self._mask_opacity
 
     @mask_opacity.setter
-    def mask_opacity(self, value: float):
-        self._mask_opacity = max(0.0, min(1.0, value))
+    def mask_opacity(self, value: Optional[float]):
+        clamped = None if value is None else max(0.0, min(1.0, value))
+        if self._mask_opacity == clamped:
+            return
+        self._mask_opacity = clamped
         self.request_repaint()
 
     @property
@@ -177,8 +182,7 @@ class ModalMask(_AnimatedOverlayBase):
             self.height,
             self.effective_mask_color,
             progress,
-            # 自定义遮罩色用 mask_opacity；主题 bg_mask 自带 alpha
-            self._mask_opacity if self.mask_color is not None else None,
+            self._mask_opacity,
         )
 
         if self._child and self._child in self._children:
