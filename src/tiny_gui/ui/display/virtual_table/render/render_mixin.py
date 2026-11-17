@@ -1566,7 +1566,9 @@ class VirtualTableRenderMixin:
         - 上层：分组标题
         - 下层：各列标题
         """
-        header_bg_color = theme_manager.current_theme.fill_secondary
+        # 表头底色须比 border_secondary 更浅，否则与边框线同值导致表头分割线不可见
+        # （对齐 antd Table headerBg = colorFillAlter ≈ colorFillQuaternary）
+        header_bg_color = theme_manager.current_theme.fill_quaternary
         # 表头背景宽度需覆盖所有列（水平滚动时背景应填充所有列区域）
         total_cols_width = sum(col_widths)
         header_bg_width = max(self.width, total_cols_width)

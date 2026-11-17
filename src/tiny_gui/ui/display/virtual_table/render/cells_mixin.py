@@ -350,6 +350,9 @@ class VirtualTableCellsMixin:
             actual_text_color = Color.from_hex(style["color"])
 
         padding = 12
+        conditional = col.conditional_format
+        if conditional is not None and conditional.get("type") == "icon_set":
+            padding += 24  # 图标集在单元格左侧绘制图标，文本右移避让
         content_w = col_width - padding * 2
 
         if self._column_auto_wraps(col):
