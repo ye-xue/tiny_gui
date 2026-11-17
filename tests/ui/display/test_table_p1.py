@@ -119,6 +119,129 @@ class TestTableExpandable:
         assert xs.count(min(xs)) == 2, f"折叠态箭头左侧应为竖直边: {points}"
         assert max(xs) > min(xs)
 
+    def test_carets_clipped_to_body_viewport(self):
+        from tiny_gui.ui import BoxConstraints
+
+        from ._spy_context import SpyContext
+
+        table = Table(
+            columns=_columns(),
+            data_source=_rows(60),
+            expandable=True,
+            expand_render=lambda record, idx: Text(text="detail"),
+            expand_height=48,
+        )
+        table.layout(BoxConstraints.tight(300, 240))
+        ctx = SpyContext()
+        table._render_expand_carets(ctx)
+        methods = [c["method"] for c in ctx.calls]
+        assert "save_clip" in methods and "restore_clip" in methods
+        clip = next(c for c in ctx.calls if c["method"] == "clip_rect")
+        body = table._body_clip()
+        # 裁剪区 = body 垂直范围 ∩ 首列热区（14px），不再画到表格外
+        assert clip["y"] == body[1]
+        assert clip["h"] == body[3]
+        assert clip["x"] >= 0
+        assert clip["x"] + clip["w"] <= table.width
+        assert clip["w"] == 14
+        assert methods.index("clip_rect") < methods.index("draw_polygon") < methods.index("restore_clip")
+
+    def test_caret_geometry_follows_first_column_scroll(self):
+        from tiny_gui.ui import BoxConstraints
+
+        from ._spy_context import SpyContext
+
+        table = Table(
+            columns=[TableColumn("name", "Name", width=200), TableColumn("age", "Age", width=200)],
+            data_source=_rows(60),
+            expandable=True,
+            expand_render=lambda record, idx: Text(text="detail"),
+        )
+        table.layout(BoxConstraints.tight(300, 240))
+        table._on_h_scrollbar_scroll(6)
+        geometry = table._expand_caret_geometry()
+        assert geometry is not None
+        first_x, left, right = geometry
+        assert first_x == -6
+        assert (left, right) == (0.0, 8.0)
+        ctx = SpyContext()
+        table._render_expand_carets(ctx)
+        clip = next(c for c in ctx.calls if c["method"] == "clip_rect")
+        assert (clip["x"], clip["w"]) == (0, 8)
+        points = next(c["points"] for c in ctx.calls if c["method"] == "draw_polygon")
+        assert min(p[0] for p in points) == -2  # 三角随首列左移
+
+    def test_carets_hidden_when_first_column_scrolled_out(self):
+        from tiny_gui.ui import BoxConstraints
+
+        from ._spy_context import SpyContext
+
+        table = Table(
+            columns=[TableColumn("name", "Name", width=100), TableColumn("age", "Age", width=200)],
+            data_source=_rows(60),
+            expandable=True,
+            expand_render=lambda record, idx: Text(text="detail"),
+        )
+        table.layout(BoxConstraints.tight(300, 240))
+        table._on_h_scrollbar_scroll(150)
+        assert table._expand_caret_geometry() is None
+        ctx = SpyContext()
+        table._render_expand_carets(ctx)
+        assert ctx.method_count("draw_polygon") == 0
+
+    def test_caret_hot_zone_follows_horizontal_scroll(self):
+        table = Table(
+            columns=[TableColumn("name", "Name", width=200), TableColumn("age", "Age", width=200)],
+            data_source=_rows(60),
+            expandable=True,
+            expand_render=lambda record, idx: Text(text="detail"),
+        )
+        _, runner = _mount(table, width=300, height=480)
+        try:
+            table._on_h_scrollbar_scroll(6)
+            runner.pump_frame()
+            row_y = int(table.header_height + table.row_height / 2)
+            # 热区内（首列左边界起 14px，被视口裁到 8px）点击可切换
+            runner.click(5, row_y)
+            runner.pump_frame()
+            assert table.expanded_row_keys == {"0"}
+            # 热区外的 x=10 不再触发（三角已随首列左移出该点）
+            runner.click(10, row_y)
+            runner.pump_frame()
+            assert table.expanded_row_keys == {"0"}
+        finally:
+            runner.teardown()
+
+    def test_expand_detail_follows_wheel_scroll(self):
+        from tiny_gui.core.events import EventType
+
+        table = Table(
+            columns=_columns(),
+            data_source=_rows(60),
+            expandable=True,
+            expand_render=lambda record, idx: Text(text="detail"),
+            expand_height=48,
+        )
+        _, runner = _mount(table)
+        try:
+            table.toggle_row_expand("0")
+            runner.pump_frame()
+            before = table._expand_components["0"].offset_y
+            runner.dispatch_mouse(EventType.MOUSE_WHEEL, 100, 100, wheel_delta=-120)
+            runner.pump_frame()
+            assert table.scroll_offset > 0
+            # 展开详情是 layout 阶段定位的子组件，滚动后必须重排跟随（不能停在旧坐标）
+            expected = (
+                table._header_height
+                + table._get_row_y_position(0)
+                - table.scroll_offset
+                + table._get_row_base_height(0)
+            )
+            assert table._expand_components["0"].offset_y == expected
+            assert table._expand_components["0"].offset_y != before
+        finally:
+            runner.teardown()
+
     def test_initial_expanded_keys(self):
         table = Table(
             columns=_columns(),

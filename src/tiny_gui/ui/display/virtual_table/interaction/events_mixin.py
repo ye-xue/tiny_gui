@@ -248,11 +248,14 @@ class VirtualTableEventsMixin:
                 self.request_repaint()
             return
 
-        # 展开行：首列左侧三角热区（x < 14）切换展开
-        if getattr(self, "_expandable", False) and getattr(self, "_expand_on_row_click", True) and local_x < 14:
-            self.toggle_row_expand_at(row_idx)
-            event.stop_propagation()
-            return
+        # 展开行：首列左侧三角热区切换（与渲染共用 _expand_caret_geometry，
+        # 首列水平滚出视口后热区同步消失）
+        if getattr(self, "_expandable", False) and getattr(self, "_expand_on_row_click", True):
+            geometry = self._expand_caret_geometry()
+            if geometry is not None and geometry[1] <= local_x < geometry[2]:
+                self.toggle_row_expand_at(row_idx)
+                event.stop_propagation()
+                return
 
         # on_row 行事件（AntD 风格：返回 {"on_click": fn, ...}）
         row_handlers = self._row_event_handlers(clicked_row_data, row_idx)
@@ -627,9 +630,13 @@ class VirtualTableEventsMixin:
         self._hide_tooltip()
         self._hide_header_tooltip()
         self.close_context_menu()
-        # VT16：编辑器与 render 列返回的组件位置都在 layout 阶段计算，视口变化后
-        # 必须重跑 layout 才能跟随；只重绘会让它们停在旧坐标并被裁剪掉（滚动时消失）。
-        if self._editing_cell is not None or any(col.render is not None for col in self._columns):
+        # VT16：编辑器 / render 列 / 展开详情组件的位置都在 layout 阶段计算，
+        # 视口变化后必须重跑 layout 才能跟随；只重绘会让它们停在旧坐标并被裁剪掉。
+        if (
+            self._editing_cell is not None
+            or self._expand_components
+            or any(col.render is not None for col in self._columns)
+        ):
             self.request_layout()
         self.request_repaint()
 

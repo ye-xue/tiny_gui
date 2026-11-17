@@ -690,12 +690,42 @@ class Table(
                 component.paint(context)
         context.restore_clip()
 
+    def _expand_caret_geometry(self) -> Optional[Tuple[float, float, float]]:
+        """展开三角几何 ``(首列左边界, 热区左, 热区右)``；首列不可见返回 None。
+
+        VTable 模型：三角属于首列单元格内容，随首列横向滚动 / 冻结规则移动，
+        热区为「首列左边界起 14px」被视口裁剪后的区间。渲染与命中必须共用。
+        """
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
+        if not col_widths:
+            return None
+        first_x = self._col_x_starts(col_widths)[0]
+        left = max(0.0, first_x)
+        right = min(
+            first_x + min(col_widths[0], 14.0),
+            self.width - self._v_scrollbar_width,
+        )
+        if right <= left:
+            return None
+        return (first_x, left, right)
+
     def _render_expand_carets(self, context: IGraphicsContext) -> None:
-        """首列左侧绘制展开指示三角（点击 x < 14 切换）。"""
+        """首列左侧绘制展开指示三角（点击热区内切换，见 ``_expand_caret_geometry``）。
+
+        与数据行一致裁剪到 body 矩形：可见行范围含 overscan 缓冲，且展开行改变
+        行高后三角可能落在视口外，不裁剪会画到表格下方 / 表头上方。
+        """
         if not self._expandable:
             return
+        geometry = self._expand_caret_geometry()
+        if geometry is None:
+            return
+        first_x, clip_left, clip_right = geometry
+        body = self._body_clip()
         start_row, end_row = self._get_visible_row_range()
         color = theme_manager.current_theme.text_secondary
+        context.save_clip()
+        context.clip_rect(clip_left, body[1], clip_right - clip_left, body[3])
         for row_idx in range(start_row, end_row + 1):
             if row_idx >= self._get_total_row_count():
                 break
@@ -704,10 +734,11 @@ class Table(
             cy = row_y + base_h / 2
             expanded = self._is_row_expanded_at(row_idx)
             if expanded:
-                points = [(4, cy - 2), (12, cy - 2), (8, cy + 3)]
+                points = [(first_x + 4, cy - 2), (first_x + 12, cy - 2), (first_x + 8, cy + 3)]
             else:
-                points = [(4, cy - 3), (4, cy + 3), (12, cy)]
+                points = [(first_x + 4, cy - 3), (first_x + 4, cy + 3), (first_x + 12, cy)]
             context.draw_polygon(points, fill_color=color)
+        context.restore_clip()
 
     def unmount(self):
         """卸载时清理资源"""
