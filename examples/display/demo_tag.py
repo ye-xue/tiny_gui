@@ -30,7 +30,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Tag(text="Warning", color="warning"),
                     SizedBox(width=10),
-                    Tag(text="Error", color="danger"),
+                    Tag(text="Danger", color="danger"),
                     SizedBox(width=10),
                     Tag(text="Info", color="info"),
                 ]

@@ -209,7 +209,7 @@ def create_demo_window():
             Button(text="primary", type="primary"),
             Button(text="success", color="success", variant="solid"),
             Button(text="warning", color="warning", variant="solid"),
-            Button(text="error", color="danger", variant="solid"),
+            Button(text="danger", color="danger", variant="solid"),
             Button(text="info", color="info", variant="solid"),
         ],
         spacing=10,
@@ -219,7 +219,7 @@ def create_demo_window():
             Tag(text="默认", closable=True),
             Tag(text="success", color="success"),
             Tag(text="warning", color="warning"),
-            Tag(text="error", color="danger"),
+            Tag(text="danger", color="danger"),
             Tag(text="info", color="info"),
         ],
         spacing=10,
@@ -308,7 +308,7 @@ def create_demo_window():
                         Divider(),
                         Text(text="语义色（种子驱动）", font_size=16, strong=True),
                         Text(
-                            text="Button / Tag 语义色来自 color_primary / success / warning / error / info 种子；"
+                            text="Button / Tag 语义色来自 color_primary / color_success / color_warning / color_error / color_info 种子；"
                             "紧凑与自定义主题全部重算。",
                             color="secondary",
                             font_size=12,
