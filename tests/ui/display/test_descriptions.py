@@ -2,7 +2,7 @@
 
 import pytest
 
-from tiny_gui.ui import BoxConstraints, Button, Descriptions, DescriptionsItem, Text
+from tiny_gui.ui import BoxConstraints, Button, Descriptions, DescriptionsItem, Row, Text
 from tiny_gui.ui._metrics import descriptions_metrics
 from tiny_gui.ui.enums import ComponentSize, DescriptionsLayout
 
@@ -72,6 +72,15 @@ class TestDescriptionsHeader:
         # 内容在标题下方
         assert d._cell_rects[0][1] > 0
 
+    def test_extra_row_aligned_without_overlap(self):
+        extra = Row(children=[Button(text="编辑"), Button(text="更多")], spacing=8)
+        d = Descriptions(items=_items(1), title="用户信息", extra=extra)
+        d.layout(BoxConstraints(0, 600, 0, 600))
+        # Row 默认 main_axis_size=MAX，不能用其 layout 返回值当自然宽度
+        assert extra.width < 600
+        assert extra.offset_x + extra.width == pytest.approx(600)
+        assert extra.offset_x >= d._title_text.width
+
     def test_title_metric_font(self):
         d = Descriptions(items=_items(1), title="标题", size=ComponentSize.LARGE)
         assert d._title_text.font_size == descriptions_metrics(ComponentSize.LARGE)["title_font_size"]
@@ -105,6 +114,25 @@ class TestDescriptionsColumns:
         d = Descriptions(items=[DescriptionsItem(key="a", label="A", children="1", span=9)])
         d.layout(BoxConstraints(0, 600, 0, 600))
         assert d._cell_rects[0][2] == pytest.approx(600)
+
+    def test_bordered_row_fills_remaining_columns(self):
+        items = [
+            DescriptionsItem(key="a", label="A", children="1"),
+            DescriptionsItem(key="b", label="B", children="2"),
+            DescriptionsItem(key="c", label="C", children="3"),
+        ]
+        d = Descriptions(items=items, bordered=True, column=2)
+        d.layout(BoxConstraints(0, 600, 0, 600))
+        assert len(d._filler_rects) == 1
+        fx, fy, fw, fh = d._filler_rects[0]
+        assert (fx, fw) == (pytest.approx(300), pytest.approx(300))
+        last = d._cell_rects[2]
+        assert (fy, fh) == (last[1], last[3])
+
+    def test_unbordered_no_filler(self):
+        d = Descriptions(items=_items(3), column=2)
+        d.layout(BoxConstraints(0, 600, 0, 600))
+        assert d._filler_rects == []
 
     def test_responsive_column(self, monkeypatch):
         class _Data:
@@ -172,6 +200,30 @@ class TestDescriptionsLayoutModes:
         d = Descriptions(items=_items(2), bordered=True)
         d.layout(BoxConstraints(0, 600, 0, 600))
         assert len(d._bands) == 2
+
+    def test_vertical_band_stops_before_content(self):
+        d = Descriptions(
+            items=[DescriptionsItem(key="a", label="标签", children="内容")],
+            layout="vertical",
+            bordered=True,
+        )
+        d.layout(BoxConstraints(0, 600, 0, 600))
+        content = next(w for w in d._managed if isinstance(w, Text) and w.text == "内容")
+        band = d._bands[0]
+        assert band[1] + band[3] <= content.offset_y
+        assert band[1] + band[3] <= d._cell_rects[0][1] + d._cell_rects[0][3]
+
+    def test_bordered_cells_share_row_height(self):
+        items = [
+            DescriptionsItem(key="a", label="A", children="短"),
+            DescriptionsItem(key="b", label="B", children="第一行\n第二行"),
+        ]
+        d = Descriptions(items=items, bordered=True, column=2)
+        d.layout(BoxConstraints(0, 600, 0, 600))
+        rects = d._cell_rects
+        assert rects[0][3] == rects[1][3] > 38
+        # 标签带与单元格边框保持同高，避免行内边框错位
+        assert d._bands[0][3] == rects[0][3]
 
     def test_unbordered_no_bands(self):
         d = Descriptions(items=_items(2))

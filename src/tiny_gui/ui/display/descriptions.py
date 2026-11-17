@@ -138,6 +138,7 @@ class Descriptions(Component):
         self._cells: List[Dict[str, Any]] = []
         self._bands: List[Tuple[float, float, float, float, str]] = []
         self._cell_rects: List[Tuple[float, float, float, float]] = []
+        self._filler_rects: List[Tuple[float, float, float, float]] = []
 
         self.bordered = bordered
         self.layout_mode = self.convert_enum(layout, DescriptionsLayout)
@@ -411,21 +412,29 @@ class Descriptions(Component):
 
         self._bands = []
         self._cell_rects = []
+        self._filler_rects = []
         items_by_key = {cell["item"].key: cell for cell in self._cells}
 
         y = 0.0
         # ---- 标题 / extra ----
         header_h = 0.0
         title_w = 0.0
+        header_gap = float(t.spacing_sm)
         extra_w = 0.0
         extra_h = 0.0
-        if self._title_text is not None:
-            title_w, title_h = self._title_text.layout(BoxConstraints(0, avail, 0, float("inf")))
-            header_h = max(header_h, title_h)
         if self._extra is not None:
-            extra_w, extra_h = self._extra.layout(BoxConstraints(0, avail, 0, float("inf")))
-            extra_w = min(extra_w, avail)
+            # Row 等容器默认 main_axis_size=MAX，宽松约束下会返回整行宽度；
+            # 按首选宽度测量，才能右对齐落位而不压住左侧标题。
+            pref_w = float(self._extra.get_preferred_size()[0])
+            extra_w = min(pref_w, avail) if pref_w > 0 else avail
+            _, extra_h = self._extra.layout(BoxConstraints(0, extra_w, 0, float("inf")))
             header_h = max(header_h, extra_h)
+        if self._title_text is not None:
+            title_avail = avail
+            if self._extra is not None:
+                title_avail = max(1.0, avail - extra_w - header_gap)
+            title_w, title_h = self._title_text.layout(BoxConstraints(0, title_avail, 0, float("inf")))
+            header_h = max(header_h, title_h)
         if header_h > 0:
             if self._title_text is not None:
                 self._title_text.set_bounds_internal(0, y, title_w, self._title_text.height)
@@ -461,7 +470,8 @@ class Descriptions(Component):
             row_y = y
             row_h = 0.0
             placed: List[Tuple[Component, float, float, float, float]] = []
-            bar_parts: List[Tuple[float, float, float, float, str]] = []
+            row_cells: List[Tuple[float, float]] = []
+            row_bands: List[Tuple[float, float, float, str]] = []
             for item, col_start, span in row:
                 cell = items_by_key[item.key]
                 cell_x = col_start * col_w
@@ -493,9 +503,7 @@ class Descriptions(Component):
                             (content, cell_x + content_x, row_y + pad_v, content_avail, content_h)
                         )
                     if self.bordered:
-                        bar_parts.append(
-                            (cell_x, row_y, pad_h + label_w + 8.0, cell_h, "fill_secondary")
-                        )
+                        row_bands.append((cell_x, pad_h + label_w + 8.0, 0.0, "fill_secondary"))
                 else:
                     inner_w = max(1.0, cell_w - 2 * pad_h)
                     label_h = 0.0
@@ -518,18 +526,28 @@ class Descriptions(Component):
                                 content_h,
                             )
                         )
-                    if self.bordered:
-                        bar_parts.append(
-                            (cell_x, row_y, cell_w, pad_v + label_h + pad_v, "fill_secondary")
+                    if self.bordered and label is not None:
+                        # 标签带只覆盖标签区，下边界停在内容起始位置，避免压住内容文字
+                        row_bands.append(
+                            (cell_x, cell_w, pad_v + label_h + gap, "fill_secondary")
                         )
 
                 row_h = max(row_h, cell_h)
-                self._cell_rects.append((cell_x, row_y, cell_w, cell_h))
+                row_cells.append((cell_x, cell_w))
 
             # 行高统一：所有单元以行高为准重新落位（内容顶对齐）
             for widget, wx, wy, ww, wh in placed:
                 widget.set_bounds_internal(wx, wy, ww, wh)
-            self._bands.extend(bar_parts)
+            for cell_x, cell_w in row_cells:
+                self._cell_rects.append((cell_x, row_y, cell_w, row_h))
+            for band_x, band_w, band_h, token in row_bands:
+                self._bands.append((band_x, row_y, band_w, band_h if band_h > 0 else row_h, token))
+            if self.bordered:
+                # 行不满时补齐空单元格，保持表格外框闭合（对齐 AntD bordered）
+                used_cols = sum(span for _item, _col_start, span in row)
+                if used_cols < cols:
+                    filler_x = used_cols * col_w
+                    self._filler_rects.append((filler_x, row_y, avail - filler_x, row_h))
             y = row_y + row_h
             if row_index < len(rows) - 1:
                 y += row_gap
@@ -543,7 +561,7 @@ class Descriptions(Component):
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
         if self.bordered:
-            for x, y, w, h in self._cell_rects:
+            for x, y, w, h in (*self._cell_rects, *self._filler_rects):
                 context.draw_rectangle(
                     Rect(x, y, w, h),
                     fill_color=t.bg_container,
