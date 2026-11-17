@@ -155,9 +155,9 @@ class TestTimePickerPanel:
         runner.click(int(x) + 5, int(y) + 5)
         assert picker.value == "11:00:30"
         assert _wait_until(
-            runner, lambda: abs(column._list.scroll_offset - 11 * 28) < 0.5
+            runner, lambda: abs(column._list.scroll_offset - 11 * 28) < 1e-6
         )
-        assert column._rows[11].offset_y == 0
+        assert column._rows[11].offset_y == pytest.approx(0, abs=1e-6)
 
     def test_click_period_converts_12h(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="01:00:00", format="hh:mm:ss A")

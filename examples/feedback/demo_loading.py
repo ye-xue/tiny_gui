@@ -460,7 +460,7 @@ def create_demo_window():
                         on_click=lambda e: show_loading_briefly("加载中…"),
                     ),
                     SizedBox(width=10),
-                    Button(type='primary', variant='filled', text="show 无文本（阻塞 1.5s）", on_click=show_loading_briefly),
+                    Button(type='primary', variant='filled', text="show 无文本（阻塞 1.5s）", on_click=lambda e: show_loading_briefly()),
                     SizedBox(width=10),
                     Button(text="hide", on_click=hide_loading),
                 ]
