@@ -258,7 +258,7 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="5  四个方向", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="通过 placement 控制弹出方向，默认 click 触发", color="info", font_size=12),
+            Text(text="通过 placement 控制弹出方向，默认 hover 触发", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -294,7 +294,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="6  悬停触发 vs 点击触发", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="trigger=HOVER 悬停显示；trigger=CLICK（默认）点击切换显示", color="info", font_size=12),
+            Text(text="trigger=HOVER（默认）悬停显示；trigger=CLICK 点击切换显示", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -315,6 +315,7 @@ def create_demo_window():
                     Popover(
                         title="点击提示",
                         content="点击按钮切换气泡的显示和隐藏",
+                        trigger=TriggerMode.CLICK,
                         child=Button(text="点击我", type="primary"),
                     ),
                 ]
@@ -360,6 +361,7 @@ def create_demo_window():
                             spacing=6,
                             cross_axis_align="start",
                         ),
+                        trigger=TriggerMode.CLICK,
                         child=Button(text="点击查看组件内容"),
                     ),
                     SizedBox(width=20),
