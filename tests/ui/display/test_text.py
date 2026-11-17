@@ -298,6 +298,36 @@ class TestWrapText:
                 assert w <= 50, f"行 '{line}' 宽度 {w} 超出 50"
         assert len(lines) > 1, "超长单词应被拆分为多行"
 
+    def test_wrap_long_word_after_space_no_duplicate(self):
+        """回归：空格后的超长词换行不得把已输出行再次拼接（demo_text §11 重复行）"""
+        text = (
+            "这是一段用于演示行高控制的多行文本。通过 line_height 显式指定行高，"
+            "可以让多行正文的节奏保持一致，便于与相邻组件对齐。"
+        )
+        t = Text(text=text, wrap=True)
+        mock_renderer = MagicMock()
+
+        def fake_measure(s, font):
+            w = sum(14 if "\u4e00" <= ch <= "\u9fff" else 8 for ch in s)
+            return (w, 16)
+
+        mock_renderer.measure_text = fake_measure
+        spans = []
+        lines = t._wrap_text_with_renderer(mock_renderer, text, 360, spans)
+
+        assert len(spans) == len(lines)
+        # 每行都是原文按序出现的连续子串（不得重复上一行内容）
+        cursor = 0
+        for line in lines:
+            if line:
+                idx = text.find(line, cursor)
+                assert idx >= cursor, f"行 {line!r} 未按序匹配原文"
+                cursor = idx + len(line)
+        # 行内容与记录的原文区间一致
+        for (start, end), line in zip(spans, lines):
+            assert text[start:end] == line
+        assert spans[-1][1] == len(text)
+
 
 class FakeMeasureContext:
     """模拟渲染器测量上下文：measure_text_cumulative 返回值可配置"""
@@ -352,7 +382,7 @@ class TestCursorPosWithEmoji:
 
     def _make_text(self):
         t = Text(text=self.TEXT, font_size=14)
-        t.layout(BoxConstraints(0, 1000, 0, 1000))  # 初始化 _lines / _line_prefix_sums
+        t.layout(BoxConstraints(0, 1000, 0, 1000))  # 初始化 _lines / _line_spans
         return t
 
     def _attach(self, t, cumulative_fn):
@@ -477,3 +507,38 @@ class TestTextEllipsis:
         t.ellipsis = False
         assert t.ellipsis is False
         assert t._measured_size is None
+
+    def test_selection_maps_to_source_text(self, headless_runner):
+        """省略号行：点击 "…" 区域映射到原文行末，拖选复制原文全文而非可见前缀"""
+        t = self._layout_text(headless_runner, self.LONG_TEXT, 100, ellipsis=True)
+        assert t.is_truncated is True
+        assert t._lines[0].endswith("…")
+        assert t._line_spans == [(0, len(self.LONG_TEXT))]
+        assert t._line_visible_lens[0] == len(t._lines[0]) - 1
+
+        end = t._get_cursor_pos_from_xy(10_000, 5)
+        assert end == len(self.LONG_TEXT)
+        t.selection_start = 0
+        t.selection_end = end
+        assert t.has_selection() is True
+        assert self.LONG_TEXT[0:end] == self.LONG_TEXT
+
+        # 选区覆盖隐藏部分时高亮延伸到 "…"（含可见前缀与省略号）
+        rects = t._ensure_selection_rects(renderer=None)
+        assert len(rects) == 1
+        assert rects[0][2] > 0
+
+
+class TestTextSelectionMapping:
+    """选区索引 = 原文索引（多行/换行符/截断行统一映射）"""
+
+    def test_multiline_line_start_uses_source_index(self, headless_runner):
+        t = Text(text="ab\ncd")
+        window = Window(title="T", width=200, height=100, child=Row(children=[t]))
+        runner = headless_runner(window)
+        runner.pump_frame()
+
+        assert t._line_spans == [(0, 2), (3, 5)]
+        assert t._line_visible_lens == [2, 2]
+        # 第二行行首对应原文索引 3（"\n" 之后）
+        assert t._get_cursor_pos_from_xy(0, t._line_height_at(0) + 1) == 3

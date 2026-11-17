@@ -1184,8 +1184,6 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 comp._layout_cache_key = None
             if hasattr(comp, "_lines"):
                 comp._lines = []
-            if hasattr(comp, "_line_prefix_sums"):
-                comp._line_prefix_sums = [0]
             if hasattr(comp, "_line_heights"):
                 comp._line_heights = []
             if hasattr(comp, "_selection_rects"):

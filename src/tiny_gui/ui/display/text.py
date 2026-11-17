@@ -75,7 +75,8 @@ class Text(Component):
     _ellipsis: bool
     _measured_size: Optional[Tuple[float, float]]
     _lines: List[str]
-    _line_prefix_sums: List[int]
+    _line_spans: List[Tuple[int, int]]
+    _line_visible_lens: List[int]
     _line_heights: List[float]
     _selection_rects: Optional[List[Tuple[float, float, float, float]]]
     _is_truncated: bool
@@ -92,7 +93,8 @@ class Text(Component):
         self._size = converted
         self._measured_size = None
         self._lines = []
-        self._line_prefix_sums = [0]
+        self._line_spans = []
+        self._line_visible_lens = []
         self.request_layout()
 
     @property
@@ -107,7 +109,8 @@ class Text(Component):
         # ✅ 清除测量缓存和分行缓存，确保下次重新测量
         self._measured_size = None
         self._lines = []
-        self._line_prefix_sums = [0]
+        self._line_spans = []
+        self._line_visible_lens = []
         self.request_layout()  # ← 已包含 request_repaint()
 
     @property
@@ -121,7 +124,8 @@ class Text(Component):
         self._font_size = value
         self._measured_size = None
         self._lines = []
-        self._line_prefix_sums = [0]
+        self._line_spans = []
+        self._line_visible_lens = []
         self.request_layout()
 
     @property
@@ -147,7 +151,8 @@ class Text(Component):
         self._ellipsis = value
         self._measured_size = None
         self._lines = []
-        self._line_prefix_sums = [0]
+        self._line_spans = []
+        self._line_visible_lens = []
         self.request_layout()
 
     @property
@@ -244,7 +249,8 @@ class Text(Component):
         self._color = None
         self._color_token = None
         self._lines = []
-        self._line_prefix_sums = [0]
+        self._line_spans = []  # 每行在原文中的 [start, end) 区间（选区/复制的唯一映射）
+        self._line_visible_lens = []  # 每行实际显示的原文前缀长度（截断行不含 "…"）
         self._line_heights = []  # 布局阶段缓存的行高（render 只读缓存）
         self._selection_rects = None  # 选择高亮矩形缓存（选择/布局变更时失效）
         self._is_truncated = False
@@ -331,9 +337,11 @@ class Text(Component):
 
                     # 如果需要换行且有宽度限制，进行分行处理
                     if self.wrap and max_content_width != float("inf"):
-                        # 使用渲染器的 measure_text 进行分行
-                        self._lines = self._wrap_text_with_renderer(renderer, text_str, max_content_width)
-                        self._update_line_prefix_sums()
+                        # 使用渲染器的 measure_text 进行分行（同时记录每行原文区间）
+                        spans: List[Tuple[int, int]] = []
+                        self._lines = self._wrap_text_with_renderer(renderer, text_str, max_content_width, spans)
+                        self._line_spans = spans
+                        self._line_visible_lens = [len(line) for line in self._lines]
 
                         # 测量每一行：宽度取最大值，高度逐行缓存（render 只读缓存）
                         font = self._get_font()
@@ -350,7 +358,7 @@ class Text(Component):
                         measured_width = max_line_width + padding_x * 2
                         measured_height = sum(line_heights) + padding_y * 2
                     else:
-                        self._lines = text_str.split("\n")
+                        self._set_plain_lines(text_str)
                         if self.ellipsis and max_content_width != float("inf"):
                             font = self._get_font()
                             for i, line in enumerate(self._lines):
@@ -359,8 +367,8 @@ class Text(Component):
                                 truncated_line = self._truncate_line(renderer, line, max_content_width, font)
                                 if truncated_line != line:
                                     self._lines[i] = truncated_line
+                                    self._line_visible_lens[i] = len(truncated_line) - 1
                                     self._is_truncated = True
-                        self._update_line_prefix_sums()
                         font = self._get_font()
                         max_line_width = 0.0
                         line_heights = []
@@ -380,14 +388,12 @@ class Text(Component):
                     # 如果测量失败，使用估算值作为回退
                     logger.warning("Text 文本测量失败，回退到估算值: %s", e, exc_info=True)
                     measured_width, measured_height = self._get_estimated_size()
-                    self._lines = text_str.split("\n")
-                    self._update_line_prefix_sums()
+                    self._set_plain_lines(text_str)
                     self._line_heights = [float(self.effective_font_size + 8)] * len(self._lines)
             else:
                 # 没有窗口或渲染器，使用估算值
                 measured_width, measured_height = self._get_estimated_size()
-                self._lines = text_str.split("\n")
-                self._update_line_prefix_sums()
+                self._set_plain_lines(text_str)
                 self._line_heights = [float(self.effective_font_size + 8)] * len(self._lines)
 
         # 显式 line_height：统一各行高度并覆盖测量总高（多行节奏可控，主题配对令牌见 line_height_base 等）
@@ -427,6 +433,7 @@ class Text(Component):
         """构建/读取选择高亮矩形缓存（x, y, width, height）
 
         几何在布局完成/选择变更后构建一次，render 只读取缓存、不再调用测量。
+        选区索引是原文索引；省略号截断行的隐藏部分折叠到 "…" 上高亮。
         """
         if self._selection_rects is not None:
             return self._selection_rects
@@ -447,25 +454,28 @@ class Text(Component):
 
         rects: List[Tuple[float, float, float, float]] = []
         try:
-            char_index = 0
             current_y = 0.0
             for line_idx, line in enumerate(self._lines):
                 line_height = self._line_height_at(line_idx)
-                line_start_idx = char_index
-                line_end_idx = char_index + len(line)
-                if line and start < line_end_idx and end > line_start_idx:
-                    sel_start_in_line = max(0, start - line_start_idx)
-                    sel_end_in_line = min(len(line), end - line_start_idx)
-                    prefix_start = line[:sel_start_in_line]
-                    prefix_end = line[:sel_end_in_line]
+                line_start, line_end = self._line_spans[line_idx]
+                visible_len = self._line_visible_lens[line_idx]
+                ov_start = max(start, line_start)
+                ov_end = min(end, line_end)
+                if line and ov_end > ov_start:
+                    disp_start = max(0, min(visible_len, ov_start - line_start))
+                    disp_end = max(0, min(visible_len, ov_end - line_start))
                     if renderer is not None:
-                        sel_start_x = float(renderer.measure_text(prefix_start, font)[0]) if prefix_start else 0.0
-                        sel_end_x = float(renderer.measure_text(prefix_end, font)[0]) if prefix_end else 0.0
+                        sel_start_x = float(renderer.measure_text(line[:disp_start], font)[0]) if disp_start else 0.0
+                        sel_end_x = float(renderer.measure_text(line[:disp_end], font)[0]) if disp_end else 0.0
+                        covers_hidden = ov_end - line_start > visible_len
+                        if covers_hidden:
+                            sel_end_x = float(renderer.measure_text(line, font)[0])
                     else:
-                        sel_start_x = estimate_text_width(prefix_start, self.effective_font_size) if prefix_start else 0.0
-                        sel_end_x = estimate_text_width(prefix_end, self.effective_font_size) if prefix_end else 0.0
+                        sel_start_x = estimate_text_width(line[:disp_start], self.effective_font_size) if disp_start else 0.0
+                        sel_end_x = estimate_text_width(line[:disp_end], self.effective_font_size) if disp_end else 0.0
+                        if ov_end - line_start > visible_len:
+                            sel_end_x = estimate_text_width(line, self.effective_font_size)
                     rects.append((sel_start_x, current_y, sel_end_x - sel_start_x, line_height))
-                char_index = line_end_idx
                 current_y += line_height
         finally:
             if own_context:
@@ -520,7 +530,13 @@ class Text(Component):
             return ellipsis
         return line[:lo] + ellipsis
 
-    def _wrap_text_with_renderer(self, renderer, text_str: str, max_width: float) -> list:
+    def _wrap_text_with_renderer(
+        self,
+        renderer,
+        text_str: str,
+        max_width: float,
+        spans: Optional[List[Tuple[int, int]]] = None,
+    ) -> list:
         """
         使用渲染器的 measure_text 进行文本分行
 
@@ -528,15 +544,24 @@ class Text(Component):
             renderer: 渲染器对象（需要有 measure_text 方法）
             text_str: 原始文本
             max_width: 最大宽度（逻辑像素）
+            spans: 可选输出列表，按行追加该行在原文中的 [start, end) 区间
 
         Returns:
-            分行后的文本列表
+            分行后的文本列表（每行是原文的连续子串，换行处丢弃分隔空格）
         """
         if not self.wrap:
-            return text_str.split("\n")
+            plain_lines = text_str.split("\n")
+            if spans is not None:
+                offset = 0
+                for line in plain_lines:
+                    spans.append((offset, offset + len(line)))
+                    offset += len(line) + 1
+            return plain_lines
 
         font = self._get_font()
-        all_lines = []
+        all_lines: List[str] = []
+        line_spans: List[Tuple[int, int]] = []
+        para_offset = 0
 
         # 首先按换行符分割成段落
         paragraphs = text_str.split("\n")
@@ -546,10 +571,9 @@ class Text(Component):
             if not paragraph:
                 # 空行（连续的\n）
                 all_lines.append("")
+                line_spans.append((para_offset, para_offset))
+                para_offset += 1
                 continue
-
-            lines = []
-            current_line = ""
 
             # 修复数字/字母被拆分的问题：按自然断点分割
             if " " in paragraph:
@@ -562,42 +586,73 @@ class Text(Component):
                 # 纯英文/数字，保持完整不换行
                 words = [paragraph]
 
+            # 每个词在段落内的起始索引（split(" ") 产生的词之间相隔一个空格）
+            word_starts: List[int] = []
+            pos = 0
             for word in words:
+                word_starts.append(pos)
+                pos += len(word) + 1
+
+            current_line = ""
+            current_start = 0
+
+            for word, word_start in zip(words, word_starts):
                 # 测试当前行加上这个词的宽度
                 test_line = current_line + (" " if current_line and " " in paragraph else "") + word
                 test_width, _ = renderer.measure_text(test_line, font)
 
                 if test_width <= max_width:
                     # 可以放入当前行
+                    if not current_line:
+                        current_start = word_start
                     current_line = test_line
-                else:
-                    # 需要换行
-                    if current_line:
-                        lines.append(current_line)
+                    continue
 
-                    # 如果单个词就超过最大宽度，强制按字符截断
-                    word_width, _ = renderer.measure_text(word, font)
-                    if word_width > max_width:
-                        # 逐字符拆分，确保每行不超出 max_width
-                        for ch in word:
-                            ch_test_line = current_line + ch
-                            ch_test_width, _ = renderer.measure_text(ch_test_line, font)
-                            if ch_test_width <= max_width:
-                                current_line = ch_test_line
-                            else:
-                                if current_line:
-                                    lines.append(current_line)
-                                current_line = ch
-                    else:
-                        current_line = word
+                # 需要换行：先输出（已排满的）当前行，再从头处理这个词
+                if current_line:
+                    line_spans.append((para_offset + current_start, para_offset + current_start + len(current_line)))
+                    all_lines.append(current_line)
+                    current_line = ""
+
+                if not word:
+                    continue
+
+                # 如果单个词就超过最大宽度，强制按字符截断
+                word_width, _ = renderer.measure_text(word, font)
+                if word_width > max_width:
+                    # 逐字符拆分，确保每行不超出 max_width
+                    current_start = word_start
+                    for ci, ch in enumerate(word):
+                        ch_test_line = current_line + ch
+                        ch_test_width, _ = renderer.measure_text(ch_test_line, font)
+                        if ch_test_width <= max_width:
+                            current_line = ch_test_line
+                        else:
+                            if current_line:
+                                line_spans.append(
+                                    (para_offset + current_start, para_offset + current_start + len(current_line))
+                                )
+                                all_lines.append(current_line)
+                            current_line = ch
+                            current_start = word_start + ci
+                else:
+                    current_line = word
+                    current_start = word_start
 
             # 添加最后一行
             if current_line:
-                lines.append(current_line)
+                line_spans.append((para_offset + current_start, para_offset + current_start + len(current_line)))
+                all_lines.append(current_line)
 
-            all_lines.extend(lines)
+            para_offset += len(paragraph) + 1
 
-        return all_lines if all_lines else [text_str]
+        if not all_lines:
+            all_lines = [text_str]
+            line_spans = [(0, len(text_str))]
+
+        if spans is not None:
+            spans.extend(line_spans)
+        return all_lines
 
     def get_preferred_size(self) -> Tuple[float, float]:
         """
@@ -626,11 +681,16 @@ class Text(Component):
 
         return (float(width), float(height))
 
-    def _update_line_prefix_sums(self):
-        prefix_sums = [0]
+    def _set_plain_lines(self, text_str: str):
+        """按 \\n 分行（不做宽度换行/截断），同步每行原文区间与可见长度"""
+        self._lines = text_str.split("\n")
+        line_spans: List[Tuple[int, int]] = []
+        offset = 0
         for line in self._lines:
-            prefix_sums.append(prefix_sums[-1] + len(line))
-        self._line_prefix_sums = prefix_sums
+            line_spans.append((offset, offset + len(line)))
+            offset += len(line) + 1
+        self._line_spans = line_spans
+        self._line_visible_lens = [len(line) for line in self._lines]
 
     def _get_text(self) -> str:
         """获取实际文本字符串"""
@@ -650,88 +710,66 @@ class Text(Component):
         )
 
     def _get_cursor_pos_from_xy(self, x: float, y: float) -> int:
-        """
-        根据 x, y 坐标计算光标位置（支持多行，对齐到字形簇边界）
+        """根据 x, y 坐标计算光标位置（支持多行，对齐到字形簇边界）
+
+        返回值是原文索引；命中省略号截断行的隐藏区域（"…" 及其右侧）时
+        映射到该行原文末尾，保证拖选可以覆盖被截断的完整文本。
 
         Args:
             x: X坐标（相对于组件）
             y: Y坐标（相对于组件）
 
         Returns:
-            光标位置（字符索引，对齐到簇边界）
+            光标位置（原文字符索引，对齐到簇边界）
         """
         text_str = self._get_text()
 
         # 如果没有文本，返回 0
         if not text_str or not self._lines:
             return 0
+        if not self._line_spans:
+            self._set_plain_lines(text_str)
 
-        padding_x = 0
         padding_y = 0
 
-        with self.measure_context() as mctx:
-            if mctx is None:
-                # 降级方案：使用固定宽度估算
-                char_width = 10
-                line_height = self.effective_font_size + 8
-                line_idx = max(0, min(len(self._lines) - 1, int((y - padding_y) / line_height)))
-                click_offset = x - padding_x
-                pos_in_line = max(0, min(len(self._lines[line_idx]), click_offset // char_width))
-
-                # 计算全局字符索引
-                global_pos = sum(len(line) for line in self._lines[:line_idx]) + pos_in_line
-            else:
-                root_window = self.get_root_window()
-                if root_window is None:
-                    return -1
-                renderer = root_window.renderer
-
-                # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
-                font = Font(size=self.effective_font_size, weight=700 if self.strong else 400)
-
-                # 确定点击的是哪一行
-                line_height = 0
-                current_y = padding_y
+        # 命中行：行高与 render 同源（布局缓存）
+        clicked_line_idx = len(self._lines) - 1
+        current_y = float(padding_y)
+        for i in range(len(self._lines)):
+            h = self._line_height_at(i)
+            if current_y <= y < current_y + h:
+                clicked_line_idx = i
+                break
+            current_y += h
+        else:
+            if y < padding_y:
                 clicked_line_idx = 0
 
-                # 如果鼠标在组件上方，选中文本开头
-                if y < padding_y:
-                    return 0
+        line = self._lines[clicked_line_idx]
+        line_start, line_end = self._line_spans[clicked_line_idx]
+        visible_len = self._line_visible_lens[clicked_line_idx]
+        click_offset = x
 
-                for i, line in enumerate(self._lines):
-                    if line:  # 非空行
-                        _, h = renderer.measure_text(line, font)
-                        line_height = h
-                    else:  # 空行，使用默认行高
-                        line_height = self.effective_font_size + 8
-
-                    if current_y <= y < current_y + line_height:
-                        clicked_line_idx = i
-                        break
-                    current_y += line_height
+        if not line or click_offset <= 0:
+            global_pos = line_start
+        else:
+            pos_in_line = visible_len
+            with self.measure_context() as mctx:
+                if mctx is None:
+                    # 降级方案：使用固定宽度估算
+                    char_width = 10
+                    pos_in_line = min(int(click_offset // char_width), visible_len)
                 else:
-                    # 如果 y 超出所有行，使用最后一行
-                    clicked_line_idx = len(self._lines) - 1
-
-                # 在选中的行中确定字符位置
-                clicked_line = self._lines[clicked_line_idx]
-                click_offset = x - padding_x
-
-                # 如果点击位置在文本开始之前
-                if click_offset <= 0:
-                    # 返回该行的第一个字符的全局索引
-                    global_pos = self._line_prefix_sums[clicked_line_idx]
-                else:
+                    font = self._get_font()
                     # ✅ 复用外层 measure_context，O(n) 替代 O(n²)
-                    widths = mctx.measure_text_cumulative(clicked_line, font)
+                    widths = mctx.measure_text_cumulative(line, font)
                     if not widths:
-                        widths = [0.0] * (len(clicked_line) + 1)
-                    global_pos = self._line_prefix_sums[clicked_line_idx + 1]
+                        widths = [0.0] * (len(line) + 1)
                     max_width_idx = len(widths) - 1
-                    for i in range(len(clicked_line) + 1):
+                    for i in range(min(len(line), visible_len) + 1):
                         # 防御：测量实现返回簇级宽度（短于字符数）时钳制索引，避免越界
                         width = widths[i] if i < len(widths) else widths[max_width_idx]
-                        if i + 1 < len(clicked_line):
+                        if i + 1 < len(line):
                             next_width = widths[i + 1] if i + 1 < len(widths) else widths[max_width_idx]
                         else:
                             next_width = width + 10
@@ -739,15 +777,13 @@ class Text(Component):
                         char_mid = (width + next_width) / 2
 
                         if click_offset < width:
-                            global_pos = self._line_prefix_sums[clicked_line_idx] + i
+                            pos_in_line = i
                             break
 
                         if click_offset <= next_width:
-                            if click_offset < char_mid:
-                                global_pos = self._line_prefix_sums[clicked_line_idx] + i
-                            else:
-                                global_pos = self._line_prefix_sums[clicked_line_idx] + i + 1
+                            pos_in_line = i if click_offset < char_mid else i + 1
                             break
+            global_pos = line_end if pos_in_line >= visible_len else line_start + pos_in_line
 
         # ✅ 将光标位置对齐到字形簇边界，避免落在 emoji 序列中间
         boundaries = get_cluster_boundaries(text_str)
@@ -942,49 +978,33 @@ class Text(Component):
             self.request_repaint()
 
     def _select_word_at(self, pos: int):
-        """
-        选中光标位置的单词或行
+        """选中光标位置的单词或行（选区索引为原文索引）
 
         Args:
-            pos: 字符位置索引
+            pos: 原文字符位置索引
         """
         text_str = self._get_text()
         if not text_str or pos < 0 or pos > len(text_str):
             return
 
-        # ✅ 如果 _lines 还未初始化，先按换行符分割
-        if not self._lines:
-            self._lines = text_str.split("\n")
+        if not self._line_spans:
+            self._set_plain_lines(text_str)
 
-        # ✅ 多行文本：先确定点击的是哪一行
-        # 计算 pos 所在的行
-        char_index = 0
-        clicked_line_idx = 0
-        clicked_line_start = 0
-        clicked_line_end = 0
-
-        for line_idx, line in enumerate(self._lines):
-            line_len = len(line) + 1  # +1 是因为有换行符
-            if char_index <= pos < char_index + line_len:
+        # 定位 pos 所在的行区间
+        clicked_line_idx = len(self._line_spans) - 1
+        for line_idx, (span_start, span_end) in enumerate(self._line_spans):
+            if span_start <= pos <= span_end:
                 clicked_line_idx = line_idx
-                clicked_line_start = char_index
-                clicked_line_end = char_index + len(line)
                 break
-            char_index += line_len
-        else:
-            # 如果没有找到，说明pos在最后一行之后
-            clicked_line_idx = len(self._lines) - 1
-            clicked_line_start = char_index - len(self._lines[-1]) - 1
-            clicked_line_end = char_index - 1
 
-        # 在该行内查找单词边界
-        line_text = self._lines[clicked_line_idx]
-        pos_in_line = pos - clicked_line_start
+        line_start, line_end = self._line_spans[clicked_line_idx]
+        line_text = text_str[line_start:line_end]
+        pos_in_line = pos - line_start
 
         # 如果点击位置超出该行长度，选中整行
         if pos_in_line >= len(line_text):
-            self.selection_start = clicked_line_start
-            self.selection_end = clicked_line_end
+            self.selection_start = line_start
+            self.selection_end = line_end
             self.request_repaint()
             return
 
@@ -998,10 +1018,10 @@ class Text(Component):
         while end < len(line_text) and not line_text[end].isspace() and line_text[end] not in ".,;:!?()[]{}":
             end += 1
 
-        # 设置选择范围（转换为全局索引，并对齐到簇边界）
+        # 设置选择范围（原文索引，并对齐到簇边界）
         boundaries = get_cluster_boundaries(text_str)
-        self.selection_start = snap_to_cluster_boundary(clicked_line_start + start, boundaries)
-        self.selection_end = snap_to_cluster_boundary(clicked_line_start + end, boundaries)
+        self.selection_start = snap_to_cluster_boundary(line_start + start, boundaries)
+        self.selection_end = snap_to_cluster_boundary(line_start + end, boundaries)
         self.request_repaint()
 
     def render(self, context: IGraphicsContext):
