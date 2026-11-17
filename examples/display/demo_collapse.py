@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Collapse 折叠面板组件完整功能演示
-展示基础折叠、手风琴模式、禁用面板等效果
+展示基础折叠、手风琴模式、禁用面板、自定义展开图标等效果
 """
 
 from tiny_gui.ui import Collapse, CollapseItem, Column, ListView, SizedBox, Text, Window
@@ -13,7 +13,7 @@ def create_demo_window():
         children=[
             Text(text="Collapse 折叠面板组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示基础折叠、手风琴模式、禁用面板等效果", color="info", font_size=14),
+            Text(text="展示基础折叠、手风琴模式、禁用面板、自定义展开图标等效果", color="info", font_size=14),
             SizedBox(height=30),
             Text(text="1  基础折叠面板", font_size=18, strong=True),
             SizedBox(height=10),
@@ -52,6 +52,19 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
+            Text(text="4  自定义展开图标（expand_icon）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="expand_icon 接收回调 fn(expanded) -> 组件，替换默认箭头", color="info", font_size=12),
+            SizedBox(height=15),
+            Collapse(
+                active_key=["a"],
+                expand_icon=lambda expanded: Text(text="-" if expanded else "+", color="primary"),
+                items=[
+                    CollapseItem("自定义展开图标", "a", children=Text(text="当前是展开状态")),
+                    CollapseItem("第二个面板", "b", children=Text(text="面板内容")),
+                ],
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -76,6 +89,7 @@ if __name__ == "__main__":
     print("  1. 基础折叠面板 - 多面板同时展开")
     print("  2. 手风琴模式 - 同时只展开一个")
     print("  3. 禁用面板 - 不可操作的面板")
+    print("  4. 自定义展开图标 - expand_icon 回调")
     print()
     print("=" * 70)
     print()

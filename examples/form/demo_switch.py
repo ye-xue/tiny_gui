@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Switch 开关组件完整功能演示
-展示开关切换、标签、禁用、尺寸等效果
+展示开关切换、标签、禁用、加载、尺寸等效果
 """
 
 from tiny_gui.ui import Column, ComponentSize, ListView, Row, SizedBox, Switch, Text, Window
@@ -13,7 +13,7 @@ def create_demo_window():
         children=[
             Text(text="Switch 开关组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示开关切换、标签、禁用、尺寸等效果", color="info", font_size=14),
+            Text(text="展示开关切换、标签、禁用、加载、尺寸等效果", color="info", font_size=14),
             SizedBox(height=30),
             Text(text="1  基础开关", font_size=18, strong=True),
             SizedBox(height=10),
@@ -81,7 +81,32 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="5  不同尺寸（size 参数）", font_size=18, strong=True),
+            Text(text="5  加载状态（loading）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="loading=True 显示加载指示并禁止切换", color="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Row(
+                        children=[
+                            Switch(checked=True, loading=True),
+                            SizedBox(width=15),
+                            Text(text="加载中（开启）", font_size=12),
+                        ]
+                    ),
+                    SizedBox(height=15),
+                    Row(
+                        children=[
+                            Switch(checked=False, loading=True),
+                            SizedBox(width=15),
+                            Text(text="加载中（关闭）", font_size=12),
+                        ]
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+            Text(text="6  不同尺寸（size 参数）", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="size 三档尺寸由主题 token 驱动（switch_width/height/thumb_size）；具体值优先于 size", color="info", font_size=12),
             SizedBox(height=15),
@@ -148,7 +173,8 @@ if __name__ == "__main__":
     print("  2. 带标签的开关")
     print("  3. 带文字标签的开关")
     print("  4. 禁用状态")
-    print("  5. 不同尺寸")
+    print("  5. 加载状态 - loading 时禁止切换")
+    print("  6. 不同尺寸")
     print()
     print("=" * 70)
     print()

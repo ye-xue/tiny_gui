@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 加载动画组件完整功能演示
-展示 Spin、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸，
-以及 window.loading 窗口级 Loading 服务（引用计数 / 整窗遮罩）等效果
+展示 Spin、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸、
+tip / delay 提示，以及 window.loading 窗口级 Loading 服务（引用计数 / 整窗遮罩）等效果
 """
 
 from tiny_gui import create_memo, create_signal
@@ -434,7 +434,19 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="8  窗口 Loading 服务（window.loading，默认阻塞）", font_size=18, strong=True),
+            Text(text="8  Spin tip 与延迟显示（delay）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="tip 在指示器旁显示提示文字；delay 秒数内先不显示，避免快速加载闪烁", color="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Spin(tip="加载中..."),
+                    SizedBox(width=24),
+                    Spin(tip="延迟 2 秒后显示", delay=2.0),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="9  窗口 Loading 服务（window.loading，默认阻塞）", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="服务是窗口级 facade：引用计数，多次 show 需同样次数 hide；默认阻塞交互（遮罩拦截鼠标/焦点），blocking=False 可放行", color="info", font_size=12),
             SizedBox(height=8),
@@ -495,7 +507,8 @@ if __name__ == "__main__":
     print("  5. 响应式切换 loading 状态")
     print("  6. 不同加载指示器 - Spin / SimpleLoading / DotLoading")
     print("  7. SimpleLoading & DotLoading 包裹子组件")
-    print("  8. 窗口 Loading 服务 - window.loading.show/hide（引用计数，默认阻塞）")
+    print("  8. Spin tip / delay - 提示文字与延迟显示")
+    print("  9. 窗口 Loading 服务 - window.loading.show/hide（引用计数，默认阻塞）")
     print()
     print("=" * 70)
     print()
