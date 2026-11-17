@@ -236,16 +236,20 @@ class Upload(Component):
 
     # ==================== 选择 / 拖放 ====================
 
+    def on_mount(self):
+        # 拖放是窗口级能力（Windows 后端 DragAcceptFiles），组件挂载时确保根窗口接受外部拖入
+        window = self.get_root_window()
+        if window is not None:
+            window.enable_file_drop(True)
+
     def _open_dialog(self):
         window = self.get_root_window()
         if window is None:
             return
         try:
-            extensions = [token for token in self.accept if token.startswith(".")]
-            filters = [("允许的文件", " ".join(f"*{ext}" for ext in extensions))] if extensions else None
             result = window.system_dialogs.open_file(
                 title="选择文件",
-                filters=filters,
+                filters=self._dialog_filters(),
                 multi_select=self.multiple,
             )
         except Exception:
@@ -254,6 +258,18 @@ class Upload(Component):
             return
         paths = [result] if isinstance(result, str) else list(result)
         self.add_files(paths)
+
+    def _dialog_filters(self) -> Optional[List[Tuple[str, str]]]:
+        """系统对话框过滤器；Win32 单个过滤器条目内多个模式用 ``;`` 分隔。"""
+        extensions: List[str] = []
+        for token in self.accept:
+            if token.startswith("."):
+                extensions.append(token)
+            elif "/" not in token:
+                extensions.append(f".{token}")
+        if not extensions:
+            return None
+        return [("允许的文件", ";".join(f"*{ext}" for ext in extensions))]
 
     def _handle_drop(self, event):
         drop = getattr(event, "drop", None)

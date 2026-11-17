@@ -117,6 +117,40 @@ class TestUploadProgress:
             runner.teardown()
 
 
+class TestUploadDialog:
+    def test_dialog_filters_semicolon_separated(self):
+        upload = Upload(accept=".png, .JPG, txt, image/*")
+        assert upload._dialog_filters() == [("允许的文件", "*.png;*.jpg;*.txt")]
+
+    def test_dialog_filters_absent_without_extensions(self):
+        assert Upload(accept="image/*")._dialog_filters() is None
+        assert Upload()._dialog_filters() is None
+
+    def test_open_dialog_passes_filters(self, monkeypatch):
+        upload = Upload(accept=".png,.jpg")
+        win, runner = _mount(upload)
+        try:
+            recorded = {}
+
+            def fake_open_file(title="", filters=None, initial_dir="", multi_select=False, owner=None):
+                recorded["filters"] = filters
+                return None
+
+            monkeypatch.setattr(win.system_dialogs._dialogs(), "open_file", fake_open_file)
+            upload._open_dialog()
+            assert recorded["filters"] == [("允许的文件", "*.png;*.jpg")]
+        finally:
+            runner.teardown()
+
+    def test_mount_enables_window_file_drop(self):
+        upload = Upload()
+        win, runner = _mount(upload)
+        try:
+            assert win._platform_window.file_drop_enabled is True
+        finally:
+            runner.teardown()
+
+
 class TestUploadDrop:
     def test_drop_dispatch(self, tmp_path):
         upload = Upload()
