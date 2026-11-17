@@ -1,17 +1,15 @@
-"""VirtualTable 剪贴板 + CSV 导出 Mixin
+"""VirtualTable 剪贴板 Mixin
 
 从原 __init__.py 拆分而来。负责：
 - 复制选中内容到剪贴板（行/单元格模式）
 - 从剪贴板粘贴（批量填充可编辑单元格）
-- CSV 导出（含表头转义）
 
 参考 VTable 的剪贴板交互：复制时按 Tab 分隔列、换行分隔行，
 粘贴时解析 Tab/换行还原为行列，仅写入 editable=True 的列。
 
 VT14：TSV 编解码统一走 ``csv`` 模块（QUOTE_MINIMAL），支持字段内的
 制表符 / 换行 / 引号与 ``\\r\\n``；复制与粘贴共用同一份「可见列序号序列」，
-隐藏列不再让粘贴写错列。``_csv_escape`` / ``export_csv`` 是逗号格式，
-与剪贴板 TSV 互不相通，两套格式不混用。
+隐藏列不再让粘贴写错列。
 """
 
 import csv
@@ -114,9 +112,7 @@ class VirtualTableClipboardMixin:
         start = next((k for k, i in enumerate(visible) if i >= col), len(visible))
         col_indices = visible[start:]
 
-        # VT18：先按当前映射物化写入计划与历史条目，循环期间不重算筛选。
-        # 旧实现每写一格都触发 _apply_filter，筛选态下 display->data 映射会漂移，
-        # 结果行数缩短时还会提前 break，导致部分单元格写到错误的记录。
+        # VT18：先按当前映射物化写入计划与历史条目，避免循环中显示映射漂移。
         # VT10：整次粘贴是一个原子撤销动作，只入栈一次 {"batch": [...]}。
         batch_entries: List[Dict] = []
         plan: List[Tuple[int, int, Any]] = []
@@ -154,50 +150,16 @@ class VirtualTableClipboardMixin:
                 )
                 plan.append((target_row, target_col, converted_value))
 
-        # 统一写入：抑制单次重绘与筛选重算，映射在整个写入阶段保持稳定
+        # 统一写入：抑制单次重绘，映射在整个写入阶段保持稳定
         for target_row, target_col, converted_value in plan:
-            self.set_cell_value(
-                target_col, target_row, converted_value, _suppress_repaint=True, _suppress_filter=True
-            )
+            self.set_cell_value(target_col, target_row, converted_value, _suppress_repaint=True)
         if batch_entries:
             self._edit_history.append({"batch": batch_entries})
             self._redo_history.clear()
         if plan:
-            # 末尾统一重算一次筛选 / 排序 / 缓存 / 布局
-            self._apply_filter()
+            # 末尾统一重算排序 / 缓存 / 布局
             self._invalidate_sort()
             self._invalidate_row_heights()
             self._invalidate_content_cache()
             self.request_layout()
             self.request_repaint()
-
-    # ===== 数据导出 =====
-
-    def export_csv(self: "VirtualTableHost", include_header: bool = True) -> str:
-        """导出为 CSV 字符串"""
-        lines = []
-        if include_header:
-            headers = []
-            for col in self._visible_user_columns():
-                if col.visible:
-                    headers.append(self._csv_escape(col.title))
-            lines.append(",".join(headers))
-
-        for row_idx in range(self._get_total_row_count()):
-            row_data = self._get_row_data(row_idx)
-            if not row_data:
-                continue
-            cells = []
-            for col in self._visible_user_columns():
-                if col.visible:
-                    value = row_data.get(col.data_index, "")
-                    cells.append(self._csv_escape(str(value)))
-            lines.append(",".join(cells))
-        return "\n".join(lines)
-
-    @staticmethod
-    def _csv_escape(value: str) -> str:
-        """CSV 转义"""
-        if "," in value or '"' in value or "\n" in value:
-            return '"' + value.replace('"', '""') + '"'
-        return value

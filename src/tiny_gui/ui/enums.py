@@ -646,7 +646,6 @@ class TableCellType(Enum):
     PROGRESS = "progress"
     CHECKBOX = "checkbox"
     RADIO = "radio"  # 单选
-    SEQUENCE = "sequence"  # 序号
     IMAGE = "image"  # 图片
 
 

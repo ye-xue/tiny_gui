@@ -1,11 +1,10 @@
 """VirtualTable 树形数据行 Mixin（AntD ``treeData`` 等价）。
 
-树形数据下渲染使用「页内可见行」扁平投影：
+树形数据下渲染使用「可见行」扁平投影：
 
-- 逐兄弟层递归排序 / 筛选（父行必须自身命中筛选才保留子树）；
-- 分页按**筛选后的顶层行**切片，子行不单独分页；
-- 可见行 = 页内顶层行深度优先展开（仅展开节点的子行）；
-- 全选作用于当前页全部层级（含折叠子行）；
+- 逐兄弟层递归排序（父/子各自按当前排序状态排列）；
+- 可见行 = 顶层行深度优先展开（仅展开节点的子行）；
+- 全选作用于全部层级（含折叠子行）；
 - ``check_strictly=False`` 时父子级联 + 半选（conduct-check）。
 
 行数据仍取自原始嵌套 dict（不复制），原地编辑直接写回。
@@ -26,8 +25,6 @@ from ..interaction.events_mixin import VirtualTableEventsMixin
 from ..interaction.selection_mixin import VirtualTableSelectionMixin
 from ..render.cells_mixin import VirtualTableCellsMixin
 from .data_mixin import VirtualTableDataMixin
-from .filter_mixin import VirtualTableFilterMixin
-from .pagination_mixin import VirtualTablePaginationMixin
 from .sort_mixin import VirtualTableSortMixin, _sort_key_safe
 
 if TYPE_CHECKING:
@@ -39,18 +36,11 @@ _ViewSiblings = List[Tuple[Dict, "_ViewSiblings"]]
 class VirtualTableTreeMixin:
     """树形数据行支持 mixin（仅树形数据激活；平铺数据走原逻辑）。"""
 
-    # 宿主属性声明（与 Protocol / PaginationMixin 保持一致，避免跨基类类型冲突）
-    _page_indices: Optional[List[int]]
-    _page_current: int
-    _page_size: int
-    _page_total_override: Optional[int]
-    _pagination_enabled: bool
-    _loading: bool
+    # 宿主属性声明（与 Protocol 保持一致，避免跨基类类型冲突）
     _row_builder: Optional[Any]
     _data: List[Dict]
     _row_key: Optional[str]
     _sort_states: List[Tuple[str, str]]
-    _filter_states: Dict[str, Any]
     _columns: List[Any]
     _selected_keys: Set[Any]
     _row_selection: Optional[Any]
@@ -83,7 +73,7 @@ class VirtualTableTreeMixin:
         self._tree_children_map: Dict[Any, List[Any]] = {}
         self._tree_parent_map: Dict[Any, Any] = {}
         self._tree_top_count = 0
-        self._tree_page_all_keys: List[Any] = []
+        self._tree_view_all_keys: List[Any] = []
         self._tree_half_cache: Set[Any] = set()
         self._tree_half_sig: Optional[Tuple[int, int, int]] = None
 
@@ -100,7 +90,7 @@ class VirtualTableTreeMixin:
             return
         self._children_column_name = value
         self._invalidate_tree_defaults()
-        self._apply_filter()
+        self._rebuild_display()
         self.request_layout()
 
     @property
@@ -175,7 +165,7 @@ class VirtualTableTreeMixin:
         self._prune_selected_state()
         self._invalidate_sort()
         self._invalidate_key_index()
-        self._apply_filter()
+        self._rebuild_display()
         self.request_layout()
 
     # ==================== 树形判定与默认展开 ====================
@@ -251,34 +241,18 @@ class VirtualTableTreeMixin:
                 ordered.sort(key=_field_key, reverse=reverse)
         return ordered
 
-    def _tree_record_matches(self: "VirtualTableHost", record: Dict) -> bool:
-        col_map = {c.key: c for c in self._columns}
-        for col_key, filter_value in self._filter_states.items():
-            col = col_map.get(col_key)
-            field = col.data_index if col is not None else col_key
-            cell_value = record.get(field, "")
-            if col is not None and col.on_filter:
-                if not col.on_filter(filter_value, record):
-                    return False
-            elif str(filter_value) not in str(cell_value):
-                return False
-        return True
-
     def _build_tree_view(self: "VirtualTableHost", records: List[Dict]) -> _ViewSiblings:
         name = self._children_column_name
         sorted_records = self._tree_sort_siblings(records)
         view: _ViewSiblings = []
         for record in sorted_records:
-            # 父节点必须自身命中筛选；不命中时整个子树移除（不因子节点命中保留）
-            if self._filter_states and not self._tree_record_matches(record):
-                continue
             children = record.get(name)
             child_records = list(children) if isinstance(children, (list, tuple)) else []
             view.append((record, self._build_tree_view(child_records) if child_records else []))
         return view
 
     def _rebuild_tree_view(self: "VirtualTableHost") -> None:
-        """重建页内扁平视图与全树索引（不触碰分页切片 API）。"""
+        """重建可见扁平视图与全树索引。"""
         if not self._tree_mode():
             self._tree_active = False
             self._tree_flat = []
@@ -290,7 +264,7 @@ class VirtualTableTreeMixin:
             self._tree_all_order = {}
             self._tree_children_map = {}
             self._tree_parent_map = {}
-            self._tree_page_all_keys = []
+            self._tree_view_all_keys = []
             self._tree_top_count = 0
             return
 
@@ -330,20 +304,7 @@ class VirtualTableTreeMixin:
         index(self._data, None)
 
         view = self._build_tree_view(self._data)
-        total_top = len(view)
-        self._tree_top_count = total_top
-
-        # 分页：仅对顶层行切片；子行不单独分页
-        if getattr(self, "_pagination_enabled", False):
-            size = max(1, int(self._page_size))
-            pages = max(1, (total_top + size - 1) // size)
-            current = max(1, min(int(self._page_current), pages))
-            self._page_current = current
-            start = (current - 1) * size
-            end = min(start + size, total_top)
-            page_view = view[start:end]
-        else:
-            page_view = view
+        self._tree_top_count = len(view)
 
         flat: List[Dict] = []
         depths: List[int] = []
@@ -360,9 +321,9 @@ class VirtualTableTreeMixin:
                 if kids and key in self._tree_expanded_keys:
                     walk(kids, depth + 1, key)
 
-        walk(page_view, 0, None)
+        walk(view, 0, None)
 
-        # 当前页全部层级 key（含折叠子行）——全选语义
+        # 当前视图全部层级 key（含折叠子行）——全选语义
         page_all_keys: List[Any] = []
 
         def collect_all(entries: _ViewSiblings):
@@ -373,7 +334,7 @@ class VirtualTableTreeMixin:
                 if kids:
                     collect_all(kids)
 
-        collect_all(page_view)
+        collect_all(view)
 
         self._tree_flat = flat
         self._tree_depth = depths
@@ -386,7 +347,7 @@ class VirtualTableTreeMixin:
         self._tree_all_order = all_order
         self._tree_children_map = children_map
         self._tree_parent_map = parent_map
-        self._tree_page_all_keys = page_all_keys
+        self._tree_view_all_keys = page_all_keys
         self._tree_half_sig = None
 
     def _refresh_tree_view(self: "VirtualTableHost") -> None:
@@ -395,7 +356,6 @@ class VirtualTableTreeMixin:
         self._rebuild_tree_view()
         self._invalidate_row_heights()
         self._clamp_focused_cell()
-        self._sync_pagination_widget()
         self.request_layout()
         self.request_repaint()
 
@@ -404,40 +364,22 @@ class VirtualTableTreeMixin:
 
     # ==================== 覆写数据访问 ====================
 
-    def _apply_filter(self: "VirtualTableHost"):
+    def _rebuild_display(self: "VirtualTableHost"):
         if not self._tree_mode():
             if getattr(self, "_tree_active", False):
                 self._rebuild_tree_view()
-            return VirtualTableFilterMixin._apply_filter(self)
+            return VirtualTableDataMixin._rebuild_display(self)
         self._invalidate_content_cache()
         self._rebuild_tree_view()
         self._invalidate_row_heights()
         self._clamp_focused_cell()
         self._on_viewport_changed()
-        self._sync_pagination_widget()
 
     def _apply_sort(self: "VirtualTableHost"):
         if self._tree_mode():
-            self._apply_filter()
+            self._rebuild_display()
             return
         return VirtualTableSortMixin._apply_sort(self)
-
-    def _rebuild_page_indices(self: "VirtualTableHost", reset_scroll: bool = False):
-        if self._tree_mode():
-            self._page_indices = None
-            self._rebuild_tree_view()
-            if reset_scroll:
-                self.scroll_offset = 0.0
-            self._sync_pagination_widget()
-            return
-        return VirtualTablePaginationMixin._rebuild_page_indices(self, reset_scroll)
-
-    def _page_total(self: "VirtualTableHost") -> int:
-        if getattr(self, "_tree_active", False):
-            if self._page_total_override is not None:
-                return int(self._page_total_override)
-            return int(self._tree_top_count)
-        return int(VirtualTablePaginationMixin._page_total(self))
 
     def _get_total_row_count(self: "VirtualTableHost") -> int:
         if self._tree_active:
@@ -479,12 +421,9 @@ class VirtualTableTreeMixin:
         row: int,
         value: Any,
         _suppress_repaint: bool = False,
-        _suppress_filter: bool = False,
     ) -> None:
         if not self._tree_active:
-            VirtualTableEditMixin.set_cell_value(
-                self, col, row, value, _suppress_repaint, _suppress_filter
-            )
+            VirtualTableEditMixin.set_cell_value(self, col, row, value, _suppress_repaint)
             return
         if not (0 <= row < len(self._tree_flat)) or not (0 <= col < len(self._columns)):
             return
@@ -498,8 +437,6 @@ class VirtualTableTreeMixin:
         if col_def.key in self._checkbox_counts_cache and bool(old_val) != bool(value):
             ck, tt = self._checkbox_counts_cache[col_def.key]
             self._checkbox_counts_cache[col_def.key] = (ck + (1 if value else -1), tt)
-        if not _suppress_filter:
-            self._apply_filter()
         self._invalidate_row_heights()
         self.request_layout()
         if not _suppress_repaint:
@@ -508,9 +445,9 @@ class VirtualTableTreeMixin:
     # ==================== 树形展开 ====================
 
     def _tree_expand_col_index(self: "VirtualTableHost") -> int:
-        """展开列索引：有 row_selection 时为第 2 列（索引 1），否则第 1 列（索引 0）。"""
+        """展开列索引：跳过选择列与行序号列后的第一个用户列。"""
         for index, col in enumerate(self._columns):
-            if self._is_selection_column(col):
+            if self._is_selection_column(col) or self._is_row_series_column(col):
                 continue
             return index
         return -1
@@ -540,7 +477,7 @@ class VirtualTableTreeMixin:
         return True
 
     def _handle_mouse_down(self: "VirtualTableHost", event):
-        if not self._tree_active or not hasattr(event, "mouse") or not event.mouse or self._loading:
+        if not self._tree_active or not hasattr(event, "mouse") or not event.mouse:
             VirtualTableEventsMixin._handle_mouse_down(self, event)
             return
         local_x, local_y = event.local_x, event.local_y
@@ -586,7 +523,7 @@ class VirtualTableTreeMixin:
         if self._tree_active:
             keys: List[Any] = []
             selection = self._row_selection
-            for key in self._tree_page_all_keys:
+            for key in self._tree_view_all_keys:
                 record = self._tree_all_records.get(key)
                 if selection is not None and selection.is_row_disabled(record):
                     continue

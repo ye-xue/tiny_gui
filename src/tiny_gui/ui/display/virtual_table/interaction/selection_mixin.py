@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Set, Tuple
 
-from .....core import Rect
+from .....core import Color, Rect
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ...._metrics import checkbox_metrics, radio_metrics
@@ -17,7 +17,7 @@ class VirtualTableSelectionMixin:
     """行选择 + checkbox mixin for VirtualTable"""
 
     # 宿主属性类型声明：缓存签名可为 None（尚未计算）
-    _checkbox_cache_signature: Optional[Tuple[int, int, int, int]]
+    _checkbox_cache_signature: Optional[Tuple[int, int, int]]
 
     @property
     def frozen_col_count(self: "VirtualTableHost") -> int:
@@ -157,6 +157,46 @@ class VirtualTableSelectionMixin:
     def _is_selection_column(self: "VirtualTableHost", col: TableColumn) -> bool:
         return self._selection_column is not None and col is self._selection_column
 
+    def _is_row_series_column(self: "VirtualTableHost", col: TableColumn) -> bool:
+        return self._row_series_column is not None and col is self._row_series_column
+
+    def _render_row_series_cell(
+        self: "VirtualTableHost",
+        context: IGraphicsContext,
+        col: TableColumn,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float,
+        row_idx: int,
+    ):
+        """行序号单元格：选择模式复用选择控件，文本模式绘制行号。"""
+        config = self._row_series_number
+        if config is None:
+            return
+        row_data = self._get_row_data(row_idx)
+        style = config.resolve_style(row_idx, row_data)
+        raw_color = style.get("color")
+        color = Color.from_hex(raw_color) if raw_color else theme_manager.current_theme.text
+        font = self._get_body_font()
+        if config.selection_type:
+            self._render_selection_cell(context, row_idx, cx, row_y, col_width, cell_height)
+            if config.icon:
+                context.draw_text(
+                    config.icon,
+                    Rect(cx + 4, row_y + (cell_height - font.size) / 2, font.size, font.size),
+                    font,
+                    color,
+                )
+            return
+        text = config.display_value(row_idx, row_data)
+        if config.icon:
+            text = f"{config.icon} {text}"
+        text_w = self._measure_text_precise(text, font)
+        text_x = cx + max(0.0, (col_width - text_w) / 2)
+        text_y = row_y + (cell_height - font.size) / 2
+        context.draw_text(text, Rect(text_x, text_y, max(text_w, 1.0), font.size), font, color)
+
     def _render_selection_header(
         self: "VirtualTableHost",
         context: IGraphicsContext,
@@ -271,8 +311,14 @@ class VirtualTableSelectionMixin:
     # ===== 用户数据 checkbox 列 =====
 
     def get_visible_columns(self: "VirtualTableHost") -> List:
-        """获取可见用户列（不含 row_selection 选择列）"""
-        return [col for col in self._columns if col.visible and not self._is_selection_column(col)]
+        """获取可见用户列（不含 row_selection / row_series_number 内部列）"""
+        return [
+            col
+            for col in self._columns
+            if col.visible
+            and not self._is_selection_column(col)
+            and not self._is_row_series_column(col)
+        ]
 
     def _is_cell_selected(self: "VirtualTableHost", row: int, col: int) -> bool:
         """判断单元格所在行是否被 row_selection 选中。"""
@@ -286,11 +332,10 @@ class VirtualTableSelectionMixin:
             (checked_count, total_count)
         """
         total = self._get_total_row_count()
-        # 签名：数据行数 + 数据对象 id + 排序/筛选状态（任一变化则失效）
+        # 签名：数据行数 + 数据对象 id + 排序状态（任一变化则失效）
         sig = (
             total,
             id(self._data),
-            len(self._filtered_indices) if self._filtered_indices is not None else -1,
             len(self._sorted_indices) if self._sorted_indices is not None else -1,
         )
         if self._checkbox_cache_signature != sig or col.key not in self._checkbox_counts_cache:

@@ -857,7 +857,7 @@ class TestTableOverscan:
 
 
 class TestTableExtras:
-    """列拖拽 / CSV 导出 / 编辑撤销 / 冻结列行 测试（原 TestTable 子集）"""
+    """列拖拽 / 编辑撤销 / 冻结列行 测试（原 TestTable 子集）"""
 
     def _make_table(self, **kwargs):
         columns = [
@@ -889,26 +889,6 @@ class TestTableExtras:
         original = [c.key for c in t._columns]
         t.move_column(0, 0)  # 相同位置
         assert [c.key for c in t._columns] == original
-
-    # ===== CSV 导出测试 =====
-
-    def test_export_csv(self):
-        """export_csv 导出 CSV"""
-        t = self._make_table()
-        csv = t.export_csv(include_header=True)
-        assert "列0" in csv
-        assert "列1" in csv
-        assert "r0c0" in csv
-        assert "r1c0" in csv
-        lines = csv.strip().split("\n")
-        assert len(lines) == 21  # header + 20 rows
-
-    def test_export_csv_no_header(self):
-        """export_csv 不包含表头"""
-        t = self._make_table()
-        csv = t.export_csv(include_header=False)
-        lines = csv.strip().split("\n")
-        assert len(lines) == 20  # just 20 rows
 
     # ===== 编辑/撤销测试 =====
 
@@ -1089,9 +1069,25 @@ class TestTableExtras:
         assert t._context_menu is not None
         menu = t._context_menu.component
         assert isinstance(menu, ContextMenu)
-        assert [item.key for item in menu.items] == ["copy", "paste", "edit", "undo", "redo", "export"]
+        assert [item.key for item in menu.items] == ["copy", "paste", "edit", "undo", "redo"]
         runner.pump_frame()
         assert menu.get_absolute_position() == (50, 64)
+
+    def test_context_menu_select_dispatches_by_key(self, headless_runner, monkeypatch):
+        """ContextMenu 回调载荷是 info 字典，菜单命令必须按其中的 key 派发。"""
+        from tiny_gui.ui import Window
+
+        t = self._make_table()
+        window = Window(title="T", width=500, height=300, child=t)
+        runner = headless_runner(window)
+        runner.pump_frame()
+        calls = []
+        monkeypatch.setattr(t, "_copy_selection", lambda: calls.append(True))
+        runner.dispatch_mouse(EventType.CONTEXT_MENU, 50, 64, button="right")
+
+        menu = t._context_menu.component
+        menu.menu_select_leaf("copy")
+        assert calls == [True]
 
 
 class TestTableColumnDrag:
@@ -1492,26 +1488,6 @@ class TestTableRowSelectionColumn:
         assert t._columns[0].cell_type == TableCellType.RADIO
         t.select_row(0)
         assert t.get_selected_rows() == [0]
-
-    def test_click_header_select_all_with_pagination(self):
-        columns = [TableColumn(data_index="id", title="ID", width=60)]
-        data = [{"id": str(i)} for i in range(5)]
-        t = Table(
-            columns=columns,
-            data_source=data,
-            row_key="id",
-            row_selection={"type": "checkbox"},
-            pagination={"page_size": 2, "current": 1},
-        )
-        t.layout(BoxConstraints.tight(300, 200))
-        # 第一页两行全选不应选中第二页的行
-        t._toggle_select_all()
-        keys = set(t.get_select_keys())
-        assert keys == {"0", "1"}
-        t.pagination = {"page_size": 2, "current": 2}
-        t._toggle_select_all()
-        assert set(t.get_select_keys()) == {"0", "1", "2", "3"}
-        assert t._selection_check_state() == "all"
 
     def test_row_selection_dict_validates(self):
         for bad in (

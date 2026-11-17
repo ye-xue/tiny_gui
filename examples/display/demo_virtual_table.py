@@ -7,21 +7,20 @@ Table 虚拟滚动表格完整演示
 
 演示内容：
 1. 入门 - 基础表格 + 斑马纹 + 边框 + 组合表格
-2. 基础特性 - 列类型系统(text/link/progress/checkbox/radio/sequence/image) + 冻结列 + 排序
+2. 基础特性 - 列类型系统(text/link/progress/checkbox/radio/image) + 行序号列 + 冻结列 + 排序
 3. 列宽模式 - fixed/auto/min/max + 手动拖拽调整列宽
 4. 响应式数据源 API - create_signal + setter（set_table3_records/set_table4_records）
 5. 行键与选择 - row_key + get_select_records/get_select_keys/get_record_by_key
 6. 提示与空数据 - tooltip(超长省略提示) + empty_tip(空数据提示)
 7. 自定义渲染 - field_format + custom_style + custom_render
 8. 单元格编辑 - 双击编辑 + 校验 + 撤销/重做
-9. 列筛选 - 表头筛选图标 + filterable + filter_options + filter_func
-10. 条件格式化 - 数据条/色阶/图标集
-11. 表尾汇总 - summary auto_sum
-12. 密度切换 - compact/comfortable/spacious
-13. 自定义渲染 + 冻结列 - custom_render + frozen_col_count
-14. 分页 + 多列排序 + 行冻结 + scrollbar_mode - pagination/multiple_sort/frozen_row/scrollbar_mode
-15. row_count + row_builder 延迟构建 - 超大数据集虚拟滚动
-16. 树形数据行 - children 嵌套 + 展开/收起 + 级联选择 + 折叠全选 + 逐层排序筛选 + 分页
+9. 条件格式化 - 数据条/色阶/图标集
+10. 表尾汇总 - summary auto_sum
+11. 密度切换 - compact/comfortable/spacious
+12. 自定义渲染 + 冻结列 - custom_render + frozen_col_count
+13. 多列排序 + 行冻结 + scrollbar_mode - multiple_sort/frozen_row/scrollbar_mode
+14. row_count + row_builder 延迟构建 - 超大数据集虚拟滚动
+15. 树形数据行 - children 嵌套 + 展开/收起 + 级联选择 + 折叠全选 + 逐层排序
 """
 
 from tiny_gui import (
@@ -115,14 +114,6 @@ def create_demo_window():
 
     # ===== 列定义 =====
     full_columns = [
-        TableColumn(
-            data_index="seq",
-            title="序号",
-            width=60,
-            align=TableColumnAlign.CENTER,
-            cell_type=TableCellType.SEQUENCE,
-            resizable=False,
-        ),
         TableColumn(data_index="id", title="ID", width=70, align=TableColumnAlign.CENTER, sorter=True),
         TableColumn(data_index="avatar", title="头像", width=60, align=TableColumnAlign.CENTER, cell_type=TableCellType.IMAGE),
         TableColumn(data_index="name", title="姓名", width=80, sorter=True),
@@ -171,7 +162,7 @@ def create_demo_window():
         else:
             set_select_info("未选择")
 
-    def on_table_change(pagination, filters, sorter, extra):
+    def on_table_change(sorter, extra):
         if extra.get("action") != "sort":
             return
         if isinstance(sorter, list):
@@ -187,6 +178,7 @@ def create_demo_window():
         columns=full_columns,
         data_source=data,
         row_key="id",
+        row_series_number={"width": 60, "title": "序号"},
         stripe=True,
         bordered=True,
         row_height=36,
@@ -220,11 +212,11 @@ def create_demo_window():
         header_height=40,
         default_column_width=100,
         tooltip_enabled=True,
+        auto_wrap_text=True,
     )
 
     # ===== 3. 响应式数据源 API 演示（create_signal + setter）=====
     api_columns = [
-        TableColumn(data_index="seq", title="序号", width=60, align=TableColumnAlign.CENTER, cell_type=TableCellType.SEQUENCE),
         TableColumn(data_index="id", title="ID", width=70, align=TableColumnAlign.CENTER),
         TableColumn(data_index="name", title="姓名", width=80),
         TableColumn(data_index="age", title="年龄", width=60, align=TableColumnAlign.CENTER),
@@ -242,6 +234,7 @@ def create_demo_window():
         bordered=True,
         row_height=36,
         header_height=40,
+        row_series_number={"width": 60, "title": "序号"},
         row_selection={"type": "checkbox", "on_change": lambda keys, rows: on_select(keys, rows)},
         empty_tip={"text": "点击按钮添加数据", "icon": "📋"},
     )
@@ -263,7 +256,7 @@ def create_demo_window():
         empty_tip={"text": "暂无数据，请点击下方按钮添加", "icon": "🗂️"},
     )
 
-    # ===== 5. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总 =====
+    # ===== 5. 单元格编辑 + 条件格式化 + 表尾汇总 =====
     def validate_age(value, row_data, row_idx):
         """年龄校验：18-65"""
         try:
@@ -273,18 +266,6 @@ def create_demo_window():
             return "年龄必须在 18-65 之间"
         except ValueError:
             return "请输入有效数字"
-
-    def age_filter_func(cell_value, filter_value):
-        """年龄筛选函数"""
-        if filter_value == "all":
-            return True
-        elif filter_value == "young":
-            return cell_value < 30
-        elif filter_value == "middle":
-            return 30 <= cell_value < 40
-        elif filter_value == "old":
-            return cell_value >= 40
-        return True
 
     edit_columns = [
         TableColumn(data_index="id", title="ID", width=70, align=TableColumnAlign.CENTER),
@@ -297,14 +278,6 @@ def create_demo_window():
             editable=True,
             editor="number",
             validator=validate_age,
-            filterable=True,
-            filters=[
-                {"label": "全部", "value": "all"},
-                {"label": "<30", "value": "young"},
-                {"label": "30-40", "value": "middle"},
-                {"label": ">=40", "value": "old"},
-            ],
-            on_filter=age_filter_func,
         ),
         TableColumn(
             data_index="score",
@@ -398,12 +371,8 @@ def create_demo_window():
         bordered=True,
     )
 
-    # ===== 7. 列拖拽 + 列显示隐藏 + CSV (独立表格，不复用 table3) =====
+    # ===== 7. 列拖拽 + 列显示隐藏 (独立表格，不复用 table3) =====
     drag_columns = [
-        TableColumn(
-            data_index="seq", title="序号", width=60, align=TableColumnAlign.CENTER, cell_type=TableCellType.SEQUENCE,
-            draggable=True,
-        ),
         TableColumn(data_index="id", title="ID", width=70, align=TableColumnAlign.CENTER, draggable=True),
         TableColumn(data_index="name", title="姓名", width=80, draggable=True),
         TableColumn(data_index="age", title="年龄", width=60, align=TableColumnAlign.CENTER, draggable=True),
@@ -418,6 +387,7 @@ def create_demo_window():
         bordered=True,
         row_height=36,
         header_height=40,
+        row_series_number={"width": 60, "title": "序号"},
         empty_tip={"text": "点击按钮操作", "icon": "📋"},
     )
 
@@ -466,7 +436,7 @@ def create_demo_window():
         frozen_col_count=2,  # 冻结前2列
     )
 
-    # ===== 10. 分页 + 多列排序 + 延迟构建 + scrollbar_mode + on_row_click + frozen_row =====
+    # ===== 10. 多列排序 + 延迟构建 + scrollbar_mode + on_row_click + frozen_row =====
     def cell_click_handler(row_idx, col_idx, value):
         set_api_info(f"单元格点击: row={row_idx}, col={col_idx}, val={value}")
 
@@ -668,34 +638,6 @@ def create_demo_window():
         {"name": "郑十", "age": 26, "city": "南京", "score": 89, "grade": "B"},
     ]
 
-    # ===== 分页 + loading 示例 =====
-    paged_columns = [
-        TableColumn(data_index="name", title="员工"),
-        TableColumn(data_index="department", title="部门"),
-        TableColumn(data_index="score", title="绩效", align=TableColumnAlign.CENTER, sorter=True),
-    ]
-    paged_data = [
-        {
-            "name": f"员工{i + 1:02d}",
-            "department": ["研发", "设计", "运营", "市场"][i % 4],
-            "score": 60 + (i * 7) % 40,
-        }
-        for i in range(23)
-    ]
-    paged_table = Table(
-        columns=paged_columns,
-        data_source=paged_data,
-        pagination={"current": 1, "page_size": 5},
-        row_height=38,
-        header_height=40,
-    )
-    loading_table = Table(
-        columns=paged_columns,
-        data_source=paged_data[:6],
-        loading=True,
-        row_height=38,
-        header_height=40,
-    )
     p1_columns = [
         TableColumn(data_index="name", title="员工"),
         TableColumn(data_index="department", title="部门"),
@@ -730,7 +672,7 @@ def create_demo_window():
         row_class_name=lambda record, index: {"bg_color": "#FFF7E6"} if record["level"] == "A" else None,
         on_row=lambda record, index: {"on_click": lambda event: print(f"onRow click: {record['name']}")},
         right_frozen_col_count=1,
-        on_change=lambda pagination, filters, sorter, extra: print(f"table change: {extra}"),
+        on_change=lambda sorter, extra: print(f"table change: {extra}"),
     )
 
     # ===== 16. 树形数据行（treeData）=====
@@ -768,7 +710,7 @@ def create_demo_window():
         ]
 
     tree_columns = [
-        TableColumn(data_index="name", title="分类", width=260, sorter=True, filterable=True),
+        TableColumn(data_index="name", title="分类", width=260, sorter=True),
         TableColumn(data_index="amount", title="销售额", width=160, align="right", sorter=True),
     ]
 
@@ -777,10 +719,7 @@ def create_demo_window():
         data_source=category_tree(),
         row_key="key",
         default_expand_all_rows=True,
-        row_selection={"type": "checkbox", "check_strictly": False},
-        pagination={"page_size": 5},
-        expandable=True,
-        expand_render=lambda record, index: Text(text=f"{record['name']} 的详情说明", color="info"),
+        row_series_number={"cell_type": "checkbox", "check_strictly": False},
         indent_size=15,
     )
 
@@ -819,7 +758,7 @@ def create_demo_window():
             # ===== 2. 完整特性 =====
             Text(text="2  完整特性演示", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="cell_type: sequence/image/checkbox/radio/progress/link | field_format | custom_style | sortable | resizeable | tooltip | row_key", color="info", font_size=12),
+            Text(text="cell_type: image/checkbox/radio/progress/link | row_series_number 行序号 | sortable | tooltip | row_key", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 height=280,
@@ -855,7 +794,7 @@ def create_demo_window():
             # ===== 3. 列宽模式 =====
             Text(text="3  列宽模式 + 手动调整", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="width_mode: auto(自适应)/min(吸收剩余)/fixed(固定) | 鼠标拖动标题分割线调整列宽", color="info", font_size=12),
+            Text(text="width_mode: auto(自适应)/min(吸收剩余)/fixed(固定) | auto_wrap_text 自动换行+自动行高 | 拖动标题分割线调整列宽", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 height=200,
@@ -928,10 +867,10 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 6. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总 =====
-            Text(text="6  单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总", font_size=18, strong=True),
+            # ===== 6. 单元格编辑 + 条件格式化 + 表尾汇总 =====
+            Text(text="6  单元格编辑 + 条件格式化 + 表尾汇总", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="双击姓名/年龄单元格编辑 | 点击年龄表头筛选图标筛选 | 分数数据条 | 进度色阶 | 表尾自动求和", color="info", font_size=12),
+            Text(text="双击姓名/年龄单元格编辑 | 分数数据条 | 进度色阶 | 表尾自动求和", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 height=260,
@@ -960,10 +899,10 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 8. 列拖拽排序 + 列显示隐藏 + 导出CSV =====
-            Text(text="8  列拖拽排序 + 列显示隐藏 + 导出CSV", font_size=18, strong=True),
+            # ===== 8. 列拖拽排序 + 列显示隐藏 =====
+            Text(text="8  列拖拽排序 + 列显示隐藏", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="拖拽列标题改变列顺序 | 切换列显示/隐藏 | 导出CSV数据", color="info", font_size=12),
+            Text(text="拖拽列标题改变列顺序 | 切换列显示/隐藏", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 height=240,
@@ -987,21 +926,14 @@ def create_demo_window():
                     ),
                     SizedBox(width=8),
                     Button(
-                        text="姓名列移到最前", on_click=lambda e: (table8.move_column(2, 0), set_api_info("列已移动"))
+                        text="姓名列移到最前", on_click=lambda e: (table8.move_column(1, 0), set_api_info("列已移动"))
                     ),
                     SizedBox(width=8),
                     Button(
                         text="重置列顺序",
                         on_click=lambda e: (
-                            table8.set_column_order(["seq", "id", "name", "age", "city"]),
+                            table8.set_column_order(["id", "name", "age", "city"]),
                             set_api_info("列顺序已重置"),
-                        ),
-                    ),
-                    SizedBox(width=8),
-                    Button(
-                        text="导出CSV",
-                        on_click=lambda e: (
-                            set_api_info(f"CSV导出成功，共{len(table8.export_csv().split(chr(10))) - 1}行"),
                         ),
                     ),
                     SizedBox(width=8),
@@ -1089,42 +1021,8 @@ def create_demo_window():
             Text(text="500行数据仅通过 row_builder 按需构建, 内存占用极低", color="info", font_size=12),
             Divider(),
             SizedBox(height=10),
-            # ===== 13. 分页 =====
-            Text(text="13  分页 pagination（与虚拟滚动共存）", font_size=18, strong=True),
-            SizedBox(height=8),
-            Text(text="pagination={current, page_size, total}；翻页沿用 on_change(pagination, filters, sorter, extra)", color="info", font_size=12),
-            SizedBox(height=10),
-            Container(
-                height=360,
-                color=Color.from_hex("#FFFFFF"),
-                border_radius=8,
-                border_color=Color.from_hex("#DCDFE6"),
-                border_width=1,
-                child=paged_table,
-            ),
-            SizedBox(height=10),
-            # ===== 14. loading =====
-            Text(text="14  loading 遮罩", font_size=18, strong=True),
-            SizedBox(height=8),
-            Text(text="loading=True 显示半透明遮罩 + 呼吸指示器；数据区交互挂起，分页栏保持可交互", color="info", font_size=12),
-            SizedBox(height=10),
-            Container(
-                height=280,
-                color=Color.from_hex("#FFFFFF"),
-                border_radius=8,
-                border_color=Color.from_hex("#DCDFE6"),
-                border_width=1,
-                child=loading_table,
-            ),
-            SizedBox(height=8),
-            Button(
-                text="切换 loading",
-                on_click=lambda e: setattr(loading_table, "loading", not loading_table.loading),
-            ),
-            Divider(),
-            SizedBox(height=10),
-            # ===== 15. 展开行 + 行样式 + 右侧冻结 =====
-            Text(text="15  展开行 + 行样式 + 右侧冻结 + size", font_size=18, strong=True),
+            # ===== 13. 展开行 + 行样式 + 右侧冻结 =====
+            Text(text="13  展开行 + 行样式 + 右侧冻结 + size", font_size=18, strong=True),
             SizedBox(height=8),
             Text(
                 text="点击首列左侧三角展开详情；row_class_name 高亮 A 级行；最后一列冻结在右侧；size=small 紧凑密度",
@@ -1142,11 +1040,11 @@ def create_demo_window():
             ),
             Divider(),
             SizedBox(height=10),
-            # ===== 16. 树形数据行 =====
-            Text(text="16  树形数据行（treeData）", font_size=18, strong=True),
+            # ===== 14. 树形数据行 =====
+            Text(text="14  树形数据行（treeData）", font_size=18, strong=True),
             SizedBox(height=8),
             Text(
-                text="children 嵌套记录 | 默认展开全部 | 逐层排序/筛选 | 级联选择（check_strictly=False，含半选）| 页内全选含折叠子行 | 分页",
+                text="children 嵌套记录 | 默认展开全部 | 逐层排序 | 级联选择（check_strictly=False，含半选）| 全选含折叠子行",
                 color="info",
                 font_size=12,
             ),
@@ -1161,7 +1059,7 @@ def create_demo_window():
             ),
             SizedBox(height=6),
             Text(
-                text="点击箭头展开/收起；勾选父行级联子行；表头全选包含当前页折叠子行",
+                text="点击箭头展开/收起；勾选父行级联子行；表头全选包含折叠子行",
                 color="secondary",
                 font_size=12,
             ),
@@ -1190,7 +1088,8 @@ if __name__ == "__main__":
     print("     - stripe 斑马纹 / border 单元格边框")
     print()
     print("  2. 完整特性演示")
-    print("     - cell_type: sequence/image/checkbox/radio/progress/link")
+    print("     - cell_type: image/checkbox/radio/progress/link")
+    print("     - row_series_number 行序号列（可选 checkbox/radio 行选择）")
     print("     - field_format / custom_style 自定义格式化和样式")
     print("     - sortable 三态排序")
     print("     - resizeable 手动调整列宽")
@@ -1208,19 +1107,17 @@ if __name__ == "__main__":
     print("  5. 空数据提示")
     print("     - empty_tip 配置文字和图标")
     print()
-    print("  6. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总")
+    print("  6. 单元格编辑 + 条件格式化 + 表尾汇总")
     print("     - 双击编辑 + 校验 + 撤销/重做")
-    print("     - 点击表头筛选图标：filterable + filter_options + filter_func")
     print("     - 条件格式化: 数据条/色阶/图标集")
     print("     - 表尾汇总 summary auto_sum")
     print()
     print("  7. 多级表头")
     print("     - header_groups 列分组表头")
     print()
-    print("  8. 列拖拽排序 + 列显示隐藏 + 导出CSV")
+    print("  8. 列拖拽排序 + 列显示隐藏")
     print("     - move_column 拖拽改变列顺序")
     print("     - set_column_visible 切换列显示/隐藏")
-    print("     - export_csv 导出CSV数据")
     print()
     print("  9. 水平滚动 + 动态行高")
     print("     - Shift+滚轮水平滚动多列表格")
@@ -1239,19 +1136,13 @@ if __name__ == "__main__":
     print("     - row_count=500 row_builder 按需构建")
     print("     - 超大数据集虚拟滚动")
     print()
-    print("  13. 分页 pagination")
-    print("     - current / page_size / total，与虚拟滚动共存")
-    print()
-    print("  14. loading 遮罩")
-    print("     - 半透明遮罩 + 呼吸指示器，分页栏保持可交互")
-    print()
-    print("  15. 展开行 + 行样式 + 右侧冻结 + size")
+    print("  13. 展开行 + 行样式 + 右侧冻结 + size")
     print("     - 展开行 / row_class_name / 右侧冻结列 / size=small")
     print()
-    print("  16. 树形数据行（treeData）")
+    print("  14. 树形数据行（treeData）")
     print("     - children 嵌套 + default_expand_all_rows")
     print("     - check_strictly=False 级联选择 / 半选")
-    print("     - 逐层排序/筛选 + 折叠子行全选 + 分页")
+    print("     - 逐层排序 + 折叠子行全选")
     print()
     print("=" * 60)
 

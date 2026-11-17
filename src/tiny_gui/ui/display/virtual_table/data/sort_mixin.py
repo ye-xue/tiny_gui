@@ -87,8 +87,7 @@ class VirtualTableSortMixin:
         self._invalidate_content_cache()
         if not self._sort_states:
             self._sorted_indices = None
-            # 筛选映射以排序结果为基准，基准变了必须重建（VT1）
-            self._apply_filter()
+            self._rebuild_display()
             return
 
         # 仅对 data 模式支持内置排序
@@ -96,7 +95,7 @@ class VirtualTableSortMixin:
             if self._row_count > 0 and self._row_builder is not None:
                 logger.warning("排序在 row_builder 模式下不可用（数据按需构建，无法预排序）")
             self._sorted_indices = None
-            self._apply_filter()
+            self._rebuild_display()
             return
 
         n = len(self._data)
@@ -136,8 +135,8 @@ class VirtualTableSortMixin:
         none_rows = [i for i in self._sorted_indices if self._data[i].get(primary_field, "") is None]
         self._sorted_indices = non_none + none_rows
 
-        # 排序改变了基准顺序，重建「排序后顺序上的筛选结果」为单一映射（VT1）
-        self._apply_filter()
+        # 显示顺序变化：行高缓存 / 焦点 / 交互锚点统一失效
+        self._rebuild_display()
 
     def _toggle_sort(self: "VirtualTableHost", col_key: str):
         """切换排序列的排序方向"""

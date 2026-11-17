@@ -60,6 +60,7 @@ from .display import (
     Table,
     TableColumn,
     TableRowSelection,
+    TableRowSeriesNumber,
     Tag,
     Text,
     Timeline,
@@ -405,6 +406,7 @@ __all__ = [
     "TabType",
     "Table",
     "TableRowSelection",
+    "TableRowSeriesNumber",
     # 导航组件
     "ContextMenu",
     "Dropdown",

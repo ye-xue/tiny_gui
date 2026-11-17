@@ -10,7 +10,6 @@ if TYPE_CHECKING:
     from ....navigation.menu import MenuItem
     from ....overlay import OverlayHandle
     from .._typing import VirtualTableHost
-    from ..filter_dropdown import FilterDropdown
 
 
 class VirtualTableEventsMixin:
@@ -18,8 +17,6 @@ class VirtualTableEventsMixin:
 
     # 宿主属性类型声明：可空状态由运行时赋值决定
     _context_menu: Optional["OverlayHandle"]
-    _filter_dropdown: Optional["FilterDropdown"]
-    _filter_panel_open: Optional[int]
     _drag_pending_col: Optional[int]
     _dragging_col_idx: Optional[int]
     _focused_cell: Optional[Tuple[int, int]]
@@ -35,6 +32,22 @@ class VirtualTableEventsMixin:
     @property
     def on_cell_click(self: "VirtualTableHost") -> Optional[Callable]:
         return self._on_cell_click
+
+    @property
+    def on_cell_double_click(self: "VirtualTableHost") -> Optional[Callable]:
+        return self._on_cell_double_click
+
+    @on_cell_double_click.setter
+    def on_cell_double_click(self: "VirtualTableHost", value: Optional[Callable]):
+        self._on_cell_double_click = value
+
+    @property
+    def on_row_double_click(self: "VirtualTableHost") -> Optional[Callable]:
+        return self._on_row_double_click
+
+    @on_row_double_click.setter
+    def on_row_double_click(self: "VirtualTableHost", value: Optional[Callable]):
+        self._on_row_double_click = value
 
     def _handle_mouse_move(self: Any, event):
         if not hasattr(event, "mouse") or not event.mouse:
@@ -150,9 +163,6 @@ class VirtualTableEventsMixin:
     def _handle_mouse_down(self: Any, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        # loading 遮罩期间数据区交互（选择 / 排序 / 拖拽 / 编辑）全部挂起
-        if self._loading:
-            return
 
         # 编辑模式下：点击编辑器区域由 Input 自身处理；点击别处先提交再走选择 /
         # 表头排序 / 列宽拖拽，避免编辑态悬挂（VT11）。
@@ -176,19 +186,21 @@ class VirtualTableEventsMixin:
                 window.focus_manager.request_mouse_capture(self)
             return
 
-        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         clicked_col = self._get_col_at(local_x)
 
         if local_y < self._header_height:
-            # 表头点击 - 筛选图标优先于排序 / 拖拽 / 全选
-            filter_col = self._hit_filter_icon(local_x, local_y, col_widths)
-            if filter_col >= 0:
-                self._open_filter_dropdown(filter_col)
-                event.stop_propagation()
-                return
             # 表头点击 - 排序 / 全选复选框 / 列拖拽
             if clicked_col >= 0 and clicked_col < len(self._columns):
                 col = self._columns[clicked_col]
+                if self._is_row_series_column(col):
+                    config = self._row_series_number
+                    if (
+                        config is not None
+                        and config.selection_type == "checkbox"
+                        and config.header_type == "checkbox"
+                    ):
+                        self._toggle_select_all()
+                    return
                 if self._is_selection_column(col):
                     self._toggle_select_all()
                     return
@@ -224,6 +236,16 @@ class VirtualTableEventsMixin:
         ):
             self._toggle_row_selection(row_idx)
             self.request_repaint()
+            return
+
+        # row_series_number 选择模式：点击行号区域切换行选择并消费点击
+        if clicked_col >= 0 and clicked_col < len(self._columns) and self._is_row_series_column(
+            self._columns[clicked_col]
+        ):
+            config = self._row_series_number
+            if config is not None and config.selection_type:
+                self._toggle_row_selection(row_idx)
+                self.request_repaint()
             return
 
         # 展开行：首列左侧三角热区（x < 14）切换展开
@@ -346,8 +368,6 @@ class VirtualTableEventsMixin:
 
     def _handle_double_click(self: Any, event):
         """双击进入编辑模式"""
-        if self._loading:
-            return
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
@@ -361,16 +381,29 @@ class VirtualTableEventsMixin:
         if clicked_col < 0 or clicked_col >= len(self._columns):
             return
 
-        col = self._columns[clicked_col]
-        if not col.editable:
-            return
-
         row_idx = self._get_row_idx_at_y(local_y)
         total = self._get_total_row_count()
         if row_idx < 0 or row_idx >= total:
             return
 
         row_data = self._get_row_data(row_idx)
+        col = self._columns[clicked_col]
+
+        if self._on_cell_double_click is not None:
+            cell_value = self.get_cell_value(clicked_col, row_idx)
+            try:
+                self._on_cell_double_click(row_idx, clicked_col, cell_value)
+            except Exception:
+                pass
+        if self._on_row_double_click is not None and row_data is not None:
+            try:
+                self._on_row_double_click(row_idx, row_data)
+            except Exception:
+                pass
+
+        if not col.editable:
+            return
+
         if row_data is not None:
             handlers = self._row_event_handlers(row_data, row_idx)
             if "on_double_click" in handlers:
@@ -383,8 +416,6 @@ class VirtualTableEventsMixin:
 
     def _handle_key_down(self: Any, event):
         """键盘事件处理：编辑、导航、复制粘贴、撤销重做"""
-        if self._loading:
-            return
         if not hasattr(event, "key") or not event.key:
             return
 
@@ -503,7 +534,6 @@ class VirtualTableEventsMixin:
                 ),
                 Command("undo", "撤销", self.undo_edit, shortcut="Ctrl+Z"),
                 Command("redo", "重做", self.redo_edit, shortcut="Ctrl+Y"),
-                Command("export", "导出 CSV", self.export_csv),
             ]
         )
 
@@ -559,8 +589,8 @@ class VirtualTableEventsMixin:
 
         commands = self._build_context_menu_commands()
 
-        def _on_select(key: str) -> None:
-            commands.execute(key)
+        def _on_select(info: dict) -> None:
+            commands.execute(info["key"])
 
         self._context_menu = window.context_menu.show(
             [MenuItem.from_command(command) for command in commands],
@@ -582,102 +612,10 @@ class VirtualTableEventsMixin:
         self._context_menu = None
         handle.close()
 
-    # ===== 列筛选面板 =====
-
-    def _filter_header_row(self: "VirtualTableHost") -> Tuple[float, float]:
-        """叶子表头行相对表头顶部的 (y, height)。"""
-        levels = max(1, self._header_levels)
-        leaf_height = self._header_height / levels
-        return (self._header_height - leaf_height, leaf_height)
-
-    def _hit_filter_icon(
-        self: "VirtualTableHost", local_x: float, local_y: float, col_widths: List[float]
-    ) -> int:
-        """命中表头筛选图标，返回列索引（未命中 -1）。"""
-        leaf_y, leaf_height = self._filter_header_row()
-        if not (leaf_y <= local_y < leaf_y + leaf_height):
-            return -1
-        for col_idx, col in enumerate(self._columns):
-            if not col.visible or not col.filterable or col_idx >= len(col_widths):
-                continue
-            cx = self._col_x_start(col_idx, col_widths)
-            rect = self._filter_icon_rect(col, cx, col_widths[col_idx], 0.0, leaf_height)
-            if rect is None:
-                continue
-            x, y, width, height = rect
-            y += leaf_y
-            if x <= local_x < x + width and y <= local_y < y + height:
-                return col_idx
-        return -1
-
-    def _filter_anchor_rect(
-        self: "VirtualTableHost", col_idx: int
-    ) -> Optional[Tuple[float, float, float, float]]:
-        """筛选面板锚点：表头叶子行中该列的矩形（窗口坐标）。"""
-        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
-        if not (0 <= col_idx < len(col_widths)):
-            return None
-        col = self._columns[col_idx]
-        if not col.visible:
-            return None
-        start = self._col_x_start(col_idx, col_widths)
-        abs_x, abs_y = self.get_absolute_position()
-        leaf_y, leaf_height = self._filter_header_row()
-        return (abs_x + start, abs_y + leaf_y, col_widths[col_idx], leaf_height)
-
-    def _open_filter_dropdown(self: "VirtualTableHost", col_idx: int):
-        """打开/切换列筛选面板。"""
-        if self._filter_panel_open == col_idx:
-            self.close_filter_dropdown()
-            return
-        self.close_filter_dropdown()
-        if self.get_root_window() is None:
-            return
-        from ..filter_dropdown import FilterDropdown
-
-        col = self._columns[col_idx]
-        dropdown = FilterDropdown(
-            self,
-            col,
-            lambda: self._filter_anchor_rect(col_idx),
-            on_close=self._on_filter_closed,
-        )
-        self._filter_dropdown = dropdown
-        self._filter_panel_open = col_idx
-        dropdown.open_panel()
-
-    def _on_filter_closed(self: "VirtualTableHost"):
-        self._filter_panel_open = None
-        dropdown = self._filter_dropdown
-        self._filter_dropdown = None
-        if dropdown is None:
-            return
-        window = self.get_root_window()
-        if window is not None:
-            from ....overlay.component import schedule_overlay_destroy
-
-            schedule_overlay_destroy(window, dropdown)
-
-    def close_filter_dropdown(self: "VirtualTableHost"):
-        """关闭筛选面板（外点 / 滚动 / 数据变化 / 卸载时调用）。"""
-        dropdown = self._filter_dropdown
-        if dropdown is None:
-            return
-        dropdown.hide()
-        if self._filter_dropdown is dropdown:
-            # hide() 未触发 on_close（已隐藏）时兜底清理
-            self._filter_dropdown = None
-            self._filter_panel_open = None
-            window = self.get_root_window()
-            if window is not None:
-                from ....overlay.component import schedule_overlay_destroy
-
-                schedule_overlay_destroy(window, dropdown)
-
     def _on_viewport_changed(self: "VirtualTableHost"):
         """视口 / 数据变化统一清理交互锚点（VT15）。
 
-        滚轮、滚动条拖动、筛选排序、数据替换、列拖拽都会让「记住的坐标」
+        滚轮、滚动条拖动、排序、数据替换、列拖拽都会让「记住的坐标」
         指向别的行/列：hover、tooltip 锚点、右键菜单必须一起失效，否则
         菜单 action 会作用于滚动前的旧行，tooltip 锚点也停在旧单元格。
         """
@@ -689,9 +627,9 @@ class VirtualTableEventsMixin:
         self._hide_tooltip()
         self._hide_header_tooltip()
         self.close_context_menu()
-        self.close_filter_dropdown()
-        # VT16：有 custom_render 列时，视口变化需要重跑 layout 阶段以重布局可见组件
-        if any(getattr(col, "custom_render", None) is not None for col in self._columns):
+        # VT16：编辑器与 render 列返回的组件位置都在 layout 阶段计算，视口变化后
+        # 必须重跑 layout 才能跟随；只重绘会让它们停在旧坐标并被裁剪掉（滚动时消失）。
+        if self._editing_cell is not None or any(col.render is not None for col in self._columns):
             self.request_layout()
         self.request_repaint()
 
@@ -751,7 +689,6 @@ class VirtualTableEventsMixin:
                 - self._header_height
                 - self._h_scrollbar_height
                 - self._summary_height
-                - self._pagination_height
             )
             self.scrollbar.update_scroll_state(
                 self.scroll_offset, self.max_scroll, viewport_body_height, self._content_size
@@ -787,14 +724,6 @@ class VirtualTableEventsMixin:
     def find_component_at(self: "VirtualTableHost", x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
             return None
-
-        # 分页栏是独立交互组件（页码 hover / 点击由 Pagination 自身处理）
-        pagination = getattr(self, "_pagination_widget", None)
-        if pagination is not None and pagination.visible:
-            px = x - pagination.offset_x
-            py = y - pagination.offset_y
-            if pagination.contains_point(px, py):
-                return pagination
 
         if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
             child_x = x - self.scrollbar.offset_x

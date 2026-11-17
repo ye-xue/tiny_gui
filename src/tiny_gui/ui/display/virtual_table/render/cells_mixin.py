@@ -43,6 +43,10 @@ class VirtualTableCellsMixin:
             self._render_selection_cell(context, row_idx, cx, row_y, col_width, cell_height)
             return
 
+        if self._is_row_series_column(col):
+            self._render_row_series_cell(context, col, cx, row_y, col_width, cell_height, row_idx)
+            return
+
         # 条件格式化（在自定义渲染和类型渲染之前绘制背景/数据条）
         if col.conditional_format is not None:
             self._render_conditional_format(context, col, cell_value, cx, row_y, col_width, cell_height)
@@ -80,10 +84,6 @@ class VirtualTableCellsMixin:
             self._render_checkbox_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         elif cell_type == TableCellType.RADIO:
             self._render_radio_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
-        elif cell_type == TableCellType.SEQUENCE:
-            self._render_sequence_cell(
-                context, col, cell_value, cx, row_y, col_width, font, text_color, row_idx, cell_height
-            )
         elif cell_type == TableCellType.IMAGE:
             self._render_image_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         else:
@@ -352,6 +352,29 @@ class VirtualTableCellsMixin:
         padding = 12
         content_w = col_width - padding * 2
 
+        if self._column_auto_wraps(col):
+            line_h = self._auto_wrap_line_height()
+            lines = self._wrap_text_to_width(display_value, content_w, font)
+            start_y = row_y + max(0.0, (cell_height - line_h * len(lines)) / 2)
+            context.save_clip()
+            context.clip_rect(cx + padding, row_y, max(content_w, 1), cell_height)
+            for i, line in enumerate(lines):
+                line_w = self._measure_text_precise(line, font)
+                offset = self._align_text_offset(col.align, content_w, line_w)
+                context.draw_text(
+                    line,
+                    Rect(
+                        cx + padding + offset,
+                        start_y + i * line_h + (line_h - font.size) / 2,
+                        max(content_w - offset, 1),
+                        font.size,
+                    ),
+                    font,
+                    actual_text_color,
+                )
+            context.restore_clip()
+            return
+
         # 省略号处理：内容宽度不足时截断（使用真实字符宽度测量）
         if self._ellipsis:
             display_value = self._truncate_to_width(display_value, content_w)
@@ -551,40 +574,6 @@ class VirtualTableCellsMixin:
             )
 
     # ===== 表头复选框 + 全选/全不选 =====
-
-    def _render_sequence_cell(
-        self: "VirtualTableHost",
-        context: IGraphicsContext,
-        col: TableColumn,
-        cell_value: Any,
-        cx: float,
-        row_y: float,
-        col_width: float,
-        font: Font,
-        text_color: Color,
-        row_idx: int,
-        cell_height: Optional[float] = None,
-    ):
-        """渲染序号单元格（显示行号 1-based）"""
-        if cell_height is None:
-            cell_height = self._row_height
-        seq = row_idx + 1
-        display_value = str(seq)
-
-        padding = 12
-        content_w = col_width - padding * 2
-        est_text_w = self._measure_text_precise(display_value, font)
-
-        text_offset = self._align_text_offset(col.align, content_w, est_text_w)
-
-        text_x = cx + padding + text_offset
-        cell_rect = Rect(
-            text_x,
-            row_y + (cell_height - theme_manager.current_theme.font_size_base) / 2,
-            max(1, content_w),
-            theme_manager.current_theme.font_size_base,
-        )
-        context.draw_text(display_value, cell_rect, font, text_color)
 
     def _render_image_cell(
         self: "VirtualTableHost",

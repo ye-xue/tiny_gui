@@ -5,10 +5,6 @@
 
 当前不支持的能力（明确标注，本轮不扩范围）：
 - 多级分组表头：仅支持 2 级（分组行 + 列标题行），更深嵌套钳制到 2 级。
-
-列筛选：``filterable`` 列在表头显示筛选图标，点击打开 ``FilterDropdown``
-（有 ``filters`` 时选项单选，否则包含匹配输入）；也可直接调用
-``set_filter`` / ``clear_filter``。
 """
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union, cast
@@ -26,8 +22,6 @@ from .column import TableColumn
 from .data import (
     VirtualTableClipboardMixin,
     VirtualTableDataMixin,
-    VirtualTableFilterMixin,
-    VirtualTablePaginationMixin,
     VirtualTableSortMixin,
 )
 from .data.tree_mixin import VirtualTableTreeMixin
@@ -42,6 +36,7 @@ from .render import (
 )
 from .render.theme_cache import ThemeCacheMixin
 from .row_selection import TableRowSelection
+from .row_series_number import TableRowSeriesNumber
 
 # ===== VirtualTable =====
 
@@ -51,8 +46,6 @@ class Table(
     VirtualTableTreeMixin,
     VirtualTableDataMixin,
     VirtualTableSortMixin,
-    VirtualTableFilterMixin,
-    VirtualTablePaginationMixin,
     VirtualTableSelectionMixin,
     VirtualTableEditMixin,
     VirtualTableClipboardMixin,
@@ -77,6 +70,8 @@ class Table(
     _DRAG_THRESHOLD = 4  # 列拖拽触发位移阈值（超过才判定为拖拽，否则视为点击排序）
     #: row_selection 选择列的列 key（内部列，不出现在 ``table.columns`` 中）
     _SELECTION_COLUMN_KEY = "__table_row_selection__"
+    #: row_series_number 行序号列的列 key（内部列）
+    _ROW_SERIES_COLUMN_KEY = "__table_row_series__"
 
     def __init__(
         self,
@@ -93,8 +88,11 @@ class Table(
         empty_tip: Optional[Union[str, Dict]] = None,
         tooltip_enabled: bool = True,
         on_row_click: Optional[Callable[[int, Dict], None]] = None,
+        on_cell_double_click: Optional[Callable[[int, int, Any], None]] = None,
+        on_row_double_click: Optional[Callable[[int, Dict], None]] = None,
         on_change: Optional[Callable] = None,
         row_selection: Optional[Union[Mapping[str, Any], TableRowSelection]] = None,
+        row_series_number: Optional[Union[bool, Mapping[str, Any], TableRowSeriesNumber]] = None,
         on_cell_click: Optional[Callable[[int, int, Any], None]] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         frozen_col_count: int = 0,
@@ -105,8 +103,7 @@ class Table(
         row_height_func: Optional[Callable[[Dict, int], float]] = None,
         header_groups: Optional[List[Dict]] = None,
         ellipsis: bool = True,
-        pagination: Optional[Union[bool, Dict]] = None,
-        loading: bool = False,
+        auto_wrap_text: bool = False,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         expandable: bool = False,
         expand_render: Optional[Callable[[Dict, int], Optional[Component]]] = None,
@@ -144,10 +141,16 @@ class Table(
             empty_tip: 空数据提示，可为字符串或 {'text': str, 'icon': str}
             tooltip_enabled: 是否启用单元格超长省略提示
             on_row_click: 行点击回调 (row_idx, row_data)
-            on_change: 用户排序/筛选后统一回调 (pagination, filters, sorter, extra)
+            on_cell_double_click: 单元格双击回调 (row_idx, col_idx, cell_value)
+            on_row_double_click: 行双击回调 (row_idx, row_data)
+            on_change: 用户排序后统一回调 (sorter, extra)
             row_selection: 行选择配置（dict 或 TableRowSelection）：type（checkbox/radio）、
                 selected_row_keys（受控）、on_change(selected_keys, rows)、
                 get_check_box_props(record)、column_width
+            row_series_number: 行序号列（VTable 风格）：width / title /
+                format(row_idx, row_data) / cell_type（text/checkbox/radio）/
+                header_type（text/checkbox）。cell_type 为 checkbox/radio 时
+                该列承载行选择，不能再设置 row_selection
             on_cell_click: 单元格点击回调 (row_idx, col_idx, cell_value)
             scrollbar_mode: 滚动条模式
             frozen_col_count: 冻结列数（左侧固定列数）
@@ -158,9 +161,8 @@ class Table(
             row_height_func: 动态行高计算函数 (row_data, row_idx) -> height，为 None 则使用固定行高
             header_groups: 列分组表头配置
             ellipsis: 内容超出宽度时显示省略号，鼠标悬停显示 tooltip
-            pagination: 分页配置（None/False 关闭；True 默认每页 10；字典支持
-                current / page_size / total），翻页沿用 on_change(pagination, filters, sorter, extra) 契约
-            loading: 是否显示 loading 遮罩（分页栏保持可交互）
+            auto_wrap_text: 文本列按列宽自动换行，行高随换行行数自动增长
+                （对 render 回调列与选项类单元格不生效）
         """
         # 从 kwargs 中提取（必须在 super 前 pop，避免透传给父类）
         cell_edit_cb = kwargs.pop("on_cell_edit", None)
@@ -178,6 +180,9 @@ class Table(
         self._selected_keys: Set[Any] = set()
         self._row_selection: Optional[TableRowSelection] = None
         self._selection_column: Optional[TableColumn] = None
+        self._row_series_number: Optional[TableRowSeriesNumber] = None
+        self._row_series_column: Optional[TableColumn] = None
+        self._row_series_selection = False
         self._selection_defaults_applied = False
         self._col_widths_cache = None
         self._frozen_col_count = frozen_col_count
@@ -207,6 +212,7 @@ class Table(
         # 表头分组仅支持 2 级（VT17）：非嵌套=1，存在嵌套=2，更深层级一律钳制。
         self._header_levels = 2 if any("groups" in g for g in (header_groups or [])) else 1
         self._ellipsis = ellipsis  # 内容超长显示省略号
+        self._auto_wrap_text = bool(auto_wrap_text)  # 文本自动换行 + 自动行高
 
         # 水平虚拟滚动状态
         self._h_scroll_offset: float = 0  # 水平滚动偏移量
@@ -277,12 +283,6 @@ class Table(
         self._drag_start_x: float = 0  # 拖拽按下起点 x
         self._drag_start_y: float = 0  # 拖拽按下起点 y
 
-        # 筛选状态
-        self._filter_states: Dict[str, Any] = {}  # {col_key: filter_value}
-        self._filtered_indices: Optional[List[int]] = None  # 筛选后的行索引映射
-        self._filter_panel_open: Optional[int] = None  # 当前打开的筛选面板列索引
-        self._filter_dropdown = None  # FilterDropdown 实例
-
         # 右键菜单状态（window.context_menu 返回的浮层句柄）
         self._context_menu = None
 
@@ -301,9 +301,7 @@ class Table(
 
         self.columns = columns or []
 
-        # 分页 / loading 状态必须早于数据初始化（_apply_filter 会重建分页切片）
-        self._init_pagination_state()
-        # 树形数据状态必须早于数据初始化（首个 _apply_filter 就要能识别树形）
+        # 树形数据状态必须早于数据初始化（首个显示映射重建就要能识别树形）
         self._init_tree_state()
         self._children_column_name = str(children_column_name)
         self._default_expand_all_rows = bool(default_expand_all_rows)
@@ -338,6 +336,7 @@ class Table(
         self.stripe = stripe
         self.bordered = bordered
         self.row_selection = cast(Any, row_selection)
+        self.row_series_number = cast(Any, row_series_number)
         preset = {"small": (32.0, 36.0), "medium": (40.0, 44.0), "large": (48.0, 52.0)}[self._size.value]
         self._row_height_explicit = row_height is not None
         self._header_height_explicit = header_height is not None
@@ -346,14 +345,10 @@ class Table(
         if self._expandable:
             self._row_height_func = self._combined_row_height
         self._on_row_click = on_row_click
+        self._on_cell_double_click = on_cell_double_click
+        self._on_row_double_click = on_row_double_click
         self._on_change = on_change
         self._on_cell_click = on_cell_click
-
-        # 分页 / loading（放在数据与列初始化之后：分页栏需要读取行数）
-        if pagination is not None and pagination is not False:
-            self.pagination = cast(Any, pagination)
-        if loading:
-            self.loading = True
 
         # 事件回调的 self 类型为宿主 Protocol；注册时收窄为普通 Callable，
         # 避免 mypy 因 VirtualTable 与 Protocol 的结构性检查产生误报。
@@ -380,15 +375,9 @@ class Table(
     def _emit_table_change(self, action: str):
         if self._on_change is None:
             return
-        col_map = {col.key: col for col in self._columns}
-        filters: Dict[str, List] = {}
-        for column_key, filter_value in self._filter_states.items():
-            col = col_map.get(column_key)
-            field = col.data_index if col is not None else column_key
-            filters[field] = [filter_value]
         sorter_items = self.sort_state
         sorter: Any = None if not sorter_items else (sorter_items[0] if len(sorter_items) == 1 else sorter_items)
-        self._on_change(self.pagination, filters, sorter, {"action": action})
+        self._on_change(sorter, {"action": action})
 
     def _reset_interaction_state(self):
         """卸载 / 重挂载时重置所有瞬时交互状态（VT15）。
@@ -409,8 +398,6 @@ class Table(
         self._dragging_col_idx = None
         self._drag_pending_col = None
         self._edit_error = None
-        self.close_filter_dropdown()
-        self._filter_panel_open = None
         self.request_repaint()
 
     # ==================== P1：size / 行样式 / onRow / 展开行 ====================
@@ -452,6 +439,10 @@ class Table(
 
     @row_selection.setter
     def row_selection(self, value: Optional[Union[Mapping[str, Any], TableRowSelection]]):
+        if self._row_series_selection and value is not None:
+            raise ValueError(
+                "row_series_number 已承载行选择（cell_type=checkbox/radio），不能再设置 row_selection"
+            )
         selection = TableRowSelection.from_value(value)
         previous = self._row_selection
         self._row_selection = selection
@@ -483,6 +474,8 @@ class Table(
         columns = list(self._columns)
         if columns and columns[0] is not None and columns[0].key == self._SELECTION_COLUMN_KEY:
             columns[0] = column
+        elif columns and columns[0] is self._row_series_column:
+            columns.insert(1, column)
         else:
             columns.insert(0, column)
         self._columns = columns
@@ -493,9 +486,70 @@ class Table(
             col for col in self._columns if col.key != self._SELECTION_COLUMN_KEY
         ]
 
+    @property
+    def row_series_number(self) -> Optional[TableRowSeriesNumber]:
+        """行序号列配置（None = 不显示行序号列）。"""
+        return self._row_series_number
+
+    @row_series_number.setter
+    def row_series_number(
+        self, value: Optional[Union[bool, Mapping[str, Any], TableRowSeriesNumber]]
+    ):
+        config = TableRowSeriesNumber.from_value(value)
+        previous_type = (
+            self._row_series_number.selection_type if self._row_series_number is not None else None
+        )
+        if config is not None and config.selection_type:
+            if self._row_selection is not None and not self._row_series_selection:
+                raise ValueError(
+                    "row_series_number 承载行选择时不能再设置 row_selection"
+                )
+            self._row_selection = TableRowSelection(
+                type=config.selection_type,
+                on_change=config.on_change,
+                check_strictly=config.check_strictly,
+            )
+            self._row_series_selection = True
+            if previous_type != config.selection_type:
+                self._selected_keys.clear()
+        elif self._row_series_selection:
+            self._row_selection = None
+            self._selected_keys.clear()
+            self._row_series_selection = False
+        self._row_series_number = config
+        self._sync_row_series_column()
+        self._invalidate_col_widths()
+        self.request_layout()
+        self.request_repaint()
+
+    def _sync_row_series_column(self) -> None:
+        columns = [col for col in self._columns if col.key != self._ROW_SERIES_COLUMN_KEY]
+        config = self._row_series_number
+        if config is None:
+            self._row_series_column = None
+        else:
+            title = config.title
+            if config.header_icon:
+                title = f"{config.header_icon} {title}".strip()
+            column = TableColumn(
+                key=self._ROW_SERIES_COLUMN_KEY,
+                data_index=self._ROW_SERIES_COLUMN_KEY,
+                title=title,
+                width=config.width,
+                align=TableColumnAlign.CENTER,
+                resizable=not config.disable_column_resize,
+            )
+            self._row_series_column = column
+            columns.insert(0, column)
+        self._columns = columns
+
     def _visible_user_columns(self) -> List[TableColumn]:
-        """用户列（不含表格自建的 row_selection 选择列）。"""
-        return [col for col in self._columns if col is not self._selection_column]
+        """用户列（不含表格自建的 row_selection / row_series_number 内部列）。"""
+        return [
+            col
+            for col in self._columns
+            if col is not self._selection_column and col is not self._row_series_column
+        ]
 
     @property
     def expandable(self) -> bool:
@@ -513,12 +567,15 @@ class Table(
 
     def _get_row_base_height(self, row_idx: int) -> float:
         data = self._get_row_data(row_idx)
+        base = self._row_height
         if data is not None and self._user_row_height_func is not None:
             try:
-                return max(self._row_height * 0.5, float(self._user_row_height_func(data, row_idx)))
+                base = max(self._row_height * 0.5, float(self._user_row_height_func(data, row_idx)))
             except Exception:
-                return self._row_height
-        return self._row_height
+                base = self._row_height
+        if self._auto_wrap_text and data is not None:
+            base = max(base, self._auto_wrap_height(data, row_idx))
+        return base
 
     def _combined_row_height(self, row_data: Dict, row_idx: int) -> float:
         base = self._get_row_base_height(row_idx)
@@ -649,7 +706,7 @@ class Table(
             if expanded:
                 points = [(4, cy - 2), (12, cy - 2), (8, cy + 3)]
             else:
-                points = [(4, cy - 3), (12, cy - 3), (8, cy + 2)]
+                points = [(4, cy - 3), (4, cy + 3), (12, cy)]
             context.draw_polygon(points, fill_color=color)
 
     def unmount(self):

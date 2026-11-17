@@ -38,9 +38,6 @@ class TestColumnDefaults:
         assert col.editable is False
         assert col.editor == "text"
         assert col.validator is None
-        assert col.filterable is False
-        assert col.filters is None
-        assert col.on_filter is None
         assert col.draggable is False
         assert col.conditional_format is None
 
@@ -96,7 +93,6 @@ class TestColumnEnumConversion:
             ("progress", TableCellType.PROGRESS),
             ("checkbox", TableCellType.CHECKBOX),
             ("radio", TableCellType.RADIO),
-            ("sequence", TableCellType.SEQUENCE),
             ("image", TableCellType.IMAGE),
         ],
     )
@@ -169,23 +165,6 @@ class TestColumnWidthConstraints:
         assert col.editable is True
         assert col.editor == "number"
         assert col.validator is validator
-
-    def test_filter_params(self):
-        opts = [{"label": "A", "value": "a"}]
-
-        def func(filter_val, record):
-            return record.get("x") == filter_val
-
-        col = TableColumn(
-            data_index="x",
-            title="X",
-            filterable=True,
-            filters=opts,
-            on_filter=func,
-        )
-        assert col.filterable is True
-        assert col.filters is opts
-        assert col.on_filter is func
 
     def test_conditional_format(self):
         cfg = {"type": "data_bar", "min": 0, "max": 100}

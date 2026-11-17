@@ -472,30 +472,14 @@ class TestTableContract:
         cols = [ui.TableColumn(data_index="s", title="S", key="score", sorter=True)]
         table = ui.Table(columns=cols, data_source=records, on_change=lambda *a: calls.append(a))
         table._toggle_sort("score")
-        pagination, filters, sorter, extra = calls[-1]
-        assert pagination is None
-        assert filters == {}
+        sorter, extra = calls[-1]
         assert sorter == {"column_key": "score", "field": "s", "order": "ascend"}
         assert extra == {"action": "sort"}
         # 三态取消仍通知
         table._toggle_sort("score")
         table._toggle_sort("score")
-        assert calls[-1][2] is None
-        assert calls[-1][3] == {"action": "sort"}
-
-    def test_table_filter_payload_uses_data_index(self):
-        calls = []
-        records = [{"key": "r1", "name": "apple"}, {"key": "r2", "name": "pear"}]
-        cols = [ui.TableColumn(data_index="name", title="N", key="n", filterable=True)]
-        table = ui.Table(columns=cols, data_source=records, on_change=lambda *a: calls.append(a))
-        table.set_filter("n", "app")
-        pagination, filters, sorter, extra = calls[-1]
-        assert pagination is None
-        assert filters == {"name": ["app"]}
-        assert sorter is None
-        assert extra == {"action": "filter"}
-        table.clear_filter()
-        assert calls[-1][1] == {}
+        assert calls[-1][0] is None
+        assert calls[-1][1] == {"action": "sort"}
 
 
 class TestOverlayComponentContract:

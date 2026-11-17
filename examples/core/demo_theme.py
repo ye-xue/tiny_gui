@@ -275,7 +275,6 @@ def create_demo_window():
             TableColumn(data_index="amount", title="数量", width=120, align="right"),
         ],
         data_source=[{"key": i, "name": f"条目 {i}", "amount": i * 10} for i in range(1, 6)],
-        pagination=False,
     )
 
     _sync_status()

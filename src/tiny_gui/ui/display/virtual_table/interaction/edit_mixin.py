@@ -44,14 +44,11 @@ class VirtualTableEditMixin:
         row: int,
         value: Any,
         _suppress_repaint: bool = False,
-        _suppress_filter: bool = False,
     ):
         """设置指定单元格的值（仅 data 模式）
 
         Args:
             _suppress_repaint: 内部参数，批量写入时设为 True 抑制单次重绘，由调用方统一请求
-            _suppress_filter: 内部参数，批量写入期间抑制筛选重算（VT18），
-                避免 ``display -> data`` 映射在循环中漂移；调用方末尾统一重算一次
         """
         if not self._data:
             return
@@ -69,11 +66,8 @@ class VirtualTableEditMixin:
             if col_key in self._checkbox_counts_cache and bool(old_val) != bool(value):
                 ck, tt = self._checkbox_counts_cache[col_key]
                 self._checkbox_counts_cache[col_key] = (ck + (1 if value else -1), tt)
-            # 值变化可能影响筛选匹配，重算筛选映射（批量写入时由调用方末尾统一重算）
-            if not _suppress_filter:
-                self._apply_filter()
-            # 动态行高可能依赖单元格内容：显式失效（不依赖 _apply_filter 的间接行为），
-            # 并请求重布局以刷新内容总高 / max_scroll（VT8）。
+            # 动态行高可能依赖单元格内容：显式失效，并请求重布局
+            # 以刷新内容总高 / max_scroll（VT8）。
             self._invalidate_row_heights()
             self.request_layout()
             if not _suppress_repaint:
@@ -143,56 +137,26 @@ class VirtualTableEditMixin:
         支持的 editor 类型:
         - text: Input 文本输入框（默认）
         - number: Input 文本输入框（数字校验）
-        - select: Select 下拉选择（需配合 filters）
         - date: Input 文本输入框（日期字符串）
         """
         from ....form.input import Input
-        from ....form.select import Select, SelectOption
 
-        editor_type = col.editor or "text"
         old_str = "" if old_value is None else str(old_value)
 
-        if editor_type == "select" and col.filters:
-            # 下拉选择编辑器
-            options: List[Any] = []
-            for opt in col.filters:
-                if isinstance(opt, (tuple, list)):
-                    options.append(SelectOption(label=str(opt[0]), value=opt[1]))
-                elif isinstance(opt, dict):
-                    options.append(
-                        SelectOption(label=str(opt.get("label", opt.get("value", ""))), value=opt.get("value"))
-                    )
-                else:
-                    options.append(SelectOption(label=str(opt), value=opt))
+        def on_input_change(text):
+            self._editing_value = text
+            self._edit_error = None
 
-            def on_select_change(value, option=None):
-                self._editing_value = "" if value is None else str(value)
-                self._commit_edit()
+        def on_input_submit(event):
+            self._commit_edit()
 
-            editor = Select(
-                options=options,
-                value=old_value,
-                on_change=on_select_change,
-                on_blur=self._on_editor_focus_out,  # VT11：失焦提交
-                variant="borderless",
-            )
-            return editor
-        else:
-            # 文本/数字/日期编辑器都使用 Input
-            def on_input_change(text):
-                self._editing_value = text
-                self._edit_error = None
-
-            def on_input_submit(event):
-                self._commit_edit()
-
-            return Input(
-                value=old_str,
-                variant="borderless",
-                on_change=on_input_change,
-                on_press_enter=on_input_submit,
-                on_blur=self._on_editor_focus_out,  # VT11：失焦提交
-            )
+        return Input(
+            value=old_str,
+            variant="borderless",
+            on_change=on_input_change,
+            on_press_enter=on_input_submit,
+            on_blur=self._on_editor_focus_out,  # VT11：失焦提交
+        )
 
     def _validate_cell_input(self: "VirtualTableHost", col: TableColumn, raw_value: Any, row_data: Dict, row_idx: int) -> Tuple[bool, Any, Optional[str]]:
         """校验并转换单元格输入值
@@ -288,7 +252,6 @@ class VirtualTableEditMixin:
         # 更新数据
         row_data[col.data_index] = new_value
         self._invalidate_sort()
-        self._apply_filter()  # 值变化可能影响筛选匹配
         self._invalidate_content_cache()  # VT9：编辑器提交同样改变内容
         self._invalidate_row_heights()  # VT8：编辑提交后动态行高缓存必须重算
         self.request_layout()
@@ -366,7 +329,6 @@ class VirtualTableEditMixin:
             self._redo_history.append({"batch": redo_entries})
         if any_changed:
             self._invalidate_sort()
-            self._apply_filter()  # 值变化可能影响筛选匹配
             self._invalidate_content_cache()  # VT9：撤销/重做同样改变内容
             self._invalidate_row_heights()  # VT8：撤销/重做同样改变内容
             self.request_layout()
@@ -406,7 +368,6 @@ class VirtualTableEditMixin:
             self._edit_history.append({"batch": undo_entries})
         if any_changed:
             self._invalidate_sort()
-            self._apply_filter()  # 值变化可能影响筛选匹配
             self._invalidate_content_cache()  # VT9：撤销/重做同样改变内容
             self._invalidate_row_heights()  # VT8：撤销/重做同样改变内容
             self.request_layout()

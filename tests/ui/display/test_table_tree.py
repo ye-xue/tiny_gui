@@ -141,7 +141,7 @@ class TestTreeExpand:
         assert t.tree_expanded_row_keys == {"a"}
 
 
-class TestTreeSortFilter:
+class TestTreeSort:
     def test_recursive_sort(self):
         t = _table(default_expand_all_rows=True)
         t._sort_states = [("name", "descend")]
@@ -149,37 +149,6 @@ class TestTreeSortFilter:
         names = [r["name"] for r in t._tree_flat]
         # 兄弟层递归排序：父B > 父A > 叶子C；子层 A2 > A1
         assert names == ["父B", "子B1", "父A", "子A2", "子A1", "叶子C"]
-
-    def test_filter_recursive_keep_parent_required(self):
-        t = _table(default_expand_all_rows=True)
-        t.set_filter("name", "子A1")
-        # 父 A 自身不命中 → 整个子树移除（不因子节点命中而保留）
-        assert t._get_total_row_count() == 0
-        t.set_filter("name", "父A")
-        # 子节点独立筛选：不命中的子行被移除，父行保留（空 children 视为叶子）
-        assert [r["key"] for r in t._tree_flat] == ["a"]
-        assert t._tree_has_children == [False]
-
-    def test_filtered_empty_children_leaf(self):
-        t = _table(default_expand_all_rows=True)
-        t.set_filter("name", "父A")
-        # 子行被过滤后：a 有筛选后的空 children → 视为叶子（不给箭头）
-        assert t._tree_has_children == [False]
-
-
-class TestTreePagination:
-    def test_top_level_pagination(self):
-        t = _table(default_expand_all_rows=True, pagination={"page_size": 2})
-        assert t.pagination["total"] == 3  # 顶层行数
-        assert [r["key"] for r in t._tree_flat] == ["a", "a1", "a2", "b", "b1"]
-        t.set_page(2)
-        assert [r["key"] for r in t._tree_flat] == ["c"]
-
-    def test_page_preserves_expanded_keys(self):
-        t = _table(tree_expanded_row_keys={"a"}, pagination={"page_size": 1})
-        t.set_page(2)
-        t.set_page(1)
-        assert [r["key"] for r in t._tree_flat] == ["a", "a1", "a2"]
 
 
 class TestTreeSelection:

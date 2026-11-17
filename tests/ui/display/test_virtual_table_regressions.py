@@ -26,7 +26,7 @@ VT_FIXED = {
     "VT5": True,
     "VT6": True,
     "VT7": True,
-    "VT8": True,  # VT1 的 _apply_filter 早退分支已失效行高；VT8 任务补齐完整失效链
+    "VT8": True,  # VT1 的显示映射重建早退分支已失效行高；VT8 任务补齐完整失效链
     "VT9": True,
     "VT10": False,
     "VT11": False,
@@ -57,20 +57,6 @@ def _rows(n, n_cols=1, value="x"):
 
 
 class TestVT0Regressions:
-    @pending("VT1")
-    def test_vt0_1_filter_with_sort_uses_single_mapping(self):
-        """VT1：降序 + 筛选后显示行仍应是通过筛选的记录"""
-        cols = [TableColumn(data_index="n", title="n", width=100)]
-        t = Table(columns=cols, data_source=[{"n": c} for c in "ABCD"])
-        t._toggle_sort("n")  # asc
-        t._toggle_sort("n")  # desc -> [3, 2, 1, 0]
-        assert t._sorted_indices == [3, 2, 1, 0]
-
-        t.set_filter("n", "B")
-        assert t._get_total_row_count() == 1, f"实际行数={t._get_total_row_count()}"
-        got = t._get_row_data(0)
-        assert got == {"n": "B"}, f"显示行 0 实际={got}，期望 {{'n': 'B'}}"
-
     @pending("VT3")
     def test_vt0_2_wheel_event_registered_once(self):
         """VT3：真实事件分发下一次滚轮只走一格（40）"""
@@ -168,152 +154,16 @@ class TestVT0Regressions:
         assert t._editing_cell is None, f"Enter 冒泡后编辑器重开于 {t._editing_cell}"
 
 
-# ==================== VT1 · 筛选 + 排序单一映射链 ====================
+# ==================== 排序映射（排序后编辑/选择/复制共用单一映射） ====================
 
-
-class TestVT1SingleMapping:
-    def _table(self, **kwargs):
-        cols = [
-            TableColumn(data_index="id", title="id", width=60),
-            TableColumn(data_index="n", title="n", width=100, sorter=True),
-            TableColumn(data_index="v", title="v", width=80, sorter=True, on_filter=lambda filter_val, record: record["v"] >= filter_val),
-        ]
-        data = [
-            {"id": 1, "n": "A", "v": 3},
-            {"id": 2, "n": "B", "v": 1},
-            {"id": 3, "n": "C", "v": 2},
-            {"id": 4, "n": "D", "v": 4},
-        ]
-        return Table(columns=cols, data_source=data, row_key="id", **kwargs)
-
-    @staticmethod
-    def _names(t):
-        return [t._get_row_data(i)["n"] for i in range(t._get_total_row_count())]
-
-    @pending("VT1")
-    def test_filter_then_sort_and_clear_keep_same_mapping(self):
-        """筛选 → 排序 → 清除筛选，显示行始终是筛选结果按排序顺序排列"""
-        t = self._table()
-        t.set_filter("v", 2)
-        assert self._names(t) == ["A", "C", "D"]
-        t._toggle_sort("v")  # asc
-        assert self._names(t) == ["C", "A", "D"]
-        t._toggle_sort("v")  # desc
-        assert self._names(t) == ["D", "A", "C"]
-        t.clear_filter()
-        assert self._names(t) == ["D", "A", "C", "B"]
-
-    def test_multi_sort_with_filter_no_duplicate_indices(self):
-        """多列排序 + 筛选：映射不重复、每行都通过筛选"""
-        t = self._table(multiple_sort=True)
-        t._toggle_sort("n")
-        t._toggle_sort("v")
-        t.set_filter("v", 2)
-        assert t._get_total_row_count() == 3
-        assert all(t._get_row_data(i)["v"] >= 2 for i in range(3))
-        indices = [t._resolve_row_index(i) for i in range(3)]
-        assert len(set(indices)) == 3, f"映射出现重复: {indices}"
-
-    @pending("VT1")
-    def test_edit_selection_clipboard_share_single_mapping(self):
-        """编辑 / 选择 / 复制均解析到同一原始数据行"""
-        t = self._table()
-        t._toggle_sort("n")
-        t._toggle_sort("n")  # desc: D, C, B, A
-        t.set_filter("n", "B")
-        assert t._resolve_row_index(0) == 1
-        t.set_cell_value(1, 0, "B2")  # col=1 (n), display row=0
-        assert t._data[1]["n"] == "B2"
-        assert t._data[0]["n"] == "A", "写入污染了其他数据行"
-        t.row_selection = {"type": "checkbox"}
-        t.select_row(0)
-        assert t._selected_keys == {2}, f"选择 key 实际={t._selected_keys}"
-        assert t.get_selected_rows() == [0]
-        t._copy_selection()
-        assert t._clipboard == "2	B2	1", f"复制内容实际={t._clipboard!r}"
-
+class TestRowBuilderIdentityMapping:
     def test_row_builder_mode_keeps_identity_mapping(self):
-        """懒构建模式下排序/筛选不可用，但不应改变恒等映射"""
+        """懒构建模式下排序不可用，但不应改变恒等映射"""
         t = Table(columns=_cols(1), row_count=3, row_builder=lambda i: {"c0": i})
         assert t._get_total_row_count() == 3
         assert [t._get_row_data(i)["c0"] for i in range(3)] == [0, 1, 2]
         t._toggle_sort("c0")
         assert [t._get_row_data(i)["c0"] for i in range(3)] == [0, 1, 2]
-        t.set_filter("c0", "1")
-        assert t._get_total_row_count() == 3
-        assert [t._get_row_data(i)["c0"] for i in range(3)] == [0, 1, 2]
-
-
-# ==================== VT2 · 非字符串筛选值 ====================
-
-
-class TestVT2NonStringFilterValue:
-    def _table(self, **kwargs):
-        cols = [
-            TableColumn(data_index="n", title="n", width=80),
-            TableColumn(data_index="v", title="v", width=100),
-        ]
-        data = [
-            {"n": "a", "v": 9},
-            {"n": "b", "v": 1.5},
-            {"n": "c", "v": False},
-            {"n": "d", "v": None},
-            {"n": "e", "v": 0},
-        ]
-        return Table(columns=cols, data_source=data, **kwargs)
-
-    @staticmethod
-    def _names(t):
-        return [t._get_row_data(i)["n"] for i in range(t._get_total_row_count())]
-
-    @pending("VT2")
-    def test_int_filter_value(self):
-        t = self._table()
-        t.set_filter("v", 9)
-        assert self._names(t) == ["a"]
-
-    @pending("VT2")
-    def test_float_filter_value(self):
-        t = self._table()
-        t.set_filter("v", 1.5)
-        assert self._names(t) == ["b"]
-
-    @pending("VT2")
-    def test_bool_filter_value(self):
-        t = self._table()
-        t.set_filter("v", False)
-        assert self._names(t) == ["c"], "False 是合法筛选值，不应被当成清除筛选"
-
-    @pending("VT2")
-    def test_zero_filter_value(self):
-        t = self._table()
-        t.set_filter("v", 0)
-        assert self._names(t) == ["e"], "0 是合法筛选值，不应被当成清除筛选"
-
-    @pending("VT2")
-    def test_none_and_empty_string_clear_filter(self):
-        t = self._table()
-        t.set_filter("v", 9)
-        assert self._names(t) == ["a"]
-        t.set_filter("v", None)
-        assert self._names(t) == ["a", "b", "c", "d", "e"]
-        t.set_filter("v", 9)
-        t.set_filter("v", "")
-        assert self._names(t) == ["a", "b", "c", "d", "e"]
-
-    def test_custom_filter_func_receives_raw_value(self):
-        """filter_func 分支必须透传原始筛选值（不做 str 转换）"""
-        received = []
-        col = TableColumn(
-            data_index="v",
-            title="v",
-            on_filter=lambda filter_val, record: received.append(type(filter_val))
-            or (isinstance(record.get("v"), (int, float)) and record["v"] >= filter_val),
-        )
-        t = Table(columns=[col], data_source=[{"v": 1}, {"v": 3}, {"v": 5}], row_key=None)
-        t.set_filter("v", 3)
-        assert t._get_total_row_count() == 2
-        assert received and received[0] is int, f"filter_func 收到的类型={received[:1]}"
 
 
 # ==================== VT3 · 滚轮事件单注册 ====================
@@ -637,14 +487,6 @@ class TestVT8DynamicRowHeightInvalidation:
         assert t._get_row_height_at(0) == 100.0
         assert t._row_offsets_cache[1] == 100.0
 
-    def test_filtered_write_invalidates_heights(self):
-        t = self._table()
-        t.set_filter("c0", "x")
-        assert t._get_total_row_count() == 3
-        t.set_cell_value(0, 0, "LONG")
-        assert t._get_total_row_count() == 2, "写入后筛选映射应重算"
-        assert t._get_row_height_at(0) == 40.0, "剩余显示行仍应为 40"
-
     def test_batch_paste_invalidates_heights(self, monkeypatch):
         class _Clipboard:
             @staticmethod
@@ -900,14 +742,8 @@ class TestVT12NoneSortAndEmptyNavigation:
         t._handle_key_down(_KeyEvt(40, t))
         assert t._focused_cell is None, f"空表焦点实际={t._focused_cell}"
 
-    def test_focus_clamped_after_filter_sort_and_clear(self):
+    def test_focus_clamped_after_sort_and_clear(self):
         t = self._table(data_source=[{"v": i} for i in range(5)])
-        t._focused_cell = (4, 0)
-        t.set_filter("v", "1")
-        assert t._get_total_row_count() == 1
-        assert t._focused_cell is None, f"筛选后焦点={t._focused_cell}"
-
-        t.clear_filter()
         t._focused_cell = (4, 0)
         t._toggle_sort("v")  # asc
         t._toggle_sort("v")  # desc
@@ -1070,13 +906,11 @@ class TestVT15InteractionStateCleanup:
         getattr(t, callback)(10)
         self._assert_clean(t)
 
-    @pytest.mark.parametrize("action", ["filter", "sort", "data", "move_column"])
+    @pytest.mark.parametrize("action", ["sort", "data", "move_column"])
     def test_data_and_column_changes_close_context_menu(self, action):
         t = self._table()
         self._mark(t)
-        if action == "filter":
-            t.set_filter("c0", "x")
-        elif action == "sort":
+        if action == "sort":
             t._toggle_sort("c0")
         elif action == "data":
             t.data_source = _rows(10, 3)
@@ -1166,6 +1000,38 @@ class TestVT16LayoutDiscipline:
         assert t._h_scrollbar.width > 0
         assert t._h_scrollbar.height == t._h_scrollbar.fixed_size
 
+    def test_editor_follows_viewport_scroll(self, monkeypatch):
+        """编辑态滚动必须重跑 layout：编辑器随单元格上移，不能停留在旧坐标（消失）。"""
+        t = Table(columns=_cols(1), data_source=_rows(50, 1))
+        t.layout(BoxConstraints.tight(300, 200))
+        t._start_editing(0, 0)
+        t.layout(BoxConstraints.tight(300, 200))
+        editor = t._editor_component
+        assert editor is not None
+        y_before = editor.offset_y
+
+        layout_calls = []
+        monkeypatch.setattr(t, "request_layout", lambda: layout_calls.append(True))
+        evt = MouseInputEvent(EventType.MOUSE_WHEEL, MouseEvent(x=100, y=100, wheel_delta=-120))
+        t.handle_event(evt)
+        assert t.scroll_offset > 0
+        assert layout_calls, "编辑态滚动必须请求重新布局，否则编辑器停在旧坐标被裁剪"
+
+        t.layout(BoxConstraints.tight(300, 200))
+        assert editor.offset_y == y_before - t.scroll_offset
+
+    def test_render_column_requests_layout_on_scroll(self, monkeypatch):
+        """render 列可能返回组件子组件，滚动后必须重跑 layout 才能重新定位。"""
+        col = TableColumn(data_index="c0", title="c0", width=100, render=lambda v, r, i: v)
+        t = Table(columns=[col], data_source=_rows(50, 1))
+        t.layout(BoxConstraints.tight(300, 200))
+        layout_calls = []
+        monkeypatch.setattr(t, "request_layout", lambda: layout_calls.append(True))
+        evt = MouseInputEvent(EventType.MOUSE_WHEEL, MouseEvent(x=100, y=100, wheel_delta=-120))
+        t.handle_event(evt)
+        assert t.scroll_offset > 0
+        assert layout_calls, "render 列滚动必须请求重新布局"
+
     def test_text_measure_cache_key_includes_font_and_dpi(self):
         from tiny_gui.core import Font
 
@@ -1219,7 +1085,6 @@ class TestVT17DeadCodeCleanup:
         src = inspect.getsource(table_mod)
         assert "当前不支持的能力" in src
         assert "frozen_row_count" not in src
-        assert "列筛选" in src and "FilterDropdown" in src
 
 
 # ==================== VT18 · 其余状态一致性 ====================
@@ -1236,29 +1101,13 @@ class TestVT18StateConsistency:
     def test_row_count_and_row_builder_setters_run_full_invalidation(self, monkeypatch):
         t = Table(columns=_cols(1), data_source=_rows(3, 1))
         seen = []
-        names = ("_apply_filter", "_prune_selected_state", "_invalidate_key_index", "_invalidate_sort")
+        names = ("_rebuild_display", "_prune_selected_state", "_invalidate_key_index", "_invalidate_sort")
         for name in names:
             monkeypatch.setattr(t, name, lambda *a, _n=name, **k: seen.append(_n))
         t.row_count = 2
         t.row_builder = lambda i: {"c0": i}
         for name in names:
             assert name in seen, f"{name} 未进入 setter 的失效链"
-
-    def test_filtered_paste_does_not_drift(self, monkeypatch):
-        _use_internal_clipboard(monkeypatch)
-        col = TableColumn(data_index="c0", title="c0", width=100, editable=True)
-        t = Table(
-            columns=[col], data_source=[{"c0": v} for v in ("A1", "B1", "A2", "B2")]
-        )
-        t.set_filter("c0", "A")
-        assert t._get_total_row_count() == 2
-        t._focused_cell = (0, 0)
-        t._clipboard = "Z1\nZ2"
-        t._paste_clipboard()
-        assert t._data[0]["c0"] == "Z1"
-        assert t._data[2]["c0"] == "Z2", "第二行不应因筛选结果缩短而被跳过"
-        assert t._data[1]["c0"] == "B1"
-        assert len(t._edit_history) == 1, "整次粘贴仍应是一个原子撤销动作"
 
     def test_right_click_commits_pending_edit(self):
         col = TableColumn(data_index="c0", title="c0", width=100, editable=True)

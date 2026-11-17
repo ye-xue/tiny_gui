@@ -2703,12 +2703,11 @@ logging.warning("something happened")
 
 - 识别：任一记录在 `children_column_name`（默认 `"children"`）下存在非空 list → 树形模式；
   `row_builder` 与树形数据互斥（同时出现抛 `ValueError`）。
-- 视图构建（`data/tree_mixin.py`）：逐兄弟层递归排序 / 筛选 → 顶层行按分页切片 → 深度优先展开
-  （仅展开节点）得到页内扁平行；`_tree_depth` / `_tree_has_children` 供渲染缩进与箭头使用。
+- 视图构建（`data/tree_mixin.py`）：逐兄弟层递归排序 / 筛选 → 深度优先展开
+  （仅展开节点）得到可见扁平行；`_tree_depth` / `_tree_has_children` 供渲染缩进与箭头使用。
 - 筛选：父行必须自身命中才保留子树；子行独立筛选，筛选后的空 children 视为叶子。
-- 分页：总数 = 筛选后顶层行数；子行不单独分页；展开状态（`tree_expanded_row_keys`）跨页保持。
 - 选择：默认 `check_strictly=True` 父子独立；`False` 时 conduct-check 级联 + 半选；
-  表头全选作用于当前页全部层级（含折叠子行）。
+  表头全选作用于全部层级（含折叠子行）。
 - 命名：明细行展开沿用 `expanded_row_keys` / `on_expand`；树形展开使用
   `tree_expanded_row_keys` / `on_tree_expand`，两者互不影响。
 

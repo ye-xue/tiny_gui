@@ -1,10 +1,10 @@
 """Table 列定义
 
 ``data_index`` 是数据字段（当前仅支持平面字符串字段）；``key`` 是列身份，
-省略时使用 ``data_index``。排序/筛选/列宽等状态按列身份 key 记录。
+省略时使用 ``data_index``。排序/列宽等状态按列身份 key 记录。
 """
 
-from typing import Any, Callable, Dict, List, Optional, Union, cast
+from typing import Any, Callable, Dict, Optional, Union, cast
 
 from ...core import Component
 from ...enums import (
@@ -18,7 +18,6 @@ class TableColumn:
     """表格列定义。"""
 
     editable: bool
-    on_filter: Optional[Callable[[Any, Dict], bool]]
     sorter: Union[bool, Callable[[Dict, Dict], int]]
     visible: bool
 
@@ -41,9 +40,6 @@ class TableColumn:
         editable: bool = False,
         editor: str = "text",
         validator: Optional[Callable[[Any, Dict, int], Union[bool, str]]] = None,
-        filterable: bool = False,
-        filters: Optional[List] = None,
-        on_filter: Optional[Callable[[Any, Dict], bool]] = None,
         draggable: bool = False,
         conditional_format: Optional[Dict] = None,
     ) -> None:
@@ -64,11 +60,8 @@ class TableColumn:
             resizable: 是否允许手动调整列宽
             visible: 列是否可见
             editable: 单元格是否可编辑
-            editor: 编辑器类型 text/number/select/date
+            editor: 编辑器类型 text/number/date
             validator: 校验函数
-            filterable: 是否可筛选（原生开关）
-            filters: 单值筛选选项
-            on_filter: 自定义筛选 (filter_value, record) -> bool
             draggable: 是否允许拖拽列标题
             conditional_format: 条件格式化配置
         """
@@ -89,9 +82,6 @@ class TableColumn:
         self.editable = editable
         self.editor = editor
         self.validator = validator
-        self.filterable = filterable
-        self.filters = filters
-        self.on_filter = on_filter
         self.draggable = draggable
         self.conditional_format = conditional_format
 

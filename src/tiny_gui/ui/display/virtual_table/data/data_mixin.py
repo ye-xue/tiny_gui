@@ -3,12 +3,12 @@
 从原 __init__.py 拆分而来。负责：
 - records 属性访问与 setter
 - row_key 索引懒构建与失效
-- 显示行索引 → 数据行索引映射（筛选+排序）
+- 显示行索引 → 数据行索引映射（排序）
 
 数据调整统一走响应式信号（create_signal），表格通过 bind() 自动订阅更新。
 
 参考 VTable 的 DataSource/CachedDataSource：数据层管理原始数据，
-排序/筛选通过索引映射实现，不修改原始数据顺序。
+排序通过索引映射实现，不修改原始数据顺序。
 
 选择态约定（VT13）：``row_key`` 是选择态的编码依据。运行期重排 / 增删行时
 **必须提供稳定 ``row_key``**；无 ``row_key`` 时选择按数组下标编码，数据整体
@@ -27,7 +27,7 @@ class VirtualTableDataMixin:
     _columns: List
     _data: List[Dict]
     _key_index_cache: Optional[Dict[Any, int]]
-    # 焦点单元格按显示行索引存储；数据/筛选变化后由 _clamp_focused_cell 钳制（VT12）
+    # 焦点单元格按显示行索引存储；数据/排序变化后由 _clamp_focused_cell 钳制（VT12）
     _focused_cell: Optional[Tuple[int, int]]
     scroll_offset: float
 
@@ -51,7 +51,7 @@ class VirtualTableDataMixin:
         self._prune_selected_state()
         self._invalidate_sort()
         self._invalidate_key_index()
-        self._apply_filter()  # VT18：运行时改行数后筛选索引不能残留旧值
+        self._rebuild_display()
         self.scroll_offset = 0.0
         self.request_layout()
 
@@ -66,7 +66,7 @@ class VirtualTableDataMixin:
         self._prune_selected_state()
         self._invalidate_sort()
         self._invalidate_key_index()
-        self._apply_filter()
+        self._rebuild_display()
         self.request_layout()
 
     @property
@@ -133,7 +133,7 @@ class VirtualTableDataMixin:
         self._prune_selected_state()
         self._invalidate_sort()
         self._invalidate_key_index()
-        self._apply_filter()
+        self._rebuild_display()
         if self._row_count != getattr(self, "_prev_row_count", 0):
             self._prev_row_count = self._row_count
         # 行数不变的原地替换同样必须重布局：AUTO/MAX 列宽、max_scroll、
@@ -151,10 +151,9 @@ class VirtualTableDataMixin:
                 self._selected_keys = {key for key in self._selected_keys if 0 <= key < len(self._data)}
 
     def _clamp_focused_cell(self: "VirtualTableHost"):
-        """数据 / 筛选 / 排序变化后钳制焦点单元格（VT12）。
+        """数据 / 排序变化后钳制焦点单元格（VT12）。
 
         焦点按显示行索引存储，显示行数变小时旧索引会越界；空表时直接清空。
-        由 ``_apply_filter`` 统一触发（排序、筛选、数据替换都会经过该入口）。
         """
         if self._focused_cell is None:
             return
@@ -162,6 +161,12 @@ class VirtualTableDataMixin:
         total = self._get_total_row_count()
         if not (0 <= row < total) or not (0 <= col < len(self._columns)):
             self._focused_cell = None
+
+    def _rebuild_display(self: "VirtualTableHost"):
+        """显示顺序 / 行数变化后的统一收尾（排序、数据替换后调用）。"""
+        self._invalidate_row_heights()
+        self._clamp_focused_cell()
+        self._on_viewport_changed()
 
     def _get_row_key(self: "VirtualTableHost", data_index: int) -> Any:
         """获取指定数据索引对应的行 key"""
@@ -218,24 +223,10 @@ class VirtualTableDataMixin:
     def _resolve_row_index(self: "VirtualTableHost", display_index: int) -> int:
         """将显示行索引转换为实际数据索引（单一映射，只查一次表）
 
-        映射来源（按优先级）：
-        - ``_page_indices``：分页切片（display -> 筛选/排序后位置）；
-        - ``_filtered_indices``：有筛选时的最终 ``display -> data`` 映射
-          （由 ``_apply_filter`` 在排序后的顺序上生成，已包含排序结果）；
-        - ``_sorted_indices``：仅排序时的 ``display -> data`` 映射；
-        - 恒等映射：既无筛选也无排序。
-
-        严禁把筛选结果再喂给排序数组做二次查表：两者存的都是原始数据下标，
-        级联会把显示行解析到完全无关的记录。
+        映射来源：``_sorted_indices``（仅排序时的 ``display -> data`` 映射）；
+        无排序时使用恒等映射。
         """
-        page = getattr(self, "_page_indices", None)
-        if page is not None:
-            if not (0 <= display_index < len(page)):
-                return -1
-            display_index = page[display_index]
-        indices = self._filtered_indices
-        if indices is None:
-            indices = self._sorted_indices
+        indices = self._sorted_indices
         if indices is None:
             return display_index
         if 0 <= display_index < len(indices):
@@ -243,12 +234,7 @@ class VirtualTableDataMixin:
         return -1
 
     def _get_total_row_count(self: "VirtualTableHost") -> int:
-        """获取总行数（考虑筛选与分页切片）"""
-        page = getattr(self, "_page_indices", None)
-        if page is not None:
-            return len(page)
-        if self._filtered_indices is not None:
-            return len(self._filtered_indices)
+        """获取总行数"""
         return self._row_count
 
     def get_record_by_key(self: "VirtualTableHost", key: Any) -> Optional[Dict]:

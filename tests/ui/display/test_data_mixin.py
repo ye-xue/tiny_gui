@@ -3,8 +3,7 @@
 验证 data/ 目录拆分后的：
 1. 导入路径正确（从 data 子包可导入各 Mixin）
 2. _sort_key_safe 排序安全包装器
-3. _csv_escape CSV 转义
-4. Mixin 类定义位置正确
+3. Mixin 类定义位置正确
 
 数据 CRUD / 排序 / 筛选的集成行为已由 test_table.py 覆盖，
 此处聚焦拆分后的模块独立性与纯函数逻辑。
@@ -14,7 +13,6 @@
 from tiny_gui.ui.display.virtual_table.data import (
     VirtualTableClipboardMixin,
     VirtualTableDataMixin,
-    VirtualTableFilterMixin,
     VirtualTableSortMixin,
     _sort_key_safe,
 )
@@ -23,9 +21,6 @@ from tiny_gui.ui.display.virtual_table.data.clipboard_mixin import (
 )
 from tiny_gui.ui.display.virtual_table.data.data_mixin import (
     VirtualTableDataMixin as DataDirect,
-)
-from tiny_gui.ui.display.virtual_table.data.filter_mixin import (
-    VirtualTableFilterMixin as FilterDirect,
 )
 from tiny_gui.ui.display.virtual_table.data.sort_mixin import (
     VirtualTableSortMixin as SortDirect,
@@ -44,9 +39,6 @@ class TestModuleImport:
     def test_sort_mixin_same_class(self):
         assert VirtualTableSortMixin is SortDirect
 
-    def test_filter_mixin_same_class(self):
-        assert VirtualTableFilterMixin is FilterDirect
-
     def test_clipboard_mixin_same_class(self):
         assert VirtualTableClipboardMixin is ClipboardDirect
 
@@ -56,7 +48,6 @@ class TestModuleImport:
     def test_module_paths(self):
         assert VirtualTableDataMixin.__module__ == "tiny_gui.ui.display.virtual_table.data.data_mixin"
         assert VirtualTableSortMixin.__module__ == "tiny_gui.ui.display.virtual_table.data.sort_mixin"
-        assert VirtualTableFilterMixin.__module__ == "tiny_gui.ui.display.virtual_table.data.filter_mixin"
         assert VirtualTableClipboardMixin.__module__ == "tiny_gui.ui.display.virtual_table.data.clipboard_mixin"
 
 
@@ -123,32 +114,6 @@ class TestSortKeySafe:
         assert sorted_values == [1, 2, 3, "apple", "banana", None, None]
 
 
-class TestCsvEscape:
-    """_csv_escape CSV 转义静态方法"""
-
-    def test_plain_value_no_escape(self):
-        assert VirtualTableClipboardMixin._csv_escape("hello") == "hello"
-
-    def test_comma_escaped(self):
-        result = VirtualTableClipboardMixin._csv_escape("a,b")
-        assert result == '"a,b"'
-
-    def test_double_quote_escaped(self):
-        result = VirtualTableClipboardMixin._csv_escape('say "hi"')
-        assert result == '"say ""hi"""'
-
-    def test_newline_escaped(self):
-        result = VirtualTableClipboardMixin._csv_escape("line1\nline2")
-        assert result == '"line1\nline2"'
-
-    def test_empty_string(self):
-        assert VirtualTableClipboardMixin._csv_escape("") == ""
-
-    def test_multiple_special_chars(self):
-        result = VirtualTableClipboardMixin._csv_escape('a,"b\nc"')
-        assert result == '"a,""b\nc"""'
-
-
 class TestMixinClassStructure:
     """验证 Mixin 类结构"""
 
@@ -180,20 +145,9 @@ class TestMixinClassStructure:
         ):
             assert hasattr(VirtualTableSortMixin, method), f"missing: {method}"
 
-    def test_filter_mixin_has_methods(self):
-        for method in (
-            "set_filter",
-            "clear_filter",
-            "_apply_filter",
-            "get_filtered_count",
-        ):
-            assert hasattr(VirtualTableFilterMixin, method), f"missing: {method}"
-
     def test_clipboard_mixin_has_methods(self):
         for method in (
             "_copy_selection",
             "_paste_clipboard",
-            "export_csv",
-            "_csv_escape",
         ):
             assert hasattr(VirtualTableClipboardMixin, method), f"missing: {method}"

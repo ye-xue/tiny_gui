@@ -99,6 +99,26 @@ class TestTableExpandable:
         finally:
             runner.teardown()
 
+    def test_collapsed_caret_points_right(self):
+        from unittest.mock import MagicMock
+
+        from tiny_gui.ui import BoxConstraints
+
+        table = Table(
+            columns=_columns(),
+            data_source=_rows(),
+            expandable=True,
+            expand_render=lambda record, idx: Text(text="detail"),
+        )
+        table.layout(BoxConstraints.tight(300, 200))
+        ctx = MagicMock()
+        table._render_expand_carets(ctx)
+        assert ctx.draw_polygon.called
+        points = ctx.draw_polygon.call_args.args[0]
+        xs = [p[0] for p in points]
+        assert xs.count(min(xs)) == 2, f"折叠态箭头左侧应为竖直边: {points}"
+        assert max(xs) > min(xs)
+
     def test_initial_expanded_keys(self):
         table = Table(
             columns=_columns(),
