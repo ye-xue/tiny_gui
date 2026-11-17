@@ -14,6 +14,8 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ProgressStatus, ProgressType
 
+_INDICATOR_RATIO = 0.3  # 不确定进度指示块占轨道宽度的比例
+
 
 class Progress(Component):
     """
@@ -209,8 +211,10 @@ class Progress(Component):
         if not self._animation_active:
             return
         self._anim_offset += frame.delta_time * 100
-        if self._anim_offset > 200:
-            self._anim_offset = -50
+        # 按完整循环长度回绕，避免旧的固定阈值在宽进度条上造成周期内跳变
+        span = self.width * (1 + _INDICATOR_RATIO)
+        if span > 0:
+            self._anim_offset %= span
         # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
         # 绘制周期内调用被 _painting 守卫挂起（仅上报渲染器），单层后端零额外开销。
         self.request_repaint()
@@ -263,15 +267,20 @@ class Progress(Component):
         )
 
         if self.indeterminate:
-            bar_width = self.width * 0.3
-            offset = self._anim_offset % (self.width + bar_width) - bar_width
-            fill_rect = Rect(offset, bar_y, bar_width, bar_h)
-            context.draw_rectangle(
-                fill_rect,
-                fill_color=self.effective_color,
-                border_color=None,
-                radius=r,
-            )
+            bar_width = self.width * _INDICATOR_RATIO
+            span = self.width + bar_width
+            offset = (self._anim_offset % span) - bar_width if span > 0 else -bar_width
+            # 指示块夹取到轨道内：越过端点的部分按轨道胶囊端头裁圆，
+            # 直接画到组件边界外会被脏区/窗口裁剪成直角
+            x0 = max(0.0, offset)
+            x1 = min(self.width, offset + bar_width)
+            if x1 > x0:
+                context.draw_rectangle(
+                    Rect(x0, bar_y, x1 - x0, bar_h),
+                    fill_color=self.effective_color,
+                    border_color=None,
+                    radius=min(r, (x1 - x0) / 2),
+                )
         else:
             pct = self.percent / 100
             fill_width = max(0, self.width * pct)

@@ -531,6 +531,20 @@ class D2DGraphicsContext(IGraphicsContext):
         if not self.render_target:
             return
         s = self._scale
+        if abs(sweep_angle) >= 360.0 - 0.01:
+            # 整圆：AddArc 起终点重合会被 Direct2D 当作退化线段而不绘制，改用椭圆描边
+            brush = self._get_solid_brush(color)
+            d2d_rt_draw_ellipse(
+                self.render_target,
+                (rect.x + rect.width / 2) * s,
+                (rect.y + rect.height / 2) * s,
+                rect.width / 2 * s,
+                rect.height / 2 * s,
+                brush,
+                self._s(width),
+                self._get_round_stroke_style(),
+            )
+            return
         sw = rect.width * s
         sh = rect.height * s
         cache_key = ("arc", round(sw, 1), round(sh, 1), round(sweep_angle, 1))
