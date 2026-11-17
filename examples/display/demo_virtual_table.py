@@ -21,6 +21,7 @@ Table 虚拟滚动表格完整演示
 13. 自定义渲染 + 冻结列 - custom_render + frozen_col_count
 14. 分页 + 多列排序 + 行冻结 + scrollbar_mode - pagination/multiple_sort/frozen_row/scrollbar_mode
 15. row_count + row_builder 延迟构建 - 超大数据集虚拟滚动
+16. 树形数据行 - children 嵌套 + 展开/收起 + 级联选择 + 折叠全选 + 逐层排序筛选 + 分页
 """
 
 from tiny_gui import (
@@ -732,6 +733,57 @@ def create_demo_window():
         on_change=lambda pagination, filters, sorter, extra: print(f"table change: {extra}"),
     )
 
+    # ===== 16. 树形数据行（treeData）=====
+    def category_tree():
+        return [
+            {
+                "key": "digital",
+                "name": "数码产品",
+                "amount": 128000,
+                "children": [
+                    {"key": "phone", "name": "手机", "amount": 86000},
+                    {"key": "laptop", "name": "笔记本", "amount": 42000},
+                ],
+            },
+            {
+                "key": "home",
+                "name": "家居用品",
+                "amount": 56000,
+                "children": [
+                    {"key": "desk", "name": "桌椅", "amount": 26000},
+                    {"key": "light", "name": "灯具", "amount": 18000},
+                    {"key": "bed", "name": "床品", "amount": 12000},
+                ],
+            },
+            {
+                "key": "office",
+                "name": "办公耗材",
+                "amount": 21000,
+                "children": [
+                    {"key": "paper", "name": "纸张", "amount": 9000},
+                    {"key": "pen", "name": "文具", "amount": 7000},
+                ],
+            },
+            {"key": "other", "name": "其他", "amount": 3000},
+        ]
+
+    tree_columns = [
+        TableColumn(data_index="name", title="分类", width=260, sorter=True, filterable=True),
+        TableColumn(data_index="amount", title="销售额", width=160, align="right", sorter=True),
+    ]
+
+    tree_table = Table(
+        columns=tree_columns,
+        data_source=category_tree(),
+        row_key="key",
+        default_expand_all_rows=True,
+        row_selection={"type": "checkbox", "check_strictly": False},
+        pagination={"page_size": 5},
+        expandable=True,
+        expand_render=lambda record, index: Text(text=f"{record['name']} 的详情说明", color="info"),
+        indent_size=15,
+    )
+
     # ===== 构建界面 =====
     content = Column(
         children=[
@@ -1088,6 +1140,31 @@ def create_demo_window():
                 border_width=1,
                 child=p1_table,
             ),
+            Divider(),
+            SizedBox(height=10),
+            # ===== 16. 树形数据行 =====
+            Text(text="16  树形数据行（treeData）", font_size=18, strong=True),
+            SizedBox(height=8),
+            Text(
+                text="children 嵌套记录 | 默认展开全部 | 逐层排序/筛选 | 级联选择（check_strictly=False，含半选）| 页内全选含折叠子行 | 分页",
+                color="info",
+                font_size=12,
+            ),
+            SizedBox(height=10),
+            Container(
+                height=460,
+                color=Color.from_hex("#FFFFFF"),
+                border_radius=8,
+                border_color=Color.from_hex("#DCDFE6"),
+                border_width=1,
+                child=tree_table,
+            ),
+            SizedBox(height=6),
+            Text(
+                text="点击箭头展开/收起；勾选父行级联子行；表头全选包含当前页折叠子行",
+                color="secondary",
+                font_size=12,
+            ),
         ],
         spacing=0,
     )
@@ -1170,6 +1247,11 @@ if __name__ == "__main__":
     print()
     print("  15. 展开行 + 行样式 + 右侧冻结 + size")
     print("     - 展开行 / row_class_name / 右侧冻结列 / size=small")
+    print()
+    print("  16. 树形数据行（treeData）")
+    print("     - children 嵌套 + default_expand_all_rows")
+    print("     - check_strictly=False 级联选择 / 半选")
+    print("     - 逐层排序/筛选 + 折叠子行全选 + 分页")
     print()
     print("=" * 60)
 
