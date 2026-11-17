@@ -251,10 +251,19 @@ class DividerOrientation(Enum):
 
 
 class DividerVariant(Enum):
-    """分割线线型。"""
+    """分割线线型（对齐 antd variant）。"""
 
     SOLID = "solid"
     DASHED = "dashed"
+    DOTTED = "dotted"
+
+
+class DividerTitlePlacement(Enum):
+    """分割线标题位置（对齐 antd titlePlacement）。"""
+
+    START = "start"
+    CENTER = "center"
+    END = "end"
 
 
 class SplitterOrientation(Enum):

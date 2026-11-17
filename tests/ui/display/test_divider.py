@@ -1,8 +1,18 @@
 from unittest.mock import MagicMock
 
+from tiny_gui.core import Color
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Divider, Row, Text
-from tiny_gui.ui.enums import DividerOrientation
+from tiny_gui.ui.enums import (
+    ComponentSize,
+    DividerOrientation,
+    DividerTitlePlacement,
+    DividerVariant,
+)
+
+
+def _theme():
+    return theme_manager.current_theme
 
 
 class TestDivider:
@@ -11,6 +21,9 @@ class TestDivider:
         assert d.orientation == DividerOrientation.HORIZONTAL
         assert d.title == ""
         assert d.variant.value == "solid"
+        assert d.title_placement == DividerTitlePlacement.CENTER
+        assert d.plain is False
+        assert d.size is None
 
     def test_with_text(self):
         d = Divider(title="分割线")
@@ -23,6 +36,10 @@ class TestDivider:
     def test_dashed(self):
         d = Divider(variant="dashed")
         assert d.variant.value == "dashed"
+
+    def test_dotted(self):
+        d = Divider(variant="dotted")
+        assert d.variant == DividerVariant.DOTTED
 
     def test_layout_horizontal(self):
         d = Divider()
@@ -50,119 +67,141 @@ class TestDivider:
         assert d.orientation == DividerOrientation.HORIZONTAL
         d2 = Divider(orientation="vertical")
         assert d2.orientation == DividerOrientation.VERTICAL
+        d3 = Divider(title_placement="start")
+        assert d3.title_placement == DividerTitlePlacement.START
+        d3.title_placement = "end"
+        assert d3.title_placement == DividerTitlePlacement.END
+
+    def test_size_enum_conversion(self):
+        d = Divider(size="small")
+        assert d.size == ComponentSize.SMALL
+        d.size = "medium"
+        assert d.size == ComponentSize.MEDIUM
+        d.size = None
+        assert d.size is None
 
 
 class TestDividerPreferredSize:
-    """测试 Divider 的 get_preferred_size 尺寸计算"""
+    """antd 6 默认间距：水平 24/16，size 覆盖 8/16；垂直 8"""
 
     def test_horizontal_no_text_height(self):
-        """水平无文字：高度 = margin_vertical*2 + line_width"""
         d = Divider()
-        pw, ph = d.get_preferred_size()
-        margin = d.margin_vertical  # 12px (无文字)
-        assert ph == margin * 2 + d.line_width
+        _, ph = d.get_preferred_size()
+        assert d.margin_vertical == 24
+        assert ph == _theme().spacing_lg * 2 + d.line_width
+        assert ph == 49
 
     def test_horizontal_with_text_height(self):
-        """水平有文字：高度 = margin_vertical*2 + title_padding*2 + font_height"""
         d = Divider(title="分割")
-        pw, ph = d.get_preferred_size()
-        margin = d.margin_vertical  # 8px (有文字)
-        font_height = theme_manager.current_theme.font_size_base  # 14px
-        title_padding = d.title_padding  # 4px
-        assert ph == margin * 2 + title_padding * 2 + font_height
+        _, ph = d.get_preferred_size()
+        assert d.margin_vertical == 16
+        assert ph == _theme().spacing_md * 2 + _theme().line_height_lg
+        assert ph == 56
+
+    def test_horizontal_plain_uses_body_line_height(self):
+        d = Divider(title="分割", plain=True)
+        _, ph = d.get_preferred_size()
+        assert ph == _theme().spacing_md * 2 + _theme().line_height_base
+        assert ph == 54
 
     def test_horizontal_margin_differs_by_text(self):
-        """水平分割线：有文字时 margin 更小"""
         d_no_text = Divider()
         d_with_text = Divider(title="分割")
         assert d_with_text.margin_vertical < d_no_text.margin_vertical
 
+    def test_size_overrides_horizontal_margins(self):
+        assert Divider(size="small").margin_vertical == _theme().spacing_xs == 8
+        assert Divider(size="medium").margin_vertical == _theme().spacing_md == 16
+        assert Divider(size="large").margin_vertical == _theme().spacing_lg == 24
+        assert Divider(size="small", title="标题").margin_vertical == 8
+        assert Divider(size="medium", title="标题").margin_vertical == 16
+        assert Divider(size="large", title="标题").margin_vertical == 16
+
+    def test_explicit_margin_wins_over_size(self):
+        d = Divider(size="small", margin_vertical=30)
+        assert d.margin_vertical == 30
+
     def test_vertical_no_text_width(self):
-        """垂直无文字：宽度 = margin_horizontal*2 + line_width"""
         d = Divider(orientation=DividerOrientation.VERTICAL)
         pw, ph = d.get_preferred_size()
-        margin = d.margin_horizontal  # 0px (无文字)
-        assert pw == margin * 2 + d.line_width
-        assert pw == 1  # 0 + 1 + 0
+        assert d.margin_horizontal == _theme().spacing_xs == 8
+        assert pw == 8 * 2 + d.line_width
+        assert pw == 17
+
+    def test_vertical_size_does_not_change_margin(self):
+        d = Divider(orientation=DividerOrientation.VERTICAL, size="small")
+        pw, _ = d.get_preferred_size()
+        assert pw == 17
 
     def test_vertical_no_text_min_height(self):
-        """垂直无文字：无界交叉轴退化高度 = line_height_base（可见占位线）"""
         d = Divider(orientation=DividerOrientation.VERTICAL)
-        pw, ph = d.get_preferred_size()
-        assert ph == theme_manager.current_theme.line_height_base
+        _, ph = d.get_preferred_size()
+        assert ph == _theme().line_height_base
         assert ph > d.line_width
 
     def test_vertical_with_text_width(self):
-        """垂直有文字：宽度 = margin_horizontal*2 + title_padding*2 + font_size"""
         d = Divider(orientation=DividerOrientation.VERTICAL, title="分割")
-        pw, ph = d.get_preferred_size()
-        margin = d.margin_horizontal  # 4px (有文字)
-        font_size = theme_manager.current_theme.font_size_base  # 14px
-        title_padding = d.title_padding  # 4px
-        assert pw == margin * 2 + title_padding * 2 + font_size
+        pw, _ = d.get_preferred_size()
+        assert d.title_padding == _theme().font_size_lg
+        assert pw == 8 * 2 + d.title_padding * 2 + _theme().font_size_lg
+        assert pw == 64
 
     def test_vertical_with_text_min_height(self):
-        """垂直有文字：min_height = 文字总高 + 上下各一段最小线长"""
         d = Divider(orientation=DividerOrientation.VERTICAL, title="分割")
-        pw, ph = d.get_preferred_size()
-        title_padding = d.title_padding  # 4px
-        char_height = theme_manager.current_theme.font_size_base  # 14px（无测量时回退）
-        text_height = title_padding * 2 + len("分割") * char_height
-        assert ph == text_height + title_padding * 4  # 上下各留 title_padding*2 的线长
+        _, ph = d.get_preferred_size()
+        padding = d.title_padding
+        text_height = padding * 2 + len("分割") * _theme().font_size_lg
+        assert ph == text_height + padding * 4
         assert ph > text_height
+
+    def test_title_padding_default_is_one_em(self):
+        assert Divider(title="x").title_padding == _theme().font_size_lg
+        assert Divider(title="x", plain=True).title_padding == _theme().font_size_base
+        assert Divider(title="x", title_padding=6).title_padding == 6
 
 
 class TestDividerLayout:
-    """测试 Divider 的 layout 行为"""
-
     def test_horizontal_fills_parent_width(self):
-        """水平分割线宽度撑满父容器"""
         d = Divider()
         w, h = d.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 500
 
     def test_horizontal_height_uses_preferred(self):
-        """水平分割线高度使用首选值"""
         d = Divider()
         _, pref_h = d.get_preferred_size()
         w, h = d.layout(BoxConstraints(0, 500, 0, 500))
         assert h == pref_h
 
     def test_vertical_fills_parent_height_when_finite(self):
-        """垂直分割线在有限高度约束下撑满父容器"""
         d = Divider(orientation=DividerOrientation.VERTICAL)
         w, h = d.layout(BoxConstraints(0, 500, 0, 200))
         assert h == 200
 
     def test_vertical_width_uses_preferred(self):
-        """垂直分割线宽度使用首选值"""
         d = Divider(orientation=DividerOrientation.VERTICAL)
         pw, _ = d.get_preferred_size()
         w, h = d.layout(BoxConstraints(0, 500, 0, 200))
         assert w == pw
 
     def test_vertical_infinite_height_no_text(self):
-        """垂直无文字分割线在无限高度约束下返回可见的占位高度"""
         d = Divider(orientation=DividerOrientation.VERTICAL)
         w, h = d.layout(BoxConstraints(0, 500, 0, float("inf")))
-        assert w == 1  # margin=0 + line_width=1
-        assert h == theme_manager.current_theme.line_height_base
-        assert h > d.line_width  # 占位高度必须大于线宽，否则线不可见
+        assert w == 17
+        assert h == _theme().line_height_base
+        assert h > d.line_width
 
     def test_vertical_infinite_height_with_text(self):
-        """垂直有文字分割线在无限高度约束下使用文字最小高度"""
         d = Divider(orientation=DividerOrientation.VERTICAL, title="分割")
         _, pref_h = d.get_preferred_size()
         w, h = d.layout(BoxConstraints(0, 500, 0, float("inf")))
         assert h == pref_h
 
     def test_vertical_with_text_fills_parent_height(self):
-        """垂直有文字分割线在有限高度约束下撑满（但不低于文字最小高度）"""
         d = Divider(orientation=DividerOrientation.VERTICAL, title="分割")
         _, pref_h = d.get_preferred_size()
         w, h = d.layout(BoxConstraints(0, 500, 0, 200))
-        assert h == 200  # 撑满父容器
-        assert h >= pref_h  # 不低于文字最小高度
+        assert h == 200
+        assert h >= pref_h
 
 
 class TestDividerVerticalVisibility:
@@ -194,10 +233,7 @@ class TestDividerVerticalVisibility:
 
 
 class TestDividerSetBounds:
-    """测试 Divider 的 set_bounds_internal 行为"""
-
     def test_vertical_stretches_to_parent_height(self):
-        """垂直分割线在Row中自动撑满父容器高度"""
         row = Row(
             children=[
                 Text(text="左"),
@@ -210,13 +246,98 @@ class TestDividerSetBounds:
         row_w, row_h = row.layout(BoxConstraints(0, 500, 0, 500))
 
         divider = row._children[1]
-        # 垂直分割线高度应该撑满Row内容区
         assert divider.height == row_h
 
     def test_horizontal_keeps_own_height(self):
-        """水平分割线通过 layout 确定自身高度，set_bounds_internal 直接使用父组件给定值"""
         d = Divider()
         d.layout(BoxConstraints(0, 500, 0, 500))
         original_height = d.height
         d.set_bounds_internal(0, 0, 500, original_height)
         assert d.height == original_height
+
+
+class TestDividerAntdStyle:
+    """视觉规格对齐 antd 6：colorSplit 线色 / heading·plain 标题 / titlePlacement / 线型"""
+
+    def test_default_line_color_uses_border_secondary(self):
+        d = Divider()
+        d.layout(BoxConstraints(0, 500, 0, 100))
+        ctx = MagicMock()
+        d.render(ctx)
+
+        assert ctx.draw_rectangle.call_args.kwargs["fill_color"] == _theme().border_secondary
+
+    def test_color_override(self):
+        red = Color.from_hex("#FF0000")
+        d = Divider(color=red)
+        d.layout(BoxConstraints(0, 500, 0, 100))
+        ctx = MagicMock()
+        d.render(ctx)
+
+        assert ctx.draw_rectangle.call_args.kwargs["fill_color"] == red
+
+    def test_heading_title_style(self):
+        d = Divider(title="标题")
+        d.layout(BoxConstraints(0, 500, 0, 100))
+        ctx = MagicMock()
+        d.render(ctx)
+
+        font = ctx.draw_text.call_args.args[2]
+        assert font.size == _theme().font_size_lg
+        assert font.weight == 500
+
+    def test_plain_title_style(self):
+        d = Divider(title="标题", plain=True)
+        d.layout(BoxConstraints(0, 500, 0, 100))
+        ctx = MagicMock()
+        d.render(ctx)
+
+        font = ctx.draw_text.call_args.args[2]
+        assert font.size == _theme().font_size_base
+        assert font.weight == 400
+
+    @staticmethod
+    def _rail_widths(placement, title="标题"):
+        d = Divider(title=title, title_placement=placement)
+        d.layout(BoxConstraints(0, 500, 0, 100))
+        ctx = MagicMock()
+        d.render(ctx)
+        rects = [call.args[0] for call in ctx.draw_rectangle.call_args_list]
+        assert len(rects) == 2
+        return rects[0].width, rects[1].width, d
+
+    def test_title_placement_center_splits_evenly(self):
+        left, right, _ = self._rail_widths("center")
+        assert abs(left - right) <= 1
+
+    def test_title_placement_start_short_rail_ratio(self):
+        left, right, d = self._rail_widths("start")
+        remaining = 500 - (d._text_metrics[0] + d.title_padding * 2)
+        assert left < right
+        assert abs(left - remaining * 0.05) <= 1
+
+    def test_title_placement_end_short_rail_ratio(self):
+        left, right, d = self._rail_widths("end")
+        remaining = 500 - (d._text_metrics[0] + d.title_padding * 2)
+        assert left > right
+        assert abs(right - remaining * 0.05) <= 1
+
+    def test_dashed_line_is_segmented(self):
+        d = Divider(variant="dashed")
+        d.layout(BoxConstraints(0, 500, 0, 100))
+        ctx = MagicMock()
+        d.render(ctx)
+
+        calls = ctx.draw_rectangle.call_args_list
+        assert len(calls) > 10
+        assert all(call.args[0].height == d.line_width for call in calls)
+
+    def test_dotted_line_uses_dot_pattern(self):
+        d = Divider(variant="dotted")
+        d.layout(BoxConstraints(0, 500, 0, 100))
+        ctx = MagicMock()
+        d.render(ctx)
+
+        calls = ctx.draw_rectangle.call_args_list
+        assert len(calls) > 100
+        assert all(call.args[0].height == 1 for call in calls)

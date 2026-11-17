@@ -289,6 +289,13 @@ class TestDisplayComponentContract:
         assert div.orientation == enums.DividerOrientation.VERTICAL
         assert div.variant == enums.DividerVariant.DASHED
 
+    def test_divider_antd_props(self):
+        div = ui.Divider(title="标题", size="small", title_placement="start", plain=True, variant="dotted")
+        assert div.size == enums.ComponentSize.SMALL
+        assert div.title_placement == enums.DividerTitlePlacement.START
+        assert div.plain is True
+        assert div.variant == enums.DividerVariant.DOTTED
+
     def test_empty_content_contract(self):
         empty = ui.Empty(description="暂无", details="次级", image=None)
         assert empty.description == "暂无"

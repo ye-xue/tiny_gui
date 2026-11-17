@@ -941,7 +941,7 @@ from tiny_gui.ui import ComponentSize, DividerOrientation, ButtonType   # 已 re
 **内部存储：** 组件内部统一用枚举比较（如 `self._type == ButtonType.PRIMARY`），**不得用字符串比较**。
 
 **状态枚举按领域拆分（0.11）：** 不再用一个 `ComponentType` 兼表所有语义，组件公开参数使用各自领域枚举：
-`ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape`、`TagVariant`、`TextType`、`AlertType`、`ProgressType`、`InputVariant`、`ModalType`、`MessageType`、`AvatarShape`、`DividerOrientation` / `DividerVariant`、`DrawerPlacement`、`StepsOrientation`、`NotificationPosition`、`SortOrder`。
+`ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape`、`TagVariant`、`TextType`、`AlertType`、`ProgressType`、`InputVariant`、`ModalType`、`MessageType`、`AvatarShape`、`DividerOrientation` / `DividerVariant` / `DividerTitlePlacement`、`DrawerPlacement`、`StepsOrientation`、`NotificationPosition`、`SortOrder`。
 `ComponentType` 仅为原生扩展（如 `Console`）保留，不得用于新组件参数。枚举成员全部对应已实现能力，不预留未实现取值（如 `MenuMode` 只有 `horizontal`/`inline`，`TriggerMode` 只有 `click`/`hover`/`focus`）。
 
 **扩展新枚举：**

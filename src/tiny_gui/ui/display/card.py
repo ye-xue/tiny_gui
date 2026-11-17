@@ -293,7 +293,8 @@ class Card(Component):
                 )
             header_container = Container(child=header_body, padding=self._title_padding)
             column_children.append(header_container)
-            column_children.append(Divider())
+            # antd Card 头部分隔线与内容贴合，无上下间距
+            column_children.append(Divider(margin_vertical=0))
 
         if self._child:
             content_container = Container(
@@ -311,7 +312,8 @@ class Card(Component):
         if self._actions:
             from ..layouts import Row
 
-            column_children.append(Divider())
+            # antd Card 操作区分隔线与内容贴合，无上下间距
+            column_children.append(Divider(margin_vertical=0))
             column_children.append(
                 Container(
                     child=Row(

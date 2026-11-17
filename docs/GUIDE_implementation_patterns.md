@@ -2438,7 +2438,7 @@ from tiny_gui.ui import ButtonType, ComponentSize
 | Text 语义 | `TextType` | `SECONDARY`, `SUCCESS`, `WARNING`, `DANGER` | Text |
 | 反馈类型 | `AlertType` / `MessageType` / `ModalType` | `success/info/warning/error(/confirm/create)` | Alert / Message / Modal |
 | 组件尺寸 | `ComponentSize` | `SMALL`, `MEDIUM`, `LARGE` | Button, Input, Text 等 |
-| 分割线 | `DividerOrientation` / `DividerVariant` | `HORIZONTAL/VERTICAL`、`SOLID/DASHED` | Divider |
+| 分割线 | `DividerOrientation` / `DividerVariant` / `DividerTitlePlacement` | `HORIZONTAL/VERTICAL`、`SOLID/DASHED/DOTTED`、`START/CENTER/END` | Divider |
 | 分割面板方向 | `SplitterOrientation` | `HORIZONTAL`, `VERTICAL` | Splitter |
 | 通知位置 | `NotificationPosition` | `topRight` / `topLeft` / `bottomRight` / `bottomLeft` | Notification |
 | 消息位置 | `MessagePosition` | `TOP`, `BOTTOM` | Message |
