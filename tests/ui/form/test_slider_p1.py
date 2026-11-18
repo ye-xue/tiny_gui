@@ -1,5 +1,6 @@
-"""Slider range / marks 测试。"""
+"""Slider range / marks / show_value 测试。"""
 
+from tests.ui._layered import BASE_LAYER, LayeredHeadlessRenderer
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import Slider, Window
 
@@ -104,3 +105,52 @@ class TestSliderMarks:
             assert "0" in ctx.texts() and "100" in ctx.texts()
         finally:
             runner.teardown()
+
+
+class TestSliderShowValueRepaint:
+    def test_paint_bounds_cover_value_text(self):
+        """值文本绘制在布局矩形右侧之外，paint_bounds 必须覆盖其区域。"""
+        slider = Slider(value=40, show_value=True)
+        _, runner = _mount(slider)
+        try:
+            x, y, w, h = slider.paint_bounds()
+            assert x == 0 and y == 0
+            assert w >= slider.width + 8 + 80
+            assert h >= slider.height
+        finally:
+            runner.teardown()
+
+    def test_paint_bounds_default_without_show_value(self):
+        slider = Slider(value=40)
+        _, runner = _mount(slider)
+        try:
+            assert slider.paint_bounds() == (0.0, 0.0, slider.width, slider.height)
+        finally:
+            runner.teardown()
+
+    def test_drag_reports_dirty_rect_covering_value_text(self, headless_runner):
+        """回归：拖动后分层脏区必须覆盖值文本区域。
+
+        show_value 文本绘制在 self.width + 8 起；若脏区止于组件布局矩形，
+        DComp 部分更新不会重绘文本 → 拖动后显示的数值停滞（只剩滑块移动）。
+        """
+        renderer = LayeredHeadlessRenderer(width=400, height=240)
+        slider = Slider(value=20, show_value=True)
+        win = Window(title="t", width=400, height=240, children=[slider], renderer=renderer)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        renderer.dirty_marks.clear()
+        origin_x, origin_y = slider.get_absolute_position()
+        thumb = slider.effective_thumb_size
+        track_w = slider.width - thumb
+        x = origin_x + thumb / 2 + 0.5 * track_w
+        y = origin_y + slider.height / 2
+        runner.click(int(x), int(y))
+        assert slider.value != 20
+
+        rects = [r for _hwnd, token, r in renderer.dirty_marks if token is BASE_LAYER and r is not None]
+        assert rects
+        text_x0 = origin_x + slider.width + 8
+        text_x1 = text_x0 + 80
+        assert any(r.x <= text_x0 and r.x + r.width >= text_x1 for r in rects)

@@ -129,6 +129,7 @@ def create_demo_window():
             SizedBox(height=15),
             Slider(
                 value=60,
+                show_value=True,
                 marks={0: "低", 50: "中", 100: "高"},
                 on_change=lambda value: print(f"档位: {value}"),
             ),

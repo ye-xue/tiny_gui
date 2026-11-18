@@ -17,6 +17,8 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, SliderStyle
 
+_VALUE_TEXT_WIDTH = 80
+
 
 class Slider(Component):
     """
@@ -271,6 +273,25 @@ class Slider(Component):
     def _content_height(self) -> float:
         return max(1.0, self.height - self._marks_height())
 
+    def _get_value_text_rect(self) -> Rect:
+        font_size = self.effective_font_size
+        return Rect(
+            self.width + 8,
+            (self._content_height() - font_size) / 2,
+            _VALUE_TEXT_WIDTH,
+            font_size,
+        )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：show_value 的值文本绘制在布局矩形右侧之外（局部坐标）。
+
+        分层渲染按该边界归因脏区，漏掉值文本会导致拖动时文本不重绘。
+        """
+        if not self.show_value:
+            return super().paint_bounds()
+        rect = self._get_value_text_rect()
+        return (0.0, 0.0, rect.x + rect.width, max(self.height, rect.y + rect.height))
+
     def _get_track_rect(self) -> Rect:
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
         thumb_size = self.effective_thumb_size
@@ -475,10 +496,7 @@ class Slider(Component):
             else:
                 val_text = self._format_value(self._single())
             font = Font(size=font_size, weight=400)
-            text_color = theme.text
-            val_x = self.width + 8
-            val_y = (self._content_height() - font_size) / 2
-            context.draw_text(val_text, Rect(val_x, val_y, 80, font_size), font, text_color)
+            context.draw_text(val_text, self._get_value_text_rect(), font, theme.text)
 
     def _single(self) -> float:
         value = self._value
