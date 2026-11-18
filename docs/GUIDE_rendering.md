@@ -102,36 +102,45 @@ WindowRenderPipeline.on_paint 末尾：has_active_animations 且未挂起
     ↓
 _frame_scheduled = True → IWindow.schedule_repaint()（WindowsWindow.schedule_repaint()）
     ↓
-FramePacer.request()（首选）
+FrameClock.request()（core/frame_clock.py，首选）
     ↓
 节拍线程：DwmFlush()（对齐显示器垂直同步）
     ↓
-PostMessage(hwnd, FRAME_PACER_MESSAGE)（posted message，优先于 WM_PAINT/WM_TIMER）
+IRootHost.post_frame_callback → event_loop.post_event（线程安全，自带 wake）
     ↓
-_frame_timer_active = False → Window.on_animation_timer()
+UI 事件队列：WindowsWindow._deliver_frame → _frame_timer_active = False
     ↓
-_frame_scheduled = False → invalidate_rect() → UpdateWindow → WM_PAINT
+Window.on_animation_timer() → _frame_scheduled = False → invalidate_rect()
+    ↓
+UpdateWindow → WM_PAINT
 ```
 
 关键点：
 
 - `schedule_repaint()` **无 hwnd 参数**，是 `IWindow` 的每窗口方法。
-- **首选 `FramePacer`**（`platform/windows/frame_pacer.py`）：守护线程用 `DwmFlush`
-  对齐 DWM 合成时钟，每个垂直同步投递一条 `FRAME_PACER_MESSAGE`；窗口过程在该消息
-  里复位守卫、请求重绘并 `UpdateWindow` 同步出帧。帧间隔与刷新率一致（实测 60Hz
-  下 16.5~16.8ms），**绘制耗时不再叠加到帧周期**（只要落在刷新周期内）。
+- **首选 `FrameClock`**（`core/frame_clock.py`）：请求 / 合并 / 取消 / 线程 / 状态机
+  平台无关；Windows 只提供 `wait_vsync` 钩子（`platform/windows/frame_pacer.py`
+  的 `DwmFlush`）与投递钩子（`IRootHost.post_frame_callback` →
+  `event_loop.post_event`）。帧交付经事件队列回到 UI 线程后复位守卫、请求重绘并
+  `UpdateWindow` 同步出帧；**不再使用私有窗口消息**。帧间隔与刷新率一致（实测
+  60Hz 下 16.5~16.8ms），**绘制耗时不再叠加到帧周期**（只要落在刷新周期内）。
   线程空闲时阻塞在条件变量上，零 CPU；窗口销毁时 `stop()`。
-- **回退路径**：`DwmFlush` 不可用时退回 `SetTimer` + `WM_TIMER`：帧间隔由
-  `GetDeviceCaps(VREFRESH)` 计算（0/1 回退 60Hz）。该路径受系统时钟节拍
-  （默认 15.6ms）量化，16ms 定时器实际在 15.6/31.2ms 跳变，只作降级兜底。
+- **回退路径**：`DwmFlush` 不可用或 `TINY_GUI_FRAME_CLOCK=timer` 时退回
+  `SetTimer` + `WM_TIMER`：帧间隔由 `GetDeviceCaps(VREFRESH)` 计算（0/1 回退 60Hz）。
+  该路径受系统时钟节拍（默认 15.6ms）量化，16ms 定时器实际在 15.6/31.2ms 跳变，
+  只作降级兜底。
 - `WindowsWindow.schedule_repaint()` 内部用 `_frame_timer_active` 防重复：
   已有帧在途时直接返回；节拍器按「请求 → 待 vsync → 投递」状态机合并重复请求，
-  `cancel()` 可撤销尚未投递的一帧（动画结束/最小化）。
+  `cancel()` 可撤销尚未投递的一帧（动画结束/最小化）；`stop_animation_timer()`
+  之后残留的帧交付按 `_frame_timer_active` 丢弃。
 - `Window._frame_scheduled` 是窗口级防重入标志（对齐 Flutter `_hasScheduledFrame`）；
-  帧消息到达后由 `Window.on_animation_timer()` 复位并请求重绘。
+  帧交付到达后由 `Window.on_animation_timer()` 复位并请求重绘。
 - 没有活跃动画时 `on_paint` 调用 `IWindow.stop_animation_timer()` 停止帧调度。
 - 最小化时 `WindowRenderPipeline.suspend_frame_loop()` 停止帧循环，恢复/最大化时
   `resume_frame_loop()` 在仍有活跃动画且无在途帧时重新调度。
+- 性能调试开关（`platform/hints.py`，程序化覆盖 > 环境变量）：
+  `TINY_GUI_FRAME_CLOCK=auto|vsync|timer` 切换帧时钟；`TINY_GUI_BITMAP_CACHE=0|1`
+  关闭离屏位图缓存（阴影 / SVG 回退逐层直绘）。
 
 ---
 

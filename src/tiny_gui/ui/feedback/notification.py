@@ -104,7 +104,7 @@ class Notification(OverlayComponent):
         self._hover_bounds = (0.0, 0.0, 0.0, 0.0)
         self._paint_box = (0.0, 0.0, 0.0, 0.0)
         self._previous_paint_box = self._paint_box
-        self._height_motion: Optional[NoticeMotion] = None
+        self._geometry_signature: Optional[tuple] = None
         self._height_target: Optional[float] = None
         self._height_timer: Optional[int] = None
 
@@ -275,29 +275,25 @@ class Notification(OverlayComponent):
             self._height_timer = None
 
     def _update_group_height(self, height: float) -> float:
-        """占位增长立即生效；缩短等待 0.2 秒，再用 0.6 秒过渡（仅命中区）。"""
+        """占位增长立即生效；缩短延迟一个过渡时长后直接落值（仅影响命中区）。
+
+        占位不参与绘制，因此不做逐帧高度动画：延迟收缩只是为了悬停防抖，
+        到点直接切换到目标高度，避免无视觉变化的帧重绘与动画注册。
+        """
         if self._height_target != height:
             self._cancel_height_timer()
-            current = self._height_motion.value.y if self._height_motion is not None else 0.0
-            if self._height_motion is not None:
-                self._height_motion.dispose()
             self._height_target = height
             window = self.get_root_window() if self._is_mounted else None
-            if height >= current or window is None:
-                current = height
-            motion = NoticeMotion(self, NoticePose(0, current))
-            motion.controller.duration = 0.6
-            self._height_motion = motion
-            if height < current and window is not None:
+            if height >= self._group_height or window is None:
+                self._group_height = height
+            else:
                 def shrink():
-                    if self._height_motion is motion:
+                    if self._height_target == height:
                         self._height_timer = None
-                        motion.move_to(NoticePose(0, height))
-                        self.request_repaint()
+                        self._group_height = height
 
                 self._height_timer = window.timer_manager.set_timer(shrink, int(NoticeMotion.DURATION * 1000))
-        assert self._height_motion is not None
-        return self._height_motion.value.y
+        return self._group_height
 
     @staticmethod
     def _geometry(pose: NoticePose, width: float, height: float, top: bool) -> _CardGeometry:
@@ -373,10 +369,38 @@ class Notification(OverlayComponent):
                 self._layout_icon(item)
             item.motion.move_to(target)
 
+    def _geometry_signature_value(self) -> tuple:
+        """几何输入快照：motion 进度、条目状态、尺寸与主题均未变时可复用上次结果。"""
+        motions = []
+        for item in self._items:
+            motion = item.motion
+            motions.append((
+                item,
+                item.visible,
+                item.closing,
+                None if motion is None else motion.target,
+                None if motion is None else motion.controller.value,
+            ))
+        return (
+            self.width,
+            self._origin_x,
+            self._edge,
+            self._group_height,
+            self._top,
+            id(theme_manager.current_theme),
+            tuple(motions),
+        )
+
     def _sync_geometry(self) -> None:
-        """动画帧同步绘制坐标/命中几何；只请求重绘，不触发整窗布局。"""
-        if self._height_motion is not None:
-            self._group_height = self._height_motion.value.y
+        """动画帧同步绘制坐标/命中几何；只请求重绘，不触发整窗布局。
+
+        同一次鼠标事件内窗口命中 / 悬停判断 / 关闭按钮命中会连续查询几何，
+        motion 未推进时直接复用快照，避免重复 O(N) 分配。
+        """
+        signature = self._geometry_signature_value()
+        if signature == self._geometry_signature:
+            return
+        self._geometry_signature = signature
         group_y = self._edge if self._top else self._edge - self._group_height
         hover_boxes = [(self._origin_x, group_y, self.width, self._group_height)]
         boxes = []
@@ -480,9 +504,6 @@ class Notification(OverlayComponent):
 
     def on_unmount(self):
         self._cancel_height_timer()
-        if self._height_motion is not None:
-            self._height_motion.dispose()
-            self._height_motion = None
         self._height_target = None
         items = self.items
         self._items.clear()

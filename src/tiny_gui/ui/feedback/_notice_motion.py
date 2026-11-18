@@ -15,7 +15,7 @@ class NoticePose(NamedTuple):
 
 
 class NoticeMotion:
-    DURATION = 0.2
+    DURATION = 0.3  # 对齐 antd motionDurationSlow
     DISTANCE = 64.0
 
     def __init__(self, owner: Component, initial: NoticePose):

@@ -91,6 +91,8 @@ class HeadlessWindow(IWindow):
         self._on_update_request: Optional[Callable[[], None]] = None
         # invalidate_rect 触发，签名 (rect,) 或 (None,)
         self._on_invalidate: Optional[Callable] = None
+        # 帧请求标志：schedule_repaint 置位，tick_frame 模拟 vsync 消费
+        self._frame_requested: bool = False
 
     def _record(self, method: str, **kwargs):
         self.calls.append({"method": method, **kwargs})
@@ -178,12 +180,28 @@ class HeadlessWindow(IWindow):
             self._on_update_request()
 
     def schedule_repaint(self):
-        """调度下一帧重绘（桩：no-op 或触发更新请求）。"""
+        """调度下一帧重绘：置位帧请求（重复请求合并），由 ``tick_frame`` 消费。"""
+        self._frame_requested = True
         self._record("schedule_repaint")
 
     def stop_animation_timer(self):
-        """停止动画定时器（桩：no-op）。"""
+        """停止动画定时器：撤销尚未投递的帧请求。"""
+        self._frame_requested = False
         self._record("stop_animation_timer")
+
+    def tick_frame(self) -> bool:
+        """测试驱动：模拟一个垂直同步。
+
+        有帧请求时恰好回调一次 ``IRootHost.on_animation_timer`` 并返回 True；
+        空闲期不唤醒根组件（返回 False）。
+        """
+        if not self._frame_requested:
+            return False
+        self._frame_requested = False
+        root = self._root_component
+        if root is not None:
+            root.on_animation_timer()
+        return True
 
     # ==================== DPI/缩放 ====================
 

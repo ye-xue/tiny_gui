@@ -1,6 +1,9 @@
 """浮层软阴影：离屏位图缓存与回退路径。"""
 
+import pytest
+
 from tiny_gui.core import Rect
+from tiny_gui.platform import hints
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui.feedback._shadow import _LAYERS, paint_elevated_shadow
 
@@ -106,3 +109,35 @@ class TestElevatedShadowCache:
         ctx = _PlainContext()
         paint_elevated_shadow(ctx, Rect(0, 0, 100, 40), self.RADIUS)
         assert len(ctx.rects) == _LAYERS
+
+
+class TestBitmapCacheHint:
+    """``TINY_GUI_BITMAP_CACHE=0`` 关闭离屏缓存（远程桌面逃生口）。"""
+
+    RADIUS = 8.0
+
+    @pytest.fixture(autouse=True)
+    def _clean_hints(self):
+        hints.reset_hints()
+        yield
+        hints.reset_hints()
+
+    def test_disabled_hint_falls_back_to_direct_layers(self):
+        hints.set_hint(hints.BITMAP_CACHE, "0")
+        ctx = _CachedContext()
+
+        paint_elevated_shadow(ctx, Rect(0, 0, 100, 40), self.RADIUS)
+
+        assert ctx.cache == {}
+        assert ctx.drawn == []
+        assert len(ctx.rects) == _LAYERS
+
+    def test_enabled_hint_keeps_bitmap_cache(self):
+        hints.set_hint(hints.BITMAP_CACHE, "1")
+        ctx = _CachedContext()
+
+        paint_elevated_shadow(ctx, Rect(0, 0, 100, 40), self.RADIUS)
+
+        assert len(ctx.cache) == 1
+        assert len(ctx.drawn) == 1
+        assert ctx.rects == []

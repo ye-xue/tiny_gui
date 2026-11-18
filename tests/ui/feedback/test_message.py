@@ -191,7 +191,7 @@ class TestMessageView:
         assert item.visible is False
 
 
-def _advance_messages(win, runner, frames=15):
+def _advance_messages(win, runner, frames=20):
     for _ in range(frames):
         win.animation_manager._process_frame(1 / 60)
         runner.pump_frame()

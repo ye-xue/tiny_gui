@@ -24,7 +24,6 @@ _CONSTRAINTS = BoxConstraints(0, 800, 0, 600)
 
 def _step(view, seconds):
     motions = [item.motion for item in view.items]
-    motions.append(view._height_motion)
     for motion in motions:
         if motion is not None:
             motion.controller.on_animation_frame(AnimationFrame(seconds, seconds))
@@ -302,26 +301,26 @@ class TestNotificationMotion:
         assert motion is not None
         target = motion.target
         direction = -1 if placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT) else 1
-        assert motion.controller.duration == 0.2
+        assert motion.controller.duration == 0.3
         assert motion.value.x == target.x + direction * 64
         assert motion.value.opacity == 0
-        _step(n, 0.1)
+        _step(n, 0.15)
         eased = Curves.ease_in_out_cubic.transform(0.5)
         assert motion.value.x == pytest.approx(target.x + direction * 64 * (1 - eased))
         assert motion.value.opacity == pytest.approx(eased)
         assert motion.value.y == target.y
-        _step(n, 0.1)
+        _step(n, 0.15)
         assert motion.value == target
 
         n.close_item(item)
         assert motion.value == target
         assert item in n.items and item.closing
-        _step(n, 0.1)
+        _step(n, 0.15)
         assert 0 < direction * (motion.value.x - target.x) < 64
         assert motion.value.y == target.y
         assert 0 < motion.value.opacity < 1
         assert closed == []
-        _step(n, 0.1)
+        _step(n, 0.15)
         assert n.items == []
         assert closed == ["closed"]
         n.close_item(item)
@@ -334,7 +333,7 @@ class TestNotificationMotion:
         first, second = NotificationItem("Old", description="Tall"), NotificationItem("New")
         n.add_item(first)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         old_y = first.motion.value.y
         n.add_item(second)
         n.layout(_CONSTRAINTS)
@@ -356,7 +355,7 @@ class TestNotificationMotion:
         assert 0 < direction * (first.motion.value.y - old_y) < direction * (current.y - old_y)
         assert second.motion.value.y == exit_start.y
         assert second.motion.value.opacity < exit_start.opacity
-        _step(n, 0.1)
+        _step(n, 0.3)
         assert n.items == [first]
         assert first.motion.value.y == old_y
 
@@ -365,7 +364,7 @@ class TestNotificationMotion:
         first = NotificationItem("Old")
         n.add_item(first)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         n.add_item(NotificationItem("Second"))
         n.layout(_CONSTRAINTS)
         _step(n, 0.07)
@@ -377,7 +376,7 @@ class TestNotificationMotion:
         n.add_item(NotificationItem("Third"))
         n.layout(_CONSTRAINTS)
         assert first.motion.value == before
-        _step(n, 0.2)
+        _step(n, 0.3)
         assert first.motion.value == first.motion.target
 
     @pytest.mark.parametrize("placement", list(NotificationPosition))
@@ -389,7 +388,7 @@ class TestNotificationMotion:
         for item in items:
             n.add_item(item)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         latest = items[-1]
         latest_h = n._layouts[latest].height
         for index, item in enumerate(reversed(items)):
@@ -421,13 +420,13 @@ class TestNotificationMotion:
         n._handle_mouse_leave(None)
         n.layout(_CONSTRAINTS)
         assert items[1].motion.value == middle
-        _step(n, 0.2)
+        _step(n, 0.3)
         assert items[1].motion.value.opacity == 0
         assert items[1].motion.value.clip == 0.5
 
         n._handle_mouse_move(_mouse(n, g.paint_x + 100, g.paint_y + 20))
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         assert all(item.motion.value.scale == 1 and item.motion.value.clip == 0 and item.motion.value.opacity == 1 for item in items)
         previous = n._layouts[items[-2]]
         newest = n._layouts[latest]
@@ -437,7 +436,7 @@ class TestNotificationMotion:
         assert changes == [True, False, True]  # gap 内不反复触发 leave/enter
         n._handle_mouse_leave(None)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         assert items[1].motion.value.opacity == 0
         assert changes == [True, False, True, False]
 
@@ -465,7 +464,7 @@ class TestNotificationMotion:
         for item in items:
             n.add_item(item)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         n._hovered_close = 0
         newest = n._layouts[items[1]]
         runner.click(int(newest.paint_x + 100), int(newest.paint_y + 20))
@@ -473,7 +472,7 @@ class TestNotificationMotion:
         n._hovered_close = -1
         runner.click(*map(round, _close_point(n, items[1])))
         assert items[1].closing and not items[0].closing
-        _step(n, 0.2)
+        _step(n, 0.3)
         assert n.items == [items[0]]
 
     @pytest.mark.parametrize("placement", list(NotificationPosition))
@@ -482,14 +481,14 @@ class TestNotificationMotion:
         for i in range(4):
             n.add_item(NotificationItem(str(i), description="Tall"))
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         oldest, latest = n.items[0], n.items[-1]
         assert n._close_at(*_close_point(n, oldest)) != 0  # opacity=0
         if n._top:
             assert n._close_at(*_close_point(n, n.items[-2])) == -1  # 裁掉的上半部
         n._set_hovered(True)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.15)
+        _step(n, 0.2)
         geometry = n._layouts[oldest]
         assert 0.88 < geometry.pose.scale < 1
         assert 0 < geometry.pose.clip < 0.5
@@ -497,51 +496,107 @@ class TestNotificationMotion:
         n._handle_mouse_down(_mouse(n, *point, EventType.MOUSE_DOWN))
         assert oldest.closing and not latest.closing
         assert n._close_at(*point) != 0
-        _step(n, 0.2)
+        _step(n, 0.3)
         assert oldest not in n.items
 
     @pytest.mark.parametrize("placement", list(NotificationPosition))
     def test_group_height_delays_shrink_but_not_card_positions(self, mounted_notice, placement):
-        n, _, _, pending = mounted_notice(placement=placement)
+        n, win, _, pending = mounted_notice(placement=placement)
         for i in range(4):
             n.add_item(NotificationItem(str(i)))
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         n._set_hovered(True)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
-        expanded_height = n._height_motion.value.y
+        _step(n, 0.3)
+        expanded_height = n._group_height
         n._handle_mouse_leave(None)
         n.layout(_CONSTRAINTS)
         timer = n._height_timer
         shrink, delay_ms = pending.pop(timer)
-        assert delay_ms == 200
-        _step(n, 0.2)
-        assert n._height_motion.value.y == expanded_height
+        assert delay_ms == 300
+        _step(n, 0.3)
+        assert n._group_height == expanded_height  # 延迟期内保持占位（防抖）
         assert n.items[0].motion.value == n.items[0].motion.target
         shrink()
-        assert n._height_motion.controller.duration == 0.6
-        _step(n, 0.3)
-        assert n._height_target < n._height_motion.value.y < expanded_height
+        assert n._group_height == n._height_target  # 到点直接落值，无逐帧动画
+        assert win.animation_manager.get_active_count() == 0
         # 再展开从当前范围立即增长；旧 timer/callback 不能覆盖新的占位。
         n._set_hovered(True)
         n.layout(_CONSTRAINTS)
-        assert n._height_motion.value.y == expanded_height
+        assert n._group_height == expanded_height
         shrink()
-        assert not n._height_motion.controller.is_running
+        assert n._group_height == expanded_height
         n._handle_mouse_leave(None)
         n.layout(_CONSTRAINTS)
         shrink, _ = pending.pop(n._height_timer)
         shrink()
-        _step(n, 0.6)
-        assert n._height_motion.value.y == n._height_target
+        assert n._group_height == n._height_target
+
+    def test_group_height_shrink_does_not_request_repaint(self, mounted_notice, monkeypatch):
+        """命中区收缩不产生视觉变化：不注册动画帧、不请求重绘。"""
+        n, win, _, pending = mounted_notice()
+        for i in range(4):
+            n.add_item(NotificationItem(str(i)))
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.3)
+        n._set_hovered(True)
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.3)
+        n._handle_mouse_leave(None)
+        n.layout(_CONSTRAINTS)
+        repaints = []
+        monkeypatch.setattr(n, "request_repaint", lambda: repaints.append(1))
+        before = win.animation_manager.get_active_count()
+        shrink, _ = pending.pop(n._height_timer)
+        shrink()
+        assert repaints == []
+        assert win.animation_manager.get_active_count() == before  # 不注册动画帧
+
+    def test_geometry_snapshot_reused_until_motion_advances(self, mounted_notice, monkeypatch):
+        n, _, _, _ = mounted_notice(stack=False)
+        n.add_item(NotificationItem("One"))
+        n.layout(_CONSTRAINTS)
+        original = Notification._geometry
+        calls = []
+
+        def counting(*args):
+            calls.append(1)
+            return original(*args)
+
+        monkeypatch.setattr(Notification, "_geometry", staticmethod(counting))
+        for _ in range(3):
+            n.find_component_at(n._origin_x + 1, n._origin_y + 1)
+        assert calls == []  # motion 未推进：三次查询完全复用快照
+        _step(n, 0.15)
+        assert len(calls) == 2  # 每条目当前/目标各一次，仅重建一轮
+        n.find_component_at(n._origin_x + 1, n._origin_y + 1)
+        assert len(calls) == 2
+
+    def test_mouse_move_queries_share_single_geometry_snapshot(self, mounted_notice, monkeypatch):
+        n, _, _, _ = mounted_notice(stack=False)
+        for i in range(3):
+            n.add_item(NotificationItem(str(i)))
+        n.layout(_CONSTRAINTS)
+        _step(n, 0.3)
+        original = Notification._geometry
+        calls = []
+
+        def counting(*args):
+            calls.append(1)
+            return original(*args)
+
+        monkeypatch.setattr(Notification, "_geometry", staticmethod(counting))
+        n._geometry_signature = None  # 强制一次重建，模拟新一帧
+        n._handle_mouse_move(_mouse(n, n._origin_x + 50, n._origin_y + 20))
+        assert len(calls) == 6  # 3 条目 × (当前/目标)，窗口命中与关闭命中共用
 
     def test_render_never_layouts_icons_and_bounds_cover_old_and_new(self, mounted_notice, monkeypatch):
         n, _, _, _ = mounted_notice(stack=False)
         first = NotificationItem("One")
         n.add_item(first)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        _step(n, 0.3)
         icon_layout = MagicMock(wraps=first.icon.layout)
         monkeypatch.setattr(first.icon, "layout", icon_layout)
         n.add_item(NotificationItem("Two", description="Tall"))
@@ -565,7 +620,7 @@ class TestNotificationMotion:
             assert x <= rx and y <= ry and x + w >= rx + rw and y + h >= ry + rh
 
     @pytest.mark.parametrize("shrink_started", [False, True])
-    def test_unmount_stops_entry_exit_height_and_pending_delay(self, mounted_notice, shrink_started):
+    def test_unmount_stops_entry_exit_and_pending_delay(self, mounted_notice, shrink_started):
         n, win, _, pending = mounted_notice(stack=False)
         closed = []
         for i in range(3):
@@ -575,18 +630,20 @@ class TestNotificationMotion:
         n.close_item(n.items[0])
         n.layout(_CONSTRAINTS)
         callbacks = [callback for callback, _ in pending.values()]
-        motions = [item.motion for item in n.items] + [n._height_motion]
+        motions = [item.motion for item in n.items]
         assert pending
         if shrink_started:
             callback, _ = pending.pop(n._height_timer)
             callback()
             _step(n, 0.05)
-            assert n._height_motion.controller.is_running
+            assert n._height_timer is None
+            assert n._group_height == n._height_target
         n.unmount()
         assert n.items == []
         assert not pending
         for callback in callbacks:
-            callback()  # 已派发的延迟回调也不能重新注册动画
+            callback()  # 已派发的延迟回调也不能重新注册动画或改写占位
+        assert n._height_target is None
         assert win.animation_manager.get_active_count() == 0
         assert all(not motion.controller.is_running for motion in motions)
         assert closed == []

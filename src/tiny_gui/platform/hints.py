@@ -16,6 +16,12 @@
   从左到右尝试；``auto`` 或未设置为按平台默认候选）。见 ``platform/__init__.py``。
 - ``TINY_GUI_RENDERER``：Windows 渲染器选择（``auto`` / ``dcomp`` / ``d2d``）。
   见 ``platform/windows/renderer_factory.py``。
+- ``TINY_GUI_FRAME_CLOCK``：Windows 帧时钟选择（``auto`` / ``vsync`` / ``timer``）。
+  ``auto`` 与 ``vsync`` 在 DWM 可用时用合成时钟；``timer`` 强制回退 ``SetTimer``
+  （远程桌面 / ``DwmFlush`` 异常时的逃生口）。见 ``platform/windows/window.py``。
+- ``TINY_GUI_BITMAP_CACHE``：离屏位图缓存开关（``1`` / ``0``，默认 ``1``）。
+  设为 ``0`` 时阴影 / SVG 等回退逐层直接绘制。见 ``ui/feedback/_shadow.py`` 与
+  ``platform/windows/d2d_context.py``。
 """
 
 from __future__ import annotations
@@ -28,6 +34,12 @@ BACKEND = "TINY_GUI_BACKEND"
 
 #: Windows 渲染器选择（auto / dcomp / d2d）
 RENDERER = "TINY_GUI_RENDERER"
+
+#: Windows 帧时钟选择（auto / vsync / timer）
+FRAME_CLOCK = "TINY_GUI_FRAME_CLOCK"
+
+#: 离屏位图缓存开关（1 / 0）
+BITMAP_CACHE = "TINY_GUI_BITMAP_CACHE"
 
 #: 程序化覆盖（优先于环境变量）；None 值不存入（set_hint(name, None) 为清除）
 _OVERRIDES: Dict[str, str] = {}
@@ -71,6 +83,11 @@ def get_choice(name: str, allowed: Iterable[str], default: str) -> str:
     return value
 
 
+def bitmap_cache_enabled() -> bool:
+    """离屏位图缓存是否启用（``TINY_GUI_BITMAP_CACHE``，默认启用）。"""
+    return get_choice(BITMAP_CACHE, ("0", "1"), "1") == "1"
+
+
 def reset_hints() -> None:
     """清除全部程序化覆盖（测试隔离用；不影响环境变量）。"""
     _OVERRIDES.clear()
@@ -79,9 +96,12 @@ def reset_hints() -> None:
 __all__ = [
     "BACKEND",
     "RENDERER",
+    "FRAME_CLOCK",
+    "BITMAP_CACHE",
     "set_hint",
     "get_hint",
     "get_normalized_hint",
     "get_choice",
+    "bitmap_cache_enabled",
     "reset_hints",
 ]

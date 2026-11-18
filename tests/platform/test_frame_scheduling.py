@@ -93,10 +93,10 @@ class TestScheduleRepaintGuard:
         assert killed == [1]
 
 
-class TestFramePacerPath:
-    """DWM 合成时钟帧节拍（FramePacer）接入路径"""
+class TestFrameClockPath:
+    """DWM 合成时钟帧节拍（core.FrameClock）接入路径"""
 
-    class _FakePacer:
+    class _FakeClock:
         def __init__(self):
             self.calls = []
 
@@ -109,21 +109,22 @@ class TestFramePacerPath:
         def stop(self):
             self.calls.append("stop")
 
-    def test_schedule_repaint_uses_pacer_and_coalesces(self, monkeypatch):
+    def test_schedule_repaint_uses_clock_and_coalesces(self, monkeypatch):
         from tiny_gui.platform.windows import window as win_mod
 
         timers = []
         monkeypatch.setattr(win_mod.user32, "SetTimer", lambda *a: timers.append(a) or 1)
 
         win = _make_window_stub()
-        win._frame_pacer = self._FakePacer()
-        win._frame_pacer_enabled = True
+        win._frame_clock = self._FakeClock()
+        win._frame_clock_enabled = True
+        win._root_component = object()  # 帧交付需要根组件
 
         win.schedule_repaint()
         win.schedule_repaint()
         win.schedule_repaint()
 
-        assert win._frame_pacer.calls == ["request"]  # 防重复：只排定一帧
+        assert win._frame_clock.calls == ["request"]  # 防重复：只排定一帧
         assert timers == []  # 不再走 SetTimer
 
     def test_stop_animation_timer_cancels_pending_request(self, monkeypatch):
@@ -133,17 +134,17 @@ class TestFramePacerPath:
         monkeypatch.setattr(win_mod.user32, "KillTimer", lambda hwnd, tid: killed.append(tid) or 1)
 
         win = _make_window_stub()
-        win._frame_pacer = self._FakePacer()
-        win._frame_pacer_enabled = True
+        win._frame_clock = self._FakeClock()
+        win._frame_clock_enabled = True
+        win._root_component = object()
         win.schedule_repaint()
         win.stop_animation_timer()
 
-        assert win._frame_pacer.calls == ["request", "cancel"]
+        assert win._frame_clock.calls == ["request", "cancel"]
         assert win._frame_timer_active is False
 
-    def test_frame_message_resets_guard_and_forces_sync_paint(self, monkeypatch):
+    def test_deliver_frame_resets_guard_and_forces_sync_paint(self, monkeypatch):
         from tiny_gui.platform.windows import window as win_mod
-        from tiny_gui.platform.windows.frame_pacer import FRAME_PACER_MESSAGE
 
         invalidated = []
         updated = []
@@ -154,11 +155,86 @@ class TestFramePacerPath:
 
         win = _make_window_stub()
         win._frame_timer_active = True
-        win._handle_special_message(FRAME_PACER_MESSAGE, 0, 0)
+        win._deliver_frame()
 
         assert win._frame_timer_active is False
         assert invalidated == [123]
         assert updated == [123]
+
+    def test_deliver_frame_after_stop_is_dropped(self, monkeypatch):
+        """stop 之后残留的帧交付（事件已入队）必须丢弃：不再回调根组件。"""
+        from tiny_gui.platform.windows import window as win_mod
+
+        updated = []
+
+        class _Root:
+            frames = 0
+
+            def on_animation_timer(self):
+                self.frames += 1
+
+        root = _Root()
+        monkeypatch.setattr(win_mod.user32, "UpdateWindow", lambda hwnd: updated.append(hwnd) or 1)
+
+        win = _make_window_stub()
+        win._root_component = root
+        win._frame_timer_active = True
+        win.stop_animation_timer()  # 请求撤销，但帧交付事件仍在队列中
+        win._deliver_frame()
+
+        assert root.frames == 0
+        assert updated == []
+
+    def test_schedule_repaint_without_root_falls_back_to_timer(self, monkeypatch):
+        from tiny_gui.platform.windows import window as win_mod
+
+        timers = []
+        monkeypatch.setattr(
+            win_mod.user32, "SetTimer", lambda hwnd, tid, ms, cb: timers.append(tid) or 1
+        )
+
+        win = _make_window_stub()
+        win._frame_clock_enabled = True
+        win._root_component = None
+
+        win.schedule_repaint()
+
+        assert timers == [1]
+
+
+class TestFrameClockHint:
+    """TINY_GUI_FRAME_CLOCK：auto/vsync 用合成时钟，timer 强制 SetTimer 回退。"""
+
+    @pytest.fixture(autouse=True)
+    def _clean_hints(self):
+        from tiny_gui.platform import hints
+
+        hints.reset_hints()
+        yield
+        hints.reset_hints()
+
+    def test_timer_mode_disables_clock(self):
+        from tiny_gui.platform import hints
+        from tiny_gui.platform.windows import window as win_mod
+
+        hints.set_hint(hints.FRAME_CLOCK, "timer")
+        assert win_mod.frame_clock_enabled() is False
+
+    def test_auto_mode_follows_vsync_availability(self, monkeypatch):
+        from tiny_gui.platform.windows import window as win_mod
+
+        monkeypatch.setattr(win_mod, "vsync_available", lambda: True)
+        assert win_mod.frame_clock_enabled() is True
+        monkeypatch.setattr(win_mod, "vsync_available", lambda: False)
+        assert win_mod.frame_clock_enabled() is False
+
+    def test_invalid_mode_raises(self):
+        from tiny_gui.platform import hints
+        from tiny_gui.platform.windows import window as win_mod
+
+        hints.set_hint(hints.FRAME_CLOCK, "bogus")
+        with pytest.raises(ValueError, match="Unknown TINY_GUI_FRAME_CLOCK"):
+            win_mod.frame_clock_enabled()
 
 
 class TestAsyncFrameRequests:

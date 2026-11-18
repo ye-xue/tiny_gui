@@ -240,7 +240,7 @@ class TestClear:
 
         win.message.destroy()
         assert all(item.closing for item in win.message.active_messages)
-        for _ in range(15):
+        for _ in range(20):
             win.animation_manager._process_frame(1 / 60)
             runner.pump_frame()
 
@@ -257,7 +257,7 @@ class TestClear:
 
         win.message.destroy()
         assert closed == ["active"]
-        for _ in range(15):
+        for _ in range(20):
             win.animation_manager._process_frame(1 / 60)
             runner.pump_frame()
 

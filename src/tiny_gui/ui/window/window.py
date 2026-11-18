@@ -1005,6 +1005,14 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         if self._platform_window is not None:
             self._platform_window.invalidate_rect()
 
+    def post_frame_callback(self, callback: Callable[[], None]) -> None:
+        """IRootHost：帧节拍线程 → UI 事件循环投递（线程安全）
+
+        与 ``dispatch_event`` 共用同一事件队列：同一 fifo 内先入队的输入
+        事件先于帧交付执行。
+        """
+        self.event_loop.post_event(callback)
+
     def on_timer(self, timer_id: int) -> None:
         """通用定时器到达：转发给组件树"""
         self._on_timer(timer_id)

@@ -61,3 +61,26 @@ def test_reset_hints(monkeypatch):
     hints.set_hint(hints.RENDERER, "d2d")
     hints.reset_hints()
     assert hints.get_hint(hints.RENDERER) is None
+
+
+def test_bitmap_cache_default_enabled(monkeypatch):
+    monkeypatch.delenv(hints.BITMAP_CACHE, raising=False)
+    assert hints.bitmap_cache_enabled() is True
+
+
+@pytest.mark.parametrize("value, expected", [("1", True), ("0", False)])
+def test_bitmap_cache_switch(monkeypatch, value, expected):
+    monkeypatch.setenv(hints.BITMAP_CACHE, value)
+    assert hints.bitmap_cache_enabled() is expected
+
+
+def test_bitmap_cache_programmatic_override(monkeypatch):
+    monkeypatch.setenv(hints.BITMAP_CACHE, "1")
+    hints.set_hint(hints.BITMAP_CACHE, "0")
+    assert hints.bitmap_cache_enabled() is False
+
+
+def test_bitmap_cache_invalid_value(monkeypatch):
+    monkeypatch.setenv(hints.BITMAP_CACHE, "yes")
+    with pytest.raises(ValueError, match="Unknown TINY_GUI_BITMAP_CACHE"):
+        hints.bitmap_cache_enabled()

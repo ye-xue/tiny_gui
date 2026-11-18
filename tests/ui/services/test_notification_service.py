@@ -23,7 +23,7 @@ def _make_window(headless_runner):
 
 
 def _step(view, seconds):
-    motions = [item.motion for item in view.items] + [view._height_motion]
+    motions = [item.motion for item in view.items]
     for motion in motions:
         if motion is not None:
             motion.controller.on_animation_frame(AnimationFrame(seconds, seconds))
@@ -139,8 +139,8 @@ class TestNotificationServiceBasics:
         runner.pump_frame()
         assert closed == []
         assert len(win.notification.view.items) == 2
-        timers.advance(200)
-        _step(win.notification.view, 0.2)
+        timers.advance(300)
+        _step(win.notification.view, 0.3)
 
         assert win.notification.items == []
         assert win.notification.view.items == []
@@ -228,7 +228,7 @@ class TestTimersAndLifecycle:
         assert item in win.notification.view.items
         assert win.notification.items == []
         assert closed == []
-        _step(win.notification.view, 0.2)
+        _step(win.notification.view, 0.3)
 
         assert win.notification.items == []
         assert win.notification.view.items == []
@@ -323,9 +323,9 @@ class TestNotificationHoverAndExit:
         timers.advance(1)
         assert first.closing and first not in service.items and first in view.items
         assert closed == []
-        _step(view, 0.1)
+        _step(view, 0.15)
         assert closed == []
-        _step(view, 0.1)
+        _step(view, 0.15)
         assert closed == ["first"]
         assert first not in view.items
         timers.callbacks[old_ids[0]]()
@@ -368,9 +368,9 @@ class TestNotificationHoverAndExit:
         assert tid not in timers.pending
         assert service.items == [] and service.view.items == [item]
         assert closed == []
-        _step(service.view, 0.1)
+        _step(service.view, 0.15)
         assert closed == []
-        _step(service.view, 0.1)
+        _step(service.view, 0.15)
         assert closed == [True]
         assert service.view.items == []
 
@@ -392,9 +392,9 @@ class TestNotificationHoverAndExit:
         assert service.destroy() is False
         assert service.destroy(first) is False
         assert service.items == []
-        _step(service.view, 0.1)
+        _step(service.view, 0.15)
         assert closed == []
-        _step(service.view, 0.1)
+        _step(service.view, 0.15)
         assert closed == [1, 2, 3]
         assert service.view.items == []
 
@@ -435,7 +435,7 @@ class TestNotificationHoverAndExit:
         assert all(item.remaining_ms is not None for item in items)
         service.destroy(items[0])
         _step(view, 0.1)
-        motions = [item.motion for item in items] + [view._height_motion]
+        motions = [item.motion for item in items]
         callbacks = list(timers.callbacks.values())
         service.dispose_service()
         assert all(item.timer_id is None and item.remaining_ms is None for item in items)

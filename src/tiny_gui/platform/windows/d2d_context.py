@@ -12,6 +12,7 @@ from ...core import Color, Font, Rect
 from ...core.logger import logger
 from ...core.text_utils import expand_cluster_widths
 from ...libs.lru_cache import LruCache
+from ..hints import bitmap_cache_enabled
 from ..rendering import IGraphicsContext, Path
 from . import d2d_com as _com
 from .d2d_com import (
@@ -1001,6 +1002,8 @@ class D2DGraphicsContext(IGraphicsContext):
         return self.dpi_scale
 
     def create_bitmap_cache(self, cache_id, width: float, height: float, draw_fn) -> bool:
+        if not bitmap_cache_enabled():
+            return False
         if cache_id in self._bitmap_cache:
             return True
         if not self.render_target:

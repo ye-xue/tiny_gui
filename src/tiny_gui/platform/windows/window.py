@@ -43,6 +43,7 @@ from ...core.events import (
     WindowEvent,
     WindowInputEvent,
 )
+from ...core.frame_clock import FrameClock
 from ...core.logger import logger
 from ..window import CursorType, IRootHost, IWindow, MonitorInfo, TaskbarProgressState, WindowState
 from .coordinates import (
@@ -55,7 +56,7 @@ from .coordinates import (
     wheel_delta,
 )
 from .drop_target import DropRejectTarget
-from .frame_pacer import FRAME_PACER_MESSAGE, FramePacer, vsync_available
+from .frame_pacer import vsync_available, wait_vsync
 from .threading_support import assert_ui_thread, current_thread_id
 from .window_manager import (
     CW_USEDEFAULT,
@@ -144,6 +145,14 @@ class CANDIDATEFORM(Structure):
 # ==================== 进程级 WindowsWindowManager 单例 ====================
 
 _window_manager_instance = None
+
+
+def frame_clock_enabled() -> bool:
+    """``TINY_GUI_FRAME_CLOCK`` 解析：auto/vsync 用合成时钟，timer 强制回退 SetTimer。"""
+    from .. import hints
+
+    mode = hints.get_choice(hints.FRAME_CLOCK, ("auto", "vsync", "timer"), "auto")
+    return mode != "timer" and vsync_available()
 
 
 def _get_window_manager() -> WindowsWindowManager:
@@ -235,8 +244,8 @@ class WindowsWindow(IWindow):
         # 帧调度守卫：已有动画帧定时器在途时重复 schedule_repaint 为 no-op
         self._frame_timer_active = False
         # VSync 帧节拍器（惰性创建）：DWM 合成时钟对齐；不可用时回退 SetTimer
-        self._frame_pacer: Optional[FramePacer] = None
-        self._frame_pacer_enabled = vsync_available()
+        self._frame_clock: Optional[FrameClock] = None
+        self._frame_clock_enabled = frame_clock_enabled()
         self._scale_factor = 1.0
         self._title_bar_visible: Optional[bool] = True
         self._drag_regions: Optional[List[Rect]] = None  # 逻辑像素，客户区坐标
@@ -537,21 +546,23 @@ class WindowsWindow(IWindow):
 
         本实现的帧时钟有两条路径：
 
-        - **首选：DWM 合成时钟**（``FramePacer`` + ``DwmFlush``）。节拍线程在
-          每个垂直同步向窗口投递 ``FRAME_PACER_MESSAGE``，帧间隔与显示器刷新率
-          一致（实测 60Hz 下 16.6ms，抖动 < 1ms），且绘制耗时不叠加到帧周期上。
-        - **回退：``SetTimer`` + ``WM_TIMER``**（无 DWM 时）。该路径受系统时钟
-          节拍（默认 15.6ms）量化，16ms 定时器实际在 15.6/31.2ms 跳变。
+        - **首选：DWM 合成时钟**（``FrameClock`` + ``DwmFlush``，见
+          ``core/frame_clock.py`` 与 ``frame_pacer.py``）。节拍线程在每个垂直同步
+          通过 ``event_loop.post_event`` 把帧交付投递回 UI 线程，帧间隔与显示器
+          刷新率一致（实测 60Hz 下 16.6ms，抖动 < 1ms），绘制耗时不叠加到帧周期。
+        - **回退：``SetTimer`` + ``WM_TIMER``**（无 DWM / ``TINY_GUI_FRAME_CLOCK=timer``）。
+          该路径受系统时钟节拍（默认 15.6ms）量化，16ms 定时器实际在
+          15.6/31.2ms 跳变。
 
         两条路径都用 `_frame_timer_active` 防重复：已有帧在途时直接返回。
         """
         assert_ui_thread(self, "schedule_repaint")
         if self._frame_timer_active:
             return
-        pacer = self._ensure_frame_pacer()
-        if pacer is not None:
+        clock = self._ensure_frame_clock()
+        if clock is not None:
             self._frame_timer_active = True
-            pacer.request()
+            clock.request()
             return
         ANIMATION_TIMER_ID = 1
         refresh_rate = self.get_monitor_refresh_rate()
@@ -559,32 +570,37 @@ class WindowsWindow(IWindow):
         if user32.SetTimer(self._hwnd, ANIMATION_TIMER_ID, frame_interval_ms, None):
             self._frame_timer_active = True
 
-    def _ensure_frame_pacer(self) -> Optional[FramePacer]:
-        """惰性创建 VSync 帧节拍器；不可用时返回 None（调用方回退 SetTimer）"""
-        if not getattr(self, "_frame_pacer_enabled", False):
+    def _ensure_frame_clock(self) -> Optional[FrameClock]:
+        """惰性创建帧节拍器；不可用时返回 None（调用方回退 SetTimer）"""
+        if not getattr(self, "_frame_clock_enabled", False):
             return None
-        if not self._hwnd:
+        if not self._hwnd or self._root_component is None:
             return None
-        pacer = getattr(self, "_frame_pacer", None)
-        if pacer is None:
-            pacer = FramePacer(self._hwnd)
-            self._frame_pacer = pacer
-        return pacer
+        clock = getattr(self, "_frame_clock", None)
+        if clock is None:
+            clock = FrameClock(
+                wait_vsync,
+                self._notify_frame,
+                name=f"tiny-gui-frame-clock-{self._hwnd}",
+            )
+            self._frame_clock = clock
+        return clock
 
     def stop_animation_timer(self):
         """停止动画帧调度（动画结束时调用，类似Flutter取消scheduleFrame）
 
         当没有活跃动画时，应调用此方法停止帧调度，
-        避免不必要的定时器消息/节拍请求占用资源。
+        避免不必要的定时器消息/节拍请求占用资源。已投递但未处理的帧交付
+        由 ``_deliver_frame`` 依据 ``_frame_timer_active`` 丢弃。
         """
         assert_ui_thread(self, "stop_animation_timer")
         if not self._frame_timer_active:
             return
         ANIMATION_TIMER_ID = 1
-        # 节拍器路径：取消未投递的请求（已投递的帧消息由窗口忽略）
-        pacer = getattr(self, "_frame_pacer", None)
-        if pacer is not None:
-            pacer.cancel()
+        # 节拍器路径：取消未投递的请求
+        clock = getattr(self, "_frame_clock", None)
+        if clock is not None:
+            clock.cancel()
         # 回退路径：无定时器时 KillTimer 返回 0，属预期
         user32.KillTimer(self._hwnd, ANIMATION_TIMER_ID)
         self._frame_timer_active = False
@@ -1694,11 +1710,6 @@ class WindowsWindow(IWindow):
             self._on_frame_timer(wparam)
             return 0
 
-        # ✅ FRAME_PACER_MESSAGE - VSync 帧节拍（DWM 合成时钟，见 frame_pacer.py）
-        if msg == FRAME_PACER_MESSAGE:
-            self._on_frame_pacer_tick()
-            return 0
-
         # === WM_MOUSELEAVE = 0x02A3 - 鼠标离开客户区 ===
         # 由 TrackMouseEvent(TME_LEAVE) 触发，通知 UI 层清理悬停状态。
         elif msg == 0x02A3:
@@ -1847,11 +1858,17 @@ class WindowsWindow(IWindow):
         WM_TIMER 是最低优先级消息，只有用户事件处理完后才触发，
         确保"先处理输入，再渲染"的 Flutter 风格行为；帧定时器触发后立即
         KillTimer，由 UI 根组件按需重新调度。
+
+        仅在存在在途帧请求（``_frame_timer_active``）时回调根组件：
+        ``stop_animation_timer`` 之后队列里残留的 WM_TIMER 必须被忽略，
+        保证「stop 后不再回调」的帧契约。
         """
         ANIMATION_TIMER_ID = 1
         root = self._root_component
         if wparam == ANIMATION_TIMER_ID:
             user32.KillTimer(self._hwnd, ANIMATION_TIMER_ID)
+            if not self._frame_timer_active:
+                return
             self._frame_timer_active = False
             if root:
                 root.on_animation_timer()
@@ -1860,20 +1877,35 @@ class WindowsWindow(IWindow):
         elif root:
             root.on_timer(wparam)
 
-    def _on_frame_pacer_tick(self) -> None:
-        """FRAME_PACER_MESSAGE：VSync 帧消息（节拍线程投递，UI 线程处理）
+    def _notify_frame(self) -> None:
+        """帧节拍线程：把一次帧交付投递到 UI 事件循环（线程安全）。
+
+        不再向窗口投递私有消息：经 ``IRootHost.post_frame_callback`` 走
+        ``event_loop.post_event``，与输入事件共享同一条优先级队列与唤醒机制。
+        """
+        root = self._root_component
+        if root is not None:
+            root.post_frame_callback(self._deliver_frame)
+
+    def _deliver_frame(self) -> None:
+        """UI 线程：一次垂直同步帧交付（等价旧帧消息处理）
 
         语义与 WM_TIMER 帧路径一致（复位帧守卫 + 请求重绘），区别有两点：
 
         - 投递时刻由 DWM 合成时钟对齐显示器垂直同步，帧间隔稳定；
-        - 用 ``UpdateWindow`` 同步出帧：帧消息是 posted message（优先于
-          WM_PAINT/WM_TIMER），立即绘制可避免本帧被后续输入消息挤后。
+        - 用 ``UpdateWindow`` 同步出帧：帧交付在事件队列中先于后续输入处理，
+          立即绘制可避免本帧被后续消息挤后。
+
+        ``stop_animation_timer`` 之后残留的投递（请求已取消但事件已入队）
+        依据 ``_frame_timer_active`` 直接丢弃，保证帧契约。
         """
+        if not self._frame_timer_active:
+            return
         self._frame_timer_active = False
         root = self._root_component
         if root:
             root.on_animation_timer()
-        else:
+        elif self._hwnd:
             user32.InvalidateRect(self._hwnd, None, False)
         if self._hwnd:
             user32.UpdateWindow(self._hwnd)
@@ -1942,10 +1974,10 @@ class WindowsWindow(IWindow):
     def _cleanup_after_destroy(self) -> None:
         """WM_DESTROY 的窗口级清理（释放原生资源、状态标量、路由注册；幂等）。"""
         self._release_window_resources()
-        pacer = getattr(self, "_frame_pacer", None)
-        if pacer is not None:
-            pacer.stop()
-            self._frame_pacer = None
+        clock = getattr(self, "_frame_clock", None)
+        if clock is not None:
+            clock.stop()
+            self._frame_clock = None
         self._frame_timer_active = False
         self._drag_regions = None
         self._file_drop_enabled = False

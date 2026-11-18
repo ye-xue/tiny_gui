@@ -21,7 +21,7 @@ IWindow 是绑定到具体窗口句柄的抽象接口。每个实例都对应一
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, List, Optional
+from typing import Any, Callable, List, Optional
 
 from ..core import Rect
 from ..core.events import Event, ImePurpose
@@ -113,6 +113,7 @@ class IRootHost(ABC):
     - 平台事件投递：``dispatch_event``
     - 绘制请求（WM_PAINT）：``on_paint_requested``
     - 动画帧定时器（模拟 VSync）：``on_animation_timer``
+    - 帧节拍线程投递（线程安全）：``post_frame_callback``
     - 通用定时器：``on_timer``
     - 鼠标离开客户区（WM_MOUSELEAVE）：``on_pointer_leave``
     - 鼠标捕获被系统夺走（WM_CAPTURECHANGED）：``on_capture_lost``
@@ -139,6 +140,15 @@ class IRootHost(ABC):
         """一帧垂直同步到达（每个 vsync 最多一次，UI 线程）
 
         实现应复位帧调度标志并请求重绘；重复调用必须幂等。
+        """
+        pass
+
+    @abstractmethod
+    def post_frame_callback(self, callback: Callable[[], None]) -> None:
+        """线程安全：把一次帧交付回调投递到 UI 事件循环（帧节拍线程调用）
+
+        实现不得在调用线程直接执行 callback；应在 UI 线程按投递顺序执行。
+        帧节拍器用它在垂直同步时刻唤醒消息循环（等价 ``event_loop.post_event``）。
         """
         pass
 
@@ -311,11 +321,12 @@ class IWindow(ABC):
         3. 无帧请求时不得保持唤醒（空闲零 CPU，不空转）；
         4. ``stop_animation_timer()`` 之后不得再回调。
 
-        平台映射（参考实现）：Windows 用 ``DwmFlush`` 对齐 DWM 合成时钟
-        （``platform/windows/frame_pacer.py``，不可用时回退 ``SetTimer``）；
-        macOS 可用 ``CVDisplayLink`` / ``CADisplayLink``；Linux 可用 Wayland
-        ``wl_surface.frame`` 回调或 X11 Present 的 vblank 通知；浏览器/嵌入式
-        宿主可用 ``requestAnimationFrame`` 等价机制。
+        平台映射（参考实现）：Windows 用 ``core.frame_clock.FrameClock`` 驱动节拍，
+        平台只提供 ``wait_vsync``（``DwmFlush``）与经 ``IRootHost.post_frame_callback``
+        的投递钩子（不可用时回退 ``SetTimer``）；macOS 可用 ``CVDisplayLink`` /
+        ``CADisplayLink``；Linux 可用 Wayland ``wl_surface.frame`` 回调或 X11
+        Present 的 vblank 通知；浏览器/嵌入式宿主可用 ``requestAnimationFrame``
+        等价机制。新平台接入只需实现 ``wait_vsync`` 钩子（≤ 30 行）。
         """
         pass
 

@@ -10,6 +10,7 @@
 """
 
 from ...core import Rect
+from ...platform.hints import bitmap_cache_enabled
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 
@@ -23,6 +24,28 @@ def paint_elevated_shadow(context: IGraphicsContext, rect: Rect, radius: float) 
     blur = max(0.0, float(theme.shadow_secondary_blur))
     offset_y = float(theme.shadow_secondary_offset_y)
     if blur <= 0 or color.a <= 0:
+        return
+
+    layer_color = color.with_alpha(max(1, int(round(color.a / _LAYERS))))
+
+    def _draw_layers(ctx, card_x: float, card_y: float) -> None:
+        """以 (card_x, card_y) 为卡片左上角逐层绘制阴影（离屏/回退共用）"""
+        for i in range(_LAYERS, 0, -1):
+            ratio = i / _LAYERS
+            grow = blur * ratio
+            ctx.draw_rectangle(
+                Rect(
+                    card_x - grow,
+                    card_y - grow + offset_y * ratio,
+                    rect.width + grow * 2,
+                    rect.height + grow * 2,
+                ),
+                fill_color=layer_color,
+                radius=radius + grow,
+            )
+
+    if not bitmap_cache_enabled():
+        _draw_layers(context, rect.x, rect.y)
         return
 
     # 阴影覆盖区域：各层最大外扩 blur，整体下移 offset_y
@@ -49,24 +72,6 @@ def paint_elevated_shadow(context: IGraphicsContext, rect: Rect, radius: float) 
     draw_cached = getattr(context, "draw_bitmap_cache", None)
     if callable(draw_cached) and draw_cached(cache_id, dest):
         return
-
-    layer_color = color.with_alpha(max(1, int(round(color.a / _LAYERS))))
-
-    def _draw_layers(ctx, card_x: float, card_y: float) -> None:
-        """以 (card_x, card_y) 为卡片左上角逐层绘制阴影（离屏/回退共用）"""
-        for i in range(_LAYERS, 0, -1):
-            ratio = i / _LAYERS
-            grow = blur * ratio
-            ctx.draw_rectangle(
-                Rect(
-                    card_x - grow,
-                    card_y - grow + offset_y * ratio,
-                    rect.width + grow * 2,
-                    rect.height + grow * 2,
-                ),
-                fill_color=layer_color,
-                radius=radius + grow,
-            )
 
     create_cached = getattr(context, "create_bitmap_cache", None)
     if callable(create_cached):
