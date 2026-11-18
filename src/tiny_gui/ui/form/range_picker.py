@@ -288,6 +288,7 @@ class RangePicker(ThemeListenerMixin):
         self._panel: Optional[Component] = None
         self._overlay: Optional[_RangeOverlay] = None
         self._calendars: List[Calendar] = []
+        self._hover_range: Optional[Tuple[dt_date, dt_date]] = None
         self._view_left: Tuple[int, int] = (dt_date.today().year, dt_date.today().month)
         self._view_right: Tuple[int, int] = self._next_month(*self._view_left)
         self._hovered = False
@@ -505,14 +506,26 @@ class RangePicker(ThemeListenerMixin):
     def _next_month(year: int, month: int) -> Tuple[int, int]:
         return (year + 1, 1) if month == 12 else (year, month + 1)
 
-    def _sync_views_from_value(self) -> None:
-        anchor = self._start_date or self._end_date or dt_date.today()
-        self._view_left = (anchor.year, anchor.month)
-        end_month = (self._end_date.year, self._end_date.month) if self._end_date is not None else None
-        if end_month is not None and end_month != self._view_left:
-            self._view_right = end_month
+    def _sync_views_from_value(self, *, anchor: str = "start") -> None:
+        """按 antd 规则重算双月视图：两面板永远相邻。
+
+        - ``anchor="start"``：左面板取开始日期所在月；
+        - ``anchor="end"``：结束日期能落在开始月 / 次月时仍以开始月为左面板，
+          否则左面板取结束日期的前一月（让右面板显示结束月）。
+        """
+        start, end = self._start_date, self._end_date
+        if anchor == "end" and end is not None and start is not None:
+            start_key = (start.year, start.month)
+            if (end.year, end.month) in (start_key, self._next_month(*start_key)):
+                base = start
+            elif end.month == 1:
+                base = dt_date(end.year - 1, 12, 1)
+            else:
+                base = dt_date(end.year, end.month - 1, 1)
         else:
-            self._view_right = self._next_month(*self._view_left)
+            base = start or end or dt_date.today()
+        self._view_left = (base.year, base.month)
+        self._view_right = self._next_month(base.year, base.month)
 
     def set_range(self, start: Optional[dt_date], end: Optional[dt_date], *, emit: bool = True) -> None:
         """程序化设置区间（emit=True 时触发 on_change）。"""
@@ -573,14 +586,16 @@ class RangePicker(ThemeListenerMixin):
     def _handle_mouse_down(self, event):
         if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
+        # 浮层内容沿 logical_parent 冒泡回本组件：只有落在触发器矩形内才算触发器点击
+        if not (0 <= event.local_x < self.width and 0 <= event.local_y < self.effective_height):
+            return
         if self._hit_clear(event.local_x, event.local_y):
             self.clear()
+            self._hide_panel()
             event.stop_propagation()
             return
-        if self._panel_visible:
-            self._hide_panel()
-        else:
-            self._open_panel()
+        # antd：点击输入框始终保持面板打开（关闭走外点 / Esc / 选完区间）
+        self._open_panel()
         self.request_repaint()
 
     def _handle_key_down(self, event):
@@ -600,10 +615,12 @@ class RangePicker(ThemeListenerMixin):
     def _build_panel(self) -> Component:
         t = theme_manager.current_theme
         self._calendars = []
+        self._hover_range = None
         left = Calendar(
             year=self._view_left[0],
             month=self._view_left[1],
             on_change=self._on_calendar_pick,
+            on_hover=self._on_calendar_hover,
             disabled_date=self._disabled_date,
             view_mode_switch=False,
         )
@@ -611,6 +628,7 @@ class RangePicker(ThemeListenerMixin):
             year=self._view_right[0],
             month=self._view_right[1],
             on_change=self._on_calendar_pick,
+            on_hover=self._on_calendar_hover,
             disabled_date=self._disabled_date,
             view_mode_switch=False,
         )
@@ -625,6 +643,8 @@ class RangePicker(ThemeListenerMixin):
                         variant="text",
                         size="small",
                         on_click=lambda e, _preset=preset: self._apply_preset(_preset),
+                        on_hover_enter=lambda e, _preset=preset: self._preview_preset(_preset),
+                        on_hover_leave=lambda e: self._set_hover_range(None),
                     )
                 )
             panel_children.append(
@@ -668,6 +688,8 @@ class RangePicker(ThemeListenerMixin):
     def _open_panel(self):
         if self._disabled or self._panel_visible:
             return
+        # antd：每次打开按当前值重算双月视图（两面板相邻）
+        self._sync_views_from_value()
         self._panel_visible = True
         overlay = self._ensure_overlay()
         self._panel = self._build_panel()
@@ -682,9 +704,32 @@ class RangePicker(ThemeListenerMixin):
         if not self._panel_visible:
             return
         self._panel_visible = False
+        self._clear_hover_preview()
         if self._overlay is not None:
             self._overlay.close()
         self.request_repaint()
+
+    def _on_calendar_hover(self, day: Optional[dt_date]) -> None:
+        """悬停预览：已选开始日期且待选结束日期时，预览 [start, hovered] 区间。"""
+        if self._start_date is None or self._end_date is not None or day is None:
+            self._set_hover_range(None)
+            return
+        start = self._start_date
+        self._set_hover_range((min(start, day), max(start, day)))
+
+    def _set_hover_range(self, hover: Optional[Tuple[dt_date, dt_date]]) -> None:
+        if hover == self._hover_range:
+            return
+        self._hover_range = hover
+        for calendar in self._calendars:
+            calendar.set_hover_range(*(hover or (None, None)))
+
+    def _clear_hover_preview(self) -> None:
+        self._set_hover_range(None)
+
+    def _preview_preset(self, preset: dict) -> None:
+        if self._panel_visible and len(self._calendars) == 2:
+            self._set_hover_range((preset["start"], preset["end"]))
 
     def _on_calendar_pick(self, day: dt_date):
         if self._start_date is None or (self._start_date is not None and self._end_date is not None):
@@ -692,6 +737,7 @@ class RangePicker(ThemeListenerMixin):
             self._end_date = None
             self._view_left = (day.year, day.month)
             self._view_right = self._next_month(day.year, day.month)
+            self._clear_hover_preview()
             self._sync_calendars()
             self.request_layout()
             self.request_repaint()
@@ -701,7 +747,8 @@ class RangePicker(ThemeListenerMixin):
             self._start_date, self._end_date = day, start
         else:
             self._end_date = day
-        self._sync_views_from_value()
+        # antd：结束日期落定后把右面板对齐到结束月（能落在开始月/次月时保持开始月为左面板）
+        self._sync_views_from_value(anchor="end")
         self.request_layout()
         self._sync_calendars()
         self.request_repaint()
@@ -711,7 +758,7 @@ class RangePicker(ThemeListenerMixin):
     def _apply_preset(self, preset: dict) -> None:
         start, end = preset["start"], preset["end"]
         self._start_date, self._end_date = start, end
-        self._sync_views_from_value()
+        self._sync_views_from_value(anchor="end")
         if self._panel_visible:
             left, right = self._calendars
             left.set_view(self._view_left[0], self._view_left[1], notify=False)

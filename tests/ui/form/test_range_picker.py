@@ -15,6 +15,13 @@ def _mount(child, width=900, height=620):
     return win, runner
 
 
+def _cell_center(calendar: Calendar, target: date):
+    index = calendar._cell_index[target]
+    cell = calendar._cells[index]
+    ax, ay = cell.get_absolute_position()
+    return int(ax + cell.width / 2), int(ay + cell.height / 2)
+
+
 def _weekday_only(day):
     return day.weekday() >= 5
 
@@ -125,14 +132,34 @@ class TestRangeDisabledDate:
 
 
 class TestRangeInteraction:
-    def test_trigger_click_opens_and_closes(self):
+    def test_trigger_click_opens_and_outside_click_closes(self):
         picker = RangePicker()
         _, runner = _mount(picker)
         try:
-            runner.click(10, int(picker.effective_height / 2))
+            trigger_y = int(picker.effective_height / 2)
+            runner.click(10, trigger_y)
             assert picker.panel_visible is True
             runner.pump_frame()
+            # antd：再次点击输入框保持面板打开（不切换关闭）
+            runner.click(10, trigger_y)
+            assert picker.panel_visible is True
+            # 点击面板外关闭
+            runner.click(880, 600)
+            assert picker.panel_visible is False
+        finally:
+            runner.teardown()
+
+    def test_clear_button_closes_panel(self):
+        picker = RangePicker(value=("2024-06-01", "2024-06-10"))
+        _, runner = _mount(picker)
+        try:
             runner.click(10, int(picker.effective_height / 2))
+            runner.pump_frame()
+            assert picker.panel_visible
+            x, y, size = picker._clear_rect()
+            abs_x, abs_y = picker.get_absolute_position()
+            runner.click(int(abs_x + x + size / 2), int(abs_y + y + size / 2))
+            assert picker.value == ("", "")
             assert picker.panel_visible is False
         finally:
             runner.teardown()
@@ -192,6 +219,151 @@ class TestRangeCalendarHighlight:
         assert calendar._cells[middle].bg_color == theme_manager.current_theme.primary_bg
         start = calendar._cell_index[date(2024, 6, 5)]
         assert calendar._cells[start].bg_color == theme_manager.current_theme.primary
+
+    def test_adjacent_spill_cells_do_not_show_range_styles(self):
+        from tiny_gui.theme import theme_manager
+
+        calendar = Calendar(year=2026, month=12)
+        calendar.set_range(date(2026, 12, 9), date(2027, 1, 6))
+        spill = calendar._cells[calendar._cell_index[date(2027, 1, 6)]]
+        assert spill.bg_color != theme_manager.current_theme.primary
+        start = calendar._cells[calendar._cell_index[date(2026, 12, 9)]]
+        assert start.bg_color == theme_manager.current_theme.primary
+
+        jan_calendar = Calendar(year=2027, month=1)
+        jan_calendar.set_range(date(2026, 12, 9), date(2027, 1, 6))
+        jan_end = jan_calendar._cells[jan_calendar._cell_index[date(2027, 1, 6)]]
+        assert jan_end.bg_color == theme_manager.current_theme.primary
+
+
+class TestRangeClickThrough:
+    """真实鼠标点击（浮层内点击沿 logical_parent 冒泡，不得切换面板）。"""
+
+    def test_first_pick_keeps_panel_open_and_second_pick_closes(self):
+        picker = RangePicker()
+        _, runner = _mount(picker)
+        try:
+            runner.click(10, int(picker.effective_height / 2))
+            runner.pump_frame()
+            assert picker.panel_visible
+            left = picker._calendars[0]
+            start = date(left.view_year, left.view_month, 10)
+            runner.click(*_cell_center(left, start))
+            runner.pump_frame()
+            assert picker.panel_visible is True
+            assert picker.value == (start.isoformat(), "")
+
+            left = picker._calendars[0]
+            end = date(left.view_year, left.view_month, 20)
+            runner.click(*_cell_center(left, end))
+            runner.pump_frame()
+            assert picker.panel_visible is False
+            assert picker.value == (start.isoformat(), end.isoformat())
+        finally:
+            runner.teardown()
+
+    def test_new_start_with_existing_range_keeps_panel_open(self):
+        picker = RangePicker(value=("2026-11-01", "2026-11-10"))
+        _, runner = _mount(picker)
+        try:
+            runner.click(10, int(picker.effective_height / 2))
+            runner.pump_frame()
+            left = picker._calendars[0]
+            day = date(left.view_year, left.view_month, 20)
+            runner.click(*_cell_center(left, day))
+            runner.pump_frame()
+            assert picker.panel_visible is True
+            assert picker.value == (day.isoformat(), "")
+        finally:
+            runner.teardown()
+
+    def test_panel_blank_click_keeps_panel_open(self):
+        picker = RangePicker(presets=[{"label": "本月", "value": (date(2026, 11, 1), date(2026, 11, 30))}])
+        _, runner = _mount(picker)
+        try:
+            runner.click(10, int(picker.effective_height / 2))
+            runner.pump_frame()
+            panel = picker._panel
+            ax, ay = panel.get_absolute_position()
+            runner.click(int(ax + panel.width - 3), int(ay + 3))
+            runner.pump_frame()
+            assert picker.panel_visible is True
+        finally:
+            runner.teardown()
+
+
+class TestRangePanelViews:
+    def test_panels_are_adjacent_months(self):
+        picker = RangePicker(value=("2026-01-05", "2026-06-10"))
+        _, runner = _mount(picker)
+        try:
+            picker._open_panel()
+            left, right = picker._calendars
+            assert (left.view_year, left.view_month) == (2026, 1)
+            assert (right.view_year, right.view_month) == (2026, 2)
+        finally:
+            runner.teardown()
+
+    def test_far_end_pick_anchors_right_panel_to_end_month(self):
+        picker = RangePicker()
+        _, runner = _mount(picker)
+        try:
+            picker._open_panel()
+            picker._on_calendar_pick(date(2026, 6, 10))
+            picker._on_calendar_pick(date(2026, 9, 20))
+            assert picker._view_left == (2026, 8)
+            assert picker._view_right == (2026, 9)
+        finally:
+            runner.teardown()
+
+    def test_near_end_pick_keeps_start_as_left_panel(self):
+        picker = RangePicker()
+        _, runner = _mount(picker)
+        try:
+            picker._open_panel()
+            picker._on_calendar_pick(date(2026, 6, 10))
+            picker._on_calendar_pick(date(2026, 7, 5))
+            assert picker._view_left == (2026, 6)
+            assert picker._view_right == (2026, 7)
+        finally:
+            runner.teardown()
+
+
+class TestRangeHoverPreview:
+    def test_hover_previews_pending_range(self):
+        from tiny_gui.theme import theme_manager
+
+        picker = RangePicker()
+        _, runner = _mount(picker)
+        try:
+            picker._open_panel()
+            left = picker._calendars[0]
+            start = date(left.view_year, left.view_month, 5)
+            middle = date(left.view_year, left.view_month, 10)
+            hovered = date(left.view_year, left.view_month, 15)
+            picker._on_calendar_pick(start)
+            left = picker._calendars[0]
+            left._handle_cell_enter(left._cell_index[hovered])
+            t = theme_manager.current_theme
+            assert left._cells[left._cell_index[hovered]].bg_color == t.primary
+            assert left._cells[left._cell_index[middle]].bg_color == t.primary_bg
+        finally:
+            runner.teardown()
+
+    def test_hover_without_start_only_highlights_cell(self):
+        from tiny_gui.theme import theme_manager
+
+        picker = RangePicker()
+        _, runner = _mount(picker)
+        try:
+            picker._open_panel()
+            left = picker._calendars[0]
+            hovered = date(left.view_year, left.view_month, 15)
+            left._handle_cell_enter(left._cell_index[hovered])
+            t = theme_manager.current_theme
+            assert left._cells[left._cell_index[hovered]].bg_color == t.fill_tertiary
+        finally:
+            runner.teardown()
 
 
 class TestRangeFormIntegration:

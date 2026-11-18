@@ -46,6 +46,7 @@ class Calendar(ThemeListenerMixin):
         disabled_date: Optional[Callable[[date], bool]] = None,
         today: Optional[date] = None,
         on_panel_change: Optional[Callable[[date, str], None]] = None,
+        on_hover: Optional[Callable[[Optional[date]], None]] = None,
         view_mode_switch: bool = True,
         key=None,
     ):
@@ -78,11 +79,13 @@ class Calendar(ThemeListenerMixin):
         self._selected = value
         self._on_change = on_change
         self._on_panel_change = on_panel_change
+        self._on_hover = on_hover
         self._min_date = min_date
         self._max_date = max_date
         self._disabled_date = disabled_date
         self._range_start: Optional[date] = None
         self._range_end: Optional[date] = None
+        self._hover_range: Optional[Tuple[date, date]] = None
         self._today = today if today is not None else date.today()
         self._view_mode_switch = bool(view_mode_switch)
         self._hovered: Optional[date] = None
@@ -293,6 +296,15 @@ class Calendar(ThemeListenerMixin):
         self._on_panel_change = value
 
     @property
+    def on_hover(self) -> Optional[Callable[[Optional[date]], None]]:
+        """日期悬停回调（进入可点格子传日期，离开传 None）。"""
+        return self._on_hover
+
+    @on_hover.setter
+    def on_hover(self, value: Optional[Callable[[Optional[date]], None]]):
+        self._on_hover = value
+
+    @property
     def view_year(self) -> int:
         return self._view_year
 
@@ -361,10 +373,25 @@ class Calendar(ThemeListenerMixin):
         self._range_end = end
         self._refresh_cell_styles()
 
+    def set_hover_range(self, start: Optional[date], end: Optional[date]) -> None:
+        """设置悬停预览区间（RangePicker 选结束日期时的浮层预览）。"""
+        if start is not None and end is not None and start > end:
+            start, end = end, start
+        hover = (start, end) if start is not None and end is not None else None
+        if hover == self._hover_range:
+            return
+        self._hover_range = hover
+        self._refresh_cell_styles()
+
     def _in_range(self, cell_date: date) -> bool:
         if self._range_start is None or self._range_end is None:
             return False
         return self._range_start < cell_date < self._range_end
+
+    def _in_hover_range(self, cell_date: date) -> bool:
+        if self._hover_range is None:
+            return False
+        return self._hover_range[0] < cell_date < self._hover_range[1]
 
     def _is_disabled(self, cell_date: date) -> bool:
         if self._disabled_date is not None:
@@ -521,48 +548,41 @@ class Calendar(ThemeListenerMixin):
         cell = self._cells[index]
         text = self._cell_texts[index]
         cell_date = self._cell_dates[index] if index < len(self._cell_dates) else None
+        cell.bg_color = None
+        cell.border_color = None
+        cell.border_width = 0
         if cell_date is None:
             text.text = ""
-            cell.bg_color = None
-            cell.border_width = 0
             return
-        adjacent = self._is_adjacent(cell_date)
         text.text = str(cell_date.day)
-        if self._selected == cell_date:
-            cell.bg_color = t.primary
-            cell.border_color = None
-            cell.border_width = 0
-            text.color = t.white
-        elif self._is_disabled(cell_date):
-            cell.bg_color = None
-            cell.border_color = None
-            cell.border_width = 0
+        adjacent = self._is_adjacent(cell_date)
+        if self._is_disabled(cell_date):
             text.color = t.text_disabled
-        elif cell_date == self._range_start or cell_date == self._range_end:
+            return
+        if adjacent:
+            # antd 双月面板：溢出到当前月的相邻月格子不显示选中 / 区间 / 今天背景
+            text.color = t.text_disabled
+            if self._hovered == cell_date:
+                cell.bg_color = t.fill_tertiary
+            return
+        hover_start, hover_end = self._hover_range or (None, None)
+        if cell_date in (self._selected, self._range_start, self._range_end) or (
+            hover_start is not None and cell_date in (hover_start, hover_end)
+        ):
             cell.bg_color = t.primary
-            cell.border_color = None
-            cell.border_width = 0
             text.color = t.white
-        elif self._in_range(cell_date):
+        elif self._in_range(cell_date) or self._in_hover_range(cell_date):
             cell.bg_color = surface_colors(t).bg
-            cell.border_color = None
-            cell.border_width = 0
             text.color = t.text
         elif cell_date == self._today:
-            cell.bg_color = None
             cell.border_color = t.primary
             cell.border_width = 1
             text.color = t.primary
         elif self._hovered == cell_date:
             cell.bg_color = t.fill_tertiary
-            cell.border_color = None
-            cell.border_width = 0
-            text.color = t.text_disabled if adjacent else t.text
+            text.color = t.text
         else:
-            cell.bg_color = None
-            cell.border_color = None
-            cell.border_width = 0
-            text.color = t.text_disabled if adjacent else t.text
+            text.color = t.text
 
     def _apply_month_style(self, index: int):
         t = theme_manager.current_theme
@@ -623,12 +643,16 @@ class Calendar(ThemeListenerMixin):
             self._apply_cell_style(self._cell_index[old])
         self._apply_cell_style(index)
         self.set_cursor(CursorType.HAND)
+        if self._on_hover is not None:
+            self._on_hover(cell_date)
 
     def _handle_cell_leave(self, index: int):
         cell_date = self._cell_dates[index]
         if self._hovered == cell_date:
             self._hovered = None
             self._apply_cell_style(index)
+            if self._on_hover is not None and not self._is_disabled(cell_date):
+                self._on_hover(None)
         self.set_cursor(CursorType.ARROW)
 
     def _handle_month_click(self, index: int):
