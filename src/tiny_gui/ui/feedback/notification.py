@@ -1,4 +1,4 @@
-"""Ant Design 6 通知视图：四角进退场、可中断重排及悬停展开堆叠。"""
+"""Ant Design 6 通知视图：六种 placement 的进退场、可中断重排及悬停展开堆叠。"""
 
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple, Union
 
@@ -11,7 +11,7 @@ from .._metrics import notification_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import MessageType, NotificationPosition
+from ..enums import NotificationPosition, NotificationType
 from ..overlay.component import OverlayComponent
 from ._items import NotificationItem
 from ._notice_motion import NoticeMotion, NoticePose
@@ -83,7 +83,7 @@ class Notification(OverlayComponent):
     ):
         """
         Args:
-            placement: 四角位置（topRight/topLeft/bottomRight/bottomLeft）。
+            placement: 位置（top/topLeft/topRight/bottom/bottomLeft/bottomRight，对齐 antd）。
             offset: 距窗口边缘的逻辑像素偏移。
             item_gap: 展开时卡片间距。
             stack: 是否启用堆叠折叠。
@@ -132,12 +132,29 @@ class Notification(OverlayComponent):
 
     @property
     def _top(self) -> bool:
-        return self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.TOP_RIGHT)
+        return self.placement in (
+            NotificationPosition.TOP,
+            NotificationPosition.TOP_LEFT,
+            NotificationPosition.TOP_RIGHT,
+        )
 
     @property
-    def _slide(self) -> float:
-        left = self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT)
-        return -NoticeMotion.DISTANCE if left else NoticeMotion.DISTANCE
+    def _left(self) -> bool:
+        return self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT)
+
+    @property
+    def _right(self) -> bool:
+        return self.placement in (NotificationPosition.TOP_RIGHT, NotificationPosition.BOTTOM_RIGHT)
+
+    def _slide_offset(self) -> Tuple[float, float]:
+        """进场起点相对目标位置的位移（角落水平滑入，top/bottom 垂直滑入）。"""
+        if self._left:
+            return (-NoticeMotion.DISTANCE, 0.0)
+        if self._right:
+            return (NoticeMotion.DISTANCE, 0.0)
+        if self._top:
+            return (0.0, -NoticeMotion.DISTANCE)
+        return (0.0, NoticeMotion.DISTANCE)
 
     def _active_items(self) -> List[NotificationItem]:
         return [item for item in reversed(self._items) if not item.closing and item.visible]
@@ -179,8 +196,9 @@ class Notification(OverlayComponent):
             # 首帧前关闭：不可见条目也遵循相同完成时序；未挂载则直接完成。
             item.motion = NoticeMotion(self, NoticePose(0, 0, opacity=0))
         pose = item.motion.value
+        dx, dy = self._slide_offset()
         item.motion.move_to(
-            pose._replace(x=pose.x + self._slide, opacity=0),
+            pose._replace(x=pose.x + dx, y=pose.y + dy, opacity=0),
             on_complete=lambda: self._finish_close(item),
         )
         self.request_layout()
@@ -316,7 +334,7 @@ class Notification(OverlayComponent):
         )
 
     def _layout_icon(self, item: NotificationItem):
-        msg_type = self.convert_enum(item.type, MessageType)
+        msg_type = self.convert_enum(item.type, NotificationType)
         icon = item.icon
         if icon is None or item.icon_type is not msg_type:
             factory = icon_for_type(msg_type)
@@ -333,8 +351,12 @@ class Notification(OverlayComponent):
         pref_w, pref_h = self.get_preferred_size()
         self.width, self.height = constraints.constrain(pref_w, pref_h)
         margin = float(self.offset)
-        left = self.placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT)
-        self._origin_x = margin if left else max(margin, constraints.max_width - margin - self.width)
+        if self._left:
+            self._origin_x = margin
+        elif self._right:
+            self._origin_x = max(margin, constraints.max_width - margin - self.width)
+        else:
+            self._origin_x = max(margin, (constraints.max_width - self.width) / 2)
         self._edge = margin if self._top else constraints.max_height - margin
         self._origin_y = margin if self._top else max(margin, self._edge - self.height)
         self._group_height = self._update_group_height(pref_h)
@@ -365,7 +387,11 @@ class Notification(OverlayComponent):
             if not item.visible or target is None:
                 continue
             if item.motion is None:
-                item.motion = NoticeMotion(self, target._replace(x=target.x + self._slide, opacity=0, scale=1, clip=0))
+                dx, dy = self._slide_offset()
+                item.motion = NoticeMotion(
+                    self,
+                    target._replace(x=target.x + dx, y=target.y + dy, opacity=0, scale=1, clip=0),
+                )
                 self._layout_icon(item)
             item.motion.move_to(target)
 

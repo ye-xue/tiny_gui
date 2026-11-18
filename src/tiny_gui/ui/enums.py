@@ -300,6 +300,18 @@ class MessageType(Enum):
     LOADING = "loading"
 
 
+class NotificationType(Enum):
+    """通知提示状态（窗口 notification 服务 / Notification 视图）。
+
+    对齐 Ant Design ``NotificationArgsProps.type``：无 ``loading``。
+    """
+
+    SUCCESS = "success"
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
 # ==================== 消息位置枚举 ====================
 
 
@@ -468,14 +480,13 @@ class ScrollbarMode(Enum):
 
 
 class ModalType(Enum):
-    """反馈模态框语义（Modal 服务 / Modal 组件）。"""
+    """反馈模态框语义（Modal 服务 / Modal 组件；对齐 Ant Design ``Modal.method``）。"""
 
     INFO = "info"
     CONFIRM = "confirm"
     SUCCESS = "success"
     WARNING = "warning"
     ERROR = "error"
-    CREATE = "create"
 
 
 # ==================== 复选框/单选框/开关相关枚举 ====================
@@ -693,12 +704,14 @@ class TableColumnWidthMode(Enum):
 
 
 class NotificationPosition(Enum):
-    """通知位置枚举（取值对齐 Ant Design placement）"""
+    """通知位置枚举（取值对齐 Ant Design ``placement``）"""
 
-    TOP_RIGHT = "topRight"
+    TOP = "top"
     TOP_LEFT = "topLeft"
-    BOTTOM_RIGHT = "bottomRight"
+    TOP_RIGHT = "topRight"
+    BOTTOM = "bottom"
     BOTTOM_LEFT = "bottomLeft"
+    BOTTOM_RIGHT = "bottomRight"
 
 
 # ==================== 排序方向枚举 ====================

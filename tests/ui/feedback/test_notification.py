@@ -107,6 +107,10 @@ class TestNotificationView:
         n = Notification(placement="top-right")
         assert n.placement == NotificationPosition.TOP_RIGHT
 
+    def test_loading_type_rejected(self):
+        with pytest.raises(ValueError):
+            NotificationItem(title="标题", type="loading")
+
     def test_add_item_appends_without_policy(self):
         root = _MockRoot()
         n = Notification()
@@ -204,6 +208,22 @@ class TestNotificationPositioning:
         assert n._origin_x == 40
         assert n._origin_y == 600 - 40 - n.height
 
+    def test_top_center(self):
+        n = self._layout(Notification(placement="top"))
+        assert n._origin_x == (800 - n.width) / 2
+        assert n._origin_y == 16
+
+    def test_bottom_center(self):
+        n = self._layout(Notification(placement=NotificationPosition.BOTTOM))
+        assert n._origin_x == (800 - n.width) / 2
+        assert n._origin_y == 600 - 16 - n.height
+
+    def test_center_placement_recomputes_on_resize(self):
+        n = self._layout(Notification(placement="top"))
+        n.layout(BoxConstraints(0, 500, 0, 400))
+        assert n._origin_x == (500 - n.width) / 2
+        assert n._origin_y == 16
+
     def test_resize_recomputes_origin(self):
         n = self._layout(Notification())
         n.layout(BoxConstraints(0, 500, 0, 400))
@@ -290,8 +310,18 @@ class TestNotificationPositioning:
 
 
 class TestNotificationMotion:
+    @staticmethod
+    def _slide_vector(placement):
+        if placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT):
+            return -1.0, 0.0
+        if placement in (NotificationPosition.TOP_RIGHT, NotificationPosition.BOTTOM_RIGHT):
+            return 1.0, 0.0
+        if placement is NotificationPosition.TOP:
+            return 0.0, -1.0
+        return 0.0, 1.0
+
     @pytest.mark.parametrize("placement", list(NotificationPosition))
-    def test_four_corner_entry_and_exit(self, mounted_notice, placement):
+    def test_entry_and_exit_motion(self, mounted_notice, placement):
         n, win, _, _ = mounted_notice(placement=placement)
         closed = []
         item = NotificationItem("Entry", on_close=lambda: closed.append("closed"))
@@ -300,15 +330,16 @@ class TestNotificationMotion:
         motion = item.motion
         assert motion is not None
         target = motion.target
-        direction = -1 if placement in (NotificationPosition.TOP_LEFT, NotificationPosition.BOTTOM_LEFT) else 1
+        dx, dy = self._slide_vector(placement)
         assert motion.controller.duration == 0.3
-        assert motion.value.x == target.x + direction * 64
+        assert motion.value.x == target.x + dx * 64
+        assert motion.value.y == target.y + dy * 64
         assert motion.value.opacity == 0
         _step(n, 0.15)
         eased = Curves.ease_in_out_cubic.transform(0.5)
-        assert motion.value.x == pytest.approx(target.x + direction * 64 * (1 - eased))
+        assert motion.value.x == pytest.approx(target.x + dx * 64 * (1 - eased))
+        assert motion.value.y == pytest.approx(target.y + dy * 64 * (1 - eased))
         assert motion.value.opacity == pytest.approx(eased)
-        assert motion.value.y == target.y
         _step(n, 0.15)
         assert motion.value == target
 
@@ -316,8 +347,12 @@ class TestNotificationMotion:
         assert motion.value == target
         assert item in n.items and item.closing
         _step(n, 0.15)
-        assert 0 < direction * (motion.value.x - target.x) < 64
-        assert motion.value.y == target.y
+        if dx:
+            assert 0 < dx * (motion.value.x - target.x) < 64
+            assert motion.value.y == target.y
+        else:
+            assert 0 < dy * (motion.value.y - target.y) < 64
+            assert motion.value.x == target.x
         assert 0 < motion.value.opacity < 1
         assert closed == []
         _step(n, 0.15)
@@ -353,7 +388,10 @@ class TestNotificationMotion:
         n.close_item(second)  # 不重启退出动画
         _step(n, 0.1)
         assert 0 < direction * (first.motion.value.y - old_y) < direction * (current.y - old_y)
-        assert second.motion.value.y == exit_start.y
+        if n._left or n._right:
+            assert second.motion.value.y == exit_start.y
+        else:
+            assert second.motion.value.x == exit_start.x
         assert second.motion.value.opacity < exit_start.opacity
         _step(n, 0.3)
         assert n.items == [first]

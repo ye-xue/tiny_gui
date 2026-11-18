@@ -9,7 +9,7 @@
 
 from typing import TYPE_CHECKING, List, Optional, Union
 
-from ..enums import MessageType
+from ..enums import NotificationType
 from .base import OverlayService
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -65,11 +65,14 @@ class NotificationService(OverlayService["Notification"]):
         title: str = "",
         description: str = "",
         *,
-        type: Union[MessageType, str] = MessageType.INFO,
+        type: Union[NotificationType, str] = NotificationType.INFO,
         duration: float = 4.5,
         on_close=None,
     ) -> "NotificationItem":
-        """打开一条通知（默认 4.5 秒后自动关闭；duration=0 常驻）。"""
+        """打开一条通知（默认 4.5 秒后自动关闭；duration=0 常驻）。
+
+        ``type`` 对齐 antd：仅 ``success`` / ``info`` / ``warning`` / ``error``。
+        """
         from ..feedback.notification import NotificationItem
 
         item = NotificationItem(
@@ -94,7 +97,7 @@ class NotificationService(OverlayService["Notification"]):
         return self.open(
             title=title,
             description=description,
-            type=MessageType.SUCCESS,
+            type=NotificationType.SUCCESS,
             duration=duration,
             on_close=on_close,
         )
@@ -111,7 +114,7 @@ class NotificationService(OverlayService["Notification"]):
         return self.open(
             title=title,
             description=description,
-            type=MessageType.INFO,
+            type=NotificationType.INFO,
             duration=duration,
             on_close=on_close,
         )
@@ -128,7 +131,7 @@ class NotificationService(OverlayService["Notification"]):
         return self.open(
             title=title,
             description=description,
-            type=MessageType.WARNING,
+            type=NotificationType.WARNING,
             duration=duration,
             on_close=on_close,
         )
@@ -145,7 +148,7 @@ class NotificationService(OverlayService["Notification"]):
         return self.open(
             title=title,
             description=description,
-            type=MessageType.ERROR,
+            type=NotificationType.ERROR,
             duration=duration,
             on_close=on_close,
         )

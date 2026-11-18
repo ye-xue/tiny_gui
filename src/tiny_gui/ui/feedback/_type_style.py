@@ -4,16 +4,17 @@ from enum import Enum
 from typing import Callable, Dict, Optional, Union
 
 from ..display.icon import Icon
-from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
+from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 
 # 按状态字面值索引：MessageType / AlertType / ModalType 等不同领域枚举的
 # 同名状态共享同一图标，不做跨枚举类型转换。
+# confirm 与 warning 同用感叹号圆形（对齐 antd Modal.method 默认图标）。
 _TYPE_ICONS: Dict[str, Callable[..., Icon]] = {
     "success": CheckCircle,
     "warning": ExclamationCircle,
     "error": CloseCircle,
     "info": InfoCircle,
-    "confirm": QuestionCircle,
+    "confirm": ExclamationCircle,
 }
 
 

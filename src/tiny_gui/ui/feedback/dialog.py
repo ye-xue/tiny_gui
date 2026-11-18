@@ -87,7 +87,7 @@ class Modal(_AnimatedOverlayBase):
             title: 标题文字
             content: 内容文字
             child: 自定义内容组件，优先级高于 content
-            type: 模态框语义（info/success/warning/error/confirm/create）
+            type: 模态框语义（info/success/warning/error/confirm，对齐 antd Modal.method）
             mask_closable: 点击遮罩是否关闭
             keyboard: 是否支持 ESC 键关闭
             closable: 是否显示关闭按钮

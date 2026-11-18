@@ -503,7 +503,7 @@ Text(text="注意", type=TextType.WARNING)
 
 常用枚举：`ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape`、
 `TagVariant`、`TextType`、`AlertType`、`ProgressType`、`InputVariant`、
-`ModalType`、`MessageType`、`ConsoleType`、`DividerOrientation` / `DividerVariant` / `DividerTitlePlacement`、
+`ModalType`、`MessageType`、`NotificationType`、`ConsoleType`、`DividerOrientation` / `DividerVariant` / `DividerTitlePlacement`、
 `DrawerPlacement`、`StepsOrientation`、`AvatarShape`、`NotificationPosition`、`SortOrder`。
 
 ### 组件尺寸枚举 (ComponentSize) ⭐

@@ -59,8 +59,10 @@ class TestEnumContract:
         assert not hasattr(enums.ComponentSize, "DEFAULT")
 
     def test_notification_position_camel_case(self):
+        assert enums.NotificationPosition.TOP.value == "top"
         assert enums.NotificationPosition.TOP_RIGHT.value == "topRight"
         assert enums.NotificationPosition.TOP_LEFT.value == "topLeft"
+        assert enums.NotificationPosition.BOTTOM.value == "bottom"
         assert enums.NotificationPosition.BOTTOM_RIGHT.value == "bottomRight"
         assert enums.NotificationPosition.BOTTOM_LEFT.value == "bottomLeft"
 
@@ -79,6 +81,7 @@ class TestEnumContract:
             enums.AlertType,
             enums.ProgressType,
             enums.MessageType,
+            enums.NotificationType,
             enums.ModalType,
         ):
             assert domain is not enums.ComponentType

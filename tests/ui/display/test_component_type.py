@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-from tiny_gui.ui.enums import ComponentType, MessageType, ModalType
+from tiny_gui.ui.enums import ComponentType, MessageType, ModalType, NotificationType
 
 
 def test_component_type_values():
@@ -36,6 +36,10 @@ def test_status_enums_are_domain_specific():
     """B08：反馈状态使用领域枚举，成员值一致但不是同一类型。"""
     assert MessageType is not ComponentType
     assert ModalType is not ComponentType
+    assert NotificationType is not ComponentType
+    assert NotificationType is not MessageType
     assert MessageType.SUCCESS.value == "success"
     assert ModalType.CONFIRM.value == "confirm"
     assert {t.value for t in MessageType} == {"success", "info", "warning", "error", "loading"}
+    assert {t.value for t in NotificationType} == {"success", "info", "warning", "error"}
+    assert {t.value for t in ModalType} == {"success", "info", "warning", "error", "confirm"}

@@ -11,7 +11,7 @@ import pytest
 from tiny_gui.core.animation import AnimationFrame
 from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.ui import BoxConstraints, Text, Window
-from tiny_gui.ui.enums import MessageType
+from tiny_gui.ui.enums import NotificationType
 from tiny_gui.ui.feedback.notification import NotificationItem
 
 
@@ -89,7 +89,7 @@ class TestNotificationServiceBasics:
         assert win.notification.items == [item]
         assert item.title == "构建完成"
         assert item.description == "产物已写入 dist/"
-        assert item.type is MessageType.INFO
+        assert item.type is NotificationType.INFO
 
     def test_view_created_once_and_shared(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -153,10 +153,10 @@ class TestSeverityMethods:
     @pytest.mark.parametrize(
         "method, expected_type",
         [
-            ("success", MessageType.SUCCESS),
-            ("info", MessageType.INFO),
-            ("warning", MessageType.WARNING),
-            ("error", MessageType.ERROR),
+            ("success", NotificationType.SUCCESS),
+            ("info", NotificationType.INFO),
+            ("warning", NotificationType.WARNING),
+            ("error", NotificationType.ERROR),
         ],
     )
     def test_severity_methods_set_type(self, headless_runner, method, expected_type):
@@ -179,8 +179,8 @@ class TestSeverityMethods:
 
         assert [item.title for item in win.notification.items] == ["2", "3"]
         assert [item.type for item in win.notification.items] == [
-            MessageType.WARNING,
-            MessageType.ERROR,
+            NotificationType.WARNING,
+            NotificationType.ERROR,
         ]
 
     def test_duration_zero_means_sticky(self, headless_runner):
@@ -195,6 +195,11 @@ class TestSeverityMethods:
         runner.pump_frame()
         assert win.notification.destroy(item) is True
         assert win.notification.items == []
+
+    def test_loading_type_is_rejected(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        with pytest.raises(ValueError):
+            win.notification.open(title="加载中", type="loading")
 
 
 class TestTimersAndLifecycle:

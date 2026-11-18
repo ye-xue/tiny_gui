@@ -157,6 +157,10 @@ window.drawer.open(child=Panel(), placement="right", size="large")   # 抽屉（
 条目真正移除后回调一次（自动关闭、手动关闭、`destroy()` 都会触发）。
 `message.destroy()` 返回是否命中；无参数 `destroy()` 清空全部。
 
+`notification` 的 `type` 对齐 antd：仅 `success` / `info` / `warning` / `error`
+（无 `loading`）；`Notification(placement=...)` 支持 antd 的六种位置
+（`top` / `topLeft` / `topRight` / `bottom` / `bottomLeft` / `bottomRight`）。
+
 条目服务（`message` / `notification` / `loading`）固定为窗口级、不提供 `owner`；
 需要页面级生命周期的反馈请使用 `modal` / `modal_mask` / `drawer` 的 `owner=page`，
 或自定义浮层 + `window.show_overlay(..., owner=page)`。

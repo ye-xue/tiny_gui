@@ -16,6 +16,7 @@ from tiny_gui.ui.enums import (
     MessageType,
     ModalType,
     NotificationPosition,
+    NotificationType,
     PopoverPosition,
     ScrollbarMode,
     ScrollDirection,
@@ -60,6 +61,10 @@ def test_message_type_values():
 def test_message_position_values():
     assert MessagePosition.TOP.value == "top"
     assert MessagePosition.BOTTOM.value == "bottom"
+
+
+def test_notification_type_matches_antd():
+    assert {t.value for t in NotificationType} == {"success", "info", "warning", "error"}
 
 
 def test_input_type_values():
@@ -132,8 +137,10 @@ def test_tooltip_position_values():
 
 
 def test_notification_position_values():
+    assert NotificationPosition.TOP.value == "top"
     assert NotificationPosition.TOP_LEFT.value == "topLeft"
     assert NotificationPosition.TOP_RIGHT.value == "topRight"
+    assert NotificationPosition.BOTTOM.value == "bottom"
     assert NotificationPosition.BOTTOM_LEFT.value == "bottomLeft"
     assert NotificationPosition.BOTTOM_RIGHT.value == "bottomRight"
 

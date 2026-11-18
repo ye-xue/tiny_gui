@@ -1604,9 +1604,10 @@ self.children = children or []
 
 ```python
 # 以下写法等价
-Notification(position="top-right")   # kebab-case
-Notification(position="top_right")   # snake_case
-Notification(position=NotificationPosition.TOP_RIGHT)  # 枚举
+Notification(placement="top-right")   # kebab-case
+Notification(placement="top_right")   # snake_case
+Notification(placement=NotificationPosition.TOP_RIGHT)  # 枚举
+Notification(placement="top")         # 中位（仅水平居中，top/bottom 支持）
 ```
 
 ### 颜色转换
@@ -2419,7 +2420,7 @@ Text(text=create_memo(lambda: "✓" if is_selected(item) else ""))
 ```python
 from tiny_gui.ui.enums import ButtonType, ComponentSize, DividerOrientation
 from tiny_gui.ui.enums import MainAxisAlignment, CrossAxisAlignment, ScrollDirection
-from tiny_gui.ui.enums import MessageType, NotificationPosition, InputType
+from tiny_gui.ui.enums import MessageType, NotificationType, NotificationPosition, InputType
 
 # 或者通过 tiny_gui.ui 导入（已 re-export）
 from tiny_gui.ui import ButtonType, ComponentSize
@@ -2436,11 +2437,11 @@ from tiny_gui.ui import ButtonType, ComponentSize
 | Button 语义 / 外观 / 颜色 / 形状 | `ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape` | `default/primary/text`、`outlined/solid/filled/text`、`default/primary/danger`(+success/warning/info)、`default/round` | Button |
 | Tag 外观 | `TagVariant` | `FILLED`, `OUTLINED`, `SOLID` | Tag |
 | Text 语义 | `TextType` | `SECONDARY`, `SUCCESS`, `WARNING`, `DANGER` | Text |
-| 反馈类型 | `AlertType` / `MessageType` / `ModalType` | `success/info/warning/error(/confirm/create)` | Alert / Message / Modal |
+| 反馈类型 | `AlertType` / `MessageType` / `NotificationType` / `ModalType` | `success/info/warning/error`；Message 另有 `loading`；Modal 另有 `confirm` | Alert / Message / Notification / Modal |
 | 组件尺寸 | `ComponentSize` | `SMALL`, `MEDIUM`, `LARGE` | Button, Input, Text 等 |
 | 分割线 | `DividerOrientation` / `DividerVariant` / `DividerTitlePlacement` | `HORIZONTAL/VERTICAL`、`SOLID/DASHED/DOTTED`、`START/CENTER/END` | Divider |
 | 分割面板方向 | `SplitterOrientation` | `HORIZONTAL`, `VERTICAL` | Splitter |
-| 通知位置 | `NotificationPosition` | `topRight` / `topLeft` / `bottomRight` / `bottomLeft` | Notification |
+| 通知位置 | `NotificationPosition` | `top` / `topLeft` / `topRight` / `bottom` / `bottomLeft` / `bottomRight` | Notification |
 | 消息位置 | `MessagePosition` | `TOP`, `BOTTOM` | Message |
 | 输入类型 | `InputType` | `TEXT`, `PASSWORD`, `TEXTAREA` | Input |
 | 主轴对齐 | `MainAxisAlignment` | `START`, `CENTER`, `END`, `SPACE_BETWEEN`, `SPACE_AROUND`, `SPACE_EVENLY` | Row, Column |

@@ -1,9 +1,16 @@
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Modal, Window
+from tiny_gui.ui.display.icons import ExclamationCircle
 from tiny_gui.ui.enums import ModalType
+from tiny_gui.ui.feedback._type_style import icon_for_type
 
 
 class TestModal:
+    def test_confirm_and_warning_share_antd_icon(self):
+        """antd Modal.method 默认图标：confirm 与 warning 同为感叹号圆形。"""
+        assert icon_for_type(ModalType.CONFIRM) is ExclamationCircle
+        assert icon_for_type(ModalType.WARNING) is ExclamationCircle
+
     def test_default(self):
         d = Modal()
         assert d.title == ""

@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 Notification 通知提醒框组件完整功能演示
-展示四种类型、标题描述、自动关闭，以及 window.notification.open/success/info/warning/error 服务式创建等效果
+展示四种类型、六种位置、标题描述、自动关闭，以及
+window.notification.open/success/info/warning/error 服务式创建等效果
 """
 
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
@@ -12,11 +13,10 @@ from tiny_gui.ui.feedback import NotificationItem
 def create_demo_window():
     # 0.8：全局通知用窗口服务；闭包在点击时读取 window
     notif = None
-    last_item = {}
 
     # ---- 服务式创建：success/info/warning/error 一行创建条目，destroy 管理生命周期 ----
     def notify_success(event):
-        last_item["item"] = notif.success(
+        notif.success(
             "构建完成",
             "产物已写入 dist/",
             duration=5,
@@ -24,36 +24,47 @@ def create_demo_window():
         )
 
     def notify_warning(event):
-        last_item["item"] = notif.warning(
+        notif.warning(
             "磁盘空间不足",
             "剩余空间低于 10%，请及时清理",
             duration=8,
         )
 
     def notify_info(event):
-        last_item["item"] = notif.info("提示", "四类 severity 方法共享队列与自动关闭策略")
+        notif.info("提示", "四类 severity 方法共享队列与自动关闭策略")
 
     def notify_error(event):
-        last_item["item"] = notif.error("发布失败", "构建产物校验未通过，请查看日志")
+        notif.error("发布失败", "构建产物校验未通过，请查看日志")
 
     def close_last_notification(event):
-        item = last_item.pop("item", None)
-        if item is not None:
-            notif.destroy(item)
+        items = notif.items
+        if items:
+            notif.destroy(items[-1])
 
     def clear_notifications(event):
-        last_item.clear()
         notif.destroy()
+
+    # ---- 位置：切换共享通知视图的 placement（取值对齐 antd）----
+    def notify_at(placement: str):
+        def handler(event):
+            notif.view.placement = placement
+            notif.open(
+                title=f"placement = {placement}",
+                description="通知已切换到该位置",
+                duration=4,
+            )
+
+        return handler
 
     content = Column(
         children=[
             Text(text="Notification 通知提醒框组件完整演示", font_size=24, strong=True),
             SizedBox(height=5),
-            Text(text="展示四种类型、标题描述、自动关闭等效果", color="info", font_size=14),
+            Text(text="展示四种类型、六种位置、标题描述、自动关闭等效果", color="info", font_size=14),
             SizedBox(height=30),
             Text(text="1  基础通知类型", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="四种预设类型的通知", color="info", font_size=12),
+            Text(text="四种预设类型", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -89,7 +100,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="3  批量通知", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="连续添加多条通知", color="info", font_size=12),
+            Text(text="连续添加多条通知（超过 3 条折叠，悬停展开并暂停计时）", color="info", font_size=12),
             SizedBox(height=15),
             Button(
                 text="发送批量通知",
@@ -121,7 +132,27 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="💡 提示：点击按钮体验通知弹出效果", color="info", font_size=12),
+            Text(text="5  通知位置（placement，对齐 antd 六种取值）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="切换共享通知视图的位置后再弹出通知", color="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="top", on_click=notify_at("top")),
+                    SizedBox(width=10),
+                    Button(text="topLeft", on_click=notify_at("topLeft")),
+                    SizedBox(width=10),
+                    Button(text="topRight", on_click=notify_at("topRight")),
+                    SizedBox(width=10),
+                    Button(text="bottom", on_click=notify_at("bottom")),
+                    SizedBox(width=10),
+                    Button(text="bottomLeft", on_click=notify_at("bottomLeft")),
+                    SizedBox(width=10),
+                    Button(text="bottomRight", on_click=notify_at("bottomRight")),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="💡 提示：悬停展开时自动关闭计时暂停，移出后按剩余时间继续（对齐 antd pauseOnHover）", color="info", font_size=12),
             SizedBox(height=10),
         ],
         spacing=10,
@@ -149,6 +180,7 @@ if __name__ == "__main__":
     print("  2. 自定义时长")
     print("  3. 批量通知")
     print("  4. 服务式创建 - success/info/warning/error / destroy")
+    print("  5. 通知位置 - top/topLeft/topRight/bottom/bottomLeft/bottomRight")
     print()
     print("=" * 70)
     print()

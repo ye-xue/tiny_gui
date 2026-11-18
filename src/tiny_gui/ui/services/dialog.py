@@ -2,11 +2,12 @@
 
 ``window.modal`` 是 per-window 的命令式对话框 facade：
 
-- ``confirm`` / ``info`` / ``alert`` / ``success`` / ``warning`` / ``error``：
+- ``confirm`` / ``info`` / ``success`` / ``warning`` / ``error``：
   创建单组件 ``Modal``（modal 层）并返回 ``OverlayHandle``，结果通过
   ``on_ok`` / ``on_cancel`` / ``after_open_change`` 回调；既支持
   ``confirm({"title": ..., "content": ...})`` 单配置对象，也保留关键字调用；
-- ``create(child, ...)``：自定义内容对话框，``child`` 优先于 ``content``；
+- ``create(child, ...)``：自定义内容对话框（tiny_gui 扩展，antd Modal.method
+  无对应入口），``child`` 优先于 ``content``；
 - 与自定义 ``Modal`` 组件共用同一 ``"modal"`` 命名层与 z 序；
 - ``owner`` 默认 Window（跨页面）；页面级浮层传 ``owner=page``，页面卸载即销毁。
 

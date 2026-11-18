@@ -4,10 +4,11 @@
 服务或渲染策略；策略（队列、上限、自动关闭）由服务层持有。
 """
 
-from typing import TYPE_CHECKING, Callable, Dict, Optional, Union
+from enum import Enum
+from typing import TYPE_CHECKING, Callable, Dict, Optional, Type, Union
 
 from ..core import Component
-from ..enums import MessageType
+from ..enums import MessageType, NotificationType
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     from ..display.icon import Icon
@@ -17,10 +18,13 @@ if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
 class TransientItem:
     """瞬时反馈条目公共状态（Message / Notification 共享）。"""
 
+    #: 条目状态枚举：子类按领域覆盖（MessageType / NotificationType）
+    _type_enum: Type[Enum] = MessageType
+
     def __init__(
         self,
         *,
-        type: Union[MessageType, str] = MessageType.INFO,
+        type: Union[Enum, str] = MessageType.INFO,
         duration: float = 0,
         closable: bool = False,
         on_close: Optional[Callable[[], None]] = None,
@@ -29,7 +33,7 @@ class TransientItem:
     ):
         self.id = id
         self.key = key
-        self._type = Component.convert_enum(type, MessageType)
+        self._type: Enum = Component.convert_enum(type, self._type_enum)
         self.duration = duration
         self.closable = closable
         self.on_close = on_close
@@ -41,12 +45,12 @@ class TransientItem:
         self.motion: Optional["NoticeMotion"] = None
 
     @property
-    def type(self) -> MessageType:
+    def type(self) -> Enum:
         return self._type
 
     @type.setter
-    def type(self, value):
-        self._type = Component.convert_enum(value, MessageType)
+    def type(self, value: Union[Enum, str]) -> None:
+        self._type = Component.convert_enum(value, self._type_enum)
 
     def notify_close(self) -> None:
         """触发一次 ``on_close``（幂等；服务/视图删除条目时调用）。"""
@@ -81,13 +85,15 @@ class MessageItem(TransientItem):
 
 
 class NotificationItem(TransientItem):
-    """一条通知：标题 + 内容（duration 单位为秒）。"""
+    """一条通知：标题 + 内容（duration 单位为秒）；类型对齐 antd（无 loading）。"""
+
+    _type_enum = NotificationType
 
     def __init__(
         self,
         title: str,
         description: str = "",
-        type: Union[MessageType, str] = MessageType.INFO,
+        type: Union[NotificationType, str] = NotificationType.INFO,
         duration: float = 0,
         on_close: Optional[Callable[[], None]] = None,
     ):
@@ -96,7 +102,7 @@ class NotificationItem(TransientItem):
         self.description = description
         # 类型图标在 append 时惰性缓存，render 每帧只更新颜色（不重建组件）
         self.icon: Optional["Icon"] = None
-        self.icon_type: Optional[MessageType] = None
+        self.icon_type: Optional[NotificationType] = None
 
 
 __all__ = ["TransientItem", "MessageItem", "NotificationItem"]
