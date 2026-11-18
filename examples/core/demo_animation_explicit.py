@@ -2,14 +2,17 @@
 显式动画演示
 
 Part 1 — AnimationController 三层架构
-  AnimationController → CurvedAnimation → Tween.animate() → render()
+  AnimationController → CurvedAnimation → Tween.animate()
   - 不同缓动曲线（EaseOut / EaseInOut / FastOutSlowIn）
   - forward / reverse 切换
   - Tween 数值插值 + ColorTween 颜色插值
+  插值结果写入组合组件属性（Transform.dx / Container.bg_color / Text.text），
+  属性 setter 自动失效，不手写 render。
 
 Part 2 — AnimationGroup 动画组
   - ParallelAnimationGroup：所有动画同时播放
   - SequentialAnimationGroup：动画依次播放
+  进度通过 ClipRect.reveal 呈现（进度条由 Container / Text 组合）。
 
 Part 3 — TweenSequence 多段补间
   - TweenSequence：按权重串联多段 Tween
@@ -17,8 +20,7 @@ Part 3 — TweenSequence 多段补间
   - ColorTween 多段颜色过渡
 """
 
-from tiny_gui import Button, Column, Row, SizedBox, Text, Window
-from tiny_gui.core import Color, Font, Rect
+from tiny_gui.core import Color
 from tiny_gui.core.animation import (
     AnimationController,
     ColorTween,
@@ -30,11 +32,13 @@ from tiny_gui.core.animation import (
     Tween,
     TweenSequence,
 )
+from tiny_gui.ui import Button, Column, Container, Positioned, Row, SizedBox, Stack, Text, Window
+from tiny_gui.ui.effects import ClipRect, Transform
 
 
-def _hex_color(hex_str) -> Color:
+def _hex_color(value) -> Color:
     # Color.from_hex 同时接受 hex 字符串与 Color 对象（ColorTween 插值结果为 Color）
-    return Color.from_hex(hex_str)
+    return Color.from_hex(value)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -42,15 +46,47 @@ def _hex_color(hex_str) -> Color:
 # ═══════════════════════════════════════════════════════════
 
 
-class AnimatedBox(Column):
+class AnimatedBox(Container):
+    """一个方块 + 进度标签：动画值逐帧写入组合组件的属性。
+
+    内容全部由 Container / Stack / Positioned / Transform / Text 组合，
+    本类只持有动画控制器与生命周期（注册 / 注销 AnimationManager）。
+    """
+
     def __init__(self, label="Box", curve=None):
-        super().__init__()
+        curve = curve or Curves.ease_out
+        controller = AnimationController(duration=1.5)
+        curved = CurvedAnimation(controller, curve)
+        x_anim = Tween(50.0, 350.0).animate(curved)
+        color_anim = ColorTween("#409eff", "#e6a23c").animate(curved)
+
+        body = Container(width=60, height=60, color=_hex_color(color_anim.value))
+        mover = Transform(dx=x_anim.value, child=body)
+        progress_text = Text(
+            text=f"{label} ({curved.value:.2f})",
+            font_size=11,
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        super().__init__(
+            width=450,
+            height=90,
+            child=Stack(
+                children=[
+                    Positioned(left=0, top=10, child=mover),
+                    Positioned(left=10, top=30, child=progress_text),
+                ]
+            ),
+        )
+
         self._label = label
-        self._curve = curve or Curves.ease_out
-        self._controller = AnimationController(duration=1.5)
-        self._curved = CurvedAnimation(self._controller, self._curve)
-        self._x_anim = Tween(50.0, 350.0).animate(self._curved)
-        self._color_anim = ColorTween("#409eff", "#e6a23c").animate(self._curved)
+        self._controller = controller
+        self._curved = curved
+        self._x_anim = x_anim
+        self._color_anim = color_anim
+        self._body = body
+        self._mover = mover
+        self._progress_text = progress_text
         self._animating = False
 
     def mount(self):
@@ -70,7 +106,10 @@ class AnimatedBox(Column):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        # 写入组合组件属性：setter 自带 repaint / layout 失效，无需手动 request_repaint
+        self._mover.dx = self._x_anim.value
+        self._body.bg_color = _hex_color(self._color_anim.value)
+        self._progress_text.text = f"{self._label} ({self._curved.value:.2f})"
 
     def toggle(self):
         if self._animating:
@@ -87,53 +126,58 @@ class AnimatedBox(Column):
             if not window.animation_manager._is_running:
                 window.animation_manager.start()
 
-    def layout(self, constraints):
-        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        return (self.width, self.height)
-
-    def get_preferred_size(self):
-        return (450, 90)
-
-    def render(self, ctx):
-        # 局部坐标模型：paint() 已 translate 到自身位置，render 只绘制局部 (0,0)
-        x = self._x_anim.value
-        color = self._color_anim.value
-        progress = self._curved.value
-
-        c = _hex_color(color)
-        rect = Rect(x, 10, 60, 60)
-        ctx.draw_rectangle(rect, fill_color=c)
-
-        font = Font("Segoe UI", 11)
-        label_rect = Rect(10, 30, 200, 20)
-        ctx.draw_text(f"{self._label} ({progress:.2f})", label_rect, font=font, color=Color.from_rgb(80, 80, 80))
-
 
 # ═══════════════════════════════════════════════════════════
 #  Part 2: AnimationGroup 动画组
 # ═══════════════════════════════════════════════════════════
 
 
-class GroupDemo(Column):
+class GroupDemo(Container):
+    """三条进度条：动画组逐帧写入 ClipRect.reveal（揭示宽度）。
+
+    进度条本身由 Container（底色条）+ Text（标签）组合，不手写 render。
+    """
+
     def __init__(self):
-        super().__init__()
-        self._controllers = [AnimationController(duration=0.8) for _ in range(3)]
-        self._curved_list = [CurvedAnimation(ctrl, Curves.ease_out) for ctrl in self._controllers]
-        self._parallel_group = ParallelAnimationGroup(self._controllers)
-        self._seq_controllers = [
+        controllers = [AnimationController(duration=0.8) for _ in range(3)]
+        curved_list = [CurvedAnimation(ctrl, Curves.ease_out) for ctrl in controllers]
+        parallel_group = ParallelAnimationGroup(controllers)
+        seq_controllers = [
             AnimationController(duration=0.6),
             AnimationController(duration=0.6),
             AnimationController(duration=0.6),
         ]
-        self._seq_curved = [
-            CurvedAnimation(self._seq_controllers[0], Curves.ease_out),
-            CurvedAnimation(self._seq_controllers[1], Curves.ease_in),
-            CurvedAnimation(self._seq_controllers[2], Curves.ease_in_out),
+        seq_curved = [
+            CurvedAnimation(seq_controllers[0], Curves.ease_out),
+            CurvedAnimation(seq_controllers[1], Curves.ease_in),
+            CurvedAnimation(seq_controllers[2], Curves.ease_in_out),
         ]
-        self._seq_group = SequentialAnimationGroup(self._seq_controllers)
+        seq_group = SequentialAnimationGroup(seq_controllers)
+
+        mode_text = Text(text="并行 (Parallel)", font_size=11, color=Color.from_rgb(80, 80, 80))
+        clips = []
+        for label, color in (("EaseOut", "#409eff"), ("EaseIn", "#67c23a"), ("EaseInOut", "#e6a23c")):
+            bar = Container(
+                width=360,
+                height=22,
+                color=_hex_color(color),
+                child=Text(text=label, font_size=10, color=Color(255, 255, 255)),
+            )
+            clips.append(ClipRect(reveal=60 / 360, child=bar))
+
+        super().__init__(
+            width=450,
+            child=Column(children=[mode_text, *clips], spacing=8, cross_axis_align="start"),
+        )
+
+        self._controllers = controllers
+        self._curved_list = curved_list
+        self._parallel_group = parallel_group
+        self._seq_controllers = seq_controllers
+        self._seq_curved = seq_curved
+        self._seq_group = seq_group
+        self._mode_text = mode_text
+        self._clips = clips
         self._mode = "parallel"
 
     def mount(self):
@@ -161,16 +205,20 @@ class GroupDemo(Column):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        curved_list = self._curved_list if self._mode == "parallel" else self._seq_curved
+        for clip, curved in zip(self._clips, curved_list):
+            clip.reveal = (60 + 300 * curved.value) / 360
 
     def start_parallel(self):
         self._mode = "parallel"
+        self._mode_text.text = "并行 (Parallel)"
         self._seq_group.stop()
         self._parallel_group.start()
         self._ensure_running(self._parallel_group)
 
     def start_sequential(self):
         self._mode = "sequential"
+        self._mode_text.text = "顺序 (Sequential)"
         self._parallel_group.stop()
         self._seq_group.start()
         self._ensure_running(self._seq_group)
@@ -183,89 +231,107 @@ class GroupDemo(Column):
             if not window.animation_manager._is_running:
                 window.animation_manager.start()
 
-    def layout(self, constraints):
-        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        return (self.width, self.height)
-
-    def get_preferred_size(self):
-        return (450, 150)
-
-    def render(self, ctx):
-        # 局部坐标模型：paint() 已 translate 到自身位置，render 只绘制局部 (0,0)
-        colors = ["#409eff", "#67c23a", "#e6a23c"]
-        labels = ["EaseOut", "EaseIn", "EaseInOut"]
-        y_base = 10
-
-        font = Font("Segoe UI", 11)
-        mode_label = "并行 (Parallel)" if self._mode == "parallel" else "顺序 (Sequential)"
-        ctx.draw_text(mode_label, Rect(20, -5, 200, 20), font=font, color=Color.from_rgb(80, 80, 80))
-
-        curved_list = self._curved_list if self._mode == "parallel" else self._seq_curved
-        for i, curved in enumerate(curved_list):
-            progress = curved.value
-            w = int(60 + 300 * progress)
-            c = _hex_color(colors[i])
-            rect = Rect(20, y_base + i * 35, w, 22)
-            ctx.draw_rectangle(rect, fill_color=c)
-            ctx.draw_text(
-                labels[i],
-                Rect(25, y_base + i * 35 + 2, 80, 18),
-                font=Font("Segoe UI", 10),
-                color=Color.from_rgb(255, 255, 255),
-            )
-
 
 # ═══════════════════════════════════════════════════════════
 #  Part 3: TweenSequence 多段补间
 # ═══════════════════════════════════════════════════════════
 
 
-class TweenSequenceDemo(Column):
+class TweenSequenceDemo(Container):
     """
     演示 TweenSequence 的多段补间动画
 
     三段动画按权重串联：
       0→100 (权重0.3) → 100→200 (权重0.4) → 200→50 (权重0.3)
+
+    两条进度条由 Stack（底色条 + ClipRect 揭示填充 + 定位文字）组合。
     """
 
     def __init__(self):
-        super().__init__()
-        self._controller = AnimationController(duration=2.0)
-        self._curved = CurvedAnimation(self._controller, Curves.ease_in_out)
+        controller = AnimationController(duration=2.0)
+        curved = CurvedAnimation(controller, Curves.ease_in_out)
 
         # 多段 Tween 串联
-        self._sequence = TweenSequence(
+        sequence = TweenSequence(
             [
                 (Tween(0.0, 100.0), 0.3),  # 前 30%: 0→100
                 (Tween(100.0, 200.0), 0.4),  # 中 40%: 100→200
                 (Tween(200.0, 50.0), 0.3),  # 后 30%: 200→50
             ]
         )
-        self._seq_anim = self._sequence.animate(self._curved)
+        seq_anim = sequence.animate(curved)
 
         # 颜色也用多段
-        self._color_seq = TweenSequence(
+        color_seq = TweenSequence(
             [
                 (ColorTween("#409eff", "#67c23a"), 0.3),
                 (ColorTween("#67c23a", "#e6a23c"), 0.4),
                 (ColorTween("#e6a23c", "#f56c6c"), 0.3),
             ]
         )
-        self._color_anim = self._color_seq.animate(self._curved)
+        color_anim = color_seq.animate(curved)
 
         # 反向序列
-        self._flipped = FlippedTweenSequence(
+        flipped = FlippedTweenSequence(
             [
                 (Tween(0.0, 100.0), 0.3),
                 (Tween(100.0, 200.0), 0.4),
                 (Tween(200.0, 50.0), 0.3),
             ]
         )
-        self._flipped_anim = self._flipped.animate(self._curved)
+        flipped_anim = flipped.animate(curved)
 
+        forward_fill = Container(width=400, height=25, color=_hex_color(color_anim.value))
+        forward_clip = ClipRect(reveal=curved.value, child=forward_fill)
+        forward_label = Text(
+            text=f"Sequence: {seq_anim.value:.1f}  (progress: {curved.value:.2f})",
+            font_size=10,
+            color=Color.from_rgb(255, 255, 255),
+        )
+        forward_bar = Stack(
+            children=[
+                Container(width=400, height=25, color=Color.from_rgb(240, 240, 240)),
+                forward_clip,
+                Positioned(left=5, top=4, child=forward_label),
+            ]
+        )
+
+        flipped_fill = Container(width=400, height=25, color=Color.from_rgb(144, 147, 153))
+        flipped_clip = ClipRect(reveal=1.0 - curved.value, child=flipped_fill)
+        flipped_label = Text(
+            text=f"Flipped: {flipped_anim.value:.1f}  (progress: {1 - curved.value:.2f})",
+            font_size=10,
+            color=Color.from_rgb(255, 255, 255),
+        )
+        flipped_bar = Stack(
+            children=[
+                Container(width=400, height=25, color=Color.from_rgb(240, 240, 240)),
+                flipped_clip,
+                Positioned(left=5, top=4, child=flipped_label),
+            ]
+        )
+
+        legend = Text(
+            text="0→100 (30%)  →  100→200 (40%)  →  200→50 (30%)",
+            font_size=10,
+            color=Color.from_rgb(120, 120, 120),
+        )
+
+        super().__init__(
+            width=450,
+            child=Column(children=[forward_bar, flipped_bar, legend], spacing=12, cross_axis_align="start"),
+        )
+
+        self._controller = controller
+        self._curved = curved
+        self._seq_anim = seq_anim
+        self._color_anim = color_anim
+        self._flipped_anim = flipped_anim
+        self._forward_fill = forward_fill
+        self._forward_clip = forward_clip
+        self._forward_label = forward_label
+        self._flipped_clip = flipped_clip
+        self._flipped_label = flipped_label
         self._animating = False
 
     def mount(self):
@@ -285,7 +351,11 @@ class TweenSequenceDemo(Column):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        self._forward_clip.reveal = self._curved.value
+        self._flipped_clip.reveal = 1.0 - self._curved.value
+        self._forward_fill.bg_color = _hex_color(self._color_anim.value)
+        self._forward_label.text = f"Sequence: {self._seq_anim.value:.1f}  (progress: {self._curved.value:.2f})"
+        self._flipped_label.text = f"Flipped: {self._flipped_anim.value:.1f}  (progress: {1 - self._curved.value:.2f})"
 
     def toggle(self):
         if self._animating:
@@ -301,67 +371,6 @@ class TweenSequenceDemo(Column):
             window.animation_manager.register(self._controller)
             if not window.animation_manager._is_running:
                 window.animation_manager.start()
-
-    def layout(self, constraints):
-        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        return (self.width, self.height)
-
-    def get_preferred_size(self):
-        return (450, 120)
-
-    def render(self, ctx):
-        # 局部坐标模型：paint() 已 translate 到自身位置，render 只绘制局部 (0,0)
-        progress = self._curved.value
-        value = self._seq_anim.value
-        flipped_value = self._flipped_anim.value
-        color = self._color_anim.value
-
-        # 正向序列条
-        bar_x = 20
-        bar_y = 10
-        bar_w = 400
-        bar_h = 25
-
-        # 背景
-        ctx.draw_rectangle(Rect(bar_x, bar_y, bar_w, bar_h), fill_color=Color.from_rgb(240, 240, 240))
-        # 进度条
-        fill_w = int(bar_w * progress)
-        if fill_w > 0:
-            ctx.draw_rectangle(Rect(bar_x, bar_y, fill_w, bar_h), fill_color=_hex_color(color))
-
-        font = Font("Segoe UI", 10)
-        ctx.draw_text(
-            f"Sequence: {value:.1f}  (progress: {progress:.2f})",
-            Rect(bar_x + 5, bar_y + 5, 300, 18),
-            font=font,
-            color=Color.from_rgb(255, 255, 255),
-        )
-
-        # 反向序列条
-        bar_y2 = bar_y + 40
-        ctx.draw_rectangle(Rect(bar_x, bar_y2, bar_w, bar_h), fill_color=Color.from_rgb(240, 240, 240))
-        fill_w2 = int(bar_w * (1 - progress))
-        if fill_w2 > 0:
-            ctx.draw_rectangle(Rect(bar_x, bar_y2, fill_w2, bar_h), fill_color=Color.from_rgb(144, 147, 153))
-
-        ctx.draw_text(
-            f"Flipped: {flipped_value:.1f}  (progress: {1 - progress:.2f})",
-            Rect(bar_x + 5, bar_y2 + 5, 300, 18),
-            font=font,
-            color=Color.from_rgb(255, 255, 255),
-        )
-
-        # 段标注
-        label_y = bar_y + 85
-        ctx.draw_text(
-            "0→100 (30%)  →  100→200 (40%)  →  200→50 (30%)",
-            Rect(bar_x, label_y, 400, 18),
-            font=font,
-            color=Color.from_rgb(120, 120, 120),
-        )
 
 
 # ═══════════════════════════════════════════════════════════
@@ -382,8 +391,8 @@ def create_demo_window():
 
     group_demo = GroupDemo()
 
-    btn_parallel = Button(color='success', variant='solid', text="并行", on_click=lambda e: group_demo.start_parallel())
-    btn_sequential = Button(color='warning', variant='solid', text="顺序", on_click=lambda e: group_demo.start_sequential())
+    btn_parallel = Button(color="success", variant="solid", text="并行", on_click=lambda e: group_demo.start_parallel())
+    btn_sequential = Button(color="warning", variant="solid", text="顺序", on_click=lambda e: group_demo.start_sequential())
 
     seq_demo = TweenSequenceDemo()
     btn_seq = Button(

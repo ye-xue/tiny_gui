@@ -10,8 +10,8 @@ Opacity / Transform / ClipRect 静态效果包装器演示
   3. ClipRect 裁剪 - 将超出边界的内容裁剪到容器内
 """
 
-from tiny_gui.core import Color, Font, Rect, create_memo, create_signal
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.core import Color, create_memo, create_signal
+from tiny_gui.ui import Button, Column, Container, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.effects import ClipRect, Opacity, Transform
 
 
@@ -20,39 +20,22 @@ def _hex_color(hex_str: str) -> Color:
     return Color.from_rgb(int(hex_str[0:2], 16), int(hex_str[2:4], 16), int(hex_str[4:6], 16))
 
 
-class _ColorBox(Column):
-    """带颜色背景和文字标签的色块，用作效果组件的子组件。"""
-
-    def __init__(self, color, text, width=110, height=44, font_size=12):
-        super().__init__()
-        self._box_color = _hex_color(color)
-        self._box_text = text
-        self._w = width
-        self._h = height
-        self._font_size = font_size
-
-    def get_preferred_size(self):
-        return (self._w, self._h)
-
-    def render(self, ctx, bg_rect=None):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
-        ctx.draw_rectangle(Rect(0, 0, self._w, self._h), fill_color=self._box_color)
-        ctx.draw_text(
-            self._box_text,
-            Rect(6, 12, self._w - 12, 22),
-            font=Font("Segoe UI", self._font_size, weight=700),
-            color=Color.from_rgb(255, 255, 255),
-        )
-        ctx.restore()
+def _color_box(color: str, text: str, width: int = 110, height: int = 44) -> Container:
+    """带颜色背景和居中文字标签的色块，用作效果组件的子组件。"""
+    return Container(
+        width=width,
+        height=height,
+        color=_hex_color(color),
+        alignment="center",
+        child=Text(text=text, font_size=12, strong=True, color=Color.from_rgb(255, 255, 255)),
+    )
 
 
 def create_demo_window():
     # ── Opacity 动态调整状态 ──
     opacity_level, set_opacity_level = create_signal(0.5)
     opacity_label = create_memo(lambda: f"当前透明度: {opacity_level():.2f}")
-    opacity_box = Opacity(opacity=0.5, child=_ColorBox("#409eff", "Opacity"))
+    opacity_box = Opacity(opacity=0.5, child=_color_box("#409eff", "Opacity"))
 
     def adjust_opacity(delta):
         new_v = max(0.0, min(1.0, opacity_level() + delta))
@@ -62,7 +45,7 @@ def create_demo_window():
     # ── Transform 旋转状态 ──
     rotation, set_rotation = create_signal(0)
     rotation_label = create_memo(lambda: f"旋转角度: {rotation():.0f}°")
-    transform_box = Transform(rotation=0, child=_ColorBox("#67c23a", "Transform"))
+    transform_box = Transform(rotation=0, child=_color_box("#67c23a", "Transform"))
 
     def spin(delta):
         new_r = (rotation() + delta) % 360
@@ -84,13 +67,13 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Opacity(opacity=0.25, child=_ColorBox("#409eff", "0.25")),
+                    Opacity(opacity=0.25, child=_color_box("#409eff", "0.25")),
                     SizedBox(width=10),
-                    Opacity(opacity=0.5, child=_ColorBox("#409eff", "0.50")),
+                    Opacity(opacity=0.5, child=_color_box("#409eff", "0.50")),
                     SizedBox(width=10),
-                    Opacity(opacity=0.75, child=_ColorBox("#409eff", "0.75")),
+                    Opacity(opacity=0.75, child=_color_box("#409eff", "0.75")),
                     SizedBox(width=10),
-                    Opacity(opacity=1.0, child=_ColorBox("#409eff", "1.00")),
+                    Opacity(opacity=1.0, child=_color_box("#409eff", "1.00")),
                 ]
             ),
             SizedBox(height=15),
@@ -113,11 +96,11 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Transform(dx=15, dy=8, child=_ColorBox("#67c23a", "Translate")),
+                    Transform(dx=15, dy=8, child=_color_box("#67c23a", "Translate")),
                     SizedBox(width=20),
                     transform_box,
                     SizedBox(width=20),
-                    Transform(scale_x=1.3, scale_y=1.3, child=_ColorBox("#67c23a", "Scale")),
+                    Transform(scale_x=1.3, scale_y=1.3, child=_color_box("#67c23a", "Scale")),
                 ]
             ),
             SizedBox(height=15),

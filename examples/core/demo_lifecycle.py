@@ -9,7 +9,7 @@
 
 from tiny_gui.core import create_effect, create_memo, create_root, create_signal, on_cleanup, run_in_background
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import Button, Column, Row, Show, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, Container, Row, Show, SizedBox, Text, Window
 
 
 class TimerComponent(Text):
@@ -110,17 +110,36 @@ class ConnectionComponent(Text):
             print("[ConnectionComponent] 连接已断开")
 
 
-class EffectCounterComponent(Column):
+class EffectCounterComponent(Container):
     """
     响应式 + 生命周期集成组件
 
-    演示 create_effect 在 on_mount 时创建，on_unmount 时自动清理
+    演示 create_effect 在 on_mount 时创建，on_unmount 时自动清理。
+    视觉内容由 Container / Column / Text 组合，不手写 render / layout。
     """
 
     def __init__(self):
-        super().__init__()
+        effect_text = Text(text="effect 尚未运行", font_size=13, color="info")
+        super().__init__(
+            width=300,
+            height=200,
+            color=theme_manager.current_theme.bg_layout,
+            border_color=theme_manager.current_theme.border,
+            border_width=1,
+            padding=16,
+            child=Column(
+                children=[
+                    Text(text="Effect 计数器", font_size=14, strong=True),
+                    SizedBox(height=8),
+                    effect_text,
+                ],
+                spacing=0,
+                cross_axis_align="start",
+            ),
+        )
         self.count, self.set_count = create_signal(0)
         self.effect_count = 0
+        self._effect_text = effect_text
 
     def on_mount(self):
         print("[EffectCounterComponent] Mounted - 创建 effect")
@@ -133,31 +152,10 @@ class EffectCounterComponent(Column):
         self.effect_count += 1
         current_count = self.count()
         print(f"[EffectCounterComponent] Count changed to {current_count} (effect executed {self.effect_count} times)")
-
-        self.request_layout()
+        self._effect_text.text = f"effect 执行 {self.effect_count} 次（count = {current_count}）"
 
     def on_unmount(self):
         print(f"[EffectCounterComponent] Unmounting (effect was executed {self.effect_count} times)")
-
-    def get_preferred_size(self):
-        return (300, 200)
-
-    def layout(self, constraints):
-        pref_w, pref_h = self.get_preferred_size()
-        self.width, self.height = constraints.constrain(pref_w, pref_h)
-        return (self.width, self.height)
-
-    def render(self, context):
-        from tiny_gui.core import Rect
-
-        # 局部坐标模型（§18）：paint() 已统一 translate(offset_x, offset_y)，
-        # 此处直接以组件局部坐标 (0,0) 为原点绘制，不得再次平移
-        bg_color = theme_manager.current_theme.bg_layout
-        border_color = theme_manager.current_theme.border
-        rect = Rect(0, 0, self.width, self.height)
-        context.draw_rectangle(rect, fill_color=bg_color, border_color=border_color, border_width=1)
-
-        super().render(context)
 
 
 class RootScopePanel(Column):
