@@ -1148,6 +1148,9 @@ class Select(ThemeListenerMixin):
         self._clear_hovered = False
 
         # property 参数走 setter（font_size/placeholder 需在 options/value 之前，_rebuild_trigger 依赖）
+        # preferred_height 同样必须先于 options/value：build_trigger(height=effective_height) 会把高度烘进
+        # 触发框，赋值晚于它时只有 Select 自身变高、触发框仍停在 size 档位默认高度（顶部对齐、悬停重建才回正）
+        self.preferred_height = height
         self.font_size = font_size
         self.placeholder = placeholder
         self.disabled = disabled
@@ -1158,8 +1161,6 @@ class Select(ThemeListenerMixin):
         self.max_tag_count = max_tag_count
         self.color = color
         self.size = self.convert_enum(size, ComponentSize)
-        # 使用基类 preferred_height 统一尺寸管理（避免与 Component.height 实例属性冲突，§17）
-        self.preferred_height = height
         self.item_height = item_height
         self.max_visible_items = max_visible_items
         self.show_search = show_search

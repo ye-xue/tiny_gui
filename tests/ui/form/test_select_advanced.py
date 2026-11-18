@@ -262,3 +262,33 @@ class TestSelectGroupedModes:
             assert "苹果" in labels
         finally:
             runner.teardown()
+
+
+class TestSelectExplicitHeight:
+    """显式 height 必须烘进触发框（build_trigger 在构造器里按 effective_height 建）。
+
+    否则 Select 外框变高、触发框仍停在 size 档位默认高度，框内文字顶部对齐
+    （悬停 _sync_trigger 重建触发框后才回正）。
+    """
+
+    def test_trigger_height_follows_explicit_height(self):
+        select = Select(options=[{"label": "10 条/页", "value": "10"}], value="10", size="small", height=32)
+        _, runner = _mount(select)
+        try:
+            assert select.effective_height == 32
+            assert select.height == 32
+            assert select._trigger.preferred_height == 32
+            assert select._trigger.height == 32
+            assert select._trigger._children[0].height == 32
+        finally:
+            runner.teardown()
+
+    def test_trigger_content_vertically_centered(self):
+        select = Select(options=[{"label": "10 条/页", "value": "10"}], value="10", size="small", height=40)
+        _, runner = _mount(select)
+        try:
+            text = select._trigger_text
+            assert select.height == 40
+            assert text.get_absolute_position()[1] == (40 - text.height) / 2
+        finally:
+            runner.teardown()
