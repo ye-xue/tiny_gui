@@ -250,21 +250,28 @@ AnimationController.forward() → AnimationManager.register()
         2. Layout → Paint                        # PERSISTENT
         3. 有活跃动画 → _frame_scheduled=True → IWindow.schedule_repaint()
     → WindowsWindow.schedule_repaint()
-        refresh_rate = GetDeviceCaps(VREFRESH)
-        SetTimer(hwnd, TIMER_ID, 1000 // refresh_rate)
-    → WM_TIMER（最低优先级，模拟 VSync）
-        KillTimer（one-shot）→ Window.on_animation_timer()
-        → _frame_scheduled=False → invalidate_rect() → WM_PAINT
+        首选：FramePacer.request()（DWM 合成时钟）
+    节拍线程：DwmFlush()（对齐垂直同步）→ PostMessage(FRAME_PACER_MESSAGE)
+    → 窗口过程：_frame_timer_active=False → Window.on_animation_timer()
+        → _frame_scheduled=False → invalidate_rect() → UpdateWindow → WM_PAINT
 ```
 
 **关键设计原则：**
 
-- **VSync 驱动**：不立即重绘，等待下一个"VSync"（`WM_TIMER`），帧率由显示器刷新率决定。
-- **先处理输入，再渲染**：`WM_TIMER` 是 Windows 最低优先级消息。
-- **One-shot 定时器**：`WM_TIMER` 触发后立即 `KillTimer`，在 `_on_paint` 中按需重新 `SetTimer`。
-- **`_frame_scheduled` 防重复**：当前帧未完成时不重复调度（对齐 Flutter `_hasScheduledFrame`）。
+- **VSync 驱动**：不立即重绘，等待下一个垂直同步，帧率由显示器刷新率决定。
+  首选 `FramePacer`（`platform/windows/frame_pacer.py`）：守护线程用 `DwmFlush`
+  对齐 DWM 合成时钟，逐帧投递 `FRAME_PACER_MESSAGE`；帧消息是 posted message，
+  优先于 `WM_PAINT`/`WM_TIMER`，随后 `UpdateWindow` 同步出帧。
+- **绘制耗时不叠加到帧周期**：帧消息在垂直同步时刻到达，绘制只要落在刷新周期内
+  （实测 6 条通知展开 3.6~4.1ms / 60Hz 预算 16.7ms）就不掉帧；实测帧间隔稳定
+  16.5~16.8ms。
+- **回退路径**：`DwmFlush` 不可用时退回 `SetTimer` + `WM_TIMER`（最低优先级）。
+  该路径受系统时钟节拍（默认 15.6ms）量化，16ms 定时器实际在 15.6/31.2ms 跳变，
+  只作降级兜底，**不得**作为新平台的默认帧时钟。
+- **`_frame_scheduled` / `_frame_timer_active` 防重复**：当前帧未完成时不重复调度
+  （对齐 Flutter `_hasScheduledFrame`）；节拍器按「请求 → 待 vsync → 投递」状态机
+  合并重复请求，`cancel()` 可撤销尚未投递的一帧。
 - **最小化挂起帧循环**：`_suspend_frame_loop()` / `_resume_frame_loop()`；不可见窗口不持续渲染。
-- **动态帧间隔**：`GetDeviceCaps(VREFRESH)` 查询实际刷新率（0/1 回退 60Hz）。
 - **Delta 钳制**：`AnimationManager._MAX_DELTA = 1/15`（~67ms），防拖拽/挂起恢复后大跳跃。
 
 #### 8.2 定时任务与动画的边界
@@ -332,7 +339,7 @@ AnimationController.forward() → AnimationManager.register()
 - 单层渲染（D2D）/headless 不受影响：整窗重绘语义下该调用被 `_painting` 守卫吞掉，零额外开销。
 - 属性 setter 驱动的动画（`AnimatedProps` / `Collapse` 等）不受此约束：子组件 setter 已自动失效。
 - **暂停协议（白名单）**：只有"有效可见性恢复后能继续播放"的循环动画（`_LoadingBase`：有效可见性 = 自身及全部祖先可见）实现 `Animatable.is_animation_paused()`。暂停项保留在 `AnimationManager` 注册表中、不推进、不计入 `has_active_animations()`（隐藏期间帧循环空闲）；依赖 `on_end` 完成移除的退场动画（`_AnimatedOverlayBase` / Message / Notification）**不得**实现，避免暂停后永远无法完成清理。
-- 时序保证（无自激循环）：TRANSIENT 阶段 `_painting=True` → `request_repaint_from` 只 `mark_layer_dirty` + `_pending_repaint=True`，不立即 invalidate；下一帧仍由 WM_TIMER 单通道驱动。
+- 时序保证（无自激循环）：TRANSIENT 阶段 `_painting=True` → `request_repaint_from` 只 `mark_layer_dirty` + `_pending_repaint=True`，不立即 invalidate；下一帧仍由帧节拍单通道驱动（`FramePacer` 优先，`WM_TIMER` 仅回退）。
 - 淡出收尾帧：最后一帧 `visible` 已转 False，但 `paint_layers` 对「隐藏但 `should_paint_layer` 为真」的浮层组仍绘制一次——这是清空表面、避免残影的收尾帧，不能跳过。
 - 已接入：`Spin` / `SimpleLoading` / `DotLoading`、`Progress`（indeterminate）、`Message` 入场、`_AnimatedOverlayBase`（ModalMask/Modal/Drawer）、`Scrollbar` 自动隐藏淡出、`_PickerOverlay`（选择器面板淡入/淡出）。
 
@@ -369,7 +376,7 @@ AnimationController.forward() → AnimationManager.register()
 
 ```
 Windows 消息循环 → window_proc(hwnd, msg, ...)
-  → _handle_special_message()（WM_PAINT / WM_TIMER / WM_DESTROY）
+  → _handle_special_message()（WM_PAINT / FRAME_PACER_MESSAGE / WM_TIMER / WM_DESTROY）
   → _convert_message_to_event() → IRootHost.dispatch_event()
   → Window.handle_event() → 捕获(Window→目标) → 目标 → 冒泡(目标→Window)
 ```
@@ -378,14 +385,16 @@ Windows 消息循环 → window_proc(hwnd, msg, ...)
 
 | 优先级 | 消息 | 说明 |
 |:---|:---|:---|
-| 最高 | `WM_KEYDOWN` / `WM_CHAR` / `WM_MOUSEMOVE` 等 | 用户输入，先于其他消息 |
+| 最高 | `WM_KEYDOWN` / `WM_CHAR` / `WM_MOUSEMOVE` 等 | 用户输入，先于合成消息 |
+| 高 | `FRAME_PACER_MESSAGE`（posted） | VSync 帧节拍，先于 `WM_PAINT` / `WM_TIMER` |
 | 中 | `WM_PAINT` | 渲染 |
-| 最低 | `WM_TIMER` | 动画帧，所有用户事件之后 |
+| 最低 | `WM_TIMER` | 无 DWM 时的回退帧 / 通用定时器 |
 
 **特殊消息：**
 
 - `WM_PAINT` (0x000F)：直接调用 `Window._on_paint()`，必须立即处理并 `EndPaint`。
-- `WM_TIMER` (0x0113)：`KillTimer` + `on_animation_timer` → `InvalidateRect`（one-shot）。
+- `WM_TIMER` (0x0113)：通用定时器；无 DWM 时兼作帧回退（`KillTimer` + `on_animation_timer`）。
+- `FRAME_PACER_MESSAGE`（WM_APP+201）：VSync 帧节拍（`FramePacer` 投递，见 §8.1）。
 - `WM_DESTROY` (0x0002)：**必须**清理资源、释放窗口资源并发送 `WindowEvent.CLOSED`。
 
 **事件类型**：`MouseEvent`（移动/点击/滚轮）、`KeyEvent`（按下/释放）、`WindowEvent`（大小变化/关闭）、`PaintEvent`（需要重绘）。

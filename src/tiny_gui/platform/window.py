@@ -136,7 +136,10 @@ class IRootHost(ABC):
 
     @abstractmethod
     def on_animation_timer(self) -> None:
-        """动画帧定时器到达（模拟 VSync）：重置帧调度标志并请求重绘"""
+        """一帧垂直同步到达（每个 vsync 最多一次，UI 线程）
+
+        实现应复位帧调度标志并请求重绘；重复调用必须幂等。
+        """
         pass
 
     @abstractmethod
@@ -299,26 +302,29 @@ class IWindow(ABC):
 
     @abstractmethod
     def schedule_repaint(self):
-        """调度下一帧重绘（模拟Flutter的scheduleFrame机制）
+        """调度下一帧（对齐 Flutter ``scheduleFrame``）
 
-        Flutter的scheduleFrame()核心设计：
-        1. 不立即重绘，而是向系统请求下一个VSync信号
-        2. VSync到来时才执行动画+渲染
-        3. _hasScheduledFrame防止重复请求
+        **契约**（各平台后端实现必须满足）：
 
-        本实现用SetTimer模拟VSync：
-        - 根据显示器实际刷新率计算帧间隔
-        - WM_TIMER是最低优先级消息，用户事件优先处理
-        - One-shot设计：触发后KillTimer，由 UI 根组件按需重新调度
+        1. 不立即绘制：向平台请求下一个垂直同步，vsync 到达后才驱动一帧；
+        2. 每个垂直同步最多回调一次 ``IRootHost.on_animation_timer()``（UI 线程）；
+        3. 无帧请求时不得保持唤醒（空闲零 CPU，不空转）；
+        4. ``stop_animation_timer()`` 之后不得再回调。
+
+        平台映射（参考实现）：Windows 用 ``DwmFlush`` 对齐 DWM 合成时钟
+        （``platform/windows/frame_pacer.py``，不可用时回退 ``SetTimer``）；
+        macOS 可用 ``CVDisplayLink`` / ``CADisplayLink``；Linux 可用 Wayland
+        ``wl_surface.frame`` 回调或 X11 Present 的 vblank 通知；浏览器/嵌入式
+        宿主可用 ``requestAnimationFrame`` 等价机制。
         """
         pass
 
     @abstractmethod
     def stop_animation_timer(self):
-        """停止动画定时器（动画结束时调用，类似Flutter取消scheduleFrame）
+        """停止帧调度（动画结束时调用，对齐 Flutter 取消 ``scheduleFrame``）
 
-        当没有活跃动画时，应调用此方法停止定时器，
-        避免不必要的定时器消息占用资源。
+        必须撤销尚未投递的帧请求；已投递的帧由实现忽略或幂等处理，
+        此后不得再调用 ``IRootHost.on_animation_timer()``。
         """
         pass
 

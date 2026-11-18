@@ -93,6 +93,74 @@ class TestScheduleRepaintGuard:
         assert killed == [1]
 
 
+class TestFramePacerPath:
+    """DWM 合成时钟帧节拍（FramePacer）接入路径"""
+
+    class _FakePacer:
+        def __init__(self):
+            self.calls = []
+
+        def request(self):
+            self.calls.append("request")
+
+        def cancel(self):
+            self.calls.append("cancel")
+
+        def stop(self):
+            self.calls.append("stop")
+
+    def test_schedule_repaint_uses_pacer_and_coalesces(self, monkeypatch):
+        from tiny_gui.platform.windows import window as win_mod
+
+        timers = []
+        monkeypatch.setattr(win_mod.user32, "SetTimer", lambda *a: timers.append(a) or 1)
+
+        win = _make_window_stub()
+        win._frame_pacer = self._FakePacer()
+        win._frame_pacer_enabled = True
+
+        win.schedule_repaint()
+        win.schedule_repaint()
+        win.schedule_repaint()
+
+        assert win._frame_pacer.calls == ["request"]  # 防重复：只排定一帧
+        assert timers == []  # 不再走 SetTimer
+
+    def test_stop_animation_timer_cancels_pending_request(self, monkeypatch):
+        from tiny_gui.platform.windows import window as win_mod
+
+        killed = []
+        monkeypatch.setattr(win_mod.user32, "KillTimer", lambda hwnd, tid: killed.append(tid) or 1)
+
+        win = _make_window_stub()
+        win._frame_pacer = self._FakePacer()
+        win._frame_pacer_enabled = True
+        win.schedule_repaint()
+        win.stop_animation_timer()
+
+        assert win._frame_pacer.calls == ["request", "cancel"]
+        assert win._frame_timer_active is False
+
+    def test_frame_message_resets_guard_and_forces_sync_paint(self, monkeypatch):
+        from tiny_gui.platform.windows import window as win_mod
+        from tiny_gui.platform.windows.frame_pacer import FRAME_PACER_MESSAGE
+
+        invalidated = []
+        updated = []
+        monkeypatch.setattr(
+            win_mod.user32, "InvalidateRect", lambda hwnd, rect, erase: invalidated.append(hwnd) or 1
+        )
+        monkeypatch.setattr(win_mod.user32, "UpdateWindow", lambda hwnd: updated.append(hwnd) or 1)
+
+        win = _make_window_stub()
+        win._frame_timer_active = True
+        win._handle_special_message(FRAME_PACER_MESSAGE, 0, 0)
+
+        assert win._frame_timer_active is False
+        assert invalidated == [123]
+        assert updated == [123]
+
+
 class TestAsyncFrameRequests:
     def test_show_does_not_bypass_frame_scheduling(self, monkeypatch):
         from tiny_gui.platform.windows import window as win_mod

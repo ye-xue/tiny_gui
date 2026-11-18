@@ -55,6 +55,7 @@ from .coordinates import (
     wheel_delta,
 )
 from .drop_target import DropRejectTarget
+from .frame_pacer import FRAME_PACER_MESSAGE, FramePacer, vsync_available
 from .threading_support import assert_ui_thread, current_thread_id
 from .window_manager import (
     CW_USEDEFAULT,
@@ -233,6 +234,9 @@ class WindowsWindow(IWindow):
         self._owned_icon: Optional[int] = None  # HICON（仅限本窗口创建/加载的图标）
         # 帧调度守卫：已有动画帧定时器在途时重复 schedule_repaint 为 no-op
         self._frame_timer_active = False
+        # VSync 帧节拍器（惰性创建）：DWM 合成时钟对齐；不可用时回退 SetTimer
+        self._frame_pacer: Optional[FramePacer] = None
+        self._frame_pacer_enabled = vsync_available()
         self._scale_factor = 1.0
         self._title_bar_visible: Optional[bool] = True
         self._drag_regions: Optional[List[Rect]] = None  # 逻辑像素，客户区坐标
@@ -531,15 +535,23 @@ class WindowsWindow(IWindow):
         2. VSync到来时才执行动画+渲染
         3. _hasScheduledFrame防止重复请求
 
-        本实现用SetTimer模拟VSync：
-        - 根据显示器实际刷新率计算帧间隔
-        - WM_TIMER是最低优先级消息，用户事件优先处理
-        - One-shot设计：触发后KillTimer，由 UI 根组件按需重新调度
-        - `_frame_timer_active` 防重复：已有帧定时器在途时直接返回，
-          避免同 ID SetTimer 重置倒计时导致帧率不可控
+        本实现的帧时钟有两条路径：
+
+        - **首选：DWM 合成时钟**（``FramePacer`` + ``DwmFlush``）。节拍线程在
+          每个垂直同步向窗口投递 ``FRAME_PACER_MESSAGE``，帧间隔与显示器刷新率
+          一致（实测 60Hz 下 16.6ms，抖动 < 1ms），且绘制耗时不叠加到帧周期上。
+        - **回退：``SetTimer`` + ``WM_TIMER``**（无 DWM 时）。该路径受系统时钟
+          节拍（默认 15.6ms）量化，16ms 定时器实际在 15.6/31.2ms 跳变。
+
+        两条路径都用 `_frame_timer_active` 防重复：已有帧在途时直接返回。
         """
         assert_ui_thread(self, "schedule_repaint")
         if self._frame_timer_active:
+            return
+        pacer = self._ensure_frame_pacer()
+        if pacer is not None:
+            self._frame_timer_active = True
+            pacer.request()
             return
         ANIMATION_TIMER_ID = 1
         refresh_rate = self.get_monitor_refresh_rate()
@@ -547,16 +559,33 @@ class WindowsWindow(IWindow):
         if user32.SetTimer(self._hwnd, ANIMATION_TIMER_ID, frame_interval_ms, None):
             self._frame_timer_active = True
 
-    def stop_animation_timer(self):
-        """停止动画定时器（动画结束时调用，类似Flutter取消scheduleFrame）
+    def _ensure_frame_pacer(self) -> Optional[FramePacer]:
+        """惰性创建 VSync 帧节拍器；不可用时返回 None（调用方回退 SetTimer）"""
+        if not getattr(self, "_frame_pacer_enabled", False):
+            return None
+        if not self._hwnd:
+            return None
+        pacer = getattr(self, "_frame_pacer", None)
+        if pacer is None:
+            pacer = FramePacer(self._hwnd)
+            self._frame_pacer = pacer
+        return pacer
 
-        当没有活跃动画时，应调用此方法停止定时器，
-        避免不必要的定时器消息占用资源。
+    def stop_animation_timer(self):
+        """停止动画帧调度（动画结束时调用，类似Flutter取消scheduleFrame）
+
+        当没有活跃动画时，应调用此方法停止帧调度，
+        避免不必要的定时器消息/节拍请求占用资源。
         """
         assert_ui_thread(self, "stop_animation_timer")
-        ANIMATION_TIMER_ID = 1
         if not self._frame_timer_active:
             return
+        ANIMATION_TIMER_ID = 1
+        # 节拍器路径：取消未投递的请求（已投递的帧消息由窗口忽略）
+        pacer = getattr(self, "_frame_pacer", None)
+        if pacer is not None:
+            pacer.cancel()
+        # 回退路径：无定时器时 KillTimer 返回 0，属预期
         user32.KillTimer(self._hwnd, ANIMATION_TIMER_ID)
         self._frame_timer_active = False
 
@@ -1660,9 +1689,14 @@ class WindowsWindow(IWindow):
         if msg == 0x000F:
             return self._handle_wm_paint()
 
-        # ✅ WM_TIMER = 0x0113 - 定时器消息（动画帧 VSync / 通用定时器）
+        # ✅ WM_TIMER = 0x0113 - 定时器消息（通用定时器 / 无 DWM 时的帧回退）
         if msg == 0x0113:
             self._on_frame_timer(wparam)
+            return 0
+
+        # ✅ FRAME_PACER_MESSAGE - VSync 帧节拍（DWM 合成时钟，见 frame_pacer.py）
+        if msg == FRAME_PACER_MESSAGE:
+            self._on_frame_pacer_tick()
             return 0
 
         # === WM_MOUSELEAVE = 0x02A3 - 鼠标离开客户区 ===
@@ -1808,7 +1842,7 @@ class WindowsWindow(IWindow):
         return 0  # 消息已处理
 
     def _on_frame_timer(self, wparam: int) -> None:
-        """WM_TIMER：动画帧定时器（one-shot VSync）或通用定时器。
+        """WM_TIMER：通用定时器；无 DWM 时兼作动画帧回退路径
 
         WM_TIMER 是最低优先级消息，只有用户事件处理完后才触发，
         确保"先处理输入，再渲染"的 Flutter 风格行为；帧定时器触发后立即
@@ -1825,6 +1859,24 @@ class WindowsWindow(IWindow):
                 user32.InvalidateRect(self._hwnd, None, False)
         elif root:
             root.on_timer(wparam)
+
+    def _on_frame_pacer_tick(self) -> None:
+        """FRAME_PACER_MESSAGE：VSync 帧消息（节拍线程投递，UI 线程处理）
+
+        语义与 WM_TIMER 帧路径一致（复位帧守卫 + 请求重绘），区别有两点：
+
+        - 投递时刻由 DWM 合成时钟对齐显示器垂直同步，帧间隔稳定；
+        - 用 ``UpdateWindow`` 同步出帧：帧消息是 posted message（优先于
+          WM_PAINT/WM_TIMER），立即绘制可避免本帧被后续输入消息挤后。
+        """
+        self._frame_timer_active = False
+        root = self._root_component
+        if root:
+            root.on_animation_timer()
+        else:
+            user32.InvalidateRect(self._hwnd, None, False)
+        if self._hwnd:
+            user32.UpdateWindow(self._hwnd)
 
     def _on_ime_message(self, msg: int, wparam: int) -> Tuple[bool, Optional[int]]:
         """IME 窗口定位消息的同步处理。
@@ -1890,6 +1942,10 @@ class WindowsWindow(IWindow):
     def _cleanup_after_destroy(self) -> None:
         """WM_DESTROY 的窗口级清理（释放原生资源、状态标量、路由注册；幂等）。"""
         self._release_window_resources()
+        pacer = getattr(self, "_frame_pacer", None)
+        if pacer is not None:
+            pacer.stop()
+            self._frame_pacer = None
         self._frame_timer_active = False
         self._drag_regions = None
         self._file_drop_enabled = False

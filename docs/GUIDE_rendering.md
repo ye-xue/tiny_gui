@@ -91,7 +91,7 @@ Window._on_paint(hwnd) → WindowRenderPipeline.on_paint(hwnd)
 - 组件级入口先经 `WindowRenderPipeline.layer_dirty_reports()` 把组件归因到视觉组，
   再调用 `renderer.mark_layer_dirty()`；单层渲染器不实现 `mark_layer_dirty`，跳过。
 
-### 2.2 动画通道（帧定时器）
+### 2.2 动画通道（帧节拍）
 
 ```
 AnimationController.forward() / AnimationManager.register(animatable)
@@ -102,25 +102,34 @@ WindowRenderPipeline.on_paint 末尾：has_active_animations 且未挂起
     ↓
 _frame_scheduled = True → IWindow.schedule_repaint()（WindowsWindow.schedule_repaint()）
     ↓
-SetTimer(hwnd, ANIMATION_TIMER_ID, frame_interval_ms)   ← 用 WM_TIMER 模拟 VSync
+FramePacer.request()（首选）
     ↓
-WM_TIMER 到达（最低优先级消息）
+节拍线程：DwmFlush()（对齐显示器垂直同步）
     ↓
-KillTimer（one-shot）→ _frame_timer_active = False → Window.on_animation_timer()
+PostMessage(hwnd, FRAME_PACER_MESSAGE)（posted message，优先于 WM_PAINT/WM_TIMER）
     ↓
-_frame_scheduled = False → invalidate_rect() → WM_PAINT
+_frame_timer_active = False → Window.on_animation_timer()
+    ↓
+_frame_scheduled = False → invalidate_rect() → UpdateWindow → WM_PAINT
 ```
 
 关键点：
 
-- `schedule_repaint()` **无 hwnd 参数**，是 `IWindow` 的每窗口方法；帧间隔由
-  `WindowsWindow.get_monitor_refresh_rate()` 查询 `GetDeviceCaps(VREFRESH)` 得到，
-  `frame_interval_ms = max(1000 // refresh_rate, 1)`（0/1 回退 60Hz）。
+- `schedule_repaint()` **无 hwnd 参数**，是 `IWindow` 的每窗口方法。
+- **首选 `FramePacer`**（`platform/windows/frame_pacer.py`）：守护线程用 `DwmFlush`
+  对齐 DWM 合成时钟，每个垂直同步投递一条 `FRAME_PACER_MESSAGE`；窗口过程在该消息
+  里复位守卫、请求重绘并 `UpdateWindow` 同步出帧。帧间隔与刷新率一致（实测 60Hz
+  下 16.5~16.8ms），**绘制耗时不再叠加到帧周期**（只要落在刷新周期内）。
+  线程空闲时阻塞在条件变量上，零 CPU；窗口销毁时 `stop()`。
+- **回退路径**：`DwmFlush` 不可用时退回 `SetTimer` + `WM_TIMER`：帧间隔由
+  `GetDeviceCaps(VREFRESH)` 计算（0/1 回退 60Hz）。该路径受系统时钟节拍
+  （默认 15.6ms）量化，16ms 定时器实际在 15.6/31.2ms 跳变，只作降级兜底。
 - `WindowsWindow.schedule_repaint()` 内部用 `_frame_timer_active` 防重复：
-  已有帧定时器在途时直接返回，避免同 ID `SetTimer` 重置倒计时导致帧率不可控。
+  已有帧在途时直接返回；节拍器按「请求 → 待 vsync → 投递」状态机合并重复请求，
+  `cancel()` 可撤销尚未投递的一帧（动画结束/最小化）。
 - `Window._frame_scheduled` 是窗口级防重入标志（对齐 Flutter `_hasScheduledFrame`）；
-  `WM_TIMER` 到达后由 `Window.on_animation_timer()` 复位并请求重绘。
-- 没有活跃动画时 `on_paint` 调用 `IWindow.stop_animation_timer()` 停止定时器。
+  帧消息到达后由 `Window.on_animation_timer()` 复位并请求重绘。
+- 没有活跃动画时 `on_paint` 调用 `IWindow.stop_animation_timer()` 停止帧调度。
 - 最小化时 `WindowRenderPipeline.suspend_frame_loop()` 停止帧循环，恢复/最大化时
   `resume_frame_loop()` 在仍有活跃动画且无在途帧时重新调度。
 
