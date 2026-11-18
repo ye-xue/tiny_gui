@@ -102,12 +102,12 @@ class Calendar(ThemeListenerMixin):
 
         nav_color = t.text_secondary
         self._nav_super_prev, self._nav_super_prev_icon = self._make_nav_button(
-            DoubleLeft, self._prev_decade, nav_color
+            DoubleLeft, self._super_prev, nav_color
         )
         self._nav_prev, self._nav_prev_icon = self._make_nav_button(Left, self._prev_month, nav_color)
         self._nav_next, self._nav_next_icon = self._make_nav_button(Right, self._next_month, nav_color)
         self._nav_super_next, self._nav_super_next_icon = self._make_nav_button(
-            DoubleRight, self._next_decade, nav_color
+            DoubleRight, self._super_next, nav_color
         )
         for button in (self._nav_super_prev, self._nav_prev, self._nav_next, self._nav_super_next):
             self.add_child(button)
@@ -448,6 +448,19 @@ class Calendar(ThemeListenerMixin):
 
     def _next_year(self, event=None):
         self.set_view(self._view_year + 1, self._view_month)
+
+    def _super_prev(self, event=None):
+        """双箭头：日期视图上一年，年视图上一个十年（对齐 antd super prev）。"""
+        if self._view_mode == "year":
+            self._prev_decade()
+        else:
+            self._prev_year()
+
+    def _super_next(self, event=None):
+        if self._view_mode == "year":
+            self._next_decade()
+        else:
+            self._next_year()
 
     def _prev_month(self, event=None):
         if self._view_mode == "month":

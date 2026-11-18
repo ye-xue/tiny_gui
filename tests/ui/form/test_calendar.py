@@ -15,6 +15,11 @@ def _cell_center(calendar: Calendar, target: date):
     return int(ax + cell.width / 2), int(ay + cell.height / 2)
 
 
+def _button_center(button):
+    ax, ay = button.get_absolute_position()
+    return int(ax + button.width / 2), int(ay + button.height / 2)
+
+
 def test_calendar_exports():
     from tiny_gui.ui import form
 
@@ -149,3 +154,39 @@ def test_month_and_year_views_switch(headless_runner):
     runner.pump_frame()
     assert calendar.view_mode == "date"
     assert calendar.view_year == 2027
+
+
+def test_super_nav_buttons_step_year_in_date_view(headless_runner):
+    calendar = Calendar(value=date(2024, 6, 15))
+    window = Window(title="T", width=400, height=400, child=calendar)
+    runner = headless_runner(window)
+    runner.pump_frame()
+
+    runner.click(*_button_center(calendar._nav_super_next))
+    runner.pump_frame()
+    assert (calendar.view_year, calendar.view_month) == (2025, 6)
+    assert calendar.value == date(2024, 6, 15)
+
+    runner.click(*_button_center(calendar._nav_super_prev))
+    runner.pump_frame()
+    assert (calendar.view_year, calendar.view_month) == (2024, 6)
+
+
+def test_super_nav_buttons_step_decade_in_year_view(headless_runner):
+    calendar = Calendar(value=date(2024, 6, 15))
+    window = Window(title="T", width=400, height=400, child=calendar)
+    runner = headless_runner(window)
+    runner.pump_frame()
+
+    calendar.set_view_mode("year")
+    runner.pump_frame()
+    assert calendar._year_start == 2020
+
+    runner.click(*_button_center(calendar._nav_super_next))
+    runner.pump_frame()
+    assert calendar._year_start == 2030
+    assert calendar._year_texts[0].text == "2030"
+
+    runner.click(*_button_center(calendar._nav_super_prev))
+    runner.pump_frame()
+    assert calendar._year_start == 2020
