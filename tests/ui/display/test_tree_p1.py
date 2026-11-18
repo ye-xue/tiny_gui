@@ -3,7 +3,7 @@
 import time
 
 from tiny_gui.platform.headless import HeadlessRunner
-from tiny_gui.ui import Tree, TreeNode, Window
+from tiny_gui.ui import InputVariant, Tree, TreeNode, Window
 
 
 def _nodes():
@@ -94,6 +94,22 @@ class TestTreeSearch:
             assert tree._search_input.parent is tree
             ctx = runner.pump_frame()
             assert "搜索" in ctx.texts()
+        finally:
+            runner.teardown()
+
+    def test_search_bar_spans_full_row_width(self):
+        """回归：搜索栏曾预留 scrollbar_width，右缘比行底色内缩 8px；且不应自带边框。"""
+        tree = Tree(tree_data=_nodes(), show_search=True, selected_keys=["fruit"])
+        _, runner = _mount(tree)
+        try:
+            ctx = runner.pump_frame()
+            search_input = tree._search_input
+            assert search_input.variant == InputVariant.BORDERLESS
+            assert search_input.offset_x == 0
+            assert search_input.width == tree.width
+            row_rects = [r for r in ctx.rects() if abs(r.height - tree.effective_row_height) < 0.01]
+            assert row_rects, "选中行应有底色矩形"
+            assert all(r.width == search_input.width for r in row_rects)
         finally:
             runner.teardown()
 

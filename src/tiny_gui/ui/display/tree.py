@@ -371,11 +371,14 @@ class Tree(Component):
             return
         from ..form.input import Input
 
+        # borderless：搜索栏是面板内的一行，不加独立边框（与 Select 下拉搜索一致），
+        # 避免框线与行底色右缘对不齐
         self._search_input = Input(
             value=self._search_value,
             placeholder="搜索",
             size="small",
             height=28,
+            variant="borderless",
             allow_clear=True,
             on_change=lambda text: setattr(self, "search_value", text),
         )
@@ -605,9 +608,11 @@ class Tree(Component):
         search_h = self._search_bar_height()
         self._search_height = search_h
         if self._search_input is not None:
-            search_w = max(0.0, self.width - scrollbar_width)
-            self._search_input.layout(BoxConstraints.tight(search_w, 28.0))
-            self._search_input.set_bounds_internal(0, 4, search_w, 28)
+            # 与行同宽：行底色/命中区都按 self.width 计算，若这里预留 scrollbar_width，
+            # 搜索栏右缘会比行底色内缩 8px（视觉错位）。滚动条自 search_h 起绘制，
+            # 不会压住搜索栏，故无需为其让位。
+            self._search_input.layout(BoxConstraints.tight(self.width, 28.0))
+            self._search_input.set_bounds_internal(0, 4, self.width, 28)
 
         total_height = len(self._visible_nodes()) * self.effective_row_height
         viewport_height = max(0.0, self.height - search_h)
