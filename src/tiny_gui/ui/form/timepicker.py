@@ -350,7 +350,7 @@ class TimePicker(_TimePickerBase):
         if self._on_change is not None:
             self._on_change(self.value)
 
-    def _footer_now(self):
+    def _footer_now(self, event=None):
         now = datetime.now().time()
         self._draft_time = now
         if self._time_panel is not None:

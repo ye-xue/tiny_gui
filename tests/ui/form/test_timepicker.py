@@ -288,6 +288,29 @@ class TestTimePickerPanel:
         picker._footer_now()
         assert picker.value.startswith(datetime.now().strftime("%H:%M"))
 
+    def test_footer_now_link_click_updates_value(self, headless_runner):
+        """回归：footer 链接经 on_click(event) 派发，处理函数必须接收 event 参数。"""
+        picker, _, runner = self._open(headless_runner, value="01:02:03")
+        _settle_open(runner, picker)
+        link = picker._panel._children[0].footer._children[1]._children[0]._children[0]
+        x, y = link.get_absolute_position()
+        runner.click(int(x + link.width / 2), int(y + link.height / 2))
+        runner.pump_frame()
+        assert picker.value.startswith(datetime.now().strftime("%H:%M"))
+
+    def test_footer_now_link_click_need_confirm_writes_draft(self, headless_runner):
+        """回归：need_confirm 下点击“此刻”只写草稿、面板保持打开。"""
+        picker, _, runner = self._open(headless_runner, value="01:02:03", need_confirm=True)
+        _settle_open(runner, picker)
+        link = picker._panel._children[0].footer._children[1]._children[0]._children[0]
+        x, y = link.get_absolute_position()
+        runner.click(int(x + link.width / 2), int(y + link.height / 2))
+        runner.pump_frame()
+        assert picker.panel_visible is True
+        assert picker._selected_time == dt_time(1, 2, 3)
+        picker._on_footer_ok()
+        assert picker._selected_time.hour == datetime.now().hour
+
     def test_panel_fades_out_before_release(self, headless_runner):
         picker, _, runner = self._open(headless_runner, value="08:00:30")
         _settle_open(runner, picker)

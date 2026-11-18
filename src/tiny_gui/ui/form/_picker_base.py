@@ -807,10 +807,10 @@ class _BasePicker(ThemeListenerMixin):
     def _confirm_panel(self):
         """点击“确定”：提交面板草稿（need_confirm 子类覆盖）。"""
 
-    def _footer_now(self):
+    def _footer_now(self, event=None):
         """点击 footer “此刻”（子类覆盖）。"""
 
-    def _footer_today(self):
+    def _footer_today(self, event=None):
         """点击 footer “今天”（子类覆盖）。"""
 
     def _handle_outside_press(self, x: float, y: float):
