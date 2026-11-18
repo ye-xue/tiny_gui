@@ -7,7 +7,9 @@
 - 点击外部关闭并消费该次点击（菜单是模态式临时浮层）；
 - 默认打开时接管焦点，↑ / ↓ / Enter / Esc 直接作用于菜单，关闭后焦点归还；
   ``take_focus=False`` 时保持调用方焦点（文本菜单保留选区），键盘走宿主捕获阶段；
-- 支持 ``MenuItem.children`` 级联子菜单（鼠标悬停 / 点击 / → 展开，← 收起）。
+- 支持 ``MenuItem.children`` 级联子菜单（鼠标悬停 / 点击 / → 展开，← 收起）；
+  面板 hover / leave 协调与 ``Menu`` 一致：移入子面板保留父行高亮，鼠标移出
+  全部面板后延迟关闭整个菜单（antd Dropdown 语义）。
 
 组件本身即根菜单面板；创建 / 销毁 / 替换由 ``ContextMenuService`` 统一管理。
 """
@@ -151,12 +153,38 @@ class ContextMenu(MenuPanel):
 
     def menu_on_panel_hover(self, panel: MenuPanel, item: Optional[MenuItem]) -> None:
         controller = self._overlay
-        if controller is not None and controller.sync_subpanels(panel, item):
+        if controller is None:
+            return
+        # 与 Menu 一致：hover 进入面板即取消"移出后延迟关闭"
+        controller.cancel_auto_close()
+        if controller.sync_subpanels(panel, item):
             self.request_repaint()
 
     def menu_on_panel_leave(self, panel: MenuPanel, x: float, y: float) -> None:
-        # 原生右键菜单：鼠标移出面板不自动关闭
-        pass
+        """面板 mouseleave：与 Menu 的面板协调语义一致。
+
+        - 移入本面板展开的子面板：父行保持高亮；
+        - 移入其他面板：清除本面板 hover，由目标面板接管；
+        - 移出全部面板：清除所有面板 hover 后延迟关闭整个菜单（antd 语义）。
+        """
+        controller = self._overlay
+        if controller is None:
+            return
+        level = controller.level_of(panel)
+        if level >= 0 and controller.point_in_panels(x, y, min_level=level + 1):
+            return
+        if controller.point_in_panels(x, y):
+            self._clear_panel_hover(panel)
+            return
+        for entry in controller.panels:
+            self._clear_panel_hover(entry)
+        controller.schedule_auto_close()
+
+    @staticmethod
+    def _clear_panel_hover(panel: MenuPanel) -> None:
+        if panel.hovered_index != -1:
+            panel.hovered_index = -1
+            panel.request_repaint()
 
     def menu_select_leaf(self, key: str, event=None) -> None:
         self._select_leaf(key, event)
@@ -290,6 +318,7 @@ class ContextMenu(MenuPanel):
             focus_manager.request_focus(previous)
 
     def _on_show(self):
+        super()._on_show()
         self._closed = False
         if self._overlay is not None and not self._overlay.panels:
             self._overlay.attach_root_panel(self)

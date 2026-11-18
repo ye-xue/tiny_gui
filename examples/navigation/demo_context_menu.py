@@ -56,7 +56,9 @@ ITEM_LABELS = {
 def create_demo_window():
     last_selected, set_last_selected = create_signal("（尚未选择）")
 
-    def on_select(key: str):
+    def on_select(info: dict):
+        # on_select 接收 info（key / selected_keys / key_path / event）
+        key = info["key"]
         set_last_selected(ITEM_LABELS.get(key, key))
         print(f"[ContextMenu] 选中: {key}")
 
@@ -93,6 +95,7 @@ def create_demo_window():
                 Text(text="在这个区域内点击右键", font_size=18, strong=True),
                 Text(text="菜单以鼠标位置为锚点；靠近窗口边缘会自动翻转 / 夹取", color="info", font_size=12),
                 Text(text="点击外部 / 滚轮 / Esc 关闭；↑ ↓ 选择，→ 展开子菜单", color="info", font_size=12),
+                Text(text="鼠标移出菜单后延迟关闭（与 Menu / antd Dropdown 一致）", color="info", font_size=12),
             ],
         ),
     )
@@ -139,6 +142,7 @@ if __name__ == "__main__":
     print("  2. 按钮下方 / 窗口右下角打开：边缘自动翻转与夹取")
     print("  3. 菜单项：图标 / 禁用项 / 分割线 / 级联子菜单")
     print("  4. 关闭与键盘：外点 / 滚轮 / Esc 关闭，↑ ↓ 选择，→ 展开子菜单")
+    print("  5. 展示：阴影圆角弹层 / hover 灰底、子菜单缩放淡入，鼠标移出后延迟关闭")
     print()
     print("=" * 70)
     print()

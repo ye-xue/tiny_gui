@@ -1,7 +1,10 @@
 """统一右键菜单（window.context_menu）行为测试。"""
 
 from tiny_gui.core.events import EventType
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Column, ContextMenu, Window
+from tiny_gui.ui.navigation._menu_items import POPUP_GAP
+from tiny_gui.ui.navigation._menu_panel import _AUTO_CLOSE_DELAY_MS
 from tiny_gui.ui.navigation.menu import MenuItem
 
 ITEMS = [
@@ -58,6 +61,89 @@ class TestContextMenuGeometry:
 
         assert py == 40
         assert px + menu.width == 400 - 4
+
+
+class TestContextMenuPresentation:
+    """antd 展示对齐：弹层样式 / 项状态配色 / 显隐过渡 / 级联定位。"""
+
+    def test_panel_uses_elevated_shadow_without_border(self, headless_runner):
+        """面板 = colorBgElevated + boxShadowSecondary + borderRadiusLG，无边框。"""
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner)
+
+        ctx = runner.pump_frame()
+        assert [c for c in ctx.calls if c["method"] == "draw_shadow"]
+        panels = [
+            c
+            for c in ctx.calls
+            if c["method"] == "draw_rectangle" and c["rect"].width == menu.width and c["rect"].height == menu.height
+        ]
+        assert panels and panels[0]["border"] is None
+        assert panels[0]["radius"] == theme_manager.current_theme.border_radius_lg
+
+    def test_hover_keeps_label_color(self, headless_runner):
+        """antd 语义：hover 只换背景，文字仍为 colorText（primary 仅用于选中项）。"""
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner)
+        px, py = menu.get_absolute_position()
+
+        runner.move_mouse(int(px + 10), int(py + 16))
+        ctx = runner.pump_frame()
+
+        labels = [c for c in ctx.calls if c["method"] == "draw_text" and c["text"] == "复制"]
+        assert labels and labels[0]["color"] == theme_manager.current_theme.text
+
+    def test_submenu_gap_and_row_alignment(self, headless_runner):
+        """级联面板 4px 间距（antd popupOffset）并与父项行顶部对齐。"""
+        parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child")])
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=[parent, MenuItem("other", "Other")])
+        px, py = menu.get_absolute_position()
+
+        runner.move_mouse(int(px + 10), int(py + 16))
+        runner.pump_frame()
+        sub = menu._overlay.deepest_panel
+        assert sub is not None and sub is not menu
+
+        sx, sy = sub.get_absolute_position()
+        assert sx == px + menu.width + POPUP_GAP
+        assert sy == py + menu.row_top(0)
+
+    def test_submenu_fades_in_and_out(self, headless_runner):
+        """子面板入场从 0 推进；收起先进入 closing，动画结束后才出层。"""
+        parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child")])
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=[parent, MenuItem("other", "Other")])
+        px, py = menu.get_absolute_position()
+
+        runner.move_mouse(int(px + 10), int(py + 16))
+        sub = menu._overlay.deepest_panel
+        assert sub is not None and sub is not menu
+        assert sub._anim_ctrl.is_animation_active() is True
+
+        # 模拟入场结束（进度 1）
+        sub._anim_ctrl._elapsed = sub._anim_ctrl._duration
+        sub._anim_ctrl._completed = True
+        sub._anim_ctrl._active = False
+        sub._anim_ctrl._notify_listeners()
+        assert sub._anim_tween.value == 1.0
+
+        # 悬停另一个根项：子面板先进入收起动画，尚未出层
+        runner.move_mouse(int(px + 10), int(py + 48))
+        assert sub.is_closing is True
+        assert getattr(sub, "_overlay_disposed", False) is False
+        assert sub.find_component_at(0, 0) is None  # 收起期间不可交互
+
+        # 收起动画结束 → 出层
+        sub._anim_ctrl._elapsed = 0.0
+        sub._anim_ctrl._completed = True
+        sub._anim_ctrl._active = False
+        sub._anim_ctrl._notify_listeners()
+        assert getattr(sub, "_overlay_disposed", False) is True
 
 
 class TestContextMenuInteraction:
@@ -238,6 +324,176 @@ class TestContextMenuLifecycle:
 
         assert selected == ["child"]
         assert menu.visible is False
+
+    def test_hover_into_submenu_keeps_it_open(self, headless_runner):
+        """子面板内的 MOUSE_MOVE 冒泡回父面板时不得收起子菜单。"""
+        selected = []
+        parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child"), MenuItem("child2", "Child2")])
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=[parent, MenuItem("other", "Other")], on_select=selected.append)
+
+        px, py = menu.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 16))
+        runner.pump_frame()
+        sub = menu._overlay.deepest_panel
+        assert sub is not None and sub is not menu
+
+        sx, sy = sub.get_absolute_position()
+        # 跨过面板间隙进入子菜单（冒泡路径触发点）
+        runner.move_mouse(int(sx), int(sy + 16))
+        runner.pump_frame()
+        assert menu._overlay.deepest_panel is sub
+        assert menu.hovered_index == 0
+
+        # 子菜单内切换 hover 不收起自身
+        runner.move_mouse(int(sx + 10), int(sy + 40))
+        runner.pump_frame()
+        assert menu._overlay.deepest_panel is sub
+        assert sub.hovered_index == 1
+
+        runner.click(int(sx + 10), int(sy + 40))
+
+        assert selected == ["child2"]
+        assert menu.visible is False
+
+    def test_hover_same_parent_item_keeps_submenu_instance(self, headless_runner):
+        """同一父项内连续移动鼠标：子面板实例保持（antd 不重建、不重播入场动画）。"""
+        parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child")])
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=[parent, MenuItem("other", "Other")])
+
+        px, py = menu.get_absolute_position()
+        row_y = int(py + 16)
+        runner.move_mouse(int(px + 10), row_y)
+        runner.pump_frame()
+        sub = menu._overlay.deepest_panel
+        assert sub is not None and sub is not menu
+        progress = sub._anim_tween.value
+
+        for dx in (12, 20, 30, 60, menu.width - 4):
+            runner.move_mouse(int(px + dx), row_y)
+            runner.pump_frame()
+            assert menu._overlay.deepest_panel is sub
+            assert sub.is_closing is False
+            assert getattr(sub, "_overlay_disposed", False) is False
+
+        assert sub._anim_tween.value >= progress
+
+    def test_hover_other_parent_item_switches_submenu(self, headless_runner):
+        """悬停另一个父项：直接切换为该父项的子面板（旧的进入收起动画）。"""
+        first = MenuItem("first", "First", children=[MenuItem("a1", "A1")])
+        second = MenuItem("second", "Second", children=[MenuItem("b1", "B1")])
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=[first, second])
+
+        px, py = menu.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 16))
+        sub_a = menu._overlay.deepest_panel
+        assert sub_a is not None and sub_a.parent_item is first
+
+        # 模拟第一个子面板入场结束，切换时才能观察到收起动画
+        sub_a._anim_ctrl._elapsed = sub_a._anim_ctrl._duration
+        sub_a._anim_ctrl._completed = True
+        sub_a._anim_ctrl._active = False
+        sub_a._anim_ctrl._notify_listeners()
+
+        runner.move_mouse(int(px + 10), int(py + 48))
+        sub_b = menu._overlay.deepest_panel
+
+        assert sub_b is not sub_a and sub_b.parent_item is second
+        assert sub_a.is_closing is True
+        assert menu._overlay.panels == (menu, sub_b)
+
+    def test_hover_other_root_item_closes_submenu(self, headless_runner):
+        """回到根面板 hover 叶子项时，级联子菜单正常收起。"""
+        parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child")])
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=[parent, MenuItem("other", "Other")])
+
+        px, py = menu.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 16))
+        runner.pump_frame()
+        assert menu._overlay.deepest_panel is not menu
+
+        runner.move_mouse(int(px + 10), int(py + 48))
+        runner.pump_frame()
+
+        assert menu._overlay.deepest_panel is menu
+        assert menu.hovered_index == 1
+
+    def test_leave_all_panels_clears_hover_and_schedules_close(self, headless_runner, monkeypatch):
+        """移出全部面板：清高亮后延迟关闭整个菜单（对齐 Menu / antd）。"""
+        parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child")])
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=[parent, MenuItem("other", "Other")])
+
+        px, py = menu.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 16))
+        runner.pump_frame()
+        sub = menu._overlay.deepest_panel
+        assert sub is not None and sub is not menu
+
+        scheduled = {}
+
+        def fake_set_timer(callback, interval_ms, priority=None):
+            scheduled["callback"] = callback
+            scheduled["interval"] = interval_ms
+            return 999
+
+        monkeypatch.setattr(window.timer_manager, "set_timer", fake_set_timer)
+        monkeypatch.setattr(window.timer_manager, "kill_timer", lambda timer_id: None)
+
+        sx, sy = sub.get_absolute_position()
+        runner.move_mouse(int(sx + 10), int(sy + 16))
+        runner.pump_frame()
+        # 从子面板移出到窗口空白（既不经过根面板，也不在子面板内）
+        runner.move_mouse(390, 250)
+        runner.pump_frame()
+
+        assert menu.visible is True  # 延迟关闭前仍可见
+        assert menu.hovered_index == -1  # 不残留父行高亮
+        assert sub.hovered_index == -1
+        assert scheduled["interval"] == _AUTO_CLOSE_DELAY_MS
+        assert menu._overlay._auto_close_timer_id == 999
+
+        scheduled["callback"]()
+
+        assert menu.visible is False
+        assert menu._overlay.panels == ()
+
+    def test_reenter_panel_cancels_pending_close(self, headless_runner, monkeypatch):
+        """移出后重新悬停面板：延迟关闭被取消（面板间隙穿越不闪烁）。"""
+        parent = MenuItem("parent", "Parent", children=[MenuItem("child", "Child")])
+        window = Window(title="T", width=400, height=300)
+        runner = headless_runner(window)
+        _handle, menu = _show(window, runner, items=[parent, MenuItem("other", "Other")])
+
+        monkeypatch.setattr(window.timer_manager, "set_timer", lambda callback, interval_ms, priority=None: 999)
+        killed = []
+        monkeypatch.setattr(window.timer_manager, "kill_timer", killed.append)
+
+        px, py = menu.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 16))
+        runner.pump_frame()
+        sub = menu._overlay.deepest_panel
+
+        # 穿过面板间隙：先离开面板（调度关闭），再进入子面板（取消失效）
+        runner.move_mouse(int(px + menu.width + 1), int(py + 16))
+        runner.pump_frame()
+        assert menu._overlay._auto_close_timer_id == 999
+
+        sx, sy = sub.get_absolute_position()
+        runner.move_mouse(int(sx + 10), int(sy + 16))
+        runner.pump_frame()
+
+        assert menu._overlay._auto_close_timer_id is None
+        assert killed == [999]
+        assert menu._overlay.panels == (menu, sub)
 
     def test_keyboard_opens_submenu_and_selects(self, headless_runner):
         selected = []

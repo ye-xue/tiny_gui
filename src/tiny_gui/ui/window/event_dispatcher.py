@@ -25,6 +25,12 @@ from ...core.events import Event, EventType, MouseEvent, MouseInputEvent
 from ...core.logger import logger
 
 
+def handler_name(callback) -> str:
+    """回调可读名（用于错误日志定位回调本身；闭包/绑定方法取 ``__qualname__``）。"""
+    name = getattr(callback, "__qualname__", None) or getattr(callback, "__name__", None)
+    return str(name) if name else type(callback).__name__
+
+
 class EventDispatcher:
     """三阶段事件流分发器（有状态：记录悬停路径）"""
 
@@ -53,7 +59,13 @@ class EventDispatcher:
                     try:
                         cb(event)
                     except Exception as e:
-                        logger.error("Error in target handler for %s: %s", type(target).__name__, e)
+                        logger.error(
+                            "Error in target handler for %s (%s): %s",
+                            type(target).__name__,
+                            handler_name(cb),
+                            e,
+                            exc_info=True,
+                        )
 
         if bubble and not event.is_stopped:
             self._dispatch_bubbling(event, target)
@@ -84,7 +96,13 @@ class EventDispatcher:
                     try:
                         cb(event)
                     except Exception as e:
-                        logger.error("Error in capture handler for %s: %s", type(component).__name__, e)
+                        logger.error(
+                            "Error in capture handler for %s (%s): %s",
+                            type(component).__name__,
+                            handler_name(cb),
+                            e,
+                            exc_info=True,
+                        )
 
     def _dispatch_bubbling(self, event, target) -> None:
         """冒泡阶段：从目标向上传播回根（on() 回调）
@@ -105,7 +123,13 @@ class EventDispatcher:
                     try:
                         cb(event)
                     except Exception as e:
-                        logger.error("Error in bubble handler for %s: %s", type(current).__name__, e)
+                        logger.error(
+                            "Error in bubble handler for %s (%s): %s",
+                            type(current).__name__,
+                            handler_name(cb),
+                            e,
+                            exc_info=True,
+                        )
 
             current = current.logical_parent
 
@@ -119,7 +143,13 @@ class EventDispatcher:
                     try:
                         cb(event)
                     except Exception as e:
-                        logger.error("Error in key handler for %s: %s", type(component).__name__, e)
+                        logger.error(
+                            "Error in key handler for %s (%s): %s",
+                            type(component).__name__,
+                            handler_name(cb),
+                            e,
+                            exc_info=True,
+                        )
                 if getattr(event, "is_stopped", False):
                     return True
 

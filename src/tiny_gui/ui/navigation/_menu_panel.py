@@ -5,9 +5,10 @@
 ``MenuPanelHost`` 协议提供行高、宽度、选中态与生命周期钩子。
 """
 
-from typing import TYPE_CHECKING, List, Optional, Protocol, Tuple
+from typing import TYPE_CHECKING, Callable, List, Optional, Protocol, Tuple
 
 from ...core import Font, Rect
+from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
@@ -74,6 +75,11 @@ class MenuPanel(OverlayComponent):
     # 由 MenuPanelController 显式 adopt/release，不使用默认层
     default_layer: Optional[str] = None
 
+    # 显隐过渡：antd zoom-big-fast（0.1s 缩放 + 淡入淡出）
+    FADE_DURATION = 0.1
+    # 缩放入场起点：缩放原点为面板左上角（贴锚点/父项行生长，antd 语义）
+    ENTER_SCALE = 0.85
+
     def __init__(
         self,
         host: MenuPanelHost,
@@ -94,10 +100,96 @@ class MenuPanel(OverlayComponent):
         self.overlay_dismiss_on_outside_click = dismiss_on_outside_click
         # 由 adopt(show=True) 的可见性切换驱动显示（与 ContextMenu 一致）
         self._visible = False
+
+        # 显隐动画（进度 0→1）：初始置为已完成，避免首帧误触发
+        self._closing = False
+        self._close_done: Optional[Callable[[], None]] = None
+        self._anim_ctrl = AnimationController(duration=self.FADE_DURATION)
+        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
+        self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
+        self._anim_ctrl._elapsed = self._anim_ctrl._duration
+        self._anim_ctrl._notify_listeners()
+        self._anim_ctrl.add_listener(self._on_anim_changed)
+
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel)
+
+    # ==================== 显隐动画 ====================
+
+    @property
+    def is_closing(self) -> bool:
+        return self._closing
+
+    def _on_show(self):
+        self._animate_open()
+
+    def _animate_open(self) -> None:
+        self._closing = False
+        self._close_done = None
+        am = self._animation_manager()
+        self._anim_ctrl.reset()
+        if am is None:
+            self._anim_ctrl._elapsed = self._anim_ctrl._duration
+            self._anim_ctrl._completed = True
+            self._anim_ctrl._notify_listeners()
+            return
+        self._anim_ctrl.forward()
+        am.register(self._anim_ctrl)
+
+    def animate_close(self, on_done: Callable[[], None]) -> bool:
+        """收起动画结束后回调 ``on_done``（通常由回调从宿主摘层）。
+
+        Returns:
+            True 表示已进入收起动画（渲染仍在继续，交互已关闭，稍后回调）；
+            False 表示无可动画（无动画环境 / 已不可见），调用方应立即摘层。
+        """
+        if self._close_done is not None:
+            # 关闭途中再次关闭：幂等，保留首个完成回调
+            return True
+        am = self._animation_manager()
+        if am is None or self._anim_tween.value <= 0.0:
+            return False
+        self._closing = True
+        self._close_done = on_done
+        self._anim_ctrl.reverse()
+        am.register(self._anim_ctrl)
+        return True
+
+    def _animation_manager(self):
+        window = self.get_root_window()
+        return getattr(window, "animation_manager", None) if window is not None else None
+
+    def _on_anim_changed(self):
+        self.request_repaint()
+        if self._closing and not self._anim_ctrl.is_animation_active():
+            self._finish_close()
+
+    def _finish_close(self):
+        if not self._closing:
+            return
+        self._closing = False
+        callback = self._close_done
+        self._close_done = None
+        if callback is not None:
+            callback()
+
+    def find_component_at(self, x: float, y: float):
+        # 收起动画期间面板不可交互（视觉仍在，点击路由到下层）
+        if self._closing:
+            return None
+        return super().find_component_at(x, y)
+
+    def on_unmount(self):
+        self._anim_ctrl.remove_listener(self._on_anim_changed)
+        self._anim_ctrl.stop()
+        am = self._animation_manager()
+        if am is not None:
+            am.unregister(self._anim_ctrl)
+        self._closing = False
+        self._close_done = None
+        super().on_unmount()
 
     # ==================== 几何 ====================
 
@@ -166,6 +258,12 @@ class MenuPanel(OverlayComponent):
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        # 级联子面板的 logical_parent 是宿主（Menu / ContextMenu），子面板内的
+        # MOUSE_MOVE 会沿声明链冒泡回父面板。父面板若照常处理，局部坐标落在自身
+        # 矩形之外 → hover 判空 → sync_subpanels(父, None) 把刚展开的子面板收掉
+        # （表现为“鼠标移入子菜单就消失”）。只处理直接命中本面板的移动。
+        if event.target is not self:
+            return
         item, idx = self._item_at_local(event.local_x, event.local_y)
         if idx != self.hovered_index:
             self.hovered_index = idx
@@ -219,20 +317,41 @@ class MenuPanel(OverlayComponent):
         host = self._host
         if not host.menu_is_open():
             return
+        progress = self._anim_tween.value
+        faded = progress < 1.0
+        if faded:
+            # 显隐过渡：缩放原点为面板左上角（贴父项行生长），透明度同步
+            context.save()
+            context.set_opacity(max(0.0, progress))
+            scale = self.ENTER_SCALE + (1.0 - self.ENTER_SCALE) * progress
+            context.scale(scale, scale)
+        try:
+            self._paint_panel(context)
+        finally:
+            if faded:
+                context.restore()
+
+    def _paint_panel(self, context: IGraphicsContext):
+        host = self._host
         t = theme_manager.current_theme
         font_size = t.font_size_base
         font = Font(size=font_size, weight=400)
         active_font = Font(size=font_size, weight=500)
-        panel_radius = t.border_radius_sm
+        panel_radius = t.border_radius_lg
         active_key = host.menu_active_key()
         show_icon = host.menu_show_icon()
 
-        # antd 语义：浮层用 colorBgElevated + colorBorderSecondary 边框
+        # antd 语义：弹层 = colorBgElevated + boxShadowSecondary，无边框
+        context.draw_shadow(
+            Rect(0, 0, self.width, self.height),
+            t.shadow_secondary_color,
+            0,
+            t.shadow_secondary_offset_y,
+            t.shadow_secondary_blur,
+        )
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
             fill_color=t.bg_elevated,
-            border_color=t.border_secondary,
-            border_width=1,
             radius=panel_radius,
         )
 
@@ -265,7 +384,7 @@ class MenuPanel(OverlayComponent):
                     fill_color=t.border_secondary,
                 )
 
-            # 选中项 primary_bg / hover fill_tertiary（antd 语义）
+            # antd 语义：hover = controlItemBgHover；选中/激活 = controlItemBgActive
             if is_active or is_hovered:
                 context.draw_rectangle(
                     Rect(4, row_y + 1, self.width - 8, row_h - 2),
@@ -273,9 +392,11 @@ class MenuPanel(OverlayComponent):
                     radius=panel_radius,
                 )
 
+            # antd Menu token：itemHoverColor = colorText（hover 不改字色），
+            # itemSelectedColor = colorPrimary（仅选中/激活项）
             if item.disabled:
                 color_obj = t.text_disabled
-            elif is_active or is_hovered:
+            elif is_active:
                 color_obj = t.primary
             else:
                 color_obj = t.text
@@ -409,39 +530,45 @@ class MenuPanelController:
         self._panels.append(panel)
 
     def sync_subpanels(self, panel: MenuPanel, hovered_item: Optional[MenuItem]) -> bool:
-        """hover 同步级联面板：截断更深层，hover 项有子菜单时向右展开。"""
+        """hover 同步级联面板：保留已展开的同项子面板，切换项时替换，逐级截断。
+
+        与 antd（rc-menu SubMenu）一致：鼠标在同一个父项内继续移动不应重建子面板
+        ——否则面板实例被反复替换，入场动画每次从 0 重播，表现为子菜单闪烁。
+        """
         try:
             level = self._panels.index(panel)
         except ValueError:
             return False
+        # 先判定"该项的子面板已展开"：保留实例，只截断更深的级联
+        already_open = (
+            hovered_item is not None
+            and level + 1 < len(self._panels)
+            and self._panels[level + 1].parent_item is hovered_item
+        )
+        keep = level + 2 if already_open else level + 1
         changed = False
-        while len(self._panels) > level + 1:
+        while len(self._panels) > keep:
             self._dispose_panel(self._panels.pop())
             changed = True
-        if hovered_item is not None and hovered_item.children:
-            already_open = (
-                level + 1 < len(self._panels)
-                and self._panels[level + 1].parent_item is hovered_item
-            )
-            if not already_open:
-                placement = OverlayPlacement(
-                    anchor=panel,
-                    preferred_side=OverlaySide.RIGHT,
-                    offset=(POPUP_GAP, self._row_offset(panel, hovered_item)),
-                    margin=WINDOW_MARGIN,
-                )
-                sub = MenuPanel(
-                    self._host,
-                    hovered_item.children,
-                    parent_item=hovered_item,
-                    level=level + 1,
-                    placement=placement,
-                    dismiss_on_outside_click=False,
-                )
-                self._panels.append(sub)
-                self._push(sub)
-                changed = True
-        return changed
+        if already_open or hovered_item is None or not hovered_item.children:
+            return changed
+        placement = OverlayPlacement(
+            anchor=panel,
+            preferred_side=OverlaySide.RIGHT,
+            offset=(POPUP_GAP, self._row_offset(panel, hovered_item)),
+            margin=WINDOW_MARGIN,
+        )
+        sub = MenuPanel(
+            self._host,
+            hovered_item.children,
+            parent_item=hovered_item,
+            level=level + 1,
+            placement=placement,
+            dismiss_on_outside_click=False,
+        )
+        self._panels.append(sub)
+        self._push(sub)
+        return True
 
     def close_deepest(self) -> Optional[MenuPanel]:
         """关闭最深层子面板（根面板保留）。"""
@@ -552,10 +679,14 @@ class MenuPanelController:
             dismiss_on_outside_click=panel.overlay_dismiss_on_outside_click,
         )
 
-    def _dispose_panel(self, panel: MenuPanel):
+    def _dispose_panel(self, panel: MenuPanel, animate: bool = True):
+        """摘除面板：默认先播收起动画（antd zoom-big-fast），结束后再出层。"""
         root = self._host.get_root_window()
-        if root is not None:
-            root.overlay_host.dispose(panel)
+        if root is None:
+            return
+        if animate and panel.animate_close(lambda: root.overlay_host.dispose(panel)):
+            return
+        root.overlay_host.dispose(panel)
 
     @staticmethod
     def _row_offset(panel: MenuPanel, item: MenuItem) -> float:
@@ -579,12 +710,13 @@ class MenuPanelController:
         return self._host.menu_point_in_trigger(x, y)
 
     def close_all(self):
+        """关闭全部面板（整体关闭不做逐面板收起动画，立即出层）。"""
         self.cancel_auto_close()
         while self._panels:
             panel = self._panels.pop()
             if panel is self._root and not self._dispose_root:
                 continue
-            self._dispose_panel(panel)
+            self._dispose_panel(panel, animate=False)
         self._root = None
 
     # ==================== 延迟关闭 ====================
