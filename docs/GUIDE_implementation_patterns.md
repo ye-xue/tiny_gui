@@ -2533,7 +2533,7 @@ def effective_height(self) -> int:
 | `rate_metrics` | Rate | `star_size` / `gap` |
 | `progress_metrics` | Progress | `bar_height` / `circle_size` |
 | `avatar_metrics` | Avatar | `size` |
-| `pagination_metrics` / `tabs_metrics` | Pagination / Tabs | 按钮/字号 或 选项卡高度/字号 |
+| `pagination_metrics` / `tabs_metrics` | Pagination / Tabs | 按钮/字号 或 选项卡高度/字号/间距（`gap` / `card_gap` / `card_padding_x`） |
 
 ### 语义色解析（`ui/_semantic_colors.py`）
 
@@ -2584,7 +2584,7 @@ Theme 只保留跨组件 Alias（`height_*` / `font_size_*` / `control_padding_*
 | Rate | star 16/20/24，gap 4/8/12 | `{"Rate": {"star_size"/"gap": ...}}` |
 | Slider | rail 3/4/6，handle 12/14/16 | `{"Slider": {"track_height"/"thumb_size": ...}}` |
 | Progress | bar 6/8/12，circle 80/120/160 | `{"Progress": {"bar_height"/"circle_size": ...}}` |
-| Tabs | tab_height 32/40/48，indicator 2 | `{"Tabs": {"tab_height"/"indicator_height": ...}}` |
+| Tabs | tab_height 32/40/48，indicator 2，gap 32，card_gap 2，card_padding_x 16 | `{"Tabs": {"tab_height"/"indicator_height"/"gap"/"card_gap"/"card_padding_x": ...}}` |
 
 **标量 schema（无 size 档位）：**
 

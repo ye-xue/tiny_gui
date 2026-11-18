@@ -1,6 +1,7 @@
 """Tabs P1：closable / type / tabPosition / tab_bar_extra_content / icon 测试。"""
 
 from tiny_gui.platform.headless import HeadlessRunner
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Row, TabItem, Tabs, Text, Window
 from tiny_gui.ui.display.icons import Search
 
@@ -71,6 +72,50 @@ class TestTabsClosable:
             assert closed == [("a", "remove")]
             # 关闭不自动移除条目不切换激活项
             assert [item.key for item in tabs.items] == ["a", "b", "c"]
+        finally:
+            runner.teardown()
+
+    def test_close_icon_geometry_matches_antd(self):
+        """AntD tab-remove：字号 12 的图标，与文字间距 marginXS=8，右对齐。"""
+        tabs = Tabs(items=[TabItem("a", "标签一", children=Text("x"), closable=True)])
+        _, runner = _mount(tabs)
+        try:
+            title = tabs._tab_titles[0]
+            icon_x, icon_y, icon_w, icon_h = title._close_icon_rect()
+            label_end = title._content_start() + title._label_width()
+            assert icon_x - label_end == 8
+            assert (icon_w, icon_h) == (12, 12)
+            assert icon_y == (title.height - 12) / 2
+            # 关闭按钮在本标签矩形内，不越界
+            assert icon_x + icon_w == title.width
+        finally:
+            runner.teardown()
+
+    def test_close_icon_color_no_backdrop(self):
+        """关闭图标默认 colorTextDescription，悬停 colorText，且无底色圆。"""
+        tabs = Tabs(items=[TabItem("a", "标签一", children=Text("x"), closable=True)])
+        _, runner = _mount(tabs)
+        try:
+            theme = theme_manager.current_theme
+            title = tabs._tab_titles[0]
+
+            def close_lines():
+                ctx = runner.pump_frame()
+                return [
+                    c
+                    for c in ctx.find_calls("draw_line")
+                    if abs(c["x2"] - c["x1"]) == abs(c["y2"] - c["y1"]) and abs(c["x2"] - c["x1"]) < 12
+                ]
+
+            lines = close_lines()
+            assert len(lines) == 2
+            assert all(c["color"] == theme.text_tertiary for c in lines)
+
+            title._close_hovered = True
+            title.request_repaint()
+            lines = close_lines()
+            assert len(lines) == 2
+            assert all(c["color"] == theme.text for c in lines)
         finally:
             runner.teardown()
 

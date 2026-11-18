@@ -40,6 +40,8 @@ CUSTOM = Color.from_hex("#123456")
 
 _BUTTON_COLORS = ("default", "primary", "danger", "success", "warning", "info")
 _BUTTON_VARIANTS = ("outlined", "solid", "filled", "text")
+# AntD v5 Tabs：horizontalItemGutter 32 / cardGutter 2 / cardPadding 16
+_TABS_SPACING = {"gap": 32, "card_gap": 2, "card_padding_x": 16}
 
 
 @pytest.fixture(params=("light", "dark"))
@@ -368,9 +370,9 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {"btn_size": 40, "font_size": theme.font_size_base},
         },
         "tabs": {
-            SMALL: {"tab_height": 32, "indicator_height": 2, "font_size": theme.font_size_sm},
-            DEFAULT: {"tab_height": 40, "indicator_height": 2, "font_size": theme.font_size_base},
-            LARGE: {"tab_height": 48, "indicator_height": 2, "font_size": theme.font_size_lg},
+            SMALL: {"tab_height": 32, "indicator_height": 2, "font_size": theme.font_size_sm, **_TABS_SPACING},
+            DEFAULT: {"tab_height": 40, "indicator_height": 2, "font_size": theme.font_size_base, **_TABS_SPACING},
+            LARGE: {"tab_height": 48, "indicator_height": 2, "font_size": theme.font_size_lg, **_TABS_SPACING},
         },
     }
 

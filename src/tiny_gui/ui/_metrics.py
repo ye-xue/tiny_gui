@@ -70,7 +70,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "progress": ("bar_height", "circle_size"),
     "avatar": ("size",),
     "pagination": ("btn_size", "font_size"),
-    "tabs": ("tab_height", "indicator_height", "font_size"),
+    "tabs": ("tab_height", "indicator_height", "font_size", "gap", "card_gap", "card_padding_x"),
     "menu": ("item_height",),
     "context_menu": ("item_height", "padding_x", "min_width"),
     "tree": ("indent",),
@@ -155,6 +155,8 @@ _AVATAR_SIZE = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
 _PAGINATION_SIZE = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
 _TABS_HEIGHT = {_SMALL: 32, _MEDIUM: 40, _LARGE: 48}
 _TABS_INDICATOR_HEIGHT = 2
+# AntD v5 Tabs：horizontalItemGutter 32（line 间距）/ cardGutter 2 / cardPadding 16
+_TABS_SPACING = {"gap": 32, "card_gap": 2, "card_padding_x": 16}
 _OPTION_HEIGHT = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
 _DATE_PANEL = {
     "width": 276,
@@ -375,9 +377,24 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {"btn_size": _PAGINATION_SIZE[large], "font_size": theme.font_size_base},
         },
         "tabs": {
-            small: {"tab_height": _TABS_HEIGHT[small], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_sm},
-            medium: {"tab_height": _TABS_HEIGHT[medium], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_base},
-            large: {"tab_height": _TABS_HEIGHT[large], "indicator_height": _TABS_INDICATOR_HEIGHT, "font_size": theme.font_size_lg},
+            small: {
+                "tab_height": _TABS_HEIGHT[small],
+                "indicator_height": _TABS_INDICATOR_HEIGHT,
+                "font_size": theme.font_size_sm,
+                **_TABS_SPACING,
+            },
+            medium: {
+                "tab_height": _TABS_HEIGHT[medium],
+                "indicator_height": _TABS_INDICATOR_HEIGHT,
+                "font_size": theme.font_size_base,
+                **_TABS_SPACING,
+            },
+            large: {
+                "tab_height": _TABS_HEIGHT[large],
+                "indicator_height": _TABS_INDICATOR_HEIGHT,
+                "font_size": theme.font_size_lg,
+                **_TABS_SPACING,
+            },
         },
         "menu": {medium: {"item_height": _MENU_ITEM_HEIGHT}},
         "context_menu": {
@@ -761,7 +778,8 @@ def pagination_metrics(size: ComponentSize) -> Dict[str, int]:
 
 
 def tabs_metrics(size: ComponentSize) -> Dict[str, int]:
-    """Tabs 三档：``tab_height`` / ``indicator_height`` / ``font_size``。"""
+    """Tabs 三档：``tab_height`` / ``indicator_height`` / ``font_size`` / ``gap`` /
+    ``card_gap`` / ``card_padding_x``。"""
     return _table("tabs", "Tabs")[size]
 
 

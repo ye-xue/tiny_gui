@@ -171,9 +171,10 @@ class TestNavigationMetrics:
         assert pagination_metrics(LARGE) == {"btn_size": 40, "font_size": 14}
 
     def test_tabs(self):
-        assert tabs_metrics(SMALL) == {"tab_height": 32, "indicator_height": 2, "font_size": 12}
-        assert tabs_metrics(DEFAULT) == {"tab_height": 40, "indicator_height": 2, "font_size": 14}
-        assert tabs_metrics(LARGE) == {"tab_height": 48, "indicator_height": 2, "font_size": 16}
+        spacing = {"gap": 32, "card_gap": 2, "card_padding_x": 16}
+        assert tabs_metrics(SMALL) == {"tab_height": 32, "indicator_height": 2, "font_size": 12, **spacing}
+        assert tabs_metrics(DEFAULT) == {"tab_height": 40, "indicator_height": 2, "font_size": 14, **spacing}
+        assert tabs_metrics(LARGE) == {"tab_height": 48, "indicator_height": 2, "font_size": 16, **spacing}
 
 
 class TestThemeSwitch:

@@ -19,6 +19,9 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, TabPosition, TabType
 
+# 关闭按钮命中区外扩（视觉图标 12 → 点击区 16），仅用于命中判定，不参与布局
+_CLOSE_HIT_PAD = 2.0
+
 
 @dataclass
 class TabItem:
@@ -49,6 +52,8 @@ class _TabTitle(Component):
         font_size: int = 14,
         icon: Optional[Component] = None,
         closable: bool = False,
+        padding_x: float = 0.0,
+        min_width: float = 0.0,
         **kwargs,
     ):
         # 注册点击回调
@@ -61,7 +66,8 @@ class _TabTitle(Component):
         self._disabled = disabled
         self._is_active = is_active
         self._font_size = font_size
-        self._tab_width: float = 0
+        self._padding_x = padding_x
+        self._min_width = min_width
         self._hovered = False
         self._icon = icon
         self._closable = closable
@@ -95,11 +101,30 @@ class _TabTitle(Component):
         size = float(raw) if isinstance(raw, (int, float)) else float(self._font_size)
         return (size, size)
 
-    def _close_rect(self) -> Optional[Tuple[float, float, float, float]]:
+    def _close_icon_size(self) -> float:
+        """关闭图标视觉尺寸（AntD tab-remove 用 fontSizeSM）。"""
+        return float(theme_manager.current_theme.font_size_sm)
+
+    def _close_slot(self) -> float:
+        """关闭按钮占用的右侧宽度：marginXS 间隙 + 图标。"""
+        if not self._closable:
+            return 0.0
+        return float(theme_manager.current_theme.spacing_xs) + self._close_icon_size()
+
+    def _close_icon_rect(self) -> Optional[Tuple[float, float, float, float]]:
+        """关闭图标视觉矩形（右对齐，落在 padding_x 内）。"""
         if not self._closable:
             return None
-        size = 14.0
-        return (self.width - size - 8, (self.height - size) / 2, size, size)
+        size = self._close_icon_size()
+        return (self.width - self._padding_x - size, (self.height - size) / 2, size, size)
+
+    def _close_rect(self) -> Optional[Tuple[float, float, float, float]]:
+        """关闭按钮命中矩形：视觉图标外扩少量，便于点击。"""
+        icon = self._close_icon_rect()
+        if icon is None:
+            return None
+        x, y, w, h = icon
+        return (x - _CLOSE_HIT_PAD, y - _CLOSE_HIT_PAD, w + 2 * _CLOSE_HIT_PAD, h + 2 * _CLOSE_HIT_PAD)
 
     def _handle_mouse_move(self, event):
         rect = self._close_rect()
@@ -131,24 +156,28 @@ class _TabTitle(Component):
     def _label_width(self) -> float:
         return max(float(self._font_size), estimate_text_width(self._label, self._font_size))
 
+    def _content_width(self) -> float:
+        """图标 + 文字宽度（不含关闭按钮占位与左右内边距）。"""
+        icon_w = self._icon_size()[0]
+        return self._label_width() + (icon_w + 6 if icon_w > 0 else 0)
+
     def get_preferred_size(self) -> Tuple[float, float]:
         # 文字宽度用估算工具（与 Text 非渲染测量口径一致，避免每次构造 Text 组件）
-        w = self._label_width()
-        icon_w = self._icon_size()[0]
-        extra = (icon_w + 6) if icon_w > 0 else 0
-        if self._closable:
-            extra += 20
-        return (max(w + extra, 40), self._font_size + 6)
+        natural = self._content_width() + self._close_slot() + 2 * self._padding_x
+        return (max(natural, self._min_width), self._font_size + 6)
+
+    def _content_start(self) -> float:
+        """图标 + 文字整体的起始 x（在关闭按钮占位之外的区域内居中）。"""
+        inner = max(0.0, self.width - self._close_slot() - 2 * self._padding_x)
+        return self._padding_x + max(0.0, (inner - self._content_width()) / 2)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self.width = constraints.max_width if constraints.max_width != float("inf") else 100
-        self.height = constraints.max_height if constraints.max_height != float("inf") else 40
-        self._tab_width = self.width
-        icon_w, icon_h = self._icon_size()
-        close_w = 20.0 if self._closable else 0.0
-        composite = icon_w + (6 if icon_w else 0) + self._label_width()
-        start = max(4.0, (self.width - close_w - composite) / 2)
+        preferred_w, preferred_h = self.get_preferred_size()
+        self.width = constraints.max_width if constraints.max_width != float("inf") else preferred_w
+        self.height = constraints.max_height if constraints.max_height != float("inf") else preferred_h
+        start = self._content_start()
         if self._icon is not None:
+            icon_w, icon_h = self._icon_size()
             icon_y = (self.height - icon_h) / 2
             self._icon.layout(BoxConstraints.tight(icon_w, icon_h))
             self._icon.set_bounds_internal(start, icon_y, icon_w, icon_h)
@@ -190,15 +219,11 @@ class _TabTitle(Component):
         text_w = self._label_width()
         _, text_h = self.get_preferred_size()
         icon_w = 0.0
-        close_w = 20.0 if self._closable else 0.0
-        composite = text_w
         if self._icon is not None:
             icon_w = self._icon_size()[0]
-            composite += icon_w + 6
             self._icon.color = color  # type: ignore[attr-defined]
             self._icon.paint(context)
-        start = max(4.0, (self.width - close_w - composite) / 2)
-        text_x = start + (icon_w + 6 if icon_w else 0)
+        text_x = self._content_start() + (icon_w + 6 if icon_w else 0)
         text_y = (content_height - text_h) / 2
 
         from ...core import Font
@@ -211,17 +236,20 @@ class _TabTitle(Component):
             color,
         )
 
-        rect = self._close_rect()
+        # 关闭图标：AntD tab-remove 无底色，默认 colorTextDescription，悬停 colorText
+        rect = self._close_icon_rect()
         if rect is not None:
             x, y, size, h = rect
-            if self._close_hovered:
-                context.draw_rectangle(
-                    Rect(x - 1, y - 1, size + 2, size + 2), fill_color=t.fill_tertiary, radius=size // 2
-                )
+            if self._disabled:
+                close_color = t.text_disabled
+            elif self._close_hovered:
+                close_color = t.text
+            else:
+                close_color = t.text_tertiary
             cx, cy = x + size / 2, y + size / 2
-            half = size / 2 - 4
-            context.draw_line(cx - half, cy - half, cx + half, cy + half, t.text_secondary, 1.2)
-            context.draw_line(cx + half, cy - half, cx - half, cy + half, t.text_secondary, 1.2)
+            half = size / 2 - 1.5
+            context.draw_line(cx - half, cy - half, cx + half, cy + half, close_color, 1.0)
+            context.draw_line(cx + half, cy - half, cx - half, cy + half, close_color, 1.0)
 
 
 class _TabAddButton(Component):
@@ -280,7 +308,7 @@ class Tabs(Component):
     选项卡组件
 
     Tabs
-    ├── _tab_titles (多个 _TabTitle 子组件，等宽排列)
+    ├── _tab_titles (多个 _TabTitle 子组件，按内容宽度排列 + 固定间距，对齐 AntD)
     └── content children (TabItem.children 子组件)
 
     """
@@ -467,6 +495,34 @@ class Tabs(Component):
             return int(self.indicator_height)
         return tabs_metrics(self._size)["indicator_height"]
 
+    def _is_card_type(self) -> bool:
+        return self._type in (TabType.CARD, TabType.EDITABLE_CARD)
+
+    def _tab_gap(self) -> float:
+        """水平标签间距：line 用 AntD horizontalItemGutter，卡片用 cardGutter。"""
+        metrics = tabs_metrics(self._size)
+        return float(metrics["card_gap"] if self._is_card_type() else metrics["gap"])
+
+    def _title_padding_x(self) -> float:
+        """标题左右内边距：line 为 0（指示条与文字等宽），卡片走 cardPadding。"""
+        return float(tabs_metrics(self._size)["card_padding_x"]) if self._is_card_type() else 0.0
+
+    def _title_min_width(self) -> float:
+        return 40.0 if self._is_card_type() else 0.0
+
+    def _horizontal_title_widths(self, avail: float) -> List[float]:
+        """水平标签宽度：按内容自适应（对齐 AntD），放不下时退回等分。"""
+        titles = self._tab_titles
+        if not titles:
+            return []
+        gap = self._tab_gap()
+        natural = [title.get_preferred_size()[0] for title in titles]
+        if sum(natural) + gap * (len(titles) - 1) <= avail:
+            return natural
+        # 溢出兜底：等分（AntD 的滚动箭头尚未实现，宁可压缩也不越界）
+        even = max(40.0, (avail - gap * (len(titles) - 1)) / len(titles))
+        return [even] * len(titles)
+
     def __init__(
         self,
         items: Optional[List[TabItem]] = None,
@@ -601,6 +657,8 @@ class Tabs(Component):
                 font_size=self.effective_font_size,
                 icon=item.icon,
                 closable=self._is_item_closable(item),
+                padding_x=self._title_padding_x(),
+                min_width=self._title_min_width(),
             )
             self._tab_titles.append(title)
             self.insert_child(i, title)
@@ -642,15 +700,18 @@ class Tabs(Component):
                 extra_w, extra_h = self._tab_bar_extra_content.get_preferred_size()
 
         add_w = 40.0 if self._add_button is not None else 0.0
+        title_gap = self._tab_gap()
+        self._title_rects.clear()
         if horizontal_bar:
-            title_w = max(
-                40.0, (self.width - extra_w - add_w - (8 if extra_w else 0)) / max(1, n)
-            )
+            avail = max(0.0, self.width - extra_w - add_w - (8 if extra_w else 0))
+            widths = self._horizontal_title_widths(avail)
             bar_y = 0.0 if position is TabPosition.TOP else None  # 高度确定后再定
-            for i, title in enumerate(self._tab_titles):
+            pen_x = 0.0
+            for i, (title, title_w) in enumerate(zip(self._tab_titles, widths)):
                 title.layout(BoxConstraints.tight(title_w, bar))
-                self._title_rects = getattr(self, "_title_rects", {})
-                self._title_rects[i] = (i * title_w, bar_y or 0.0, title_w, bar)
+                self._title_rects[i] = (pen_x, bar_y or 0.0, title_w, bar)
+                pen_x += title_w + title_gap
+            title_right = pen_x
             if self._add_button is not None:
                 self._add_button.layout(BoxConstraints.tight(add_w, bar))
             content_max_h = constraints.max_height - bar if constraints.max_height != float("inf") else float("inf")
@@ -711,9 +772,7 @@ class Tabs(Component):
                     max(0.0, self.width - ew - 8), bar_y + (bar - eh) / 2, ew, eh
                 )
             if self._add_button is not None:
-                self._add_button.set_bounds_internal(
-                    n * title_w, bar_y, self._add_button.width, bar
-                )
+                self._add_button.set_bounds_internal(title_right, bar_y, self._add_button.width, bar)
             content_h = max(0.0, self.height - bar)
             self._content_rect = (0.0, bar_y + bar if position is TabPosition.TOP else 0.0, self.width, content_h)
             if position is TabPosition.BOTTOM and 0 <= active_idx < n and self._items[active_idx].children:
