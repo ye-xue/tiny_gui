@@ -9,8 +9,7 @@
 - 隐藏但未释放的层不参与布局 / 命中 / 视觉组。
 """
 
-from tests.ui.test_window_layers import LayeredHeadlessRenderer
-from tiny_gui.platform.rendering import BASE_LAYER
+from tests.ui._layered import BASE_LAYER, LayeredHeadlessRenderer
 from tiny_gui.ui import BoxConstraints, Column, Container, Modal, OverlayComponent, Text, Window
 
 

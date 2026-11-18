@@ -226,16 +226,12 @@ class _TimeColumn(Container):
         current = self._list.scroll_offset
         if not animate or abs(target - current) < 0.5:
             self._stop_scroll_animation()
-            self._list.scroll_offset = target
-            self._list.request_layout()
-            self._list.request_repaint()
+            self._set_list_scroll(target)
             return
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window is not None else None
         if am is None:
-            self._list.scroll_offset = target
-            self._list.request_layout()
-            self._list.request_repaint()
+            self._set_list_scroll(target)
             return
         self._stop_scroll_animation()
         if self._scroll_anim is not None:
@@ -245,6 +241,17 @@ class _TimeColumn(Container):
         self._scroll_ctrl.forward()
         am.register(self._scroll_ctrl)
 
+    def _set_list_scroll(self, value: float):
+        """写滚动偏移并显式失效（``ListView.scroll_offset`` 是普通属性）。
+
+        ``ScrollView.scroll_offset`` setter 会自行 request_layout/repaint，但
+        ``ListView.scroll_offset`` 只是布局读取的数据字段，没有自动失效；
+        这里统一补齐（布局由条目级布局根承载，ADR 0008）。
+        """
+        self._list.scroll_offset = value
+        self._list.request_layout()
+        self._list.request_repaint()
+
     def _stop_scroll_animation(self):
         if self._scroll_ctrl.is_animation_active():
             self._scroll_ctrl.stop()
@@ -252,9 +259,9 @@ class _TimeColumn(Container):
     def _on_scroll_anim(self):
         if self._scroll_anim is None:
             return
-        self._list.scroll_offset = self._scroll_anim.value
-        self._list.request_layout()
-        self._list.request_repaint()
+        # 动画帧写滚动偏移：ListView 需要显式 request_layout（条目级布局根只重排
+        # 选择器条目，不触发整窗布局 / mark_all_layers_dirty）。
+        self._set_list_scroll(self._scroll_anim.value)
 
     def on_unmount(self):
         self._scroll_ctrl.remove_listener(self._on_scroll_anim)

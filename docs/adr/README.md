@@ -9,6 +9,7 @@
 | [0005](0005-overlay-insertion-order.md) | 浮层 z 序 = 条目插入序 + 每条目视觉组 | **已采纳（2026-10-31）** | 当前 z 序语义：后显示的在上；层只提供预设；每条目 token |
 | [0006](0006-theme-token-layers.md) | 主题 token 四层模型 + AntD 视觉目标 | **已采纳（2026-11-02）** | Seed → Map → Alias → Component；组件级覆盖；0.9 删除 EP ramp |
 | [0007](0007-application-ui-runtime.md) | App 独占 UI 运行时与多窗口 | **已采纳（2026-11-09）** | App 持有唯一 EventLoop / IMessageLoop；组件归属由树解析；0.10 删除 current_window |
+| [0008](0008-overlay-entry-layout-root.md) | 浮层条目布局根 | **已采纳（2026-11-18）** | 分层渲染下 base / 每个可见条目各自是布局根；布局脏 token + 回退整窗 |
 
 ## 当前浮层入口
 

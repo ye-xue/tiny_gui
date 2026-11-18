@@ -107,7 +107,7 @@
 
 - **Signal & Memo**：推荐用 `Signal` / `Memo` 管理组件状态。
 - **自动订阅**：property setter 被 `_wrap_property_setter` 自动包装，赋值时自动检测响应式值并创建订阅，数据更新自动触发 `request_layout()` 或 `request_repaint()`。
-- **Flutter 风格布局**：`request_layout()` 置窗口 `_needs_layout`，下一帧从根组件单次遍历布局；`request_repaint()` 只标重绘、跳过布局。
+- **Flutter 风格布局**：`request_layout()` 归因到**布局脏组**（分层渲染下：`BASE_LAYER` 或条目根，见 §13.1 / ADR 0008），下一帧只重排该组；结构性变化（resize / 主题 / 建层 / 归因不可靠）回退整窗单次遍历布局。`request_repaint()` 只标重绘、跳过布局。
 
 #### 响应式属性传递规范
 
@@ -244,7 +244,7 @@
 
 ```
 AnimationController.forward() → AnimationManager.register()
-    → 帧循环请求 request_repaint()
+    → 帧循环请求一帧（invalidate；不按组件归因标脏视觉组）
     → Window._on_paint()
         1. scheduler.handle_begin_frame(delta)  # TRANSIENT：推进动画
         2. Layout → Paint                        # PERSISTENT
@@ -331,6 +331,7 @@ AnimationController.forward() → AnimationManager.register()
 
 - 单层渲染（D2D）/headless 不受影响：整窗重绘语义下该调用被 `_painting` 守卫吞掉，零额外开销。
 - 属性 setter 驱动的动画（`AnimatedProps` / `Collapse` 等）不受此约束：子组件 setter 已自动失效。
+- **暂停协议（白名单）**：只有"有效可见性恢复后能继续播放"的循环动画（`_LoadingBase`：有效可见性 = 自身及全部祖先可见）实现 `Animatable.is_animation_paused()`。暂停项保留在 `AnimationManager` 注册表中、不推进、不计入 `has_active_animations()`（隐藏期间帧循环空闲）；依赖 `on_end` 完成移除的退场动画（`_AnimatedOverlayBase` / Message / Notification）**不得**实现，避免暂停后永远无法完成清理。
 - 时序保证（无自激循环）：TRANSIENT 阶段 `_painting=True` → `request_repaint_from` 只 `mark_layer_dirty` + `_pending_repaint=True`，不立即 invalidate；下一帧仍由 WM_TIMER 单通道驱动。
 - 淡出收尾帧：最后一帧 `visible` 已转 False，但 `paint_layers` 对「隐藏但 `should_paint_layer` 为真」的浮层组仍绘制一次——这是清空表面、避免残影的收尾帧，不能跳过。
 - 已接入：`Spin` / `SimpleLoading` / `DotLoading`、`Progress`（indeterminate）、`Message` 入场、`_AnimatedOverlayBase`（ModalMask/Modal/Drawer）、`Scrollbar` 自动隐藏淡出、`_PickerOverlay`（选择器面板淡入/淡出）。
@@ -350,6 +351,17 @@ AnimationController.forward() → AnimationManager.register()
 - **边界转换**：UI 层调度定时器时显式 `int(seconds * 1000)`，不得把毫秒值直接作为组件参数，也不得让组件参数隐式承担毫秒语义。
 - **零值语义**：`Message` / `Notification` 的 `duration=0` 表示不自动关闭；新增时间参数必须显式定义零值行为。
 - **禁止**：同一语义（如「自动关闭时长」）在不同组件里混用秒与毫秒。
+
+#### 8.7 浮层动画：绘制期属性优先
+
+**浮层显隐、堆叠让位、淡入淡出只使用绘制期属性（opacity / transform / scale / clip / 内部绘制几何），动画帧禁止 `request_layout()`。**
+
+- **显隐动画**：进度写入组件内部状态（如 `_anim_tween.value`），`render` 读取；不改子组件布局属性。
+- **堆叠让位**（Message / Notification 上边距、关闭补位、hover 展开）：用已算出的布局快照在 render / 命中时平移绘制，不逐帧重排。
+- **布局动画**（滚动吸附、`Collapse`、`AnimatedProps` 改布局属性）允许 `request_layout()`，但必须落在**条目级布局根**内（ADR 0008）：动画帧只重排该条目、只标脏该条目视觉组，不得触发整窗布局 / `mark_all_layers_dirty`。
+- **滚动偏移**必须按 §18 在 layout 中烤进子组件 offset；禁止为动画新增绘制期平移 / `get_child_offset()`。
+- **验收**：分层渲染下动画稳定帧的 frame tokens 只含条目层、不含 `BASE_LAYER`，`mark_all_layers_dirty` 不增加（测试见 `tests/ui/test_window_layers.py` 的 `TestEntryLevelLayoutRoot` / `TestAnimationFrameInvalidation`）。
+- **存量例外**：条目级布局根落地前，时间滚轮吸附是已登记例外；落地后按条目布局根验收，文档与测试不再保留例外。
 
 ### 9. 事件处理
 
@@ -541,9 +553,13 @@ Window
 - **焦点遮挡**：内容组件看所有可见 barrier 条目；条目内组件只看其上方条目的 barrier；
   `focus_trap` 条目（modal / loading / fullscreen 预设）把 Tab 限制在该条目及其上方条目内。
 - **视觉组**：内容区 → `BASE_LAYER`；每个**可见**条目一个 token（条目根组件自身）；
-  隐藏 / release 条目不声明 token（表面回收）。嵌套宿主条目随外层内容绘制，归 `BASE_LAYER`。
+  隐藏 / release 条目不声明 token（表面回收）。**嵌套宿主不是独立视觉组**：其内容与
+  条目都随外层内容绘制，归因到外层条目根；嵌套宿主位于根内容区时归 `BASE_LAYER`。
+  嵌套 `BaseLayer` 不截断归因（那是命中/遮挡语义，不是绘制归因语义）。
 - **嵌套宿主**：`OverlayHost.of(component)` 沿 `logical_parent` 找最近宿主；内层浮层只在
   自身作用域绘制/命中。
+- **浮层动画**：显隐/让位/淡入淡出只用绘制期属性；布局动画必须落在条目级布局根内
+  （条目布局根 / 动画约定见 §8.7、ADR 0008）。
 
 #### 13.2 公开 API
 
@@ -862,6 +878,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | 核心能力优先 | 动画用 AnimationController/AnimatedProps（连续值），定时用 timer_manager（定时点）；禁止 `time.time()` 手工插值 / 16ms interval 充当帧循环 / `threading.Timer` | §8.4 |
 | 动画逐帧失效 | 直接 `Animatable` 的 `on_animation_frame`（或动画 listener）必须调用 `request_repaint()` 标脏所在视觉组 | §8.5 |
 | 时间单位 | UI 公开参数用秒（无后缀、docstring 标注）；TimerManager/平台用毫秒（`_ms`）；调度边界显式 ×1000 | §8.6 |
+| 浮层动画 | 显隐/堆叠让位/淡入淡出只用绘制期属性，动画帧禁 `request_layout()`；布局动画必须落在条目级布局根（ADR 0008） | §8.7 |
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举；`size` 三档为 `small`/`medium`/`large` | §15、§17 |
 | 禁用状态 | 公开参数是 `disabled=False`（基类唯一状态源），`enabled` 只读取反；子类不另建禁用字段 | §10 |
@@ -902,6 +919,7 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 | 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
 | 手写动画/定时 | "连续值变化"用动画系统，"定时点"用 timer_manager；禁止 `time.time()` 手工插值、16ms interval 当帧循环、`threading.Timer` | §8.4 |
 | 动画帧不标脏 | 直接 `Animatable` 只改内部状态不调 `request_repaint()`：分层渲染下所在层永远干净 → 视觉冻结 | §8.5 |
+| 浮层动画整窗重排 | 显隐/让位/淡入淡出动画帧调用 `request_layout()`：整窗布局 + 全层重绘；应改用绘制期属性，布局动画落在条目级布局根 | §8.7 |
 | 对无 property/descriptor 属性赋值 | 直接赋值创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
 | 内建同名参数赋值 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
 | super 前置字段初始化 | 手写 property 的依赖字段应在 super 后、setter 前初始化；唯一例外是基类 kwargs 循环触发 setter（必须注释说明） | §11 |

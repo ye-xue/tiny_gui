@@ -14,16 +14,25 @@
   dialog 只在悬浮划过的位置显示碎片）
 """
 
+from datetime import time
+
 import pytest
 
-from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
-from tiny_gui.platform.headless import HeadlessGraphicsContext, HeadlessRenderer
-from tiny_gui.platform.rendering import BASE_LAYER
+from tests.ui._layered import BASE_LAYER, LayeredHeadlessRenderer, make_layered_window
+from tiny_gui.core.events import (
+    EventType,
+    MouseEvent,
+    MouseInputEvent,
+    WindowEvent,
+    WindowInputEvent,
+)
 from tiny_gui.ui import (
     Button,
+    Column,
     Container,
     DotLoading,
     Modal,
+    OverlayPlacement,
     Popover,
     Progress,
     Scrollbar,
@@ -32,6 +41,8 @@ from tiny_gui.ui import (
     SizedBox,
     Spin,
     Text,
+    TimePanel,
+    TimePicker,
     Tooltip,
     Transform,
     Window,
@@ -40,82 +51,11 @@ from tiny_gui.ui.enums import ScrollbarMode
 from tiny_gui.ui.overlay import OverlayHost
 
 
-class LayeredHeadlessRenderer(HeadlessRenderer):
-    """分层协议测试桩：模拟渲染器内部层管理（帧首 diff + 脏状态快照）"""
-
-    supports_layers = True
-
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.declared_tokens = []  # 最近一次 begin_layered_frame 收到的 token 列表
-        self.frames = []  # 每帧实际绘制的 token 列表
-        self.present_count = 0
-        self.dirty_marks = []  # mark_layer_dirty 调用记录 [(hwnd, token)]
-        self.all_dirty_calls = 0
-        self._known = set()
-        self._pending = {}
-        self._dirty = set()
-        self._all_dirty = False
-        self._frame_tokens = []
-        self._layer_contexts = {}
-
-    def mark_layer_dirty(self, window_handle, layer_token, rect=None):
-        self.dirty_marks.append((window_handle, layer_token, rect))
-        self._dirty.add(layer_token)
-
-    def mark_all_layers_dirty(self, window_handle):
-        self.all_dirty_calls += 1
-        self._all_dirty = True
-
-    def begin_layered_frame(self, window_handle, layer_tokens):
-        tokens = list(layer_tokens)
-        self.declared_tokens = tokens
-        for token in tokens:
-            if token not in self._known:
-                self._pending[token] = True  # 新建组首绘
-        self._known = set(tokens)
-        for token in list(self._pending):
-            if token not in self._known:
-                del self._pending[token]  # 已移除组
-        if self._all_dirty:
-            for token in tokens:
-                self._pending[token] = True
-            self._all_dirty = False
-        for token in self._dirty:
-            if token in self._known:
-                self._pending[token] = True
-        self._dirty.clear()
-
-    def should_paint_layer(self, window_handle, layer_token):
-        return bool(self._pending.get(layer_token, False))
-
-    def begin_paint_layer(self, window_handle, layer_token):
-        self._frame_tokens.append(layer_token)
-        context = self._layer_contexts.get(layer_token)
-        if context is None:
-            context = HeadlessGraphicsContext()
-            self._layer_contexts[layer_token] = context
-        context.reset()
-        return context
-
-    def end_paint_layer(self, window_handle, layer_token, context):
-        self._pending[layer_token] = False
-
-    def end_layered_frame(self, window_handle):
-        self.present_count += 1
-        self.frames.append(list(self._frame_tokens))
-        self._frame_tokens = []
-
-    def layer_context(self, layer_token) -> HeadlessGraphicsContext:
-        return self._layer_contexts[layer_token]
-
-
+# 分层渲染测试桩为共享基建（§5）：见 tests/ui/_layered.py
 def _make_layered_window(headless_runner):
     """构造带分层测试渲染器的 Window（含一个 base 子组件）。"""
-    renderer = LayeredHeadlessRenderer(width=320, height=240)
     text = Text("hello")
-    win = Window(title="layers", width=320, height=240, child=text, renderer=renderer)
-    runner = headless_runner(win)
+    win, runner, renderer = make_layered_window(headless_runner, child=text)
     return win, runner, renderer, text
 
 
@@ -194,18 +134,37 @@ class TestLayeredWindowRendering:
         runner.pump_frame()
         assert renderer.frames[-1] == [BASE_LAYER]  # 浮层未参与绘制
 
-    def test_layout_frame_marks_all_groups(self, headless_runner):
+    def test_base_layout_frame_marks_only_base_group(self, headless_runner):
+        """条目级布局根（§1）：base 内容布局只重排/重绘 base，不碰浮层。"""
         win, runner, renderer, text = _make_layered_window(headless_runner)
         runner.pump_frame()
         overlay = _add_overlay(win, runner, "popup")
         layer = _token_of(win, overlay)
 
         renderer.frames.clear()
-        all_dirty_before = renderer.all_dirty_calls
+        renderer.all_dirty_calls = 0
         text.text = "changed"
 
         runner.pump_frame()
-        assert renderer.all_dirty_calls == all_dirty_before + 1
+        assert renderer.all_dirty_calls == 0  # 无整窗布局
+        assert renderer.frames[-1] == [BASE_LAYER]
+        assert layer not in renderer.frames[-1]
+
+    def test_structural_layout_frame_marks_all_groups(self, headless_runner):
+        """结构性变化（窗口 resize）仍走整窗布局 + 全量失效。"""
+        win, runner, renderer, _text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        overlay = _add_overlay(win, runner, "popup")
+        layer = _token_of(win, overlay)
+
+        renderer.frames.clear()
+        renderer.all_dirty_calls = 0
+        win.handle_event(
+            WindowInputEvent(EventType.WINDOW_RESIZE, WindowEvent())
+        )
+
+        runner.pump_frame()
+        assert renderer.all_dirty_calls == 1
         assert set(renderer.frames[-1]) == {BASE_LAYER, layer}
 
     def test_overlay_removal_converges_by_declaration(self, headless_runner):
@@ -431,8 +390,8 @@ class TestAnimationFrameInvalidation:
             win.animation_manager._process_frame(1 / 60)
 
         assert renderer.frames
-        # hover 触发布局一次（首帧含 base）；其后的展开动画帧只重绘通知层
-        assert set(renderer.frames[0]) == {BASE_LAYER, layer}
+        # hover 触发布局一次（条目级布局根：只重绘通知层，base 不参与）
+        assert renderer.frames[0] == [layer]
         # 动画结束后允许干净帧（无重绘），但任何重绘都只能落在通知层
         assert all(frame in ([layer], []) for frame in renderer.frames[1:])
         assert any(frame == [layer] for frame in renderer.frames[1:])
@@ -485,11 +444,13 @@ class TestAnimationFrameInvalidation:
 
         renderer.dirty_marks.clear()
         renderer.frames.clear()
-        runner.pump_frame()  # 关闭触发布局：首帧整层，其后动画帧只重绘消息层
+        all_dirty_before = renderer.all_dirty_calls
+        runner.pump_frame()  # 关闭触发布局：条目级布局，只重绘消息层
         assert msg in win.message.active_messages
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
         assert layer in marks
-        assert set(renderer.frames[0]) == {BASE_LAYER, layer}
+        assert renderer.frames[0] == [layer]
+        assert renderer.all_dirty_calls == all_dirty_before
         renderer.frames.clear()
         runner.pump_frame()
         assert renderer.frames[-1] == [layer]
@@ -847,4 +808,455 @@ class TestOverlayHostVisualGroups:
         marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
         assert marks == [BASE_LAYER]
         assert renderer.frames[-1] == [BASE_LAYER]
+
+    def test_nested_host_content_inside_entry_attributes_to_outer_entry(self, headless_runner):
+        """嵌套宿主的 base 内容在浮层条目内 → 归因外层条目，不标脏 BASE_LAYER。
+
+        回归：原归因按 ``isinstance(node, BaseLayer)`` 截断，嵌套 BaseLayer 被误判
+        为根内容区 → 重绘落到 BASE_LAYER，外层条目不重绘（内容冻结）。
+        """
+        win, runner, renderer, _text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+
+        inner_host = OverlayHost(layers=["tooltip"])
+        outer = Container(child=inner_host, width=220, height=160)
+        win.show_overlay(outer, layer="popover")
+        runner.pump_frame()
+        content = Text("nested base")
+        inner_host.add_content(content)
+        runner.pump_frame()
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        content.request_repaint()
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert marks == [outer]
+        runner.pump_frame()
+        assert renderer.frames[-1] == [outer]
+        assert BASE_LAYER not in renderer.frames[-1]
+
+    def test_nested_host_entry_inside_entry_attributes_to_outer_entry(self, headless_runner):
+        """嵌套宿主的浮层条目在浮层条目内 → 归因外层条目（防回归）。"""
+        win, runner, renderer, _text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+
+        inner_host = OverlayHost(layers=["tooltip"])
+        outer = Container(child=inner_host, width=220, height=160)
+        win.show_overlay(outer, layer="popover")
+        runner.pump_frame()
+
+        panel = Container(width=60, height=60)
+        inner_host.adopt(panel, layer="tooltip")
+        runner.pump_frame()
+
+        renderer.dirty_marks.clear()
+        renderer.frames.clear()
+        panel.request_repaint()
+
+        marks = [token for _hwnd, token, _rect in renderer.dirty_marks]
+        assert marks == [outer]
+        runner.pump_frame()
+        assert renderer.frames[-1] == [outer]
+        assert BASE_LAYER not in renderer.frames[-1]
+
+
+class _LayoutProbe(Container):
+    """记录 layout 调用次数的容器（验证部分布局是否真的发生）。"""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.layout_count = 0
+
+    def layout(self, constraints):
+        self.layout_count += 1
+        return super().layout(constraints)
+
+
+def _geometry_snapshot(root) -> dict:
+    """组件树几何快照 ``{id(component): (abs_x, abs_y, width, height)}``。"""
+    result = {}
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        abs_x, abs_y = node.get_absolute_position()
+        result[id(node)] = (abs_x, abs_y, node.width, node.height)
+        stack.extend(node.all_children)
+    return result
+
+
+class TestEntryLevelLayoutRoot:
+    """§1：可见条目是独立布局根（relayout boundary）。
+
+    - 条目内 ``request_layout()`` 只重排该条目并只标脏该条目层；
+    - base 内容布局只重排/重绘 base，不碰浮层；
+    - 锚点在 base 内容时，base 布局后 anchored 条目重新定位；
+    - 隐藏条目的布局请求保留到再次可见；
+    - 结构性变化（resize / 主题 / 建层）仍整窗布局 + 全量失效。
+    """
+
+    def test_entry_layout_only_relayouts_and_repaints_entry(self, headless_runner):
+        win, runner, renderer, base_text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        inner = Text("one")
+        overlay = Container(child=inner, width=120, height=80)
+        win.show_overlay(overlay, layer="modal")
+        runner.pump_frame()
+        base_bounds = (base_text.offset_x, base_text.offset_y, base_text.width, base_text.height)
+
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+        inner.text = "a much longer label"
+        assert win._layout_dirty_tokens == {overlay}
+
+        runner.pump_frame()
+        assert renderer.all_dirty_calls == all_dirty_before  # 无整窗布局
+        assert renderer.frames[-1] == [overlay]
+        assert BASE_LAYER not in renderer.frames[-1]
+        # base 内容尺寸/位置不变
+        assert (base_text.offset_x, base_text.offset_y, base_text.width, base_text.height) == base_bounds
+        # 条目内子组件已按新文本重排
+        assert inner.width > 0
+
+    def test_entry_partial_layout_updates_absolute_positions(self, headless_runner):
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        inner = Text("child")
+        overlay = Container(child=inner, width=100, height=60, padding=(5, 6, 7, 8))
+        win.show_overlay(overlay, layer="tooltip")
+        runner.pump_frame()
+
+        renderer.reset_recording()
+        inner.text = "much longer text content"
+        runner.pump_frame()
+
+        # 部分布局后绝对坐标与 offset 链一致（_position_dirty 惰性重算正确）
+        abs_pos = inner.get_absolute_position()
+        assert abs_pos == (
+            overlay.x + inner.offset_x,
+            overlay.y + inner.offset_y,
+        )
+        assert overlay.get_absolute_position() == (overlay.offset_x, overlay.offset_y)
+
+    def test_base_layout_does_not_repaint_entry(self, headless_runner):
+        win, runner, renderer, base_text = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        overlay = Container(child=Text("popup"), width=120, height=80)
+        win.show_overlay(overlay, layer="modal")
+        runner.pump_frame()
+        entry_bounds = (overlay.offset_x, overlay.offset_y, overlay.width, overlay.height)
+
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+        base_text.text = "changed base label"
+        assert win._layout_dirty_tokens == {BASE_LAYER}
+
+        runner.pump_frame()
+        assert renderer.all_dirty_calls == all_dirty_before
+        assert renderer.frames[-1] == [BASE_LAYER]
+        assert (overlay.offset_x, overlay.offset_y, overlay.width, overlay.height) == entry_bounds
+
+    def test_anchored_entry_repositioned_after_base_layout(self, headless_runner):
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        spacer = SizedBox(width=10, height=10)
+        trigger = Container(width=40, height=20)
+        win.add_child(Column(children=[spacer, trigger]))
+        runner.pump_frame()
+
+        panel = Container(width=60, height=30)
+        win.show_overlay(
+            panel,
+            layer="popover",
+            placement=OverlayPlacement(anchor=trigger),
+        )
+        runner.pump_frame()
+        old_y = panel.offset_y
+        assert old_y > 0
+
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+        spacer.preferred_height = 70  # base 布局：锚点下移
+
+        runner.pump_frame()
+        assert renderer.all_dirty_calls == all_dirty_before
+        assert panel.offset_y > old_y  # 锚点跟随
+        assert set(renderer.frames[-1]) == {BASE_LAYER, panel}
+
+    def test_anchor_width_entry_measured_once_per_partial_layout(self, headless_runner):
+        """``match_anchor_width`` 条目在条目布局 + 锚点重定位中只 layout 一次。"""
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        trigger = Container(width=80, height=20)
+        win.add_child(trigger)
+        runner.pump_frame()
+
+        inner = Text("a")
+        panel = _LayoutProbe(child=inner, height=30)
+        win.show_overlay(
+            panel,
+            layer="popover",
+            placement=OverlayPlacement(anchor=trigger, match_anchor_width=True),
+        )
+        runner.pump_frame()
+        assert panel.width == pytest.approx(80)  # 宽度跟随锚点
+        layouts_before = panel.layout_count
+
+        inner.text = "changed inside anchored panel"
+        runner.pump_frame()
+        assert win._layout_dirty_tokens == set()
+        assert panel.layout_count == layouts_before + 1  # 单次布局约束
+
+    def test_partial_layout_geometry_matches_full_layout(self, headless_runner):
+        """部分布局后的绝对坐标 / 尺寸必须与整窗布局完全一致（1c）。"""
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        spacer = SizedBox(width=10, height=10)
+        trigger = Container(width=40, height=20)
+        win.add_child(Column(children=[spacer, trigger]))
+        anchored = Container(child=Text("tip"), width=80, height=30)
+        plain = Container(child=Text("plain"), width=90, height=40)
+        runner.pump_frame()
+        win.show_overlay(
+            anchored, layer="popover", placement=OverlayPlacement(anchor=trigger)
+        )
+        win.show_overlay(plain, layer="modal")
+        runner.pump_frame()
+
+        # 部分布局：base 高度变化 → 锚点下移 → anchored 条目重定位
+        spacer.preferred_height = 55
+        runner.pump_frame()
+        partial = _geometry_snapshot(win)
+
+        # 强制整窗布局：几何必须完全一致（无陈旧绝对坐标 / 陈旧放置）
+        win._needs_layout = True
+        runner.pump_frame()
+        assert _geometry_snapshot(win) == partial
+
+    def test_hidden_entry_layout_request_retained_until_visible(self, headless_runner):
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        inner = Text("a")
+        overlay = Container(child=inner, width=100, height=60)
+        win.show_overlay(overlay, layer="modal")
+        runner.pump_frame()
+
+        overlay.visible = False
+        runner.pump_frame()
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+
+        inner.text = "hidden layout request"
+        assert overlay in win._layout_dirty_tokens  # 隐藏条目：布局脏组保留
+
+        runner.pump_frame()
+        assert renderer.frames[-1] == []  # 隐藏条目无组可绘制
+        assert overlay in win._layout_dirty_tokens  # 仍未重排，保留
+
+        overlay.visible = True
+        runner.pump_frame()
+        assert overlay not in win._layout_dirty_tokens
+        assert renderer.frames[-1] == [overlay]
+        assert renderer.all_dirty_calls == all_dirty_before
+
+    def test_layout_request_during_paint_defers_to_token_set(self, headless_runner):
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        inner = Text("a")
+        overlay = _LayoutProbe(child=inner, width=100, height=60)
+        win.show_overlay(overlay, layer="modal")
+        runner.pump_frame()
+        layouts_before = overlay.layout_count
+
+        renderer.reset_recording()
+        win._painting = True
+        try:
+            inner.text = "deferred much longer label"
+        finally:
+            win._painting = False
+        assert overlay in win._pending_layout_tokens
+        assert win._needs_layout is False
+
+        runner.pump_frame()  # 帧末把 pending token 合入布局脏组（本帧仅重绘）
+        assert overlay in win._layout_dirty_tokens
+        assert overlay.layout_count == layouts_before  # 尚未重排
+
+        runner.pump_frame()  # 下一帧执行条目级布局
+        assert win._layout_dirty_tokens == set()
+        assert overlay.layout_count == layouts_before + 1
+        assert renderer.frames[-1] == [overlay]
+
+    def test_entry_structure_change_uses_full_layout(self, headless_runner):
+        """条目增删是结构性变化：整窗布局 + 全量失效。"""
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        runner.pump_frame()
+
+        renderer.reset_recording()
+        win.show_overlay(Container(width=50, height=50), layer="modal")
+        runner.pump_frame()
+        assert renderer.all_dirty_calls == 1
+        assert renderer.declared_tokens[0] == BASE_LAYER
+
+    def test_released_entry_layout_token_dropped(self, headless_runner):
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        inner = Text("a")
+        overlay = Container(child=inner, width=100, height=60)
+        win.show_overlay(overlay, layer="modal")
+        runner.pump_frame()
+
+        overlay.visible = False
+        runner.pump_frame()
+        inner.text = "pending"
+        assert overlay in win._layout_dirty_tokens
+
+        win.overlay_host.release(overlay)  # 出栈：条目不再被采用
+        runner.pump_frame()
+        assert win._layout_dirty_tokens == set()
+        # release 是结构性变化：整窗布局（base 全量重绘）
+        assert renderer.all_dirty_calls >= 1
+        assert renderer.frames[-1] == [BASE_LAYER]
+
+    def test_unreliable_attribution_falls_back_to_full_layout(self, headless_runner):
+        """绘制期变换（Transform）路径：归因不可靠 → 整窗布局 + 全量失效。"""
+        inner = Text("wrapped")
+        win, runner, renderer = make_layered_window(
+            headless_runner,
+            child=Transform(dx=5, dy=5, child=inner),
+        )
+        runner.pump_frame()
+        overlay = Container(child=Text("popup"), width=100, height=60)
+        win.show_overlay(overlay, layer="modal")
+        runner.pump_frame()
+
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+        inner.text = "changed"
+
+        runner.pump_frame()
+        assert renderer.all_dirty_calls == all_dirty_before + 1
+        assert set(renderer.frames[-1]) == {BASE_LAYER, overlay}
+
+    def test_theme_switch_still_uses_full_layout(self, headless_runner):
+        from tiny_gui.theme import theme_manager
+
+        win, runner, renderer, _base = _make_layered_window(headless_runner)
+        runner.pump_frame()
+        overlay = Container(child=Text("popup"), width=100, height=60)
+        win.show_overlay(overlay, layer="modal")
+        runner.pump_frame()
+
+        original = theme_manager.current_theme.name
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+        theme_manager.set_theme("dark")
+        try:
+            runner.pump_frame()
+            assert renderer.all_dirty_calls == all_dirty_before + 1
+            assert set(renderer.frames[-1]) == {BASE_LAYER, overlay}
+        finally:
+            theme_manager.set_theme(original)
+
+    def test_single_layer_renderer_keeps_full_layout(self, headless_runner):
+        win = Window(title="single", width=320, height=240, child=Text("hi"))
+        runner = headless_runner(win)
+        runner.pump_frame()
+        assert win.renderer.supports_layers is False
+
+        win.children[0].text = "changed"
+        assert win._needs_layout is True
+        assert win._layout_dirty_tokens == set()
+
+    def test_time_panel_snap_animation_repaints_only_picker_layer(self, headless_runner):
+        """§1/§4 验收：TimePanel.value 吸附动画帧只重绘选择器条目层。
+
+        通过公开组件路径（TimePanel 作为浮层条目 + value setter）触发，
+        不直接构造私有 ``_TimeColumn``；动画稳定帧不含 ``BASE_LAYER`` 且不触发
+        ``mark_all_layers_dirty``。
+        """
+        win, runner, renderer = make_layered_window(
+            headless_runner, width=500, height=400
+        )
+        runner.pump_frame()
+        panel = TimePanel(value=time(8, 0, 0))
+        win.show_overlay(panel, layer="popover")
+        runner.pump_frame()
+
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+        panel.value = time(11, 0, 0)
+
+        for _ in range(40):
+            runner.pump_frame()
+            win.animation_manager._process_frame(1 / 60)
+            if not win.animation_manager.has_active_animations():
+                break
+
+        assert renderer.frames, "吸附动画应产生重绘帧"
+        assert all(BASE_LAYER not in frame for frame in renderer.frames)
+        assert renderer.all_dirty_calls == all_dirty_before
+        assert any(frame == [panel] for frame in renderer.frames)
+        assert panel.columns[0]._list.scroll_offset == pytest.approx(11 * 28, abs=0.5)
+
+
+class TestPickerPanelFade:
+    """§4 回归：选择器面板淡入/淡出动画帧只重绘选择器条目层（不含 BASE_LAYER）。"""
+
+    @staticmethod
+    def _make(headless_runner):
+        picker = TimePicker(value="08:00:30")
+        win, runner, renderer = make_layered_window(
+            headless_runner, width=500, height=400, children=[picker]
+        )
+        runner.pump_frame()
+        return picker, win, runner, renderer
+
+    def test_panel_open_fade_repaints_only_picker_layer(self, headless_runner):
+        picker, win, runner, renderer = self._make(headless_runner)
+
+        runner.click(20, 10)  # 公开路径：点击触发器打开面板
+        assert picker.panel_visible is True
+        overlay = picker._overlay
+        assert overlay is not None
+        runner.pump_frame()  # 打开布局帧（结构性变化：整窗布局一次）
+
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+        for _ in range(20):
+            runner.pump_frame()
+            win.animation_manager._process_frame(1 / 60)
+            if not win.animation_manager.has_active_animations():
+                break
+
+        assert renderer.frames
+        assert all(BASE_LAYER not in frame for frame in renderer.frames)
+        assert all(frame in ([overlay], []) for frame in renderer.frames)
+        assert renderer.all_dirty_calls == all_dirty_before
+
+    def test_panel_close_fade_repaints_only_picker_layer(self, headless_runner):
+        picker, win, runner, renderer = self._make(headless_runner)
+        runner.click(20, 10)
+        runner.pump_frame()
+        for _ in range(20):
+            runner.pump_frame()
+            if not win.animation_manager.has_active_animations():
+                break
+        overlay = picker._overlay
+        assert overlay is not None and win.overlay_host.contains(overlay)
+
+        runner.click(490, 390)  # 面板外点击 → 淡出
+        assert picker.panel_visible is False
+        runner.pump_frame()  # 关闭动作帧：触发器文本同步 → base 局部重绘一次
+        renderer.reset_recording()
+        all_dirty_before = renderer.all_dirty_calls
+
+        fade_frames = []
+        for _ in range(20):
+            if not win.overlay_host.contains(overlay):
+                break
+            runner.pump_frame()
+            win.animation_manager._process_frame(1 / 60)
+            fade_frames.append(renderer.frames[-1])
+
+        assert fade_frames, "淡出应产生重绘帧"
+        assert all(BASE_LAYER not in frame for frame in fade_frames)
+        assert all(frame in ([overlay], []) for frame in fade_frames)
+        assert renderer.all_dirty_calls == all_dirty_before
 

@@ -8,8 +8,7 @@
 
 import pytest
 
-from tests.ui.test_window_layers import LayeredHeadlessRenderer
-from tiny_gui.platform.rendering import BASE_LAYER
+from tests.ui._layered import BASE_LAYER, LayeredHeadlessRenderer
 from tiny_gui.ui import Container, SizedBox, Text, Window
 from tiny_gui.ui.overlay import OverlayHost
 

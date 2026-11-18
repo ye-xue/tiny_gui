@@ -16,7 +16,7 @@ from ...core import Color, Rect
 from ...core.logger import logger
 from ...platform import BASE_LAYER
 from ..core import BoxConstraints, Component
-from ..overlay import BaseLayer, OverlayLayer
+from ..overlay import BaseLayer, OverlayHost, OverlayLayer
 
 if TYPE_CHECKING:
     from .window import Window
@@ -34,17 +34,65 @@ class WindowRenderPipeline:
         """渲染器是否支持分层合成（可选能力，默认 False）"""
         return bool(getattr(self._window.renderer, "supports_layers", False))
 
+    def _attribute_visual_group(
+        self, component: Component
+    ) -> tuple:
+        """归因组件所属视觉组（内部助手：重绘脏区与布局脏 token 共用）。
+
+        归因规则（ADR 0005：视觉组 = 条目）：
+
+        - 组件归属其**根宿主**上的浮层条目根（父节点是根宿主 ``OverlayLayer``
+          的祖先）→ token 即条目根组件；
+        - **嵌套宿主**（``OverlayHost`` 位于浮层条目内或根内容区内）不是独立视觉组：
+          其内容与条目都随外层内容绘制。嵌套 ``BaseLayer`` 不参与截断（它是命中/
+          遮挡语义的边界，不是绘制归因边界）；继续上溯到外层条目根，若外层是根
+          内容区则归 ``BASE_LAYER``；
+        - 没有浮层祖先 → ``BASE_LAYER``；``Window`` 自身 → ``BASE_LAYER``。
+
+        Returns:
+            ``(token, origin_x, origin_y, reliable)``：
+
+            - ``token``：``BASE_LAYER`` 或条目根组件；
+            - ``origin_x/origin_y``：组件到条目根（或内容根）的 offset 链累加
+              （逻辑像素，用于脏区提示）；
+            - ``reliable``：路径上是否存在绘制期变换
+              （``_allows_subtree_culling=False``，如 ``Transform``）——此时脏区
+              坐标链不可靠，调用方回退整组 / 全量布局。
+        """
+        window = self._window
+        host = window.overlay_host
+        root_layers = set(host.layers)
+        root_base_layer = host.base_layer
+
+        token: Any = BASE_LAYER
+        reliable = True
+        origin_x = 0.0
+        origin_y = 0.0
+        node: Optional[Component] = component
+        while node is not None and node is not window:
+            if not getattr(node, "_allows_subtree_culling", True):
+                reliable = False
+            # 条目绘制链：entry.paint 平移 entry.offset，其后逐级累加子组件 offset
+            origin_x += node.offset_x
+            origin_y += node.offset_y
+            parent = getattr(node, "parent", None)
+            if isinstance(parent, OverlayLayer) and parent in root_layers:
+                token = node  # 根宿主条目根
+                break
+            if node is root_base_layer:
+                token = BASE_LAYER  # 根内容区（嵌套 BaseLayer 继续上溯）
+                break
+            node = parent
+        return (token, origin_x, origin_y, reliable)
+
     def layer_dirty_reports(self, component: Component) -> List[tuple]:
         """归因组件所属视觉组并给出保守脏区提示
 
-        归因规则（ADR 0005：视觉组 = 条目）：
-        - 组件归属其**根宿主**上的浮层条目根（父节点是根宿主 ``OverlayLayer``
-          的祖先）→ token 即条目根组件；
-        - 嵌套宿主的条目随外层内容绘制 → 继续上溯归因到 ``BASE_LAYER``；
-        - 条目隐藏（组件级 hide / release 保留实例）时该条目不在本帧视觉组
-          集合中，返回空列表（无组可标脏）
-        - 没有浮层祖先 → BASE_LAYER（内容区统一绘制）
-        - ``Window`` 自身 → BASE_LAYER
+        归因规则见 :meth:`_attribute_visual_group`：组件归属其**根宿主**上的
+        浮层条目根；嵌套宿主的内容与条目都随外层内容绘制（嵌套 ``BaseLayer``
+        不截断归因）；没有浮层祖先 → ``BASE_LAYER``；``Window`` 自身 →
+        ``BASE_LAYER``。条目隐藏（组件级 hide / release 保留实例）时该条目不在
+        本帧视觉组集合中，返回空列表（无组可标脏）。
 
         脏区 = 组件在所属条目表面内的绘制范围（组件到条目根的 offset 链 +
         ``paint_bounds()``，逻辑像素）。**仅为提示**：合并、裁剪、部分更新
@@ -58,31 +106,12 @@ class WindowRenderPipeline:
         """
         window = self._window
         manager = window.overlay_host
-        root_layers = set(manager.layers)
-        token: Any = BASE_LAYER
-        rect: Optional[Rect] = None
-        reliable = True
-        origin_x = 0.0
-        origin_y = 0.0
-        node: Optional[Component] = component
-        while node is not None and node is not window:
-            if not getattr(node, "_allows_subtree_culling", True):
-                reliable = False
-            # 条目绘制链：entry.paint 平移 entry.offset，其后逐级累加子组件 offset
-            origin_x += node.offset_x
-            origin_y += node.offset_y
-            parent = getattr(node, "parent", None)
-            if isinstance(parent, OverlayLayer) and parent in root_layers:
-                token = node  # 条目根
-                break
-            if isinstance(node, BaseLayer):
-                token = BASE_LAYER
-                break
-            node = parent
+        token, origin_x, origin_y, reliable = self._attribute_visual_group(component)
 
         if token is not BASE_LAYER and not (manager.contains(token) and token.visible):
             return []
 
+        rect: Optional[Rect] = None
         if reliable:
             try:
                 bx, by, bw, bh = component.paint_bounds()
@@ -119,22 +148,140 @@ class WindowRenderPipeline:
     def request_layout_from(self, component: Component) -> None:
         """组件级重布局请求入口（Component.request_layout 的统一落点）
 
-        语义与 request_repaint_from 相同，额外标记整窗布局脏（_needs_layout），
-        布局帧由帧首全量重绘所有视觉组承载（布局可能移动任意组的内容），
-        因此脏区提示为整组（None）。
+        分层渲染器（``supports_layers``）下，布局请求按视觉组归因落到**条目级
+        布局根**（``window._layout_dirty_tokens``）：条目内失效只重排该条目、
+        只标脏该条目层；base 内容失效只重排 base。归因不可靠时回退整窗布局
+        （``window._needs_layout``），回退条件见 :meth:`_supports_partial_layout`。
+
+        单层渲染器保持原行为：整窗布局 + 整窗重绘。布局帧的脏区提示恒为整组
+        （``rect=None``），因为布局可能移动该组内任意内容。
         """
         window = self._window
+        token, _ox, _oy, reliable = self._attribute_visual_group(component)
+        partial = self._supports_partial_layout(component, token, reliable)
+        host = window.overlay_host
+
         if self.renderer_supports_layers():
-            renderer = window.renderer
-            hwnd = window.hwnd
-            for token, _rect in self.layer_dirty_reports(component):
-                renderer.mark_layer_dirty(hwnd, token, None)
+            # 布局可能移动该组内任意内容：脏区提示为整组（rect=None）。
+            # 归因 token 已算出，无需再次遍历父链；隐藏/已出栈条目无组可标脏。
+            if token is BASE_LAYER or (host.contains(token) and token.visible):
+                window.renderer.mark_layer_dirty(window.hwnd, token, None)
+
         if window._painting:
             window._pending_repaint = True
-            window._pending_needs_layout = True
+            if partial:
+                window._pending_layout_tokens.add(token)
+            else:
+                window._pending_needs_layout = True
             return
-        window._needs_layout = True
+        if partial:
+            window._layout_dirty_tokens.add(token)
+        else:
+            window._needs_layout = True
         window.invalidate()
+
+    # ==================== 条目级布局根（§1） ====================
+
+    def _supports_partial_layout(self, component: Component, token: Any, reliable: bool) -> bool:
+        """该布局请求能否落到条目级布局根（否则回退整窗布局）。
+
+        回退条件（保守）：
+
+        - 渲染器不支持分层（单层路径行为不变）；
+        - 归因路径含绘制期变换（``reliable=False``）——布局坐标链不可信；
+        - 组件是宿主/层/窗口自身（结构性变化：新建层、内容增删、resize）；
+        - 根宿主不在窗口根下（自定义根）或相邻几何陈旧；
+        - token 既不是 ``BASE_LAYER`` 也不是仍被宿主采用的条目根。
+        """
+        window = self._window
+        if not self.renderer_supports_layers():
+            return False
+        if not reliable:
+            return False
+        if component is window:
+            return False
+        if isinstance(component, (OverlayHost, OverlayLayer, BaseLayer)):
+            # 宿主内部结构变化（建层 / 内容区整体操作）：必须整窗布局
+            return False
+        host = window.overlay_host
+        if getattr(host, "parent", None) is not window:
+            return False
+        if token is BASE_LAYER:
+            return True
+        return bool(host.contains(token))
+
+    def _can_layout_partially(self, tokens: set) -> bool:
+        """当前树几何是否允许部分布局（窗口 resize 后必须整窗布局）。
+
+        宿主 / 内容层 / 目标条目所在层的几何必须与窗口一致；陈旧说明 resize 后
+        尚未整窗布局，条目级布局会基于错误容器尺寸解析放置。
+        """
+        window = self._window
+        host = window.overlay_host
+        if getattr(host, "parent", None) is not window:
+            return False
+        if float(host.width) != float(window.width) or float(host.height) != float(window.height):
+            return False
+        base = host.base_layer
+        if float(base.width) != float(host.width) or float(base.height) != float(host.height):
+            return False
+        for token in tokens:
+            if token is BASE_LAYER:
+                continue
+            layer = host.layer_for(token)
+            if layer is None:
+                return False
+            if float(layer.width) != float(host.width) or float(layer.height) != float(host.height):
+                return False
+        return True
+
+    def _run_partial_layout(self, tokens: set) -> List[Any]:
+        """处理 token 级布局脏组，返回本帧实际布局（需重绘）的 token 列表。
+
+        - ``BASE_LAYER``：只重排内容区；
+        - 可见条目：只重排该条目；
+        - 隐藏条目：**保留**在 ``_layout_dirty_tokens`` 中，待再次可见时重排
+          （重绘语义下隐藏条目无组可标脏，但布局请求不能丢）；
+        - 已出栈/销毁的条目：丢弃；
+        - 最后按最新锚点几何重定位全部 anchored 条目（锚点可能在 base 或别条目内）。
+        """
+        window = self._window
+        host = window.overlay_host
+        laid_out: List[Any] = []
+        pending: set = set()
+
+        base_dirty = BASE_LAYER in tokens
+        if base_dirty:
+            tokens.discard(BASE_LAYER)
+            host.layout_base()
+            laid_out.append(BASE_LAYER)
+
+        measured_entries: List[Component] = []
+        for token in list(tokens):
+            if not host.contains(token):
+                # 条目已 release/dispose：布局请求没有宿主可承载
+                continue
+            if not token.visible:
+                pending.add(token)  # 隐藏条目：保留脏组，待可见时重排
+                continue
+            host.layout_entry(token, relayout=True)
+            # 已测量：后续 anchored 重定位不得再次 layout()（单次布局约束）
+            measured_entries.append(token)
+            laid_out.append(token)
+
+        # 锚点可能位于 base 内容或另一个条目：所有布局完成后统一重定位
+        if laid_out:
+            for component in host.relayout_anchored_entries(already_laid_out=measured_entries):
+                if component not in laid_out:
+                    laid_out.append(component)
+
+        # 部分布局后同步受影响子树的绝对坐标（其余子树保持惰性重算）
+        for token in laid_out:
+            root = host.base_layer if token is BASE_LAYER else token
+            root.update_absolute_position(force=True)
+
+        window._layout_dirty_tokens = pending
+        return laid_out
 
     # ==================== 帧循环挂起/恢复 ====================
 
@@ -280,6 +427,13 @@ class WindowRenderPipeline:
             if window._pending_needs_layout:
                 window._needs_layout = True
                 window._pending_needs_layout = False
+            if window._pending_layout_tokens:
+                if window._needs_layout:
+                    # 已有整窗布局请求：token 级脏组被其覆盖
+                    window._pending_layout_tokens.clear()
+                else:
+                    window._layout_dirty_tokens.update(window._pending_layout_tokens)
+                    window._pending_layout_tokens.clear()
             if window._pending_repaint:
                 window._pending_repaint = False
                 # 动画帧循环中（_frame_scheduled=True）：下一帧已由 schedule_repaint 的
@@ -290,29 +444,55 @@ class WindowRenderPipeline:
                 if not window._frame_scheduled and window._platform_window is not None:
                     window._platform_window.invalidate_rect()
 
-    def _ensure_layout(self, timings, enable_perf: bool) -> bool:
-        """需要时执行整窗布局 + 绝对坐标同步；返回是否执行了布局。
+    def _ensure_layout(self, timings, enable_perf: bool) -> tuple:
+        """需要时执行布局；返回 ``(did_layout, dirty_tokens)``。
 
-        布局后强制遍历整棵树，确保深层子组件的绝对坐标同步更新
-        （set_bounds_internal 的 dirty 标记无法覆盖所有情况，例如子组件
-        offset 未变但父组件位置变化）。计时口径：遍历不计入 layout stage。
+        - ``dirty_tokens is None`` 且 ``did_layout=True``：整窗布局（调用方需把全部
+          视觉组标脏）；
+        - ``dirty_tokens`` 为 token 列表：条目级部分布局，调用方只标脏这些组；
+        - ``did_layout=False``：本帧没有执行布局（含"脏组全部隐藏"的情况）。
+
+        整窗布局后强制遍历整棵树同步绝对坐标（``set_bounds_internal`` 的 dirty
+        标记无法覆盖"子组件 offset 未变但父组件位置变化"等场景）；部分布局只同步
+        受影响的子树根。计时口径：遍历不计入 layout stage。
         """
         window = self._window
-        if not window._needs_layout:
+        full = bool(window._needs_layout)
+        tokens = set(window._layout_dirty_tokens)
+        if not full and not tokens:
             if enable_perf:
                 timings["layout"] = 0.0
-            return False
+            return (False, None)
+
+        if not full:
+            # 已出栈/销毁的条目标记不再有宿主可承载：直接丢弃，不触发回退
+            host = window.overlay_host
+            tokens = {
+                token
+                for token in tokens
+                if token is BASE_LAYER or host.contains(token)
+            }
+            window._layout_dirty_tokens = tokens
+
+        if full or not self._can_layout_partially(tokens):
+            # 整窗布局（结构性变化 / 归因不可靠 / 层几何陈旧）
+            if enable_perf:
+                t0 = time.perf_counter()
+            window_constraints = BoxConstraints.tight(window.width, window.height)
+            window.layout(window_constraints)
+            window._needs_layout = False
+            window._layout_dirty_tokens.clear()
+            if enable_perf:
+                timings["layout"] = (time.perf_counter() - t0) * 1000
+            window.update_absolute_position(force=True)
+            return (True, None)
 
         if enable_perf:
             t0 = time.perf_counter()
-        window_constraints = BoxConstraints.tight(window.width, window.height)
-        window.layout(window_constraints)
-        window._needs_layout = False
+        laid_out = self._run_partial_layout(tokens)
         if enable_perf:
             timings["layout"] = (time.perf_counter() - t0) * 1000
-
-        window.update_absolute_position(force=True)
-        return True
+        return (bool(laid_out), laid_out if laid_out else None)
 
     def paint_single_layer(self, hwnd, enable_perf: bool, timings, render_times) -> int:
         """单层渲染路径（renderer.supports_layers=False）
@@ -337,7 +517,7 @@ class WindowRenderPipeline:
                 timings["clear_background"] = (time.perf_counter() - t0) * 1000
 
             # ✅ 仅在布局脏标记为 True 时执行布局计算
-            # request_layout() 会设置 _needs_layout=True
+            # request_layout() 会设置 _needs_layout=True（单层渲染器恒整窗布局）
             # request_repaint() 仅触发重绘，不设置此标记
             self._ensure_layout(timings, enable_perf)
 
@@ -383,20 +563,25 @@ class WindowRenderPipeline:
     def paint_layers(self, hwnd, enable_perf: bool, timings, render_times) -> int:
         """分层渲染路径（renderer.supports_layers=True 时启用）
 
-        窗口层职责：布局（整窗语义）、视觉组列表声明（BASE_LAYER + 条目插入序）、
-        逐组绘制循环、清屏色选择。视觉组的表面生命周期 / 脏状态 / 重绘调度
-        全部由渲染器（平台层）内部管理——本方法只按渲染器的 should_paint 判定
-        跳过干净组。返回实际绘制的组件数量（perf 统计用）。
+        窗口层职责：布局（整窗或条目级布局根）、视觉组列表声明（BASE_LAYER +
+        条目插入序）、逐组绘制循环、清屏色选择。视觉组的表面生命周期 / 脏状态 /
+        重绘调度全部由渲染器（平台层）内部管理——本方法只按渲染器的 should_paint
+        判定跳过干净组。返回实际绘制的组件数量（perf 统计用）。
         """
         window = self._window
         renderer = window.renderer
 
-        # ✅ 布局与单层路径同语义：request_layout() 设置 _needs_layout
-        layout_ran = self._ensure_layout(timings, enable_perf)
+        # ✅ 布局：整窗（结构性变化）或条目级（归因到视觉组的部分布局）
+        layout_ran, layout_tokens = self._ensure_layout(timings, enable_perf)
 
-        # 布局可能移动任意视觉组的内容 → 全量重绘（由渲染器统一标记）
         if layout_ran:
-            renderer.mark_all_layers_dirty(hwnd)
+            if layout_tokens is None:
+                # 整窗布局可能移动任意视觉组的内容 → 全量重绘（渲染器统一标记）
+                renderer.mark_all_layers_dirty(hwnd)
+            else:
+                # 条目级布局只影响被重排的组（base / 条目）：逐组整组失效
+                for token in layout_tokens:
+                    renderer.mark_layer_dirty(hwnd, token, None)
 
         # BASE_LAYER + 可见条目（插入序，自底向上）；隐藏条目 / release 保留实例
         # 不声明，其表面由渲染器回收（条目再次显示时按当前视觉组重建）

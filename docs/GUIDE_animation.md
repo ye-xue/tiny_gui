@@ -217,3 +217,104 @@ def on_animation_frame(self, frame: AnimationFrame):
 单层渲染（D2D）/headless 后端零额外开销：整窗重绘语义下 `request_repaint` 只挂起补帧标记。
 
 > 回归测试：`tests/ui/test_window_layers.py::TestAnimationFrameInvalidation`（`LayeredHeadlessRenderer` 断言动画帧标脏并重绘所在视觉组，覆盖 Loading 三件套 / Progress / Message 入场）。
+
+### 5.1 暂停协议：隐藏浮层内的循环动画
+
+隐藏条目（组件级 `hide()` / `release` 保留实例）内的 loading 指示器不应继续驱动帧循环。
+需要"隐藏即暂停、显示续播"的**循环动画**可实现 `Animatable.is_animation_paused()`：
+
+- `_LoadingBase`（`Spin` / `SimpleLoading` / `DotLoading`）按**有效可见性**判断：自身及全部
+  祖先（含所属浮层条目）均可见才推进；
+- `AnimationManager` 跳过暂停项、**保留注册**（不剪枝）：隐藏期间其他动画驱动帧后，
+  再次显示仍从当前进度续播，不需要重新 `register()`；
+- 暂停项不计入 `has_active_animations()`：只有隐藏 loading 时窗口帧循环保持空闲
+  （最小化恢复也不会重新调度）。
+
+```python
+# ✅ 循环动画：实现暂停协议（仅 _LoadingBase 这类可安全恢复的动画）
+def is_animation_paused(self) -> bool:
+    return not self._is_effectively_visible()   # 父链可见性
+
+# ❌ 退场动画不要实现：依赖 on_end 完成移除，暂停后永远无法清理
+#    _AnimatedOverlayBase 淡出 / Message / Notification 退场
+```
+
+> 回归测试：`tests/core/test_animation.py::TestAnimationPauseProtocol`、
+> `tests/ui/services/test_loading_service.py::TestHiddenAnimationPause`。
+
+
+## 6. 浮层动画：绘制期属性优先与条目级布局根
+
+浮层（Modal / Drawer / Message / Notification / Popover / 选择器面板）的动画分两类，
+选择错误的机制会带来**整窗布局 + 全层重绘**：
+
+| 动画 | 允许的机制 | 禁止 |
+|:---|:---|:---|
+| 显隐、淡入淡出、堆叠让位、hover 展开 | 绘制期属性：opacity / transform / scale / clip / 内部绘制几何（如 `Message` 的上边距在 render/命中时平移） | 动画帧 `request_layout()` |
+| 滚动吸附、`Collapse`、`AnimatedProps` 改布局属性 | `request_layout()`，但必须落在**条目级布局根**内（ADR 0008）：只重排该条目、只标脏该条目视觉组 | 触发整窗布局 / `mark_all_layers_dirty` |
+
+### 6.1 正反例
+
+```python
+# ✅ 显隐动画：进度只影响绘制（Modal / Drawer / Message 入场）
+ctrl.add_listener(self._on_anim_changed)
+def _on_anim_changed(self):
+    self.request_repaint()          # 只重绘所属条目，不重排
+
+def render(self, context):
+    progress = self._anim_tween.value
+    context.push_opacity(progress)  # 绘制期属性
+    ...
+
+# ✅ 布局动画：滚动吸附在浮层条目内（TimePanel 列）
+def _on_scroll_anim(self):
+    self._list.scroll_offset = self._scroll_anim.value   # setter 内部 request_layout
+    # 动画帧只重排选择器条目；frame tokens 只含选择器条目层
+
+# ❌ 动画帧改布局属性：每帧整窗布局 + mark_all_layers_dirty
+def _on_anim_changed(self):
+    self.padding = int(20 * self._anim_tween.value)      # 触发 request_layout
+    self.request_layout()
+
+# ❌ 为滚动动画新增绘制期平移（与 AGENTS §18 冲突）
+def render(self, context):
+    context.translate(0, -self.scroll_offset)            # 命中/裁剪会与视觉脱节
+```
+
+### 6.2 测试写法（分层渲染帧 token）
+
+使用 `tests/ui/_layered.py` 的分层测试桩断言「动画帧只重绘条目层」：
+
+```python
+from tests.ui._layered import BASE_LAYER, make_layered_window
+
+def test_picker_snap_only_repaints_picker_layer(layered_window):
+    win, runner, renderer = make_layered_window(layered_window)  # 或 layered_window(...)
+    panel = TimePanel(value=time(8, 0, 0))
+    win.show_overlay(panel, layer="popover")
+    runner.pump_frame()              # 打开面板：结构性变化 → 整窗布局一次
+
+    renderer.reset_recording()
+    all_dirty_before = renderer.all_dirty_calls
+    panel.value = time(11, 0, 0)     # 公开 API 触发吸附动画
+
+    for _ in range(40):
+        runner.pump_frame()
+        win.animation_manager._process_frame(1 / 60)
+        if not win.animation_manager.has_active_animations():
+            break
+
+    assert renderer.frames
+    assert all(BASE_LAYER not in frame for frame in renderer.frames)  # base 不参与
+    assert renderer.all_dirty_calls == all_dirty_before               # 无整窗布局
+    assert any(frame == [panel] for frame in renderer.frames)
+```
+
+要点：
+
+- **用公开组件路径触发**（`TimePanel.value` / `TimePicker` 面板点选），不要直接构造私有
+  `_TimeColumn`；
+- 首帧/结构变化帧允许整窗布局；断言「动画稳定帧」时先 `reset_recording()` 并跳过首帧；
+- 单层渲染器（D2D/headless 默认）整窗重绘，帧 token 断言只对 `supports_layers=True` 有意义。
+
+> 存量例外已删除：条目级布局根落地后，时间滚轮吸附按上述验收，不再登记例外。

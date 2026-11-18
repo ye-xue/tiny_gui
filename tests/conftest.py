@@ -155,3 +155,26 @@ def headless_window():
     runner.setup()
     yield win, runner
     runner.teardown()
+
+
+@pytest.fixture
+def layered_window(headless_runner):
+    """工厂 fixture：创建带分层测试渲染器的 ``Window``（§5 测试基建）。
+
+    返回 ``(win, runner, renderer)``；``renderer`` 是
+    ``tests.ui._layered.LayeredHeadlessRenderer``，记录声明 token / 绘制帧 /
+    ``mark_all_layers_dirty`` 计数 / ``mark_layer_dirty`` 明细。
+
+    用法::
+
+        def test_x(layered_window):
+            win, runner, renderer = layered_window(child=Text("hi"))
+            runner.pump_frame()
+            assert renderer.frames[-1] == [BASE_LAYER]
+    """
+    from tests.ui._layered import make_layered_window
+
+    def _make(**kwargs):
+        return make_layered_window(headless_runner, **kwargs)
+
+    return _make

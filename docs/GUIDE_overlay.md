@@ -219,6 +219,10 @@ Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
 
 没有宿主时隐式 adopt 抛明确错误（提示把浮层容器 `OverlayHost` 放进窗口）。
 
+**嵌套宿主的视觉组归因**：嵌套宿主不是独立视觉组，其内容与浮层条目都随外层内容
+绘制——归因继续上溯到外层条目根；嵌套宿主位于根内容区时归 `BASE_LAYER`。嵌套
+`BaseLayer` 不构成归因边界（命中/遮挡语义与绘制归因语义相互独立）。
+
 ## 层与 z 序（ADR 0005）
 
 默认层名及其预设（`layers=` 的名单顺序**不决定 z 序**）：
@@ -258,6 +262,19 @@ Overlay.of(component)          # 沿 logical_parent 找最近的 OverlayHost
 - **显示即置顶**：`show()` / 重复 adopt / 服务新增条目都会把条目提到全局栈顶。
 - 隐藏/release 的条目不参与绘制、命中、视觉组（表面回收），但保留实例可再次打开；
   再次 adopt 重新入栈顶。
+
+## 浮层动画约束（ADR 0008）
+
+- **显隐 / 堆叠让位 / 淡入淡出只用绘制期属性**（opacity / transform / scale / clip /
+  内部绘制几何），动画帧禁止 `request_layout()`。
+- **布局动画**（条目内滚动吸附、`Collapse`、`AnimatedProps` 改布局属性）允许
+  `request_layout()`，但必须落在**条目级布局根**内：只重排该条目、只标脏该条目视觉组，
+  不触发整窗布局 / `mark_all_layers_dirty`。
+- **滚动偏移**在 layout 中烤进子组件 offset（AGENTS §18），不得用绘制期平移。
+- 隐藏条目内的 loading 类循环动画会随有效可见性**暂停**（不推进、不维持帧循环），
+  再次显示时从当前进度续播；依赖 `on_end` 完成清理的退场动画不纳入暂停语义。
+- 分层渲染下动画稳定帧的 frame tokens 只含条目层（不含 `BASE_LAYER`），
+  `mark_all_layers_dirty` 不增加；回归测试见 `tests/ui/test_window_layers.py`。
 
 ## 生命周期
 

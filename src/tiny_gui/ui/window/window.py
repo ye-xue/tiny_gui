@@ -297,6 +297,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # 初始为 True，确保首次绘制时执行布局
         self._needs_layout = True
 
+        # ✅ 条目级布局脏组（§1，分层渲染）：token = BASE_LAYER / 条目根组件。
+        # 条目内布局失效只重排该条目；隐藏条目的 token 保留到再次可见时重排。
+        self._layout_dirty_tokens: set = set()
+        self._pending_layout_tokens: set = set()
+
         # ✅ 绘制期间挂起的 repaint/layout 请求标记
         # _painting=True 时触发的 request_repaint/request_layout 会设此标记
         # _on_paint finally 中检查并补一帧 InvalidateRect

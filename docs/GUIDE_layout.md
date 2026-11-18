@@ -62,6 +62,26 @@ Window._on_paint()
       → 递归布局整棵组件树
 ```
 
+**条目级布局根（relayout boundary，ADR 0008）**：分层渲染（DComp/headless 分层桩）下，
+`request_layout()` 归因到视觉组——内容区归 `BASE_LAYER`、浮层条目归该条目根。布局帧
+只重排被归因的组：
+
+```
+request_layout()（条目内组件）
+  → OverlayHost.layout_entry(条目根)          # 只测量该条目
+  → OverlayLayer.layout_entry()              # 解析 anchored placement
+  → 重新定位全部 anchored 条目               # 锚点可能在 base 或另一个条目内
+  → 只把该条目视觉组标脏
+
+request_layout()（base 内容）
+  → OverlayHost.layout_base()                # 只测量内容区
+  → 重新定位 anchored 条目
+  → 只把 BASE_LAYER 标脏
+```
+
+结构性变化（窗口 resize、DPI/缩放、主题切换、新建层、宿主/窗口自身请求、归因路径含
+绘制期变换）仍整窗布局并全量失效。单层渲染器（D2D）保持整窗布局语义不变。
+
 ---
 
 ## 4. 单次布局流程（Row / Column）
@@ -287,13 +307,15 @@ ScrollView(scroll_direction="both", child=large_canvas)
 ```
 属性变化 (property.setter)
   → request_layout()
+    → 归因到布局脏组（BASE_LAYER / 条目根；分层渲染）
     → Window 收到 WM_PAINT
       → _on_paint()
-        → window.layout(tight_constraints)   ← 根组件开始递归布局
-          → Row/Column.layout()               ← Phase 1/2: 每子组件 layout 一次
-          → child.set_bounds_internal()      ← Phase 3: 定位（尺寸 = layout 返回值）
-        → update_absolute_position()         ← 更新绝对坐标缓存
-        → render()                           ← 渲染
+        → _ensure_layout()
+          → 整窗：window.layout(tight_constraints)   ← 结构性变化
+          → 部分：OverlayHost.layout_base()          ← 只重排内容区
+                  OverlayHost.layout_entry(条目)     ← 只重排该条目
+          → 重新定位 anchored 条目 + update_absolute_position(受影响子树)
+        → render()                                   ← 只重绘受影响的视觉组
 ```
 
 ### 关键方法
@@ -301,9 +323,11 @@ ScrollView(scroll_direction="both", child=large_canvas)
 | 方法 | 作用 |
 |---|---|
 | `layout(constraints)` | 接收约束，计算并返回自身尺寸。容器组件递归调用子组件 |
+| `OverlayHost.layout_base()` / `layout_entry(component)` | 条目级布局根入口（内部）：只重排内容区 / 单个条目 |
+| `OverlayHost.relayout_anchored_entries()` | 布局后按最新锚点几何重新放置 anchored 条目 |
 | `set_bounds_internal(x, y, w, h)` | 设置最终位置和尺寸（父组件调用），同时更新绝对坐标缓存 |
 | `get_preferred_size()` | 返回组件无约束时的首选尺寸（用于估算） |
-| `request_layout()` | 标记需要重新布局，触发下次 WM_PAINT |
+| `request_layout()` | 标记所属布局脏组，触发下次 WM_PAINT |
 
 ---
 

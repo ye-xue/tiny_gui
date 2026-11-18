@@ -53,6 +53,20 @@ class Animatable:
         """检查动画是否活跃"""
         return False
 
+    def is_animation_paused(self) -> bool:
+        """检查动画是否应暂停推进（默认 False = 不暂停）。
+
+        暂停语义（可选能力，白名单式实现）：
+
+        - 暂停项**保留在** ``AnimationManager`` 注册表中，不参与推进、不计入
+          ``has_active_animations()``（隐藏期间帧循环可空闲）；
+        - 暂停解除后从当前进度继续播放，注册关系不丢失；
+        - 只有"有效可见性"可安全恢复的循环动画（如 loading 指示器）才实现本协议；
+          依赖 ``on_end`` 完成清理的有限时长动画（浮层退场、Message/Notification
+          退场）**不得**实现，避免暂停后永远无法完成移除。
+        """
+        return False
+
 
 class _ListenerMixin:
     """监听器管理（AnimationController / CurvedAnimation / Animation 共用）。"""
@@ -155,8 +169,25 @@ class AnimationManager:
         # 注册 transient callback，由 SchedulerBinding 在 TRANSIENT 阶段调用
         if self._scheduler is not None:
             self._scheduler.add_transient_callback(self._on_transient_tick)
-        if hasattr(self._window, "request_repaint"):
-            self._window.request_repaint()
+        self._request_frame()
+
+    def _request_frame(self) -> None:
+        """请求一帧（帧调度入口），不按组件归因标脏视觉组。
+
+        动画帧的脏区由各 Animatable 逐帧 ``request_repaint()`` 上报；这里若走
+        ``Window.request_repaint()`` 会把整个 ``BASE_LAYER`` 组标脏，导致动画首帧
+        无谓重绘背景。绘制周期内（``_painting``）只挂起补帧标记，避免紧循环。
+        """
+        window = self._window
+        if window is None:
+            return
+        if getattr(window, "_painting", False):
+            window._pending_repaint = True
+            return
+        if hasattr(window, "invalidate"):
+            window.invalidate()
+        elif hasattr(window, "request_repaint"):
+            window.request_repaint()
 
     def _on_transient_tick(self, delta: float):
         """SchedulerBinding transient callback —— 每帧由 Scheduler 在 TRANSIENT 阶段调用。
@@ -164,9 +195,14 @@ class AnimationManager:
         对齐 Flutter TickerProvider 模式：动画 ticker 注册为 transient callback，
         由 SchedulerBinding.handle_begin_frame 统一驱动帧阶段。
         transient callback 执行后自动清空，需在回调中重新注册以持续接收帧。
+
+        只要注册表仍有动画项（含全部暂停项）就继续挂接回调：暂停期间帧循环会空闲
+        （``has_active_animations()`` 为 False），但下一次因其他原因（如 ``show()``
+        触发布局）绘制的帧会再次进入本回调；暂停项解除暂停后即可从当前进度续播，
+        无需等待新的 ``register()``。
         """
-        still_active = self._process_frame(delta)
-        if still_active and self._scheduler is not None:
+        self._process_frame(delta)
+        if self._is_running and self._animatables and self._scheduler is not None:
             self._scheduler.add_transient_callback(self._on_transient_tick)
 
     def stop(self):
@@ -189,10 +225,14 @@ class AnimationManager:
             frame = AnimationFrame(timestamp=time.perf_counter(), delta_time=applied_delta)
             active = [a for a in self._animatables if a.is_animation_active()]
             for animatable in active:
+                # 暂停项：保留注册、不推进（隐藏浮层内的循环动画）
+                if self._is_paused(animatable):
+                    continue
                 try:
                     animatable.on_animation_frame(frame)
                 except Exception as e:
                     logger.error("[AnimationManager] Error updating animation: %s", e)
+            # 仅剪除"不再活跃"的项；暂停项仍活跃，保留以便解除暂停后续播
             self._animatables = [a for a in self._animatables if a.is_animation_active()]
             anim_time = (time.perf_counter() - anim_start) * 1000
             if self._window and hasattr(self._window, "perf_stats"):
@@ -200,20 +240,36 @@ class AnimationManager:
             if not self._animatables:
                 self.stop()
                 return False
-            return True
+            return self.has_active_animations()
         finally:
             self._processing = False
 
+    @staticmethod
+    def _is_paused(animatable: Animatable) -> bool:
+        """动画项是否处于暂停（``Animatable.is_animation_paused``，缺省不暂停）。"""
+        is_paused = getattr(animatable, "is_animation_paused", None)
+        return bool(is_paused()) if callable(is_paused) else False
+
     def get_active_count(self) -> int:
-        return len([a for a in self._animatables if a.is_animation_active()])
+        return len(
+            [
+                a
+                for a in self._animatables
+                if a.is_animation_active() and not self._is_paused(a)
+            ]
+        )
 
     def has_active_animations(self) -> bool:
         """是否仍有未完成的动画（逻辑状态，与帧调度是否暂停无关）。
 
         窗口最小化时 ``Window._animations_paused`` 只停止帧调度（不再 SetTimer），
         不改变本方法的返回值——恢复/最大化时窗口据此判断是否重新调度帧循环。
+        暂停项（``is_animation_paused()``，如隐藏浮层内的 loading）不计入：
+        隐藏期间帧循环应保持空闲。
         """
-        return any(a.is_animation_active() for a in self._animatables)
+        return any(
+            a.is_animation_active() and not self._is_paused(a) for a in self._animatables
+        )
 
 
 # ==================== 缓动曲线 (Easing Curves) ====================

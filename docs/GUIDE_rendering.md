@@ -224,19 +224,42 @@ renderer.end_paint(hwnd, context)             # 结束绘制并提交
 - 每个**可见条目**对应一个 token（条目根组件自身），顺序 = 条目插入序；
   条目内多个子组件共享同一 token，按条目内树序绘制；
 - 隐藏条目（组件级 hide / release 保留实例）**不在**本帧列表中，其表面由渲染器
-  回收（再次显示时重建）；嵌套宿主的条目随外层内容绘制，归 `BASE_LAYER`。
+  回收（再次显示时重建）；
+- **嵌套宿主不是独立视觉组**：其内容与条目都随外层内容绘制，归因到外层条目根；
+  嵌套宿主位于根内容区时归 `BASE_LAYER`。归因不按嵌套 `BaseLayer` 截断——它是
+  命中/遮挡语义的边界，不是绘制归因边界。
 
-### 5.2 布局与全量失效
+### 5.2 布局与失效范围（条目级布局根）
+
+分层渲染下布局分两类（ADR 0008）：
+
+**整窗布局**（`window._needs_layout`）——结构性变化：窗口 resize、DPI/缩放、主题切换、
+新建命名层、宿主/窗口自身请求布局、归因不可靠（绘制期变换路径 / 自定义根）时：
 
 ```
-if window._needs_layout:
-    window.layout(BoxConstraints.tight(window.width, window.height))
-    window._needs_layout = False
-    window.update_absolute_position(force=True)
-    renderer.mark_all_layers_dirty(hwnd)      # 布局可能移动任意组内容
+window.layout(BoxConstraints.tight(window.width, window.height))
+window._needs_layout = False
+window.update_absolute_position(force=True)
+renderer.mark_all_layers_dirty(hwnd)      # 布局可能移动任意组内容
 ```
 
-布局语义与单层路径完全一致，唯一区别是布局发生后显式把所有视觉组标脏。
+**条目级部分布局**（`window._layout_dirty_tokens`，token = `BASE_LAYER` / 条目根）：
+
+```
+# token 级脏组，通常来自 request_layout() 的视觉组归因
+host.layout_base()                         # BASE_LAYER：只重排内容区
+host.layout_entry(entry)                   # 条目：只测量该条目并解析 placement
+host.relayout_anchored_entries()           # 锚点几何变化后重定位 anchored 条目
+renderer.mark_layer_dirty(hwnd, token, None)  # 只标脏实际重排的组
+```
+
+- 隐藏条目的布局请求**保留**在 `_layout_dirty_tokens` 中，待再次可见时重排（重绘语义下
+  隐藏条目无组可标脏，但布局请求不能丢）。
+- 条目已被 release / dispose 时其 token 直接丢弃。
+- 单层渲染器（`supports_layers=False`）保持整窗布局 + 整窗重绘，行为不变。
+- 部分布局只对受影响的子树根调用 `update_absolute_position(force=True)`，其余子树继续
+  依赖 `_position_dirty` 惰性重算（与整窗布局后的几何一致，见
+  `tests/ui/test_window_layers.py::TestEntryLevelLayoutRoot`）。
 
 ### 5.3 帧协议
 
@@ -264,18 +287,21 @@ renderer.end_layered_frame(hwnd)              # 本帧唯一一次 Commit + EndP
 
 | 接口 | 调用方 | 语义 |
 |:---|:---|:---|
-| `mark_layer_dirty(hwnd, token, rect=None)` | 窗口层（`request_*_from`） | `rect=None` 整组失效；提供 `Rect` 时按并集累计脏区（逻辑像素、窗口客户区坐标） |
-| `mark_all_layers_dirty(hwnd)` | 窗口层（布局变化） | 全部视觉组整组失效 |
+| `mark_layer_dirty(hwnd, token, rect=None)` | 窗口层（`request_*_from` / 条目级布局） | `rect=None` 整组失效；提供 `Rect` 时按并集累计脏区（逻辑像素、窗口客户区坐标） |
+| `mark_all_layers_dirty(hwnd)` | 窗口层（整窗布局） | 全部视觉组整组失效 |
 | `begin_layered_frame(hwnd, tokens)` | 窗口层（帧首） | 声明组列表、diff 表面、快照脏状态（dirty→pending） |
 | `should_paint_layer(hwnd, token)` | 窗口层（逐组） | 该组本帧是否重绘 |
 | `begin_paint_layer` / `end_paint_layer` | 窗口层（逐组） | 开启/结束该组表面绘制；首次完整更新后才 `SetContent` |
 | `end_layered_frame(hwnd)` | 窗口层（帧末） | 单帧单次 `IDCompositionDevice::Commit` + `EndPaint` |
 
-**组件 → 视觉组归因**（`WindowRenderPipeline.layer_dirty_reports`）：
+**组件 → 视觉组归因**（`WindowRenderPipeline.layer_dirty_reports` /
+`_attribute_visual_group`）：
 
 - 沿父链找到最近的**条目根**（父节点是根宿主 `OverlayLayer` 的祖先）→ 归该条目组；
   没有浮层祖先 → `BASE_LAYER`；`Window` 自身 → `BASE_LAYER`。
-- 嵌套宿主的条目随外层内容绘制 → 继续上溯归因到 `BASE_LAYER`。
+- **嵌套宿主**（`OverlayHost` 位于浮层条目内或根内容区内）随外层内容绘制：其内容与
+  条目都继续上溯到外层条目根；嵌套 `BaseLayer` 不截断归因（只有**根宿主**的
+  `BaseLayer` 才归 `BASE_LAYER`）。
 - 归因到隐藏 / 已出栈条目（不在本帧视觉组集合中）时返回空列表，无组可标脏。
 - 脏区提示 = 条目根到此组件的 offset 链 + `component.paint_bounds()`（逻辑像素）。
   路径上存在绘制期变换（`_allows_subtree_culling=False`，如 `Transform`）或绘制范围

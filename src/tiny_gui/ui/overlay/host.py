@@ -260,21 +260,42 @@ class OverlayLayer(Component):
         for child in self._children:
             if not child.visible:
                 continue
-            placement = self._placements.get(child)
-            if placement is None:
-                self._resolved_sides[child] = None
+            self.layout_entry(child)
+        return (self.width, self.height)
+
+    def layout_entry(self, child: Component, *, relayout: bool = True) -> bool:
+        """布局/重定位层内单个条目（条目级布局根入口，§1）。
+
+        Args:
+            child: 层内条目根组件。
+            relayout: ``True`` 重新测量并解析放置；``False`` 只按当前尺寸重新解析
+                anchored 位置（锚点几何变化后跟随，不重复调用 ``layout()``）。
+
+        Returns:
+            条目 offset / 尺寸是否变化。
+        """
+        if child not in self._children:
+            return False
+        old_bounds = (child.offset_x, child.offset_y, child.width, child.height)
+        placement = self._placements.get(child)
+        if placement is None:
+            self._resolved_sides[child] = None
+            if relayout:
                 child_constraints = BoxConstraints.loose(self.width, self.height)
                 child_w, child_h = child.layout(child_constraints)
                 child.set_bounds_internal(0, 0, child_w, child_h)
-            else:
+        else:
+            if relayout:
                 child_w, child_h = child.layout(self._panel_constraints(placement))
-                x, y, side = placement.resolve((child_w, child_h), (self.width, self.height))
-                self._resolved_sides[child] = side
-                notify_side = getattr(child, "on_overlay_side_resolved", None)
-                if callable(notify_side):
-                    notify_side(side)
-                child.set_bounds_internal(x, y, child_w, child_h)
-        return (self.width, self.height)
+            else:
+                child_w, child_h = child.width, child.height
+            x, y, side = placement.resolve((child_w, child_h), (self.width, self.height))
+            self._resolved_sides[child] = side
+            notify_side = getattr(child, "on_overlay_side_resolved", None)
+            if callable(notify_side):
+                notify_side(side)
+            child.set_bounds_internal(x, y, child_w, child_h)
+        return (child.offset_x, child.offset_y, child.width, child.height) != old_bounds
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         return False
@@ -834,6 +855,63 @@ class OverlayHost(Component):
             child_w, child_h = child.layout(layer_constraints)
             child.set_bounds_internal(0, 0, child_w, child_h)
         return (self.width, self.height)
+
+    # ==================== 条目级布局根（§1） ====================
+
+    def layout_base(self) -> None:
+        """只重新布局内容区（条目级布局根：base 部分）。
+
+        宿主与命名层的几何不变（窗口未 resize）；调用方负责随后重定位 anchored 条目
+        （``relayout_anchored_entries``）。
+        """
+        base = self._base_layer
+        base_constraints = BoxConstraints.tight(self.width, self.height)
+        base_w, base_h = base.layout(base_constraints)
+        base.set_bounds_internal(0, 0, base_w, base_h)
+
+    def layout_entry(self, component: Component, *, relayout: bool = True) -> bool:
+        """只重新布局单个浮层条目（条目级布局根，§1）。
+
+        条目隐藏在层内（组件级 hide / release 保留实例）时返回 False；调用方按
+        「布局脏组保留待可见」处理。
+        """
+        if not component.visible:
+            return False
+        layer = self.layer_for(component)
+        if layer is None:
+            return False
+        changed = layer.layout_entry(component, relayout=relayout)
+        if relayout or changed:
+            component.update_absolute_position(force=True)
+        return changed
+
+    def relayout_anchored_entries(
+        self, already_laid_out: Optional[Iterable[Component]] = None
+    ) -> List[Component]:
+        """按最新锚点几何重新放置全部可见 anchored 条目（§1）。
+
+        base 布局（锚点在内容区）或条目布局（锚点在另一个条目内）后调用。
+        已在本帧 ``layout()`` 过的条目只重新解析放置、不重复测量（单次布局约束）；
+        宽度跟随锚点（``match_anchor_width``）且本帧未测量的条目需要重新测量。
+
+        Returns:
+            位置或尺寸发生变化的条目列表（调用方据此标脏对应视觉组）。
+        """
+        measured = set(already_laid_out or ())
+        changed: List[Component] = []
+        for entry in self._records.entries:
+            component = entry.component
+            placement = entry.placement
+            if placement is None or not component.visible:
+                continue
+            layer = self.layer_for(component)
+            if layer is None:
+                continue
+            need_measure = placement.match_anchor_width and component not in measured
+            if layer.layout_entry(component, relayout=need_measure):
+                changed.append(component)
+                component.update_absolute_position(force=True)
+        return changed
 
     def render(self, context: IGraphicsContext):
         """按 z 序绘制：内容区 → 条目插入序（底 → 顶）。

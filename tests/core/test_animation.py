@@ -46,6 +46,20 @@ class _MockAnimatable(Animatable):
         self._active = active
 
 
+class _PausableAnimatable(_MockAnimatable):
+    """可暂停的动画桩（模拟隐藏浮层内的 loading 指示器）"""
+
+    def __init__(self, name="", active=True, paused=False):
+        super().__init__(name, active)
+        self._paused = paused
+
+    def is_animation_paused(self):
+        return self._paused
+
+    def set_paused(self, paused):
+        self._paused = paused
+
+
 class _MockWindow:
     """模拟窗口"""
 
@@ -334,6 +348,71 @@ class TestAnimationManager:
         am.register(c1)  # 应被跳过
         assert am._animatables.count(c1) == 0
         assert group in am._animatables
+
+
+class TestAnimationPauseProtocol:
+    """暂停协议：隐藏浮层内的循环动画（loading）暂停推进但保留注册（§2）。"""
+
+    def test_process_frame_skips_paused_and_keeps_registered(self):
+        am = AnimationManager()
+        am._is_running = True
+        paused = _PausableAnimatable("paused", paused=True)
+        active = _MockAnimatable("active")
+        am.register(paused)
+        am.register(active)
+
+        assert am._process_frame(0.016) is True
+        assert paused.frame_count == 0  # 暂停项不推进
+        assert active.frame_count == 1
+        assert paused in am._animatables  # 保留注册（解除暂停后可续播）
+
+    def test_only_paused_animations_report_no_active(self):
+        am = AnimationManager()
+        am._is_running = True
+        paused = _PausableAnimatable("paused", paused=True)
+        am.register(paused)
+
+        assert am._process_frame(0.016) is False  # 无可见动画：帧循环应空闲
+        assert am._is_running is True  # 不 stop（注册表非空，保留暂停项）
+        assert paused in am._animatables
+        assert am.has_active_animations() is False
+        assert am.get_active_count() == 0
+
+    def test_paused_animation_resumes_from_current_state(self):
+        am = AnimationManager()
+        am._is_running = True
+        anim = _PausableAnimatable("paused")
+        am.register(anim)
+
+        anim.set_paused(True)
+        am._process_frame(0.016)
+        assert anim.frame_count == 0
+        assert am._process_frame(0.016) is False
+
+        anim.set_paused(False)
+        assert am._process_frame(0.016) is True
+        assert anim.frame_count == 1  # 未重新注册即可续播
+
+    def test_transient_tick_keeps_ticker_registered_while_paused(self):
+        """全部暂停时仍保留 transient 挂接：下一帧（如 show() 触发布局）可续播。"""
+        from tiny_gui.core.scheduler import SchedulerBinding
+
+        scheduler = SchedulerBinding()
+        am = AnimationManager()
+        am._scheduler = scheduler
+        am._is_running = True
+        anim = _PausableAnimatable("paused", paused=True)
+        am.register(anim)
+        scheduler.add_transient_callback(am._on_transient_tick)
+
+        scheduler.handle_begin_frame(0.016)
+        assert anim.frame_count == 0
+        assert scheduler.transient_callback_count == 1  # 暂停期间保持挂接
+
+        anim.set_paused(False)
+        scheduler.handle_begin_frame(0.016)
+        assert anim.frame_count == 1
+        assert scheduler.transient_callback_count == 1
 
 
 # ==================== 缓动曲线测试 ====================

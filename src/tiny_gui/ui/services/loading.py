@@ -146,6 +146,8 @@ class LoadingService(OverlayService):
         self._apply_blocking(view, blocking)
         # 显示即置顶：loading 视图始终盖在已显示的浮层之上
         self._host().move_to_front(view)
+        # 隐藏期间 Spin 只是被 AnimationManager 暂停（仍保留注册），可见性恢复后
+        # 由下一帧续播；本次 request_layout 会触发那一帧，无需重新 _start_animation。
         view.visible = True
         view.request_layout()
         return self

@@ -173,6 +173,27 @@ class _LoadingBase(Component, Animatable):
     def is_animation_active(self) -> bool:
         return self._animation_active and self.visible
 
+    def is_animation_paused(self) -> bool:
+        """有效可见性为 False 时暂停（隐藏浮层 / 隐藏容器内的 loading）。
+
+        暂停而非注销：隐藏期间若其他动画驱动帧，本指示器不会被剪枝；再次显示时
+        ``AnimationManager`` 从当前进度续播，无需重新注册（``LoadingService.show()``
+        不经过 ``_start_animation`` 路径）。
+
+        有效可见性按父链逐帧计算（动画对象数量少，成本可忽略）：自身与全部祖先
+        均可见才算可见，因此隐藏 Modal / loading 服务视图内的 Spin 会自动暂停。
+        """
+        return not self._is_effectively_visible()
+
+    def _is_effectively_visible(self) -> bool:
+        """有效可见性：自身及全部祖先（含所属浮层条目）均为可见。"""
+        node: Optional[Component] = self
+        while node is not None:
+            if not getattr(node, "visible", True):
+                return False
+            node = node.parent
+        return True
+
     # ==================== 命中测试与光标 ====================
 
     def find_component_at(self, x: float, y: float):
