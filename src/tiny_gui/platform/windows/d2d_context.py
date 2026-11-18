@@ -995,6 +995,11 @@ class D2DGraphicsContext(IGraphicsContext):
         d2d_rt_push_layer(self.render_target, params, layer)
         self._clip_stack.append(layer)
 
+    @property
+    def cache_scale(self) -> float:
+        """位图缓存缩放标识（逻辑像素 × 该值 = 缓存像素；D2D 上下文由 dpi_scale 携带）"""
+        return self.dpi_scale
+
     def create_bitmap_cache(self, cache_id, width: float, height: float, draw_fn) -> bool:
         if cache_id in self._bitmap_cache:
             return True

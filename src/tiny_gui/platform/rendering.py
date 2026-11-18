@@ -496,6 +496,19 @@ class IGraphicsContext(ABC):
         """
         pass
 
+    @property
+    def cache_scale(self) -> float:
+        """设备相关位图缓存的缩放标识（逻辑像素 → 缓存像素）
+
+        位图缓存按设备像素栅格化，不同 DPI / 自定义缩放下同一份缓存不通用。
+        跨设备复用的缓存键（如 ``create_bitmap_cache`` 的 ``cache_id``）必须
+        包含该值，否则窗口在异 DPI 显示器间移动后会命中错误尺寸的位图。
+
+        Returns:
+            float: 缩放因子（默认 1.0；Windows 后端返回当前设备总缩放）
+        """
+        return 1.0
+
     def create_bitmap_cache(self, cache_id, width: float, height: float, draw_fn) -> bool:
         """创建位图缓存
 
@@ -524,14 +537,17 @@ class IGraphicsContext(ABC):
 
         Args:
             cache_id: 缓存唯一标识（与 create_bitmap_cache 一致）
-            rect: 目标绘制区域
-            opacity: 透明度（0.0~1.0）
+            rect: 目标绘制区域（逻辑像素）
+            opacity: 透明度（0.0~1.0），与 `set_opacity` 的全局透明度相乘
 
         Returns:
             bool: 是否成功绘制缓存位图，False 表示缓存不存在
 
         Note:
             - 默认实现返回 False，组件应回退到直接渲染
+            - **必须遵守当前绘制变换**（translate / scale / rotate）与全局透明度：
+              组件可能在缩放/平移的容器内调用（如通知卡片的展开动画），
+              忽略变换会导致位图错位。Windows D2D 后端由渲染目标变换天然满足。
         """
         return False
 
