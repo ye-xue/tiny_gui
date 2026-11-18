@@ -139,6 +139,111 @@ class TestInputNumberStepper:
             runner.teardown()
 
 
+class TestInputNumberStepperVisibility:
+    def test_hidden_until_hover(self):
+        number = InputNumber(value=1)
+        _, runner = _mount(number)
+        try:
+            ctx = runner.pump_frame()
+            assert number._stepper_visible is False
+            assert ctx.method_count("draw_polygon") == 0
+
+            runner.move_mouse(int(number.width // 2), int(number.height // 2))
+            assert number._stepper_visible is True
+            ctx = runner.pump_frame()
+            assert ctx.method_count("draw_polygon") == 2
+
+            runner.move_mouse(int(number.width) + 30, int(number.height // 2))
+            assert number._stepper_visible is False
+            ctx = runner.pump_frame()
+            assert ctx.method_count("draw_polygon") == 0
+        finally:
+            runner.teardown()
+
+    def test_visible_while_input_focused(self):
+        number = InputNumber(value=1)
+        _, runner = _mount(number)
+        try:
+            runner.pump_frame()
+            number._input.set_focus(True)
+            assert number._stepper_visible is True
+            number._input.set_focus(False)
+            assert number._stepper_visible is False
+        finally:
+            runner.teardown()
+
+    def test_hover_stays_visible_moving_into_suffix_slot(self):
+        number = InputNumber(value=1)
+        _, runner = _mount(number)
+        try:
+            runner.move_mouse(int(number.width // 2), int(number.height // 2))
+            assert number._stepper_visible is True
+
+            # 移入右侧槽位（suffix 空槽 / SizedBox 子组件）不应被判定为移出
+            runner.move_mouse(int(number.width - 15), int(number.height // 2))
+            assert number._hovered is True
+            assert number._stepper_visible is True
+
+            # 再回到文本区仍保持显示
+            runner.move_mouse(int(number.width - 60), int(number.height // 2))
+            assert number._stepper_visible is True
+        finally:
+            runner.teardown()
+
+    def test_suffix_moves_with_stepper_visibility(self):
+        suffix = Text(text="元")
+        number = InputNumber(value=1, suffix=suffix)
+        _, runner = _mount(number)
+        try:
+            runner.pump_frame()
+            padding = number._input.effective_padding_x
+            slot = number._input.suffix
+            idle_x = slot.offset_x
+            assert idle_x + slot.width == number.width - padding  # 隐藏时靠边
+
+            runner.move_mouse(int(number.width // 2), int(number.height // 2))
+            runner.pump_frame()
+            assert slot.offset_x == idle_x - 22  # 显示时左移让出槽位
+        finally:
+            runner.teardown()
+
+    def test_stepper_flush_to_right_edge(self):
+        number = InputNumber(value=1)
+        _, runner = _mount(number)
+        try:
+            (up_x, up_y, up_w, up_h), (down_x, down_y, down_w, down_h) = number._stepper_rects()
+            assert up_x + up_w == number.width
+            assert down_x + down_w == number.width
+            assert up_y == 1.0
+            assert down_y + down_h == number.height - 1.0
+            assert up_h == down_h
+        finally:
+            runner.teardown()
+
+    def test_disabled_and_read_only_hide_stepper(self):
+        for kwargs in ({"disabled": True}, {"read_only": True}):
+            number = InputNumber(value=1, **kwargs)
+            _, runner = _mount(number)
+            try:
+                runner.move_mouse(int(number.width // 2), int(number.height // 2))
+                assert number._stepper_visible is False
+                assert number._hit_stepper(number.width - 5, number.height / 2) == -1
+            finally:
+                runner.teardown()
+
+    def test_toggle_disabled_reserves_stepper_slot(self):
+        number = InputNumber(value=1)
+        _, runner = _mount(number)
+        try:
+            assert number._input.suffix is not None
+            number.disabled = True
+            assert number._input.suffix is None
+            number.disabled = False
+            assert number._input.suffix is not None
+        finally:
+            runner.teardown()
+
+
 class TestInputNumberStyling:
     def test_size_variant_status_forwarded(self):
         number = InputNumber(size="small", variant="borderless", status="error")

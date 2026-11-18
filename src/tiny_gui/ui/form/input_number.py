@@ -2,6 +2,7 @@
 
 组合式实现：内部复用 Input（文本编辑 / IME / 前缀后缀 / size / variant），
 InputNumber 在其右侧绘制步进按钮并在捕获阶段拦截按钮点击。
+步进按钮对齐 antd：默认隐藏，悬停或聚焦时贴右边框显示。
 """
 
 from typing import Any, Callable, Optional, Tuple, Union
@@ -70,7 +71,7 @@ class InputNumber(Component):
             status: 校验反馈状态（error / warning）
             disabled: 是否禁用
             read_only: 是否只读
-            controls: 是否显示步进按钮
+            controls: 是否启用步进按钮（默认悬停/聚焦时显示，禁用与只读时不显示）
             prefix: 前缀组件（与 Input 一致）
             suffix: 后缀组件（显示在步进按钮左侧）
             on_change: 数值变化回调（用户输入/步进触发）
@@ -93,7 +94,10 @@ class InputNumber(Component):
         self._controls = bool(controls)
         self._value: Optional[float] = self._normalize(value)
         self._on_change = on_change
+        self._hovered = False
         self._stepper_hovered = -1  # -1 none / 0 up / 1 down
+        self._stepper_spacer: Optional[SizedBox] = None
+        self._suffix_state: Optional[Tuple[bool, int]] = None
         self._suffix_component = suffix
 
         self._input = Input(
@@ -116,8 +120,14 @@ class InputNumber(Component):
 
         # 捕获阶段拦截步进按钮点击（阻止 Input 定位光标/抢焦点）
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down_capture, capture=True)
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave, capture=True)
+        # 必须用目标阶段：捕获阶段会把子组件（Input/suffix）自身的 LEAVE 也转发进来，
+        # 鼠标在输入框内部移动时会误将整个 InputNumber 判定为"已移出"
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        # 聚焦态同样显示步进按钮，聚焦变化时同步 suffix 让位槽位
+        self._input.on(EventType.FOCUS_IN, self._handle_input_focus_change)
+        self._input.on(EventType.FOCUS_OUT, self._handle_input_focus_change)
 
     # ==================== 公开属性 ====================
 
@@ -234,7 +244,11 @@ class InputNumber(Component):
 
     @disabled.setter
     def disabled(self, value: bool):
+        if self._input.disabled == value:
+            return
         self._input.disabled = value
+        self._sync_suffix()
+        self.request_layout()
         self.request_repaint()
 
     @property
@@ -243,7 +257,11 @@ class InputNumber(Component):
 
     @read_only.setter
     def read_only(self, value: bool):
+        if self._input.read_only == value:
+            return
         self._input.read_only = value
+        self._sync_suffix()
+        self.request_layout()
 
     @property
     def controls(self) -> bool:
@@ -414,25 +432,50 @@ class InputNumber(Component):
 
     def _sync_suffix(self) -> None:
         suffix = self._suffix_component
-        if not self._controls:
+        steppable = self._controls and not self.disabled and not self.read_only
+        state = (steppable, id(suffix))
+        if state == self._suffix_state:
+            self._update_stepper_slot()
+            return
+        self._suffix_state = state
+        self._stepper_spacer = None
+        if not steppable:
+            # 步进按钮不会出现时不预留槽位（对齐 antd 禁用/只读隐藏 handler-wrap）
             self._input.suffix = suffix
             return
-        children = []
-        if suffix is not None:
-            children.append(suffix)
-            children.append(SizedBox(width=4))
-        children.append(SizedBox(width=_STEPPER_WIDTH))
+        children = [suffix] if suffix is not None else []
+        spacer = SizedBox(width=_STEPPER_WIDTH if self._stepper_visible else 0)
+        children.append(spacer)
+        self._stepper_spacer = spacer
         self._input.suffix = Row(children=children, spacing=0, main_axis_size="min", cross_axis_align="center")
 
+    def _update_stepper_slot(self) -> None:
+        """按步进按钮显隐调整 suffix 让位槽宽（antd：隐藏时 suffix 靠边，显示时左移让位）。"""
+        spacer = self._stepper_spacer
+        if spacer is None:
+            return
+        width = float(_STEPPER_WIDTH) if self._stepper_visible else 0.0
+        if spacer.preferred_width == width:
+            return
+        spacer.preferred_width = width
+        spacer.request_layout()
+
+    @property
+    def _stepper_visible(self) -> bool:
+        """步进按钮是否可见（对齐 antd：默认隐藏，悬停或聚焦时显示；禁用/只读不显示）。"""
+        if not self._controls or self.disabled or self.read_only:
+            return False
+        return self._hovered or self._input.focused
+
     def _stepper_rects(self) -> Tuple[Tuple[float, float, float, float], Tuple[float, float, float, float]]:
-        padding = self._input.effective_padding_x
-        x = self.width - padding - _STEPPER_WIDTH
-        top = 2.0
-        half = (self.height - 4) / 2
-        return ((x, top, _STEPPER_WIDTH, half), (x, top + half, _STEPPER_WIDTH, half))
+        """步进按钮矩形（贴右边框，位于上下边框内侧）。"""
+        x = self.width - _STEPPER_WIDTH
+        top = 1.0
+        half = (self.height - 2) / 2
+        return ((x, top, float(_STEPPER_WIDTH), half), (x, top + half, float(_STEPPER_WIDTH), half))
 
     def _hit_stepper(self, lx: float, ly: float) -> int:
-        if not self._controls:
+        if not self._controls or self.disabled or self.read_only:
             return -1
         for index, (x, y, w, h) in enumerate(self._stepper_rects()):
             if x <= lx <= x + w and y <= ly <= y + h:
@@ -451,6 +494,13 @@ class InputNumber(Component):
             self.step_down()
         event.stop_propagation()
 
+    def _handle_mouse_enter(self, event):
+        if self._hovered:
+            return
+        self._hovered = True
+        self._update_stepper_slot()
+        self.request_repaint()
+
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
@@ -462,9 +512,16 @@ class InputNumber(Component):
             self.set_cursor(CursorType.HAND if self._can_step(1 if index == 0 else -1) else CursorType.NO)
 
     def _handle_mouse_leave(self, event):
-        if self._stepper_hovered != -1:
-            self._stepper_hovered = -1
-            self.request_repaint()
+        if not self._hovered and self._stepper_hovered == -1:
+            return
+        self._hovered = False
+        self._stepper_hovered = -1
+        self._update_stepper_slot()
+        self.request_repaint()
+
+    def _handle_input_focus_change(self, event=None):
+        self._update_stepper_slot()
+        self.request_repaint()
 
     # ==================== 布局 / 渲染 ====================
 
@@ -481,20 +538,31 @@ class InputNumber(Component):
 
     def render(self, context: IGraphicsContext):
         self._input.paint(context)
-        if not self._controls:
+        if not self._stepper_visible:
             return
         t = theme_manager.current_theme
-        for index, (x, y, w, h) in enumerate(self._stepper_rects()):
+        x, y, w, h = self._stepper_rects()[0]
+        wrap_w = max(0.0, self.width - x - 1)  # 右侧留出 1px 边框
+        wrap_h = max(0.0, self.height - 2)
+        if self.variant != InputVariant.BORDERLESS:
+            # antd：handler-wrap 背景 colorBgContainer + 左侧竖线与上下分隔线 colorBorder
+            context.draw_rectangle(
+                Rect(x, y, wrap_w, wrap_h),
+                fill_color=t.bg_container,
+                radius=max(0.0, self._input.border_radius - 1),
+            )
+            context.draw_line(x, y, x, y + wrap_h, t.border, 1)
+            context.draw_line(x, y + wrap_h / 2, x + wrap_w, y + wrap_h / 2, t.border, 1)
+        for index, (rx, ry, rw, rh) in enumerate(self._stepper_rects()):
             enabled = self._can_step(1 if index == 0 else -1)
-            if index == self._stepper_hovered and enabled:
-                context.draw_rectangle(
-                    Rect(x + 2, y + 1, w - 4, h - 2),
-                    fill_color=t.fill_tertiary,
-                    radius=t.border_radius_sm,
-                )
-            color = t.text_secondary if enabled else t.text_disabled
-            cx = x + w / 2
-            cy = y + h / 2
+            if not enabled:
+                color = t.text_disabled
+            elif index == self._stepper_hovered:
+                color = t.primary  # antd：handler 悬停时箭头转主色
+            else:
+                color = t.text_tertiary
+            cx = rx + rw / 2
+            cy = ry + rh / 2
             half = 4.0
             if index == 0:
                 points = [(cx - half, cy + 2), (cx + half, cy + 2), (cx, cy - 2)]
