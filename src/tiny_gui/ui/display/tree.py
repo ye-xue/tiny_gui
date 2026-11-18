@@ -477,13 +477,14 @@ class Tree(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_y = event.local_y
-        visible = self._visible_nodes()
-        idx = int((local_y - self._search_height + self.scroll_offset) / self.effective_row_height)
         found = None
-        if 0 <= idx < len(visible):
-            node, _ = visible[idx]
-            if not node.disabled:
-                found = node
+        if local_y >= self._search_height:
+            visible = self._visible_nodes()
+            idx = int((local_y - self._search_height + self.scroll_offset) / self.effective_row_height)
+            if 0 <= idx < len(visible):
+                node, _ = visible[idx]
+                if not node.disabled:
+                    found = node
         if found != self._hovered_node:
             self._hovered_node = found
             self.set_cursor(CursorType.HAND if found else CursorType.ARROW)
@@ -499,6 +500,10 @@ class Tree(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
+        # 搜索栏不属于行区域：int() 向零取整会把栏内负偏移误算成行 0（点击搜索框下半
+        # 部分会误选第一行）
+        if local_y < self._search_height:
+            return
         visible = self._visible_nodes()
         idx = int((local_y - self._search_height + self.scroll_offset) / self.effective_row_height)
         if 0 <= idx < len(visible):

@@ -98,6 +98,51 @@ class TestTreeSearch:
             runner.teardown()
 
 
+class TestTreeSearchHitArea:
+    """搜索栏不属于行区域（回归：int() 向零取整把栏内负偏移误算成行 0）。"""
+
+    def _tree(self):
+        return Tree(tree_data=_nodes(), show_search=True, expanded_keys=["fruit", "veg"])
+
+    def test_click_lower_half_of_search_input_does_not_select(self):
+        tree = self._tree()
+        _, runner = _mount(tree)
+        try:
+            lower_y = int(tree._search_input.offset_y + tree._search_input.height - 2)
+            runner.click(27, lower_y)
+            assert tree.selected_keys == []
+            assert tree._search_input.focused is True
+        finally:
+            runner.teardown()
+
+    def test_click_search_bar_padding_does_not_select(self):
+        tree = self._tree()
+        _, runner = _mount(tree)
+        try:
+            runner.click(27, int(tree._search_height) - 2)
+            assert tree.selected_keys == []
+        finally:
+            runner.teardown()
+
+    def test_hover_in_search_bar_has_no_row_highlight(self):
+        tree = self._tree()
+        _, runner = _mount(tree)
+        try:
+            runner.move_mouse(27, int(tree._search_height) - 2)
+            assert tree._hovered_node is None
+        finally:
+            runner.teardown()
+
+    def test_click_first_row_still_selects(self):
+        tree = self._tree()
+        _, runner = _mount(tree)
+        try:
+            runner.click(27, int(tree._search_height + tree.effective_row_height / 2))
+            assert tree.selected_keys == ["fruit"]
+        finally:
+            runner.teardown()
+
+
 class TestTreeLoadData:
     def test_sync_list_load(self):
         node = TreeNode("动态", "dynamic")
