@@ -1071,7 +1071,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误（256 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 8151 passed, 23 skipped（约 79s） | headless 默认（2026-11-18，含示例冒烟矩阵、帧契约 conformance 与 `test_antd_api_surface(_015).py`）；`windows_gui` 真实后端 12 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `pytest` | 8155 passed, 23 skipped（约 79s） | headless 默认（2026-11-18，含示例冒烟矩阵、帧契约 conformance 与 `test_antd_api_surface(_015).py`）；`windows_gui` 真实后端 12 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1148,4 +1148,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-11-18（tiny_gui 0.17.0；移除顶层 Match，控制流 Switch/Match 成对从 `tiny_gui.ui.control_flow` 导入；DatePicker / TimePicker 对齐 antd + DateTimePicker 合并；帧时钟抽到 `core/frame_clock.py`（`FrameClock` + `wait_vsync` 钩子）与帧交付改走 `event_loop.post_event`；Notification/Message 动画对齐 antd 0.3s；质量门禁 8151 passed / 23 skipped）
+**最后校验：** 2026-11-18（tiny_gui 0.17.0；移除顶层 Match，控制流 Switch/Match 成对从 `tiny_gui.ui.control_flow` 导入；DatePicker / TimePicker 对齐 antd + DateTimePicker 合并；帧时钟抽到 `core/frame_clock.py`（`FrameClock` + `wait_vsync` 钩子）与帧交付改走 `event_loop.post_event`；Notification/Message 动画对齐 antd 0.3s；质量门禁 8155 passed / 23 skipped）

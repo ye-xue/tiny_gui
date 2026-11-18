@@ -53,7 +53,10 @@ def paint_glyph(
     glyph.parent = owner
     glyph.layout(BoxConstraints.tight(size, size))
     glyph.set_bounds_internal(x, y, size, size)
-    glyph.update_absolute_position()
+    # 字形不在宿主 _children 中，树级 update_absolute_position(force=True) 永远到不了它；
+    # 而槽位 offset 恒定，set_bounds_internal 不会标脏。必须强制重算，否则宿主滚动/移动后
+    # 字形保留旧的绝对坐标，会被 Svg 视口剔除误判为不可见（图标消失）。
+    glyph.update_absolute_position(force=True)
     glyph.paint(context)
 
 
