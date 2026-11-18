@@ -454,6 +454,73 @@ class TestInputHeightOverride:
         assert h == 100
 
 
+class TestInputResizable:
+    """拖拽调高：resizable 与 auto_size 互斥（对齐 antd autoSize 时 resize: none）"""
+
+    @staticmethod
+    def _drag(inp, dy: float):
+        from types import SimpleNamespace
+
+        x = inp.width - 5
+        y = inp.height - 5
+        down = SimpleNamespace(
+            mouse=SimpleNamespace(x=x, y=y, button="left", shift=False),
+            local_x=x,
+            local_y=y,
+            stop_propagation=lambda: None,
+        )
+        inp._handle_mouse_down(down)
+        moved = SimpleNamespace(
+            mouse=SimpleNamespace(x=x, y=y + dy),
+            local_x=x,
+            local_y=y + dy,
+            stop_propagation=lambda: None,
+        )
+        inp._handle_mouse_move(moved)
+        inp._handle_mouse_up(moved)
+
+    def test_drag_resize_grows_height(self):
+        inp = Input(type="textarea", resizable=True)
+        inp.layout(BoxConstraints(0, 500, 0, 1000))
+        start = inp.height
+        self._drag(inp, 40)
+        inp.layout(BoxConstraints(0, 500, 0, 1000))
+        assert inp.height == start + 40
+
+    def test_auto_size_disables_drag_resize(self):
+        inp = Input(type="textarea", resizable=True, auto_size={"min_rows": 2})
+        inp.layout(BoxConstraints(0, 500, 0, 1000))
+        start = inp.height
+        assert inp._resize_enabled is False
+        self._drag(inp, 40)
+        assert inp._resize_dragging is False
+        assert inp._resize_height is None
+        inp.layout(BoxConstraints(0, 500, 0, 1000))
+        assert inp.height == start
+
+    def test_drag_resize_shrinks_below_content_height(self):
+        inp = Input(value="a\nb\nc\nd\ne", type="textarea", resizable=True)
+        inp.layout(BoxConstraints(0, 500, 0, 1000))
+        start = inp.height
+        self._drag(inp, -30)
+        inp.layout(BoxConstraints(0, 500, 0, 1000))
+        assert inp.height == start - 30
+
+    def test_drag_resize_clamped_to_one_row(self):
+        inp = Input(value="a\nb\nc\nd\ne", type="textarea", resizable=True)
+        inp.layout(BoxConstraints(0, 500, 0, 1000))
+        self._drag(inp, -1000)
+        inp.layout(BoxConstraints(0, 500, 0, 1000))
+        min_h = inp._calc_line_height() + inp.effective_padding_y * 2
+        assert inp.height == min_h
+
+    def test_auto_size_off_restores_resize(self):
+        inp = Input(type="textarea", resizable=True, auto_size={"min_rows": 2})
+        assert inp._resize_enabled is False
+        inp.auto_size = False
+        assert inp._resize_enabled is True
+
+
 class TestInputScrollbarLayout:
     """回归：滚动条子组件在 layout 阶段完成定位（render 不再 set_bounds）"""
 

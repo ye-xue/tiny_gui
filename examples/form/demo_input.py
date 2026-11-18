@@ -115,7 +115,7 @@ def create_demo_window():
                 value=textarea_text,
                 placeholder="请输入多行文本...\n支持换行输入",
                 type="textarea",
-                on_change=lambda text: print(f"多行文本变化: {text[:50]}..."),
+                on_change=lambda text: set_textarea_text(text),
             ),
             SizedBox(height=10),
             Text(text=textarea_display, color="info", font_size=12),
@@ -184,7 +184,7 @@ def create_demo_window():
             Input(
                 placeholder="拖动右下角调整高度...\n可以输入多行内容",
                 type="textarea",
-                auto_size={"min_rows": 2},
+                height=80,
                 resizable=True,
                 on_change=lambda text: print(f"resizable文本: {len(text)}字符"),
             ),

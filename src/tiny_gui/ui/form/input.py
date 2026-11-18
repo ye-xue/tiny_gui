@@ -425,7 +425,8 @@ class Input(Component):
             font_size: 字体大小（None 使用 size 档位默认值）
             max_length: 最大字符长度（None 表示不限制；0 表示最多 0 个字符）
             auto_size: 多行高度自适应——False 固定、True 自动、{"min_rows": n, "max_rows": m} 指定范围
-            resizable: 是否允许拖拽调整高度（多行模式）
+            resizable: 是否允许拖拽调整高度（仅多行模式；与 auto_size 互斥，
+                auto_size 启用时不显示把手也不响应拖拽，对齐 antd 的 resize: none）
             on_change: 文本变化回调函数，参数为新文本（仅用户操作触发）
             type: 输入类型，可选 InputType.TEXT / PASSWORD / TEXTAREA
             padding_x: 水平内边距（None 时使用 size 档位默认值）
@@ -774,9 +775,12 @@ class Input(Component):
             )
         if self.multiline:
             line_height = self._calc_line_height()
+            if self._resize_height is not None and not bool(self._auto_size):
+                # 手动拖拽后高度以拖拽结果为准，内容超出时滚动（对齐 antd 原生 resize 语义）
+                return (width, self._resize_height)
             display_lines = self._calc_autosize_lines() if bool(self._auto_size) else self._calc_display_lines()
             auto_height = display_lines * line_height + self.effective_padding_y * 2
-            if not bool(self._auto_size) and (self.preferred_height is not None or self._resize_height is not None):
+            if not bool(self._auto_size) and self.preferred_height is not None:
                 auto_height = max(auto_height, self.effective_height)
             return (width, auto_height)
         return (width, self.effective_height)
@@ -876,6 +880,15 @@ class Input(Component):
                 color,
             )
 
+    @property
+    def _resize_enabled(self) -> bool:
+        """拖拽调高是否生效：仅多行 + resizable，且未启用 auto_size。
+
+        对齐 antd：autoSize 生效时 textarea 的 resize 为 none（手动拖拽与自动
+        高度互斥，见 ant-design#22648 / react-component/textarea#7）。
+        """
+        return bool(self.multiline and self.resizable and not self._auto_size)
+
     def _handle_mouse_down(self, event):
         if hasattr(event, "mouse") and event.mouse:
             if not self.enabled:
@@ -905,7 +918,7 @@ class Input(Component):
                         self.request_repaint()
                         event.stop_propagation()
                         return
-                    if self.multiline and self.resizable and self._hit_resize_handle(rel_x, rel_y):
+                    if self._resize_enabled and self._hit_resize_handle(rel_x, rel_y):
                         self._resize_dragging = True
                         self._resize_start_height = self.height
                         self._resize_start_mouse_y = event.mouse.y
@@ -1006,7 +1019,7 @@ class Input(Component):
 
             clear_hovered = bool(self.allow_clear and self._get_text() and self._hit_clear_button(rel_x, rel_y))
             toggle_hovered = bool(self.visibility_toggle and self.password and self._hit_toggle_button(rel_x, rel_y))
-            resize_hovered = bool(self.multiline and self.resizable and self._hit_resize_handle(rel_x, rel_y))
+            resize_hovered = bool(self._resize_enabled and self._hit_resize_handle(rel_x, rel_y))
             sb_hovered = bool(self.multiline and self._scrollbar and self._hit_scrollbar(rel_x, rel_y))
             # 逐标志比较，避免"从一个悬停区滑到另一个"时汇总值不变导致状态卡死
             hover_changed = (
@@ -2413,7 +2426,7 @@ class Input(Component):
                 self._draw_clear_button(context)
             if self.visibility_toggle and self.password:
                 self._draw_toggle_button(context)
-            if self.resizable:
+            if self._resize_enabled:
                 self._draw_resize_handle(context)
             self._draw_word_limit(context, font)
             return
