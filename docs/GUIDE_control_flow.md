@@ -44,8 +44,8 @@ from tiny_gui.ui.control_flow import Switch, Match  # 控制流 Switch/Match 在
 from tiny_gui.core import create_signal
 ```
 
-> ⚠️ `tiny_gui.ui` 顶层的 `Switch` 是**表单开关**组件。控制流 Switch 与
-> 表单开关重名，因此从 `tiny_gui.ui.control_flow`（或 `tiny_gui` 顶层导出）导入。
+> ⚠️ `tiny_gui.ui` 顶层的 `Switch` 是**表单开关**组件。控制流 Switch 与表单开关重名，
+> 且 `Match` 仅配合 `Switch` 使用：两者统一从 `tiny_gui.ui.control_flow` 成对导入。
 
 ### 基本用法
 
@@ -438,7 +438,7 @@ from tiny_gui.ui.control_flow import Switch, Match   # 控制流
 from tiny_gui.ui import Switch                        # 表单开关（toggle）
 ```
 
-后续顶层 `tiny_gui` 也提供控制流 `Switch` / `Match`（常用且核心导出）。
+控制流 `Switch` / `Match` 不进入顶层（`Match` 单独无用途），请从 `tiny_gui.ui.control_flow` 成对导入。
 
 ### Q: 性能如何？
 

@@ -16,8 +16,8 @@ from tiny_gui import (
     create_context, use_context,
     # store
     create_store, produce, reconcile, unwrap,
-    # 控制流（Switch 见下方：顶层 Switch 是表单开关）
-    Show, Match, For, Index, ErrorBoundary,
+    # 控制流（Switch/Match 见下方：顶层 Switch 是表单开关）
+    Show, For, Index, ErrorBoundary,
     Provider,
     # 常用组件
     Window, Text, Button, Row, Column, Input, ListView,
@@ -25,7 +25,7 @@ from tiny_gui import (
 
 # 具体组件按层级导入（Tag / Select / Tabs / Spin / Table ...）
 from tiny_gui.ui import Select, Spin, Tag
-from tiny_gui.ui.control_flow import Switch   # 控制流 Switch
+from tiny_gui.ui.control_flow import Match, Switch   # 控制流成对导入
 
 render(lambda: App(), title="App", width=800, height=600)   # 一行启动
 ```

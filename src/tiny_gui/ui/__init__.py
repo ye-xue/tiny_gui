@@ -32,8 +32,8 @@ from .chart import (
 )
 from .command import Command, CommandSet
 
-# 控制流 Switch/Match 不在此 re-export：Switch 与表单开关（form.Switch）重名；
-# 控制流版本从 tiny_gui.ui.control_flow 导入（或 tiny_gui 顶层导出）
+# 控制流 Switch/Match 不在此 re-export：Switch 与表单开关（form.Switch）重名，
+# Match 仅作为 Switch 的分支描述符使用；两者统一从 tiny_gui.ui.control_flow 导入
 from .control_flow import ErrorBoundary, For, Index, Provider, Show
 from .core import BoxConstraints, Component, Key
 from .display import (

@@ -76,8 +76,8 @@ if __name__ == "__main__":
 
 > 顶层 `tiny_gui` 导出常用且核心的 API（响应式原语 / store /
 > 控制流 + 常用组件 + `render()`）；完整组件库从 `tiny_gui.ui` 按层级导入。
-> 表单开关 Switch 与控制流 Switch 重名：顶层导出**控制流 Switch**，表单开关从
-> `tiny_gui.ui` 导入。
+> 表单开关 Switch 与控制流 Switch 重名：顶层 `tiny_gui.Switch` 是**表单开关**；
+> 控制流 `Switch` / `Match` 成对从 `tiny_gui.ui.control_flow` 导入。
 
 ---
 
@@ -336,9 +336,9 @@ boundary.reset()   # 清除错误并重建 child
 | `<ErrorBoundary fallback={}>` | `ErrorBoundary(child=..., fallback=lambda e: ...)` | 错误边界，`reset()` 恢复 |
 
 ```python
-from tiny_gui import For, Index, Match, Overlay, Show
+from tiny_gui import For, Index, Overlay, Show
 from tiny_gui.ui import Modal  # 具体组件按层级导入
-from tiny_gui.ui.control_flow import Switch  # 顶层 Switch 是表单开关
+from tiny_gui.ui.control_flow import Match, Switch  # 顶层 Switch 是表单开关
 
 # For：keyed 复用
 For(each=todos, key=lambda t: t["id"], builder=lambda t: Text(text=t["text"]))
@@ -376,7 +376,7 @@ Overlay(child=Modal(title="浮层"), layer="modal")
 | **无 JSX** | Python 构造树即模板（`Row(children=[...])`）；无需编译器 |
 | **无 SSR / hydration** | 桌面原生渲染，不做服务端渲染 |
 | **Store 代理** | 基于 Python `__getattr__` / `__getitem__` 实现；`store.keys` 等方法名会优先解析为方法（避免用同名 key） |
-| **Switch 重名** | 表单开关 `Switch` 在 `tiny_gui.ui`；控制流 `Switch` 在 `tiny_gui` 顶层 / `tiny_gui.ui.control_flow` |
+| **Switch 重名** | 表单开关 `Switch` 在 `tiny_gui.ui`；控制流 `Switch` / `Match` 成对从 `tiny_gui.ui.control_flow` 导入 |
 | **effect 上下文** | `create_effect`/`create_memo`/`create_root`/`on_cleanup` 与组件生命周期 owner 集成；`detached=True` 供框架内部使用 |
 | **Context 查找机制** | 基于「挂载遍历 + builder 执行期的作用域链」，而非 Solid 的 owner 链（本框架 owner 树不镜像组件树）；`use_context` 只在 setup 阶段有效 |
 | **Selector key 提取** | `create_selector(source, key_of=item -> key)`：key 提取器 + 可哈希要求（Solid 为比较器 + `===` 语义） |

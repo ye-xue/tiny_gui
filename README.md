@@ -1,10 +1,10 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.16.0<br>
-> **最后校验：** 2026-11-15（tiny_gui 0.16.0；DatePicker / TimePicker 视觉对齐 antd，DateTimePicker 并入 `DatePicker(show_time=True)`）
+> **版本：** 0.17.0<br>
+> **最后校验：** 2026-11-18（tiny_gui 0.17.0；移除顶层 `Match`，控制流 `Switch` / `Match` 统一从 `tiny_gui.ui.control_flow` 成对导入）
 
-> 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 / 0.16 是破坏性版本**：
+> 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 / 0.16 / 0.17 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
 > - **0.9**：默认视觉切换到 Ant Design v6，主题 token 改为四层模型（Seed → Map → Alias → Component）。升级前请阅读 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)。
 > - **0.10**：新增 `App` 多窗口运行时；`Window.close()` 不再停止进程循环；删除 `get_current_window()` / `set_current_window()`。升级前请阅读 [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)。
@@ -13,6 +13,7 @@
 > - **0.13**：AntD 6 公共 API 收口：Dropdown / Form / Table / Tabs / Modal / Select / Radio / Card / Collapse / Button 的命名与结构对齐，补齐 Upload / Sider / Drawer / Progress / Notification 等常用能力。升级前请阅读 [MIGRATION_0.13.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.13.md)。
 > - **0.14**：布局词汇恢复 Flutter 语义：删除 AntD 栅格 / 布局（`Row` / `Col` 24 栅格、`Flex`、`Space`、`Layout` / `Header` / `Sider` / `Content` / `Footer`），`HBox` / `VBox` 改回 `Row` / `Column`；Form 的 24 栅格改为 `label_width`。升级前请阅读 [MIGRATION_0.14.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.14.md)。
 > - **0.16**：`DateTimePicker` 删除，并入 `DatePicker(show_time=True)`；DatePicker / TimePicker 面板视觉对齐 antd（276 宽月历、24×24 方块格子、time 列 56×28、footer、阴影、8px 圆角）；TimePicker 新增 `need_confirm` / `show_now`。升级前请阅读 [MIGRATION_0.16.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.16.md)。
+> - **0.17**：移除顶层 `Match` 导出，控制流 `Switch` / `Match` 统一从 `tiny_gui.ui.control_flow` 成对导入（顶层 `Switch` 仍为表单开关）。升级前请阅读 [MIGRATION_0.17.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.17.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（Windows 8.1+ 默认 DirectComposition 分层合成，Win7 回退 Direct2D 硬件加速）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -248,7 +249,7 @@ if __name__ == "__main__":
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `Switch` / `Match` / `For` / `Index` / `Provider` / `ErrorBoundary`）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Row` / `Column` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Switch`（表单） / `Modal` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
+| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `For` / `Index` / `Provider` / `ErrorBoundary`；`Switch` / `Match` 成对从 `tiny_gui.ui.control_flow` 导入）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Row` / `Column` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Switch`（表单） / `Modal` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、Table、Tree 等；`ClipPath` / `Shadow` / `Border` / `Background` 从 `tiny_gui.ui.effects` 导入） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、定时器、焦点管理、响应式等） | `from tiny_gui.core import Router, create_signal` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |

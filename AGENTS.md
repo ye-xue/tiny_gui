@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-16（tiny_gui 0.16.0；DatePicker / TimePicker 视觉对齐 antd，DateTimePicker 并入 DatePicker(show_time=True)；路由示例合并为单一 demo_router）
+> 最后校验：2026-11-18（tiny_gui 0.17.0；移除顶层 Match，控制流 Switch/Match 成对从 tiny_gui.ui.control_flow 导入）
 > 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
 > [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
 > 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
@@ -969,7 +969,8 @@ from tiny_gui.ui import ComponentSize, DividerOrientation, ButtonType   # 已 re
 ```
 
 **重名组件**：顶层 `tiny_gui.Switch` 是**表单开关**（与 `tiny_gui.ui.Switch` 相同）；
-控制流 `Switch` 只从 `tiny_gui.ui.control_flow` 导入。
+控制流 `Switch` 只从 `tiny_gui.ui.control_flow` 导入；`Match` 与 `Switch` 成对从该子包导入，
+顶层不导出（0.17 起）。
 
 **使用方式：** 组件接受 `Union[Enum, str]`，既支持直接传 Enum（类型安全、IDE 补全），也支持字符串（自动转换）；**避免拼写错误的字符串**。
 
@@ -1069,8 +1070,8 @@ uv run pytest
 | 检查项 | 当前基线 | 说明 |
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 历史错误已清零，新增错误必须修复 |
-| `mypy src` | 0 错误（254 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
-| `pytest` | 8090 passed, 23 skipped（约 73s） | headless 默认（2026-11-18，含示例冒烟矩阵、帧契约 conformance 与 `test_antd_api_surface(_015).py`）；`windows_gui` 真实后端 12 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
+| `mypy src` | 0 错误（256 文件） | platform 非渲染模块已全部纳入检查；仅 D2D/DComp 渲染器实现保留 override 基线；`virtual_table` 已摘除 override（T5.2） |
+| `pytest` | 8151 passed, 23 skipped（约 79s） | headless 默认（2026-11-18，含示例冒烟矩阵、帧契约 conformance 与 `test_antd_api_surface(_015).py`）；`windows_gui` 真实后端 12 用例需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=1` |
 
 **示例冒烟（E9 起纳入 pytest）：**
 
@@ -1133,6 +1134,7 @@ uv run pytest
 | [docs/MIGRATION_0.13.md](docs/MIGRATION_0.13.md) | 0.12 → 0.13 AntD 6 公共 API 收口（A1–A10 / B1–B9） |
 | [docs/MIGRATION_0.14.md](docs/MIGRATION_0.14.md) | 0.13 → 0.14 布局词汇恢复 Flutter 语义（Row/Column，删除 AntD 栅格 / 布局） |
 | [docs/MIGRATION_0.16.md](docs/MIGRATION_0.16.md) | 0.15 → 0.16 选择器对齐 antd，DateTimePicker 并入 DatePicker(show_time=True) |
+| [docs/MIGRATION_0.17.md](docs/MIGRATION_0.17.md) | 0.16 → 0.17 移除顶层 Match，控制流 Switch/Match 成对从 control_flow 导入 |
 | [docs/adr/README.md](docs/adr/README.md) | 架构决策记录（ADR）索引与状态 |
 | [docs/GUIDE_reactive.md](docs/GUIDE_reactive.md) | 响应式系统教程 |
 | [docs/GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 组件生命周期 |
@@ -1146,4 +1148,4 @@ uv run pytest
 
 ---
 
-**最后校验：** 2026-11-18（tiny_gui 0.16.0；DatePicker / TimePicker 对齐 antd + DateTimePicker 合并；路由示例合并；帧时钟抽到 `core/frame_clock.py`（`FrameClock` + `wait_vsync` 钩子）与帧交付改走 `event_loop.post_event`；新增 `TINY_GUI_FRAME_CLOCK` / `TINY_GUI_BITMAP_CACHE` 调试开关；Notification/Message 动画对齐 antd 0.3s；质量门禁 8090 passed / 23 skipped）
+**最后校验：** 2026-11-18（tiny_gui 0.17.0；移除顶层 Match，控制流 Switch/Match 成对从 `tiny_gui.ui.control_flow` 导入；DatePicker / TimePicker 对齐 antd + DateTimePicker 合并；帧时钟抽到 `core/frame_clock.py`（`FrameClock` + `wait_vsync` 钩子）与帧交付改走 `event_loop.post_event`；Notification/Message 动画对齐 antd 0.3s；质量门禁 8151 passed / 23 skipped）

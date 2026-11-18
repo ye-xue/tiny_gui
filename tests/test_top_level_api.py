@@ -37,8 +37,6 @@ def test_top_level_exports_core_names():
     ]
     expected_control_flow = [
         "Show",
-        "Switch",
-        "Match",
         "For",
         "Index",
         "ErrorBoundary",
@@ -90,6 +88,18 @@ def test_top_level_switch_is_form_switch():
     assert ControlFlowSwitch is not tiny_gui.Switch
     assert ControlFlowSwitch.__module__.endswith("control_flow.switch")
     assert "Switch" in tiny_gui.__all__
+
+
+def test_top_level_match_not_reexported():
+    """控制流 Match 不进入顶层：Switch + Match 成对从 control_flow 导入"""
+    import tiny_gui
+    from tiny_gui.ui.control_flow import Match
+    from tiny_gui.ui.control_flow import Switch as ControlFlowSwitch
+
+    assert "Match" not in tiny_gui.__all__
+    assert not hasattr(tiny_gui, "Match")
+    assert Match.__module__.endswith("control_flow.match")
+    assert ControlFlowSwitch.__module__.endswith("control_flow.switch")
 
 
 def test_top_level_import_in_subprocess_has_no_cycle():

@@ -26,7 +26,7 @@
 - 功能/内部 API: from tiny_gui.core import ...
 - 平台接口: from tiny_gui.platform import ...
 - 重名说明: 顶层 Switch 是表单开关组件（与 tiny_gui.ui.Switch 一致）；
-  控制流 Switch 仅从 tiny_gui.ui.control_flow 导入
+  控制流 Switch / Match 仅从 tiny_gui.ui.control_flow 成对导入（顶层不导出）
 """
 
 from typing import Any, Callable, Union
@@ -91,7 +91,6 @@ from .ui.control_flow import (
     ErrorBoundary,
     For,
     Index,
-    Match,
     Provider,
     Show,
 )
@@ -169,7 +168,6 @@ __all__ = [
     "Color",
     # 控制流组件
     "Show",
-    "Match",
     "For",
     "Index",
     "Provider",

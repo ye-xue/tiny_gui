@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.17.0 - 2026-11-18
+
+> 移除顶层 `Match`，控制流 `Switch` / `Match` 统一从 `tiny_gui.ui.control_flow` 成对导入（破坏性升级）。
+> 完整旧 → 新映射见 [docs/MIGRATION_0.17.md](docs/MIGRATION_0.17.md)。
+
+### 破坏性变更
+
+- **顶层不再导出 `Match`**：`from tiny_gui import Match` 改为
+  `from tiny_gui.ui.control_flow import Match`。`Match` 仅是 `Switch(cases=[...])`
+  的分支描述符（数据类，非组件），单独导入没有用途，因此与 `Switch` 一样只从
+  `tiny_gui.ui.control_flow` 成对导入。
+- 顶层 `Switch` 行为不变（仍是表单开关，与 `tiny_gui.ui.Switch` 一致）。
+- 顶层控制流导出收敛为 `Show` / `For` / `Index` / `Provider` / `ErrorBoundary`。
+
 ## 0.16.0 - 2026-11-15
 
 > DatePicker / TimePicker 视觉对齐 antd，DateTimePicker 并入 DatePicker（破坏性升级）。
