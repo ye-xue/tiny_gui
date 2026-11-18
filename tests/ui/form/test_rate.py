@@ -1,4 +1,7 @@
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Rate
+
+from ..display._spy_context import SpyContext
 
 
 class TestRate:
@@ -57,3 +60,42 @@ class TestRate:
         w, h = r.layout(constraints)
         assert w > 0
         assert h > 0
+
+
+class TestRateDisabledRendering:
+    """禁用态对齐 antd：只禁用交互，保留填充/空星颜色对比，分值可辨识"""
+
+    def _draw_texts(self, rate):
+        ctx = SpyContext()
+        rate.render(ctx)
+        return ctx, [c for c in ctx.calls if c["method"] == "draw_text"]
+
+    def test_disabled_keeps_active_and_void_contrast(self):
+        theme = theme_manager.current_theme
+        _ctx, calls = self._draw_texts(Rate(value=3, disabled=True))
+        assert len(calls) == 5
+        assert all(c["color"] == theme.warning for c in calls[:3])
+        assert all(c["color"] == theme.fill for c in calls[3:])
+        # 回归：禁用态曾把填充星与空星统一成 fill，导致五颗星同色无法分辨
+        assert len({c["color"] for c in calls}) == 2
+
+    def test_disabled_colors_match_enabled(self):
+        _ctx, enabled = self._draw_texts(Rate(value=3))
+        _ctx, disabled = self._draw_texts(Rate(value=3, disabled=True))
+        assert [c["color"] for c in disabled] == [c["color"] for c in enabled]
+
+    def test_disabled_half_star_preserved(self):
+        theme = theme_manager.current_theme
+        ctx, calls = self._draw_texts(Rate(value=2.5, allow_half=True, disabled=True))
+        # 2 颗填充 + 1 颗半星（void 底 + 裁剪后的 active 覆盖）+ 2 颗空星
+        assert [c["color"] for c in calls] == [
+            theme.warning,
+            theme.warning,
+            theme.fill,
+            theme.warning,
+            theme.fill,
+            theme.fill,
+        ]
+        clips = [c for c in ctx.calls if c["method"] == "clip_rect"]
+        assert len(clips) == 1
+        assert clips[0]["w"] == Rate(value=2.5, allow_half=True).effective_star_size / 2

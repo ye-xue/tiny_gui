@@ -10,7 +10,6 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
 from .._metrics import rate_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
@@ -225,14 +224,9 @@ class Rate(Component):
         step_w = self.effective_star_size + self.effective_gap
         star_size = self.effective_star_size
 
-        # ✅ effective_color / effective_void_color 已是 Color 实例
-        if self.enabled:
-            active_color = self.effective_color
-            void_color = self.effective_void_color
-        else:
-            # antd 禁用态：星星统一用 fill 系列
-            active_color = theme_manager.current_theme.fill
-            void_color = theme_manager.current_theme.fill
+        # antd 禁用态只禁用交互，不改变星色（填充星保留主色，分值仍可辨识）
+        active_color = self.effective_color
+        void_color = self.effective_void_color
 
         font = Font(size=star_size, weight=400)
 

@@ -104,7 +104,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="6  禁用状态", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="disabled=True 禁用评分，无法交互且颜色淡化", color="info", font_size=12),
+            Text(text="disabled=True 仅禁用交互，星色保留（对齐 antd），分值仍清晰可辨", color="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -146,7 +146,7 @@ if __name__ == "__main__":
     print("  3. 只读模式")
     print("  4. 自定义最大分值")
     print("  5. 不同尺寸")
-    print("  6. 禁用状态 - 颜色淡化、不可交互")
+    print("  6. 禁用状态 - 不可交互（星色保留分值对比）")
     print()
     print("=" * 70)
     print()
