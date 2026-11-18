@@ -173,3 +173,86 @@ class TestTagRendering:
             assert "请选择多个" in ctx.texts()
         finally:
             runner.teardown()
+
+    def test_tight_width_never_renders_blank_chip(self):
+        # 默认 160 宽放不下 3 个字宽标签：放不下的项计入 +N，不得出现空白灰块
+        select = Select(
+            options=_opts("苹果", "香蕉", "橘子"),
+            mode="multiple",
+            value=["苹果", "香蕉", "橘子"],
+            max_tag_count=3,
+        )
+        _, runner = _mount(select)
+        try:
+            runner.pump_frame()
+            mv = select._multi_view
+            assert mv._chips, "至少渲染一个可读标签"
+            assert all(display for display, *_ in mv._chips), "标签文本不能为空"
+            hidden = len(select.value) - len(mv._chips)
+            if hidden:
+                assert mv._plus_text == f"+{hidden}"
+        finally:
+            runner.teardown()
+
+
+class TestTagCloseButton:
+    def test_click_close_removes_specific_tag(self):
+        select = Select(options=_opts("a", "b", "c"), mode="multiple", value=["a", "b", "c"])
+        changes = []
+        select.on_change = lambda values, selected: changes.append(list(values))
+        _, runner = _mount(SizedBox(width=360, child=select))
+        try:
+            runner.pump_frame()
+            mv = select._multi_view
+            assert len(mv._chips) == 3
+            cx, cy, size = mv.close_rect(1)  # 第二个标签的 ×
+            mx, my = mv.get_absolute_position()
+            runner.click(int(mx + cx + size / 2), int(my + cy + size / 2))
+            assert select.value == ["a", "c"]
+            assert changes[-1] == ["a", "c"]
+        finally:
+            runner.teardown()
+
+    def test_click_close_keeps_dropdown_open(self):
+        select = Select(options=_opts("a", "b"), mode="multiple", value=["a", "b"])
+        _, runner = _mount(SizedBox(width=360, child=select))
+        try:
+            select._open_dropdown()
+            runner.pump_frame()
+            assert select.dropdown_open
+            mv = select._multi_view
+            cx, cy, size = mv.close_rect(0)
+            mx, my = mv.get_absolute_position()
+            runner.click(int(mx + cx + size / 2), int(my + cy + size / 2))
+            assert select.value == ["b"]
+            assert select.dropdown_open
+        finally:
+            runner.teardown()
+
+    def test_click_tag_body_still_toggles_dropdown(self):
+        select = Select(options=_opts("a", "b"), mode="multiple", value=["a", "b"])
+        _, runner = _mount(SizedBox(width=360, child=select))
+        try:
+            runner.pump_frame()
+            mv = select._multi_view
+            _, x, y, w, h = mv._chips[0]
+            mx, my = mv.get_absolute_position()
+            runner.click(int(mx + x + 3), int(my + y + h / 2))  # 标签左侧文本区
+            assert select.value == ["a", "b"]
+            assert select.dropdown_open
+        finally:
+            runner.teardown()
+
+    def test_tags_mode_close_removes_created_tag(self):
+        select = Select(options=_opts("x"), mode="tags", value=["x", "custom"])
+        _, runner = _mount(SizedBox(width=360, child=select))
+        try:
+            runner.pump_frame()
+            mv = select._multi_view
+            assert [display for display, *_ in mv._chips] == ["x", "custom"]
+            cx, cy, size = mv.close_rect(1)
+            mx, my = mv.get_absolute_position()
+            runner.click(int(mx + cx + size / 2), int(my + cy + size / 2))
+            assert select.value == ["x"]
+        finally:
+            runner.teardown()

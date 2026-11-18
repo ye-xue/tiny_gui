@@ -80,12 +80,14 @@ _GROUP_HEADER_VALUE = object()
 class _MultiValueView(Component):
     """多选触发器内的标签行（单行、溢出显示 +N、支持 max_tag_count）。
 
+    每个标签带关闭按钮（×），点击删除对应选中值（对齐 antd 可关闭标签）。
     标签在 ``layout`` 阶段测量并缓存矩形，``render`` 只按缓存绘制（§18）。
-    标签只做展示；删除由 Select 的退格键与 allowClear 完成。
     """
 
     _CHIP_PAD_X = 6
     _CHIP_GAP = 4
+    _CLOSE_ICON = 10
+    _CLOSE_GAP = 2
     _PLUS_WIDTH = 30
 
     def __init__(self, select: "Select"):
@@ -95,6 +97,31 @@ class _MultiValueView(Component):
         self._plus_text = ""
         self._plus_rect: Optional[Tuple[float, float, float, float]] = None
         self._font: Optional[Font] = None
+        self._close_hovered: int = -1
+
+    def _chip_fixed_width(self) -> float:
+        """标签中不随文本变化的部分：左右内边距 + 关闭按钮 + 文本间距。"""
+        return self._CHIP_PAD_X * 2 + self._CLOSE_ICON + self._CLOSE_GAP
+
+    def close_rect(self, index: int) -> Tuple[float, float, float]:
+        """第 index 个标签的关闭按钮局部矩形 (x, y, size)。"""
+        _, x, y, w, h = self._chips[index]
+        size = self._CLOSE_ICON
+        return (x + w - self._CHIP_PAD_X - size, y + (h - size) / 2, float(size))
+
+    def hit_close(self, lx: float, ly: float) -> int:
+        """命中关闭按钮的标签下标（无命中返回 -1）。"""
+        for index in range(len(self._chips)):
+            x, y, size = self.close_rect(index)
+            if x - 3 <= lx <= x + size + 3 and y - 3 <= ly <= y + size + 3:
+                return index
+        return -1
+
+    def set_close_hover(self, index: int) -> None:
+        if self._close_hovered == index:
+            return
+        self._close_hovered = index
+        self.request_repaint()
 
     def _measure(self, text: str, font: Font) -> float:
         with self.measure_context() as ctx:
@@ -112,6 +139,8 @@ class _MultiValueView(Component):
         if self._measure(text, font) <= max_width:
             return text
         ellipsis = "…"
+        if self._measure(ellipsis, font) > max_width:
+            return ""
         result = text
         while result and self._measure(result + ellipsis, font) > max_width:
             result = result[:-1]
@@ -142,16 +171,24 @@ class _MultiValueView(Component):
         for index, label in enumerate(labels[:limit]):
             reserve = self._PLUS_WIDTH + self._CHIP_GAP if (footer or index < limit - 1) else 0.0
             max_chip_w = max(0.0, available - x - reserve)
-            text_w = self._measure(label, font)
-            chip_w = min(text_w + self._CHIP_PAD_X * 2, max_chip_w)
-            display = label if chip_w >= text_w + self._CHIP_PAD_X * 2 else self._truncate(
-                label, max(0.0, chip_w - self._CHIP_PAD_X * 2), font
-            )
-            if chip_w <= self._CHIP_PAD_X * 2:
-                # 剩余宽度不足以放下一个标签：后续全部计入 +N
+            text_max = max_chip_w - self._chip_fixed_width()
+            if text_max <= 0:
+                # 剩余宽度连关闭按钮都放不下：后续全部计入 +N
                 footer = True
                 limit = index
                 break
+            text_w = self._measure(label, font)
+            if text_w <= text_max:
+                display = label
+                chip_w = self._chip_fixed_width() + text_w
+            else:
+                display = self._truncate(label, text_max, font)
+                if not display:
+                    # 放不下任何可见文本：不渲染空白标签，后续全部计入 +N
+                    footer = True
+                    limit = index
+                    break
+                chip_w = self._chip_fixed_width() + self._measure(display, font)
             self._chips.append((display, x, y, chip_w, chip_h))
             x += chip_w + self._CHIP_GAP
 
@@ -175,19 +212,40 @@ class _MultiValueView(Component):
             context.draw_text(text, Rect(0, (self.height - text_h) / 2, self.width, text_h), font, placeholder_color)
             return
 
-        for display, x, y, w, h in self._chips:
+        enabled = self._select.enabled
+        text_color = t.text if enabled else t.text_disabled
+        for index, (display, x, y, w, h) in enumerate(self._chips):
             context.draw_rectangle(
                 Rect(x, y, w, h),
                 fill_color=t.fill_secondary,
                 radius=t.border_radius_sm,
             )
             _, text_h = context.measure_text(display, font)
+            text_w = max(0.0, w - self._chip_fixed_width())
             context.draw_text(
                 display,
-                Rect(x + self._CHIP_PAD_X, y + (h - text_h) / 2, w - self._CHIP_PAD_X * 2, text_h),
+                Rect(x + self._CHIP_PAD_X, y + (h - text_h) / 2, text_w, text_h),
                 font,
-                t.text,
+                text_color,
             )
+            cx, cy, size = self.close_rect(index)
+            if enabled and index == self._close_hovered:
+                context.draw_rectangle(
+                    Rect(cx - 2, cy - 2, size + 4, size + 4),
+                    # 叠在标签底色（fill_secondary）之上需要更深的填充才可见
+                    fill_color=t.fill,
+                    radius=int(size // 2 + 2),
+                )
+            if not enabled:
+                icon_color = t.text_disabled
+            elif index == self._close_hovered:
+                icon_color = t.text_secondary
+            else:
+                icon_color = t.text_tertiary
+            ccx, ccy = cx + size / 2, cy + size / 2
+            half = size / 2 - 2
+            context.draw_line(ccx - half, ccy - half, ccx + half, ccy + half, icon_color, 1)
+            context.draw_line(ccx + half, ccy - half, ccx - half, ccy + half, icon_color, 1)
         if self._plus_rect is not None:
             x, y, w, h = self._plus_rect
             context.draw_rectangle(Rect(x, y, w, h), fill_color=t.fill_secondary, radius=t.border_radius_sm)
@@ -220,6 +278,8 @@ class _SelectOverlay(AnchoredPanel):
             ├── Container(Text(选项1))
             └── ...
     """
+
+    _GROUP_INDENT = 12
 
     def __init__(self, select: "Select"):
         super().__init__(
@@ -304,12 +364,13 @@ class _SelectOverlay(AnchoredPanel):
             for idx, opt in enumerate(visible_options):
                 opt_text: Optional[Text]
                 if opt.group_header:
+                    # antd 语义：组标题用小号灰色文本（colorTextDescription），与选项明显区分
                     opt_text = Text(
                         text=opt.label,
-                        font_size=font_size,
-                        strong=True,
+                        font_size=theme_manager.current_theme.font_size_sm,
                         selectable=False,
-                        color=theme_manager.current_theme.text_secondary,
+                        ellipsis=True,
+                        color=theme_manager.current_theme.text_tertiary,
                     )
                     row_child: Component = Align(child=opt_text, alignment="center_left")
                 elif select.option_render is not None:
@@ -329,7 +390,8 @@ class _SelectOverlay(AnchoredPanel):
                     child=row_child,
                     height=item_height,
                     color=self._option_bg(idx, opt),
-                    padding=(10, 0, 10, 0),
+                    # 组内子选项左侧缩进，与组标题形成层级（标题/无分组选项保持基准内边距）
+                    padding=(10 + self._GROUP_INDENT, 0, 10, 0) if opt._group_label is not None else (10, 0, 10, 0),
                 )
                 option_widgets.append(opt_container)
                 self._option_rows.append(opt_container)
@@ -522,7 +584,9 @@ class _SelectOverlay(AnchoredPanel):
             if idx != select._hovered_index:
                 old = select._hovered_index
                 select._hovered_index = idx
-                if opt.disabled:
+                if opt.group_header:
+                    self.set_cursor(CursorType.ARROW)
+                elif opt.disabled:
                     self.set_cursor(CursorType.NO)
                 else:
                     self.set_cursor(CursorType.HAND)
@@ -604,7 +668,7 @@ class Select(ThemeListenerMixin):
 
     特性：
     - 单选 / 多选（multiple）/ 标签（tags，可键入创建）
-    - 多选标签展示、退格删除、max_tag_count、+N 溢出提示
+    - 多选标签展示（标签带 × 关闭按钮，点击删除该项）、退格删除、max_tag_count、+N 溢出提示
     - allow_clear 清空按钮
     - 支持禁用选项
     - 支持占位文本
@@ -1412,6 +1476,8 @@ class Select(ThemeListenerMixin):
         self._hide_tooltip()
         self._hovered = False
         self._clear_hovered = False
+        if self._multi_view is not None:
+            self._multi_view.set_close_hover(-1)
         self.set_cursor(CursorType.ARROW)
         self._sync_trigger()
         self.request_repaint()
@@ -1435,6 +1501,32 @@ class Select(ThemeListenerMixin):
             return False
         x, y, size = self._clear_icon_rect()
         return x - 2 <= lx <= x + size + 2 and y - 2 <= ly <= y + size + 2
+
+    def _hit_chip_close(self, lx: float, ly: float) -> int:
+        """命中多选标签关闭按钮（Select 局部坐标 → 标签局部坐标）。"""
+        mv = self._multi_view
+        if mv is None or not self.enabled:
+            return -1
+        x, y = lx, ly
+        node: Optional[Component] = mv
+        while node is not None and node is not self:
+            x -= node.offset_x
+            y -= node.offset_y
+            node = node.parent
+        return mv.hit_close(x, y)
+
+    def _remove_value_at(self, index: int) -> None:
+        """删除指定位置的选中值（点击标签关闭按钮 / 退格删最后一个）。"""
+        values = list(self._value or [])
+        if not 0 <= index < len(values):
+            return
+        values.pop(index)
+        self._value = values
+        self._rebuild_trigger()
+        if self._on_change:
+            selected = [option for option in self._options if option.value in values]
+            self._on_change(list(values), selected)
+        self._sync_trigger()
 
     def _clear_value(self) -> None:
         if not self.has_value():
@@ -1469,6 +1561,8 @@ class Select(ThemeListenerMixin):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        if self._multi_view is not None:
+            self._multi_view.set_close_hover(self._hit_chip_close(event.local_x, event.local_y))
         hovered = self._hit_clear_icon(event.local_x, event.local_y)
         if hovered != self._clear_hovered:
             self._clear_hovered = hovered
@@ -1481,6 +1575,12 @@ class Select(ThemeListenerMixin):
             return
 
         local_y = event.local_y
+
+        close_index = self._hit_chip_close(event.local_x, local_y)
+        if close_index >= 0:
+            self._remove_value_at(close_index)
+            event.stop_propagation()
+            return
 
         if self._hit_clear_icon(event.local_x, local_y):
             self._clear_value()
@@ -1588,13 +1688,7 @@ class Select(ThemeListenerMixin):
         values = list(self._value or [])
         if not values:
             return
-        values.pop()
-        self._value = values
-        self._rebuild_trigger()
-        if self._on_change:
-            selected = [option for option in self._options if option.value in values]
-            self._on_change(list(values), selected)
-        self._sync_trigger()
+        self._remove_value_at(len(values) - 1)
 
     def _create_tag(self, text: str) -> None:
         """tags 模式：把键入文本创建为标签（已存在则切换选中）。"""

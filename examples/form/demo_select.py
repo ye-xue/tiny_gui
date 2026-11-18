@@ -211,7 +211,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="10  多选（mode=\"multiple\"）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="选中值以标签展示；再次点击选项取消选中；退格删除最后一个标签；max_tag_count 限制标签数", color="info", font_size=12),
+            Text(text="选中值以标签展示；标签带 × 关闭按钮（点击删除该项）；再次点击选项取消选中；退格删除最后一个标签；max_tag_count 限制标签数", color="info", font_size=12),
             SizedBox(height=15),
             Select(
                 options=[{"label": '苹果', "value": 'apple'}, {"label": '香蕉', "value": 'banana'}, {"label": '橘子', "value": 'orange'}, {"label": '西瓜', "value": 'watermelon'}, {"label": '草莓', "value": 'strawberry'}],
@@ -224,7 +224,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="11  标签模式（mode=\"tags\"，可搜索创建）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="输入关键字后回车创建新标签；已有选项直接选择", color="info", font_size=12),
+            Text(text="输入关键字后回车创建新标签；已有选项直接选择；标签带 × 关闭按钮", color="info", font_size=12),
             SizedBox(height=15),
             Select(
                 options=[{"label": 'Python', "value": 'Python'}, {"label": 'Rust', "value": 'Rust'}, {"label": 'Go', "value": 'Go'}],
@@ -246,7 +246,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="13  选项分组（嵌套 options）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="{label, options} 嵌套分组：组标题不可选、键盘导航跳过、空组不渲染", color="info", font_size=12),
+            Text(text="{label, options} 嵌套分组：组标题为小号灰色文本、组内选项左侧缩进（对齐 antd 层级），不可选、键盘导航跳过、空组不渲染", color="info", font_size=12),
             SizedBox(height=15),
             Select(
                 options=[
@@ -322,8 +322,8 @@ if __name__ == "__main__":
     print("  7. 禁用状态 - disabled=True 整体禁用")
     print("  8. 长列表滚动选择 - 滚动条 / 滚轮 / 键盘上下键")
     print("  9. 长文本选项 - 省略号截断 + 悬停显示完整文本")
-    print(" 10. 多选 mode=multiple - 标签展示 / 退格删除 / max_tag_count")
-    print(" 11. 标签模式 mode=tags - 搜索并回车创建标签")
+    print(" 10. 多选 mode=multiple - 标签展示 / 点击 × 删除 / 退格删除 / max_tag_count")
+    print(" 11. 标签模式 mode=tags - 搜索并回车创建标签（可点击 × 删除）")
     print(" 12. 单选清空 allow_clear")
     print(" 13. 选项分组（嵌套 options）")
     print(" 14. 远程搜索 on_search（250ms 防抖）")

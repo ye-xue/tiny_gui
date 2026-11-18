@@ -47,6 +47,39 @@ class TestSelectGrouping:
         finally:
             runner.teardown()
 
+    def test_group_header_uses_small_muted_text(self):
+        from tiny_gui.theme import theme_manager
+
+        select = Select(options=_grouped())
+        _, runner = _mount(select)
+        try:
+            select._open_dropdown()
+            runner.pump_frame()
+            overlay = select._overlay
+            header_idx = next(i for i, opt in enumerate(overlay._option_values) if opt.group_header)
+            header_text = overlay._option_texts[header_idx]
+            option_text = overlay._option_texts[header_idx + 1]
+            theme = theme_manager.current_theme
+            assert header_text.font_size == theme.font_size_sm
+            assert header_text.font_size < option_text.font_size
+            assert header_text.color == theme.text_tertiary
+        finally:
+            runner.teardown()
+
+    def test_group_child_options_indented(self):
+        select = Select(options=_grouped())
+        _, runner = _mount(select)
+        try:
+            select._open_dropdown()
+            runner.pump_frame()
+            overlay = select._overlay
+            header_idx = next(i for i, opt in enumerate(overlay._option_values) if opt.group_header)
+            header_x = overlay._option_texts[header_idx].get_absolute_position()[0]
+            child_x = overlay._option_texts[header_idx + 1].get_absolute_position()[0]
+            assert child_x >= header_x + 12
+        finally:
+            runner.teardown()
+
     def test_keyboard_skips_headers(self):
         select = Select(options=_grouped())
         _, runner = _mount(select)
