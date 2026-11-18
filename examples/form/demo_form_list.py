@@ -43,26 +43,29 @@ def create_demo_window():
                             label="电话",
                             child=Input(placeholder="手机号"),
                         ),
-                        Row(
-                            children=[
-                                Button(
-                                    text="上移",
-                                    size="small",
-                                    on_click=lambda e, i=field.index: ops.move(i, max(0, i - 1)),
-                                ),
-                                Button(
-                                    text="删除",
-                                    size="small",
-                                    color="danger",
-                                    on_click=lambda e, i=field.index: ops.remove(i),
-                                ),
-                            ],
-                            spacing=8,
-                            main_axis_size="min",
+                        FormItem(
+                            label=" ",
+                            child=Row(
+                                children=[
+                                    Button(
+                                        text="上移",
+                                        size="small",
+                                        on_click=lambda e, i=field.index: ops.move(i, max(0, i - 1)),
+                                    ),
+                                    Button(
+                                        text="删除",
+                                        size="small",
+                                        color="danger",
+                                        on_click=lambda e, i=field.index: ops.remove(i),
+                                    ),
+                                ],
+                                spacing=8,
+                                main_axis_size="min",
+                            ),
                         ),
                     ],
                     spacing=12,
-                    cross_axis_align="end",
+                    cross_axis_align="start",
                 )
             )
         rows.append(Button(text="新增联系人", type="primary", on_click=lambda e: ops.add()))
@@ -94,14 +97,17 @@ def create_demo_window():
                             rules=[{"min": 1, "message": "数量至少为 1"}],
                             child=InputNumber(value=1, min=0, max=99),
                         ),
-                        Button(
-                            text="删除",
-                            size="small",
-                            on_click=lambda e, i=field.index: ops.remove(i),
+                        FormItem(
+                            label=" ",
+                            child=Button(
+                                text="删除",
+                                size="small",
+                                on_click=lambda e, i=field.index: ops.remove(i),
+                            ),
                         ),
                     ],
                     spacing=12,
-                    cross_axis_align="end",
+                    cross_axis_align="start",
                 )
             )
         rows.append(Button(text="新增规格", on_click=lambda e: ops.add()))
@@ -139,7 +145,7 @@ def create_demo_window():
                         type="primary",
                         on_click=lambda e: form.submit(),
                     ),
-                    Text(text=result_text(), color="info"),
+                    Text(text=result_text, color="info"),
                 ],
                 spacing=16,
             ),
