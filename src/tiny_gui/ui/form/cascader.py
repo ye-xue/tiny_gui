@@ -189,9 +189,11 @@ class _CascaderPanel(AnchoredPanel):
 
     def _ensure_search_input(self):
         if self._search_input is None:
+            # borderless：面板内搜索行不加独立边框，与 Select / Tree 的下拉搜索保持一致
             self._search_input = Input(
                 placeholder="搜索",
                 size="small",
+                variant="borderless",
                 allow_clear=True,
                 on_change=self._cascader._handle_search_change,
             )
@@ -281,12 +283,11 @@ class _CascaderPanel(AnchoredPanel):
         setattr(row, "_cascader_base_bg", base_bg)
         return row
 
-    def _make_plain_row(
-        self, text: str, on_click: Optional[Callable[[Any], None]] = None
-    ) -> Container:
+    def _make_plain_row(self, text: str) -> Container:
+        """占位行（无数据 / 无匹配 / 加载中）：不可点、无悬停反馈。"""
         t = theme_manager.current_theme
         metrics = cascader_metrics(self._cascader.size)
-        row = Container(
+        return Container(
             width=int(metrics["menu_width"]),
             height=int(metrics["item_height"]),
             padding=(_ROW_PADDING_X, 0, _ROW_PADDING_X, 0),
@@ -298,8 +299,54 @@ class _CascaderPanel(AnchoredPanel):
                 ellipsis=True,
             ),
         )
-        if on_click is not None:
-            row.on(EventType.MOUSE_CLICK, on_click)
+
+    def _make_search_row(self, path: List[CascaderOption]) -> Container:
+        """搜索结果行：完整路径文案 + 悬停高亮 + 点击即选中（对齐 antd 搜索下拉）。"""
+        cascader = self._cascader
+        t = theme_manager.current_theme
+        metrics = cascader_metrics(cascader.size)
+        label = cascader.separator.join(opt.label for opt in path)
+        row_children: List[Component] = []
+        if cascader.multiple:
+            row_children.append(
+                _CheckMark(
+                    checked=cascader._is_multi_checked(path),
+                    size=float(metrics["checkbox_size"]),
+                )
+            )
+        row_children.append(
+            Text(text=label, font_size=metrics["font_size"], color=t.text, selectable=False, ellipsis=True)
+        )
+        row = Container(
+            width=int(metrics["menu_width"]),
+            height=int(metrics["item_height"]),
+            padding=(_ROW_PADDING_X, 0, _ROW_PADDING_X, 0),
+            child=Row(
+                children=row_children,
+                spacing=6,
+                main_axis_size="min",
+                cross_axis_align="center",
+            ),
+        )
+
+        def on_enter(event):
+            row.bg_color = t.fill_tertiary
+            row.set_cursor(CursorType.HAND)
+            self._hover_row = row
+
+        def on_leave(event):
+            row.bg_color = None
+            row.set_cursor(CursorType.ARROW)
+            if row is self._hover_row:
+                self._hover_row = None
+
+        def on_click(event):
+            cascader._select_search_path(path)
+
+        row.on(EventType.MOUSE_ENTER, on_enter)
+        row.on(EventType.MOUSE_LEAVE, on_leave)
+        row.on(EventType.MOUSE_CLICK, on_click)
+        setattr(row, "_cascader_base_bg", None)
         return row
 
     def _build_column(self, options: List[CascaderOption], column_index: int, path: List[CascaderOption]) -> None:
@@ -337,7 +384,6 @@ class _CascaderPanel(AnchoredPanel):
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
         self.add_child(list_view)
-        self.add_child(list_view)
         self._columns.append(list_view)
         self._column_rows.append(rows)
         self._column_options.append(column_paths)
@@ -351,13 +397,7 @@ class _CascaderPanel(AnchoredPanel):
             rows.append(self._make_plain_row(_NO_RESULT_TEXT))
             column_paths.append([])
         for path in matches:
-            label = cascader.separator.join(opt.label for opt in path)
-
-            def on_click(event, _path=path):
-                cascader._select_search_path(_path)
-
-            row = self._make_plain_row(label, on_click)
-            rows.append(row)
+            rows.append(self._make_search_row(path))
             column_paths.append(list(path))
         list_view = ListView(
             children=cast(List[Component], list(rows)),
@@ -365,9 +405,17 @@ class _CascaderPanel(AnchoredPanel):
             padding=0,
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
+        # 必须挂进面板子树：面板 render 只是手动 paint 各列，命中测试仍走 children，
+        # 漏加会导致搜索结果"可见但点不动"
+        self.add_child(list_view)
         self._columns.append(list_view)
         self._column_rows.append(rows)
         self._column_options.append(column_paths)
+
+    def clear_search(self) -> None:
+        """清空搜索词（关闭面板时调用，避免下次打开残留旧关键字）。"""
+        if self._search_input is not None:
+            self._search_input.value = ""
 
     def _rebuild(self) -> None:
         cascader = self._cascader
@@ -912,6 +960,7 @@ class Cascader(ThemeListenerMixin):
             self._loading_option = None
             self._search_text = ""
             if self._panel is not None:
+                self._panel.clear_search()
                 self._panel._rebuild()
                 self._panel.close()
             self._unregister_escape()
@@ -1072,12 +1121,32 @@ class Cascader(ThemeListenerMixin):
 
     def _handle_search_change(self, value: str):
         self._search_text = str(value or "")
+        if self._panel is not None:
+            # 新关键字重新从第一项开始高亮（antd 每次过滤都重置活动项）
+            self._panel._focus_row = 0
         self._rebuild_panel()
 
     def _handle_search_key(self, event):
         key = getattr(event, "key", None)
-        if key is not None and key.key_name == "Escape":
+        if key is None:
+            return
+        name = key.key_name
+        if name == "Escape":
             self._request_open(False)
+            event.stop_propagation()
+            return
+        panel = self._panel
+        if panel is None or not self._search_text:
+            return
+        rows = panel._column_rows[panel._focus_col] if panel._column_rows else []
+        paths = panel._column_options[panel._focus_col] if panel._column_options else []
+        if name in ("ArrowDown", "ArrowUp") and rows:
+            step = 1 if name == "ArrowDown" else -1
+            panel._focus_row = (panel._focus_row + step) % len(rows)
+            panel._apply_focus_highlight()
+            event.stop_propagation()
+        elif name == "Enter" and 0 <= panel._focus_row < len(paths) and paths[panel._focus_row]:
+            self._select_search_path(paths[panel._focus_row])
             event.stop_propagation()
 
     def _search_matches(self, query: str) -> List[List[CascaderOption]]:

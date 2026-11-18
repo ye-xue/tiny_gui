@@ -319,6 +319,78 @@ class TestCascaderSearch:
         c._select_search_path(path)
         assert c.value == ["zj", "hz", "xh"]
 
+    def test_search_results_are_mounted_and_clickable(self, headless_runner):
+        """回归：搜索结果 ListView 曾未挂进面板 children，行能画出来却点不动。"""
+        c = Cascader(options=OPTIONS, show_search=True)
+        window, runner = _make(headless_runner, c, x=20, y=20)
+        _open(c, runner)
+        c._handle_search_change("海")
+        runner.pump_frame()
+        panel = c._panel
+        assert panel._columns[0] in panel._children
+        assert panel._children.count(panel._columns[0]) == 1
+
+        row = panel._column_rows[0][0]
+        runner.click(*_center(row))
+        runner.pump_frame()
+        assert c.value == ["zj", "nb", "hs"]
+        assert c.open is False
+
+    def test_search_result_hover_highlight(self, headless_runner):
+        c = Cascader(options=OPTIONS, show_search=True)
+        window, runner = _make(headless_runner, c, x=20, y=20)
+        _open(c, runner)
+        c._handle_search_change("海")
+        runner.pump_frame()
+        row = c._panel._column_rows[0][0]
+        assert row.bg_color is None
+        runner.move_mouse(*_center(row))
+        assert row.bg_color is not None
+
+    def test_search_keyboard_enter_selects(self, headless_runner):
+        c = Cascader(options=OPTIONS, show_search=True)
+        window, runner = _make(headless_runner, c, x=20, y=20)
+        _open(c, runner)
+        search_input = c._panel._search_input
+        runner.click(*_center(search_input))
+        runner.type_text("海")
+        runner.pump_frame()
+        assert len(c._panel._column_rows[0]) == 1
+
+        runner.press_key(13)  # Enter
+        runner.pump_frame()
+        assert c.value == ["zj", "nb", "hs"]
+        assert c.open is False
+
+    def test_search_result_click_toggles_in_multiple(self, headless_runner):
+        c = Cascader(options=OPTIONS, multiple=True, show_search=True)
+        window, runner = _make(headless_runner, c, x=20, y=20)
+        _open(c, runner)
+        c._handle_search_change("海")
+        runner.pump_frame()
+        runner.click(*_center(c._panel._column_rows[0][0]))
+        runner.pump_frame()
+        assert c.value == [["zj", "nb", "hs"]]
+        assert c.open is True
+        assert c._search_text == "海"
+
+    def test_search_text_cleared_after_close(self, headless_runner):
+        c = Cascader(options=OPTIONS, show_search=True)
+        window, runner = _make(headless_runner, c, x=20, y=20)
+        _open(c, runner)
+        search_input = c._panel._search_input
+        runner.click(*_center(search_input))
+        runner.type_text("海")
+        runner.pump_frame()
+        assert search_input.value == "海"
+
+        c._request_open(False)
+        runner.pump_frame()
+        c._request_open(True)
+        runner.pump_frame()
+        assert c._panel._search_input.value == ""
+        assert c._panel._children == [c._panel._search_input, c._panel._columns[0]]
+
 
 class TestCascaderLazyLoad:
     def test_sync_load(self):
