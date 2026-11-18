@@ -279,7 +279,11 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="3  交叉轴对齐", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="cross_axis_align 控制水平方向对齐", color="info", font_size=12),
+            Text(
+                text="cross_axis_align 控制水平方向对齐；Column 需撑满宽度（SizedBox(width=inf)）才能看出居中/右对齐效果",
+                color="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
@@ -289,28 +293,32 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
-                            children=[
-                                Container(
-                                    width=150,
-                                    height=30,
-                                    color=Color.from_hex("#409EFF"),
-                                    border_radius=4,
-                                ),
-                                Container(
-                                    width=100,
-                                    height=30,
-                                    color=Color.from_hex("#67C23A"),
-                                    border_radius=4,
-                                ),
-                                Container(
-                                    width=180,
-                                    height=30,
-                                    color=Color.from_hex("#E6A23C"),
-                                    border_radius=4,
-                                ),
-                            ],
-                            cross_axis_align=CrossAxisAlignment.START,
+                        # 让 Column 撑满灰底宽度，交叉轴对齐才相对整行生效
+                        child=SizedBox(
+                            width=float("inf"),
+                            child=Column(
+                                children=[
+                                    Container(
+                                        width=150,
+                                        height=30,
+                                        color=Color.from_hex("#409EFF"),
+                                        border_radius=4,
+                                    ),
+                                    Container(
+                                        width=100,
+                                        height=30,
+                                        color=Color.from_hex("#67C23A"),
+                                        border_radius=4,
+                                    ),
+                                    Container(
+                                        width=180,
+                                        height=30,
+                                        color=Color.from_hex("#E6A23C"),
+                                        border_radius=4,
+                                    ),
+                                ],
+                                cross_axis_align=CrossAxisAlignment.START,
+                            ),
                         ),
                     ),
                     SizedBox(height=10),
@@ -320,28 +328,31 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
-                            children=[
-                                Container(
-                                    width=150,
-                                    height=30,
-                                    color=Color.from_hex("#409EFF"),
-                                    border_radius=4,
-                                ),
-                                Container(
-                                    width=100,
-                                    height=30,
-                                    color=Color.from_hex("#67C23A"),
-                                    border_radius=4,
-                                ),
-                                Container(
-                                    width=180,
-                                    height=30,
-                                    color=Color.from_hex("#E6A23C"),
-                                    border_radius=4,
-                                ),
-                            ],
-                            cross_axis_align=CrossAxisAlignment.CENTER,
+                        child=SizedBox(
+                            width=float("inf"),
+                            child=Column(
+                                children=[
+                                    Container(
+                                        width=150,
+                                        height=30,
+                                        color=Color.from_hex("#409EFF"),
+                                        border_radius=4,
+                                    ),
+                                    Container(
+                                        width=100,
+                                        height=30,
+                                        color=Color.from_hex("#67C23A"),
+                                        border_radius=4,
+                                    ),
+                                    Container(
+                                        width=180,
+                                        height=30,
+                                        color=Color.from_hex("#E6A23C"),
+                                        border_radius=4,
+                                    ),
+                                ],
+                                cross_axis_align=CrossAxisAlignment.CENTER,
+                            ),
                         ),
                     ),
                     SizedBox(height=10),
@@ -351,28 +362,31 @@ def create_demo_window():
                         padding=10,
                         color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        child=Column(
-                            children=[
-                                Container(
-                                    width=150,
-                                    height=30,
-                                    color=Color.from_hex("#409EFF"),
-                                    border_radius=4,
-                                ),
-                                Container(
-                                    width=100,
-                                    height=30,
-                                    color=Color.from_hex("#67C23A"),
-                                    border_radius=4,
-                                ),
-                                Container(
-                                    width=180,
-                                    height=30,
-                                    color=Color.from_hex("#E6A23C"),
-                                    border_radius=4,
-                                ),
-                            ],
-                            cross_axis_align=CrossAxisAlignment.END,
+                        child=SizedBox(
+                            width=float("inf"),
+                            child=Column(
+                                children=[
+                                    Container(
+                                        width=150,
+                                        height=30,
+                                        color=Color.from_hex("#409EFF"),
+                                        border_radius=4,
+                                    ),
+                                    Container(
+                                        width=100,
+                                        height=30,
+                                        color=Color.from_hex("#67C23A"),
+                                        border_radius=4,
+                                    ),
+                                    Container(
+                                        width=180,
+                                        height=30,
+                                        color=Color.from_hex("#E6A23C"),
+                                        border_radius=4,
+                                    ),
+                                ],
+                                cross_axis_align=CrossAxisAlignment.END,
+                            ),
                         ),
                     ),
                     SizedBox(height=10),
