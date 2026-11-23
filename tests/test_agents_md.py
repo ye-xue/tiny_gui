@@ -44,7 +44,13 @@ def _section_numbers(text: str) -> set[str]:
 
 
 def test_agents_size_within_budget() -> None:
-    size = len(_text(AGENTS).encode("utf-8"))
+    raw = AGENTS.read_bytes()
+    size = len(raw.replace(b"\r\n", b"\n"))
+    # 硬不变量：注入预算是按原始字节计，超 BUDGET 会被截断
+    assert len(raw) < BUDGET, (
+        f"AGENTS.md 原始 {len(raw)}B 已达 workspace 预算 {BUDGET}B，注入时会被截断。"
+        "（.gitattributes 已强制 LF；若出现 CRLF 请检查检出配置）"
+    )
     assert size <= AGENTS_LIMIT, (
         f"AGENTS.md {size}B 超过 {AGENTS_LIMIT}B 门禁（workspace 预算 {BUDGET}B）。"
         "新增规则前先把实现细节移入 docs/GUIDE_*.md。"
