@@ -2,27 +2,31 @@
 
 ## 文档重构 - 2026-11-23
 
-> `AGENTS.md` 从 92.7KB 压缩到 63.3KB：恢复**完整可见**（workspace 指令预算 65,536B，
-> 此前尾部 30% 的 §21–§24、检查清单与门禁对模型不可见），可下沉内容移入 docs。
+> `AGENTS.md` 从 92,740B 压缩到 44968B（-52%）：**全部规则在
+> workspace 指令预算 65,536B 内完整可见**，实现细节下沉 docs，并加文档门禁防回归。
 
 ### 文档
 
-- **AGENTS.md 结构**：删除目录（2.2KB，标题已可见）与文档分工表；新增 §0 任务路由
-  （10 类任务 → 章节 + GUIDE）与 §0.1 组件红线 12 条；文档叙事纪律压成头部 2 行。
-- **新建 `docs/CHECKLIST_component.md`**：完整 43 项检查清单 + 29 条陷阱速查 +
-  新建组件 12 步交付协议 + 14 类历史事故回归清单（含证据 commit）。
-- **下沉既有 GUIDE**：Enum 全量与领域枚举 → `GUIDE_implementation_patterns.md`；
-  帧节拍/淡出收尾帧 → `GUIDE_animation.md` §5.2；浮层服务契约 → `GUIDE_overlay.md`；
-  多窗口 12 条细则 → `GUIDE_lifecycle.md`。
+- **结构**：删除目录（2.2KB，标题已可见）与文档分工表；新增 §0 任务路由（10 类任务）
+  与 §0.1 组件红线 12 条；**§1–§24 编号与标题冻结**（14 处跨文档 `AGENTS.md §N` 引用
+  保持有效）。
+- **新建 `docs/CHECKLIST_component.md`**：43 项检查清单 + 29 条陷阱速查 + 新建组件
+  12 步交付协议 + 14 类历史事故回归清单（含证据 commit）+ 示例冒烟清单。
+- **细节下沉既有 GUIDE**：Enum / 令牌 / 平台后端 → `GUIDE_implementation_patterns.md`；
+  帧调度、逐帧失效与核心能力表 → `GUIDE_rendering.md` / `GUIDE_animation.md`（新增
+  §5.2 收尾帧、§7 核心能力、§10 帧循环生命周期）；消息优先级与 `WM_DESTROY` →
+  `GUIDE_event_priority.md`；浮层 API / 生命周期 / 服务契约 / 命中三态 →
+  `GUIDE_overlay.md`；多窗口 12 条细则 → `GUIDE_lifecycle.md`。
 - **新增 7 条组件规则**（由近 60 个修复提交反推）：容器悬停必须用目标阶段监听
   （`capture=True` 会收到子组件 LEAVE）、面板事件沿 `logical_parent` 冒泡前判
   `event.target is not self`、视觉矩形与命中矩形分离 + 命中前区域守卫（负坐标不得
   `int()` 截断）、包装/效果组件布局透明代理、`disabled` 只禁交互不覆盖语义色、
   内容驱动尺寸先测内容再等分、新增 property 前确认构造期依赖。
-- **门禁**：新增 `tests/docs/test_agents_md.py`（5 项）：字节上限 64,000B、链接/锚点、
-  §引用、§1–§24 编号冻结与关键规则关键词、CHECKLIST 完整性；跨文档 `AGENTS.md §N`
-  引用全部保持有效（编号与标题未变）。
-- **结果**：92,740B / 1,151 行 → 63,254B / 约 870 行（-31.8%），全部规则在预算内可见。
+- **门禁**：新增 `tests/test_agents_md.py` 五项——原始字节 < 65,536B 且归一化 ≤46,000B、
+  链接/锚点、跨文档 §引用、§1–§24 编号冻结 + 关键规则关键词、CHECKLIST 完整性。
+- **行尾**：`.gitattributes` 为 `AGENTS.md` 指定 `eol=lf`，避免 `core.autocrlf` 把
+  524 行 CRLF 折算成 +524B 计入注入预算。
+- **结果**：92,740B / 1,151 行 → 44968B / 524 行；ruff 0 / mypy 0 / pytest 全绿。
 
 ## 0.17.0 - 2026-11-18
 

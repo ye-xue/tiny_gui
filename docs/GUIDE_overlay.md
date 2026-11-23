@@ -409,3 +409,18 @@ private（不导出）：宿主内部条目记录
 - [ADR 0005：z 序 = 条目插入序 + 每条目视觉组](adr/0005-overlay-insertion-order.md)
 - [GUIDE_event.md](GUIDE_event.md)（事件三阶段与局部坐标）
 - [GUIDE_rendering.md](GUIDE_rendering.md)（DComp 分层与脏区）
+
+## 命中与焦点协议（补充）
+
+- **命中三态（按条目插入序反向）**：命中浮层组件 → 返回该组件；barrier 条目未命中 →
+  `None`（不穿透）；其余未命中 → `BaseLayer`，再到 fallback。
+- **焦点遮挡**：内容组件看所有可见 barrier 条目；条目内组件只看其上方条目的 barrier；
+  `focus_trap` 条目（modal / loading / fullscreen 预设）把 Tab 限制在该条目及其上方条目内。
+- **外点关闭**由宿主在目标解析前处理（`dismiss_on_outside_click`），**锚点（触发器）矩形内
+  不算外部**，事件继续路由到触发器；是否消费该击由 `consume_outside_press` 决定（默认
+  `False` 放行，barrier 条目仍按命中协议拦截下层）。
+- **触发器守卫**：面板开关判定必须检查事件坐标是否落在触发器矩形内，否则首击会关闭面板、
+  选完又被重开（历史 bug：RangePicker）。
+- **面板事件守卫**：浮层事件沿 `logical_parent` 冒泡回声明者，父面板必须在处理前判
+  `event.target is not self`，否则按自身局部坐标判 hover 为空、裁掉刚展开的子面板
+  （历史 bug：ContextMenu 子菜单移入即消失）。

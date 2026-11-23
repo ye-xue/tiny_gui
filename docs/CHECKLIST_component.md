@@ -120,3 +120,15 @@
 | 便捷事件回调签名缺少 `event` | §22 | e51acae TimePicker 等 5 次 |
 | 演示直接把信号 getter 构造快照 | §4 | 3ca89b3 / e4d60f8 / f11f961 |
 | 演示手写 layout/render 导致 0×0 | 「交付与质量门禁」 | 16e33fa |
+
+## 5. 示例冒烟与演示交付
+
+- `tests/example_smoke/` 覆盖 `examples/**/demo_*.py`：新增 / 删除演示必须同步
+  `tests/example_smoke/demo_manifest.py`（`test_manifest_covers_every_demo_file` 校验清单与磁盘一致）。
+- 窗口型演示提供 `create_demo_window()`（或 `create_app()`）返回 `Window`，不得只在
+  `main()` 中内联构造（headless 冒烟依赖该入口）。
+- 会打开真实系统对话框的演示（如 `demo_shortcuts`）不参与点击 smoke，需登记到
+  `CLICK_EXCLUDED_DEMOS`。
+- 点击 smoke 较慢，可用 `-m "not demo_click_smoke"` 跳过。
+- 演示 `print` 字面量必须 GBK 可编码；演示辅助组件用 `Container` 等组合，避免手写
+  `layout` / `render` 导致 0×0。

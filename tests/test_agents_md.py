@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 AGENTS = ROOT / "AGENTS.md"
 CHECKLIST = ROOT / "docs" / "CHECKLIST_component.md"
 BUDGET = 65536
-AGENTS_LIMIT = 64000  # 距 workspace 预算留 ~1.5KB；超限必须先把细节下沉 docs
+AGENTS_LIMIT = 46000  # 距 workspace 预算留 ~1.5KB；超限必须先把细节下沉 docs
 CHECKLIST_LIMIT = 24000
 
 

@@ -357,3 +357,18 @@ print(f"优先级分布: {stats['priority_distribution']}")
 - `examples/core/demo_event_priority.py` - 优先级功能演示
 - `tests/core/test_event_loop_priority.py` - 优先级测试用例
 - `tests/core/test_timer_priority.py` - 定时器优先级测试
+
+## 特殊消息与事件类型（补充）
+
+| 优先级 | 消息 | 说明 |
+|:---|:---|:---|
+| 最高 | `WM_KEYDOWN` / `WM_CHAR` / `WM_MOUSEMOVE` 等 | 用户输入，先于合成消息 |
+| 高 | 事件队列中的帧交付（`event_loop.post_event`） | VSync 帧节拍，与输入同队列 FIFO |
+| 中 | `WM_PAINT` | 渲染 |
+| 最低 | `WM_TIMER` | 无 DWM 时的回退帧 / 通用定时器 |
+
+- `WM_PAINT` (0x000F)：直接调用 `Window._on_paint()`，必须立即处理并 `EndPaint`。
+- `WM_TIMER` (0x0113)：通用定时器；无 DWM 时兼作帧回退（仅在存在在途帧请求时回调）。
+- `WM_DESTROY` (0x0002)：**必须**清理资源、释放窗口资源并发送 `WindowEvent.CLOSED`。
+- 事件类型：`MouseEvent`（移动 / 点击 / 滚轮）、`KeyEvent`（按下 / 释放）、
+  `WindowEvent`（大小变化 / 关闭）、`PaintEvent`（需要重绘）。

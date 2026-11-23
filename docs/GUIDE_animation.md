@@ -326,3 +326,22 @@ def test_picker_snap_only_repaints_picker_layer(layered_window):
 - 单层渲染器（D2D/headless 默认）整窗重绘，帧 token 断言只对 `supports_layers=True` 有意义。
 
 > 存量例外已删除：条目级布局根落地后，时间滚轮吸附按上述验收，不再登记例外。
+
+## 7. 核心能力优先（组件实现约束）
+
+组件实现机制性能力时必须使用核心层设施，禁止手写等价机制（AGENTS §8.4 的完整对照表）：
+
+| 能力 | 核心模块 | 标准接入 |
+|:---|:---|:---|
+| 逐帧连续变化 | `core/animation.py` | `AnimationController` + `Tween` / `CurvedAnimation`，或 `AnimatedProps` |
+| 定时点触发 | `core/timer_manager.py` | `set_timer` / `set_interval`，用毕 `kill_timer`，`on_unmount` 兜底 |
+| 焦点 / 鼠标捕获 | `core/focus_manager.py` | `request_focus` / `request_mouse_capture` / `release_mouse_capture` |
+| 浮层展示 | `ui/overlay/` | `layer=` / `OverlayComponent` / `Overlay` / `Window.show_overlay()` |
+| 主线程 / 后台 | `core/event_loop.py` / `scheduler.py` / `background.py` | `event_loop.post_event` / `run_in_background` |
+| 属性绑定 | `core/reactive.py` + `binding.py` | 直接赋值，由 `_wrap_property_setter` 处理 |
+
+**禁止**：`time.time()` / `time.monotonic()` 手工插值；`set_interval(cb, 16)` 充当帧循环；
+`threading.Timer` / 自建线程做 UI 定时；自建 easing / lerp（用 `Curves` / `Tween` /
+`ColorTween`）。`time.*` 仅允许用于性能统计与平台输入时序守卫（如 IME）。
+
+> "能力未用 ≠ 违规"：组件缺过渡动画是功能缺口，补齐时必须用核心能力实现。
