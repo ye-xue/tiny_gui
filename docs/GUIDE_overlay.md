@@ -387,6 +387,22 @@ private（不导出）：宿主内部条目记录
 - 能力边界：浮层只在窗口客户区内合成，不能越出窗口（原生 popup 窗口见
   [ADR 0004 §6](adr/0004-overlay-order-authority.md) 非目标）。
 
+## 服务契约（message / notification / loading / modal / drawer）
+
+- **三族返回 / 关闭**：条目族（`message` / `notification`）打开返回 id 或条目，关闭用
+  `destroy(id 或条目)` / `destroy()`；单例族（`loading` / `fullscreen`）打开返回服务或组件，
+  关闭用 `hide()` / `exit()`；一次性浮层族（`modal` / `modal_mask` / `drawer`）返回
+  `OverlayHandle`，关闭后延迟自动销毁。
+- **时长与关闭回调**：`message` / `notification` 的 `duration` 单位为**秒**，`0` 表示不自动
+  关闭；`on_close` 在条目真正移除后回调一次。
+- **归属**：条目服务（`message` / `notification` / `loading`）固定窗口级，不提供 `owner`；
+  页面级浮层用 `owner=page`；可复用组件内部**禁止**取窗口级服务。
+- **分工**：Message / Notification 是 service（队列 / 上限 / 自动关闭定时器）+ view
+  （`append_item` / `add_item` 只做低层增删，不调度定时器）；直接用视图需自行管理关闭时机。
+- **命令式浮层**统一返回 `OverlayHandle`：组件用 `handle.component`，关闭用 `handle.close()`
+  或 `component.hide()`；`window.fullscreen.enter` 返回 `Fullscreen`（单实例复用，`exit()` 不销毁）。
+- **per-window**：服务是窗口级 facade，不是全局单例；窗口销毁清理其定时器 / 视图 / 层条目。
+
 ## 参考
 
 - [ADR 0004：浮层顺序权威、宿主与声明关系](adr/0004-overlay-order-authority.md)

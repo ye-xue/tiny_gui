@@ -243,6 +243,14 @@ def is_animation_paused(self) -> bool:
 > `tests/ui/services/test_loading_service.py::TestHiddenAnimationPause`。
 
 
+### 5.2 帧节拍单通道与淡出收尾帧
+
+- **时序保证（无自激循环）**：TRANSIENT 阶段 `_painting=True`，`request_repaint_from` 只
+  `mark_layer_dirty` + 挂起 `_pending_repaint`，不立即 invalidate；下一帧仍由帧节拍单通道驱动
+  （`FrameClock` 优先，`WM_TIMER` 仅回退）。
+- **淡出收尾帧**：最后一帧 `visible` 已转 False，但 `paint_layers` 对「隐藏但
+  `should_paint_layer` 为真」的浮层组仍绘制一次——这是清空表面、避免残影的收尾帧，不能跳过。
+
 ## 6. 浮层动画：绘制期属性优先与条目级布局根
 
 浮层（Modal / Drawer / Message / Notification / Popover / 选择器面板）的动画分两类，
