@@ -1,69 +1,41 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-11-18（tiny_gui 0.17.0；移除顶层 Match，控制流 Switch/Match 成对从 tiny_gui.ui.control_flow 导入）
-> 本文只保留**不可协商的架构规则与禁则**。代码示例、实现细节与对照表已移到
-> [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)；
-> 教程见 `docs/GUIDE_*.md`，速查见 `docs/CHEATSHEET_*.md`。
+> 最后校验：2026-11-23（tiny_gui 0.17.0；AGENTS 重构：完整检查清单/陷阱/Enum 全量下沉 docs，
+> 本文只保留不可协商的架构契约与禁则；示例与实现细节见文末「文档索引」）
 > 规则与代码冲突时以代码为准，并回来修正本文。
+> 文档叙事：用户叙事只用「内容 / 浮层 / 层 / 服务」；`OverlayHost` 等宿主概念只出现在架构 /
+> 高级章节（AGENTS、ADR、GUIDE_overlay 的「高级」「内部模型」）；review 用
+> `grep -n OverlayHost README.md docs/GUIDE_overlay.md` 逐条核对归属章节。
 
-## 目录
+## 0. 任务路由（先看这里）
 
-- [文档分工原则](#文档分工原则)
-- [架构原则](#架构原则)
-  - [§1 分层架构与职责分离](#1-分层架构与职责分离)
-  - [§2 逻辑像素与 DPI 缩放](#2-逻辑像素与-dpi-缩放)
-  - [§3 组件自治与生命周期](#3-组件自治与生命周期)
-  - [§4 响应式数据驱动](#4-响应式数据驱动)
-  - [§5 Flutter 风格单次约束驱动布局](#5-flutter-风格单次约束驱动布局)
-  - [§6 主题与设计令牌](#6-主题与设计令牌)
-  - [§7 平台无关性目标](#7-平台无关性目标)
-  - [§8 帧调度与动画系统](#8-帧调度与动画系统)
-  - [§9 事件处理](#9-事件处理)
-  - [§10 参数三层分类原则](#10-参数三层分类原则)
-  - [§11 属性赋值规范](#11-属性赋值规范)
-  - [§12 Property 定义规范](#12-property-定义规范)
-  - [§13 浮层宿主（OverlayHost）与浮层组件](#13-浮层宿主overlayhost与浮层组件)
-  - [§14 数据节点类的 children 默认值规范](#14-数据节点类的-children-默认值规范)
-  - [§15 convert_enum 字符串转换规则](#15-convert_enum-字符串转换规则)
-  - [§16 颜色转换工具方法](#16-颜色转换工具方法)
-  - [§17 effective_xxx 属性优先级规范](#17-effective_xxx-属性优先级规范)
-  - [§18 坐标计算与渲染分离原则](#18-坐标计算与渲染分离原则)
-  - [§19 子组件布局完整性原则](#19-子组件布局完整性原则)
-  - [§20 模块依赖与导入源原则](#20-模块依赖与导入源原则)
-  - [§21 store 使用规范](#21-store-使用规范)
-  - [§22 `on` 双语义与事件注册](#22-on-双语义与事件注册)
-  - [§23 Context 注入与 create_selector 规范](#23-context-注入与-create_selector-规范)
-  - [§24 多窗口与 App 运行时](#24-多窗口与-app-运行时)
-- [开发规范检查清单](#开发规范检查清单)
-- [常见陷阱速查](#常见陷阱速查)
-- [Enum 使用规范](#enum-使用规范)
-- [响应式组件内部实现规范](#响应式组件内部实现规范)
-- [测试原则](#测试原则)
-- [本地质量门禁](#本地质量门禁)
-- [日志使用规范](#日志使用规范)
-- [文档索引](#文档索引)
+| 我要… | 先读 | 配套文档 |
+|:---|:---|:---|
+| 写 / 改一个组件 | §5 §6 §10–§12 §17–§19 + 组件红线 12 条 | [CHECKLIST_component.md](docs/CHECKLIST_component.md) |
+| 改布局 / 尺寸 | §5 §19 | [GUIDE_layout.md](docs/GUIDE_layout.md) |
+| 改主题 / 颜色 / 尺寸令牌 | §6 §17 | [GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md) §6 |
+| 改事件 / 命中 / 光标 | §9 §18 | [GUIDE_event.md](docs/GUIDE_event.md) |
+| 加浮层 / 弹窗 / 服务 | §13 | [GUIDE_overlay.md](docs/GUIDE_overlay.md) |
+| 加动画 | §8 | [GUIDE_animation.md](docs/GUIDE_animation.md) |
+| 改平台 / 渲染后端 | §7 | [GUIDE_rendering.md](docs/GUIDE_rendering.md) + [ADR 0003](docs/adr/0003-renderer-interface.md) |
+| 多窗口 / App / 托盘 | §24 | [GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) |
+| 响应式 / store / context | §4 §21 §23 | [GUIDE_reactive.md](docs/GUIDE_reactive.md) |
+| 交付 / 提交前 | 「交付与质量门禁」 | [CHECKLIST_component.md](docs/CHECKLIST_component.md) §3 |
 
----
+## 0.1 组件红线 12 条（违反即返工）
 
-## 文档分工原则
-
-| | README.md | AGENTS.md | docs/ |
-|:---|:---|:---|:---|
-| **读者** | 使用者 | 开发者 / AI Agent | 深入学习者 |
-| **核心问题** | "怎么用？" | "怎么写？不能怎么写？" | "为什么这样设计？" |
-| **判断标准** | 用户需要知道才能用框架 | 开发者需要知道才能写对代码 | 详细教程和实现细节 |
-
-> 详细教程 → `docs/GUIDE_*.md` | 速查表 → `docs/CHEATSHEET_*.md`
-> 从本文移出的示例与实现细节 → [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)
-
-**叙事分层规则：**
-
-- **用户叙事只用「内容 / 浮层 / 层 / 服务」**。`OverlayHost`、`BaseLayer`、条目记录等
-  宿主实现概念，只允许出现在架构/高级叙事（AGENTS.md、ADR、`GUIDE_overlay.md` 的
-  「高级」「内部模型」章节）；README、GUIDE 教程段落、示例 docstring 的入门路径
-  不得以宿主为中心叙述。
-- 文档 review 时执行 `grep -n OverlayHost README.md docs/GUIDE_overlay.md`，
-  每次命中都必须能指出所属的高级/内部章节（如「高级：嵌套宿主」「内部模型」）。
+1. 布局只走 `layout(constraints)`，出口 `constraints.constrain()`；子组件必须 `layout()` → `set_bounds_internal(x, y, w, h)`（§5 / §19）。
+2. 渲染用局部 (0,0) 坐标；绘制范围超出布局矩形必须重写 `paint_bounds()`（§18）。
+3. 视觉矩形与命中矩形分离（`_icon_rect()` / `_hit_rect()`）；命中前先做区域守卫，负局部坐标不得 `int()` 截断（§18）。
+4. 颜色 / 字号 / 间距 / 圆角只读主题 token 或 `ui/_metrics.py`，禁止硬编码（§6 / §17）。
+5. 枚举参数 `Union[Enum, str]` + `convert_enum`；内部只比枚举，不预留未实现成员（§15）。
+6. 样式 / 尺寸参数默认 `None`，经 `effective_xxx` 统一出口，具体值优先（§17）。
+7. 所有构造参数都有 property；机械样板用 `reactive_attr`（§11 / §12）。
+8. 便捷事件回调接收原生 `Event`；容器悬停 / 移出用目标阶段监听——`capture=True` 会收到子组件 LEAVE（§9.2 / §22）。
+9. 沿 `logical_parent` 冒泡的面板事件先判 `event.target is not self`（§9.4）。
+10. 动画用核心设施；直接 `Animatable` 每帧 `request_repaint()`；浮层显隐只用绘制期属性（§8.4 / §8.5 / §8.7）。
+11. 包装 / 效果组件布局透明代理：父约束原样下传，自身尺寸取子组件 `layout()` 返回值（§8.3）。
+12. `disabled` 只禁交互，不覆盖语义色（§6.1）。
 
 ---
 
@@ -881,75 +853,8 @@ window.fullscreen.enter(child=player); window.fullscreen.exit()   # 单实例复
 
 ---
 
-## 开发规范检查清单
-
-> 每项的详细规则与 ✅/❌ 示例见对应章节；此处仅列关键词供快速核对。
-
-| 类别 | 检查项 | 详见 |
-|:-----|:-------|:-----|
-| 平台无关性 | 无平台特定导入；通过抽象接口访问平台功能；用 `request_repaint()` | §7 |
-| 职责分离 | 组件计算对齐和位置，渲染器只负责绘制 | §1 |
-| 逻辑像素 | 所有坐标/尺寸使用浮点数，不在组件中做 DPI 转换 | §2 |
-| 设计令牌 | 颜色/字体/间距通过 `theme_manager.current_theme` 获取，无硬编码值 | §6 |
-| 组件自治 | 组件自管理定时器和事件，Window 不依赖组件具体实现 | §3 |
-| 核心能力优先 | 动画用 AnimationController/AnimatedProps（连续值），定时用 timer_manager（定时点）；禁止 `time.time()` 手工插值 / 16ms interval 充当帧循环 / `threading.Timer` | §8.4 |
-| 动画逐帧失效 | 直接 `Animatable` 的 `on_animation_frame`（或动画 listener）必须调用 `request_repaint()` 标脏所在视觉组 | §8.5 |
-| 时间单位 | UI 公开参数用秒（无后缀、docstring 标注）；TimerManager/平台用毫秒（`_ms`）；调度边界显式 ×1000 | §8.6 |
-| 浮层动画 | 显隐/堆叠让位/淡入淡出只用绘制期属性，动画帧禁 `request_layout()`；布局动画必须落在条目级布局根（ADR 0008） | §8.7 |
-| 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
-| Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举；`size` 三档为 `small`/`medium`/`large` | §15、§17 |
-| 禁用状态 | 公开参数是 `disabled=False`（基类唯一状态源），`enabled` 只读取反；子类不另建禁用字段 | §10 |
-| 事件回调 | 便捷事件回调统一接收原生 `Event`；业务 `on_change` 载荷是值；未识别 `on_*` 参数报错 | §22 |
-| 回调可更新 | 回调可构造时为 None、运行期赋值/替换/置 None；内部读取当前值，不缓存旧函数 | §10、§22 |
-| 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`disabled` 用基类属性；样式默认 `None` | §10 |
-| 表单绑定值命名 | 值绑定统一 `value`，布尔勾选态统一 `checked`，展示文本用 `text`；语义子集参数用自描述名（`target_keys`/`percent`/`count`/`data_source`） | §10 |
-| 属性赋值 | 声明式属性直接赋值；手写 property 的依赖字段 super 后初始化（禁 super 前置）；有依赖/条件判断/内建同名的参数直接赋值私有字段 | §11 |
-| Property 定义 | 机械样板属性用 `reactive_attr`（枚举带 `enum=`、Optional/float 显式注解）；含额外逻辑保留手写 property | §12 |
-| 尺寸参数命名 | 用户可配置尺寸用 `preferred_width` / `preferred_height` 或专用名（如 `Modal(panel_width=...)`），禁止与基类 `width`/`height` 同名 | §11、§17 |
-| 颜色转换 | 用 `Color.from_hex()` / `Color.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
-| 子组件布局 | `layout()` 中必须用 `child.set_bounds_internal(x, y, w, h)`，禁止只设 `offset_x`/`offset_y`（虚拟滚动视口外未布局条目例外，见 §19） | §19 |
-| effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
-| 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
-| 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
-| 窗口内容 | 基础内容走 `add_child`/`insert_child`/`replace_child`（落在 `BaseLayer`，无条目）；浮层用 `default_layer` / `layer=` / `Overlay` / `Window.show_overlay()`；z 序 = 条目插入序（后显示者在上），层只提供预设 | §13 |
-| 浮层服务 | 全局反馈用 `window.message` / `notification` / `loading` / `modal` / `modal_mask` / `drawer`；页面级浮层传 `owner=page`；可复用组件内禁止取窗口级服务 | §13 |
-| 多窗口归属 | 组件归属只走 mount 缓存 + 父链；禁止 active/current window 全局；跨窗口 reparent 报错 | §24 |
-| 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入 | §20 |
-| 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
-| 语义色纪律 | 语义色只表达状态与意图：主操作唯一（其余 default）、红色仅破坏性操作、同级指标统一字号颜色、禁止装饰性多色 | §6 |
-| 排版令牌 | 字号只用 5-6 档（禁 11px 等一次性字号）；多行文本行高用 `Text(line_height=...)` / `line_height_*` 令牌；深色表面用 `bg_code` | §6 |
-| 紧凑主题 | 尺寸/字号只走 `theme.height_*` / `font_size_*` / `_metrics.py`；`SeedTokens(compact=True)` 切换后组件自动收缩；禁硬编码尺寸 | §6 |
-| Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §23 |
-| 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §23 |
-| 示例冒烟 | 新增/删除 `examples/**/demo_*.py` 必须同步 `tests/example_smoke/demo_manifest.py`；窗口型演示提供 `create_demo_window()` / `create_app()`；演示 `print` 字面量须 GBK 可编码 | §测试原则 |
-
----
-
-## 常见陷阱速查
-
-> 详细说明见对应章节；✅/❌ 示例见 [GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md)。
-
-| 陷阱 | 关键词 | 详见 |
-|:-----|:-------|:-----|
-| 坐标系不匹配 | `self.offset_x/offset_y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
-| 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `theme_manager.current_theme` | §6、§16 |
-| 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
-| 手写动画/定时 | "连续值变化"用动画系统，"定时点"用 timer_manager；禁止 `time.time()` 手工插值、16ms interval 当帧循环、`threading.Timer` | §8.4 |
-| 动画帧不标脏 | 直接 `Animatable` 只改内部状态不调 `request_repaint()`：分层渲染下所在层永远干净 → 视觉冻结 | §8.5 |
-| 浮层动画整窗重排 | 显隐/让位/淡入淡出动画帧调用 `request_layout()`：整窗布局 + 全层重绘；应改用绘制期属性，布局动画落在条目级布局根 | §8.7 |
-| 对无 property/descriptor 属性赋值 | 直接赋值创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
-| 内建同名参数赋值 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
-| super 前置字段初始化 | 手写 property 的依赖字段应在 super 后、setter 前初始化；唯一例外是基类 kwargs 循环触发 setter（必须注释说明） | §11 |
-| 初始化阶段 request_repaint | `_root_window` 未初始化时调用 → `AttributeError` | §13 |
-| 重复定义 _hex_to_rgb | 使用 `Color.from_hex()` / `Color.to_rgb()` | §16 |
-| render 中直接访问枚举映射 | 应使用 `effective_xxx` 统一出口，具体值优先 | §17 |
-| 具体值 property 与基类冲突 | `height`/`width` 与基类 `Component` 属性冲突，应使用 `effective_height`/`effective_width` | §17 |
-| render 中用 self.offset_x/offset_y 累加定位子组件 | render 不计算坐标或平移，统一用局部坐标 (0,0)，定位由 `paint()` 完成，容器直接调 `child.paint()` | §18 |
-| 值类型从 platform.rendering 导入 | `Rect`/`Color`/`Font` 必须从 `core` 导入；`platform.rendering` 运行时 `ImportError` | §20 |
-| 手工浮层入栈 | 禁止 `content_stack.push/pop`、`_overlay_layer_name`、`overlay_manager`；用 `layer=` / `adopt/release/dispose` / `show_overlay` | §13 |
-| 依赖层名推导 z 序 | 层序不参与 z；z 序 = 条目插入序，调整顺序用 `to_front` / `to_back` | §13 |
-| 服务当全局单例 | `window.message` 等是 per-window；可复用组件内禁止取 `window.<service>` | §13 |
-| 组件归属读全局窗口 | `get_current_window` 已删除；组件必须走 `get_root_window()` 树解析 | §24 |
+> 完整检查清单（43 项）、常见陷阱（29 条）、新建组件交付协议与历史事故回归清单见
+> [docs/CHECKLIST_component.md](docs/CHECKLIST_component.md)。
 
 ---
 
