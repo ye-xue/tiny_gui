@@ -85,14 +85,30 @@ class OverlayService(Generic[V]):
     # ==================== 懒视图 ====================
 
     def _ensure_view(self) -> V:
-        """懒创建服务视图并采用到 ``default_layer``（子类实现 ``_create_view``）。"""
+        """懒创建服务视图并采用到 ``default_layer``（子类实现 ``_create_view``）。
+
+        宿主终态销毁（``clear_children`` / owner 级联 / ``handle.dispose``）后，
+        缓存的视图已出层卸载：必须丢弃并重建，否则新条目写进不可见幽灵视图。
+        """
         if self._disposed:
             raise RuntimeError(f"{type(self).__name__} is disposed; window is closing or closed")
+        if self._view is not None and not self._view_is_alive(self._view):
+            self._view = None
         if self._view is None:
             view = self._create_view()
             self.adopt(view, layer=self.default_layer)
             self._view = view
         return self._view
+
+    def _view_is_alive(self, view: V) -> bool:
+        """视图是否仍在宿主层内（未被终态销毁）。"""
+        host = getattr(self._window, "overlay_host", None)
+        if host is None:
+            return False
+        try:
+            return bool(host.is_overlay_component(view)) and getattr(view, "parent", None) is not None
+        except Exception:
+            return False
 
     def _create_view(self) -> V:
         """构建视图组件（子类实现；不负责采用到宿主）。"""

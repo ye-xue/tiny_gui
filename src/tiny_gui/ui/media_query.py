@@ -137,10 +137,10 @@ class MediaQuery:
             component: 任意组件实例
 
         Returns:
-            MediaQueryData 实例
+            MediaQueryData 实例；组件不在窗口树中时返回默认实例（不抛异常）
 
         Raises:
-            RuntimeError: 如果组件不在窗口树中或窗口未初始化 MediaQuery
+            RuntimeError: 不会抛出（历史 docstring 曾声明会抛，实际返回默认值）
         """
         window = component.get_root_window()
         if window is None:
@@ -208,8 +208,9 @@ class LayoutBuilder(Component):
                 if old_child in self._children:
                     self.remove_child(old_child)
 
-            # 构建新子组件
-            self._built_child = self._builder(constraints)
+            # 构建新子组件：在 LayoutBuilder 的 context 作用域内执行 builder，
+            # 子树内的 use_context 才能读到上层 Provider（§23）。
+            self._built_child = self._run_builder(self._builder, constraints)
             if self._built_child:
                 self.add_child(self._built_child)
 

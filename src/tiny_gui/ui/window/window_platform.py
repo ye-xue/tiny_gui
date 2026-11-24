@@ -209,14 +209,20 @@ class WindowPlatformFacade:
             self._platform_window.restore()
 
     def show(self):
-        """显示窗口（使其可见）"""
+        """显示窗口（使其可见），并恢复帧循环（隐藏期间被挂起）。"""
         if self._platform_window is not None:
             self._platform_window.show()
+        resume = getattr(self, "_resume_frame_loop", None)
+        if callable(resume):
+            resume()
 
     def hide(self):
-        """隐藏窗口（不可见但仍存在）"""
+        """隐藏窗口（不可见但仍存在），并挂起帧循环（不可见窗口不再出帧）。"""
         if self._platform_window is not None:
             self._platform_window.hide()
+        suspend = getattr(self, "_suspend_frame_loop", None)
+        if callable(suspend):
+            suspend()
 
     def is_visible(self) -> bool:
         """

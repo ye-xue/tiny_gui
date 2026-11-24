@@ -234,7 +234,7 @@ def _expected_tag_colors(
         return {"bg": base, "border": base, "text": theme.white}
     if variant == "outlined":
         return {"bg": theme.bg_container, "border": variants["border"], "text": base}
-    return {"bg": variants["bg"], "border": variants["bg"], "text": base}
+    return {"bg": variants["bg"], "border": variants["border"], "text": base}
 
 
 _TAG_COLORS = (None, "default", "primary", "danger", "success", "warning", "info")

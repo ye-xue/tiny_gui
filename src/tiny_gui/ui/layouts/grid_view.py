@@ -42,6 +42,8 @@ class GridView(Component):
 
     # columns 保留手写 property：setter 含 max(1, value) 钳制
     _columns: int
+    _item_extent: Optional[int]
+    _overscan_count: int
     # main_axis_align 保留手写 property：setter 含 GridView 专属枚举白名单校验
     _main_axis_align: MainAxisAlignment
     # scrollbar_mode 保留手写 property：setter 需同步子组件 scrollbar.mode
@@ -129,7 +131,10 @@ class GridView(Component):
 
     @columns.setter
     def columns(self, value: int):
-        self._columns = max(1, value)
+        converted = max(1, int(value))
+        if hasattr(self, "_columns") and self._columns == converted:
+            return
+        self._columns = converted
         self.request_layout()
 
     @property
@@ -144,6 +149,8 @@ class GridView(Component):
                 f"GridView.main_axis_align does not support {val!r}. "
                 f"Only {', '.join(m.name for m in sorted(_GRID_MAIN_ALIGNMENTS, key=lambda m: m.value))} are supported."
             )
+        if hasattr(self, "_main_axis_align") and self._main_axis_align == val:
+            return
         self._main_axis_align = val
         self.request_layout()
 
@@ -156,6 +163,8 @@ class GridView(Component):
     def item_extent(self, value: Optional[int]):
         if value is not None and value <= 0:
             raise ValueError("item_extent must be a positive int or None")
+        if hasattr(self, "_item_extent") and self._item_extent == value:
+            return
         self._item_extent = value
         self._virtual_laid_out.clear()
         self._virtual_ready = False
@@ -167,9 +176,13 @@ class GridView(Component):
 
     @scrollbar_mode.setter
     def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
-        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
-        if self.scrollbar:
-            self.scrollbar.mode = self._scrollbar_mode
+        mode = self.convert_enum(value, ScrollbarMode)
+        if hasattr(self, "_scrollbar_mode") and self._scrollbar_mode == mode:
+            return
+        self._scrollbar_mode = mode
+        if self.scrollbar is not None:
+            self.scrollbar.mode = mode
+        self.request_layout()
 
     @property
     def overscan_count(self) -> int:
@@ -177,7 +190,10 @@ class GridView(Component):
 
     @overscan_count.setter
     def overscan_count(self, value: int):
-        self._overscan_count = max(0, int(value))
+        converted = max(0, int(value))
+        if hasattr(self, "_overscan_count") and self._overscan_count == converted:
+            return
+        self._overscan_count = converted
         self._virtual_laid_out.clear()
         self._virtual_ready = False
         self.request_layout()

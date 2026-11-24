@@ -36,6 +36,8 @@ class ErrorBoundary(_SingleChildControlFlow):
 
     _fallback: Optional[Callable[[BaseException], Component]]
     _boundary_owner: Optional[Owner]
+    _child_builder: Optional[Callable[[], Component]]
+    _error_getter: Callable[[], Optional[BaseException]]
 
     @property
     def child(self):
@@ -43,6 +45,8 @@ class ErrorBoundary(_SingleChildControlFlow):
 
     @child.setter
     def child(self, value):
+        if value is self._child_builder:
+            return
         self._child_builder = value
         if self._is_mounted:
             self._rebuild_child()
@@ -58,6 +62,8 @@ class ErrorBoundary(_SingleChildControlFlow):
                 "ErrorBoundary 的 fallback 必须是接收异常的 builder 函数，"
                 f"收到 {type(value).__name__}"
             )
+        if value is self._fallback:
+            return
         self._fallback = value
         if self._is_mounted and self._error_getter() is not None:
             self._show_fallback()

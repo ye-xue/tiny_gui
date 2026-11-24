@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import steps_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import StepsOrientation
@@ -58,8 +59,18 @@ class Steps(Component):
 
     @items.setter
     def items(self, value):
-        self._items = value or []
+        new_items = value or []
+        if getattr(self, "_items", None) is new_items:
+            return
+        self._items = new_items
+        # 列表变短时 current 必须同步钳制，否则索引越界 / 渲染无激活步骤
+        current = getattr(self, "_current", 0)
+        if new_items:
+            self._current = max(0, min(current, len(new_items) - 1))
+        else:
+            self._current = 0
         self.request_layout()
+        self.request_repaint()
 
     @property
     def on_change(self):
@@ -76,9 +87,12 @@ class Steps(Component):
     @current.setter
     def current(self, value: int):
         if self._items:
-            self._current = max(0, min(value, len(self._items) - 1))
+            converted = max(0, min(int(value), len(self._items) - 1))
         else:
-            self._current = max(0, value)
+            converted = max(0, int(value))
+        if getattr(self, "_current", None) == converted:
+            return
+        self._current = converted
         self.request_repaint()
 
     def __init__(
@@ -122,9 +136,19 @@ class Steps(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        if self.disabled:
+            if self._hovered_step != -1:
+                self._hovered_step = -1
+                self.set_cursor(CursorType.ARROW)
+                self.request_repaint()
+            return
         local_x, local_y = event.local_x, event.local_y
-        step_w = self.width / max(len(self._items), 1) if self.orientation == StepsOrientation.HORIZONTAL else self.width
-        step_h = 80 if self.orientation == StepsOrientation.VERTICAL else self.height
+        step_h = float(steps_metrics()["step_height"])
+        step_w = (
+            self.width / max(len(self._items), 1)
+            if self.orientation == StepsOrientation.HORIZONTAL
+            else self.width
+        )
         found = -1
         if self.orientation == StepsOrientation.HORIZONTAL:
             idx = int(local_x / step_w)
@@ -146,14 +170,14 @@ class Steps(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, "mouse") or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
         local_x, local_y = event.local_x, event.local_y
         if self.orientation == StepsOrientation.HORIZONTAL:
             step_w = self.width / max(len(self._items), 1)
             idx = int(local_x / step_w)
         else:
-            step_h = 80
+            step_h = float(steps_metrics()["step_height"])
             idx = int(local_y / step_h)
         if 0 <= idx < len(self._items):
             self._set_current(idx)
@@ -187,10 +211,14 @@ class Steps(Component):
             self._on_change(index)
 
     def get_preferred_size(self) -> Tuple[float, float]:
+        metrics = steps_metrics()
         if self.orientation == StepsOrientation.HORIZONTAL:
-            return (len(self._items) * 160, 60)
+            return (
+                float(len(self._items) * metrics["step_width"]),
+                float(metrics["preferred_height"]),
+            )
         else:
-            return (200, len(self._items) * 80)
+            return (200.0, float(len(self._items) * metrics["step_height"]))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -199,6 +227,18 @@ class Steps(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 禁用态用绘制期透明度整体弱化（不覆盖语义色，红线 12）
+        if self.disabled:
+            context.save()
+            context.set_opacity(0.45)
+            try:
+                if self.orientation == StepsOrientation.HORIZONTAL:
+                    self._render_horizontal(context)
+                else:
+                    self._render_vertical(context)
+            finally:
+                context.restore()
+            return
         if self.orientation == StepsOrientation.HORIZONTAL:
             self._render_horizontal(context)
         else:
@@ -209,7 +249,7 @@ class Steps(Component):
         if n == 0:
             return
         step_w = self.width / n
-        circle_r = 14
+        circle_r = float(steps_metrics()["circle_radius"])
         font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=700)
         font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
         font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
@@ -275,8 +315,8 @@ class Steps(Component):
         n = len(self._items)
         if n == 0:
             return
-        step_h = 80
-        circle_r = 14
+        step_h = float(steps_metrics()["step_height"])
+        circle_r = float(steps_metrics()["circle_radius"])
         font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=700)
         font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
         font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)

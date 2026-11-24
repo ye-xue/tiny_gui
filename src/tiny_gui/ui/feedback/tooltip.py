@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import tooltip_metrics
+from .._single_child import SingleChildPropertyMixin
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -38,12 +39,12 @@ class _TooltipBubble(_AnchoredBubbleBase):
 
     def _sync_component(self) -> None:
         component = self._tooltip.component
-        if isinstance(component, Component):
-            if component.parent is not self:
-                self.add_child(component)
-        else:
-            for child in list(self._children):
+        # 内容切换：摘除全部旧内容组件（否则 A→B 时 A 仍留在气泡子树内）
+        for child in list(self._children):
+            if child is not component:
                 self.remove_child(child)
+        if isinstance(component, Component) and component.parent is not self:
+            self.add_child(component)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         tooltip = self._tooltip
@@ -77,7 +78,7 @@ class _TooltipBubble(_AnchoredBubbleBase):
         self._tooltip._render_bubble(context, self.width, self.height, self._resolved_side)
 
 
-class Tooltip(Component):
+class Tooltip(SingleChildPropertyMixin, Component):
     """
     文字提示组件
 
@@ -118,13 +119,84 @@ class Tooltip(Component):
     _component: Optional[Component]
 
     # ── 声明式属性（reactive_attr）──
-    title = reactive_attr(default="", invalidates="layout")
     mouse_enter_delay = reactive_attr(default=0.1, invalidates=None)
-    bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    text_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    padding_h: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    padding_v: Optional[int] = reactive_attr(default=None, invalidates="layout")
+
+    # 内容 / 外观属性保留手写 property：气泡单独成组，失效必须归因到气泡所在
+    # 视觉组，reactive_attr 只会标脏 Tooltip 所在的 base 组（P1：气泡文字冻结）。
+    _title_value: str
+    _bg_color_value: Optional[Color]
+    _text_color_value: Optional[Color]
+    _font_size_value: Optional[int]
+    _padding_h_value: Optional[int]
+    _padding_v_value: Optional[int]
+
+    @property
+    def title(self) -> str:
+        """提示文字内容（None 等价空字符串）。"""
+        return self._title_value
+
+    @title.setter
+    def title(self, value: Optional[str]):
+        text = "" if value is None else str(value)
+        if self._title_value == text:
+            return
+        self._title_value = text
+        self._sync_bubble_layout()
+
+    @property
+    def bg_color(self) -> Optional[Color]:
+        return self._bg_color_value
+
+    @bg_color.setter
+    def bg_color(self, value: Optional[Color]):
+        if self._bg_color_value == value:
+            return
+        self._bg_color_value = value
+        self._request_bubble_repaint()
+
+    @property
+    def text_color(self) -> Optional[Color]:
+        return self._text_color_value
+
+    @text_color.setter
+    def text_color(self, value: Optional[Color]):
+        if self._text_color_value == value:
+            return
+        self._text_color_value = value
+        self._request_bubble_repaint()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size_value
+
+    @font_size.setter
+    def font_size(self, value: Optional[int]):
+        if self._font_size_value == value:
+            return
+        self._font_size_value = value
+        self._sync_bubble_layout()
+
+    @property
+    def padding_h(self) -> Optional[int]:
+        return self._padding_h_value
+
+    @padding_h.setter
+    def padding_h(self, value: Optional[int]):
+        if self._padding_h_value == value:
+            return
+        self._padding_h_value = value
+        self._sync_bubble_layout()
+
+    @property
+    def padding_v(self) -> Optional[int]:
+        return self._padding_v_value
+
+    @padding_v.setter
+    def padding_v(self, value: Optional[int]):
+        if self._padding_v_value == value:
+            return
+        self._padding_v_value = value
+        self._sync_bubble_layout()
 
     def __init__(
         self,
@@ -174,6 +246,13 @@ class Tooltip(Component):
         self._show_timer_id: Optional[int] = None
         self._arrow_target_x: Optional[float] = None
         self._arrow_target_y: Optional[float] = None
+        # 手写 property 的存储字段必须先于首次赋值初始化（setter 相等守卫会读取）
+        self._title_value = ""
+        self._bg_color_value = None
+        self._text_color_value = None
+        self._font_size_value = None
+        self._padding_h_value = None
+        self._padding_v_value = None
 
         self.title = title
         self.component = component
@@ -206,7 +285,8 @@ class Tooltip(Component):
         if self._component is value:
             return
         self._component = value
-        self._request_bubble_repaint()
+        # 内容尺寸参与气泡测量：必须重排而非只重绘
+        self._sync_bubble_layout()
 
     @property
     def trigger(self) -> FrozenSet[TriggerMode]:
@@ -388,6 +468,14 @@ class Tooltip(Component):
         else:
             self.request_repaint()
 
+    def _sync_bubble_layout(self):
+        """内容 / 字号 / 内边距变化：气泡在独立浮层视觉组内重排（P1 归因修复）。"""
+        overlay = self._overlay
+        if overlay is not None and getattr(overlay, "_is_mounted", False):
+            overlay.request_layout()
+        else:
+            self.request_layout()
+
     def on_unmount(self):
         if self._overlay is not None:
             root = self.get_root_window()
@@ -400,18 +488,18 @@ class Tooltip(Component):
     # ==================== 悬停触发 ====================
 
     def _handle_mouse_enter(self, event):
-        if TriggerMode.HOVER in self._triggers:
+        if TriggerMode.HOVER in self._triggers and not self.disabled:
             self._schedule_show()
 
     def _handle_mouse_click(self, event):
-        if TriggerMode.CLICK in self._triggers:
+        if TriggerMode.CLICK in self._triggers and not self.disabled:
             if self._visible_tooltip:
                 self.hide()
             else:
                 self.show()
 
     def _handle_focus_in(self, event):
-        if TriggerMode.FOCUS in self._triggers:
+        if TriggerMode.FOCUS in self._triggers and not self.disabled:
             self._schedule_show()
 
     def _handle_focus_out(self, event):

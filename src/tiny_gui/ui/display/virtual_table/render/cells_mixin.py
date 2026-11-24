@@ -517,14 +517,24 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
         checked = bool(cell_value)
+        disabled = bool(getattr(self, "disabled", False))
         box_size = checkbox_metrics(ComponentSize.MEDIUM)["box_size"]
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
-        border_color = theme_manager.current_theme.border_secondary
+        border_color = (
+            theme_manager.current_theme.border_disabled
+            if disabled
+            else theme_manager.current_theme.border_secondary
+        )
 
         if checked:
-            primary_color = theme_manager.current_theme.primary
+            # 禁用态保留选中填充，仅换成禁用色（disabled 不覆盖语义）
+            primary_color = (
+                theme_manager.current_theme.text_disabled
+                if disabled
+                else theme_manager.current_theme.primary
+            )
             context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
             # 勾选标记（白色：主色背景上的勾选标记）
             white_color = theme_manager.current_theme.white

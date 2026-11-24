@@ -15,7 +15,7 @@ from .._metrics import slider_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ComponentSize, SliderStyle
+from ..enums import ComponentSize
 
 _VALUE_TEXT_WIDTH = 80
 
@@ -38,11 +38,10 @@ class Slider(Component):
 
     # ── 声明式属性（reactive_attr）──
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
-    show_value = reactive_attr(default=False, invalidates="repaint")
-    style = reactive_attr(default=SliderStyle.DEFAULT, invalidates="layout", enum=SliderStyle)
+    show_value = reactive_attr(default=False, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     thumb_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     track_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     # value/min/max/step 保留手写 property：setter 含 _clamp_value 钳制与联动
@@ -171,7 +170,6 @@ class Slider(Component):
         step: float = 1,
         on_change: Optional[Callable[[float], None]] = None,
         show_value: bool = False,
-        style: Union[SliderStyle, str] = SliderStyle.DEFAULT,
         disabled: bool = False,
         color: Optional[Color] = None,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
@@ -190,7 +188,6 @@ class Slider(Component):
             step: 步长（必须为正有限数值）
             on_change: 值变化回调，参数为当前值
             show_value: 是否显示当前值文字
-            style: 滑块样式，可选 SliderStyle.DEFAULT 或对应字符串
             disabled: 是否禁用
             color: 主色（None 时使用主题 primary）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定轨道/滑块默认尺寸
@@ -222,7 +219,6 @@ class Slider(Component):
         self.max = max
         self.step = step
         self.show_value = show_value
-        self.style = self.convert_enum(style, SliderStyle)
         self._range = False
         self.range = range
         if marks is not None:

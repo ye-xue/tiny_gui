@@ -172,7 +172,8 @@ class Input(Component):
         self._input_type = converted
         self.password = self._input_type == InputType.PASSWORD
         self.multiline = self._input_type == InputType.TEXTAREA
-        self.request_repaint()
+        # textarea 的高度 / 滚动条 / 换行几何在布局中计算，仅重绘会沿用旧高度
+        self.request_layout()
 
     @property
     def auto_size(self) -> Union[bool, Dict[str, Optional[int]]]:
@@ -964,6 +965,8 @@ class Input(Component):
                     focus_manager = window.focus_manager if window else None
                     if focus_manager:
                         focus_manager.request_focus(self)
+                # 光标 / 选区立即变化：已聚焦时若不重绘，要等闪烁定时器才更新
+                self.request_repaint()
             else:
                 # 事件命中但不在自身范围内（鼠标捕获等场景）：统一走焦点管理器失焦，
                 # 避免绕过 FocusManager 直接改 self.focused 造成状态不同步
@@ -1355,6 +1358,8 @@ class Input(Component):
 
     def _handle_double_click(self, event):
         """处理双击 - 选中单词"""
+        if not self.enabled:
+            return
         if not self.hit_test(event.mouse.x, event.mouse.y):
             return
         mouse_data = event.mouse
@@ -1369,6 +1374,8 @@ class Input(Component):
 
     def _handle_triple_click(self, event):
         """处理三击 - 全选"""
+        if not self.enabled:
+            return
         if not self.hit_test(event.mouse.x, event.mouse.y):
             return
         self._select_all()
@@ -2350,6 +2357,14 @@ class Input(Component):
             return None
         # prefix/suffix 优先命中（可交互）；滚动条由 Input 手动处理
         for child in (self._prefix, self._suffix):
+            if child is None or not child.visible:
+                continue
+            result = child.find_component_at(x - child.offset_x, y - child.offset_y)
+            if result:
+                return result
+        # addon_before / addon_after 传入组件后被绘制却从不参与命中（P1）：
+        # 附加区在布局阶段已有完整 bounds，这里按同样坐标下探。
+        for child in (self._addon_before_component, self._addon_after_component):
             if child is None or not child.visible:
                 continue
             result = child.find_component_at(x - child.offset_x, y - child.offset_y)

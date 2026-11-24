@@ -11,6 +11,7 @@
 from typing import TYPE_CHECKING, Callable, List, Optional
 
 from ...core import Color
+from ...core.logger import logger
 from .base import OverlayService
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -63,10 +64,14 @@ class ModalMaskService(OverlayService):
         def _wrapped_after_open_change(is_open: bool) -> None:
             if is_open:
                 return
-            if after_open_change is not None:
-                after_open_change(False)
+            # 先清账本 / 排期销毁，再回调用户（回调异常不留僵尸条目）
             service._forget(mask)
             schedule_overlay_destroy(self.window, mask)
+            if after_open_change is not None:
+                try:
+                    after_open_change(False)
+                except Exception:
+                    logger.exception("ModalMaskService.after_open_change 回调异常")
 
         mask = ModalMask(
             child=child,

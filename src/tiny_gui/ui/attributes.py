@@ -16,16 +16,18 @@
             self.type = type
             self.closable = closable       # 直接赋值；无需前置初始化
 
-`ReactiveAttr.__set__` 顺序：
+`ReactiveAttr.__set__` 顺序（与实现一致）：
 
-1. **相等守卫**（读 ``instance.__dict__``；未设置时跳过）→ 值未变则 no-op
-2. **enum 转换**（``enum=`` 参数，经 ``instance.convert_enum``）
-3. **响应式检测**（``is_reactive``）：
+1. **响应式检测**（``is_reactive``）：
    - 响应式 getter → 走 ``bind()`` 管道（订阅记录进 ``_reactive_bindings``，
      与 property 包装 setter 同一套语义：unmount 清理订阅保留 getter，
-     mount 自动重建；运行时切换静态值自动解绑）
-   - 静态值 → 直接存入 ``instance.__dict__[name]``
-4. **失效通知**：按 ``invalidates`` 调 ``request_layout()`` / ``request_repaint()``
+     mount 自动重建；运行时切换静态值自动解绑）；每次解析出的纯值再走
+     ``_raw_setter``（下述 2–4 步）
+   - 静态值 → 直接进入 ``_raw_setter``
+2. **enum 转换**（``_raw_setter`` 内，``enum=`` 参数经 ``instance.convert_enum``）
+3. **相等守卫**（转换后读 ``instance.__dict__``；未设置时跳过）→ 值未变则 no-op
+4. **存储 + 失效通知**：存入 ``instance.__dict__[name]``，按 ``invalidates``
+   调 ``request_layout()`` / ``request_repaint()``
 
 惰性存储（未赋值读取返回 ``default``）消除了"setter 依赖的字段必须前置初始化"
 陷阱。``Optional`` 属性用 ``default=None``：未赋值读取为 None，显式赋值 None

@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
+from .....core.logger import logger
 from .....platform.window import CursorType
 from ....command import Command, CommandSet
 from ....enums import TableCellType
@@ -29,9 +30,25 @@ class VirtualTableEventsMixin:
     def on_row_click(self: "VirtualTableHost") -> Optional[Callable]:
         return self._on_row_click
 
+    @on_row_click.setter
+    def on_row_click(self: "VirtualTableHost", value: Optional[Callable]):
+        self._on_row_click = value
+
     @property
     def on_cell_click(self: "VirtualTableHost") -> Optional[Callable]:
         return self._on_cell_click
+
+    @on_cell_click.setter
+    def on_cell_click(self: "VirtualTableHost", value: Optional[Callable]):
+        self._on_cell_click = value
+
+    @property
+    def on_cell_edit(self: "VirtualTableHost") -> Optional[Callable]:
+        return self._on_cell_edit
+
+    @on_cell_edit.setter
+    def on_cell_edit(self: "VirtualTableHost", value: Optional[Callable]):
+        self._on_cell_edit = value
 
     @property
     def on_cell_double_click(self: "VirtualTableHost") -> Optional[Callable]:
@@ -163,6 +180,9 @@ class VirtualTableEventsMixin:
     def _handle_mouse_down(self: Any, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        # 基类 disabled 语义：禁用后不得选中 / 编辑 / 排序 / 拖拽列（红线 12）
+        if self.disabled:
+            return
 
         # 编辑模式下：点击编辑器区域由 Input 自身处理；点击别处先提交再走选择 /
         # 表头排序 / 列宽拖拽，避免编辑态悬挂（VT11）。
@@ -263,7 +283,7 @@ class VirtualTableEventsMixin:
             try:
                 row_handlers["on_click"](event)
             except Exception:
-                pass
+                logger.exception("Table 行 on_click 回调异常 (row=%s)", row_idx)
 
         # 设置焦点单元格
         if clicked_col >= 0:
@@ -371,7 +391,7 @@ class VirtualTableEventsMixin:
 
     def _handle_double_click(self: Any, event):
         """双击进入编辑模式"""
-        if not hasattr(event, "mouse") or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
         local_x, local_y = event.local_x, event.local_y
 
@@ -397,12 +417,12 @@ class VirtualTableEventsMixin:
             try:
                 self._on_cell_double_click(row_idx, clicked_col, cell_value)
             except Exception:
-                pass
+                logger.exception("Table 单元格双击回调异常 (row=%s, col=%s)", row_idx, clicked_col)
         if self._on_row_double_click is not None and row_data is not None:
             try:
                 self._on_row_double_click(row_idx, row_data)
             except Exception:
-                pass
+                logger.exception("Table 行双击回调异常 (row=%s)", row_idx)
 
         if not col.editable:
             return
@@ -413,13 +433,13 @@ class VirtualTableEventsMixin:
                 try:
                     handlers["on_double_click"](event)
                 except Exception:
-                    pass
+                    logger.exception("Table 行 on_double_click 回调异常 (row=%s)", row_idx)
 
         self._start_editing(row_idx, clicked_col)
 
     def _handle_key_down(self: Any, event):
         """键盘事件处理：编辑、导航、复制粘贴、撤销重做"""
-        if not hasattr(event, "key") or not event.key:
+        if not hasattr(event, "key") or not event.key or self.disabled:
             return
 
         key = event.key.key_name.lower()
@@ -561,6 +581,8 @@ class VirtualTableEventsMixin:
     def _handle_right_click(self: Any, event):
         """右键点击显示上下文菜单（window.context_menu 统一入口）"""
         if not hasattr(event, "mouse") or not event.mouse:
+            return
+        if self.disabled:
             return
         if self._editing_cell is not None:
             # 菜单的 paste/undo/redo/edit 会直接改数据与历史栈，绕过尚未提交的
@@ -755,5 +777,30 @@ class VirtualTableEventsMixin:
             if self._editor_component.contains_point(editor_x, editor_y):
                 return self._editor_component
 
+        # custom_render / 展开行子组件已作为表格子组件参与布局与绘制（VT16），
+        # 命中测试必须同样下探，否则按钮 / 输入框收不到点击与 hover（P1）。
+        result = self._find_body_child_at(x, y)
+        if result:
+            return result
+
         return self
+
+    def _find_body_child_at(self: "VirtualTableHost", x: float, y: float):
+        """按 body 裁剪区命中 custom_render / 展开行子组件（后加入者优先）。"""
+        body = self._body_clip()
+        children: List[Any] = []
+        children.extend(self._expand_components.values())
+        children.extend(self._custom_components.values())
+        for child in reversed(children):
+            if not getattr(child, "visible", False):
+                continue
+            # 区域守卫：子组件落在 body 裁剪区外时不可命中（与绘制同源）
+            if child.offset_y + child.height <= body[1] or child.offset_y >= body[1] + body[3]:
+                continue
+            child_x = x - child.offset_x
+            child_y = y - child.offset_y
+            result = child.find_component_at(child_x, child_y)
+            if result:
+                return result
+        return None
 

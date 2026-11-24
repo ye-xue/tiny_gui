@@ -24,6 +24,7 @@ from tiny_gui.ui._metrics import (
     progress_metrics,
     radio_metrics,
     rate_metrics,
+    scrollbar_metrics,
     select_metrics,
     slider_metrics,
     splitter_metrics,
@@ -237,7 +238,8 @@ class TestThemeSwitch:
 
 class TestScalarMetrics:
     def test_defaults(self):
-        assert menu_metrics() == {"item_height": 40}
+        assert menu_metrics() == {"item_height": 40, "item_pad_x": 12}
+        assert scrollbar_metrics() == {"size": 8, "min_thumb_size": 20}
         assert tree_metrics() == {"indent": 24}
         assert badge_metrics() == {"dot_size": 6}
         assert tabs_metrics(DEFAULT)["indicator_height"] == 2

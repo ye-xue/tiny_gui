@@ -72,6 +72,13 @@ class Table(
     _SELECTION_COLUMN_KEY = "__table_row_selection__"
     #: row_series_number 行序号列的列 key（内部列）
     _ROW_SERIES_COLUMN_KEY = "__table_row_series__"
+    # 行高函数：_row_height_func 是内部生效函数（expandable 时叠加展开行），
+    # _user_row_height_func 保存用户传入值；显式注解避免多 mixin 推断漂移
+    _row_height_func: Optional[Callable[[Dict, int], float]]
+    _user_row_height_func: Optional[Callable[[Dict, int], float]]
+    _row_height_explicit: bool
+    _header_height_explicit: bool
+    _applying_size_preset: bool
 
     def __init__(
         self,
@@ -132,7 +139,6 @@ class Table(
             row_builder: 行数据构建器，接收索引返回字典
             stripe: 是否显示斑马纹（tiny_gui 扩展，非 AntD 参数）
             bordered: 是否显示边框与列分割线（AntD ``bordered``，默认 False）
-            row_height: 行高
             row_height: 行高（None 按 size 档位：small 32 / medium 40 / large 48）
             header_height: 表头高度（None 按 size 档位：small 36 / medium 44 / large 52）
             size: 表格密度档位（small / medium / large）
@@ -146,7 +152,7 @@ class Table(
             on_change: 用户排序后统一回调 (sorter, extra)
             row_selection: 行选择配置（dict 或 TableRowSelection）：type（checkbox/radio）、
                 selected_row_keys（受控）、on_change(selected_keys, rows)、
-                get_check_box_props(record)、column_width
+                get_check_box_props(record)、column_width、check_strictly
             row_series_number: 行序号列（VTable 风格）：width / title /
                 format(row_idx, row_data) / cell_type（text/checkbox/radio）/
                 header_type（text/checkbox）。cell_type 为 checkbox/radio 时
@@ -154,15 +160,32 @@ class Table(
             on_cell_click: 单元格点击回调 (row_idx, col_idx, cell_value)
             scrollbar_mode: 滚动条模式
             frozen_col_count: 冻结列数（左侧固定列数）
+            right_frozen_col_count: 右侧冻结列数
             width_mode: 容器级列宽模式 fixed/adaptive/auto
             multiple_sort: 是否支持多列排序
             summary: 表尾汇总配置 {'height': float, 'cells': {col_key: {'text': str, 'align': str, 'bg': str, 'color': str}}}
                      或 {'height': float, 'auto_sum': True} 自动求和数值列
             row_height_func: 动态行高计算函数 (row_data, row_idx) -> height，为 None 则使用固定行高
-            header_groups: 列分组表头配置
+            header_groups: 列分组表头配置（仅支持 2 级）
             ellipsis: 内容超出宽度时显示省略号，鼠标悬停显示 tooltip
             auto_wrap_text: 文本列按列宽自动换行，行高随换行行数自动增长
                 （对 render 回调列与选项类单元格不生效）
+            expandable: 是否支持展开行
+            expand_render: 展开区构建器 (row_data, row_idx) -> Component
+            expand_height: 展开区高度
+            expanded_row_keys: 受控展开行 key 集合
+            on_expand: 展开/收起回调 (expanded, row_data)
+            expand_on_row_click: 点击行是否切换展开（默认 True）
+            row_class_name: 行样式类名解析 (row_data, row_idx) -> 类名 / dict
+            row_classes: 类名 → 样式字典映射
+            on_row: AntD 风格行事件映射 (row_data, row_idx) -> {'on_click': fn, ...}
+            children_column_name: 树形子节点字段名（默认 "children"）
+            default_expand_all_rows: 初始是否展开全部树节点
+            default_expanded_row_keys: 初始展开的树节点 key 列表
+            tree_expanded_row_keys: 受控树展开 key 集合
+            on_tree_expand: 树展开回调 (expanded_keys, row_data, expanded)
+            indent_size: 树形每级缩进（None 使用 table_metrics 默认值）
+            tree_expand_on_row_click: 点击行是否切换树节点展开
         """
         # 从 kwargs 中提取（必须在 super 前 pop，避免透传给父类）
         cell_edit_cb = kwargs.pop("on_cell_edit", None)
@@ -204,7 +227,9 @@ class Table(
         self._multiple_sort = multiple_sort
         self._sorted_indices = None  # 排序后的行索引映射
         self._summary_config = summary  # 表尾汇总配置
-        self._summary_height = (summary or {}).get("height", row_height) if summary else 0
+        # 行高在稍后按 size 档位解析，这里先落 0；row_height setter 会按
+        # 「显式 height > 行高回退」重新归一（见 _resolve_summary_height）。
+        self._summary_height = 0.0
         self._row_height_func = row_height_func  # 动态行高函数
         self._row_heights_cache: Optional[List[float]] = None  # 行高缓存
         self._row_offsets_cache: Optional[List[float]] = None  # 行偏移量缓存
@@ -286,9 +311,8 @@ class Table(
         # 右键菜单状态（window.context_menu 返回的浮层句柄）
         self._context_menu = None
 
-        # 复制粘贴状态（VT14：内部 TSV 的空占位坐标，供 CELL 复制粘贴保列号）
+        # 复制粘贴状态（VT14：TSV 文本缓存）
         self._clipboard: Optional[str] = None
-        self._clipboard_placeholders: Set[Tuple[int, int]] = set()
 
         # 创建水平滚动条
         if self._enable_h_scroll and self._scrollbar_mode != ScrollbarMode.NEVER:
@@ -340,8 +364,13 @@ class Table(
         preset = {"small": (32.0, 36.0), "medium": (40.0, 44.0), "large": (48.0, 52.0)}[self._size.value]
         self._row_height_explicit = row_height is not None
         self._header_height_explicit = header_height is not None
-        self.row_height = preset[0] if row_height is None else float(row_height)
-        self.header_height = preset[1] if header_height is None else float(header_height)
+        # 构造期写预设值不得被 setter 标记为“用户显式指定”
+        self._applying_size_preset = True
+        try:
+            self.row_height = preset[0] if row_height is None else float(row_height)
+            self.header_height = preset[1] if header_height is None else float(header_height)
+        finally:
+            self._applying_size_preset = False
         if self._expandable:
             self._row_height_func = self._combined_row_height
         self._on_row_click = on_row_click
@@ -413,10 +442,14 @@ class Table(
             return
         self._size = converted
         preset = {"small": (32.0, 36.0), "medium": (40.0, 44.0), "large": (48.0, 52.0)}[converted.value]
-        if not self._row_height_explicit:
-            self.row_height = preset[0]
-        if not self._header_height_explicit:
-            self.header_height = preset[1]
+        self._applying_size_preset = True
+        try:
+            if not self._row_height_explicit:
+                self.row_height = preset[0]
+            if not self._header_height_explicit:
+                self.header_height = preset[1]
+        finally:
+            self._applying_size_preset = False
         self.request_layout()
 
     @property

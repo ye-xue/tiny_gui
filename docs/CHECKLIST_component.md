@@ -21,7 +21,7 @@
 | 动画逐帧失效 | 直接 `Animatable` 的 `on_animation_frame`（或动画 listener）必须调用 `request_repaint()` 标脏所在视觉组 | §8.5 |
 | 时间单位 | UI 公开参数用秒（无后缀、docstring 标注）；TimerManager/平台用毫秒（`_ms`）；调度边界显式 ×1000 | §8.6 |
 | 浮层动画 | 显隐/堆叠让位/淡入淡出只用绘制期属性，动画帧禁 `request_layout()`；布局动画必须落在条目级布局根（ADR 0008） | §8.7 |
-| 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
+| 鼠标坐标 | handler 内用 `event.local_x` / `event.local_y`（框架按 `current_target` 换算）；**禁止**手写 `event.mouse.x - self.x`、**禁止**调 `get_absolute_position()` 换算；**禁止修改 `event.mouse`** | §9.3 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举；`size` 三档为 `small`/`medium`/`large` | §15、§17 |
 | 禁用状态 | 公开参数是 `disabled=False`（基类唯一状态源），`enabled` 只读取反；子类不另建禁用字段 | §10 |
 | 事件回调 | 便捷事件回调统一接收原生 `Event`；业务 `on_change` 载荷是值；未识别 `on_*` 参数报错 | §22 |
@@ -54,7 +54,7 @@
 
 | 陷阱 | 关键词 | 详见 |
 |:-----|:-------|:-----|
-| 坐标系不匹配 | `self.offset_x/offset_y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
+| 坐标系不匹配 | `event.mouse.x/y` 是窗口客户区坐标，`event.local_x/local_y` 才是当前组件本地坐标；handler 一律用后者，禁止手写减法或 `get_absolute_position()` | §9.3 |
 | 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `theme_manager.current_theme` | §6、§16 |
 | 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
 | 手写动画/定时 | "连续值变化"用动画系统，"定时点"用 timer_manager；禁止 `time.time()` 手工插值、16ms interval 当帧循环、`threading.Timer` | §8.4 |

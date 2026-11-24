@@ -333,8 +333,8 @@ class TestContainerCoordinates:
         container.set_bounds_internal(0, 0, container.width, container.height)
         container.update_absolute_position()
 
-        assert c.offset_x == 20
-        assert c.offset_y == 20
+        assert c.offset_x == 30
+        assert c.offset_y == 30
 
     def test_container_absolute_with_position(self):
         c = _FixedChild(100, 50)
@@ -347,8 +347,8 @@ class TestContainerCoordinates:
         container.set_bounds_internal(50, 30, container.width, container.height)
         container.update_absolute_position()
 
-        assert c.x == 50 + 20
-        assert c.y == 30 + 20
+        assert c.x == 50 + 30
+        assert c.y == 30 + 30
 
 
 class TestNestedCoordinates:
@@ -403,9 +403,9 @@ class TestNestedCoordinates:
 
 class TestListViewScrollCoordinates:
     def test_scroll_offset_affects_absolute_y(self):
-        c1 = _FixedChild(100, 40)
-        c2 = _FixedChild(100, 40)
-        c3 = _FixedChild(100, 40)
+        c1 = _FixedChild(100, 80)
+        c2 = _FixedChild(100, 80)
+        c3 = _FixedChild(100, 80)
         lv = ListView(
             children=[c1, c2, c3],
             scroll_direction=ScrollDirection.VERTICAL,
@@ -416,14 +416,14 @@ class TestListViewScrollCoordinates:
         lv.update_absolute_position()
 
         assert c1.offset_y == 0
-        assert c2.offset_y == 40
+        assert c2.offset_y == 80
         assert c1.x == 50
         assert c1.y == 30
-        assert c2.y == 30 + 40
+        assert c2.y == 30 + 80
 
     def test_scroll_offset_embedded_in_offset_y(self):
-        c1 = _FixedChild(100, 40)
-        c2 = _FixedChild(100, 40)
+        c1 = _FixedChild(100, 80)
+        c2 = _FixedChild(100, 80)
         lv = ListView(
             children=[c1, c2],
             scroll_direction=ScrollDirection.VERTICAL,
@@ -436,7 +436,7 @@ class TestListViewScrollCoordinates:
         lv.update_absolute_position()
 
         assert c1.offset_y == -20
-        assert c2.offset_y == 40 - 20
+        assert c2.offset_y == 80 - 20
 
 
 class TestHitTest:

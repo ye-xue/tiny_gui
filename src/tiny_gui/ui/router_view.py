@@ -71,8 +71,12 @@ class RouterView(Component):
         self._default_route = default_route
         self.current_component: Optional[Component] = None
         self.current_route: Optional[RouteRecord] = None
-        self._events_registered = False
         self._auto_bound = False  # 是否已自动绑定 router 回调
+
+    def on_mount(self):
+        """挂载后尽早绑定 router 导航回调（layout 中保留一次幂等兜底）。"""
+        super().on_mount()
+        self._auto_bind_router()
 
     # ---- router 获取 ----
 
@@ -205,7 +209,12 @@ class RouterView(Component):
         self.current_component = None
         self.current_route = None
         if old is not None and isinstance(old, Component):
-            old.unmount()
+            if old in self._children:
+                # remove_child 负责 unmount + 清 parent；绕过树直接 unmount
+                # 会留下 parent 悬挂的孤儿组件。
+                self.remove_child(old)
+            elif getattr(old, "_is_mounted", False):
+                old.unmount()
 
     def _rebuild_component_internal(self, record: RouteRecord):
         """根据匹配记录重建内部组件（内部方法，不触发 request_layout）"""
@@ -214,28 +223,32 @@ class RouterView(Component):
         component_class = record.config.component if record.config else None
         if component_class:
             merged_params, merged_query = self._get_merged_params()
-            self.current_component = self._create_component(component_class, record, merged_params, merged_query)
+            # builder 语义：在组件 context 作用域内构建，路由页内的
+            # use_context 才能读到上层 Provider（P1 / §23）。
+            self.current_component = self._run_builder(
+                lambda: self._create_component(
+                    component_class, record, merged_params, merged_query
+                )
+            )
         else:
             self.current_component = None
 
-        # 卸载旧组件
+        # 卸载旧组件（走组件树：unmount + 解除 parent）
         if (
             old_component is not None
             and isinstance(old_component, Component)
             and old_component is not self.current_component
         ):
-            old_component.unmount()
+            if old_component in self._children:
+                self.remove_child(old_component)
+            elif getattr(old_component, "_is_mounted", False):
+                old_component.unmount()
 
-        # 连接新组件到组件树
-        if self.current_component and isinstance(self.current_component, Component):
-            self.current_component.parent = self
-            if self._is_mounted:
-                self.current_component.mount()
-
-        # 注册事件
-        wm = self.get_window_manager()
-        if wm and self.current_component:
-            self._register_component_events(self.current_component, wm)
+        # 连接新组件到组件树：add_child 负责挂载并在生效 context 作用域内
+        # 执行 mount（旧实现只赋 parent 不入 _children，命中/布局/绘制各写一份）
+        new_component = self.current_component
+        if isinstance(new_component, Component) and new_component not in self._children:
+            self.add_child(new_component)
 
     def _get_merged_params(self):
         """
@@ -331,17 +344,6 @@ class RouterView(Component):
 
     # ---- 事件注册 ----
 
-    def _register_component_events(self, component, window_manager):
-        """递归注册组件事件"""
-        if hasattr(component, "register_events") and callable(getattr(component, "register_events")):
-            component.register_events(window_manager)
-
-        if hasattr(component, "children"):
-            for child in component.children:
-                self._register_component_events(child, window_manager)
-
-    # ---- 自动绑定 ----
-
     def _auto_bind_router(self):
         """
         自动绑定 router 的 on_navigate 回调（仅顶层 RouterView 执行一次）
@@ -409,12 +411,6 @@ class RouterView(Component):
 
     def render(self, context):
         """渲染当前路由的组件"""
-        if not hasattr(self, "_events_registered") or not self._events_registered:
-            wm = self.get_window_manager()
-            if wm and self.current_component:
-                self._register_component_events(self.current_component, wm)
-                self._events_registered = True
-
         if self.current_component and isinstance(self.current_component, Component):
             self.current_component.paint(context)
 

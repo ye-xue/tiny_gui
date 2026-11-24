@@ -6,6 +6,7 @@ Progress 进度条组件
 from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import progress_metrics
@@ -212,7 +213,7 @@ class Progress(Component):
             return
         self._anim_offset += frame.delta_time * 100
         # 按完整循环长度回绕，避免旧的固定阈值在宽进度条上造成周期内跳变
-        span = self.width * (1 + _INDICATOR_RATIO)
+        span = self._track_width * (1 + _INDICATOR_RATIO)
         if span > 0:
             self._anim_offset %= span
         # 逐帧声明失效：帧循环只驱动 WM_PAINT，不驱动分层渲染的脏标记。
@@ -220,14 +221,36 @@ class Progress(Component):
         self.request_repaint()
 
     def is_animation_active(self) -> bool:
-        return self._animation_active and self.visible
+        # 不得混入 visible：分层渲染下 AnimationManager 会剪除 is_animation_active()
+        # 为假的项，隐藏一帧就会被注销，再显示后永久冻结（P1）。可见性交给
+        # is_animation_paused（暂停但不注销，恢复后从当前进度续播）。
+        return self._animation_active
+
+    def is_animation_paused(self) -> bool:
+        """不可见时暂停推进（保留注册关系，无需重新注册即可续播）。"""
+        return not self.visible
+
+    @property
+    def _info_width(self) -> float:
+        """线性进度右侧文案占用的宽度（含间距）；不显示时为 0。"""
+        if not self.show_info or self.indeterminate:
+            return 0.0
+        if self.type in (ProgressType.CIRCLE, ProgressType.DASHBOARD):
+            return 0.0
+        gap = theme_manager.current_theme.spacing_xs
+        return float(estimate_text_width(self._info_text(), self.effective_font_size) + gap)
+
+    @property
+    def _track_width(self) -> float:
+        """轨道可用宽度：首选宽度已为右侧文案预留（P1，禁止画到布局矩形外）。"""
+        return max(1.0, self.width - self._info_width)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self.type in (ProgressType.CIRCLE, ProgressType.DASHBOARD):
             s = self.effective_circle_size
             return (s, s)
         else:
-            w = 200
+            w = 200 + self._info_width
             h = self.effective_bar_height
             if self.show_info:
                 h = max(h, self.effective_font_size + 4)
@@ -256,8 +279,9 @@ class Progress(Component):
         bar_h = self.effective_bar_height
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
         bar_y = (self.height - bar_h) / 2
+        bar_width = self._track_width
 
-        track_rect = Rect(0, bar_y, self.width, bar_h)
+        track_rect = Rect(0, bar_y, bar_width, bar_h)
         r = bar_h / 2
         context.draw_rectangle(
             track_rect,
@@ -267,13 +291,13 @@ class Progress(Component):
         )
 
         if self.indeterminate:
-            bar_width = self.width * _INDICATOR_RATIO
-            span = self.width + bar_width
-            offset = (self._anim_offset % span) - bar_width if span > 0 else -bar_width
+            indicator_w = bar_width * _INDICATOR_RATIO
+            span = bar_width + indicator_w
+            offset = (self._anim_offset % span) - indicator_w if span > 0 else -indicator_w
             # 指示块夹取到轨道内：越过端点的部分按轨道胶囊端头裁圆，
             # 直接画到组件边界外会被脏区/窗口裁剪成直角
             x0 = max(0.0, offset)
-            x1 = min(self.width, offset + bar_width)
+            x1 = min(bar_width, offset + indicator_w)
             if x1 > x0:
                 context.draw_rectangle(
                     Rect(x0, bar_y, x1 - x0, bar_h),
@@ -283,7 +307,7 @@ class Progress(Component):
                 )
         else:
             pct = self.percent / 100
-            fill_width = max(0, self.width * pct)
+            fill_width = max(0, bar_width * pct)
             if fill_width > 0:
                 fill_rect = Rect(0, bar_y, fill_width, bar_h)
                 context.draw_rectangle(
@@ -303,10 +327,16 @@ class Progress(Component):
                 if hasattr(context, "measure_text")
                 else (len(pct_text) * 8, self.effective_font_size)
             )
-            text_x = self.width + 8
+            gap = theme_manager.current_theme.spacing_xs
+            text_x = self._track_width + gap
             text_y = (self.height - th) / 2
-            text_rect = Rect(text_x, text_y, tw, th)
-            context.draw_text(pct_text, text_rect, font, text_color)
+            # 文案已由首选宽度预留；实测算量略大于估算时左移贴齐右边界，
+            # 紧约束下放不下时宁可不画，也不越界压邻组件。
+            if text_x + tw > self.width:
+                text_x = max(0.0, self.width - tw)
+            if tw <= self.width:
+                text_rect = Rect(text_x, text_y, tw, th)
+                context.draw_text(pct_text, text_rect, font, text_color)
 
     def _render_circle(self, context: IGraphicsContext):
         size = self.effective_circle_size

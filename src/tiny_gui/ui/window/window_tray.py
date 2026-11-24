@@ -113,20 +113,20 @@ class WindowTrayController:
         return True
 
     def hide_to_tray(self) -> None:
-        """隐藏窗口到系统托盘"""
+        """隐藏窗口到系统托盘（同时挂起帧循环，托盘隐藏后不再按 vsync 出帧）"""
         if self._window._platform_window is None:
             return
 
-        # 托盘已由 bind 配置并显示，此处仅隐藏窗口
-        self._window._platform_window.hide()
+        # 托盘已由 bind 配置并显示，此处仅隐藏窗口；走 Window.hide 统一挂起帧循环
+        self._window.hide()
         self.hidden = True
 
     def show_from_tray(self) -> None:
-        """从系统托盘恢复窗口"""
+        """从系统托盘恢复窗口（恢复帧循环）"""
         if self._window._platform_window is None:
             return
 
-        self._window._platform_window.show()
+        self._window.show()
         self._window._platform_window.focus()
         self.hidden = False
 

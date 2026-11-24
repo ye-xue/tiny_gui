@@ -19,6 +19,12 @@ class Padding(Component):
         Padding(padding=(10, 20, 10, 20), child=Button(text="按钮"))
     """
 
+    # 四边内边距字段（构造器经 setter 写入，显式注解供 mypy 推断）
+    padding_left: float
+    padding_top: float
+    padding_right: float
+    padding_bottom: float
+
     def __init__(self, padding: Union[int, Tuple[int, int, int, int]] = 0, child: Optional[Component] = None, key=None):
         """初始化 Padding。
 
@@ -40,7 +46,16 @@ class Padding(Component):
 
     @padding.setter
     def padding(self, value: Union[int, Tuple[int, int, int, int]]):
-        self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = normalize_insets(value)
+        insets = normalize_insets(value)
+        current = (
+            getattr(self, "padding_left", None),
+            getattr(self, "padding_top", None),
+            getattr(self, "padding_right", None),
+            getattr(self, "padding_bottom", None),
+        )
+        if current == insets:
+            return
+        self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = insets
         self.request_layout()
 
     @property

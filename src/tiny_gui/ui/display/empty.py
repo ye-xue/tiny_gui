@@ -3,12 +3,11 @@
 from typing import List, Optional, Union
 
 from ...theme import theme_manager
+from .._metrics import empty_metrics
 from ..core import Component
 from ..layouts import Column
 from .icon import Icon
 from .text import Text
-
-_ICON_SIZE = 48
 
 
 class Empty(Column):
@@ -133,7 +132,9 @@ class Empty(Column):
         elif isinstance(self._image, Component):
             self._image_widget = self._image
         else:
-            self._image_widget = Icon(text=str(self._image), size=_ICON_SIZE, color=t.text_quaternary)
+            self._image_widget = Icon(
+                text=str(self._image), size=int(empty_metrics()["icon_size"]), color=t.text_quaternary
+            )
 
     # ==================== 主题 ====================
 

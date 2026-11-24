@@ -32,6 +32,7 @@ from typing import Callable, Dict, Optional
 
 from ..core.events import EventType, KeyInputEvent, MouseInputEvent
 from ..core.logger import logger
+from ._single_child import SingleChildPropertyMixin
 from .command import CommandSet
 from .core import BoxConstraints, Component
 
@@ -275,7 +276,7 @@ class Shortcut:
         return "+".join(parts)
 
 
-class Shortcuts(Component):
+class Shortcuts(SingleChildPropertyMixin, Component):
     """
     快捷键绑定组件
 
@@ -358,7 +359,7 @@ class Shortcuts(Component):
         return None
 
 
-class Actions(Component):
+class Actions(SingleChildPropertyMixin, Component):
     """
     Action 映射组件
 

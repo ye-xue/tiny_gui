@@ -139,7 +139,7 @@ class _TabTitle(Component):
             self.set_cursor(CursorType.HAND)
 
     def _handle_click(self, event=None):
-        if self._disabled:
+        if self._disabled or getattr(self._tabs_ref, "disabled", False):
             return
         rect = self._close_rect()
         hit_close = self._close_hovered
@@ -322,6 +322,7 @@ class Tabs(Component):
     # active_key/items/size/font_size/type 保留手写 property：
     # setter 含条件校验、子组件重建（_rebuild_tab_titles）
     _active_key: str
+    _items: List[TabItem]
     _type: TabType
     _tab_bar_extra_content: Optional[Component]
 
@@ -420,18 +421,27 @@ class Tabs(Component):
             if item.key in seen:
                 raise ValueError(f"TabItem key 重复: {item.key!r}")
             seen.add(item.key)
+        previous_items = list(self._items)
         self._items = value or []
         if self._active_key not in seen:
             self._active_key = ""
-        self._rebuild_tab_titles()
-        for item in self._items:
-            if item.children and item.children not in self._children:
-                self.add_child(item.children)
+        # 自动选中首个可用项必须在重建标题之前：_TabTitle 构造时快照 is_active，
+        # 否则默认激活标签不高亮（指示条却在它下面）。
         if not self._active_key:
             for item in self._items:
                 if not item.disabled:
                     self._active_key = item.key
                     break
+        self._rebuild_tab_titles()
+        # 内容子组件按新 items 对齐：移除离开的、补齐新增的（幂等，不重复 add_child）
+        live_children = [item.children for item in self._items if item.children is not None]
+        for old_item in previous_items:
+            child = old_item.children
+            if child is not None and child not in live_children and child in self._children:
+                self.remove_child(child)
+        for child in live_children:
+            if child not in self._children:
+                self.add_child(child)
         self._update_child_visibility()
         self.request_layout()
 
@@ -608,7 +618,7 @@ class Tabs(Component):
 
     def _on_tab_close(self, idx: int):
         """关闭按钮：回调 on_edit(key, "remove")，不自动移除条目（由调用方更新 items）。"""
-        if not 0 <= idx < len(self._items):
+        if self.disabled or not 0 <= idx < len(self._items):
             return
         item = self._items[idx]
         if item.key == "__add__":
@@ -618,10 +628,14 @@ class Tabs(Component):
 
     def _on_add_click(self):
         """“+”按钮：回调 on_edit(None, "add")，条目增删由调用方更新 items。"""
+        if self.disabled:
+            return
         if self._on_edit is not None:
             self._on_edit(None, "add")
 
     def _on_tab_click(self, idx: int):
+        if self.disabled:
+            return
         item = self._items[idx]
         if item.disabled or item.key == self._active_key:
             return

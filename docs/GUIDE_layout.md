@@ -298,7 +298,7 @@ ScrollView(scroll_direction="both", child=large_canvas)
 
 ### Wrap
 
-`Wrap` 对子组件进行流式布局，当一行放不下时自动换行。不支持 Flexible 子组件。
+`Wrap` 对子组件进行流式布局，当一行放不下时自动换行。支持 `Flexible` / `Expanded` 子组件：行内剩余空间按 `flex` 比例分配，`flex` 子项不额外计入行内 `spacing`（见 `examples/layouts/demo_wrap.py` 的 1:2:1 演示）。
 
 ---
 

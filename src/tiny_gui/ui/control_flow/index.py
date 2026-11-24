@@ -23,7 +23,8 @@ from ._base import layout_vertical_stack
 class Index(Component):
     """按索引复用的列表渲染组件（SolidJS Index）"""
 
-    _each: List[Any]
+    _each: Any
+    _builder: Optional[Callable[..., Component]]
     _accepts_index_cache: Optional[bool]
 
     @property
@@ -52,6 +53,8 @@ class Index(Component):
 
     @builder.setter
     def builder(self, value):
+        if value is self._builder:
+            return
         self._builder = value
         self._accepts_index_cache = None
         if self._is_mounted:

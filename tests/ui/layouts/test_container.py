@@ -221,8 +221,9 @@ class TestContainerMargin:
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100 + 20 + 40
         assert h == 50 + 20 + 40
-        assert child.offset_x == 10
-        assert child.offset_y == 10
+        # 内容同时偏移 margin + padding（margin 只缩背景、不移动内容属历史 bug）
+        assert child.offset_x == 30
+        assert child.offset_y == 30
 
 
 class TestContainerAlignment:

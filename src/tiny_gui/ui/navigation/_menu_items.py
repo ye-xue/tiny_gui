@@ -16,7 +16,6 @@ DIVIDER_HEIGHT = 9.0
 POPUP_GAP = 4.0
 WINDOW_MARGIN = 4.0
 ARROW_SIZE = 12.0
-ITEM_PAD_X = 12.0
 
 
 class MenuItem:
@@ -165,7 +164,6 @@ def render_menu_icon(
 __all__ = [
     "ARROW_SIZE",
     "DIVIDER_HEIGHT",
-    "ITEM_PAD_X",
     "MenuItem",
     "POPUP_GAP",
     "WINDOW_MARGIN",

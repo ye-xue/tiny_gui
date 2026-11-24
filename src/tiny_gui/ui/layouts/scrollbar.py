@@ -9,6 +9,7 @@ from ...core import Color, Rect
 from ...core.animation import AnimationController, CurvedAnimation, LinearCurve, Tween
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import scrollbar_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode, ScrollDirection
@@ -28,7 +29,8 @@ class Scrollbar(Component):
     _FADE_DURATION = AUTO_HIDE_DELAY * (1 - _HOLD_RATIO)
 
     # ── 声明式属性（reactive_attr）──
-    mode = reactive_attr(default=ScrollbarMode.THUMB_ONLY, invalidates="repaint", enum=ScrollbarMode)
+    # mode 保留手写 property：setter 需复位 AUTO 淡出状态并启停自动隐藏 timer
+    _mode: ScrollbarMode
     # 组件级颜色覆盖（None = antd 默认 fill_secondary / fill_tertiary）
     thumb_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     track_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
@@ -89,8 +91,9 @@ class Scrollbar(Component):
         # 但滑块比例仍应基于真实视口。
         self._track_length: float = 0
 
-        self.fixed_size = 8
-        self.min_thumb_size = 20
+        metrics = scrollbar_metrics()
+        self.fixed_size = int(metrics["size"])
+        self.min_thumb_size = int(metrics["min_thumb_size"])
         self.hovered = False
         self.track_hovered = False
 
@@ -123,6 +126,29 @@ class Scrollbar(Component):
             return
         self._orientation = direction
         self.request_layout()
+
+    @property
+    def mode(self) -> ScrollbarMode:
+        return self._mode
+
+    @mode.setter
+    def mode(self, value: Union[ScrollbarMode, str]):
+        converted = self.convert_enum(value, ScrollbarMode)
+        if getattr(self, "_mode", None) == converted:
+            return
+        self._mode = converted
+        # 模式切换必须复位淡出状态：AUTO 淡出到 _opacity=0 后切回 ALWAYS /
+        # THUMB_ONLY，若不复位会永久不可见（P2）。
+        fade = getattr(self, "_fade_ctrl", None)
+        if fade is not None:
+            fade.stop()
+        self._opacity = 1.0
+        self._auto_visible = converted in (ScrollbarMode.ALWAYS, ScrollbarMode.THUMB_ONLY)
+        if converted == ScrollbarMode.AUTO and getattr(self, "_is_mounted", False):
+            self._auto_visible = True
+            self._stop_auto_hide_timer()
+            self._start_auto_hide_timer()
+        self.request_repaint()
 
     def _should_show_track(self) -> bool:
         if self.mode == ScrollbarMode.NEVER or self.mode == ScrollbarMode.THUMB_ONLY:
@@ -355,7 +381,9 @@ class Scrollbar(Component):
 
         if self.mode == ScrollbarMode.NEVER:
             return
-
+        # 仅左键可拖动 / 跳转：右键按下不得开始拖拽或移动滑块
+        if getattr(event.mouse, "button", "left") != "left":
+            return
         if not self.is_dragging:
             if not self.hit_test(event.mouse.x, event.mouse.y):
                 if self.track_hovered:

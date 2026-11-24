@@ -79,6 +79,15 @@ class Tag(Component):
     def on_close(self, value: Optional[Callable]):
         self._on_close = value
 
+    @property
+    def on_change(self) -> Optional[Callable[[bool], None]]:
+        """可选中标签的选中态变化回调（接收 bool；可运行时替换/置 None）。"""
+        return self._on_change
+
+    @on_change.setter
+    def on_change(self, value: Optional[Callable[[bool], None]]):
+        self._on_change = value
+
     def _get_colors(self) -> dict:
         """解析 color × variant 配色（主题切换安全：render 时实时解析）。"""
         colors = tag_colors(
@@ -218,12 +227,17 @@ class Tag(Component):
             return (event.local_x, event.local_y)
         return (-1, -1)
 
-    def _is_in_close_area(self, local_x: float, local_y: float) -> bool:
+    def _close_hit_rect(self) -> Tuple[float, float, float, float]:
+        """命中矩形：视觉 10×10 外扩 2px（§18 视觉 / 命中分离）。"""
         cx, cy, cw, ch = self._close_rect
+        return (cx - 2, cy - 2, cw + 4, ch + 4)
+
+    def _is_in_close_area(self, local_x: float, local_y: float) -> bool:
+        cx, cy, cw, ch = self._close_hit_rect()
         return cx <= local_x <= cx + cw and cy <= local_y <= cy + ch
 
     def _handle_mouse_down(self, event):
-        if not self.closable:
+        if self.disabled or not self.closable:
             return
         local_x, local_y = self._get_local_pos(event)
         if self._is_in_close_area(local_x, local_y):
@@ -231,7 +245,7 @@ class Tag(Component):
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
-        if not self.closable or not self._close_pressed:
+        if self.disabled or not self.closable or not self._close_pressed:
             return
         self._close_pressed = False
         local_x, local_y = self._get_local_pos(event)
@@ -240,6 +254,11 @@ class Tag(Component):
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
+        if self.disabled:
+            if self._close_hovered:
+                self._close_hovered = False
+                self.request_repaint()
+            return
         if not self.closable:
             return
         local_x, local_y = self._get_local_pos(event)
@@ -274,8 +293,13 @@ class Tag(Component):
         return (self.width, self.height)
 
     def _handle_check_click(self, event):
-        if not self.checkable:
+        if self.disabled or not self.checkable:
             return
+        # 关闭区点击已由关闭流程消费：不得再触发选中态切换
+        if self.closable:
+            local_x, local_y = self._get_local_pos(event)
+            if self._is_in_close_area(local_x, local_y):
+                return
         self.checked = not self.checked
         if self._on_change is not None:
             self._on_change(self.checked)
@@ -296,9 +320,14 @@ class Tag(Component):
         text_color = self.effective_color
         theme = theme_manager.current_theme
         if self.checkable and self.checked:
-            bg_color = theme.primary
-            border_color = theme.primary
-            text_color = theme.white
+            # 选中态走 solid 语义的 resolver：尊重 color / custom_color，
+            # 不再硬编码 theme.primary / white。
+            solid = tag_colors(
+                theme, self.color_token, "solid", custom_color=self._custom_color
+            )
+            bg_color = solid.bg
+            border_color = solid.border
+            text_color = solid.text
 
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x

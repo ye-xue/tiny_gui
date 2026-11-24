@@ -95,6 +95,8 @@ class Divider(Component):
 
     @title.setter
     def title(self, value: str):
+        if getattr(self, "_text", None) == value:
+            return
         self._text = value
         self._text_metrics = None
         self.request_layout()
@@ -105,7 +107,10 @@ class Divider(Component):
 
     @orientation.setter
     def orientation(self, value: Union[DividerOrientation, str]):
-        self._direction = self.convert_enum(value, DividerOrientation)
+        converted = self.convert_enum(value, DividerOrientation)
+        if getattr(self, "_direction", None) == converted:
+            return
+        self._direction = converted
         self._text_metrics = None
         self.request_layout()
 

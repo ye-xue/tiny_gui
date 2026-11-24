@@ -137,8 +137,15 @@ class EventDispatcher:
         """无焦点组件时的键盘事件树遍历（深度优先，命中即停；KEY_DOWN / KEY_UP 共用）"""
 
         def _dispatch_recursive(component) -> bool:
+            # 隐藏子树不参与键盘回退分发（命中路径同样按可见性剪枝）
+            if not getattr(component, "visible", True):
+                return False
             callbacks = getattr(component, "_event_callbacks", {}).get(event.type)
             if callbacks:
+                # 与目标阶段语义一致：handler 读到的 target / local_x 必须指向当前组件
+                event.target = component
+                event.current_target = component
+                event.event_phase = Event.AT_TARGET
                 for cb in list(callbacks):
                     try:
                         cb(event)

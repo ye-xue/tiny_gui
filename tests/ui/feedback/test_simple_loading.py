@@ -39,8 +39,10 @@ class TestSimpleLoading:
         assert sl.is_animation_active() is False
         sl._animation_active = True
         assert sl.is_animation_active() is True
+        # 隐藏只暂停、不注销（剪枝会使再显示后永久冻结）
         sl.visible = False
-        assert sl.is_animation_active() is False
+        assert sl.is_animation_active() is True
+        assert sl.is_animation_paused() is True
 
     def test_on_animation_frame_updates_opacity(self):
         sl = SimpleLoading()
@@ -102,8 +104,10 @@ class TestDotLoading:
         assert dl.is_animation_active() is False
         dl._animation_active = True
         assert dl.is_animation_active() is True
+        # 隐藏只暂停、不注销（剪枝会使再显示后永久冻结）
         dl.visible = False
-        assert dl.is_animation_active() is False
+        assert dl.is_animation_active() is True
+        assert dl.is_animation_paused() is True
 
     def test_on_animation_frame_updates_phases(self):
         dl = DotLoading()

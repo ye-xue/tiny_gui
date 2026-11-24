@@ -177,6 +177,24 @@ class ScrollView(Component):
         self._rebuild_scrollbars()
         self.request_layout()
 
+    def on_mount(self):
+        super().on_mount()
+        # 重新挂载时重建控制器绑定（unmount 会 detach，绑定关系保留）
+        if self._controller is not None:
+            self._controller._attach(self)
+        if self._horizontal_controller is not None:
+            self._horizontal_controller._attach(self._horizontal_axis_proxy)
+
+    def on_unmount(self):
+        # 卸载后控制器不得继续持有已卸载宿主
+        if self._controller is not None:
+            self._controller._stop_animation()
+            self._controller._detach()
+        if self._horizontal_controller is not None:
+            self._horizontal_controller._stop_animation()
+            self._horizontal_controller._detach()
+        super().on_unmount()
+
     @property
     def controller(self) -> Optional[ScrollController]:
         return self._controller

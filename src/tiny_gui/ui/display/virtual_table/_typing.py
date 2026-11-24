@@ -53,11 +53,10 @@ if TYPE_CHECKING:
         _body_font_cache: Optional[Font]
         _border: bool
         _cell_tooltip: Optional[Tooltip]
-        _checkbox_cache_signature: Optional[Tuple[int, int, int]]
+        _checkbox_cache_signature: Optional[Tuple[int, int, int, int]]
         _checkbox_counts_cache: Dict[str, Tuple[int, int]]
         _children: Any
         _clipboard: Optional[str]
-        _clipboard_placeholders: Set[Tuple[int, int]]
         _col_content_sig: Optional[Tuple[int, int, int, int]]
         _content_version: int
         _custom_components: Dict[Tuple[int, str], Any]
@@ -171,6 +170,7 @@ if TYPE_CHECKING:
         _row_count: int
         _row_height: float
         _row_height_func: Optional[Callable[[Dict, int], float]]
+        _user_row_height_func: Optional[Callable[[Dict, int], float]]
         _row_heights_cache: Optional[List[float]]
         _row_key: Optional[str]
         _row_offsets_cache: Optional[List[float]]
@@ -236,9 +236,13 @@ if TYPE_CHECKING:
         summary: Any
         tooltip_enabled: bool
         width_mode: TableWidthMode
+        disabled: bool
 
         # ===== 方法 =====
         def _build_context_menu_commands(self) -> CommandSet: ...
+        def _resolve_summary_height(self) -> float: ...
+        def _combined_row_height(self, row_data: Dict, row_idx: int) -> float: ...
+        def _find_body_child_at(self, x: float, y: float) -> Any: ...
         def _build_context_menu_items(self) -> List[MenuItem]: ...
         def _align_text_offset(self, align: "TableColumnAlign", content_w: float, text_w: float) -> float: ...
         def _auto_wrap_height(self, row_data: Dict, row_idx: int) -> float: ...

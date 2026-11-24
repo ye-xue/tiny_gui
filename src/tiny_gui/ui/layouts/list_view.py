@@ -5,6 +5,7 @@ ListView 布局组件 - 基于设计令牌系统
 
 from typing import Callable, List, Optional, Protocol, Tuple, Union
 
+from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ..attributes import reactive_attr
@@ -51,6 +52,7 @@ class ScrollController:
     def __init__(self):
         self._host: Optional[_ScrollHost] = None
         self._scroll_listeners: List[Callable] = []
+        self._anim: Optional[AnimationController] = None
 
     def _attach(self, host: _ScrollHost):
         self._host = host
@@ -82,8 +84,52 @@ class ScrollController:
         self._host.request_repaint()
         self._notify_listeners()
 
-    def animate_to(self, offset: float):
-        self.jump_to(offset)
+    def animate_to(self, offset: float, duration: float = 0.3):
+        """平滑滚动到指定偏移（秒）。
+
+        由核心 ``AnimationController`` + ``Curves`` 驱动，逐帧写入宿主
+        ``scroll_offset`` 并请求重排；无窗口 / 无动画管理器 / 时长为 0 时
+        退化为 ``jump_to``（§8.4：禁止自建时间插值）。
+        """
+        host = self._host
+        if host is None:
+            return
+        target = max(0.0, min(float(offset), float(host.max_scroll)))
+        start = float(host.scroll_offset)
+        if abs(target - start) < 0.5:
+            return
+        window = getattr(host, "get_root_window", lambda: None)()
+        manager = getattr(window, "animation_manager", None) if window is not None else None
+        if manager is None or duration <= 0:
+            self.jump_to(target)
+            return
+
+        self._stop_animation()
+        controller = AnimationController(duration=duration)
+        curved = CurvedAnimation(controller, EaseOutCurve())
+
+        def _tick() -> None:
+            host.scroll_offset = start + (target - start) * curved.value
+            host.request_layout()
+            host.request_repaint()
+
+        controller.add_listener(_tick)
+        self._anim = controller
+        manager.register(controller)
+        controller.forward()
+
+    def _stop_animation(self) -> None:
+        """停止进行中的平滑滚动并注销（卸载 / 再次 animate_to 时调用）。"""
+        controller = self._anim
+        if controller is None:
+            return
+        self._anim = None
+        controller.stop()
+        host = self._host
+        window = getattr(host, "get_root_window", lambda: None)() if host is not None else None
+        manager = getattr(window, "animation_manager", None) if window is not None else None
+        if manager is not None:
+            manager.unregister(controller)
 
     def scroll_to_start(self):
         self.jump_to(0)
@@ -145,11 +191,30 @@ class ListView(Component):
         children: Optional[List[Component]] = None,
         key=None,
     ):
+        """初始化列表布局。
+
+        Args:
+            spacing: 子项主轴间距（逻辑像素）
+            padding: 内容内边距
+            scroll_direction: 滚动方向（vertical / horizontal；不支持 both）
+            physics: 滚动物理（clamping / bouncing）
+            scrollbar_mode: 滚动条模式（always / auto / hover / thumb_only / never）
+            shrink_wrap: 内容收缩到实际尺寸（不填满主轴）
+            controller: 外部滚动控制器（可编程滚动 / 监听）
+            item_extent: 固定项尺寸，设置后启用虚拟化布局
+            overscan_count: 虚拟化视口外预布局项数
+            empty: 空数据占位组件（无子项时显示）
+            child: 单子组件便捷入口
+            children: 子组件列表
+            key: 组件标识键
+        """
         super().__init__(key=key)
 
-        # scroll_direction setter 读取 _scroll_direction；scrollbar_mode setter 访问 self.scrollbar
-        # （子组件）；controller setter 访问 self._controller。super 后、setter 前初始化
+        # scroll_direction setter 读取 _scroll_direction；scrollbar_mode setter 读取
+        # _scrollbar_mode 并访问 self.scrollbar（子组件）；controller setter 访问
+        # self._controller。super 后、setter 前初始化
         self._scroll_direction = ScrollDirection.VERTICAL
+        self._scrollbar_mode = ScrollbarMode.THUMB_ONLY
         self.scrollbar = None
         self._controller = None
 
@@ -181,20 +246,68 @@ class ListView(Component):
             )
             self.add_child(self.scrollbar)
 
-        self._empty = empty
+        self._empty: Optional[Component] = None
 
+        self._child_ref: Optional[Component] = None
         if children:
             for c in children:
                 self.add_child(c)
         if child is not None:
-            self.add_child(child)
-        if empty is not None:
-            empty.visible = False
-            self.add_child(empty)
+            self.child = child
+        self.empty = empty
 
         from ...core.events import EventType
 
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+
+    @property
+    def child(self) -> Optional[Component]:
+        """单子组件便捷入口（运行期可替换 / 置 None）。"""
+        return self._child_ref
+
+    @child.setter
+    def child(self, value: Optional[Component]):
+        if self._child_ref is value:
+            return
+        old = self._child_ref
+        if old is not None and old in self._children:
+            self.remove_child(old)
+        self._child_ref = value
+        if value is not None and value not in self._children:
+            self.add_child(value)
+        self.request_layout()
+
+    @property
+    def empty(self) -> Optional[Component]:
+        """空数据占位组件（运行期可替换 / 置 None）。"""
+        return self._empty
+
+    @empty.setter
+    def empty(self, value: Optional[Component]):
+        if self._empty is value:
+            return
+        old = self._empty
+        if old is not None and old in self._children:
+            self.remove_child(old)
+        self._empty = value
+        if value is not None:
+            value.visible = False
+            if value not in self._children:
+                self.add_child(value)
+        self.request_layout()
+
+    def on_mount(self):
+        super().on_mount()
+        # 重新挂载时重建 controller 绑定（unmount 会 detach，绑定关系保留）
+        if self._controller is not None:
+            self._controller._attach(self)
+
+    def on_unmount(self):
+        # 卸载后控制器不得继续持有已卸载的宿主（长生命周期 controller 泄漏）
+        if self._controller is not None:
+            self._controller._stop_animation()
+            self._controller._detach()
+        super().on_unmount()
 
     @property
     def scroll_direction(self) -> ScrollDirection:
@@ -218,9 +331,27 @@ class ListView(Component):
 
     @scrollbar_mode.setter
     def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
-        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
-        if self.scrollbar:
-            self.scrollbar.mode = self._scrollbar_mode
+        mode = self.convert_enum(value, ScrollbarMode)
+        if self._scrollbar_mode == mode:
+            return
+        self._scrollbar_mode = mode
+        if mode == ScrollbarMode.NEVER:
+            if self.scrollbar is not None:
+                self.scrollbar.visible = False
+        elif self.scrollbar is None:
+            # 运行期从 NEVER 切回：必须补建滚动条，否则永远无法滚动 / 拖动
+            from .scrollbar import Scrollbar
+
+            self.scrollbar = Scrollbar(
+                orientation=self._scroll_direction,
+                mode=mode,
+                on_scroll=self._on_scrollbar_scroll,
+            )
+            self.add_child(self.scrollbar)
+        else:
+            self.scrollbar.visible = True
+            self.scrollbar.mode = mode
+        self.request_layout()
 
     @property
     def controller(self) -> Optional[ScrollController]:
@@ -256,7 +387,10 @@ class ListView(Component):
 
     @overscan_count.setter
     def overscan_count(self, value: int):
-        self._overscan_count = max(0, int(value))
+        converted = max(0, int(value))
+        if getattr(self, "_overscan_count", None) == converted:
+            return
+        self._overscan_count = converted
         self._virtual_laid_out.clear()
         self._virtual_ready = False
         self.request_layout()
@@ -268,6 +402,17 @@ class ListView(Component):
             for c in self._children
             if c is not self.scrollbar and c is not self._empty and c.visible
         ]
+
+    def _place_scrollbar(self, x: float, y: float, width: float, height: float) -> None:
+        """滚动条走完整布局（layout → set_bounds_internal）。
+
+        只写 bounds 会沿用上一帧的滑块几何（尺寸/拇指比例在 layout 中计算）。
+        """
+        bar = self.scrollbar
+        if bar is None:
+            return
+        bar.layout(BoxConstraints.tight(width, height))
+        bar.set_bounds_internal(x, y, width, height)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._empty is not None and not self._items():
@@ -346,11 +491,11 @@ class ListView(Component):
             self.scrollbar.update_scroll_state(0, 0, int(self.height), int(self.height))
             scrollbar_size = self.scrollbar.fixed_size
             if self.scroll_direction == ScrollDirection.VERTICAL:
-                self.scrollbar.set_bounds_internal(
+                self._place_scrollbar(
                     self.width - scrollbar_size, 0, scrollbar_size, self.height
                 )
             else:
-                self.scrollbar.set_bounds_internal(
+                self._place_scrollbar(
                     0, self.height - scrollbar_size, self.width, scrollbar_size
                 )
         return (self.width, self.height)
@@ -432,7 +577,9 @@ class ListView(Component):
         if self.scrollbar:
             scrollbar_width = self.scrollbar.fixed_size
             self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_height, total_height)
-            self.scrollbar.set_bounds_internal(viewport_width - scrollbar_width, 0, scrollbar_width, viewport_height)
+            self._place_scrollbar(
+                viewport_width - scrollbar_width, 0, scrollbar_width, viewport_height
+            )
 
         self._virtual_ready = True
         result = constraints.constrain(viewport_width, viewport_height)
@@ -490,7 +637,9 @@ class ListView(Component):
             # overlay 水平滚动条：贴视口底部
             scrollbar_height = self.scrollbar.fixed_size
             self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_width, total_width)
-            self.scrollbar.set_bounds_internal(0, viewport_height - scrollbar_height, viewport_width, scrollbar_height)
+            self._place_scrollbar(
+                0, viewport_height - scrollbar_height, viewport_width, scrollbar_height
+            )
 
         self._virtual_ready = True
         result = constraints.constrain(viewport_width, viewport_height)
@@ -553,7 +702,10 @@ class ListView(Component):
     def _layout_vertical(self, constraints: BoxConstraints) -> Tuple[float, float]:
         current_y = float(self.padding)
         max_child_width = 0.0
-        visible_count = 0
+        # 两遍布局：先测全部子项（每项只 layout 一次），得到内容总高后再钳制
+        # scroll_offset，最后统一写 bounds。旧实现在测量循环里直接写 bounds，
+        # 内容收缩那一帧会按旧偏移定位（错位一帧）。
+        measured: List[Tuple[Component, float, float, float]] = []
 
         # 滚动条为 overlay 模式：不占布局空间，覆盖在内容之上
         available_width = max(0, constraints.max_width - 2 * self.padding)
@@ -576,12 +728,12 @@ class ListView(Component):
             if child_height == float("inf"):
                 child_height = 100
 
-            child.set_bounds_internal(self.padding, current_y - self.scroll_offset, child_width, child_height)
+            measured.append((child, current_y, child_width, child_height))
 
             max_child_width = max(max_child_width, child_width)
             current_y += child_height + self.spacing
-            visible_count += 1
 
+        visible_count = len(measured)
         if visible_count > 0:
             total_height = current_y - self.spacing + self.padding
         else:
@@ -608,12 +760,17 @@ class ListView(Component):
         if not self.shrink_wrap and self.physics == ScrollPhysics.CLAMPING:
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
+        # 偏移钳制完成后再写 bounds，保证本帧位置与滚动状态一致
+        for child, base_y, child_width, child_height in measured:
+            child.set_bounds_internal(
+                self.padding, base_y - self.scroll_offset, child_width, child_height
+            )
+
         if self.scrollbar:
             # 滚动条贴视口右缘内部，覆盖在内容上（overlay），不挤占子组件宽度
             scrollbar_width = self.scrollbar.fixed_size
             self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_height, total_height)
-            scrollbar_x = viewport_width - scrollbar_width
-            self.scrollbar.set_bounds_internal(scrollbar_x, 0, scrollbar_width, viewport_height)
+            self._place_scrollbar(viewport_width - scrollbar_width, 0, scrollbar_width, viewport_height)
 
         result = constraints.constrain(viewport_width, viewport_height)
         self.width, self.height = result
@@ -622,7 +779,8 @@ class ListView(Component):
     def _layout_horizontal(self, constraints: BoxConstraints) -> Tuple[float, float]:
         current_x = float(self.padding)
         max_child_height = 0.0
-        visible_count = 0
+        # 与垂直方向一致：先测量、再钳制偏移、最后统一写 bounds
+        measured: List[Tuple[Component, float, float, float]] = []
 
         for child in self._children:
             if child == self.scrollbar:
@@ -645,12 +803,12 @@ class ListView(Component):
             if child_height == float("inf"):
                 child_height = int(constraints.max_height - 2 * self.padding)
 
-            child.set_bounds_internal(current_x - self.scroll_offset, self.padding, child_width, child_height)
+            measured.append((child, current_x, child_width, child_height))
 
             max_child_height = max(max_child_height, child_height)
             current_x += child_width + self.spacing
-            visible_count += 1
 
+        visible_count = len(measured)
         if visible_count > 0:
             total_width = current_x - self.spacing + self.padding
         else:
@@ -670,6 +828,11 @@ class ListView(Component):
         if not self.shrink_wrap and self.physics == ScrollPhysics.CLAMPING:
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
+        for child, base_x, child_width, child_height in measured:
+            child.set_bounds_internal(
+                base_x - self.scroll_offset, self.padding, child_width, child_height
+            )
+
         if self.scrollbar:
             self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_width, total_width)
             if constraints.max_height != float("inf"):
@@ -680,7 +843,7 @@ class ListView(Component):
             # 滚动条贴视口底部，覆盖在内容上（overlay），不再增加整体高度
             scrollbar_height = self.scrollbar.fixed_size
             scrollbar_y = viewport_height - scrollbar_height
-            self.scrollbar.set_bounds_internal(0, scrollbar_y, viewport_width, scrollbar_height)
+            self._place_scrollbar(0, scrollbar_y, viewport_width, scrollbar_height)
 
         result = constraints.constrain(viewport_width, total_height)
         self.width, self.height = result

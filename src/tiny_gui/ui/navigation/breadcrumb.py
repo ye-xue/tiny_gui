@@ -154,7 +154,12 @@ class Breadcrumb(Component):
         self._rebuild()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (300, theme_manager.current_theme.font_size_base + 4)
+        line_h = float(theme_manager.current_theme.font_size_base + 4)
+        if self._root is None:
+            return (0.0, line_h)
+        # 宽度按内容测量而不是固定 300：窄约束下容器按固定值预留会压邻组件
+        width, height = self._root.get_preferred_size()
+        return (float(width), max(float(height), line_h))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._root:
@@ -174,7 +179,7 @@ class Breadcrumb(Component):
         self._root.paint(context)
 
     def find_component_at(self, x, y):
-        if not self._root:
+        if not self.visible or not self._root or not self.contains_point(x, y):
             return None
         return self._root.find_component_at(x, y)
 

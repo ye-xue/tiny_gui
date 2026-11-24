@@ -120,6 +120,10 @@ class ContextMenu(MenuPanel):
     def menu_item_height(self) -> float:
         return float(context_menu_metrics()["item_height"])
 
+    def menu_item_pad_x(self) -> float:
+        """ContextMenu 的左右内边距：与宽度计算同源（padding_x token）。"""
+        return float(context_menu_metrics()["padding_x"])
+
     def menu_panel_width(self, items: List[MenuItem]) -> float:
         metrics = context_menu_metrics()
         font_size = theme_manager.current_theme.font_size_base

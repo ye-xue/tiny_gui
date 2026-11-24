@@ -66,6 +66,13 @@ class VirtualTableRenderMixin:
     @row_height.setter
     def row_height(self: Any, value: float):
         self._row_height = value
+        # 运行期用户赋值视为显式指定：后续 size 档位切换不得覆盖
+        if not getattr(self, "_applying_size_preset", False):
+            self._row_height_explicit = True
+        # summary 未显式给 height 时行高是表尾高度的回退源：行高变化必须同步，
+        # 否则构造期 row_height=None 会让 _summary_height 永久停在 None（P1）。
+        if getattr(self, "_summary_config", None):
+            self._summary_height = self._resolve_summary_height()
         self.request_layout()
 
     @property
@@ -89,6 +96,8 @@ class VirtualTableRenderMixin:
     @header_height.setter
     def header_height(self: Any, value: float):
         self._header_height = value
+        if not getattr(self, "_applying_size_preset", False):
+            self._header_height_explicit = True
         self.request_layout()
 
     @property
@@ -127,8 +136,20 @@ class VirtualTableRenderMixin:
     @summary.setter
     def summary(self: "VirtualTableHost", value):
         self._summary_config = value
-        self._summary_height = (value or {}).get("height", self._row_height) if value else 0
+        self._summary_height = self._resolve_summary_height()
         self.request_layout()
+
+    def _resolve_summary_height(self: "VirtualTableHost") -> float:
+        """表尾汇总行高度：显式 ``height`` 优先，否则回退当前行高（§12 计算默认值）。
+
+        构造期 ``row_height`` 可能为 None（由 size 档位在稍后解析），因此不能
+        在 __init__ 里直接把它当回退值写死。
+        """
+        config = self._summary_config
+        if not config:
+            return 0.0
+        height = config.get("height") if isinstance(config, dict) else None
+        return float(self._row_height if height is None else height)
 
     @property
     def header_groups(self: "VirtualTableHost"):
@@ -362,8 +383,9 @@ class VirtualTableRenderMixin:
         return width
 
     # ===== P0 性能优化：主题色缓存 + 精确文本测量 =====
-    # 主题色访问已切到 theme_manager.current_theme.X（直接返回缓存 Color 实例），
-    # 仅用户配置中提供的字符串/元组颜色仍走 _theme_color / Color.from_hex。
+    # 生产渲染路径读取 theme_manager.current_theme.X（Color 实例，零转换）；
+    # ``_theme_color`` / ``_theme_rgb`` / ``_theme_color_alpha`` 是提供给扩展 /
+    # 自定义 render 的 hex 缓存工具（生产路径 0 调用，单测覆盖其缓存语义）。
     # 以下方法实现已抽到 render/theme_cache.py 的 ThemeCacheMixin 中：
     #   _theme_color / _theme_rgb / _theme_color_alpha
     #   _get_body_font / _set_measure_context / _measure_text_precise
@@ -730,8 +752,14 @@ class VirtualTableRenderMixin:
         self._row_heights_width = -1.0
 
     def _get_row_idx_at_y(self: "VirtualTableHost", local_y: float) -> int:
-        """根据 Y 坐标（相对于表格左上角）获取行索引，支持动态行高"""
-        if local_y < self._header_height:
+        """根据 Y 坐标（相对于表格左上角）获取行索引，支持动态行高。
+
+        命中语义：表头、表尾汇总行、水平滚动条与 body 裁剪区之外一律返回 -1。
+        旧实现只判表头，点击汇总行 / body 下界之外仍会命中最后一个数据行
+        （可选中不可见的行、双击在裁剪区外开启编辑），因此区域守卫在此统一。
+        """
+        body = self._body_clip()
+        if local_y < body[1] or local_y > body[1] + body[3]:
             return -1
         content_y = local_y - self._header_height + self.scroll_offset
         if not self._dynamic_row_heights:

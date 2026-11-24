@@ -88,6 +88,8 @@ class Svg(Component):
             self._stroke_linejoin = "round"
         # 清除预解析缓存
         self._preparsed_cache = None
+        # viewBox / width / height 参与 get_preferred_size：必须重排而非仅重绘
+        self.request_layout()
         self.request_repaint()
 
     @property

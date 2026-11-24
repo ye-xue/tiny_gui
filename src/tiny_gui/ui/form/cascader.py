@@ -17,6 +17,7 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import cascader_metrics
 from ..core import BoxConstraints, Component
 from ..display.icons import Close, Down, Right
@@ -236,7 +237,7 @@ class _CascaderPanel(AnchoredPanel):
             row_children.append(Right(size=float(_ICON_SIZE), color=t.text_quaternary))
 
         base_bg = (
-            t.primary_bg
+            surface_colors(t, "primary").bg
             if is_active
             else None
         )
@@ -337,7 +338,6 @@ class _CascaderPanel(AnchoredPanel):
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
         self.add_child(list_view)
-        self.add_child(list_view)
         self._columns.append(list_view)
         self._column_rows.append(rows)
         self._column_options.append(column_paths)
@@ -365,6 +365,9 @@ class _CascaderPanel(AnchoredPanel):
             padding=0,
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
+        # 搜索结果列同样是真实子组件：不入 _children 会被命中测试遍历不到，
+        # 搜索项点击 / 悬停完全无响应（P1）。
+        self.add_child(list_view)
         self._columns.append(list_view)
         self._column_rows.append(rows)
         self._column_options.append(column_paths)
@@ -1303,7 +1306,7 @@ class Cascader(ThemeListenerMixin):
         if self._is_open:
             return t.primary
         if self._hovered:
-            return t.primary_hover
+            return surface_colors(t, "primary").border_hover
         return t.border
 
     def get_preferred_size(self) -> Tuple[float, float]:

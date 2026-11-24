@@ -111,6 +111,8 @@ class Image(Component):
 
     @src.setter
     def src(self, value):
+        if getattr(self, "_src", None) == value:
+            return
         self._src = value
         self._natural_width = 0.0
         self._natural_height = 0.0
@@ -125,7 +127,10 @@ class Image(Component):
 
     @opacity.setter
     def opacity(self, value: float):
-        self._opacity = max(0.0, min(1.0, value))
+        converted = max(0.0, min(1.0, float(value)))
+        if getattr(self, "_opacity", None) == converted:
+            return
+        self._opacity = converted
         self.request_repaint()
 
     @property
@@ -174,6 +179,9 @@ class Image(Component):
         self._natural_width = 0.0
         self._natural_height = 0.0
         self._natural_src = None
+        # 手写 property 的存储字段必须先于首次赋值初始化（setter 相等守卫会读取）
+        self._src = None
+        self._opacity = 1.0
 
         self.src = src
         self._on_error = on_error
@@ -314,7 +322,7 @@ class Image(Component):
             context.restore_clip()
 
     def _handle_preview_click(self, event):
-        if not self._preview or not self.visible:
+        if not self._preview or not self.visible or self.disabled:
             return
         sources = [self._src] if self._src and not self._load_failed else ([self._fallback_src] if self._fallback_src else [])
         if not sources:
@@ -381,7 +389,10 @@ class PreviewGroup(Component):
 
     @sources.setter
     def sources(self, value: Optional[List[Union[str, bytes]]]):
-        self._sources = list(value or [])
+        converted = list(value or [])
+        if converted == self._sources:
+            return
+        self._sources = converted
         self._rebuild()
 
     def _rebuild(self):

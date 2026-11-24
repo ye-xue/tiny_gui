@@ -14,17 +14,12 @@ VT14：TSV 编解码统一走 ``csv`` 模块（QUOTE_MINIMAL），支持字段�
 
 import csv
 import io
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from .....core.logger import logger
 
 if TYPE_CHECKING:
     from .._typing import VirtualTableHost
-
-
-def _visible_col_indices(columns) -> List[int]:
-    """复制 / 粘贴共用的可写列序号序列（VT14，隐藏列不参与）"""
-    return [i for i, col in enumerate(columns) if col.visible]
 
 
 def _tsv_encode(matrix: List[List[str]]) -> str:
@@ -37,7 +32,11 @@ def _tsv_encode(matrix: List[List[str]]) -> str:
     writer = csv.writer(buf, delimiter="\t", lineterminator="\n")
     writer.writerows(matrix)
     text = buf.getvalue()
-    return text[:-1] if text.endswith("\n") else text
+    text = text[:-1] if text.endswith("\n") else text
+    # csv 会把「单个空字段」写成 `""`：复制空单元格应得到空串（与显示一致）
+    if text == '""':
+        return ""
+    return text
 
 
 def _tsv_decode(text: str) -> List[List[str]]:
@@ -49,7 +48,6 @@ class VirtualTableClipboardMixin:
     """剪贴板 + CSV mixin for VirtualTable"""
 
     _clipboard: Optional[str]
-    _clipboard_placeholders: Set[Tuple[int, int]]
 
     def _writable_col_indices(self: "VirtualTableHost") -> List[int]:
         """可复制 / 可写的用户列序号（跳过 row_selection 自建选择列）。"""
@@ -62,25 +60,31 @@ class VirtualTableClipboardMixin:
     def _copy_selection(self: "VirtualTableHost"):
         """复制选中内容到剪贴板（同步到系统剪贴板）"""
         matrix: List[List[str]] = []
-        placeholders: Set[Tuple[int, int]] = set()
         rows = self.get_selected_rows()
         if rows:
             cols = self._writable_col_indices()
             for row_idx in rows:
                 row_data = self._get_row_data(row_idx)
                 if row_data:
-                    matrix.append([str(row_data.get(self._columns[i].data_index, "")) for i in cols])
+                    # None 复制为空串（与单元格显示一致），避免粘贴后把 "None" 写回数据
+                    matrix.append(
+                        [
+                            "" if row_data.get(self._columns[i].data_index) is None
+                            else str(row_data.get(self._columns[i].data_index, ""))
+                            for i in cols
+                        ]
+                    )
         elif self._focused_cell is not None:
             row, col = self._focused_cell
             row_data = self._get_row_data(row)
             if row_data and col < len(self._columns) and not self._is_selection_column(
                 self._columns[col]
             ):
-                matrix = [[str(row_data.get(self._columns[col].data_index, ""))]]
+                value = row_data.get(self._columns[col].data_index)
+                matrix = [["" if value is None else str(value)]]
         if not matrix:
             return
         self._clipboard = _tsv_encode(matrix)
-        self._clipboard_placeholders = placeholders
         # 同步到系统剪贴板
         from .....platform import get_system
 
@@ -105,8 +109,6 @@ class VirtualTableClipboardMixin:
             return
         row, col = self._focused_cell
         matrix = _tsv_decode(clipboard_text)
-        # 只有内部复制的占位信息可信；外部 TSV 的所有字段都是真实值
-        placeholders = self._clipboard_placeholders if clipboard_text == self._clipboard else set()
         # 统一列口径：从焦点列开始的可见用户列序列（跳过隐藏列与选择列），而非 col + c_offset
         visible = self._writable_col_indices()
         start = next((k for k, i in enumerate(visible) if i >= col), len(visible))
@@ -126,8 +128,6 @@ class VirtualTableClipboardMixin:
             for c_offset, cell_value in enumerate(line):
                 if c_offset >= len(col_indices):
                     break
-                if (r_offset, c_offset) in placeholders:
-                    continue
                 target_col = col_indices[c_offset]
                 col_def = self._columns[target_col]
                 if not col_def.editable:

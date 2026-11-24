@@ -311,7 +311,7 @@ class Result(Component):
 
     def find_component_at(self, x: float, y: float):
         """自身不参与命中；操作区 / 内容子组件正常可交互。"""
-        if not self.contains_point(x, y):
+        if not self.visible or not self.contains_point(x, y):
             return None
         for child in reversed(self._managed):
             if not child.visible:

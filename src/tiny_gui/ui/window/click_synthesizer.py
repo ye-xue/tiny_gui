@@ -46,6 +46,10 @@ class ClickSynthesizer:
         """清除按键的按下目标（空白区域按下）"""
         self._mouse_down_targets[button] = None
 
+    def clear_all_down(self) -> None:
+        """清空全部按键的按下目标（捕获丢失 / 窗口失焦）。"""
+        self._mouse_down_targets.clear()
+
     def reset(self) -> None:
         """重置点击计数状态（目标切换/拖拽场景）"""
         self._click_count = 0
@@ -83,6 +87,10 @@ class ClickSynthesizer:
 
         # 1. MOUSE_CLICK 总是触发（Web/Flutter 惯例）
         self._emit(EventType.MOUSE_CLICK, mouse_data, target, click_count=1)
+
+        # 一次按下只合成一次点击：消费按下目标，避免后续无配对的 MOUSE_UP
+        # （捕获丢失 / 跨窗口拖拽）再次合成幽灵 CLICK。
+        self._mouse_down_targets.pop(mouse_data.button, None)
 
         # 2. 计数到达 2 时额外触发 DOUBLE_CLICK
         if self._click_count == 2:

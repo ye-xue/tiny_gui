@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import popover_metrics
+from .._single_child import SingleChildPropertyMixin
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -105,7 +106,7 @@ class _PopoverBubble(_AnchoredBubbleBase):
         return (left, top, right - left, bottom - top)
 
 
-class Popover(Component):
+class Popover(SingleChildPropertyMixin, Component):
     """
     气泡卡片组件
 
@@ -332,7 +333,7 @@ class Popover(Component):
     # ==================== 触发与显隐 ====================
 
     def _handle_mouse_enter(self, event):
-        if TriggerMode.HOVER in self._triggers:
+        if TriggerMode.HOVER in self._triggers and not self.disabled:
             self._show_popover()
 
     def _handle_mouse_leave(self, event):
@@ -340,7 +341,7 @@ class Popover(Component):
             self._hide_popover()
 
     def _handle_focus_in(self, event):
-        if TriggerMode.FOCUS in self._triggers:
+        if TriggerMode.FOCUS in self._triggers and not self.disabled:
             self._show_popover()
 
     def _handle_focus_out(self, event):
@@ -348,7 +349,7 @@ class Popover(Component):
             self._hide_popover()
 
     def _handle_mouse_click(self, event):
-        if TriggerMode.CLICK not in self._triggers:
+        if TriggerMode.CLICK not in self._triggers or self.disabled:
             return
         if self.popover_visible:
             self._hide_popover()

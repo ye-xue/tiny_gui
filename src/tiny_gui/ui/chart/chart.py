@@ -10,9 +10,10 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import chart_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ChartType
+from ..enums import ChartIndexAxis, ChartType
 from ..feedback.tooltip import Tooltip
 
 CHART_LINE = ChartType.LINE
@@ -53,7 +54,9 @@ class Chart(Component):
     legend = reactive_attr(default=True, invalidates="repaint")
     background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     stacked = reactive_attr(default=False, invalidates="repaint")
-    index_axis = reactive_attr(default="x", invalidates="repaint")
+    index_axis = reactive_attr(
+        default=ChartIndexAxis.X, invalidates="repaint", enum=ChartIndexAxis
+    )
 
     # data/datasets/colors/title 等保留手写 property：含数据集重建 / 默认配色 / 空值归一化逻辑
     @property
@@ -163,7 +166,7 @@ class Chart(Component):
         subtitle: str = "",
         background_color: Optional[Color] = None,
         stacked: bool = False,
-        index_axis: str = "x",
+        index_axis: Union[ChartIndexAxis, str] = ChartIndexAxis.X,
         scales: Optional[Dict[str, Any]] = None,
         **kwargs,
     ):
@@ -192,7 +195,7 @@ class Chart(Component):
             subtitle: 副标题文字
             background_color: 背景色（空字符串表示无背景）
             stacked: 是否堆叠（柱状图）
-            index_axis: 索引轴方向（"x" 或 "y"）
+            index_axis: 索引轴方向（ChartIndexAxis.X / ChartIndexAxis.Y，字符串 "x"/"y"）
             scales: 刻度配置，如 {"x": {"min": 0, "max": 100}}（None 表示自动刻度）
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
@@ -222,7 +225,7 @@ class Chart(Component):
         self.subtitle = subtitle
         self.background_color = background_color
         self.stacked = stacked
-        self.index_axis = index_axis
+        self.index_axis = self.convert_enum(index_axis, ChartIndexAxis)
         self.scales = scales or {}
         self._rebuild_datasets()
 
@@ -233,7 +236,9 @@ class Chart(Component):
         self._tooltip_visible = False
 
         self._chart_tooltip = Tooltip()
-        self._chart_tooltip.parent = self
+        # 入组件树而非仅赋 parent：否则永不 mount/unmount，图表卸载时气泡
+        # 不会随之销毁（浮层释放 / on_unmount 均不执行）。
+        self.add_child(self._chart_tooltip)
 
         self._cached_points: Dict[Tuple[int, int], Tuple[float, float]] = {}
         self._cached_bars: Dict[Tuple[int, int], Tuple[float, float, float, float]] = {}
@@ -360,7 +365,7 @@ class Chart(Component):
             self._chart_tooltip.title = self._tooltip_text
             # 提示随鼠标移动：Tooltip.show 需要窗口绝对坐标，直接用指针位置
             self._chart_tooltip.show(event.mouse.x, event.mouse.y)
-        elif not self._tooltip_visible and self._chart_tooltip._visible_tooltip:
+        elif not self._tooltip_visible and self._chart_tooltip.open:
             self._chart_tooltip.hide()
 
     def _on_mouse_leave(self, event):
@@ -731,8 +736,15 @@ class Chart(Component):
         series_list = self._get_series_data()
         if not series_list or not series_list[0]:
             return
-        horizontal = self.index_axis == "y"
-        min_val, max_val = self._get_value_range(series_list, include_zero=True)
+        horizontal = self.index_axis is ChartIndexAxis.Y
+        if self.stacked:
+            # 堆叠图的值域必须是各分组正 / 负累计值，而不是逐系列极值：
+            # 否则先画的网格 / 刻度偏小，柱高却按累计总和绘制，轴刻度与柱高不一致。
+            min_val, max_val = self._stacked_value_extents(series_list)
+        else:
+            min_val, max_val = self._get_value_range(series_list, include_zero=True)
+        if min_val == max_val:
+            max_val = min_val + 1.0
         for ref in self._reference_lines:
             ref_val = ref.get("value", 0)
             min_val = min(min_val, ref_val)
@@ -761,7 +773,17 @@ class Chart(Component):
         num_series = len(series_list)
         if self.stacked:
             self._render_bar_stacked(
-                context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list
+                context,
+                plot_x,
+                plot_y,
+                plot_w,
+                plot_h,
+                min_val,
+                val_range,
+                num_groups,
+                num_series,
+                series_list,
+                horizontal,
             )
         else:
             self._render_bar_grouped(
@@ -850,53 +872,79 @@ class Chart(Component):
                 if self.show_values:
                     self._render_bar_value(context, val, bar_rect, horizontal)
 
+    @staticmethod
+    def _stacked_value_extents(series_list: List[List[float]]) -> Tuple[float, float]:
+        """堆叠柱状图值域：每个分组正 / 负分量分别累计后的极值。"""
+        count = max((len(series) for series in series_list), default=0)
+        max_pos = 0.0
+        min_neg = 0.0
+        for gi in range(count):
+            positive = sum(
+                series[gi] for series in series_list if gi < len(series) and series[gi] > 0
+            )
+            negative = sum(
+                series[gi] for series in series_list if gi < len(series) and series[gi] < 0
+            )
+            max_pos = max(max_pos, positive)
+            min_neg = min(min_neg, negative)
+        return (min_neg, max_pos)
+
     def _render_bar_stacked(
-        self, context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list
+        self,
+        context,
+        plot_x,
+        plot_y,
+        plot_w,
+        plot_h,
+        min_val,
+        val_range,
+        num_groups,
+        num_series,
+        series_list,
+        horizontal=False,
     ):
-        stacked_max = [0.0] * num_groups
-        stacked_min = [0.0] * num_groups
-        for si, series in enumerate(series_list):
-            for gi in range(min(num_groups, len(series))):
-                val = series[gi]
-                if val >= 0:
-                    stacked_max[gi] += val
-                else:
-                    stacked_min[gi] += val
-        all_stacked = stacked_max + stacked_min
-        cur_min, cur_max = min_val, min_val + val_range
-        if all_stacked:
-            new_min = min(all_stacked)
-            new_max = max(all_stacked)
-            if new_min < cur_min or new_max > cur_max:
-                cur_min = min(cur_min, new_min)
-                cur_max = max(cur_max, new_max)
-                ticks = self._nice_ticks(cur_min, cur_max)
-                if ticks:
-                    cur_min = ticks[0]
-                    cur_max = ticks[-1]
-                val_range = cur_max - cur_min if cur_max != cur_min else 1
-                min_val = cur_min
         zero_y = plot_y + plot_h - ((0 - min_val) / val_range) * plot_h
-        group_width = plot_w / num_groups if num_groups > 0 else plot_w
-        bar_width = group_width * 0.6
+        zero_x = plot_x + ((0 - min_val) / val_range) * plot_w
+        if horizontal:
+            group_height = plot_h / num_groups if num_groups > 0 else plot_h
+            bar_height = group_height * 0.6
+        else:
+            group_width = plot_w / num_groups if num_groups > 0 else plot_w
+            bar_width = group_width * 0.6
         for gi in range(num_groups):
-            bar_x = plot_x + gi * group_width + group_width / 2 - bar_width / 2
-            pos_base_y = zero_y
-            neg_base_y = zero_y
+            # 值空间累计基点：正负分量各自从 0 开始堆叠
+            pos_base = 0.0
+            neg_base = 0.0
             for si, series in enumerate(series_list):
                 if gi >= len(series):
                     continue
                 val = series[gi]
                 # ✅ _get_bar_color / _get_series_color 已返回 Color 实例
                 bar_color = self._get_bar_color(si, gi) or self._get_series_color(si)
-                if val >= 0:
-                    bar_top_y = pos_base_y - (val / val_range) * plot_h
-                    bar_rect = Rect(bar_x, bar_top_y, bar_width, pos_base_y - bar_top_y)
-                    pos_base_y = bar_top_y
+                if horizontal:
+                    bar_y = plot_y + gi * group_height + (group_height - bar_height) / 2
+                    base = pos_base if val >= 0 else neg_base
+                    start_x = zero_x + (base / val_range) * plot_w
+                    end_x = start_x + (val / val_range) * plot_w
+                    if val >= 0:
+                        pos_base += val
+                    else:
+                        neg_base += val
+                    bar_rect = Rect(
+                        min(start_x, end_x), bar_y, abs(end_x - start_x), bar_height
+                    )
                 else:
-                    bar_bottom_y = neg_base_y + (abs(val) / val_range) * plot_h
-                    bar_rect = Rect(bar_x, neg_base_y, bar_width, bar_bottom_y - neg_base_y)
-                    neg_base_y = bar_bottom_y
+                    bar_x = plot_x + gi * group_width + (group_width - bar_width) / 2
+                    base = pos_base if val >= 0 else neg_base
+                    start_y = zero_y - (base / val_range) * plot_h
+                    end_y = start_y - (val / val_range) * plot_h
+                    if val >= 0:
+                        pos_base += val
+                    else:
+                        neg_base += val
+                    bar_rect = Rect(
+                        bar_x, min(start_y, end_y), bar_width, abs(end_y - start_y)
+                    )
                 is_hovered = self._hover_bar == (si, gi)
                 if is_hovered:
                     # 通道加亮（保留原 +30 行为）
@@ -910,7 +958,7 @@ class Chart(Component):
                     context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.bar_radius)
                 self._cached_bars[(si, gi)] = (bar_rect.x, bar_rect.y, bar_rect.width, bar_rect.height)
                 if self.show_values and val != 0:
-                    self._render_bar_value(context, val, bar_rect, False)
+                    self._render_bar_value(context, val, bar_rect, horizontal)
 
     def _render_bar_value(self, context, val, bar_rect, horizontal):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
@@ -1311,25 +1359,22 @@ class Chart(Component):
 
     # ==================== 布局计算 ====================
 
-    TITLE_HEIGHT = 22
-    SUBTITLE_HEIGHT = 16
-    LEGEND_HEIGHT = 20
-    X_AXIS_HEIGHT = 20  # X轴标签区域高度
-    Y_LABEL_GAP = 5  # Y轴标签与绘图区域的间距
-    AXIS_TOP_MARGIN = 5  # 顶部边距，防止Y轴最上方标签溢出
-    CHAR_WIDTH = 7  # 10px 字体（font_size_xs）每字符估算宽度
-
     def _has_axes(self) -> bool:
-        return self.type not in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA)
+        return self.type not in (
+            ChartType.PIE,
+            ChartType.DOUGHNUT,
+            ChartType.RADAR,
+            ChartType.POLAR_AREA,
+        )
 
     def _title_offset(self) -> float:
-        return self.TITLE_HEIGHT if self._title else 0
+        return float(chart_metrics()["title_height"]) if self._title else 0.0
 
     def _subtitle_offset(self) -> float:
-        return self.SUBTITLE_HEIGHT if self._subtitle else 0
+        return float(chart_metrics()["subtitle_height"]) if self._subtitle else 0.0
 
     def _legend_offset(self) -> float:
-        return self.LEGEND_HEIGHT if (self.legend and self._datasets) else 0
+        return float(chart_metrics()["legend_height"]) if (self.legend and self._datasets) else 0.0
 
     @staticmethod
     def _format_tick(tick: float) -> str:
@@ -1340,21 +1385,31 @@ class Chart(Component):
         """根据标签文字估算最大宽度（含间距）"""
         if not labels:
             return 0
-        return max(len(s) for s in labels) * cls.CHAR_WIDTH + cls.Y_LABEL_GAP
+        metrics = chart_metrics()
+        return max(len(s) for s in labels) * metrics["char_width"] + metrics["y_label_gap"]
 
     @classmethod
     def _calc_label_half_width(cls, labels: List[str]) -> float:
         """标签最大宽度的一半，用于右边界防止溢出"""
         if not labels:
             return 0
-        return max(len(s) for s in labels) * cls.CHAR_WIDTH / 2
+        return max(len(s) for s in labels) * chart_metrics()["char_width"] / 2
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：轴标签按中心对齐、数据点标记与描边会越过布局矩形。
+
+        分层渲染按该边界归因脏区；不重写会把越界的标签 / 标记裁掉不重绘。
+        """
+        margin = float(chart_metrics()["paint_margin"])
+        return (-margin, -margin, self.width + margin * 2, self.height + margin * 2)
 
     def _get_plot_area(self, y_axis_width: float = 0, right_margin: float = 0) -> Tuple[float, float, float, float]:
+        metrics = chart_metrics()
         top_extra = self._title_offset() + self._subtitle_offset()
         bottom_extra = self._legend_offset()
         if self._has_axes():
-            top_extra += self.AXIS_TOP_MARGIN
-            bottom_extra += self.X_AXIS_HEIGHT
+            top_extra += float(metrics["axis_top_margin"])
+            bottom_extra += float(metrics["x_axis_height"])
             left_extra = y_axis_width
         else:
             left_extra = 0

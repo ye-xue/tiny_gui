@@ -221,10 +221,10 @@ class Console(Component):
 
     @property
     def effective_bg_color(self) -> Color:
-        """最终生效的背景色（用户值优先于主题 bg_container）。"""
+        """最终生效的背景色（用户值优先于主题 bg_code 终端底色）。"""
         if self.bg_color is not None:
             return self.bg_color
-        return theme_manager.current_theme.bg_container
+        return theme_manager.current_theme.bg_code
 
     def write(
         self,
@@ -725,15 +725,15 @@ class Console(Component):
 
         content_w = viewport_w - sb_width
 
-        # 绘制带圆角的背景（覆盖全宽，包括滚动条区域）
-        if self.border_radius > 0:
-            bg_rect = Rect(0, 0, viewport_w, viewport_h)
-            context.draw_rectangle(
-                bg_rect,
-                fill_color=self.effective_bg_color,
-                border_color=None,
-                radius=self.border_radius,
-            )
+        # 绘制背景（覆盖全宽，包括滚动条区域）。圆角为 0 时也必须有背景，
+        # 否则默认控制台没有终端底色、只有文字浮在父容器上。
+        bg_rect = Rect(0, 0, viewport_w, viewport_h)
+        context.draw_rectangle(
+            bg_rect,
+            fill_color=self.effective_bg_color,
+            border_color=None,
+            radius=self.border_radius,
+        )
 
         context.save_clip()
         context.clip_rect(0, 0, content_w, viewport_h)

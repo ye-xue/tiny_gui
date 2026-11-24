@@ -4,7 +4,7 @@ For 列表渲染组件
 """
 
 import inspect
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Optional, cast
 
 from ...core.logger import logger
 from ...core.reactive import Owner, create_effect, untrack
@@ -103,7 +103,9 @@ class For(Component):
     """
 
     # 类级类型声明（property 定义先于 __init__ 赋值，mypy 需显式注解）
-    _each: List[Any]
+    _each: Any
+    _builder: Optional[Callable[..., Component]]
+    _key_fn: Optional[Callable[[Any], Any]]
     _accepts_index_cache: Optional[bool]
     _store_cleanup: Optional[Callable[[], None]]
 
@@ -129,11 +131,30 @@ class For(Component):
             self._refresh_children()
 
     @property
+    def key_fn(self) -> Optional[Callable[[Any], Any]]:
+        """行 key 提取函数（``For(each, builder, key=...)`` 的 key 参数）。
+
+        注意：``For.key`` 是基类组件标识键，行 key 函数通过本属性读写。
+        """
+        return self._key_fn
+
+    @key_fn.setter
+    def key_fn(self, value: Optional[Callable[[Any], Any]]):
+        if value is self._key_fn:
+            return
+        self._key_fn = value
+        if self._is_mounted:
+            self._destroy_all_children()
+            self._refresh_children()
+
+    @property
     def builder(self):
         return self._builder
 
     @builder.setter
     def builder(self, value):
+        if value is self._builder:
+            return
         self._builder = value
         self._accepts_index_cache = None
         if self._is_mounted:
@@ -306,9 +327,13 @@ class For(Component):
                     self._release_subtree_owner(old_owner)
 
                 if accepts_index:
-                    built, built_owner = self._build_single_child(self._builder, item, index)
+                    built, built_owner = self._build_single_child(
+                        cast(Callable[..., Any], self._builder), item, index
+                    )
                 else:
-                    built, built_owner = self._build_single_child(self._builder, item)
+                    built, built_owner = self._build_single_child(
+                        cast(Callable[..., Any], self._builder), item
+                    )
                 assert built is not None and built_owner is not None
                 child, owner = built, built_owner
                 self.add_child(child)

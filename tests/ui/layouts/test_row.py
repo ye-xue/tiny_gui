@@ -304,7 +304,7 @@ class TestRowMainAxisAlignment:
             padding=0,
         )
         row.layout(BoxConstraints(0, 300, 0, 100))
-        total_main = 30 + 40
+        total_main = 30 + 40 + 20  # 子组件 + spacing×(n-1)
         available_over = 300 - total_main
         assert children[0].offset_x == available_over // 2
         assert children[1].offset_x == available_over // 2 + 30 + 20
@@ -319,9 +319,10 @@ class TestRowMainAxisAlignment:
             padding=0,
         )
         row.layout(BoxConstraints(0, 300, 0, 100))
-        total_main = 30 + 40
+        total_main = 30 + 40 + 10  # 子组件 + spacing×(n-1)
         assert children[0].offset_x == 300 - total_main
         assert children[1].offset_x == 300 - total_main + 30 + 10
+        assert children[1].offset_x + children[1].width == 300
 
     def test_align_space_between_with_spacing(self):
         """SPACE_BETWEEN + spacing：spacing 被 gap 覆盖"""

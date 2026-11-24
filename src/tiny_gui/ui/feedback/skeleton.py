@@ -252,6 +252,17 @@ class Skeleton(_SkeletonPulse, Component):
 
     # ==================== 渲染 ====================
 
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：布局被紧约束压缩时，骨架块仍按原始规划坐标绘制。
+
+        高亮动画 / 脏区归因都依赖该边界，否则越界块被视口剔除或漏重绘。
+        """
+        if not self._loading or not self._blocks:
+            return super().paint_bounds()
+        max_x = max(x + w for x, _y, w, _h, *_rest in self._blocks)
+        max_y = max(y + h for _x, y, _w, h, *_rest in self._blocks)
+        return (0.0, 0.0, max(self.width, max_x), max(self.height, max_y))
+
     def render(self, context: IGraphicsContext):
         if not self._loading:
             if self._child is not None:
@@ -278,6 +289,8 @@ class Skeleton(_SkeletonPulse, Component):
     # ==================== 命中测试 ====================
 
     def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
         if self._loading or self._child is None:
             return None
         child_x = x - self._child.offset_x

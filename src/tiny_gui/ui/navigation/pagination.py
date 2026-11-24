@@ -4,7 +4,7 @@ Pagination 分页器组件
 """
 
 import math
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Any, Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -128,8 +128,13 @@ class Pagination(Component):
 
     @current.setter
     def current(self, value: int):
-        self._current = max(1, min(value, self._total_pages))
-        self.request_repaint()
+        page = max(1, min(int(value), self._total_pages))
+        if self._current == page:
+            return
+        self._current = page
+        # 页码数量 / 简洁模式文案宽度随 current 变化（几何在 layout 中计算），
+        # 只 repaint 会按新几何绘制但 self.width 不更新，越界压邻组件（P1）。
+        self.request_layout()
 
     @property
     def total(self) -> int:
@@ -241,6 +246,7 @@ class Pagination(Component):
         self._jump_input: Optional[Component] = None
         self._size_rect: Optional[Tuple[float, float, float, float]] = None
         self._jump_rect: Optional[Tuple[float, float, float, float]] = None
+        self._page_size_options: List[int] = []
         self.page_size_options = list(page_size_options or [10, 20, 50, 100])
         self.simple = simple
         self.disabled = disabled
@@ -374,6 +380,23 @@ class Pagination(Component):
                 box.preferred_height = height
             if inner is not None and inner.preferred_height != height:
                 inner.preferred_height = height
+
+    @property
+    def page_size_options(self) -> List[int]:
+        """每页条数候选（默认 10/20/50/100，运行期可替换）。"""
+        return list(self._page_size_options)
+
+    @page_size_options.setter
+    def page_size_options(self, value: Optional[List[int]]):
+        options = [int(item) for item in (value or [10, 20, 50, 100])]
+        if options == self._page_size_options:
+            return
+        self._page_size_options = options
+        if self._size_inner is not None:
+            cast(Any, self._size_inner).options = [
+                {"label": f"{size} 条/页", "value": str(size)} for size in options
+            ]
+        self.request_layout()
 
     def _sync_widgets(self) -> None:
         """按 show_size_changer / quick_jumper 创建或移除附加控件。"""
@@ -675,6 +698,11 @@ class Pagination(Component):
                 # EP 语义：激活 = 文字主色 + 加粗，无实底
                 bg_color = transparent
                 text_color = primary_color
+                btn_font = active_font
+            elif is_active:
+                # 禁用态仍以加粗区分当前页（disabled 不覆盖语义，仅弱化颜色）
+                bg_color = transparent
+                text_color = text_secondary_tok
                 btn_font = active_font
             elif is_hovered and not is_disabled:
                 # EP 语义：悬停 = 文字主色，无背景/边框变化

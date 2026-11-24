@@ -1,5 +1,4 @@
 from tiny_gui.ui import BoxConstraints, Slider
-from tiny_gui.ui.enums import SliderStyle
 
 
 class TestSlider:
@@ -32,10 +31,6 @@ class TestSlider:
     def test_disabled(self):
         s = Slider(disabled=True)
         assert s.enabled is False
-
-    def test_style_enum(self):
-        s = Slider(style=SliderStyle.DEFAULT)
-        assert s.style == SliderStyle.DEFAULT
 
     def test_default_height(self):
         s = Slider()

@@ -457,7 +457,8 @@ class Radio(Component):
             active_color = variants.active if variants is not None else surface_colors(theme).active
             solid = self.effective_button_style() is RadioButtonStyle.SOLID
             if not self.enabled:
-                bg = theme.fill_tertiary
+                # 禁用态仍须可辨选中状态：选中项用更深一档填充，避免与未选中完全相同
+                bg = theme.fill_secondary if self.checked else theme.fill_tertiary
                 border = theme.border_disabled
                 text_color = theme.text_disabled
             elif self.checked:

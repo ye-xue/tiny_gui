@@ -244,6 +244,9 @@ class Switch(_SingleChildControlFlow):
     def unmount(self):
         if self._cleanup_fn:
             self._cleanup_fn()
+            # 清理后必须置空：mount() 以 _cleanup_fn 是否存在判断是否需要重建
+            # 订阅，残留旧 cleanup 会让重挂载后永久无内容（P1）。
+            self._cleanup_fn = None
         self._destroy_child()
         self._last_matched_branch = None
         self.request_layout()

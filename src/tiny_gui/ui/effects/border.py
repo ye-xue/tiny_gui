@@ -4,7 +4,7 @@ Border 描边包装组件
 先渲染子组件，再在其矩形边缘绘制描边（支持圆角）。
 
 用法：
-    Border(color=theme_manager.current_theme.primary, width=1.5, radius=4, child=box)
+    Border(color=theme_manager.current_theme.primary, border_width=1.5, radius=4, child=box)
 """
 
 

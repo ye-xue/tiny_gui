@@ -153,7 +153,7 @@ def test_resolver_uses_explicit_theme_not_global():
 
     tag = tag_colors(other, "primary")
     assert tag.bg == Color.from_hex("#222222")
-    assert tag.border == Color.from_hex("#222222")
+    assert tag.border == Color.from_hex("#333333")
     assert tag.text == Color.from_hex("#111111")
 
     neutral = tag_colors(other, None)

@@ -155,7 +155,10 @@ class TestSharedLayerPlacement:
         win, runner = _make_window(headless_runner)
         a1 = Container(width=400, height=20)
         a2 = Container(width=400, height=20)
-        list_view = ListView(children=[Container(width=400, height=100), a1, a2])
+        # 追加填充内容使总高超过视口：scroll_offset=40 才不会被钳制为 0
+        list_view = ListView(
+            children=[Container(width=400, height=100), a1, a2, Container(width=400, height=300)]
+        )
         win.add_child(list_view)
         runner.pump_frame()
 

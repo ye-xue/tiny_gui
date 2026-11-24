@@ -10,10 +10,11 @@
 import mimetypes
 import os
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, List, Optional, Sequence, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
+from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
@@ -242,6 +243,13 @@ class Upload(Component):
         if window is not None:
             window.enable_file_drop(True)
 
+    def on_unmount(self):
+        """卸载时关闭本组件独占的窗口级文件拖放能力（仍有其他 Upload 时保留）。"""
+        window = self.get_root_window()
+        super().on_unmount()
+        if window is not None and not _window_has_upload(window, exclude=self):
+            window.enable_file_drop(False)
+
     def _open_dialog(self):
         window = self.get_root_window()
         if window is None:
@@ -253,6 +261,7 @@ class Upload(Component):
                 multi_select=self.multiple,
             )
         except Exception:
+            logger.warning("打开文件选择对话框失败", exc_info=True)
             return
         if not result:
             return
@@ -434,3 +443,17 @@ class Upload(Component):
         if not self.visible or not self.contains_point(x, y):
             return None
         return self
+
+
+def _window_has_upload(window: Any, exclude: Optional[Component] = None) -> bool:
+    """窗口组件树内是否还有其它 Upload（卸载时决定关闭文件拖放能力）。"""
+    root = getattr(window, "overlay_host", None)
+    if root is None:
+        return False
+    stack: List[Any] = [root]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Upload) and node is not exclude:
+            return True
+        stack.extend(getattr(node, "all_children", ()))
+    return False

@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from ..core import BoxConstraints, Component
 from ..display import Button, Text
 from ..layouts import Container, Row
@@ -33,7 +34,8 @@ class _FooterLink(Container):
         self.on(EventType.MOUSE_LEAVE, self._handle_leave)
 
     def _handle_enter(self, event):
-        self._label.color = theme_manager.current_theme.primary_hover
+        t = theme_manager.current_theme
+        self._label.color = surface_colors(t, "primary").border_hover
         self.set_cursor(CursorType.HAND)
 
     def _handle_leave(self, event):

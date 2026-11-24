@@ -9,12 +9,13 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._single_child import SingleChildPropertyMixin
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..overlay.component import OverlayComponent
 
 
-class Fullscreen(OverlayComponent):
+class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
     """
     全屏组件
 

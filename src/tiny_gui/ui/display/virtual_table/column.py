@@ -20,6 +20,8 @@ class TableColumn:
     editable: bool
     sorter: Union[bool, Callable[[Dict, Dict], int]]
     visible: bool
+    # 类级注解：仅 __init__ 赋值的属性在跨模块 TYPE_CHECKING 场景下 mypy 无法推断
+    render: Optional[Callable[[Any, Dict, int], Any]]
 
     def __init__(
         self,

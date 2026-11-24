@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import carousel_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from .icons import Left, Right
@@ -39,7 +40,7 @@ class Carousel(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    arrows = reactive_attr(default=False, invalidates="repaint")
+    arrows = reactive_attr(default=False, invalidates="layout")
     dots = reactive_attr(default=True, invalidates="repaint")
 
     _current_index: int
@@ -79,11 +80,17 @@ class Carousel(Component):
 
     @interval.setter
     def interval(self, value: float):
-        self._interval = value
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+            raise ValueError(f"Carousel.interval 必须是大于 0 的秒数，收到 {value!r}")
+        converted = float(value)
+        if getattr(self, "_interval", None) == converted:
+            return
+        self._interval = converted
         if self._autoplay_timer_id is not None:
-            # 间隔变化时重启定时器
+            # 间隔变化时重启定时器；hover 暂停期间不重启（移出后再恢复）
             self._stop_autoplay()
-            self._start_autoplay()
+            if not getattr(self, "_hovered", False):
+                self._start_autoplay()
 
     _items: List[Component]
 
@@ -93,19 +100,22 @@ class Carousel(Component):
         return self._items
 
     def set_children(self, value: Optional[List[Component]]):
-        """替换轮播项（保留箭头等内部子组件）。"""
-        for item in self._items:
-            if item in self._children:
-                self._children.remove(item)
-        self._items = value or []
-        for item in self._items:
-            item.parent = self
-            self._children.append(item)
+        """替换轮播项（保留箭头等内部子组件；旧项走树卸载语义）。"""
+        old_items = list(self._items)
+        new_items = list(value or [])
+        for item in old_items:
+            if item not in new_items and item in self._children:
+                self.remove_child(item)
+        self._items = new_items
+        for item in new_items:
+            if item not in self._children:
+                self.add_child(item)
         if self._items:
             self._current_index = min(self._current_index, len(self._items) - 1)
         else:
             self._current_index = 0
         self.request_layout()
+        self.request_repaint()
 
     def __init__(
         self,
@@ -197,6 +207,14 @@ class Carousel(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        if self.disabled:
+            # 禁用后不显示可点击箭头 / 指示点手型
+            if self._hovered_arrow is not None or self._hovered_indicator >= 0:
+                self._hovered_arrow = None
+                self._hovered_indicator = -1
+                self.set_cursor(CursorType.ARROW)
+                self.request_repaint()
+            return
         if not self._hovered:
             self._hovered = True
             if self._autoplay_timer_id is not None:
@@ -207,7 +225,7 @@ class Carousel(Component):
         self._hovered_arrow = None
 
         if self.arrows and self._items:
-            arrow_size = 30
+            arrow_size = float(carousel_metrics()["arrow_size"])
             if local_x < arrow_size and abs(local_y - self.height / 2) < arrow_size:
                 self._hovered_arrow = "left"
             elif local_x > self.width - arrow_size and abs(local_y - self.height / 2) < arrow_size:
@@ -217,10 +235,11 @@ class Carousel(Component):
         self._hovered_indicator = -1
 
         if self.dots and self._items:
-            indicator_y = self.height - 16
+            metrics = carousel_metrics()
+            indicator_y = self.height - float(metrics["indicator_offset"])
             n = len(self._items)
-            dot_size_active = 10
-            gap = 8
+            dot_size_active = float(metrics["dot_size_active"])
+            gap = float(metrics["dot_gap"])
             total_w = n * dot_size_active + (n - 1) * gap
             start_x = (self.width - total_w) / 2
             for i in range(n):
@@ -245,7 +264,7 @@ class Carousel(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, "mouse") or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
 
         if self._hovered_arrow == "left":
@@ -336,10 +355,11 @@ class Carousel(Component):
     def _render_indicators(self, context: IGraphicsContext):
         n = len(self._items)
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
-        indicator_y = self.height - 16
-        dot_size_active = 10
-        dot_size_inactive = 6
-        gap = 8
+        metrics = carousel_metrics()
+        indicator_y = self.height - float(metrics["indicator_offset"])
+        dot_size_active = float(metrics["dot_size_active"])
+        dot_size_inactive = float(metrics["dot_size_inactive"])
+        gap = float(metrics["dot_gap"])
         total_w = n * dot_size_active + (n - 1) * gap
         start_x = (self.width - total_w) / 2
 

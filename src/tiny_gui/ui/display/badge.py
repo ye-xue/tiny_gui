@@ -3,7 +3,7 @@ Badge 徽标组件
 出现在图标或文字右上角的徽标数字
 """
 
-from typing import Optional, Tuple, Union
+from typing import Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
@@ -34,8 +34,8 @@ class Badge(Component):
     # ── 声明式属性（reactive_attr）──
     dot = reactive_attr(default=False, invalidates="repaint")
     hidden = reactive_attr(default=False, invalidates="repaint")
-    status_text = reactive_attr(default="", invalidates="layout")
     _status: Optional[BadgeStatus]
+    _status_text: str
 
     # count/overflow_count 保留手写 property：count 仅接受数值，overflow_count 为正整数
     _count: int
@@ -114,6 +114,9 @@ class Badge(Component):
         self._count = 0
         self._overflow_count = 99
         self._status = None
+        # 手写 property 的存储字段必须先于首次赋值初始化（setter 会读取）
+        self._child = None
+        self._status_text = ""
         self.color = color
         self.font_size = font_size
         self.count = count
@@ -122,11 +125,37 @@ class Badge(Component):
         self.hidden = hidden
         self.status = self.convert_enum(status, BadgeStatus) if status is not None else None
         self.status_text = text
-        self._child = child
+        self.child = child
 
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+    @property
+    def child(self) -> Optional[Component]:
+        """被包裹的子组件（运行期可替换 / 置 None，走组件树挂载卸载）。"""
+        return self._child
+
+    @child.setter
+    def child(self, value: Optional[Component]):
+        if self._child is value:
+            return
+        old = self._child
+        if old is not None and old in self._children:
+            self.remove_child(old)
+        self._child = value
+        if value is not None and value not in self._children:
+            self.add_child(value)
+        self.request_layout()
+
+    @property
+    def status_text(self) -> str:
+        """状态点文本（status 模式下显示）。"""
+        return self._status_text
+
+    @status_text.setter
+    def status_text(self, value: Optional[str]):
+        text = "" if value is None else str(value)
+        if self._status_text == text:
+            return
+        self._status_text = text
+        self.request_layout()
 
     @property
     def effective_color(self) -> Color:
@@ -148,7 +177,7 @@ class Badge(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
-            return self._child.get_preferred_size()
+            return cast(Tuple[float, float], self._child.get_preferred_size())
         if self._status is not None:
             font_size = self.effective_font_size
             text_w = len(self.status_text) * font_size * 0.7 if self.status_text else 0
@@ -220,7 +249,8 @@ class Badge(Component):
             BadgeStatus.WARNING: t.warning,
         }.get(self._status, t.text_quaternary)
         font_size = self.effective_font_size
-        dot_size = 6.0
+        dot_size = float(badge_metrics()["dot_size"])
+        gap = float(theme_manager.current_theme.spacing_xs)
         cy = self.height / 2
         context.draw_rectangle(
             Rect(0, cy - dot_size / 2, dot_size, dot_size), fill_color=color, radius=dot_size / 2
@@ -230,7 +260,7 @@ class Badge(Component):
             _, text_h = context.measure_text(self.status_text, font)
             context.draw_text(
                 self.status_text,
-                Rect(dot_size + 6, (self.height - text_h) / 2, self.width - dot_size - 6, text_h),
+                Rect(dot_size + gap, (self.height - text_h) / 2, self.width - dot_size - gap, text_h),
                 font,
                 t.text,
             )

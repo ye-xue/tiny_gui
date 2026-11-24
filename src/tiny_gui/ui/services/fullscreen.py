@@ -57,8 +57,10 @@ class FullscreenService(OverlayService):
         from ..feedback.fullscreen import Fullscreen
 
         view: Optional["Fullscreen"] = self._view
-        if view is not None and getattr(view, "_overlay_disposed", False):
-            # owner 卸载级联销毁后，服务需重新创建实例
+        if view is not None and (
+            getattr(view, "_overlay_disposed", False) or not self._view_is_alive(view)
+        ):
+            # owner 卸载级联销毁 / 宿主终态清理后，服务需重新创建实例
             self._view = None
             view = None
         if view is None:
@@ -70,15 +72,15 @@ class FullscreenService(OverlayService):
             )
             self._view = view
             self.adopt(view, layer=self.default_layer, owner=owner)
+            self._host().move_to_front(view)
             return view
 
-        if child is not None and child is not view._child:
-            old_child = view._child
-            if old_child is not None:
-                view.remove_child(old_child)
-            view._child = child
-            view.add_child(child)
+        if child is not None and child is not view.child:
+            # 走 child property：旧子树卸载、新子树挂载
+            view.child = child
         view.enter()
+        # 复用再次激活也必须置顶：否则会被之后显示的浮层盖住
+        self._host().move_to_front(view)
         return view
 
     def exit(self) -> None:

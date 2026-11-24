@@ -62,6 +62,19 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "cell_radius",
         "scrollbar_width",
     ),
+    "chart": (
+        "title_height",
+        "subtitle_height",
+        "legend_height",
+        "x_axis_height",
+        "y_label_gap",
+        "axis_top_margin",
+        "char_width",
+        "paint_margin",
+    ),
+    "card": ("padding", "header_padding"),
+    "timeline": ("dot_radius", "left_margin", "content_gap", "item_gap", "line_width"),
+    "steps": ("step_height", "circle_radius", "step_width", "preferred_height", "circle_gap"),
     "checkbox": ("box_size", "font_size"),
     "radio": ("dot_size", "font_size"),
     "switch": ("width", "height", "thumb_size", "font_size"),
@@ -71,9 +84,21 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "avatar": ("size",),
     "pagination": ("btn_size", "font_size"),
     "tabs": ("tab_height", "indicator_height", "font_size", "gap", "card_gap", "card_padding_x"),
-    "menu": ("item_height",),
+    "menu": ("item_height", "item_pad_x"),
     "context_menu": ("item_height", "padding_x", "min_width"),
     "tree": ("indent",),
+    "scrollbar": ("size", "min_thumb_size"),
+    "loading": ("spinner_size", "gap"),
+    "carousel": ("arrow_size", "dot_size_active", "dot_size_inactive", "dot_gap", "indicator_offset"),
+    "empty": ("icon_size",),
+    "collapse": (
+        "extra_gap",
+        "arrow_reserve",
+        "arrow_reserve_no_arrow",
+        "arrow_size",
+        "text_pad_x",
+        "arrow_right_margin",
+    ),
     "badge": ("dot_size",),
     "transfer": ("header_height", "item_height"),
     "modal": ("width",),
@@ -232,6 +257,11 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "ContextMenu": "context_menu",
     "Tree": "tree",
     "Badge": "badge",
+    "Scrollbar": "scrollbar",
+    "Loading": "loading",
+    "Carousel": "carousel",
+    "Empty": "empty",
+    "Collapse": "collapse",
     "Transfer": "transfer",
     "Modal": "modal",
     "Drawer": "drawer",
@@ -306,6 +336,37 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {**control[large], "height": _TAG_HEIGHTS[large], "close_size": _TAG_CLOSE_SIZE},
         },
         "alert": {medium: dict(_ALERT_PADDING)},
+        "chart": {
+            medium: {
+                "title_height": 22,
+                "subtitle_height": 16,
+                "legend_height": 20,
+                "x_axis_height": 20,
+                "y_label_gap": 5,
+                "axis_top_margin": 5,
+                "char_width": 7,
+                "paint_margin": 4,
+            }
+        },
+        "card": {medium: {"padding": theme.spacing_md, "header_padding": theme.spacing_md}},
+        "timeline": {
+            medium: {
+                "dot_radius": 6,
+                "left_margin": 20,
+                "content_gap": 12,
+                "item_gap": 8,
+                "line_width": 2,
+            }
+        },
+        "steps": {
+            medium: {
+                "step_height": 80,
+                "circle_radius": 14,
+                "step_width": 160,
+                "preferred_height": 60,
+                "circle_gap": 4,
+            }
+        },
         "select": {
             small: {**control[small], "item_height": _OPTION_HEIGHT[small]},
             medium: {**control[medium], "item_height": _OPTION_HEIGHT[medium]},
@@ -396,7 +457,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 **_TABS_SPACING,
             },
         },
-        "menu": {medium: {"item_height": _MENU_ITEM_HEIGHT}},
+        "menu": {medium: {"item_height": _MENU_ITEM_HEIGHT, "item_pad_x": 12}},
         "context_menu": {
             medium: {
                 "item_height": _CONTEXT_MENU_ITEM_HEIGHT,
@@ -405,6 +466,28 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "tree": {medium: {"indent": _TREE_INDENT}},
+        "scrollbar": {medium: {"size": 8, "min_thumb_size": 20}},
+        "loading": {medium: {"spinner_size": 32, "gap": 8}},
+        "carousel": {
+            medium: {
+                "arrow_size": 30,
+                "dot_size_active": 10,
+                "dot_size_inactive": 6,
+                "dot_gap": 8,
+                "indicator_offset": 16,
+            }
+        },
+        "empty": {medium: {"icon_size": 48}},
+        "collapse": {
+            medium: {
+                "extra_gap": 8,
+                "arrow_reserve": 40,
+                "arrow_reserve_no_arrow": 20,
+                "arrow_size": 12,
+                "text_pad_x": 16,
+                "arrow_right_margin": 20,
+            }
+        },
         "badge": {medium: {"dot_size": _BADGE_DOT_SIZE}},
         "transfer": {
             medium: {
@@ -714,6 +797,29 @@ def alert_metrics() -> Dict[str, int]:
     return _table("alert", "Alert")[_MEDIUM]
 
 
+def chart_metrics() -> Dict[str, int]:
+    """Chart 绘制常量：标题 / 副标题 / 图例高度、轴标签区、字符估算宽度与
+    绘制边界余量（无 size 档位）。"""
+    return _table("chart", "Chart")[_MEDIUM]
+
+
+def card_metrics() -> Dict[str, int]:
+    """Card 默认内边距：``padding`` / ``header_padding``（无 size 档位）。"""
+    return _table("card", "Card")[_MEDIUM]
+
+
+def timeline_metrics() -> Dict[str, int]:
+    """Timeline 默认：``dot_radius`` / ``left_margin`` / ``content_gap`` /
+    ``item_gap`` / ``line_width``（无 size 档位）。"""
+    return _table("timeline", "Timeline")[_MEDIUM]
+
+
+def steps_metrics() -> Dict[str, int]:
+    """Steps 默认：``step_height`` / ``circle_radius`` / ``step_width`` /
+    ``preferred_height`` / ``circle_gap``（无 size 档位）。"""
+    return _table("steps", "Steps")[_MEDIUM]
+
+
 def select_metrics(size: ComponentSize) -> Dict[str, int]:
     """Select 三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` / ``item_height``。"""
     return _table("select", "Select")[size]
@@ -801,6 +907,31 @@ def tree_metrics() -> Dict[str, int]:
 def badge_metrics() -> Dict[str, int]:
     """Badge 默认：``dot_size``（无 size 档位）。"""
     return _table("badge", "Badge")[_MEDIUM]
+
+
+def scrollbar_metrics() -> Dict[str, int]:
+    """Scrollbar 默认：``size``（轨道粗细）/ ``min_thumb_size``（无 size 档位）。"""
+    return _table("scrollbar", "Scrollbar")[_MEDIUM]
+
+
+def loading_metrics() -> Dict[str, int]:
+    """全窗 Loading 默认：``spinner_size`` / ``gap``（无 size 档位）。"""
+    return _table("loading", "Loading")[_MEDIUM]
+
+
+def carousel_metrics() -> Dict[str, int]:
+    """Carousel 默认：箭头 / 指示点几何（无 size 档位）。"""
+    return _table("carousel", "Carousel")[_MEDIUM]
+
+
+def empty_metrics() -> Dict[str, int]:
+    """Empty 默认：``icon_size``（无 size 档位）。"""
+    return _table("empty", "Empty")[_MEDIUM]
+
+
+def collapse_metrics() -> Dict[str, int]:
+    """Collapse 默认：表头文字 / 箭头预留与间距（无 size 档位）。"""
+    return _table("collapse", "Collapse")[_MEDIUM]
 
 
 def transfer_metrics() -> Dict[str, int]:
@@ -901,8 +1032,14 @@ __all__ = [
     "text_metrics",
     "tag_metrics",
     "alert_metrics",
+    "chart_metrics",
+    "card_metrics",
+    "timeline_metrics",
+    "steps_metrics",
     "select_metrics",
     "picker_metrics",
+    "date_panel_metrics",
+    "time_panel_metrics",
     "checkbox_metrics",
     "radio_metrics",
     "switch_metrics",
@@ -915,6 +1052,11 @@ __all__ = [
     "menu_metrics",
     "tree_metrics",
     "badge_metrics",
+    "scrollbar_metrics",
+    "loading_metrics",
+    "carousel_metrics",
+    "empty_metrics",
+    "collapse_metrics",
     "transfer_metrics",
     "modal_metrics",
     "drawer_metrics",
