@@ -1452,3 +1452,38 @@ class TestFinalSweep:
         assert console_metrics()["padding_x"] == 6
         assert button_metrics()["icon_gap"] == 4
 
+# ==================== P2：最后一批 ====================
+
+
+class TestLastBatch:
+    def test_modal_child_replacement(self):
+        from tiny_gui.ui import ModalMask, Text
+
+        modal = ModalMask(child=Text("old"))
+        old = modal.child
+        new = Text("new")
+        modal.child = new
+        assert modal.child is new
+        assert new.parent is modal
+        assert old.parent is None
+
+    def test_drawer_child_replacement(self):
+        from tiny_gui.ui import Drawer, Text
+
+        drawer = Drawer(child=Text("old"))
+        old = drawer.child
+        new = Text("new")
+        drawer.child = new
+        assert drawer.child is new
+        assert old.parent is None
+
+    def test_cascader_tag_overflow_hides_unplaced(self):
+        from tiny_gui.ui import Cascader, CascaderOption
+
+        options = [CascaderOption(value=str(i), label=f"很长的选项{i}") for i in range(8)]
+        cascader = Cascader(options=options, multiple=True, value=[[str(i)] for i in range(8)])
+        cascader.layout(BoxConstraints.tight(140, 32))
+        hidden = sum(1 for tag in cascader._tag_widgets if not tag.visible)
+        assert hidden > 0
+        assert cascader._hidden_tags == hidden
+
