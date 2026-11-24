@@ -1333,3 +1333,122 @@ class TestNavLayoutTails:
         menu = ContextMenu(items=[MenuItem(key="a", label="A")])
         assert menu.menu_item_pad_x() == float(context_menu_metrics()["padding_x"])
 
+# ==================== P2：全量收尾批次 ====================
+
+
+class TestFinalSweep:
+    def test_tree_empty_hit_subtracts_search_offset(self):
+        from tiny_gui.ui import Tree
+
+        tree = Tree(tree_data=[])
+        tree._search_height = 30
+        empty_hit = tree.find_component_at(10, 40)
+        assert empty_hit is not tree
+
+    def test_effects_disabled_blocks_child_hit(self):
+        from tiny_gui.ui import Text
+        from tiny_gui.ui.effects import Border
+
+        effect = Border(child=Text("x"), color="primary")
+        effect.layout(BoxConstraints.loose(100, 100))
+        effect.set_bounds_internal(0, 0, effect.width, effect.height)
+        child = effect.child
+        assert effect.find_component_at(1, 1) is child
+        effect.disabled = True
+        assert effect.find_component_at(1, 1) is effect
+
+    def test_popover_width_property(self):
+        from tiny_gui.ui import Popover, Text
+
+        popover = Popover(content="c", child=Text("t"), width=240)
+        assert popover.popover_width == 240
+        popover.popover_width = 300
+        assert popover.popover_width == 300
+        with pytest.raises(ValueError):
+            popover.popover_width = 0
+
+    def test_router_view_unbinds_on_unmount(self):
+        from tiny_gui.core.router import Router
+        from tiny_gui.ui.router_view import RouterView
+
+        router = Router()
+        view = RouterView()
+        view.get_router = lambda: router
+        view.mount()
+        assert view._on_router_navigate in router._on_navigate_callbacks
+        view.unmount()
+        assert view._on_router_navigate not in router._on_navigate_callbacks
+
+    def test_disabled_component_not_focusable(self, headless_runner):
+        from tiny_gui.ui import Input, Window
+
+        field = Input(disabled=True)
+        win = Window(title="t", width=300, height=100, child=field)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        win.focus_manager.request_focus(field)
+        assert win.focus_manager.get_focused() is not field
+
+    def test_input_max_length_replaces_selection(self):
+        from tiny_gui.ui import Input
+
+        field = Input(value="abc", max_length=3)
+        field._text_model.selection_start = 0
+        field._text_model.selection_end = 3
+        field._text_model.cursor_pos = 3
+        field._insert_text("x")
+        assert field.value == "x"
+
+    def test_input_zero_length_selection_not_selection(self):
+        from tiny_gui.ui import Input
+
+        field = Input(value="abc")
+        field._text_model.selection_start = 2
+        field._text_model.selection_end = 2
+        assert field.has_selection() is False
+
+    def test_grid_view_runtime_item_extent_creates_scrollbar(self):
+        from tiny_gui.ui import GridView, Text
+
+        grid = GridView(children=[Text(str(i)) for i in range(30)], columns=2)
+        assert grid.scrollbar is None
+        grid.item_extent = 24
+        assert grid.scrollbar is not None
+        grid.item_extent = None
+        assert grid.scrollbar is None
+
+    def test_transfer_target_keys_shrink_clamps_scroll(self):
+        from tiny_gui.ui import Transfer, TransferItem
+
+        items = [TransferItem(key=str(i), title=str(i)) for i in range(30)]
+        transfer = Transfer(data_source=items, target_keys=[str(i) for i in range(30)])
+        transfer._scroll_offset_right = 500
+        transfer.target_keys = []
+        assert transfer._scroll_offset_right == 0
+
+    def test_console_culls_offscreen_lines(self, headless_runner):
+        from tiny_gui.ui import Console, Window
+
+        console = Console()
+        win = Window(title="t", width=300, height=120, child=console)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        for i in range(100):
+            console.write(f"L{i}")
+        ctx = runner.pump_frame()
+        texts = ctx.texts()
+        assert "L99" in texts
+        assert "L0" not in texts
+
+    def test_upload_accept_property_and_metrics(self):
+        from tiny_gui.ui import Upload
+        from tiny_gui.ui._metrics import button_metrics, console_metrics, upload_metrics
+
+        upload = Upload()
+        assert upload.accept == []
+        upload.accept = ".png,.jpg"
+        assert ".png" in upload.accept
+        assert upload_metrics()["drop_height"] == 84
+        assert console_metrics()["padding_x"] == 6
+        assert button_metrics()["icon_gap"] == 4
+

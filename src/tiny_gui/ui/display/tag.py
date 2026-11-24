@@ -271,6 +271,11 @@ class Tag(Component):
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
         text_width = estimate_text_width(self.text, font_size)
+        # 有绘制上下文时用实测宽度（render 用 measure_text，估算宽字会压住关闭图标）
+        with self.measure_context() as context:
+            if context is not None and self.text:
+                measured, _ = context.measure_text(self.text, Font(size=font_size, weight=400))
+                text_width = float(measured)
         w = text_width + padding_x * 2
         if self.closable:
             w += self.effective_close_size + theme_manager.current_theme.spacing_xxs

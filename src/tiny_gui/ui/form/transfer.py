@@ -79,6 +79,9 @@ class Transfer(Component):
     @target_keys.setter
     def target_keys(self, val: List[str]):
         self._value = list(val) if val else []
+        # 列表变短后旧偏移可能超过新滚动上限：立即钳制，避免首项被跳过 / 底部留白
+        self._clamp_scroll_left()
+        self._clamp_scroll_right()
         self.request_repaint()
 
     @property
@@ -88,6 +91,8 @@ class Transfer(Component):
     @data_source.setter
     def data_source(self, val: List[TransferItem]):
         self._data = val or []
+        self._clamp_scroll_left()
+        self._clamp_scroll_right()
         self.request_layout()
 
     @property
@@ -148,7 +153,8 @@ class Transfer(Component):
         return [item for item in self._data if item.key in self._value]
 
     def _panel_list_height(self) -> float:
-        return self.height - self._header_height
+        # 未布局前 height=0：钳到 0，避免 0 - 负数 得出虚假滚动上限
+        return max(0.0, self.height - self._header_height)
 
     def _panel_geometry(self) -> _PanelGeometry:
         """统一几何：面板宽度 / 表头 / 行高 / 列表高度 / 间距 / 滚动条宽度。"""
@@ -174,6 +180,8 @@ class Transfer(Component):
         return max(0, self._get_right_content_height() - self._panel_list_height())
 
     def _clamp_scroll_left(self):
+        if not hasattr(self, "_scroll_offset_left") or not hasattr(self, "_value"):
+            return
         max_scroll = self._get_left_max_scroll()
         if self._scroll_offset_left < 0:
             self._scroll_offset_left = 0
@@ -181,6 +189,8 @@ class Transfer(Component):
             self._scroll_offset_left = max_scroll
 
     def _clamp_scroll_right(self):
+        if not hasattr(self, "_scroll_offset_right") or not hasattr(self, "_value"):
+            return
         max_scroll = self._get_right_max_scroll()
         if self._scroll_offset_right < 0:
             self._scroll_offset_right = 0
@@ -310,8 +320,18 @@ class Transfer(Component):
     def _start_scrollbar_drag(self, side, local_y):
         self._scrollbar_dragging = side
         self._scrollbar_drag_start = local_y
+        # 拖拽期间捕获鼠标：移出组件仍能收到 MOVE / UP，避免拖拽中断
+        window = self.get_root_window()
+        focus_manager = window.focus_manager if window else None
+        if focus_manager is not None:
+            focus_manager.request_mouse_capture(self)
 
     def _handle_mouse_up(self, event):
+        if self._scrollbar_dragging is not None:
+            window = self.get_root_window()
+            focus_manager = window.focus_manager if window else None
+            if focus_manager is not None:
+                focus_manager.release_mouse_capture(self)
         self._scrollbar_dragging = None
 
     def _handle_mouse_wheel(self, event):

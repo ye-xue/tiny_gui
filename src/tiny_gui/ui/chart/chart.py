@@ -1010,7 +1010,13 @@ class Chart(Component):
             draw_cy = cy + offset * math.sin(mid_rad)
             path = context.create_path()
             path.move_to(draw_cx, draw_cy)
-            path.arc_to(Rect(draw_cx - radius, draw_cy - radius, radius * 2, radius * 2), start_angle, sweep)
+            arc_rect = Rect(draw_cx - radius, draw_cy - radius, radius * 2, radius * 2)
+            if sweep >= 359.999:
+                # 单扇形满圆：AddArc 起终点重合在 D2D 被判退化，拆两段半圆
+                path.arc_to(arc_rect, 0.0, 180.0)
+                path.arc_to(arc_rect, 180.0, 180.0)
+            else:
+                path.arc_to(arc_rect, start_angle, sweep)
             path.close()
             context.draw_path(path, fill_color=slice_color)
             if self.show_labels or self.show_percent:

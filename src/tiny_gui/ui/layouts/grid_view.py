@@ -2,7 +2,7 @@
 GridView 网格布局组件（Flutter GridView）
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, List, Optional, Tuple, Union
 
 from ...core.events import EventType, MouseInputEvent
 from ...platform.rendering import IGraphicsContext
@@ -10,6 +10,9 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CrossAxisAlignment, MainAxisAlignment, ScrollbarMode, ScrollPhysics
 from ._align import align_offset
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .scrollbar import Scrollbar
 from ._virtual_scroll_container import fixed_extent_content_size, fixed_extent_visible_range
 
 _GRID_MAIN_ALIGNMENTS = {
@@ -33,6 +36,7 @@ class GridView(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
+    scrollbar: Optional["Scrollbar"]
     max_cross_axis_extent: Optional[int] = reactive_attr(default=None, invalidates="layout")
     cross_axis_align = reactive_attr(default=CrossAxisAlignment.START, invalidates="layout", enum=CrossAxisAlignment)
     spacing = reactive_attr(default=10, invalidates="layout")
@@ -108,13 +112,8 @@ class GridView(Component):
         self.overscan_count = overscan_count
         self.shrink_wrap = shrink_wrap
 
-        if self._item_extent is not None and self._scrollbar_mode != ScrollbarMode.NEVER:
-            from .scrollbar import Scrollbar
-
-            self.scrollbar = Scrollbar(
-                orientation="vertical", mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
-            )
-            self.add_child(self.scrollbar)
+        # 滚动条按需创建：item_extent / scrollbar_mode 运行期切换后同步
+        self._sync_scrollbar()
 
         if children:
             for c in children:
@@ -122,8 +121,27 @@ class GridView(Component):
         if child is not None:
             self.add_child(child)
 
-        if self._item_extent is not None:
-            self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+        # 滚轮监听常驻：非虚拟模式 max_scroll=0 时 handler 内部自然无操作
+        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+
+    def _sync_scrollbar(self) -> None:
+        """按 item_extent / scrollbar_mode 创建或销毁垂直滚动条（幂等）。"""
+        if not hasattr(self, "_scrollbar_mode"):
+            # 构造期 item_extent 先于 scrollbar_mode：由构造函数末尾统一创建
+            return
+        want = self._item_extent is not None and self._scrollbar_mode != ScrollbarMode.NEVER
+        if want and self.scrollbar is None:
+            from .scrollbar import Scrollbar
+
+            self.scrollbar = Scrollbar(
+                orientation="vertical", mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
+            )
+            self.add_child(self.scrollbar)
+            self.request_layout()
+        elif not want and self.scrollbar is not None:
+            self.remove_child(self.scrollbar)
+            self.scrollbar = None
+            self.request_layout()
 
     @property
     def columns(self) -> int:
@@ -168,6 +186,7 @@ class GridView(Component):
         self._item_extent = value
         self._virtual_laid_out.clear()
         self._virtual_ready = False
+        self._sync_scrollbar()
         self.request_layout()
 
     @property
@@ -182,6 +201,7 @@ class GridView(Component):
         self._scrollbar_mode = mode
         if self.scrollbar is not None:
             self.scrollbar.mode = mode
+        self._sync_scrollbar()
         self.request_layout()
 
     @property

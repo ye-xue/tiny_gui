@@ -195,16 +195,15 @@ class Badge(Component):
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-            self.width = child_w
-            self.height = child_h
+            # 包装器尺寸跟随子组件，但出口仍统一受父约束钳制
+            self.width, self.height = constraints.constrain(child_w, child_h)
         else:
             if self._status is not None:
                 self.width, self.height = self.get_preferred_size()
                 self.width, self.height = constraints.constrain(self.width, self.height)
             else:
-                side = self.effective_font_size + 8
-                self.width = side
-                self.height = side
+                side = float(self.effective_font_size + 8)
+                self.width, self.height = constraints.constrain(side, side)
         return (self.width, self.height)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:

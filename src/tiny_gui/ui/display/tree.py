@@ -799,7 +799,8 @@ class Tree(Component):
                 return result
 
         if self._empty is not None and self._empty.visible:
-            result = self._empty.find_component_at(x, y)
+            # empty 子树位于搜索栏下方（offset_y = search_h）：命中需先换算局部坐标
+            result = self._empty.find_component_at(x, y - self._search_height)
             return result if result is not None else self
 
         return self

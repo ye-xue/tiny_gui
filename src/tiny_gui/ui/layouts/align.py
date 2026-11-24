@@ -138,7 +138,10 @@ class Align(Component):
 
     @alignment.setter
     def alignment(self, value: Union[Alignment, ContainerAlignment, str]):
-        self._alignment_obj = self._resolve_alignment(value)
+        resolved = self._resolve_alignment(value)
+        if getattr(self, "_alignment_obj", None) == resolved:
+            return
+        self._alignment_obj = resolved
         self.request_layout()
 
     def get_preferred_size(self) -> Tuple[float, float]:

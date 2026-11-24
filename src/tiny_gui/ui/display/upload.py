@@ -18,6 +18,8 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import upload_metrics
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 
 __all__ = ["Upload", "UploadFile"]
@@ -58,9 +60,35 @@ class Upload(Component):
         upload.set_progress(upload.file_list[0], 50)
     """
 
-    _DROP_HEIGHT = 84
-    _ROW_HEIGHT = 28
-    _PAD = 8
+
+    # ── 声明式属性（reactive_attr）──
+    before_upload: Optional[Callable[[UploadFile], Optional[bool]]] = reactive_attr(
+        default=None, invalidates=None
+    )
+    max_count: Optional[int] = reactive_attr(default=None, invalidates=None)
+    show_upload_list = reactive_attr(default=True, invalidates="layout")
+    max_size: Optional[int] = reactive_attr(default=None, invalidates=None)
+    multiple = reactive_attr(default=True, invalidates=None)
+    on_change: Optional[Callable[[List[UploadFile]], None]] = reactive_attr(
+        default=None, invalidates=None
+    )
+    on_reject: Optional[Callable[[str, str], None]] = reactive_attr(default=None, invalidates=None)
+    button_text = reactive_attr(default="点击或拖拽文件到此区域", invalidates="layout")
+
+    # accept 保留手写 property：setter 需归一化扩展名 / MIME 列表
+    _accept: List[str]
+
+    @property
+    def accept(self) -> List[str]:
+        return list(self._accept)
+
+    @accept.setter
+    def accept(self, value: Optional[Union[str, Sequence[str]]]):
+        normalized = _normalize_accept(value)
+        if getattr(self, "_accept", None) == normalized:
+            return
+        self._accept = normalized
+        self.request_repaint()
 
     def __init__(
         self,
@@ -75,6 +103,7 @@ class Upload(Component):
         on_reject: Optional[Callable[[str, str], None]] = None,
         button_text: str = "点击或拖拽文件到此区域",
         key=None,
+        **kwargs,
     ):
         """
         Args:
@@ -89,8 +118,13 @@ class Upload(Component):
             on_reject: 校验失败回调 ``(path, reason)``（tiny_gui 扩展）
             button_text: 拖放区提示文本
         """
-        super().__init__(key=key)
+        super().__init__(key=key, **kwargs)
+        metrics = upload_metrics()
+        self._drop_height = int(metrics["drop_height"])
+        self._row_height = int(metrics["row_height"])
+        self._pad = int(metrics["pad"])
         self._files: List[UploadFile] = list(file_list or [])
+        self._accept: List[str] = []
         self.accept = _normalize_accept(accept)
         self.before_upload = before_upload
         self.max_count = max_count
@@ -305,7 +339,7 @@ class Upload(Component):
             self.remove_file(self._files[index])
             event.stop_propagation()
             return
-        if event.local_y < self._DROP_HEIGHT:
+        if event.local_y < self._drop_height:
             self._open_dialog()
             event.stop_propagation()
 
@@ -316,7 +350,7 @@ class Upload(Component):
         if index != self._remove_hovered:
             self._remove_hovered = index if index >= 0 else None
             self.request_repaint()
-        self.set_cursor(CursorType.HAND if (index >= 0 or event.local_y < self._DROP_HEIGHT) else CursorType.ARROW)
+        self.set_cursor(CursorType.HAND if (index >= 0 or event.local_y < self._drop_height) else CursorType.ARROW)
 
     def _handle_mouse_enter(self, event):
         self._hovered = True
@@ -331,9 +365,9 @@ class Upload(Component):
     # ==================== 布局 / 绘制 ====================
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        height = self._DROP_HEIGHT + self._PAD
+        height = self._drop_height + self._pad
         if self.show_upload_list and self._files:
-            height += len(self._files) * self._ROW_HEIGHT + self._PAD
+            height += len(self._files) * self._row_height + self._pad
         return (320.0, float(height))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -343,14 +377,14 @@ class Upload(Component):
         self._remove_rects = []
         if self.show_upload_list:
             for index in range(len(self._files)):
-                y = self._DROP_HEIGHT + self._PAD + index * self._ROW_HEIGHT
+                y = self._drop_height + self._pad + index * self._row_height
                 self._remove_rects.append((self.width - 22, y + 5, 16, 16))
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
         # 拖放区
-        drop_rect = Rect(0, 0, self.width, self._DROP_HEIGHT)
+        drop_rect = Rect(0, 0, self.width, self._drop_height)
         context.draw_rectangle(
             drop_rect,
             fill_color=t.fill_quaternary if self._hovered else t.bg_container,
@@ -364,7 +398,7 @@ class Upload(Component):
             self.button_text,
             Rect(
                 (self.width - self._measure(context, self.button_text, font)) / 2,
-                (self._DROP_HEIGHT - text_h) / 2,
+                (self._drop_height - text_h) / 2,
                 self.width,
                 text_h,
             ),
@@ -375,9 +409,9 @@ class Upload(Component):
         # 文件列表
         row_font = Font(size=t.font_size_sm, weight=400)
         for index, entry in enumerate(self._files if self.show_upload_list else []):
-            y = self._DROP_HEIGHT + self._PAD + index * self._ROW_HEIGHT
+            y = self._drop_height + self._pad + index * self._row_height
             context.draw_rectangle(
-                Rect(0, y, self.width, self._ROW_HEIGHT - 2), fill_color=t.fill_quaternary, radius=4
+                Rect(0, y, self.width, self._row_height - 2), fill_color=t.fill_quaternary, radius=4
             )
             name = self._truncate(context, entry.name, self.width - 160, row_font)
             context.draw_text(name, Rect(8, y + 5, self.width - 160, 18), row_font, t.text)

@@ -56,3 +56,9 @@ class _SingleChildEffectBase(Component):
         self.width, self.height = constraints.constrain(child_w, child_h)
         self._child.set_bounds_internal(0, 0, child_w, child_h)
         return (self.width, self.height)
+
+    def find_component_at(self, x: float, y: float):
+        # disabled 只禁交互：命中落在效果器自身，不再下传给子组件
+        if self.disabled:
+            return self if self.visible and self.contains_point(x, y) else None
+        return super().find_component_at(x, y)

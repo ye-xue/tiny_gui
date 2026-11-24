@@ -272,7 +272,7 @@ class TestUploadAcceptAndHooks:
             upload.add_files([path])
             ctx = runner.pump_frame()
             assert "hidden.txt" not in ctx.texts()
-            assert upload.get_preferred_size()[1] == upload._DROP_HEIGHT + upload._PAD
+            assert upload.get_preferred_size()[1] == upload._drop_height + upload._pad
         finally:
             runner.teardown()
 

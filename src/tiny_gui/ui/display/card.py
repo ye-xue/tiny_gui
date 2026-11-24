@@ -135,7 +135,10 @@ class Card(Component):
 
     @actions.setter
     def actions(self, value: Optional[List[Component]]):
-        self._actions = list(value or [])
+        new_actions = list(value or [])
+        if new_actions == self._actions:
+            return
+        self._actions = new_actions
         self._rebuild()
 
     @property

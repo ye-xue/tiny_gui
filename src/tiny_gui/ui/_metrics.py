@@ -91,6 +91,9 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "loading": ("spinner_size", "gap"),
     "carousel": ("arrow_size", "dot_size_active", "dot_size_inactive", "dot_gap", "indicator_offset"),
     "empty": ("icon_size",),
+    "upload": ("drop_height", "row_height", "pad"),
+    "console": ("padding_x", "padding_y", "line_spacing"),
+    "button": ("icon_gap", "loading_gap", "loading_icon_size"),
     "collapse": (
         "extra_gap",
         "arrow_reserve",
@@ -261,6 +264,8 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Loading": "loading",
     "Carousel": "carousel",
     "Empty": "empty",
+    "Upload": "upload",
+    "Console": "console",
     "Collapse": "collapse",
     "Transfer": "transfer",
     "Modal": "modal",
@@ -478,6 +483,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "empty": {medium: {"icon_size": 48}},
+        "upload": {medium: {"drop_height": 84, "row_height": 28, "pad": 8}},
+        "console": {medium: {"padding_x": 6, "padding_y": 4, "line_spacing": 2}},
+        "button": {medium: {"icon_gap": 4, "loading_gap": 6, "loading_icon_size": 12}},
         "collapse": {
             medium: {
                 "extra_gap": 8,
@@ -929,6 +937,21 @@ def empty_metrics() -> Dict[str, int]:
     return _table("empty", "Empty")[_MEDIUM]
 
 
+def upload_metrics() -> Dict[str, int]:
+    """Upload 默认：拖放区 / 文件行高度与内边距（无 size 档位）。"""
+    return _table("upload", "Upload")[_MEDIUM]
+
+
+def console_metrics() -> Dict[str, int]:
+    """Console 默认：内边距与行距（无 size 档位）。"""
+    return _table("console", "Console")[_MEDIUM]
+
+
+def button_metrics() -> Dict[str, int]:
+    """Button 默认：图标 / loading 间距与 loading 图标尺寸（无 size 档位）。"""
+    return _table("button", "Button")[_MEDIUM]
+
+
 def collapse_metrics() -> Dict[str, int]:
     """Collapse 默认：表头文字 / 箭头预留与间距（无 size 档位）。"""
     return _table("collapse", "Collapse")[_MEDIUM]
@@ -1056,6 +1079,9 @@ __all__ = [
     "loading_metrics",
     "carousel_metrics",
     "empty_metrics",
+    "upload_metrics",
+    "console_metrics",
+    "button_metrics",
     "collapse_metrics",
     "transfer_metrics",
     "modal_metrics",

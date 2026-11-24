@@ -12,7 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import button_colors
-from .._metrics import control_metrics
+from .._metrics import button_metrics, control_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -28,7 +28,6 @@ class Button(Component):
     _icon: Optional[Component]
     _href: Optional[str]
 
-    _ICON_GAP = 4
 
     @property
     def icon(self) -> Optional[Component]:
@@ -112,8 +111,6 @@ class Button(Component):
     _loading: bool
     _loading_icon: Optional[Component]
 
-    _LOADING_ICON_SIZE = 12
-    _LOADING_GAP = 6
 
     @property
     def loading(self) -> bool:
@@ -135,7 +132,7 @@ class Button(Component):
         if self._loading_icon is None:
             from ..feedback.loading import Spin
 
-            icon = Spin(size=self._LOADING_ICON_SIZE)
+            icon = Spin(size=self._loading_icon_size)
             self._loading_icon = icon
             self.add_child(icon)
         return self._loading_icon
@@ -315,6 +312,10 @@ class Button(Component):
             on_click: 点击回调函数（接收 Event）
         """
         super().__init__(on_click=on_click, **kwargs)
+        metrics = button_metrics()
+        self._icon_gap = int(metrics["icon_gap"])
+        self._loading_gap = int(metrics["loading_gap"])
+        self._loading_icon_size = int(metrics["loading_icon_size"])
 
         # 纯内部状态（无 property）
         self._pressed = False
@@ -423,9 +424,9 @@ class Button(Component):
 
         extra = 0
         if self._loading:
-            extra = self._LOADING_ICON_SIZE + self._LOADING_GAP
+            extra = self._loading_icon_size + self._loading_gap
         elif self._icon is not None:
-            extra = self._icon_size()[0] + self._ICON_GAP
+            extra = self._icon_size()[0] + self._icon_gap
         if self.shape is ButtonShape.CIRCLE:
             size = self.effective_height
             return (size, size)
@@ -482,7 +483,8 @@ class Button(Component):
         # ✅ 关键修复：按钮宽度取首选宽度和约束最小宽度的最大值
         # 但不超过约束最大宽度
         if self.shape is ButtonShape.CIRCLE:
-            final_width = min(pref_width, constraints.max_width)
+            # 圆形按钮仍需尊重父最小宽度（出口统一 constrain 语义）
+            final_width = max(constraints.min_width, min(pref_width, constraints.max_width))
         elif self.block and constraints.max_width != float("inf"):
             final_width = constraints.max_width
         else:
@@ -494,15 +496,15 @@ class Button(Component):
 
         if self._loading:
             icon = self._ensure_loading_icon()
-            icon_size = self._LOADING_ICON_SIZE
-            composite = icon_size + self._LOADING_GAP + self._text_size[0]
+            icon_size = self._loading_icon_size
+            composite = icon_size + self._loading_gap + self._text_size[0]
             icon_x = max(0.0, (self.width - composite) / 2)
             icon_y = (self.height - icon_size) / 2
             icon.layout(BoxConstraints.tight(icon_size, icon_size))
             icon.set_bounds_internal(icon_x, icon_y, icon_size, icon_size)
         elif self._icon is not None:
             icon_w, icon_h = self._icon_size()
-            composite = icon_w + self._ICON_GAP + self._text_size[0]
+            composite = icon_w + self._icon_gap + self._text_size[0]
             icon_x = max(0.0, (self.width - composite) / 2)
             icon_y = (self.height - icon_h) / 2
             self._icon.layout(BoxConstraints.tight(float(icon_w), float(icon_h)))
@@ -585,9 +587,9 @@ class Button(Component):
 
         # ✅ 绘制文本（居中；loading 指示器 / icon 与文本组成整体居中）
         if self._loading:
-            lead_w = self._LOADING_ICON_SIZE + self._LOADING_GAP
+            lead_w = self._loading_icon_size + self._loading_gap
         elif self._icon is not None:
-            lead_w = self._icon_size()[0] + self._ICON_GAP
+            lead_w = self._icon_size()[0] + self._icon_gap
         else:
             lead_w = 0
         content_width = text_width + lead_w

@@ -78,6 +78,15 @@ class RouterView(Component):
         super().on_mount()
         self._auto_bind_router()
 
+    def on_unmount(self):
+        """卸载时注销 router 回调，避免浮层/页面反复挂载后回调泄漏。"""
+        if self._auto_bound:
+            router = self.get_router()
+            if router is not None:
+                router.off_navigate(self._on_router_navigate)
+            self._auto_bound = False
+        super().on_unmount()
+
     # ---- router 获取 ----
 
     def get_router(self) -> Optional[Router]:
