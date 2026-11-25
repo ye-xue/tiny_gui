@@ -4,6 +4,9 @@
 > 审计对象：`src/tiny_gui/ui/**` 全部组件与相关基础设施
 > 审计依据：`AGENTS.md`（组件红线 12 条 + 架构契约）、`docs/CHECKLIST_component.md`（43 项清单）
 > 审计方式：静态代码审计（25 个子代理按域并行）+ 机械扫描（AST/正则）+ headless 行为复现 + 对抗性复核
+>
+> **处置记录：见 [§10](#十处置记录2026-11-25)。** 正文 §一–§九保留审计时点（`5020b76`）的原始结论；
+> 2026-11-25 的复核结果、补修批次与剩余工作见 §10.1–§10.3。
 
 ---
 
@@ -120,6 +123,9 @@ uv run pytest                          → 8193 passed, 23 skipped in 70.61s
 ## 五、P1 问题清单（24 条）
 
 > 状态图例：✅ = 已复现/对抗复核确认；🟡 = 已读码核对机制成立；⚠️ = 仅子代理静态结论，待复核；🔻 = 机制成立但建议降级 P2。
+>
+> **处置（2026-11-25）**：24 条组件 P1 + 1 条窗口 P1 全部闭环——#1–#14、#17、#19–#23 已修复并带回归；
+> #6 由 `_info_width()` 预留宽度修复；#24 复跑为误报；#15/#16/#18 按建议降级，已并入 §10.2 补修批次。
 
 | # | 组件 | 位置 | 问题 | 规则 | 状态 |
 |:--|:---|:---|:---|:---|:---:|
@@ -270,41 +276,27 @@ P3：`_AnimatedOverlayBase(open=True)` kwargs 期访问未创建的 `_anim_ctrl`
 
 ---
 
-## 八、修复建议与优先级
+## 八、修复进度与剩余工作（2026-11-25 更新）
 
-### Phase 1（P1，建议 3–4 人日 + 回归测试）
+> 原 Phase 1–3 建议已按批次执行完毕，本节改为进度表；逐条处置见 §10。
 
-| 顺序 | 修复项 | 说明 |
-|:--|:---|:---|
-| 1 | Table 汇总行 `_summary_height` 回退 | 在 `row_height` 解析后取值（`table.py:207/343`），补"summary 无 height + 默认 row_height"测试 |
-| 2 | Collapse 内容纳入组件树 | 走 `add_child`/`_mount_child` 并在 `_children` 中布局绘制命中；至少补 `find_component_at` 下探 |
-| 3 | Cascader 双 `add_child` / 搜索列缺失 | 删重复行，搜索列 `add_child`，补搜索点击测试 |
-| 4 | Input addon / Table 子组件命中 | `find_component_at` 复用基类逆序遍历，覆盖 custom_render/expand/addon |
-| 5 | Table 行命中 body 下界 | 复用 `_body_clip` 的上下界做区域守卫 |
-| 6 | Progress / _LoadingBase 可见性协议 | `is_animation_active` 不再混入 `visible`（交给 `is_animation_paused`），或在 visible setter 中重新注册 |
-| 7 | Row/Column spacing 对齐 | 内容宽度计入 `spacing×(n-1)`；同步修正 2 个固化错误断言的测试 |
-| 8 | Tag disabled | 所有交互入口判 `enabled`（或重写 `_is_interaction_blocked`） |
-| 9 | Switch remount | unmount 置 `_cleanup_fn=None`，补 unmount→mount 测试 |
-| 10 | 其余待复核 P1 | Tooltip 脏组归因、RouterView/LayoutBuilder 作用域、Pagination 宽度、Modal ESC 守卫、FormList reset —— 先补最小复现再改 |
-| 11 | 窗口帧循环恢复 | WINDOW_RESIZE 分支补 _resume_frame_loop()（幂等）；补最小化→恢复后动画续播用例 |
+### 8.1 已完成批次
 
-### Phase 2（P2，建议 2–3 周，按主题分批）
+| 批次 | 提交 | 范围 | 验证 |
+|:---|:---|:---|:---|
+| P1 + P2/P3 主体 | `1f3cef0` | 布局 / 命中 / 生命周期 / 浮层 / Table 专项；disabled、`paint_bounds`、property 与 setter 守卫、child 语义、服务生命周期、metrics 收口、文档一致性、死代码与枚举清理 | 33 条 P1 回归 + P2 回归；ruff 0 / mypy 257 文件 0 / pytest 8316 passed |
+| P2 长尾 | `b0b53a2` | focus_manager、metrics、Chart、Badge、Button、Upload、GridView、RouterView 等 | `tests/ui/test_audit_p2_regressions.py` 新增用例 |
+| P2 末批 | `9e4bafc` | Cascader、Modal、Drawer、焦点、预览 | 同上 |
+| 审计归档 | `df8f6ef` | 本报告 + `AUDIT_component_2026-11-23_findings.json` | — |
 
-1. **属性契约**：为 118 类缺失参数补 property（优先 39 个 `child`）、setter 相等守卫、运行期失效（`scrollbar_mode`/`item_extent`/`type`/`arrows`/`svg` 等）。
-2. **disabled 语义统一**：组件自定义 handler 统一经 `_is_interaction_blocked`；保留语义色（Tag/Table/selection/Image/Tree）。
-3. **inset/绘制边界**：为 `Progress`/`Chart`/`Card`/`Text`/`Upload`/`Carousel`/`Picker` 补 `paint_bounds()` 或改用 `Shadow`/`ClipRect` 效果组件。
-4. **令牌收口**：补 `chart/timeline/steps/card/collapse/carousel/empty/breadcrumb/scrollbar/upload` 的 `_metrics` schema，清理组件内魔法数，把 `primary_hover` 直读改为 resolver。
-5. **命中几何单一出口**：Carousel/Tree/Table/Tag 的 `_xxx_rect()` 与 `_hit_rect()` 拆分，补负坐标守卫。
-6. **Table 专项**：缓失效、行高函数优先级、选择集清理、逐帧全表扫描。
-7. **生命周期**：RouterView/Upload/ScrollController/Chart Tooltip 的注销与 owner 绑定。
+- **P1**：24 条组件项 + 1 条窗口项全部闭环（#24 复跑为误报；#15/#16/#18 按建议降级，转入 §10.2）。
+- **回归测试**：`tests/ui/test_audit_p1_regressions.py`（32 个用例）+ `tests/ui/test_audit_p2_regressions.py`（107 个用例），合计 **140 passed**。
 
-### Phase 3（P3，约 1 周）
+### 8.2 剩余工作
 
-文档修正（§7 的 6 项）、死代码清理、docstring 补全、README 组件表补齐、枚举清理（`CheckState`、`SliderStyle.BAR` 或补实现）。
-
-### 测试补充清单（每个 P1 至少 1 个回归用例）
-
-`Table(summary=…)` 布局、`Collapse` 内按钮点击、`Cascader` 搜索项点击、`Input(addon_*=Button)` 点击、`Table(custom_render=Button)` 点击、`Row/Column` END+CENTER+spacing 几何、`Progress(indeterminate)` 隐藏/显示续播、`Spin` 隐藏/显示续播、`Tag(disabled)` 点击、`Switch` unmount→mount、`For` 重复 key 后旧行卸载。
+- 代码残尾：§10.2 的 R1–R14（P2 六项 + P3 八项）。
+- 审计覆盖：§10.3 的 `Descriptions`、`Actions`/`Shortcuts`（补审）。
+- 已知局限：真实 DComp/D2D 后端与真机视觉/时序未验证（环境限制，保留）。
 
 ---
 
@@ -320,11 +312,66 @@ P3：`_AnimatedOverlayBase(open=True)` kwargs 期访问未创建的 `_anim_ctrl`
 ### 覆盖范围与缺口
 
 - ✅ 已覆盖：布局/表单/展示/导航/反馈/图表/表格/主题令牌/效果器/控制流/浮层宿主/服务/窗口运行时（97.6% 公开组件类）。
-- ⚠️ 未覆盖：`Descriptions`（分域代理遗漏）；`Actions`/`Shortcuts`（系统而非组件）。
-- 局限：以静态阅读 + headless 复现为主，未在真实 DComp/D2D 后端与真机上验证视觉/窗口行为（如 Tag 边框、Badge 圆点、Chart 单扇形、最小化恢复时序）；"待复核"的 P1 可能含误报，建议先写最小复现再动手。
+- ⚠️ 未覆盖（2026-11-25 复核仍待补）：`Descriptions`（分域代理遗漏）；`Actions`/`Shortcuts`（系统而非组件）——处置见 §10.3。
+- 局限：以静态阅读 + headless 复现为主，未在真实 DComp/D2D 后端与真机上验证视觉/窗口行为（如 Tag 边框、Badge 圆点、Chart 单扇形、最小化恢复时序）；该缺口受环境限制，保留为已知局限。
 
 ### 产物
 
 - 本报告：[`AUDIT_component_2026-11-23.md`](AUDIT_component_2026-11-23.md)
 - 完整结构化 findings：[`AUDIT_component_2026-11-23_findings.json`](AUDIT_component_2026-11-23_findings.json)（359 条，含 domain / severity / rule / file:line / evidence / suggestion / confidence，可直接用于建 issue 与排期）
 - 审计过程产物（分域原始 JSON、机械扫描数据、headless 复现脚本与输出）为临时文件，已完成使命后清理，未提交。
+
+---
+
+## 十、处置记录（2026-11-25）
+
+> 本节是报告发布后的处置台账。正文 §一–§九保留 2026-11-23 审计时点（`5020b76`）的结论，
+> 不因后续修复而改写历史；当前状态以本节为准。
+
+### 10.1 首轮修复批次（2026-11-23，已合入）
+
+| 维度 | 审计时点 | 处置结果 |
+|:---|:---|:---|
+| 质量门禁 | ruff 0 / mypy 0（256 文件）/ pytest 8193 passed | 修复后 ruff 0 / mypy 0 / 全量 pytest 绿（含 140 条审计回归） |
+| P1（25 条：24 组件 + 1 窗口） | 16 已确认 · 3 建议降级 · 5 待复核 · 1 窗口读码 | **25/25 闭环**：#1–#14、#17、#19–#23 修复并带回归；#6 由 `_info_width()` 预留宽度修复；#24 复跑为误报；#15/#16/#18 按建议降级并并入 §10.2 |
+| P2（162 条） | 命中/属性/生命周期/令牌/布局/动画/Table 等 | 155 条所在源文件被修复批次触及；disabled、`paint_bounds`、`child` property、运行期属性、浮层、滚动条、服务、Table 等主题批次修复；残尾见 §10.2 |
+| P3（172 条） | 文档一致性 / 死代码 / docstring / 枚举 | 152 条所在源文件被触及：CHECKLIST、README、GUIDE、`enums.py`、`MediaQuery.of`、RouterView 死代码、`ScrollController.animate_to` 等已修；残尾见 §10.2 |
+| 文档一致性（§7） | CHECKLIST 2 处冲突、README 漏列 12 组件、GUIDE 3 处漂移、docstring 6 类 | CHECKLIST §1/§2、README 组件表、`GUIDE_layout.md` §Wrap、`GUIDE_implementation_patterns.md` §6、`enums.py` 模块 docstring、`ReactiveAttr.__set__` 说明、`MediaQuery.of` 返回值说明均已修正 |
+
+修复提交：`1f3cef0`（P1 + P2/P3 主体）→ `b0b53a2`（P2 长尾）→ `9e4bafc`（P2 末批）→ `df8f6ef`（审计归档）。
+回归测试：`tests/ui/test_audit_p1_regressions.py`（32 个用例）、`tests/ui/test_audit_p2_regressions.py`（107 个用例），共 140 passed。
+
+### 10.2 2026-11-25 复核残尾
+
+对当前 HEAD 逐处读码复核后，仍能复现的条目（本轮补修范围）：
+
+| # | 严重度 | 位置 | 问题 | 状态 |
+|:--|:---|:---|:---|:---|
+| R1 | P2 | `effects/disabled.py:149` | 启用 `Disabled` 时强制把后代 `disabled=False`，覆盖子组件自身禁用状态；运行期 `add_child` 的子组件不被传播 | 待补修 |
+| R2 | P2 | `effects/disabled.py:200` | `layout` 不透传父约束（`min_width/max_height` 归零、`max_height=inf`），填充型子组件收缩——违反红线 11 | 待补修 |
+| R3 | P2 | `layouts/splitter.py:589` | 拖拽结束用 0 宽布局矩形判定 `hovered`，折叠后 auto 箭头与悬停高亮不恢复 | 待补修 |
+| R4 | P2 | `form/segmented.py:380` | 非 block 档项宽不随窄约束收敛；block 档标签按内容宽而非槽宽约束 → 可画到布局矩形外 | 待补修 |
+| R5 | P2 | `layouts/grid_view.py:234`、`layouts/wrap.py:122` | 无界约束把 `10000` 当真实可用宽度，自身宽度可能变成 10000 | 待补修 |
+| R6 | P2（原 P1 #16） | `control_flow/for_each.py:284` | 重复 key 槽位跳过旧 `_DuplicateKey` 节点查找，旧行移出 `_children` 却未卸载/释放 owner | 待补修 |
+| R7 | P2（原 P1 #15） | `control_flow/switch.py:205` | 命中分支未变仍执行 `Match.builder` 并丢弃产物（副作用与绑定重复创建） | 待补修 |
+| R8 | P2（原 P1 #18） | `display/upload.py:368`、`display/carousel.py:381` | 窄宽/多文件/多指示点时绘制越出布局矩形，无裁剪、无 `paint_bounds` | 待补修 |
+| R9 | P3 | `effects/border.py:27` | 类 docstring 第二处示例仍用不存在的 `width=`（应为 `border_width=`） | 待补修 |
+| R10 | P3 | `layouts/stack.py:170` | `get_preferred_size` 用 `or 100` 兜底，0 尺寸内容被谎报成 100×100 | 待补修 |
+| R11 | P3 | `router_view.py:432` | 无子组件时 `get_preferred_size` 返回魔法尺寸 `(800, 600)` | 待补修 |
+| R12 | P3 | `layouts/container.py:200` | `constraints.enforce(self.constraints)` 方向与 AGENTS §5（`additional.enforce(constraints)`）相反 | 待补修 |
+| R13 | P3 | `layouts/list_view.py:158` | `ListView` 类 docstring 缺 Args 段 | 待补修 |
+| R14 | P3 | `virtual_table/render/theme_cache.py:51` | `_theme_color` / `_theme_rgb` / `_theme_color_alpha` 与两个颜色缓存无生产调用（仅测试引用） | 待补修 |
+
+### 10.3 审计覆盖缺口
+
+| 缺口 | 审计时点结论 | 2026-11-25 状态 |
+|:---|:---|:---|
+| `Descriptions` 未分域审计 | §9 已标注 | 待补审：按同一规则清单补静态审计，发现项进入 §10.2 / 补修批次 |
+| `Actions` / `Shortcuts` 未审计 | §9 已标注 | 待补审：同上 |
+| 真实 DComp/D2D 后端与真机验证 | 未覆盖 | 环境限制仍在：headless 无法覆盖视觉/窗口时序，保留为已知局限（不作为本轮验收项） |
+
+### 10.4 验证方式
+
+- 每条残尾先写最小复现（headless），修复后转为回归用例并合入现有测试文件（组件域测试或 `tests/ui/test_audit_*`）。
+- 交付门禁：`ruff check src tests examples` / `mypy src` / `pytest` 全绿。
+- 处置结果回填：R1–R14 修完后，本节状态列改为「已修（用例名）」，并在提交信息中引用 R 编号。
