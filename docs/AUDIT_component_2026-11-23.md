@@ -296,7 +296,7 @@ P3：`_AnimatedOverlayBase(open=True)` kwargs 期访问未创建的 `_anim_ctrl`
 
 - 代码残尾：§10.2 的 R1–R14 **已于 2026-11-25 全部补修**（R13 复核撤销）。
 - 审计覆盖：§10.3 的 `Descriptions`、`Actions`/`Shortcuts` **已补审并修复**（结论见 §10.5）；真实 DComp/D2D 后端与真机视觉/时序验证保留为已知局限。
-- 新增低优项：§10.5 末尾清单（Descriptions 魔法尺寸 / 内联间距 / 样式 setter 整表重建；Shortcuts/Actions 映射类型校验）。
+- 新增低优项：§10.5 末尾 4 项（Descriptions 魔法尺寸 / 内联间距 / 样式 setter 整表重建；Shortcuts/Actions 映射类型校验）**已于第二批补修**。
 
 ---
 
@@ -374,8 +374,8 @@ P3：`_AnimatedOverlayBase(open=True)` kwargs 期访问未创建的 `_anim_ctrl`
 
 ### 10.4 验证方式
 
-- 每条残尾先写最小复现（headless），修复后转为回归用例：`tests/ui/test_audit_residual_regressions.py`（R1–R14，20 条）与 `tests/ui/test_audit_coverage_gaps.py`（§10.3 补审）。
-- 交付门禁：`ruff check src tests examples` / `mypy src` / `pytest` 全绿（2026-11-25 实测：ruff 0 / mypy 0（257 文件）/ pytest 8352 passed, 23 skipped）。
+- 每条残尾先写最小复现（headless），修复后转为回归用例：`tests/ui/test_audit_residual_regressions.py`（R1–R14，20 条）、`tests/ui/test_audit_coverage_gaps.py`（§10.3 补审，9 条）与 `tests/ui/test_audit_p3_backlog.py`（§10.5 第二批，13 条）。
+- 交付门禁：`ruff check src tests examples` / `mypy src` / `pytest` 全绿（2026-11-25 实测：ruff 0 / mypy 0（257 文件）/ pytest 8365 passed, 23 skipped）。
 - 处置结果已回填本节状态列；修复提交信息引用 R 编号。
 
 ### 10.5 覆盖缺口补审结论（Descriptions / Shortcuts / Actions，2026-11-25）
@@ -392,9 +392,13 @@ P3：`_AnimatedOverlayBase(open=True)` kwargs 期访问未创建的 `_anim_ctrl`
 | Shortcuts | `disabled` 仍执行 action（红线 12） | `_handle_event` 先判 `disabled` |
 | Shortcuts | Actions 只在自身祖先链查找，`Shortcuts(Actions(...))` 声明式用法失效 | 先沿事件 `target` 的声明链解析，再回退祖先链 |
 
-新增 P3 低优项（未修，记录备查）：
+新增 P3 低优项（2026-11-25 第二批，已补修）：
 
-- `Descriptions.get_preferred_size()` 返回 `(600, self.height)`：魔法宽度 + 上一帧高度；
-- `Descriptions.layout` 仍有 `8.0 / 24.0 / 48.0` 内联间距（未进 `descriptions_metrics`）；
-- `Descriptions.label_style` / `content_style` setter 仍整表重建（会卸载用户组件，交互状态丢失）；
-- `Shortcuts.shortcuts` / `Actions.actions` setter 未校验映射类型（非法键在事件期才暴露）。
+| 项 | 修复 |
+|:---|:---|
+| `Descriptions.get_preferred_size()` 返回 `(600, self.height)` | 改为按内容测量（标签 / 内容 / 标题 / extra + 行高），无魔法宽度、不依赖上一帧；无界布局同样按内容固有宽度收敛 |
+| `Descriptions.layout` 内联 `8.0 / 24.0 / 48.0` | 收进 `descriptions_metrics`：`label_gap` / `label_min_width` / `label_reserve` |
+| `label_style` / `content_style` / `items` 重建卸载用户组件 | `_rebuild` 只重建自有 Text，用户组件按引用保留（仅移除不再引用的条目） |
+| `Shortcuts.shortcuts` / `Actions.actions` 未校验 | setter 校验字典类型、`Shortcut` 键、非空 action 名与可调用对象 |
+
+回归用例：`tests/ui/test_audit_p3_backlog.py`（13 条）。

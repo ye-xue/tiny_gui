@@ -296,7 +296,21 @@ class Shortcuts(SingleChildPropertyMixin, Component):
 
     @shortcuts.setter
     def shortcuts(self, value):
-        self._shortcuts = value or {}
+        if value is None:
+            self._shortcuts = {}
+            return
+        if not isinstance(value, dict):
+            raise ValueError(
+                f"Shortcuts.shortcuts 必须是 {{Shortcut: action_name}} 字典，收到 {type(value).__name__}"
+            )
+        normalized = {}
+        for shortcut, action_name in value.items():
+            if not isinstance(shortcut, Shortcut):
+                raise ValueError(f"Shortcuts.shortcuts 的键必须是 Shortcut，收到 {type(shortcut).__name__}")
+            if not isinstance(action_name, str) or not action_name:
+                raise ValueError(f"Shortcuts.shortcuts[{shortcut!r}] 的 action 名必须是非空字符串")
+            normalized[shortcut] = action_name
+        self._shortcuts = normalized
 
     def __init__(self, shortcuts: Optional[Dict[Shortcut, str]] = None, child: Optional[Component] = None, key=None):
         """初始化快捷键绑定组件。
@@ -384,7 +398,21 @@ class Actions(SingleChildPropertyMixin, Component):
 
     @actions.setter
     def actions(self, value):
-        self._actions = value or {}
+        if value is None:
+            self._actions = {}
+            return
+        if not isinstance(value, dict):
+            raise ValueError(
+                f"Actions.actions 必须是 {{action_name: callback}} 字典，收到 {type(value).__name__}"
+            )
+        normalized = {}
+        for name, callback in value.items():
+            if not isinstance(name, str) or not name:
+                raise ValueError("Actions.actions 的键必须是非空字符串 action 名")
+            if not callable(callback):
+                raise ValueError(f"Actions.actions[{name!r}] 必须是可调用对象，收到 {type(callback).__name__}")
+            normalized[name] = callback
+        self._actions = normalized
 
     def __init__(self, actions: Optional[Dict[str, Callable]] = None, child: Optional[Component] = None, key=None):
         """初始化 Action 映射组件。

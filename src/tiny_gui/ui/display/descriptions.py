@@ -17,7 +17,6 @@ from ..enums import ComponentSize, DescriptionsLayout
 from ..media_query import MediaQuery
 from .text import Text
 
-_FALLBACK_WIDTH = 600.0
 _BREAKPOINT_ORDER = ("xs", "sm", "md", "lg", "xl")
 
 _STYLE_KEYS = {
@@ -136,6 +135,10 @@ class Descriptions(Component):
         self._title_text: Optional[Text] = None
         self._texts: List[Tuple[Text, str]] = []
         self._cells: List[Dict[str, Any]] = []
+        # 本组件创建的 Text（重建时只卸载它们，用户组件按引用保留）
+        self._owned: List[Text] = []
+        self._user_children: List[Component] = []
+        self._extra_child: Optional[Component] = None
         self._bands: List[Tuple[float, float, float, float, str]] = []
         self._cell_rects: List[Tuple[float, float, float, float]] = []
         self._filler_rects: List[Tuple[float, float, float, float]] = []
@@ -279,13 +282,13 @@ class Descriptions(Component):
 
     # ==================== 子组件构建 ====================
 
-    def _detach_managed(self) -> None:
-        for widget in self._managed:
+    def _remove_owned(self) -> None:
+        """卸载本组件创建的 Text（用户提供的组件保留在树上）。"""
+        for widget in self._owned:
             if widget.parent is self:
                 self.remove_child(widget)
-        self._managed = []
+        self._owned = []
         self._texts = []
-        self._cells = []
         self._title_text = None
 
     def _make_text(
@@ -303,20 +306,53 @@ class Descriptions(Component):
                 kwargs.update(style)
         widget = Text(text=value, **kwargs)
         self._texts.append((widget, kind))
+        self._owned.append(widget)
+        self.add_child(widget)
         return widget
 
+    def _attach_user(self, component: Component) -> Component:
+        """挂载用户组件一次：重复 rebuild 不重复 add、不卸载已挂载组件。"""
+        if component not in self._user_children:
+            self.add_child(component)
+            self._user_children.append(component)
+        return component
+
     def _rebuild(self) -> None:
-        self._detach_managed()
+        # 只重建本组件创建的文本；仍被 items 引用的用户组件保持挂载，
+        # 避免 label_style / content_style / items 变化卸载用户内容（交互状态丢失）
+        self._remove_owned()
+        self._managed = []
+        self._cells = []
+
+        new_user: List[Component] = []
+        for item in self._items:
+            if isinstance(item.label, Component):
+                new_user.append(item.label)
+            if isinstance(item.children, Component):
+                new_user.append(item.children)
+        for component in list(self._user_children):
+            if component not in new_user:
+                if component.parent is self:
+                    self.remove_child(component)
+                self._user_children.remove(component)
+
+        extra = self._extra
+        if self._extra_child is not None and self._extra_child is not extra:
+            if self._extra_child.parent is self:
+                self.remove_child(self._extra_child)
+            self._extra_child = None
+        if extra is not None and self._extra_child is None:
+            self.add_child(extra)
+            self._extra_child = extra
 
         self._apply_title()
-        if self._extra is not None:
-            self._managed.append(self._extra)
-            self.add_child(self._extra)
+        if extra is not None:
+            self._managed.append(extra)
 
         for item in self._items:
             label = item.label
             if isinstance(label, Component):
-                label_widget: Optional[Component] = label
+                label_widget: Optional[Component] = self._attach_user(label)
             else:
                 label_widget = self._make_text(
                     self._label_text(str(label)), "label", (self._label_style, item.label_style)
@@ -325,7 +361,7 @@ class Descriptions(Component):
             if content is None:
                 content_widget: Optional[Component] = None
             elif isinstance(content, Component):
-                content_widget = content
+                content_widget = self._attach_user(content)
             else:
                 content_widget = self._make_text(
                     str(content), "content", (self._content_style, item.content_style)
@@ -333,7 +369,6 @@ class Descriptions(Component):
             for widget in (label_widget, content_widget):
                 if widget is not None:
                     self._managed.append(widget)
-                    self.add_child(widget)
             self._cells.append(
                 {
                     "item": item,
@@ -362,6 +397,7 @@ class Descriptions(Component):
                 if widget.parent is self:
                     self.remove_child(widget)
                 self._texts = [entry for entry in self._texts if entry[0] is not widget]
+                self._owned = [item for item in self._owned if item is not widget]
                 if widget in self._managed:
                     self._managed.remove(widget)
             return
@@ -370,6 +406,7 @@ class Descriptions(Component):
                 text=self._title, font_size=metrics["title_font_size"], strong=True
             )
             self._texts.append((self._title_text, "title"))
+            self._owned.append(self._title_text)
             # 标题始终先绘制（_managed 顺序即绘制顺序）
             self._managed.insert(0, self._title_text)
             self.add_child(self._title_text)
@@ -429,17 +466,92 @@ class Descriptions(Component):
             rows.append(current)
         return rows
 
+    @staticmethod
+    def _preferred_of(widget: Optional[Component]) -> Tuple[float, float]:
+        """子组件首选尺寸（inf 归一为 0，避免无界值传播到自身尺寸）。"""
+        if widget is None:
+            return (0.0, 0.0)
+        width, height = widget.get_preferred_size()
+        if width == float("inf"):
+            width = 0.0
+        if height == float("inf"):
+            height = 0.0
+        return (float(width), float(height))
+
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (_FALLBACK_WIDTH, self.height)
+        """按内容测量首选尺寸：无魔法宽度，也不依赖上一次 layout 的高度。"""
+        if not self._cells and self._title_text is None and self._extra is None:
+            return (0.0, 0.0)
+
+        metrics = descriptions_metrics(self._size)
+        pad_h = float(metrics["padding_h"])
+        pad_v = float(metrics["padding_v"])
+        label_gap = float(metrics["label_gap"])
+        row_gap = float(metrics["row_gap"])
+
+        cols = self._effective_column()
+        horizontal = self.layout_mode == DescriptionsLayout.HORIZONTAL
+        theme = theme_manager.current_theme
+        vertical_gap = float(theme.spacing_xxs)
+
+        # 宽度：每个单元格「标签 + 间距 + 内容」按跨度折算到单列，取最宽者
+        max_cell_w = 0.0
+        for cell in self._cells:
+            item: DescriptionsItem = cell["item"]
+            label_w = self._preferred_of(cell["label"])[0]
+            content_w = self._preferred_of(cell["content"])[0]
+            span = max(1, min(item.span, cols))
+            need = label_w + label_gap + content_w if horizontal else max(label_w, content_w)
+            max_cell_w = max(max_cell_w, need / span)
+        width = (max_cell_w + 2 * pad_h) * cols
+
+        title_w, title_h = self._preferred_of(self._title_text)
+        extra_w, extra_h = self._preferred_of(self._extra)
+        header_gap = float(theme.spacing_sm) if (title_w and extra_w) else 0.0
+        width = max(width, title_w + header_gap + extra_w, float(self.preferred_width or 0.0))
+
+        # 高度：按内容单行高度分组累加（忽略换行，换行在 layout 中按实际宽度再算）
+        header_h = max(title_h, extra_h)
+        height = header_h
+        if header_h > 0 and self._cells:
+            height += float(theme.spacing_md)
+
+        cells_by_key = {cell["item"].key: cell for cell in self._cells}
+        rows = self._group_rows(cols)
+        for row in rows:
+            row_h = 0.0
+            for item, _col_start, _span in row:
+                cell = cells_by_key[item.key]
+                label_h = self._preferred_of(cell["label"])[1]
+                content_h = self._preferred_of(cell["content"])[1]
+                if horizontal:
+                    inner = max(label_h, content_h)
+                else:
+                    inner = label_h + content_h
+                    if cell["label"] is not None and cell["content"] is not None:
+                        inner += vertical_gap
+                row_h = max(row_h, 2 * pad_v + inner)
+            height += row_h
+        if rows:
+            height += row_gap * (len(rows) - 1)
+
+        return (float(width), float(height))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         t = theme_manager.current_theme
         metrics = descriptions_metrics(self._size)
         pad_v = float(metrics["padding_v"])
         pad_h = float(metrics["padding_h"])
+        label_gap = float(metrics["label_gap"])
+        label_min_width = float(metrics["label_min_width"])
+        label_reserve = float(metrics["label_reserve"])
 
         finite = constraints.max_width != float("inf") and constraints.max_width > 0
-        avail = float(constraints.max_width) if finite else _FALLBACK_WIDTH
+        if finite:
+            avail = float(constraints.max_width)
+        else:
+            # 无界宽度：按内容固有宽度收敛（不写死 600），用户显式 preferred_width 优先
+            avail = max(self.get_preferred_size()[0], float(self.preferred_width or 0.0), 1.0)
         cols = self._effective_column()
         col_w = avail / cols
 
@@ -491,7 +603,7 @@ class Descriptions(Component):
                         continue
                     natural_w = label.get_preferred_size()[0]
                     cell_w = col_w * span
-                    max_label = max(24.0, cell_w - 2 * pad_h - 48.0)
+                    max_label = max(label_min_width, cell_w - 2 * pad_h - label_reserve)
                     label_widths[col_start] = max(
                         label_widths[col_start], min(natural_w, max_label)
                     )
@@ -513,13 +625,13 @@ class Descriptions(Component):
                 content = cell["content"]
 
                 if self.layout_mode == DescriptionsLayout.HORIZONTAL:
-                    label_w = min(label_widths[col_start], max(1.0, cell_w - 2 * pad_h - 24.0))
+                    label_w = min(label_widths[col_start], max(1.0, cell_w - 2 * pad_h - label_min_width))
                     label_h = 0.0
                     if label is not None:
                         _, label_h = label.layout(
                             BoxConstraints(0, max(1.0, label_w), 0, float("inf"))
                         )
-                    content_x = pad_h + label_w + 8.0
+                    content_x = pad_h + label_w + label_gap
                     content_avail = max(1.0, cell_w - content_x - pad_h)
                     content_h = 0.0
                     if content is not None:
@@ -536,7 +648,7 @@ class Descriptions(Component):
                             (content, cell_x + content_x, row_y + pad_v, content_avail, content_h)
                         )
                     if self.bordered:
-                        row_bands.append((cell_x, pad_h + label_w + 8.0, 0.0, "fill_secondary"))
+                        row_bands.append((cell_x, pad_h + label_w + label_gap, 0.0, "fill_secondary"))
                 else:
                     inner_w = max(1.0, cell_w - 2 * pad_h)
                     label_h = 0.0

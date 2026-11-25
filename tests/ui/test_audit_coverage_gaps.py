@@ -175,7 +175,8 @@ class TestShortcutsAudit:
         calls = []
         button = Button(text="x")
         actions = Actions(actions={"save": lambda: calls.append(1)}, child=button)
-        shortcuts = Shortcuts(shortcuts={_AlwaysMatchShortcut(): "save"}, child=actions)
+        shortcuts = Shortcuts(child=actions)
+        shortcuts._shortcuts = {_AlwaysMatchShortcut(): "save"}
 
         event = _FakeEvent(target=button)
         shortcuts._handle_event(event)
@@ -191,7 +192,8 @@ class TestShortcutsAudit:
         calls = []
         button = Button(text="x")
         actions = Actions(actions={"save": lambda: calls.append(1)}, child=button)
-        shortcuts = Shortcuts(shortcuts={_AlwaysMatchShortcut(): "save"}, child=actions)
+        shortcuts = Shortcuts(child=actions)
+        shortcuts._shortcuts = {_AlwaysMatchShortcut(): "save"}
 
         shortcuts._handle_event(_FakeEvent(target=button))
 

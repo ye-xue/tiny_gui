@@ -119,6 +119,9 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "label_font_size",
         "content_font_size",
         "row_gap",
+        "label_gap",
+        "label_min_width",
+        "label_reserve",
     ),
     "statistic": ("title_font_size", "value_font_size", "gap"),
     "result": (
@@ -592,6 +595,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "label_font_size": theme.font_size_sm,
                 "content_font_size": theme.font_size_sm,
                 "row_gap": 0,
+                "label_gap": 8,
+                "label_min_width": 24,
+                "label_reserve": 48,
             },
             medium: {
                 "padding_v": 12,
@@ -600,6 +606,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "label_font_size": theme.font_size_base,
                 "content_font_size": theme.font_size_base,
                 "row_gap": 0,
+                "label_gap": 8,
+                "label_min_width": 24,
+                "label_reserve": 48,
             },
             large: {
                 "padding_v": 16,
@@ -608,6 +617,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "label_font_size": theme.font_size_lg,
                 "content_font_size": theme.font_size_lg,
                 "row_gap": 0,
+                "label_gap": 8,
+                "label_min_width": 24,
+                "label_reserve": 48,
             },
         },
     }
@@ -674,6 +686,9 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "label_font_size": theme.font_size_xs,
             "content_font_size": theme.font_size_xs,
             "row_gap": 0,
+            "label_gap": 8,
+            "label_min_width": 24,
+            "label_reserve": 48,
         },
         medium: {
             "padding_v": 8,
@@ -682,6 +697,9 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "label_font_size": theme.font_size_sm,
             "content_font_size": theme.font_size_sm,
             "row_gap": 0,
+            "label_gap": 8,
+            "label_min_width": 24,
+            "label_reserve": 48,
         },
         large: {
             "padding_v": 12,
@@ -690,6 +708,9 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "label_font_size": theme.font_size_base,
             "content_font_size": theme.font_size_base,
             "row_gap": 0,
+            "label_gap": 8,
+            "label_min_width": 24,
+            "label_reserve": 48,
         },
     }
     tables["statistic"] = {
@@ -1006,7 +1027,8 @@ def skeleton_metrics() -> Dict[str, int]:
 
 def descriptions_metrics(size: ComponentSize) -> Dict[str, int]:
     """Descriptions 三档：``padding_v`` / ``padding_h`` / ``title_font_size`` /
-    ``label_font_size`` / ``content_font_size`` / ``row_gap``。"""
+    ``label_font_size`` / ``content_font_size`` / ``row_gap`` / ``label_gap`` /
+    ``label_min_width`` / ``label_reserve``。"""
     return _table("descriptions", "Descriptions")[size]
 
 
