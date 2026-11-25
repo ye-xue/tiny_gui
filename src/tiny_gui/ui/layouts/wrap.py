@@ -111,6 +111,21 @@ class Wrap(Component):
 
     # ---- layout 管线（两个方向共用） ----
 
+    def _intrinsic_size(self, child) -> Tuple[float, float]:
+        """子组件固有尺寸（flex 子项取内部子组件的首选尺寸；inf 归一为 0）。"""
+        if self._is_flexible(child):
+            inner = child._children[0] if child._children else None
+            if inner is None:
+                return (0.0, 0.0)
+            w, h = inner.get_preferred_size()
+        else:
+            w, h = child.get_preferred_size()
+        if w == INF:
+            w = 0.0
+        if h == INF:
+            h = 0.0
+        return (float(w), float(h))
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 忽略隐藏的子组件：布局与间距只针对可见元素计算
         children = [c for c in self._children if c.visible]
@@ -119,13 +134,29 @@ class Wrap(Component):
             return (self.width, self.height)
 
         is_horizontal = self.direction == WrapDirection.HORIZONTAL
-        available_w = constraints.max_width if constraints.max_width != INF else 10000
-        available_h = constraints.max_height if constraints.max_height != INF else 10000
+        # 无界约束：主轴按内容固有尺寸收敛，避免把 10000 当真实可用宽度
+        intrinsic = (
+            [self._intrinsic_size(child) for child in children]
+            if (constraints.max_width == INF or constraints.max_height == INF)
+            else []
+        )
+        max_pref_w = max((w for w, _ in intrinsic), default=0.0)
+        available_w = constraints.max_width if constraints.max_width != INF else max_pref_w
         # 现有语义：水平方向交叉轴（高度）不设上限，垂直方向交叉轴（宽度）以可用宽度为上限
         if is_horizontal:
-            available_main, cross_cap = available_w, INF
+            available_main = (
+                constraints.max_width
+                if constraints.max_width != INF
+                else sum(w for w, _ in intrinsic) + self.spacing * (len(children) - 1)
+            )
+            cross_cap = INF
         else:
-            available_main, cross_cap = available_h, available_w
+            available_main = (
+                constraints.max_height
+                if constraints.max_height != INF
+                else sum(h for _, h in intrinsic) + self.spacing * (len(children) - 1)
+            )
+            cross_cap = available_w
 
         child_sizes = self._measure_children(children, available_main, cross_cap, available_w)
         runs = self._split_runs(child_sizes, available_main, children)

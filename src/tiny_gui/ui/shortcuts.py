@@ -308,10 +308,10 @@ class Shortcuts(SingleChildPropertyMixin, Component):
         """
         super().__init__(key=key)
         self.shortcuts = shortcuts
-        self._child = child
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+        # 走 child property（add_child）而不是直接改 _children：保证挂载传播、
+        # parent 校验与运行期替换语义一致
+        self._child = None
+        self.child = child
         self.on(EventType.KEY_DOWN, self._handle_event)
         self.on(EventType.MOUSE_CLICK, self._handle_event)
         self.on(EventType.MOUSE_DOUBLE_CLICK, self._handle_event)
@@ -328,10 +328,10 @@ class Shortcuts(SingleChildPropertyMixin, Component):
         if self._child:
             child_w, child_h = self._child.layout(constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-            self.width, self.height = child_w, child_h
-            return (child_w, child_h)
-        self.width, self.height = 0, 0
-        return (0, 0)
+            self.width, self.height = constraints.constrain(child_w, child_h)
+            return (self.width, self.height)
+        self.width, self.height = constraints.constrain(0, 0)
+        return (self.width, self.height)
 
     def render(self, ctx):
         if self._child:
@@ -339,9 +339,12 @@ class Shortcuts(SingleChildPropertyMixin, Component):
 
     def _handle_event(self, event):
         """统一处理键盘和鼠标事件"""
+        if self.disabled:
+            # disabled 只禁交互：禁用后不再执行快捷键回调
+            return
         for shortcut, action_name in self._shortcuts.items():
             if shortcut.matches(event):
-                actions = self._find_actions()
+                actions = self._find_actions(event)
                 if actions and action_name in actions:
                     try:
                         actions[action_name]()
@@ -350,12 +353,19 @@ class Shortcuts(SingleChildPropertyMixin, Component):
                     event.stop_propagation()
                 return
 
-    def _find_actions(self) -> Optional[Dict[str, Callable]]:
-        current = self.parent
-        while current:
-            if isinstance(current, Actions):
-                return current._actions
-            current = current.parent
+    def _find_actions(self, event=None) -> Optional[Dict[str, Callable]]:
+        # 1) 事件路径（target → 根）：覆盖 Shortcuts 包裹 Actions 的声明式用法
+        node = getattr(event, "target", None) if event is not None else None
+        while node is not None:
+            if isinstance(node, Actions):
+                return node._actions
+            node = node.logical_parent
+        # 2) 自身祖先链（手动调用 / 事件无 target 的场景）
+        node = self.logical_parent
+        while node is not None:
+            if isinstance(node, Actions):
+                return node._actions
+            node = node.logical_parent
         return None
 
 
@@ -386,10 +396,9 @@ class Actions(SingleChildPropertyMixin, Component):
         """
         super().__init__(key=key)
         self.actions = actions
-        self._child = child
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+        # 同 Shortcuts：走 child property（add_child）保证树语义
+        self._child = None
+        self.child = child
 
     @classmethod
     def from_commands(cls, commands: CommandSet) -> "Actions":
@@ -405,10 +414,10 @@ class Actions(SingleChildPropertyMixin, Component):
         if self._child:
             child_w, child_h = self._child.layout(constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-            self.width, self.height = child_w, child_h
-            return (child_w, child_h)
-        self.width, self.height = 0, 0
-        return (0, 0)
+            self.width, self.height = constraints.constrain(child_w, child_h)
+            return (self.width, self.height)
+        self.width, self.height = constraints.constrain(0, 0)
+        return (self.width, self.height)
 
     def render(self, ctx):
         if self._child:

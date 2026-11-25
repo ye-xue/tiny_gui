@@ -9,7 +9,6 @@
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union, cast
 
-from ....core import Color
 from ....core.events import EventType
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
@@ -256,9 +255,7 @@ class Table(
         self._custom_render_cache: Dict[Tuple[int, str], Any] = {}
         self._custom_components: Dict[Tuple[int, str], Any] = {}
 
-        # P0 性能优化：主题色预解析缓存 + 精确文本测量缓存
-        self._theme_color_cache: Dict[str, Color] = {}  # hex -> Color 缓存
-        self._theme_rgb_cache: Dict[str, Tuple[int, int, int]] = {}  # hex -> rgb tuple 缓存
+        # P0 性能优化：精确文本测量缓存
         # 文本测量缓存：LRU 淘汰避免全量清空引起的缓存抖动
         self._text_measure_cache: "LruCache[Tuple[str, int, str, int, bool, float], float]" = LruCache(
             max_size=2000

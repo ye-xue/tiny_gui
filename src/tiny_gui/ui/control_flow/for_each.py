@@ -292,8 +292,9 @@ class For(Component):
             item_source = unwrap(item)
             item_key = self._make_key(item)
 
-            # 重复 key 检测：本轮已消费同 key → 分配命名空间键，避免
-            # 误复用本轮已消费的项、避免对旧子组件双重卸载
+            # 重复 key 检测：本轮已消费同 key → 分配命名空间键，避免误复用本轮
+            # 已消费的项；命名空间槽位仍按 index 独立查旧节点，保证重复行被替换时
+            # 旧子组件能正常卸载/释放 owner（旧实现跳过查找导致永久泄漏）
             if item_key in new_item_map:
                 logger.warning(
                     "For: 检测到重复 key（%r，index=%d），该项将按新增处理。"
@@ -302,13 +303,10 @@ class For(Component):
                     index,
                 )
                 item_key = _DuplicateKey(item_key, index)
-                existing_child = None
-                existing_source = None
-                existing_index = None
-            else:
-                existing_child = self._item_map.get(item_key)
-                existing_source = self._item_source_map.get(item_key)
-                existing_index = self._item_index_map.get(item_key)
+
+            existing_child = self._item_map.get(item_key)
+            existing_source = self._item_source_map.get(item_key)
+            existing_index = self._item_index_map.get(item_key)
 
             if (
                 existing_child is not None

@@ -179,7 +179,9 @@ class Descriptions(Component):
         if self._title == value:
             return
         self._title = value
-        self._rebuild()
+        # 只更新标题文本，不重建整表：重建会卸载用户提供的 label/content 组件
+        self._apply_title()
+        self.request_layout()
 
     @property
     def extra(self) -> Optional[Component]:
@@ -247,7 +249,9 @@ class Descriptions(Component):
         if self._colon == value:
             return
         self._colon = value
-        self._rebuild()
+        # 只改标签文本，避免卸载用户内容组件
+        self._apply_colon()
+        self.request_layout()
 
     @property
     def label_style(self) -> Optional[Dict[str, Any]]:
@@ -303,15 +307,8 @@ class Descriptions(Component):
 
     def _rebuild(self) -> None:
         self._detach_managed()
-        metrics = descriptions_metrics(self._size)
 
-        if self._title:
-            self._title_text = Text(
-                text=self._title, font_size=metrics["title_font_size"], strong=True
-            )
-            self._texts.append((self._title_text, "title"))
-            self._managed.append(self._title_text)
-            self.add_child(self._title_text)
+        self._apply_title()
         if self._extra is not None:
             self._managed.append(self._extra)
             self.add_child(self._extra)
@@ -321,9 +318,8 @@ class Descriptions(Component):
             if isinstance(label, Component):
                 label_widget: Optional[Component] = label
             else:
-                label_text = label + ":" if self._colon and label else label
                 label_widget = self._make_text(
-                    str(label_text), "label", (self._label_style, item.label_style)
+                    self._label_text(str(label)), "label", (self._label_style, item.label_style)
                 )
             content = item.children
             if content is None:
@@ -353,6 +349,41 @@ class Descriptions(Component):
         for widget, kind in self._texts:
             widget.font_size = metrics[f"{kind}_font_size"]
 
+    def _label_text(self, label: str) -> str:
+        return label + ":" if self._colon and label else label
+
+    def _apply_title(self) -> None:
+        """按当前 title 增量创建 / 更新 / 移除标题文本（不重建整表）。"""
+        metrics = descriptions_metrics(self._size)
+        if not self._title:
+            widget = self._title_text
+            if widget is not None:
+                self._title_text = None
+                if widget.parent is self:
+                    self.remove_child(widget)
+                self._texts = [entry for entry in self._texts if entry[0] is not widget]
+                if widget in self._managed:
+                    self._managed.remove(widget)
+            return
+        if self._title_text is None:
+            self._title_text = Text(
+                text=self._title, font_size=metrics["title_font_size"], strong=True
+            )
+            self._texts.append((self._title_text, "title"))
+            # 标题始终先绘制（_managed 顺序即绘制顺序）
+            self._managed.insert(0, self._title_text)
+            self.add_child(self._title_text)
+        else:
+            self._title_text.text = self._title
+
+    def _apply_colon(self) -> None:
+        """冒号开关只改字符串标签文本，不重建整表。"""
+        for cell in self._cells:
+            item: DescriptionsItem = cell["item"]
+            widget = cell["label"]
+            if isinstance(item.label, str) and isinstance(widget, Text):
+                widget.text = self._label_text(item.label)
+
     # ==================== 主题 ====================
 
     def _on_theme_changed(self, theme_name: str):
@@ -362,6 +393,8 @@ class Descriptions(Component):
 
     def on_mount(self):
         super().on_mount()
+        # 幂等：重复 mount（未配对 unmount）不应重复注册主题监听
+        theme_manager.remove_listener(self._on_theme_changed)
         theme_manager.add_listener(self._on_theme_changed)
 
     def on_unmount(self):
@@ -560,26 +593,33 @@ class Descriptions(Component):
 
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
-        if self.bordered:
-            for x, y, w, h in (*self._cell_rects, *self._filler_rects):
-                context.draw_rectangle(
-                    Rect(x, y, w, h),
-                    fill_color=t.bg_container,
-                    border_color=t.border,
-                    border_width=1,
-                    radius=0,
-                )
-            for x, y, w, h, token in self._bands:
-                context.draw_rectangle(Rect(x, y, w, h), fill_color=getattr(t, token))
+        # 紧高度（如固定卡片内）时行数可能超出布局矩形：裁剪到自身范围，
+        # 避免压住相邻组件（红线 2：越界绘制必须有边界）
+        context.save_clip()
+        context.clip_rect(0, 0, max(0.0, self.width), max(0.0, self.height))
+        try:
+            if self.bordered:
+                for x, y, w, h in (*self._cell_rects, *self._filler_rects):
+                    context.draw_rectangle(
+                        Rect(x, y, w, h),
+                        fill_color=t.bg_container,
+                        border_color=t.border,
+                        border_width=1,
+                        radius=0,
+                    )
+                for x, y, w, h, token in self._bands:
+                    context.draw_rectangle(Rect(x, y, w, h), fill_color=getattr(t, token))
 
-        if self._title_text is not None:
-            self._title_text.paint(context)
-        if self._extra is not None:
-            self._extra.paint(context)
-        for widget in self._managed:
-            if widget in (self._title_text, self._extra):
-                continue
-            widget.paint(context)
+            if self._title_text is not None:
+                self._title_text.paint(context)
+            if self._extra is not None:
+                self._extra.paint(context)
+            for widget in self._managed:
+                if widget in (self._title_text, self._extra):
+                    continue
+                widget.paint(context)
+        finally:
+            context.restore_clip()
 
 
 __all__ = ["Descriptions", "DescriptionsItem"]

@@ -1447,7 +1447,7 @@ class TestRouterViewPreferredLayout:
     def test_get_preferred_size_without_component(self):
         rv = RouterView()
         size = rv.get_preferred_size()
-        assert size == (800, 600)
+        assert size == (0, 0)
 
     def test_layout_without_component(self):
         rv = RouterView()

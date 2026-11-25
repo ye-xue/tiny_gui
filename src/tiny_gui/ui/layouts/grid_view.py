@@ -267,13 +267,20 @@ class GridView(Component):
 
         available_width = constraints.max_width
         if available_width == float("inf"):
-            available_width = 10000
-
-        # 计算实际列数（可能根据可用宽度自适应）
-        columns = self._calc_columns(available_width)
-
-        total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
-        cell_width = max(0, (available_width - total_spacing_w) / columns)
+            # 无界宽度：按内容固有宽度收敛（不得把 10000 当真实可用宽度，否则
+            # 自身宽度会变成 10000）。自适应列数时一排放下全部子项。
+            pref_widths = [max(1.0, float(child.get_preferred_size()[0])) for child in children]
+            if self.max_cross_axis_extent is not None and self.max_cross_axis_extent > 0:
+                columns = len(children)
+            else:
+                columns = max(1, self._columns)
+            cell_width = max(pref_widths) if pref_widths else 0.0
+            available_width = cell_width * columns + self.spacing * (columns - 1)
+        else:
+            # 计算实际列数（可能根据可用宽度自适应）
+            columns = self._calc_columns(available_width)
+            total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
+            cell_width = max(0.0, (available_width - total_spacing_w) / columns)
 
         cell_constraints = BoxConstraints(min_width=0, max_width=cell_width, min_height=0, max_height=float("inf"))
 

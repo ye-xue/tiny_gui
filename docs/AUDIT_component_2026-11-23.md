@@ -294,9 +294,9 @@ P3：`_AnimatedOverlayBase(open=True)` kwargs 期访问未创建的 `_anim_ctrl`
 
 ### 8.2 剩余工作
 
-- 代码残尾：§10.2 的 R1–R14（P2 六项 + P3 八项）。
-- 审计覆盖：§10.3 的 `Descriptions`、`Actions`/`Shortcuts`（补审）。
-- 已知局限：真实 DComp/D2D 后端与真机视觉/时序未验证（环境限制，保留）。
+- 代码残尾：§10.2 的 R1–R14 **已于 2026-11-25 全部补修**（R13 复核撤销）。
+- 审计覆盖：§10.3 的 `Descriptions`、`Actions`/`Shortcuts` **已补审并修复**（结论见 §10.5）；真实 DComp/D2D 后端与真机视觉/时序验证保留为已知局限。
+- 新增低优项：§10.5 末尾清单（Descriptions 魔法尺寸 / 内联间距 / 样式 setter 整表重建；Shortcuts/Actions 映射类型校验）。
 
 ---
 
@@ -312,7 +312,7 @@ P3：`_AnimatedOverlayBase(open=True)` kwargs 期访问未创建的 `_anim_ctrl`
 ### 覆盖范围与缺口
 
 - ✅ 已覆盖：布局/表单/展示/导航/反馈/图表/表格/主题令牌/效果器/控制流/浮层宿主/服务/窗口运行时（97.6% 公开组件类）。
-- ⚠️ 未覆盖（2026-11-25 复核仍待补）：`Descriptions`（分域代理遗漏）；`Actions`/`Shortcuts`（系统而非组件）——处置见 §10.3。
+- ✅ 已补审（2026-11-25）：`Descriptions`（分域代理遗漏）；`Actions`/`Shortcuts`（系统而非组件）——结论与修复项见 §10.5。
 - 局限：以静态阅读 + headless 复现为主，未在真实 DComp/D2D 后端与真机上验证视觉/窗口行为（如 Tag 边框、Badge 圆点、Chart 单扇形、最小化恢复时序）；该缺口受环境限制，保留为已知局限。
 
 ### 产物
@@ -343,35 +343,58 @@ P3：`_AnimatedOverlayBase(open=True)` kwargs 期访问未创建的 `_anim_ctrl`
 
 ### 10.2 2026-11-25 复核残尾
 
-对当前 HEAD 逐处读码复核后，仍能复现的条目（本轮补修范围）：
+对当前 HEAD 逐处读码复核后仍能复现的条目，已于 2026-11-25 全部补修（R13 复核撤销）：
 
 | # | 严重度 | 位置 | 问题 | 状态 |
 |:--|:---|:---|:---|:---|
-| R1 | P2 | `effects/disabled.py:149` | 启用 `Disabled` 时强制把后代 `disabled=False`，覆盖子组件自身禁用状态；运行期 `add_child` 的子组件不被传播 | 待补修 |
-| R2 | P2 | `effects/disabled.py:200` | `layout` 不透传父约束（`min_width/max_height` 归零、`max_height=inf`），填充型子组件收缩——违反红线 11 | 待补修 |
-| R3 | P2 | `layouts/splitter.py:589` | 拖拽结束用 0 宽布局矩形判定 `hovered`，折叠后 auto 箭头与悬停高亮不恢复 | 待补修 |
-| R4 | P2 | `form/segmented.py:380` | 非 block 档项宽不随窄约束收敛；block 档标签按内容宽而非槽宽约束 → 可画到布局矩形外 | 待补修 |
-| R5 | P2 | `layouts/grid_view.py:234`、`layouts/wrap.py:122` | 无界约束把 `10000` 当真实可用宽度，自身宽度可能变成 10000 | 待补修 |
-| R6 | P2（原 P1 #16） | `control_flow/for_each.py:284` | 重复 key 槽位跳过旧 `_DuplicateKey` 节点查找，旧行移出 `_children` 却未卸载/释放 owner | 待补修 |
-| R7 | P2（原 P1 #15） | `control_flow/switch.py:205` | 命中分支未变仍执行 `Match.builder` 并丢弃产物（副作用与绑定重复创建） | 待补修 |
-| R8 | P2（原 P1 #18） | `display/upload.py:368`、`display/carousel.py:381` | 窄宽/多文件/多指示点时绘制越出布局矩形，无裁剪、无 `paint_bounds` | 待补修 |
-| R9 | P3 | `effects/border.py:27` | 类 docstring 第二处示例仍用不存在的 `width=`（应为 `border_width=`） | 待补修 |
-| R10 | P3 | `layouts/stack.py:170` | `get_preferred_size` 用 `or 100` 兜底，0 尺寸内容被谎报成 100×100 | 待补修 |
-| R11 | P3 | `router_view.py:432` | 无子组件时 `get_preferred_size` 返回魔法尺寸 `(800, 600)` | 待补修 |
-| R12 | P3 | `layouts/container.py:200` | `constraints.enforce(self.constraints)` 方向与 AGENTS §5（`additional.enforce(constraints)`）相反 | 待补修 |
-| R13 | P3 | `layouts/list_view.py:158` | `ListView` 类 docstring 缺 Args 段 | 待补修 |
-| R14 | P3 | `virtual_table/render/theme_cache.py:51` | `_theme_color` / `_theme_rgb` / `_theme_color_alpha` 与两个颜色缓存无生产调用（仅测试引用） | 待补修 |
+| R1 | P2 | `effects/disabled.py:149` | 启用 `Disabled` 时强制把后代 `disabled=False`，覆盖子组件自身禁用状态；运行期 `add_child` 的子组件不被传播 | ✅ 已修 |
+| R2 | P2 | `effects/disabled.py:200` | `layout` 不透传父约束（`min_width/max_height` 归零、`max_height=inf`），填充型子组件收缩——违反红线 11 | ✅ 已修 |
+| R3 | P2 | `layouts/splitter.py:589` | 拖拽结束用 0 宽布局矩形判定 `hovered`，折叠后 auto 箭头与悬停高亮不恢复 | ✅ 已修 |
+| R4 | P2 | `form/segmented.py:380` | 非 block 档项宽不随窄约束收敛；block 档标签按内容宽而非槽宽约束 → 可画到布局矩形外 | ✅ 已修 |
+| R5 | P2 | `layouts/grid_view.py:234`、`layouts/wrap.py:122` | 无界约束把 `10000` 当真实可用宽度，自身宽度可能变成 10000 | ✅ 已修 |
+| R6 | P2（原 P1 #16） | `control_flow/for_each.py:284` | 重复 key 槽位跳过旧 `_DuplicateKey` 节点查找，旧行移出 `_children` 却未卸载/释放 owner | ✅ 已修 |
+| R7 | P2（原 P1 #15） | `control_flow/switch.py:205` | 命中分支未变仍执行 `Match.builder` 并丢弃产物（副作用与绑定重复创建） | ✅ 已修 |
+| R8 | P2（原 P1 #18） | `display/upload.py:368`、`display/carousel.py:381` | 窄宽/多文件/多指示点时绘制越出布局矩形，无裁剪、无 `paint_bounds` | ✅ 已修 |
+| R9 | P3 | `effects/border.py:27` | 类 docstring 第二处示例仍用不存在的 `width=`（应为 `border_width=`） | ✅ 已修 |
+| R10 | P3 | `layouts/stack.py:170` | `get_preferred_size` 用 `or 100` 兜底，0 尺寸内容被谎报成 100×100 | ✅ 已修 |
+| R11 | P3 | `router_view.py:432` | 无子组件时 `get_preferred_size` 返回魔法尺寸 `(800, 600)` | ✅ 已修 |
+| R12 | P3 | `layouts/container.py:200` | `constraints.enforce(self.constraints)` 方向与 AGENTS §5（`additional.enforce(constraints)`）相反 | ✅ 已修 |
+| R13 | P3 | `layouts/list_view.py:158` | `ListView` 类 docstring 缺 Args 段 | — 复核撤销（`__init__` 已有完整 Args，与 GridView/ScrollView 一致） |
+| R14 | P3 | `virtual_table/render/theme_cache.py:51` | `_theme_color` / `_theme_rgb` / `_theme_color_alpha` 与两个颜色缓存无生产调用（仅测试引用） | ✅ 已修（删除死代码与协议声明） |
+
+回归用例：`tests/ui/test_audit_residual_regressions.py`（20 条，R1–R12/R14），以及各组件域既有测试同步更新（Splitter / Segmented / For / Switch / GridView / Wrap / Carousel / Upload / Container / Stack / RouterView / theme_cache）。
 
 ### 10.3 审计覆盖缺口
 
 | 缺口 | 审计时点结论 | 2026-11-25 状态 |
 |:---|:---|:---|
-| `Descriptions` 未分域审计 | §9 已标注 | 待补审：按同一规则清单补静态审计，发现项进入 §10.2 / 补修批次 |
-| `Actions` / `Shortcuts` 未审计 | §9 已标注 | 待补审：同上 |
+| `Descriptions` 未分域审计 | §9 已标注 | ✅ 已补审并修复（§10.5） |
+| `Actions` / `Shortcuts` 未审计 | §9 已标注 | ✅ 已补审并修复（§10.5） |
 | 真实 DComp/D2D 后端与真机验证 | 未覆盖 | 环境限制仍在：headless 无法覆盖视觉/窗口时序，保留为已知局限（不作为本轮验收项） |
 
 ### 10.4 验证方式
 
-- 每条残尾先写最小复现（headless），修复后转为回归用例并合入现有测试文件（组件域测试或 `tests/ui/test_audit_*`）。
-- 交付门禁：`ruff check src tests examples` / `mypy src` / `pytest` 全绿。
-- 处置结果回填：R1–R14 修完后，本节状态列改为「已修（用例名）」，并在提交信息中引用 R 编号。
+- 每条残尾先写最小复现（headless），修复后转为回归用例：`tests/ui/test_audit_residual_regressions.py`（R1–R14，20 条）与 `tests/ui/test_audit_coverage_gaps.py`（§10.3 补审）。
+- 交付门禁：`ruff check src tests examples` / `mypy src` / `pytest` 全绿（2026-11-25 实测：ruff 0 / mypy 0（257 文件）/ pytest 8352 passed, 23 skipped）。
+- 处置结果已回填本节状态列；修复提交信息引用 R 编号。
+
+### 10.5 覆盖缺口补审结论（Descriptions / Shortcuts / Actions，2026-11-25）
+
+按 12 条红线 + CHECKLIST 对三个未审计组件补静态审计，修复项：
+
+| 组件 | 发现 | 处置 |
+|:---|:---|:---|
+| Descriptions | render 无裁剪：紧高度下多行绘制越出布局矩形（红线 2） | render 增加 `save_clip` / `clip_rect` / `restore_clip` |
+| Descriptions | `title` / `colon` setter 走整表 `_rebuild()`，会卸载用户提供的 label/content 组件（状态丢失） | 改为增量 `_apply_title` / `_apply_colon` |
+| Descriptions | `on_mount` 重复注册主题监听 | remove-then-add 幂等 |
+| Shortcuts / Actions | `layout` 出口未走 `constraints.constrain`（红线 1） | 出口闭合；子组件按自身 layout 返回值定位 |
+| Shortcuts / Actions | 构造期直接改 `_children` / `parent`，绕过 `add_child`（挂载传播 / owner 校验） | 统一走 `child` property → `add_child` |
+| Shortcuts | `disabled` 仍执行 action（红线 12） | `_handle_event` 先判 `disabled` |
+| Shortcuts | Actions 只在自身祖先链查找，`Shortcuts(Actions(...))` 声明式用法失效 | 先沿事件 `target` 的声明链解析，再回退祖先链 |
+
+新增 P3 低优项（未修，记录备查）：
+
+- `Descriptions.get_preferred_size()` 返回 `(600, self.height)`：魔法宽度 + 上一帧高度；
+- `Descriptions.layout` 仍有 `8.0 / 24.0 / 48.0` 内联间距（未进 `descriptions_metrics`）；
+- `Descriptions.label_style` / `content_style` setter 仍整表重建（会卸载用户组件，交互状态丢失）；
+- `Shortcuts.shortcuts` / `Actions.actions` setter 未校验映射类型（非法键在事件期才暴露）。

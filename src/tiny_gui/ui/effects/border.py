@@ -24,7 +24,7 @@ class Border(_SingleChildEffectBase):
     在子组件内容之上绘制矩形描边。适用于需要给任意内容加边框的场景。
 
     用法：
-        Border(color=theme_manager.current_theme.border, width=1, radius=4, child=box)
+        Border(color=theme_manager.current_theme.border, border_width=1, radius=4, child=box)
 
     Args:
         child: 子组件

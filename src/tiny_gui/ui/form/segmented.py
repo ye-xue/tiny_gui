@@ -357,12 +357,19 @@ class Segmented(Component):
         pref_w, _ = self.get_preferred_size()
         width = (float(constraints.max_width) if (self.block and finite) else pref_w)
         width = constraints.constrain(width, track_h)[0]
+        content_avail = max(0.0, width - 2 * padding)
 
         if self.block:
-            item_w = max(1.0, (width - 2 * padding) / len(self._items))
+            # 等分可用宽度；不用 max(1.0) 兜底，窄约束下宁可项变窄也不越出布局矩形
+            item_w = content_avail / len(self._items)
             widths = [item_w] * len(self._items)
         else:
             widths = [self._content_width(entry) + 2 * item_pad for entry in self._items]
+            total = sum(widths)
+            if total > content_avail and total > 0:
+                # 窄约束：按比例压缩到可用宽度，保证末项右缘不超过 self.width
+                scale = content_avail / total
+                widths = [item_w * scale for item_w in widths]
 
         self._item_rects = []
         x = padding
@@ -370,14 +377,20 @@ class Segmented(Component):
             self._item_rects.append((x, padding, item_w, item_h))
             label = entry["label"]
             icon = entry["icon"]
-            content_w = self._content_width(entry)
-            content_x = x + (item_w - content_w) / 2
+            icon_w = icon.get_preferred_size()[0] if icon is not None else 0.0
+            gap = _ITEM_GAP if (icon is not None and label is not None) else 0.0
+            content_w = min(self._content_width(entry), item_w)
+            content_x = x + max(0.0, (item_w - content_w) / 2)
             if icon is not None:
-                iw, ih = icon.layout(BoxConstraints(0, item_w, 0, item_h))
+                icon_max_w = max(0.0, min(icon_w, item_w))
+                iw, ih = icon.layout(BoxConstraints(0, icon_max_w, 0, item_h))
                 icon.set_bounds_internal(content_x, padding + (item_h - ih) / 2, iw, ih)
-                content_x += iw + (_ITEM_GAP if label is not None else 0)
+                content_x += iw + gap
             if label is not None:
-                lw, lh = label.layout(BoxConstraints(0, max(1.0, content_w), 0, item_h))
+                # 标签最大宽度取「槽宽 - 图标 - 间距」与内容宽度的较小者：
+                # 旧实现直接用内容宽，block 档槽宽更窄时文字会画出项外
+                label_max_w = max(1.0, min(content_w, item_w - icon_w - gap))
+                lw, lh = label.layout(BoxConstraints(0, label_max_w, 0, item_h))
                 label.set_bounds_internal(content_x, padding + (item_h - lh) / 2, lw, lh)
             x += item_w
 

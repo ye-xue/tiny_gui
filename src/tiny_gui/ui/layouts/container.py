@@ -197,7 +197,9 @@ class Container(Component):
         """应用额外约束到传入约束"""
         if self.constraints is None:
             return constraints
-        return constraints.enforce(self.constraints)
+        # AGENTS §5：固定尺寸容器用 additional.enforce(constraints) 取交集；
+        # 反写会把父约束放宽到 additional 的 min/max，冲突时突破父上限
+        return self.constraints.enforce(constraints)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if not self._children or not self._children[0].visible:

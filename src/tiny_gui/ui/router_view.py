@@ -426,7 +426,7 @@ class RouterView(Component):
     # ---- 尺寸 ----
 
     def get_preferred_size(self):
-        """获取首选大小"""
+        """获取首选大小（无路由组件时返回 (0, 0) 表示自适应，由父约束决定）"""
         if self.current_component and isinstance(self.current_component, Component):
             return self.current_component.get_preferred_size()
-        return (800, 600)
+        return (0, 0)

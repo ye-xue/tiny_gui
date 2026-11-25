@@ -225,25 +225,22 @@ class Carousel(Component):
         self._hovered_arrow = None
 
         if self.arrows and self._items:
-            arrow_size = float(carousel_metrics()["arrow_size"])
-            if local_x < arrow_size and abs(local_y - self.height / 2) < arrow_size:
+            left_rect, right_rect = self._arrow_rects()
+            if self._rect_hit(left_rect, local_x, local_y):
                 self._hovered_arrow = "left"
-            elif local_x > self.width - arrow_size and abs(local_y - self.height / 2) < arrow_size:
+            elif self._rect_hit(right_rect, local_x, local_y):
                 self._hovered_arrow = "right"
 
         old_ind = self._hovered_indicator
         self._hovered_indicator = -1
 
         if self.dots and self._items:
-            metrics = carousel_metrics()
-            indicator_y = self.height - float(metrics["indicator_offset"])
+            start_x, indicator_y, dot_size_active, gap = self._indicator_geometry()
             n = len(self._items)
-            dot_size_active = float(metrics["dot_size_active"])
-            gap = float(metrics["dot_gap"])
-            total_w = n * dot_size_active + (n - 1) * gap
-            start_x = (self.width - total_w) / 2
             for i in range(n):
                 cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2
+                if cx < 0 or cx > self.width:
+                    continue
                 if abs(local_x - cx) < dot_size_active / 2 and abs(local_y - indicator_y) < dot_size_active / 2:
                     self._hovered_indicator = i
                     break
@@ -300,6 +297,30 @@ class Carousel(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         return (400, 200)
 
+    def _arrow_rects(self) -> Tuple[Rect, Rect]:
+        """左右箭头矩形（布局/绘制/命中唯一来源；窄宽时钳制在布局矩形内）。"""
+        arrow_s = 24.0
+        arrow_y = (self.height - arrow_s) / 2.0
+        left_x = min(8.0, max(0.0, self.width - arrow_s))
+        right_x = max(0.0, self.width - 8.0 - arrow_s)
+        return (Rect(left_x, arrow_y, arrow_s, arrow_s), Rect(right_x, arrow_y, arrow_s, arrow_s))
+
+    def _indicator_geometry(self) -> Tuple[float, float, float, float]:
+        """指示点几何：起始 x / 圆心 y / 激活点直径 / 间距（绘制与命中共用）。"""
+        metrics = carousel_metrics()
+        dot_size_active = float(metrics["dot_size_active"])
+        gap = float(metrics["dot_gap"])
+        n = len(self._items)
+        total_w = n * dot_size_active + (n - 1) * gap
+        # 窄宽/多指示点：起点不越出左边界，右侧放不下的点跳过（见各调用方）
+        start_x = max(0.0, (self.width - total_w) / 2.0)
+        center_y = self.height - float(metrics["indicator_offset"])
+        return (start_x, center_y, dot_size_active, gap)
+
+    @staticmethod
+    def _rect_hit(rect: Rect, x: float, y: float) -> bool:
+        return rect.x <= x <= rect.x + rect.width and rect.y <= y <= rect.y + rect.height
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
@@ -312,12 +333,11 @@ class Carousel(Component):
             current.set_bounds_internal(0, 0, self.width, self.height)
 
         if self.arrows:
-            arrow_s = 24
-            arrow_y = (self.height - arrow_s) / 2
-            self._arrow_left.layout(BoxConstraints.tight(arrow_s, arrow_s))
-            self._arrow_left.set_bounds_internal(8, arrow_y, arrow_s, arrow_s)
-            self._arrow_right.layout(BoxConstraints.tight(arrow_s, arrow_s))
-            self._arrow_right.set_bounds_internal(self.width - 8 - arrow_s, arrow_y, arrow_s, arrow_s)
+            left_rect, right_rect = self._arrow_rects()
+            self._arrow_left.layout(BoxConstraints.tight(left_rect.width, left_rect.height))
+            self._arrow_left.set_bounds_internal(left_rect.x, left_rect.y, left_rect.width, left_rect.height)
+            self._arrow_right.layout(BoxConstraints.tight(right_rect.width, right_rect.height))
+            self._arrow_right.set_bounds_internal(right_rect.x, right_rect.y, right_rect.width, right_rect.height)
 
         return (self.width, self.height)
 
@@ -356,12 +376,8 @@ class Carousel(Component):
         n = len(self._items)
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
         metrics = carousel_metrics()
-        indicator_y = self.height - float(metrics["indicator_offset"])
-        dot_size_active = float(metrics["dot_size_active"])
+        start_x, indicator_y, dot_size_active, gap = self._indicator_geometry()
         dot_size_inactive = float(metrics["dot_size_inactive"])
-        gap = float(metrics["dot_gap"])
-        total_w = n * dot_size_active + (n - 1) * gap
-        start_x = (self.width - total_w) / 2
 
         for i in range(n):
             is_active = i == self._current_index
@@ -376,6 +392,9 @@ class Carousel(Component):
                 dot_size = dot_size_inactive
 
             cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2
+            # 窄宽/多指示点：放不下的点不绘制（禁止画到布局矩形外）
+            if cx - dot_size / 2 < 0 or cx + dot_size / 2 > self.width:
+                continue
             cy = indicator_y
             dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)
             context.draw_ellipse(dot_rect, fill_color=dot_color)

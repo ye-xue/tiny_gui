@@ -16,7 +16,7 @@ Disabled 禁用包装组件
     Disabled(disabled=is_disabled, child=Button(text="按钮"))
 """
 
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from ...core import Color, Rect
 from ...core.events import EventType
@@ -77,6 +77,11 @@ class Disabled(Component):
         self._disabled = True
         self._mask_opacity = 0.05
 
+        # 传播账本：记录「由本包装器改写」的子组件原值，启用时按原值恢复（不覆盖
+        # 子组件自身的 disabled 与响应式绑定）。构造期先关闭传播，子树加入完成后再统一同步。
+        self._propagation_ready = False
+        self._propagated_disabled: Dict[Component, bool] = {}
+
         # 纯内部状态（无 property）
         self._hovered = False
         self.padding = 0
@@ -93,7 +98,10 @@ class Disabled(Component):
         self.mask_color = mask_color
         # mask_opacity setter 有 max/min 钳制，必须走 setter
         self.mask_opacity = mask_opacity
+        self._propagation_ready = True
         self.disabled = disabled
+        # 构造期 _disabled 预置 True：disabled=True 时 setter 被相等守卫跳过，这里补一次同步
+        self._update_children_enabled()
 
         # ✅ 在捕获阶段拦截鼠标事件：禁用时阻止事件传播到子组件，并统一管理光标
         # 这样子组件无需任何特殊处理，也不会因 MOUSE_LEAVE 重置光标导致抖动
@@ -144,16 +152,72 @@ class Disabled(Component):
         self._mask_opacity = max(0.0, min(1.0, value))
         self.request_repaint()
 
-    def _update_children_enabled(self):
-        disabled = self._disabled
-        for child in self._children:
-            child.disabled = disabled
-            self._propagate_disabled(child, disabled)
+    # ==================== 子孙禁用传播 ====================
 
-    def _propagate_disabled(self, component: Component, disabled: bool):
+    @staticmethod
+    def _has_reactive_disabled(component: Component) -> bool:
+        """子组件是否把 ``disabled`` 绑定到响应式源。
+
+        绑定优先：静态赋值会走 ``_wrap_property_setter`` 清理订阅，永久破坏
+        子组件自身的 Signal/Memo 绑定，因此这类组件由绑定决定状态。
+        """
+        bindings = getattr(component, "_reactive_bindings", None) or {}
+        if "disabled" in bindings:
+            return True
+        detached = getattr(component, "_detached_bindings", None) or {}
+        return "disabled" in detached
+
+    def _update_children_enabled(self):
+        """按当前状态同步子树：禁用时改写并记账，启用时按原值恢复。
+
+        只改写「由本包装器改写」的组件（``_propagated_disabled`` 记录原值），
+        启用时恢复原值而不是统一写 False，避免破坏子组件自身的禁用状态。
+        """
+        if not getattr(self, "_propagation_ready", False):
+            return
+        if self._disabled:
+            for child in self._children:
+                self._disable_subtree(child)
+        else:
+            self._restore_disabled()
+
+    def _disable_subtree(self, component: Component):
+        if not self._has_reactive_disabled(component):
+            if component not in self._propagated_disabled:
+                self._propagated_disabled[component] = component.disabled
+            if not component.disabled:
+                component.disabled = True
         for child in component._children:
-            child.disabled = disabled
-            self._propagate_disabled(child, disabled)
+            self._disable_subtree(child)
+
+    def _restore_disabled(self):
+        entries = list(self._propagated_disabled.items())
+        self._propagated_disabled.clear()
+        for component, prior in entries:
+            # 包装期间改为响应式绑定：交还绑定，不再静态回写
+            if self._has_reactive_disabled(component):
+                continue
+            if component.disabled != prior:
+                component.disabled = prior
+
+    def _propagate_to_new_child(self, child: Component) -> None:
+        if self._disabled and getattr(self, "_propagation_ready", False):
+            self._disable_subtree(child)
+
+    # ── 动态加入的子树同样需要传播（旧实现只覆盖构造期/挂载期）──
+
+    def add_child(self, child: Component):
+        super().add_child(child)
+        self._propagate_to_new_child(child)
+
+    def insert_child(self, index: int, child: Component):
+        super().insert_child(index, child)
+        self._propagate_to_new_child(child)
+
+    def replace_child(self, old_child: Component, new_child: Component):
+        super().replace_child(old_child, new_child)
+        self._propagated_disabled.pop(old_child, None)
+        self._propagate_to_new_child(new_child)
 
     def _capture_mouse_event(self, event):
         """捕获阶段拦截鼠标事件
@@ -186,44 +250,52 @@ class Disabled(Component):
             # mount 时确保子组件状态与当前 disabled 一致
             self._update_children_enabled()
 
-    def layout(self, constraints):
+    def layout(self, constraints: BoxConstraints):
+        """布局：单子组件透明代理父约束；多子组件按垂直堆叠（内部辅助用法）。"""
         visible_children = [child for child in self._children if child.visible]
 
         if not visible_children:
-            return constraints.constrain(0, 0)
+            self.width, self.height = constraints.constrain(0, 0)
+            return (self.width, self.height)
 
-        child_sizes = []
-        total_children_height = 0.0
+        if len(visible_children) == 1:
+            # 红线 11：父约束原样下传，自身尺寸取子组件 layout() 返回值
+            child = visible_children[0]
+            child_width, child_height = child.layout(constraints)
+            child.set_bounds_internal(0, 0, child_width, child_height)
+            self.width, self.height = constraints.constrain(child_width, child_height)
+            return (self.width, self.height)
+
+        sizes = []
         max_child_width = 0.0
+        total_height = 0.0
+        remaining = constraints.max_height
 
         for child in visible_children:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=constraints.max_width - 2 * self.padding, min_height=0, max_height=float("inf")
+                min_width=constraints.min_width,
+                max_width=constraints.max_width,
+                min_height=0,
+                max_height=remaining,
             )
             child_width, child_height = child.layout(child_constraints)
-
-            if child_width == float("inf"):
-                child_width = (
-                    int(constraints.max_width - 2 * self.padding) if constraints.max_width != float("inf") else 100
-                )
-            if child_height == float("inf"):
-                child_height = 100
-
-            child_sizes.append((child_width, child_height))
-            total_children_height += child_height
+            sizes.append((child_width, child_height))
             max_child_width = max(max_child_width, child_width)
+            total_height += child_height
+            if remaining != float("inf"):
+                remaining = max(0.0, remaining - child_height)
 
-        total_height = total_children_height + self.spacing * (len(visible_children) - 1) + 2 * self.padding
+        total_height += self.spacing * (len(visible_children) - 1)
 
         current_y = float(self.padding)
-        for i, child in enumerate(visible_children):
-            child_width, child_height = child_sizes[i]
-            child_x = float(self.padding)
-
-            child.set_bounds_internal(child_x, current_y, child_width, child_height)
+        for child, (child_width, child_height) in zip(visible_children, sizes):
+            child.set_bounds_internal(float(self.padding), current_y, child_width, child_height)
             current_y += child_height + self.spacing
 
-        return constraints.constrain(max_child_width + 2 * self.padding, total_height)
+        total_width = max_child_width + 2 * self.padding
+        total_height += 2 * self.padding
+        self.width, self.height = constraints.constrain(total_width, total_height)
+        return (self.width, self.height)
 
     def render(self, context):
         # 渲染子组件

@@ -383,62 +383,70 @@ class Upload(Component):
 
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
-        # 拖放区
-        drop_rect = Rect(0, 0, self.width, self._drop_height)
-        context.draw_rectangle(
-            drop_rect,
-            fill_color=t.fill_quaternary if self._hovered else t.bg_container,
-            border_color=t.primary if self._hovered else t.border_secondary,
-            border_width=1,
-            radius=t.border_radius_sm,
-        )
-        font = Font(size=t.font_size_base, weight=400)
-        _, text_h = context.measure_text(self.button_text, font)
-        context.draw_text(
-            self.button_text,
-            Rect(
-                (self.width - self._measure(context, self.button_text, font)) / 2,
-                (self._drop_height - text_h) / 2,
-                self.width,
-                text_h,
-            ),
-            font,
-            t.text_secondary,
-        )
-
-        # 文件列表
-        row_font = Font(size=t.font_size_sm, weight=400)
-        for index, entry in enumerate(self._files if self.show_upload_list else []):
-            y = self._drop_height + self._pad + index * self._row_height
+        # 窄宽/多文件时行内坐标可能为负或越出布局矩形：统一裁剪到自身范围，
+        # 避免画到相邻组件上（红线 2：越界绘制必须有边界）
+        context.save_clip()
+        context.clip_rect(0, 0, max(0.0, self.width), max(0.0, self.height))
+        try:
+            # 拖放区
+            drop_rect = Rect(0, 0, self.width, self._drop_height)
             context.draw_rectangle(
-                Rect(0, y, self.width, self._row_height - 2), fill_color=t.fill_quaternary, radius=4
+                drop_rect,
+                fill_color=t.fill_quaternary if self._hovered else t.bg_container,
+                border_color=t.primary if self._hovered else t.border_secondary,
+                border_width=1,
+                radius=t.border_radius_sm,
             )
-            name = self._truncate(context, entry.name, self.width - 160, row_font)
-            context.draw_text(name, Rect(8, y + 5, self.width - 160, 18), row_font, t.text)
-            status_text = self._status_text(entry)
+            font = Font(size=t.font_size_base, weight=400)
+            _, text_h = context.measure_text(self.button_text, font)
             context.draw_text(
-                status_text,
-                Rect(self.width - 140, y + 5, 70, 18),
-                row_font,
-                t.error if entry.status == "error" else t.text_secondary,
+                self.button_text,
+                Rect(
+                    max(0.0, (self.width - self._measure(context, self.button_text, font)) / 2),
+                    (self._drop_height - text_h) / 2,
+                    max(0.0, self.width),
+                    text_h,
+                ),
+                font,
+                t.text_secondary,
             )
-            # 进度条
-            bar = Rect(self.width - 66, y + 11, 40, 4)
-            context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=2)
-            progress = max(0.0, min(100.0, entry.progress)) / 100.0
-            if progress > 0:
-                color = t.success if entry.status == "done" else (t.error if entry.status == "error" else t.primary)
+
+            # 文件列表
+            row_font = Font(size=t.font_size_sm, weight=400)
+            name_width = max(0.0, self.width - 160)
+            for index, entry in enumerate(self._files if self.show_upload_list else []):
+                y = self._drop_height + self._pad + index * self._row_height
                 context.draw_rectangle(
-                    Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=2
+                    Rect(0, y, max(0.0, self.width), self._row_height - 2), fill_color=t.fill_quaternary, radius=4
                 )
-            # 删除按钮
-            if index == self._remove_hovered:
-                context.draw_rectangle(
-                    Rect(self.width - 24, y + 4, 18, 18), fill_color=t.fill_tertiary, radius=9
+                name = self._truncate(context, entry.name, max(1.0, name_width), row_font)
+                context.draw_text(name, Rect(8, y + 5, name_width, 18), row_font, t.text)
+                status_text = self._status_text(entry)
+                context.draw_text(
+                    status_text,
+                    Rect(max(0.0, self.width - 140), y + 5, 70, 18),
+                    row_font,
+                    t.error if entry.status == "error" else t.text_secondary,
                 )
-            cx, cy = self.width - 15, y + 13
-            context.draw_line(cx - 4, cy - 4, cx + 4, cy + 4, t.text_secondary, 1.2)
-            context.draw_line(cx + 4, cy - 4, cx - 4, cy + 4, t.text_secondary, 1.2)
+                # 进度条
+                bar = Rect(max(0.0, self.width - 66), y + 11, 40, 4)
+                context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=2)
+                progress = max(0.0, min(100.0, entry.progress)) / 100.0
+                if progress > 0:
+                    color = t.success if entry.status == "done" else (t.error if entry.status == "error" else t.primary)
+                    context.draw_rectangle(
+                        Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=2
+                    )
+                # 删除按钮
+                if index == self._remove_hovered:
+                    context.draw_rectangle(
+                        Rect(max(0.0, self.width - 24), y + 4, 18, 18), fill_color=t.fill_tertiary, radius=9
+                    )
+                cx, cy = max(0.0, self.width - 15), y + 13
+                context.draw_line(cx - 4, cy - 4, cx + 4, cy + 4, t.text_secondary, 1.2)
+                context.draw_line(cx + 4, cy - 4, cx - 4, cy + 4, t.text_secondary, 1.2)
+        finally:
+            context.restore_clip()
 
     @staticmethod
     def _status_text(entry: UploadFile) -> str:
