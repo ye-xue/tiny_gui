@@ -81,6 +81,8 @@ class Show(_SingleChildControlFlow):
     _keyed: bool
     _keep_alive: bool
     _builder_arity_cache: Optional[bool]
+    _builder: Optional[Callable]
+    _fallback: Optional[Callable]
 
     @property
     def when(self):
@@ -111,6 +113,8 @@ class Show(_SingleChildControlFlow):
 
     @builder.setter
     def builder(self, value):
+        if value is self._builder:
+            return
         self._builder = value
         self._builder_arity_cache = None
         if self._is_mounted and (
@@ -134,6 +138,8 @@ class Show(_SingleChildControlFlow):
                 "Show(keep_alive=True) 不能与 fallback 同时使用："
                 "保活语义只在无条件占位时成立"
             )
+        if value is self._fallback:
+            return
         self._fallback = value
         if self._is_mounted and not bool(self._when):
             self._sync_visibility(force_rebuild=True)
@@ -213,6 +219,8 @@ class Show(_SingleChildControlFlow):
 
         # property 参数走 setter，触发响应式绑定
         self._builder_arity_cache = None
+        self._builder = None
+        self._fallback = None
         self.builder = builder
         self.fallback = fallback
         self.when = when

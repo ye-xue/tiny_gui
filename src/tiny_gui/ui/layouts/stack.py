@@ -167,7 +167,9 @@ class Stack(Component):
             max_w = max(max_w, w)
             max_h = max(max_h, h)
 
-        return (max_w or 100, max_h or 100)
+        # 无可测量的非 Positioned 子组件时返回 (0, 0)（基类契约：未指定 = 自适应），
+        # 不得用魔法 100 虚报尺寸
+        return (max_w, max_h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 忽略隐藏的子组件：只对可见元素计算尺寸与位置

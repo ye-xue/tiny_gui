@@ -9,7 +9,7 @@
 icon_path 属性或托盘控制器，保留在 ``ui/window.py``。
 """
 
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, Optional
 
 from ...core import Rect
 from ...core.events import ImePurpose
@@ -24,6 +24,7 @@ class WindowPlatformFacade:
     _renderer: Any
     _close_handler: Optional[Callable[[], bool]]
     _scale_factor: float
+    _corner_radius: float
 
     # ==================== 位置与尺寸 ====================
 
@@ -138,6 +139,24 @@ class WindowPlatformFacade:
             return True
         return self._platform_window.is_title_bar_visible()
 
+    def set_corner_radius(self, radius: float):
+        """设置窗口圆角半径（逻辑像素，0 表示直角）
+
+        仅无边框窗口（``title_bar=False``）可见生效；最大化 / 最小化 / 全屏时
+        平台会自动取消裁切，恢复普通状态后重新裁切。
+
+        Args:
+            radius: 圆角半径（逻辑像素，负数按 0 处理）
+        """
+        value = max(0.0, float(radius))
+        self._corner_radius = value
+        if self._platform_window is not None:
+            self._platform_window.set_corner_radius(value)
+
+    def get_corner_radius(self) -> float:
+        """获取窗口圆角半径（逻辑像素）"""
+        return self._corner_radius
+
     # ==================== 尺寸约束 / 关闭处理器 ====================
 
     def set_size_constraints(self, min_width: int = 0, min_height: int = 0, max_width: int = 0, max_height: int = 0):
@@ -209,14 +228,20 @@ class WindowPlatformFacade:
             self._platform_window.restore()
 
     def show(self):
-        """显示窗口（使其可见）"""
+        """显示窗口（使其可见），并恢复帧循环（隐藏期间被挂起）。"""
         if self._platform_window is not None:
             self._platform_window.show()
+        resume = getattr(self, "_resume_frame_loop", None)
+        if callable(resume):
+            resume()
 
     def hide(self):
-        """隐藏窗口（不可见但仍存在）"""
+        """隐藏窗口（不可见但仍存在），并挂起帧循环（不可见窗口不再出帧）。"""
         if self._platform_window is not None:
             self._platform_window.hide()
+        suspend = getattr(self, "_suspend_frame_loop", None)
+        if callable(suspend):
+            suspend()
 
     def is_visible(self) -> bool:
         """
@@ -503,16 +528,20 @@ class WindowPlatformFacade:
         if self._platform_window is not None:
             self._platform_window.start_drag()
 
-    def set_drag_region(self, rects: List[Rect]):
+    def set_drag_region(self, rects, exclude=None):
         """设置可拖拽区域（区域内 ``WM_NCHITTEST`` 返回 HTCAPTION，窗口可被拖动）
 
         通常用于无边框窗口的自定义标题栏；区域为逻辑像素、客户区坐标。
+        由系统接管拖拽，同时获得贴边分屏与双击最大化 / 还原。
 
         Args:
-            rects: 可拖拽矩形列表（``Rect``，逻辑像素）
+            rects: 可拖拽矩形列表（``Rect``，逻辑像素），或返回矩形列表的
+                无参回调（标题栏随布局变化时按需计算）
+            exclude: 可选排除矩形列表或回调；落在其中的点击保持客户区语义
+                （标题栏内的按钮 / 输入框不参与拖拽）
         """
         if self._platform_window is not None:
-            self._platform_window.set_drag_region(list(rects) if rects else [])
+            self._platform_window.set_drag_region(rects, exclude)
 
     def clear_drag_region(self):
         """清除可拖拽区域（恢复默认命中测试）"""

@@ -487,3 +487,15 @@ DComp 下绘制由脏标记驱动：帧循环只驱动 `WM_PAINT`，**不驱动�
 ---
 
 **最后校验：** 2026-10-25（tiny_gui 0.7.0）
+
+## 10. 帧循环生命周期与 Delta 钳制（补充）
+
+- **最小化挂起**：`Window._suspend_frame_loop()` / `_resume_frame_loop()`；不可见窗口不持续
+  渲染，恢复后由下一次动画请求重新调度。
+- **防重复**：`_frame_scheduled` / `_frame_timer_active` 保证当前帧未完成时不重复调度
+  （对齐 Flutter `_hasScheduledFrame`）；`FrameClock.cancel()` 可撤销尚未投递的一帧；
+  `stop_animation_timer()` 之后残留的帧交付按 `_frame_timer_active` 丢弃。
+- **Delta 钳制**：`AnimationManager._MAX_DELTA = 1/15`（~67ms），防止拖拽 / 挂起恢复后的
+  大跳跃把动画一步推完。
+- **回退开关**：`TINY_GUI_FRAME_CLOCK=auto|vsync|timer` 可强制回退 `SetTimer`（远程桌面
+  逃生口）；`WM_TIMER` 路径受 15.6ms 节拍量化，只作兜底，不得作为新平台默认帧时钟。

@@ -560,6 +560,9 @@ class Modal(_AnimatedOverlayBase):
         event.stop_propagation()
 
     def _handle_key_down(self, event):
+        # 隐藏后仍持有焦点的 Modal 不得吞掉 ESC 并误调 on_cancel（P1）
+        if not self.visible:
+            return
         if self.keyboard and hasattr(event, "key") and event.key:
             if event.key.key_name == "Escape":
                 self._handle_cancel(event)

@@ -78,6 +78,15 @@ class Container(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
+    # 内边距 / 外边距四边字段（构造器经 setter 写入，显式注解供 mypy 推断）
+    padding_left: float
+    padding_top: float
+    padding_right: float
+    padding_bottom: float
+    margin_left: float
+    margin_top: float
+    margin_right: float
+    margin_bottom: float
     bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_width = reactive_attr(default=0, invalidates="repaint")
@@ -142,7 +151,16 @@ class Container(Component):
 
     @padding.setter
     def padding(self, value):
-        self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = normalize_insets(value)
+        insets = normalize_insets(value)
+        current = (
+            getattr(self, "padding_left", None),
+            getattr(self, "padding_top", None),
+            getattr(self, "padding_right", None),
+            getattr(self, "padding_bottom", None),
+        )
+        if current == insets:
+            return
+        self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = insets
         self.request_layout()
 
     @property
@@ -151,7 +169,16 @@ class Container(Component):
 
     @margin.setter
     def margin(self, value):
-        self.margin_left, self.margin_top, self.margin_right, self.margin_bottom = normalize_insets(value)
+        insets = normalize_insets(value)
+        current = (
+            getattr(self, "margin_left", None),
+            getattr(self, "margin_top", None),
+            getattr(self, "margin_right", None),
+            getattr(self, "margin_bottom", None),
+        )
+        if current == insets:
+            return
+        self.margin_left, self.margin_top, self.margin_right, self.margin_bottom = insets
         self.request_layout()
 
     @property
@@ -170,7 +197,9 @@ class Container(Component):
         """应用额外约束到传入约束"""
         if self.constraints is None:
             return constraints
-        return constraints.enforce(self.constraints)
+        # AGENTS §5：固定尺寸容器用 additional.enforce(constraints) 取交集；
+        # 反写会把父约束放宽到 additional 的 min/max，冲突时突破父上限
+        return self.constraints.enforce(constraints)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if not self._children or not self._children[0].visible:
@@ -257,8 +286,8 @@ class Container(Component):
         child_x = align_offset(actual_content_width, child_width, ax)
         child_y = align_offset(actual_content_height, child_height, ay)
 
-        final_child_x = self.padding_left + child_x
-        final_child_y = self.padding_top + child_y
+        final_child_x = self.margin_left + self.padding_left + child_x
+        final_child_y = self.margin_top + self.padding_top + child_y
 
         child.set_bounds_internal(final_child_x, final_child_y, child_width, child_height)
 

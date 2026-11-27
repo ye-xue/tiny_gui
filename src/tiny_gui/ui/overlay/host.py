@@ -1060,29 +1060,41 @@ class OverlayHost(Component):
         return ax <= x <= ax + aw and ay <= y <= ay + ah
 
     def handle_overlay_outside_press(self, x: float, y: float) -> bool:
-        """处理浮层面板外的 MOUSE_DOWN（点击外部关闭）。
+        """处理浮层面板外的 MOUSE_DOWN（点击外部关闭，含嵌套宿主）。
 
-        按插入序自顶向下遍历可见条目：
-
-        - 命中面板矩形 → 返回 False（事件按正常路径路由到面板）；
-        - 命中锚点（触发器）矩形 → 返回 False（不消费，事件路由到触发器）；
-        - 条目是 barrier → 返回 False（遮罩拦截，不触发关闭）；
-        - 条目声明 ``dismiss_on_outside_click`` → 调用组件的
-          ``_on_overlay_outside_press(x, y)``（缺省回退到 ``hide()``），
-          返回 ``entry.consume_outside_press``（默认 False = 事件继续传给下层）；
-        - 其余条目继续向下检查。
-
-        “面板 ∪ 锚点 = inside”与 rc-trigger 的 trigger/popup 语义一致：
-        点击触发器不会关闭浮层，光标/输入等交互由触发器自身处理。
-
-        返回 True 表示事件已被消费（调用方不应再路由/合成 CLICK）。
+        先处理本宿主的条目（根宿主浮层位于最上层），未被消费时按树序
+        递归到嵌套宿主——嵌套宿主采用的浮层此前永远不会收到外点关闭。
         """
+        if self._handle_own_outside_press(x, y):
+            return True
+        for host in self._nested_hosts():
+            if host.handle_overlay_outside_press(x, y):
+                return True
+        return False
+
+    def _nested_hosts(self) -> List["OverlayHost"]:
+        """子树内的嵌套宿主（深度优先；嵌套宿主的内部由它自己递归）。"""
+        result: List[OverlayHost] = []
+        stack: List[Any] = list(self.all_children)
+        while stack:
+            node = stack.pop()
+            if isinstance(node, OverlayHost):
+                result.append(node)
+                continue
+            stack.extend(getattr(node, "all_children", ()))
+        return result
+
+    def _handle_own_outside_press(self, x: float, y: float) -> bool:
+        """处理本宿主账本内的外点关闭（坐标按宿主绝对原点换算）。"""
+
+        # 面板 / 锚点矩形使用窗口坐标；组件 offset 相对宿主层（嵌套宿主有偏移）
+        origin_x, origin_y = self.get_absolute_position()
         for entry in reversed(self._records.entries):
             component = entry.component
             if not component.visible:
                 continue
-            local_x = x - component.offset_x
-            local_y = y - component.offset_y
+            local_x = x - origin_x - component.offset_x
+            local_y = y - origin_y - component.offset_y
             if component.contains_point(local_x, local_y):
                 return False
             if self._point_in_anchor(entry, x, y):

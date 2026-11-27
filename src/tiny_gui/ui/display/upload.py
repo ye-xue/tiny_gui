@@ -10,13 +10,16 @@
 import mimetypes
 import os
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, List, Optional, Sequence, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
+from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import upload_metrics
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 
 __all__ = ["Upload", "UploadFile"]
@@ -57,9 +60,35 @@ class Upload(Component):
         upload.set_progress(upload.file_list[0], 50)
     """
 
-    _DROP_HEIGHT = 84
-    _ROW_HEIGHT = 28
-    _PAD = 8
+
+    # ── 声明式属性（reactive_attr）──
+    before_upload: Optional[Callable[[UploadFile], Optional[bool]]] = reactive_attr(
+        default=None, invalidates=None
+    )
+    max_count: Optional[int] = reactive_attr(default=None, invalidates=None)
+    show_upload_list = reactive_attr(default=True, invalidates="layout")
+    max_size: Optional[int] = reactive_attr(default=None, invalidates=None)
+    multiple = reactive_attr(default=True, invalidates=None)
+    on_change: Optional[Callable[[List[UploadFile]], None]] = reactive_attr(
+        default=None, invalidates=None
+    )
+    on_reject: Optional[Callable[[str, str], None]] = reactive_attr(default=None, invalidates=None)
+    button_text = reactive_attr(default="点击或拖拽文件到此区域", invalidates="layout")
+
+    # accept 保留手写 property：setter 需归一化扩展名 / MIME 列表
+    _accept: List[str]
+
+    @property
+    def accept(self) -> List[str]:
+        return list(self._accept)
+
+    @accept.setter
+    def accept(self, value: Optional[Union[str, Sequence[str]]]):
+        normalized = _normalize_accept(value)
+        if getattr(self, "_accept", None) == normalized:
+            return
+        self._accept = normalized
+        self.request_repaint()
 
     def __init__(
         self,
@@ -74,6 +103,7 @@ class Upload(Component):
         on_reject: Optional[Callable[[str, str], None]] = None,
         button_text: str = "点击或拖拽文件到此区域",
         key=None,
+        **kwargs,
     ):
         """
         Args:
@@ -88,8 +118,13 @@ class Upload(Component):
             on_reject: 校验失败回调 ``(path, reason)``（tiny_gui 扩展）
             button_text: 拖放区提示文本
         """
-        super().__init__(key=key)
+        super().__init__(key=key, **kwargs)
+        metrics = upload_metrics()
+        self._drop_height = int(metrics["drop_height"])
+        self._row_height = int(metrics["row_height"])
+        self._pad = int(metrics["pad"])
         self._files: List[UploadFile] = list(file_list or [])
+        self._accept: List[str] = []
         self.accept = _normalize_accept(accept)
         self.before_upload = before_upload
         self.max_count = max_count
@@ -242,6 +277,13 @@ class Upload(Component):
         if window is not None:
             window.enable_file_drop(True)
 
+    def on_unmount(self):
+        """卸载时关闭本组件独占的窗口级文件拖放能力（仍有其他 Upload 时保留）。"""
+        window = self.get_root_window()
+        super().on_unmount()
+        if window is not None and not _window_has_upload(window, exclude=self):
+            window.enable_file_drop(False)
+
     def _open_dialog(self):
         window = self.get_root_window()
         if window is None:
@@ -253,6 +295,7 @@ class Upload(Component):
                 multi_select=self.multiple,
             )
         except Exception:
+            logger.warning("打开文件选择对话框失败", exc_info=True)
             return
         if not result:
             return
@@ -296,7 +339,7 @@ class Upload(Component):
             self.remove_file(self._files[index])
             event.stop_propagation()
             return
-        if event.local_y < self._DROP_HEIGHT:
+        if event.local_y < self._drop_height:
             self._open_dialog()
             event.stop_propagation()
 
@@ -307,7 +350,7 @@ class Upload(Component):
         if index != self._remove_hovered:
             self._remove_hovered = index if index >= 0 else None
             self.request_repaint()
-        self.set_cursor(CursorType.HAND if (index >= 0 or event.local_y < self._DROP_HEIGHT) else CursorType.ARROW)
+        self.set_cursor(CursorType.HAND if (index >= 0 or event.local_y < self._drop_height) else CursorType.ARROW)
 
     def _handle_mouse_enter(self, event):
         self._hovered = True
@@ -322,9 +365,9 @@ class Upload(Component):
     # ==================== 布局 / 绘制 ====================
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        height = self._DROP_HEIGHT + self._PAD
+        height = self._drop_height + self._pad
         if self.show_upload_list and self._files:
-            height += len(self._files) * self._ROW_HEIGHT + self._PAD
+            height += len(self._files) * self._row_height + self._pad
         return (320.0, float(height))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -334,68 +377,76 @@ class Upload(Component):
         self._remove_rects = []
         if self.show_upload_list:
             for index in range(len(self._files)):
-                y = self._DROP_HEIGHT + self._PAD + index * self._ROW_HEIGHT
+                y = self._drop_height + self._pad + index * self._row_height
                 self._remove_rects.append((self.width - 22, y + 5, 16, 16))
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
-        # 拖放区
-        drop_rect = Rect(0, 0, self.width, self._DROP_HEIGHT)
-        context.draw_rectangle(
-            drop_rect,
-            fill_color=t.fill_quaternary if self._hovered else t.bg_container,
-            border_color=t.primary if self._hovered else t.border_secondary,
-            border_width=1,
-            radius=t.border_radius_sm,
-        )
-        font = Font(size=t.font_size_base, weight=400)
-        _, text_h = context.measure_text(self.button_text, font)
-        context.draw_text(
-            self.button_text,
-            Rect(
-                (self.width - self._measure(context, self.button_text, font)) / 2,
-                (self._DROP_HEIGHT - text_h) / 2,
-                self.width,
-                text_h,
-            ),
-            font,
-            t.text_secondary,
-        )
-
-        # 文件列表
-        row_font = Font(size=t.font_size_sm, weight=400)
-        for index, entry in enumerate(self._files if self.show_upload_list else []):
-            y = self._DROP_HEIGHT + self._PAD + index * self._ROW_HEIGHT
+        # 窄宽/多文件时行内坐标可能为负或越出布局矩形：统一裁剪到自身范围，
+        # 避免画到相邻组件上（红线 2：越界绘制必须有边界）
+        context.save_clip()
+        context.clip_rect(0, 0, max(0.0, self.width), max(0.0, self.height))
+        try:
+            # 拖放区
+            drop_rect = Rect(0, 0, self.width, self._drop_height)
             context.draw_rectangle(
-                Rect(0, y, self.width, self._ROW_HEIGHT - 2), fill_color=t.fill_quaternary, radius=4
+                drop_rect,
+                fill_color=t.fill_quaternary if self._hovered else t.bg_container,
+                border_color=t.primary if self._hovered else t.border_secondary,
+                border_width=1,
+                radius=t.border_radius_sm,
             )
-            name = self._truncate(context, entry.name, self.width - 160, row_font)
-            context.draw_text(name, Rect(8, y + 5, self.width - 160, 18), row_font, t.text)
-            status_text = self._status_text(entry)
+            font = Font(size=t.font_size_base, weight=400)
+            _, text_h = context.measure_text(self.button_text, font)
             context.draw_text(
-                status_text,
-                Rect(self.width - 140, y + 5, 70, 18),
-                row_font,
-                t.error if entry.status == "error" else t.text_secondary,
+                self.button_text,
+                Rect(
+                    max(0.0, (self.width - self._measure(context, self.button_text, font)) / 2),
+                    (self._drop_height - text_h) / 2,
+                    max(0.0, self.width),
+                    text_h,
+                ),
+                font,
+                t.text_secondary,
             )
-            # 进度条
-            bar = Rect(self.width - 66, y + 11, 40, 4)
-            context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=2)
-            progress = max(0.0, min(100.0, entry.progress)) / 100.0
-            if progress > 0:
-                color = t.success if entry.status == "done" else (t.error if entry.status == "error" else t.primary)
+
+            # 文件列表
+            row_font = Font(size=t.font_size_sm, weight=400)
+            name_width = max(0.0, self.width - 160)
+            for index, entry in enumerate(self._files if self.show_upload_list else []):
+                y = self._drop_height + self._pad + index * self._row_height
                 context.draw_rectangle(
-                    Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=2
+                    Rect(0, y, max(0.0, self.width), self._row_height - 2), fill_color=t.fill_quaternary, radius=4
                 )
-            # 删除按钮
-            if index == self._remove_hovered:
-                context.draw_rectangle(
-                    Rect(self.width - 24, y + 4, 18, 18), fill_color=t.fill_tertiary, radius=9
+                name = self._truncate(context, entry.name, max(1.0, name_width), row_font)
+                context.draw_text(name, Rect(8, y + 5, name_width, 18), row_font, t.text)
+                status_text = self._status_text(entry)
+                context.draw_text(
+                    status_text,
+                    Rect(max(0.0, self.width - 140), y + 5, 70, 18),
+                    row_font,
+                    t.error if entry.status == "error" else t.text_secondary,
                 )
-            cx, cy = self.width - 15, y + 13
-            context.draw_line(cx - 4, cy - 4, cx + 4, cy + 4, t.text_secondary, 1.2)
-            context.draw_line(cx + 4, cy - 4, cx - 4, cy + 4, t.text_secondary, 1.2)
+                # 进度条
+                bar = Rect(max(0.0, self.width - 66), y + 11, 40, 4)
+                context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=2)
+                progress = max(0.0, min(100.0, entry.progress)) / 100.0
+                if progress > 0:
+                    color = t.success if entry.status == "done" else (t.error if entry.status == "error" else t.primary)
+                    context.draw_rectangle(
+                        Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=2
+                    )
+                # 删除按钮
+                if index == self._remove_hovered:
+                    context.draw_rectangle(
+                        Rect(max(0.0, self.width - 24), y + 4, 18, 18), fill_color=t.fill_tertiary, radius=9
+                    )
+                cx, cy = max(0.0, self.width - 15), y + 13
+                context.draw_line(cx - 4, cy - 4, cx + 4, cy + 4, t.text_secondary, 1.2)
+                context.draw_line(cx + 4, cy - 4, cx - 4, cy + 4, t.text_secondary, 1.2)
+        finally:
+            context.restore_clip()
 
     @staticmethod
     def _status_text(entry: UploadFile) -> str:
@@ -434,3 +485,17 @@ class Upload(Component):
         if not self.visible or not self.contains_point(x, y):
             return None
         return self
+
+
+def _window_has_upload(window: Any, exclude: Optional[Component] = None) -> bool:
+    """窗口组件树内是否还有其它 Upload（卸载时决定关闭文件拖放能力）。"""
+    root = getattr(window, "overlay_host", None)
+    if root is None:
+        return False
+    stack: List[Any] = [root]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Upload) and node is not exclude:
+            return True
+        stack.extend(getattr(node, "all_children", ()))
+    return False

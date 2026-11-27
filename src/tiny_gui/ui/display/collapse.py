@@ -10,6 +10,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._glyph_cache import paint_glyph_cached
+from .._metrics import collapse_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from .icons import Down, Right
@@ -78,13 +79,28 @@ class Collapse(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
-    def _adopt_item_components(self) -> None:
-        """内容 / extra 组件由 Collapse 手动布局绘制（不入 _children，仅设置父链）。"""
-        for item in self._items:
-            if item.children is not None:
-                item.children.parent = self
-            if item.extra is not None:
-                item.extra.parent = self
+    def _adopt_item_components(self, previous: Optional[List[CollapseItem]] = None) -> None:
+        """内容 / extra 组件纳入组件树（``add_child`` 统一挂载 / 定位 / 命中）。
+
+        P1：旧实现只赋 ``parent`` 不入 ``_children``，内容永不 mount、不可命中、
+        ``update_absolute_position`` 不递归（滚动后可能被视口剔除）。作为真实子
+        组件后，布局 / 绘制 / 命中 / 绝对坐标与组件树同源；绘制仍由本组件控制
+        （按展开进度裁剪），见 ``find_component_at``。
+        """
+        current = [
+            child
+            for item in self._items
+            for child in (item.children, item.extra)
+            if child is not None
+        ]
+        live = set(current)
+        for item in previous or []:
+            for child in (item.children, item.extra):
+                if child is not None and child not in live and child in self._children:
+                    self.remove_child(child)
+        for child in current:
+            if child not in self._children:
+                self.add_child(child)
 
     @property
     def on_change(self) -> Optional[Callable[[List[str]], None]]:
@@ -93,6 +109,23 @@ class Collapse(Component):
     @on_change.setter
     def on_change(self, value: Optional[Callable[[List[str]], None]]):
         self._on_change = value
+
+    @property
+    def expand_icon(self) -> Optional[Callable[[bool], Component]]:
+        """自定义展开图标工厂 ``fn(expanded) -> Component``（None 用内置箭头）。"""
+        return self._expand_icon
+
+    @expand_icon.setter
+    def expand_icon(self, value: Optional[Callable[[bool], Component]]):
+        if value is not None and not callable(value):
+            raise TypeError(
+                f"Collapse.expand_icon 必须是 fn(expanded) -> Component 或 None，收到 {type(value).__name__}"
+            )
+        if value is self._expand_icon:
+            return
+        self._expand_icon = value
+        self._expand_icon_cache.clear()
+        self.request_repaint()
 
     @property
     def items(self) -> List[CollapseItem]:
@@ -107,8 +140,9 @@ class Collapse(Component):
             if item.key in seen:
                 raise ValueError(f"CollapseItem key 重复: {item.key!r}")
             seen.add(item.key)
+        previous = self._items
         self._items = value
-        self._adopt_item_components()
+        self._adopt_item_components(previous)
         for item in self._items:
             item._progress = 1.0 if item.key in self._active_keys else 0.0
             item._anim_from = item._progress
@@ -175,6 +209,12 @@ class Collapse(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
+        if self.disabled:
+            if self._hovered_index != -1:
+                self._hovered_index = -1
+                self.set_cursor(CursorType.ARROW)
+                self.request_repaint()
+            return
         local_y = event.local_y
         header_h = self._get_header_height()
         idx = -1
@@ -201,7 +241,7 @@ class Collapse(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, "mouse") or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
         local_y = event.local_y
         header_h = self._get_header_height()
@@ -264,13 +304,18 @@ class Collapse(Component):
         self.height = max(constraints.min_height, min(total_h, constraints.max_height))
 
         y_offset = 0.0
+        metrics = collapse_metrics()
         for item in self._items:
             if item.extra is not None:
                 extra_w, extra_h = item.extra.get_preferred_size()
-                arrow_reserve = 28.0 if item.show_arrow else 16.0
+                arrow_reserve = float(
+                    metrics["arrow_reserve"] if item.show_arrow else metrics["arrow_reserve_no_arrow"]
+                )
                 extra_w = min(float(extra_w), max(0.0, self.width * 0.4))
                 item.extra.layout(BoxConstraints.loose(extra_w, header_h))
-                extra_x = max(8.0, self.width - arrow_reserve - extra_w)
+                extra_x = max(
+                    float(metrics["extra_gap"]), self.width - arrow_reserve - extra_w
+                )
                 item.extra.set_bounds_internal(
                     extra_x, y_offset + (header_h - extra_h) / 2, extra_w, extra_h
                 )
@@ -283,6 +328,27 @@ class Collapse(Component):
                 y_offset += header_h
 
         return (self.width, self.height)
+
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        # 内容区按展开进度裁剪（与 render 的 clip_rect 同源）：折叠状态下内容
+        # 不可命中；extra 位于表头区域，正常下探。
+        for item in reversed(self._items):
+            extra = item.extra
+            if extra is not None and extra.visible:
+                result = extra.find_component_at(x - extra.offset_x, y - extra.offset_y)
+                if result:
+                    return result
+            child = item.children
+            if child is not None and child.visible and item._progress > 0:
+                visible_h = child.height * item._progress
+                child_y = y - child.offset_y
+                if 0 <= child_y <= visible_h:
+                    result = child.find_component_at(x - child.offset_x, child_y)
+                    if result:
+                        return result
+        return self
 
     def render(self, context: IGraphicsContext):
         header_h = self._get_header_height()
@@ -324,21 +390,25 @@ class Collapse(Component):
         )
 
         font = Font(size=theme_manager.current_theme.font_size_base, weight=600)
-        arrow_reserve = 40.0 if item.show_arrow else 20.0
+        metrics = collapse_metrics()
+        arrow_reserve = float(
+            metrics["arrow_reserve"] if item.show_arrow else metrics["arrow_reserve_no_arrow"]
+        )
+        text_pad_x = float(metrics["text_pad_x"])
         extra_w = 0.0
         if item.extra is not None and item.extra.visible:
-            extra_w = item.extra.width + 8
+            extra_w = item.extra.width + float(metrics["extra_gap"])
             item.extra.paint(context)
         text_rect = Rect(
-            16,
+            text_pad_x,
             header_y + (header_h - theme_manager.current_theme.font_size_base) / 2,
-            max(0.0, self.width - arrow_reserve - extra_w - 16),
+            max(0.0, self.width - arrow_reserve - extra_w - text_pad_x),
             theme_manager.current_theme.font_size_base,
         )
         context.draw_text(item.label, text_rect, font, text_color)
 
-        arrow_s = 12
-        arrow_x = self.width - 20
+        arrow_s = float(metrics["arrow_size"])
+        arrow_x = self.width - float(metrics["arrow_right_margin"])
         arrow_y = y_offset + (header_h - arrow_s) / 2
         arrow_color = theme_manager.current_theme.text_tertiary
         expanded = self._is_expanded(item)

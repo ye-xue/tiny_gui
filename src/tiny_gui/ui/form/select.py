@@ -14,7 +14,6 @@ from ...theme import theme_manager
 from .._component_tokens import surface_colors
 from .._metrics import select_metrics
 from .._semantic_colors import resolve_color
-from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icon import Icon
@@ -688,11 +687,57 @@ class Select(ThemeListenerMixin):
     _CLEAR_ICON_SIZE = 14
 
     # ── 声明式属性（reactive_attr）：相等守卫/失效通知由 descriptor 承担 ──
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    item_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    # font_size / item_height / color 保留手写 property：字体与行高会烘焙进
+    # 触发器 / 下拉面板，颜色参与触发器边框，运行期变化必须重建对应子树。
+    _font_size_value: Optional[int]
+    _item_height_value: Optional[int]
+    _color_value: Optional[Color]
     # show_search 保留手写 property：setter 负责创建/移除搜索框
     _show_search: bool
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size_value
+
+    @font_size.setter
+    def font_size(self, value: Optional[int]):
+        if self._font_size_value == value:
+            return
+        self._font_size_value = value
+        trigger_text = getattr(self, "_trigger_text", None)
+        if trigger_text is not None:
+            trigger_text.font_size = self.effective_font_size
+        self.request_layout()
+        if self._dropdown_open:
+            self._rebuild_overlay()
+
+    @property
+    def item_height(self) -> Optional[int]:
+        return self._item_height_value
+
+    @item_height.setter
+    def item_height(self, value: Optional[int]):
+        if self._item_height_value == value:
+            return
+        self._item_height_value = value
+        self.request_layout()
+        if self._dropdown_open:
+            self._rebuild_overlay()
+
+    @property
+    def color(self) -> Optional[Color]:
+        return self._color_value
+
+    @color.setter
+    def color(self, value: Optional[Color]):
+        if self._color_value == value:
+            return
+        self._color_value = value
+        if getattr(self, "_trigger", None) is not None:
+            self._sync_trigger()
+        self.request_repaint()
+        if self._dropdown_open:
+            self._rebuild_overlay()
 
     @property
     def show_search(self) -> bool:
@@ -1114,7 +1159,6 @@ class Select(ThemeListenerMixin):
         self._filter_input = None
         self._overlay: Optional[_SelectOverlay] = None
         self._trigger = None
-        self._dropdown = None
         self._option_tooltip = None
         self._trigger_arrow: Optional[Icon] = None
         self._trigger_text = None
@@ -1130,7 +1174,6 @@ class Select(ThemeListenerMixin):
 
         # 纯内部状态（无 property）
         self._hovered = False
-        self._pressed = False
         self._hovered_index = -1
         self._on_change = on_change
         self._on_clear = on_clear
@@ -1146,6 +1189,10 @@ class Select(ThemeListenerMixin):
         self._allow_clear = False
         self._max_tag_count = None
         self._clear_hovered = False
+        # 手写 property 的存储字段必须先于首次赋值初始化（setter 相等守卫会读取）
+        self._font_size_value = None
+        self._item_height_value = None
+        self._color_value = None
 
         # property 参数走 setter（font_size/placeholder 需在 options/value 之前，_rebuild_trigger 依赖）
         # preferred_height 同样必须先于 options/value：build_trigger(height=effective_height) 会把高度烘进
@@ -1331,7 +1378,7 @@ class Select(ThemeListenerMixin):
             return t.bg_container, t.error
         if self._status == ValidateStatus.WARNING:
             return t.bg_container, t.warning
-        border = t.primary if (self._hovered or self._dropdown_open) else t.border
+        border = self.effective_color if (self._hovered or self._dropdown_open) else t.border
         return t.bg_container, border
 
     def _rebuild_trigger(self):
@@ -1590,9 +1637,6 @@ class Select(ThemeListenerMixin):
 
         if 0 <= local_y < self.effective_height:
             self._request_open(not self.open)
-
-        self._pressed = True
-        self.request_repaint()
 
     def _handle_key_down(self, event):
         if not self.enabled:

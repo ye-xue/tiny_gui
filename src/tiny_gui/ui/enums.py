@@ -1,7 +1,10 @@
 """
 UI 组件枚举定义
 统一存放所有组件的类型安全枚举参数，支持 IDE 自动补全
-所有枚举值使用 Python snake_case 风格
+
+枚举值优先对齐 AntD 字面值（因此存在 snake_case / kebab-case / camelCase 三种写法）；
+``convert_enum`` 匹配前统一规范化（小写、去 ``_`` / ``-``），传入 snake_case / kebab-case /
+camelCase / 全大写均可识别。组件内部只用枚举成员比较。
 
 使用方式：
     直接传 Enum（推荐）：
@@ -235,6 +238,13 @@ class ChartType(Enum):
     POLAR_AREA = "polarArea"
     SCATTER = "scatter"
     BUBBLE = "bubble"
+
+
+class ChartIndexAxis(Enum):
+    """图表索引轴方向（柱状图 / 折线图水平或垂直）。"""
+
+    X = "x"
+    Y = "y"
 
 
 # ==================== 组件尺寸枚举 ====================
@@ -487,30 +497,6 @@ class ModalType(Enum):
     SUCCESS = "success"
     WARNING = "warning"
     ERROR = "error"
-
-
-# ==================== 复选框/单选框/开关相关枚举 ====================
-
-
-class CheckState(Enum):
-    """复选框状态枚举"""
-
-    UNCHECKED = "unchecked"
-    CHECKED = "checked"
-    INDETERMINATE = "indeterminate"
-
-
-# ==================== 下拉选择相关枚举 ====================
-
-
-# ==================== 滑块相关枚举 ====================
-
-
-class SliderStyle(Enum):
-    """滑块样式"""
-
-    DEFAULT = "default"
-    BAR = "bar"
 
 
 # ==================== 抽屉方向枚举 ====================

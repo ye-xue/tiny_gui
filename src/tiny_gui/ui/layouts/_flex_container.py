@@ -222,6 +222,9 @@ class _FlexContainer(Component):
         # ---- Phase 3: 计算位置 ----
         all_mains = [s[0] for s in child_sizes if s is not None]
         total_all_main = sum(all_mains)
+        # 内容宽度必须计入 spacing（红线 1）：CENTER/END 若只按子组件尺寸之和
+        # 计算起点，末端会溢出 spacing×(n-1)（历史 P1）。
+        total_content_main = total_all_main + self.spacing * max(0, len(children) - 1)
 
         main_align = self.main_axis_align
         is_space_align = main_align in (
@@ -241,9 +244,9 @@ class _FlexContainer(Component):
         gap = self.spacing  # 默认间距
 
         if main_align == MainAxisAlignment.CENTER:
-            current_main = self.padding + available_space // 2
+            current_main = self.padding + (actual_main - 2 * self.padding - total_content_main) // 2
         elif main_align == MainAxisAlignment.END:
-            current_main = actual_main - self.padding - total_all_main
+            current_main = actual_main - self.padding - total_content_main
         elif is_space_align:
             if available_space > 0:
                 if main_align == MainAxisAlignment.SPACE_BETWEEN:

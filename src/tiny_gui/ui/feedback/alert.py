@@ -9,7 +9,6 @@ from ...core import Color
 from ...theme import theme_manager
 from .._component_tokens import alert_colors
 from .._metrics import alert_metrics
-from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
@@ -55,15 +54,67 @@ class Alert(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    center = reactive_attr(default=False, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-
-    # type/title/message/closable/show_icon 保留手写 property：setter 触发 _rebuild() 子组件重建
+    # center / color / banner / action 保留手写 property：setter 触发 _rebuild()
+    # （布局与配色烘焙进子树），reactive_attr 只能标脏不会重建。
+    _center: bool
+    _color: Optional[Color]
+    _banner: bool
+    _action: Optional[Component]
     _type: AlertType
     _title: str
     _description: str
     _closable: bool
     _show_icon: bool
+
+    @property
+    def center(self) -> bool:
+        """内容是否居中（对齐 AntD ``centered``）。"""
+        return self._center
+
+    @center.setter
+    def center(self, value: bool):
+        value = bool(value)
+        if self._center == value:
+            return
+        self._center = value
+        self._rebuild()
+
+    @property
+    def color(self) -> Optional[Color]:
+        """自定义图标 / 标题颜色（None 使用 type 默认色）。"""
+        return self._color
+
+    @color.setter
+    def color(self, value: Optional[Color]):
+        if self._color == value:
+            return
+        self._color = value
+        self._rebuild()
+
+    @property
+    def banner(self) -> bool:
+        """横幅模式（无圆角 / 边框，铺满宽度）。"""
+        return self._banner
+
+    @banner.setter
+    def banner(self, value: bool):
+        value = bool(value)
+        if self._banner == value:
+            return
+        self._banner = value
+        self._rebuild()
+
+    @property
+    def action(self) -> Optional[Component]:
+        """右侧操作组件（运行期可替换 / 置 None）。"""
+        return self._action
+
+    @action.setter
+    def action(self, value: Optional[Component]):
+        if self._action is value:
+            return
+        self._action = value
+        self._rebuild()
 
     def _get_type_colors(self) -> dict:
         """按类型解析配色（主题切换安全；颜色映射见 _component_tokens.alert_colors）。"""
@@ -188,6 +239,9 @@ class Alert(Component):
         self._show_icon = show_icon
         self._banner = bool(banner)
         self._action = action
+        # 手写 property 的存储字段必须先于首次赋值初始化（setter 相等守卫会读取）
+        self._center = False
+        self._color = None
 
         # property 参数走 setter（descriptor 无重建副作用，可安全在 _rebuild 前赋值）
         self.color = color
@@ -242,8 +296,13 @@ class Alert(Component):
             children=column_children,
             spacing=theme.spacing_xxs,
             padding=0,
+            cross_axis_align="center" if self._center else "start",
         )
-        row_children.append(Expanded(child=content_column))
+        if self._center:
+            # 居中模式不占满剩余宽度：图标 + 文本作为一个整体居中
+            row_children.append(content_column)
+        else:
+            row_children.append(Expanded(child=content_column))
 
         if self._action is not None:
             row_children.append(SizedBox(width=theme.spacing_xs))
@@ -262,6 +321,7 @@ class Alert(Component):
             children=row_children,
             spacing=0,
             padding=0,
+            main_axis_align="center" if self._center else "start",
         )
 
         old_root = self._root
@@ -326,7 +386,7 @@ class Alert(Component):
         self._root.paint(context)
 
     def find_component_at(self, x, y):
-        if not self._root:
+        if not self.visible or not self._root or not self.contains_point(x, y):
             return None
         return self._root.find_component_at(x, y)
 

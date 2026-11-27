@@ -391,7 +391,7 @@ def tag_colors(
         else:
             colors = TagColors(
                 bg=variants["bg"],
-                border=variants["bg"],
+                border=variants["border"],
                 text=base,
                 close_hover_bg=base,
             )

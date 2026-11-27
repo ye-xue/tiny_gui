@@ -115,8 +115,12 @@ class _VirtualScrollContainer(Component):
 
     @overscan_count.setter
     def overscan_count(self, value: int):
-        self._overscan_count = max(0, value)
-        self.request_repaint()
+        converted = max(0, int(value))
+        if getattr(self, "_overscan_count", None) == converted:
+            return
+        self._overscan_count = converted
+        # 预渲染区间参与可见区间计算：必须重排才能改变实际布局的子项集合
+        self.request_layout()
 
     # ===== 滚动处理 =====
 

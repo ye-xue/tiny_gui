@@ -3,12 +3,11 @@
 """
 
 import math
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from ..attributes import reactive_attr
 from ..core import Component
 from ._loading_base import _LoadingBase
 
@@ -132,7 +131,32 @@ class DotLoading(_LoadingBase):
     """
 
     # ── 声明式属性（reactive_attr）──
-    dot_count = reactive_attr(default=3, invalidates="repaint")
+    # dot_count 保留手写 property：setter 需重建相位 / 缩放数组并校验 >= 1
+    _dot_count: int
+    _base_phases: List[float]
+    _phases: List[float]
+    _scales: List[float]
+
+    @property
+    def dot_count(self) -> int:
+        """圆点数量（>= 1；运行期可调整）。"""
+        return self._dot_count
+
+    @dot_count.setter
+    def dot_count(self, value: int):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"DotLoading.dot_count 必须是 >= 1 的整数，收到 {value!r}")
+        if getattr(self, "_dot_count", None) == value:
+            return
+        self._dot_count = value
+        # 相位 / 缩放数组按数量重建：否则动态调大后 on_animation_frame 越界、
+        # 调小后残留旧相位；count=0 还会让 dot_size 除零。
+        step = 1.0 / value
+        self._base_phases = [i * step for i in range(value)]
+        self._phases = [i * step for i in range(value)]
+        self._scales = [1.0] * value
+        self.request_layout()
+        self.request_repaint()
 
     def __init__(
         self,
@@ -162,10 +186,11 @@ class DotLoading(_LoadingBase):
             key=key,
         )
 
+        self._dot_count = 0
+        self._base_phases = []
+        self._phases = []
+        self._scales = []
         self.dot_count = dot_count
-        self._base_phases = [i * (1.0 / dot_count) for i in range(dot_count)]
-        self._phases = [i * (1.0 / dot_count) for i in range(dot_count)]
-        self._scales = [1.0] * dot_count
         self._animation_speed = 1.0
 
     @property

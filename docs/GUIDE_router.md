@@ -663,11 +663,11 @@ push('/new-path')
   ├─ before_leave(旧路由, 新路由)
   ├─ before_enter(新路由各级)
   ├─ 顶层 RouterView._rebuild_component_internal()
-  │   ├─ 创建新 PageComponent
+  │   ├─ 在 RouterView context 作用域内创建新 PageComponent（_run_builder）
   │   │   └─ 新页面中嵌套 RouterView 被创建
-  │   ├─ 旧 PageComponent.unmount()
+  │   ├─ 旧 PageComponent.remove_child() → unmount()
   │   │   └─ 递归 on_unmount()（旧嵌套 RouterView 销毁）
-  │   └─ _register_component_events(新 PageComponent)
+  │   └─ add_child(新 PageComponent)（挂载 / 布局 / 命中同源）
   ├─ request_layout()
   └─ WM_PAINT:
       └─ layout() → 嵌套 RouterView.layout()

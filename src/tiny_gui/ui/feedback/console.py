@@ -17,6 +17,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import console_metrics
 from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
@@ -116,6 +117,9 @@ class Console(Component):
     selectable = reactive_attr(default=True, invalidates=None)
     bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_radius = reactive_attr(default=0.0, invalidates="repaint")
+    padding_x = reactive_attr(default=6, invalidates="layout")
+    padding_y = reactive_attr(default=4, invalidates="layout")
+    line_spacing = reactive_attr(default=2, invalidates="layout")
 
     # scrollbar_mode 保留手写 property：setter 同步内部 scrollbar.mode
 
@@ -127,6 +131,9 @@ class Console(Component):
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         bg_color: Optional[Color] = None,
         border_radius: float = 0.0,
+        padding_x: Optional[int] = None,
+        padding_y: Optional[int] = None,
+        line_spacing: Optional[int] = None,
         key=None,
     ):
         """
@@ -153,9 +160,11 @@ class Console(Component):
         self.bg_color = bg_color
         self.border_radius = border_radius
 
-        self.padding_x = 6
-        self.padding_y = 4
-        self.line_spacing = 2
+        self.padding_x = padding_x if padding_x is not None else console_metrics()["padding_x"]
+        self.padding_y = padding_y if padding_y is not None else console_metrics()["padding_y"]
+        self.line_spacing = (
+            line_spacing if line_spacing is not None else console_metrics()["line_spacing"]
+        )
 
         self.scroll_offset: float = 0
         self.max_scroll: float = 0
@@ -221,10 +230,10 @@ class Console(Component):
 
     @property
     def effective_bg_color(self) -> Color:
-        """最终生效的背景色（用户值优先于主题 bg_container）。"""
+        """最终生效的背景色（用户值优先于主题 bg_code 终端底色）。"""
         if self.bg_color is not None:
             return self.bg_color
-        return theme_manager.current_theme.bg_container
+        return theme_manager.current_theme.bg_code
 
     def write(
         self,
@@ -725,15 +734,15 @@ class Console(Component):
 
         content_w = viewport_w - sb_width
 
-        # 绘制带圆角的背景（覆盖全宽，包括滚动条区域）
-        if self.border_radius > 0:
-            bg_rect = Rect(0, 0, viewport_w, viewport_h)
-            context.draw_rectangle(
-                bg_rect,
-                fill_color=self.effective_bg_color,
-                border_color=None,
-                radius=self.border_radius,
-            )
+        # 绘制背景（覆盖全宽，包括滚动条区域）。圆角为 0 时也必须有背景，
+        # 否则默认控制台没有终端底色、只有文字浮在父容器上。
+        bg_rect = Rect(0, 0, viewport_w, viewport_h)
+        context.draw_rectangle(
+            bg_rect,
+            fill_color=self.effective_bg_color,
+            border_color=None,
+            radius=self.border_radius,
+        )
 
         context.save_clip()
         context.clip_rect(0, 0, content_w, viewport_h)
@@ -745,6 +754,9 @@ class Console(Component):
             self._render_selection(context)
 
         for wl in self._layout_lines:
+            # 视口外行不绘制：大缓冲时避免逐行 draw_text 造成整帧卡顿
+            if wl.y + wl.height < 0 or wl.y > viewport_h:
+                continue
             text = wl.segment_text
             if not text:
                 continue
@@ -769,6 +781,8 @@ class Console(Component):
         sel_color = theme_manager.current_theme.text_selection_bg
 
         for wl in self._layout_lines:
+            if wl.y + wl.height < 0 or wl.y > self.height:
+                continue
             text = wl.segment_text
             if not text:
                 continue

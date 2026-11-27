@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import Theme, theme_manager
 from .._component_tokens import surface_colors
+from .._metrics import card_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CardVariant
@@ -60,6 +61,23 @@ class Card(Component):
     _cover: Optional[Component]
     _extra: Optional[Component]
     _actions: List[Component]
+    _title: str
+    _subtitle: str
+    _padding: Optional[int]
+    _title_padding: Optional[int]
+    _child: Optional[Component]
+
+    @property
+    def child(self) -> Optional[Component]:
+        """卡片内容子组件（运行期可替换 / 置 None，重建内部子树）。"""
+        return self._child
+
+    @child.setter
+    def child(self, value: Optional[Component]):
+        if self._child is value:
+            return
+        self._child = value
+        self._rebuild()
 
     @property
     def loading(self) -> bool:
@@ -117,7 +135,10 @@ class Card(Component):
 
     @actions.setter
     def actions(self, value: Optional[List[Component]]):
-        self._actions = list(value or [])
+        new_actions = list(value or [])
+        if new_actions == self._actions:
+            return
+        self._actions = new_actions
         self._rebuild()
 
     @property
@@ -141,6 +162,8 @@ class Card(Component):
 
     @title.setter
     def title(self, value: str):
+        if self._title == value:
+            return
         self._title = value
         self._rebuild()
 
@@ -150,26 +173,48 @@ class Card(Component):
 
     @subtitle.setter
     def subtitle(self, value: str):
+        if self._subtitle == value:
+            return
         self._subtitle = value
         self._rebuild()
 
     @property
-    def padding(self) -> int:
+    def padding(self) -> Optional[int]:
+        """内容区域内边距（None 使用 card_metrics 默认值）。"""
         return self._padding
 
     @padding.setter
-    def padding(self, value: int):
+    def padding(self, value: Optional[int]):
+        if self._padding == value:
+            return
         self._padding = value
         self._rebuild()
 
     @property
-    def header_padding(self) -> int:
+    def header_padding(self) -> Optional[int]:
+        """标题区域内边距（None 使用 card_metrics 默认值）。"""
         return self._title_padding
 
     @header_padding.setter
-    def header_padding(self, value: int):
+    def header_padding(self, value: Optional[int]):
+        if self._title_padding == value:
+            return
         self._title_padding = value
         self._rebuild()
+
+    @property
+    def effective_padding(self) -> int:
+        """最终生效的内容内边距（具体值优先于 metrics 默认）。"""
+        if self._padding is not None:
+            return int(self._padding)
+        return int(card_metrics()["padding"])
+
+    @property
+    def effective_header_padding(self) -> int:
+        """最终生效的标题内边距（具体值优先于 metrics 默认）。"""
+        if self._title_padding is not None:
+            return int(self._title_padding)
+        return int(card_metrics()["header_padding"])
 
     _border_radius: Optional[int]
 
@@ -197,8 +242,8 @@ class Card(Component):
         subtitle: str = "",
         child: Optional[Component] = None,
         variant: Union[CardVariant, str] = CardVariant.OUTLINED,
-        padding: int = 16,
-        header_padding: int = 16,
+        padding: Optional[int] = None,
+        header_padding: Optional[int] = None,
         border_radius: Optional[int] = None,
         cover: Optional[Component] = None,
         extra: Optional[Component] = None,
@@ -291,7 +336,7 @@ class Card(Component):
                     main_axis_size="max",
                     cross_axis_align="center",
                 )
-            header_container = Container(child=header_body, padding=self._title_padding)
+            header_container = Container(child=header_body, padding=self.effective_header_padding)
             column_children.append(header_container)
             # antd Card 头部分隔线与内容贴合，无上下间距
             column_children.append(Divider(margin_vertical=0))
@@ -299,13 +344,13 @@ class Card(Component):
         if self._child:
             content_container = Container(
                 child=self._child,
-                padding=self._padding,
+                padding=self.effective_padding,
             )
             column_children.append(content_container)
         elif self._content_children:
             content_container = Container(
                 child=Column(children=list(self._content_children), spacing=8, padding=0),
-                padding=self._padding,
+                padding=self.effective_padding,
             )
             column_children.append(content_container)
 
@@ -367,7 +412,7 @@ class Card(Component):
     def _get_header_height(self) -> float:
         if not self._title and not self._subtitle:
             return 0
-        h = theme_manager.current_theme.font_size_lg + self._title_padding * 2
+        h = theme_manager.current_theme.font_size_lg + self.effective_header_padding * 2
         if self._subtitle:
             h += theme_manager.current_theme.font_size_sm + 4
         return h
@@ -391,6 +436,13 @@ class Card(Component):
                 (self.width - spin_w) / 2, (self.height - spin_h) / 2, spin_w, spin_h
             )
         return (w, h)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：hover 阴影整体下移 ``shadow_medium_offset_y``，越过布局矩形下缘。"""
+        if not self.hoverable:
+            return super().paint_bounds()
+        offset = float(getattr(theme_manager.current_theme, "shadow_medium_offset_y", 0.0))
+        return (0.0, 0.0, self.width, self.height + max(0.0, offset))
 
     def render(self, context: IGraphicsContext):
         if not self._root:

@@ -155,6 +155,10 @@ class WindowEventRouter:
             # （避免同一尺寸变化被事件与绘制两条路径重复通知）。
             window._needs_layout = True
             window.request_repaint()
+            # Windows 把"从最小化恢复"映射为 WINDOW_RESIZE（WINDOW_RESTORE
+            # 全仓无发送方），不在这里恢复帧循环会让最小化→恢复后的动画永久冻结。
+            # resume_frame_loop 幂等：未挂起时直接返回。
+            window._resume_frame_loop()
             event.stop_propagation()
             return
 
@@ -440,9 +444,11 @@ class WindowEventRouter:
     def handle_capture_lost(self):
         """平台通知：鼠标捕获被系统夺走（WM_CAPTURECHANGED）
 
-        清理逻辑捕获状态，避免后续鼠标事件被错误路由给已结束拖拽的组件。
+        清理逻辑捕获状态，避免后续鼠标事件被错误路由给已结束拖拽的组件；
+        同时清空按下目标（拖拽出窗口后的 MOUSE_UP 不得合成幽灵 CLICK）。
         """
         self._window.focus_manager.release_mouse_capture()
+        self._window._click_synthesizer.clear_all_down()
 
     def handle_mouse_leave(self):
         """处理鼠标离开窗口客户区（由平台层 WM_MOUSELEAVE 调用）
@@ -461,23 +467,6 @@ class WindowEventRouter:
             evt = MouseInputEvent(EventType.MOUSE_LEAVE, MouseEvent(x=-1, y=-1), source=None)
             evt.target = comp
             self.dispatch_event(evt, comp, bubble=False)
-
-    # ==================== 事件注册 ====================
-
-    def register_all_events(self, window_manager) -> None:
-        """递归注册所有子组件事件处理器（平台窗口接入时调用）"""
-        window = self._window
-
-        if hasattr(window, "register_events") and callable(getattr(window, "register_events")):
-            window.register_events(window_manager)
-
-        def walk(node):
-            for child in node.all_children:
-                if hasattr(child, "register_events") and callable(getattr(child, "register_events")):
-                    child.register_events(window_manager)
-                walk(child)
-
-        walk(window)
 
 
 __all__ = ["WindowEventRouter"]

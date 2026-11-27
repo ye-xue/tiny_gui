@@ -5,7 +5,7 @@ Switch 多分支条件渲染组件
 Switch 负责评估与构建，Match 只是轻量分支描述符（见 match.py）。
 """
 
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 from ...core.logger import logger
 from ...core.reactive import Owner, create_effect, is_reactive
@@ -148,6 +148,28 @@ class Switch(_SingleChildControlFlow):
         """在独立子树 owner 内执行分支 builder，返回 (组件或 None, owner)"""
         return self._build_single_child(builder, *args, label=label, allow_none=True)
 
+    def _match_branch(self) -> Tuple[Optional[int], Optional[Callable]]:
+        """只评估 ``when``，返回 (分支标识, builder)，不执行 builder。
+
+        用于「分支未变则不重建」的快速判定：``_evaluate`` 会执行 builder 才能
+        确认它是否返回 None，代价是分支未变时也会产生副作用/绑定。
+        """
+        for index, case in enumerate(self.cases):
+            if case.when is None:
+                matched = True
+            elif is_reactive(case.when):
+                matched = bool(case.when())
+            else:
+                matched = bool(case.when)
+
+            if not matched or not case.builder:
+                continue
+            return index, case.builder
+
+        if self._fallback is not None:
+            return _FALLBACK_BRANCH, self._fallback
+        return None, None
+
     def _evaluate(self):
         """评估 cases + fallback，返回 (命中分支标识, 分支组件或 None, owner)
 
@@ -202,10 +224,15 @@ class Switch(_SingleChildControlFlow):
         if has_reactive:
 
             def update_branch():
+                # 先只评估条件：分支未变直接返回，不执行 builder（避免副作用与
+                # 临时组件/绑定的重复创建；旧实现会构建后丢弃产物）
+                branch, _builder = self._match_branch()
+                if branch == self._last_matched_branch:
+                    return
+
                 matched_branch, matched, owner = self._evaluate()
                 if matched_branch == self._last_matched_branch:
-                    # 分支未变：保留现有子组件（SolidJS 非 keyed 语义），
-                    # 分支内数据变化由子组件自身的属性绑定承担
+                    # builder 返回 None 后回退到同一分支：保留现有子组件
                     self._release_subtree_owner(owner)
                     return
                 self._last_matched_branch = matched_branch
@@ -244,6 +271,9 @@ class Switch(_SingleChildControlFlow):
     def unmount(self):
         if self._cleanup_fn:
             self._cleanup_fn()
+            # 清理后必须置空：mount() 以 _cleanup_fn 是否存在判断是否需要重建
+            # 订阅，残留旧 cleanup 会让重挂载后永久无内容（P1）。
+            self._cleanup_fn = None
         self._destroy_child()
         self._last_matched_branch = None
         self.request_layout()

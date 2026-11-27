@@ -96,7 +96,13 @@ class TableRowSeriesNumber:
         self.field = None if field is None else str(field)
         self.format = format
         self.cell_type = normalized_cell
-        self.header_type = normalized_header or ("checkbox" if normalized_cell == "checkbox" else "")
+        # header_type 显式传 "text" 时必须保留为空（关闭表头全选），
+        # 不能再用 `or` 回退到 checkbox —— 否则用户无法关闭表头复选框。
+        if header_type is None:
+            resolved_header = "checkbox" if normalized_cell == "checkbox" else ""
+        else:
+            resolved_header = normalized_header
+        self.header_type = resolved_header
         self.style = style
         self.header_style = header_style
         self.icon = "" if icon is None else str(icon)

@@ -168,6 +168,26 @@ class Drawer(_AnimatedOverlayBase):
             return 0.0
         return float(self._footer.get_preferred_size()[1]) + self.FOOTER_PADDING_V * 2
 
+    _child: Optional["Component"]
+
+    @property
+    def child(self) -> Optional[Component]:
+        """抽屉内容组件（运行期替换走组件树挂载/卸载）。"""
+        return self._child
+
+    @child.setter
+    def child(self, value: Optional[Component]):
+        if self._child is value:
+            return
+        old = self._child
+        if old is not None and old in self._children:
+            self.remove_child(old)
+        self._child = value
+        if value is not None and value not in self._children:
+            self.add_child(value)
+        self.request_layout()
+        self.request_repaint()
+
     def __init__(
         self,
         title: str = "",

@@ -84,7 +84,7 @@ class Switch(Component):
     active_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     inactive_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     thumb_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     @property
     def effective_width(self) -> int:

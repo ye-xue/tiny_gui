@@ -30,8 +30,12 @@ class InputTextModel:
     # ==================== 状态查询 ====================
 
     def has_selection(self) -> bool:
-        """是否有选中文本"""
-        return self.selection_start != -1 and self.selection_end != -1
+        """是否有选中文本（零长度选区不算选区，否则光标会消失）"""
+        return (
+            self.selection_start != -1
+            and self.selection_end != -1
+            and self.selection_start != self.selection_end
+        )
 
     def selected_range(self) -> Tuple[int, int]:
         """选区范围 (start, end)，调用方需先确认存在选区"""

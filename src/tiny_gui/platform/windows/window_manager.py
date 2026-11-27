@@ -15,6 +15,8 @@ argtypes 设置，供 WindowsWindow 导入使用。
 
 import atexit
 import ctypes
+import hashlib
+import os
 import sys
 from ctypes import (
     CFUNCTYPE,
@@ -48,8 +50,14 @@ from .threading_support import acquire_com_apartment, current_thread_id, release
 
 WS_OVERLAPPEDWINDOW = 0x00CF0000
 WS_VISIBLE = 0x10000000
+WS_CAPTION = 0x00C00000
+WS_THICKFRAME = 0x00040000
+WS_SYSMENU = 0x00080000
+WS_MINIMIZEBOX = 0x00020000
+WS_MAXIMIZEBOX = 0x00010000
 CS_HREDRAW = 0x0002
 CS_VREDRAW = 0x0001
+CS_DBLCLKS = 0x0008
 IDC_ARROW = 32512
 WHITE_BRUSH = 0
 SW_SHOW = 5
@@ -81,6 +89,9 @@ WS_EX_LAYERED = 0x00080000
 LWA_ALPHA = 0x00000002
 LWA_COLORKEY = 0x00000001
 
+# 扩展样式：显式声明窗口属于任务栏（无边框窗口不再依赖 WS_CAPTION 推断）
+WS_EX_APPWINDOW = 0x00040000
+
 # === 拖放 ===
 WM_DROPFILES = 0x0233
 
@@ -99,7 +110,23 @@ WM_SETTINGCHANGE = 0x001A
 WM_NCHITTEST = 0x0084
 HTCLIENT = 1
 HTCAPTION = 2
+# 缩放热区（四边 + 四角，DefWindowProc 的 HT* 约定）
+HTLEFT = 10
+HTRIGHT = 11
+HTTOP = 12
+HTTOPLEFT = 13
+HTTOPRIGHT = 14
+HTBOTTOM = 15
+HTBOTTOMLEFT = 16
+HTBOTTOMRIGHT = 17
 WM_NCLBUTTONDOWN = 0xA1
+
+# === 无边框窗口（title_bar=False）：客户区铺满 / 最大化贴工作区 / 圆角 ===
+WM_SIZE = 0x0005
+WM_GETMINMAXINFO = 0x0024
+WM_NCCALCSIZE = 0x0083
+SM_CXSIZEFRAME = 32
+SM_CXPADDEDBORDER = 92
 
 # === SetWindowPos 标志 ===
 SWP_NOZORDER = 0x0004
@@ -394,6 +421,27 @@ user32.ReleaseCapture.restype = wintypes.BOOL
 user32.ScreenToClient.argtypes = [wintypes.HWND, c_void_p]
 user32.ScreenToClient.restype = wintypes.BOOL
 
+# === 无边框窗口：缩放热区 / 圆角 / 最大化工作区 ===
+user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+user32.GetDpiForWindow.restype = wintypes.UINT
+user32.IsZoomed.argtypes = [wintypes.HWND]
+user32.IsZoomed.restype = wintypes.BOOL
+user32.IsIconic.argtypes = [wintypes.HWND]
+user32.IsIconic.restype = wintypes.BOOL
+user32.SetWindowRgn.argtypes = [wintypes.HWND, c_void_p, wintypes.BOOL]
+user32.SetWindowRgn.restype = ctypes.c_int
+# GetSystemMetricsForDpi 仅 Win10 1607+ 导出；缺失时调用方回退固定边框宽
+try:
+    user32.GetSystemMetricsForDpi.argtypes = [ctypes.c_int, wintypes.UINT]
+    user32.GetSystemMetricsForDpi.restype = ctypes.c_int
+except AttributeError:  # pragma: no cover - 旧系统兜底
+    pass
+# GDI 圆角区域：句柄是 64 位指针，必须声明 restype 防止截断
+gdi32.CreateRoundRectRgn.argtypes = [ctypes.c_int] * 6
+gdi32.CreateRoundRectRgn.restype = c_void_p
+gdi32.DeleteObject.argtypes = [c_void_p]
+gdi32.DeleteObject.restype = wintypes.BOOL
+
 # === TrackMouseEvent（WM_MOUSELEAVE 鼠标离开客户区追踪）===
 TME_LEAVE = 0x00000002
 
@@ -488,6 +536,97 @@ def _monitor_opaque_id(hmon: Any) -> int:
     return int(value) if value is not None else 0
 
 
+# ==================== 任务栏身份（AppUserModelID）====================
+
+#: AppUserModelID 长度上限（shell 文档约定，超出部分截断）
+APP_USER_MODEL_ID_MAX_LENGTH = 128
+
+try:
+    shell32.SetCurrentProcessExplicitAppUserModelID.argtypes = [wintypes.LPCWSTR]
+    shell32.SetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
+    shell32.GetCurrentProcessExplicitAppUserModelID.argtypes = [ctypes.POINTER(c_void_p)]
+    shell32.GetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
+    ole32.CoTaskMemFree.argtypes = [c_void_p]
+    ole32.CoTaskMemFree.restype = None
+    _HAS_APP_USER_MODEL_ID = True
+except AttributeError:  # pragma: no cover - 旧系统无此 API
+    _HAS_APP_USER_MODEL_ID = False
+
+
+def app_entry_path() -> str:
+    """应用入口绝对路径（frozen exe → 主脚本 → 解释器兜底）。"""
+    if getattr(sys, "frozen", False):
+        return os.path.abspath(sys.executable)
+    argv0 = sys.argv[0] if sys.argv else ""
+    if argv0 and os.path.isfile(argv0):
+        return os.path.abspath(argv0)
+    return os.path.abspath(sys.executable)
+
+
+def default_app_user_model_id(entry_path: Optional[str] = None) -> str:
+    """按入口路径派生默认 AppUserModelID（同路径稳定、不同路径互不相同）。
+
+    取路径哈希保证唯一性，取文件名词干保证可读性；长度不超过 128 字符。
+    """
+    path = app_entry_path() if entry_path is None else entry_path
+    digest = hashlib.sha1(path.encode("utf-8")).hexdigest()[:16]
+    stem = "".join(ch for ch in os.path.splitext(os.path.basename(path))[0] if ch.isalnum())
+    app_id = "tiny_gui.%s.%s" % (stem[:24] or "App", digest)
+    return app_id[:APP_USER_MODEL_ID_MAX_LENGTH]
+
+
+def get_app_user_model_id() -> Optional[str]:
+    """读取进程已显式设置的 AppUserModelID；未设置或 API 不可用时返回 None。"""
+    if not _HAS_APP_USER_MODEL_ID:
+        return None
+    try:
+        ptr = c_void_p()
+        hr = shell32.GetCurrentProcessExplicitAppUserModelID(byref(ptr))
+        if hr != S_OK or not ptr.value:
+            return None
+        try:
+            return str(ctypes.wstring_at(ptr.value))
+        finally:
+            ole32.CoTaskMemFree(ptr)
+    except Exception:  # pragma: no cover - 仅防御
+        logger.debug("读取 AppUserModelID 失败", exc_info=True)
+        return None
+
+
+def set_app_user_model_id(app_id: str) -> bool:
+    """显式设置进程 AppUserModelID（须在窗口首次显示前调用）。
+
+    Returns:
+        是否设置成功（API 不可用 / 空值 / HRESULT 失败返回 False）
+    """
+    if not app_id or not _HAS_APP_USER_MODEL_ID:
+        return False
+    try:
+        value = app_id[:APP_USER_MODEL_ID_MAX_LENGTH]
+        hr = shell32.SetCurrentProcessExplicitAppUserModelID(c_wchar_p(value))
+    except Exception:  # pragma: no cover - 仅防御
+        logger.debug("设置 AppUserModelID 失败", exc_info=True)
+        return False
+    if hr != S_OK:
+        logger.warning("SetCurrentProcessExplicitAppUserModelID 失败: 0x%08X", hr & 0xFFFFFFFF)
+        return False
+    return True
+
+
+def ensure_app_user_model_id() -> Optional[str]:
+    """确保进程有显式 AppUserModelID；应用自行设置的值不覆盖。
+
+    未显式设置时 Windows 以进程主模块（``python.exe`` / ``pythonw.exe``）的
+    身份给任务栏按钮取图标，窗口图标（``WM_SETICON``）不生效——表现为任务栏
+    显示解释器图标而不是程序图标。首次创建窗口前补一个按入口路径派生的 ID。
+    """
+    existing = get_app_user_model_id()
+    if existing:
+        return existing
+    app_id = default_app_user_model_id()
+    return app_id if set_app_user_model_id(app_id) else None
+
+
 class WindowsWindowManager:
     """Windows 窗口管理器（内部助手）
 
@@ -577,7 +716,9 @@ class WindowsWindowManager:
                       如果为 None，使用默认应用程序图标
         """
         wc = WNDCLASS()
-        wc.style = CS_HREDRAW | CS_VREDRAW
+        # CS_DBLCLKS：系统才会生成 WM_LBUTTONDBLCLK / WM_NCLBUTTONDBLCLK
+        # （无边框窗口的标题栏双击最大化依赖后者）
+        wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS
 
         # 如果没有提供窗口过程，使用带事件处理的默认过程
         if window_proc is None:

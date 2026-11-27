@@ -88,16 +88,35 @@ class Spin(_LoadingBase):
         self._rotation_speed = 360.0
         self._delay_timer_id: Optional[int] = None
         self._delay_pending = False
+        # 延迟期内不绘制指示器 / 遮罩（两种模式一致；有 child 时同样生效）
+        self._delay_elapsed_flag = self.delay <= 0
 
-    def on_mount(self):
-        if self._spinning and self.delay > 0 and self._child is None and not self._delay_pending:
+    def _start_animation(self):
+        """按 delay 语义启动：延迟未到只挂定时器，不启动旋转、不绘制。"""
+        delay = getattr(self, "delay", 0.0)
+        if (
+            delay > 0
+            and not getattr(self, "_delay_elapsed_flag", False)
+            and not getattr(self, "_delay_pending", False)
+        ):
             window = self.get_root_window()
             timer_manager = getattr(window, "timer_manager", None)
             if timer_manager is not None:
                 self._delay_pending = True
-                self._delay_timer_id = timer_manager.set_timer(self._delay_elapsed, int(self.delay * 1000))
+                self._delay_timer_id = timer_manager.set_timer(
+                    self._delay_elapsed, int(delay * 1000)
+                )
                 self.request_layout()
+                self.request_repaint()
                 return
+        super()._start_animation()
+
+    def _stop_animation(self):
+        self._cancel_delay()
+        self._delay_elapsed_flag = getattr(self, "delay", 0.0) <= 0
+        super()._stop_animation()
+
+    def on_mount(self):
         super().on_mount()
 
     def on_unmount(self):
@@ -107,8 +126,9 @@ class Spin(_LoadingBase):
     def _delay_elapsed(self):
         self._delay_timer_id = None
         self._delay_pending = False
+        self._delay_elapsed_flag = True
         if self._spinning:
-            self._start_animation()
+            super()._start_animation()
         self.request_layout()
         self.request_repaint()
 
@@ -151,6 +171,10 @@ class Spin(_LoadingBase):
     def render(self, context: IGraphicsContext):
         if self._child:
             self._child.paint(context)
+
+        if self._delay_pending:
+            # 延迟期内保持布局占位，但不绘制静止指示器 / 遮罩
+            return
 
         if self._spinning and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)

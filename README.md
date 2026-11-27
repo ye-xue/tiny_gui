@@ -1,8 +1,8 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.17.0<br>
-> **最后校验：** 2026-11-18（tiny_gui 0.17.0；移除顶层 `Match`，控制流 `Switch` / `Match` 统一从 `tiny_gui.ui.control_flow` 成对导入）
+> **版本：** 0.18.0<br>
+> **最后校验：** 2026-11-27（tiny_gui 0.18.0；无边框窗口系统集成下沉平台层，新增 `Window(corner_radius=...)` 与 `set_drag_region(..., exclude=...)`）
 
 > 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 / 0.16 / 0.17 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
@@ -336,6 +336,10 @@ if __name__ == "__main__":
 | Padding | 内边距 | `Padding(child=..., padding=20)` |
 | SizedBox | 固定尺寸 | `SizedBox(width=100, height=50)` |
 | Expanded | 扩展 | `Expanded(child=..., flex=1)` |
+| Flexible | 弹性布局（紧/松 fit） | `Flexible(child=..., flex=2, fit="loose")` |
+| Spacer | 弹性空白 | `Spacer(flex=1)`；`Spacer(min_size=8, flex=1)` |
+| Positioned | Stack 内绝对定位 | `Stack(children=[Positioned(left=10, top=10, child=Badge(...))])` |
+| LayoutBuilder | 按父约束构建子树（Flutter LayoutBuilder） | `LayoutBuilder(builder=lambda c: Row(...) if c.max_width >= 768 else Column(...))` |
 
 > 0.14 起布局词汇为 Flutter 语义（`Row` / `Column` / `Wrap` / `Stack` / `Align` …）；AntD 栅格与布局（`Col` / `Flex` / `Space` / `Layout` 族）已删除，见 [MIGRATION_0.14.md](docs/MIGRATION_0.14.md)。
 
@@ -355,7 +359,10 @@ if __name__ == "__main__":
 | Alert | 警告提示（banner / action） | `Alert(title="提示", description="内容", type="warning", banner=True, action=Button(...))` |
 | Result | 结果页（success / error / info / warning / 403 / 404 / 500） | `Result(status="success", title="提交成功", extra=[Button(text="返回")])`；`Result(status="404", sub_title="页面不存在")` |
 | Spin | 旋转加载 / 包裹内容（tip / delay） | `Spin(size=20)`；`Spin(tip="加载中...", delay=2.0)` |
+| DotLoading | 三点加载指示器 | `DotLoading()`；`DotLoading(dot_count=5, size=24)` |
+| SimpleLoading | 简洁旋转加载指示器 | `SimpleLoading()`；`SimpleLoading(size=24, color=...)` |
 | Skeleton | 骨架屏（头像 / 标题 / 段落 / 脉冲动画 / 子组件） | `Skeleton()`；`Skeleton(avatar=True, active=True)`；`Skeleton(loading=loaded, child=content)`；`SkeletonButton(block=True)` / `SkeletonAvatar(size="large")` |
+| SkeletonImage / SkeletonInput / SkeletonNode | 骨架屏占位块（图片 / 输入框 / 任意节点） | `SkeletonImage()`；`SkeletonInput(size="small")`；`SkeletonNode(height=48, width=200)` |
 | Fullscreen | 全屏覆盖 | `Fullscreen(child=Text(text="内容"))`；命令式：`window.fullscreen.enter(child=...)` / `exit()` |
 | Console | 控制台 | `Console().info("日志")` |
 
@@ -403,6 +410,14 @@ if __name__ == "__main__":
 > 💡 配合 `create_signal(list)` 使用：`set_todos(todos() + [item])` 构造新列表触发更新。For 自动响应信号变化。
 > 控制流 `Switch` 与 `Match` 从 `tiny_gui.ui.control_flow` 导入；顶层 `tiny_gui.Switch`
 > 与 `tiny_gui.ui.Switch` 都是表单开关（0.11 起）。
+
+### 浮层 / 系统组件
+
+| 组件 | 用途 | 示例 |
+|------|------|------|
+| OverlayComponent | 自定义浮层组件基类（声明式显隐 + `default_layer`） | `class MyPanel(OverlayComponent): default_layer = "popover"` |
+| Shortcuts | 快捷键绑定（拦截 KEY_DOWN / 鼠标事件，沿树查找 Actions） | `Shortcuts(shortcuts={Shortcut(key="ctrl+s"): "save"}, child=page)` |
+| Actions | action 名称 → 回调映射（供 Shortcuts 执行） | `Actions(actions={"save": save}, child=page)` |
 
 ---
 

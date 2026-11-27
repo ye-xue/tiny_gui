@@ -112,7 +112,13 @@ class OverlayComponent(Component):
             return
         layer = self.effective_layer
         if layer is None:
-            host.release(self)
+            # 已采用的条目切回内联：出层并挂回声明父，否则组件留在层内被隐藏，
+            # 既不可见也不参与布局，之后 show() 只切 visible 变成不可渲染幽灵（P2）。
+            # 声明父必须在 dispose 前取出：出层会清空 logical_parent。
+            declarer = getattr(self, "_logical_parent", None)
+            host.dispose(self, terminal=False)
+            if declarer is not None and self.parent is not declarer:
+                declarer.add_child(self)
         elif host.is_overlay_component(self) or self.visible:
             host.adopt(self, layer=layer, show=self.visible)
 
@@ -295,15 +301,16 @@ class _AnimatedOverlayBase(OverlayComponent):
     _anim_duration: float = 0.25
 
     def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
-        # 过渡动画（单 controller，进度 0→1）
+        # kwargs 循环可能先触发 open setter → _start_anim → 读取 _anim_ctrl，
+        # 动画设施必须先于 super().__init__ 创建（P3 AttributeError）。
         self._anim_ctrl = AnimationController(duration=self._anim_duration)
         self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
         self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
         # 初始置为已完成（进度 1），避免首帧误触发动画
         self._anim_ctrl._elapsed = self._anim_ctrl._duration
         self._anim_ctrl.add_listener(self._on_anim_changed)
+
+        super().__init__(**kwargs)
 
     @property
     def visible(self) -> bool:

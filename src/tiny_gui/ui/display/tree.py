@@ -245,6 +245,26 @@ class Tree(Component):
         multiple: bool = False,
         **kwargs,
     ):
+        """初始化树组件。
+
+        Args:
+            tree_data: 根节点列表（``TreeNode``）
+            selected_keys: 初始选中 key 列表
+            expanded_keys: 初始展开 key 列表
+            indent: 每级缩进（None 使用 ``tree_metrics`` 默认值）
+            on_select: 选中回调 ``(selected_keys, info)``
+            on_expand: 展开回调 ``(expanded_keys, info)``
+            scrollbar_mode: 滚动条模式
+            empty: 空数据占位组件
+            checkable: 是否显示复选框
+            checked_keys: 初始勾选 key 列表（父子联动）
+            on_check: 勾选回调 ``(checked_keys, info)``
+            show_search: 是否显示搜索框
+            search_value: 初始搜索文本
+            load_data: 懒加载回调 ``fn(node) -> 子节点列表``
+            multiple: 是否多选
+            **kwargs: 基类 ``Component`` 参数（如 ``key`` / ``id``）
+        """
         super().__init__(**kwargs)
 
         # multiple 需在 tree_data/selected_keys setter 之前就绪
@@ -500,7 +520,7 @@ class Tree(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, "mouse") or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
         local_x, local_y = event.local_x, event.local_y
         # 搜索栏不属于行区域：int() 向零取整会把栏内负偏移误算成行 0（点击搜索框下半
@@ -784,7 +804,8 @@ class Tree(Component):
                 return result
 
         if self._empty is not None and self._empty.visible:
-            result = self._empty.find_component_at(x, y)
+            # empty 子树位于搜索栏下方（offset_y = search_h）：命中需先换算局部坐标
+            result = self._empty.find_component_at(x, y - self._search_height)
             return result if result is not None else self
 
         return self

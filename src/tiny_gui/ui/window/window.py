@@ -10,6 +10,7 @@ feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关。
 # 平台转发 / 事件路由 / 绘制管线 / 托盘职责拆在 window_platform / window_events /
 # window_pipeline / window_tray，Window 只做生命周期、公开 API 与依赖组装。
+import math
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, cast
 
 from ...core import (
@@ -151,6 +152,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         renderer=None,
         key=None,
         title_bar: bool = True,
+        corner_radius: float = 0.0,
         router=None,
         app: "Optional[App]" = None,
     ):
@@ -182,6 +184,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             renderer: 平台渲染器实例（None 使用默认渲染器）
             key: 组件标识键
             title_bar: 是否显示窗口标题栏
+            corner_radius: 窗口圆角半径（逻辑像素，0 = 直角；仅 title_bar=False
+                的无边框窗口可见生效；最大化 / 最小化时自动取消裁切）
             router: Router 实例，子组件可通过 get_router() 获取
             app: 所属 App（多窗口运行时；通常由 App.create_window 注入）
 
@@ -318,6 +322,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # ✅ 标题栏控制
         self._title_bar = title_bar  # 标题栏是否可见
+        # ✅ 无边框窗口圆角（逻辑像素；title_bar=True 时平台裁切不生效）
+        # 构造期直接写字段（属性 setter 在平台窗口绑定后才转发）；NaN 由 max 归一为 0
+        self._corner_radius = max(0.0, float(corner_radius))
 
         # ✅ 关闭处理器（返回 False 阻止关闭；由 handle_event 的 WINDOW_CLOSE 分支调用）
         self._close_handler: Optional[Callable[[], bool]] = None
@@ -440,6 +447,22 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._icon_path = value
         if self._platform_window is not None and value:
             self._platform_window.set_icon(value)
+
+    @property
+    def corner_radius(self) -> float:
+        """窗口圆角半径（逻辑像素，0 表示直角；仅无边框窗口可见生效）"""
+        return self._corner_radius
+
+    @corner_radius.setter
+    def corner_radius(self, value: float):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError("corner_radius must be a number")
+        radius = float(value)
+        if not math.isfinite(radius) or radius < 0:
+            raise ValueError("corner_radius must be a finite non-negative number")
+        if radius == self._corner_radius:
+            return
+        self.set_corner_radius(radius)
 
     @property
     def scale_factor(self) -> float:
@@ -604,11 +627,17 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         if self._platform_window is None:
             return
 
+        old_width, old_height = self._width, self._height
         self._skip_window_resize = True
         self.width = width
         self.height = height
         self._skip_window_resize = False
         self._platform_window.set_size(int(width), int(height))
+        # 程序化尺寸写入会先于 _on_paint：尺寸检测届时不再触发，必须在此显式
+        # 通知 on_resize / MediaQueryData（否则回调与响应式尺寸永远停在旧值）。
+        if (old_width, old_height) != (self._width, self._height):
+            self._needs_layout = True
+            self._notify_resize(old_width, old_height, self._width, self._height)
 
     def set_bounds(self, x: int, y: int, width: int, height: int):
         """
@@ -623,11 +652,15 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         if self._platform_window is None:
             return
 
+        old_width, old_height = self._width, self._height
         self._skip_window_resize = True
         self.width = width
         self.height = height
         self._skip_window_resize = False
         self._platform_window.set_bounds(x, y, int(width), int(height))
+        if (old_width, old_height) != (self._width, self._height):
+            self._needs_layout = True
+            self._notify_resize(old_width, old_height, self._width, self._height)
 
     # ==================== 子组件管理（OverlayHost 是唯一直接子组件） ====================
     # Window 的树结构固定为 Window → OverlayHost → (BaseLayer | OverlayLayer...)；
@@ -855,10 +888,6 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """统一右键菜单入口（popover 层，点锚定，关闭后自动销毁）。"""
         return cast(ContextMenuService, self._get_service("context_menu"))
 
-    def _register_all_events(self, window_manager):
-        """递归注册所有子组件事件处理器（委托 WindowEventRouter）"""
-        self._event_router.register_all_events(window_manager)
-
     def set_icon(self, icon, width: int = 0, height: int = 0) -> bool:
         """
         设置窗口图标（统一接口，内部自动判断类型）
@@ -881,11 +910,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         result = self._platform_window.set_icon(icon, width, height)
         if result:
-            # 更新 icon_path 属性
-            if isinstance(icon, str):
-                self.icon_path = icon
-            else:
-                self.icon_path = None
+            # 直接写缓存字段：icon_path setter 会再调一次平台 set_icon，
+            # 导致图标被加载两次且首个 HICON 泄漏。
+            self._icon_path = icon if isinstance(icon, str) else None
 
             # 同步更新托盘图标
             if self._tray.bound and self._system:
@@ -1060,7 +1087,6 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             self._renderer = renderer
             self._owns_renderer = False
         platform_window.register_root_component(self)
-        self._register_all_events(platform_window)
         self.mount()
         self._platform_binding = previous
         self._platform_binding_owns_renderer = previous_owns
@@ -1086,6 +1112,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         - 默认图标（未指定 ``icon_path`` 时使用内置图标）
         - 标题栏可见性（构造 ``title_bar=False`` 时隐藏系统标题栏）
+        - 圆角半径（构造 ``corner_radius``；仅无边框窗口可见生效）
         - 文件拖放自动启用（构造时已提供 ``on_drop_files`` 回调；运行期后赋值
           请显式调用 ``enable_file_drop()``）
         - 托盘模式对话框宿主窗口同步
@@ -1106,6 +1133,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         if not self._title_bar:
             platform_window.set_title_bar_visible(False)
 
+        # 圆角：仅无边框窗口可见生效；0 表示直角（显式下发一次，便于平台清理旧区域）
+        platform_window.set_corner_radius(self._corner_radius)
+
         # 文件拖放：构造时提供回调则自动启用（平台层 DragAcceptFiles）
         if self.on_drop_files is not None:
             platform_window.enable_file_drop(True)
@@ -1125,10 +1155,12 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         - 在实际渲染时，_on_paint() 会直接调用子组件的 layout()
         - 这个方法提供了一个标准的布局入口，符合 Flutter 风格
         """
-        # Window 的尺寸通常已经由窗口管理器设置
-        # 这里只需要确保它符合约束
-        self.width = int(min(float(self.width), constraints.max_width))
-        self.height = int(min(float(self.height), constraints.max_height))
+        # 根窗口尺寸以 OS 为准：布局只做约束闭合，且不得反向调用平台 set_size。
+        # 直接写私有字段（公开 setter 会同步平台窗口尺寸，soft 约束下把
+        # OS 窗口改小）。
+        new_width, new_height = constraints.constrain(float(self._width), float(self._height))
+        self._width = int(new_width)
+        self._height = int(new_height)
 
         # 如果有子组件，为它们创建约束并布局
         if self._children:
@@ -1145,6 +1177,16 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         return (self.width, self.height)
 
+    def _current_dpi_scale(self) -> float:
+        """平台 DPI 缩放（headless / 平台不可用时回退 1.0）。"""
+        getter = getattr(self._platform_window, "get_dpi_scale", None)
+        if getter is None:
+            return 1.0
+        try:
+            return float(getter())
+        except Exception:
+            return 1.0
+
     def _notify_resize(self, old_width: int, old_height: int, new_width: int, new_height: int):
         """通知组件层窗口尺寸变化
 
@@ -1153,9 +1195,20 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         2. 调用 Window 自身的 on_resize 回调
         3. 递归通知所有子组件（调用 on_window_resize 钩子）
         """
+        if (int(old_width), int(old_height)) == (int(new_width), int(new_height)):
+            # 平台同步回调可能在逻辑尺寸已更新后才到达（old 读到新值）：
+            # 无变化不重复通知，避免 on_resize 收到 (new,new) 伪事件。
+            return
         # 1. 同步 MediaQueryData（须先于回调，保证 of() 读到本次新尺寸）
-        if hasattr(self, "_media_query_data") and self._media_query_data is not None:
-            self._media_query_data.update(new_width, new_height)
+        dpi_scale = self._current_dpi_scale()
+        if self._media_query_data is None:
+            from ..media_query import MediaQueryData
+
+            self._media_query_data = MediaQueryData(
+                width=new_width, height=new_height, dpi_scale=dpi_scale
+            )
+        else:
+            self._media_query_data.update(new_width, new_height, dpi_scale=dpi_scale)
 
         # 2. 调用 Window 级别的 on_resize 回调
         if self.on_resize:

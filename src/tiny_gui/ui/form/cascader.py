@@ -17,6 +17,7 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import cascader_metrics
 from ..core import BoxConstraints, Component
 from ..display.icons import Close, Down, Right
@@ -238,7 +239,7 @@ class _CascaderPanel(AnchoredPanel):
             row_children.append(Right(size=float(_ICON_SIZE), color=t.text_quaternary))
 
         base_bg = (
-            t.primary_bg
+            surface_colors(t, "primary").bg
             if is_active
             else None
         )
@@ -407,6 +408,8 @@ class _CascaderPanel(AnchoredPanel):
         )
         # 必须挂进面板子树：面板 render 只是手动 paint 各列，命中测试仍走 children，
         # 漏加会导致搜索结果"可见但点不动"
+        # 搜索结果列同样是真实子组件：不入 _children 会被命中测试遍历不到，
+        # 搜索项点击 / 悬停完全无响应（P1）。
         self.add_child(list_view)
         self._columns.append(list_view)
         self._column_rows.append(rows)
@@ -478,7 +481,12 @@ class _CascaderPanel(AnchoredPanel):
         menu_w = float(metrics["menu_width"])
         search_h = self._search_height()
         body_h = self._content_height()
-        width = len(self._columns) * menu_w + _PANEL_PADDING * 2
+        column_count = max(1, len(self._columns))
+        # 窄窗口：列宽收紧到可用宽度均分，避免面板被钳制后列内容溢出背景
+        if constraints.max_width != float("inf"):
+            available = max(0.0, float(constraints.max_width) - 2 * _PANEL_PADDING)
+            menu_w = min(menu_w, available / column_count)
+        width = column_count * menu_w + _PANEL_PADDING * 2
         height = body_h + (search_h + _SEARCH_GAP if search_h else 0.0)
         self.width, self.height = constraints.constrain(width, height)
 
@@ -1273,10 +1281,18 @@ class Cascader(ThemeListenerMixin):
         elif name == "ArrowRight":
             options = panel._column_options[panel._focus_col]
             if 0 <= panel._focus_row < len(options) and options[panel._focus_row]:
-                self._handle_option_click(options[panel._focus_row][-1], options[panel._focus_row])
-                panel._focus_col = min(panel._focus_col + 1, len(panel._column_rows) - 1)
-                panel._focus_row = 0
-                panel._apply_focus_highlight()
+                option = options[panel._focus_row][-1]
+                has_children = bool(option.children)
+                self._handle_option_click(option, options[panel._focus_row])
+                # 叶子节点点击后会关闭面板：回到当前列，不得把 focus_col 推进到 -1
+                panel = self._panel
+                if panel is not None:
+                    if has_children:
+                        panel._focus_col = min(panel._focus_col + 1, len(panel._column_rows) - 1)
+                        panel._focus_row = 0
+                    else:
+                        panel._focus_col = max(0, panel._focus_col)
+                    panel._apply_focus_highlight()
             event.stop_propagation()
         elif name == "ArrowLeft":
             if panel._focus_col > 0:
@@ -1328,11 +1344,14 @@ class Cascader(ThemeListenerMixin):
                 tag = Tag(text=self._format_tag(path), size="small")
                 self._tag_widgets.append(tag)
                 self.add_child(tag)
+            # +N 占位始终创建（空文本隐藏），窄宽度下由 layout 计算实际隐藏项
+            self._more_text = Text(
+                text="", font_size=metrics["font_size"], color=t.text_secondary
+            )
+            self._more_text.visible = bool(self._hidden_tags)
             if self._hidden_tags:
-                self._more_text = Text(
-                    text=f"+{self._hidden_tags}", font_size=metrics["font_size"], color=t.text_secondary
-                )
-                self.add_child(self._more_text)
+                self._more_text.text = f"+{self._hidden_tags}"
+            self.add_child(self._more_text)
         else:
             display = self._display_text()
             self._value_text = Text(
@@ -1372,7 +1391,7 @@ class Cascader(ThemeListenerMixin):
         if self._is_open:
             return t.primary
         if self._hovered:
-            return t.primary_hover
+            return surface_colors(t, "primary").border_hover
         return t.border
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -1407,21 +1426,55 @@ class Cascader(ThemeListenerMixin):
 
         content_w = max(1.0, right - pad_x)
         if self._tag_widgets:
-            x = pad_x
-            more_w = 0.0
-            if self._more_text is not None:
-                self._more_text.layout(BoxConstraints(0, content_w, 0, float("inf")))
-                more_w = self._more_text.width + _TAG_GAP
+            sizes: List[Tuple[Tag, float, float]] = []
             for tag in self._tag_widgets:
                 tw, th = tag.layout(BoxConstraints(0, content_w, 0, float("inf")))
-                if x + tw + more_w > pad_x + content_w:
+                sizes.append((tag, tw, th))
+            hidden = self._hidden_tags
+            placed = 0
+            for _ in range(2):
+                more_w = 0.0
+                if self._more_text is not None:
+                    text = f"+{hidden}" if hidden else ""
+                    if self._more_text.text != text:
+                        self._more_text.text = text
+                    self._more_text.layout(BoxConstraints(0, content_w, 0, float("inf")))
+                    more_w = self._more_text.width + _TAG_GAP
+                placed = 0
+                x = pad_x
+                for _tag, tw, _th in sizes:
+                    if x + tw + more_w > pad_x + content_w:
+                        break
+                    placed += 1
+                    x += tw + _TAG_GAP
+                new_hidden = self._hidden_tags + (len(sizes) - placed)
+                if new_hidden == hidden:
                     break
-                tag.set_bounds_internal(x, (height - th) / 2, tw, th)
-                x += tw + _TAG_GAP
+                hidden = new_hidden
+            self._hidden_tags = hidden
+
+            x = pad_x
+            for index, (tag, tw, th) in enumerate(sizes):
+                if index < placed:
+                    tag.visible = True
+                    tag.set_bounds_internal(x, (height - th) / 2, tw, th)
+                    x += tw + _TAG_GAP
+                else:
+                    tag.visible = False
+                    tag.set_bounds_internal(0, 0, 0, 0)
             if self._more_text is not None:
-                self._more_text.set_bounds_internal(
-                    x, (height - self._more_text.height) / 2, self._more_text.width, self._more_text.height
-                )
+                self._more_text.visible = bool(hidden)
+                if hidden:
+                    more_w = self._more_text.width
+                    more_x = min(x, max(pad_x, pad_x + content_w - more_w))
+                    self._more_text.set_bounds_internal(
+                        more_x,
+                        (height - self._more_text.height) / 2,
+                        more_w,
+                        self._more_text.height,
+                    )
+                else:
+                    self._more_text.set_bounds_internal(0, 0, 0, 0)
         elif self._value_text is not None:
             tw, th = self._value_text.layout(BoxConstraints(0, content_w, 0, float("inf")))
             self._value_text.set_bounds_internal(pad_x, (height - th) / 2, min(tw, content_w), th)

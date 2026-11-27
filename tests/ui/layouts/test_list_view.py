@@ -327,7 +327,8 @@ class TestScrollDeepPositionSync:
     def test_scroll_fixed_with_force(self):
         """滚动后带 force=True 时深层子组件位置正确同步（修复验证）"""
         root, lv, col, box1, box2 = self._make_tree()
-        constraints = BoxConstraints(0, 400, 0, 200)
+        # 视口 100 < 内容 120：滚动偏移 50 会被钳制到 20（钳制后再定位）
+        constraints = BoxConstraints(0, 400, 0, 100)
 
         # 首帧
         self._layout_root(root, constraints)
@@ -340,8 +341,8 @@ class TestScrollDeepPositionSync:
 
         # 带 force=True：强制遍历整棵树 → 深层子组件正确同步
         root.update_absolute_position(force=True)
-        assert box1.y == -50  # 正确：col.y(-50) + box1.offset(0) = -50
-        assert box2.y == 10  # 正确：col.y(-50) + box2.offset(60) = 10
+        assert box1.y == -20  # 正确：col.y(-20) + box1.offset(0)
+        assert box2.y == 40  # 正确：col.y(-20) + box2.offset(60) = 40
 
 
 class TestHorizontalScrollDeepPositionSync:
@@ -396,7 +397,8 @@ class TestHorizontalScrollDeepPositionSync:
     def test_horizontal_scroll_fixed_with_force(self):
         """水平滚动后带 force=True 时深层子组件 x 位置正确同步（修复验证）"""
         root, lv, col, box1, box2 = self._make_tree()
-        constraints = BoxConstraints(0, 200, 0, 100)
+        # 视口 50 < 内容 100：滚动偏移 50 有效
+        constraints = BoxConstraints(0, 50, 0, 200)
 
         # 首帧
         self._layout_root(root, constraints)

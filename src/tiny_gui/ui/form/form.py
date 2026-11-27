@@ -594,6 +594,23 @@ class FormItem(Component):
         return self._control
 
     @property
+    def child(self) -> Optional[Component]:
+        """被托管的控件（运行期可替换 / 置 None，重建 FormItem 根容器）。"""
+        return self._control
+
+    @child.setter
+    def child(self, value: Optional[Component]):
+        if self._control is value:
+            return
+        old = self._control
+        if old is not None and old.parent is not None:
+            old.parent.detach_child(old)
+        self._control = value
+        # 根容器结构依赖控件 identity：强制重建（_structure_signature 不含控件）
+        self._built_signature = None
+        self._rebuild_root_if_needed()
+
+    @property
     def value(self) -> Any:
         """当前控件值（无控件 / 未识别值属性时为 None）。"""
         if self._control is None:
@@ -708,8 +725,13 @@ class FormItem(Component):
 
     # ==================== 反馈展示 ====================
 
+    def _required_mark_enabled(self) -> bool:
+        """Form 级 ``required_mark=False`` 时全局关闭必填星号。"""
+        form = self._form
+        return True if form is None else bool(form.required_mark)
+
     def _refresh_required_mark(self) -> None:
-        show = self.required and self._label is not None
+        show = self.required and self._label is not None and self._required_mark_enabled()
         self._required_mark.visible = show
         self.request_layout()
 
@@ -748,7 +770,9 @@ class FormItem(Component):
         (label_width,) = signature
 
         self._label_text.text = self._label or ""
-        self._required_mark.visible = self.required and self._label is not None
+        self._required_mark.visible = (
+            self.required and self._label is not None and self._required_mark_enabled()
+        )
         label_row = Row(
             children=[self._required_mark, self._label_text],
             spacing=theme_manager.current_theme.spacing_xxs,
@@ -985,7 +1009,14 @@ class Form(Column):
 
     @required_mark.setter
     def required_mark(self, value: bool):
-        self._required_mark = bool(value)
+        converted = bool(value)
+        if self._required_mark == converted:
+            return
+        self._required_mark = converted
+        # 运行期切换：所有已构建表单项的星号可见性同步刷新
+        for item in self._items:
+            item._refresh_required_mark()  # noqa: SLF001
+        self.request_layout()
 
     @property
     def on_values_change(self) -> Optional[Callable[[Dict[str, Any], Dict[str, Any]], None]]:

@@ -26,6 +26,9 @@ class VirtualTableDataMixin:
 
     _columns: List
     _data: List[Dict]
+    # 内部生效行高函数（expandable 时叠加展开行）/ 用户传入值
+    _row_height_func: Optional[Callable[[Dict, int], float]]
+    _user_row_height_func: Optional[Callable[[Dict, int], float]]
     _key_index_cache: Optional[Dict[Any, int]]
     # 焦点单元格按显示行索引存储；数据/排序变化后由 _clamp_focused_cell 钳制（VT12）
     _focused_cell: Optional[Tuple[int, int]]
@@ -76,12 +79,13 @@ class VirtualTableDataMixin:
     @columns.setter
     def columns(self: Any, value):
         self._columns = list(value or [])
-        # row_selection 选择列由表格自建，始终保持在列首
+        # 内部列（row_series_number / row_selection）由表格自建：
+        # 替换用户列后必须重新插入，否则行号 / 选择列消失。
+        if getattr(self, "_row_series_number", None) is not None:
+            self._sync_row_series_column()
         if getattr(self, "_row_selection", None) is not None:
             self._sync_selection_column(self._row_selection)
         self._invalidate_content_cache()  # VT9：列定义变化必须重采样 AUTO/MAX 宽度
-        if hasattr(self, "_clipboard_placeholders"):
-            self._clipboard_placeholders.clear()  # VT14：列变化后旧占位坐标失效
         self.request_layout()
 
     @property
@@ -109,12 +113,19 @@ class VirtualTableDataMixin:
         self.request_repaint()
 
     @property
-    def row_height_func(self: "VirtualTableHost") -> Optional[Callable]:
-        return self._row_height_func
+    def row_height_func(self: "VirtualTableHost") -> Optional[Callable[[Dict, int], float]]:
+        """用户行高函数（不含 expandable 的展开行高度叠加）。"""
+        return self._user_row_height_func
 
     @row_height_func.setter
-    def row_height_func(self: "VirtualTableHost", value):
-        self._row_height_func = value
+    def row_height_func(self: "VirtualTableHost", value: Optional[Callable[[Dict, int], float]]):
+        self._user_row_height_func = value
+        # expandable 时内部行高函数必须保持 _combined_row_height：
+        # 直接写入用户函数会让展开行的高度叠加失效（P2）。
+        if getattr(self, "_expandable", False):
+            self._row_height_func = self._combined_row_height
+        else:
+            self._row_height_func = value
         self._invalidate_row_heights()
         self.request_layout()
 

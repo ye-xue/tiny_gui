@@ -2,7 +2,7 @@
 GridView 网格布局组件（Flutter GridView）
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, List, Optional, Tuple, Union
 
 from ...core.events import EventType, MouseInputEvent
 from ...platform.rendering import IGraphicsContext
@@ -10,6 +10,9 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CrossAxisAlignment, MainAxisAlignment, ScrollbarMode, ScrollPhysics
 from ._align import align_offset
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .scrollbar import Scrollbar
 from ._virtual_scroll_container import fixed_extent_content_size, fixed_extent_visible_range
 
 _GRID_MAIN_ALIGNMENTS = {
@@ -33,6 +36,7 @@ class GridView(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
+    scrollbar: Optional["Scrollbar"]
     max_cross_axis_extent: Optional[int] = reactive_attr(default=None, invalidates="layout")
     cross_axis_align = reactive_attr(default=CrossAxisAlignment.START, invalidates="layout", enum=CrossAxisAlignment)
     spacing = reactive_attr(default=10, invalidates="layout")
@@ -42,6 +46,8 @@ class GridView(Component):
 
     # columns 保留手写 property：setter 含 max(1, value) 钳制
     _columns: int
+    _item_extent: Optional[int]
+    _overscan_count: int
     # main_axis_align 保留手写 property：setter 含 GridView 专属枚举白名单校验
     _main_axis_align: MainAxisAlignment
     # scrollbar_mode 保留手写 property：setter 需同步子组件 scrollbar.mode
@@ -106,13 +112,8 @@ class GridView(Component):
         self.overscan_count = overscan_count
         self.shrink_wrap = shrink_wrap
 
-        if self._item_extent is not None and self._scrollbar_mode != ScrollbarMode.NEVER:
-            from .scrollbar import Scrollbar
-
-            self.scrollbar = Scrollbar(
-                orientation="vertical", mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
-            )
-            self.add_child(self.scrollbar)
+        # 滚动条按需创建：item_extent / scrollbar_mode 运行期切换后同步
+        self._sync_scrollbar()
 
         if children:
             for c in children:
@@ -120,8 +121,27 @@ class GridView(Component):
         if child is not None:
             self.add_child(child)
 
-        if self._item_extent is not None:
-            self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+        # 滚轮监听常驻：非虚拟模式 max_scroll=0 时 handler 内部自然无操作
+        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+
+    def _sync_scrollbar(self) -> None:
+        """按 item_extent / scrollbar_mode 创建或销毁垂直滚动条（幂等）。"""
+        if not hasattr(self, "_scrollbar_mode"):
+            # 构造期 item_extent 先于 scrollbar_mode：由构造函数末尾统一创建
+            return
+        want = self._item_extent is not None and self._scrollbar_mode != ScrollbarMode.NEVER
+        if want and self.scrollbar is None:
+            from .scrollbar import Scrollbar
+
+            self.scrollbar = Scrollbar(
+                orientation="vertical", mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
+            )
+            self.add_child(self.scrollbar)
+            self.request_layout()
+        elif not want and self.scrollbar is not None:
+            self.remove_child(self.scrollbar)
+            self.scrollbar = None
+            self.request_layout()
 
     @property
     def columns(self) -> int:
@@ -129,7 +149,10 @@ class GridView(Component):
 
     @columns.setter
     def columns(self, value: int):
-        self._columns = max(1, value)
+        converted = max(1, int(value))
+        if hasattr(self, "_columns") and self._columns == converted:
+            return
+        self._columns = converted
         self.request_layout()
 
     @property
@@ -144,6 +167,8 @@ class GridView(Component):
                 f"GridView.main_axis_align does not support {val!r}. "
                 f"Only {', '.join(m.name for m in sorted(_GRID_MAIN_ALIGNMENTS, key=lambda m: m.value))} are supported."
             )
+        if hasattr(self, "_main_axis_align") and self._main_axis_align == val:
+            return
         self._main_axis_align = val
         self.request_layout()
 
@@ -156,9 +181,12 @@ class GridView(Component):
     def item_extent(self, value: Optional[int]):
         if value is not None and value <= 0:
             raise ValueError("item_extent must be a positive int or None")
+        if hasattr(self, "_item_extent") and self._item_extent == value:
+            return
         self._item_extent = value
         self._virtual_laid_out.clear()
         self._virtual_ready = False
+        self._sync_scrollbar()
         self.request_layout()
 
     @property
@@ -167,9 +195,14 @@ class GridView(Component):
 
     @scrollbar_mode.setter
     def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
-        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
-        if self.scrollbar:
-            self.scrollbar.mode = self._scrollbar_mode
+        mode = self.convert_enum(value, ScrollbarMode)
+        if hasattr(self, "_scrollbar_mode") and self._scrollbar_mode == mode:
+            return
+        self._scrollbar_mode = mode
+        if self.scrollbar is not None:
+            self.scrollbar.mode = mode
+        self._sync_scrollbar()
+        self.request_layout()
 
     @property
     def overscan_count(self) -> int:
@@ -177,7 +210,10 @@ class GridView(Component):
 
     @overscan_count.setter
     def overscan_count(self, value: int):
-        self._overscan_count = max(0, int(value))
+        converted = max(0, int(value))
+        if hasattr(self, "_overscan_count") and self._overscan_count == converted:
+            return
+        self._overscan_count = converted
         self._virtual_laid_out.clear()
         self._virtual_ready = False
         self.request_layout()
@@ -231,13 +267,20 @@ class GridView(Component):
 
         available_width = constraints.max_width
         if available_width == float("inf"):
-            available_width = 10000
-
-        # 计算实际列数（可能根据可用宽度自适应）
-        columns = self._calc_columns(available_width)
-
-        total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
-        cell_width = max(0, (available_width - total_spacing_w) / columns)
+            # 无界宽度：按内容固有宽度收敛（不得把 10000 当真实可用宽度，否则
+            # 自身宽度会变成 10000）。自适应列数时一排放下全部子项。
+            pref_widths = [max(1.0, float(child.get_preferred_size()[0])) for child in children]
+            if self.max_cross_axis_extent is not None and self.max_cross_axis_extent > 0:
+                columns = len(children)
+            else:
+                columns = max(1, self._columns)
+            cell_width = max(pref_widths) if pref_widths else 0.0
+            available_width = cell_width * columns + self.spacing * (columns - 1)
+        else:
+            # 计算实际列数（可能根据可用宽度自适应）
+            columns = self._calc_columns(available_width)
+            total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
+            cell_width = max(0.0, (available_width - total_spacing_w) / columns)
 
         cell_constraints = BoxConstraints(min_width=0, max_width=cell_width, min_height=0, max_height=float("inf"))
 

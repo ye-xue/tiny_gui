@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.18.1 - 2026-11-27
+
+> 修复无边框窗口（`title_bar=False`）在系统任务栏不显示程序图标 / 任务栏条目缺失。
+
+### 变更
+
+- 窗口创建前自动补 `AppUserModelID`（按入口路径派生；应用已显式设置的值不覆盖），
+  任务栏按钮使用窗口图标（`icon_path` / `set_icon`），不再回退到解释器图标。
+
+### 修复
+
+- 无边框窗口（`title_bar=False`）系统任务栏不显示程序图标：`set_title_bar_visible(False)`
+  现在补 `WS_EX_APPWINDOW`（显式声明任务栏条目，恢复标题栏时只撤销库补的那一份）；
+  创建窗口前补 `AppUserModelID`，避免任务栏显示 `python.exe` / `pythonw.exe` 的图标。
+  应用侧的 `WS_EX_APPWINDOW` 补丁（如 hc_tools 的 `_ensure_taskbar_button`）可删除。
+
+## 0.18.0 - 2026-11-27
+
+> 无边框窗口（`title_bar=False`）的系统对接下沉到平台层：客户区铺满、最大化贴工作区、
+> 四边/四角缩放、标题栏拖拽与双击、圆角裁切；应用侧不再需要子类化 WndProc。
+> 完整旧 → 新映射见 [docs/MIGRATION_0.18.md](docs/MIGRATION_0.18.md)。
+
+### 新增
+
+- **无边框窗口系统集成（Windows 平台）**：`set_title_bar_visible(False)` 现在同时启用
+  `WM_NCCALCSIZE`（客户区 = 窗口矩形，去掉系统边框缝）、`WM_GETMINMAXINFO`
+  （最大化贴合窗口所在显示器的工作区，按 `MonitorFromWindow` 取 `rcWork`，
+  多显示器不再跳到主屏）、`WM_NCHITTEST`（DPI 感知的四边/四角缩放热区 +
+  拖拽区 `HTCAPTION`）、`CS_DBLCLKS`（标题栏双击最大化 / 还原）、`SetWindowRgn`
+  圆角裁切（最大化 / 最小化 / 全屏自动取消，恢复后重新裁切）。
+- **公开 API**：`IWindow.set_corner_radius(radius)` / `Window(corner_radius=...)` /
+  `window.corner_radius` 属性（逻辑像素，0 = 直角；仅无边框窗口可见生效）；
+  `Window.set_drag_region(rects, exclude=None)` 支持传回调（随布局求值）与排除区
+  （标题栏内的按钮 / 输入框不参与拖拽）；新增能力位
+  `BackendCapabilities.frameless_chrome`（Windows True / headless False）。
+- 真实窗口验收测试 `tests/platform/windows_gui/test_frameless_window.py`（`--windows-gui`）。
+- 示例：`examples/platform/demo_window.py` 新增「无边框窗口与圆角」演示段
+  （无边框开关、圆角 0/8/16、拖拽条 + `set_drag_region` 回调）。
+
+### 变更
+
+- `set_title_bar_visible(False)` 保留 `WS_MINIMIZEBOX` / `WS_MAXIMIZEBOX`（此前一并移除），
+  以便系统处理标题栏双击最大化与 `Win+↑`。
+- 窗口类样式增加 `CS_DBLCLKS`（进程内所有窗口）；`WM_LBUTTONDBLCLK` 仍映射为
+  `MOUSE_DOWN`，组件级双击仍由 `ClickSynthesizer` 合成，行为不变。
+- 应用侧 `WindowChrome` 式的 WndProc 子类化可以删除（参见 `hc_tools` 迁移）。
+
+### 修复
+
+- 无边框窗口客户区比窗口小一圈（4K/175% 下每边约 11px 露出桌面）。
+- 无边框窗口最大化后客户区等于整块屏幕（3840×2160），底部被任务栏遮住（工作区 2108，
+  多出 52px）。
+- 设置 `set_drag_region()` 后四边/四角无法缩放。
+
+## 文档重构 - 2026-11-23
+
+> `AGENTS.md` 从 92,740B 压缩到 44968B（-52%）：**全部规则在
+> workspace 指令预算 65,536B 内完整可见**，实现细节下沉 docs，并加文档门禁防回归。
+
+### 文档
+
+- **结构**：删除目录（2.2KB，标题已可见）与文档分工表；新增 §0 任务路由（10 类任务）
+  与 §0.1 组件红线 12 条；**§1–§24 编号与标题冻结**（14 处跨文档 `AGENTS.md §N` 引用
+  保持有效）。
+- **新建 `docs/CHECKLIST_component.md`**：43 项检查清单 + 29 条陷阱速查 + 新建组件
+  12 步交付协议 + 14 类历史事故回归清单（含证据 commit）+ 示例冒烟清单。
+- **细节下沉既有 GUIDE**：Enum / 令牌 / 平台后端 → `GUIDE_implementation_patterns.md`；
+  帧调度、逐帧失效与核心能力表 → `GUIDE_rendering.md` / `GUIDE_animation.md`（新增
+  §5.2 收尾帧、§7 核心能力、§10 帧循环生命周期）；消息优先级与 `WM_DESTROY` →
+  `GUIDE_event_priority.md`；浮层 API / 生命周期 / 服务契约 / 命中三态 →
+  `GUIDE_overlay.md`；多窗口 12 条细则 → `GUIDE_lifecycle.md`。
+- **新增 7 条组件规则**（由近 60 个修复提交反推）：容器悬停必须用目标阶段监听
+  （`capture=True` 会收到子组件 LEAVE）、面板事件沿 `logical_parent` 冒泡前判
+  `event.target is not self`、视觉矩形与命中矩形分离 + 命中前区域守卫（负坐标不得
+  `int()` 截断）、包装/效果组件布局透明代理、`disabled` 只禁交互不覆盖语义色、
+  内容驱动尺寸先测内容再等分、新增 property 前确认构造期依赖。
+- **门禁**：新增 `tests/test_agents_md.py` 五项——原始字节 < 65,536B 且归一化 ≤46,000B、
+  链接/锚点、跨文档 §引用、§1–§24 编号冻结 + 关键规则关键词、CHECKLIST 完整性。
+- **行尾**：`.gitattributes` 为 `AGENTS.md` 指定 `eol=lf`，避免 `core.autocrlf` 把
+  524 行 CRLF 折算成 +524B 计入注入预算。
+- **结果**：92,740B / 1,151 行 → 44968B / 524 行；ruff 0 / mypy 0 / pytest 全绿。
+
 ## 0.17.0 - 2026-11-18
 
 > 移除顶层 `Match`，控制流 `Switch` / `Match` 统一从 `tiny_gui.ui.control_flow` 成对导入（破坏性升级）。

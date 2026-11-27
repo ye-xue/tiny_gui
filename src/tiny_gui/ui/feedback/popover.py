@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import popover_metrics
+from .._single_child import SingleChildPropertyMixin
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -58,7 +59,7 @@ class _PopoverBubble(_AnchoredBubbleBase):
             return (0.0, 0.0)
         t = theme_manager.current_theme
         padding = popover_metrics()
-        width = min(float(popover._popover_width), max_width)
+        width = min(popover.popover_width, max_width)
         title_h = (t.font_size_lg + 8 + 4) if popover.title else 0
         if isinstance(popover.content, Component):
             content_width = max(10.0, width - padding["padding_h"] * 2)
@@ -105,7 +106,7 @@ class _PopoverBubble(_AnchoredBubbleBase):
         return (left, top, right - left, bottom - top)
 
 
-class Popover(Component):
+class Popover(SingleChildPropertyMixin, Component):
     """
     气泡卡片组件
 
@@ -197,6 +198,23 @@ class Popover(Component):
             self._push_overlay()
         self._request_bubble_update(layout=True)
 
+    _popover_width: Optional[float]
+
+    @property
+    def popover_width(self) -> float:
+        """气泡卡片宽度（运行期赋值触发气泡重排）。"""
+        return float(self._popover_width or 0.0)
+
+    @popover_width.setter
+    def popover_width(self, value: float):
+        converted = float(value)
+        if converted <= 0:
+            raise ValueError(f"Popover.popover_width 必须大于 0，收到 {value!r}")
+        if getattr(self, "_popover_width", None) == converted:
+            return
+        self._popover_width = converted
+        self._request_bubble_update(layout=True)
+
     def __init__(
         self,
         title: str = "",
@@ -239,10 +257,11 @@ class Popover(Component):
         )
 
         # property 参数走 setter
+        self._popover_width = None
         self.title = title
         self.content = content
         self.placement = self.convert_enum(placement, PopoverPosition)
-        self._popover_width = width
+        self.popover_width = width
 
         if self._child:
             self._child.parent = self
@@ -332,7 +351,7 @@ class Popover(Component):
     # ==================== 触发与显隐 ====================
 
     def _handle_mouse_enter(self, event):
-        if TriggerMode.HOVER in self._triggers:
+        if TriggerMode.HOVER in self._triggers and not self.disabled:
             self._show_popover()
 
     def _handle_mouse_leave(self, event):
@@ -340,7 +359,7 @@ class Popover(Component):
             self._hide_popover()
 
     def _handle_focus_in(self, event):
-        if TriggerMode.FOCUS in self._triggers:
+        if TriggerMode.FOCUS in self._triggers and not self.disabled:
             self._show_popover()
 
     def _handle_focus_out(self, event):
@@ -348,7 +367,7 @@ class Popover(Component):
             self._hide_popover()
 
     def _handle_mouse_click(self, event):
-        if TriggerMode.CLICK not in self._triggers:
+        if TriggerMode.CLICK not in self._triggers or self.disabled:
             return
         if self.popover_visible:
             self._hide_popover()

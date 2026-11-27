@@ -15,13 +15,13 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._metrics import menu_metrics
 from ..core import BoxConstraints, Component
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
 from ._menu_items import (
     ARROW_SIZE,
     DIVIDER_HEIGHT,
-    ITEM_PAD_X,
     POPUP_GAP,
     WINDOW_MARGIN,
     MenuItem,
@@ -41,6 +41,8 @@ class MenuPanelHost(Protocol):
     def menu_is_open(self) -> bool: ...
 
     def menu_item_height(self) -> float: ...
+
+    def menu_item_pad_x(self) -> float: ...
 
     def menu_panel_width(self, items: List[MenuItem]) -> float: ...
 
@@ -313,6 +315,12 @@ class MenuPanel(OverlayComponent):
 
     # ==================== 渲染 ====================
 
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：boxShadowSecondary 向四周溢出（分层渲染脏区归因用）。"""
+        t = theme_manager.current_theme
+        pad = float(t.shadow_secondary_blur) + abs(float(t.shadow_secondary_offset_y))
+        return (-pad, -pad, self.width + pad * 2, self.height + pad * 2)
+
     def render(self, context: IGraphicsContext):
         host = self._host
         if not host.menu_is_open():
@@ -330,6 +338,13 @@ class MenuPanel(OverlayComponent):
         finally:
             if faded:
                 context.restore()
+
+    def _item_pad_x(self) -> float:
+        """左右内边距：宿主可覆盖（ContextMenu.padding_x），默认菜单 token。"""
+        getter = getattr(self._host, "menu_item_pad_x", None)
+        if callable(getter):
+            return float(getter())
+        return float(menu_metrics()["item_pad_x"])
 
     def _paint_panel(self, context: IGraphicsContext):
         host = self._host
@@ -401,7 +416,7 @@ class MenuPanel(OverlayComponent):
             else:
                 color_obj = t.text
 
-            content_x = ITEM_PAD_X
+            content_x = self._item_pad_x()
             if has_icon_col:
                 slot_w = font_size + 4
                 if item.checked:
@@ -440,7 +455,7 @@ class MenuPanel(OverlayComponent):
             if item.shortcut:
                 shortcut_size = t.font_size_sm
                 shortcut_w = estimate_text_width(item.shortcut, shortcut_size)
-                shortcut_right = self.width - ITEM_PAD_X
+                shortcut_right = self.width - self._item_pad_x()
                 if item.children:
                     shortcut_right -= ARROW_SIZE + 8
                 shortcut_color = t.text_disabled if item.disabled else t.text_tertiary
@@ -466,7 +481,7 @@ class MenuPanel(OverlayComponent):
                 arrow.parent = self
                 arrow.layout(BoxConstraints.tight(ARROW_SIZE, ARROW_SIZE))
                 arrow.set_bounds_internal(
-                    self.width - ITEM_PAD_X - ARROW_SIZE,
+                    self.width - self._item_pad_x() - ARROW_SIZE,
                     row_y + (row_h - ARROW_SIZE) / 2,
                     ARROW_SIZE,
                     ARROW_SIZE,

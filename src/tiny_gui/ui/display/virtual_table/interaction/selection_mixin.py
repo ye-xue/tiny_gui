@@ -17,7 +17,7 @@ class VirtualTableSelectionMixin:
     """行选择 + checkbox mixin for VirtualTable"""
 
     # 宿主属性类型声明：缓存签名可为 None（尚未计算）
-    _checkbox_cache_signature: Optional[Tuple[int, int, int]]
+    _checkbox_cache_signature: Optional[Tuple[int, int, int, int]]
 
     @property
     def frozen_col_count(self: "VirtualTableHost") -> int:
@@ -332,11 +332,13 @@ class VirtualTableSelectionMixin:
             (checked_count, total_count)
         """
         total = self._get_total_row_count()
-        # 签名：数据行数 + 数据对象 id + 排序状态（任一变化则失效）
+        # 签名：数据行数 + 数据对象 id + 排序状态 + 内容版本（任一变化则失效）。
+        # 编辑提交 / 撤销重做直接写 _data，只有内容版本能识别（P2）。
         sig = (
             total,
             id(self._data),
             len(self._sorted_indices) if self._sorted_indices is not None else -1,
+            self._content_version,
         )
         if self._checkbox_cache_signature != sig or col.key not in self._checkbox_counts_cache:
             # 重算该列

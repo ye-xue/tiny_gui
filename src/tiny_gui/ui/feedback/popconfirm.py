@@ -17,6 +17,7 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import popconfirm_metrics
+from .._single_child import SingleChildPropertyMixin
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..core import BoxConstraints, Component
 from ..display.button import Button
@@ -351,7 +352,7 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         return self
 
 
-class Popconfirm(Component):
+class Popconfirm(SingleChildPropertyMixin, Component):
     """气泡确认框。
 
     用法::

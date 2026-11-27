@@ -227,8 +227,8 @@ def test_layout_with_component():
 def test_get_preferred_size_no_component():
     rv = RouterView()
     w, h = rv.get_preferred_size()
-    assert w == 800
-    assert h == 600
+    assert w == 0
+    assert h == 0
 
 
 def test_get_preferred_size_with_component():

@@ -387,9 +387,40 @@ private（不导出）：宿主内部条目记录
 - 能力边界：浮层只在窗口客户区内合成，不能越出窗口（原生 popup 窗口见
   [ADR 0004 §6](adr/0004-overlay-order-authority.md) 非目标）。
 
+## 服务契约（message / notification / loading / modal / drawer）
+
+- **三族返回 / 关闭**：条目族（`message` / `notification`）打开返回 id 或条目，关闭用
+  `destroy(id 或条目)` / `destroy()`；单例族（`loading` / `fullscreen`）打开返回服务或组件，
+  关闭用 `hide()` / `exit()`；一次性浮层族（`modal` / `modal_mask` / `drawer`）返回
+  `OverlayHandle`，关闭后延迟自动销毁。
+- **时长与关闭回调**：`message` / `notification` 的 `duration` 单位为**秒**，`0` 表示不自动
+  关闭；`on_close` 在条目真正移除后回调一次。
+- **归属**：条目服务（`message` / `notification` / `loading`）固定窗口级，不提供 `owner`；
+  页面级浮层用 `owner=page`；可复用组件内部**禁止**取窗口级服务。
+- **分工**：Message / Notification 是 service（队列 / 上限 / 自动关闭定时器）+ view
+  （`append_item` / `add_item` 只做低层增删，不调度定时器）；直接用视图需自行管理关闭时机。
+- **命令式浮层**统一返回 `OverlayHandle`：组件用 `handle.component`，关闭用 `handle.close()`
+  或 `component.hide()`；`window.fullscreen.enter` 返回 `Fullscreen`（单实例复用，`exit()` 不销毁）。
+- **per-window**：服务是窗口级 facade，不是全局单例；窗口销毁清理其定时器 / 视图 / 层条目。
+
 ## 参考
 
 - [ADR 0004：浮层顺序权威、宿主与声明关系](adr/0004-overlay-order-authority.md)
 - [ADR 0005：z 序 = 条目插入序 + 每条目视觉组](adr/0005-overlay-insertion-order.md)
 - [GUIDE_event.md](GUIDE_event.md)（事件三阶段与局部坐标）
 - [GUIDE_rendering.md](GUIDE_rendering.md)（DComp 分层与脏区）
+
+## 命中与焦点协议（补充）
+
+- **命中三态（按条目插入序反向）**：命中浮层组件 → 返回该组件；barrier 条目未命中 →
+  `None`（不穿透）；其余未命中 → `BaseLayer`，再到 fallback。
+- **焦点遮挡**：内容组件看所有可见 barrier 条目；条目内组件只看其上方条目的 barrier；
+  `focus_trap` 条目（modal / loading / fullscreen 预设）把 Tab 限制在该条目及其上方条目内。
+- **外点关闭**由宿主在目标解析前处理（`dismiss_on_outside_click`），**锚点（触发器）矩形内
+  不算外部**，事件继续路由到触发器；是否消费该击由 `consume_outside_press` 决定（默认
+  `False` 放行，barrier 条目仍按命中协议拦截下层）。
+- **触发器守卫**：面板开关判定必须检查事件坐标是否落在触发器矩形内，否则首击会关闭面板、
+  选完又被重开（历史 bug：RangePicker）。
+- **面板事件守卫**：浮层事件沿 `logical_parent` 冒泡回声明者，父面板必须在处理前判
+  `event.target is not self`，否则按自身局部坐标判 hover 为空、裁掉刚展开的子面板
+  （历史 bug：ContextMenu 子菜单移入即消失）。

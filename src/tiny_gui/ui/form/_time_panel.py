@@ -435,6 +435,8 @@ class TimePanel(ThemeListenerMixin):
         self._item_height = int(item_height if item_height is not None else metrics["item_height"])
         self._column_width = int(column_width if column_width is not None else metrics["column_width"])
         self._font_size = int(font_size if font_size is not None else metrics["font_size"])
+        # 用户显式字号在主题切换时不得被 metrics 默认值覆盖
+        self._font_size_explicit = font_size is not None
         self._viewport_height = float(
             viewport_height if viewport_height is not None else metrics["column_height"]
         )
@@ -559,7 +561,8 @@ class TimePanel(ThemeListenerMixin):
     # ==================== 主题 / 布局 / 渲染 ====================
 
     def _on_theme_changed(self, theme_name: str):
-        self._font_size = int(time_panel_metrics()["font_size"])
+        if not getattr(self, "_font_size_explicit", False):
+            self._font_size = int(time_panel_metrics()["font_size"])
         old_inner = self._inner
         self._inner = self._make_inner()
         if old_inner in self._children:

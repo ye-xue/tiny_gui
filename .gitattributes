@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# workspace 指令文件强制 LF：CRLF 会给每行 +1 字节，直接占用注入预算
+AGENTS.md text eol=lf

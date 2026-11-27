@@ -98,14 +98,18 @@ def _page_title(icon, title: str) -> Row:
     )
 
 
+def _page_body(content: Column) -> Expanded:
+    """页面主体：统一 24px 内边距 + 垂直滚动，避免长页面底部被裁掉。"""
+    return Expanded(child=ListView(padding=24, child=content))
+
+
 class HomePage(Column):
     def __init__(self, console=None, **kwargs):
         self.console = console
         super().__init__(
             children=[
-                Padding(
-                    padding=24,
-                    child=Column(
+                _page_body(
+                    Column(
                         cross_axis_align=CrossAxisAlignment.START,
                         children=[
                             _page_title(Home(size=22), "首页"),
@@ -114,7 +118,11 @@ class HomePage(Column):
                             SizedBox(height=24),
                             Row(
                                 children=[
-                                    Expanded(child=self._feature_card(Appstore(size=15), "组件数量", "50+", "布局、表单、展示、导航、反馈")),
+                                    Expanded(
+                                        child=self._feature_card(
+                                            Appstore(size=15), "组件数量", "50+", "布局、表单、展示、导航、反馈"
+                                        )
+                                    ),
                                     SizedBox(width=12),
                                     Expanded(
                                         child=self._feature_card(
@@ -158,7 +166,7 @@ class HomePage(Column):
                                 ),
                             ),
                         ],
-                    ),
+                    )
                 ),
             ],
             spacing=0,
@@ -199,9 +207,8 @@ class DashboardPage(Column):
 
         super().__init__(
             children=[
-                Padding(
-                    padding=24,
-                    child=Column(
+                _page_body(
+                    Column(
                         cross_axis_align=CrossAxisAlignment.START,
                         children=[
                             _page_title(Dashboard(size=22), "仪表盘"),
@@ -219,7 +226,12 @@ class DashboardPage(Column):
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(text="12,846", font_size=24, strong=True, color="primary"),
+                                                            Text(
+                                                                text="12,846",
+                                                                font_size=24,
+                                                                strong=True,
+                                                                color="primary",
+                                                            ),
                                                             SizedBox(width=8),
                                                             Tag(text="+12%", color="success"),
                                                         ],
@@ -240,7 +252,9 @@ class DashboardPage(Column):
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(text="3,421", font_size=24, strong=True, color="primary"),
+                                                            Text(
+                                                                text="3,421", font_size=24, strong=True, color="primary"
+                                                            ),
                                                             SizedBox(width=8),
                                                             Tag(text="+5%", color="success"),
                                                         ],
@@ -261,7 +275,9 @@ class DashboardPage(Column):
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(text="42%", font_size=24, strong=True, color="primary"),
+                                                            Text(
+                                                                text="42%", font_size=24, strong=True, color="primary"
+                                                            ),
                                                             SizedBox(width=8),
                                                             Tag(text="正常", color="success"),
                                                         ],
@@ -356,13 +372,13 @@ class DashboardPage(Column):
                                     Button(
                                         text="刷新数据",
                                         type="primary",
-                                        on_click=self._refresh,
+                                        on_click=lambda e: self._refresh(),
                                     ),
                                 ],
                             ),
                         ],
                         spacing=0,
-                    ),
+                    )
                 ),
             ],
             spacing=0,
@@ -405,9 +421,8 @@ class UsersPage(Column):
     def _build_content(self):
         self._children.clear()
         self.add_child(
-            Padding(
-                padding=24,
-                child=Column(
+            _page_body(
+                Column(
                     cross_axis_align=CrossAxisAlignment.START,
                     children=[
                         _page_title(Team(size=22), "用户管理"),
@@ -419,21 +434,26 @@ class UsersPage(Column):
                                 Button(
                                     text="添加用户",
                                     type="primary",
-                                    on_click=self._add_user,
+                                    on_click=lambda event: self._add_user(),
                                 ),
                                 SizedBox(width=8),
-                                Button(color='danger', variant='solid', text="删除最后一个", on_click=self._remove_last),
+                                Button(
+                                    color="danger",
+                                    variant="solid",
+                                    text="删除最后一个",
+                                    on_click=lambda event: self._remove_last(),
+                                ),
                                 SizedBox(width=8),
                                 Button(
                                     text="重置列表",
                                     type="default",
-                                    on_click=self._reset_list,
+                                    on_click=lambda event: self._reset_list(),
                                 ),
                                 SizedBox(width=8),
                                 Button(
                                     text="← 返回首页",
                                     type="default",
-                                    on_click=lambda e: self._nav("/"),
+                                    on_click=lambda event: self._nav("/"),
                                 ),
                             ],
                         ),
@@ -463,7 +483,7 @@ class UsersPage(Column):
                         ),
                     ],
                     spacing=0,
-                ),
+                )
             ),
         )
 
@@ -542,9 +562,8 @@ class SettingsPage(Column):
 
         super().__init__(
             children=[
-                Padding(
-                    padding=24,
-                    child=Column(
+                _page_body(
+                    Column(
                         cross_axis_align=CrossAxisAlignment.START,
                         children=[
                             _page_title(Setting(size=22), "系统设置"),
@@ -619,11 +638,11 @@ class SettingsPage(Column):
                                                     child=Select(
                                                         value=self._lang,
                                                         options=[
-                                                            SelectOption("zh-CN", "简体中文"),
-                                                            SelectOption("en-US", "English (US)"),
-                                                            SelectOption("ja-JP", "日本語"),
+                                                            SelectOption("简体中文", "zh-CN"),
+                                                            SelectOption("English (US)", "en-US"),
+                                                            SelectOption("日本語", "ja-JP"),
                                                         ],
-                                                        on_change=lambda val: self._on_lang_change(val),
+                                                        on_change=self._on_lang_change,
                                                     ),
                                                 ),
                                             ],
@@ -701,13 +720,13 @@ class SettingsPage(Column):
                                     Button(
                                         text="保存设置",
                                         type="primary",
-                                        on_click=self._save_settings,
+                                        on_click=lambda e: self._save_settings(),
                                     ),
                                 ],
                             ),
                         ],
                         spacing=0,
-                    ),
+                    )
                 ),
             ],
             spacing=0,
@@ -750,7 +769,7 @@ class SettingsPage(Column):
                 type="success" if value else "warning",
             )
 
-    def _on_lang_change(self, value):
+    def _on_lang_change(self, value, option=None):
         self._lang = value
         lang_map = {"zh-CN": "简体中文", "en-US": "English (US)", "ja-JP": "日本語"}
         if self.console:
@@ -821,7 +840,13 @@ class FormPage(Column):
             on_change=self._on_username,
         )
         self._city_select = Select(
-            options=[{"label": '北京', "value": '北京'}, {"label": '上海', "value": '上海'}, {"label": '广州', "value": '广州'}, {"label": '深圳', "value": '深圳'}, {"label": '杭州', "value": '杭州'}],
+            options=[
+                {"label": "北京", "value": "北京"},
+                {"label": "上海", "value": "上海"},
+                {"label": "广州", "value": "广州"},
+                {"label": "深圳", "value": "深圳"},
+                {"label": "杭州", "value": "杭州"},
+            ],
             placeholder="请选择城市",
             on_change=self._on_city,
         )
@@ -955,7 +980,9 @@ class FormPage(Column):
                                                         width=280,
                                                         child=Input(
                                                             placeholder="输入后按 Enter 提交...",
-                                                            on_press_enter=lambda e: self._log("回车提交", e.current_target.value),
+                                                            on_press_enter=lambda e: self._log(
+                                                                "回车提交", e.current_target.value
+                                                            ),
                                                         ),
                                                     ),
                                                 ],
@@ -991,10 +1018,19 @@ class FormPage(Column):
                                                     SizedBox(
                                                         width=280,
                                                         child=Select(
-                                                            options=[{"label": '北京', "value": '北京'}, {"label": '上海', "value": '上海'}, {"label": '广州', "value": '广州'}, {"label": '深圳', "value": '深圳'}, {"label": '杭州', "value": '杭州'}, {"label": '南京', "value": '南京'}, {"label": '成都', "value": '成都'}, {"label": '武汉', "value": '武汉'}],
+                                                            options=[
+                                                                {"label": "北京", "value": "北京"},
+                                                                {"label": "上海", "value": "上海"},
+                                                                {"label": "广州", "value": "广州"},
+                                                                {"label": "深圳", "value": "深圳"},
+                                                                {"label": "杭州", "value": "杭州"},
+                                                                {"label": "南京", "value": "南京"},
+                                                                {"label": "成都", "value": "成都"},
+                                                                {"label": "武汉", "value": "武汉"},
+                                                            ],
                                                             placeholder="输入关键字过滤城市...",
                                                             show_search=True,
-                                                            on_change=lambda v: self._log("搜索选择", v),
+                                                            on_change=lambda v, option: self._log("搜索选择", v),
                                                         ),
                                                     ),
                                                 ],
@@ -1180,7 +1216,11 @@ class FormPage(Column):
                                     child=Column(
                                         cross_axis_align=CrossAxisAlignment.START,
                                         children=[
-                                            Text(text="时间选择 TimePicker / DatePicker(show_time)", font_size=16, strong=True),
+                                            Text(
+                                                text="时间选择 TimePicker / DatePicker(show_time)",
+                                                font_size=16,
+                                                strong=True,
+                                            ),
                                             SizedBox(height=14),
                                             Row(
                                                 children=[
@@ -1225,9 +1265,9 @@ class FormPage(Column):
                                 SizedBox(height=16),
                                 Row(
                                     children=[
-                                        Button(text="保存表单", type="primary", on_click=self._save_form),
+                                        Button(text="保存表单", type="primary", on_click=lambda e: self._save_form()),
                                         SizedBox(width=10),
-                                        Button(text="重置表单", type="default", on_click=self._reset_form),
+                                        Button(text="重置表单", type="default", on_click=lambda e: self._reset_form()),
                                         SizedBox(width=10),
                                         Button(text="← 返回首页", type="default", on_click=lambda e: self._nav("/")),
                                     ],
@@ -1262,7 +1302,7 @@ class FormPage(Column):
         self._form_data["username"] = text
         self._log("用户名", text or "(空)")
 
-    def _on_city(self, value):
+    def _on_city(self, value, option=None):
         self._form_data["city"] = value
         self._log("城市", value)
 
@@ -1350,9 +1390,8 @@ class AboutPage(Column):
 
         super().__init__(
             children=[
-                Padding(
-                    padding=24,
-                    child=Column(
+                _page_body(
+                    Column(
                         cross_axis_align=CrossAxisAlignment.START,
                         children=[
                             _page_title(InfoCircle(size=22), "关于"),
@@ -1367,8 +1406,12 @@ class AboutPage(Column):
                                         SizedBox(height=6),
                                         Text(text="版本 v0.13.0", font_size=14),
                                         SizedBox(height=6),
-                                        Text(text="基于 Python + Windows 原生后端的 GUI 框架，"
-                                            "提供 Ant Design v6 主题与 Flutter 约束布局内核。", font_size=14, color="info"),
+                                        Text(
+                                            text="基于 Python + Windows 原生后端的 GUI 框架，"
+                                            "提供 Ant Design v6 主题与 Flutter 约束布局内核。",
+                                            font_size=14,
+                                            color="info",
+                                        ),
                                     ],
                                     padding=16,
                                 ),
@@ -1386,31 +1429,31 @@ class AboutPage(Column):
                                                     title="v0.1.0",
                                                     content="核心框架搭建，Window/布局系统",
                                                     timestamp="2025 Q1",
-                                                    type="primary",
+                                                    color="primary",
                                                 ),
                                                 TimelineItem(
                                                     title="v0.1.5",
                                                     content="展示组件：Button/Text/Table/Progress",
                                                     timestamp="2025 Q2",
-                                                    type="success",
+                                                    color="success",
                                                 ),
                                                 TimelineItem(
                                                     title="v0.2.0",
                                                     content="路由系统、菜单导航、控制台组件",
                                                     timestamp="2025 Q3",
-                                                    type="warning",
+                                                    color="warning",
                                                 ),
                                                 TimelineItem(
                                                     title="v0.3.0",
                                                     content="表单组件完善、动画系统",
                                                     timestamp="2025 Q4",
-                                                    type="info",
+                                                    color="info",
                                                 ),
                                                 TimelineItem(
                                                     title="v0.13.0",
                                                     content="Ant Design 6 公共 API 收口、App 多窗口运行时",
                                                     timestamp="2026 Q4",
-                                                    type="success",
+                                                    color="success",
                                                 ),
                                             ],
                                         ),
@@ -1464,13 +1507,13 @@ class AboutPage(Column):
                                     Button(
                                         text="GitHub",
                                         type="primary",
-                                        on_click=self._open_github,
+                                        on_click=lambda e: self._open_github(),
                                     ),
                                 ],
                             ),
                         ],
                         spacing=0,
-                    ),
+                    )
                 ),
             ],
             spacing=0,

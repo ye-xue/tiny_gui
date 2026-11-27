@@ -33,6 +33,16 @@ class WindowSystemDialogs:
         message: str,
         icon: NotificationIcon = NotificationIcon.NONE,
     ) -> bool:
+        """显示确认对话框（模态，owner 绑定当前窗口）。
+
+        Args:
+            title: 对话框标题
+            message: 正文内容
+            icon: 图标类型（NotificationIcon，默认 NONE）
+
+        Returns:
+            用户点击“是/确定”返回 True；“否/取消”或失败返回 False
+        """
         return self._dialogs().show_confirm(title, message, icon, owner=self._owner())
 
     def open_file(
@@ -42,6 +52,17 @@ class WindowSystemDialogs:
         initial_dir: str = "",
         multi_select: bool = False,
     ) -> Optional[Union[str, List[str]]]:
+        """显示文件打开对话框。
+
+        Args:
+            title: 对话框标题
+            filters: 过滤器列表 ``[(显示名, "*.png;*.jpg"), ...]``
+            initial_dir: 初始目录（空串表示系统默认）
+            multi_select: 是否允许多选
+
+        Returns:
+            单选返回路径字符串，多选返回路径列表；用户取消返回 None
+        """
         return self._dialogs().open_file(
             title=title,
             filters=filters,
@@ -58,6 +79,18 @@ class WindowSystemDialogs:
         default_extension: str = "",
         default_filename: str = "",
     ) -> Optional[str]:
+        """显示文件保存对话框。
+
+        Args:
+            title: 对话框标题
+            filters: 过滤器列表 ``[(显示名, "*.txt"), ...]``
+            initial_dir: 初始目录（空串表示系统默认）
+            default_extension: 默认扩展名（不含点，如 ``"txt"``）
+            default_filename: 默认文件名
+
+        Returns:
+            目标路径；用户取消返回 None
+        """
         return self._dialogs().save_file(
             title=title,
             filters=filters,
@@ -68,6 +101,15 @@ class WindowSystemDialogs:
         )
 
     def open_folder(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
+        """显示文件夹选择对话框。
+
+        Args:
+            title: 对话框标题
+            initial_dir: 初始目录（空串表示系统默认）
+
+        Returns:
+            选中文件夹路径；用户取消返回 None
+        """
         return self._dialogs().open_folder(
             title=title,
             initial_dir=initial_dir,

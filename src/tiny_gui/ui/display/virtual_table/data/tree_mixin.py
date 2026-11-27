@@ -477,7 +477,7 @@ class VirtualTableTreeMixin:
         return True
 
     def _handle_mouse_down(self: "VirtualTableHost", event):
-        if not self._tree_active or not hasattr(event, "mouse") or not event.mouse:
+        if not self._tree_active or self.disabled or not hasattr(event, "mouse") or not event.mouse:
             VirtualTableEventsMixin._handle_mouse_down(self, event)
             return
         local_x, local_y = event.local_x, event.local_y
@@ -488,20 +488,23 @@ class VirtualTableTreeMixin:
                 col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
                 expand_col = self._tree_expand_col_index()
                 if expand_col >= 0:
-                    col_left = sum(col_widths[:expand_col])
+                    # 与绘制同源：三角属于单元格内容，起点必须用 _col_x_starts
+                    # （含水平滚动 / 冻结列），否则水平滚动后热区与三角错位。
+                    col_left = self._col_x_starts(col_widths)[expand_col]
                     depth = self._tree_depth[row_idx]
                     indent = self._effective_tree_indent
+                    metrics = table_metrics()
                     arrow_x = (
                         col_left
                         + depth * indent
-                        + float(table_metrics()["expand_column_padding"])
+                        + float(metrics["expand_column_padding"])
                     )
+                    arrow_right = arrow_x + float(metrics["expand_icon_size"]) + 6
+                    viewport_right = max(0.0, self.width - self._v_scrollbar_width)
                     clicked_col = self._get_col_at(local_x)
                     if (
                         clicked_col == expand_col
-                        and arrow_x
-                        <= local_x
-                        < arrow_x + float(table_metrics()["expand_icon_size"]) + 6
+                        and max(0.0, arrow_x) <= local_x < min(arrow_right, viewport_right)
                         and self._tree_has_children[row_idx]
                     ):
                         self._tree_toggle_expand(row_idx)

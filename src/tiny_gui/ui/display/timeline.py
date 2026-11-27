@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple, Union
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import timeline_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -123,8 +124,11 @@ class Timeline(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        dot_r = 6
-        left_margin = 20
+        metrics = timeline_metrics()
+        dot_r = metrics["dot_radius"]
+        left_margin = metrics["left_margin"]
+        content_gap = metrics["content_gap"]
+        item_gap = metrics["item_gap"]
         # 局部坐标：line_x 即 left_margin，y 起始为 0
         line_x = left_margin
         y = 0
@@ -147,11 +151,18 @@ class Timeline(Component):
             context.draw_ellipse(dot_rect, fill_color=dot_color)
 
             if i < len(self._items) - 1:
-                item_h = self._get_item_height(item) + 8
-                context.draw_line(line_x, y + dot_r * 2 + 2, line_x, y + item_h, border_color, 2)
+                item_h = self._get_item_height(item) + item_gap
+                context.draw_line(
+                    line_x,
+                    y + dot_r * 2 + 2,
+                    line_x,
+                    y + item_h,
+                    border_color,
+                    metrics["line_width"],
+                )
 
-            content_x = line_x + dot_r + 12
-            content_w = self.width - left_margin - dot_r - 12
+            content_x = line_x + dot_r + content_gap
+            content_w = self.width - left_margin - dot_r - content_gap
 
             title_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_base)
             context.draw_text(item.title, title_rect, font_title, title_color)

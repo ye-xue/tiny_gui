@@ -40,6 +40,11 @@ class Spacer(Expanded):
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         width = max(0, constraints.min_width if constraints.min_width != float("inf") else 0)
         height = max(0, constraints.min_height if constraints.min_height != float("inf") else 0)
+        # min_size：在父分配尺寸不足时争取最小占位（仍由父约束上限收敛）
+        minimum = max(0.0, float(self.min_size))
+        if minimum:
+            width = max(width, minimum)
+            height = max(height, minimum)
         result = constraints.constrain(width, height)
         return result
 

@@ -7,7 +7,7 @@ Opacity 静态透明度包装器
     Opacity(opacity=0.4, child=Button(text="已禁用"))
 """
 
-from typing import Optional
+from typing import Optional, cast
 
 from ...platform.rendering import IGraphicsContext
 from ..core import Component
@@ -64,4 +64,4 @@ class Opacity(_SingleChildEffectBase):
         """
         if not self.visible or self.opacity <= 0:
             return None
-        return super().find_component_at(x, y)
+        return cast(Optional[Component], super().find_component_at(x, y))

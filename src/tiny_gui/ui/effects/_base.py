@@ -21,10 +21,26 @@ class _SingleChildEffectBase(Component):
 
     def __init__(self, child: Optional[Component] = None, **kwargs):
         super().__init__(**kwargs)
-        self._child = child
-        if child:
-            child.parent = self
-            self._children.append(child)
+        self._child: Optional[Component] = None
+        self.child = child
+
+    @property
+    def child(self) -> Optional[Component]:
+        """被包装的子组件（运行期可替换 / 置 None，走组件树挂载卸载）。"""
+        return self._child
+
+    @child.setter
+    def child(self, value: Optional[Component]):
+        if self._child is value:
+            return
+        old = self._child
+        if old is not None and old in self._children:
+            # remove_child：卸载旧子树并清 parent，避免旧子树滞留挂载
+            self.remove_child(old)
+        self._child = value
+        if value is not None and value not in self._children:
+            self.add_child(value)
+        self.request_layout()
 
     def get_preferred_size(self):
         if self._child:
@@ -40,3 +56,9 @@ class _SingleChildEffectBase(Component):
         self.width, self.height = constraints.constrain(child_w, child_h)
         self._child.set_bounds_internal(0, 0, child_w, child_h)
         return (self.width, self.height)
+
+    def find_component_at(self, x: float, y: float):
+        # disabled 只禁交互：命中落在效果器自身，不再下传给子组件
+        if self.disabled:
+            return self if self.visible and self.contains_point(x, y) else None
+        return super().find_component_at(x, y)

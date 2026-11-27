@@ -115,6 +115,8 @@ class InputNumber(Component):
             on_blur=self._commit,
         )
         self.add_child(self._input)
+        # 记录用户高度意图（读取走 preferred_height；布局仍以内部 Input 生效高度为准）
+        self.preferred_height = height
         self._sync_suffix()
         self._sync_display()
 
@@ -130,6 +132,24 @@ class InputNumber(Component):
         self._input.on(EventType.FOCUS_OUT, self._handle_input_focus_change)
 
     # ==================== 公开属性 ====================
+
+    @property
+    def placeholder(self) -> str:
+        """占位文本（代理内部 Input，运行期可替换）。"""
+        return self._input.placeholder
+
+    @placeholder.setter
+    def placeholder(self, value: str):
+        self._input.placeholder = value
+
+    @property
+    def font_size(self) -> Optional[int]:
+        """字号（代理内部 Input；None 使用 size 档位）。"""
+        return self._input.font_size
+
+    @font_size.setter
+    def font_size(self, value: Optional[int]):
+        self._input.font_size = value
 
     @property
     def value(self) -> Optional[float]:

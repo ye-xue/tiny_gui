@@ -3,7 +3,7 @@ Input 输入框组件
 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 """
 
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType, ImePurpose
@@ -20,6 +20,9 @@ from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputType, InputVariant, ValidateStatus
 from .input_history import InputHistory
 from .input_ime import InputImeController
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..layouts.scrollbar import Scrollbar
 from .input_text_model import InputTextModel
 
 
@@ -35,6 +38,7 @@ class Input(Component):
     # 文本与 prefix/suffix/字数统计之间的间距
     _CONTROL_GAP = 4
     _blink_timer_id: Optional[int]
+    _scrollbar: Optional["Scrollbar"]
 
     # ── 声明式属性（reactive_attr）：相等守卫/枚举转换/失效通知由 descriptor 承担 ──
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
@@ -160,6 +164,28 @@ class Input(Component):
     def selection_end(self, value: int):
         self._text_model.selection_end = value
 
+    def _sync_scrollbar(self) -> None:
+        """多行模式创建 / 单行模式移除文本滚动条（构造与 type 切换共用）。"""
+        if not hasattr(self, "_scrollbar"):
+            # type setter 在构造早期即触发：此时滚动条字段尚未初始化
+            self._scrollbar = None
+        if self.multiline and self._scrollbar is None:
+            from ..layouts.scrollbar import Scrollbar
+
+            self._scrollbar = Scrollbar(
+                orientation="vertical",
+                mode="thumb_only",
+                scroll_offset=0,
+                max_scroll=0,
+                viewport_size=0,
+                content_size=0,
+                on_scroll=self._on_scrollbar_scroll,
+            )
+            self.add_child(self._scrollbar)
+        elif not self.multiline and self._scrollbar is not None:
+            self.remove_child(self._scrollbar)
+            self._scrollbar = None
+
     @property
     def type(self) -> InputType:
         return self._input_type
@@ -172,7 +198,9 @@ class Input(Component):
         self._input_type = converted
         self.password = self._input_type == InputType.PASSWORD
         self.multiline = self._input_type == InputType.TEXTAREA
-        self.request_repaint()
+        # textarea 的高度 / 滚动条 / 换行几何在布局中计算，仅重绘会沿用旧高度
+        self._sync_scrollbar()
+        self.request_layout()
 
     @property
     def auto_size(self) -> Union[bool, Dict[str, Optional[int]]]:
@@ -546,19 +574,7 @@ class Input(Component):
         self._word_limit_width_cached: float = 0.0
 
         self._scrollbar = None
-        if self.multiline:
-            from ..layouts.scrollbar import Scrollbar
-
-            self._scrollbar = Scrollbar(
-                orientation="vertical",
-                mode="thumb_only",
-                scroll_offset=0,
-                max_scroll=0,
-                viewport_size=0,
-                content_size=0,
-                on_scroll=self._on_scrollbar_scroll,
-            )
-            self.add_child(self._scrollbar)
+        self._sync_scrollbar()
 
         # 前缀/后缀组件（layout 显式定位，render 显式绘制）
         self.prefix = prefix
@@ -789,13 +805,13 @@ class Input(Component):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        # addon 先行测量：滚动条 / 文本区 / 槽位几何全部依赖 addon 宽度
+        self._layout_addons()
         # 滚动条子组件在此完成布局（render 只负责绘制，§18/§19）
         if self._scrollbar is not None:
             sb_x, sb_y, sb_w, sb_h = self._get_scrollbar_bounds()
             self._scrollbar.layout(BoxConstraints.tight(sb_w, sb_h))
             self._scrollbar.set_bounds_internal(sb_x, sb_y, sb_w, sb_h)
-        # addon 先行测量：文本区/槽位几何全部依赖 addon 宽度
-        self._layout_addons()
         # prefix/suffix 组件布局
         self._layout_accessory(self._prefix, self._addon_left_w + float(self.effective_padding_x))
         if self._suffix is not None:
@@ -964,6 +980,8 @@ class Input(Component):
                     focus_manager = window.focus_manager if window else None
                     if focus_manager:
                         focus_manager.request_focus(self)
+                # 光标 / 选区立即变化：已聚焦时若不重绘，要等闪烁定时器才更新
+                self.request_repaint()
             else:
                 # 事件命中但不在自身范围内（鼠标捕获等场景）：统一走焦点管理器失焦，
                 # 避免绕过 FocusManager 直接改 self.focused 造成状态不同步
@@ -1355,6 +1373,8 @@ class Input(Component):
 
     def _handle_double_click(self, event):
         """处理双击 - 选中单词"""
+        if not self.enabled:
+            return
         if not self.hit_test(event.mouse.x, event.mouse.y):
             return
         mouse_data = event.mouse
@@ -1369,6 +1389,8 @@ class Input(Component):
 
     def _handle_triple_click(self, event):
         """处理三击 - 全选"""
+        if not self.enabled:
+            return
         if not self.hit_test(event.mouse.x, event.mouse.y):
             return
         self._select_all()
@@ -1487,9 +1509,13 @@ class Input(Component):
 
         current_text = self._get_text()
 
-        # 检查长度限制
-        if self.max_length is not None and len(current_text) + len(text) > self.max_length:
-            room = max(0, self.max_length - len(current_text))
+        # 长度限制：被替换的选区不占配额（满长度时仍可覆盖输入）
+        replaced = 0
+        if self.has_selection():
+            start, end = self._text_model.selected_range()
+            replaced = max(0, end - start)
+        if self.max_length is not None and len(current_text) - replaced + len(text) > self.max_length:
+            room = max(0, self.max_length - (len(current_text) - replaced))
             text = text[:room]
             if not text:
                 return
@@ -2350,6 +2376,14 @@ class Input(Component):
             return None
         # prefix/suffix 优先命中（可交互）；滚动条由 Input 手动处理
         for child in (self._prefix, self._suffix):
+            if child is None or not child.visible:
+                continue
+            result = child.find_component_at(x - child.offset_x, y - child.offset_y)
+            if result:
+                return result
+        # addon_before / addon_after 传入组件后被绘制却从不参与命中（P1）：
+        # 附加区在布局阶段已有完整 bounds，这里按同样坐标下探。
+        for child in (self._addon_before_component, self._addon_after_component):
             if child is None or not child.visible:
                 continue
             result = child.find_component_at(x - child.offset_x, y - child.offset_y)

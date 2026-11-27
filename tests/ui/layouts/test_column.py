@@ -318,7 +318,7 @@ class TestColumnMainAxisAlignment:
             padding=0,
         )
         col.layout(BoxConstraints(0, 500, 0, 300))
-        total_main = 30 + 40
+        total_main = 30 + 40 + 20  # 子组件 + spacing×(n-1)
         available_over = 300 - total_main
         assert children[0].offset_y == available_over // 2
         assert children[1].offset_y == available_over // 2 + 30 + 20
@@ -333,9 +333,10 @@ class TestColumnMainAxisAlignment:
             padding=0,
         )
         col.layout(BoxConstraints(0, 500, 0, 300))
-        total_main = 30 + 40
+        total_main = 30 + 40 + 10  # 子组件 + spacing×(n-1)
         assert children[0].offset_y == 300 - total_main
         assert children[1].offset_y == 300 - total_main + 30 + 10
+        assert children[1].offset_y + children[1].height == 300
 
     def test_align_space_between_with_spacing(self):
         children = [_FixedChild(100, 20), _FixedChild(100, 20), _FixedChild(100, 20)]

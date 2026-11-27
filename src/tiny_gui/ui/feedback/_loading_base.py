@@ -109,7 +109,12 @@ class _LoadingBase(Component, Animatable):
 
     @visible.setter
     def visible(self, value: bool):
-        self._visible = bool(value)
+        value = bool(value)
+        if getattr(self, "_visible", None) == value:
+            return
+        self._visible = value
+        # 隐藏/显示独立指示器必须重排：不可见时不再占用父容器空间
+        self.request_layout()
 
     @property
     def spinning(self) -> bool:
@@ -171,7 +176,9 @@ class _LoadingBase(Component, Animatable):
             animation_manager.unregister(self)
 
     def is_animation_active(self) -> bool:
-        return self._animation_active and self.visible
+        # 不得混入 visible：AnimationManager 会剪除 is_animation_active() 为假的项，
+        # 隐藏一帧即被注销，再显示后不再重新注册（is_animation_paused 白名单失效）。
+        return self._animation_active
 
     def is_animation_paused(self) -> bool:
         """有效可见性为 False 时暂停（隐藏浮层 / 隐藏容器内的 loading）。

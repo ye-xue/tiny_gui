@@ -1,5 +1,7 @@
 """测试 Window 类"""
 
+import pytest
+
 from tiny_gui.ui import Component, Text, Window
 
 
@@ -130,10 +132,20 @@ class TestPlatformCapabilityForwarding:
 
         rects = [Rect(0, 0, 100, 40)]
         win.set_drag_region(rects)
-        win._platform_window.set_drag_region.assert_called_once_with(rects)
+        win._platform_window.set_drag_region.assert_called_once_with(rects, None)
 
         win.clear_drag_region()
         win._platform_window.clear_drag_region.assert_called_once()
+
+    def test_drag_region_callable_and_exclude_forward(self):
+        """标题栏拖拽区支持回调 + 排除区（按钮/输入框不参与拖拽）"""
+        from tiny_gui.core import Rect
+
+        win = self._make_window()
+        provider = lambda: [Rect(0, 0, 100, 40)]  # noqa: E731 - 仅作转发断言
+        exclude = lambda: [Rect(0, 0, 20, 20)]  # noqa: E731
+        win.set_drag_region(provider, exclude)
+        win._platform_window.set_drag_region.assert_called_once_with(provider, exclude)
 
     def test_get_size_divides_by_total_scale(self):
         """get_size 的逻辑换算与 _on_paint 一致：除系统 DPI × 自定义缩放"""
@@ -192,6 +204,58 @@ class TestFinalizePlatformSetup:
         win._finalize_platform_setup()
         methods = [c["method"] for c in runner.headless_window.calls]
         assert "enable_file_drop" in methods
+
+
+class TestWindowCornerRadius:
+    """无边框窗口圆角：构造参数 / 属性转发 / 校验 / 平台下发"""
+
+    def test_default_is_zero(self):
+        win = Window(title="T", width=200, height=150)
+        assert win.corner_radius == 0.0
+        assert win._corner_radius == 0.0
+
+    def test_constructor_value(self):
+        win = Window(title="T", width=200, height=150, corner_radius=12)
+        assert win.corner_radius == 12.0
+
+    def test_property_forwards_to_platform(self):
+        from unittest.mock import MagicMock
+
+        win = Window(title="T", width=200, height=150)
+        win._platform_window = MagicMock()
+        win.corner_radius = 10
+        win._platform_window.set_corner_radius.assert_called_once_with(10.0)
+        assert win.corner_radius == 10.0
+
+    def test_invalid_values(self):
+        win = Window(title="T", width=200, height=150)
+        with pytest.raises(TypeError):
+            win.corner_radius = "10"  # type: ignore[assignment]
+        with pytest.raises(ValueError):
+            win.corner_radius = -1
+        with pytest.raises(ValueError):
+            win.corner_radius = float("nan")
+        assert win.corner_radius == 0.0
+
+    def test_no_platform_window_is_safe(self):
+        win = Window(title="T", width=200, height=150)
+        win.corner_radius = 6  # 未 attach 平台窗口：只存值，不抛异常
+        assert win.corner_radius == 6.0
+
+    def test_finalize_applies_radius(self):
+        from unittest.mock import MagicMock
+
+        win = Window(title="T", width=200, height=150, title_bar=False, corner_radius=14)
+        win._platform_window = MagicMock()
+        win._finalize_platform_setup()
+        win._platform_window.set_corner_radius.assert_called_once_with(14.0)
+
+    def test_headless_records_radius(self, headless_runner):
+        win = Window(title="T", width=200, height=150, title_bar=False, corner_radius=16)
+        runner = headless_runner(win)
+        win._finalize_platform_setup()
+        calls = [c for c in runner.headless_window.calls if c["method"] == "set_corner_radius"]
+        assert calls and calls[-1]["radius"] == 16.0
 
 
 class TestIWindowUiCoverage:

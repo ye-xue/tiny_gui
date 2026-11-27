@@ -17,6 +17,7 @@
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Union
 
+from ...core.logger import logger
 from ..core import Component
 from ..enums import ButtonColor
 from .base import OverlayService
@@ -229,10 +230,14 @@ class ModalService(OverlayService):
         def _wrapped_after_open_change(is_open: bool) -> None:
             if is_open:
                 return
-            if after_open_change is not None:
-                after_open_change(False)
+            # 先清账本 / 排期销毁，再回调用户：用户回调抛异常也不会留下僵尸条目
             service._forget(modal)
             schedule_overlay_destroy(self.window, modal)
+            if after_open_change is not None:
+                try:
+                    after_open_change(False)
+                except Exception:
+                    logger.exception("ModalService.after_open_change 回调异常")
 
         modal = Modal(
             layer=self.default_layer,

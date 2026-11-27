@@ -89,7 +89,7 @@ class TestTagVariants:
         colors = t._get_colors()
         theme = theme_manager.current_theme
         assert colors["bg"] == theme.primary_bg
-        assert colors["border"] == theme.primary_bg
+        assert colors["border"] == theme.primary_border
         assert colors["text"] == theme.primary
 
     def test_outlined_primary_colors(self):
@@ -108,13 +108,17 @@ class TestTagVariants:
         assert colors["text"] == theme.white
 
     def test_custom_color_filled_uses_antd_palette(self):
+        from tiny_gui.ui._semantic_colors import make_variants
+
         c = Color.from_hex("#123456")
         theme = theme_manager.current_theme
         palette = generate_palette(c.to_hex(), is_dark=theme.is_dark)
         t = Tag(text="x", color=c)
         colors = t._get_colors()
         assert colors["bg"] == palette[1]
-        assert colors["border"] == palette[1]
+        # antd filled tag 边框取 X_border（与底色不同，1px 边框可见）
+        assert colors["border"] == make_variants(c, theme=theme).border
+        assert colors["border"] != colors["bg"]
         assert colors["text"] == c
 
     def test_custom_color_solid_text_is_white(self):

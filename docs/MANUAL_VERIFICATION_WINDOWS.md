@@ -144,6 +144,8 @@ uv run pytest tests/platform/test_real_backend.py tests/platform/test_dcomp_rend
 | Dialog 内容/按钮 | 截图可见标题、正文、关闭按钮、确定按钮，居中布局 |
 | ESC 关闭 | `SendMessage(WM_KEYDOWN, VK_ESCAPE)` → `dialog.visible is False`，遮罩消失、base 恢复红色 |
 | 窗口 resize | 500×350 → 700×450 逻辑（物理 974×629 → 1374×829）：内容铺满新客户区，无白边/残影 |
+| 无边框窗口（`title_bar=False`） | 客户区 = 窗口矩形；最大化 = 所在显示器工作区；四边/四角缩放；拖拽区 `HTCAPTION`；圆角最大化时取消 | `tests/platform/windows_gui/test_frameless_window.py`（`--windows-gui`） |
+| 无边框窗口任务栏条目 / 图标 | 任务栏出现程序图标（默认 `L` 或 `icon_path` 指定图标），不是 `python.exe` 图标；最小化 / 还原正常 | 同上 + `test_frameless_declares_appwindow_for_taskbar`、`test_window_creation_ensures_taskbar_identity`（`--windows-gui`） |
 | 服务视觉 | `notification` / `loading` 在 base 之上绘制白色表面；`window.overlays` 同时包含 Loading/Message/Notification 条目 |
 | 示例真实窗口 | `demo_overlay_host` / `demo_dialog` / `demo_message` / `demo_notification` / `demo_select` / `demo_menu` 逐一在 DComp 真实窗口运行 0.9s，无崩溃 |
 
@@ -167,3 +169,20 @@ uv run pytest tests/platform/test_real_backend.py tests/platform/test_dcomp_rend
 
 以上 4 项不构成代码阻塞（逻辑/注入路径已有自动化覆盖），但发布说明中应注明
 “目标机器上的人工目视项”。
+
+### 4.4 真实窗口测试的已知噪声：第三方 IME 首机会异常
+
+跑 `--windows-gui` 时 stderr 可能打印 `Windows fatal exception: access violation`，
+但**用例全绿、退出码 0**。2026-11-27 复现排查结论：第三方输入法 TSF DLL 在窗口
+show / 激活时触发 NULL 读（本例：手心输入法 3.3.0.1030，`PalmInputTSF.dll+0x8E24`，
+地址 `0xC0000005`、`ExceptionInformation[0]=0`）。该异常被 IME 自身处理，不致命；
+pytest 默认启用 `faulthandler`，它以 VEH 方式打印**所有首机会异常**，因此看起来像崩溃。
+
+确认方法（三者任一即可）：
+
+- 不经过 tiny_gui 的最小 Win32 窗口 `ShowWindow` 同样复现（与本框架无关）；
+- 创建窗口前 `ImmDisableIME(-1)`，异常消失；
+- `uv run pytest ... --windows-gui -q -p no:faulthandler`：噪声消失、结果不变。
+
+处置：升级 / 更换输入法，或本地跑真实窗口用例时加 `-p no:faulthandler`（CI 无此 IME，
+不要把它当代码缺陷排查）。

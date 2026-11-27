@@ -2521,16 +2521,19 @@ def effective_height(self) -> int:
 
 | 函数 | 适用组件 | 键 |
 |:---|:---|:---|
-| `control_metrics` | Button / Input | `height` / `font_size` / `padding_x` |
+| `control_metrics` | Button / Input | `height` / `font_size` / `padding_x` / `padding_y` |
 | `text_metrics` | Text | `font_size` |
-| `tag_metrics` | Tag | `height` / `font_size` / `padding_x` |
-| `select_metrics` | Select | `height` / `font_size` / `item_height` |
+| `tag_metrics` | Tag | `height` / `font_size` / `padding_x` / `padding_y` / `close_size` |
+| `select_metrics` | Select | `height` / `font_size` / `padding_x` / `padding_y` / `item_height` |
 | `picker_metrics` | DatePicker / TimePicker（触发器） | `height` / `font_size` / `padding_x` / `padding_y` |
 | `date_panel_metrics` / `time_panel_metrics` | Calendar / TimePanel | `width` / `cell_*` / `item_height` / `column_*`（antd 固定值） |
 | `checkbox_metrics` / `radio_metrics` | Checkbox / Radio（含 Group 继承） | `box_size` 或 `dot_size` + `font_size` |
 | `switch_metrics` | Switch | `width` / `height` / `thumb_size` / `font_size` |
 | `slider_metrics` | Slider | `thumb_size` / `track_height` |
 | `rate_metrics` | Rate | `star_size` / `gap` |
+| `chart_metrics` | Chart | `title_height` / `subtitle_height` / `legend_height` / `x_axis_height` / `y_label_gap` / `axis_top_margin` / `char_width` / `paint_margin` |
+| `card_metrics` / `timeline_metrics` / `steps_metrics` | Card / Timeline / Steps | `padding`、`header_padding` / `dot_radius` 等 / `step_height` 等 |
+| `badge_metrics` | Badge | `dot_size` |
 | `progress_metrics` | Progress | `bar_height` / `circle_size` |
 | `avatar_metrics` | Avatar | `size` |
 | `pagination_metrics` / `tabs_metrics` | Pagination / Tabs | 按钮/字号 或 选项卡高度/字号/间距（`gap` / `card_gap` / `card_padding_x`） |
@@ -2577,7 +2580,7 @@ Theme 只保留跨组件 Alias（`height_*` / `font_size_*` / `control_padding_*
 | Checkbox / CheckboxGroup | box_size 14/16/20 | `{"Checkbox": {"box_size": ...}}` |
 | Radio（支持 Group 继承） | dot_size 14/16/20 | `{"Radio": {"dot_size": ...}}` |
 | Switch | width 32/44/56，height 16/22/28，thumb 12/18/24 | `{"Switch": {"width"/"height"/"thumb_size": ...}}` |
-| Avatar（`size: int` 为具体值） | 24/40/56 | `{"Avatar": {"size": ...}}` |
+| Avatar（`size: int` 为具体值） | 24/32/40 | `{"Avatar": {"size": ...}}` |
 | Pagination | btn_size 24/32/40 | `{"Pagination": {"btn_size": ...}}` |
 | Select / Picker | item_height 24/32/40（Picker 触发器无面板档位） | `{"Select"/"DatePicker": {...}}` |
 | Calendar / TimePanel | 面板尺寸固定对齐 antd（276 宽 / 24×24 格子 / 56×28 时间列） | `{"Calendar"/"TimePanel": {...}}` |

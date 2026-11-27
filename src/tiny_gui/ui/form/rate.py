@@ -41,7 +41,22 @@ class Rate(Component):
     void_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     star_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     gap: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    icon = reactive_attr(default="★", invalidates="repaint")
+    # character 保留手写 property：图标字符参与 render 文本绘制；旧实现另有未使用的
+    # icon reactive_attr（与 character 重复），已删除。
+    _character: str
+
+    @property
+    def character(self) -> str:
+        """评分图标字符（默认 ★）。"""
+        return self._character
+
+    @character.setter
+    def character(self, value: str):
+        text = "★" if value is None else str(value)
+        if getattr(self, "_character", None) == text:
+            return
+        self._character = text
+        self.request_repaint()
 
     # value / count 保留手写 property：setter 含范围钳制（value → [0, count]，count → >= 1）
     _value: float

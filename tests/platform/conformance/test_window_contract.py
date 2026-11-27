@@ -65,6 +65,15 @@ class TestHeadlessWindowBehavior:
         assert window.set_opacity(0.5) is True
         assert window.get_opacity() == 0.5
 
+    def test_corner_radius_round_trip(self):
+        """无边框圆角：headless 记录状态，负数归一为 0（与 Windows 一致）"""
+        window = self._window()
+        window.set_corner_radius(12)
+        assert window.get_corner_radius() == 12.0
+        window.set_corner_radius(-3)
+        assert window.get_corner_radius() == 0.0
+        assert any(call["method"] == "set_corner_radius" for call in window.calls)
+
     def test_state_save_restore(self):
         from tiny_gui.platform.window import WindowState
 

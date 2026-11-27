@@ -186,8 +186,11 @@ class _RangeTrigger(Component):
 
     def clear_visible(self) -> bool:
         picker = self._picker
-        return picker.allow_clear and picker.has_value() and (
-            picker._hovered or picker._panel_visible or picker._clear_hovered
+        return (
+            picker.allow_clear
+            and picker.enabled
+            and picker.has_value()
+            and (picker._hovered or picker._panel_visible or picker._clear_hovered)
         )
 
     def render(self, context: IGraphicsContext):
@@ -271,7 +274,7 @@ class RangePicker(ThemeListenerMixin):
     ):
         super().__init__(**kwargs)
 
-        self._size = self.convert_enum(size, ComponentSize)
+        self._size = ComponentSize.MEDIUM
         self._font_size: Optional[int] = None
         self._format = "YYYY-MM-DD"
         self._strftime = "%Y-%m-%d"
@@ -298,6 +301,7 @@ class RangePicker(ThemeListenerMixin):
         self.add_child(self._trigger)
 
         self.font_size = font_size
+        self.size = self.convert_enum(size, ComponentSize)
         self.preferred_height = height
         self._disabled = False
         self.disabled = disabled
@@ -390,6 +394,28 @@ class RangePicker(ThemeListenerMixin):
     @on_change.setter
     def on_change(self, value: Optional[Callable[[str, str], None]]):
         self._on_change = value
+
+    @property
+    def on_clear(self) -> Optional[Callable[[], None]]:
+        """清空回调（无参；可运行时替换 / 置 None）。"""
+        return self._on_clear
+
+    @on_clear.setter
+    def on_clear(self, value: Optional[Callable[[], None]]):
+        self._on_clear = value
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        # 高度 / 字号档位参与布局与触发器几何
+        self.request_layout()
 
     @property
     def format(self) -> str:

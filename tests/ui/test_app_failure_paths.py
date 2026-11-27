@@ -34,6 +34,9 @@ class _FakePlatformWindow:
     def set_title_bar_visible(self, visible):
         pass
 
+    def set_corner_radius(self, radius):
+        pass
+
     def set_position(self, x, y):
         self.position = (x, y)
 

@@ -11,6 +11,7 @@
 
 from typing import TYPE_CHECKING, Callable, List, Optional, Union
 
+from ...core.logger import logger
 from ..enums import DrawerPlacement
 from .base import OverlayService
 
@@ -74,10 +75,14 @@ class DrawerService(OverlayService):
         def _wrapped_after_open_change(is_open: bool) -> None:
             if is_open:
                 return
-            if after_open_change is not None:
-                after_open_change(False)
+            # 先清账本 / 排期销毁，再回调用户（回调异常不留僵尸条目）
             service._forget(drawer)
             schedule_overlay_destroy(self.window, drawer)
+            if after_open_change is not None:
+                try:
+                    after_open_change(False)
+                except Exception:
+                    logger.exception("DrawerService.after_open_change 回调异常")
 
         drawer = Drawer(
             title=title,

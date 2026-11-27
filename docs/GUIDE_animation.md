@@ -243,6 +243,14 @@ def is_animation_paused(self) -> bool:
 > `tests/ui/services/test_loading_service.py::TestHiddenAnimationPause`。
 
 
+### 5.2 帧节拍单通道与淡出收尾帧
+
+- **时序保证（无自激循环）**：TRANSIENT 阶段 `_painting=True`，`request_repaint_from` 只
+  `mark_layer_dirty` + 挂起 `_pending_repaint`，不立即 invalidate；下一帧仍由帧节拍单通道驱动
+  （`FrameClock` 优先，`WM_TIMER` 仅回退）。
+- **淡出收尾帧**：最后一帧 `visible` 已转 False，但 `paint_layers` 对「隐藏但
+  `should_paint_layer` 为真」的浮层组仍绘制一次——这是清空表面、避免残影的收尾帧，不能跳过。
+
 ## 6. 浮层动画：绘制期属性优先与条目级布局根
 
 浮层（Modal / Drawer / Message / Notification / Popover / 选择器面板）的动画分两类，
@@ -318,3 +326,22 @@ def test_picker_snap_only_repaints_picker_layer(layered_window):
 - 单层渲染器（D2D/headless 默认）整窗重绘，帧 token 断言只对 `supports_layers=True` 有意义。
 
 > 存量例外已删除：条目级布局根落地后，时间滚轮吸附按上述验收，不再登记例外。
+
+## 7. 核心能力优先（组件实现约束）
+
+组件实现机制性能力时必须使用核心层设施，禁止手写等价机制（AGENTS §8.4 的完整对照表）：
+
+| 能力 | 核心模块 | 标准接入 |
+|:---|:---|:---|
+| 逐帧连续变化 | `core/animation.py` | `AnimationController` + `Tween` / `CurvedAnimation`，或 `AnimatedProps` |
+| 定时点触发 | `core/timer_manager.py` | `set_timer` / `set_interval`，用毕 `kill_timer`，`on_unmount` 兜底 |
+| 焦点 / 鼠标捕获 | `core/focus_manager.py` | `request_focus` / `request_mouse_capture` / `release_mouse_capture` |
+| 浮层展示 | `ui/overlay/` | `layer=` / `OverlayComponent` / `Overlay` / `Window.show_overlay()` |
+| 主线程 / 后台 | `core/event_loop.py` / `scheduler.py` / `background.py` | `event_loop.post_event` / `run_in_background` |
+| 属性绑定 | `core/reactive.py` + `binding.py` | 直接赋值，由 `_wrap_property_setter` 处理 |
+
+**禁止**：`time.time()` / `time.monotonic()` 手工插值；`set_interval(cb, 16)` 充当帧循环；
+`threading.Timer` / 自建线程做 UI 定时；自建 easing / lerp（用 `Curves` / `Tween` /
+`ColorTween`）。`time.*` 仅允许用于性能统计与平台输入时序守卫（如 IME）。
+
+> "能力未用 ≠ 违规"：组件缺过渡动画是功能缺口，补齐时必须用核心能力实现。

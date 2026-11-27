@@ -332,9 +332,9 @@ class TestUploadSurface:
         assert upload.show_upload_list is False
 
     def test_old_names_fail(self):
-        with pytest.raises(TypeError):
+        with pytest.raises((TypeError, ValueError)):
             Upload(files=[])
-        with pytest.raises(TypeError):
+        with pytest.raises((TypeError, ValueError)):
             Upload(file_types=[".png"])
 
 

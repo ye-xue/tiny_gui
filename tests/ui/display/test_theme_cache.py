@@ -1,18 +1,17 @@
 """ThemeCacheMixin 独立测试
 
 验证 render/theme_cache.py 拆分后的：
-1. 主题色缓存（_theme_color / _theme_rgb / _theme_color_alpha）
-2. 字体缓存（_get_body_font）
-3. 精确文本测量（_measure_text_precise）+ 缓存命中
-4. 缓存失效（_invalidate_text_measure_cache / _invalidate_theme_cache）
-5. 无 context 时回退到估算
+1. 字体缓存（_get_body_font）
+2. 精确文本测量（_measure_text_precise）+ 缓存命中
+3. 缓存失效（_invalidate_text_measure_cache / _invalidate_theme_cache）
+4. 无 context 时回退到估算
 
 使用最小宿主类测试 Mixin，避免依赖完整 Table 初始化。
 """
 
 import pytest
 
-from tiny_gui.core import Color, Font
+from tiny_gui.core import Font
 from tiny_gui.libs.lru_cache import LruCache
 from tiny_gui.ui.display.virtual_table.render.theme_cache import ThemeCacheMixin
 
@@ -38,8 +37,6 @@ class _Host(ThemeCacheMixin):
     _CJK_CHAR_W = 14.0
 
     def __init__(self):
-        self._theme_color_cache = {}
-        self._theme_rgb_cache = {}
         self._text_measure_cache = LruCache(max_size=2000)
         self._measure_context = None
         self._measure_dpi_scale = 1.0
@@ -76,9 +73,6 @@ class TestThemeCacheMixinImport:
 
     def test_methods_exist(self):
         for method in (
-            "_theme_color",
-            "_theme_rgb",
-            "_theme_color_alpha",
             "_get_body_font",
             "_set_measure_context",
             "_measure_text_precise",
@@ -87,54 +81,10 @@ class TestThemeCacheMixinImport:
         ):
             assert callable(getattr(ThemeCacheMixin, method, None)), f"missing method: {method}"
 
-
-# ===== 主题色缓存 =====
-
-
-class TestThemeColorCache:
-    def test_theme_color_returns_color_instance(self, host):
-        c = host._theme_color("#ff0000")
-        assert isinstance(c, Color)
-        assert c.r == 255 and c.g == 0 and c.b == 0
-
-    def test_theme_color_caches_instance(self, host):
-        """同一 hex 多次调用应返回同一 Color 实例（缓存命中）"""
-        c1 = host._theme_color("#00ff00")
-        c2 = host._theme_color("#00ff00")
-        assert c1 is c2  # 同一对象引用
-        assert len(host._theme_color_cache) == 1
-
-    def test_theme_color_different_keys(self, host):
-        c1 = host._theme_color("#ff0000")
-        c2 = host._theme_color("#00ff00")
-        assert c1 is not c2
-        assert len(host._theme_color_cache) == 2
-
-    def test_theme_rgb_returns_tuple(self, host):
-        rgb = host._theme_rgb("#ff0000")
-        assert rgb == (255, 0, 0)
-        assert isinstance(rgb, tuple)
-
-    def test_theme_rgb_caches_tuple(self, host):
-        rgb1 = host._theme_rgb("#00ff00")
-        rgb2 = host._theme_rgb("#00ff00")
-        assert rgb1 is rgb2  # tuple 不可变，缓存应返回同一对象
-        assert len(host._theme_rgb_cache) == 1
-
-    def test_theme_color_alpha_uses_rgb_cache(self, host):
-        """_theme_color_alpha 基于 _theme_rgb 缓存构造带 alpha 的 Color"""
-        c = host._theme_color_alpha("#ff0000", 128)
-        assert c.r == 255 and c.g == 0 and c.b == 0 and c.a == 128
-        # 同时应填充 rgb 缓存
-        assert "#ff0000" in host._theme_rgb_cache
-
-    def test_theme_color_alpha_different_alpha(self, host):
-        c1 = host._theme_color_alpha("#ff0000", 30)
-        c2 = host._theme_color_alpha("#ff0000", 180)
-        assert c1.a == 30
-        assert c2.a == 180
-        # rgb 缓存只应有一个条目
-        assert len(host._theme_rgb_cache) == 1
+    def test_dead_theme_color_cache_removed(self):
+        """主题色缓存（无生产调用）已删除，避免死代码再次回流"""
+        for method in ("_theme_color", "_theme_rgb", "_theme_color_alpha"):
+            assert not hasattr(ThemeCacheMixin, method), f"unexpected dead method: {method}"
 
 
 # ===== 字体缓存 =====
@@ -274,15 +224,6 @@ class TestCacheInvalidation:
         host._invalidate_text_measure_cache()
         assert len(host._text_measure_cache) == 0
 
-    def test_invalidate_theme_cache_clears_color(self, host):
-        host._theme_color("#ff0000")
-        host._theme_rgb("#00ff00")
-        assert len(host._theme_color_cache) == 1
-        assert len(host._theme_rgb_cache) == 1
-        host._invalidate_theme_cache()
-        assert len(host._theme_color_cache) == 0
-        assert len(host._theme_rgb_cache) == 0
-
     def test_invalidate_theme_cache_clears_font(self, host):
         host._get_body_font()
         assert host._body_font_cache is not None
@@ -300,10 +241,11 @@ class TestCacheInvalidation:
         assert len(host._text_measure_cache) == 1
 
     def test_invalidate_text_measure_does_not_clear_theme(self, host):
-        """文本测量缓存失效不应影响主题色缓存（独立失效）"""
-        host._theme_color("#ff0000")
+        """文本测量缓存失效不应影响字体缓存（独立失效）"""
+        host._get_body_font()
+        assert host._body_font_cache is not None
         host._invalidate_text_measure_cache()
-        assert len(host._theme_color_cache) == 1
+        assert host._body_font_cache is not None
 
 
 # ===== set_measure_context =====

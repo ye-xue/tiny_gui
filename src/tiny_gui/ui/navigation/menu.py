@@ -29,9 +29,6 @@ from ._menu_items import (
     render_menu_icon,
 )
 from ._menu_items import (
-    ITEM_PAD_X as _BAR_ITEM_PAD_X,
-)
-from ._menu_items import (
     POPUP_GAP as _POPUP_GAP,
 )
 from ._menu_items import (
@@ -256,9 +253,9 @@ class Menu(Component):
 
         # property 参数走 setter
         self.show_icon = show_icon
-        self.inline_collapsed_width = collapsed_width
         self.mode = self.convert_enum(mode, MenuMode)
         self.inline_collapsed = inline_collapsed
+        self.collapsed_width = collapsed_width
 
         seen = set()
 
@@ -504,7 +501,7 @@ class Menu(Component):
                 total_w = _BAR_PAD_X * 2
             return (total_w, self._get_item_height())
         if self.inline_collapsed:
-            return (self.inline_collapsed_width, self._get_total_height())
+            return (self.collapsed_width, self._get_total_height())
         else:
             return (240, self._get_total_height())
 
@@ -532,10 +529,11 @@ class Menu(Component):
         菜单项按内容自适应宽度（文字估算 + 图标/箭头占位），对齐主流 GUI 菜单栏。
         """
         font_size = theme_manager.current_theme.font_size_base
+        item_pad_x = menu_metrics()["item_pad_x"]
         x = _BAR_PAD_X
         result: List[Tuple[MenuItem, float, float]] = []
         for item in self._items:
-            w = _BAR_ITEM_PAD_X * 2 + self._label_width(item.label)
+            w = item_pad_x * 2 + self._label_width(item.label)
             if item.icon and self._show_icon:
                 w += font_size + 4 + 6
             if item.children:
@@ -575,7 +573,7 @@ class Menu(Component):
         )
         has_arrow = any(item.children for item in items)
         label_w = max((self._label_width(item.label) for item in items), default=0.0)
-        width = _BAR_ITEM_PAD_X * 2 + label_w
+        width = menu_metrics()["item_pad_x"] * 2 + label_w
         if has_icon:
             width += font_size + 4 + 6
         shortcut_w = max(
@@ -611,6 +609,11 @@ class Menu(Component):
             controller.cancel_auto_close()
             return
         self._popup_open = True
+        # 切换顶层浮层时移除旧根项 key：否则 open_keys / on_open_change
+        # 会同时保留两个“已展开”的顶层菜单（脏数据）。
+        old_root_key = ""
+        if controller.root_panel is not None and controller.root_panel.parent_item is not None:
+            old_root_key = controller.root_panel.parent_item.key
         placement = OverlayPlacement(
             anchor=self,
             preferred_side=OverlaySide.BOTTOM,
@@ -623,6 +626,8 @@ class Menu(Component):
             placement,
             dismiss_on_outside_click=True,
         )
+        if old_root_key and old_root_key != item.key and old_root_key in self._open_keys:
+            self._open_keys.remove(old_root_key)
         if item.key not in self._open_keys:
             self._open_keys.append(item.key)
         if self._on_open_change:
@@ -658,6 +663,9 @@ class Menu(Component):
 
     def menu_item_height(self) -> float:
         return self._get_item_height()
+
+    def menu_item_pad_x(self) -> float:
+        return float(menu_metrics()["item_pad_x"])
 
     def menu_panel_width(self, items: List[MenuItem]) -> float:
         return self._get_popup_width(items)
@@ -842,7 +850,7 @@ class Menu(Component):
                 indicator_rect = Rect(bx, item_h - 2, bw, 2)
                 context.draw_rectangle(indicator_rect, fill_color=primary_color)
 
-            content_x = bx + _BAR_ITEM_PAD_X
+            content_x = bx + menu_metrics()["item_pad_x"]
             if item.icon and self._show_icon:
                 self._render_menu_icon(
                     context,
@@ -951,7 +959,7 @@ class Menu(Component):
             # 缩进：base-level-padding=20, level-padding=20
             indent: float = depth * 20 + 20
             if self.inline_collapsed:
-                indent = (self.inline_collapsed_width - 16) / 2
+                indent = (self.collapsed_width - 16) / 2
 
             if is_active:
                 use_font = active_font

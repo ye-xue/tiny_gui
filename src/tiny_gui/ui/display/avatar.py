@@ -36,10 +36,47 @@ class Avatar(Component):
     # ── 声明式属性（reactive_attr）──
     text = reactive_attr(default="", invalidates="repaint")
     src: Optional[Union[str, bytes]] = reactive_attr(default=None, invalidates="repaint")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    text_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    # color / text_color 保留手写 property：docstring 承诺接受 Color / "#RRGGBB" / RGB(A) 元组
+    _color_value: Optional[Color]
+    _text_color_value: Optional[Color]
     shape = reactive_attr(default=AvatarShape.CIRCLE, invalidates="repaint", enum=AvatarShape)
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+
+    @staticmethod
+    def _normalize_color(value) -> Optional[Color]:
+        if value is None or isinstance(value, Color):
+            return value
+        if isinstance(value, str):
+            return Color.from_hex(value)
+        if isinstance(value, (tuple, list)) and len(value) in (3, 4):
+            return Color(*[int(part) for part in value])
+        raise TypeError(
+            f"Avatar 颜色必须是 Color / '#RRGGBB' / RGB(A) 元组，收到 {type(value).__name__}"
+        )
+
+    @property
+    def color(self) -> Optional[Color]:
+        return self._color_value
+
+    @color.setter
+    def color(self, value):
+        converted = self._normalize_color(value)
+        if getattr(self, "_color_value", None) == converted:
+            return
+        self._color_value = converted
+        self.request_repaint()
+
+    @property
+    def text_color(self) -> Optional[Color]:
+        return self._text_color_value
+
+    @text_color.setter
+    def text_color(self, value):
+        converted = self._normalize_color(value)
+        if getattr(self, "_text_color_value", None) == converted:
+            return
+        self._text_color_value = converted
+        self.request_repaint()
 
     # size 保留手写 property：接受「数值像素 / 枚举档位 / 字符串」三态特殊转换
     _size: Optional[Union[int, ComponentSize]]
@@ -71,13 +108,15 @@ class Avatar(Component):
             text_color: 文字颜色（None 时使用白色），接受 Color / str / tuple
             shape: 形状（circle/square）
             size: 头像尺寸——数值为像素尺寸（具体值优先）；ComponentSize 或字符串 small/medium/large（24/32/40）
-                走 metrics 三档（24/40/56）；None 使用 DEFAULT 档
             font_size: 字体大小（None 时使用默认 FONT_SIZE_BASE）
         """
         super().__init__(**kwargs)
 
         # size setter 有相等性守卫（守卫会先读字段），需前置初始化
         self._size = None
+        # 手写 property 的存储字段必须先于首次赋值初始化（setter 相等守卫会读取）
+        self._color_value = None
+        self._text_color_value = None
 
         self.text = text
         self.src = src
@@ -99,10 +138,16 @@ class Avatar(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于默认值）。"""
+        """最终生效的字体大小（用户值 > 按头像尺寸缩放 > 主题基准）。"""
         if self.font_size is not None:
             return self.font_size
-        return theme_manager.current_theme.font_size_base
+        theme = theme_manager.current_theme
+        size = self.effective_avatar_size
+        if size <= avatar_metrics(ComponentSize.SMALL)["size"]:
+            return theme.font_size_sm
+        if size >= avatar_metrics(ComponentSize.LARGE)["size"]:
+            return theme.font_size_lg
+        return theme.font_size_base
 
     @property
     def size(self) -> Optional[Union[int, ComponentSize]]:

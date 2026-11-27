@@ -53,7 +53,9 @@ class Overlay(Component):
     def child(self, value: Optional[Component]):
         if self._overlay_child is value:
             return
-        self._release_current()
+        # dispose=True：内联旧子树必须卸载（on_unmount / 定时器 / owner 级联），
+        # 只 detach 会留下 "已挂载但无父" 的孤儿（P2）。
+        self._release_current(dispose=True)
         self._overlay_child = value
         if self._is_mounted:
             self._attach_current()
@@ -189,8 +191,12 @@ class Overlay(Component):
             self._adopted = False
             return
         if child.parent is self:
-            self.detach_child(child)
-        if dispose and getattr(child, "_is_mounted", False):
+            if dispose:
+                # remove_child：卸载 + 清 parent（内联子树不得成为孤儿）
+                self.remove_child(child)
+            else:
+                self.detach_child(child)
+        elif dispose and getattr(child, "_is_mounted", False):
             child.unmount()
 
     # ==================== 布局 / 绘制 / 命中 ====================
@@ -216,6 +222,9 @@ class Overlay(Component):
             child.paint(context)
 
     def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        # 与基类一致：隐藏 / 越界不命中（隐藏的声明式 Overlay 不得吞点击）
+        if not self.visible or not self.contains_point(x, y):
+            return None
         child = self._overlay_child
         if self._adopted or child is None or not child.visible:
             return None

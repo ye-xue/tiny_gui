@@ -662,6 +662,11 @@ class Component:
         while node:
             if isinstance(node, RouterView):
                 return node.get_router()
+            # Window(router=...) 等宿主把 router 挂在 _router 字段：
+            # 与 RouterView.get_router 的父链回退同口径，任意后代都能取到。
+            node_router = getattr(node, "_router", None)
+            if node_router is not None:
+                return node_router
             node = node.parent
         return None
 
@@ -1332,12 +1337,24 @@ class Component:
         fm.unregister(self)
         # 生命周期所有权（O1.3）：浮层被采用后已脱离本组件的 ``_children``，
         # 无法随树卸载；按 logical_parent 级联销毁名下浮层（含 release 保留实例）。
-        host = getattr(window, "overlay_host", None)
-        dispose_owned = getattr(host, "dispose_owned_by", None)
-        if dispose_owned is not None:
-            dispose_owned(self)
+        # 必须同时覆盖最近宿主（嵌套 OverlayHost）与根宿主：嵌套宿主采用的
+        # 条目只登记在嵌套账本里，根宿主 dispose_owned_by 看不到 → 幽灵条目。
+        from .overlay.host import OverlayHost
+
+        hosts: List[Any] = []
+        nearest_host = OverlayHost.of(self)
+        if nearest_host is not None:
+            hosts.append(nearest_host)
+        root_host = getattr(window, "overlay_host", None)
+        if root_host is not None and root_host not in hosts:
+            hosts.append(root_host)
+        for registered_host in hosts:
+            dispose_owned = getattr(registered_host, "dispose_owned_by", None)
+            if dispose_owned is not None:
+                dispose_owned(self)
         # 自身被宿主采用时：摘层（unmount 已把 _is_mounted 置 False，不会递归）。
         # terminal=False：组件 unmount 后可重新 mount / 内联复用，不进入终态。
+        host = root_host
         is_overlay_component = getattr(host, "is_overlay_component", None)
         if host is not None and callable(is_overlay_component) and is_overlay_component(self):
             host.dispose(self, terminal=False)

@@ -12,6 +12,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import surface_colors
 from .._metrics import tree_select_metrics
 from ..core import BoxConstraints
 from ..display.icons import Close, Down
@@ -113,6 +114,31 @@ class TreeSelect(ThemeListenerMixin):
         placement: Union[OverlaySide, str] = OverlaySide.BOTTOM,
         **kwargs,
     ):
+        """初始化树选择。
+
+        Args:
+            tree_data: 根节点列表（``TreeNode``）
+            value: 初始值（单选为节点 key；多选 / 复选为 key 列表）
+            on_change: 值变化回调 ``(value, selected_nodes)``
+            multiple: 是否多选
+            checkable: 是否显示复选框（父子级联）
+            default_expand_all: 初始是否展开全部
+            default_expanded_keys: 初始展开 key 列表
+            expanded_keys: 受控展开 key 列表（设置后由调用方维护）
+            on_expand: 展开回调 ``(expanded_keys)``
+            show_search: 是否显示搜索框
+            load_data: 懒加载回调 ``fn(node) -> 子节点列表``
+            allow_clear: 是否允许清空
+            max_tag_count: 多选标签最大显示数（超出显示 +N）
+            placeholder: 占位文本
+            size: 尺寸档位（small / medium / large）
+            status: 校验反馈状态（None 使用默认边框色）
+            disabled: 是否禁用
+            open: 受控展开状态（None 为内部状态）
+            on_open_change: 展开状态变化回调 ``(open)``
+            placement: 下拉面板方位
+            **kwargs: 基类 ``Component`` 参数（如 ``key``）
+        """
         super().__init__(disabled=disabled, **kwargs)
 
         self._tree_data: List[TreeNode] = list(tree_data)
@@ -653,7 +679,27 @@ class TreeSelect(ThemeListenerMixin):
         index = max(0, min(index, len(visible) - 1))
         self._kb_index = index
         tree._hovered_node = visible[index][0]
+        self._scroll_index_into_view(tree, index)
         tree.request_repaint()
+
+    def _scroll_index_into_view(self, tree: Tree, index: int) -> None:
+        """键盘高亮行滚入可视区（搜索栏下方区域），避免高亮停在视口外。"""
+        row_h = float(tree.effective_row_height)
+        search_h = float(getattr(tree, "_search_height", 0.0))
+        viewport_h = max(0.0, float(tree.height) - search_h)
+        if viewport_h <= 0:
+            return
+        top = search_h + index * row_h
+        bottom = top + row_h
+        offset = float(tree.scroll_offset)
+        if top < search_h + offset:
+            offset = top - search_h
+        elif bottom > search_h + offset + viewport_h:
+            offset = bottom - search_h - viewport_h
+        new_offset = max(0.0, min(offset, float(tree.max_scroll)))
+        if new_offset != tree.scroll_offset:
+            tree.scroll_offset = new_offset
+            tree.request_layout()
 
     def _choose_node(self, node: TreeNode) -> None:
         tree = self._tree
@@ -787,11 +833,15 @@ class TreeSelect(ThemeListenerMixin):
                 tag = Tag(text=self._node_title(key), size="small")
                 self._tag_widgets.append(tag)
                 self.add_child(tag)
+            # +N 占位始终创建（空文本隐藏）：窄宽度下由 layout 计算实际隐藏项，
+            # 仅按 max_tag_count 创建会让「放不下的标签」永远没有 +N 提示。
+            self._more_text = Text(
+                text="", font_size=metrics["font_size"], color=t.text_secondary
+            )
+            self._more_text.visible = bool(self._hidden_tags)
             if self._hidden_tags:
-                self._more_text = Text(
-                    text=f"+{self._hidden_tags}", font_size=metrics["font_size"], color=t.text_secondary
-                )
-                self.add_child(self._more_text)
+                self._more_text.text = f"+{self._hidden_tags}"
+            self.add_child(self._more_text)
         else:
             display = self._display_text()
             self._value_text = Text(
@@ -825,7 +875,7 @@ class TreeSelect(ThemeListenerMixin):
         if self._is_open:
             return t.primary
         if self._hovered:
-            return t.primary_hover
+            return surface_colors(t, "primary").border_hover
         return t.border
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -862,21 +912,57 @@ class TreeSelect(ThemeListenerMixin):
 
         content_w = max(1.0, right - pad_x)
         if self._tag_widgets:
-            x = pad_x
-            more_w = 0.0
-            if self._more_text is not None:
-                self._more_text.layout(BoxConstraints(0, content_w, 0, float("inf")))
-                more_w = self._more_text.width + _TAG_GAP
+            # 先测量全部标签，再按「实际放得下」的数量计算 +N 与隐藏项，
+            # 避免只按 max_tag_count 统计导致 +N 与实际绘制不一致。
+            sizes: List[Tuple[Tag, float, float]] = []
             for tag in self._tag_widgets:
                 tw, th = tag.layout(BoxConstraints(0, content_w, 0, float("inf")))
-                if x + tw + more_w > pad_x + content_w:
+                sizes.append((tag, tw, th))
+            hidden = self._hidden_tags
+            placed = 0
+            for _ in range(2):
+                more_w = 0.0
+                if self._more_text is not None:
+                    text = f"+{hidden}" if hidden else ""
+                    if self._more_text.text != text:
+                        self._more_text.text = text
+                    self._more_text.layout(BoxConstraints(0, content_w, 0, float("inf")))
+                    more_w = self._more_text.width + _TAG_GAP
+                placed = 0
+                x = pad_x
+                for _tag, tw, _th in sizes:
+                    if x + tw + more_w > pad_x + content_w:
+                        break
+                    placed += 1
+                    x += tw + _TAG_GAP
+                new_hidden = self._hidden_tags + (len(sizes) - placed)
+                if new_hidden == hidden:
                     break
-                tag.set_bounds_internal(x, (height - th) / 2, tw, th)
-                x += tw + _TAG_GAP
+                hidden = new_hidden
+            self._hidden_tags = hidden
+
+            x = pad_x
+            for index, (tag, tw, th) in enumerate(sizes):
+                if index < placed:
+                    tag.visible = True
+                    tag.set_bounds_internal(x, (height - th) / 2, tw, th)
+                    x += tw + _TAG_GAP
+                else:
+                    tag.visible = False
+                    tag.set_bounds_internal(0, 0, 0, 0)
             if self._more_text is not None:
-                self._more_text.set_bounds_internal(
-                    x, (height - self._more_text.height) / 2, self._more_text.width, self._more_text.height
-                )
+                self._more_text.visible = bool(hidden)
+                if hidden:
+                    more_w = self._more_text.width
+                    more_x = min(x, max(pad_x, pad_x + content_w - more_w))
+                    self._more_text.set_bounds_internal(
+                        more_x,
+                        (height - self._more_text.height) / 2,
+                        more_w,
+                        self._more_text.height,
+                    )
+                else:
+                    self._more_text.set_bounds_internal(0, 0, 0, 0)
         elif self._value_text is not None:
             tw, th = self._value_text.layout(BoxConstraints(0, content_w, 0, float("inf")))
             self._value_text.set_bounds_internal(pad_x, (height - th) / 2, min(tw, content_w), th)

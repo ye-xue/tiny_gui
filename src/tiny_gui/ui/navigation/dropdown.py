@@ -151,8 +151,11 @@ class Dropdown(Component):
         self.open = cast(Any, open)
 
         self.on(EventType.MOUSE_CLICK, self._handle_trigger_click)
-        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter, capture=True)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave, capture=True)
+        # ENTER / LEAVE 用目标阶段：捕获阶段会收到子组件自身的 LEAVE，
+        # 把「移入触发器子组件」误判为整体移出（红线 8）。DOM 语义下容器
+        # 只在自己的有效悬停区域进出时收到 ENTER/LEAVE。
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
 
     # ==================== 配置 ====================

@@ -65,6 +65,9 @@ class FocusManager:
             while node is not None:
                 if not getattr(node, "visible", True):
                     return
+                # 禁用组件不可聚焦（双击 / Tab 绕过交互守卫的历史入口）
+                if not getattr(node, "enabled", True):
+                    return
                 node = getattr(node, "parent", None)
 
             # Flutter Overlay 风格：检查组件是否被 barrier 浮层遮挡
@@ -95,7 +98,12 @@ class FocusManager:
         host = getattr(window, "overlay_host", None) if window is not None else None
         if host is None:
             return []
-        return list(host.focus_order(self._focusable_components))
+        candidates = [
+            component
+            for component in self._focusable_components
+            if getattr(component, "enabled", True) and getattr(component, "visible", True)
+        ]
+        return list(host.focus_order(candidates))
 
     def focus_next(self, backward: bool = False):
         """焦点遍历（Tab / Shift+Tab）：按 :meth:`focus_order` 前后移动并请求焦点。

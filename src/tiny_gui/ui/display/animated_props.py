@@ -42,6 +42,7 @@ from ...core.animation import (
     Tween,
 )
 from ...platform.rendering import IGraphicsContext
+from .._single_child import SingleChildPropertyMixin
 from ..core import BoxConstraints, Component
 from ..layouts.align import Alignment
 
@@ -64,7 +65,7 @@ class _AlignmentTween(Tween):
         return Alignment(x, y)
 
 
-class AnimatedProps(Component):
+class AnimatedProps(SingleChildPropertyMixin, Component):
     """
     属性驱动隐式动画组件
 

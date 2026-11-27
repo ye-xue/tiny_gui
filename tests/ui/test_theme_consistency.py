@@ -68,8 +68,8 @@ class TestEffectiveColorDynamic:
     def test_tag_preset_uses_antd_map_tokens(self):
         tag = Tag(text="x", color="primary")
         colors = tag._get_colors()
-        # filled Tag：bg = colorPrimaryBg、border 同底、text = colorPrimary
-        assert colors["border"] == theme_manager.current_theme.primary_bg
+        # filled Tag：bg = colorPrimaryBg、border = colorPrimaryBorder、text = colorPrimary
+        assert colors["border"] == theme_manager.current_theme.primary_border
         assert colors["bg"] == theme_manager.current_theme.primary_bg
         assert colors["text"] == theme_manager.current_theme.primary
 

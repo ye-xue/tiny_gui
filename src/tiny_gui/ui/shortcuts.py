@@ -32,6 +32,7 @@ from typing import Callable, Dict, Optional
 
 from ..core.events import EventType, KeyInputEvent, MouseInputEvent
 from ..core.logger import logger
+from ._single_child import SingleChildPropertyMixin
 from .command import CommandSet
 from .core import BoxConstraints, Component
 
@@ -275,7 +276,7 @@ class Shortcut:
         return "+".join(parts)
 
 
-class Shortcuts(Component):
+class Shortcuts(SingleChildPropertyMixin, Component):
     """
     快捷键绑定组件
 
@@ -295,7 +296,21 @@ class Shortcuts(Component):
 
     @shortcuts.setter
     def shortcuts(self, value):
-        self._shortcuts = value or {}
+        if value is None:
+            self._shortcuts = {}
+            return
+        if not isinstance(value, dict):
+            raise ValueError(
+                f"Shortcuts.shortcuts 必须是 {{Shortcut: action_name}} 字典，收到 {type(value).__name__}"
+            )
+        normalized = {}
+        for shortcut, action_name in value.items():
+            if not isinstance(shortcut, Shortcut):
+                raise ValueError(f"Shortcuts.shortcuts 的键必须是 Shortcut，收到 {type(shortcut).__name__}")
+            if not isinstance(action_name, str) or not action_name:
+                raise ValueError(f"Shortcuts.shortcuts[{shortcut!r}] 的 action 名必须是非空字符串")
+            normalized[shortcut] = action_name
+        self._shortcuts = normalized
 
     def __init__(self, shortcuts: Optional[Dict[Shortcut, str]] = None, child: Optional[Component] = None, key=None):
         """初始化快捷键绑定组件。
@@ -307,10 +322,10 @@ class Shortcuts(Component):
         """
         super().__init__(key=key)
         self.shortcuts = shortcuts
-        self._child = child
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+        # 走 child property（add_child）而不是直接改 _children：保证挂载传播、
+        # parent 校验与运行期替换语义一致
+        self._child = None
+        self.child = child
         self.on(EventType.KEY_DOWN, self._handle_event)
         self.on(EventType.MOUSE_CLICK, self._handle_event)
         self.on(EventType.MOUSE_DOUBLE_CLICK, self._handle_event)
@@ -327,10 +342,10 @@ class Shortcuts(Component):
         if self._child:
             child_w, child_h = self._child.layout(constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-            self.width, self.height = child_w, child_h
-            return (child_w, child_h)
-        self.width, self.height = 0, 0
-        return (0, 0)
+            self.width, self.height = constraints.constrain(child_w, child_h)
+            return (self.width, self.height)
+        self.width, self.height = constraints.constrain(0, 0)
+        return (self.width, self.height)
 
     def render(self, ctx):
         if self._child:
@@ -338,9 +353,12 @@ class Shortcuts(Component):
 
     def _handle_event(self, event):
         """统一处理键盘和鼠标事件"""
+        if self.disabled:
+            # disabled 只禁交互：禁用后不再执行快捷键回调
+            return
         for shortcut, action_name in self._shortcuts.items():
             if shortcut.matches(event):
-                actions = self._find_actions()
+                actions = self._find_actions(event)
                 if actions and action_name in actions:
                     try:
                         actions[action_name]()
@@ -349,16 +367,23 @@ class Shortcuts(Component):
                     event.stop_propagation()
                 return
 
-    def _find_actions(self) -> Optional[Dict[str, Callable]]:
-        current = self.parent
-        while current:
-            if isinstance(current, Actions):
-                return current._actions
-            current = current.parent
+    def _find_actions(self, event=None) -> Optional[Dict[str, Callable]]:
+        # 1) 事件路径（target → 根）：覆盖 Shortcuts 包裹 Actions 的声明式用法
+        node = getattr(event, "target", None) if event is not None else None
+        while node is not None:
+            if isinstance(node, Actions):
+                return node._actions
+            node = node.logical_parent
+        # 2) 自身祖先链（手动调用 / 事件无 target 的场景）
+        node = self.logical_parent
+        while node is not None:
+            if isinstance(node, Actions):
+                return node._actions
+            node = node.logical_parent
         return None
 
 
-class Actions(Component):
+class Actions(SingleChildPropertyMixin, Component):
     """
     Action 映射组件
 
@@ -373,7 +398,21 @@ class Actions(Component):
 
     @actions.setter
     def actions(self, value):
-        self._actions = value or {}
+        if value is None:
+            self._actions = {}
+            return
+        if not isinstance(value, dict):
+            raise ValueError(
+                f"Actions.actions 必须是 {{action_name: callback}} 字典，收到 {type(value).__name__}"
+            )
+        normalized = {}
+        for name, callback in value.items():
+            if not isinstance(name, str) or not name:
+                raise ValueError("Actions.actions 的键必须是非空字符串 action 名")
+            if not callable(callback):
+                raise ValueError(f"Actions.actions[{name!r}] 必须是可调用对象，收到 {type(callback).__name__}")
+            normalized[name] = callback
+        self._actions = normalized
 
     def __init__(self, actions: Optional[Dict[str, Callable]] = None, child: Optional[Component] = None, key=None):
         """初始化 Action 映射组件。
@@ -385,10 +424,9 @@ class Actions(Component):
         """
         super().__init__(key=key)
         self.actions = actions
-        self._child = child
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+        # 同 Shortcuts：走 child property（add_child）保证树语义
+        self._child = None
+        self.child = child
 
     @classmethod
     def from_commands(cls, commands: CommandSet) -> "Actions":
@@ -404,10 +442,10 @@ class Actions(Component):
         if self._child:
             child_w, child_h = self._child.layout(constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-            self.width, self.height = child_w, child_h
-            return (child_w, child_h)
-        self.width, self.height = 0, 0
-        return (0, 0)
+            self.width, self.height = constraints.constrain(child_w, child_h)
+            return (self.width, self.height)
+        self.width, self.height = constraints.constrain(0, 0)
+        return (self.width, self.height)
 
     def render(self, ctx):
         if self._child:

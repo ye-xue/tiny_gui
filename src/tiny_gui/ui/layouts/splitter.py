@@ -567,6 +567,11 @@ class _SplitterBar(Component):
             event.stop_propagation()
             return
 
+        # 命中本组件即视为悬停：拖拽/折叠结束后 hovered 可能已被清掉，而指针原地
+        # 移动不会再触发 MOUSE_ENTER（auto 折叠箭头与高亮恢复依赖它）
+        if not self.hovered:
+            self.hovered = True
+            self.request_repaint()
         self._update_hover_side(event.local_x, event.local_y)
         self._update_cursor()
 
@@ -586,7 +591,7 @@ class _SplitterBar(Component):
         self._pending_collapse_side = None
         self._update_hover_side(event.local_x, event.local_y)
         self._update_cursor()
-        still_over = 0 <= event.local_x <= self.width and 0 <= event.local_y <= self.height
+        still_over = self.contains_point(event.local_x, event.local_y)
         self.hovered = still_over
         self.splitter._end_drag()
         self.request_repaint()

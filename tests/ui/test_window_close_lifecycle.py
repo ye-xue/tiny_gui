@@ -33,6 +33,9 @@ class _FakePlatformWindow:
     def set_title_bar_visible(self, visible):
         pass
 
+    def set_corner_radius(self, radius):
+        pass
+
     def destroy(self):
         self.destroy_calls += 1
 

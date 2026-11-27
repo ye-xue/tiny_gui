@@ -16,14 +16,12 @@ from typing import TYPE_CHECKING, Optional
 
 from ...core import Rect
 from ...theme import theme_manager
+from .._metrics import loading_metrics
 from ..core import BoxConstraints, Component
 from .base import OverlayService
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...platform.rendering import IGraphicsContext
-
-_SPINNER_SIZE = 32.0
-_GAP = 8.0
 
 
 class _LoadingView(Component):
@@ -38,7 +36,10 @@ class _LoadingView(Component):
         from ..feedback.loading import Spin
 
         self._blocking = bool(blocking)
-        self._spinner = Spin(size=int(_SPINNER_SIZE))
+        metrics = loading_metrics()
+        self._spinner_size = float(metrics["spinner_size"])
+        self._gap = float(metrics["gap"])
+        self._spinner = Spin(size=int(self._spinner_size))
         # 白色在两套主题下都由同一常量 token 提供，不属于随主题变化的缓存
         self._label = Text("", color=theme_manager.current_theme.white)
         self.add_child(self._spinner)
@@ -49,6 +50,15 @@ class _LoadingView(Component):
     @property
     def blocking(self) -> bool:
         return self._blocking
+
+    @blocking.setter
+    def blocking(self, value: bool):
+        value = bool(value)
+        if self._blocking == value:
+            return
+        self._blocking = value
+        self.request_layout()
+        self.request_repaint()
 
     @property
     def text(self) -> str:
@@ -75,17 +85,20 @@ class _LoadingView(Component):
         if label.visible:
             label_w, label_h = label.layout(BoxConstraints.loose(width, height))
 
-        block_h = _SPINNER_SIZE + ((_GAP + label_h) if label.visible else 0.0)
+        block_h = self._spinner_size + ((self._gap + label_h) if label.visible else 0.0)
         top = max(0.0, (height - block_h) / 2.0)
 
         self._spinner.layout(BoxConstraints.loose(width, height))
         self._spinner.set_bounds_internal(
-            max(0.0, (width - _SPINNER_SIZE) / 2.0), top, _SPINNER_SIZE, _SPINNER_SIZE
+            max(0.0, (width - self._spinner_size) / 2.0),
+            top,
+            self._spinner_size,
+            self._spinner_size,
         )
         if label.visible:
             label.set_bounds_internal(
                 max(0.0, (width - label_w) / 2.0),
-                top + _SPINNER_SIZE + _GAP,
+                top + self._spinner_size + self._gap,
                 label_w,
                 label_h,
             )
@@ -143,28 +156,29 @@ class LoadingService(OverlayService):
         self._count += 1
         view = self._ensure_loading_view(blocking=blocking)
         view.set_text(text)
-        self._apply_blocking(view, blocking)
+        view.blocking = blocking
+        # 统一走宿主显示路径：adopt 校正 barrier、可见性、焦点/鼠标捕获与悬停
+        self.adopt(view, layer=self.default_layer, barrier=blocking)
         # 显示即置顶：loading 视图始终盖在已显示的浮层之上
         self._host().move_to_front(view)
-        # 隐藏期间 Spin 只是被 AnimationManager 暂停（仍保留注册），可见性恢复后
-        # 由下一帧续播；本次 request_layout 会触发那一帧，无需重新 _start_animation。
-        view.visible = True
         view.request_layout()
         return self
 
     def hide(self) -> None:
-        """隐藏一次引用（计数归零时隐藏视图）。"""
+        """隐藏一次引用（计数归零时隐藏视图，实例保留供下次复用）。"""
         if self._count == 0:
             return
         self._count -= 1
         if self._count == 0 and self._view is not None:
-            self._view.visible = False
-            self._view.request_layout()
+            # release：出层显示路径（含焦点/捕获校正），实例与层保留
+            self.release(self._view)
 
     # ==================== 内部 ====================
 
     def _ensure_loading_view(self, blocking: bool) -> _LoadingView:
         """loading 视图独立于通用 ``_ensure_view``：首次采用时需带上 barrier。"""
+        if self._view is not None and not self._view_is_alive(self._view):
+            self._view = None
         if self._view is None:
             view = _LoadingView(blocking=blocking)
             self.adopt(
@@ -174,16 +188,6 @@ class LoadingService(OverlayService):
             )
             self._view = view
         return self._view
-
-    def _apply_blocking(self, view: _LoadingView, blocking: bool) -> None:
-        if blocking == view.blocking:
-            return
-        view._blocking = blocking
-        self.adopt(
-            view,
-            layer=self.default_layer,
-            barrier=blocking,
-        )
 
     def on_dispose(self) -> None:
         view = self._view

@@ -1024,6 +1024,14 @@ class Text(Component):
         self.selection_end = snap_to_cluster_boundary(line_start + end, boundaries)
         self.request_repaint()
 
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：高度被父约束压缩时仍绘制全部行（越出布局矩形）。
+
+        分层渲染按该边界归因脏区与视口剔除；只报告布局尺寸会把越出行裁掉。
+        """
+        content_h = sum(self._line_heights) if self._line_heights else self.height
+        return (0.0, 0.0, self.width, max(self.height, content_h))
+
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""
         # ✅ effective_color 现在直接返回 Color 实例

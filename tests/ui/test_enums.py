@@ -1,7 +1,6 @@
 """测试枚举定义"""
 
 from tiny_gui.ui.enums import (
-    CheckState,
     ComponentSize,
     ComponentType,
     CrossAxisAlignment,
@@ -21,7 +20,6 @@ from tiny_gui.ui.enums import (
     ScrollbarMode,
     ScrollDirection,
     ScrollPhysics,
-    SliderStyle,
     SortOrder,
     StackFit,
     StepsOrientation,
@@ -116,12 +114,6 @@ def test_dialog_type_values():
     assert ModalType.CONFIRM.value == "confirm"
 
 
-def test_check_state_values():
-    assert CheckState.UNCHECKED.value == "unchecked"
-    assert CheckState.CHECKED.value == "checked"
-    assert CheckState.INDETERMINATE.value == "indeterminate"
-
-
 def test_drawer_direction_values():
     assert DrawerPlacement.LEFT.value == "left"
     assert DrawerPlacement.RIGHT.value == "right"
@@ -184,11 +176,6 @@ def test_scrollbar_mode_values():
     assert ScrollbarMode.HOVER.value == "hover"
     assert ScrollbarMode.THUMB_ONLY.value == "thumb_only"
     assert ScrollbarMode.NEVER.value == "never"
-
-
-def test_slider_style_values():
-    assert SliderStyle.DEFAULT.value == "default"
-    assert SliderStyle.BAR.value == "bar"
 
 
 def test_popover_position_values():

@@ -50,6 +50,22 @@ class Calendar(ThemeListenerMixin):
         view_mode_switch: bool = True,
         key=None,
     ):
+        """初始化月历面板。
+
+        Args:
+            value: 选中日期（None 表示未选）
+            year: 初始显示年份（None 从 value / today 推导）
+            month: 初始显示月份（None 从 value / today 推导）
+            on_change: 选中日期回调 ``fn(date)``
+            min_date: 可选最小日期
+            max_date: 可选最大日期
+            disabled_date: 单日禁用谓词 ``fn(date) -> bool``
+            today: “今天”基准（测试可注入）
+            on_panel_change: 面板视图变化回调 ``(date, view_mode)``
+            on_hover: 悬停日期回调 ``fn(date | None)``
+            view_mode_switch: 是否允许点击标题切换年/月视图
+            key: 组件标识键
+        """
         if min_date is not None and max_date is not None and min_date > max_date:
             raise ValueError("min_date must be <= max_date")
         super().__init__(key=key)

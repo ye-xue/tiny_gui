@@ -606,6 +606,8 @@ class _BasePicker(ThemeListenerMixin):
         self._edit_dirty = False
         self._edit_snapshot = None
         self._clear_state()
+        # 丢弃面板草稿快照：清空后面板关闭不得把旧值“取消草稿”复活
+        self._discard_panel_draft()
         self._sync_panel_state()
         self._sync_trigger(force_text=True)
         if had_value:
@@ -677,6 +679,7 @@ class _BasePicker(ThemeListenerMixin):
         if not raw.strip():
             had_value = self._has_value()
             self._clear_state()
+            self._discard_panel_draft()
             if had_value:
                 self._sync_panel_state()
                 self._emit_change()
@@ -800,6 +803,11 @@ class _BasePicker(ThemeListenerMixin):
 
     def _cancel_panel_draft(self):
         """关闭面板时丢弃未确认的面板草稿（need_confirm 子类覆盖）。"""
+
+    def _discard_panel_draft(self):
+        """丢弃草稿快照（清空值 / 程序化写入后调用，关闭时不再恢复旧值）。"""
+        if hasattr(self, "_panel_snapshot"):
+            self._panel_snapshot = None
 
     def _capture_panel_snapshot(self):
         """打开面板前记录已提交状态（need_confirm 子类覆盖）。"""

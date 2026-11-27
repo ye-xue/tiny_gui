@@ -23,6 +23,7 @@ from tiny_gui.ui import (
     Chart,
     ChartType,
 )
+from tiny_gui.ui._metrics import chart_metrics
 
 # ==================== 1. type — 8 种图表类型 ====================
 
@@ -570,7 +571,7 @@ class TestTitle:
 
     def test_title_offset(self):
         c = Chart(title="标题")
-        assert c._title_offset() == Chart.TITLE_HEIGHT
+        assert c._title_offset() == chart_metrics()["title_height"]
         c.title = ""
         assert c._title_offset() == 0
 
@@ -632,20 +633,28 @@ class TestStacked:
 
 class TestIndexAxis:
     def test_default(self):
-        assert Chart().index_axis == "x"
+        from tiny_gui.ui import ChartIndexAxis
+
+        assert Chart().index_axis is ChartIndexAxis.X
 
     def test_y(self):
-        assert Chart(index_axis="y").index_axis == "y"
+        from tiny_gui.ui import ChartIndexAxis
+
+        assert Chart(index_axis="y").index_axis is ChartIndexAxis.Y
 
     def test_setter(self):
+        from tiny_gui.ui import ChartIndexAxis
+
         c = Chart()
         c.index_axis = "y"
-        assert c.index_axis == "y"
+        assert c.index_axis is ChartIndexAxis.Y
 
     def test_back_to_x(self):
+        from tiny_gui.ui import ChartIndexAxis
+
         c = Chart(index_axis="y")
         c.index_axis = "x"
-        assert c.index_axis == "x"
+        assert c.index_axis is ChartIndexAxis.X
 
 
 # ==================== 23. scales — 自定义坐标轴 ====================
@@ -883,8 +892,8 @@ class TestInternalMethods:
         px, py, pw, ph = c._get_plot_area(yaw, rm)
         assert px == yaw
         assert pw == 400 - yaw - rm
-        assert py == c.y + c.AXIS_TOP_MARGIN
-        assert ph == 250 - c.AXIS_TOP_MARGIN - Chart.LEGEND_HEIGHT - Chart.X_AXIS_HEIGHT
+        assert py == c.y + chart_metrics()["axis_top_margin"]
+        assert ph == 250 - chart_metrics()["axis_top_margin"] - chart_metrics()["legend_height"] - chart_metrics()["x_axis_height"]
 
     def test_get_plot_area_pie(self):
         c = Chart(type="pie", data=[1, 2, 3])
@@ -892,7 +901,7 @@ class TestInternalMethods:
         px, py, pw, ph = c._get_plot_area()
         assert px == c.x
         assert py == c.y
-        assert ph == 280 - Chart.LEGEND_HEIGHT
+        assert ph == 280 - chart_metrics()["legend_height"]
 
     def test_get_plot_area_no_legend_no_title(self):
         c = Chart(type="line", data=[1, 2, 3], legend=False)
@@ -901,8 +910,8 @@ class TestInternalMethods:
         yaw = c._calc_label_width([c._format_tick(t) for t in ticks])
         px, py, pw, ph = c._get_plot_area(yaw)
         assert px == yaw
-        assert py == c.y + c.AXIS_TOP_MARGIN
-        assert ph == 250 - c.AXIS_TOP_MARGIN - Chart.X_AXIS_HEIGHT
+        assert py == c.y + chart_metrics()["axis_top_margin"]
+        assert ph == 250 - chart_metrics()["axis_top_margin"] - chart_metrics()["x_axis_height"]
 
     def test_get_plot_area_pie_no_legend(self):
         c = Chart(type="pie", data=[1, 2, 3], legend=False)
@@ -929,13 +938,13 @@ class TestInternalMethods:
 
     def test_calc_label_width(self):
         assert Chart._calc_label_width([]) == 0
-        assert Chart._calc_label_width(["0", "1", "2"]) == 1 * Chart.CHAR_WIDTH + Chart.Y_LABEL_GAP
-        assert Chart._calc_label_width(["10", "100", "1000"]) == 4 * Chart.CHAR_WIDTH + Chart.Y_LABEL_GAP
+        assert Chart._calc_label_width(["0", "1", "2"]) == 1 * chart_metrics()["char_width"] + chart_metrics()["y_label_gap"]
+        assert Chart._calc_label_width(["10", "100", "1000"]) == 4 * chart_metrics()["char_width"] + chart_metrics()["y_label_gap"]
 
     def test_calc_label_half_width(self):
         assert Chart._calc_label_half_width([]) == 0
-        assert Chart._calc_label_half_width(["A", "BB"]) == 2 * Chart.CHAR_WIDTH / 2
-        assert Chart._calc_label_half_width(["ABC"]) == 3 * Chart.CHAR_WIDTH / 2
+        assert Chart._calc_label_half_width(["A", "BB"]) == 2 * chart_metrics()["char_width"] / 2
+        assert Chart._calc_label_half_width(["ABC"]) == 3 * chart_metrics()["char_width"] / 2
 
 
 # ==================== 布局 (Responsive) ====================

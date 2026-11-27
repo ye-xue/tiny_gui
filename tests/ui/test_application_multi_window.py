@@ -286,6 +286,9 @@ def test_create_window_opens_and_closes_without_process_loop(monkeypatch):
         def set_title_bar_visible(self, visible):
             pass
 
+        def set_corner_radius(self, radius):
+            pass
+
         def set_position(self, x, y):
             self.position = (x, y)
 
@@ -514,6 +517,9 @@ class _PositionRecordingPlatformWindow:
         return True
 
     def set_title_bar_visible(self, visible):
+        pass
+
+    def set_corner_radius(self, radius):
         pass
 
     def set_position(self, x, y):

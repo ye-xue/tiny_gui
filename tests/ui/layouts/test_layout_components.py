@@ -301,8 +301,12 @@ class TestSpacer:
     def test_min_size(self):
         s = Spacer(min_size=10)
         w, h = s.layout(BoxConstraints(0, 100, 0, 50))
-        assert w == 0
-        assert h == 0
+        # min_size 生效：松约束下至少占 10×10
+        assert w == 10
+        assert h == 10
+        # 父约束更小时仍不得突破上限
+        w2, h2 = s.layout(BoxConstraints(0, 5, 0, 5))
+        assert (w2, h2) == (5, 5)
 
 
 # ============================================================
