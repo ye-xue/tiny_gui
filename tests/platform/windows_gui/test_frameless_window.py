@@ -30,6 +30,15 @@ HTBOTTOM = 15
 HTBOTTOMLEFT = 16
 HTBOTTOMRIGHT = 17
 
+# 扩展样式：显式声明窗口属于任务栏
+WS_EX_APPWINDOW = 0x00040000
+
+
+def _new_windows_window(title: str, width: int, height: int):
+    from tiny_gui.platform.windows import WindowsWindow
+
+    return WindowsWindow(title, width, height)
+
 
 def _user32():
     from tiny_gui.platform.windows.window_manager import user32
@@ -72,6 +81,10 @@ def _region_type(window) -> int:
         return int(_user32().GetWindowRgn(window.handle, region))
     finally:
         gdi32.DeleteObject(region)
+
+
+def _ex_style(window) -> int:
+    return int(_user32().GetWindowLongW(window.handle, -20)) & 0xFFFFFFFF
 
 
 @pytest.fixture
@@ -199,3 +212,48 @@ def test_caption_double_click_toggles_maximize(frameless_window):
     _user32().SendMessageW(frameless_window.handle, WM_NCLBUTTONDBLCLK, HTCAPTION, lparam)
     _pump()
     assert frameless_window.is_maximized() is False
+
+
+def test_frameless_declares_appwindow_for_taskbar(frameless_window):
+    """无边框窗口补 WS_EX_APPWINDOW（任务栏条目不再依赖标题栏样式推断）"""
+    assert _ex_style(frameless_window) & WS_EX_APPWINDOW
+
+    frameless_window.set_title_bar_visible(True)
+    _pump()
+    assert not (_ex_style(frameless_window) & WS_EX_APPWINDOW)
+
+    frameless_window.set_title_bar_visible(False)
+    _pump()
+    assert _ex_style(frameless_window) & WS_EX_APPWINDOW
+
+
+def test_application_appwindow_not_revoked_when_title_bar_restored():
+    """应用自行声明的 WS_EX_APPWINDOW 不因恢复标题栏被撤销"""
+
+    window = _new_windows_window("appwindow-owner", 360, 240)
+    try:
+        _user32().SetWindowLongW(window.handle, -20, _ex_style(window) | WS_EX_APPWINDOW)
+        window.show()
+        _pump()
+
+        window.set_title_bar_visible(False)
+        window.set_title_bar_visible(True)
+        _pump()
+
+        assert _ex_style(window) & WS_EX_APPWINDOW
+    finally:
+        window.destroy()
+
+
+def test_window_creation_ensures_taskbar_identity(monkeypatch):
+    """创建窗口前补 AppUserModelID：任务栏按钮用程序图标而不是解释器图标"""
+    import tiny_gui.platform.windows.window as window_module
+
+    calls = []
+    monkeypatch.setattr(window_module, "ensure_app_user_model_id", lambda: calls.append(1))
+
+    window = _new_windows_window("taskbar-identity", 240, 160)
+    try:
+        assert calls == [1]
+    finally:
+        window.destroy()

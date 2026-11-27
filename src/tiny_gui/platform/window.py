@@ -653,6 +653,9 @@ class IWindow(ABC):
     def set_title_bar_visible(self, visible: bool):
         """设置窗口标题栏是否可见
 
+        隐藏标题栏（无边框）后窗口仍保留任务栏条目：Windows 实现会补
+        ``WS_EX_APPWINDOW``，恢复标题栏时只撤销平台自己补的那一份。
+
         Args:
             visible: True 显示标题栏，False 隐藏标题栏
         """

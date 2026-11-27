@@ -68,11 +68,32 @@ win.corner_radius = 0      # 直角
 - 旧的自实现若仍在运行，会覆盖平台处理（`SetWindowLongPtrW` 在外层），
   **升级后必须删除**，否则 `WM_GETMINMAXINFO` 等多显示器修复会被旧逻辑覆盖。
 
-## 5. 验证
+## 5. 任务栏条目与图标
+
+无边框窗口不需要应用侧补样式，库已内置：
+
+- **任务栏条目**：`set_title_bar_visible(False)` 自动补 `WS_EX_APPWINDOW`，
+  任务栏按钮不再依赖 `WS_CAPTION` / `WS_SYSMENU` 等标题栏样式推断；恢复标题栏时
+  只撤销库补的那一份（应用自行声明的 `WS_EX_APPWINDOW` 保持不变）。
+- **任务栏图标**：首次创建窗口前自动补 `AppUserModelID`（按入口路径派生；应用已
+  显式设置的值不覆盖）。未显式设置时 Windows 以解释器（`python.exe` /
+  `pythonw.exe`）的身份给任务栏按钮取图标，窗口图标（`icon_path` / `set_icon`）不
+  生效——表现为任务栏显示 Python 图标而不是程序图标。
+
+迁移：
+
+- 删除应用侧的 `WS_EX_APPWINDOW` 补丁（hc_tools 的
+  `gui/interface.py::_ensure_taskbar_button()` 整段可删）。
+- 需要固定应用身份（JumpList / 固定到任务栏的稳定分组）时，在创建窗口前调用
+  `shell32.SetCurrentProcessExplicitAppUserModelID("MyCorp.MyApp")` 即可，库不会覆盖。
+
+## 6. 验证
 
 ```bash
 uv run pytest tests/platform/windows_gui/test_frameless_window.py --windows-gui
 ```
 
 真实窗口用例覆盖：客户区铺满、最大化贴工作区、边框/拖拽区命中、圆角生命周期、
-标题栏双击最大化。
+标题栏双击最大化、无边框窗口的 `WS_EX_APPWINDOW` 生命周期、窗口创建补
+`AppUserModelID`。手工确认：任务栏出现程序图标（而不是 Python 图标），最小化 /
+还原正常。

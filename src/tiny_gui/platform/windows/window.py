@@ -111,6 +111,7 @@ from .window_manager import (
     WM_SIZE,
     WNDCLASSEXW,
     WS_CAPTION,
+    WS_EX_APPWINDOW,
     WS_EX_LAYERED,
     WS_MAXIMIZE,
     WS_MAXIMIZEBOX,
@@ -123,6 +124,7 @@ from .window_manager import (
     WindowsWindowManager,
     _GetWindowLong,
     _SetWindowLong,
+    ensure_app_user_model_id,
     gdi32,
     kernel32,
     shell32,
@@ -289,6 +291,8 @@ class WindowsWindow(IWindow):
         self._title_bar_visible: Optional[bool] = True
         # 无边框窗口（title_bar=False）：客户区铺满 / 缩放热区 / 最大化贴工作区 / 圆角
         self._frameless = False
+        # 是否由本窗口补的 WS_EX_APPWINDOW（恢复标题栏时只撤销自己补的那一个）
+        self._appwindow_added = False
         self._corner_radius = 0.0
         # 拖拽区：静态矩形或其回调（回调用于随布局变化的标题栏）
         self._drag_regions: Optional[Union[List[Rect], Callable[[], List[Rect]]]] = None
@@ -309,6 +313,10 @@ class WindowsWindow(IWindow):
         # ✅ 将逻辑像素转换为物理像素（平台层负责 DPI 转换）
         physical_width = int(width * dpi_scale)
         physical_height = int(height * dpi_scale)
+
+        # 任务栏身份：未显式设置时补一个按入口路径派生的 AppUserModelID，
+        # 否则任务栏按钮取解释器（python.exe / pythonw.exe）的图标而不是窗口图标
+        ensure_app_user_model_id()
 
         hwnd = user32.CreateWindowExW(
             ex_style,  # dwExStyle
@@ -1169,9 +1177,11 @@ class WindowsWindow(IWindow):
         通过修改窗口样式实现：
         - 隐藏标题栏（无边框）：移除 WS_CAPTION | WS_SYSMENU，保留 WS_THICKFRAME
           与 WS_MINIMIZEBOX / WS_MAXIMIZEBOX（系统拖拽、双击最大化和 Win+↑ 需要）；
-          同时启用 ``WM_NCCALCSIZE`` 客户区铺满、``WM_GETMINMAXINFO`` 最大化贴
+          同时补 ``WS_EX_APPWINDOW`` 显式声明任务栏条目（不再依赖标题栏样式推断），
+          并启用 ``WM_NCCALCSIZE`` 客户区铺满、``WM_GETMINMAXINFO`` 最大化贴
           工作区、``WM_NCHITTEST`` 四边缩放与 ``CS_DBLCLKS`` 双击。
-        - 显示标题栏：恢复 WS_OVERLAPPEDWINDOW 完整样式，并关闭无边框消息处理。
+        - 显示标题栏：恢复 WS_OVERLAPPEDWINDOW 完整样式，撤销本窗口补的
+          ``WS_EX_APPWINDOW``（应用自行声明的保持不变），并关闭无边框消息处理。
 
         Args:
             visible: True 显示标题栏，False 隐藏标题栏
@@ -1182,6 +1192,7 @@ class WindowsWindow(IWindow):
             # 恢复标题栏：添加 WS_OVERLAPPEDWINDOW 的所有组成部分
             new_style = current_style | (WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
             self._frameless = False
+            self._set_appwindow_style(False)
         else:
             # 隐藏标题栏：去掉标题栏本身，但保留缩放框与最大化能力——
             # 无边框窗口的「拖拽 / 双击最大化 / Win+↑」由系统非客户区语义驱动
@@ -1189,6 +1200,7 @@ class WindowsWindow(IWindow):
                 WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
             )
             self._frameless = True
+            self._set_appwindow_style(True)
         self._title_bar_visible = bool(visible)
 
         _SetWindowLong(self._hwnd, GWL_STYLE, new_style & 0xFFFFFFFF)
@@ -1205,6 +1217,30 @@ class WindowsWindow(IWindow):
 
         status = "visible" if visible else "hidden"
         logger.debug("Title bar set to %s (frameless=%s)", status, self._frameless)
+
+    def _set_appwindow_style(self, enabled: bool):
+        """补 / 撤 ``WS_EX_APPWINDOW``：无边框窗口必须保留任务栏按钮
+
+        无边框窗口移除了 ``WS_CAPTION`` / ``WS_SYSMENU``；若应用随后给窗口设置
+        了属主（owner），系统会把它当作不可切换窗口而不创建任务栏按钮。
+        ``WS_EX_APPWINDOW`` 显式声明「该窗口属于任务栏」，使无边框窗口在样式
+        变化、运行期切换后依然有任务栏条目。只在首次显示前设置最稳妥，因此
+        ``set_title_bar_visible(False)`` 内同步补齐。
+
+        应用自行声明的 ``WS_EX_APPWINDOW`` 不会在恢复标题栏时被撤销（只撤本
+        窗口补的那一个）。
+        """
+        if not self._hwnd:
+            return
+        ex_style = _GetWindowLong(self._hwnd, GWL_EXSTYLE)
+        if enabled:
+            if ex_style & WS_EX_APPWINDOW:
+                return
+            _SetWindowLong(self._hwnd, GWL_EXSTYLE, ex_style | WS_EX_APPWINDOW)
+            self._appwindow_added = True
+        elif self._appwindow_added:
+            _SetWindowLong(self._hwnd, GWL_EXSTYLE, ex_style & ~WS_EX_APPWINDOW)
+            self._appwindow_added = False
 
     def is_title_bar_visible(self) -> bool:
         """检查窗口标题栏是否可见

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.18.1 - 2026-11-27
+
+> 修复无边框窗口（`title_bar=False`）在系统任务栏不显示程序图标 / 任务栏条目缺失。
+
+### 变更
+
+- 窗口创建前自动补 `AppUserModelID`（按入口路径派生；应用已显式设置的值不覆盖），
+  任务栏按钮使用窗口图标（`icon_path` / `set_icon`），不再回退到解释器图标。
+
+### 修复
+
+- 无边框窗口（`title_bar=False`）系统任务栏不显示程序图标：`set_title_bar_visible(False)`
+  现在补 `WS_EX_APPWINDOW`（显式声明任务栏条目，恢复标题栏时只撤销库补的那一份）；
+  创建窗口前补 `AppUserModelID`，避免任务栏显示 `python.exe` / `pythonw.exe` 的图标。
+  应用侧的 `WS_EX_APPWINDOW` 补丁（如 hc_tools 的 `_ensure_taskbar_button`）可删除。
+
 ## 0.18.0 - 2026-11-27
 
 > 无边框窗口（`title_bar=False`）的系统对接下沉到平台层：客户区铺满、最大化贴工作区、
