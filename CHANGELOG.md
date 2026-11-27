@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.18.0 - 2026-11-27
+
+> 无边框窗口（`title_bar=False`）的系统对接下沉到平台层：客户区铺满、最大化贴工作区、
+> 四边/四角缩放、标题栏拖拽与双击、圆角裁切；应用侧不再需要子类化 WndProc。
+> 完整旧 → 新映射见 [docs/MIGRATION_0.18.md](docs/MIGRATION_0.18.md)。
+
+### 新增
+
+- **无边框窗口系统集成（Windows 平台）**：`set_title_bar_visible(False)` 现在同时启用
+  `WM_NCCALCSIZE`（客户区 = 窗口矩形，去掉系统边框缝）、`WM_GETMINMAXINFO`
+  （最大化贴合窗口所在显示器的工作区，按 `MonitorFromWindow` 取 `rcWork`，
+  多显示器不再跳到主屏）、`WM_NCHITTEST`（DPI 感知的四边/四角缩放热区 +
+  拖拽区 `HTCAPTION`）、`CS_DBLCLKS`（标题栏双击最大化 / 还原）、`SetWindowRgn`
+  圆角裁切（最大化 / 最小化 / 全屏自动取消，恢复后重新裁切）。
+- **公开 API**：`IWindow.set_corner_radius(radius)` / `Window(corner_radius=...)` /
+  `window.corner_radius` 属性（逻辑像素，0 = 直角；仅无边框窗口可见生效）；
+  `Window.set_drag_region(rects, exclude=None)` 支持传回调（随布局求值）与排除区
+  （标题栏内的按钮 / 输入框不参与拖拽）；新增能力位
+  `BackendCapabilities.frameless_chrome`（Windows True / headless False）。
+- 真实窗口验收测试 `tests/platform/windows_gui/test_frameless_window.py`（`--windows-gui`）。
+- 示例：`examples/platform/demo_window.py` 新增「无边框窗口与圆角」演示段
+  （无边框开关、圆角 0/8/16、拖拽条 + `set_drag_region` 回调）。
+
+### 变更
+
+- `set_title_bar_visible(False)` 保留 `WS_MINIMIZEBOX` / `WS_MAXIMIZEBOX`（此前一并移除），
+  以便系统处理标题栏双击最大化与 `Win+↑`。
+- 窗口类样式增加 `CS_DBLCLKS`（进程内所有窗口）；`WM_LBUTTONDBLCLK` 仍映射为
+  `MOUSE_DOWN`，组件级双击仍由 `ClickSynthesizer` 合成，行为不变。
+- 应用侧 `WindowChrome` 式的 WndProc 子类化可以删除（参见 `hc_tools` 迁移）。
+
+### 修复
+
+- 无边框窗口客户区比窗口小一圈（4K/175% 下每边约 11px 露出桌面）。
+- 无边框窗口最大化后客户区等于整块屏幕（3840×2160），底部被任务栏遮住（工作区 2108，
+  多出 52px）。
+- 设置 `set_drag_region()` 后四边/四角无法缩放。
+
 ## 文档重构 - 2026-11-23
 
 > `AGENTS.md` 从 92,740B 压缩到 44968B（-52%）：**全部规则在

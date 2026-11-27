@@ -10,6 +10,7 @@ feedback/、control_flow/ 等子包中，由 ui/__init__.py 统一导出。
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关。
 # 平台转发 / 事件路由 / 绘制管线 / 托盘职责拆在 window_platform / window_events /
 # window_pipeline / window_tray，Window 只做生命周期、公开 API 与依赖组装。
+import math
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, cast
 
 from ...core import (
@@ -151,6 +152,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         renderer=None,
         key=None,
         title_bar: bool = True,
+        corner_radius: float = 0.0,
         router=None,
         app: "Optional[App]" = None,
     ):
@@ -182,6 +184,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             renderer: 平台渲染器实例（None 使用默认渲染器）
             key: 组件标识键
             title_bar: 是否显示窗口标题栏
+            corner_radius: 窗口圆角半径（逻辑像素，0 = 直角；仅 title_bar=False
+                的无边框窗口可见生效；最大化 / 最小化时自动取消裁切）
             router: Router 实例，子组件可通过 get_router() 获取
             app: 所属 App（多窗口运行时；通常由 App.create_window 注入）
 
@@ -318,6 +322,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # ✅ 标题栏控制
         self._title_bar = title_bar  # 标题栏是否可见
+        # ✅ 无边框窗口圆角（逻辑像素；title_bar=True 时平台裁切不生效）
+        # 构造期直接写字段（属性 setter 在平台窗口绑定后才转发）；NaN 由 max 归一为 0
+        self._corner_radius = max(0.0, float(corner_radius))
 
         # ✅ 关闭处理器（返回 False 阻止关闭；由 handle_event 的 WINDOW_CLOSE 分支调用）
         self._close_handler: Optional[Callable[[], bool]] = None
@@ -440,6 +447,22 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._icon_path = value
         if self._platform_window is not None and value:
             self._platform_window.set_icon(value)
+
+    @property
+    def corner_radius(self) -> float:
+        """窗口圆角半径（逻辑像素，0 表示直角；仅无边框窗口可见生效）"""
+        return self._corner_radius
+
+    @corner_radius.setter
+    def corner_radius(self, value: float):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError("corner_radius must be a number")
+        radius = float(value)
+        if not math.isfinite(radius) or radius < 0:
+            raise ValueError("corner_radius must be a finite non-negative number")
+        if radius == self._corner_radius:
+            return
+        self.set_corner_radius(radius)
 
     @property
     def scale_factor(self) -> float:
@@ -1089,6 +1112,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         - 默认图标（未指定 ``icon_path`` 时使用内置图标）
         - 标题栏可见性（构造 ``title_bar=False`` 时隐藏系统标题栏）
+        - 圆角半径（构造 ``corner_radius``；仅无边框窗口可见生效）
         - 文件拖放自动启用（构造时已提供 ``on_drop_files`` 回调；运行期后赋值
           请显式调用 ``enable_file_drop()``）
         - 托盘模式对话框宿主窗口同步
@@ -1108,6 +1132,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # 标题栏控制：如果构造时指定 title_bar=False，隐藏标题栏
         if not self._title_bar:
             platform_window.set_title_bar_visible(False)
+
+        # 圆角：仅无边框窗口可见生效；0 表示直角（显式下发一次，便于平台清理旧区域）
+        platform_window.set_corner_radius(self._corner_radius)
 
         # 文件拖放：构造时提供回调则自动启用（平台层 DragAcceptFiles）
         if self.on_drop_files is not None:

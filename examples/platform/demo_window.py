@@ -24,6 +24,8 @@
           （构造时提供 on_drop_files 自动启用；禁用时悬停显示禁止光标；
           无边框窗口用 Window(title_bar=False) + 自绘标题栏，在标题栏
           MOUSE_DOWN 中调用 start_drag()；Input 演示组件级 DROP_FILES）
+  - 无边框/圆角：title_bar=False 的客户区铺满、最大化贴工作区、四边/四角缩放、
+          标题栏双击由平台层处理；应用声明 set_drag_region + corner_radius
   - 重绘调度：invalidate_rect/schedule_repaint/update_window（通过 request_repaint 间接触发）
 """
 
@@ -64,6 +66,7 @@ taskbar_progress_text, set_taskbar_progress_text = create_signal("任务栏进�
 taskbar_state_text, set_taskbar_state_text = create_signal("任务栏进度状态: 已清除")
 taskbar_flash_text, set_taskbar_flash_text = create_signal("任务栏闪烁: 停止")
 drop_text, set_drop_text = create_signal("文件拖放: 未收到（从资源管理器拖入文件试试）")
+frameless_text, set_frameless_text = create_signal("无边框：关（圆角仅在无边框模式下可见）")
 status_text, set_status_text = create_signal("就绪")
 
 
@@ -801,7 +804,83 @@ def demo_window_features():
         padding=16,
     )
 
-    # ==================== 15. 关闭处理（on_close/remove_close_handler） ====================
+    # ==================== 15. 无边框窗口与圆角 ====================
+    _frameless_radius = [12]
+
+    def _frameless_drag_rects():
+        """拖拽区：跟随拖拽条布局（滚动 / 缩放后仍准确）"""
+        try:
+            x, y = drag_strip.get_absolute_position()
+        except Exception:
+            return []
+        return [Rect(x, y, drag_strip.width, drag_strip.height)]
+
+    def on_enable_frameless(event=None):
+        win.hide_title_bar()
+        win.corner_radius = _frameless_radius[0]
+        win.set_drag_region(_frameless_drag_rects)
+        set_frameless_text(f"无边框：开 · 圆角 {_frameless_radius[0]:g}px")
+        set_status("已切到无边框：客户区铺满 / 最大化贴工作区 / 四边可缩放")
+
+    def on_disable_frameless(event=None):
+        win.clear_drag_region()
+        win.corner_radius = 0
+        win.show_title_bar()
+        set_frameless_text("无边框：关（圆角仅在无边框模式下可见）")
+        set_status("已恢复系统标题栏")
+
+    def on_frameless_radius(radius: int):
+        _frameless_radius[0] = radius
+        win.corner_radius = radius
+        state = "开" if not win.is_title_bar_visible() else "关（切到无边框后可见）"
+        set_frameless_text(f"无边框：{state} · 圆角 {radius}px")
+
+    drag_strip = Container(
+        height=38,
+        padding=(12, 0, 12, 0),
+        color=theme_manager.current_theme.fill_tertiary,
+        border_radius=4,
+        alignment="center",
+        child=Text(
+            "无边框模式下按住此条拖动窗口（双击最大化 / 还原；四边四角可缩放）",
+            font_size=12,
+            color="secondary",
+        ),
+    )
+
+    frameless_section = Column(
+        children=[
+            Text("无边框窗口与圆角（title_bar=False / corner_radius）", font_size=18, strong=True),
+            Text(
+                "平台层负责：WM_NCCALCSIZE 客户区铺满、WM_GETMINMAXINFO 最大化贴工作区、"
+                "WM_NCHITTEST 四边缩放 + 拖拽区、CS_DBLCLKS 双击最大化、SetWindowRgn 圆角；"
+                "应用只需声明拖拽区与圆角。",
+                font_size=12,
+                color="info",
+            ),
+            drag_strip,
+            Row(
+                children=[
+                    Button(text="无边框模式", on_click=on_enable_frameless),
+                    Button(text="恢复标题栏", on_click=on_disable_frameless),
+                ],
+                spacing=8,
+            ),
+            Row(
+                children=[
+                    Button(text="圆角 0", on_click=lambda e: on_frameless_radius(0)),
+                    Button(text="圆角 8", on_click=lambda e: on_frameless_radius(8)),
+                    Button(text="圆角 16", on_click=lambda e: on_frameless_radius(16)),
+                ],
+                spacing=8,
+            ),
+            Text(frameless_text, font_size=12, color="info"),
+        ],
+        spacing=8,
+        padding=16,
+    )
+
+    # ==================== 16. 关闭处理（on_close/remove_close_handler） ====================
     _close_guard = {"enabled": False}
 
     def close_handler() -> bool:
@@ -836,7 +915,7 @@ def demo_window_features():
         padding=16,
     )
 
-    # ==================== 16. 窗口控制 ====================
+    # ==================== 17. 窗口控制 ====================
     control_section = Column(
         children=[
             Text("窗口控制（Window.close）", font_size=18, strong=True),
@@ -867,6 +946,7 @@ def demo_window_features():
             taskbar_progress_section,
             taskbar_flash_section,
             ime_section,
+            frameless_section,
             drag_drop_section,
             close_section,
             control_section,

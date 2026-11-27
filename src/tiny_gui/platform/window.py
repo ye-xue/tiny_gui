@@ -667,6 +667,19 @@ class IWindow(ABC):
         """
         pass
 
+    @abstractmethod
+    def set_corner_radius(self, radius: float):
+        """设置窗口圆角半径（逻辑像素，0 表示直角）
+
+        无边框窗口（``set_title_bar_visible(False)``）下按半径裁切窗口；
+        最大化 / 最小化 / 全屏时自动取消，恢复普通状态后重新裁切。
+        平台不支持时静默降级为直角（不抛异常）。
+
+        Args:
+            radius: 圆角半径（逻辑像素，负数按 0 处理）
+        """
+        pass
+
     # === 鼠标/光标 ===
 
     @abstractmethod
@@ -733,14 +746,18 @@ class IWindow(ABC):
         pass
 
     @abstractmethod
-    def set_drag_region(self, rects: List[Rect]):
+    def set_drag_region(self, rects: Any, exclude: Any = None):
         """设置可拖拽区域
 
-        在指定矩形区域内，WM_NCHITTEST 返回 HTCAPTION，使窗口可被拖动。
-        通常用于无边框窗口的自定义标题栏。
+        在指定矩形区域内，``WM_NCHITTEST`` 返回 HTCAPTION，使窗口可被拖动。
+        通常用于无边框窗口的自定义标题栏；系统据此同时提供贴边分屏、
+        双击最大化 / 还原等原生行为。
 
         Args:
-            rects: 可拖拽矩形列表（逻辑像素，客户区坐标）
+            rects: 可拖拽矩形列表（逻辑像素，客户区坐标），或返回矩形列表的
+                无参回调（随布局变化的标题栏可传回调，命中时按需求值）
+            exclude: 可选排除矩形列表或回调；命中这些矩形的点击保持客户区
+                语义（标题栏内的按钮 / 输入框不参与拖拽）
         """
         pass
 

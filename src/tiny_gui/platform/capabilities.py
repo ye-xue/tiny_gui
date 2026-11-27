@@ -71,6 +71,9 @@ class BackendCapabilities:
     drag_drop_files: bool
     #: 标题栏显示/隐藏控制
     title_bar_control: bool
+    #: 无边框窗口系统集成：客户区铺满、最大化贴工作区、四边/四角缩放、圆角
+    #: （``title_bar=False`` 时由平台消息处理；headless 只记录状态）
+    frameless_chrome: bool
     #: 窗口透明度控制
     window_opacity: bool
     #: 多显示器枚举与跨屏移动

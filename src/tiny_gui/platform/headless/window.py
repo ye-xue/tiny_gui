@@ -63,11 +63,13 @@ class HeadlessWindow(IWindow):
         self._opacity: float = 1.0
         self._topmost: bool = False
         self._title_bar_visible: bool = True
+        self._corner_radius: float = 0.0
         self._scale_factor: float = 1.0
         self._cursor: Optional[CursorType] = None
         self._cursor_override: Optional[CursorType] = None
         self._size_constraints: Optional[dict] = None
-        self._drag_regions: Optional[List[Rect]] = None
+        self._drag_regions: Any = None
+        self._drag_exclusions: Any = None
         self._file_drop_enabled: bool = False
 
         # === DPI / 显示器 ===
@@ -371,6 +373,14 @@ class HeadlessWindow(IWindow):
     def is_title_bar_visible(self) -> bool:
         return self._title_bar_visible
 
+    def set_corner_radius(self, radius: float):
+        """记录圆角半径（headless 无原生裁切，仅保留状态供断言）"""
+        self._corner_radius = max(0.0, float(radius))
+        self._record("set_corner_radius", radius=self._corner_radius)
+
+    def get_corner_radius(self) -> float:
+        return self._corner_radius
+
     # ==================== 鼠标/光标 ====================
 
     def capture_mouse(self):
@@ -409,12 +419,15 @@ class HeadlessWindow(IWindow):
     def start_drag(self):
         self._record("start_drag")
 
-    def set_drag_region(self, rects: List[Rect]):
-        self._drag_regions = list(rects) if rects else []
-        self._record("set_drag_region", count=len(self._drag_regions))
+    def set_drag_region(self, rects, exclude=None):
+        self._drag_regions = list(rects) if rects and not callable(rects) else rects
+        self._drag_exclusions = exclude
+        count = len(self._drag_regions) if isinstance(self._drag_regions, list) else -1
+        self._record("set_drag_region", count=count, has_exclude=exclude is not None)
 
     def clear_drag_region(self):
         self._drag_regions = None
+        self._drag_exclusions = None
         self._record("clear_drag_region")
 
     # ==================== 状态持久化 ====================

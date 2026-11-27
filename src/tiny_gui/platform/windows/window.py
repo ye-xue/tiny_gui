@@ -23,7 +23,7 @@ from ctypes import (
     windll,
     wintypes,
 )
-from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, Union
 
 from ...core import Rect
 from ...core.events import (
@@ -66,13 +66,24 @@ from .window_manager import (
     FLASHWINFO,
     GWL_EXSTYLE,
     GWL_STYLE,
+    HTBOTTOM,
+    HTBOTTOMLEFT,
+    HTBOTTOMRIGHT,
     HTCAPTION,
     HTCLIENT,
+    HTLEFT,
+    HTRIGHT,
+    HTTOP,
+    HTTOPLEFT,
+    HTTOPRIGHT,
     HWND_NOTOPMOST,
     HWND_TOPMOST,
     LWA_ALPHA,
     MONITOR_DEFAULTTONEAREST,
+    MONITORINFOEXW,
     S_OK,
+    SM_CXPADDEDBORDER,
+    SM_CXSIZEFRAME,
     SW_MAXIMIZE,
     SW_MINIMIZE,
     SW_RESTORE,
@@ -92,14 +103,22 @@ from .window_manager import (
     WM_DESTROY,
     WM_DPICHANGED,
     WM_DROPFILES,
+    WM_GETMINMAXINFO,
+    WM_NCCALCSIZE,
     WM_NCHITTEST,
     WM_NCLBUTTONDOWN,
     WM_SETTINGCHANGE,
+    WM_SIZE,
     WNDCLASSEXW,
+    WS_CAPTION,
     WS_EX_LAYERED,
     WS_MAXIMIZE,
+    WS_MAXIMIZEBOX,
     WS_MINIMIZE,
+    WS_MINIMIZEBOX,
     WS_OVERLAPPEDWINDOW,
+    WS_SYSMENU,
+    WS_THICKFRAME,
     ITaskbarList3,
     WindowsWindowManager,
     _GetWindowLong,
@@ -123,6 +142,26 @@ class MINMAXINFO(Structure):
         ("ptMinTrackSize", wintypes.POINT),
         ("ptMaxTrackSize", wintypes.POINT),
     ]
+
+
+class WINDOWPOS(Structure):
+    """WM_NCCALCSIZE 的 lppos（窗口新位置与尺寸，非客户区计算用）"""
+
+    _fields_ = [
+        ("hwnd", wintypes.HWND),
+        ("hwndInsertAfter", wintypes.HWND),
+        ("x", ctypes.c_int),
+        ("y", ctypes.c_int),
+        ("cx", ctypes.c_int),
+        ("cy", ctypes.c_int),
+        ("flags", wintypes.UINT),
+    ]
+
+
+class NCCALCSIZE_PARAMS(Structure):
+    """WM_NCCALCSIZE（wParam=TRUE）的客户区矩形提案"""
+
+    _fields_ = [("rgrc", wintypes.RECT * 3), ("lppos", POINTER(WINDOWPOS))]
 
 
 class COMPOSITIONFORM(Structure):
@@ -248,7 +287,12 @@ class WindowsWindow(IWindow):
         self._frame_clock_enabled = frame_clock_enabled()
         self._scale_factor = 1.0
         self._title_bar_visible: Optional[bool] = True
-        self._drag_regions: Optional[List[Rect]] = None  # 逻辑像素，客户区坐标
+        # 无边框窗口（title_bar=False）：客户区铺满 / 缩放热区 / 最大化贴工作区 / 圆角
+        self._frameless = False
+        self._corner_radius = 0.0
+        # 拖拽区：静态矩形或其回调（回调用于随布局变化的标题栏）
+        self._drag_regions: Optional[Union[List[Rect], Callable[[], List[Rect]]]] = None
+        self._drag_exclusions: Optional[Union[List[Rect], Callable[[], List[Rect]]]] = None
         self._file_drop_enabled = False
         # 禁用拖放时的 OLE 拒绝目标：让外部拖拽悬停显示“禁止”光标
         self._drop_reject_target: Optional[DropRejectTarget] = None
@@ -904,6 +948,8 @@ class WindowsWindow(IWindow):
         # 第3步：显示窗口（异步重绘，不绕过帧调度）
         logger.debug("Fullscreen step 3: Showing and invalidating window")
         user32.ShowWindow(self._hwnd, 3)  # SW_MAXIMIZE
+        # 全屏时取消圆角裁切（最大化分支会返回直角）
+        self._apply_window_region()
         user32.InvalidateRect(self._hwnd, None, False)
 
         logger.debug("Fullscreen activated successfully")
@@ -983,6 +1029,8 @@ class WindowsWindow(IWindow):
 
             # 第5步：异步请求重绘（不绕过帧调度）
             logger.debug("Exit fullscreen step 5: Invalidating window")
+            # 退出全屏后恢复无边框圆角裁切
+            self._apply_window_region()
             user32.InvalidateRect(self._hwnd, None, False)
 
             logger.debug("Exit fullscreen success")
@@ -1119,43 +1167,44 @@ class WindowsWindow(IWindow):
         """设置窗口标题栏是否可见
 
         通过修改窗口样式实现：
-        - 隐藏标题栏：移除 WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX，
-          保留 WS_THICKFRAME（允许调整大小）和 WS_OVERLAPPED 基础样式
-        - 显示标题栏：恢复 WS_OVERLAPPEDWINDOW 完整样式
+        - 隐藏标题栏（无边框）：移除 WS_CAPTION | WS_SYSMENU，保留 WS_THICKFRAME
+          与 WS_MINIMIZEBOX / WS_MAXIMIZEBOX（系统拖拽、双击最大化和 Win+↑ 需要）；
+          同时启用 ``WM_NCCALCSIZE`` 客户区铺满、``WM_GETMINMAXINFO`` 最大化贴
+          工作区、``WM_NCHITTEST`` 四边缩放与 ``CS_DBLCLKS`` 双击。
+        - 显示标题栏：恢复 WS_OVERLAPPEDWINDOW 完整样式，并关闭无边框消息处理。
 
         Args:
             visible: True 显示标题栏，False 隐藏标题栏
         """
-        # 窗口样式常量
-        WS_CAPTION = 0x00C00000
-        WS_THICKFRAME = 0x00040000
-        WS_SYSMENU = 0x00080000
-        WS_MINIMIZEBOX = 0x00020000
-        WS_MAXIMIZEBOX = 0x00010000
-
         current_style = _GetWindowLong(self._hwnd, GWL_STYLE)
 
         if visible:
             # 恢复标题栏：添加 WS_OVERLAPPEDWINDOW 的所有组成部分
             new_style = current_style | (WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
-            self._title_bar_visible = True
+            self._frameless = False
         else:
-            # 隐藏标题栏：移除标题栏相关样式，保留 WS_THICKFRAME 以支持调整大小
-            new_style = current_style & ~(WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
-            new_style |= WS_THICKFRAME  # 确保可调整大小
-            self._title_bar_visible = False
+            # 隐藏标题栏：去掉标题栏本身，但保留缩放框与最大化能力——
+            # 无边框窗口的「拖拽 / 双击最大化 / Win+↑」由系统非客户区语义驱动
+            new_style = (current_style & ~(WS_CAPTION | WS_SYSMENU)) | (
+                WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+            )
+            self._frameless = True
+        self._title_bar_visible = bool(visible)
 
-        _SetWindowLong(self._hwnd, GWL_STYLE, new_style)
+        _SetWindowLong(self._hwnd, GWL_STYLE, new_style & 0xFFFFFFFF)
 
         # 通知 Windows 窗口框架已改变，需要重新计算非客户区
         # SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE
         user32.SetWindowPos(self._hwnd, None, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020 | 0x0010)
 
+        # 圆角区域：无边框才裁切，恢复标题栏时清空
+        self._apply_window_region()
+
         # 强制重绘
         user32.InvalidateRect(self._hwnd, None, 1)
 
         status = "visible" if visible else "hidden"
-        logger.debug("Title bar set to %s", status)
+        logger.debug("Title bar set to %s (frameless=%s)", status, self._frameless)
 
     def is_title_bar_visible(self) -> bool:
         """检查窗口标题栏是否可见
@@ -1168,13 +1217,193 @@ class WindowsWindow(IWindow):
             return self._title_bar_visible
 
         # 默认认为标题栏可见（标准窗口样式）
-        WS_CAPTION = 0x00C00000
         try:
             style = _GetWindowLong(self._hwnd, GWL_STYLE)
             return bool((style & WS_CAPTION) != 0)
         except Exception as e:
             logger.error("Error checking title bar visibility: %s", e)
             return True
+
+    # === 无边框窗口：圆角 / 客户区 / 缩放热区 / 最大化矩形 ===
+
+    def set_corner_radius(self, radius: float):
+        """设置窗口圆角半径（逻辑像素，0 表示直角）
+
+        仅无边框窗口（``set_title_bar_visible(False)``）生效；最大化 / 最小化
+        或恢复标题栏时自动取消裁切。
+        """
+        try:
+            value = float(radius)
+        except (TypeError, ValueError):
+            value = 0.0
+        self._corner_radius = max(0.0, value)
+        self._apply_window_region()
+
+    def get_corner_radius(self) -> float:
+        """当前窗口圆角半径（逻辑像素，0 表示直角）"""
+        return self._corner_radius
+
+    def _frameless_active(self) -> bool:
+        """无边框消息处理是否生效（全屏期间让位给系统全屏语义）。"""
+        return bool(self._frameless and self._hwnd and self._fullscreen_state is None)
+
+    def _apply_window_region(self) -> None:
+        """按当前状态应用/清除圆角窗口区域（SetWindowRgn 成功后区域归系统所有）。"""
+        hwnd = self._hwnd
+        if not hwnd:
+            return
+        if (
+            self._corner_radius <= 0.0
+            or not self._frameless
+            or bool(user32.IsZoomed(hwnd))
+            or bool(user32.IsIconic(hwnd))
+        ):
+            user32.SetWindowRgn(hwnd, None, True)
+            return
+        rect = wintypes.RECT()
+        if not user32.GetWindowRect(hwnd, byref(rect)):
+            return
+        width = rect.right - rect.left
+        height = rect.bottom - rect.top
+        if width <= 0 or height <= 0:
+            return
+        diameter = max(2, int(round(self._corner_radius * self.get_total_scale() * 2.0)))
+        # 半径再大也不超过短边（避免区域参数越界）
+        diameter = min(diameter, width, height)
+        region = gdi32.CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter)
+        if not region:
+            return
+        if not user32.SetWindowRgn(hwnd, region, True):
+            gdi32.DeleteObject(region)
+
+    def _frame_border_logical(self) -> float:
+        """缩放热区宽度（逻辑像素）：按当前 DPI 的系统边框度量换算。"""
+        dpi = 0
+        try:
+            dpi = int(user32.GetDpiForWindow(self._hwnd) or 0)
+        except Exception:
+            dpi = 0
+        if not dpi:
+            dpi = self._current_dpi or 96
+        frame = 0
+        try:
+            frame = int(user32.GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi)) + int(
+                user32.GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi)
+            )
+        except (AttributeError, OSError, ValueError):
+            frame = 0
+        if frame <= 0:
+            frame = 8  # 旧系统兜底：Win10 默认缩放框约 8px
+        scale = self.get_total_scale() or 1.0
+        return max(4.0, frame / scale)
+
+    def _client_size_logical(self) -> Tuple[float, float]:
+        """客户区尺寸（逻辑像素）"""
+        rect = wintypes.RECT()
+        if not user32.GetClientRect(self._hwnd, byref(rect)):
+            return (0.0, 0.0)
+        scale = self.get_total_scale() or 1.0
+        return ((rect.right - rect.left) / scale, (rect.bottom - rect.top) / scale)
+
+    def _on_nccalc_size(self, wparam: int, lparam: int) -> int:
+        """WM_NCCALCSIZE：无边框窗口的客户区 = 整个窗口矩形
+
+        wParam=TRUE 时从 lppos 取窗口新矩形；wParam=FALSE 时用 GetWindowRect
+        校正提案矩形（两者都是屏幕坐标）。
+        """
+        if wparam:
+            params = cast(lparam, POINTER(NCCALCSIZE_PARAMS)).contents
+            pos_ptr = params.lppos
+            if not pos_ptr:
+                return 0
+            pos = pos_ptr.contents
+            params.rgrc[0].left = pos.x
+            params.rgrc[0].top = pos.y
+            params.rgrc[0].right = pos.x + pos.cx
+            params.rgrc[0].bottom = pos.y + pos.cy
+            return 0
+        rect = wintypes.RECT()
+        if user32.GetWindowRect(self._hwnd, byref(rect)):
+            target = cast(lparam, POINTER(wintypes.RECT)).contents
+            target.left = rect.left
+            target.top = rect.top
+            target.right = rect.right
+            target.bottom = rect.bottom
+        return 0
+
+    def _on_get_min_max_info(self, lparam: int) -> Optional[int]:
+        """WM_GETMINMAXINFO：保留尺寸约束，并让最大化矩形贴合所在显示器工作区"""
+        constraints = self._size_constraints
+        frameless = self._frameless_active()
+        if not constraints and not frameless:
+            return None
+
+        info = cast(lparam, POINTER(MINMAXINFO)).contents
+        if constraints:
+            if constraints["min_width"] > 0:
+                info.ptMinTrackSize.x = constraints["min_width"]
+            if constraints["min_height"] > 0:
+                info.ptMinTrackSize.y = constraints["min_height"]
+            if constraints["max_width"] > 0:
+                info.ptMaxTrackSize.x = constraints["max_width"]
+            if constraints["max_height"] > 0:
+                info.ptMaxTrackSize.y = constraints["max_height"]
+
+        if frameless:
+            monitor = MONITORINFOEXW()
+            monitor.cbSize = sizeof(MONITORINFOEXW)
+            hmon = user32.MonitorFromWindow(self._hwnd, MONITOR_DEFAULTTONEAREST)
+            if hmon and user32.GetMonitorInfoW(hmon, byref(monitor)):
+                work = monitor.rcWork
+                max_width = work.right - work.left
+                max_height = work.bottom - work.top
+                if constraints:
+                    if constraints["max_width"] > 0:
+                        max_width = min(max_width, constraints["max_width"])
+                    if constraints["max_height"] > 0:
+                        max_height = min(max_height, constraints["max_height"])
+                info.ptMaxPosition.x = work.left
+                info.ptMaxPosition.y = work.top
+                info.ptMaxSize.x = max_width
+                info.ptMaxSize.y = max_height
+        return 0
+
+    def _frameless_hit_test(self, lparam: int) -> int:
+        """无边框窗口的 WM_NCHITTEST：先四边/四角缩放，再拖拽区，其余客户区
+
+        最大化状态不提供缩放手柄，但保留拖拽区为 HTCAPTION——系统据此处理
+        标题栏双击还原与「拖拽最大化窗口还原」。
+        """
+        x, y = self._screen_point_from_lparam(lparam)
+        if not bool(user32.IsZoomed(self._hwnd)):
+            width, height = self._client_size_logical()
+            border = self._frame_border_logical()
+            if width > 0 and height > 0:
+                border = min(border, width / 3.0, height / 3.0)
+                left = x < border
+                right = x >= width - border
+                top = y < border
+                bottom = y >= height - border
+                if top and left:
+                    return HTTOPLEFT
+                if top and right:
+                    return HTTOPRIGHT
+                if bottom and left:
+                    return HTBOTTOMLEFT
+                if bottom and right:
+                    return HTBOTTOMRIGHT
+                if left:
+                    return HTLEFT
+                if right:
+                    return HTRIGHT
+                if top:
+                    return HTTOP
+                if bottom:
+                    return HTBOTTOM
+        regions = self._drag_regions
+        if regions and self._hit_drag_region(x, y):
+            return HTCAPTION
+        return HTCLIENT
 
     # === 约束/焦点 ===
 
@@ -1522,20 +1751,46 @@ class WindowsWindow(IWindow):
         user32.ReleaseCapture()
         user32.SendMessageW(self._hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0)
 
-    def set_drag_region(self, rects: List[Rect]):
-        """设置可拖拽区域
+    def set_drag_region(self, rects: Any, exclude: Any = None):
+        """设置可拖拽区域（逻辑像素，客户区坐标）
 
-        在指定矩形区域内，WM_NCHITTEST 返回 HTCAPTION，使窗口可被拖动。
-        通常用于无边框窗口的自定义标题栏。
+        在指定矩形区域内，WM_NCHITTEST 返回 HTCAPTION，使窗口可被拖动，
+        并由系统提供贴边分屏、双击最大化 / 还原。标题栏随布局变化时
+        可传回调（每次命中测试按需求值）。
 
         Args:
-            rects: 可拖拽矩形列表（逻辑像素，客户区坐标）
+            rects: 可拖拽矩形列表，或返回列表的无参回调
+            exclude: 可选排除矩形列表（或回调）：落在其中的点击保持客户区语义
         """
-        self._drag_regions = list(rects) if rects else []
+        self._drag_regions = rects if rects else []
+        self._drag_exclusions = exclude
 
     def clear_drag_region(self):
         """清除可拖拽区域"""
         self._drag_regions = None
+        self._drag_exclusions = None
+
+    @staticmethod
+    def _resolve_drag_rects(source: Any) -> List[Rect]:
+        """把静态矩形列表 / 回调统一解析为列表（回调异常按空处理）。"""
+        if not source:
+            return []
+        try:
+            value = source() if callable(source) else source
+        except Exception:
+            logger.debug("Drag region resolver failed", exc_info=True)
+            return []
+        return list(value) if value else []
+
+    def _hit_drag_region(self, x: float, y: float) -> bool:
+        """命中拖拽区且不在排除区（按钮 / 输入框）内。"""
+        for rect in self._resolve_drag_rects(self._drag_regions):
+            if rect.x <= x < rect.right and rect.y <= y < rect.bottom:
+                for blocked in self._resolve_drag_rects(self._drag_exclusions):
+                    if blocked.x <= x < blocked.right and blocked.y <= y < blocked.bottom:
+                        return False
+                return True
+        return False
 
     # === 状态持久化 ===
 
@@ -1777,22 +2032,17 @@ class WindowsWindow(IWindow):
             return 1  # 消息已处理
 
         # WM_GETMINMAXINFO = 0x0024 - 获取最小/最大尺寸信息
-        elif msg == 0x0024:
-            constraints = self._size_constraints
-            if constraints:
-                mmi = ctypes.cast(lparam, ctypes.POINTER(MINMAXINFO)).contents
+        # （无边框窗口额外把最大化矩形改成所在显示器工作区，避免盖住任务栏）
+        elif msg == WM_GETMINMAXINFO:
+            return self._on_get_min_max_info(lparam)
 
-                if constraints["min_width"] > 0:
-                    mmi.ptMinTrackSize.x = constraints["min_width"]
-                if constraints["min_height"] > 0:
-                    mmi.ptMinTrackSize.y = constraints["min_height"]
+        # WM_NCCALCSIZE = 0x0083 - 无边框窗口客户区铺满整个窗口
+        if msg == WM_NCCALCSIZE and self._frameless:
+            return self._on_nccalc_size(wparam, lparam)
 
-                if constraints["max_width"] > 0:
-                    mmi.ptMaxTrackSize.x = constraints["max_width"]
-                if constraints["max_height"] > 0:
-                    mmi.ptMaxTrackSize.y = constraints["max_height"]
-
-                return 0
+        # WM_SIZE = 0x0005 - 尺寸变化后重算圆角区域（最大化/最小化时自动取消）
+        if msg == WM_SIZE and (self._frameless or self._corner_radius > 0.0):
+            self._apply_window_region()
 
         # === IME 消息同步处理 ===
         # 关键：IME 窗口在 WM_IME_STARTCOMPOSITION 时创建，必须在此之前同步设置位置
@@ -1803,14 +2053,20 @@ class WindowsWindow(IWindow):
 
         # === WM_NCHITTEST - 非客户区命中测试（无边框窗口拖拽）===
         if msg == WM_NCHITTEST:
-            # 仅当窗口设置了拖拽区域时拦截
-            regions = self._drag_regions
+            # 全屏：不提供缩放 / 拖拽语义，全部按客户区处理
+            if self._fullscreen_state is not None:
+                return HTCLIENT
+            # 无边框窗口自行负责四边缩放 + 拖拽区（客户区已铺满，无系统框）
+            if self._frameless_active():
+                return self._frameless_hit_test(lparam)
+            # 仅当窗口设置有实际拖拽矩形时拦截；回调返回空列表时交回默认处理
+            # （否则会夺走系统标题栏的拖拽 / 边框缩放）
+            regions = self._resolve_drag_rects(self._drag_regions)
             if regions:
                 # lparam 为屏幕坐标（有符号），统一解码 → 客户区逻辑像素
                 lx, ly = self._screen_point_from_lparam(lparam)
-                for r in regions:
-                    if r.x <= lx < r.right and r.y <= ly < r.bottom:
-                        return HTCAPTION  # 命中可拖拽区域
+                if self._hit_drag_region(lx, ly):
+                    return HTCAPTION  # 命中可拖拽区域
                 return HTCLIENT  # 客户区其他位置
             # 无拖拽区域：交给默认处理
             return None
@@ -1964,6 +2220,8 @@ class WindowsWindow(IWindow):
             SWP_NOZORDER | SWP_NOACTIVATE,
         )
         self._current_dpi = new_dpi
+        # DPI 变化后圆角像素半径随缩放变化，重新裁切
+        self._apply_window_region()
         event = DpiChangedInputEvent(
             EventType.DPI_CHANGED,
             DpiChangedEvent(old_dpi=old_dpi, new_dpi=new_dpi, scale=new_dpi / 96.0),

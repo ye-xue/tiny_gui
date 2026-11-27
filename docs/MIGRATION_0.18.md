@@ -1,0 +1,78 @@
+# 迁移到 0.18：无边框窗口系统集成
+
+> 适用范围：使用 `Window(title_bar=False)` 自绘标题栏，并在应用侧通过
+> `SetWindowLongPtrW(GWLP_WNDPROC, ...)` 子类化窗口过程补齐
+> `WM_NCCALCSIZE` / `WM_GETMINMAXINFO` / `WM_NCHITTEST` / 圆角的应用
+>（例如 hc_tools 的 `gui/chrome.py`）。
+
+0.18 起这些行为由 Windows 平台层负责，`Window(title_bar=False)` 即生效：
+应用侧不再需要 `ctypes` / `hwnd` / 窗口过程子类化。
+
+## 1. 删除应用侧的窗口过程子类化
+
+删除类似文件（hc_tools：`gui/chrome.py`）以及在窗口挂载时调用
+`WindowChrome.install()` / 卸载时 `uninstall()` 的代码。
+
+迁移后由平台自动完成：
+
+| 原来的自实现 | 0.18 平台行为 |
+|:---|:---|
+| `WM_NCCALCSIZE` 客户区铺满 | `set_title_bar_visible(False)` 自动启用 |
+| `WM_GETMINMAXINFO` 最大化贴工作区 | 按窗口所在显示器 `MonitorFromWindow` + `rcWork` 计算（多屏正确） |
+| `WM_NCHITTEST` 四边/四角缩放 | DPI 感知热区；最大化时自动关闭缩放、保留标题栏拖拽 |
+| `WM_LBUTTONDOWN` 手动拖拽 | 改用 `set_drag_region()`：系统拖拽，带 Aero Snap / 拖到顶部最大化 |
+| 双击标题栏最大化 | 窗口类启用 `CS_DBLCLKS`，`HTCAPTION` 区域由系统双击最大化 / 还原 |
+| `SetWindowRgn` 圆角 | `Window(corner_radius=...)` 或 `window.corner_radius = ...` |
+| 退出时恢复原窗口过程 | 不需要（平台自己持有） |
+
+## 2. 声明标题栏拖拽区（含排除区）
+
+```python
+from tiny_gui.core import Rect
+
+# 静态矩形（逻辑像素，客户区坐标）
+win.set_drag_region([Rect(0, 0, 960, 40)])
+
+# 随布局变化：传回调，命中测试时求值
+win.set_drag_region(
+    lambda: [Rect(0, 0, win.width, 40)],
+    exclude=titlebar.interactive_rects,   # 返回 List[Rect]：按钮 / 搜索框
+)
+```
+
+- 命中拖拽区 → `WM_NCHITTEST` 返回 `HTCAPTION`，系统接管拖拽、双击最大化、
+  贴边分屏；不再向 UI 派发鼠标事件。
+- `exclude` 内的点保持客户区语义，标题栏按钮 / 输入框照常接收事件。
+- 没有设置拖拽区时，仍可用组件级 `MOUSE_DOWN → window.start_drag()`（无 Aero Snap）。
+
+## 3. 圆角
+
+```python
+win = Window(title="App", width=1200, height=800, title_bar=False, corner_radius=10)
+
+win.corner_radius = 12     # 运行期修改
+win.corner_radius = 0      # 直角
+```
+
+- 单位逻辑像素，按窗口 DPI 换算成物理像素；仅无边框窗口可见生效。
+- 最大化 / 最小化 / 全屏时自动取消裁切，恢复普通状态后重新应用。
+
+## 4. 行为变化与注意
+
+- `set_title_bar_visible(False)` 现在保留 `WS_MINIMIZEBOX` / `WS_MAXIMIZEBOX`，
+  移除 `WS_CAPTION` / `WS_SYSMENU`；`Win+↑`、标题栏双击恢复可用。
+- 窗口类启用 `CS_DBLCLKS`（进程级）：`WM_LBUTTONDBLCLK` 仍按 `MOUSE_DOWN` 处理，
+  组件级双击继续由 `ClickSynthesizer` 合成，无需改代码。
+- 能力位：`tiny_gui.platform.get_capabilities().frameless_chrome`
+  （Windows `True` / headless `False`）。
+- 旧的自实现若仍在运行，会覆盖平台处理（`SetWindowLongPtrW` 在外层），
+  **升级后必须删除**，否则 `WM_GETMINMAXINFO` 等多显示器修复会被旧逻辑覆盖。
+
+## 5. 验证
+
+```bash
+uv run pytest tests/platform/windows_gui/test_frameless_window.py --windows-gui
+```
+
+真实窗口用例覆盖：客户区铺满、最大化贴工作区、边框/拖拽区命中、圆角生命周期、
+标题栏双击最大化。

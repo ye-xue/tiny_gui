@@ -51,6 +51,7 @@ def get_backend_capabilities() -> BackendCapabilities:
         ime=True,
         drag_drop_files=True,
         title_bar_control=True,
+        frameless_chrome=True,
         window_opacity=True,
         multi_monitor=True,
         dpi_change_events=True,

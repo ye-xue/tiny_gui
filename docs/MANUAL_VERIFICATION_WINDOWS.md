@@ -144,6 +144,7 @@ uv run pytest tests/platform/test_real_backend.py tests/platform/test_dcomp_rend
 | Dialog 内容/按钮 | 截图可见标题、正文、关闭按钮、确定按钮，居中布局 |
 | ESC 关闭 | `SendMessage(WM_KEYDOWN, VK_ESCAPE)` → `dialog.visible is False`，遮罩消失、base 恢复红色 |
 | 窗口 resize | 500×350 → 700×450 逻辑（物理 974×629 → 1374×829）：内容铺满新客户区，无白边/残影 |
+| 无边框窗口（`title_bar=False`） | 客户区 = 窗口矩形；最大化 = 所在显示器工作区；四边/四角缩放；拖拽区 `HTCAPTION`；圆角最大化时取消 | `tests/platform/windows_gui/test_frameless_window.py`（`--windows-gui`） |
 | 服务视觉 | `notification` / `loading` 在 base 之上绘制白色表面；`window.overlays` 同时包含 Loading/Message/Notification 条目 |
 | 示例真实窗口 | `demo_overlay_host` / `demo_dialog` / `demo_message` / `demo_notification` / `demo_select` / `demo_menu` 逐一在 DComp 真实窗口运行 0.9s，无崩溃 |
 

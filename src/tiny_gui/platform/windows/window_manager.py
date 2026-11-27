@@ -48,8 +48,14 @@ from .threading_support import acquire_com_apartment, current_thread_id, release
 
 WS_OVERLAPPEDWINDOW = 0x00CF0000
 WS_VISIBLE = 0x10000000
+WS_CAPTION = 0x00C00000
+WS_THICKFRAME = 0x00040000
+WS_SYSMENU = 0x00080000
+WS_MINIMIZEBOX = 0x00020000
+WS_MAXIMIZEBOX = 0x00010000
 CS_HREDRAW = 0x0002
 CS_VREDRAW = 0x0001
+CS_DBLCLKS = 0x0008
 IDC_ARROW = 32512
 WHITE_BRUSH = 0
 SW_SHOW = 5
@@ -99,7 +105,23 @@ WM_SETTINGCHANGE = 0x001A
 WM_NCHITTEST = 0x0084
 HTCLIENT = 1
 HTCAPTION = 2
+# 缩放热区（四边 + 四角，DefWindowProc 的 HT* 约定）
+HTLEFT = 10
+HTRIGHT = 11
+HTTOP = 12
+HTTOPLEFT = 13
+HTTOPRIGHT = 14
+HTBOTTOM = 15
+HTBOTTOMLEFT = 16
+HTBOTTOMRIGHT = 17
 WM_NCLBUTTONDOWN = 0xA1
+
+# === 无边框窗口（title_bar=False）：客户区铺满 / 最大化贴工作区 / 圆角 ===
+WM_SIZE = 0x0005
+WM_GETMINMAXINFO = 0x0024
+WM_NCCALCSIZE = 0x0083
+SM_CXSIZEFRAME = 32
+SM_CXPADDEDBORDER = 92
 
 # === SetWindowPos 标志 ===
 SWP_NOZORDER = 0x0004
@@ -394,6 +416,27 @@ user32.ReleaseCapture.restype = wintypes.BOOL
 user32.ScreenToClient.argtypes = [wintypes.HWND, c_void_p]
 user32.ScreenToClient.restype = wintypes.BOOL
 
+# === 无边框窗口：缩放热区 / 圆角 / 最大化工作区 ===
+user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+user32.GetDpiForWindow.restype = wintypes.UINT
+user32.IsZoomed.argtypes = [wintypes.HWND]
+user32.IsZoomed.restype = wintypes.BOOL
+user32.IsIconic.argtypes = [wintypes.HWND]
+user32.IsIconic.restype = wintypes.BOOL
+user32.SetWindowRgn.argtypes = [wintypes.HWND, c_void_p, wintypes.BOOL]
+user32.SetWindowRgn.restype = ctypes.c_int
+# GetSystemMetricsForDpi 仅 Win10 1607+ 导出；缺失时调用方回退固定边框宽
+try:
+    user32.GetSystemMetricsForDpi.argtypes = [ctypes.c_int, wintypes.UINT]
+    user32.GetSystemMetricsForDpi.restype = ctypes.c_int
+except AttributeError:  # pragma: no cover - 旧系统兜底
+    pass
+# GDI 圆角区域：句柄是 64 位指针，必须声明 restype 防止截断
+gdi32.CreateRoundRectRgn.argtypes = [ctypes.c_int] * 6
+gdi32.CreateRoundRectRgn.restype = c_void_p
+gdi32.DeleteObject.argtypes = [c_void_p]
+gdi32.DeleteObject.restype = wintypes.BOOL
+
 # === TrackMouseEvent（WM_MOUSELEAVE 鼠标离开客户区追踪）===
 TME_LEAVE = 0x00000002
 
@@ -577,7 +620,9 @@ class WindowsWindowManager:
                       如果为 None，使用默认应用程序图标
         """
         wc = WNDCLASS()
-        wc.style = CS_HREDRAW | CS_VREDRAW
+        # CS_DBLCLKS：系统才会生成 WM_LBUTTONDBLCLK / WM_NCLBUTTONDBLCLK
+        # （无边框窗口的标题栏双击最大化依赖后者）
+        wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS
 
         # 如果没有提供窗口过程，使用带事件处理的默认过程
         if window_proc is None:
