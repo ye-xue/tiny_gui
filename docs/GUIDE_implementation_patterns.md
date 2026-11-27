@@ -472,7 +472,18 @@ SeedTokens(
   `xxl` 用于 Statistic 值、Result 标题等大数字 / 大标题。
 - 行高家族：`line_height_sm/base/lg/xl/xxl`（20/22/24/26/32，与字号配对，比例对齐 antd）。
   多行文本用 `Text(line_height=...)` 显式控制节奏；未指定时使用渲染器实测行高。
-- 代码/终端表面：`bg_code`（两个主题下均为深色表面，Console / 代码块消费）。
+- 代码/终端表面：`bg_code`（两个主题下均为深色表面，供代码块等显式使用）；
+  **Console 默认不再用它**，而是跟随 `bg_container`（与浏览器控制台一致：亮色主题白底、
+  暗色主题深底），使日志与页面底色统一。
+- Console（终端）配色统一走 `console_colors(theme, dark_surface=...)` resolver：
+  亮色底 → `text` / `fill_secondary` / `fill`（AntD `colorText` / `colorFillSecondary` /
+  `colorFill`）；深色底（暗色主题或实例把 `bg_color` 覆盖成深色）→
+  `text_light_solid`（`colorTextLightSolid`）+ darkAlgorithm 的
+  `colorFillSecondary`(12%) / `colorFill`(18%)。组件内禁止再硬编码 `#ebebeb` 之类的颜色。
+- Console 边框 / 圆角：`border_color` 默认 `theme.border`、`border_width` 默认 1px
+  （传 0 关闭）、`border_radius` 默认 `theme.border_radius`（显式值优先，0 = 直角）；
+  边框在内容 / 滚动条之后绘制，背景与边框共用同一圆角。使用方不要再套
+  `Container` 单独描边或设置圆角。
 
 ### 6.7 compact 紧凑主题（AntD compactAlgorithm 等价）
 

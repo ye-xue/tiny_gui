@@ -474,7 +474,8 @@ class TestFeedbackRegressions:
         from tiny_gui.ui import Console
 
         console = Console()
-        assert console.effective_bg_color == theme_manager.current_theme.bg_code
+        # 与浏览器控制台一致：默认跟随主题容器底色（不再固定 bg_code 深色终端底）
+        assert console.effective_bg_color == theme_manager.current_theme.bg_container
 
         console.layout(BoxConstraints.tight(200, 80))
         context = MagicMock()

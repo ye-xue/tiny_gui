@@ -337,6 +337,10 @@ class Container(Component):
         elif self.bg_color:
             context.draw_rectangle(rect, fill_color=self.bg_color, border_color=None, radius=self.border_radius)
 
+        for child in self._children:
+            child.paint(context)
+
+        # 边框最后画：子组件背景不得覆盖边框（否则圆角处边线会被切断）
         if self.border_width > 0 and self.border_color:
             context.draw_rectangle(
                 rect,
@@ -345,6 +349,3 @@ class Container(Component):
                 border_width=self.border_width,
                 radius=self.border_radius,
             )
-
-        for child in self._children:
-            child.paint(context)

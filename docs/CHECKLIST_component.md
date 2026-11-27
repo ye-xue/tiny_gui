@@ -42,7 +42,7 @@
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入 | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
 | 语义色纪律 | 语义色只表达状态与意图：主操作唯一（其余 default）、红色仅破坏性操作、同级指标统一字号颜色、禁止装饰性多色 | §6 |
-| 排版令牌 | 字号只用 5-6 档（禁 11px 等一次性字号）；多行文本行高用 `Text(line_height=...)` / `line_height_*` 令牌；深色表面用 `bg_code` | §6 |
+| 排版令牌 | 字号只用 5-6 档（禁 11px 等一次性字号）；多行文本行高用 `Text(line_height=...)` / `line_height_*` 令牌；深色表面用 `bg_code`（Console 默认跟随 `bg_container`，边框取 `theme.border`） | §6 |
 | 紧凑主题 | 尺寸/字号只走 `theme.height_*` / `font_size_*` / `_metrics.py`；`SeedTokens(compact=True)` 切换后组件自动收缩；禁硬编码尺寸 | §6 |
 | Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §23 |
 | 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §23 |

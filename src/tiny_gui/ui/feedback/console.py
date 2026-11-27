@@ -11,12 +11,14 @@ Console 控制台组件
 - 单行过长时自动换行，支持 \\n 手动换行
 """
 
-from typing import Any, List, Optional, Tuple, Union
+import math
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._component_tokens import console_colors
 from .._metrics import console_metrics
 from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
@@ -99,6 +101,266 @@ class _WrappedLine:
         self.height = height
 
 
+class _LineMetrics:
+    """内部：一行日志的折行度量（按行缓存，追加时只算新行）。
+
+    ``exact=False`` 表示高度来自估算（未真正测量），可见时需要升级为精确度量。
+    估算行不携带 ``segments`` / ``starts``（未折行），只在可见时精确物化。
+    """
+
+    __slots__ = ("segments", "starts", "line_h", "height", "exact")
+
+    def __init__(
+        self,
+        segments: List[str],
+        starts: List[int],
+        line_h: float,
+        height: float,
+        exact: bool = True,
+    ):
+        self.segments = segments
+        self.starts = starts
+        self.line_h = line_h
+        self.height = height
+        self.exact = exact
+
+
+class _HeightIndex:
+    """行高 Fenwick 树：点更新 / 前缀和 / 按偏移定位，全部 O(log N)。
+
+    虚拟化需要「局部高度修正」：可见行从估算升级为精确度量后高度会变，
+    若用普通前缀和数组，修正一行要重算其后所有偏移（O(N)）。Fenwick 树让
+    每次修正只花 O(log N)，因此 10 万行缓冲区滚动时也不会退化。
+    """
+
+    __slots__ = ("_tree", "_heights", "_size", "_capacity", "_total")
+
+    def __init__(self, heights: Optional[List[float]] = None):
+        self._heights: List[float] = []
+        self._tree: List[float] = [0.0]
+        self._size = 0
+        self._capacity = 0
+        self._total = 0.0
+        if heights:
+            self.rebuild(heights)
+
+    def __len__(self) -> int:
+        return self._size
+
+    def rebuild(self, heights: List[float]) -> None:
+        """O(N) 全量重建（裁剪 / 容量扩张时调用）。"""
+        size = len(heights)
+        capacity = 8
+        while capacity < size:
+            capacity <<= 1
+        tree = [0.0] * (capacity + 1)
+        # 必须按容量（含尾部零填充）整棵构建：否则已存在元素对「容量内更高层节点」的
+        # 贡献不会传播，后续 append 只更新自身祖先链会造成前缀和偏小。
+        for i in range(1, capacity + 1):
+            if i <= size:
+                tree[i] += heights[i - 1]
+            parent = i + (i & -i)
+            if parent <= capacity:
+                tree[parent] += tree[i]
+        self._heights = list(heights)
+        self._tree = tree
+        self._size = size
+        self._capacity = capacity
+        self._total = sum(heights)
+
+    def append(self, height: float) -> None:
+        if self._size + 1 > self._capacity:
+            # 容量按 2 的幂扩张：O(N) 重建摊还到每次 append 是 O(1)
+            self.rebuild(self._heights + [height])
+            return
+        self._size += 1
+        self._heights.append(height)
+        cursor = self._size
+        while cursor <= self._capacity:
+            self._tree[cursor] += height
+            cursor += cursor & -cursor
+        self._total += height
+
+    def extend(self, heights: List[float]) -> None:
+        """批量追加：一次 O(N) 重建（首屏建表），少量追加仍逐条更新。"""
+        if not heights:
+            return
+        if self._size == 0 or len(heights) > 64:
+            self.rebuild(self._heights + heights)
+        else:
+            for height in heights:
+                self.append(height)
+
+    def update(self, index: int, height: float) -> None:
+        """点更新第 ``index`` 行的高度（O(log N)）。"""
+        if not 0 <= index < self._size:
+            return
+        delta = height - self._heights[index]
+        if delta == 0:
+            return
+        self._heights[index] = height
+        cursor = index + 1
+        while cursor <= self._capacity:
+            self._tree[cursor] += delta
+            cursor += cursor & -cursor
+        self._total += delta
+
+    def prefix(self, index: int) -> float:
+        """前 ``index`` 行的高度和（``prefix(0) == 0``）。"""
+        cursor = min(max(index, 0), self._size)
+        total = 0.0
+        while cursor > 0:
+            total += self._tree[cursor]
+            cursor -= cursor & -cursor
+        return total
+
+    @property
+    def total(self) -> float:
+        return self._total
+
+    def index_at(self, offset: float) -> int:
+        """内容偏移 ``offset`` 落在第几行（树上下探，O(log N)）。"""
+        if self._size == 0:
+            return 0
+        if offset <= 0:
+            return 0
+        index = 0
+        remaining = offset
+        step = 1 << (self._size.bit_length() - 1)
+        tree = self._tree
+        while step:
+            candidate = index + step
+            if candidate <= self._size and tree[candidate] <= remaining:
+                index = candidate
+                remaining -= tree[candidate]
+            step >>= 1
+        return min(index, self._size - 1)
+
+
+def _wrap_by_cumulative(text: str, cumulative: List[float], max_width: float) -> List[str]:
+    """按累积字符宽度折行（与 ``Console._wrap_text`` 同语义，宽度查表 O(1)）。
+
+    ``cumulative[i]`` 为 ``text[:i]`` 的像素宽度（长度 = len(text) + 1）。
+    分词与折行规则与 ``_wrap_text`` 完全一致：空格分词、CJK 逐字、超宽 token 逐字符兜底。
+    """
+    if not text:
+        return [""]
+
+    all_lines: List[str] = []
+    para_start = 0
+    for paragraph in text.split("\n"):
+        plen = len(paragraph)
+        if not paragraph:
+            all_lines.append("")
+            para_start += plen + 1
+            continue
+
+        if " " in paragraph:
+            tokens = paragraph.split(" ")
+            spaces = True
+        elif any("\u4e00" <= c <= "\u9fff" for c in paragraph):
+            tokens = list(paragraph)
+            spaces = False
+        else:
+            tokens = [paragraph]
+            spaces = False
+
+        cur_start = 0
+        cur_len = 0
+        offset = 0
+        for token in tokens:
+            t_start = offset
+            end = t_start + len(token)
+            if cur_len == 0:
+                cur_start = t_start
+            # 候选行 = current_line + separator + token → [cur_start, end)
+            tw = cumulative[para_start + end] - cumulative[para_start + cur_start]
+            if tw <= max_width:
+                cur_len = end - cur_start
+            else:
+                if cur_len:
+                    all_lines.append(paragraph[cur_start : cur_start + cur_len])
+                token_w = cumulative[para_start + end] - cumulative[para_start + t_start]
+                if token_w > max_width and len(token) > 1:
+                    char_start = t_start
+                    char_len = 0
+                    for _ in token:
+                        test_len = char_len + 1
+                        char_w = cumulative[para_start + char_start + test_len] - cumulative[
+                            para_start + char_start
+                        ]
+                        if char_w <= max_width:
+                            char_len = test_len
+                        else:
+                            if char_len:
+                                all_lines.append(paragraph[char_start : char_start + char_len])
+                            char_start += char_len
+                            char_len = 1
+                    if char_len:
+                        all_lines.append(paragraph[char_start : char_start + char_len])
+                    cur_len = 0
+                else:
+                    cur_len = len(token)
+                    cur_start = t_start
+            offset = end + (1 if spaces else 0)
+        if cur_len:
+            all_lines.append(paragraph[cur_start : cur_start + cur_len])
+        para_start += plen + 1
+
+    return all_lines if all_lines else [text]
+
+
+def _estimate_segment_count(
+    text: str, ascii_width: float, wide_width: float, max_width: float
+) -> int:
+    """估算折行段数（不调用测量，只有 C 级字符统计 + 除法）。
+
+    用于超大数据量首次建表的「估算高度」：CJK 等宽（1em）误差很小，
+    ASCII 按空格折行会浪费行尾半个词，用平均词宽补偿一次。
+    """
+    if max_width <= 0:
+        return 1
+    total = 0
+    paragraphs = text.split("\n") if "\n" in text else (text,)
+    for paragraph in paragraphs:
+        if not paragraph:
+            total += 1
+            continue
+        if paragraph.isascii():
+            width = len(paragraph) * ascii_width
+        else:
+            ascii_len = len(paragraph.encode("ascii", "ignore"))
+            width = ascii_len * ascii_width + (len(paragraph) - ascii_len) * wide_width
+        if width <= max_width:
+            total += 1
+            continue
+
+        spaces = paragraph.count(" ")
+        if spaces == 0:
+            # 无空格（CJK 连写）：逐字符填充，段数≈宽度比
+            total += int(math.ceil(width / max_width))
+            continue
+
+        head = paragraph.split(" ", 1)[0]
+        if head.isascii():
+            head_width = len(head) * ascii_width
+        else:
+            head_ascii = len(head.encode("ascii", "ignore"))
+            head_width = head_ascii * ascii_width + (len(head) - head_ascii) * wide_width
+        tail_width = width - head_width - ascii_width
+        if spaces == 1 and tail_width > max_width:
+            # 「前缀 + 单个超长 token」（典型中文日志）：前缀单独一行，
+            # 后半段逐字符填充，几乎不浪费行尾
+            total += 1 + int(math.ceil(tail_width / max_width))
+            continue
+
+        segments = int(math.ceil(width / max_width))
+        avg_token = width / (spaces + 1)
+        width += 0.5 * min(avg_token, max_width * 0.5) * (segments - 1)
+        total += max(1, int(math.ceil(width / max_width)))
+    return max(1, total)
+
+
 class Console(Component):
     """控制台组件
 
@@ -116,7 +378,9 @@ class Console(Component):
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     selectable = reactive_attr(default=True, invalidates=None)
     bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    border_radius = reactive_attr(default=0.0, invalidates="repaint")
+    border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_width: Optional[float] = reactive_attr(default=None, invalidates="repaint")
+    border_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
     padding_x = reactive_attr(default=6, invalidates="layout")
     padding_y = reactive_attr(default=4, invalidates="layout")
     line_spacing = reactive_attr(default=2, invalidates="layout")
@@ -130,7 +394,9 @@ class Console(Component):
         selectable: bool = True,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         bg_color: Optional[Color] = None,
-        border_radius: float = 0.0,
+        border_color: Optional[Color] = None,
+        border_width: Optional[float] = None,
+        border_radius: Optional[float] = None,
         padding_x: Optional[int] = None,
         padding_y: Optional[int] = None,
         line_spacing: Optional[int] = None,
@@ -142,8 +408,10 @@ class Console(Component):
             font_size: 默认字体大小
             selectable: 是否支持文本选择
             scrollbar_mode: 滚动条显示模式
-            bg_color: 背景色
-            border_radius: 圆角半径
+            bg_color: 背景色（None 跟随主题容器底色）
+            border_color: 边框颜色（None 使用主题边框色 ``theme.border``）
+            border_width: 边框宽度（None 使用默认 1px；0 表示不画边框）
+            border_radius: 圆角半径（None 使用主题圆角 ``theme.border_radius``）
         """
         super().__init__(key=key)
         # scrollbar_mode setter 访问 self.scrollbar，必须先初始化
@@ -158,6 +426,8 @@ class Console(Component):
         self.selectable = selectable
         self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
         self.bg_color = bg_color
+        self.border_color = border_color
+        self.border_width = border_width
         self.border_radius = border_radius
 
         self.padding_x = padding_x if padding_x is not None else console_metrics()["padding_x"]
@@ -180,6 +450,18 @@ class Console(Component):
         self._layout_lines: List[_WrappedLine] = []
         self._line_flat_offsets: List[int] = []
 
+        # 虚拟化度量缓存：
+        # - _metrics 与 _lines 等长，一行一条折行度量（新行到达时才计算）
+        # - 首次建表对超量行只做「估算高度」（exact=False），可见时再精确升级
+        # - _heights 是行高的 Fenwick 树：点更新 / 前缀和 / 按偏移定位均 O(log N)
+        # - _flat 是行首字符的扁平偏移前缀和（选择/复制用）
+        self._metrics: List[_LineMetrics] = []
+        self._heights = _HeightIndex()
+        self._flat: List[int] = [0]
+        self._metrics_width: Optional[float] = None
+        self._metrics_spacing: Optional[float] = None
+        self._font_calibration: Dict[Tuple[int, int], Tuple[float, float, float]] = {}
+
         self._renderer_cache: Any = None
 
         self.scrollbar = None
@@ -192,6 +474,7 @@ class Console(Component):
                 on_scroll=self._on_scrollbar_scroll,
             )
             self.add_child(self.scrollbar)
+            self._sync_scrollbar_colors()
 
         self.on(EventType.MOUSE_WHEEL, self._on_mouse_wheel)
         if self.selectable:
@@ -230,10 +513,35 @@ class Console(Component):
 
     @property
     def effective_bg_color(self) -> Color:
-        """最终生效的背景色（用户值优先于主题 bg_code 终端底色）。"""
+        """最终生效的背景色（用户值优先，默认跟随主题容器底色）。
+
+        默认与浏览器控制台一致：亮色主题白底、暗色主题深底，不再固定用
+        ``bg_code`` 深色终端底——日志是页面主角，跟随页面底色更统一。
+        """
         if self.bg_color is not None:
             return self.bg_color
-        return theme_manager.current_theme.bg_code
+        return theme_manager.current_theme.bg_container
+
+    @property
+    def effective_border_color(self) -> Color:
+        """最终生效的边框色（用户值优先，默认主题边框色 ``theme.border``）。"""
+        if self.border_color is not None:
+            return self.border_color
+        return theme_manager.current_theme.border
+
+    @property
+    def effective_border_width(self) -> float:
+        """最终生效的边框宽度（用户值优先，默认 1px；0 表示不画边框）。"""
+        if self.border_width is None:
+            return 1.0
+        return max(0.0, float(self.border_width))
+
+    @property
+    def effective_border_radius(self) -> float:
+        """最终生效的圆角半径（用户值优先，默认主题圆角 ``theme.border_radius``）。"""
+        if self.border_radius is not None:
+            return max(0.0, float(self.border_radius))
+        return float(theme_manager.current_theme.border_radius)
 
     def write(
         self,
@@ -268,6 +576,7 @@ class Console(Component):
             removed_count = len(self._lines) - self.max_lines
             self._lines = self._lines[removed_count:]
         if removed_count > 0:
+            self._trim_metrics(removed_count)
             self._selection_clear()
         self.request_layout()
 
@@ -307,8 +616,17 @@ class Console(Component):
             removed_count = len(self._lines) - self.max_lines
             self._lines = self._lines[removed_count:]
         if removed_count > 0:
+            self._trim_metrics(removed_count)
             self._selection_clear()
         self.request_layout()
+
+    def _trim_metrics(self, count: int) -> None:
+        """丢弃头部 ``count`` 行的度量缓存（与 ``_lines`` 裁剪保持同步）。"""
+        if not self._metrics:
+            return
+        del self._metrics[:count]
+        del self._flat[:count]
+        self._heights.rebuild([metric.height for metric in self._metrics])
 
     def clear(self):
         """清空所有内容"""
@@ -320,6 +638,12 @@ class Console(Component):
         self._user_scrolled = False
         self.selection_start = -1
         self.selection_end = -1
+        self._metrics.clear()
+        self._heights = _HeightIndex()
+        self._flat = [0]
+        self._font_calibration.clear()
+        self._layout_lines.clear()
+        self._line_flat_offsets.clear()
         self.request_layout()
 
     def scroll_to_bottom(self):
@@ -330,6 +654,53 @@ class Console(Component):
         self._update_scrollbar()
         self._build_layout_lines()
         self.request_repaint()
+
+    #: ``_lines`` 是用户日志数据而非排版缓存：Window 的主题/DPI remeasure 清理
+    #: 不得清空（历史 bug：切主题后控制台内容消失）。
+    _lines_are_measure_cache = False
+
+    def _on_measure_cache_cleared(self) -> None:
+        """主题 / DPI / 缩放变化：丢弃折行度量缓存，下一帧按新度量重建。"""
+        self._metrics.clear()
+        self._heights = _HeightIndex()
+        self._flat = [0]
+        self._font_calibration.clear()
+        self._layout_lines.clear()
+        self._line_flat_offsets.clear()
+        self.request_layout()
+
+    def on_mount(self):
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        self._sync_scrollbar_colors()
+        self.request_repaint()
+
+    def _sync_scrollbar_colors(self) -> None:
+        """滚动条滑块取 Console 表面配色的 AntD token（暗底用暗色算法 fill 家族）。"""
+        if self.scrollbar is None:
+            return
+        colors = console_colors(theme_manager.current_theme, dark_surface=self._is_dark_surface())
+        if self.scrollbar.thumb_color != colors.scrollbar:
+            self.scrollbar.thumb_color = colors.scrollbar
+        if self.scrollbar.thumb_hover_color != colors.scrollbar_hover:
+            self.scrollbar.thumb_hover_color = colors.scrollbar_hover
+
+    def _is_dark_surface(self) -> bool:
+        """当前终端底色是否为深色（决定用暗色 token 还是页面级 token）。"""
+        bg = self.effective_bg_color
+        return (0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b) / 255.0 <= 0.5
+
+    def _code_foreground(self) -> Color:
+        """终端底色上的默认前景色（AntD ``colorTextLightSolid`` / ``colorText``）。"""
+        return console_colors(
+            theme_manager.current_theme, dark_surface=self._is_dark_surface()
+        ).text
 
     def _get_renderer(self):
         if self._renderer_cache:
@@ -361,8 +732,9 @@ class Console(Component):
             at_bottom = self.scroll_offset >= self.max_scroll
             self._user_scrolled = not at_bottom
             self._auto_scroll = at_bottom
-            self._update_scrollbar()
+            # 先重排（可见行升级可能改变内容总高），再同步滚动条
             self._build_layout_lines()
+            self._update_scrollbar()
             self.request_repaint()
             event.stop_propagation()
 
@@ -385,40 +757,47 @@ class Console(Component):
         return "\n".join(line.display_text for line in self._lines)
 
     def _get_flat_offset(self, line_index: int, char_in_line: int) -> int:
-        return self._line_flat_offsets[line_index] + char_in_line
+        return self._flat[line_index] - self._flat[0] + char_in_line
 
     def _get_char_index_from_xy(self, x: float, y: float) -> int:
+        """局部坐标 → 扁平字符索引（O(log N) 定位行，只测命中行的前缀宽度）。"""
         renderer = self._get_renderer()
-        if not renderer or not self._layout_lines:
+        if not renderer or not self._metrics or y < 0:
             return 0
 
-        if y < 0:
-            return 0
+        content_y = y + self.scroll_offset
+        if content_y >= self._heights.total:
+            # 落在最后一行下方：旧实现返回全文末尾（扁平偏移 - 末尾换行）
+            return self._flat[-1] - self._flat[0] - 1
 
-        for wl in self._layout_lines:
-            line_screen_y = wl.y - self.padding_y
-            if line_screen_y <= y < line_screen_y + wl.height + self.line_spacing:
-                if x <= 0:
-                    return self._get_flat_offset(wl.line_index, wl.char_start)
+        index = self._index_at_content_y(content_y)
+        metric = self._metrics[index]
+        if not metric.exact or not metric.segments:
+            metric = self._upgrade_metric(renderer, index)
+        step = metric.line_h + self.line_spacing
+        rel = content_y - self._heights.prefix(index)
+        seg_index = int(rel // step) if step > 0 else 0
+        seg_index = min(max(seg_index, 0), len(metric.segments) - 1)
 
-                text = wl.segment_text
-                font = wl.line.effective_font
-                for i in range(len(text) + 1):
-                    prefix = text[:i]
-                    prefix_w = renderer.measure_text(prefix, font)[0] if prefix else 0
-                    if i < len(text):
-                        next_prefix = text[: i + 1]
-                        next_w = renderer.measure_text(next_prefix, font)[0]
-                    else:
-                        next_w = prefix_w + 10
-                    mid = (prefix_w + next_w) / 2
-                    if x < mid:
-                        return self._get_flat_offset(wl.line_index, wl.char_start + i)
-                    if x <= next_w:
-                        return self._get_flat_offset(wl.line_index, wl.char_start + i + 1)
-                return self._get_flat_offset(wl.line_index, wl.char_end)
+        flat_base = self._flat[index] - self._flat[0] + metric.starts[seg_index]
+        if x <= 0:
+            return flat_base
 
-        return len(self._get_flat_text())
+        text = metric.segments[seg_index]
+        font = self._lines[index].effective_font
+        for i in range(len(text) + 1):
+            prefix = text[:i]
+            prefix_w = renderer.measure_text(prefix, font)[0] if prefix else 0
+            if i < len(text):
+                next_w = renderer.measure_text(text[: i + 1], font)[0]
+            else:
+                next_w = prefix_w + 10
+            mid = (prefix_w + next_w) / 2
+            if x < mid:
+                return flat_base + i
+            if x <= next_w:
+                return flat_base + i + 1
+        return flat_base + len(text)
 
     def _on_mouse_down(self, event):
         if not self.selectable:
@@ -577,7 +956,12 @@ class Console(Component):
         self.width = width
         self.height = height
 
-        self._content_height = self._calculate_content_height()
+        # 终端底色可能被实例 bg_color 覆盖，滚动条对比色随之刷新
+        self._sync_scrollbar_colors()
+
+        # 度量缓存随宽度/行距签名失效；稳态只补算新行（O(1) 摊销）
+        self._ensure_metrics()
+        self._content_height = self._cached_content_height()
 
         viewport_h = height - self.padding_y * 2
         self.max_scroll = max(0.0, self._content_height - viewport_h)
@@ -591,7 +975,16 @@ class Console(Component):
         else:
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
-        self._build_layout_lines()
+        # 物化可见行：会把可见的估算行升级为精确度量，高度可能变化，
+        # 因此再刷新一次滚动几何（自动跟随则重新贴底）。
+        self._materialize_visible(viewport_h)
+        self._content_height = self._cached_content_height()
+        self.max_scroll = max(0.0, self._content_height - viewport_h)
+        if self._auto_scroll:
+            self.scroll_offset = self.max_scroll
+        else:
+            self.scroll_offset = max(0.0, min(self.scroll_offset, self.max_scroll))
+        self._materialize_visible(viewport_h)
 
         if self.scrollbar:
             self.scrollbar.update_scroll_state(
@@ -663,67 +1056,230 @@ class Console(Component):
 
         return all_lines if all_lines else [text]
 
+    # ==================== 度量缓存（虚拟化核心） ====================
+
+    #: 首帧直接精确建表的行数上限；超过则只做估算，可见时再精确升级
+    _EXACT_BUILD_LIMIT = 256
+
+    def _cached_content_height(self) -> float:
+        """内容总高（行高 Fenwick 树的全量和，O(1)）。"""
+        return self._heights.total
+
     def _calculate_content_height(self) -> float:
+        """兼容入口：确保度量缓存后返回 O(1) 的内容总高。"""
+        self._ensure_metrics()
+        return self._cached_content_height()
+
+    def _ensure_metrics(self) -> None:
+        """补齐度量缓存。
+
+        - 宽度 / 行距签名变化（含首次布局、resize、padding 变更）→ 全量重建一次；
+        - 否则只为新追加的行补算（追加 = O(1) 摊销，不再重排历史行）；
+        - 行数超过 ``_EXACT_BUILD_LIMIT`` 时只建「估算高度」，可见时再精确升级。
+        """
         renderer = self._get_renderer()
-        if not renderer or not self._lines:
-            return 0.0
-
-        total = 0.0
-        max_w = self._get_content_width()
-        if max_w <= 0:
-            max_w = 200
-
-        for line in self._lines:
-            font = line.effective_font
-            text = line.display_text if line.display_text else " "
-            wrapped = self._wrap_text(renderer, text, font, max_w)
-            _, line_h = renderer.measure_text("A", font)
-            total += (line_h + self.line_spacing) * len(wrapped)
-        return total
-
-    def _build_layout_lines(self):
-        renderer = self._get_renderer()
-        self._layout_lines.clear()
-        self._line_flat_offsets.clear()
-        if not renderer:
+        if renderer is None or self.width <= 0:
             return
 
-        max_w = self._get_content_width()
-        if max_w <= 0:
-            max_w = 200
+        width = self._get_content_width()
+        spacing = float(self.line_spacing)
+        if (
+            self._metrics_width is None
+            or abs(self._metrics_width - width) >= 0.5
+            or self._metrics_spacing != spacing
+            or len(self._metrics) > len(self._lines)
+        ):
+            self._rebuild_metrics(renderer, width, spacing)
+            return
 
-        y = self.padding_y - self.scroll_offset
-        flat_offset = 0
+        missing = self._lines[len(self._metrics) :]
+        if missing:
+            self._append_metrics(renderer, missing, width, spacing)
 
-        for line_idx, line in enumerate(self._lines):
-            self._line_flat_offsets.append(flat_offset)
+    def _rebuild_metrics(self, renderer, width: float, spacing: float) -> None:
+        self._metrics.clear()
+        self._heights = _HeightIndex()
+        self._flat = [0]
+        self._metrics_width = width
+        self._metrics_spacing = spacing
+        self._font_calibration.clear()
+        if self._lines:
+            self._append_metrics(renderer, self._lines, width, spacing)
 
-            text = line.display_text if line.display_text else " "
-            font = line.effective_font
-            wrapped = self._wrap_text(renderer, text, font, max_w)
-            _, line_h = renderer.measure_text("A", font)
+    def _append_metrics(self, renderer, lines: List[ConsoleLine], width: float, spacing: float) -> None:
+        """批量建表：总量小走精确测量，超量走估算（可见时精确升级）。
 
-            char_pos = 0
-            for seg_text in wrapped:
-                seg_len = len(seg_text)
-                wl = _WrappedLine(
-                    line=line,
-                    line_index=line_idx,
-                    segment_text=seg_text,
-                    char_start=char_pos,
-                    char_end=char_pos + seg_len,
-                    x=self.padding_x,
-                    y=y,
-                    height=line_h,
+        批量路径先把顶点数攒成列表，最后一次 ``_HeightIndex.extend`` 构建
+        （O(N)），避免每行一次 Fenwick 追加的 Python 循环开销。
+        """
+        exact = len(self._metrics) + len(lines) <= self._EXACT_BUILD_LIMIT
+        metrics: List[_LineMetrics] = []
+        heights: List[float] = []
+        flats: List[int] = []
+        flat = self._flat[-1] if self._flat else 0
+        for line in lines:
+            if exact:
+                metric = self._build_exact_metric(renderer, line, width, spacing)
+            else:
+                metric = self._build_estimated_metric(renderer, line, width, spacing)
+            metrics.append(metric)
+            heights.append(metric.height)
+            flat += len(line.display_text) + 1
+            flats.append(flat)
+        self._metrics.extend(metrics)
+        self._flat.extend(flats)
+        self._heights.extend(heights)
+
+    def _build_exact_metric(
+        self, renderer, line: ConsoleLine, width: float, spacing: float
+    ) -> _LineMetrics:
+        font = line.effective_font
+        text = line.display_text if line.display_text else " "
+        segments = self._wrap_line(renderer, text, font, width)
+        _, line_h = renderer.measure_text("A", font)
+        line_h = float(line_h)
+
+        # char_start 的推导必须与旧实现逐字一致（换行丢弃的分隔空格不计入）
+        starts: List[int] = []
+        char_pos = 0
+        for seg_text in segments:
+            starts.append(char_pos)
+            char_pos += len(seg_text)
+            if char_pos < len(text) and text[char_pos] == "\n":
+                char_pos += 1
+
+        return _LineMetrics(segments, starts, line_h, (line_h + spacing) * len(segments))
+
+    def _build_estimated_metric(
+        self, renderer, line: ConsoleLine, width: float, spacing: float
+    ) -> _LineMetrics:
+        # 估算路径不实例化 Font（超大量行时 Font 构造本身也是成本）
+        size = line.effective_font_size
+        weight = 700 if line.bold else 400
+        ascii_width, wide_width, line_h = self._calibrate(renderer, size, weight)
+        text = line.display_text if line.display_text else " "
+        segments = _estimate_segment_count(text, ascii_width, wide_width, width)
+        return _LineMetrics([], [], line_h, (line_h + spacing) * segments, exact=False)
+
+    def _calibrate(self, renderer, size: int, weight: int) -> Tuple[float, float, float]:
+        """估算用的字符宽度标定：ASCII 平均宽 / 全角宽 / 行高（每种字体只测 3 次）。"""
+        key = (size, weight)
+        cached = self._font_calibration.get(key)
+        if cached is not None:
+            return cached
+        font = Font(size=size, weight=weight)
+        ascii_width = renderer.measure_text("abcdefghijklmnopqrstuvwxyz0123456789", font)[0] / 36.0
+        wide_width = renderer.measure_text("中文测试", font)[0] / 4.0
+        line_h = float(renderer.measure_text("A", font)[1])
+        calibration = (
+            max(1.0, ascii_width),
+            max(1.0, wide_width),
+            max(1.0, line_h),
+        )
+        self._font_calibration[key] = calibration
+        return calibration
+
+    def _upgrade_metric(self, renderer, index: int) -> _LineMetrics:
+        """把第 ``index`` 行的估算度量替换为精确度量（O(log N) 更新前缀和）。"""
+        line = self._lines[index]
+        metric = self._build_exact_metric(
+            renderer, line, self._get_content_width(), float(self.line_spacing)
+        )
+        self._metrics[index] = metric
+        self._heights.update(index, metric.height)
+        return metric
+
+    def _wrap_line(self, renderer, text: str, font: Font, width: float) -> List[str]:
+        """单行折行：优先用一次 measure_text_cumulative（比逐 token 快 2–4 倍）。
+
+        折行结果与 ``_wrap_text`` 逐段一致；上下文不支持累积宽度时回退旧实现。
+        """
+        measure_cumulative = getattr(renderer, "measure_text_cumulative", None)
+        if measure_cumulative is None:
+            measure_cumulative = getattr(
+                getattr(renderer, "_measure_context", None), "measure_text_cumulative", None
+            )
+        if measure_cumulative is not None:
+            cumulative = measure_cumulative(text, font)
+            if len(cumulative) >= len(text) + 1:
+                return _wrap_by_cumulative(text, cumulative, width)
+        return self._wrap_text(renderer, text, font, width)
+
+    def _index_at_content_y(self, y: float) -> int:
+        """内容坐标 Y → 行索引（Fenwick 树下探，O(log N)）。"""
+        return self._heights.index_at(y)
+
+    def _visible_range(self, viewport_h: float) -> Tuple[int, int]:
+        count = len(self._metrics)
+        if count == 0:
+            return (0, -1)
+        first = max(0, self._index_at_content_y(self.scroll_offset) - 1)
+        last = min(count - 1, self._index_at_content_y(self.scroll_offset + viewport_h) + 1)
+        return (first, last)
+
+    def _materialize_visible(self, viewport_h: float) -> None:
+        """只物化可见行（±1 行 overscan），并把可见的估算行升级为精确度量。
+
+        升级只发生在可见区：视口上方（锚点之上）的行高度变化会把视图顶下去，
+        因此按「锚点之上高度变化量」补偿 ``scroll_offset``，保证滚动不跳。
+        """
+        self._layout_lines.clear()
+        self._line_flat_offsets.clear()
+        count = len(self._metrics)
+        if count == 0:
+            return
+
+        viewport_h = max(1.0, viewport_h)
+        first, last = self._visible_range(viewport_h)
+        renderer = self._get_renderer()
+        if renderer is not None and self.width > 0:
+            anchor = self._index_at_content_y(self.scroll_offset)
+            shift = 0.0
+            for index in range(first, last + 1):
+                metric = self._metrics[index]
+                if metric.exact:
+                    continue
+                old_height = metric.height
+                exact = self._upgrade_metric(renderer, index)
+                if index < anchor:
+                    # 视口上方的行变高/变矮：补偿滚动偏移，避免视图跳动
+                    shift += exact.height - old_height
+            if shift:
+                self.scroll_offset = max(0.0, self.scroll_offset + shift)
+            first, last = self._visible_range(viewport_h)
+
+        for index in range(first, last + 1):
+            metric = self._metrics[index]
+            line = self._lines[index]
+            y = self.padding_y + self._heights.prefix(index) - self.scroll_offset
+            for seg_index, seg_text in enumerate(metric.segments):
+                self._layout_lines.append(
+                    _WrappedLine(
+                        line=line,
+                        line_index=index,
+                        segment_text=seg_text,
+                        char_start=metric.starts[seg_index],
+                        char_end=metric.starts[seg_index] + len(seg_text),
+                        x=self.padding_x,
+                        y=y + seg_index * (metric.line_h + self.line_spacing),
+                        height=metric.line_h,
+                    )
                 )
-                self._layout_lines.append(wl)
-                y += line_h + self.line_spacing
+            self._line_flat_offsets.append(self._flat[index] - self._flat[0])
 
-                char_pos += seg_len
-                if char_pos < len(text) and text[char_pos] == "\n":
-                    char_pos += 1
-
-            flat_offset += len(line.display_text) + 1
+    def _build_layout_lines(self):
+        """重排入口（滚动/滚动条路径）：只重建可见区，不重算历史行折行。"""
+        self._ensure_metrics()
+        viewport_h = self.height - self.padding_y * 2
+        self._materialize_visible(viewport_h)
+        # 可见行从估算升级为精确度量后内容总高会变，需要刷新滚动几何
+        self._content_height = self._cached_content_height()
+        self.max_scroll = max(0.0, self._content_height - viewport_h)
+        if self._auto_scroll:
+            self.scroll_offset = self.max_scroll
+        else:
+            self.scroll_offset = max(0.0, min(self.scroll_offset, self.max_scroll))
+        self._materialize_visible(viewport_h)
 
     def render(self, context: IGraphicsContext):
         self._renderer_cache = context
@@ -733,6 +1289,7 @@ class Console(Component):
         sb_width = self.scrollbar.fixed_size if self.scrollbar else 0
 
         content_w = viewport_w - sb_width
+        radius = self.effective_border_radius
 
         # 绘制背景（覆盖全宽，包括滚动条区域）。圆角为 0 时也必须有背景，
         # 否则默认控制台没有终端底色、只有文字浮在父容器上。
@@ -741,7 +1298,7 @@ class Console(Component):
             bg_rect,
             fill_color=self.effective_bg_color,
             border_color=None,
-            radius=self.border_radius,
+            radius=radius,
         )
 
         context.save_clip()
@@ -753,6 +1310,7 @@ class Console(Component):
         if self.has_selection() and self.selectable:
             self._render_selection(context)
 
+        default_color = self._code_foreground()
         for wl in self._layout_lines:
             # 视口外行不绘制：大缓冲时避免逐行 draw_text 造成整帧卡顿
             if wl.y + wl.height < 0 or wl.y > viewport_h:
@@ -761,8 +1319,11 @@ class Console(Component):
             if not text:
                 continue
             font = wl.line.effective_font
-            # effective_color 现在直接返回 Color 实例
-            color_obj = wl.line.effective_color
+            # 未指定颜色 / type=DEFAULT 的行用终端前景色（主题 text 面向页面底色）
+            if wl.line.color is None and wl.line.type in (None, ConsoleType.DEFAULT):
+                color_obj = default_color
+            else:
+                color_obj = wl.line.effective_color
             text_rect = Rect(wl.x, wl.y, content_w - wl.x, wl.height)
             context.draw_text(text, text_rect, font, color_obj)
 
@@ -770,6 +1331,17 @@ class Console(Component):
 
         if self.scrollbar and self.scrollbar.visible:
             self.scrollbar.paint(context)
+
+        # 边框最后绘制：内容 / 滚动条都不得盖住边框，否则圆角处会“断线”。
+        border_width = self.effective_border_width
+        if border_width > 0:
+            context.draw_rectangle(
+                bg_rect,
+                fill_color=None,
+                border_color=self.effective_border_color,
+                border_width=border_width,
+                radius=radius,
+            )
 
     def _render_selection(self, context: IGraphicsContext):
         flat_text = self._get_flat_text()

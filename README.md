@@ -466,8 +466,10 @@ theme.border_radius     # 默认圆角
 # 控件高度三档
 theme.height_large      # 40px
 
-# 代码/终端表面（Console 等消费，两个主题下均为深色）
+# 代码/终端表面（代码块等显式使用，两个主题下均为深色）
 theme.bg_code
+# Console 默认底色改为跟随 bg_container（亮色白底 / 暗色深底），
+# 边框 / 圆角默认 theme.border + 1px / theme.border_radius
 ```
 
 > 组件专属尺寸（Tag 高度、Switch 宽高、Modal 宽度等）不再平铺在 `Theme` 上，

@@ -18,6 +18,7 @@ from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputType, InputVariant, ValidateStatus
+from ..layouts.scrollbar import compute_thumb_extent
 from .input_history import InputHistory
 from .input_ime import InputImeController
 
@@ -2160,7 +2161,9 @@ class Input(Component):
         if max_scroll_y <= 0:
             return
 
-        thumb_height = max(self._scrollbar.min_thumb_size, int(visible_height * visible_height / content_height))
+        thumb_height = compute_thumb_extent(
+            visible_height, self._scrollbar.min_thumb_size, visible_height, content_height
+        )
         track_height = visible_height
 
         sb_y = self.effective_padding_y
@@ -2204,7 +2207,9 @@ class Input(Component):
         if max_scroll_y <= 0:
             return
 
-        thumb_height = max(self._scrollbar.min_thumb_size, int(visible_height * visible_height / content_height))
+        thumb_height = compute_thumb_extent(
+            visible_height, self._scrollbar.min_thumb_size, visible_height, content_height
+        )
         track_height = visible_height
         available_track = track_height - thumb_height
 

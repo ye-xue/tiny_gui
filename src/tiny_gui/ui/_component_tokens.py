@@ -18,7 +18,7 @@ from enum import Enum
 from typing import Any, Dict, Optional, Type, TypeVar
 
 from ..core import Color
-from ..theme import Theme
+from ..theme import Theme, generate_neutral_palette
 from ._component_overrides import ensure_component_overrides_valid
 from ._semantic_colors import make_variants, type_token
 from .enums import ComponentType
@@ -492,6 +492,41 @@ def surface_colors(theme: Theme, role: str = "primary") -> SurfaceColors:
     )
 
 
+@dataclass(frozen=True)
+class ConsoleColors:
+    """Console（终端表面）颜色：默认文字 + 滚动条常态 / 悬停。"""
+
+    text: Color
+    scrollbar: Color
+    scrollbar_hover: Color
+
+
+# AntD darkAlgorithm 的中性色板（fill 家族与主题无关，只依赖文字基色）。
+# Console 的 bg_code 在两个主题下都是深色实心表面，暗色算法的 fill 才是
+# 「深底上的通用填充」，页面级的 fill_secondary（亮色主题下是黑色 6%）在其上不可见。
+_DARK_SURFACE_NEUTRAL = generate_neutral_palette("#000000", "#FFFFFF", is_dark=True)
+
+
+def console_colors(theme: Theme, *, dark_surface: bool = True) -> ConsoleColors:
+    """解析 Console 配色（AntD token 语义）。
+
+    ``bg_code`` 在两个主题下都是深色实心表面，按 AntD「暗色实心底」取值：
+    - 文字：``colorTextLightSolid``（``theme.text_light_solid``）；
+    - 滚动条：darkAlgorithm 的 ``colorFillSecondary``(12%) / ``colorFill``(18%)，
+      即暗色主题下滑块的常态 / 悬停色。
+
+    底色被实例覆盖成浅色时（``dark_surface=False``）回落到页面级
+    ``colorText`` / ``colorFillSecondary`` / ``colorFill``。
+    """
+    if dark_surface:
+        return ConsoleColors(
+            text=theme.text_light_solid,
+            scrollbar=_DARK_SURFACE_NEUTRAL["fill_secondary"],
+            scrollbar_hover=_DARK_SURFACE_NEUTRAL["fill"],
+        )
+    return ConsoleColors(text=theme.text, scrollbar=theme.fill_secondary, scrollbar_hover=theme.fill)
+
+
 __all__ = [
     "StateColors",
     "ButtonColors",
@@ -499,11 +534,13 @@ __all__ = [
     "AlertColors",
     "ResultColors",
     "SurfaceColors",
+    "ConsoleColors",
     "COLOR_SCHEMAS",
     "button_colors",
     "tag_colors",
     "tag_close_hover_bg",
     "alert_colors",
     "result_colors",
+    "console_colors",
     "surface_colors",
 ]

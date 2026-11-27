@@ -2,21 +2,25 @@
 # -*- coding: utf-8 -*-
 """
 Console 控制台组件完整功能演示
-展示不同格式文字写入、选择复制、滚动条、自动滚动等效果
+展示不同格式文字写入、选择复制、滚动条、自动滚动等效果，
+并演示超大数据量写入（1 万 / 10 万行，虚拟化后不卡）。
 """
 
+import time
+
 from tiny_gui.core import Color
-from tiny_gui.ui import Button, Column, Console, Container, Divider, Row, SizedBox, Text, Window
-from tiny_gui.ui.enums import ScrollbarMode
+from tiny_gui.ui import Button, Column, Console, ConsoleLine, Container, Divider, Row, SizedBox, Text, Window
+from tiny_gui.ui.enums import ConsoleType, ScrollbarMode
 
 
 def create_demo_window():
+    # max_lines=None：不裁剪缓冲，用于演示虚拟化后 10 万行仍可流式追加 / 滚动
+    # 不覆盖 bg_color / border / border_radius：与浏览器控制台一致，底色跟随主题容器
+    # 底色，边框与圆角默认取主题 token（theme.border / theme.border_radius）。
     console = Console(
-        max_lines=500,
+        max_lines=None,
         selectable=True,
         scrollbar_mode=ScrollbarMode.THUMB_ONLY,
-        bg_color=Color.from_hex("#1E1E1E"),
-        border_radius=4,
     )
 
     auto_writing_state = {"running": False, "timer_id": None, "count": 0}
@@ -89,9 +93,65 @@ def create_demo_window():
 
     def clear_console():
         console.clear()
+        status_text.text = ""
 
     def scroll_to_end():
         console.scroll_to_bottom()
+
+    # ── 超大数据量：批量生成日志行（虚拟化后首屏只物化可见区） ──
+    stress_types = (ConsoleType.INFO, ConsoleType.WARNING, ConsoleType.DANGER, ConsoleType.DEFAULT)
+    stress_levels = ("INFO", "WARN", "ERROR", "DEBUG")
+
+    def make_lines(count, start=0):
+        lines = []
+        for i in range(start, start + count):
+            sec = i % 60
+            level = stress_levels[i % 4]
+            req = i * 2654435761 % 0xFFFFFFFF
+            ms = (i % 900) / 10.0
+            kind = i % 3
+            if kind == 0:
+                text = "[12:00:%02d] %s req=%08x GET /api/v1/users/%d 200 %.1fms" % (sec, level, req, i, ms)
+            elif kind == 1:
+                text = "[12:00:%02d] %s 连接远端服务失败 err=0x%04x 已重试 %d 次，等待 %.1f 秒后继续" % (
+                    sec,
+                    level,
+                    req,
+                    i % 5,
+                    ms,
+                )
+            else:
+                text = "[12:00:%02d] %s worker-%d job=import:batch:%d 推送数据到下游节点完成，耗时 %.1fms" % (
+                    sec,
+                    level,
+                    i,
+                    i,
+                    ms,
+                )
+            lines.append(ConsoleLine(text=text, type=stress_types[i % 4]))
+        return lines
+
+    def stress_write(count):
+        console.clear()
+        start = time.perf_counter()
+        console.write_lines(make_lines(count))
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        console.scroll_to_bottom()
+        status_text.text = "已生成 {:,} 行，用时 {:.0f} ms（缓冲 {:,} 行，首屏只渲染可见区）".format(
+            count, elapsed_ms, len(console.lines)
+        )
+
+    def stress_append(count=10000):
+        start = len(console.lines)
+        begin = time.perf_counter()
+        console.write_lines(make_lines(count, start=start))
+        elapsed_ms = (time.perf_counter() - begin) * 1000
+        console.scroll_to_bottom()
+        status_text.text = "追加 {:,} 行，用时 {:.0f} ms（缓冲 {:,} 行）".format(
+            count, elapsed_ms, len(console.lines)
+        )
+
+    status_text = Text(text="", color="info", font_size=12)
 
     controls = Column(
         children=[
@@ -136,6 +196,24 @@ def create_demo_window():
                     Button(text="批量写入多条日志", type="primary", on_click=lambda e: write_mixed_batch()),
                 ]
             ),
+            SizedBox(height=15),
+            Divider(),
+            SizedBox(height=12),
+            Text(text="超大数据量（虚拟化：首屏只渲染可见区，滚动不随行数退化）", font_size=14, strong=True),
+            SizedBox(height=8),
+            Row(
+                children=[
+                    Button(color='info', variant='solid', text="写入 1 万条", on_click=lambda e: stress_write(10000)),
+                    SizedBox(width=8),
+                    Button(color='warning', variant='solid', text="写入 10 万条", on_click=lambda e: stress_write(100000)),
+                    SizedBox(width=8),
+                    Button(color='success', variant='solid', text="继续追加 1 万条", on_click=lambda e: stress_append(10000)),
+                    SizedBox(width=20),
+                    Button(text="清空", on_click=lambda e: clear_console()),
+                ]
+            ),
+            SizedBox(height=6),
+            status_text,
         ],
         spacing=0,
     )
@@ -150,7 +228,7 @@ def create_demo_window():
                 height=400,
             ),
             SizedBox(height=10),
-            Text(text="提示：INFO 与 PRIMARY 同色（AntD 默认 colorInfo = colorPrimary）| 鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪", color="info", font_size=12),
+            Text(text="提示：INFO 与 PRIMARY 同色（AntD 默认 colorInfo = colorPrimary）| 鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪 | 写入 10 万行后仍可流畅滚动", color="info", font_size=12),
         ],
         spacing=0,
         padding=20,
@@ -159,7 +237,7 @@ def create_demo_window():
     window = Window(
         title="Console 控制台组件演示",
         width=820,
-        height=680,
+        height=900,
         children=[
             content,
         ],
@@ -178,6 +256,7 @@ if __name__ == "__main__":
     print("  3. 不同格式写入 - 颜色/粗体/字体大小混排")
     print("  4. 文本选择 - 鼠标拖选 + Ctrl+C 复制")
     print("  5. 批量写入 - 一次性写入多条日志")
+    print("  6. 超大数据量 - 1 万 / 10 万行写入与追加，虚拟化后滚动不卡")
     print()
     print("=" * 70)
     print()

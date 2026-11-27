@@ -297,6 +297,8 @@ class Theme:
 
         self.white = Color.from_hex("#FFFFFF")
         self.black = Color.from_hex("#000000")
+        # AntD colorTextLightSolid：实心暗色表面（tooltip / 终端 / 代码块）上的文字色
+        self.text_light_solid = self.white
 
         # 文本/区间选区强调色：半透明 primary，兼容亮/暗两套底色的文字可读性
         self.text_selection_bg = self.primary.with_alpha(60)

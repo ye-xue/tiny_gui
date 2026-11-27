@@ -453,3 +453,49 @@ class TestContainerHiddenChild:
         pw, ph = c.get_preferred_size()
         assert pw == 60
         assert ph == 40
+
+
+class TestContainerBorder:
+    """边框绘制：必须在子组件之后画，否则会被子组件背景覆盖（圆角处断线）。"""
+
+    def test_child_bounds_unaffected_by_border(self):
+        child = _FixedChild(100, 50)
+        c = Container(width=120, height=80, border_width=2, child=child)
+        c.layout(BoxConstraints(0, 500, 0, 500))
+
+        assert (c.width, c.height) == (120, 80)
+        # border 不占据布局（装饰层语义）：子组件仍从 (0,0) 填满内容盒
+        assert (child.offset_x, child.offset_y) == (0, 0)
+        assert (child.width, child.height) == (120, 80)
+
+    def test_border_drawn_after_child(self):
+        from tiny_gui.core import Color, Rect
+        from tiny_gui.platform.headless import HeadlessGraphicsContext
+
+        class _PaintingChild(Component):
+            def layout(self, constraints):
+                self.width = 50
+                self.height = 30
+                return (50, 30)
+
+            def render(self, context):
+                context.draw_rectangle(Rect(0, 0, 10, 10), fill_color=Color.from_hex("#00FF00"))
+
+        border_color = Color.from_hex("#FF0000")
+        child = _PaintingChild()
+        c = Container(width=100, height=60, border_width=1, border_color=border_color, child=child)
+        c.layout(BoxConstraints(0, 500, 0, 500))
+        ctx = HeadlessGraphicsContext()
+        c.paint(ctx)
+
+        child_index = next(
+            i
+            for i, call in enumerate(ctx.calls)
+            if call["method"] == "draw_rectangle" and call["fill"] == Color.from_hex("#00FF00")
+        )
+        border_index = next(
+            i
+            for i, call in enumerate(ctx.calls)
+            if call["method"] == "draw_rectangle" and call["border"] == border_color
+        )
+        assert child_index < border_index, "边框必须在子组件之后绘制，否则会被子背景覆盖"

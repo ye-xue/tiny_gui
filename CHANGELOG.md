@@ -1,5 +1,73 @@
 # Changelog
 
+## Unreleased
+
+> Console 组件改为「按行缓存折行度量 + 行高 Fenwick 前缀和 + 二分可见区间 + 只物化可见行」：
+> 追加日志 / 滚动不再随缓冲行数退化（500 行追加帧 366ms → 1.5ms，1 万行仍 1.2ms）；
+> 首屏改为「估算高度 + 可见行精确升级」，10 万行中文日志首屏 0.6s（原 28s）。
+
+### 变更
+
+- **Console 虚拟化**：折行度量按行缓存（`_metrics`），行高/顶部偏移走 `_HeightIndex`
+  （Fenwick 树：点更新 / 前缀和 / 按偏移定位均 O(log N)，内容总高 O(1)），行首扁平
+  偏移走 `_flat`（选择/复制仍按扁平字符索引）。`write()` 只新增一行度量，`layout()`
+  只补算新行，滚动/重绘只重建可见行（±1 行 overscan）；仅当可用宽度或行距变化时
+  全量重算一次。拖选命中改为索引定位（O(log N)），不再逐行扫描。
+- **超大数据量首屏**：行数超过 `_EXACT_BUILD_LIMIT`（256）时只做「估算高度」
+  （字符宽标定 + 折行段数估算，不做文本测量），可见行进入视口时再升级为精确度量，
+  并按视口上方高度变化补偿 `scroll_offset`（滚动不跳）。小缓冲（≤256 行）仍走
+  精确建表，行为与之前一致。
+- 单行折行优先用一次 `measure_text_cumulative` + O(字符) 累加（上下文不支持累积
+  宽度时回退逐 token `measure_text`），折行结果与旧实现逐段一致；10k 行精确建表
+  成本由 ~1.14ms/行（逐 token，ASCII）降到 ~0.30ms/行。
+- 新增回归测试：折行快路径与逐 token 结果逐段一致、追加只测量新行、滚动不重排、
+  `max_lines` 裁剪与度量同步、内容总高等于前缀和、拖选命中映射、`_HeightIndex`
+  前缀和/定位/点更新、估算行可见即升级、锚点行高度变化不移动视口。
+- 示例：`examples/feedback/demo_console.py` 新增「超大数据量」区——写入 1 万 / 10 万行、
+  继续追加 1 万行，并显示生成耗时与当前缓冲行数；控制台改为不裁剪缓冲，用于演示
+  10 万行下仍可流畅滚动与选择复制。
+- **Console 自带边框**：新增 `border_color` / `border_width` 参数与
+  `effective_border_color` / `effective_border_width`：默认取主题 `border` token、
+  宽度 1px（`border_width=0` 关闭），边框在内容 / 滚动条之后绘制；
+  `border_radius` 改为默认 `None` → 主题 `border_radius`（显式值优先，0 = 直角），
+  背景与边框共用同一半径；示例不再单独设置底色 / 边框 / 圆角。
+
+### 修复
+
+- **Container 边框在子组件之前绘制**：边框改为在子组件之后绘制，避免被子组件背景
+  覆盖（圆角处表现为边线“断开”）；Container 布局尺寸语义不变（边框仍是装饰层）。
+  Console 自身边框同样在内容之后绘制。
+- **滚动条滑块最小长度**：新增轨道比例下限 `Scrollbar.MIN_THUMB_RATIO`（8%），
+  长度取「绝对下限 `min_thumb_size`(20) / 轨道 8% / 内容比例」三者最大值。
+  此前 400px 级轨道上、内容数十万行时滑块恒为 20px（不到轨道 5%），8px 宽时几乎
+  不可见；同时新增 `thumb_hover_color`（hover/拖拽色），Input 多行滚动条改用同一
+  `compute_thumb_extent()` 口径，视觉与命中区域保持一致。
+- **Console 配色改为跟随主题（浏览器控制台风格）**：默认底色由固定深色的 `bg_code`
+  改为 `bg_container`（亮色主题白底 / 暗色主题深底），默认文字与滚动条随底色走
+  `console_colors(theme, dark_surface=...)` resolver：亮底用
+  `text` / `fill_secondary` / `fill`（AntD `colorText` / `colorFillSecondary` /
+  `colorFill`），深底（暗色主题或实例覆盖深色 `bg_color`）用
+  `text_light_solid`（`colorTextLightSolid`）+ darkAlgorithm 的 fill 家族；
+  并监听主题切换刷新。日志级别色仍走既有语义 token
+  （`info` / `success` / `warning` / `error` / `primary`）。
+- **修复切主题丢日志**：`Window._clear_measure_caches()` 原先把任何组件的 `_lines`
+  当排版缓存清空，导致 Console 切换主题 / 改 DPI 后日志全部消失；现在 `_lines` 默认
+  仍按缓存处理，Console 用 `_lines_are_measure_cache = False` 标明它是用户数据，并新增
+  `_on_measure_cache_cleared()` 钩子只失效自身的折行度量缓存。
+
+### 性能（真实窗口 DComp，760×420，每 100ms 追加一条）
+
+| 场景 | 改造前 | P1（全精确） | 估算 + 可见升级 |
+|:---|---:|---:|---:|
+| 500 行追加一帧 | 366ms | 1.5ms | 1.5ms |
+| 10 000 行首屏 | — | 2.8s | **0.07s** |
+| 100 000 行首屏 | — | ~28s | **0.72s** |
+| 100 000 行追加一帧 | — | — | **1.2–1.4ms** |
+| 100 000 行滚轮一格 | — | — | **0.65ms** |
+
+估算精度（随机日志语料 400 行）：总高误差约 −3% / −1% / +1%（视口宽 280/480/740），
+可见行始终精确；滚动条总高与拇指位置会有几个百分点偏差，随滚动逐步收敛。
+
 ## 0.18.1 - 2026-11-27
 
 > 修复无边框窗口（`title_bar=False`）在系统任务栏不显示程序图标 / 任务栏条目缺失。

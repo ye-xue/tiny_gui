@@ -15,6 +15,28 @@ from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode, ScrollDirection
 from ._wheel import resolve_wheel_deltas
 
+#: 滑块长度下限（占轨道比例）。内容极多时若只依赖绝对下限（20px），
+#: 400px 级轨道上滑块只剩不到 5%，8px 宽时几乎看不见，故加比例下限。
+MIN_THUMB_RATIO = 0.08
+
+
+def compute_thumb_extent(
+    track_length: float,
+    min_thumb_size: float,
+    viewport_size: float,
+    content_size: float,
+) -> float:
+    """滑块长度：绝对下限、轨道比例下限、内容比例三者取大（并 clamp 到轨道）。
+
+    独立函数便于命中测试方（如 Input 自带滚动条）用局部几何值复用同一口径，
+    避免视觉位置与可点击区域不一致。
+    """
+    if content_size <= 0 or track_length <= 0:
+        return 0.0
+    minimum = max(float(min_thumb_size), float(track_length) * MIN_THUMB_RATIO)
+    extent = max(minimum, float(track_length) * (viewport_size / content_size))
+    return min(extent, float(track_length))
+
 
 class Scrollbar(Component):
     """滚动条组件
@@ -28,11 +50,15 @@ class Scrollbar(Component):
     _HOLD_RATIO = 0.6
     _FADE_DURATION = AUTO_HIDE_DELAY * (1 - _HOLD_RATIO)
 
+    #: 滑块长度下限（占轨道比例），见模块级 ``MIN_THUMB_RATIO``
+    MIN_THUMB_RATIO = MIN_THUMB_RATIO
+
     # ── 声明式属性（reactive_attr）──
     # mode 保留手写 property：setter 需复位 AUTO 淡出状态并启停自动隐藏 timer
     _mode: ScrollbarMode
-    # 组件级颜色覆盖（None = antd 默认 fill_secondary / fill_tertiary）
+    # 组件级颜色覆盖（None = antd 默认 fill_secondary / fill）
     thumb_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    thumb_hover_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     track_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     # 逻辑像素为浮点（AGENTS §2 / VT16）：默认值显式用 0.0，避免 reactive_attr
     # 被推断成 int 后拒绝 update_scroll_state 的 float 入参。
@@ -272,6 +298,12 @@ class Scrollbar(Component):
 
         return (self.width, self.height)
 
+    def thumb_extent(self, track_length: float) -> float:
+        """滑块沿滚动轴的长度（绝对下限 / 轨道比例下限 / 内容比例三者取大）。"""
+        return compute_thumb_extent(
+            track_length, self.min_thumb_size, self.viewport_size, self.content_size
+        )
+
     def _update_thumb_rect(self):
         if self.content_size <= 0 or self.max_scroll <= 0:
             self.thumb_rect = Rect(0, 0, 0, 0)
@@ -279,9 +311,7 @@ class Scrollbar(Component):
 
         if self.orientation == ScrollDirection.VERTICAL:
             track_height = self._track_length if self._track_length > 0 else self.height
-            thumb_height_ratio = self.viewport_size / self.content_size
-            thumb_height: float = max(self.min_thumb_size, int(track_height * thumb_height_ratio))
-            thumb_height = min(thumb_height, track_height)
+            thumb_height = self.thumb_extent(track_height)
 
             if self.max_scroll > 0:
                 scroll_ratio = self.scroll_offset / self.max_scroll
@@ -294,9 +324,7 @@ class Scrollbar(Component):
             self.thumb_rect = Rect(thumb_x, thumb_y, self.fixed_size, thumb_height)
         else:
             track_width = self._track_length if self._track_length > 0 else self.width
-            thumb_width_ratio = self.viewport_size / self.content_size
-            thumb_width: float = max(self.min_thumb_size, int(track_width * thumb_width_ratio))
-            thumb_width = min(thumb_width, track_width)
+            thumb_width = self.thumb_extent(track_width)
 
             if self.max_scroll > 0:
                 scroll_ratio = self.scroll_offset / self.max_scroll
@@ -310,12 +338,15 @@ class Scrollbar(Component):
 
     def _get_thumb_color(self) -> Color:
         # antd 语义：滑块 colorFillSecondary，hover/拖拽加深为 colorFill
+        if self.is_dragging or self.hovered:
+            if self.thumb_hover_color is not None:
+                return self.thumb_hover_color
+            if self.thumb_color is not None:
+                return self.thumb_color
+            return theme_manager.current_theme.fill
         if self.thumb_color is not None:
             return self.thumb_color
-        theme = theme_manager.current_theme
-        if self.is_dragging or self.hovered:
-            return theme.fill
-        return theme.fill_secondary
+        return theme_manager.current_theme.fill_secondary
 
     def _get_track_color(self) -> Color:
         if self.track_color is not None:

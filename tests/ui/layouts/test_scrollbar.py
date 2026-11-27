@@ -2,6 +2,9 @@
 
 from unittest.mock import MagicMock
 
+import pytest
+
+from tiny_gui.core import Color
 from tiny_gui.core.animation import AnimationFrame
 from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.platform.headless import HeadlessGraphicsContext
@@ -141,6 +144,48 @@ class TestScrollbar:
         sb.height = 300
         sb._update_thumb_rect()
         assert sb.thumb_rect.y > 0
+
+    def test_thumb_has_track_ratio_floor_for_huge_content(self):
+        """内容极多时滑块不能缩成一条线：长度下限 = 轨道 × MIN_THUMB_RATIO。"""
+        sb = Scrollbar(
+            content_size=100_000_000, viewport_size=400, max_scroll=99_999_600, scroll_offset=0
+        )
+        sb._track_length = 400
+        sb.height = 400
+        sb._update_thumb_rect()
+        assert sb.thumb_rect.height == pytest.approx(400 * Scrollbar.MIN_THUMB_RATIO)
+        assert sb.thumb_rect.height > sb.min_thumb_size
+
+    def test_thumb_absolute_floor_on_short_track(self):
+        """轨道很短时比例下限小于绝对下限，取 min_thumb_size。"""
+        sb = Scrollbar(content_size=100_000, viewport_size=100, max_scroll=99_900)
+        sb._track_length = 100
+        sb.height = 100
+        sb._update_thumb_rect()
+        assert sb.thumb_rect.height == pytest.approx(sb.min_thumb_size)
+
+    def test_thumb_extent_helper_matches_render(self):
+        from tiny_gui.ui.layouts.scrollbar import compute_thumb_extent
+
+        assert compute_thumb_extent(400, 20, 400, 10_000_000) == pytest.approx(32.0)
+        assert compute_thumb_extent(400, 20, 400, 800) == pytest.approx(200.0)
+        assert compute_thumb_extent(400, 20, 400, 0) == 0.0
+        assert compute_thumb_extent(0, 20, 400, 800) == 0.0
+
+    def test_thumb_hover_color_override(self):
+        sb = Scrollbar(content_size=200, viewport_size=100, max_scroll=100)
+        normal = theme_manager.current_theme.fill_secondary
+        hover = theme_manager.current_theme.fill
+        assert sb._get_thumb_color() == normal
+        sb.hovered = True
+        assert sb._get_thumb_color() == hover
+
+        sb.thumb_color = Color.from_hex("#FF0000")
+        sb.thumb_hover_color = Color.from_hex("#00FF00")
+        sb.hovered = False
+        assert sb._get_thumb_color() == Color.from_hex("#FF0000")
+        sb.hovered = True
+        assert sb._get_thumb_color() == Color.from_hex("#00FF00")
 
     def test_notify_scroll_active(self):
         sb = Scrollbar(mode=ScrollbarMode.AUTO)

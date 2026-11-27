@@ -1248,7 +1248,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 comp._measured_size = None
             if hasattr(comp, "_layout_cache_key"):
                 comp._layout_cache_key = None
-            if hasattr(comp, "_lines"):
+            # ``_lines`` 只是部分组件的排版缓存（Text 的折行结果）；Console 用它存放
+            # 用户日志数据，清空会丢内容（历史 bug：切主题/改 DPI 后日志消失）。
+            if hasattr(comp, "_lines") and getattr(comp, "_lines_are_measure_cache", True):
                 comp._lines = []
             if hasattr(comp, "_line_heights"):
                 comp._line_heights = []
@@ -1258,6 +1260,10 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 comp._text_size = None
             if hasattr(comp, "_text_metrics"):
                 comp._text_metrics = None
+            # 组件自有度量缓存（如 Console 的折行度量）在此统一失效
+            hook = getattr(comp, "_on_measure_cache_cleared", None)
+            if hook is not None:
+                hook()
             for child in getattr(comp, "all_children", []):
                 clear(child)
 
