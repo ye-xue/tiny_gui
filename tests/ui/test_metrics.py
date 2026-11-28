@@ -14,6 +14,7 @@ from tiny_gui.ui._metrics import (
     control_metrics,
     date_panel_metrics,
     drawer_metrics,
+    input_number_metrics,
     menu_metrics,
     message_metrics,
     modal_metrics,
@@ -29,6 +30,7 @@ from tiny_gui.ui._metrics import (
     slider_metrics,
     splitter_metrics,
     switch_metrics,
+    table_metrics,
     tabs_metrics,
     tag_metrics,
     text_metrics,
@@ -43,12 +45,125 @@ SMALL = ComponentSize.SMALL
 DEFAULT = ComponentSize.MEDIUM
 LARGE = ComponentSize.LARGE
 
+# B0 新增 key 的默认值分组（默认值 = 迁移前字面量，零视觉变化）
+CONTROL_EXTRA = {"icon_gap": 4, "addon_pad_x": 8, "resize_handle_size": 12}
+SELECT_EXTRA = {
+    "option_padding_x": 10,
+    "group_indent": 12,
+    "chip_padding_x": 6,
+    "chip_gap": 4,
+    "chip_close_gap": 2,
+    "clear_slot": 18,
+    "clear_icon_size": 14,
+    "icon_gap": 6,
+    "empty_padding": 10,
+}
+PICKER_EXTRA = {
+    "preset_gap": 2,
+    "preset_width": 96,
+    "icon_size": 14,
+    "sep_width": 14,
+    "clear_slot": 18,
+    "footer_link_pad_x": 4,
+    "footer_padding_h": 8,
+}
+PAGINATION_EXTRA = {
+    "gap": 4,
+    "simple_label_pad": 8,
+    "total_gap": 6,
+    "jump_gap": 6,
+    "extra_gap": 16,
+    "arrow_size": 12,
+    "size_select_width": 92,
+    "jump_input_width": 48,
+}
+TABS_EXTRA = {"icon_gap": 6, "extra_gap": 8, "add_button_width": 40, "min_tab_width": 40}
+MENU_EXTRA = {
+    "bar_pad_x": 8,
+    "bar_gap": 4,
+    "icon_gap": 6,
+    "icon_slot": 12,
+    "shortcut_gap": 16,
+    "hover_inset": 4,
+    "indent": 20,
+    "base_indent": 20,
+    "bar_item_min_width": 40,
+    "popup_min_width": 120,
+    "arrow_size": 12,
+    "divider_height": 9,
+}
+TREE_EXTRA = {
+    "search_pad_y": 4,
+    "search_height": 36,
+    "text_gap": 20,
+    "checkbox_gap": 20,
+    "checkbox_size": 16,
+    "arrow_size": 12,
+}
+TRANSFER_EXTRA = {
+    "header_padding_x": 12,
+    "check_padding_x": 10,
+    "label_offset_x": 30,
+    "scrollbar_margin": 2,
+    "gap_width": 44,
+    "scrollbar_width": 6,
+    "check_size": 14,
+    "button_size": 28,
+}
+MODAL_EXTRA = {
+    "padding": 20,
+    "header_gap": 12,
+    "title_icon_gap": 8,
+    "content_gap": 16,
+    "footer_gap": 8,
+    "close_size": 14,
+}
+DRAWER_EXTRA = {
+    "padding_h": 24,
+    "padding_v": 12,
+    "footer_padding_v": 12,
+    "header_height": 48,
+    "close_size": 16,
+    "close_gap": 12,
+}
+NOTIFICATION_EXTRA = {
+    "padding_top": 14,
+    "padding_right": 26,
+    "padding_bottom": 14,
+    "padding_left": 13,
+    "icon_size": 24,
+    "close_size": 16,
+    "group_left": 13,
+    "group_right": 26,
+    "desc_gap": 6,
+    "close_inset": 15,
+}
+POPOVER_EXTRA = {"width": 200, "title_gap": 8, "divider_gap": 4, "line_spacing": 4}
+
 
 class TestControlMetrics:
     def test_tiers(self):
-        assert control_metrics(SMALL) == {"height": 24, "font_size": 12, "padding_x": 8, "padding_y": 4}
-        assert control_metrics(DEFAULT) == {"height": 32, "font_size": 14, "padding_x": 12, "padding_y": 4}
-        assert control_metrics(LARGE) == {"height": 40, "font_size": 16, "padding_x": 16, "padding_y": 4}
+        assert control_metrics(SMALL) == {
+            "height": 24,
+            "font_size": 12,
+            "padding_x": 8,
+            "padding_y": 4,
+            **CONTROL_EXTRA,
+        }
+        assert control_metrics(DEFAULT) == {
+            "height": 32,
+            "font_size": 14,
+            "padding_x": 12,
+            "padding_y": 4,
+            **CONTROL_EXTRA,
+        }
+        assert control_metrics(LARGE) == {
+            "height": 40,
+            "font_size": 16,
+            "padding_x": 16,
+            "padding_y": 4,
+            **CONTROL_EXTRA,
+        }
 
     def test_text_only_font_size(self):
         assert text_metrics(SMALL) == {"font_size": 12}
@@ -81,9 +196,30 @@ class TestControlMetrics:
 
 class TestFormMetrics:
     def test_select(self):
-        assert select_metrics(SMALL) == {"height": 24, "font_size": 12, "padding_x": 8, "padding_y": 4, "item_height": 24}
-        assert select_metrics(DEFAULT) == {"height": 32, "font_size": 14, "padding_x": 12, "padding_y": 4, "item_height": 32}
-        assert select_metrics(LARGE) == {"height": 40, "font_size": 16, "padding_x": 16, "padding_y": 4, "item_height": 40}
+        assert select_metrics(SMALL) == {
+            "height": 24,
+            "font_size": 12,
+            "padding_x": 8,
+            "padding_y": 4,
+            "item_height": 24,
+            **SELECT_EXTRA,
+        }
+        assert select_metrics(DEFAULT) == {
+            "height": 32,
+            "font_size": 14,
+            "padding_x": 12,
+            "padding_y": 4,
+            "item_height": 32,
+            **SELECT_EXTRA,
+        }
+        assert select_metrics(LARGE) == {
+            "height": 40,
+            "font_size": 16,
+            "padding_x": 16,
+            "padding_y": 4,
+            "item_height": 40,
+            **SELECT_EXTRA,
+        }
 
     def test_picker(self):
         assert picker_metrics(SMALL) == {
@@ -91,19 +227,26 @@ class TestFormMetrics:
             "font_size": 14,
             "padding_x": 7,
             "padding_y": 4,
+            **PICKER_EXTRA,
         }
         assert picker_metrics(DEFAULT) == {
             "height": 32,
             "font_size": 14,
             "padding_x": 11,
             "padding_y": 4,
+            **PICKER_EXTRA,
         }
         assert picker_metrics(LARGE) == {
             "height": 40,
             "font_size": 16,
             "padding_x": 11,
             "padding_y": 4,
+            **PICKER_EXTRA,
         }
+
+    def test_input_number(self):
+        assert input_number_metrics() == {"stepper_width": 22}
+        assert COMPONENT_METRICS_SCHEMA["InputNumber"] == "input_number"
 
     def test_picker_panels(self):
         assert date_panel_metrics()["width"] == 276
@@ -115,13 +258,13 @@ class TestFormMetrics:
         assert time_panel_metrics()["column_width"] == 56
 
     def test_checkbox_and_radio(self):
-        assert checkbox_metrics(SMALL) == {"box_size": 14, "font_size": 12}
-        assert checkbox_metrics(DEFAULT) == {"box_size": 16, "font_size": 14}
-        assert checkbox_metrics(LARGE) == {"box_size": 20, "font_size": 16}
+        assert checkbox_metrics(SMALL) == {"box_size": 14, "font_size": 12, "label_gap": 8}
+        assert checkbox_metrics(DEFAULT) == {"box_size": 16, "font_size": 14, "label_gap": 8}
+        assert checkbox_metrics(LARGE) == {"box_size": 20, "font_size": 16, "label_gap": 8}
 
-        assert radio_metrics(SMALL) == {"dot_size": 14, "font_size": 12}
-        assert radio_metrics(DEFAULT) == {"dot_size": 16, "font_size": 14}
-        assert radio_metrics(LARGE) == {"dot_size": 20, "font_size": 16}
+        assert radio_metrics(SMALL) == {"dot_size": 14, "font_size": 12, "label_gap": 8}
+        assert radio_metrics(DEFAULT) == {"dot_size": 16, "font_size": 14, "label_gap": 8}
+        assert radio_metrics(LARGE) == {"dot_size": 20, "font_size": 16, "label_gap": 8}
 
     def test_switch(self):
         assert switch_metrics(SMALL) == {
@@ -129,24 +272,28 @@ class TestFormMetrics:
             "height": 16,
             "thumb_size": 12,
             "font_size": 12,
+            "label_gap": 8,
         }
         assert switch_metrics(DEFAULT) == {
             "width": 44,
             "height": 22,
             "thumb_size": 18,
             "font_size": 14,
+            "label_gap": 8,
         }
         assert switch_metrics(LARGE) == {
             "width": 56,
             "height": 28,
             "thumb_size": 24,
             "font_size": 16,
+            "label_gap": 8,
         }
 
     def test_slider_and_rate(self):
-        assert slider_metrics(SMALL) == {"thumb_size": 12, "track_height": 3}
-        assert slider_metrics(DEFAULT) == {"thumb_size": 14, "track_height": 4}
-        assert slider_metrics(LARGE) == {"thumb_size": 16, "track_height": 6}
+        extra = {"value_gap": 8, "value_text_width": 80}
+        assert slider_metrics(SMALL) == {"thumb_size": 12, "track_height": 3, **extra}
+        assert slider_metrics(DEFAULT) == {"thumb_size": 14, "track_height": 4, **extra}
+        assert slider_metrics(LARGE) == {"thumb_size": 16, "track_height": 6, **extra}
 
         assert rate_metrics(SMALL) == {"star_size": 16, "gap": 4}
         assert rate_metrics(DEFAULT) == {"star_size": 20, "gap": 8}
@@ -167,15 +314,35 @@ class TestDisplayMetrics:
 
 class TestNavigationMetrics:
     def test_pagination(self):
-        assert pagination_metrics(SMALL) == {"btn_size": 24, "font_size": 10}
-        assert pagination_metrics(DEFAULT) == {"btn_size": 32, "font_size": 12}
-        assert pagination_metrics(LARGE) == {"btn_size": 40, "font_size": 14}
+        assert pagination_metrics(SMALL) == {"btn_size": 24, "font_size": 10, **PAGINATION_EXTRA}
+        assert pagination_metrics(DEFAULT) == {"btn_size": 32, "font_size": 12, **PAGINATION_EXTRA}
+        assert pagination_metrics(LARGE) == {"btn_size": 40, "font_size": 14, **PAGINATION_EXTRA}
 
     def test_tabs(self):
-        spacing = {"gap": 32, "card_gap": 2, "card_padding_x": 16}
+        spacing = {"gap": 32, "card_gap": 2, "card_padding_x": 16, **TABS_EXTRA}
         assert tabs_metrics(SMALL) == {"tab_height": 32, "indicator_height": 2, "font_size": 12, **spacing}
         assert tabs_metrics(DEFAULT) == {"tab_height": 40, "indicator_height": 2, "font_size": 14, **spacing}
         assert tabs_metrics(LARGE) == {"tab_height": 48, "indicator_height": 2, "font_size": 16, **spacing}
+
+    def test_table_tiers(self):
+        base = {
+            "tree_indent": 15,
+            "expand_icon_size": 12,
+            "expand_column_padding": 4,
+            "cell_padding_x": 12,
+            "ellipsis_reserve": 32,
+            "header_padding_x": 12,
+            "summary_padding_x": 12,
+            "auto_wrap_extra": 8,
+            "expand_arrow_gap": 6,
+            "bar_radius": 100,
+            "data_bar_padding": 4,
+            "icon_gap": 8,
+            "icon_slot": 24,
+        }
+        assert table_metrics(SMALL) == {**base, "row_height": 32, "header_height": 36}
+        assert table_metrics(DEFAULT) == {**base, "row_height": 40, "header_height": 44}
+        assert table_metrics(LARGE) == {**base, "row_height": 48, "header_height": 52}
 
 
 class TestThemeSwitch:
@@ -238,18 +405,18 @@ class TestThemeSwitch:
 
 class TestScalarMetrics:
     def test_defaults(self):
-        assert menu_metrics() == {"item_height": 40, "item_pad_x": 12}
+        assert menu_metrics() == {"item_height": 40, "item_pad_x": 12, **MENU_EXTRA}
         assert scrollbar_metrics() == {"size": 8, "min_thumb_size": 20}
-        assert tree_metrics() == {"indent": 24}
+        assert tree_metrics() == {"indent": 24, **TREE_EXTRA}
         assert badge_metrics() == {"dot_size": 6}
         assert tabs_metrics(DEFAULT)["indicator_height"] == 2
-        assert transfer_metrics() == {"header_height": 36, "item_height": 28}
-        assert modal_metrics() == {"width": 520}
-        assert drawer_metrics() == {"width": 378, "large_width": 736}
-        assert notification_metrics() == {"width": 384}
+        assert transfer_metrics() == {"header_height": 36, "item_height": 28, **TRANSFER_EXTRA}
+        assert modal_metrics() == {"width": 520, **MODAL_EXTRA}
+        assert drawer_metrics() == {"width": 378, "large_width": 736, **DRAWER_EXTRA}
+        assert notification_metrics() == {"width": 384, **NOTIFICATION_EXTRA}
         assert message_metrics() == {"top": 8}
-        assert tooltip_metrics() == {"padding_v": 6, "padding_h": 8}
-        assert popover_metrics() == {"padding_v": 12, "padding_h": 16}
+        assert tooltip_metrics() == {"padding_v": 6, "padding_h": 8, "min_width": 10}
+        assert popover_metrics() == {"padding_v": 12, "padding_h": 16, **POPOVER_EXTRA}
         assert splitter_metrics() == {
             "bar_size": 6,
             "handle_size": 20,
@@ -266,14 +433,14 @@ class TestScalarMetrics:
                 SeedTokens(
                     name=name,
                     components={
-                        "Menu": {"item_height": 48},
+                        "Menu": {"item_height": 48, "indent": 28},
                         "Tree": {"indent": 16},
                         "Badge": {"dot_size": 8},
                         "Tabs": {"indicator_height": 3},
                         "Transfer": {"header_height": 40, "item_height": 30},
-                        "Modal": {"width": 600},
-                        "Drawer": {"width": 420},
-                        "Notification": {"width": 400},
+                        "Modal": {"width": 600, "padding": 24},
+                        "Drawer": {"width": 420, "padding_v": 20},
+                        "Notification": {"width": 400, "icon_size": 28},
                         "Message": {"top": 12},
                         "Tooltip": {"padding_v": 4, "padding_h": 6},
                         "Popover": {"padding_v": 8, "padding_h": 10},
@@ -285,16 +452,23 @@ class TestScalarMetrics:
         try:
             theme_manager.set_theme(name)
             assert menu_metrics()["item_height"] == 48
+            assert menu_metrics()["indent"] == 28
             assert tree_metrics()["indent"] == 16
             assert badge_metrics()["dot_size"] == 8
             assert tabs_metrics(DEFAULT)["indicator_height"] == 3
-            assert transfer_metrics() == {"header_height": 40, "item_height": 30}
-            assert modal_metrics() == {"width": 600}
-            assert drawer_metrics() == {"width": 420, "large_width": 736}
-            assert notification_metrics() == {"width": 400}
-            assert message_metrics() == {"top": 12}
-            assert tooltip_metrics() == {"padding_v": 4, "padding_h": 6}
-            assert popover_metrics() == {"padding_v": 8, "padding_h": 10}
+            assert transfer_metrics()["header_height"] == 40
+            assert transfer_metrics()["item_height"] == 30
+            assert modal_metrics()["width"] == 600
+            assert modal_metrics()["padding"] == 24
+            assert drawer_metrics()["width"] == 420
+            assert drawer_metrics()["padding_v"] == 20
+            assert notification_metrics()["width"] == 400
+            assert notification_metrics()["icon_size"] == 28
+            assert message_metrics()["top"] == 12
+            assert tooltip_metrics()["padding_v"] == 4
+            assert tooltip_metrics()["padding_h"] == 6
+            assert popover_metrics()["padding_v"] == 8
+            assert popover_metrics()["padding_h"] == 10
             assert splitter_metrics()["bar_size"] == 10
             assert splitter_metrics()["handle_size"] == 24
         finally:
@@ -333,6 +507,18 @@ class TestMetricsSchemas:
         assert "padding_y" in METRICS_SCHEMAS["Button"][DEFAULT]
         assert "padding_y" in METRICS_SCHEMAS["Tag"][DEFAULT]
         assert "padding_y" in control_metrics(DEFAULT)
+
+    def test_build_tables_match_declared_schema(self):
+        """每个 schema 在 light / compact 下都必须完整产出声明的 key（无死 key / 无漏 key）。"""
+        from tiny_gui.ui._metrics import _SCHEMA_KEYS, _build
+
+        for compact in (False, True):
+            theme = Theme(SeedTokens(name=f"_schema_keys_{compact}", compact=compact))
+            tables = _build(theme)
+            for schema_name, keys in _SCHEMA_KEYS.items():
+                assert schema_name in tables, schema_name
+                for size, metrics in tables[schema_name].items():
+                    assert set(metrics) == set(keys), (schema_name, size, set(keys) ^ set(metrics))
 
 
 class TestComponentMetricsOverrides:
@@ -378,6 +564,7 @@ class TestComponentMetricsOverrides:
                 "font_size": 14,
                 "padding_x": 12,
                 "padding_y": 4,
+                **CONTROL_EXTRA,
             }
         finally:
             theme_manager.set_theme(original.name)

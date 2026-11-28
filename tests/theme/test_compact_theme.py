@@ -147,7 +147,15 @@ class TestCompactMetrics:
     def test_control(self, compact_theme):
         theme_manager.set_theme(compact_theme.name)
         medium = control_metrics(ComponentSize.MEDIUM)
-        assert medium == {"height": 28, "font_size": 12, "padding_x": 12, "padding_y": 4}
+        assert medium == {
+            "height": 28,
+            "font_size": 12,
+            "padding_x": 12,
+            "padding_y": 4,
+            "icon_gap": 4,
+            "addon_pad_x": 8,
+            "resize_handle_size": 12,
+        }
         assert control_metrics(ComponentSize.SMALL)["height"] == 21
         assert control_metrics(ComponentSize.LARGE)["height"] == 35
 
@@ -159,11 +167,12 @@ class TestCompactMetrics:
     def test_menu_context_tree(self, compact_theme):
         theme_manager.set_theme(compact_theme.name)
         assert menu_metrics()["item_height"] == 32
+        assert menu_metrics()["indent"] == 20
         assert tree_metrics()["indent"] == 20
 
     def test_tooltip_popover_alert(self, compact_theme):
         theme_manager.set_theme(compact_theme.name)
-        assert tooltip_metrics() == {"padding_v": 4, "padding_h": 6}
+        assert tooltip_metrics() == {"padding_v": 4, "padding_h": 6, "min_width": 10}
         assert popconfirm_metrics()["padding_v"] == 10
         assert alert_metrics() == {"padding_v": 6, "padding_h": 10}
 

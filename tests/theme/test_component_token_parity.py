@@ -286,6 +286,45 @@ def test_alert_color_parity(theme_name, ctype, use_custom):
     assert colors["icon"] is _ALERT_ICONS.get(ctype, InfoCircle)
 
 
+_CONTROL_COMMON_KEYS = ("height", "font_size", "padding_x", "padding_y")
+_CONTROL_EXTRA = {"icon_gap": 4, "addon_pad_x": 8, "resize_handle_size": 12}
+_SELECT_EXTRA = {
+    "option_padding_x": 10,
+    "group_indent": 12,
+    "chip_padding_x": 6,
+    "chip_gap": 4,
+    "chip_close_gap": 2,
+    "clear_slot": 18,
+    "clear_icon_size": 14,
+    "icon_gap": 6,
+    "empty_padding": 10,
+}
+_PICKER_EXTRA = {
+    "preset_gap": 2,
+    "preset_width": 96,
+    "icon_size": 14,
+    "sep_width": 14,
+    "clear_slot": 18,
+    "footer_link_pad_x": 4,
+    "footer_padding_h": 8,
+}
+_PAGINATION_EXTRA = {
+    "gap": 4,
+    "simple_label_pad": 8,
+    "total_gap": 6,
+    "jump_gap": 6,
+    "extra_gap": 16,
+    "arrow_size": 12,
+    "size_select_width": 92,
+    "jump_input_width": 48,
+}
+_TABS_EXTRA = {"icon_gap": 6, "extra_gap": 8, "add_button_width": 40, "min_tab_width": 40}
+
+
+def _control_common(control: Dict[ComponentSize, Dict[str, int]], size: ComponentSize) -> Dict[str, int]:
+    return {key: control[size][key] for key in _CONTROL_COMMON_KEYS}
+
+
 def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, int]]]:
     control = {
         SMALL: {
@@ -293,18 +332,21 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             "font_size": theme.font_size_sm,
             "padding_x": theme.control_padding_horizontal_sm,
             "padding_y": theme.spacing_xxs,
+            **_CONTROL_EXTRA,
         },
         DEFAULT: {
             "height": theme.height_default,
             "font_size": theme.font_size_base,
             "padding_x": theme.control_padding_horizontal,
             "padding_y": theme.spacing_xxs,
+            **_CONTROL_EXTRA,
         },
         LARGE: {
             "height": theme.height_large,
             "font_size": theme.font_size_lg,
             "padding_x": theme.control_padding_horizontal_lg,
             "padding_y": theme.spacing_xxs,
+            **_CONTROL_EXTRA,
         },
     }
     return {
@@ -315,39 +357,54 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {"font_size": theme.font_size_lg},
         },
         "tag": {
-            SMALL: {**control[SMALL], "height": 20, "close_size": 10},
-            DEFAULT: {**control[DEFAULT], "height": 22, "close_size": 10},
-            LARGE: {**control[LARGE], "height": 28, "close_size": 10},
+            SMALL: {**_control_common(control, SMALL), "height": 20, "close_size": 10},
+            DEFAULT: {**_control_common(control, DEFAULT), "height": 22, "close_size": 10},
+            LARGE: {**_control_common(control, LARGE), "height": 28, "close_size": 10},
         },
         "select": {
-            SMALL: {**control[SMALL], "item_height": 24},
-            DEFAULT: {**control[DEFAULT], "item_height": 32},
-            LARGE: {**control[LARGE], "item_height": 40},
+            SMALL: {**_control_common(control, SMALL), "item_height": 24, **_SELECT_EXTRA},
+            DEFAULT: {**_control_common(control, DEFAULT), "item_height": 32, **_SELECT_EXTRA},
+            LARGE: {**_control_common(control, LARGE), "item_height": 40, **_SELECT_EXTRA},
         },
         "picker": {
-            SMALL: {**control[SMALL], "font_size": theme.font_size_base, "padding_x": 7},
-            DEFAULT: {**control[DEFAULT], "font_size": theme.font_size_base, "padding_x": 11},
-            LARGE: {**control[LARGE], "font_size": theme.font_size_lg, "padding_x": 11},
+            SMALL: {
+                **_control_common(control, SMALL),
+                "font_size": theme.font_size_base,
+                "padding_x": 7,
+                **_PICKER_EXTRA,
+            },
+            DEFAULT: {
+                **_control_common(control, DEFAULT),
+                "font_size": theme.font_size_base,
+                "padding_x": 11,
+                **_PICKER_EXTRA,
+            },
+            LARGE: {
+                **_control_common(control, LARGE),
+                "font_size": theme.font_size_lg,
+                "padding_x": 11,
+                **_PICKER_EXTRA,
+            },
         },
         "checkbox": {
-            SMALL: {"box_size": 14, "font_size": theme.font_size_sm},
-            DEFAULT: {"box_size": 16, "font_size": theme.font_size_base},
-            LARGE: {"box_size": 20, "font_size": theme.font_size_lg},
+            SMALL: {"box_size": 14, "font_size": theme.font_size_sm, "label_gap": 8},
+            DEFAULT: {"box_size": 16, "font_size": theme.font_size_base, "label_gap": 8},
+            LARGE: {"box_size": 20, "font_size": theme.font_size_lg, "label_gap": 8},
         },
         "radio": {
-            SMALL: {"dot_size": 14, "font_size": theme.font_size_sm},
-            DEFAULT: {"dot_size": 16, "font_size": theme.font_size_base},
-            LARGE: {"dot_size": 20, "font_size": theme.font_size_lg},
+            SMALL: {"dot_size": 14, "font_size": theme.font_size_sm, "label_gap": 8},
+            DEFAULT: {"dot_size": 16, "font_size": theme.font_size_base, "label_gap": 8},
+            LARGE: {"dot_size": 20, "font_size": theme.font_size_lg, "label_gap": 8},
         },
         "switch": {
-            SMALL: {"width": 32, "height": 16, "thumb_size": 12, "font_size": theme.font_size_sm},
-            DEFAULT: {"width": 44, "height": 22, "thumb_size": 18, "font_size": theme.font_size_base},
-            LARGE: {"width": 56, "height": 28, "thumb_size": 24, "font_size": theme.font_size_lg},
+            SMALL: {"width": 32, "height": 16, "thumb_size": 12, "font_size": theme.font_size_sm, "label_gap": 8},
+            DEFAULT: {"width": 44, "height": 22, "thumb_size": 18, "font_size": theme.font_size_base, "label_gap": 8},
+            LARGE: {"width": 56, "height": 28, "thumb_size": 24, "font_size": theme.font_size_lg, "label_gap": 8},
         },
         "slider": {
-            SMALL: {"thumb_size": 12, "track_height": 3},
-            DEFAULT: {"thumb_size": 14, "track_height": 4},
-            LARGE: {"thumb_size": 16, "track_height": 6},
+            SMALL: {"thumb_size": 12, "track_height": 3, "value_gap": 8, "value_text_width": 80},
+            DEFAULT: {"thumb_size": 14, "track_height": 4, "value_gap": 8, "value_text_width": 80},
+            LARGE: {"thumb_size": 16, "track_height": 6, "value_gap": 8, "value_text_width": 80},
         },
         "rate": {
             SMALL: {"star_size": 16, "gap": 4},
@@ -365,14 +422,32 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {"size": 40},
         },
         "pagination": {
-            SMALL: {"btn_size": 24, "font_size": theme.font_size_xs},
-            DEFAULT: {"btn_size": 32, "font_size": theme.font_size_sm},
-            LARGE: {"btn_size": 40, "font_size": theme.font_size_base},
+            SMALL: {"btn_size": 24, "font_size": theme.font_size_xs, **_PAGINATION_EXTRA},
+            DEFAULT: {"btn_size": 32, "font_size": theme.font_size_sm, **_PAGINATION_EXTRA},
+            LARGE: {"btn_size": 40, "font_size": theme.font_size_base, **_PAGINATION_EXTRA},
         },
         "tabs": {
-            SMALL: {"tab_height": 32, "indicator_height": 2, "font_size": theme.font_size_sm, **_TABS_SPACING},
-            DEFAULT: {"tab_height": 40, "indicator_height": 2, "font_size": theme.font_size_base, **_TABS_SPACING},
-            LARGE: {"tab_height": 48, "indicator_height": 2, "font_size": theme.font_size_lg, **_TABS_SPACING},
+            SMALL: {
+                "tab_height": 32,
+                "indicator_height": 2,
+                "font_size": theme.font_size_sm,
+                **_TABS_SPACING,
+                **_TABS_EXTRA,
+            },
+            DEFAULT: {
+                "tab_height": 40,
+                "indicator_height": 2,
+                "font_size": theme.font_size_base,
+                **_TABS_SPACING,
+                **_TABS_EXTRA,
+            },
+            LARGE: {
+                "tab_height": 48,
+                "indicator_height": 2,
+                "font_size": theme.font_size_lg,
+                **_TABS_SPACING,
+                **_TABS_EXTRA,
+            },
         },
     }
 
