@@ -29,6 +29,7 @@ from .loading import Spin
 from .message import Message
 from .modal import ModalMask
 from .notification import Notification, NotificationItem
+from .perf_overlay import PerformanceOverlay
 from .popconfirm import Popconfirm
 from .popover import Popover
 from .result import Result
@@ -61,6 +62,7 @@ __all__ = [
     "Drawer",
     "Notification",
     "NotificationItem",
+    "PerformanceOverlay",
     "Alert",
     "Console",
     "ConsoleLine",

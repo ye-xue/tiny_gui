@@ -260,6 +260,21 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "footer_gap",
         "close_size",
     ),
+    "perf_overlay": (
+        "width",
+        "padding",
+        "header_height",
+        "fps_row_height",
+        "chart_height",
+        "row_height",
+        "row_gap",
+        "content_gap",
+        "close_size",
+        "corner_margin",
+        "shadow_radius",
+        "shadow_offset_y",
+        "chart_bar_gap",
+    ),
     "drawer": (
         "width",
         "large_width",
@@ -497,6 +512,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Collapse": "collapse",
     "Transfer": "transfer",
     "Modal": "modal",
+    "PerformanceOverlay": "perf_overlay",
     "Drawer": "drawer",
     "Notification": "notification",
     "Message": "message",
@@ -982,6 +998,23 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "close_gap": 12,
             }
         },
+        "perf_overlay": {
+            medium: {
+                "width": 232,
+                "padding": 10,
+                "header_height": 18,
+                "fps_row_height": 30,
+                "chart_height": 42,
+                "row_height": 16,
+                "row_gap": 2,
+                "content_gap": 6,
+                "close_size": 12,
+                "corner_margin": 8,
+                "shadow_radius": 16,
+                "shadow_offset_y": 4,
+                "chart_bar_gap": 1,
+            }
+        },
         "notification": {
             medium: {
                 "width": _NOTIFICATION_WIDTH,
@@ -1247,6 +1280,15 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
     tables["transfer"] = {medium: {**tables["transfer"][medium], "header_height": 32, "item_height": 24}}
     tables["tooltip"] = {medium: {**tables["tooltip"][medium], "padding_v": 4, "padding_h": 6}}
     tables["popover"] = {medium: {**tables["popover"][medium], "padding_v": 10, "padding_h": 12}}
+    tables["perf_overlay"] = {
+        medium: {
+            **tables["perf_overlay"][medium],
+            "width": 216,
+            "padding": 8,
+            "chart_height": 36,
+            "content_gap": 4,
+        }
+    }
     tables["alert"] = {medium: {"padding_v": 6, "padding_h": 10}}
     tables["skeleton"] = {
         medium: {
@@ -1600,6 +1642,12 @@ def modal_metrics() -> Dict[str, int]:
     return _table("modal", "Modal")[_MEDIUM]
 
 
+def perf_overlay_metrics() -> Dict[str, int]:
+    """PerformanceOverlay 默认：面板宽度 / 内边距、header / FPS 行 / 波动图 / 明细行
+    高度、关闭按钮尺寸、停靠边距与阴影范围（无 size 档位）。"""
+    return _table("perf_overlay", "PerformanceOverlay")[_MEDIUM]
+
+
 def drawer_metrics() -> Dict[str, int]:
     """Drawer 默认：``width`` / ``large_width`` 与 body / footer 内边距、header 高度、
     关闭按钮几何（无 size 档位）。"""
@@ -1732,6 +1780,7 @@ __all__ = [
     "collapse_metrics",
     "transfer_metrics",
     "modal_metrics",
+    "perf_overlay_metrics",
     "drawer_metrics",
     "notification_metrics",
     "message_metrics",

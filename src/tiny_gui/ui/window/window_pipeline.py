@@ -423,6 +423,12 @@ class WindowRenderPipeline:
             window.scheduler.handle_end_frame()
         finally:
             window._painting = False
+            # 帧节奏采样：唯一记录点（始终开启，固定容量，供性能浮层读取）。
+            # 复用本帧起始时间 now，只多一次 perf_counter 调用。
+            window.frame_metrics.record_frame(
+                duration_ms=(time.perf_counter() - now) * 1000.0,
+                timestamp=now,
+            )
             window._paint_clip_size = None
             if window._pending_needs_layout:
                 window._needs_layout = True

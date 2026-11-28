@@ -23,6 +23,7 @@ from ...core import (
     get_current_app,
     set_active_window,
 )
+from ...core.frame_metrics import FrameMetrics
 from ...core.logger import logger
 from ...core.scheduler import SchedulerBinding
 from ...platform import IRootHost
@@ -39,6 +40,7 @@ from ..services.loading import LoadingService
 from ..services.message import MessageService
 from ..services.modal import ModalMaskService
 from ..services.notification import NotificationService
+from ..services.perf_overlay import PerfOverlayService
 from .click_synthesizer import ClickSynthesizer
 from .event_dispatcher import EventDispatcher
 from .window_dialogs import WindowSystemDialogs
@@ -122,6 +124,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     focus_manager: "FocusManager"
     animation_manager: "AnimationManager"
     perf_stats: "Optional[PerfStats]"
+    frame_metrics: "FrameMetrics"
     hwnd: "Optional[Any]"
     _platform_window: "Optional[Any]"
     event_loop: "Any"
@@ -251,6 +254,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._services.register_factory("fullscreen", FullscreenService)
         self._services.register_factory("drawer", DrawerService)
         self._services.register_factory("context_menu", ContextMenuService)
+        self._services.register_factory("perf_overlay", PerfOverlayService)
 
         # ✅ 分层渲染（可选能力）：窗口层只做组件→视觉组归因与视觉组声明；
         # 层的表面生命周期 / 脏状态 / 重绘调度由渲染器（平台层）统一管理。
@@ -275,6 +279,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
         self._enable_perf_stats = False
+
+        # ✅ 帧节奏采样（始终开启，固定容量；性能浮层的数据源）
+        self.frame_metrics = FrameMetrics()
 
         # ✅ 视口剔除：绘制期间由 _on_paint 写入窗口可见区（逻辑像素），
         # 组件 paint 中据此跳过完全在窗口外的子树（None = 不剔除）
@@ -887,6 +894,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     def context_menu(self) -> ContextMenuService:
         """统一右键菜单入口（popover 层，点锚定，关闭后自动销毁）。"""
         return cast(ContextMenuService, self._get_service("context_menu"))
+
+    @property
+    def perf_overlay(self) -> PerfOverlayService:
+        """实时性能浮层服务（tooltip 层；show/hide/toggle，FPS 波动图 + 帧耗时）。"""
+        return cast(PerfOverlayService, self._get_service("perf_overlay"))
 
     def set_icon(self, icon, width: int = 0, height: int = 0) -> bool:
         """

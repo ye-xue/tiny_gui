@@ -66,6 +66,7 @@ from .events import (
     WindowInputEvent,
 )
 from .focus_manager import FocusManager as FocusManager
+from .frame_metrics import FrameMetrics as FrameMetrics
 from .graphics import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
 from .logger import logger
 from .perf_stats import PerfStats as PerfStats

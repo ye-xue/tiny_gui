@@ -47,6 +47,7 @@
   - [组件领域枚举](#组件领域枚举-)
   - [组件尺寸枚举 (ComponentSize)](#组件尺寸枚举-componentsize-)
 - [🎭 浮层与窗口服务](#-浮层与窗口服务)
+  - [实时性能浮层](#实时性能浮层)
 - [⚡ 响应式系统](#-响应式系统)
   - [SolidJS 风格 API](#solidjs-风格-api)
   - [响应式组件](#响应式组件)
@@ -593,6 +594,34 @@ window.loading.show("加载中"); window.loading.hide()
 > 高级：需要作用域隔离（嵌套宿主）或自定义层集合时，可直接使用 `OverlayHost`
 > 组件；普通应用无需关心——`Window` 已自带默认根宿主。详见
 > [GUIDE_overlay.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_overlay.md)。
+
+### 实时性能浮层
+
+`window.perf_overlay` 是 per-window 的实时性能 HUD：FPS 主数值 + 最近 5 秒
+**FPS 波动图** + 帧间隔 / 绘制耗时 / P95 / 卡顿计数，默认停靠在右上角（可切四角）。
+
+```python
+window.perf_overlay.show()                 # 显示（首次懒创建）
+window.perf_overlay.toggle()               # 显示 / 隐藏
+window.perf_overlay.show(target_fps=120)   # 覆盖目标刷新率（默认读取显示器）
+window.perf_overlay.view.corner = "bottomLeft"   # 四角停靠，随 resize 跟随
+window.perf_overlay.hide()
+```
+
+| 指标 | 含义 |
+|:---|:---|
+| `FPS` | 最近 1 秒实际提交帧率（> 目标 90% 绿 / > 60% 黄 / 其余红） |
+| `FRAME` | 最近 1 秒平均帧间隔（`1000 / FPS`） |
+| `CPU` | 本帧绘制耗时 P50（动画 + 布局 + 绘制，毫秒） |
+| `P95` | 绘制耗时 P95（反映尖峰） |
+| `JANK` | 最近 1 秒内超过目标帧间隔 1.5 倍的帧数 |
+
+- 浮层可见期间由动画设施驱动**连续帧**，因此 FPS 是窗口真实可达到的提交帧率；
+  分层渲染（DComp）下只重绘浮层视觉组，单层后端会整窗重绘（实时观测的固有成本）。
+- 数据源是 `window.frame_metrics`（始终开启的固定容量采样，空闲自动归零）；
+  与显式开启的 `enable_perf_stats()` 分阶段日志报表互不干扰。
+- 关闭按钮、四角停靠与 `on_close` 回调见
+  [GUIDE_perf_overlay.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_perf_overlay.md)。
 
 ---
 
@@ -1188,7 +1217,7 @@ tiny_gui/
 
 ### 📚 文档导航
 
-- 完整教程：`docs/GUIDE_*.md`
+- 完整教程：`docs/GUIDE_*.md`（实时性能浮层见 [GUIDE_perf_overlay.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_perf_overlay.md)）
 - 速查表：`docs/CHEATSHEET_*.md`
 - 迁移指南：[MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md) / [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md) / [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md) / [MIGRATION_0.11.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.11.md) / [MIGRATION_0.12.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.12.md) / [MIGRATION_0.13.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.13.md)
 - 架构决策：[docs/adr/](https://github.com/ye-xue/tiny_gui/blob/main/docs/adr/README.md)

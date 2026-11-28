@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### 实时性能浮层（PerformanceOverlay）
+
+- 新增 `window.perf_overlay` 窗口服务：`show()` / `hide()` / `toggle()` /
+  `is_visible` / `set_target_fps()`，默认停靠右上角（四角可切），随窗口 resize 跟随。
+- 新增 `PerformanceOverlay` 组件：FPS 主数值（按目标帧率着色）+ 最近 5 秒 FPS
+  波动柱状图 + `FRAME`（平均帧间隔）/ `CPU`（绘制耗时 P50）/ `P95` / `JANK`
+  （超目标间隔 1.5 倍的帧数）；右上角关闭按钮带放大命中区与 `on_close` 回调。
+- 新增 `core.frame_metrics.FrameMetrics`：每窗口始终开启的固定容量帧节奏采样
+  （帧间隔 / 整帧耗时 / 分位数 / 卡顿与丢帧），空闲超过 0.3s 自动归零；与
+  `enable_perf_stats()` 的分阶段日志报表互不依赖。
+- 浮层可见期间由 `Animatable` 驱动连续帧以测量真实提交帧率；分层渲染只重绘浮层
+  视觉组，隐藏后帧循环自动空闲。新增示例 `examples/feedback/demo_perf_overlay.py`
+  与指南 `docs/GUIDE_perf_overlay.md`。
+
 ### 主题令牌审计修复（配合 `docs/AUDIT_theme_2026-11-28.md` / `_fixplan.md`）
 
 > 目标：让「圆角 / 间距 / 字号」全部可随主题配置切换（此前 25 处圆角、约 56 组内部间距

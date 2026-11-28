@@ -96,7 +96,13 @@ class OverlayService(Generic[V]):
             self._view = None
         if self._view is None:
             view = self._create_view()
-            self.adopt(view, layer=self.default_layer)
+            # 服务视图可自带放置描述（如 PerformanceOverlay 的窗口四角停靠）；
+            # 其余视图为 None，行为不变。
+            self.adopt(
+                view,
+                layer=self.default_layer,
+                placement=getattr(view, "overlay_placement", None),
+            )
             self._view = view
         return self._view
 

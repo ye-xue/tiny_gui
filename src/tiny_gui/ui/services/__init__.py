@@ -14,6 +14,7 @@ from .loading import LoadingService
 from .message import MessageService
 from .modal import ModalMaskService
 from .notification import NotificationService
+from .perf_overlay import PerfOverlayService
 
 __all__ = [
     "ContextMenuService",
@@ -24,6 +25,7 @@ __all__ = [
     "MessageService",
     "ModalService",
     "NotificationService",
+    "PerfOverlayService",
     "OverlayService",
     "WindowServices",
 ]

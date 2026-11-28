@@ -519,5 +519,5 @@ uv run pytest                          # 3. 测试（headless 默认）
 | [README.md](README.md) | 使用指南、组件库、快速开始 |
 | [docs/CHECKLIST_component.md](docs/CHECKLIST_component.md) | 43 项检查清单、陷阱速查、交付协议、历史事故回归、示例冒烟 |
 | [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md) | 从本文移出的代码示例、实现细节、Enum / 令牌对照表 |
-| [GUIDE_layout.md](docs/GUIDE_layout.md) · [GUIDE_rendering.md](docs/GUIDE_rendering.md) · [GUIDE_animation.md](docs/GUIDE_animation.md) · [GUIDE_event.md](docs/GUIDE_event.md) · [GUIDE_event_priority.md](docs/GUIDE_event_priority.md) · [GUIDE_overlay.md](docs/GUIDE_overlay.md) · [GUIDE_reactive.md](docs/GUIDE_reactive.md) · [GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 各主题教程 |
+| [GUIDE_layout.md](docs/GUIDE_layout.md) · [GUIDE_rendering.md](docs/GUIDE_rendering.md) · [GUIDE_animation.md](docs/GUIDE_animation.md) · [GUIDE_event.md](docs/GUIDE_event.md) · [GUIDE_event_priority.md](docs/GUIDE_event_priority.md) · [GUIDE_overlay.md](docs/GUIDE_overlay.md) · [GUIDE_perf_overlay.md](docs/GUIDE_perf_overlay.md) · [GUIDE_reactive.md](docs/GUIDE_reactive.md) · [GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 各主题教程 |
 | [CHEATSHEET_*.md](docs/) · [MIGRATION_*.md](docs/) · [adr/](docs/adr/) | 速查表 / 迁移对照 / ADR |

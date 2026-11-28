@@ -33,6 +33,7 @@ Window
 | 全局反馈、fire-and-forget | 服务（`window.message` / `notification` / `loading`） |
 | 简单确认/提示 | 服务（`window.modal.*` / `window.modal_mask.show`） |
 | 命令式抽屉 / 全屏 | 服务（`window.drawer.open` / `window.fullscreen.enter`） |
+| 实时性能观测 | 服务（`window.perf_overlay.show`，见 [GUIDE_perf_overlay.md](GUIDE_perf_overlay.md)） |
 | 内容依赖局部 state/context | 组件 + `layer=` |
 | 锚定到触发器 | 组件 + `layer=` + `placement=` |
 | 内联展示 | 普通组件（Alert / 内联 MessageList） |

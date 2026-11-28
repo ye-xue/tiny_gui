@@ -597,6 +597,15 @@ TooltipPosition = OverlaySide
 PopoverPosition = OverlaySide
 
 
+class PerfOverlayCorner(Enum):
+    """性能浮层停靠角（窗口客户区四角，随窗口 resize 自动跟随）。"""
+
+    TOP_LEFT = "topLeft"
+    TOP_RIGHT = "topRight"
+    BOTTOM_LEFT = "bottomLeft"
+    BOTTOM_RIGHT = "bottomRight"
+
+
 # ==================== 菜单模式枚举 ====================
 
 
