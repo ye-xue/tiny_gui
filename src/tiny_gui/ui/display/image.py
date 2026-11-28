@@ -404,7 +404,7 @@ class PreviewGroup(Component):
                 width=self._thumb_width,
                 height=self._thumb_height,
                 fit="cover",
-                radius=4,
+                radius=theme_manager.current_theme.border_radius_sm,
             )
             thumb.on(EventType.MOUSE_CLICK, self._thumb_handler(index))
             thumbs.append(thumb)
@@ -459,7 +459,10 @@ def _show_image_preview(
     state = {"index": max(0, min(start_index, len(sources) - 1))}
 
     image = Image(src=sources[state["index"]], width=max_width, height=max_height, fit="contain")
-    counter = Text(text=f"{state['index'] + 1} / {len(sources)}", color=Color(255, 255, 255))
+    counter = Text(
+        text=f"{state['index'] + 1} / {len(sources)}",
+        color=theme_manager.current_theme.text_light_solid,
+    )
 
     def apply(index: int):
         state["index"] = max(0, min(index, len(sources) - 1))

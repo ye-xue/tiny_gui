@@ -427,7 +427,7 @@ class VirtualTableEditMixin:
 
         # 校验错误提示
         if self._edit_error:
-            error_font = Font(size=10)
+            error_font = Font(size=theme_manager.current_theme.font_size_xs)
             error_color = theme_manager.current_theme.error
             error_rect = Rect(cx + 2, row_y + row_height - 12, col_width - 4, 10)
             context.draw_text(self._edit_error, error_rect, error_font, error_color)

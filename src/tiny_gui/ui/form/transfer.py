@@ -482,6 +482,8 @@ class Transfer(Component):
         disabled_color = theme_manager.current_theme.text_disabled
         sel_bg_color = surface_colors(theme_manager.current_theme).bg
         hover_bg_color = theme_manager.current_theme.fill_tertiary
+        # 勾选框圆角 = alias borderRadiusSM（antd Checkbox 无组件 token，§0.1 B-1）
+        check_radius = theme_manager.current_theme.border_radius_sm
 
         for i in range(first_visible, last_visible):
             item = items[i]
@@ -502,7 +504,7 @@ class Transfer(Component):
 
             if is_checked:
                 check_rect = Rect(check_x, check_y, check_size, check_size)
-                context.draw_rectangle(check_rect, fill_color=primary_color, radius=2)
+                context.draw_rectangle(check_rect, fill_color=primary_color, radius=check_radius)
                 s = 3
                 cx = check_x + check_size / 2
                 cy = check_y + check_size / 2
@@ -516,7 +518,7 @@ class Transfer(Component):
                     fill_color=None,
                     border_color=border_color,
                     border_width=1,
-                    radius=2,
+                    radius=check_radius,
                 )
 
             if item.disabled:
@@ -552,7 +554,8 @@ class Transfer(Component):
             return
 
         header_h = self._header_height
-        scrollbar_w = self._SCROLLBAR_W
+        # 滚动条宽度走 transfer metrics（§0.1 B-7：宽度/最小滑块由 metrics 提供）
+        scrollbar_w = float(transfer_metrics()["scrollbar_width"])
         scrollbar_margin = 2
         sb_x = px + panel_w_size - scrollbar_w - scrollbar_margin
         sb_y = header_h + 2
@@ -566,14 +569,15 @@ class Transfer(Component):
         thumb_ratio = scroll_offset / max_scroll if max_scroll > 0 else 0
         thumb_y = sb_y + (sb_h - thumb_h) * thumb_ratio
 
-        # ✅ antd 语义：滚动条 track/thumb 用 fill 系列
+        # ✅ antd 语义：滚动条 track/thumb 用 fill 系列，圆角按宽/高尺寸派生胶囊（§0.1 B-7）
         track_color = theme_manager.current_theme.fill_tertiary
-        track_rect = Rect(sb_x + (scrollbar_w - 2) / 2, sb_y, 2, sb_h)
-        context.draw_rectangle(track_rect, fill_color=track_color, radius=1)
+        track_w = 2.0
+        track_rect = Rect(sb_x + (scrollbar_w - track_w) / 2, sb_y, track_w, sb_h)
+        context.draw_rectangle(track_rect, fill_color=track_color, radius=track_w / 2)
 
         thumb_color = theme_manager.current_theme.fill
         thumb_rect = Rect(sb_x, thumb_y, scrollbar_w, thumb_h)
-        context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=3)
+        context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=scrollbar_w / 2)
 
     def _render_buttons(self, context: IGraphicsContext, panel_w: float):
         btn_w = 28
@@ -610,7 +614,7 @@ class Transfer(Component):
                 btn_rect,
                 fill_color=bg_color,
                 border_color=None,
-                radius=4,
+                radius=theme_manager.current_theme.border_radius_sm,
             )
 
             arrow_s = 14

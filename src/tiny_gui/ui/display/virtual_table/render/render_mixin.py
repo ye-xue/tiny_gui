@@ -1103,8 +1103,8 @@ class VirtualTableRenderMixin:
         _SCROLL_EPS = 2
         v_sb_size = self.scrollbar.fixed_size if self.scrollbar else 0
         h_sb_size = self._h_scrollbar.fixed_size if self._h_scrollbar else 0
-        scrollbar_width = 0
-        scrollbar_height = 0
+        scrollbar_width: float = 0.0
+        scrollbar_height: float = 0.0
         col_widths = []
         total_cols_width = 0.0
         for _ in range(3):
@@ -1776,7 +1776,7 @@ class VirtualTableRenderMixin:
                 fill_color=None,
                 border_color=theme_manager.current_theme.primary,
                 border_width=1,
-                radius=2,
+                radius=theme_manager.current_theme.border_radius_xs,
             )
 
         if self._is_selection_column(col):
@@ -1988,7 +1988,7 @@ class VirtualTableRenderMixin:
         # 渲染图标和文本（整体垂直居中）
         if icon:
             # 图标(24) + 间距(6) + 文本(20) = 50, 各半 25
-            icon_font = Font(size=24)
+            icon_font = Font(size=theme_manager.current_theme.font_size_xxl)
             icon_rect = Rect(center_x - 12, center_y - 25, 24, 24)
             context.draw_text(icon, icon_rect, icon_font, text_color)
             text_font = Font(size=theme_manager.current_theme.font_size_base)

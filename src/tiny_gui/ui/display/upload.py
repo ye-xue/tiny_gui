@@ -383,6 +383,8 @@ class Upload(Component):
 
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
+        # 进度条胶囊半径 = 条高/2（antd Upload 复用 Progress 的 lineBorderRadius，§0.1 B-2）
+        bar_radius = upload_metrics()["bar_height"] / 2
         # 窄宽/多文件时行内坐标可能为负或越出布局矩形：统一裁剪到自身范围，
         # 避免画到相邻组件上（红线 2：越界绘制必须有边界）
         context.save_clip()
@@ -417,7 +419,9 @@ class Upload(Component):
             for index, entry in enumerate(self._files if self.show_upload_list else []):
                 y = self._drop_height + self._pad + index * self._row_height
                 context.draw_rectangle(
-                    Rect(0, y, max(0.0, self.width), self._row_height - 2), fill_color=t.fill_quaternary, radius=4
+                    Rect(0, y, max(0.0, self.width), self._row_height - 2),
+                    fill_color=t.fill_quaternary,
+                    radius=t.border_radius_sm,
                 )
                 name = self._truncate(context, entry.name, max(1.0, name_width), row_font)
                 context.draw_text(name, Rect(8, y + 5, name_width, 18), row_font, t.text)
@@ -430,12 +434,12 @@ class Upload(Component):
                 )
                 # 进度条
                 bar = Rect(max(0.0, self.width - 66), y + 11, 40, 4)
-                context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=2)
+                context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=bar_radius)
                 progress = max(0.0, min(100.0, entry.progress)) / 100.0
                 if progress > 0:
                     color = t.success if entry.status == "done" else (t.error if entry.status == "error" else t.primary)
                     context.draw_rectangle(
-                        Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=2
+                        Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=bar_radius
                     )
                 # 删除按钮
                 if index == self._remove_hovered:

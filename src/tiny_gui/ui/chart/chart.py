@@ -47,7 +47,6 @@ class Chart(Component):
     show_labels = reactive_attr(default=True, invalidates="repaint")
     show_percent = reactive_attr(default=True, invalidates="repaint")
     line_width: float = reactive_attr(default=2.0, invalidates="repaint")
-    bar_radius: float = reactive_attr(default=2.0, invalidates="repaint")
     inner_radius_ratio: float = reactive_attr(default=0.5, invalidates="repaint")
     grid_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     tooltip = reactive_attr(default=True, invalidates="repaint")
@@ -105,6 +104,32 @@ class Chart(Component):
             return self.grid_color
         return theme_manager.current_theme.border_secondary
 
+    # bar_radius 保留手写 property：未显式设置时需在读取/渲染期回退主题 border_radius_xs
+    _bar_radius: Optional[float]
+
+    @property
+    def effective_bar_radius(self) -> float:
+        """最终生效的柱状图圆角半径：显式值优先，未设置时跟随主题 ``border_radius_xs``。"""
+        if self._bar_radius is not None:
+            return self._bar_radius
+        return float(theme_manager.current_theme.border_radius_xs)
+
+    @property
+    def bar_radius(self) -> float:
+        """柱状图圆角半径（未显式设置时返回主题 ``border_radius_xs`` 回退值）。
+
+        既有读取调用点（如默认值断言）依赖此语义；显式传入的值原样返回。
+        """
+        return self.effective_bar_radius
+
+    @bar_radius.setter
+    def bar_radius(self, value: Optional[float]):
+        converted = None if value is None else float(value)
+        if self._bar_radius == converted:
+            return
+        self._bar_radius = converted
+        self.request_repaint()
+
     @property
     def reference_lines(self) -> List[Dict[str, Any]]:
         return self._reference_lines
@@ -156,7 +181,7 @@ class Chart(Component):
         show_labels: bool = True,
         show_percent: bool = True,
         line_width: float = 2.0,
-        bar_radius: float = 2.0,
+        bar_radius: Optional[float] = None,
         inner_radius_ratio: float = 0.5,
         grid_color: Optional[Color] = None,
         reference_lines: Optional[List[Dict[str, Any]]] = None,
@@ -185,7 +210,7 @@ class Chart(Component):
             show_labels: 是否显示轴标签
             show_percent: 是否显示百分比（饼图/环形图）
             line_width: 折线宽度
-            bar_radius: 柱状图圆角半径
+            bar_radius: 柱状图圆角半径（None 跟随主题 border_radius_xs）
             inner_radius_ratio: 环形图内径比例
             grid_color: 网格线颜色
             reference_lines: 参考线列表，每项包含 value, label, color 等（None 表示无参考线）
@@ -214,8 +239,11 @@ class Chart(Component):
         self.show_grid = show_grid
         self.show_labels = show_labels
         self.show_percent = show_percent
+        # property 存储字段先于首次赋值初始化（setter 相等守卫会读取）
+        self._bar_radius = None
         self.line_width = line_width
-        self.bar_radius = bar_radius
+        if bar_radius is not None:
+            self.bar_radius = bar_radius
         self.inner_radius_ratio = inner_radius_ratio
         self.grid_color = grid_color
         self.reference_lines = reference_lines or []
@@ -525,7 +553,11 @@ class Chart(Component):
         # 绘制背景色
         if self.background_color is not None:
             # ✅ self.background_color 已是 Color 实例
-            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=self.background_color, radius=4)
+            context.draw_rectangle(
+                Rect(0, 0, self.width, self.height),
+                fill_color=self.background_color,
+                radius=theme_manager.current_theme.border_radius_sm,
+            )
 
         if self.type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._render_pie(context)
@@ -588,7 +620,11 @@ class Chart(Component):
         x = start_x
         for i, (label, color) in enumerate(items):
             # ✅ color 已是 Color 实例（来自 _get_series_color / _get_slice_color）
-            context.draw_rectangle(Rect(x, y, box_size, box_size), fill_color=color, radius=2)
+            context.draw_rectangle(
+                Rect(x, y, box_size, box_size),
+                fill_color=color,
+                radius=theme_manager.current_theme.border_radius_xs,
+            )
             tw, th = context.measure_text(label, font)
             context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
             x += item_widths[i]
@@ -865,9 +901,9 @@ class Chart(Component):
                         min(255, bar_color.g + 30),
                         min(255, bar_color.b + 30),
                     )
-                    context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self.bar_radius)
+                    context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self.effective_bar_radius)
                 else:
-                    context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.bar_radius)
+                    context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.effective_bar_radius)
                 self._cached_bars[(si, gi)] = (bar_rect.x, bar_rect.y, bar_rect.width, bar_rect.height)
                 if self.show_values:
                     self._render_bar_value(context, val, bar_rect, horizontal)
@@ -953,9 +989,9 @@ class Chart(Component):
                         min(255, bar_color.g + 30),
                         min(255, bar_color.b + 30),
                     )
-                    context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self.bar_radius)
+                    context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self.effective_bar_radius)
                 else:
-                    context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.bar_radius)
+                    context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.effective_bar_radius)
                 self._cached_bars[(si, gi)] = (bar_rect.x, bar_rect.y, bar_rect.width, bar_rect.height)
                 if self.show_values and val != 0:
                     self._render_bar_value(context, val, bar_rect, horizontal)

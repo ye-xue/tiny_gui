@@ -618,7 +618,7 @@ class Tree(Component):
 
         pref_w, pref_h = self.get_preferred_size()
 
-        scrollbar_width = 0
+        scrollbar_width = 0.0
         if self.scrollbar:
             scrollbar_width = self.scrollbar.fixed_size
 
@@ -775,15 +775,19 @@ class Tree(Component):
             fill_color=fill,
             border_color=border,
             border_width=1,
-            radius=2,
+            radius=t.border_radius_sm,
         )
         if state is True:
             cy = y + size / 2
             context.draw_line(x + 3, cy, x + 6, y + size - 4, t.white, 1.6)
             context.draw_line(x + 6, y + size - 4, x + size - 3, y + 4, t.white, 1.6)
         elif state is None:
+            # 半选内条：胶囊半径按条高派生（= h/2，不随主题圆角变化，§0.1 B-2）
+            bar_height = 2.0
             context.draw_rectangle(
-                Rect(x + 3, y + size / 2 - 1, size - 6, 2), fill_color=t.primary, radius=1
+                Rect(x + 3, y + size / 2 - bar_height / 2, size - 6, bar_height),
+                fill_color=t.primary,
+                radius=bar_height / 2,
             )
 
     def find_component_at(self, x: float, y: float):

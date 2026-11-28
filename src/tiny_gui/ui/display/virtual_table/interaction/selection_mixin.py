@@ -286,7 +286,9 @@ class VirtualTableSelectionMixin:
 
         if state == "all":
             context.draw_rectangle(
-                Rect(box_x, box_y, box_size, box_size), fill_color=active_fill, radius=3
+                Rect(box_x, box_y, box_size, box_size),
+                fill_color=active_fill,
+                radius=theme.border_radius_sm,
             )
             s = 3
             mid_x = box_x + box_size / 2
@@ -295,7 +297,9 @@ class VirtualTableSelectionMixin:
             context.draw_line(mid_x - 1, mid_y + s, mid_x + s, mid_y - s + 1, mark_color, 2)
         elif state == "partial":
             context.draw_rectangle(
-                Rect(box_x, box_y, box_size, box_size), fill_color=active_fill, radius=3
+                Rect(box_x, box_y, box_size, box_size),
+                fill_color=active_fill,
+                radius=theme.border_radius_sm,
             )
             mid_y = box_y + box_size / 2
             context.draw_line(box_x + 4, mid_y, box_x + box_size - 4, mid_y, mark_color, 2)
@@ -305,7 +309,7 @@ class VirtualTableSelectionMixin:
                 fill_color=fill_color,
                 border_color=border_color,
                 border_width=1,
-                radius=3,
+                radius=theme.border_radius_sm,
             )
 
     # ===== 用户数据 checkbox 列 =====
@@ -368,10 +372,13 @@ class VirtualTableSelectionMixin:
         border_color = theme_manager.current_theme.border_secondary
         primary_color = theme_manager.current_theme.primary
         white_color = theme_manager.current_theme.white
+        radius = theme_manager.current_theme.border_radius_sm
 
         if checked_count == total and total > 0:
             # 全选：填充 + 勾选
-            context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
+            context.draw_rectangle(
+                Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=radius
+            )
             # 勾选标记（使用线条绘制，与数据单元格保持一致，确保居中）
             s = 3
             mid_x = box_x + box_size / 2
@@ -380,7 +387,9 @@ class VirtualTableSelectionMixin:
             context.draw_line(mid_x - 1, mid_y + s, mid_x + s, mid_y - s + 1, white_color, 2)
         elif checked_count > 0:
             # 部分选中：填充 + 横线
-            context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
+            context.draw_rectangle(
+                Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=radius
+            )
             mid_y = box_y + box_size / 2
             context.draw_line(
                 box_x + 4,
@@ -397,7 +406,7 @@ class VirtualTableSelectionMixin:
                 fill_color=white_color,
                 border_color=border_color,
                 border_width=1,
-                radius=3,
+                radius=radius,
             )
 
     def _toggle_checkbox_all(self: "VirtualTableHost", col: TableColumn):

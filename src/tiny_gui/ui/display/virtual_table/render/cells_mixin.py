@@ -6,7 +6,7 @@ from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
-from ...._metrics import checkbox_metrics, radio_metrics
+from ...._metrics import checkbox_metrics, radio_metrics, table_metrics
 from ....enums import ComponentSize, TableCellType, TableColumnAlign
 from ..column import TableColumn
 
@@ -481,20 +481,22 @@ class VirtualTableCellsMixin:
         font_size = theme_manager.current_theme.font_size_xs
         # 进度条高度需完全包裹百分比文字（文字高 font_size + 上下内边距）
         bar_height = font_size + 6
+        # 胶囊圆角按 antd lineBorderRadius 语义派生：min(bar_radius, bar_height/2)（§0.1 B-2）
+        bar_radius = min(table_metrics()["bar_radius"], bar_height / 2)
         bar_y = row_y + (cell_height - bar_height) / 2
         bar_width = col_width - padding * 2
 
         # 背景条
         bg_color = theme_manager.current_theme.bg_layout
         bg_rect = Rect(cx + padding, bar_y, bar_width, bar_height)
-        context.draw_rectangle(bg_rect, fill_color=bg_color, radius=4)
+        context.draw_rectangle(bg_rect, fill_color=bg_color, radius=bar_radius)
 
         # 进度条
         if progress > 0:
             primary_color = theme_manager.current_theme.primary
             fill_width = max(4, bar_width * progress)
             fill_rect = Rect(cx + padding, bar_y, fill_width, bar_height)
-            context.draw_rectangle(fill_rect, fill_color=primary_color, radius=4)
+            context.draw_rectangle(fill_rect, fill_color=primary_color, radius=bar_radius)
 
         # 百分比文本（绘制在进度条上方，垂直居中）
         font = Font(size=font_size, weight=400)
@@ -522,22 +524,19 @@ class VirtualTableCellsMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
-        border_color = (
-            theme_manager.current_theme.border_disabled
-            if disabled
-            else theme_manager.current_theme.border_secondary
-        )
+        theme = theme_manager.current_theme
+        border_color = theme.border_disabled if disabled else theme.border_secondary
 
         if checked:
             # 禁用态保留选中填充，仅换成禁用色（disabled 不覆盖语义）
-            primary_color = (
-                theme_manager.current_theme.text_disabled
-                if disabled
-                else theme_manager.current_theme.primary
+            primary_color = theme.text_disabled if disabled else theme.primary
+            context.draw_rectangle(
+                Rect(box_x, box_y, box_size, box_size),
+                fill_color=primary_color,
+                radius=theme.border_radius_sm,
             )
-            context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
             # 勾选标记（白色：主色背景上的勾选标记）
-            white_color = theme_manager.current_theme.white
+            white_color = theme.white
             s = 3
             mid_x = box_x + box_size / 2
             mid_y = box_y + box_size / 2
@@ -549,7 +548,7 @@ class VirtualTableCellsMixin:
                 fill_color=None,
                 border_color=border_color,
                 border_width=1,
-                radius=3,
+                radius=theme.border_radius_sm,
             )
 
     def _render_radio_cell(
@@ -607,8 +606,9 @@ class VirtualTableCellsMixin:
         img_x = cx + (col_width - img_size) / 2
         img_y = row_y + (cell_height - img_size) / 2
 
-        bg_color = theme_manager.current_theme.bg_layout
-        border_color = theme_manager.current_theme.border_secondary
+        theme = theme_manager.current_theme
+        bg_color = theme.bg_layout
+        border_color = theme.border_secondary
 
         # 绘制占位背景
         context.draw_rectangle(
@@ -616,13 +616,13 @@ class VirtualTableCellsMixin:
             fill_color=bg_color,
             border_color=border_color,
             border_width=1,
-            radius=4,
+            radius=theme.border_radius_sm,
         )
 
         # 如果有值, 显示首字符作为占位
         if cell_value:
             display = str(cell_value)[:2]
-            placeholder_font_size = theme_manager.current_theme.font_size_xs
+            placeholder_font_size = theme.font_size_xs
             font = Font(size=placeholder_font_size, weight=400)
             text_color = theme_manager.current_theme.text_tertiary
             text_rect = Rect(
