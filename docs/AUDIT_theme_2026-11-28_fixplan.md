@@ -3,6 +3,16 @@
 > 配套：[AUDIT_theme_2026-11-28.md](AUDIT_theme_2026-11-28.md)（结论与分类发现）、`build/audit_theme/static_*.md`（分域逐条证据）、`build/audit_theme/dynamic_report.md`（动态实测）。
 > 本文把审计结论整理成**可直接施工的批次清单**：每个条目都有 file:line、现状、目标、验收方式。
 > 基线 HEAD：`ea90d304`。审计未改代码；施工前请先确认工作树干净。
+>
+> **施工状态（2026-11-28 已完成）**：B0 → B1 → B2（B2a/B2b/B2c）→ B3 → B4 已按批次落地，逐批独立提交：
+> `588951f`（B0）· `f6303d1`（B1）· `ba03086`（B2b）· `87d98e2`（B0 补丁）· `ab0e0e0`（B2a）·
+> `46669d6`（B2c）· `552d6ee`（B3）· `fa0d6d6`（B4）。验收口径：`ruff` 0 / `mypy` 0 /
+> `pytest` 8599 passed（33 skipped，headless）。
+> 未执行项：**B-opt（O-1～O-6 antd 视觉对齐）** 属可选项，需产品视觉确认后另起批次；
+> B1 的 4 处 `↔视觉` 默认变化（Table checkbox 3→4、Tree checkbox 2→4、Transfer checkbox 2→4、
+> Table Progress 4→8）已由测试数值锁定，before/after 截图需在真实后端演示环境补。
+> 已知限制：Table 行高 compact 暂不收缩（B-3，待 O-4/O-6）；`chart.background_radius/bar_radius`
+> 默认值由 `border_radius` alias 派生（组件覆盖仍生效）。
 
 ---
 
