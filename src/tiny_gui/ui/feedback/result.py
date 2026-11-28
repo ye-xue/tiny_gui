@@ -186,7 +186,7 @@ class Result(Component):
         items = list(extra)
         if not items:
             return None
-        return Row(children=items, spacing=8, main_axis_size="min")
+        return Row(children=items, spacing=result_metrics()["extra_gap"], main_axis_size="min")
 
     def _rebuild(self) -> None:
         self._detach_managed()

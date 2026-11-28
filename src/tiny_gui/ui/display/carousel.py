@@ -299,7 +299,8 @@ class Carousel(Component):
 
     def _arrow_rects(self) -> Tuple[Rect, Rect]:
         """左右箭头矩形（布局/绘制/命中唯一来源；窄宽时钳制在布局矩形内）。"""
-        arrow_s = 24.0
+        # 箭头尺寸走 carousel metrics（P3 死 key 接通，默认 24 = 原字面量）
+        arrow_s = float(carousel_metrics()["arrow_size"])
         arrow_y = (self.height - arrow_s) / 2.0
         left_x = min(8.0, max(0.0, self.width - arrow_s))
         right_x = max(0.0, self.width - 8.0 - arrow_s)

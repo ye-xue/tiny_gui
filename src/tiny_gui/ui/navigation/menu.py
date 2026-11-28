@@ -515,16 +515,16 @@ class Menu(Component):
         菜单项按内容自适应宽度（文字估算 + 图标/箭头占位），对齐主流 GUI 菜单栏。
         """
         metrics = menu_metrics()
-        font_size = theme_manager.current_theme.font_size_base
         item_pad_x = metrics["item_pad_x"]
         icon_gap = float(metrics["icon_gap"])
+        icon_slot = float(metrics["icon_slot"])
         arrow_size = float(metrics["arrow_size"])
         x = float(metrics["bar_pad_x"])
         result: List[Tuple[MenuItem, float, float]] = []
         for item in self._items:
             w = item_pad_x * 2 + self._label_width(item.label)
             if item.icon and self._show_icon:
-                w += font_size + 4 + icon_gap
+                w += icon_slot + icon_gap
             if item.children:
                 w += arrow_size + 4
             w = max(w, float(metrics["bar_item_min_width"]))
@@ -557,7 +557,6 @@ class Menu(Component):
         """计算弹出面板宽度（容纳最长标签 + 可选图标列 + 可选快捷键 + 可选箭头列）"""
         theme = theme_manager.current_theme
         metrics = menu_metrics()
-        font_size = theme.font_size_base
         has_icon = any(item.checked is not None for item in items) or (
             self._show_icon and any(item.icon for item in items)
         )
@@ -565,7 +564,7 @@ class Menu(Component):
         label_w = max((self._label_width(item.label) for item in items), default=0.0)
         width = metrics["item_pad_x"] * 2 + label_w
         if has_icon:
-            width += font_size + 4 + float(metrics["icon_gap"])
+            width += float(metrics["icon_slot"]) + float(metrics["icon_gap"])
         shortcut_w = max(
             (
                 estimate_text_width(item.shortcut, theme.font_size_sm)
@@ -658,8 +657,8 @@ class Menu(Component):
         return float(menu_metrics()["item_pad_x"])
 
     def menu_icon_slot(self, font_size: float) -> float:
-        """面板行图标槽宽（字号 + 4；menu schema 无 icon_slot_extra key）。"""
-        return font_size + 4.0
+        """面板行图标槽宽（menu schema ``icon_slot``，默认 = font_size_base + 4）。"""
+        return float(menu_metrics()["icon_slot"])
 
     def menu_icon_gap(self) -> float:
         """图标槽与文字之间 / 文字右侧呼吸空间（menu schema ``icon_gap``）。"""
@@ -813,6 +812,7 @@ class Menu(Component):
         item_h = self._get_item_height()
         metrics = menu_metrics()
         icon_gap = float(metrics["icon_gap"])
+        icon_slot = float(metrics["icon_slot"])
         arrow_size = float(metrics["arrow_size"])
         hover_inset = float(metrics["hover_inset"])
 
@@ -864,12 +864,12 @@ class Menu(Component):
                     item.icon,
                     content_x,
                     (item_h - font_size) / 2,
-                    font_size + 4,
+                    icon_slot,
                     font_size,
                     active_font if is_active else font,
                     color_obj,
                 )
-                content_x += font_size + 4 + icon_gap
+                content_x += icon_slot + icon_gap
 
             label_rect = Rect(
                 content_x,

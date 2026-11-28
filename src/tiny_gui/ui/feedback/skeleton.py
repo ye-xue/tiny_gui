@@ -185,7 +185,14 @@ class Skeleton(_SkeletonPulse, Component):
         finite = available_width != float("inf") and available_width > 0
         avail = float(available_width) if finite else _FALLBACK_WIDTH
 
-        avatar_size = float(avatar.size) if avatar is not None else 0.0
+        avatar_size = 0.0
+        if avatar is not None:
+            # 未显式指定 size 时读 skeleton metrics（P3 死 key 接通，默认 48 = 原字面量）
+            avatar_size = (
+                float(metrics["avatar_size"])
+                if avatar.size is None
+                else float(avatar.size)
+            )
         gap = float(t.spacing_md) if avatar is not None else 0.0
         content_avail = max(0.0, avail - avatar_size - gap) if avatar is not None else avail
 

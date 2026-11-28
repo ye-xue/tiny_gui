@@ -53,9 +53,9 @@ class SkeletonParagraphConfig:
 
 @dataclass(frozen=True)
 class SkeletonAvatarConfig:
-    """头像占位配置。"""
+    """头像占位配置（``size=None`` 时回退 ``skeleton_metrics()["avatar_size"]``）。"""
 
-    size: float = 48
+    size: Optional[float] = None
     shape: str = "circle"
 
 
@@ -143,7 +143,8 @@ def normalize_avatar(value: Any) -> Optional[SkeletonAvatarConfig]:
             "Skeleton.avatar 只接受 bool / dict / SkeletonAvatarConfig，"
             f"收到 {type(value).__name__}"
         )
-    _require_number("avatar.size", cfg.size)
+    if cfg.size is not None:
+        _require_number("avatar.size", cfg.size)
     if cfg.shape not in ("circle", "square"):
         raise ValueError(f"Skeleton avatar.shape 只接受 circle / square，收到 {cfg.shape!r}")
     return cfg

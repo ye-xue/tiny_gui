@@ -357,11 +357,12 @@ class Pagination(Component):
         pagers = self._get_pagers()
         pager_w = (len(pagers) + 2) * btn_size + (len(pagers) + 1) * gap
         extra_w = 0.0
+        extra_gap = float(metrics["extra_gap"])
         if self._show_size_changer:
-            extra_w += gap + metrics["size_select_width"]
+            extra_w += extra_gap + metrics["size_select_width"]
         if self._quick_jumper:
             extra_w += (
-                gap
+                extra_gap
                 + self._jump_label_width("跳至")
                 + metrics["jump_gap"]
                 + metrics["jump_input_width"]
@@ -560,18 +561,19 @@ class Pagination(Component):
         self._sync_widget_height()
         metrics = pagination_metrics(self.size)
         jump_gap = float(metrics["jump_gap"])
+        extra_gap = float(metrics["extra_gap"])
         offset_x = self._get_offset_x()
         btn = self.effective_btn_size
         pagers = self._get_pagers()
         pager_w = (len(pagers) + 2) * btn + (len(pagers) + 1) * self.effective_gap
-        x = offset_x + pager_w + self.effective_gap
+        x = offset_x + pager_w + extra_gap
         if self._size_select is not None:
             w, h = self._size_select.layout(
                 BoxConstraints.tight(float(metrics["size_select_width"]), self._widget_height())
             )
             self._size_select.set_bounds_internal(x, (self.height - h) / 2, w, h)
             self._size_rect = (x, (self.height - h) / 2, w, h)
-            x += w + self.effective_gap
+            x += w + extra_gap
         if self._jump_input is not None:
             prefix = "跳至"
             prefix_w, prefix_h = self._measure_text(prefix, self.effective_font_size)
@@ -683,11 +685,12 @@ class Pagination(Component):
         return w
 
     def _get_offset_x(self) -> float:
-        """获取总条数文本区域的宽度偏移"""
+        """获取总条数文本区域的宽度偏移（文本宽 + ``total_gap`` 留白）"""
         text = self._total_text()
         if text is None:
             return 0.0
-        return self._measure_text_width(text, self.effective_font_size) + 16
+        total_gap = float(pagination_metrics(self.size)["total_gap"])
+        return self._measure_text_width(text, self.effective_font_size) + total_gap
 
     def _render_pagers(self, context: IGraphicsContext):
         rects = self._get_pager_rects()

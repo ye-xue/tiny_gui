@@ -19,6 +19,13 @@ from .text import Text
 
 _BREAKPOINT_ORDER = ("xs", "sm", "md", "lg", "xl")
 
+#: 文本种类 → descriptions metrics 字号 key（显式映射，避免动态拼接 key 无法被死 key 测试发现）
+_FONT_SIZE_KEYS = {
+    "title": "title_font_size",
+    "label": "label_font_size",
+    "content": "content_font_size",
+}
+
 _STYLE_KEYS = {
     "color",
     "font_size",
@@ -297,7 +304,7 @@ class Descriptions(Component):
         metrics = descriptions_metrics(self._size)
         kwargs: Dict[str, Any] = {
             "wrap": True,
-            "font_size": metrics[f"{kind}_font_size"],
+            "font_size": metrics[_FONT_SIZE_KEYS[kind]],
         }
         if kind == "label":
             kwargs["type"] = "secondary"
@@ -382,7 +389,7 @@ class Descriptions(Component):
     def _apply_text_sizes(self) -> None:
         metrics = descriptions_metrics(self._size)
         for widget, kind in self._texts:
-            widget.font_size = metrics[f"{kind}_font_size"]
+            widget.font_size = metrics[_FONT_SIZE_KEYS[kind]]
 
     def _label_text(self, label: str) -> str:
         return label + ":" if self._colon and label else label

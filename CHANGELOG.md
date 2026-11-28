@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+### 主题令牌审计修复（配合 `docs/AUDIT_theme_2026-11-28.md` / `_fixplan.md`）
+
+> 目标：让「圆角 / 间距 / 字号」全部可随主题配置切换（此前 25 处圆角、约 56 组内部间距
+> 为字面量，Dropdown 面板存在持久冻结缺陷）。默认值全部对齐迁移前视觉，仅 4 处 antd 对齐项
+> （Table / Tree / Transfer 勾选框圆角 3/2→4、Table Progress 胶囊 4→8）为有意视觉变化。
+
+- **B0 metrics schema 扩展**：`ui/_metrics.py` 新增约 110 个组件内部尺寸 key（Table / Chart /
+  Modal / Drawer / Notification / Menu / ContextMenu / Steps / Tabs / Pagination /
+  Popconfirm / Popover / Tooltip / Card / Timeline / Upload / Select / Cascader /
+  TreeSelect / Picker / Calendar / Checkbox / Radio / Switch / Slider / Segmented /
+  Input / InputNumber / Transfer / Tree / Console / Dropdown），并补齐 Chart / Card /
+  Timeline / Steps / InputNumber / Dropdown 的组件覆盖别名；compact 收缩档位改为合并，
+  避免新 key 在紧凑主题丢失。
+- **B1 圆角 / 字号 token 化（25 处）**：Table / Tree / Transfer 勾选框统一
+  `border_radius_sm`；Table Progress 列、Upload 进度条、Tree 内条、Transfer 自绘滚动条
+  按 §0.1 决策使用「胶囊」尺寸派生（`min(bar_radius, h/2)` / `w/2`，不随圆角种子变化）；
+  Chart 背景/图例、Image 缩略图、Upload 行底改主题圆角；Table 编辑错误文本 / 空态字号、
+  Image 预览计数色改 token；`Chart.bar_radius` 默认 `None` 回退 `border_radius_xs`。
+- **B2 内部间距 token 化（约 56 组）**：Table / Chart / Modal / Drawer / Notification /
+  Menu / ContextMenu / Steps / Tabs / Pagination / Popconfirm / Popover / Tooltip /
+  Card / Timeline / Upload / Select / Cascader / RangePicker / Calendar / Checkbox /
+  Radio / Switch / Slider / Input / Segmented / TreeSelect / InputNumber / Transfer /
+  Tree / Console / Spin 的 padding / spacing / gap / 行高 / 图标槽改读
+  `*_metrics()`；删除组件内私有间距常量；接通 `steps.circle_gap`、`loading.gap`、
+  `skeleton.avatar_size`、`carousel.arrow_size` 等「已定义未读取」key。
+- **B3 动态切换 / 快照修复（13 项）**：Dropdown 弹层表面（颜色/边框/圆角/padding）每次
+  layout 重读主题；Select 打开态切主题重建触发器与下拉面板；Table 重挂载字体缓存失效；
+  Notification / Message / Popconfirm 图标语义色随主题刷新；Form / FormItem / FormList
+  spacing 主题监听；Console 已写行字号不再固化；Scrollbar / Loading 服务 / Empty /
+  Statistic / Tag / Upload metrics 实时读取；Shadow 默认几何回退 shadow token；
+  MediaQueryData.breakpoint 即时计算。
+- **B4 纪律测试**：`tests/theme/test_token_discipline.py` 扩展为全量组件的
+  radius / padding / spacing / gap / font_size 字面量扫描 + 死 key 扫描；
+  新增主题切换集成矩阵（light→dark→light 恢复 / compact / 自定义 seeds / 浮层打开态）、
+  每个 schema key 的 `SeedTokens(components=…)` 覆盖矩阵、B-1/B-2/B-3/B-7 决策专项断言。
+
 > Console 组件改为「按行缓存折行度量 + 行高 Fenwick 前缀和 + 二分可见区间 + 只物化可见行」：
 > 追加日志 / 滚动不再随缓冲行数退化（500 行追加帧 366ms → 1.5ms，1 万行仍 1.2ms）；
 > 首屏改为「估算高度 + 可见行精确升级」，10 万行中文日志首屏 0.6s（原 28s）。
