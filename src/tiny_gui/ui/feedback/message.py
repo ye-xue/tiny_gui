@@ -207,10 +207,41 @@ class Message(OverlayComponent):
             height += self.effective_message_spacing * max(0, len(active) - 1)
         return (width, height)
 
+    def _sync_parts_theme(self, msg: MessageItem) -> None:
+        """按当前主题重读条目内图标 / 文本 / 关闭按钮的尺寸与语义色（B3-5）。
+
+        条目 parts 在构造期创建（图标以显式 Color 传入），若不重读，切主题后
+        图标色 / 字号会停留在创建瞬间的快照。Message 条目通常短命，但打开态切主题
+        仍需即时生效。
+        """
+        theme = theme_manager.current_theme
+        parts = msg.parts
+        icon = parts.get("icon")
+        if icon is not None:
+            # parts 声明为 Dict[str, Component]，具体是 Icon / Spin；用 setattr 收窄类型
+            setattr(icon, "size", float(theme.font_size_xl))
+            setattr(
+                icon,
+                "color",
+                theme.primary
+                if msg.type == MessageType.LOADING
+                else resolve_type_color(msg.type, default_token="info"),
+            )
+        content = parts.get("content")
+        if content is not None:
+            setattr(content, "font_size", int(theme.font_size_base))
+        close = parts.get("close")
+        if close is not None:
+            setattr(close, "size", float(theme.font_size_base))
+            setattr(close, "color", theme.text_tertiary)
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._items:
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
+
+        for item in self._items:
+            self._sync_parts_theme(item)
 
         theme = theme_manager.current_theme
         pad = float(theme.spacing_xs)

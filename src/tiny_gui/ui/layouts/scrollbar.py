@@ -117,9 +117,6 @@ class Scrollbar(Component):
         # 但滑块比例仍应基于真实视口。
         self._track_length: float = 0
 
-        metrics = scrollbar_metrics()
-        self.fixed_size = int(metrics["size"])
-        self.min_thumb_size = int(metrics["min_thumb_size"])
         self.hovered = False
         self.track_hovered = False
 
@@ -138,6 +135,16 @@ class Scrollbar(Component):
         self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
         self.on(EventType.MOUSE_WHEEL, self._on_mouse_wheel)
+
+    @property
+    def fixed_size(self) -> float:
+        """轨道粗细：每次读当前主题 metrics（B3-9：组件跨主题不得冻结尺寸）。"""
+        return float(scrollbar_metrics()["size"])
+
+    @property
+    def min_thumb_size(self) -> float:
+        """滑块长度绝对下限：每次读当前主题 metrics（B3-9）。"""
+        return float(scrollbar_metrics()["min_thumb_size"])
 
     @property
     def orientation(self) -> ScrollDirection:

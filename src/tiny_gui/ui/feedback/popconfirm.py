@@ -69,6 +69,8 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         self._icon_widget: Optional[Component] = None
         self._title_lines: List[str] = []
         self._desc_lines: List[str] = []
+        # 图标是否是组件自动创建的（颜色/尺寸来自主题）；用户传 Component 时为 False
+        self._icon_uses_theme_color = False
         # 悬浮触发：指针移入气泡时取消关闭计时，移出时重新计时
         self.on(EventType.MOUSE_ENTER, lambda e: popconfirm._cancel_hover_close())
         self.on(EventType.MOUSE_LEAVE, lambda e: popconfirm._handle_mouse_leave(e))
@@ -87,6 +89,7 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         self._title_widget = None
         self._desc_widget = None
         self._icon_widget = None
+        self._icon_uses_theme_color = False
 
     def _sync_widgets(self) -> None:
         self._detach_widgets()
@@ -98,13 +101,16 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         if icon is not None:
             if isinstance(icon, Component):
                 self._icon_widget = icon
+                self._icon_uses_theme_color = False
             else:
                 self._icon_widget = Icon(
                     text=str(icon), size=icon_size, color=pc._icon_color()
                 )
+                self._icon_uses_theme_color = True
         else:
             factory = Warning if pc.ok_type == ButtonColor.DANGER else QuestionCircle
             self._icon_widget = factory(size=icon_size, color=pc._icon_color())
+            self._icon_uses_theme_color = True
 
         title = pc.title
         if isinstance(title, Component):
@@ -176,6 +182,12 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         pad_v = float(metrics["padding_v"])
         icon_size = float(metrics["icon_size"])
         desc_gap = float(metrics["desc_gap"])
+
+        if self._icon_widget is not None and self._icon_uses_theme_color:
+            # B3-5：图标为组件自动创建时，每轮 layout 重读主题语义色 / 尺寸，
+            # 避免气泡存活期间切主题后图标停留首帧快照。
+            setattr(self._icon_widget, "color", pc._icon_color())
+            setattr(self._icon_widget, "size", icon_size)
 
         icon_w = icon_size + float(metrics["icon_gap"])
         text_natural = max(

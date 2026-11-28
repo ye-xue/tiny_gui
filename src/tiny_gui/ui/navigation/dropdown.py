@@ -12,6 +12,7 @@ from typing import Any, Callable, FrozenSet, List, Optional, Tuple, Union, cast
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import dropdown_metrics
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..core import BoxConstraints, Component
 from ..enums import TriggerMode
@@ -57,21 +58,32 @@ class _DropdownPanel(AnchoredPanel):
         self.container = Container(
             child=self.menu,
             width=dropdown.menu_width,
-            padding=4,
-            color=theme_manager.current_theme.bg_elevated,
-            border_color=theme_manager.current_theme.border_secondary,
-            border_width=1,
-            border_radius=theme_manager.current_theme.border_radius_sm,
             alignment="top_left",
         )
+        self._sync_surface()
         self.add_child(self.container)
         self.on(EventType.MOUSE_ENTER, lambda e: dropdown._cancel_pending_close())
         self.on(EventType.MOUSE_LEAVE, lambda e: dropdown._schedule_close())
+
+    def _sync_surface(self) -> None:
+        """按当前主题刷新浮层表面（B3-1：Dropdown 面板跨主题不得冻结）。
+
+        面板关闭只隐藏、不销毁（同一实例复用），因此颜色 / 圆角 / 内边距必须
+        在每次 layout 重新读取，不能在构造期把 ``current_theme`` 快照进 Container。
+        """
+        theme = theme_manager.current_theme
+        container = self.container
+        container.bg_color = theme.bg_elevated
+        container.border_color = theme.border_secondary
+        container.border_width = 1
+        container.border_radius = theme.border_radius_sm
+        container.padding = dropdown_metrics()["padding"]
 
     def _on_overlay_outside_press(self, x: float, y: float):
         self._dropdown._request_open(False)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        self._sync_surface()
         child_w, child_h = self.container.layout(
             BoxConstraints.loose(constraints.max_width, constraints.max_height)
         )

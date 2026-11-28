@@ -292,6 +292,9 @@ class Tag(Component):
             close_y = (self.height - close_s) // 2
             self._close_rect = (close_x, close_y, close_s, close_s)
             if self._close_icon:
+                # close 图标在构造期以当时 metrics 尺寸创建（B3-11）：layout 时重读，
+                # 否则 components 覆盖 / 跨主题后内部 Svg 仍按旧尺寸缩放。
+                self._close_icon.size = close_s
                 self._close_icon.layout(BoxConstraints.loose(close_s, close_s))
                 self._close_icon.set_bounds_internal(close_x, close_y, close_s, close_s)
 

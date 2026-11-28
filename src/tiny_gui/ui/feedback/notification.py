@@ -395,7 +395,8 @@ class Notification(OverlayComponent):
                     self,
                     target._replace(x=target.x + dx, y=target.y + dy, opacity=0, scale=1, clip=0),
                 )
-                self._layout_icon(item)
+            # B3-4：图标语义色/尺寸每轮 layout 重读（打开态切主题后不得停留首帧快照）
+            self._layout_icon(item)
             item.motion.move_to(target)
 
     def _geometry_signature_value(self) -> tuple:
@@ -481,10 +482,10 @@ class Notification(OverlayComponent):
         metrics = notification_metrics()
         padding_top = float(metrics["padding_top"])
         padding_left = float(metrics["padding_left"])
-        padding_right = float(metrics["padding_right"])
         icon_size = float(metrics["icon_size"])
         close_size = float(metrics["close_size"])
         group_left = float(metrics["group_left"])
+        group_right_gap = float(metrics["group_right"])
         desc_gap = float(metrics["desc_gap"])
         close_inset = float(metrics["close_inset"])
         item_rect = Rect(0, 0, geometry.width, geometry.height)
@@ -494,7 +495,8 @@ class Notification(OverlayComponent):
             item.icon.paint(context)
 
         group_x = padding_left + icon_size + group_left
-        group_right = padding_right + close_size
+        # 右侧文字组让位：group_right 独立于 padding_right（默认同值），再为关闭按钮留宽
+        group_right = group_right_gap + close_size
         group_w = geometry.width - group_x - group_right
         font_title = Font(size=theme.font_size_lg, weight=700)
         title_rect = Rect(group_x, padding_top, group_w, icon_size)

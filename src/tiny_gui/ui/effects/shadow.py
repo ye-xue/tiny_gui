@@ -38,17 +38,17 @@ class Shadow(_SingleChildEffectBase):
 
     # ── 声明式属性（reactive_attr）──
     shadow_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    shadow_offset_x = reactive_attr(default=0.0, invalidates="repaint")
-    shadow_offset_y = reactive_attr(default=0.0, invalidates="repaint")
-    blur_radius = reactive_attr(default=4.0, invalidates="repaint")
+    shadow_offset_x: Optional[float] = reactive_attr(default=None, invalidates="repaint")
+    shadow_offset_y: Optional[float] = reactive_attr(default=None, invalidates="repaint")
+    blur_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
 
     def __init__(
         self,
         child: Optional[Component] = None,
         color: Optional[Color] = None,
-        offset_x: float = 0.0,
-        offset_y: float = 0.0,
-        blur_radius: float = 4.0,
+        offset_x: Optional[float] = None,
+        offset_y: Optional[float] = None,
+        blur_radius: Optional[float] = None,
         **kwargs,
     ):
         """
@@ -72,11 +72,30 @@ class Shadow(_SingleChildEffectBase):
             return self.shadow_color
         return theme_manager.current_theme.shadow_medium_color
 
+    @property
+    def effective_blur_radius(self) -> float:
+        """最终模糊半径（未指定时回退主题 ``shadow_light_blur``，B3-12）。"""
+        if self.blur_radius is not None:
+            return float(self.blur_radius)
+        return float(theme_manager.current_theme.shadow_light_blur)
+
+    @property
+    def effective_offset_x(self) -> float:
+        """最终水平偏移（未指定时 0，主题无横向 offset token）。"""
+        return 0.0 if self.shadow_offset_x is None else float(self.shadow_offset_x)
+
+    @property
+    def effective_offset_y(self) -> float:
+        """最终垂直偏移（未指定时回退主题 ``shadow_light_offset_y``，B3-12）。"""
+        if self.shadow_offset_y is not None:
+            return float(self.shadow_offset_y)
+        return float(theme_manager.current_theme.shadow_light_offset_y)
+
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：布局矩形 ∪ 阴影矩形（offset ± blur），供视口剔除使用。"""
-        blur = max(0.0, self.blur_radius)
-        ox = self.shadow_offset_x
-        oy = self.shadow_offset_y
+        blur = max(0.0, self.effective_blur_radius)
+        ox = self.effective_offset_x
+        oy = self.effective_offset_y
         x0 = min(0.0, ox - blur)
         y0 = min(0.0, oy - blur)
         x1 = max(self.width, ox + self.width + blur)
@@ -91,8 +110,8 @@ class Shadow(_SingleChildEffectBase):
         ctx.draw_shadow(
             shadow_rect,
             self.effective_shadow_color,
-            self.shadow_offset_x,
-            self.shadow_offset_y,
-            self.blur_radius,
+            self.effective_offset_x,
+            self.effective_offset_y,
+            self.effective_blur_radius,
         )
         self._child.paint(ctx)

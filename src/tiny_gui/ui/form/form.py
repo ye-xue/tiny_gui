@@ -840,6 +840,7 @@ class FormItem(Component):
 
     def on_mount(self) -> None:
         super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
         form = self._find_form()
         if form is not None:
             form._register_item(self)  # noqa: SLF001 - 同一模块协作
@@ -847,10 +848,16 @@ class FormItem(Component):
         self._apply_control_status()
 
     def on_unmount(self) -> None:
+        theme_manager.remove_listener(self._on_theme_changed)
         self._unbind_control_change()
         if self._form is not None:
             self._form._unregister_item(self)  # noqa: SLF001
         super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str) -> None:
+        """主题切换：label/body 间距在 _build_root 烘焙进 Column/Row，重建根结构（B3-6）。"""
+        self._built_signature = None
+        self._rebuild_root_if_needed()
 
     def _find_form(self) -> Optional["Form"]:
         node = self.parent
@@ -955,6 +962,8 @@ class Form(Column):
 
         self._items: List[FormItem] = []
         self._fields: Dict[NormalizedNamePath, FormItem] = {}
+        # 未显式传 spacing 时（默认 None）跟随主题 spacing_lg；显式值不随主题改写
+        self._spacing_explicit = spacing is not None
         self._initial_values: Dict[str, Any] = dict(initial_values) if initial_values else {}
         # 未注册路径的写入（AntD 语义：仍参与 values 装配）
         self._extra_values: Dict[NormalizedNamePath, Any] = {}
@@ -1346,7 +1355,18 @@ class Form(Column):
 
     def on_mount(self) -> None:
         super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
         self._form_instance._attach(self)  # noqa: SLF001 - 重新挂载时恢复实例绑定
+
+    def on_unmount(self) -> None:
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str) -> None:
+        """主题切换：未显式指定 spacing 时重读主题间距（B3-6）。"""
+        if not self._spacing_explicit:
+            self.spacing = theme_manager.current_theme.spacing_lg
+            self.request_layout()
 
     def _on_field_value_changed(self, item: FormItem) -> None:
         item_path = item.name_path

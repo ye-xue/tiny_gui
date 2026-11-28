@@ -477,6 +477,7 @@ class FormList(Column):
 
     def on_mount(self):
         super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
         self._form = self._find_form()
         if not self._seeded:
             source = self._seed_source()
@@ -491,11 +492,17 @@ class FormList(Column):
         self._rebuild()
 
     def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
         if self._form is not None and self._list_registered:
             self._form._unregister_list(self._name_path)  # noqa: SLF001
             self._list_registered = False
         self._form = None
         super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str) -> None:
+        """主题切换：Column 行间距来自 theme.spacing_xxs（B3-6）。"""
+        self.spacing = theme_manager.current_theme.spacing_xxs
+        self.request_layout()
 
 
 

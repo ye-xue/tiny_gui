@@ -143,6 +143,8 @@ class Empty(Column):
         self.spacing = t.spacing_xs
         self.padding = t.spacing_md
         if isinstance(self._image_widget, Icon):
+            # 图标尺寸来自 empty metrics（B3-11）：切主题 / components 覆盖时必须重读
+            self._image_widget.size = float(empty_metrics()["icon_size"])
             self._image_widget.color = t.text_quaternary
         self._description_widget.font_size = t.font_size_lg
         self._description_widget.color = t.text_secondary

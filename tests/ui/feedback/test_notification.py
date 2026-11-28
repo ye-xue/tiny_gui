@@ -640,12 +640,12 @@ class TestNotificationMotion:
         n.add_item(NotificationItem("Two", description="Tall"))
         n.layout(_CONSTRAINTS)
         old_box = n._layouts[first].bounds
-        # 图标只在条目 motion 创建时布局一次；render/动画帧不再重复布局
-        assert icon_layout.call_count == 0
+        # B3-4：图标语义色每轮 layout 重读（motion 已创建也布局一次）；render/动画帧不重复布局
+        assert icon_layout.call_count == 1
         ctx = HeadlessGraphicsContext()
         n.render(ctx)
         n.render(ctx)
-        assert icon_layout.call_count == 0
+        assert icon_layout.call_count == 1
         _step(n, 0.1)
         n.close_item(first)
         n.layout(_CONSTRAINTS)

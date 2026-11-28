@@ -33,7 +33,7 @@ class MediaQueryData:
     当窗口尺寸变化时，Window 会调用 update() 更新数据。
     """
 
-    __slots__ = ("_width", "_height", "_dpi_scale", "_breakpoint")
+    __slots__ = ("_width", "_height", "_dpi_scale")
 
     def __init__(self, width: int = 0, height: int = 0, dpi_scale: float = 1.0):
         """初始化媒体查询数据。
@@ -46,7 +46,6 @@ class MediaQueryData:
         self._width = width
         self._height = height
         self._dpi_scale = dpi_scale
-        self._breakpoint = self._calc_breakpoint(width)
 
     def update(self, width: int, height: int, dpi_scale: Optional[float] = None):
         """更新尺寸数据（由 Window._notify_resize 调用）"""
@@ -54,7 +53,6 @@ class MediaQueryData:
         self._height = height
         if dpi_scale is not None:
             self._dpi_scale = dpi_scale
-        self._breakpoint = self._calc_breakpoint(width)
 
     @property
     def width(self) -> int:
@@ -73,8 +71,8 @@ class MediaQueryData:
 
     @property
     def breakpoint(self) -> str:
-        """当前断点名称"""
-        return self._breakpoint
+        """当前断点名称（B3-13：即时按当前主题断点计算，不缓存构造期快照）。"""
+        return self._calc_breakpoint(self._width)
 
     @property
     def is_mobile(self) -> bool:
@@ -113,7 +111,7 @@ class MediaQueryData:
     def __repr__(self):
         return (
             f"MediaQueryData(width={self._width}, height={self._height}, "
-            f"dpi_scale={self._dpi_scale}, breakpoint='{self._breakpoint}')"
+            f"dpi_scale={self._dpi_scale}, breakpoint='{self.breakpoint}')"
         )
 
 

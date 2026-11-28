@@ -40,8 +40,9 @@ class _LoadingView(Component):
         self._spinner_size = float(metrics["spinner_size"])
         self._gap = float(metrics["gap"])
         self._spinner = Spin(size=int(self._spinner_size))
-        # 白色在两套主题下都由同一常量 token 提供，不属于随主题变化的缓存
-        self._label = Text("", color=theme_manager.current_theme.white)
+        # 遮挡层上的文字色：text_light_solid（默认与 white 同值，但可被主题覆盖），
+        # 在 layout 时重读而非构造期快照（B3-10）。
+        self._label = Text("", color=theme_manager.current_theme.text_light_solid)
         self.add_child(self._spinner)
         self.add_child(self._label)
         self.set_text(text)
@@ -75,6 +76,13 @@ class _LoadingView(Component):
     # ==================== 布局 / 绘制 / 命中 ====================
 
     def layout(self, constraints: BoxConstraints):
+        # 尺寸 / 文字色在 layout 时按当前主题重读（B3-10：懒创建后跨主题复用不冻结）
+        metrics = loading_metrics()
+        self._spinner_size = float(metrics["spinner_size"])
+        self._gap = float(metrics["gap"])
+        self._spinner.size = int(metrics["spinner_size"])
+        self._label.color = theme_manager.current_theme.text_light_solid
+
         self.width, self.height = constraints.constrain(
             constraints.max_width, constraints.max_height
         )

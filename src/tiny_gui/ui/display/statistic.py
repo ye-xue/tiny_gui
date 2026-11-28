@@ -454,6 +454,10 @@ class Statistic(Component):
 
     def _apply_theme(self) -> None:
         metrics = statistic_metrics()
+        if self._skeleton is not None:
+            # 骨架屏的尺寸/行距在构造期取自主题（B3-11）：切主题必须重建
+            self._rebuild()
+            return
         if isinstance(self._title_widget, Text):
             self._title_widget.font_size = metrics["title_font_size"]
         if isinstance(self._value_widget, Text):
