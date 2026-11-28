@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 - 2026-11-28
+
+> 新增窗口级实时性能浮层 `window.perf_overlay`（FPS 波动图 / 布局 / 绘制 / 事件 /
+> 动画 / 层数 / 队列指标）与按需帧指标采样；主题令牌审计修复（B0–B4）。
 
 ### 实时性能浮层（PerformanceOverlay）
 
