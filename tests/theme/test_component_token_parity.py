@@ -307,13 +307,15 @@ _PICKER_EXTRA = {
     "clear_slot": 18,
     "footer_link_pad_x": 4,
     "footer_padding_h": 8,
+    "panel_padding": 8,
+    "panel_gap": 8,
 }
 _PAGINATION_EXTRA = {
     "gap": 4,
     "simple_label_pad": 8,
-    "total_gap": 6,
+    "total_gap": 16,
     "jump_gap": 6,
-    "extra_gap": 16,
+    "extra_gap": 4,
     "arrow_size": 12,
     "size_select_width": 92,
     "jump_input_width": 48,

@@ -71,6 +71,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "clear_slot",
         "footer_link_pad_x",
         "footer_padding_h",
+        "panel_padding",
+        "panel_gap",
     ),
     "date_panel": (
         "width",
@@ -200,6 +202,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "label_trailing",
         "shortcut_gap",
     ),
+    "dropdown": ("padding",),
     "tree": (
         "indent",
         "search_pad_y",
@@ -311,6 +314,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "title_font_size",
         "sub_title_font_size",
         "gap",
+        "extra_gap",
     ),
     "segmented": ("height", "padding", "item_padding_x", "item_gap"),
     "popconfirm": (
@@ -366,6 +370,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "data_bar_padding",
         "icon_gap",
         "icon_slot",
+        "tooltip_slack",
     ),
 }
 
@@ -459,6 +464,10 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Text": "text",
     "Tag": "tag",
     "Alert": "alert",
+    "Chart": "chart",
+    "Card": "card",
+    "Timeline": "timeline",
+    "Steps": "steps",
     "Select": "select",
     "Picker": "picker",
     "DatePicker": "picker",
@@ -476,6 +485,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Tabs": "tabs",
     "Menu": "menu",
     "ContextMenu": "context_menu",
+    "Dropdown": "dropdown",
     "Tree": "tree",
     "Badge": "badge",
     "Scrollbar": "scrollbar",
@@ -687,6 +697,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "clear_slot": 18,
                 "footer_link_pad_x": 4,
                 "footer_padding_h": 8,
+                "panel_padding": 8,
+                "panel_gap": 8,
             },
             medium: {
                 **_control_common(medium),
@@ -699,6 +711,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "clear_slot": 18,
                 "footer_link_pad_x": 4,
                 "footer_padding_h": 8,
+                "panel_padding": 8,
+                "panel_gap": 8,
             },
             large: {
                 **_control_common(large),
@@ -711,6 +725,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "clear_slot": 18,
                 "footer_link_pad_x": 4,
                 "footer_padding_h": 8,
+                "panel_padding": 8,
+                "panel_gap": 8,
             },
         },
         "date_panel": {
@@ -784,9 +800,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "font_size": theme.font_size_xs,
                 "gap": 4,
                 "simple_label_pad": 8,
-                "total_gap": 6,
+                "total_gap": 16,
                 "jump_gap": 6,
-                "extra_gap": 16,
+                "extra_gap": 4,
                 "arrow_size": 12,
                 "size_select_width": 92,
                 "jump_input_width": 48,
@@ -796,9 +812,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "font_size": theme.font_size_sm,
                 "gap": 4,
                 "simple_label_pad": 8,
-                "total_gap": 6,
+                "total_gap": 16,
                 "jump_gap": 6,
-                "extra_gap": 16,
+                "extra_gap": 4,
                 "arrow_size": 12,
                 "size_select_width": 92,
                 "jump_input_width": 48,
@@ -808,9 +824,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "font_size": theme.font_size_base,
                 "gap": 4,
                 "simple_label_pad": 8,
-                "total_gap": 6,
+                "total_gap": 16,
                 "jump_gap": 6,
-                "extra_gap": 16,
+                "extra_gap": 4,
                 "arrow_size": 12,
                 "size_select_width": 92,
                 "jump_input_width": 48,
@@ -855,7 +871,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "bar_pad_x": 8,
                 "bar_gap": 4,
                 "icon_gap": 6,
-                "icon_slot": 12,
+                # 图标槽宽默认 = 字号 + 4（迁移前字面量，随 font_size_base / compact 派生）
+                "icon_slot": theme.font_size_base + 4,
                 "shortcut_gap": 16,
                 "hover_inset": 4,
                 "indent": 20,
@@ -877,6 +894,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "shortcut_gap": 16,
             }
         },
+        "dropdown": {medium: {"padding": 4}},
         "tree": {
             medium: {
                 "indent": _TREE_INDENT,
@@ -884,7 +902,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "search_height": 36,
                 "text_gap": 20,
                 "checkbox_gap": 20,
-                "checkbox_size": 16,
+                "checkbox_size": 14,
                 "arrow_size": 12,
             }
         },
@@ -892,7 +910,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "loading": {medium: {"spinner_size": 32, "gap": 8}},
         "carousel": {
             medium: {
-                "arrow_size": 30,
+                "arrow_size": 24,
                 "dot_size_active": 10,
                 "dot_size_inactive": 6,
                 "dot_gap": 8,
@@ -1015,6 +1033,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "title_font_size": theme.font_size_xxl,
                 "sub_title_font_size": theme.font_size_base,
                 "gap": 12,
+                "extra_gap": 8,
             }
         },
         "segmented": {
@@ -1063,6 +1082,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "data_bar_padding": 4,
                 "icon_gap": 8,
                 "icon_slot": 24,
+                "tooltip_slack": 16,
             },
             medium: {
                 "tree_indent": 15,
@@ -1080,6 +1100,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "data_bar_padding": 4,
                 "icon_gap": 8,
                 "icon_slot": 24,
+                "tooltip_slack": 16,
             },
             large: {
                 "tree_indent": 15,
@@ -1097,6 +1118,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "data_bar_padding": 4,
                 "icon_gap": 8,
                 "icon_slot": 24,
+                "tooltip_slack": 16,
             },
         },
         "cascader": {
@@ -1279,6 +1301,7 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
     }
     tables["result"] = {
         medium: {
+            **tables["result"][medium],
             "icon_size": 56,
             "padding_v": 40,
             "padding_h": 24,
@@ -1427,7 +1450,8 @@ def select_metrics(size: ComponentSize) -> Dict[str, int]:
 def picker_metrics(size: ComponentSize, *, component: str = "Picker") -> Dict[str, int]:
     """日期/时间选择器触发器三档：``height`` / ``font_size`` / ``padding_x`` /
     ``padding_y`` / ``preset_gap`` / ``preset_width`` / ``icon_size`` / ``sep_width`` /
-    ``clear_slot`` / ``footer_link_pad_x`` / ``footer_padding_h``。
+    ``clear_slot`` / ``footer_link_pad_x`` / ``footer_padding_h`` / ``panel_padding`` /
+    ``panel_gap``。
 
     ``component`` 用于应用组件级覆盖（``DatePicker`` / ``TimePicker``）。
     """
@@ -1507,6 +1531,11 @@ def context_menu_metrics() -> Dict[str, int]:
     """ContextMenu 默认：``item_height`` / ``padding_x`` / ``min_width`` /
     ``icon_slot_extra`` / ``icon_gap`` / ``label_trailing`` / ``shortcut_gap``（无 size 档位）。"""
     return _table("context_menu", "ContextMenu")[_MEDIUM]
+
+
+def dropdown_metrics() -> Dict[str, int]:
+    """Dropdown 默认：浮层容器 ``padding``（无 size 档位）。"""
+    return _table("dropdown", "Dropdown")[_MEDIUM]
 
 
 def tree_metrics() -> Dict[str, int]:
@@ -1625,7 +1654,7 @@ def statistic_metrics() -> Dict[str, int]:
 
 def result_metrics() -> Dict[str, int]:
     """Result 默认：``icon_size`` / ``padding_v`` / ``padding_h`` / ``title_font_size`` /
-    ``sub_title_font_size`` / ``gap``（无 size 档位）。"""
+    ``sub_title_font_size`` / ``gap`` / ``extra_gap``（无 size 档位）。"""
     return _table("result", "Result")[_MEDIUM]
 
 
@@ -1645,7 +1674,7 @@ def table_metrics(size: ComponentSize = _MEDIUM) -> Dict[str, int]:
     ``expand_column_padding`` / ``cell_padding_x`` / ``ellipsis_reserve`` /
     ``header_padding_x`` / ``summary_padding_x`` / ``auto_wrap_extra`` /
     ``row_height`` / ``header_height`` / ``expand_arrow_gap`` / ``bar_radius`` /
-    ``data_bar_padding`` / ``icon_gap`` / ``icon_slot``。"""
+    ``data_bar_padding`` / ``icon_gap`` / ``icon_slot`` / ``tooltip_slack``。"""
     return _table("table", "Table")[size]
 
 
@@ -1689,6 +1718,8 @@ __all__ = [
     "pagination_metrics",
     "tabs_metrics",
     "menu_metrics",
+    "context_menu_metrics",
+    "dropdown_metrics",
     "tree_metrics",
     "badge_metrics",
     "scrollbar_metrics",

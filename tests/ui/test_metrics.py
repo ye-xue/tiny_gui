@@ -66,13 +66,15 @@ PICKER_EXTRA = {
     "clear_slot": 18,
     "footer_link_pad_x": 4,
     "footer_padding_h": 8,
+    "panel_padding": 8,
+    "panel_gap": 8,
 }
 PAGINATION_EXTRA = {
     "gap": 4,
     "simple_label_pad": 8,
-    "total_gap": 6,
+    "total_gap": 16,
     "jump_gap": 6,
-    "extra_gap": 16,
+    "extra_gap": 4,
     "arrow_size": 12,
     "size_select_width": 92,
     "jump_input_width": 48,
@@ -82,7 +84,7 @@ MENU_EXTRA = {
     "bar_pad_x": 8,
     "bar_gap": 4,
     "icon_gap": 6,
-    "icon_slot": 12,
+    "icon_slot": 18,
     "shortcut_gap": 16,
     "hover_inset": 4,
     "indent": 20,
@@ -97,7 +99,7 @@ TREE_EXTRA = {
     "search_height": 36,
     "text_gap": 20,
     "checkbox_gap": 20,
-    "checkbox_size": 16,
+    "checkbox_size": 14,
     "arrow_size": 12,
 }
 TRANSFER_EXTRA = {
@@ -339,6 +341,7 @@ class TestNavigationMetrics:
             "data_bar_padding": 4,
             "icon_gap": 8,
             "icon_slot": 24,
+            "tooltip_slack": 16,
         }
         assert table_metrics(SMALL) == {**base, "row_height": 32, "header_height": 36}
         assert table_metrics(DEFAULT) == {**base, "row_height": 40, "header_height": 44}
