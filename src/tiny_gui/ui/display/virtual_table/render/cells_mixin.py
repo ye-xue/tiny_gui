@@ -64,7 +64,14 @@ class VirtualTableCellsMixin:
                 except Exception as e:
                     logger.warning(f"render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
                     error_color = theme_manager.current_theme.error
-                    context.draw_text("[渲染错误]", Rect(cx + 8, row_y, col_width - 16, cell_height), font, error_color)
+                    # 渲染错误占位与小图标同位：内缩走 icon_gap（P2-1，默认 8）。
+                    error_pad = float(table_metrics()["icon_gap"])
+                    context.draw_text(
+                        "[渲染错误]",
+                        Rect(cx + error_pad, row_y, col_width - error_pad * 2, cell_height),
+                        font,
+                        error_color,
+                    )
                     return
             if hasattr(rendered, "paint") and hasattr(rendered, "layout"):
                 self._render_custom_component(context, rendered, cx, row_y, col_width, cell_height)
@@ -154,7 +161,7 @@ class VirtualTableCellsMixin:
         bar_color = theme_manager.current_theme.success if raw_bar is None else Color.from_hex(raw_bar)
         bg_color = theme_manager.current_theme.border_secondary if raw_bg is None else Color.from_hex(raw_bg)
 
-        padding = 4
+        padding = float(table_metrics()["data_bar_padding"])
         bar_area = Rect(cx + padding, row_y + padding, col_width - padding * 2, cell_height - padding * 2)
         # 背景
         context.draw_rectangle(bar_area, fill_color=bg_color)
@@ -227,7 +234,7 @@ class VirtualTableCellsMixin:
             # 用户配置项（str / tuple / Color）
             icon_color = Color.from_hex(colors[matched_color_idx])
 
-        padding = 8
+        padding = float(table_metrics()["icon_gap"])
         icon_rect = Rect(
             cx + padding,
             row_y + (cell_height - theme_manager.current_theme.font_size_base) / 2,
@@ -253,7 +260,7 @@ class VirtualTableCellsMixin:
         """渲染 custom_render 返回的字符串"""
         font = Font(size=theme_manager.current_theme.font_size_base)
         text_color = theme_manager.current_theme.text_secondary
-        padding = 12
+        padding = float(table_metrics()["cell_padding_x"])
         text_rect = Rect(
             cx + padding,
             row_y + (row_height - theme_manager.current_theme.font_size_base) / 2,
@@ -270,7 +277,7 @@ class VirtualTableCellsMixin:
         color = config.get("color")
         bg_color = config.get("bg_color")
         align = config.get("align", "left")
-        padding = 12
+        padding = float(table_metrics()["cell_padding_x"])
 
         # 背景色
         if bg_color:
@@ -349,10 +356,13 @@ class VirtualTableCellsMixin:
         if style and "color" in style:
             actual_text_color = Color.from_hex(style["color"])
 
-        padding = 12
+        # 单元格左右内边距统一走 table_metrics（P2-1）；图标集在左侧绘制图标时
+        # 文本按 icon_slot 右移避让（默认与旧字面量一致）。
+        metrics = table_metrics()
+        padding = float(metrics["cell_padding_x"])
         conditional = col.conditional_format
         if conditional is not None and conditional.get("type") == "icon_set":
-            padding += 24  # 图标集在单元格左侧绘制图标，文本右移避让
+            padding += float(metrics["icon_slot"])  # 图标集在单元格左侧绘制图标，文本右移避让
         content_w = col_width - padding * 2
 
         if self._column_auto_wraps(col):
@@ -428,7 +438,7 @@ class VirtualTableCellsMixin:
 
         link_color = theme_manager.current_theme.primary
 
-        padding = 12
+        padding = float(table_metrics()["cell_padding_x"])
         content_w = col_width - padding * 2
 
         # 省略号处理：内容宽度不足时截断
@@ -477,12 +487,13 @@ class VirtualTableCellsMixin:
         except (ValueError, TypeError):
             progress = 0.0
 
-        padding = 12
+        metrics = table_metrics()
+        padding = float(metrics["cell_padding_x"])
         font_size = theme_manager.current_theme.font_size_xs
         # 进度条高度需完全包裹百分比文字（文字高 font_size + 上下内边距）
         bar_height = font_size + 6
         # 胶囊圆角按 antd lineBorderRadius 语义派生：min(bar_radius, bar_height/2)（§0.1 B-2）
-        bar_radius = min(table_metrics()["bar_radius"], bar_height / 2)
+        bar_radius = min(metrics["bar_radius"], bar_height / 2)
         bar_y = row_y + (cell_height - bar_height) / 2
         bar_width = col_width - padding * 2
 
@@ -600,7 +611,10 @@ class VirtualTableCellsMixin:
         """渲染图片单元格（显示占位符或图片路径首字符）"""
         if cell_height is None:
             cell_height = self._row_height
-        img_size = min(col_width - 16, cell_height - 8, 32)
+        # 占位图四周留白沿用 icon_gap（默认 8 → 左右 16 / 上下 8，等于迁移前字面量）；
+        # 32 是占位图尺寸上限（几何常量，不是间距）。
+        image_gap = float(table_metrics()["icon_gap"])
+        img_size = min(col_width - image_gap * 2, cell_height - image_gap, 32)
         if img_size < 8:
             return
         img_x = cx + (col_width - img_size) / 2

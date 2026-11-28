@@ -13,6 +13,7 @@ from ....core.events import EventType
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
 from ....theme import theme_manager
+from ..._metrics import table_metrics
 from ...core import BoxConstraints, Component
 from ...enums import ComponentSize, ScrollbarMode, TableCellType, TableColumnAlign, TableWidthMode
 from ...layouts._virtual_scroll_container import _VirtualScrollContainer
@@ -59,10 +60,8 @@ class Table(
     _ASCII_CHAR_W = 7.0  # 等宽字体下 ASCII 平均宽度
     _CJK_CHAR_W = 14.0  # CJK 全角字符宽度
     _DIGIT_CHAR_W = 8.0
-    # 单元格水平内边距（与渲染层 padding=12 对齐）
-    _CELL_PADDING = 12.0
-    # 省略号额外内边距（左右各 16px，右方留空间给排序指示器）
-    _ELLIPSIS_PADDING = 32.0
+    # 单元格水平内边距 / 省略号预留统一读 ``table_metrics()``（P2-1），
+    # 不再保留 ``_CELL_PADDING`` / ``_ELLIPSIS_PADDING`` 私有双源常量。
     # ===== 布局常量（可被子类覆盖）=====
     _WHEEL_STEP = 40  # 滚轮步长
     _RESIZE_HIT_RADIUS = 4  # 列宽拖拽热区半径
@@ -358,14 +357,18 @@ class Table(
         self.bordered = bordered
         self.row_selection = cast(Any, row_selection)
         self.row_series_number = cast(Any, row_series_number)
-        preset = {"small": (32.0, 36.0), "medium": (40.0, 44.0), "large": (48.0, 52.0)}[self._size.value]
+        preset = table_metrics(self._size)
         self._row_height_explicit = row_height is not None
         self._header_height_explicit = header_height is not None
         # 构造期写预设值不得被 setter 标记为“用户显式指定”
         self._applying_size_preset = True
         try:
-            self.row_height = preset[0] if row_height is None else float(row_height)
-            self.header_height = preset[1] if header_height is None else float(header_height)
+            self.row_height = (
+                float(preset["row_height"]) if row_height is None else float(row_height)
+            )
+            self.header_height = (
+                float(preset["header_height"]) if header_height is None else float(header_height)
+            )
         finally:
             self._applying_size_preset = False
         if self._expandable:
@@ -438,13 +441,13 @@ class Table(
         if self._size == converted:
             return
         self._size = converted
-        preset = {"small": (32.0, 36.0), "medium": (40.0, 44.0), "large": (48.0, 52.0)}[converted.value]
+        preset = table_metrics(converted)
         self._applying_size_preset = True
         try:
             if not self._row_height_explicit:
-                self.row_height = preset[0]
+                self.row_height = float(preset["row_height"])
             if not self._header_height_explicit:
-                self.header_height = preset[1]
+                self.header_height = float(preset["header_height"])
         finally:
             self._applying_size_preset = False
         self.request_layout()
@@ -779,19 +782,40 @@ class Table(
         super().unmount()
 
     def on_mount(self):
-        """挂载时注册主题切换监听（缓存失效 + 重布局重绘）"""
+        """挂载时注册主题切换监听（缓存失效 + 重布局重绘）
+
+        B3-3：卸载期间收不到主题切换事件，``_body_font_cache``（正文字体）、
+        文本测量缓存与内容宽缓存可能仍是旧主题快照。重挂载时按当前主题重建，
+        否则“卸载 → 切 compact → 重挂载”后正文仍是旧字号（表头逐帧读主题，会与
+        正文不一致）。缓存失效后挂载期切换仍由 ``_on_theme_changed`` 负责。
+        """
         super().on_mount()
         self._reset_interaction_state()
+        self._invalidate_theme_cache()
+        self._invalidate_text_measure_cache()
+        self._invalidate_content_cache()
         from ....theme import theme_manager
 
         theme_manager.add_listener(self._on_theme_changed)
 
     def _on_theme_changed(self, theme_name: str):
-        """主题切换：清空字体/列宽缓存并强制重布局重绘"""
+        """主题切换：清空字体/列宽缓存、重应用档位几何并强制重布局重绘"""
         cast(Callable[[], Any], self._invalidate_theme_cache)()
         cast(Callable[[], Any], self._invalidate_text_measure_cache)()
         # 字体变化会改变 AUTO/MAX 内容宽：走统一内容失效链（VT9）
         self._invalidate_content_cache()
+        # 行高 / 表头高的档位默认值同样来自当前主题 metrics；未显式指定时
+        # 跟随新主题重算（与 size setter 同一逻辑，P2-3）。
+        if not (self._row_height_explicit and self._header_height_explicit):
+            preset = table_metrics(self._size)
+            self._applying_size_preset = True
+            try:
+                if not self._row_height_explicit:
+                    self.row_height = float(preset["row_height"])
+                if not self._header_height_explicit:
+                    self.header_height = float(preset["header_height"])
+            finally:
+                self._applying_size_preset = False
         self.request_layout()
         self.request_repaint()
 

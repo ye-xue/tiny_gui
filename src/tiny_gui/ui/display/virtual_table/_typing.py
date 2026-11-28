@@ -41,11 +41,9 @@ if TYPE_CHECKING:
     class VirtualTableHost(Protocol):
         # ===== 类级常量 =====
         _ASCII_CHAR_W: float
-        _CELL_PADDING: float
         _CJK_CHAR_W: float
         _DIGIT_CHAR_W: float
         _DRAG_THRESHOLD: int
-        _ELLIPSIS_PADDING: float
         _RESIZE_HIT_RADIUS: int
         _WHEEL_STEP: int
 

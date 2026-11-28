@@ -109,10 +109,11 @@ class Chart(Component):
 
     @property
     def effective_bar_radius(self) -> float:
-        """最终生效的柱状图圆角半径：显式值优先，未设置时跟随主题 ``border_radius_xs``。"""
+        """最终生效的柱状图圆角半径：显式值优先，未设置时读 chart metrics
+        （``bar_radius`` 默认 = 当前主题 border_radius_xs，随圆角种子变化）。"""
         if self._bar_radius is not None:
             return self._bar_radius
-        return float(theme_manager.current_theme.border_radius_xs)
+        return float(chart_metrics()["bar_radius"])
 
     @property
     def bar_radius(self) -> float:
@@ -556,7 +557,7 @@ class Chart(Component):
             context.draw_rectangle(
                 Rect(0, 0, self.width, self.height),
                 fill_color=self.background_color,
-                radius=theme_manager.current_theme.border_radius_sm,
+                radius=float(chart_metrics()["background_radius"]),
             )
 
         if self.type in (ChartType.PIE, ChartType.DOUGHNUT):
@@ -603,9 +604,11 @@ class Chart(Component):
         if not items:
             return
         font = self._theme_font("sm")
-        box_size = 10
-        gap = 6
-        item_gap = 16
+        # 图例几何统一读 chart metrics（P2-5，默认值=迁移前字面量）。
+        legend_metrics = chart_metrics()
+        box_size = float(legend_metrics["legend_swatch_size"])
+        gap = float(legend_metrics["legend_gap"])
+        item_gap = float(legend_metrics["legend_item_gap"])
         total_w = 0
         item_widths = []
         for label, _ in items:
@@ -614,7 +617,7 @@ class Chart(Component):
             item_widths.append(w)
             total_w += w
         start_x = (self.width - total_w) / 2
-        y = self.height - self._legend_offset() + 4
+        y = self.height - self._legend_offset() + float(legend_metrics["legend_padding_y"])
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text_secondary
         x = start_x
@@ -623,7 +626,7 @@ class Chart(Component):
             context.draw_rectangle(
                 Rect(x, y, box_size, box_size),
                 fill_color=color,
-                radius=theme_manager.current_theme.border_radius_xs,
+                radius=float(chart_metrics()["bar_radius"]),
             )
             tw, th = context.measure_text(label, font)
             context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
@@ -636,7 +639,7 @@ class Chart(Component):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text_secondary
         tw, th = context.measure_text(self._subtitle, font)
-        y = self._title_offset() + 4
+        y = self._title_offset() + float(chart_metrics()["subtitle_padding_y"])
         context.draw_text(self._subtitle, Rect((self.width - tw) / 2, y, tw, th), font, text_color)
 
     # ==================== 标题 ====================
@@ -648,7 +651,8 @@ class Chart(Component):
         tw, th = (
             context.measure_text(self._title, font)
         )
-        context.draw_text(self._title, Rect((self.width - tw) / 2, 4, tw, th), font, text_color)
+        title_y = float(chart_metrics()["title_padding_y"])
+        context.draw_text(self._title, Rect((self.width - tw) / 2, title_y, tw, th), font, text_color)
 
     # ==================== 折线图 ====================
 
@@ -1509,6 +1513,10 @@ class Chart(Component):
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = self._theme_font("xs")
+        # 轴标签与轴的间距：测量（_calc_label_width）与绘制必须同源（P2-5）。
+        axis_metrics = chart_metrics()
+        y_gap = float(axis_metrics["y_label_gap"])
+        x_gap = float(axis_metrics["x_label_gap"])
         val_range = max_val - min_val if max_val != min_val else 1
         for tick in ticks:
             ratio = (tick - min_val) / val_range
@@ -1517,19 +1525,26 @@ class Chart(Component):
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = context.measure_text(tick_text, axis_font)
-            context.draw_text(tick_text, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
+            context.draw_text(
+                tick_text, Rect(plot_x - tw - y_gap, y_pos - th / 2, tw, th), axis_font, axis_text_color
+            )
         for i, label in enumerate(self._labels[:num_points]):
             x_pos = plot_x + plot_w / 2 if num_points <= 1 else plot_x + (i / (num_points - 1)) * plot_w
             tw, th = (
                 context.measure_text(label, axis_font)
             )
-            context.draw_text(label, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
+            context.draw_text(
+                label, Rect(x_pos - tw / 2, plot_y + plot_h + x_gap, tw, th), axis_font, axis_text_color
+            )
 
     def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = self._theme_font("xs")
+        axis_metrics = chart_metrics()
+        y_gap = float(axis_metrics["y_label_gap"])
+        x_gap = float(axis_metrics["x_label_gap"])
         val_range = max_val - min_val if max_val != min_val else 1
         # X轴刻度（值轴）
         for tick in ticks:
@@ -1539,7 +1554,9 @@ class Chart(Component):
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = context.measure_text(tick_text, axis_font)
-            context.draw_text(tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
+            context.draw_text(
+                tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + x_gap, tw, th), axis_font, axis_text_color
+            )
         # Y轴标签
         group_height = plot_h / num_groups if num_groups > 0 else plot_h
         for i, label in enumerate(self._labels[:num_groups]):
@@ -1547,13 +1564,18 @@ class Chart(Component):
             tw, th = (
                 context.measure_text(label, axis_font)
             )
-            context.draw_text(label, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
+            context.draw_text(
+                label, Rect(plot_x - tw - y_gap, y_pos - th / 2, tw, th), axis_font, axis_text_color
+            )
 
     def _draw_xy_axes(self, context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = self._theme_font("xs")
+        axis_metrics = chart_metrics()
+        y_gap = float(axis_metrics["y_label_gap"])
+        x_gap = float(axis_metrics["x_label_gap"])
         x_range = x_max - x_min if x_max != x_min else 1
         y_range = y_max - y_min if y_max != y_min else 1
         # X轴刻度
@@ -1564,7 +1586,9 @@ class Chart(Component):
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = context.measure_text(tick_text, axis_font)
-            context.draw_text(tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
+            context.draw_text(
+                tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + x_gap, tw, th), axis_font, axis_text_color
+            )
         # Y轴刻度
         for tick in y_ticks:
             ratio = (tick - y_min) / y_range
@@ -1573,4 +1597,6 @@ class Chart(Component):
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = context.measure_text(tick_text, axis_font)
-            context.draw_text(tick_text, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
+            context.draw_text(
+                tick_text, Rect(plot_x - tw - y_gap, y_pos - th / 2, tw, th), axis_font, axis_text_color
+            )

@@ -499,7 +499,11 @@ class VirtualTableTreeMixin:
                         + depth * indent
                         + float(metrics["expand_column_padding"])
                     )
-                    arrow_right = arrow_x + float(metrics["expand_icon_size"]) + 6
+                    arrow_right = (
+                        arrow_x
+                        + float(metrics["expand_icon_size"])
+                        + float(metrics["expand_arrow_gap"])
+                    )
                     viewport_right = max(0.0, self.width - self._v_scrollbar_width)
                     clicked_col = self._get_col_at(local_x)
                     if (
@@ -696,7 +700,7 @@ class VirtualTableTreeMixin:
             indent = depth * self._effective_tree_indent
             metrics = table_metrics()
             arrow_pad = float(metrics["expand_column_padding"])
-            arrow_w = float(metrics["expand_icon_size"]) + 6.0
+            arrow_w = float(metrics["expand_icon_size"]) + float(metrics["expand_arrow_gap"])
             if self._tree_has_children[row_idx]:
                 key = self._tree_flat[row_idx].get(self._row_key)
                 expanded = key in self._tree_expanded_keys

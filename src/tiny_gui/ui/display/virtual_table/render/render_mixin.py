@@ -7,6 +7,7 @@ from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ...._component_tokens import surface_colors
+from ...._metrics import table_metrics
 from ....core import BoxConstraints
 from ....enums import (
     TableCellType,
@@ -436,6 +437,9 @@ class VirtualTableRenderMixin:
         """按最长折行数计算行高（仅纯文本列参与）。"""
         if not self._auto_wrap_text:
             return float(self._row_height)
+        # 单元格内容宽 = 列宽 - 左右内边距；行高余量走 auto_wrap_extra（P2-2）。
+        metrics = table_metrics()
+        cell_padding = float(metrics["cell_padding_x"])
         font = self._get_body_font()
         line_h = self._auto_wrap_line_height()
         avail_w = self.width if self.width > 0 else 600.0
@@ -448,11 +452,11 @@ class VirtualTableRenderMixin:
                 continue
             if not self._column_auto_wraps(col):
                 continue
-            content_w = max(1.0, col_widths[idx] - 24)
+            content_w = max(1.0, col_widths[idx] - cell_padding * 2)
             lines = self._wrap_text_to_width(row_data.get(col.data_index, ""), content_w, font)
             if len(lines) > max_lines:
                 max_lines = len(lines)
-        return max(float(self._row_height), max_lines * line_h + 8.0)
+        return max(float(self._row_height), max_lines * line_h + float(metrics["auto_wrap_extra"]))
 
     def _align_text_offset(self: "VirtualTableHost", align: "TableColumnAlign", content_w: float, text_w: float) -> float:
         """计算文本在内容区内的 x 偏移量（按对齐方式）
@@ -611,7 +615,7 @@ class VirtualTableRenderMixin:
                     if val_w > max_w:
                         max_w = val_w
 
-        estimated = max_w + self._CELL_PADDING * 2
+        estimated = max_w + float(table_metrics()["cell_padding_x"]) * 2
         result = max(60, min(300, estimated))
 
         # 整体签名变化时清空全部列缓存
@@ -880,7 +884,9 @@ class VirtualTableRenderMixin:
         # 判断是否需要 tooltip：
         # 1. 显示文本宽度超出列宽（被截断）
         # 2. 或原始值与显示文本不同（format_value 做了截断/转换）
-        needs_tooltip = text_width > col_width - 16 or (text != display_text and display_text.endswith("..."))
+        needs_tooltip = text_width > col_width - table_metrics()["tooltip_slack"] or (
+            text != display_text and display_text.endswith("...")
+        )
 
         if needs_tooltip:
             # 计算单元格中心 x 和顶部 y（参考 VTable：tooltip 显示在单元格上方）
@@ -1405,7 +1411,7 @@ class VirtualTableRenderMixin:
         col_idx: int,
     ):
         """渲染单个汇总单元格"""
-        padding = 12
+        padding = float(table_metrics()["summary_padding_x"])
         align = cell_config.get("align", col_align)
         content_w = col_width - padding * 2
         est_text_w = self._measure_text(text)
@@ -1612,6 +1618,7 @@ class VirtualTableRenderMixin:
 
         header_groups = self._header_groups or []
         use_groups = bool(header_groups)
+        header_padding = float(table_metrics()["header_padding_x"])
         if use_groups:
             # 固定两层表头：分组行 + 列标题行（本轮仅支持 2 级，VT17）。
             # _header_levels 参与渲染：嵌套分组的子列展平到顶层分组标题的 span，
@@ -1647,9 +1654,9 @@ class VirtualTableRenderMixin:
                 span_width = sum(col_widths[i] for i in range(min_idx, max_idx + 1) if i < len(col_widths))
                 # 绘制分组标题（居中）
                 cell_rect = Rect(
-                    cx + 12,
+                    cx + header_padding,
                     group_row_y + (level_height - theme_manager.current_theme.font_size_base) / 2,
-                    span_width - 24,
+                    span_width - header_padding * 2,
                     theme_manager.current_theme.font_size_base,
                 )
                 context.draw_text(title, cell_rect, font, text_color)
@@ -1750,7 +1757,7 @@ class VirtualTableRenderMixin:
         """获取标题文本（如需省略号截断）"""
         title = col.title
         if self._ellipsis:
-            padding = self._ELLIPSIS_PADDING
+            padding = float(table_metrics()["ellipsis_reserve"])
             title = self._truncate_to_width(title, col_width - padding)
         return title
 
@@ -1799,9 +1806,11 @@ class VirtualTableRenderMixin:
             return
 
         title_text = self._get_title_text(col, col_width)
-        trailing = self._ELLIPSIS_PADDING
+        # 表头文字左内边距 / 右侧省略号+排序指示器预留统一走 metrics（P2-1/P2-2）。
+        header_metrics = table_metrics()
+        trailing = float(header_metrics["ellipsis_reserve"])
         cell_rect = Rect(
-            cx + 12,
+            cx + float(header_metrics["header_padding_x"]),
             header_y + (row_height - theme_manager.current_theme.font_size_base) / 2,
             col_width - trailing,
             theme_manager.current_theme.font_size_base,
