@@ -119,10 +119,6 @@ class Upload(Component):
             button_text: 拖放区提示文本
         """
         super().__init__(key=key, **kwargs)
-        metrics = upload_metrics()
-        self._drop_height = int(metrics["drop_height"])
-        self._row_height = int(metrics["row_height"])
-        self._pad = int(metrics["pad"])
         self._files: List[UploadFile] = list(file_list or [])
         self._accept: List[str] = []
         self.accept = _normalize_accept(accept)
@@ -145,6 +141,21 @@ class Upload(Component):
         self.on(EventType.DROP_FILES, self._handle_drop)
 
     # ==================== 文件 API ====================
+
+    @property
+    def _drop_height(self) -> int:
+        """拖放区高度：每次读当前主题 metrics（B3-11：构造期快照跨主题失效）。"""
+        return int(upload_metrics()["drop_height"])
+
+    @property
+    def _row_height(self) -> int:
+        """文件行高：每次读当前主题 metrics（B3-11）。"""
+        return int(upload_metrics()["row_height"])
+
+    @property
+    def _pad(self) -> int:
+        """列表上下内边距：每次读当前主题 metrics（B3-11）。"""
+        return int(upload_metrics()["pad"])
 
     @property
     def file_list(self) -> List[UploadFile]:
@@ -376,15 +387,33 @@ class Upload(Component):
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
         self._remove_rects = []
         if self.show_upload_list:
+            metrics = upload_metrics()
+            row_padding_x = int(metrics["row_padding_x"])
+            remove_size = int(metrics["remove_size"])
+            row_gap = int(metrics["row_gap"])
+            hit_y = (self._row_height - row_gap - remove_size) / 2
             for index in range(len(self._files)):
                 y = self._drop_height + self._pad + index * self._row_height
-                self._remove_rects.append((self.width - 22, y + 5, 16, 16))
+                # 删除按钮命中矩形：行内垂直居中，右缘与视觉 hover 底色同列
+                self._remove_rects.append(
+                    (self.width - remove_size - row_padding_x + row_gap, y + hit_y, remove_size, remove_size)
+                )
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
+        metrics = upload_metrics()
+        row_padding_x = metrics["row_padding_x"]
+        row_padding_y = metrics["row_padding_y"]
+        status_width = metrics["status_width"]
+        bar_width = metrics["bar_width"]
+        bar_height = metrics["bar_height"]
+        remove_size = metrics["remove_size"]
+        row_gap = metrics["row_gap"]
+        # 行有效高度（行距从行高里扣除，行底色之间留出间隙）
+        row_height = self._row_height - row_gap
         # 进度条胶囊半径 = 条高/2（antd Upload 复用 Progress 的 lineBorderRadius，§0.1 B-2）
-        bar_radius = upload_metrics()["bar_height"] / 2
+        bar_radius = bar_height / 2
         # 窄宽/多文件时行内坐标可能为负或越出布局矩形：统一裁剪到自身范围，
         # 避免画到相邻组件上（红线 2：越界绘制必须有边界）
         context.save_clip()
@@ -415,25 +444,32 @@ class Upload(Component):
 
             # 文件列表
             row_font = Font(size=t.font_size_sm, weight=400)
+            # 文件名可用宽度 = 行宽 - 右侧状态/进度/删除区预留（豁免几何：预留宽度非间距令牌）
             name_width = max(0.0, self.width - 160)
             for index, entry in enumerate(self._files if self.show_upload_list else []):
                 y = self._drop_height + self._pad + index * self._row_height
+                row_top = y + row_padding_y
                 context.draw_rectangle(
-                    Rect(0, y, max(0.0, self.width), self._row_height - 2),
+                    Rect(0, y, max(0.0, self.width), row_height),
                     fill_color=t.fill_quaternary,
                     radius=t.border_radius_sm,
                 )
                 name = self._truncate(context, entry.name, max(1.0, name_width), row_font)
-                context.draw_text(name, Rect(8, y + 5, name_width, 18), row_font, t.text)
+                context.draw_text(name, Rect(row_padding_x, row_top, name_width, 18), row_font, t.text)
                 status_text = self._status_text(entry)
                 context.draw_text(
                     status_text,
-                    Rect(max(0.0, self.width - 140), y + 5, 70, 18),
+                    Rect(max(0.0, self.width - status_width * 2), row_top, status_width, 18),
                     row_font,
                     t.error if entry.status == "error" else t.text_secondary,
                 )
-                # 进度条
-                bar = Rect(max(0.0, self.width - 66), y + 11, 40, 4)
+                # 进度条：底端对齐删除按钮左侧（行内垂直居中）
+                bar = Rect(
+                    max(0.0, self.width - (row_padding_x + remove_size + row_gap + bar_width)),
+                    y + (row_height - bar_height) / 2,
+                    bar_width,
+                    bar_height,
+                )
                 context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=bar_radius)
                 progress = max(0.0, min(100.0, entry.progress)) / 100.0
                 if progress > 0:
@@ -441,12 +477,18 @@ class Upload(Component):
                     context.draw_rectangle(
                         Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=bar_radius
                     )
-                # 删除按钮
+                # 删除图标：与 hover 底色同心（16px 盒内画 8px 叉）
+                hover_size = remove_size + row_gap
+                hover_x = max(0.0, self.width - remove_size - row_padding_x)
+                hover_y = y + (row_height - hover_size) / 2
                 if index == self._remove_hovered:
                     context.draw_rectangle(
-                        Rect(max(0.0, self.width - 24), y + 4, 18, 18), fill_color=t.fill_tertiary, radius=9
+                        Rect(hover_x, hover_y, hover_size, hover_size),
+                        fill_color=t.fill_tertiary,
+                        radius=hover_size / 2,
                     )
-                cx, cy = max(0.0, self.width - 15), y + 13
+                cx = hover_x + hover_size / 2
+                cy = hover_y + hover_size / 2
                 context.draw_line(cx - 4, cy - 4, cx + 4, cy + 4, t.text_secondary, 1.2)
                 context.draw_line(cx + 4, cy - 4, cx - 4, cy + 4, t.text_secondary, 1.2)
         finally:

@@ -17,8 +17,6 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
 
-_VALUE_TEXT_WIDTH = 80
-
 
 class Slider(Component):
     """
@@ -271,10 +269,11 @@ class Slider(Component):
 
     def _get_value_text_rect(self) -> Rect:
         font_size = self.effective_font_size
+        value_metrics = slider_metrics(self.size)
         return Rect(
-            self.width + 8,
+            self.width + value_metrics["value_gap"],
             (self._content_height() - font_size) / 2,
-            _VALUE_TEXT_WIDTH,
+            value_metrics["value_text_width"],
             font_size,
         )
 

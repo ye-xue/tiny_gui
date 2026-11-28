@@ -68,7 +68,7 @@ class RadioGroup(Column):
         dot_size: Optional[int] = None,
         font_size: Optional[int] = None,
         color: Optional[Color] = None,
-        spacing: int = 8,
+        spacing: Optional[int] = None,
         children: Optional[List[Component]] = None,
         options: Optional[List[Union[str, dict]]] = None,
         option_type: Union[RadioOptionType, str] = RadioOptionType.DEFAULT,
@@ -88,13 +88,15 @@ class RadioGroup(Column):
 
         super().__init__(
             children=all_children,
-            spacing=spacing,
+            spacing=spacing if spacing is not None else theme_manager.current_theme.spacing_xs,
             main_axis_align=main_axis_align,
             cross_axis_align=cross_axis_align,
             main_axis_size=main_axis_size,
             padding=padding,
             key=key,
         )
+        # 未显式传 spacing 时（默认 None）跟随主题 spacing_xs；显式值不随主题改写
+        self._spacing_explicit = spacing is not None
 
         # 纯内部状态（无 property）
         self._on_change = on_change
@@ -105,6 +107,20 @@ class RadioGroup(Column):
         self.dot_size = dot_size
         self.font_size = font_size
         self.color = color
+
+    def on_mount(self):
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        """主题切换：未显式指定 spacing 时重读主题间距。"""
+        if not self._spacing_explicit:
+            self.spacing = theme_manager.current_theme.spacing_xs
+            self.request_layout()
 
     @staticmethod
     def _options_to_children(options: Optional[List[Union[str, dict]]]) -> List[Component]:
@@ -436,10 +452,11 @@ class Radio(Component):
         if self._effective_button():
             return (self._label_width(fs) + 24, float(max(fs + 12, 28)))
         dot = self.effective_dot_size
+        label_gap = radio_metrics(self._resolve_size())["label_gap"]
         h: float = max(dot, fs + 4)
         w: float = dot
         if self.text:
-            w += 8 + self._label_width(fs) + 8
+            w += label_gap + self._label_width(fs) + label_gap
         return (float(w), float(h))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -549,8 +566,9 @@ class Radio(Component):
             )
 
         if self.text:
-            # 局部坐标：label 起始 x = dot + spacing
-            label_x = dot + 8
+            # 局部坐标：label 起始 x = dot + label_gap
+            label_gap = radio_metrics(self._resolve_size())["label_gap"]
+            label_x = dot + label_gap
             font = Font(size=fs, weight=400)
 
             text_width: float
@@ -558,7 +576,7 @@ class Radio(Component):
             if hasattr(context, "measure_text"):
                 text_width, text_height = context.measure_text(self.text, font)
             else:
-                text_width = self.width - dot - 8
+                text_width = self.width - dot - label_gap
                 text_height = float(fs)
 
             label_y = (self.height - text_height) / 2

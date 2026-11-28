@@ -3,7 +3,7 @@ Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
 
-from typing import TYPE_CHECKING, Any, Callable, List, Optional, Sequence, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -83,10 +83,8 @@ class _MultiValueView(Component):
     标签在 ``layout`` 阶段测量并缓存矩形，``render`` 只按缓存绘制（§18）。
     """
 
-    _CHIP_PAD_X = 6
-    _CHIP_GAP = 4
+    # 标签固定几何中无 metrics key 的部分：关闭图标尺寸 / +N 槽宽
     _CLOSE_ICON = 10
-    _CLOSE_GAP = 2
     _PLUS_WIDTH = 30
 
     def __init__(self, select: "Select"):
@@ -98,15 +96,20 @@ class _MultiValueView(Component):
         self._font: Optional[Font] = None
         self._close_hovered: int = -1
 
+    def _chip_metrics(self) -> Dict[str, int]:
+        """标签内边距 / 间距（layout/render 时读取，不缓存）。"""
+        return select_metrics(self._select.size)
+
     def _chip_fixed_width(self) -> float:
         """标签中不随文本变化的部分：左右内边距 + 关闭按钮 + 文本间距。"""
-        return self._CHIP_PAD_X * 2 + self._CLOSE_ICON + self._CLOSE_GAP
+        metrics = self._chip_metrics()
+        return metrics["chip_padding_x"] * 2 + self._CLOSE_ICON + metrics["chip_close_gap"]
 
     def close_rect(self, index: int) -> Tuple[float, float, float]:
         """第 index 个标签的关闭按钮局部矩形 (x, y, size)。"""
         _, x, y, w, h = self._chips[index]
         size = self._CLOSE_ICON
-        return (x + w - self._CHIP_PAD_X - size, y + (h - size) / 2, float(size))
+        return (x + w - self._chip_metrics()["chip_padding_x"] - size, y + (h - size) / 2, float(size))
 
     def hit_close(self, lx: float, ly: float) -> int:
         """命中关闭按钮的标签下标（无命中返回 -1）。"""
@@ -165,10 +168,11 @@ class _MultiValueView(Component):
         footer = len(labels) > limit
         available = self.width
         chip_h = max(16.0, min(24.0, self.height - 10.0))
+        chip_gap = self._chip_metrics()["chip_gap"]
         y = (self.height - chip_h) / 2
         x = 0.0
         for index, label in enumerate(labels[:limit]):
-            reserve = self._PLUS_WIDTH + self._CHIP_GAP if (footer or index < limit - 1) else 0.0
+            reserve = self._PLUS_WIDTH + chip_gap if (footer or index < limit - 1) else 0.0
             max_chip_w = max(0.0, available - x - reserve)
             text_max = max_chip_w - self._chip_fixed_width()
             if text_max <= 0:
@@ -189,7 +193,7 @@ class _MultiValueView(Component):
                     break
                 chip_w = self._chip_fixed_width() + self._measure(display, font)
             self._chips.append((display, x, y, chip_w, chip_h))
-            x += chip_w + self._CHIP_GAP
+            x += chip_w + chip_gap
 
         hidden = len(labels) - len(self._chips)
         if hidden > 0:
@@ -202,6 +206,7 @@ class _MultiValueView(Component):
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
         font = self._font or Font(size=self._select.effective_font_size, weight=400)
+        chip_padding_x = self._chip_metrics()["chip_padding_x"]
         if not self._chips and self._plus_rect is None:
             if self._select._value:
                 return
@@ -223,7 +228,7 @@ class _MultiValueView(Component):
             text_w = max(0.0, w - self._chip_fixed_width())
             context.draw_text(
                 display,
-                Rect(x + self._CHIP_PAD_X, y + (h - text_h) / 2, text_w, text_h),
+                Rect(x + chip_padding_x, y + (h - text_h) / 2, text_w, text_h),
                 font,
                 text_color,
             )
@@ -277,8 +282,6 @@ class _SelectOverlay(AnchoredPanel):
             ├── Container(Text(选项1))
             └── ...
     """
-
-    _GROUP_INDENT = 12
 
     def __init__(self, select: "Select"):
         super().__init__(
@@ -349,6 +352,9 @@ class _SelectOverlay(AnchoredPanel):
         self._option_values = []
         font_size = select.font_size or theme_manager.current_theme.font_size_base
         item_height = select.effective_item_height
+        option_metrics = select_metrics(select.size)
+        option_padding_x = option_metrics["option_padding_x"]
+        group_indent = option_metrics["group_indent"]
 
         if select.show_search and select._filter_text and len(visible_options) == 0:
             no_result = Container(
@@ -356,7 +362,7 @@ class _SelectOverlay(AnchoredPanel):
                 height=item_height,
                 color=None,
                 alignment="center_left",
-                padding=10,
+                padding=option_metrics["empty_padding"],
             )
             option_widgets.append(no_result)
         else:
@@ -390,7 +396,11 @@ class _SelectOverlay(AnchoredPanel):
                     height=item_height,
                     color=self._option_bg(idx, opt),
                     # 组内子选项左侧缩进，与组标题形成层级（标题/无分组选项保持基准内边距）
-                    padding=(10 + self._GROUP_INDENT, 0, 10, 0) if opt._group_label is not None else (10, 0, 10, 0),
+                    padding=(
+                        (option_padding_x + group_indent, 0, option_padding_x, 0)
+                        if opt._group_label is not None
+                        else (option_padding_x, 0, option_padding_x, 0)
+                    ),
                 )
                 option_widgets.append(opt_container)
                 self._option_rows.append(opt_container)
@@ -683,8 +693,6 @@ class Select(ThemeListenerMixin):
 
     DEFAULT_MAX_VISIBLE_ITEMS = 6
     GAP = 4
-    _CLEAR_SLOT_WIDTH = 18
-    _CLEAR_ICON_SIZE = 14
 
     # ── 声明式属性（reactive_attr）：相等守卫/失效通知由 descriptor 承担 ──
     # font_size / item_height / color 保留手写 property：字体与行高会烘焙进
@@ -1413,10 +1421,11 @@ class Select(ThemeListenerMixin):
             content = self._multi_view
 
         end_children: List[Component] = []
+        trigger_metrics = select_metrics(self.size)
         if self._allow_clear:
             # 预留 clear 图标槽位（绘制与命中在 Select 层，触发器结构保持稳定）
-            end_children.append(SizedBox(width=self._CLEAR_SLOT_WIDTH))
-        end_children.append(SizedBox(width=6 if self._allow_clear else 10))
+            end_children.append(SizedBox(width=trigger_metrics["clear_slot"]))
+        end_children.append(SizedBox(width=trigger_metrics["icon_gap"] if self._allow_clear else 10))
         end_children.append(self._trigger_arrow)
 
         trigger_bg, trigger_border = self._trigger_colors()
@@ -1424,7 +1433,7 @@ class Select(ThemeListenerMixin):
             content,
             end_children,
             height=self.effective_height,
-            padding_x=select_metrics(self.size)["padding_x"],
+            padding_x=trigger_metrics["padding_x"],
             bg_color=trigger_bg,
             border_color=trigger_border,
             border_radius=t.border_radius_sm,
@@ -1537,10 +1546,13 @@ class Select(ThemeListenerMixin):
 
     def _clear_icon_rect(self) -> Tuple[float, float, float]:
         """clear 图标局部矩形 (x, y, size)；槽位在箭头左侧。"""
-        padding = select_metrics(self.size)["padding_x"]
-        size = self._CLEAR_ICON_SIZE
-        slot_left = self.width - padding - 12 - 6 - self._CLEAR_SLOT_WIDTH
-        x = slot_left + (self._CLEAR_SLOT_WIDTH - size) / 2
+        metrics = select_metrics(self.size)
+        padding = metrics["padding_x"]
+        size = metrics["clear_icon_size"]
+        slot = metrics["clear_slot"]
+        # 12 = 箭头图标尺寸（无 select metrics key），不用图标间距 icon_gap 顶替
+        slot_left = self.width - padding - 12 - metrics["icon_gap"] - slot
+        x = slot_left + (slot - size) / 2
         y = (self.effective_height - size) / 2
         return (x, y, float(size))
 
@@ -1817,7 +1829,13 @@ class Select(ThemeListenerMixin):
         self._rebuild_trigger()
 
     def _on_theme_changed(self, theme_name: str):
-        self._sync_trigger()
+        """主题切换：重建触发器（B3-7 圆角/padding 槽位）并在打开态重建面板（B3-2）。
+
+        触发器与下拉面板都在构造期把主题色 / 圆角写进 Container；只同步文本与颜色
+        不足以更新圆角和槽位。``_rebuild_trigger`` 内部判断 ``_dropdown_open`` 时
+        会调用 ``_rebuild_overlay``，因此面板表面随之刷新。
+        """
+        self._rebuild_trigger()
 
     def on_unmount(self):
         """卸载时销毁下拉浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""

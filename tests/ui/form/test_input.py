@@ -726,9 +726,9 @@ class TestInputRightSlotOrder:
         toggle_x, toggle_w = by_kind["toggle"]
         count_x, count_w = by_kind["count"]
 
-        assert abs(suffix_x - (clear_x + clear_w + inp._CONTROL_GAP)) < 1e-6
-        assert abs(toggle_x - (suffix_x + suffix_w + inp._CONTROL_GAP)) < 1e-6
-        assert abs(count_x - (toggle_x + toggle_w + inp._CONTROL_GAP)) < 1e-6
+        assert abs(suffix_x - (clear_x + clear_w + inp._control_gap)) < 1e-6
+        assert abs(toggle_x - (suffix_x + suffix_w + inp._control_gap)) < 1e-6
+        assert abs(count_x - (toggle_x + toggle_w + inp._control_gap)) < 1e-6
         # 计数右边缘对齐内边距（最右）
         assert abs((count_x + count_w) - (inp.width - inp.effective_padding_x)) < 1e-6
 

@@ -32,12 +32,7 @@ from ..overlay.placement import OverlaySide
 from ._trigger import ThemeListenerMixin
 from .input import Input
 
-_PANEL_PADDING = 4
-_SEARCH_GAP = 4
-_ROW_PADDING_X = 8
-_ICON_SIZE = 12
-_ARROW_GAP = 4
-_TAG_GAP = 4
+# 文本常量（几何 / 间距一律读 ``cascader_metrics()``）
 _LOADING_TEXT = "加载中…"
 _EMPTY_TEXT = "无数据"
 _NO_RESULT_TEXT = "无匹配结果"
@@ -215,6 +210,8 @@ class _CascaderPanel(AnchoredPanel):
         cascader = self._cascader
         t = theme_manager.current_theme
         metrics = cascader_metrics(cascader.size)
+        row_padding_x = metrics["row_padding_x"]
+        row_gap = metrics["row_gap"]
         row_h = float(metrics["item_height"])
         font_size = metrics["font_size"]
         label_color = t.text_disabled if option.disabled else t.text
@@ -236,7 +233,7 @@ class _CascaderPanel(AnchoredPanel):
             and cascader.load_data is not None
         )
         if has_children:
-            row_children.append(Right(size=float(_ICON_SIZE), color=t.text_quaternary))
+            row_children.append(Right(size=float(metrics["icon_size"]), color=t.text_quaternary))
 
         base_bg = (
             surface_colors(t, "primary").bg
@@ -250,10 +247,10 @@ class _CascaderPanel(AnchoredPanel):
             width=int(metrics["menu_width"]),
             height=int(row_h),
             color=base_bg,
-            padding=(_ROW_PADDING_X, 0, _ROW_PADDING_X, 0),
+            padding=(row_padding_x, 0, row_padding_x, 0),
             child=Row(
                 children=row_children,
-                spacing=6,
+                spacing=row_gap,
                 main_axis_size="min",
                 cross_axis_align="center",
             ),
@@ -291,7 +288,7 @@ class _CascaderPanel(AnchoredPanel):
         return Container(
             width=int(metrics["menu_width"]),
             height=int(metrics["item_height"]),
-            padding=(_ROW_PADDING_X, 0, _ROW_PADDING_X, 0),
+            padding=(metrics["row_padding_x"], 0, metrics["row_padding_x"], 0),
             child=Text(
                 text=text,
                 font_size=metrics["font_size"],
@@ -321,10 +318,10 @@ class _CascaderPanel(AnchoredPanel):
         row = Container(
             width=int(metrics["menu_width"]),
             height=int(metrics["item_height"]),
-            padding=(_ROW_PADDING_X, 0, _ROW_PADDING_X, 0),
+            padding=(metrics["row_padding_x"], 0, metrics["row_padding_x"], 0),
             child=Row(
                 children=row_children,
-                spacing=6,
+                spacing=metrics["row_gap"],
                 main_axis_size="min",
                 cross_axis_align="center",
             ),
@@ -459,46 +456,55 @@ class _CascaderPanel(AnchoredPanel):
 
     def _content_height(self) -> float:
         metrics = cascader_metrics(self._cascader.size)
+        panel_padding = metrics["panel_padding"]
         max_rows = 1
         for options in self._column_options:
             max_rows = max(max_rows, len(options))
-        return min(float(metrics["max_height"]), max_rows * float(metrics["item_height"]) + _PANEL_PADDING * 2)
+        return min(
+            float(metrics["max_height"]),
+            max_rows * float(metrics["item_height"]) + panel_padding * 2,
+        )
 
     def _search_height(self) -> float:
         if self._search_input is None or self._search_input.parent is not self:
             return 0.0
         metrics = cascader_metrics(self._cascader.size)
-        return float(metrics["height"]) - 8.0
+        # 搜索框高 = 控件高度 - 面板上下内边距（默认 32 - 4*2 = 24）
+        return float(metrics["height"]) - float(metrics["panel_padding"]) * 2
 
     def get_preferred_size(self) -> Tuple[float, float]:
         metrics = cascader_metrics(self._cascader.size)
-        width = len(self._columns) * float(metrics["menu_width"]) + _PANEL_PADDING * 2
-        height = self._content_height() + (self._search_height() + _SEARCH_GAP if self._search_height() else 0.0)
+        panel_padding = metrics["panel_padding"]
+        search_gap = metrics["search_gap"]
+        width = len(self._columns) * float(metrics["menu_width"]) + panel_padding * 2
+        height = self._content_height() + (self._search_height() + search_gap if self._search_height() else 0.0)
         return (width, height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         metrics = cascader_metrics(self._cascader.size)
+        panel_padding = metrics["panel_padding"]
+        search_gap = metrics["search_gap"]
         menu_w = float(metrics["menu_width"])
         search_h = self._search_height()
         body_h = self._content_height()
         column_count = max(1, len(self._columns))
         # 窄窗口：列宽收紧到可用宽度均分，避免面板被钳制后列内容溢出背景
         if constraints.max_width != float("inf"):
-            available = max(0.0, float(constraints.max_width) - 2 * _PANEL_PADDING)
+            available = max(0.0, float(constraints.max_width) - 2 * panel_padding)
             menu_w = min(menu_w, available / column_count)
-        width = column_count * menu_w + _PANEL_PADDING * 2
-        height = body_h + (search_h + _SEARCH_GAP if search_h else 0.0)
+        width = column_count * menu_w + panel_padding * 2
+        height = body_h + (search_h + search_gap if search_h else 0.0)
         self.width, self.height = constraints.constrain(width, height)
 
-        y = float(_PANEL_PADDING)
+        y = float(panel_padding)
         if self._search_input is not None and self._search_input.parent is self:
-            input_w = max(10.0, self.width - _PANEL_PADDING * 2)
+            input_w = max(10.0, self.width - panel_padding * 2)
             self._search_input.layout(BoxConstraints(0, input_w, 0, search_h))
-            self._search_input.set_bounds_internal(_PANEL_PADDING, y, input_w, search_h)
-            y += search_h + _SEARCH_GAP
+            self._search_input.set_bounds_internal(panel_padding, y, input_w, search_h)
+            y += search_h + search_gap
 
-        column_h = max(1.0, self.height - y - _PANEL_PADDING)
-        x = float(_PANEL_PADDING)
+        column_h = max(1.0, self.height - y - panel_padding)
+        x = float(panel_padding)
         for column in self._columns:
             column.layout(BoxConstraints.tight(menu_w, column_h))
             column.set_bounds_internal(x, y, menu_w, column_h)
@@ -507,6 +513,8 @@ class _CascaderPanel(AnchoredPanel):
 
     def render(self, context: IGraphicsContext):
         t = theme_manager.current_theme
+        metrics = cascader_metrics(self._cascader.size)
+        panel_padding = metrics["panel_padding"]
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
             fill_color=t.bg_elevated,
@@ -514,10 +522,10 @@ class _CascaderPanel(AnchoredPanel):
             border_width=1,
             radius=t.border_radius_sm,
         )
-        menu_w = float(cascader_metrics(self._cascader.size)["menu_width"])
-        x = _PANEL_PADDING + menu_w
+        menu_w = float(metrics["menu_width"])
+        x = panel_padding + menu_w
         for _ in range(max(0, len(self._columns) - 1)):
-            context.draw_line(x, _PANEL_PADDING, x, self.height - _PANEL_PADDING, t.border_secondary, 1)
+            context.draw_line(x, panel_padding, x, self.height - panel_padding, t.border_secondary, 1)
             x += menu_w
         if self._search_input is not None and self._search_input.parent is self:
             self._search_input.paint(context)
@@ -608,8 +616,14 @@ class Cascader(ThemeListenerMixin):
         self._tag_widgets: List[Tag] = []
         self._more_text: Optional[Text] = None
         self._hidden_tags = 0
-        self._arrow_icon = Down(size=float(_ICON_SIZE), color=theme_manager.current_theme.text_quaternary)
-        self._clear_icon = Close(size=float(_ICON_SIZE), color=theme_manager.current_theme.text_quaternary)
+        self._arrow_icon = Down(
+            size=float(cascader_metrics(self._size)["icon_size"]),
+            color=theme_manager.current_theme.text_quaternary,
+        )
+        self._clear_icon = Close(
+            size=float(cascader_metrics(self._size)["icon_size"]),
+            color=theme_manager.current_theme.text_quaternary,
+        )
         self._clear_icon.visible = False
         self._clear_icon.on_click = self._handle_clear_click
 
@@ -1369,6 +1383,8 @@ class Cascader(ThemeListenerMixin):
             self.add_child(self._arrow_icon)
         if self._clear_icon.parent is not self:
             self.add_child(self._clear_icon)
+        self._arrow_icon.size = float(metrics["icon_size"])
+        self._clear_icon.size = float(metrics["icon_size"])
         self._arrow_icon.color = t.text_quaternary
         self._clear_icon.color = t.text_quaternary
         self._sync_clear_visibility()
@@ -1406,25 +1422,27 @@ class Cascader(ThemeListenerMixin):
         width = float(constraints.max_width) if finite else 200.0
 
         right = width - pad_x
-        arrow_w = float(_ICON_SIZE)
+        icon_size = float(metrics["icon_size"])
+        arrow_w = icon_size
         self._arrow_icon.layout(BoxConstraints(0, arrow_w, 0, arrow_w))
         arrow_x = right - arrow_w
         self._arrow_icon.set_bounds_internal(
             arrow_x, (height - self._arrow_icon.height) / 2, arrow_w, arrow_w
         )
-        right = arrow_x - _ARROW_GAP
+        right = arrow_x - metrics["icon_gap"]
 
         if self._clear_icon.visible:
-            clear_w = float(_ICON_SIZE)
+            clear_w = icon_size
             self._clear_icon.layout(BoxConstraints(0, clear_w, 0, clear_w))
             self._clear_icon.set_bounds_internal(
                 right - clear_w, (height - self._clear_icon.height) / 2, clear_w, clear_w
             )
-            right -= clear_w + _ARROW_GAP
+            right -= clear_w + metrics["icon_gap"]
         else:
             self._clear_icon.set_bounds_internal(0, 0, 0, 0)
 
         content_w = max(1.0, right - pad_x)
+        tag_gap = metrics["tag_gap"]
         if self._tag_widgets:
             sizes: List[Tuple[Tag, float, float]] = []
             for tag in self._tag_widgets:
@@ -1439,14 +1457,14 @@ class Cascader(ThemeListenerMixin):
                     if self._more_text.text != text:
                         self._more_text.text = text
                     self._more_text.layout(BoxConstraints(0, content_w, 0, float("inf")))
-                    more_w = self._more_text.width + _TAG_GAP
+                    more_w = self._more_text.width + tag_gap
                 placed = 0
                 x = pad_x
                 for _tag, tw, _th in sizes:
                     if x + tw + more_w > pad_x + content_w:
                         break
                     placed += 1
-                    x += tw + _TAG_GAP
+                    x += tw + tag_gap
                 new_hidden = self._hidden_tags + (len(sizes) - placed)
                 if new_hidden == hidden:
                     break
@@ -1458,7 +1476,7 @@ class Cascader(ThemeListenerMixin):
                 if index < placed:
                     tag.visible = True
                     tag.set_bounds_internal(x, (height - th) / 2, tw, th)
-                    x += tw + _TAG_GAP
+                    x += tw + tag_gap
                 else:
                     tag.visible = False
                     tag.set_bounds_internal(0, 0, 0, 0)

@@ -75,7 +75,7 @@ class CheckboxGroup(Column):
         show_select_all: bool = False,
         select_all_label: str = "全选",
         options: Optional[List[Union[str, dict]]] = None,
-        spacing: int = 8,
+        spacing: Optional[int] = None,
         children: Optional[List[Component]] = None,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
         cross_axis_align: Optional[Union[CrossAxisAlignment, str]] = None,
@@ -113,13 +113,15 @@ class CheckboxGroup(Column):
 
         super().__init__(
             children=all_children,
-            spacing=spacing,
+            spacing=spacing if spacing is not None else theme_manager.current_theme.spacing_xs,
             main_axis_align=main_axis_align,
             cross_axis_align=cross_axis_align,
             main_axis_size=main_axis_size,
             padding=padding,
             key=key,
         )
+        # 未显式传 spacing 时（默认 None）跟随主题 spacing_xs；显式值不随主题改写
+        self._spacing_explicit = spacing is not None
 
         # 纯内部状态（无 property）
         self._on_change = on_change
@@ -132,6 +134,20 @@ class CheckboxGroup(Column):
         self.color = color
 
         self._sync_children()
+
+    def on_mount(self):
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        """主题切换：未显式指定 spacing 时重读主题间距。"""
+        if not self._spacing_explicit:
+            self.spacing = theme_manager.current_theme.spacing_xs
+            self.request_layout()
 
     @property
     def value(self) -> List[str]:
@@ -486,6 +502,7 @@ class Checkbox(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         box = self.effective_box_size
+        label_gap = checkbox_metrics(self._resolve_size())["label_gap"]
         h: float = max(box, self.effective_font_size + 4)
 
         w: float = box
@@ -493,8 +510,10 @@ class Checkbox(Component):
             char_count = len(self.text)
             chinese_chars = sum(1 for c in self.text if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
-            label_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + 8
-            w += 8 + label_width
+            label_width = (
+                chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + label_gap
+            )
+            w += label_gap + label_width
 
         return (float(w), float(h))
 
@@ -558,8 +577,9 @@ class Checkbox(Component):
             font = Font(size=self.effective_font_size, weight=400)
             _, text_height = context.measure_text(self.text, font)
 
-            # 局部坐标：label 起始 x = box + spacing，y 居中
-            label_x = box + 8
+            # 局部坐标：label 起始 x = box + label_gap，y 居中
+            label_gap = checkbox_metrics(self._resolve_size())["label_gap"]
+            label_x = box + label_gap
             label_y = (self.height - text_height) / 2
 
             if not self.enabled:
@@ -568,7 +588,7 @@ class Checkbox(Component):
                 # antd 语义：label 文字使用 colorText
                 text_color = theme.text
 
-            label_rect = Rect(label_x, label_y, self.width - box - 8, text_height)
+            label_rect = Rect(label_x, label_y, self.width - box - label_gap, text_height)
             context.draw_text(self.text, label_rect, font, text_color)
 
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color):

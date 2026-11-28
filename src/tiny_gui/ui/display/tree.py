@@ -391,13 +391,16 @@ class Tree(Component):
             return
         from ..form.input import Input
 
+        metrics = tree_metrics()
+        # 搜索框高度 = 搜索栏高度 - 上下内边距（默认 36 - 4*2 = 28）
+        input_height = max(0, metrics["search_height"] - metrics["search_pad_y"] * 2)
         # borderless：搜索栏是面板内的一行，不加独立边框（与 Select 下拉搜索一致），
         # 避免框线与行底色右缘对不齐
         self._search_input = Input(
             value=self._search_value,
             placeholder="搜索",
             size="small",
-            height=28,
+            height=input_height,
             variant="borderless",
             allow_clear=True,
             on_change=lambda text: setattr(self, "search_value", text),
@@ -599,7 +602,9 @@ class Tree(Component):
         self.request_repaint()
 
     def _search_bar_height(self) -> float:
-        return 36.0 if self._search_input is not None and self._search_input.visible else 0.0
+        if self._search_input is not None and self._search_input.visible:
+            return float(tree_metrics()["search_height"])
+        return 0.0
 
     def get_preferred_size(self) -> Tuple[float, float]:
         visible = self._visible_nodes()
@@ -628,11 +633,14 @@ class Tree(Component):
         search_h = self._search_bar_height()
         self._search_height = search_h
         if self._search_input is not None:
+            metrics = tree_metrics()
+            # 搜索块在搜索栏内垂直居中：栏高 - 上下内边距
+            input_height = max(0.0, float(metrics["search_height"]) - metrics["search_pad_y"] * 2)
             # 与行同宽：行底色/命中区都按 self.width 计算，若这里预留 scrollbar_width，
             # 搜索栏右缘会比行底色内缩 8px（视觉错位）。滚动条自 search_h 起绘制，
             # 不会压住搜索栏，故无需为其让位。
-            self._search_input.layout(BoxConstraints.tight(self.width, 28.0))
-            self._search_input.set_bounds_internal(0, 4, self.width, 28)
+            self._search_input.layout(BoxConstraints.tight(self.width, input_height))
+            self._search_input.set_bounds_internal(0, float(metrics["search_pad_y"]), self.width, input_height)
 
         total_height = len(self._visible_nodes()) * self.effective_row_height
         viewport_height = max(0.0, self.height - search_h)
@@ -660,8 +668,10 @@ class Tree(Component):
         search_h = self._search_bar_height()
         self._search_height = search_h
         if self._search_input is not None:
-            self._search_input.layout(BoxConstraints.tight(max(0.0, self.width), 28.0))
-            self._search_input.set_bounds_internal(0, 4, self.width, 28)
+            metrics = tree_metrics()
+            input_height = max(0.0, float(metrics["search_height"]) - metrics["search_pad_y"] * 2)
+            self._search_input.layout(BoxConstraints.tight(max(0.0, self.width), input_height))
+            self._search_input.set_bounds_internal(0, float(metrics["search_pad_y"]), self.width, input_height)
         empty.layout(BoxConstraints.tight(self.width, max(0.0, self.height - search_h)))
         empty.set_bounds_internal(0, search_h, self.width, max(0.0, self.height - search_h))
         self._content_size = float(self.height)
@@ -684,6 +694,10 @@ class Tree(Component):
             return
         visible = self._visible_nodes()
         font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
+        metrics = tree_metrics()
+        text_gap = metrics["text_gap"]
+        checkbox_gap = metrics["checkbox_gap"]
+        arrow_size = metrics["arrow_size"]
 
         # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
         primary_color = theme_manager.current_theme.primary
@@ -716,7 +730,7 @@ class Tree(Component):
             has_arrow = bool(node.children) or (node.children is None and self._load_data is not None)
             arrow_color = theme_manager.current_theme.text_tertiary
             if node.key in self._loading_keys:
-                arrow_s = 12
+                arrow_s = float(arrow_size)
                 _, arrow_h = context.measure_text("…", font)
                 context.draw_text(
                     "…",
@@ -725,7 +739,7 @@ class Tree(Component):
                     arrow_color,
                 )
             elif has_arrow:
-                arrow_s = 12
+                arrow_s = float(arrow_size)
                 arrow_x = indent_x + 4
                 arrow_y = row_y + (self.effective_row_height - arrow_s) / 2
                 arrow_factory = Down if node.key in self._expanded_keys else Right
@@ -740,10 +754,10 @@ class Tree(Component):
                     color=arrow_color,
                 )
 
-            text_x = indent_x + 20
+            text_x = indent_x + text_gap
             if self._checkable:
                 self._draw_checkbox(context, node, text_x, row_y)
-                text_x += 20
+                text_x += checkbox_gap
 
             label_color = (
                 primary_color if node.key in self._selected_keys else (disabled_color if node.disabled else text_color)
@@ -760,7 +774,8 @@ class Tree(Component):
 
     def _draw_checkbox(self, context: IGraphicsContext, node: TreeNode, x: float, row_y: float):
         t = theme_manager.current_theme
-        size = 14.0
+        # 勾选框尺寸走 tree metrics（默认 14 = 迁移前视觉尺寸）
+        size = float(tree_metrics()["checkbox_size"])
         y = row_y + (self.effective_row_height - size) / 2
         state = self._node_check_state(node)
         if node.disabled:

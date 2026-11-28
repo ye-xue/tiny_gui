@@ -24,11 +24,6 @@ from ..overlay.anchored_panel import AnchoredPanel
 from ..overlay.placement import OverlaySide
 from ._trigger import ThemeListenerMixin
 
-_PANEL_PADDING = 4
-_ICON_SIZE = 12
-_ARROW_GAP = 4
-_TAG_GAP = 4
-
 
 class _TreeSelectPanel(AnchoredPanel):
     """树选择面板：单个 Tree（含内建搜索框）。"""
@@ -178,8 +173,11 @@ class TreeSelect(ThemeListenerMixin):
         self._tag_widgets: List[Tag] = []
         self._more_text: Optional[Text] = None
         self._hidden_tags = 0
-        self._arrow_icon = Down(size=float(_ICON_SIZE), color=theme_manager.current_theme.text_quaternary)
-        self._clear_icon = Close(size=float(_ICON_SIZE), color=theme_manager.current_theme.text_quaternary)
+        trigger_metrics = tree_select_metrics()
+        self._arrow_icon = Down(size=float(trigger_metrics["icon_size"]), color=theme_manager.current_theme.text_quaternary)
+        self._clear_icon = Close(
+            size=float(trigger_metrics["icon_size"]), color=theme_manager.current_theme.text_quaternary
+        )
         self._clear_icon.visible = False
         self._clear_icon.on_click = self._handle_clear_click
 
@@ -859,6 +857,8 @@ class TreeSelect(ThemeListenerMixin):
             self.add_child(self._arrow_icon)
         if self._clear_icon.parent is not self:
             self.add_child(self._clear_icon)
+        self._arrow_icon.size = float(tree_select_metrics()["icon_size"])
+        self._clear_icon.size = float(tree_select_metrics()["icon_size"])
         self._arrow_icon.color = t.text_quaternary
         self._clear_icon.color = t.text_quaternary
         self._sync_clear_visibility()
@@ -881,32 +881,37 @@ class TreeSelect(ThemeListenerMixin):
     def get_preferred_size(self) -> Tuple[float, float]:
         from .._metrics import control_metrics
 
-        return (220.0, float(control_metrics(self._size)["height"]))
+        trigger_metrics = tree_select_metrics()
+        return (float(trigger_metrics["trigger_width"]), float(control_metrics(self._size)["height"]))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         from .._metrics import control_metrics
 
         metrics = control_metrics(self._size)
+        trigger_metrics = tree_select_metrics()
+        icon_size = float(trigger_metrics["icon_size"])
+        icon_gap = float(trigger_metrics["icon_gap"])
+        tag_gap = float(trigger_metrics["tag_gap"])
         height = float(metrics["height"])
         pad_x = float(metrics["padding_x"])
         finite = constraints.max_width != float("inf") and constraints.max_width > 0
-        width = float(constraints.max_width) if finite else 220.0
+        width = float(constraints.max_width) if finite else float(trigger_metrics["trigger_width"])
 
-        arrow_w = float(_ICON_SIZE)
+        arrow_w = icon_size
         self._arrow_icon.layout(BoxConstraints(0, arrow_w, 0, arrow_w))
         arrow_x = width - pad_x - arrow_w
         self._arrow_icon.set_bounds_internal(
             arrow_x, (height - self._arrow_icon.height) / 2, arrow_w, arrow_w
         )
-        right = arrow_x - _ARROW_GAP
+        right = arrow_x - icon_gap
 
         if self._clear_icon.visible:
-            clear_w = float(_ICON_SIZE)
+            clear_w = icon_size
             self._clear_icon.layout(BoxConstraints(0, clear_w, 0, clear_w))
             self._clear_icon.set_bounds_internal(
                 right - clear_w, (height - self._clear_icon.height) / 2, clear_w, clear_w
             )
-            right -= clear_w + _ARROW_GAP
+            right -= clear_w + icon_gap
         else:
             self._clear_icon.set_bounds_internal(0, 0, 0, 0)
 
@@ -927,14 +932,14 @@ class TreeSelect(ThemeListenerMixin):
                     if self._more_text.text != text:
                         self._more_text.text = text
                     self._more_text.layout(BoxConstraints(0, content_w, 0, float("inf")))
-                    more_w = self._more_text.width + _TAG_GAP
+                    more_w = self._more_text.width + tag_gap
                 placed = 0
                 x = pad_x
                 for _tag, tw, _th in sizes:
                     if x + tw + more_w > pad_x + content_w:
                         break
                     placed += 1
-                    x += tw + _TAG_GAP
+                    x += tw + tag_gap
                 new_hidden = self._hidden_tags + (len(sizes) - placed)
                 if new_hidden == hidden:
                     break
@@ -946,7 +951,7 @@ class TreeSelect(ThemeListenerMixin):
                 if index < placed:
                     tag.visible = True
                     tag.set_bounds_internal(x, (height - th) / 2, tw, th)
-                    x += tw + _TAG_GAP
+                    x += tw + tag_gap
                 else:
                     tag.visible = False
                     tag.set_bounds_internal(0, 0, 0, 0)

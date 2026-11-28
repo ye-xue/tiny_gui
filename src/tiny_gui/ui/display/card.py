@@ -100,7 +100,7 @@ class Card(Component):
         if self._loading_view is None:
             from ..feedback.loading import Spin
 
-            view = Spin(size=24)
+            view = Spin(size=card_metrics()["loading_size"])
             self._loading_view = view
             self.add_child(view)
         return self._loading_view
@@ -326,13 +326,13 @@ class Card(Component):
                 sub_text = Text(text=self._subtitle, font_size=theme_manager.current_theme.font_size_sm)
                 header_texts.append(sub_text)
 
-            header_body: Component = Column(children=header_texts, spacing=4, padding=0)
+            header_body: Component = Column(children=header_texts, spacing=card_metrics()["header_gap"], padding=0)
             if self._extra is not None:
                 from ..layouts import Expanded, Row
 
                 header_body = Row(
                     children=[Expanded(child=header_body), self._extra],
-                    spacing=8,
+                    spacing=card_metrics()["content_gap"],
                     main_axis_size="max",
                     cross_axis_align="center",
                 )
@@ -349,7 +349,7 @@ class Card(Component):
             column_children.append(content_container)
         elif self._content_children:
             content_container = Container(
-                child=Column(children=list(self._content_children), spacing=8, padding=0),
+                child=Column(children=list(self._content_children), spacing=card_metrics()["content_gap"], padding=0),
                 padding=self.effective_padding,
             )
             column_children.append(content_container)
@@ -363,11 +363,11 @@ class Card(Component):
                 Container(
                     child=Row(
                         children=list(self._actions),
-                        spacing=16,
+                        spacing=card_metrics()["actions_gap"],
                         main_axis_align="center",
                         main_axis_size="max",
                     ),
-                    padding=8,
+                    padding=card_metrics()["actions_padding"],
                 )
             )
 
@@ -412,9 +412,10 @@ class Card(Component):
     def _get_header_height(self) -> float:
         if not self._title and not self._subtitle:
             return 0
+        header_gap = card_metrics()["header_gap"]
         h = theme_manager.current_theme.font_size_lg + self.effective_header_padding * 2
         if self._subtitle:
-            h += theme_manager.current_theme.font_size_sm + 4
+            h += theme_manager.current_theme.font_size_sm + header_gap
         return h
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -431,7 +432,11 @@ class Card(Component):
         self.width = w
         self.height = h
         if self._loading_view is not None and self._loading_view.visible:
-            spin_w, spin_h = self._loading_view.layout(BoxConstraints.tight(24.0, 24.0))
+            loading_size = float(card_metrics()["loading_size"])
+            if getattr(self._loading_view, "size", None) != loading_size:
+                # 主题切换后组件覆盖的 loading_size 也要生效（视图可能早于切换创建）
+                setattr(self._loading_view, "size", int(loading_size))
+            spin_w, spin_h = self._loading_view.layout(BoxConstraints.tight(loading_size, loading_size))
             self._loading_view.set_bounds_internal(
                 (self.width - spin_w) / 2, (self.height - spin_h) / 2, spin_w, spin_h
             )

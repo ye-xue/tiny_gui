@@ -36,10 +36,23 @@ class Input(Component):
 
     # 光标闪烁周期（毫秒，timer 驱动）
     _BLINK_INTERVAL_MS = 350
-    # 文本与 prefix/suffix/字数统计之间的间距
-    _CONTROL_GAP = 4
     _blink_timer_id: Optional[int]
     _scrollbar: Optional["Scrollbar"]
+
+    @property
+    def _control_gap(self) -> int:
+        """文本与 prefix/suffix/字数统计之间的间距（layout/render 时读 metrics）。"""
+        return control_metrics(self.size, component="Input")["icon_gap"]
+
+    @property
+    def _addon_pad_x(self) -> int:
+        """附加区左右内边距（layout 时读 metrics）。"""
+        return control_metrics(self.size, component="Input")["addon_pad_x"]
+
+    @property
+    def _resize_handle_size(self) -> int:
+        """右下角拖拽手柄尺寸（命中 / 布局时读 metrics）。"""
+        return control_metrics(self.size, component="Input")["resize_handle_size"]
 
     # ── 声明式属性（reactive_attr）：相等守卫/枚举转换/失效通知由 descriptor 承担 ──
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
@@ -76,8 +89,6 @@ class Input(Component):
     _addon_after_component: Optional[Component]
     _addon_left_w: float
     _addon_right_w: float
-
-    _ADDON_PAD_X = 8
 
     @property
     def addon_before(self) -> Optional[Union[str, Component]]:
@@ -840,7 +851,8 @@ class Input(Component):
             content_w = float(value.get_preferred_size()[0])
             if content_w <= 0:
                 content_w = 40.0
-        return max(32.0, content_w + self._ADDON_PAD_X * 2)
+        # 附加区最小宽度（豁免几何：内容 + 左右 addon_pad_x 的下限）
+        return max(32.0, content_w + self._addon_pad_x * 2)
 
     def _layout_addons(self):
         self._addon_left_w = self._addon_width_estimate(self._addon_before_value)
@@ -1251,19 +1263,19 @@ class Input(Component):
             counter_w = self._word_limit_width()
             if counter_w > 0:
                 placed["count"] = (right - counter_w, counter_w)
-                right -= counter_w + self._CONTROL_GAP
+                right -= counter_w + self._control_gap
 
         # 密码切换按钮
         if self.visibility_toggle and self.password:
             size = float(self._btn_size())
             placed["toggle"] = (right - size, size)
-            right -= size + self._CONTROL_GAP
+            right -= size + self._control_gap
 
         # 后缀组件
         if self._suffix is not None:
             suffix_w = float(self._suffix.width)
             placed["suffix"] = (right - suffix_w, suffix_w)
-            right -= suffix_w + self._CONTROL_GAP
+            right -= suffix_w + self._control_gap
 
         # 清除按钮槽位（始终预留；可见性由 _clear_btn_rect 判断）
         if self.allow_clear:
@@ -1320,7 +1332,7 @@ class Input(Component):
         """文本绘制/光标原点 x（含前置附加区与 prefix 偏移）。"""
         base = float(self._addon_left_w + self.effective_padding_x)
         if self._prefix is not None:
-            return base + self._prefix.width + self._CONTROL_GAP
+            return base + self._prefix.width + self._control_gap
         return base
 
     def _text_right(self) -> float:
@@ -1328,11 +1340,11 @@ class Input(Component):
         right = self._core_right() - self.effective_padding_x
         slots = self._right_slots()
         if slots:
-            right = slots[0][1] - self._CONTROL_GAP
+            right = slots[0][1] - self._control_gap
         if self.multiline:
             counter_w = self._word_limit_width()
             if counter_w > 0:
-                right -= counter_w + self._CONTROL_GAP
+                right -= counter_w + self._control_gap
         return max(self._text_left() + 1, right)
 
     def _text_visible_width(self) -> float:
@@ -2225,10 +2237,8 @@ class Input(Component):
                     self._scrollbar.notify_scroll_active()
                 self.request_repaint()
 
-    RESIZE_HANDLE_SIZE = 12
-
     def _hit_resize_handle(self, rel_x: float, rel_y: float) -> bool:
-        sz = self.RESIZE_HANDLE_SIZE
+        sz = self._resize_handle_size
         return rel_x >= self.width - sz and rel_y >= self.height - sz
 
     def _handle_resize_drag(self, event):
@@ -2622,7 +2632,7 @@ class Input(Component):
         # 计数为最右元素：右边缘固定在内边距处（不再基于 _text_right 二次扣除）
         right = self._core_right() - self.effective_padding_x
         if self.multiline and self.resizable:
-            right -= self.RESIZE_HANDLE_SIZE
+            right -= self._resize_handle_size
         x = right - w
         if x < self._text_left():
             return
@@ -2702,7 +2712,7 @@ class Input(Component):
             context.draw_polygon(eye_points, border_color=icon_color, border_width=1.2)
 
     def _draw_resize_handle(self, context):
-        sz = self.RESIZE_HANDLE_SIZE
+        sz = self._resize_handle_size
         rx = self.width - sz
         ry = self.height - sz
         # ✅ 使用主题 fill 系列（antd 语义），替代硬编码 RGBA

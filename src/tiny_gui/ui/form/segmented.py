@@ -19,7 +19,6 @@ from ..core import BoxConstraints, Component
 from ..display.text import Text
 from ..enums import ComponentSize
 
-_ITEM_GAP = 4
 _ANIM_DURATION = 0.2
 
 
@@ -326,8 +325,13 @@ class Segmented(Component):
         if label is not None:
             width += label.get_preferred_size()[0]
         if icon is not None and label is not None:
-            width += _ITEM_GAP
+            width += self._item_gap
         return width
+
+    @property
+    def _item_gap(self) -> float:
+        """图标与文字间距（layout 时读 metrics，不缓存）。"""
+        return float(segmented_metrics(self._size)["item_gap"])
 
     def get_preferred_size(self) -> Tuple[float, float]:
         metrics = segmented_metrics(self._size)
@@ -378,7 +382,7 @@ class Segmented(Component):
             label = entry["label"]
             icon = entry["icon"]
             icon_w = icon.get_preferred_size()[0] if icon is not None else 0.0
-            gap = _ITEM_GAP if (icon is not None and label is not None) else 0.0
+            gap = self._item_gap if (icon is not None and label is not None) else 0.0
             content_w = min(self._content_width(entry), item_w)
             content_x = x + max(0.0, (item_w - content_w) / 2)
             if icon is not None:

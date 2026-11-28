@@ -12,14 +12,13 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._metrics import input_number_metrics
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputVariant, ValidateStatus
 from ..layouts import Row, SizedBox
 from .input import Input
 
 __all__ = ["InputNumber"]
-
-_STEPPER_WIDTH = 22
 
 
 class InputNumber(Component):
@@ -450,6 +449,10 @@ class InputNumber(Component):
 
     # ==================== 步进按钮 ====================
 
+    def _stepper_width(self) -> float:
+        """步进按钮宽度（渲染 / 命中 / 槽位计算时读 metrics，不缓存）。"""
+        return float(input_number_metrics()["stepper_width"])
+
     def _sync_suffix(self) -> None:
         suffix = self._suffix_component
         steppable = self._controls and not self.disabled and not self.read_only
@@ -464,7 +467,7 @@ class InputNumber(Component):
             self._input.suffix = suffix
             return
         children = [suffix] if suffix is not None else []
-        spacer = SizedBox(width=_STEPPER_WIDTH if self._stepper_visible else 0)
+        spacer = SizedBox(width=int(self._stepper_width()) if self._stepper_visible else 0)
         children.append(spacer)
         self._stepper_spacer = spacer
         self._input.suffix = Row(children=children, spacing=0, main_axis_size="min", cross_axis_align="center")
@@ -474,7 +477,7 @@ class InputNumber(Component):
         spacer = self._stepper_spacer
         if spacer is None:
             return
-        width = float(_STEPPER_WIDTH) if self._stepper_visible else 0.0
+        width = self._stepper_width() if self._stepper_visible else 0.0
         if spacer.preferred_width == width:
             return
         spacer.preferred_width = width
@@ -489,10 +492,11 @@ class InputNumber(Component):
 
     def _stepper_rects(self) -> Tuple[Tuple[float, float, float, float], Tuple[float, float, float, float]]:
         """步进按钮矩形（贴右边框，位于上下边框内侧）。"""
-        x = self.width - _STEPPER_WIDTH
+        stepper_width = self._stepper_width()
+        x = self.width - stepper_width
         top = 1.0
         half = (self.height - 2) / 2
-        return ((x, top, float(_STEPPER_WIDTH), half), (x, top + half, float(_STEPPER_WIDTH), half))
+        return ((x, top, stepper_width, half), (x, top + half, stepper_width, half))
 
     def _hit_stepper(self, lx: float, ly: float) -> int:
         if not self._controls or self.disabled or self.read_only:

@@ -209,7 +209,7 @@ class Calendar(ThemeListenerMixin):
         month_btn, month_label = self._make_title_button("", self._open_month_view)
         row = Row(
             children=[year_btn, month_btn],
-            spacing=4,
+            spacing=date_panel_metrics()["title_gap"],
             padding=0,
             main_axis_size="min",
         )
@@ -218,10 +218,11 @@ class Calendar(ThemeListenerMixin):
     def _make_title_button(self, text: str, handler: Callable[[Event], None]) -> Tuple[Container, Text]:
         t = theme_manager.current_theme
         label = Text(text=text, font_size=self._font_size, color=t.text, selectable=False)
+        title_padding_x = date_panel_metrics()["title_padding_x"]
         button = Container(
             child=label,
             height=24,
-            padding=(4, 0, 4, 0),
+            padding=(title_padding_x, 0, title_padding_x, 0),
             alignment="center",
             on_click=handler if self._view_mode_switch else None,
         )
@@ -780,17 +781,18 @@ class Calendar(ThemeListenerMixin):
         )
 
         nav_y = (self._header_h - self._nav_size) / 2
+        nav_gap = date_panel_metrics()["nav_gap"]
         if self._view_mode == "date":
             left = float(self._header_pad)
             for button in (self._nav_super_prev, self._nav_prev):
                 button.layout(BoxConstraints.tight(float(self._nav_size), float(self._nav_size)))
                 button.set_bounds_internal(left, nav_y, float(self._nav_size), float(self._nav_size))
-                left += self._nav_size + 8
+                left += self._nav_size + nav_gap
             right = self._width - self._header_pad - self._nav_size
             for button in (self._nav_super_next, self._nav_next):
                 button.layout(BoxConstraints.tight(float(self._nav_size), float(self._nav_size)))
                 button.set_bounds_internal(right, nav_y, float(self._nav_size), float(self._nav_size))
-                right -= self._nav_size + 8
+                right -= self._nav_size + nav_gap
         else:
             left_button, right_button = (
                 (self._nav_prev, self._nav_next) if self._view_mode == "month" else (self._nav_super_prev, self._nav_super_next)

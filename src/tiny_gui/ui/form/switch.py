@@ -239,8 +239,9 @@ class Switch(Component):
 
         w = sw
         if self.text:
-            label_width = self._estimate_text_width(self.text, self.effective_font_size) + 8
-            w += 8 + label_width
+            label_gap = switch_metrics(self.size)["label_gap"]
+            label_width = self._estimate_text_width(self.text, self.effective_font_size) + label_gap
+            w += label_gap + label_width
 
         return (w, float(h))
 
@@ -331,8 +332,9 @@ class Switch(Component):
             context.draw_text(inner_text, text_rect, font, white)
 
         if self.text:
-            # 局部坐标：label 起始 x = sw + spacing
-            label_x = sw + 8
+            # 局部坐标：label 起始 x = sw + label_gap
+            label_gap = switch_metrics(self.size)["label_gap"]
+            label_x = sw + label_gap
             font = Font(size=self.effective_font_size, weight=400)
 
             if not self.enabled:
@@ -350,7 +352,7 @@ class Switch(Component):
                 )
             )
             label_y = (self.height - th) / 2
-            label_rect = Rect(label_x, label_y, self.width - sw - 8, th)
+            label_rect = Rect(label_x, label_y, self.width - sw - label_gap, th)
             context.draw_text(self.text, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

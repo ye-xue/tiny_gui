@@ -7,7 +7,7 @@
 
 from datetime import date as dt_date
 from datetime import datetime
-from typing import Any, Callable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -84,20 +84,23 @@ class _RangeOverlay(AnchoredPanel):
 class _RangeTrigger(Component):
     """区间触发器：左右两段日期 + `~` 分隔 + 日历图标 + 清空按钮（绘制层）。"""
 
-    _ICON_SIZE = 14
-    _SEP_WIDTH = 14
-    _CLEAR_SLOT = 18
-
     def __init__(self, picker: "RangePicker"):
         super().__init__()
         self._picker = picker
-        self._icon = CalendarIcon(size=self._ICON_SIZE, color=theme_manager.current_theme.text_quaternary)
+        self._icon = CalendarIcon(
+            size=float(picker.effective_picker_metrics["icon_size"]),
+            color=theme_manager.current_theme.text_quaternary,
+        )
         self.add_child(self._icon)
         self._left_text = ""
         self._right_text = ""
         self._left_width = 0.0
         self._right_width = 0.0
         self._layout_key: Any = None
+
+    def _metrics(self) -> Dict[str, int]:
+        """触发器几何（layout/render 时读取，不缓存）。"""
+        return self._picker.effective_picker_metrics
 
     def _measure(self, text: str, font: Font) -> float:
         with self.measure_context() as ctx:
@@ -121,16 +124,21 @@ class _RangeTrigger(Component):
 
     def _text_areas(self) -> Tuple[float, float, float, float]:
         picker = self._picker
+        metrics = self._metrics()
         padding = picker.effective_padding_x
-        right = self.width - padding - self._ICON_SIZE - 6
+        icon_size = float(metrics["icon_size"])
+        # 日历图标左侧固定 6px 内缩（豁免几何：无 picker metrics key）
+        right = self.width - padding - icon_size - 6
         if picker.allow_clear:
-            right -= self._CLEAR_SLOT
-        middle = self._SEP_WIDTH
+            right -= metrics["clear_slot"]
+        middle = float(metrics["sep_width"])
         half = max(0.0, (right - padding - middle) / 2)
         return (padding, padding + half + middle, half, half)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         picker = self._picker
+        metrics = self._metrics()
+        icon_size = float(metrics["icon_size"])
         self.width = constraints.max_width if constraints.max_width != float("inf") else constraints.min_width
         self.height = min(
             constraints.max_height if constraints.max_height != float("inf") else picker.effective_height,
@@ -158,9 +166,11 @@ class _RangeTrigger(Component):
             self._left_width = self._measure(left_display, font)
             self._right_width = self._measure(right_display, font)
         icon = self._icon
-        icon_x = self.width - picker.effective_padding_x - self._ICON_SIZE
-        icon.layout(BoxConstraints.tight(float(self._ICON_SIZE), float(self._ICON_SIZE)))
-        icon.set_bounds_internal(icon_x, (self.height - self._ICON_SIZE) / 2, self._ICON_SIZE, self._ICON_SIZE)
+        if icon.size != icon_size:
+            icon.size = icon_size
+        icon_x = self.width - picker.effective_padding_x - icon_size
+        icon.layout(BoxConstraints.tight(icon_size, icon_size))
+        icon.set_bounds_internal(icon_x, (self.height - icon_size) / 2, icon_size, icon_size)
         return (self.width, self.height)
 
     def _colors(self):
@@ -180,9 +190,11 @@ class _RangeTrigger(Component):
 
     def clear_rect(self) -> Tuple[float, float, float]:
         picker = self._picker
-        size = 14.0
-        slot_left = self.width - picker.effective_padding_x - self._ICON_SIZE - 6 - self._CLEAR_SLOT
-        return (slot_left + (self._CLEAR_SLOT - size) / 2, (self.height - size) / 2, size)
+        metrics = self._metrics()
+        slot = float(metrics["clear_slot"])
+        size = float(metrics["icon_size"])
+        slot_left = self.width - picker.effective_padding_x - size - 6 - slot
+        return (slot_left + (slot - size) / 2, (self.height - size) / 2, size)
 
     def clear_visible(self) -> bool:
         picker = self._picker
@@ -218,7 +230,8 @@ class _RangeTrigger(Component):
             context.draw_text(self._right_text, Rect(right_x, y, right_w, text_h), font, right_color)
         sep = "~"
         sep_w = self._measure(sep, font)
-        sep_x = left_x + left_w + (self._SEP_WIDTH - sep_w) / 2
+        sep_width = float(self._metrics()["sep_width"])
+        sep_x = left_x + left_w + (sep_width - sep_w) / 2
         context.draw_text(sep, Rect(sep_x, y, sep_w, text_h), font, t.text_tertiary)
 
         self._icon.color = t.text_quaternary
@@ -335,6 +348,11 @@ class RangePicker(ThemeListenerMixin):
     @property
     def effective_padding_x(self) -> int:
         return picker_metrics(self._size, component=self._metrics_component)["padding_x"]
+
+    @property
+    def effective_picker_metrics(self) -> Dict[str, int]:
+        """触发器 / 面板共用的 picker metrics（layout / render 时读取，不缓存）。"""
+        return picker_metrics(self._size, component=self._metrics_component)
 
     @property
     def font_size(self) -> Optional[int]:
@@ -659,6 +677,7 @@ class RangePicker(ThemeListenerMixin):
             view_mode_switch=False,
         )
         self._calendars = [left, right]
+        picker_metrics_ = self.effective_picker_metrics
         panel_children: List[Component] = []
         if self._presets:
             preset_buttons: List[Component] = []
@@ -675,10 +694,10 @@ class RangePicker(ThemeListenerMixin):
                 )
             panel_children.append(
                 Container(
-                    width=96,
+                    width=picker_metrics_["preset_width"],
                     child=Column(
                         children=preset_buttons,
-                        spacing=2,
+                        spacing=picker_metrics_["preset_gap"],
                         main_axis_size=MainAxisSize.MIN,
                         cross_axis_align=CrossAxisAlignment.STRETCH,
                     ),
@@ -688,11 +707,11 @@ class RangePicker(ThemeListenerMixin):
         panel = Container(
             child=Row(
                 children=panel_children,
-                spacing=8,
+                spacing=picker_metrics_["panel_gap"],
                 main_axis_size=MainAxisSize.MIN,
                 cross_axis_align=CrossAxisAlignment.START,
             ),
-            padding=8,
+            padding=picker_metrics_["panel_padding"],
             color=t.bg_elevated,
             border_color=t.border_secondary,
             border_width=1,

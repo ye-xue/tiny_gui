@@ -102,19 +102,21 @@ class Timeline(Component):
         self.request_layout()
 
     def _get_item_height(self, item: TimelineItem) -> float:
-        h = theme_manager.current_theme.font_size_base + 8
+        metrics = timeline_metrics()
+        h = theme_manager.current_theme.font_size_base + metrics["item_gap"]
         if item.content:
-            h += theme_manager.current_theme.font_size_sm + 4
+            h += theme_manager.current_theme.font_size_sm + metrics["row_gap"]
         if self.show_timestamp and item.timestamp:
-            h += theme_manager.current_theme.font_size_xs + 4
-        return max(h, 50)
+            h += theme_manager.current_theme.font_size_xs + metrics["row_gap"]
+        return max(h, metrics["min_height"])
 
     def get_preferred_size(self) -> Tuple[float, float]:
+        metrics = timeline_metrics()
         total_h = 0.0
         for i, item in enumerate(self._items):
             total_h += self._get_item_height(item)
             if i < len(self._items) - 1:
-                total_h += 8
+                total_h += metrics["item_gap"]
         return (300.0, total_h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -129,6 +131,7 @@ class Timeline(Component):
         left_margin = metrics["left_margin"]
         content_gap = metrics["content_gap"]
         item_gap = metrics["item_gap"]
+        row_gap = metrics["row_gap"]
         # 局部坐标：line_x 即 left_margin，y 起始为 0
         line_x = left_margin
         y = 0
@@ -166,16 +169,16 @@ class Timeline(Component):
 
             title_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_base)
             context.draw_text(item.title, title_rect, font_title, title_color)
-            y += theme_manager.current_theme.font_size_base + 4
+            y += theme_manager.current_theme.font_size_base + row_gap
 
             if item.content:
                 content_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_sm)
                 context.draw_text(item.content, content_rect, font_content, content_color)
-                y += theme_manager.current_theme.font_size_sm + 4
+                y += theme_manager.current_theme.font_size_sm + row_gap
 
             if self.show_timestamp and item.timestamp:
                 time_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_xs)
                 context.draw_text(item.timestamp, time_rect, font_time, time_color)
-                y += theme_manager.current_theme.font_size_xs + 4
+                y += theme_manager.current_theme.font_size_xs + row_gap
 
-            y += 8
+            y += item_gap

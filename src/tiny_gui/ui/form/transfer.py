@@ -60,9 +60,6 @@ class Transfer(Component):
         )
     """
 
-    _GAP_W = 44
-    _SCROLLBAR_W = 6
-
     @property
     def _header_height(self) -> float:
         return float(transfer_metrics()["header_height"])
@@ -70,6 +67,16 @@ class Transfer(Component):
     @property
     def _item_height(self) -> float:
         return float(transfer_metrics()["item_height"])
+
+    @property
+    def _gap_w(self) -> float:
+        """左右面板间距（layout/render 时读 metrics，不缓存）。"""
+        return float(transfer_metrics()["gap_width"])
+
+    @property
+    def _scrollbar_w(self) -> float:
+        """自绘滚动条宽度（render 时读 metrics；圆角按宽度派生，§0.1 B-7）。"""
+        return float(transfer_metrics()["scrollbar_width"])
 
     @property
     def target_keys(self) -> List[str]:
@@ -159,12 +166,12 @@ class Transfer(Component):
     def _panel_geometry(self) -> _PanelGeometry:
         """统一几何：面板宽度 / 表头 / 行高 / 列表高度 / 间距 / 滚动条宽度。"""
         return _PanelGeometry(
-            panel_w=(self.width - self._GAP_W) / 2,
+            panel_w=(self.width - self._gap_w) / 2,
             header_h=float(self._header_height),
             item_h=float(self._item_height),
             list_h=self._panel_list_height(),
-            gap_w=float(self._GAP_W),
-            scrollbar_w=float(self._SCROLLBAR_W),
+            gap_w=self._gap_w,
+            scrollbar_w=self._scrollbar_w,
         )
 
     def _get_left_content_height(self) -> float:
@@ -460,7 +467,13 @@ class Transfer(Component):
         font_header = Font(size=theme_manager.current_theme.font_size_lg, weight=600)
         title_color = theme_manager.current_theme.text
         header_text = f"{title} ({len(checked)}/{len(items)})"
-        title_rect = Rect(px + 12, 8, panel_w_size - 24, theme_manager.current_theme.font_size_lg)
+        header_padding_x = transfer_metrics()["header_padding_x"]
+        title_rect = Rect(
+            px + header_padding_x,
+            8,
+            panel_w_size - header_padding_x * 2,
+            theme_manager.current_theme.font_size_lg,
+        )
         context.draw_text(header_text, title_rect, font_header, title_color)
 
         context.save_clip()
@@ -484,6 +497,9 @@ class Transfer(Component):
         hover_bg_color = theme_manager.current_theme.fill_tertiary
         # 勾选框圆角 = alias borderRadiusSM（antd Checkbox 无组件 token，§0.1 B-1）
         check_radius = theme_manager.current_theme.border_radius_sm
+        row_metrics = transfer_metrics()
+        check_padding_x = float(row_metrics["check_padding_x"])
+        label_offset_x = float(row_metrics["label_offset_x"])
 
         for i in range(first_visible, last_visible):
             item = items[i]
@@ -498,8 +514,8 @@ class Transfer(Component):
                 hov_rect = Rect(px, item_y, panel_w_size, item_h)
                 context.draw_rectangle(hov_rect, fill_color=hover_bg_color)
 
-            check_size = 14
-            check_x = px + 10
+            check_size = float(row_metrics["check_size"])
+            check_x = px + check_padding_x
             check_y = item_y + (item_h - check_size) / 2
 
             if is_checked:
@@ -528,9 +544,9 @@ class Transfer(Component):
             else:
                 item_color = text_color
             label_rect = Rect(
-                px + 30,
+                px + label_offset_x,
                 item_y + (item_h - theme_manager.current_theme.font_size_lg) / 2,
-                panel_w_size - 42,
+                panel_w_size - (label_offset_x + header_padding_x),
                 theme_manager.current_theme.font_size_lg,
             )
             context.draw_text(item.title, label_rect, font_item, item_color)
@@ -555,11 +571,11 @@ class Transfer(Component):
 
         header_h = self._header_height
         # 滚动条宽度走 transfer metrics（§0.1 B-7：宽度/最小滑块由 metrics 提供）
-        scrollbar_w = float(transfer_metrics()["scrollbar_width"])
-        scrollbar_margin = 2
+        scrollbar_w = self._scrollbar_w
+        scrollbar_margin = float(transfer_metrics()["scrollbar_margin"])
         sb_x = px + panel_w_size - scrollbar_w - scrollbar_margin
-        sb_y = header_h + 2
-        sb_h = panel_list_h - 4
+        sb_y = header_h + scrollbar_margin
+        sb_h = panel_list_h - 2 * scrollbar_margin
 
         max_scroll = max(0, content_h - panel_list_h)
         if max_scroll <= 0:
@@ -580,8 +596,9 @@ class Transfer(Component):
         context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=scrollbar_w / 2)
 
     def _render_buttons(self, context: IGraphicsContext, panel_w: float):
-        btn_w = 28
-        btn_h = 28
+        button_size = float(transfer_metrics()["button_size"])
+        btn_w = button_size
+        btn_h = button_size
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         primary_color = theme_manager.current_theme.primary
@@ -591,7 +608,7 @@ class Transfer(Component):
         has_left = len(self._left_checked) > 0 and self.enabled
         has_right = len(self._right_checked) > 0 and self.enabled
 
-        gap_center_x = panel_w + self._GAP_W / 2
+        gap_center_x = panel_w + self._gap_w / 2
 
         for i, (active, icon_class) in enumerate(
             [
@@ -618,7 +635,7 @@ class Transfer(Component):
             )
 
             arrow_s = 14
-            arrow_x = panel_w + self._GAP_W / 2 - arrow_s / 2
+            arrow_x = panel_w + self._gap_w / 2 - arrow_s / 2
             arrow_y = self.height / 2 - 32 + i * 36 + (btn_h - arrow_s) / 2
             paint_glyph_cached(
                 context,

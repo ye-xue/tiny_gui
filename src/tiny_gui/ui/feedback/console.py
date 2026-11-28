@@ -568,7 +568,9 @@ class Console(Component):
             type=type,
             color=color,
             bold=bold,
-            font_size=font_size or self.effective_font_size,
+            # B3-8：未显式指定时保持 None（render 时按当前主题 font_size_sm 解析），
+            # 不要把写入瞬间的主题字号固化进行；组件显式 font_size 则作为显式值继承。
+            font_size=font_size if font_size is not None else self.font_size,
         )
         removed_count = 0
         self._lines.append(line)
@@ -946,7 +948,7 @@ class Console(Component):
         return (300.0, 200.0)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        scrollbar_width = 0
+        scrollbar_width: float = 0.0
         if self.scrollbar:
             scrollbar_width = self.scrollbar.fixed_size
 
@@ -993,7 +995,7 @@ class Console(Component):
                 max(1, int(viewport_h)),
                 max(1, int(self._content_height)),
             )
-            sb_x = width - scrollbar_width - 2
+            sb_x = width - scrollbar_width - console_metrics()["scrollbar_gap"]
             sb_y = self.padding_y
             sb_h = height - self.padding_y * 2
             self.scrollbar.set_bounds_internal(sb_x, sb_y, scrollbar_width, sb_h)

@@ -483,13 +483,17 @@ def _show_image_preview(
         children=[
             Row(
                 children=[prev_btn, image, next_btn],
-                spacing=8,
+                spacing=theme_manager.current_theme.spacing_xs,
                 main_axis_align="center",
                 cross_axis_align="center",
             ),
-            Row(children=[counter, close_btn], spacing=16, main_axis_align="center"),
+            Row(
+                children=[counter, close_btn],
+                spacing=theme_manager.current_theme.spacing_md,
+                main_axis_align="center",
+            ),
         ],
-        spacing=8,
+        spacing=theme_manager.current_theme.spacing_xs,
         cross_axis_align="center",
     )
     if len(sources) == 1:

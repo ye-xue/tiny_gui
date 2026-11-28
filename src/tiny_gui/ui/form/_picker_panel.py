@@ -5,16 +5,23 @@
 ``PickerFooter``：antd 风格 footer（顶部 1px 分隔线 + 今天/此刻 链接 + 确定按钮）。
 """
 
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
 from ..display import Button, Text
+from ..enums import ComponentSize
 from ..layouts import Container, Row
+
+
+def _footer_metrics() -> Dict[str, int]:
+    """footer 几何：footer 无独立 size 档位，按 Picker 组件覆盖读取（面板尺寸由 date_panel 决定）。"""
+    return picker_metrics(ComponentSize.MEDIUM, component="Picker")
 
 
 class _FooterLink(Container):
@@ -23,10 +30,11 @@ class _FooterLink(Container):
     def __init__(self, text: str, on_click: Callable, height: float):
         t = theme_manager.current_theme
         self._label = Text(text=text, font_size=t.font_size_base, color=t.primary, selectable=False)
+        link_pad_x = _footer_metrics()["footer_link_pad_x"]
         super().__init__(
             child=self._label,
             height=int(height),
-            padding=(4, 0, 4, 0),
+            padding=(link_pad_x, 0, link_pad_x, 0),
             alignment="center",
             on_click=on_click,
         )
@@ -102,8 +110,17 @@ class PickerFooter(Component):
         self._content = Container(
             child=row,
             height=content_height,
-            # antd footer：左侧链接 12px（8 + link 自身 4），右侧确定按钮 12px
-            padding=(8, 0, 12 if ok_button is not None else 8, 0),
+            # antd footer：左侧链接 padding = footer 内边距（8）+ link 自身 4，右侧按钮 12
+            padding=(
+                _footer_metrics()["footer_padding_h"],
+                0,
+                (
+                    _footer_metrics()["footer_padding_h"] + _footer_metrics()["footer_link_pad_x"]
+                    if ok_button is not None
+                    else _footer_metrics()["footer_padding_h"]
+                ),
+                0,
+            ),
         )
         self.add_child(self._content)
 
