@@ -49,7 +49,11 @@ window.show_overlay(
 │ 59.8 FPS                    /60 │
 │ ▂▃▄▅▆▇▆▅▄▃▂▃▄▅▆▇▆▅▄▃▂▃▄▅▆▇     │
 │ FRAME 16.7 ms      CPU 1.2 ms │
+│ LAYOUT 0.3 ms     DRAW 0.8 ms │
+│ EVENT 0.1 ms       EVT/s 12   │
+│ ANIM 1             LAYERS 2   │
 │ P95   17.1 ms      JANK 0     │
+│ DROP  0            QUEUE 0    │
 └──────────────────────────────┘
 ```
 
@@ -57,9 +61,17 @@ window.show_overlay(
 |:---|:---|
 | `FPS` | 最近 1 秒内实际提交的帧数 / 时间跨度；上限为目标帧率的 1.05 倍 |
 | `FRAME` | 最近 1 秒平均帧间隔（`1000 / FPS`） |
-| `CPU` | 最近 1 秒「整帧绘制耗时」P50（TRANSIENT + 布局 + 绘制） |
-| `P95` | 同上的 P95，用于观察尖峰 |
+| `CPU` | 最近 1 秒「整帧耗时」P50（TRANSIENT + 布局 + 绘制） |
+| `LAYOUT` | 最近 1 秒布局耗时 P50（只统计实际发生布局的帧，重绘帧的 0 不稀释） |
+| `DRAW` | 最近 1 秒绘制耗时 P50（begin/clear + 组件绘制 + end，不含布局） |
+| `EVENT` | 最近 1 秒事件处理耗时 P50 |
+| `EVT/s` | 最近 1 秒事件频率（事件队列中的每一次 `handle_event`） |
+| `ANIM` | 当前活跃动画数（`AnimationManager`，不含暂停项） |
+| `LAYERS` | 当前视觉层数（内容层 `BASE_LAYER` + 活动浮层；隐藏条目不计数） |
+| `P95` | 整帧耗时 P95，用于观察尖峰 |
 | `JANK` | 最近 1 秒内帧间隔 > 目标间隔 × 1.5 的帧数 |
+| `DROP` | 最近 1 秒估算丢帧数（`round(帧间隔 / 目标间隔) - 1` 累加） |
+| `QUEUE` | 事件循环待处理任务数（`event_loop.get_stats()["queue_size"]`） |
 
 - FPS 颜色：≥ 目标 90% 用 `success`，≥ 60% 用 `warning`，其余 `error`；
   无样本时显示 `--`（灰色）。
@@ -78,13 +90,20 @@ window.show_overlay(
 ```python
 window.frame_metrics.sample_count     # 当前缓冲帧数
 window.frame_metrics.target_fps       # 目标帧率（Hz）
+window.frame_metrics.record_event(1.2)  # 观测开启时由 Window 逐事件调用（毫秒）
 snapshot = window.frame_metrics.snapshot()
-# FrameSnapshot(fps=59.9, frame_time_ms=16.7, p50_ms=1.2, p95_ms=1.7, ...)
+# FrameSnapshot(fps=59.9, frame_time_ms=16.7, p50_ms=1.2,
+#               layout_p50_ms=0.3, render_p50_ms=0.8,
+#               event_rate=12.0, event_p50_ms=0.1, ...)
 window.frame_metrics.reset()
 ```
 
-- **始终开启**：不做分阶段计时、不写日志，每帧只多一次 `perf_counter` 与一次
-  固定长度 deque 追加；关闭浮层也有数据，打开后可立即看到最近 1 秒。
+- **帧数据始终开启**：帧间隔与整帧耗时每帧记录（固定长度 deque，不写日志）；
+  关闭浮层也有数据，打开后可立即看到最近 1 秒。
+- **分阶段计时按需开启**：`LAYOUT` / `DRAW` / `EVENT` 需要额外 `perf_counter`，
+  只在浮层可见（`Window._perf_probe_count > 0`）或 `enable_perf_stats=True` 时采集；
+  两者都未开启时该路径零额外计时。`record_frame(layout_ms=..., render_ms=...)`
+  的缺省值为 0，因此 `FrameSnapshot` 中对应分位数为 0。
 - **空闲归零**：超过 `0.3s` 没有新帧即视为空闲，FPS 归 0、不把「用户 3 秒没操作」
   记成 0.3 FPS，也不计入卡顿。浮层可见时传入 `idle_as_stall=True`：持续出帧的
   观察者遇到长间隔说明 UI 线程冻结，此时返回一次 0 FPS 的卡顿样本而非空闲留白。
@@ -105,6 +124,9 @@ window.frame_metrics.reset()
   （D2D）会整窗重绘，这是实时观测的固有成本。
 - 隐藏时 `is_animation_paused()` 为 True：注册关系保留、帧循环空闲，再次 `show()`
   后从当前时刻续跑，无需重新注册。
+- **观测开销只在显示期间产生**：每帧约 8 次 `perf_counter`（布局 / 绘制分阶段）、
+  每次事件 2 次（事件耗时）、每 100ms 读取一次动画数 / 视觉层数 / 事件队列长度；
+  隐藏时全部关闭（引用计数归零）。
 - **不绑定全局快捷键**：显隐只走服务 API，避免吞掉应用自己的 F1–F12。
 
 ## 5. 生命周期与 API

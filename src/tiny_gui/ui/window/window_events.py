@@ -38,12 +38,18 @@ class WindowEventRouter:
         （窗口级事件使用构造回调，如 ``on_resize`` / ``on_window_focus``）。
         """
         perf_stats = getattr(self._window, "perf_stats", None)
-        event_start = time.perf_counter() if perf_stats is not None else 0.0
+        probe = bool(getattr(self._window, "_frame_probe_enabled", False))
+        measure = perf_stats is not None or probe
+        event_start = time.perf_counter() if measure else 0.0
         try:
             self.route_event(event)
         finally:
-            if perf_stats is not None:
-                perf_stats.record_event(str(event.type), (time.perf_counter() - event_start) * 1000)
+            if measure:
+                duration_ms = (time.perf_counter() - event_start) * 1000
+                if perf_stats is not None:
+                    perf_stats.record_event(str(event.type), duration_ms)
+                if probe:
+                    self._window.frame_metrics.record_event(duration_ms)
 
     def route_event(self, event):
         """事件路由主体（由 ``handle_event`` 调用，耗时统计由外层负责）"""

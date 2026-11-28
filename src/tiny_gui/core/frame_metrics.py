@@ -17,7 +17,7 @@
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import Callable, Deque, List, Optional, Sequence
+from typing import Callable, Deque, List, Optional, Sequence, Tuple
 
 #: 没有新帧超过该间隔即视为空闲（秒）：空闲时 FPS 归零，不把"用户 3 秒没操作"
 #: 误算成 0.3 FPS，也不把这段间隔计入卡顿。
@@ -43,6 +43,8 @@ class FrameSample:
     timestamp: float
     interval_ms: float
     duration_ms: float
+    layout_ms: float = 0.0
+    render_ms: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,13 @@ class FrameSnapshot:
     dropped_frames: int
     samples: int
     idle: bool
+    layout_p50_ms: float = 0.0
+    layout_p95_ms: float = 0.0
+    render_p50_ms: float = 0.0
+    render_p95_ms: float = 0.0
+    event_rate: float = 0.0
+    event_p50_ms: float = 0.0
+    event_p95_ms: float = 0.0
 
     @classmethod
     def empty(cls, target_fps: int = 60) -> "FrameSnapshot":
@@ -89,17 +98,20 @@ class FrameMetrics:
     """
 
     DEFAULT_CAPACITY = 600
+    DEFAULT_EVENT_CAPACITY = 4096
 
     def __init__(
         self,
         capacity: int = DEFAULT_CAPACITY,
         target_fps: int = 60,
         clock: Optional[Callable[[], float]] = None,
+        event_capacity: int = DEFAULT_EVENT_CAPACITY,
     ):
         if capacity <= 1:
             raise ValueError("capacity must be > 1")
         self._clock: Callable[[], float] = clock or time.perf_counter
         self._samples: Deque[FrameSample] = deque(maxlen=int(capacity))
+        self._events: Deque[Tuple[float, float]] = deque(maxlen=max(1, int(event_capacity)))
         self._target_fps = self._validate_target(target_fps)
         self._last_timestamp: Optional[float] = None
 
@@ -123,12 +135,21 @@ class FrameMetrics:
 
     # ==================== 采样 ====================
 
-    def record_frame(self, duration_ms: float = 0.0, timestamp: Optional[float] = None) -> None:
+    def record_frame(
+        self,
+        duration_ms: float = 0.0,
+        timestamp: Optional[float] = None,
+        *,
+        layout_ms: float = 0.0,
+        render_ms: float = 0.0,
+    ) -> None:
         """记录一帧（由 Window 每帧绘制末尾调用一次）。
 
         Args:
             duration_ms: 本帧耗时（毫秒）；负值按 0 处理。
             timestamp: 帧起始时间（秒）；None 时读取 ``clock()``。
+            layout_ms: 本帧布局耗时（毫秒）；非布局帧传 0。
+            render_ms: 本帧绘制耗时（毫秒，不含布局）。
         """
         now = self._clock() if timestamp is None else float(timestamp)
         last = self._last_timestamp
@@ -138,13 +159,21 @@ class FrameMetrics:
                 timestamp=now,
                 interval_ms=interval_ms,
                 duration_ms=max(0.0, float(duration_ms)),
+                layout_ms=max(0.0, float(layout_ms)),
+                render_ms=max(0.0, float(render_ms)),
             )
         )
         self._last_timestamp = now
 
+    def record_event(self, duration_ms: float, timestamp: Optional[float] = None) -> None:
+        """记录一次事件处理耗时（仅在性能观测开启时由 Window 调用）。"""
+        now = self._clock() if timestamp is None else float(timestamp)
+        self._events.append((now, max(0.0, float(duration_ms))))
+
     def reset(self) -> None:
         """清空样本（重新开始统计）。"""
         self._samples.clear()
+        self._events.clear()
         self._last_timestamp = None
 
     @property
@@ -181,6 +210,8 @@ class FrameMetrics:
         start = current - window
         recent = [sample for sample in self._samples if sample.timestamp >= start]
 
+        event_rate, event_p50, event_p95 = self._event_stats(current, window)
+
         if idle:
             if idle_as_stall and len(self._samples) >= 2:
                 # 持续出帧的观察者（性能浮层）遇到长间隔 = 掉帧 / 冻结，
@@ -201,6 +232,13 @@ class FrameMetrics:
                     dropped_frames=max(0, int(round(stall_ms / target_interval)) - 1),
                     samples=1,
                     idle=False,
+                    layout_p50_ms=last.layout_ms,
+                    layout_p95_ms=last.layout_ms,
+                    render_p50_ms=last.render_ms,
+                    render_p95_ms=last.render_ms,
+                    event_rate=event_rate,
+                    event_p50_ms=event_p50,
+                    event_p95_ms=event_p95,
                 )
             return FrameSnapshot(
                 fps=0.0,
@@ -246,6 +284,8 @@ class FrameMetrics:
         dropped_frames = sum(
             max(0, int(round(interval / target_interval)) - 1) for interval in intervals
         )
+        layout_values = [sample.layout_ms for sample in recent if sample.layout_ms > 0]
+        render_values = [sample.render_ms for sample in recent if sample.render_ms > 0]
 
         return FrameSnapshot(
             fps=fps,
@@ -259,6 +299,25 @@ class FrameMetrics:
             dropped_frames=dropped_frames,
             samples=len(recent),
             idle=False,
+            layout_p50_ms=_percentile(layout_values, 0.50),
+            layout_p95_ms=_percentile(layout_values, 0.95),
+            render_p50_ms=_percentile(render_values, 0.50),
+            render_p95_ms=_percentile(render_values, 0.95),
+            event_rate=event_rate,
+            event_p50_ms=event_p50,
+            event_p95_ms=event_p95,
+        )
+
+    def _event_stats(self, current: float, window: float) -> Tuple[float, float, float]:
+        """最近 ``window`` 秒的事件频率与处理耗时（P50 / P95）。"""
+        start = current - window
+        recent = [duration for timestamp, duration in self._events if timestamp >= start]
+        if not recent:
+            return (0.0, 0.0, 0.0)
+        return (
+            len(recent) / window,
+            _percentile(recent, 0.50),
+            _percentile(recent, 0.95),
         )
 
     def fps_history(

@@ -57,6 +57,8 @@ class PerformanceOverlay(OverlayComponent, Animatable):
     #: 历史采样间隔（秒）与点数（100ms × 50 = 5 秒波动图）
     SAMPLE_INTERVAL_SECONDS = 0.1
     HISTORY_POINTS = 50
+    #: 明细行数（每行两列）
+    DETAIL_ROWS = 6
 
     #: 关闭回调（无渲染影响）
     on_close: Optional[Callable] = reactive_attr(default=None, invalidates=None)
@@ -81,7 +83,13 @@ class PerformanceOverlay(OverlayComponent, Animatable):
         self._last_sample_at: Optional[float] = None
         self._sampled_once = False
         self._animation_registered = False
+        self._probe_acquired = False
         self._close_pressed = False
+
+        # 运行期指标（每 100ms 随快照采样一次）
+        self._active_animations = 0
+        self._layers = 1
+        self._queue_size = 0
 
         # 注入取样时钟（测试可替换）；生产路径只用生产时钟
         self._clock = time.perf_counter
@@ -224,6 +232,42 @@ class PerformanceOverlay(OverlayComponent, Animatable):
         if metrics is not None:
             metrics.set_target_fps(target)
 
+    def _acquire_probe(self) -> None:
+        """显示期间开启分阶段计时（布局 / 绘制 / 事件）；引用计数由 Window 管理。"""
+        if self._probe_acquired:
+            return
+        window = self.get_root_window()
+        begin = getattr(window, "_begin_perf_probe", None)
+        if begin is not None:
+            begin()
+            self._probe_acquired = True
+
+    def _release_probe(self) -> None:
+        if not self._probe_acquired:
+            return
+        self._probe_acquired = False
+        window = self.get_root_window()
+        end = getattr(window, "_end_perf_probe", None)
+        if end is not None:
+            end()
+
+    def _sample_runtime_metrics(self) -> None:
+        """采样动画数 / 视觉层数 / 事件队列长度（10Hz，成本可忽略）。"""
+        window = self.get_root_window()
+        if window is None:
+            return
+        manager = getattr(window, "animation_manager", None)
+        if manager is not None:
+            self._active_animations = int(manager.get_active_count())
+        self._layers = 1 + len(getattr(window, "overlays", ()))
+        event_loop = getattr(window, "event_loop", None)
+        if event_loop is not None:
+            try:
+                self._queue_size = int(event_loop.get_stats().get("queue_size", 0))
+            except Exception:  # pragma: no cover - 自定义 EventLoop 可能不提供统计
+                logger.debug("PerformanceOverlay: event_loop.get_stats failed", exc_info=True)
+                self._queue_size = 0
+
     def restart_sampling(self) -> None:
         """清空历史并从当前时刻重新采样（每次显示时调用）。"""
         metrics = self._frame_metrics()
@@ -235,6 +279,9 @@ class PerformanceOverlay(OverlayComponent, Animatable):
         self._history.extend([None] * self.HISTORY_POINTS)
         self._last_sample_at = None
         self._sampled_once = False
+        self._active_animations = 0
+        self._layers = 1
+        self._queue_size = 0
         self.request_repaint()
 
     def on_animation_frame(self, frame: AnimationFrame):
@@ -253,6 +300,7 @@ class PerformanceOverlay(OverlayComponent, Animatable):
                 self._history.append(None if self._snapshot.idle else self._snapshot.fps)
                 if not self._snapshot.idle:
                     self._sampled_once = True
+                self._sample_runtime_metrics()
         # 逐帧声明失效：驱动连续帧测量并保证分层渲染下浮层视觉组保持脏。
         self.request_repaint()
 
@@ -286,17 +334,22 @@ class PerformanceOverlay(OverlayComponent, Animatable):
 
     def on_mount(self):
         super().on_mount()
+        if self.visible:
+            self._acquire_probe()
         self.restart_sampling()
         self._register_animation()
 
     def on_unmount(self):
+        self._release_probe()
         self._unregister_animation()
         super().on_unmount()
 
     def _on_show(self):
+        self._acquire_probe()
         self.restart_sampling()
 
     def _on_hide(self):
+        self._release_probe()
         self._close_pressed = False
 
     # ==================== 布局 ====================
@@ -314,8 +367,8 @@ class PerformanceOverlay(OverlayComponent, Animatable):
             + float(metrics["content_gap"]) * 3
             + float(metrics["fps_row_height"])
             + float(metrics["chart_height"])
-            + float(metrics["row_height"]) * 2
-            + float(metrics["row_gap"])
+            + float(metrics["row_height"]) * self.DETAIL_ROWS
+            + float(metrics["row_gap"]) * (self.DETAIL_ROWS - 1)
         )
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -559,57 +612,62 @@ class PerformanceOverlay(OverlayComponent, Animatable):
         row_gap = float(metrics["row_gap"])
         column_width = max(0.0, (body_width - content_gap) / 2.0)
         right_x = padding + column_width + content_gap
-        second_y = detail_y + row_height + row_gap
-
-        self._draw_label_value(
-            context,
-            padding,
-            detail_y,
-            column_width,
-            row_height,
-            "FRAME",
-            "%.1f ms" % snapshot.frame_time_ms,
-            small_font,
-            value_font,
-            theme.text,
-        )
-        self._draw_label_value(
-            context,
-            right_x,
-            detail_y,
-            column_width,
-            row_height,
-            "CPU",
-            "%.1f ms" % snapshot.p50_ms,
-            small_font,
-            value_font,
-            theme.text,
-        )
-        self._draw_label_value(
-            context,
-            padding,
-            second_y,
-            column_width,
-            row_height,
-            "P95",
-            "%.1f ms" % snapshot.p95_ms,
-            small_font,
-            value_font,
-            theme.text,
-        )
         jank_color = theme.warning if snapshot.jank_count > 0 else theme.text_tertiary
-        self._draw_label_value(
-            context,
-            right_x,
-            second_y,
-            column_width,
-            row_height,
-            "JANK",
-            str(snapshot.jank_count),
-            small_font,
-            value_font,
-            jank_color,
-        )
+        drop_color = theme.warning if snapshot.dropped_frames > 0 else theme.text_tertiary
+        text_color = theme.text
+
+        rows = [
+            (
+                ("FRAME", "%.1f ms" % snapshot.frame_time_ms, text_color),
+                ("CPU", "%.1f ms" % snapshot.p50_ms, text_color),
+            ),
+            (
+                ("LAYOUT", "%.1f ms" % snapshot.layout_p50_ms, text_color),
+                ("DRAW", "%.1f ms" % snapshot.render_p50_ms, text_color),
+            ),
+            (
+                ("EVENT", "%.1f ms" % snapshot.event_p50_ms, text_color),
+                ("EVT/s", "%d/s" % int(round(snapshot.event_rate)), text_color),
+            ),
+            (
+                ("ANIM", str(self._active_animations), text_color),
+                ("LAYERS", str(self._layers), text_color),
+            ),
+            (
+                ("P95", "%.1f ms" % snapshot.p95_ms, text_color),
+                ("JANK", str(snapshot.jank_count), jank_color),
+            ),
+            (
+                ("DROP", str(snapshot.dropped_frames), drop_color),
+                ("QUEUE", str(self._queue_size), text_color),
+            ),
+        ]
+        for row_index, (left, right) in enumerate(rows):
+            row_y = detail_y + row_index * (row_height + row_gap)
+            self._draw_label_value(
+                context,
+                padding,
+                row_y,
+                column_width,
+                row_height,
+                left[0],
+                left[1],
+                small_font,
+                value_font,
+                left[2],
+            )
+            self._draw_label_value(
+                context,
+                right_x,
+                row_y,
+                column_width,
+                row_height,
+                right[0],
+                right[1],
+                small_font,
+                value_font,
+                right[2],
+            )
 
     def _draw_fps_bars(self, context, x: float, y: float, width: float, height: float, snapshot: FrameSnapshot) -> None:
         """把最近 5 秒的 FPS 历史画成等宽柱状波动图。"""

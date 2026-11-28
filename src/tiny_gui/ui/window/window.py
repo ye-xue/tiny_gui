@@ -282,6 +282,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
 
         # ✅ 帧节奏采样（始终开启，固定容量；性能浮层的数据源）
         self.frame_metrics = FrameMetrics()
+        # 性能浮层等观测者持有时开启分阶段计时（布局 / 绘制 / 事件），关闭时零开销
+        self._perf_probe_count = 0
 
         # ✅ 视口剔除：绘制期间由 _on_paint 写入窗口可见区（逻辑像素），
         # 组件 paint 中据此跳过完全在窗口外的子树（None = 不剔除）
@@ -544,6 +546,19 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 self.perf_stats = PerfStats()
         else:
             self.perf_stats = None
+
+    def _begin_perf_probe(self) -> None:
+        """开启分阶段性能观测（引用计数；性能浮层显示期间持有）。"""
+        self._perf_probe_count += 1
+
+    def _end_perf_probe(self) -> None:
+        """释放分阶段性能观测（幂等，计数不会为负）。"""
+        self._perf_probe_count = max(0, self._perf_probe_count - 1)
+
+    @property
+    def _frame_probe_enabled(self) -> bool:
+        """是否有观测者需要布局 / 绘制 / 事件分阶段计时。"""
+        return self._perf_probe_count > 0
 
     @property
     def app(self) -> Optional["App"]:

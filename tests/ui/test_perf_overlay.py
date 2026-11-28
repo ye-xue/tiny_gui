@@ -233,9 +233,62 @@ class TestFrameSampling:
         ctx = runner.pump_frame()
 
         texts = ctx.texts()
-        for label in ("PERF", "FPS", "FRAME", "CPU", "P95", "JANK"):
+        for label in (
+            "PERF",
+            "FPS",
+            "FRAME",
+            "CPU",
+            "LAYOUT",
+            "DRAW",
+            "EVENT",
+            "EVT/s",
+            "ANIM",
+            "LAYERS",
+            "P95",
+            "JANK",
+            "DROP",
+            "QUEUE",
+        ):
             assert label in texts
         assert any("Hz" in text for text in texts)
+
+    def test_probe_enabled_only_while_visible(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        assert win._frame_probe_enabled is False
+
+        overlay = win.perf_overlay.show()
+        runner.pump_frame()
+        assert win._frame_probe_enabled is True
+
+        overlay.hide()
+        runner.pump_frame()
+        assert win._frame_probe_enabled is False
+
+    def test_stage_timings_and_event_rate_collected(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        win.perf_overlay.show()
+        runner.pump_frame()
+        runner.pump_frame()
+
+        snapshot = win.frame_metrics.snapshot()
+        assert snapshot.layout_p50_ms > 0
+        assert snapshot.render_p50_ms > 0
+
+        runner.click(50, 250)  # 浮层之外：产生 MOUSE_DOWN / MOUSE_UP
+        snapshot = win.frame_metrics.snapshot()
+        assert snapshot.event_rate > 0
+        assert snapshot.event_p50_ms >= 0
+
+    def test_runtime_metrics_sampled(self, headless_runner):
+        win, runner = _make_window(headless_runner)
+        overlay = win.perf_overlay.show()
+        runner.pump_frame()
+
+        overlay._sample_runtime_metrics()
+
+        assert overlay._active_animations >= 1  # 浮层自身的驱动动画
+        assert overlay._layers >= 2  # 内容层 + 浮层
+        assert overlay._queue_size >= 0
 
 
 class TestLifecycle:
@@ -247,6 +300,7 @@ class TestLifecycle:
         runner.teardown()
         win.unmount()
 
+        assert win._perf_probe_count == 0
         with pytest.raises(RuntimeError):
             _ = win.perf_overlay
 

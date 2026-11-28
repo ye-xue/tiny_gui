@@ -598,7 +598,8 @@ window.loading.show("加载中"); window.loading.hide()
 ### 实时性能浮层
 
 `window.perf_overlay` 是 per-window 的实时性能 HUD：FPS 主数值 + 最近 5 秒
-**FPS 波动图** + 帧间隔 / 绘制耗时 / P95 / 卡顿计数，默认停靠在右上角（可切四角）。
+**FPS 波动图** + 帧间隔 / 绘制耗时 / 布局 / 事件 / 动画数 / 队列等指标，默认停靠在
+右上角（可切四角）。
 
 ```python
 window.perf_overlay.show()                 # 显示（首次懒创建）
@@ -612,14 +613,23 @@ window.perf_overlay.hide()
 |:---|:---|
 | `FPS` | 最近 1 秒实际提交帧率（> 目标 90% 绿 / > 60% 黄 / 其余红） |
 | `FRAME` | 最近 1 秒平均帧间隔（`1000 / FPS`） |
-| `CPU` | 本帧绘制耗时 P50（动画 + 布局 + 绘制，毫秒） |
-| `P95` | 绘制耗时 P95（反映尖峰） |
+| `CPU` | 整帧耗时 P50（动画 + 布局 + 绘制，毫秒） |
+| `LAYOUT` | 布局耗时 P50（仅统计发生布局的帧） |
+| `DRAW` | 绘制耗时 P50（begin/clear + 组件绘制 + end，不含布局） |
+| `EVENT` | 事件处理耗时 P50（最近 1 秒） |
+| `EVT/s` | 最近 1 秒事件频率 |
+| `ANIM` | 当前活跃动画数（不含已暂停项） |
+| `LAYERS` | 当前视觉层数（内容层 + 活动浮层） |
+| `P95` | 整帧耗时 P95（反映尖峰） |
 | `JANK` | 最近 1 秒内超过目标帧间隔 1.5 倍的帧数 |
+| `DROP` | 最近 1 秒估算丢帧数 |
+| `QUEUE` | 事件循环待处理任务数 |
 
 - 浮层可见期间由动画设施驱动**连续帧**，因此 FPS 是窗口真实可达到的提交帧率；
   分层渲染（DComp）下只重绘浮层视觉组，单层后端会整窗重绘（实时观测的固有成本）。
-- 数据源是 `window.frame_metrics`（始终开启的固定容量采样，空闲自动归零）；
-  与显式开启的 `enable_perf_stats()` 分阶段日志报表互不干扰。
+- 数据源是 `window.frame_metrics`：帧间隔 / 整帧耗时始终采样；`LAYOUT` / `DRAW` /
+  `EVENT` 等分阶段计时只在浮层可见（或 `enable_perf_stats=True`）时开启，隐藏后
+  归零，与显式统计日志互不干扰。
 - 关闭按钮、四角停靠与 `on_close` 回调见
   [GUIDE_perf_overlay.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_perf_overlay.md)。
 

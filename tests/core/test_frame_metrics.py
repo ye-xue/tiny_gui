@@ -131,6 +131,65 @@ class TestSnapshot:
         assert snapshot.fps <= 60 * 1.05 + 1e-6
 
 
+class TestStageAndEventMetrics:
+    def test_stage_timings_use_only_frames_that_measured(self):
+        clock = _Clock()
+        metrics = FrameMetrics(clock=clock)
+        for index in range(10):
+            metrics.record_frame(
+                5.0,
+                timestamp=clock.now,
+                layout_ms=1.0 if index % 2 == 0 else 0.0,
+                render_ms=2.0,
+            )
+            clock.advance(0.016)
+
+        snapshot = metrics.snapshot(now=clock.now)
+
+        assert snapshot.layout_p50_ms == pytest.approx(1.0)
+        assert snapshot.layout_p95_ms == pytest.approx(1.0)
+        assert snapshot.render_p50_ms == pytest.approx(2.0)
+        assert snapshot.render_p95_ms == pytest.approx(2.0)
+
+    def test_event_rate_and_percentiles(self):
+        clock = _Clock()
+        metrics = FrameMetrics(clock=clock)
+        for _index in range(11):
+            timestamp = clock.now
+            metrics.record_frame(4.0, timestamp=timestamp)
+            metrics.record_event(0.75, timestamp=timestamp)
+            clock.advance(0.1)
+
+        snapshot = metrics.snapshot(now=clock.now)
+
+        # 窗口 [0.1, 1.1] 内 10 个事件（t=0.1..1.0），1 秒窗口 → 10/s
+        assert snapshot.event_rate == pytest.approx(10.0)
+        assert snapshot.event_p50_ms == pytest.approx(0.75)
+        assert snapshot.event_p95_ms == pytest.approx(0.75)
+
+    def test_no_events_reports_zero(self):
+        clock = _Clock()
+        metrics = FrameMetrics(clock=clock)
+        _record_steady(metrics, clock, frames=10)
+
+        snapshot = metrics.snapshot(now=clock.now)
+
+        assert snapshot.event_rate == 0.0
+        assert snapshot.event_p50_ms == 0.0
+        assert snapshot.event_p95_ms == 0.0
+
+    def test_reset_clears_events(self):
+        clock = _Clock()
+        metrics = FrameMetrics(clock=clock)
+        metrics.record_event(2.0, timestamp=clock.now)
+        _record_steady(metrics, clock, frames=5)
+
+        metrics.reset()
+        snapshot = metrics.snapshot(now=clock.now)
+
+        assert snapshot.event_rate == 0.0
+
+
 class TestBufferAndReset:
     def test_capacity_is_bounded(self):
         clock = _Clock()
