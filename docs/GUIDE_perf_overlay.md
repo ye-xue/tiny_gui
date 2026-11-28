@@ -98,8 +98,9 @@ snapshot = window.frame_metrics.snapshot()
 window.frame_metrics.reset()
 ```
 
-- **帧数据始终开启**：帧间隔与整帧耗时每帧记录（固定长度 deque，不写日志）；
-  关闭浮层也有数据，打开后可立即看到最近 1 秒。
+- **帧数据始终开启**：帧间隔与整帧耗时每帧记录（固定长度 deque，不写日志）。
+  常驻开销约 3µs/帧（60 FPS 约 0.02% CPU）、内存上限约 70KB/窗口；空闲无帧时为零。
+  浮层显示时会重置采样窗口（`restart_sampling`），从当前帧重新积累。
 - **分阶段计时按需开启**：`LAYOUT` / `DRAW` / `EVENT` 需要额外 `perf_counter`，
   只在浮层可见（`Window._perf_probe_count > 0`）或 `enable_perf_stats=True` 时采集；
   两者都未开启时该路径零额外计时。`record_frame(layout_ms=..., render_ms=...)`
