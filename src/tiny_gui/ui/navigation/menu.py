@@ -19,27 +19,11 @@ from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode
 from ..overlay.placement import OverlayPlacement, OverlaySide
-from ._menu_items import (
-    ARROW_SIZE as _ARROW_SIZE,
-)
-from ._menu_items import (
-    DIVIDER_HEIGHT,
-    MenuItem,
-    is_divider_item,
-    render_menu_icon,
-)
-from ._menu_items import (
-    POPUP_GAP as _POPUP_GAP,
-)
-from ._menu_items import (
-    WINDOW_MARGIN as _WINDOW_MARGIN,
-)
+from ._menu_items import POPUP_GAP as _POPUP_GAP
+from ._menu_items import WINDOW_MARGIN as _WINDOW_MARGIN
+from ._menu_items import MenuItem, is_divider_item, render_menu_icon
 from ._menu_panel import MenuPanel, MenuPanelController
 
-# 菜单栏布局常量（逻辑像素）
-_BAR_PAD_X = 8.0
-_BAR_GAP = 4.0
-_BAR_ITEM_MIN_W = 40.0
 _AUTO_CLOSE_DELAY_MS = 250
 
 
@@ -298,7 +282,7 @@ class Menu(Component):
 
     def _row_height(self, item: MenuItem, depth: int = 0) -> float:
         if self._is_divider_item(item):
-            return DIVIDER_HEIGHT
+            return float(menu_metrics()["divider_height"])
         return self._get_sub_item_height() if depth > 0 else self._get_item_height()
 
     def _get_total_height(self) -> float:
@@ -493,12 +477,14 @@ class Menu(Component):
         super().on_unmount()
 
     def get_preferred_size(self) -> Tuple[float, float]:
+        metrics = menu_metrics()
+        bar_pad_x = float(metrics["bar_pad_x"])
         if self.mode == MenuMode.HORIZONTAL:
             layout = self._get_bar_layout()
             if layout:
-                total_w = layout[-1][1] + layout[-1][2] + _BAR_PAD_X
+                total_w = layout[-1][1] + layout[-1][2] + bar_pad_x
             else:
-                total_w = _BAR_PAD_X * 2
+                total_w = bar_pad_x * 2
             return (total_w, self._get_item_height())
         if self.inline_collapsed:
             return (self.collapsed_width, self._get_total_height())
@@ -528,19 +514,22 @@ class Menu(Component):
 
         菜单项按内容自适应宽度（文字估算 + 图标/箭头占位），对齐主流 GUI 菜单栏。
         """
+        metrics = menu_metrics()
         font_size = theme_manager.current_theme.font_size_base
-        item_pad_x = menu_metrics()["item_pad_x"]
-        x = _BAR_PAD_X
+        item_pad_x = metrics["item_pad_x"]
+        icon_gap = float(metrics["icon_gap"])
+        arrow_size = float(metrics["arrow_size"])
+        x = float(metrics["bar_pad_x"])
         result: List[Tuple[MenuItem, float, float]] = []
         for item in self._items:
             w = item_pad_x * 2 + self._label_width(item.label)
             if item.icon and self._show_icon:
-                w += font_size + 4 + 6
+                w += font_size + 4 + icon_gap
             if item.children:
-                w += _ARROW_SIZE + 4
-            w = max(w, _BAR_ITEM_MIN_W)
+                w += arrow_size + 4
+            w = max(w, float(metrics["bar_item_min_width"]))
             result.append((item, x, w))
-            x += w + _BAR_GAP
+            x += w + float(metrics["bar_gap"])
         return result
 
     def _bar_item_at_local(self, local_x: float) -> Optional[MenuItem]:
@@ -567,15 +556,16 @@ class Menu(Component):
     def _get_popup_width(self, items: List[MenuItem]) -> float:
         """计算弹出面板宽度（容纳最长标签 + 可选图标列 + 可选快捷键 + 可选箭头列）"""
         theme = theme_manager.current_theme
+        metrics = menu_metrics()
         font_size = theme.font_size_base
         has_icon = any(item.checked is not None for item in items) or (
             self._show_icon and any(item.icon for item in items)
         )
         has_arrow = any(item.children for item in items)
         label_w = max((self._label_width(item.label) for item in items), default=0.0)
-        width = menu_metrics()["item_pad_x"] * 2 + label_w
+        width = metrics["item_pad_x"] * 2 + label_w
         if has_icon:
-            width += font_size + 4 + 6
+            width += font_size + 4 + float(metrics["icon_gap"])
         shortcut_w = max(
             (
                 estimate_text_width(item.shortcut, theme.font_size_sm)
@@ -585,10 +575,10 @@ class Menu(Component):
             default=0.0,
         )
         if shortcut_w:
-            width += shortcut_w + 16
+            width += shortcut_w + float(metrics["shortcut_gap"])
         if has_arrow:
-            width += _ARROW_SIZE + 8
-        return max(width, 120.0)
+            width += float(metrics["arrow_size"]) + 8
+        return max(width, float(metrics["popup_min_width"]))
 
     def _ensure_popup_overlay(self) -> "MenuPanelController":
         if self._overlay is None:
@@ -666,6 +656,14 @@ class Menu(Component):
 
     def menu_item_pad_x(self) -> float:
         return float(menu_metrics()["item_pad_x"])
+
+    def menu_icon_slot(self, font_size: float) -> float:
+        """面板行图标槽宽（字号 + 4；menu schema 无 icon_slot_extra key）。"""
+        return font_size + 4.0
+
+    def menu_icon_gap(self) -> float:
+        """图标槽与文字之间 / 文字右侧呼吸空间（menu schema ``icon_gap``）。"""
+        return float(menu_metrics()["icon_gap"])
 
     def menu_panel_width(self, items: List[MenuItem]) -> float:
         return self._get_popup_width(items)
@@ -813,6 +811,10 @@ class Menu(Component):
         item_radius = theme_manager.current_theme.border_radius_sm
         font_size = theme_manager.current_theme.font_size_base
         item_h = self._get_item_height()
+        metrics = menu_metrics()
+        icon_gap = float(metrics["icon_gap"])
+        arrow_size = float(metrics["arrow_size"])
+        hover_inset = float(metrics["hover_inset"])
 
         bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
@@ -831,9 +833,14 @@ class Menu(Component):
             )
             is_hovered = item.key == self._hovered_key and not item.disabled
 
-            # hover / 展开中：fill_tertiary 圆角背景
+            # hover / 展开中：fill_tertiary 圆角背景（内缩自 hover_inset）
             if (is_hovered or is_open) and not item.disabled:
-                hover_rect = Rect(bx + 2, 2, bw - 4, item_h - 4)
+                hover_rect = Rect(
+                    bx + hover_inset / 2,
+                    hover_inset / 2,
+                    bw - hover_inset,
+                    item_h - hover_inset,
+                )
                 context.draw_rectangle(hover_rect, fill_color=hover_bg, radius=item_radius)
 
             # 激活项（自身或子孙被选中）：文字 primary + 底部 2px 指示条（antd 水平菜单语义）
@@ -862,12 +869,12 @@ class Menu(Component):
                     active_font if is_active else font,
                     color_obj,
                 )
-                content_x += font_size + 4 + 6
+                content_x += font_size + 4 + icon_gap
 
             label_rect = Rect(
                 content_x,
                 (item_h - font_size) / 2,
-                self._label_width(item.label) + 6,
+                self._label_width(item.label) + icon_gap,
                 font_size,
             )
             context.draw_text(item.label, label_rect, active_font if is_active else font, color_obj)
@@ -880,10 +887,10 @@ class Menu(Component):
                     context,
                     self,
                     "submenu-arrow",
-                    lambda: Down(size=_ARROW_SIZE, color=arrow_color),
+                    lambda: Down(size=arrow_size, color=arrow_color),
                     content_x + 2,
-                    (item_h - _ARROW_SIZE) / 2,
-                    _ARROW_SIZE,
+                    (item_h - arrow_size) / 2,
+                    arrow_size,
                     color=arrow_color,
                 )
 
@@ -895,6 +902,11 @@ class Menu(Component):
         active_bg = surface_colors(theme_manager.current_theme).bg
         hover_bg = theme_manager.current_theme.fill_tertiary
         item_radius = theme_manager.current_theme.border_radius_sm
+        metrics = menu_metrics()
+        indent_px = float(metrics["indent"])
+        base_indent = float(metrics["base_indent"])
+        hover_inset = float(metrics["hover_inset"])
+        arrow_size = float(metrics["arrow_size"])
 
         bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
@@ -911,7 +923,7 @@ class Menu(Component):
             # 独立分割项（空标签 + divided）：整行就是一根线（垂直居中）
             if self._is_divider_item(item):
                 context.draw_rectangle(
-                    Rect(8, iy + (item_h - 1) / 2, self.width - 16, 1),
+                    Rect(2 * hover_inset, iy + (item_h - 1) / 2, self.width - 4 * hover_inset, 1),
                     fill_color=theme_manager.current_theme.border_secondary,
                 )
                 y_offset += item_h
@@ -924,19 +936,23 @@ class Menu(Component):
             # 分割线（divided 项顶部，首行不画）
             if item.divided and i > 0:
                 context.draw_rectangle(
-                    Rect(8, iy, self.width - 16, 1),
+                    Rect(2 * hover_inset, iy, self.width - 4 * hover_inset, 1),
                     fill_color=theme_manager.current_theme.border_secondary,
                 )
 
             # 激活项：primary_bg 圆角背景 + rounded corners
             if is_active:
-                active_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
+                active_rect = Rect(
+                    hover_inset, iy + 2, self.width - 2 * hover_inset, item_h - 4
+                )
                 context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)
 
             # hover：fill_tertiary 圆角背景；danger 项使用 error_bg
             danger = bool(item.extra.get("danger"))
             if is_hovered and not is_active and not item.disabled:
-                hover_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
+                hover_rect = Rect(
+                    hover_inset, iy + 2, self.width - 2 * hover_inset, item_h - 4
+                )
                 hover_fill = (
                     surface_colors(theme_manager.current_theme, role="error").bg if danger else hover_bg
                 )
@@ -956,8 +972,8 @@ class Menu(Component):
             else:
                 color_obj = theme_manager.current_theme.text  # antd: 未选中 = colorText
 
-            # 缩进：base-level-padding=20, level-padding=20
-            indent: float = depth * 20 + 20
+            # 缩进：base_indent + depth * indent（menu schema indent/base_indent）
+            indent: float = depth * indent_px + base_indent
             if self.inline_collapsed:
                 indent = (self.collapsed_width - 16) / 2
 
@@ -1012,7 +1028,7 @@ class Menu(Component):
                 context.draw_text(item.label, label_rect, use_font, color_obj)
 
                 if item.children and self.mode == MenuMode.INLINE:
-                    arrow_s = 12
+                    arrow_s = arrow_size
                     arrow_color = theme_manager.current_theme.text
                     arrow_factory = Down if item.key in self._open_keys else Right
                     paint_glyph_cached(

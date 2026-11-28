@@ -111,8 +111,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
     BUBBLE_GAP = 6
     # 箭头半宽（脏区保守外扩量）
     ARROW_SIZE = 6
-    # 最小 tooltip 宽度（antd 语义：min-width 约 32px 内容区 + padding）
-    MIN_WIDTH = 10
+    # 最小 tooltip 宽度见 ``tooltip_metrics()["min_width"]``（antd 语义：内容区下限）
 
     _visible_tooltip: bool
     _position: TooltipPosition
@@ -545,10 +544,11 @@ class Tooltip(SingleChildPropertyMixin, Component):
 
     def _get_viewport_max_width(self) -> float:
         """获取视口允许的最大 tooltip 宽度（antd 语义：max-width 视口约束）"""
+        min_width = float(tooltip_metrics()["min_width"])
         root = self.get_root_window()
         if root and root.width > 0:
             # 视口宽度 - 两侧边距
-            return max(self.MIN_WIDTH, root.width - self.VIEWPORT_MARGIN * 2)
+            return max(min_width, root.width - self.VIEWPORT_MARGIN * 2)
         # 无窗口上下文时回退到合理上限
         return 400.0
 
@@ -592,6 +592,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
         """
         padding_h = self.effective_padding_h
         padding_v = self.effective_padding_v
+        min_width = float(tooltip_metrics()["min_width"])
         font_size = self.effective_font_size
         # 行高：font-size 12px → line-height 20px（≈1.67）
         line_height = max(font_size * 1.5, font_size + 6)
@@ -605,7 +606,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
 
         if self.component is not None:
             self.component.layout(BoxConstraints(0, max_content_width, 0, float("inf")))
-            self._tooltip_width = max(self.component.width + padding_h * 2, self.MIN_WIDTH)
+            self._tooltip_width = max(self.component.width + padding_h * 2, min_width)
             self._tooltip_height = self.component.height + padding_v * 2
             self._tooltip_lines = []
             return
@@ -626,7 +627,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
 
         self._tooltip_lines = all_lines if all_lines else [""]
         # tooltip 宽度 = 最长行宽度 + 水平 padding
-        self._tooltip_width = max(max_line_width + padding_h * 2, self.MIN_WIDTH)
+        self._tooltip_width = max(max_line_width + padding_h * 2, min_width)
         # tooltip 高度 = 行数 * 行高 + 垂直 padding
         self._tooltip_height = len(all_lines) * line_height + padding_v * 2
 

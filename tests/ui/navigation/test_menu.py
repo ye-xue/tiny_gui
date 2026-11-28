@@ -10,9 +10,9 @@ from tiny_gui.ui import (
     SizedBox,
     Window,
 )
+from tiny_gui.ui._metrics import menu_metrics
 from tiny_gui.ui.display.icon import Icon
 from tiny_gui.ui.enums import MenuMode
-from tiny_gui.ui.navigation._menu_items import DIVIDER_HEIGHT
 from tiny_gui.ui.navigation.menu import (
     _AUTO_CLOSE_DELAY_MS,
     _POPUP_GAP,
@@ -21,6 +21,9 @@ from tiny_gui.ui.navigation.menu import (
 )
 
 from ..display._spy_context import SpyContext
+
+# B2：分割线高度改由 menu metrics 提供（默认 9，与迁移前字面量一致）
+DIVIDER_HEIGHT = menu_metrics()["divider_height"]
 
 
 class TestMenuItem:

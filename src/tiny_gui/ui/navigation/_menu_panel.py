@@ -19,15 +19,7 @@ from .._metrics import menu_metrics
 from ..core import BoxConstraints, Component
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
-from ._menu_items import (
-    ARROW_SIZE,
-    DIVIDER_HEIGHT,
-    POPUP_GAP,
-    WINDOW_MARGIN,
-    MenuItem,
-    is_divider_item,
-    render_menu_icon,
-)
+from ._menu_items import POPUP_GAP, WINDOW_MARGIN, MenuItem, is_divider_item, render_menu_icon
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     pass
@@ -43,6 +35,10 @@ class MenuPanelHost(Protocol):
     def menu_item_height(self) -> float: ...
 
     def menu_item_pad_x(self) -> float: ...
+
+    def menu_icon_slot(self, font_size: float) -> float: ...
+
+    def menu_icon_gap(self) -> float: ...
 
     def menu_panel_width(self, items: List[MenuItem]) -> float: ...
 
@@ -200,7 +196,7 @@ class MenuPanel(OverlayComponent):
         return self._host.menu_item_height()
 
     def _row_height(self, item: MenuItem) -> float:
-        return DIVIDER_HEIGHT if is_divider_item(item) else self.item_height
+        return float(menu_metrics()["divider_height"]) if is_divider_item(item) else self.item_height
 
     def row_top(self, index: int) -> float:
         """第 index 行的顶部 y（行高逐行累加，分割线行更矮）。"""
@@ -355,6 +351,9 @@ class MenuPanel(OverlayComponent):
         panel_radius = t.border_radius_lg
         active_key = host.menu_active_key()
         show_icon = host.menu_show_icon()
+        metrics = menu_metrics()
+        hover_inset = float(metrics["hover_inset"])
+        arrow_size = float(metrics["arrow_size"])
 
         # antd 语义：弹层 = colorBgElevated + boxShadowSecondary，无边框
         context.draw_shadow(
@@ -383,7 +382,12 @@ class MenuPanel(OverlayComponent):
             # 独立分割项（空标签 + divided）：整行就是一根线
             if is_divider_item(item):
                 context.draw_rectangle(
-                    Rect(8, row_y + (row_h - 1) / 2, self.width - 16, 1),
+                    Rect(
+                        2 * hover_inset,
+                        row_y + (row_h - 1) / 2,
+                        self.width - 4 * hover_inset,
+                        1,
+                    ),
                     fill_color=t.border_secondary,
                 )
                 row_y += row_h
@@ -395,14 +399,19 @@ class MenuPanel(OverlayComponent):
             # 分割线（divided 项顶部，首行不画）
             if item.divided and i > 0:
                 context.draw_rectangle(
-                    Rect(8, row_y, self.width - 16, 1),
+                    Rect(2 * hover_inset, row_y, self.width - 4 * hover_inset, 1),
                     fill_color=t.border_secondary,
                 )
 
             # antd 语义：hover = controlItemBgHover；选中/激活 = controlItemBgActive
             if is_active or is_hovered:
                 context.draw_rectangle(
-                    Rect(4, row_y + 1, self.width - 8, row_h - 2),
+                    Rect(
+                        hover_inset,
+                        row_y + 1,
+                        self.width - 2 * hover_inset,
+                        row_h - 2,
+                    ),
                     fill_color=surface_colors(t).bg if is_active else t.fill_tertiary,
                     radius=panel_radius,
                 )
@@ -418,7 +427,7 @@ class MenuPanel(OverlayComponent):
 
             content_x = self._item_pad_x()
             if has_icon_col:
-                slot_w = font_size + 4
+                slot_w = host.menu_icon_slot(font_size)
                 if item.checked:
                     context.draw_text(
                         "✓",
@@ -438,14 +447,14 @@ class MenuPanel(OverlayComponent):
                         color_obj,
                         host=self,
                     )
-                content_x += slot_w + 6
+                content_x += slot_w + host.menu_icon_gap()
 
             context.draw_text(
                 item.label,
                 Rect(
                     content_x,
                     row_y + (row_h - font_size) / 2,
-                    host.menu_label_width(item.label) + 6,
+                    host.menu_label_width(item.label) + host.menu_icon_gap(),
                     font_size,
                 ),
                 active_font if is_active else font,
@@ -457,7 +466,7 @@ class MenuPanel(OverlayComponent):
                 shortcut_w = estimate_text_width(item.shortcut, shortcut_size)
                 shortcut_right = self.width - self._item_pad_x()
                 if item.children:
-                    shortcut_right -= ARROW_SIZE + 8
+                    shortcut_right -= arrow_size + 8
                 shortcut_color = t.text_disabled if item.disabled else t.text_tertiary
                 context.draw_text(
                     item.shortcut,
@@ -475,16 +484,16 @@ class MenuPanel(OverlayComponent):
                 from ..display.icons import Right
 
                 arrow = Right(
-                    size=ARROW_SIZE,
+                    size=arrow_size,
                     color=t.text_disabled if item.disabled else t.text,
                 )
                 arrow.parent = self
-                arrow.layout(BoxConstraints.tight(ARROW_SIZE, ARROW_SIZE))
+                arrow.layout(BoxConstraints.tight(arrow_size, arrow_size))
                 arrow.set_bounds_internal(
-                    self.width - self._item_pad_x() - ARROW_SIZE,
-                    row_y + (row_h - ARROW_SIZE) / 2,
-                    ARROW_SIZE,
-                    ARROW_SIZE,
+                    self.width - self._item_pad_x() - arrow_size,
+                    row_y + (row_h - arrow_size) / 2,
+                    arrow_size,
+                    arrow_size,
                 )
                 arrow.update_absolute_position()
                 arrow.paint(context)

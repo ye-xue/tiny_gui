@@ -9,6 +9,7 @@ from ...core import Color, Font, Rect
 from ...core.animation import AnimationFrame
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import loading_metrics
 from ..attributes import reactive_attr
 from ..core import Component
 from ._loading_base import _LoadingBase
@@ -158,7 +159,8 @@ class Spin(_LoadingBase):
         base = super()._indicator_extent()
         if not self.tip:
             return base
-        width = base[0] + 8 + len(self.tip) * (theme_manager.current_theme.font_size_base * 0.6)
+        gap = float(loading_metrics()["gap"])
+        width = base[0] + gap + len(self.tip) * (theme_manager.current_theme.font_size_base * 0.6)
         return (width, max(base[1], float(theme_manager.current_theme.font_size_base)))
 
     def _render_spinner(self, context, center_x, center_y, display_size):
@@ -192,10 +194,11 @@ class Spin(_LoadingBase):
             if self.tip:
                 font_size = theme_manager.current_theme.font_size_base
                 font = Font(size=font_size, weight=400)
+                gap = float(loading_metrics()["gap"])
                 _, text_h = context.measure_text(self.tip, font)
                 context.draw_text(
                     self.tip,
-                    Rect(display_size + 8, (self.height - text_h) / 2, self.width - display_size - 8, text_h),
+                    Rect(display_size + gap, (self.height - text_h) / 2, self.width - display_size - gap, text_h),
                     font,
                     theme_manager.current_theme.text_secondary,
                 )

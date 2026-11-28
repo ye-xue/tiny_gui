@@ -159,7 +159,8 @@ class _TabTitle(Component):
     def _content_width(self) -> float:
         """图标 + 文字宽度（不含关闭按钮占位与左右内边距）。"""
         icon_w = self._icon_size()[0]
-        return self._label_width() + (icon_w + 6 if icon_w > 0 else 0)
+        icon_gap = float(tabs_metrics(self._tabs_ref.size)["icon_gap"])
+        return self._label_width() + (icon_w + icon_gap if icon_w > 0 else 0)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         # 文字宽度用估算工具（与 Text 非渲染测量口径一致，避免每次构造 Text 组件）
@@ -223,7 +224,8 @@ class _TabTitle(Component):
             icon_w = self._icon_size()[0]
             self._icon.color = color  # type: ignore[attr-defined]
             self._icon.paint(context)
-        text_x = self._content_start() + (icon_w + 6 if icon_w else 0)
+        icon_gap = float(tabs_metrics(self._tabs_ref.size)["icon_gap"])
+        text_x = self._content_start() + (icon_w + icon_gap if icon_w else 0)
         text_y = (content_height - text_h) / 2
 
         from ...core import Font
@@ -276,11 +278,13 @@ class _TabAddButton(Component):
         self._tabs_ref._on_add_click()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (40.0, float(self._tabs_ref.effective_tab_height))
+        width = float(tabs_metrics(self._tabs_ref.size)["add_button_width"])
+        return (width, float(self._tabs_ref.effective_tab_height))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         bar = float(self._tabs_ref.effective_tab_height)
-        width = min(40.0, constraints.max_width) if constraints.max_width != float("inf") else 40.0
+        add_width = float(tabs_metrics(self._tabs_ref.size)["add_button_width"])
+        width = min(add_width, constraints.max_width) if constraints.max_width != float("inf") else add_width
         self.width, self.height = constraints.constrain(width, bar)
         return (self.width, self.height)
 
@@ -518,7 +522,7 @@ class Tabs(Component):
         return float(tabs_metrics(self._size)["card_padding_x"]) if self._is_card_type() else 0.0
 
     def _title_min_width(self) -> float:
-        return 40.0 if self._is_card_type() else 0.0
+        return float(tabs_metrics(self._size)["min_tab_width"]) if self._is_card_type() else 0.0
 
     def _horizontal_title_widths(self, avail: float) -> List[float]:
         """水平标签宽度：按内容自适应（对齐 AntD），放不下时退回等分。"""
@@ -530,7 +534,10 @@ class Tabs(Component):
         if sum(natural) + gap * (len(titles) - 1) <= avail:
             return natural
         # 溢出兜底：等分（AntD 的滚动箭头尚未实现，宁可压缩也不越界）
-        even = max(40.0, (avail - gap * (len(titles) - 1)) / len(titles))
+        even = max(
+            float(tabs_metrics(self._size)["min_tab_width"]),
+            (avail - gap * (len(titles) - 1)) / len(titles),
+        )
         return [even] * len(titles)
 
     def __init__(
@@ -713,11 +720,12 @@ class Tabs(Component):
             else:
                 extra_w, extra_h = self._tab_bar_extra_content.get_preferred_size()
 
-        add_w = 40.0 if self._add_button is not None else 0.0
+        add_w = float(tabs_metrics(self._size)["add_button_width"]) if self._add_button is not None else 0.0
         title_gap = self._tab_gap()
         self._title_rects.clear()
         if horizontal_bar:
-            avail = max(0.0, self.width - extra_w - add_w - (8 if extra_w else 0))
+            extra_gap = float(tabs_metrics(self._size)["extra_gap"])
+            avail = max(0.0, self.width - extra_w - add_w - (extra_gap if extra_w else 0))
             widths = self._horizontal_title_widths(avail)
             bar_y = 0.0 if position is TabPosition.TOP else None  # 高度确定后再定
             pen_x = 0.0
@@ -783,7 +791,10 @@ class Tabs(Component):
                     BoxConstraints.loose(max(60.0, self.width * 0.4), bar)
                 )
                 self._tab_bar_extra_content.set_bounds_internal(
-                    max(0.0, self.width - ew - 8), bar_y + (bar - eh) / 2, ew, eh
+                    max(0.0, self.width - ew - float(tabs_metrics(self._size)["extra_gap"])),
+                    bar_y + (bar - eh) / 2,
+                    ew,
+                    eh,
                 )
             if self._add_button is not None:
                 self._add_button.set_bounds_internal(title_right, bar_y, self._add_button.width, bar)

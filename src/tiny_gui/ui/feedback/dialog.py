@@ -347,6 +347,9 @@ class Modal(_AnimatedOverlayBase):
         from ..layouts import Column, Row, SizedBox
         from ..layouts.container import Container
 
+        # 内容会在属性 / 主题变化时重建（``_rebuild_modal``），此处读取 metrics
+        # 即可让 ``SeedTokens(components={"Modal": {...}})`` 覆盖生效（§6）。
+        metrics = modal_metrics()
         children: List[Component] = []
 
         header_children: List[Component] = []
@@ -354,7 +357,7 @@ class Modal(_AnimatedOverlayBase):
         if icon_fn is not None:
             icon_color = resolve_type_color(self._type, default_token="info")
             header_children.append(icon_fn(size=theme_manager.current_theme.font_size_xl, color=icon_color))
-            header_children.append(SizedBox(width=8))
+            header_children.append(SizedBox(width=metrics["title_icon_gap"]))
 
         header_children.append(
             Text(text=self._title or "提示", font_size=theme_manager.current_theme.font_size_lg, strong=True)
@@ -363,7 +366,11 @@ class Modal(_AnimatedOverlayBase):
         header = Row(children=header_children, spacing=0)
 
         if self._closable:
-            close_btn = Close(size=14, color=theme_manager.current_theme.text_tertiary, on_click=self._handle_close)
+            close_btn = Close(
+                size=metrics["close_size"],
+                color=theme_manager.current_theme.text_tertiary,
+                on_click=self._handle_close,
+            )
             header = Row(
                 children=[header, close_btn],
                 main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
@@ -372,7 +379,7 @@ class Modal(_AnimatedOverlayBase):
 
         children.append(header)
 
-        children.append(SizedBox(height=12))
+        children.append(SizedBox(height=metrics["header_gap"]))
 
         if self._custom_child:
             children.append(self._custom_child)
@@ -380,7 +387,7 @@ class Modal(_AnimatedOverlayBase):
             content_text = Text(text=self._content, font_size=theme_manager.current_theme.font_size_base, wrap=True)
             children.append(content_text)
 
-        children.append(SizedBox(height=16))
+        children.append(SizedBox(height=metrics["content_gap"]))
 
         self._ok_button = None
         self._cancel_button = None
@@ -402,7 +409,7 @@ class Modal(_AnimatedOverlayBase):
                 cancel_kwargs.update(self._cancel_button_props)
                 self._cancel_button = Button(**cancel_kwargs)
                 footer_children.append(self._cancel_button)
-                footer_children.append(SizedBox(width=8))
+                footer_children.append(SizedBox(width=metrics["footer_gap"]))
 
             ok_kwargs: Dict[str, Any] = {
                 "text": self._ok_text,
@@ -428,7 +435,7 @@ class Modal(_AnimatedOverlayBase):
         self._modal_body = Column(
             children=children,
             spacing=0,
-            padding=20,
+            padding=metrics["padding"],
             main_axis_size=MainAxisSize.MIN,
         )
 

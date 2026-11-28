@@ -49,13 +49,6 @@ class Drawer(_AnimatedOverlayBase):
     # 滑入/滑出动画时长（秒），由 _AnimatedOverlayBase 使用
     _anim_duration = 0.3
 
-    # 头部 / 内边距尺寸（AntD Drawer：header 48，body padding 24）
-    HEADER_HEIGHT = 48
-    PADDING_H = 24
-    PADDING_V = 12
-    FOOTER_PADDING_V = 12
-    CLOSE_SIZE = 16
-
     # ── 声明式属性（reactive_attr）──
     placement = reactive_attr(default=DrawerPlacement.RIGHT, invalidates="layout", enum=DrawerPlacement)
     title = reactive_attr(default="", invalidates="repaint")
@@ -160,13 +153,13 @@ class Drawer(_AnimatedOverlayBase):
 
     def _header_height(self) -> float:
         if self.title or self._extra is not None or self._closable:
-            return float(self.HEADER_HEIGHT)
+            return float(drawer_metrics()["header_height"])
         return 0.0
 
     def _footer_area_height(self) -> float:
         if self._footer is None:
             return 0.0
-        return float(self._footer.get_preferred_size()[1]) + self.FOOTER_PADDING_V * 2
+        return float(self._footer.get_preferred_size()[1]) + float(drawer_metrics()["footer_padding_v"]) * 2
 
     _child: Optional["Component"]
 
@@ -290,10 +283,15 @@ class Drawer(_AnimatedOverlayBase):
 
     def _close_button_rect(self) -> Tuple[float, float, float]:
         """关闭按钮矩形 (x, y, size)，本地坐标。"""
+        metrics = drawer_metrics()
+        padding_h = float(metrics["padding_h"])
+        close_size = float(metrics["close_size"])
+        header_height = float(metrics["header_height"])
         panel_x, panel_y, panel_w, _ = self._panel_bounds_local()
-        size = 20.0
-        cx = panel_x + panel_w - self.PADDING_H - self.CLOSE_SIZE / 2
-        cy = panel_y + self.HEADER_HEIGHT / 2
+        # 命中热区比视觉图标外扩 4px（不参与布局）
+        size = close_size + 4
+        cx = panel_x + panel_w - padding_h - close_size / 2
+        cy = panel_y + header_height / 2
         return (cx - size / 2, cy - size / 2, size)
 
     def _hit_close(self, local_x: float, local_y: float) -> bool:
@@ -355,43 +353,48 @@ class Drawer(_AnimatedOverlayBase):
         self.height = constraints.max_height if constraints.max_height != float("inf") else 600
 
         if self.visible:
+            metrics = drawer_metrics()
+            padding_h = float(metrics["padding_h"])
+            padding_v = float(metrics["padding_v"])
+            close_size = float(metrics["close_size"])
+            close_gap = float(metrics["close_gap"])
+            header_height = float(metrics["header_height"])
+            footer_padding_v = float(metrics["footer_padding_v"])
             panel_x, panel_y, panel_w, panel_h = self._panel_bounds_local()
             header_h = self._header_height()
             footer_area = self._footer_area_height()
-            inner_w = max(0.0, panel_w - self.PADDING_H * 2)
-            content_h = max(0.0, panel_h - header_h - footer_area - self.PADDING_V)
+            inner_w = max(0.0, panel_w - padding_h * 2)
+            content_h = max(0.0, panel_h - header_h - footer_area - padding_v)
 
             if self._child and content_h > 0:
                 child_w, child_h = self._child.layout(BoxConstraints(0, inner_w, 0, content_h))
-                self._child.set_bounds_internal(
-                    panel_x + self.PADDING_H, panel_y + header_h, child_w, child_h
-                )
+                self._child.set_bounds_internal(panel_x + padding_h, panel_y + header_h, child_w, child_h)
 
             if self._extra is not None:
-                close_space = self.CLOSE_SIZE + 12 if self._closable else 0.0
+                close_space = close_size + close_gap if self._closable else 0.0
                 extra_w, extra_h = self._extra.layout(
                     BoxConstraints(
                         0,
                         max(0.0, inner_w - close_space),
                         0,
-                        float(self.HEADER_HEIGHT),
+                        header_height,
                     )
                 )
                 self._extra.set_bounds_internal(
-                    panel_x + panel_w - self.PADDING_H - close_space - extra_w,
-                    panel_y + (self.HEADER_HEIGHT - extra_h) / 2,
+                    panel_x + panel_w - padding_h - close_space - extra_w,
+                    panel_y + (header_height - extra_h) / 2,
                     extra_w,
                     extra_h,
                 )
 
             if self._footer is not None:
-                footer_h = max(0.0, footer_area - self.FOOTER_PADDING_V * 2)
+                footer_h = max(0.0, footer_area - footer_padding_v * 2)
                 footer_w, footer_real_h = self._footer.layout(
                     BoxConstraints(0, inner_w, 0, footer_h)
                 )
                 self._footer.set_bounds_internal(
-                    panel_x + self.PADDING_H,
-                    panel_y + panel_h - footer_area + self.FOOTER_PADDING_V,
+                    panel_x + padding_h,
+                    panel_y + panel_h - footer_area + footer_padding_v,
                     footer_w,
                     footer_real_h,
                 )
@@ -402,27 +405,32 @@ class Drawer(_AnimatedOverlayBase):
         self, context: IGraphicsContext, px: float, py: float, pw: float
     ):
         t = theme_manager.current_theme
+        metrics = drawer_metrics()
+        padding_h = float(metrics["padding_h"])
+        close_size = float(metrics["close_size"])
+        close_gap = float(metrics["close_gap"])
+        header_height = float(metrics["header_height"])
         if self.title:
             font_size = t.font_size_lg
-            close_space = self.CLOSE_SIZE + 12 if self._closable else 0.0
+            close_space = close_size + close_gap if self._closable else 0.0
             title_rect = Rect(
-                px + self.PADDING_H,
-                py + (self.HEADER_HEIGHT - font_size) / 2,
-                max(0.0, pw - self.PADDING_H * 2 - close_space),
+                px + padding_h,
+                py + (header_height - font_size) / 2,
+                max(0.0, pw - padding_h * 2 - close_space),
                 float(font_size),
             )
             context.draw_text(self.title, title_rect, Font(size=font_size, weight=700), t.text)
 
         if self._closable:
-            cx = px + pw - self.PADDING_H - self.CLOSE_SIZE / 2
-            cy = py + self.HEADER_HEIGHT / 2
+            cx = px + pw - padding_h - close_size / 2
+            cy = py + header_height / 2
             color = t.text_secondary if self._close_hovered else t.text_placeholder
-            half = self.CLOSE_SIZE / 2 - 2
+            half = close_size / 2 - 2
             context.draw_line(cx - half, cy - half, cx + half, cy + half, color, 1.5)
             context.draw_line(cx + half, cy - half, cx - half, cy + half, color, 1.5)
 
         context.draw_line(
-            px, py + self.HEADER_HEIGHT, px + pw, py + self.HEADER_HEIGHT,
+            px, py + header_height, px + pw, py + header_height,
             t.border_secondary, 1,
         )
 

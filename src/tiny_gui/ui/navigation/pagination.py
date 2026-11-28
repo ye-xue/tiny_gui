@@ -36,17 +36,11 @@ class Pagination(Component):
 
     """
 
-    DEFAULT_GAP = 4
-    # 简洁模式中间「当前页 / 总页数」文本的左右留白
-    SIMPLE_LABEL_PAD = 8
-    # 简洁模式箭头字形尺寸（与完整模式 _render_pagers 的箭头一致）
-    SIMPLE_ARROW_SIZE = 12
-
     # ── 声明式属性（reactive_attr）──
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     pager_count = reactive_attr(default=7, invalidates="layout")
     btn_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    gap = reactive_attr(default=DEFAULT_GAP, invalidates="layout")
+    gap: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     simple = reactive_attr(default=False, invalidates="layout")
@@ -121,6 +115,13 @@ class Pagination(Component):
         if self.btn_size is not None:
             return int(self.btn_size)
         return pagination_metrics(self.size)["btn_size"]
+
+    @property
+    def effective_gap(self) -> int:
+        """按钮间距（用户值优先于 size 档位 metrics 默认值）。"""
+        if self.gap is not None:
+            return int(self.gap)
+        return pagination_metrics(self.size)["gap"]
 
     @property
     def current(self) -> int:
@@ -202,7 +203,7 @@ class Pagination(Component):
         pager_count: int = 7,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         btn_size: Optional[int] = None,
-        gap: int = DEFAULT_GAP,
+        gap: Optional[int] = None,
         font_size: Optional[int] = None,
         show_size_changer: bool = False,
         quick_jumper: bool = False,
@@ -221,7 +222,7 @@ class Pagination(Component):
             pager_count: 显示的页码按钮数量（含省略号）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定按钮尺寸/字号的默认值
             btn_size: 页码按钮尺寸（None 使用 size 档位默认值）
-            gap: 按钮之间的间距
+            gap: 按钮之间的间距（None 使用 size 档位 metrics 默认值）
             font_size: 字体大小
             show_size_changer: 显示每页条数选择器
             quick_jumper: 显示快速跳页输入框
@@ -301,10 +302,12 @@ class Pagination(Component):
         中间文本宽度按实际测量结果计算（页码从 1 位变 2 位时不会与下一页按钮重叠）。
         """
         btn = self.effective_btn_size
-        gap = self.gap
+        gap = self.effective_gap
+        metrics = pagination_metrics(self.size)
         label_w = max(
             float(btn),
-            self._measure_text_width(self._simple_label(), self.effective_font_size) + 2 * self.SIMPLE_LABEL_PAD,
+            self._measure_text_width(self._simple_label(), self.effective_font_size)
+            + 2 * metrics["simple_label_pad"],
         )
         return [
             ("prev", 0.0, 0.0, float(btn), float(btn)),
@@ -318,7 +321,7 @@ class Pagination(Component):
             return self._simple_rects()
         pagers = self._get_pagers()
         btn_size = self.effective_btn_size
-        gap = self.gap
+        gap = self.effective_gap
         x = 0.0
         y = 0.0
 
@@ -343,7 +346,8 @@ class Pagination(Component):
 
     def _get_total_width(self) -> float:
         btn_size = self.effective_btn_size
-        gap = self.gap
+        gap = self.effective_gap
+        metrics = pagination_metrics(self.size)
         total_text_w = self._get_offset_x()
 
         if self.simple:
@@ -354,9 +358,16 @@ class Pagination(Component):
         pager_w = (len(pagers) + 2) * btn_size + (len(pagers) + 1) * gap
         extra_w = 0.0
         if self._show_size_changer:
-            extra_w += gap + 92
+            extra_w += gap + metrics["size_select_width"]
         if self._quick_jumper:
-            extra_w += gap + self._jump_label_width("跳至") + 6 + 48 + 6 + self._jump_label_width("页")
+            extra_w += (
+                gap
+                + self._jump_label_width("跳至")
+                + metrics["jump_gap"]
+                + metrics["jump_input_width"]
+                + metrics["jump_gap"]
+                + self._jump_label_width("页")
+            )
         return total_text_w + pager_w + extra_w
 
     def _jump_label_width(self, text: str) -> float:
@@ -406,6 +417,7 @@ class Pagination(Component):
 
         height = self._widget_height()
         font_size = self.effective_font_size
+        metrics = pagination_metrics(self.size)
 
         if self._show_size_changer and self._size_select is None:
             inner = Select(
@@ -417,7 +429,7 @@ class Pagination(Component):
                 on_change=self._on_size_changed,
             )
             self._size_inner = inner
-            self._size_select = SizedBox(width=92, height=height, child=inner)
+            self._size_select = SizedBox(width=metrics["size_select_width"], height=height, child=inner)
             self.add_child(self._size_select)
         elif not self._show_size_changer and self._size_select is not None:
             self.remove_child(self._size_select)
@@ -428,7 +440,7 @@ class Pagination(Component):
             inner_input = Input(
                 size="small", height=height, font_size=font_size, placeholder="", on_press_enter=self._on_jump_submit
             )
-            self._jump_input = SizedBox(width=48, height=height, child=inner_input)
+            self._jump_input = SizedBox(width=metrics["jump_input_width"], height=height, child=inner_input)
             self.add_child(self._jump_input)
         elif not self._quick_jumper and self._jump_input is not None:
             self.remove_child(self._jump_input)
@@ -546,25 +558,31 @@ class Pagination(Component):
         if self.simple:
             return
         self._sync_widget_height()
+        metrics = pagination_metrics(self.size)
+        jump_gap = float(metrics["jump_gap"])
         offset_x = self._get_offset_x()
         btn = self.effective_btn_size
         pagers = self._get_pagers()
-        pager_w = (len(pagers) + 2) * btn + (len(pagers) + 1) * self.gap
-        x = offset_x + pager_w + self.gap
+        pager_w = (len(pagers) + 2) * btn + (len(pagers) + 1) * self.effective_gap
+        x = offset_x + pager_w + self.effective_gap
         if self._size_select is not None:
-            w, h = self._size_select.layout(BoxConstraints.tight(92.0, self._widget_height()))
+            w, h = self._size_select.layout(
+                BoxConstraints.tight(float(metrics["size_select_width"]), self._widget_height())
+            )
             self._size_select.set_bounds_internal(x, (self.height - h) / 2, w, h)
             self._size_rect = (x, (self.height - h) / 2, w, h)
-            x += w + self.gap
+            x += w + self.effective_gap
         if self._jump_input is not None:
             prefix = "跳至"
             prefix_w, prefix_h = self._measure_text(prefix, self.effective_font_size)
             self._jump_prefix_rect = (x, (self.height - prefix_h) / 2, prefix_w, prefix_h)
-            x += prefix_w + 6
-            w, h = self._jump_input.layout(BoxConstraints.tight(48.0, self._widget_height()))
+            x += prefix_w + jump_gap
+            w, h = self._jump_input.layout(
+                BoxConstraints.tight(float(metrics["jump_input_width"]), self._widget_height())
+            )
             self._jump_input.set_bounds_internal(x, (self.height - h) / 2, w, h)
             self._jump_rect = (x, (self.height - h) / 2, w, h)
-            x += w + 6
+            x += w + jump_gap
             suffix_w, suffix_h = self._measure_text("页", self.effective_font_size)
             self._jump_suffix_rect = (x, (self.height - suffix_h) / 2, suffix_w, suffix_h)
 
@@ -596,7 +614,7 @@ class Pagination(Component):
                 else:
                     icon_color = theme.text
                 # 与完整模式同一套箭头字形（矢量图标按槽位居中，不用文字字形，避免偏下/偏小）
-                arrow_s = self.SIMPLE_ARROW_SIZE
+                arrow_s = float(pagination_metrics(self.size)["arrow_size"])
                 arrow_x = offset_x + rx + (rw - arrow_s) / 2
                 arrow_y = ry + (rh - arrow_s) / 2
                 icon_factory = Left if key == "prev" else Right
@@ -733,7 +751,7 @@ class Pagination(Component):
             )
 
             if key == "prev" or key == "next":
-                arrow_s = 12
+                arrow_s = float(pagination_metrics(self.size)["arrow_size"])
                 arrow_x = offset_x + rx + (rw - arrow_s) / 2
                 arrow_y = ry + (rh - arrow_s) / 2
                 icon_color = (

@@ -63,15 +63,6 @@ class Notification(OverlayComponent):
     stack: bool = reactive_attr(default=True, invalidates="layout")
     stack_threshold: int = reactive_attr(default=3, invalidates="layout")
 
-    _ICON_SIZE = 24
-    _PADDING_TOP = 14
-    _PADDING_RIGHT = 26
-    _PADDING_BOTTOM = 14
-    _PADDING_LEFT = 13
-    _CLOSE_SIZE = 16
-    _GROUP_MARGIN_LEFT = 13
-    _GROUP_MARGIN_RIGHT = 26
-
     def __init__(
         self,
         placement: Union[NotificationPosition, str] = NotificationPosition.TOP_RIGHT,
@@ -230,6 +221,10 @@ class Notification(OverlayComponent):
 
     def _close_at(self, x: float, y: float) -> int:
         self._sync_geometry()
+        metrics = notification_metrics()
+        half = float(metrics["close_size"]) / 2
+        # 关闭按钮纵向中心固定为 18（与 _render_item 的关闭图标绘制同源）
+        close_cy = 18.0
         for i in range(len(self._items) - 1, -1, -1):
             item = self._items[i]
             geometry = self._layouts.get(item)
@@ -242,8 +237,7 @@ class Notification(OverlayComponent):
             local_y = (y - geometry.paint_y) / scale
             if not self._inside((0, geometry.clip_y, geometry.width, geometry.clip_height), local_x, local_y):
                 continue
-            half = self._CLOSE_SIZE / 2
-            if abs(local_x - (geometry.width - 15)) <= half and abs(local_y - 18) <= half:
+            if abs(local_x - (geometry.width - float(metrics["close_inset"]))) <= half and abs(local_y - close_cy) <= half:
                 return i
             return -1
         return -1
@@ -266,9 +260,11 @@ class Notification(OverlayComponent):
             self.close_item(self._items[index])
 
     def _get_item_height(self, item: NotificationItem) -> float:
-        h = self._PADDING_TOP + self._ICON_SIZE + self._PADDING_BOTTOM
+        metrics = notification_metrics()
+        h = float(metrics["padding_top"] + metrics["icon_size"] + metrics["padding_bottom"])
         if item.description:
-            h += 6 + 24
+            # 描述行高 24（与 _render_item 的描述绘制矩形同源，schema 暂无行高 key）
+            h += float(metrics["desc_gap"]) + 24
         return h
 
     def _collapsed(self, active: List[NotificationItem]) -> bool:
@@ -334,18 +330,25 @@ class Notification(OverlayComponent):
         )
 
     def _layout_icon(self, item: NotificationItem):
+        metrics = notification_metrics()
+        icon_size = float(metrics["icon_size"])
         msg_type = self.convert_enum(item.type, NotificationType)
         icon = item.icon
         if icon is None or item.icon_type is not msg_type:
             factory = icon_for_type(msg_type)
             assert factory is not None
-            icon = factory(size=self._ICON_SIZE)
+            icon = factory(size=icon_size)
             item.icon = icon
             item.icon_type = msg_type
         icon.color = resolve_type_color(msg_type, default_token="info")
         icon.parent = self
-        w, h = icon.layout(BoxConstraints.tight(self._ICON_SIZE, self._ICON_SIZE))
-        icon.set_bounds_internal(self._PADDING_LEFT, self._PADDING_TOP, w, h)
+        w, h = icon.layout(BoxConstraints.tight(icon_size, icon_size))
+        icon.set_bounds_internal(
+            float(metrics["padding_left"]),
+            float(metrics["padding_top"]),
+            w,
+            h,
+        )
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -475,27 +478,37 @@ class Notification(OverlayComponent):
     def _render_item(self, context: IGraphicsContext, item: NotificationItem, close_hovered: bool):
         geometry = self._layouts[item]
         theme = theme_manager.current_theme
+        metrics = notification_metrics()
+        padding_top = float(metrics["padding_top"])
+        padding_left = float(metrics["padding_left"])
+        padding_right = float(metrics["padding_right"])
+        icon_size = float(metrics["icon_size"])
+        close_size = float(metrics["close_size"])
+        group_left = float(metrics["group_left"])
+        desc_gap = float(metrics["desc_gap"])
+        close_inset = float(metrics["close_inset"])
         item_rect = Rect(0, 0, geometry.width, geometry.height)
         paint_elevated_shadow(context, item_rect, radius=theme.border_radius_lg)
         context.draw_rectangle(item_rect, fill_color=theme.bg_elevated, radius=theme.border_radius_lg)
         if item.icon is not None:
             item.icon.paint(context)
 
-        group_x = self._PADDING_LEFT + self._ICON_SIZE + self._GROUP_MARGIN_LEFT
-        group_right = self._PADDING_RIGHT + self._CLOSE_SIZE
+        group_x = padding_left + icon_size + group_left
+        group_right = padding_right + close_size
         group_w = geometry.width - group_x - group_right
         font_title = Font(size=theme.font_size_lg, weight=700)
-        title_rect = Rect(group_x, self._PADDING_TOP, group_w, self._ICON_SIZE)
+        title_rect = Rect(group_x, padding_top, group_w, icon_size)
         context.draw_text(item.title, title_rect, font_title, theme.text)
         if item.description:
             font_msg = Font(size=theme.font_size_base, weight=400)
-            msg_y = self._PADDING_TOP + self._ICON_SIZE + 6
+            msg_y = padding_top + icon_size + desc_gap
+            # 描述行高 24（schema 暂无行高 key，与 _get_item_height 保持一致）
             context.draw_text(item.description, Rect(group_x, msg_y, group_w, 24), font_msg, theme.text_secondary)
 
-        close_cx = geometry.width - 15
-        close_cy = 18
+        close_cx = geometry.width - close_inset
+        close_cy = 18.0
         close_color = theme.text_tertiary if close_hovered else theme.text_placeholder
-        s = 5
+        s = close_size / 2 - 3
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
         context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)
 

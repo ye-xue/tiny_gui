@@ -218,7 +218,7 @@ class Steps(Component):
                 float(metrics["preferred_height"]),
             )
         else:
-            return (200.0, float(len(self._items) * metrics["step_height"]))
+            return (float(metrics["vertical_width"]), float(len(self._items) * metrics["step_height"]))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -249,7 +249,14 @@ class Steps(Component):
         if n == 0:
             return
         step_w = self.width / n
-        circle_r = float(steps_metrics()["circle_radius"])
+        metrics = steps_metrics()
+        circle_r = float(metrics["circle_radius"])
+        circle_gap = float(metrics["circle_gap"])
+        title_gap = float(metrics["title_gap"])
+        desc_gap = float(metrics["desc_gap"])
+        line_gap = float(metrics["line_gap"])
+        check_size = float(metrics["check_size"])
+        number_size = float(metrics["number_size"])
         font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=700)
         font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
         font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
@@ -264,7 +271,7 @@ class Steps(Component):
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
             cx = step_w * i + step_w / 2
-            cy = circle_r + 4
+            cy = circle_r + circle_gap
 
             if status == "finished":
                 circle_color = primary_color
@@ -283,31 +290,33 @@ class Steps(Component):
                 icon_rect = Rect(cx - 10, cy - theme_manager.current_theme.font_size_sm / 2, 20, theme_manager.current_theme.font_size_sm)
                 context.draw_text(item.icon, icon_rect, font_num, num_color)
             elif status == "finished":
-                check_s = 4
-                context.draw_line(cx - check_s, cy, cx - 1, cy + check_s, white_color, 2)
-                context.draw_line(cx - 1, cy + check_s, cx + check_s, cy - check_s, white_color, 2)
+                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, 2)
+                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, 2)
             else:
                 num_text = str(i + 1)
                 num_rect = Rect(
-                    cx - 4, cy - theme_manager.current_theme.font_size_sm / 2, 8, theme_manager.current_theme.font_size_sm
+                    cx - number_size / 2, cy - theme_manager.current_theme.font_size_sm / 2,
+                    number_size, theme_manager.current_theme.font_size_sm,
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
             # antd 语义：标题各状态均为 colorText
             title_color = theme_manager.current_theme.text
             title_w, title_h = context.measure_text(item.title, font_title)
-            title_rect = Rect(cx - title_w / 2, cy + circle_r + 6, title_w, title_h)
+            title_rect = Rect(cx - title_w / 2, cy + circle_r + title_gap, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
 
             if item.content:
                 desc_w, desc_h = context.measure_text(item.content, font_desc)
-                desc_rect = Rect(cx - desc_w / 2, cy + circle_r + 6 + title_h + 2, desc_w, desc_h)
+                desc_rect = Rect(
+                    cx - desc_w / 2, cy + circle_r + title_gap + title_h + desc_gap, desc_w, desc_h
+                )
                 context.draw_text(item.content, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
 
             if i < n - 1:
                 line_y = cy
-                line_start = cx + circle_r + 4
-                line_end = step_w * (i + 1) + step_w / 2 - circle_r - 4
+                line_start = cx + circle_r + line_gap
+                line_end = step_w * (i + 1) + step_w / 2 - circle_r - line_gap
                 line_color = primary_color if status == "finished" else border_color
                 context.draw_line(line_start, line_y, line_end, line_y, line_color, 2)
 
@@ -315,8 +324,15 @@ class Steps(Component):
         n = len(self._items)
         if n == 0:
             return
-        step_h = float(steps_metrics()["step_height"])
-        circle_r = float(steps_metrics()["circle_radius"])
+        metrics = steps_metrics()
+        step_h = float(metrics["step_height"])
+        circle_r = float(metrics["circle_radius"])
+        circle_gap = float(metrics["circle_gap"])
+        desc_gap = float(metrics["desc_gap"])
+        line_gap = float(metrics["line_gap"])
+        vertical_text_gap = float(metrics["vertical_text_gap"])
+        check_size = float(metrics["check_size"])
+        number_size = float(metrics["number_size"])
         font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=700)
         font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
         font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
@@ -330,8 +346,8 @@ class Steps(Component):
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
-            cx = circle_r + 4
-            cy = step_h * i + circle_r + 4
+            cx = circle_r + circle_gap
+            cy = step_h * i + circle_r + circle_gap
 
             if status == "finished":
                 circle_color = primary_color
@@ -350,30 +366,32 @@ class Steps(Component):
                 icon_rect = Rect(cx - 10, cy - theme_manager.current_theme.font_size_sm / 2, 20, theme_manager.current_theme.font_size_sm)
                 context.draw_text(item.icon, icon_rect, font_num, num_color)
             elif status == "finished":
-                check_s = 4
-                context.draw_line(cx - check_s, cy, cx - 1, cy + check_s, white_color, 2)
-                context.draw_line(cx - 1, cy + check_s, cx + check_s, cy - check_s, white_color, 2)
+                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, 2)
+                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, 2)
             else:
                 num_text = str(i + 1)
                 num_rect = Rect(
-                    cx - 4, cy - theme_manager.current_theme.font_size_sm / 2, 8, theme_manager.current_theme.font_size_sm
+                    cx - number_size / 2, cy - theme_manager.current_theme.font_size_sm / 2,
+                    number_size, theme_manager.current_theme.font_size_sm,
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
             # antd 语义：标题各状态均为 colorText
             title_color = theme_manager.current_theme.text
             title_w, title_h = context.measure_text(item.title, font_title)
-            title_rect = Rect(cx + circle_r + 10, cy - title_h / 2 - 2, title_w, title_h)
+            title_rect = Rect(cx + circle_r + vertical_text_gap, cy - title_h / 2 - desc_gap, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
 
             if item.content:
                 desc_w, desc_h = context.measure_text(item.content, font_desc)
-                desc_rect = Rect(cx + circle_r + 10, cy + title_h / 2 + 2, desc_w, desc_h)
+                desc_rect = Rect(
+                    cx + circle_r + vertical_text_gap, cy + title_h / 2 + desc_gap, desc_w, desc_h
+                )
                 context.draw_text(item.content, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
 
             if i < n - 1:
                 line_x = cx
-                line_start = cy + circle_r + 4
-                line_end = step_h * (i + 1) + circle_r + 4 - circle_r - 4
+                line_start = cy + circle_r + line_gap
+                line_end = step_h * (i + 1)
                 line_color = primary_color if status == "finished" else border_color
                 context.draw_line(line_x, line_start, line_x, line_end, line_color, 2)

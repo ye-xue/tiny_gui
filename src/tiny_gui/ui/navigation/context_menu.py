@@ -26,12 +26,6 @@ from ..overlay.placement import OverlayPlacement, OverlaySide
 from ._menu_items import MenuItem
 from ._menu_panel import MenuPanel, MenuPanelController
 
-# 图标槽位 = 字号 + 4（与 Menu 行布局一致）
-_ICON_SLOT_EXTRA = 4.0
-_ICON_GAP = 6.0
-# 文字右侧呼吸空间
-_LABEL_TRAILING = 8.0
-
 
 class ContextMenu(MenuPanel):
     """上下文菜单根面板（由 ``window.context_menu`` 创建与销毁）。"""
@@ -124,13 +118,21 @@ class ContextMenu(MenuPanel):
         """ContextMenu 的左右内边距：与宽度计算同源（padding_x token）。"""
         return float(context_menu_metrics()["padding_x"])
 
+    def menu_icon_slot(self, font_size: float) -> float:
+        """面板行图标槽宽（context_menu schema ``icon_slot_extra``）。"""
+        return font_size + float(context_menu_metrics()["icon_slot_extra"])
+
+    def menu_icon_gap(self) -> float:
+        """图标槽与文字之间的间距（context_menu schema ``icon_gap``）。"""
+        return float(context_menu_metrics()["icon_gap"])
+
     def menu_panel_width(self, items: List[MenuItem]) -> float:
         metrics = context_menu_metrics()
         font_size = theme_manager.current_theme.font_size_base
         label_width = max((self.menu_label_width(item.label) for item in items), default=0.0)
-        width = float(metrics["padding_x"]) * 2 + label_width + _LABEL_TRAILING
+        width = float(metrics["padding_x"]) * 2 + label_width + float(metrics["label_trailing"])
         if any(item.icon for item in items) or any(item.checked is not None for item in items):
-            width += font_size + _ICON_SLOT_EXTRA + _ICON_GAP
+            width += font_size + float(metrics["icon_slot_extra"]) + float(metrics["icon_gap"])
         shortcut_width = max(
             (
                 estimate_text_width(item.shortcut, theme_manager.current_theme.font_size_sm)
@@ -140,7 +142,7 @@ class ContextMenu(MenuPanel):
             default=0.0,
         )
         if shortcut_width:
-            width += shortcut_width + 16
+            width += shortcut_width + float(metrics["shortcut_gap"])
         return max(width, float(metrics["min_width"]))
 
     def menu_label_width(self, label: str) -> float:

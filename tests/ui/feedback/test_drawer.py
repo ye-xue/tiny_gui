@@ -161,12 +161,14 @@ class TestDrawerCloseButtonAndSlots:
 
     def test_footer_reduces_content_height(self, headless_runner):
         from tiny_gui.ui import Text
+        from tiny_gui.ui._metrics import drawer_metrics
 
         body = Text("BODY")
         d = Drawer(child=body, footer=Text("FOOTER"), open=True)
         win, runner = self._mount(headless_runner, d)
         try:
-            without_footer = d._panel_height - d.HEADER_HEIGHT - d.PADDING_V
+            metrics = drawer_metrics()
+            without_footer = d._panel_height - metrics["header_height"] - metrics["padding_v"]
             assert body.height <= without_footer
             assert d._footer_area_height() > 0
         finally:

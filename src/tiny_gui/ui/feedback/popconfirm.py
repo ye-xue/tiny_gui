@@ -27,9 +27,6 @@ from ..enums import ButtonColor, TriggerMode
 from ..overlay.placement import OverlayPlacement, OverlaySide
 from ._anchored_bubble import _AnchoredBubbleBase, build_bubble_path, outward_offset, wrap_text
 
-_ICON_SIZE = 16
-_ICON_GAP = 8
-_DESC_GAP = 4
 _HOVER_CLOSE_MS = 150
 
 _OK_COLORS = {
@@ -94,6 +91,8 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
     def _sync_widgets(self) -> None:
         self._detach_widgets()
         pc = self._popconfirm
+        metrics = popconfirm_metrics()
+        icon_size = float(metrics["icon_size"])
 
         icon = pc.icon
         if icon is not None:
@@ -101,11 +100,11 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
                 self._icon_widget = icon
             else:
                 self._icon_widget = Icon(
-                    text=str(icon), size=float(_ICON_SIZE), color=pc._icon_color()
+                    text=str(icon), size=icon_size, color=pc._icon_color()
                 )
         else:
             factory = Warning if pc.ok_type == ButtonColor.DANGER else QuestionCircle
-            self._icon_widget = factory(size=float(_ICON_SIZE), color=pc._icon_color())
+            self._icon_widget = factory(size=icon_size, color=pc._icon_color())
 
         title = pc.title
         if isinstance(title, Component):
@@ -175,8 +174,10 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         t = theme_manager.current_theme
         pad_h = float(metrics["padding_h"])
         pad_v = float(metrics["padding_v"])
+        icon_size = float(metrics["icon_size"])
+        desc_gap = float(metrics["desc_gap"])
 
-        icon_w = float(_ICON_SIZE) + _ICON_GAP
+        icon_w = icon_size + float(metrics["icon_gap"])
         text_natural = max(
             self._natural_text_width(pc.title),
             self._natural_text_width(pc.description) if pc.description else 0.0,
@@ -203,24 +204,24 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         content_h: float = len(title_lines) * (font_size + 4)
         if desc_lines:
             if title_lines:
-                content_h += _DESC_GAP
+                content_h += desc_gap
             content_h += len(desc_lines) * (font_size + 4)
         if self._title_widget is not None:
             _, h = self._title_widget.layout(BoxConstraints(0, text_w, 0, float("inf")))
             content_h = max(content_h, h)
         if self._desc_widget is not None:
             _, h = self._desc_widget.layout(BoxConstraints(0, text_w, 0, float("inf")))
-            content_h += (_DESC_GAP if self._title_widget is not None else 0) + h
+            content_h += (desc_gap if self._title_widget is not None else 0) + h
 
         if self._icon_widget is not None:
-            self._icon_widget.layout(BoxConstraints(0, _ICON_SIZE, 0, _ICON_SIZE))
+            self._icon_widget.layout(BoxConstraints(0, icon_size, 0, icon_size))
         button_h = 0.0
         for button in (self._ok_button, self._cancel_button):
             if button is not None:
                 _, bh = button.get_preferred_size()
                 button_h = max(button_h, bh)
 
-        height = pad_v * 2 + max(content_h, float(_ICON_SIZE)) + float(metrics["button_gap"]) + button_h
+        height = pad_v * 2 + max(content_h, icon_size) + float(metrics["button_gap"]) + button_h
         return (width, height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -230,14 +231,16 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         pad_h = float(metrics["padding_h"])
         pad_v = float(metrics["padding_v"])
         gap = float(metrics["button_gap"])
-        icon_w = float(_ICON_SIZE) + _ICON_GAP
+        icon_size = float(metrics["icon_size"])
+        desc_gap = float(metrics["desc_gap"])
+        icon_w = icon_size + float(metrics["icon_gap"])
 
         text_x = pad_h + icon_w
         text_w = max(10.0, self.width - pad_h - text_x)
 
         y = pad_v
         if self._icon_widget is not None:
-            self._icon_widget.set_bounds_internal(pad_h, pad_v, float(_ICON_SIZE), float(_ICON_SIZE))
+            self._icon_widget.set_bounds_internal(pad_h, pad_v, icon_size, icon_size)
 
         font_size = theme_manager.current_theme.font_size_base
         line_h = font_size + 4
@@ -248,11 +251,11 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         else:
             y += len(self._title_lines) * line_h
         if self._desc_widget is not None:
-            y += _DESC_GAP
+            y += desc_gap
             w, h = self._desc_widget.layout(BoxConstraints(0, text_w, 0, float("inf")))
             self._desc_widget.set_bounds_internal(text_x, y, w, h)
         elif self._desc_lines:
-            y += _DESC_GAP
+            y += desc_gap
 
         button_y = self.height - pad_v - max(
             (b.get_preferred_size()[1] for b in (self._ok_button, self._cancel_button) if b is not None),
@@ -306,9 +309,10 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         metrics_pad = popconfirm_metrics()
         pad_h = float(metrics_pad["padding_h"])
         pad_v = float(metrics_pad["padding_v"])
+        desc_gap = float(metrics_pad["desc_gap"])
         font_size = t.font_size_base
         line_h = font_size + 4
-        text_x = pad_h + float(_ICON_SIZE) + _ICON_GAP
+        text_x = pad_h + float(metrics_pad["icon_size"]) + float(metrics_pad["icon_gap"])
         y = pad_v
         if self._title_widget is None:
             font = Font(size=font_size, weight=400)
@@ -320,7 +324,7 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         if self._desc_widget is not None:
             self._desc_widget.paint(context)
         elif self._desc_lines:
-            y += _DESC_GAP
+            y += desc_gap
             font = Font(size=font_size, weight=400)
             for line in self._desc_lines:
                 context.draw_text(

@@ -10,12 +10,9 @@ from ..core import Component
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     from ..command import Command
 
-# 共享布局常量（逻辑像素）
-DIVIDER_HEIGHT = 9.0
 # 级联面板间距 / 菜单栏到弹出面板的间距（antd rc-menu popupOffset = 4）
 POPUP_GAP = 4.0
 WINDOW_MARGIN = 4.0
-ARROW_SIZE = 12.0
 
 
 class MenuItem:
@@ -162,8 +159,6 @@ def render_menu_icon(
 
 
 __all__ = [
-    "ARROW_SIZE",
-    "DIVIDER_HEIGHT",
     "MenuItem",
     "POPUP_GAP",
     "WINDOW_MARGIN",
