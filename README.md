@@ -607,6 +607,7 @@ window.perf_overlay.toggle()               # 显示 / 隐藏
 window.perf_overlay.show(target_fps=120)   # 覆盖目标刷新率（默认读取显示器）
 window.perf_overlay.view.corner = "bottomLeft"   # 四角停靠，随 resize 跟随
 window.perf_overlay.hide()
+window.enable_frame_metrics(True)          # 不显示浮层时手动开启轻量帧采样
 ```
 
 | 指标 | 含义 |
@@ -627,9 +628,11 @@ window.perf_overlay.hide()
 
 - 浮层可见期间由动画设施驱动**连续帧**，因此 FPS 是窗口真实可达到的提交帧率；
   分层渲染（DComp）下只重绘浮层视觉组，单层后端会整窗重绘（实时观测的固有成本）。
-- 数据源是 `window.frame_metrics`：帧间隔 / 整帧耗时始终采样（约 3µs/帧、70KB/窗口）；
-  `LAYOUT` / `DRAW` / `EVENT` 等分阶段计时只在浮层可见（或 `enable_perf_stats=True`）
-  时开启，隐藏后归零，不产生额外渲染、事件计时或日志。
+- 数据源是 `window.frame_metrics`：**默认关闭**；显示浮层、调用
+  `window.enable_frame_metrics(True)` 或 `enable_perf_stats(True)` 后才开始记录
+  （开启时约 3µs/帧、70KB/窗口）。`LAYOUT` / `DRAW` / `EVENT` 等分阶段计时只在
+  浮层可见或 `enable_perf_stats=True` 时开启；全部关闭时每帧零额外采样，
+  不产生额外渲染、事件计时或日志。
 - 关闭按钮、四角停靠与 `on_close` 回调见
   [GUIDE_perf_overlay.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_perf_overlay.md)。
 

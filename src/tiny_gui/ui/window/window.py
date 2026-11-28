@@ -280,8 +280,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
         self._enable_perf_stats = False
 
-        # ✅ 帧节奏采样（始终开启，固定容量；性能浮层的数据源）
+        # ✅ 帧节奏采样（按需记录，固定容量；性能浮层 / enable_frame_metrics 的数据源）
         self.frame_metrics = FrameMetrics()
+        self._frame_metrics_enabled = False
         # 性能浮层等观测者持有时开启分阶段计时（布局 / 绘制 / 事件），关闭时零开销
         self._perf_probe_count = 0
 
@@ -546,6 +547,28 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 self.perf_stats = PerfStats()
         else:
             self.perf_stats = None
+
+    def enable_frame_metrics(self, enabled: bool = True) -> None:
+        """按需开启/关闭帧节奏采样（``window.frame_metrics``）。
+
+        默认关闭：未开启、未显示性能浮层、未 ``enable_perf_stats`` 时，窗口每帧
+        不做任何采样（零额外 ``perf_counter`` / 队列写入）。开启后只记录帧间隔与
+        整帧耗时，不开启布局 / 绘制 / 事件分阶段计时（那是性能浮层或
+        ``enable_perf_stats`` 的职责）。
+
+        Args:
+            enabled: True 开始记录；False 停止记录（已采样本保留，可手动 reset）。
+        """
+        self._frame_metrics_enabled = bool(enabled)
+
+    @property
+    def _frame_metrics_recording(self) -> bool:
+        """当前是否需要记录帧节奏样本（手动开关 / 性能浮层 / 显式统计任一）。"""
+        return (
+            self._frame_metrics_enabled
+            or self._perf_probe_count > 0
+            or self._enable_perf_stats
+        )
 
     def _begin_perf_probe(self) -> None:
         """开启分阶段性能观测（引用计数；性能浮层显示期间持有）。"""

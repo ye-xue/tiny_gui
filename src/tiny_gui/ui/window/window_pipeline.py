@@ -333,6 +333,8 @@ class WindowRenderPipeline:
 
         # 显式统计（enable_perf_stats）或实时观测者（性能浮层）任一开启即分阶段计时
         enable_perf = window._enable_perf_stats or window._frame_probe_enabled
+        # 帧节奏采样按需开启：手动开关 / 性能浮层 / 显式统计任一；否则本帧零采样
+        frame_metrics_on = window._frame_metrics_recording
         frame_start = time.perf_counter() if enable_perf else 0.0
         timings: dict = {} if enable_perf else None  # type: ignore[assignment]
         render_times: dict = {} if enable_perf else None  # type: ignore[assignment]
@@ -424,23 +426,23 @@ class WindowRenderPipeline:
             window.scheduler.handle_end_frame()
         finally:
             window._painting = False
-            # 帧节奏采样：唯一记录点（始终开启，固定容量，供性能浮层读取）。
-            # 复用本帧起始时间 now，只多一次 perf_counter 调用；分阶段耗时仅在
-            # enable_perf 时存在（性能浮层可见 / enable_perf_stats=True）。
-            layout_ms = 0.0
-            render_ms = 0.0
-            if timings:
-                layout_ms = float(timings.get("layout", 0.0))
-                render_ms = sum(
-                    float(timings.get(key, 0.0))
-                    for key in ("begin_paint", "clear_background", "render_components", "end_paint")
+            # 帧节奏采样：唯一记录点，仅在按需模式开启时执行（未开启时零开销）。
+            # 分阶段耗时只在 enable_perf 时存在（性能浮层 / enable_perf_stats）。
+            if frame_metrics_on:
+                layout_ms = 0.0
+                render_ms = 0.0
+                if timings:
+                    layout_ms = float(timings.get("layout", 0.0))
+                    render_ms = sum(
+                        float(timings.get(key, 0.0))
+                        for key in ("begin_paint", "clear_background", "render_components", "end_paint")
+                    )
+                window.frame_metrics.record_frame(
+                    duration_ms=(time.perf_counter() - now) * 1000.0,
+                    timestamp=now,
+                    layout_ms=layout_ms,
+                    render_ms=render_ms,
                 )
-            window.frame_metrics.record_frame(
-                duration_ms=(time.perf_counter() - now) * 1000.0,
-                timestamp=now,
-                layout_ms=layout_ms,
-                render_ms=render_ms,
-            )
             window._paint_clip_size = None
             if window._pending_needs_layout:
                 window._needs_layout = True

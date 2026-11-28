@@ -84,12 +84,13 @@ window.show_overlay(
 
 ## 3. 数据来源：Window.frame_metrics
 
-每个 `Window` 在构造时创建一个 `FrameMetrics`（固定容量 600 帧，60 FPS 约 10 秒），
-在每帧 `on_paint` 末尾记录一次：
+每个 `Window` 在构造时创建一个 `FrameMetrics`（固定容量 600 帧，60 FPS 约 10 秒）；
+只有按需开关开启时，才在每帧 `on_paint` 末尾记录一次：
 
 ```python
-window.frame_metrics.sample_count     # 当前缓冲帧数
-window.frame_metrics.target_fps       # 目标帧率（Hz）
+window.enable_frame_metrics(True)       # 手动开启（不显示浮层也可采样）
+window.frame_metrics.sample_count       # 当前缓冲帧数
+window.frame_metrics.target_fps         # 目标帧率（Hz）
 window.frame_metrics.record_event(1.2)  # 观测开启时由 Window 逐事件调用（毫秒）
 snapshot = window.frame_metrics.snapshot()
 # FrameSnapshot(fps=59.9, frame_time_ms=16.7, p50_ms=1.2,
@@ -98,9 +99,11 @@ snapshot = window.frame_metrics.snapshot()
 window.frame_metrics.reset()
 ```
 
-- **帧数据始终开启**：帧间隔与整帧耗时每帧记录（固定长度 deque，不写日志）。
-  常驻开销约 3µs/帧（60 FPS 约 0.02% CPU）、内存上限约 70KB/窗口；空闲无帧时为零。
-  浮层显示时会重置采样窗口（`restart_sampling`），从当前帧重新积累。
+- **按需开启，默认关闭**：显示性能浮层、`window.enable_frame_metrics(True)` 或
+  `enable_perf_stats(True)` 任一存在时才记录帧间隔与整帧耗时；全部关闭时窗口
+  每帧**零额外采样**（没有额外 `perf_counter` 与队列写入）。
+- **开启后的开销**：约 3µs/帧（60 FPS 约 0.02% CPU）、内存上限约 70KB/窗口；
+  空闲无帧时为零。浮层显示时会重置采样窗口（`restart_sampling`），从当前帧重新积累。
 - **分阶段计时按需开启**：`LAYOUT` / `DRAW` / `EVENT` 需要额外 `perf_counter`，
   只在浮层可见（`Window._perf_probe_count > 0`）或 `enable_perf_stats=True` 时采集；
   两者都未开启时该路径零额外计时。`record_frame(layout_ms=..., render_ms=...)`
@@ -109,7 +112,7 @@ window.frame_metrics.reset()
   记成 0.3 FPS，也不计入卡顿。浮层可见时传入 `idle_as_stall=True`：持续出帧的
   观察者遇到长间隔说明 UI 线程冻结，此时返回一次 0 FPS 的卡顿样本而非空闲留白。
 - **与 `PerfStats` 的分工**：`enable_perf_stats()` 是显式开启的分阶段诊断（布局 /
-  事件 / 动画 / 组件级计时 + 日志报表）；`FrameMetrics` 是始终开启的轻量帧节奏采样。
+  事件 / 动画 / 组件级计时 + 日志报表）；`FrameMetrics` 是按需开启的轻量帧节奏采样。
   两者互不依赖，可同时开启。
 - **目标帧率**：`show()` 时读取 `window.get_refresh_rate()`；也可用 `target_fps=`
   显式覆盖。显式值会持久保存在服务上，窗口移动到其他刷新率显示器后调用
@@ -141,6 +144,7 @@ window.frame_metrics.reset()
 | `window.perf_overlay.view` | 组件实例（未 show 过时为 `None`） |
 | `window.perf_overlay.target_fps` | 目标帧率覆盖（`None` = 自动） |
 | `window.perf_overlay.set_target_fps(fps)` | 运行期设置目标帧率（`None` 恢复自动） |
+| `window.enable_frame_metrics(True/False)` | 手动开启/关闭轻量帧采样（不显示浮层时使用） |
 | `PerformanceOverlay` | `corner` / `target_fps` / `on_close` / `snapshot` |
 | `PerfOverlayCorner` | `topLeft` / `topRight` / `bottomLeft` / `bottomRight` |
 

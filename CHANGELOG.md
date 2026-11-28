@@ -10,9 +10,10 @@
   波动柱状图 + `FRAME`（平均帧间隔）/ `CPU`（整帧 P50）/ `LAYOUT` / `DRAW` /
   `EVENT` / `EVT/s` / `ANIM` / `LAYERS` / `P95` / `JANK` / `DROP` / `QUEUE`；
   右上角关闭按钮带放大命中区与 `on_close` 回调。
-- 新增 `core.frame_metrics.FrameMetrics`：每窗口始终开启的固定容量帧节奏采样
+- 新增 `core.frame_metrics.FrameMetrics`：**按需开启**的固定容量帧节奏采样
   （帧间隔 / 整帧耗时 / 分位数 / 卡顿与丢帧 / 可选的布局、绘制、事件分段），
-  空闲超过 0.3s 自动归零；与 `enable_perf_stats()` 的分阶段日志报表互不依赖。
+  默认关闭；显示浮层、`window.enable_frame_metrics(True)` 或
+  `enable_perf_stats(True)` 时才记录，全部关闭时每帧零额外采样。
 - 分阶段计时按需开启：浮层可见时通过 `Window._perf_probe_count` 引用计数开启，
   隐藏后归零（不写日志、不常驻开销）；事件耗时只在该观测窗口内逐事件采样。
 - 浮层可见期间由 `Animatable` 驱动连续帧以测量真实提交帧率；分层渲染只重绘浮层

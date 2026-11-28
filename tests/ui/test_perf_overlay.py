@@ -160,15 +160,26 @@ class TestCloseButton:
 
 
 class TestFrameSampling:
-    def test_window_records_every_frame(self, headless_runner):
+    def test_frame_metrics_are_on_demand(self, headless_runner):
         win, runner = _make_window(headless_runner)
         for _ in range(4):
             runner.pump_frame()
 
+        # 未显示浮层、未开启统计：默认不采样（零每帧开销）
+        assert win.frame_metrics.sample_count == 0
+
+        win.enable_frame_metrics(True)
+        for _ in range(4):
+            runner.pump_frame()
         assert win.frame_metrics.sample_count >= 4
         snapshot = win.frame_metrics.snapshot()
         assert snapshot.samples > 0
         assert snapshot.p50_ms >= 0
+
+        before = win.frame_metrics.sample_count
+        win.enable_frame_metrics(False)
+        runner.pump_frame()
+        assert win.frame_metrics.sample_count == before
 
     def test_overlay_samples_snapshot_and_history(self, headless_runner):
         win, runner = _make_window(headless_runner)

@@ -4,9 +4,10 @@
 
 - ``PerfStats``：显式开启（``enable_perf_stats=True``）的分阶段诊断统计，
   负责日志报表与事件 / 布局 / 动画分项；关闭时零开销。
-- ``FrameMetrics``：**始终开启**的轻量帧节奏采样，只记录「每帧起始时间 +
+- ``FrameMetrics``：**按需开启**的轻量帧节奏采样，只记录「每帧起始时间 +
   本帧耗时」，固定容量环形缓冲、不写日志、不做分阶段计时，供
-  ``PerformanceOverlay`` 读取实时 FPS 与帧耗时。
+  ``PerformanceOverlay`` 读取实时 FPS 与帧耗时。默认关闭；显示性能浮层、
+  ``Window.enable_frame_metrics(True)`` 或 ``enable_perf_stats(True)`` 时才记录。
 
 唯一记录点是 ``Window`` 的每帧绘制末尾（``on_paint``），因此 FPS 反映的是
 **窗口实际提交帧的节奏**（空闲时无帧 = 0 FPS，而不是"显示器刷新率"）。
@@ -89,7 +90,7 @@ class FrameSnapshot:
 
 
 class FrameMetrics:
-    """固定容量帧节奏采样器（每个 Window 一个实例）。
+    """固定容量帧节奏采样器（每个 Window 一个实例；默认不记录，按需调用）。
 
     Args:
         capacity: 环形缓冲容量（帧数）；默认 600，60 FPS 下覆盖约 10 秒。

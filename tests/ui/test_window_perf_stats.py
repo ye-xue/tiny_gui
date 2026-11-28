@@ -76,6 +76,20 @@ class TestHeadlessPerfCollection:
 
         assert getattr(win, "perf_stats", None) is None
 
+    def test_frame_metrics_recording_follows_perf_stats(self, headless_runner):
+        win = Window(title="T", width=200, height=150, child=Text(text="hello"))
+        runner = headless_runner(win)
+
+        assert win.frame_metrics.sample_count == 0
+        win.enable_perf_stats(True)
+        runner.pump_frame()
+        assert win.frame_metrics.sample_count >= 1
+
+        win.enable_perf_stats(False)
+        before = win.frame_metrics.sample_count
+        runner.pump_frame()
+        assert win.frame_metrics.sample_count == before
+
     def test_handled_events_are_recorded(self, headless_runner):
         """被正常处理的鼠标/键盘事件也计入统计（回归：提前返回路径曾漏计）"""
         win = Window(title="T", width=300, height=200, child=Text(text="hello"))

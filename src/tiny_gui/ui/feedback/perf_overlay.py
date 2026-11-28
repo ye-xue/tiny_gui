@@ -1,6 +1,7 @@
 """PerformanceOverlay —— 窗口实时性能浮层（FPS 波动图 + 帧耗时）。
 
-数据源是 ``Window.frame_metrics``（始终开启的轻量帧节奏采样），本组件只负责：
+数据源是 ``Window.frame_metrics``（按需开启的轻量帧节奏采样；浮层显示期间
+通过 ``_perf_probe_count`` 自动开启，隐藏后关闭），本组件只负责：
 
 - 可见时驱动连续帧（``Animatable`` + 每帧 ``request_repaint``），这样测到的
   FPS 是"窗口真实能达到的帧率"，而不是浮层自身 10Hz 刷新抽样的假值；
