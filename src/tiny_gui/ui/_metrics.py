@@ -190,6 +190,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "base_indent",
         "bar_item_min_width",
         "popup_min_width",
+        "popup_max_width",
         "arrow_size",
         "divider_height",
     ),
@@ -895,6 +896,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "base_indent": 20,
                 "bar_item_min_width": 40,
                 "popup_min_width": 120,
+                # 弹层宽度上限：超过后长标签以省略号截断（桌面菜单惯例；
+                # antd 弹层随内容加宽，此处收口避免超长标签把面板拉得过宽）
+                "popup_max_width": 360,
                 "arrow_size": 12,
                 "divider_height": 9,
             }
@@ -1564,8 +1568,8 @@ def menu_metrics() -> Dict[str, int]:
     """Menu 默认：条内 / popup 内边距、图标槽、快捷键留白、缩进与几何
     （``item_height`` / ``item_pad_x`` / ``bar_pad_x`` / ``bar_gap`` / ``icon_gap`` /
     ``icon_slot`` / ``shortcut_gap`` / ``hover_inset`` / ``indent`` / ``base_indent`` /
-    ``bar_item_min_width`` / ``popup_min_width`` / ``arrow_size`` / ``divider_height``；
-    无 size 档位）。"""
+    ``bar_item_min_width`` / ``popup_min_width`` / ``popup_max_width`` /
+    ``arrow_size`` / ``divider_height``；无 size 档位）。"""
     return _table("menu", "Menu")[_MEDIUM]
 
 

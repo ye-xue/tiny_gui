@@ -1,3 +1,5 @@
+import pytest
+
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import (
     BoxConstraints,
@@ -13,12 +15,10 @@ from tiny_gui.ui import (
 from tiny_gui.ui._metrics import menu_metrics
 from tiny_gui.ui.display.icon import Icon
 from tiny_gui.ui.enums import MenuMode
-from tiny_gui.ui.navigation.menu import (
-    _AUTO_CLOSE_DELAY_MS,
-    _POPUP_GAP,
-    _WINDOW_MARGIN,
-    MenuItem,
-)
+from tiny_gui.ui.navigation._menu_items import POPUP_GAP as _POPUP_GAP
+from tiny_gui.ui.navigation._menu_items import WINDOW_MARGIN as _WINDOW_MARGIN
+from tiny_gui.ui.navigation._menu_panel import _AUTO_CLOSE_DELAY_MS
+from tiny_gui.ui.navigation.menu import _OVERFLOW_KEY, MenuItem
 
 from ..display._spy_context import SpyContext
 
@@ -504,6 +504,26 @@ class TestMenuHorizontal:
         assert m.popup_open is False
         assert m._overlay._panels == []
 
+    def test_close_popup_plays_exit_animation(self, headless_runner):
+        """关闭菜单先播退场动画：交互立即失效，动画结束后才从浮层宿主出层。"""
+        menu = self._make_menu()
+        window, runner = self._open(headless_runner, menu)
+        panel = menu._overlay.root_panel
+        px, py = panel.get_absolute_position()
+
+        menu._close_popup()
+
+        assert menu.popup_open is False
+        assert panel.is_closing is True
+        # 收起动画期间不可交互（命中路由到下层）
+        assert window.find_component_at(int(px + 5), int(py + 5)) is not panel
+
+        for _ in range(30):
+            runner.pump_frame()
+            if not window.overlay_host.contains(panel):
+                break
+        assert window.overlay_host.contains(panel) is False
+
     def test_select_leaf(self):
         selected = []
         m = self._make_menu(on_select=lambda info: selected.append(info["key"]))
@@ -574,8 +594,11 @@ class TestMenuHorizontal:
         runner.pump_frame()
 
         px, py = panel.get_absolute_position()
-        assert panel.height == 120 - 2 * _WINDOW_MARGIN
-        assert py >= _WINDOW_MARGIN
+        _mx, my = menu.get_absolute_position()
+        # 高度上限 = 菜单栏下方可用空间（不盖住菜单栏），内容溢出改为面板内滚动
+        assert panel.height == 120 - (my + menu.height) - _POPUP_GAP - _WINDOW_MARGIN
+        assert panel.can_scroll() is True
+        assert py == my + menu.height + _POPUP_GAP
         assert py + panel.height <= 120 - _WINDOW_MARGIN
         assert px + panel.width <= 400 - _WINDOW_MARGIN
 
@@ -974,3 +997,1287 @@ class TestMenuHorizontal:
         runner.press_key(27)  # Escape -> 关闭全部
         assert menu.popup_open is False
         assert menu._overlay.panels == ()
+
+
+class TestMenuLongPopupList:
+    """弹层内容超过窗口高度：面板内部滚动（antd max-height + overflow-y 语义）。"""
+
+    N = 20
+
+    def _make(self, headless_runner, *, window=(400, 300), n=None):
+        n = n or self.N
+        children = [MenuItem(key=f"item{i}", label=f"子项{i}") for i in range(n)]
+        menu = Menu(
+            items=[MenuItem(key="products", label="产品", children=children)],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=window[0], height=window[1], child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        return menu, win, runner, menu._overlay.root_panel
+
+    def test_panel_capped_below_bar_and_scrollable(self, headless_runner):
+        menu, win, _runner, panel = self._make(headless_runner)
+        item_h = menu_metrics()["item_height"]
+        _mx, my = menu.get_absolute_position()
+        _px, py = panel.get_absolute_position()
+
+        assert panel.height == win.height - (my + menu.height) - _POPUP_GAP - _WINDOW_MARGIN
+        assert panel.height < self.N * item_h
+        assert py == my + menu.height + _POPUP_GAP
+        assert py + panel.height <= win.height - _WINDOW_MARGIN
+        assert panel.can_scroll() is True
+        assert panel.content_height == self.N * item_h
+
+    def test_rows_beyond_fold_unhittable_without_scroll(self, headless_runner):
+        menu, _win, _runner, panel = self._make(headless_runner)
+        item_h = menu_metrics()["item_height"]
+        ax, ay = panel.get_absolute_position()
+        visible_rows = int(panel.height // item_h)
+        assert panel.index_at(ax + 4, ay + visible_rows * item_h - 2) == visible_rows - 1
+        assert panel.index_at(ax + 4, ay + panel.height + 2) == -1
+
+    def test_wheel_scrolls_panel_and_keeps_popup_open(self, headless_runner):
+        menu, _win, runner, panel = self._make(headless_runner)
+        px, py = panel.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 10))
+        runner.dispatch_mouse(
+            EventType.MOUSE_WHEEL, int(px + 10), int(py + 10), wheel_delta=-120
+        )
+        runner.pump_frame()
+
+        assert panel.scroll_offset == 40
+        assert menu.popup_open is True
+
+    def test_last_item_reachable_after_scroll(self, headless_runner):
+        menu, _win, runner, panel = self._make(headless_runner)
+        px, py = panel.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 10))
+        for _ in range(40):
+            runner.dispatch_mouse(
+                EventType.MOUSE_WHEEL, int(px + 10), int(py + 10), wheel_delta=-120
+            )
+        runner.pump_frame()
+        assert panel.scroll_offset == panel.max_scroll
+
+        item_h = menu_metrics()["item_height"]
+        last_y = int(py + panel.height - item_h / 2)
+        runner.click(int(px + 20), last_y)
+
+        assert menu.active_key == f"item{self.N - 1}"
+        assert menu.popup_open is False
+
+    def test_keyboard_reveals_offscreen_row(self, headless_runner):
+        menu, _win, runner, panel = self._make(headless_runner)
+        for _ in range(12):
+            runner.press_key(40)  # ArrowDown
+        runner.pump_frame()
+
+        assert panel.hovered_index == 11
+        assert panel.scroll_offset > 0
+        row_top = panel.row_top(panel.hovered_index) - panel.scroll_offset
+        assert 0 <= row_top < panel.height
+
+    def test_panel_scrollbar_indicator_drawn(self, headless_runner):
+        _menu, _win, runner, panel = self._make(headless_runner)
+        ctx = runner.pump_frame()
+        thumbs = [
+            c
+            for c in ctx.calls
+            if c["method"] == "draw_rectangle"
+            and abs(c["rect"].width - 3) < 0.01
+            and abs(c.get("radius", 0) - 1.5) < 0.01
+        ]
+        assert thumbs, "内容溢出时应绘制滚动条指示"
+        assert 0 <= thumbs[0]["rect"].y <= panel.height
+
+    def test_long_panel_uses_border_instead_of_shadow(self, headless_runner):
+        """弹层不绘制投影（降低长面板每帧填充开销），用 1px 描边区隔层级。"""
+        from tiny_gui.theme import theme_manager
+
+        menu, _win, runner, panel = self._make(headless_runner)
+        ctx = runner.pump_frame()
+
+        assert not [c for c in ctx.calls if c["method"] == "draw_shadow"]
+        # 无越过面板矩形的阴影层（x/y 为负的大矩形）
+        assert not [
+            c
+            for c in ctx.calls
+            if c["method"] == "draw_rectangle"
+            and (c["rect"].x < 0 or c["rect"].y < 0)
+            and c["rect"].width > panel.width
+            and c["rect"].height > panel.height
+        ]
+        surfaces = [
+            c
+            for c in ctx.calls
+            if c["method"] == "draw_rectangle"
+            and c["rect"].width == panel.width
+            and c["rect"].height == panel.height
+        ]
+        assert surfaces
+        surface = surfaces[0]
+        assert surface["fill"] == theme_manager.current_theme.bg_elevated
+        assert surface["border"] == theme_manager.current_theme.border_secondary
+        assert surface["border_width"] == 1
+
+
+class TestMenuSubmenuAlignment:
+    """级联子面板垂直对齐（antd rightTop / rightBottom）：长列表贴住触发项。"""
+
+    def test_long_submenu_bottom_aligned_to_row(self, headless_runner):
+        children = [MenuItem(key=f"c{i}", label=f"子项{i}") for i in range(20)]
+        root_children = [MenuItem(key=f"r{i}", label=f"行{i}") for i in range(8)]
+        root_children[5] = MenuItem(key="deep", label="深层", children=children)
+        menu = Menu(
+            items=[MenuItem(key="products", label="产品", children=root_children)],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=400, height=500, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+
+        root = menu._overlay.root_panel
+        item_h = menu_metrics()["item_height"]
+        ax, ay = root.get_absolute_position()
+        runner.move_mouse(int(ax + root.width / 2), int(ay + 5.5 * item_h))
+        runner.pump_frame()
+
+        sub = menu._overlay.deepest_panel
+        assert sub is not None and sub is not root
+        _sx, sy = sub.get_absolute_position()
+        row_bottom = ay + 6 * item_h
+        assert sy + sub.height == row_bottom
+        assert sub.can_scroll() is True
+        assert sy >= _WINDOW_MARGIN
+
+    def test_subpanel_follows_parent_panel_scroll(self, headless_runner):
+        children = [
+            MenuItem(
+                key=f"c{i}",
+                label=f"子项{i}",
+                children=[MenuItem(key=f"c{i}-1", label="子级")] if i == 15 else None,
+            )
+            for i in range(20)
+        ]
+        menu = Menu(
+            items=[MenuItem(key="products", label="产品", children=children)],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+
+        panel.scroll_by(panel.max_scroll)
+        panel.request_repaint()
+        runner.pump_frame()
+
+        item_h = menu_metrics()["item_height"]
+        ax, ay = panel.get_absolute_position()
+        local_y = panel.row_top(15) - panel.scroll_offset + item_h / 2
+        runner.move_mouse(int(ax + panel.width / 2), int(ay + local_y))
+        runner.pump_frame()
+
+        sub = menu._overlay.deepest_panel
+        assert sub is not None and sub is not panel
+        _sx, sy = sub.get_absolute_position()
+        row_abs_top = ay + panel.row_top(15) - panel.scroll_offset
+        assert sy == row_abs_top
+
+
+class TestMenuLabelEllipsis:
+    """长标签省略号（antd text-overflow: ellipsis）与快捷键列不重叠。"""
+
+    def test_popup_long_label_ellipsized_and_no_shortcut_overlap(self, headless_runner):
+        long_label = "超长菜单项标签" * 10
+        menu = Menu(
+            items=[
+                MenuItem(
+                    key="products",
+                    label="产品",
+                    children=[
+                        MenuItem(key="c1", label=long_label, shortcut="Ctrl+K"),
+                    ],
+                )
+            ],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=300, height=200, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        ctx = runner.pump_frame()
+
+        panel = menu._overlay.root_panel
+        label_calls = [
+            c for c in ctx.calls if c["method"] == "draw_text" and c["text"].endswith("…")
+        ]
+        assert label_calls, "长标签应省略"
+        label_rect = label_calls[0]["rect"]
+        assert label_rect.x >= 0
+        assert label_rect.x + label_rect.width <= panel.width
+
+        shortcut_calls = [
+            c for c in ctx.calls if c["method"] == "draw_text" and c["text"] == "Ctrl+K"
+        ]
+        assert shortcut_calls
+        shortcut_rect = shortcut_calls[0]["rect"]
+        assert label_rect.x + label_rect.width <= shortcut_rect.x
+
+    def test_inline_long_label_ellipsized(self, headless_runner):
+        long_label = "超长标签" * 20
+        menu = Menu(
+            items=[MenuItem(key="a", label="A"), MenuItem(key="long", label=long_label)],
+            mode=MenuMode.INLINE,
+        )
+        win = Window(title="T", width=200, height=300, child=menu)
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        texts = [c["text"] for c in ctx.calls if c["method"] == "draw_text"]
+        assert any(text.endswith("…") for text in texts)
+        for c in ctx.calls:
+            if c["method"] == "draw_text" and c["text"].endswith("…"):
+                assert c["rect"].x + c["rect"].width <= menu.width
+
+    def test_popup_width_capped_and_long_label_ellipsized(self, headless_runner):
+        """弹层宽度上限 popup_max_width：宽窗口下超长标签也应省略（不再无限加宽）。"""
+        long_label = "这是一个非常非常长的菜单项标签，用于演示省略号截断效果"
+        menu = Menu(
+            items=[
+                MenuItem(
+                    key="p",
+                    label="父项",
+                    children=[MenuItem(key="c", label=long_label, icon="X")],
+                )
+            ],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=800, height=400, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        ctx = runner.pump_frame()
+
+        panel = menu._overlay.root_panel
+        assert panel.width == menu_metrics()["popup_max_width"]
+        labels = [
+            c for c in ctx.calls if c["method"] == "draw_text" and c["text"].endswith("…")
+        ]
+        assert labels, "超过弹层宽度上限的长标签应省略"
+        assert labels[0]["rect"].x + labels[0]["rect"].width <= panel.width
+
+    def test_full_width_punctuation_counted_as_full_width(self):
+        """全角标点（，。！等）按整字号计宽，避免弹层宽度不足导致末尾被裁。"""
+        from tiny_gui.ui.navigation._menu_items import menu_text_width
+
+        font = 14.0
+        assert menu_text_width("，", font) == font
+        assert menu_text_width("菜单，项", font) == 4 * font
+        # 旧估算（仅 CJK 统一表意文字按全角）会低估到 3*font + 0.6*font
+        assert menu_text_width("菜单，项", font) > 3 * font + font * 0.6
+
+
+class TestMenuBarOverflow:
+    """水平菜单栏溢出折叠（antd overflowedIndicator：放不下的项收进"…"子菜单）。"""
+
+    def _make(self, headless_runner, *, width=300, n=8):
+        items = [MenuItem(key=str(i), label=f"菜单项{i}") for i in range(n)]
+        menu = Menu(items=items, mode=MenuMode.HORIZONTAL)
+        win = Window(title="T", width=width, height=200, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        return menu, win, runner
+
+    def test_narrow_bar_collapses_items_into_overflow(self, headless_runner):
+        menu, _win, _runner = self._make(headless_runner)
+        layout = menu._bar_layout_current()
+
+        assert menu._overflow_item is not None
+        assert len(layout) < 8
+        assert layout[-1][0] is menu._overflow_item
+        assert layout[-1][0].key == _OVERFLOW_KEY
+        assert all(0 <= x and x + w <= menu.width + 0.01 for _it, x, w in layout)
+        visible_keys = [it.key for it, _x, _w in layout[:-1]]
+        overflow_keys = [it.key for it in menu._overflow_item.children]
+        assert visible_keys + overflow_keys == [str(i) for i in range(8)]
+
+    def test_overflow_submenu_opens_and_selects(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        _it, x, w = menu._bar_layout_current()[-1]
+        runner.click(int(x + w / 2), int(menu.height / 2))
+        runner.pump_frame()
+
+        assert menu.popup_open is True
+        panel = menu._overlay.root_panel
+        assert [it.key for it in panel.items] == [it.key for it in menu._overflow_item.children]
+        # 内部溢出 key 不暴露给 open_keys / on_open_change
+        assert menu.open_keys == []
+
+        ax, ay = panel.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+        runner.click(int(ax + 20), int(ay + item_h / 2))
+        assert menu.active_key == "3"
+        assert menu.popup_open is False
+
+    def test_wide_bar_keeps_all_items(self, headless_runner):
+        menu, _win, _runner = self._make(headless_runner, width=800, n=3)
+        layout = menu._bar_layout_current()
+        assert [it.key for it, _x, _w in layout] == ["0", "1", "2"]
+        assert menu._overflow_item is None
+
+    def test_narrow_bar_hover_overflow_opens(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        _it, x, w = menu._bar_layout_current()[-1]
+        runner.move_mouse(int(x + w / 2), int(menu.height / 2))
+        runner.pump_frame()
+        assert menu.popup_open is True
+        assert menu._overlay.root_panel.parent_item is menu._overflow_item
+
+
+class TestMenuCollapsedPopup:
+    """inline_collapsed：子菜单改为右侧浮层（antd vertical 语义），不再内联展开。"""
+
+    def _make(self, headless_runner, *, window=(300, 300), children=None):
+        children = children or [
+            MenuItem(key="u1", label="用户列表"),
+            MenuItem(key="u2", label="角色管理"),
+        ]
+        menu = Menu(
+            items=[
+                MenuItem(key="home", label="首页", icon="H"),
+                MenuItem(key="user", label="用户管理", icon="U", children=children),
+            ],
+            mode=MenuMode.INLINE,
+            inline_collapsed=True,
+        )
+        win = Window(title="T", width=window[0], height=window[1], child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        return menu, win, runner
+
+    @staticmethod
+    def _row_center(menu) -> tuple:
+        mx, my = menu.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+        return int(mx + menu.width / 2), int(my + 1.5 * item_h)
+
+    def test_hover_opens_popup_instead_of_inline_expand(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        item_h = menu_metrics()["item_height"]
+        assert menu.height == 2 * item_h
+
+        runner.move_mouse(*self._row_center(menu))
+        runner.pump_frame()
+
+        assert menu.popup_open is True
+        assert menu._overlay.root_panel.parent_item.key == "user"
+        assert menu.open_keys == ["user"]
+        # 不再内联展开
+        assert [(it.key, depth) for it, depth in menu._flatten_visible_items()] == [
+            ("home", 0),
+            ("user", 0),
+        ]
+        assert menu.height == 2 * item_h
+        _px, py = menu._overlay.root_panel.get_absolute_position()
+        _mx, my = menu.get_absolute_position()
+        assert py == my + item_h
+
+    def test_click_toggles_popup(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        x, y = self._row_center(menu)
+
+        runner.click(x, y)
+        runner.pump_frame()
+        assert menu.popup_open is True
+
+        runner.click(x, y)
+        runner.pump_frame()
+        assert menu.popup_open is False
+        assert menu.open_keys == []
+
+    def test_select_child_from_popup(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        runner.move_mouse(*self._row_center(menu))
+        runner.pump_frame()
+
+        panel = menu._overlay.root_panel
+        ax, ay = panel.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+        runner.click(int(ax + 20), int(ay + 1.5 * item_h))
+
+        assert menu.active_key == "u2"
+        assert menu.popup_open is False
+
+    def test_collapsed_long_children_scroll(self, headless_runner):
+        children = [MenuItem(key=f"c{i}", label=f"子项{i}") for i in range(20)]
+        menu, win, runner = self._make(headless_runner, window=(300, 300), children=children)
+
+        runner.move_mouse(*self._row_center(menu))
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        assert panel.can_scroll() is True
+        assert panel.height <= win.height - 2 * _WINDOW_MARGIN
+
+        px, py = panel.get_absolute_position()
+        runner.dispatch_mouse(
+            EventType.MOUSE_WHEEL, int(px + 10), int(py + 10), wheel_delta=-120
+        )
+        runner.pump_frame()
+        assert panel.scroll_offset == 40
+        assert menu.popup_open is True
+
+
+class TestMenuItemDanger:
+    """danger 字段（显式字段 + 旧 extra 兼容）与三处渲染路径。"""
+
+    def test_explicit_danger_field(self):
+        item = MenuItem(key="delete", label="删除", danger=True)
+        assert item.danger is True
+        assert MenuItem(key="copy", label="复制").danger is False
+
+    def test_from_dict_and_command(self):
+        from tiny_gui.ui.command import Command
+
+        item = MenuItem.from_dict({"key": "d", "label": "删除", "danger": True})
+        assert item.danger is True
+        assert "danger" not in item.extra
+
+        cmd = Command(key="d", label="删除", execute=lambda: None, danger=True)
+        assert MenuItem.from_command(cmd).danger is True
+
+    def test_legacy_extra_danger_still_renders(self, headless_runner):
+        from tiny_gui.theme import theme_manager
+
+        items = [
+            MenuItem(key="a", label="普通"),
+            MenuItem(key="d", label="危险", **{"danger": True}),
+        ]
+        menu = Menu(items=items, mode=MenuMode.INLINE)
+        win = Window(title="T", width=200, height=200, child=menu)
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        colors = {
+            c["text"]: c["color"]
+            for c in ctx.calls
+            if c["method"] == "draw_text" and c["text"] in ("普通", "危险")
+        }
+        assert colors["危险"] == theme_manager.current_theme.error
+
+    def test_popup_panel_danger_color(self, headless_runner):
+        from tiny_gui.theme import theme_manager
+
+        menu = Menu(
+            items=[
+                MenuItem(
+                    key="products",
+                    label="产品",
+                    children=[MenuItem(key="delete", label="删除", danger=True)],
+                )
+            ],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        ctx = runner.pump_frame()
+        labels = [c for c in ctx.calls if c["method"] == "draw_text" and c["text"] == "删除"]
+        assert labels and labels[0]["color"] == theme_manager.current_theme.error
+
+    def test_horizontal_bar_danger_color(self, headless_runner):
+        from tiny_gui.theme import theme_manager
+
+        menu = Menu(
+            items=[MenuItem(key="d", label="删除", danger=True)],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        labels = [c for c in ctx.calls if c["method"] == "draw_text" and c["text"] == "删除"]
+        assert labels and labels[0]["color"] == theme_manager.current_theme.error
+
+
+class TestMenuDisabled:
+    """Menu 级 disabled：交互全禁用 + 禁用配色；打开中禁用会收起面板。"""
+
+    def test_click_and_hover_are_ignored(self, headless_runner):
+        selected = []
+        menu = Menu(
+            items=[MenuItem(key="a", label="A"), MenuItem(key="b", label="B")],
+            mode=MenuMode.INLINE,
+            on_select=selected.append,
+        )
+        win = Window(title="T", width=300, height=200, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu.disabled = True
+        mx, my = menu.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+
+        runner.move_mouse(int(mx + 10), int(my + item_h / 2))
+        runner.click(int(mx + 10), int(my + item_h / 2))
+        runner.pump_frame()
+
+        assert menu.active_key == ""
+        assert selected == []
+        assert menu._hovered_key is None
+
+    def test_horizontal_hover_does_not_open_popup(self, headless_runner):
+        menu = Menu(
+            items=[MenuItem(key="p", label="P", children=[MenuItem(key="c", label="C")])],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu.disabled = True
+        _it, x, w = menu._bar_layout_current()[0]
+
+        runner.move_mouse(int(x + w / 2), int(menu.height / 2))
+        runner.pump_frame()
+
+        assert menu.popup_open is False
+
+    def test_disabling_open_menu_closes_popup(self, headless_runner):
+        events = []
+        menu = Menu(
+            items=[MenuItem(key="p", label="P", children=[MenuItem(key="c", label="C")])],
+            mode=MenuMode.HORIZONTAL,
+            on_open_change=events.append,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        assert menu.popup_open is True
+
+        menu.disabled = True
+        runner.pump_frame()
+
+        assert menu.popup_open is False
+        assert menu.open_keys == []
+        assert events == [["p"], []]
+
+    def test_render_uses_disabled_color(self, headless_runner):
+        from tiny_gui.theme import theme_manager
+
+        menu = Menu(items=[MenuItem(key="a", label="A")], mode=MenuMode.INLINE)
+        win = Window(title="T", width=200, height=200, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu.disabled = True
+        ctx = runner.pump_frame()
+
+        labels = [c for c in ctx.calls if c["method"] == "draw_text" and c["text"] == "A"]
+        assert labels and labels[0]["color"] == theme_manager.current_theme.text_disabled
+
+
+class TestMenuOpenKeysHierarchy:
+    """open_keys / on_open_change 覆盖整棵已展开子菜单链（antd openKeys 语义）。"""
+
+    def _make(self, headless_runner):
+        events = []
+        menu = Menu(
+            items=[
+                MenuItem(
+                    key="products",
+                    label="产品",
+                    children=[
+                        MenuItem(key="web", label="Web"),
+                        MenuItem(
+                            key="mobile",
+                            label="移动端",
+                            children=[MenuItem(key="ios", label="iOS")],
+                        ),
+                    ],
+                )
+            ],
+            mode=MenuMode.HORIZONTAL,
+            on_open_change=events.append,
+        )
+        win = Window(title="T", width=400, height=400, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        return menu, runner, events
+
+    def test_nested_submenu_keys_are_tracked(self, headless_runner):
+        menu, runner, events = self._make(headless_runner)
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        assert menu.open_keys == ["products"]
+
+        panel = menu._overlay.root_panel
+        ax, ay = panel.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+        runner.move_mouse(int(ax + panel.width / 2), int(ay + 1.5 * item_h))
+        runner.pump_frame()
+
+        assert menu.open_keys == ["products", "mobile"]
+        assert events[-1] == ["products", "mobile"]
+
+    def test_closing_nested_submenu_removes_key(self, headless_runner):
+        menu, runner, _events = self._make(headless_runner)
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        ax, ay = panel.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+
+        runner.move_mouse(int(ax + panel.width / 2), int(ay + 1.5 * item_h))
+        runner.pump_frame()
+        assert "mobile" in menu.open_keys
+
+        runner.move_mouse(int(ax + panel.width / 2), int(ay + 0.5 * item_h))
+        runner.pump_frame()
+        assert menu.open_keys == ["products"]
+
+        menu._close_popup()
+        assert menu.open_keys == []
+
+    def test_switching_root_clears_previous_keys(self, headless_runner):
+        events = []
+        menu = Menu(
+            items=[
+                MenuItem(
+                    key="p1",
+                    label="P1",
+                    children=[
+                        MenuItem(
+                            key="p1a",
+                            label="P1A",
+                            children=[MenuItem(key="leaf", label="Leaf")],
+                        )
+                    ],
+                ),
+                MenuItem(key="p2", label="P2", children=[MenuItem(key="p2a", label="P2A")]),
+            ],
+            mode=MenuMode.HORIZONTAL,
+            on_open_change=events.append,
+        )
+        win = Window(title="T", width=400, height=400, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        ax, ay = panel.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+        runner.move_mouse(int(ax + panel.width / 2), int(ay + item_h / 2))
+        runner.pump_frame()
+        assert menu.open_keys == ["p1", "p1a"]
+
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+        assert menu.open_keys == ["p2"]
+
+
+class TestMenuKeyboardScope:
+    """键盘导航只在菜单作用域内响应（焦点在输入框时不劫持方向键）。"""
+
+    def test_focused_input_keeps_arrow_keys(self, headless_runner):
+        from tiny_gui.ui import Input
+
+        menu = Menu(
+            items=[MenuItem(key="p", label="P", children=[MenuItem(key="c", label="C")])],
+            mode=MenuMode.HORIZONTAL,
+        )
+        field = Input(placeholder="编辑")
+        win = Window(title="T", width=400, height=300, children=[Row(children=[menu, field])])
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        win.focus_manager.request_focus(field)
+
+        panel = menu._overlay.root_panel
+        runner.press_key(40)  # ArrowDown
+
+        assert panel.hovered_index == -1
+
+    def test_without_focus_arrow_keys_still_work(self, headless_runner):
+        menu = Menu(
+            items=[MenuItem(key="p", label="P", children=[MenuItem(key="c", label="C")])],
+            mode=MenuMode.HORIZONTAL,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+
+        runner.press_key(40)
+        assert panel.hovered_index == 0
+
+
+class TestMenuSelectionCallbacks:
+    """on_select / on_deselect 载荷与 antd 单选语义。"""
+
+    def test_select_info_contains_item_and_dom_event(self, headless_runner):
+        selected = []
+        menu = Menu(
+            items=[MenuItem(key="p", label="P", children=[MenuItem(key="c", label="C")])],
+            mode=MenuMode.HORIZONTAL,
+            on_select=selected.append,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        menu._open_popup(menu._items[0])
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        ax, ay = panel.get_absolute_position()
+        runner.click(int(ax + 10), int(ay + menu_metrics()["item_height"] / 2))
+
+        assert selected
+        info = selected[0]
+        assert info["item"] is menu._items[0].children[0]
+        assert info["domEvent"] is info["event"]
+        assert info["key_path"] == ["p", "c"]
+
+    def test_deselect_fires_on_already_selected_item(self):
+        selects = []
+        deselects = []
+        menu = Menu(
+            items=[MenuItem(key="a", label="A")],
+            on_select=selects.append,
+            on_deselect=deselects.append,
+        )
+        menu._select_key("a")
+        menu._select_key("a")
+
+        assert len(selects) == 1
+        assert len(deselects) == 1
+        assert deselects[0]["key"] == "a"
+        assert deselects[0]["item"] is menu._items[0]
+        assert menu.active_key == "a"
+
+
+class TestMenuSelectableMultiple:
+    """antd selectable / multiple / default* 语义。"""
+
+    def _make(self, headless_runner, **kwargs):
+        menu = Menu(
+            items=[MenuItem(key="a", label="A"), MenuItem(key="b", label="B")],
+            mode=MenuMode.INLINE,
+            **kwargs,
+        )
+        win = Window(title="T", width=200, height=200, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        return menu, runner
+
+    @staticmethod
+    def _click_row(menu, runner, row: int):
+        mx, my = menu.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+        runner.click(int(mx + 10), int(my + (row + 0.5) * item_h))
+
+    def test_selectable_false_does_not_change_selection(self, headless_runner):
+        selects = []
+        clicks = []
+        menu, runner = self._make(
+            headless_runner,
+            selectable=False,
+            on_select=selects.append,
+            on_click=clicks.append,
+        )
+        self._click_row(menu, runner, 0)
+        runner.pump_frame()
+
+        assert menu.selected_keys == []
+        assert selects == []
+        assert clicks and clicks[0]["key"] == "a"
+
+    def test_multiple_toggles_selection(self, headless_runner):
+        selects = []
+        deselects = []
+        menu, runner = self._make(
+            headless_runner,
+            multiple=True,
+            on_select=selects.append,
+            on_deselect=deselects.append,
+        )
+        self._click_row(menu, runner, 0)
+        self._click_row(menu, runner, 1)
+        runner.pump_frame()
+
+        assert menu.selected_keys == ["a", "b"]
+        assert [info["key"] for info in selects] == ["a", "b"]
+        assert selects[1]["selected_keys"] == ["a", "b"]
+
+        self._click_row(menu, runner, 0)
+        runner.pump_frame()
+        assert menu.selected_keys == ["b"]
+        assert deselects and deselects[0]["selected_keys"] == ["b"]
+
+    def test_multiple_allows_multiple_selected_keys(self):
+        menu = Menu(
+            items=[MenuItem(key="a", label="A"), MenuItem(key="b", label="B")],
+            multiple=True,
+            selected_keys=["a", "b"],
+        )
+        assert menu.selected_keys == ["a", "b"]
+        assert menu.active_key == "a"
+
+    def test_single_mode_rejects_multiple_selected_keys(self):
+        with pytest.raises(ValueError, match="multiple"):
+            Menu(
+                items=[MenuItem(key="a", label="A"), MenuItem(key="b", label="B")],
+                selected_keys=["a", "b"],
+            )
+
+    def test_default_keys_used_when_not_controlled(self):
+        menu = Menu(
+            items=[
+                MenuItem(key="p", label="P", children=[MenuItem(key="c", label="C")]),
+                MenuItem(key="x", label="X"),
+            ],
+            default_selected_keys=["c"],
+            default_open_keys=["p"],
+        )
+        assert menu.selected_keys == ["c"]
+        assert menu.open_keys == ["p"]
+        assert [it.key for it, _depth in menu._flatten_visible_items()] == ["p", "c", "x"]
+
+    def test_controlled_keys_override_defaults(self):
+        menu = Menu(
+            items=[MenuItem(key="a", label="A"), MenuItem(key="b", label="B")],
+            selected_keys=["a"],
+            default_selected_keys=["b"],
+        )
+        assert menu.selected_keys == ["a"]
+
+
+class TestMenuTriggerAction:
+    """trigger_submenu_action / submenu_open_delay / submenu_close_delay。"""
+
+    def _make(self, headless_runner, **kwargs):
+        menu = Menu(
+            items=[
+                MenuItem(key="home", label="首页"),
+                MenuItem(key="p1", label="P1", children=[MenuItem(key="c1", label="C1")]),
+                MenuItem(key="p2", label="P2", children=[MenuItem(key="c2", label="C2")]),
+            ],
+            mode=MenuMode.HORIZONTAL,
+            **kwargs,
+        )
+        win = Window(title="T", width=500, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        return menu, win, runner
+
+    @staticmethod
+    def _bar_center(menu, runner, row: int):
+        _item, x, w = menu._bar_layout_current()[row]
+        runner.move_mouse(int(x + w / 2), int(menu.height / 2))
+
+    def test_click_action_ignores_hover_and_toggles_on_click(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner, trigger_submenu_action="click")
+        self._bar_center(menu, runner, 1)
+        runner.pump_frame()
+        assert menu.popup_open is False
+
+        _item, x, w = menu._bar_layout_current()[1]
+        runner.click(int(x + w / 2), int(menu.height / 2))
+        runner.pump_frame()
+        assert menu.popup_open is True
+        assert menu._overlay.root_panel.parent_item.key == "p1"
+
+        runner.click(int(x + w / 2), int(menu.height / 2))
+        runner.pump_frame()
+        assert menu.popup_open is False
+
+    def test_click_action_hover_does_not_switch_parent(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner, trigger_submenu_action="click")
+        _item, x, w = menu._bar_layout_current()[1]
+        runner.click(int(x + w / 2), int(menu.height / 2))
+        runner.pump_frame()
+
+        self._bar_center(menu, runner, 2)
+        runner.pump_frame()
+        assert menu._overlay.root_panel.parent_item.key == "p1"
+
+        _item2, x2, w2 = menu._bar_layout_current()[2]
+        runner.click(int(x2 + w2 / 2), int(menu.height / 2))
+        runner.pump_frame()
+        assert menu._overlay.root_panel.parent_item.key == "p2"
+
+    def test_open_delay_schedules_timer(self, headless_runner, monkeypatch):
+        scheduled = {}
+        menu, win, runner = self._make(headless_runner, submenu_open_delay=0.12)
+        monkeypatch.setattr(
+            win.timer_manager,
+            "set_timer",
+            lambda cb, interval_ms, priority=None: scheduled.update(
+                callback=cb, interval=interval_ms
+            )
+            or 77,
+        )
+        self._bar_center(menu, runner, 1)
+        runner.pump_frame()
+
+        assert menu.popup_open is False
+        assert scheduled["interval"] == 120
+        assert menu._overlay is None or menu._overlay.root_panel is None
+
+        scheduled["callback"]()
+        runner.pump_frame()
+        assert menu.popup_open is True
+
+    def test_open_delay_cancelled_when_leaving(self, headless_runner, monkeypatch):
+        killed = []
+        menu, win, runner = self._make(headless_runner, submenu_open_delay=0.12)
+        monkeypatch.setattr(
+            win.timer_manager, "set_timer", lambda cb, interval_ms, priority=None: 88
+        )
+        monkeypatch.setattr(win.timer_manager, "kill_timer", killed.append)
+        self._bar_center(menu, runner, 1)
+        runner.pump_frame()
+        assert menu._pending_open_timer_id == 88
+
+        self._bar_center(menu, runner, 0)  # 移到叶子项
+        runner.pump_frame()
+        assert killed == [88]
+        assert menu._pending_open_timer_id is None
+        assert menu.popup_open is False
+
+    def test_close_delay_uses_configured_interval(self, headless_runner, monkeypatch):
+        menu, win, runner = self._make(headless_runner, submenu_close_delay=0.06)
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        px, py = panel.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 10))
+
+        scheduled = {}
+        monkeypatch.setattr(
+            win.timer_manager,
+            "set_timer",
+            lambda cb, interval_ms, priority=None: scheduled.update(
+                callback=cb, interval=interval_ms
+            )
+            or 99,
+        )
+        runner.move_mouse(450, 250)  # 移出菜单栏与面板
+        assert scheduled["interval"] == 60
+
+    def test_zero_close_delay_closes_immediately(self, headless_runner, monkeypatch):
+        menu, win, runner = self._make(headless_runner, submenu_close_delay=0.0)
+        menu._open_popup(menu._items[1])
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        px, py = panel.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 10))
+
+        calls = []
+        monkeypatch.setattr(
+            win.timer_manager,
+            "set_timer",
+            lambda cb, interval_ms, priority=None: calls.append(interval_ms) or 99,
+        )
+        runner.move_mouse(450, 250)
+        assert calls == []
+        assert menu.popup_open is False
+
+
+class TestMenuCallbacksAndIndent:
+    """on_click / on_title_click / inline_indent。"""
+
+    def test_on_click_fires_for_leaf(self, headless_runner):
+        clicks = []
+        menu = Menu(
+            items=[MenuItem(key="a", label="A")],
+            mode=MenuMode.INLINE,
+            on_click=clicks.append,
+        )
+        win = Window(title="T", width=200, height=200, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        mx, my = menu.get_absolute_position()
+
+        runner.click(int(mx + 10), int(my + menu_metrics()["item_height"] / 2))
+        runner.pump_frame()
+
+        assert len(clicks) == 1
+        assert isinstance(clicks[0], dict)
+        assert clicks[0]["key"] == "a"
+        assert clicks[0]["item"] is menu._items[0]
+        assert clicks[0]["domEvent"] is clicks[0]["event"]
+
+    def test_on_title_click_fires_for_parent(self, headless_runner):
+        title_clicks = []
+        menu = Menu(
+            items=[MenuItem(key="p", label="P", children=[MenuItem(key="c", label="C")])],
+            mode=MenuMode.INLINE,
+            on_title_click=title_clicks.append,
+        )
+        win = Window(title="T", width=200, height=200, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        mx, my = menu.get_absolute_position()
+
+        runner.click(int(mx + 10), int(my + menu_metrics()["item_height"] / 2))
+        runner.pump_frame()
+
+        assert title_clicks and title_clicks[0]["key"] == "p"
+        assert menu.open_keys == ["p"]
+
+    def test_inline_indent_overrides_per_level_indent(self, headless_runner):
+        def child_label_x(menu, runner):
+            ctx = runner.pump_frame()
+            calls = [
+                c
+                for c in ctx.calls
+                if c["method"] == "draw_text" and c["text"] == "子项"
+            ]
+            assert calls
+            return calls[0]["rect"].x
+
+        default_menu = Menu(
+            items=[
+                MenuItem(key="p", label="父项", children=[MenuItem(key="c", label="子项")])
+            ],
+            mode=MenuMode.INLINE,
+            open_keys=["p"],
+        )
+        default_win = Window(title="T", width=240, height=200, child=default_menu)
+        default_runner = headless_runner(default_win)
+        default_x = child_label_x(default_menu, default_runner)
+
+        custom_menu = Menu(
+            items=[
+                MenuItem(key="p", label="父项", children=[MenuItem(key="c", label="子项")])
+            ],
+            mode=MenuMode.INLINE,
+            open_keys=["p"],
+            inline_indent=40,
+        )
+        custom_win = Window(title="T", width=240, height=200, child=custom_menu)
+        custom_runner = headless_runner(custom_win)
+        custom_x = child_label_x(custom_menu, custom_runner)
+
+        assert custom_x - default_x == 40 - menu_metrics()["indent"]
+
+
+class TestMenuVerticalMode:
+    """vertical 模式：纵向列表 + 子菜单右侧浮层（antd vertical 默认模式）。"""
+
+    def _make(self, headless_runner, **kwargs):
+        children = [MenuItem(key=f"c{i}", label=f"子项{i}") for i in range(20)]
+        menu = Menu(
+            items=[
+                MenuItem(key="home", label="首页", icon="H"),
+                MenuItem(key="p", label="父项", icon="P", children=children),
+            ],
+            mode=MenuMode.VERTICAL,
+            **kwargs,
+        )
+        win = Window(title="T", width=400, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        return menu, win, runner
+
+    @staticmethod
+    def _row_center(menu) -> tuple:
+        mx, my = menu.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+        return int(mx + 20), int(my + 1.5 * item_h)
+
+    def test_vertical_lists_top_level_and_opens_right_popup(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        item_h = menu_metrics()["item_height"]
+        assert menu.width == 240
+        assert menu.height == 2 * item_h
+        assert [(it.key, depth) for it, depth in menu._flatten_visible_items()] == [
+            ("home", 0),
+            ("p", 0),
+        ]
+
+        runner.move_mouse(*self._row_center(menu))
+        runner.pump_frame()
+
+        assert menu.popup_open is True
+        panel = menu._overlay.root_panel
+        assert panel.parent_item.key == "p"
+        px, _py = panel.get_absolute_position()
+        mx, my = menu.get_absolute_position()
+        assert px == mx + menu.width + _POPUP_GAP
+        _px2, py = panel.get_absolute_position()
+        assert py == my + item_h  # 与触发行顶对齐（rightTop）
+        assert panel.can_scroll() is True
+        assert menu.open_keys == ["p"]
+
+    def test_vertical_select_leaf_closes_popup(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        runner.move_mouse(*self._row_center(menu))
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        ax, ay = panel.get_absolute_position()
+        item_h = menu_metrics()["item_height"]
+
+        runner.click(int(ax + 10), int(ay + item_h / 2))
+        runner.pump_frame()
+
+        assert menu.active_key == "c0"
+        assert menu.popup_open is False
+
+    def test_vertical_click_trigger(self, headless_runner):
+        menu, _win, runner = self._make(
+            headless_runner, trigger_submenu_action="click"
+        )
+        runner.move_mouse(*self._row_center(menu))
+        runner.pump_frame()
+        assert menu.popup_open is False
+
+        runner.click(*self._row_center(menu))
+        runner.pump_frame()
+        assert menu.popup_open is True
+        assert menu._overlay.root_panel.parent_item.key == "p"
+
+    def test_vertical_follows_large_child_list(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        runner.move_mouse(*self._row_center(menu))
+        runner.pump_frame()
+        panel = menu._overlay.root_panel
+        assert panel.content_height == 20 * menu_metrics()["item_height"]
+        assert panel.height < panel.content_height
+
+        px, py = panel.get_absolute_position()
+        runner.dispatch_mouse(
+            EventType.MOUSE_WHEEL, int(px + 10), int(py + 10), wheel_delta=-120
+        )
+        runner.pump_frame()
+        assert panel.scroll_offset == 40
+        assert menu.popup_open is True
+
+
+class TestMenuInlineMotion:
+    """inline 展开/收起动画（antd motion-collapse：高度裁剪 + 透明度）。"""
+
+    def _make(self, headless_runner):
+        menu = Menu(
+            items=[
+                MenuItem(key="home", label="首页"),
+                MenuItem(
+                    key="p",
+                    label="父项",
+                    children=[
+                        MenuItem(key="c1", label="子1"),
+                        MenuItem(key="c2", label="子2"),
+                    ],
+                ),
+            ],
+            mode=MenuMode.INLINE,
+        )
+        win = Window(title="T", width=300, height=300, child=menu)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        return menu, win, runner
+
+    @staticmethod
+    def _advance(runner, frames=8, sleep=0.08):
+        import time
+
+        for _ in range(frames):
+            time.sleep(sleep)
+            runner.pump_frame()
+
+    def test_open_animates_height_and_rows_visible_immediately(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        item_h = menu_metrics()["item_height"]
+        base_h = 2 * item_h
+        assert menu.height == base_h
+
+        menu._toggle_open_key("p")
+        # open_keys 立即更新、子行立即进入可见行（动画从高度 0 开始）
+        assert menu.open_keys == ["p"]
+        assert [it.key for it, _d in menu._flatten_visible_items()] == ["home", "p", "c1", "c2"]
+        assert "p" in menu._inline_motions
+        assert menu._inline_progress("p") < 1.0
+
+        self._advance(runner)
+        assert menu._inline_motions == {}
+        assert menu.height == base_h + 2 * item_h
+
+    def test_close_keeps_rows_during_motion_then_removes(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        item_h = menu_metrics()["item_height"]
+        base_h = 2 * item_h
+
+        menu._toggle_open_key("p")
+        self._advance(runner)
+        assert menu.height == base_h + 2 * item_h
+
+        menu._toggle_open_key("p")
+        # 收起动画期间子行仍可见（由 closing 集合维持），open_keys 已移除
+        assert menu.open_keys == []
+        assert "p" in menu._inline_closing
+        assert [it.key for it, _d in menu._flatten_visible_items()][-2:] == ["c1", "c2"]
+
+        self._advance(runner)
+        assert menu._inline_motions == {}
+        assert menu._inline_closing == set()
+        assert menu.height == base_h
+        assert [it.key for it, _d in menu._flatten_visible_items()] == ["home", "p"]
+
+    def test_motion_block_clips_and_fades(self, headless_runner):
+        import types
+
+        menu, _win, runner = self._make(headless_runner)
+        item_h = menu_metrics()["item_height"]
+        menu._toggle_open_key("p")
+        # 用固定进度替换真实 tween，断言绘制期裁剪 + 透明度
+        fake = types.SimpleNamespace(value=0.5)
+        ctrl, _tween, listener = menu._inline_motions["p"]
+        menu._inline_motions["p"] = (ctrl, fake, listener)  # type: ignore[assignment]
+        menu.request_layout()
+        ctx = runner.pump_frame()
+
+        clip_calls = [c for c in ctx.calls if c["method"] == "clip_rect"]
+        opacity_calls = [c for c in ctx.calls if c["method"] == "set_opacity"]
+        assert clip_calls and opacity_calls
+        assert opacity_calls[-1]["opacity"] == 0.5
+        assert clip_calls[-1]["h"] == 2 * item_h * 0.5
+
+        menu._cancel_inline_motions()
+
+    def test_programmatic_open_keys_snaps_without_motion(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        item_h = menu_metrics()["item_height"]
+        menu.open_keys = ["p"]
+        runner.pump_frame()
+
+        assert menu._inline_motions == {}
+        assert menu.height == 2 * item_h + 2 * item_h
+
+    def test_reverse_mid_flight(self, headless_runner):
+        menu, _win, runner = self._make(headless_runner)
+        menu._toggle_open_key("p")
+        assert "p" in menu._inline_motions
+        menu._toggle_open_key("p")  # 展开中立刻收起 → 反向
+        assert "p" in menu._inline_closing
+        assert menu.open_keys == []
+        self._advance(runner)
+        assert menu._inline_motions == {}
+        assert menu._inline_closing == set()
+
+    def test_unmount_cancels_motion(self, headless_runner):
+        menu, win, runner = self._make(headless_runner)
+        menu._toggle_open_key("p")
+        assert "p" in menu._inline_motions
+
+        win.remove_child(menu)
+
+        assert menu._inline_motions == {}
+        assert menu._inline_closing == set()

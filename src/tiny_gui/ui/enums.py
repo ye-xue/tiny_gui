@@ -610,14 +610,26 @@ class PerfOverlayCorner(Enum):
 
 
 class MenuMode(Enum):
-    """菜单模式（仅保留已实现的行为）
+    """菜单模式。
 
-    ``HORIZONTAL``：水平菜单；``INLINE``：纵向内联展开。旧 ``vertical`` 平铺
-    列表在 0.11 迁移为 ``inline`` + ``open_keys=[]``。
+    - ``HORIZONTAL``：水平菜单（子菜单浮层）；
+    - ``VERTICAL``：纵向菜单（子菜单右侧浮层，antd vertical 默认模式）；
+    - ``INLINE``：纵向内联展开（antd inline；``inline_collapsed`` 时子菜单改浮层）。
+
+    0.11 曾把 vertical 迁移为 inline + open_keys=[]；当前版本按 antd 语义重新提供
+    ``VERTICAL``（子菜单浮层、不内联撑高菜单）。
     """
 
     HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
     INLINE = "inline"
+
+
+class MenuTriggerAction(Enum):
+    """子菜单浮层打开方式（antd Menu triggerSubMenuAction）。"""
+
+    HOVER = "hover"
+    CLICK = "click"
 
 
 # ==================== 级联选择展开方式枚举 ====================

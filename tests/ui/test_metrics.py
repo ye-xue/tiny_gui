@@ -91,6 +91,7 @@ MENU_EXTRA = {
     "base_indent": 20,
     "bar_item_min_width": 40,
     "popup_min_width": 120,
+    "popup_max_width": 360,
     "arrow_size": 12,
     "divider_height": 9,
 }

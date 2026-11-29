@@ -2,7 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 Menu 菜单组件完整功能演示
-展示内联/水平模式、多级嵌套、图标、隐藏图标(show_icon=False)、Menu嵌套Menu等效果
+展示内联/水平模式、多级嵌套、图标、隐藏图标(show_icon=False)、长子项列表滚动、
+水平栏 "…" 溢出折叠、收起模式浮层子菜单、danger/disabled/shortcut、
+多选与点击触发等效果
 """
 
 from tiny_gui.ui import Column, ListView, Menu, MenuItem, SizedBox, Text, Window
@@ -143,7 +145,7 @@ def create_demo_window():
                                 icon="📦",
                                 key="otis_packing_finished",
                                 children=[
-                                    MI(label="扫描", icon="�", key="scan"),
+                                    MI(label="扫描", icon="📷", key="scan"),
                                     MI(label="明细", icon="📄", key="detail"),
                                 ],
                             ),
@@ -208,7 +210,7 @@ def create_demo_window():
                     },
                 ],
                 mode=MenuMode.INLINE,
-                on_select=lambda key: print(f"选中: {key}"),
+                on_select=lambda info: print(f"选中: {info['key']}"),
             ),
             SizedBox(height=30),
             Text(text="8  纯文字菜单（隐藏图标）", font_size=18, strong=True),
@@ -242,12 +244,12 @@ def create_demo_window():
                 ],
                 mode=MenuMode.INLINE,
                 show_icon=False,
-                on_select=lambda key: print(f"选中: {key}"),
+                on_select=lambda info: print(f"选中: {info['key']}"),
             ),
             SizedBox(height=30),
             Text(text="9  收起的内联菜单（inline_collapsed）", font_size=18, strong=True),
             SizedBox(height=10),
-            Text(text="inline_collapsed=True 收起为图标栏，collapsed_width 控制收起后的宽度", color="info", font_size=12),
+            Text(text="inline_collapsed=True 收起为图标栏；子菜单改为右侧浮层（hover/点击展开）", color="info", font_size=12),
             SizedBox(height=15),
             Menu(
                 items=[
@@ -264,6 +266,112 @@ def create_demo_window():
                 inline_collapsed=True,
             ),
             SizedBox(height=30),
+            Text(text="10  长子项列表（浮层内滚动）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="子菜单项超过窗口高度时，面板限高并在内部滚动（滚轮滚动面板，不关闭菜单）", color="info", font_size=12),
+            SizedBox(height=15),
+            Menu(
+                items=[
+                    MI(
+                        label="长列表菜单",
+                        icon="📜",
+                        key="long_list_menu",
+                        children=[
+                            MI(label=f"列表项 {i + 1}", icon="📄", key=f"long_item_{i}")
+                            for i in range(20)
+                        ],
+                    ),
+                    MI(label="其他", icon="📌", key="long_other"),
+                ],
+                mode=MenuMode.HORIZONTAL,
+                on_select=lambda info: print(f"[long] 选中: {info['key']}"),
+            ),
+            SizedBox(height=30),
+            Text(text="11  水平栏溢出折叠（\"…\" 子菜单）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="容器宽度不足时，放不下的顶级项收进 \"…\" 合成子菜单（overflowed_indicator 可改）", color="info", font_size=12),
+            SizedBox(height=15),
+            SizedBox(
+                width=320,
+                child=Menu(
+                    items=[
+                        MI(label=f"菜单项{i + 1}", key=f"overflow_item_{i}")
+                        for i in range(8)
+                    ],
+                    mode=MenuMode.HORIZONTAL,
+                    overflowed_indicator="更多",
+                    on_select=lambda info: print(f"[overflow] 选中: {info['key']}"),
+                ),
+            ),
+            SizedBox(height=30),
+            Text(text="12  danger / disabled / shortcut / 多选", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="danger 项使用 error 色（含弹层）；MenuItem(shortcut=...) 右对齐快捷键；multiple=True 多选", color="info", font_size=12),
+            SizedBox(height=15),
+            Menu(
+                items=[
+                    MenuItem("copy_v2", "复制", shortcut="Ctrl+C"),
+                    MenuItem("paste_v2", "粘贴", shortcut="Ctrl+V", disabled=True),
+                    MenuItem("delete_v2", "删除", danger=True, shortcut="Del"),
+                    MenuItem("ban_v2", "禁用此项", disabled=True),
+                ],
+                mode=MenuMode.INLINE,
+                multiple=True,
+                selected_keys=["copy_v2"],
+                on_select=lambda info: print(f"[multiple] 选中: {info['selected_keys']}"),
+                on_deselect=lambda info: print(f"[multiple] 取消: {info['selected_keys']}"),
+            ),
+            SizedBox(height=30),
+            Text(text="13  点击触发 / 延迟 / 长标签省略", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(
+                text="trigger_submenu_action=click 时 hover 不打开；submenu_open_delay/submenu_close_delay 秒；长标签超过弹层宽度上限（popup_max_width）自动省略",
+                color="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Menu(
+                items=[
+                    MI(
+                        label="点击展开的子菜单",
+                        icon="🖱",
+                        key="click_menu",
+                        children=[
+                            MI(label="这是一个非常非常长的菜单项标签，用于演示省略号截断效果", icon="📝", key="click_long"),
+                            MI(label="普通项", key="click_normal"),
+                        ],
+                    )
+                ],
+                mode=MenuMode.HORIZONTAL,
+                trigger_submenu_action="click",
+                submenu_open_delay=0.1,
+                submenu_close_delay=0.2,
+                overflowed_indicator="…",
+            ),
+            SizedBox(height=30),
+            Text(text="14  纵向菜单（vertical，子菜单右侧浮层）", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="mode=vertical 子菜单不内联撑高，hover/点击在右侧浮层展开（antd 默认模式）", color="info", font_size=12),
+            SizedBox(height=15),
+            Menu(
+                items=[
+                    MI(label="仪表盘", icon="📊", key="vertical_dashboard"),
+                    MI(
+                        label="订单管理",
+                        icon="📦",
+                        key="vertical_orders",
+                        children=[
+                            MI(label="订单列表", key="vertical_order_list"),
+                            MI(label="订单统计", key="vertical_order_stats"),
+                        ],
+                    ),
+                    MI(label="系统设置", icon="⚙", key="vertical_settings"),
+                ],
+                mode=MenuMode.VERTICAL,
+                on_select=lambda info: print(f"[vertical] 选中: {info['key']}"),
+                on_open_change=lambda keys: print(f"[vertical] open: {keys}"),
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -271,7 +379,7 @@ def create_demo_window():
     window = Window(
         title="Menu 菜单组件完整演示",
         width=800,
-        height=1500,
+        height=2700,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -293,7 +401,12 @@ if __name__ == "__main__":
     print("  6. Menu 嵌套 Menu（带禁用和分割线）")
     print("  7. 字典数据入口 - data=（经 MenuItem.from_list 转换）")
     print("  8. 纯文字菜单（show_icon=False 隐藏图标）")
-    print("  9. 收起的内联菜单（inline_collapsed=True）")
+    print("  9. 收起的内联菜单（inline_collapsed=True，子菜单浮层）")
+    print("  10. 长子项列表（浮层内滚动）")
+    print("  11. 水平栏溢出折叠（\"…\" 子菜单 / overflowed_indicator）")
+    print("  12. danger / disabled / shortcut / 多选")
+    print("  13. 点击触发 / 延迟 / 长标签省略")
+    print("  14. 纵向菜单（vertical，子菜单右侧浮层）")
     print()
     print("=" * 70)
     print()

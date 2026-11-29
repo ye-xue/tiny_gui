@@ -10,21 +10,74 @@ from typing import TYPE_CHECKING, Callable, List, Optional, Protocol, Tuple
 from ...core import Font, Rect
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import EventType
-from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
 from .._metrics import menu_metrics
 from ..core import BoxConstraints, Component
+from ..layouts._wheel import resolve_wheel_deltas
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
-from ._menu_items import POPUP_GAP, WINDOW_MARGIN, MenuItem, is_divider_item, render_menu_icon
+from ._menu_items import (
+    POPUP_GAP,
+    WINDOW_MARGIN,
+    MenuItem,
+    ellipsize_text,
+    is_danger_item,
+    is_divider_item,
+    menu_text_width,
+    render_menu_icon,
+)
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     pass
 
 _AUTO_CLOSE_DELAY_MS = 250
+
+#: 滚轮每档（120）对应的面板滚动距离（逻辑像素），与 ListView 一致
+_WHEEL_STEP = 40
+
+#: 滚动条最小拇指高度（逻辑像素）
+_SCROLLBAR_MIN_THUMB = 24
+#: 滚动条宽度（逻辑像素）
+_SCROLLBAR_WIDTH = 3
+
+
+def menu_panel_content_height(host: "MenuPanelHost", items: List[MenuItem]) -> float:
+    """菜单项列表的完整内容高度（未按可用高度裁剪）。"""
+    divider_h = float(menu_metrics()["divider_height"])
+    item_h = host.menu_item_height()
+    return sum(divider_h if is_divider_item(item) else item_h for item in items)
+
+
+def vertical_fit(
+    row_abs_top: float,
+    row_h: float,
+    pref_h: float,
+    win_h: float,
+    margin: float,
+) -> Tuple[float, str]:
+    """计算贴行弹层的垂直高度上限与对齐方式（antd rightTop / rightBottom）。
+
+    Args:
+        row_abs_top: 触发行顶部的窗口坐标。
+        row_h: 触发行高度。
+        pref_h: 弹层内容完整高度。
+        win_h: 窗口客户区高度。
+        margin: 与窗口边缘的最小距离。
+
+    Returns:
+        ``(高度上限, 对齐方式)``：``"start"`` = 弹层顶边对齐行顶（rightTop）；
+        ``"end"`` = 弹层底边对齐行底（rightBottom）。高度上限取行上下两侧
+        可用空间的较大值，保证弹层贴在行上且不超出窗口。
+    """
+    below = max(0.0, win_h - margin - row_abs_top)
+    above = max(0.0, row_abs_top + row_h - margin)
+    cap = max(below, above)
+    panel_h = min(pref_h, cap)
+    align = "start" if panel_h <= below else "end"
+    return cap, align
 
 
 class MenuPanelHost(Protocol):
@@ -64,6 +117,12 @@ class MenuPanelHost(Protocol):
 
     def menu_panel_owner(self) -> Component: ...
 
+    def menu_on_subpanel_open(self, panel: "MenuPanel") -> None: ...
+
+    def menu_on_subpanel_close(self, panel: "MenuPanel") -> None: ...
+
+    def menu_close_delay_ms(self) -> int: ...
+
     def get_root_window(self): ...
 
 
@@ -86,6 +145,8 @@ class MenuPanel(OverlayComponent):
         level: int,
         placement: OverlayPlacement,
         dismiss_on_outside_click: bool = False,
+        max_height: Optional[float] = None,
+        max_height_provider: Optional[Callable[[], Optional[float]]] = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -96,6 +157,11 @@ class MenuPanel(OverlayComponent):
         self.hovered_index = -1
         self.overlay_placement = placement
         self.overlay_dismiss_on_outside_click = dismiss_on_outside_click
+        # 内容超过可用高度时面板内部滚动（antd 弹层 max-height + overflow-y）
+        self._max_height = max_height
+        # 动态上限（窗口 resize / 锚点移动后每次布局重算；优先于静态值）
+        self._max_height_provider = max_height_provider
+        self.scroll_offset = 0.0
         # 由 adopt(show=True) 的可见性切换驱动显示（与 ContextMenu 一致）
         self._visible = False
 
@@ -202,15 +268,92 @@ class MenuPanel(OverlayComponent):
         """第 index 行的顶部 y（行高逐行累加，分割线行更矮）。"""
         return sum(self._row_height(it) for it in self.items[:index])
 
+    @property
+    def max_height(self) -> Optional[float]:
+        """面板高度上限（None = 完全由布局约束决定）。"""
+        return self._max_height
+
+    @max_height.setter
+    def max_height(self, value: Optional[float]):
+        new_value = None if value is None else max(0.0, float(value))
+        if self._max_height == new_value:
+            return
+        self._max_height = new_value
+        self._clamp_scroll()
+        self.request_layout()
+
+    def _effective_max_height(self) -> Optional[float]:
+        """本次布局实际生效的高度上限（动态 provider 优先）。"""
+        provider = self._max_height_provider
+        if provider is not None:
+            try:
+                value = provider()
+            except (RuntimeError, ValueError):  # 窗口销毁等瞬态：回退静态值
+                value = self._max_height
+            return None if value is None else max(0.0, float(value))
+        return self._max_height
+
+    @property
+    def content_height(self) -> float:
+        """全部行的总高度（未按面板高度裁剪）。"""
+        return sum(self._row_height(it) for it in self.items)
+
+    @property
+    def max_scroll(self) -> float:
+        return max(0.0, self.content_height - self.height)
+
+    def can_scroll(self) -> bool:
+        """内容高度超过面板高度时可在面板内滚动。"""
+        return self.max_scroll > 0.5
+
+    def _clamp_scroll(self) -> None:
+        self.scroll_offset = min(max(0.0, self.scroll_offset), self.max_scroll)
+
+    def scroll_by(self, delta: float) -> bool:
+        """按逻辑像素滚动面板内容；返回是否发生变化。"""
+        old = self.scroll_offset
+        self.scroll_offset = min(max(0.0, old + delta), self.max_scroll)
+        if self.scroll_offset != old:
+            self.request_repaint()
+            return True
+        return False
+
+    def ensure_visible(self, index: int) -> bool:
+        """把第 index 行滚动到可视区内（键盘导航 / 级联定位用）。"""
+        if index < 0 or index >= len(self.items):
+            return False
+        top = self.row_top(index)
+        bottom = top + self._row_height(self.items[index])
+        target = self.scroll_offset
+        if top < target:
+            target = top
+        elif bottom > target + self.height:
+            target = bottom - self.height
+        target = min(max(0.0, target), self.max_scroll)
+        if target == self.scroll_offset:
+            return False
+        self.scroll_offset = target
+        self.request_repaint()
+        return True
+
     def get_preferred_size(self) -> Tuple[float, float]:
         return (
             self._host.menu_panel_width(self.items),
-            sum(self._row_height(it) for it in self.items),
+            self.content_height,
         )
+
+    def _height_limit(self, constraints: BoxConstraints) -> float:
+        limit = constraints.max_height
+        effective = self._effective_max_height()
+        if effective is not None:
+            limit = min(limit, effective)
+        return max(0.0, limit)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
-        self.width, self.height = constraints.constrain(pref_w, pref_h)
+        limit_h = self._height_limit(constraints)
+        self.width, self.height = constraints.constrain(pref_w, min(pref_h, limit_h))
+        self._clamp_scroll()
         return (self.width, self.height)
 
     def contains(self, mx: float, my: float) -> bool:
@@ -219,13 +362,16 @@ class MenuPanel(OverlayComponent):
         return ax <= mx < ax + self.width and ay <= my < ay + self.height
 
     def _row_at(self, ly: float) -> int:
-        """局部 y 命中的行下标（含分割线行），未命中返回 -1。"""
+        """局部 y 命中的行下标（含分割线行，考虑滚动偏移），未命中返回 -1。"""
         if ly < 0 or ly > self.height:
+            return -1
+        content_y = ly + self.scroll_offset
+        if content_y < 0 or content_y > self.content_height:
             return -1
         top = 0.0
         for i, item in enumerate(self.items):
             bottom = top + self._row_height(item)
-            if top <= ly < bottom:
+            if top <= content_y < bottom:
                 return i
             top = bottom
         return -1
@@ -303,6 +449,21 @@ class MenuPanel(OverlayComponent):
     def _handle_mouse_wheel(self, event):
         if not self._host.menu_is_open():
             return
+        # 内容超出面板高度时，滚轮在面板内滚动（antd 弹层 overflow-y:auto 语义），
+        # 滚动消费事件、不关闭菜单；不可滚动时才沿用"滚轮关闭"行为。
+        if self.can_scroll():
+            mouse = getattr(event, "mouse", None)
+            vertical_delta, _horizontal = resolve_wheel_deltas(mouse if mouse is not None else object())
+            delta = int(vertical_delta / 120 * _WHEEL_STEP)
+            if delta:
+                # 到达滚动边界仍消费本次滚轮（不理解为"关闭菜单"）
+                self.scroll_by(-delta)
+                # 滚动后行位置变化：截断更深的级联面板，避免子面板与 hover 行脱节
+                controller = self._host.menu_controller()
+                if controller is not None:
+                    controller.sync_subpanels(self, None)
+                event.stop_propagation()
+                return
         self._host.menu_close_panels()
         event.stop_propagation()
 
@@ -312,14 +473,13 @@ class MenuPanel(OverlayComponent):
     # ==================== 渲染 ====================
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：boxShadowSecondary 向四周溢出（分层渲染脏区归因用）。"""
-        t = theme_manager.current_theme
-        pad = float(t.shadow_secondary_blur) + abs(float(t.shadow_secondary_offset_y))
-        return (-pad, -pad, self.width + pad * 2, self.height + pad * 2)
+        """绘制边界：1px 描边中线在布局矩形外溢出 0.5px（留 1px 余量）。"""
+        return (-1.0, -1.0, self.width + 2.0, self.height + 2.0)
 
     def render(self, context: IGraphicsContext):
         host = self._host
-        if not host.menu_is_open():
+        # 关闭中（退场动画帧）仍继续绘制淡出 / 缩放；其余不可见状态直接跳过
+        if not host.menu_is_open() and not self._closing:
             return
         progress = self._anim_tween.value
         faded = progress < 1.0
@@ -355,17 +515,14 @@ class MenuPanel(OverlayComponent):
         hover_inset = float(metrics["hover_inset"])
         arrow_size = float(metrics["arrow_size"])
 
-        # antd 语义：弹层 = colorBgElevated + boxShadowSecondary，无边框
-        context.draw_shadow(
-            Rect(0, 0, self.width, self.height),
-            t.shadow_secondary_color,
-            0,
-            t.shadow_secondary_offset_y,
-            t.shadow_secondary_blur,
-        )
+        # 弹层表面 = colorBgElevated + 1px 描边（与 Dropdown 弹层一致）。
+        # 不画投影：阴影在 CPU/D2D 上是多趟大矩形填充，长列表弹层每帧开销明显；
+        # 1px 描边足以区分层级，且脏区/剔除边界保持为面板矩形。
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
             fill_color=t.bg_elevated,
+            border_color=t.border_secondary,
+            border_width=1,
             radius=panel_radius,
         )
 
@@ -373,132 +530,185 @@ class MenuPanel(OverlayComponent):
             show_icon and any(it.icon for it in self.items)
         )
 
-        row_y = 0.0
-        for i, item in enumerate(self.items):
-            if row_y >= self.height:
-                break
-            row_h = self._row_height(item)
+        # 内容区裁剪到面板矩形（滚动后行不得画到面板背景之外）
+        context.save_clip()
+        context.clip_rect(0, 0, self.width, self.height)
+        try:
+            row_y = -self.scroll_offset
+            for i, item in enumerate(self.items):
+                if row_y >= self.height:
+                    break
+                row_h = self._row_height(item)
+                if row_y + row_h <= 0:
+                    row_y += row_h
+                    continue
 
-            # 独立分割项（空标签 + divided）：整行就是一根线
-            if is_divider_item(item):
-                context.draw_rectangle(
-                    Rect(
-                        2 * hover_inset,
-                        row_y + (row_h - 1) / 2,
-                        self.width - 4 * hover_inset,
-                        1,
-                    ),
-                    fill_color=t.border_secondary,
-                )
-                row_y += row_h
-                continue
-
-            is_active = item.key == active_key
-            is_hovered = i == self.hovered_index and not item.disabled
-
-            # 分割线（divided 项顶部，首行不画）
-            if item.divided and i > 0:
-                context.draw_rectangle(
-                    Rect(2 * hover_inset, row_y, self.width - 4 * hover_inset, 1),
-                    fill_color=t.border_secondary,
-                )
-
-            # antd 语义：hover = controlItemBgHover；选中/激活 = controlItemBgActive
-            if is_active or is_hovered:
-                context.draw_rectangle(
-                    Rect(
-                        hover_inset,
-                        row_y + 1,
-                        self.width - 2 * hover_inset,
-                        row_h - 2,
-                    ),
-                    fill_color=surface_colors(t).bg if is_active else t.fill_tertiary,
-                    radius=panel_radius,
-                )
-
-            # antd Menu token：itemHoverColor = colorText（hover 不改字色），
-            # itemSelectedColor = colorPrimary（仅选中/激活项）
-            if item.disabled:
-                color_obj = t.text_disabled
-            elif is_active:
-                color_obj = t.primary
-            else:
-                color_obj = t.text
-
-            content_x = self._item_pad_x()
-            if has_icon_col:
-                slot_w = host.menu_icon_slot(font_size)
-                if item.checked:
-                    context.draw_text(
-                        "✓",
-                        Rect(content_x, row_y + (row_h - font_size) / 2, slot_w, font_size),
-                        font,
-                        color_obj,
+                # 独立分割项（空标签 + divided）：整行就是一根线
+                if is_divider_item(item):
+                    context.draw_rectangle(
+                        Rect(
+                            2 * hover_inset,
+                            row_y + (row_h - 1) / 2,
+                            self.width - 4 * hover_inset,
+                            1,
+                        ),
+                        fill_color=t.border_secondary,
                     )
-                elif item.icon and show_icon:
-                    render_menu_icon(
-                        context,
-                        item.icon,
+                    row_y += row_h
+                    continue
+
+                is_active = item.key == active_key
+                is_hovered = i == self.hovered_index and not item.disabled
+                danger = is_danger_item(item)
+
+                # 分割线（divided 项顶部，首行不画）
+                if item.divided and i > 0:
+                    context.draw_rectangle(
+                        Rect(2 * hover_inset, row_y, self.width - 4 * hover_inset, 1),
+                        fill_color=t.border_secondary,
+                    )
+
+                # antd 语义：hover = controlItemBgHover；选中/激活 = controlItemBgActive；
+                # danger 项 hover 使用 error_bg（与 inline 一致）
+                if is_active or is_hovered:
+                    context.draw_rectangle(
+                        Rect(
+                            hover_inset,
+                            row_y + 1,
+                            self.width - 2 * hover_inset,
+                            row_h - 2,
+                        ),
+                        fill_color=(
+                            surface_colors(t).bg
+                            if is_active
+                            else (
+                                surface_colors(t, role="error").bg
+                                if danger
+                                else t.fill_tertiary
+                            )
+                        ),
+                        radius=panel_radius,
+                    )
+
+                # antd Menu token：itemHoverColor = colorText（hover 不改字色），
+                # itemSelectedColor = colorPrimary（仅选中/激活项）；
+                # danger 项始终 error，disabled 优先
+                if item.disabled:
+                    color_obj = t.text_disabled
+                elif danger:
+                    color_obj = t.error
+                elif is_active:
+                    color_obj = t.primary
+                else:
+                    color_obj = t.text
+
+                content_x = self._item_pad_x()
+                if has_icon_col:
+                    slot_w = host.menu_icon_slot(font_size)
+                    if item.checked:
+                        context.draw_text(
+                            "✓",
+                            Rect(content_x, row_y + (row_h - font_size) / 2, slot_w, font_size),
+                            font,
+                            color_obj,
+                        )
+                    elif item.icon and show_icon:
+                        render_menu_icon(
+                            context,
+                            item.icon,
+                            content_x,
+                            row_y + (row_h - font_size) / 2,
+                            slot_w,
+                            font_size,
+                            font,
+                            color_obj,
+                            host=self,
+                        )
+                    content_x += slot_w + host.menu_icon_gap()
+
+                # 长标签按可用宽度省略（antd 弹层 text-overflow: ellipsis 语义）：
+                # 可用宽度 = 面板右缘 - 右内边距 - 箭头列 - 快捷键列 - 间距
+                label_right = self.width - self._item_pad_x()
+                if item.children:
+                    label_right -= arrow_size + 8
+                shortcut_w = 0.0
+                if item.shortcut:
+                    shortcut_w = menu_text_width(item.shortcut, t.font_size_sm)
+                    label_right -= shortcut_w + host.menu_icon_gap()
+                label_max_w = max(8.0, label_right - content_x)
+                label_text = ellipsize_text(item.label, font_size, label_max_w)
+                label_w = min(host.menu_label_width(label_text) + host.menu_icon_gap(), label_max_w)
+                context.draw_text(
+                    label_text,
+                    Rect(
                         content_x,
                         row_y + (row_h - font_size) / 2,
-                        slot_w,
+                        label_w,
                         font_size,
-                        font,
-                        color_obj,
-                        host=self,
-                    )
-                content_x += slot_w + host.menu_icon_gap()
-
-            context.draw_text(
-                item.label,
-                Rect(
-                    content_x,
-                    row_y + (row_h - font_size) / 2,
-                    host.menu_label_width(item.label) + host.menu_icon_gap(),
-                    font_size,
-                ),
-                active_font if is_active else font,
-                color_obj,
-            )
-
-            if item.shortcut:
-                shortcut_size = t.font_size_sm
-                shortcut_w = estimate_text_width(item.shortcut, shortcut_size)
-                shortcut_right = self.width - self._item_pad_x()
-                if item.children:
-                    shortcut_right -= arrow_size + 8
-                shortcut_color = t.text_disabled if item.disabled else t.text_tertiary
-                context.draw_text(
-                    item.shortcut,
-                    Rect(
-                        shortcut_right - shortcut_w,
-                        row_y + (row_h - shortcut_size) / 2,
-                        shortcut_w,
-                        shortcut_size,
                     ),
-                    Font(size=shortcut_size),
-                    shortcut_color,
+                    active_font if is_active else font,
+                    color_obj,
                 )
 
-            if item.children:
-                from ..display.icons import Right
+                if item.shortcut:
+                    shortcut_size = t.font_size_sm
+                    shortcut_right = self.width - self._item_pad_x()
+                    if item.children:
+                        shortcut_right -= arrow_size + 8
+                    shortcut_color = t.text_disabled if item.disabled else t.text_tertiary
+                    context.draw_text(
+                        item.shortcut,
+                        Rect(
+                            shortcut_right - shortcut_w,
+                            row_y + (row_h - shortcut_size) / 2,
+                            shortcut_w,
+                            shortcut_size,
+                        ),
+                        Font(size=shortcut_size),
+                        shortcut_color,
+                    )
 
-                arrow = Right(
-                    size=arrow_size,
-                    color=t.text_disabled if item.disabled else t.text,
-                )
-                arrow.parent = self
-                arrow.layout(BoxConstraints.tight(arrow_size, arrow_size))
-                arrow.set_bounds_internal(
-                    self.width - self._item_pad_x() - arrow_size,
-                    row_y + (row_h - arrow_size) / 2,
-                    arrow_size,
-                    arrow_size,
-                )
-                arrow.update_absolute_position()
-                arrow.paint(context)
+                if item.children:
+                    from ..display.icons import Right
 
-            row_y += row_h
+                    arrow = Right(
+                        size=arrow_size,
+                        color=t.text_disabled if item.disabled else t.text,
+                    )
+                    arrow.parent = self
+                    arrow.layout(BoxConstraints.tight(arrow_size, arrow_size))
+                    arrow.set_bounds_internal(
+                        self.width - self._item_pad_x() - arrow_size,
+                        row_y + (row_h - arrow_size) / 2,
+                        arrow_size,
+                        arrow_size,
+                    )
+                    arrow.update_absolute_position()
+                    arrow.paint(context)
+
+                row_y += row_h
+        finally:
+            context.restore_clip()
+
+        if self.can_scroll():
+            self._paint_scrollbar(context, t)
+
+    def _paint_scrollbar(self, context: IGraphicsContext, theme) -> None:
+        """内容溢出时绘制细滚动条指示（antd 弹层为原生滚动条的可视等价物）。"""
+        content_h = self.content_height
+        if content_h <= 0:
+            return
+        thumb_h = max(_SCROLLBAR_MIN_THUMB, self.height * self.height / content_h)
+        thumb_h = min(thumb_h, self.height)
+        travel = max(0.0, self.height - thumb_h)
+        max_scroll = self.max_scroll
+        progress = self.scroll_offset / max_scroll if max_scroll > 0 else 0.0
+        thumb_y = travel * min(max(progress, 0.0), 1.0)
+        context.draw_rectangle(
+            Rect(self.width - _SCROLLBAR_WIDTH - 1, thumb_y, _SCROLLBAR_WIDTH, thumb_h),
+            fill_color=theme.border_secondary,
+            radius=_SCROLLBAR_WIDTH / 2,
+        )
 
 
 class MenuPanelController:
@@ -531,6 +741,8 @@ class MenuPanelController:
         parent_item: Optional[MenuItem],
         placement: OverlayPlacement,
         dismiss_on_outside_click: bool = True,
+        max_height: Optional[float] = None,
+        max_height_provider: Optional[Callable[[], Optional[float]]] = None,
     ) -> MenuPanel:
         """构建并采用根面板（重置所有级联面板）。"""
         self.close_all()
@@ -541,6 +753,8 @@ class MenuPanelController:
             level=0,
             placement=placement,
             dismiss_on_outside_click=dismiss_on_outside_click,
+            max_height=max_height,
+            max_height_provider=max_height_provider,
         )
         self._root = panel
         self._panels.append(panel)
@@ -572,16 +786,13 @@ class MenuPanelController:
         keep = level + 2 if already_open else level + 1
         changed = False
         while len(self._panels) > keep:
-            self._dispose_panel(self._panels.pop())
+            closed = self._panels.pop()
+            self._host.menu_on_subpanel_close(closed)
+            self._dispose_panel(closed)
             changed = True
         if already_open or hovered_item is None or not hovered_item.children:
             return changed
-        placement = OverlayPlacement(
-            anchor=panel,
-            preferred_side=OverlaySide.RIGHT,
-            offset=(POPUP_GAP, self._row_offset(panel, hovered_item)),
-            margin=WINDOW_MARGIN,
-        )
+        placement, sub_max_height = self._subpanel_placement(panel, hovered_item)
         sub = MenuPanel(
             self._host,
             hovered_item.children,
@@ -589,16 +800,69 @@ class MenuPanelController:
             level=level + 1,
             placement=placement,
             dismiss_on_outside_click=False,
+            max_height=sub_max_height,
+            max_height_provider=lambda: self._subpanel_height_limit(panel, hovered_item),
         )
         self._panels.append(sub)
         self._push(sub)
+        self._host.menu_on_subpanel_open(sub)
         return True
+
+    def _subpanel_height_limit(self, panel: MenuPanel, item: MenuItem) -> Optional[float]:
+        """子面板高度上限：随父面板滚动 / 窗口 resize 动态重算。"""
+        root = self._host.get_root_window()
+        if root is None:
+            return None
+        index = next((i for i, it in enumerate(panel.items) if it is item), -1)
+        row_top = panel.row_top(index) - panel.scroll_offset if index >= 0 else 0.0
+        _ax, ay = panel.get_absolute_position()
+        cap, _align = vertical_fit(
+            ay + row_top, panel._row_height(item), 0.0, float(root.height), WINDOW_MARGIN
+        )
+        return cap
+
+    @staticmethod
+    def _row_offset(panel: MenuPanel, item: MenuItem) -> float:
+        """子面板顶边相对父面板的可见纵向偏移（计入父面板滚动）。"""
+        for i, it in enumerate(panel.items):
+            if it is item:
+                return panel.row_top(i) - panel.scroll_offset
+        return 0.0
+
+    def _subpanel_placement(self, panel: MenuPanel, item: MenuItem) -> Tuple[OverlayPlacement, float]:
+        """计算级联子面板放置：右侧优先 + 垂直 start/end 对齐 + 高度上限。
+
+        对齐语义与 antd rc-trigger 的 ``rightTop`` / ``rightBottom`` 一致：
+        空间足够时子面板顶边对齐 hover 行（start）；底部放不下但上方放得下时
+        子面板底边对齐 hover 行底（end）；高度上限取行上下两侧可用空间的较大值，
+        超长列表在面板内部滚动，且弹层始终贴在触发行上、不超出窗口。
+        """
+        root = self._host.get_root_window()
+        margin = WINDOW_MARGIN
+        win_h = float(root.height) if root is not None else 0.0
+        children = item.children or []
+        pref_h = menu_panel_content_height(self._host, children)
+        index = next((i for i, it in enumerate(panel.items) if it is item), -1)
+        row_top = panel.row_top(index) - panel.scroll_offset if index >= 0 else 0.0
+        row_h = panel._row_height(item)
+        _ax, ay = panel.get_absolute_position()
+        cap, align = vertical_fit(ay + row_top, row_h, pref_h, win_h, margin)
+        dy = row_top if align == "start" else row_top + row_h - panel.height
+        placement = OverlayPlacement(
+            anchor=panel,
+            preferred_side=OverlaySide.RIGHT,
+            offset=(POPUP_GAP, dy),
+            margin=margin,
+            cross_axis_align=align,
+        )
+        return placement, cap
 
     def close_deepest(self) -> Optional[MenuPanel]:
         """关闭最深层子面板（根面板保留）。"""
         if len(self._panels) <= 1:
             return None
         panel = self._panels.pop()
+        self._host.menu_on_subpanel_close(panel)
         self._dispose_panel(panel)
         return panel
 
@@ -623,6 +887,7 @@ class MenuPanelController:
             item = panel.items[index]
             if not item.disabled and not is_divider_item(item):
                 panel.hovered_index = index
+                panel.ensure_visible(index)
                 panel.request_repaint()
                 return True
         return False
@@ -632,6 +897,7 @@ class MenuPanelController:
         for index, item in enumerate(panel.items):
             if not item.disabled and not is_divider_item(item):
                 panel.hovered_index = index
+                panel.ensure_visible(index)
                 panel.request_repaint()
                 return
 
@@ -712,13 +978,6 @@ class MenuPanelController:
             return
         root.overlay_host.dispose(panel)
 
-    @staticmethod
-    def _row_offset(panel: MenuPanel, item: MenuItem) -> float:
-        for i, it in enumerate(panel.items):
-            if it is item:
-                return panel.row_top(i)
-        return 0.0
-
     # ==================== 查询 / 关闭 ====================
 
     def level_of(self, panel: MenuPanel) -> int:
@@ -730,17 +989,30 @@ class MenuPanelController:
     def point_in_panels(self, x: float, y: float, min_level: int = 0) -> bool:
         return any(p.level >= min_level and p.contains(x, y) for p in self._panels)
 
+    def panel_at(self, x: float, y: float) -> Optional[MenuPanel]:
+        """窗口坐标命中的最上层面板（含滚动偏移无关的矩形命中）。"""
+        for panel in reversed(self._panels):
+            if panel.contains(x, y):
+                return panel
+        return None
+
     def point_in_bar(self, x: float, y: float) -> bool:
         return self._host.menu_point_in_trigger(x, y)
 
-    def close_all(self):
-        """关闭全部面板（整体关闭不做逐面板收起动画，立即出层）。"""
+    def close_all(self, animate: bool = False):
+        """关闭全部面板。
+
+        Args:
+            animate: True 时各面板播放退场动画（antd zoom-big-fast 语义）：
+                控制器列表立即清空（交互与 open_keys 同步失效），面板在动画
+                结束后由各自回调从浮层宿主出层；False 立即出层。
+        """
         self.cancel_auto_close()
         while self._panels:
             panel = self._panels.pop()
             if panel is self._root and not self._dispose_root:
                 continue
-            self._dispose_panel(panel, animate=False)
+            self._dispose_panel(panel, animate=animate)
         self._root = None
 
     # ==================== 延迟关闭 ====================
@@ -752,8 +1024,12 @@ class MenuPanelController:
         root = self._host.get_root_window()
         if root is None:
             return
+        delay_ms = max(0, int(self._host.menu_close_delay_ms()))
+        if delay_ms == 0:
+            self._auto_close_tick()
+            return
         self._auto_close_timer_id = root.timer_manager.set_timer(
-            self._auto_close_tick, _AUTO_CLOSE_DELAY_MS
+            self._auto_close_tick, delay_ms
         )
 
     def cancel_auto_close(self):
@@ -769,4 +1045,10 @@ class MenuPanelController:
             self._host.menu_close_panels()
 
 
-__all__ = ["MenuPanel", "MenuPanelController", "MenuPanelHost"]
+__all__ = [
+    "MenuPanel",
+    "MenuPanelController",
+    "MenuPanelHost",
+    "menu_panel_content_height",
+    "vertical_fit",
+]

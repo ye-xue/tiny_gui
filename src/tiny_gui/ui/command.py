@@ -21,6 +21,7 @@ class Command:
     shortcut: str = ""
     enabled: _BoolProvider = True
     checked: Optional[_BoolProvider] = None
+    danger: bool = False
 
     def is_enabled(self) -> bool:
         return bool(self.enabled() if callable(self.enabled) else self.enabled)

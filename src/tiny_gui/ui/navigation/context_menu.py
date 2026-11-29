@@ -17,14 +17,13 @@
 from typing import Callable, List, Optional, Sequence, Tuple
 
 from ...core.events import EventType
-from ...core.text_utils import estimate_text_width
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._metrics import context_menu_metrics
 from ..core import Component
 from ..overlay.placement import OverlayPlacement, OverlaySide
-from ._menu_items import MenuItem
-from ._menu_panel import MenuPanel, MenuPanelController
+from ._menu_items import MenuItem, menu_text_width
+from ._menu_panel import _AUTO_CLOSE_DELAY_MS, MenuPanel, MenuPanelController
 
 
 class ContextMenu(MenuPanel):
@@ -135,7 +134,7 @@ class ContextMenu(MenuPanel):
             width += font_size + float(metrics["icon_slot_extra"]) + float(metrics["icon_gap"])
         shortcut_width = max(
             (
-                estimate_text_width(item.shortcut, theme_manager.current_theme.font_size_sm)
+                menu_text_width(item.shortcut, theme_manager.current_theme.font_size_sm)
                 for item in items
                 if item.shortcut
             ),
@@ -146,7 +145,7 @@ class ContextMenu(MenuPanel):
         return max(width, float(metrics["min_width"]))
 
     def menu_label_width(self, label: str) -> float:
-        return estimate_text_width(label, theme_manager.current_theme.font_size_base)
+        return menu_text_width(label, theme_manager.current_theme.font_size_base)
 
     def menu_show_icon(self) -> bool:
         return True
@@ -207,20 +206,44 @@ class ContextMenu(MenuPanel):
     def menu_panel_owner(self) -> Component:
         return self
 
+    def menu_on_subpanel_open(self, panel: MenuPanel) -> None:
+        """ContextMenu 不维护 open_keys（一次性菜单），级联状态由控制器持有。"""
+
+    def menu_on_subpanel_close(self, panel: MenuPanel) -> None:
+        """ContextMenu 不维护 open_keys（一次性菜单），级联状态由控制器持有。"""
+
+    def menu_close_delay_ms(self) -> int:
+        return _AUTO_CLOSE_DELAY_MS
+
     # ==================== 选择 / 关闭 ====================
 
     def _select_leaf(self, key: str, event=None) -> None:
         callback = self._on_select
         info = {
             "key": key,
+            "item": self._find_item(key),
             "selected_keys": [key],
             "key_path": self._key_path(key),
             "event": event,
+            "domEvent": event,
         }
         # 先关菜单再执行动作：动作可能打开对话框 / 销毁声明组件
         self._close_popup()
         if callback is not None:
             callback(info)
+
+    def _find_item(self, key: str) -> Optional[MenuItem]:
+        def walk(entries: List[MenuItem]) -> Optional[MenuItem]:
+            for entry in entries:
+                if entry.key == key:
+                    return entry
+                if entry.children:
+                    found = walk(entry.children)
+                    if found is not None:
+                        return found
+            return None
+
+        return walk(list(self.items))
 
     def _key_path(self, key: str) -> List[str]:
         path: List[str] = []

@@ -66,21 +66,34 @@ class TestContextMenuGeometry:
 class TestContextMenuPresentation:
     """antd 展示对齐：弹层样式 / 项状态配色 / 显隐过渡 / 级联定位。"""
 
-    def test_panel_uses_elevated_shadow_without_border(self, headless_runner):
-        """面板 = colorBgElevated + boxShadowSecondary + borderRadiusLG，无边框。"""
+    def test_panel_uses_elevated_surface_with_border(self, headless_runner):
+        """面板 = colorBgElevated + 1px 描边 + borderRadiusLG（不画投影，降低绘制开销）。"""
         window = Window(title="T", width=400, height=300)
         runner = headless_runner(window)
         _handle, menu = _show(window, runner)
 
         ctx = runner.pump_frame()
-        assert [c for c in ctx.calls if c["method"] == "draw_shadow"]
+        assert not [c for c in ctx.calls if c["method"] == "draw_shadow"]
+        assert not [
+            c
+            for c in ctx.calls
+            if c["method"] == "draw_rectangle"
+            and c["rect"].x < 0
+            and c["rect"].y < 0
+            and c["rect"].width > menu.width
+            and c["rect"].height > menu.height
+        ]
         panels = [
             c
             for c in ctx.calls
             if c["method"] == "draw_rectangle" and c["rect"].width == menu.width and c["rect"].height == menu.height
         ]
-        assert panels and panels[0]["border"] is None
-        assert panels[0]["radius"] == theme_manager.current_theme.border_radius_lg
+        assert panels
+        surface = panels[0]
+        assert surface["fill"] == theme_manager.current_theme.bg_elevated
+        assert surface["border"] == theme_manager.current_theme.border_secondary
+        assert surface["border_width"] == 1
+        assert surface["radius"] == theme_manager.current_theme.border_radius_lg
 
     def test_hover_keeps_label_color(self, headless_runner):
         """antd 语义：hover 只换背景，文字仍为 colorText（primary 仅用于选中项）。"""
@@ -513,4 +526,49 @@ class TestContextMenuLifecycle:
         runner.press_key(13)  # Enter -> 选中子项
 
         assert selected == ["child"]
+        assert menu.visible is False
+
+
+class TestContextMenuScroll:
+    """Items 超过可用高度：面板内部滚动（与 Menu 共用 MenuPanel，antd 弹层语义）。"""
+
+    def _make(self, headless_runner, *, window=(400, 300), n=20):
+        window_w, window_h = window
+        win = Window(title="T", width=window_w, height=window_h)
+        runner = headless_runner(win)
+        items = [MenuItem(f"item{i}", f"子项{i}") for i in range(n)]
+        _handle, menu = _show(win, runner, x=20, y=20, items=items)
+        return win, runner, menu, items
+
+    def test_long_list_panel_capped_and_scrollable(self, headless_runner):
+        win, _runner, menu, items = self._make(headless_runner)
+        assert menu.height == win.height - 2 * menu.VIEWPORT_MARGIN
+        assert menu.content_height == len(items) * menu.item_height
+        assert menu.can_scroll() is True
+
+    def test_wheel_scrolls_and_keeps_menu_open(self, headless_runner):
+        _win, runner, menu, _items = self._make(headless_runner)
+        px, py = menu.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 10))
+        runner.dispatch_mouse(
+            EventType.MOUSE_WHEEL, int(px + 10), int(py + 10), wheel_delta=-120
+        )
+        runner.pump_frame()
+
+        assert menu.scroll_offset == 40
+        assert menu.visible is True
+
+    def test_last_item_reachable_after_scroll(self, headless_runner):
+        _win, runner, menu, _items = self._make(headless_runner)
+        px, py = menu.get_absolute_position()
+        runner.move_mouse(int(px + 10), int(py + 10))
+        for _ in range(40):
+            runner.dispatch_mouse(
+                EventType.MOUSE_WHEEL, int(px + 10), int(py + 10), wheel_delta=-120
+            )
+        runner.pump_frame()
+        assert menu.scroll_offset == menu.max_scroll
+
+        last_center = int(py + menu.height - menu.item_height / 2)
+        runner.click(int(px + 20), last_center)
         assert menu.visible is False
