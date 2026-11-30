@@ -41,9 +41,9 @@
 | 多窗口归属 | 组件归属只走 mount 缓存 + 父链；禁止 active/current window 全局；跨窗口 reparent 报错 | §24 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入 | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
-| 语义色纪律 | 语义色只表达状态与意图：主操作唯一（其余 default）、红色仅破坏性操作、同级指标统一字号颜色、禁止装饰性多色 | §6 |
-| 排版令牌 | 字号只用 5-6 档（禁 11px 等一次性字号）；多行文本行高用 `Text(line_height=...)` / `line_height_*` 令牌；深色表面用 `bg_code`（Console 默认跟随 `bg_container`，边框取 `theme.border`） | §6 |
-| 紧凑主题 | 尺寸/字号只走 `theme.height_*` / `font_size_*` / `_metrics.py`；`SeedTokens(compact=True)` 切换后组件自动收缩；禁硬编码尺寸 | §6 |
+| 语义色纪律 | 语义色只表达状态与意图：主操作唯一（其余 default）、红色仅破坏性操作、同级指标统一字号颜色、禁止装饰性多色 | GUIDE_design §2.1 / AGENTS §6 禁则 |
+| 排版令牌 | 字号只用 5-6 档（禁 11px 等一次性字号）；多行文本行高用 `Text(line_height=...)` / `line_height_*` 令牌；深色表面用 `bg_code`（Console 默认跟随 `bg_container`，边框取 `theme.border`） | GUIDE_design §2.2 / AGENTS §6 禁则 |
+| 紧凑主题 | 尺寸/字号只走 `theme.height_*` / `font_size_*` / `_metrics.py`；`SeedTokens(compact=True)` 切换后组件自动收缩；禁硬编码尺寸 | GUIDE_design §2.7 / AGENTS §6 禁则 |
 | Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §23 |
 | 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §23 |
 | 示例冒烟 | 新增/删除 `examples/**/demo_*.py` 必须同步 `tests/example_smoke/demo_manifest.py`；窗口型演示提供 `create_demo_window()` / `create_app()`；演示 `print` 字面量须 GBK 可编码 | 「交付与质量门禁」 |

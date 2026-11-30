@@ -467,6 +467,9 @@ SeedTokens(
 
 ### 6.6 排版令牌
 
+> 视觉规则（何时用哪一档 / 字重 / 行高 / 代码终端语义）以 [GUIDE_design.md §2.2](GUIDE_design.md#22-排版) 为准；
+> 本节只列实现细节与派生值。
+
 - 字号家族：`font_size_xs/sm/base/lg/xl/xxl`（10/12/14/16/18/24，由 `font_size_base` 派生）。
   界面只用 5-6 档，**不要为单个页面发明一次性字号**（如 11px 低于最小档，禁止使用）；
   `xxl` 用于 Statistic 值、Result 标题等大数字 / 大标题。
@@ -486,6 +489,9 @@ SeedTokens(
   `Container` 单独描边或设置圆角。
 
 ### 6.7 compact 紧凑主题（AntD compactAlgorithm 等价）
+
+> 视觉/换档规则（哪些尺寸必须缩、如何验收）以 [GUIDE_design.md §2.7](GUIDE_design.md#27-暗色与紧凑) 为准；
+> 本节列派生值与实现细节。
 
 ```python
 theme_manager.register(Theme(SeedTokens(name="light-compact", compact=True)))

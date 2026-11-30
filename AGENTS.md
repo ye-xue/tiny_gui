@@ -12,8 +12,9 @@
 | 我要… | 先读 | 配套文档 |
 |:---|:---|:---|
 | 写 / 改组件 | §5 §6 §10–§12 §17–§19 + 红线 | [CHECKLIST_component.md](docs/CHECKLIST_component.md) |
+| 视觉设计 / 视觉评审 | §6 §10 §17 §18 | [GUIDE_design.md](docs/GUIDE_design.md)（antd v6 基准） |
 | 布局 / 尺寸 | §5 §19 | [GUIDE_layout.md](docs/GUIDE_layout.md) |
-| 主题 / 颜色 / 令牌 | §6 §17 | [GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md) §6 |
+| 主题 / 颜色 / 令牌 | §6 §17 | [GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md) §6 · [GUIDE_design.md](docs/GUIDE_design.md) §2 |
 | 事件 / 命中 / 光标 | §9 §18 | [GUIDE_event.md](docs/GUIDE_event.md) |
 | 浮层 / 弹窗 / 服务 | §13 | [GUIDE_overlay.md](docs/GUIDE_overlay.md) |
 | 动画 | §8 | [GUIDE_animation.md](docs/GUIDE_animation.md) |
@@ -106,26 +107,18 @@
 **严禁**：`render()` 中算尺寸；忽略父约束；`layout()` 中遍历父链；同一子组件每帧 `layout()` 超过一次；改写父分配尺寸。
 **尺寸先测内容**：内容驱动容器必须先用 `get_preferred_size()` 测内容宽度，**不得用可用宽度均分代替测量**（均分会把两字标签拉到 250px）；放不下才退等分兜底。
 
-### 6. 主题与设计令牌
+### 6. 主题与令牌契约
+
+> 视觉设计规则（配色 / 字阶字重 / 间距 / 圆角 / 阴影 / 动效 / 暗色·紧凑 / 状态矩阵）以
+> [GUIDE_design.md](docs/GUIDE_design.md) §2/§3 为**唯一来源**；本节只保留令牌架构与不可协商的
+> 实现禁则。冲突时：ADR 0006（令牌架构）> 本节（令牌契约与禁则）> GUIDE_design（视觉细则）。
 
 **四层模型（ADR 0006）**：`SeedTokens` → Map（AntD map token）→ Alias（`Theme`）→ Component（颜色 `ui/_component_tokens.py` + 尺寸 / 间距 `ui/_metrics.py`）。
 
-- **消费**：组件只读 Alias + Component token；**Map 可覆盖不可读**。颜色走 resolver（`button_colors` / `tag_colors` / `alert_colors`），尺寸 / 间距走 `_metrics.py`；禁止拼 Map token 名。
+- **消费**：组件只读 Alias + Component token；**Map 可覆盖不可读**。颜色走 resolver（`button_colors` / `tag_colors` / `alert_colors`），尺寸 / 间距走 `_metrics.py`；禁止拼 Map token 名。语义色命名固定 `X` / `X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`，自定义 `color=` 用 `make_variants(...)` 派生。
 - **覆盖与切换**：`SeedTokens` → `Theme(seeds)` → `theme_manager.register`；`overrides` token 级覆盖（未知 key 抛 `ValueError`）；切换一律 `set_theme(注册名)`；优先级 **实例参数 > 组件覆盖 > size 档位 / schema 默认**；颜色接受 `Color` / `"#RRGGBB"`，尺寸 `int` / `float`（非 bool、有限、≥ 0）。
-- **调色板**：颜色、间距、圆角必须走 `current_theme` / resolver / metrics，**禁止硬编码十六进制**，禁止 `_SIZE_CONFIG` / `_TYPE_PREFIX`。
 - **动态切换**：render / layout 时动态读取（`effective_xxx`）；**禁止在类属性、模块常量或 `__init__` 默认参数中缓存主题值**；需要 `effective_xxx` 的默认参数一律 `Optional = None`。
-
-#### 状态色与语义色纪律
-
-- **map roles**：语义色 X 用 `X` / `X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`；自定义 `color=` 用 `make_variants(...)` 派生。
-- **状态矩阵**：Button / Tag / Alert / Select / Menu / Tree / Tabs / Pagination / Checkbox / Radio / Switch / Slider / Input / DatePicker / Message / Notification / Modal 必须遵循 [GUIDE §6.3](docs/GUIDE_implementation_patterns.md#63-组件状态矩阵新增改组件必须遵循) 与 ADR 0006；状态色走各自 resolver。
-- **语义色只表达状态与意图**：一屏主操作至多一个 `primary`；红色仅用于危险 / 破坏性操作。
-- **`disabled` 只禁交互，不覆盖语义色**：不得把选中 / 填充色统一换成中性色（历史 bug：Rate 禁用后五颗星同色）。
-
-#### 排版令牌
-
-- 字号 `font_size_xs/sm/base/lg/xl/xxl`（10/12/14/16/18/24），只用 5-6 档，**禁止一次性字号（如 11px）**；行高 `line_height_*`；多行文本用 `Text(line_height=...)`；代码 / 终端用 `bg_code`。
-- **紧凑主题**：`SeedTokens(compact=True)` 派生字号 10/12/14/16、高度 21/28/35；尺寸只读 `theme.height_*` / `font_size_*` / `_metrics.py`，**禁止硬编码**（[GUIDE §6.7](docs/GUIDE_implementation_patterns.md#67-compact-紧凑主题antd-compactalgorithm-等价)）。
+- **禁则**：颜色 / 字号 / 行高 / 间距 / 圆角只读 `current_theme` / resolver / `_metrics.py`，**禁止硬编码**，禁止 `_SIZE_CONFIG` / `_TYPE_PREFIX`；`disabled` **只禁交互、不覆盖语义色**（历史 bug：Rate 禁用后五颗星同色）；compact 尺寸只读 `theme.*` / `_metrics.py`。状态矩阵与状态色细则见 [GUIDE_design.md](docs/GUIDE_design.md) §3.2 与 [GUIDE §6.3](docs/GUIDE_implementation_patterns.md#63-组件状态矩阵新增改组件必须遵循)。
 
 ### 7. 平台无关性目标
 
@@ -520,6 +513,7 @@ uv run pytest                          # 3. 测试（headless 默认）
 |:---|:---|
 | [README.md](README.md) | 使用指南、组件库、快速开始 |
 | [docs/CHECKLIST_component.md](docs/CHECKLIST_component.md) | 43 项检查清单、陷阱速查、交付协议、历史事故回归、示例冒烟 |
+| [docs/GUIDE_design.md](docs/GUIDE_design.md) | 全组件视觉设计规范（antd v6 基准）：全局规则、状态契约、自研组件逐项规范、验收矩阵；组件视觉设计与评审依据 |
 | [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md) | 从本文移出的代码示例、实现细节、Enum / 令牌对照表 |
 | [GUIDE_layout.md](docs/GUIDE_layout.md) · [GUIDE_rendering.md](docs/GUIDE_rendering.md) · [GUIDE_animation.md](docs/GUIDE_animation.md) · [GUIDE_event.md](docs/GUIDE_event.md) · [GUIDE_event_priority.md](docs/GUIDE_event_priority.md) · [GUIDE_overlay.md](docs/GUIDE_overlay.md) · [GUIDE_perf_overlay.md](docs/GUIDE_perf_overlay.md) · [GUIDE_reactive.md](docs/GUIDE_reactive.md) · [GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 各主题教程 |
 | [CHEATSHEET_*.md](docs/) · [MIGRATION_*.md](docs/) · [adr/](docs/adr/) | 速查表 / 迁移对照 / ADR |
