@@ -97,7 +97,7 @@
 8. **动画**：用核心动画设施；直接 `Animatable` 逐帧 `request_repaint()`（§8）。
 9. **测试**：新增 `tests/ui/<domain>/test_<component>.py`，覆盖默认值/枚举字符串/尺寸档位/布局约束/命中/事件/主题切换至少各 1 例；回归 bug 必须带用例。
 10. **示例**：新增 `examples/<domain>/demo_<component>.py`，提供 `create_demo_window()`（或 `create_app()`），同步 `tests/example_smoke/demo_manifest.py`。
-11. **文档**：组件 docstring 写清参数语义与默认值；涉及新 token 时同步 `GUIDE_implementation_patterns.md` 令牌表与 `tests/theme/test_component_token_parity.py` 基线。
+11. **文档**：组件 docstring 写清参数语义与默认值；涉及新 token 时同步 `GUIDE_implementation_patterns.md` 令牌表与 `tests/theme/test_component_token_parity.py` 基线。**所有组件**的视觉设计按[设计规范](GUIDE_design.md)评审：antd 对应组件的组件级细节查 antd 官方，自研组件另过 §5 清单。
 12. **门禁**：`uv run ruff check src tests examples`、`uv run mypy src`、`uv run pytest` 全绿。
 
 ## 4. 历史事故回归清单

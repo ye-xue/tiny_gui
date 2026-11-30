@@ -1,0 +1,972 @@
+# 视觉设计规范（Ant Design v6）
+
+> 适用版本：tiny_gui 0.20.0+ ｜ 参照基准：**Ant Design 6.7.2**（2026-11-30 npm `latest`）
+> 版本：v1（2026-11-30）｜ 性质：**设计规范**。所有组件的视觉设计与评审必须遵守；
+> antd 对应组件的组件级细节以 antd 官方为准；存量差距按 P0–P2 排期，默认外观变化需视觉确认。
+> 与 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md) 冲突时，以后者为准。
+
+本规范适用于 tiny_gui **所有组件**：
+
+- **antd 对应组件**（Button / Table / Modal / Menu / Select / Tabs / Form 等）：组件解剖、API、
+  交互细节以 antd 官方为准；全局令牌、字阶、网格、圆角、阴影、动效、状态、空/加载/错误、
+  暗色/紧凑与验收，一律遵守本规范。
+- **自研组件**（Chart / Console / PerformanceOverlay / Loading / Effects / Layouts 等）：
+  没有 antd 对应物，除全局规则外，再按 §4 的逐组件规范执行。
+- **视觉原语 / 基础设施**：按 §0 分类；前者服从 §2/§3，后者不进视觉评审。
+
+缺少统一规范时，所有组件（不只是自研组件）都容易出现五类漂移：
+
+1. 硬编码视觉值（`10px` / `#xxx` / 一次性字号），主题切换后不跟随；
+2. 只做默认态，hover / focus / pressed / disabled / loading / empty 缺设计；
+3. 圆角、阴影、间距不在 4px 网格与角色体系内，和 antd 组件并排像「另一个库」；
+4. 语义色滥用（分类数据用 `error` 红、装饰性多色），削弱状态表达；
+5. 动效过多或没有 reduced-motion 降级，企业界面显得吵。
+
+本规范把 antd v6 最新的全局设计文件（`DESIGN.md` + `docs/spec/*`）压缩成**可执行规则**，
+并为自研组件补齐组件级规范。它不是第二套设计语言：**所有组件都必须说 antd 的母语**。
+
+**使用方式**
+
+- 写/改任何组件：先读 §1 价值观 → §2 全局规则 → §3 通用契约 → §5 检查清单；
+- 自研组件另读 §4 对应条目；antd 对应组件的组件级细节查 antd 文档；
+- 评审/验收：§6 反模式 → §7 差距清单 → §8 验收矩阵；
+- 设计决策有分歧：用 §1 的裁决顺序与 §6 对齐，不要临时发明视觉。
+
+> **TL;DR**：① 所有组件分「antd 对应组件 / 自研视觉组件 / 视觉原语 / 基础设施」，
+> 前两类必须遵守本规范；② 全局只借 antd 的 14/22 字阶、400/600 字重、4px 网格、
+> 6/8/4 圆角、平面优先、0.1/0.2/0.3 动效；③ 每个组件必须回答 hover / focus /
+> disabled / empty；④ 当前最大缺口是 Chart 空态、自研组件 focus/disabled、Console 空态、
+> PerfOverlay 阴影/热区；⑤ 本规范是所有组件设计/评审的最低要求，存量差距按 P0–P2 排期，
+> 默认视觉改动需产品确认。
+
+**规范用语**：**必须** = 组件不合规即返工；**应该** = 偏离需在 review 记录理由；
+**可以** = 可选增强。§7 的 P0–P2 是存量差距优先级，不是规范等级。
+
+---
+
+## 0. 口径：组件分类与规范适用方式
+
+本规范覆盖所有组件，区别只在「组件级细节从哪来」：
+
+| 类别 | 组件 | 规范来源 |
+|:---|:---|:---|
+| **antd 对应组件** | Button / Table / Modal / Menu / Select / Tabs / Form / Card / Tag 等 | 组件级解剖/API/交互细节以 antd 官方为准；本规范 §2/§3/§5/§8 的全局规则、状态契约、验收同样必须遵守 |
+| **自研视觉组件** | `Chart`、`Console`、`PerformanceOverlay`、`DotLoading`、`SimpleLoading`、`ModalMask`、`Fullscreen`、`Svg`、`Icon` | 本规范 §4 逐组件规范 + §2/§3 |
+| **视觉原语** | `AnimatedProps`、`Effects`（Opacity / Transform / ClipRect / ClipPath / Shadow / Border / Background / Visible / Disabled）、`Layouts`（Row / Column / Container / Stack / Positioned / GridView / ListView / ScrollView / Scrollbar / Wrap / Center / Align / Padding / SizedBox / Expanded / Flexible / Spacer）、Control Flow（For / Show / Switch / Match / Index / Provider / ErrorBoundary） | 无独立视觉规格，只服从 §2 全局规则 + §3 通用契约 |
+| **基础设施** | `OverlayComponent`、`Overlay` / `OverlayHost`、`Shortcuts` / `Actions`、`RouterView`、`MediaQuery` / `LayoutBuilder`、`Command` / `CommandSet`、`InputHistory` | 不进视觉评审；只要求不破坏令牌、动效与可访问性规则 |
+
+> antd 对应组件的完整清单与组件级规格见 [antd 组件总览](https://ant.design/components/overview)；
+> 本规范不复制，只负责它们同样必须遵守的全局规则、状态契约与验收。
+>
+> 判定捷径：打开 antd 组件总览，能一一对应的是「antd 对应组件」，组件级细节查 antd；
+> 找不到对应物的是「自研组件」，按 §4。两者都**不豁免本规范**：颜色、字阶、网格、圆角、
+> 阴影、动效、状态、极端态、暗色/紧凑、验收一律适用。
+
+### 0.1 最近邻原型映射（自研组件先找「抄谁」）
+
+| 自研组件 | 最近邻 antd 原型 / 规范 | 借用要点 |
+|:---|:---|:---|
+| Chart | 可视化 + 数据展示 | 准确/有效/清晰/美、图表类型选择、标题/轴/图例/提示、空态 |
+| Console | 字体（代码/终端）+ 数据展示 + 反馈 | 12/20 等宽排版、行距、滚动、选择复制、空态 |
+| PerformanceOverlay | 浮层阴影 + 数据展示 + Tooltip 层 | `bg_elevated`、次级阴影、紧凑数据、不抢焦点 |
+| Spin / SimpleLoading / DotLoading | 反馈（加载）+ Spin | 2s 阈值、`primary`、保持尺寸、reduced 静态 |
+| ModalMask | Modal 的 mask + 浮层层级 | `bg_mask` 0.45、居中、fade 0.3s、点击策略 |
+| Fullscreen | 表面 + 浮层层级（antd 无对应） | `bg_layout`、ESC/可见退出、fade 0.2s |
+| Icon / Svg | 图标规范 | 24 网格、单色继承、12/14/16/20/24、光学对齐 |
+| Effects | 全局令牌 + 阴影规范 | 布局透明、边框/阴影二选一、阴影成组 |
+| Layouts | 布局规范 + 数据展示 | 4px 网格、8px 节奏、表面/圆角/滚动条 |
+| Control Flow | 过渡 | Adding / Receding / Normal、0.2s、默认不动画 |
+
+---
+
+## 1. 设计价值观 → 四个评审问题
+
+antd 的四个价值观不是口号，可以直接转成所有组件的评审问题：
+
+| 价值观 | 含义 | 组件评审问题 |
+|:---|:---|:---|
+| **自然** | 遵循既有习惯，不制造惊讶 | 用户是否需要重新学习？是否沿用平台/antd 的交互习惯？动效是否连续、可解释？ |
+| **确定性** | 用户始终知道当前状态与操作结果 | 每个状态是否可见？操作后是否有即时反馈？同一语义是否同色同形？ |
+| **意义感** | 视觉强调只留给行动与信息 | 这个颜色/阴影/动效传达了什么？删掉它是否损失信息？一屏是否只有一个主操作？ |
+| **生长性** | 从表单到密集表格都能扩展 | 空状态是否给出下一步？是否适配暗色、紧凑、窄宽与大数据量？能否被组合复用？ |
+
+**裁决顺序**：确定性 > 自然 > 意义感 > 生长性。两条方案冲突时，选「用户更确定、状态更可读」的那条。
+
+---
+
+## 2. antd v6 全局规则（所有组件必须遵守）
+
+### 2.1 色彩
+
+**规则**
+
+- 一套系统只有**一个主色**（默认 `#1677FF`）承担主操作、链接、焦点、选中；一屏最多一个
+  `primary` 实心按钮。
+- 功能色（`success` / `warning` / `error` / `info`）只表达状态与意图，不做装饰；
+  `error` 红只用于危险/破坏性操作与错误。
+- 预设 12 色（blue / purple / cyan / green / magenta / red / orange / yellow / volcano /
+  geekblue / gold / lime）留给标签、图表分类与可视化，不用于主操作。
+- 中性文本用透明度实现：一级 `0.88`、二级 `0.65`、三级 `0.45`、禁用/占位 `0.25`；
+  正文与背景对比度目标 **7:1（AAA）**，大字号/禁用态可放宽。
+- 暗色不手写反色，走 `darkAlgorithm` 等价派生；表面用三层：页面 `bg_layout`、
+  内容 `bg_container`、浮层 `bg_elevated`。
+
+**本仓入口**
+
+| antd v6 参考 | tiny_gui 入口 | 备注 |
+|:---|:---|:---|
+| `colorPrimary` `#1677FF` | `theme.primary` | 种子 `SeedTokens.color_primary` |
+| `colorSuccess` / `Warning` / `Error` / `Info` | `theme.success` / `warning` / `error` / `info` | 组件用 resolver，不拼 token 名 |
+| `colorText` / `Secondary` / `Tertiary` / `Disabled` | `theme.text` / `text_secondary` / `text_tertiary` / `text_disabled` | 正文用 `text`，说明用 `text_secondary` |
+| `colorFill` / `Secondary` / `Tertiary` | `theme.fill` / `fill_secondary` / `fill_tertiary` | hover 底色、轨道、弱分隔 |
+| `colorBgLayout` / `Container` / `Elevated` | `theme.bg_layout` / `bg_container` / `bg_elevated` | 三层表面，禁止硬编码 `#FFF` / `#FAFAFA` |
+| `colorBgSpotlight` / `colorBgMask` | `theme.bg_spotlight` / `bg_mask` | Tooltip 反色面 / 遮罩 `0.45` |
+| `colorBorder` / `Secondary` / `Disabled` | `theme.border` / `border_secondary` / `border_disabled` | 分割线优先 `border_secondary` |
+
+**本仓落地**
+
+- `Chart`：多系列颜色默认取语义色是**权宜**（`chart.py:303-317`）。语义色当分类色会暗示
+  「红色系列 = 出错」，建议长期补一套分类色板；短期至少把 `error` 红留给阈值/告警系列，
+  普通系列优先 `primary` / `info` / 相邻色板档。图例色块与数据点必须同源。
+- `Console`：日志级别色（`ConsoleType`）只用于级别，不给普通文本上色；时间戳/元信息用
+  `text_tertiary`，正文用 `text`。
+- `PerformanceOverlay`：FPS 数字按阈值取 `success` / `warning` / `error` 是允许的语义用法，
+  但**颜色不能是唯一通道**——旁边保留 `FPS` 标签与数值。
+- Loading：只用 `primary`，不按业务状态换色；遮罩用 `bg_mask` 带 alpha。
+- Effects / Layouts：默认不预设颜色（`Background` / `Border` 默认无填充），由调用方传
+  Alias/Component token；不要在效果器里发明默认色。
+
+### 2.2 排版
+
+**规则**
+
+- 主字体 **14px / 22px 行高**；字阶控制在 3-5 档，禁止 11px 之类一次性字号。
+- 产品 UI 只出现 **400 / 600** 两档字重：正文、控件、菜单、Tab 用 400；标题、表头、
+  强调数字用 600。700 只保留给用户显式 `bold=True` 的文本（如 Console 日志行）。
+- 数字纵向对比用等宽数字（tabular-nums）；代码/终端用等宽字体 + `13/20`（antd 参考）。
+- 正文对比度 7:1；次级信息用 `text_secondary`，三级辅助信息用 `text_tertiary`。
+
+**本仓入口与差异**
+
+| antd v6 | tiny_gui | 差异 |
+|:---|:---|:---|
+| `fontSizeSM` 12 / `fontSize` 14 / `fontSizeLG` 16 | `font_size_sm` 12 / `font_size_base` 14 / `font_size_lg` 16 | 一致 |
+| `fontSizeXL` 20 | `font_size_xl` **18** | **无 20 档**；需要 20 时用 18 或 24，不新增一次性字号 |
+| Heading 24 / 30 / 38 | `font_size_xxl` 24 | 缺 30/38 展示档；产品内最大用 24 |
+| — | `font_size_xs` **10** | 本仓扩展档，仅密集 HUD / 角标；低于 antd 最小 12，普通正文禁用 |
+| `lineHeightSM` 20 / 22 / LG 24 | `line_height_sm` 20 / `base` 22 / `lg` 24 | 一致 |
+| `fontSizeHeading3` 24 / 32 | `font_size_xxl` 24 / `line_height_xxl` 32 | 一致 |
+| Code 13/20 | 无独立 code 字号；Console 默认 `font_size_sm` 12 | 13 是一次性字号，禁止；用 12/20 或 14/22 |
+| 系统字体栈 | `theme.font_family`（默认系统字体栈，与 antd 同源） | 平台差异，不手写 family |
+
+**本仓落地**
+
+- `Chart`：标题 `14/600`、副标题/图例/坐标轴 `12/400 text_secondary`。当前标题用 700
+  （`chart.py:648`），建议改 600（P1，需视觉确认）。
+- `Console`：`12/20` 目标；当前 12 字号 + 2 行间距，未使用 `line_height_sm` 20，
+  建议按令牌校齐。代码/终端语义显式用等宽 family；日志正文不要混用 5 种字号。
+- `PerformanceOverlay`：FPS 大数字 `24/600`（`xxl`），指标标签 `12/400`，次级标签 `10`
+  仅 HUD 内使用（`perf_overlay.py:512-514`）；不要复制 10px 到常规界面。
+- `Icon`：图标尺寸跟字号/控件高度绑定（正文 14 → 图标 16；小号 12 → 14；独立图标 24），
+  不按视觉喜好随手给 13/17/19。
+
+### 2.3 间距与布局
+
+**规则**
+
+- 所有间距落在 **4px 网格**；纵向优先 **8px 节奏**（8 / 16 / 24），12 是紧凑半步。
+- 常用模度：4 / 8 / 12 / 16 / 24 / 32；不要出现 10 / 11 / 13 / 15 / 18 / 20 这类魔数。
+- 设计画板 1440；适配 1366 / 1440 / 1920；左右布局固定侧栏、内容区缩放。
+- 页面按「重要等级、操作频率、关联程度」编排；亲密性：越相关越靠近。
+
+**本仓入口**
+
+| antd v6（运行时） | tiny_gui | 说明 |
+|:---|:---|:---|
+| `paddingXXS` 4 | `spacing_xxs` 4 | 图标与文字、紧凑内 gap |
+| `paddingXS` 8 | `spacing_xs` 8 | 控件内边距、按钮组 gap |
+| `paddingSM` 12 | `spacing_sm` 12 | 紧凑面板 padding |
+| `padding` 16 | `spacing_md` 16 | 卡片/表单项间距 |
+| `paddingLG` 24 | `spacing_lg` 24 | 区块留白 |
+| `paddingXL` 32 | `spacing_xl` 32 | 页面级留白 |
+
+> 注意：`DESIGN.md` 的 YAML 把 4 命名为 `xs`、8 命名为 `sm`，与运行时 token 名不同；
+> 写代码以运行时 `paddingXXS/XS/SM/...` 与 `theme.spacing_*` 为准。
+
+**本仓落地**
+
+- 组件内 padding / gap 一律走 `*_metrics()`（Console 6/4、PerfOverlay 10、Chart 4/5/6/16…），
+  新增 key 先进 `ui/_metrics.py`，不在 render 里写字面量。
+- 图表轴标签 gap（5/6/7）属于光学微调，可保留；但面板级 padding、卡片/浮层间距必须是
+  4 的倍数，不能把光学值扩散到布局。
+- `GridView` 默认 `spacing=10` / `run_spacing=10`（`grid_view.py:61-62`）不在 4px 网格，
+  建议改 12（或 8/16），属默认视觉变化（P2，需视觉确认）。
+- `PerformanceOverlay` `padding=10`（`_metrics.py:1008`）是 HUD 密度例外；若统一网格改 12，
+  面板宽度需同步 +4（P2，需视觉确认）。
+- 栅格：`GridView` 一行最多 4 张卡片；`Wrap` 行间距 ≥ 主轴间距；`ListView` 行高按
+  `32/40/48` 三档，与 Table 行高同源。
+
+### 2.4 形状、表面与层级
+
+**规则**
+
+- 圆角按角色：**控件 6 / 表面 8 / 小件 4 / 胶囊 9999**；相邻元素不混用大圆角。
+- **平面优先**：在流内容用边框与色差建立层级；只有真正浮起的表面才加阴影。
+- 阴影由高度决定：0 层无阴影；1 层 hover/卡片；2 层下拉/浮层；3 层对话框。
+- 阴影有方向：向下（常规）、向上（底部栏）、向左/右（抽屉/固定列），不随便给偏移。
+- 三层表面：`bg_layout`（页面）→ `bg_container`（卡片/表格/表单）→ `bg_elevated`（浮层，
+  与 container 同色，靠阴影区分）。
+
+**本仓入口**
+
+| antd v6 | tiny_gui（近似对应） | 典型用途 |
+|:---|:---|:---|
+| `borderRadiusSM` 4 | `border_radius_sm` 4 | Tag、Tooltip、小控件 |
+| `borderRadiusXS` 2 | `border_radius_xs` 2 | 进度条、内嵌小块 |
+| `borderRadius` 6 | `border_radius` 6 | Button / Input / Select 等控件 |
+| `borderRadiusLG` 8 | `border_radius_lg` 8 | Card / Modal / Drawer / Notification 等表面 |
+| `borderRadius` + 10 | `border_radius_xl` 16 | 大浮层/特殊块 |
+| 胶囊 | `border_radius_full` 9999 | 头像、Badge、圆点 |
+| `boxShadowTertiary` | `shadow_light_*` | 卡片 hover、轻抬升 |
+| `boxShadow` / `boxShadowSecondary` | `shadow_medium_*` / `shadow_secondary_*` | Popover / Message / Notification / Modal |
+| 更高层级 | `shadow_heavy_*` | 保留，非必要不用 |
+
+> 本仓阴影是 antd 三层阴影的**单层近似**（`shadow_secondary_color + offset + blur`），
+> 组合使用时应取同一档位的 color / offset / blur，不要跨档拼装。
+
+**本仓落地**
+
+- `Console` / `Chart` 在流内容：用 `border` / `border_secondary` + `bg_container`，**不加阴影**。
+- `PerformanceOverlay` / `Message` / `Notification`：`bg_elevated` + `shadow_secondary_*`
+  （PerfOverlay 已如此，`perf_overlay.py:497-506`）。
+- `ModalMask`：遮罩 `bg_mask` `0.45`；内容面板用 `bg_elevated` + `border_radius_lg` +
+  次级阴影，由面板组件负责，遮罩自身不画阴影。
+- `Effects.Shadow` 当前默认「`shadow_medium_color` + `shadow_light_blur` / `light_offset_y`」
+  （`effects/shadow.py:69-92`）跨档拼装；建议按 `light` / `medium` / `secondary` 成组取
+  （P2，需视觉确认）。
+- `Background` / `Border` 默认无颜色（`effects/background.py:39-42`、`border.py:37-39`），
+  这是正确的「无观点原语」；调用方传 `bg_container` / `border` / `primary` 等 token。
+
+### 2.5 动效
+
+**规则**
+
+- 动效只为三件事：**解释状态变化、描述层级、确认操作结果**；不做无意义修饰。
+- 时长三档：`0.1s` 状态反馈、`0.2s` 组件内部过渡、`0.3s` 表面级变化。
+- 曲线用命名 easing，不随手写 `cubic-bezier`；入场用 enter，离场用 leave。
+- 尊重 reduced-motion：系统减少动态或 `set_motion_tier("off")` 时直接落终值，不注册动画、
+  不出帧。
+- 高频操作（hover、输入、滚动）不做大幅动画；大列表不做整表布局动画。
+
+**本仓入口**
+
+| antd v6 | tiny_gui | 说明 |
+|:---|:---|:---|
+| `motionDurationFast` 0.1 | `duration_fast` | hover / focus / press |
+| `motionDurationMid` 0.2 | `duration_base` | 组件内部过渡、浮层 fade |
+| `motionDurationSlow` 0.3 | `duration_slow` | 表面级变化（Modal / Drawer） |
+| `motionEaseInOut` | `easing_default` | 默认 |
+| enter / leave | `easing_enter` / `easing_leave` | 出入场 |
+| reduced motion | `should_animate()` / `motion_duration()` / `MotionValue` | 统一出口，不逐组件开关 |
+
+**本仓落地**
+
+- Loading 三件套：循环动画合法，但必须通过 `_LoadingBase` 的暂停/降级协议；`motion=off`
+  时静态显示（不注册动画、不占帧）。
+- `Fullscreen` fade 0.2s（`duration_base`）；`ModalMask` 是表面级浮层，fade 0.3s
+  （`duration_slow`）；`Show(transition=True)` 0.2s 淡出（`control_flow/show.py:103`）。
+  `Show` 默认立即卸载，不要给它偷偷加动画。
+- `PerfOverlay` 100ms 采样是**数据刷新**，不是动效，不要为它加过渡。
+- 图表数据变化当前无动画；若新增，限 0.3s 内、只做绘制期插值，且 reduced/off 直接终值。
+
+### 2.6 图标
+
+**规则**（antd 图标规范浓缩）
+
+- 系统图标按 24×24 网格设计（antd 1024 画板 / 64 出血位的 UI 等价）；线条与圆角落在
+  8 的倍数上，常用三角角度约 76°，保持同一套图标的形式、韵律、平衡与辨识度。
+- 图标默认单色，颜色继承文字（`text` / `text_secondary`）；状态色只在表达状态时用。
+- 图标与文字基线/视觉重心对齐，不靠 `offset_y` 手调；同一区域图标尺寸统一。
+- Emoji 只作装饰或兜底，不承担关键状态（无法染色、跨平台字形差异大）。
+
+**本仓落地**
+
+- `Icon` 默认 `size=16`、颜色 `text`（`icon.py:47`、`:62`）；建议尺寸档固定为
+  `12 / 14 / 16 / 20 / 24`，默认 16。
+- 可点击 `Icon` 当前只改光标、不改视觉（`icon.py:104-126`）；建议补 hover/active 色
+  + 命中区 ≥24×24（P2）。
+- `Svg` 默认色 `text`，路径自带 fill/stroke 优先（`svg.py:55`、`:219-229`）；图标库
+  统一 `fill="currentColor"` 等价写法，避免每个图标写死颜色。
+
+### 2.7 暗色与紧凑
+
+**规则**
+
+- 暗色模式不是反色：保持信息层级一致，降低强对比，表面按 `bg_layout → bg_container →
+  bg_elevated` 抬升；文本用透明度而非新灰色。
+- 紧凑模式是**换档**：字号、行高、控件高度、组件 padding 一起缩，不是只压高度。
+- 任何自研组件必须在 light / dark / compact 三套下走一遍，不出现「亮色正常、暗色瞎」或
+  「compact 下文字溢出」。
+
+**本仓入口**
+
+- 暗色：`SeedTokens(is_dark=True)` → 中性色板 / 主色 / 阴影全部重派生；组件只读
+  `theme.*`，主题切换自动跟随（`theme.py:232-314`）。
+- 紧凑：`SeedTokens(compact=True)` → `font_size_base 12`、`font_size_sm 10`、
+  `height_default 28`（`GUIDE_implementation_patterns.md` §6.7）。
+- 自研组件硬编码尺寸不会随 compact 收缩；尺寸必须来自 `theme.height_*` / `font_size_*` /
+  `_metrics.py`。
+
+---
+
+## 3. 通用设计契约（所有组件必须满足）
+
+### 3.1 解剖：一个组件至少要有五部分
+
+| 部分 | 内容 | 反例 |
+|:---|:---|:---|
+| **容器** | 背景/边框/圆角/阴影，决定它在页面中的层级 | Chart 透明背景却加阴影 |
+| **内容** | 主信息（图、日志、FPS 数字）+ 次级信息（单位、时间、说明） | FPS 只给数字不给单位 |
+| **可操作件** | 关闭、展开、重置、复制等；有 hover/pressed/focus 态 | 关闭图标 12px 无热区 |
+| **反馈** | loading / empty / error / 成功 / 进度 | 图表空数据画空白坐标轴 |
+| **溢出** | 长文本、窄宽、过多系列、滚动 | 图例换行重叠、日志横向溢出 |
+
+### 3.2 状态矩阵
+
+| 状态 | 视觉线索 | 本仓 token | 备注 |
+|:---|:---|:---|:---|
+| **default** | 正常文本/边框/表面 | `text` / `border` / `bg_container` | 不用纯黑纯白 |
+| **hover** | 底色或文字色变化；可点击件光标变手 | `fill_secondary` / `primary_hover` / `text_hover` | 高频交互 0.1s 内；不做位移动画 |
+| **focus-visible** | 1px `primary` 边框 + 2px 10% primary 外环（等价 Input `activeShadow`） | `primary` / `primary` + alpha | **不得无替代地去掉焦点**；键盘可见、鼠标点击可不显示 |
+| **pressed / active** | 加深或下沉 1px；不改变布局 | `primary_active` / `fill` | 不做缩放抖动 |
+| **selected** | `primary_bg` 底 + `primary` 文字/边框 | `primary_bg` / `primary` | 与 hover 可叠加，但不能互相覆盖到不可辨 |
+| **disabled** | `text_disabled` / `border_disabled`，禁交互 | `text_disabled` / `border_disabled` | **不覆盖语义色**（选中/填充仍可辨） |
+| **loading** | `primary` 指示器 + `text_secondary` 文案；锁交互但保持尺寸 | `primary` / `text_secondary` | 超过 2s 才需要；长任务给取消 |
+| **empty** | 图形/说明 + 推荐操作 | `text_tertiary` / `Empty` | 说明「为什么空」与「下一步」 |
+| **error** | `error` 文本/边框 + 原因 + 处理建议 | `error` / `error_bg` | 不只靠红色；重要失败用 Modal |
+| **read-only** | 正常文字、无 hover 反馈 | `text` / `bg_container` | 与 disabled 区分 |
+
+> 组件优先补齐 **hover / focus / disabled / empty** 四个高频缺口；selected/loading
+> 按组件语义决定是否存在。
+
+### 3.3 尺寸与密度
+
+- 可点击件最小命中 **24×24**（视觉 12/16 + 外扩 slack）；表单控件高度走
+  `height_small/default/large` = 24/32/40。
+- 同一组件只提供 2-3 档尺寸；非控件组件（Chart / Console / PerfOverlay）不硬套控件三档，
+  但要有明确的最小尺寸与内容优先的缩放策略。
+- 行高与内容密度：正文 22；日志/代码 20；密集 HUD 16-18；表格 32/40/48。
+- compact 下尺寸随 token 缩，不出现「字号缩了、padding 没缩」。
+
+### 3.4 空 / 加载 / 错误 / 长文本
+
+- **空状态**：明确（说明原因）+ 邀请（下一步）。新用户空状态给引导；完成/清空给说明；
+  无数据给「暂无数据 + 操作」。空状态不是一句 `暂无数据` 就结束。
+- **加载**：超过 2s 才显示；用 `Spin` / `Skeleton` 而非空白；长任务给取消/进度；
+  加载指示器保持内容尺寸，避免布局跳动。
+- **错误**：说明发生了什么、为什么、下一步；可重试；重要失败用 Modal，不用一闪而过的
+  Message。
+- **长文本**：优先换行；不可换行时省略 + Tooltip；窄宽下隐藏次要信息，保留主信息；
+  不能画空白块或让文字压住图标。
+
+### 3.5 文案与数字
+
+- 标签用用户语言，不用内部术语；敏感信息说明「为什么需要」。
+- 数字统一千分位/精度/单位；时间统一格式；空单元格用 `-`。
+- 同一屏同级指标统一字号、颜色、单位位置；不要用字号大小制造虚假层级。
+
+### 3.6 响应式与布局
+
+- 按 `breakpoint_sm 768 / md 992 / lg 1200` 设计；1366 宽下不出现横向滚动。
+- 内容优先：先测内容再分配空间，禁止用可用宽度均分代替测量。
+- 图表/画布类：给定最小尺寸 + 宽高比；窄宽隐藏图例/减少刻度，不压缩到不可读。
+- 浮层类：优先四角停靠/锚点定位，不遮挡主内容；窗口 resize 时跟随。
+
+### 3.7 动效与 reduced-motion
+
+- 用 `motion_duration()` / `motion_curve()` / `should_animate()`，不在组件里写 `time.time()`
+  或自建 easing。
+- 连续动画（loading）只改绘制期属性，每帧 `request_repaint()`；显隐/让位不做
+  `request_layout()`（ADR 0008）。
+- reduced/off：直接终值、静态帧、零帧循环；不要只把时长设 0 却仍注册动画。
+
+### 3.8 可访问性与命中
+
+- 焦点顺序 = 视觉顺序；键盘可达；ESC 关闭浮层；Enter/Space 激活。
+- 颜色不是唯一信息通道：状态同时给文字/图标/形状。
+- 对比度：正文 7:1；次级信息 ≥4.5:1；禁用态可放宽但不影响理解。
+- 命中区与视觉分离：视觉 12/16，命中 ≥24；负坐标先守卫再换算（AGENTS §18）。
+
+### 3.9 三主题验收
+
+任何组件交付前至少检查：
+
+| 维度 | 检查 |
+|:---|:---|
+| light / dark / compact | 颜色、边框、阴影、文字不消失、不溢出 |
+| 宽度 1366 / 1440 / 1920 | 不横向滚动；图例/标签可读 |
+| 空 / 加载 / 错误 / 长文本 | 四态都有设计 |
+| 键盘 / 鼠标 | 焦点可见、Tab 顺序合理、命中足够 |
+| reduced-motion | 无动画、无帧循环、终值正确 |
+
+---
+
+## 4. 自研组件逐组件规范
+
+> antd 对应组件（Button / Table / Modal / Menu / Select / Tabs / Form 等）的组件级规范
+> 以 antd 官方为准；本节只覆盖没有 antd 对应物的自研组件。两类组件都受 §2/§3/§5/§8 约束。
+>
+> 每节结构：**角色 / 最近邻原型 → 设计规则 → 现状锚点 → 建议**。
+> 「现状锚点」只记录与设计相关的实现事实，完整行为见组件 docstring 与对应 GUIDE。
+
+### 4.1 Chart
+
+**角色 / 原型**：数据可视化，最近邻是 antd「可视化」规范 + 数据展示规范。
+核心不是「像某个 antd 组件」，而是可视化的四原则：**准确、有效、清晰、美**。
+
+**设计规则**
+
+- **准确**：柱状图零基线；不截断 y 轴制造虚假差异；分类轴顺序稳定；不遗漏负值/空值。
+- **有效**：一图一个结论；系列 ≤ 6；优先直接标注，图例只做补充；去掉无信息装饰。
+- **清晰**：标题说结论、副标题说口径/单位；轴标签不重叠；图例可读；Tooltip 带单位。
+- **美**：留白足够；颜色克制；网格线弱于数据；不使用渐变/阴影堆装饰。
+- **类型**：时间趋势 → 折线/面积；分类对比 → 柱状；分布 → 散点；占比 → 饼/环；
+  流程 → 漏斗。类型错了，再美也不准确。
+- **交互**：先概览、再聚焦、按需详情；hover 给 Tooltip；不做无意义的入场动画。
+- **极端态**：无数据 → Empty/说明；加载 → Skeleton/Spin；错误 → Alert/Result + 重试；
+  系列过多 → 折叠/滚动图例；窄宽 → 隐藏图例、减少刻度。
+
+**现状锚点**
+
+- 标题 `14/700`、副标题 `12/400 text_secondary`、图例 `12`、轴 `12 text_secondary`；
+  网格 `border_secondary`（`chart.py:648`、`:638-643`、`:606-632`、`:101-105`）。
+- 默认系列色 = `primary/success/warning/error/info` + 各自 `palette[5]`（`chart.py:303-317`）。
+- 画布默认 400×250；饼/环/雷达 280×280（`chart.py:533-536`）。
+- 背景默认透明；设置背景色时圆角取 `chart_metrics()["background_radius"]` = `border_radius_sm` 4
+  （`chart.py:554-561`、`_metrics.py:622`）。
+- **没有 empty / loading / error 分支**（全文件无空态处理）；数据为空时直接画坐标轴。
+- 悬停高亮按 RGB 每通道 `+30` 提亮（`chart.py:903-907`、`:991-995`），不走色板档位；
+  圆环/环形图中心与数据点描边用 `bg_container`（`chart.py:735`、`:1093`），放在
+  `bg_layout` / `bg_elevated` 表面上会出现色块。
+- `disabled` 未参与悬停/命中（`chart.py:366-398` 只判 tooltip）；图表没有 compact
+  度量表（`_metrics.py:1247-1296` 未覆盖 Chart）。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P0 | 补空/加载/错误三态 | 空态用 `Empty` + 「暂无数据」；加载用 Skeleton/Spin；错误用 Alert + 重试 |
+| P1 | 标题 700 → 600 | 对齐 antd 两档字重；`14/600` 已是标题档 |
+| P1 | 分类色与语义色分离 | 至少 `error` 红只给阈值/告警；普通系列用非状态色；图例说明颜色不代表状态 |
+| P1 | 响应式尺寸 | 最小 280×200；窄宽隐藏图例/减少刻度；不要固定 400×250 溢出容器 |
+| P1 | 悬停走色板 | `+30` 提亮改为 `X_hover` / `palette[5]`，暗色下才不会过曝 |
+| P2 | 背景圆角 4 → 8 | Chart 作为「表面」时用 `border_radius_lg`；透明背景不受影响（需视觉确认） |
+| P2 | 数值标签默认关闭 | `show_values=False` 正确；多系列时开启会互相遮挡，需自动抽稀 |
+| P2 | 暗色表面跟随 | 圆环中心/描边改为所在表面 token（`bg_container` / `bg_elevated`） |
+| P2 | disabled 行为 | disabled 时关闭 tooltip/悬停高亮，保留静态图 |
+
+### 4.2 Console
+
+**角色 / 原型**：日志/终端输出，最近邻是 antd「字体（代码/终端）」+ 数据展示 + 反馈。
+它不是 Input，也不是 Table：读为主、写为辅、可选中复制、可滚动。
+
+**设计规则**
+
+- **表面**：页面内日志跟随 `bg_container`（亮色白底、暗色深底）；终端语义显式用
+  `bg_code`（两个主题下都是深色）。二者只能选一个，不要一半白一半黑。
+- **排版**：`12/20` 起步；代码/终端用等宽；时间戳 `text_tertiary`；级别色只标级别。
+- **可读性**：行距 ≥ 2；长行换行；单行过长不横向滚动；行号/时间列可选但要对齐。
+- **交互**：可选中复制；滚动条 overlay/thumb-only；用户上滚暂停自动滚动，回到底部恢复；
+  提供「跳到最新」提示（有则更好）。
+- **反馈**：复制成功给轻提示；空日志给「暂无日志 + 说明」；清空/暂停有明确状态。
+- **极端态**：10 万行不卡（虚拟化已有）；超长行截断/换行；暗色下前景对比足够。
+
+**现状锚点**
+
+- 默认表面 `bg_container`、边框 `border`、圆角 `border_radius` 6、字号 `font_size_sm` 12、
+  行间距 2、padding 6/4、滚动条 thumb-only（`console.py:508-544`、`_metrics.py:955`）。
+- 级别色走 `resolve_type_color`，默认 `text`；`bold` 用 700（`console.py:63-77`）。
+- 有文本选择 + `text_selection_bg`；有自动滚动暂停/恢复；无空态文案（全文件无 empty）。
+- 已注册焦点（`console.py:489-491`）但不绘制焦点提示；鼠标选择/键盘复制未判
+  `disabled`（`console.py:804-807`）。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P1 | 补空态 | 「暂无日志」+ 一句说明；不要留纯空白面板 |
+| P1 | 行高校齐 20 | 用 `line_height_sm`，避免 12 字号配 18 行高显得拥挤 |
+| P1 | 焦点提示 | 已注册焦点但不画提示；用 `primary.with_alpha(25)` 2px 外环（参考 `_picker_base.py:1023-1040`） |
+| P2 | disabled 闸门 | 鼠标选择/键盘复制在 disabled 下应停止，保留只读展示 |
+| P2 | padding 6 → 8 | 水平内边距回到 4px 网格（6 是历史值） |
+| P2 | 等宽字体开关 | 代码/终端语义提供 mono family；普通日志保持系统字体 |
+| P2 | bold 700 → 600 | 与 antd 强调字重一致；用户显式 bold 可保留 700 |
+| P2 | 复制反馈 | 复制成功用 Message（轻量、不打断） |
+| P2 | 表面角色统一 | 作为「代码块」用 6 或 8 需二选一；若按表面角色应 `border_radius_lg` 8（需视觉确认） |
+
+### 4.3 PerformanceOverlay
+
+**角色 / 原型**：开发者 HUD，最近邻是 antd「浮层阴影」+ 数据展示 + Tooltip 层。
+它是工具，不是产品内容：要小、要稳、要不抢焦点。
+
+**设计规则**
+
+- **表面**：`bg_elevated` + 次级阴影 + `border_radius_lg`；不遮挡主内容，四角停靠留 8。
+- **排版**：FPS 大数字 `24/600`；指标标签 `12/400 text_tertiary`；数值右对齐、等宽数字。
+- **颜色**：FPS 按阈值 success/warning/error，但必须同时有数值/标签；无样本显示 `--`。
+- **密度**：一行两列、行高 16、gap 2；信息完整但不拥挤；不要加第三条指标列。
+- **交互**：整个面板拦截点击，只有关闭按钮有动作；关闭视觉 12 时热区至少 24；
+  不抢焦点、不阻断内容交互（tooltip 层无 barrier）。
+- **动效**：100ms 采样是数据刷新，不加过渡；隐藏即停帧；不做入场动画。
+- **极端态**：无样本、UI 线程冻结、目标帧率未知都要有可读输出。
+
+**现状锚点**
+
+- 232 宽、padding 10、header 18、行高 16、corner margin 8、关闭 12、面板圆角 6
+  （`_metrics.py:1005-1020`、`perf_overlay.py:494`）。
+- `bg_elevated` + `shadow_secondary_color`；但阴影 offset/blur 取 metrics 的 4/16
+  （`perf_overlay.py:497-506`），主题 `shadow_secondary_offset_y` 是 6、blur 是 16，
+  并未完全走阴影 token。
+- 字体 `sm/xs/xxl`，weight 600/400；标签 `text_secondary/tertiary`。
+- 关闭视觉 12 + slack 4 = 20 命中（`perf_overlay.py:383-398`），未到 24。
+- compact 只缩 width / padding / chart（`_metrics.py:1287-1295`），不缩
+  `row_height` / `header_height` / `close_size`。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P1 | 关闭命中 ≥24 | 视觉可保持 12，slack 加到 6 或视觉 16 |
+| P1 | 阈值色 + 文本双通道 | FPS 数字旁保留 `FPS` 与目标值，避免只靠颜色 |
+| P1 | 阴影走主题档位 | offset/blur 用 `shadow_secondary_offset_y/blur`（6/16），不要 metrics 4/16 |
+| P2 | padding 10 → 12 | 回到 4px 网格；面板宽度同步 +4（需视觉确认） |
+| P2 | 紧凑 HUD 档 | compact 同步缩 `row_height` / `header_height` / `close_size`，不只缩宽 |
+| P2 | 关闭 hover | 当前只有 pressed 变 `text_secondary`；补 hover 提示可点击 |
+| P2 | 表面圆角 6 → 8 | 浮层面板按「表面」角色用 `border_radius_lg`（需视觉确认） |
+
+### 4.4 Loading（Spin / SimpleLoading / DotLoading）
+
+**角色 / 原型**：反馈中的「加载状态」，最近邻是 antd `Spin` + 反馈规范。
+三者是同一语义的不同表现，不是三种品牌动画。
+
+**设计规则**
+
+- **时机**：操作 >2s 才显示；短操作不要闪一下；`delay` 用于避免闪烁。
+- **尺寸**：16 / 20 / 24 三档；独立加载器默认 24（`height_small`）；包裹内容时居中。
+- **颜色**：只用 `primary`；遮罩用 `bg_mask`（`0.45`），加载遮罩可更轻，但不要超过
+  antd 遮罩强度；不按业务状态换色。
+- **文案**：`tip` 用 `12/400 text_secondary`，与指示器垂直居中；文案不换行溢出。
+- **行为**：加载中锁交互、保持原尺寸；长任务提供取消/进度；完成后立即移除占位。
+- **动效**：连续循环合法；reduced/off 时静态显示；隐藏时暂停（`_LoadingBase` 协议）。
+
+**现状锚点**
+
+- 颜色默认 `primary`、尺寸默认 `height_small` 24；遮罩颜色 `bg_mask`，但默认
+  `overlay_opacity=0.5` 覆盖其 0.45 alpha
+  （`_loading_base.py:81-92`、`loading.py:183`）。
+- `Spin` 旋转 360°/s；`SimpleLoading` 呼吸 1.5Hz；`DotLoading` 1.0Hz（`loading.py:89-153`、
+  `simple_loading.py:65-78`、`:194-234`）。
+- `delay` 默认 0；`_LoadingBase` 已接 `should_animate()` 与暂停协议（`_loading_base.py:152-164`）。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P1 | 明示 2s 阈值 | 文档/示例建议 `delay=2.0` 用于页面级加载；按钮内加载可立即显示 |
+| P1 | reduced/off 静态验收 | 确认三件套在 `motion=off` 下不注册动画、不占帧 |
+| P2 | tip 排版 | 用 `line_height_sm` 20，避免 12 字号贴边 |
+| P2 | 尺寸档规范化 | 组件文档写清 16/20/24；不要出现 13/18 等一次性尺寸 |
+
+### 4.5 ModalMask
+
+**角色 / 原型**：裸模态遮罩，最近邻是 antd `Modal` 的 mask + 浮层层级。
+它只负责「阻断 + 变暗 + 居中内容」，不负责对话框语义。
+
+**设计规则**
+
+- 遮罩 `bg_mask` `0.45`；不叠加第二层遮罩；若 child 是面板，用 `bg_elevated` + 8 圆角
+  + 次级阴影，由面板组件负责。
+- 点击遮罩关闭与否是产品决策：破坏性/表单场景默认**不关**（防误触丢数据）；只读提示可关。
+- ESC 关闭、焦点陷阱、滚动锁定由浮层/面板层负责；遮罩本身只消费点击。
+- fade `0.3s`（表面级）；关闭时先播完再卸载；不因动画重新布局。
+- 内容居中且不超过窗口安全边距；窄窗口下内容可滚动。
+
+**现状锚点**
+
+- `bg_mask` 0.45（`theme.py:289`）；`mask_closable=False`（`modal.py:50`）；点击遮罩消费事件；
+  内容居中；fade 0.3s（表面级 `duration_slow`，由 `_AnimatedOverlayBase` 驱动，
+  `modal.py:191-224`）。
+- 无 ESC/焦点逻辑（属于面板/浮层职责）；无自身阴影（由 child 负责）。
+- 这是本组里遮罩 alpha / fade 时长全部对齐 antd v6 的组件。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P2 | 明确 ESC/焦点归属 | 在文档中写清：ModalMask 不抢焦点，面板需自行 trap/ESC |
+| P2 | 遮罩点击策略文档化 | 默认 False 是安全选择；业务可显式 `mask_closable=True` |
+| P2 | 内容安全边距 | 居中内容加 `spacing_lg` 边距，窄窗不贴边 |
+
+### 4.6 Fullscreen
+
+**角色 / 原型**：全屏内容层，antd 无对应物；按「表面级浮层 + 布局」规则处理。
+它没有遮罩，本质是「把内容提升到 bg_layout 表面并铺满」。
+
+**设计规则**
+
+- 背景 `bg_layout`；内容全屏铺满；无遮罩；不叠加第二个 Fullscreen。
+- 必须始终有退出路径：ESC + 可见的关闭/退出按钮或提示；退出后恢复窗口状态。
+- fade 0.2s；内容不因动画重排；焦点进入全屏内容，退出后归还。
+- 内容按约束适配；视频/画布保持宽高比；文本类限制行宽。
+
+**现状锚点**
+
+- 默认 `bg_layout`（`fullscreen.py:69`）；ESC 关闭；fade 0.2s（`OverlayMotion duration="base"`）；
+  `fullscreen` 命名层；无遮罩。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P1 | 可见退出 affordance | 不只依赖 ESC；全屏内容角落提供关闭/退出 |
+| P1 | 焦点归还 | 退出后焦点回到触发元素 |
+| P2 | 内容最大宽度 | 文本/表单类全屏内容限宽（如 960），避免超宽行 |
+
+### 4.7 Icon / Svg
+
+**角色 / 原型**：图标，最近邻是 antd 图标设计规范。
+`Icon` 是文本/Emoji/Svg 的统一入口；`Svg` 是路径渲染原语。
+
+**设计规则**
+
+- 尺寸档：12 / 14 / 16 / 20 / 24；默认 16；同一区域统一。
+- 单色继承文字；状态色只表状态；可点击图标补 hover/active 与 ≥24 命中。
+- 24 网格、线条/圆角/角度落在 8 倍数；视觉重心对齐，不靠手调 y。
+- Emoji 只做装饰/兜底；关键操作图标用 Svg，保证跨平台可染色。
+- 图标按钮要有可访问标签（`Tooltip` 或 `aria` 等价物）。
+
+**现状锚点**
+
+- `Icon` 默认 16、颜色 `text`；`Svg` 默认色 `text`，路径 fill/stroke 优先
+  （`icon.py:47`、`:62`；`svg.py:55`、`:219-229`）。
+- 可点击 `Icon` 有 hover 光标与 `_pressed` 标志，但 `_pressed` 只写不读、render 不消费，
+  颜色也不变（`icon.py:104-126`、`:249-272`）；`disabled` 未拦截 hover/pressed 处理器。
+- 默认 `size=16.0` 是字面量，不随 compact / 字号缩放（`icon.py:47`）。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P2 | 可点击态视觉 | hover/active 改 `primary`/`primary_hover`；命中 ≥24 |
+| P2 | 清理死状态 | `_pressed` 要么在 render 中消费（压深/变色），要么删除 |
+| P2 | disabled 闸门 | disabled 时不显示手型光标、不记录按下 |
+| P2 | 尺寸档校验 | 组件层不做枚举，但文档/示例统一 12/14/16/20/24 |
+| P2 | 状态图标 | 成功/警告/错误图标用语义色 + 文字，不单独用颜色 |
+
+### 4.8 Effects（Opacity / Transform / ClipRect / ClipPath / Shadow / Border / Background / Visible / Disabled）
+
+**角色 / 原型**：无观点的视觉原语，antd 无对应组件；只服从令牌、层级、动效与语义规则。
+
+**设计规则**
+
+- **布局透明**：效果器不改变子组件布局（父约束下传，自身取子尺寸）。
+- **颜色不预设**：`Background` / `Border` 默认无填充/无描边；调用方传 token。
+- **阴影成组**：color / offset / blur 取同一档（light / medium / secondary），不跨档拼。
+- **边框与阴影二选一**：在流内容用边框，浮起才用阴影；不要两者叠加制造「卡片套卡片」。
+- **透明度下限**：正文/关键信息不要低于可读对比；禁用态用 `text_disabled` 而非整体 0.2。
+- **Transform / Clip 只用于动效/揭示**：绘制期生效，不参与布局；动画帧不 `request_layout()`。
+- **Visible vs Disabled**：`Visible` 隐藏但保留状态；`Disabled` 禁交互 + 轻遮罩提示不可用，
+  遮罩不能淹没语义色（选中/填充仍可辨）；需要卸载用 `Show` 默认行为。
+
+**现状锚点**
+
+- `_SingleChildEffectBase` 布局透明代理（`effects/_base.py:50-58`）。
+- `Shadow` 默认颜色 `shadow_medium_color`，但模糊/偏移取 `shadow_light_*`（`shadow.py:69-92`）。
+- `Opacity` 为 0 时不可命中（`opacity.py:60-67`）；`Visible` = `Show(keep_alive=True)`。
+- `Background` / `Border` 默认 `None` → 不绘制（`background.py:39-42`、`border.py:37-39`）；
+  默认 `radius=0`，调用方不传就是直角。
+- `Disabled` 遮罩用 `fill_quaternary` 5%（`disabled.py:62`、`:315`）：暗色下该 token 偏白，
+  会把内容**提亮**而不是压暗；`radius=0` 还会把圆角子组件切成直角。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P1 | Disabled 遮罩方向 | 用 `bg_mask` 低 alpha 或 `text_disabled` 语义，亮/暗都应是「压暗」；继承子组件圆角 |
+| P2 | Shadow 档位成组 | 默认用 light 组，或显式 medium 组；不要 medium 色 + light 模糊 |
+| P2 | 边框/背景默认圆角 | `radius=None` → `theme.border_radius`，与控件圆角一致（当前 0） |
+| P2 | 文档补「边框 vs 阴影」 | 在效果器 docstring 写清使用边界 |
+| P2 | 透明度可访问性 | 禁用/次要文本不要用整体 Opacity 压到不可读 |
+
+### 4.9 Layouts（Row / Column / Container / Stack / Positioned / GridView / ListView / ScrollView / Scrollbar / Wrap / Center / Align / Padding / SizedBox / Expanded / Flexible / Spacer）
+
+**角色 / 原型**：Flutter 语义的布局原语，与 antd 的 Flex/Space/Layout 不是同一套。
+它们不提供视觉身份，但决定页面节奏，必须服从 antd 的网格与表面规则。
+
+**设计规则**
+
+- 间距落 4px 网格；优先 8/16/24；`spacing_sm` 12 是半步。
+- 容器（`Container`）是「表面」：`bg_container` / `bg_layout` + `border_radius_lg`（8）
+  + `border`；不做无意义的阴影。
+- 栅格（`GridView`）：gutter 16；一行最多 4 张卡片；窄宽自动减列；单元格内边距 16。
+- 列表（`ListView`）：行高 32/40/48；分割线 `border_secondary`；hover `fill_secondary`。
+- 滚动条：overlay、thumb-only、6-8 宽、圆角胶囊、hover 加深；不常驻抢占布局。
+- `Stack` / `Positioned`：用于浮层/角标，不用于常规排版；z 序显式。
+- `Wrap`：行间距 ≥ 主轴间距；最后一行不拉伸。
+- 响应式：用 `LayoutBuilder` / `MediaQuery` + 断点，不写死 1366。
+
+**现状锚点**
+
+- `GridView` 默认 `spacing=10` / `run_spacing=10`（`grid_view.py:61-62`），不在 4px 网格。
+- `Scrollbar` 轨道/滑块用 `fill` / `fill_secondary` / `fill_tertiary`；轨道圆角
+  `border_radius_sm`、滑块 `width/2`（`scrollbar.py:391-402`）；自动隐藏淡出 0.6s
+  线性（`scrollbar.py:48-51`、`:128`），不在 antd 0.1/0.2/0.3 档内。
+- `Splitter` 虽是 antd 组件，但热区/状态可作参考：bar 6、handle 20、hover/active `primary`、
+  背景 `fill_secondary/tertiary`（`_metrics.py:466-472`、`splitter.py:712-739`）。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P2 | GridView 默认 10 → 12 | 回到 4px 网格（需视觉确认） |
+| P2 | 布局示例统一 gutter 16 | 文档/示例不出现 10/14/18 的 gutter |
+| P2 | 滚动条热区 | 视觉 6-8，命中可外扩；不要靠加宽视觉条解决命中 |
+| P2 | 滚动条动效 | 0.6s 线性 → `motion_duration("slow")` + `motion_curve("leave")` |
+| P2 | 滚动条圆角一致 | 轨道 `sm` 与滑块 `width/2` 二选一，避免同一条内两种圆角 |
+
+### 4.10 Control Flow 与过渡
+
+**角色 / 原型**：`For` / `Show` / `Switch` / `Match` / `Index` / `Provider` / `ErrorBoundary`
+是渲染控制，antd 无对应组件；视觉上只关「出现/消失/切换」的过渡。
+
+**设计规则**
+
+- 过渡语义对齐 antd：**Adding**（新增元素要能被识别）、**Receding**（移除要说明）、
+  **Normal**（不变元素保持上下文）。
+- 默认不做动画：高频数据列表、表单联动、条件切换立即完成；只有浮层/展开/新增高亮值得动。
+- `Show` 默认卸载（无离场）；需要离场用 `transition=True`（0.2s fade）。
+  `Visible` 隐藏保留状态，不播放动画。
+- 列表增删不整表重排；需要高亮新增项时用背景色渐隐（几秒），不改变行高。
+- reduced/off 直接终值。
+
+**现状锚点**
+
+- `Show(transition=True)` 0.2s 淡出，与 `keep_alive` / `fallback` 互斥
+  （`control_flow/show.py:79-103`、`:253-310`）。
+- `For` / `Index` 按 key 复用；`Visible` = `Show(keep_alive=True)`（`visible.py:14-53`）。
+- 默认 `transition=False`，零开销（`show.py:288`）。
+
+**建议**
+
+| 优先级 | 建议 | 说明 |
+|:---|:---|:---|
+| P2 | 文档补过渡语义 | 在控制流文档写清 Adding/Receding/Normal 的适用场景 |
+| P2 | 高亮新增行 | 表格/列表新增项用 `primary_bg` 渐隐 2-3s，不永久着色 |
+
+### 4.11 基础设施（OverlayComponent / Shortcuts / Actions / AnimatedProps / RouterView）
+
+- **OverlayComponent**：只定义显隐/层/生命周期，无视觉；视觉由子类负责。显隐动画统一用
+  `OverlayMotion`，不做入场动画的组件不要强行加。
+- **Shortcuts / Actions**：无视觉；要求键盘可达、冲突可诊断、焦点不丢失。
+- **AnimatedProps**：动效原语；目标属性必须可插值；用 `motion_duration()` / `should_animate()`；
+  不对布局属性做高频动画。当前默认 `duration=0.3` + `EaseOutCurve`（`animated_props.py:91`、
+  `:151`），未走 motion token，建议改为启动时解析。
+- **RouterView / MediaQuery / LayoutBuilder**：无视觉；不改变页面令牌与断点体系。
+
+---
+
+## 5. 新建 / 改造组件设计检查清单
+
+> 所有组件通用：antd 对应组件另对照 antd 官方组件文档；自研组件另过 §4 的逐组件规范。
+> 按顺序过，缺一项视为未完成设计：
+
+| # | 检查项 | 通过标准 |
+|:--|:---|:---|
+| 1 | 角色 | 说清它是「antd 对应组件 / 自研视觉组件 / 原语 / 基础设施」；前两类必须过本规范 §2/§3 |
+| 2 | 原型 | antd 对应组件以 antd 官方为准；自研组件找最近邻原型，并写明借用了哪几条规则 |
+| 3 | 令牌 | 颜色只读 Alias/Component；尺寸只读 `theme.*` / `_metrics.py`；无字面量 |
+| 4 | 字号 | ≤3 档；用 `font_size_*`；不出现 11/13/17 等一次性字号 |
+| 5 | 字重 | 400/600；700 仅用户显式 bold |
+| 6 | 间距 | 4px 网格；padding/gap 来自 metrics；不出现 10/11/13/15/18/20 |
+| 7 | 圆角 | 按角色：控件 6 / 表面 8 / 小件 4 / 胶囊；不混用大圆角 |
+| 8 | 层级 | 在流用边框；浮层才用阴影；阴影成组取档 |
+| 9 | 表面 | `bg_layout` / `bg_container` / `bg_elevated` 三层；不硬编码白/灰 |
+| 10 | 状态 | default / hover / focus-visible / pressed / disabled；按语义补 selected/loading |
+| 11 | 焦点 | 键盘可见；不无替代移除焦点；焦点顺序合理 |
+| 12 | 禁用 | 只禁交互，不覆盖选中/语义色；对比可读 |
+| 13 | 空态 | 说明原因 + 下一步；不是空白或一句「暂无数据」 |
+| 14 | 加载 | >2s 才显示；保持尺寸；长任务可取消 |
+| 15 | 错误 | 原因 + 处理建议 + 重试；重要失败用 Modal |
+| 16 | 长文本 | 换行/省略 + Tooltip；窄宽保留主信息；不压图标 |
+| 17 | 数字 | 千分位/精度/单位/等宽；同屏同级一致 |
+| 18 | 动效 | 0.1/0.2/0.3；reduced/off 终值；不做无意义动画 |
+| 19 | 布局动画 | 只落在条目级布局根；不用整窗 `request_layout()` |
+| 20 | 命中 | 视觉与命中分离；≥24；负坐标守卫 |
+| 21 | 对比度 | 正文 7:1；次级 ≥4.5:1；颜色非唯一通道 |
+| 22 | 暗色 | 三主题走查；无消失/无低对比 |
+| 23 | 紧凑 | 字号/行高/padding 同步缩；不溢出 |
+| 24 | 响应式 | 1366/1440/1920 可用；窄宽有降级 |
+| 25 | 验收 | light/dark/compact × 空/加载/错误/长文本 截图或测试 |
+
+---
+
+## 6. 反模式
+
+| ❌ 反模式 | ✅ 正确做法 | 依据 |
+|:---|:---|:---|
+| Chart 用 `error` 红画普通系列 | 语义色只给阈值/告警；分类用非状态色 | antd 色彩：功能色只表状态 |
+| Console 给每行日志上不同颜色 | 只有级别/关键字着色，正文 `text` | 意义感：颜色不装饰 |
+| 组件用 10/11/13px padding | 4px 网格 + metrics | antd 布局：4px/8px 网格 |
+| 卡片套卡片都加阴影 | 在流用边框；浮层才阴影 | antd：flat-first |
+| 阴影 color 用 medium、blur 用 light | 同档位成组取 | antd 三层阴影 |
+| 圆角 16 的按钮/4 的卡片 | 按角色：控件 6 / 表面 8 / 小件 4 | antd 形状 |
+| 两个 primary 实心按钮并排 | 一个主操作，其余 default | antd DESIGN.md |
+| 图表空数据画空白坐标轴 | Empty + 说明 + 操作 | antd 空状态 |
+| 加载 0.2s 闪一下 | `delay` / 2s 阈值 | antd 反馈 |
+| 只靠颜色表达状态 | 颜色 + 文字/图标/形状 | 可访问性 |
+| 组件去掉 focus 边框 | 1px primary + 2px 10% 外环 | antd 焦点/Input activeShadow |
+| 禁用态把选中色换成灰 | 只禁交互，保留语义色 | AGENTS §6 / 历史 bug Rate |
+| 大列表每行入场动画 | 默认无动画；只高亮新增项 | antd 过渡：克制 |
+| 用 30/38 展示字号 | 产品内最大 24（无 token 不发明） | 本仓字阶 |
+
+---
+
+## 7. 现状差距与优先级（2026-11-30 静态审计）
+
+> 口径：只列「影响自研组件与 antd 并排一致性」的项；不包含功能缺陷。
+> antd 对应组件的组件级差距按其官方规格另行审计，但它们同样必须满足 §3 状态契约与 §8 验收矩阵。
+> 所有视觉变化默认「需视觉确认」，不在本规范直接改代码。
+
+| 优先级 | 组件 | 差距 | 建议 | 视觉变化 |
+|:---|:---|:---|:---|:---|
+| P0 | Chart | 无空/加载/错误态 | 补 `Empty` / Skeleton / Alert | 新增状态 |
+| P1 | Chart | 标题/饼图标签 700；语义色当分类色；悬停 `+30` 提亮 | 600；分类色；走 `X_hover`/色板档 | 是 |
+| P1 | Chart | 固定 400×250，无响应式降级 | 最小尺寸 + 隐藏图例/刻度 | 是 |
+| P1 | Chart | 暗色表面耦合：圆环中心/描边用 `bg_container` | 按所在表面取 `bg_layout`/`bg_elevated` | 是 |
+| P1 | Console | 无空态 | 「暂无日志」+ 说明 | 新增 |
+| P1 | Console | 注册焦点但无视觉；disabled 未闸门选择/复制 | 焦点外环；disabled 停交互 | 是 |
+| P1 | PerformanceOverlay | 关闭命中 20 < 24；阴影 offset/blur 未走主题（4/16 vs 6/16） | slack 6 或视觉 16；用 `shadow_secondary_*` | 是（热区） |
+| P1 | Loading | 2s 阈值/降级未在文档固化 | 文档 + 示例；reduced 验收 | 否 |
+| P1 | Fullscreen | 无可见退出 affordance | 角落退出按钮 + ESC | 是 |
+| P1 | 全局 | 自研组件 focus 可见性不统一 | 统一 1px+2px 外环（参考 `_picker_base.py:1023-1040`） | 是 |
+| P1 | 全局 | disabled 未接入 Chart/Console/Icon/Scrollbar | disabled 时停 hover/选择/拖拽，保留静态展示 | 是（行为） |
+| P2 | ModalMask | ESC/焦点归属未文档化（设计上由宿主/面板负责） | 文档写清职责 | 否 |
+| P2 | Console | 行高 18；bold 700；padding 6；compact 只缩字号 | 20 行高；600；8；补 compact padding | 是 |
+| P2 | PerfOverlay | padding 10；compact 只缩宽/不缩行高/header/close | 12（宽度 +4）；补 compact 档 | 是 |
+| P2 | Loading | 遮罩 `overlay_opacity=0.5` 覆盖 `bg_mask` 0.45 | 默认用 `bg_mask` 自带 alpha（P2） | 是（轻微） |
+| P2 | Effects | Shadow 跨档；Disabled 遮罩偏白/直角；Border/Background 默认 radius 0 | 同档成组；压暗 + 继承圆角；默认 `border_radius` | 是 |
+| P2 | GridView | 默认 spacing 10 | 12 | 是 |
+| P2 | Scrollbar | 0.6s 线性淡出；轨道/滑块圆角不一致 | `motion_duration("slow")` + `motion_curve("leave")`；统一圆角 | 是 |
+| P2 | AnimatedProps | 默认 `duration=0.3` + `EaseOutCurve`，未走 motion token | 启动时解析 `motion_duration()` / `motion_curve()` | 是 |
+| P2 | Icon | `_pressed` 死状态；`size=16` 不随 compact；disabled 仍手型 | 消费/删除 `_pressed`；尺寸跟字号；disabled 闸门 | 是 |
+| P2 | Chart | 图例色块复用 `bar_radius`（`bar_radius=0` 时图例变方）；无 compact 度量表 | 独立 swatch 圆角；补 compact 表 | 是 |
+| P2 | Chart / Console / PerfOverlay | 表面圆角 4/6/6 与「表面 8」不一致 | 二选一，写清角色 | 是 |
+
+> P0 = 缺状态导致内容不可理解；P1 = 与 antd 并排明显不一致或可访问性不足；
+> P2 = 一致性/精致度问题，可排期。
+
+---
+
+## 8. 验收与回归
+
+### 8.1 设计走查矩阵
+
+| 维度 | 取值 |
+|:---|:---|
+| 主题 | light / dark / light-compact / dark-compact |
+| 宽度 | 1366 / 1440 / 1920（浮层另测 800 窄窗） |
+| 状态 | default / hover / focus / pressed / disabled / loading / empty / error |
+| 内容 | 正常 / 空 / 超长文本 / 大数据量 / 多系列 |
+| 动效 | full / reduced / off（`set_motion_tier`） |
+
+### 8.2 静态检查
+
+```bash
+# 1) 令牌纪律：组件内不得出现硬编码颜色/尺寸
+rg -n "#[0-9a-fA-F]{6}|Color\.from_rgb|font_size=\d+|radius=\d+" src/tiny_gui/ui
+
+# 2) 自研组件的主题读取
+rg -n "current_theme|_metrics\(\)" src/tiny_gui/ui/chart src/tiny_gui/ui/feedback \
+  src/tiny_gui/ui/effects src/tiny_gui/ui/layouts
+```
+
+> `rg` 可用时优先；不可用用编辑器全局搜索。白名单：测试、示例、平台层。
+
+### 8.3 代码门禁（涉及 `src/` 改动时）
+
+```bash
+uv run ruff check src tests examples
+uv run mypy src
+uv run pytest
+```
+
+---
+
+## 9. 来源与版本
+
+本节所有 antd 结论来自 **antd 6.7.2** 仓库标签下的设计文件（2026-11-30 核对）：
+
+| 文件 | 用途 |
+|:---|:---|
+| [`DESIGN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/DESIGN.md) | v6 机器可读设计文件：色板、字阶、圆角、间距、组件原型、Do/Don't |
+| [`docs/spec/values.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/values.zh-CN.md) | 自然 / 确定性 / 意义感 / 生长性 |
+| [`docs/spec/colors.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/colors.zh-CN.md) | 系统色 / 产品色 / 中性色 / 功能色 |
+| [`docs/spec/layout.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/layout.zh-CN.md) | 8px 网格 / 24 栅格 / 1440 画板 / 模度 |
+| [`docs/spec/font.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/font.zh-CN.md) | 字体家族 / 14 基准 / 字阶行高 / 字重 / 对比度 |
+| [`docs/spec/shadow.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/shadow.zh-CN.md) | 4 个高度层级 / 光源 / 三层阴影 |
+| [`docs/spec/motion.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/motion.zh-CN.md) | 自然 / 高效 / 克制 |
+| [`docs/spec/icon.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/icon.zh-CN.md) | 图标画板 / 出血 / 形式 / 韵律 / 平衡 / 辨识 |
+| [`docs/spec/dark.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/dark.zh-CN.md) | 暗色舒适性 / 信息一致性 |
+| [`docs/spec/visual.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/visual.zh-CN.md) | 可视化四原则 / 图表类型 / 组件 / 交互 |
+| [`docs/spec/feedback.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/feedback.zh-CN.md) | 反馈层级 / 2s 加载 / Message vs Modal |
+| [`docs/spec/data-display.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/data-display.zh-CN.md) | 表格/卡片/折叠/轮播/树/时间线 |
+| [`docs/spec/data-entry.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/data-entry.zh-CN.md) | 录入模式 / 标签 / 帮助 |
+| [`docs/spec/research-empty.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/research-empty.zh-CN.md) | 空状态：明确 + 邀请 |
+| [`docs/spec/research-exception.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/research-exception.zh-CN.md) | 异常页 / 加载失败 / 部分状态 |
+| [`docs/spec/transition.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/transition.zh-CN.md) | Adding / Receding / Normal |
+
+**版本核对方式**
+
+- npm registry `antd/latest` = `6.7.2`（2026-11-30 查询）；
+- antd 6.7.2 的 `DESIGN.md` frontmatter 标注 `version: alpha`，属于仓库新增的机器可读文件；
+  与 `docs/spec` 个别表述有差异时，以 **docs/spec + 运行时 token** 为准（例如 `DESIGN.md`
+  的 spacing YAML 命名与运行时 `paddingXXS/XS/SM/...` 不同）；
+- 本仓 token 参考值固化在 [`tests/theme/antd_reference_data.py`](../tests/theme/antd_reference_data.py)
+  （antd 6.6.8），与 6.7.2 的设计文件只存在补丁级差异；升级 antd 时重跑该参考数据并复核本规范。
+
+> 访问说明：本环境无法直连 `ant.design` 与 `raw.githubusercontent.com`，以上文件通过
+> Gitee 镜像（`raw.giteeusercontent.com`，标签 `6.7.2`）读取；链接对读者仍然有效。
+
+---
+
+## 附录 A：自研组件清单与评审状态
+
+| 组件 | 类别 | 是否有视觉规格 | 本规范位置 | 责任文件 |
+|:---|:---|:---|:---|:---|
+| Chart | 视觉组件 | 是（本规范） | §4.1 | `ui/chart/chart.py` |
+| Console | 视觉组件 | 是（本规范） | §4.2 | `ui/feedback/console.py` |
+| PerformanceOverlay | 视觉组件 | 是（本规范） | §4.3 | `ui/feedback/perf_overlay.py` |
+| Spin / SimpleLoading / DotLoading | 视觉组件 | 是（本规范） | §4.4 | `ui/feedback/loading.py` / `simple_loading.py` |
+| ModalMask | 视觉组件 | 是（本规范） | §4.5 | `ui/feedback/modal.py` |
+| Fullscreen | 视觉组件 | 是（本规范） | §4.6 | `ui/feedback/fullscreen.py` |
+| Icon / Svg | 视觉组件 | 是（本规范） | §4.7 | `ui/display/icon.py` / `svg.py` |
+| AnimatedProps | 视觉原语 | 否（§2/§3） | §4.11 | `ui/display/animated_props.py` |
+| Effects | 视觉原语 | 否（§2/§3） | §4.8 | `ui/effects/` |
+| Layouts | 视觉原语 | 否（§2/§3） | §4.9 | `ui/layouts/` |
+| Control Flow | 视觉原语 | 否（§4.10） | §4.10 | `ui/control_flow/` |
+| OverlayComponent | 基础设施 | 否 | §4.11 | `ui/overlay/component.py` |
+| Shortcuts / Actions | 基础设施 | 否 | §4.11 | `ui/shortcuts.py` |
+| RouterView / MediaQuery / LayoutBuilder | 基础设施 | 否 | §4.11 | `ui/router_view.py` / `media_query.py` |
+| InputHistory | 基础设施（非视觉） | 否 | — | `ui/form/input_history.py` |
+
+---
+
+## 附录 B：一句话速记
+
+- **像 antd，不像「另一个库」**：令牌、网格、字阶、圆角、阴影、动效全部复用。
+- **先找原型**：能对应 antd 组件就抄组件规格；没有就抄最近邻 + 全局规则。
+- **四个必答**：hover？focus？disabled？empty？答不上就是没设计完。
+- **一个主操作，一种状态色，一套分类色**：颜色只表达意图。
+- **在流边框，浮层阴影**：不要给静态内容加阴影。
+- **动效只为解释**：0.1/0.2/0.3，reduced 落终值。
+- **数字不撒谎**：零基线、不截断、带单位、可对比。
