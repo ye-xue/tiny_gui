@@ -67,7 +67,7 @@ class TestEnumContract:
         assert enums.NotificationPosition.BOTTOM_LEFT.value == "bottomLeft"
 
     def test_menu_and_trigger_limited_members(self):
-        # 0.15 起按 antd 语义恢复 VERTICAL（子菜单右侧浮层，不内联撑高）
+        # 0.20 起按 antd 语义恢复 VERTICAL（子菜单右侧浮层，不内联撑高）
         assert {m.value for m in enums.MenuMode} == {"horizontal", "vertical", "inline"}
         assert {m.value for m in enums.TriggerMode} == {"click", "hover", "focus"}
 

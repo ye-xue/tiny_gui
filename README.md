@@ -1,10 +1,10 @@
 # Tiny GUI
 
 > 基于 Ant Design v6 风格的现代化 Python GUI 框架<br>
-> **版本：** 0.19.0<br>
-> **最后校验：** 2026-11-28（tiny_gui 0.19.0；新增实时性能浮层 `window.perf_overlay` 与按需帧指标采样）
+> **版本：** 0.20.0<br>
+> **最后校验：** 2026-11-30（tiny_gui 0.20.0；对齐 antd v6 动效体系与全局动效策略，Menu 长列表 / 溢出 / 交互能力）
 
-> 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 / 0.16 / 0.17 是破坏性版本**：
+> 🚨 **0.8 / 0.9 / 0.10 / 0.11 / 0.12 / 0.14 / 0.16 / 0.17 / 0.20 是破坏性版本**：
 > - **0.8**：旧浮层栈 / 管理器公开面已删除，Dialog 单组件化，`Message` / `Notification` 改为窗口服务。升级前请阅读 [MIGRATION_0.8.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.8.md)。
 > - **0.9**：默认视觉切换到 Ant Design v6，主题 token 改为四层模型（Seed → Map → Alias → Component）。升级前请阅读 [MIGRATION_0.9.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.9.md)。
 > - **0.10**：新增 `App` 多窗口运行时；`Window.close()` 不再停止进程循环；删除 `get_current_window()` / `set_current_window()`。升级前请阅读 [MIGRATION_0.10.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.10.md)。
@@ -14,6 +14,7 @@
 > - **0.14**：布局词汇恢复 Flutter 语义：删除 AntD 栅格 / 布局（`Row` / `Col` 24 栅格、`Flex`、`Space`、`Layout` / `Header` / `Sider` / `Content` / `Footer`），`HBox` / `VBox` 改回 `Row` / `Column`；Form 的 24 栅格改为 `label_width`。升级前请阅读 [MIGRATION_0.14.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.14.md)。
 > - **0.16**：`DateTimePicker` 删除，并入 `DatePicker(show_time=True)`；DatePicker / TimePicker 面板视觉对齐 antd（276 宽月历、24×24 方块格子、time 列 56×28、footer、阴影、8px 圆角）；TimePicker 新增 `need_confirm` / `show_now`。升级前请阅读 [MIGRATION_0.16.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.16.md)。
 > - **0.17**：移除顶层 `Match` 导出，控制流 `Switch` / `Match` 统一从 `tiny_gui.ui.control_flow` 成对导入（顶层 `Switch` 仍为表单开关）。升级前请阅读 [MIGRATION_0.17.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.17.md)。
+> - **0.20**：`Menu.on_click` 由原生 `Event` 回调改为 antd `onClick` 的 `info` 字典载荷；组件动效默认开启（尊重系统 reduced-motion，可用 `set_motion_tier("off")` 关闭）。升级前请阅读 [MIGRATION_0.20.md](https://github.com/ye-xue/tiny_gui/blob/main/docs/MIGRATION_0.20.md)。
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（Windows 8.1+ 默认 DirectComposition 分层合成，Win7 回退 Direct2D 硬件加速）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -28,6 +29,7 @@
 - 🌱 **生命周期管理** - before_mount/on_mount/on_unmount，资源自动清理
 - 🚀 **声明式开发** - For、Show、Switch 等控制流组件
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
+- 🎬 **全局动效体系（0.20+）** - full / reduced / off 三档策略，尊重系统 reduced-motion，统一 motion token 与浮层 pose
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - 平台层统一将物理客户区坐标转换为逻辑像素（事件对象只暴露逻辑坐标）
 - 📊 **浮层系统** - 内容之上按语义分层（modal / message / popover …），后显示的浮层在上（条目插入序 = z 序），`layer=` 放置、窗口服务开箱即用

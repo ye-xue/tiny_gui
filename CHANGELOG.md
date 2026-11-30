@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.20.0 - 2026-11-30
+
+> 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、
+> 统一浮层 pose 与 motion token，数十个组件接入状态过渡 / 入场 / 退场动画；
+> Menu 对齐 antd 长列表、溢出折叠与交互能力，弹层改为描边无阴影。
+
+### 全局动效体系（antd v6 对齐）
+
+- 新增 `ui/motion.py`：`MotionTier` 三档策略（`full` / `reduced` / `off`），来源优先级
+  为程序化 `set_motion_tier()` > 环境变量 `TINY_GUI_MOTION` > 主题 `motion` 开关
+  （`SeedTokens(motion=False)` 降级为 `reduced`）> 系统 reduced-motion > `full`；`should_animate()` / `motion_duration()` / `motion_curve()` /
+  `lerp_color()` 统一出口，禁止组件自建开关或在构造器快照时长。
+- 新增 `MotionValue` 状态过渡基元：可中断 0→1 进度、逐帧 `request_repaint()`，
+  无窗口 / 动效关闭时直接落终值。
+- 新增 `ui/overlay/_motion.py`：`OverlayMotion` + `OverlayPose`（opacity / scale / dx / dy /
+  clip），支持可中断 reverse 与 `on_settled` 回调，浮层显隐与退场统一走该基座。
+- `core/animation.py`：补充 6 条 antd 曲线（`ease_out_circ` / `ease_in_out_circ` /
+  `ease_out_back` / `ease_in_back` / `ease_out_quint` / `ease_in_quint`）、
+  `curve_from_css()`、`Tween(clamp=False)`、`AnimationController.complete_immediately()`、
+  `AnimationManager.finish_all()` 与 `register()` 兜底门禁。
+- 主题新增 motion 种子；`ISystemTheme.is_reduced_motion()` 接入系统偏好
+  （Windows `SPI_GETCLIENTAREAANIMATION`）。
+- 组件接入：
+  - P0：Input / Switch / Checkbox / Radio / Tabs / Progress / Button / Tag 状态过渡；
+    Modal zoom；Tooltip / Popover / Popconfirm `zoom-big-fast`；
+    Select / Dropdown / Cascader / TreeSelect / RangePicker 下拉 `slide-up`。
+  - P1：Collapse / Badge / Card / Rate / Upload / Carousel；Slider / InputNumber /
+    Form help / Picker；Menu inline 展开收起；Drawer 命中与绘制同源、时长 token 化。
+  - P2：Button wave；Skeleton 渐变扫光；Tag / Alert / Fullscreen 离场；
+    Message / Notification v6 stack（默认关闭）与列表高度过渡；
+    MenuPanel / ContextMenu 整体退场；`ui/_presence.py` 通用 appear/leave 与
+    `Show(transition=True)`（默认关闭）。
+- `Transform` 支持任意缩放原点；动画期间命中测试按 pose 逆变换与视觉同源。
+
+### Menu：长列表、溢出与交互对齐
+
+- 弹层最大高度 + 内部滚动（滚轮 / 键盘 / 命中 / 滚动条），级联面板按 hover 行
+  start/end 对齐。
+- 水平栏溢出收进 `…` 子菜单（`overflowed_indicator`）；弹层宽度上限 `popup_max_width`
+  与长标签省略。
+- `inline_collapsed` 子菜单改为右侧浮层；恢复 `MenuMode.VERTICAL`（子菜单浮层，不内联撑高）。
+- 新增 `MenuTriggerAction`（`hover` / `click`）、`trigger_submenu_action` 与打开 / 关闭延迟。
+- 新增 `danger`、Menu 级 `disabled`、`open_keys` 全层级、键盘焦点作用域，以及
+  `on_select` / `on_deselect` / `on_click` 载荷（key / item / selected_keys / key_path /
+  event / domEvent）。
+- 新增 `selectable` / `multiple` / `default_selected_keys` / `default_open_keys` / `inline_indent`。
+- inline 子菜单展开收起动画（motion-collapse）与弹层关闭退场动画。
+- 弹层去掉投影改为 1px 描边，`paint_bounds` 收缩，降低长列表每帧绘制开销。
+
+### 兼容性提示
+
+- `Menu.on_click` 改为 antd `onClick` 业务回调，载荷由原生 `Event` 变为 `info` 字典；
+  需要原生事件时用 `menu.on(EventType.MOUSE_CLICK, ...)`。详见
+  [docs/MIGRATION_0.20.md](docs/MIGRATION_0.20.md)。
+
+### 其他
+
+- 性能基准工具从 `benchmarks/` 迁移到 `examples/benchmarks/`（纯文件移动，内容不变；
+  `examples/` 已被 pytest `norecursedirs` 排除）。
+- 文档：新增 `GUIDE_animation.md` §8 动效策略 / token / 组件矩阵 / 验收清单，
+  补充 `AUDIT_animation_2026-11-29.md` 附录 A。
+
 ## 0.19.0 - 2026-11-28
 
 > 新增窗口级实时性能浮层 `window.perf_overlay`（FPS 波动图 / 布局 / 绘制 / 事件 /
