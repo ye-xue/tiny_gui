@@ -179,6 +179,88 @@ Shortcuts(
 
 **核心一致性**：`on()` 注册的回调在目标阶段和冒泡阶段都会被触发，与 Web `addEventListener` 的默认行为完全一致。
 
+## 列表型组件的项身份与回调载荷
+
+一个组件内画 N 个可点击项（菜单项 / 树节点 / 选择项 / 表格行）时，回调该给原生 `Event`
+还是业务载荷？这不是风格问题，取决于**项身份能否从事件里读出来**。
+
+### 为什么单体组件不能只给 Event
+
+| 事实 | 后果 |
+|:---|:---|
+| 单体组件只有一个命中目标 | `event.target` 只能到组件本身，读不出是哪一行 |
+| 激活时机 ≠ 输入事件时机 | `Menu` 在 `MOUSE_DOWN` 选中；`MOUSE_CLICK` 是 `MOUSE_UP` 后**另建**的事件对象 |
+| 激活来源不止鼠标 | 键盘 `Enter`、外点协议只给坐标、程序化触发 —— 可能**根本没有**输入事件 |
+| 组件级点击 ⊋ 项激活 | 点分割线 / 空白 / 子菜单标题有 `MOUSE_CLICK`，但没有任何项激活 |
+
+所以项身份必须**显式携带**：要么项自己就是事件目标，要么放进一个专用载荷。
+
+### 三种流派（跨框架对照）
+
+| 流派 | 代表 | 项身份从哪来 | 前提 |
+|:---|:---|:---|:---|
+| **A. 每项一个事件目标** | DOM（`event.target.closest()`）、WPF / Avalonia（`e.Source`）、Swing / JavaFX（`getSource()`）、AppKit（`sender`）、Android（`MenuItem` 参数） | 事件本身 / 回调参数 | 一个项 = 一个对象或 widget |
+| **B. 专用命令事件** | wxWidgets（`wx.EVT_MENU` → `wxCommandEvent.GetId()`）、Win32（`WM_COMMAND` 的 `LOWORD(wParam)`）、Swing `ActionEvent.getActionCommand()` | 写在**新建的命令事件**里 | 框架拥有事件类并允许合成（键盘加速器也合成同一个命令事件） |
+| **C. 载荷字典 / 值，不给事件** | antd `onClick({key, keyPath, item, domEvent})`、GTK `GAction` 的 `GVariant` 参数、Qt `QAction.triggered`、Flutter `onSelected(value)`、tkinter 闭包、Dear ImGui 返回值 | 载荷本身 | 项是组件内部数据，没有独立身份 |
+
+跨库的共识：**项身份从不搭在输入事件上**。B 族看似例外，但它挂的是**命令事件**（新造的
+事件类）——因为激活可能来自键盘加速器或工具栏，压根没有鼠标事件可挂。
+
+### 本项目约定（选型 C）
+
+`Menu` / `ContextMenu` 是单体组件（自己绘制 N 行、自己做行命中测试、子菜单是浮层），
+不具备 A 族前提，因此公开回调收业务载荷：
+
+| 组件 | 回调 | 载荷 |
+|:---|:---|:---|
+| `Menu` / `ContextMenu` | `on_select` / `on_deselect` / `on_click` / `on_title_click` | `info` 字典：`key` / `item` / `key_path` / `event` / `domEvent`（选中类另带 `selected_keys`） |
+| `Tabs` | `on_change` | 激活 key（值） |
+| 表单类 | `on_change` | 新值 |
+
+判定标准见 AGENTS §22：**一个组件 = 一个交互目标** → 便捷事件回调收原生 `Event`；
+**一个组件 = N 个逻辑项** → 业务回调收值或 `info`。
+
+`info["event"]` 是**激活来源事件**，不保证存在：键盘 `Enter` 时是 `KeyInputEvent`，
+外点协议路径下是 `None`。需要坐标时先判空，或改用下面的显式注册。
+
+需要原生鼠标事件时显式注册（三阶段事件流不受影响）：
+
+```python
+from tiny_gui.core.events import EventType
+
+menu.on(EventType.MOUSE_CLICK, lambda event: print(event.target, event.local_x, event.local_y))
+```
+
+> 注意这是**组件级点击**（含空白 / 分割线 / 子菜单标题），与「项激活」不是同一个事件集合。
+
+### 反模式：把业务数据挂到共享 `Event` 对象上
+
+`Event` 是可变类，技术上确实能挂字段，但会引入四个问题：
+
+1. **阶段不一致**：事件在捕获阶段先经过祖先（`Window` / `OverlayHost`），目标组件只能在
+   目标阶段写入，捕获监听器永远读到旧状态；
+2. **跨层污染**：`Event` 是平台层「OS 消息 → 统一事件」的翻译产物（AGENTS §1），组件往里
+   写业务数据属于反向依赖；
+3. **共享歧义**：同一事件对象在整棵树里传递，多个组件各写各的载荷会互相覆盖；
+4. **无事件可挂**：键盘激活 / 外点协议 / 程序化触发必须伪造带假坐标、假 target 的事件，
+   比直接传载荷更糟。
+
+需要「事件里也带项身份」时用**加法**而不是改签名：在激活点额外派发
+`CustomEvent(name, data)`，让 `on()` 监听者参与捕获 / 冒泡 / `stop_propagation()`。
+（`core/events.py` 已有 `CustomEvent` 定义，但**尚未接入派发路径**——落地前需先补合成事件的
+分发入口。）
+
+### 变更纪律
+
+把一个组件的便捷回调（原生 `Event`）改成业务回调时，必须同时：
+
+1. 在组件 docstring / `Args` 中写明载荷字段；
+2. 在对应 `docs/MIGRATION_x.y.md` 中**分别写出「载荷变化」与「语义变化」**——触发时机与
+   触发范围（项 vs 组件）通常一起变；
+3. 保留原生事件入口（`component.on(EventType.X, cb)`），不允许出现「只拿得到载荷、
+   拿不到坐标」的组件；
+4. 同步测试中的载荷断言，并覆盖鼠标 / 键盘 / 外点三条激活路径。
+
 ## 注意事项
 
 1. **MOUSE_ENTER / MOUSE_LEAVE 沿公共祖先链分发且不冒泡**：合成的悬停事件
@@ -234,4 +316,6 @@ modal.show()                  # parent = modal 层，logical_parent = page
 - `src/tiny_gui/ui/window/click_synthesizer.py` — CLICK / DOUBLE_CLICK / TRIPLE_CLICK 合成（`ClickSynthesizer`）
 - `src/tiny_gui/ui/window/window.py` — Window 事件分发入口（`handle_event` / `_route_event`，分发委托给 EventDispatcher）
 - `src/tiny_gui/core/events.py` — Event 基类，`event_phase` / `stop_propagation` / `prevent_default` 定义
+- `src/tiny_gui/ui/navigation/menu.py` — Menu 项激活与 `info` 载荷（`_select_key` / `_item_info`），
+  以及跳过基类 `on_click` 便捷注册的钩子（`_auto_register_convenience_callbacks`）
 - `src/tiny_gui/ui/overlay/host.py` — 宿主命中 / barrier / 条目插入序 / 外点关闭

@@ -8,6 +8,12 @@
 0.19 及以前，`Menu(on_click=...)` 走基类便捷事件转发，回调收到原生 `Event`。
 0.20 对齐 antd `Menu.onClick`，改为菜单项点击业务回调，载荷为 `info` 字典。
 
+**语义也变了，不只是载荷**：0.19 的 `on_click` 是**组件级点击**——点击菜单栏空白、
+分割线、子菜单标题都会触发；0.20 只在**菜单项被激活**时触发。反过来，键盘 `Enter`
+与外点协议路径现在也会触发（此时 `info["event"]` 是 `KeyInputEvent` 或 `None`）。
+选型依据（项身份三种流派与跨框架对照）见
+[GUIDE_event.md §列表型组件的项身份与回调载荷](GUIDE_event.md#列表型组件的项身份与回调载荷)。
+
 ```python
 # 0.19：原生事件
 Menu(items=..., on_click=lambda event: print(event.local_x))

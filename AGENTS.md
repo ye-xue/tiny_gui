@@ -449,7 +449,7 @@ Window
 | 组件方法 `Component.on` | `ui/core.py` | `on(event_type, callback, *, capture=False)` | DOM 事件注册（三阶段事件流） |
 
 1. **事件注册**优先用构造参数（`on_click=` / `on_change=`）或 `component.on(EventType.X, cb)`；捕获阶段拦截用 `capture=True`。
-2. **便捷事件回调统一接收原生 `Event`**；业务回调（`on_change` 等）载荷是**值**（不回传 event.target.value）。
+2. **便捷事件回调统一接收原生 `Event`**；业务回调（`on_change` 等）载荷是**值**（不回传 event.target.value）。判定（一个组件 = 一个目标 / N 个逻辑项）与项身份三流派见 [GUIDE_event.md](docs/GUIDE_event.md#列表型组件的项身份与回调载荷)。
 3. **所有回调可更新**：运行期赋值 / 替换 / 置 `None` 均生效；未识别的 `on_*` 参数必须报错，不得静默忽略。
 4. **响应式监听**用模块函数 `on()`：`self.create_effect(on(count, self._on_count_changed, defer=True))`。
 5. 两者互不影响；文档 / 注释写清指代哪一个；事件回调异常**不**被 `ErrorBoundary` 捕获。
