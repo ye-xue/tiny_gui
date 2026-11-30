@@ -3,18 +3,30 @@ Badge 徽标组件
 出现在图标或文字右上角的徽标数字
 """
 
-from typing import Optional, Tuple, Union, cast
+from typing import Callable, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
+from ...core.animation import Animatable, AnimationController, CurvedAnimation, Curves, Tween
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import badge_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import BadgeStatus
+from ..motion import animation_manager_of, motion_duration, should_animate
+
+# antd v5 Badge 动效规格（v6 沿用，AUDIT_animation §2.1 / §6.4）：
+# - 数字 / 圆点出现、离场 zoom 0.3s（theme.duration_slow）easeOutBack；
+#   回弹曲线中段越界（峰值约 1.11），用 ``Tween(clamp=False)`` 保留回弹，
+#   paint_bounds 按峰值保守外扩。
+# - status=processing 呼吸环 1.2s 无限循环（scale 1→2.4、opacity 0.5→0）。
+_BADGE_ZOOM_MAX_SCALE = 1.12
+_PROCESSING_RING_DURATION = 1.2
+_PROCESSING_RING_MAX_SCALE = 2.4
+_PROCESSING_RING_MAX_ALPHA = 0.5
 
 
-class Badge(Component):
+class Badge(Component, Animatable):
     """
     徽标组件
 
@@ -52,6 +64,7 @@ class Badge(Component):
         if self._status == converted:
             return
         self._status = converted
+        self._sync_processing_animation()
         self.request_layout()
         self.request_repaint()
 
@@ -117,6 +130,24 @@ class Badge(Component):
         # 手写 property 的存储字段必须先于首次赋值初始化（setter 会读取）
         self._child = None
         self._status_text = ""
+        # 绘制期动效（批次 2）：数字 / 圆点 zoom（0.3s easeOutBack）+ processing 呼吸环。
+        # 降级（未挂载 / 无 animation_manager / 动效关闭）由启动点直接落终值；
+        # 动画帧只 request_repaint（AGENTS §8.5 / §8.7）。
+        self._zoom_value = 0.0
+        self._zoom_from = 0.0
+        self._zoom_to = 0.0
+        self._zoom_tween: Optional[Tween] = None
+        self._zoom_visible: Optional[bool] = None
+        self._last_visible_dot = False
+        self._last_visible_text = ""
+        self._zoom_ctrl = AnimationController(0.0)
+        self._zoom_curved = CurvedAnimation(self._zoom_ctrl, Curves.ease_out_back)
+        self._zoom_ctrl.add_listener(self._on_zoom_frame)
+        # processing 呼吸环：1.2s 无限循环（Badge 自身实现 Animatable，逐帧失效）
+        self._processing_ctrl = AnimationController(_PROCESSING_RING_DURATION)
+        self._processing_ctrl.repeat(times=0, auto_reverse=False)
+        self._processing_curved = CurvedAnimation(self._processing_ctrl, Curves.ease_in_out)
+        self._processing_active = False
         self.color = color
         self.font_size = font_size
         self.count = count
@@ -126,6 +157,9 @@ class Badge(Component):
         self.status = self.convert_enum(status, BadgeStatus) if status is not None else None
         self.status_text = text
         self.child = child
+        # 首帧直接落位（构造态不播动画）；钩子保证直接改 _hovered 类状态后也能同步
+        self._sync_zoom(initial=True)
+        self._sync_processing_animation()
 
     @property
     def child(self) -> Optional[Component]:
@@ -168,6 +202,147 @@ class Badge(Component):
             return self.font_size
         return theme_manager.current_theme.font_size_sm
 
+    # ==================== 动效：数字 zoom + processing 呼吸环 ====================
+
+    def _badge_content_visible(self) -> bool:
+        """数字 / 圆点徽标的有效可见性（status 模式不参与 zoom）。"""
+        return not self.hidden and (self.dot or self.count > 0)
+
+    def _remember_badge_content(self) -> None:
+        """记录离场前形态，退场动画期间按旧文本 / 旧圆点绘制。"""
+        self._last_visible_dot = bool(self.dot)
+        self._last_visible_text = self._get_display_text()
+
+    def _sync_zoom(self, *, initial: bool = False) -> None:
+        """把有效可见性同步为 zoom 目标（render 首行调用，含首帧落位）。"""
+        if self._status is not None:
+            return
+        visible = self._badge_content_visible()
+        if initial or self._zoom_visible is None:
+            self._zoom_visible = visible
+            self._remember_badge_content()
+            self._snap_zoom(1.0 if visible else 0.0)
+            return
+        if visible:
+            self._remember_badge_content()
+        if visible != self._zoom_visible:
+            self._zoom_visible = visible
+            self._start_zoom(1.0 if visible else 0.0)
+
+    def _snap_zoom(self, target: float) -> None:
+        self._zoom_from = target
+        self._zoom_to = target
+        self._zoom_value = target
+        self._zoom_tween = None
+        self._stop_zoom_animation()
+
+    def _start_zoom(self, target: float) -> None:
+        """启动出现 / 离场 zoom（0.3s easeOutBack，clamp=False 保留回弹）。"""
+        duration = motion_duration("slow")
+        manager = animation_manager_of(self)
+        if manager is None or duration <= 0.0 or target == self._zoom_value:
+            self._snap_zoom(target)
+            return
+        self._zoom_from = self._zoom_value
+        self._zoom_to = target
+        self._zoom_tween = Tween(self._zoom_from, target, clamp=False)
+        self._zoom_curved._curve = Curves.ease_out_back
+        self._zoom_ctrl.duration = duration
+        self._zoom_ctrl.reset()
+        self._zoom_ctrl.forward()
+        manager.register(self._zoom_ctrl)
+
+    def _stop_zoom_animation(self) -> None:
+        """停止并注销 zoom controller（降级 / 卸载）。"""
+        self._zoom_ctrl.stop()
+        manager = animation_manager_of(self)
+        if manager is not None:
+            manager.unregister(self._zoom_ctrl)
+
+    def _on_zoom_frame(self) -> None:
+        """controller listener：逐帧更新绘制进度并请求重绘（AGENTS §8.5）。"""
+        tween = self._zoom_tween
+        if tween is None:
+            return
+        if self._zoom_ctrl.is_animation_active():
+            self._zoom_value = float(tween.lerp(self._zoom_curved.value))
+        else:
+            self._zoom_value = tween.end
+            self._zoom_tween = None
+        self.request_repaint()
+
+    def _sync_processing_animation(self) -> None:
+        """按 status 启停 processing 呼吸环（仅挂载后注册，Animatable 直连）。"""
+        if self._status is BadgeStatus.PROCESSING:
+            self._start_processing_animation()
+        else:
+            self._stop_processing_animation()
+
+    def _start_processing_animation(self) -> None:
+        if self._processing_active:
+            return
+        if not getattr(self, "_is_mounted", False):
+            # 挂载后由 on_mount → _sync_processing_animation 统一启动
+            return
+        if not should_animate():
+            # 动效关闭：processing 只显示静态状态点（不注册循环动画帧）
+            return
+        manager = animation_manager_of(self)
+        if manager is None:
+            return
+        self._processing_ctrl.reset()
+        self._processing_ctrl.forward()
+        self._processing_active = True
+        manager.register(self)
+
+    def _stop_processing_animation(self) -> None:
+        if not self._processing_active:
+            return
+        self._processing_active = False
+        self._processing_ctrl.stop()
+        manager = animation_manager_of(self)
+        if manager is not None:
+            manager.unregister(self)
+
+    # ── Animatable 接口（processing 循环；逐帧失效义务见 AGENTS §8.5） ──
+
+    def on_animation_frame(self, frame) -> None:
+        if not self._processing_active:
+            return
+        self._processing_ctrl.on_animation_frame(frame)
+        self.request_repaint()
+
+    def is_animation_active(self) -> bool:
+        # 不得混入 visible：隐藏一帧就被 AnimationManager 剪除后无法再续播；
+        # 可见性交给 is_animation_paused（保留注册，恢复后从当前进度续播）。
+        return self._processing_active
+
+    def is_animation_paused(self) -> bool:
+        """有效可见性为 False 时暂停呼吸环（与 _LoadingBase 同一暂停白名单语义）。"""
+        node: Optional[Component] = self
+        while node is not None:
+            if not getattr(node, "visible", True):
+                return True
+            node = node.parent
+        return False
+
+    def stop(self) -> None:
+        """``AnimationManager.finish_all()`` 兜底：运行时切到 reduced/off 时停止循环。
+
+        终值落位 = 回到静态状态点（呼吸环只在 active 时绘制）。
+        """
+        self._stop_processing_animation()
+
+    def on_mount(self):
+        super().on_mount()
+        self._sync_processing_animation()
+
+    def on_unmount(self):
+        self._stop_processing_animation()
+        # 落逻辑终值（出现=1 / 离场=0），保留 controller 实例以便再次挂载复用
+        self._snap_zoom(self._zoom_to)
+        super().on_unmount()
+
     def _get_display_text(self) -> str:
         if self.dot:
             return ""
@@ -207,17 +382,31 @@ class Badge(Component):
         return (self.width, self.height)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：布局矩形 ∪ 数字角标矩形（角标从右上角溢出布局矩形）。
+        """绘制边界：布局矩形 ∪ 数字角标矩形 ∪ processing 呼吸环外扩。
 
         角标宽高由文本测量决定；此处用 `字符数 × 字号` 作为保守上界，避免
         在 render 之外调用 context.measure_text（视口剔除必须零渲染上下文依赖）。
+        zoom 动画回弹峰值 / 呼吸环放大都按命名常量外扩，避免剔除截断。
         """
+        if self._status is BadgeStatus.PROCESSING:
+            # 呼吸环：以状态点圆心为心，最大半径 = dot_size * 2.4 / 2
+            dot_size = float(badge_metrics()["dot_size"])
+            ring_extent = dot_size * _PROCESSING_RING_MAX_SCALE
+            cx = dot_size / 2.0
+            cy = self.height / 2.0
+            x0 = min(0.0, cx - ring_extent / 2.0)
+            y0 = min(0.0, cy - ring_extent / 2.0)
+            x1 = max(float(self.width), cx + ring_extent / 2.0)
+            y1 = max(float(self.height), cy + ring_extent / 2.0)
+            return (x0, y0, x1 - x0, y1 - y0)
+        if self._status is not None:
+            return super().paint_bounds()
         if self.hidden or self.dot or self.count <= 0:
             return super().paint_bounds()
         text = self._get_display_text()
         font_size = self.effective_font_size
-        badge_h = float(font_size + 4)
-        badge_w = float(max(len(text) * font_size + 8, badge_h))
+        badge_h = float(font_size + 4) * _BADGE_ZOOM_MAX_SCALE
+        badge_w = float(max(len(text) * font_size + 8, font_size + 4)) * _BADGE_ZOOM_MAX_SCALE
         # 角标矩形：cx = w - badge_w/2 → [w - badge_w/2, w + badge_w/2]
         #           cy = -badge_h/2 + 2 → [-badge_h/2 + 2, badge_h/2 + 2]
         x0 = min(0.0, self.width - badge_w / 2)
@@ -234,8 +423,8 @@ class Badge(Component):
             self._render_status(context)
             return
 
-        if not self.hidden and (self.dot or self.count > 0):
-            self._render_badge(context)
+        self._sync_zoom()
+        self._render_badge(context)
 
     def _render_status(self, context: IGraphicsContext):
         assert self._status is not None
@@ -251,6 +440,9 @@ class Badge(Component):
         dot_size = float(badge_metrics()["dot_size"])
         gap = float(theme_manager.current_theme.spacing_xs)
         cy = self.height / 2
+        if self._status is BadgeStatus.PROCESSING:
+            # antd statusProcessing：以状态点为心扩散并淡出的呼吸环（1.2s 循环）
+            self._render_processing_ring(context, color, dot_size, cy)
         context.draw_rectangle(
             Rect(0, cy - dot_size / 2, dot_size, dot_size), fill_color=color, radius=dot_size / 2
         )
@@ -264,21 +456,56 @@ class Badge(Component):
                 t.text,
             )
 
+    def _render_processing_ring(
+        self, context: IGraphicsContext, color: Color, dot_size: float, cy: float
+    ) -> None:
+        """绘制 processing 呼吸环（静止不动时不绘制：动效关闭只显示静态状态点）。"""
+        if not self._processing_active:
+            return
+        progress = max(0.0, min(1.0, self._processing_curved.value))
+        scale = 1.0 + (_PROCESSING_RING_MAX_SCALE - 1.0) * progress
+        alpha = int(_PROCESSING_RING_MAX_ALPHA * 255 * (1.0 - progress))
+        if alpha <= 0:
+            return
+        ring_size = dot_size * scale
+        ring_rect = Rect(
+            dot_size / 2.0 - ring_size / 2.0,
+            cy - ring_size / 2.0,
+            ring_size,
+            ring_size,
+        )
+        context.draw_arc(ring_rect, 0.0, 360.0, color.with_alpha(alpha), 1.0)
+
     def _render_badge(self, context: IGraphicsContext):
+        """绘制数字 / 圆点徽标（出现 / 离场 zoom 为绘制期 scale + opacity）。"""
+        zoom = self._zoom_value
+        if not self._zoom_visible and zoom <= 0.0:
+            return
+        # 离场动画期间 count 已归零：按离场前记录的文本 / 圆点形态绘制
+        dots = self.dot if self._zoom_visible else self._last_visible_dot
+        text = self._get_display_text() if self._zoom_visible else self._last_visible_text
+        scale = max(0.0, zoom)
+        alpha = max(0.0, min(1.0, zoom))
         badge_color = self.effective_color
 
-        if self.dot:
-            dot_size = badge_metrics()["dot_size"]
+        if dots:
+            dot_size = float(badge_metrics()["dot_size"])
             cx = self.width - dot_size / 2
             cy = dot_size / 2
             dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)
-            context.draw_ellipse(
-                dot_rect,
-                fill_color=badge_color,
-                border_color=None,
+            self._paint_zoomed(
+                context,
+                cx,
+                cy,
+                scale,
+                alpha,
+                lambda: context.draw_ellipse(
+                    dot_rect,
+                    fill_color=badge_color,
+                    border_color=None,
+                ),
             )
         else:
-            text = self._get_display_text()
             font_size = self.effective_font_size
             font = Font(size=font_size, weight=700)
 
@@ -294,12 +521,36 @@ class Badge(Component):
             cy = -badge_h / 2 + 2
 
             badge_rect = Rect(cx, cy, badge_w, badge_h)
-            context.draw_ellipse(
-                badge_rect,
-                fill_color=badge_color,
-                border_color=None,
-            )
-
             text_color = theme_manager.current_theme.white
             text_rect = Rect(cx + (badge_w - tw) / 2, cy + (badge_h - th) / 2, tw, th)
-            context.draw_text(text, text_rect, font, text_color)
+
+            def _paint() -> None:
+                context.draw_ellipse(badge_rect, fill_color=badge_color, border_color=None)
+                context.draw_text(text, text_rect, font, text_color)
+
+            self._paint_zoomed(context, cx, cy + badge_h / 2, scale, alpha, _paint)
+
+    @staticmethod
+    def _paint_zoomed(
+        context: IGraphicsContext,
+        center_x: float,
+        center_y: float,
+        scale: float,
+        alpha: float,
+        paint: Callable[[], None],
+    ) -> None:
+        """按 zoom 进度绘制（scale 围绕角标中心；opacity 随进度淡入/淡出）。"""
+        if abs(scale - 1.0) <= 1e-6 and alpha >= 1.0 - 1e-6:
+            paint()
+            return
+        context.save()
+        if alpha < 1.0 - 1e-6:
+            context.set_opacity(alpha)
+        if abs(scale - 1.0) > 1e-6:
+            context.translate(center_x, center_y)
+            context.scale(scale, scale)
+            context.translate(-center_x, -center_y)
+        try:
+            paint()
+        finally:
+            context.restore()

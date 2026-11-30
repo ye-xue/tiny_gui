@@ -1,0 +1,503 @@
+"""动效策略与 motion token 消费入口（AGENTS §8 / GUIDE_animation §7）。
+
+本模块是**所有动画启动点**的统一判定与令牌入口，解决审计发现的三类问题
+（docs/AUDIT_animation_2026-11-29.md §3.1 / §3.3 / §7.2）：
+
+1. **动效档位**：``MotionTier``（``full`` / ``reduced`` / ``off``）——
+   ``reduced`` 关闭过渡 / 入场 / 离场与装饰循环（状态变化直接跳终值）；
+   ``off`` 额外禁止注册任何动画项（零动画帧）。来源优先级：
+
+   ============ =====================================================
+   优先级       来源
+   ============ =====================================================
+   1            程序化 ``set_motion_tier()``
+   2            环境变量 / 程序化 hint ``TINY_GUI_MOTION``
+   3            主题 ``SeedTokens(motion=...)`` / ``Theme.motion``
+   4            系统「减少动态效果」（Windows ``SPI_GETCLIENTAREAANIMATION``）
+   5            ``full``（默认）
+   ============ =====================================================
+
+2. **motion token 消费层**：``motion_duration()`` / ``motion_curve()`` 在**启动期**
+   动态读取 ``theme.duration_*`` / ``theme.easing_*``（不在构造器快照，主题切换即时
+   生效），动效关闭时返回 0 秒 / 中性曲线，调用方自然跳变终值。
+
+3. **状态过渡基元**：``MotionValue`` 提供 0↔1 可中断进度（hover / focus / checked
+   / selected 等），每帧只 ``request_repaint()``（绘制期属性优先，禁止动画帧
+   ``request_layout()``；AGENTS §8.7）。``lerp_color()`` 提供廉价颜色插值。
+
+动画内核（``AnimationManager``）通过 ``core.animation.set_motion_gate()`` 安装
+兜底门禁：``off`` 档位下即使有组件漏判策略，也不会注册动画帧。
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import TYPE_CHECKING, Any, Dict, Optional, Union
+
+from ..core import Color, Curve
+from ..core.animation import (
+    AnimationController,
+    CurvedAnimation,
+    Curves,
+    curve_from_css,
+    set_motion_gate,
+)
+from ..platform import hints, try_get_system
+from ..theme import theme_manager
+
+if TYPE_CHECKING:
+    from .core import Component
+
+
+class MotionTier(str, Enum):
+    """全局动效档位（字符串枚举，接受 ``"full"`` / ``"reduced"`` / ``"off"``）。"""
+
+    #: 全部动画（默认）
+    FULL = "full"
+    #: 关闭过渡 / 入场 / 离场与装饰循环；状态变化直接跳终值
+    REDUCED = "reduced"
+    #: 同 reduced，且不注册任何 Animatable / controller（零动画帧）
+    OFF = "off"
+
+    @classmethod
+    def coerce(cls, value: Union["MotionTier", str]) -> "MotionTier":
+        """字符串 / 枚举归一化（大小写与 ``-`` / ``_`` 不敏感）。"""
+        if isinstance(value, cls):
+            return value
+        if isinstance(value, str):
+            normalized = value.strip().lower().replace("-", "_")
+            for member in cls:
+                if member.value == normalized:
+                    return member
+        allowed = ", ".join(repr(member.value) for member in cls)
+        raise ValueError(f"Unknown motion tier: {value!r} (expected one of: {allowed})")
+
+
+#: 程序化档位覆盖（优先级最高；None = 未覆盖）
+_tier_override: Optional[MotionTier] = None
+
+#: 系统「减少动态效果」缓存（None = 尚未查询）
+_system_reduced_motion: Optional[bool] = None
+
+#: 环境变量档位解析缓存（原始字符串 → MotionTier；非法值抛一次即不再重复解析）
+_hint_tiers: Dict[str, MotionTier] = {}
+
+_VALID_DURATION_TOKENS = ("fast", "base", "slow", "slower")
+_VALID_EASING_TOKENS = ("default", "enter", "leave")
+
+
+# ==================== 档位来源 ====================
+
+
+def _current_theme():
+    """当前主题（未注册主题时返回 None，供纯逻辑测试与早期导入路径使用）。"""
+    try:
+        return theme_manager.current_theme
+    except AssertionError:
+        return None
+
+
+def _read_system_reduced_motion() -> bool:
+    """读取系统「减少动态效果」偏好（只读已初始化的 system，不触发后端解析）。"""
+    global _system_reduced_motion
+    if _system_reduced_motion is not None:
+        return _system_reduced_motion
+    system = try_get_system()
+    if system is None:
+        # 平台 system 尚未初始化：不为了一个偏好查询拉起后端（窗口 / 托盘 / COM）。
+        # 应用可在启动期调用 refresh_system_motion_preference() 主动取值。
+        return False
+    try:
+        value = bool(system.theme.is_reduced_motion())
+    except Exception:
+        value = False
+    _system_reduced_motion = value
+    return value
+
+
+def refresh_system_motion_preference() -> bool:
+    """主动查询并缓存系统「减少动态效果」偏好（建议应用 / 窗口启动期调用一次）。
+
+    与惰性读取的区别：本函数会**解析平台后端**（``platform.get_system()``），
+    因此在无窗口 / 纯单测环境不应主动调用。返回当前缓存值。
+    """
+    global _system_reduced_motion
+    from ..platform import get_system
+
+    try:
+        value = bool(get_system().theme.is_reduced_motion())
+    except Exception:
+        value = False
+    _system_reduced_motion = value
+    return value
+
+
+def _finish_active_animations() -> None:
+    """立即收尾当前 App / 活动窗口的全部活跃动画（运行时切到 reduced/off）。
+
+    经 ``AnimationManager.finish_all()`` 让 controller 落到终值并触发完成回调，
+    保证依赖 ``on_end`` 清理的退场动画（浮层淡出 / Message 移除）不会停在中间态。
+    """
+    from ..core.app_context import get_active_window, get_current_app
+
+    windows: list = []
+    app = get_current_app()
+    if app is not None:
+        try:
+            windows.extend(app.windows)
+        except Exception:
+            pass
+    active = get_active_window()
+    if active is not None and active not in windows:
+        windows.append(active)
+    for window in windows:
+        manager = getattr(window, "animation_manager", None)
+        finish_all = getattr(manager, "finish_all", None)
+        if callable(finish_all):
+            try:
+                finish_all()
+            except Exception:
+                pass
+
+
+def set_motion_tier(tier: Optional[Union[MotionTier, str]]) -> None:
+    """程序化设置动效档位（优先级最高）；``None`` 清除覆盖、回到自动判定。
+
+    切换到 ``reduced`` / ``off`` 时立即收尾所有活跃动画（终值落位 + 完成回调，
+    见 ``AnimationManager.finish_all()``）；``off → full`` **不**自动补播
+    （与审计 §9.4 约定一致，避免切档瞬间集中爆帧）。
+    """
+    global _tier_override
+    _tier_override = None if tier is None else MotionTier.coerce(tier)
+    if _tier_override is not None and _tier_override is not MotionTier.FULL:
+        _finish_active_animations()
+
+
+def motion_tier() -> MotionTier:
+    """解析当前动效档位（优先级：程序化 > 环境变量 > 主题 > 系统 > full）。"""
+    if _tier_override is not None:
+        return _tier_override
+
+    raw = hints.get_normalized_hint(hints.MOTION)
+    if raw:
+        cached = _hint_tiers.get(raw)
+        if cached is None:
+            cached = MotionTier.coerce(raw)
+            _hint_tiers[raw] = cached
+        return cached
+
+    theme = _current_theme()
+    theme_motion = getattr(theme, "motion", None) if theme is not None else None
+    if theme_motion is not None:
+        return MotionTier.FULL if theme_motion else MotionTier.REDUCED
+
+    if _read_system_reduced_motion():
+        return MotionTier.REDUCED
+    return MotionTier.FULL
+
+
+def should_animate() -> bool:
+    """当前是否应播放动画（``full`` 档位）。
+
+    所有动画启动点统一先判本函数：False 时直接跳变终值并触发完成回调
+    （终值落位），不得注册 controller。
+    """
+    return motion_tier() is MotionTier.FULL
+
+
+def should_register_animations() -> bool:
+    """是否允许向 ``AnimationManager`` 注册动画项（``off`` 档位返回 False）。
+
+    作为核心层 ``register()`` 的兜底门禁安装；组件仍应先用 ``should_animate()``
+    判定并落终值，本函数只拦截漏网注册。
+    """
+    return motion_tier() is not MotionTier.OFF
+
+
+def reset_motion_state() -> None:
+    """清除程序化档位与系统偏好缓存（测试隔离用；不修改 hints / 主题）。"""
+    global _tier_override, _system_reduced_motion
+    _tier_override = None
+    _system_reduced_motion = None
+    _hint_tiers.clear()
+
+
+# ==================== motion token 消费 ====================
+
+
+def _resolve_duration(duration: Union[str, float, int, None]) -> float:
+    """把时长参数归一化为秒（token 名读取当前主题；显式数值原样使用）。
+
+    Raises:
+        ValueError: 未知时长 token（防止拼写错误静默变成 0 秒）。
+    """
+    if duration is None:
+        duration = "base"
+    if isinstance(duration, (int, float)) and not isinstance(duration, bool):
+        return max(0.0, float(duration))
+    if isinstance(duration, str):
+        token = duration.strip().lower()
+        if token not in _VALID_DURATION_TOKENS:
+            allowed = ", ".join(repr(name) for name in _VALID_DURATION_TOKENS)
+            raise ValueError(f"Unknown motion duration token: {duration!r} (expected one of: {allowed})")
+        theme = _current_theme()
+        if theme is not None:
+            return float(getattr(theme, f"duration_{token}"))
+        return 0.2
+    raise ValueError(f"Unsupported motion duration: {duration!r}")
+
+
+def motion_duration(duration: Union[str, float, int, None] = "base") -> float:
+    """当前动效时长（秒）；动效关闭时返回 0.0（调用方据此直接跳变终值）。
+
+    Args:
+        duration: token 名（``"fast"`` / ``"base"`` / ``"slow"`` / ``"slower"``）
+            或显式秒数；``None`` 等价 ``"base"``。
+
+    在**动画启动期**调用（不要在 ``__init__`` 里快照），主题切换后新动画自动
+    使用新时长；``reduced`` / ``off`` 档位返回 0.0。
+    """
+    if not should_animate():
+        return 0.0
+    return _resolve_duration(duration)
+
+
+def resolve_curve(curve: Union[Curve, str, None]) -> Curve:
+    """把曲线参数归一化为 ``Curve`` 实例。
+
+    接受 ``Curve`` 实例、CSS 声明（``"cubic-bezier(...)"`` / ``"ease-in-out"``）
+    或主题 token 名（``"default"`` / ``"enter"`` / ``"leave"``）；``None`` 取
+    主题 ``easing_default``。
+    """
+    if isinstance(curve, Curve):
+        return curve
+    if curve is None:
+        return motion_curve("default")
+    if isinstance(curve, str):
+        token = curve.strip().lower()
+        if token in _VALID_EASING_TOKENS:
+            return motion_curve(token)
+        # Ant Design 曲线名直取（如 "ease_out_circ" / "ease-in-back"）
+        named = getattr(Curves, token.replace("-", "_"), None)
+        if isinstance(named, Curve):
+            return named
+        return curve_from_css(curve)
+    raise ValueError(f"Unsupported motion curve: {curve!r}")
+
+
+def motion_curve(name: str = "default") -> Curve:
+    """当前主题的缓动曲线（``easing_*`` token → ``Curve``，带缓存）。
+
+    Args:
+        name: ``"default"`` / ``"enter"`` / ``"leave"``（对应
+            ``theme.easing_default`` / ``easing_enter`` / ``easing_leave``）。
+    """
+    token = (name or "default").strip().lower()
+    if token not in _VALID_EASING_TOKENS:
+        allowed = ", ".join(repr(item) for item in _VALID_EASING_TOKENS)
+        raise ValueError(f"Unknown easing token: {name!r} (expected one of: {allowed})")
+    theme = _current_theme()
+    if theme is None:
+        return Curves.ease_in_out
+    return curve_from_css(getattr(theme, f"easing_{token}"))
+
+
+def lerp_color(begin: Color, end: Color, t: float) -> Color:
+    """按进度 t 在两色之间逐通道插值（``t`` 钳制到 [0, 1]，含 alpha）。"""
+    ratio = max(0.0, min(1.0, float(t)))
+    return Color(
+        int(begin.r + (end.r - begin.r) * ratio),
+        int(begin.g + (end.g - begin.g) * ratio),
+        int(begin.b + (end.b - begin.b) * ratio),
+        int(begin.a + (end.a - begin.a) * ratio),
+    )
+
+
+# ==================== 状态过渡基元 ====================
+
+
+def root_window_of(owner: Any):
+    """返回 ``owner`` 所属根窗口（未挂载 / 无窗口 / 不可解析时 None）。"""
+    getter = getattr(owner, "get_root_window", None)
+    if not callable(getter):
+        return None
+    try:
+        return getter()
+    except Exception:
+        return None
+
+
+def animation_manager_of(owner: Any):
+    """返回 ``owner`` 所属窗口的 ``AnimationManager``（无窗口时为 None）。"""
+    window = root_window_of(owner)
+    return getattr(window, "animation_manager", None) if window is not None else None
+
+
+class MotionValue:
+    """可中断的 0↔1 状态过渡进度（hover / focus / checked / selected 等）。
+
+    与 ``AnimatedProps``（写子组件属性）不同，本类驱动**组件内部状态**：
+    逐帧更新插值后的进度，组件在 ``render()`` 中读取 ``value`` 决定颜色 / 尺寸 /
+    位移，并对变化区域调用 ``request_repaint()``（绘制期属性优先）。
+
+    语义：
+
+    - ``set_target(x)`` 从**当前值**插值到新目标（中断续播，不跳回起点）；
+    - 动效关闭（``should_animate()`` 为 False）、时长为 0、组件未挂载或窗口
+      无 ``animation_manager`` 时**直接跳变终值**（无动画降级路径）；
+    - 时长 / 曲线在**启动期**解析（token 动态读取，主题切换即时生效）；
+    - 每帧仅 ``request_repaint()``，绝不 ``request_layout()``。
+
+    生命周期：组件 ``on_unmount`` 必须调用 ``dispose()``（停止动画并注销）；
+    也可用 ``dispose_motion_values(owner)`` 批量收尾。
+    """
+
+    __slots__ = (
+        "_owner",
+        "_value",
+        "_target",
+        "_from",
+        "_ctrl",
+        "_curved",
+        "_curve_spec",
+        "_duration_spec",
+    )
+
+    def __init__(
+        self,
+        owner: "Component",
+        *,
+        initial: float = 0.0,
+        duration: Union[str, float, int, None] = "base",
+        curve: Union[Curve, str, None] = None,
+    ):
+        self._owner = owner
+        self._value = float(initial)
+        self._target = float(initial)
+        self._from = float(initial)
+        self._ctrl = AnimationController(0.0)
+        self._curved: Optional[CurvedAnimation] = None
+        self._curve_spec = curve
+        self._duration_spec = duration
+        self._ctrl.add_listener(self._on_frame)
+
+    # ── 状态读取 ──
+
+    @property
+    def value(self) -> float:
+        """当前插值进度（render 读取）。"""
+        return self._value
+
+    @property
+    def target(self) -> float:
+        """目标进度（0 / 1 或任意中间值）。"""
+        return self._target
+
+    @property
+    def is_animating(self) -> bool:
+        """是否正在推进过渡。"""
+        return self._ctrl.is_animation_active()
+
+    # ── 驱动 ──
+
+    def set_target(self, target: float) -> None:
+        """把进度动画到新目标（可中断：从当前值续播）。"""
+        target = float(target)
+        if target == self._target:
+            return
+        self._target = target
+        self._start()
+
+    def snap_to(self, target: float) -> None:
+        """直接跳变到目标值（不播动画；用于初始化 / 动效关闭）。"""
+        target = float(target)
+        self._target = target
+        self._from = target
+        self._value = target
+        self._finish_controller()
+
+    def _start(self) -> None:
+        duration = motion_duration(self._duration_spec)
+        manager = animation_manager_of(self._owner)
+        if duration <= 0.0 or manager is None:
+            # 降级路径：无动画环境 / 动效关闭 → 直接落终值
+            self._from = self._target
+            self._value = self._target
+            self._finish_controller()
+            return
+        curve = resolve_curve(self._curve_spec)
+        self._from = self._value
+        self._ctrl.duration = duration
+        if self._curved is None:
+            self._curved = CurvedAnimation(self._ctrl, curve)
+        else:
+            self._curved._curve = curve
+        self._ctrl.reset()
+        self._ctrl.forward()
+        manager.register(self._ctrl)
+
+    def _on_frame(self) -> None:
+        curve = self._curved
+        progress = curve.value if curve is not None else self._ctrl.value
+        self._value = self._from + (self._target - self._from) * progress
+        if not self._ctrl.is_animation_active():
+            self._value = self._target
+        self._invalidate()
+
+    def _invalidate(self) -> None:
+        request = getattr(self._owner, "request_repaint", None)
+        if callable(request):
+            request()
+
+    def _finish_controller(self) -> None:
+        self._ctrl.stop()
+        manager = self._manager()
+        if manager is not None:
+            manager.unregister(self._ctrl)
+        self._invalidate()
+
+    def _manager(self):
+        return animation_manager_of(self._owner)
+
+    def dispose(self) -> None:
+        """停止过渡并注销 controller（``on_unmount`` 调用；幂等）。"""
+        self._ctrl.stop()
+        self._ctrl.remove_listener(self._on_frame)
+        manager = self._manager()
+        if manager is not None:
+            manager.unregister(self._ctrl)
+        if self._curved is not None:
+            self._curved.dispose()
+            self._curved = None
+
+
+def dispose_motion_values(owner: Any) -> None:
+    """收尾 ``owner`` 上登记的全部 ``MotionValue``（``on_unmount`` 批量清理）。"""
+    for motion in list(getattr(owner, "_motion_values", ()) or ()):
+        try:
+            motion.dispose()
+        except Exception:
+            pass
+
+
+__all__ = [
+    "MotionTier",
+    "MotionValue",
+    "motion_tier",
+    "set_motion_tier",
+    "refresh_system_motion_preference",
+    "reset_motion_state",
+    "should_animate",
+    "should_register_animations",
+    "motion_duration",
+    "motion_curve",
+    "resolve_curve",
+    "lerp_color",
+    "root_window_of",
+    "animation_manager_of",
+    "dispose_motion_values",
+]
+
+
+# 安装核心层兜底门禁：``off`` 档位下 AnimationManager 拒绝注册动画项。
+set_motion_gate(should_register_animations)

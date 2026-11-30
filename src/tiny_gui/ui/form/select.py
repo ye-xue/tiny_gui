@@ -3,6 +3,7 @@ Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
 
+import math
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
@@ -17,7 +18,7 @@ from .._semantic_colors import resolve_color
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icon import Icon
-from ..display.icons import Down, Up
+from ..display.icons import Down
 from ..enums import (
     ComponentSize,
     ScrollbarMode,
@@ -27,6 +28,7 @@ from ..enums import (
     ValidateStatus,
 )
 from ..layouts import Align, Column, Container, Expanded, ListView, SizedBox
+from ..motion import MotionValue, lerp_color
 from ..overlay.anchored_panel import AnchoredPanel
 from ..overlay.placement import OverlaySide
 from ._trigger import ThemeListenerMixin, build_trigger
@@ -262,6 +264,128 @@ class _MultiValueView(Component):
             )
 
 
+class _RotatingArrow(Component):
+    """触发器箭头：展开 0→180° 旋转（绘制期 rotate，不参与布局）。
+
+    状态过渡用 ``MotionValue``（batch0 基元，审计 §3.5）：``render`` 读取插值
+    角度，动画帧只 ``request_repaint``（绝不 ``request_layout``）。
+    旋转是装饰性绘制：视觉与命中同源由父组件（Select 自身命中矩形）保证。
+    """
+
+    # 对子树施加绘制期旋转：子组件布局坐标不代表实际绘制位置，禁用子树剔除
+    _allows_subtree_culling = False
+
+    def __init__(self, icon: Icon, *, open: bool):
+        super().__init__()
+        self._icon = icon
+        self.add_child(icon)
+        self._open = bool(open)
+        self._motion = MotionValue(self, initial=1.0 if self._open else 0.0, duration="base")
+
+    def set_open(self, is_open: bool) -> None:
+        """动画到展开 / 收起角度（可中断；动效关闭时同步跳终值）。"""
+        self._open = bool(is_open)
+        self._motion.set_target(1.0 if self._open else 0.0)
+
+    @property
+    def angle(self) -> float:
+        """当前旋转角度（度：0 = 向下，180 = 向上）。"""
+        return 180.0 * self._motion.value
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        width, height = self._icon.layout(constraints)
+        self._icon.set_bounds_internal(0, 0, width, height)
+        self.width, self.height = width, height
+        return (width, height)
+
+    def render(self, context: IGraphicsContext):
+        angle = self.angle
+        if angle == 0.0:
+            self._icon.paint(context)
+            return
+        center_x = self.width / 2
+        center_y = self.height / 2
+        context.save()
+        context.rotate(angle, center_x, center_y)
+        self._icon.paint(context)
+        context.restore()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：旋转外接圆保守边界（AGENTS §18）。"""
+        center_x = self.width / 2
+        center_y = self.height / 2
+        radius = math.hypot(center_x, center_y)
+        return (center_x - radius, center_y - radius, 2 * radius, 2 * radius)
+
+    def on_mount(self):
+        super().on_mount()
+        if self._motion_disposed():
+            self._motion = MotionValue(self, initial=1.0 if self._open else 0.0, duration="base")
+
+    def _motion_disposed(self) -> bool:
+        return bool(getattr(self, "_motion_removed", False))
+
+    def on_unmount(self):
+        self._motion.dispose()
+        self._motion_removed = True
+        super().on_unmount()
+
+
+class _OptionRow(Container):
+    """下拉选项行：hover 背景色绘制期过渡（``lerp_color``，可中断）。
+
+    antd ``transition: all .2s`` 语义：hover / 移出都从当前颜色渐变到目标
+    颜色。选中 / 分组标题 / 禁用行保持静态底色（antd 优先级：选中 > hover）；
+    普通行在面板底色 ``surface`` 与 ``fill_tertiary`` 之间插值。
+
+    过渡进度用 ``MotionValue``（batch0 基元）：``render`` 读取插值颜色，
+    动画帧只 ``request_repaint``（绝不 ``request_layout``）。
+    """
+
+    def __init__(
+        self,
+        base_bg: Optional[Color],
+        *,
+        surface_color: Color,
+        hover_color: Color,
+        hovered: bool = False,
+        **kwargs,
+    ):
+        # 底色由本类 render 绘制（需要逐帧插值），Container 自身不再画静态背景
+        kwargs.pop("color", None)
+        super().__init__(color=None, **kwargs)
+        self._base_bg = base_bg
+        self._surface_color = surface_color
+        self._hover_color = hover_color
+        self._motion = MotionValue(self, initial=1.0 if hovered else 0.0, duration="base")
+
+    def set_hovered(self, hovered: bool) -> None:
+        """动画到 hover / 复原地色（选中 / 分组 / 禁用行不受影响）。"""
+        if self._base_bg is not None:
+            return
+        self._motion.set_target(1.0 if hovered else 0.0)
+
+    @property
+    def hover_progress(self) -> float:
+        return self._motion.value
+
+    def render(self, context: IGraphicsContext):
+        progress = self._motion.value
+        if self._base_bg is not None:
+            context.draw_rectangle(
+                Rect(0, 0, self.width, self.height), fill_color=self._base_bg
+            )
+        elif progress > 0.0:
+            color = lerp_color(self._surface_color, self._hover_color, progress)
+            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=color)
+        for child in self._children:
+            child.paint(context)
+
+    def on_unmount(self):
+        self._motion.dispose()
+        super().on_unmount()
+
+
 class _SelectOverlay(AnchoredPanel):
     """
     下拉覆盖层组件（锚定面板）
@@ -295,7 +419,7 @@ class _SelectOverlay(AnchoredPanel):
         self._select = select
         self._dropdown_panel: Optional[Container] = None
         self._options_list: Optional[ListView] = None
-        self._option_rows: List[Container] = []
+        self._option_rows: List[_OptionRow] = []
         self._option_texts: List[Optional[Text]] = []
         self._option_values: List[SelectOption] = []
         self._scroll_offset: float = 0.0
@@ -350,7 +474,8 @@ class _SelectOverlay(AnchoredPanel):
         self._option_rows = []
         self._option_texts = []
         self._option_values = []
-        font_size = select.font_size or theme_manager.current_theme.font_size_base
+        theme = theme_manager.current_theme
+        font_size = select.font_size or theme.font_size_base
         item_height = select.effective_item_height
         option_metrics = select_metrics(select.size)
         option_padding_x = option_metrics["option_padding_x"]
@@ -389,12 +514,15 @@ class _SelectOverlay(AnchoredPanel):
                 else:
                     opt_text = self._build_option_text(opt, font_size, select._is_value_selected(opt.value))
                     row_child = Align(child=opt_text, alignment="center_left")
-                opt_container = Container(
+                opt_container = _OptionRow(
                     # ListView 给子项 loose 交叉轴约束：行容器保持无 alignment 才能
                     # 铺满面板宽度（hover/选中背景整行），文本居中由内部 Align 负责
                     child=row_child,
                     height=item_height,
-                    color=self._option_bg(idx, opt),
+                    base_bg=self._option_base_bg(opt),
+                    surface_color=theme.bg_elevated,
+                    hover_color=theme.fill_tertiary,
+                    hovered=idx == select._hovered_index,
                     # 组内子选项左侧缩进，与组标题形成层级（标题/无分组选项保持基准内边距）
                     padding=(
                         (option_padding_x + group_indent, 0, option_padding_x, 0)
@@ -470,7 +598,11 @@ class _SelectOverlay(AnchoredPanel):
         )
 
     def _option_bg(self, index: int, opt: SelectOption):
-        """选项背景色优先级：分组标题/禁用 > 选中 > hover > 无。"""
+        """选项背景色优先级（查询辅助）：分组标题/禁用 > 选中 > hover > 无。
+
+        实际绘制由 ``_OptionRow`` 完成：选中等静态底色取 ``_option_base_bg``，
+        hover 底色由行内 ``MotionValue`` 逐帧插值（批次 1-C）。
+        """
         if opt.group_header or opt.disabled:
             return None
         if self._select._is_value_selected(opt.value):
@@ -481,12 +613,19 @@ class _SelectOverlay(AnchoredPanel):
             return theme_manager.current_theme.fill_tertiary
         return None
 
+    def _option_base_bg(self, opt: SelectOption):
+        """选项静态底色（选中行；hover 由 ``_OptionRow`` 逐帧插值）。"""
+        if opt.group_header or opt.disabled:
+            return None
+        if self._select._is_value_selected(opt.value):
+            return surface_colors(theme_manager.current_theme).bg
+        return None
+
     def refresh_hover(self, old_index: int, new_index: int):
-        """原地刷新 hover 行背景（避免整体重建导致滚动位置丢失）。"""
+        """原地切换 hover 行（颜色过渡由行内 ``MotionValue`` 驱动，不重建列表）。"""
         for idx in (old_index, new_index):
             if 0 <= idx < len(self._option_rows):
-                opt = self._option_values[idx]
-                self._option_rows[idx].bg_color = self._option_bg(idx, opt)
+                self._option_rows[idx].set_hovered(idx == new_index)
         self._select.request_repaint()
 
     def ensure_index_visible(self, index: int):
@@ -566,9 +705,9 @@ class _SelectOverlay(AnchoredPanel):
             self._dropdown_panel.set_bounds_internal(0, 0, self.width, self.height)
         return (self.width, self.height)
 
-    def render(self, context: IGraphicsContext):
-        if not self._select._dropdown_open:
-            return
+    def _render_content(self, context: IGraphicsContext):
+        # 退场动画帧仍绘制最后一帧内容（pose 由 AnchoredPanel 施加），
+        # 因此不再按 ``_dropdown_open`` 提前返回。
         if self._dropdown_panel:
             self._dropdown_panel.paint(context)
 
@@ -669,7 +808,7 @@ class Select(ThemeListenerMixin):
     ├── _trigger (Container: 触发区域)
     │   └── Row
     │       ├── Text(选中文本 / placeholder)
-    │       └── Down/Up 箭头图标
+    │       └── _RotatingArrow 箭头图标（展开 0→180° 旋转过渡）
     └── _SelectOverlay (通过 z-index 覆盖层渲染下拉面板)
         └── _dropdown_panel (Container: 下拉面板)
             ├── Input (搜索过滤框, show_search=True 时)
@@ -810,6 +949,8 @@ class Select(ThemeListenerMixin):
     _filter_input: Optional["Input"]
     _trigger: Optional[Container]
     _trigger_text: Optional[Text]
+    _trigger_arrow: Optional[Icon]
+    _trigger_arrow_view: Optional[_RotatingArrow]
     _dropdown: Optional[Container]
     _option_tooltip: Optional["Tooltip"]
     _hovered_index: int
@@ -1169,6 +1310,7 @@ class Select(ThemeListenerMixin):
         self._trigger = None
         self._option_tooltip = None
         self._trigger_arrow: Optional[Icon] = None
+        self._trigger_arrow_view: Optional[_RotatingArrow] = None
         self._trigger_text = None
         self._options = []
         # 各 setter 有相等性/引用守卫（守卫会先读字段）
@@ -1393,9 +1535,9 @@ class Select(ThemeListenerMixin):
         # antd 语义：suffix 图标用 colorTextQuaternary
         t = theme_manager.current_theme
         old_trigger = self._trigger
-        self._trigger_arrow = (
-            Up(size=12, color=t.text_quaternary) if self._dropdown_open else Down(size=12, color=t.text_quaternary)
-        )
+        self._trigger_arrow = Down(size=12, color=t.text_quaternary)
+        # 箭头以旋转过渡表达展开态（审计 §2.2）；重建时按当前开合状态就位（不重播动画）
+        self._trigger_arrow_view = _RotatingArrow(self._trigger_arrow, open=self._dropdown_open)
 
         if self._mode == SelectMode.SINGLE:
             display_text = self._selected_label or self._placeholder
@@ -1426,7 +1568,7 @@ class Select(ThemeListenerMixin):
             # 预留 clear 图标槽位（绘制与命中在 Select 层，触发器结构保持稳定）
             end_children.append(SizedBox(width=trigger_metrics["clear_slot"]))
         end_children.append(SizedBox(width=trigger_metrics["icon_gap"] if self._allow_clear else 10))
-        end_children.append(self._trigger_arrow)
+        end_children.append(self._trigger_arrow_view)
 
         trigger_bg, trigger_border = self._trigger_colors()
         self._trigger = build_trigger(
@@ -1797,8 +1939,10 @@ class Select(ThemeListenerMixin):
                 if self._filter_input not in root.focus_manager._focusable_components:
                     root.focus_manager.register(self._filter_input)
 
-        self._rebuild_trigger()
+        self._sync_trigger()
         self._rebuild_overlay()
+        if self._trigger_arrow_view is not None:
+            self._trigger_arrow_view.set_open(True)
 
         overlay.open_panel()
 
@@ -1820,13 +1964,16 @@ class Select(ThemeListenerMixin):
 
         overlay = getattr(self, "_overlay", None)
         if overlay is not None:
+            # 先播退场（settled 后宿主 release）；箭头同步反向旋转
             overlay.close()
 
         if self._filter_input:
             self._filter_input.set_focus(False)
             self._filter_input._visible = False
 
-        self._rebuild_trigger()
+        self._sync_trigger()
+        if self._trigger_arrow_view is not None:
+            self._trigger_arrow_view.set_open(False)
 
     def _on_theme_changed(self, theme_name: str):
         """主题切换：重建触发器（B3-7 圆角/padding 槽位）并在打开态重建面板（B3-2）。

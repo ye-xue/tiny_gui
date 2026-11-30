@@ -17,12 +17,14 @@ def _wait_until(runner, predicate, timeout: float = 2.0) -> bool:
 
 
 def _settle_open(runner, picker, timeout: float = 2.0) -> None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        runner.pump_frame()
+    """确定性推进入场动画到稳定 pose（pose 命中同源，面板内点击前须沉降）。"""
+    window = picker.get_root_window()
+    manager = window.animation_manager
+    for _ in range(10):
         if not picker._overlay._anim_ctrl.is_animation_active():
             return
-        time.sleep(0.016)
+        manager._last_frame_time = time.perf_counter() - 1.0 / 15.0
+        runner.pump_frame()
 
 
 def _open(headless_runner, window, picker):
@@ -30,6 +32,7 @@ def _open(headless_runner, window, picker):
     runner.pump_frame()
     picker._show_panel()
     runner.pump_frame()
+    _settle_open(runner, picker)
     return runner
 
 

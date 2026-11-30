@@ -16,6 +16,12 @@ from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
+from ..motion import MotionValue, dispose_motion_values, lerp_color
+
+#: 悬停 / 拖拽光圈最大外扩（逻辑像素；antd ``sliderHandleLineWidthHover`` 量级）
+_RING_SPREAD = 4.0
+#: 光圈不透明度（0-255；与 Input focus activeShadow 同一 10% 语义）
+_RING_ALPHA = 26
 
 
 class Slider(Component):
@@ -50,6 +56,9 @@ class Slider(Component):
     _range: bool
     _active_thumb: int
     _marks: Dict[float, str]
+    # hover / drag 光圈进度（绘制期属性；只 request_repaint，绝不 request_layout）
+    _hover_progress: MotionValue
+    _motion_values: List[MotionValue]
 
     @property
     def effective_thumb_size(self) -> int:
@@ -211,6 +220,12 @@ class Slider(Component):
         self._max = 100.0
         self._step = 1.0
 
+        # 状态过渡进度（绘制期）：hover / drag 光圈 + handle 颜色插值 0→1。
+        # 只 request_repaint()，动画帧绝不 request_layout()（AGENTS §8.7）；
+        # 无窗口 / 动效关闭 / duration=0 时 MotionValue 直接跳终值。
+        self._hover_progress = MotionValue(self, initial=0.0, duration="base")
+        self._motion_values = [self._hover_progress]
+
         # property/descriptor 参数走 setter
         self.disabled = disabled
         self.min = min
@@ -261,6 +276,16 @@ class Slider(Component):
             return int(self.font_size)
         return theme_manager.current_theme.font_size_base
 
+    def _ring_progress(self) -> float:
+        """光圈 / handle 颜色过渡进度（0-1，绘制期读取；禁用时恒为 0）。"""
+        if not self.enabled:
+            return 0.0
+        return float(self._hover_progress.value)
+
+    def _ring_spread(self) -> float:
+        """当前光圈外扩量（逻辑像素；0 = 无外扩，用于 paint_bounds 保守边界）。"""
+        return _RING_SPREAD * self._ring_progress()
+
     def _marks_height(self) -> float:
         return 18.0 if self._marks else 0.0
 
@@ -278,14 +303,22 @@ class Slider(Component):
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：show_value 的值文本绘制在布局矩形右侧之外（局部坐标）。
+        """绘制边界：值文本 + hover/drag 光圈均在布局矩形外绘制（局部坐标）。
 
-        分层渲染按该边界归因脏区，漏掉值文本会导致拖动时文本不重绘。
+        分层渲染按该边界归因脏区：漏掉值文本会导致拖动时文本不重绘；漏掉光圈
+        会在悬停 / 拖拽首末帧留下残影。光圈只影响绘制，不扩大命中区域
+        （``hit_test`` / ``find_component_at`` 仍按布局矩形守卫，AGENTS §18）。
         """
-        if not self.show_value:
+        ring = self._ring_spread()
+        if self.show_value:
+            rect = self._get_value_text_rect()
+            width = max(self.width, rect.x + rect.width)
+            height = max(self.height, rect.y + rect.height)
+        elif ring > 0.0:
+            width, height = self.width, self.height
+        else:
             return super().paint_bounds()
-        rect = self._get_value_text_rect()
-        return (0.0, 0.0, rect.x + rect.width, max(self.height, rect.y + rect.height))
+        return (-ring, -ring, width + 2.0 * ring, height + 2.0 * ring)
 
     def _get_track_rect(self) -> Rect:
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
@@ -320,6 +353,7 @@ class Slider(Component):
     def _handle_mouse_enter(self, event):
         if self.enabled:
             self._hovered = True
+            self._hover_progress.set_target(1.0)
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
         else:
@@ -328,7 +362,9 @@ class Slider(Component):
     def _handle_mouse_leave(self, event):
         self._hovered = False
         if not self._dragging:
+            # 拖拽中移出仍保持光圈（逻辑鼠标捕获在 Slider 上）
             self.set_cursor(CursorType.ARROW)
+            self._hover_progress.set_target(0.0)
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
@@ -356,6 +392,7 @@ class Slider(Component):
                 self._on_change(self._value)
 
         self._dragging = True
+        self._hover_progress.set_target(1.0)
         window = self.get_root_window()
         if window is not None:
             window.focus_manager.request_mouse_capture(self)
@@ -389,6 +426,7 @@ class Slider(Component):
     def _handle_mouse_up(self, event):
         if self._dragging:
             self._dragging = False
+            self._hover_progress.set_target(1.0 if self._hovered else 0.0)
             window = self.get_root_window()
             if window is not None:
                 window.focus_manager.release_mouse_capture(self)
@@ -416,6 +454,8 @@ class Slider(Component):
 
         theme = theme_manager.current_theme
         theme_color = self.effective_color
+        progress = self._ring_progress()
+        thumb_border: Optional[Color] = None
         if not self.enabled:
             track_bg_color = theme.fill_tertiary
             track_fill_color = theme.fill_tertiary
@@ -423,7 +463,10 @@ class Slider(Component):
         else:
             track_bg_color = theme.fill_tertiary
             track_fill_color = theme_color
-            thumb_fill = theme_color if (self._hovered or self._dragging) else theme.bg_container
+            # handle 颜色：idle 白底 primary 描边 → hover / drag 渐变为主色实心
+            # （lerp，非瞬时换色；进度只影响绘制期颜色）
+            thumb_fill = lerp_color(theme.bg_container, theme_color, progress)
+            thumb_border = theme_color
 
         track_radius = track_height / 2
         bg_track = Rect(track_rect.x, track_rect.y, track_rect.width, track_rect.height)
@@ -466,24 +509,29 @@ class Slider(Component):
         values: List[float] = (
             list(self._value) if self._range and isinstance(self._value, tuple) else [self._single()]
         )
+        # hover / drag 光圈（绘制期外扩，paint_bounds 已保守包含）：先画光环、再由
+        # handle 覆盖内部，形成外扩环。半径与 alpha 均按进度插值，进场 / 退场连续。
+        if self.enabled and progress > 0.0:
+            spread = _RING_SPREAD * progress
+            radius = thumb / 2 + spread
+            ring_color = theme_color.with_alpha(int(round(_RING_ALPHA * progress)))
+            for value in values:
+                cx = self._thumb_x_for(value)
+                context.draw_ellipse(
+                    Rect(cx - radius, thumb_y - radius, radius * 2, radius * 2),
+                    fill_color=ring_color,
+                )
+
         for value in values:
             thumb_x = self._thumb_x_for(value)
             thumb_rect = Rect(thumb_x - thumb / 2, thumb_y - thumb / 2, thumb, thumb)
-            if self.enabled and not self._dragging and not self._hovered:
-                context.draw_rectangle(
-                    thumb_rect,
-                    fill_color=thumb_fill,
-                    border_color=theme_color,
-                    border_width=2,
-                    radius=thumb / 2,
-                )
-            else:
-                context.draw_rectangle(
-                    thumb_rect,
-                    fill_color=thumb_fill,
-                    border_color=None,
-                    radius=thumb / 2,
-                )
+            context.draw_rectangle(
+                thumb_rect,
+                fill_color=thumb_fill,
+                border_color=thumb_border,
+                border_width=2 if thumb_border is not None else 0,
+                radius=thumb / 2,
+            )
 
         if self.show_value:
             if self._range and isinstance(self._value, tuple):
@@ -492,6 +540,10 @@ class Slider(Component):
                 val_text = self._format_value(self._single())
             font = Font(size=font_size, weight=400)
             context.draw_text(val_text, self._get_value_text_rect(), font, theme.text)
+
+    def on_unmount(self):
+        dispose_motion_values(self)
+        super().on_unmount()
 
     def _single(self) -> float:
         value = self._value

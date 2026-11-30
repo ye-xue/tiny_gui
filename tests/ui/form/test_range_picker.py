@@ -1,5 +1,6 @@
 """RangePicker 区间选择测试。"""
 
+import time
 from datetime import date
 
 from tiny_gui.platform.headless import HeadlessRunner
@@ -13,6 +14,17 @@ def _mount(child, width=900, height=620):
     runner.setup()
     runner.pump_frame()
     return win, runner
+
+
+def _settle_panel(win, runner, frames: int = 10):
+    """确定性推进面板入场 / 退场动画，让后续点击处于稳定 pose。
+
+    headless 帧 delta 默认取墙钟（很小）；这里把上一帧时间设为「当前 - 1/15」，
+    保证每帧取满 ``AnimationManager._MAX_DELTA``。
+    """
+    for _ in range(frames):
+        win.animation_manager._last_frame_time = time.perf_counter() - 1.0 / 15.0
+        runner.pump_frame()
 
 
 def _cell_center(calendar: Calendar, target: date):
@@ -241,11 +253,12 @@ class TestRangeClickThrough:
 
     def test_first_pick_keeps_panel_open_and_second_pick_closes(self):
         picker = RangePicker()
-        _, runner = _mount(picker)
+        win, runner = _mount(picker)
         try:
             runner.click(10, int(picker.effective_height / 2))
             runner.pump_frame()
             assert picker.panel_visible
+            _settle_panel(win, runner)  # 面板 slide-up 入场结束后再点击
             left = picker._calendars[0]
             start = date(left.view_year, left.view_month, 10)
             runner.click(*_cell_center(left, start))
@@ -264,10 +277,11 @@ class TestRangeClickThrough:
 
     def test_new_start_with_existing_range_keeps_panel_open(self):
         picker = RangePicker(value=("2026-11-01", "2026-11-10"))
-        _, runner = _mount(picker)
+        win, runner = _mount(picker)
         try:
             runner.click(10, int(picker.effective_height / 2))
             runner.pump_frame()
+            _settle_panel(win, runner)
             left = picker._calendars[0]
             day = date(left.view_year, left.view_month, 20)
             runner.click(*_cell_center(left, day))
@@ -279,10 +293,11 @@ class TestRangeClickThrough:
 
     def test_panel_blank_click_keeps_panel_open(self):
         picker = RangePicker(presets=[{"label": "本月", "value": (date(2026, 11, 1), date(2026, 11, 30))}])
-        _, runner = _mount(picker)
+        win, runner = _mount(picker)
         try:
             runner.click(10, int(picker.effective_height / 2))
             runner.pump_frame()
+            _settle_panel(win, runner)
             panel = picker._panel
             ax, ay = panel.get_absolute_position()
             runner.click(int(ax + panel.width - 3), int(ay + 3))

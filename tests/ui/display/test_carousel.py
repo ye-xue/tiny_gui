@@ -13,6 +13,12 @@ class _MockRoot:
         self.wm = MagicMock()
         self.hwnd = 12345
 
+    def request_repaint_from(self, component):
+        pass
+
+    def request_layout_from(self, component):
+        pass
+
     def __bool__(self):
         return True
 
@@ -48,7 +54,14 @@ class TestCarousel:
         root.timer_manager.set_interval.assert_called()
         args, _ = root.timer_manager.set_interval.call_args
         assert args[1] == 2000  # 秒 → 毫秒只在 timer 边界转换
+        # 自动轮播由 timer_manager 驱动（不是 16ms 伪帧循环）：mount 阶段不注册任何
+        # 动画；切换动画的 controller 只在该定时点触发后注册（新行为）。
         root.animation_manager.register.assert_not_called()
+        root.timer_manager.set_interval.assert_called_once()
+
+        c._on_autoplay_tick()
+        root.animation_manager.register.assert_called_once_with(c._switch_ctrl)
+        root.timer_manager.set_interval.assert_called_once()
 
     def test_autoplay_tick_advances(self):
         items = [Text(text="1"), Text(text="2")]

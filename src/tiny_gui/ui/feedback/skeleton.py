@@ -1,20 +1,20 @@
 """Skeleton 骨架屏：首屏加载占位，避免布局跳变。
 
 对齐 AntD ``Skeleton``（avatar / title / paragraph / round / active / loading + child）。
-占位块在 ``render`` 中以当前主题填充色绘制；``active`` 脉冲动画由
-``AnimationController`` 驱动并逐帧 ``request_repaint``（AGENTS §8.4 / §8.5）。
+占位块在 ``render`` 中以当前主题填充色绘制；``active`` 扫光动画（1.4s 循环高亮带
+平移）由 ``AnimationController`` 驱动并逐帧 ``request_repaint``，不可见时暂停
+（AGENTS §8.4 / §8.5）。
 """
 
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import skeleton_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from .skeleton_parts import (
-    _SkeletonPulse,
+    _SkeletonScan,
     normalize_avatar,
     normalize_paragraph,
     normalize_title,
@@ -24,7 +24,7 @@ from .skeleton_parts import (
 _FALLBACK_WIDTH = 300.0
 
 
-class Skeleton(_SkeletonPulse, Component):
+class Skeleton(_SkeletonScan, Component):
     """骨架屏。
 
     用法::
@@ -50,7 +50,7 @@ class Skeleton(_SkeletonPulse, Component):
     ):
         """
         Args:
-            active: 是否启用脉冲动画（透明度 1.0 ↔ 0.4，周期 1.4 秒）
+            active: 是否启用扫光动画（1.4 秒循环高亮带平移，antd Skeleton active）
             loading: True 渲染骨架；False 渲染 ``child``（无 child 时不占位）
             avatar: 头像占位（bool / dict / SkeletonAvatarConfig）
             title: 标题占位（bool / dict / SkeletonTitleConfig）
@@ -60,7 +60,7 @@ class Skeleton(_SkeletonPulse, Component):
         """
         super().__init__(**kwargs)
 
-        self._init_pulse_state()
+        self._init_scan_state()
         self._blocks: List[Tuple[float, float, float, float, str, bool]] = []
         self._child: Optional[Component] = None
         # loading setter 的相等守卫读取 _loading；title 等 setter 读取配置字段
@@ -121,9 +121,9 @@ class Skeleton(_SkeletonPulse, Component):
             return
         self._active = value
         if value:
-            self._pulse_attach()
+            self._scan_attach()
         else:
-            self._pulse_detach()
+            self._scan_detach()
         self.request_repaint()
 
     @property
@@ -162,14 +162,14 @@ class Skeleton(_SkeletonPulse, Component):
         self._avatar_cfg = cfg
         self.request_layout()
 
-    # ==================== 脉冲动画 ====================
+    # ==================== 扫光动画 ====================
 
     def on_mount(self):
         if self._active:
-            self._pulse_attach()
+            self._scan_attach()
 
     def on_unmount(self):
-        self._pulse_detach()
+        self._scan_detach()
         super().on_unmount()
 
     # ==================== 布局 ====================
@@ -276,22 +276,16 @@ class Skeleton(_SkeletonPulse, Component):
                 self._child.paint(context)
             return
 
-        t = theme_manager.current_theme
         base_radius = float(skeleton_metrics()["block_radius"])
         for x, y, w, h, token, circle in self._blocks:
-            if w <= 0 or h <= 0:
-                continue
             if circle:
                 radius = h / 2
             elif self.round:
                 radius = h / 2
             else:
                 radius = min(base_radius, h / 2)
-            context.draw_rectangle(
-                Rect(x, y, w, h),
-                fill_color=self._pulse_color(getattr(t, token)),
-                radius=radius,
-            )
+            # 基色占位块 + active 时的渐变扫光带（绘制期，不触发布局）
+            self._draw_block(context, x, y, w, h, radius=radius, token=token)
 
     # ==================== 命中测试 ====================
 

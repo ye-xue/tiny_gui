@@ -63,6 +63,12 @@ class TestButtonLoading:
                 icons = current_icons
             assert current_icons == icons
             assert all(icon.is_animation_active() for icon in icons)
+            # 批次 1 新增：按钮 loading 图标 0.3s 入场过渡期间会短暂注册过渡 controller，
+            # 推进至过渡结束后只剩 spinner 动画（“loading 时仅 spinner 常驻”语义不变）。
+            for _ in range(30):
+                if win.animation_manager.get_active_count() <= 2:
+                    break
+                win.animation_manager._process_frame(1 / 60)
             assert win.animation_manager.get_active_count() == 2
             before = [icon.animation_frame for icon in icons]
             win.animation_manager._process_frame(1 / 60)

@@ -10,7 +10,6 @@ from ...core.animation import (
     Animation,
     AnimationController,
     CurvedAnimation,
-    EaseOutCurve,
     Tween,
 )
 from ...core.events import EventType
@@ -23,6 +22,7 @@ from .._metrics import menu_metrics
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode, MenuTriggerAction
+from ..motion import motion_curve, motion_duration, should_animate
 from ..overlay.placement import OverlayPlacement, OverlaySide
 from ._menu_items import POPUP_GAP as _POPUP_GAP
 from ._menu_items import WINDOW_MARGIN as _WINDOW_MARGIN
@@ -31,9 +31,6 @@ from ._menu_panel import MenuPanel, MenuPanelController, menu_panel_content_heig
 
 #: 水平菜单溢出的合成子菜单 key（内部项，不进入 open_keys / on_open_change）
 _OVERFLOW_KEY = "__menu_overflow__"
-
-#: inline 子菜单展开/收起动画时长（秒；antd motion-collapse 默认 0.2s）
-_INLINE_MOTION_DURATION = 0.2
 
 #: inline 动画缓动后的 tween 条目：(controller, tween, listener)
 _InlineMotion = Tuple[AnimationController, Animation, Callable[[], None]]
@@ -52,7 +49,9 @@ class Menu(Component):
       级联面板按 hover 行 start/end 对齐（rightTop / rightBottom）
     - 弹层表面 = colorBgElevated + 1px 描边（不绘制投影：长列表弹层每帧的
       多趟阴影填充开销明显，描边即可区分层级）
-    - inline 子菜单展开/收起为高度裁剪 + 透明度动画（antd motion-collapse 语义）
+    - inline 子菜单展开/收起为 antd motion-collapse 语义：展开时一次性布局预留
+      最终高度、绘制期 clip + opacity 揭示；收起时绘制期裁剪并把下方行上移，
+      收尾一次性收缩布局；箭头按进度绘制期旋转（动画帧不 request_layout）
     - 水平栏放不下的顶级项自动收进 ``…`` 合成子菜单（antd overflowedIndicator）
     - 长标签按可用宽度省略（``…``）：inline 受菜单宽度限制，弹层受
       ``menu_metrics()["popup_max_width"]``（默认 360）限制，且不与快捷键 / 箭头列重叠
@@ -516,6 +515,14 @@ class Menu(Component):
             self.on(event_type, self._make_convenience_handler(attr))
 
     # ==================== inline 展开/收起动画（antd motion-collapse） ====================
+    #
+    # ADR 0008 / 审计 §6 边界：base 层内不做逐帧高度布局。动效拆成两段纯绘制期操作：
+    # - 展开：状态切换时**一次性** request_layout 到最终高度（子块空间立即预留），
+    #   渲染按进度对子块 clip + opacity 揭示内容；动画帧只 request_repaint。
+    # - 收起：动画期间保持展开态布局（先不收缩，避免子项溢出菜单布局盒 / 被兄弟
+    #   组件遮挡），渲染按进度 clip + opacity 收起内容并把下方行绘制期上移；
+    #   动画结束（settle）时一次性 request_layout 收缩到最终高度。
+    # 箭头按同一进度绘制期 rotate，同样不参与动画帧布局。
 
     def _animation_manager(self):
         root = self.get_root_window()
@@ -528,14 +535,26 @@ class Menu(Component):
         return 1.0 if key in self._open_keys else 0.0
 
     def _start_inline_motion(self, key: str, opening: bool) -> bool:
-        """启动/反转一个子菜单块的展开或收起动画；无动画环境时返回 False。"""
+        """启动/反转一个子菜单块的展开或收起动画；无动画环境时返回 False。
+
+        时长 / 曲线在**启动期**读取 motion token（``motion_duration("base")`` /
+        ``motion_curve("default")``，主题切换后新动画即时生效）；动效关闭
+        （``reduced`` / ``off``）时 ``motion_duration()`` 返回 0，调用方走一次性
+        布局跳变终值（无动画帧）。
+        """
         am = self._animation_manager()
-        if am is None:
+        duration = motion_duration("base")
+        if am is None or duration <= 0.0 or not should_animate():
             self._inline_closing.discard(key)
             return False
         existing = self._inline_motions.get(key)
         if existing is not None:
-            ctrl = existing[0]
+            # 反向续播：保留当前进度，只更新本次启动期解析的 token
+            ctrl, tween, _listener = existing
+            ctrl.duration = duration
+            curved = getattr(tween, "_parent", None)
+            if isinstance(curved, CurvedAnimation):
+                curved._curve = motion_curve("default")
             if opening:
                 self._inline_closing.discard(key)
                 ctrl.forward()
@@ -545,26 +564,24 @@ class Menu(Component):
             am.register(ctrl)
             return True
 
-        ctrl = AnimationController(duration=_INLINE_MOTION_DURATION)
-        curved = CurvedAnimation(ctrl, EaseOutCurve())
+        ctrl = AnimationController(duration)
+        if not opening:
+            # 收起从进度 1 起步（先写 elapsed 再建曲线 / tween，缓存初值即终态 1）
+            ctrl._elapsed = duration
+            self._inline_closing.add(key)
+        curved = CurvedAnimation(ctrl, motion_curve("default"))
         tween = Tween(0.0, 1.0).animate(curved)
 
         def listener():
-            self.request_layout()
+            # 动画帧只标重绘（绘制期属性）；收尾帧的布局收缩交给 _finish_inline_motion
             self.request_repaint()
             if not ctrl.is_animation_active():
                 self._finish_inline_motion(key)
 
+        ctrl.add_listener(listener)
         if opening:
-            ctrl.add_listener(listener)
             ctrl.forward()
         else:
-            # 收起：先从进度 1 开始（监听器尚未接入，避免被判定为已完成）
-            self._inline_closing.add(key)
-            ctrl._elapsed = ctrl._duration
-            ctrl._completed = True
-            ctrl._notify_listeners()
-            ctrl.add_listener(listener)
             ctrl.reverse()
         self._inline_motions[key] = (ctrl, tween, listener)
         am.register(ctrl)
@@ -572,6 +589,7 @@ class Menu(Component):
 
     def _finish_inline_motion(self, key: str) -> None:
         motion = self._inline_motions.pop(key, None)
+        was_closing = key in self._inline_closing
         self._inline_closing.discard(key)
         if motion is not None:
             ctrl, _tween, listener = motion
@@ -580,7 +598,10 @@ class Menu(Component):
             am = self._animation_manager()
             if am is not None:
                 am.unregister(ctrl)
-        self.request_layout()
+        if was_closing:
+            # 收起收尾：动画期间保持展开态布局，这里一次性收缩到最终高度
+            # （整个收起过程仅此一次 request_layout，动画帧不触发布局）
+            self.request_layout()
         self.request_repaint()
 
     def _cancel_inline_motions(self) -> None:
@@ -604,40 +625,54 @@ class Menu(Component):
         Dict[str, Tuple[float, float]],
         float,
     ]:
-        """inline 行布局（含展开/收起动画进度）。
+        """inline 行布局（含展开/收起动画的绘制期位移）。
+
+        布局高度按**状态终值**计算：``_open_keys`` 中的块始终计入完整子块高度
+        （展开时一次性预留空间），``_inline_closing`` 中的块在收起动画期间也保持
+        完整高度（动画结束才收缩），动画帧不重排。
 
         Returns:
-            ``(rows, blocks, total_height)``：rows 为 ``(item, depth, y, clip_stack)``
-            （``y`` 已计入各动画块按进度缩放后的高度；``clip_stack`` 是需要裁剪/
-            透明的外层动画块 ``(key, progress)`` 链）；blocks 为
-            ``{key: (block_top, block_height_scaled)}``；total_height 为菜单总高度。
+            ``(rows, blocks, total_height)``：rows 为 ``(item, depth, visual_y,
+            clip_stack)``（``visual_y`` 已计入“收起块把其后行绘制期上移”的位移，
+            展开块只预留空间、不移位；``clip_stack`` 是需要裁剪 / 透明的外层动画块
+            ``(key, progress)`` 链）；blocks 为 ``{key: (visual_block_top,
+            block_height)}``（绘制 clip 的锚点）；total_height 为布局高度。
         """
         rows: List[Tuple[MenuItem, int, float, Tuple[Tuple[str, float], ...]]] = []
         blocks: Dict[str, Tuple[float, float]] = {}
+        closing = self._inline_closing
+        # 绘制期上移量（全局累计）：任一收起块退出后，其后的全部行（含祖先块的
+        # 后续兄弟行）都按释放的块高上移，动画结束后的一次性布局收缩不再跳动。
+        shift = [0.0]
 
-        def walk(items: List[MenuItem], depth: int, top: float, stack: Tuple[Tuple[str, float], ...]) -> float:
+        def walk(
+            items: List[MenuItem],
+            depth: int,
+            top: float,
+            stack: Tuple[Tuple[str, float], ...],
+        ) -> float:
             cursor = top
             for item in items:
                 row_h = self._row_height(item, depth)
-                rows.append((item, depth, cursor, stack))
+                rows.append((item, depth, cursor - shift[0], stack))
                 block_h = row_h
                 expanded = (
                     self.mode == MenuMode.INLINE
                     and not self._inline_collapsed
                     and bool(item.children)
-                    and (item.key in self._open_keys or item.key in self._inline_closing)
+                    and (item.key in self._open_keys or item.key in closing)
                 )
                 if expanded:
                     progress = self._inline_progress(item.key)
                     record = progress < 1.0
                     child_stack = stack + ((item.key, progress),) if record else stack
-                    child_scaled_h = walk(
-                        item.children or [], depth + 1, cursor + row_h, child_stack
-                    )
-                    row_block_h = child_scaled_h * progress
+                    entry_shift = shift[0]
+                    child_h = walk(item.children or [], depth + 1, cursor + row_h, child_stack)
                     if record:
-                        blocks[item.key] = (cursor + row_h, row_block_h)
-                    block_h = row_h + row_block_h
+                        blocks[item.key] = (cursor + row_h - entry_shift, child_h)
+                    block_h = row_h + child_h
+                    if item.key in closing:
+                        shift[0] += child_h * (1.0 - progress)
                 cursor += block_h
             return cursor - top
 
@@ -703,10 +738,33 @@ class Menu(Component):
     ):
         render_menu_icon(context, icon, x, y, w, h, font, color, parent if parent is not None else self)
 
+    def _inline_point_visible(
+        self,
+        local_y: float,
+        stack: Tuple[Tuple[str, float], ...],
+        blocks: Dict[str, Tuple[float, float]],
+    ) -> bool:
+        """命中点是否落在所有外层动画块的可见裁剪区内（视觉与命中同源）。"""
+        for key, progress in stack:
+            block = blocks.get(key)
+            if block is None:
+                continue
+            block_top, block_h = block
+            reveal_h = block_h * max(0.0, min(1.0, progress))
+            if not (block_top <= local_y < block_top + reveal_h):
+                return False
+        return True
+
     def _find_item_at_y(self, local_y: float):
-        """根据 y 坐标查找对应的菜单项（考虑子项不同高度；分割线行不可命中）"""
-        rows, _blocks, _total = self._layout_inline_rows()
-        for item, depth, row_y, _stack in rows:
+        """根据 y 坐标查找对应的菜单项（考虑子项不同高度；分割线行不可命中）
+
+        行 y 使用绘制期视觉坐标（收起块把下方行上移），并跳过尚未被动画块
+        揭示 / 已收起的裁剪区域，保证视觉位置与可点击区域一致（AGENTS §18）。
+        """
+        rows, blocks, _total = self._layout_inline_rows()
+        for item, depth, row_y, stack in rows:
+            if not self._inline_point_visible(local_y, stack, blocks):
+                continue
             item_h = self._row_height(item, depth)
             if row_y <= local_y < row_y + item_h:
                 if self._is_divider_item(item):
@@ -1508,16 +1566,24 @@ class Menu(Component):
         return path
 
     def _toggle_open_key(self, key: str):
-        """展开/收起 inline 子菜单：open_keys 立即更新，视觉高度做 motion-collapse。"""
+        """展开/收起 inline 子菜单：open_keys 立即更新，视觉做 motion-collapse。
+
+        展开：一次性布局到最终高度（子块空间立即预留），内容由绘制期 clip /
+        opacity 揭示；收起：动画期间保持展开态布局，收尾时一次性收缩（见
+        ``_finish_inline_motion``）。两条路径的动画帧都不调用 ``request_layout``。
+        """
         opening = key not in self._open_keys
         if opening:
             self._open_keys = self._open_keys + [key]
         else:
             self._open_keys = [k for k in self._open_keys if k != key]
-        self._start_inline_motion(key, opening)
+        animated = self._start_inline_motion(key, opening)
         if self._on_open_change:
             self._on_open_change(list(self._open_keys))
-        self.request_layout()
+        if opening or not animated:
+            # 展开 / 无动画降级（reduced / off / 无 animation_manager）：
+            # 一次性布局到最终高度，动画帧不再触发布局。
+            self.request_layout()
         self.request_repaint()
 
     def _select_leaf(self, key: str, event=None):
@@ -1660,7 +1726,10 @@ class Menu(Component):
         controller = self._overlay
         popup_root = controller.root_panel if (controller is not None and self._popup_open) else None
 
-        # 展开/收起动画块：进入块时按 (clip 高度 + opacity) 套裁剪，退出时还原
+        # 展开/收起动画块：进入块时按 (clip 高度 + opacity) 套裁剪，退出时还原。
+        # 行 y 已含“收起块把下方行绘制期上移”的位移；clip 高度 = 块高 * 进度，
+        # 展开块从顶部揭示、收起块从底部裁掉（antd motion-collapse 语义），
+        # 动画帧只改绘制期属性，绝不触发 request_layout（AGENTS §8.7 / ADR 0008）。
         active_stack: List[str] = []
         try:
             for i, (item, depth, iy, row_stack) in enumerate(rows):
@@ -1678,10 +1747,14 @@ class Menu(Component):
                     active_stack.pop()
                 for key, progress in row_stack[common:]:
                     block_top, block_h = blocks.get(key, (iy, 0.0))
+                    reveal = max(0.0, min(1.0, progress))
                     context.save()
                     context.save_clip()
-                    context.clip_rect(0, block_top, self.width, max(0.0, block_h))
-                    context.set_opacity(max(0.0, min(1.0, progress)))
+                    context.clip_rect(0, block_top, self.width, max(0.0, block_h * reveal))
+                    opacity = 1.0
+                    for _stack_key, stack_progress in row_stack:
+                        opacity *= max(0.0, min(1.0, stack_progress))
+                    context.set_opacity(opacity)
                     active_stack.append(key)
 
                 item_h = self._row_height(item, depth)
@@ -1806,25 +1879,29 @@ class Menu(Component):
                     if item.children:
                         arrow_s = arrow_size
                         arrow_color = theme.text
-                        glyph_key: Tuple[object, ...]
-                        if self.mode == MenuMode.INLINE:
-                            arrow_open = item.key in self._open_keys
-                            arrow_factory = Down if arrow_open else Right
-                            glyph_key = ("inline-arrow", arrow_open)
-                        else:
-                            # vertical：子菜单为右侧浮层，箭头恒为 Right
-                            arrow_factory = Right
-                            glyph_key = ("submenu-arrow-right",)
+                        arrow_x = self.width - 20
+                        arrow_y = iy + (item_h - arrow_s) / 2
+                        glyph_key: Tuple[object, ...] = ("submenu-arrow-right",)
+                        angle = 0.0
+                        if self.mode == MenuMode.INLINE and not self._inline_collapsed:
+                            # 展开箭头绘制期旋转：Right 图标按进度旋转 90° → Down
+                            progress = max(0.0, min(1.0, self._inline_progress(item.key)))
+                            angle = 90.0 * progress
+                        if angle != 0.0:
+                            context.save()
+                            context.rotate(angle, arrow_x + arrow_s / 2, arrow_y + arrow_s / 2)
                         paint_glyph_cached(
                             context,
                             self,
                             glyph_key,
-                            lambda: arrow_factory(size=arrow_s, color=arrow_color),
-                            self.width - 20,
-                            iy + (item_h - arrow_s) / 2,
+                            lambda: Right(size=arrow_s, color=arrow_color),
+                            arrow_x,
+                            arrow_y,
                             arrow_s,
                             color=arrow_color,
                         )
+                        if angle != 0.0:
+                            context.restore()
         finally:
             while active_stack:
                 context.restore_clip()

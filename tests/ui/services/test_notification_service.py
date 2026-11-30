@@ -365,7 +365,8 @@ class TestNotificationHoverAndExit:
         closed = []
         item = service.open("Close", duration=10, on_close=lambda: closed.append(True))
         runner.pump_frame()
-        _step(service.view, 0.2)
+        # 起点位移按卡片宽度（v6 卡片尺寸语义），需等入场完成卡片进入窗口后再点击。
+        _step(service.view, 0.3)
         tid = item.timer_id
         g = service.view._layouts[item]
         runner.click(round(g.paint_x + (g.width - 15) * g.pose.scale), round(g.paint_y + 18 * g.pose.scale))

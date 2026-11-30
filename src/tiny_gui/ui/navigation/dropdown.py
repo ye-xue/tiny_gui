@@ -91,7 +91,7 @@ class _DropdownPanel(AnchoredPanel):
         self.container.set_bounds_internal(0, 0, self.width, self.height)
         return (self.width, self.height)
 
-    def render(self, context: IGraphicsContext):
+    def _render_content(self, context: IGraphicsContext):
         self.container.paint(context)
 
 

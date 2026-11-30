@@ -6,6 +6,7 @@ Carousel 轮播图组件
 from typing import Callable, List, Optional, Tuple
 
 from ...core import Rect
+from ...core.animation import AnimationController, CurvedAnimation, Curves
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -13,7 +14,12 @@ from ...theme import theme_manager
 from .._metrics import carousel_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
+from ..motion import animation_manager_of, motion_curve, should_animate
 from .icons import Left, Right
+
+# antd Carousel 基于 react-slick，默认切换速度 speed=500ms（effect=scrollx 平移）。
+# 属 antd 规格常量（主题 duration_* 无 0.5s 档），在此命名并注明来源。
+_SWITCH_DURATION = 0.5
 
 
 class Carousel(Component):
@@ -43,8 +49,18 @@ class Carousel(Component):
     arrows = reactive_attr(default=False, invalidates="layout")
     dots = reactive_attr(default=True, invalidates="repaint")
 
+    # 切换动画在绘制期对轮播项子树施加平移：动画期间禁止按布局坐标剔除子树
+    # （AGENTS §18 / 审计 §6：绘制期变换三件套）；静态帧恢复默认剔除。
+    _allows_subtree_culling = True
+
     _current_index: int
     _autoplay: bool
+    # 切换动画状态（绘制期平移 + clip；动画帧只 request_repaint）
+    _switch_from: int
+    _switch_direction: int
+    _switch_ctrl: AnimationController
+    _switch_curved: CurvedAnimation
+    _switch_active: bool
 
     @property
     def current_index(self) -> int:
@@ -101,6 +117,7 @@ class Carousel(Component):
 
     def set_children(self, value: Optional[List[Component]]):
         """替换轮播项（保留箭头等内部子组件；旧项走树卸载语义）。"""
+        self._stop_switch_anim()
         old_items = list(self._items)
         new_items = list(value or [])
         for item in old_items:
@@ -151,6 +168,13 @@ class Carousel(Component):
         self._arrow_right = Right(size=24)
         self._items = []
         self._current_index = 0
+        # 切换动画：layout 阶段已排好全部 items，动画只做绘制期平移 + clip
+        self._switch_from = 0
+        self._switch_direction = 1
+        self._switch_ctrl = AnimationController(0.0)
+        self._switch_curved = CurvedAnimation(self._switch_ctrl, Curves.ease_in_out)
+        self._switch_ctrl.add_listener(self._on_switch_frame)
+        self._switch_active = False
 
         self.set_children(children or [])
         self._children.append(self._arrow_left)
@@ -175,6 +199,7 @@ class Carousel(Component):
 
     def unmount(self):
         self._stop_autoplay()
+        self._stop_switch_anim()
         super().unmount()
 
     def _start_autoplay(self):
@@ -277,10 +302,66 @@ class Carousel(Component):
             return
         new_idx = index % n
         if new_idx != self._current_index:
+            previous = self._current_index
             self._current_index = new_idx
             if self._on_change is not None:
                 self._on_change(new_idx)
-            self.request_layout()
+            self._start_switch_anim(previous)
+            # 首帧前（尚未布局）切项仍需一次布局把 items 尺寸落位；动画帧绝不 layout
+            if self.width <= 0.0:
+                self.request_layout()
+        self.request_repaint()
+
+    # ==================== 切换动画（绘制期平移 + clip） ====================
+
+    @staticmethod
+    def _calc_switch_direction(previous: int, current: int, count: int) -> int:
+        """按最短路径选择滑动方向（+1 = 新项从右侧进入，-1 = 从左侧进入）。"""
+        forward = (current - previous) % count
+        return 1 if forward <= count - forward else -1
+
+    def _start_switch_anim(self, previous: int) -> None:
+        """启动 0.5s 切换动画；无 manager / 动效关闭直接落终值（不注册动画）。"""
+        self._switch_from = previous
+        self._switch_direction = self._calc_switch_direction(
+            previous, self._current_index, len(self._items)
+        )
+        manager = animation_manager_of(self)
+        if manager is None or not should_animate():
+            self._switch_active = False
+            self._switch_from = self._current_index
+            self._allows_subtree_culling = True
+            return
+        self._switch_curved._curve = motion_curve("default")
+        self._switch_ctrl.duration = _SWITCH_DURATION
+        self._switch_ctrl.reset()
+        self._switch_ctrl.forward()
+        self._switch_active = True
+        self._allows_subtree_culling = False
+        manager.register(self._switch_ctrl)
+
+    def _stop_switch_anim(self) -> None:
+        """停止并注销切换动画（卸载 / 降级路径）。"""
+        self._switch_active = False
+        self._allows_subtree_culling = True
+        self._switch_ctrl.stop()
+        manager = animation_manager_of(self)
+        if manager is not None:
+            manager.unregister(self._switch_ctrl)
+
+    def _on_switch_frame(self) -> None:
+        """controller listener：逐帧只请求重绘（分层渲染脏标记依赖，AGENTS §8.5）。"""
+        if not self._switch_ctrl.is_animation_active():
+            self._switch_active = False
+            self._switch_from = self._current_index
+            self._allows_subtree_culling = True
+        self.request_repaint()
+
+    def _switch_progress(self) -> float:
+        """当前切换进度（0→1；未在动画中返回 1）。"""
+        if not self._switch_active or not self._switch_ctrl.is_animation_active():
+            return 1.0
+        return max(0.0, min(1.0, self._switch_curved.value))
 
     def next(self):
         n = len(self._items)
@@ -328,10 +409,12 @@ class Carousel(Component):
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
         if self._items:
-            current = self._items[self._current_index]
+            # 切换动画需要在绘制期同时绘制出场/入场两项，因此 layout 阶段把全部
+            # items 排到同一矩形（tight 0,0,w,h）；切换动画不再触发任何布局。
             child_constraints = BoxConstraints.tight(self.width, self.height)
-            current.layout(child_constraints)
-            current.set_bounds_internal(0, 0, self.width, self.height)
+            for item in self._items:
+                item.layout(child_constraints)
+                item.set_bounds_internal(0, 0, self.width, self.height)
 
         if self.arrows:
             left_rect, right_rect = self._arrow_rects()
@@ -346,15 +429,64 @@ class Carousel(Component):
         if not self._items:
             return
 
-        current = self._items[self._current_index]
-        # current 已通过 set_bounds_internal(0,0,...) 定位
-        current.paint(context)
+        if self._switch_active and self._switch_ctrl.is_animation_active():
+            self._render_switch(context)
+        else:
+            self._switch_active = False
+            self._allows_subtree_culling = True
+            # current 已通过 set_bounds_internal(0,0,...) 定位
+            self._items[self._current_index].paint(context)
 
         if self.arrows and self._items:
             self._render_arrows(context)
 
         if self.dots and self._items:
             self._render_indicators(context)
+
+    def _render_switch(self, context: IGraphicsContext):
+        """切换动画：绘制期平移 + clip（react-slick scrollx 等价）。
+
+        出场项沿切换方向移出布局矩形，入场项从对侧滑入；两者都在 clip 内绘制，
+        动画帧只 request_repaint（不触发布局，AGENTS §8.7）。
+        """
+        progress = self._switch_progress()
+        width = max(0.0, self.width)
+        height = max(0.0, self.height)
+        outgoing = self._items[self._switch_from]
+        incoming = self._items[self._current_index]
+        context.save_clip()
+        context.clip_rect(0, 0, width, height)
+        try:
+            context.save()
+            context.translate(-self._switch_direction * progress * width, 0)
+            try:
+                outgoing.paint(context)
+            finally:
+                context.restore()
+            context.save()
+            context.translate(self._switch_direction * (1.0 - progress) * width, 0)
+            try:
+                incoming.paint(context)
+            finally:
+                context.restore()
+        finally:
+            context.restore_clip()
+
+    def find_component_at(self, x: float, y: float):
+        """命中跟随当前项的**终值**布局位置（绘制期平移不改变命中，AGENTS §18）。
+
+        轮播项在 layout 中全部排到同一矩形；非当前项不参与命中，避免切换动画
+        期间把事件派发给不可见项。箭头 / 指示点由本组件的鼠标处理器统一处理。
+        """
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        if self._items:
+            current = self._items[self._current_index]
+            if current.visible:
+                result = current.find_component_at(x - current.offset_x, y - current.offset_y)
+                if result:
+                    return result
+        return self
 
     def _render_arrows(self, context: IGraphicsContext):
         # antd 语义：箭头为白色（悬停不透明，常规半透明），叠加在图片上

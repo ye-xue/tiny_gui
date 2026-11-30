@@ -8,15 +8,17 @@
 from typing import TYPE_CHECKING, Callable, List, Optional, Protocol, Tuple
 
 from ...core import Font, Rect
-from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
+from ...core.animation import AnimationController, Curves
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
 from .._metrics import menu_metrics
+from .._presence import Presence
 from ..core import BoxConstraints, Component
 from ..layouts._wheel import resolve_wheel_deltas
+from ..overlay._motion import OverlayPose
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
 from ._menu_items import (
@@ -132,8 +134,12 @@ class MenuPanel(OverlayComponent):
     # 由 MenuPanelController 显式 adopt/release，不使用默认层
     default_layer: Optional[str] = None
 
-    # 显隐过渡：antd zoom-big-fast（0.1s 缩放 + 淡入淡出）
-    FADE_DURATION = 0.1
+    # 显隐过渡：antd zoom-big-fast（0.1s 缩放 + 淡入淡出），时长读主题 token
+    # （``duration_fast``；动效关闭时 Presence 同步落终值，零动画帧）。
+    MOTION_DURATION = "fast"
+    # antd motionEaseOutCirc / motionEaseInOutCirc（zoom 入场 / 退场曲线）
+    MOTION_ENTER_CURVE = Curves.ease_out_circ
+    MOTION_LEAVE_CURVE = Curves.ease_in_out_circ
     # 缩放入场起点：缩放原点为面板左上角（贴锚点/父项行生长，antd 语义）
     ENTER_SCALE = 0.85
 
@@ -165,15 +171,17 @@ class MenuPanel(OverlayComponent):
         # 由 adopt(show=True) 的可见性切换驱动显示（与 ContextMenu 一致）
         self._visible = False
 
-        # 显隐动画（进度 0→1）：初始置为已完成，避免首帧误触发
-        self._closing = False
-        self._close_done: Optional[Callable[[], None]] = None
-        self._anim_ctrl = AnimationController(duration=self.FADE_DURATION)
-        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
-        self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
-        self._anim_ctrl._elapsed = self._anim_ctrl._duration
-        self._anim_ctrl._notify_listeners()
-        self._anim_ctrl.add_listener(self._on_anim_changed)
+        # 显隐动效（antd zoom-big-fast）：Presence 封装 OverlayMotion —— 时长 / 曲线
+        # 启动期读 token，可中断反向，退场收尾回调里由控制器摘层；动画帧只重绘、
+        # 不重排（AGENTS §8.7 / GUIDE_animation §8.4）。
+        self._presence = Presence(
+            self,
+            hidden=OverlayPose(opacity=0.0, scale=self.ENTER_SCALE),
+            duration=self.MOTION_DURATION,
+            enter_curve=self.MOTION_ENTER_CURVE,
+            leave_curve=self.MOTION_LEAVE_CURVE,
+            initial_present=False,
+        )
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
@@ -184,75 +192,44 @@ class MenuPanel(OverlayComponent):
 
     @property
     def is_closing(self) -> bool:
-        return self._closing
+        """是否正在播放退场动画（期间仍绘制收尾帧，但不再参与交互）。"""
+        return self._presence.is_leaving
+
+    @property
+    def _anim_ctrl(self) -> AnimationController:
+        """兼容入口：显隐动画 controller（由 ``Presence`` / ``OverlayMotion`` 持有）。"""
+        return self._presence.animation_controller
+
+    @property
+    def _anim_tween(self) -> "_ProgressView":
+        """兼容入口：显隐进度视图（``.value`` 即 0→1 进度）。"""
+        return _ProgressView(self._presence)
 
     def _on_show(self):
-        self._animate_open()
-
-    def _animate_open(self) -> None:
-        self._closing = False
-        self._close_done = None
-        am = self._animation_manager()
-        self._anim_ctrl.reset()
-        if am is None:
-            self._anim_ctrl._elapsed = self._anim_ctrl._duration
-            self._anim_ctrl._completed = True
-            self._anim_ctrl._notify_listeners()
-            return
-        self._anim_ctrl.forward()
-        am.register(self._anim_ctrl)
+        self._presence.show()
 
     def animate_close(self, on_done: Callable[[], None]) -> bool:
         """收起动画结束后回调 ``on_done``（通常由回调从宿主摘层）。
 
         Returns:
-            True 表示已进入收起动画（渲染仍在继续，交互已关闭，稍后回调）；
-            False 表示无可动画（无动画环境 / 已不可见），调用方应立即摘层。
+            True 表示收尾回调已接管（异步退场中，或已同步收尾并触发回调）；
+            False 表示面板从未显示、无可动画，调用方应立即摘层。
         """
-        if self._close_done is not None:
-            # 关闭途中再次关闭：幂等，保留首个完成回调
-            return True
-        am = self._animation_manager()
-        if am is None or self._anim_tween.value <= 0.0:
+        if not self._presence.is_present:
             return False
-        self._closing = True
-        self._close_done = on_done
-        self._anim_ctrl.reverse()
-        am.register(self._anim_ctrl)
+        # Presence.hide 幂等：退场途中重复调用保留首个完成回调（首个为 None 时
+        # 采用后传入的回调），无窗口 / 动效关闭时同步落终值并立即回调。
+        self._presence.hide(on_done)
         return True
-
-    def _animation_manager(self):
-        window = self.get_root_window()
-        return getattr(window, "animation_manager", None) if window is not None else None
-
-    def _on_anim_changed(self):
-        self.request_repaint()
-        if self._closing and not self._anim_ctrl.is_animation_active():
-            self._finish_close()
-
-    def _finish_close(self):
-        if not self._closing:
-            return
-        self._closing = False
-        callback = self._close_done
-        self._close_done = None
-        if callback is not None:
-            callback()
 
     def find_component_at(self, x: float, y: float):
         # 收起动画期间面板不可交互（视觉仍在，点击路由到下层）
-        if self._closing:
+        if self._presence.is_leaving:
             return None
         return super().find_component_at(x, y)
 
     def on_unmount(self):
-        self._anim_ctrl.remove_listener(self._on_anim_changed)
-        self._anim_ctrl.stop()
-        am = self._animation_manager()
-        if am is not None:
-            am.unregister(self._anim_ctrl)
-        self._closing = False
-        self._close_done = None
+        self._presence.dispose()
         super().on_unmount()
 
     # ==================== 几何 ====================
@@ -479,21 +456,22 @@ class MenuPanel(OverlayComponent):
     def render(self, context: IGraphicsContext):
         host = self._host
         # 关闭中（退场动画帧）仍继续绘制淡出 / 缩放；其余不可见状态直接跳过
-        if not host.menu_is_open() and not self._closing:
+        if not host.menu_is_open() and not self._presence.is_present:
             return
-        progress = self._anim_tween.value
-        faded = progress < 1.0
-        if faded:
-            # 显隐过渡：缩放原点为面板左上角（贴父项行生长），透明度同步
-            context.save()
-            context.set_opacity(max(0.0, progress))
-            scale = self.ENTER_SCALE + (1.0 - self.ENTER_SCALE) * progress
-            context.scale(scale, scale)
+        pose = self._presence.pose
+        if pose.opacity >= 1.0 and pose.scale == 1.0:
+            self._paint_panel(context)
+            return
+        # 显隐过渡：缩放原点为面板左上角（贴父项行生长），透明度同步；
+        # 只改绘制期属性，绝不触发布局（AGENTS §8.7）。
+        context.save()
         try:
+            context.set_opacity(max(0.0, pose.opacity))
+            if pose.scale != 1.0:
+                context.scale(pose.scale, pose.scale)
             self._paint_panel(context)
         finally:
-            if faded:
-                context.restore()
+            context.restore()
 
     def _item_pad_x(self) -> float:
         """左右内边距：宿主可覆盖（ContextMenu.padding_x），默认菜单 token。"""
@@ -711,6 +689,23 @@ class MenuPanel(OverlayComponent):
         )
 
 
+class _ProgressView:
+    """``MenuPanel._anim_tween`` 兼容视图：读取显隐进度（0→1）。
+
+    历史上 ``_anim_tween`` 是 ``Tween(0, 1)``；迁移到 ``Presence`` 后只保留只读
+    ``.value`` 语义（既有测试 / 排障代码读取进度，不写回）。
+    """
+
+    __slots__ = ("_presence",)
+
+    def __init__(self, presence: Presence):
+        self._presence = presence
+
+    @property
+    def value(self) -> float:
+        return self._presence.progress
+
+
 class MenuPanelController:
     """多级菜单面板协调器（入栈/出栈、hover 级联、延迟关闭）。"""
 
@@ -745,7 +740,9 @@ class MenuPanelController:
         max_height_provider: Optional[Callable[[], Optional[float]]] = None,
     ) -> MenuPanel:
         """构建并采用根面板（重置所有级联面板）。"""
-        self.close_all()
+        # 切换 / 重置根面板（如悬停另一顶级项）是语义替换：旧面板立即出层，
+        # 不播退场（整体关闭才走 close_all 的退场路径）。
+        self.close_all(animate=False)
         panel = MenuPanel(
             self._host,
             items,
@@ -763,7 +760,7 @@ class MenuPanelController:
 
     def attach_root_panel(self, panel: MenuPanel) -> None:
         """注册已由外部 adopt 的根面板（ContextMenu 自身即根面板）。"""
-        self.close_all()
+        self.close_all(animate=False)
         self._root = panel
         self._panels.append(panel)
 
@@ -969,14 +966,40 @@ class MenuPanelController:
             dismiss_on_outside_click=panel.overlay_dismiss_on_outside_click,
         )
 
-    def _dispose_panel(self, panel: MenuPanel, animate: bool = True):
-        """摘除面板：默认先播收起动画（antd zoom-big-fast），结束后再出层。"""
+    def _dispose_panel(
+        self,
+        panel: MenuPanel,
+        animate: bool = True,
+        on_settled: Optional[Callable[[], None]] = None,
+    ):
+        """摘除面板：默认先播收起动画（antd zoom-big-fast），结束后再出层。
+
+        Args:
+            panel: 待摘除面板。
+            animate: True 时播退场动画后再 ``overlay_host.dispose``；False 立即出层。
+            on_settled: 出层完成后回调（``close_all`` 用它统计「全部收尾」；
+                无窗口 / 立即出层 / 动画收尾都会恰好调用一次）。
+        """
         root = self._host.get_root_window()
         if root is None:
+            if on_settled is not None:
+                on_settled()
             return
-        if animate and panel.animate_close(lambda: root.overlay_host.dispose(panel)):
+
+        def _finish() -> None:
+            try:
+                root.overlay_host.dispose(panel)
+            finally:
+                if on_settled is not None:
+                    on_settled()
+
+        # animate_close 返回 True：收尾回调已接管（异步中，或已同步出层）；
+        # False：面板从未显示，调用方立即出层（回调不会触发）。
+        if animate and panel.animate_close(_finish):
             return
         root.overlay_host.dispose(panel)
+        if on_settled is not None:
+            on_settled()
 
     # ==================== 查询 / 关闭 ====================
 
@@ -999,21 +1022,51 @@ class MenuPanelController:
     def point_in_bar(self, x: float, y: float) -> bool:
         return self._host.menu_point_in_trigger(x, y)
 
-    def close_all(self, animate: bool = False):
-        """关闭全部面板。
+    def close_all(
+        self,
+        animate: bool = True,
+        *,
+        on_closed: Optional[Callable[[], None]] = None,
+    ):
+        """关闭全部面板：逐面板播放退场，收尾后出层（整体关闭的唯一入口）。
+
+        控制器列表在**开始关闭时立即清空**：交互、hover 同步与 ``open_keys``
+        同步失效（视觉在退场动画里继续）；每个面板独立收尾——
+        ``dispose_root=True``（Menu）出层销毁，``dispose_root=False``
+        （ContextMenu 自身即根面板）只播退场、不摘层，由宿主在 ``on_closed``
+        里收尾（如 ``hide()`` 触发关闭回调 / 焦点归还）。
 
         Args:
-            animate: True 时各面板播放退场动画（antd zoom-big-fast 语义）：
-                控制器列表立即清空（交互与 open_keys 同步失效），面板在动画
-                结束后由各自回调从浮层宿主出层；False 立即出层。
+            animate: True 时各面板播放退场动画（antd zoom-big-fast 语义）；
+                False 立即出层（卸载 / 重置路径）。动效关闭或无动画环境时
+                Presence 走同步降级，回调立即触发。
+            on_closed: 全部门板收尾后回调（恰好一次；面板为空时立即触发）。
         """
         self.cancel_auto_close()
-        while self._panels:
-            panel = self._panels.pop()
-            if panel is self._root and not self._dispose_root:
-                continue
-            self._dispose_panel(panel, animate=animate)
+        panels = list(self._panels)
+        root = self._root
+        self._panels.clear()
         self._root = None
+        if not panels:
+            if on_closed is not None:
+                on_closed()
+            return
+        remaining = [len(panels)]
+
+        def _settle() -> None:
+            remaining[0] -= 1
+            if remaining[0] <= 0 and on_closed is not None:
+                on_closed()
+
+        for panel in panels:
+            if panel is root and not self._dispose_root:
+                # 根面板（ContextMenu 自身）不摘层：只播退场，宿主 on_closed 收尾。
+                # animate_close 返回 True 表示收尾回调接管（含同步降级路径）。
+                if animate and panel.animate_close(_settle):
+                    continue
+                _settle()
+            else:
+                self._dispose_panel(panel, animate=animate, on_settled=_settle)
 
     # ==================== 延迟关闭 ====================
 

@@ -5,6 +5,7 @@ Button 组件 - 基于设计令牌系统
 from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
+from ...core.animation import AnimationController, CurvedAnimation, Curves
 from ...core.events import EventType
 from ...core.logger import logger
 from ...core.text_utils import estimate_text_width
@@ -14,17 +15,124 @@ from ...theme import theme_manager
 from .._component_tokens import button_colors
 from .._metrics import button_metrics, control_metrics
 from .._semantic_colors import resolve_color
+from .._wave import WaveController
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ButtonColor, ButtonShape, ButtonType, ButtonVariant, ComponentSize
+from ..motion import MotionValue, animation_manager_of, lerp_color, motion_curve, motion_duration
+
+_COLOR_TUPLE = Tuple[Optional[Color], Optional[Color], Optional[Color]]
+
+
+def _lerp_optional_color(begin: Optional[Color], end: Optional[Color], t: float) -> Optional[Color]:
+    """可选颜色插值：``None`` 视作全透明（如文字按钮悬停底的淡入/淡出）。"""
+    if begin is None and end is None:
+        return None
+    if begin is None:
+        assert end is not None
+        return end.with_alpha(int(end.a * max(0.0, min(1.0, t))))
+    if end is None:
+        return begin.with_alpha(int(begin.a * (1.0 - max(0.0, min(1.0, t)))))
+    return lerp_color(begin, end, t)
+
+
+class _ButtonColorsTransition:
+    """按钮状态三色绘制期过渡（antd Button：bg/border/color 过渡 0.2s ease-in-out）。
+
+    可中断：目标状态变化时从当前插值色续播到新目标。动画帧只
+    ``request_repaint()``，绝不触发布局（AGENTS §8.7）。
+    """
+
+    __slots__ = ("_owner", "_begin", "_target", "_current", "_ctrl", "_curved", "_theme_name")
+
+    def __init__(self, owner: "Button") -> None:
+        self._owner = owner
+        self._begin: _COLOR_TUPLE = (None, None, None)
+        self._target: Optional[_COLOR_TUPLE] = None
+        self._current: _COLOR_TUPLE = (None, None, None)
+        self._ctrl = AnimationController(0.0)
+        self._curved = CurvedAnimation(self._ctrl, Curves.ease_in_out)
+        self._ctrl.add_listener(self._on_frame)
+        self._theme_name: Optional[str] = None
+
+    def sync(self, target: _COLOR_TUPLE) -> Tuple[Optional[Color], Optional[Color], Color]:
+        """对齐目标状态并返回当前显示色；首次同步（挂载/首帧）直接落位。"""
+        theme_name = theme_manager.current_theme.name
+        if self._target is None:
+            self._target = target
+            self._current = target
+        elif target != self._target:
+            if self._theme_name is not None and self._theme_name != theme_name:
+                # 主题切换：颜色瞬时切换（不做跨主题过渡，避免首帧仍画旧主题色）
+                self._snap(target)
+            else:
+                self._start(target)
+        self._theme_name = theme_name
+        bg, border, text = self._current
+        if text is None:  # 状态矩阵始终提供文字色；防御性回退
+            text = theme_manager.current_theme.text
+        return (bg, border, text)
+
+    def _start(self, target: _COLOR_TUPLE) -> None:
+        # 时长/曲线在启动期读取 token（主题切换即时生效；动效关闭时长为 0 直接落位）
+        duration = motion_duration("base")
+        manager = animation_manager_of(self._owner)
+        if manager is None or duration <= 0.0:
+            self._snap(target)
+            return
+        self._begin = self._current
+        self._target = target
+        self._curved._curve = motion_curve("default")
+        self._ctrl.duration = duration
+        self._ctrl.reset()
+        self._ctrl.forward()
+        manager.register(self._ctrl)
+
+    def _snap(self, target: _COLOR_TUPLE) -> None:
+        self._target = target
+        self._current = target
+        self.stop()
+        self._invalidate()
+
+    def _on_frame(self) -> None:
+        target = self._target
+        if target is None:
+            return
+        if self._ctrl.is_animation_active():
+            progress = self._curved.value
+            begin = self._begin
+            self._current = (
+                _lerp_optional_color(begin[0], target[0], progress),
+                _lerp_optional_color(begin[1], target[1], progress),
+                _lerp_optional_color(begin[2], target[2], progress),
+            )
+        else:
+            self._current = target
+        self._invalidate()
+
+    def _invalidate(self) -> None:
+        self._owner.request_repaint()
+
+    def stop(self) -> None:
+        """停止并注销 controller（卸载 / 动效关闭路径；保留 listener 以便复挂载复用）。"""
+        self._ctrl.stop()
+        manager = animation_manager_of(self._owner)
+        if manager is not None:
+            manager.unregister(self._ctrl)
 
 
 class Button(Component):
-    """按钮组件 - Element Plus 风格状态色（类型 × 常规/悬停/点击/禁用）"""
+    """按钮组件 - Element Plus 风格状态色（类型 × 常规/悬停/点击/禁用）
+
+    动效：hover / pressed 状态色过渡、loading 图标入场、点击波纹
+    （antd Wave；仅 solid / filled 类按钮，``wave=False`` 或动效关闭时不播放）。
+    """
 
     # ── 声明式属性（reactive_attr）──
     type = reactive_attr(default=ButtonType.DEFAULT, invalidates="repaint", enum=ButtonType)
     block = reactive_attr(default=False, invalidates="layout")
+    # 点击波纹开关（antd ConfigProvider.wave 的组件级等价物；纯行为开关，无视觉失效语义）
+    wave = reactive_attr(default=True, invalidates=None)
     _icon: Optional[Component]
     _href: Optional[str]
 
@@ -126,6 +234,12 @@ class Button(Component):
         icon = self._ensure_loading_icon() if value else self._loading_icon
         if icon is not None:
             icon.spinning = value  # type: ignore[attr-defined]
+        if value:
+            # 0.3s：占位宽度增长（内容让位）+ 图标 opacity 淡入（绘制期，不触发布局）
+            self._loading_motion.set_target(1.0)
+        else:
+            # 关闭即落位：布局已切回无 loading 槽位，离场位移不做（避免图标残留在新布局外）
+            self._loading_motion.snap_to(0.0)
         self.request_layout()
 
     def _ensure_loading_icon(self) -> Component:
@@ -288,6 +402,7 @@ class Button(Component):
         icon: Optional[Component] = None,
         block: bool = False,
         href: Optional[str] = None,
+        wave: bool = True,
         on_click: Optional[Callable] = None,
         **kwargs,
     ):
@@ -309,6 +424,7 @@ class Button(Component):
             icon: 左侧图标组件（loading 时被旋转指示器替代）
             block: 是否撑满父容器宽度
             href: 链接地址（点击用默认浏览器打开；外观为链接按钮）
+            wave: 是否播放点击波纹（antd Wave；仅 solid / filled 类按钮生效，默认 True）
             on_click: 点击回调函数（接收 Event）
         """
         super().__init__(on_click=on_click, **kwargs)
@@ -328,6 +444,11 @@ class Button(Component):
         self._loading_icon = None
         self._icon = None
         self._href = None
+        # 动效（批次 1，绘制期）：状态色过渡 + loading 图标入场（0↔1 进度）
+        self._color_transition = _ButtonColorsTransition(self)
+        self._loading_motion = MotionValue(self, duration="slow", curve="default")
+        # 动效（批次 3，绘制期）：点击波纹（antd Wave；一次性装饰动画，无完成回调语义）
+        self._wave_controller = WaveController(self)
         # text/size/font_size setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._text = ""
         self._size = ComponentSize.MEDIUM
@@ -351,6 +472,7 @@ class Button(Component):
         self.icon = icon
         self.block = block
         self.href = href
+        self.wave = wave
 
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
@@ -394,7 +516,31 @@ class Button(Component):
         if hasattr(event, "mouse") and event.mouse:
             if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self._loading:
                 self._pressed = True
+                self._trigger_wave(event)
                 self.request_repaint()
+
+    def _supports_wave(self) -> bool:
+        """是否属于会播放波纹的 solid 类按钮（antd v6 语义：仅实底按钮）。"""
+        return self.effective_variant in (ButtonVariant.SOLID, ButtonVariant.FILLED)
+
+    def _trigger_wave(self, event) -> bool:
+        """在命中点触发点击波纹（绘制期；仅 solid / filled 且动效开启时生效）。"""
+        if not self.wave or not self._supports_wave():
+            return False
+        if getattr(event, "current_target", None) is self:
+            # 事件命中阶段：用事件本地坐标作为波纹圆心（AGENTS §9.3）
+            x, y = float(event.local_x), float(event.local_y)
+        else:
+            # 直接调用 handler（无事件派发上下文）：退化为按钮中心
+            x, y = self.width / 2.0, self.height / 2.0
+        text_color = self._get_state_colors()[2]
+        return self._wave_controller.trigger(
+            x,
+            y,
+            width=float(self.width),
+            height=float(self.height),
+            color=text_color,
+        )
 
     def _handle_mouse_up(self, event):
         """处理鼠标释放事件"""
@@ -412,6 +558,13 @@ class Button(Component):
                 # 鼠标在按钮外释放，也清除 pressed
                 self._pressed = False
                 self.request_repaint()
+
+    def on_unmount(self):
+        # 卸载时停止过渡并注销 controller（保留 listener，复挂载可继续使用）
+        self._color_transition.stop()
+        self._loading_motion.snap_to(self._loading_motion.target)
+        self._wave_controller.dispose()
+        super().on_unmount()
 
     def get_preferred_size(self) -> Tuple[int, int]:
         text_width = self._measure_text_width()
@@ -548,13 +701,14 @@ class Button(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
-        bg_color, border_color, text_color = self._get_state_colors()
+        # 状态色过渡（绘制期）：目标态由当前交互状态解析，render 只读插值结果
+        bg_color, border_color, text_color = self._color_transition.sync(self._get_state_colors())
 
         # 创建矩形（局部坐标：原点即组件左上角）
         rect = Rect(0, 0, self.width, self.height)
 
-        # 绘制按钮背景（仅当有背景色时）
-        if bg_color is not None:
+        # 绘制按钮背景（仅当有背景色时；过渡中 alpha=0 的颜色可视作无背景）
+        if bg_color is not None and bg_color.a > 0:
             if self.effective_variant in (ButtonVariant.TEXT, ButtonVariant.LINK):
                 # 纯文本按钮：悬停/按下显示灰色圆角底，无边框
                 context.draw_rectangle(
@@ -575,6 +729,12 @@ class Button(Component):
                     dash=self.effective_variant is ButtonVariant.DASHED,
                 )
 
+        # 点击波纹（antd Wave）：solid 类按钮，从命中点扩散的圆 + 渐隐，clip 到按钮圆角
+        if self._wave_controller.is_animating and self._supports_wave():
+            self._wave_controller.paint(
+                context, self.width, self.height, self.effective_border_radius
+            )
+
         # 绘制文本（尺寸来自布局缓存；未经过布局时用估算，render 不做平台测量）
         text_str = str(self.text)
         font_size = self.effective_font_size
@@ -585,9 +745,12 @@ class Button(Component):
         else:
             text_width, text_height = int(estimate_text_width(text_str, font_size)), font_size
 
+        # loading 图标入场过渡（antd .3s）：占位宽度按进度增长（文字让位），图标 opacity 淡入
+        loading_progress = 0.0
         # ✅ 绘制文本（居中；loading 指示器 / icon 与文本组成整体居中）
         if self._loading:
-            lead_w = self._loading_icon_size + self._loading_gap
+            loading_progress = max(0.0, min(1.0, self._loading_motion.value))
+            lead_w = (self._loading_icon_size + self._loading_gap) * loading_progress
         elif self._icon is not None:
             lead_w = self._icon_size()[0] + self._icon_gap
         else:
@@ -598,8 +761,12 @@ class Button(Component):
         text_rect = Rect(text_x, text_y, text_width, text_height)
 
         if self._loading and self._loading_icon is not None:
-            self._loading_icon.color = text_color  # type: ignore[attr-defined]
-            self._loading_icon.paint(context)
+            if loading_progress > 0.0:
+                self._loading_icon.color = text_color  # type: ignore[attr-defined]
+                context.save()
+                context.set_opacity(loading_progress)
+                self._loading_icon.paint(context)
+                context.restore()
         elif self._icon is not None:
             self._icon.paint(context)
 

@@ -1895,6 +1895,23 @@ class WindowsSystemTheme(ISystemTheme):
         b = argb & 0xFF
         return Color(r=r, g=g, b=b)
 
+    def is_reduced_motion(self) -> bool:
+        """"在 Windows 中显示动画"关闭时返回 True（prefers-reduced-motion 等价）。
+
+        读取系统参数 ``SPI_GETCLIENTAREAANIMATION``（0x1042）：返回 0 表示用户
+        关闭了窗口/控件动画。查询失败按 False（不降低动效，避免误伤）。
+        """
+        try:
+            enabled = wintypes.BOOL(1)
+            ok = windll.user32.SystemParametersInfoW(
+                0x1042, 0, byref(enabled), 0
+            )
+            if ok:
+                return not bool(enabled.value)
+        except Exception as e:
+            logger.debug("Failed to read SPI_GETCLIENTAREAANIMATION: %s", e)
+        return False
+
     @staticmethod
     def _read_accent_color_from_registry():
         """从 HKCU\\Software\\Microsoft\\Windows\\DWM\\ColorizationColor 读取 ARGB 值"""

@@ -6,6 +6,7 @@ Progress 进度条组件
 from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
+from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
@@ -14,6 +15,7 @@ from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ProgressStatus, ProgressType
+from ..motion import animation_manager_of, motion_duration, should_animate
 
 _INDICATOR_RATIO = 0.3  # 不确定进度指示块占轨道宽度的比例
 
@@ -78,6 +80,7 @@ class Progress(Component):
         if self._percent == converted:
             return
         self._percent = converted
+        self._start_percent_animation()
         self.request_repaint()
 
     @property
@@ -93,6 +96,8 @@ class Progress(Component):
         if self._indeterminate == value:
             return
         self._indeterminate = value
+        # 不确定态不绘制确定进度：切换瞬间直接落位，避免退出循环后残留中间值
+        self._snap_percent()
         if self._is_mounted:
             self._start_animation() if value else self._stop_animation()
         self.request_repaint()
@@ -135,6 +140,13 @@ class Progress(Component):
         self._percent = 0.0
         self._indeterminate = False
         self._format = None
+        # 确定态 percent 绘制期过渡（antd Progress 条宽/描边 0.3s easeInOutCirc）：
+        # 渲染读 _display_percent，动画帧只 request_repaint（禁止逐帧布局）。
+        self._display_percent = 0.0
+        self._percent_tween: Optional[Tween] = None
+        self._percent_ctrl = AnimationController(0.0)
+        self._percent_curved = CurvedAnimation(self._percent_ctrl, Curves.ease_in_out_circ)
+        self._percent_ctrl.add_listener(self._on_percent_frame)
         self.type = self.convert_enum(type, ProgressType)
         self.percent = percent
         self.indeterminate = indeterminate
@@ -193,9 +205,18 @@ class Progress(Component):
         if self.indeterminate:
             self._start_animation()
 
+    def on_unmount(self):
+        self._stop_animation()
+        self._stop_percent_tween()
+        super().on_unmount()
+
     def _start_animation(self):
         window = self.get_root_window()
         animation_manager = getattr(window, "animation_manager", None)
+        if not should_animate():
+            # 动效关闭（reduced / off，审计 §9.2）：不确定态显示**静态指示块**，
+            # 不注册帧循环（零渲染帧 / 省电）；恢复 full 不自动补播。
+            return
         if window is not None and animation_manager is not None:
             self._animation_active = True
             animation_manager.register(self)
@@ -207,6 +228,56 @@ class Progress(Component):
             animation_manager = getattr(window, "animation_manager", None)
             if window is not None and animation_manager is not None:
                 animation_manager.unregister(self)
+
+    # ==================== 确定态 percent 过渡（绘制期） ====================
+
+    def _start_percent_animation(self) -> None:
+        """percent 变化时启动绘制期过渡。
+
+        未挂载 / 无 ``animation_manager`` / 动效关闭（时长 0）时直接落终值；
+        动画只改 ``_display_percent`` 并逐帧 ``request_repaint()``，绝不触发布局。
+        """
+        if self._indeterminate:
+            self._snap_percent()
+            return
+        target = self._percent
+        manager = animation_manager_of(self)
+        # antd motionDurationSlow：确定态条宽/描边过渡 0.3s（theme.duration_slow）
+        duration = motion_duration("slow")
+        if manager is None or duration <= 0.0 or target == self._display_percent:
+            self._snap_percent()
+            return
+        self._percent_tween = Tween(self._display_percent, target)
+        self._percent_ctrl.duration = duration
+        self._percent_ctrl.reset()
+        self._percent_ctrl.forward()
+        manager.register(self._percent_ctrl)
+
+    def _snap_percent(self) -> None:
+        """直接落终值（首帧 / 动效关闭 / 不确定态）。"""
+        self._stop_percent_tween()
+        self._display_percent = self._percent
+
+    def _stop_percent_tween(self) -> None:
+        if self._percent_tween is None:
+            return
+        self._percent_tween = None
+        self._percent_ctrl.stop()
+        manager = animation_manager_of(self)
+        if manager is not None:
+            manager.unregister(self._percent_ctrl)
+
+    def _on_percent_frame(self) -> None:
+        """controller listener：按曲线进度求值并逐帧失效（AGENTS §8.5）。"""
+        tween = self._percent_tween
+        if tween is None:
+            return
+        if self._percent_ctrl.is_animation_active():
+            self._display_percent = float(tween.lerp(self._percent_curved.value))
+        else:
+            self._display_percent = self._percent
+            self._percent_tween = None
+        self.request_repaint()
 
     def on_animation_frame(self, frame):
         if not self._animation_active:
@@ -306,7 +377,8 @@ class Progress(Component):
                     radius=min(r, (x1 - x0) / 2),
                 )
         else:
-            pct = self.percent / 100
+            # 绘制期过渡值：条宽按插值 percent 计算（动画帧不触发布局）
+            pct = self._display_percent / 100
             fill_width = max(0, bar_width * pct)
             if fill_width > 0:
                 fill_rect = Rect(0, bar_y, fill_width, bar_h)
@@ -353,7 +425,8 @@ class Progress(Component):
         )
 
         if not self.indeterminate:
-            pct = self.percent / 100
+            # 绘制期过渡值：弧长按插值 percent 计算
+            pct = self._display_percent / 100
             start_angle = -90
             sweep_angle = 360 * pct
 
@@ -391,11 +464,11 @@ class Progress(Component):
         arc_rect = Rect(cx - radius, cy - radius, radius * 2, radius * 2)
 
         context.draw_arc(arc_rect, 135, 270, self.effective_track_color, stroke)
-        if not self.indeterminate and self.percent > 0:
+        if not self.indeterminate and self._display_percent > 0:
             context.draw_arc(
                 arc_rect,
                 135,
-                270 * self.percent / 100,
+                270 * self._display_percent / 100,
                 self.effective_color,
                 stroke,
             )

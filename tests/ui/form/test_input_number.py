@@ -142,7 +142,7 @@ class TestInputNumberStepper:
 class TestInputNumberStepperVisibility:
     def test_hidden_until_hover(self):
         number = InputNumber(value=1)
-        _, runner = _mount(number)
+        win, runner = _mount(number)
         try:
             ctx = runner.pump_frame()
             assert number._stepper_visible is False
@@ -155,6 +155,9 @@ class TestInputNumberStepperVisibility:
 
             runner.move_mouse(int(number.width) + 30, int(number.height // 2))
             assert number._stepper_visible is False
+            # 绘制期 fade-out（opacity 1→0，0.2s）：推进动画到终值后不再绘制箭头
+            for _ in range(15):
+                win.animation_manager._process_frame(1.0 / 60.0)
             ctx = runner.pump_frame()
             assert ctx.method_count("draw_polygon") == 0
         finally:
@@ -190,7 +193,8 @@ class TestInputNumberStepperVisibility:
         finally:
             runner.teardown()
 
-    def test_suffix_moves_with_stepper_visibility(self):
+    def test_suffix_slot_fixed_no_layout_jump(self):
+        """审计批次 2：步进按钮显隐不再改槽宽（suffix 不再逐次让位）。"""
         suffix = Text(text="元")
         number = InputNumber(value=1, suffix=suffix)
         _, runner = _mount(number)
@@ -199,11 +203,14 @@ class TestInputNumberStepperVisibility:
             padding = number._input.effective_padding_x
             slot = number._input.suffix
             idle_x = slot.offset_x
-            assert idle_x + slot.width == number.width - padding  # 隐藏时靠边
+            assert slot.width == suffix.width + number._stepper_width()  # 槽位固定预留
+            assert idle_x + slot.width == number.width - padding
 
             runner.move_mouse(int(number.width // 2), int(number.height // 2))
             runner.pump_frame()
-            assert slot.offset_x == idle_x - 22  # 显示时左移让出槽位
+            assert number._stepper_visible is True
+            assert slot.offset_x == idle_x  # 显隐不再移动 suffix（消除布局跳动）
+            assert number._stepper_fade.target == 1.0
         finally:
             runner.teardown()
 

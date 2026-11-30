@@ -171,17 +171,17 @@ class TestSkeletonLoading:
         assert sk.find_component_at(10, 10) is None
 
 
-class TestSkeletonPulse:
+class TestSkeletonScan:
     def test_active_registers_controller(self):
         root = _MockRoot()
         sk = Skeleton(active=True)
         sk.parent = root
         sk.on_mount()
-        assert sk._pulse_attached is True
-        root.animation_manager.register.assert_called_once_with(sk._pulse_ctrl)
+        assert sk._scan_attached is True
+        root.animation_manager.register.assert_called_once_with(sk._scan_ctrl)
         # 逐帧 request_repaint
         sk.request_repaint = MagicMock()
-        sk._pulse_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.1))
+        sk._scan_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.1))
         assert sk.request_repaint.called
 
     def test_active_toggle(self):
@@ -189,11 +189,11 @@ class TestSkeletonPulse:
         sk = Skeleton()
         sk.parent = root
         sk.on_mount()
-        assert sk._pulse_attached is False
+        assert sk._scan_attached is False
         sk.active = True
-        assert sk._pulse_attached is True
+        assert sk._scan_attached is True
         sk.active = False
-        assert sk._pulse_attached is False
+        assert sk._scan_attached is False
         root.animation_manager.unregister.assert_called()
 
     def test_unmount_stops_animation(self):
@@ -202,12 +202,12 @@ class TestSkeletonPulse:
         sk.parent = root
         sk.on_mount()
         sk.on_unmount()
-        assert sk._pulse_attached is False
-        assert sk._pulse_ctrl.is_running is False
+        assert sk._scan_attached is False
+        assert sk._scan_ctrl.is_running is False
 
-    def test_opacity_range(self):
+    def test_inactive_is_static(self):
         sk = Skeleton()
-        assert sk._pulse_alpha() == 1.0
+        assert sk._scan_progress() == 0.0
 
 
 class TestSkeletonParts:
@@ -272,6 +272,6 @@ class TestSkeletonParts:
         btn = SkeletonButton(active=True)
         btn.parent = root
         btn.on_mount()
-        assert btn._pulse_attached is True
+        assert btn._scan_attached is True
         btn.active = False
-        assert btn._pulse_attached is False
+        assert btn._scan_attached is False

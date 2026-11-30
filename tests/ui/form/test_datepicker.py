@@ -1,3 +1,4 @@
+import time
 from datetime import date, datetime
 
 import pytest
@@ -5,6 +6,20 @@ import pytest
 from tiny_gui import create_signal
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import BoxConstraints, DatePicker, Window
+
+
+def _settle_open(runner, picker, timeout: float = 2.0) -> None:
+    """确定性推进入场动画到稳定 pose（pose 命中同源，面板内点击前须沉降）。"""
+    overlay = picker._overlay
+    if overlay is None:  # 禁用 / 只读等未打开面板的路径
+        return
+    window = picker.get_root_window()
+    manager = window.animation_manager
+    for _ in range(10):
+        if not overlay._anim_ctrl.is_animation_active():
+            return
+        manager._last_frame_time = time.perf_counter() - 1.0 / 15.0
+        runner.pump_frame()
 
 
 class TestDatePicker:
@@ -84,6 +99,7 @@ class TestDatePickerPanel:
         runner.pump_frame()
         picker._show_panel()
         runner.pump_frame()
+        _settle_open(runner, picker)
         return picker, window, runner
 
     def test_open_builds_calendar(self, headless_runner):
@@ -242,6 +258,7 @@ class TestDatePickerShowTime:
         runner.pump_frame()
         picker._show_panel()
         runner.pump_frame()
+        _settle_open(runner, picker)
         return picker, window, runner
 
     def test_panel_builds_calendar_and_time_panel(self, headless_runner):

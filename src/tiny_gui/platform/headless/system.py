@@ -310,6 +310,7 @@ class HeadlessTheme(ISystemTheme):
     def __init__(self, is_dark_mode: bool = False, accent_color: Optional[Color] = None):
         self._is_dark_mode = is_dark_mode
         self._accent_color = accent_color or Color.from_rgb(64, 158, 255)
+        self._reduced_motion = False
         self._callback: Optional[Callable] = None
         self.calls: List[dict] = []
 
@@ -318,6 +319,13 @@ class HeadlessTheme(ISystemTheme):
 
     def is_dark_mode(self) -> bool:
         return self._is_dark_mode
+
+    def is_reduced_motion(self) -> bool:
+        return self._reduced_motion
+
+    def set_reduced_motion(self, reduced: bool) -> None:
+        """测试辅助：模拟系统「减少动态效果」偏好。"""
+        self._reduced_motion = bool(reduced)
 
     def get_accent_color(self) -> Optional[Color]:
         return self._accent_color

@@ -8,7 +8,7 @@
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from ...core import Rect
-from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
+from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -18,8 +18,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.text import Text
 from ..enums import ComponentSize
-
-_ANIM_DURATION = 0.2
+from ..motion import motion_duration, should_animate
 
 
 class SegmentedOption:
@@ -114,8 +113,9 @@ class Segmented(Component):
         self._slide_x: Optional[Any] = None
         self._slide_w: Optional[Any] = None
 
-        self._ctrl = AnimationController(duration=theme_manager.current_theme.duration_base)
-        self._curved = CurvedAnimation(self._ctrl, EaseOutCurve())
+        # 时长/曲线在启动期经 ui/motion 动态解析（主题切换即时生效，动效关闭跳变）
+        self._ctrl = AnimationController(duration=0.0)
+        self._curved = CurvedAnimation(self._ctrl, Curves.ease_out)
         self._ctrl.add_listener(self._on_anim_frame)
 
         self.size = self.convert_enum(size, ComponentSize)
@@ -285,13 +285,17 @@ class Segmented(Component):
             return
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window else None
-        if am is None or self._thumb_target is None:
+        # 时长在启动期读取 token（不在构造器快照）；动效关闭时直接跳变终值
+        duration = motion_duration("base")
+        if am is None or self._thumb_target is None or duration <= 0.0 or not should_animate():
             self._thumb_target = target
             self._slide_x = None
             self._slide_w = None
+            self.request_repaint()
             return
         self._thumb_from = self._thumb_target
         self._thumb_target = target
+        self._ctrl.duration = duration
         self._slide_x = Tween(self._thumb_from[0], target[0]).animate(self._curved)
         self._slide_w = Tween(self._thumb_from[1], target[1]).animate(self._curved)
         self._ctrl.reset()

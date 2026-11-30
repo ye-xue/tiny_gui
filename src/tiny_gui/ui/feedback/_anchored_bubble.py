@@ -9,14 +9,23 @@
 - 纯展示浮层不参与命中（``find_component_at`` 返回 None）；
 - 圆角面板 + 箭头轮廓由 ``build_bubble_path`` 统一构建。
 
-``build_bubble_path`` 的 ``clamp_tip`` 保留两种既有行为：Tooltip 把箭头基座
-夹到气泡边内；Popover 保留原始尖端（配阴影底衬）。
+显隐动效（antd ``zoom-big-fast``，审计 §2.3 / §4.2）：基类接入
+``OverlayMotion`` —— 起点 ``opacity=0 + scale=0.8``、0.1s（``fast``）、
+入场 ``ease_out_circ`` / 退场 ``ease_in_out_circ``。缩放原点 = **箭头尖端**
+（变换前局部坐标），动画期间尖端保持贴住锚点。``render`` 负责 pose 包装，
+子类把内容绘制实现为 ``_render_content``。退场动画结束后由调用方在
+``animate_close(on_done)`` 回调中出层（Tooltip / Popover / Popconfirm）。
+
+红线：动画帧只 ``request_repaint()``，绝不 ``request_layout()``；对子树施加
+绘制期变换 → ``_allows_subtree_culling = False``（AGENTS §18 / 审计 §6）。
 """
 
-from typing import TYPE_CHECKING, List, Protocol, Tuple, Union
+from typing import TYPE_CHECKING, Callable, List, Optional, Protocol, Tuple, Union
 
 from ...core import Rect
+from ...core.animation import Curves
 from ...platform.rendering import IGraphicsContext
+from ..overlay._motion import VISIBLE_POSE, OverlayMotion, OverlayPose
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide, anchor_edge_point
 
@@ -36,17 +45,42 @@ class _BubbleOwner(Protocol):
 
 
 class _AnchoredBubbleBase(OverlayComponent):
-    """锚定气泡基类：放置描述 / 解析方向 / 箭头尖端 / 溢出边界 / 命中透明。"""
+    """锚定气泡基类：放置描述 / 解析方向 / 箭头尖端 / 溢出边界 / 命中透明 / 显隐动效。"""
 
     # 由宿主显式 adopt/release（不使用基类默认层）
     default_layer = None
     overlay_placement: OverlayPlacement
+
+    #: 显隐动效时长 token（antd ``motionDurationFast`` = 0.1s）
+    BUBBLE_MOTION_DURATION = "fast"
+    #: zoom-big-fast 起始 / 结束缩放（antd ``scale(0.8)`` + fade）
+    BUBBLE_HIDDEN_SCALE = 0.8
 
     def __init__(self, owner: _BubbleOwner):
         super().__init__()
         self._owner = owner
         self._resolved_side = owner.placement
         self.overlay_placement = owner._make_placement()
+        # 浮层显隐由 show() 驱动：Component 默认 visible=True 会让首次 adopt
+        # 跳过入场动画（详见 OverlayComponent.show() 的幂等守卫）。
+        self._visible = False
+        # 退场动画状态：_closing 期间仍逻辑可见（保证收尾帧渲染与条目仍在栈内），
+        # settled 后置为不可见并回调调用方出层。
+        self._closing = False
+        self._close_done: Optional[Callable[[], None]] = None
+        self._motion = OverlayMotion(
+            self,
+            hidden=OverlayPose(opacity=0.0, scale=self.BUBBLE_HIDDEN_SCALE),
+            shown=VISIBLE_POSE,
+            duration=self.BUBBLE_MOTION_DURATION,
+            enter_curve=Curves.ease_out_circ,
+            leave_curve=Curves.ease_in_out_circ,
+            on_settled=self._on_motion_settled,
+            initial_open=False,
+        )
+        # 绘制期对整棵子树施加缩放（原点 = 箭头尖端）：布局坐标不代表实际
+        # 绘制位置，禁止框架按布局矩形剔除子树（AGENTS §18 / 审计 §6 红线 4）。
+        self._allows_subtree_culling = False
 
     def on_overlay_side_resolved(self, side: OverlaySide):
         if side != self._resolved_side:
@@ -54,7 +88,11 @@ class _AnchoredBubbleBase(OverlayComponent):
             self.request_repaint()
 
     def _arrow_tip_local(self) -> Tuple[float, float]:
-        """箭头尖端在气泡局部坐标中的位置（指向锚点最近边的中点）。"""
+        """箭头尖端在气泡局部坐标中的位置（指向锚点最近边的中点）。
+
+        返回值是**应用 pose 变换前**的坐标；``render`` 以该点为缩放原点
+        （动画期间尖端保持贴住锚点）。
+        """
         rect = self.overlay_placement.anchor_rect()
         if rect is None:
             return (self.width / 2.0, self.height / 2.0)
@@ -62,7 +100,106 @@ class _AnchoredBubbleBase(OverlayComponent):
         tip_x, tip_y = anchor_edge_point(rect, self._resolved_side)
         return (tip_x - bx, tip_y - by)
 
+    # ==================== 显隐动效（zoom-big-fast） ====================
+
+    @property
+    def is_closing(self) -> bool:
+        """是否正在播放退场动画（期间保留收尾帧渲染，不再参与交互）。"""
+        return self._closing
+
+    def show(self):
+        """显示气泡并播放入场动画（已显示时幂等，不重启动画）。"""
+        if self._visible:
+            if not self._closing:
+                return
+            # 退场途中重新显示：从当前 pose 续播回入场（可中断，不跳回起点）
+            self._closing = False
+            self._close_done = None
+            self._motion.set_open(True)
+            return
+        super().show()
+        self._motion.set_open(True)
+
+    def hide(self):
+        """隐藏气泡并播放退场动画（只重绘，不触发布局）。"""
+        if not self._visible:
+            return
+        self.animate_close()
+
+    def animate_close(self, on_done: Optional[Callable[[], None]] = None) -> None:
+        """播放退场动画，结束后回调 ``on_done``（无动画环境同步回调）。
+
+        调用方在回调里把气泡从宿主 release 出层；重复调用幂等（保留首个
+        完成回调）。退场期间组件仍为逻辑可见（``visible=True``），保证
+        收尾帧正常绘制，避免表面残影。
+        """
+        if not self._visible:
+            # 尚未显示 / 已收尾：直接回调，保证调用方清理路径不被跳过
+            if on_done is not None:
+                on_done()
+            return
+        if self._closing:
+            return
+        self._closing = True
+        self._close_done = on_done
+        # 时长 / 曲线在启动期解析（token 动态读取；motion=off / 无窗口时
+        # OverlayMotion 直接跳终值并同步触发 settled → 下方回调同步执行）。
+        self._motion.set_open(False)
+
+    def _on_motion_settled(self, is_open: bool):
+        if is_open:
+            return
+        self._finalize_close()
+
+    def _finalize_close(self):
+        self._closing = False
+        callback = self._close_done
+        self._close_done = None
+        if self._visible:
+            # 退出终值：先置逻辑不可见（不再参与绘制 / 命中），再通知出层
+            super().hide()
+        if callback is not None:
+            callback()
+
+    # ==================== 绘制 ====================
+
+    def render(self, context: IGraphicsContext):
+        """pose 包装：以箭头尖端为原点做 zoom + fade（antd zoom-big-fast）。
+
+        子类实现 ``_render_content``。pose 为可见静止态时零开销直通；
+        动画帧只重绘（``request_repaint``），不触发布局（AGENTS §8.7）。
+        """
+        pose = self._motion.pose
+        transform = pose.scale != 1.0 or pose.dx != 0.0 or pose.dy != 0.0
+        if not transform and pose.opacity >= 1.0:
+            self._render_content(context)
+            return
+        # 原点必须在应用变换前的坐标系求值（tip 贴锚点，缩放时保持不动）
+        tip_x, tip_y = self._arrow_tip_local()
+        context.save()
+        try:
+            if transform:
+                context.translate(tip_x + pose.dx, tip_y + pose.dy)
+                if pose.scale != 1.0:
+                    context.scale(pose.scale, pose.scale)
+                context.translate(-tip_x, -tip_y)
+            if pose.opacity < 1.0:
+                context.set_opacity(pose.opacity)
+            self._render_content(context)
+        finally:
+            context.restore()
+
+    def _render_content(self, context: IGraphicsContext):
+        """子类实现的实际内容绘制（局部坐标 (0, 0)，不含 pose 变换）。"""
+        pass
+
     def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """保守绘制边界：面板 ∪ 箭头外扩。
+
+        zoom-big-fast 的 scale 恒 ≤ 1（0.8→1）且缩放原点为箭头尖端，
+        绘制内容只会向尖端收缩，不会超出原有「面板 ∪ 箭头」边界，
+        因此保留箭头外扩即足够（dx/dy 当前恒为 0）。
+        """
         tip_x, tip_y = self._arrow_tip_local()
         arrow = float(self._owner.ARROW_SIZE)
         left = min(0.0, tip_x - arrow)
@@ -74,6 +211,14 @@ class _AnchoredBubbleBase(OverlayComponent):
     def find_component_at(self, x: float, y: float):
         # 纯展示浮层不参与命中（触发组件的动作由 Tooltip / Popover 自身处理）
         return None
+
+    def on_unmount(self):
+        # 退场动画可能仍在播放：停止 controller / 注销并丢弃回调，避免 owner
+        # 卸载后回调仍访问旧宿主。
+        self._closing = False
+        self._close_done = None
+        self._motion.dispose()
+        super().on_unmount()
 
 
 def outward_offset(side: Union[OverlaySide, str], gap: float) -> Tuple[float, float]:

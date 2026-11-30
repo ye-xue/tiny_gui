@@ -1,3 +1,7 @@
+import time
+
+import pytest
+
 from tiny_gui import create_signal
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import (
@@ -16,6 +20,17 @@ from tiny_gui.ui.form.select import SelectOption
 
 def _opts(*labels):
     return [{"label": label, "value": label} for label in labels]
+
+
+def _settle_panel(win, runner, frames: int = 10):
+    """确定性推进面板入场 / 退场动画，让交互断言处于稳定 pose。
+
+    headless 帧 delta 默认取墙钟（很小）；这里把上一帧时间设为「当前 - 1/15」，
+    保证每帧取满 ``AnimationManager._MAX_DELTA``（0.2s 需 3 帧，10 帧留余量）。
+    """
+    for _ in range(frames):
+        win.animation_manager._last_frame_time = time.perf_counter() - 1.0 / 15.0
+        runner.pump_frame()
 
 
 class TestSelectOption:
@@ -89,6 +104,7 @@ class TestSelectScroll:
         runner.pump_frame()
         select._open_dropdown()
         runner.pump_frame()
+        _settle_panel(window, runner)
         return select, runner
 
     def test_all_options_built_and_scrollable(self, headless_runner):
@@ -240,6 +256,7 @@ class TestSelectFilterInput:
         runner.pump_frame()
         select._open_dropdown()
         runner.pump_frame()
+        _settle_panel(window, runner)
         return select, window, runner
 
     def test_open_focuses_filter_input(self, headless_runner):
@@ -393,6 +410,7 @@ class TestSelectLongText:
         runner.pump_frame()
         select._open_dropdown()
         runner.pump_frame()
+        _settle_panel(window, runner)
         return select, runner
 
     def test_long_option_truncated_and_tooltip_shown(self, headless_runner):
@@ -610,6 +628,7 @@ class TestSelectAnchoredOverlay:
         runner.pump_frame()
         select._open_dropdown()
         runner.pump_frame()
+        _settle_panel(window, runner)
         return runner
 
     @staticmethod
@@ -640,7 +659,7 @@ class TestSelectAnchoredOverlay:
 
         select = Select(options=_opts('A', '选项 B', '选项 C'), value="A")
         window = Window(title="T", width=400, height=300, children=[select])
-        self._open(headless_runner, window, select)
+        runner = self._open(headless_runner, window, select)
 
         overlay = select._overlay
         panel = overlay._dropdown_panel
@@ -649,16 +668,24 @@ class TestSelectAnchoredOverlay:
             assert row.width == panel.width
 
         theme = theme_manager.current_theme
-        # 选中行背景覆盖整行（宽度 = 面板宽度）
+        # 选中行背景覆盖整行（宽度 = 面板宽度）；背景色由 ``_OptionRow.render``
+        # 按插值绘制，静态底色保存在 ``_base_bg``（hover 过渡改造，批次 1-C）
         selected_row = overlay._option_rows[0]
-        assert selected_row.bg_color == theme.primary_bg
+        assert selected_row._base_bg == theme.primary_bg
 
-        # hover 行背景同样覆盖整行
+        # hover 行背景同样覆盖整行；颜色过渡（lerp_color）由行内 MotionValue 驱动
         select._hovered_index = 1
         overlay.refresh_hover(-1, 1)
         hovered_row = overlay._option_rows[1]
-        assert hovered_row.bg_color == theme.fill_tertiary
+        win = select.get_root_window()
+        assert win is not None
+        _settle_panel(win, runner)
+        assert hovered_row.hover_progress == 1.0
         assert hovered_row.width == panel.width
+        # 稳定帧重绘：hover 行背景已插值到 fill_tertiary
+        runner.pump_frame()
+        fills = [c["fill"] for c in runner.context.calls if c["method"] == "draw_rectangle"]
+        assert theme.fill_tertiary in fills
 
     def test_overlay_is_panel_sized_not_window(self, headless_runner):
         select = Select(options=self._options())
@@ -757,3 +784,62 @@ class TestSelectAnchoredOverlay:
         runner.dispatch_mouse(EventType.MOUSE_DOWN, int(tx + 10), int(ty + 10))
         # 锚点放行：点击触发器路由给 Select 自身切换关闭
         assert select.dropdown_open is False
+
+
+class TestSelectMotion:
+    """审计 §2.2 P0：箭头 rotate 过渡 + 下拉行 hover 颜色过渡（批次 1-C）。"""
+
+    def test_arrow_rotates_on_open_and_close(self, headless_runner):
+        select = Select(options=_opts('a', 'b'))
+        window = Window(title="T", width=400, height=300, children=[select])
+        runner = headless_runner(window)
+        runner.pump_frame()
+        arrow = select._trigger_arrow_view
+        assert arrow is not None and arrow.angle == 0.0
+
+        select._open_dropdown()
+        runner.pump_frame()
+        # 动画启动即注册（角度从 0 起，逐帧收敛到 180°）
+        win_ = select.get_root_window()
+        assert win_ is not None
+        _settle_panel(win_, runner)
+        assert arrow.angle == 180.0
+
+        select._close_dropdown()
+        runner.pump_frame()
+        arrow_after = select._trigger_arrow_view
+        assert arrow_after is not None
+        _settle_panel(win_, runner)
+        assert arrow_after.angle == 0.0
+
+    def test_option_row_hover_color_transitions(self, headless_runner):
+        select = Select(options=_opts('a', 'b', 'c'))
+        window = Window(title="T", width=400, height=300, children=[select])
+        runner = headless_runner(window)
+        runner.pump_frame()
+        select._open_dropdown()
+        runner.pump_frame()
+        _settle_panel(window, runner)
+
+        overlay = select._overlay
+        list_view = overlay._options_list
+        assert list_view is not None
+        row = overlay._option_rows[1]
+        lv_x, lv_y = list_view.get_absolute_position()
+        runner.dispatch_mouse(
+            EventType.MOUSE_MOVE, int(lv_x + 5), int(lv_y + row.offset_y + row.height / 2)
+        )
+        # 过渡中：进度处于 (0, 1) 且逐帧推进（lerp_color 绘制期插值）
+        for _ in range(2):
+            window.animation_manager._process_frame(1 / 60)
+        assert 0.0 < row.hover_progress < 1.0
+        _settle_panel(window, runner)
+        assert row.hover_progress == pytest.approx(1.0)
+
+        # 移出选项列表 → 颜色渐变回面板底色
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, int(lv_x + 5), int(lv_y - 200))
+        for _ in range(2):
+            window.animation_manager._process_frame(1 / 60)
+        assert 0.0 < row.hover_progress < 1.0
+        _settle_panel(window, runner)
+        assert row.hover_progress == pytest.approx(0.0)

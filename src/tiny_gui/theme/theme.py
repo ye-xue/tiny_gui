@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Dict, Mapping, Optional
 
-from ..core import Color
+from ..core import Color, Curve, curve_from_css
 from .palette import alpha, generate_neutral_palette, generate_palette, mix
 
 _GENERIC_FONT_FAMILIES = {
@@ -95,6 +95,10 @@ class SeedTokens:
 
     # 紧凑主题（AntD compactAlgorithm 等价）：字号 10/12/14/16、三档高度 21/28/35
     compact: bool = False
+
+    # 全局动效开关（对应 antd ``theme.token.motion``，None = 跟随系统 / 环境变量）：
+    # False 关闭过渡 / 入场 / 离场与装饰循环（reduced 档位），True 强制全量动效。
+    motion: Optional[bool] = None
 
     # 派生后的最终覆盖（key 为派生 token 名，未知 token 抛 ValueError）
     overrides: Optional[Dict[str, Any]] = None
@@ -393,14 +397,20 @@ class Theme:
         self._error_palette = error
         self._info_palette = info
 
-        # === 动画（静态，不随主题变化；时长单位：秒，与 AnimationController 一致）===
+        # === 动画（时长单位：秒，与 AnimationController 一致）===
+        # 消费入口：``ui/motion.py`` 的 motion_duration()/motion_curve()（动态读取，
+        # 不在构造器快照；动效策略关闭时返回 0 秒直接跳变终值）。
         self.duration_fast = 0.1
         self.duration_base = 0.2
         self.duration_slow = 0.3
         self.duration_slower = 0.4
+        # easing_* 为 CSS 声明（可被 overrides 覆盖）；曲线实例经
+        # ``easing_*_curve`` 属性由 core.curve_from_css 转换（带缓存）。
         self.easing_default = "cubic-bezier(0.4, 0, 0.2, 1)"
         self.easing_enter = "cubic-bezier(0, 0, 0.2, 1)"
         self.easing_leave = "cubic-bezier(0.4, 0, 1, 1)"
+        # 全局动效开关（None = 跟随系统；False = reduced 档位；True = 强制全量）
+        self.motion = seeds.motion
 
         # === 断点（静态）===
         self.breakpoint_xs = 0
@@ -414,6 +424,21 @@ class Theme:
     def primary_palette(self):
         """Primary 色板（索引 1-10）"""
         return self._primary_palette
+
+    @property
+    def easing_default_curve(self) -> Curve:
+        """``easing_default`` 的 Curve 实例（CSS 声明 → CubicBezierCurve）。"""
+        return curve_from_css(self.easing_default)
+
+    @property
+    def easing_enter_curve(self) -> Curve:
+        """``easing_enter`` 的 Curve 实例（入场缓动）。"""
+        return curve_from_css(self.easing_enter)
+
+    @property
+    def easing_leave_curve(self) -> Curve:
+        """``easing_leave`` 的 Curve 实例（退场缓动）。"""
+        return curve_from_css(self.easing_leave)
 
     @property
     def success_palette(self):

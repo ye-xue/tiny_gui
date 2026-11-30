@@ -28,6 +28,21 @@ def _show(window, runner, *, x=40, y=50, items=None, on_select=None, owner=None,
     return handle, handle.component
 
 
+def _settle_close(window, runner, *, frames=80):
+    """确定性推进动画帧直到退场完成（headless ``pump_frame`` 的 delta 依赖墙钟）。
+
+    整体关闭先播 antd zoom-big-fast 退场（0.1s），动画收尾后才摘层 / 落可见性；
+    测试用 ``AnimationManager._process_frame`` 固定步进，避免依赖真实耗时。
+    """
+    manager = window.animation_manager
+    for _ in range(frames):
+        manager._process_frame(1 / 60)
+        runner.pump_frame()
+        if not manager.has_active_animations():
+            return
+    raise AssertionError("退场动画未在预期帧数内收尾")
+
+
 class TestContextMenuGeometry:
     def test_show_at_point_uses_metrics(self, headless_runner):
         window = Window(title="T", width=400, height=300)
@@ -170,6 +185,9 @@ class TestContextMenuInteraction:
         runner.click(px + 10, py + 10)
 
         assert selected == ["copy"]
+        # 整体关闭先播退场（antd zoom-big-fast），收尾后才摘层 / 落不可见
+        assert menu.is_closing is True
+        _settle_close(window, runner)
         assert menu.visible is False
         assert handle.is_open is False
 
@@ -198,6 +216,7 @@ class TestContextMenuInteraction:
         runner.click(5, 5)
 
         assert clicks == []
+        _settle_close(window, runner)
         assert menu.visible is False
 
     def test_wheel_closes(self, headless_runner):
@@ -209,6 +228,7 @@ class TestContextMenuInteraction:
         # 滚轮落在下层内容上（目标路径经过 OverlayHost 捕获阶段）
         runner.dispatch_mouse(EventType.MOUSE_WHEEL, 5, 5, wheel_delta=-120)
 
+        _settle_close(window, runner)
         assert menu.visible is False
 
     def test_keyboard_navigation_and_enter(self, headless_runner):
@@ -226,6 +246,7 @@ class TestContextMenuInteraction:
         runner.press_key(13)  # Enter
 
         assert selected == ["copy"]
+        _settle_close(window, runner)
         assert menu.visible is False
 
     def test_escape_closes(self, headless_runner):
@@ -235,6 +256,8 @@ class TestContextMenuInteraction:
 
         runner.press_key(27)  # Escape
 
+        assert menu.is_closing is True
+        _settle_close(window, runner)
         assert menu.visible is False
 
     def test_keyboard_without_focus_when_take_focus_false(self, headless_runner):
@@ -253,6 +276,7 @@ class TestContextMenuInteraction:
         runner.press_key(13)  # Enter
 
         assert selected == ["copy"]
+        _settle_close(window, runner)
         assert menu.visible is False
 
     def test_right_button_does_not_activate_item(self, headless_runner):
@@ -276,6 +300,7 @@ class TestContextMenuInteraction:
 
         window.focus_manager.request_focus(button)
 
+        _settle_close(window, runner)
         assert menu.visible is False
 
     def test_focus_restored_after_close(self, headless_runner):
@@ -336,6 +361,7 @@ class TestContextMenuLifecycle:
         runner.click(sx + 10, sy + 16)
 
         assert selected == ["child"]
+        _settle_close(window, runner)
         assert menu.visible is False
 
     def test_hover_into_submenu_keeps_it_open(self, headless_runner):
@@ -368,6 +394,7 @@ class TestContextMenuLifecycle:
         runner.click(int(sx + 10), int(sy + 40))
 
         assert selected == ["child2"]
+        _settle_close(window, runner)
         assert menu.visible is False
 
     def test_hover_same_parent_item_keeps_submenu_instance(self, headless_runner):
@@ -476,8 +503,10 @@ class TestContextMenuLifecycle:
 
         scheduled["callback"]()
 
-        assert menu.visible is False
         assert menu._overlay.panels == ()
+        assert menu.is_closing is True
+        _settle_close(window, runner)
+        assert menu.visible is False
 
     def test_reenter_panel_cancels_pending_close(self, headless_runner, monkeypatch):
         """移出后重新悬停面板：延迟关闭被取消（面板间隙穿越不闪烁）。"""
@@ -526,6 +555,7 @@ class TestContextMenuLifecycle:
         runner.press_key(13)  # Enter -> 选中子项
 
         assert selected == ["child"]
+        _settle_close(window, runner)
         assert menu.visible is False
 
 
@@ -559,7 +589,7 @@ class TestContextMenuScroll:
         assert menu.visible is True
 
     def test_last_item_reachable_after_scroll(self, headless_runner):
-        _win, runner, menu, _items = self._make(headless_runner)
+        win, runner, menu, _items = self._make(headless_runner)
         px, py = menu.get_absolute_position()
         runner.move_mouse(int(px + 10), int(py + 10))
         for _ in range(40):
@@ -571,4 +601,5 @@ class TestContextMenuScroll:
 
         last_center = int(py + menu.height - menu.item_height / 2)
         runner.click(int(px + 20), last_center)
+        _settle_close(win, runner)
         assert menu.visible is False

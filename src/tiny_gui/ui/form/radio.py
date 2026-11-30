@@ -5,7 +5,7 @@ Radio 单选按钮组件
 
 from typing import Callable, List, Optional, Tuple, Union
 
-from ...core import Color, Font, Rect
+from ...core import Color, Curves, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -24,6 +24,10 @@ from ..enums import (
     RadioOptionType,
 )
 from ..layouts import Column
+from ..motion import MotionValue, dispose_motion_values, lerp_color
+
+# antd v6 Radio 规格：dot ``scale(0→1)`` 0.3s ease-in-out-circ；
+# 圆环边框 0.2s（motionDurationMid）。时长读主题 token（slow / base）。
 
 
 class RadioGroup(Column):
@@ -262,11 +266,49 @@ class Radio(Component):
 
     # ── 声明式属性（reactive_attr）──
     value = reactive_attr(default="", invalidates="repaint")
-    checked = reactive_attr(default=False, invalidates="repaint")
     text = reactive_attr(default="", invalidates="layout")
     dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    # checked 保留手写 property：setter 驱动圆点缩放 / 边框色过渡
+    _checked: bool
+    _hovered: bool
+    _pressed: bool
+    # 绘制期状态过渡进度（只重绘，不重排）
+    _dot_progress: MotionValue
+    _border_progress: MotionValue
+    _motion_values: List[MotionValue]
+
+    @property
+    def checked(self) -> bool:
+        """是否选中（改变时驱动圆点缩放与边框色过渡）。"""
+        return self._checked
+
+    @checked.setter
+    def checked(self, value: bool):
+        value = bool(value)
+        if self._checked == value:
+            return
+        self._checked = value
+        self._sync_motion_targets()
+        self.request_repaint()
+
+    def _sync_motion_targets(self) -> None:
+        """同步绘制期进度目标：dot 0→1（0.3s ease-in-out-circ）+ 边框 0.2s。
+
+        按钮式外观不使用圆点 / 圆环（render 早退），直接落位、不注册动画帧。
+        """
+        if self._effective_button():
+            self._dot_progress.snap_to(1.0 if self._checked else 0.0)
+            self._border_progress.snap_to(1.0 if self._checked else 0.0)
+            return
+        if self._checked:
+            self._dot_progress.set_target(1.0)
+        else:
+            # 取消选中：圆点立即收起（antd 无退场动画，避免停在中间态）
+            self._dot_progress.snap_to(0.0)
+        self._border_progress.set_target(1.0 if self._checked else 0.0)
 
     # size 保留手写 property：Optional 枚举（None = 从 RadioGroup 继承），
     # descriptor 的 enum 转换不支持 None
@@ -328,6 +370,18 @@ class Radio(Component):
         self.dot_size = dot_size
         self.font_size = font_size
         self.value = value if value is not None else text
+        # checked 手写 property：首次赋值前初始化依赖字段与过渡进度。
+        # 初始选中态由 setter 落位（未挂载 → MotionValue 直接跳终值）。
+        # dot 0.3s ease-in-out-circ（slow）/ 边框 0.2s（base）
+        self._checked = False
+        self._dot_progress = MotionValue(
+            self,
+            initial=0.0,
+            duration="slow",
+            curve=Curves.ease_in_out_circ,
+        )
+        self._border_progress = MotionValue(self, initial=0.0, duration="base")
+        self._motion_values = [self._dot_progress, self._border_progress]
         self.checked = checked
         self.text = text
 
@@ -531,19 +585,17 @@ class Radio(Component):
             border_color = theme.text_disabled
             fill_color = theme.fill_tertiary
             inner_color = theme.text_disabled
-        elif self.checked:
-            color = self.effective_hover_color if self._hovered else self.effective_color
-            border_color = color
-            fill_color = theme.bg_container
-            inner_color = color
         else:
-            # 悬停边框：未指定 color 时用 primary（EP input-border-color-hover = 主色）
+            # 绘制期插值：未选中 ↔ 选中边框色按 0.2s 进度过渡（antd .2s）
+            on_color = self.effective_hover_color if self._hovered else self.effective_color
+            # 未选中态悬停边框：未指定 color 时用 primary（EP input-border-color-hover = 主色）
             hover_border = theme.primary if self.color is None and not (
                 isinstance(self.parent, RadioGroup) and self.parent.color is not None
             ) else color
-            border_color = hover_border if self._hovered else theme.border
+            off_border = hover_border if self._hovered else theme.border
+            border_color = lerp_color(off_border, on_color, self._border_progress.value)
             fill_color = theme.bg_container
-            inner_color = color
+            inner_color = on_color
 
         # 局部坐标：外框原点为 (0, dot_y)
         outer_rect = Rect(0, dot_y, dot, dot)
@@ -555,8 +607,10 @@ class Radio(Component):
             radius=dot / 2,
         )
 
-        if self.checked:
-            inner_size = dot * 0.45
+        # dot：scale(0→1) 0.3s ease-in-out-circ；圆形缩放 = 绘制期直径插值（绕圆心居中）
+        dot_scale = self._dot_progress.value
+        if dot_scale > 0.0:
+            inner_size = dot * 0.45 * dot_scale
             inner_rect = Rect(cx - inner_size / 2, cy - inner_size / 2, inner_size, inner_size)
             context.draw_rectangle(
                 inner_rect,
@@ -589,6 +643,11 @@ class Radio(Component):
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self.text, label_rect, font, text_color)
+
+    def on_unmount(self):
+        """卸载时停止圆点 / 边框过渡动画。"""
+        dispose_motion_values(self)
+        super().on_unmount()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:

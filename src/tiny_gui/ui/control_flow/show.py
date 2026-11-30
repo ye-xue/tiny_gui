@@ -7,7 +7,9 @@ import inspect
 from typing import Any, Callable, Optional
 
 from ...core.logger import logger
+from .._presence import Presence
 from ..core import Component
+from ..overlay._motion import OverlayPose
 from ._base import _SingleChildControlFlow
 
 
@@ -73,6 +75,17 @@ class Show(_SingleChildControlFlow):
             keep_alive=True,
             builder=lambda: CounterPanel(),
         )
+
+        # transition：条件为假先播离场过渡（淡出），收尾后再卸载子组件；
+        # 条件恢复为真时淡入（退场途中恢复则从当前进度中断续播）
+        Show(
+            when=visible,
+            transition=True,
+            builder=lambda: CounterPanel(),
+        )
+
+    与 ``keep_alive`` / ``fallback`` 互斥（三者语义冲突，构造期与运行期赋值都会
+    抛 ``ValueError``）。
     """
 
     # 类级类型声明（property 定义先于 __init__ 赋值，mypy 需显式注解）
@@ -80,9 +93,15 @@ class Show(_SingleChildControlFlow):
     _when_initialized: bool
     _keyed: bool
     _keep_alive: bool
+    _transition: bool
+    _presence: Presence
+    _active_branch: Optional[str]
     _builder_arity_cache: Optional[bool]
     _builder: Optional[Callable]
     _fallback: Optional[Callable]
+
+    #: transition 离场 / 入场时长 token（antd motionDurationMid = 0.2s）
+    TRANSITION_DURATION = "base"
 
     @property
     def when(self):
@@ -138,6 +157,11 @@ class Show(_SingleChildControlFlow):
                 "Show(keep_alive=True) 不能与 fallback 同时使用："
                 "保活语义只在无条件占位时成立"
             )
+        if value is not None and self._transition:
+            raise ValueError(
+                "Show(transition=True) 不能与 fallback 同时使用："
+                "过渡语义只覆盖主分支的离场/入场"
+            )
         if value is self._fallback:
             return
         self._fallback = value
@@ -157,11 +181,54 @@ class Show(_SingleChildControlFlow):
                 "Show(keep_alive=True) 不能与 fallback 同时使用："
                 "保活语义只在无条件占位时成立"
             )
+        if value and self._transition:
+            raise ValueError(
+                "Show(keep_alive=True) 不能与 transition 同时使用："
+                "保活隐藏不卸载，无需离场过渡"
+            )
         if self._keep_alive == value:
             return
         self._keep_alive = value
         if self._is_mounted:
             self._sync_visibility()
+
+    @property
+    def transition(self) -> bool:
+        """条件变假时是否播放离场过渡（淡出），收尾后再卸载子组件。
+
+        - 默认 False：保持既有「立即卸载」语义（零动效开销）；
+        - True：子组件在离场动画期间继续挂载 / 参与布局 / 绘制（不可交互），
+          退场收尾回调里才真正卸载；条件恢复为真时从当前进度淡入；
+        - 时长 / 曲线只读 token（``TRANSITION_DURATION`` + 主题 easing），动效
+          关闭或无动画环境时同步落终值并立即卸载（``Presence`` 降级路径）；
+        - 与 ``keep_alive`` / ``fallback`` 互斥（三者语义冲突）。
+        """
+        return self._transition
+
+    @transition.setter
+    def transition(self, value: bool):
+        value = bool(value)
+        if value and (self._fallback is not None or self._keep_alive):
+            raise ValueError(
+                "Show(transition=True) 不能与 fallback / keep_alive 同时使用："
+                "过渡语义只覆盖主分支的离场/入场"
+            )
+        if self._transition == value:
+            return
+        self._transition = value
+        if not self._is_mounted:
+            return
+        if value:
+            # 运行期开启：已显示内容直接落显示态，后续翻转才走过渡
+            self._presence.snap_present(bool(self._when) and self._active_branch == "main")
+            return
+        # 运行期关闭：进行中的离场立即收尾（直接卸载），避免停在退场姿态
+        if self._presence.is_leaving:
+            self._presence.snap_present(False)
+            if not bool(self._when):
+                self._destroy_child()
+                self._active_branch = None
+                self.visible = False
 
     @property
     def keyed(self):
@@ -184,6 +251,7 @@ class Show(_SingleChildControlFlow):
         fallback: Optional[Callable[[], Component]] = None,
         keyed: bool = False,
         keep_alive: bool = False,
+        transition: bool = False,
         key=None,
     ):
         """
@@ -199,6 +267,9 @@ class Show(_SingleChildControlFlow):
                    仍为真值）也会重建子组件（Solid keyed Show 语义）。
             keep_alive: True 时条件为假不销毁主分支，只隐藏（``visible=False``）
                    并把布局收缩为 0；条件恢复真时复用同一实例。与 fallback 互斥。
+            transition: True 时条件变假先播离场过渡（淡出），收尾后再卸载子组件；
+                   条件恢复为真时淡入。默认 False 保持既有立即卸载语义。
+                   与 fallback / keep_alive 互斥。
             key: 组件标识键
         """
         super().__init__(key=key)
@@ -210,12 +281,23 @@ class Show(_SingleChildControlFlow):
 
         # fallback setter 与 keep_alive setter 互相校验，先置默认值再走 setter
         self._keep_alive = False
+        # transition setter 与 fallback / keep_alive 互相校验，同样先置默认值
+        self._transition = False
+
+        # 离场 / 入场过渡基元（复用 OverlayMotion：可中断 + 收尾回调 + 降级同步落位）。
+        # transition=False 时完全不参与绘制 / 布局，既有立即卸载语义零开销。
+        self._presence = Presence(
+            self,
+            hidden=OverlayPose(opacity=0.0),
+            duration=self.TRANSITION_DURATION,
+            initial_present=False,
+        )
 
         # 纯内部状态（无 property）
         self._keyed = bool(keyed)
         # 子组件统一存放在基类 _children（builder 返回单个 Component）
         # 当前显示的分支："main" / "fallback" / None（无内容）
-        self._active_branch: Optional[str] = None
+        self._active_branch = None
 
         # property 参数走 setter，触发响应式绑定
         self._builder_arity_cache = None
@@ -225,6 +307,7 @@ class Show(_SingleChildControlFlow):
         self.fallback = fallback
         self.when = when
         self.keep_alive = keep_alive
+        self.transition = transition
 
     def _builder_accepts_value(self) -> bool:
         """检测主 builder 是否声明了参数（结果缓存，builder 变化时失效）
@@ -246,7 +329,11 @@ class Show(_SingleChildControlFlow):
         return cached
 
     def _sync_visibility(self, force_rebuild: bool = False):
-        """按当前 when 值同步子组件：真 → builder，假 → fallback（无则隐藏）"""
+        """按当前 when 值同步子组件：真 → builder，假 → fallback（无则隐藏）
+
+        ``transition=True`` 时「假且无 fallback」走离场过渡：子组件在退场动画期间
+        继续挂载 / 布局 / 绘制（不可交互），收尾后才真正卸载（``_finalize_leave``）。
+        """
         should_show = bool(self._when)
         if not should_show and self._keep_alive:
             self._sync_keep_alive_hidden(force_rebuild)
@@ -256,10 +343,15 @@ class Show(_SingleChildControlFlow):
         target_builder = self._builder if should_show else self._fallback
 
         if target_builder is None:
-            if self._children:
-                self._destroy_child()
-            self._active_branch = None
-            self.visible = False
+            # 无 fallback：假值 = 整体隐藏。transition 开启时保留挂载播放离场。
+            if self._transition:
+                self._begin_leave()
+            else:
+                self._discard_leave()
+                if self._children:
+                    self._destroy_child()
+                self._active_branch = None
+                self.visible = False
             return
 
         need_rebuild = (
@@ -274,14 +366,46 @@ class Show(_SingleChildControlFlow):
             self._create_child(target_builder)
             self._active_branch = branch
         else:
-            # keep_alive 恢复：复用保留的子树，重新置为可见
+            # 显示恢复（含退场途中重新显示）：复用保留的子树，重新置为可见
             for child in self._children:
                 child.visible = True
 
         self.visible = True
+        if self._transition:
+            # 淡入；退场途中调用会中断退场并从当前进度续播（Presence 可中断）
+            self._presence.show()
+
+    def _begin_leave(self) -> None:
+        """播放离场过渡：保留子组件挂载，收尾回调里才卸载。"""
+        if not self._children:
+            self._discard_leave()
+            self._active_branch = None
+            self.visible = False
+            return
+        if self._presence.is_leaving:
+            return
+        self.visible = True
+        # hide 在无窗口 / 动效关闭时同步落终值并立即回调 → _finalize_leave 内卸载，
+        # 与既有「立即卸载」语义一致（降级路径）。
+        self._presence.hide(on_done=self._finalize_leave)
+
+    def _finalize_leave(self) -> None:
+        """离场收尾：真正卸载子组件并落不可见（恢复显示时由 Presence 丢弃回调）。"""
+        if bool(self._when):
+            # 防御：退场途中已重新显示（Presence 已丢弃回调，正常不会走到这里）
+            return
+        self._destroy_child()
+        self._active_branch = None
+        self.visible = False
+
+    def _discard_leave(self) -> None:
+        """丢弃进行中的离场（不触发移除回调），落隐藏态。"""
+        if self._presence.is_leaving or self._presence.is_animating:
+            self._presence.snap_present(False)
 
     def _sync_keep_alive_hidden(self, force_rebuild: bool):
         """keep_alive 的隐藏分支：保留主分支实例，仅隐藏并收缩布局。"""
+        self._discard_leave()
         if force_rebuild and self._children:
             # builder/fallback 变化：旧实例已过期，丢弃后按需重建
             self._destroy_child()
@@ -315,7 +439,37 @@ class Show(_SingleChildControlFlow):
         self._sync_visibility()
 
     def unmount(self):
+        # 卸载丢弃未完成的离场回调（owner 正在销毁，子组件由下方统一卸载）
+        self._presence.dispose()
         self._destroy_child()
         self._active_branch = None
         super().unmount()
+
+    # ==================== 绘制 / 命中（离场过渡） ====================
+
+    def render(self, context):
+        """绘制子组件；离场 / 入场过渡期间按 pose.opacity 做绘制期淡入淡出。
+
+        只改绘制期属性（``set_opacity``），动画帧不触发布局（AGENTS §8.7）。
+        ``transition=False``（默认）时零开销直通。
+        """
+        if not self._transition:
+            super().render(context)
+            return
+        opacity = self._presence.pose.opacity
+        if opacity >= 1.0:
+            super().render(context)
+            return
+        context.save()
+        try:
+            context.set_opacity(max(0.0, opacity))
+            super().render(context)
+        finally:
+            context.restore()
+
+    def find_component_at(self, x: float, y: float):
+        """离场期间不参与命中（视觉仍在，但点 / 悬停应落到下层）。"""
+        if self._presence.is_leaving:
+            return None
+        return super().find_component_at(x, y)
 

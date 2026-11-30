@@ -22,6 +22,9 @@
 - ``TINY_GUI_BITMAP_CACHE``：离屏位图缓存开关（``1`` / ``0``，默认 ``1``）。
   设为 ``0`` 时阴影 / SVG 等回退逐层直接绘制。见 ``ui/feedback/_shadow.py`` 与
   ``platform/windows/d2d_context.py``。
+- ``TINY_GUI_MOTION``：全局动效档位（``full`` / ``reduced`` / ``off``；未设置时
+  按主题 ``SeedTokens(motion=...)`` > 系统「减少动态效果」> ``full`` 解析）。
+  见 ``ui/motion.py`` 的 ``MotionTier``。
 """
 
 from __future__ import annotations
@@ -40,6 +43,9 @@ FRAME_CLOCK = "TINY_GUI_FRAME_CLOCK"
 
 #: 离屏位图缓存开关（1 / 0）
 BITMAP_CACHE = "TINY_GUI_BITMAP_CACHE"
+
+#: 全局动效档位（full / reduced / off）
+MOTION = "TINY_GUI_MOTION"
 
 #: 程序化覆盖（优先于环境变量）；None 值不存入（set_hint(name, None) 为清除）
 _OVERRIDES: Dict[str, str] = {}
@@ -98,6 +104,7 @@ __all__ = [
     "RENDERER",
     "FRAME_CLOCK",
     "BITMAP_CACHE",
+    "MOTION",
     "set_hint",
     "get_hint",
     "get_normalized_hint",

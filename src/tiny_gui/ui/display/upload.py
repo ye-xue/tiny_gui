@@ -10,9 +10,10 @@
 import mimetypes
 import os
 from dataclasses import dataclass
-from typing import Any, Callable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from ...core import Font, Rect
+from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...core.events import EventType
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
@@ -21,6 +22,7 @@ from ...theme import theme_manager
 from .._metrics import upload_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
+from ..motion import animation_manager_of, motion_duration
 
 __all__ = ["Upload", "UploadFile"]
 
@@ -133,6 +135,14 @@ class Upload(Component):
         self._hovered = False
         self._remove_hovered: Optional[int] = None
         self._remove_rects: List[Tuple[float, float, float, float]] = []
+        # 进度条绘制期过渡（antd Upload 复用 Progress：条宽 0.3s easeInOutCirc，
+        # 时长读主题 duration_slow token）。逐帧只 request_repaint，不触发布局；
+        # 列表增删的 appear/leave 属批次 3，本批不做。
+        self._display_progress: Dict[int, float] = {}
+        self._progress_tweens: Dict[int, Tween] = {}
+        self._progress_ctrl = AnimationController(0.0)
+        self._progress_curved = CurvedAnimation(self._progress_ctrl, Curves.ease_in_out_circ)
+        self._progress_ctrl.add_listener(self._on_progress_frame)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
@@ -221,10 +231,15 @@ class Upload(Component):
         self._emit_change()
 
     def set_progress(self, target, progress: float, status: Optional[str] = None) -> None:
-        """更新进度（0-100）与状态（uploading / done / error）。"""
+        """更新进度（0-100）与状态（uploading / done / error）。
+
+        进度条宽度在绘制期以 0.3s（theme.duration_slow）过渡到新值；动效关闭 /
+        无 animation_manager 时直接落终值。状态文本仍立即反映目标进度（antd 语义）。
+        """
         entry = self._resolve(target)
         if entry is None:
             return
+        previous = entry.progress
         entry.progress = max(0.0, min(100.0, float(progress)))
         if status is not None:
             entry.status = status
@@ -232,7 +247,68 @@ class Upload(Component):
             entry.status = "done"
         elif entry.progress > 0:
             entry.status = "uploading"
+        self._start_progress_transition(entry, previous)
         self.request_repaint()
+
+    # ==================== 进度条绘制期过渡 ====================
+
+    def _start_progress_transition(self, entry: UploadFile, previous: float) -> None:
+        """把单个条目从当前显示值过渡到目标进度（可中断：从当前插值续播）。"""
+        key = id(entry)
+        target = entry.progress
+        display = self._display_progress.get(key, previous)
+        if display == target:
+            self._display_progress[key] = target
+            self._progress_tweens.pop(key, None)
+            return
+        duration = motion_duration("slow")
+        manager = animation_manager_of(self)
+        if manager is None or duration <= 0.0:
+            # 降级路径：无动画环境 / 动效关闭 → 直接落终值
+            self._display_progress[key] = target
+            self._progress_tweens.pop(key, None)
+            self._stop_progress_animation()
+            return
+        # 重启动画时把其余在途补间重定基到当前显示值，避免进度回跳
+        for other_key, other_tween in self._progress_tweens.items():
+            other_tween.begin = self._display_progress.get(other_key, other_tween.begin)
+        self._progress_tweens[key] = Tween(display, target)
+        self._progress_ctrl.duration = duration
+        self._progress_ctrl.reset()
+        self._progress_ctrl.forward()
+        manager.register(self._progress_ctrl)
+
+    def _on_progress_frame(self) -> None:
+        """controller listener：按曲线进度更新各条目的显示值并逐帧失效。"""
+        if self._progress_ctrl.is_animation_active():
+            progress = self._progress_curved.value
+            for key, tween in self._progress_tweens.items():
+                self._display_progress[key] = tween.lerp(progress)
+        else:
+            for key, tween in self._progress_tweens.items():
+                self._display_progress[key] = tween.end
+            self._progress_tweens.clear()
+        self.request_repaint()
+
+    def _stop_progress_animation(self) -> None:
+        """停止并注销进度过渡 controller（降级 / 卸载），在途补间落终值。"""
+        for key, tween in self._progress_tweens.items():
+            self._display_progress[key] = tween.end
+        self._progress_tweens.clear()
+        self._progress_ctrl.stop()
+        manager = animation_manager_of(self)
+        if manager is not None:
+            manager.unregister(self._progress_ctrl)
+
+    def _prune_progress_state(self) -> None:
+        """清理已移除条目的过渡状态（进度 / 补间），避免字典随增删泄漏。"""
+        live = {id(entry) for entry in self._files}
+        for key in list(self._display_progress):
+            if key not in live:
+                del self._display_progress[key]
+        for key in list(self._progress_tweens):
+            if key not in live:
+                del self._progress_tweens[key]
 
     def _resolve(self, target) -> Optional[UploadFile]:
         if isinstance(target, UploadFile):
@@ -291,6 +367,7 @@ class Upload(Component):
     def on_unmount(self):
         """卸载时关闭本组件独占的窗口级文件拖放能力（仍有其他 Upload 时保留）。"""
         window = self.get_root_window()
+        self._stop_progress_animation()
         super().on_unmount()
         if window is not None and not _window_has_upload(window, exclude=self):
             window.enable_file_drop(False)
@@ -401,6 +478,7 @@ class Upload(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        self._prune_progress_state()
         t = theme_manager.current_theme
         metrics = upload_metrics()
         row_padding_x = metrics["row_padding_x"]
@@ -471,7 +549,9 @@ class Upload(Component):
                     bar_height,
                 )
                 context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=bar_radius)
-                progress = max(0.0, min(100.0, entry.progress)) / 100.0
+                # 进度条宽度读绘制期过渡值（0.3s easeInOutCirc；关闭动效直接落终值）
+                display_progress = self._display_progress.get(id(entry), entry.progress)
+                progress = max(0.0, min(100.0, display_progress)) / 100.0
                 if progress > 0:
                     color = t.success if entry.status == "done" else (t.error if entry.status == "error" else t.primary)
                     context.draw_rectangle(

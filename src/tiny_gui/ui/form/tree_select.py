@@ -63,7 +63,7 @@ class _TreeSelectPanel(AnchoredPanel):
             tree.set_bounds_internal(pad, pad, inner_w, inner_h)
         return (self.width, self.height)
 
-    def render(self, context: IGraphicsContext):
+    def _render_content(self, context: IGraphicsContext):
         t = theme_manager.current_theme
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),

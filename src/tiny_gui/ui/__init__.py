@@ -229,6 +229,17 @@ from .layouts import (
     Wrap,
 )
 from .media_query import LayoutBuilder, MediaQuery, MediaQueryData
+from .motion import (
+    MotionTier,
+    MotionValue,
+    lerp_color,
+    motion_curve,
+    motion_duration,
+    motion_tier,
+    refresh_system_motion_preference,
+    set_motion_tier,
+    should_animate,
+)
 from .navigation import (
     Breadcrumb,
     BreadcrumbItem,
@@ -491,6 +502,16 @@ __all__ = [
     "MediaQuery",
     "MediaQueryData",
     "LayoutBuilder",
+    # 动效策略与令牌（AGENTS §8 / 审计批次 0）
+    "MotionTier",
+    "MotionValue",
+    "motion_tier",
+    "set_motion_tier",
+    "should_animate",
+    "motion_duration",
+    "motion_curve",
+    "lerp_color",
+    "refresh_system_motion_preference",
     # 窗口组件
     "Window",
     "App",

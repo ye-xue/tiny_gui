@@ -17,6 +17,20 @@ def _make_window(headless_runner, content=None):
     return win, runner
 
 
+def _settle_animation(win, runner, frames: int = 10):
+    """确定性推进退场动画。
+
+    headless 帧 delta 默认取墙钟（进程早期 ``perf_counter`` 可能小于 1，回拨 1s
+    会变负）；这里直接把上一帧时间设为「当前 - 1/15」，保证 delta 取满
+    ``AnimationManager._MAX_DELTA``。
+    """
+    import time
+
+    for _ in range(frames):
+        win.animation_manager._last_frame_time = time.perf_counter() - 1.0 / 15.0
+        runner.pump_frame()
+
+
 class TestSelect:
     def test_open_uses_popover_layer_and_release_keeps_it(self, headless_runner):
         select = Select(options=[{"label": 'A', "value": 'A'}, {"label": 'B', "value": 'B'}, {"label": 'C', "value": 'C'}])
@@ -32,8 +46,12 @@ class TestSelect:
         assert overlay.logical_parent is select
 
         select._close_dropdown()
-        runner.pump_frame()
+        # 面板先播 0.2s slide-down 退场，收尾（settled）后才 release 出层
+        assert win.overlay_host.contains(overlay) is True
+        assert overlay.visible is True
+        _settle_animation(win, runner)
         assert win.overlay_host.contains(overlay) is False
+        assert overlay.visible is False
         assert win.overlay_host.layer_for(overlay) is layer  # release 保留层
 
         select._open_dropdown()
@@ -103,6 +121,11 @@ class TestMenu:
         assert win.overlay_host.layer_for(panels[0]).name == "popover"
 
         menu._close_popup()
-        runner.pump_frame()
+        # 整体关闭先播退场动画（antd zoom-big-fast）：确定性推进动画帧后才出层
+        for _ in range(30):
+            win.animation_manager._process_frame(1 / 60)
+            runner.pump_frame()
+            if all(win.overlay_host.layer_for(panel) is None for panel in panels):
+                break
         for panel in panels:
             assert win.overlay_host.layer_for(panel) is None

@@ -585,6 +585,9 @@ class TestTooltipBubbleLayerInvalidation:
 
         tooltip.hide()
         runner.pump_frame()
+        # 退场 zoom-big-fast 动画期间条目保留在栈内，settled 后才 release
+        win.animation_manager.finish_all()
+        runner.pump_frame()
         assert layer not in renderer.declared_tokens
 
     def test_select_option_tooltip_switch_repaints_bubble_layer(self, headless_runner):
@@ -597,6 +600,14 @@ class TestTooltipBubbleLayerInvalidation:
         runner = headless_runner(win)
         runner.pump_frame()
         select._open_dropdown()
+        runner.pump_frame()
+        # 下拉面板 slide-up 入场（0.2s）结束后面板才处于稳定 pose：面板对子树施加
+        # 绘制期缩放/平移，命中按 pose 逆变换与视觉同源（批次 1-C）。未稳定前按
+        # 布局坐标悬停会落在视觉面板之外。
+        for _ in range(20):
+            if not win.animation_manager.has_active_animations():
+                break
+            win.animation_manager._process_frame(1 / 60)
         runner.pump_frame()
 
         overlay = select._overlay
@@ -640,6 +651,9 @@ class TestTooltipBubbleLayerInvalidation:
             int(panel.y + list_view.offset_y + item_height * 2 + item_height // 2),
         )
         assert tooltip._visible_tooltip is False
+        runner.pump_frame()
+        # 退场 zoom-big-fast 动画 settled 后才 release，气泡组随之收敛
+        win.animation_manager.finish_all()
         runner.pump_frame()
         assert bubble_layer not in renderer.declared_tokens
 
@@ -1226,8 +1240,13 @@ class TestPickerPanelFade:
                 break
 
         assert renderer.frames
-        assert all(BASE_LAYER not in frame for frame in renderer.frames)
-        assert all(frame in ([overlay], []) for frame in renderer.frames)
+        # 面板淡入帧必须重绘选择器条目层；同帧的 BASE_LAYER 来自并发的触发器
+        # Input 聚焦状态过渡（批次 1-A 的 base 层动画），不属面板淡入本身。
+        assert all(overlay in frame for frame in renderer.frames if frame)
+        # 无 BASE_LAYER 的淡入帧必须恰好只重绘条目层（面板自身归因不扩散到 base）
+        assert all(
+            frame == [overlay] for frame in renderer.frames if frame and BASE_LAYER not in frame
+        )
         assert renderer.all_dirty_calls == all_dirty_before
 
     def test_panel_close_fade_repaints_only_picker_layer(self, headless_runner):
@@ -1256,7 +1275,12 @@ class TestPickerPanelFade:
             fade_frames.append(renderer.frames[-1])
 
         assert fade_frames, "淡出应产生重绘帧"
-        assert all(BASE_LAYER not in frame for frame in fade_frames)
-        assert all(frame in ([overlay], []) for frame in fade_frames)
+        # 淡出帧必须重绘选择器条目层；BASE_LAYER 同帧出现来自触发器 Input 失焦
+        # 过渡（批次 1-A 的 base 层动画），不属面板淡出本身。
+        assert all(overlay in frame for frame in fade_frames if frame)
+        # 无 BASE_LAYER 的淡出帧必须恰好只重绘条目层（面板自身归因不扩散到 base）
+        assert all(
+            frame == [overlay] for frame in fade_frames if frame and BASE_LAYER not in frame
+        )
         assert renderer.all_dirty_calls == all_dirty_before
 

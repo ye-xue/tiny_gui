@@ -72,7 +72,7 @@ class _TooltipBubble(_AnchoredBubbleBase):
             )
         return (self.width, self.height)
 
-    def render(self, context: IGraphicsContext):
+    def _render_content(self, context: IGraphicsContext):
         if not self._tooltip.title and self._tooltip.component is None:
             return
         self._tooltip._render_bubble(context, self.width, self.height, self._resolved_side)
@@ -420,7 +420,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
     # ==================== 显示 / 隐藏 ====================
 
     def show(self, x: Optional[float] = None, y: Optional[float] = None):
-        """手动显示 Tooltip（重复调用时更新位置，不重复注册）
+        """手动显示 Tooltip（重复调用时更新位置，不重启动画）
 
         Args:
             x: 箭头指向的目标 X 坐标（窗口绝对坐标）
@@ -437,7 +437,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
         self._request_bubble_repaint()
 
     def hide(self):
-        """手动隐藏 Tooltip"""
+        """手动隐藏 Tooltip（先播 zoom-big-fast 退场，收尾后再出层）"""
         if not self._visible_tooltip:
             return
 
@@ -445,9 +445,16 @@ class Tooltip(SingleChildPropertyMixin, Component):
         self._arrow_target_x = None
         self._arrow_target_y = None
 
+        overlay = self._overlay
         root = self.get_root_window()
-        if root and self._overlay is not None:
-            root.overlay_host.release(self._overlay)
+        if overlay is not None and root is not None:
+            def _release() -> None:
+                root.overlay_host.release(overlay)
+
+            overlay.animate_close(_release)
+        elif overlay is not None:
+            # 无窗口上下文（未挂载）：无动画环境，直接出层护卫（幂等）
+            overlay.animate_close()
 
         self._request_bubble_repaint()
 
@@ -534,11 +541,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
             return
         self._cancel_show_timer()
         if self._visible_tooltip:
-            self._visible_tooltip = False
-            root = self.get_root_window()
-            if root and self._overlay is not None:
-                root.overlay_host.release(self._overlay)
-            self._request_bubble_repaint()
+            self.hide()
 
     # ==================== 内容测量 ====================
 

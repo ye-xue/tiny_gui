@@ -544,6 +544,15 @@ class ISystemTheme(ABC):
         """
         pass
 
+    def is_reduced_motion(self) -> bool:
+        """系统是否要求"减少动态效果"（Web ``prefers-reduced-motion`` 的等价物）
+
+        供 UI 层动效策略（``ui/motion.py``）作为默认档位来源：True 时关闭
+        过渡 / 入场 / 离场与装饰循环。默认返回 False（无此偏好的平台）；
+        Windows 实现读取 ``SPI_GETCLIENTAREAANIMATION``（"在 Windows 中显示动画"）。
+        """
+        return False
+
     @abstractmethod
     def get_accent_color(self) -> Optional["Color"]:
         """获取系统强调色

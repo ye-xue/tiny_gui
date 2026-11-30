@@ -45,6 +45,7 @@ from ...platform.rendering import IGraphicsContext
 from .._single_child import SingleChildPropertyMixin
 from ..core import BoxConstraints, Component
 from ..layouts.align import Alignment
+from ..motion import animation_manager_of, root_window_of, should_animate
 
 
 class _TupleTween(Tween):
@@ -236,9 +237,29 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
         self._controller.stop()
 
     def _start_animation(self):
+        if not should_animate():
+            # 动效关闭（reduced / off）：直接把终值写入子组件，不注册帧循环
+            # （审计 §9.4.5：AnimatedProps 先 forward 再注册，不能只依赖
+            # register 门禁）。
+            self._snap_to_targets()
+            return
+        if animation_manager_of(self) is None and root_window_of(self) is not None:
+            # 已挂载但窗口没有 AnimationManager（headless 降级）：同样直接落终值，
+            # 避免 controller 停在中途永不推进。
+            self._snap_to_targets()
+            return
         self._controller.reset()
         self._controller.forward()
         self._ensure_animation_registered()
+
+    def _snap_to_targets(self) -> None:
+        """直接落终值：结束帧值写入子组件后注销 controller（幂等）。"""
+        self._controller.reset()
+        self._controller.forward()
+        # complete_immediately：置终值 + 通知 listener（_on_animation_changed
+        # 把各属性 end 值写入子组件）+ 触发 on_end，不推进动画帧。
+        self._controller.complete_immediately()
+        self._unregister_animation()
 
     def _validate_target(self, name: str, value: Any):
         if self._child is None or not hasattr(self._child, name):
@@ -307,9 +328,12 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
         super().unmount()
 
     def _ensure_animation_registered(self):
+        if not should_animate():
+            return
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.register(self._controller)
+        manager = getattr(window, "animation_manager", None) if window is not None else None
+        if manager is not None:
+            manager.register(self._controller)
             self._registered = True
 
     def _unregister_animation(self):

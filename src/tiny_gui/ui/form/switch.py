@@ -3,9 +3,9 @@ Switch 开关组件
 布尔值切换控件，比 Checkbox 更直观
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
-from ...core import Color, Font, Rect
+from ...core import Color, Curves, Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
@@ -17,6 +17,13 @@ from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
+from ..motion import MotionValue, dispose_motion_values, lerp_color
+
+# antd v6 Switch 规格常量（seed token）：
+# - 轨道 / 滑块过渡 ``transition: all motionDurationMid`` = 0.2s ease-in-out，
+#   消费 ``theme.duration_base``（0.2s）+ Curves.ease_in_out；
+# - loading 图标尺寸 = fontSizeSM（12），内嵌拇指中，线宽按 12px 图标取 1。
+_LOADING_ICON_LINE_WIDTH = 1
 
 
 class Switch(Component):
@@ -37,9 +44,51 @@ class Switch(Component):
 
     # ── 声明式属性（reactive_attr）──
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
-    checked = reactive_attr(default=False, invalidates="repaint")
-    loading = reactive_attr(default=False, invalidates="repaint")
     text = reactive_attr(default="", invalidates="layout")
+
+    # checked / loading 保留手写 property：setter 驱动状态过渡与 loading 指示器
+    _checked: bool
+    _loading: bool
+    _loading_icon: Optional[Component]
+    _hovered: bool
+    _pressed: bool
+    # 绘制期状态过渡进度：thumb 位移 / 轨道色 / hover 色（只重绘，不重排）
+    _position: MotionValue
+    _hover_progress: MotionValue
+    _motion_values: List[MotionValue]
+
+    @property
+    def checked(self) -> bool:
+        """开关是否开启（改变时驱动 thumb 平移与轨道色过渡）。"""
+        return self._checked
+
+    @checked.setter
+    def checked(self, value: bool):
+        value = bool(value)
+        if self._checked == value:
+            return
+        self._checked = value
+        # thumb 平移 + 轨道色：antd Switch transition all .2s ease-in-out
+        self._position.set_target(1.0 if value else 0.0)
+        self.request_repaint()
+
+    @property
+    def loading(self) -> bool:
+        """加载态：拇指内显示旋转指示器并阻止交互。"""
+        return self._loading
+
+    @loading.setter
+    def loading(self, value: bool):
+        value = bool(value)
+        if self._loading == value:
+            return
+        self._loading = value
+        icon = self._ensure_loading_icon() if value else self._loading_icon
+        if icon is not None:
+            icon.size = self._loading_icon_size  # type: ignore[attr-defined]
+            icon.spinning = value  # type: ignore[attr-defined]
+        # 指示器显隐影响绘制几何：一次性重排（非动画帧逐帧布局）
+        self.request_layout()
 
     # checked_children / un_checked_children 保留手写 property：仅接受字符串
     _checked_children: str
@@ -133,11 +182,23 @@ class Switch(Component):
             thumb_size: 滑块尺寸（None 使用 size 档位默认值）
             font_size: 标签字体大小（None 使用 size 档位默认值）
         """
+        # 例外（AGENTS §11）：基类 __init__ 的 kwargs 循环会调用同名 setter
+        # （loading= 经 **kwargs 透传），依赖字段必须在其之前初始化。
+        # 初始 checked 由 super 之后的 setter 落位（未挂载 → MotionValue 直接跳终值）。
+        self._checked = False
+        self._loading = False
+        self._loading_icon = None
+        self._hovered = False
+        self._pressed = False
+        # 绘制期状态过渡进度（只重绘，不重排）：thumb 位置 + hover 轨道色。
+        # 降级（无窗口 / 动效关闭 / duration 0）由 MotionValue 直接跳终值。
+        self._position = MotionValue(self, initial=0.0, duration="base", curve=Curves.ease_in_out)
+        self._hover_progress = MotionValue(self, initial=0.0, duration="base", curve=Curves.ease_in_out)
+        self._motion_values = [self._position, self._hover_progress]
+
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
-        self._hovered = False
-        self._pressed = False
         self._on_change = on_change
         self._checked_children = ""
         self._un_checked_children = ""
@@ -176,6 +237,27 @@ class Switch(Component):
             return int(self.font_size)
         return switch_metrics(self.size)["font_size"]
 
+    @property
+    def _loading_icon_size(self) -> int:
+        """loading 指示器尺寸（antd：fontSizeSM；不得大于拇指内可容纳尺寸）。"""
+        available = self.effective_thumb_size - 4
+        return max(2, min(int(theme_manager.current_theme.font_size_sm), available))
+
+    def _ensure_loading_icon(self) -> Component:
+        """惰性创建拇指内的 Spin（复用既有 loading 组件，不手写旋转几何）。"""
+        if self._loading_icon is None:
+            from ..feedback.loading import Spin
+
+            icon = Spin(
+                color=theme_manager.current_theme.text_tertiary,
+                size=self._loading_icon_size,
+                spinning=False,
+                line_width=_LOADING_ICON_LINE_WIDTH,
+            )
+            self._loading_icon = icon
+            self.add_child(icon)
+        return self._loading_icon
+
     def _is_interaction_blocked(self) -> bool:
         return self._disabled or self.loading
 
@@ -184,6 +266,7 @@ class Switch(Component):
             self.set_cursor(CursorType.WAIT)
         elif self.enabled:
             self._hovered = True
+            self._hover_progress.set_target(1.0)
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
         else:
@@ -192,6 +275,7 @@ class Switch(Component):
     def _handle_mouse_leave(self, event):
         self._hovered = False
         self._pressed = False
+        self._hover_progress.set_target(0.0)
         self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
@@ -249,7 +333,32 @@ class Switch(Component):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        self._layout_loading_icon()
         return (self.width, self.height)
+
+    def _layout_loading_icon(self) -> None:
+        """layout 阶段定位拇指内 loading 指示器（子组件完整 bounds，§19）。
+
+        位置取目标态（checked）的拇指中心：loading 期间交互被禁，thumb 不滑动；
+        运行期程序化改 checked 时由下一次布局纠正。
+        """
+        icon = self._loading_icon
+        if icon is None:
+            return
+        sw = self._get_effective_switch_width()
+        sh = self.effective_height
+        thumb = self.effective_thumb_size
+        icon_size = self._loading_icon_size
+        padding = (sh - thumb) / 2
+        track_y = (self.height - sh) / 2
+        thumb_x = (sw - thumb - padding) if self.checked else padding
+        icon.layout(BoxConstraints.tight(icon_size, icon_size))
+        icon.set_bounds_internal(
+            thumb_x + (thumb - icon_size) / 2,
+            track_y + padding + (thumb - icon_size) / 2,
+            icon_size,
+            icon_size,
+        )
 
     def render(self, context: IGraphicsContext):
         sw = self._get_effective_switch_width()
@@ -268,22 +377,21 @@ class Switch(Component):
                 active_color.with_alpha(166) if self.checked else self.effective_inactive_color.with_alpha(166)
             )
             thumb_fill = white.with_alpha(166)
-        elif self.checked:
-            if self._hovered:
-                track_color = (
-                    make_variants(self.active_color, theme=theme).hover
-                    if self.active_color is not None
-                    else surface_colors(theme).border_hover
-                )
-            else:
-                track_color = active_color
-            thumb_fill = white
         else:
-            # AntD：关闭态 colorTextQuaternary，悬停 colorTextTertiary
-            if self._hovered and self.inactive_color is None:
-                track_color = theme.text_tertiary
-            else:
-                track_color = self.effective_inactive_color
+            # 绘制期插值：关闭 ↔ 开启色按 thumb 进度过渡（antd transition all .2s），
+            # 悬停色再按 hover 进度叠加（关闭态 colorTextQuaternary→Tertiary）。
+            position = self._position.value
+            hover = self._hover_progress.value
+            off_normal = self.effective_inactive_color
+            off_hover = theme.text_tertiary if self.inactive_color is None else off_normal
+            on_hover = (
+                make_variants(self.active_color, theme=theme).hover
+                if self.active_color is not None
+                else surface_colors(theme).border_hover
+            )
+            off_color = lerp_color(off_normal, off_hover, hover)
+            on_color = lerp_color(active_color, on_hover, hover)
+            track_color = lerp_color(off_color, on_color, position)
             thumb_fill = white
 
         # 局部坐标：track 原点为 (0, track_y)
@@ -296,10 +404,8 @@ class Switch(Component):
         )
 
         padding = (sh - thumb) / 2
-        if self.checked:
-            thumb_x = sw - thumb - padding
-        else:
-            thumb_x = padding
+        # thumb 平移：绘制期按进度插值（0.2s ease-in-out），动画帧不重排
+        thumb_x = padding + (sw - thumb - padding * 2) * self._position.value
         thumb_y = track_y + padding
 
         thumb_rect = Rect(thumb_x, thumb_y, thumb, thumb)
@@ -309,6 +415,11 @@ class Switch(Component):
             border_color=None,
             radius=thumb / 2,
         )
+
+        # loading：拇指内复用 Spin（非自绘旋转几何）；位置已在 layout 阶段定位
+        if self._loading and self._loading_icon is not None:
+            self._loading_icon.color = theme.text_tertiary  # type: ignore[attr-defined]
+            self._loading_icon.paint(context)
 
         inner_text = self.checked_children if self.checked else self.un_checked_children
         if inner_text:
@@ -354,6 +465,17 @@ class Switch(Component):
             label_y = (self.height - th) / 2
             label_rect = Rect(label_x, label_y, self.width - sw - label_gap, th)
             context.draw_text(self.text, label_rect, font, text_color)
+
+    def on_unmount(self):
+        """卸载时停止状态过渡动画（loading 指示器由基类递归卸载并停表）。"""
+        dispose_motion_values(self)
+        super().on_unmount()
+
+    def find_component_at(self, x: float, y: float):
+        """开关整体命中（内嵌 loading 指示器不拦截点击，与无子组件时一致）。"""
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:

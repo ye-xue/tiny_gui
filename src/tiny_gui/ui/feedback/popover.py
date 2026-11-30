@@ -96,7 +96,7 @@ class _PopoverBubble(_AnchoredBubbleBase):
             )
         return (self.width, self.height)
 
-    def render(self, context: IGraphicsContext):
+    def _render_content(self, context: IGraphicsContext):
         self._popover._render_bubble(context, self.width, self.height, self._resolved_side)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -383,14 +383,29 @@ class Popover(SingleChildPropertyMixin, Component):
             self._request_bubble_update(layout=True)
 
     def _hide_popover(self):
-        if self.popover_visible:
-            self.popover_visible = False
-            root = self.get_root_window()
-            if root and self._overlay is not None:
-                root.overlay_host.release(self._overlay)
-            if self._on_open_change is not None:
-                self._on_open_change(False)
-            self._request_bubble_update()
+        """隐藏气泡：先播 zoom-big-fast 退场，收尾后再 release / 通知关闭。"""
+        if not self.popover_visible:
+            return
+        self.popover_visible = False
+        self._request_bubble_update()
+        self._animate_bubble_close()
+
+    def _animate_bubble_close(self):
+        bubble = self._overlay
+        root = self.get_root_window()
+        if bubble is not None and root is not None:
+            def _release() -> None:
+                root.overlay_host.release(bubble)
+                self._notify_open_change(False)
+
+            bubble.animate_close(_release)
+        else:
+            # 无窗口 / 气泡从未采用：无动画环境，直接落关闭回调
+            self._notify_open_change(False)
+
+    def _notify_open_change(self, is_open: bool):
+        if self._on_open_change is not None:
+            self._on_open_change(is_open)
 
     def on_unmount(self):
         """卸载时销毁浮层（release 后保留的隐藏层也随 owner 级联销毁）。"""

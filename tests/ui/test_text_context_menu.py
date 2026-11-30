@@ -48,6 +48,12 @@ class TestTextContextMenu:
         runner.click(int(px + 10), int(py + 10))
 
         assert copied == [1]
+        # 整体关闭先播退场：确定性推进动画帧后菜单才落不可见
+        for _ in range(20):
+            window.animation_manager._process_frame(1 / 60)
+            runner.pump_frame()
+            if not menu.visible:
+                break
         assert menu.visible is False
 
     def test_copy_disabled_without_selection(self, headless_runner):

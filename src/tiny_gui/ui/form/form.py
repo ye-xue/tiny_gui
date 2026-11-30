@@ -22,11 +22,14 @@ import inspect
 import re
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union, cast
 
+from ...core import Curve
+from ...core.animation import AnimationController
 from ...core.background import run_in_background
 from ...core.logger import logger
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
+from ..effects._base import _SingleChildEffectBase
 from ..enums import (
     ComponentSize,
     ContainerAlignment,
@@ -36,6 +39,7 @@ from ..enums import (
     ValidateStatus,
 )
 from ..layouts import Column, Container, Expanded, Row
+from ..motion import motion_curve, motion_duration
 from ._name_path import (
     NamePath,
     NormalizedNamePath,
@@ -322,6 +326,67 @@ def use_form() -> FormInstance:
     return FormInstance()
 
 
+class _HelpReveal(_SingleChildEffectBase):
+    """校验 help 的绘制期揭示包装器（透明度 + 自顶向下的高度裁剪）。
+
+    审计批次 2 的 Form 动效实现：``FormItem`` 校验反馈的出现 / 消失只改**绘制期
+    属性**（opacity / clip），help 文本的高度仍由布局正常测量 —— 状态变化时
+    一次性 ``request_layout()``，动画帧只 ``request_repaint()``（ADR 0008 v1：
+    页面 base 层内部不做逐帧布局动画，AGENTS §8.7）。
+
+    布局语义与 ``Opacity`` / ``ClipRect`` 一致：父约束原样下传，自身尺寸取子组件
+    布局结果（布局透明代理）。``progress`` 为绘制期进度 0→1：先按高度裁剪揭示，
+    同时透明度渐入；0 时完全不绘制、不参与命中。
+    """
+
+    _progress: float
+
+    def __init__(self, child: Optional[Component] = None, progress: float = 0.0, **kwargs):
+        super().__init__(child=child, **kwargs)
+        # progress setter 有相等性守卫（守卫先读字段），super 后、setter 前初始化
+        self._progress = 0.0
+        self.progress = progress
+
+    @property
+    def progress(self) -> float:
+        """揭示进度（0 = 完全收起，1 = 完全显示）。"""
+        return self._progress
+
+    @progress.setter
+    def progress(self, value: float):
+        clamped = max(0.0, min(1.0, float(value)))
+        if self._progress == clamped:
+            return
+        self._progress = clamped
+        self.request_repaint()
+
+    def render(self, ctx):
+        if self._child is None or self._progress <= 0.0:
+            return
+        ctx.save()
+        try:
+            if self._progress < 1.0:
+                ctx.set_opacity(self._progress)
+                ctx.save_clip()
+                try:
+                    ctx.clip_rect(0.0, 0.0, self.width, self.height * self._progress)
+                    self._child.paint(ctx)
+                finally:
+                    ctx.restore_clip()
+            else:
+                self._child.paint(ctx)
+        finally:
+            ctx.restore()
+
+    def find_component_at(self, x: float, y: float):
+        """命中与绘制同源：裁剪区（高度 × 进度）外不命中（AGENTS §18）。"""
+        if self._progress <= 0.0 or not self.contains_point(x, y):
+            return None
+        if y > self.height * self._progress:
+            return None
+        return super().find_component_at(x, y)
+
+
 class FormItem(Component):
     """表单项：label + 控件 + 校验反馈。
 
@@ -405,9 +470,22 @@ class FormItem(Component):
         self._required_mark = Text(text="*", color="error")  # type: ignore[arg-type]
         self._required_mark.visible = False
         self._help_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)  # type: ignore[arg-type]
-        self._help_text.visible = False
+        # help 显隐由 _HelpReveal 包装器控制（opacity + 高度裁剪）；文本自身常显，
+        # 避免直接切 visible 造成逐状态布局跳变
+        self._help_text.visible = True
+        self._help_reveal = _HelpReveal(child=self._help_text)
+        self._help_reveal.visible = False
         self._extra_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)  # type: ignore[arg-type]
         self._extra_text.visible = False
+
+        # 校验 help 出现 / 消失：绘制期 opacity + clip 揭示（0→1）。高度参与布局，
+        # 但只在状态变化时 request_layout 一次；动画帧只 request_repaint（ADR 0008）。
+        self._help_progress = 0.0
+        self._help_target_visible = False
+        self._help_layout_stale = False
+        self._help_curve: Optional[Curve] = None
+        self._help_ctrl = AnimationController(0.0, on_end=self._on_help_anim_end)
+        self._help_ctrl.add_listener(self._on_help_anim_frame)
 
         initial_name: Optional[Union[str, NormalizedNamePath]] = (
             None
@@ -736,9 +814,16 @@ class FormItem(Component):
         self.request_layout()
 
     def _refresh_feedback(self) -> None:
+        """同步 help 文本 / 颜色 / 显隐（显隐走绘制期动画，布局一次）。"""
         status = self._effective_status()
         message = self._help if self._help is not None else self._rule_error
-        self._help_text.text = message or ""
+        want_visible = bool(message)
+        if not want_visible and (self._help_target_visible or self._help_ctrl.is_animation_active()):
+            # 退场动画期间保留最后文本用于绘制；收尾回调里再清空并折叠布局
+            if self._help_target_visible:
+                self._help_target_visible = False
+                self._start_help_transition()
+            return
         if message:
             if status == ValidateStatus.ERROR:
                 color = "error"
@@ -749,8 +834,93 @@ class FormItem(Component):
             else:
                 color = "secondary"
             self._help_text.color = color
-        self._help_text.visible = bool(message)
+        text_changed = self._help_text.text != (message or "")
+        if text_changed:
+            self._help_text.text = message or ""
+            if not self._help_target_visible:
+                # 退场动画中文本变化：布局未刷新，进场前补一次状态布局
+                self._help_layout_stale = True
+        if want_visible != self._help_target_visible:
+            self._help_target_visible = want_visible
+            self._start_help_transition()
+
+    # ==================== help 出现 / 消失动效 ====================
+
+    def _help_animation_manager(self):
+        window = self.get_root_window()
+        return getattr(window, "animation_manager", None) if window is not None else None
+
+    def _start_help_transition(self) -> None:
+        """启动 help 揭示 / 收起动画（只改进度，不触发布局）。
+
+        降级路径（无 ``animation_manager`` / 动效关闭 / 时长 0）直接落终值：
+        进场一次布局显示、退场一次布局折叠，均不注册动画。
+        """
+        target_visible = self._help_target_visible
+        if target_visible and not self._help_reveal.visible:
+            # 一次性布局：help 高度参与布局（后续动画帧只改绘制期裁剪/透明度）
+            self._help_reveal.visible = True
+            self.request_layout()
+        elif target_visible and self._help_layout_stale:
+            # 退场途中文本变化导致布局陈旧：进场（状态变化）时补一次布局
+            self._help_layout_stale = False
+            self.request_layout()
+        duration = motion_duration("base")
+        manager = self._help_animation_manager()
+        if duration <= 0.0 or manager is None:
+            self._snap_help(target_visible)
+            return
+        self._help_curve = motion_curve("default")
+        self._help_ctrl.duration = duration
+        if target_visible:
+            if self._help_progress >= 1.0 and not self._help_ctrl.is_animation_active():
+                return
+            self._help_ctrl.forward()
+        else:
+            if self._help_progress <= 0.0 and not self._help_ctrl.is_animation_active():
+                self._finish_help_hidden()
+                return
+            self._help_ctrl.reverse()
+        manager.register(self._help_ctrl)
+
+    def _snap_help(self, visible: bool) -> None:
+        """动效关闭 / 无窗口：直接落终值（并触发现有完成语义）。"""
+        self._help_ctrl.stop()
+        manager = self._help_animation_manager()
+        if manager is not None:
+            manager.unregister(self._help_ctrl)
+        if visible:
+            self._help_progress = 1.0
+            self._help_reveal.progress = 1.0
+            return
+        self._help_progress = 0.0
+        self._help_reveal.progress = 0.0
+        self._finish_help_hidden()
+
+    def _finish_help_hidden(self) -> None:
+        """收起收尾：隐藏包装器、清空文本、一次性折叠布局。"""
+        self._help_layout_stale = False
+        if not self._help_reveal.visible:
+            return
+        self._help_reveal.visible = False
+        self._help_text.text = ""
         self.request_layout()
+        self.request_repaint()
+
+    def _on_help_anim_frame(self) -> None:
+        """动画帧：只更新绘制期进度并请求重绘（绝不 request_layout）。"""
+        curve = self._help_curve
+        linear = self._help_ctrl.value
+        progress = curve.transform(linear) if curve is not None else linear
+        self._help_progress = max(0.0, min(1.0, progress))
+        self._help_reveal.progress = self._help_progress
+        self.request_repaint()
+
+    def _on_help_anim_end(self) -> None:
+        """动画自然收尾（含 ``complete_immediately``）：收起后折叠一次布局。"""
+        if self._help_target_visible:
+            return
+        self._finish_help_hidden()
 
     # ==================== 布局结构 ====================
 
@@ -782,7 +952,7 @@ class FormItem(Component):
         label_row.visible = self._label is not None
 
         self._body = Column(
-            children=[child for child in (self._control, self._help_text, self._extra_text) if child is not None],
+            children=[child for child in (self._control, self._help_reveal, self._extra_text) if child is not None],
             spacing=theme_manager.current_theme.spacing_xxs,
             cross_axis_align=CrossAxisAlignment.STRETCH,
             main_axis_size=MainAxisSize.MIN,
@@ -817,7 +987,7 @@ class FormItem(Component):
             self.request_layout()
             return
         old_root = self._root
-        for piece in (self._control, self._help_text, self._extra_text, self._label_text, self._required_mark):
+        for piece in (self._control, self._help_reveal, self._extra_text, self._label_text, self._required_mark):
             if piece is not None and piece.parent is not None:
                 piece.parent.detach_child(piece)
         self._root = self._build_root()
@@ -849,6 +1019,11 @@ class FormItem(Component):
 
     def on_unmount(self) -> None:
         theme_manager.remove_listener(self._on_theme_changed)
+        self._help_ctrl.stop()
+        self._help_ctrl.remove_listener(self._on_help_anim_frame)
+        manager = self._help_animation_manager()
+        if manager is not None:
+            manager.unregister(self._help_ctrl)
         self._unbind_control_change()
         if self._form is not None:
             self._form._unregister_item(self)  # noqa: SLF001

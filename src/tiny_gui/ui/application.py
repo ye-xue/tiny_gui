@@ -25,6 +25,7 @@ from ..core.app_context import (
 )
 from ..core.logger import logger
 from ..platform.system import TrayMenuItem
+from .motion import refresh_system_motion_preference
 
 if TYPE_CHECKING:
     from .window import Window
@@ -222,6 +223,9 @@ class App:
 
         message_loop = self._ensure_message_loop()
         self._event_loop.set_platform_message_loop(message_loop)
+        # 系统「减少动态效果」偏好（prefers-reduced-motion 等价）：真实应用启动时
+        # 读取一次并缓存，作为 ui/motion.py 的默认档位来源（显式策略优先）。
+        refresh_system_motion_preference()
         self._running = True
         self._quit_requested = False
         try:

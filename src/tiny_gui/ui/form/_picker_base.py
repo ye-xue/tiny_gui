@@ -15,7 +15,7 @@ from datetime import time as dt_time
 from typing import Callable, Optional, Sequence, Tuple, Union
 
 from ...core import Rect
-from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
+from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -26,6 +26,8 @@ from ..display.icon import Icon
 from ..display.icons import ClockCircle
 from ..enums import ComponentSize, ValidateStatus
 from ..layouts import Container
+from ..motion import motion_duration, resolve_curve
+from ..overlay._motion import VISIBLE_POSE, OverlayPose
 from ..overlay.anchored_panel import AnchoredPanel
 from ._format import format_to_strftime, parse_with_format
 from ._trigger import ThemeListenerMixin
@@ -37,10 +39,21 @@ class _PickerOverlay(AnchoredPanel):
 
     面板尺寸由内容 + 约束决定（不再读取 root 尺寸手工定位）；
     翻转 / 夹取 / resize 跟随由 ``OverlayPlacement`` 统一解析。
-    显隐由浮层自身的 0.2s 透明度动画驱动，淡出结束后才从宿主 release。
+    显隐动画 = 透明度 + antd slide 位移段（``translateY(8→0)`` + 缩放 ``0.98→1``，
+    0.2s；入场 ``easeOutCirc`` / 退场 ``easeInOutCirc``），**退场结束才从宿主
+    release**。pose 只作用于绘制期，命中由 ``AnchoredPanel`` 的逆变换同步
+    （AGENTS §18）；生命周期仍由本类手工管理，不迁移到 ``OverlayMotion``。
     """
 
+    #: 兼容常量：实际时长在动画启动期由 ``motion_duration("base")`` 动态读取
     FADE_DURATION = 0.2
+    #: slide 位移段起点（逻辑像素；antd slide-up 语义）
+    SLIDE_DISTANCE = 8.0
+    #: 缩放段起点（antd picker slide-up 的 scaleY 压缩量级）
+    MIN_SCALE = 0.98
+    #: 入场 / 退场曲线（antd zoom / slide：enter easeOutCirc / leave easeInOutCirc）
+    ENTER_CURVE_NAME = "ease_out_circ"
+    LEAVE_CURVE_NAME = "ease_in_out_circ"
 
     def __init__(self, picker: "_BasePicker"):
         super().__init__(
@@ -55,10 +68,10 @@ class _PickerOverlay(AnchoredPanel):
         self._close_done: Optional[Callable[[], None]] = None
 
         self._anim_ctrl = AnimationController(duration=self.FADE_DURATION)
-        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
+        self._anim_curved = CurvedAnimation(self._anim_ctrl, Curves.ease_out_circ)
         self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
-        # 初始置为已完成（进度 1），避免首帧误触发动画
-        self._anim_ctrl._elapsed = self._anim_ctrl._duration
+        # 初始进度 0（闭合态）：首次 open_panel 从 0 播放入场，不误用已完成态
+        self._anim_ctrl._elapsed = 0.0
         self._anim_ctrl._notify_listeners()
         self._anim_ctrl.add_listener(self._on_anim_changed)
 
@@ -82,7 +95,7 @@ class _PickerOverlay(AnchoredPanel):
         super().close()
 
     def animate_close(self, on_done: Callable[[], None]) -> None:
-        """淡出收起到进度 0 后回调（回调内通常调用 ``close()`` 出层）。"""
+        """淡出 + slide 收起到进度 0 后回调（回调内通常调用 ``close()`` 出层）。"""
         if self._close_done is not None:
             # 关闭途中再次关闭：保留首个完成回调即可（幂等）
             return
@@ -91,27 +104,49 @@ class _PickerOverlay(AnchoredPanel):
         if self._anim_tween.value <= 0.0:
             self._finish_close()
             return
+        duration = motion_duration("base")
         am = self._animation_manager()
-        if am is None:
-            self._anim_ctrl.reset()
-            self._anim_ctrl._completed = True
-            self._anim_ctrl._notify_listeners()
+        if duration <= 0.0 or am is None:
+            # 降级路径：动效关闭 / 无窗口 → 直接落退场终值并触发现成完成回调
+            self._snap_pose(0.0)
             return
+        self._set_curve(self.LEAVE_CURVE_NAME)
+        self._anim_ctrl.duration = duration
         self._anim_ctrl.reverse()
         am.register(self._anim_ctrl)
 
     def _animate_open(self) -> None:
         self._closing = False
         self._close_done = None
+        duration = motion_duration("base")
         am = self._animation_manager()
-        self._anim_ctrl.reset()
-        if am is None:
-            self._anim_ctrl._elapsed = self._anim_ctrl._duration
-            self._anim_ctrl._completed = True
-            self._anim_ctrl._notify_listeners()
+        if duration <= 0.0 or am is None:
+            # 降级路径：动效关闭 / 无窗口 → 直接落显示终值
+            self._snap_pose(1.0)
             return
+        self._set_curve(self.ENTER_CURVE_NAME)
+        self._anim_ctrl.duration = duration
+        # forward() 从当前进度续播：关闭途中重新打开不跳回起点（可中断反向）
         self._anim_ctrl.forward()
         am.register(self._anim_ctrl)
+
+    def _set_curve(self, name: str) -> None:
+        """启动期切换入场 / 退场曲线（同一 controller，曲线规格经 motion 层解析）。"""
+        self._anim_curved._curve = resolve_curve(name)
+
+    def _snap_pose(self, progress: float) -> None:
+        """降级路径：直接落 pose 终值并通知 listener（触发现成完成回调）。"""
+        self._anim_ctrl.stop()
+        manager = self._animation_manager()
+        if manager is not None:
+            manager.unregister(self._anim_ctrl)
+        target = max(0.0, min(1.0, float(progress)))
+        self._anim_ctrl._direction = 1
+        self._anim_ctrl._duration = 1.0
+        self._anim_ctrl._elapsed = target
+        self._anim_ctrl._active = False
+        self._anim_ctrl._completed = True
+        self._anim_ctrl._notify_listeners()
 
     def _animation_manager(self):
         window = self.get_root_window()
@@ -160,15 +195,36 @@ class _PickerOverlay(AnchoredPanel):
         panel.set_bounds_internal(0, 0, self.width, self.height)
         return (self.width, self.height)
 
+    @property
+    def _pose(self) -> OverlayPose:
+        """当前绘制期 pose：fade + translateY(8→0) + scale(0.98→1)。
+
+        进度 1 时返回静止 pose（零变换）；pose 只影响绘制，命中由
+        ``AnchoredPanel.find_component_at`` 逆变换同步，``paint_bounds`` 亦由
+        基类按 pose 保守外扩（AGENTS §18）。
+        """
+        tween = getattr(self, "_anim_tween", None)
+        if tween is None:
+            return VISIBLE_POSE
+        progress = max(0.0, min(1.0, float(tween.value)))
+        if progress >= 1.0:
+            return VISIBLE_POSE
+        return OverlayPose(
+            opacity=progress,
+            scale=self.MIN_SCALE + (1.0 - self.MIN_SCALE) * progress,
+            dy=(1.0 - progress) * self.SLIDE_DISTANCE,
+        )
+
     def render(self, context: IGraphicsContext):
+        # 透明度为 0 的收尾帧不绘制（避免整条静默路径仍走 pose 变换 + 阴影）
+        if float(self._anim_tween.value) <= 0.0:
+            return
+        super().render(context)
+
+    def _render_content(self, context: IGraphicsContext):
         panel = self._picker._panel
         if panel is None:
             return
-        opacity = self._anim_tween.value
-        if opacity <= 0.0:
-            return
-        if opacity < 1.0:
-            context.set_opacity(opacity)
         t = theme_manager.current_theme
         context.draw_shadow(
             Rect(0, 0, self.width, self.height),

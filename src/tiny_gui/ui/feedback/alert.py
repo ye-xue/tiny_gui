@@ -14,6 +14,7 @@ from ..display import Text
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import AlertType
 from ..layouts import Column, Container, Expanded, Row, SizedBox
+from ..overlay._motion import OverlayMotion, OverlayPose
 
 # Alert 只支持 success / warning / error / info 四种语义；
 # PRIMARY 与 DEFAULT 一样回退 info（保持历史行为）。
@@ -242,6 +243,15 @@ class Alert(Component):
         # 手写 property 的存储字段必须先于首次赋值初始化（setter 相等守卫会读取）
         self._center = False
         self._color = None
+        # 动效（批次 3，绘制期）：关闭离场 fade；settled 后再 visible=False
+        # （可配合的外部离场容器在本仓尚不存在 → 只做绘制期收场，隐藏时一次性布局）。
+        self._close_motion = OverlayMotion(
+            self,
+            hidden=OverlayPose(opacity=0.0),
+            duration="base",
+            on_settled=self._on_close_settled,
+            initial_open=True,
+        )
 
         # property 参数走 setter（descriptor 无重建副作用，可安全在 _rebuild 前赋值）
         self.color = color
@@ -270,7 +280,20 @@ class Alert(Component):
             self._on_close(event)
         if event is not None and event.is_handled:
             return
-        self.visible = False
+        self._start_close_fade()
+
+    # ==================== 动效：关闭离场（绘制期） ====================
+
+    def _start_close_fade(self) -> None:
+        """启动关闭淡出；动效关闭 / 无窗口时经 settled 同步落终值。"""
+        if not self._visible and not self._close_motion.is_animating:
+            return
+        self._close_motion.set_open(False)
+
+    def _on_close_settled(self, is_open: bool) -> None:
+        """离场收尾（``on_settled``）：淡出完成后再隐藏（一次性布局）。"""
+        if not is_open:
+            self.visible = False
 
     def _rebuild(self):
         colors = self._get_colors()
@@ -362,6 +385,7 @@ class Alert(Component):
 
     def on_unmount(self):
         theme_manager.remove_listener(self._on_theme_changed)
+        self._close_motion.dispose()
         super().on_unmount()
 
     def _on_theme_changed(self, theme_name: str):
@@ -383,7 +407,18 @@ class Alert(Component):
     def render(self, context):
         if not self._root:
             return
-        self._root.paint(context)
+        # 关闭离场 fade（绘制期）：用户重新显示时把离场进度复位到完全可见
+        motion = self._close_motion
+        if self._visible and not motion.is_animating and motion.progress < 1.0:
+            motion.snap(True)
+        opacity = max(0.0, min(1.0, motion.pose.opacity))
+        if opacity < 1.0:
+            context.save()
+            context.set_opacity(opacity)
+            self._root.paint(context)
+            context.restore()
+        else:
+            self._root.paint(context)
 
     def find_component_at(self, x, y):
         if not self.visible or not self._root or not self.contains_point(x, y):

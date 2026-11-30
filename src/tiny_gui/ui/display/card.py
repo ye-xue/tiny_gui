@@ -15,6 +15,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CardVariant
 from ..layouts import Column, Container
+from ..motion import MotionValue, lerp_color
 from .divider import Divider
 from .text import Text
 
@@ -66,6 +67,8 @@ class Card(Component):
     _padding: Optional[int]
     _title_padding: Optional[int]
     _child: Optional[Component]
+    # hoverable 阴影 / 边框 0.2s 颜色过渡进度（绘制期，仅 request_repaint）
+    _hover_motion: MotionValue
 
     @property
     def child(self) -> Optional[Component]:
@@ -271,6 +274,11 @@ class Card(Component):
         """
         super().__init__(**kwargs)
 
+        # hoverable 阴影 / 边框颜色过渡（antd Card `box-shadow / border-color .2s`）：
+        # 进度只改绘制期属性，逐帧 request_repaint，绝不触发布局。
+        # 降级（未挂载 / 无 animation_manager / 动效关闭）由 MotionValue 直接落终值。
+        self._hover_motion = MotionValue(self, initial=0.0, duration="base", curve="default")
+
         # 例外：title/subtitle/padding/header_padding/border_radius 的 setter
         # 均触发 _rebuild() → _build()，而 _build 依赖所有字段已初始化。
         # init 阶段直接赋私有字段，末尾统一调用一次 _build()，避免重复重建及字段未初始化报错。
@@ -309,6 +317,8 @@ class Card(Component):
 
     def on_unmount(self):
         theme_manager.remove_listener(self._on_theme_changed)
+        # 停表并注销 controller（保留 MotionValue 实例以便再次挂载复用，与 Tag 一致）
+        self._hover_motion.snap_to(self._hover_motion.target)
         super().on_unmount()
 
     def _build(self):
@@ -449,16 +459,27 @@ class Card(Component):
         offset = float(getattr(theme_manager.current_theme, "shadow_medium_offset_y", 0.0))
         return (0.0, 0.0, self.width, self.height + max(0.0, offset))
 
+    def _sync_hover_motion(self) -> None:
+        """把 hoverable / loading / hovered 状态同步为过渡目标（render 首行调用）。"""
+        target = 1.0 if (self.hoverable and self._hovered and not self._loading) else 0.0
+        self._hover_motion.set_target(target)
+
     def render(self, context: IGraphicsContext):
         if not self._root:
             return
 
-        hover_shadow = self.hoverable and self._hovered and not self._loading
-        if hover_shadow:
+        self._sync_hover_motion()
+        # antd Card hoverable：box-shadow / border-color 0.2s 过渡（绘制期插值）
+        hover_progress = max(0.0, min(1.0, self._hover_motion.value))
+        if hover_progress > 0.0:
             theme = theme_manager.current_theme
-            # hover 阴影使用主题 shadow_medium token（antd boxShadowCardHover 语义）
-            shadow_color = theme.shadow_medium_color
-            shadow_rect = Rect(0, theme.shadow_medium_offset_y, self.width, self.height)
+            # hover 阴影使用主题 shadow_medium token（antd boxShadowCardHover 语义）；
+            # 过渡期按进度插值透明度与下移偏移，避免阴影突现。
+            shadow_color = theme.shadow_medium_color.with_alpha(
+                int(theme.shadow_medium_color.a * hover_progress)
+            )
+            shadow_offset_y = float(getattr(theme, "shadow_medium_offset_y", 0.0)) * hover_progress
+            shadow_rect = Rect(0, shadow_offset_y, self.width, self.height)
             context.draw_rectangle(
                 shadow_rect,
                 fill_color=shadow_color,
@@ -468,11 +489,16 @@ class Card(Component):
 
         self._root.paint(context)
 
-        if hover_shadow and self._variant is CardVariant.OUTLINED:
+        if hover_progress > 0.0 and self._variant is CardVariant.OUTLINED:
+            theme = theme_manager.current_theme
             context.draw_rectangle(
                 Rect(0, 0, self.width, self.height),
                 fill_color=None,
-                border_color=surface_colors(theme_manager.current_theme).border_hover,
+                border_color=lerp_color(
+                    theme.border_secondary,
+                    surface_colors(theme).border_hover,
+                    hover_progress,
+                ),
                 border_width=1,
                 radius=self.effective_border_radius,
             )

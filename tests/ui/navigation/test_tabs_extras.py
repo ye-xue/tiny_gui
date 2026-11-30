@@ -94,7 +94,7 @@ class TestTabsClosable:
     def test_close_icon_color_no_backdrop(self):
         """关闭图标默认 colorTextDescription，悬停 colorText，且无底色圆。"""
         tabs = Tabs(items=[TabItem("a", "标签一", children=Text("x"), closable=True)])
-        _, runner = _mount(tabs)
+        win, runner = _mount(tabs)
         try:
             theme = theme_manager.current_theme
             title = tabs._tab_titles[0]
@@ -113,6 +113,9 @@ class TestTabsClosable:
 
             title._close_hovered = True
             title.request_repaint()
+            runner.pump_frame()  # render 同步目标并启动 0.3s 颜色过渡
+            for _ in range(30):
+                win.animation_manager._process_frame(1 / 60)
             lines = close_lines()
             assert len(lines) == 2
             assert all(c["color"] == theme.text for c in lines)

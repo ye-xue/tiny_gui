@@ -14,7 +14,13 @@ from ..core import BoxConstraints, Component
 from ..enums import NotificationPosition, NotificationType
 from ..overlay.component import OverlayComponent
 from ._items import NotificationItem
-from ._notice_motion import NoticeMotion, NoticePose
+from ._notice_motion import (
+    STACK_VISIBLE_COUNT,
+    NoticeListHeight,
+    NoticeMotion,
+    NoticePose,
+    stack_fold_pose,
+)
 from ._shadow import paint_elevated_shadow
 from ._type_style import icon_for_type
 
@@ -96,8 +102,9 @@ class Notification(OverlayComponent):
         self._paint_box = (0.0, 0.0, 0.0, 0.0)
         self._previous_paint_box = self._paint_box
         self._geometry_signature: Optional[tuple] = None
-        self._height_target: Optional[float] = None
-        self._height_timer: Optional[int] = None
+        # 列表容器高度过渡（v6 shared-list：条目减少时 height 过渡；只在状态变化点
+        # 布局一次，动画帧只更新绘制期高度 / 命中组框并请求重绘）。
+        self._height = NoticeListHeight(self)
 
         self.offset = offset
         self.item_gap = item_gap
@@ -137,15 +144,20 @@ class Notification(OverlayComponent):
     def _right(self) -> bool:
         return self.placement in (NotificationPosition.TOP_RIGHT, NotificationPosition.BOTTOM_RIGHT)
 
-    def _slide_offset(self) -> Tuple[float, float]:
-        """进场起点相对目标位置的位移（角落水平滑入，top/bottom 垂直滑入）。"""
+    def _slide_offset(self, width: float, height: float) -> Tuple[float, float]:
+        """进场起点相对目标位置的位移（按卡片尺寸，对齐 antd v5 ``translate3d(±100%)``）。
+
+        v6 共享列表的 ``notificationMotionOffset = 64`` 只保留给 Message 的固定
+        位移（见 ``_notice_motion.NOTICE_MOTION_OFFSET``）；Notification 从边缘
+        整体滑入：左右位置按卡片宽度、上下位置按卡片高度位移。
+        """
         if self._left:
-            return (-NoticeMotion.DISTANCE, 0.0)
+            return (-width, 0.0)
         if self._right:
-            return (NoticeMotion.DISTANCE, 0.0)
+            return (width, 0.0)
         if self._top:
-            return (0.0, -NoticeMotion.DISTANCE)
-        return (0.0, NoticeMotion.DISTANCE)
+            return (0.0, -height)
+        return (0.0, height)
 
     def _active_items(self) -> List[NotificationItem]:
         return [item for item in reversed(self._items) if not item.closing and item.visible]
@@ -187,7 +199,13 @@ class Notification(OverlayComponent):
             # 首帧前关闭：不可见条目也遵循相同完成时序；未挂载则直接完成。
             item.motion = NoticeMotion(self, NoticePose(0, 0, opacity=0))
         pose = item.motion.value
-        dx, dy = self._slide_offset()
+        geometry = self._layouts.get(item)
+        if geometry is not None:
+            width, height = geometry.width, geometry.height
+        else:
+            width = self.width if self.width > 0 else float(notification_metrics()["width"])
+            height = self._get_item_height(item)
+        dx, dy = self._slide_offset(width, height)
         item.motion.move_to(
             pose._replace(x=pose.x + dx, y=pose.y + dy, opacity=0),
             on_complete=lambda: self._finish_close(item),
@@ -281,33 +299,13 @@ class Notification(OverlayComponent):
             height = sum(self._get_item_height(item) for item in active) + (len(active) - 1) * self.effective_item_gap
         return notification_metrics()["width"], height
 
-    def _cancel_height_timer(self):
-        if self._height_timer is not None:
-            window = self.get_root_window()
-            if window is not None:
-                window.timer_manager.kill_timer(self._height_timer)
-            self._height_timer = None
-
     def _update_group_height(self, height: float) -> float:
-        """占位增长立即生效；缩短延迟一个过渡时长后直接落值（仅影响命中区）。
+        """列表容器高度过渡（v6 ``height calc(motionDurationSlow*2) easeInOut``）。
 
-        占位不参与绘制，因此不做逐帧高度动画：延迟收缩只是为了悬停防抖，
-        到点直接切换到目标高度，避免无视觉变化的帧重绘与动画注册。
+        增长立即生效；收缩在状态变化点启动绘制期过渡（延迟 ``motionDurationMid``，
+        动画帧只更新命中组框 / 绘制边界并请求重绘，绝不逐帧布局）。
         """
-        if self._height_target != height:
-            self._cancel_height_timer()
-            self._height_target = height
-            window = self.get_root_window() if self._is_mounted else None
-            if height >= self._group_height or window is None:
-                self._group_height = height
-            else:
-                def shrink():
-                    if self._height_target == height:
-                        self._height_timer = None
-                        self._group_height = height
-
-                self._height_timer = window.timer_manager.set_timer(shrink, int(NoticeMotion.DURATION * 1000))
-        return self._group_height
+        return self._height.sync(height)
 
     @staticmethod
     def _geometry(pose: NoticePose, width: float, height: float, top: bool) -> _CardGeometry:
@@ -363,6 +361,10 @@ class Notification(OverlayComponent):
         self._edge = margin if self._top else constraints.max_height - margin
         self._origin_y = margin if self._top else max(margin, self._edge - self.height)
         self._group_height = self._update_group_height(pref_h)
+        if not self._items:
+            # 无可见条目可揭示：直接收起，避免卸载前的空转高度过渡帧。
+            self._height.snap(0.0)
+            self._group_height = 0.0
         self._retarget()
         self._sync_geometry()
         return self.width, self.height
@@ -372,17 +374,20 @@ class Notification(OverlayComponent):
         collapsed = self._collapsed(active)
         latest_height = self._get_item_height(active[0]) if active else 0.0
         distance = 0.0
+        visible_count = min(STACK_VISIBLE_COUNT, self.stack_threshold)
         targets = {}
         for index, item in enumerate(active):
             height = self._get_item_height(item)
             gap = theme_manager.current_theme.spacing_xs
             offset = latest_height + index * gap - height if collapsed else distance
             y = self._edge + offset if self._top else self._edge - offset - height
+            fold = stack_fold_pose(index, collapsed=collapsed, visible_count=visible_count)
             targets[item] = NoticePose(
-                self._origin_x, y,
-                opacity=0.0 if collapsed and index >= min(3, self.stack_threshold) else 1.0,
-                scale=1 - min(index, 2) * 0.06 if collapsed else 1.0,
-                clip=0.5 if collapsed and index > 0 else 0.0,
+                self._origin_x,
+                y,
+                opacity=fold.opacity,
+                scale=fold.scale,
+                clip=fold.clip,
             )
             distance += height + self.effective_item_gap
         for item in list(self._items):
@@ -390,7 +395,7 @@ class Notification(OverlayComponent):
             if not item.visible or target is None:
                 continue
             if item.motion is None:
-                dx, dy = self._slide_offset()
+                dx, dy = self._slide_offset(self.width, self._get_item_height(item))
                 item.motion = NoticeMotion(
                     self,
                     target._replace(x=target.x + dx, y=target.y + dy, opacity=0, scale=1, clip=0),
@@ -427,6 +432,8 @@ class Notification(OverlayComponent):
         同一次鼠标事件内窗口命中 / 悬停判断 / 关闭按钮命中会连续查询几何，
         motion 未推进时直接复用快照，避免重复 O(N) 分配。
         """
+        # 高度过渡动画帧不触发布局：绘制 / 命中几何在此读取绘制期高度。
+        self._group_height = self._height.value
         signature = self._geometry_signature_value()
         if signature == self._geometry_signature:
             return
@@ -544,8 +551,7 @@ class Notification(OverlayComponent):
         return self.find_component_at(window_mouse_x - abs_x, window_mouse_y - abs_y) is self
 
     def on_unmount(self):
-        self._cancel_height_timer()
-        self._height_target = None
+        self._height.dispose()
         items = self.items
         self._items.clear()
         for item in items:

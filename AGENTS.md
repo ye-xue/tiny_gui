@@ -175,6 +175,8 @@ UI 更新必须在主线程（`set_scheduler()`）。**严禁定时任务借用�
 
 **禁止**：`time.time()` / `time.monotonic()` 手工插值；`set_interval(cb, 16)` 当帧循环；`threading.Timer` / 自建线程做 UI 定时；自建 easing / lerp（用 `Curves` / `Tween` / `ColorTween`）。`time.*` 仅允许用于性能统计与平台输入时序守卫（如 IME）。
 
+**动效策略与令牌统一走 `ui/motion.py`**（`should_animate()` / `motion_duration()` / `motion_curve()` / `MotionValue`），浮层显隐动效统一用 `ui/overlay/_motion.py` 的 `OverlayMotion`；禁止逐组件自建动效开关或在构造器快照时长。
+
 > 六类能力的模块 / 接入方式对照表见 [GUIDE_animation.md](docs/GUIDE_animation.md) §7。
 
 #### 8.5 直接 Animatable 的逐帧失效义务

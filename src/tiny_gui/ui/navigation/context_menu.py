@@ -58,6 +58,7 @@ class ContextMenu(MenuPanel):
         self._on_close = on_close
         self._take_focus = take_focus
         self._closed = False
+        self._closing_menu = False
         self._input_target: Optional[Component] = None
         self._previous_focus: Optional[Component] = None
         self._overlay: Optional[MenuPanelController] = None
@@ -198,7 +199,7 @@ class ContextMenu(MenuPanel):
         self._close_popup()
 
     def menu_outside_press(self, x: float, y: float) -> None:
-        self.hide()
+        self._close_popup()
 
     def menu_point_in_trigger(self, x: float, y: float) -> bool:
         return False
@@ -262,19 +263,43 @@ class ContextMenu(MenuPanel):
         return path
 
     def _close_popup(self) -> None:
+        """关闭整个菜单（浮层宿主外点 / Esc / 选中项 / 滚轮 / 焦点丢失共用）。
+
+        与 Menu 的弹层关闭一致：先逐面板播放退场（含根面板自身），全部收尾后
+        才真正 ``hide()``（逻辑不可见 + 关闭回调）。关闭动作立即释放键盘接管与
+        焦点，避免退场动画的 0.1s 内出现「可见但键盘失效」的中间态。
+        """
+        if self._closing_menu or not self.visible:
+            return
+        self._closing_menu = True
+        self._release_close_input()
         controller = self._overlay
-        if controller is not None:
-            controller.close_all()
-        self.hide()
+        if controller is not None and controller.panels:
+            controller.close_all(animate=True, on_closed=self._finish_menu_close)
+        else:
+            self._finish_menu_close()
+
+    def _finish_menu_close(self) -> None:
+        """退场动画全部收尾：落逻辑可见性并触发 ``_on_hide`` 清理 / 回调。"""
+        self._closing_menu = False
+        if self.visible:
+            super().hide()
+
+    def _release_close_input(self) -> None:
+        """关闭动作开始即释放窗口级键盘接管与焦点（幂等）。"""
+        self._unregister_global_wheel()
+        self._restore_focus()
+        if self.get_root_window() is not None:
+            self.set_cursor(CursorType.ARROW)
 
     def _handle_context_menu(self, event) -> None:
         # 菜单内再次右键：关闭并吞掉，不再向声明处冒泡重新打开
-        self.hide()
+        self._close_popup()
         event.stop_propagation()
 
     def _handle_focus_out(self, event) -> None:
         # Tab / 程序化焦点转移：菜单失去焦点即关闭，避免“可见但键盘失效”的僵尸菜单
-        self.hide()
+        self._close_popup()
 
     # ==================== 键盘导航 ====================
 
@@ -289,7 +314,8 @@ class ContextMenu(MenuPanel):
         self._unregister_global_wheel()
         self._restore_focus()
         if self._overlay is not None:
-            self._overlay.close_all()
+            # 卸载路径：立即出层（不播退场，避免动画回调落在已销毁组件上）
+            self._overlay.close_all(animate=False)
         super().on_unmount()
 
     def _global_input_target(self) -> Optional[Component]:
@@ -318,7 +344,7 @@ class ContextMenu(MenuPanel):
         self._input_target = None
 
     def _handle_global_wheel(self, event) -> None:
-        if not self.visible:
+        if not self.visible or self._closing_menu:
             return
         self._close_popup()
         event.stop_propagation()
@@ -349,6 +375,7 @@ class ContextMenu(MenuPanel):
     def _on_show(self):
         super()._on_show()
         self._closed = False
+        self._closing_menu = False
         if self._overlay is not None and not self._overlay.panels:
             self._overlay.attach_root_panel(self)
         self._register_global_wheel()
@@ -359,11 +386,12 @@ class ContextMenu(MenuPanel):
         if self._closed:
             return
         self._closed = True
+        self._closing_menu = False
+        # 兜底：未经 _close_popup 的直接 hide()（服务 close / release）立即清理面板，
+        # 不播退场（浮层条目已出栈时也没有可绘制目标）。
         if self._overlay is not None:
-            self._overlay.close_all()
-        self._unregister_global_wheel()
-        self._restore_focus()
-        self.set_cursor(CursorType.ARROW)
+            self._overlay.close_all(animate=False)
+        self._release_close_input()
         callback = self._on_close
         if callback is not None:
             callback()

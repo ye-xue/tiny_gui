@@ -25,6 +25,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
+from ..motion import should_animate
 
 
 class _LoadingBase(Component, Animatable):
@@ -159,6 +160,10 @@ class _LoadingBase(Component, Animatable):
 
     def _start_animation(self):
         if self._animation_active:
+            return
+        if not should_animate():
+            # 动效关闭（reduced / off，审计 §9.2）：loading 显示**静态指示器**，
+            # 不注册帧循环（零渲染帧 / 省电）；恢复 full 不自动补播。
             return
         window = self.get_root_window()
         animation_manager = getattr(window, "animation_manager", None)

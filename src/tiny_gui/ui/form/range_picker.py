@@ -68,7 +68,7 @@ class _RangeOverlay(AnchoredPanel):
         panel.set_bounds_internal(0, 0, self.width, self.height)
         return (self.width, self.height)
 
-    def render(self, context: IGraphicsContext):
+    def _render_content(self, context: IGraphicsContext):
         if self.panel is not None:
             t = theme_manager.current_theme
             context.draw_shadow(

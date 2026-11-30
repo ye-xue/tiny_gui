@@ -354,6 +354,15 @@ def get_system() -> "ISystem":
     return _system_instance
 
 
+def try_get_system() -> Optional["ISystem"]:
+    """返回已初始化的全局 system 单例；未初始化时返回 None（不触发后端解析）。
+
+    供 UI 层读取系统偏好（如「减少动态效果」）时使用：调用方不希望一个查询就
+    拉起整个平台后端（创建托盘 / 隐藏窗口 / COM 等）。
+    """
+    return _system_instance
+
+
 def get_message_loop() -> IMessageLoop:
     """获取当前后端的平台消息循环（进程内单例，绑定 UI 线程）
 
@@ -444,6 +453,7 @@ __all__ = [
     "list_platform_backends",
     "get_capabilities",
     "get_system",
+    "try_get_system",
     "get_message_loop",
     "shutdown_system",
 ]

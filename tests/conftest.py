@@ -82,6 +82,16 @@ def _reset_global_state():
     except Exception:
         pass
 
+    # 动效策略全局状态：程序化档位 / 系统 reduced-motion 缓存。系统偏好随
+    # ``platform.get_system()`` 单例释放而失效，必须每用例重查，否则真实 Windows
+    # 「关闭动画」偏好会跨用例泄漏、让后续动画断言（Modal 淡入标脏等）失效。
+    try:
+        from tiny_gui.ui.motion import reset_motion_state
+
+        reset_motion_state()
+    except Exception:
+        pass
+
     # Direct2D 测量缓存是进程级 LruCache；测试间清理保证测量断言独立
     if sys.platform == "win32":
         try:

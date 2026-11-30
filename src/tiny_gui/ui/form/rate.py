@@ -4,7 +4,8 @@ Rate 评分组件
 """
 
 import builtins
-from typing import Callable, Optional, Tuple, Union
+import math
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -15,6 +16,13 @@ from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
+from ..motion import MotionValue, lerp_color
+
+# antd Rate hover 星 `transform: scale(1.1)` + 颜色 0.2s（motionDurationMid）；
+# 缩放为绘制期变换（围绕星中心），命中仍沿用原布局矩形。
+_HOVER_SCALE = 1.1
+# 缩放外扩的保守边界比例（scale 1.1 → 每侧 (1.1-1)/2 个星尺寸）
+_HOVER_SCALE_OVERHANG = (_HOVER_SCALE - 1.0) / 2.0
 
 
 class Rate(Component):
@@ -60,6 +68,10 @@ class Rate(Component):
 
     # value / count 保留手写 property：setter 含范围钳制（value → [0, count]，count → >= 1）
     _value: float
+    # 绘制期过渡进度（星色 / hover 缩放）：逐帧只 request_repaint，绝不触发布局。
+    _hover_scale: MotionValue
+    _star_motions: List[MotionValue]
+    _motion_values: List[MotionValue]
 
     @property
     def effective_star_size(self) -> int:
@@ -82,6 +94,7 @@ class Rate(Component):
     @value.setter
     def value(self, val: float):
         self._value = max(0, min(val, self._max))
+        self._sync_motion_targets()
         self.request_repaint()
 
     @property
@@ -91,6 +104,7 @@ class Rate(Component):
     @count.setter
     def count(self, value: int):
         self._max = builtins.max(1, int(value))
+        self._rebuild_star_motions()
         self.request_layout()
 
     @property
@@ -138,6 +152,14 @@ class Rate(Component):
         # 纯内部状态（无 property）
         self._hovered_value: float = -1
         self._on_change = on_change
+        # value / count setter 在首次赋值前会读取这些字段（依赖字段先初始化）
+        self._value = 0.0
+        self._max = 5
+        # 绘制期过渡进度（antd Rate：hover 星 scale(1.1) + 颜色 0.2s 过渡）；
+        # 降级（未挂载 / 无 animation_manager / 动效关闭）由 MotionValue 直接落终值。
+        self._hover_scale = MotionValue(self, initial=0.0, duration="base", curve="default")
+        self._star_motions: List[MotionValue] = []
+        self._motion_values: List[MotionValue] = [self._hover_scale]
 
         # property/descriptor 参数走 setter
         self.disabled = disabled
@@ -167,6 +189,71 @@ class Rate(Component):
     def effective_void_color(self) -> Color:
         """最终生效的未选中星星颜色（用户值优先于主题 fill）。"""
         return resolve_color(self.void_color, default_token="fill")
+
+    # ==================== 动效：hover 缩放 / 星色过渡（绘制期） ====================
+
+    @property
+    def _active_value(self) -> float:
+        """当前渲染依据的分值（read_only 忽略 hover，与历史 render 语义同源）。"""
+        if self.read_only:
+            return self._value
+        if self._hovered_value >= 0:
+            return self._hovered_value
+        return self._value
+
+    def _star_is_active(self, index: int, active_value: float) -> bool:
+        """第 index 颗星是否应显示选中色（半星视为激活，靠裁剪表达填充一半）。"""
+        whole = int(active_value)
+        if index < whole:
+            return True
+        return index == whole and active_value > whole and self.allow_half
+
+    def _rebuild_star_motions(self) -> None:
+        """按 count 重建每颗星的颜色过渡进度（count 变化时释放旧进度）。"""
+        for motion in self._star_motions:
+            motion.dispose()
+        active_value = getattr(self, "_value", 0.0)
+        self._star_motions = [
+            MotionValue(
+                self,
+                initial=1.0 if self._star_is_active(index, active_value) else 0.0,
+                duration="base",
+                curve="default",
+            )
+            for index in range(self._max)
+        ]
+        self._motion_values = [self._hover_scale] + self._star_motions
+
+    def _hovered_star_index(self) -> int:
+        """指针悬停星索引（-1 = 无悬停）；半星落在该星的后半侧仍算同一颗。"""
+        if self._hovered_value < 0:
+            return -1
+        index = int(math.ceil(self._hovered_value)) - 1
+        return min(self._max - 1, builtins.max(0, index))
+
+    def _sync_motion_targets(self) -> None:
+        """把当前 hover / 分值 / 只读态同步为过渡目标（render 首行调用）。"""
+        active_value = self._active_value
+        for index, motion in enumerate(self._star_motions):
+            motion.set_target(1.0 if self._star_is_active(index, active_value) else 0.0)
+        hovering = self.enabled and not self.read_only and self._hovered_star_index() >= 0
+        self._hover_scale.set_target(1.0 if hovering else 0.0)
+
+    def on_unmount(self):
+        """卸载时停表并注销 controller（保留 MotionValue 实例以便再次挂载复用）。"""
+        for motion in self._motion_values:
+            motion.snap_to(motion.target)
+        super().on_unmount()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """hover 星绘制期放大 1.1：向外扩出保守边界，避免视口剔除截断缩放。"""
+        overhang = _HOVER_SCALE_OVERHANG * float(self.effective_star_size)
+        return (
+            -overhang,
+            -overhang,
+            self.width + overhang * 2.0,
+            self.height + overhang * 2.0,
+        )
 
     def _value_from_x(self, local_x: float) -> float:
         step_w = self.effective_star_size + self.effective_gap
@@ -233,9 +320,8 @@ class Rate(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        active_val = (
-            self._value if self.read_only else (self._hovered_value if self._hovered_value >= 0 else self._value)
-        )
+        self._sync_motion_targets()
+        active_val = self._active_value
         step_w = self.effective_star_size + self.effective_gap
         star_size = self.effective_star_size
 
@@ -244,24 +330,44 @@ class Rate(Component):
         void_color = self.effective_void_color
 
         font = Font(size=star_size, weight=400)
+        # hover 星 scale(1.1) 由 _hover_scale 进度驱动（绘制期变换，围绕星中心）
+        hovered_index = self._hovered_star_index() if self.enabled and not self.read_only else -1
+        hover_scale = 1.0 + (_HOVER_SCALE - 1.0) * max(
+            0.0, min(1.0, self._hover_scale.value)
+        )
 
         for i in range(self._max):
             # 局部坐标：星星起始 x = i*step_w，y = 0
             star_x = i * step_w
             star_y = 0
+            star_rect = Rect(star_x, star_y, star_size, star_size)
+            # 星色过渡：0 = 未选中色，1 = 选中色（0.2s，由每颗星的 MotionValue 驱动）
+            progress = 0.0
+            if i < len(self._star_motions):
+                progress = max(0.0, min(1.0, self._star_motions[i].value))
+            star_color = lerp_color(void_color, active_color, progress)
 
-            if i < int(active_val):
-                star_rect = Rect(star_x, star_y, star_size, star_size)
-                context.draw_text(self.character, star_rect, font, active_color)
-            elif i == int(active_val) and active_val > int(active_val) and self.allow_half:
-                half_w = star_size / 2
-                star_rect = Rect(star_x, star_y, star_size, star_size)
-                context.draw_text(self.character, star_rect, font, void_color)
+            scaled = hovered_index == i and abs(hover_scale - 1.0) > 1e-6
+            if scaled:
+                center_x = star_x + star_size / 2.0
+                center_y = star_y + star_size / 2.0
+                context.save()
+                context.translate(center_x, center_y)
+                context.scale(hover_scale, hover_scale)
+                context.translate(-center_x, -center_y)
+            try:
+                if i < int(active_val):
+                    context.draw_text(self.character, star_rect, font, star_color)
+                elif i == int(active_val) and active_val > int(active_val) and self.allow_half:
+                    # 半星：底色保持未选中色，左半裁剪叠加过渡后的选中色
+                    context.draw_text(self.character, star_rect, font, void_color)
 
-                context.save_clip()
-                context.clip_rect(star_x, star_y, half_w, star_size)
-                context.draw_text(self.character, star_rect, font, active_color)
-                context.restore_clip()
-            else:
-                star_rect = Rect(star_x, star_y, star_size, star_size)
-                context.draw_text(self.character, star_rect, font, void_color)
+                    context.save_clip()
+                    context.clip_rect(star_x, star_y, star_size / 2, star_size)
+                    context.draw_text(self.character, star_rect, font, star_color)
+                    context.restore_clip()
+                else:
+                    context.draw_text(self.character, star_rect, font, star_color)
+            finally:
+                if scaled:
+                    context.restore()

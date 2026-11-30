@@ -6,7 +6,7 @@ Checkbox 复选框组件
 
 from typing import Callable, List, Optional, Tuple, Union
 
-from ...core import Color, Font, Rect
+from ...core import Color, Curve, Curves, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -23,6 +23,31 @@ from ..enums import (
     MainAxisSize,
 )
 from ..layouts import Column
+from ..motion import MotionValue, dispose_motion_values, lerp_color
+
+# antd v6 Checkbox 规格：
+# - 勾选 mark ``scale(0→1)``：0.1s ease-in-back + 0.1s transition-delay；
+# - 框底色 / 边框过渡：0.3s（motionDurationSlow）。
+# 本仓动画曲线不接受 delay，用「前段恒定 0」的复合曲线等效 CSS transition-delay。
+_CHECK_HOLD_RATIO = 0.5  # 0.1s delay / 0.2s 总时长
+
+
+class _DelayedCurve(Curve):
+    """起始 hold 再按给定曲线播放（等效 CSS ``transition: <curve> <delay>``）。
+
+    进度前 ``hold_ratio`` 段恒为 0，剩余段把局部进度交给内部曲线。仅用于
+    antd 规格明确带 delay 的过渡（Checkbox 勾选 mark）。
+    """
+
+    def __init__(self, curve: Curve, hold_ratio: float):
+        self._curve = curve
+        self._hold = max(0.0, min(0.99, float(hold_ratio)))
+
+    def transform(self, t: float) -> float:
+        t = max(0.0, min(1.0, float(t)))
+        if t <= self._hold:
+            return 0.0
+        return self._curve.transform((t - self._hold) / (1.0 - self._hold))
 
 
 class CheckboxGroup(Column):
@@ -329,13 +354,63 @@ class Checkbox(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    checked = reactive_attr(default=False, invalidates="repaint")
-    indeterminate = reactive_attr(default=False, invalidates="repaint")
     text = reactive_attr(default="", invalidates="layout")
     value = reactive_attr(default="", invalidates="repaint")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     box_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+
+    # checked / indeterminate 保留手写 property：setter 驱动勾选 mark / 框底色过渡
+    _checked: bool
+    _indeterminate: bool
+    _hovered: bool
+    _pressed: bool
+    # 绘制期状态过渡进度（只重绘，不重排）
+    _mark: MotionValue
+    _bg: MotionValue
+    _motion_values: List[MotionValue]
+
+    @property
+    def checked(self) -> bool:
+        """是否选中（改变时驱动勾选 mark 缩放与框底色过渡）。"""
+        return self._checked
+
+    @checked.setter
+    def checked(self, value: bool):
+        value = bool(value)
+        if self._checked == value:
+            return
+        self._checked = value
+        self._sync_motion_targets()
+        self.request_repaint()
+
+    @property
+    def indeterminate(self) -> bool:
+        """是否半选（与 checked 相互独立；同样驱动 mark / 框底色过渡）。"""
+        return self._indeterminate
+
+    @indeterminate.setter
+    def indeterminate(self, value: bool):
+        value = bool(value)
+        if self._indeterminate == value:
+            return
+        self._indeterminate = value
+        self._sync_motion_targets()
+        self.request_repaint()
+
+    def _sync_motion_targets(self) -> None:
+        """按 (checked / indeterminate) 同步绘制期进度目标。
+
+        - mark：选中时 0.1s delay + 0.1s ease-in-back 弹入（_DelayedCurve）；
+          取消时立即收起（antd 无退场动画，避免停在中间态）；
+        - 框底色：0.3s 过渡。
+        """
+        selected = bool(self._checked or self._indeterminate)
+        if selected:
+            self._mark.set_target(1.0)
+        else:
+            self._mark.snap_to(0.0)
+        self._bg.set_target(1.0 if selected else 0.0)
 
     # size 保留手写 property：Optional 枚举（None = 从 CheckboxGroup 继承）
     _size: Optional[ComponentSize]
@@ -385,6 +460,20 @@ class Checkbox(Component):
         # size 保留手写 property：setter 有相等性守卫（守卫会先读字段），
         # super 后、首次 setter 赋值前初始化（None = 从 CheckboxGroup 继承）
         self._size = None
+
+        # checked / indeterminate 手写 property：首次赋值前初始化依赖字段与进度。
+        # 初始选中态由 super 之后的 setter 落位（未挂载 → MotionValue 直接跳终值）。
+        # mark = 0.1s delay + 0.1s ease-in-back（总时长 base 0.2s）；框底色 0.3s。
+        self._checked = False
+        self._indeterminate = False
+        self._mark = MotionValue(
+            self,
+            initial=0.0,
+            duration="base",
+            curve=_DelayedCurve(Curves.ease_in_back, _CHECK_HOLD_RATIO),
+        )
+        self._bg = MotionValue(self, initial=0.0, duration="slow")
+        self._motion_values = [self._mark, self._bg]
 
         # property/descriptor 参数走 setter（两个布尔值独立保留）
         self.checked = checked
@@ -540,25 +629,18 @@ class Checkbox(Component):
             bg_color = theme.fill_tertiary
             border_color = theme.text_disabled
             check_color = theme.text_disabled
-        elif self.indeterminate:
-            color = self.effective_hover_color if self._hovered else theme_color
-            bg_color = color
-            border_color = color
-            check_color = white
-        elif self.checked:
-            color = self.effective_hover_color if self._hovered else theme_color
-            bg_color = color
-            border_color = color
-            check_color = white
         else:
-            # 悬停边框：未指定 color（含组级 color）时用 primary（EP input-border-color-hover = 主色）
-            group_has_color = (
-                isinstance(self.parent, CheckboxGroup) and self.parent.color is not None
-            )
+            # 绘制期插值：未选中目标态 ↔ 选中目标态按框底色进度过渡（0.3s）；
+            # mark 颜色为 white（未选中时不绘制 mark）。
+            color = self.effective_hover_color if self._hovered else theme_color
+            # 未选中态悬停边框：未指定 color（含组级 color）时用 primary
+            group_has_color = isinstance(self.parent, CheckboxGroup) and self.parent.color is not None
             hover_border = theme.primary if self.color is None and not group_has_color else theme_color
-            border_color = hover_border if self._hovered else theme.border
-            bg_color = theme.bg_container
-            check_color = theme_color
+            off_border = hover_border if self._hovered else theme.border
+            progress = self._bg.value
+            bg_color = lerp_color(theme.bg_container, color, progress)
+            border_color = lerp_color(off_border, color, progress)
+            check_color = white
 
         context.draw_rectangle(
             box_rect,
@@ -568,10 +650,11 @@ class Checkbox(Component):
             radius=border_radius,
         )
 
+        mark_scale = self._mark.value
         if self.indeterminate:
-            self._draw_indeterminate(context, box_rect, check_color)
+            self._draw_indeterminate(context, box_rect, check_color, mark_scale)
         elif self.checked:
-            self._draw_checkmark(context, box_rect, check_color)
+            self._draw_checkmark(context, box_rect, check_color, mark_scale)
 
         if self.text:
             font = Font(size=self.effective_font_size, weight=400)
@@ -591,29 +674,48 @@ class Checkbox(Component):
             label_rect = Rect(label_x, label_y, self.width - box - label_gap, text_height)
             context.draw_text(self.text, label_rect, font, text_color)
 
-    def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color):
-        """绘制勾选标记"""
+    def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color, scale: float = 1.0):
+        """绘制勾选标记（scale 为 0→1 的弹入进度，绕方框中心缩放，绘制期变换）"""
+        if scale <= 0.0:
+            return
         cx = box_rect.x + box_rect.width / 2
         cy = box_rect.y + box_rect.height / 2
         s = box_rect.width * 0.25
 
-        x1 = cx - s
-        y1 = cy
-        x2 = cx - s * 0.3
-        y2 = cy + s * 0.8
-        x3 = cx + s
-        y3 = cy - s * 0.7
+        # 局部坐标以中心为原点，scale 只改绘制几何（不重排 / 不改命中）
+        context.save()
+        context.translate(cx, cy)
+        context.scale(scale, scale)
+
+        x1 = -s
+        y1 = 0.0
+        x2 = -s * 0.3
+        y2 = s * 0.8
+        x3 = s
+        y3 = -s * 0.7
 
         context.draw_line(x1, y1, x2, y2, color, 2)
         context.draw_line(x2, y2, x3, y3, color, 2)
+        context.restore()
 
-    def _draw_indeterminate(self, context: IGraphicsContext, box_rect: Rect, color: Color):
-        """绘制半选标记（横线）"""
+    def _draw_indeterminate(self, context: IGraphicsContext, box_rect: Rect, color: Color, scale: float = 1.0):
+        """绘制半选标记（横线，scale 为 0→1 弹入进度）"""
+        if scale <= 0.0:
+            return
         cx = box_rect.x + box_rect.width / 2
         cy = box_rect.y + box_rect.height / 2
         s = box_rect.width * 0.3
 
-        context.draw_line(cx - s, cy, cx + s, cy, color, 2)
+        context.save()
+        context.translate(cx, cy)
+        context.scale(scale, scale)
+        context.draw_line(-s, 0.0, s, 0.0, color, 2)
+        context.restore()
+
+    def on_unmount(self):
+        """卸载时停止勾选过渡动画。"""
+        dispose_motion_values(self)
+        super().on_unmount()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:

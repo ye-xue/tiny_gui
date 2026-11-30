@@ -16,6 +16,11 @@ def _make(headless_runner, tooltip, *, width=400, height=300, x=0, y=0):
     return window, runner
 
 
+def _settle(window):
+    """立即收尾显隐动画：zoom-big-fast 退场 settled 后才从宿主 release。"""
+    window.animation_manager.finish_all()
+
+
 class TestTooltipAnchoredOverlay:
     def test_auto_mode_anchors_above_host_and_centers(self, headless_runner):
         tooltip = Tooltip(title="提示文字", child=Container(width=80, height=24))
@@ -126,6 +131,9 @@ class TestTooltipAnchoredOverlay:
         assert bubble is not None and window.overlays == (bubble,)
 
         tooltip.hide()
+        runner.pump_frame()
+        # 退场动画（zoom-big-fast 0.1s）期间条目保留在栈内，settled 后才 release
+        _settle(window)
         runner.pump_frame()
         assert window.overlays == ()
         assert bubble.visible is False

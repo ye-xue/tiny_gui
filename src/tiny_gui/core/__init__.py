@@ -29,6 +29,7 @@ from .animation import (
     SequentialAnimationGroup,
     Tween,
     TweenSequence,
+    curve_from_css,
 )
 from .animation import (
     AnimationManager as AnimationManager,
@@ -149,6 +150,7 @@ __all__ = [
     "EaseInOutCurve",  # 缓入缓出曲线
     "CubicBezierCurve",  # 三次贝塞尔曲线
     "Curves",  # 常用缓动曲线预设
+    "curve_from_css",  # CSS 缓动声明 → Curve（主题 easing token 消费入口）
     # ✅ 补间动画
     "Tween",  # 值补间（线性插值）
     "ColorTween",  # 颜色补间（RGB 插值）

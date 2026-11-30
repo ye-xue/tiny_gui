@@ -3,7 +3,7 @@ Fullscreen 全屏组件
 将子组件全屏显示在整个显示器上
 """
 
-from typing import Callable, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple
 
 from ...core import Color, Rect
 from ...core.events import EventType
@@ -12,6 +12,7 @@ from ...theme import theme_manager
 from .._single_child import SingleChildPropertyMixin
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
+from ..overlay._motion import OverlayMotion, OverlayPose
 from ..overlay.component import OverlayComponent
 
 
@@ -25,6 +26,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
     特性：
     - 子组件填充整个屏幕（无遮罩层）
     - 自动管理窗口全屏状态
+    - 显隐 fade（绘制期，antd 无对应组件，本仓自增强；动效关闭同步落终值）
     - 支持 ESC 键退出
     - 默认放置到 ``fullscreen`` 命名层（由 OverlayComponent 惰性 adopt）
     - 支持响应式绑定（active / visible 均可接收 Signal getter）
@@ -71,6 +73,18 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         # 唯一例外（§11）：基类 Component.__init__ 的 kwargs 循环会在 super() 期间
         # 触发 visible setter（代理到 active，读取 self._active），故必须前置初始化
         self._active = False
+        # 动效（批次 3，绘制期）：显隐 fade。必须在 super() 之前创建——kwargs 循环
+        # 可能经 visible → active setter 提前驱动显隐动画。
+        # active / 全屏状态 / on_exit 即时生效（服务语义不变）；退场 fade 由绘制期
+        # ``_screen_visible`` 代理渲染收尾帧，fade 完成后隐藏条目。
+        # 退场动画不得实现 is_animation_paused()（依赖 on_settled 收尾，AGENTS §8.5）。
+        self._screen_motion = OverlayMotion(
+            self,
+            hidden=OverlayPose(opacity=0.0),
+            duration="base",
+            on_settled=self._on_screen_settled,
+            initial_open=False,
+        )
 
         super().__init__(**kwargs)
 
@@ -91,22 +105,49 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
 
     @property
     def active(self) -> bool:
+        """目标激活状态（``exit()`` 立即为 False；淡出由绘制期代理解释）。"""
         return self._active
 
     @active.setter
     def active(self, value: bool):
-        if self._active == bool(value):
-            return
-        self._active = bool(value)
-        if self._active:
+        value = bool(value)
+        motion = self._screen_motion
+        if value:
+            if self._active:
+                return
+            # 入场：active / 全屏状态即时生效，fade 由绘制期 pose 解释
+            self._active = True
             self._do_enter_fullscreen()
+            motion.set_open(True)
             if self._on_enter is not None:
                 self._on_enter()
-        else:
-            self._do_exit_fullscreen()
-            if self._on_exit is not None:
-                self._on_exit()
+            self.request_layout()
+            return
+        if not self._active:
+            return
+        if not motion.is_open:
+            # 已在退场中（目标已关闭）：不重复触发
+            return
+        # 退场：active / 退出窗口全屏 / on_exit 均即时生效（服务语义不变），
+        # 收尾帧由 ``_screen_visible`` 代理继续渲染，fade 完成后再隐藏条目。
+        self._active = False
+        self._do_exit_fullscreen()
+        if self._on_exit is not None:
+            self._on_exit()
+        motion.set_open(False)
         self.request_layout()
+
+    def _on_screen_settled(self, is_open: bool) -> None:
+        """显隐动画收尾（``on_settled``）：退场 fade 完成后隐藏条目（保留实例与层）。"""
+        if not is_open:
+            self.request_repaint()
+
+    @property
+    def _screen_visible(self) -> bool:
+        """退场 fade 期间仍渲染（收尾帧），fade 完成后隐藏；命中/交互只看 active。"""
+        if self._active:
+            return True
+        return self._screen_motion.is_animating
 
     @property
     def on_enter(self) -> Optional[Callable]:
@@ -135,7 +176,8 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
 
     @property
     def visible(self) -> bool:
-        return self._active
+        """显隐代理：退场 fade 期间仍为 True（保证收尾帧渲染与遮挡）。"""
+        return self._screen_visible
 
     @visible.setter
     def visible(self, value: bool):
@@ -164,8 +206,8 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
             root.exit_fullscreen()
 
     def _get_root_window(self):
-        current = self
-        while current.parent is not None:
+        current: Any = self
+        while getattr(current, "parent", None) is not None:
             current = current.parent
         if hasattr(current, "enter_fullscreen"):
             return current
@@ -181,7 +223,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
                 event.stop_propagation()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if not self._active:
+        if not self._screen_visible:
             self.width = 0
             self.height = 0
             return (0, 0)
@@ -197,8 +239,14 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if not self._active:
+        if not self._screen_visible:
             return
+
+        # 显隐 fade（绘制期）：退场期间 active 已为 False，按 pose.opacity 淡出收尾
+        opacity = max(0.0, min(1.0, self._screen_motion.pose.opacity))
+        if opacity < 1.0:
+            context.save()
+            context.set_opacity(opacity)
 
         # ✅ effective_background_color 已是 Color 实例（主题切换安全）
         bg_rect = Rect(0, 0, self.width, self.height)
@@ -206,6 +254,13 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
 
         if self._child and self._child in self._children:
             self._child.paint(context)
+
+        if opacity < 1.0:
+            context.restore()
+
+    def on_unmount(self):
+        self._screen_motion.dispose()
+        super().on_unmount()
 
     def find_component_at(self, x: float, y: float):
         if not self._active:

@@ -39,8 +39,16 @@
 
 from typing import TYPE_CHECKING, Optional
 
-from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
+from ...core.animation import (
+    AnimationController,
+    Curve,
+    CurvedAnimation,
+    Curves,
+    Tween,
+)
+from ...theme import theme_manager
 from ..core import Component
+from ..motion import motion_duration, should_animate
 from .placement import OverlayPlacement
 
 if TYPE_CHECKING:
@@ -283,34 +291,73 @@ class OverlayComponent(Component):
 
 
 class _AnimatedOverlayBase(OverlayComponent):
-    """带显示/隐藏过渡动画的浮层基类（Modal / Drawer 共享）。
+    """带显示/隐藏过渡动画的浮层基类（Modal / ModalMask / Drawer 共享）。
 
     消除 Modal/Drawer 中逐字重复的"显示/隐藏驱动动画"样板：
 
     - ``visible`` 代理动画状态：退出动画期间仍视为可见（保证退出帧渲染与事件拦截），
       且 ``show()`` 在淡出期间可立即反向
     - ``show()`` / ``hide()`` 切换 ``_visible`` 的同时驱动 ``_anim_ctrl`` 前进/后退
-    - 无动画环境（测试/未挂载）直接跳变到目标进度
+    - 入场 / 退场曲线对齐 antd（enter ``easeOutCirc`` / leave ``easeInOutCirc``）
+    - 时长读主题 ``duration_*`` token（``_anim_duration_token``；``_anim_duration``
+      显式秒数为旧子类兼容），在**动画启动期**动态解析（主题切换即时生效）
+    - 动效关闭（``reduced`` / ``off``）或无 ``animation_manager``：直接跳变终值并
+      触发 ``_on_animation_settled`` 完成回调（终值落位，审计 §9.4）
+    - ``_anim_zoom_from < 1`` 时提供入场缩放（Modal zoom：render 读 ``_anim_scale``）
     - ``on_unmount`` 自动停止动画并注销
 
     子类约定：
-    - 类属性 ``_anim_duration`` 配置动画时长（秒）
+    - 类属性 ``_anim_duration_token`` / ``_anim_duration`` 配置时长
+    - 类属性 ``_anim_zoom_from`` 配置入场起始缩放（1.0 = 不缩放）
     - ``render()`` 读取 ``self._anim_tween.value`` 作为进度（0→1）
     """
 
-    _anim_duration: float = 0.25
+    #: 显式时长覆盖（秒）；None 时读 ``_anim_duration_token``（旧子类兼容入口）
+    _anim_duration: Optional[float] = None
+    #: 主题时长 token（fast / base / slow / slower）
+    _anim_duration_token: str = "slow"
+    #: 入场起始缩放（antd zoom：0.2；1.0 = 不缩放）
+    _anim_zoom_from: float = 1.0
+    #: 入场 / 退场曲线（antd motionEaseOutCirc / motionEaseInOutCirc）
+    _anim_enter_curve: Curve = Curves.ease_out_circ
+    _anim_leave_curve: Curve = Curves.ease_in_out_circ
 
     def __init__(self, **kwargs):
         # kwargs 循环可能先触发 open setter → _start_anim → 读取 _anim_ctrl，
         # 动画设施必须先于 super().__init__ 创建（P3 AttributeError）。
-        self._anim_ctrl = AnimationController(duration=self._anim_duration)
-        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
+        self._anim_ctrl = AnimationController(duration=self._theme_anim_duration())
+        self._anim_curved = CurvedAnimation(self._anim_ctrl, self._anim_enter_curve)
         self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
-        # 初始置为已完成（进度 1），避免首帧误触发动画
+        # 初始置为已完成（进度 1），避免首帧误触发动画；同步 tween 缓存，
+        # 保证构造后未播放时 `_anim_scale` 等派生值为终态。
         self._anim_ctrl._elapsed = self._anim_ctrl._duration
+        self._anim_curved._on_parent_changed()
         self._anim_ctrl.add_listener(self._on_anim_changed)
 
         super().__init__(**kwargs)
+
+    # ==================== 动画参数 ====================
+
+    def _theme_anim_duration(self) -> float:
+        """主题时长 token 原始值（不含动效策略；用于占位与终值落位）。"""
+        duration = getattr(theme_manager.current_theme, f"duration_{self._anim_duration_token}", None)
+        if isinstance(duration, (int, float)) and not isinstance(duration, bool):
+            return max(0.0, float(duration))
+        return 0.2
+
+    def _resolve_anim_duration(self) -> float:
+        """本次动画时长（秒）：显式值优先，否则读 token 并经动效策略解析。"""
+        if self._anim_duration is not None:
+            return max(0.0, float(self._anim_duration))
+        return motion_duration(self._anim_duration_token)
+
+    @property
+    def _anim_scale(self) -> float:
+        """当前入场缩放比例（1.0 = 无缩放；Modal zoom 在 render 读取）。"""
+        if self._anim_zoom_from >= 1.0:
+            return 1.0
+        progress = float(self._anim_tween.value)
+        return self._anim_zoom_from + (1.0 - self._anim_zoom_from) * progress
 
     @property
     def visible(self) -> bool:
@@ -370,20 +417,34 @@ class _AnimatedOverlayBase(OverlayComponent):
     def _start_anim(self, forward: bool):
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window else None
-        if am is None:
-            # 无动画环境（测试/未挂载）：直接跳变到目标进度
-            self._anim_ctrl._active = False
-            self._anim_ctrl._completed = True
-            self._anim_ctrl._elapsed = self._anim_ctrl._duration if forward else 0.0
-            # 通知监听器同步 tween 缓存（否则 open=True 构造后首帧仍是进度 0）
-            self._anim_ctrl._notify_listeners()
+        duration = self._resolve_anim_duration()
+        if am is None or duration <= 0.0 or not should_animate():
+            # 无动画环境 / 动效关闭（reduced / off）/ 零时长：直接跳变终值，
+            # 并让 listener 走收尾语义（终值落位 + 完成回调，审计 §9.4）。
+            self._jump_anim(forward)
             return
+        self._anim_ctrl.duration = duration
+        # 入场 / 退场曲线不同（antd：enter easeOutCirc / leave easeInOutCirc）
+        self._anim_curved._curve = self._anim_enter_curve if forward else self._anim_leave_curve
         if forward:
             self._anim_ctrl.reset()
             self._anim_ctrl.forward()
         else:
             self._anim_ctrl.reverse()
         am.register(self._anim_ctrl)
+
+    def _jump_anim(self, forward: bool):
+        """直接跳变到目标进度（不推进帧），并触发收尾回调整。"""
+        duration = self._theme_anim_duration()
+        self._anim_ctrl.duration = duration
+        self._anim_ctrl._active = False
+        self._anim_ctrl._completed = True
+        self._anim_ctrl._elapsed = duration if forward else 0.0
+        self._anim_curved._curve = self._anim_enter_curve if forward else self._anim_leave_curve
+        # 通知监听器同步 tween 缓存（否则 open=True 构造后首帧仍是进度 0），
+        # _on_anim_changed 在非活跃态下执行 _refresh_window_interaction +
+        # _on_animation_settled，保证终值落位语义与自然完成一致。
+        self._anim_ctrl._notify_listeners()
 
     def _on_anim_changed(self):
         # 逐帧声明失效（AGENTS §8.8）：帧循环只驱动 WM_PAINT，分层渲染下

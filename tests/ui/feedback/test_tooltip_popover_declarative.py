@@ -16,6 +16,11 @@ def _make_window(headless_runner):
     return win, runner
 
 
+def _settle(win):
+    """立即收尾显隐动画：zoom-big-fast 退场 settled 后才从宿主 release。"""
+    win.animation_manager.finish_all()
+
+
 class TestTooltipComponent:
     def test_open_uses_tooltip_layer(self, headless_runner):
         win, runner = _make_window(headless_runner)
@@ -43,6 +48,9 @@ class TestTooltipComponent:
         layer = win.overlay_host.layer_for(bubble)
 
         tooltip.open = False
+        runner.pump_frame()
+        # 退场动画 settled 后才 release
+        _settle(win)
         runner.pump_frame()
 
         assert tooltip.open is False
@@ -108,6 +116,9 @@ class TestPopoverComponent:
         runner.pump_frame()
 
         assert popover.open is False
+        # 退场动画 settled 后才 release
+        _settle(win)
+        runner.pump_frame()
         assert bubble.visible is False
         assert win.overlay_host.contains(bubble) is False
 

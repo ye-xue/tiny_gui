@@ -93,6 +93,7 @@ class TestTimePickerPanel:
         runner.pump_frame()
         picker._show_panel()
         runner.pump_frame()
+        _settle_open(runner, picker)
         return picker, window, runner
 
     def test_open_builds_three_columns(self, headless_runner):
@@ -361,12 +362,21 @@ class TestTimePickerPanel:
 
 
 def _settle_open(runner, picker, timeout: float = 2.0) -> None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        runner.pump_frame()
-        if not picker._overlay._anim_ctrl.is_animation_active():
+    """确定性推进入场动画到稳定 pose。
+
+    审计批次 2 起选择器入场带 slide / scale 绘制期 pose，命中按 pose 逆变换
+    与视觉同源（AGENTS §18）——面板内点击断言必须等 pose 沉降后再交互。
+    """
+    overlay = picker._overlay
+    if overlay is None:  # 禁用 / 只读等未打开面板的路径
+        return
+    window = picker.get_root_window()
+    manager = window.animation_manager
+    for _ in range(10):
+        if not overlay._anim_ctrl.is_animation_active():
             return
-        time.sleep(0.016)
+        manager._last_frame_time = time.perf_counter() - 1.0 / 15.0
+        runner.pump_frame()
 
 
 def _wait_until(runner, predicate, timeout: float = 2.0) -> bool:

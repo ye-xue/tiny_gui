@@ -12,6 +12,11 @@ def _make(headless_runner, popover, *, width=400, height=300, x=0, y=0):
     return window, runner
 
 
+def _settle(window):
+    """立即收尾显隐动画：zoom-big-fast 退场 settled 后才从宿主 release。"""
+    window.animation_manager.finish_all()
+
+
 class TestPopoverAnchoredOverlay:
     def test_bottom_placement_centers_below_anchor(self, headless_runner):
         popover = Popover(title="标题", content="内容", child=Container(width=80, height=24), placement="bottom")
@@ -82,6 +87,9 @@ class TestPopoverAnchoredOverlay:
         runner.pump_frame()
 
         assert popover.popover_visible is False
+        # 退场动画 settled 后才 release（期间保留收尾帧）
+        _settle(window)
+        runner.pump_frame()
         assert bubble.visible is False
 
     def test_click_inside_bubble_does_not_close(self, headless_runner):

@@ -334,6 +334,8 @@ def test_picker_snap_only_repaints_picker_layer(layered_window):
 | 能力 | 核心模块 | 标准接入 |
 |:---|:---|:---|
 | 逐帧连续变化 | `core/animation.py` | `AnimationController` + `Tween` / `CurvedAnimation`，或 `AnimatedProps` |
+| 动效策略 / 令牌 | `ui/motion.py` | `should_animate()` / `motion_duration()` / `motion_curve()` / `MotionValue` |
+| 浮层统一 pose | `ui/overlay/_motion.py` | `OverlayMotion` + `OverlayPose`（可中断 reverse + `on_settled`） |
 | 定时点触发 | `core/timer_manager.py` | `set_timer` / `set_interval`，用毕 `kill_timer`，`on_unmount` 兜底 |
 | 焦点 / 鼠标捕获 | `core/focus_manager.py` | `request_focus` / `request_mouse_capture` / `release_mouse_capture` |
 | 浮层展示 | `ui/overlay/` | `layer=` / `OverlayComponent` / `Overlay` / `Window.show_overlay()` |
@@ -345,3 +347,201 @@ def test_picker_snap_only_repaints_picker_layer(layered_window):
 `ColorTween`）。`time.*` 仅允许用于性能统计与平台输入时序守卫（如 IME）。
 
 > "能力未用 ≠ 违规"：组件缺过渡动画是功能缺口，补齐时必须用核心能力实现。
+
+---
+
+## 8. 全局动效策略与 motion token 消费（审计批次 0 底座）
+
+> 对应 docs/AUDIT_animation_2026-11-29.md §3.1/§3.2/§3.3/§7.2/§9。所有动画启动点
+> **必须**先经本节入口判定，禁止逐组件自建关闭开关或手写时长/曲线。
+
+### 8.1 MotionTier：三档动效策略
+
+`ui/motion.py` 定义 `MotionTier`（字符串枚举，接受 `"full"` / `"reduced"` / `"off"`）：
+
+| 档位 | 行为 |
+|:---|:---|
+| `full` | 全部动画（默认） |
+| `reduced` | 关闭过渡 / 入场 / 离场与装饰循环；状态变化直接跳终值；loading 静态 |
+| `off` | 同 `reduced`，且 `AnimationManager.register()` 拒绝注册（零动画帧） |
+
+来源优先级（高 → 低）：程序化 `set_motion_tier()` > 环境变量 / hint
+`TINY_GUI_MOTION`（`full` / `reduced` / `off`，走 `platform/hints.py`）>
+主题 `SeedTokens(motion=...)` / `Theme.motion` > 系统「减少动态效果」
+（Windows `SPI_GETCLIENTAREAANIMATION`，`ISystemTheme.is_reduced_motion()`）> `full`。
+
+```python
+from tiny_gui.ui import set_motion_tier, motion_tier, should_animate
+
+set_motion_tier("reduced")      # 程序化关闭动效（优先级最高）
+assert should_animate() is False
+set_motion_tier(None)           # 清除覆盖，回到自动判定
+```
+
+- **应用启动**：真实 `App.run()` 会调用 `refresh_system_motion_preference()` 读取系统
+  偏好并缓存；纯单测 / 无窗口环境不主动拉起平台后端（`try_get_system()`）。
+- **运行时切换**：切到 `reduced` / `off` 时经 `AnimationManager.finish_all()` 立即收尾
+  所有活跃动画（controller 走 `complete_immediately()`：置终值 + 通知 listener +
+  触发 `on_end`）；`off → full` **不**自动补播。
+- 核心层兜底门禁：`core.animation.set_motion_gate()` 由 `ui/motion.py` 导入时安装。
+
+### 8.2 motion token 消费（禁止构造器快照）
+
+```python
+from tiny_gui.ui import motion_duration, motion_curve, resolve_curve, lerp_color
+
+duration = motion_duration("base")     # 秒；主题切换即时生效；动效关闭返回 0.0
+curve = motion_curve("enter")          # 主题 easing_enter → Curve 实例（带缓存）
+curve = resolve_curve("ease_out_circ") # Curve / CSS 声明 / antd 曲线名均可
+mid = lerp_color(color_a, color_b, 0.5)
+```
+
+- **动态读取**：时长 / 曲线在**动画启动期**读取（render / `_start_*`），不得在
+  `__init__` 里快照 `theme.duration_*`。
+- **动效关闭**：`motion_duration()` 返回 `0.0`，调用方据此直接跳变终值。
+- **CSS 转换层**：`core.curve_from_css("cubic-bezier(...)")`（也接受 `Curve` 实例），
+  主题 `easing_*` 的消费入口；`Theme.easing_default_curve` / `easing_enter_curve` /
+  `easing_leave_curve` 为其便捷属性。
+- **antd 曲线**：`Curves` 已补齐 `ease_out_circ` / `ease_in_out_circ` /
+  `ease_out_back` / `ease_in_back` / `ease_out_quint` / `ease_in_quint`（参数见
+  AUDIT §4.1）。回弹曲线中段越界，需 `Tween(begin, end, clamp=False)` 才保留回弹。
+
+### 8.3 状态过渡基元：MotionValue
+
+驱动组件**内部状态**（hover / focus / checked / selected 等 0↔1 进度），逐帧只
+`request_repaint()`（绘制期属性优先，禁止动画帧 `request_layout()`）：
+
+```python
+from tiny_gui.ui import MotionValue, lerp_color
+
+def __init__(self, ...):
+    ...
+    self._hover = MotionValue(self, duration="base", curve="ease_in_out")
+
+def on_mount(self):
+    super().on_mount()
+    self.on(EventType.MOUSE_ENTER, lambda _e: self._hover.set_target(1.0))
+    self.on(EventType.MOUSE_LEAVE, lambda _e: self._hover.set_target(0.0))
+
+def on_unmount(self):
+    self._hover.dispose()
+    super().on_unmount()
+
+def render(self, ctx):
+    bg = lerp_color(self._normal_bg, self._hover_bg, self._hover.value)
+    ...
+```
+
+语义：`set_target()` 从当前值中断续播；`snap_to()` 直接跳变；动效关闭 / 时长 0 /
+未挂载 / 无 `animation_manager` 时自动跳终值；`dispose()` 必须由 `on_unmount` 调用。
+
+### 8.4 浮层统一 pose 基座：OverlayMotion
+
+`ui/overlay/_motion.py` 提供唯一浮层显隐 pose（替代 4 套并行实现），显隐 / 淡入淡出 /
+缩放 / 让位只用绘制期属性：
+
+```python
+from tiny_gui.ui.overlay._motion import OverlayMotion, OverlayPose
+
+self._motion = OverlayMotion(
+    self,
+    hidden=OverlayPose(opacity=0.0, scale=0.8, dy=8.0),  # 起点（退场终点）
+    duration="fast",                                      # token 或显式秒数
+    on_settled=self._on_motion_settled,                   # 退场后 release 等
+)
+
+def show(self):
+    super().show()
+    self._motion.set_open(True)   # adopt 之后调用
+
+def hide(self):
+    super().hide()
+    self._motion.set_open(False)  # settled 回调里再 release
+
+def render(self, ctx):
+    pose = self._motion.pose
+    ctx.save()
+    ctx.set_opacity(pose.opacity)
+    ... 按 pose.scale / pose.dx / pose.dy / pose.clip 绘制 ...
+    ctx.restore()
+```
+
+- `visible` 代理：退场动画期间仍为 True（收尾帧渲染 + 事件拦截）；
+- 可中断：显示中途隐藏从当前进度续播；
+- 无窗口 / 动效关闭：同步跳终值并触发 `on_settled`；
+- 退场动画**不得**实现 `is_animation_paused()`（依赖完成回调清理）。
+
+### 8.5 降级路径矩阵（新增动画必须自测）
+
+| 环境 | 期望行为 |
+|:---|:---|
+| 无 `animation_manager` / 未挂载 | 直接跳终值 + 触发完成回调，不注册动画 |
+| `reduced` | 同左（跳过动画） |
+| `off` | 同左，且 `register()` 门禁兜底拒绝注册（零动画帧） |
+| 时长为 0（`motion_duration()` 返回 0） | 同左 |
+| 运行中切到 `reduced` / `off` | `finish_all()` 终值落位（含 `on_end` 清理） |
+
+### 8.6 组件动效矩阵（2026-11-30 落地状态）
+
+对照 [AUDIT_animation_2026-11-29.md](AUDIT_animation_2026-11-29.md) §2/§4 的 antd v6 规格，
+本仓当前已落地的组件级动效如下（时长/曲线全部来自主题 token 或 `ui/motion.py`；
+「机制」列为绘制期属性来源）：
+
+| 组件 | 动效 | 参数（时长 / 曲线） | 机制 |
+|:---|:---|:---|:---|
+| Button | hover / pressed / disabled 颜色过渡；loading 图标占位宽度 + opacity；点击 wave 波纹 | 0.2s `base` / 主题 default；0.3s `slow`；wave 0.4s `slower` + 主题 easing / `ease_out_circ` | `MotionValue` + `lerp_color`；`ui/_wave.py` |
+| Tag | checkable hover 底色过渡；关闭图标颜色；关闭离场 fade+clip | 0.2s `base` | `MotionValue`；`OverlayMotion`（离场） |
+| Input | hover/focus 边框色过渡；focus 外发光环（antd `activeShadow`：2px / 10% alpha） | 0.2s `base` / 主题 default | `MotionValue` + `lerp_color`；`paint_bounds` 外扩 |
+| InputNumber | stepper 固定槽位 + 绘制期 fade（消除布局跳动）；热区不变 | 0.2s `base` | `MotionValue` |
+| Select | 下拉面板 slide-up；触发器箭头 rotate 0→180°；选项行 hover 底色 | 面板 0.2s `base`（enter `ease_out_quint` / leave `ease_in_quint`，scale 0.8 + dy 8，原点顶边中点）；箭头 / 行 0.2s | `OverlayMotion`（`AnchoredPanel`）；`MotionValue` |
+| Dropdown / Cascader / TreeSelect / RangePicker | 下拉面板 slide-up（复用 `AnchoredPanel`） | 同 Select 面板 | `OverlayMotion` |
+| DatePicker / TimePicker | 浮层 fade + slide（opacity / dy 8→0 / scale 0.98→1） | 0.2s `base`（enter `ease_out_circ` / leave `ease_in_out_circ`） | `_PickerOverlay` 自管 controller |
+| Switch | thumb 平移 + 轨道颜色 + hover；loading 复用 `Spin` | 0.2s `base` / `ease_in_out` | `MotionValue` |
+| Checkbox | 勾选 mark scale(0→1)（0.1s delay + 0.1s 回弹）；框底色过渡 | 0.2s 总长（`ease_in_back`）；0.3s `slow` | `MotionValue` + 复合曲线 |
+| Radio | dot scale + 边框颜色 | 0.3s `slow`（`ease_in_out_circ`）；0.2s | `MotionValue` |
+| Slider | handle 光圈 + 颜色过渡（paint_bounds 外扩，热区不变） | 0.2s `base` | `MotionValue` |
+| Rate | hover 星 scale(1.1) + 颜色过渡 | 0.2s `base` | `MotionValue` |
+| FormItem | 校验 help 绘制期 opacity+clip 揭示/收起（出现布局一次、收尾折叠一次） | 0.2s `base` / 主题 default | `AnimationController` + `_HelpReveal` |
+| Tabs | ink bar 位置/宽高过渡；tab hover 文字色 / 关闭图标 | 0.3s `slow` / 主题 default | 绘制期 `Tween` + `MotionValue` |
+| Menu（inline） | 子菜单展开/收起（clip + opacity + 箭头 rotate 90°；展开布局一次，收起绘制期上移、settled 后布局一次） | 0.2s `base` / 主题 default | `MotionValue` + 绘制期 clip |
+| Segmented | 滑块 x/w 过渡（既有）；颜色过渡**未做**（P2 自增强级） | 0.2s `base` | 既有 `Tween` |
+| Collapse | 内容高度动画（既有，ADR 0008 合法布局动画）+ 箭头 rotate 0→90° | 0.3s `slow` / 主题 default | 既有 controller + 绘制期 rotate |
+| Modal / ModalMask | 遮罩 fade + 面板 zoom（scale 0.2→1）；命中按 zoom 逆变换 | 0.3s `slow`（enter `ease_out_circ` / leave `ease_in_out_circ`） | `_AnimatedOverlayBase` |
+| Drawer | 边缘 slide + 遮罩 fade；命中与绘制期偏移同源 | 0.3s `slow`（enter `ease_out_circ` / leave `ease_in_out_circ`） | `_AnimatedOverlayBase` + 逆变换 |
+| Tooltip / Popover / Popconfirm | zoom-big-fast：scale 0.8→1 + fade，缩放原点 = 箭头尖端；退场 settled 后 release | 0.1s `fast`（enter `ease_out_circ` / leave `ease_in_out_circ`） | `OverlayMotion` |
+| MenuPanel / ContextMenu | 入场 zoom+fade；**整体关闭逐面板退场**（收尾后才出层，退场帧继续绘制） | 0.1s `fast`（enter `ease_out_circ` / leave `ease_in_out_circ`；hidden = opacity 0 + scale 0.85，原点面板左上角） | `Presence`（基于 `OverlayMotion`）+ `MenuPanelController.close_all(animate=True)` |
+| Message | 滑入/滑出 + 让位（距离 64 = v6 `notificationMotionOffset`）；可选 stack 折叠（默认关闭）；列表高度绘制期过渡 | 0.3s `slow` / `ease_in_out_cubic` | `NoticeMotion` + `NoticeListHeight` |
+| Notification | 边缘滑入（位移 = 卡片宽/高）+ 堆叠折叠（0.06/层）+ 列表高度过渡（0.2s delay + 0.6s） | 0.3s `slow` / `ease_in_out_cubic` | `NoticeMotion` + `stack_fold_pose` |
+| Badge | 数字/圆点 zoom（回弹 1.11）；processing 呼吸环 | 0.3s `slow`（`ease_out_back` + `Tween(clamp=False)`）；1.2s 循环 | 绘制期 `Tween` / `Curves`；直接 `Animatable`（含暂停协议） |
+| Progress | 确定态 percent 过渡；不确定态循环（reduced/off 静态） | 0.3s `slow`（`ease_in_out_circ`） | 绘制期 `Tween` |
+| Card | hoverable 阴影/边框过渡 | 0.2s `base` | `MotionValue` + `lerp_color` |
+| Upload | 进度条过渡 | 0.3s `slow`（`ease_in_out_circ`） | 绘制期 `Tween` |
+| Carousel | 切项平移 + clip | 0.5s（antd react-slick `speed`，命名常量）/ 主题 default | 绘制期 `Tween` + clip |
+| Skeleton | 渐变扫光（替代旧透明度脉冲） | 1.4s 循环（antd `loading`，装饰常量）/ `linear` | 直接 `Animatable`（含暂停协议） |
+| Spin / SimpleLoading / DotLoading | 旋转 / 呼吸循环（既有） | 既有 | `_LoadingBase`（reduced/off 静态不注册） |
+| Alert | 关闭 fade 离场 | 0.2s `base` | `OverlayMotion` |
+| Fullscreen | 显隐 fade（服务语义即时生效） | 0.2s `base` | `OverlayMotion` |
+| Show / 列表项（appear-leave） | 通用「退出中」机制 `ui/_presence.py`：`Show(transition=True)` 可选开启（默认 False 保持立即卸载）——退场期间保留挂载 / 占布局 / 不可命中，收尾后卸载；可中断、on_exit_done 恰好一次；可复用于 For / 路由 / display 列表项 | Show 0.2s `base`（enter/leave 主题 easing token）；其他调用方传 token | `Presence`（基于 `OverlayMotion`） |
+
+**动效关闭行为（reduced / off）**：上表全部动效直接跳变终值、不注册 controller；
+装饰循环（loading 三件套 / Progress indeterminate / Badge processing / Skeleton 扫光）
+显示静态形态；`AnimatedProps` 在 `update()` / 挂载动画时直接写入终值；依赖完成回调的
+退场（浮层淡出、Message 移除、菜单关闭）由 `AnimationManager.finish_all()` →
+`complete_immediately()` 落终值并触发清理。
+
+**未落地（自增强级 / 低优先）**：`Segmented` 颜色过渡、`Tree` / `Table` 展开箭头旋转
+（antd 无内置动效，审计判定为非差距）、antd v6 Wave 的 `triggerType` / `colorSource`
+组件级配置、`Progress` `status=active` 2.4s 流光。
+
+### 8.7 组件级验收清单（新增动效必须自测）
+
+每补一个组件动效必须同时补：
+
+1. **降级路径**：无 `animation_manager` / `reduced` / `off` 下直接跳终值、零注册；
+2. **逐帧失效**：动画帧 `request_repaint()` 次数 > 0，`request_layout()` 次数 = 0
+   （布局动画除外，且必须落在条目级布局根内）；
+3. **分层验收**：动画稳定帧 token 只含条目层（浮层）或 `BASE_LAYER`（页面级状态过渡），
+   `mark_all_layers_dirty` 不增加；
+4. **收尾清理**：退场动画完成后 controller 注销、引用 / 定时器清理，
+   依赖完成回调的路径在动效关闭时也执行回调；
+5. **中断语义**：显隐 / 状态过渡可中断续播（从当前 pose/值继续），不跳回起点。

@@ -1,8 +1,22 @@
 """Dropdown 测试。"""
 
+import time
+
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import Button, Dropdown, MenuItem, TriggerMode, Window
+
+
+def _settle_animation(win, runner, frames: int = 10):
+    """确定性推进面板退场动画。
+
+    headless 帧 delta 默认取墙钟（进程早期 ``perf_counter`` 可能小于 1，回拨 1s
+    会变负）；这里直接把上一帧时间设为「当前 - 1/15」，保证 delta 取满
+    ``AnimationManager._MAX_DELTA``。
+    """
+    for _ in range(frames):
+        win.animation_manager._last_frame_time = time.perf_counter() - 1.0 / 15.0
+        runner.pump_frame()
 
 
 def _mount(dropdown, width=500, height=320):
@@ -111,11 +125,14 @@ class TestDropdownControlled:
 
     def test_controlled_false_closes(self):
         dropdown = Dropdown(child=Button(text="操作"), menu=_items(), open=True)
-        _, runner = _mount(dropdown)
+        win, runner = _mount(dropdown)
         try:
             dropdown.open = False
             assert dropdown.open is False
-            assert dropdown._panel is None or not dropdown._panel.visible
+            # 面板先播 0.2s slide-down 退场，settled 后才隐藏 / 出层
+            assert dropdown._panel is not None and dropdown._panel.visible
+            _settle_animation(win, runner)
+            assert dropdown._panel is not None and not dropdown._panel.visible
         finally:
             runner.teardown()
 

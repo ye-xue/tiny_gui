@@ -519,6 +519,8 @@ class TestMenuHorizontal:
         assert window.find_component_at(int(px + 5), int(py + 5)) is not panel
 
         for _ in range(30):
+            # 确定性推进动画帧（pump_frame 的 delta 依赖墙钟，单帧不足以走完 0.1s 退场）
+            window.animation_manager._process_frame(1 / 60)
             runner.pump_frame()
             if not window.overlay_host.contains(panel):
                 break

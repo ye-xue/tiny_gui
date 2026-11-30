@@ -22,6 +22,11 @@ def _open(popconfirm, runner):
     runner.pump_frame()
 
 
+def _settle(window):
+    """立即收尾显隐动画：zoom-big-fast 退场 settled 后才 release / 通知关闭。"""
+    window.animation_manager.finish_all()
+
+
 def _center(widget):
     ax, ay = widget.get_absolute_position()
     return int(ax + widget.width / 2), int(ay + widget.height / 2)
@@ -74,6 +79,9 @@ class TestPopconfirmInteraction:
         runner.click(x, y)
         runner.pump_frame()
         assert pc.open is False
+        # 退场动画 settled 后才触发关闭回调
+        _settle(window)
+        runner.pump_frame()
         assert changes == [True, False]
 
     def test_outside_click_closes(self, headless_runner):

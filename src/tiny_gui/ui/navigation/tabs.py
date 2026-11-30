@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Rect
+from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
@@ -18,9 +19,13 @@ from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, TabPosition, TabType
+from ..motion import MotionValue, animation_manager_of, lerp_color, motion_curve, motion_duration
 
 # 关闭按钮命中区外扩（视觉图标 12 → 点击区 16），仅用于命中判定，不参与布局
 _CLOSE_HIT_PAD = 2.0
+
+# ink bar 绘制期过渡矩形（局部坐标 x, y, w, h）
+_INDICATOR_RECT = Tuple[float, float, float, float]
 
 
 @dataclass
@@ -72,6 +77,9 @@ class _TabTitle(Component):
         self._icon = icon
         self._closable = closable
         self._close_hovered = False
+        # 动效（批次 1，绘制期）：tab hover 文字色 / 关闭图标 color 0.3s（antd tab 按钮 all .3s）
+        self._hover_motion = MotionValue(self, duration="slow", curve="default")
+        self._close_motion = MotionValue(self, duration="slow", curve="default")
         if icon is not None:
             self.add_child(icon)
 
@@ -87,12 +95,26 @@ class _TabTitle(Component):
     def _handle_mouse_enter(self, event):
         if not self._disabled:
             self._hovered = True
+            self._hover_motion.set_target(1.0)
             self.request_repaint()
 
     def _handle_mouse_leave(self, event):
         self._hovered = False
         self._close_hovered = False
+        self._hover_motion.set_target(0.0)
+        self._close_motion.set_target(0.0)
         self.request_repaint()
+
+    def _sync_motion_targets(self) -> None:
+        """把当前悬停态同步为动效目标（render 首行调用；只改进度不触发布局）。"""
+        self._hover_motion.set_target(1.0 if (self._hovered and not self._disabled) else 0.0)
+        self._close_motion.set_target(1.0 if self._close_hovered else 0.0)
+
+    def on_unmount(self):
+        # 卸载时立即落位并注销 controller（保留 MotionValue 以便复挂载复用）
+        self._hover_motion.snap_to(self._hover_motion.target)
+        self._close_motion.snap_to(self._close_motion.target)
+        super().on_unmount()
 
     def _icon_size(self) -> Tuple[float, float]:
         if self._icon is None:
@@ -134,6 +156,7 @@ class _TabTitle(Component):
             hovered = x <= event.local_x <= x + w and y <= event.local_y <= y + h
         if hovered != self._close_hovered:
             self._close_hovered = hovered
+            self._close_motion.set_target(1.0 if hovered else 0.0)
             self.request_repaint()
         if hovered:
             self.set_cursor(CursorType.HAND)
@@ -208,14 +231,17 @@ class _TabTitle(Component):
             context.draw_rectangle(Rect(0, 0, self.width, tab_height), fill_color=t.bg_container)
 
         # 渲染图标 + 文字（整体居中；关闭按钮占右侧）
+        self._sync_motion_targets()
         if self._disabled:
             color = t.text_disabled
         elif self._is_active:
             color = self._tabs_ref.effective_color
-        elif self._hovered:
-            color = self._tabs_ref.effective_hover_color
         else:
             color = t.text
+        # hover 文字色过渡（0.3s）：从基础态插值到 colorPrimaryHover（禁用态不动）
+        hover_progress = max(0.0, min(1.0, self._hover_motion.value))
+        if not self._disabled and hover_progress > 0.0:
+            color = lerp_color(color, self._tabs_ref.effective_hover_color, hover_progress)
 
         text_w = self._label_width()
         _, text_h = self.get_preferred_size()
@@ -238,16 +264,15 @@ class _TabTitle(Component):
             color,
         )
 
-        # 关闭图标：AntD tab-remove 无底色，默认 colorTextDescription，悬停 colorText
+        # 关闭图标：AntD tab-remove 无底色，默认 colorTextDescription，悬停 colorText（0.3s 过渡）
         rect = self._close_icon_rect()
         if rect is not None:
             x, y, size, h = rect
+            close_progress = max(0.0, min(1.0, self._close_motion.value))
             if self._disabled:
                 close_color = t.text_disabled
-            elif self._close_hovered:
-                close_color = t.text
             else:
-                close_color = t.text_tertiary
+                close_color = lerp_color(t.text_tertiary, t.text, close_progress)
             cx, cy = x + size / 2, y + size / 2
             half = size / 2 - 1.5
             context.draw_line(cx - half, cy - half, cx + half, cy + half, close_color, 1.0)
@@ -588,6 +613,14 @@ class Tabs(Component):
         self._on_edit = on_edit
         self._tab_bar_extra_content: Optional[Component] = None
         self._add_button: Optional[_TabAddButton] = None
+        # ink bar 动效（antd 签名动效）：绘制期 Tween(x,w)/(y,h)，0.3s theme.duration_slow。
+        # 起点/目标在 layout 后按新 _title_rects 计算；首帧直接落位；动画帧禁止 request_layout。
+        self._ink_display: Optional[_INDICATOR_RECT] = None
+        self._ink_target: Optional[_INDICATOR_RECT] = None
+        self._ink_tweens: Optional[Tuple[Tween, Tween, Tween, Tween]] = None
+        self._ink_ctrl = AnimationController(0.0)
+        self._ink_curved = CurvedAnimation(self._ink_ctrl, Curves.ease_in_out)
+        self._ink_ctrl.add_listener(self._on_ink_frame)
 
         # property 参数走 setter（color/tab_height/font_size/indicator_height 需在 _rebuild_tab_titles 之前赋值；
         # size setter 会触发 _rebuild_tab_titles，须在其后）
@@ -616,6 +649,7 @@ class Tabs(Component):
         theme_manager.add_listener(self._on_theme_changed)
 
     def on_unmount(self):
+        self._stop_indicator_animation()
         theme_manager.remove_listener(self._on_theme_changed)
         super().on_unmount()
 
@@ -652,6 +686,95 @@ class Tabs(Component):
         if self._on_change:
             self._on_change(item.key)
         self.request_layout()
+
+    # ==================== ink bar 过渡（antd 签名动效，绘制期） ====================
+
+    def _active_indicator_rect(self) -> Optional[_INDICATOR_RECT]:
+        """由 layout 结果计算 ink bar 目标矩形（line 外观 / 有激活项时）。"""
+        active_idx = self._active_index_of()
+        if self.type is not TabType.LINE or not (0 <= active_idx < len(self._items)):
+            return None
+        rect = self._title_rects.get(active_idx)
+        if rect is None:
+            return None
+        x, y, w, h = rect
+        ind = float(self.effective_indicator_height)
+        position = self.tab_position
+        if position is TabPosition.TOP:
+            return (x, y + h - ind, w, ind)
+        if position is TabPosition.BOTTOM:
+            return (x, y, w, ind)
+        if position is TabPosition.LEFT:
+            return (x + w - ind, y, ind, h)
+        return (x, y, ind, h)
+
+    def _sync_indicator(self) -> None:
+        """layout 完成后对齐 ink bar。
+
+        - 首帧 / 首次启用 line 外观：直接落位（无动画）；
+        - 目标变化（切换 / 尺寸变化）：从当前显示矩形 Tween 到新目标（可中断续播）；
+        - 动效关闭 / 无 ``animation_manager``：直接跳终值。
+        """
+        target = self._active_indicator_rect()
+        if target is None:
+            self._stop_indicator_animation()
+            self._ink_display = None
+            self._ink_target = None
+            return
+        if self._ink_target is not None and target == self._ink_target:
+            return
+        if self._ink_target is None:
+            self._ink_target = target
+            self._ink_display = target
+            return
+        begin = self._ink_display if self._ink_display is not None else self._ink_target
+        # antd Tabs ink bar：width / left / right 过渡 0.3s（theme.duration_slow）
+        duration = motion_duration("slow")
+        manager = animation_manager_of(self)
+        if duration <= 0.0 or manager is None or begin == target:
+            self._stop_indicator_animation()
+            self._ink_target = target
+            self._ink_display = target
+            self.request_repaint()
+            return
+        self._ink_tweens = (
+            Tween(begin[0], target[0]),
+            Tween(begin[1], target[1]),
+            Tween(begin[2], target[2]),
+            Tween(begin[3], target[3]),
+        )
+        self._ink_target = target
+        self._ink_curved._curve = motion_curve("default")
+        self._ink_ctrl.duration = duration
+        self._ink_ctrl.reset()
+        self._ink_ctrl.forward()
+        manager.register(self._ink_ctrl)
+
+    def _on_ink_frame(self) -> None:
+        """controller listener：绘制期 Tween 求值并逐帧失效（禁止逐帧布局）。"""
+        tweens = self._ink_tweens
+        if tweens is None:
+            return
+        progress = self._ink_curved.value
+        self._ink_display = (
+            float(tweens[0].lerp(progress)),
+            float(tweens[1].lerp(progress)),
+            float(tweens[2].lerp(progress)),
+            float(tweens[3].lerp(progress)),
+        )
+        if not self._ink_ctrl.is_animation_active():
+            self._ink_display = self._ink_target
+            self._ink_tweens = None
+        self.request_repaint()
+
+    def _stop_indicator_animation(self) -> None:
+        if self._ink_tweens is None:
+            return
+        self._ink_tweens = None
+        self._ink_ctrl.stop()
+        manager = animation_manager_of(self)
+        if manager is not None:
+            manager.unregister(self._ink_ctrl)
 
     def _is_item_closable(self, item: TabItem) -> bool:
         if item.closable is not None:
@@ -822,6 +945,8 @@ class Tabs(Component):
                 assert child is not None
                 child.set_bounds_internal(content_x, 0.0, child.width, child.height)
 
+        # ink bar 目标必须在布局完成后按新 _title_rects 计算（切换时标题已重建）
+        self._sync_indicator()
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -844,20 +969,13 @@ class Tabs(Component):
             line_x = bar_w if position is TabPosition.LEFT else self.width - bar_w
             context.draw_line(line_x, 0, line_x, self.height, t.border_secondary, 1)
 
-        # 指示条（line 外观）
+        # 指示条（line 外观）：绘制期 Tween 插值矩形（动画帧不触发布局）
         active_idx = self._active_index_of()
-        if self.type is TabType.LINE and 0 <= active_idx < n and active_idx in self._title_rects:
-            x, y, w, h = self._title_rects[active_idx]
-            ind = float(self.effective_indicator_height)
-            if position is TabPosition.TOP:
-                rect = Rect(x, y + h - ind, w, ind)
-            elif position is TabPosition.BOTTOM:
-                rect = Rect(x, y, w, ind)
-            elif position is TabPosition.LEFT:
-                rect = Rect(x + w - ind, y, ind, h)
-            else:
-                rect = Rect(x, y, ind, h)
-            context.draw_rectangle(rect, fill_color=self.effective_color)
+        if self.type is TabType.LINE and self._ink_display is not None:
+            ink_x, ink_y, ink_w, ink_h = self._ink_display
+            context.draw_rectangle(
+                Rect(ink_x, ink_y, ink_w, ink_h), fill_color=self.effective_color
+            )
 
         if self._add_button is not None and self._add_button.visible:
             self._add_button.paint(context)

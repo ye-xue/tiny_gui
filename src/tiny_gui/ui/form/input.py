@@ -5,7 +5,7 @@ Input 输入框组件
 
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
 
-from ...core import Font, Rect
+from ...core import Color, Font, Rect
 from ...core.events import EventType, ImePurpose
 from ...core.logger import logger
 from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap_to_cluster_boundary
@@ -19,12 +19,19 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputType, InputVariant, ValidateStatus
 from ..layouts.scrollbar import compute_thumb_extent
+from ..motion import MotionValue, dispose_motion_values, lerp_color
 from .input_history import InputHistory
 from .input_ime import InputImeController
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..layouts.scrollbar import Scrollbar
 from .input_text_model import InputTextModel
+
+# antd v6 Input ``activeShadow`` 规格（seed token ``controlOutline`` /
+# ``controlOutlineWidth``）：``box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1)``，
+# 即 2px 扩散环 + 10% 主题色 alpha。焦点态按 focus 进度同时外扩与淡入。
+_ACTIVE_SHADOW_SPREAD = 2
+_ACTIVE_SHADOW_ALPHA = 26  # int(round(255 * 0.1))；antd controlOutline 10% 不透明度
 
 
 class Input(Component):
@@ -38,6 +45,11 @@ class Input(Component):
     _BLINK_INTERVAL_MS = 350
     _blink_timer_id: Optional[int]
     _scrollbar: Optional["Scrollbar"]
+    # 状态过渡（绘制期进度）：focus 外发光 + hover/focus 边框色插值
+    _focused: bool
+    _hover_progress: MotionValue
+    _focus_progress: MotionValue
+    _motion_values: List[MotionValue]
 
     @property
     def _control_gap(self) -> int:
@@ -381,6 +393,21 @@ class Input(Component):
         self._apply_ime_settings()
 
     @property
+    def focused(self) -> bool:
+        """是否拥有键盘焦点（焦点态边框 / 外发光过渡的驱动源）。"""
+        return self._focused
+
+    @focused.setter
+    def focused(self, value: bool):
+        value = bool(value)
+        if self._focused == value:
+            return
+        self._focused = value
+        # 绘制期进度：边框色 + activeShadow 外发光逐帧插值（只重绘，不重排）
+        self._focus_progress.set_target(1.0 if value else 0.0)
+        self.request_repaint()
+
+    @property
     def placeholder(self) -> str:
         return self._placeholder
 
@@ -577,6 +604,14 @@ class Input(Component):
         self.scroll_offset_y: float = 0
         self._line_height = 0
 
+        # 状态过渡进度（绘制期）：hover / focus 0→1；只 request_repaint()，
+        # 动画帧绝不 request_layout()（AGENTS §8.7）。降级路径由 MotionValue 承担
+        # （无窗口 / 动效关闭 / duration 0 时直接跳终值）。
+        self._hover_progress = MotionValue(self, initial=0.0, duration="base")
+        self._focus_progress = MotionValue(self, initial=0.0, duration="base")
+        self._motion_values = [self._hover_progress, self._focus_progress]
+        # focused 手写 property：setter 驱动 focus 进度，首次赋值前初始化
+        self._focused = False
         self.focused = False
 
         self._cached_content_height = 0
@@ -629,8 +664,10 @@ class Input(Component):
             window.focus_manager.register(self)
 
     def on_unmount(self):
-        """卸载时停止光标闪烁定时器（基类已负责释放鼠标捕获与焦点注销）"""
+        """卸载时停止光标闪烁定时器与状态过渡动画（基类已负责释放鼠标捕获与焦点注销）"""
         self._stop_cursor_blink()
+        dispose_motion_values(self)
+        super().on_unmount()
 
     def _on_focus_internal(self):
         """焦点获得时的内部状态处理（用户 on_focus 回调由基类事件注册分发）"""
@@ -1434,6 +1471,7 @@ class Input(Component):
         """处理鼠标移入事件"""
         if not self._hovered:
             self._hovered = True
+            self._hover_progress.set_target(1.0)
             self.request_repaint()
         if self.enabled:
             self.set_cursor(CursorType.IBEAM)
@@ -1444,6 +1482,7 @@ class Input(Component):
         """处理鼠标移出事件"""
         if self._hovered:
             self._hovered = False
+            self._hover_progress.set_target(0.0)
             self.request_repaint()
         self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
 
@@ -2406,6 +2445,33 @@ class Input(Component):
                 return result
         return self
 
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点 activeShadow 环在布局矩形外绘制，保守外扩。
+
+        仅影响视口剔除；布局与命中仍以布局矩形为准（``find_component_at`` /
+        ``hit_test`` 不变，视觉外扩不扩大热区）。
+        """
+        grow = float(_ACTIVE_SHADOW_SPREAD)
+        return (-grow, -grow, self.width + grow * 2, self.height + grow * 2)
+
+    def _draw_active_shadow(self, context: IGraphicsContext, color: Color, progress: float) -> None:
+        """绘制 antd ``activeShadow`` 等价的外发光环（绘制期，纯自绘）。
+
+        antd v6 Input 焦点态 ``box-shadow: 0 0 0 2px rgba(color, 0.1)`` 是
+        **扩散环**而非模糊阴影：用外扩圆角矩形填充实现（先画环、后画主体
+        覆盖内部）。``draw_glow_effect`` / ``draw_shadow`` 走 D2D 径向渐变，
+        对宽扁输入框会形成椭圆衰减、长边溢出，与 antd 规格不等价，故不采用。
+        环的扩散量与 alpha 都按 focus 进度插值，进场 / 退场连续。
+        """
+        ratio = max(0.0, min(1.0, float(progress)))
+        grow = _ACTIVE_SHADOW_SPREAD * ratio
+        ring_color = color.with_alpha(int(round(_ACTIVE_SHADOW_ALPHA * ratio)))
+        context.draw_rectangle(
+            Rect(-grow, -grow, self.width + grow * 2, self.height + grow * 2),
+            fill_color=ring_color,
+            radius=self.border_radius + grow,
+        )
+
     def render(self, context: IGraphicsContext):
         """渲染输入框 - 全部使用逻辑像素，渲染层自动转换"""
         # IME/光标可见性计算依赖绝对坐标，需在 translate 之前执行
@@ -2413,26 +2479,42 @@ class Input(Component):
             self._ensure_cursor_visible(context)
             self._set_ime_window_position()
 
+        ring_color: Optional[Color]
+        ring_progress: float
         if not self.enabled:
             # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-            bg_color = theme_manager.current_theme.fill_tertiary
-            border_color = theme_manager.current_theme.border_disabled
-            text_color = theme_manager.current_theme.text_disabled
+            theme = theme_manager.current_theme
+            bg_color = theme.fill_tertiary
+            border_color = theme.border_disabled
+            text_color = theme.text_disabled
+            ring_color = None
+            ring_progress = 0.0
         else:
             # readonly 保持正常视觉（与 Element Plus 一致），仅禁止编辑
-            bg_color = theme_manager.current_theme.bg_container
             theme = theme_manager.current_theme
-            if self._status == ValidateStatus.ERROR:
-                border_color = theme.error
-            elif self._status == ValidateStatus.WARNING:
-                border_color = theme.warning
-            elif self.focused:
-                border_color = theme.primary
-            elif self._hovered:
-                border_color = surface_colors(theme).border_hover
-            else:
-                border_color = theme.border
+            bg_color = theme.bg_container
             text_color = theme.text
+            hover_progress = self._hover_progress.value
+            focus_progress = self._focus_progress.value
+            if self._status == ValidateStatus.ERROR:
+                # antd：error 态保持语义色，hover / focus 深化到 colorErrorHover
+                border_color = lerp_color(theme.error, theme.error_hover, max(hover_progress, focus_progress))
+                ring_color = theme.error
+            elif self._status == ValidateStatus.WARNING:
+                border_color = lerp_color(theme.warning, theme.warning_hover, max(hover_progress, focus_progress))
+                ring_color = theme.warning
+            else:
+                # 边框色：normal → hover（border_hover）→ focus（primary）两段插值
+                border_color = lerp_color(theme.border, surface_colors(theme).border_hover, hover_progress)
+                border_color = lerp_color(border_color, theme.primary, focus_progress)
+                ring_color = theme.primary
+            # borderless 无边框，不绘制 activeShadow 环
+            ring_progress = focus_progress if self.variant != InputVariant.BORDERLESS else 0.0
+
+        # focus 外发光（antd activeShadow 等价）：绘制期外扩扩散环，只影响绘制，
+        # 不影响布局与命中（paint_bounds 已外扩，find_component_at 仍按布局矩形守卫）
+        if ring_color is not None and ring_progress > 0.0:
+            self._draw_active_shadow(context, ring_color, ring_progress)
 
         rect = Rect(0, 0, self.width, self.height)
 

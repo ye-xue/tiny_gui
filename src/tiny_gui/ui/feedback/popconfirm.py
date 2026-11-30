@@ -286,7 +286,7 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
 
     # ==================== 渲染 ====================
 
-    def render(self, context: IGraphicsContext):
+    def _render_content(self, context: IGraphicsContext):
         pc = self._popconfirm
         t = theme_manager.current_theme
         metrics = popconfirm_metrics()
@@ -357,7 +357,8 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
     # ==================== 命中 ====================
 
     def find_component_at(self, x: float, y: float):
-        if not self.visible or not self.contains_point(x, y):
+        # 退场动画期间视觉仍在，但点击路由到下层（与关闭语义一致）
+        if self.is_closing or not self.visible or not self.contains_point(x, y):
             return None
         for child in reversed(self._children):
             if not child.visible:
@@ -735,18 +736,31 @@ class Popconfirm(SingleChildPropertyMixin, Component):
             self._bubble_dirty = True
             self._adopt_bubble()
             self._register_escape()
+            if notify and self._on_open_change is not None:
+                self._on_open_change(True)
         else:
-            self._pending_generation += 1
-            self._loading_internal = False
-            self._unregister_escape()
-            self._cancel_hover_close()
-            root = self.get_root_window()
-            if root is not None and self._bubble is not None:
-                root.overlay_host.release(self._bubble)
-            if self._bubble is not None:
-                self._bubble._sync_loading()
-        if notify and self._on_open_change is not None:
-            self._on_open_change(value)
+            self._animate_bubble_close(notify)
+
+    def _animate_bubble_close(self, notify: bool):
+        """退场：先播 zoom-big-fast，收尾后再 release 并通知关闭回调。"""
+        self._pending_generation += 1
+        self._loading_internal = False
+        self._unregister_escape()
+        self._cancel_hover_close()
+        bubble = self._bubble
+        if bubble is not None:
+            bubble._sync_loading()
+        root = self.get_root_window()
+        if bubble is not None and root is not None:
+            def _release() -> None:
+                root.overlay_host.release(bubble)
+                if notify and self._on_open_change is not None:
+                    self._on_open_change(False)
+
+            bubble.animate_close(_release)
+        elif notify and self._on_open_change is not None:
+            # 无窗口 / 气泡从未创建：无动画环境，直接落关闭回调
+            self._on_open_change(False)
 
     def _request_open(self, value: bool):
         if self._disabled and value:

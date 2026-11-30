@@ -2,7 +2,8 @@
 
 组合式实现：内部复用 Input（文本编辑 / IME / 前缀后缀 / size / variant），
 InputNumber 在其右侧绘制步进按钮并在捕获阶段拦截按钮点击。
-步进按钮对齐 antd：默认隐藏，悬停或聚焦时贴右边框显示。
+步进按钮对齐 antd：默认隐藏，悬停或聚焦时贴右边框显示；槽位**固定保留**，
+显隐只走绘制期 opacity 淡入淡出（不再逐次改槽宽，消除布局跳动）。
 """
 
 from typing import Any, Callable, Optional, Tuple, Union
@@ -16,6 +17,7 @@ from .._metrics import input_number_metrics
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputVariant, ValidateStatus
 from ..layouts import Row, SizedBox
+from ..motion import MotionValue, dispose_motion_values
 from .input import Input
 
 __all__ = ["InputNumber"]
@@ -29,6 +31,9 @@ class InputNumber(Component):
         InputNumber(value=3, min=0, max=10, step=1, precision=0)
         InputNumber(value=1234.5, formatter=lambda s: f"{float(s):,.2f}", parser=lambda s: s.replace(",", ""))
     """
+
+    #: 步进按钮淡入淡出进度（绘制期 opacity；只 request_repaint，不改槽宽）
+    _stepper_fade: MotionValue
 
     def __init__(
         self,
@@ -98,6 +103,10 @@ class InputNumber(Component):
         self._stepper_spacer: Optional[SizedBox] = None
         self._suffix_state: Optional[Tuple[bool, int]] = None
         self._suffix_component = suffix
+        # 步进按钮显隐动效（绘制期 opacity）：无窗口 / 动效关闭 / duration=0 时
+        # MotionValue 直接跳终值；动画帧只 request_repaint，不改槽宽 → 无布局跳动。
+        self._stepper_fade = MotionValue(self, initial=0.0, duration="base")
+        self._motion_values = [self._stepper_fade]
 
         self._input = Input(
             placeholder=placeholder,
@@ -458,30 +467,34 @@ class InputNumber(Component):
         steppable = self._controls and not self.disabled and not self.read_only
         state = (steppable, id(suffix))
         if state == self._suffix_state:
-            self._update_stepper_slot()
+            self._sync_stepper_fade()
             return
         self._suffix_state = state
         self._stepper_spacer = None
         if not steppable:
             # 步进按钮不会出现时不预留槽位（对齐 antd 禁用/只读隐藏 handler-wrap）
             self._input.suffix = suffix
+            self._sync_stepper_fade()
             return
         children = [suffix] if suffix is not None else []
-        spacer = SizedBox(width=int(self._stepper_width()) if self._stepper_visible else 0)
+        # 固定槽位：无论步进按钮当前是否可见都保留宽度，显隐只改绘制期 opacity
+        spacer = SizedBox(width=int(self._stepper_width()))
         children.append(spacer)
         self._stepper_spacer = spacer
         self._input.suffix = Row(children=children, spacing=0, main_axis_size="min", cross_axis_align="center")
+        self._sync_stepper_fade()
 
-    def _update_stepper_slot(self) -> None:
-        """按步进按钮显隐调整 suffix 让位槽宽（antd：隐藏时 suffix 靠边，显示时左移让位）。"""
-        spacer = self._stepper_spacer
-        if spacer is None:
+    def _sync_stepper_fade(self) -> None:
+        """同步步进按钮淡入淡出目标（绘制期 opacity，不触发布局）。
+
+        槽位固定后显隐不再改 ``SizedBox.preferred_width``：动画帧只有
+        ``request_repaint()``（AGENTS §8.7 / 审计批次 2 InputNumber）。
+        """
+        if not self._controls or self.disabled or self.read_only:
+            # 不可步进时直接落 0（禁用 / 只读不播放消失动画）
+            self._stepper_fade.snap_to(0.0)
             return
-        width = self._stepper_width() if self._stepper_visible else 0.0
-        if spacer.preferred_width == width:
-            return
-        spacer.preferred_width = width
-        spacer.request_layout()
+        self._stepper_fade.set_target(1.0 if self._stepper_visible else 0.0)
 
     @property
     def _stepper_visible(self) -> bool:
@@ -522,7 +535,7 @@ class InputNumber(Component):
         if self._hovered:
             return
         self._hovered = True
-        self._update_stepper_slot()
+        self._sync_stepper_fade()
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
@@ -540,11 +553,11 @@ class InputNumber(Component):
             return
         self._hovered = False
         self._stepper_hovered = -1
-        self._update_stepper_slot()
+        self._sync_stepper_fade()
         self.request_repaint()
 
     def _handle_input_focus_change(self, event=None):
-        self._update_stepper_slot()
+        self._sync_stepper_fade()
         self.request_repaint()
 
     # ==================== 布局 / 渲染 ====================
@@ -562,37 +575,54 @@ class InputNumber(Component):
 
     def render(self, context: IGraphicsContext):
         self._input.paint(context)
-        if not self._stepper_visible:
+        if not self._controls or self.disabled or self.read_only:
             return
-        t = theme_manager.current_theme
-        x, y, w, h = self._stepper_rects()[0]
-        wrap_w = max(0.0, self.width - x - 1)  # 右侧留出 1px 边框
-        wrap_h = max(0.0, self.height - 2)
-        if self.variant != InputVariant.BORDERLESS:
-            # antd：handler-wrap 背景 colorBgContainer + 左侧竖线与上下分隔线 colorBorder
-            context.draw_rectangle(
-                Rect(x, y, wrap_w, wrap_h),
-                fill_color=t.bg_container,
-                radius=max(0.0, self._input.border_radius - 1),
-            )
-            context.draw_line(x, y, x, y + wrap_h, t.border, 1)
-            context.draw_line(x, y + wrap_h / 2, x + wrap_w, y + wrap_h / 2, t.border, 1)
-        for index, (rx, ry, rw, rh) in enumerate(self._stepper_rects()):
-            enabled = self._can_step(1 if index == 0 else -1)
-            if not enabled:
-                color = t.text_disabled
-            elif index == self._stepper_hovered:
-                color = t.primary  # antd：handler 悬停时箭头转主色
-            else:
-                color = t.text_tertiary
-            cx = rx + rw / 2
-            cy = ry + rh / 2
-            half = 4.0
-            if index == 0:
-                points = [(cx - half, cy + 2), (cx + half, cy + 2), (cx, cy - 2)]
-            else:
-                points = [(cx - half, cy - 2), (cx + half, cy - 2), (cx, cy + 2)]
-            context.draw_polygon(points, fill_color=color)
+        # 绘制期 fade：槽位固定，显隐只改 opacity（分层渲染逐帧 request_repaint 由
+        # MotionValue 上报；动画帧绝不 request_layout，AGENTS §8.7）。
+        progress = float(self._stepper_fade.value)
+        if progress <= 0.0 and not self._stepper_visible:
+            return
+        faded = progress < 1.0
+        if faded:
+            context.save()
+            context.set_opacity(progress)
+        try:
+            t = theme_manager.current_theme
+            x, y, w, h = self._stepper_rects()[0]
+            wrap_w = max(0.0, self.width - x - 1)  # 右侧留出 1px 边框
+            wrap_h = max(0.0, self.height - 2)
+            if self.variant != InputVariant.BORDERLESS:
+                # antd：handler-wrap 背景 colorBgContainer + 左侧竖线与上下分隔线 colorBorder
+                context.draw_rectangle(
+                    Rect(x, y, wrap_w, wrap_h),
+                    fill_color=t.bg_container,
+                    radius=max(0.0, self._input.border_radius - 1),
+                )
+                context.draw_line(x, y, x, y + wrap_h, t.border, 1)
+                context.draw_line(x, y + wrap_h / 2, x + wrap_w, y + wrap_h / 2, t.border, 1)
+            for index, (rx, ry, rw, rh) in enumerate(self._stepper_rects()):
+                enabled = self._can_step(1 if index == 0 else -1)
+                if not enabled:
+                    color = t.text_disabled
+                elif index == self._stepper_hovered:
+                    color = t.primary  # antd：handler 悬停时箭头转主色
+                else:
+                    color = t.text_tertiary
+                cx = rx + rw / 2
+                cy = ry + rh / 2
+                half = 4.0
+                if index == 0:
+                    points = [(cx - half, cy + 2), (cx + half, cy + 2), (cx, cy - 2)]
+                else:
+                    points = [(cx - half, cy - 2), (cx + half, cy - 2), (cx, cy + 2)]
+                context.draw_polygon(points, fill_color=color)
+        finally:
+            if faded:
+                context.restore()
+
+    def on_unmount(self):
+        dispose_motion_values(self)
+        super().on_unmount()
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

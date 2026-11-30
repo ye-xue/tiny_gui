@@ -29,7 +29,7 @@
 """
 
 import time
-from typing import Any, Callable, List
+from typing import Any, Callable, Dict, List, Optional
 
 from .logger import logger
 
@@ -92,6 +92,26 @@ class _ListenerMixin:
                 logger.error("[%s] Listener error: %s", type(self).__name__, e)
 
 
+# ==================== 动效策略门禁（UI 层安装） ====================
+
+
+#: 动效策略门禁：返回 False 时 ``AnimationManager.register`` 拒绝注册新动画。
+#: 由 ``ui/motion.py`` 在导入时安装（策略来源 = 程序化 API / 环境变量 / 主题 /
+#: 系统 reduced-motion），核心层只做兜底判定，不反向依赖 UI 层。
+_motion_gate: Optional[Callable[[], bool]] = None
+
+
+def set_motion_gate(gate: Optional[Callable[[], bool]]) -> None:
+    """安装/清除全局动效门禁（``ui/motion.py`` 导入时调用；测试可临时替换）。"""
+    global _motion_gate
+    _motion_gate = gate
+
+
+def motion_gate_open() -> bool:
+    """当前是否允许注册新动画（未安装门禁时默认允许）。"""
+    return _motion_gate is None or bool(_motion_gate())
+
+
 class AnimationManager:
     """
     窗口级动画管理器
@@ -127,6 +147,14 @@ class AnimationManager:
         self._window = window
 
     def register(self, animatable: Animatable):
+        # 动效策略门禁（兜底）：全局关闭动效时不注册任何动画项 —— 零动画帧。
+        # 动画启动点必须自己先判 should_animate() 并落终值（见 ui/motion.py），
+        # 本门禁只拦截绕过策略判定的漏网注册。
+        if not motion_gate_open():
+            logger.debug(
+                "[AnimationManager] motion disabled; skip registering %r", animatable
+            )
+            return
         # 防御双重推进：若 animatable 已属于某个已注册的 AnimationGroup，
         # 由 group 统一推进，跳过单独注册（否则每帧被推进两次，动画速度翻倍）
         owning_group = getattr(animatable, "_owning_group", None)
@@ -211,6 +239,29 @@ class AnimationManager:
     def cleanup(self):
         self.stop()
         self._animatables.clear()
+
+    def finish_all(self) -> None:
+        """立即收尾所有活跃动画（全局动效关闭 / 运行时切到 ``off`` 时调用）。
+
+        与 :meth:`cleanup` 的区别：本方法先逐个「立即落位」——``AnimationController``
+        经 ``complete_immediately()`` 置终值、通知 listener 并触发 ``on_end``，
+        保证依赖完成回调清理的退场动画不会停在中间态；随后清空注册表并停帧。
+        非 controller 的 ``Animatable``（loading 循环等）只调 ``stop()``。
+        """
+        animatables = list(self._animatables)
+        self._animatables.clear()
+        for animatable in animatables:
+            complete = getattr(animatable, "complete_immediately", None)
+            try:
+                if callable(complete):
+                    complete()
+                    continue
+                stop = getattr(animatable, "stop", None)
+                if callable(stop):
+                    stop()
+            except Exception as e:
+                logger.error("[AnimationManager] Error finishing animation: %s", e)
+        self.stop()
 
     def _process_frame(self, delta_time: float) -> bool:
         if not self._is_running:
@@ -340,23 +391,86 @@ class CubicBezierCurve(Curve):
         return (1 - t) ** 3 * 0 + 3 * (1 - t) ** 2 * t * self._y1 + 3 * (1 - t) * t**2 * self._y2 + t**3 * 1
 
 
-Curves = type(
-    "Curves",
-    (),
-    {
-        "linear": LinearCurve(),
-        "ease_in": EaseInCurve(),
-        "ease_out": EaseOutCurve(),
-        "ease_in_out": EaseInOutCurve(),
-        "ease": CubicBezierCurve(0.25, 0.1, 0.25, 1.0),
-        "ease_in_cubic": CubicBezierCurve(0.55, 0.055, 0.675, 0.19),
-        "ease_out_cubic": CubicBezierCurve(0.215, 0.61, 0.355, 1.0),
-        "ease_in_out_cubic": CubicBezierCurve(0.645, 0.045, 0.355, 1.0),
-        "fast_out_slow_in": CubicBezierCurve(0.4, 0.0, 0.2, 1.0),
-        "decelerate": CubicBezierCurve(0.0, 0.0, 0.2, 1.0),
-        "accelerate": CubicBezierCurve(0.4, 0.0, 1.0, 1.0),
-    },
-)
+class Curves:
+    """常用缓动曲线预设（Ant Design v6 motionEase* 与 Flutter 常用曲线）。
+
+    以类属性暴露**实例**（``Curves.ease_out_circ``），便于直接传给
+    ``CurvedAnimation`` / ``Tween``。
+    """
+
+    linear: Curve = LinearCurve()
+    ease_in: Curve = EaseInCurve()
+    ease_out: Curve = EaseOutCurve()
+    ease_in_out: Curve = EaseInOutCurve()
+    ease: Curve = CubicBezierCurve(0.25, 0.1, 0.25, 1.0)
+    ease_in_cubic: Curve = CubicBezierCurve(0.55, 0.055, 0.675, 0.19)
+    ease_out_cubic: Curve = CubicBezierCurve(0.215, 0.61, 0.355, 1.0)
+    ease_in_out_cubic: Curve = CubicBezierCurve(0.645, 0.045, 0.355, 1.0)
+    fast_out_slow_in: Curve = CubicBezierCurve(0.4, 0.0, 0.2, 1.0)
+    decelerate: Curve = CubicBezierCurve(0.0, 0.0, 0.2, 1.0)
+    accelerate: Curve = CubicBezierCurve(0.4, 0.0, 1.0, 1.0)
+    # === Ant Design v6 motionEase* 曲线（docs/AUDIT_animation §3.2 / §4.1）===
+    # 弹层入场 / 退场（Modal zoom、Drawer slide、Message 位移）
+    ease_out_circ: Curve = CubicBezierCurve(0.08, 0.82, 0.17, 1.0)
+    ease_in_out_circ: Curve = CubicBezierCurve(0.78, 0.14, 0.15, 0.86)
+    # 回弹类（Badge 数字 zoom、Checkbox 勾选）；y 超出 [0, 1] 即回弹语义，
+    # 需要 Tween(clamp=False) 才不会被截断成普通缓动。
+    ease_out_back: Curve = CubicBezierCurve(0.12, 0.4, 0.29, 1.46)
+    ease_in_back: Curve = CubicBezierCurve(0.71, -0.46, 0.88, 0.6)
+    # slide-up / slide-down 入场 / 退场（Select / Dropdown / Tooltip）
+    ease_out_quint: Curve = CubicBezierCurve(0.23, 1.0, 0.32, 1.0)
+    ease_in_quint: Curve = CubicBezierCurve(0.755, 0.05, 0.855, 0.06)
+
+#: CSS 具名缓动关键字 → 等价三次贝塞尔（与浏览器默认一致）
+_CSS_NAMED_CURVES = {
+    "linear": Curves.linear,
+    "ease": Curves.ease,
+    "ease-in": CubicBezierCurve(0.42, 0.0, 1.0, 1.0),
+    "ease-out": CubicBezierCurve(0.0, 0.0, 0.58, 1.0),
+    "ease-in-out": CubicBezierCurve(0.42, 0.0, 0.58, 1.0),
+    "step-start": Curves.linear,
+    "step-end": Curves.linear,
+}
+
+_css_curve_cache: Dict[str, Curve] = {}
+
+
+def curve_from_css(value) -> Curve:
+    """把 CSS 缓动声明归一化为 ``Curve`` 实例（主题 ``easing_*`` token 的消费入口）。
+
+    支持 ``curve_from_css("cubic-bezier(0.4, 0, 0.2, 1)")`` 与具名关键字
+    （``linear`` / ``ease`` / ``ease-in`` / ``ease-out`` / ``ease-in-out``），
+    也接受已是 ``Curve`` 实例的值（原样返回，便于主题覆盖直接传 Curve）。
+
+    Raises:
+        ValueError: 未知的缓动声明（错误信息包含原始值）。
+    """
+    if isinstance(value, Curve):
+        return value
+    if not isinstance(value, str):
+        raise ValueError(f"Unsupported easing declaration: {value!r} (expected str or Curve)")
+    raw = value.strip().lower()
+    cached = _css_curve_cache.get(raw)
+    if cached is not None:
+        return cached
+    curve: Curve
+    alias = raw.replace("_", "-")
+    if alias in _CSS_NAMED_CURVES:
+        curve = _CSS_NAMED_CURVES[alias]
+    elif raw.startswith("cubic-bezier(") and raw.endswith(")"):
+        body = raw[len("cubic-bezier(") : -1]
+        parts = [part.strip() for part in body.split(",")]
+        if len(parts) != 4:
+            raise ValueError(f"Invalid cubic-bezier (expected 4 control points): {value!r}")
+        try:
+            x1, y1, x2, y2 = (float(part) for part in parts)
+        except ValueError:
+            raise ValueError(f"Invalid cubic-bezier control point: {value!r}") from None
+        curve = CubicBezierCurve(x1, y1, x2, y2)
+    else:
+        raise ValueError(f"Unsupported easing declaration: {value!r}")
+    _css_curve_cache[raw] = curve
+    return curve
 
 
 # ==================== 补间动画 (Tween) ====================
@@ -373,14 +487,19 @@ class Tween:
         # Flutter 风格：绑定到动画源
         animated = tween.animate(controller)
         value = animated.value  # 自动计算
+
+    ``clamp=False`` 保留曲线越界值（回弹缓动 ``ease_out_back`` / ``ease_in_back``
+    会短暂越过 begin/end），用于 Badge 数字 zoom、Checkbox 勾选等需要回弹的动画。
     """
 
-    def __init__(self, begin, end):
+    def __init__(self, begin, end, *, clamp: bool = True):
         self.begin = begin
         self.end = end
+        self.clamp = clamp
 
     def lerp(self, t: float):
-        t = max(0, min(1, t))
+        if self.clamp:
+            t = max(0, min(1, t))
         return self.begin + (self.end - self.begin) * t
 
     def animate(self, parent: Any) -> "Animation":
@@ -539,6 +658,27 @@ class AnimationController(_ListenerMixin, Animatable):
         self._active = False
         self._completed = False
         self._repeat_count = 0
+
+    def complete_immediately(self) -> None:
+        """立即跳到当前方向终点并触发完成回调（不推进任何动画帧）。
+
+        供**全局动效关闭**（``reduced`` / ``off`` 档位）与运行时切换时「终值落位」：
+        - 置终值（``elapsed = duration``，forward 进度 1 / reverse 进度 0）；
+        - ``active=False``、``completed=True``；
+        - 通知 listener（按终值刷新缓存的 Tween），并触发 ``on_end``。
+
+        与 ``stop()`` 的区别：``stop()`` 不置终值也不触发 ``on_end``。依赖完成
+        回调清理的退场动画（浮层淡出、Message 移除）必须走本方法，否则会停在
+        中间态永不清理。
+        """
+        if not self._active and self._completed:
+            return
+        self._elapsed = self._duration
+        self._active = False
+        self._completed = True
+        self._notify_listeners()
+        if self.on_end:
+            self.on_end()
 
     def is_animation_active(self) -> bool:
         return self._active

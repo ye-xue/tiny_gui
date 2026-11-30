@@ -25,6 +25,11 @@ def _make_window(headless_runner, trigger, left=170, top=140):
     return win, runner
 
 
+def _settle(win):
+    """立即收尾显隐动画：zoom-big-fast 退场 settled 后才从宿主 release。"""
+    win.animation_manager.finish_all()
+
+
 def _assert_centered_on_anchor(bubble, anchor_center_x, anchor_center_y, side, gap):
     # offset 只表达主轴外扩；交叉轴由 cross_axis_align="center" 居中，不再叠加 gap
     if side in (OverlaySide.TOP, OverlaySide.BOTTOM):
@@ -207,6 +212,9 @@ class TestPopoverPlacement:
         runner.pump_frame()
 
         assert popover.open is False
+        # 退场动画 settled 后才 release
+        _settle(win)
+        runner.pump_frame()
         assert bubble.visible is False
         assert win.overlay_host.contains(bubble) is False
 
@@ -226,6 +234,9 @@ class TestReactiveOpen:
 
         set_open(False)
         runner.pump_frame()
+        # 退场动画 settled 后才 release
+        _settle(win)
+        runner.pump_frame()
         assert bubble.visible is False
         assert win.overlay_host.contains(bubble) is False
 
@@ -242,6 +253,9 @@ class TestReactiveOpen:
         assert bubble is not None and bubble.visible is True
 
         set_open(False)
+        runner.pump_frame()
+        # 退场动画 settled 后才 release
+        _settle(win)
         runner.pump_frame()
         assert bubble.visible is False
         assert win.overlay_host.contains(bubble) is False

@@ -5,25 +5,22 @@
 既接受 dataclass 实例也接受 dict（键校验，未知键抛 ``ValueError``）。
 
 颜色 / 尺寸全部在 layout / render 时从主题与 ``skeleton_metrics`` 动态读取；
-``active`` 脉冲动画由 ``AnimationController`` 驱动，逐帧 ``request_repaint``
-（AGENTS §8.4 / §8.5）。
+``active`` 扫光动画（1.4s 循环高亮带平移）由 ``AnimationController`` 驱动，逐帧
+``request_repaint``，不可见时暂停（AGENTS §8.4 / §8.5）。
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Mapping, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Mapping, Optional, Tuple, Union, cast
 
 from ...core import Color, Rect
-from ...core.animation import (
-    AnimationController,
-    CurvedAnimation,
-    EaseInOutCurve,
-)
+from ...core.animation import AnimationController, CurvedAnimation, Curves
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import avatar_metrics, control_metrics, skeleton_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import AvatarShape, ButtonShape, ComponentSize
+from ..motion import should_animate
 
 _RATIO_MAX = 1.0
 _IMAGE_SIDE = 96.0
@@ -157,14 +154,53 @@ def resolve_block_width(spec: float, available: float) -> float:
     return max(0.0, min(spec, available)) if available > 0 else max(0.0, spec)
 
 
-# ==================== 脉冲动画共享实现 ====================
+# ==================== 扫光动画共享实现 ====================
+#
+# antd v6 Skeleton active 是「1.4s 渐变扫光」（背景渐变按 progress 平移），
+# 不是透明度脉冲。绘制期实现：每个占位块先画基色，再叠加一条按进度平移的
+# 渐变高亮带（clip 到占位块圆角），逐帧 request_repaint、绝不 request_layout。
+#
+# 循环动画暂停协议（AGENTS §8.5 白名单）：不可见（自身或祖先隐藏，如隐藏浮层内）
+# 时经 ``_SkeletonScanController.is_animation_paused()`` 暂停——保留注册不推进，
+# 再次可见时从当前进度续播，隐藏期间不驱动帧循环。
+
+#: 扫光循环周期（秒）：antd Skeleton ``ant-skeleton-loading 1.4s``。
+#: 装饰循环是固定节奏（主题没有 1.4s 对应的 duration token），不随过渡 token 变化。
+_SCAN_DURATION = 1.4
+#: 高亮带宽度 = 占位块宽度 × 该比例（带比块窄，平移时形成流动高光）
+_SCAN_BAND_RATIO = 0.6
+#: 高亮色 = 基色向白色混合的比例（浅色 / 深色主题统一：白色方向都是"更亮"）
+_SCAN_HIGHLIGHT_WEIGHT = 0.5
 
 
-class _SkeletonPulse:
-    """``active`` 脉冲动画：透明度 1.0 ↔ 0.4，周期 1.4s 往返。"""
+def _is_effectively_visible(owner: Any) -> bool:
+    """有效可见性：自身及全部祖先（含所属浮层条目）均为可见（暂停协议共用）。"""
+    node: Any = owner
+    while node is not None:
+        if not getattr(node, "visible", True):
+            return False
+        node = getattr(node, "parent", None)
+    return True
 
-    _PULSE_DURATION = 1.4
-    _PULSE_MIN_OPACITY = 0.4
+
+class _SkeletonScanController(AnimationController):
+    """扫光循环控制器：宿主组件有效不可见时暂停（隐藏时不驱动帧）。"""
+
+    def __init__(self, owner: Any, duration: float = _SCAN_DURATION):
+        super().__init__(duration)
+        self._owner = owner
+
+    def is_animation_paused(self) -> bool:
+        """循环动画白名单：隐藏期间保留注册、不推进，可见后从当前进度续播。"""
+        return not _is_effectively_visible(self._owner)
+
+
+class _SkeletonScan:
+    """Skeleton ``active`` 扫光动画共享 mixin（Skeleton 与各占位子组件共用）。
+
+    生命周期：``on_mount`` / ``active=True`` 时 attach；``active=False`` /
+    ``on_unmount`` 时 detach；卸载后保留 controller 供复挂载复用（listener 不注销）。
+    """
 
     if TYPE_CHECKING:  # 由 Component 提供（mixin 与 Component 组合使用）
 
@@ -172,67 +208,128 @@ class _SkeletonPulse:
 
         def request_repaint(self) -> None: ...
 
-    def _init_pulse_state(self) -> None:
-        self._pulse_ctrl: Optional[AnimationController] = None
-        self._pulse_curve: Optional[CurvedAnimation] = None
-        self._pulse_attached = False
+    def _init_scan_state(self) -> None:
+        self._scan_ctrl: Optional[_SkeletonScanController] = None
+        self._scan_curve: Optional[CurvedAnimation] = None
+        self._scan_attached = False
 
-    def _pulse_attach(self) -> None:
-        if self._pulse_attached:
+    def _scan_attach(self) -> None:
+        if self._scan_attached:
+            return
+        if not should_animate():
+            # 动效关闭（reduced / off）：装饰循环直接不播放（静态占位）
             return
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window else None
         if am is None:
             return
-        if self._pulse_ctrl is None:
-            ctrl = AnimationController(duration=self._PULSE_DURATION)
-            self._pulse_curve = CurvedAnimation(ctrl, EaseInOutCurve())
-            ctrl.add_listener(self._on_pulse_frame)
-            self._pulse_ctrl = ctrl
-        self._pulse_ctrl.repeat(times=0, auto_reverse=True)
-        self._pulse_ctrl.forward()
-        am.register(self._pulse_ctrl)
-        self._pulse_attached = True
+        if self._scan_ctrl is None:
+            ctrl = _SkeletonScanController(self, _SCAN_DURATION)
+            # 扫光带匀速平移（antd keyframes 的分段 ease 在循环相位上等价于匀速推进）
+            self._scan_curve = CurvedAnimation(ctrl, Curves.linear)
+            ctrl.add_listener(self._on_scan_frame)
+            ctrl.repeat(times=0, auto_reverse=False)
+            self._scan_ctrl = ctrl
+        self._scan_ctrl.reset()
+        self._scan_ctrl.forward()
+        am.register(self._scan_ctrl)
+        self._scan_attached = True
 
-    def _pulse_detach(self) -> None:
-        if not self._pulse_attached:
+    def _scan_detach(self) -> None:
+        if not self._scan_attached:
             return
-        self._pulse_attached = False
-        ctrl = self._pulse_ctrl
+        self._scan_attached = False
+        ctrl = self._scan_ctrl
+        if ctrl is None:
+            return
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window else None
-        if ctrl is not None:
-            ctrl.stop()
-            if am is not None:
-                am.unregister(ctrl)
+        ctrl.stop()
+        if am is not None:
+            am.unregister(ctrl)
 
-    def _on_pulse_frame(self) -> None:
+    def _on_scan_frame(self) -> None:
         """逐帧声明失效：分层渲染下脏标记只能由组件主动上报（AGENTS §8.5）。"""
         self.request_repaint()
 
-    def _pulse_alpha(self) -> float:
-        if not self._pulse_attached or self._pulse_curve is None:
-            return 1.0
-        return self._PULSE_MIN_OPACITY + (1.0 - self._PULSE_MIN_OPACITY) * float(
-            self._pulse_curve.value
-        )
+    def _scan_progress(self) -> float:
+        """当前扫光进度（0..1 循环相位）；未播放时为 0（静态占位）。"""
+        if not self._scan_attached or self._scan_curve is None:
+            return 0.0
+        return max(0.0, min(1.0, float(self._scan_curve.value)))
 
-    def _pulse_color(self, color: Color) -> Color:
-        alpha = self._pulse_alpha()
-        if alpha >= 1.0:
-            return color
-        return color.with_alpha(int(round(255 * alpha)))
+    # ── 绘制（基色 + 扫光带）──
+
+    def _block_color(self, token: str = "fill") -> Color:
+        """占位块基色（render 时动态读主题，主题切换安全）。"""
+        return cast(Color, getattr(theme_manager.current_theme, token))
+
+    def _draw_block(
+        self,
+        context: IGraphicsContext,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        radius: Optional[float] = None,
+        token: str = "fill",
+    ) -> None:
+        """绘制占位块：基色圆角矩形 + （active 时）clip 到圆角的渐变扫光带。"""
+        if w <= 0 or h <= 0:
+            return
+        if radius is None:
+            radius = min(skeleton_metrics()["block_radius"], h / 2)
+        base = self._block_color(token)
+        context.draw_rectangle(Rect(x, y, w, h), fill_color=base, radius=radius)
+        self._draw_scan_band(context, x, y, w, h, radius, base)
+
+    def _draw_scan_band(
+        self,
+        context: IGraphicsContext,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        radius: float,
+        base: Color,
+    ) -> None:
+        """按扫光进度平移高亮带（绘制期；clip 到占位块圆角）。"""
+        if not self._scan_attached:
+            return
+        band_w = max(1.0, w * _SCAN_BAND_RATIO)
+        # 相位 0：带完全在块左侧外部；相位 1：带完全移出右侧 → 无缝循环
+        left = x - band_w + self._scan_progress() * (w + band_w)
+        if left >= x + w or left + band_w <= x:
+            return
+        highlight = base.mix(theme_manager.current_theme.white, _SCAN_HIGHLIGHT_WEIGHT)
+        transparent = highlight.with_alpha(0)
+        path = context.create_path()
+        try:
+            path.add_rect(Rect(x, y, w, h), radius=radius)
+            context.save_clip()
+            try:
+                context.clip_path(path)
+                context.draw_gradient_rect(
+                    Rect(left, y, band_w, h),
+                    colors=[transparent, highlight, transparent],
+                    horizontal=True,
+                )
+            finally:
+                context.restore_clip()
+        finally:
+            path.dispose()
 
 
 # ==================== 子组件基类 ====================
 
 
-class _SkeletonPart(_SkeletonPulse, Component):
-    """骨架占位子组件基类：纯展示（不参与命中），支持 ``active`` 脉冲。"""
+class _SkeletonPart(_SkeletonScan, Component):
+    """骨架占位子组件基类：纯展示（不参与命中），支持 ``active`` 扫光。"""
 
     def __init__(self, active: bool = False, **kwargs):
         super().__init__(**kwargs)
-        self._init_pulse_state()
+        self._init_scan_state()
         self._active = False
         self.active = active
 
@@ -247,45 +344,21 @@ class _SkeletonPart(_SkeletonPulse, Component):
             return
         self._active = value
         if value:
-            self._pulse_attach()
+            self._scan_attach()
         else:
-            self._pulse_detach()
+            self._scan_detach()
         self.request_repaint()
 
     def on_mount(self):
         if self._active:
-            self._pulse_attach()
+            self._scan_attach()
 
     def on_unmount(self):
-        self._pulse_detach()
+        self._scan_detach()
         super().on_unmount()
 
     def find_component_at(self, x: float, y: float):
         return None
-
-    def _block_color(self, token: str = "fill") -> Color:
-        return self._pulse_color(getattr(theme_manager.current_theme, token))
-
-    def _draw_block(
-        self,
-        context: IGraphicsContext,
-        x: float,
-        y: float,
-        w: float,
-        h: float,
-        *,
-        radius: Optional[float] = None,
-        token: str = "fill",
-    ) -> None:
-        if w <= 0 or h <= 0:
-            return
-        if radius is None:
-            radius = min(skeleton_metrics()["block_radius"], h / 2)
-        context.draw_rectangle(
-            Rect(x, y, w, h),
-            fill_color=self._block_color(token),
-            radius=radius,
-        )
 
 
 class SkeletonButton(_SkeletonPart):

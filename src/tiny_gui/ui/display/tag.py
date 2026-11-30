@@ -9,12 +9,15 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
+from ...theme import Theme, theme_manager
 from .._component_tokens import tag_close_hover_bg, tag_colors
 from .._metrics import tag_metrics
+from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ButtonColor, ComponentSize, TagVariant
+from ..motion import MotionValue, lerp_color
+from ..overlay._motion import OverlayMotion, OverlayPose
 from .icon import Icon
 from .icons import Close
 
@@ -31,6 +34,7 @@ class Tag(Component):
       dark=True = dark（实底 X / 白色文字）
     - 支持关闭按钮（悬停/按下显示类型色圆底 + 白色图标）
     - 支持自定义颜色
+    - 关闭时绘制期 fade + 纵向 clip 离场，退场完成后才隐藏（动效关闭时同步隐藏）
 
     用法：
         Tag(text="标签")
@@ -161,7 +165,22 @@ class Tag(Component):
         self._close_rect: Tuple[float, float, float, float] = (0, 0, 0, 0)
         self._close_pressed = False
         self._close_hovered = False
+        self._hovered = False
         self._on_change = on_change
+        # 动效（批次 1，绘制期）：整 tag hover / checked 颜色过渡 + 关闭图标 color 0.2s。
+        # 进度只改绘制期属性，逐帧 request_repaint，绝不触发布局。
+        self._checked_motion = MotionValue(self, duration="base", curve="default")
+        self._hover_motion = MotionValue(self, duration="base", curve="default")
+        self._close_motion = MotionValue(self, duration="base", curve="default")
+        # 动效（批次 3，绘制期）：关闭离场 fade + 纵向 clip；settled 后再 visible=False。
+        # 没有可配合的离场容器：只做绘制期收场，最后一次性隐藏（不逐帧布局）。
+        self._exit_motion = OverlayMotion(
+            self,
+            hidden=OverlayPose(opacity=0.0, clip=0.0),
+            duration="base",
+            on_settled=self._on_exit_settled,
+            initial_open=True,
+        )
 
         # property 参数走 descriptor setter（close_size 先于 closable：closable setter 依赖它）
         self.close_size = close_size
@@ -177,10 +196,14 @@ class Tag(Component):
 
         self.checkable = checkable
         self.checked = checked
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_CLICK, self._handle_check_click)
+        # 首帧无动画：动效进度直接对齐构造后的状态
+        self._checked_motion.snap_to(1.0 if (self.checkable and self.checked) else 0.0)
 
     @property
     def effective_close_size(self) -> int:
@@ -220,7 +243,27 @@ class Tag(Component):
             self._on_close(event)
         if event is not None and event.is_handled:
             return
-        self.visible = False
+        self._start_exit()
+
+    # ==================== 动效：关闭离场（绘制期） ====================
+
+    def _start_exit(self) -> None:
+        """启动关闭离场（fade + clip）；动效关闭 / 无窗口时同步落终值。"""
+        if not self._visible and not self._exit_motion.is_animating:
+            return
+        self._exit_motion.set_open(False)
+
+    def _on_exit_settled(self, is_open: bool) -> None:
+        """离场收尾（``on_settled``）：退场完成后再真正隐藏（一次性布局）。"""
+        if not is_open:
+            self.visible = False
+
+    def _sync_exit_pose(self) -> OverlayPose:
+        """render 首行同步：用户重新显示时把离场进度复位到完全可见。"""
+        motion = self._exit_motion
+        if self._visible and not motion.is_animating and motion.progress < 1.0:
+            motion.snap(True)
+        return motion.pose
 
     def _get_local_pos(self, event) -> Tuple[float, float]:
         if hasattr(event, "mouse") and event.mouse:
@@ -251,6 +294,19 @@ class Tag(Component):
         local_x, local_y = self._get_local_pos(event)
         if self._is_in_close_area(local_x, local_y):
             self._handle_close(event)
+        self.request_repaint()
+
+    def _handle_mouse_enter(self, event):
+        if self.disabled:
+            return
+        self._hovered = True
+        self.request_repaint()
+
+    def _handle_mouse_leave(self, event):
+        # 离开时清理悬停/按压态：目标态由 render 同步到动效进度（平滑回落，不跳变）
+        self._hovered = False
+        self._close_hovered = False
+        self._close_pressed = False
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
@@ -321,21 +377,67 @@ class Tag(Component):
             custom_color=self._custom_color,
         )
 
-    def render(self, context: IGraphicsContext):
-        colors = self._get_colors()
-        bg_color = colors["bg"]
-        border_color = colors["border"]
-        text_color = self.effective_color
-        theme = theme_manager.current_theme
-        if self.checkable and self.checked:
-            # 选中态走 solid 语义的 resolver：尊重 color / custom_color，
-            # 不再硬编码 theme.primary / white。
+    # ==================== 动效：hover / checked 颜色过渡（绘制期） ====================
+
+    def _sync_motion_targets(self) -> None:
+        """把当前状态同步为动效目标（render 首行调用；只改绘制期进度）。"""
+        self._checked_motion.set_target(1.0 if (self.checkable and self.checked) else 0.0)
+        self._hover_motion.set_target(1.0 if (self.checkable and self._hovered) else 0.0)
+        self._close_motion.set_target(
+            1.0 if (self.closable and (self._close_hovered or self._close_pressed)) else 0.0
+        )
+
+    def _checked_hover_bg(self, theme: Theme) -> Color:
+        """选中态 hover 底色（antd checkable-checked:hover ≈ colorPrimaryHover 派生）。"""
+        if self._custom_color is not None or self.color_token is not None:
             solid = tag_colors(
                 theme, self.color_token, "solid", custom_color=self._custom_color
             )
-            bg_color = solid.bg
-            border_color = solid.border
-            text_color = solid.text
+            return make_variants(solid.bg, theme=theme).hover
+        return theme.fill_secondary
+
+    def on_unmount(self):
+        # 卸载时立即落位并注销 controller（保留 MotionValue / OverlayMotion 以便复挂载复用）
+        self._checked_motion.snap_to(self._checked_motion.target)
+        self._hover_motion.snap_to(self._hover_motion.target)
+        self._close_motion.snap_to(self._close_motion.target)
+        self._exit_motion.dispose()
+        super().on_unmount()
+
+    def render(self, context: IGraphicsContext):
+        self._sync_motion_targets()
+        exit_pose = self._sync_exit_pose()
+        opacity = max(0.0, min(1.0, exit_pose.opacity))
+        clip = max(0.0, min(1.0, exit_pose.clip))
+        if opacity < 1.0:
+            context.save()
+            context.set_opacity(opacity)
+        if clip < 1.0:
+            context.save_clip()
+            context.clip_rect(0.0, 0.0, self.width, self.height * clip)
+        theme = theme_manager.current_theme
+        # antd Tag `transition: all .2s`：未选中 ↔ 选中、checkable hover 均走颜色过渡
+        base = tag_colors(
+            theme, self.color_token, self.variant.value, custom_color=self._custom_color
+        )
+        bg_color = base.bg
+        border_color = base.border
+        text_color = base.text
+        checked_progress = self._checked_motion.value if self.checkable else 0.0
+        if checked_progress > 0.0:
+            solid = tag_colors(
+                theme, self.color_token, "solid", custom_color=self._custom_color
+            )
+            bg_color = lerp_color(bg_color, solid.bg, checked_progress)
+            border_color = lerp_color(border_color, solid.border, checked_progress)
+            text_color = lerp_color(text_color, solid.text, checked_progress)
+        hover_progress = self._hover_motion.value
+        if self.checkable and hover_progress > 0.0:
+            if self.checked:
+                bg_color = lerp_color(bg_color, self._checked_hover_bg(theme), hover_progress)
+            else:
+                bg_color = lerp_color(bg_color, theme.fill_secondary, hover_progress)
+                text_color = lerp_color(text_color, theme.primary, hover_progress)
 
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
@@ -366,28 +468,30 @@ class Tag(Component):
 
         if self.closable:
             if self._close_icon:
+                # 关闭图标 color 0.2s：默认跟随文字色，悬停/按下淡入类型色圆底并变白
+                close_progress = max(0.0, min(1.0, self._close_motion.value))
+                hover_bg = self._get_close_hover_bg()
                 if self._close_pressed:
                     # EP 语义：按下 = 类型色圆底加深 + 白色图标
-                    close_bg = self._get_close_hover_bg().mix(theme.black, 0.2)
-                    icon_color = theme.white
-                elif self._close_hovered:
-                    # EP 语义：悬停 = 类型色圆底 + 白色图标
-                    close_bg = self._get_close_hover_bg()
-                    icon_color = theme.white
-                else:
-                    close_bg = None
-                    icon_color = text_color
-                if close_bg is not None:
+                    hover_bg = hover_bg.mix(theme.black, 0.2)
+                if close_progress > 0.0:
                     cx, cy, cw, ch = self._close_rect
                     context.draw_rectangle(
                         Rect(cx, cy, cw, ch),
-                        fill_color=close_bg,
+                        fill_color=hover_bg.with_alpha(int(hover_bg.a * close_progress)),
                         border_color=None,
                         border_width=0,
                         radius=int(cw) // 2,
                     )
+                icon_color = lerp_color(text_color, theme.white, close_progress)
                 self._close_icon.color = icon_color
                 self._close_icon.paint(context)
+
+        # 关闭离场收尾：恢复 clip / opacity 绘制状态
+        if clip < 1.0:
+            context.restore_clip()
+        if opacity < 1.0:
+            context.restore()
 
 
 class CheckableTag(Tag):

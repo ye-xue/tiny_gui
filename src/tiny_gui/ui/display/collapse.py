@@ -13,7 +13,12 @@ from .._glyph_cache import paint_glyph_cached
 from .._metrics import collapse_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from .icons import Down, Right
+from ..motion import animation_manager_of, motion_duration, resolve_curve
+from .icons import Right
+
+# antd Collapse 展开箭头旋转 90°（motionEaseInOut，与高度过渡同为 0.3s =
+# theme.duration_slow）；箭头角度直接用 item 展开进度驱动，不新增 controller。
+_ARROW_ROTATE_DEG = 90.0
 
 
 @dataclass
@@ -176,17 +181,35 @@ class Collapse(Component):
         return item.key in self._active_keys
 
     def _start_toggle_anim(self):
-        window = self.get_root_window()
-        am = getattr(window, "animation_manager", None) if window else None
-        if am is None:
+        """启动展开/折叠过渡（高度 + 箭头角度同一进度）。
+
+        时长在启动期读取主题 token（antd Collapse motionDurationMid = 0.3s），
+        动效关闭 / 无 animation_manager 时直接落终值（高度终值 + 箭头角度终值），
+        不注册 controller。
+        """
+        manager = animation_manager_of(self)
+        duration = motion_duration("slow")
+        if manager is None or duration <= 0.0:
             for item in self._items:
                 item._progress = 1.0 if self._is_expanded(item) else 0.0
+            self._stop_toggle_anim()
+            self.request_layout()
+            self.request_repaint()
             return
         for item in self._items:
             item._anim_from = item._progress
+        self._anim_curved._curve = resolve_curve("default")
+        self._anim_ctrl.duration = duration
         self._anim_ctrl.reset()
         self._anim_ctrl.forward()
-        am.register(self._anim_ctrl)
+        manager.register(self._anim_ctrl)
+
+    def _stop_toggle_anim(self) -> None:
+        """停止并注销展开过渡（卸载 / 降级路径）。"""
+        self._anim_ctrl.stop()
+        manager = animation_manager_of(self)
+        if manager is not None:
+            manager.unregister(self._anim_ctrl)
 
     def _on_anim_changed(self):
         v = self._anim_curved.value
@@ -196,11 +219,7 @@ class Collapse(Component):
         self.request_layout()
 
     def on_unmount(self):
-        self._anim_ctrl.stop()
-        window = self.get_root_window()
-        am = getattr(window, "animation_manager", None) if window else None
-        if am is not None:
-            am.unregister(self._anim_ctrl)
+        self._stop_toggle_anim()
         super().on_unmount()
 
     def _get_header_height(self) -> float:
@@ -421,17 +440,27 @@ class Collapse(Component):
             icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
             icon.paint(context)
         elif item.show_arrow:
-            arrow_factory = Down if expanded else Right
-            paint_glyph_cached(
-                context,
-                self,
-                ("arrow", expanded),
-                lambda: arrow_factory(size=arrow_s, color=arrow_color),
-                arrow_x,
-                arrow_y,
-                arrow_s,
-                color=arrow_color,
-            )
+            # antd Collapse：内置箭头为 RightOutlined，展开时绘制期 rotate(90°)；
+            # 角度直接复用高度过渡的 item._progress（0.3s，零额外 controller）。
+            angle = _ARROW_ROTATE_DEG * max(0.0, min(1.0, item._progress))
+            rotated = angle > 0.0
+            if rotated:
+                context.save()
+                context.rotate(angle, arrow_x + arrow_s / 2, arrow_y + arrow_s / 2)
+            try:
+                paint_glyph_cached(
+                    context,
+                    self,
+                    "arrow",
+                    lambda: Right(size=arrow_s, color=arrow_color),
+                    arrow_x,
+                    arrow_y,
+                    arrow_s,
+                    color=arrow_color,
+                )
+            finally:
+                if rotated:
+                    context.restore()
 
         context.draw_line(
             0,

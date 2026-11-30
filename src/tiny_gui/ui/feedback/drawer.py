@@ -46,8 +46,14 @@ class Drawer(_AnimatedOverlayBase):
     # Drawer 作为普通子组件渲染（默认层为 None，走内容区 / BASE_LAYER）
     default_layer = None
 
-    # 滑入/滑出动画时长（秒），由 _AnimatedOverlayBase 使用
-    _anim_duration = 0.3
+    # 滑入/滑出是绘制期平移（对子树施加变换）：子组件布局坐标不代表实际绘制
+    # 位置，禁用子树视口剔除并同步 paint_bounds（AGENTS §18 / 审计 §6 红线 4）
+    _allows_subtree_culling = False
+
+    # 滑入/滑出动画时长：由 _AnimatedOverlayBase 在**动画启动期**读取主题 token
+    # ``duration_slow``（0.3s，antd Drawer 的 motionDurationSlow；动效关闭时由
+    # motion_duration() 归零并跳变终值）。不在类属性 / 构造器里快照时长。
+    _anim_duration_token = "slow"
 
     # ── 声明式属性（reactive_attr）──
     placement = reactive_attr(default=DrawerPlacement.RIGHT, invalidates="layout", enum=DrawerPlacement)
@@ -281,6 +287,29 @@ class Drawer(_AnimatedOverlayBase):
             return (0.0, self.height - self._panel_height, self.width, self._panel_height)
         return (0.0, 0.0, self.width, self._panel_height)
 
+    @property
+    def _anim_offset(self) -> Tuple[float, float]:
+        """当前绘制期滑入偏移 (dx, dy)：进度 1 = 完全就位，0 = 完全在屏幕外。
+
+        面板位置与内部子树都按该偏移绘制；命中测试必须做严格逆变换
+        （``_visual_panel_bounds`` / ``_hit_close`` / ``find_component_at``），
+        保证视觉与可点击区域同源（AGENTS §18）。
+        """
+        progress = float(self._anim_tween.value)
+        if self.placement == DrawerPlacement.RIGHT:
+            return (self._panel_width * (1 - progress), 0.0)
+        if self.placement == DrawerPlacement.LEFT:
+            return (-self._panel_width * (1 - progress), 0.0)
+        if self.placement == DrawerPlacement.BOTTOM:
+            return (0.0, self._panel_height * (1 - progress))
+        return (0.0, -self._panel_height * (1 - progress))
+
+    def _visual_panel_bounds(self) -> Tuple[float, float, float, float]:
+        """面板当前可见矩形（布局矩形 + 绘制期滑入偏移），命中与绘制同源。"""
+        panel_x, panel_y, panel_w, panel_h = self._panel_bounds_local()
+        anim_dx, anim_dy = self._anim_offset
+        return (panel_x + anim_dx, panel_y + anim_dy, panel_w, panel_h)
+
     def _close_button_rect(self) -> Tuple[float, float, float]:
         """关闭按钮矩形 (x, y, size)，本地坐标。"""
         metrics = drawer_metrics()
@@ -297,7 +326,11 @@ class Drawer(_AnimatedOverlayBase):
     def _hit_close(self, local_x: float, local_y: float) -> bool:
         if not self._closable:
             return False
+        # 关闭按钮随面板绘制期平移：命中点先逆变换回布局坐标（视觉 / 命中同源）
+        anim_dx, anim_dy = self._anim_offset
         x, y, size = self._close_button_rect()
+        local_x -= anim_dx
+        local_y -= anim_dy
         return x <= local_x <= x + size and y <= local_y <= y + size
 
     def _handle_mouse_down(self, event):
@@ -310,19 +343,19 @@ class Drawer(_AnimatedOverlayBase):
             event.stop_propagation()
             return
 
+        # 遮罩判定按面板当前可见矩形（含滑入偏移），动画期间点击落点与视觉一致
+        panel_x, panel_y, panel_w, panel_h = self._visual_panel_bounds()
         if self.placement == DrawerPlacement.RIGHT:
-            drawer_x = self.width - self._panel_width
-            if local_x < drawer_x and self.mask_closable:
+            if local_x < panel_x and self.mask_closable:
                 self._request_close(event)
         elif self.placement == DrawerPlacement.LEFT:
-            if local_x > self._panel_width and self.mask_closable:
+            if local_x > panel_x + panel_w and self.mask_closable:
                 self._request_close(event)
         elif self.placement == DrawerPlacement.BOTTOM:
-            drawer_y = self.height - self._panel_height
-            if local_y < drawer_y and self.mask_closable:
+            if local_y < panel_y and self.mask_closable:
                 self._request_close(event)
         elif self.placement == DrawerPlacement.TOP:
-            if local_y > self._panel_height and self.mask_closable:
+            if local_y > panel_y + panel_h and self.mask_closable:
                 self._request_close(event)
 
     def _handle_mouse_move(self, event):
@@ -438,23 +471,12 @@ class Drawer(_AnimatedOverlayBase):
         if not self.visible:
             return
 
-        progress = self._anim_tween.value
+        progress = float(self._anim_tween.value)
         if progress <= 0:
             return
 
-        # 动画偏移：面板从屏幕外滑入/滑出
-        if self.placement == DrawerPlacement.RIGHT:
-            anim_dx = self._panel_width * (1 - progress)
-            anim_dy = 0.0
-        elif self.placement == DrawerPlacement.LEFT:
-            anim_dx = -self._panel_width * (1 - progress)
-            anim_dy = 0.0
-        elif self.placement == DrawerPlacement.BOTTOM:
-            anim_dx = 0.0
-            anim_dy = self._panel_height * (1 - progress)
-        else:
-            anim_dx = 0.0
-            anim_dy = -self._panel_height * (1 - progress)
+        # 动画偏移：面板从屏幕外滑入/滑出（纯绘制期平移，不参与布局）
+        anim_dx, anim_dy = self._anim_offset
 
         if self.mask:
             mask_rect = Rect(0, 0, self.width, self.height)
@@ -463,33 +485,34 @@ class Drawer(_AnimatedOverlayBase):
             context.draw_rectangle(mask_rect, fill_color=mask_color.with_alpha(int(mask_color.a * progress)))
 
         panel_x, panel_y, panel_w, panel_h = self._panel_bounds_local()
-        px = panel_x + anim_dx
-        py = panel_y + anim_dy
 
-        drawer_rect = Rect(px, py, panel_w, panel_h)
-        context.draw_rectangle(
-            drawer_rect,
-            fill_color=theme_manager.current_theme.bg_elevated,
-            border_color=None,
-            radius=0,
-        )
+        # 面板 / 头部 / 页脚 / 内容子树统一在平移后的坐标系中绘制；
+        # find_component_at / _hit_close / 遮罩判定使用同一偏移的严格逆变换。
+        context.save()
+        try:
+            if anim_dx != 0 or anim_dy != 0:
+                context.translate(anim_dx, anim_dy)
 
-        header_h = self._header_height()
-        if header_h > 0:
-            self._render_header(context, px, py, panel_w)
-
-        footer_area = self._footer_area_height()
-        if self._footer is not None and footer_area > 0:
-            t = theme_manager.current_theme
-            footer_top = py + panel_h - footer_area
-            context.draw_line(
-                px, footer_top, px + panel_w, footer_top, t.border_secondary, 1
+            drawer_rect = Rect(panel_x, panel_y, panel_w, panel_h)
+            context.draw_rectangle(
+                drawer_rect,
+                fill_color=theme_manager.current_theme.bg_elevated,
+                border_color=None,
+                radius=0,
             )
 
-        if anim_dx != 0 or anim_dy != 0:
-            context.save()
-            context.translate(anim_dx, anim_dy)
-        try:
+            header_h = self._header_height()
+            if header_h > 0:
+                self._render_header(context, panel_x, panel_y, panel_w)
+
+            footer_area = self._footer_area_height()
+            if self._footer is not None and footer_area > 0:
+                t = theme_manager.current_theme
+                footer_top = panel_y + panel_h - footer_area
+                context.draw_line(
+                    panel_x, footer_top, panel_x + panel_w, footer_top, t.border_secondary, 1
+                )
+
             if self._child:
                 self._child.paint(context)
             if self._extra is not None:
@@ -497,8 +520,34 @@ class Drawer(_AnimatedOverlayBase):
             if self._footer is not None:
                 self._footer.paint(context)
         finally:
-            if anim_dx != 0 or anim_dy != 0:
-                context.restore()
+            context.restore()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：保守包含面板滑入/滑出时超出布局矩形的绘制区域（AGENTS §18）。"""
+        anim_dx, anim_dy = self._anim_offset
+        left = min(0.0, anim_dx)
+        top = min(0.0, anim_dy)
+        return (left, top, self.width + abs(anim_dx), self.height + abs(anim_dy))
+
+    def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        """命中测试考虑绘制期滑入偏移：逆变换到布局坐标后递归子树（AGENTS §18）。
+
+        ``render`` 对面板与子树统一施加 ``translate(dx, dy)``（dx/dy 为滑入偏移），
+        因此把命中点减去同一偏移即可还原布局坐标；遮罩区域（子树未命中）返回
+        自身，保证动画期间点击落点与视觉面板位置一致。
+        """
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        anim_dx, anim_dy = self._anim_offset
+        local_x = x - anim_dx
+        local_y = y - anim_dy
+        virtual = self.virtual_children
+        children = self._children + virtual if virtual else self._children
+        for child in reversed(children):
+            result = child.find_component_at(local_x - child.offset_x, local_y - child.offset_y)
+            if result:
+                return result
+        return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.visible:

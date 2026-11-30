@@ -48,6 +48,9 @@ class Modal(_AnimatedOverlayBase):
     # 显式 ``layer=None`` 时内联渲染（O2.1）
     default_layer = "modal"
 
+    # 入场缩放：antd Modal zoom（scale 0.2→1）+ 遮罩 fade，曲线由基类 antd 曲线提供
+    _anim_zoom_from = 0.2
+
     # ── 声明式属性（reactive_attr）──
     close_on_esc = reactive_attr(default=True, invalidates=None)
 
@@ -594,7 +597,9 @@ class Modal(_AnimatedOverlayBase):
         progress = self._anim_tween.value
         if progress <= 0:
             return
-        if not self._is_inline():
+        inline = self._is_inline()
+        zoom = 1.0 if inline else self._anim_scale
+        if not inline:
             render_mask(
                 context,
                 self.width,
@@ -604,14 +609,39 @@ class Modal(_AnimatedOverlayBase):
             )
             if progress < 1.0:
                 context.set_opacity(progress)
+            # 面板入场缩放（antd Modal zoom：scale 0.2→1，原点 = 面板中心）
+            if zoom < 1.0 and self._modal_container is not None:
+                cx, cy = self._panel_center()
+                context.save()
+                context.translate(cx, cy)
+                context.scale(zoom, zoom)
+                context.translate(-cx, -cy)
         for child in self._children:
             if child.visible:
                 child.paint(context)
+        if not inline and zoom < 1.0 and self._modal_container is not None:
+            context.restore()
+
+    def _panel_center(self) -> Tuple[float, float]:
+        """面板中心（Modal 局部坐标；入场缩放原点）。"""
+        container = self._modal_container
+        if container is None:
+            return (self.width / 2.0, self.height / 2.0)
+        return (
+            container.offset_x + container.width / 2.0,
+            container.offset_y + container.height / 2.0,
+        )
 
     def find_component_at(self, x: float, y: float):
         container = self._modal_container
         if not self.visible or container is None:
             return None
+        # 入场缩放期间把命中点逆变换回布局坐标（视觉与命中同源，AGENTS §18）
+        zoom = 1.0 if self._is_inline() else self._anim_scale
+        if zoom < 1.0 and zoom > 0.0:
+            cx, cy = self._panel_center()
+            x = cx + (x - cx) / zoom
+            y = cy + (y - cy) / zoom
         local_x = x - container.offset_x
         local_y = y - container.offset_y
         if self._is_inline():

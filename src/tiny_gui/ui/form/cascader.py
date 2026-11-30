@@ -511,7 +511,7 @@ class _CascaderPanel(AnchoredPanel):
             x += menu_w
         return (self.width, self.height)
 
-    def render(self, context: IGraphicsContext):
+    def _render_content(self, context: IGraphicsContext):
         t = theme_manager.current_theme
         metrics = cascader_metrics(self._cascader.size)
         panel_padding = metrics["panel_padding"]
@@ -982,9 +982,10 @@ class Cascader(ThemeListenerMixin):
             self._loading_option = None
             self._search_text = ""
             if self._panel is not None:
-                self._panel.clear_search()
-                self._panel._rebuild()
+                # 先播退场（settled 后宿主 release）；关闭期间保留最后一帧
+                # 列内容供收尾帧渲染，清空/重建留到下次打开前。
                 self._panel.close()
+                self._panel.clear_search()
             self._unregister_escape()
         if notify and self._on_open_change is not None:
             self._on_open_change(value)
