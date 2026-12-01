@@ -35,6 +35,24 @@ from .d2d_com import (
 )
 
 
+def clamp_rect_radius(width: float, height: float, radius: float) -> float:
+    """把圆角矩形半径钳制到短边的一半（``min(width, height) / 2``）。
+
+    半径超过短边一半时弧段会在短边方向翻转 / 自交，Direct2D 几何出现异常
+    （小尺寸组件配大圆角）。合法半径（``0 < radius <= limit``）与直角
+    （``radius <= 0``）原样返回，视觉零变化；退化的零 / 负尺寸矩形钳到 0。
+
+    与 ``platform/headless/context.py`` 的同名实现保持同一口径
+    （两后端各自维护，接口层不引入几何默认值）。
+    """
+    if radius <= 0:
+        return radius
+    limit = min(width, height) / 2.0
+    if limit <= 0:
+        return 0.0
+    return min(radius, limit)
+
+
 class D2DPath(Path):
     """Direct2D 路径实现，使用 ID2D1PathGeometry"""
 
@@ -131,6 +149,8 @@ class D2DPath(Path):
         self._current_y = end_y
 
     def add_rect(self, rect: Rect, radius: float = 0.0):
+        # 超界圆角先钳到短边一半，避免几何翻转 / 自交（合法值不变）
+        radius = clamp_rect_radius(rect.width, rect.height, radius)
         if radius > 0:
             self.move_to(rect.x + radius, rect.y)
             self.line_to(rect.x + rect.width - radius, rect.y)

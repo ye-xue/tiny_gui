@@ -15,7 +15,7 @@ T10 切换为 AntD map token 后，组件无需改动。角色命名按 AntD map
 
 from dataclasses import dataclass, fields, replace
 from enum import Enum
-from typing import Any, Dict, Optional, Type, TypeVar
+from typing import Any, Dict, List, Optional, Type, TypeVar
 
 from ..core import Color
 from ..theme import Theme, generate_neutral_palette
@@ -492,6 +492,46 @@ def surface_colors(theme: Theme, role: str = "primary") -> SurfaceColors:
     )
 
 
+# Chart 分类色板：10 个色相等距档位（360° / 10），与语义色板完全分离。
+_CHART_CATEGORICAL_COUNT = 10
+_CHART_HUE_STEP = 360.0 / _CHART_CATEGORICAL_COUNT
+
+
+def chart_colors(theme: Theme) -> List[Color]:
+    """从主题 ``primary`` 派生 Chart 分类色板（不占用语义色）。
+
+    Chart 的多系列 / 多扇区着色需要「分类色」而非「状态色」：直接复用
+    ``error`` / ``success`` / ``warning`` 会让普通系列暗示出错 / 成功含义
+    （GUIDE_design §7 P1）。本 resolver 在 ``theme.primary`` 的 HSV 色相上按
+    36° 等距旋转 10 档，保持 primary 的饱和度 / 明度；暗色主题的 primary 已由
+    AntD darkAlgorithm 调校过明度，因此同一公式在亮 / 暗主题下各自继承其
+    primary 的 S/V，无需二次调整。
+
+    色相旋转结果若恰好等于 ``error`` / ``success`` / ``warning`` 语义 token
+    （例如用户把 ``color_primary`` 种子设成语义色本身），沿色相 +1° 微调，
+    保证分类色永远不会伪装成状态色。
+
+    Args:
+        theme: 当前主题（resolver 显式接收 theme，不读全局单例）。
+
+    Returns:
+        长度为 10 的 ``Color`` 列表，首项即 primary 色相。
+    """
+    hue, saturation, value = theme.primary.to_hsv()
+    semantic = (theme.error, theme.success, theme.warning)
+    colors: List[Color] = []
+    for index in range(_CHART_CATEGORICAL_COUNT):
+        candidate_hue = hue + index * _CHART_HUE_STEP
+        color = Color.from_hsv(candidate_hue % 360.0, saturation, value)
+        for _ in range(12):
+            if color not in semantic:
+                break
+            candidate_hue += 1.0
+            color = Color.from_hsv(candidate_hue % 360.0, saturation, value)
+        colors.append(color)
+    return colors
+
+
 @dataclass(frozen=True)
 class ConsoleColors:
     """Console（终端表面）颜色：默认文字 + 滚动条常态 / 悬停。"""
@@ -543,4 +583,5 @@ __all__ = [
     "result_colors",
     "console_colors",
     "surface_colors",
+    "chart_colors",
 ]

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, List, Optional, Tuple, Union
 
 from ...core.events import EventType, MouseInputEvent
 from ...platform.rendering import IGraphicsContext
+from ...theme import theme_manager
 from .._metrics import grid_view_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -22,15 +23,26 @@ _GRID_MAIN_ALIGNMENTS = {
     MainAxisAlignment.END,
 }
 
+# 未显式指定 min_cell_width 时的推导比例：最小单元格宽度 = 3 × 主题 height_large。
+# 默认主题 40 × 3 = 120，compact 随 height_large 收缩（保持 4px 网格口径）。
+_MIN_CELL_WIDTH_HEIGHT_RATIO = 3
+
 
 class GridView(Component):
     """网格布局容器（Flutter GridView）
 
-    将子组件按列数排列成网格。支持两种模式：
-    1. 固定列数：通过 columns 参数指定
+    将子组件按列数排列成网格。支持三种模式：
+    1. 固定列数：通过 columns 参数显式指定（不随宽度自动调整）
     2. 自适应列数：通过 max_cross_axis_extent 指定每个单元格的最大宽度，
        列数根据可用宽度自动计算（类似 Flutter 的
        SliverGridDelegateWithMaxCrossAxisExtent）
+    3. 默认自动减列：未显式指定 columns / max_cross_axis_extent 时按可用宽度
+       自动计算列数：``max(1, int((width + gutter) // (min_cell_width + gutter)))``，
+       窄宽时自动减列（min_cell_width 默认 3 × 主题 height_large = 120）。
+
+    列间距（gutter）默认 16（``theme.spacing_md``）；兼容既有 ``spacing`` 语义：
+    显式 ``gutter`` > 显式 ``spacing`` > 主题默认 16。``cell_padding`` 为单元格
+    内边距（显式传入时生效，推荐 ``theme.spacing_sm``）。
 
     main_axis_align 仅支持 START / CENTER / END（单元格内水平对齐），
     不支持 SPACE_BETWEEN / SPACE_AROUND / SPACE_EVENLY（仅用于 Flex 容器）。
@@ -48,8 +60,15 @@ class GridView(Component):
     _spacing: Optional[int]
     _run_spacing: Optional[int]
 
-    # columns 保留手写 property：setter 含 max(1, value) 钳制
-    _columns: int
+    # gutter / cell_padding / min_cell_width 保留手写 property：Optional 语义值
+    # （None = 按主题 / 内建规则派生），且 setter 含非负校验
+    _gutter: Optional[float]
+    _cell_padding: Optional[float]
+    _min_cell_width: Optional[float]
+
+    # columns 保留手写 property：None = 按可用宽度自动减列；显式值钳制 max(1, value)
+    _columns: Optional[int]
+    _resolved_columns: int
     _item_extent: Optional[int]
     _overscan_count: int
     # main_axis_align 保留手写 property：setter 含 GridView 专属枚举白名单校验
@@ -81,10 +100,13 @@ class GridView(Component):
     def __init__(
         self,
         children: Optional[List[Component]] = None,
-        columns: int = 3,
+        columns: Optional[int] = None,
         max_cross_axis_extent: Optional[int] = None,
         spacing: Optional[int] = None,
         run_spacing: Optional[int] = None,
+        gutter: Optional[float] = None,
+        cell_padding: Optional[float] = None,
+        min_cell_width: Optional[float] = None,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
         cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
         item_extent: Optional[int] = None,
@@ -100,10 +122,17 @@ class GridView(Component):
 
         Args:
             children: 子组件列表
-            columns: 网格列数
+            columns: 网格列数；None（默认）= 按可用宽度自动减列，显式值固定不自动调整
             max_cross_axis_extent: 最大单元格宽度，设置后列数根据可用宽度自适应
-            spacing: 主轴方向子组件间距（None = 按主题 grid_view metrics：默认 12 / compact 8）
+            spacing: 主轴方向子组件间距（None = 按主题 grid_view metrics：默认 12 / compact 8）；
+                作为 ``gutter`` 的兼容别名，显式 ``gutter`` 优先
             run_spacing: 交叉轴方向行间距（None = 按主题 grid_view metrics）
+            gutter: 列间距（None = 显式 spacing > 主题 ``spacing_md`` 16；
+                显式值优先于 ``spacing``）
+            cell_padding: 单元格内边距（None = 0，保持既有几何；推荐传
+                ``theme.spacing_sm``；显式值优先）
+            min_cell_width: 自动减列时的最小单元格宽度（None = 3 × 主题
+                ``height_large`` = 120；显式 columns 时不影响列数）
             main_axis_align: 主轴对齐方式
             cross_axis_align: 交叉轴对齐方式
             item_extent: 固定行高（设置后启用垂直滚动 + 行虚拟化；None = 全量布局、不滚动）
@@ -122,11 +151,21 @@ class GridView(Component):
         # spacing 具体值（None = 跟随 grid_view metrics）：setter 相等守卫读私有字段
         self._spacing = None
         self._run_spacing = None
+        # gutter / cell_padding / min_cell_width：None = 派生默认
+        self._gutter = None
+        self._cell_padding = None
+        self._min_cell_width = None
+        # columns：None = 自动减列；_resolved_columns 为最近一次布局解析结果
+        self._columns = None
+        self._resolved_columns = 3
 
-        self.columns = columns
+        self.columns = columns  # type: ignore[assignment]  # None = 自动减列
         self.max_cross_axis_extent = max_cross_axis_extent
         self.spacing = spacing  # type: ignore[assignment]  # None = 跟随 grid_view metrics
         self.run_spacing = run_spacing  # type: ignore[assignment]  # None = 跟随 metrics
+        self.gutter = gutter  # type: ignore[assignment]  # None = 主题 spacing_md
+        self.cell_padding = cell_padding
+        self.min_cell_width = min_cell_width
         self.main_axis_align = self.convert_enum(main_axis_align, MainAxisAlignment)
         self.cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment)
 
@@ -178,7 +217,12 @@ class GridView(Component):
 
     @property
     def spacing(self) -> int:
-        """主轴方向间距（未显式指定时取主题 grid_view metrics：默认 12 / compact 8）。"""
+        """主轴方向间距（未显式指定时取主题 grid_view metrics：默认 12 / compact 8）。
+
+        兼容别名：显式 ``spacing`` 参与列间距解析（显式 ``gutter`` 优先）；
+        两者均未显式指定时布局列间距取 ``gutter`` 主题默认 16
+        （``theme.spacing_md``），本属性仍返回 grid_view metrics 以保持既有 API 契约。
+        """
         if self._spacing is not None:
             return self._spacing
         return grid_view_metrics()["spacing"]
@@ -207,15 +251,80 @@ class GridView(Component):
         self.request_layout()
 
     @property
+    def effective_column_spacing(self) -> float:
+        """最终列间距：显式 gutter > 显式 spacing > 主题 spacing_md（默认 16）。"""
+        if self._gutter is not None:
+            return self._gutter
+        if self._spacing is not None:
+            return float(self._spacing)
+        return float(theme_manager.current_theme.spacing_md)
+
+    @property
+    def gutter(self) -> float:
+        """列间距（默认 16；显式 spacing 时回退为 spacing，显式 gutter 优先）。"""
+        return self.effective_column_spacing
+
+    @gutter.setter
+    def gutter(self, value: Optional[float]):
+        converted = None if value is None else max(0.0, float(value))
+        if getattr(self, "_gutter", None) == converted:
+            return
+        self._gutter = converted
+        self.request_layout()
+
+    @property
+    def effective_cell_padding(self) -> float:
+        """单元格内边距（None = 0，保持既有几何；显式值优先）。"""
+        return 0.0 if self._cell_padding is None else self._cell_padding
+
+    @property
+    def cell_padding(self) -> Optional[float]:
+        """单元格内边距（None = 0；推荐主题 spacing token，如 ``theme.spacing_sm``）。"""
+        return self._cell_padding
+
+    @cell_padding.setter
+    def cell_padding(self, value: Optional[float]):
+        converted = None if value is None else max(0.0, float(value))
+        if self._cell_padding == converted:
+            return
+        self._cell_padding = converted
+        self.request_layout()
+
+    @property
+    def effective_min_cell_width(self) -> float:
+        """自动减列的最小单元格宽度（None = 3 × 主题 height_large，默认 120）。"""
+        if self._min_cell_width is not None:
+            return self._min_cell_width
+        return float(theme_manager.current_theme.height_large) * _MIN_CELL_WIDTH_HEIGHT_RATIO
+
+    @property
+    def min_cell_width(self) -> Optional[float]:
+        """自动减列的最小单元格宽度（None = 按主题 height_large 派生）。"""
+        return self._min_cell_width
+
+    @min_cell_width.setter
+    def min_cell_width(self, value: Optional[float]):
+        converted = None if value is None else max(1.0, float(value))
+        if self._min_cell_width == converted:
+            return
+        self._min_cell_width = converted
+        self.request_layout()
+
+    @property
     def columns(self) -> int:
-        return self._columns
+        """列数：显式 columns 固定返回；未显式指定时返回最近一次布局解析的自动列数。"""
+        if self._columns is not None:
+            return self._columns
+        return self._resolved_columns
 
     @columns.setter
-    def columns(self, value: int):
-        converted = max(1, int(value))
-        if hasattr(self, "_columns") and self._columns == converted:
+    def columns(self, value: Optional[int]):
+        converted = None if value is None else max(1, int(value))
+        if getattr(self, "_columns", "unset") == converted:
             return
         self._columns = converted
+        if converted is not None:
+            self._resolved_columns = converted
         self.request_layout()
 
     @property
@@ -288,14 +397,24 @@ class GridView(Component):
     def _calc_columns(self, available_width: float) -> int:
         """根据可用宽度计算列数
 
-        如果设置了 max_cross_axis_extent，则自适应计算列数；
-        否则使用固定的 columns 值。
+        - 显式 ``max_cross_axis_extent``：按其自适应计算（既有语义）；
+        - 显式 ``columns``：固定列数，不自动调整；
+        - 两者都未指定：按 ``min_cell_width`` 与 gutter 自动减列。
         """
+        gap = self.effective_column_spacing
         if self.max_cross_axis_extent is not None and self.max_cross_axis_extent > 0:
-            # Flutter: columns = (width + spacing) / (max_extent + spacing)
-            cols = int((available_width + self.spacing) / (self.max_cross_axis_extent + self.spacing))
+            if available_width == float("inf"):
+                return max(1, self.columns)
+            # Flutter: columns = (width + gap) / (max_extent + gap)
+            cols = int((available_width + gap) / (self.max_cross_axis_extent + gap))
             return max(1, cols)
-        return self._columns
+        if self._columns is not None:
+            return self._columns
+        if available_width == float("inf"):
+            return max(1, self.columns)
+        # 自动减列：width 300 / min_cell 120 / gutter 16 → 2 列
+        min_width = self.effective_min_cell_width
+        return max(1, int((max(0.0, available_width) + gap) // (min_width + gap)))
 
     def get_preferred_size(self) -> Tuple[float, float]:
         # 忽略隐藏的子组件：只对可见元素计算尺寸
@@ -303,9 +422,11 @@ class GridView(Component):
         if not children:
             return (0.0, 0.0)
 
-        cols = self._columns
+        cols = self.columns
         n = len(children)
         rows = (n + cols - 1) // cols
+        pad = self.effective_cell_padding
+        gap = self.effective_column_spacing
 
         max_cell_w = 0.0
         max_cell_h = 0.0
@@ -314,8 +435,10 @@ class GridView(Component):
             max_cell_w = max(max_cell_w, w)
             max_cell_h = max(max_cell_h, h)
 
-        total_w = max_cell_w * cols + self.spacing * (cols - 1)
-        total_h = max_cell_h * rows + self.run_spacing * (rows - 1)
+        cell_w = max_cell_w + 2 * pad
+        cell_h = max_cell_h + 2 * pad
+        total_w = cell_w * cols + gap * (cols - 1)
+        total_h = cell_h * rows + self.run_spacing * (rows - 1)
         return (total_w, total_h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -328,6 +451,8 @@ class GridView(Component):
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
 
+        gap = self.effective_column_spacing
+        pad = self.effective_cell_padding
         available_width = constraints.max_width
         if available_width == float("inf"):
             # 无界宽度：按内容固有宽度收敛（不得把 10000 当真实可用宽度，否则
@@ -336,16 +461,20 @@ class GridView(Component):
             if self.max_cross_axis_extent is not None and self.max_cross_axis_extent > 0:
                 columns = len(children)
             else:
-                columns = max(1, self._columns)
-            cell_width = max(pref_widths) if pref_widths else 0.0
-            available_width = cell_width * columns + self.spacing * (columns - 1)
+                columns = max(1, self.columns)
+            cell_width = (max(pref_widths) if pref_widths else 0.0) + 2 * pad
+            available_width = cell_width * columns + gap * (columns - 1)
         else:
-            # 计算实际列数（可能根据可用宽度自适应）
+            # 计算实际列数（显式 columns 固定；未指定时按 min_cell_width 自动减列）
             columns = self._calc_columns(available_width)
-            total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
-            cell_width = max(0.0, (available_width - total_spacing_w) / columns)
+            total_gap_w = gap * (columns - 1) if columns > 1 else 0
+            cell_width = max(0.0, (available_width - total_gap_w) / columns)
+        self._resolved_columns = columns
 
-        cell_constraints = BoxConstraints(min_width=0, max_width=cell_width, min_height=0, max_height=float("inf"))
+        content_width = max(0.0, cell_width - 2 * pad)
+        cell_constraints = BoxConstraints(
+            min_width=0, max_width=content_width, min_height=0, max_height=float("inf")
+        )
 
         row_heights = []
         n = len(children)
@@ -361,7 +490,7 @@ class GridView(Component):
                     if child_h == float("inf"):
                         child_h = 50
                     max_h = max(max_h, child_h)
-            row_heights.append(max_h)
+            row_heights.append(max_h + 2 * pad)
 
         total_height = sum(row_heights) + self.run_spacing * (len(row_heights) - 1) if row_heights else 0
         final_width = available_width
@@ -371,23 +500,22 @@ class GridView(Component):
 
         for row_idx in range(rows):
             y_offset = sum(row_heights[:row_idx]) + self.run_spacing * row_idx
+            row_content_h = max(0.0, row_heights[row_idx] - 2 * pad)
             for col_idx in range(columns):
                 child_idx = row_idx * columns + col_idx
                 if child_idx < n:
                     child = children[child_idx]
-                    child_h = row_heights[row_idx]
-
                     actual_child_w, actual_child_h = child.width, child.height
 
                     if self.cross_axis_align == CrossAxisAlignment.CENTER:
-                        child_y = y_offset + align_offset(child_h, actual_child_h, 0.5)
+                        child_y = y_offset + pad + align_offset(row_content_h, actual_child_h, 0.5)
                     elif self.cross_axis_align == CrossAxisAlignment.END:
-                        child_y = y_offset + align_offset(child_h, actual_child_h, 1.0)
+                        child_y = y_offset + pad + align_offset(row_content_h, actual_child_h, 1.0)
                     elif self.cross_axis_align == CrossAxisAlignment.STRETCH:
-                        child_y = y_offset
-                        actual_child_h = child_h
+                        child_y = y_offset + pad
+                        actual_child_h = row_content_h
                     else:
-                        child_y = y_offset
+                        child_y = y_offset + pad
 
                     child_x = self._cell_x(col_idx, cell_width, actual_child_w)
 
@@ -398,14 +526,17 @@ class GridView(Component):
     # ---- 固定行高虚拟滚动 ----
 
     def _layout_virtual_item(self, child: Component, cell_width: float, extent: int) -> Tuple[float, float]:
+        pad = self.effective_cell_padding
+        content_w = max(0.0, cell_width - 2 * pad)
+        content_h = max(0.0, float(extent) - 2 * pad)
         child_constraints = BoxConstraints(
-            min_width=0, max_width=cell_width, min_height=extent, max_height=extent
+            min_width=0, max_width=content_w, min_height=content_h, max_height=content_h
         )
         child_w, child_h = child.layout(child_constraints)
         if child_w == float("inf"):
-            child_w = cell_width
+            child_w = content_w
         if child_h == float("inf"):
-            child_h = float(extent)
+            child_h = content_h
         self._virtual_laid_out.add(id(child))
         return (child_w, child_h)
 
@@ -413,20 +544,27 @@ class GridView(Component):
         """计算虚拟网格的列数 / 单元格宽度 / 行数 / 内容高度"""
         assert self._item_extent is not None
         columns = self._calc_columns(available_width)
-        total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
-        cell_width = max(0.0, (available_width - total_spacing_w) / columns)
+        gap = self.effective_column_spacing
+        total_gap_w = gap * (columns - 1) if columns > 1 else 0
+        cell_width = max(0.0, (available_width - total_gap_w) / columns)
         rows = (item_count + columns - 1) // columns
         content_height = fixed_extent_content_size(rows, self._item_extent, self.run_spacing, 0) if rows else 0.0
         return columns, cell_width, rows, content_height
 
     def _cell_x(self, col: int, cell_width: float, child_width: float) -> float:
-        """单元格内主轴（水平）对齐的单一来源（layout 与虚拟滚动共用）"""
-        cell_start_x = col * (cell_width + self.spacing)
+        """单元格内主轴（水平）对齐的单一来源（layout 与虚拟滚动共用）。
+
+        cell_padding 显式传入时内容盒整体内缩；START/CENTER/END 在内容盒内对齐。
+        """
+        gap = self.effective_column_spacing
+        pad = self.effective_cell_padding
+        content_x = col * (cell_width + gap) + pad
+        content_width = max(0.0, cell_width - 2 * pad)
         if self._main_axis_align == MainAxisAlignment.CENTER:
-            return cell_start_x + align_offset(cell_width, child_width, 0.5)
+            return content_x + align_offset(content_width, child_width, 0.5)
         elif self._main_axis_align == MainAxisAlignment.END:
-            return cell_start_x + align_offset(cell_width, child_width, 1.0)
-        return cell_start_x
+            return content_x + align_offset(content_width, child_width, 1.0)
+        return content_x
 
     def _layout_virtual_grid(self, constraints: BoxConstraints) -> Tuple[float, float]:
         extent = self._item_extent
@@ -441,12 +579,15 @@ class GridView(Component):
             available_width = self.width if self.width > 0 else 0.0
             if available_width <= 0 and n:
                 max_pref = 0.0
-                for c in items[: max(self._columns * 2, 1)]:
+                for c in items[: max(self.columns * 2, 1)]:
                     pref_w, _ = c.get_preferred_size()
                     max_pref = max(max_pref, float(pref_w))
-                available_width = max_pref * self._columns + self.spacing * max(0, self._columns - 1)
+                available_width = (
+                    max_pref * self.columns + self.effective_column_spacing * max(0, self.columns - 1)
+                )
 
         columns, cell_width, rows, content_height = self._virtual_row_metrics(available_width, n)
+        self._resolved_columns = columns
         self._content_size = content_height
 
         if constraints.max_height != float("inf") and not self.shrink_wrap:
@@ -463,6 +604,7 @@ class GridView(Component):
             self.scroll_offset, viewport_height, extent, self.run_spacing, 0, rows, self._overscan_count
         )
         stride = extent + self.run_spacing
+        pad = self.effective_cell_padding
 
         for row in range(rows):
             row_y = row * stride - self.scroll_offset
@@ -474,7 +616,7 @@ class GridView(Component):
                 if start_row <= row < end_row:
                     child_w, child_h = self._layout_virtual_item(child, cell_width, extent)
                     child_x = self._cell_x(col, cell_width, child_w)
-                    child.set_bounds_internal(int(child_x), int(row_y), int(child_w), int(child_h))
+                    child.set_bounds_internal(int(child_x), int(row_y + pad), int(child_w), int(child_h))
                 else:
                     # 视口外：仅平移主轴 offset（不布局），避免 stale 位置参与渲染/命中
                     child.offset_y = row_y
@@ -507,6 +649,7 @@ class GridView(Component):
             self.scroll_offset, self.height, extent, self.run_spacing, 0, rows, self._overscan_count
         )
         stride = extent + self.run_spacing
+        pad = self.effective_cell_padding
 
         for row in range(rows):
             row_y = row * stride - self.scroll_offset
@@ -521,7 +664,7 @@ class GridView(Component):
                     else:
                         child_w, child_h = child.width, child.height
                     child_x = self._cell_x(col, cell_width, child_w)
-                    child.set_bounds_internal(int(child_x), int(row_y), int(child_w), int(child_h))
+                    child.set_bounds_internal(int(child_x), int(row_y + pad), int(child_w), int(child_h))
                 else:
                     child.offset_y = row_y
 

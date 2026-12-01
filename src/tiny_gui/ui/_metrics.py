@@ -1487,6 +1487,23 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "x_label_gap": 4,
         }
     }
+    # Scrollbar：compact 轨道 8 → 6、滑块绝对下限 20 → 16（两者均为 2px 倍数）。
+    # 胶囊圆角由 ``size / 2`` 派生（F-PRIM-12），随轨道自动收缩；比例下限
+    # ``MIN_THUMB_RATIO`` 仍在组件侧独立生效（F-PRIM-15 / F-GT-06）。
+    tables["scrollbar"] = {
+        medium: {**tables["scrollbar"][medium], "size": 6, "min_thumb_size": 16}
+    }
+    # Splitter：compact 分割条触发带 / 手柄长度 / 折叠按钮 / 箭头按 -2 / -4 收缩
+    # （均为 2px 倍数）；``handle_thickness`` 是 1px 线宽，不参与收缩以保持可见。
+    tables["splitter"] = {
+        medium: {
+            **tables["splitter"][medium],
+            "bar_size": 4,
+            "handle_size": 16,
+            "icon_size": 6,
+            "button_size": 16,
+        }
+    }
 
 
 def _apply_overrides(table: _Metrics, schema_name: str, component: str, overrides: Mapping[str, Any]) -> _Metrics:
@@ -1700,7 +1717,8 @@ def badge_metrics() -> Dict[str, int]:
 
 
 def scrollbar_metrics() -> Dict[str, int]:
-    """Scrollbar 默认：``size``（轨道粗细）/ ``min_thumb_size``（无 size 档位）。"""
+    """Scrollbar 默认：``size``（轨道粗细）/ ``min_thumb_size``（无 size 档位；
+    compact 主题下收缩为 6 / 16）。"""
     return _table("scrollbar", "Scrollbar")[_MEDIUM]
 
 
@@ -1796,7 +1814,7 @@ def popover_metrics() -> Dict[str, int]:
 
 def splitter_metrics() -> Dict[str, int]:
     """Splitter 默认：``bar_size`` / ``handle_size`` / ``handle_thickness`` / ``icon_size`` /
-    ``button_size``。"""
+    ``button_size``（无 size 档位；compact 主题下除 1px 线宽外按 -2 / -4 收缩）。"""
     return _table("splitter", "Splitter")[_MEDIUM]
 
 

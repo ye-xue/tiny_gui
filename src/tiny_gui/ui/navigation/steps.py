@@ -35,7 +35,8 @@ class Steps(FocusableMixin, Component):
     - 支持水平/垂直方向
     - 支持三种状态（等待/进行中/已完成）
     - 支持描述文字
-    - 支持点击切换步骤
+    - 支持点击切换步骤（仅配置 ``on_change`` 时可点击；未配置时为纯展示，
+      不切换 / 不抢焦点 / 不显示 HAND 光标与 hover 反馈，F-NAV-27 相邻）
 
     用法：
         Steps(
@@ -110,7 +111,8 @@ class Steps(FocusableMixin, Component):
             current: 当前步骤索引
             orientation: 步骤条方向（horizontal / vertical）
             on_change: 用户/命令切换且实际变化时的回调，接收当前索引；
-                提供后步骤可点击，hover 时标题显示 primary 反馈（F-NAV-27）
+                提供后步骤可点击，hover 时标题显示 primary 反馈（F-NAV-27）；
+                未提供时组件为纯展示：点击不切换、不请求焦点、光标保持箭头
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
@@ -239,17 +241,22 @@ class Steps(FocusableMixin, Component):
 
     @property
     def _hover_feedback_enabled(self) -> bool:
-        """是否显示 hover 反馈：仅对可点击步骤（配置了 ``on_change``）且未禁用（F-NAV-27）。"""
+        """是否可交互：仅配置了 ``on_change`` 且未禁用（F-NAV-27）。
+
+        同一闸门同时控制 hover 标题反馈、HAND 光标与点击切换：无回调的 Steps
+        是纯展示组件，点击不得切换 / 抢焦点（审计「无 on_change 点击仍切换」）。
+        """
         return self._on_change is not None and not self.disabled
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        if self.disabled:
+        # 不可点击（无 on_change / disabled）：不留 hover 状态、光标保持箭头
+        if not self._hover_feedback_enabled:
             if self._hovered_step != -1:
                 self._hovered_step = -1
-                self.set_cursor(CursorType.ARROW)
                 self.request_repaint()
+            self.set_cursor(CursorType.ARROW)
             return
         local_x, local_y = event.local_x, event.local_y
         step_h = float(steps_metrics()["step_height"])
@@ -279,7 +286,10 @@ class Steps(FocusableMixin, Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, "mouse") or not event.mouse or self.disabled:
+        # 无 on_change / disabled：纯展示，点击不切换、不请求焦点（F-NAV-27 相邻）
+        if not self._hover_feedback_enabled:
+            return
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
         # 负局部坐标先做区域守卫，不得 int() 向零截断成步骤 0（AGENTS §18）

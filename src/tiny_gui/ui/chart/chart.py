@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._component_tokens import chart_colors
 from .._empty_state import EMPTY_DESCRIPTION, create_empty_view, create_error_view, create_loading_view
 from .._metrics import chart_metrics
 from .._semantic_colors import make_variants
@@ -486,20 +487,24 @@ class Chart(Component):
             self.request_repaint()
 
     def _default_colors(self) -> List[Color]:
-        """从主题色板动态派生 10 个默认图表色（切主题自动更新）。"""
-        theme = theme_manager.current_theme
-        return [
-            theme.primary,      # 1
-            theme.success,      # 2
-            theme.warning,      # 3
-            theme.error,        # 4
-            theme.info,         # 5
-            theme.primary_palette[5],   # primary[5] = hover
-            theme.success_palette[5],   # success[5] = hover
-            theme.warning_palette[5],   # warning[5] = hover
-            theme.error_palette[5],     # error[5] = hover
-            theme.info_palette[5],      # info[5] = hover
-        ]
+        """从主题调色板动态派生 10 个分类色（切主题自动更新）。
+
+        分类色由主题 primary 经色相旋转派生（``chart_colors`` resolver），
+        与 ``error`` / ``success`` / ``warning`` 语义色分离：普通系列不再暗示
+        状态含义，语义色保留给阈值 / 告警类着色（GUIDE_design §7 P1）。
+        """
+        return chart_colors(theme_manager.current_theme)
+
+    def _surface_color(self) -> Color:
+        """挖空区域（折线 / 雷达数据点内芯、环形中心）的「所在表面」色。
+
+        图表默认落在页面布局表面上：显式 ``background_color`` 时跟随该背景，
+        否则取主题 ``bg_layout``；不再用 ``bg_container``（暗色主题下会与页面
+        底色形成亮斑，GUIDE_design §7 P2）。
+        """
+        if self.background_color is not None:
+            return self.background_color
+        return theme_manager.current_theme.bg_layout
 
     # ==================== 数据处理 ====================
 
@@ -1082,7 +1087,7 @@ class Chart(Component):
                     )
             if self.show_dots:
                 dot_r = max(2, self.line_width + 1)
-                bg_color = theme_manager.current_theme.bg_container
+                bg_color = self._surface_color()
                 for pi, (px, py) in enumerate(points):
                     pt_color = self._get_point_color(si, pi) or line_color
                     is_hovered = self._hover_point == (si, pi)
@@ -1431,8 +1436,7 @@ class Chart(Component):
             start_angle += sweep
         if is_doughnut:
             inner_r = radius * self.inner_radius_ratio
-            # ✅ theme_manager.current_theme.bg_container 已是 Color 实例
-            context.draw_ellipse(Rect(cx - inner_r, cy - inner_r, inner_r * 2, inner_r * 2), theme_manager.current_theme.bg_container)
+            context.draw_ellipse(Rect(cx - inner_r, cy - inner_r, inner_r * 2, inner_r * 2), self._surface_color())
 
     # ==================== 雷达图 ====================
 
@@ -1511,7 +1515,7 @@ class Chart(Component):
                 context.draw_path(path, fill_color=fill_color, border_color=line_color, border_width=self.line_width)
             if self.show_dots:
                 dot_r = max(2, self.line_width + 1)
-                bg_color = theme_manager.current_theme.bg_container
+                bg_color = self._surface_color()
                 for pi, (px, py) in enumerate(points):
                     pt_color = self._get_point_color(si, pi) or line_color
                     is_hovered = self._hover_point == (si, pi)

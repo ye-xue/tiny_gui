@@ -6,6 +6,7 @@ from typing import List, Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
+from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ContainerAlignment
@@ -75,6 +76,12 @@ class Container(Component):
 
     最常用的布局容器，整合了绘制、定位和尺寸调整功能。
     支持 constraints 额外约束和 gradient 渐变背景。
+
+    Container 作为「表面」：``border_radius`` 默认取当前主题 ``border_radius``
+    （可通过 ``effective_border_radius`` 读取最终值），显式 ``border_radius=0``
+    仍为直角；``shadow`` 可选 ``light`` / ``medium`` / ``secondary`` 档主题阴影，
+    默认 ``None`` 不绘制。仅当配置了 ``color`` / ``gradient`` / ``border_*`` /
+    ``shadow`` 时才绘制装饰层。
     """
 
     # ── 声明式属性（reactive_attr）──
@@ -90,7 +97,8 @@ class Container(Component):
     bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_width = reactive_attr(default=0, invalidates="repaint")
-    border_radius = reactive_attr(default=0, invalidates="repaint")
+    # 表面角色：None = 未显式指定，渲染期取主题 border_radius；显式 0 = 直角
+    border_radius: Optional[int] = reactive_attr(default=None, invalidates="repaint")
     constraints: Optional[BoxConstraints] = reactive_attr(default=None, invalidates="layout")
     gradient: Optional[Union[LinearGradient, RadialGradient]] = reactive_attr(default=None, invalidates="repaint")
 
@@ -104,10 +112,11 @@ class Container(Component):
         color: Optional[Color] = None,
         border_color: Optional[Color] = None,
         border_width: int = 0,
-        border_radius: int = 0,
+        border_radius: Optional[int] = None,
         alignment: Union[ContainerAlignment, str, None] = None,
         constraints: Optional[BoxConstraints] = None,
         gradient: Optional[Union[LinearGradient, RadialGradient]] = None,
+        shadow: Optional[str] = None,
         key=None,
         **kwargs,
     ):
@@ -122,14 +131,19 @@ class Container(Component):
             color: 背景颜色（Color 对象）。
             border_color: 边框颜色（Color 对象）。
             border_width: 边框宽度。
-            border_radius: 边框圆角半径。
+            border_radius: 边框圆角半径；None（默认）时取当前主题 ``border_radius``，
+                显式 0 为直角（具体值优先，AGENTS §17）。
             alignment: 子组件对齐方式。
             constraints: 额外的 BoxConstraints，用于限制容器尺寸。
             gradient: 渐变背景，支持 LinearGradient 和 RadialGradient。
+            shadow: 可选表面阴影档位 ``light`` / ``medium`` / ``secondary``；
+                默认 None 不绘制，非法档位抛 ValueError。
             key: 组件标识键。
             **kwargs: 其他基类参数。
         """
         super().__init__(key=key, **kwargs)
+        # shadow 手写 property setter 的相等守卫读取该字段（首次赋值前初始化）
+        self._shadow: Optional[str] = None
         self.preferred_width = width
         self.preferred_height = height
         self.padding = padding
@@ -141,9 +155,39 @@ class Container(Component):
         self.alignment = self.convert_enum(alignment, ContainerAlignment) if alignment is not None else None
         self.constraints = constraints
         self.gradient = gradient
+        self.shadow = shadow
 
         if child:
             self.add_child(child)
+
+    @property
+    def effective_border_radius(self) -> float:
+        """最终生效圆角：未显式传入（``None``）时取当前主题 ``border_radius``。
+
+        显式 ``0`` 仍为直角（具体值优先于主题默认，AGENTS §17）；主题在渲染期
+        动态读取，主题切换后无需重建组件（F-PRIM-09 / GUIDE_design §7）。
+        """
+        if self.border_radius is None:
+            return float(theme_manager.current_theme.border_radius)
+        return max(0.0, float(self.border_radius))
+
+    @property
+    def shadow(self) -> Optional[str]:
+        """表面阴影档位（``light`` / ``medium`` / ``secondary``；None 不绘制）。"""
+        return self._shadow
+
+    @shadow.setter
+    def shadow(self, value: Optional[str]):
+        if value is not None:
+            # 延迟导入：feedback 包较后导入且会反向依赖布局组件，模块级导入成环
+            from ..feedback._shadow import _SHADOW_GROUPS
+
+            if not isinstance(value, str) or value not in _SHADOW_GROUPS:
+                raise ValueError(f"未知阴影档位 {value!r}，可用: {sorted(_SHADOW_GROUPS)}")
+        if getattr(self, "_shadow", None) == value:
+            return
+        self._shadow = value
+        self.request_repaint()
 
     @property
     def padding(self):
@@ -311,6 +355,14 @@ class Container(Component):
 
         rect = Rect(render_x, render_y, render_width, render_height)
 
+        # 表面阴影先于背景绘制（阴影不得覆盖表面）；圆角与表面一致，
+        # 档位令牌在绘制期读取（主题切换后自动跟随）。
+        if self.shadow is not None and render_width > 0 and render_height > 0:
+            # 延迟导入：feedback 包会反向依赖布局组件，模块级导入成环
+            from ..feedback._shadow import paint_shadow_group
+
+            paint_shadow_group(context, rect, self.effective_border_radius, group=self.shadow)
+
         # 渐变背景
         if self.gradient is not None:
             if isinstance(self.gradient, LinearGradient):
@@ -321,7 +373,7 @@ class Container(Component):
                         start_color=colors[0],
                         end_color=colors[-1],
                         horizontal=self.gradient.horizontal,
-                        radius=self.border_radius,
+                        radius=self.effective_border_radius,
                         colors=colors,
                         angle=self.gradient.angle,
                     )
@@ -335,7 +387,9 @@ class Container(Component):
                         center_y_ratio=self.gradient.center_y_ratio,
                     )
         elif self.bg_color:
-            context.draw_rectangle(rect, fill_color=self.bg_color, border_color=None, radius=self.border_radius)
+            context.draw_rectangle(
+                rect, fill_color=self.bg_color, border_color=None, radius=self.effective_border_radius
+            )
 
         for child in self._children:
             child.paint(context)
@@ -347,5 +401,27 @@ class Container(Component):
                 fill_color=None,
                 border_color=self.border_color,
                 border_width=self.border_width,
-                radius=self.border_radius,
+                radius=self.effective_border_radius,
             )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：可选阴影越过布局矩形（AGENTS §18，视觉外扩不扩大命中）。"""
+        if self.shadow is None:
+            return super().paint_bounds()
+        render_width = self.width - self.margin_left - self.margin_right
+        render_height = self.height - self.margin_top - self.margin_bottom
+        if render_width <= 0 or render_height <= 0:
+            return super().paint_bounds()
+        # 延迟导入：feedback 包会反向依赖布局组件，模块级导入成环
+        from ..feedback._shadow import shadow_group_bounds
+
+        sx, sy, sw, sh = shadow_group_bounds(render_width, render_height, group=self.shadow)
+        # 阴影围绕表面（含 margin 内缩）绘制，再与布局矩形并集取保守边界
+        sx += self.margin_left
+        sy += self.margin_top
+        bx, by, bw, bh = super().paint_bounds()
+        left = min(bx, sx)
+        top = min(by, sy)
+        right = max(bx + bw, sx + sw)
+        bottom = max(by + bh, sy + sh)
+        return (left, top, right - left, bottom - top)

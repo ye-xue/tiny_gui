@@ -20,6 +20,24 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..rendering import IGraphicsContext, Path
 
 
+def clamp_rect_radius(width: float, height: float, radius: float) -> float:
+    """把圆角矩形半径钳制到短边的一半（``min(width, height) / 2``）。
+
+    半径超过短边一半时圆角会在短边方向翻转 / 自交（小尺寸组件配大圆角）。
+    合法半径（``0 < radius <= limit``）与直角（``radius <= 0``）原样返回，
+    视觉零变化；退化的零 / 负尺寸矩形钳到 0。
+
+    与 ``platform/windows/d2d_path.py`` 的同名实现保持同一口径
+    （两后端各自维护，接口层不引入几何默认值）。
+    """
+    if radius <= 0:
+        return radius
+    limit = min(width, height) / 2.0
+    if limit <= 0:
+        return 0.0
+    return min(radius, limit)
+
+
 class HeadlessPath(Path):
     """``Path`` 的桩实现：记录所有路径操作，便于断言路径构建。
 
@@ -52,6 +70,8 @@ class HeadlessPath(Path):
         )
 
     def add_rect(self, rect, radius: float = 0.0):
+        # 与 D2D 后端同口径：超界圆角钳到短边一半后再记录
+        radius = clamp_rect_radius(rect.width, rect.height, radius)
         self.ops.append({"op": "add_rect", "rect": rect, "radius": radius})
 
     def add_ellipse(self, rect):

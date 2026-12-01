@@ -206,6 +206,38 @@
   「边框 vs 阴影」与「透明度可访问性」边界（阴影只表达抬升、不作状态通道）。
 - 测试：新增 4 个测试文件 50+ 用例（含 Tab 作用域、modal 优先级、metrics 快照）。
 
+### 用户确认的视觉/行为修复（2026-12-02）
+
+> 决策来源：用户在 2026-12-02 明确确认执行以下 4 项（CHANGELOG/提交信息留痕）。
+
+- **Chart 分类色与语义色分离**：新增 `_component_tokens.chart_colors(theme)`——由
+  `theme.primary` 的 HSV 色相 +36° 旋转派生 10 个分类色（首档即 primary，保持 S/V；
+  与 `error/success/warning` 语义 token 防撞微调）；Chart 默认系列/饼图切片改用它，
+  语义色不再充当分类色。显式 `colors=` / dataset `color` / `slice_color` 覆盖不变。
+- **Chart 暗色表面跟随**：新增 `Chart._surface_color()`（显式 `background_color` 优先，
+  否则主题 `bg_layout`），替换折线/雷达数据点内芯与环形图中心的 `bg_container`，
+  暗色主题下挖空区域与所在表面一致。
+- **Steps 点击闸门**：无 `on_change` 时步骤不可点击（不切换、不聚焦、光标保持箭头、
+  无 hover 反馈）；有回调且未禁用时行为不变；`next/prev/reset/current=` 程序化 API 不变。
+- **Container 表面角色**：`border_radius` 默认 `0` → `None`（None 取
+  `theme.border_radius`，显式 0 仍直角，统一 `effective_border_radius` 出口）；新增
+  `shadow="light"|"medium"|"secondary"` 可选阴影（`paint_shadow_group` 成组绘制，
+  `paint_bounds` 并入 shadow bounds），默认不画阴影。
+- **ListView 行视觉**（F-PRIM-10，opt-in）：新增 `size` / `row_height` / `row_mode` /
+  `divided` / `hoverable`；行高 32/40/48（读 table metrics）、相邻行 1px
+  `border_secondary` 分割线、行 hover `fill_secondary`（disabled 不显示）；自由布局
+  路径不受影响，滚动/命中/虚拟滚动语义不变。
+- **GridView 布局能力**（F-PRIM-08）：新增 `gutter`（默认 `spacing_md`=16，显式
+  gutter > 显式 spacing > 主题）、`cell_padding`、`min_cell_width`（默认
+  3×height_large=120）；未显式 `columns` 时按宽度自动减列（窄宽不溢出），显式
+  `columns` 不调整。
+- **Scrollbar / Splitter compact 档**（F-PRIM-15）：compact 下 scrollbar 8→6 /
+  min_thumb 20→16，splitter bar 6→4 / handle 20→16 / icon 8→6 / button 20→16。
+- **Path 圆角钳制**：D2D 与 headless `add_rect` 在 `radius > min(w,h)/2` 时钳到短边
+  一半，消除小组件大圆角的弧段翻转/自交；合法半径视觉零变化。
+- 测试：新增 6 个测试文件 80+ 用例；既有断言按新语义最小更新（Steps 点击、Container
+  半径、ListView/GridView 几何）。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

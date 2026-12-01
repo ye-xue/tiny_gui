@@ -870,8 +870,8 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P2 ✅ | Scrollbar | 0.6s 线性淡出 → **已修复**（`motion_duration("slow")` + `motion_curve("leave")` + reduced 降级）；轨道/滑块圆角 → **已修复**（`Scrollbar.radius = size/2` 同源胶囊） | `motion_duration("slow")` + `motion_curve("leave")`；统一圆角 | 是 |
 | P2 ✅ | AnimatedProps | 默认 `duration=0.3` + `EaseOutCurve`，未走 motion token —— **已修复**（启动期解析 + reduced/off 落终值） | 启动时解析 `motion_duration()` / `motion_curve()` | 是 |
 | P2 ✅ | Icon | `_pressed` 死状态；`size=16` 不随 compact；disabled 仍手型 —— **已修复**（`_pressed` 消费；尺寸随字号/compact；disabled 闸门） | 消费/删除 `_pressed`；尺寸跟字号；disabled 闸门 | 是 |
-| P2 ⚠️ | Chart | 图例色块复用 `bar_radius` → **已修复**（独立 `legend_swatch_radius`）；数字格式/轴宽/hover 色板 → **已修复**；compact 表 → **已补**；分类色/暗色表面未改 | 独立 swatch 圆角；补 compact 表 | 是 |
-| P2 ⚠️ | Chart / Console / PerfOverlay | 浮层表面圆角已统一 8；Chart 背景圆角 4→8 未改 | 二选一，写清角色 | 是 |
+| P2 ✅ | Chart | 图例色块复用 `bar_radius` → **已修复**（独立 `legend_swatch_radius`）；数字格式/轴宽/hover 色板 → **已修复**；compact 表 → **已补**；分类色与语义色分离 + 暗色表面跟随 → **已修复（2026-12-02 用户确认）** | 独立 swatch 圆角；补 compact 表 | 是 |
+| P2 ✅ | Chart / Console / PerfOverlay | 浮层表面圆角已统一 8；Chart 背景圆角 → **已修复 `border_radius_lg`** | 二选一，写清角色 | 是 |
 
 > P0 = 缺状态导致内容不可理解；P1 = 与 antd 并排明显不一致或可访问性不足；
 > P2 = 一致性/精致度问题，可排期。

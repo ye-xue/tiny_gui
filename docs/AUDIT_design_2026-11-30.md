@@ -738,9 +738,9 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 | P1-A(3) | `46ac81ac` | Rate/Segmented/Select/Picker/Input 件/Transfer/Upload/Carousel/Collapse（80+ 用例） |
 | P1-B | `8247ae3f` | disabled 闸门（Chart/Console/Scrollbar/Splitter/ListView/GridView/Segmented/Effects.Disabled）、校验态双通道、浮层焦点协议（`sync_focus_trap`）、Picker 键盘、Fullscreen 退出、Image 预览（150+ 用例） |
 | P2 收尾 | 遗留项批次 | Chart 表面圆角 8 + 图例 swatch 独立圆角、Effects Background/Border/Shadow 圆角、Console 复制反馈/等宽/滚动条热区、Table 三角热区/排序字号、Pagination 空数据/禁用色/小档字号、Steps hover、Table 树缩进/箭头间距 4px 网格、GUIDE_overlay 焦点归属与 ModalMask 文档 |
-
 | P2 残余 | 收尾第二批 | Picker 面板 Tab 焦点作用域（`OverlayHost.set_focus_scope` 非 barrier 协议）、Chart compact 度量表、Scrollbar 轨道/滑块圆角同源、Table 进度条字号 + 条高独立 metrics、三角/排序指示器几何 metrics 化、Effects 使用边界文档 |
+| 用户确认项 | 2026-12-02 批次 | Chart 分类色与语义色分离（`chart_colors` HSV 色相派生）、暗色表面跟随（`_surface_color` = background_color / bg_layout）、Steps 无 `on_change` 点击闸门、Container 表面角色（默认圆角 + 可选 shadow）、ListView 行高/分割线/hover（opt-in）、GridView gutter/内边距/自动减列、Scrollbar/Splitter compact 档、D2D/Headless Path 圆角钳制 |
 
-- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 9977+ passed / 72 skipped（审计基线 9231 passed）。
-- 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认并记录在 CHANGELOG 与提交信息；决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
-- 已知后续项（非阻塞）：Chart 分类色与语义色分离、暗色表面跟随（需视觉确认）；Steps 无 `on_change` 时点击仍切换的交互语义；Container 表面角色（默认直角/无边框）、ListView 行高与 hover、GridView gutter/窄宽减列、Scrollbar/Splitter compact 档、Wrapper/控制流高亮新增行等 P2/P3 细项；D2D `add_rect` 大圆角未钳制（低风险）。
+- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 10078+ passed / 72 skipped（审计基线 9231 passed）。
+- 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认；本附录「用户确认项」的 4 项视觉/行为修复由用户于 2026-12-02 明确确认执行。决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
+- 已知后续项（非阻塞）：Steps 键盘（方向键/Enter/Space）在无 `on_change` 时仍可切换（本次仅确认「点击」闸门）；Container 对齐 setter 相等守卫（F-PRIM-20）；GridView 分数几何 `int()` 截断（F-PRIM-18）；Chart 可访问性（颜色是唯一系列区分，F-CHART-18）；ListView 行视觉为 opt-in、GridView `cell_padding` 默认 0；Wrapper/控制流「高亮新增行」；Effects/Border 文档边界等 P2/P3 细项。

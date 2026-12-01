@@ -5,12 +5,15 @@ ListView 布局组件 - 基于设计令牌系统
 
 from typing import Callable, List, Optional, Protocol, Tuple, Union
 
+from ...core import Rect
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
+from ...theme import theme_manager
+from .._metrics import table_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ScrollbarMode, ScrollDirection, ScrollPhysics
+from ..enums import ComponentSize, ScrollbarMode, ScrollDirection, ScrollPhysics
 from ._virtual_scroll_container import fixed_extent_content_size, fixed_extent_visible_range
 from ._wheel import resolve_wheel_deltas
 
@@ -160,6 +163,12 @@ class ListView(Component):
 
     可滚动的列表容器，子组件按垂直方向排列。
     所有子组件都会被创建和布局。
+
+    默认保持 Flutter 语义（子组件按自身首选尺寸排列，向后兼容）。显式传入
+    ``size``（small / medium / large）或 ``row_height`` 时启用「列表行」视觉：
+    行高按 32 / 40 / 48（``table_metrics(size)["row_height"]``）固定，相邻行
+    绘制 1px ``border_secondary`` 分割线，鼠标悬停行绘制 ``fill_secondary`` 背景。
+    行视觉只影响主轴尺寸与绘制，不改变滚动 / 虚拟滚动 / 命中语义（AGENTS §6）。
     """
 
     # ── 声明式属性（reactive_attr）──
@@ -167,6 +176,17 @@ class ListView(Component):
     spacing = reactive_attr(default=0, invalidates="layout")
     padding = reactive_attr(default=0, invalidates="layout")
     shrink_wrap = reactive_attr(default=False, invalidates="layout")
+    # 行视觉开关：None = 跟随「行模式」（size / row_height 显式传入时默认开启）
+    divided: Optional[bool] = reactive_attr(default=None, invalidates="repaint")
+
+    # size / row_height 保留手写 property：None 表示「不启用行模式」的语义值，
+    # 不能走 reactive_attr 的 enum 转换（convert_enum 不接受 None）
+    _size: Optional[ComponentSize]
+    _row_height: Optional[float]
+    # hoverable 保留手写 property：关闭时清空悬停残留，避免重新开启后旧 hover 复活
+    _hoverable: bool
+    # 行 hover 状态：局部坐标（渲染期按当前子项 bounds 解析悬停行）
+    _hover_pos: Optional[Tuple[float, float]]
 
     # scroll_direction 保留手写 property：setter 需拒绝 BOTH 并同步 scrollbar.orientation
     _scroll_direction: ScrollDirection
@@ -194,6 +214,24 @@ class ListView(Component):
         scrollbar = getattr(self, "scrollbar", None)
         if scrollbar is not None:
             scrollbar.disabled = normalized
+        # disabled 只禁交互：清掉悬停残留（AGENTS §6；render 亦按 disabled 闸门）
+        if normalized and getattr(self, "_hover_pos", None) is not None:
+            self._hover_pos = None
+        self.request_repaint()
+
+    @property
+    def hoverable(self) -> bool:
+        """鼠标悬停行是否绘制 ``fill_secondary`` 背景（disabled 时始终不绘制）。"""
+        return self._hoverable
+
+    @hoverable.setter
+    def hoverable(self, value: bool):
+        normalized = bool(value)
+        if getattr(self, "_hoverable", None) == normalized:
+            return
+        self._hoverable = normalized
+        if not normalized and getattr(self, "_hover_pos", None) is not None:
+            self._hover_pos = None
         self.request_repaint()
 
     def __init__(
@@ -210,6 +248,10 @@ class ListView(Component):
         empty: Optional[Component] = None,
         child: Optional[Component] = None,
         children: Optional[List[Component]] = None,
+        size: Optional[Union[ComponentSize, str]] = None,
+        row_height: Optional[float] = None,
+        divided: Optional[bool] = None,
+        hoverable: bool = True,
         disabled: bool = False,
         key=None,
     ):
@@ -228,6 +270,14 @@ class ListView(Component):
             empty: 空数据占位组件（无子项时显示）
             child: 单子组件便捷入口
             children: 子组件列表
+            size: 行视觉档位（small / medium / large）。None = 保持 Flutter
+                自由布局（向后兼容）；显式传入时启用固定行高 32 / 40 / 48
+                （``table_metrics(size)["row_height"]``，主题切换动态读取）。
+            row_height: 显式行高覆盖（逻辑像素；None = 按 ``size`` 派生）。
+                显式传入同样启用行模式。
+            divided: 相邻行之间是否绘制 1px ``border_secondary`` 分割线；
+                None = 跟随行模式（行模式开启时绘制）。
+            hoverable: 鼠标悬停行是否绘制 ``fill_secondary`` 背景（disabled 时始终不绘制）
             disabled: 是否禁用滚动交互（滚轮 / 拖动滚动；视觉不变）
             key: 组件标识键
         """
@@ -240,6 +290,11 @@ class ListView(Component):
         self._scrollbar_mode = ScrollbarMode.THUMB_ONLY
         self.scrollbar = None
         self._controller = None
+        # size / row_height setter 相等守卫读私有字段；None = 行模式关闭
+        self._size = None
+        self._row_height = None
+        self._hoverable = True
+        self._hover_pos = None
 
         # 纯内部状态（无 property）
         self.scroll_offset: float = 0
@@ -251,6 +306,10 @@ class ListView(Component):
         self._virtual_ready = False
 
         # property 参数走 setter（controller setter 自动 _attach，无需末尾重复 _attach）
+        self.size = size  # type: ignore[assignment]  # None = 不启用行模式
+        self.row_height = row_height
+        self.divided = divided
+        self.hoverable = hoverable
         self.spacing = spacing
         self.padding = padding
         self.scroll_direction = self.convert_enum(scroll_direction, ScrollDirection)
@@ -285,6 +344,57 @@ class ListView(Component):
         from ...core.events import EventType
 
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+        # 行 hover：容器自身悬停状态用目标阶段监听（§9.2：capture 会收到子组件 LEAVE）
+        self.on(EventType.MOUSE_MOVE, self._handle_hover_move)
+        self.on(EventType.MOUSE_LEAVE, self._handle_hover_leave)
+
+    # ── 行视觉属性 ──
+
+    @property
+    def size(self) -> ComponentSize:
+        """行视觉档位（未显式传入 size 时返回 medium，但行模式保持关闭）。"""
+        return self._size if self._size is not None else ComponentSize.MEDIUM
+
+    @size.setter
+    def size(self, value: Optional[Union[ComponentSize, str]]):
+        converted = None if value is None else self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+
+    @property
+    def row_height(self) -> Optional[float]:
+        """显式行高覆盖（None = 按 size 派生；显式传入启用行模式）。"""
+        return self._row_height
+
+    @row_height.setter
+    def row_height(self, value: Optional[float]):
+        converted = None if value is None else max(0.0, float(value))
+        if self._row_height == converted:
+            return
+        self._row_height = converted
+        self.request_layout()
+
+    @property
+    def row_mode(self) -> bool:
+        """是否启用固定行高模式（显式 size 或 row_height 时开启）。"""
+        return self._size is not None or self._row_height is not None
+
+    @property
+    def effective_row_height(self) -> float:
+        """最终生效行高：显式 row_height 优先，否则按 size 读
+        ``table_metrics(size)["row_height"]``（medium=40 / small=32 / large=48）。"""
+        if self._row_height is not None:
+            return self._row_height
+        return float(table_metrics(self.size)["row_height"])
+
+    @property
+    def effective_divided(self) -> bool:
+        """是否绘制行分割线（divided=None 跟随行模式）。"""
+        if self.divided is None:
+            return self.row_mode
+        return bool(self.divided)
 
     @property
     def child(self) -> Optional[Component]:
@@ -458,7 +568,7 @@ class ListView(Component):
                     continue
                 w, h = child.get_preferred_size()
                 max_width = max(max_width, w)
-                total_height += h + self.spacing
+                total_height += (self.effective_row_height if self.row_mode else h) + self.spacing
             total_height += self.padding * 2 - self.spacing
             return (max_width + self.padding * 2, total_height)
         else:
@@ -468,7 +578,7 @@ class ListView(Component):
                 if child == self.scrollbar:
                     continue
                 w, h = child.get_preferred_size()
-                total_width += w + self.spacing
+                total_width += (self.effective_row_height if self.row_mode else w) + self.spacing
                 max_height = max(max_height, h)
             total_width += self.padding * 2 - self.spacing
             return (total_width, max_height + self.padding * 2)
@@ -736,6 +846,8 @@ class ListView(Component):
 
         # 滚动条为 overlay 模式：不占布局空间，覆盖在内容之上
         available_width = max(0, constraints.max_width - 2 * self.padding)
+        # 行模式：主轴固定行高（显式 size / row_height 时开启；默认关闭保持旧行为）
+        row_extent = self.effective_row_height if self.row_mode else None
 
         for child in self._children:
             if child == self.scrollbar:
@@ -744,9 +856,17 @@ class ListView(Component):
             if not child.visible:
                 continue
 
-            child_constraints = BoxConstraints(
-                min_width=0, max_width=max(0, available_width), min_height=0, max_height=float("inf")
-            )
+            if row_extent is None:
+                child_constraints = BoxConstraints(
+                    min_width=0, max_width=max(0, available_width), min_height=0, max_height=float("inf")
+                )
+            else:
+                child_constraints = BoxConstraints(
+                    min_width=0,
+                    max_width=max(0, available_width),
+                    min_height=row_extent,
+                    max_height=row_extent,
+                )
 
             child_width, child_height = child.layout(child_constraints)
 
@@ -808,6 +928,8 @@ class ListView(Component):
         max_child_height = 0.0
         # 与垂直方向一致：先测量、再钳制偏移、最后统一写 bounds
         measured: List[Tuple[Component, float, float, float]] = []
+        # 行模式：主轴（水平）固定行高
+        row_extent = self.effective_row_height if self.row_mode else None
 
         for child in self._children:
             if child == self.scrollbar:
@@ -816,12 +938,20 @@ class ListView(Component):
             if not child.visible:
                 continue
 
-            child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=float("inf"),
-                min_height=0,
-                max_height=constraints.max_height - 2 * self.padding,
-            )
+            if row_extent is None:
+                child_constraints = BoxConstraints(
+                    min_width=0,
+                    max_width=float("inf"),
+                    min_height=0,
+                    max_height=constraints.max_height - 2 * self.padding,
+                )
+            else:
+                child_constraints = BoxConstraints(
+                    min_width=row_extent,
+                    max_width=row_extent,
+                    min_height=0,
+                    max_height=constraints.max_height - 2 * self.padding,
+                )
 
             child_width, child_height = child.layout(child_constraints)
 
@@ -948,9 +1078,64 @@ class ListView(Component):
         if self._controller is not None:
             self._controller._notify_listeners()
 
+    def _hover_row_rect(self) -> Optional[Rect]:
+        """当前鼠标位置命中的行矩形（局部坐标；disabled / 非 hoverable 时为 None）。
+
+        渲染期按最新布局结果解析（而非缓存行索引），滚动 / 重排后悬停行自动跟随。
+        """
+        if self.disabled or not self.hoverable or self._hover_pos is None:
+            return None
+        local_x, local_y = self._hover_pos
+        if local_x < 0 or local_y < 0 or local_x > self.width or local_y > self.height:
+            return None
+        for child in reversed(self._items()):
+            if self.scroll_direction == ScrollDirection.VERTICAL:
+                if child.offset_y <= local_y < child.offset_y + child.height:
+                    return Rect(0.0, child.offset_y, self.width, child.height)
+            elif child.offset_x <= local_x < child.offset_x + child.width:
+                return Rect(child.offset_x, 0.0, child.width, self.height)
+        return None
+
+    def _paint_dividers(self, context: IGraphicsContext) -> None:
+        """相邻行之间绘制 1px ``border_secondary`` 分割线（行模式 / divided 开启时）。"""
+        items = self._items()
+        if len(items) < 2:
+            return
+        color = theme_manager.current_theme.border_secondary
+        if self.scroll_direction == ScrollDirection.VERTICAL:
+            for i in range(len(items) - 1):
+                y = float(int(items[i].offset_y + items[i].height))
+                if y < 0 or y > self.height:
+                    continue
+                context.draw_rectangle(Rect(0.0, y, self.width, 1.0), fill_color=color)
+        else:
+            for i in range(len(items) - 1):
+                x = float(int(items[i].offset_x + items[i].width))
+                if x < 0 or x > self.width:
+                    continue
+                context.draw_rectangle(Rect(x, 0.0, 1.0, self.height), fill_color=color)
+
+    def _handle_hover_move(self, event):
+        """行 hover：记录局部坐标并在悬停行变化时重绘（disabled 时清空）。"""
+        if self.disabled or not self.hoverable:
+            return
+        pos = (float(event.local_x), float(event.local_y))
+        if self._hover_pos != pos:
+            self._hover_pos = pos
+            self.request_repaint()
+
+    def _handle_hover_leave(self, event):
+        if self._hover_pos is not None:
+            self._hover_pos = None
+            self.request_repaint()
+
     def render(self, context: IGraphicsContext):
         context.save_clip()
         context.clip_rect(0, 0, self.width, self.height)
+
+        hover_rect = self._hover_row_rect()
+        if hover_rect is not None:
+            context.draw_rectangle(hover_rect, fill_color=theme_manager.current_theme.fill_secondary)
 
         for child in self._children:
             if child != self.scrollbar:
@@ -962,6 +1147,9 @@ class ListView(Component):
                         continue
 
                 child.paint(context)
+
+        if self.effective_divided:
+            self._paint_dividers(context)
 
         context.restore_clip()
 
