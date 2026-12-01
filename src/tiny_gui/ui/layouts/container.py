@@ -144,6 +144,8 @@ class Container(Component):
         super().__init__(key=key, **kwargs)
         # shadow 手写 property setter 的相等守卫读取该字段（首次赋值前初始化）
         self._shadow: Optional[str] = None
+        # alignment 手写 property setter 的相等守卫读取该字段（首次赋值前初始化）
+        self._alignment: Optional[ContainerAlignment] = None
         self.preferred_width = width
         self.preferred_height = height
         self.padding = padding
@@ -231,10 +233,11 @@ class Container(Component):
 
     @alignment.setter
     def alignment(self, value: Union[ContainerAlignment, str, None]):
-        if value is None:
-            self._alignment = None
-        else:
-            self._alignment = self.convert_enum(value, ContainerAlignment)
+        converted = None if value is None else self.convert_enum(value, ContainerAlignment)
+        # 相等守卫：重复赋同值不触发重排（F-PRIM-20）
+        if converted == self._alignment:
+            return
+        self._alignment = converted
         self.request_layout()
 
     def _apply_extra_constraints(self, constraints: BoxConstraints) -> BoxConstraints:

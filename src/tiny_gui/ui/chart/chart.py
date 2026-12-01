@@ -380,7 +380,7 @@ class Chart(Component):
             legend: 是否显示图例
             title: 标题文字
             subtitle: 副标题文字
-            background_color: 背景色（空字符串表示无背景）
+            background_color: 背景色（None 表示无背景；显式 Color 时绘制圆角表面并作为挖空区域表面色）
             stacked: 是否堆叠（柱状图）
             index_axis: 索引轴方向（ChartIndexAxis.X / ChartIndexAxis.Y，字符串 "x"/"y"）
             scales: 刻度配置，如 {"x": {"min": 0, "max": 100}}（None 表示自动刻度）

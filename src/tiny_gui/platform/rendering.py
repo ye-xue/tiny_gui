@@ -634,7 +634,8 @@ class Path(ABC):
 
         Args:
             rect: 矩形区域
-            radius: 圆角半径（默认0.0表示直角）
+            radius: 圆角半径（默认0.0表示直角）；后端在半径超过短边一半时
+                自行钳制到 ``min(width, height) / 2``，避免弧段翻转/自交
         """
         pass
 

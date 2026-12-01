@@ -184,7 +184,12 @@ class Steps(FocusableMixin, Component):
 
     def _handle_key_down(self, event) -> None:
         """键盘导航：方向键移动焦点并切换步骤（自动激活），Enter / Space 激活
-        焦点步骤（重复确认幂等，F-NAV-05）。"""
+        焦点步骤（重复确认幂等，F-NAV-05）。
+
+        与点击闸门一致（用户 2026-12-02 确认「无 ``on_change`` 不可点击」）：仅当
+        存在 ``on_change`` 且未禁用时才切换 ``current``；显示型 Steps 仍可用方向键
+        移动焦点环（可访问性），但不改变当前步骤。
+        """
         if event.target is not self or self.disabled or not self.is_focused():
             return
         key = getattr(event, "key", None)
@@ -194,23 +199,29 @@ class Steps(FocusableMixin, Component):
         handled = True
         if name in ("ArrowLeft", "ArrowUp"):
             self._move_focus(-1)
-            self._set_current(self._focus_index)
+            self._activate_focus_step()
         elif name in ("ArrowRight", "ArrowDown"):
             self._move_focus(1)
-            self._set_current(self._focus_index)
+            self._activate_focus_step()
         elif name in ("Enter", "Space"):
             self._sync_focus_index()
-            self._set_current(self._focus_index)
+            self._activate_focus_step()
         elif name == "Home":
             self._focus_index = 0
-            self._set_current(0)
+            self._activate_focus_step()
         elif name == "End":
             self._focus_index = max(0, len(self._items) - 1)
-            self._set_current(self._focus_index)
+            self._activate_focus_step()
         else:
             handled = False
         if handled:
             event.stop_propagation()
+
+    def _activate_focus_step(self) -> None:
+        """键盘激活焦点步骤：与点击共用「存在 on_change 且未禁用」闸门。"""
+        if not self._hover_feedback_enabled:
+            return
+        self._set_current(self._focus_index)
 
     def _paint_focus_ring(self, context: IGraphicsContext) -> None:
         """在焦点步骤圆点处绘制统一焦点环（仅聚焦时，绘制期属性）。"""

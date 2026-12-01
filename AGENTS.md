@@ -1,7 +1,7 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-12-01（tiny_gui 0.20.0；视觉审计 P0–P2 收口，焦点/disabled/浮层协议统一；对齐 antd v6 动效体系与 Menu 交互；AGENTS 重构：完整检查清单/陷阱/Enum 全量下沉 docs，
-> 本文只保留不可协商的架构契约与禁则；示例与实现细节见文末「文档索引」）
+> 最后校验：2026-12-02（tiny_gui 0.20.0；视觉审计 P0–P2 收口；对齐 antd v6 动效体系与 Menu 交互；完整检查清单/陷阱/Enum 下沉 docs，
+> 本文只保留不可协商的架构契约与禁则；细节见文末「文档索引」）
 > 规则与代码冲突时以代码为准，并回来修正本文。
 > 文档叙事：用户叙事只用「内容 / 浮层 / 层 / 服务」；`OverlayHost` 等宿主概念只出现在架构 /
 > 高级章节（AGENTS、ADR、GUIDE_overlay 的「高级」「内部模型」）；review 用
@@ -327,7 +327,8 @@ Window
 | `window.overlay_host` · `window.overlays` | 宿主组件（唯一内容根）/ 活动浮层（插入序元组，底 → 顶） |
 | `window.show_overlay(component, layer=..., placement=..., barrier=..., owner=..., dismiss_on_outside_click=..., consume_outside_press=...)` | 命令式采用，返回 `OverlayHandle` |
 | `OverlayHost.adopt / release / dispose` | 采用 / 隐藏保留层 / 摘层销毁（幂等） |
-| `OverlayHost.sync_focus_trap()` | 焦点陷阱协议：barrier 条目打开时记录并移入焦点（无目标延迟）、关闭/release/dispose 归还前焦点；组件在 `show`/退场收尾/`on_mount` 后调用 |
+| `OverlayHost.sync_focus_trap()` | 焦点陷阱协议（进入/延迟进入/归还/嵌套）；组件在 `show`/退场收尾/`on_mount` 后调用 |
+| `OverlayHost.set_focus_scope / clear_focus_scope / focus_scope_root` | 非 barrier 焦点作用域：Tab 限制在作用域条目子树（无焦点件 no-op）；Picker 等 popover 使用，barrier trap 优先 |
 | `OverlayHandle` | `component` / `is_open` / `is_adopted` / `close` / `dispose` / `to_front` / `to_back` |
 | `Overlay` · `OverlayComponent` | 声明式包装器 / 浮层组件基类（显隐语义 + `default_layer`） |
 | `window.message / notification / loading / modal / modal_mask / drawer / fullscreen` | 窗口级服务（懒创建；跨页面） |
@@ -344,7 +345,7 @@ Window
 | Message | `destroy(id 或 MessageItem)` / `destroy()` | 移除指定条目 / 清空全部（不是出层） |
 
 - **`hide()` ≠ `close()`**：前者只切可见性（条目仍在层内），后者 release 出层但保留实例与层；**release ≠ 销毁**，**dispose 是终态**（再次 adopt 抛 `RuntimeError`）。
-- **焦点归属**：barrier + `focus_trap` 条目打开即移入焦点（无可聚焦件时延迟），关闭/release/dispose 归还前焦点；Modal / Drawer / Fullscreen 走 `sync_focus_trap()`，Drawer `keyboard=True` 时 ESC 关闭。
+- **焦点归属**：barrier + `focus_trap` 条目打开移入焦点（无焦点件时延迟），关闭/release/dispose 归还；Modal / Drawer / Fullscreen 走 `sync_focus_trap()`，Drawer `keyboard=True` 时 ESC；Picker 用 `set_focus_scope()` 限制 Tab。
 - **惰性采用 + 显示即置顶**：挂载不建层，首次 `show()` 才 adopt；`show()` / 重复 adopt / 服务新增条目移到全局栈顶。
 - **采用即挂载 / owner 级联**：adopt 在调用方 context 内 `mount()`；owner 卸载时 `dispose_owned_by(owner)` 级联销毁名下浮层。
 - **窗口销毁统一卸载**：`Window.unmount()` 由组件树统一卸载；`add_child` / `insert_child` / `replace_child` 在父已挂载时自动挂载。

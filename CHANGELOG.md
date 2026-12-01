@@ -238,6 +238,15 @@
 - 测试：新增 6 个测试文件 80+ 用例；既有断言按新语义最小更新（Steps 点击、Container
   半径、ListView/GridView 几何）。
 
+### 收尾细节（2026-12-02）
+
+- **Steps 键盘一致性**：与点击闸门一致——无 `on_change` 时方向键/Enter/Home/End 只移动
+  焦点环、不切换 `current`（显示型 Steps 键盘导航不改状态）；有回调且未禁用时行为不变。
+- **Container alignment setter**：补相等守卫（重复赋同值不触发重排，F-PRIM-20）。
+- **文档**：Chart `background_color` docstring 与实现对齐（None = 无背景，
+  Color = 圆角表面/挖空表面色）；`Path.add_rect` 接口文档注明后端圆角钳制契约；
+  AGENTS §13.2 增补 `set_focus_scope` 焦点作用域 API 与 §13.3 焦点归属补充。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、
