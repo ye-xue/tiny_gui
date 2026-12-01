@@ -16,6 +16,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import DrawerPlacement
 from ..overlay.component import _AnimatedOverlayBase
+from ._shadow import paint_shadow_group, shadow_group_bounds
 
 
 class Drawer(_AnimatedOverlayBase):
@@ -452,7 +453,7 @@ class Drawer(_AnimatedOverlayBase):
                 max(0.0, pw - padding_h * 2 - close_space),
                 float(font_size),
             )
-            context.draw_text(self.title, title_rect, Font(size=font_size, weight=700), t.text)
+            context.draw_text(self.title, title_rect, Font(size=font_size, weight=600), t.text)
 
         if self._closable:
             cx = px + pw - padding_h - close_size / 2
@@ -494,11 +495,14 @@ class Drawer(_AnimatedOverlayBase):
                 context.translate(anim_dx, anim_dy)
 
             drawer_rect = Rect(panel_x, panel_y, panel_w, panel_h)
+            # 表面语言 = 次级阴影 + bg_elevated + 表面圆角（不再用直角 / 描边表达层级）
+            panel_radius = float(theme_manager.current_theme.border_radius_lg)
+            paint_shadow_group(context, drawer_rect, panel_radius)
             context.draw_rectangle(
                 drawer_rect,
                 fill_color=theme_manager.current_theme.bg_elevated,
                 border_color=None,
-                radius=0,
+                radius=panel_radius,
             )
 
             header_h = self._header_height()
@@ -523,11 +527,12 @@ class Drawer(_AnimatedOverlayBase):
             context.restore()
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：保守包含面板滑入/滑出时超出布局矩形的绘制区域（AGENTS §18）。"""
+        """绘制边界：保守包含面板阴影与滑入/滑出时超出布局矩形的绘制区域（AGENTS §18）。"""
         anim_dx, anim_dy = self._anim_offset
-        left = min(0.0, anim_dx)
-        top = min(0.0, anim_dy)
-        return (left, top, self.width + abs(anim_dx), self.height + abs(anim_dy))
+        sx, sy, sw, sh = shadow_group_bounds(self.width, self.height)
+        left = sx + min(0.0, anim_dx)
+        top = sy + min(0.0, anim_dy)
+        return (left, top, sw + abs(anim_dx), sh + abs(anim_dy))
 
     def find_component_at(self, x: float, y: float) -> Optional[Component]:
         """命中测试考虑绘制期滑入偏移：逆变换到布局坐标后递归子树（AGENTS §18）。

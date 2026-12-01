@@ -272,8 +272,6 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "content_gap",
         "close_size",
         "corner_margin",
-        "shadow_radius",
-        "shadow_offset_y",
         "chart_bar_gap",
     ),
     "drawer": (
@@ -1014,8 +1012,6 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "content_gap": 6,
                 "close_size": 12,
                 "corner_margin": 8,
-                "shadow_radius": 16,
-                "shadow_offset_y": 4,
                 "chart_bar_gap": 1,
             }
         },

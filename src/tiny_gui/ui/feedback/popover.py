@@ -22,6 +22,7 @@ from ._anchored_bubble import (
     outward_offset,
     wrap_text,
 )
+from ._shadow import paint_shadow_group, shadow_group_bounds
 
 
 class _PopoverBubble(_AnchoredBubbleBase):
@@ -101,8 +102,11 @@ class _PopoverBubble(_AnchoredBubbleBase):
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         left, top, width, height = super().paint_bounds()
-        right = max(left + width, self.width + self._popover.SHADOW_OFFSET_X)
-        bottom = max(top + height, self.height + self._popover.SHADOW_OFFSET_Y)
+        sx, sy, sw, sh = shadow_group_bounds(self.width, self.height)
+        right = max(left + width, sx + sw)
+        bottom = max(top + height, sy + sh)
+        left = min(left, sx)
+        top = min(top, sy)
         return (left, top, right - left, bottom - top)
 
 
@@ -133,9 +137,6 @@ class Popover(SingleChildPropertyMixin, Component):
     ARROW_SIZE = 6
     # 视口边距（防止气泡紧贴窗口边缘）
     VIEWPORT_MARGIN = 8
-    # 阴影底衬相对气泡的偏移（boxShadow 语义）
-    SHADOW_OFFSET_X = 1
-    SHADOW_OFFSET_Y = 3
 
     # ── 声明式属性（reactive_attr）──
     # 可见性由 show/hide 驱动，仅作为浮层绘制开关（气泡不在宿主所在的 base 组）
@@ -458,10 +459,8 @@ class Popover(SingleChildPropertyMixin, Component):
         # ✅ antd 语义：Popover 浮层 = colorBgElevated + boxShadow + 圆角 borderRadiusLG
         t = theme_manager.current_theme
         bg_color = t.bg_elevated
-        border_color = t.border_secondary
         text_color = t.text
         divider_color = t.border_secondary
-        shadow_color = t.shadow_medium_color
 
         radius = t.border_radius_lg
 
@@ -476,15 +475,10 @@ class Popover(SingleChildPropertyMixin, Component):
             radius=radius,
         )
 
-        # 阴影底衬（boxShadow 语义）
-        shadow_rect = Rect(
-            float(self.SHADOW_OFFSET_X), float(self.SHADOW_OFFSET_Y), pw, ph
-        )
-        context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=radius)
+        # 真实软阴影（secondary 档成组）：先于表面绘制，替代旧「实心偏移色块」假阴影
+        paint_shadow_group(context, Rect(0.0, 0.0, pw, ph), radius)
 
-        context.draw_path(
-            path, fill_color=bg_color, border_color=border_color, border_width=1.0
-        )
+        context.draw_path(path, fill_color=bg_color)
 
         path.dispose()
 
@@ -498,7 +492,7 @@ class Popover(SingleChildPropertyMixin, Component):
         y_cursor = float(padding_v)
 
         if self.title:
-            title_font = Font(size=t.font_size_lg, weight=700)
+            title_font = Font(size=t.font_size_lg, weight=600)
             title_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, t.font_size_lg)
             context.draw_text(self.title, title_rect, title_font, text_color)
             y_cursor += t.font_size_lg + title_gap

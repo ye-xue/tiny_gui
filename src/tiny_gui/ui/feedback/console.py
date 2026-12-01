@@ -411,7 +411,7 @@ class Console(Component):
             bg_color: 背景色（None 跟随主题容器底色）
             border_color: 边框颜色（None 使用主题边框色 ``theme.border``）
             border_width: 边框宽度（None 使用默认 1px；0 表示不画边框）
-            border_radius: 圆角半径（None 使用主题圆角 ``theme.border_radius``）
+            border_radius: 圆角半径（None 使用表面圆角 ``theme.border_radius_lg``）
         """
         super().__init__(key=key)
         # scrollbar_mode setter 访问 self.scrollbar，必须先初始化
@@ -538,10 +538,10 @@ class Console(Component):
 
     @property
     def effective_border_radius(self) -> float:
-        """最终生效的圆角半径（用户值优先，默认主题圆角 ``theme.border_radius``）。"""
+        """最终生效的圆角半径（用户值优先，默认表面圆角 ``theme.border_radius_lg``）。"""
         if self.border_radius is not None:
             return max(0.0, float(self.border_radius))
-        return float(theme_manager.current_theme.border_radius)
+        return float(theme_manager.current_theme.border_radius_lg)
 
     def write(
         self,

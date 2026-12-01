@@ -505,7 +505,7 @@ class Notification(OverlayComponent):
         # 右侧文字组让位：group_right 独立于 padding_right（默认同值），再为关闭按钮留宽
         group_right = group_right_gap + close_size
         group_w = geometry.width - group_x - group_right
-        font_title = Font(size=theme.font_size_lg, weight=700)
+        font_title = Font(size=theme.font_size_lg, weight=600)
         title_rect = Rect(group_x, padding_top, group_w, icon_size)
         context.draw_text(item.title, title_rect, font_title, theme.text)
         if item.description:

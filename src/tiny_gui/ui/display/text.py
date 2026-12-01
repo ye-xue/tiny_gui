@@ -23,6 +23,7 @@ class Text(Component):
 
     # ── 声明式属性（reactive_attr）──
     strong = reactive_attr(default=False, invalidates="layout")
+    bold = reactive_attr(default=False, invalidates="layout")
     max_width: Optional[int] = reactive_attr(default=None, invalidates="layout")
     wrap = reactive_attr(default=False, invalidates="layout")
     selectable = reactive_attr(default=True, invalidates="repaint")
@@ -211,6 +212,7 @@ class Text(Component):
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         font_size: Optional[int] = None,
         strong: bool = False,
+        bold: bool = False,
         max_width: Optional[int] = None,
         wrap: bool = False,
         ellipsis: bool = False,
@@ -225,7 +227,8 @@ class Text(Component):
             type: 文本语义（secondary/success/warning/danger；None = 常规正文）
             size: 组件尺寸（small/medium/large），决定默认字号
             font_size: 字体大小（None 使用 size 档位默认值）
-            strong: 是否加粗
+            strong: 是否内部强调加粗（字重 600）
+            bold: 是否用户显式加粗（字重 700，同时为 True 时优先于 strong）
             max_width: 最大宽度（None 表示不限制）
             wrap: 是否自动换行
             ellipsis: 是否单行省略号截断（约束宽度有限时超出部分显示 "…"，wrap=True 时不生效）
@@ -263,6 +266,7 @@ class Text(Component):
         self.size = self.convert_enum(size, ComponentSize)
         self.font_size = font_size
         self.strong = strong
+        self.bold = bold
         self.max_width = max_width
         self.wrap = wrap
         self.ellipsis = ellipsis
@@ -306,6 +310,7 @@ class Text(Component):
             self._text,
             self.effective_font_size,
             self.strong,
+            self.bold,
             self.wrap,
             self._ellipsis,
             self.max_width,
@@ -500,8 +505,8 @@ class Text(Component):
         return (float(width), float(height))
 
     def _get_font(self) -> Font:
-        """获取 Font 对象"""
-        return Font(size=self.effective_font_size, weight=700 if self.strong else 400)
+        """获取 Font 对象（字重规则：bold=700 > strong=600 > 常规=400）"""
+        return Font(size=self.effective_font_size, weight=700 if self.bold else (600 if self.strong else 400))
 
     @staticmethod
     def _truncate_line(renderer, line: str, max_width: float, font: Font) -> str:
@@ -1038,7 +1043,7 @@ class Text(Component):
         color_obj = self.effective_color
 
         # ✅ 直接使用逻辑像素，渲染层自动缩放
-        font = Font(size=self.effective_font_size, weight=700 if self.strong else 400)
+        font = Font(size=self.effective_font_size, weight=700 if self.bold else (600 if self.strong else 400))
 
         # ✅ 仿照 Flutter：文本渲染不添加硬编码的 padding
         # padding 应该由外部容器（如 Container、SizedBox）控制

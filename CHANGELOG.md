@@ -32,6 +32,32 @@
   `tests/ui/chart/test_chart_state.py`、`tests/ui/display/test_table_state.py`、
   `tests/ui/form/test_{select,tree_select,transfer}_state*.py` 等），全量 9300+ 全绿。
 
+### P1-A 字重 / 浮层阴影 / 表面圆角 / 焦点·命中基础设施（2026-12-01）
+
+- **字重体系**（审计 §4.2）：`Text.strong` 语义改为 **600**（内部强调），新增
+  `Text.bold`（用户显式 700，优先于 strong）；Avatar / Badge / Progress / Tabs /
+  Steps / Pagination / Divider / Chart / Table / Drawer / Notification 内部强调统一
+  700/500 → 600，Console 用户显式 `line.bold` 保留 700。新增
+  `tests/test_design_token_scan.py` 扫描固化（内部 700/500 白名单、禁止
+  `Color.from_rgb*` 与渲染期 `#RRGGBB`）。
+- **浮层阴影成组 + 表面圆角 8**（审计 §4.5；§12.3 决策 ⑤⑥⑨）：
+  `feedback/_shadow.py` 新增 `paint_shadow_group` / `shadow_group_bounds`（light /
+  medium / secondary 同档成组、8 层、位图缓存 + headless 回退）；Modal / Drawer /
+  Popover / Popconfirm / Tooltip / PerfOverlay / Menu / Dropdown / ContextMenu /
+  Cascader / Select / TreeSelect / Picker 面板统一 secondary 软阴影 + 表面圆角
+  `border_radius_lg`，移除假阴影与仅表达抬升的 1px 描边；Drawer 圆角 0 → 8；
+  Card hover 阴影由 medium 实心矩形改为 light 成组软阴影，Card 表面圆角 6 → 8。
+- **焦点环基础设施**（审计 §4.3）：新增 `ui/_focus_ring.py`——统一规格
+  「2px 10% primary 扩散外环 + 可选 1px primary 边框」（等价 antd controlOutline /
+  Input activeShadow），提供 `paint_focus_ring` / `focus_ring_bounds`（paint_bounds
+  外扩、不扩大命中）/ `FocusableMixin` / `register_focusable`。
+- **命中区基础设施**（审计 §4.4）：新增 `ui/_hit_area.py`——视觉矩形与命中矩形分离，
+  `expand_hit_rect` 以中心为基准外扩到 ≥24×24、`contains_hit` 负坐标守卫。
+- 测试：新增 `test_overlay_shadow.py` / `test_card_shadow.py` / `test_font_weight.py` /
+  `test_focus_ring_hit_area.py`，并更新受视觉语言变化影响的既有断言（主题/阴影/字重）。
+- 说明：焦点环与命中外扩的**逐组件接入**（Button/Tag/表单控件/导航/浮层关闭件等）
+  与键盘协议留待后续批次。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

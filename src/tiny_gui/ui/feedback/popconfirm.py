@@ -26,6 +26,7 @@ from ..display.icons import QuestionCircle, Warning
 from ..enums import ButtonColor, TriggerMode
 from ..overlay.placement import OverlayPlacement, OverlaySide
 from ._anchored_bubble import _AnchoredBubbleBase, build_bubble_path, outward_offset, wrap_text
+from ._shadow import paint_shadow_group, shadow_group_bounds
 
 _HOVER_CLOSE_MS = 150
 
@@ -287,7 +288,6 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
     # ==================== 渲染 ====================
 
     def _render_content(self, context: IGraphicsContext):
-        pc = self._popconfirm
         t = theme_manager.current_theme
         metrics = popconfirm_metrics()
         side = self._resolved_side
@@ -305,12 +305,9 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
             arrow_size=arrow,
             radius=radius,
         )
-        context.draw_rectangle(
-            Rect(pc.SHADOW_OFFSET_X, pc.SHADOW_OFFSET_Y, self.width, self.height),
-            fill_color=t.shadow_medium_color,
-            radius=radius,
-        )
-        context.draw_path(path, fill_color=t.bg_elevated, border_color=t.border_secondary, border_width=1.0)
+        # 真实软阴影（secondary 档成组）：先于表面绘制，替代旧「实心偏移色块」假阴影
+        paint_shadow_group(context, Rect(0.0, 0.0, self.width, self.height), radius)
+        context.draw_path(path, fill_color=t.bg_elevated)
         path.dispose()
 
         if self._icon_widget is not None:
@@ -350,8 +347,11 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         left, top, width, height = super().paint_bounds()
-        right = max(left + width, self.width + self._popconfirm.SHADOW_OFFSET_X)
-        bottom = max(top + height, self.height + self._popconfirm.SHADOW_OFFSET_Y)
+        sx, sy, sw, sh = shadow_group_bounds(self.width, self.height)
+        right = max(left + width, sx + sw)
+        bottom = max(top + height, sy + sh)
+        left = min(left, sx)
+        top = min(top, sy)
         return (left, top, right - left, bottom - top)
 
     # ==================== 命中 ====================
@@ -381,8 +381,6 @@ class Popconfirm(SingleChildPropertyMixin, Component):
     BUBBLE_GAP = 8
     ARROW_SIZE = 6
     VIEWPORT_MARGIN = 8
-    SHADOW_OFFSET_X = 1
-    SHADOW_OFFSET_Y = 3
 
     def __init__(
         self,

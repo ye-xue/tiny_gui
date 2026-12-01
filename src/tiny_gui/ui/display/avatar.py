@@ -212,7 +212,7 @@ class Avatar(Component):
             if self.text:
                 display_char = self.text[0] if self.text else ""
                 font_size = self.effective_font_size
-                font = Font(size=font_size, weight=700)
+                font = Font(size=font_size, weight=600)
                 text_color = self.effective_text_color
 
                 tw, th = (

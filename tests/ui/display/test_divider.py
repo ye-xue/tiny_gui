@@ -284,7 +284,7 @@ class TestDividerAntdStyle:
 
         font = ctx.draw_text.call_args.args[2]
         assert font.size == _theme().font_size_lg
-        assert font.weight == 500
+        assert font.weight == 600
 
     def test_plain_title_style(self):
         d = Divider(title="标题", plain=True)

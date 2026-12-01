@@ -148,10 +148,22 @@ class TestCardVariantRendering:
         card._hovered = True
         ctx = SpyContext()
         card.render(ctx)
+        theme = theme_manager.current_theme
         shadow_calls = [
             call
             for call in ctx.calls
             if call["method"] == "draw_rectangle"
-            and call.get("fill") == theme_manager.current_theme.shadow_medium_color
+            and call.get("fill") is not None
+            and call["fill"].r == theme.shadow_light_color.r
+            and call["fill"].g == theme.shadow_light_color.g
+            and call["fill"].b == theme.shadow_light_color.b
+            and call["fill"].a > 0
         ]
-        assert shadow_calls, "hoverable 悬停应绘制主题阴影"
+        assert shadow_calls, "hoverable 悬停应绘制 light 档主题阴影"
+        # 成组软阴影：多层外扩圆角矩形，单层 alpha 为整档颜色均分
+        assert len(shadow_calls) == 8
+        assert shadow_calls[0]["fill"].a < theme.shadow_light_color.a
+        assert shadow_calls[0]["radius"] > card.effective_border_radius
+        assert card.effective_border_radius == theme.border_radius_lg
+        # 不再使用「实心 medium 偏移矩形」假阴影
+        assert not any(call.get("fill") == theme.shadow_medium_color for call in ctx.calls)

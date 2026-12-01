@@ -1610,7 +1610,7 @@ class Menu(Component):
         context.draw_rectangle(bg_rect, fill_color=bg_color)
 
         font = Font(size=font_size, weight=400)
-        active_font = Font(size=font_size, weight=500)
+        active_font = Font(size=font_size, weight=600)
 
         for item, bx, bw in self._bar_layout_current():
             is_active = item.key in self._selected_keys or self._is_ancestor_of_active(item)
@@ -1721,7 +1721,7 @@ class Menu(Component):
 
         rows, blocks, _total = self._layout_inline_rows()
         font = Font(size=font_size_base, weight=400)
-        active_font = Font(size=font_size_base, weight=500)
+        active_font = Font(size=font_size_base, weight=600)
 
         controller = self._overlay
         popup_root = controller.root_panel if (controller is not None and self._popup_open) else None

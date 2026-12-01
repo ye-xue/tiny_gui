@@ -24,6 +24,7 @@ from ..display.icons import Close, Down, Right
 from ..display.tag import Tag
 from ..display.text import Text
 from ..enums import CascaderExpandTrigger, ComponentSize, ScrollbarMode, ValidateStatus
+from ..feedback._shadow import paint_shadow_group, shadow_group_bounds
 from ..layouts.container import Container
 from ..layouts.list_view import ListView
 from ..layouts.row import Row
@@ -515,13 +516,17 @@ class _CascaderPanel(AnchoredPanel):
         t = theme_manager.current_theme
         metrics = cascader_metrics(self._cascader.size)
         panel_padding = metrics["panel_padding"]
+        radius = t.border_radius_lg
+        # 浮层语言 = bg_elevated + 次级阴影 + 表面圆角（不再用 1px 描边表达层级）
+        paint_shadow_group(context, Rect(0, 0, self.width, self.height), radius)
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
             fill_color=t.bg_elevated,
-            border_color=t.border_secondary,
-            border_width=1,
-            radius=t.border_radius_sm,
+            border_color=None,
+            border_width=0,
+            radius=radius,
         )
+        # 列之间的功能分隔线保留（表达分栏，不表达层级）
         menu_w = float(metrics["menu_width"])
         x = panel_padding + menu_w
         for _ in range(max(0, len(self._columns) - 1)):
@@ -531,6 +536,16 @@ class _CascaderPanel(AnchoredPanel):
             self._search_input.paint(context)
         for column in self._columns:
             column.paint(context)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：pose 绘制范围 ∪ 次级阴影外扩（AGENTS §18）。"""
+        left, top, width, height = super().paint_bounds()
+        sx, sy, sw, sh = shadow_group_bounds(self.width, self.height)
+        right = max(left + width, sx + sw)
+        bottom = max(top + height, sy + sh)
+        left = min(left, sx)
+        top = min(top, sy)
+        return (left, top, right - left, bottom - top)
 
 
 class Cascader(ThemeListenerMixin):

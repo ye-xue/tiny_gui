@@ -507,7 +507,7 @@ class Badge(Component, Animatable):
             )
         else:
             font_size = self.effective_font_size
-            font = Font(size=font_size, weight=700)
+            font = Font(size=font_size, weight=600)
 
             tw, th = (
                 context.measure_text(text, font)

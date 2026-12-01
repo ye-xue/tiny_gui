@@ -81,15 +81,15 @@ class TestDropdownSurface:
             assert panel is not None and panel.visible
             light = theme_manager.current_theme
             assert panel.container.bg_color == light.bg_elevated
-            assert panel.container.border_radius == light.border_radius_sm
+            assert panel.container.border_radius == light.border_radius_lg
 
             name = _register("_b3_dd_dark", is_dark=True)
             theme_manager.set_theme(name)
             runner.pump_frame()
             dark = theme_manager.current_theme
             assert panel.container.bg_color == dark.bg_elevated
-            assert panel.container.border_color == dark.border_secondary
-            assert panel.container.border_radius == dark.border_radius_sm
+            assert panel.container.border_width == 0
+            assert panel.container.border_radius == dark.border_radius_lg
 
             # 关闭重开：复用同一 _DropdownPanel 实例，表面仍需为 dark（不自愈旧色）
             dropdown._request_open(False)
@@ -98,7 +98,7 @@ class TestDropdownSurface:
             runner.pump_frame()
             assert dropdown._panel is panel
             assert panel.container.bg_color == dark.bg_elevated
-            assert panel.container.border_radius == dark.border_radius_sm
+            assert panel.container.border_radius == dark.border_radius_lg
         finally:
             runner.teardown()
 
@@ -261,6 +261,9 @@ class TestSelectOpenTheme:
             panel = select._overlay._dropdown_panel
             assert panel is not None
             assert select._trigger.border_radius == light.border_radius_sm
+            # 浮层表面：圆角取表面档 lg（视觉审计决策 ⑤/⑨：阴影表达抬升、无描边）
+            assert panel.border_radius == light.border_radius_lg
+            assert panel.border_width == 0
             assert panel.bg_color == light.bg_elevated
 
             name = _register("_b3_select", border_radius=14, is_dark=True)
@@ -269,7 +272,7 @@ class TestSelectOpenTheme:
             dark = theme_manager.current_theme
             assert select._trigger.border_radius == 12
             assert select._overlay._dropdown_panel.bg_color == dark.bg_elevated
-            assert select._overlay._dropdown_panel.border_radius == dark.border_radius_sm
+            assert select._overlay._dropdown_panel.border_radius == dark.border_radius_lg
         finally:
             runner.teardown()
 

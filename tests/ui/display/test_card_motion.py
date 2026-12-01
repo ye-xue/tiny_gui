@@ -61,9 +61,12 @@ def _shadow_calls(ctx: SpyContext):
     return [
         call
         for call in _method_calls(ctx, "draw_rectangle")
-        if call["fill"] is not None and call["fill"].a < theme.shadow_medium_color.a + 1
+        if call["fill"] is not None
+        and call["fill"].a < theme.shadow_light_color.a + 1
         and call["fill"].a > 0
-        and call["fill"].r == theme.shadow_medium_color.r
+        and call["fill"].r == theme.shadow_light_color.r
+        and call["fill"].g == theme.shadow_light_color.g
+        and call["fill"].b == theme.shadow_light_color.b
     ]
 
 
@@ -98,7 +101,7 @@ class TestHoverTransition:
         theme = theme_manager.current_theme
         shadows = _shadow_calls(ctx)
         assert shadows, "过渡中应绘制部分透明阴影"
-        assert shadows[0]["fill"].a < theme.shadow_medium_color.a
+        assert shadows[0]["fill"].a < theme.shadow_light_color.a
 
         ctrl.on_animation_frame(AnimationFrame(0.1, 0.2))
         assert card._hover_motion.value == pytest.approx(1.0)
@@ -106,8 +109,8 @@ class TestHoverTransition:
         theme = theme_manager.current_theme
         full_shadow = [
             call
-            for call in _method_calls(ctx, "draw_rectangle")
-            if call["fill"] == theme.shadow_medium_color
+            for call in _shadow_calls(ctx)
+            if call["fill"].r == theme.shadow_light_color.r
         ]
         assert full_shadow
         borders = _hover_border_calls(ctx)
@@ -125,7 +128,7 @@ class TestHoverTransition:
         assert card._hover_motion.target == pytest.approx(0.0)
         card._hover_motion._ctrl.on_animation_frame(AnimationFrame(0.0, 0.1))
         cards_shadows = _shadow_calls(_render(card))
-        assert cards_shadows and cards_shadows[0]["fill"].a < theme_manager.current_theme.shadow_medium_color.a
+        assert cards_shadows and cards_shadows[0]["fill"].a < theme_manager.current_theme.shadow_light_color.a
         card._hover_motion._ctrl.on_animation_frame(AnimationFrame(0.1, 0.2))
         assert card._hover_motion.value == pytest.approx(0.0)
         ctx = _render(card)
@@ -152,7 +155,10 @@ class TestHoverTransition:
         theme = theme_manager.current_theme
         assert card._hover_motion.value == pytest.approx(1.0)
         assert any(
-            call["fill"] == theme.shadow_medium_color
+            call["fill"] is not None
+            and call["fill"].r == theme.shadow_light_color.r
+            and call["fill"].g == theme.shadow_light_color.g
+            and call["fill"].b == theme.shadow_light_color.b
             for call in _method_calls(ctx, "draw_rectangle")
         )
 
@@ -187,9 +193,13 @@ class TestPaintBounds:
         card = Card(child=Text(text="x"), hoverable=True)
         card.layout(BoxConstraints.tight(200, 100))
         theme = theme_manager.current_theme
+        blur = float(theme.shadow_light_blur)
+        offset = float(theme.shadow_light_offset_y)
         x, y, w, h = card.paint_bounds()
+        assert x <= -blur
         assert y <= 0.0
-        assert h >= card.height + float(getattr(theme, "shadow_medium_offset_y", 0.0))
+        assert w >= card.width + blur * 2
+        assert h >= card.height + blur * 2 + offset
 
 
 class TestLayeredHoverFrames:

@@ -234,10 +234,10 @@ class Card(Component):
 
     @property
     def effective_border_radius(self) -> int:
-        """最终生效的圆角（用户值优先于主题 border_radius）。"""
+        """最终生效的圆角（用户值优先于表面圆角 ``theme.border_radius_lg``）。"""
         if self._border_radius is not None:
             return self._border_radius
-        return theme_manager.current_theme.border_radius
+        return theme_manager.current_theme.border_radius_lg
 
     def __init__(
         self,
@@ -264,7 +264,7 @@ class Card(Component):
             variant: 卡片外观（outlined 默认画边框 / borderless 不画边框）
             padding: 内容区域内边距
             header_padding: 标题区域内边距
-            border_radius: 边框圆角半径（None 时使用主题 border_radius）
+            border_radius: 边框圆角半径（None 时使用表面圆角 theme.border_radius_lg）
             cover: 封面组件（标题上方，撑满卡片宽度）
             extra: 标题栏右侧额外内容
             actions: 底部操作区组件列表
@@ -453,11 +453,13 @@ class Card(Component):
         return (w, h)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：hover 阴影整体下移 ``shadow_medium_offset_y``，越过布局矩形下缘。"""
+        """绘制边界：hover 阴影（light 档）整体外扩并下移，越过布局矩形（AGENTS §18）。"""
         if not self.hoverable:
             return super().paint_bounds()
-        offset = float(getattr(theme_manager.current_theme, "shadow_medium_offset_y", 0.0))
-        return (0.0, 0.0, self.width, self.height + max(0.0, offset))
+        # 延迟导入：display 包先于 feedback 包导入，模块级反向依赖会形成循环
+        from ..feedback._shadow import shadow_group_bounds
+
+        return shadow_group_bounds(self.width, self.height, group="light")
 
     def _sync_hover_motion(self) -> None:
         """把 hoverable / loading / hovered 状态同步为过渡目标（render 首行调用）。"""
@@ -472,19 +474,17 @@ class Card(Component):
         # antd Card hoverable：box-shadow / border-color 0.2s 过渡（绘制期插值）
         hover_progress = max(0.0, min(1.0, self._hover_motion.value))
         if hover_progress > 0.0:
-            theme = theme_manager.current_theme
-            # hover 阴影使用主题 shadow_medium token（antd boxShadowCardHover 语义）；
-            # 过渡期按进度插值透明度与下移偏移，避免阴影突现。
-            shadow_color = theme.shadow_medium_color.with_alpha(
-                int(theme.shadow_medium_color.a * hover_progress)
-            )
-            shadow_offset_y = float(getattr(theme, "shadow_medium_offset_y", 0.0)) * hover_progress
-            shadow_rect = Rect(0, shadow_offset_y, self.width, self.height)
-            context.draw_rectangle(
-                shadow_rect,
-                fill_color=shadow_color,
-                border_color=None,
-                radius=self.effective_border_radius,
+            # hover 阴影 = light 档成组（boxShadowTertiary 语义，真实模糊 + 下移偏移）；
+            # 过渡期按进度缩放阴影 alpha，避免阴影突现。
+            # 延迟导入：display 包先于 feedback 包导入，模块级反向依赖会形成循环。
+            from ..feedback._shadow import paint_shadow_group
+
+            paint_shadow_group(
+                context,
+                Rect(0, 0, self.width, self.height),
+                float(self.effective_border_radius),
+                group="light",
+                opacity=hover_progress,
             )
 
         self._root.paint(context)

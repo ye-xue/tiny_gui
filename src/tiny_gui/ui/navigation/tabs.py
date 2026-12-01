@@ -256,7 +256,7 @@ class _TabTitle(Component):
 
         from ...core import Font
 
-        font = Font(size=self._font_size, weight=700 if self._is_active else 400)
+        font = Font(size=self._font_size, weight=600 if self._is_active else 400)
         context.draw_text(
             self._label,
             Rect(text_x, text_y, text_w, text_h),

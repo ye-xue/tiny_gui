@@ -34,6 +34,7 @@ from ..core import BoxConstraints
 from ..enums import PerfOverlayCorner
 from ..overlay.component import OverlayComponent
 from ..overlay.placement import OverlayPlacement, OverlaySide
+from ._shadow import paint_shadow_group, shadow_group_bounds
 
 
 def _rect_contains(rect: Rect, x: float, y: float) -> bool:
@@ -435,8 +436,7 @@ class PerformanceOverlay(OverlayComponent, Animatable):
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """阴影绘制在布局矩形之外，返回包含阴影的保守边界（AGENTS §18）。"""
-        shadow = float(perf_overlay_metrics()["shadow_radius"])
-        return (-shadow, -shadow, self.width + shadow * 2, self.height + shadow * 2)
+        return shadow_group_bounds(self.width, self.height)
 
     def _fps_color(self, fps: float, target_fps: int):
         theme = theme_manager.current_theme
@@ -491,21 +491,15 @@ class PerformanceOverlay(OverlayComponent, Animatable):
         content_gap = float(metrics["content_gap"])
         close_size = float(metrics["close_size"])
         body_width = max(0.0, self.width - padding * 2)
-        radius = float(theme.border_radius)
+        radius = float(theme.border_radius_lg)
 
         # ── 面板与阴影 ──
-        context.draw_shadow(
-            Rect(0.0, 0.0, self.width, self.height),
-            theme.shadow_secondary_color,
-            0.0,
-            float(metrics["shadow_offset_y"]),
-            float(metrics["shadow_radius"]),
-        )
+        # 表面语言 = bg_elevated + 次级阴影 + 表面圆角（offset/blur 取主题同档令牌）
+        paint_shadow_group(context, Rect(0.0, 0.0, self.width, self.height), radius)
         context.draw_rectangle(
             Rect(0.0, 0.0, self.width, self.height),
             fill_color=theme.bg_elevated,
-            border_color=theme.border,
-            border_width=1.0,
+            border_color=None,
             radius=radius,
         )
 

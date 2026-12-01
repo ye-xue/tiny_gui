@@ -23,6 +23,7 @@ from ._anchored_bubble import (
     outward_offset,
     wrap_text,
 )
+from ._shadow import paint_shadow_group, shadow_group_bounds
 
 
 class _TooltipBubble(_AnchoredBubbleBase):
@@ -76,6 +77,16 @@ class _TooltipBubble(_AnchoredBubbleBase):
         if not self._tooltip.title and self._tooltip.component is None:
             return
         self._tooltip._render_bubble(context, self.width, self.height, self._resolved_side)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：面板 ∪ 箭头外扩 ∪ 次级阴影外扩（AGENTS §18）。"""
+        left, top, width, height = super().paint_bounds()
+        sx, sy, sw, sh = shadow_group_bounds(self.width, self.height)
+        right = max(left + width, sx + sw)
+        bottom = max(top + height, sy + sh)
+        left = min(left, sx)
+        top = min(top, sy)
+        return (left, top, right - left, bottom - top)
 
 
 class Tooltip(SingleChildPropertyMixin, Component):
@@ -685,6 +696,8 @@ class Tooltip(SingleChildPropertyMixin, Component):
             radius=radius,
             clamp_tip=True,
         )
+        # 浮层语言 = 次级阴影 + 浮起底色（Tooltip 沿用 sm 圆角小件角色）
+        paint_shadow_group(context, Rect(0.0, 0.0, tw, th), radius)
         context.draw_path(path, fill_color=bg_color)
         path.dispose()
 

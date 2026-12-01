@@ -918,8 +918,8 @@ class _BasePicker(ThemeListenerMixin):
         panel = Container(
             child=self._build_panel(),
             color=t.bg_elevated,
-            border_color=t.border_secondary,
-            border_width=1,
+            # 浮层抬升只由 secondary 成组阴影表达（antd popup 仅阴影）；表面圆角取表面档 8。
+            border_width=0,
             border_radius=t.border_radius_lg,
             alignment="top_left",
         )

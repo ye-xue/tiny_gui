@@ -143,21 +143,24 @@ class TestSlideHitSync:
         assert drawer._visible is False
 
     def test_paint_bounds_extends_for_slide(self):
+        from tiny_gui.ui.feedback._shadow import shadow_group_bounds
+
         drawer = self._prepared("right")
+        sx, sy, sw, sh = shadow_group_bounds(drawer.width, drawer.height)
         left, top, width, height = drawer.paint_bounds()
-        assert (left, top) == pytest.approx((0.0, 0.0))
-        assert width == pytest.approx(600 + 378 * 0.5)
-        assert height == pytest.approx(400)
+        assert (left, top) == pytest.approx((sx, sy))
+        assert width == pytest.approx(sw + 378 * 0.5)
+        assert height == pytest.approx(sh)
 
         left_drawer = self._prepared("left")
         left, top, width, height = left_drawer.paint_bounds()
-        assert left == pytest.approx(-378 * 0.5)
-        assert width == pytest.approx(600 + 378 * 0.5)
+        assert left == pytest.approx(sx - 378 * 0.5)
+        assert width == pytest.approx(sw + 378 * 0.5)
 
         bottom_drawer = self._prepared("bottom", size=120)
         _left, top, _width, height = bottom_drawer.paint_bounds()
-        assert top == pytest.approx(0.0)
-        assert height == pytest.approx(400 + 120 * 0.5)
+        assert top == pytest.approx(sy)
+        assert height == pytest.approx(sh + 120 * 0.5)
 
     def test_subtree_culling_disabled(self):
         assert Drawer._allows_subtree_culling is False

@@ -17,6 +17,7 @@ from tiny_gui.ui.feedback._loading_base import _LoadingBase
     "cls, attr",
     [
         (Text, "strong"),
+        (Text, "bold"),
         (Tag, "font_size"),
         (Checkbox, "font_size"),
         (Radio, "font_size"),

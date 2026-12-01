@@ -441,7 +441,7 @@ class Progress(Component):
 
         if self.show_info and not self.indeterminate:
             pct_text = self._info_text()
-            font = Font(size=max(10, size // 5), weight=700)
+            font = Font(size=max(10, size // 5), weight=600)
             text_color = theme_manager.current_theme.text
 
             tw, th = (
@@ -475,7 +475,7 @@ class Progress(Component):
 
         if self.show_info and not self.indeterminate:
             pct_text = self._info_text()
-            font = Font(size=max(10, size // 5), weight=700)
+            font = Font(size=max(10, size // 5), weight=600)
             text_color = theme_manager.current_theme.text
             tw, th = (
                 context.measure_text(pct_text, font)

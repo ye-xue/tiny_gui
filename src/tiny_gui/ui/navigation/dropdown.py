@@ -9,6 +9,7 @@
 
 from typing import Any, Callable, FrozenSet, List, Optional, Tuple, Union, cast
 
+from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
@@ -16,6 +17,7 @@ from .._metrics import dropdown_metrics
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..core import BoxConstraints, Component
 from ..enums import TriggerMode
+from ..feedback._shadow import paint_shadow_group, shadow_group_bounds
 from ..layouts import Container
 from ..overlay.anchored_panel import AnchoredPanel
 from ..overlay.placement import OverlaySide
@@ -70,13 +72,14 @@ class _DropdownPanel(AnchoredPanel):
 
         面板关闭只隐藏、不销毁（同一实例复用），因此颜色 / 圆角 / 内边距必须
         在每次 layout 重新读取，不能在构造期把 ``current_theme`` 快照进 Container。
+        表面语言 = bg_elevated + 次级阴影 + 表面圆角（阴影由面板自身绘制）。
         """
         theme = theme_manager.current_theme
         container = self.container
         container.bg_color = theme.bg_elevated
-        container.border_color = theme.border_secondary
-        container.border_width = 1
-        container.border_radius = theme.border_radius_sm
+        container.border_color = None
+        container.border_width = 0
+        container.border_radius = theme.border_radius_lg
         container.padding = dropdown_metrics()["padding"]
 
     def _on_overlay_outside_press(self, x: float, y: float):
@@ -92,7 +95,23 @@ class _DropdownPanel(AnchoredPanel):
         return (self.width, self.height)
 
     def _render_content(self, context: IGraphicsContext):
+        # 次级阴影先于面板表面绘制（浮层条目内部局部坐标；pose 变换由基类施加）
+        paint_shadow_group(
+            context,
+            Rect(0.0, 0.0, self.width, self.height),
+            float(theme_manager.current_theme.border_radius_lg),
+        )
         self.container.paint(context)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：pose 绘制范围 ∪ 次级阴影外扩（AGENTS §18）。"""
+        left, top, width, height = super().paint_bounds()
+        sx, sy, sw, sh = shadow_group_bounds(self.width, self.height)
+        right = max(left + width, sx + sw)
+        bottom = max(top + height, sy + sh)
+        left = min(left, sx)
+        top = min(top, sy)
+        return (left, top, right - left, bottom - top)
 
 
 class Dropdown(Component):

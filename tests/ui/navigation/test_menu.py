@@ -1095,23 +1095,28 @@ class TestMenuLongPopupList:
         assert thumbs, "内容溢出时应绘制滚动条指示"
         assert 0 <= thumbs[0]["rect"].y <= panel.height
 
-    def test_long_panel_uses_border_instead_of_shadow(self, headless_runner):
-        """弹层不绘制投影（降低长面板每帧填充开销），用 1px 描边区隔层级。"""
+    def test_long_panel_uses_elevated_surface_with_shadow(self, headless_runner):
+        """弹层改用次级软阴影 + bg_elevated + 表面圆角表达层级（不再用 1px 描边）。"""
         from tiny_gui.theme import theme_manager
 
         menu, _win, runner, panel = self._make(headless_runner)
         ctx = runner.pump_frame()
+        theme = theme_manager.current_theme
 
-        assert not [c for c in ctx.calls if c["method"] == "draw_shadow"]
-        # 无越过面板矩形的阴影层（x/y 为负的大矩形）
-        assert not [
+        # 次级阴影成组：多层圆角矩形向外扩张（x/y 为负、尺寸大于面板矩形）
+        shadow_layers = [
             c
             for c in ctx.calls
             if c["method"] == "draw_rectangle"
-            and (c["rect"].x < 0 or c["rect"].y < 0)
+            and c.get("fill") is not None
+            and c["rect"].x < 0
+            and c["rect"].y < 0
             and c["rect"].width > panel.width
             and c["rect"].height > panel.height
+            and c["radius"] > theme.border_radius_lg
         ]
+        assert shadow_layers, "浮层应绘制次级软阴影（多层外扩圆角矩形）"
+
         surfaces = [
             c
             for c in ctx.calls
@@ -1121,9 +1126,10 @@ class TestMenuLongPopupList:
         ]
         assert surfaces
         surface = surfaces[0]
-        assert surface["fill"] == theme_manager.current_theme.bg_elevated
-        assert surface["border"] == theme_manager.current_theme.border_secondary
-        assert surface["border_width"] == 1
+        assert surface["fill"] == theme.bg_elevated
+        assert surface["border"] is None
+        assert surface["border_width"] == 0
+        assert surface["radius"] == theme.border_radius_lg
 
 
 class TestMenuSubmenuAlignment:

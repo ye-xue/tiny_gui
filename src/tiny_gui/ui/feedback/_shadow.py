@@ -7,9 +7,14 @@
 因此这里走 ``IGraphicsContext.create_bitmap_cache``：首次按当前尺寸离屏栅格化
 一次，后续帧直接 blit。缓存不可用（headless / 离屏渲染失败）时回退到逐层直接
 绘制，行为与旧实现一致。
+
+阴影令牌**按档成组**读取（``light`` / ``medium`` / ``secondary``）：颜色、下移
+偏移、模糊半径必须来自同一档（GUIDE_design §2.4 / AGENTS §6），禁止跨档拼装。
 """
 
-from ...core import Rect
+from typing import Dict, Tuple
+
+from ...core import Color, Rect
 from ...platform.hints import bitmap_cache_enabled
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
@@ -17,26 +22,82 @@ from ...theme import theme_manager
 _LAYERS = 8
 _CACHE_TAG = "elevated-shadow"
 
+#: 阴影档位 → (颜色 token, 下移偏移 token, 模糊半径 token)。同档成组读取。
+_SHADOW_GROUPS: Dict[str, Tuple[str, str, str]] = {
+    "light": ("shadow_light_color", "shadow_light_offset_y", "shadow_light_blur"),
+    "medium": ("shadow_medium_color", "shadow_medium_offset_y", "shadow_medium_blur"),
+    "secondary": (
+        "shadow_secondary_color",
+        "shadow_secondary_offset_y",
+        "shadow_secondary_blur",
+    ),
+}
 
-def paint_elevated_shadow(context: IGraphicsContext, rect: Rect, radius: float) -> None:
+
+def _shadow_group_tokens(group: str) -> Tuple[Color, float, float]:
+    """读取某档阴影的 ``(color, offset_y, blur)``（未知档位抛 ``ValueError``）。"""
+    try:
+        color_name, offset_name, blur_name = _SHADOW_GROUPS[group]
+    except KeyError:
+        raise ValueError(f"未知阴影档位 {group!r}，可用: {sorted(_SHADOW_GROUPS)}") from None
     theme = theme_manager.current_theme
-    color = theme.shadow_secondary_color
-    blur = max(0.0, float(theme.shadow_secondary_blur))
-    offset_y = float(theme.shadow_secondary_offset_y)
+    return (
+        getattr(theme, color_name),
+        float(getattr(theme, offset_name)),
+        max(0.0, float(getattr(theme, blur_name))),
+    )
+
+
+def shadow_group_bounds(
+    width: float, height: float, group: str = "secondary"
+) -> Tuple[float, float, float, float]:
+    """阴影相对组件布局矩形 ``(0, 0, width, height)`` 的保守绘制边界。
+
+    供绘制超出布局矩形的组件重写 ``paint_bounds()``（AGENTS §18）：各层最大
+    外扩 ``blur``，整体按 ``offset_y`` 下移（负偏移向上）。
+    """
+    _color, offset_y, blur = _shadow_group_tokens(group)
+    left = -blur
+    top = -blur + min(0.0, offset_y)
+    return (left, top, width + blur * 2, height + blur * 2 + abs(offset_y))
+
+
+def paint_shadow_group(
+    context: IGraphicsContext,
+    rect: Rect,
+    radius: float,
+    group: str = "secondary",
+    opacity: float = 1.0,
+) -> None:
+    """绘制某一档主题阴影（8 层同心圆角矩形，同档 color/offset/blur）。
+
+    Args:
+        context: 目标绘制上下文。
+        rect: 投下阴影的表面矩形（局部坐标）。
+        radius: 表面圆角半径（各层随外扩同步增大，保证边缘柔和）。
+        group: 阴影档位 ``"light"`` / ``"medium"`` / ``"secondary"``。
+        opacity: 整体不透明度（0–1），用于 hover / 显隐过渡期按进度淡入淡出；
+            只缩放档位颜色的 alpha，不改变档位令牌本身。
+    """
+    color, offset_y, blur = _shadow_group_tokens(group)
+    if opacity <= 0.0:
+        return
+    if opacity < 1.0:
+        color = color.with_alpha(max(0, int(round(color.a * opacity))))
     if blur <= 0 or color.a <= 0:
         return
 
     layer_color = color.with_alpha(max(1, int(round(color.a / _LAYERS))))
 
-    def _draw_layers(ctx, card_x: float, card_y: float) -> None:
-        """以 (card_x, card_y) 为卡片左上角逐层绘制阴影（离屏/回退共用）"""
+    def _draw_layers(ctx, surface_x: float, surface_y: float) -> None:
+        """以 (surface_x, surface_y) 为表面左上角逐层绘制阴影（离屏/回退共用）"""
         for i in range(_LAYERS, 0, -1):
             ratio = i / _LAYERS
             grow = blur * ratio
             ctx.draw_rectangle(
                 Rect(
-                    card_x - grow,
-                    card_y - grow + offset_y * ratio,
+                    surface_x - grow,
+                    surface_y - grow + offset_y * ratio,
                     rect.width + grow * 2,
                     rect.height + grow * 2,
                 ),
@@ -56,7 +117,7 @@ def paint_elevated_shadow(context: IGraphicsContext, rect: Rect, radius: float) 
         rect.height + blur * 2,
     )
     cache_id = (
-        _CACHE_TAG,
+        f"{_CACHE_TAG}:{group}",
         round(dest.width, 2),
         round(dest.height, 2),
         round(radius, 2),
@@ -75,7 +136,7 @@ def paint_elevated_shadow(context: IGraphicsContext, rect: Rect, radius: float) 
 
     create_cached = getattr(context, "create_bitmap_cache", None)
     if callable(create_cached):
-        # 离屏位图的原点 = 卡片左上角左移 blur、上移 blur - offset_y
+        # 离屏位图的原点 = 表面左上角左移 blur、上移 blur - offset_y
         def _draw_offscreen(ctx) -> None:
             _draw_layers(ctx, blur, blur - offset_y)
 
@@ -84,3 +145,15 @@ def paint_elevated_shadow(context: IGraphicsContext, rect: Rect, radius: float) 
                 return
     # 回退：逐层直接绘制（headless / 位图缓存不可用）
     _draw_layers(context, rect.x, rect.y)
+
+
+def paint_elevated_shadow(context: IGraphicsContext, rect: Rect, radius: float) -> None:
+    """浮层标准阴影（``secondary`` 档成组）；保留旧入口兼容既有调用方。"""
+    paint_shadow_group(context, rect, radius, group="secondary")
+
+
+__all__ = [
+    "paint_elevated_shadow",
+    "paint_shadow_group",
+    "shadow_group_bounds",
+]

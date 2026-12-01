@@ -257,7 +257,7 @@ class Steps(Component):
         line_gap = float(metrics["line_gap"])
         check_size = float(metrics["check_size"])
         number_size = float(metrics["number_size"])
-        font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=700)
+        font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
         font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
         font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
 
@@ -333,7 +333,7 @@ class Steps(Component):
         vertical_text_gap = float(metrics["vertical_text_gap"])
         check_size = float(metrics["check_size"])
         number_size = float(metrics["number_size"])
-        font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=700)
+        font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
         font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
         font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
 

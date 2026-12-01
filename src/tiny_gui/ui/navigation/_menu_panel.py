@@ -17,6 +17,7 @@ from .._component_tokens import surface_colors
 from .._metrics import menu_metrics
 from .._presence import Presence
 from ..core import BoxConstraints, Component
+from ..feedback._shadow import paint_shadow_group, shadow_group_bounds
 from ..layouts._wheel import resolve_wheel_deltas
 from ..overlay._motion import OverlayPose
 from ..overlay.component import OverlayComponent
@@ -450,8 +451,11 @@ class MenuPanel(OverlayComponent):
     # ==================== 渲染 ====================
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：1px 描边中线在布局矩形外溢出 0.5px（留 1px 余量）。"""
-        return (-1.0, -1.0, self.width + 2.0, self.height + 2.0)
+        """绘制边界：包含次级阴影溢出布局矩形的部分（AGENTS §18）。
+
+        显隐过渡的缩放入场只向原点收缩（scale ≤ 1），故按布局矩形外扩即保守。
+        """
+        return shadow_group_bounds(self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         host = self._host
@@ -485,7 +489,7 @@ class MenuPanel(OverlayComponent):
         t = theme_manager.current_theme
         font_size = t.font_size_base
         font = Font(size=font_size, weight=400)
-        active_font = Font(size=font_size, weight=500)
+        active_font = Font(size=font_size, weight=600)
         panel_radius = t.border_radius_lg
         active_key = host.menu_active_key()
         show_icon = host.menu_show_icon()
@@ -493,14 +497,14 @@ class MenuPanel(OverlayComponent):
         hover_inset = float(metrics["hover_inset"])
         arrow_size = float(metrics["arrow_size"])
 
-        # 弹层表面 = colorBgElevated + 1px 描边（与 Dropdown 弹层一致）。
-        # 不画投影：阴影在 CPU/D2D 上是多趟大矩形填充，长列表弹层每帧开销明显；
-        # 1px 描边足以区分层级，且脏区/剔除边界保持为面板矩形。
+        # 弹层表面 = colorBgElevated + 次级阴影 + 表面圆角（浮层语言统一：阴影表达
+        # 层级，不再用 1px 描边）。阴影走 ``_shadow`` 位图缓存，长面板稳定帧只 blit。
+        paint_shadow_group(context, Rect(0, 0, self.width, self.height), panel_radius)
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
             fill_color=t.bg_elevated,
-            border_color=t.border_secondary,
-            border_width=1,
+            border_color=None,
+            border_width=0,
             radius=panel_radius,
         )
 

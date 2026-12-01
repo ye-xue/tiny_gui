@@ -1,0 +1,212 @@
+"""统一焦点环（focus-visible）绘制设施（GUIDE_design §3.2 / §3.8）。
+
+审计 F-C4-01 / F-DA-09 / F-SEL-02 / F-TB-05 等指出：全仓没有统一的焦点环实现
+（Picker 与 Input 各写一份、Table 焦点格是 2px 实心色块、30+ 可交互组件无焦点
+视觉）。本模块提供唯一实现：
+
+- 规格：**2px 10% `primary` 扩散外环**（等价 antd ``controlOutlineWidth`` /
+  ``controlOutline`` 与 Input ``activeShadow``），可选叠加 **1px `primary` 边框**；
+- 绘制期属性：只重绘、不重排；``paint_bounds`` 必须按 :data:`FOCUS_RING_SPREAD`
+  外扩（视觉外扩不扩大命中，AGENTS §18）；
+- 颜色取当前主题 ``primary``（错误/警告态可传 ``color`` 覆盖），禁止硬编码。
+
+组件接入方式（三步，不引入布局变化）::
+
+    def on_mount(self):
+        super().on_mount()
+        register_focusable(self)          # 加入 FocusManager（卸载时注销）
+
+    def _on_focus_changed(self, event):
+        self.request_repaint()            # 只重绘
+
+    def render(self, context):
+        ...                               # 先画主体
+        paint_focus_ring(context, Rect(0, 0, self.width, self.height), radius)
+
+    def paint_bounds(self):
+        return focus_ring_bounds(self.width, self.height)
+"""
+
+from typing import TYPE_CHECKING, Tuple
+
+from ..core.graphics import Rect
+from .core import Component
+
+if TYPE_CHECKING:  # 类型检查期让 mixin 继承 Component 以获得属性/方法声明；
+    _MixinBase = Component  # 运行时仍为 object（MRO: 子类 → mixin → Component）
+else:
+    _MixinBase = object
+
+#: 焦点环扩散宽度（逻辑像素，antd controlOutlineWidth 等价）
+FOCUS_RING_SPREAD = 2
+
+#: 焦点环外发光透明度（int alpha，≈10%；antd controlOutline 等价）
+FOCUS_RING_ALPHA = 26
+
+
+def focus_ring_bounds(width: float, height: float, spread: float = FOCUS_RING_SPREAD) -> Tuple[float, float, float, float]:
+    """``paint_bounds()`` 返回值：按焦点环外扩宽度扩大绘制边界。
+
+    Args:
+        width: 组件布局宽度。
+        height: 组件布局高度。
+        spread: 外环扩散宽度（默认 :data:`FOCUS_RING_SPREAD`）。
+
+    Returns:
+        ``(x, y, width, height)``，左上角外扩 ``-spread``。
+    """
+    grow = float(spread)
+    return (-grow, -grow, float(width) + grow * 2.0, float(height) + grow * 2.0)
+
+
+def paint_focus_ring(
+    context,
+    rect,
+    radius: float = 0.0,
+    *,
+    color=None,
+    spread: float = FOCUS_RING_SPREAD,
+    ring_alpha: int = FOCUS_RING_ALPHA,
+    border_width: float = 0.0,
+) -> None:
+    """绘制 focus-visible 焦点环（绘制期属性，调用方保证仅在聚焦时调用）。
+
+    外环是**扩散环**而非模糊阴影：用外扩圆角矩形填充实现（先画环、组件主体后画
+    或已画完均不影响，因为环完全位于布局矩形之外）。可选 ``border_width > 0``
+    时在同一 ``rect`` 上叠 1px ``primary`` 边框。
+
+    Args:
+        context: 图形上下文。
+        rect: 组件主体矩形（局部坐标；通常 ``Rect(0, 0, self.width, self.height)``）。
+        radius: 主体圆角；外环圆角 = ``radius + spread``。
+        color: 环颜色；None 取当前主题 ``primary``（错误态可传 ``error``）。
+        spread: 外环扩散宽度。
+        ring_alpha: 外环 alpha（0-255）。
+        border_width: 叠加的实色边框宽度；0 表示只画扩散环。
+    """
+    from ..theme import theme_manager
+
+    theme = theme_manager.current_theme
+    ring_color = (color if color is not None else theme.primary).with_alpha(int(ring_alpha))
+    grow = float(spread)
+    context.draw_rectangle(
+        Rect(
+            rect.x - grow,
+            rect.y - grow,
+            rect.width + grow * 2.0,
+            rect.height + grow * 2.0,
+        ),
+        fill_color=ring_color,
+        radius=float(radius) + grow,
+    )
+    if border_width > 0:
+        context.draw_rectangle(
+            rect,
+            fill_color=None,
+            border_color=color if color is not None else theme.primary,
+            border_width=float(border_width),
+            radius=float(radius),
+        )
+
+
+class FocusableMixin(_MixinBase):
+    """可聚焦组件共用能力：注册/注销 FocusManager + 焦点态重绘 + 焦点环绘制。
+
+    用法::
+
+        class MyControl(FocusableMixin, Component):
+            def __init__(...):
+                super().__init__(...)
+                self._init_focusable()
+
+            def on_key_down(self, event):        # 子类实现键盘激活（Enter/Space/方向键）
+                if event.key in (Key.ENTER, Key.SPACE):
+                    self.activate()
+
+            def render(self, context):
+                ...                              # 主体
+                self.paint_focus_ring(context, Rect(0, 0, self.width, self.height), radius)
+
+            def paint_bounds(self):
+                return focus_ring_bounds(self.width, self.height)
+    """
+
+    _focus_ring_enabled: bool
+
+    def _init_focusable(self) -> None:
+        """初始化焦点订阅（``super().__init__()`` 之后调用一次）。"""
+        from ..core.events import EventType
+
+        self._focus_ring_enabled = True
+        self.on(EventType.FOCUS_IN, self._on_focus_ring_changed, capture=True)
+        self.on(EventType.FOCUS_OUT, self._on_focus_ring_changed, capture=True)
+
+    def _on_focus_ring_changed(self, event) -> None:
+        """焦点变化：只重绘（焦点环是绘制期属性，不触发布局）。"""
+        self.request_repaint()
+
+    def on_mount(self) -> None:  # noqa: D401 - 由子类 super().on_mount() 调用
+        super().on_mount()
+        self._register_focus()
+
+    def on_unmount(self) -> None:
+        self._unregister_focus()
+        super().on_unmount()
+
+    def _register_focus(self) -> None:
+        window = self.get_root_window()
+        manager = getattr(window, "focus_manager", None) if window is not None else None
+        if manager is not None:
+            manager.register(self)
+
+    def _unregister_focus(self) -> None:
+        window = self.get_root_window()
+        manager = getattr(window, "focus_manager", None) if window is not None else None
+        if manager is not None:
+            manager.unregister(self)
+
+    def is_focused(self) -> bool:
+        """当前是否持有焦点（焦点状态以 FocusManager 为唯一来源）。"""
+        window = self.get_root_window()
+        manager = getattr(window, "focus_manager", None) if window is not None else None
+        return bool(manager is not None and manager.has_focus(self))
+
+    def paint_focus_ring(self, context, rect, radius: float = 0.0, *, border_width: float = 0.0) -> None:
+        """聚焦时绘制统一焦点环（未聚焦直接返回，调用方可无条件调用）。"""
+        if not self.is_focused():
+            return
+        paint_focus_ring(context, rect, radius, border_width=border_width)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环外扩（子类覆写时须合并自身溢出部分）。"""
+        return focus_ring_bounds(self.width, self.height)
+
+
+def register_focusable(component: Component) -> None:
+    """把组件注册到当前窗口 FocusManager（未挂载时安全跳过）。
+
+    组件应在 ``on_mount`` 调用；``on_unmount`` 调用 :func:`unregister_focusable`。
+    """
+    window = component.get_root_window()
+    manager = getattr(window, "focus_manager", None) if window is not None else None
+    if manager is not None:
+        manager.register(component)
+
+
+def unregister_focusable(component: Component) -> None:
+    """从当前窗口 FocusManager 注销组件（未挂载时安全跳过）。"""
+    window = component.get_root_window()
+    manager = getattr(window, "focus_manager", None) if window is not None else None
+    if manager is not None:
+        manager.unregister(component)
+
+
+__all__ = [
+    "FOCUS_RING_ALPHA",
+    "FOCUS_RING_SPREAD",
+    "FocusableMixin",
+    "focus_ring_bounds",
+    "paint_focus_ring",
+    "register_focusable",
+    "unregister_focusable",
+]

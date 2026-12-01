@@ -81,23 +81,28 @@ class TestContextMenuGeometry:
 class TestContextMenuPresentation:
     """antd 展示对齐：弹层样式 / 项状态配色 / 显隐过渡 / 级联定位。"""
 
-    def test_panel_uses_elevated_surface_with_border(self, headless_runner):
-        """面板 = colorBgElevated + 1px 描边 + borderRadiusLG（不画投影，降低绘制开销）。"""
+    def test_panel_uses_elevated_surface_with_shadow(self, headless_runner):
+        """面板 = colorBgElevated + 次级软阴影 + borderRadiusLG（不再用 1px 描边）。"""
         window = Window(title="T", width=400, height=300)
         runner = headless_runner(window)
         _handle, menu = _show(window, runner)
 
         ctx = runner.pump_frame()
-        assert not [c for c in ctx.calls if c["method"] == "draw_shadow"]
-        assert not [
+        theme = theme_manager.current_theme
+        # 次级阴影成组：多层外扩圆角矩形（x/y 为负、尺寸大于面板矩形）
+        shadow_layers = [
             c
             for c in ctx.calls
             if c["method"] == "draw_rectangle"
+            and c.get("fill") is not None
             and c["rect"].x < 0
             and c["rect"].y < 0
             and c["rect"].width > menu.width
             and c["rect"].height > menu.height
+            and c["radius"] > theme.border_radius_lg
         ]
+        assert shadow_layers, "浮层应绘制次级软阴影（多层外扩圆角矩形）"
+        assert not [c for c in ctx.calls if c["method"] == "draw_shadow"]
         panels = [
             c
             for c in ctx.calls
@@ -105,10 +110,10 @@ class TestContextMenuPresentation:
         ]
         assert panels
         surface = panels[0]
-        assert surface["fill"] == theme_manager.current_theme.bg_elevated
-        assert surface["border"] == theme_manager.current_theme.border_secondary
-        assert surface["border_width"] == 1
-        assert surface["radius"] == theme_manager.current_theme.border_radius_lg
+        assert surface["fill"] == theme.bg_elevated
+        assert surface["border"] is None
+        assert surface["border_width"] == 0
+        assert surface["radius"] == theme.border_radius_lg
 
     def test_hover_keeps_label_color(self, headless_runner):
         """antd 语义：hover 只换背景，文字仍为 colorText（primary 仅用于选中项）。"""

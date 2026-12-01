@@ -9,6 +9,7 @@ import asyncio
 import inspect
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
+from ...core import Rect
 from ...core.background import run_in_background
 from ...core.events import EventType
 from ...core.logger import logger
@@ -22,6 +23,7 @@ from ..display.icons import Close
 from ..enums import ButtonColor, MainAxisAlignment, MainAxisSize, ModalType
 from ..overlay.component import _AnimatedOverlayBase
 from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
+from ._shadow import paint_shadow_group, shadow_group_bounds
 from ._type_style import icon_for_type
 
 #: footer 未显式传入（使用默认按钮组）
@@ -446,7 +448,7 @@ class Modal(_AnimatedOverlayBase):
             child=self._modal_body,
             width=self.effective_panel_width,
             color=theme_manager.current_theme.bg_elevated,
-            border_radius=theme_manager.current_theme.border_radius,
+            border_radius=theme_manager.current_theme.border_radius_lg,
         )
         self._modal_container = container
         # 单组件模型（O4.1）：面板是 Modal 的子组件，遮罩由 Modal 自身绘制
@@ -616,11 +618,32 @@ class Modal(_AnimatedOverlayBase):
                 context.translate(cx, cy)
                 context.scale(zoom, zoom)
                 context.translate(-cx, -cy)
+        # 面板阴影先于面板绘制（同处入场 zoom / fade 变换内，随面板一起缩放淡入）；
+        # 表面语言 = 次级阴影 + bg_elevated + 表面圆角，不再依赖描边表达层级。
+        container = self._modal_container
+        if container is not None and container.width > 0 and container.height > 0:
+            paint_shadow_group(
+                context,
+                Rect(container.offset_x, container.offset_y, container.width, container.height),
+                float(theme_manager.current_theme.border_radius_lg),
+            )
         for child in self._children:
             if child.visible:
                 child.paint(context)
         if not inline and zoom < 1.0 and self._modal_container is not None:
             context.restore()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：包含面板阴影溢出布局矩形的部分（AGENTS §18）。"""
+        left, top, right, bottom = 0.0, 0.0, self.width, self.height
+        container = self._modal_container
+        if container is not None:
+            sx, sy, sw, sh = shadow_group_bounds(container.width, container.height)
+            left = min(left, container.offset_x + sx)
+            top = min(top, container.offset_y + sy)
+            right = max(right, container.offset_x + sx + sw)
+            bottom = max(bottom, container.offset_y + sy + sh)
+        return (left, top, right - left, bottom - top)
 
     def _panel_center(self) -> Tuple[float, float]:
         """面板中心（Modal 局部坐标；入场缩放原点）。"""

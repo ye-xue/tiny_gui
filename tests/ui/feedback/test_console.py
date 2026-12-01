@@ -594,7 +594,7 @@ def _border_calls(ctx):
 
 
 def test_console_draws_theme_border_by_default():
-    """未显式指定时，边框颜色 / 宽度 / 圆角都使用主题 token。"""
+    """未显式指定时，边框颜色 / 宽度使用主题 token，表面圆角取 border_radius_lg。"""
     from tiny_gui.platform.headless import HeadlessRunner
     from tiny_gui.ui import Window
 
@@ -611,15 +611,15 @@ def test_console_draws_theme_border_by_default():
         theme = theme_manager.current_theme
         assert borders[0]["border"] == theme.border
         assert borders[0]["border_width"] == 1
-        assert borders[0]["radius"] == theme.border_radius
-        assert console.effective_border_radius == theme.border_radius
+        assert borders[0]["radius"] == theme.border_radius_lg
+        assert console.effective_border_radius == theme.border_radius_lg
         # 背景与边框同半径，圆角才不会露出直角
         bg_calls = [
             call
             for call in ctx.calls
             if call["method"] == "draw_rectangle" and call["border"] is None and call["fill"] is not None
         ]
-        assert bg_calls[0]["radius"] == theme.border_radius
+        assert bg_calls[0]["radius"] == theme.border_radius_lg
     finally:
         _dispose(window, runner)
 

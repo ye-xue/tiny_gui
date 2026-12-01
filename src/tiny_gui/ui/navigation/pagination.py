@@ -600,7 +600,7 @@ class Pagination(Component):
     def _render_simple(self, context: IGraphicsContext):
         theme = theme_manager.current_theme
         font = Font(size=self.effective_font_size, weight=400)
-        active_font = Font(size=self.effective_font_size, weight=700)
+        active_font = Font(size=self.effective_font_size, weight=600)
         offset_x = self._get_offset_x()
 
         for i, (key, rx, ry, rw, rh) in enumerate(self._simple_rects()):
@@ -697,7 +697,7 @@ class Pagination(Component):
         offset_x = self._get_offset_x()
 
         font = Font(size=self.effective_font_size, weight=400)
-        active_font = Font(size=self.effective_font_size, weight=700)
+        active_font = Font(size=self.effective_font_size, weight=600)
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
         primary_color = theme_manager.current_theme.primary
