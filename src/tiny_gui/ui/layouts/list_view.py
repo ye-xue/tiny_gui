@@ -175,6 +175,27 @@ class ListView(Component):
     # controller 保留手写 property：setter 需 attach/detach 控制器
     _controller: Optional[ScrollController]
 
+    # disabled 保留手写 property：setter 需同步内部滚动条闸门（P1-B 交互闸门）。
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一公开禁用状态源）。
+
+        ``disabled`` 只禁滚动交互（滚轮 / 滚动条拖拽 / 轨道点击），不覆盖语义色、
+        不改变布局：列表项由调用方声明，本容器自身无条目点击语义（AGENTS §6）。
+        """
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        normalized = bool(value)
+        if self._disabled == normalized:
+            return
+        self._disabled = normalized
+        scrollbar = getattr(self, "scrollbar", None)
+        if scrollbar is not None:
+            scrollbar.disabled = normalized
+        self.request_repaint()
+
     def __init__(
         self,
         spacing: int = 0,
@@ -189,6 +210,7 @@ class ListView(Component):
         empty: Optional[Component] = None,
         child: Optional[Component] = None,
         children: Optional[List[Component]] = None,
+        disabled: bool = False,
         key=None,
     ):
         """初始化列表布局。
@@ -206,9 +228,10 @@ class ListView(Component):
             empty: 空数据占位组件（无子项时显示）
             child: 单子组件便捷入口
             children: 子组件列表
+            disabled: 是否禁用滚动交互（滚轮 / 拖动滚动；视觉不变）
             key: 组件标识键
         """
-        super().__init__(key=key)
+        super().__init__(key=key, disabled=disabled)
 
         # scroll_direction setter 读取 _scroll_direction；scrollbar_mode setter 读取
         # _scrollbar_mode 并访问 self.scrollbar（子组件）；controller setter 访问
@@ -242,7 +265,10 @@ class ListView(Component):
             from .scrollbar import Scrollbar
 
             self.scrollbar = Scrollbar(
-                orientation=self.scroll_direction, mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
+                orientation=self.scroll_direction,
+                mode=self._scrollbar_mode,
+                on_scroll=self._on_scrollbar_scroll,
+                disabled=self.disabled,
             )
             self.add_child(self.scrollbar)
 
@@ -346,6 +372,7 @@ class ListView(Component):
                 orientation=self._scroll_direction,
                 mode=mode,
                 on_scroll=self._on_scrollbar_scroll,
+                disabled=self.disabled,
             )
             self.add_child(self.scrollbar)
         else:
@@ -850,6 +877,9 @@ class ListView(Component):
         return result
 
     def _handle_mouse_wheel(self, event):
+        # disabled 只禁滚动交互：不改变滚动偏移（事件继续冒泡）
+        if self.disabled:
+            return False
         if hasattr(event, "mouse") and event.mouse:
             vertical_delta, horizontal_delta = resolve_wheel_deltas(event.mouse)
             delta = vertical_delta if self.scroll_direction == ScrollDirection.VERTICAL else horizontal_delta
@@ -882,6 +912,9 @@ class ListView(Component):
         return False
 
     def _on_scrollbar_scroll(self, offset: int):
+        # 禁用期间忽略内部滚动条回调（滚动条自身已闸门，此处兜底旧回调/程序化异常路径）
+        if self.disabled:
+            return
         self.scroll_offset = offset
         if self.scrollbar:
             self.scrollbar.notify_scroll_active()
@@ -964,6 +997,9 @@ class ListView(Component):
         from ...core.events import MouseInputEvent
 
         if not isinstance(event, MouseInputEvent):
+            return
+
+        if self.disabled:
             return
 
         if self.hit_test(event.mouse.x, event.mouse.y):

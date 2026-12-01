@@ -84,6 +84,30 @@ class Segmented(FocusableMixin, Component):
 
     block = reactive_attr(default=False, invalidates="layout")
 
+    # disabled 保留手写 property：setter 需重算禁用文字色并清理 hover 残留（P1-B）。
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一公开禁用状态源）。
+
+        ``disabled`` 只禁交互（鼠标 / 键盘），不覆盖语义色：禁用态用
+        ``text_disabled`` / ``fill_quaternary`` 等主题 token 降可辨性，但选中项
+        保留可辨的选中语义（thumb 背景 + 更强的禁用文字色，AGENTS §6）。
+        """
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        normalized = bool(value)
+        if self._disabled == normalized:
+            return
+        self._disabled = normalized
+        if normalized:
+            self._hover_index = -1
+        # init 期（super kwargs）_items 尚未建立：跳过标签重染色，构造末尾会统一应用
+        if getattr(self, "_items", None):
+            self._apply_colors()
+        self.request_repaint()
+
     def __init__(
         self,
         options: Sequence[Any] = (),
@@ -236,6 +260,10 @@ class Segmented(FocusableMixin, Component):
             label.font_size = font_size
             if option.disabled:
                 label.color = t.text_disabled
+            elif self.disabled:
+                # 组件级禁用：整体降可辨性，但选中项保留更强的文字色 + thumb 背景，
+                # 选中语义仍可辨（AGENTS §6：disabled 不覆盖语义色）
+                label.color = t.text_tertiary if index == selected_index else t.text_disabled
             elif index == selected_index:
                 label.color = t.text
             else:
@@ -418,11 +446,13 @@ class Segmented(FocusableMixin, Component):
         metrics = segmented_metrics(self._size)
         radius = float(t.border_radius_sm)
 
+        # 轨道：禁用时降一档为 fill_quaternary（与正常/悬停态可辨，仍读主题 token）
+        track_color = t.fill_quaternary if self.disabled else t.fill_tertiary
         context.draw_rectangle(
-            Rect(0, 0, self.width, self.height), fill_color=t.fill_tertiary, radius=radius
+            Rect(0, 0, self.width, self.height), fill_color=track_color, radius=radius
         )
 
-        if self._hover_index >= 0 and 0 <= self._hover_index < len(self._item_rects):
+        if not self.disabled and self._hover_index >= 0 and 0 <= self._hover_index < len(self._item_rects):
             option = self._items[self._hover_index]["option"]
             if not option.disabled and self._hover_index != self._index_of(self._value):
                 hx, hy, hw, hh = self._item_rects[self._hover_index]
@@ -470,11 +500,18 @@ class Segmented(FocusableMixin, Component):
         return -1
 
     def _handle_mouse_move(self, event):
+        # disabled 只禁交互：不显示 hover 高亮，光标为禁止态（视觉由 token 降可辨性）
+        if self.disabled:
+            if self._hover_index != -1:
+                self._hover_index = -1
+                self.request_repaint()
+            self.set_cursor(CursorType.NO)
+            return
         index = self._index_at(event.local_x, event.local_y)
         if index != self._hover_index:
             self._hover_index = index
             self.request_repaint()
-        if self.disabled or (index >= 0 and self._items[index]["option"].disabled):
+        if index >= 0 and self._items[index]["option"].disabled:
             self.set_cursor(CursorType.NO)
         else:
             self.set_cursor(CursorType.HAND)
@@ -486,6 +523,8 @@ class Segmented(FocusableMixin, Component):
         self.set_cursor(CursorType.ARROW)
 
     def _handle_mouse_down(self, event):
+        if self.disabled:
+            return
         self.request_focus()
 
     def _handle_mouse_click(self, event):

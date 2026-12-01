@@ -53,6 +53,27 @@ class GridView(Component):
     # scrollbar_mode 保留手写 property：setter 需同步子组件 scrollbar.mode
     _scrollbar_mode: ScrollbarMode
 
+    # disabled 保留手写 property：setter 需同步内部滚动条闸门（P1-B 交互闸门）。
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一公开禁用状态源）。
+
+        ``disabled`` 只禁滚动交互（滚轮 / 滚动条拖拽 / 轨道点击），不覆盖语义色、
+        不改变布局：单元格由调用方声明，本容器自身无条目点击语义（AGENTS §6）。
+        """
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        normalized = bool(value)
+        if self._disabled == normalized:
+            return
+        self._disabled = normalized
+        scrollbar = getattr(self, "scrollbar", None)
+        if scrollbar is not None:
+            scrollbar.disabled = normalized
+        self.request_repaint()
+
     def __init__(
         self,
         children: Optional[List[Component]] = None,
@@ -68,6 +89,7 @@ class GridView(Component):
         overscan_count: int = 2,
         shrink_wrap: bool = False,
         child: Optional[Component] = None,
+        disabled: bool = False,
         key=None,
     ):
         """初始化 GridView
@@ -86,9 +108,10 @@ class GridView(Component):
             overscan_count: 视口上下各预布局的缓冲行数
             shrink_wrap: 是否收缩为内容高度（True 时禁用滚动）
             child: 单个子组件
+            disabled: 是否禁用滚动交互（滚轮 / 拖动滚动；视觉不变）
             key: 组件的可选标识 key
         """
-        super().__init__(key=key)
+        super().__init__(key=key, disabled=disabled)
 
         # scrollbar_mode setter 访问 self.scrollbar（子组件），super 后、setter 前初始化
         self.scrollbar = None
@@ -134,7 +157,10 @@ class GridView(Component):
             from .scrollbar import Scrollbar
 
             self.scrollbar = Scrollbar(
-                orientation="vertical", mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
+                orientation="vertical",
+                mode=self._scrollbar_mode,
+                on_scroll=self._on_scrollbar_scroll,
+                disabled=self.disabled,
             )
             self.add_child(self.scrollbar)
             self.request_layout()
@@ -472,6 +498,9 @@ class GridView(Component):
         return True
 
     def _handle_mouse_wheel(self, event) -> bool:
+        # disabled 只禁滚动交互：不改变滚动偏移（事件继续冒泡）
+        if self.disabled:
+            return False
         if self._item_extent is None or not self._virtual_ready:
             return False
         delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
@@ -489,10 +518,15 @@ class GridView(Component):
     def _handle_mouse_wheel_event(self, event):
         if not isinstance(event, MouseInputEvent):
             return
+        if self.disabled:
+            return
         if self.hit_test(event.mouse.x, event.mouse.y):
             self._handle_mouse_wheel(event)
 
     def _on_scrollbar_scroll(self, offset: int):
+        # 禁用期间忽略内部滚动条回调（滚动条自身已闸门，此处兜底旧回调/程序化异常路径）
+        if self.disabled:
+            return
         self.scroll_offset = offset
         if self.scrollbar:
             self.scrollbar.notify_scroll_active()

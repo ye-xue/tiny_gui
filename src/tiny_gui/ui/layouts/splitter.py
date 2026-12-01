@@ -481,7 +481,13 @@ class _SplitterBar(Component):
     def _horizontal(self) -> bool:
         return self.splitter.orientation == SplitterOrientation.HORIZONTAL
 
+    def _is_disabled(self) -> bool:
+        """是否随所属 Splitter 禁用（disabled 只禁交互，视觉与布局不变）。"""
+        return bool(self.splitter.disabled)
+
     def _can_drag(self) -> bool:
+        if self._is_disabled():
+            return False
         return bool(
             self.splitter.enabled
             and self.left_panel is not None
@@ -494,12 +500,16 @@ class _SplitterBar(Component):
         return CursorType.SIZE_WE if self._horizontal else CursorType.SIZE_NS
 
     def _update_hover_side(self, local_x: float, local_y: float) -> None:
-        side = self._collapse_side_at(local_x, local_y)
+        # disabled 时折叠控件不响应 hover：清空悬停侧，避免 HAND 光标与高亮残留
+        side = None if self._is_disabled() else self._collapse_side_at(local_x, local_y)
         if side != self._hover_collapse_side:
             self._hover_collapse_side = side
             self.request_repaint()
 
     def _update_cursor(self) -> None:
+        if self._is_disabled():
+            self.set_cursor(CursorType.ARROW)
+            return
         if self.dragging:
             self.set_cursor(self._resize_cursor())
         elif self._hover_collapse_side is not None:
@@ -509,9 +519,28 @@ class _SplitterBar(Component):
         else:
             self.set_cursor(CursorType.ARROW)
 
+    def cancel_drag(self) -> None:
+        """终止拖拽并复位交互状态（disabled 中断路径：不触发 resize 回调）。"""
+        self.dragging = False
+        self._drag_moved = False
+        self._pending_collapse_side = None
+        self._hover_collapse_side = None
+        self.hovered = False
+        window = self.get_root_window()
+        if window is not None:
+            window.focus_manager.release_mouse_capture(self)
+        self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
+
     # ==================== 事件 ====================
 
     def _on_mouse_enter(self, event):
+        if self._is_disabled():
+            self.hovered = False
+            self._hover_collapse_side = None
+            self._update_cursor()
+            self.request_repaint()
+            return
         self.hovered = True
         self._pending_collapse_side = None
         self._update_hover_side(event.local_x, event.local_y)
@@ -529,7 +558,7 @@ class _SplitterBar(Component):
     def _on_mouse_down(self, event):
         if not isinstance(event, MouseInputEvent) or not event.mouse.is_left_button:
             return
-        if not self.splitter.enabled:
+        if not self.splitter.enabled or self._is_disabled():
             return
 
         self._drag_moved = False
@@ -559,6 +588,14 @@ class _SplitterBar(Component):
         event.stop_propagation()
 
     def _on_mouse_move(self, event):
+        if self._is_disabled():
+            # disabled 只禁交互：不拖动、不更新 hover / RESIZE 光标
+            if self.hovered or self._hover_collapse_side is not None:
+                self.hovered = False
+                self._hover_collapse_side = None
+                self.request_repaint()
+            self._update_cursor()
+            return
         if self.dragging:
             pos = event.mouse.x if self._horizontal else event.mouse.y
             if abs(pos - self._drag_start_pos) > 4.0:
@@ -576,6 +613,11 @@ class _SplitterBar(Component):
         self._update_cursor()
 
     def _on_mouse_up(self, event):
+        if self._is_disabled():
+            if self.dragging:
+                self.cancel_drag()
+            self._pending_collapse_side = None
+            return
         if not self.dragging:
             if self._pending_collapse_side is not None:
                 self._update_hover_side(event.local_x, event.local_y)
@@ -788,6 +830,28 @@ class Splitter(Component):
         on_resize_end: 结束拖拽回调。
         on_collapse: 折叠状态变化回调 ``(collapsed, sizes)``。
     """
+
+    # disabled 保留手写 property：setter 需终止进行中的拖拽并复位分割条光标（P1-B 闸门）。
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一公开禁用状态源）。
+
+        ``disabled`` 只禁交互（拖拽调整、折叠控件、RESIZE 光标），不覆盖语义色：
+        分割条与折叠箭头照常按主题 token 绘制（AGENTS §6）。
+        """
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        normalized = bool(value)
+        if self._disabled == normalized:
+            return
+        self._disabled = normalized
+        if normalized:
+            self._cancel_active_drag()
+            for bar in getattr(self, "_bar_widgets", ()):
+                bar.cancel_drag()
+        self.request_repaint()
 
     def __init__(
         self,
@@ -1247,6 +1311,15 @@ class Splitter(Component):
         self._drag_bar = None
         self._drag_confirmed = False
         self._emit_resize(self.on_resize_end)
+
+    def _cancel_active_drag(self) -> None:
+        """终止进行中的拖拽但不触发 on_resize_end（disabled 只禁交互，不伪造结束回调）。"""
+        bar = getattr(self, "_drag_bar", None)
+        self._dragging = False
+        self._drag_bar = None
+        self._drag_confirmed = False
+        if bar is not None:
+            bar.cancel_drag()
 
     # ==================== 折叠 ====================
 

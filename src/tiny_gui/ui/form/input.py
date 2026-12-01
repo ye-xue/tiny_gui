@@ -34,12 +34,79 @@ from .input_text_model import InputTextModel
 _ACTIVE_SHADOW_SPREAD = 2
 _ACTIVE_SHADOW_ALPHA = 26  # int(round(255 * 0.1))；antd controlOutline 10% 不透明度
 
+# 校验态双通道（审计 F-IN-04 / GUIDE_design §3.2「error 态不只靠红色」）：
+# 颜色之外再提供图形通道。图标为纯绘制叠加，不参与布局与命中，不改变控件尺寸。
+_VALIDATION_BADGE_STROKE_RATIO = 0.12
+
+
+def validation_color(status: Optional[ValidateStatus]) -> Optional[Color]:
+    """校验态语义色（仅 ``error`` / ``warning``；其余状态回退 ``None``）。"""
+    if status == ValidateStatus.ERROR:
+        return theme_manager.current_theme.error
+    if status == ValidateStatus.WARNING:
+        return theme_manager.current_theme.warning
+    return None
+
+
+def paint_validation_badge(
+    context: IGraphicsContext,
+    x: float,
+    y: float,
+    size: float,
+    color: Color,
+    *,
+    warning: bool,
+) -> None:
+    """绘制校验态图标（颜色 + 形状双通道，AGENTS §6）。
+
+    - error：圆环 + 感叹号（对齐 antd ``ExclamationCircle`` 语义）
+    - warning：三角环 + 感叹号（对齐 antd ``WarningOutlined`` 语义）
+
+    纯绘制：坐标由调用方按布局期几何给出；不改变组件尺寸 / 命中区域。
+    颜色只由调用方传入主题 ``error`` / ``warning`` token。
+    """
+    stroke = max(1.0, size * _VALIDATION_BADGE_STROKE_RATIO)
+    center_x = x + size / 2.0
+    bar_width = max(1.0, size * 0.13)
+    if warning:
+        points = [
+            (center_x, y + stroke),
+            (x + size - stroke, y + size - stroke),
+            (x + stroke, y + size - stroke),
+        ]
+        context.draw_polygon(points, border_color=color, border_width=stroke)
+        bar_top = y + size * 0.42
+        bar_height = size * 0.22
+        dot_top = y + size * 0.72
+    else:
+        context.draw_rectangle(
+            Rect(x, y, size, size),
+            fill_color=None,
+            border_color=color,
+            border_width=stroke,
+            radius=size / 2.0,
+        )
+        bar_top = y + size * 0.26
+        bar_height = size * 0.32
+        dot_top = y + size * 0.68
+    context.draw_rectangle(
+        Rect(center_x - bar_width / 2.0, bar_top, bar_width, bar_height),
+        fill_color=color,
+        radius=bar_width / 2.0,
+    )
+    context.draw_rectangle(
+        Rect(center_x - bar_width / 2.0, dot_top, bar_width, bar_width),
+        fill_color=color,
+        radius=bar_width / 2.0,
+    )
+
 
 class Input(Component):
     """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 
-    右侧元素标准排列（对齐 Element Plus，从左到右）：clear → suffix → toggle → count，
+    右侧元素标准排列（对齐 Element Plus，从左到右）：clear → suffix → status → toggle → count，
     字数统计恒为最右且右边缘对齐内边距；clear 槽位在 clearable=True 时始终预留。
+    校验态（error / warning）占用既有右侧槽位绘制「颜色 + 图标」双通道，不改变输入框尺寸。
     """
 
     # 光标闪烁周期（毫秒，timer 驱动）
@@ -140,15 +207,20 @@ class Input(Component):
 
     @property
     def status(self) -> Optional[ValidateStatus]:
-        """校验反馈状态（``error`` / ``warning`` 改变边框色；None 使用默认状态色）。"""
+        """校验反馈状态（``error`` / ``warning`` 同时改变边框色与右侧图标；None / ``""`` 表示未设置）。"""
         return self._status
 
     @status.setter
     def status(self, value: Optional[Union[ValidateStatus, str]]):
-        converted = self.convert_enum(value, ValidateStatus) if value is not None else None
+        # 空串按「未设置」处理（表单 / 数据绑定常以空值表示无校验态）
+        converted = self.convert_enum(value, ValidateStatus) if value else None
         if self._status == converted:
             return
+        slot_was_visible = self._status_slot_visible
         self._status = converted
+        # 图标槽位显隐会改变文本可视区（尺寸不变），只有显隐翻转才需要重排
+        if slot_was_visible != self._status_slot_visible:
+            self.request_layout()
         self.request_repaint()
 
     @property
@@ -509,7 +581,7 @@ class Input(Component):
             on_press_enter: 单行模式回车提交回调，接收原生 Event
             on_clear: 清空按钮触发后的回调函数（无参）
             variant: 外观变体（InputVariant.OUTLINED / BORDERLESS）
-            status: 校验反馈状态（error / warning 改变边框色；None 使用默认状态色）
+            status: 校验反馈状态（error / warning 同时改变边框色并绘制校验图标；None 使用默认状态色）
             show_count: 是否显示字数统计（max_length 不为 None 时生效）
             ime_allowed: 是否允许输入法输入
             ime_purpose: 输入法用途（ImePurpose 枚举）
@@ -570,7 +642,8 @@ class Input(Component):
         self.resizable = resizable
         self.allow_clear = allow_clear
         self.variant = self.convert_enum(variant, InputVariant)
-        self.status = self.convert_enum(status, ValidateStatus) if status is not None else None
+        # 空串按「未设置」处理（表单 / 数据绑定常以空值表示无校验态）
+        self.status = self.convert_enum(status, ValidateStatus) if status else None
         self.show_count = show_count
         self.ime_allowed = ime_allowed
         self.ime_purpose = ime_purpose
@@ -1286,11 +1359,37 @@ class Input(Component):
         """输入框核心区右边界（扣除后置附加区）。"""
         return max(0.0, float(self.width) - self._addon_right_w)
 
+    @property
+    def _status_color(self) -> Optional[Color]:
+        """校验态语义色（error / warning；其余状态 None）。"""
+        return validation_color(self._status)
+
+    @property
+    def _status_icon_size(self) -> float:
+        """校验图标边长（由字号 / 高度档位派生，只为绘制服务）。"""
+        height = float(getattr(self, "height", 0) or 0)
+        if height <= 0:
+            return float(self.effective_font_size)
+        max_size = height - 2.0 * self.effective_padding_y
+        return float(max(8.0, min(float(self.effective_font_size), max_size)))
+
+    @property
+    def _status_slot_visible(self) -> bool:
+        """是否在右侧槽位预留校验图标。
+
+        多行 ``auto_size`` 改走绘制期叠加：文本可视宽度变化会改变自动换行行数，
+        进而改变输入框高度（§5 尺寸先测内容），必须避开。
+        """
+        if self._status_color is None:
+            return False
+        return not (self.multiline and bool(self._auto_size))
+
     def _right_slots(self) -> List[Tuple[str, float, float]]:
-        """右侧元素标准排列（对齐 Element Plus，从左到右）：clear → suffix → toggle → count。
+        """右侧元素标准排列（对齐 Element Plus，从左到右）：clear → suffix → status → toggle → count。
 
         返回 [(kind, x, width)]。计数固定最右（右边缘对齐内边距），clear 槽位在
-        clearable=True 时始终预留（对齐 EP visibility:hidden，输入首字符时不跳动）。
+        clearable=True 时始终预留（对齐 EP visibility:hidden，输入首字符时不跳动）；
+        status 槽位仅在 error / warning 激活时占宽（占既有右侧槽位，不改变控件尺寸）。
         layout 定位、命中测试、渲染与文本边界均以本方法为唯一几何来源。
         """
         right = self._core_right() - self.effective_padding_x
@@ -1309,6 +1408,12 @@ class Input(Component):
             placed["toggle"] = (right - size, size)
             right -= size + self._control_gap
 
+        # 校验图标（色 + 图标双通道；占用既有右侧槽位，不新增控件尺寸）
+        if self._status_slot_visible:
+            icon_size = self._status_icon_size
+            placed["status"] = (right - icon_size, icon_size)
+            right -= icon_size + self._control_gap
+
         # 后缀组件
         if self._suffix is not None:
             suffix_w = float(self._suffix.width)
@@ -1320,7 +1425,47 @@ class Input(Component):
             size = float(self._btn_size())
             placed["clear"] = (right - size, size)
 
-        return [(kind, placed[kind][0], placed[kind][1]) for kind in ("clear", "suffix", "toggle", "count") if kind in placed]
+        return [
+            (kind, placed[kind][0], placed[kind][1])
+            for kind in ("clear", "suffix", "status", "toggle", "count")
+            if kind in placed
+        ]
+
+    def _status_icon_rect(self) -> Optional[Tuple[float, float, float]]:
+        """校验图标局部矩形 (x, y, size)；未激活或走绘制叠加时返回 None。"""
+        if not self._status_slot_visible:
+            return None
+        for kind, x, width in self._right_slots():
+            if kind == "status":
+                return (x, (self.height - width) / 2.0, width)
+        return None
+
+    def _draw_validation_icon(self, context: IGraphicsContext) -> None:
+        """绘制校验态图标（颜色 + 形状双通道）。
+
+        优先占用右侧预留槽位（布局期几何）；多行 ``auto_size`` 无槽位时退化为
+        右上角绘制期叠加——两者都不改变控件布局尺寸与命中区域。
+        """
+        color = self._status_color
+        if color is None:
+            return
+        rect = self._status_icon_rect()
+        if rect is None:
+            size = self._status_icon_size
+            rect = (
+                self._core_right() - self.effective_padding_x - size,
+                float(self.effective_padding_y),
+                size,
+            )
+        x, y, size = rect
+        paint_validation_badge(
+            context,
+            float(x),
+            float(y),
+            float(size),
+            color,
+            warning=self._status == ValidateStatus.WARNING,
+        )
 
     def _clear_btn_rect(self) -> Optional[Tuple[float, float, float]]:
         """清空按钮矩形 (x, y, size)，不可见时返回 None（槽位仍预留）。"""
@@ -2518,8 +2663,10 @@ class Input(Component):
             # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
             theme = theme_manager.current_theme
             bg_color = theme.fill_tertiary
-            border_color = theme.border_disabled
             text_color = theme.text_disabled
+            # disabled 只禁交互、不覆盖校验语义色（AGENTS §6 / 审计 F-IN-04）
+            status_color = self._status_color
+            border_color = status_color if status_color is not None else theme.border_disabled
             ring_color = None
             ring_progress = 0.0
         else:
@@ -2593,6 +2740,7 @@ class Input(Component):
             if self._resize_enabled:
                 self._draw_resize_handle(context)
             self._draw_word_limit(context, font)
+            self._draw_validation_icon(context)
             return
 
         visible_text = ""
@@ -2733,6 +2881,7 @@ class Input(Component):
             self._draw_toggle_button(context)
 
         self._draw_word_limit(context, font)
+        self._draw_validation_icon(context)
 
     def _draw_word_limit(self, context, font):
         """绘制字数统计（标准排列最右：单行居右 / 多行右下角，右边缘对齐内边距）"""

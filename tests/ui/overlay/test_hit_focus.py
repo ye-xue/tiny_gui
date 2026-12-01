@@ -93,8 +93,14 @@ class TestFocusOcclusion:
         runner.pump_frame()
 
         assert win.overlay_host.is_blocked_by_opaque(inner) is True
+        # 焦点陷阱协议（F-INFRA-03）：barrier 条目打开时焦点移入条目内，
+        # 不留在被遮挡的内容上。
+        focused = win.focus_manager.get_focused()
+        assert focused is not None
+        assert win.overlay_host._entry_root_of(focused) is modal
+        # 被遮挡内容不可聚焦：请求被拒绝，焦点仍留在 modal 内
         win.focus_manager.request_focus(inner)
-        assert win.focus_manager.get_focused() is None
+        assert win.focus_manager.get_focused() is focused
 
         c1 = modal._children[0]._children[0]
         assert win.overlay_host.is_blocked_by_opaque(c1) is False
@@ -114,8 +120,12 @@ class TestFocusOcclusion:
 
         assert win.overlay_host.is_blocked_by_opaque(lower) is True
         assert win.overlay_host.is_blocked_by_opaque(upper) is False
+        # 焦点陷阱协议：焦点已在 modal 条目内；被遮挡的下层条目不可聚焦
+        focused = win.focus_manager.get_focused()
+        assert focused is not None
+        assert win.overlay_host._entry_root_of(focused) is modal
         win.focus_manager.request_focus(lower)
-        assert win.focus_manager.get_focused() is None
+        assert win.focus_manager.get_focused() is focused
         win.focus_manager.request_focus(upper)
         assert win.focus_manager.get_focused() is upper
 
@@ -125,7 +135,9 @@ class TestFocusOcclusion:
         modal = _modal_with("c1")
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
-        assert win.focus_manager.get_focused() is None
+        # 焦点陷阱协议：打开即把焦点移入 modal（不清空、也不留在被遮挡内容上）
+        assert win.focus_manager.get_focused() is not inner
+        assert win.focus_manager.get_focused() is not None
 
         modal.hide()
         runner.pump_frame()
@@ -230,5 +242,7 @@ class TestInteractionRefresh:
         win.show_overlay(modal, layer="modal")
         runner.pump_frame()
 
-        assert win.focus_manager.get_focused() is None
+        # 焦点陷阱协议：焦点移入 modal 内（不落在被遮挡内容上）；鼠标捕获仍被释放
+        focused = win.focus_manager.get_focused()
+        assert focused is not None and focused is not inner
         assert win.focus_manager.get_mouse_capture() is None

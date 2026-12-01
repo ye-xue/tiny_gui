@@ -31,6 +31,9 @@ from ._type_style import icon_for_type
 #: footer 未显式传入（使用默认按钮组）
 _DEFAULT_FOOTER: Any = object()
 
+#: 焦点归还目标哨兵：尚未记录打开前焦点 / 已归还
+_FOCUS_RETURN_UNSET: Any = object()
+
 
 class Modal(_AnimatedOverlayBase):
     """
@@ -45,6 +48,8 @@ class Modal(_AnimatedOverlayBase):
     - 支持多种类型（info/success/warning/error/confirm）
     - 支持自定义标题、内容、底部按钮、child 子树
     - 点击遮罩（可配置）与 ESC 关闭
+    - 打开时焦点进入对话框（首个可聚焦子组件；无则对话框自身）、关闭动画
+      收尾后归还打开前焦点（F-FB-07 / F-INFRA-03）
     - 关闭件（closable）：命中 ≥24×24、可聚焦（可点击 Icon 注册 FocusManager +
       统一焦点环）、Enter / Space 等价点击关闭件（F-FB-05）
     - 声明式开关 ``open=``（Signal getter 自动订阅）
@@ -150,6 +155,10 @@ class Modal(_AnimatedOverlayBase):
 
         self._modal_container = None
         self._modal_body = None
+        # 内联模式（layer=None）焦点归还目标：打开前焦点组件（哨兵 = 未记录/已归还）
+        self._focus_return_target: Any = _FOCUS_RETURN_UNSET
+        # 无焦点子组件时是否已把焦点落到对话框自身（避免反复抢回用户清空的焦点）
+        self._focus_self_taken = False
         # 关闭件（Close 图标；closable=False 时为 None）：焦点 / 命中 / hover 状态
         self._close_button: Optional[Icon] = None
         self._close_hovered = False
@@ -498,14 +507,107 @@ class Modal(_AnimatedOverlayBase):
 
     def on_unmount(self):
         theme_manager.remove_listener(self._on_theme_changed)
+        # 销毁前校正焦点陷阱：直接 dispose 打开中的 Modal（宿主条目）时归还焦点；
+        # 内联模式随组件卸载由 FocusManager 自动清空，不在此接管焦点。
+        host = self._overlay_host()
+        if host is not None and host.is_overlay_component(self):
+            host.sync_focus_trap()
         super().on_unmount()
 
     def _on_theme_changed(self, theme_name: str):
         self._rebuild_modal()
 
+    def _on_show(self):
+        super()._on_show()
+        # 打开即把焦点移入对话框（F-FB-07 / F-INFRA-03）
+        self._sync_overlay_focus_trap()
+        self._focus_self_when_no_target()
+
     def _on_animation_settled(self, is_open: bool):
+        if not is_open:
+            self._focus_self_taken = False
+            # 关闭动画收尾后归还焦点（对齐 antd Modal afterClose；此时退出动画
+            # 期间的 barrier 已解除，原焦点组件重新可聚焦）
+            self._sync_overlay_focus_trap()
         if self._after_open_change is not None:
             self._after_open_change(is_open)
+
+    # ==================== 焦点协议（F-FB-07 / F-INFRA-03） ====================
+
+    def _overlay_host(self):
+        """最近的浮层宿主（沿宿主父链；内联模式下返回根宿主，仅用于判定归属）。"""
+        from ..overlay.host import OverlayHost
+
+        node = getattr(self, "parent", None)
+        while node is not None:
+            if isinstance(node, OverlayHost):
+                return node
+            node = getattr(node, "parent", None)
+        return None
+
+    def _focus_manager(self):
+        window = self.get_root_window()
+        return getattr(window, "focus_manager", None) if window is not None else None
+
+    def _sync_overlay_focus_trap(self) -> None:
+        """打开/关闭时同步焦点协议。
+
+        - 作为宿主浮层条目（默认 ``layer="modal"``，含服务 modal）：焦点进入与
+          归还由 :meth:`OverlayHost.sync_focus_trap` 统一管理（barrier +
+          focus_trap 语义、嵌套 modal 逐层归还）；
+        - 内联模式（显式 ``layer=None``）：没有宿主 barrier/焦点陷阱，对话框
+          自行记录打开前焦点并接管/归还。
+        """
+        host = self._overlay_host()
+        if host is not None and host.is_overlay_component(self):
+            host.sync_focus_trap()
+            return
+        self._sync_inline_focus()
+
+    def _sync_inline_focus(self) -> None:
+        """内联模式焦点接管 / 归还（对话框自身即焦点目标，ESC 由它处理）。"""
+        manager = self._focus_manager()
+        if manager is None:
+            return
+        if self.visible:
+            if self._focus_return_target is _FOCUS_RETURN_UNSET:
+                self._focus_return_target = manager.get_focused()
+            manager.request_focus(self)
+            return
+        if self._focus_return_target is _FOCUS_RETURN_UNSET:
+            return
+        target = self._focus_return_target
+        self._focus_return_target = _FOCUS_RETURN_UNSET
+        if target is not None and getattr(target, "_is_mounted", False):
+            manager.request_focus(target)
+            if manager.get_focused() is target:
+                return
+        # 打开前无焦点 / 原组件已卸载：关闭后清空焦点
+        manager.request_focus(None)
+
+    def _sync_mount_focus(self) -> None:
+        """内联模式下构造期 ``open=True``：首次布局（子组件已挂载）补齐焦点进入。"""
+        if not self.visible or self._focus_return_target is not _FOCUS_RETURN_UNSET:
+            return
+        host = self._overlay_host()
+        if host is not None and host.is_overlay_component(self):
+            return
+        self._sync_inline_focus()
+
+    def _focus_self_when_no_target(self) -> None:
+        """对话框内无可聚焦子组件时，焦点落在对话框自身（ESC / 键盘仍可用）。
+
+        仅在**打开状态**下、当前无焦点且尚未接管过时生效：避免用户主动清空焦点
+        后被反复抢回；关闭动画期间 ``_visible`` 已为 False，不会误聚焦退场中的
+        对话框。
+        """
+        if not getattr(self, "_visible", False) or self._focus_self_taken:
+            return
+        manager = self._focus_manager()
+        if manager is None or manager.get_focused() is not None:
+            return
+        self._focus_self_taken = True
+        manager.request_focus(self)
 
     def _handle_ok(self, event=None):
         """确认：同步回调后立即关闭；返回 awaitable 时挂起关闭并显示 confirmLoading。
@@ -677,6 +779,9 @@ class Modal(_AnimatedOverlayBase):
         self.width, self.height = layout_centered_panel(
             container, constraints, inline=self._is_inline()
         )
+        if self._is_inline():
+            self._sync_mount_focus()
+        self._focus_self_when_no_target()
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):

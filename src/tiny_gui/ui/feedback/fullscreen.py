@@ -9,11 +9,17 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import modal_metrics
 from .._single_child import SingleChildPropertyMixin
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
+from ..display.icon import Icon
+from ..display.icons import Close
 from ..overlay._motion import OverlayMotion, OverlayPose
 from ..overlay.component import OverlayComponent
+
+#: 内联路径（未采用到 fullscreen 层）的焦点归还哨兵：尚未记录 / 已归还
+_FOCUS_RETURN_UNSET: Any = object()
 
 
 class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
@@ -28,6 +34,8 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
     - 自动管理窗口全屏状态
     - 显隐 fade（绘制期，antd 无对应组件，本仓自增强；动效关闭同步落终值）
     - 支持 ESC 键退出
+    - **可见退出按钮**：右上角关闭件（F-LO-13），可点击 / 可聚焦 / Enter 等价退出
+    - **焦点协议**：打开时焦点进入退出按钮，退出后归还打开前的焦点组件（F-LO-14）
     - 默认放置到 ``fullscreen`` 命名层（由 OverlayComponent 惰性 adopt）
     - 支持响应式绑定（active / visible 均可接收 Signal getter）
 
@@ -73,6 +81,10 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         # 唯一例外（§11）：基类 Component.__init__ 的 kwargs 循环会在 super() 期间
         # 触发 visible setter（代理到 active，读取 self._active），故必须前置初始化
         self._active = False
+        # 退出件：kwargs 循环可经 visible → active setter 提前读写
+        self._close_button: Optional[Icon] = None
+        # 内联路径（enter() 时尚未采用到 fullscreen 层）的焦点归还目标
+        self._focus_return_target: Any = _FOCUS_RETURN_UNSET
         # 动效（批次 3，绘制期）：显隐 fade。必须在 super() 之前创建——kwargs 循环
         # 可能经 visible → active setter 提前驱动显隐动画。
         # active / 全屏状态 / on_exit 即时生效（服务语义不变）；退场 fade 由绘制期
@@ -95,6 +107,8 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
 
         if child:
             self.add_child(child)
+        # 退出按钮最后加入：绘制在内容之上（右上角，可点击 / 可聚焦）
+        self._build_exit_button()
 
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down, capture=True)
@@ -118,6 +132,9 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
             # 入场：active / 全屏状态即时生效，fade 由绘制期 pose 解释
             self._active = True
             self._do_enter_fullscreen()
+            self._sync_exit_button()
+            # 焦点进入全屏：走宿主统一焦点陷阱协议（F-INFRA-03 / Modal 同一协议）
+            self._sync_overlay_focus_trap()
             motion.set_open(True)
             if self._on_enter is not None:
                 self._on_enter()
@@ -131,6 +148,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         # 退场：active / 退出窗口全屏 / on_exit 均即时生效（服务语义不变），
         # 收尾帧由 ``_screen_visible`` 代理继续渲染，fade 完成后再隐藏条目。
         self._active = False
+        self._sync_exit_button()
         self._do_exit_fullscreen()
         if self._on_exit is not None:
             self._on_exit()
@@ -138,9 +156,126 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         self.request_layout()
 
     def _on_screen_settled(self, is_open: bool) -> None:
-        """显隐动画收尾（``on_settled``）：退场 fade 完成后隐藏条目（保留实例与层）。"""
+        """显隐动画收尾（``on_settled``）：退场 fade 完成后隐藏条目并归还焦点。"""
         if not is_open:
             self.request_repaint()
+            # 退场收尾（fade 结束、barrier 视觉上消失）后归还焦点：
+            # 走宿主统一协议，打开前组件已卸载 / 不可交互时自动清空焦点。
+            self._sync_overlay_focus_trap()
+
+    # ==================== 可见退出按钮（F-LO-13） ====================
+
+    @property
+    def close_button(self) -> Optional[Icon]:
+        """可见退出按钮（右上角关闭件；未激活时不可见）。"""
+        return self._close_button
+
+    def _build_exit_button(self) -> None:
+        """构建角落退出按钮：clickable Icon（主题 token 上色 + 统一焦点环 + 24 命中）。
+
+        Icon 已提供可点击图标的焦点注册 / Enter-Space 激活 / 命中外扩 / hover 反馈，
+        这里只负责放置与显隐，不重复实现交互设施（AGENTS §8.4）。
+        尺寸复用 Modal 关闭件 token（同为浮层 dismiss 件；Fullscreen 无专属 metrics）。
+        """
+        button = Close(
+            size=modal_metrics()["close_size"],
+            on_click=self._handle_exit_button_click,
+        )
+        button.visible = self._active
+        self._close_button = button
+        self.add_child(button)
+
+    def _sync_exit_button(self) -> None:
+        button = self._close_button
+        if button is not None:
+            button.visible = self._active
+
+    def _exit_button_bounds(self) -> Tuple[float, float, float, float]:
+        """退出按钮在 Fullscreen 局部坐标中的布局矩形（右上角，安全边距取主题间距）。"""
+        button = self._close_button
+        size = button.width if button is not None else 0.0
+        margin = float(theme_manager.current_theme.spacing_md)
+        return (self.width - margin - size, margin, size, size)
+
+    def _handle_exit_button_click(self, event=None):
+        if self.disabled:
+            return
+        self.exit()
+
+    # ==================== 焦点协议（F-LO-14，对齐 Modal / Drawer 协议） ====================
+
+    def _overlay_host(self):
+        """最近的浮层宿主（沿宿主父链；未采用时为 None）。"""
+        from ..overlay.host import OverlayHost
+
+        node = getattr(self, "parent", None)
+        while node is not None:
+            if isinstance(node, OverlayHost):
+                return node
+            node = getattr(node, "parent", None)
+        return None
+
+    def _focus_manager(self):
+        """当前窗口 FocusManager（未挂载 / 无窗口时 None）。"""
+        root = self.get_root_window()
+        return getattr(root, "focus_manager", None) if root is not None else None
+
+    def _owns(self, component: Optional[Component]) -> bool:
+        """组件是否属于全屏子树（内部组件不作为“打开前焦点”记录）。"""
+        node: Optional[Component] = component
+        while node is not None:
+            if node is self:
+                return True
+            node = getattr(node, "parent", None)
+        return False
+
+    def _sync_overlay_focus_trap(self) -> None:
+        """同步焦点协议（F-LO-14，对齐 Modal / Drawer）。
+
+        - **已采用到 ``fullscreen`` 层**（``show()`` / 窗口服务）：走宿主统一入口
+          ``OverlayHost.sync_focus_trap()``——打开记录打开前焦点并把焦点移入全屏
+          条目（内容首个可聚焦组件，无内容焦点时即角落退出按钮）；退场 fade 收尾
+          归还。不在组件内重复实现记录 / 归还逻辑；
+        - **内联路径**（挂到内容区后直接 ``enter()``，演示 / 兼容用法）：没有宿主
+          barrier / focus_trap 语义，按 Modal 内联协议自行记录与归还。
+        """
+        host = self._overlay_host()
+        if host is not None and host.is_overlay_component(self):
+            host.sync_focus_trap()
+            return
+        self._sync_inline_focus()
+
+    def _sync_inline_focus(self) -> None:
+        """内联路径焦点接管 / 归还（打开时焦点进入退出按钮，关闭后回到原组件）。"""
+        manager = self._focus_manager()
+        if manager is None:
+            return
+        if self._screen_visible:
+            if self._focus_return_target is _FOCUS_RETURN_UNSET:
+                current = manager.get_focused_component()
+                if current is not None and self._owns(current):
+                    current = None
+                self._focus_return_target = current
+            button = self._close_button
+            if button is not None and button.visible and button.enabled:
+                manager.request_focus(button)
+            return
+        self._restore_inline_focus(manager)
+
+    def _restore_inline_focus(self, manager=None) -> None:
+        """内联路径：把焦点归还给打开前组件（不可用则清空）。"""
+        target = self._focus_return_target
+        if target is _FOCUS_RETURN_UNSET:
+            return
+        self._focus_return_target = _FOCUS_RETURN_UNSET
+        manager = manager if manager is not None else self._focus_manager()
+        if manager is None:
+            return
+        if target is not None:
+            manager.request_focus(target)
+            if manager.get_focused() is target:
+                return
+        manager.clear_focus()
 
     @property
     def _screen_visible(self) -> bool:
@@ -236,6 +371,13 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
 
+        button = self._close_button
+        if button is not None and button.visible:
+            button_size = button.get_preferred_size()[0]
+            button.layout(BoxConstraints.tight(button_size, button_size))
+            button_x, button_y, _, _ = self._exit_button_bounds()
+            button.set_bounds_internal(button_x, button_y, button.width, button.height)
+
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -254,17 +396,40 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
 
         if self._child and self._child in self._children:
             self._child.paint(context)
+        # 退出按钮绘制在内容之上（角落常驻 affordance）
+        button = self._close_button
+        if button is not None and button.visible:
+            button.paint(context)
 
         if opacity < 1.0:
             context.restore()
 
+    def on_mount(self):
+        super().on_mount()
+        # 声明式 active=True（构造 / 挂载时已激活）：挂载后补同步焦点陷阱进入
+        if self._active:
+            self._sync_overlay_focus_trap()
+
     def on_unmount(self):
+        host = self._overlay_host()
+        if host is not None and host.is_overlay_component(self):
+            # 销毁前校正焦点陷阱：直接 dispose 打开中的全屏时归还焦点
+            host.sync_focus_trap()
+        else:
+            self._restore_inline_focus()
         self._screen_motion.dispose()
         super().on_unmount()
 
     def find_component_at(self, x: float, y: float):
         if not self._active:
             return None
+
+        # 退出按钮在内容之上：先解析其命中（命中外扩 ≥24×24，视觉不变）
+        button = self._close_button
+        if button is not None and button.visible and button.enabled:
+            result = button.find_component_at(x - button.offset_x, y - button.offset_y)
+            if result:
+                return result
 
         if self._child and self._child in self._children:
             child_x = x - self._child.offset_x

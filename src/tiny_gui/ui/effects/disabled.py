@@ -67,7 +67,7 @@ class Disabled(Component):
             disabled: 是否禁用（布尔值或 Signal/Memo getter）
             child: 单个子组件
             children: 多个子组件列表
-            mask_color: 遮罩颜色（None 时使用主题 fill_quaternary，主题切换自动跟随）
+            mask_color: 遮罩颜色（None 时使用主题语义色 ``bg_mask``，主题切换自动跟随）
             mask_opacity: 遮罩透明度（0.0 ~ 1.0）
             key: 组件标识键
         """
@@ -136,10 +136,33 @@ class Disabled(Component):
 
     @property
     def effective_mask_color(self) -> Color:
-        """最终生效的遮罩颜色（未指定时使用主题 fill_quaternary）。"""
+        """最终生效的遮罩颜色（未指定时使用主题语义色 ``bg_mask``）。
+
+        遮罩使用语义 mask token（两套主题下均为深色半透明）而非中性 fill token：
+        fill token 在暗色主题偏白，会提亮被禁用内容（F-PR-06）。
+        """
         if self.mask_color is not None:
             return self.mask_color
-        return theme_manager.current_theme.fill_quaternary
+        return theme_manager.current_theme.bg_mask
+
+    @property
+    def effective_mask_radius(self) -> float:
+        """最终生效的遮罩圆角：继承单子组件的实际圆角，否则用主题 ``border_radius``。
+
+        默认直角会把圆角子组件（Button / Card / Console 等）切成生硬直角块
+        （F-PR-06）；显式提供 ``effective_border_radius`` 的子组件优先，其次其
+        ``border_radius``，都没有时回退主题表面圆角。
+        """
+        visible_children = [child for child in self._children if child.visible]
+        if len(visible_children) == 1:
+            child = visible_children[0]
+            effective = getattr(child, "effective_border_radius", None)
+            if isinstance(effective, (int, float)) and not isinstance(effective, bool):
+                return max(0.0, float(effective))
+            radius = getattr(child, "border_radius", None)
+            if isinstance(radius, (int, float)) and not isinstance(radius, bool):
+                return max(0.0, float(radius))
+        return float(theme_manager.current_theme.border_radius)
 
     @property
     def mask_opacity(self) -> float:
@@ -312,5 +335,5 @@ class Disabled(Component):
                 fill_color=overlay_color,
                 border_color=None,
                 border_width=0,
-                radius=0,
+                radius=self.effective_mask_radius,
             )

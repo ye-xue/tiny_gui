@@ -102,6 +102,38 @@
 - 说明：Image 预览控制件的焦点接入（依赖真实文件/预览浮层）留待后续；Modal/Drawer
   的 ESC 与初始焦点归还属 P1-B 键盘协议批次。
 
+### P1-B disabled 闸门 / 键盘协议 / 错误双通道（2026-12-01）
+
+- **disabled 只禁交互、不灰化语义色**（AGENTS §6，审计 §4.9 disabled 清单）：
+  - Chart：`disabled` 时禁用 hover/tooltip/命中，清理残留 hover 状态与光标；静态图颜色不变。
+  - Console：禁用文本选择 / Ctrl+C 复制 / 复制动作 / 右键菜单 / 双击三击选择，选区清理与光标复位；日志语义色不变。
+  - Scrollbar / Splitter：禁用拖拽、轨道点击、滚轮与 on_resize 触发，光标复位，视觉不变。
+  - ListView / GridView：禁用滚轮与滚动条交互（程序化 ScrollController 不受影响）。
+  - Segmented：补禁用视觉（轨道 `fill_quaternary`、未选中 `text_disabled`，选中语义色保留可辨）。
+  - Effects.Disabled：遮罩默认改 `bg_mask` 语义 token（修暗色提亮）、圆角继承子组件/主题圆角（F-PR-06）。
+- **校验态双通道**（F-IN-04 / F-SEL-06）：Input / Select 的 `status=error/warning`
+  除语义色边框外，新增右侧状态图标（error 圆环 + 感叹号、warning 三角环 + 感叹号，
+  仅读 `theme.error` / `theme.warning`）；Input 用既有右侧槽位、textarea 绘制期叠加，
+  Select 槽位为 0 宽不激活，**控件布局尺寸不变**（测试锁定）；disabled + error 仍保留语义色。
+- **浮层键盘与焦点协议**（F-FB-06 / F-FB-07 / F-INFRA-02 / F-INFRA-03）：
+  - `OverlayHost.sync_focus_trap()` 公共协议：barrier + focus_trap 条目打开时记录并移入
+    焦点（无可聚焦件时延迟到子组件挂载后），关闭/release/dispose 归还打开前焦点；
+    嵌套 modal 逐层记录/归还；Tab 不逃逸。
+  - Modal：打开自动进入焦点、关闭动画收尾归还、内联/服务/声明式 open 路径全覆盖。
+  - Drawer：新增 `keyboard=True` 参数；ESC 统一走 `_request_close`（受控由回调更新 open），
+    焦点进入/归还同 Modal。
+  - Picker 面板键盘导航（F-PK-02）：↑↓←→ 移动、Enter 选中并关闭、ESC 关闭并归还触发器
+    焦点；DatePicker 跨月导航 + 焦点格焦点环；TimePicker 时间列导航；键入态方向键仍归输入框。
+  - Fullscreen（F-LO-13/14）：右上角可见退出按钮（命中 ≥24、焦点环、点击/Enter/Space 退出，
+    仅激活时显示）；打开焦点进入、退场收尾归还（复用 `sync_focus_trap`）。
+  - Image 预览（F-DB-07）：打开焦点进入首个控制件、关闭/ESC 归还，多图 ←/→ 切换，
+    控制件键盘可达。
+- 测试：新增 8 个测试文件 150+ 用例；按新协议最小更新既有断言（barrier 打开后焦点在浮层内、
+  Tab 遍历前显式清空），保留原断言强度。
+- 已知后续项：Picker 面板（popover 非 barrier 层）Tab 未做焦点作用域（需 window/宿主级
+  非 barrier trap，属 P2 基础设施）；Chart error 重试按钮不随 Chart.disabled；Table
+  disabled 时 hover 高亮未收口（P2）。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

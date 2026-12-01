@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 from ...core import Color, Event, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._empty_state import EMPTY_DESCRIPTION, create_empty_view, create_error_view, create_loading_view
 from .._metrics import chart_metrics
@@ -75,6 +76,29 @@ class Chart(Component):
     index_axis = reactive_attr(
         default=ChartIndexAxis.X, invalidates="repaint", enum=ChartIndexAxis
     )
+
+    # disabled 保留手写 property：重写以清理残留 hover / tooltip 状态（P1-B 闸门）。
+
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一公开禁用状态源）。
+
+        ``disabled`` 只禁交互（hover 命中 / tooltip / 点击回调），不覆盖语义色：
+        数据、坐标轴、图例、标题等静态内容照常按主题色绘制（AGENTS §6）。
+        """
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        normalized = bool(value)
+        if self._disabled == normalized:
+            return
+        self._disabled = normalized
+        if normalized and hasattr(self, "_hover_point"):
+            # 悬停期间被程序置为 disabled：立即收起 tooltip 并清掉高亮残留
+            self._clear_hover_state()
+            self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
 
     # data/datasets/colors/title 等保留手写 property：含数据集重建 / 默认配色 / 空值归一化逻辑
     @property
@@ -568,7 +592,29 @@ class Chart(Component):
 
     # ==================== 鼠标事件 ====================
 
+    def _clear_hover_state(self) -> bool:
+        """清理残留 hover 高亮与 tooltip，返回是否确有状态被清理。"""
+        had_hover = (
+            self._hover_point is not None
+            or self._hover_bar is not None
+            or self._hover_slice is not None
+            or self._tooltip_visible
+        )
+        self._hover_point = None
+        self._hover_bar = None
+        self._hover_slice = None
+        self._tooltip_visible = False
+        if self._chart_tooltip.open:
+            self._chart_tooltip.hide()
+        return had_hover
+
     def _on_mouse_move(self, event):
+        # disabled 只禁交互：不做 hover 命中 / 不显示 tooltip，光标保持 ARROW。
+        if self.disabled:
+            if self._clear_hover_state():
+                self.request_repaint()
+            self.set_cursor(CursorType.ARROW)
+            return
         # 状态激活时无 plot / 数据点：不参与 hover 命中与 tooltip
         if self._resolve_state_kind() is not None:
             if self._tooltip_visible:
@@ -610,6 +656,10 @@ class Chart(Component):
             self._chart_tooltip.hide()
 
     def _on_mouse_leave(self, event):
+        if self.disabled:
+            self._clear_hover_state()
+            self.set_cursor(CursorType.ARROW)
+            return
         if self._tooltip_visible:
             self._tooltip_visible = False
             self._hover_point = None
@@ -624,7 +674,11 @@ class Chart(Component):
         points: {(series_index, point_index): (px, py[, ...])}
         label_for_item(si, pi): 返回 tooltip 文本；None 表示该点无可用数据
         radius_for_item(value): 可选，按点返回命中半径（气泡图用），默认 12px
+
+        ``disabled`` 时不参与命中（返回 None，不产生 hover / tooltip 状态）。
         """
+        if self.disabled:
+            return None
         best = None
         best_dist = float("inf")
         for key, value in points.items():
@@ -676,6 +730,9 @@ class Chart(Component):
         return None
 
     def _hit_test_bar(self, local_x, local_y):
+        """命中柱体并更新 tooltip；``disabled`` 时不参与命中。"""
+        if self.disabled:
+            return None
         best = None
         for (si, gi), (bx, by, bw, bh) in self._cached_bars.items():
             if bx <= local_x <= bx + bw and by <= local_y <= by + bh:
@@ -702,6 +759,9 @@ class Chart(Component):
             self.request_repaint()
 
     def _hit_test_pie(self, mx, my):
+        """命中扇形并更新 tooltip；``disabled`` 时不参与命中。"""
+        if self.disabled:
+            return None
         plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
         cx = plot_x + plot_w / 2
         cy = plot_y + plot_h / 2

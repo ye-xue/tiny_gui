@@ -4,7 +4,7 @@ Drawer 抽屉面板组件
 """
 
 import math
-from typing import Callable, Optional, Tuple, Union
+from typing import Any, Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -20,6 +20,9 @@ from ..enums import DrawerPlacement
 from ..overlay.component import _AnimatedOverlayBase
 from ._shadow import paint_shadow_group, shadow_group_bounds
 
+#: 焦点归还目标哨兵：尚未记录打开前焦点 / 已归还
+_FOCUS_RETURN_UNSET: Any = object()
+
 
 class Drawer(FocusableMixin, _AnimatedOverlayBase):
     """
@@ -32,6 +35,9 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
     - 支持 size（default / large / 自定义像素）
     - 支持关闭按钮（closable）：命中 ≥24×24、可聚焦（FocusManager 注册 + 统一
       焦点环）、Enter / Space 关闭（F-FB-05）
+    - ESC 关闭（keyboard，默认开启）：走统一关闭请求 on_close，受控场景由
+      调用方在回调中更新 open 信号（F-FB-06）
+    - 打开时焦点进入抽屉、关闭动画收尾后归还打开前焦点（F-INFRA-03）
     - 点击遮罩关闭
     - 滑入/滑出过渡动画（无动画环境时直接跳变）
 
@@ -64,6 +70,8 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
     title = reactive_attr(default="", invalidates="repaint")
     mask = reactive_attr(default=True, invalidates=None)
     mask_closable = reactive_attr(default=True, invalidates=None)
+    #: 是否支持 ESC 键关闭（默认开启，对齐 antd Drawer keyboard）
+    keyboard = reactive_attr(default=True, invalidates=None)
 
     _size: Union[str, float]
     _closable: bool
@@ -206,6 +214,7 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         on_close: Optional[Callable] = None,
         after_open_change: Optional[Callable[[bool], None]] = None,
         open: bool = False,
+        keyboard: bool = True,
         **kwargs,
     ):
         """
@@ -219,9 +228,11 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
             closable: 是否显示右上角关闭按钮
             extra: 头部右上角附加内容
             footer: 底部页脚内容
-            on_close: 用户遮罩 / 关闭按钮关闭请求回调（接收 Event；prevent_default 可阻止关闭）
+            on_close: 用户遮罩 / 关闭按钮 / ESC 关闭请求回调（接收 Event；
+                prevent_default 可阻止关闭）
             after_open_change: 开合动画完成回调，接收 open 布尔值
             open: 初始是否显示
+            keyboard: 是否支持 ESC 键关闭
         """
         super().__init__(**kwargs)
 
@@ -232,6 +243,10 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         self._extra = None
         self._footer = None
         self._close_hovered = False
+        # 内联模式（default_layer=None）焦点归还目标：打开前焦点组件
+        self._focus_return_target: Any = _FOCUS_RETURN_UNSET
+        # 无焦点子组件时是否已把焦点落到抽屉自身（避免反复抢回用户清空的焦点）
+        self._focus_self_taken = False
 
         # 滑入/滑出动画（_anim_ctrl / _anim_tween）由 _AnimatedOverlayBase 创建
 
@@ -246,6 +261,7 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         self.mask_closable = mask_closable
         self.size = size
         self.closable = closable
+        self.keyboard = keyboard
 
         if self._child:
             self._child.parent = self
@@ -269,6 +285,14 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         super().on_mount()
         self._sync_close_focus_registration()
 
+    def on_unmount(self):
+        # 销毁前校正焦点陷阱：直接 dispose 打开中的 Drawer（宿主条目）时归还焦点；
+        # 内联模式随组件卸载由 FocusManager 自动清空，不在此接管焦点。
+        host = self._overlay_host()
+        if host is not None and host.is_overlay_component(self):
+            host.sync_focus_trap()
+        super().on_unmount()
+
     def _sync_close_focus_registration(self) -> None:
         """按关闭件存在性同步 FocusManager 注册（closable=False 不占 Tab 焦点停靠点）。"""
         if not getattr(self, "_is_mounted", False):
@@ -278,13 +302,94 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         else:
             self._unregister_focus()
 
+    def _on_show(self):
+        super()._on_show()
+        # 打开即把焦点移入抽屉（F-FB-06 / F-INFRA-03）
+        self._sync_overlay_focus_trap()
+        self._focus_self_when_no_target()
+
     def _on_hide(self):
         self._close_hovered = False
         super()._on_hide()
 
     def _on_animation_settled(self, is_open: bool):
+        if not is_open:
+            self._focus_self_taken = False
+            # 滑出动画收尾后归还焦点（退出期间 barrier 已解除，原组件重新可聚焦）
+            self._sync_overlay_focus_trap()
         if self._after_open_change is not None:
             self._after_open_change(is_open)
+
+    # ==================== 焦点协议（F-FB-06 / F-INFRA-03） ====================
+
+    def _overlay_host(self):
+        """最近的浮层宿主（沿宿主父链；内联模式下返回根宿主，仅用于判定归属）。"""
+        from ..overlay.host import OverlayHost
+
+        node = getattr(self, "parent", None)
+        while node is not None:
+            if isinstance(node, OverlayHost):
+                return node
+            node = getattr(node, "parent", None)
+        return None
+
+    def _focus_manager(self):
+        window = self.get_root_window()
+        return getattr(window, "focus_manager", None) if window is not None else None
+
+    def _sync_overlay_focus_trap(self) -> None:
+        """打开/关闭时同步焦点协议。
+
+        - 作为宿主浮层条目（如 ``window.drawer`` 服务采用到 modal 层）：进入与
+          归还由 :meth:`OverlayHost.sync_focus_trap` 统一管理；
+        - 内联模式（``default_layer=None``，声明式默认）：抽屉自行记录打开前
+          焦点并接管/归还（抽屉自身即可聚焦的关闭件）。
+        """
+        host = self._overlay_host()
+        if host is not None and host.is_overlay_component(self):
+            host.sync_focus_trap()
+            return
+        self._sync_inline_focus()
+
+    def _sync_inline_focus(self) -> None:
+        """内联模式焦点接管 / 归还（抽屉自身即焦点目标）。"""
+        manager = self._focus_manager()
+        if manager is None:
+            return
+        if self.visible:
+            if self._focus_return_target is _FOCUS_RETURN_UNSET:
+                self._focus_return_target = manager.get_focused()
+            manager.request_focus(self)
+            return
+        if self._focus_return_target is _FOCUS_RETURN_UNSET:
+            return
+        target = self._focus_return_target
+        self._focus_return_target = _FOCUS_RETURN_UNSET
+        if target is not None and getattr(target, "_is_mounted", False):
+            manager.request_focus(target)
+            if manager.get_focused() is target:
+                return
+        # 打开前无焦点 / 原组件已卸载：关闭后清空焦点
+        manager.request_focus(None)
+
+    def _sync_mount_focus(self) -> None:
+        """内联模式下构造期 ``open=True``：首次布局（子组件已挂载）补齐焦点进入。"""
+        if not self.visible or self._focus_return_target is not _FOCUS_RETURN_UNSET:
+            return
+        host = self._overlay_host()
+        if host is not None and host.is_overlay_component(self):
+            return
+        self._sync_inline_focus()
+
+    def _focus_self_when_no_target(self) -> None:
+        """抽屉内无可聚焦子组件时，焦点落在抽屉自身（ESC / 键盘仍可用）。"""
+        if not getattr(self, "_visible", False) or self._focus_self_taken:
+            return
+        manager = self._focus_manager()
+        if manager is None or manager.get_focused() is not None:
+            return
+        self._focus_self_taken = True
+        manager.request_focus(self)
 
     @property
     def on_close(self) -> Optional[Callable]:
@@ -407,11 +512,22 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         self.set_cursor(CursorType.ARROW)
 
     def _handle_key_down(self, event):
-        """关闭件聚焦时 Enter / Space 关闭（复用 _request_close；禁用不响应）。"""
-        if not self.visible or self.disabled or not self._closable:
+        """键盘：ESC 关闭（``keyboard=True``）；关闭件聚焦时 Enter / Space 关闭。"""
+        if not self.visible or self.disabled:
             return
         key = getattr(event, "key", None)
-        if key is None or event.target is not self or not self.is_focused():
+        if key is None:
+            return
+        if key.key_name == "Escape":
+            # ESC 走统一关闭请求：触发 on_close（受控场景在回调中更新 open 信号，
+            # 非受控场景未 prevent_default 时自动隐藏），与关闭件 / 遮罩同一语义。
+            if not self.keyboard:
+                return
+            self._request_close(event)
+            event.stop_propagation()
+            return
+        # 关闭件聚焦时 Enter / Space 关闭
+        if not self._closable or event.target is not self or not self.is_focused():
             return
         if key.key_name in ("Enter", "Space"):
             self._request_close(event)
@@ -431,6 +547,8 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         self.height = constraints.max_height if constraints.max_height != float("inf") else 600
 
         if self.visible:
+            self._sync_mount_focus()
+            self._focus_self_when_no_target()
             metrics = drawer_metrics()
             padding_h = float(metrics["padding_h"])
             padding_v = float(metrics["padding_v"])

@@ -34,6 +34,7 @@ from ..motion import MotionValue, lerp_color
 from ..overlay.anchored_panel import AnchoredPanel
 from ..overlay.placement import OverlaySide
 from ._trigger import ThemeListenerMixin, build_trigger
+from .input import paint_validation_badge, validation_color
 
 if TYPE_CHECKING:
     from ..feedback.tooltip import Tooltip
@@ -1023,6 +1024,9 @@ class Select(ThemeListenerMixin):
     _trigger_text: Optional[Text]
     _trigger_arrow: Optional[Icon]
     _trigger_arrow_view: Optional[_RotatingArrow]
+    # 校验态双通道（F-SEL-06）：触发器内图标槽位（status 激活时占宽，绘制由 Select 负责）
+    _status_slot: Optional[SizedBox]
+    _status_gap: Optional[SizedBox]
     _dropdown: Optional[Container]
     _option_tooltip: Optional["Tooltip"]
     _hovered_index: int
@@ -1137,12 +1141,13 @@ class Select(ThemeListenerMixin):
 
     @property
     def status(self) -> Optional[ValidateStatus]:
-        """校验反馈状态（``error`` / ``warning`` 改变触发器边框色）。"""
+        """校验反馈状态（``error`` / ``warning`` 同时改变触发器边框色并绘制校验图标；None / ``""`` 表示未设置）。"""
         return self._status
 
     @status.setter
     def status(self, value: Optional[Union[ValidateStatus, str]]):
-        converted = self.convert_enum(value, ValidateStatus) if value is not None else None
+        # 空串按「未设置」处理（表单 / 数据绑定常以空值表示无校验态）
+        converted = self.convert_enum(value, ValidateStatus) if value else None
         if self._status == converted:
             return
         self._status = converted
@@ -1375,7 +1380,7 @@ class Select(ThemeListenerMixin):
             option_render: 自定义选项渲染 ``fn(option, selected) -> Component``（AntD optionRender）
             open: 受控开关（None 非受控）
             on_open_change: 受控模式下开合请求回调
-            status: 校验反馈状态（error / warning 改变触发器边框色）
+            status: 校验反馈状态（error / warning 同时改变触发器边框色并绘制校验图标）
             empty: 无选项时的空态视图（None 使用默认「暂无数据」空态）
             show_empty: 无选项时是否显示空态视图（默认 True）
         """
@@ -1392,6 +1397,8 @@ class Select(ThemeListenerMixin):
         self._option_tooltip = None
         self._trigger_arrow: Optional[Icon] = None
         self._trigger_arrow_view: Optional[_RotatingArrow] = None
+        self._status_slot: Optional[SizedBox] = None
+        self._status_gap: Optional[SizedBox] = None
         self._trigger_text = None
         self._options = []
         # 各 setter 有相等性/引用守卫（守卫会先读字段）
@@ -1449,7 +1456,8 @@ class Select(ThemeListenerMixin):
         self.empty = empty
         self.show_empty = show_empty
         self.open = cast(Any, open)
-        self.status = self.convert_enum(status, ValidateStatus) if status is not None else None
+        # 空串按「未设置」处理（表单 / 数据绑定常以空值表示无校验态）
+        self.status = self.convert_enum(status, ValidateStatus) if status else None
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -1637,14 +1645,19 @@ class Select(ThemeListenerMixin):
             self.request_repaint()
 
     def _trigger_colors(self):
-        """触发器 (背景色, 边框色)：禁用 / 校验状态 / 焦点·悬停·展开 / 常规。"""
+        """触发器 (背景色, 边框色)：禁用 / 校验状态 / 焦点·悬停·展开 / 常规。
+
+        校验态优先于 disabled：``disabled`` 只禁交互、不覆盖语义色（AGENTS §6 /
+        审计 F-SEL-06），禁用背景仍走禁用色以保留「不可交互」的可辨识性。
+        """
         t = theme_manager.current_theme
-        if not self.enabled:
-            return t.fill_quaternary, t.border_disabled
+        disabled_bg = t.fill_quaternary
         if self._status == ValidateStatus.ERROR:
-            return t.bg_container, t.error
+            return (t.bg_container if self.enabled else disabled_bg), t.error
         if self._status == ValidateStatus.WARNING:
-            return t.bg_container, t.warning
+            return (t.bg_container if self.enabled else disabled_bg), t.warning
+        if not self.enabled:
+            return disabled_bg, t.border_disabled
         # 焦点与悬停 / 展开同用主色边框（antd focus-visible：1px primary 边框；
         # 焦点环本身由 render 绘制外扩光晕，不覆盖此边框语义）
         active = self._is_focused() or self._hovered or self._dropdown_open
@@ -1684,6 +1697,13 @@ class Select(ThemeListenerMixin):
 
         end_children: List[Component] = []
         trigger_metrics = select_metrics(self.size)
+        # 校验态图标槽位（F-SEL-06）：紧贴内容右侧、位于 clear/箭头之前；未激活时宽度 0，
+        # 保持既有触发器布局不变；图标本身由 Select 在 render 期绘制（不新增外部尺寸）。
+        self._status_slot = SizedBox(width=0)
+        self._status_gap = SizedBox(width=0)
+        self._sync_status_slots(trigger_metrics)
+        end_children.append(self._status_slot)
+        end_children.append(self._status_gap)
         if self._allow_clear:
             # 预留 clear 图标槽位（绘制与命中在 Select 层，触发器结构保持稳定）
             end_children.append(SizedBox(width=trigger_metrics["clear_slot"]))
@@ -1730,7 +1750,61 @@ class Select(ThemeListenerMixin):
             self._trigger_arrow.color = t.text_quaternary
         self._trigger.preferred_height = self.effective_height
         self._trigger.bg_color, self._trigger.border_color = self._trigger_colors()
+        self._sync_status_slots()
         self.request_layout()
+
+    def _sync_status_slots(self, metrics: Optional[Dict[str, int]] = None) -> None:
+        """同步校验图标槽位宽度（error / warning 激活时占宽，其余状态为 0）。
+
+        槽位只占用触发器内部既有空间（Expanded 内容区让位），Select / 触发器
+        外部布局尺寸不变；图标绘制由 :meth:`_draw_validation_icon` 负责。
+        """
+        if metrics is None:
+            metrics = select_metrics(self.size)
+        active = validation_color(self._status) is not None
+        if self._status_slot is not None:
+            self._status_slot.preferred_width = float(metrics["clear_icon_size"]) if active else 0.0
+        if self._status_gap is not None:
+            self._status_gap.preferred_width = float(metrics["icon_gap"]) if active else 0.0
+
+    def _status_icon_rect(self) -> Optional[Tuple[float, float, float]]:
+        """校验图标局部矩形 (x, y, size)；无校验态时返回 None。
+
+        x 以触发器内布局好的图标槽位为准（§18：坐标在 layout 阶段完成）；
+        未布局时回退到与尾槽位一致的几何公式。
+        """
+        if validation_color(self._status) is None:
+            return None
+        metrics = select_metrics(self.size)
+        size = float(metrics["clear_icon_size"])
+        x: Optional[float] = None
+        if self._status_slot is not None and float(self._status_slot.width) > 0.0:
+            trigger_x = float(self._trigger.offset_x) if self._trigger is not None else 0.0
+            x = trigger_x + float(self._status_slot.offset_x)
+        if x is None:
+            # 12 = 箭头图标尺寸（与 _clear_icon_rect 的固定几何一致）
+            x = self.width - float(metrics["padding_x"]) - 12.0 - float(metrics["icon_gap"]) - size
+        y = (self.effective_height - size) / 2.0
+        return (x, y, size)
+
+    def _draw_validation_icon(self, context: IGraphicsContext) -> None:
+        """绘制校验态图标（颜色 + 形状双通道，审计 F-SEL-06）。
+
+        展开 / 收起只改变箭头旋转与焦点态，不影响校验图标与边框语义色。
+        """
+        color = validation_color(self._status)
+        rect = self._status_icon_rect()
+        if color is None or rect is None:
+            return
+        x, y, size = rect
+        paint_validation_badge(
+            context,
+            x,
+            y,
+            size,
+            color,
+            warning=self._status == ValidateStatus.WARNING,
+        )
 
     # ==================== 焦点（FocusManager / focus-visible） ====================
 
@@ -2178,6 +2252,7 @@ class Select(ThemeListenerMixin):
             # _trigger 已通过 set_bounds_internal(0,0,...) 定位
             self._trigger.paint(context)
         self._draw_clear_icon(context)
+        self._draw_validation_icon(context)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：焦点环在布局矩形外绘制，保守外扩（视觉外扩不扩大命中，AGENTS §18）。"""

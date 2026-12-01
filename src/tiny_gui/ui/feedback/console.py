@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import console_colors
 from .._focus_ring import FocusableMixin, focus_ring_bounds
@@ -511,6 +512,31 @@ class Console(FocusableMixin, Component):
         if self.scrollbar:
             self.scrollbar.mode = self._scrollbar_mode
 
+    # ── 交互状态（disabled 只禁交互，不覆盖日志语义色）──
+
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一公开禁用状态源；重写以清理选择 / 拖动 / 光标残留）。
+
+        ``disabled`` 只禁交互（文本选择 / 复制 / 右键菜单），不覆盖语义色：
+        日志内容与级别色（success / warning / danger 等）照常绘制（AGENTS §6）。
+        """
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        normalized = bool(value)
+        if self._disabled == normalized:
+            return
+        self._disabled = normalized
+        if normalized:
+            # 选择 / 拖动期间被程序置为 disabled：清掉选区并释放残留鼠标捕获
+            if hasattr(self, "selection_start"):
+                self._selection_clear()
+                self._release_mouse_capture()
+            self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
+
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
@@ -770,6 +796,12 @@ class Console(FocusableMixin, Component):
             return False
         return self.hit_test(event.mouse.x, event.mouse.y)
 
+    def _release_mouse_capture(self) -> None:
+        """释放本组件持有的逻辑鼠标捕获（拖动取消 / 禁用清理共用）。"""
+        window = self.get_root_window()
+        if window is not None and window.focus_manager.get_mouse_capture() is self:
+            window.focus_manager.release_mouse_capture(self)
+
     def _get_flat_text(self) -> str:
         return "\n".join(line.display_text for line in self._lines)
 
@@ -817,6 +849,10 @@ class Console(FocusableMixin, Component):
         return flat_base + len(text)
 
     def _on_mouse_down(self, event):
+        if self.disabled:
+            # disabled 只禁交互：不开始选择 / 不抢焦点 / 不阻止事件冒泡
+            self._release_mouse_capture()
+            return
         if not self.selectable:
             return
         if not self._hit_test_event(event):
@@ -846,7 +882,7 @@ class Console(FocusableMixin, Component):
 
     def _on_context_menu(self, event):
         """右键菜单：复制 / 全选（保持当前选区，不抢焦点）。"""
-        if not self.selectable or not self._hit_test_event(event):
+        if self.disabled or not self.selectable or not self._hit_test_event(event):
             return
         show_text_context_menu(
             self,
@@ -861,6 +897,12 @@ class Console(FocusableMixin, Component):
         event.stop_propagation()
 
     def _on_mouse_move(self, event):
+        if self.disabled:
+            # 禁用时回到箭头光标（不显示手型 / I 型），并终止残留拖动
+            if self._is_dragging:
+                self._is_dragging = False
+            self.set_cursor(CursorType.ARROW)
+            return
         if not self._is_dragging or not self.selectable:
             return
         if not hasattr(event, "mouse") or not event.mouse:
@@ -872,6 +914,10 @@ class Console(FocusableMixin, Component):
             self.request_repaint()
 
     def _on_mouse_up(self, event):
+        if self.disabled:
+            self._is_dragging = False
+            self._release_mouse_capture()
+            return
         if self._is_dragging:
             self._is_dragging = False
             window = self.get_root_window()
@@ -879,7 +925,7 @@ class Console(FocusableMixin, Component):
                 window.focus_manager.release_mouse_capture(self)
 
     def _on_double_click(self, event):
-        if not self.selectable or not self._hit_test_event(event):
+        if self.disabled or not self.selectable or not self._hit_test_event(event):
             return
         self._auto_scroll = False
         self._user_scrolled = True
@@ -898,7 +944,7 @@ class Console(FocusableMixin, Component):
         event.stop_propagation()
 
     def _on_triple_click(self, event):
-        if not self.selectable or not self._hit_test_event(event):
+        if self.disabled or not self.selectable or not self._hit_test_event(event):
             return
         self._auto_scroll = False
         self._user_scrolled = True
@@ -917,7 +963,7 @@ class Console(FocusableMixin, Component):
         event.stop_propagation()
 
     def _on_key_down(self, event):
-        if not self.selectable:
+        if self.disabled or not self.selectable:
             return
         if not hasattr(event, "key") or not event.key:
             return
@@ -940,7 +986,7 @@ class Console(FocusableMixin, Component):
         self._is_dragging = False
 
     def _copy_to_clipboard(self):
-        if not self.has_selection():
+        if self.disabled or not self.has_selection():
             return
         flat_text = self._get_flat_text()
         start = min(self.selection_start, self.selection_end)
@@ -953,6 +999,8 @@ class Console(FocusableMixin, Component):
 
     def _select_all(self):
         """全选控制台文本。"""
+        if self.disabled:
+            return
         text_len = len(self._get_flat_text())
         if text_len > 0:
             self.selection_start = 0
@@ -1324,7 +1372,7 @@ class Console(FocusableMixin, Component):
         if not self._layout_lines:
             self._build_layout_lines()
 
-        if self.has_selection() and self.selectable:
+        if self.has_selection() and self.selectable and not self.disabled:
             self._render_selection(context)
 
         default_color = self._code_foreground()

@@ -254,6 +254,9 @@ class TestFocusOrdering:
 
         # 最靠上的 trap 条目是 modal：范围 = modal 条目及其上方条目
         assert _focus_names(win) == ["modal", "above"]
+        # P1-B：barrier 打开后焦点已自动进入浮层（F-FB-07），遍历顺序断言前
+        # 先显式清空，保持原断言强度（trap 顶层 modal→above 环绕）
+        win.focus_manager.clear_focus()
         win.focus_manager.focus_next()
         assert win.focus_manager.get_focused() is modal_focus
         win.focus_manager.focus_next()

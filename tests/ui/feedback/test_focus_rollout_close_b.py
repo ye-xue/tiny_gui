@@ -81,6 +81,9 @@ def test_modal_tab_reaches_close_focus(headless_runner):
     """Tab 键盘可达：焦点顺序先到关闭件（modal 内首个可聚焦件）。"""
     _runner, window, modal = _mount_modal(headless_runner)
 
+    # P1-B：打开后焦点已自动进入 modal（F-FB-07），遍历前显式清空以验证
+    # 「从无焦点开始 Tab 先到关闭件」的原有契约
+    window.focus_manager.clear_focus()
     assert window.focus_manager.focus_next() is modal._close_button
 
 
@@ -104,6 +107,13 @@ def test_modal_close_focus_ring_only_when_focused(headless_runner):
     close_button = modal._close_button
     assert close_button is not None
 
+    # P1-B：打开即把焦点移入 modal，关闭件（首个可聚焦件）已聚焦并绘制环
+    assert window.focus_manager.get_focused() is close_button
+    ctx = runner.pump_frame()
+    assert len(_ring_rects(ctx)) == 1
+
+    # 失焦后不再绘制焦点环（环只在聚焦时出现）
+    window.focus_manager.clear_focus()
     ctx = runner.pump_frame()
     assert _ring_rects(ctx) == []
 
@@ -243,6 +253,13 @@ def test_drawer_closable_toggle_syncs_focus_registration(headless_runner):
 def test_drawer_close_focus_ring_only_when_focused(headless_runner):
     runner, window, drawer = _mount_drawer(headless_runner)
 
+    # P1-B：打开即把焦点移入抽屉（抽屉自身即可聚焦的关闭件），绘制焦点环
+    assert window.focus_manager.get_focused() is drawer
+    ctx = runner.pump_frame()
+    assert len(_ring_rects(ctx)) == 1
+
+    # 失焦后不再绘制焦点环
+    window.focus_manager.clear_focus()
     ctx = runner.pump_frame()
     assert _ring_rects(ctx) == []
 

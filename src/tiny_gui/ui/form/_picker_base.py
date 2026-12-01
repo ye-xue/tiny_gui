@@ -269,9 +269,16 @@ class _BasePicker(ThemeListenerMixin):
     _clear_hovered: bool
     _need_confirm: bool
     _show_now: bool
+    # 面板键盘游标（时间列索引；日期网格游标在 DatePicker 的 _KeyboardCalendar 内）
+    _kbd_time_column: int
 
     # 清空按钮尺寸（与触发器后缀图标同档）
     _CLEAR_SIZE = 12
+
+    #: 面板打开时由本组件在捕获阶段接管的方向键（移动面板键盘焦点）
+    _PANEL_NAV_KEYS = frozenset({"ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"})
+    #: 面板打开时由本组件在捕获阶段接管的激活键（选中当前键盘焦点并关闭）
+    _PANEL_ACTIVATE_KEYS = frozenset({"Enter", "Return"})
 
     @property
     def need_confirm(self) -> bool:
@@ -509,6 +516,8 @@ class _BasePicker(ThemeListenerMixin):
         self._on_change = None
         # status setter 有相等性守卫（守卫会先读字段）
         self._status = None
+        # 面板键盘游标：方向键在面板内移动的列索引（日期网格游标在子类面板内）
+        self._kbd_time_column = 0
 
         # property 参数走 setter
         self._build_trigger()
@@ -524,6 +533,9 @@ class _BasePicker(ThemeListenerMixin):
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
+        # 面板键盘导航：捕获阶段先于触发器 Input 的目标处理器，Enter 才能“选中并关闭”
+        # 而不是触发键入提交（非键入态）；捕获沿 logical_parent，触发器是 Picker 子组件。
+        self.on(EventType.KEY_DOWN, self._handle_panel_key_capture, capture=True)
         self.on(EventType.MOUSE_ENTER, self._handle_picker_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_picker_mouse_leave)
         self.on(EventType.MOUSE_MOVE, self._handle_picker_mouse_move)
@@ -796,6 +808,8 @@ class _BasePicker(ThemeListenerMixin):
         self._panel_visible = True
         overlay = self._ensure_overlay()
         self._rebuild_panel()
+        # 面板已构建：把键盘游标收敛到新面板（日期网格 / 时间列）
+        self._reset_panel_keyboard()
         overlay.open_panel()
         self._sync_clear_button()
         root = self.get_root_window()
@@ -989,6 +1003,9 @@ class _BasePicker(ThemeListenerMixin):
                 self._hide_panel()
                 acted = True
             if acted:
+                # ESC 关闭面板后焦点回到触发器（面板导航不移动真实焦点，
+                # 但外点 / 其它路径可能已清空焦点，这里显式兜底）
+                self._restore_trigger_focus()
                 event.stop_propagation()
             return
         # 编辑态下 Enter / Space 由 Input 处理（提交 / 输入空格），不再切换面板
@@ -997,6 +1014,98 @@ class _BasePicker(ThemeListenerMixin):
         if key in ("Enter", "Return", " ") and not self._panel_visible:
             self._show_panel()
             event.stop_propagation()
+
+    # ==================== 面板键盘导航 ====================
+
+    def _reset_panel_keyboard(self) -> None:
+        """面板打开 / 重建后复位键盘游标（子类可覆盖以同步面板焦点格）。"""
+        self._kbd_time_column = 0
+
+    def _handle_panel_key_capture(self, event):
+        """面板打开时在捕获阶段接管方向键 / Enter（真实焦点仍留在触发器 Input）。
+
+        用捕获阶段的原因：Enter 会先到达触发器 Input 的“提交键入”目标处理器，
+        面板打开且非键入态时必须让面板导航优先（Enter = 选中并关闭）；键入态
+        （``_edit_dirty``）保留既有提交语义，方向键也交回输入框移动光标。
+        """
+        if not self._panel_visible or self._disabled or self._edit_dirty:
+            return
+        key_data = getattr(event, "key", None)
+        if key_data is None:
+            return
+        key = key_data.key_name
+        if key in self._PANEL_NAV_KEYS:
+            if self._panel_keyboard_navigate(key):
+                event.stop_propagation()
+            return
+        if key in self._PANEL_ACTIVATE_KEYS:
+            if self._panel_keyboard_activate():
+                event.stop_propagation()
+
+    def _panel_keyboard_navigate(self, key: str) -> bool:
+        """方向键移动面板键盘焦点；返回是否消费（默认实现 = 时间列面板）。"""
+        return self._navigate_time_columns(key)
+
+    def _panel_keyboard_activate(self) -> bool:
+        """Enter 激活面板当前键盘焦点；返回是否消费（默认实现 = 时间列确认并关闭）。"""
+        return self._activate_time_columns()
+
+    def _restore_trigger_focus(self) -> None:
+        """把键盘焦点归还给触发器 Input（面板关闭 / ESC 路径）。"""
+        input_field = self._trigger_input
+        if input_field is None:
+            return
+        root = self.get_root_window()
+        focus_manager = getattr(root, "focus_manager", None) if root is not None else None
+        if focus_manager is not None:
+            focus_manager.request_focus(input_field)
+
+    # ---- 时间列面板（TimePicker / DatePicker show_time 共用）----
+
+    def _panel_time_columns(self) -> Sequence[object]:
+        """当前时间面板的列（面板未打开 / 非时间面板时为空）。"""
+        panel = getattr(self, "_time_panel", None)
+        columns = getattr(panel, "columns", None) if panel is not None else None
+        return tuple(columns or ())
+
+    def _navigate_time_columns(self, key: str) -> bool:
+        """↑↓ 切换当前列取值（与点击行同源），←→ 切换列焦点。"""
+        columns = self._panel_time_columns()
+        if not columns:
+            return False
+        count = len(columns)
+        column_index = max(0, min(count - 1, int(self._kbd_time_column)))
+        if key in ("ArrowLeft", "ArrowRight"):
+            step = -1 if key == "ArrowLeft" else 1
+            self._kbd_time_column = (column_index + step) % count
+            return True
+        column = columns[column_index]
+        values = list(getattr(column, "_values", ()) or ())
+        if not values:
+            return True
+        selected = getattr(column, "_selected", values[0])
+        try:
+            value_index = values.index(selected)
+        except ValueError:
+            value_index = 0
+        target_index = max(0, min(len(values) - 1, value_index + (1 if key == "ArrowDown" else -1)))
+        if target_index == value_index:
+            return True
+        pick = getattr(column, "_pick", None)
+        if pick is None:
+            return False
+        # 复用列点击路径（写 TimePanel.value + 触发既有 on_change）
+        pick(values[target_index])
+        self.request_repaint()
+        return True
+
+    def _activate_time_columns(self) -> bool:
+        """Enter：提交当前时间草稿并关闭面板（等价 footer“确定”/点选即关闭）。"""
+        if not self._panel_time_columns():
+            return False
+        self._confirm_panel()
+        self._hide_panel()
+        return True
 
     def _handle_focus_out(self, event):
         if self._panel_visible:

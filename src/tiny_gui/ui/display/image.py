@@ -440,6 +440,33 @@ class PreviewGroup(Component):
             self._root.paint(context)
 
 
+def _is_in_subtree(component: Optional[Component], root: Component) -> bool:
+    """组件是否在 ``root`` 的宿主父链子树内（含 root 自身）。"""
+    node = component
+    while node is not None:
+        if node is root:
+            return True
+        node = getattr(node, "parent", None)
+    return False
+
+
+def _restore_preview_focus(window, target: Optional[Component]) -> None:
+    """关闭预览后归还焦点（对齐 Modal afterClose：目标不可用则清空）。"""
+    manager = getattr(window, "focus_manager", None)
+    if manager is None:
+        return
+    if (
+        target is not None
+        and getattr(target, "_is_mounted", False)
+        and getattr(target, "enabled", True)
+        and getattr(target, "visible", True)
+    ):
+        manager.request_focus(target)
+        if manager.get_focused() is target:
+            return
+    manager.clear_focus()
+
+
 def _show_image_preview(
     window, sources: List[Union[str, bytes]], start_index: int = 0, owner=None
 ) -> None:
@@ -447,12 +474,22 @@ def _show_image_preview(
 
     走 ``window.show_overlay`` 而非直接取 ``window.modal_mask`` 服务：
     预览浮层绑定 ``owner``，图片组件卸载时级联销毁，不再残留。
+
+    焦点协议（对齐 Modal）：预览采用到 ``modal`` 层（barrier + focus_trap），
+    打开时焦点进入浮层内首个可聚焦控制件；控制件均为 ``Button``（Enter / Space
+    等价点击）。预览同时记录打开前焦点，关闭（关闭按钮 / ESC）时归还，避免
+    焦点停留在被遮挡内容或空态上。
     """
     if window is None or not sources:
         return
     from ..feedback.modal import ModalMask
     from .button import Button
     from .text import Text
+
+    manager = getattr(window, "focus_manager", None)
+    # 打开前焦点：关闭时归还（宿主焦点陷阱在遮罩显示时可能已清掉焦点，
+    # 预览自行记录一份，保证「打开 → 关闭」后键盘焦点回到原处）
+    focus_before = manager.get_focused() if manager is not None else None
 
     max_width = max(200.0, float(window.width) * 0.75)
     max_height = max(150.0, float(window.height) * 0.75)
@@ -471,14 +508,18 @@ def _show_image_preview(
         prev_btn.disabled = state["index"] == 0
         next_btn.disabled = state["index"] == len(sources) - 1
 
+    handle_holder: dict = {}
+
+    def close_preview(_event=None):
+        """关闭预览：句柄 release + 归还打开前焦点（对齐 Modal afterClose 协议）。"""
+        handle = handle_holder.get("handle")
+        if handle is not None:
+            handle.close()
+        _restore_preview_focus(window, focus_before)
+
     prev_btn = Button(text="‹", variant="text", on_click=lambda e: apply(state["index"] - 1))
     next_btn = Button(text="›", variant="text", on_click=lambda e: apply(state["index"] + 1))
-    handle_holder: dict = {}
-    close_btn = Button(
-        text="✕",
-        variant="text",
-        on_click=lambda e: handle_holder["handle"].close() if handle_holder.get("handle") else None,
-    )
+    close_btn = Button(text="✕", variant="text", on_click=close_preview)
     viewer = Column(
         children=[
             Row(
@@ -503,12 +544,42 @@ def _show_image_preview(
         prev_btn.disabled = state["index"] == 0
         next_btn.disabled = state["index"] == len(sources) - 1
 
-    mask = ModalMask(child=viewer, mask_closable=True, mask_opacity=0.85)
+    mask = ModalMask(
+        child=viewer,
+        mask_closable=True,
+        mask_opacity=0.85,
+        on_mask_click=close_preview,
+    )
+
+    def _on_preview_key(event):
+        """预览键盘补充：ESC 关闭、←/→ 切换（多图）；Enter/Space 由 Button 处理。"""
+        key = getattr(getattr(event, "key", None), "key_name", "").lower()
+        if key == "escape":
+            close_preview()
+            event.stop_propagation()
+        elif key == "arrowleft" and len(sources) > 1:
+            apply(state["index"] - 1)
+            event.stop_propagation()
+        elif key == "arrowright" and len(sources) > 1:
+            apply(state["index"] + 1)
+            event.stop_propagation()
+
+    mask.on(EventType.KEY_DOWN, _on_preview_key)
+    # 遮罩点击关闭走 ModalMask 自己的 MOUSE_DOWN 回调（→ 句柄 release），而不是
+    # 宿主的 dismiss_on_outside_click：后者调用组件级 hide()，不经过宿主焦点陷阱的
+    # 归还路径，会把焦点丢在关闭后的空态。
     handle = window.show_overlay(
         mask,
         layer="modal",
         barrier=True,
-        dismiss_on_outside_click=True,
         owner=owner,
     )
     handle_holder["handle"] = handle
+
+    # 焦点进入兜底：宿主 focus_trap 已把焦点移入浮层内；子树挂载延迟（pending enter）
+    # 时这里主动落到首个控制件，避免键盘焦点停留在被遮挡的内容上。
+    if manager is not None:
+        focused = manager.get_focused()
+        if focused is None or not _is_in_subtree(focused, mask):
+            first_control = prev_btn if len(sources) > 1 else close_btn
+            manager.request_focus(first_control)

@@ -70,6 +70,33 @@ class Scrollbar(Component):
     # orientation 保留手写 property：setter 需拒绝 BOTH（Scrollbar 只有单轴）
     _orientation: ScrollDirection
 
+    # disabled 保留手写 property：setter 需清理拖拽 / 悬停残留（P1-B 交互闸门）。
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一公开禁用状态源）。
+
+        ``disabled`` 只禁交互（拖动 / 轨道点击滚动 / 滚轮转发），不覆盖语义色：
+        轨道与滑块照常按主题 token 绘制（AGENTS §6）。
+        """
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        normalized = bool(value)
+        if self._disabled == normalized:
+            return
+        self._disabled = normalized
+        if normalized:
+            # 拖拽期间被程序置为 disabled：终止拖动并释放残留鼠标捕获
+            if getattr(self, "is_dragging", False):
+                self.is_dragging = False
+                window = self.get_root_window()
+                if window is not None:
+                    window.focus_manager.release_mouse_capture(self)
+            self.hovered = False
+            self.track_hovered = False
+        self.request_repaint()
+
     def __init__(
         self,
         orientation: Union[ScrollDirection, str] = ScrollDirection.VERTICAL,
@@ -79,6 +106,7 @@ class Scrollbar(Component):
         viewport_size: int = 0,
         content_size: int = 0,
         on_scroll: Optional[Callable[[int], None]] = None,
+        disabled: bool = False,
         key=None,
     ):
         """初始化 Scrollbar
@@ -91,9 +119,11 @@ class Scrollbar(Component):
             viewport_size: 视口尺寸
             content_size: 内容总尺寸
             on_scroll: 滚动回调函数，接收新的滚动偏移量
+            disabled: 是否禁用交互（拖动 / 轨道点击 / 滚轮转发；视觉仍绘制）
             key: 组件的可选标识 key
         """
-        super().__init__(key=key)
+        # disabled setter 需清理未初始化的拖拽 / 悬停状态（getattr 守卫），走 base kwargs
+        super().__init__(key=key, disabled=disabled)
 
         # orientation setter 读取 _orientation，super 后、setter 前初始化
         self._orientation = ScrollDirection.VERTICAL
@@ -417,6 +447,10 @@ class Scrollbar(Component):
         if not isinstance(event, MouseInputEvent):
             return
 
+        # disabled 只禁交互：不开始拖拽 / 不响应轨道点击（视觉仍绘制）
+        if self.disabled:
+            return
+
         if self.mode == ScrollbarMode.NEVER:
             return
         # 仅左键可拖动 / 跳转：右键按下不得开始拖拽或移动滑块
@@ -454,6 +488,15 @@ class Scrollbar(Component):
         if not isinstance(event, MouseInputEvent):
             return
 
+        if self.disabled:
+            # 拖拽中途被禁用（setter 已清理）；此处兜底释放残留状态
+            if self.is_dragging:
+                self.is_dragging = False
+                window = self.get_root_window()
+                if window:
+                    window.focus_manager.release_mouse_capture(self)
+            return
+
         if self.is_dragging:
             self.is_dragging = False
             window = self.get_root_window()
@@ -465,6 +508,14 @@ class Scrollbar(Component):
         from ...core.events import MouseInputEvent
 
         if not isinstance(event, MouseInputEvent):
+            return
+
+        # disabled 只禁交互：不更新 hover 高亮 / 不拖动（视觉仍按默认 token 绘制）
+        if self.disabled:
+            if self.hovered or self.track_hovered:
+                self.hovered = False
+                self.track_hovered = False
+                self.request_repaint()
             return
 
         if self.mode == ScrollbarMode.NEVER:
@@ -529,6 +580,10 @@ class Scrollbar(Component):
         from ...core.events import MouseInputEvent
 
         if not isinstance(event, MouseInputEvent):
+            return
+
+        # disabled 只禁交互：不转发滚轮滚动（事件继续冒泡给父级处理）
+        if self.disabled:
             return
 
         if self.mode == ScrollbarMode.NEVER:

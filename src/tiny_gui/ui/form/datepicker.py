@@ -8,12 +8,14 @@ DatePicker 日期选择器组件
 """
 
 from datetime import date as dt_date
-from datetime import datetime
+from datetime import datetime, timedelta
 from datetime import time as dt_time
 from typing import Callable, Optional, Tuple, Union, cast
 
+from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._focus_ring import paint_focus_ring
 from .._metrics import date_panel_metrics
 from ..core import BoxConstraints, Component
 from ..display.icon import Icon
@@ -27,6 +29,147 @@ from .timepicker import _TimePickerBase
 
 _DEFAULT_DATE_FORMAT = "YYYY-MM-DD"
 _DEFAULT_DATETIME_FORMAT = "YYYY-MM-DD HH:mm:ss"
+
+
+class _KeyboardCalendar(Calendar):
+    """带键盘焦点游标的月历（DatePicker 面板专用）。
+
+    ``Calendar`` 属于公共月历面板（``_calendar_panel.py``，RangePicker / Calendar 共用）：
+    本批次只允许改 Picker 基类与 DatePicker，故键盘游标（↑↓←→ 移动的焦点格）与
+    焦点环绘制由本子类承载，不改变公共面板行为；焦点环复用 ``ui/_focus_ring.py``
+    的统一规格（2px 10% primary 扩散环 + 1px primary 边框，绘制期属性、不参与布局）。
+
+    游标语义（对齐 antd DatePicker 键盘导航）：
+    - date 视图：←→ 前后一天，↑↓ 前后一周；跨月自动切换显示月份；
+    - month / year 视图：←→ 前后一项，↑↓ 上下三行（月历 3 列布局）；
+    - Enter：date 视图选中焦点日期（走既有 ``_handle_cell_click`` 点击路径），
+      月 / 年视图切换回日期视图（由激活回调返回 ``"view"`` 由 DatePicker 决定保留面板）。
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 键盘游标（纯内部状态）：日期视图 = 焦点日期；月/年视图 = 模式格索引
+        self._kbd_focus_date: Optional[dt_date] = None
+        self._kbd_mode_index = 0
+        self.sync_keyboard_focus()
+
+    # ==================== 游标状态 ====================
+
+    @property
+    def keyboard_focus_date(self) -> Optional[dt_date]:
+        """date 视图的键盘焦点日期（月 / 年视图返回 None）。"""
+        return self._kbd_focus_date if self._view_mode == "date" else None
+
+    @property
+    def keyboard_focus_index(self) -> int:
+        """月 / 年视图的键盘焦点格索引（date 视图返回 -1）。"""
+        return -1 if self._view_mode == "date" else self._kbd_mode_index
+
+    def sync_keyboard_focus(self, target: Optional[dt_date] = None) -> None:
+        """把键盘游标收敛到当前视图内（选中值 → 指定目标 → 今天 → 当月 1 日）。"""
+        if self._view_mode == "date":
+            focus: Optional[dt_date] = None
+            for candidate in (target, self._selected, dt_date.today()):
+                if candidate is not None and candidate in self._cell_index:
+                    focus = candidate
+                    break
+            self._kbd_focus_date = focus or dt_date(self._view_year, self._view_month, 1)
+        elif self._view_mode == "month":
+            self._kbd_mode_index = max(0, min(11, self._view_month - 1))
+        else:
+            self._kbd_mode_index = max(0, min(11, self._view_year - self._year_start))
+        self.request_repaint()
+
+    # ==================== 导航 / 激活 ====================
+
+    def navigate_keyboard(self, key: str) -> bool:
+        """方向键移动键盘焦点（跨月切视图）；返回是否消费。"""
+        if self._view_mode == "date":
+            base = self._kbd_focus_date or self._selected or dt_date.today()
+            if key == "ArrowLeft":
+                target = base - timedelta(days=1)
+            elif key == "ArrowRight":
+                target = base + timedelta(days=1)
+            elif key == "ArrowUp":
+                target = base - timedelta(days=7)
+            else:
+                target = base + timedelta(days=7)
+            if (target.year, target.month) != (self._view_year, self._view_month):
+                self.set_view(target.year, target.month)
+            self._kbd_focus_date = target
+            self.request_repaint()
+            return True
+        step = -1 if key in ("ArrowLeft", "ArrowUp") else 1
+        # 月 / 年视图是 3 列网格：上下移动 3 项
+        self._kbd_mode_index = max(0, min(11, self._kbd_mode_index + step * (3 if key in ("ArrowUp", "ArrowDown") else 1)))
+        self.request_repaint()
+        return True
+
+    def activate_keyboard(self) -> str:
+        """Enter 激活当前键盘焦点。
+
+        Returns:
+            ``"date"``：选中了日期（调用方决定提交 / 关闭）；
+            ``"view"``：月 / 年视图切换回日期视图（面板保持打开）；
+            ``""``：不可激活。
+        """
+        if self._view_mode == "date":
+            target = self._kbd_focus_date
+            if target is None:
+                return ""
+            index = self._cell_index.get(target)
+            if index is None:
+                return ""
+            # 复用单元格点击路径：set_selected + 相邻月切视图 + on_change
+            self._handle_cell_click(index)
+            return "date"
+        index = max(0, min(11, self._kbd_mode_index))
+        if self._view_mode == "month":
+            self._handle_month_click(index)
+        else:
+            self._handle_year_click(index)
+        return "view"
+
+    # ==================== 视图切换后收敛游标 ====================
+
+    def set_view(self, year: int, month: int, *, notify: bool = True):
+        super().set_view(year, month, notify=notify)
+        self.sync_keyboard_focus()
+
+    def set_view_mode(self, mode: str, *, notify: bool = True):
+        super().set_view_mode(mode, notify=notify)
+        self.sync_keyboard_focus()
+
+    # ==================== 焦点环绘制 ====================
+
+    def _keyboard_cell(self) -> Optional[Container]:
+        """当前键盘焦点对应的可绘制单元格（布局后读取 bounds）。"""
+        if self._view_mode == "date":
+            focus = self._kbd_focus_date
+            if focus is None:
+                return None
+            index = self._cell_index.get(focus)
+            return self._cells[index] if index is not None else None
+        index = max(0, min(11, self._kbd_mode_index))
+        if self._view_mode == "month":
+            return self._month_cells[index]
+        return self._year_cells_ui[index]
+
+    def paint_keyboard_focus_ring(self, context: IGraphicsContext) -> None:
+        """绘制键盘焦点环（绘制期属性；未布局 / 不可见时零绘制）。"""
+        cell = self._keyboard_cell()
+        if cell is None or cell.width <= 0 or cell.height <= 0:
+            return
+        paint_focus_ring(
+            context,
+            Rect(cell.offset_x, cell.offset_y, cell.width, cell.height),
+            float(self._cell_radius),
+            border_width=1.0,
+        )
+
+    def render(self, context: IGraphicsContext):
+        super().render(context)
+        self.paint_keyboard_focus_ring(context)
 
 
 class _DateTimeBody(Component):
@@ -394,7 +537,7 @@ class DatePicker(_TimePickerBase):
         )
 
     def _build_panel(self) -> Component:
-        self._calendar_panel = Calendar(
+        self._calendar_panel = _KeyboardCalendar(
             value=self._selected_date,
             year=self._view_year,
             month=self._view_month,
@@ -409,6 +552,36 @@ class DatePicker(_TimePickerBase):
             body = _DateTimeBody(self._calendar_panel, self._time_panel)
         footer = self._build_footer()
         return PickerPanel(body, footer)
+
+    # ==================== 面板键盘导航（F-PK-02） ====================
+
+    def _reset_panel_keyboard(self) -> None:
+        super()._reset_panel_keyboard()
+        calendar = self._calendar_panel
+        if isinstance(calendar, _KeyboardCalendar):
+            calendar.sync_keyboard_focus()
+
+    def _panel_keyboard_navigate(self, key: str) -> bool:
+        """方向键导航月历网格（show_time 时仍以月历为主面板，时间列留给鼠标/确定）。"""
+        calendar = self._calendar_panel
+        if isinstance(calendar, _KeyboardCalendar):
+            return calendar.navigate_keyboard(key)
+        return super()._panel_keyboard_navigate(key)
+
+    def _panel_keyboard_activate(self) -> bool:
+        """Enter：选中焦点日期并关闭；月 / 年视图切换回日期视图（面板保持打开）。"""
+        calendar = self._calendar_panel
+        if not isinstance(calendar, _KeyboardCalendar):
+            return super()._panel_keyboard_activate()
+        result = calendar.activate_keyboard()
+        if result == "date":
+            if self._panel_visible:
+                # show_time / need_confirm：键盘 Enter 等价 footer“确定”（提交草稿并关闭）
+                if self.need_confirm:
+                    self._confirm_panel()
+                self._hide_panel()
+            return True
+        return result == "view"
 
     def _on_panel_closed(self):
         self._calendar_panel = None

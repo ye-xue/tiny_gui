@@ -51,6 +51,17 @@ focus_trap / owner / placement / dismiss）的唯一来源。
   已采用条目再次 adopt/show 时置顶（显示即置顶）；
 - release 隐藏组件并出层，实例与层保留可再次 adopt 复用（重新入栈顶）；
 - dispose 才从层内摘除并卸载组件（终态）。
+
+焦点陷阱协议（``barrier + focus_trap`` 条目，如 modal / loading / fullscreen）：
+
+- **进入**：陷阱条目出现时记录打开前的焦点组件，并把焦点移入条目内首个可
+  聚焦组件；条目内暂无可聚焦组件时清空焦点（不把焦点留在被遮挡内容上），
+  待条目子树完成挂载后的布局帧再补齐进入（``sync_focus_trap`` 幂等）；
+- **归还**：陷阱条目隐藏 / release / dispose 后把焦点归还给打开前的组件，
+  原组件已卸载或不可交互时清空焦点（对齐 antd Modal ``afterClose`` 归还焦点）；
+- **嵌套**：多层陷阱按打开顺序记录/逐层归还；焦点已被用户移到陷阱外时不抢回；
+- **Tab 不逃逸**：由 :meth:`OverlayHost.focus_order` 的陷阱过滤保证（本协议只
+  负责焦点进入/归还，不改变遍历顺序）。
 """
 
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
@@ -339,6 +350,15 @@ class OverlayHost(Component):
             self._ensure_layer(name)
 
         self._records = _OverlayRecords(host=self)
+
+        # 焦点陷阱协议状态（F-INFRA-03）：当前陷阱条目根 + 各陷阱打开前的焦点
+        # 组件（嵌套 modal 逐层记录）；``_focus_trap_pending_enter`` 用于「打开
+        # 时条目子树尚未挂载完成、暂无可聚焦组件」的延迟进入（下一次布局补齐）。
+        self._focus_trap_owner: Optional[Component] = None
+        self._focus_trap_returns: Dict[Component, Optional[Component]] = {}
+        self._focus_trap_pending_enter: Optional[Component] = None
+        # 窗口销毁 / 清空条目期间挂起焦点同步（避免关闭过程中逐条归还焦点）
+        self._focus_sync_suspended = False
 
     # ==================== 查询 ====================
 
@@ -714,7 +734,12 @@ class OverlayHost(Component):
 
 
     def _refresh_interaction(self) -> None:
-        """浮层层级/可见性变化后校正焦点、鼠标捕获与悬停态（Window 实现）。"""
+        """浮层层级/可见性变化后校正焦点、鼠标捕获与悬停态（Window 实现）。
+
+        先同步焦点陷阱（进入/归还），再交由窗口校正被遮挡的焦点/捕获/悬停：
+        顺序保证「打开」时记录到打开前的焦点组件、「关闭」时先归还再校正。
+        """
+        self.sync_focus_trap()
         window = self.get_root_window()
         refresh = getattr(window, "refresh_overlay_interaction", None)
         if refresh is not None:
@@ -821,9 +846,17 @@ class OverlayHost(Component):
         self._refresh_interaction()
 
     def _clear_overlay_entries(self) -> None:
-        for layer in list(self.layers):
-            for component in list(layer._children):
-                self._dispose_component(component)
+        self._focus_sync_suspended = True
+        try:
+            for layer in list(self.layers):
+                for component in list(layer._children):
+                    self._dispose_component(component)
+        finally:
+            # 窗口关闭/清空是焦点陷阱的终点：不再逐条归还焦点
+            self._focus_sync_suspended = False
+            self._focus_trap_owner = None
+            self._focus_trap_returns.clear()
+            self._focus_trap_pending_enter = None
 
     def _dispose_component(self, component: Component, terminal: bool = True) -> None:
         layer = self.layer_for(component)
@@ -854,6 +887,9 @@ class OverlayHost(Component):
                 continue
             child_w, child_h = child.layout(layer_constraints)
             child.set_bounds_internal(0, 0, child_w, child_h)
+        # 焦点陷阱兜底：声明式 open=True 在挂载期先 adopt、子组件后挂载，
+        # 打开时可能还没有可聚焦目标；整窗布局帧（子树已挂载）补齐初始焦点进入。
+        self.sync_focus_trap()
         return (self.width, self.height)
 
     # ==================== 条目级布局根（§1） ====================
@@ -1023,6 +1059,147 @@ class OverlayHost(Component):
             key=lambda component: order[component],
         )
 
+    # ==================== 焦点陷阱协议（focus trap） ====================
+
+    def sync_focus_trap(self) -> None:
+        """按当前可见条目校正焦点陷阱（幂等）：进入新陷阱 / 归还已关闭陷阱焦点。
+
+        协议（对齐 antd Modal focus trap 与 ``afterClose`` 归还焦点）：
+
+        - 最靠上的可见 ``barrier + focus_trap`` 条目为当前陷阱：陷阱出现时记录
+          打开前的焦点组件，并把焦点移入条目内首个可聚焦组件；条目内暂无可聚焦
+          组件时清空焦点，待条目子树挂载完成的布局帧再补齐进入；
+        - 陷阱隐藏 / release / dispose 后把焦点归还给打开前的组件（已卸载或不可
+          交互则清空）；
+        - 嵌套陷阱按打开顺序逐层记录、关闭时逐层归还；焦点已被用户移到陷阱外时
+          不抢回。
+
+        宿主生命周期（adopt / release / dispose / 重排 / 整窗布局）会自动调用；
+        直接控制显隐的浮层组件（Modal / Drawer / Fullscreen 等）在 ``_on_show``
+        与退场动画收尾（``_on_animation_settled(False)``）调用本方法，保证
+        「打开即进入、关闭动画结束即归还」。
+        """
+        if self._focus_sync_suspended:
+            return
+        manager = self._focus_manager()
+        if manager is None:
+            return
+        trap_entry = self._top_focus_trap_entry()
+        trap: Optional[Component] = (
+            trap_entry.component if trap_entry is not None else None
+        )
+        owner = self._focus_trap_owner
+        if trap is owner:
+            if trap is not None and self._focus_trap_pending_enter is trap:
+                self._try_pending_focus_enter(trap, manager)
+            return
+        if trap is not None and self._is_nested_trap(trap, owner):
+            # 上层新陷阱（如 modal 内再开 modal）：保留旧陷阱记录，焦点移入新条目
+            self._focus_trap_pending_enter = None
+            self._focus_trap_owner = trap
+            self._focus_trap_returns[trap] = manager.get_focused()
+            self._enter_focus_trap(trap, manager)
+            return
+        # 关闭当前陷阱（或切回更下层陷阱）：先归还打开前焦点，再按需进入下层
+        self._leave_focus_trap(manager)
+        self._focus_trap_pending_enter = None
+        self._focus_trap_owner = trap
+        if trap is not None:
+            current = manager.get_focused()
+            if current is None or not self._is_in_subtree(current, trap):
+                # 下层陷阱的「打开前焦点」在它首次成为 owner 时已记录，不覆盖
+                self._focus_trap_returns.setdefault(trap, current)
+                self._enter_focus_trap(trap, manager)
+        self._prune_focus_trap_returns()
+
+    def _focus_manager(self):
+        """当前窗口的 FocusManager（未挂载 / 无窗口时 None）。"""
+        window = self.get_root_window()
+        return getattr(window, "focus_manager", None) if window is not None else None
+
+    def _top_focus_trap_entry(self) -> "Optional[_OverlayRecord]":
+        """最靠上的可见 ``barrier + focus_trap`` 条目（当前焦点陷阱）。"""
+        trap: "Optional[_OverlayRecord]" = None
+        for entry in self._records.entries:
+            if entry.component.visible and entry.barrier and entry.focus_trap:
+                trap = entry
+        return trap
+
+    def _is_nested_trap(self, trap: Optional[Component], owner: Optional[Component]) -> bool:
+        """``trap`` 是否为 ``owner`` 之上新打开的嵌套陷阱（插入序更大）。"""
+        if trap is None or owner is None:
+            return False
+        trap_index = self._entry_index_of(trap)
+        owner_index = self._entry_index_of(owner)
+        return trap_index is not None and owner_index is not None and trap_index > owner_index
+
+    @staticmethod
+    def _is_in_subtree(component: Component, root: Component) -> bool:
+        """组件是否在 ``root`` 的宿主父链子树内（含 root 自身）。"""
+        node: Optional[Component] = component
+        while node is not None:
+            if node is root:
+                return True
+            node = getattr(node, "parent", None)
+        return False
+
+    def _first_focusable_in(
+        self, root: Component, manager
+    ) -> Optional[Component]:
+        """``root`` 子树内按焦点顺序的首个可聚焦组件（无则 None）。
+
+        复用 :meth:`focus_order` 的排序与遮挡过滤（FocusManager 已注册集合 →
+        内容逻辑树在前、条目按插入序；被遮挡者排除），再裁剪到 ``root`` 子树。
+        """
+        for component in manager.focus_order():
+            if isinstance(component, Component) and self._is_in_subtree(component, root):
+                return component
+        return None
+
+    def _enter_focus_trap(self, trap: Component, manager) -> None:
+        """把焦点移入陷阱条目；条目内暂无可用目标时清空焦点并登记延迟进入。"""
+        target = self._first_focusable_in(trap, manager)
+        if target is not None:
+            self._focus_trap_pending_enter = None
+            manager.request_focus(target)
+            return
+        # 打开时子树可能尚未挂载完成（声明式 open=True 先 adopt、后挂子组件）：
+        # 旧焦点已被 barrier 遮挡，先清空避免输入穿透，布局帧再补齐进入。
+        self._focus_trap_pending_enter = trap
+        current = manager.get_focused()
+        if current is None or not self._is_in_subtree(current, trap):
+            manager.clear_focus()
+
+    def _try_pending_focus_enter(self, trap: Component, manager) -> None:
+        """延迟进入：条目子树挂载完成后补上初始焦点（幂等）。"""
+        target = self._first_focusable_in(trap, manager)
+        if target is None:
+            return
+        self._focus_trap_pending_enter = None
+        manager.request_focus(target)
+
+    def _leave_focus_trap(self, manager) -> None:
+        """归还当前陷阱打开前的焦点（原组件不可用则清空）。"""
+        owner = self._focus_trap_owner
+        if owner is None:
+            return
+        previous = self._focus_trap_returns.pop(owner, None)
+        current = manager.get_focused()
+        if current is not None and not self._is_in_subtree(current, owner):
+            # 焦点已被用户移到陷阱外（例如陷阱上方的非陷阱浮层）：不抢回
+            return
+        if previous is not None:
+            manager.request_focus(previous)
+            if manager.get_focused() is previous:
+                return
+        manager.clear_focus()
+
+    def _prune_focus_trap_returns(self) -> None:
+        """丢弃已不再是活动条目的陷阱记录（非 LIFO 关闭时的残留）。"""
+        for component in list(self._focus_trap_returns):
+            if not self.contains(component):
+                self._focus_trap_returns.pop(component, None)
+
     def find_component_at(
         self, x: float, y: float, fallback: Optional[Component] = None
     ) -> Optional[Component]:
@@ -1135,6 +1312,9 @@ class OverlayHost(Component):
         self._layer_by_name.clear()
         self._configured_layers.clear()
         self._records.clear()
+        self._focus_trap_owner = None
+        self._focus_trap_returns.clear()
+        self._focus_trap_pending_enter = None
         super().on_unmount()
 
 
