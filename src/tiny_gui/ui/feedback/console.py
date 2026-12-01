@@ -16,17 +16,32 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
+from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import console_colors
 from .._focus_ring import FocusableMixin, focus_ring_bounds
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import console_metrics
 from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ConsoleType, ScrollbarMode, ScrollDirection
+
+#: 等宽字体族平台兜底（F-CON-06）：主题当前没有 ``font_family_mono`` token，
+#: ``Console(mono=True)`` 时优先读该 token（若后续加入），缺失则回退平台等宽族。
+#: 这是本组件唯一允许出现的字体族字面量（仅平台兜底；其余字体一律走 ``Font``
+#: 默认族，跟随主题 ``font_family`` 动态解析）。
+_PLATFORM_MONO_FONT_FAMILY = "Consolas"
+
+#: 滚动条外扩命中带最小宽度（F-CON-11）：轨道视觉宽 8px，拖动条类按审计建议
+#: 「视觉矩形 + 外扩 hit slack」处理，至少外扩到 12px（拖动条不属于 24px 类点击件）。
+_SCROLLBAR_HIT_MIN_SIZE = 12.0
+
+#: 复制成功轻提示的 Message key：连续复制复用同一条提示，避免消息堆叠。
+_COPY_FEEDBACK_MESSAGE_KEY = "console-copy"
 
 
 class ConsoleLine:
@@ -379,6 +394,8 @@ class Console(FocusableMixin, Component):
     max_lines: Optional[int] = reactive_attr(default=None, invalidates=None)
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     selectable = reactive_attr(default=True, invalidates=None)
+    #: 复制成功轻提示（F-CON-07）：关闭后复制行为不变，仅不弹 Message。
+    show_copy_feedback: bool = reactive_attr(default=True, invalidates=None)
     bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_width: Optional[float] = reactive_attr(default=None, invalidates="repaint")
@@ -388,12 +405,15 @@ class Console(FocusableMixin, Component):
     line_spacing = reactive_attr(default=2, invalidates="layout")
 
     # scrollbar_mode 保留手写 property：setter 同步内部 scrollbar.mode
+    # mono 保留手写 property（F-CON-06）：setter 需清空折行 / 行高度量缓存
 
     def __init__(
         self,
         max_lines: Optional[int] = None,
         font_size: Optional[int] = None,
         selectable: bool = True,
+        mono: bool = False,
+        show_copy_feedback: bool = True,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         bg_color: Optional[Color] = None,
         border_color: Optional[Color] = None,
@@ -409,8 +429,12 @@ class Console(FocusableMixin, Component):
             max_lines: 最大缓存行数（超出后自动丢弃旧行），None 表示不限制
             font_size: 默认字体大小
             selectable: 是否支持文本选择
+            mono: 是否使用等宽字体（终端 / 代码语义，F-CON-06）；True 时文本
+                测量与绘制改用主题等宽族（缺 token 时平台兜底 ``Consolas``），
+                且默认表面色改用终端底 ``theme.bg_code``
+            show_copy_feedback: 复制成功是否弹轻提示 Message（F-CON-07）
             scrollbar_mode: 滚动条显示模式
-            bg_color: 背景色（None 跟随主题容器底色）
+            bg_color: 背景色（None 跟随主题容器底色；mono=True 时为 ``theme.bg_code``）
             border_color: 边框颜色（None 使用主题边框色 ``theme.border``）
             border_width: 边框宽度（None 使用默认 1px；0 表示不画边框）
             border_radius: 圆角半径（None 使用表面圆角 ``theme.border_radius_lg``）
@@ -418,6 +442,8 @@ class Console(FocusableMixin, Component):
         super().__init__(key=key)
         # scrollbar_mode setter 访问 self.scrollbar，必须先初始化
         self.scrollbar = None
+        # mono setter 的相等守卫依赖该字段；在全部内部状态初始化后按构造参数赋值
+        self._mono = False
 
         # 纯内部状态
         self._lines: List[ConsoleLine] = []
@@ -426,6 +452,7 @@ class Console(FocusableMixin, Component):
         self.max_lines = max_lines
         self.font_size = font_size
         self.selectable = selectable
+        self.show_copy_feedback = show_copy_feedback
         self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
         self.bg_color = bg_color
         self.border_color = border_color
@@ -462,9 +489,17 @@ class Console(FocusableMixin, Component):
         self._flat: List[int] = [0]
         self._metrics_width: Optional[float] = None
         self._metrics_spacing: Optional[float] = None
-        self._font_calibration: Dict[Tuple[int, int], Tuple[float, float, float]] = {}
+        self._font_calibration: Dict[Tuple[Optional[str], int, int], Tuple[float, float, float]] = {}
 
         self._renderer_cache: Any = None
+
+        # 滚动条外扩命中（F-CON-11）：视觉轨道过窄，Console 层按 expand_hit_rect
+        # 外扩带接管拖动 / 轨道点击 / 悬停高亮；状态由 Console 持有。
+        self._scrollbar_hit_dragging = False
+        self._scrollbar_drag_start_offset = 0.0
+        self._scrollbar_drag_start_pos = 0.0
+        self._scrollbar_hovered = False
+        self._scrollbar_press_claimed = False
 
         self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
@@ -477,6 +512,14 @@ class Console(FocusableMixin, Component):
             )
             self.add_child(self.scrollbar)
             self._sync_scrollbar_colors()
+
+        # 滚动条外扩命中注册在文本选择之前：同一次 MOUSE_DOWN 在目标阶段的
+        # 回调按注册序执行，先判定外扩带（命中则置 claimed 并拦截），再回到
+        # 选择逻辑。事件目标为滚动条自身（真实 8px 轨道）时由 Scrollbar 处理。
+        self.on(EventType.MOUSE_DOWN, self._on_scrollbar_hit_press)
+        self.on(EventType.MOUSE_MOVE, self._on_scrollbar_hit_move)
+        self.on(EventType.MOUSE_UP, self._on_scrollbar_hit_release)
+        self.on(EventType.MOUSE_LEAVE, self._on_scrollbar_hit_leave)
 
         self.on(EventType.MOUSE_WHEEL, self._on_mouse_wheel)
         if self.selectable:
@@ -498,6 +541,10 @@ class Console(FocusableMixin, Component):
         self.on(EventType.FOCUS_IN, self._on_focus_repaint)
         self.on(EventType.FOCUS_OUT, self._on_focus_repaint)
 
+        # mono setter 会清空折行度量缓存并同步滚动条对比色，放在全部状态 /
+        # 滚动条创建完成后按构造参数赋值（等宽字体影响测量与终端底默认色）。
+        self.mono = mono
+
     @property
     def lines(self) -> List[ConsoleLine]:
         return self._lines
@@ -512,14 +559,195 @@ class Console(FocusableMixin, Component):
         if self.scrollbar:
             self.scrollbar.mode = self._scrollbar_mode
 
+    @property
+    def mono(self) -> bool:
+        """是否使用等宽字体（终端 / 代码语义，F-CON-06）。
+
+        True 时文本测量与绘制改用主题等宽字体族（缺 ``font_family_mono`` token
+        时平台兜底 ``Consolas``），默认表面色改用终端底 ``theme.bg_code``。
+        字体族变化会改变折行 / 行高测量，因此 setter 清空度量缓存。
+        """
+        return self._mono
+
+    @mono.setter
+    def mono(self, value: bool):
+        normalized = bool(value)
+        if self._mono == normalized:
+            return
+        self._mono = normalized
+        if self.scrollbar is not None:
+            self._sync_scrollbar_colors()
+        self._invalidate_metrics()
+        self.request_repaint()
+
+    def _mono_font_family(self) -> str:
+        """等宽字体族：主题 ``font_family_mono`` token 优先，缺省用平台兜底名。
+
+        主题目前没有 ``font_family_mono`` 别名；这里按 getattr 兼容后续新增
+        token（有则动态读取，跟随主题切换），无则使用唯一允许的字体族字面量
+        ``Consolas``（见模块常量注释）。
+        """
+        family = getattr(theme_manager.current_theme, "font_family_mono", None)
+        if family:
+            return str(family).strip().strip("'\"")
+        return _PLATFORM_MONO_FONT_FAMILY
+
+    def _line_font(self, line: ConsoleLine) -> Font:
+        """行字体（测量与绘制同源）：mono 模式显式传等宽族，否则走 ``Font`` 默认族。"""
+        return Font(
+            family=self._mono_font_family() if self.mono else None,
+            size=line.effective_font_size,
+            weight=700 if line.bold else 400,
+        )
+
+    # ── 滚动条外扩命中（F-CON-11）──
+
+    def _scrollbar_hit_rect(self) -> Tuple[float, float, float, float]:
+        """滚动条外扩命中矩形（Console 局部坐标，视觉 / 布局不变）。
+
+        视觉轨道宽度按 ``expand_hit_rect`` 以中心外扩到
+        ``_SCROLLBAR_HIT_MIN_SIZE``（8 → 12）；高度已远超下限保持不变。
+        """
+        scrollbar = self.scrollbar
+        if scrollbar is None:
+            return (0.0, 0.0, 0.0, 0.0)
+        return expand_hit_rect(
+            float(scrollbar.offset_x),
+            float(scrollbar.offset_y),
+            float(scrollbar.width),
+            float(scrollbar.height),
+            min_size=_SCROLLBAR_HIT_MIN_SIZE,
+        )
+
+    def _scrollbar_thumb_hit_rect(self) -> Tuple[float, float, float, float]:
+        """滑块命中矩形（相对滚动条原点），拖动条外扩热区与视觉矩形分离。"""
+        scrollbar = self.scrollbar
+        if scrollbar is None:
+            return (0.0, 0.0, 0.0, 0.0)
+        thumb = scrollbar.thumb_rect
+        return expand_hit_rect(
+            float(thumb.x),
+            float(thumb.y),
+            float(thumb.width),
+            float(thumb.height),
+            min_size=_SCROLLBAR_HIT_MIN_SIZE,
+        )
+
+    def _scrollbar_visible(self) -> bool:
+        """滚动条滑块当前可见（有可滚动内容且滑块尺寸有效）。"""
+        scrollbar = self.scrollbar
+        if scrollbar is None or self.max_scroll <= 0:
+            return False
+        thumb = scrollbar.thumb_rect
+        return float(thumb.width) > 0 and float(thumb.height) > 0
+
+    def _on_scrollbar_hit_press(self, event) -> None:
+        """按下：外扩命中带内启动滑块拖动 / 轨道点击（F-CON-11）。"""
+        self._scrollbar_press_claimed = False
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        # 事件目标不是 Console（如真实 8px 轨道由 Scrollbar 自身处理）：不接管
+        if getattr(event, "target", None) is not self:
+            return
+        if self.disabled or not self._scrollbar_visible():
+            return
+        if not contains_hit(self._scrollbar_hit_rect(), event.local_x, event.local_y):
+            return
+
+        scrollbar = self.scrollbar
+        assert scrollbar is not None
+        self._scrollbar_press_claimed = True
+        local_x = event.local_x - float(scrollbar.offset_x)
+        local_y = event.local_y - float(scrollbar.offset_y)
+        if contains_hit(self._scrollbar_thumb_hit_rect(), local_x, local_y):
+            # 外扩带与滑块相交：开始拖动（逻辑鼠标捕获在 Console 上，
+            # 移出组件 / 窗口仍由 Console 的 move / up 回调继续驱动）
+            self._scrollbar_hit_dragging = True
+            self._scrollbar_drag_start_offset = self.scroll_offset
+            self._scrollbar_drag_start_pos = local_y
+            window = self.get_root_window()
+            if window is not None:
+                window.focus_manager.request_mouse_capture(self)
+        else:
+            # 轨道点击：与 Scrollbar._scroll_to_position 同口径（视觉几何直接取自滑块）
+            track_length = float(scrollbar.height) - float(scrollbar.thumb_rect.height)
+            if track_length > 0 and self.max_scroll > 0:
+                ratio = max(0.0, min(1.0, local_y / track_length))
+                self._on_scrollbar_scroll(int(ratio * self.max_scroll))
+        event.stop_propagation()
+
+    def _on_scrollbar_hit_move(self, event) -> None:
+        """移动：拖动中滚动内容；未拖动时同步外扩带悬停高亮。"""
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        # 拖动期间鼠标捕获在 Console（target 恒为 Console）；非拖动时只处理
+        # 目标为 Console（外扩带）的移动，真实轨道悬停由 Scrollbar 自身处理。
+        if getattr(event, "target", None) is not self:
+            return
+        scrollbar = self.scrollbar
+        if scrollbar is None:
+            return
+
+        if self._scrollbar_hit_dragging:
+            if self.disabled:
+                self._end_scrollbar_drag()
+                return
+            local_y = event.local_y - float(scrollbar.offset_y)
+            track_length = float(scrollbar.height) - float(scrollbar.thumb_rect.height)
+            if track_length > 0 and self.max_scroll > 0:
+                ratio = (local_y - self._scrollbar_drag_start_pos) / track_length
+                new_offset = int(self._scrollbar_drag_start_offset + ratio * self.max_scroll)
+                new_offset = max(0, min(new_offset, int(self.max_scroll)))
+                if new_offset != int(self.scroll_offset):
+                    self._on_scrollbar_scroll(new_offset)
+            event.stop_propagation()
+            return
+
+        # 悬停：外扩带命中滑块 → 滑块使用 hover 色（与真实轨道悬停同源视觉）。
+        # 以 ``scrollbar.hovered`` 为准：鼠标在真实轨道 / 外扩带之间移动时，
+        # Scrollbar 自身的 LEAVE 会先把 hover 置 False，这里再按外扩带恢复。
+        hovered = (
+            not self.disabled
+            and self._scrollbar_visible()
+            and contains_hit(self._scrollbar_hit_rect(), event.local_x, event.local_y)
+            and contains_hit(
+                self._scrollbar_thumb_hit_rect(),
+                event.local_x - float(scrollbar.offset_x),
+                event.local_y - float(scrollbar.offset_y),
+            )
+        )
+        if hovered != bool(scrollbar.hovered):
+            scrollbar.hovered = hovered
+            scrollbar.request_repaint()
+        self._scrollbar_hovered = hovered
+
+    def _on_scrollbar_hit_release(self, event) -> None:
+        if self._scrollbar_hit_dragging:
+            self._end_scrollbar_drag()
+            event.stop_propagation()
+
+    def _on_scrollbar_hit_leave(self, event) -> None:
+        """鼠标离开 Console：清理外扩带悬停高亮（拖动由捕获继续，不在此结束）。"""
+        if self._scrollbar_hovered:
+            self._scrollbar_hovered = False
+            scrollbar = self.scrollbar
+            if scrollbar is not None:
+                scrollbar.hovered = False
+                scrollbar.request_repaint()
+
+    def _end_scrollbar_drag(self) -> None:
+        """结束外扩带拖动并释放 Console 独占的逻辑鼠标捕获。"""
+        self._scrollbar_hit_dragging = False
+        self._release_mouse_capture()
+
     # ── 交互状态（disabled 只禁交互，不覆盖日志语义色）──
 
     @property
     def disabled(self) -> bool:
         """是否禁用（唯一公开禁用状态源；重写以清理选择 / 拖动 / 光标残留）。
 
-        ``disabled`` 只禁交互（文本选择 / 复制 / 右键菜单），不覆盖语义色：
-        日志内容与级别色（success / warning / danger 等）照常绘制（AGENTS §6）。
+        ``disabled`` 只禁交互（文本选择 / 复制 / 右键菜单 / 滚动条拖动），不覆盖
+        语义色：日志内容与级别色（success / warning / danger 等）照常绘制（AGENTS §6）。
         """
         return self._disabled
 
@@ -534,6 +762,9 @@ class Console(FocusableMixin, Component):
             if hasattr(self, "selection_start"):
                 self._selection_clear()
                 self._release_mouse_capture()
+            if hasattr(self, "_scrollbar_hit_dragging"):
+                self._scrollbar_hit_dragging = False
+                self._scrollbar_hovered = False
             self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
@@ -546,14 +777,18 @@ class Console(FocusableMixin, Component):
 
     @property
     def effective_bg_color(self) -> Color:
-        """最终生效的背景色（用户值优先，默认跟随主题容器底色）。
+        """最终生效的背景色（用户值优先；mono 模式用终端底，否则跟随页面容器底）。
 
-        默认与浏览器控制台一致：亮色主题白底、暗色主题深底，不再固定用
-        ``bg_code`` 深色终端底——日志是页面主角，跟随页面底色更统一。
+        非 mono 默认与浏览器控制台一致：亮色主题白底、暗色主题深底，日志是页面
+        主角，跟随页面底色更统一；``mono=True``（终端 / 代码语义，F-CON-06）改用
+        ``theme.bg_code`` 深色代码表面，并随之派生前景色与滚动条对比 token。
         """
         if self.bg_color is not None:
             return self.bg_color
-        return theme_manager.current_theme.bg_container
+        theme = theme_manager.current_theme
+        if self.mono:
+            return theme.bg_code
+        return theme.bg_container
 
     @property
     def effective_border_color(self) -> Color:
@@ -694,8 +929,12 @@ class Console(FocusableMixin, Component):
     #: 不得清空（历史 bug：切主题后控制台内容消失）。
     _lines_are_measure_cache = False
 
-    def _on_measure_cache_cleared(self) -> None:
-        """主题 / DPI / 缩放变化：丢弃折行度量缓存，下一帧按新度量重建。"""
+    def _invalidate_metrics(self) -> None:
+        """丢弃折行 / 行高度量缓存，下一帧按当前字体与宽度重建。
+
+        字体族（mono 切换 / 主题 ``font_family`` 变化）、字号、行距任一变化都会
+        改变折行与行高，因此这些路径统一走本方法失效缓存并请求重排。
+        """
         self._metrics.clear()
         self._heights = _HeightIndex()
         self._flat = [0]
@@ -704,11 +943,18 @@ class Console(FocusableMixin, Component):
         self._line_flat_offsets.clear()
         self.request_layout()
 
+    def _on_measure_cache_cleared(self) -> None:
+        """主题 / DPI / 缩放变化：丢弃折行度量缓存，下一帧按新度量重建。"""
+        self._invalidate_metrics()
+
     def on_mount(self):
         super().on_mount()
         theme_manager.add_listener(self._on_theme_changed)
 
     def on_unmount(self):
+        self._scrollbar_hit_dragging = False
+        self._scrollbar_hovered = False
+        self._release_mouse_capture()
         theme_manager.remove_listener(self._on_theme_changed)
         super().on_unmount()
 
@@ -833,7 +1079,7 @@ class Console(FocusableMixin, Component):
             return flat_base
 
         text = metric.segments[seg_index]
-        font = self._lines[index].effective_font
+        font = self._line_font(self._lines[index])
         for i in range(len(text) + 1):
             prefix = text[:i]
             prefix_w = renderer.measure_text(prefix, font)[0] if prefix else 0
@@ -852,6 +1098,11 @@ class Console(FocusableMixin, Component):
         if self.disabled:
             # disabled 只禁交互：不开始选择 / 不抢焦点 / 不阻止事件冒泡
             self._release_mouse_capture()
+            return
+        if self._scrollbar_press_claimed:
+            # 同一次 MOUSE_DOWN 已由滚动条外扩命中接管（目标阶段回调不因
+            # stop_propagation 中断同目标后续回调），不得再开始文本选择
+            self._scrollbar_press_claimed = False
             return
         if not self.selectable:
             return
@@ -986,16 +1237,46 @@ class Console(FocusableMixin, Component):
         self._is_dragging = False
 
     def _copy_to_clipboard(self):
+        """复制选区到剪贴板；成功后按 ``show_copy_feedback`` 弹轻提示（F-CON-07）。"""
         if self.disabled or not self.has_selection():
             return
         flat_text = self._get_flat_text()
         start = min(self.selection_start, self.selection_end)
         end = max(self.selection_start, self.selection_end)
         selected_text = flat_text[start:end]
-        if selected_text:
-            from ...platform import get_system
+        if not selected_text:
+            return
+        from ...platform import get_system
 
-            get_system().clipboard.set_text(selected_text)
+        copied = get_system().clipboard.set_text(selected_text)
+        if copied is False:
+            # 复制失败：不弹成功提示（复制行为本身保持原状）
+            logger.warning("Console 复制到剪贴板失败")
+            return
+        logger.info("Console 已复制到剪贴板: %r", selected_text)
+        self._show_copy_feedback()
+
+    def _show_copy_feedback(self) -> None:
+        """复制成功轻提示（F-CON-07）：有窗口走 Message 服务，无窗口仅日志不抛错。"""
+        if not self.show_copy_feedback:
+            return
+        window = self.get_root_window()
+        message = None
+        if window is not None:
+            try:
+                message = window.message
+            except Exception:
+                # 窗口服务已释放 / 未注册：轻提示是可选反馈，静默降级
+                message = None
+        if message is None:
+            logger.debug("Console 复制成功（无窗口，跳过轻提示）")
+            return
+        try:
+            # 同 key 复用条目：连续 Ctrl+C 时提示原地刷新，不堆叠多条 Message
+            message.success("已复制", key=_COPY_FEEDBACK_MESSAGE_KEY)
+        except Exception:
+            # 轻提示失败不得影响复制结果
+            logger.exception("Console 复制成功轻提示打开失败")
 
     def _select_all(self):
         """全选控制台文本。"""
@@ -1198,7 +1479,8 @@ class Console(FocusableMixin, Component):
     def _build_exact_metric(
         self, renderer, line: ConsoleLine, width: float, spacing: float
     ) -> _LineMetrics:
-        font = line.effective_font
+        # 字体走 _line_font：mono 模式下测量与绘制使用同一等宽族（F-CON-06）
+        font = self._line_font(line)
         text = line.display_text if line.display_text else " "
         segments = self._wrap_line(renderer, text, font, width)
         _, measured_h = renderer.measure_text("A", font)
@@ -1229,22 +1511,30 @@ class Console(FocusableMixin, Component):
     def _build_estimated_metric(
         self, renderer, line: ConsoleLine, width: float, spacing: float
     ) -> _LineMetrics:
-        # 估算路径不实例化 Font（超大量行时 Font 构造本身也是成本）
+        # 估算路径不实例化 Font（超大量行时 Font 构造本身也是成本）；
+        # 等宽族参与标定缓存键，mono 切换后首行会重新标定（F-CON-06）
         size = line.effective_font_size
         weight = 700 if line.bold else 400
-        ascii_width, wide_width, measured_h = self._calibrate(renderer, size, weight)
+        family = self._mono_font_family() if self.mono else None
+        ascii_width, wide_width, measured_h = self._calibrate(renderer, size, weight, family)
         line_h = self._effective_line_height(measured_h, spacing)
         text = line.display_text if line.display_text else " "
         segments = _estimate_segment_count(text, ascii_width, wide_width, width)
         return _LineMetrics([], [], line_h, (line_h + spacing) * segments, exact=False)
 
-    def _calibrate(self, renderer, size: int, weight: int) -> Tuple[float, float, float]:
-        """估算用的字符宽度标定：ASCII 平均宽 / 全角宽 / 行高（每种字体只测 3 次）。"""
-        key = (size, weight)
+    def _calibrate(
+        self, renderer, size: int, weight: int, family: Optional[str] = None
+    ) -> Tuple[float, float, float]:
+        """估算用的字符宽度标定：ASCII 平均宽 / 全角宽 / 行高（每种字体只测 3 次）。
+
+        ``family`` 为 None 表示走 ``Font`` 默认主题族；mono 模式传等宽族，
+        缓存键包含族名，主题 / mono 切换后标定不会串用（F-CON-06）。
+        """
+        key = (family, size, weight)
         cached = self._font_calibration.get(key)
         if cached is not None:
             return cached
-        font = Font(size=size, weight=weight)
+        font = Font(family=family, size=size, weight=weight)
         ascii_width = renderer.measure_text("abcdefghijklmnopqrstuvwxyz0123456789", font)[0] / 36.0
         wide_width = renderer.measure_text("中文测试", font)[0] / 4.0
         line_h = float(renderer.measure_text("A", font)[1])
@@ -1395,7 +1685,7 @@ class Console(FocusableMixin, Component):
             text = wl.segment_text
             if not text:
                 continue
-            font = wl.line.effective_font
+            font = self._line_font(wl.line)
             # 未指定颜色 / type=DEFAULT 的行用终端前景色（主题 text 面向页面底色）
             if wl.line.color is None and wl.line.type in (None, ConsoleType.DEFAULT):
                 color_obj = default_color
@@ -1439,7 +1729,7 @@ class Console(FocusableMixin, Component):
             text = wl.segment_text
             if not text:
                 continue
-            font = wl.line.effective_font
+            font = self._line_font(wl.line)
 
             seg_flat_start = self._get_flat_offset(wl.line_index, wl.char_start)
             seg_flat_end = self._get_flat_offset(wl.line_index, wl.char_end)

@@ -424,7 +424,8 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {"size": 40},
         },
         "pagination": {
-            SMALL: {"btn_size": 24, "font_size": theme.font_size_xs, **_PAGINATION_EXTRA},
+            # F-NAV-23：small 档字号与 medium 同用 font_size_sm（antd 最小正文 12）
+            SMALL: {"btn_size": 24, "font_size": theme.font_size_sm, **_PAGINATION_EXTRA},
             DEFAULT: {"btn_size": 32, "font_size": theme.font_size_sm, **_PAGINATION_EXTRA},
             LARGE: {"btn_size": 40, "font_size": theme.font_size_base, **_PAGINATION_EXTRA},
         },

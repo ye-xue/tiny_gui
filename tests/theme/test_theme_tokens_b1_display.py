@@ -262,7 +262,7 @@ def _bar_calls(context: MagicMock) -> List[Any]:
 
 class TestChartThemeTokens:
     def test_background_and_legend_radii_follow_theme(self):
-        """P1-17：背景圆角 = border_radius_sm(12)，图例色块 = border_radius_xs(10)。"""
+        """P2：背景圆角 = border_radius_lg（表面 8 档），图例色块 = border_radius_xs。"""
         with _seeded_theme(border_radius=14) as theme:
             chart = Chart(
                 type="bar",
@@ -271,14 +271,14 @@ class TestChartThemeTokens:
                 background_color=Color.from_hex("#F5F7FA"),
             )
             context = _render_chart(chart)
-        assert theme.border_radius_sm == 12
+        assert theme.border_radius_lg == 16
         assert theme.border_radius_xs == 10
 
         draws = context.draw_rectangle.call_args_list
         background = draws[0]
         assert background.args[0].width == chart.width
         assert background.args[0].height == chart.height
-        assert background.kwargs["radius"] == theme.border_radius_sm
+        assert background.kwargs["radius"] == theme.border_radius_lg
 
         swatches = [
             call

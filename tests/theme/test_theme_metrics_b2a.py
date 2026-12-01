@@ -285,8 +285,9 @@ class TestTableTreeArrowGap:
         assert _text_rect(_render_table(table), "父节点").x == pytest.approx(expected_default)
 
         with _seeded_theme({"Table": {"expand_arrow_gap": 20}}):
+            # 差值 = 自定义 gap 20 - 默认 gap（不再是旧字面量 6 的 +14）
             assert _text_rect(_render_table(table), "父节点").x == pytest.approx(
-                expected_default + 14
+                expected_default + 20 - float(metrics["expand_arrow_gap"])
             )
 
 

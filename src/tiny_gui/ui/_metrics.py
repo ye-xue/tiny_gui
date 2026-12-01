@@ -113,6 +113,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "char_width",
         "paint_margin",
         "legend_swatch_size",
+        "legend_swatch_radius",
         "legend_gap",
         "legend_item_gap",
         "legend_padding_y",
@@ -614,14 +615,16 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "char_width": 7,
                 "paint_margin": 4,
                 "legend_swatch_size": 10,
+                # 图例色块圆角独立于柱圆角（F-CHART-…：bar_radius=0 时图例不应变方）
+                "legend_swatch_radius": theme.border_radius_xs,
                 "legend_gap": 6,
                 "legend_item_gap": 16,
                 "legend_padding_y": 4,
                 "title_padding_y": 4,
                 "subtitle_padding_y": 4,
                 "x_label_gap": 5,
-                # 圆角默认跟随 Alias（默认 sm=4 / xs=2，零视觉），自定义 border_radius 时同步
-                "background_radius": theme.border_radius_sm,
+                # 圆角默认跟随 Alias（自定义 border_radius 时同步）；作为「表面」用 lg=8
+                "background_radius": theme.border_radius_lg,
                 "bar_radius": theme.border_radius_xs,
             }
         },
@@ -816,7 +819,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "pagination": {
             small: {
                 "btn_size": _PAGINATION_SIZE[small],
-                "font_size": theme.font_size_xs,
+                # 低于 antd 最小正文 12（F-NAV-23）：small 档与 medium 同用 font_size_sm
+                "font_size": theme.font_size_sm,
                 "gap": 4,
                 "simple_label_pad": 8,
                 "total_gap": 16,
@@ -1118,7 +1122,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "table": {
             small: {
-                "tree_indent": 15,
+                "tree_indent": 16,
                 "expand_icon_size": 12,
                 "expand_column_padding": 4,
                 "cell_padding_x": 12,
@@ -1128,7 +1132,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "auto_wrap_extra": 8,
                 "row_height": 32,
                 "header_height": 36,
-                "expand_arrow_gap": 6,
+                "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
                 "icon_gap": 8,
@@ -1136,7 +1140,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "tooltip_slack": 16,
             },
             medium: {
-                "tree_indent": 15,
+                "tree_indent": 16,
                 "expand_icon_size": 12,
                 "expand_column_padding": 4,
                 "cell_padding_x": 12,
@@ -1146,7 +1150,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "auto_wrap_extra": 8,
                 "row_height": 40,
                 "header_height": 44,
-                "expand_arrow_gap": 6,
+                "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
                 "icon_gap": 8,
@@ -1154,7 +1158,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "tooltip_slack": 16,
             },
             large: {
-                "tree_indent": 15,
+                "tree_indent": 16,
                 "expand_icon_size": 12,
                 "expand_column_padding": 4,
                 "cell_padding_x": 12,
@@ -1164,7 +1168,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "auto_wrap_extra": 8,
                 "row_height": 48,
                 "header_height": 52,
-                "expand_arrow_gap": 6,
+                "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
                 "icon_gap": 8,

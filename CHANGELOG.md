@@ -164,6 +164,29 @@
   （最后校验日期更新为 2026-12-01）。
 - 测试：新增 7 个测试文件 80+ 用例；Console/GridView/AnimatedProps 等冲突断言按新值最小更新。
 
+### P2 收尾（2026-12-01，遗留项清理批次）
+
+- **Chart 圆角**：背景作为「表面」改用 `border_radius_lg`（4→8）；图例色块圆角独立为
+  `legend_swatch_radius`（`bar_radius=0` 时不再变方）。
+- **Effects 圆角**（F-PRIM-05/06）：Background / Border 的 `radius` 默认 `None` → 主题
+  `border_radius` 统一出口 `effective_radius`（显式 0 仍直角）；Shadow 新增 `radius`
+  参数（圆角分层近似，`None` 保持旧绘制）。
+- **Console**（F-CON-06/07/11）：复制成功轻提示 `window.message.success("已复制")`
+  （`show_copy_feedback` 可关、同 key 复用）；新增 `mono=True` 等宽字体（主题
+  `font_family_mono`，缺省 `Consolas` 兜底；`bg_code` 终端底）；内部滚动条命中
+  视觉 8px → 外扩 ≥12（拖动/轨道点击/hover，视觉布局不变）。
+- **Table**（F-TB-15/17）：多列排序序号 10px → `font_size_sm`(12)；展开三角命中
+  14 → ≥24（视觉不变，disabled 不响应；首列水平滚出时保留原裁剪带）。
+- **Pagination**（F-NAV-23/24/28）：`total=0` 且无附属内容时不渲染（页码/箭头/焦点
+  全部不存在）；small 档字号 10→12；禁用箭头改 `text_disabled`；组件 disabled 时
+  活跃页码保留 `primary` 语义色。
+- **Steps**（F-NAV-27）：可点击步骤 hover 补 `primary` 反馈（无回调/disabled 不显示）。
+- **4px 网格**（F-TB-18）：Table `tree_indent` 15→16、`expand_arrow_gap` 6→8。
+- **文档**：`GUIDE_overlay.md`「事件与焦点」补焦点归属协议与 ModalMask 职责边界；
+  `GUIDE_design.md` §7 对应行更新为 ✅。
+- 测试：新增 6 个测试文件 100+ 用例；按新值最小更新既有断言（Pagination small 字号、
+  Table 树缩进/箭头间距、Chart 背景圆角）。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

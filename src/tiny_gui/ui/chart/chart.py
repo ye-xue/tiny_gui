@@ -976,7 +976,8 @@ class Chart(Component):
             context.draw_rectangle(
                 Rect(x, y, box_size, box_size),
                 fill_color=color,
-                radius=float(chart_metrics()["bar_radius"]),
+                # 图例色块圆角独立于柱圆角（F-CHART P2：bar_radius=0 时图例不应变方）
+                radius=float(legend_metrics["legend_swatch_radius"]),
             )
             tw, th = context.measure_text(label, font)
             context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)

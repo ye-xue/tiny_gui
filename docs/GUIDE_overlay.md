@@ -311,6 +311,16 @@ dispose()              摘层 + unmount（终态）
 - 焦点遮挡：内容组件受所有可见 barrier 条目阻挡；条目内的组件只看其上方条目；
   `focus_trap` 条目（modal / loading / fullscreen 预设）把 Tab 限制在该条目及其
   上方条目内。
+- **焦点归属（F-INFRA-03 / F-FB-07）**：barrier + `focus_trap` 条目打开时，
+  `OverlayHost` 记录打开前焦点并把焦点移入条目内首个可聚焦组件（暂无可聚焦件时
+  延迟到子组件挂载后进入）；条目隐藏 / release / dispose 时归还打开前焦点（原组件
+  已卸载则清空）。组件侧调用 `OverlayHost.sync_focus_trap()` 同步该协议（Modal /
+  Drawer / Fullscreen / Image 预览已接入）。
+- **ModalMask 职责边界**：`ModalMask` 只是「遮罩 + 任意 child」基座，**不自带 ESC
+  关闭与焦点管理**——ESC / 初始焦点 / 关闭后焦点归还由面板或业务内容自行负责（可复用
+  `sync_focus_trap()` 协议）；遮罩点击关闭由 `on_mask_click` 决定（默认不关闭），
+  与 Modal 的 `on_cancel` 语义分开。裸 `window.modal_mask.show(child=...)` 不产生
+  对话框外壳，也不注册 `focus_trap` 之外的任何键盘行为。
 - 浮动层出现/隐藏/重排后，框架校正焦点、鼠标捕获与 hover 状态。
 - 外点关闭：`MOUSE_DOWN` 目标解析之前按插入序自顶向下检查
   `dismiss_on_outside_click`；barrier 条目不会因外点关闭。

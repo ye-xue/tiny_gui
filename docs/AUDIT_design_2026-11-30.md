@@ -737,8 +737,8 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 | P1-A(2) | `6db4e289` | 展示/反馈/导航/树表/Console/选择控件焦点 + 键盘 + 命中（10 个测试文件 180+ 用例） |
 | P1-A(3) | `46ac81ac` | Rate/Segmented/Select/Picker/Input 件/Transfer/Upload/Carousel/Collapse（80+ 用例） |
 | P1-B | `8247ae3f` | disabled 闸门（Chart/Console/Scrollbar/Splitter/ListView/GridView/Segmented/Effects.Disabled）、校验态双通道、浮层焦点协议（`sync_focus_trap`）、Picker 键盘、Fullscreen 退出、Image 预览（150+ 用例） |
-| P2 | 收尾批次 | 动效 token 收口、compact 覆盖矩阵 + 4px 网格、Effects.Shadow 同档、Loading 遮罩、Chart 数字格式/轴宽/hover 色板、Table 一致性、Divider 长标题、focus demo（`examples/core/demo_focus_ring.py`）；AGENTS/GUIDE_design/CHANGELOG 同步 |
+| P2 收尾 | 遗留项批次 | Chart 表面圆角 8 + 图例 swatch 独立圆角、Effects Background/Border/Shadow 圆角、Console 复制反馈/等宽/滚动条热区、Table 三角热区/排序字号、Pagination 空数据/禁用色/小档字号、Steps hover、Table 树缩进/箭头间距 4px 网格、GUIDE_overlay 焦点归属与 ModalMask 文档 |
 
-- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 9857+ passed / 72 skipped（审计基线 9231 passed）。
+- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 9932+ passed / 72 skipped（审计基线 9231 passed）。
 - 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认并记录在 CHANGELOG 与提交信息；决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
-- 已知后续项（非阻塞）：Picker 面板（popover 非 barrier 层）Tab 焦点作用域、Chart 背景圆角 4→8、Chart 图例 swatch 圆角、Chart compact 表、Scrollbar 轨道/滑块圆角统一、Table/Console 其余 P2 细项、ModalMask 文档化。
+- 已知后续项（非阻塞）：Picker 面板（popover 非 barrier 层）Tab 焦点作用域；Chart compact 度量表、分类色与语义色分离、暗色表面跟随；Scrollbar 轨道/滑块圆角统一；表格进度条百分比字号（`cells_mixin`，条高由字号派生需视觉确认）、三角/排序指示器字面量几何 token 化；Steps 无 `on_change` 时点击仍切换的交互语义；Container 表面角色、ListView hover/行高、Effects 文档边界等 P2/P3 细项。

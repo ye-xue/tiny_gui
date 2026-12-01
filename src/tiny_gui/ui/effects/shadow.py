@@ -1,7 +1,7 @@
 """
 Shadow 阴影包装组件
 
-在子组件后方绘制矩形阴影，再渲染子组件。
+在子组件后方绘制阴影（默认矩形直角；``radius`` > 0 时贴合圆角表面），再渲染子组件。
 
 阴影令牌**按档成组**读取（``light`` / ``medium`` / ``secondary``）：颜色、
 下移偏移、模糊半径必须来自同一档（GUIDE_design §2.4 / AGENTS §6），禁止跨档
@@ -10,6 +10,7 @@ Shadow 阴影包装组件
 用法：
     Shadow(child=card)                       # light 档（默认，color/offset_y/blur 同档）
     Shadow(shadow="medium", child=card)      # 语义档位切换
+    Shadow(child=card, radius=8)             # 圆角阴影：贴合圆角表面（分层圆角矩形近似）
     Shadow(child=card, blur_radius=6)        # 高级覆盖：只覆盖模糊半径，其余仍取 light 档
 """
 
@@ -21,6 +22,10 @@ from ...theme import theme_manager
 from ..attributes import reactive_attr
 from ..core import Component
 from ._base import _SingleChildEffectBase
+
+#: 圆角阴影分层数（同心圆角矩形叠出柔和边缘，与 ``ui/feedback/_shadow.py`` 做法一致）。
+#: 渲染接口 ``IGraphicsContext.draw_shadow`` 只支持矩形，圆角阴影需组件侧分层绘制。
+_ROUNDED_SHADOW_LAYERS = 8
 
 #: 阴影档位 → (颜色 token, 下移偏移 token, 模糊半径 token)。同档成组读取。
 _SHADOW_TIERS: Dict[str, Tuple[str, str, str]] = {
@@ -47,6 +52,7 @@ class Shadow(_SingleChildEffectBase):
     用法：
         Shadow(child=card)                   # light 档
         Shadow(shadow="secondary", child=card)
+        Shadow(child=card, radius=8)         # 圆角表面阴影（F-PRIM-06）
         Shadow(child=card, color=Color(0, 0, 0, 40))  # 高级覆盖：只改颜色
 
     Args:
@@ -56,6 +62,8 @@ class Shadow(_SingleChildEffectBase):
         offset_x: **高级覆盖**——阴影水平偏移（默认 0，主题无横向 offset token）
         offset_y: **高级覆盖**——阴影垂直偏移；None 时取档位偏移令牌
         blur_radius: **高级覆盖**——阴影模糊半径；None 时取档位模糊令牌
+        radius: 阴影贴合表面的圆角半径；None（默认）为直角（旧行为），>0 时按
+            圆角矩形分层近似（渲染接口 ``draw_shadow`` 只支持矩形）
 
     注意：显式覆盖项与档位令牌可能来自不同档（“高级覆盖”由调用方负责一致性）；
     未覆盖的项始终与 ``shadow`` 档位保持一致。
@@ -66,6 +74,7 @@ class Shadow(_SingleChildEffectBase):
     shadow_offset_x: Optional[float] = reactive_attr(default=None, invalidates="repaint")
     shadow_offset_y: Optional[float] = reactive_attr(default=None, invalidates="repaint")
     blur_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
+    radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
 
     def __init__(
         self,
@@ -75,6 +84,7 @@ class Shadow(_SingleChildEffectBase):
         offset_x: Optional[float] = None,
         offset_y: Optional[float] = None,
         blur_radius: Optional[float] = None,
+        radius: Optional[float] = None,
         **kwargs,
     ):
         """
@@ -85,6 +95,7 @@ class Shadow(_SingleChildEffectBase):
             offset_x: 高级覆盖——阴影水平偏移（支持 Signal/Memo getter）
             offset_y: 高级覆盖——阴影垂直偏移（None 取档位偏移；支持 Signal/Memo getter）
             blur_radius: 高级覆盖——阴影模糊半径（None 取档位模糊；支持 Signal/Memo getter）
+            radius: 表面圆角半径（None 默认直角；>0 分层圆角近似；支持 Signal/Memo getter）
         """
         super().__init__(child=child, **kwargs)
         # 手写 property 的私有字段先于 setter 初始化（相等守卫会读取）
@@ -94,6 +105,7 @@ class Shadow(_SingleChildEffectBase):
         self.shadow_offset_x = offset_x
         self.shadow_offset_y = offset_y
         self.blur_radius = blur_radius
+        self.radius = radius
 
     @property
     def shadow(self) -> str:
@@ -148,6 +160,17 @@ class Shadow(_SingleChildEffectBase):
             return float(self.shadow_offset_y)
         return self._tier_tokens()[1]
 
+    @property
+    def effective_radius(self) -> float:
+        """最终生效的表面圆角（``None`` 默认直角以保持旧绘制；显式 0 同为直角）。
+
+        与 Background / Border 不同，Shadow 默认**不**继承主题 ``border_radius``：
+        圆角阴影是新增能力（F-PRIM-06），默认 None 必须与旧直角阴影绘制完全一致。
+        """
+        if self.radius is None:
+            return 0.0
+        return max(0.0, float(self.radius))
+
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：布局矩形 ∪ 阴影矩形（offset ± blur），供视口剔除使用。"""
         blur = max(0.0, self.effective_blur_radius)
@@ -159,16 +182,51 @@ class Shadow(_SingleChildEffectBase):
         y1 = max(self.height, oy + self.height + blur)
         return (x0, y0, x1 - x0, y1 - y0)
 
+    def _render_rounded_shadow(self, ctx: IGraphicsContext, radius: float):
+        """圆角表面阴影：同心圆角矩形分层近似（F-PRIM-06）。
+
+        渲染接口 ``IGraphicsContext.draw_shadow`` 只支持矩形，无法表达圆角；
+        这里沿用浮层阴影（``ui/feedback/_shadow.py``）的做法：由外向内绘制
+        ``_ROUNDED_SHADOW_LAYERS`` 层同心圆角矩形，每层外扩 ``blur / N``、圆角
+        同步增大，alpha 均分后叠加成柔和衰减。几何范围与 ``paint_bounds`` 一致
+        （各层最大外扩 blur，offset 按层比例施加）。
+        """
+        color = self.effective_shadow_color
+        if color.a <= 0:
+            return
+        ox = self.effective_offset_x
+        oy = self.effective_offset_y
+        blur = max(0.0, self.effective_blur_radius)
+        layer_color = color.with_alpha(max(1, int(round(color.a / _ROUNDED_SHADOW_LAYERS))))
+        for i in range(_ROUNDED_SHADOW_LAYERS, 0, -1):
+            ratio = i / _ROUNDED_SHADOW_LAYERS
+            grow = blur * ratio
+            ctx.draw_rectangle(
+                Rect(
+                    ox * ratio - grow,
+                    oy * ratio - grow,
+                    self.width + grow * 2,
+                    self.height + grow * 2,
+                ),
+                fill_color=layer_color,
+                radius=radius + grow,
+            )
+
     def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
 
-        shadow_rect = Rect(0, 0, self.width, self.height)
-        ctx.draw_shadow(
-            shadow_rect,
-            self.effective_shadow_color,
-            self.effective_offset_x,
-            self.effective_offset_y,
-            self.effective_blur_radius,
-        )
+        radius = self.effective_radius
+        if radius > 0:
+            # 圆角表面：分层圆角矩形近似（渲染器 draw_shadow 不支持圆角）
+            self._render_rounded_shadow(ctx, radius)
+        else:
+            # 直角（默认 / 显式 0）：保持旧行为与旧调用，向后兼容
+            ctx.draw_shadow(
+                Rect(0, 0, self.width, self.height),
+                self.effective_shadow_color,
+                self.effective_offset_x,
+                self.effective_offset_y,
+                self.effective_blur_radius,
+            )
         self._child.paint(ctx)

@@ -317,7 +317,8 @@ class TestDisplayMetrics:
 
 class TestNavigationMetrics:
     def test_pagination(self):
-        assert pagination_metrics(SMALL) == {"btn_size": 24, "font_size": 10, **PAGINATION_EXTRA}
+        # F-NAV-23：small 档字号 10 → font_size_sm（antd 最小正文 12）
+        assert pagination_metrics(SMALL) == {"btn_size": 24, "font_size": 12, **PAGINATION_EXTRA}
         assert pagination_metrics(DEFAULT) == {"btn_size": 32, "font_size": 12, **PAGINATION_EXTRA}
         assert pagination_metrics(LARGE) == {"btn_size": 40, "font_size": 14, **PAGINATION_EXTRA}
 
@@ -329,7 +330,7 @@ class TestNavigationMetrics:
 
     def test_table_tiers(self):
         base = {
-            "tree_indent": 15,
+            "tree_indent": 16,
             "expand_icon_size": 12,
             "expand_column_padding": 4,
             "cell_padding_x": 12,
@@ -337,7 +338,7 @@ class TestNavigationMetrics:
             "header_padding_x": 12,
             "summary_padding_x": 12,
             "auto_wrap_extra": 8,
-            "expand_arrow_gap": 6,
+            "expand_arrow_gap": 8,
             "bar_radius": 100,
             "data_bar_padding": 4,
             "icon_gap": 8,

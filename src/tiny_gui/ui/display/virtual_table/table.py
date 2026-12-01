@@ -13,6 +13,7 @@ from ....core.events import EventType
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
 from ....theme import theme_manager
+from ..._hit_area import HIT_MIN_SIZE, expand_hit_rect
 from ..._metrics import table_metrics
 from ...core import BoxConstraints, Component
 from ...enums import ComponentSize, ScrollbarMode, TableCellType, TableColumnAlign, TableWidthMode
@@ -765,6 +766,98 @@ class Table(
         if right <= left:
             return None
         return (first_x, left, right)
+
+    def _expand_caret_hit_range(self) -> Optional[Tuple[float, float]]:
+        """展开三角外扩命中带（F-TB-17）：视觉三角外扩到短边 ≥24 的横向区间。
+
+        视觉几何不变（三角仍是首列左侧手绘图形，见 ``_render_expand_carets``）；
+        命中以视觉三角矩形为基准经 :func:`expand_hit_rect` 外扩，再钳到首列
+        可见区间——外扩只在本列内放宽，不抢占相邻列单元格点击。
+
+        首列已水平滚出（``first_x < 0``，三角被视口裁剪）时返回 None：此时
+        热区与视觉裁剪带同源（沿用首列左 14px 视觉带），避免外扩区压住首列
+        剩余可见内容。
+        """
+        geometry = self._expand_caret_geometry()
+        if geometry is None:
+            return None
+        first_x = geometry[0]
+        if first_x < 0:
+            return None
+        metrics = table_metrics()
+        icon_x = first_x + float(metrics["expand_column_padding"])
+        icon_width = max(
+            1.0, float(metrics["expand_icon_size"]) - float(metrics["expand_column_padding"])
+        )
+        hit_x, _hit_y, hit_w, _hit_h = expand_hit_rect(icon_x, 0.0, icon_width, HIT_MIN_SIZE)
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
+        if not col_widths:
+            return None
+        content_right = float(self.width - self._v_scrollbar_width)
+        first_col_right = min(first_x + float(col_widths[0]), content_right)
+        left = max(0.0, hit_x)
+        if left + hit_w > first_col_right:
+            # 首列起点贴表格左缘（或首列较窄）：向右平移，尽量保持 ≥24 命中
+            left = max(0.0, first_col_right - hit_w)
+        right = min(left + hit_w, first_col_right)
+        if right <= left:
+            return None
+        return (left, right)
+
+    def _try_expand_caret_press(self, event) -> bool:
+        """展开三角外扩命中（F-TB-17）：命中返回 True 并消费按下事件。
+
+        与 events mixin 的交互闸门保持一致（disabled / loading-error 不响应、
+        编辑态先让原逻辑提交编辑）；命中后切换行展开，视觉与布局不变。
+        """
+        if getattr(event, "type", None) is not EventType.MOUSE_DOWN:
+            # 直接调用本方法的合成事件（测试 / 内部转发）可能没有 type：只走原逻辑
+            return False
+        if not hasattr(event, "mouse") or not event.mouse:
+            return False
+        if self.disabled or self._state_blocking() or self._editing_cell is not None:
+            return False
+        if not (self._expandable and self._expand_on_row_click):
+            return False
+        # 仅当按下命中表格自身（外扩带是表格自绘区域）：子组件冒泡上来的
+        # 按下（展开区内的子组件 / 滚动条）不得被误判成三角点击
+        if getattr(event, "target", None) is not self:
+            return False
+        local_x, local_y = event.local_x, event.local_y
+        if local_y < self._header_height:
+            return False
+        # 首列是内部选择 / 行序号列时，原逻辑优先处理该列的点击（行选择等），
+        # 不得被三角外扩带抢走；这里保持同一优先级。
+        clicked_col = self._get_col_at(local_x)
+        if 0 <= clicked_col < len(self._columns):
+            clicked = self._columns[clicked_col]
+            if self._is_selection_column(clicked) or self._is_row_series_column(clicked):
+                return False
+        row_idx = self._get_row_idx_at_y(local_y)
+        if row_idx < 0 or row_idx >= self._get_total_row_count():
+            return False
+        if self._get_row_data(row_idx) is None:
+            return False
+        hit_range = self._expand_caret_hit_range()
+        if hit_range is None:
+            return False
+        left, right = hit_range
+        if not (left <= local_x < right):
+            return False
+        self.toggle_row_expand_at(row_idx)
+        event.stop_propagation()
+        return True
+
+    def _handle_mouse_down(self, event):
+        """按下：先判展开三角外扩命中，未命中再走 events mixin 原逻辑。
+
+        events mixin 只按首列左 14px 视觉带判三角点击；这里先用
+        :meth:`_expand_caret_hit_range` 的 ≥24 命中带接管，其余交互（表头排序 /
+        列宽拖拽 / 行选择 / 单元格编辑）完全保持原路径。
+        """
+        if self._try_expand_caret_press(event):
+            return
+        super()._handle_mouse_down(event)
 
     def _render_expand_carets(self, context: IGraphicsContext) -> None:
         """首列左侧绘制展开指示三角（点击热区内切换，见 ``_expand_caret_geometry``）。

@@ -186,8 +186,8 @@ class TestCompactMetrics:
         assert popconfirm_metrics()["min_width"] == 160
         assert cascader_metrics(ComponentSize.MEDIUM)["menu_width"] == 160
         assert tree_select_metrics()["max_height"] == 280
-        # 表格 tree_indent 属于组件固定尺寸，compact 不改变
-        assert table_metrics()["tree_indent"] == 15
+        # 表格 tree_indent 属于组件固定尺寸，compact 不改变；F-TB-18：15 → 16（4px 网格）
+        assert table_metrics()["tree_indent"] == 16
 
     def test_theme_switch_updates_metrics(self, compact_theme):
         theme_manager.set_theme("light")

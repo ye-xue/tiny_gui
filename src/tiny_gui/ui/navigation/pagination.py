@@ -31,6 +31,7 @@ class Pagination(FocusableMixin, Component):
     - 支持总条数显示
     - 支持每页条数选择
     - 支持页码省略
+    - 空数据（total=0）且无附属内容时整体不渲染（对齐 antd，F-NAV-28）
 
     用法：
         Pagination(total=100, page_size=10, on_change=lambda page, size: print(page, size))
@@ -196,6 +197,21 @@ class Pagination(FocusableMixin, Component):
             return 1
         return math.ceil(self._total / self._page_size)
 
+    @property
+    def _has_accessories(self) -> bool:
+        """是否有独立于页码行的附属内容（总数文本 / 每页条数 / 跳页输入）。"""
+        return self._show_total is not None or self._show_size_changer or self._quick_jumper
+
+    @property
+    def _is_empty(self) -> bool:
+        """空数据且无附属内容：整个分页器不可见（F-NAV-28，对齐 antd 隐藏）。
+
+        ``total == 0`` 时页码行（页码「1」与上一页/下一页箭头）没有意义，一律不绘制；
+        仅当显式配置了 ``show_total`` / ``show_size_changer`` / ``quick_jumper`` 等
+        附属内容时才保留容器（否则布局为 0×0，完全不可见）。
+        """
+        return self._total == 0 and not self._has_accessories
+
     def __init__(
         self,
         total: int = 0,
@@ -217,7 +233,7 @@ class Pagination(FocusableMixin, Component):
     ):
         """
         Args:
-            total: 数据总条数
+            total: 数据总条数（为 0 且无附属内容时不渲染页码「1」与箭头，整组件隐藏）
             page_size: 每页显示条数
             current: 当前页码
             on_change: 用户翻页回调，接收 (page, page_size)
@@ -231,7 +247,7 @@ class Pagination(FocusableMixin, Component):
             quick_jumper: 显示快速跳页输入框
             simple: 简洁模式（仅上一页 / 页码 / 下一页）
             page_size_options: 每页条数候选（默认 10/20/50/100）
-            disabled: 是否禁用
+            disabled: 禁用交互（不覆盖 primary 等语义色，AGENTS §6）
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
@@ -354,7 +370,7 @@ class Pagination(FocusableMixin, Component):
     def _handle_key_down(self, event) -> None:
         """键盘导航：方向键移动焦点并翻页（与 RadioGroup/Tabs 同一自动激活语义），
         Enter / Space 激活当前焦点按钮（重复确认幂等，F-NAV-05）。"""
-        if event.target is not self or self.disabled or not self.is_focused():
+        if event.target is not self or self.disabled or not self.is_focused() or self._is_empty:
             return
         key = getattr(event, "key", None)
         if key is None:
@@ -447,7 +463,12 @@ class Pagination(FocusableMixin, Component):
         ]
 
     def _get_pager_rects(self) -> List[Tuple]:
-        """返回按钮的本地坐标矩形列表（相对于组件左上角）"""
+        """返回按钮的本地坐标矩形列表（相对于组件左上角）。
+
+        ``total == 0`` 时没有可翻页内容，页码行不存在（返回空列表，F-NAV-28）。
+        """
+        if self._total == 0:
+            return []
         if self.simple:
             return self._simple_rects()
         pagers = self._get_pagers()
@@ -477,30 +498,37 @@ class Pagination(FocusableMixin, Component):
 
     def _get_total_width(self) -> float:
         btn_size = self.effective_btn_size
-        gap = self.effective_gap
         metrics = pagination_metrics(self.size)
-        total_text_w = self._get_offset_x()
+        offset_x = self._get_offset_x()
+        extra_gap = float(metrics["extra_gap"])
 
         if self.simple:
+            if self._total == 0:
+                # 空数据无页码行，只剩可能的总数文本（F-NAV-28）
+                return float(offset_x)
             last = self._simple_rects()[-1]
-            return float(total_text_w + last[1] + last[3])
+            return float(offset_x + last[1] + last[3])
 
-        pagers = self._get_pagers()
-        pager_w = (len(pagers) + 2) * btn_size + (len(pagers) + 1) * gap
-        extra_w = 0.0
-        extra_gap = float(metrics["extra_gap"])
+        width = offset_x
+        if self._total > 0:
+            pagers = self._get_pagers()
+            width += (len(pagers) + 2) * btn_size + (len(pagers) + 1) * self.effective_gap
+        # 附属内容之间保留 extra_gap；空数据时首个附属内容前不留前导空隙
         if self._show_size_changer:
-            extra_w += extra_gap + metrics["size_select_width"]
+            if width > 0:
+                width += extra_gap
+            width += metrics["size_select_width"]
         if self._quick_jumper:
-            extra_w += (
-                extra_gap
-                + self._jump_label_width("跳至")
+            if width > 0:
+                width += extra_gap
+            width += (
+                self._jump_label_width("跳至")
                 + metrics["jump_gap"]
                 + metrics["jump_input_width"]
                 + metrics["jump_gap"]
                 + self._jump_label_width("页")
             )
-        return total_text_w + pager_w + extra_w
+        return float(width)
 
     def _jump_label_width(self, text: str) -> float:
         return self._measure_text_width(text, self.effective_font_size)
@@ -672,6 +700,9 @@ class Pagination(FocusableMixin, Component):
                 break
 
     def get_preferred_size(self) -> Tuple[float, float]:
+        if self._is_empty:
+            # 空数据且无附属内容：不占布局（整组件不可见，F-NAV-28）
+            return (0.0, 0.0)
         return (self._get_total_width(), self.effective_btn_size)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -698,9 +729,13 @@ class Pagination(FocusableMixin, Component):
         extra_gap = float(metrics["extra_gap"])
         offset_x = self._get_offset_x()
         btn = self.effective_btn_size
-        pagers = self._get_pagers()
-        pager_w = (len(pagers) + 2) * btn + (len(pagers) + 1) * self.effective_gap
-        x = offset_x + pager_w + extra_gap
+        if self._total > 0:
+            pagers = self._get_pagers()
+            pager_w = (len(pagers) + 2) * btn + (len(pagers) + 1) * self.effective_gap
+            x = offset_x + pager_w + extra_gap
+        else:
+            # 空数据无页码行：附属控件紧接总数文本（F-NAV-28）
+            x = offset_x
         if self._size_select is not None:
             w, h = self._size_select.layout(
                 BoxConstraints.tight(float(metrics["size_select_width"]), self._widget_height())
@@ -723,20 +758,25 @@ class Pagination(FocusableMixin, Component):
             self._jump_suffix_rect = (x, (self.height - suffix_h) / 2, suffix_w, suffix_h)
 
     def render(self, context: IGraphicsContext):
+        # 空数据且无附属内容：整个组件不绘制（antd 空数据隐藏，F-NAV-28）
+        if self._is_empty:
+            return
         if self._total_text() is not None:
             self._render_total(context)
         if self.simple:
-            self._render_simple(context)
-            # focus-visible：焦点环最后绘制（绘制期属性，不触发布局）
-            self._paint_focus_ring_at_pager(context, self._get_offset_x())
+            if self._total > 0:
+                self._render_simple(context)
+                # focus-visible：焦点环最后绘制（绘制期属性，不触发布局）
+                self._paint_focus_ring_at_pager(context, self._get_offset_x())
             return
-        self._render_pagers(context)
+        # total == 0 时页码行不存在，只保留附属内容（总数 / 每页条数 / 跳页）
+        if self._total > 0:
+            self._render_pagers(context)
         self._render_widgets(context)
         self._paint_focus_ring_at_pager(context, self._get_offset_x())
 
     def _render_simple(self, context: IGraphicsContext):
         theme = theme_manager.current_theme
-        font = Font(size=self.effective_font_size, weight=400)
         active_font = Font(size=self.effective_font_size, weight=600)
         offset_x = self._get_offset_x()
 
@@ -747,7 +787,8 @@ class Pagination(FocusableMixin, Component):
                     key == "next" and self._current >= self._total_pages
                 )
                 if is_disabled:
-                    icon_color = theme.text_tertiary
+                    # antd 语义：禁用箭头用 textDisabled（F-NAV-24）
+                    icon_color = theme.text_disabled
                 elif is_hovered:
                     icon_color = theme.primary
                 else:
@@ -769,9 +810,10 @@ class Pagination(FocusableMixin, Component):
                 )
                 continue
 
-            text_color = theme.text_disabled if not self.enabled else theme.primary
+            # 简洁模式的中间文本即当前页：disabled 只禁交互，不覆盖 primary 语义色
+            text_color = theme.primary
             text = self._simple_label()
-            btn_font = font if not self.enabled else active_font
+            btn_font = active_font
             tw, th = self._measure_text(text, self.effective_font_size)
             context.draw_text(
                 text,
@@ -841,7 +883,7 @@ class Pagination(FocusableMixin, Component):
         transparent = Color(0, 0, 0, 0)
         border_default = theme_manager.current_theme.border_secondary
         text_primary_tok = theme_manager.current_theme.text
-        text_secondary_tok = theme_manager.current_theme.text_disabled
+        text_disabled_tok = theme_manager.current_theme.text_disabled
 
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
             rx_abs = offset_x + rx
@@ -852,15 +894,11 @@ class Pagination(FocusableMixin, Component):
                 key == "next" and self._current >= self._total_pages
             )
 
-            if is_active and self.enabled:
-                # EP 语义：激活 = 文字主色 + 加粗，无实底
+            if is_active:
+                # EP 语义：激活 = 文字主色 + 加粗，无实底；
+                # disabled 只禁交互、不覆盖语义色（F-NAV-24 / AGENTS §6）
                 bg_color = transparent
                 text_color = primary_color
-                btn_font = active_font
-            elif is_active:
-                # 禁用态仍以加粗区分当前页（disabled 不覆盖语义，仅弱化颜色）
-                bg_color = transparent
-                text_color = text_secondary_tok
                 btn_font = active_font
             elif is_hovered and not is_disabled:
                 # EP 语义：悬停 = 文字主色，无背景/边框变化
@@ -869,7 +907,7 @@ class Pagination(FocusableMixin, Component):
                 btn_font = font
             elif is_disabled:
                 bg_color = transparent
-                text_color = text_secondary_tok
+                text_color = text_disabled_tok
                 btn_font = font
             else:
                 bg_color = transparent
@@ -895,12 +933,12 @@ class Pagination(FocusableMixin, Component):
                 arrow_x = offset_x + rx + (rw - arrow_s) / 2
                 arrow_y = ry + (rh - arrow_s) / 2
                 icon_color = (
-                    theme_manager.current_theme.white
-                    if is_active
+                    theme_manager.current_theme.primary
+                    if is_hovered and not is_disabled
                     else (
-                        theme_manager.current_theme.primary
-                        if is_hovered and not is_disabled
-                        else (theme_manager.current_theme.text_tertiary if is_disabled else theme_manager.current_theme.text)
+                        theme_manager.current_theme.text_disabled
+                        if is_disabled
+                        else theme_manager.current_theme.text
                     )
                 )
                 icon_factory = Left if key == "prev" else Right

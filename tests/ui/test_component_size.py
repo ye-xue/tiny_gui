@@ -290,7 +290,8 @@ class TestPaginationSize:
         assert Pagination(total=100, size="large").effective_btn_size == 40
 
     def test_font_tiers(self):
-        assert Pagination(total=100, size="small").effective_font_size == 10
+        # F-NAV-23：small 档不低于 antd 最小正文 12（与 medium 同用 font_size_sm）
+        assert Pagination(total=100, size="small").effective_font_size == 12
         assert Pagination(total=100).effective_font_size == 12
         assert Pagination(total=100, size="large").effective_font_size == 14
 

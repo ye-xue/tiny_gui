@@ -1908,9 +1908,11 @@ class VirtualTableRenderMixin:
         context.draw_path(path, fill_color=down_color)
         path.dispose()
 
-        # 多列排序序号
+        # 多列排序序号（F-TB-15）：序号是常规表头信息而非密集 HUD / 角标，
+        # 字号取 ``font_size_sm``（12）——``font_size_xs``（10）低于 antd 最小
+        # 正文 12，仅允许密集 HUD / 角标使用（如工具栏图标内数字）。
         if self._multiple_sort and sort_info is not None and len(self._sort_states) > 1:
-            num_font_size = theme_manager.current_theme.font_size_xs
+            num_font_size = theme_manager.current_theme.font_size_sm
             num_font = Font(size=num_font_size, weight=600)
             context.draw_text(
                 str(sort_info[0] + 1),

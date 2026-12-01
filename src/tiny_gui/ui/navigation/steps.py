@@ -109,7 +109,8 @@ class Steps(FocusableMixin, Component):
             items: 步骤项列表（None 表示空列表）
             current: 当前步骤索引
             orientation: 步骤条方向（horizontal / vertical）
-            on_change: 用户/命令切换且实际变化时的回调，接收当前索引
+            on_change: 用户/命令切换且实际变化时的回调，接收当前索引；
+                提供后步骤可点击，hover 时标题显示 primary 反馈（F-NAV-27）
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
@@ -235,6 +236,11 @@ class Steps(FocusableMixin, Component):
             return "active"
         else:
             return "waiting"
+
+    @property
+    def _hover_feedback_enabled(self) -> bool:
+        """是否显示 hover 反馈：仅对可点击步骤（配置了 ``on_change``）且未禁用（F-NAV-27）。"""
+        return self._on_change is not None and not self.disabled
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
@@ -377,6 +383,8 @@ class Steps(FocusableMixin, Component):
         wait_color = theme_manager.current_theme.text_quaternary
         white_color = theme_manager.current_theme.white
         border_color = theme_manager.current_theme.fill
+        # F-NAV-27：仅「可点击」（存在 on_change）且未禁用时给 hover 反馈
+        hovered_step = self._hovered_step if self._hover_feedback_enabled else -1
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -410,8 +418,8 @@ class Steps(FocusableMixin, Component):
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
-            # antd 语义：标题各状态均为 colorText
-            title_color = theme_manager.current_theme.text
+            # antd 语义：标题各状态均为 colorText；可点击 hover 时转 primary 作为反馈
+            title_color = primary_color if i == hovered_step else theme_manager.current_theme.text
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx - title_w / 2, cy + circle_r + title_gap, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
@@ -453,6 +461,8 @@ class Steps(FocusableMixin, Component):
         wait_color = theme_manager.current_theme.text_quaternary
         white_color = theme_manager.current_theme.white
         border_color = theme_manager.current_theme.fill
+        # F-NAV-27：仅「可点击」（存在 on_change）且未禁用时给 hover 反馈
+        hovered_step = self._hovered_step if self._hover_feedback_enabled else -1
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -486,8 +496,8 @@ class Steps(FocusableMixin, Component):
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
-            # antd 语义：标题各状态均为 colorText
-            title_color = theme_manager.current_theme.text
+            # antd 语义：标题各状态均为 colorText；可点击 hover 时转 primary 作为反馈
+            title_color = primary_color if i == hovered_step else theme_manager.current_theme.text
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx + circle_r + vertical_text_gap, cy - title_h / 2 - desc_gap, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)

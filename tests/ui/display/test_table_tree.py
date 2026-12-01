@@ -200,7 +200,8 @@ class TestTreeSelection:
 class TestTreeRenderAndMore:
     def test_metrics(self):
         metrics = table_metrics()
-        assert metrics["tree_indent"] == 15
+        # F-TB-18：tree_indent 15 → 16（4px 网格）
+        assert metrics["tree_indent"] == 16
         assert metrics["expand_icon_size"] == 12
         assert metrics["expand_column_padding"] == 4
 
