@@ -190,6 +190,16 @@ class Scrollbar(Component):
         return float(scrollbar_metrics()["size"])
 
     @property
+    def radius(self) -> float:
+        """轨道与滑块统一圆角：胶囊半径 = 轨道粗细 / 2（尺寸派生）。
+
+        F-PRIM-12：此前轨道读 ``theme.border_radius_sm``、滑块读 ``fixed_size // 2``，
+        同一条内两种圆角来源（自定义 ``border_radius`` 时轨道变圆、滑块不变）。
+        统一为尺寸派生胶囊（antd 滚动条语义）；轨道与滑块只读这一个出口。
+        """
+        return self.fixed_size / 2
+
+    @property
     def min_thumb_size(self) -> float:
         """滑块长度绝对下限：每次读当前主题 metrics（B3-9）。"""
         return float(scrollbar_metrics()["min_thumb_size"])
@@ -443,7 +453,8 @@ class Scrollbar(Component):
                 track_rect,
                 fill_color=self._get_track_color(),
                 border_color=None,
-                radius=theme_manager.current_theme.border_radius_sm,
+                # 轨道与滑块同一胶囊半径来源（F-PRIM-12）
+                radius=self.radius,
             )
 
         # 滑块用局部坐标：thumb_rect 已是相对滚动条原点的偏移
@@ -454,7 +465,8 @@ class Scrollbar(Component):
             thumb_render_rect,
             fill_color=self._get_thumb_color(),
             border_color=None,
-            radius=self.fixed_size // 2,
+            # 轨道与滑块同一胶囊半径来源（F-PRIM-12）
+            radius=self.radius,
         )
 
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:

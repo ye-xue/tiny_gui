@@ -62,6 +62,18 @@ focus_trap / owner / placement / dismiss）的唯一来源。
 - **嵌套**：多层陷阱按打开顺序记录/逐层归还；焦点已被用户移到陷阱外时不抢回；
 - **Tab 不逃逸**：由 :meth:`OverlayHost.focus_order` 的陷阱过滤保证（本协议只
   负责焦点进入/归还，不改变遍历顺序）。
+
+焦点作用域协议（非 barrier 交互面板，如 Picker 面板）：
+
+- **注册**：面板打开期间由组件调用 :meth:`OverlayHost.set_focus_scope` 把条目
+  根标记为焦点作用域；关闭 / 出层 / 销毁时取消标记（宿主在 detach / dispose
+  时也会自动清除）。
+- **遍历限制**：最靠上的可见 ``focus_scope`` 条目为当前作用域，
+  :meth:`OverlayHost.focus_order` 把 Tab / Shift+Tab 候选裁剪到该条目子树；
+  作用域内无可聚焦组件时 Tab 无操作（不逃逸到页面）。
+- **与陷阱正交**：不移动焦点、不拦截鼠标、不改变外点关闭与
+  ``consume_outside_press``；``barrier + focus_trap`` 条目更靠上时陷阱优先
+  （modal 叠在 Picker 面板上时仍按 modal 陷阱遍历）。
 """
 
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
@@ -359,6 +371,9 @@ class OverlayHost(Component):
         self._focus_trap_pending_enter: Optional[Component] = None
         # 窗口销毁 / 清空条目期间挂起焦点同步（避免关闭过程中逐条归还焦点）
         self._focus_sync_suspended = False
+        # 焦点作用域协议（非 barrier 交互面板）：显式标记的条目根组件集合。
+        # 与 barrier + focus_trap 正交，只影响 focus_order 的 Tab 遍历过滤。
+        self._focus_scope_components: set = set()
 
     # ==================== 查询 ====================
 
@@ -825,6 +840,7 @@ class OverlayHost(Component):
 
     def _detach_overlay_entry(self, entry) -> None:
         """出栈：隐藏组件并保留层内实例（可再次入栈复用）。"""
+        self._focus_scope_components.discard(entry.component)
         component = entry.component
         if not getattr(component, "_is_mounted", False):
             return
@@ -852,13 +868,15 @@ class OverlayHost(Component):
                 for component in list(layer._children):
                     self._dispose_component(component)
         finally:
-            # 窗口关闭/清空是焦点陷阱的终点：不再逐条归还焦点
+            # 窗口关闭/清空是焦点陷阱与焦点作用域的终点：不再逐条归还焦点
             self._focus_sync_suspended = False
             self._focus_trap_owner = None
             self._focus_trap_returns.clear()
             self._focus_trap_pending_enter = None
+            self._focus_scope_components.clear()
 
     def _dispose_component(self, component: Component, terminal: bool = True) -> None:
+        self._focus_scope_components.discard(component)
         layer = self.layer_for(component)
         if layer is None:
             if terminal:
@@ -1012,7 +1030,10 @@ class OverlayHost(Component):
         - 内容组件在前（深度优先）；条目组件按插入序及其内部树序；
         - 被 barrier 条目遮挡的组件不参与（焦点不下沉）；
         - 存在可见的 barrier + ``focus_trap`` 条目时，焦点限制在该条目及其
-          上方条目（modal 内 Tab 不逃逸）。
+          上方条目（modal 内 Tab 不逃逸）；
+        - 存在可见的 ``focus_scope`` 条目（非 barrier 交互面板，如 Picker 面板）
+          时，焦点限制在该条目子树内；作用域条目位于 ``focus_trap`` 条目之下时
+          陷阱优先，不叠加作用域过滤。
         """
         candidates = set(components)
         entries = self._records.entries
@@ -1053,11 +1074,70 @@ class OverlayHost(Component):
                 if component in entry_of and entry_of[component] >= trap_index
             }
 
+        # 2b) 焦点作用域（非 barrier 交互面板）：最靠上的可见 focus_scope 条目
+        #     把 Tab 限制在其子树内。barrier + focus_trap 条目更靠上时陷阱优先。
+        scope_root = self.focus_scope_root()
+        scope_index = self._records.index_of(scope_root) if scope_root is not None else None
+        if scope_root is not None and scope_index is not None:
+            if trap_index is None or scope_index >= trap_index:
+                order = {
+                    component: key
+                    for component, key in order.items()
+                    if component in entry_of and entry_of[component] == scope_index
+                }
+
         # 3) 过滤被遮挡组件，按插入序 + 树序排序
         return sorted(
             (component for component in order if not self.is_blocked_by_opaque(component)),
             key=lambda component: order[component],
         )
+
+    # ==================== 焦点作用域协议（非 barrier 交互面板） ====================
+
+    def set_focus_scope(self, component: Component, enabled: bool = True) -> None:
+        """标记 / 取消浮层条目的焦点作用域（Tab 遍历限制协议）。
+
+        焦点作用域是 **非 barrier** 交互面板（如 Picker 面板）的 Tab 限制协议：
+        作用域条目可见期间，Tab / Shift+Tab 只在该条目子树内遍历，不逃逸到
+        页面其余组件（也就不会触发触发器 focus-out 而误关面板）。
+
+        与 ``barrier + focus_trap`` 协议正交：
+
+        - 不移入 / 归还焦点，不拦截鼠标，不改变外点关闭与 ``consume_outside_press``；
+        - 只影响 :meth:`focus_order` 的 Tab 遍历过滤；
+        - barrier + focus_trap 条目更靠上时陷阱优先（modal 内 Tab 仍按陷阱遍历）。
+
+        Args:
+            component: 本宿主的浮层条目根组件（adopt 后调用）。
+            enabled: True = 注册 / 保持作用域标记；False = 取消标记。
+        """
+        if enabled:
+            self._focus_scope_components.add(component)
+        else:
+            self._focus_scope_components.discard(component)
+
+    def clear_focus_scope(self) -> None:
+        """清空全部焦点作用域标记（窗口销毁 / 批量清理入口）。"""
+        self._focus_scope_components.clear()
+
+    def focus_scope_root(self) -> Optional[Component]:
+        """当前生效的焦点作用域根：最靠上的可见 ``focus_scope`` 条目组件。
+
+        无有效作用域（未标记 / 作用域条目已隐藏或已出层）时返回 ``None``。
+        """
+        root: Optional[Component] = None
+        for entry in self._records.entries:
+            component = entry.component
+            if component.visible and component in self._focus_scope_components:
+                root = component
+        return root
+
+    def is_in_focus_scope(self, component: Component) -> bool:
+        """``component`` 是否位于当前焦点作用域内（作用域条目子树；无作用域 False）。"""
+        root = self.focus_scope_root()
+        if root is None:
+            return False
+        return self._is_in_subtree(component, root)
 
     # ==================== 焦点陷阱协议（focus trap） ====================
 
@@ -1315,6 +1395,7 @@ class OverlayHost(Component):
         self._focus_trap_owner = None
         self._focus_trap_returns.clear()
         self._focus_trap_pending_enter = None
+        self._focus_scope_components.clear()
         super().on_unmount()
 
 

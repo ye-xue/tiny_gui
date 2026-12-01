@@ -1871,10 +1871,12 @@ class VirtualTableRenderMixin:
         if not col.sorter:
             return
 
-        # 三角形定位（列右侧）
-        rect_w = 16
-        rect_h = 16
-        rect_x = cx + col_width - rect_w - 4
+        # 三角形定位（列右侧）：宽高 / 列右间距统一读 table metrics
+        # （默认值 = 迁移前字面量：16 / 16 / 4，零视觉变化）。
+        sort_metrics = table_metrics()
+        rect_w = float(sort_metrics["sort_indicator_size"])
+        rect_h = rect_w
+        rect_x = cx + col_width - rect_w - float(sort_metrics["sort_indicator_gap"])
         rect_y = header_y + (row_height - rect_h) / 2
         center_x = rect_x + rect_w / 2
 
@@ -1886,10 +1888,10 @@ class VirtualTableRenderMixin:
         up_color = primary if is_sorted and order == "ascend" else disabled
         down_color = primary if is_sorted and order == "descend" else disabled
 
-        t = 3  # 三角形半宽
+        t = float(sort_metrics["sort_indicator_arrow_size"])  # 三角形半宽
 
-        # 上三角（填充路径）
-        up_y = rect_y + rect_h * 0.3
+        # 上三角（填充路径）：基线位置 = 指示器高度的 up ratio（默认 30%）
+        up_y = rect_y + rect_h * float(sort_metrics["sort_indicator_up_ratio"]) / 100.0
         path = context.create_path()
         path.move_to(center_x, up_y - t)
         path.line_to(center_x - t, up_y)
@@ -1898,8 +1900,8 @@ class VirtualTableRenderMixin:
         context.draw_path(path, fill_color=up_color)
         path.dispose()
 
-        # 下三角（填充路径）
-        down_y = rect_y + rect_h * 0.7
+        # 下三角（填充路径）：基线位置 = 指示器高度的 down ratio（默认 70%）
+        down_y = rect_y + rect_h * float(sort_metrics["sort_indicator_down_ratio"]) / 100.0
         path = context.create_path()
         path.move_to(center_x - t, down_y)
         path.line_to(center_x + t, down_y)
@@ -1912,11 +1914,17 @@ class VirtualTableRenderMixin:
         # 字号取 ``font_size_sm``（12）——``font_size_xs``（10）低于 antd 最小
         # 正文 12，仅允许密集 HUD / 角标使用（如工具栏图标内数字）。
         if self._multiple_sort and sort_info is not None and len(self._sort_states) > 1:
+            number_gap = float(sort_metrics["sort_indicator_number_gap"])
             num_font_size = theme_manager.current_theme.font_size_sm
             num_font = Font(size=num_font_size, weight=600)
             context.draw_text(
                 str(sort_info[0] + 1),
-                Rect(rect_x + rect_w + 2, rect_y + (rect_h - num_font_size) / 2, num_font_size - 2, num_font_size),
+                Rect(
+                    rect_x + rect_w + number_gap,
+                    rect_y + (rect_h - num_font_size) / 2,
+                    num_font_size - number_gap,
+                    num_font_size,
+                ),
                 num_font,
                 primary,
             )

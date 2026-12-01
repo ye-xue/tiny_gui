@@ -7,6 +7,14 @@ Shadow 阴影包装组件
 下移偏移、模糊半径必须来自同一档（GUIDE_design §2.4 / AGENTS §6），禁止跨档
 拼装（审计 F-GT-05 / F-PRIM-04）。
 
+使用边界（F-PRIM-16「边框 vs 阴影」/ 透明度可访问性）：
+- 阴影只表达**抬升层级**，不是状态信息通道——禁用/错误/选中必须用颜色 + 文案/图标
+  表达，不得只靠阴影深浅区分（GUIDE_design §3.2 状态契约）。
+- 同一元素不要同时用边框与阴影表达同一语义；浮层抬升用 ``secondary`` 档，
+  卡片 hover 用 ``light`` 档（见 ``feedback/_shadow.py`` 成组实现）。
+- 对比度不足时优先调整表面/文字 token，而不是加大阴影 alpha（阴影叠加会降低
+  「压暗」可读性，暗色主题尤甚）。
+
 用法：
     Shadow(child=card)                       # light 档（默认，color/offset_y/blur 同档）
     Shadow(shadow="medium", child=card)      # 语义档位切换

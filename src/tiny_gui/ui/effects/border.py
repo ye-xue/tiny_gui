@@ -3,6 +3,13 @@ Border 描边包装组件
 
 先渲染子组件，再在其矩形边缘绘制描边（支持圆角）。
 
+使用边界（F-PRIM-16「边框 vs 阴影」）：
+- **边框**表达结构边界与状态（1px 控件边框、聚焦/错误态），**阴影**表达抬升
+  （浮层/卡片/下拉面板）；同一元素不要用「边框 + 阴影」重复表达同一语义。
+- 圆角必须与内容表面一致：``radius=None`` 默认继承主题 ``border_radius``，
+  自定义表面（如 Card / 浮层）请传与该表面相同的圆角，避免描边与内容错位。
+- 描边是纯装饰，不改变布局/命中；需要「不可点击」提示用 Effects.Disabled 而非改边框色。
+
 用法：
     Border(color=theme_manager.current_theme.primary, border_width=1.5, child=box)  # 圆角默认取主题 border_radius
     Border(color=theme_manager.current_theme.primary, border_width=1.5, radius=0, child=box)  # 显式直角

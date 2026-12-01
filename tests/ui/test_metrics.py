@@ -344,6 +344,18 @@ class TestNavigationMetrics:
             "icon_gap": 8,
             "icon_slot": 24,
             "tooltip_slack": 16,
+            # F-TB-15 残余：进度条独立条高；F-TB-17 副项：展开三角 / 排序指示器
+            # 手绘几何迁移到 metrics（三档同值，默认视觉零变化）
+            "progress_bar_height": 16,
+            "expand_caret_width": 14,
+            "expand_caret_half_height": 3,
+            "expand_caret_top_offset": 2,
+            "sort_indicator_size": 16,
+            "sort_indicator_gap": 4,
+            "sort_indicator_arrow_size": 3,
+            "sort_indicator_up_ratio": 30,
+            "sort_indicator_down_ratio": 70,
+            "sort_indicator_number_gap": 2,
         }
         assert table_metrics(SMALL) == {**base, "row_height": 32, "header_height": 36}
         assert table_metrics(DEFAULT) == {**base, "row_height": 40, "header_height": 44}

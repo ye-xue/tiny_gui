@@ -739,6 +739,8 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 | P1-B | `8247ae3f` | disabled 闸门（Chart/Console/Scrollbar/Splitter/ListView/GridView/Segmented/Effects.Disabled）、校验态双通道、浮层焦点协议（`sync_focus_trap`）、Picker 键盘、Fullscreen 退出、Image 预览（150+ 用例） |
 | P2 收尾 | 遗留项批次 | Chart 表面圆角 8 + 图例 swatch 独立圆角、Effects Background/Border/Shadow 圆角、Console 复制反馈/等宽/滚动条热区、Table 三角热区/排序字号、Pagination 空数据/禁用色/小档字号、Steps hover、Table 树缩进/箭头间距 4px 网格、GUIDE_overlay 焦点归属与 ModalMask 文档 |
 
-- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 9932+ passed / 72 skipped（审计基线 9231 passed）。
+| P2 残余 | 收尾第二批 | Picker 面板 Tab 焦点作用域（`OverlayHost.set_focus_scope` 非 barrier 协议）、Chart compact 度量表、Scrollbar 轨道/滑块圆角同源、Table 进度条字号 + 条高独立 metrics、三角/排序指示器几何 metrics 化、Effects 使用边界文档 |
+
+- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 9977+ passed / 72 skipped（审计基线 9231 passed）。
 - 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认并记录在 CHANGELOG 与提交信息；决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
-- 已知后续项（非阻塞）：Picker 面板（popover 非 barrier 层）Tab 焦点作用域；Chart compact 度量表、分类色与语义色分离、暗色表面跟随；Scrollbar 轨道/滑块圆角统一；表格进度条百分比字号（`cells_mixin`，条高由字号派生需视觉确认）、三角/排序指示器字面量几何 token 化；Steps 无 `on_change` 时点击仍切换的交互语义；Container 表面角色、ListView hover/行高、Effects 文档边界等 P2/P3 细项。
+- 已知后续项（非阻塞）：Chart 分类色与语义色分离、暗色表面跟随（需视觉确认）；Steps 无 `on_change` 时点击仍切换的交互语义；Container 表面角色（默认直角/无边框）、ListView 行高与 hover、GridView gutter/窄宽减列、Scrollbar/Splitter compact 档、Wrapper/控制流高亮新增行等 P2/P3 细项；D2D `add_rect` 大圆角未钳制（低风险）。

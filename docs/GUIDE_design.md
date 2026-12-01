@@ -867,10 +867,10 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P2 ✅ | Loading | 遮罩 `overlay_opacity=0.5` 覆盖 `bg_mask` 0.45 —— **已修复**（Spin/SimpleLoading/DotLoading 默认 None = bg_mask 原值） | 默认用 `bg_mask` 自带 alpha（P2） | 是（轻微） |
 | P2 ✅ | Effects | Shadow 跨档 → **已修复同档成组**；Disabled 遮罩偏白/直角 → **已修复 `bg_mask` + 圆角继承**；Border/Background 默认 radius 0 → **已修复**（`radius=None` 时用 `theme.border_radius`）；Shadow 圆角 → **已修复**（`radius` 参数，圆角分层近似） | 同档成组；压暗 + 继承圆角；默认 `border_radius` | 是 |
 | P2 ✅ | GridView | 默认 spacing 10 —— **已修复**（12，compact 8） | 12 | 是 |
-| P2 ✅ | Scrollbar | 0.6s 线性淡出 —— **已修复**（`motion_duration("slow")` + `motion_curve("leave")` + reduced 降级）；轨道/滑块圆角一致未改 | `motion_duration("slow")` + `motion_curve("leave")`；统一圆角 | 是 |
+| P2 ✅ | Scrollbar | 0.6s 线性淡出 → **已修复**（`motion_duration("slow")` + `motion_curve("leave")` + reduced 降级）；轨道/滑块圆角 → **已修复**（`Scrollbar.radius = size/2` 同源胶囊） | `motion_duration("slow")` + `motion_curve("leave")`；统一圆角 | 是 |
 | P2 ✅ | AnimatedProps | 默认 `duration=0.3` + `EaseOutCurve`，未走 motion token —— **已修复**（启动期解析 + reduced/off 落终值） | 启动时解析 `motion_duration()` / `motion_curve()` | 是 |
 | P2 ✅ | Icon | `_pressed` 死状态；`size=16` 不随 compact；disabled 仍手型 —— **已修复**（`_pressed` 消费；尺寸随字号/compact；disabled 闸门） | 消费/删除 `_pressed`；尺寸跟字号；disabled 闸门 | 是 |
-| P2 ⚠️ | Chart | 图例色块复用 `bar_radius` 未改；数字格式/轴宽/hover 色板已修；compact 表未补 | 独立 swatch 圆角；补 compact 表 | 是 |
+| P2 ⚠️ | Chart | 图例色块复用 `bar_radius` → **已修复**（独立 `legend_swatch_radius`）；数字格式/轴宽/hover 色板 → **已修复**；compact 表 → **已补**；分类色/暗色表面未改 | 独立 swatch 圆角；补 compact 表 | 是 |
 | P2 ⚠️ | Chart / Console / PerfOverlay | 浮层表面圆角已统一 8；Chart 背景圆角 4→8 未改 | 二选一，写清角色 | 是 |
 
 > P0 = 缺状态导致内容不可理解；P1 = 与 antd 并排明显不一致或可访问性不足；

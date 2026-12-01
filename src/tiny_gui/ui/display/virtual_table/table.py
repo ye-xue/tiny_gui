@@ -752,15 +752,17 @@ class Table(
         """展开三角几何 ``(首列左边界, 热区左, 热区右)``；首列不可见返回 None。
 
         VTable 模型：三角属于首列单元格内容，随首列横向滚动 / 冻结规则移动，
-        热区为「首列左边界起 14px」被视口裁剪后的区间。渲染与命中必须共用。
+        热区为「首列左边界起 ``expand_caret_width``（默认 14px）」被视口裁剪后的
+        区间。渲染与命中必须共用。
         """
         col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         if not col_widths:
             return None
+        metrics = table_metrics()
         first_x = self._col_x_starts(col_widths)[0]
         left = max(0.0, first_x)
         right = min(
-            first_x + min(col_widths[0], 14.0),
+            first_x + min(col_widths[0], float(metrics["expand_caret_width"])),
             self.width - self._v_scrollbar_width,
         )
         if right <= left:
@@ -775,8 +777,8 @@ class Table(
         可见区间——外扩只在本列内放宽，不抢占相邻列单元格点击。
 
         首列已水平滚出（``first_x < 0``，三角被视口裁剪）时返回 None：此时
-        热区与视觉裁剪带同源（沿用首列左 14px 视觉带），避免外扩区压住首列
-        剩余可见内容。
+        热区与视觉裁剪带同源（沿用首列左 ``expand_caret_width`` 视觉带），避免
+        外扩区压住首列剩余可见内容。
         """
         geometry = self._expand_caret_geometry()
         if geometry is None:
@@ -851,9 +853,9 @@ class Table(
     def _handle_mouse_down(self, event):
         """按下：先判展开三角外扩命中，未命中再走 events mixin 原逻辑。
 
-        events mixin 只按首列左 14px 视觉带判三角点击；这里先用
-        :meth:`_expand_caret_hit_range` 的 ≥24 命中带接管，其余交互（表头排序 /
-        列宽拖拽 / 行选择 / 单元格编辑）完全保持原路径。
+        events mixin 只按首列左侧视觉带（``expand_caret_width``）判三角点击；
+        这里先用 :meth:`_expand_caret_hit_range` 的 ≥24 命中带接管，其余交互
+        （表头排序 / 列宽拖拽 / 行选择 / 单元格编辑）完全保持原路径。
         """
         if self._try_expand_caret_press(event):
             return
@@ -871,6 +873,18 @@ class Table(
         if geometry is None:
             return
         first_x, clip_left, clip_right = geometry
+        # 手绘三角几何统一读 table metrics（默认值 = 迁移前字面量，零视觉变化）：
+        # 三角 x 区间 = 首列左 + expand_column_padding … icon_size - padding，
+        # 上下半高与展开态上边偏移来自 ``expand_caret_half_height`` /
+        # ``expand_caret_top_offset``。
+        metrics = table_metrics()
+        padding = float(metrics["expand_column_padding"])
+        icon_width = float(metrics["expand_icon_size"]) - padding
+        caret_x0 = first_x + padding
+        caret_x1 = caret_x0 + icon_width
+        caret_mid_x = caret_x0 + icon_width / 2
+        half_height = float(metrics["expand_caret_half_height"])
+        top_offset = float(metrics["expand_caret_top_offset"])
         body = self._body_clip()
         start_row, end_row = self._get_visible_row_range()
         color = theme_manager.current_theme.text_secondary
@@ -884,9 +898,17 @@ class Table(
             cy = row_y + base_h / 2
             expanded = self._is_row_expanded_at(row_idx)
             if expanded:
-                points = [(first_x + 4, cy - 2), (first_x + 12, cy - 2), (first_x + 8, cy + 3)]
+                points = [
+                    (caret_x0, cy - top_offset),
+                    (caret_x1, cy - top_offset),
+                    (caret_mid_x, cy + half_height),
+                ]
             else:
-                points = [(first_x + 4, cy - 3), (first_x + 4, cy + 3), (first_x + 12, cy)]
+                points = [
+                    (caret_x0, cy - half_height),
+                    (caret_x0, cy + half_height),
+                    (caret_x1, cy),
+                ]
             context.draw_polygon(points, fill_color=color)
         context.restore_clip()
 

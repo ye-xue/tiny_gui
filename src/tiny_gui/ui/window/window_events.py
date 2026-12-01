@@ -298,13 +298,23 @@ class WindowEventRouter:
         焦点组件已被 barrier 浮层遮挡或已隐藏时先清除焦点，防止输入穿透遮罩。
 
         Tab / Shift+Tab 走焦点遍历（O1.4）：顺序为「内容逻辑树 → 浮层 z 序」，
-        被 barrier 遮挡的组件不参与，``focus_trap`` 层内 Tab 不逃逸。
+        被 barrier 遮挡的组件不参与，``focus_trap`` 层内 Tab 不逃逸；
+        非 barrier 交互面板（Picker 面板）注册的焦点作用域同样限制 Tab 顺序
+        （宿主 ``focus_order`` 过滤），作用域内无可聚焦件时 Tab 无操作、不逃逸。
         """
         key = getattr(event, "key", None)
         key_name = getattr(key, "key_name", None) if key is not None else None
         if event.type == EventType.KEY_DOWN and key_name == "Tab" and not getattr(event, "is_stopped", False):
             focus_manager = self._window.focus_manager
+            host = getattr(self._window, "overlay_host", None)
+            in_focus_scope = host is not None and host.focus_scope_root() is not None
             if focus_manager.focus_next(backward=bool(getattr(key, "shift", False))) is not None:
+                event.stop_propagation()
+                return
+            if in_focus_scope:
+                # 焦点作用域内无可用目标：Tab 不逃逸（不落到树遍历 / 页面顺序）。
+                # 典型场景：Picker 面板打开时焦点停在触发器 Input（面板内无独立
+                # 可聚焦件），Tab 若继续下沉会触发触发器 focus-out 并误关面板。
                 event.stop_propagation()
                 return
 

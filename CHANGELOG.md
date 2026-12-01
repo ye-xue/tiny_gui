@@ -187,6 +187,25 @@
 - 测试：新增 6 个测试文件 100+ 用例；按新值最小更新既有断言（Pagination small 字号、
   Table 树缩进/箭头间距、Chart 背景圆角）。
 
+### P2 残余项（2026-12-01，收尾第二批）
+
+- **Picker 面板 Tab 焦点作用域**（关联 F-INFRA-03 / F-PK-02）：`OverlayHost` 新增
+  `set_focus_scope / clear_focus_scope / focus_scope_root / is_in_focus_scope` 非 barrier
+  焦点作用域协议；`Window` Tab 遍历在作用域存在时只遍历该条目子树（作用域内无可聚焦件
+  时 no-op、不逃逸）。Picker 面板打开即注册作用域、关闭/ESC/选中/外点关闭即清理并恢复
+  页面顺序；barrier trap 优先（modal 叠在面板上时按 modal 陷阱）。
+- **Chart compact 度量表**（F-GT-06 残余）：标题/副标题/图例/轴位置/间距在 compact 下
+  收缩（小数按 4px 网格），圆角键随主题 Alias；非 compact 基线不变。
+- **Scrollbar 圆角统一**（F-PRIM-12）：新增 `Scrollbar.radius = size/2` 唯一出口，
+  轨道与滑块同源胶囊圆角，视觉尺寸不变。
+- **Table 字号与几何 token 化**（F-TB-15 残余 / F-TB-17 副项）：进度百分比字号
+  10→12 且条高独立为 `progress_bar_height`（视觉不变）；展开三角与排序指示器
+  手绘字面量迁入 `table_metrics()`（`expand_caret_*` / `sort_indicator_*` 10 个键），
+  渲染与命中同源、默认视觉零变化。
+- **Effects 使用边界文档**（F-PRIM-16）：`Border` / `Shadow` 模块 docstring 补
+  「边框 vs 阴影」与「透明度可访问性」边界（阴影只表达抬升、不作状态通道）。
+- 测试：新增 4 个测试文件 50+ 用例（含 Tab 作用域、modal 优先级、metrics 快照）。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

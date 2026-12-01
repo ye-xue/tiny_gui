@@ -489,9 +489,11 @@ class VirtualTableCellsMixin:
 
         metrics = table_metrics()
         padding = float(metrics["cell_padding_x"])
-        font_size = theme_manager.current_theme.font_size_xs
-        # 进度条高度需完全包裹百分比文字（文字高 font_size + 上下内边距）
-        bar_height = font_size + 6
+        # 百分比是常规信息（非密集角标）：字号取 font_size_sm（antd 最小正文 12），
+        # 不再用 font_size_xs（F-TB-15 残余）。条高独立走 metrics，避免随字号派生
+        # 改变既有 16px 视觉（原 bar_height = font_size_xs + 6 = 16）。
+        font_size = theme_manager.current_theme.font_size_sm
+        bar_height = float(metrics["progress_bar_height"])
         # 胶囊圆角按 antd lineBorderRadius 语义派生：min(bar_radius, bar_height/2)（§0.1 B-2）
         bar_radius = min(metrics["bar_radius"], bar_height / 2)
         bar_y = row_y + (cell_height - bar_height) / 2

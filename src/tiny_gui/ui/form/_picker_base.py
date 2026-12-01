@@ -12,7 +12,7 @@
 from datetime import date as dt_date
 from datetime import datetime
 from datetime import time as dt_time
-from typing import Callable, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Callable, Optional, Sequence, Tuple, Union
 
 from ...core import Rect
 from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
@@ -32,6 +32,9 @@ from ..overlay.anchored_panel import AnchoredPanel
 from ._format import format_to_strftime, parse_with_format
 from ._trigger import ThemeListenerMixin
 from .input import Input
+
+if TYPE_CHECKING:  # pragma: no cover - 仅类型检查（避免运行时循环导入）
+    from ..overlay.host import OverlayHost
 
 
 class _PickerOverlay(AnchoredPanel):
@@ -801,6 +804,25 @@ class _BasePicker(ThemeListenerMixin):
             self._overlay = _PickerOverlay(self)
         return self._overlay
 
+    # ==================== 焦点作用域（面板打开期间 Tab 不逃逸） ====================
+
+    def _overlay_host(self) -> "Optional[OverlayHost]":
+        """当前窗口的浮层宿主（未挂载 / 无窗口时 None）。"""
+        root = self.get_root_window()
+        return getattr(root, "overlay_host", None) if root is not None else None
+
+    def _set_panel_focus_scope(self, enabled: bool) -> None:
+        """注册 / 清理面板的焦点作用域（非 barrier 浮层的 Tab 限制协议）。
+
+        面板是 ``popover`` 层非 barrier 浮层：不接管真实焦点（焦点仍在触发器
+        Input，键入 / ESC 语义不变），但打开期间 Tab / Shift+Tab 必须限制在面板
+        子树内，否则 Tab 会下沉到页面并触发触发器 focus-out 误关面板。
+        """
+        overlay = self._overlay
+        host = self._overlay_host()
+        if overlay is not None and host is not None:
+            host.set_focus_scope(overlay, enabled)
+
     def _show_panel(self):
         if self._disabled or self._panel_visible:
             return
@@ -811,6 +833,8 @@ class _BasePicker(ThemeListenerMixin):
         # 面板已构建：把键盘游标收敛到新面板（日期网格 / 时间列）
         self._reset_panel_keyboard()
         overlay.open_panel()
+        # 面板打开期间 Tab 限制在面板内（不抢真实焦点，只过滤遍历顺序）
+        self._set_panel_focus_scope(True)
         self._sync_clear_button()
         root = self.get_root_window()
         if root is not None and self._trigger_input is not None:
@@ -821,6 +845,8 @@ class _BasePicker(ThemeListenerMixin):
         if not self._panel_visible:
             return
         self._panel_visible = False
+        # 先释放焦点作用域：面板已不可交互，退场动画期间 Tab 即恢复页面顺序
+        self._set_panel_focus_scope(False)
         # 先落值再出层：提交时不再重建即将关闭的面板
         self._commit_edit()
         self._sync_clear_button()
@@ -921,6 +947,8 @@ class _BasePicker(ThemeListenerMixin):
             host.off(EventType.MOUSE_DOWN, self._handle_global_mouse_down, capture=True)
         overlay = self._overlay
         if overlay is not None:
+            # 兜底撤销焦点作用域（宿主 dispose 也会清理标记）
+            self._set_panel_focus_scope(False)
             overlay.dispose_panel()
             self._overlay = None
         self._panel_visible = False

@@ -388,6 +388,19 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "icon_gap",
         "icon_slot",
         "tooltip_slack",
+        # 进度条单元格：条高独立于字号（百分比文字改 font_size_sm 后条高不变）
+        "progress_bar_height",
+        # 展开三角：首列左侧视觉带宽度（渲染裁剪 / 命中带同源）与手绘三角几何
+        "expand_caret_width",
+        "expand_caret_half_height",
+        "expand_caret_top_offset",
+        # 排序指示器：上下三角与多列排序序号的手绘几何（渲染 / 布局同源）
+        "sort_indicator_size",
+        "sort_indicator_gap",
+        "sort_indicator_arrow_size",
+        "sort_indicator_up_ratio",
+        "sort_indicator_down_ratio",
+        "sort_indicator_number_gap",
     ),
 }
 
@@ -1138,6 +1151,16 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "icon_gap": 8,
                 "icon_slot": 24,
                 "tooltip_slack": 16,
+                "progress_bar_height": 16,
+                "expand_caret_width": 14,
+                "expand_caret_half_height": 3,
+                "expand_caret_top_offset": 2,
+                "sort_indicator_size": 16,
+                "sort_indicator_gap": 4,
+                "sort_indicator_arrow_size": 3,
+                "sort_indicator_up_ratio": 30,
+                "sort_indicator_down_ratio": 70,
+                "sort_indicator_number_gap": 2,
             },
             medium: {
                 "tree_indent": 16,
@@ -1156,6 +1179,16 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "icon_gap": 8,
                 "icon_slot": 24,
                 "tooltip_slack": 16,
+                "progress_bar_height": 16,
+                "expand_caret_width": 14,
+                "expand_caret_half_height": 3,
+                "expand_caret_top_offset": 2,
+                "sort_indicator_size": 16,
+                "sort_indicator_gap": 4,
+                "sort_indicator_arrow_size": 3,
+                "sort_indicator_up_ratio": 30,
+                "sort_indicator_down_ratio": 70,
+                "sort_indicator_number_gap": 2,
             },
             large: {
                 "tree_indent": 16,
@@ -1174,6 +1207,16 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "icon_gap": 8,
                 "icon_slot": 24,
                 "tooltip_slack": 16,
+                "progress_bar_height": 16,
+                "expand_caret_width": 14,
+                "expand_caret_half_height": 3,
+                "expand_caret_top_offset": 2,
+                "sort_indicator_size": 16,
+                "sort_indicator_gap": 4,
+                "sort_indicator_arrow_size": 3,
+                "sort_indicator_up_ratio": 30,
+                "sort_indicator_down_ratio": 70,
+                "sort_indicator_number_gap": 2,
             },
         },
         "cascader": {
@@ -1425,6 +1468,25 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
     tables["tree_select"] = {
         medium: {**tables["tree_select"][medium], "max_height": 280, "panel_padding": 4, "min_width": 180}
     }
+    # Chart：compact 收缩标题 / 副标题 / 图例高度与轴标签间距、图例色块尺寸
+    # （字号已随主题字号阶梯收缩；布局类收缩值保持 4px 网格，paint_margin 维持
+    # 轴标签最小绘制余量 4，char_width 跟随轴字号口径不单独收缩）
+    tables["chart"] = {
+        medium: {
+            **tables["chart"][medium],
+            "title_height": 20,
+            "subtitle_height": 12,
+            "legend_height": 16,
+            "x_axis_height": 16,
+            "y_label_gap": 4,
+            "axis_top_margin": 4,
+            "paint_margin": 4,
+            "legend_swatch_size": 8,
+            "legend_gap": 4,
+            "legend_item_gap": 12,
+            "x_label_gap": 4,
+        }
+    }
 
 
 def _apply_overrides(table: _Metrics, schema_name: str, component: str, overrides: Mapping[str, Any]) -> _Metrics:
@@ -1502,7 +1564,8 @@ def alert_metrics() -> Dict[str, int]:
 
 def chart_metrics() -> Dict[str, int]:
     """Chart 绘制常量：标题 / 副标题 / 图例高度、轴标签区、字符估算宽度、
-    绘制边界余量与图例 / 标题 / 轴标签间距、圆角（无 size 档位）。"""
+    绘制边界余量与图例 / 标题 / 轴标签间距、圆角（无 size 档位；compact
+    主题下标题 / 副标题 / 图例高与间距按 4px 网格收缩）。"""
     return _table("chart", "Chart")[_MEDIUM]
 
 
@@ -1777,7 +1840,12 @@ def table_metrics(size: ComponentSize = _MEDIUM) -> Dict[str, int]:
     ``expand_column_padding`` / ``cell_padding_x`` / ``ellipsis_reserve`` /
     ``header_padding_x`` / ``summary_padding_x`` / ``auto_wrap_extra`` /
     ``row_height`` / ``header_height`` / ``expand_arrow_gap`` / ``bar_radius`` /
-    ``data_bar_padding`` / ``icon_gap`` / ``icon_slot`` / ``tooltip_slack``。"""
+    ``data_bar_padding`` / ``icon_gap`` / ``icon_slot`` / ``tooltip_slack`` /
+    ``progress_bar_height`` / ``expand_caret_width`` /
+    ``expand_caret_half_height`` / ``expand_caret_top_offset`` /
+    ``sort_indicator_size`` / ``sort_indicator_gap`` /
+    ``sort_indicator_arrow_size`` / ``sort_indicator_up_ratio`` /
+    ``sort_indicator_down_ratio`` / ``sort_indicator_number_gap``。"""
     return _table("table", "Table")[size]
 
 
