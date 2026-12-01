@@ -723,3 +723,22 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
   - focus 注册：`… | Select-String 'focus_manager\.register\('`
   - 时长字面量：`… | Select-String 'duration\s*=\s*[0-9]'`
 - 若 `docs/GUIDE_design.md` 后续更新，请同步修正 §4/§7 锚点与 §7 行数（当前 22 行）。
+
+---
+
+## 附录 D：执行记录（2026-12-01）
+
+本报告 §12 的执行已按批次落地，每批独立提交并满足 §12.4 DoD（ruff 0 / mypy 0 / pytest 全绿）：
+
+| 批次 | commit | 内容 |
+|:---|:---|:---|
+| P0 空/加载/错误三态 | `81294a59` | Chart/Table/Transfer/Select/TreeSelect + `ui/_empty_state.py`；`examples/display/demo_empty_state.py` 扩展 |
+| P1-A(1) | `ef0e4942` | 字重 700→600 + `Text.bold`；浮层 secondary 成组阴影 + 表面圆角 8；`ui/_focus_ring.py` / `ui/_hit_area.py` 基础设施 |
+| P1-A(2) | `6db4e289` | 展示/反馈/导航/树表/Console/选择控件焦点 + 键盘 + 命中（10 个测试文件 180+ 用例） |
+| P1-A(3) | `46ac81ac` | Rate/Segmented/Select/Picker/Input 件/Transfer/Upload/Carousel/Collapse（80+ 用例） |
+| P1-B | `8247ae3f` | disabled 闸门（Chart/Console/Scrollbar/Splitter/ListView/GridView/Segmented/Effects.Disabled）、校验态双通道、浮层焦点协议（`sync_focus_trap`）、Picker 键盘、Fullscreen 退出、Image 预览（150+ 用例） |
+| P2 | 收尾批次 | 动效 token 收口、compact 覆盖矩阵 + 4px 网格、Effects.Shadow 同档、Loading 遮罩、Chart 数字格式/轴宽/hover 色板、Table 一致性、Divider 长标题、focus demo（`examples/core/demo_focus_ring.py`）；AGENTS/GUIDE_design/CHANGELOG 同步 |
+
+- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 9857+ passed / 72 skipped（审计基线 9231 passed）。
+- 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认并记录在 CHANGELOG 与提交信息；决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
+- 已知后续项（非阻塞）：Picker 面板（popover 非 barrier 层）Tab 焦点作用域、Chart 背景圆角 4→8、Chart 图例 swatch 圆角、Chart compact 表、Scrollbar 轨道/滑块圆角统一、Table/Console 其余 P2 细项、ModalMask 文档化。

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
 
 from ...core import Font, Rect
-from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
+from ...core.animation import AnimationController, CurvedAnimation, Curves
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -14,7 +14,7 @@ from .._glyph_cache import paint_glyph_cached
 from .._metrics import collapse_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..motion import animation_manager_of, motion_duration, resolve_curve
+from ..motion import animation_manager_of, motion_curve, motion_duration
 from .icons import Right
 
 # antd Collapse 展开箭头旋转 90°（motionEaseInOut，与高度过渡同为 0.3s =
@@ -76,9 +76,10 @@ class Collapse(FocusableMixin, Component):
         self._active_keys: List[str] = []
         self._items: List[CollapseItem] = []
 
-        self._anim_ctrl = AnimationController(duration=0.3)
-        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
-        self._anim_ctrl._elapsed = self._anim_ctrl._duration
+        # 占位 controller（时长 0）/ 中性曲线：真实时长与曲线在每次展开过渡
+        # 启动期由 motion token 解析（构造器不读主题，主题切换即时生效）。
+        self._anim_ctrl = AnimationController(duration=0.0)
+        self._anim_curved = CurvedAnimation(self._anim_ctrl, Curves.linear)
         self._anim_ctrl.add_listener(self._on_anim_changed)
 
         self.items = items or []
@@ -258,9 +259,10 @@ class Collapse(FocusableMixin, Component):
     def _start_toggle_anim(self):
         """启动展开/折叠过渡（高度 + 箭头角度同一进度）。
 
-        时长在启动期读取主题 token（antd Collapse motionDurationMid = 0.3s），
-        动效关闭 / 无 animation_manager 时直接落终值（高度终值 + 箭头角度终值），
-        不注册 controller。
+        时长 / 曲线在**启动期**经 motion token 解析（antd Collapse
+        motionDurationMid = 0.3s → ``motion_duration("slow")``；曲线取主题
+        ``easing_default``），动效关闭 / 无 animation_manager 时直接落终值
+        （高度终值 + 箭头角度终值），不注册 controller。
         """
         manager = animation_manager_of(self)
         duration = motion_duration("slow")
@@ -273,7 +275,7 @@ class Collapse(FocusableMixin, Component):
             return
         for item in self._items:
             item._anim_from = item._progress
-        self._anim_curved._curve = resolve_curve("default")
+        self._anim_curved._curve = motion_curve("default")
         self._anim_ctrl.duration = duration
         self._anim_ctrl.reset()
         self._anim_ctrl.forward()

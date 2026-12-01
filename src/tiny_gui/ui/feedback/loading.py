@@ -3,7 +3,7 @@ Spin - 加载动画组件
 提供可复用的旋转加载指示器（Spin）
 """
 
-from typing import Optional
+from typing import Optional, cast
 
 from ...core import Color, Font, Rect
 from ...core.animation import AnimationFrame
@@ -40,7 +40,7 @@ class Spin(_LoadingBase):
         Spin(
             child=Button(text="提交", on_click=submit),
             loading=True,
-            overlay_opacity=0.5
+            overlay_opacity=0.5   # None（默认）使用主题 bg_mask 自带 alpha
         )
 
     """
@@ -56,7 +56,7 @@ class Spin(_LoadingBase):
         size: Optional[int] = None,
         child: Optional[Component] = None,
         spinning: bool = True,
-        overlay_opacity: float = 0.5,
+        overlay_opacity: Optional[float] = None,
         tip: str = "",
         delay: float = 0.0,
         key=None,
@@ -68,18 +68,27 @@ class Spin(_LoadingBase):
             size: 旋转图标尺寸，None 使用默认值
             child: 子组件
             spinning: 是否处于加载状态（默认 True）
-            overlay_opacity: 加载遮罩透明度
+            overlay_opacity: 加载遮罩不透明度（0–1）；None（默认）表示不覆盖
+                主题 ``bg_mask`` 自带 alpha（审计 F-LO-02），显式传值仍生效
             tip: 加载提示文本（显示在指示器右侧）
             delay: 延迟显示秒数（0 = 立即显示）
         """
+        # 基类 __init__ 会在 super() 期间通过同名 setter 赋值 overlay_opacity
+        # （AGENTS §11 唯一例外），私有字段必须先于 super() 初始化。
+        self._overlay_opacity_override: Optional[float] = None
+        self._overlay_opacity = 0.5
         super().__init__(
             color=color,
             size=size,
             child=child,
             spinning=spinning,
-            overlay_opacity=overlay_opacity,
+            overlay_opacity=0.5,
             key=key,
         )
+        # 默认 None：不覆盖 bg_mask 自带 alpha（只显式传值才覆盖）。
+        # cast 仅服务静态类型：运行期 None / Signal 由 property setter 统一处理
+        # （响应式绑定必须经过包装后的 setter，不能直接调 _set_overlay_opacity）。
+        self.overlay_opacity = cast(float, overlay_opacity)
 
         self.line_width = line_width
         self.tip = tip
@@ -91,6 +100,41 @@ class Spin(_LoadingBase):
         self._delay_pending = False
         # 延迟期内不绘制指示器 / 遮罩（两种模式一致；有 child 时同样生效）
         self._delay_elapsed_flag = self.delay <= 0
+
+    # ==================== 遮罩不透明度 ====================
+
+    @property
+    def overlay_opacity(self) -> float:
+        """遮罩不透明度（有效值）。
+
+        未显式覆盖时返回 ``bg_mask`` 自带 alpha 的等效不透明度——绘制直接使用
+        ``bg_mask`` 原值，不再用固定 0.5 覆盖主题令牌。
+        """
+        if self._overlay_opacity_override is None:
+            return theme_manager.current_theme.bg_mask.a / 255.0
+        return self._overlay_opacity_override
+
+    @overlay_opacity.setter
+    def overlay_opacity(self, value: Optional[float]):
+        self._set_overlay_opacity(value)
+
+    def _set_overlay_opacity(self, value: Optional[float]):
+        """写入遮罩不透明度覆盖值（None = 使用 ``bg_mask`` 原值）。"""
+        override = None if value is None else max(0.0, min(1.0, float(value)))
+        if self._overlay_opacity_override == override:
+            return
+        self._overlay_opacity_override = override
+        # 兼容既有私有字段语义：保存显式覆盖值（None 覆盖时回退历史默认 0.5）
+        self._overlay_opacity = 0.5 if override is None else override
+        self.request_repaint()
+
+    def _mask_color(self) -> Color:
+        """加载遮罩颜色：默认使用 ``bg_mask`` 原值，显式覆盖时按其 alpha 缩放。"""
+        mask = theme_manager.current_theme.bg_mask
+        if self._overlay_opacity_override is None:
+            return mask
+        alpha = max(0, min(255, int(255 * self._overlay_opacity_override)))
+        return mask.with_alpha(alpha)
 
     def _start_animation(self):
         """按 delay 语义启动：延迟未到只挂定时器，不启动旋转、不绘制。"""
@@ -180,7 +224,7 @@ class Spin(_LoadingBase):
 
         if self._spinning and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = self._mask_color()
             context.draw_rectangle(overlay_rect, overlay_color)
 
             center_x = self.width / 2

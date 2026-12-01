@@ -7,7 +7,6 @@ from typing import List, Optional, Tuple
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
 from ..core import Component
 from ._loading_base import _LoadingBase
 
@@ -39,7 +38,7 @@ class SimpleLoading(_LoadingBase):
         size: Optional[int] = None,
         child: Optional[Component] = None,
         spinning: bool = True,
-        overlay_opacity: float = 0.5,
+        overlay_opacity: Optional[float] = None,
         key=None,
     ):
         """
@@ -48,7 +47,7 @@ class SimpleLoading(_LoadingBase):
             size: 加载图标尺寸，None 使用主题 height_small
             child: 子组件
             spinning: 是否处于加载状态
-            overlay_opacity: 加载遮罩透明度
+            overlay_opacity: 加载遮罩不透明度；None（默认）使用主题 ``bg_mask`` 自带 alpha
         """
         super().__init__(
             color=color,
@@ -89,7 +88,7 @@ class SimpleLoading(_LoadingBase):
 
         if self._spinning and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = self._mask_color()
             context.draw_rectangle(overlay_rect, overlay_color)
 
             display_size = self.effective_size * self._scale
@@ -165,7 +164,7 @@ class DotLoading(_LoadingBase):
         size: Optional[int] = None,
         child: Optional[Component] = None,
         spinning: bool = True,
-        overlay_opacity: float = 0.5,
+        overlay_opacity: Optional[float] = None,
         key=None,
     ):
         """
@@ -175,7 +174,7 @@ class DotLoading(_LoadingBase):
             size: 加载图标尺寸，None 使用主题 height_small
             child: 子组件
             spinning: 是否处于加载状态
-            overlay_opacity: 加载遮罩透明度
+            overlay_opacity: 加载遮罩不透明度；None（默认）使用主题 ``bg_mask`` 自带 alpha
         """
         super().__init__(
             color=color,
@@ -245,7 +244,7 @@ class DotLoading(_LoadingBase):
 
         if self._spinning and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = self._mask_color()
             context.draw_rectangle(overlay_rect, overlay_color)
 
             area_w = self.effective_size

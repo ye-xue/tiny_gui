@@ -1285,6 +1285,11 @@ class VirtualTableRenderMixin:
     # ===== 渲染 =====
 
     def render(self: "VirtualTableHost", context: IGraphicsContext):
+        # disabled 只禁交互：进入禁用态时清理残留的 hover 行高亮（F-TB-07）。
+        # 仅清交互锚点，不触碰选中 / 斑马纹等语义底色（AGENTS §6）。
+        if self.disabled and (self._hovered_row != -1 or self._hovered_col != -1):
+            self._hovered_row = -1
+            self._hovered_col = -1
         # P0 优化：注入渲染上下文供精确文本测量使用
         self._set_measure_context(context)
         col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
@@ -1970,9 +1975,38 @@ class VirtualTableRenderMixin:
                 # 展开行：单元格仍以基础行高垂直居中，详情区在基础行下方绘制
                 cell_height = self._get_row_base_height(row_idx)
 
-                self._render_cell(
-                    context, col, cell_value, cx, row_y, cell_width, font, text_color, row_data, row_idx, cell_height
+                # 空文本单元格：仅普通文本列（自定义 render / 内部列 / 非文本类型
+                # 的既有渲染路径不变）。
+                is_empty_text_cell = (
+                    (cell_value is None or cell_value == "")
+                    and col.render is None
+                    and col.cell_type == TableCellType.TEXT
+                    and not self._is_selection_column(col)
+                    and not self._is_row_series_column(col)
                 )
+                if is_empty_text_cell:
+                    # 空单元格占位（F-TB-10 / F-TB-16）：绘制 "-"（text_tertiary），
+                    # 对齐与普通文本单元格一致；有值的单元格（含长文本 ellipsis +
+                    # tooltip）保持既有渲染路径不变。
+                    padding = float(table_metrics()["cell_padding_x"])
+                    content_w = max(cell_width - padding * 2, 1.0)
+                    text_w = self._measure_text_precise("-", font)
+                    text_offset = self._align_text_offset(col.align, content_w, text_w)
+                    context.draw_text(
+                        "-",
+                        Rect(
+                            cx + padding + text_offset,
+                            row_y + (cell_height - font.size) / 2,
+                            max(content_w - text_offset, 1.0),
+                            font.size,
+                        ),
+                        font,
+                        theme_manager.current_theme.text_tertiary,
+                    )
+                else:
+                    self._render_cell(
+                        context, col, cell_value, cx, row_y, cell_width, font, text_color, row_data, row_idx, cell_height
+                    )
 
                 cx += col_widths[i]
 
@@ -1986,7 +2020,7 @@ class VirtualTableRenderMixin:
         if row_selected:
             sel_color = surface_colors(theme_manager.current_theme).bg
             context.draw_rectangle(row_rect, fill_color=sel_color)
-        elif row_idx == self._hovered_row:
+        elif not self.disabled and row_idx == self._hovered_row:
             hover_color = theme_manager.current_theme.fill_tertiary
             context.draw_rectangle(row_rect, fill_color=hover_color)
         elif self._stripe and row_idx % 2 == 1:

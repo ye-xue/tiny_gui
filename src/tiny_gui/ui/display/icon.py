@@ -13,7 +13,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
-from ..attributes import reactive_attr
+from .._metrics import icon_metrics
 from ..core import BoxConstraints, Component
 from .svg import Svg
 
@@ -48,14 +48,15 @@ class Icon(FocusableMixin, Component):
         icon = Home(size=24)
     """
 
-    # ── 声明式属性（reactive_attr）──
-    size: float = reactive_attr(default=16.0, invalidates="layout")
+    # ── 属性 ──
+    # size 保留手写 property：未显式指定时按主题 icon metrics 派生（§17，显式值优先）
+    _size: Optional[float]
 
     def __init__(
         self,
         text: str = "",
         svg: str = "",
-        size: float = 16,
+        size: Optional[float] = None,
         color: Optional[Color] = None,
         **kwargs,
     ):
@@ -63,7 +64,7 @@ class Icon(FocusableMixin, Component):
         Args:
             text: 文本图标内容（emoji/unicode 字符，与 svg 二选一）
             svg: SVG 内容字符串（快捷方式，自动创建 Svg 子组件）
-            size: 图标大小
+            size: 图标大小（None = 按主题 font_size_base 派生：默认 16，compact 14）
             color: 图标颜色（None 时使用主题 text，对齐 antd colorText）
         """
         super().__init__(**kwargs)
@@ -72,6 +73,8 @@ class Icon(FocusableMixin, Component):
         # 二者均需在 setter 调用前初始化
         self._svg_widget: Optional[Svg] = None
         self._color = None
+        # size setter 相等守卫读私有字段：必须在首次赋值前初始化（None = 跟随 metrics）
+        self._size = None
 
         # 纯内部状态（无 property）：交互态参与绘制（hover / active 颜色），disabled 时不记录
         self._pressed = False
@@ -79,7 +82,7 @@ class Icon(FocusableMixin, Component):
 
         # property 参数走 setter
         self.text = text
-        self.size = size
+        self.size = size  # type: ignore[assignment]  # None = 跟随 icon metrics
         self.color = color
 
         # svg 参数快捷方式：自动创建 Svg 子组件
@@ -202,6 +205,25 @@ class Icon(FocusableMixin, Component):
         self.request_repaint()
 
     # ==================== 属性 ====================
+
+    @property
+    def size(self) -> float:
+        """图标尺寸（未显式指定时按主题 ``font_size_base`` 派生，§17）。
+
+        派生值来自 ``icon`` metrics：默认主题 ``font_size_base + 2`` = 16，
+        compact 主题基准字号 12 → 14；显式 ``size=`` 永远优先。
+        """
+        if self._size is not None:
+            return float(self._size)
+        return float(icon_metrics()["size"])
+
+    @size.setter
+    def size(self, value: Optional[float]):
+        new_size = None if value is None else float(value)
+        if getattr(self, "_size", None) == new_size:
+            return
+        self._size = new_size
+        self.request_layout()
 
     @property
     def text(self) -> str:

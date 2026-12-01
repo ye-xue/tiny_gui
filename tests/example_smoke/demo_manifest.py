@@ -19,6 +19,7 @@ WINDOW_DEMOS = [  # 窗口型演示（96）
     "examples.core.demo_context",
     "examples.core.demo_event_phases",
     "examples.core.demo_focus",
+    "examples.core.demo_focus_ring",
     "examples.core.demo_lifecycle",
     "examples.core.demo_reactive",
     "examples.core.demo_router",

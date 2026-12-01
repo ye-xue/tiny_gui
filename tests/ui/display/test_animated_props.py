@@ -247,7 +247,11 @@ class TestFrameDriven:
         anim = AnimatedProps(opacity=1.0, duration=0.5, child=child)
         anim.update(opacity=0.0)
         anim._controller.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.25))
-        expected = Tween(1.0, 0.0).lerp(_ease_out(0.5))
+        # 默认曲线已由构造期 EaseOutCurve 快照迁移到 motion token
+        # （motion_curve("default") = 当前主题 easing_default）。
+        from tiny_gui.ui.motion import motion_curve
+
+        expected = Tween(1.0, 0.0).lerp(motion_curve("default").transform(0.5))
         assert child.opacity == pytest.approx(expected)
 
     def test_completion_snaps_to_end(self):

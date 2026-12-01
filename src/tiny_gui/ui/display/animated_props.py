@@ -28,24 +28,34 @@ AnimatedProps — 属性驱动隐式动画组件
 说明：
     - update() 对目标变化的属性，从当前插值重建 Tween 并启动动画
     - 动画期间 AnimationManager 帧循环驱动持续重绘，无需手动 request_repaint
+    - 默认时长 / 曲线走 ``ui/motion.py`` 的 motion token（``motion_duration()`` /
+      ``motion_curve()``），在**动画启动期**解析：主题切换即时生效，``reduced`` /
+      ``off`` 档位直接落终值且不注册帧循环（审计 §4.14 / F-PRIM-14）
 """
 
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, Union
 
-from ...core import Color
+from ...core import Color, Curve
 from ...core.animation import (
     Animation,
     AnimationController,
     ColorTween,
     CurvedAnimation,
-    EaseOutCurve,
+    Curves,
     Tween,
 )
 from ...platform.rendering import IGraphicsContext
 from .._single_child import SingleChildPropertyMixin
 from ..core import BoxConstraints, Component
 from ..layouts.align import Alignment
-from ..motion import animation_manager_of, root_window_of, should_animate
+from ..motion import (
+    animation_manager_of,
+    motion_curve,
+    motion_duration,
+    resolve_curve,
+    root_window_of,
+    should_animate,
+)
 
 
 class _TupleTween(Tween):
@@ -88,8 +98,8 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
     def __init__(
         self,
         child: Optional[Component] = None,
-        duration: float = 0.3,
-        curve=None,
+        duration: Union[str, float, int, None] = "slow",
+        curve: Union[Curve, str, None] = None,
         animate_on_mount: bool = False,
         repeat: Optional[int] = None,
         auto_reverse: bool = False,
@@ -99,8 +109,12 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
         """
         Args:
             child: 被动画的子组件（动画目标属性写入到它身上）
-            duration: 动画持续时间（秒）
-            curve: 缓动曲线（None 使用 ease_out）
+            duration: 时长 token（``"fast"`` / ``"base"`` / ``"slow"`` /
+                ``"slower"``）或显式秒数；默认 ``"slow"``（= 主题
+                ``duration_slow`` 0.3s，保留历史默认视觉）。**启动期**经
+                ``motion_duration()`` 解析，不在构造器快照主题值。
+            curve: 缓动曲线（``Curve`` 实例 / CSS 声明 / 曲线名）；None 取主题
+                ``easing_default``（启动期经 ``motion_curve()`` 解析）。
             animate_on_mount: 挂载时从子组件初值动画到目标值（播放一次）。
                 为 False 时构造 kwargs 直接快照到子组件。
             repeat: 动画到达目标后的循环次数 —— None 不循环 / 0 无限循环 /
@@ -128,6 +142,7 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
         # repeat 非 None 隐含挂载启动（循环需要 begin = 子组件初值）
         self._animate_on_mount = animate_on_mount or repeat is not None
         self._repeat = repeat
+        self._repeat_active = repeat is not None
         self._auto_reverse = auto_reverse
         self._keep_repeat_on_update = keep_repeat_on_update
         # 挂载动画的 begin 值（构造时子组件初值）
@@ -147,14 +162,14 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
             raise ValueError("AnimatedProps 的动画目标属性需要非 None 的 child")
 
         # ── 阶段 3：动画控制器
-        self._duration = duration
-        self._curve = curve if curve is not None else EaseOutCurve()
-        self._controller = AnimationController(duration=duration)
-        self._curved = CurvedAnimation(self._controller, self._curve)
-        # 初始置为已完成，避免首帧误触发动画
-        self._controller._elapsed = self._controller._duration
-        if repeat is not None:
-            self._controller.repeat(times=repeat, auto_reverse=auto_reverse)
+        # 时长 / 曲线只存规格，真实值在每次动画启动期由 motion token 解析
+        # （构造器不读主题：主题切换即时生效，动效关闭直接走落终值路径）。
+        # 占位 controller 时长为 0（core 语义 value 恒 1.0 = 已完成态），
+        # 避免首帧误触发动画；占位曲线只在下一次启动前被替换。
+        self._duration_spec: Union[str, float, int, None] = duration
+        self._curve_spec: Union[Curve, str, None] = curve
+        self._controller = AnimationController(duration=0.0)
+        self._curved = CurvedAnimation(self._controller, Curves.linear)
         # listener 挂在 controller 上（每帧无条件通知），而非各 Animation
         # （Animation 仅值变化时通知，完成帧可能因缓存值相同而静默）
         self._controller.add_listener(self._on_animation_changed)
@@ -167,12 +182,24 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
 
     @property
     def duration(self) -> float:
-        return self._duration
+        """当前动效时长（秒）：token 每次读取当前主题；动效关闭返回 0.0。"""
+        return motion_duration(self._duration_spec)
 
     @duration.setter
-    def duration(self, value: float):
-        self._duration = value
-        self._controller.duration = value
+    def duration(self, value: Union[str, float, int, None]):
+        """设置时长 token / 显式秒数（启动期解析，不做构造期快照）。"""
+        self._duration_spec = value
+        self._controller.duration = motion_duration(value)
+
+    @property
+    def _duration(self) -> float:
+        """只读别名：当前动效时长（秒），与 ``duration`` 同源（兼容旧私有访问）。"""
+        return self.duration
+
+    @property
+    def _curve(self) -> Curve:
+        """当前曲线：显式曲线 / 名称解析，None 取主题 ``easing_default``。"""
+        return motion_curve("default") if self._curve_spec is None else resolve_curve(self._curve_spec)
 
     @property
     def targets(self) -> Dict[str, Any]:
@@ -224,6 +251,7 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
             if not self._keep_repeat_on_update:
                 # 清除循环配置：本次动画播完后不再循环
                 # （AnimationController 无公开"取消循环"API，直接操作内部标志）
+                self._repeat_active = False
                 self._controller._repeat_enabled = False
                 self._controller._auto_reverse = False
                 self._controller._max_repeats = 0
@@ -237,10 +265,16 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
         self._controller.stop()
 
     def _start_animation(self):
+        """启动 / 重启动画：时长与曲线在**启动期**经 motion token 解析。"""
         if not should_animate():
             # 动效关闭（reduced / off）：直接把终值写入子组件，不注册帧循环
             # （审计 §9.4.5：AnimatedProps 先 forward 再注册，不能只依赖
             # register 门禁）。
+            self._snap_to_targets()
+            return
+        duration = motion_duration(self._duration_spec)
+        if duration <= 0.0:
+            # 零时长（含 reduced / off 经 motion_duration 归零）：同样直接落终值。
             self._snap_to_targets()
             return
         if animation_manager_of(self) is None and root_window_of(self) is not None:
@@ -248,18 +282,32 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
             # 避免 controller 停在中途永不推进。
             self._snap_to_targets()
             return
+        # 主题切换即时生效：启动期解析曲线（None = 主题 easing_default）。
+        self._curved._curve = self._curve
+        self._controller.duration = duration
+        if self._repeat_active and self._repeat is not None:
+            self._controller.repeat(times=self._repeat, auto_reverse=self._auto_reverse)
         self._controller.reset()
         self._controller.forward()
         self._ensure_animation_registered()
 
     def _snap_to_targets(self) -> None:
-        """直接落终值：结束帧值写入子组件后注销 controller（幂等）。"""
-        self._controller.reset()
-        self._controller.forward()
-        # complete_immediately：置终值 + 通知 listener（_on_animation_changed
-        # 把各属性 end 值写入子组件）+ 触发 on_end，不推进动画帧。
-        self._controller.complete_immediately()
+        """动效关闭 / 无动画环境：直接落终值并注销 controller（零动画帧）。
+
+        逐属性写目标值而不是走 ``complete_immediately()``：占位 controller 时长为
+        0 时 ``value`` 恒为 1.0，CurvedAnimation 的父值缓存不会变化，``Animation``
+        缓存不会刷新；直接写目标值同时清空动画映射，保证后续 ``update()`` 从子组件
+        实际值（终值）重新起算。
+        """
+        for animation in self._anim_map.values():
+            animation.dispose()
+        self._anim_map.clear()
+        self._controller.stop()
         self._unregister_animation()
+        if self._child is None:
+            return
+        for name, value in self._targets.items():
+            setattr(self._child, name, value)
 
     def _validate_target(self, name: str, value: Any):
         if self._child is None or not hasattr(self._child, name):

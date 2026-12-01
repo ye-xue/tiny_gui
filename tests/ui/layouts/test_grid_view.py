@@ -58,8 +58,9 @@ class TestGridViewBasic:
 
     def test_default_spacing(self):
         gv = GridView()
-        assert gv.spacing == 10
-        assert gv.run_spacing == 10
+        # 4px 网格：默认间距 12（compact 主题下由 grid_view metrics 收缩到 8）
+        assert gv.spacing == 12
+        assert gv.run_spacing == 12
 
     def test_default_alignment(self):
         gv = GridView()

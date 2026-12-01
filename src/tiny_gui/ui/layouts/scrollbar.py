@@ -6,13 +6,14 @@
 from typing import Callable, Optional, Union
 
 from ...core import Color, Rect
-from ...core.animation import AnimationController, CurvedAnimation, LinearCurve, Tween
+from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import scrollbar_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode, ScrollDirection
+from ..motion import animation_manager_of, motion_curve, motion_duration, should_animate
 from ._wheel import resolve_wheel_deltas
 
 #: 滑块长度下限（占轨道比例）。内容极多时若只依赖绝对下限（20px），
@@ -46,9 +47,14 @@ class Scrollbar(Component):
     """
 
     AUTO_HIDE_DELAY = 1.5
-    # 停留时长占 AUTO_HIDE_DELAY 的 60%，其余 40% 为淡出动画时长（0.6s）
+    # 停留时长占 AUTO_HIDE_DELAY 的比例（其余作为淡出时间；淡出时长本身走 motion token）
     _HOLD_RATIO = 0.6
-    _FADE_DURATION = AUTO_HIDE_DELAY * (1 - _HOLD_RATIO)
+    #: 淡出时长 token：历史 0.6s（AUTO_HIDE_DELAY * 40%）取最近档
+    #: ``theme.duration_slow`` 0.3s；曲线走退场 token ``easing_leave``。
+    #: 两者均在淡出启动期由 motion_duration() / motion_curve() 解析，
+    #: 不在构造器快照（审计 F-PRIM-11）。
+    _FADE_DURATION_TOKEN = "slow"
+    _FADE_CURVE_TOKEN = "leave"
 
     #: 滑块长度下限（占轨道比例），见模块级 ``MIN_THUMB_RATIO``
     MIN_THUMB_RATIO = MIN_THUMB_RATIO
@@ -153,9 +159,12 @@ class Scrollbar(Component):
         self._auto_visible = False
         self._opacity = 1.0
         self._auto_hide_timer_id: Optional[int] = None
-        # 淡出动画：延迟 timer 到点后启动（帧循环驱动，其余时间零渲染）
-        self._fade_ctrl = AnimationController(duration=self._FADE_DURATION)
-        self._fade_tween = Tween(1.0, 0.0).animate(CurvedAnimation(self._fade_ctrl, LinearCurve()))
+        # 淡出动画：延迟 timer 到点后启动（帧循环驱动，其余时间零渲染）。
+        # 占位 controller（时长 0）/ 中性曲线只用于构造；真实时长与退场曲线
+        # 在 ``_on_auto_hide_delay`` 启动期由 motion token 解析（不构造期快照）。
+        self._fade_ctrl = AnimationController(duration=0.0)
+        self._fade_curved = CurvedAnimation(self._fade_ctrl, Curves.linear)
+        self._fade_tween = Tween(1.0, 0.0).animate(self._fade_curved)
         self._fade_ctrl.add_listener(self._on_fade_changed)
 
         from ...core.events import EventType
@@ -165,6 +174,15 @@ class Scrollbar(Component):
         self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
         self.on(EventType.MOUSE_WHEEL, self._on_mouse_wheel)
+
+    @property
+    def _FADE_DURATION(self) -> float:
+        """淡出时长（秒）：只读别名，按 motion token 动态解析（不构造期快照）。
+
+        保留原类常量名的只读访问（既有测试 / 调试用）；实际动画时长在淡出启动期
+        由 ``motion_duration(_FADE_DURATION_TOKEN)`` 写入 controller。
+        """
+        return motion_duration(self._FADE_DURATION_TOKEN)
 
     @property
     def fixed_size(self) -> float:
@@ -262,18 +280,25 @@ class Scrollbar(Component):
         self._opacity = 1.0
 
     def _on_auto_hide_delay(self):
-        """停留结束：启动淡出动画（仅淡出期间帧循环驱动；无动画环境直接隐藏）。"""
+        """停留结束：启动淡出动画（仅淡出期间帧循环驱动）。
+
+        时长 / 曲线在**启动期**由 motion token 解析（``_FADE_DURATION_TOKEN`` /
+        ``_FADE_CURVE_TOKEN``）；无动画环境或动效关闭（reduced / off）时立即落
+        终值且不注册帧（审计 F-PRIM-11）。
+        """
         self._auto_hide_timer_id = None
         if self.mode != ScrollbarMode.AUTO or not self._auto_visible:
             return
-        window = self.get_root_window()
-        animation_manager = getattr(window, "animation_manager", None) if window else None
-        if animation_manager is None:
-            # 无动画环境（测试/未挂载）：直接跳变隐藏
+        duration = motion_duration(self._FADE_DURATION_TOKEN)
+        animation_manager = animation_manager_of(self)
+        if not should_animate() or duration <= 0.0 or animation_manager is None:
+            # 无动画环境（测试/未挂载）/ 动效关闭：直接跳变隐藏，零动画帧。
             self._auto_visible = False
             self._opacity = 0.0
             self.request_repaint()
             return
+        self._fade_curved._curve = motion_curve(self._FADE_CURVE_TOKEN)
+        self._fade_ctrl.duration = duration
         self._fade_ctrl.reset()
         self._fade_ctrl.forward()
         animation_manager.register(self._fade_ctrl)

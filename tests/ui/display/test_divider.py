@@ -341,3 +341,29 @@ class TestDividerAntdStyle:
         calls = ctx.draw_rectangle.call_args_list
         assert len(calls) > 100
         assert all(call.args[0].height == 1 for call in calls)
+
+
+class TestDividerTitleOverflow:
+    """F-DA-26：长标题不得画出组件矩形（按可用宽度截断 + 省略号）。"""
+
+    def test_long_title_clamped_within_width(self):
+        d = Divider(title="这是一个非常非常长的分割线标题，应该被截断显示省略号")
+        d.layout(BoxConstraints.tight(120, 40))
+        ctx = MagicMock()
+        d.render(ctx)
+
+        text_calls = [call for call in ctx.method_calls if call[0] == "draw_text"]
+        assert text_calls
+        text, rect = text_calls[0].args[0], text_calls[0].args[1]
+        assert rect.x + rect.width <= d.width
+        assert text.endswith("…")
+        assert text != d.title
+
+    def test_short_title_not_truncated(self):
+        d = Divider(title="分组")
+        d.layout(BoxConstraints.tight(300, 40))
+        ctx = MagicMock()
+        d.render(ctx)
+
+        texts = [call.args[0] for call in ctx.method_calls if call[0] == "draw_text"]
+        assert texts == ["分组"]

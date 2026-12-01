@@ -841,6 +841,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 ## 7. 现状差距与优先级（2026-11-30 静态审计）
 
+> 执行状态（2026-12-01）：按 `AUDIT_design_2026-11-30.md` §12 的 P0 → P1-A → P1-B → P2 批次已完成落地
+> （提交见 CHANGELOG；每批 ruff/mypy/pytest 全绿）。下表 ✅ = 已修复、⚠️ = 部分修复或有明确后续项。
+>
 > 口径：只列「影响自研组件与 antd 并排一致性」的项；不包含功能缺陷。
 > antd 对应组件的组件级差距按其官方规格另行审计，但它们同样必须满足 §3 状态契约与 §8 验收矩阵。
 > 所有视觉变化默认「需视觉确认」，不在本规范直接改代码。
@@ -848,27 +851,27 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | 优先级 | 组件 | 差距 | 建议 | 视觉变化 |
 |:---|:---|:---|:---|:---|
 | P0 ✅ | Chart | ~~无空/加载/错误态~~ **已修复 2026-12-01**（F-CHART-01；同批 Table/Transfer/Select/TreeSelect 空态） | 补 `Empty` / Spin / Alert + 重试 | 新增状态 |
-| P1 | Chart | 标题/饼图标签 700；语义色当分类色；悬停 `+30` 提亮 | 600；分类色；走 `X_hover`/色板档 | 是 |
+| P1 ⚠️ | Chart | 标题/饼图标签 700 → **已修复 600**；悬停 `+30` → **已修复 `X_hover` 色板**；语义色当分类色未改 | 600；分类色；走 `X_hover`/色板档 | 是 |
 | P1 | Chart | 固定 400×250，无响应式降级 | 最小尺寸 + 隐藏图例/刻度 | 是 |
 | P1 | Chart | 暗色表面耦合：圆环中心/描边用 `bg_container` | 按所在表面取 `bg_layout`/`bg_elevated` | 是 |
 | P1 | Console | 无空态 | 「暂无日志」+ 说明 | 新增 |
-| P1 | Console | 注册焦点但无视觉；disabled 未闸门选择/复制 | 焦点外环；disabled 停交互 | 是 |
-| P1 | PerformanceOverlay | 关闭命中 20 < 24；阴影 offset/blur 未走主题（4/16 vs 6/16） | slack 6 或视觉 16；用 `shadow_secondary_*` | 是（热区） |
-| P1 | Loading | 2s 阈值/降级未在文档固化 | 文档 + 示例；reduced 验收 | 否 |
-| P1 | Fullscreen | 无可见退出 affordance | 角落退出按钮 + ESC | 是 |
-| P1 | 全局 | 自研组件 focus 可见性不统一 | 统一 1px+2px 外环（参考 `_picker_base.py:1023-1040`） | 是 |
-| P1 | 全局 | disabled 未接入 Chart/Console/Icon/Scrollbar | disabled 时停 hover/选择/拖拽，保留静态展示 | 是（行为） |
-| P2 | ModalMask | ESC/焦点归属未文档化（设计上由宿主/面板负责） | 文档写清职责 | 否 |
-| P2 | Console | 行高 18；bold 700；padding 6；compact 只缩字号 | 20 行高；600；8；补 compact padding | 是 |
-| P2 | PerfOverlay | padding 10；compact 只缩宽/不缩行高/header/close | 12（宽度 +4）；补 compact 档 | 是 |
-| P2 | Loading | 遮罩 `overlay_opacity=0.5` 覆盖 `bg_mask` 0.45 | 默认用 `bg_mask` 自带 alpha（P2） | 是（轻微） |
-| P2 | Effects | Shadow 跨档；Disabled 遮罩偏白/直角；Border/Background 默认 radius 0 | 同档成组；压暗 + 继承圆角；默认 `border_radius` | 是 |
-| P2 | GridView | 默认 spacing 10 | 12 | 是 |
-| P2 | Scrollbar | 0.6s 线性淡出；轨道/滑块圆角不一致 | `motion_duration("slow")` + `motion_curve("leave")`；统一圆角 | 是 |
-| P2 | AnimatedProps | 默认 `duration=0.3` + `EaseOutCurve`，未走 motion token | 启动时解析 `motion_duration()` / `motion_curve()` | 是 |
-| P2 | Icon | `_pressed` 死状态；`size=16` 不随 compact；disabled 仍手型 | 消费/删除 `_pressed`；尺寸跟字号；disabled 闸门 | 是 |
-| P2 | Chart | 图例色块复用 `bar_radius`（`bar_radius=0` 时图例变方）；无 compact 度量表 | 独立 swatch 圆角；补 compact 表 | 是 |
-| P2 | Chart / Console / PerfOverlay | 表面圆角 4/6/6 与「表面 8」不一致 | 二选一，写清角色 | 是 |
+| P1 ✅ | Console | 注册焦点但无视觉；disabled 未闸门选择/复制 —— **已修复**（焦点环 + disabled 交互闸门） | 焦点外环；disabled 停交互 | 是 |
+| P1 ✅ | PerformanceOverlay | 关闭命中 20 < 24；阴影 offset/blur 未走主题 —— **已修复**（命中 ≥24 + secondary 成组阴影） | slack 6 或视觉 16；用 `shadow_secondary_*` | 是（热区） |
+| P1 ⚠️ | Loading | 2s 阈值/降级未在文档固化 —— 行为已接入 reduced/off；文档建议补充 | 文档 + 示例；reduced 验收 | 否 |
+| P1 ✅ | Fullscreen | 无可见退出 affordance —— **已修复**（角落退出按钮 + ESC + 焦点归还） | 角落退出按钮 + ESC | 是 |
+| P1 ✅ | 全局 | 自研组件 focus 可见性不统一 —— **已修复**（`ui/_focus_ring.py` 统一 1px + 2px 外环） | 统一 1px+2px 外环（参考 `_picker_base.py:1023-1040`） | 是 |
+| P1 ✅ | 全局 | disabled 未接入 Chart/Console/Icon/Scrollbar —— **已修复**（Chart/Console/Scrollbar/Splitter/ListView/GridView/Segmented/Icon 交互闸门，静态语义色不灰化） | disabled 时停 hover/选择/拖拽，保留静态展示 | 是（行为） |
+| P2 ⚠️ | ModalMask | ESC/焦点归属未文档化（设计上由宿主/面板负责）—— 代码已接入 `sync_focus_trap`，文档待补 | 文档写清职责 | 否 |
+| P2 ✅ | Console | 行高 18；bold 700；padding 6；compact 只缩字号 —— **已修复**（行高 20 走 `line_height_sm`；600；padding 8；compact padding 4 + line_height 18） | 20 行高；600；8；补 compact padding | 是 |
+| P2 ✅ | PerfOverlay | padding 10；compact 只缩宽 —— **已修复**（padding 12；compact 宽 200 / header 16 / row 14 / chart 36） | 12（宽度 +4）；补 compact 档 | 是 |
+| P2 ✅ | Loading | 遮罩 `overlay_opacity=0.5` 覆盖 `bg_mask` 0.45 —— **已修复**（Spin/SimpleLoading/DotLoading 默认 None = bg_mask 原值） | 默认用 `bg_mask` 自带 alpha（P2） | 是（轻微） |
+| P2 ⚠️ | Effects | Shadow 跨档 → **已修复同档成组**；Disabled 遮罩偏白/直角 → **已修复 `bg_mask` + 圆角继承**；Border/Background 默认 radius 0 未改 | 同档成组；压暗 + 继承圆角；默认 `border_radius` | 是 |
+| P2 ✅ | GridView | 默认 spacing 10 —— **已修复**（12，compact 8） | 12 | 是 |
+| P2 ✅ | Scrollbar | 0.6s 线性淡出 —— **已修复**（`motion_duration("slow")` + `motion_curve("leave")` + reduced 降级）；轨道/滑块圆角一致未改 | `motion_duration("slow")` + `motion_curve("leave")`；统一圆角 | 是 |
+| P2 ✅ | AnimatedProps | 默认 `duration=0.3` + `EaseOutCurve`，未走 motion token —— **已修复**（启动期解析 + reduced/off 落终值） | 启动时解析 `motion_duration()` / `motion_curve()` | 是 |
+| P2 ✅ | Icon | `_pressed` 死状态；`size=16` 不随 compact；disabled 仍手型 —— **已修复**（`_pressed` 消费；尺寸随字号/compact；disabled 闸门） | 消费/删除 `_pressed`；尺寸跟字号；disabled 闸门 | 是 |
+| P2 ⚠️ | Chart | 图例色块复用 `bar_radius` 未改；数字格式/轴宽/hover 色板已修；compact 表未补 | 独立 swatch 圆角；补 compact 表 | 是 |
+| P2 ⚠️ | Chart / Console / PerfOverlay | 浮层表面圆角已统一 8；Chart 背景圆角 4→8 未改 | 二选一，写清角色 | 是 |
 
 > P0 = 缺状态导致内容不可理解；P1 = 与 antd 并排明显不一致或可访问性不足；
 > P2 = 一致性/精致度问题，可排期。

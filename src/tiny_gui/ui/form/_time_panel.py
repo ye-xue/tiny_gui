@@ -14,7 +14,7 @@ from datetime import datetime
 from datetime import time as dt_time
 from typing import Callable, Dict, List, Optional, Tuple, Union
 
-from ...core.animation import Animation, AnimationController, CurvedAnimation, EaseOutCurve, Tween
+from ...core.animation import Animation, AnimationController, CurvedAnimation, Curves, Tween
 from ...core.events import Event, EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -25,6 +25,7 @@ from ..core import BoxConstraints, Component
 from ..display import Text
 from ..enums import ComponentSize, ScrollbarMode
 from ..layouts import Container, ListView
+from ..motion import animation_manager_of, motion_curve, motion_duration
 from ._format import format_to_strftime
 from ._trigger import ThemeListenerMixin
 
@@ -52,9 +53,17 @@ class _TimeColumn(Container):
 
     antd 对齐：内容区预留 8px 滚动条、单元格左右各 4px 内边距 + 4px 圆角、
     选中项平滑滚动到列顶并在末尾补足空白（viewport - 1 行），非首列左侧 1px 分隔线。
+
+    吸附滚动是条目级布局动画（ADR 0008）：时长 / 曲线在**启动期**由 motion token
+    解析（原 0.15s 取最近档 ``theme.duration_fast`` 0.1s；曲线取主题
+    ``easing_default``），动效关闭（reduced / off）直接跳终值且不注册帧
+    （审计 F-PK-04）。
     """
 
-    SCROLL_DURATION = 0.15
+    #: 吸附滚动时长 token（原 0.15s → 最近档 motionDurationFast = 0.1s）
+    _SCROLL_DURATION_TOKEN = "fast"
+    #: 吸附滚动曲线 token（主题 easing_default）
+    _SCROLL_CURVE_TOKEN = "default"
 
     def __init__(
         self,
@@ -96,8 +105,10 @@ class _TimeColumn(Container):
         self._highlights: Dict[int, Container] = {}
         self._texts: Dict[int, Text] = {}
 
-        self._scroll_ctrl = AnimationController(duration=self.SCROLL_DURATION)
-        self._scroll_curved = CurvedAnimation(self._scroll_ctrl, EaseOutCurve())
+        # 占位 controller（时长 0）/ 中性曲线：真实时长与曲线在吸附启动期
+        # 由 motion token 解析（不在构造器快照主题值）。
+        self._scroll_ctrl = AnimationController(duration=0.0)
+        self._scroll_curved = CurvedAnimation(self._scroll_ctrl, Curves.linear)
         self._scroll_anim: Optional[Animation] = None
         self._scroll_ctrl.add_listener(self._on_scroll_anim)
 
@@ -218,7 +229,11 @@ class _TimeColumn(Container):
             self._ensure_visible(animate=animate)
 
     def _ensure_visible(self, *, animate: bool = False):
-        """antd 对齐：选中项滚到列顶（末尾空白由 spacer 提供）。"""
+        """antd 对齐：选中项滚到列顶（末尾空白由 spacer 提供）。
+
+        时长 / 曲线在吸附**启动期**由 motion token 解析；动效关闭（reduced /
+        off）或无 animation_manager 时直接跳终值，不注册帧。
+        """
         if self._selected not in self._rows:
             return
         index = self._values.index(self._selected)
@@ -228,18 +243,22 @@ class _TimeColumn(Container):
             self._stop_scroll_animation()
             self._set_list_scroll(target)
             return
-        window = self.get_root_window()
-        am = getattr(window, "animation_manager", None) if window is not None else None
-        if am is None:
+        duration = motion_duration(self._SCROLL_DURATION_TOKEN)
+        manager = animation_manager_of(self)
+        if duration <= 0.0 or manager is None:
+            # 动效关闭 / 无动画环境：立即落终值（零动画帧）。
+            self._stop_scroll_animation()
             self._set_list_scroll(target)
             return
         self._stop_scroll_animation()
         if self._scroll_anim is not None:
             self._scroll_anim.dispose()
+        self._scroll_curved._curve = motion_curve(self._SCROLL_CURVE_TOKEN)
+        self._scroll_ctrl.duration = duration
         self._scroll_anim = Tween(current, target).animate(self._scroll_curved)
         self._scroll_ctrl.reset()
         self._scroll_ctrl.forward()
-        am.register(self._scroll_ctrl)
+        manager.register(self._scroll_ctrl)
 
     def _set_list_scroll(self, value: float):
         """写滚动偏移并显式失效（``ListView.scroll_offset`` 是普通属性）。

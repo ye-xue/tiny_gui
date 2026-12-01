@@ -1451,7 +1451,8 @@ class TestFinalSweep:
         upload.accept = ".png,.jpg"
         assert ".png" in upload.accept
         assert upload_metrics()["drop_height"] == 84
-        assert console_metrics()["padding_x"] == 6
+        # P2：Console 水平内边距迁到 4px 网格（6 → 8）
+        assert console_metrics()["padding_x"] == 8
         assert button_metrics()["icon_gap"] == 4
 
 # ==================== P2：最后一批 ====================

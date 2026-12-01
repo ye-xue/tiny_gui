@@ -46,7 +46,7 @@ class _LoadingBase(Component, Animatable):
         size: Optional[int] = None,
         child: Optional[Component] = None,
         spinning: bool = False,
-        overlay_opacity: float = 0.5,
+        overlay_opacity: Optional[float] = None,
         key=None,
     ):
         """
@@ -55,7 +55,8 @@ class _LoadingBase(Component, Animatable):
             size: 指示器尺寸，None 使用主题 height_small（渲染时经 effective_size 解析）
             child: 子组件
             spinning: 是否处于加载状态
-            overlay_opacity: 加载遮罩透明度
+            overlay_opacity: 加载遮罩不透明度（0–1）；None（默认）表示使用主题
+                ``bg_mask`` 自带 alpha，不覆盖主题令牌（审计 F-LO-02 / F-GT-11）
         """
         super().__init__(key=key)
 
@@ -137,13 +138,24 @@ class _LoadingBase(Component, Animatable):
             self.request_repaint()
 
     @property
-    def overlay_opacity(self) -> float:
+    def overlay_opacity(self) -> Optional[float]:
+        """遮罩不透明度覆盖值；None 表示使用主题 ``bg_mask`` 自带 alpha。"""
         return self._overlay_opacity
 
     @overlay_opacity.setter
-    def overlay_opacity(self, value: float):
-        self._overlay_opacity = max(0, min(1.0, value))
+    def overlay_opacity(self, value: Optional[float]):
+        if value is None:
+            self._overlay_opacity = None
+        else:
+            self._overlay_opacity = max(0.0, min(1.0, float(value)))
         self.request_repaint()
+
+    def _mask_color(self) -> Color:
+        """加载遮罩颜色：默认 ``bg_mask`` 原值，显式覆盖时按其 alpha 缩放。"""
+        mask = theme_manager.current_theme.bg_mask
+        if self._overlay_opacity is None:
+            return mask
+        return mask.with_alpha(max(0, min(255, int(255 * self._overlay_opacity))))
 
     # ==================== 动画注册（Animatable 接口） ====================
 

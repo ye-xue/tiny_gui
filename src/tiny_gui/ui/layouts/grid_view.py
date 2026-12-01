@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, List, Optional, Tuple, Union
 
 from ...core.events import EventType, MouseInputEvent
 from ...platform.rendering import IGraphicsContext
+from .._metrics import grid_view_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CrossAxisAlignment, MainAxisAlignment, ScrollbarMode, ScrollPhysics
@@ -39,10 +40,13 @@ class GridView(Component):
     scrollbar: Optional["Scrollbar"]
     max_cross_axis_extent: Optional[int] = reactive_attr(default=None, invalidates="layout")
     cross_axis_align = reactive_attr(default=CrossAxisAlignment.START, invalidates="layout", enum=CrossAxisAlignment)
-    spacing = reactive_attr(default=10, invalidates="layout")
-    run_spacing = reactive_attr(default=10, invalidates="layout")
     physics = reactive_attr(default=ScrollPhysics.CLAMPING, invalidates="layout", enum=ScrollPhysics)
     shrink_wrap = reactive_attr(default=False, invalidates="layout")
+
+    # spacing / run_spacing 保留手写 property：未显式指定时按主题 grid_view metrics 派生
+    # （默认 12 / compact 8，4px 网格）；setter 相等守卫读私有字段
+    _spacing: Optional[int]
+    _run_spacing: Optional[int]
 
     # columns 保留手写 property：setter 含 max(1, value) 钳制
     _columns: int
@@ -79,8 +83,8 @@ class GridView(Component):
         children: Optional[List[Component]] = None,
         columns: int = 3,
         max_cross_axis_extent: Optional[int] = None,
-        spacing: int = 10,
-        run_spacing: int = 10,
+        spacing: Optional[int] = None,
+        run_spacing: Optional[int] = None,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
         cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
         item_extent: Optional[int] = None,
@@ -98,8 +102,8 @@ class GridView(Component):
             children: 子组件列表
             columns: 网格列数
             max_cross_axis_extent: 最大单元格宽度，设置后列数根据可用宽度自适应
-            spacing: 主轴方向子组件间距
-            run_spacing: 交叉轴方向行间距
+            spacing: 主轴方向子组件间距（None = 按主题 grid_view metrics：默认 12 / compact 8）
+            run_spacing: 交叉轴方向行间距（None = 按主题 grid_view metrics）
             main_axis_align: 主轴对齐方式
             cross_axis_align: 交叉轴对齐方式
             item_extent: 固定行高（设置后启用垂直滚动 + 行虚拟化；None = 全量布局、不滚动）
@@ -115,11 +119,14 @@ class GridView(Component):
 
         # scrollbar_mode setter 访问 self.scrollbar（子组件），super 后、setter 前初始化
         self.scrollbar = None
+        # spacing 具体值（None = 跟随 grid_view metrics）：setter 相等守卫读私有字段
+        self._spacing = None
+        self._run_spacing = None
 
         self.columns = columns
         self.max_cross_axis_extent = max_cross_axis_extent
-        self.spacing = spacing
-        self.run_spacing = run_spacing
+        self.spacing = spacing  # type: ignore[assignment]  # None = 跟随 grid_view metrics
+        self.run_spacing = run_spacing  # type: ignore[assignment]  # None = 跟随 metrics
         self.main_axis_align = self.convert_enum(main_axis_align, MainAxisAlignment)
         self.cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment)
 
@@ -168,6 +175,36 @@ class GridView(Component):
             self.remove_child(self.scrollbar)
             self.scrollbar = None
             self.request_layout()
+
+    @property
+    def spacing(self) -> int:
+        """主轴方向间距（未显式指定时取主题 grid_view metrics：默认 12 / compact 8）。"""
+        if self._spacing is not None:
+            return self._spacing
+        return grid_view_metrics()["spacing"]
+
+    @spacing.setter
+    def spacing(self, value: Optional[int]):
+        converted = None if value is None else int(value)
+        if getattr(self, "_spacing", None) == converted:
+            return
+        self._spacing = converted
+        self.request_layout()
+
+    @property
+    def run_spacing(self) -> int:
+        """交叉轴方向行间距（未显式指定时取主题 grid_view metrics）。"""
+        if self._run_spacing is not None:
+            return self._run_spacing
+        return grid_view_metrics()["run_spacing"]
+
+    @run_spacing.setter
+    def run_spacing(self, value: Optional[int]):
+        converted = None if value is None else int(value)
+        if getattr(self, "_run_spacing", None) == converted:
+            return
+        self._run_spacing = converted
+        self.request_layout()
 
     @property
     def columns(self) -> int:

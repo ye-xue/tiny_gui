@@ -216,7 +216,9 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "scrollbar": ("size", "min_thumb_size"),
     "loading": ("spinner_size", "gap"),
     "carousel": ("arrow_size", "dot_size_active", "dot_size_inactive", "dot_gap", "indicator_offset"),
+    "grid_view": ("spacing", "run_spacing"),
     "empty": ("icon_size",),
+    "icon": ("size",),
     "upload": (
         "drop_height",
         "row_height",
@@ -229,7 +231,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "remove_size",
         "row_gap",
     ),
-    "console": ("padding_x", "padding_y", "line_spacing", "scrollbar_gap"),
+    "console": ("padding_x", "padding_y", "line_spacing", "scrollbar_gap", "line_height"),
     "button": ("icon_gap", "loading_gap", "loading_icon_size"),
     "collapse": (
         "extra_gap",
@@ -505,7 +507,9 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Scrollbar": "scrollbar",
     "Loading": "loading",
     "Carousel": "carousel",
+    "GridView": "grid_view",
     "Empty": "empty",
+    "Icon": "icon",
     "Upload": "upload",
     "Console": "console",
     "Collapse": "collapse",
@@ -935,7 +939,11 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "indicator_offset": 16,
             }
         },
+        # 布局网格间距：4px 网格默认 12（compact 由 _apply_compact_tables 收缩）
+        "grid_view": {medium: {"spacing": 12, "run_spacing": 12}},
         "empty": {medium: {"icon_size": 48}},
+        # 图标默认尺寸：未显式 size 时按主题基准字号派生（默认 14 + 2 = 16，compact 12 + 2 = 14）
+        "icon": {medium: {"size": theme.font_size_base + 2}},
         "upload": {
             medium: {
                 "drop_height": 84,
@@ -950,7 +958,17 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "row_gap": 2,
             }
         },
-        "console": {medium: {"padding_x": 6, "padding_y": 4, "line_spacing": 2, "scrollbar_gap": 2}},
+        # Console：4px 网格水平内边距（原 6 → 8）；行高取 line_height_sm（日志行高 20），
+        # 行距是行框内留白（行高节拍 = line_height，见 Console._effective_line_height）
+        "console": {
+            medium: {
+                "padding_x": 8,
+                "padding_y": 4,
+                "line_spacing": 2,
+                "scrollbar_gap": 2,
+                "line_height": theme.line_height_sm,
+            }
+        },
         "button": {medium: {"icon_gap": 4, "loading_gap": 6, "loading_icon_size": 12}},
         "collapse": {
             medium: {
@@ -1003,7 +1021,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "perf_overlay": {
             medium: {
                 "width": 232,
-                "padding": 10,
+                "padding": 12,
                 "header_height": 18,
                 "fps_row_height": 30,
                 "chart_height": 42,
@@ -1283,11 +1301,34 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
     tables["perf_overlay"] = {
         medium: {
             **tables["perf_overlay"][medium],
-            "width": 216,
+            "width": 200,
             "padding": 8,
+            "header_height": 16,
+            "fps_row_height": 28,
             "chart_height": 36,
+            "row_height": 14,
             "content_gap": 4,
         }
+    }
+    # Console：compact 收缩水平内边距与行距；行高随 line_height_sm 令牌（20 → 18）
+    tables["console"] = {
+        medium: {
+            **tables["console"][medium],
+            "padding_x": 4,
+            "padding_y": 4,
+            "line_spacing": 0,
+            "line_height": theme.line_height_sm,
+        }
+    }
+    # Empty：图标随 compact 收缩（48 → 40，保持 4px 网格）
+    tables["empty"] = {medium: {**tables["empty"][medium], "icon_size": 40}}
+    # Icon：默认尺寸跟随基准字号派生（compact 基准 12 → 14）
+    tables["icon"] = {
+        medium: {**tables["icon"][medium], "size": theme.font_size_base + 2}
+    }
+    # GridView：compact 间距收缩到 8（仍为 4px 网格）
+    tables["grid_view"] = {
+        medium: {**tables["grid_view"][medium], "spacing": 8, "run_spacing": 8}
     }
     tables["alert"] = {medium: {"padding_v": 6, "padding_h": 10}}
     tables["skeleton"] = {
@@ -1607,8 +1648,18 @@ def carousel_metrics() -> Dict[str, int]:
 
 
 def empty_metrics() -> Dict[str, int]:
-    """Empty 默认：``icon_size``（无 size 档位）。"""
+    """Empty 默认：``icon_size``（无 size 档位；compact 收缩到 40）。"""
     return _table("empty", "Empty")[_MEDIUM]
+
+
+def icon_metrics() -> Dict[str, int]:
+    """Icon 默认：``size``（无 size 档位；未显式指定时按主题基准字号派生，compact 收缩）。"""
+    return _table("icon", "Icon")[_MEDIUM]
+
+
+def grid_view_metrics() -> Dict[str, int]:
+    """GridView 默认：``spacing`` / ``run_spacing``（4px 网格；compact 收缩到 8）。"""
+    return _table("grid_view", "GridView")[_MEDIUM]
 
 
 def upload_metrics() -> Dict[str, int]:
@@ -1774,6 +1825,8 @@ __all__ = [
     "loading_metrics",
     "carousel_metrics",
     "empty_metrics",
+    "icon_metrics",
+    "grid_view_metrics",
     "upload_metrics",
     "console_metrics",
     "button_metrics",

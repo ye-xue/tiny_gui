@@ -383,7 +383,7 @@ class Console(FocusableMixin, Component):
     border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
     border_width: Optional[float] = reactive_attr(default=None, invalidates="repaint")
     border_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
-    padding_x = reactive_attr(default=6, invalidates="layout")
+    padding_x = reactive_attr(default=8, invalidates="layout")
     padding_y = reactive_attr(default=4, invalidates="layout")
     line_spacing = reactive_attr(default=2, invalidates="layout")
 
@@ -1201,8 +1201,8 @@ class Console(FocusableMixin, Component):
         font = line.effective_font
         text = line.display_text if line.display_text else " "
         segments = self._wrap_line(renderer, text, font, width)
-        _, line_h = renderer.measure_text("A", font)
-        line_h = float(line_h)
+        _, measured_h = renderer.measure_text("A", font)
+        line_h = self._effective_line_height(float(measured_h), spacing)
 
         # char_start 的推导必须与旧实现逐字一致（换行丢弃的分隔空格不计入）
         starts: List[int] = []
@@ -1215,13 +1215,25 @@ class Console(FocusableMixin, Component):
 
         return _LineMetrics(segments, starts, line_h, (line_h + spacing) * len(segments))
 
+    def _effective_line_height(self, measured_height: float, spacing: float) -> float:
+        """行框高度：``console.line_height`` 令牌决定整行节拍（GUIDE_design §3.3 日志行高 20）。
+
+        ``line_spacing`` 是行框内留白（令牌高度扣除间距 = 文字行框），因此
+        ``line_h + spacing`` 始终等于令牌行高；显式更大的 ``font_size`` /
+        ``ConsoleLine.font_size`` 不得被压缩，以实测高度为下限。
+        compact 主题下 ``line_height_sm`` 收缩到 18，行高随之收缩。
+        """
+        token = float(console_metrics()["line_height"])
+        return max(measured_height, token - spacing)
+
     def _build_estimated_metric(
         self, renderer, line: ConsoleLine, width: float, spacing: float
     ) -> _LineMetrics:
         # 估算路径不实例化 Font（超大量行时 Font 构造本身也是成本）
         size = line.effective_font_size
         weight = 700 if line.bold else 400
-        ascii_width, wide_width, line_h = self._calibrate(renderer, size, weight)
+        ascii_width, wide_width, measured_h = self._calibrate(renderer, size, weight)
+        line_h = self._effective_line_height(measured_h, spacing)
         text = line.display_text if line.display_text else " "
         segments = _estimate_segment_count(text, ascii_width, wide_width, width)
         return _LineMetrics([], [], line_h, (line_h + spacing) * segments, exact=False)

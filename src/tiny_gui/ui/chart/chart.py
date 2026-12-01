@@ -8,11 +8,13 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Event, Font, Rect
 from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._empty_state import EMPTY_DESCRIPTION, create_empty_view, create_error_view, create_loading_view
 from .._metrics import chart_metrics
+from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ChartIndexAxis, ChartType
@@ -210,6 +212,41 @@ class Chart(Component):
         self._scales = val or {}
         self.request_repaint()
 
+    # precision / unit 保留手写 property：含校验与失效通知
+    _precision: Optional[int]
+    _unit: str
+
+    @property
+    def precision(self) -> Optional[int]:
+        """数值标签 / 轴刻度的小数位数（None 自动：整数无小数，小数保留 1 位）。"""
+        return self._precision
+
+    @precision.setter
+    def precision(self, value: Optional[int]):
+        if value is None:
+            converted: Optional[int] = None
+        else:
+            if isinstance(value, bool) or int(value) != value or value < 0:
+                raise ValueError("precision 必须为 None 或 >= 0 的整数")
+            converted = int(value)
+        if self._precision == converted:
+            return
+        self._precision = converted
+        self.request_repaint()
+
+    @property
+    def unit(self) -> str:
+        """数值标签 / 轴刻度的单位后缀（如 ``"%"`` / ``"元"``，默认空串）。"""
+        return self._unit
+
+    @unit.setter
+    def unit(self, value: str):
+        converted = "" if value is None else str(value)
+        if self._unit == converted:
+            return
+        self._unit = converted
+        self.request_repaint()
+
     # ==================== 空 / 加载 / 错误三态（F-CHART-01） ====================
 
     @property
@@ -292,6 +329,8 @@ class Chart(Component):
         smooth: bool = False,
         show_dots: bool = True,
         show_values: bool = False,
+        precision: Optional[int] = None,
+        unit: str = "",
         show_grid: bool = True,
         show_labels: bool = True,
         show_percent: bool = True,
@@ -326,6 +365,8 @@ class Chart(Component):
             smooth: 是否使用平滑曲线（折线图）
             show_dots: 是否显示数据点
             show_values: 是否在数据点上显示数值
+            precision: 数值标签 / 轴刻度的小数位数；None 自动（整数无小数、小数保留 1 位）
+            unit: 数值标签 / 轴刻度的单位后缀（如 "%" / "元"，默认空串）
             show_grid: 是否显示网格线
             show_labels: 是否显示轴标签
             show_percent: 是否显示百分比（饼图/环形图）
@@ -369,6 +410,11 @@ class Chart(Component):
         self.smooth = smooth
         self.show_dots = show_dots
         self.show_values = show_values
+        # precision/unit property 存储字段先于首次赋值初始化（setter 相等守卫会读取）
+        self._precision = None
+        self._unit = ""
+        self.precision = precision
+        self.unit = unit
         self.show_grid = show_grid
         self.show_labels = show_labels
         self.show_percent = show_percent
@@ -711,7 +757,7 @@ class Chart(Component):
             name = self._get_series_name(si)
             label = self._labels[pi] if pi < len(self._labels) else f"#{pi + 1}"
             parts = [name] if name else []
-            parts.append(f"{label}: {val}")
+            parts.append(f"{label}: {self._format_value(val)}")
             return "\n".join(parts)
         return None
 
@@ -722,9 +768,12 @@ class Chart(Component):
             pt = xy_data[si][pi]
             name = self._get_series_name(si)
             parts = [name] if name else []
-            text = f"x: {pt.get('x', 0)}, y: {pt.get('y', 0)}"
+            text = (
+                f"x: {self._format_value(pt.get('x', 0))}, "
+                f"y: {self._format_value(pt.get('y', 0))}"
+            )
             if with_radius:
-                text += f", r: {pt.get('r', 0)}"
+                text += f", r: {self._format_value(pt.get('r', 0))}"
             parts.append(text)
             return "\n".join(parts)
         return None
@@ -750,7 +799,7 @@ class Chart(Component):
                 parts = []
                 if name:
                     parts.append(name)
-                parts.append(f"{label}: {val}")
+                parts.append(f"{label}: {self._format_value(val)}")
                 self._tooltip_text = "\n".join(parts)
                 self._tooltip_visible = True
         else:
@@ -793,7 +842,9 @@ class Chart(Component):
                 val = data[best]
                 label = self._labels[best] if best < len(self._labels) else f"#{best + 1}"
                 pct = (val / total) * 100
-                self._tooltip_text = f"{label}: {val} ({pct:.1f}%)"
+                self._tooltip_text = (
+                    f"{label}: {self._format_value(val)} ({pct:.1f}%)"
+                )
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
@@ -968,7 +1019,7 @@ class Chart(Component):
         if ticks:
             min_val = ticks[0]
             max_val = ticks[-1]
-        y_axis_width = self._calc_label_width([self._format_tick(t) for t in ticks])
+        y_axis_width = self._calc_label_width([self._format_value(t) for t in ticks])
         right_margin = self._calc_label_half_width(self._labels)
         plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
         if plot_w <= 0 or plot_h <= 0:
@@ -1023,8 +1074,7 @@ class Chart(Component):
                 # ✅ theme_manager.current_theme.X 已是 Color 实例
                 axis_text_color = theme_manager.current_theme.text_secondary
                 for pi, (px, py) in enumerate(points):
-                    val = series[pi]
-                    val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
+                    val_text = self._format_value(series[pi])
                     tw, th = context.measure_text(val_text, val_font)
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
@@ -1094,9 +1144,9 @@ class Chart(Component):
             max_val = ticks[-1]
         if horizontal:
             y_axis_width = self._calc_label_width(self._labels)
-            right_margin = self._calc_label_half_width([self._format_tick(t) for t in ticks])
+            right_margin = self._calc_label_half_width([self._format_value(t) for t in ticks])
         else:
-            y_axis_width = self._calc_label_width([self._format_tick(t) for t in ticks])
+            y_axis_width = self._calc_label_width([self._format_value(t) for t in ticks])
             right_margin = self._calc_label_half_width(self._labels)
         plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
         if plot_w <= 0 or plot_h <= 0:
@@ -1198,12 +1248,8 @@ class Chart(Component):
                         bar_rect = Rect(bar_x, zero_y, bar_w, bar_top_y - zero_y)
                 is_hovered = self._hover_bar == (si, gi)
                 if is_hovered:
-                    # 通道加亮（保留原 +30 行为）
-                    hover_color = Color(
-                        min(255, bar_color.r + 30),
-                        min(255, bar_color.g + 30),
-                        min(255, bar_color.b + 30),
-                    )
+                    # hover 提亮取主题 X_hover / palette[5] 档位（F-CHART-18 邻近，暗色不过曝）
+                    hover_color = self._hover_tint(bar_color)
                     context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self.effective_bar_radius)
                 else:
                     context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.effective_bar_radius)
@@ -1286,12 +1332,8 @@ class Chart(Component):
                     )
                 is_hovered = self._hover_bar == (si, gi)
                 if is_hovered:
-                    # 通道加亮（保留原 +30 行为）
-                    hover_color = Color(
-                        min(255, bar_color.r + 30),
-                        min(255, bar_color.g + 30),
-                        min(255, bar_color.b + 30),
-                    )
+                    # hover 提亮取主题 X_hover / palette[5] 档位（F-CHART-18 邻近，暗色不过曝）
+                    hover_color = self._hover_tint(bar_color)
                     context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self.effective_bar_radius)
                 else:
                     context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self.effective_bar_radius)
@@ -1302,7 +1344,7 @@ class Chart(Component):
     def _render_bar_value(self, context, val, bar_rect, horizontal):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         axis_text_color = theme_manager.current_theme.text_secondary
-        val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
+        val_text = self._format_value(val)
         val_font = self._theme_font("xs")
         tw, th = (
             context.measure_text(val_text, val_font)
@@ -1376,7 +1418,7 @@ class Chart(Component):
                     text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self.show_values:
-                val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
+                val_text = self._format_value(val)
                 val_font = self._theme_font("xs")
                 tw, th = context.measure_text(val_text, val_font)
                 val_mid_rad = math.radians(start_angle + sweep / 2)
@@ -1484,8 +1526,7 @@ class Chart(Component):
                 axis_text_color = theme_manager.current_theme.text_secondary
                 for j in range(min(num_axes, len(series))):
                     px, py = self._cached_radar_points.get((si, j), (0, 0))
-                    val = series[j]
-                    val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
+                    val_text = self._format_value(series[j])
                     tw, th = context.measure_text(val_text, val_font)
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
@@ -1548,7 +1589,7 @@ class Chart(Component):
                 text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self.show_values:
-                val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
+                val_text = self._format_value(val)
                 val_font = self._theme_font("xs")
                 tw, th = context.measure_text(val_text, val_font)
                 mid_rad = math.radians(start_angle + sweep / 2)
@@ -1598,8 +1639,8 @@ class Chart(Component):
         if y_ticks:
             y_min = y_ticks[0]
             y_max = y_ticks[-1]
-        y_axis_width = self._calc_label_width([self._format_tick(t) for t in y_ticks])
-        right_margin = self._calc_label_half_width([self._format_tick(t) for t in x_ticks])
+        y_axis_width = self._calc_label_width([self._format_value(t) for t in y_ticks])
+        right_margin = self._calc_label_half_width([self._format_value(t) for t in x_ticks])
         plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
         if plot_w <= 0 or plot_h <= 0:
             return None
@@ -1630,7 +1671,9 @@ class Chart(Component):
                     val_font = self._theme_font("xs")
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
                     axis_text_color = theme_manager.current_theme.text_secondary
-                    val_text = f"({x_val}, {y_val})"
+                    val_text = (
+                        f"({self._format_value(x_val)}, {self._format_value(y_val)})"
+                    )
                     tw, th = context.measure_text(val_text, val_font)
                     context.draw_text(
                         val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
@@ -1660,13 +1703,8 @@ class Chart(Component):
                 self._cached_bubble_points[(si, pi)] = (px, py, pixel_r)
                 is_hovered = self._hover_point == (si, pi)
                 if is_hovered:
-                    # 通道加亮 + alpha=200（保留原行为）
-                    hover_color = Color(
-                        min(255, base_color.r + 30),
-                        min(255, base_color.g + 30),
-                        min(255, base_color.b + 30),
-                        200,
-                    )
+                    # hover 提亮取主题 X_hover / palette[5] 档位 + 原 alpha=200
+                    hover_color = self._hover_tint(base_color).with_alpha(200)
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), hover_color)
                 else:
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), pt_color)
@@ -1674,7 +1712,9 @@ class Chart(Component):
                     val_font = self._theme_font("xs")
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
                     axis_text_color = theme_manager.current_theme.text_secondary
-                    val_text = f"({x_val}, {y_val})"
+                    val_text = (
+                        f"({self._format_value(x_val)}, {self._format_value(y_val)})"
+                    )
                     tw, th = context.measure_text(val_text, val_font)
                     context.draw_text(
                         val_text,
@@ -1684,6 +1724,26 @@ class Chart(Component):
                     )
 
     # ==================== 工具方法 ====================
+
+    @staticmethod
+    def _hover_tint(base: Color) -> Color:
+        """hover 提亮色：取主题 ``X_hover`` / AntD 色板 palette[5] 档位。
+
+        F-CHART-18 邻近项：旧实现按 RGB +30 提亮，暗色主题下会把亮通道推到
+        255 过曝；改为语义色 token（primary / success / warning / error / info）
+        或按 ``make_variants`` 从任意基色派生的 palette[5] 档位（暗色不过曝）。
+        """
+        theme = theme_manager.current_theme
+        for token, hover in (
+            (theme.primary, theme.primary_hover),
+            (theme.success, theme.success_hover),
+            (theme.warning, theme.warning_hover),
+            (theme.error, theme.error_hover),
+            (theme.info, theme.info_hover),
+        ):
+            if base == token:
+                return hover
+        return make_variants(base).hover
 
     @staticmethod
     def _theme_font(tier: str = "xs", weight: int = 400) -> Font:
@@ -1722,30 +1782,79 @@ class Chart(Component):
         return float(chart_metrics()["legend_height"]) if (self.legend and self._datasets) else 0.0
 
     @staticmethod
-    def _format_tick(tick: float) -> str:
-        return f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
+    def _format_number(value: Any, precision: Optional[int] = None, unit: str = "") -> str:
+        """统一数字格式化：千分位 + ``precision`` + ``unit`` 后缀（F-CHART-15）。
+
+        数值标签（``show_values``）、轴刻度与 tooltip 共用本函数：
+        - ``precision=None`` 自动：整数无小数、小数保留 1 位；
+        - 显式 ``precision`` 为固定小数位；``unit`` 为后缀（如 ``"%"`` / ``"元"``）；
+        - None / 非数值 / NaN / inf 一律返回 ``"-"``（不产生 "nan" / "None" 文本）。
+        """
+        if value is None:
+            return "-"
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return "-"
+        if math.isnan(number) or math.isinf(number):
+            return "-"
+        if number == 0:
+            number = 0.0  # 归一化 -0.0，避免出现 "-0"
+        if precision is None:
+            text = f"{number:,.0f}" if number == int(number) else f"{number:,.1f}"
+        else:
+            text = f"{number:,.{int(precision)}f}"
+        return f"{text}{unit}"
+
+    @classmethod
+    def _format_tick(cls, tick: float) -> str:
+        """轴刻度默认文本（自动精度、无单位；与数值标签共用 ``_format_number``）。"""
+        return cls._format_number(tick)
+
+    def _format_value(self, value: Any) -> str:
+        """按实例 ``precision`` / ``unit`` 格式化数值（标签 / 刻度 / tooltip 统一出口）。"""
+        return self._format_number(value, self.precision, self.unit)
+
+    @staticmethod
+    def _max_label_text_width(labels: List[str]) -> float:
+        """标签最大显示宽度（CJK 感知，F-CHART-17）。
+
+        CJK 按轴字号（全角）计宽，其余字符沿用 metrics ``char_width`` 口径以保持
+        既有 ASCII 轴宽基线；不再用「字符数 × char_width」低估中文标签。
+        """
+        if not labels:
+            return 0.0
+        font_size = float(theme_manager.current_theme.font_size_xs)
+        char_width = float(chart_metrics()["char_width"])
+        cjk_ratio = char_width / font_size if font_size > 0 else 0.6
+        width = max(
+            estimate_text_width(str(label), font_size, cjk_ratio=cjk_ratio)
+            for label in labels
+        )
+        return round(width, 6)
 
     @classmethod
     def _calc_label_width(cls, labels: List[str]) -> float:
-        """根据标签文字估算最大宽度（含间距）"""
+        """根据标签文字估算最大宽度（含间距；CJK 感知）"""
         if not labels:
             return 0
-        metrics = chart_metrics()
-        return max(len(s) for s in labels) * metrics["char_width"] + metrics["y_label_gap"]
+        return cls._max_label_text_width(labels) + float(chart_metrics()["y_label_gap"])
 
     @classmethod
     def _calc_label_half_width(cls, labels: List[str]) -> float:
-        """标签最大宽度的一半，用于右边界防止溢出"""
+        """标签最大宽度的一半，用于右边界防止溢出（CJK 感知）"""
         if not labels:
             return 0
-        return max(len(s) for s in labels) * chart_metrics()["char_width"] / 2
+        return cls._max_label_text_width(labels) / 2
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：轴标签按中心对齐、数据点标记与描边会越过布局矩形。
 
         分层渲染按该边界归因脏区；不重写会把越界的标签 / 标记裁掉不重绘。
+        余量至少覆盖轴标签半高（CJK / 大字号种子下 ``paint_margin`` 不足）。
         """
-        margin = float(chart_metrics()["paint_margin"])
+        font_size = float(theme_manager.current_theme.font_size_xs)
+        margin = max(float(chart_metrics()["paint_margin"]), font_size / 2)
         return (-margin, -margin, self.width + margin * 2, self.height + margin * 2)
 
     def _get_plot_area(self, y_axis_width: float = 0, right_margin: float = 0) -> Tuple[float, float, float, float]:
@@ -1822,7 +1931,7 @@ class Chart(Component):
             y_pos = plot_y + plot_h - ratio * plot_h
             if self.show_grid:
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
-            tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
+            tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(
                 tick_text, Rect(plot_x - tw - y_gap, y_pos - th / 2, tw, th), axis_font, axis_text_color
@@ -1851,7 +1960,7 @@ class Chart(Component):
             x_pos = plot_x + ratio * plot_w
             if self.show_grid:
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
-            tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
+            tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(
                 tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + x_gap, tw, th), axis_font, axis_text_color
@@ -1883,7 +1992,7 @@ class Chart(Component):
             x_pos = plot_x + ratio * plot_w
             if self.show_grid:
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
-            tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
+            tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(
                 tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + x_gap, tw, th), axis_font, axis_text_color
@@ -1894,7 +2003,7 @@ class Chart(Component):
             y_pos = plot_y + plot_h - ratio * plot_h
             if self.show_grid:
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
-            tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
+            tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(
                 tick_text, Rect(plot_x - tw - y_gap, y_pos - th / 2, tw, th), axis_font, axis_text_color

@@ -134,6 +134,36 @@
   非 barrier trap，属 P2 基础设施）；Chart error 重试按钮不随 Chart.disabled；Table
   disabled 时 hover 高亮未收口（P2）。
 
+### P2 一致性 / compact / 动效收口（2026-12-01，收尾批次）
+
+- **动效 token 收口**（F-PRIM-11 / F-PRIM-14 / F-PK-04）：
+  `AnimatedProps` 构造期 `0.3 + EaseOutCurve` 快照改为启动期 `motion_duration("slow")` /
+  `motion_curve("default")` 解析（reduced/off 直接落终值、零注册）；
+  Scrollbar 淡出 0.6s Linear → `motion_duration("slow")` + `motion_curve("leave")` 并判 reduced；
+  TimePanel 0.15s → `fast` 档 + reduced 降级；Collapse 时长/曲线改启动期 token 解析；
+  `_wave.py` 确认已走 `duration_slower` + antd 0.4s 例外注释。新增动效纪律扫描测试。
+- **compact 覆盖矩阵 + 4px 网格**（F-GT-06 / F-GT-08 / F-CON-05 / F-GT-12）：
+  `console`（padding_x 6→8、`line_height` 走 `line_height_sm`=20、compact padding 4 /
+  line_height 18 / line_spacing 0）、`perf_overlay`（padding 10→12、compact 宽 200 / header 16 /
+  row 14 / chart 36）、`grid_view`（spacing 10→12、compact 8）、`icon`（默认随
+  `font_size_base + 2`、compact 14、显式 size 优先）、`empty`（compact icon 40）；
+  新增 schema 键同步 `_SCHEMA_KEYS` / `COMPONENT_METRICS_SCHEMA`。
+- **Effects.Shadow 同档成组**（F-GT-05）：新增 `shadow="light"|"medium"|"secondary"` 语义参数，
+  颜色/offset/blur 按同一档 token 解析，删除跨档拼装；自定义项文档化为高级覆盖。
+- **Loading 遮罩不覆盖主题**（F-GT-11 / F-LO-02）：`Spin` / `SimpleLoading` / `DotLoading`
+  的 `overlay_opacity` 默认 `None` = 使用 `bg_mask` 自带 alpha，显式 0–1 才覆盖。
+- **Chart 数字与长文本**（F-CHART-15/17/18）：新增 `precision` / `unit`，数值/轴刻度/tooltip
+  统一 `_format_number()`（千分位、自动精度、None/NaN → `-`）；轴标签宽度改用 CJK 感知
+  `estimate_text_width`；hover 提亮改用 `X_hover` / `make_variants().hover` 色板档。
+- **Table 一致性**（F-TB-07/16）：disabled 清理并跳过 hover 高亮；普通文本列空值绘制 `-`
+  （`text_tertiary`，自定义 render / 非文本列不注入）。
+- **Divider 长标题溢出**（F-DA-26）：按可用宽度截断 + 省略号，不再画出组件矩形。
+- **演示冒烟**：新增 `examples/core/demo_focus_ring.py`（焦点环 / 键盘激活 / Modal 初始焦点
+  与 ESC 归还），已登记 `demo_manifest.WINDOW_DEMOS`。
+- **文档**：AGENTS §13.2/§13.3 增补 `OverlayHost.sync_focus_trap()` 与焦点归属契约
+  （最后校验日期更新为 2026-12-01）。
+- 测试：新增 7 个测试文件 80+ 用例；Console/GridView/AnimatedProps 等冲突断言按新值最小更新。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

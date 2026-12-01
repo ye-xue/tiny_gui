@@ -312,6 +312,13 @@ class Divider(Component):
             text_height = float(self._title_font_size)
 
         padding = float(self.title_padding)
+        # 长标题溢出处理（F-DA-26）：标题最多占满可用宽度（扣除两侧 padding），
+        # 超长部分截断并加省略号，避免文本画出组件矩形、压住/越过两侧线段。
+        available_text_width = max(0.0, self.width - padding * 2)
+        display_title = str(self.title)
+        if text_width > available_text_width:
+            text_width = available_text_width
+            display_title = self._ellipsize_title(display_title, self._title_font_size, available_text_width)
         total_text_width = text_width + padding * 2
         left_width, right_width = self._split_rails(self.width - total_text_width)
 
@@ -322,10 +329,27 @@ class Divider(Component):
         text_x = left_width + padding
         text_y = center_y - text_height / 2
         text_rect = Rect(int(text_x), int(text_y), int(text_width), int(text_height))
-        context.draw_text(str(self.title), text_rect, font, text_color)
+        context.draw_text(display_title, text_rect, font, text_color)
 
         if right_width > 0:
             self._paint_hline(context, left_width + total_text_width, self.width, center_y, line_color)
+
+    @staticmethod
+    def _ellipsize_title(text: str, font_size: float, max_width: float) -> str:
+        """按估算宽度截断标题并追加省略号（宽度超限时才调用）。"""
+        if max_width <= 0.0:
+            return ""
+        ellipsis = "…"
+        if estimate_text_width(ellipsis, font_size) > max_width:
+            return ""
+        low, high = 0, len(text)
+        while low < high:
+            mid = (low + high + 1) // 2
+            if estimate_text_width(text[:mid] + ellipsis, font_size) <= max_width:
+                low = mid
+            else:
+                high = mid - 1
+        return text[:low] + ellipsis
 
     def _split_rails(self, remaining: float) -> Tuple[float, float]:
         """标题两侧线段宽度：center 均分；start/end 标题侧短线占 5%（antd 规则）"""
